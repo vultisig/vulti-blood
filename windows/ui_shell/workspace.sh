@@ -16,6 +16,7 @@ else
         UI_REV=8dce7591522532dcca8d48fdf7be5f4c1a06170b
         case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
             'blood 0.0.25 '*) UI_REV=65f5328b18ca099d9223bd291f5f4a16e6881a64 ;;
+            'blood 0.0.27 '*) UI_REV=$(sed -n 's/^BLOOD_UI=//p' "$root/release/pins") ;;
         esac
     fi
     UI_REV=$(git -C "$BLOOD_SRC" rev-parse --verify "$UI_REV^{commit}")
@@ -47,6 +48,8 @@ sed -i 's/std\.os\.save_atomic(/app.win.save_atomic(/g; s/std\.os\.rmdir(/app.wi
 sed -i '/^pub fn write_in(/s/needs { std\.os\.Libc }/needs { std.sys.Fs, std.os.Libc }/' "$to/app/core/filer.blood"
 if grep -nE 'std\.os\.(save_atomic|rmdir|fchmod)\(' "$to"/app/core/*.blood | grep -v '//' >&2; then echo "a call that Windows has not is left" >&2; exit 1; fi
 cp "$here"/shell/*.blood "$to/shell/ui_shell/"
+# Not here: the shared test of the bell, which asks a pipe by poll (ours is an event of the kernel's).
+rm "$to/shell/ui_shell/bell_tests.blood"
 # Only Windows supplies indexed PDF rendering for the desktop inline preview.
 patch -s -F0 -d "$to" -p1 < "$here/patches/pdf.patch"
 # A camera is a number here (camera_win.blood); the Mac's is made of handles whose parts no other file may make.

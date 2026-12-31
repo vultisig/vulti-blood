@@ -53,6 +53,8 @@ const CAMERA_CURRENT: i32 = 49
 const KEYBOARD: i32 = 50
 const NETWORK: i32 = 51
 const NETWORK_KEEP: i32 = 52
+const UPDATED: i32 = 53
+const BELL: i32 = 54
 
 /// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front; it is again.
 pub const RANG: i32 = 1
@@ -163,7 +165,7 @@ pub fn since_start_ms() -> u64 needs { Java } { Java.boot() / 1000000 }
 // ------------------------------------------------------------- the keys
 
 /// SECRET: the seed. `wipe` it at the end. `kept`: the vault is open, by a check that was given for it. `refused`: the person was asked again since, and said
-/// no. `again`: and this job has asked already. `why`: what they are asked then ("Update quick access").
+/// no. `again`: this job has asked, and the key has not answered since. `why`: what they are asked then ("Update quick access").
 pub struct Held { ready: bool = false, soft: bool = false, point: Vec<u8> = [], identity: Vec<u8> = [], quick: Vec<u8> = [], seed: Vec<u8> = [], kept: bool = false, refused: bool = false, again: bool = false, why: str = "" }
 pub fn Held.wipe(mut h: Held) { h.seed.zeroize() }
 
@@ -171,7 +173,7 @@ fn held<R>(h: std.sync.Shared<std.sync.Mutex<Held>>, f: |mut Held| -> R) -> R { 
 
 /// The device's keys, in Android's keystore (DeviceKeys.java). `mine`: one for each thread, false at first: whether the check that its own
 /// `person` gave still holds. The keystore holds it for 15 seconds and no longer, whatever is said here: with an open vault past that, a job
-/// that needs the quick key (a new site for Get) has the person asked again, once until the next lock, as the Kotlin app does. `waits`: this thread
+/// that needs the quick key (a new site for Get) has the person asked again, and after a no not until the next lock, as the Kotlin app does. `waits`: this thread
 /// may wait for a person; the one that draws may not.
 pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Shared<std.sync.Mutex<bool>>, waits: bool): app.device.Keys needs { Java, key_shares.Vc } {
     fn begin(vault_here: bool) -> app.device.Loaded {
@@ -209,7 +211,8 @@ pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Sh
     }
     fn done() { held(all, |mut h: Held| { h.again = false }); std.sync.Shared.with_mutex<bool, ()>(mine, |mut m: bool| { m = false }) }
     fn keep() { if std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { std.mem.replace(mut m, false) }) { held(all, |mut h: Held| { h.kept = true }) } }
-    fn let_go() { held(all, |mut h: Held| { h.kept = false; h.refused = false }) }
+    // The quick key's point too: the phone's lock may be removed and set again before the next one, and the key is another then.
+    fn let_go() { held(all, |mut h: Held| { h.kept = false; h.refused = false; h.quick = [] }) }
 
     fn ecdh(peer: [u8], mut out: [u8]) -> bool {
         if !std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { m }) && !held(all, |mut h: Held| -> bool { h.kept }) { return false }
@@ -224,6 +227,8 @@ pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Sh
         }
         // The phone's lock was removed, and the key went with it: the next one is another.
         if x.is_empty() { held(all, |mut h: Held| { h.quick = [] }) }
+        // It answers: when it stops again, its 15 seconds were too few for all the sites, and the person may be asked once more.
+        if waits && x.len() == 32 { held(all, |mut h: Held| { h.again = false }) }
         x.len() == 32 && out.len() >= 32 && std.slice.copy_bytes(mut out, x) == 32
     }
     /// A phone that had no lock when the app began may have one now.
@@ -245,12 +250,13 @@ pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Sh
     fn ssh_drop(_blob: [u8]) -> bool { true }
 }
 
-/// The network's identity (app.net_identity), sealed by a key of the keystore that asks nobody: DeviceKeys.java, `network`. The one item of a store of
-/// `ui_shell.keychain` that asks for each item in two places: here there is one.
+/// The network's two identities (app.net_identity), tailcat's and iroh's, each sealed by a key of the keystore of its own that asks nobody: DeviceKeys.java,
+/// `network`. A store of `ui_shell.keychain` asks for each item in two places: here there is one.
 pub layer Network: ui_shell.keychain.Items needs { Java } {
     fn copy(q: ui_shell.keychain.Query, mut into: std.bytes.Bytes) -> i32 {
-        if !q.data_protection || q.account != app.net_identity.ACCOUNT { return ui_shell.keychain.NOT_FOUND }
-        let .Some(b) = asked(NETWORK, [], []) else { return ui_shell.keychain.LOCKED }
+        if !q.data_protection { return ui_shell.keychain.NOT_FOUND }
+        let .Some(which) = network_item(q.account) else { return ui_shell.keychain.NOT_FOUND }
+        let .Some(b) = asked(NETWORK, which, []) else { return ui_shell.keychain.LOCKED }
         let none = b.is_empty()
         into.push_bytes(b)
         b.zeroize()
@@ -258,11 +264,13 @@ pub layer Network: ui_shell.keychain.Items needs { Java } {
     }
     fn made_at(_q: ui_shell.keychain.Query) -> Option<f64> { .None }
     /// Over what is there: a write that fails leaves the old one.
-    fn add(q: ui_shell.keychain.Query, value: [u8], _access: ui_shell.keychain.Access) -> i32 { if q.account == app.net_identity.ACCOUNT && asked(NETWORK_KEEP, value, []).is_some() { ui_shell.keychain.OK } else { ui_shell.keychain.LOCKED } }
+    fn add(q: ui_shell.keychain.Query, value: [u8], _access: ui_shell.keychain.Access) -> i32 { if network_item(q.account) is .Some(which) && asked(NETWORK_KEEP, value, which).is_some() { ui_shell.keychain.OK } else { ui_shell.keychain.LOCKED } }
     fn update(_q: ui_shell.keychain.Query, _value: [u8]) -> i32 { ui_shell.keychain.NOT_FOUND }
     fn remove(_q: ui_shell.keychain.Query) -> i32 { ui_shell.keychain.NOT_FOUND }
 }
-pub fn network() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: "com.vulti.blood" } }
+/// Nothing for tailcat's, a byte for iroh's.
+fn network_item(account: str) -> Option<Vec<u8>> { if account == app.net_identity.ACCOUNT { .Some([]) } else if account == app.net_identity.IROH { .Some([1]) } else { .None } }
+pub fn network() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: "network" } }
 
 // ------------------------------------------------------------- files
 
@@ -276,8 +284,11 @@ pub layer Lent(move root: str): app.device.Disk needs { Java, std.sys.Fs, std.os
     fn settled(folder: str) -> bool { provide { app.device.Folder(root.clone()) } { app.device.Disk.settled(folder) } }
     fn remove(name: str) { provide { app.device.Folder(root.clone()) } { app.device.Disk.remove(name) } }
     fn names(folder: str) -> Vec<str> { provide { app.device.Folder(root.clone()) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_names(folder) } }
     fn changed(name: str) -> u64 { provide { app.device.Folder(root.clone()) } { app.device.Disk.changed(name) } }
     fn alone(name: str, f: || -> ()) { provide { app.device.Folder(root.clone()) } { app.device.Disk.alone(name) { f() } } }
+    fn set_aside(to: str) -> Option<str> { provide { app.device.Folder(root.clone()) } { app.device.Disk.set_aside(to) } }
+    fn updated() -> bool { asked(UPDATED, [], []).is_some() }
     fn one_time(names: [str]) { provide { app.device.Folder(root.clone()) } { app.device.Disk.one_time(names) } }
     fn given(path: str) -> app.device.Given {
         let .Some(n) = lent(path) else { return .Nothing }
@@ -474,6 +485,7 @@ fn started(move job: ui_shell.jobs.Job, root: str) -> u64 needs { Java, std.sys.
     match move job {
         .Open { ask, most } => begin(1, big(most), std.bytes.of_str(match ask.kind { .Image => "image/*", _ => "" }))
         .Save { name, bytes } => begin(2, std.bytes.of_str(name), move bytes)
+        .ToPhotos { name, bytes } => begin(22, std.bytes.of_str(name), move bytes)
         .Folder { .. } => begin(3, [], [])
         .Photos { most, camera, shutter } => {
             if !camera && shutter == 0 { begin(4, big(most), []) }
@@ -657,6 +669,13 @@ pub layer Nsd: nearby.Nearby needs { Java } {
             _ => .Failed { code: (len4(b, 1) & 0x7fffffff).to_i32() }
         })
     }
+    /// Phone.java's pipe can be read while there is an event. A handle that has none is asked as before.
+    fn rests(h: u64, mut fds: Vec<i32>) -> u64 {
+        let .Some(b) = asked(BELL, big(h), []) else { return 100 }
+        if b.len() != 4 || len4(b, 0) > 0x7fffffff { return 100 }
+        fds.push(len4(b, 0).to_i32())
+        60000
+    }
     fn end(h: u64) { let _ = asked(END, big(h), []) }
 }
 
@@ -703,10 +722,11 @@ pub fn Changes.finish(mut c: Changes) needs { Java } {
 
 /// Both ways to another device, as the other apps have them (`app.way_out`). What a test may change of them is in tests_road.blood, which a release build
 /// has without it.
-pub fn open_road(folder: str, called: str, identity: str, mut changes: Changes) -> Option<road.Road> needs { Java, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } {
-    let o = app.way_out(called, -1, identity)
+pub fn open_road(folder: str, called: str, held: app.net_identity.Held, mut changes: Changes) -> Option<road.Road> needs { Java, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } {
+    let o = app.way_out(called, -1, held.text)
+    app.with_iroh(mut o, held, app.host.stored(folder, .Flag { key: app.system.IROH_OFF }).yes())
     tests_road(folder, mut o)
     o.changes = changes.watch()
     match move (try opened(move o)) { .Ok(r) => .Some(move r), .Err(_) => .None }
 }
-fn opened(move o: road.Options) -> road.Road needs { Java, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } fails { libtailcat.Bad } { provide { Nsd, Ring, road.second.None } { road.Road.open_ringing(move o)? } }
+fn opened(move o: road.Options) -> road.Road needs { Java, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } fails { libtailcat.Bad } { provide { Nsd, Ring, iroh_app.Iroh } { road.Road.open_ringing(move o)? } }

@@ -3,7 +3,7 @@
 // network (release/check.py looks).
 namespace app.phone
 
-/// `folder`: with a file `local-only` in it, as a test has, tailcat is left out, and nothing outside of this network is ever asked.
+/// `folder`: with a file `local-only` in it, as a test has, tailcat and iroh are left out, and nothing outside of this network is ever asked.
 fn tests_road(folder: str, mut o: road.Options) needs { std.sys.Fs } {
-    if (try { std.sys.Fs.exists("$folder/local-only")? } catch { _ => false }) { o.tailcat = false; o.kind = app.TESTS.clone(); o.port = 0 }
+    if (try { std.sys.Fs.exists("$folder/local-only")? } catch { _ => false }) { o.tailcat = false; o.iroh = false; o.kind = app.TESTS.clone(); o.port = 0 }
 }

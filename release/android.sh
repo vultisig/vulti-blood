@@ -17,13 +17,18 @@ unset BLOOD_CC
 grep -q "^Pkg.Revision = $VB_PIN_ANDROID_NDK_VERSION\$" "$ANDROID_NDK_HOME/source.properties" || vb_die "$ANDROID_NDK_HOME is not NDK $VB_PIN_ANDROID_NDK_VERSION (release/pins)"
 [ "$(sha256sum < "$ANDROID_NDK_HOME/$VB_PIN_ANDROID_NDK_CLANG" | cut -c1-64)" = "$VB_PIN_ANDROID_NDK_CLANG_SHA256" ] || vb_die "the NDK's clang is not the pinned one's bytes (release/pins: ANDROID_NDK_CLANG)"
 [ "$(readlink -f "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang")" = "$(readlink -f "$ANDROID_NDK_HOME/$VB_PIN_ANDROID_NDK_CLANG")" ] || vb_die "the NDK's clang does not lead to $VB_PIN_ANDROID_NDK_CLANG"
+N=$ANDROID_NDK_HOME
+vb_held "$N/$VB_PIN_ANDROID_NDK_LLD" "$VB_PIN_ANDROID_NDK_LLD_SHA256" ANDROID_NDK_LLD
+vb_held "$N/$VB_PIN_ANDROID_NDK_STRIP" "$VB_PIN_ANDROID_NDK_STRIP_SHA256" ANDROID_NDK_STRIP
+[ "$(readlink -f "$N/toolchains/llvm/prebuilt/linux-x86_64/bin/ld.lld")" = "$(readlink -f "$N/$VB_PIN_ANDROID_NDK_LLD")" ] || vb_die "the NDK's ld.lld does not lead to $VB_PIN_ANDROID_NDK_LLD"
 w=$out/work; rm -rf "$w"; mkdir -p "$w"
+vb_made_by "$w" cc "$N/$VB_PIN_ANDROID_NDK_CLANG"; vb_made_by "$w" ld "$N/$VB_PIN_ANDROID_NDK_LLD"; vb_made_by "$w" strip "$N/$VB_PIN_ANDROID_NDK_STRIP"
 { javac -version 2>&1 | tail -n 1; blood --version; echo "ANDROID_HOME=$ANDROID_HOME ANDROID_NDK_HOME=$ANDROID_NDK_HOME VB_BUNDLETOOL=$VB_BUNDLETOOL"; echo "c compiler: the NDK's $VB_PIN_ANDROID_NDK_CLANG $VB_PIN_ANDROID_NDK_CLANG_SHA256; BLOOD_CC unset"; } > "$w/tools.txt"
 # The words: the translators' tables of the released app, at the pinned commit.
 words=$(vb_repo VULTI "$VB_PIN_VULTI_SRC")
 mkdir -p "$w/words"; git -C "$words" archive "$VB_PIN_VULTI_SRC" i18n/words | tar -xf - -C "$w/words"
 # The phone's workspace, with in_release's files over the test doors (the build switch), and its one library.
-unset UI_REV UI_TREE EMULATOR TEST_KEYS TEST_BROWSER APP_ID ABI
+unset UI_TREE EMULATOR TEST_KEYS TEST_BROWSER APP_ID ABI     # UI_REV is build.sh's: the pinned toolkit (lib.sh vb_toolkit)
 sh "$vb_root/android/ui_shell/workspace.sh" "$w/ws" > "$w/workspace.log" 2>&1 || { tail -20 "$w/workspace.log" >&2; exit 1; }
 (cd "$w/ws" && blood build app --emit cdylib --target android-arm64 -o libapp.so) > "$w/blood.log" 2>&1 || { tail -30 "$w/blood.log" >&2; exit 1; }
 python3 "$vb_root/android/ui_shell/tests/native-library.py" "$w/ws/libapp.so" > "$w/native.log" 2>&1 || { cat "$w/native.log" >&2; exit 1; }

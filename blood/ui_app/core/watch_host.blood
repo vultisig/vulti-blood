@@ -130,6 +130,18 @@ fn Watch.look(mut w: Watch) needs { app.device.Disk, app.device.Keys, key_shares
     provide { WatchOwn } { if !w.phone.is_empty() { w.phone[0].home(mark, known, now) } }
 }
 
+/// The co-signers in the files are others: the session of one that is none of them any more ends at once, and who is one is read anew.
+fn Watch.drop_removed(mut w: Watch) needs { app.device.Disk } {
+    if w.phone.is_empty() { return }
+    if w.phone[0].connected() is .Some(id) {
+        let there = false
+        if app.beside.kept() is .Some(k) { for e in app.cosigners.live(app.cosigners.read(k)) { if e.id == id { there = true } } }
+        let now = w.now
+        if !there { w.phone[0].removed(id, now) }
+    }
+    w.again()
+}
+
 /// After every event, and before a frame. `worked`: the app did something, so the files may say another thing. `at`: the clock, in seconds.
 /// True: the co-signers changed, and the page that lists them reads them again.
 fn Watch.settle(mut w: Watch, visible: bool, worked: bool, others: bool, now: u64, at: u64) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
@@ -174,7 +186,10 @@ fn Watch.left(mut w: Watch) -> bool needs { app.device.Disk } {
     for g in std.mem.replace(mut w.gone, []) {
         let ours = if g.1.is_empty() { !others } else { !mark.is_empty() && g.1.contains(mark) }
         if !ours { if !g.1.is_empty() { wait.push(g.clone()) }; continue }
-        if app.beside.kept() is .Some(k) {
+        // Where the roster cannot be read now the co-signer would stay listed: it is looked for again.
+        let read: Result<Option<app.link.In>, app.call.Fault> = try app.beside.kept_surely()
+        if read is .Err(_) { wait.push(g.clone()); continue }
+        if read is .Ok(.Some(k)) {
             for e in app.cosigners.live(app.cosigners.read(k)) { if std.bytes.eq(e.pin, g.0) && app.cosigners.remove(e.id, at) { changed = true } }
         }
     }

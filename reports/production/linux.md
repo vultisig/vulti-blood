@@ -1,6 +1,6 @@
 # Linux: towards production
 
-30 December 2026. Branch `vulti-wip/linux-2`, on main `9be290b05` when it was measured: Blood 0.0.27 (`vulti/all-0.0.27` `f26e8fb64`, with clang as the back end: not yet the one compiler that every platform is to have), toolkit `vulti/ui-0.0.27` `2579547b5`. One container: Ubuntu 24.04, x86-64, 4 cores, no graphics card. Not ready: see "Owed".
+31 December 2026. Branch `vulti-wip/linux-files`: Blood 0.0.27, the one compiler for every platform. Two commits of it were tried, both built here by the recipe with the announced hashes: `0dda65b32` (`eb60a19b…`) and the candidate `565f42c7` (`f77f9ca7…`); from the same source they give the same app and helpers, byte for byte. Back end libLLVM 20.1.2; the toolkit's own C and the link by clang and lld 23.1.8, since clang 18 has no `#embed` (`linux/pkg/cc.sh` holds both to `release/pins`). That byte for byte was seen with the toolkit at `83bd1933`; the figures of the next section but the speeds are of `565f42c7` and the toolkit `vulti/ui-0.0.27` `7877893d`. One container: Ubuntu 24.04, x86-64, 4 cores, no graphics card. Not ready: see "Owed".
 
 ## Blood 0.0.27 against 0.0.25
 
@@ -17,18 +17,18 @@ Same machine, `checks/linux/compare.py`, medians of 5. The new build also has th
 
 What broke: a layer that needs a raw `extern service` has to be handed it from `main` (the opener); `origin.patch` and some names, mended by the Android session's branch, which is merged here. Nothing else.
 
-Run on a release build (`VB_KIND=release`, names of a trial, packaged) and on a test build: `vault.py` 29 of 29 on X11 and on Wayland, `doors.py` 11, `once.py` 10, `reminder.py` 14, `browser.py` 6, `identity.py` 12, `identity_new.py` 5, `side.py` 8. `release/check.py linux` finds nothing in either package. App 16,247,120 bytes, `.deb` 7,668,292, `.rpm` 8,068,981 without the translators' tables; a test build's app has 17,381,424.
-The toolkit's `linux_shell_tests` 81 of 83; the two others (Compose sequences; a probe that clang 18 does not build) fail without the Linux commits too.
+Run on `b37adc59d` as a release build (`VB_KIND=release`, names of a trial, packaged): `vault.py` 39 of 39 on X11 and on Wayland (a vault with a picture key alone, its backup, and its return on a new computer), `doors.py` 11, `once.py` 10, `reminder.py` 14, `browser.py` 6, `identity.py` 12, `identity_new.py` 5, `side.py` 8, `key_lost.py` 4. On a test build of the commit before: `daily.py` 89, `web.py` 34, `pair.py` 34, each on both desktops, `files.py` 31. `release/check.py linux` finds nothing in either package. App 16,330,720 bytes, `.deb` 7,683,028, `.rpm` 8,085,549 without the translators' tables.
+The toolkit's `linux_shell_tests` 83 of 85; the two others (Compose sequences; a probe that clang 18 does not build) fail without the Linux commits too.
 The release build is compiled with `-DUI_RELEASE` whoever starts it, and stops if one of the toolkit's switches is still in the program: `BLOOD_UI_FRAMES`, `BLOOD_UI_HEADLESS_SCRIPT`, `--headless-render` and `--headless-daemon` were.
 **A release build did not go through** before: its workspace stopped at the words of the tests' driver, which a release has not. And the extension in the package had the test build's name and host, so the app would not have answered it; `release/check.py` found that. Both mended. `VB_LINUX_TPM=1` with `VB_KIND=release` stops with an error before anything is made.
-**The workspace's whole suite** (`blood test app --skip-tag slow --timeout=120`): 884 of 884, with main merged in; two tests that fill or hang a disk need more than the 30 seconds that a test has by itself on this machine. The first run ever, 828 of 851, had 23 red: all of them tests that play a Mac (Quick Look, the SSH agent, "this Mac", a PDF's preview, a row's menu while another is open) or that ran out of time. None was a fault of the app. Before those, a passkey code held to the camera was one: it was not told for what it is on Linux and Windows.
+**The workspace's whole suite** (`blood test app --skip-tag slow --timeout=120`): 920 of 920 on `b37adc59d`, with main merged in; two tests that fill or hang a disk need more than the 30 seconds that a test has by itself on this machine. The first run ever, 828 of 851, had 23 red: all of them tests that play a Mac (Quick Look, the SSH agent, "this Mac", a PDF's preview, a row's menu while another is open) or that ran out of time. None was a fault of the app. Before those, a passkey code held to the camera was one: it was not told for what it is on Linux and Windows.
 
 **At rest**, locked, in 10 seconds: 43 wakings on X11 and 44 on Wayland (by the kernel's count of switches), 15 seconds after the start: 12 of the network's thread, which had 100 until it learned to rest (`reports/net/road-idle.md`), 20 of the two that listen to the desktop, 4 iroh's, 5 the window's own. On X11 the window's thread had 66: with every frame it asked the desktop some six questions about the display, twice. It asks now when the answer may have changed: the window moved, a monitor came or went, a panel changed, or a minute is over.
 
 **The window comes at once** also when the keyring is locked: 0.33 s to the window in `checks/linux/identity.py`, where it was 20 s. The keyring's own question stands beside it. A "no" is taken: nothing asks again until the person presses something that needs a key, and then once. What was pressed before waits and is done when the keyring opens. While the question stands open the app uses 310 ms of processor time in 10 s; after a "no" 850 ms, for it is looked at every two seconds and each time drawn, by software here.
 
 - **The network's identity** is an item of the keyring (the secrets review's design). One that lay in a file goes in, and the file goes once the keyring gives it back. No keyring, a refusal, or one that nobody unlocks: the file stays. Seen with a stand-in, and with GNOME's own keyring for the first case. A new one: `checks/linux/identity_new.py`, 5 of 5, with a relay in a network that has nothing but itself: made when the first code is shown, in the keyring and in no file, the same at the next start, another where it was taken away.
-- **The key that opens the vault is gone from the keyring:** nothing is made, a page says so. `checks/linux/key_lost.py`, 4 of 4 with GNOME's own keyring; the build before the rule fails 2. The way by the TPM, which is off, does not have the rule yet.
+- **The key that opens the vault is gone from the keyring:** nothing is made, a page says so. `checks/linux/key_lost.py`, 4 of 4 with GNOME's own keyring; the build before the rule fails 2. The way by the TPM, which is off, has the same rule: `tpm_app.py`, 13 of 13 on a TPM in software, on this commit too.
 - **A missing header of the desktop** stops the build and is named: tried without Wayland's, wgpu's, D-Bus's, RandR's and HarfBuzz's. Before, the same build said "ok" and gave a program without a window.
 
 ## Installed and removed in a clean system
@@ -39,11 +39,68 @@ The release build is compiled with `-DUI_RELEASE` whoever starts it, and stops i
 - `package-deb.sh` 15 of 15: installed, installed again, removed, purged; a link in the shared folder's place is refused. `package-rpm.sh` 13 of 13, with rpm on that Ubuntu.
 - The app as it was installed there, with that system's libraries: a new vault made, locked, opened again after a new start, a login added, found by Get and edited. `vault.py`: 4 of 4 while the vault is made, then 29 of 29 on X11 and on Wayland. From outside came the screen, the keyring and the other services of the test, and a Vulkan driver, since Ubuntu's own does not run on this machine's processor.
 
+## On Fedora
+
+The `.rpm` of `b37adc59d`, a release build (SHA-256 `d458b240ac5a051c2074aaddbaca5523030864b2ce93e2f1498b686a76da2774`, 8,085,549 bytes), on Fedora 45. Fedora's own container image (`Fedora-Container-Base-Generic-45-1.4.x86_64.oci.tar.xz`, SHA-256 `cfd51bdc8a26bc6f23c6993145e19e9a2be4c7af2aefa1f309c5e05e5beac197`, from `dl.fedoraproject.org`, as its CHECKSUM file says; that file's signature was not checked) started its dnf, which made a fresh root from the release repository as it was frozen, each package by Fedora's signature.
+
+- `checks/linux/package-fedora.sh`, 19 of 19: dnf installs it and brings what it asks for (Vulkan's loader, Mesa's drivers, xdg-utils, polkit) and what it recommends (keyring, portal, poppler-utils); no library is missing; again; removed, and what accounts share is kept.
+- `vault.py`, the app installed there, on Fedora's glibc, Mesa and LLVM: 39 of 39 on X11 and on Wayland.
+- `files.py`: photos, texts and PDFs by Fedora's poppler, 30 of 31. The last one hides the PDF tool on this computer and not in the Fedora, so it says nothing.
+
+A root and not a running Fedora: its kernel, its SELinux, its desktop, keyring, portal and polkit were not there; the test's own were. The package is not signed, and dnf says so.
+
+## Files in the vault
+
+`checks/linux/files.py`, in the running app: photo, PNG, text, PDF, a file of no known kind and one of exactly 16 MB go in and come out with the same bytes; a byte more is refused and said; renamed, deleted, there after a new start. Pictures open large, a text opens whole (new, on Windows too), a PDF shows its pages one by one with the Windows app's controls and opens large. Nothing decrypted is on the disk afterwards, in the app's folders and in `/tmp`.
+
+**A PDF is drawn by another program: a difference from the released app,** which draws it in its own process. Ours calls the system's `/usr/bin/pdfinfo` (how many pages) and `/usr/bin/pdftoppm` (one page) of poppler-utils, by these paths alone, the file by a socket to its input, the pixels by a pipe from its output (`linux/ui_shell/pdf_linux.c`). So the parser of a file that anybody may have made is not in the process that holds the open vault. The package names poppler-utils under Recommends; without it, or where it fails, the page says "No preview. Use Export", as for a file with a password.
+
+What the child cannot do, each tried by a stand-in tool that means harm (`checks/linux/pdf_jail.py`, 25 of 25; seven broken copies of the C are caught):
+
+| | How |
+|---|---|
+| Reach the network, or any other socket | a seccomp filter; without it the tool is not started. **Not a network namespace:** Ubuntu 24.04 and others keep those from programs without rights |
+| Write, make, delete or change a file | the same filter, by the flags of `open`; and a file size limit of 0 |
+| Read the person's files | Landlock, from Linux 5.13 on: the system's programs, libraries and fonts alone. **On an older kernel it could read them,** though tell nobody |
+| Start a program, look into or signal another, use the kernel's keyring | the filter |
+| Know anything of us | an empty environment, no descriptor but its three, arguments that are numbers of ours |
+| Stay, or eat the machine | 10 s by the clock, then killed; 10 s of processor, 1 GB of memory, output no larger than the page asked for |
+
+Its pixels are looked at for their size before they are used, and wiped with the page. The kernel's own copies in the pipe and the ended process are not ours to wipe.
+**Less than the released app has:** a text cannot be selected with the pointer (the toolkit has no such text), Copy takes all of it; a PDF's pages are turned, not scrolled, and one opened large is not turned there.
+
+## The web, and the breach check
+
+New on Linux: "Check for breached passwords" works, and with it Help from the web, its pictures and the relay map, which all came to nothing here before. `linux/ui_shell/on_linux/web_linux.blood` asks by the connection that the app has for its relays (`blood/net/secure`, TLS 1.3, checked against the system's own roots), so no HTTP client and no TLS were added to the app. The rules of what may be asked are the shared ones (`ui_shell.fetch`): https alone, five digits of the hash and never more, no redirect for them. As the released app: no proxy, nothing kept, 15 s without a byte and 60 s in all. Four threads of its own, so that no dialog waits for a page.
+
+`checks/linux/web.py`, 35 lines, X11 and Wayland: the running app in an empty network with a stand-in server, which only a hosts file and a root certificate of the test's make the right one; nothing in the app knows of it. Off by default and then silent; five digits, padded, nothing else said; the count shown. A 503, a redirect, more than 1 MiB, a reply cut short: no count, and "incomplete". A certificate of an unknown CA, for another name, out of date, or TLS 1.2 alone: the same, **and the digits were never sent.** A server that says nothing holds up nothing, and Lock closes its connection. The reader of replies has four tests of its own, 26 replies cut four ways each.
+
+**A failed check looked like a good one.** The shared app knew that a check was incomplete and did not say so. The released app says it on a PC and on a phone, with "Try again", and "Turn on the breach check in Settings." while it is off; the shared app does now too, but on the Mac, whose released page has neither. The Linux and the Windows app also have the released desktop app's lists of the breached, the old and those without a one-time code.
+
+**A server that speaks TLS 1.2 alone is not heard**; the released app would hear it. No public server was asked from here: the first real answer of Have I Been Pwned has still to be seen on a PC.
+
+**Time**, `checks/linux/web_beside.py`: the 5,000 logins, 4,991 ranges, from the first asked to the last, both apps asking the same server on this computer, one connection for each range in both.
+
+| The net, there and back | Released, s | Blood, s |
+|---|---|---|
+| 0 ms, medians of 3 | 42.9 | **22.0** |
+| 20 ms, one run | 347.0 | **87.7** |
+
+The released app asks one after the other, this one four at once, as the Mac's.
+
+## Day to day
+
+`checks/linux/daily.py`, new: one person, one device, the running app from the first login to the deleted vault: logins and their history, codes, cards, IDs, Wi-Fi, keys, search, sorting, retiring, notes, folders, CSV in and out, backups, decoy, locked Add and Edit, activity, renaming, deleting. 89 lines of 89 on X11 and on Wayland. A code is held to RFC 6238 worked out beside it, a Wi-Fi network's QR is read from the screen by zbar, the CSV by Python's own reader. It has not been compared picture by picture with the released app.
+
+`checks/linux/pair.py`, new: two of this app on two desktops of one computer, in one closed network: a vault of two devices made and its key checked, logins and a file synced, each opened by the other's code (from a picture of its screen; there is no camera here), saves while locked, renamed on both. 34 of 34 on both desktops. Of two edits made while they could not speak, the later one is on both, 15 to 28 s after they can again. Until then both say "Linked" and the minute of the last sync.
+
+**Found by it and mended, in the shared app:** in a note, Bold on an empty line, then a word, gave `****word`. The two marks alone are a horizontal rule, out of which our editor moved the caret; the released app leaves it between them. A test, red before.
+
 ## arm64
 
-Built on this x86-64 machine (`linux/pkg/arm64.sh`): `.deb` 7,665,712 bytes, `.rpm` 7,680,673; the same files and the same dependencies as the x86-64 packages. The renderer's library is wgpu-native's own v29.0.1.1 for aarch64 (SHA-256 `015fcdf1…`, `release/pins`), the desktop's libraries are Ubuntu's from ports.ubuntu.com, whose lists apt checks by signature.
+Built on this x86-64 machine (`linux/pkg/arm64.sh`) from `18d8a444a` with the final pins: `.deb` 8,073,840 bytes, `.rpm` 8,072,273, a test build. The desktop's libraries are 161 packages of Ubuntu's, each held to its SHA-256 (`linux/pkg/arm64.debs`), from the archive's snapshot of 30 December; before, whatever the archive had on the day. The link is by the same lld as on x86-64; before, by the cross binutils' `ld`, which nothing had pinned. The renderer's library is wgpu-native's own v29.0.1.1 for aarch64 (SHA-256 `015fcdf1…`, `release/pins`).
 
-Run under qemu's user mode, without a window: `blood/ui_app/walk.sh` 489 lines of 489, as on x86-64; a vault made on arm64 opens on x86-64 and the other way round (57 lines of 57 each); `vulti-mcp` starts and answers. **Not run on hardware: the window, the graphics, the keyring, the packages' installation, and every speed.**
+Run under qemu's user mode, without a window: `blood/ui_app/walk.sh` 520 lines of 520, the same as on x86-64 in each of its 15 scenarios, on this build; with one of the day before, a vault made on arm64 opens on x86-64 and the other way round (57 lines of 57 each); `vulti-mcp` starts and answers. **Not run on hardware: the window, the graphics, the keyring, the packages' installation, and every speed.**
 
 ## Keys in a TPM
 
@@ -70,17 +127,29 @@ With Blood 0.0.25. `checks/linux/compare.py`: the released 26.9, built from sour
 
 The same on 0.0.27 with all of main, a release build: 852 ms (816 to 954) against 2,571 (2,421 to 2,726); processor time 1,450 against 5,020 ms; memory 162 against 274 MB.
 
-**Get, unlock and save**, `checks/linux/beside.py`, medians of 7 (least to most), the vault made by hand in each app: one device, a picture key, one login. From the key or the click until the window looks as it stays, told from its pixels.
+**Get, unlock and save**, `checks/linux/beside.py`, medians of 7, on the release build of `b37adc59d` with the final pins (compiler `565f42c7`, toolkit `7877893d`), 31 December; the vault made by hand in each app: one device, a picture key, one login. From the key or the click until the window looks as it stays, told from its pixels.
 
 | | Released, ms | Blood, ms | Processor time, ms |
 |---|---|---|---|
-| Get while locked, to the login | 215 (210 to 231) | **52** (49 to 72) | 460; **90** |
-| The picture key chosen, to the page for the name | 1,981 (1,956 to 2,021) | **1,801** (1,617 to 1,911) | **3,020**; 6,450 |
-| The name typed, to the open vault | 459 (423 to 513) | **74** (69 to 86) | **1,210**; 1,950 |
-| A new login saved, to what follows | 471 (443 to 534) | **138** (125 to 193) | 930; **420** |
+| Get while locked, to the login | 266 | **56** | 560; **100** |
+| The picture key chosen, to the page for the name | 2,342 | **2,133** | **3,900**; 6,780 |
+| The name typed, to the open vault | 496 | **81** | **1,390**; 1,650 |
+| A new login saved, to what follows | 535 | **163** | 1,160; **530** |
 
-Reading a picture key costs Blood twice the processor time, spread over more cores: the wait is as long, a battery pays more. Not looked into. In an earlier series, with other programs on the machine, one save of twelve took 2.3 s, with nothing on the screen for 2.2 of them: seen once, cause not known.
-Search, a large vault and a PC with a graphics card were not compared.
+The day before, on toolkit `a099afadd`, the figures of both were lower (46 against 206, 1,595 against 1,955, 73 against 462, 132 against 459): the machine is not always as fast, and only the two beside each other can be compared.
+
+Of the processor time while a picture key is read about half is the software renderer, which draws the waiting circle (by thread: 2,220 of 4,340 ms); there is no graphics card here. It was more: the toolkit drew what moves 120 times a second, now 30 times where the processor does it.
+
+**A click that was answered two seconds late.** On X11, 6 of 300 saves had nothing on the screen for 2.2 s. The graphics driver shows each picture from a thread of its own, and a screen reader is answered from another; both read the connection on which the window's clicks arrive, and a click that one of them read lay in memory until the window's thread looked again by itself. Both have a connection of their own now. With two processors kept busy, 200 saves each: before, 3 late ones; after, none, the slowest 223 ms. Wayland was not concerned.
+**With 5,000 logins more**, the same CSV brought in by each app (`beside.py ... large`), medians of 4, the same build:
+
+| | Released, ms | Blood, ms | Processor time, ms |
+|---|---|---|---|
+| The name typed, to the open vault | 8,647 | **1,540** | 13,410; **7,920** |
+| A letter more in the search | 47 | 38 | 100; 75 |
+| A new login saved, to what follows | 1,601 | **357** | 5,715; **1,265** |
+
+The search's time is until the window stands still, and the list was already short before the last letter: no more than that both are fast enough. A PC with a graphics card was not compared.
 
 ## Mended today
 
@@ -91,7 +160,7 @@ Search, a large vault and a PC with a graphics card were not compared.
 | One damaged frame ended an MJPEG camera | a test, red before |
 | No browser was told of the helper, and the package had no extension | `checks/linux/browser.py`, 6 of 6: a real Chromium with the packaged extension is answered by the app |
 | The packages lacked the notices of others' work | read in both packages. Needs `THIRD-PARTY-NOTICES.md` of `vulti-wip/review-store`: merge that first, or `build.sh` stops |
-| The `.rpm` did nothing after it was removed | its script is in the package; **not run**, see below |
+| The `.rpm` did nothing after it was removed | its script is in the package; run on Fedora 45 |
 
 ## Run on the packaged build of 0.0.25
 
@@ -100,11 +169,11 @@ Of the Linux workspace's tests picked by name, 120 of 122 pass. The two others f
 
 ## Owed
 
-- The `.rpm` on a Fedora: here it went into Ubuntu with rpm and without asking for what it needs (`--nodeps`). Graphics by a computer's own driver.
+- A running Fedora, with SELinux and its own desktop. Graphics by a computer's own driver.
 - TPM keys: written, off, not read by a cryptographer, no real TPM asked.
 - arm64 on a real machine.
 - Upgrade from a released version and back: nothing run on Linux.
-- PDF pages, breach check, opening attachments.
+- The breach check and Help against the real servers.
 - Firefox and Flatpak browsers: the files are written and tested as files, no such browser has run.
-- Real polkit, logind, NetworkManager, portal, camera, graphics card, Fedora, a PC without AVX.
-- The features row by row: 26 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 13 of them whole.
+- Real polkit, logind, NetworkManager, portal, camera, graphics card, a PC without AVX.
+- The features row by row: 111 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 65 of them whole. Most of what is left needs a browser's page, an agent, a member of another vault or a third device.

@@ -2,8 +2,8 @@
 # The one command for a clean checkout: what the root workspace's tests need, then the tests.
 #   scripts/check.sh [--slow] [--changed <base commit>] [arguments for cargo test]
 # 1. Three tests compare the copies of Vulti's reference in the harnesses with Vulti's own files at the pinned commit, read from a clone
-#    (VULTI_CLONE, else ../vulti); without one they fail. So the clone is made when it is absent: github.com/vultisig/vulti, public, read
-#    only; nothing of it is built or run. An existing folder is left as it is.
+#    (VULTI_CLONE, else ../vulti); without one they fail. Where there is none, a mirror of github.com/vultisig/vulti (public, read only) is
+#    made in ~/.cache and read; the same mirror gives cargo the reference where cargo has not got it yet.
 # 2. scripts/build-blood.sh: the Blood libraries the tests load, and the crypto seam.
 # 3. cargo test. About 32 minutes and 5 GB on 4 cores from nothing (reports/speed-of-work).
 # --slow: after them, the tests a plain `cargo test` leaves out for their minutes, each by name (23 minutes on 4 cores):
@@ -12,8 +12,8 @@
 #   out); everything, where one file cannot be placed; nothing, where no file reaches a test here. For a gate before a push. With --slow
 #   the slow tests run only if their package is among those reached.
 # The compiler is the one of BLOOD_VERSION, which is not the app's: VB_ROOT_BLOOD=<that blood program> names it where `blood` on PATH is
-# another (else PATH, then ~/.blood/bin). Version and store vintage must be BLOOD_VERSION's, or this stops; the build id differs by system
-# (BLOOD_VERSION's is the Mac's, #609f4152; Linux x86-64's is #22a8a91f).
+# another (else PATH, then ~/.blood/bin). Version and store vintage must be BLOOD_VERSION's and, where BLOOD_VERSION.sha256 has a line for
+# this system, its bytes those, or this stops (the build id in BLOOD_VERSION is the Mac's and differs by system).
 set -eu
 cd "$(dirname "$0")/.."
 slow=; base=
@@ -22,17 +22,8 @@ while :; do case "${1:-}" in
     --changed) base=${2:?--changed <base commit>}; shift 2 ;;
     *) break ;;
 esac; done
-if [ -n "${VB_ROOT_BLOOD:-}" ]; then
-    [ -x "$VB_ROOT_BLOOD" ] || { echo "check: VB_ROOT_BLOOD=$VB_ROOT_BLOOD is no program" >&2; exit 2; }
-    PATH="$(cd "$(dirname "$VB_ROOT_BLOOD")" && pwd):$PATH"; export PATH
-fi
-want=$(sed 's/(#[0-9a-f]*, /(/' BLOOD_VERSION); have=$(PATH="$PATH:$HOME/.blood/bin" blood --version | sed 's/(#[0-9a-f]*, /(/')
-[ "$want" = "$have" ] || { echo "check: the compiler is '$have', BLOOD_VERSION wants '$want' (VB_ROOT_BLOOD=<the program>)" >&2; exit 2; }
-# On Linux x86-64 also its bytes: the release's own build, as two machines of ours have it from the installer (2026-12-31).
-if [ "$(uname -sm)" = "Linux x86_64" ]; then
-    sum=$(PATH="$PATH:$HOME/.blood/bin" sh -c 'sha256sum < "$(command -v blood)"' | cut -c1-64)
-    [ "$sum" = 00ef5d447d5caaf6ee633e00cf645aeb4904c7fd9f0e381145721d99067bfc88 ] || { echo "check: this blood 0.0.22 is not the release's Linux build (SHA-256 $sum)" >&2; exit 2; }
-fi
+. scripts/reference.sh
+compiler_is_pinned || exit 2
 
 only=; not=
 if [ -n "$base" ]; then
@@ -49,8 +40,11 @@ if [ -n "$base" ]; then
 fi
 # What a caller set for another compiler (the gate's 0.0.23 and its toolkit's std store) is not this one's.
 unset BLOOD_STD_STORE BLOOD_SRC BLOOD_DB BLOOD_JOBS BLOOD_CACHE_DIR
-clone=${VULTI_CLONE:-$(pwd)/../vulti}
-[ -d "$clone" ] || git clone --quiet --no-checkout https://github.com/vultisig/vulti "$clone"
+# Vulti's reference, twice needed: the three tests of 1 read its files at the pinned commit, and cargo builds it as a dependency.
+target_is_ours "$(pwd)" || exit 2
+reference_for_cargo || exit 2
+[ -d "${VULTI_CLONE:-$(pwd)/../vulti}" ] || reference_mirror || exit 2
+clone=${VULTI_CLONE:-$(pwd)/../vulti}; [ -d "$clone" ] || clone=$mirror
 export VULTI_CLONE="$clone"
 scripts/build-blood.sh
 # The last line says what ran, for a caller that shows one line.

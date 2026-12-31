@@ -1,6 +1,6 @@
 #!/bin/sh
-# As root in a clean system: installs, installs again and removes the .rpm with rpm itself. No Fedora is within this machine's reach: here it is Ubuntu with rpm,
-# so what the package needs is not asked for (--nodeps), and that part stays to be seen on a Fedora.      package-rpm.sh /root/vulti-blood-...rpm
+# As root in a clean system: installs, installs again and removes the .rpm with rpm itself. On Ubuntu with rpm,
+# where what the package needs is not asked for (--nodeps); on a Fedora: package-fedora.sh.      package-rpm.sh /root/vulti-blood-...rpm
 set -eu
 pkg=$1 bad=0
 ok() { n=$1; shift; if "$@" >/dev/null 2>&1; then echo "PASS $n"; else echo "FAIL $n"; bad=$((bad + 1)); fi; }

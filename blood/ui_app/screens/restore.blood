@@ -249,7 +249,7 @@ fn App.receive_backup(mut s: App, move a: ui_shell.jobs.Answer) needs { app.devi
         s.error = s.t("This file is not a Vulti backup")
         return
     }
-    let current = app.device.Disk.read(app.stored.MAIN)
+    let .Some(current) = app.device.Disk.checked_read(app.stored.MAIN) else { file.zeroize(); s.error = s.t("Could not read this vault."); return }
     let same = if current is .Some(raw) { app.backup.belongs(id, raw) } else { false }
     if current.is_none() && (s.open.there() || s.has_main) { file.zeroize(); s.error = s.t("Could not read this vault."); return }
     s.clear_backup()

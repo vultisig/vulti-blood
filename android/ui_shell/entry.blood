@@ -159,7 +159,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
         let held: app.net_identity.Held = provide { app.phone.Network } { app.net_identity.begin(app.phone.network(), folder) }
         let called = app.phone.called()
         let changes = app.phone.Changes.empty()
-        provide { std.Unsafe, std.sys.Threads.Live, libtailcat.Trust.System } { if move app.phone.open_road(folder, called, held.text, mut changes) is .Some(w) { way.push_linear(move w) } }
+        provide { std.Unsafe, std.sys.Threads.Live, libtailcat.Trust.System } { if move app.phone.open_road(folder, called, held, mut changes) is .Some(w) { way.push_linear(move w) } }
         if way.is_empty() { changes.finish() }
         let kept = match std.hot.try_box_new_shared<Kept>(Kept {
             folder: folder.clone()

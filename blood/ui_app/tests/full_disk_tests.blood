@@ -170,6 +170,7 @@ layer Stuck(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, gate: std.
     }
     fn remove(name: str) { provide { app.device.Memory(files) } { app.device.Disk.remove(name) } }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(files) } { app.device.Disk.checked_names(folder) } }
 }
 
 /// A login is added, its save is stuck at the file `at`, and Lock comes over it. Then the disk answers, or refuses. With the app's two threads.
@@ -477,6 +478,40 @@ test "two abandoned disk calls block new dispatch until both replies arrive" {
             assert one && two && both == 2 && remaining == 1
             assert stuck && !app.patient.dispatch(stuck, false) && app.patient.dispatch(stuck, true)
             assert !app.patient.is_out(late) && app.patient.dispatch(app.patient.is_out(late), false)
+        }
+    }
+}
+
+test "what the disk refused is given to nobody: a share saves first, and ends where it cannot" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let (w, _) = provide { app.device.Memory(b.files), app.Inline(b.waiting) } { app.saves_tests.vault()? }
+            let m = mac.sharing.Member { id: "m-1", name: "Ada's phone", kind: "phone", key: app.device.Keys.public(), identity: app.device.Keys.identity(), added_at: T0 }
+            provide { app.screens_tests.Full(b.files), app.Inline(b.waiting) } {
+                w.s.note([app.shares.Done { kind: actlog.activity.DECOY.clone(), count: 1 }])
+                for _ in 0..4 { app.work(mut w.s) }
+                assert w.s.refused
+                let said = match move (try app.share.pack_from(mut w.s, 1, m, 0, "Mac A")) { .Ok(_) => "", .Err(e) => e.why.clone() }
+                assert said == app.stored.unwritten().why
+                // A device that is a member already, and nothing of its own to take in: the save that comes first is refused too.
+                w.s.sharing.share = app.share.Host { step: .Saved, n: 7, member: m.clone() }
+                app.share.poll(mut w.s)
+                assert w.s.sharing.share.step == .Saving
+                for _ in 0..4 { app.work(mut w.s) }
+                assert !w.s.sharing.share.on() && w.s.refused
+            }
+            provide { app.device.Memory(b.files), app.Inline(b.waiting) } {
+                w.s.error = ""
+                w.s.sharing.share = app.share.Host { step: .Saved, n: 8, member: m.clone() }
+                app.share.poll(mut w.s)
+                assert w.s.sharing.share.step == .Saving
+                for _ in 0..2 { app.work(mut w.s) }
+                assert !w.s.refused && (w.s.sharing.share.step == .Sealing || w.s.sharing.share.step == .Sending || !w.s.sharing.share.on())
+                assert (try { let _ = app.share.pack_from(mut w.s, 9, m, 0, "Mac A")?; true } catch { app.call.Fault { .. } => false })
+                w.s.end_app()
+            }
         }
     }
 }

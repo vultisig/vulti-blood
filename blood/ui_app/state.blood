@@ -146,8 +146,9 @@ pub enum Msg {
     Hide { picture: u64 }
     ToCheck
     ScanCheck { on: bool }
-    /// The code's or the picture's image, to keep.
+    /// The code's or the picture's image, to keep: as a file, or in the phone's gallery.
     SaveKey
+    KeyToPhotos
     NotNow
     /// An image was dropped or chosen.
     Image { bytes: Vec<u8> }
@@ -274,6 +275,7 @@ pub enum Do {
     CheckCode
     Commit
     SaveKey
+    KeyToPhotos
     /// The name (and passphrase) of a key that was read: open.
     OpenVault
     SaveLogin
@@ -353,6 +355,11 @@ pub struct App {
     used_said: Option<(str, str)> = .None
     /// The storage could not be told: no vault is made or taken in, for there may be one (`app.places.Shut`).
     unread: bool = false
+    /// Why, where it is the main vault's file; and whether this run of the app has noted it.
+    main_unread: app.stored.Unread = .No
+    main_noted: bool = false
+    /// The first start that could not read it is some minutes ago (`app.stored.unread_since`).
+    main_apart: bool = false
     has_main: bool = false
     incoming: IncomingBackup = IncomingBackup {}
     wants_third: bool = false
@@ -413,6 +420,8 @@ pub struct App {
     notice: str = ""
     /// The device key's answers, for the quick store.
     memo: u64 = 0
+    /// The public half of the key that gave them.
+    memo_key: Vec<u8> = []
     /// How often a vault was opened (`entered`).
     openings: u64 = 0
     /// The version of the vault the quick store is of.
@@ -421,6 +430,11 @@ pub struct App {
     quick_had: Vec<u8> = []
     /// Since when it is being made.
     quick_at: u64 = 0
+    /// It is made in turns, so that a phone's key, which answers for seconds after a check, loses nothing, and Get comes in between: how many of its sites are
+    /// known and how many there are (0: none yet); how many a turn asks for, and since when this one runs.
+    quick_part: Turns = Turns {}
+    quick_most: u64 = QUICK_FIRST
+    quick_turn: u64 = 0
 
     /// The store of every secret field, and of the last secret that was copied.
     secrets: ui.Secrets = ui.Secrets.new()
@@ -493,6 +507,8 @@ pub struct App {
     look_idle: bool = false
     /// A change of the person's was refused by the disk, and no save went well since.
     unsaved: bool = false
+    /// The last save was refused, whoever's it was: what is shown is not on the disk, and nothing of it is given to anybody (`app.share.pack_from`).
+    refused: bool = false
     /// Since when a Lock waits for a save, in Unix seconds. 0: none does.
     lock_from: u64 = 0
     /// When a save that Lock came over is given up. 0: none is out.
@@ -651,6 +667,7 @@ pub fn App.close(mut s: App) {
     s.clear_backup()
     s.lock_from = 0
     s.unsaved = false
+    s.refused = false
     s.forget_pictures = true
     s.forget_drawn = true
     s.let_key = true
@@ -673,6 +690,10 @@ pub fn App.close(mut s: App) {
     s.quick_of = 0
     s.quick_had.zeroize()
     s.quick_had = []
+    // Between two turns of Get's store: what the decoy's session has written by now. A turn that is out does it itself.
+    if s.quick_part.total != 0 && !s.is_running("quick") { let _ = s.start(.App, .Again) }
+    s.quick_part = Turns {}
+    s.quick_most = QUICK_FIRST
     s.own_uses = app.uses.Mine {}
     s.used_before = std.Map.new()
     s.used_said = .None
@@ -1245,6 +1266,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
             else if s.key_ends_checked() && (s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some() && !s.key_waits()) || (s.screen is .Sharing { screen: .PictureMadeOn { .. } } && !s.sharing.pics.receiving)) { s.check_error = ""; s.screen = .CheckKey { code: false } },
         .SaveKey => if s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some()) { s.todo.push(.SaveKey) },
+        .KeyToPhotos => if s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some()) { s.todo.push(.KeyToPhotos) },
         .NotNow => { if s.screen == .KeepBackup && s.open.stored.boxes_lost { s.screen = .Unlocked } else if s.screen == .SecondDevice { s.wants_third = false; s.screen = .Unlocked } }
         .Image { bytes } => {
             if s.screen == .CheckScan { s.screen = .CheckKey { code: false } }
@@ -1532,6 +1554,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.w = info.w
             s.tall = info.h
             s.fit_height()
+            lay_text(mut s)
             // fit_height handles height changes. fit_list checks the viewport and
             // headers after dispatch. Only letter tiles reflow inside the list.
             if old_h == s.h && across != s.tiles_across() && s.open.there() { s.lay_out() }

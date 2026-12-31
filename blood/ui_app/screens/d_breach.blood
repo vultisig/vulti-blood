@@ -8,6 +8,9 @@ namespace app.system
 const KEPT_BREACH: str = "breachCheck"
 /// `BreachCheck.parallel`
 const AT_ONCE: u64 = 4
+/// On Linux the host itself has no more than four connections open (app.host_linux.WEB_HANDS); the others wait in its line, so that a connection need not
+/// wait for the window's next turn.
+const IN_LINE: u64 = 24
 
 pub struct Breach {
     known: bool = false
@@ -69,7 +72,7 @@ pub fn look_breaches(mut s: app.App, wanted: [str]) {
     s.system.breach.line = []
     for p in wanted { if !s.system.breach.ranges.contains(p) && !s.system.breach.line.contains(p) { s.system.breach.line.push(p.clone()) } }
     s.system.breach.turn += 1
-    for _ in 0..AT_ONCE { ask_range(mut s) }
+    for _ in 0..if s.words.os == .Linux { IN_LINE } else { AT_ONCE } { ask_range(mut s) }
 }
 
 fn ask_range(mut s: app.App) {

@@ -18,10 +18,10 @@ end=0
 red() { grep -v '^warning' "$to/$1.said" | head -40 >&2; echo "others: the $2 app does not compile" >&2; end=1; }
 made windows; made android
 db=$("$here/db.sh" push-windows "$to/windows")
-(cd "$to/windows" && "$here/kept.sh" push-windows-types "$to/windows" blood check app && env ${db:+BLOOD_DB="$db"} "$here/kept.sh" push-windows "$to/windows" blood build app.main --target windows-x64 --emit ir -o "$to/windows/ir") > "$to/windows.said" 2>&1 || red windows Windows
+(cd "$to/windows" && "$here/kept.sh" push-windows-types "$to/windows" blood check app shell/ui_shell && env ${db:+BLOOD_DB="$db"} "$here/kept.sh" push-windows "$to/windows" blood build app.main --target windows-x64 --emit ir -o "$to/windows/ir") > "$to/windows.said" 2>&1 || red windows Windows
 rm -rf "$to/windows"
 (cd "$to/android" && "$here/kept.sh" push-android "$to/android" blood check app shell/ui_shell shell/ui_keys) > "$to/android.said" 2>&1 || red android Android
 env -u BLOOD_DB PATH="$R/app-check-bin:$PATH" BLOOD_STD_STORE="$R/app-check-std" BLOOD_CACHE_DIR="$R/use/iphone" sh "$root/ios/ui_shell/check/types.sh" "$to/iphone" > "$to/iphone.said" 2>&1 || red iphone iPhone
 grep -h '^kept:' "$to/windows.said" "$to/android.said" "$to/iphone.said" 2> /dev/null || :
-[ $end = 1 ] || echo "others: Windows: app type-checked without its tests, and compiled to IR (windows-x64, what the program reaches); Android and the iPhone: app, shell/ui_shell, shell/ui_keys type-checked. NOT checked: Windows' shell/ui_shell, where a function nothing calls passes (2 definitions of tests and a probe are refused as it stands, till the move to 0.0.27). None linked or run"
+[ $end = 1 ] || echo "others: Windows: app and shell/ui_shell type-checked without the app's tests, and compiled to IR (windows-x64, what the program reaches); Android and the iPhone: app, shell/ui_shell, shell/ui_keys type-checked. None linked or run"
 exit $end
