@@ -85,4 +85,13 @@ rm -rf "$ws.iphone" "$ws.iphone.walk"; look "the iPhone's entry" iphone || :; rm
 look "the core (scripts/check.sh --slow)" env -u BLOOD_JOBS CARGO_TARGET_DIR="$ws.eye.rust" VB_ROOT_BLOOD="${VB_ROOT_BLOOD:-$HOME/.blood/bin/blood}" \
     "$here/../../scripts/check.sh" --slow ${VB_SLOW_BASE:+--changed "$VB_SLOW_BASE"} || :
 rm -rf "$ws.eye.rust"
+# The 24 harnesses outside the root workspace (scripts/check-others.sh): those the files changed since VB_SLOW_BASE can reach. All of them
+# take 137 minutes on 4 cores and are not this gate's: they are owed before a release and whenever BLOOD_VERSION moves.
+if [ -n "${VB_SLOW_BASE:-}" ]; then
+    look "the harnesses outside the root (scripts/check-others.sh --changed $VB_SLOW_BASE)" env -u BLOOD_JOBS CARGO_TARGET_DIR="$ws.eye.rust" \
+        VB_ROOT_BLOOD="${VB_ROOT_BLOOD:-$HOME/.blood/bin/blood}" "$here/../../scripts/check-others.sh" --changed "$VB_SLOW_BASE" || :
+    rm -rf "$ws.eye.rust"
+else
+    echo "slow: the 24 outside harnesses: not run here (no VB_SLOW_BASE; scripts/check-others.sh runs them, 137 minutes)"
+fi
 exit $end
