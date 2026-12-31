@@ -1,6 +1,6 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main 6abd2931 (2026-12-31T21:57:27+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main a32dd4c2 (2026-12-31T22:05:34+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. **run**: a check exists and has not been run or reported there. **device**: needs a device (which and what: below). **nobody**: no check or no owner of one (who should: below). **as released**: the released app has it alike and decision 55 keeps it. Column **E** is the owner's: shown, not counted. The extensions rewritten in Blood are a plan and no condition: left out. 
 
@@ -143,7 +143,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - run Chrome ext.: Part: 4438 walk Chromium 174/174 open, locked sites, other-device code 16 of 16. checks/ext/test.sh CLONE (released unit checks) not run on it; popup rows (add, languages) unshown. Extensions session (`reports/production/TEST-NOW.md` b56977fa)
 - run Edge ext.: Part: 4438 walk Edge 174/174 open, locked sites, other-device code 16 of 16. checks/ext/test.sh CLONE (released unit checks) not run on it; popup rows (add, languages) unshown. Extensions session (`reports/production/TEST-NOW.md` b56977fa)
 - run Firefox ext.: Part: 4438 walk Firefox 174/174 open, locked sites, other-device code 14 of 15. checks/ext/test.sh CLONE (released unit checks) not run on it; popup rows (add, languages) unshown. Extensions session (`reports/production/TEST-NOW.md` b56977fa)
-- 🔴 Wasm app: 4438 page: no real-device linking, AutoFill, extension, agents, ssh; feature table (221) still has stand-in, unwalked and impossible rows. No mend (`reports/production/TEST-NOW.md` a1c6ca4d)
+- 🔴 Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): experiment, for test vaults, as its honest end. (`reports/production/TEST-NOW.md` a1c6ca4d)
 
 ### U: Moves across and back, mixed devices sync, side by side nothing fights (decision 73; ships first)
 
@@ -158,7 +158,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - nobody Chrome ext.: Vault moves do not apply. Side by side with released extension in one Chromium claimed, never run; no check. Extensions session (`reports/ext/try-it.md` 66a24c88)
 - nobody Edge ext.: Vault moves do not apply. Side by side with released extension in one Edge claimed, never run; no check. Extensions session (`reports/ext/try-it.md` 66a24c88)
 - nobody Firefox ext.: Vault moves do not apply. Side by side with released extension in one Firefox claimed, never run; no check. Extensions session (`reports/ext/try-it.md` 66a24c88)
-- nobody Wasm app: No backup, kit or pairing run between the current module and released 26.6-26.9; linking greyed on the public page. wasm session (`reports/production/TEST-NOW.md` 15eedf49)
+- nobody Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): 26.6-26.9 into the browser 8 of 8, out refused as decided. (`reports/production/TEST-NOW.md` 15eedf49)
 
 ### I: Upgrade in place of the released app, its store read where it lies (decision 74)
 
@@ -171,7 +171,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - 🔴 Linux: Released store opens 43/43 only by code no build calls; package/folder names are constants (as-update.md). Linux session. (`reports/upgrade/report.md` 5772deb9)
 - device Safari ext.: Mac: released 26.9 app updated in place (REPLACES_RELEASED=yes), its Safari extension still on and filling. No run (`reports/ext/try-it.md` 66a24c88)
 - nobody Chrome ext., Edge ext., Firefox ext.: Store update of released 26.9 extension under its ids is planned, no check and no run. Extensions + upgrade sessions (`reports/production/as-update.md` 77ff60df)
-- nobody Wasm app: does not apply: there is no released browser app to replace; own older vaults open (demo.md 4438). No report says it does not apply
+- nobody Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): does not apply.
 
 ### S: Secrets, Lock, decoy, no dumps
 
@@ -181,10 +181,10 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - 🔴 Android: Clipboard mended on vulti-wip/android-clip (tried on Android 12, 14, 16), decided: secure reads it, then one toolkit push (waits for the owner's yes in the render session). Red until a landing has the pin. (`reports/production/TEST-NOW.md` cff098ac)
 - nobody Wear: Core memory search clean (arm64); no search of watch disk, logcat or dumps of the built app. Wear session (emulator).
 - 🔴 Windows: Picture wipe and card reader mended on vulti-wip/pictures-wiped 87d2585aa, not on main; its Windows run 53037458544 has no result. (`reports/review-2026-12-30/secure.md` 4d36532d)
-- 🔴 Linux: Unmended (3 of 8 new keys). Dump and keyring reds mended (no_dumps_linux.c, identity.py). callers.patch for pictures also unapplied. (`reports/production/TEST-NOW.md` 78f109a8)
+- 🔴 Linux: A press on Lock could be lost (3 of 8 new keys): mended on branches, not on main. Picture callers.patch unapplied. (`reports/production/TEST-NOW.md` a32dd4c2)
 - nobody Safari ext.: No search of Safari extension storage, logs or socket traffic for secrets on current code; no check. Secure session
 - nobody Chrome ext., Edge ext., Firefox ext.: No search of extension storage, memory, clipboard or console against released 26.9; no check. Secure session
-- 🔴 Wasm app: Paste residue mended (0 left, 4438), but the key sealing the kept files and device keys lies unsealed in the profile; clipboard can keep a secret (`reports/web/demo.md` 96b04d94)
+- 🔴 Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): experiment as the honest end. (`reports/web/demo.md` 96b04d94)
 
 ### T: No stand-in or test door
 
@@ -197,7 +197,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - 🟢 Linux: x86-64 release build 0 of 52, 0 faults, switches write 0 bytes. arm64 package of 4438: TEST-NOW says check 0. (`reports/production/release.md` 12ad6824)
 - device Safari ext.: Mac: release/build.sh mac then release/check.py over the .appex; no Apple release build has ever run (`reports/ext/try-it.md` 66a24c88)
 - 🟢 Chrome ext., Edge ext., Firefox ext.: Release check 0 of 52 on the 4438 zips (main 7c86390a); no blood/ext change since (`reports/production/TEST-NOW.md` 2d12badf)
-- 🔴 Wasm app: Published app stands in for Touch ID (always yes); a browser has none. Release check itself is 0. owner: accept for an experiment or gate it (`reports/web/demo.md` ec1ae1f6)
+- 🔴 Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): experiment as the honest end. (`reports/web/demo.md` ec1ae1f6)
 
 ### C: Core = Rust, building compiler
 
@@ -210,7 +210,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - 🟢 Linux: Pin 565f42c7: 7.1M cases x86-64 and arm64, 0 wrong; slow gate core 348/0 and 24 harnesses 285/0. (`reports/fork/move-0.0.27/core.md` 566b3583)
 - nobody Safari ext.: does not apply: Blood part is a socket relay with no core crypto; no report says so (`reports/ext/report.md` 8820301d)
 - 🟢 Chrome ext., Edge ext., Firefox ext.: does not apply: the extension zips hold no Blood code, so no core (`reports/production/TEST-NOW.md` 429d47ec)
-- nobody Wasm app: Only xchacha and p256 ran under node/Chromium (older compiler); no whole core-vs-Rust differential on wasm32 with 565f42c7. Core session
+- nobody Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): wasm32 run queued with core.
 
 ### P: Speed and size
 
@@ -223,7 +223,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - 🔴 Linux: Core rows over the Rust, no mend. Start-screen CPU red mended; app beats released on start, get, save, size. Core session. (`reports/fork/move-0.0.27/core.md` 0cfad983)
 - nobody Safari ext.: No Safari timing or appex size beside released extension on current code; on a Mac. Speed-of-work + Mac agent
 - 🔴 Chrome ext., Edge ext., Firefox ext.: speed: no difference beside released 26.9 on Linux (40 rounds; two rows not run in Firefox); red by size only, if the zip counts (`reports/speed-of-work/extension-and-web.md` eee07f95)
-- 🔴 Wasm app: 1,000 logins: import 4.4 s, opening 3.4-3.9 s, page stands still; P-384 slower than the Rust crate. Web session, then core. (`reports/speed-of-work/extension-and-web.md` eee07f95)
+- 🔴 Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): 3.3 s stand-still, being mended. (`reports/speed-of-work/extension-and-web.md` eee07f95)
 
 ### L: Look as the Mac app
 
@@ -245,12 +245,12 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - run Linux: Slow gate green on 4436, not run on 4438; release/green still at 4424; walks, fuzz, 2-3 devices shown. No killed-mid-save check found (nobody). Rerun slow.sh on the candidate.
 - device Safari ext.: Mac: the site walk has no Safari driver; by hand including app quit (ext/mac.md step 12). No walk, fuzz or kill run in Safari (`reports/ext/try-it.md` 66a24c88)
 - nobody Chrome ext., Edge ext., Firefox ext.: Part: 174 sites, two vaults 12/12, code from 2nd device. No app killed/unreachable, bad network or full disk run for the extension; no JS fuzz. Fuzz/ext sessions (`reports/production/TEST-NOW.md` b56977fa)
-- nobody Wasm app: Part: 4438 781+81+24 checks, drops 383, app 548, two devices in page, 1,000 logins. No tab killed mid-save, full quota or bad network run (`reports/web/demo.md` 3d01f8f9)
+- nobody Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): 28 checks, 66 kills, 0 lost. (`reports/web/demo.md` 3d01f8f9)
 
 ### H: Real hardware
 
-- device Mac: Owner's Mac runs 4427 (0.0.27), owner earlier "all works"; no counts. Install 4439, do TEST-NOW "Mac, Check first" and write each result. (`reports/production/TEST-NOW.md` 8ad26f84)
-- device iPhone: iPhone Air runs 4427 (0.0.27); only "unlocked" reported. Install 4439, do TEST-NOW "iPhone, Check first" (10 points) and write results. (`reports/production/TEST-NOW.md` 8ad26f84)
+- device Mac: Owner's Mac runs 4427 (0.0.27), owner earlier "all works"; no counts. Install 4439, do TEST-NOW "Mac, Check first" and write each result. (`reports/production/TEST-NOW.md` a32dd4c2)
+- device iPhone: iPhone Air runs 4427 (0.0.27); only "unlocked" reported. Install 4439, do TEST-NOW "iPhone, Check first" (10 points) and write results. (`reports/production/TEST-NOW.md` a32dd4c2)
 - device Apple Watch: No physical watch seen by the Mac. Pair the owner's watch (Developer Mode), run TEST-NOW W5, W6 and its 10 checks. owner: yes to registering. (`reports/production/TEST-NOW.md` 24644ee2)
 - device Android: arm64 phone: android-app.md steps 1-10 with a test vault; the 4439 arm64 files have been started by nobody.
 - device Wear: Real Wear OS watch: reports/wear/watch-entry.md and TEST-NOW Wear steps; nobody has run it on one.
@@ -270,7 +270,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - device Android, Windows, Linux: the reds of 30 December are mended (notices in every package, the Wayland protocols named, Android's reader tree); a screen reader once on each (`reports/ui/ledger-ui.md` 31219f58)
 - device Wear: Wear: notices are in the package; a reader once. Watch: whether its package carries the notices was not looked at (`reports/ui/ledger-ui.md` 31219f58)
 - device Safari ext., Chrome ext., Edge ext., Firefox ext.: the owner, at the upload: confirm the data form; the reasons exist; popup: 43 controls, all named (`reports/ui/ledger-ui.md` ab404fd9)
-- run Wasm app: notices are published with the next publishing (wasm session); then a screen reader once (`reports/production/notices.md` 8abf2465)
+- run Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): check.py 0 found; a reader on a device. (`reports/production/notices.md` 8abf2465)
 
 ### D: Docs, clean build
 
@@ -283,7 +283,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - run Linux: Follow release/README on a fresh machine; same bytes on two set-up machines shown. Symbol-font and pin reds mended (87117aba).
 - device Safari ext.: Mac: follow ext/mac.md Build from a clean checkout; its steps still name 3f6bfc16 clone and were not run whole (`reports/ext/try-it.md` 66a24c88)
 - run Chrome ext., Edge ext., Firefox ext.: Docs exist (TEST-NOW "Extensions", blood/ext/browser.md); not followed on a clean machine, only clean checkouts. Release session (`reports/production/try-it.md` e707d6a1)
-- run Wasm app: Follow demo.md "Build it" / release/build.sh wasm on a clean machine; README still says 0.0.22. Release + wasm sessions
+- run Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): from nothing in 8 minutes.
 
 ### E: Owner's steps: release build, signing, store files (shown, not counted)
 
@@ -296,7 +296,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - 🟢 Linux: x64 one command, same bytes, check 0, release/pins, release-steps.md L. arm64 built once, not compared. owner: package signing. (`reports/production/release.md` 12ad6824)
 - device Safari ext.: Mac: release/build.sh mac twice with the appex; not shown (release.md). owner: signing, notarizing (`reports/ext/try-it.md` 66a24c88)
 - 🟢 Chrome ext., Edge ext., Firefox ext.: One command, same bytes, check clean; steps in release-steps.md B. owner: store ids, Mozilla signing, upload (`reports/production/TEST-NOW.md` 2d12badf)
-- run Wasm app: release/build.sh wasm twice, not a rehearsal, on 4438+ and report sums; twice-same shown only on a 0.0.27 candidate. No wasm step in release-steps.md (`reports/web/demo.md` 8676ccd1)
+- run Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): two clones, one archive. (`reports/web/demo.md` 8676ccd1)
 
 ### V: Re-proved on Blood 0.0.27
 
@@ -309,7 +309,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - 🟢 Linux: Core on the pin both arches; app suite 920/920 and linux checks on 565f42c7 (production/linux.md). (`reports/fork/move-0.0.27/core.md` 566b3583)
 - run Safari ext.: Run blood/ext/safari tests and build the appex on 565f42c7; no report on 0.0.27 (`reports/ext/report.md` 8820301d)
 - 🟢 Chrome ext., Edge ext., Firefox ext.: does not apply: no Blood code in the zips (4438 walk was against the 0.0.27 app) (`reports/production/TEST-NOW.md` 429d47ec)
-- nobody Wasm app: Part: 4438 suites on 0.0.27, 0 bad; code by LLVM 18.1; core not re-proved on wasm32. Core + wasm sessions (`reports/web/demo.md` 3d01f8f9)
+- nobody Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): wasm32 run queued with core. (`reports/web/demo.md` 3d01f8f9)
 
 ### K: Stack searched with a stack of its own
 
