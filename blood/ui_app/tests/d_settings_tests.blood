@@ -294,6 +294,7 @@ test "the links of the steps: the address is copied and the browser started; wha
         }
         for (a, fine) in [(0u64, true), (1, false), (2, false)] {
             let s = app.App.new(app.words.Words.english())
+            s.words.os = .Mac
             s.screen = .Unlocked
             s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
             s.sheet = .System { sheet: .Steps { browser: app.system.SAFARI } }
@@ -310,6 +311,7 @@ test "the links of the steps: the address is copied and the browser started; wha
         // A link of the help on a Mac: a mail is a mail, and what does not open is said.
         for to in ["https://vulti.org/x", "https://vulti.org/mailto:a@b.example"] {
             let s = app.App.new(app.words.Words.english())
+            s.words.os = .Mac
             s.screen = .Unlocked
             s.path = [.Settings, .System { page: .Help { paper: .Privacy } }]
             s.system.about.doc = .Some(doc())
