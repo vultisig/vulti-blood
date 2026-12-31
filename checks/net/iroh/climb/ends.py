@@ -15,6 +15,8 @@ class Ours:
         for f, r, a in (("open_ways" if ways else "open", u, [C.c_char_p, z, C.c_char_p, z]), ("close", None, [u]), ("start", u, [u, C.c_char_p, z]), ("address", u, [u, u, C.c_void_p, z]), ("dial", u, [u, u, C.c_char_p, z, C.c_uint8, u]), ("accept", u, [u, u, C.c_uint8]),
                         ("read", q, [u, u, C.c_void_p, z]), ("write", C.c_bool, [u, u, C.c_void_p, z]), ("finish", None, [u, u]), ("changed", None, [u, u]), ("end", None, [u, u])):
             x = getattr(L, "climb_" + f); x.restype, x.argtypes = r, a
+        s.new = hasattr(L, "climb_direct")
+        if s.new: L.climb_direct.restype, L.climb_direct.argtypes = C.c_bool, [u, u]
         s.b = (L.climb_open_ways if ways else L.climb_open)(relays.encode(), len(relays), ca.encode(), len(ca)); assert s.b
     def node(s, key): n = s.L.climb_start(s.b, key, 32); assert n; return n
     def address(s, n, wait=15):
@@ -31,7 +33,7 @@ class Ours:
     def end(s, c): s.L.climb_end(s.b, c)
     def changed(s, n): s.L.climb_changed(s.b, n)
     def end_node(s, n): s.L.climb_end(s.b, n)
-    def direct(s, c): return False
+    def direct(s, c): return s.new and s.L.climb_direct(s.b, c)
 class Rust:
     def __init__(s, lib, relays, ca, alone):
         os.environ["VN_RELAYS"] = relays

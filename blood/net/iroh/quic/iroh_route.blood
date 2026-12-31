@@ -1,6 +1,11 @@
 /// VULTI: which of several connections a datagram is for, where one relay carries them all and an address can't tell. Not from bquic.
 namespace bquic
 
+/// Whether a datagram with a short header names a connection that this endpoint has. For what comes from anywhere: the rest of it needn't be looked at.
+pub fn Endpoint.expects(e: Endpoint, datagram: [u8]) -> bool {
+    datagram.len > 1 + LOCAL_ID_LEN && datagram[0] & 0x80 == 0 && e.routes.get_cloned(connection_id(datagram[1..1 + LOCAL_ID_LEN])) is .Some(_)
+}
+
 /// Whether the datagram's first packet names this connection as where it goes. For a client's connection, beside an `Endpoint` that
 /// takes the rest. Says nothing of who sent it.
 pub fn Connection.is_for(c: Connection, datagram: [u8]) -> bool {

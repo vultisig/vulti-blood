@@ -662,6 +662,9 @@ priv fn one_way_stats(w: WayState, p: Path, r: Recovery, used: Option<u32>) -> W
     }
 }
 
+/// Whether this side was dialled.
+pub fn Connection.was_dialled(c: Connection) -> bool { is_server(c) }
+
 /// Whether both sides know of several paths, so that a client may open one. From `Connected` on.
 pub fn Connection.knows_ways(c: Connection) -> bool { c.ways.agreed }
 

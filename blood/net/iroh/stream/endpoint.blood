@@ -50,6 +50,8 @@ pub fn EndpointRoutes.output(mut r: EndpointRoutes, mut endpoint: bquic.Endpoint
 }
 
 pub fn EndpointRoutes.path(mut r: EndpointRoutes, direct: bool) needs { std.sys.Clock } { r.routes.set_path(direct) }
+pub fn EndpointRoutes.tell_direct(r: EndpointRoutes, direct: bool) needs { std.sys.Clock } { r.routes.tell_direct(direct) }
+
 pub fn EndpointRoutes.sweep(mut r: EndpointRoutes) -> Vec<bquic.Stream> needs { std.sys.Clock } { r.routes.sweep() }
 
 pub fn EndpointRoutes.release(move r: EndpointRoutes) needs { std.sys.Clock } {
