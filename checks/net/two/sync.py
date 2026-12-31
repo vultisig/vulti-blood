@@ -1,7 +1,8 @@
 """sync.py VULTI_UI TOOLS NEW_FOLDER WAY LOGINS PART [N]: how fast two real apps sync, from the press on one to the login on the other, over a crossing of its own on this machine.
 TOOLS: a folder with tailcat-peer, iroh-relay (../iroh/README.md) and wire (cc -O2 wire.c). Needs root. Nothing leaves the machine: three network namespaces (two devices, the relays) and
 between them `wire`, which keeps each packet back. CROSSING=100: ms there and back between the two, by the relay and direct alike. VAULTS=FOLDER keeps the made vaults for the next run.
-WAY: tr tailcat by its relay, t tailcat with direct ways, i iroh. PART: change (save, change, delete), many (20 in a row, both at once), open (BEHIND=1,100,1000), file (KB=1000,...), make (the vault alone).
+WAY: tr tailcat by its relay, t tailcat with direct ways, i iroh. PART: change (save, change, delete), many (20 in a row, both at once), open (BEHIND=1,100,1000), file (KB=1000,...), make (the vault alone), code (a code asked for by the locked one: to shown, and
+from Share to there), beside (a login saved while a file goes). BESIDE=KB: with a file of that size begun half a second before, in `code` too.
 Both apps wait as the window waits (blood/ui_app/paced.blood). Not in it: the display's own beat and the graphics card. One clock for both. Test vaults alone, made here.
 Each line: what, how many of how many came, ms median and worst, all of them."""
 import ctypes, json, os, pathlib, shutil, signal, statistics, subprocess, sys, time
@@ -77,7 +78,7 @@ def say(what, v, n):
     g = sorted(x for x in v if x is not None); print(f"{what}\t{len(g)} of {n}\tmedian {statistics.median(g) if g else '-'}\tworst {g[-1] if g else '-'}\t{v}", flush=True)
 def pair(ns, env, homes, lines, name):
     t = {}; ps = [walk(ns, env, w, h, f"{name}-{w}", OPEN + "\n".join(lines[w]) + "\nend\n") for w, h in zip("ab", homes)]
-    for p, w in zip(ps, "ab"): p.wait(400); t[w] = rows(f"{name}-{w}")
+    for p, w in zip(ps, "ab"): p.wait(1500); t[w] = rows(f"{name}-{w}")
     return t
 class Table:
     """Two scripts that keep one timetable: `press` at a time, `sees` from before it."""
@@ -133,6 +134,23 @@ try:
                 pb = walk(ns, env, "b", d / "b", f"o{more}-{i}-b", OPEN + f"count\t{n}\t25\nend\n"); pb.wait(60); os.killpg(pa.pid, signal.SIGTERM); pa.wait(); r = rows(f"o{more}-{i}-b")
                 u, z = r[5], r[6] if len(r) > 6 else None; got.append(z[2] - u[2] if z and z[0] else None); shutil.rmtree(d)
             say(f"{way} {logins} opened, {more} behind: list there to in step", got, N)
+    elif part in ("code", "beside"):
+        T = Table(now() + int(base * 1000)); s = 0; beside = int(os.environ.get("BESIDE", "0")); M = "ada@mail.example · 2FA"
+        def file(i, s):
+            if beside: f = new / f"b{i}.bin"; f.write_bytes(os.urandom(min(beside * 1000, 1 << 24))); T.at("a", s - .9); T.add("a", f"give\t{f}", "press\tSave\t3")
+        said = f", beside a file of {beside} KB" if beside else ""
+        if part == "beside":
+            for i in range(N): file(i, s + 1); T.at("a", s + .9); T.add("a", *form(f"n{i}.example", f"Test-{i}!n")); T.at("a", s + 1.2); T.add("a", "press\tSave\t2"); T.began("a", "a login" + said); T.at("b", s + .5); T.look("b", f"seen\tn{i}.example\tTest-{i}!n\t15", "a login" + said, s); s += float(os.environ.get("EACH", "6"))
+        else:
+            for w in "ab":
+                k = new / w / "kit"
+                for n, j in (("code", {"type": "add-code", "host": "www.amber.example", "username": "ada@mail.example", "text": "otpauth://totp/amber.example:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=amber.example"}), ("query", {"type": "query", "host": "www.amber.example"}), ("used", {"type": "used", "host": "www.amber.example", "username": "ada@mail.example"})): (k / f"{n}.json").write_text(json.dumps(j))
+            T.at("a", s); T.add("a", *form("www.amber.example", "Test-1!amber"), "type\t#1\tada@mail.example", "press\tSave\t2", "rest\t1", "browser\t/x/code.json"); T.at("b", s + 5); T.add("b", "lock", "wait\tlocked\t5"); s += 9
+            for i in range(N):
+                file(i, s); T.at("b", s); T.add("b", "browser\t/x/query.json", "browser\t/x/used.json"); T.at("a", s - .05) if beside else T.at("a", s - .3); T.look("a", f"shown\t{M}\t9", "a code: asked to shown" + said, s)
+                T.add("a", "press\tShare\t3"); T.began("a", "a code: Share to there" + said); T.look("b", "coded\t9", "a code: Share to there" + said, s); T.add("a", "press\tDone\t12"); s += float(os.environ.get("EACH", "9.5"))
+        for w in "ab": T.at(w, s + 1)
+        T.result(pair(ns, env, (a, b), T.l, part), N)
     elif part == "file":
         for kb in KB:
             T = Table(now() + int(base * 1000)); s = 0; n = kb * 1000 if kb * 1000 <= 1 << 24 else 1 << 24; est = float(os.environ.get("EACH", 2.5 + n / 1.5e6))
