@@ -9,7 +9,7 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd); ws=${1:?the workspace}
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-unset VB_OVER_INSTALLED VB_KIND VB_FOR REPLACES_RELEASED
+unset VB_OVER_INSTALLED VB_KIND VB_FOR REPLACES_RELEASED VB_TRIAL
 if [ -z "${VB_MADE:-}" ]; then
     echo "slow: at $(git -C "$here" rev-parse --short HEAD)$([ -z "$(git -C "$here" status --porcelain --untracked-files=no)" ] || echo ', with changes that are not committed')"
     rm -rf "$ws"; sh "$here/workspace.sh" "$ws" > /dev/null || exit 2

@@ -91,6 +91,36 @@ test "a network's join code and the look whether there is one, and the save of a
     }
 }
 
+/// Asked for each row and page that is drawn. What it leaves on the stack whatever is made next may carry along, for as long as that lives: a toolkit's styles
+/// did (0.0.23), and another's do not (0.0.27), so the stack itself is looked at.
+test "the title of an item leaves nothing of its password, on the stack either" {
+    provide { std.sys.Host, std.os.Libc } {
+        searches()
+        let room = std.Vec.zeroed_u8(65536)
+        let fields: Vec<(str, str)> = [("ssid", "Attic"), ("password", app.wipes_tests.secret(1))]
+        for title in ["Attic", ""] {
+            let e = app.frames_b_tests.thing("0c03", item.WIFI, title, fields, "")
+            unlock.cover_stack()
+            let before = dead(mut room)
+            let t = titled(e)
+            let after = dead(mut room)
+            if after != before { std.sys.Stdio.eprintln("\"$title\": $before before, $after after") }
+            assert t == "Attic" && before >= FULL && after == before
+            app.session.wipe_entry(mut e)
+        }
+        std.text.zeroize(mut fields[1].1)
+    }
+}
+/// Further down than the search goes, whose own calls would lie over what is left.
+@inline(never)
+fn titled(e: vault.entry.Entry) -> str {
+    let above: [u8; 65536] = [1; 65536]
+    let t = if e.item is .Some(it) { app.listing.title_of(it) } else { "" }
+    if above[t.len()] == 1 { t } else { "" }
+}
+@inline(never)
+fn dead(mut room: Vec<u8>) -> u64 needs { std.os.Libc, std.sys.Fs } { let all = app.wipes_tests.left_by(2, mut room.slice_mut(0, 65536)) ?? { return 0 }; all[1] }
+
 test "a note that is open at Lock leaves none of its text in memory" {
     let b = app.items_tests.bench()?
     defer b.end()

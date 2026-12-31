@@ -1,6 +1,6 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main caa9254f (2026-12-30T17:53:50+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main b6605590 (2026-12-30T20:33:44+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. ❔ nobody has shown it. A red from the reviews of 30 December was seen at `c513f7a1`; main has moved since and nobody has reviewed or rerun it.
 
@@ -10,7 +10,7 @@ Built by `checks/ledger/production.py` from main caa9254f (2026-12-30T17:53:50+0
 
 | Step | Cells | 🟢 | 🔴 | ❔ |
 |---|---|--:|--:|--:|
-| 1. Main green | gate | met at `658cd59e`; 95 commits outside reports and checks since | | |
+| 1. Main green | gate | met at `658cd59e`; 207 commits outside reports and checks since | | |
 | 2. Pins to Blood 0.0.27 (compiler suite, core re-proof) | C, V | 0 | 0 | 24 |
 | 3. Upgrade and mixed-fleet runs committed | U, I | 0 | 1 | 23 |
 | 4. Release check green per platform | E, T | 0 | 5 | 19 |
@@ -222,3 +222,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 ### K: Stack searched with a stack of its own
 
 - ❔ Mac, iPhone, Apple Watch, Android, Wear, Windows, Linux, Safari ext., Chrome ext., Edge ext., Firefox ext., Wasm app, Extensions in Blood (Chrome, Safari): nobody has shown it
+
+## Citations not on main (not counted)
+
+- wear P: `reports/production/watch-wear.md`

@@ -328,6 +328,44 @@ public relays, one pairing, no repeats. Send back: build output's end, size besi
 extension's messages in, iroh's fixes, the 0.0.27 password mend. The iPhone's part was never built from it: your
 first build is a result. The slow gate is running; "main is green" follows. Picture alone is NOT on it.
 
+**32, a change (2026-12-30 18:55 UTC).** Do the iroh part of 32 only from a head that has
+`vulti-wip/ios-judge` 1e522fc6d in it (Apple's trust evaluation judges the relay's chain on iOS, as decisions 29
+and 33 say; without it an iPhone got no iroh address). The shell session sends the steps for the judge itself
+(a relay with a good chain connects, one with a self-made chain does not): Apple's judge has never run.
+
+**main is green: 2743efe2 (2026-12-30 19:16 UTC), on Linux x86-64 only.** Fast 817/817, slow 14/14, onlooker 0
+of 7,440, release gate 0 of 40, walk 489/0, steps 114/0. The Mac's part: compiled to IR only, never linked or
+run. NOT covered and known: the Windows app does not compile on it; on Android a tap on Home's search ends the
+app (both mends follow in the next push). Picture alone is not on it. Work from this main or later.
+
+**34. Main moved: c4f04aa3 (2026-12-30 19:38 UTC).** iPhone simulator builds now take the trial name (so 23/27
+run on the simulator without VB_KIND); the 4421 → 4422 build number is in `release/version`. The gate does not
+build the iPhone app at all: your build is the only check there is.
+
+**35. Apple's own answer on a relay's certificates (replaces the judge part of 32).** Branch
+`vulti-wip/ios-judge-shell` 8f8c7cafc (over `ios-judge`); the entry is in that branch's
+`reports/ios/relay-judge.md`, section "Entry for the iOS queue": four steps (Apple's judge alone with a public
+relay's chain: at most two connections, test keys; the simulator with a good chain; the simulator with a
+self-made chain in a worktree that is thrown away; a device build that links, not installed). Say each as it
+was, with the line of the log. If step 1 says no to a good chain, stop: then no relay works on the iPhone.
+On Linux only a stand-in has ever answered; this is the first time Apple is asked.
+
+**36. main is green: d8705d51 (2026-12-30 21:21 UTC), with the picture alone.** On Linux x86-64: fast 838/838,
+slow 17/17, onlooker 0 of 8,172, release gate 0 of 40, walk 520/0, steps 114/0. New in it (decisions 80, 81, 83): a
+new vault on one device has a backup and a picture key, NO code and NO passphrase; the page says "Without this
+picture nobody can open this vault, not even on this device. Keep it in two places." Vaults with a code from
+before still open. Mac and iPhone compiled to IR only, never linked or run: your build of d8705d51 and a walk of "new vault,
+picture saved, backup, new device from backup + picture" is the first on Apple. Say what you see.
+
+**37. A pasted password after Lock (our toolkit's fault, being mended; test values only).** As Mac entry 138, in
+the iPhone Simulator: `xcrun simctl pbcopy booted` with `Quill-7? heron gate`, Paste from the menu in a new
+login's Password, Save, Lock, 3 s, then `blood/ui_secure/left.c` on the app's process; and once a fill from the
+Passwords bar. Expected by reading: 1 or more with today's toolkit, 0 with `vulti/ui-0.0.27` 7877893dc. Say the counts.
+
+**38. main is green: 2c0d0c6f5 (2026-12-30 22:47 UTC), with Apple's judge and iroh for the iPhone in it.**
+Entries 32 and 35 run from main now, no branch needed (`reports/ios/relay-judge.md` is on main). The gate now
+checks the iPhone app's source, but links nothing: your build is still the first.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

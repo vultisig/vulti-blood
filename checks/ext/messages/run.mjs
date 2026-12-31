@@ -54,7 +54,7 @@ function world(code, lines, url, page = {}) {
   const settle = () => new Promise((r) => setImmediate(() => setImmediate(r)));
   // Until the answer is there, and then for `more` ms of the test's clock.
   const run = async (p, more = 0) => { let r, got = false; p.then((x) => { r = x; got = true; }); await settle(); const end = () => now + more; let last = null;
-    for (let i = 0; i < 4000; i++) { await settle(); if (got && last === null) last = end(); timers.sort((x, y) => x.at - y.at); const t = timers[0]; if (got && (!t || t.at > last)) break; if (t) { timers.shift(); now = Math.max(now, t.at); t.f(); } else if (i > 3900) throw new Error("no answer"); }
+    for (let i = 0; i < 4000; i++) { await settle(); if (got && last === null) last = end(); timers.sort((x, y) => x.at - y.at); const t = timers[0]; if (got && (!t || t.at > last)) { now = Math.max(now, last); break; } if (t) { timers.shift(); now = Math.max(now, t.at); t.f(); } else if (i > 3900) throw new Error("no answer"); }
     return r; };
   const send = (m, from, more) => run(new Promise((yes) => { if (onMessage(m, from, yes) !== true) yes(undefined); }), more);
   w.popup = async (m, more) => { const r = await send({ on: new URL(tab.url).hostname, ...m }, { url: POPUP }, more); w.done.push([m.type, copy(r)]); return r; };
@@ -70,7 +70,10 @@ const WALKS = {
   async front(go) { await go(AT).popup({ type: "front", mark: M }); },
   async get_none(go) { await go("https://none.example/").popup({ type: "fill" }); },
   async get(go) { const w = go(AT); await w.popup({ type: "fill" }); await w.popup({ type: "fill-choice", index: 0, username: "alice" }); w.tab.url = `https://www.${HOST}/in`; await w.popup({ type: "state" }); },
-  async code_elsewhere(go) { const w = go(AT); await w.popup({ type: "fill" }); await w.popup({ type: "fill-choice", index: 1, username: "bob" }, 1500); await w.popup({ type: "code-ask-status" }); },
+  async code_elsewhere(go) { const w = go(AT); await w.popup({ type: "fill" }); await w.popup({ type: "fill-choice", index: 1, username: "bob" }, 1500); await w.popup({ type: "code-ask-status" }, 40000);
+    // 9 seconds were left, and the one after it lasts 60: some 40 seconds later it is that one, with what is left of its own time.
+    const r = await w.popup({ type: "code-ask-status" }, 30000), over = await w.popup({ type: "code-ask-status" });
+    if (!(r.code === "654321" && r.period === 60 && r.remaining > 20 && r.remaining < 35 && over.state === "none")) throw new Error("the next code: " + JSON.stringify([r, over])); },
   async code_runs_out(go) { const w = go(AT); await w.popup({ type: "fill" }, 0); await w.popup({ type: "code-again", index: 0, username: "alice", fill: true }); },
   async owners_code(go) { const w = go(AT); await w.popup({ type: "fill" }); await w.popup({ type: "fill-choice", index: 2, username: "carol" }); for (const username of ["carol", "dave", "erin"]) { await w.popup({ type: "code-ask", username, mark: M }); await w.popup({ type: "code-ask-status" }); } },
   async other_vault(go) { const w = go(AT); await w.popup({ type: "fill" }); await w.popup({ type: "code-ask", username: "gus", mark: "m9" }); await w.popup({ type: "fill-choice", index: 0, username: "alice" }); },
@@ -126,7 +129,7 @@ if (process.argv.includes("--broken")) {
 }
 
 // What the app says and the extension does without, as the released one does.
-const UNREAD = new Set(["status: homes.home", "front: homes.home", "front: locked", "query: credentials.site", "code-ask-status: period", "agent-filled: ok"]);
+const UNREAD = new Set(["status: homes.home", "front: homes.home", "front: locked", "query: credentials.site", "agent-filled: ok"]);
 const { all, out } = await faults(source), as = told(all);
 // Each field of each reply, one at a time, under another name.
 const fields = (x, at = []) => (Array.isArray(x) ? x.flatMap((y, i) => fields(y, [...at, i])) : x && typeof x === "object" ? Object.entries(x).flatMap(([k, v]) => [[...at, k], ...fields(v, [...at, k])]) : []);

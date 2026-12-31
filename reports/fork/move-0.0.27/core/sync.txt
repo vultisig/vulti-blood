@@ -1,0 +1,61 @@
+harness-sync on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-sync/build-blood.sh        # sync-copies.sh --check and check-clones.py passed
+  (cd harness-sync && cargo test --release --locked -- --nocapture)   # reference: vultisig/vulti at 3f6bfc16 (the report ran the same tests one by one, harness-sync/run-tests.py, --profile diff)
+  (cd blood/sync && blood test && blood test --release)
+  VY_PERCENT=5 VY_THREADS={4,4,1} <reconcile test binary> --exact reconcile_and_resolve --nocapture    # three short runs, see below
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  d008d774a9cd7b2a 4255680 target/m-sync/blood/libvy_sync.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/log.rs: test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/pins.rs: test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/reconcile.rs: test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/rules.rs: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/short.rs: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out
+  tests/short.rs: test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out
+  (3 more binaries with 0 tests: ok)
+counts printed:
+  json_read_and_written: cases=60000 compared=180000 mismatches=0 seed=0x56592d53594e0000 first=0
+  mending: cases=12000 compared=36000 mismatches=0 seed=0x56592d53594e0000 first=0
+  packed: cases=60000 compared=240000 mismatches=0 seed=0x56592d53594e0000 first=0
+  split: cases=12000 compared=12000 mismatches=0 seed=0x56592d53594e0000 first=0
+  summaries_and_sketches: cases=60000 compared=360000 mismatches=0 seed=0x56592d53594e0000 first=0
+  twice_and_out_of_order: cases=40000 compared=310642 mismatches=0 seed=0x56592d53594e0000 first=0
+  applying: cases=40000 compared=80000 mismatches=0 seed=0x56592d53594e0000 first=0
+  many_batches: cases=1200 compared=2400 mismatches=0 seed=0x56592d53594e0000 first=0
+  reconcile_and_resolve: cases=24000 compared=132004 mismatches=0 seed=0x56592d53594e0000 first=0
+  rules: cases=200000 compared=1800000 mismatches=0 seed=0x56592d53594e0000 first=0
+  short_texts: cases=2 compared=4 mismatches=0
+
+Blood tests (blood/sync):
+  blood test:           ok listed=0 picked=12 executed=12 passed=12 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=12 executed=12 passed=12 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sum: seed 0x56592d53594e0000: log 7, pins 2, reconcile 2, rules 1, short 1 (and 1 ignored; a second short binary
+  line is the same file with one test filtered out) = all pass; 3,153,050 comparisons, 0 mismatches.
+  (The "seconds=" each line prints is a timing and is left out.)
+0.0.22 (reports/crypto/sync.md; harness-sync/results/seed1.txt, 2026-12-25): first seed 3,153,048 comparisons, 0
+  mismatches; Blood tests 12 of 12 dev and release.
+  Here: Blood tests the same; mismatches 0 as there; ten of the eleven counted tests have exactly the stored
+  figures and breakdowns. TWO DIFFERENCES in the counts:
+  1. reconcile_and_resolve: compared=132004 here, 132006 stored; its breakdown differs in a few places (accepted
+     25812 / 25810, dropped 22984 / 22982, live 154065 / 154062, pending 18495 / 18496, ties_that_mattered 78 / 88,
+     and five more by 1). This test's counts are not the same from run to run on this compiler either: three runs
+     of 5% of it (1,200 cases; 4, 4 and 1 threads) gave compared=6558 each and ties_that_mattered 3, 2, 3, every
+     other figure alike. The repository's own history has the two-seed total as 6,305,374 in one commit and
+     6,305,380 in the report. So this is a count that moves, not a mismatch; whether the compiler has any part in
+     the 2 was not determined (no build by 0.0.22 was made here). blood/sync and the harness have also changed
+     since the stored file (commits of 2026-12-27 and 2026-12-30).
+  2. short_texts (cases=2 compared=4) is a test added after the stored file; it passes.
+  Not run here: the report's second and third seeds.
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/sync/ (not in the repository)

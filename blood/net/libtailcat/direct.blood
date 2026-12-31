@@ -182,7 +182,9 @@ layer Held(common: u64): Kept needs { std.sys.Clock } {
 /// Who says whether a relay's certificates are to be trusted.
 @derive(Copy, Eq)
 pub enum Who {
-    /// The system's roots, read here. On macOS and Linux; anywhere else it is `Nobody`, as no other system tells them.
+    /// The system's roots, read here: on Linux (and Android, which is one to Blood), macOS and Windows; Let's Encrypt's beside them
+    /// (letsencrypt.blood says what a system's distrust does to those). In a browser it is `Nobody`. An iPhone is a macOS to Blood, but tells no
+    /// roots: there Let's Encrypt's are all there is.
     System,
     /// `Trust.trusts`, for every connection.
     App,
@@ -190,8 +192,8 @@ pub enum Who {
     Nobody,
 }
 
-/// The program's own word on it. On iOS it needs a layer that asks Apple (reports/net/for-the-app.md); without one every relay is
-/// refused there. The layer has no state, and is called on threads of its own, several at once.
+/// The program's own word on it. On iOS it needs a layer that asks Apple (reports/net/for-the-app.md); without one only the built-in roots of
+/// Let's Encrypt count there. The layer has no state, and is called on threads of its own, several at once.
 pub shareable service Trust default Trust.System {
     fn who() -> Who
     /// Whether the system trusts these certificates, the relay's own first, as DER, for a TLS server at `host`, now. Asked once for
@@ -207,7 +209,7 @@ pub layer Trust.System: Trust {
 
 fn mode() -> i32 needs { Trust } {
     match Trust.who() {
-        .System => if std.os.target() is .Linux | .MacOs { 0 } else { 2 },
+        .System => if std.os.target() is .Linux | .MacOs | .Windows { 0 } else { 2 },
         .App => 1,
         .Nobody => 2,
     }

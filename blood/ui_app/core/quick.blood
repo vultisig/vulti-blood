@@ -43,7 +43,7 @@ pub fn Found.twin(f: Found) -> Found {
 pub fn wipe(mut all: Vec<Found>) { for f in mut all { f.wipe() }; all = [] }
 
 fn read(mut i: mac.wire.In) -> Option<Found> {
-    let f = Found { site: i.text()?, username: i.text()?, password: i.secret()? }
+    let f = Found { site: i.text()?, username: i.secret()?, password: i.secret()? }
     if i.flag()? { f.totp = .Some(i.totp()?) }
     f.file = i.optional_text()?
     f.notes = i.secret()?

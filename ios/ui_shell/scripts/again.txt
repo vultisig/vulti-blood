@@ -1,16 +1,4 @@
-# Reopen the disposable vault with each saved export independently.
-until Unlock
-press Unlock
-until Choose your key
-choose Emergency code.png
-until Passphrase
-press Passphrase
-type test phrase nine lamps
-press Vault name
-type phone one
-press Open
-until amber.example, lamp
-press Lock
+# The disposable vault again, opened with the picture that was saved: its only key.
 until Unlock
 press Unlock
 until Choose your key

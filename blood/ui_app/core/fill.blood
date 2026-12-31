@@ -364,9 +364,9 @@ fn new_id() -> str needs { key_shares.Vc } fails { app.call.Fault } {
 
 fn note(kind: str, site: str, found: [app.quick.Found], now: u64) needs { app.device.Disk, key_shares.Vc } {
     let all: Vec<(str, str, str)> = []
-    for l in found { all.push((l.site.clone(), l.username.clone(), vault.text.own(l.password))) }
+    for l in found { all.push((l.site.clone(), vault.text.own(l.username), vault.text.own(l.password))) }
     let _ = if all.is_empty() { app.lockbox.record("get_none", "", "", [], now) } else { app.lockbox.record(kind, site, "", all, now) }
-    for x in mut all { std.text.zeroize(mut x.2) }
+    for x in mut all { std.text.zeroize(mut x.1); std.text.zeroize(mut x.2) }
 }
 
 fn store() -> u64 needs { app.device.Disk } fails { app.call.Fault } {
@@ -429,9 +429,10 @@ fn passkeys(rp_id: str, allow: [Vec<u8>]) -> Vec<vault.entry.Passkey> needs { ap
 }
 
 /// A login into the store `s`, in place of the one named `was` when there is one, and the store written.
-pub fn put_in(s: u64, host: str, was: Option<str>, move l: app.browse.Whole) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
-    let w = l
+pub fn put_in(s: u64, host: str, move was: Option<str>, move l: app.browse.Whole) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let (w, before) = (move l, move was)
     defer w.wipe()
+    defer { if move std.mem.replace(mut before, .None) is .Some(t) { app.browser.gone(move t) } }
     let c = std.bytes.Bytes.with_capacity(256 + w.username.len() + w.password.len() + w.notes.len() + (if w.totp is .Some(t) { t.secret.len() + t.issuer.len() + t.account.len() } else { 0 }))
     defer c.zeroize()
     mac.wire.put_text(mut c, w.username)
@@ -442,7 +443,7 @@ pub fn put_in(s: u64, host: str, was: Option<str>, move l: app.browse.Whole) nee
     mac.wire.put_flag(mut c, false)
     mac.wire.put_flag(mut c, false)
     mac.wire.put_text(mut c, "")
-    upsert(s, host, was, c)?
+    upsert(s, host, before, c)?
 }
 
 fn put_in_store(host: str, k: vault.entry.Passkey) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {

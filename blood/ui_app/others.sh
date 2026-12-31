@@ -1,0 +1,25 @@
+#!/bin/sh
+# The Windows, the Android and the iPhone app, looked at without their tools: push.sh asks. On 2026-12-30 main held for an hour a Windows app that did not
+# compile, and for half a day an iPhone app that did not.
+#   others.sh <a folder of its own; it is made anew>
+# Windows: compiled whole up to the linker, to IR, for windows-x64. Android and the iPhone: every function is checked, for this system's target: Android's
+# compiler wants its own tools even for IR, and what is for Apple's systems alone (`@target`) is not seen. None is linked or run; their tests are left out,
+# for they are this system's. Three to four minutes on 4 cores.
+# Wants the three toolkits' commits in BLOOD_SRC (windows/ and ios/ui_shell/workspace.sh and android/ui_shell/toolkit.sh name them): git fetch origin <commit>;
+# and for the iPhone the 0.0.25 compiler and std that next.sh builds once.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); mkdir -p "$1"; to=$(cd "$1" && pwd); rm -rf "$to/windows" "$to/android" "$to/iphone"
+trap 'rm -rf "$to/windows" "$to/android" "$to/iphone"' EXIT
+R=${VB_NEXT:-$HOME/.cache/vulti-blood-0.0.25}
+[ -x "$R/app-check-bin/blood" ] && [ -d "$R/app-check-std" ] || { echo "others: no 0.0.25 compiler in $R: next.sh builds it, once" >&2; exit 2; }
+made() { "$root/$1/ui_shell/workspace.sh" "$to/$1" > "$to/$1.said" 2>&1 || { cat "$to/$1.said" >&2; echo "others: no workspace for $1" >&2; exit 1; }; rm -rf "$to/$1/app/tests"; }
+end=0
+red() { grep -v '^warning' "$to/$1.said" | head -40 >&2; echo "others: the $2 app does not compile" >&2; end=1; }
+made windows; made android
+db=$("$here/db.sh" push-windows "$to/windows")
+(cd "$to/windows" && env ${db:+BLOOD_DB="$db"} blood build app.main --target windows-x64 --emit ir -o "$to/windows/ir") > "$to/windows.said" 2>&1 || red windows Windows
+rm -rf "$to/windows"
+(cd "$to/android" && blood check app) > "$to/android.said" 2>&1 || red android Android
+env -u BLOOD_DB PATH="$R/app-check-bin:$PATH" BLOOD_STD_STORE="$R/app-check-std" BLOOD_CACHE_DIR="$R/use/iphone" sh "$root/ios/ui_shell/check/types.sh" "$to/iphone" > "$to/iphone.said" 2>&1 || red iphone iPhone
+[ $end = 1 ] || echo "others: Windows compiled to IR, Android and the iPhone checked; none linked or run"
+exit $end
