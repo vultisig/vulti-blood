@@ -24,9 +24,18 @@ Status at 31 December 06:05 UTC: Windows, the wasm page, the extensions and the 
 | Browser extensions | not downloadable: built by the commands in "Extensions" below, on any machine with git and python3 | on the release session's Linux: chrome = edge `45a93118f4877a3a0aa3b1508ab843437511a795e4a27a96041c7e4003b33e8a`, firefox `3b2b162ea3e26ae2c5fb6dd07bb05067b026e56d77d75c3ac7b624d022a761f0`, try `4902a05c60d2a68c2bad6559d6eff987aef68b740d8c1a08c4fabf40b2942b04` (a Mac's zlib may pack to other bytes; the files inside are the same) | 071fb4fd0 | built, check 0 of 52; loaded in no browser from this commit |
 | Mac | built by the Mac agent: "Mac" below | | | commands awaited (shell session) |
 | iPhone | built by the iOS agent: "iPhone" below | | | commands awaited (shell session) |
-| Apple Watch | built by the iOS agent: steps W0 to W6 in "Apple Watch" below | | 071fb4fd0, with a compiler of its own for the watch (vulti/targets-watch 58cbbf01 and one line changed) | **none of it has run on a Mac**: the first run may stop at W3, W4 or W5. Useful only with the iPhone app of this tree under `org.vulti.blood`, which is held |
+| Apple Watch | built by the iOS agent: steps W0 to W6 in "Apple Watch" below | | 071fb4fd0, with a compiler of its own for the watch (vulti/targets-watch 58cbbf01 and one line changed) | **none of it has run on a Mac**: the first run may stop at W3, W4 or W5. Useful only with the iPhone app of this tree under `org.vulti.blood`: allowed under the four conditions below |
 
 ## Per platform: install, try, known not to work
+
+**Replacing the installed `org.vulti.blood`** (the coordinating session, 31 December 05:43 UTC, on the owner's "ready to
+test as fast as possible"; decision 82's conditions and no others):
+1. test vaults only;
+2. the version is above the one replaced: 26.46, build 4422 or above;
+3. BEFORE removing or replacing, the agent writes into its RESULTS what was installed: version, build, what data it
+   held, and the names it was found by (folder, key service, key group, app group);
+4. nothing uploaded, notarized or published.
+This holds for the Mac, the iPhone, the Apple Watch and the Pixel rows below.
 
 ### Linux
 Awaited.
@@ -60,9 +69,10 @@ Windows. Unsigned, unreviewed. It reaches public relays when used. It asks Windo
 screenshots.
 
 ### Android
-Awaited. Know before you install: a package named `org.vulti.blood` that is signed with another key than the app on
+Package awaited (Android session). A package named `org.vulti.blood` that is signed with another key than the app on
 the Pixel is refused by Android as an update; it installs only after that app is removed, **and its vault and keys
-go with it**. A package named `org.vulti.blood.try` installs beside it and touches nothing of it.
+go with it**: allowed under the four conditions above. A package named `org.vulti.blood.try` installs beside it and
+touches nothing of it.
 
 ### The wasm app
 (the wasm session)
@@ -116,8 +126,8 @@ and the steps per browser: awaited (extensions session).
 Awaited (shell session): the exact commands for the Mac agent.
 
 ### iPhone
-Awaited (shell session). Know before you build: a build under the installed app's own id goes over that app's vault
-and keys and is made only with `VB_OVER_INSTALLED=yes`, on the owner's word; a build under the trial id
+Commands awaited (shell session). A build under the installed app's own id goes over that app's vault and keys: it is
+made with `VB_OVER_INSTALLED=yes` and allowed under the four conditions above. A build under the trial id
 `org.vulti.blood.screens` (decision 84) sits beside it and touches nothing of it.
 
 ### Apple Watch
@@ -200,8 +210,8 @@ Check first:
 
 Known not to work, or not known:
 
-- Without the iPhone app of this tree, under `org.vulti.blood`, the watch app shows its first screen and nothing more. The iPhone app now on the owner's phone has no watch part.
-  Whether that app may be replaced is the queue's word (entries 21, 22, 26), not this page's.
+- Without the iPhone app of this tree, under `org.vulti.blood`, the watch app shows its first screen and nothing more. The iPhone app now on the owner's phone has no watch part;
+  it may be replaced under the four conditions at the top of this part.
 - W3's one-line change is needed: the compiler hands `arm64` to Apple's linker for this target too. Found by reading; the targets session has it.
 - The Blood core has never been linked by Apple's linker for `arm64_32`, nor run on a watch. If W2 says that `timespec` is not two 32-bit words, stop: clocks and waits would be wrong.
 - A processor fault in the core ends the app with no message of ours.
