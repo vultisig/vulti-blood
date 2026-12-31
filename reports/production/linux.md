@@ -39,6 +39,16 @@ The release build is compiled with `-DUI_RELEASE` whoever starts it, and stops i
 - `package-deb.sh` 15 of 15: installed, installed again, removed, purged; a link in the shared folder's place is refused. `package-rpm.sh` 13 of 13, with rpm on that Ubuntu.
 - The app as it was installed there, with that system's libraries: a new vault made, locked, opened again after a new start, a login added, found by Get and edited. `vault.py`: 4 of 4 while the vault is made, then 29 of 29 on X11 and on Wayland. From outside came the screen, the keyring and the other services of the test, and a Vulkan driver, since Ubuntu's own does not run on this machine's processor.
 
+## On Fedora
+
+The `.rpm` of `b37adc59d`, a release build (SHA-256 `d458b240ac5a051c2074aaddbaca5523030864b2ce93e2f1498b686a76da2774`, 8,085,549 bytes), on Fedora 45. Fedora's own container image (`Fedora-Container-Base-Generic-45-1.4.x86_64.oci.tar.xz`, SHA-256 `cfd51bdc8a26bc6f23c6993145e19e9a2be4c7af2aefa1f309c5e05e5beac197`, from `dl.fedoraproject.org`, as its CHECKSUM file says; that file's signature was not checked) started its dnf, which made a fresh root from the release repository as it was frozen, each package by Fedora's signature.
+
+- `checks/linux/package-fedora.sh`, 19 of 19: dnf installs it and brings what it asks for (Vulkan's loader, Mesa's drivers, xdg-utils, polkit) and what it recommends (keyring, portal, poppler-utils); no library is missing; again; removed, and what accounts share is kept.
+- `vault.py`, the app installed there, on Fedora's glibc, Mesa and LLVM: 39 of 39 on X11 and on Wayland.
+- `files.py`: photos, texts and PDFs by Fedora's poppler, 30 of 31. The last one hides the PDF tool on this computer and not in the Fedora, so it says nothing.
+
+A root and not a running Fedora: its kernel, its SELinux, its desktop, keyring, portal and polkit were not there; the test's own were. The package is not signed, and dnf says so.
+
 ## Files in the vault
 
 `checks/linux/files.py`, in the running app: photo, PNG, text, PDF, a file of no known kind and one of exactly 16 MB go in and come out with the same bytes; a byte more is refused and said; renamed, deleted, there after a new start. Pictures open large, a text opens whole (new, on Windows too), a PDF shows its pages one by one with the Windows app's controls and opens large. Nothing decrypted is on the disk afterwards, in the app's folders and in `/tmp`.
@@ -148,7 +158,7 @@ The search's time is until the window stands still, and the list was already sho
 | One damaged frame ended an MJPEG camera | a test, red before |
 | No browser was told of the helper, and the package had no extension | `checks/linux/browser.py`, 6 of 6: a real Chromium with the packaged extension is answered by the app |
 | The packages lacked the notices of others' work | read in both packages. Needs `THIRD-PARTY-NOTICES.md` of `vulti-wip/review-store`: merge that first, or `build.sh` stops |
-| The `.rpm` did nothing after it was removed | its script is in the package; **not run**, see below |
+| The `.rpm` did nothing after it was removed | its script is in the package; run on Fedora 45 |
 
 ## Run on the packaged build of 0.0.25
 
@@ -157,11 +167,11 @@ Of the Linux workspace's tests picked by name, 120 of 122 pass. The two others f
 
 ## Owed
 
-- The `.rpm` on a Fedora (its servers are refused by the network here): here it went into Ubuntu with rpm and without asking for what it needs (`--nodeps`). Graphics by a computer's own driver.
+- A running Fedora, with SELinux and its own desktop. Graphics by a computer's own driver.
 - TPM keys: written, off, not read by a cryptographer, no real TPM asked.
 - arm64 on a real machine.
 - Upgrade from a released version and back: nothing run on Linux.
 - The breach check and Help against the real servers.
 - Firefox and Flatpak browsers: the files are written and tested as files, no such browser has run.
-- Real polkit, logind, NetworkManager, portal, camera, graphics card, Fedora, a PC without AVX.
+- Real polkit, logind, NetworkManager, portal, camera, graphics card, a PC without AVX.
 - The features row by row: 111 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 65 of them whole. Most of what is left needs a browser's page, an agent, a member of another vault or a third device.
