@@ -546,6 +546,21 @@ test "an answer given here owes nothing: the session that the ask came by stands
     } catch { e => why(e) } }
 }
 
+test "a code asked for while this device still waits for the other to connect by itself: it goes on at once, and the ask with it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, true)?
+        // B has the higher number: it dials, and gives A three seconds to do so.
+        t.meet("Mac A", "Phone B")
+        t.rounds(4)
+        assert t.b.w.s.sharing.auto.runs.any({ r => r.step == .Yield }) && t.a.w.s.items.split.seen.is_empty()
+        assert t.b.w.s.items.split.post("id-1", "elm.example", "ada", app.pieces_tests.code(1, "AAAA"), t.b.now, true, false, [], app.pieces.Who { me: 2, others: [1] }, t.b.now)
+        // No clock moves.
+        t.rounds(5)
+        assert t.a.w.s.items.split.seen.len() == 1 && !kept_ones(t.b).is_empty()
+        t.end()
+    } catch { e => why(e) } }
+}
+
 /// Device `d` has shown the code of that ask.
 fn acks(mut t: Three, id: str, d: u8) { let m = app.link.In {}; m.set("t", std.bytes.of_str("\"code_piece_ack\"")); m.set("id", std.bytes.of_str("\"$id\"")); m.set_num("device", d.to_u64()); t.a.w.s.items.split.acked(m) }
 
