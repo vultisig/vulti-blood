@@ -4,35 +4,34 @@ The owner, 31 December: "get all platforms ready to test as fast as possible". O
 session. **Test builds, for made-up vaults only**: no cryptographer has reviewed this; nothing here is signed with
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
-**The packages are of the seventh landing, main 666d275e4740c923fb27918fe261bd601ab25e82, build 4424**, one round for every
-platform; until its row says 4424, a row is of the package before. **Both gates have passed on it: the fast one (907 of 907) and the slow one, whole
-(`release/green`).** Main itself has gone on since:
+## The round: 26.46 (4430), main 6e5d76349aae40c8b8c8ea367f5f2ac420ea9f64
 
-- the eighth landing 1528748d, build 4425: the browser extensions' zips are of it;
-- the ninth 4b24db1d, 4426, and the tenth 494f8586, 4427: no package. **From 4425 to 4427 the slow gate is red** on one point, a
-  disk that hangs over a Lock; the Mac and the iPhone run a 4427 (their rows);
-- the eleventh **8d532ab8468bd50af0e0bb28312578735d68d9ed, 4428** (session A, 31 December 09:57 UTC): has the mend for that; fast gate
-  916 of 916; no package, skipped;
-- the twelfth **000e235826228304f770f7f1a4a6b8231cbffd7c, 4429** (session A, 31 December 10:35 UTC): fast gate 926 of 926, no slow gate yet; it
-  is the one for the Mac and the iPhone.
+The guides with pictures, the first-run page, one Share button. Fast gate 936 of 936; the slow gate runs on the same app code
+(run 52954013627), its answer comes here. Compiler 565f42c7, toolkit 7877893d. Started 31 December 11:20 UTC; a line is filled in
+when its package is there. **Where a line says "being built", the package before it (table below) is the one to take.**
 
-**The Mac and the iPhone get 4429**, main 000e2358 (one Share button, the extension's mends, the redial of the link, the large
-vault), so that it is installed once; 4428 is skipped on them. The agents begin when their queue names it. The helper programs
-changed with it: all of it is built anew, nothing kept from an earlier build but the compiler.
+| Platform | File | Install | Try first | Stands |
+|---|---|---|---|---|
+| Linux x64 | being built | | | 4424 below |
+| Linux arm64 | being built | | | 4424 below |
+| Windows x64, arm64 | being built | | | 4424 below |
+| Android | being built | | | 4424 below |
+| Wear OS | being built | | | 4424 below |
+| Web app | being built | | | 4424 on its address |
+| Browser extension | the app lays it in Downloads by itself; the zips by the commands in "Extensions" (chrome = edge `39d5998a…`, firefox `08ca4e0e…`, try `0564a592…`) | "Extensions" below: Settings, AutoFill, the browser; after a new app also Reload on its card | 1. Get on a login page: both boxes filled. 2. The same with Alt+Shift+L (a Mac: Command+Shift+L). 3. A 2FA code from the phone while the vault here is locked | zips built twice, the same bytes; red; in Chromium 159 it loads, has its key, its popup opens. The walk with an app: running |
+| Mac | built by the Mac agent (queue 170) | its script's last lines | "Mac" below, "Check first" | runs 4427 or 4429; 4430 when the tests of 4429 are done |
+| iPhone | built by the iOS agent (queue 60) | its script's last lines | "iPhone" below, "Check first" | as the Mac |
+| Apple Watch | the unsigned build, no package (W5a) | | | needs a real watch and the owner's yes |
 
-The next whole round for the other platforms comes after the guides and the first-run page; the coordinating session names it.
+**Open points of 4430:**
+- Sharing with another person may stay at "working" although the other side has it (3 of 125 runs, cause not proven). If seen: the time,
+  and the app's log.
+- The first-run page and the guides have been seen on no real Mac or phone yet. The first-run page shows on a first start only.
+- Unreviewed by a cryptographer: made-up vaults only.
 
-Blood 0.0.27: compiler 565f42c7 `f77f9ca7…b712b`, toolkit 7877893d. A row that names an earlier commit is of a
-package that is being rebuilt.
-A row says **awaited** where its session has not sent its package yet: that is not a package, do not go looking.
+A build goes over an installed one only with a higher number; the four conditions of decision 89 are under "Per platform".
 
-**Build numbers.** The packages from before the sixth landing are all 26.46, build **4422**, so among them only the sum tells one from
-another. Those of the sixth are **4423**, those of the seventh **4424**.
-
-Status at 31 December 09:05 UTC: 4424 is there for Linux, Windows, Android, Wear OS and the web app, 4425 for the browser extensions.
-The Mac and the iPhone run 26.46 (4427); next for both is 4429. If this page and one of the two Mac queues differ, the queue holds.
-
-## The packages
+## The packages in detail (the round before, 4424, until a row says 4430)
 
 | Platform | Where the package is | SHA-256 | Built from | State |
 |---|---|---|---|---|
@@ -42,7 +41,7 @@ The Mac and the iPhone run 26.46 (4427); next for both is 4429. If this page and
 | Android APK, arm64 | two APKs attached for the owner in the Android session's chat (no workflow makes them): `vulti-blood-26.46-4424-arm64-test-666d275e4.apk` (`org.vulti.blood`) and `vulti-blood-try-26.46-4424-arm64-test-666d275e4.apk` (`org.vulti.blood.try`, "Vulti Blood Try"). The same throwaway key as the 4422 files, so they go over those. Rebuild of the first: `VULTI_ANDROID_ID=org.vulti.blood VULTI_APP_NAME="Vulti Blood" VULTI_CHROME_ID=- VULTI_EDGE_ID=- sh release/build.sh android OUT`, then `zipalign -P 16 4` and `apksigner` with any key; the unsigned one is `dd6cf003cf7b2f04ba4ea7fe0a8b5eb025586c97b87c82593a1ad621ae55f9c1` | `org.vulti.blood`: `b53f5860005ada183b664e28f2250fa00bc450be982c6e3e5cf6e0682bff2432`; `org.vulti.blood.try`: `683ac73f08f3a5217a1b12c20cc8ae456f53fc9c897c33b47e9decea58b4ad48`; 14,150,045 bytes each | **main 666d275e** | **26.46 (4424)**, Android 12 or later, a throwaway key. The check ends 0 on the first (0 of 55); on the try one it is red for that one's own name and id alone. Both manifests: screenshots allowed, links for setting up 2FA codes taken. The Android and Wear scripts on this commit: 60 of 61, the one being a test that did not compile (mended on `vulti-wip/android-scripts-7`), no fault of the app. The same commit built for x86-64 on the emulator (Android 14): opened a vault of earlier builds, linked to a PC by a relay on that machine, synced 57 entries. **Neither has been started on an arm64 phone** |
 | The wasm app | <https://vultisig.github.io/vulti-blood/app.html> (the full app); <https://vultisig.github.io/vulti-blood/> (laptop, phones and a watch in one page, made-up data, keeps nothing). If a page looks like an old one, reload | a folder is served, no archive: `demo.wasm` `725fb38de2dc6bf2619cbf298506718215cef65c35c8dfc6cec8c868e93929ff` (read in the branch too) | **main 666d275e**; branch `gh-pages` 34c2e41f | **26.46 (4424)**, "Build 4f1d2db8" on the page. Deployed 31 December. The wasm session's suites on this module: 0 bad, in Chromium and Firefox; a vault of before opens; a pasted password leaves no copy (0 of 18); every text at its size; the red shield as the icon; "An experiment, for test vaults only" on both addresses. **Not run: Safari, a phone, pairing on this module. Nobody here has opened the address** |
 | Wear OS | two APKs attached for the owner in the Wear session's chat (no workflow makes them), red: `vulti-blood-wear-26.46-4424.apk` for a 64-bit watch, `vulti-blood-wear-26.46-4424-32bit-TEST.apk` for a 32-bit one. The same test key as before, so `adb install -r FILE.apk` goes over every earlier one. Rebuild of the first: `VULTI_ANDROID_ID=org.vulti.blood VULTI_APP_NAME="Vulti Blood" sh release/build.sh wear OUT`, then sign with any key (unsigned APK `624caa0645c4d1c85ed9fce7026e511607ebb34884500532b81b96ccb0238de2`) | 64-bit `fd19a395a6d8d037a2a78b64f6351228739eb55b86782985a83878410ad2dfa2`; 32-bit `673771a49e8edefbaf5f2f1ecb12ef0914f7e3d178085579033a091d7a8c2321` | **main 666d275e**. **The 32-bit one is a test-only build**: its core is from 071fb4fd0 by vulti/targets-armv7 fbe51aef, not the pin | **26.46 (4424).** `release/build.sh wear` ends 0 on the 64-bit one (0 of 53); no gold in either package. The 64-bit file itself, installed over 4422 on the emulator (Wear OS 4), starts, shows the red shield and 26.46 (4424), no crash. **The 32-bit one has been started nowhere.** Its core and app libraries are the very bytes of 4422's, which was seen red on the emulator, installed and started there, and walked from the released core to this one and back on two emulators over Bluetooth, 16 of 16 (the Wear session). **Nobody has run either on a real watch** |
-| Browser extensions | not downloadable: built by the commands in "Extensions" below, on any machine with git and python3; **with the red icon** | on the release session's Linux (the sums follow the commit's time): chrome = edge `0e1a166afac4299d790a861eb457d96847cf7725abb89604a1a994f91af811bb`, firefox `0a949831984792f5a8aa0177c7457f31b4d48b7e2d92dd7e2ff0d0c03e375051`, try `72d2ebb9675ecf56b2714753458af4f33d94dd76d9ac481ecd7bc4381ccef3f8` (a Mac's zlib may pack to other bytes; the files inside are the same) | **main 1528748d**, the eighth landing | **26.46.4425**, alone of that landing: its key to fill is Alt+Shift+L on Linux and Windows, where Chrome and Edge keep Ctrl+Shift+L for themselves; on a Mac Command+Shift+L, asked of no Mac's browser yet. `release/build.sh extensions` twice and the commands below once: the same sums (the try file by the commands alone); check 0 of 52; the icons taken back out of all four files: red. The mend's own tests and 174 of 174 in Chromium on Linux were the extensions session's, on its branch. On a Mac: nothing run yet |
+| Browser extensions | not downloadable: built by the commands in "Extensions" below, on any machine with git and python3; **with the red icon** | on the release session's Linux (the sums follow the commit's time): chrome = edge `39d5998afd63618c1cdfe7f3ad59f43f8322373d900ccbf074b69534fdb61d35`, firefox `08ca4e0ea0bf0b0a695ded51b8fd094fe2b6863744990b109a401dfd7ba5bade`, try `0564a592d1986b209f2a77a118b9ea319ff1b920fd1ef46be034c20961165cdf` (a Mac's zlib may pack to other bytes; the files inside are the same) | **main 6e5d7634** | **26.46.4430**, 97,942 bytes for Chrome (4425: 97,276). Its key to fill is Alt+Shift+L on Linux and Windows, where Chrome and Edge keep Ctrl+Shift+L for themselves; on a Mac Command+Shift+L, asked of no Mac's browser yet. `release/build.sh extensions` twice and the commands below once: the same sums (the try file by the commands alone); check 0 of 52; the icons taken back out of all four files: red. The mend's own tests and 174 of 174 in Chromium on Linux were the extensions session's, on its branch. On a Mac: nothing run yet |
 | Mac | built by the Mac agent: `sh scripts/test-now/mac.sh`, "Mac" below; it ends with the path of the .app and of a `-local.dmg` and their SHA-256 | printed by the script. **Runs now:** `libvulti_blood.dylib` `860edc47b5f3c1276a0a2b2693ce91ee07918d040f12849338f8fee0af80429a` | `vulti-wip/devices-4427` 895344604b046d6858b5ed51157af9c93286d04e with logging of the link (32624b7b0, a26aef27d; the Mac's own 26317b8b2) | **26.46 (4427)**, `org.vulti.blood`, over 4422; by the coordinating session's word from the Mac agent, not seen by us. The next build for it must be 4428 or higher. The "Check first" list: not told yet |
 | iPhone | built by the iOS agent: `sh scripts/test-now/iphone.sh DEVICE`, "iPhone" below; it ends with the path of `VultiBlood.app`, its SHA-256 and the two lines that install and start it | printed by the script. **Runs now:** program `7803d4c5853f40454c6506c26e786a97a9f847094e5e177e35cc528e7ebb5661` | the same 895344604 with logging of the link (32624b7b0) | **26.46 (4427)**, `org.vulti.blood`, on the owner's iPhone Air, over 4422; the phone itself says 4427; by the same word. The next build for it must be 4428 or higher. **Known in it: the prompt for a code closes by itself after "Show code"; the code does reach the device that asked. Mended in 4429 (e596a5394).** The rest of "Check first": not told yet. There is no trial build for a phone |
 | Apple Watch | built by the iOS agent: steps W0 to W6 in "Apple Watch" below | | main 140106db0, with a compiler of its own for the watch (vulti/targets-watch 826127a6; the one the Mac has, 58cbbf01 with one line changed, does for this test) | W1 to W4 run on the Mac: no real watch is seen by it (W1 lists simulators: do not take one for `WATCH`); W2's second part stopped (`sys/random.h` not in the watchOS 27.2 SDK), its sizes asked by hand; W3 and W4 made the compiler, the std and the arm64_32 library. **Next: the red icon lines and W5a. W5 and W6 not begun**: they wait for a real watch and the owner's yes (W5 writes to the account). Useful only with the iPhone app of this tree under `org.vulti.blood` ("iPhone" below, built with the watch app inside) |
@@ -300,13 +299,13 @@ time.
 Build, from a clean checkout of the commit above (no compiler needed):
 
 ```sh
-git clone https://github.com/vultisig/vulti-blood && cd vulti-blood && git checkout 1528748d
+git clone https://github.com/vultisig/vulti-blood && cd vulti-blood && git checkout 6e5d7634
 mkdir -p /tmp/ext/src && git archive HEAD:blood/ext browser | tar -xf - -C /tmp/ext/src
 VB_NAME="Vulti Blood" VB_HOST=com.vulti.blood.host VULTI_CHROME_ID=- VULTI_EDGE_ID=- \
   VB_GECKO=$(sed -n 's/^pub const FIREFOX_ID: str = "\(.*\)"$/\1/p' blood/ui_app/core/extension.blood) \
-  VB_EXT_VERSION=26.46.4425 SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) \
+  VB_EXT_VERSION=26.46.4430 SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) \
   python3 -I release/extensions.py /tmp/ext/src/browser /tmp/ext
-ls /tmp/ext    # vulti-blood-try-26.46.4425.zip is the one to load unpacked
+ls /tmp/ext    # vulti-blood-try-26.46.4430.zip is the one to load unpacked
 ```
 
 On Linux the whole of it is `VULTI_CHROME_ID=- VULTI_EDGE_ID=- sh release/build.sh extensions OUT`, which also
@@ -336,7 +335,7 @@ same id: remove it first. The released app's extension has another id and may st
 
 The app puts the folder a browser loads into Downloads; the paths above are its own copies.
 
-**After every new version of the app, 4429 first of all, the extension has to be renewed in the browser as well:**
+**After every new version of the app the extension has to be renewed in the browser as well:**
 1. Start the new app, Settings, AutoFill, Brave (or the browser it is): the folder is copied to Downloads again. Leave it there,
    the browser runs the extension from it.
 2. In `brave://extensions` press the round arrow (Reload) on Vulti Blood's card. If the card is gone or red: Load unpacked,
@@ -422,8 +421,8 @@ commands above has been run**.
 ### Mac
 (the shell session; mended by the extensions session after the first run on the Mac)
 
-**For the Mac's and the iPhone's parts the checkout is main 000e235826228304f770f7f1a4a6b8231cbffd7c, build 4429**, one
-commit for both, begun when the queue names it. It has the mend for the hanging disk that their 4427 lacks. New: one Share button,
+**For the Mac's and the iPhone's parts the checkout is main 6e5d76349aae40c8b8c8ea367f5f2ac420ea9f64, build 4430**, one
+commit for both (queue entries 170 and 60; it takes the place of 4429). It has the mend for the hanging disk that their 4427 lacks. New: one Share button,
 which fills the field that waits on the other device and shows the code here; a code that is shown stays; the popup asks for
 as long as the code is missing; the link dialled again within 2 to 3 s; and a guide of drawings for AutoFill; press its button "Open AutoFill
 Settings" once on each and write down what opens. Nothing before main bb23007d builds on a Mac: macOS' own shell stops at a
@@ -440,7 +439,7 @@ vultisig/blood and vultisig/vulti into `~/vulti-test-now` unless `BLOOD_SRC` and
 
 ```sh
 git clone https://github.com/vultisig/vulti-blood vulti-blood-test && cd vulti-blood-test
-git fetch origin && git checkout 000e2358
+git fetch origin && git checkout 6e5d7634
 # the profile inside the installed app is used if there is one; else PROFILE=<a macOS development profile for org.vulti.blood>
 sh scripts/test-now/mac.sh
 ```
@@ -479,7 +478,7 @@ to see which, and what to try). The browsers' extension files are inside, with t
 ### iPhone
 (the shell session)
 
-From the same checkout as the Mac's: main 000e2358, build 4429, with the same new guide to look at.
+From the same checkout as the Mac's: main 6e5d7634, build 4430, with the same new guide to look at.
 
 **The script has not run to its end on a Mac**: the iOS agent took its steps from f90621f26, let Xcode build unsigned and signed by
 hand. On Linux: both libraries compiled (not linked by Xcode), the type check green,
