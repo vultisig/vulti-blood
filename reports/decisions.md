@@ -1033,3 +1033,130 @@ build 4420) are test vaults that may be replaced or lost, the owner: "yes they a
 So `org.vulti.blood` may be installed over or removed on those devices and the watch, under decision 82's
 conditions: test vaults only, a version above the one replaced, what was installed written into the agent's
 RESULTS first, nothing uploaded, notarized or published. The released app (`org.vulti.app`) is not touched.
+
+## 90. Red logo everywhere, screenshots allowed, and Vulti Blood offered for setting up codes (2026-12-31)
+
+The owner, testing 26.46 (4422) on the Mac:
+
+- "red logo for vulti-blood everywhere, stop doingthis to me, the extension was wrong!!!! Fix all!!!" Every icon
+  and logo of a Vulti Blood build is the red shield (source: `mac/ui-shell/AppIcon.icon`); `checks/brand.sh` holds
+  it in the gate. A second vault keeps the colour a person picks for it (the coordinator's ruling; the owner may
+  overrule).
+- "dude stop making vulti-blood no-screenshot!!! I can't show you what I'm looking at!!!" Builds named Vulti Blood
+  may be captured (`release/names.py`, CAPTURE=allowed). A build made with REPLACES_RELEASED=yes stays as it was
+  until the owner says.
+- With a picture of System Settings, where "Set Up Codes In" offered Passwords and Vulti only: "can't see it in
+  2fa". The coordinator reads it so, and the owner may correct it: Vulti Blood is to be offered there, so it
+  claims the links for setting up codes. This replaces point (c) of decision 42 and its repetition in 73 ("does
+  not claim the otpauth scheme on the owner's Mac"). It does not take the choice away from the app that has it by
+  any act of ours; the build script records which app had it before and prints how to choose again.
+- Guides for steps outside the app: "use "simple" screenshots or images or gifs to explain", "minimal text", "I
+  don't want to blow out the binary": one to three small pictures a guide, one short line each, 300 KB of
+  pictures a platform at most.
+
+## 91. Share and Show code are one button (2026-12-31)
+
+The owner, with a picture of the iPhone's ask for a 2FA code that another own device waits for: "this should be the same
+button, and sharing should show it, not be separate actions".
+
+- One button, "Share": after the one check of the person it fills the field on the device that asked and shows the code
+  here, then "Done". Closing before that declines, as before. The same for a card's CVV. On every system.
+- What goes over the wire does not change: "Show code" sent the code there already.
+- An ask with no field waiting keeps its one button "Show code"; another person's ask keeps its own page.
+- From the extensions session: an ask that nobody waits for any more is sent to nobody: after the code or a "Deny", and two
+  minutes after it was asked, when the field that wanted it has given up (the released app sends it for ten minutes, until
+  every device has shown it). A device that is linked with the asking one alone hears nothing of an answer given elsewhere:
+  the wire has no word for it, and its ask stays there until it is closed.
+
+## 92. The home page's drawing always moves, and grows the longer it is watched (2026-12-31)
+
+The owner: "The home page animation- make it work always. Sometimes it pauses. And make it more enticing and interesting the
+longer you look at it. Idk come up with something interesting. Because while I'm waiting for the app to receive a prompt I
+want to be entertained."
+
+- This replaces, for the home page alone, "nothing moves while the app is at rest" of decision 46, and row 28 of
+  visual-differences.md. Everywhere else 46 stands.
+- It moves as long as the page can be seen, also when another program is in front of the Mac's window. It stands still only
+  where nobody can see it (hidden, covered, minimised, screen off) and with the system's Reduce Motion.
+- What it does is the coordinator's choice, and the owner may change it: a small sky that builds up while it is watched.
+- It says nothing about the vault: the same with one vault, two, a decoy, and whatever waits.
+- The cost (memory, processor, battery) is measured and told to the owner.
+
+## 93. The name of who sent a waiting login may be stored in the vault (2026-12-31)
+
+Asked whether the field "held_from" (the sender's name, beside a member's save that waits for the owner's review, decision
+72) may be added to the vault's own slot, the owner: "yes, add the "who sent it" field".
+
+- That one field, as on vulti-wip/held-saves, inside what is encrypted already. No other format, derivation or key handling
+  changes with it.
+- Shown before the answer: 26.6 to 26.9 opened and wrote such a vault in six mixed runs; nothing became unreadable, and an
+  older version that writes the slot loses the name alone.
+
+## 94. The link is measured and improved on rented machines (2026-12-31)
+
+The owner gave a DigitalOcean token for a test between two devices, and then: "with digital ocean I need you to hillclimb tailcat-blood
+and iroh-blood for latency, speed, bandwidth, reliability in all cases. We need to match or beat the original rust/go clients. Report
+back to me with findings".
+
+- At most three small machines at a time (six since 13:22 UTC, on the owner's "Yeah go"), tagged `vulti-link-test`, 10 dollars in all. The coordinator alone uses the token, and deletes
+  only machines it made, by their number. The account's other machines are not touched, nor are their regions used.
+- Test keys and test vaults only; loads go between our own machines and relays, not over public relays.
+- Tailcat against Go's client, iroh against the released Rust. No change of cryptography, format or wire message comes of it.
+
+## 95. Iroh may go direct (2026-12-31)
+
+Told that the released iroh goes direct between two devices and ours by relays alone, that adding it is 2,000 to 3,000 lines and 100
+to 200 KB by estimate, and that the number of a path goes into each packet's nonce, which wants the owner's yes and a cryptographer's,
+the owner: "I'm ok with adding iroh direct. If it means faster sync".
+
+- So it is built, exactly as the released iroh does it, the nonce with it, and compared with the released library byte for byte.
+- "If it means faster sync" is measured, in the app, before it lands: with it against without it.
+- A cryptographer reads that part before any release. No other primitive, key or format changes.
+
+## 96. One link that always takes the best way, and has another ready (2026-12-31)
+
+The owner: "Since we own the iroh and tailcat blood libraries I expect you to build a highly redundant protocol that switches and uses the
+best automatically. No excuses."
+
+- One layer over both libraries, in Blood, shared by all apps: it holds every way there is to a device (tailcat direct, iroh direct, either
+  relay), measures them while they are used, sends by the best, and goes over to another when one stops or a better one comes, in the middle
+  of a transfer too. The app sees one link and never a change.
+- So iroh's direct way (95) is built whatever tailcat's gives today: it is the second way when the first fails. The measurement stays, to be told.
+- Bounds: nobody's vault on two ways means nothing is taken in twice or out of order; no primitive, key, nonce or format of either library
+  changes beyond 95; a released app on the other side links as before and is asked nothing it does not know; at rest one way is held and the
+  others are known, not kept awake (battery).
+- Shown by a fault run on the rented machines: each way cut, slowed, made lossy, and given back, alone and in pairs, at rest and in mid-transfer.
+- Taken by the coordinating session on the design (`reports/net/ways.md`): it is a new part of the protocol, inside the sealed channel and only between two devices that
+  both know it. A message not yet acknowledged is kept unsealed, at most 1 MB in all, in wiped memory, 30 s at the longest, and gone at a lock; larger things are read again
+  from their source. A phone holds no second way at rest until its cost to the battery is measured.
+
+## 97. The link takes care of itself: near, direct or relay, wherever the devices are (2026-12-31)
+
+The owner: "I want a bulletproof bonjour-tailcat-iroh switching protocol that adapts, optimises, switches and syncs no matter what. The user sees a
+blistering fast sync only. That don't do anything apart from the initial sync." And: "it continually chooses the best relay protocol no matter if they
+change location in the world."
+
+- 96 carries it, with the local network (Bonjour) as a way beside tailcat and iroh, direct and by relay. After the first pairing nobody chooses, presses,
+  retries or reads anything about the link; what is shown of it is at most the one word it has now.
+- The relay is chosen anew all the time, and for the pair: the one with the least time there and back between the two, not the nearest to one of them;
+  looked at again at each start, wake, change of network and address, and now and then in use, with a margin so that it does not flap.
+- Who moves is still found: the new way stands before the old one is left; a device goes on answering where the others last knew it, until each has said
+  that it has the new address; two that both moved while apart find each other by what each still knows.
+- What stays the person's: the first pairing, each "Share" and "Allow", and Lock.
+- What no protocol can do, told to the owner: a phone's system stops an app that is not in front. It catches up when it is opened, goal: under a second.
+
+Taken by the coordinating session under 97 and 55 (`reports/ui/link-quiet.md`, `reports/net/phone-away.md`), told to the owner, who may turn any of it:
+
+- The switch "On trial" of 66 goes: iroh is one of the link's ways, always on in Vulti Blood.
+- A phone that is left finishes sending what was just saved, some 20 s at the most; the vault itself locks at once as today.
+- Looking for news now and then while the app is away: built, with the vault locked, and measured for a day and a night on a real iPhone and a real Android phone. It
+  lands only if it takes no more than 1 % of the battery a day.
+- Not done: a lasting connection, pushes (they need a server and tell Apple or Google when a vault changes), and device keys that work while an iPhone is locked.
+
+## 98. The app's own sync is what counts, and memory may be spent on it (2026-12-31)
+
+The owner: "Yes but what about the app. Real sync between devices. I'm ok with higher memory if we bear in speed."
+
+- Every speed of the link is told from the app from now on: two real apps on two machines, from a press on one to the picture on the other, beside the released app.
+- Memory may be spent where it is shown to buy time (56 said so of the pictures already): what the other device has, sealed changes ready to go, larger windows. Limits as
+  they are where the system sets them: the AutoFill extension and the watches. No more of the open vault, and for no longer, than the app holds today; all of it gone at a lock.

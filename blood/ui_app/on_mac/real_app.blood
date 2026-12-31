@@ -12,11 +12,11 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
     let home = std.sys.Env.var("HOME") ?? ""
     if home.is_empty() { say("no home folder"); return 3 }
     provide {
-        objc.Runtime, objc.ClassRuntime, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.jobs.Entry, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.app.Mac, ui_shell.settings.Sys, ui_shell.words.Cf, ui_shell.keychain.Sec, ui_keys.Swift, ui_shell.times.Sys, ui_shell.shared.Accounts, ui_shell.notice.Sys, std.sys.FsSys
+        objc.Runtime, objc.ClassRuntime, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.jobs.Entry, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.app.Mac, ui_shell.settings.Sys, ui_shell.words.Cf, ui_shell.keychain.Sec, ui_keys.Swift, ui_shell.times.Sys, ui_shell.shared.Accounts, ui_shell.notice.Sys, libtailcat.Interfaces, std.sys.FsSys
     } { real_app_in(home) }
 }
 /// Since 0.0.27 a function gives out a layer over the system's calls only if it was handed those.
-fn real_app_in(home: str) -> u8 needs { objc.Runtime, objc.ClassRuntime, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.jobs.Entry, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.app.Mac, ui_shell.settings.Sys, ui_shell.words.Cf, ui_shell.keychain.Sec, ui_keys.Swift, ui_shell.times.Sys, ui_shell.shared.Accounts, ui_shell.notice.Sys, std.sys.FsSys, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
+fn real_app_in(home: str) -> u8 needs { objc.Runtime, objc.ClassRuntime, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.jobs.Entry, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.app.Mac, ui_shell.settings.Sys, ui_shell.words.Cf, ui_shell.keychain.Sec, ui_keys.Swift, ui_shell.times.Sys, ui_shell.shared.Accounts, ui_shell.notice.Sys, libtailcat.Interfaces, std.sys.FsSys, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
     provide { objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool, ui_shell.keychain.Items.Live, ui_shell.words.Words.Live, ui_keys.Keys.Live, ui_shell.times.Times.Live, app.keys_mac.Touch } {
         // As `watched` asks, but before a key or a file is touched.
         if !app.own_name.may_start(ui_shell.app.identifier()) { say("this program is for a bundle of the identifier ${app.own_name.ID}: it does not start"); return 3 }
@@ -43,14 +43,16 @@ fn real_app_in(home: str) -> u8 needs { objc.Runtime, objc.ClassRuntime, objc.Bl
             defer std.sync.Shared.with_mutex<app.device_keys.All, ()>(all, |mut a: app.device_keys.All| a.wipe())
             let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
             defer std.sync.Shared.release_mutex<app.host.Table>(move table)
-            let result = provide { app.leave.C, app.places.Mounted(routes), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.host.Desk(own.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System, ui_shell.shared.Folder.Live(app.own_name.ACCOUNTS.clone()) } { provide { app.accounts.Beside } {
+            let result = provide { app.leave.C, app.places.Mounted(routes), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.host.Desk(own.clone(), table), std.sys.Threads.Live, libtailcat.Trust.Here, ui_shell.shared.Folder.Live(app.own_name.ACCOUNTS.clone()) } { provide { app.accounts.Beside } {
                 let called = ui_shell.words.Words.computer() ?? "Mac"
                 let store = app.keys_mac.own()
                 let held = app.net_identity.read(store)
                 defer held.wipe()
                 let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
                 app.by_proxy(mut o)
-                app.with_iroh(mut o, held, app.host.Host.now(.Flag { key: app.system.IROH_OFF }).yes())
+                app.with_iroh(mut o, held)
+                // macOS asks for the local network at its first use: not before the person has one for it (`app.system.wants_network`).
+                o.local = false
                 // macOS tells of another network, so the road need not look every five seconds. The road alone reads it, until it is closed.
                 let changes = ui_shell.notice.watch(ui_shell.notice.NETWORK)
                 defer { if move changes is .Some(w) { w.end() } }

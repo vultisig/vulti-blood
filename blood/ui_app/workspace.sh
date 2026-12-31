@@ -30,7 +30,7 @@ if [ -z "${UI_REV:-}" ] && command -v blood >/dev/null 2>&1; then
     esac
 fi
 : "${BLOOD_SRC:?a clone of vultisig/blood with the selected UI commit}"
-: "${BLOOD_STD_STORE:?the store of its own std: blood build --std-store <folder>, in BLOOD_SRC}"
+: "${BLOOD_STD_STORE:?the std store of the pinned compiler: blood build --std-store <folder>, in the tree of BLOOD_COMPILER (release/pins), not in that of the toolkit, whose std is older}"
 to=${1:?the folder to make}; shift
 root=$(git -C "$here" rev-parse --show-toplevel)
 vb_root=$root; . "$root/release/lib.sh"; vb_clean
@@ -172,6 +172,12 @@ if vb_release; then
         sed -i.was 's/^    ffi: Ffi { symbols: \[/    ffi: Ffi { common: Link { c_sources: ["no_switches.c"] }, symbols: [/' "$to/app/package.blood"; rm "$to/app/package.blood.was"
         grep -q '"no_switches.c"' "$to/app/package.blood" || vb_die "package.blood is not as expected" ;;
     esac
+fi
+# VB_LOOKS=1: a phone's test build that looks for news while it is out of sight, to measure what that takes of the battery (reports/net/phone-away.md).
+if [ "${VB_LOOKS:-}" = 1 ]; then
+    vb_release && vb_die "VB_LOOKS is for a measurement: a release build has it once it is decided"
+    sed -i.was 's/^pub const LOOKS: bool = false$/pub const LOOKS: bool = true/' "$to/app/core/build_kind.blood"; rm "$to/app/core/build_kind.blood.was"
+    grep -q '^pub const LOOKS: bool = true$' "$to/app/core/build_kind.blood" || vb_die "build_kind.blood is not as expected"
 fi
 python3 "$root/release/names.py" "$to/app"
 echo "$VB_KIND" > "$to/kind"

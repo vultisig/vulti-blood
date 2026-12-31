@@ -16,6 +16,10 @@ layer SyntheticPicker(mode: u64): app.PhoneSheets {
         assert handle == mode && (!abandon || mode == 1)
         if mode == 1 { .None } else { .Some(mode == 2) }
     }
+    fn permit(what: ui_shell.jobs.Permission, ask: bool, _reason: str) -> u64 { assert ask && what == .Person; mode }
+    fn permitted(handle: u64, abandon: bool) -> Option<bool> { assert handle == mode && (!abandon || mode == 1); if mode == 1 { .None } else { .Some(mode == 2) } }
+    fn listen() -> u64 { mode }
+    fn heard(handle: u64, abandon: bool) -> Option<app.Heard> { assert handle == mode && (!abandon || mode == 1); if mode == 1 { .None } else { .Some(if mode == 2 { .Yes } else { .No }) } }
     fn schedule(_oldest: Option<i64>, _now: i64, _body: str) {}
     fn stop_camera(_camera: ui_shell.camera.Running) {}
     fn attach(_camera: ui_shell.camera.Running) -> Option<ui_shell.cf.Ref> { .None }
@@ -260,6 +264,23 @@ test "iOS reminder authorization waits for one OS answer and reports errors" {
     }
     close(q)
     release(move q)
+}
+
+test "what the first run asks for is one question at a time, and a refusal is a no" {
+    for what in [ui_shell.jobs.Permission.Person, .Network] {
+        let q = empty(.None)
+        provide { SyntheticPicker(0) } { let t = permit(q, what, true, ""); assert t != 0 && poll(q, t) is .Some(.No) }
+        provide { SyntheticPicker(1) } {
+            let t = permit(q, what, true, "")
+            assert owns(t) && permit(q, what, true, "") == 0 && poll(q, t).is_none()
+            stop_sheet(q, t, true)
+            assert poll(q, t) is .Some(.Cancelled)
+        }
+        provide { SyntheticPicker(2) } { let t = permit(q, what, true, ""); assert poll(q, t) is .Some(.Yes) && poll(q, t).is_none() }
+        provide { SyntheticPicker(3) } { let t = permit(q, what, true, ""); assert poll(q, t) is .Some(.No) }
+        close(q)
+        release(move q)
+    }
 }
 
 test "only the single backup folder request may receive the bookmark" {

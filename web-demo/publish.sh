@@ -1,6 +1,6 @@
 #!/bin/sh
 # Puts web-demo/page of a commit on the branch that GitHub Pages serves: gh-pages, which holds these files, .nojekyll and nothing else.
-# The page is public: only a commit that is on main is published, and only if paste.cjs finds nothing left of a password in its memory.
+# The page is public: only a commit that is on main is published, and only if paste.cjs finds nothing left of a password in its memory and looks.cjs finds every text at its size.
 #   publish.sh [--push] [commit]      the commit is origin/main unless one is named; without --push it only shows what would change
 # The branch grows by a commit each time and is never replaced. PAGES_REMOTE: another repository, for a try.
 set -eu
@@ -17,6 +17,9 @@ elif [ -n "$(git ls-remote "$remote" refs/heads/gh-pages)" ]; then echo "gh-page
 git -C "$root" archive "$rev" web-demo/page web-demo/stamp.py | tar -xf - -C "$t"
 line=$(python3 "$t/web-demo/stamp.py" --check) || { echo "$line" >&2; exit 1; }
 node "$here/paste.cjs" "$t/web-demo/page" || { echo "the paste check fails: not published" >&2; exit 1; }
+# Right after a paste as well: a copy that is let go of unwiped is there in one of three then, after a Lock only now and then.
+NOW=1 RUNS=6 node "$here/paste.cjs" "$t/web-demo/page" || { echo "a paste leaves a copy: not published" >&2; exit 1; }
+node "$here/looks.cjs" "$t/web-demo/page" || { echo "what the page draws does not fit: not published" >&2; exit 1; }
 cp -R "$t/web-demo/page/." "$t/site/"; : > "$t/site/.nojekyll"; chmod 644 "$t/site"/*.*
 git -C "$t/site" add -A
 if git -C "$t/site" rev-parse -q --verify HEAD >/dev/null && git -C "$t/site" diff --cached --quiet; then echo "it is there already: $line"; exit 0; fi

@@ -44,7 +44,10 @@ pub fn Shown.current(c: Shown, now: u64) -> Option<(str, Option<u64>)> {
 /// Where a half sent with `back` stands (`BackState`).
 @derive(Eq) pub enum Back { Asking, Given { code: str, left: u64, next: str, period: u64 }, Declined, Ended }
 
-struct Sent { id: str, message: Vec<u8>, at: u64, waiting: Vec<u8>, any_ack: bool }
+/// `waiting`: who has not shown it or set it aside. `back`: a code field waits for it here, no longer than `BACK_WAIT` after `since`, when it was asked: a half that
+/// a phone's AutoFill sheet left is older, and asked when the person opens the app. `answered`: one of them has.
+struct Sent { id: str, message: Vec<u8>, at: u64, waiting: Vec<u8>, any_ack: bool, back: bool = false, since: u64 = 0, answered: bool = false }
+fn Sent.on(x: Sent, now: u64) -> bool { now < x.at + KEEP_FOR && (!x.back || now < x.since + BACK_WAIT) }
 struct Seen { id: str, at: u64, shown: bool, host: str, username: str }
 struct Both { id: str, totp: vault.entry.Totp, at: u64, value: Option<Shown> = .None }
 struct Here { id: str, totp: vault.entry.Totp, at: u64, from: u8, answer: Vec<u8> = [] }
@@ -151,8 +154,8 @@ fn Model.send(mut m: Model, to: u8, move message: Vec<u8>) {
 
 /// Once in every round, what is over goes.
 pub fn Model.tidy(mut m: Model, now: u64) {
-    for x in mut m.sent { if now >= x.at + KEEP_FOR { x.message.zeroize() } }
-    m.sent.retain { x => now < x.at + KEEP_FOR }
+    for x in mut m.sent { if !x.on(now) { x.message.zeroize() } }
+    m.sent.retain { x => x.on(now) }
     for x in mut m.both { if now >= x.at + KEEP_FOR { std.text.zeroize(mut x.totp.secret) } }
     m.both.retain { x => now < x.at + KEEP_FOR }
     for x in mut m.here { if now >= x.at + KEEP_FOR { std.text.zeroize(mut x.totp.secret); x.answer.zeroize() } }
@@ -195,7 +198,7 @@ pub fn Model.post(mut m: Model, id: str, host: str, username: str, t: vault.entr
         o.raw("ask", j)
     }
     let message = whole(move o)
-    m.sent.push(Sent { id: id.clone(), message: message.clone(), at, waiting: w.others.clone(), any_ack: w.others.is_empty() })
+    m.sent.push(Sent { id: id.clone(), message: message.clone(), at, waiting: w.others.clone(), any_ack: w.others.is_empty(), back: back && !t.fixed, since: now })
     if back && !t.fixed { m.wanted.push(Wanted { id: id.clone(), at }) }
     if both { m.both.push(Both { id: id.clone(), totp: t.clone(), at }) }
     m.send(0, move message)
@@ -244,14 +247,33 @@ pub fn Model.used(mut m: Model, host: str, username: str, w: Who, now: u64) -> s
 }
 
 /// For a way that has just opened: all that is not over (`opened`).
-pub fn Model.waiting(m: Model, now: u64) -> Vec<Vec<u8>> {
+/// `to`: the device at its other end, which gets no half that it has shown or set aside, though it has started anew and forgot; 0: not known.
+pub fn Model.waiting(m: Model, to: u8, now: u64) -> Vec<Vec<u8>> {
     let all: Vec<Vec<u8>> = []
-    for x in m.sent { if now < x.at + KEEP_FOR { all.push(x.message.clone()) } }
+    for x in m.sent { if x.on(now) && (to == 0 || x.any_ack || x.waiting.contains(to)) { all.push(x.message.clone()) } }
     for x in m.made { if now < x.at + BACK_FOR { all.push(x.message.clone()) } }
     all
 }
+/// When the last of them went out that the devices are looked for at a quick pace for, 0 with none: of what `has_waiting` counts, a half that not one of them has
+/// answered, whichever else has not heard of it, and that for `BACK_WAIT` alone; or an answer given here.
+pub fn Model.asked_at(m: Model, now: u64) -> u64 {
+    let at: u64 = 0
+    for x in m.sent { if x.on(now) && now < x.since + BACK_WAIT && !x.answered { at = std.num.max(at, x.since) } }
+    for x in m.made { if now < x.at + BACK_FOR { at = std.num.max(at, x.at) } }
+    at
+}
+/// Since when a session has to have said something, or it is doubted; 0: none is. What was asked here is owed a word at once. An answer given here is owed none, and
+/// the ask had just come: it goes by any session that has not missed its `ping` too, as one with nobody at its other end has after so long.
+pub fn Model.owed_since(m: Model, now: u64) -> u64 {
+    let at: u64 = 0
+    for x in m.sent { if x.on(now) && now < x.since + BACK_WAIT && !x.answered { at = std.num.max(at, x.since) } }
+    for x in m.made { if now < x.at + BACK_FOR { at = std.num.max(at, x.at - std.num.min(x.at, app.PING_AFTER + PING_LATE)) } }
+    at
+}
+const PING_LATE: u64 = 5
+/// Whether a device should be looked for because of it: a half that nobody has answered, or an answer that is still good.
 pub fn Model.has_waiting(m: Model, now: u64) -> bool {
-    for x in m.sent { if now < x.at + KEEP_FOR { return true } }
+    for x in m.sent { if x.on(now) { return true } }
     for x in m.made { if now < x.at + BACK_FOR { return true } }
     false
 }
@@ -371,6 +393,7 @@ fn Model.acked(mut m: Model, x: app.link.In) {
     let d = if x.has("device") { app.beside.number(x, "device") } else { 0 }
     for p in mut m.sent {
         if p.id != id { continue }
+        p.answered = true
         if d == 0 || p.any_ack { p.waiting = [] } else { p.waiting.retain { k => k.to_u64() != d } }
         if p.waiting.is_empty() { p.message.zeroize(); p.at = 0; p.id = "" }
     }
@@ -419,6 +442,14 @@ fn Model.received(mut m: Model, x: app.link.In, from: u8, w: Who, now: u64) -> O
 
 fn plain(v: str) -> bool { for i in 0..v.len() { if v.byte(i) < 0x20 || v.byte(i) == 0x7F { return false } }; true }
 
+/// The half `id` has its answer: it goes to nobody any more.
+fn Model.over(mut m: Model, id: str) {
+    for x in mut m.sent { if x.id == id { x.message.zeroize() } }
+    m.sent.retain { x => x.id != id }
+}
+/// The answer to `id` that another device gave, on its way to whoever asked.
+pub fn answered_id(x: app.link.In) -> str { if x.t() == "code_piece_code" && (x.yes("declined") || x.has("code")) { an_id(x) } else { "" } }
+
 fn Model.came_back(mut m: Model, x: app.link.In) -> Option<Event> {
     let id = an_id(x)
     if id.is_empty() { return .None }
@@ -431,6 +462,7 @@ fn Model.came_back(mut m: Model, x: app.link.In) -> Option<Event> {
             if v.is_empty() || v.char_count() > MOST_FIXED || !plain(v) { return .None }
             b.value = .Some(Shown { code: v })
         } else if !x.yes("declined") { b.value = answer_of(x) }
+        if b.value.is_some() { m.over(id) }
         return .None
     }
     let no = x.yes("declined")
@@ -441,6 +473,7 @@ fn Model.came_back(mut m: Model, x: app.link.In) -> Option<Event> {
         if w.came.is_some() { return .None }
         w.declined = no
         if !no { w.came = .Some(c.clone()) }
+        m.over(id)
         return .Some(.Came { id, code: c })
     }
     .None

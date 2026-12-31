@@ -1,7 +1,10 @@
 // From Blood to Phone.java, on any thread. The answer is kept here for the thread that asked until it takes it, and every copy of what was
 // asked and answered is wiped: the arrays of Java's that carried it, and the one here.
 #include <android/log.h>
+#include <ifaddrs.h>
 #include <jni.h>
+#include <net/if.h>
+#include <netinet/in.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdint.h>
@@ -112,6 +115,35 @@ HIDDEN int64_t vulti_phone_ask(int32_t what, const uint8_t *a, uint64_t an, cons
 HIDDEN void vulti_phone_take(uint8_t *out, uint64_t n) {
     if (kept && n >= kept_len && kept_len) memcpy(out, kept, kept_len);
     drop();
+}
+
+// An address, or a mask of the same family; IPv4 in IPv6. 0: it is of another kind.
+static int end_of(const struct sockaddr *a, sa_family_t family, uint8_t *to) {
+    memset(to, 0, 10);
+    to[10] = to[11] = 0xff;
+    if (family == AF_INET) memcpy(to + 12, &((const struct sockaddr_in *)a)->sin_addr, 4);
+    else if (family == AF_INET6) memcpy(to, &((const struct sockaddr_in6 *)a)->sin6_addr, 16);
+    else return 0;
+    return 1;
+}
+// The phone's own addresses, for the other device to try: /proc/net is closed to an app, and Android's getifaddrs is not. For each: 1 if its interface is
+// up, 1 if it is the loopback, the address, its mask, the name's length and the name (libtailcat.listed_ends). What finds no room is left out.
+HIDDEN uint64_t vulti_phone_ends(uint8_t *out, uint64_t n) {
+    struct ifaddrs *all = NULL;
+    uint64_t at = 0;
+    if (getifaddrs(&all)) return 0;
+    for (const struct ifaddrs *i = all; i; i = i->ifa_next) {
+        size_t name = i->ifa_name ? strnlen(i->ifa_name, IF_NAMESIZE) : 0;
+        if (!i->ifa_addr || n - at < 35 + name || !end_of(i->ifa_addr, i->ifa_addr->sa_family, out + at + 2)) continue;
+        if (!i->ifa_netmask || !end_of(i->ifa_netmask, i->ifa_addr->sa_family, out + at + 18)) memset(out + at + 18, 0xff, 16);
+        out[at] = (i->ifa_flags & IFF_UP) != 0;
+        out[at + 1] = (i->ifa_flags & IFF_LOOPBACK) != 0;
+        out[at + 34] = (uint8_t)name;
+        if (name) memcpy(out + at + 35, i->ifa_name, name);
+        at += 35 + name;
+    }
+    freeifaddrs(all);
+    return at;
 }
 
 // Nanoseconds since the phone started, sleep counted.

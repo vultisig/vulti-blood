@@ -60,6 +60,20 @@ fun serve(dir: File, n: String, at: File) {
                 "lock" -> { pair!!.call("lock", h); "locked" }
                 else -> "what is two ${a[1]}?" } }
             "shipped" -> { shipped = true; "as shipped" }
+            // Sharing with another person (share.py). The owner's vault is open: its code goes into <file>.txt. <device> <file>
+            "share" -> { val d = dev(a[1]); waits[a[1]] = v.call("hostShare", d); out(a[2], v.call("code", d, "unlock") as String); "shows the code" }
+            "sharescan" -> { val d = dev(a[1]); waits[a[1]] = v.call("shareScan", d, read(File(at, a[2]))); "scans" }
+            // The owner is asked once: <device> <yes|no>; who asks.
+            "answer" -> { val d = dev(a[1]); val who = v.call("asked", d); v.call("answerShare", d, a[2] == "yes"); "asked: $who" }
+            "sharelogins" -> { v.call("shareLogins", v.call("session", dev(a[1])), true); "shared" }
+            // What the owner shares, what the other person has: <device> <file>, a login a line, its fields in base64.
+            "shares", "given" -> { val l = v.call(a[0], if (a[0] == "given") dev(a[1]) else v.call("session", dev(a[1]))) as List<*>; out(a[2], l.joinToString("\n") { Base64.getEncoder().encodeToString("$it".toByteArray()) }); "${l.size} logins" }
+            "savelocked" -> { v.call("saveLocked", dev(a[1]), a[2], a[3], a[4]); "saved" }
+            "delete" -> { v.call("deleteLogin", v.call("session", dev(a[1])), a[2]); "deleted" }
+            "repassword" -> { v.call("editPassword", v.call("session", dev(a[1])), a[2], a[3]); "changed" }
+            "ofsite" -> (v.call("ofSite", v.call("session", dev(a[1])), a[2]) as List<*>).joinToString(" ; ")
+            "ismember" -> "${v.call("isMember", dev(a[1]))}"
+            "removemembers" -> { v.call("removeMembers", v.call("session", dev(a[1]))); "removed" }
             "linked" -> if (v.call("linked", dev(a[1])) == true) "linked" else "not linked"
             "size" -> "summary ${(v.call("summary", v.call("session", dev(a[1]))) as ByteArray).size}"
             "lock" -> { v.call("lock", dev(a[1])); "locked" }

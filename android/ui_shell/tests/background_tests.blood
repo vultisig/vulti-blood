@@ -12,7 +12,7 @@ struct Ssh { shown: Option<u64> = .None }
 struct Bots { shown: Vec<u64> = [] }
 struct Browsers { settings_ask: u64 = 0 }
 struct About { site_hidden: bool = false, site_visit: u64 = 0 }
-struct System { about: About = About {}, browsers: Browsers = Browsers {}, asking: Option<u64> = .None, grant: Option<u64> = .None, ssh: Ssh = Ssh {}, bots: Bots = Bots {}, export: Flow = Flow {}, watch: bool = false }
+struct System { about: About = About {}, browsers: Browsers = Browsers {}, asking: Option<u64> = .None, grant: Option<u64> = .None, ssh: Ssh = Ssh {}, bots: Bots = Bots {}, export: Flow = Flow {}, watch: bool = false, first: bool = false }
 
 pub struct App {
     open: Open = Open {}
@@ -240,4 +240,27 @@ test "left with an ask on it the vault does not stay open for ever" {
     assert f.s.locks == 0 && f.presence == .Deferred
     woken(mut f, app.autolock.AFTER + app.autolock.ASK + 1)
     assert f.s.locks == 1
+}
+
+test "the network begins anew after five seconds out of sight and no sooner, once, and never at the start" {
+    let w = Away {}
+    assert !w.back(app.phone.SHOWN, 100)
+    assert !w.back(app.phone.HIDDEN, 1000) && !w.back(app.phone.SHOWN, 5999)
+    assert !w.back(app.phone.HIDDEN, 10000) && w.back(app.phone.SHOWN, 15000) && !w.back(app.phone.SHOWN, 90000)
+    // Under a picker, then left altogether: from the first on. What else is heard is nothing to it.
+    assert !w.back(app.phone.COVERED, 20000) && !w.back(app.phone.HIDDEN, 24000) && !w.back(app.phone.RANG, 24500) && w.back(app.phone.SHOWN, 25000)
+    // Before the phone's first millisecond, too.
+    assert !w.back(app.phone.HIDDEN, 0) && w.back(app.phone.SHOWN, 6000)
+}
+
+test "the first run stays while its own row has the person in Android's settings" {
+    let f = Front {}
+    f.s.open.there_ = false
+    f.s.screen = .Setup
+    f.s.system.first = true
+    f.visible(false)
+    f.advance()
+    assert f.s.screen == .Setup && f.s.stops == 0 && f.presence == .Hidden
+    f.visible(true)
+    assert f.s.screen == .Setup && f.presence == .Visible
 }

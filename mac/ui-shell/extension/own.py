@@ -94,6 +94,9 @@ def check(bundle):
         theirs, ours = said(ext), said(SOURCE)
         if theirs != ours:
             wrong.append(f"{ext.relative_to(bundle)} is another version ({theirs}) than blood/ext/browser ({ours})")
+        red = subprocess.run([sys.executable, "-B", str(Path(__file__).with_name("icons.py")), "check", str(ext)], capture_output=True, text=True)
+        if red.returncode:
+            wrong.append(red.stderr.strip())
         if re.findall(r"NATIVE_HOST\s*=\s*([^;\n]*)", js) != [f'"{HOST}"']:
             wrong.append(f"background.js does not ask for {HOST} alone")
     if wrong:

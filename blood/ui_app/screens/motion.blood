@@ -7,22 +7,25 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool, full_hom
     draw_content(s, mut v, c, native)
 }
 
+/// Home, and the first run before it: the same light and grid, to the edges of the screen.
+fn App.at_door(s: App) -> bool { s.screen == .Locked || app.system.in_first_run(s) }
+
 fn draw_ground(s: App, mut v: ui.View<Msg>, c: app.look.Ink, width: f32, height: f32) {
     let page = s.screen == .Unlocked && s.sheet_page().is_none() && !s.path.is_empty()
-    let depth = if page { 1 + s.path.len().to_i32() } else if s.screen == .Locked { 0 } else { 1 }
+    let depth = if page { 1 + s.path.len().to_i32() } else if s.at_door() { 0 } else { 1 }
     let trail = ui.PAGE_ENTER
     trail.duration = 0.55
-    v.pages("light", if s.screen == .Locked && s.using_get() { "get" } else if s.finding { "search" } else if page { s.page_key() } else { s.screen.kind() }, ui.Page {
+    v.pages("light", if s.screen == .Locked && s.using_get() { "get" } else if s.finding { "search" } else if page { s.page_key() } else if s.at_door() { Screen.Locked.kind() } else { s.screen.kind() }, ui.Page {
         depth, travel: 0.14, scale: 1.08, enter: trail
     }) { mut v =>
         let tone = match s.screen { .Failed { .. } => c.error, .Finished { .. } => c.green, _ => c.primary }
-        let wash = tone.with_alpha(if app.this_os.OS == .Ios && s.screen == .Unlocked { 0.0 } else if s.screen == .Locked { 0.09 } else if s.screen == .Unlocked { 0.035 } else { 0.065 })
+        let wash = tone.with_alpha(if app.this_os.OS == .Ios && s.screen == .Unlocked { 0.0 } else if s.at_door() { 0.09 } else if s.screen == .Unlocked { 0.035 } else { 0.065 })
         let clear = tone.with_alpha(0.0)
         let g = if depth % 2 == 0 { ui.Gradient { from: wash, to: clear, vertical: true } } else { ui.Gradient { from: clear, to: wash, vertical: false } }
         v.stack("ground", ui.Box.fill()) { mut v =>
             v.rect("wash", ui.Box { style: v.style(ui.Style { gradient: .Some(g) }), w: .Fill, h: .Fill })
             v.decorative()
-            if s.screen == .Locked && !s.using_get() { lattice(s, mut v, c, width, height) }
+            if s.at_door() && !s.using_get() { lattice(s, mut v, c, width, height); draw_sky(s, mut v, c, width, height) }
         }
     }
 }
@@ -54,12 +57,14 @@ fn search_motion(mut v: ui.View<Msg>, native: bool) -> ui.StyleId {
     v.style(ui.Style { animate: true })
 }
 
-// Seconds that the rings of the opening illustration take to come to rest.
+// Seconds that the rings of the opening illustration take to ease from the way they set off into their steady pace.
 const SETTLE: f32 = 2.4
-// How much faster than their old steady pace they set off: a quarter turn of the inner ring in all, which a person sees.
+// How much faster than the steady pace they set off: a third of a turn of the inner ring more, which a person sees.
 const LIVELY: f32 = 5.0
+// The steady pace is slow, and 30 pictures a second show it as smoothly as 120 do.
+const STEADY_FRAME: u64 = 33000000
 
-// The rings turn as a page is arrived at, slower and slower, and then stand: nothing moves by itself at rest.
+// The rings turn for as long as the page can be seen (decision 92): lively as it is arrived at, then at a steady pace for ever.
 struct Orbit {
     last: u64 = 0
     seconds: f32 = 0.0
@@ -75,20 +80,116 @@ pub fn frame_time(last: u64, now: u64) -> u64 {
 fn Orbit.step(mut o: Orbit, now: u64) {
     let took = frame_time(o.last, now)
     if took > 0 {
-        let d = std.num.min(took.to_f32() / 1000000000.0, o.left)
-        o.seconds = (o.seconds + d * LIVELY * o.left / SETTLE) % 120.0
-        o.left = if o.left - d < 0.02 { 0.0 } else { o.left - d }
+        let d = took.to_f32() / 1000000000.0
+        let fast = std.num.min(d, o.left)
+        o.seconds = (o.seconds + d + fast * (LIVELY - 1.0) * o.left / SETTLE) % 120.0
+        o.left = if o.left - fast < 0.02 { 0.0 } else { o.left - fast }
     }
     o.last = now
 }
 
-fn Orbit.turns(o: Orbit) -> bool { o.left > 0.0 }
+// How fast the steady rings go, in radians a second (`app.sketch.planets`).
+const PACES: (f32, f32) = (0.26179939, -0.15707963)
+
+/// The badges where they are at this moment: on the rings, with what the sky and a finger do to them.
+fn App.badges(s: App) -> [app.sky.Badge; 7] {
+    let plain = app.sketch.alone(s.orbit.seconds)
+    if s.still || s.by_processor { plain } else { s.sky.badges(plain, PACES) }
+}
+/// Reduce Motion has no sky, nor has a window that the processor draws, whose rings rest: it would stop half way. An alert over the home has it stand back at once.
+fn App.sky_shown(s: App) -> bool { !s.still && !s.by_processor && s.error.is_empty() }
+fn App.round(s: App) -> app.sketch.Round {
+    let badges = s.badges()
+    if !s.sky_shown() { return app.sketch.Round { badges, under: [], moon: .None, of: 7, away: false, glow: 0.0 } }
+    app.sketch.Round { badges, under: s.sky.under(badges), moon: s.sky.moon(badges), of: s.sky.moon_of(), away: s.sky.scattered() > 0.0, glow: s.sky.shining() }
+}
+/// The rings can be played with. On a window so low that the page scrolls, a pull is the page's.
+fn App.sky_plays(s: App) -> bool { s.sky_shown() && s.h >= 550.0 && s.home_moves() }
+/// The free ground of the home, between its lines: a tap there makes a ripple and a star. It is as high as what is left over.
+fn free_ground(s: App, mut v: ui.View<Msg>, key: str) {
+    if !s.sky_plays() { v.spacer(key, .Fixed { pt: 1.0 }, .Fill); return }
+    v.rect(key, ui.Box { w: .Fill, h: .Fill })
+    v.decorative()
+    v.on_drag { e => if e.kind == .End && !e.pulled { .Some(.SkyTap { x: e.x, y: e.y }) } else { Option<Msg>.None } }
+}
+fn sky_touch(e: ui.DragEvent, k: f32) -> Option<Msg> {
+    let (x, y) = ((e.x - e.rect.x - e.rect.w / 2.0) / k, (e.y - e.rect.y - e.rect.h / 2.0) / k)
+    .Some(.Sky { touch: match e.kind { .Start => .Grab { x, y }, .Move => .Pull { x, y }, _ => .Let { x, y, tap: !e.pulled } } })
+}
+
+fn about(x: f32, half: f32, y: f32, h: f32) -> ui.Rect { ui.Rect { x: x - half, y, w: 2.0 * half, h } }
+
+/// The page as the sky needs it, in the points of its ground, which is `width` by `height`.
+fn App.sky_room(s: App, width: f32, height: f32) -> app.sky.Room {
+    let (x, y, k) = s.shield()
+    // The ground goes under a phone's system bars, or begins under the lines that stand over every screen.
+    let (dx, dy) = if width > s.w + 0.5 || height > s.tall + 0.5 { (s.wave.left, s.wave.top) } else { (0.0f32, -s.top_inset()) }
+    x += dx
+    y += dy
+    // The words under the shield, the field in the middle where there is one, and the buttons of the foot (`draw_home`).
+    let gets = s.gets()
+    let high: f32 = (if gets { 156.0 } else { 206.0 }) + (if gets && width < 284.0 { 44.0 } else { 0.0 })
+    let bottom = y - 135.0 * k - s.home_box().pad.top + s.h
+    let foot = bottom - high
+    let name = y + 135.0 * k + 6.0
+    let from = name + 64.0
+    let mid = (from + foot) / 2.0
+    let half = std.num.min(width - 32.0, 480.0) / 2.0
+    let words: Vec<ui.Rect> = [about(x, 54.0, name, 28.0), about(x, std.num.min(width / 2.0 - 16.0, 165.0), name + 30.0, 34.0), about(x, if gets { 130.0 } else { 60.0 }, foot, 48.0), about(x, if gets { 150.0 } else { 100.0 }, foot + 48.0, high - 48.0)]
+    if gets { words.push(about(x, half, mid - 56.0, 112.0)) }
+    // A figure has room beside the column, or else in the free ground over the buttons, over and under the field.
+    let clear: Vec<ui.Rect> = []
+    if width >= 860.0 { for left in [28.0f32, x + 260.0] { clear.push(ui.Rect { x: left, y: height * 0.12, w: width / 2.0 - 288.0, h: height * 0.7 }) } }
+    else {
+        let parts: Vec<(f32, f32)> = if gets { [(from + 24.0, mid - 80.0), (mid + 80.0, foot - 24.0)] } else { [(from + 24.0, foot - 24.0)] }
+        for (top, end) in parts { if end - top >= 72.0 { clear.push(ui.Rect { x: 22.0, y: top, w: width - 44.0, h: end - top }) } }
+    }
+    app.sky.Room { w: width, h: height, x, y, k, words, clear, dx, dy }
+}
+
+/// The sky in the ground of the home, under all that stands on it. A screen reader is told nothing of it.
+fn draw_sky(s: App, mut v: ui.View<Msg>, c: app.look.Ink, width: f32, height: f32) {
+    if s.sky.at <= app.sky.STARS_FROM || !s.sky_shown() || width < 1.0 || height < 1.0 { return }
+    let room = s.sky_room(width, height)
+    let all = s.sky.ground(room)
+    let out = s.sky.scattered()
+    if out > 0.0 {
+        // A trail behind each badge that is on its way.
+        let badges = s.badges()
+        let last = s.sky.loose(room, badges)
+        for j in 1u64..5u64 {
+            let was = s.sky.loose(room, badges, j.to_f32() * 0.09)
+            for i in 0u64..7u64 { all.push(app.sky.Ink { x0: last[i].0, y0: last[i].1, x1: was[i].0, y1: was[i].1, w: 5.0 - j.to_f32(), a: 0.36 * was[i].2 * (1.0 - j.to_f32() / 5.0), red: 1.0 }) }
+            last = was
+        }
+    }
+    v.canvas_static("sky", ui.Size { w: width, h: height }) { mut g =>
+        for i in all {
+            if i.a <= 0.004 { continue }
+            g.line(ui.canvas.Pt.new(i.x0, i.y0), ui.canvas.Pt.new(i.x1, i.y1), ui.canvas.StrokeStyle { width: i.w, caps: if std.f32.abs(i.x1 - i.x0) + std.f32.abs(i.y1 - i.y0) < 0.2 { ui.CAP_ROUND } else { 0 }, ..ui.canvas.StrokeStyle.plain(app.sketch.sky_ink(c, i)) })
+        }
+    }
+    v.decorative()
+    if out > 0.0 {
+        let loose = app.sketch.Sketch.new(c, s.dark)
+        loose.loose_badges(c, s.badges(), s.sky.loose(room, s.badges()), room.k)
+        app.sketch.show(mut v, "loose", loose, width, height, width)
+        v.decorative()
+    }
+}
+
+fn Orbit.lively(o: Orbit) -> bool { o.left > 0.0 }
+
+/// Whether anybody can see the window: not minimised, covered whole or behind a lock (`app.host.Now.Hidden`). The rings go on from where they stood.
+fn App.sighted(mut s: App, seen: bool) { s.sight = seen; if !seen { s.orbit.last = 0 } }
 
 /// The app is in front again: opening it is what set the rings turning the first time too.
-fn App.shown_again(mut s: App) { if s.focus_scene() == .Home { s.orbit.left = SETTLE; s.orbit.last = 0 } }
+fn App.shown_again(mut s: App) { app.system.look_at_switches(mut s); if s.focus_scene() == .Home { s.orbit.left = SETTLE; s.orbit.last = 0 } }
 
+/// Home, or the first page of a new device, with nothing drawn over the whole of it. An alert leaves it to be seen round itself.
 fn App.home_moves(s: App) -> bool {
-    (s.orbit.turns() || s.picker.progress < 1.0) && !s.still && !s.asked_over() && s.screen == .Locked && s.sheet == .None && s.menu == 0 && !s.form_locked() && !s.using_get()
+    let covered = s.items.asked.piece.is_some() || !s.items.member.id.is_empty() || s.system.ssh.shown.is_some() || s.system.help.open.is_some()
+    !s.still && !covered && (s.screen == .Locked || s.screen == (Screen.System { screen: .Welcome })) && s.sheet == .None && s.menu == 0 && !s.form_locked() && !s.using_get()
 }
 
 fn App.using_get(s: App) -> bool {
@@ -128,6 +229,8 @@ fn App.focus_scene(s: App) -> Focus {
         if s.sheet == (Sheet.Sharing { sheet: .Inbox }) { return .Inbox }
         if s.sheet is .Login { id: "" } || s.sheet is .Item { id: "", .. } { return .Add }
         if s.sheet != .None { return .Other }
+        // Help's sheet covers the home; over a vault it is as any other sheet.
+        if s.screen == .Locked && s.system.help.open.is_some() { return .Other }
         if s.screen == .Locked { return if s.using_get() { .Get } else { .Home } }
         return if s.finding { .Search } else { .Vault }
     }
@@ -179,6 +282,12 @@ struct Wave {
     origin: Option<(f32, f32)> = .None
     lock_requested: bool = false
     pending: Option<(f32, f32)> = .None
+    /// The last place that was pressed on the home, and when.
+    pressed: Option<(f32, f32)> = .None
+    pressed_at: u64 = 0
+    /// A vault was open when the last message was over; and whether there was one: the first page of all just is there.
+    open: bool = false
+    known: bool = false
 }
 
 fn Wave.point(wave: Wave, point: Option<(f32, f32)>, w: f32, h: f32) -> (f32, f32) {
@@ -201,55 +310,124 @@ fn Wave.start(mut wave: Wave, back: bool, home: bool, point: (f32, f32)) {
     wave.live = wave.from < 1.0
 }
 
+/// Called after each message. **The flight plays every time that the home gives way to a page and every time it is come back to, and when a vault opens**
+/// (the owner, 2026-12-31), whoever or whatever brought it about and however long that took: a check of the person, another device, slow work, a lock by
+/// itself. It is drawn over the page that is there already, which takes input from the first moment.
+/// Between the vault and its own pages it goes with a named action alone.
 fn App.focus_changed(mut s: App, before: Focus, action: Focus, dismiss: bool, point: Option<(f32, f32)>) {
     let after = s.focus_scene()
-    if after == .Home && before != .Home { s.orbit.left = SETTLE }
+    let opened = s.screen == .Unlocked && !s.wave.open
+    let known = s.wave.known
+    s.wave.open = s.screen == .Unlocked
+    if s.screen != .Loading { s.wave.known = true }
+    // Come to anew: the rings set off lively. The sky goes on for some minutes, or begins again from nothing (`Sky.step`).
+    if after == .Home && before != .Home { s.orbit.left = SETTLE; s.sky.again() }
+    // Whatever stopped the rings, they take up where they stood.
+    if !s.home_moves() { s.orbit.last = 0 }
     let at = s.wave.point(point, s.w, s.tall)
-    if s.still || s.forget_drawn {
-        let manual = s.wave.lock_requested && after == .Home && !s.still
-        let origin = s.wave.pending ?? at
-        s.wave = Wave { left: s.wave.left, top: s.wave.top }
+    // What was pressed on the home counts for a minute as the place that the page comes from: a check of the person or another device may lie between.
+    if before == .Home && point.is_some() { s.wave.pressed = .Some(at); s.wave.pressed_at = s.now }
+    if s.still {
+        s.wave = Wave { left: s.wave.left, top: s.wave.top, open: s.wave.open, known: s.wave.known }
+    } else if known && before != .Home && after == .Home {
         // Lock has already wiped the vault. Rebuild only the public mark.
-        if manual { s.wave.start(true, true, origin) }
+        let from: Option<(f32, f32)> = if s.wave.lock_requested { s.wave.pending } else if point.is_some() { .Some(at) } else if before == s.wave.task { s.wave.origin } else { .None }
+        s.wave.start(true, true, from ?? s.shield_at())
+        s.wave.task = .Other
+        s.wave.lock_requested = false
+    } else if known && before == .Home && after != .Home {
+        let recent = s.now >= s.wave.pressed_at && s.now - s.wave.pressed_at <= 60
+        let from: Option<(f32, f32)> = if recent { s.wave.pressed } else { .None }
+        let origin = s.wave.pending ?? from ?? s.shield_at()
+        s.wave.task = after
+        s.wave.origin = .Some(origin)
+        s.wave.start(false, true, origin)
+    } else if known && opened {
+        // Out of the middle, into their places.
+        s.wave.task = .Other
+        s.wave.start(true, false, (0.5, 0.5))
     } else if before != after {
-        let opening = before == .Home || before == .Vault
-        let returning = after == .Home || after == .Vault
         let inbox = after == .Inbox && s.wave.pending.is_some() && !s.wave.lock_requested
-        if opening && ((action != .Other && action == after) || inbox) {
+        if before == .Vault && ((action != .Other && action == after) || inbox) {
             let origin = if inbox { s.wave.pending ?? at } else { at }
             s.wave.task = after
             s.wave.origin = .Some(origin)
-            s.wave.start(false, before == .Home, origin)
-        } else if returning && dismiss && before != .Other && before == s.wave.task {
-            s.wave.start(true, after == .Home, if point.is_some() { at } else { s.wave.origin ?? at })
+            s.wave.start(false, false, origin)
+        } else if after == .Vault && dismiss && before != .Other && before == s.wave.task {
+            s.wave.start(true, false, if point.is_some() { at } else { s.wave.origin ?? at })
             s.wave.task = .Other
         } else {
-            // A fast tap into Settings → Share also ends any unfinished
-            // Settings flight. Returning to Settings is ordinary navigation.
-            s.wave.live = false
-            if returning { s.wave.task = .Other }
+            // A fast tap into Settings → Share also ends any unfinished Settings flight. Returning to Settings is ordinary navigation.
+            // One from the home flies on: the page after the next may come at once.
+            if !s.wave.home { s.wave.live = false }
+            if after == .Vault { s.wave.task = .Other }
         }
     }
+    if s.forget_drawn { s.wave.origin = .None }
     if !s.sharing.inbox_opening && !s.wave.lock_requested { s.wave.pending = .None }
     s.wave.last = after
 }
 
+/// The middle of the home's shield, as a part of the window: where a flight goes that nobody pressed for.
+fn App.shield_at(s: App) -> (f32, f32) {
+    let (x, y, _) = s.shield()
+    s.wave.point(.Some((x + s.wave.left, y + s.wave.top)), s.w, s.tall)
+}
+/// Where it stands in the window, and how large: points for each of its drawing's 320 across. `brand` (way_in.blood) lays it out so.
+fn App.shield(s: App) -> (f32, f32, f32) {
+    let k = if s.has_main && s.vaults.active != 0 { std.num.min(s.brand_width()/320.0, std.num.max(0.30, (s.w-42.0)/420.0)) } else { s.brand_width()/320.0 }
+    (s.w*0.5, s.top_inset() + s.home_box().pad.top + 135.0*k, k)
+}
+
 fn App.help_moves(s: App) -> bool {
-    !s.still && s.system.help.open.is_some() && s.system.help.play.running()
+    !s.still && (s.system.help.open.is_some() && s.system.help.play.running() || app.system.steps_open(s) && s.system.browsers.play.running())
         && s.error.is_empty() && s.system.ssh.shown.is_none()
         && s.items.asked.piece.is_none() && s.items.member.id.is_empty()
 }
 
+fn App.plain_angles(s: App) -> [f32; 7] {
+    let (all, out) = (app.sketch.alone(s.orbit.seconds), [0.0f32; 7])
+    for i in 0u64..7u64 { out[i] = all[i].angle }
+    out
+}
+
 fn App.motion_active(s: App) -> bool { s.home_moves() || s.intro_moves() || s.help_moves() || s.wave.live }
+
+/// Something moves that wants every picture the display can show. The steady rings do not.
+fn App.motion_quick(s: App) -> bool { (s.home_moves() && (s.orbit.lively() || s.sky.quick() || s.picker.progress < 1.0)) || s.intro_moves() || s.help_moves() || s.wave.live }
+
+/// What a computer's window wakes for so that things move. `Look`: nobody can see it, and it is asked now and then whether that is over, which draws it; a Mac says so
+/// by itself (`ui_shell.lock_on`), and so does what watches for it on Windows (windows/ui_shell/c/system.c, `vw_sight`).
+@derive(Copy, Eq, Show)
+enum Wakes { None, Each, Steady, Look }
+/// Where the processor draws the window the rings set off and then rest: 30 whole pictures a second would take all of it. What ends by itself plays there too.
+fn App.window_frames(s: App) -> Wakes {
+    if !s.window || !s.motion_active() || s.rests() { .None } else if !s.sight { if s.words.os == .Mac || s.words.os == .Windows { .None } else { .Look } } else if s.motion_quick() { .Each } else if s.by_processor { .None } else { .Steady }
+}
+
+/// Linux does not say yet whether a window is minimised. There the home rests once nothing was pressed or typed in the window, and its size and focus stayed as
+/// they were, for ten minutes, so that one that nobody sees does not draw for days. It goes on from where it stood.
+const REST: f32 = 600.0
+fn App.rests(s: App) -> bool { s.words.os == .Linux && s.untouched >= REST && s.home_moves() }
+
+/// Whether this display tick is to be drawn: each one while something is quick, else about 30 a second. A tick comes a little early or late.
+fn App.motion_due(s: App, now: u64) -> bool { s.motion_active() && (s.motion_quick() || s.orbit.last == 0 || now < s.orbit.last || now - s.orbit.last + 4000000 >= STEADY_FRAME) }
 
 fn App.advance_motion(mut s: App, now: u64) {
     if s.still { s.wave.live = false; s.picker.progress = 1.0; return }
-    if s.home_moves() { s.orbit.step(now); s.picker.advance(now) }
+    if s.home_moves() {
+        let took = frame_time(s.orbit.last, now).to_f32() / 1000000000.0
+        s.untouched = std.num.min(s.untouched + took, REST)
+        s.orbit.step(now)
+        s.sky.full = s.sky_room(s.w, s.tall).clear.is_empty()
+        if !s.by_processor { s.sky.step(now, took, s.plain_angles(), PACES) }
+        s.picker.advance(now)
+    }
     if s.intro_moves() {
         s.lesson.advance(s.intro(),now)
         if s.lesson.part == .Sync && s.lesson.seconds >= 1.25 { s.sync_pulse = false }
     }
-    if s.help_moves() { s.system.help.play.advance(now) }
+    if s.help_moves() { if s.system.help.open.is_some() { s.system.help.play.advance(now) } else { s.system.browsers.play.advance(now) } }
     if !s.wave.live { return }
     if s.wave.began == 0 || now < s.wave.began { s.wave.began = now }
     let duration: f32 = if s.wave.back { 195000000.0 } else { 345000000.0 }
@@ -278,18 +456,20 @@ fn Flight.icon(f: Flight, mut art: app.sketch.Sketch, c: app.look.Ink, name: str
 }
 
 fn Flight.brand(f: Flight, mut art: app.sketch.Sketch, s: App, c: app.look.Ink) {
-    let k = s.brand_width()/320.0
-    let mid = s.w*0.5
-    let top = s.top_inset() + s.home_box().pad.top
-    let center = top + 135.0*k
+    // From where the home has them at this moment, and back to there.
+    let (mid, center, k) = s.shield()
+    let top = center - 135.0*k
     let (x, y, z) = f.pose(mid, center)
     if z > 0.06 {
         art.emblem(c, x, y, k*z)
         let (tx, ty, size) = f.pose(mid, top + 270.0*k + 25.0)
         if size > 0.15 { art.wordmark(tx, ty, size) }
     }
-    for (name, radius, r, angle) in app.sketch.planets(s.orbit.seconds) {
-        f.icon(mut art, c, name, mid+k*radius*std.f32.cos(angle), center+k*radius*std.f32.sin(angle), r*k, 15.0*k)
+    let (names, badges) = (app.sketch.planets(0.0), s.badges())
+    for i in 0u64..7u64 {
+        let b = badges[i]
+        let far = k*(b.ring+b.out)
+        f.icon(mut art, c, names[i].0, mid+far*std.f32.cos(b.angle), center+far*std.f32.sin(b.angle), b.r*b.k*k, 15.0*b.k*k)
     }
     if s.gets() { f.icon(mut art, c, "tray", 32.0, s.top_inset()+s.title_bar()+28.0, 0.0, 19.0) }
     let foot = s.top_inset()+s.h-86.0

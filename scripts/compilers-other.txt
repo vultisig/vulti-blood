@@ -1,0 +1,25 @@
+# Scripts that name a version of Blood by themselves, and why (scripts/compiler-check.sh). A tab between. Not for a new script: that asks scripts/compiler.sh.
+android/ui_shell/tests/pins.sh	the test of toolkit.sh's choice below
+android/ui_shell/toolkit.sh	still chooses a toolkit by the compiler's version, with a branch for 0.0.25 that nothing takes; the toolkit is BLOOD_UI of release/pins. The app sessions'
+blood/ui_app/workspace.sh	the same
+ios/ui_shell/workspace.sh	the same
+linux/ui_shell/workspace.sh	the same
+windows/ui_shell/workspace.sh	the same
+blood/ui_proto/run.sh	a prototype of 0.0.23, in no build and no gate
+mac/ui-probes/build.sh	probes of macOS made with 0.0.23, in no build and no gate
+mac/ui-probes/render/build.sh	the same
+mac/ui-probes/system/build.sh	the same
+mac/ui-shell/nearby/build.sh	its first lines say 0.0.23; it looks at no version. The Mac session's
+checks/apple-judge/run.sh	its first lines say 0.0.23; it looks at no version. The network's session's
+checks/fuzz/broken.sh	the fuzzers of the network packages, which are of 0.0.23. The fuzz session's
+checks/fuzz/img/build.sh	names the toolkit's commit it was made with. The fuzz session's
+checks/fuzz/net/build.sh	the network packages' fuzzer wants 0.0.23 unless FZ_CBOR is given. The fuzz session's
+checks/net/direct/build.sh	the network packages' own checks, with a workspace of 0.0.23 or 0.0.25. The network's session's
+checks/net/iroh/datagram/check-source.sh	the same
+checks/net/iroh/datagram/run.sh	the same
+checks/net/iroh/stage.sh	the same
+checks/net/iroh/stream/check-source.sh	the same
+checks/net/iroh/stream/run.sh	the same
+checks/net/iroh/wire.sh	the same
+checks/net/libtailcat/build.sh	takes 0.0.23 or, with BLOOD_SRC, 0.0.27. The network's session's
+verification/env.sh	the proofs' tools are built with 0.0.22 and the network's proofs were recorded with 0.0.23: neither is in the app

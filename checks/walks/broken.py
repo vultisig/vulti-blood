@@ -22,6 +22,11 @@ COPIES = [
     # Between two people.
     ("another person is given what is not shared", "core/share.blood", "    let logins = app.shares.member_logins(", "    p.state.all = true\n    let logins = app.shares.member_logins(", ("4",), "never given"),
     ("another person's device keeps what it was given at first", "core/member.blood", "    app.quick.entries_into(STORE, p.entries, marks)?\n", "    if was.is_none() { app.quick.entries_into(STORE, p.entries, marks)? }\n", ("4",), ""),
+    # A member's save that the vault may not take by itself (decision 72).
+    ("a member's save that is refused is dropped", "core/share.blood", " == 1 { t.maybe.push(save) }", " == 1 { }", ("4", "4h"), "LOST"),
+    ("a member's save is held untried", "core/share.blood", "is .Some(log) { t.log = log; t.held.push(save) }", "is .Some(log) { t.log = log }; t.held.push(save)", ("4", "4h"), "not shared"),
+    ("a save that waits is marked as shared", "core/share.blood", "    let next = if t.ids.is_empty()", "    for e in s.open.contents.entries { if !t.held.is_empty() { t.ids.push(e.id.clone()) } }\n    let next = if t.ids.is_empty()", ("4", "4h"), "LEAK"),
+    ("a member's own copy is gone as soon as it is sent", "core/member.blood", "let stays = kept.is_some()\n", "let stays = false\n", ("4", "4h"), "LOST"),
     # What helpers are told.
     ("the browser is told whatever the person says", "core/device.blood", "s.mine = s.yes; s.yes })", "s.mine = true; true })", ("1",), "said no"),
     ("a bot is given all it asked for", "screens/d_bots.blood", "for l in a.logins { if s.system.bots.ticked.contains(l.id) { ids.push(l.id.clone()) } }", "for l in a.logins { ids.push(l.id.clone()) }", ("1",), "not ticked"),
@@ -29,7 +34,7 @@ COPIES = [
     ("a helper's ask is dropped", "screens/d_work.blood", "                .Err(b) => give(s, a.n, move b)\n", "                .Err(b) => { let x = move b; x.zeroize() }\n", ("1",), "never answered"),
     # Between devices.
     ("what a linked device sends is not taken in", "flow.blood", "        let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(s.open.stored.log, s.open.stored.vault, d, mut out))?\n", "", ("2", "3"), ""),
-    ("the saves of a locked device are taken and dropped", "core/auto.blood", "if c.member.is_empty() { app.session.add(s.open.stored.log, c.item[8..])? }", "if c.member.is_empty() { }", ("2", "3"), "LOST"),
+    ("the saves of a locked device are taken and dropped", "core/auto.blood", "if c.member.is_empty() { app.session.add(s.open.stored.log, c.item[8..])?; own.push", "if c.member.is_empty() { own.push", ("2", "3"), "LOST"),
     ("a change is not told to the linked device", "flow.blood", 'try { s.flow.ch.send(app.link.message("changed"))? } catch { _ => s.flow.end() }', "", ("2", "3"), "same"),
 ]
 # Those of the screens sessions, each a patch from the top of the repository: any fault said counts.
@@ -43,7 +48,7 @@ control = out / "control"
 subprocess.run([here / "build.sh", ws, control, "--debug"], env=dict(os.environ, VB_MADE="1"), check=True, stdout=subprocess.DEVNULL)
 def said_by(app, kinds, seed):
     kind = kinds[seed % len(kinds)]
-    try: r = subprocess.run([app, "many", str(seed), "1", "200", kind[0]] + (["harsh"] if "h" in kind else []), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+    try: r = subprocess.run([app, "many", str(seed), "1", "200", kind[0]] + {"h": ["harsh"], "r": ["blind"]}.get(kind[1:], []), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)   # three keys hidden in pictures take three minutes here
     except subprocess.TimeoutExpired: return "HANG"
     t = r.stdout.decode(errors="replace"); m = re.search(r"(?m)^BEGIN\t\d+\t\d+\t(.*)$", t)
     if m: return m[1]

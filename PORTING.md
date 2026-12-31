@@ -87,8 +87,8 @@ retry, never edit it.
 
 ## Blood
 
-`export PATH="$HOME/.blood/bin:$PATH"`. The version is pinned in
-`BLOOD_VERSION` (0.0.22). Never update, install or add external
+`export PATH="$HOME/.blood/bin:$PATH"`. The one compiler is named in
+`release/pins`; `scripts/compiler.sh` refuses another. Never update, install or add external
 packages. Documentation is local: `blood guide`, `blood guide list`,
 `blood guide <topic>` (language, ownership, effects, bytes, ffi, traps,
 testing, perf, concurrency), `blood map --sig std/<file>.blood`,

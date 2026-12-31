@@ -43,7 +43,8 @@ pub fn knows(pin: [u8]) -> bool needs { app.device.Disk } {
     try { for p in m.map("roster")? { if app.pair.same(p.1, pin) { return true } }; false } catch { app.call.Fault { .. } => false }
 }
 
-fn put(m: app.link.In) needs { app.device.Disk } { let _ = app.device.Disk.write(ROSTER, m.whole()) }
+/// What the other devices say comes at any time: what it is written to is as old as the slots afterwards, or it says when they spoke.
+fn put(m: app.link.In) needs { app.device.Disk } { let _ = app.device.Disk.write(ROSTER, m.whole()); app.places.even() }
 
 /// The kept roster read, changed and written with nobody else between: AutoFill's extension writes it too. `f` says whether
 /// it changed anything; nothing slow in it, and no other `change`.
@@ -73,7 +74,8 @@ pub fn note_main(s: app.stored.Stored, log: [u8], now: u64) needs { app.device.D
 /// The same without the log, which goes with the vault in its round (`app.stored.round`). Of another vault, a decoy: the time alone, or it would say
 /// that this session was not the main vault's. The others count what changed by `have` and `from`, which stay, so they still tell all that this
 /// device lacks; what was already told is dropped as after any unlock, and comes again. `mine` stays: those saves still wait.
-pub fn note_seen(s: app.stored.Stored, now: u64) needs { app.device.Disk } {
+/// `tags`: of what the main vault holds now (`have`): they go with it in one write.
+pub fn note_seen(s: app.stored.Stored, now: u64, tags: Option<(Vec<str>, u64)> = .None) needs { app.device.Disk } {
     if !is_main(s) {
         let moved = false
         change() { mut m =>
@@ -108,6 +110,7 @@ pub fn note_seen(s: app.stored.Stored, now: u64) needs { app.device.Disk } {
         if had is .Ok(.Some(old)) {
             for k in ["have", "from", "members", "codeLogins", "cosigners", "cosign_parts", "cosign_codes", "cosign_used"] { if old.raw(k) is .Some(v) { m.set(k, v) } }
         }
+        if tags is .Some(t) { m.set("have", app.link.texts_json(t.0)); m.set_num("from", t.1) }
         if known { put(m) }
     }
     if !known { return }
@@ -155,17 +158,7 @@ pub fn tag_of(id: str, updated_at: u64) -> str { tag("$id:$updated_at") }
 pub fn tag_of_record(record: str) -> str { tag("p:$record") }
 
 /// What the open main vault holds now, as tags (`NewsTag.have`, `noteHave`): what changed in the last thirty days, the
-/// newest 512, and since when all of it has a tag. Without the kept roster nothing is noted.
-pub fn note_have(c: app.session.Contents, now: u64) needs { app.device.Disk } {
-    // Reckoned before the file is held.
-    let (tags, from) = have(c, now)
-    let j = app.link.texts_json(tags)
-    change() { mut m =>
-        if !m.has("seen") || (m.raw("have") == .Some(j.clone()) && number(m, "from") == from) { false }
-        else { m.set("have", j); m.set_num("from", from); true }
-    }
-}
-
+/// newest 512, and since when all of it has a tag. `note_seen` notes them.
 pub fn have(c: app.session.Contents, now: u64) -> (Vec<str>, u64) {
     let since = if now > TAGS_REACH { now - TAGS_REACH } else { 1 }
     let all: Vec<(u64, str)> = []
@@ -207,7 +200,7 @@ pub fn take_news(count: u64, notes: Option<Vec<str>>, seen: u64, at: u64, direct
         j.set_num("seen", seen)
         j.set("notes", app.link.texts_json(all[0..std.num.min(all.len(), NOTES_MOST)]))
         let b = j.whole()
-        if app.device.Disk.read(NEWS) != .Some(b.clone()) { let _ = app.device.Disk.write(NEWS, b) }
+        if app.device.Disk.read(NEWS) != .Some(b.clone()) { let _ = app.device.Disk.write(NEWS, b); app.places.even() }
     }
     true
 }
@@ -276,7 +269,9 @@ pub fn take_records(delta: [u8]) -> u64 needs { app.device.Disk } {
         let n = apply(inbox, h.vault, fresh)?
         if n == 0 { return 0 }
         let b = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(inbox, mut out))?
-        if app.device.Disk.write(INBOX_LOG, b) { n } else { 0 }
+        let done = app.device.Disk.write(INBOX_LOG, b)
+        app.places.even()
+        if done { n } else { 0 }
     } catch { app.call.Fault { .. } => 0 }
 }
 

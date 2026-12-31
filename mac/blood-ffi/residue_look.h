@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "residue_read.h"
 
 enum { ROOM = 1 << 16, MOST = 256, BLOBS = 24, MASK = 0x5C };
 static uint8_t want[MOST][16]; static char what[MOST][32]; static int kinds;
@@ -56,8 +57,8 @@ static int look(const char *when) {
         unsigned long a, b; char perm[8];
         if (sscanf(line, "%lx-%lx %7s", &a, &b, perm) != 3 || perm[0] != 'r' || perm[1] != 'w' || strstr(line, "[v")) continue;
         int is_stack = (unsigned long)&here >= a && (unsigned long)&here < b;
-        for (const uint8_t *p = (void *)a; p + 16 <= (const uint8_t *)b; p++) if (starts[*p]) for (int k = 0; k < kinds; k++) {
-            int i = 0; while (i < 16 && (p[i] ^ MASK) == want[k][i]) i++;
+        for (mem(a, b); mem_next();) for (size_t j = 0; j < m.n; j++) if (starts[m.q[j]]) for (int k = 0; k < kinds; k++) {
+            const uint8_t *p = m.p + j, *q = m.q + j; (void)p; int i = 0; while (i < 16 && (q[i] ^ MASK) == want[k][i]) i++;
             if (i == 16) (is_stack ? stack : heap)[k]++;
         }
     }

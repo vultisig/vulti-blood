@@ -1,28 +1,92 @@
 namespace app
 
-test "the orbit turns and comes to rest also where a frame takes longer than it should" {
+test "the orbit eases into its steady pace also where a frame takes longer than it should" {
     // 60 Hz, a slow phone, an emulator.
     for gap in [16666667u64, 200000000, 600000000] {
         let s = App.new(app.words.Words.english())
         s.screen = .Locked
         let (now, frames) = (1000000000u64, 0u64)
-        while s.motion_active() && frames < 1000 { s.advance_motion(now); now += gap; frames += 1 }
-        assert frames < 1000 && s.orbit.seconds > 0.9
+        while s.motion_quick() && frames < 1000 { s.advance_motion(now); now += gap; frames += 1 }
+        assert frames < 1000 && s.orbit.seconds > 0.9 && s.motion_active()
     }
 }
 
-test "coming back to the app turns the orbit again, on Home alone" {
+test "coming back to the app sets the orbit off lively again, on Home alone" {
     let s = App.new(app.words.Words.english())
     s.screen = .Locked
     s.orbit.left = 0.0
-    assert !s.motion_active()
+    assert !s.motion_quick()
     s.shown_again()
-    assert s.motion_active()
+    assert s.motion_quick()
     s.orbit.left = 0.0
     s.screen = .Scanning
+    assert !s.motion_active()
     s.shown_again()
     s.screen = .Locked
-    assert !s.motion_active()
+    assert !s.motion_quick()
+}
+
+/// What stops the home, and what starts it again.
+fn stop(mut s: App, how: u64, on: bool) {
+    match how {
+        0 => s.sighted(!on)
+        1 => s.still = on
+        2 => s.menu = if on { MENU_ADD } else { 0 }
+        3 => s.sheet = if on { .Sharing { sheet: .Inbox } } else { .None }
+        4 => s.system.help.open = if on { .Some(app.system.TOPICS[0]) } else { .None }
+        5 => s.items.typing = if on { .Some(PLAIN + GET) } else { .None }
+        6 => s.screen = if on { .Scanning } else { .Locked }
+        _ => ()
+    }
+}
+
+test "whatever stops the home, it takes up where it stood when that is over, without a jump" {
+    for how in 0u64..7u64 {
+        // A short stop, and a long one.
+        for gap in [400000000u64, 3600000000000] {
+            let s = App.new(app.words.Words.english())
+            s.screen = .Locked
+            s.orbit.left = 0.0
+            let now = 1000000000u64
+            for _ in 0..10 { s.advance_motion(now); now += 33000000 }
+            let stood = s.orbit.seconds
+            assert stood > 0.28 && s.sight && s.home_moves()
+            stop(mut s, how, true)
+            assert "$how: ${s.sight && s.home_moves()}" == "$how: false"
+            // The one call after each message.
+            s.focus_changed(s.focus_scene(), .Other, false, .None)
+            assert "$how: ${s.orbit.seconds == stood && s.orbit.last == 0}" == "$how: true"
+            now += gap
+            stop(mut s, how, false)
+            s.focus_changed(s.focus_scene(), .Other, false, .None)
+            assert "$how: ${s.sight && s.home_moves()}" == "$how: true"
+            s.advance_motion(now)
+            assert s.orbit.seconds == stood
+            now += 33000000
+            s.advance_motion(now)
+            assert s.orbit.seconds - stood > 0.032 && s.orbit.seconds - stood < 0.034
+        }
+    }
+}
+
+test "the home moves with another program in front and round an alert, and asks for no more than 30 pictures a second once it is steady" {
+    let s = App.new(app.words.Words.english())
+    s.screen = .Locked
+    assert s.window_frames() == .Each
+    s.frontmost = false
+    assert s.window_frames() == .Each
+    s.error = "Something went wrong"
+    assert s.window_frames() == .Each
+    s.orbit.left = 0.0
+    assert s.window_frames() == .Steady
+    for hz in [60u64, 90, 120] {
+        s.orbit.last = 0
+        // Before the first comet, which wants every picture.
+        s.sky = app.sky.Sky {}
+        let (now, drawn) = (1000000000u64, 0u64)
+        for _ in 0..hz * 4 { if s.motion_due(now) { s.advance_motion(now); drawn += 1 }; now += 1000000000 / hz }
+        assert drawn >= 116 && drawn <= 124
+    }
 }
 
 test "the pages' drawings and Help run also on slow frames" {
@@ -35,21 +99,89 @@ test "the pages' drawings and Help run also on slow frames" {
     assert !p.running()
 }
 
+test "where the processor draws the window the rings set off and then rest, and what ends by itself still plays" {
+    let s = App.new(app.words.Words.english())
+    s.words.os = .Windows
+    s.screen = .Locked
+    s.orbit.left = SETTLE
+    s.by_processor = true
+    assert s.window_frames() == .Each
+    let now = 1000000000u64
+    for _ in 0..200 { if s.window_frames() != .Each { break }; now += 16000000; s.advance_motion(now) }
+    let at = s.orbit.seconds
+    assert at > 0.5 && s.window_frames() == .None
+    // The graphics change: a remote session begins or ends, a driver comes.
+    s.by_processor = false
+    assert s.window_frames() == .Steady
+    s.by_processor = true
+    s.wave.live = true
+    assert s.window_frames() == .Each
+    s.wave.live = false
+    // A phone's app is in front again. They go on from where they stood.
+    s.shown_again()
+    assert s.window_frames() == .Each
+    s.advance_motion(now + 60000000000)
+    assert s.orbit.seconds == at
+}
+
+test "a window that nobody can see draws nothing, and looks now and then whether it is seen again where the system does not say" {
+    for os in [app.os.Os.Mac, .Windows, .Linux] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.screen = .Locked
+        s.sighted(false)
+        assert s.window_frames() == (if os == .Mac || os == .Windows { Wakes.None } else { Wakes.Look })
+        s.sighted(true)
+        assert s.window_frames() == .Each
+        s.still = true
+        assert s.window_frames() == .None
+        s.still = false
+        s.window = false
+        assert s.window_frames() == .None
+        s.window = true
+        // Nothing that moves, nothing to look for.
+        s.screen = .Scanning
+        s.sighted(false)
+        assert s.window_frames() == .None
+    }
+}
+
 fn inner_ring(t: f32) -> f32 { let all = app.sketch.planets(t); all[0].3 }
 
-test "coming to Home the inner ring makes a quarter turn that a person sees, and ends slowly" {
+test "coming to Home the inner ring makes a third of a turn that a person sees, and slows down to its pace" {
     let s = App.new(app.words.Words.english())
     s.screen = .Locked
     let (now, from) = (1000000000u64, inner_ring(s.orbit.seconds))
     let half = 0.0f32
     for i in 0..400 {
-        if !s.motion_active() { break }
+        if !s.motion_quick() { break }
         s.advance_motion(now)
         now += 8333333
         if i == 144 { half = inner_ring(s.orbit.seconds) - from }
     }
     let turned = inner_ring(s.orbit.seconds) - from
-    assert !s.motion_active() && turned > 1.5 && turned < 1.65
-    // Three quarters of it in the first half of the time.
-    assert half > turned * 0.7 && half < turned * 0.8
+    assert !s.motion_quick() && turned > 1.85 && turned < 1.95
+    // Two thirds of it in the first half of the time.
+    assert half > turned * 0.65 && half < turned * 0.75
+}
+
+test "Linux, which does not say that a window is minimised: the home rests after ten minutes untouched, and a press or a change of the window has it go on" {
+    for os in [app.os.Os.Mac, .Windows, .Linux] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.screen = .Locked
+        let now = 1000000000u64
+        for _ in 0..5990 { now += 100000000; s.advance_motion(now) }
+        assert s.window_frames() != .None
+        for _ in 0..20 { now += 100000000; s.advance_motion(now) }
+        assert (s.window_frames() == .None) == (os == .Linux)
+        let at = s.orbit.seconds
+        now += 3600000000000
+        let w = app.walk.Walk.new(move s, "")
+        w.resize(700.0, 800.0)
+        w.send(.Size { info: ui.WindowInfo { w: 700.0, h: 800.0 } })
+        assert w.s.window_frames() != .None
+        w.s.advance_motion(now)
+        assert w.s.orbit.seconds == at
+    }
 }

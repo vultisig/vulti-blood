@@ -55,6 +55,8 @@ if [ -n "${UI_TREE:-}" ]; then
         patch -s -d "$to/pkg/ui" -p1 < "$root/blood/ui_app/origin.patch"
     fi
 fi
+# The system's text size grows the app's whole window (the AutoFill and share sheets are iOS's own controls, which follow it by themselves).
+patch -s -d "$to" -p1 < "$here/text-size.patch"
 python3 - "$to/app/package.blood" "$here/package.blood" <<'P'
 import re, sys
 had = open(sys.argv[1]).read(); mine = open(sys.argv[2]).read()
@@ -63,7 +65,7 @@ symbols = re.search(r"symbols: \[(.*?)\]", had, re.S).group(1)
 open(sys.argv[1], "w").write(mine.replace("@DEPS@", deps).replace("@SYMBOLS@", symbols))
 P
 # PDFKit returns UIImage here. AppKit's proposed-rectangle selector is NSImage only.
-cp "$here/media_ios.blood" "$here/photos_ios.blood" "$here/activity_ios.blood" "$here/preview_ios.blood" "$here/documents_ios.blood" "$here/camera_ios.blood" "$here/scan_layer_ios.blood" "$here/reminder_ios.blood" "$here/folder_ios.blood" "$here/pages_ios.blood" "$to/shell/ui_shell/"
+cp "$here/media_ios.blood" "$here/photos_ios.blood" "$here/activity_ios.blood" "$here/preview_ios.blood" "$here/documents_ios.blood" "$here/camera_ios.blood" "$here/scan_layer_ios.blood" "$here/reminder_ios.blood" "$here/allow_ios.blood" "$here/folder_ios.blood" "$here/pages_ios.blood" "$to/shell/ui_shell/"
 python3 - "$to/shell/ui_shell" <<'PYMEDIA'
 from pathlib import Path
 import sys
@@ -100,7 +102,7 @@ for path in folder.glob("*.blood"):
     trimmed, n = re.subn(r'^(?:///.*\n)*@target\(os: "macos"\)\n@c_fn\("ui_shell_(?!(?:one_file|the_file|picked|frame|nothing|fetch_data|fetch_done|fetch_moved|fetch_over)")[a-z_]+"\)\npub fn (?:.*\}\n|(?:.*[^}\n])\n(?:(?: .*)?\n)*\}\n)', '', path.read_text(), flags=re.M)
     gone += n
     if n: path.write_text(trimmed)
-if gone != 15:
+if gone != 16:
     raise SystemExit("Review the Mac's callbacks: " + str(gone))
 roots = [name for path in folder.glob("*.blood")
          for name in re.findall(r'^@c_fn\("([^"]+)"\)', path.read_text(), re.M)]
@@ -112,6 +114,8 @@ replace("show.blood", "previewPanel:previewItemAtIndex:", "previewController:pre
 # Keep the imported Objective-C selectors local to this phone workspace.
 selectors = [
     "vbScannerMode:",
+    "getCredentialIdentityStoreStateWithCompletion:", 
+    "sharedApplication", "applicationState",
     "vulti_ios_download",
     "UIImagePickerController", "isSourceTypeAvailable:", "setSourceType:", "setModalPresentationStyle:",
     "imagePickerControllerDidCancel:", "imagePickerController:didFinishPickingMediaWithInfo:",
@@ -137,7 +141,7 @@ extra = ''.join('"' + s + '", ' for s in selectors if '"' + s + '"' not in manif
 replace("package.blood", 'symbols: [', 'symbols: [' + extra)
 PYMEDIA
 # Use Apple's DNS-SD implementation for local discovery on iOS.
-cp "$root/blood/ui_app/on_mac/open_road.blood" "$to/app/core/"
+cp "$root/blood/ui_app/on_mac/open_road.blood" "$root/blood/ui_app/on_mac/echo.blood" "$to/app/core/"
 cp "$here/this_os.blood" "$to/app/core/"     # whose words and steps the screens say (blood/ui_app/core/os.blood)
 cp "$here/entry.blood" "$to/app/main.blood"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 rm -rf "$to/app/tests"     # they ask for the desktop's main.blood, and run with it
@@ -150,7 +154,12 @@ from pathlib import Path
 f = Path(sys.argv[1]); t = f.read_text(); old = "    fn who() -> Who { .System }\n"
 if t.count(old) != 1: sys.exit("workspace: libtailcat's Trust.System is not as it was")
 f.write_text(t.replace(old, "    fn who() -> Who { .Nobody }\n"))
-if "Trust.System" in Path(sys.argv[2]).read_text(): sys.exit("workspace: the iPhone's entry goes by Trust.System and not by Apple")
+# `Trust.Here` is the same with the addresses told: a Mac's.
+f = f.with_name("interfaces.blood"); t = f.read_text()
+if t.count(old) != 1: sys.exit("workspace: libtailcat's Trust.Here is not as it was")
+f.write_text(t.replace(old, "    fn who() -> Who { .Nobody }\n"))
+for one in ("Trust.System", "Trust.Here"):
+    if one in Path(sys.argv[2]).read_text(): sys.exit(f"workspace: the iPhone's entry goes by {one} and not by Apple")
 PYJUDGE
 if [ "${VB_ENCLAVE:-0}" = 1 ]; then
     python3 "$here/enclave.py" "$to"

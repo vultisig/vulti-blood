@@ -1,18 +1,19 @@
 namespace ui_shell.open
 
 /// A Mac with the programs `apps`; what is opened is noted in `log`.
-layer Elsewhere.Some(move apps: Vec<str>, log: u64): Elsewhere {
+layer Elsewhere.Some(move apps: Vec<str>, log: u64, shows: bool): Elsewhere {
     fn has(app: str) -> bool { apps.contains(app) }
     fn open(url: str, app: Option<str>) -> bool { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("$url ${app ?? "any"}") }; true }
     fn reveal(path: str) -> bool { true }
-    fn safari_settings(extension: str) {}
+    fn launch(app: str) -> bool { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("start $app") }; true }
+    fn safari_settings(extension: str) -> bool { shows }
     fn safari_on(extension: str) -> Option<bool> { .None }
-    fn autofill_settings() -> bool { true }
+    fn autofill_settings() -> bool { shows }
 }
 
 test "only the web is a site" {
     let log = std.hot.box_new<Vec<str>>([])
-    provide { Elsewhere.Some([], log) } {
+    provide { Elsewhere.Some([], log, true) } {
         for yes in ["https://a.example/x?y=1#z", "HTTP://a.example", "https://a.example:8443"] { assert site(yes) }
         for no in ["", "a.example", "file:///etc/passwd", "https://", "https:///x", "javascript:alert(1)", "x-apple.systempreferences:x", "ssh://a", " https://a", "https://a b", "https://a\nb", "https://a\"b", "https:\\\\a"] { assert !site(no) }
         assert camera_settings()
@@ -20,9 +21,17 @@ test "only the web is a site" {
     std.hot.with_box<Vec<str>, ()>(log) { l => assert l.len() == 4 && l[0] == "https://a.example/x?y=1#z any" && l[3].starts_with("x-apple.systempreferences:") }
 }
 
+test "settings that macOS does not open: Safari alone and a no, the AutoFill page by its address" {
+    for shows in [true, false] {
+        let log = std.hot.box_new<Vec<str>>([])
+        provide { Elsewhere.Some([], log, shows) } { assert safari_settings("x") == shows && autofill_settings() }
+        std.hot.with_box<Vec<str>, ()>(log) { l => assert if shows { l.is_empty() } else { l == ["start com.apple.Safari", "x-apple.systempreferences:com.apple.Passwords-Settings.extension any"] } }
+    }
+}
+
 test "the browsers on this Mac, and each one's own page" {
     let log = std.hot.box_new<Vec<str>>([])
-    provide { Elsewhere.Some(["org.mozilla.firefox", "com.brave.Browser"], log) } {
+    provide { Elsewhere.Some(["org.mozilla.firefox", "com.brave.Browser"], log, true) } {
         let all = browsers()
         assert all.len() == 2 && all[0].name == "Brave" && all[1].firefox
         assert all[0].extensions()

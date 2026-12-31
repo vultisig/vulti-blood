@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "residue_read.h"
 
 enum { ROOM = 1 << 20, LEN = 32 };
 /* The bytes of secret `s`, never stored whole but in a frame. */
@@ -23,11 +24,13 @@ static void look(int s, const char *when) {
         unsigned long a, b; char perm[8];
         if (sscanf(line, "%lx-%lx %7s", &a, &b, perm) != 3 || perm[0] != 'r' || perm[1] != 'w' || strstr(line, "[v")) continue;
         int is_stack = (unsigned long)&here >= a && (unsigned long)&here < b;
-        for (const uint8_t *p = (void *)a; p + 16 <= (const uint8_t *)b; p++) {
-            if (*p < '2' || *p > 'z') continue;
+        const uint8_t *past = 0;      /* a copy is counted once, also where one piece ends in it */
+        for (mem(a, b); mem_next();) for (size_t j = 0; j < m.n; j++) {
+            const uint8_t *p = m.p + j, *q = m.q + j;
+            if (p < past || *q < '2' || *q > 'z') continue;
             for (int at = 0; at + 16 <= LEN; at += 8) {
-                int i = 0; while (i < 16 && p[i] == secret(s, at + i)) i++;
-                if (i == 16) { is_stack ? stack++ : heap++; p += 15; break; }
+                int i = 0; while (i < 16 && q[i] == secret(s, at + i)) i++;
+                if (i == 16) { is_stack ? stack++ : heap++; past = p + 16; break; }
             }
         }
     }

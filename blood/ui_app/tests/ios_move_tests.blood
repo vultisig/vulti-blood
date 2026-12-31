@@ -5,9 +5,9 @@ struct MoveSample { name: str, selected: Vec<u64> = [] }
 fn move_sample(s: MoveSample, mut v: ui.View<u64>) {
     let tint = ui.Color.clear()
     v.col("body", ui.Box { w: .Fill }) { mut v =>
-        ios_move_row(mut v, "", "Files", true, tint, 1)
-        ios_move_row(mut v, "old", "Current", false, tint, 2)
-        ios_move_row(mut v, s.name, s.name, true, tint, 3)
+        phone_move_row(mut v, "", "Files", true, tint, 1)
+        phone_move_row(mut v, "old", "Current", false, tint, 2)
+        phone_move_row(mut v, s.name, s.name, true, tint, 3)
     }
 }
 

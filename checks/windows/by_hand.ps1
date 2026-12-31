@@ -5,7 +5,7 @@
 param([string]$exe, [string]$folder, [string]$kind = '')
 $ErrorActionPreference = 'Stop'; $script:good = 0
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
-Add-Type 'using System; using System.Runtime.InteropServices; public class U { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+Add-Type 'using System; using System.Runtime.InteropServices; public class U { [DllImport("user32.dll")] public static extern bool GetWindowDisplayAffinity(IntPtr h, out uint a); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, string l); [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, System.Text.StringBuilder s, int n); delegate bool Each(IntPtr h, IntPtr l); [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, Each f, IntPtr l);
     static string Kind(IntPtr h) { var s = new System.Text.StringBuilder(64); GetClassNameW(h, s, 64); return s.ToString(); }
@@ -49,11 +49,21 @@ function File($path, $what) {
 function Trial([switch]$turn) { Press 'Settings'; $e = Find 'Use iroh as well as tailcat' 'CheckBox' 15; if (-not $e) { Bad 'Settings has no switch of what is on trial' }; $s = $e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
     if ($turn) { $s.Toggle(); Start-Sleep -Milliseconds 700; $e = Find 'Use iroh as well as tailcat' 'CheckBox' 5; $s = $e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern) }; $script:trial = "$($s.Current.ToggleState)" }
 function Start-App { $script:p = Start-Process -FilePath $exe -PassThru; for ($i = 0; $i -lt 100; $i++) { Start-Sleep -Milliseconds 200; if (Window) { return } }; Bad 'no window' }
+# Whether Windows leaves the window, and what stands beside it, in screenshots and screen sharing: as release/capture says for this kind of build (runner.sh gives it as CAPTURE).
+function Pictured($where) { if ($env:CAPTURE -notin 'allowed', 'blocked') { Bad "CAPTURE is '$env:CAPTURE'" }; $want = if ($env:CAPTURE -eq 'blocked') { 17 } else { 0 }; $mine = New-Object System.Windows.Automation.PropertyCondition $A::ProcessIdProperty, $script:p.Id
+    foreach ($h in @($script:p.MainWindowHandle) + @($A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $mine) | ForEach-Object { [IntPtr]$_.Current.NativeWindowHandle })) {
+        [uint32]$told = 99; if (-not [U]::GetWindowDisplayAffinity($h, [ref]$told)) { Bad "Windows does not say whether the window can be pictured, $where" }; if ($told -ne $want) { Bad "screenshots and screen sharing, ${where}: Windows says $told, not $want" } }; Ok "screenshots and screen sharing, ${where}: $(if ($want) { 'kept out' } else { 'the window is in them' })" }
+function Welcomed { [bool]@(All | Where-Object { $_.name -like 'Welcome to *' }).Count }
 function Into { Press 'Unlock'; Press 'Choose your key'; File "$folder\picture.png" 'the picture key is chosen'; Field 'Vault name' $name; Press 'Open'; if (-not (Find 'Lock' 'Button' 40)) { Bad 'the vault does not open' }; Ok 'the vault is open' }
 New-Item -ItemType Directory -Force $folder | Out-Null
 try {
-    Start-App; Ok 'it starts and shows a window'
-    if (Find 'Got it' 'Button' 5) { Press 'Got it' }   # what a first start tells
+    Start-App; Ok 'it starts and shows a window'; Pictured 'at the start'
+    # A first start: the welcome, once (screens/d_first.blood), then the row of the browsers' extension where a browser is that it fits, and what the page behind them tells.
+    if (-not (Find 'Continue' 'Button' 15) -or -not (Welcomed)) { Bad 'a first start has no welcome' }; Press 'Continue'
+    # A release build has no extension beside it (windows/pkg/installer.sh: it comes from the browsers' stores), so there is nothing to show the steps of.
+    if ($kind -eq 'release') { if (Find 'Browser extension' 'Button' 2) { Bad 'there is a row for an extension that is not in the package' }; Ok 'no row for an extension that is not in the package' }
+    elseif ($env:BROWSER) { if (-not (Find 'Browser extension' 'Button' 10)) { Bad "no row for the browsers' extension, though $env:BROWSER is here" }; Ok "there is a row for the browsers' extension"; Press 'Continue' }
+    if (Find 'Got it' 'Button' 5) { Press 'Got it' }
     Press 'Add vault'; Press 'This computer and a picture key'; Press 'Continue'
     Field 'Vault name' $name; Field 'Vault name again' $name; Press 'Create vault'
     if ($kind -eq 'release') {
@@ -90,7 +100,7 @@ try {
     Into; if (-not (& $row)) { Start-Sleep -Seconds 3 }; if (-not (& $row)) { Bad 'the login is gone' }; Ok 'the login is there'
     Trial; if ($script:trial -ne 'On') { Bad "what is on trial is $script:trial at first" }; Press 'Done'; Trial -turn; if ($script:trial -ne 'Off') { Bad "switched off, it is $script:trial" }; Ok 'what is on trial is on at first, and can be switched off'
     [void]$script:p.CloseMainWindow(); if (-not $script:p.WaitForExit(15000)) { '      (it goes on after its window is closed: ended here)'; $script:p.Kill(); $script:p.WaitForExit() }
-    Start-App; Ok 'it starts again'; Into; for ($i = 0; $i -lt 20 -and -not (& $row); $i++) { Start-Sleep -Milliseconds 300 }; if (-not (& $row)) { Bad 'the login is gone after a new start' }; Ok 'the login is there after a new start'
+    Start-App; Ok 'it starts again'; if (Welcomed) { Bad 'the welcome is there again' }; Into; for ($i = 0; $i -lt 20 -and -not (& $row); $i++) { Start-Sleep -Milliseconds 300 }; if (-not (& $row)) { Bad 'the login is gone after a new start' }; Ok 'the login is there after a new start'
     Trial; if ($script:trial -ne 'Off') { Bad "after a new start what is on trial is $script:trial" }; Ok 'what is on trial is still off after a new start'
     $script:p.Kill(); "$script:good good, 0 bad"
 } catch { Bad "$_ $($_.InvocationInfo.PositionMessage)" }

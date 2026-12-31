@@ -1,35 +1,24 @@
 #!/bin/sh
-# Run in a small, disposable workspace using the assembled Darwin shell.
-# Only synthetic inputs and headless service layers are used.
+# sheets.sh WORKSPACE [FOLDER]      on a Mac: the tests of the phone's pickers, media jobs, staged files, row holds and frame clock, with made up inputs and layers without a window,
+# in a copy of the whole workspace that ios/ui_shell/workspace.sh made. A small one of its own went stale each time these files called one more piece of the app.
+# On another system its tests are refused at the first call of Apple's (`types.sh` checks the types there, those of the exported functions too).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 assembled=$(cd "${1:?assembled phone workspace}" && pwd)
 d=$(mktemp -d "${2:-$PWD}/phone-sheets.XXXXXXXX")
 trap 'rm -rf "$d"' EXIT
 export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0
-mkdir -p "$d/app" "$d/shell" "$d/pkg"
-cp -R "$assembled/shell/ui_shell" "$d/shell/"
-cp -R "$assembled/pkg/objc" "$d/pkg/"
+tar -cf - -C "$assembled" --exclude .blood . | tar -xf - -C "$d"
 cp "$here/backup_tests.blood" "$d/app/"
-cp "$here"/../hold*.blood "$here"/../frame_clock*.blood "$here"/../picker*.blood "$here"/../media_queue*.blood "$here"/../save_stage*.blood "$here/../../../blood/ui_app/core/looks.blood" "$d/app/"
-echo 'Workspace { members: ["app", "shell/ui_shell", "pkg/objc"] }' >"$d/workspace.blood"
-cat > "$d/app/package.blood" <<'PKG'
-Package {
-    name: "app"
-    caps: [.Fs, .Scheduler]
-    deps: [Dep { name: "ui_shell", allow_ffi: true }, Dep { name: "objc", allow_ffi: true }]
-    ffi: Ffi { symbols: ["vulti_ios_*", "blood_ios_*"] }
-}
-PKG
-{
-    echo 'namespace app.host'
-    sed -n '/^pub fn plain(/,/^}/p; /^pub fn spent(/,/^}/p' "$here/../../../blood/ui_app/core/host.blood"
-} >"$d/app/host.blood"
-{
-    echo 'namespace app.b'
-    sed -n '/^pub fn safe_name(/,/^}/p' "$here/../../../blood/ui_app/screens/b_model.blood"
-} >"$d/app/safe.blood"
 cd "$d"
-blood test app
-blood test app --release
-"$here/lifecycle.sh" "$PWD"
+for how in --dev --release; do
+    # By their names: the namespace `app` has every other test of the phone too.
+    set --
+    for f in hold frame_clock; do
+        while IFS= read -r name; do set -- "$@" -k "$name"; done <<N
+$(sed -n 's/^test "\(.*\)" {.*/\1/p' "$here/../${f}_tests.blood")
+N
+    done
+    blood test app "$how" "$@"
+    blood test app.phone_media app.save_stage "$how"
+done

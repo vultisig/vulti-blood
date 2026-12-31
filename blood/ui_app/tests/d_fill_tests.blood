@@ -199,7 +199,7 @@ fn codes(person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>) needs
     assert ended(f) == "code 222222"
     let f = asks(.Code { site: "half.example" }, T0 + 220)
     go(mut f, T0 + 341)
-    assert sees(f, "No code came. Open Vulti on your other device, press Show code there and type it in.") && f.waits()
+    assert sees(f, "No code came. Open Vulti on your other device, then try again.") && f.waits()
     let id = if f.waiting is .Some(w) { w.id.clone() } else { "" }
     assert back(",\"code\":\"\",\"declined\":true", id, T0 + 341)
     go(mut f, T0 + 342)

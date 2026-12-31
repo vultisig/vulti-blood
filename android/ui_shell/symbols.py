@@ -8,12 +8,12 @@ from pathlib import Path
 
 SAME = {
     "Watch": "applewatch", "QrCode": "qrcode", "QrScan": "qrcode.viewfinder", "Add": "plus", "Back": "chevron.left", "Close": "xmark", "Search": "magnifyingglass",
-    "Copy": "doc.on.doc square.on.square", "Visibility": "eye", "VisibilityOff": "eye.slash", "Inbox": "tray tray.full", "Sort": "arrow.up.arrow.down list.bullet line.3.horizontal.decrease.circle",
+    "Copy": "doc.on.doc square.on.square", "Visibility": "eye", "VisibilityOff": "eye.slash", "Inbox": "tray tray.full", "Sort": "arrow.up.arrow.down line.3.horizontal.decrease.circle",
     "Settings": "gearshape gear", "Lock": "lock lock.fill", "CheckCircle": "checkmark.circle.fill", "Cancel": "xmark.circle.fill",
     "Alert": "exclamationmark.circle.fill exclamationmark.octagon.fill exclamationmark.shield externaldrive.badge.exclamationmark", "Chevron": "chevron.right", "Check": "checkmark",
     "File": "doc doc.text doc.fill doc.text.fill", "Key": "key key.fill key.horizontal key.horizontal.fill person.badge.key.fill key.viewfinder", "Edit": "pencil square.and.pencil", "Archive": "archivebox externaldrive",
     "OpenInNew": "arrow.up.right.square safari", "Recent": "clock clock.arrow.circlepath externaldrive.badge.timemachine", "Help": "questionmark.circle questionmark.circle.fill",
-    "Gallery": "photo photo.on.rectangle.angled", "CreditCard": "creditcard", "IdCard": "person.text.rectangle", "Wifi": "wifi wifi.exclamationmark", "Note": "note.text text.quote square.text.square", "Terminal": "terminal chevron.left.forwardslash.chevron.right",
+    "Gallery": "photo photo.on.rectangle.angled", "CreditCard": "creditcard", "IdCard": "person.text.rectangle", "Wifi": "wifi wifi.exclamationmark", "Note": "note.text square.text.square", "Terminal": "terminal",
     "Download": "arrow.down tray.and.arrow.down.fill", "Folder": "folder folder.fill", "NewFolder": "folder.badge.plus", "Shuffle": "wand.and.stars arrow.clockwise exclamationmark.arrow.triangle.2.circlepath",
     "Warning": "exclamationmark.triangle exclamationmark.triangle.fill", "Phone": "iphone", "Computer": "laptopcomputer laptopcomputer.and.iphone desktopcomputer", "Delete": "trash trash.fill"}
 OWN = {     # on a grid of 24
@@ -39,6 +39,10 @@ OWN |= {    # Material's own, of those that today's app has no use for
     "link": "M3.9,12c0,-1.71 1.39,-3.1 3.1,-3.1h4V7H7c-2.76,0 -5,2.24 -5,5s2.24,5 5,5h4v-1.9H7c-1.71,0 -3.1,-1.39 -3.1,-3.1zM8,13h8v-2H8v2zM17,7h-4v1.9h4c1.71,0 3.1,1.39 3.1,3.1s-1.39,3.1 -3.1,3.1h-4V17h4c2.76,0 5,-2.24 5,-5s-2.24,-5 -5,-5z",
     "list.number": "M2,17h2v0.5H3v1h1v0.5H2v1h3v-4H2v1zM3,8h1V4H2v1h1v3zM2,11h1.8L2,13.1v0.9h3v-1H3.2L5,10.9V10H2v1zM7,5v2h14V5H7zM7,19h14v-2H7v2zM7,13h14v-2H7v2z",
     "checklist": "M22,7h-9v2h9V7zM22,15h-9v2h9V15zM5.54,11L2,7.46l1.41,-1.41l2.12,2.12l4.24,-4.24l1.41,1.41L5.54,11zM5.54,19L2,15.46l1.41,-1.41l2.12,2.12l4.24,-4.24l1.41,1.41L5.54,19z",
+    # A note's list, quote and code: Material's format_list_bulleted, format_quote and code.
+    "list.bullet": "M4,10.5c-0.83,0 -1.5,0.67 -1.5,1.5s0.67,1.5 1.5,1.5 1.5,-0.67 1.5,-1.5 -0.67,-1.5 -1.5,-1.5zM4,4.5c-0.83,0 -1.5,0.67 -1.5,1.5S3.17,7.5 4,7.5 5.5,6.83 5.5,6 4.83,4.5 4,4.5zM4,16.5c-0.83,0 -1.5,0.67 -1.5,1.5s0.67,1.5 1.5,1.5 1.5,-0.67 1.5,-1.5 -0.67,-1.5 -1.5,-1.5zM7,19h14v-2H7v2zM7,13h14v-2H7v2zM7,5v2h14V5H7z",
+    "text.quote": "M6,17h3l2,-4V7H5v6h3zM14,17h3l2,-4V7h-6v6h3z",
+    "chevron.left.forwardslash.chevron.right": "M9.4,16.6L4.8,12l4.6,-4.6L8,6l-6,6 6,6 1.4,-1.4zM14.6,16.6l4.6,-4.6 -4.6,-4.6L16,6l6,6 -6,6 -1.4,-1.4z",
     "textformat.size": "M9,4v3h5v12h3V7h5V4H9zM3,12h3v7h3v-7h3V9H3v3z", "stop": "M6,6h12v12H6z",
     "tag": "M17.63,5.84C17.27,5.33 16.67,5 16,5L5,5.01C3.9,5.01 3,5.9 3,7v10c0,1.1 0.9,1.99 2,1.99L16,19c0.67,0 1.27,-0.33 1.63,-0.84L22,12l-4.37,-6.16z",
     "hand.raised": "M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM4,12c0,-4.42 3.58,-8 8,-8 1.85,0 3.55,0.63 4.9,1.69L5.69,16.9C4.63,15.55 4,13.85 4,12zM12,20c-1.85,0 -3.55,-0.63 -4.9,-1.69L18.31,7.1C19.37,8.45 20,10.15 20,12c0,4.42 -3.58,8 -8,8z",

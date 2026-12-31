@@ -6,6 +6,7 @@
 #define COBJMACROS
 #define SECURITY_WIN32
 #include <windows.h>
+#include <dwmapi.h>
 #include <objbase.h>
 #include <security.h>
 #include <shellapi.h>
@@ -366,6 +367,18 @@ static HWND main_window(bool here) {
     }
     return NULL;
 }
+// 1: nobody can see this program's main window. It is minimised, on another virtual desktop, or Windows shows its lock or asks for rights in front of all.
+// Before it is there, and where Windows does not say, it counts as seen.
+int32_t vw_hidden(void) {
+    HWND w = main_window(true);
+    if (!w) return 0;
+    DWORD cloaked = 0;
+    if (IsIconic(w) || (SUCCEEDED(DwmGetWindowAttribute(w, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked)) return 1;
+    HDESK d = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+    if (!d) return 1;
+    CloseDesktop(d);
+    return 0;
+}
 uint64_t vw_main_window(void) { return (uint64_t)(uintptr_t)main_window(false); }
 
 static void bring_window(void) {
@@ -373,6 +386,20 @@ static void bring_window(void) {
     if (!w) return;
     if (IsIconic(w)) ShowWindow(w, SW_RESTORE);
     SetForegroundWindow(w);
+}
+static volatile LONG g_waits_for_sight;
+static DWORD WINAPI wait_for_sight(LPVOID bell) {
+    while (vw_hidden()) Sleep(500);
+    // Before the bell: whoever hears it asks again, and may want another of these.
+    InterlockedExchange(&g_waits_for_sight, 0); SetEvent((HANDLE)bell); return 0;
+}
+// vw_hidden; and the bell rings once when that is over, so that nobody has to draw the window to ask again.
+int32_t vw_sight(int32_t bell) {
+    if (!vw_hidden()) return 0;
+    if (InterlockedExchange(&g_waits_for_sight, 1)) return 1;
+    HANDLE t = CreateThread(NULL, 65536, wait_for_sight, (HANDLE)(intptr_t)bell, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
+    if (t) { CloseHandle(t); return 1; }
+    InterlockedExchange(&g_waits_for_sight, 0); return 0;
 }
 // The app's one mutex of this session, held till the program ends: `name` is Local\<the app's identifier>, which the installer looks for too
 // (windows/pkg/installer.nsi). 0: there is none; GetLastError says whether another program had it first.

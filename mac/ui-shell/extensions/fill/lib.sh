@@ -1,6 +1,6 @@
 #!/bin/sh
 # The Blood library of the AutoFill extension: `app.fill` (blood/ui_app) behind C.
-#   BLOOD_SRC=<clone of vultisig/blood> BLOOD_STD_STORE=<its std> lib.sh <a workspace of its own; it is made anew> mac|stock|arm|stand [script that breaks <workspace>/app ...]
+#   BLOOD_SRC=<clone of vultisig/blood> BLOOD_STD_STORE=<std of the pinned compiler> lib.sh <a workspace of its own; it is made anew> mac|stock|arm|stand [script that breaks <workspace>/app ...]
 #     mac     on a Mac: <workspace>/libvulti_fill.a and vulti_fill.h
 #     stock   the same with two calls more, for stock.m alone: a vault of made-up logins, and its end
 #     arm     elsewhere: the same for macos-arm64 as objects, and what a Mac would still have to link; it cannot run
@@ -10,7 +10,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(git -C "$here" rev-parse --show-toplevel)
 ws=${1:?the workspace to make}; for=${2:?mac, arm or stand}; shift 2
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-case "$(blood --version)" in "blood 0.0.27 "*) ;; *) echo "lib: needs blood 0.0.27" >&2; exit 1 ;; esac
+"$root/scripts/compiler.sh" lib
 rm -rf "$ws"; mkdir -p "$ws"; ws=$(cd "$ws" && pwd)
 "$root/blood/ui_app/workspace.sh" "$ws" > /dev/null
 cp "$here/fill_ext.blood" "$ws/app/"

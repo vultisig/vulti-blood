@@ -170,7 +170,7 @@ int main(void) {
     char group[400], home[440], bin[440]; snprintf(group, sizeof group, "%s/coloured", at); mkdir(group, 0700); snprintf(home, sizeof home, "%s/homes", group); mkdir(home, 0700);
     snprintf(home, sizeof home, "%s/homes/0", group); mkdir(home, 0700); snprintf(bin, sizeof bin, "%s/homes/0/vault.bin", group); FILE *v = fopen(bin, "w"); fputs("x", v); fclose(v);
     snprintf(home, sizeof home, "%s/homes/0/home.json", group);
-    const struct { const char *said; int64_t want; } tints[] = {{0, 0x1A93830EEBAB7}, {"{\"colour\":\"violet\"}", 0x1753EC9D2BEF0}, {"{\"colour\":\"gold\"}", 0x7D581DE9C088}, {"{\"colour\":\"mauve\"}", 0x1A93830EEBAB7}, {"[]", 0x1A93830EEBAB7}};
+    const struct { const char *said; int64_t want; } tints[] = {{0, 0x1B3122AFF4A55}, {"{\"colour\":\"violet\"}", 0x1753EC9D2BEF0}, {"{\"colour\":\"gold\"}", 0x7D581DE9C088}, {"{\"colour\":\"mauve\"}", 0x1B3122AFF4A55}, {"[]", 0x1B3122AFF4A55}};
     for (size_t k = 0; k < sizeof tints / sizeof *tints; k++) {
         if (tints[k].said) { FILE *f = fopen(home, "w"); fputs(tints[k].said, f); fclose(f); }
         CHECK(vulti_fill_tint(S(group)) == tints[k].want);

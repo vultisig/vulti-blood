@@ -76,15 +76,15 @@ pub layer Two(move own: str, move group: str): app.device.Disk needs { std.sys.F
     }
     fn one_time(names: [str]) {
         let there: Vec<str> = []
-        let newest: i64 = 0
+        let t = app.device.Newest {}
         for n in names {
             let (root, at) = place(own, group, n) ?? continue
             let path = "$root/$at"
             let ns = try { std.sys.Fs.stat(path)?.modified.ns } catch { _ => continue }
-            newest = std.num.max(newest, ns)
+            t.see(n, ns)
             there.push(path)
         }
-        for path in there { let _ = ui_shell.times.Times.set(path, newest) }
+        for path in there { let _ = ui_shell.times.Times.set(path, t.at()) }
     }
 }
 
@@ -198,12 +198,12 @@ fn place(own: str, group: str, name: str) -> Option<(str, str)> {
 }
 
 /// Beside the slots: what tells by its time whether an unlock was the vault's or its decoy's, or that something was written while locked.
-pub const BESIDE: [str; 17] = ["main/help-done.json", "ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "main/activity.bin", "main/uses.bin", "main/main.log", "main/inbox.log", "main/activity-peers.json", "main/news.json", "main/relay.json", "main/roster.json", "main/done.json", "main/alone.bin"]
+pub const BESIDE: [str; 20] = ["main/help-done.json", "ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "main/activity.bin", "main/uses.bin", "main/main.log", "main/inbox.log", "main/activity-peers.json", "main/news.json", "main/relay.json", "main/roster.json", "main/done.json", "main/alone.bin", "passkeys.json", "main/device.bin", "main/device.json"]
 /// Of these, what a session of the main vault writes and no other session does. Each round over the slots writes them again: the numbers that a disk gives
 /// its files count up, and would say which files the last session wrote. The first go among the slots; the others after them and in this
-/// order, as the main vault's session writes them once it is saved: the SSH agent's, then the stores of Get.
-pub const AMONG: [str; 5] = ["main/main.log", "main/roster.json", "main/activity.bin", "main/done.json", "main/alone.bin"]
-pub const AFTER: [str; 6] = ["ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin"]
+/// order, as the main vault's session writes them once it is saved: the SSH agent's, then the stores of Get, then a phone's list of passkeys.
+pub const AMONG: [str; 6] = ["main/main.log", "main/roster.json", "main/activity.bin", "main/done.json", "main/alone.bin", "main/help-done.json"]
+pub const AFTER: [str; 7] = ["ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "passkeys.json"]
 
 /// The same bytes as they are there: nothing is written, or the file would be newer than what no other session writes.
 pub fn put_new(name: str, bytes: [u8]) -> bool needs { app.device.Disk } { app.device.Disk.read(name) == .Some(bytes.to_vec()) || put(name, bytes) }
@@ -211,8 +211,7 @@ pub fn put_new(name: str, bytes: [u8]) -> bool needs { app.device.Disk } { app.d
 /// A file of `AMONG` or `AFTER` is written with nobody else between: a round, which reads it and writes it again, would put back what was there before.
 pub fn put(name: str, bytes: [u8]) -> bool needs { app.device.Disk } { let ok = false; app.device.Disk.alone(name) { ok = app.device.Disk.write(name, bytes) }; ok }
 
-/// Gives every slot's file, the folder they lie in and those beside them one creation, modification and access time: the newest that any of them
-/// has. For the end of each rewriting of the slots, each unlock, real or decoy, and each rebuild of the store. It changes no file, so it may run beside a save.
+/// Gives every slot's file, the folder they lie in and those beside them one creation, modification and access time: that of the last round over the slots. For the end of each rewriting of the slots, each unlock, real or decoy, and each rebuild of the store. It changes no file, so it may run beside a save.
 pub fn even() needs { app.device.Disk } {
     // A list that builds of 30 December wrote. It told a decoy; it goes at any unlock.
     app.device.Disk.remove("main/file-ids")
@@ -467,16 +466,16 @@ pub layer Selected(move home: Home): app.device.Disk needs { std.sys.Fs, std.os.
     }
     fn one_time(names: [str]) {
         let there: Vec<str> = []
-        let newest: i64 = 0
+        let t = app.device.Newest {}
         for n in names {
             let (a, g) = home.roots(n) ?? return
             let (root, at) = place(a, g, n) ?? continue
             let path = "$root/$at"
             let ns = try { std.sys.Fs.stat(path)?.modified.ns } catch { _ => continue }
-            newest = std.num.max(newest, ns)
+            t.see(n, ns)
             there.push(path)
         }
-        for path in there { let _ = ui_shell.times.Times.set(path, newest) }
+        for path in there { let _ = ui_shell.times.Times.set(path, t.at()) }
     }
     fn given(path: str) -> app.device.Given { app.device.given_there(path) }
     fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { app.device.given_whole(path, most) }

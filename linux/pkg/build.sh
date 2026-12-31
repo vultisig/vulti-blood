@@ -52,6 +52,9 @@ if vb_reviewed; then
     ! grep -q experiment "$r/usr/share/applications/$entry.desktop" || vb_die "$entry.desktop is not as expected"
 fi
 install -D -m 0644 "$f/$entry.png" "$r/usr/share/icons/hicolor/512x512/apps/$entry.png"
+# The other sizes, all from the Mac app's icon: icon.py.
+for n in 16 24 32 48 64 128 256; do install -D -m 0644 "$f/icons/$entry-$n.png" "$r/usr/share/icons/hicolor/${n}x$n/apps/$entry.png"; done
+install -D -m 0644 "$f/icons/$entry.svg" "$r/usr/share/icons/hicolor/scalable/apps/$entry.svg"
 install -D -m 0644 "$f/org.vulti.blood.desktop.policy" "$r/usr/share/polkit-1/actions/org.vulti.blood.desktop.policy"
 install -D -m 0644 "$f/$name-remind.service" "$r/usr/lib/systemd/user/$name-remind.service"; install -D -m 0644 "$f/$name-remind.timer" "$r/usr/lib/systemd/user/$name-remind.timer"
 install -D -m 0644 "$f/copyright" "$r/usr/share/doc/$name/copyright"; install -m 0644 "$here/../../NOTICE" "$here/../../THIRD-PARTY-NOTICES.md" "$r/usr/share/doc/$name/"
@@ -118,7 +121,8 @@ $long
 %defattr(-,root,root)
 /opt/$name
 /usr/share/applications/$entry.desktop
-/usr/share/icons/hicolor/512x512/apps/$entry.png
+/usr/share/icons/hicolor/*/apps/$entry.png
+/usr/share/icons/hicolor/scalable/apps/$entry.svg
 /usr/share/polkit-1/actions/org.vulti.blood.desktop.policy
 /usr/lib/systemd/user/$name-remind.service
 /usr/lib/systemd/user/$name-remind.timer

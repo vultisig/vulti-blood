@@ -47,6 +47,8 @@ pub fn on_its_own(move t: std.sys.Thread<()>) { match move std.hot.try_box_new_s
 pub shareable extern service Opener {
     priv fn open_with(what: [u8]) -> u64 = "blood_linux_open_with_desktop"
     priv fn firefox(page: [u8]) -> u64 = "blood_linux_open_in_firefox"
+    priv fn out_of_sight() -> u64 = "blood_linux_out_of_sight"
+    priv fn drawn_by_cpu() -> u64 = "blood_linux_drawn_by_cpu"
     priv fn pasted_image(window: u64, mut out: [u8]) -> u64 = "blood_linux_clipboard_image"
 }
 fn has_extension(res: str) -> bool needs { std.sys.Fs } { !res.is_empty() && (try { std.sys.Fs.exists("$res/extension/manifest.json")? } catch { _ => false }) }
@@ -85,7 +87,12 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, web: std.sync.Sh
                 .Some(text) => .Text { text: move text }
                 .None => pasted_picture(window)
             }
+            // The rows of the first run: the browsers that are here; the rest asks nothing on Linux.
+            .Permits => .Text { text: "browsers" }
             .Joins => can_join(desk)
+            // Minimised, or on Wayland not in sight at all, where the desktop says so.
+            .Hidden => yes(Opener.out_of_sight() == 1)
+            .ByProcessor => yes(Opener.drawn_by_cpu() == 1)
             .CameraShot { camera } => shot(desk, camera.number())
             .CameraPreview { camera } => preview(desk, camera.number())
             .CameraSees { camera, on } => sees(desk, camera.number(), on)
@@ -102,9 +109,10 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, web: std.sync.Sh
                 let _ = app.browsers_linux.register("${at.res}/extension", helper, at.home, app.browsers_linux.config_home(at.home))
                 yes(app.extension.install("${at.res}/extension", at.own) == .Some(true))
             }
+            .ExtensionOut { firefox, put } => app.extension.out(at.own, app.browsers_linux.downloads(at.home, app.browsers_linux.config_home(at.home)), firefox, put)
             // Firefox opens its page by its address. The others take no such address from outside, and the steps name it (app.system `steps`).
             .SiteIn { url, app: which } => yes(which == app.browsers_linux.FIREFOX && Opener.firefox(std.bytes.of_str(url)) == 1)
-            .Exchange | .CameraSettings | .SafariSettings { .. } | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraView { .. } => .No
+            .Exchange | .CameraSettings | .AppSettings | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraView { .. } => .No
             .Remind { oldest, now, body } => yes(app.remind_linux.schedule(at.own, at.buses, shown, now, oldest, body)),
             // Files in the app's own folder: nothing secret, and a link in it is not followed out of it.
             .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } | .Boot | .LookGone =>
@@ -321,6 +329,6 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
         .Exchange { token } => { let b = move token; b.zeroize(); .Failed }
         .Share { what, at: _ } => { what.wipe(); .Failed }
         .ToPhotos { name: _, bytes } => { let b = move bytes; b.zeroize(); .Failed }
-        .ListAdd { .. } | .ListPick { .. } | .ListClear | .SafariOn { .. } | .AutofillSettings | .Touch { .. } => .Failed
+        .ListAdd { .. } | .ListPick { .. } | .ListClear | .SafariOn { .. } | .Allow { .. } | .AutofillSettings | .SafariSettings { .. } | .Touch { .. } => .Failed
     }
 }

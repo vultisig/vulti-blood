@@ -10,7 +10,7 @@ fun read(f: File): String {
     // The app is writing it, maybe: again until it reads.
     while (true) try {
         val i = javax.imageio.ImageIO.read(f) ?: throw NotFoundException.getNotFoundInstance(); val px = i.getRGB(0, 0, i.width, i.height, null, 0, i.width)
-        return MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(RGBLuminanceSource(i.width, i.height, px))), mapOf(DecodeHintType.PURE_BARCODE to true)).text
+        return MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(RGBLuminanceSource(i.width, i.height, px))), mapOf(DecodeHintType.PURE_BARCODE to true, DecodeHintType.POSSIBLE_FORMATS to listOf(com.google.zxing.BarcodeFormat.QR_CODE))).text
     } catch (e: Exception) { if (System.currentTimeMillis() > end) throw e; Thread.sleep(100) }
 }
 

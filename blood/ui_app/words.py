@@ -13,7 +13,7 @@ i18n = Path(sys.argv[1]) / "i18n"
 known = set()
 for f in ["words/de.json", "words/en.json", "core.json"]: known |= set(json.loads((i18n / f).read_text()))
 here = Path(__file__).resolve().parent
-own = {f.stem: json.loads(f.read_text()) for f in sorted((here.parent / "i18n/own").glob("*.json"))}
+own = {f.stem: json.loads(f.read_text()) for f in sorted((here.parent / "i18n/own").glob("*.json")) if f.stem != "en"}   # English: its singulars alone
 theirs = set(known); known |= set.intersection(*map(set, own.values())) | {"Touch ID", "Face ID"}   # Apple's names, the same in every language
 STR = r'"((?:[^"\\$]|\\.)*)"'
 used = {}
@@ -29,6 +29,8 @@ for f in [*here.glob("*.blood"), *here.glob("core/*.blood"), *here.glob("screens
         for t in found: used.setdefault(t, f"{f.relative_to(here)}:{n}")
 # A text with a name: t(app.places.UNREAD_SAID). One that is a constant nowhere here is told, for it cannot be looked up.
 src = {f: f.read_text() for f in sorted(here.rglob("*.blood")) if "tests" not in f.parts and ".blood" not in f.parts}
+# The phones' own sheets say texts of theirs with the same words.
+phones = [f.read_text() for d in ("ios/ext", "ios/ui_shell", "android/ui_shell") for f in (here.parents[1] / d).glob("*.blood")]
 named = {}
 space = lambda f: m[1].split('.')[-1] if (m := re.search(r'(?m)^namespace ([\w.]+)', src[f])) else f.stem
 for f, text in src.items():
@@ -80,8 +82,8 @@ missing = {t: w for t, w in used.items() if t and t not in known}
 for t, w in sorted(missing.items(), key=lambda x: x[1]): print(f"{w}: {t}")
 bad = [f"{l}: not in every language of ours: {t}" for l, d in own.items() for t in set().union(*map(set, own.values())) - set(d)]
 bad += unnamed
-bad += [f"{l}: other places than in the English: {t}" for l, d in own.items() for t, x in d.items() if sorted(re.findall(r"\{\d\}", t)) != sorted(re.findall(r"\{\d\}", x))]
+bad += [f"{l}: other places than in the English: {t}" for l, d in own.items() for t, v in d.items() for x in (v.values() if isinstance(v, dict) else [v]) if sorted(re.findall(r"\{\d\}", t)) != sorted(re.findall(r"\{\d\}", x))]
 bad += [f"{l}: the released app has it by now: {t}" for l, d in own.items() for t in d if t in theirs]
-bad += [f"{l}: no screen asks for it: {t}" for l, d in own.items() for t in d if t not in used and not any(f'"{t}"' in x for x in src.values())]
+bad += [f"{l}: no screen asks for it: {t}" for l, d in own.items() for t in d if t not in used and not any(f'"{t}"' in x for x in [*src.values(), *phones])]
 print("\n".join(bad + [f"{len(used)} texts, {len(missing)} in no table, {len(own)} languages of ours"]))
 sys.exit(1 if missing or bad or len(own) != 10 else 0)

@@ -102,6 +102,10 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
             press(mut s, .Tick { what: .One { id: ada.clone() } })?
             press(mut s, .Allow)?
             assert told(d, a) == "-" && s.system.grant.is_none()
+            // Until Allow can be pressed the seconds are counted, and then no more.
+            assert !app.system.may_answer(s) && s.ticks()
+            s.now += 2
+            assert app.system.may_answer(s) && !s.ticks()
             // Return is no yes, however long it has been there.
             s.now += 30
             let c = ui.Cmds.new<app.Msg>()
@@ -119,6 +123,7 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
             assert tool(mut s, d, "start_rotation", "{\"login_id\":\"$bob\"}").contains("not one the user allowed")
             assert tool(mut s, d, "set_label", "{\"login_id\":\"$shop\",\"label\":\"x\"}").contains("not one the user allowed")
             assert !tool(mut s, d, "list_logins", "{}").contains(bob)
+            assert !app.system.agent_waits(s)
             // End, and it is over.
             press(mut s, .EndAgent)?
             assert s.system.grant.is_none() && tool(mut s, d, "list_logins", "{}").contains("No access yet")
@@ -128,7 +133,7 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
             for k in 0..3 {
                 assert tool(mut s, d, "request_access", r#"{"reason":"x"}"#) == "-" && s.sheet != .None
                 s.now += 3
-                if k == 0 { esc(mut s) } else if k == 1 { s.sheet = .None; app.system.turn(mut s) } else { press(mut s, .Tick { what: .None })?; press(mut s, .Allow)?; assert s.system.asking.is_some(); esc(mut s) }
+                if k == 0 { esc(mut s) } else if k == 1 { assert !app.system.agent_waits(s); s.sheet = .None; assert app.system.agent_waits(s); app.system.turn(mut s); assert !app.system.agent_waits(s) } else { press(mut s, .Tick { what: .None })?; press(mut s, .Allow)?; assert s.system.asking.is_some(); esc(mut s) }
                 assert s.system.asking.is_none() && s.sheet == .None
             }
             let t = tool(mut s, d, "request_access", r#"{"reason":"x"}"#)
@@ -272,7 +277,9 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
             s.fields[app.SITE].set("typed.example")
             assert tool(mut s, d, "request_access", r#"{"reason":"x"}"#) == "-"
             assert s.sheet == (app.Sheet.Login { id: "" }) && s.fields[app.SITE].value == "typed.example" && !app.system.may_answer(s)
+            assert !app.system.agent_waits(s)
             s.sheet = .None
+            assert app.system.agent_waits(s)
             app.system.turn(mut s)
             assert s.sheet == (app.Sheet.System { sheet: .AgentAccess })
             // One question at a time: another program's is refused.

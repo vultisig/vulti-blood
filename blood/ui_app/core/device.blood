@@ -286,8 +286,9 @@ pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
     fn checked_names(folder: str) -> Option<Vec<str>> { names_in(root, folder) }
     /// As the Mac's (`app.places`), but for the time of creation, which only macOS lets a program set.
     fn one_time(names: [str]) {
-        let newest: i64 = 0
-        for n in names { newest = std.num.max(newest, (try { std.sys.Fs.stat("$root/$n")?.modified.ns } catch { _ => 0 })) }
+        let t = Newest {}
+        for n in names { t.see(n, try { std.sys.Fs.stat("$root/$n")?.modified.ns } catch { _ => 0 }) }
+        let newest = t.at()
         let at = std.sys.FileTime.At { value: std.time.Timestamp { ns: newest } }
         for n in names { let _ = try std.sys.Fs.set_times("$root/$n", at, at) }
     }
@@ -309,6 +310,11 @@ pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
         match move held { .Ok(l) => l.release(), .Err(_) => () }
     }
 }
+
+/// The one time of `one_time`: the newest of the slots, which is that of the last round, whatever was written beside them since. Without a slot, the newest of all.
+pub struct Newest { slots: i64 = 0, all: i64 = 0 }
+pub fn Newest.see(mut t: Newest, name: str, ns: i64) { t.all = std.num.max(t.all, ns); if name.contains("slots/") { t.slots = std.num.max(t.slots, ns) } }
+pub fn Newest.at(t: Newest) -> i64 { if t.slots > 0 { t.slots } else { t.all } }
 
 /// Files in memory: a test's device.
 pub struct Files { priv at: std.OrderedMap<str, Vec<u8>>, priv times: Vec<(str, u64)> = [] }
@@ -383,9 +389,10 @@ pub layer Memory(files: std.sync.Shared<std.sync.Mutex<Files>>): Disk {
 }
 
 /// A key in memory and nobody asked: for tests and Linux ALONE. `yes`: what the user check says.
+/// `mute`: as a real key that refuses, its identity signs nothing.
 /// `strict`: as real keys (core/device_keys.blood), none works but under a check, a job's own or the open vault's.
 /// `holds`: with a vault open it answers nothing until that is locked, and then no more: a Lock always comes while Get's store is being made (onlooker.py).
-pub struct Soft { strict: bool = false, holds: bool = false, mine: bool = false, kept: bool = false, key: quick.SoftwareDeviceKey, public: Vec<u8>, identity: Vec<u8>, ec: Vec<u8>, seed: Vec<u8>, yes: bool, ssh: Vec<(Vec<u8>, Vec<u8>)> = [], ssh_made: u64 = 0 }
+pub struct Soft { strict: bool = false, mute: bool = false, holds: bool = false, mine: bool = false, kept: bool = false, key: quick.SoftwareDeviceKey, public: Vec<u8>, identity: Vec<u8>, ec: Vec<u8>, seed: Vec<u8>, yes: bool, ssh: Vec<(Vec<u8>, Vec<u8>)> = [], ssh_made: u64 = 0 }
 
 /// From 32 bytes of each: the quick key, the identity's P-256 key and its ML-DSA seed.
 fn Soft.may(s: Soft) -> bool { !s.strict || s.mine || s.kept }
@@ -412,6 +419,7 @@ fn Soft.shared_with(s: Soft, peer: [u8]) -> Vec<u8> {
 }
 
 fn Soft.signed(s: Soft, message: [u8]) -> Vec<u8> {
+    if s.mute { return [] }
     let b: [u8; 96] = [0; 96]
     let n = provide { pairing.Software(s.ec, []) } { pairing.Identity.sign(message, mut b) }
     if n <= 0 { [] } else { b[0..n.to_u64()].to_vec() }

@@ -45,6 +45,14 @@ Two released devices sync 10,000. They send a **sketch**, some 14 bits a record,
 
 No login was lost. A mixed pair is no slower than two of ours. The time is the road's: Tailscale's client and ours both give up a relay 120 s after the last word from it, and the devices dial once a minute, so it is one minute's try or the next. Which of the two changes from round to round, in mixed and unmixed pairs alike. The network gone altogether for 30 s: 32 to 35 s, once 106; for 90 s: 105 to 157 s. Over iroh alone the iroh session measured 18 to 26 s for a mixed pair.
 
+**A share with another person, by scanning its code** (`share.py`, main b6ecfd9cb, which has the mend a7540ed6d; the owner's vault on two devices, tailcat over a relay on this machine): 22 of 22 checks with each of 26.6, 26.7, 26.8 and 26.9.
+- Our vault, a released device scans: the owner is asked by name; the other person has the two logins that are shared and not the third; a login they save comes to the owner; a password that the owner changes goes to them; removed, they are told and have nothing left. 11 checks.
+- A released vault, our app scans: the same, with 24 of 24 shared logins found by Get, each with its password. 11 checks.
+The build before the mend fails the second way at its first step. Notes, cards and files of a share were not looked at in this run.
+- A save of another person beside an own login waits for the owner; checked with a second device of 26.6 to 26.9 and with two and three own devices. On cf7b0a157 20 cases: 18 whole, two with one check wrong, both the script's (it pressed Discard on one device before it had looked at the other); mended, both whole, twice each, on 0f5d2a8c3.
+
+**Many changes in a row over an open link** (`long.sh`, 4439 at 0f5d2a8c3, tailcat over a relay on this machine): 30 logins saved, 30 changed and 30 deleted on each side, 50 s of quiet, both locked and opened, 30 more saved on each. With 26.7 and with 26.9 10 of 10 checks each: every change on the other side, 0.09 s at most, and the link stood in the quiet. An app that sends none of its changes unasked, and one that also compares no logs, are both seen. 26.6 and 26.8: not run.
+
 **Side by side on one device:** by reading alone (`reports/production/identifiers.md`). Not run.
 
 ## (a2) Our own builds, one over the other
@@ -109,8 +117,8 @@ A phone or a Mac filled from a backup has the slots and the mark, but not the ke
 
 ## Open
 
-1. The whole fast and slow part with the two mends above, merged with main d8705d51: 838 of 840 fast (two passed the limit of 30 s on a busy machine; alone, both passed); 17 slow, 0 failed; `onlooker.py` 0 of 9,081 values, `walk.sh` 520 lines, 0 wrong. The check found a race of its own on busy machines, mended on the branch, with a run beside busy cores (`onlooker.py busy`).
-2. The two mends above are on the branch, not on main.
+1. **4436 (fb462cf0e), the whole set again, Linux:** `onlooker.py` 0 of 8,714 values, beside busy cores 0 of 5,312; `move.py` 27 of 27 with each of the four; `two.py` 72 of 72 with each of three; `codeless.py` 17 of 17 with each of the four; over 4420 9 of 9 and 24 of 24; released folders opened in place 180 of 180 and 49 of 49; `older.py` 56 of 56. `large.py`, 10,000 logins with 26.9, on cf7b0a157: 7 of 7. The earlier run on the move to Blood 0.0.27 is in this file's history. **Open there:** our page of a share can stay at "Sending"; its mend is with the walks session.
+2. "On the branch" above: all of it is in main since 33d50745c (31 December); there the Mac's part and Android's are type-checked with the pinned compiler, and the Mac's compiled to IR; neither linked nor run.
 3. Automatic sync of a large vault with a released device; `VULTI-RESTORE-1` shown to one: not run.
 4. Files that today's app adds beside a released store (`slots.lock`, `.<name>.lock`, `ssh-device`): the released version opens the vault with them there; whether its own Delete vault takes them away was not looked at.
-5. A released device beside a held save, side by side on one device, and everything that needs a Mac, a phone, a keychain or a keystore: not run.
+5. Side by side on one device, and everything that needs a Mac, a phone, a keychain or a keystore: not run.

@@ -1,6 +1,23 @@
 # From a fresh install to a saved login. A TEST vault: its name is this. Its key is a picture and there is no code (decision 83).
-until Got it
-press Got it
+# The welcome, and what iOS has to allow: a script's system says yes to each.
+until Continue
+shot welcome
+press Continue
+until Set up this device
+shot allow
+press Local network. Finds your other devices, to unlock and sync.
+until Local network. Finds your other devices, to unlock and sync. Allowed
+press Face ID. Checks it's you before anything opens or fills.
+press AutoFill and passkeys. Signs you in to apps and websites.
+until Open AutoFill Settings
+wait 500
+shot fill
+press Done
+until Set up this device
+wait 500
+shot allowed
+press Continue
+until Add vault
 press Add vault
 press This device and a picture key. Use the picture each time you open the vault
 press Continue
@@ -26,7 +43,7 @@ until Back up your vault
 press Save a backup…
 until Add a second device
 press Not now
-until Filling in browsers
+until AutoFill
 press Got it
 until Lock
 press Add

@@ -36,5 +36,9 @@ stage_android_java() {
     else
         git -C "$BLOOD_SRC" archive "$UI_REV" "$android_java" | tar -xf - -C "$1"
     fi
+    # The system's text size grows the app's whole window; workspace.sh gives the library's workspace the same.
+    # `here` is ours or, for a check, our folder of them.
+    if [ -f "$here/text-size.patch" ]; then grown=$here/text-size.patch; else grown=$here/../text-size.patch; fi
+    patch -s -d "$1" -p1 < "$grown"
     test -f "$1/$clipboard"
 }

@@ -35,16 +35,23 @@ namespace ui_shell.show
 pub struct Photos { files: Vec<Vec<u8>>, missed: u64 }
 BLOOD
 shell="$here/../../../blood/ui_shell"
-sed -n '1,/^@repr(transparent) pub struct Ref /p' "$shell/cf.blood" > cf.blood
-sed -n '1,/^@repr(transparent) pub struct Queue /p' "$shell/wait.blood" > wait.blood
-cp "$shell/cf_tests.blood" cf_phone.blood
-cp "$shell/wait_tests.blood" wait_phone.blood
+sed -n '1,/^@repr(transparent) pub struct Ref /p; /^pub fn at_address(/p' "$shell/cf.blood" > cf.blood
+sed -n '1,/^pub fn numbered(/p' "$shell/wait.blood" > wait.blood
 {
     echo 'namespace ui_shell.camera'
     echo '@derive(Copy)'
-    sed -n '/^pub struct Running { priv session:/s/ }$/, priv phone_ticket: u64 = 0 }/p' "$shell/camera.blood"
+    sed -n '/^pub struct Running { priv session:/p; /^pub fn Running.numbered(/,/^}/p; /^pub fn Running.number(/p' "$shell/camera.blood"
 } > camera.blood
-cp "$here/../camera_phone.blood" .
+# What a photo is asked of Android by: the picker, a camera, its shutter, and a decoder whose picture a licence's barcode can be read in.
+{
+    echo 'namespace app'
+    echo 'enum Asked { Photos { most: u64, camera: bool = false, shutter: u64 = 0 }, Read { image: Vec<u8>, barcodes: bool } }'
+    echo 'fn begin(op: u64, a: [u8], move b: Vec<u8>) -> (u64, u64) { b.zeroize(); (op, if a.is_empty() { 0 } else { len4(a, 4) }) }'
+    echo 'fn photo_asked(move j: Asked) -> (u64, u64) { match move j {'
+    sed -n '/^        \.Photos { most, camera, shutter } => {/,/^        }/{ s/{ 0 }/{ (0, 0) }/; p; }; /^        \.Read { image, barcodes: true } => /p' "$here/../phone.blood"
+    echo '        .Read { .. } => (0, 0)'
+    echo '} }'
+} > asked.blood
 cat > jobs.blood <<'BLOOD'
 namespace ui_shell.jobs
 pub enum Answer {

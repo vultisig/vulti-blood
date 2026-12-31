@@ -152,11 +152,12 @@ pub fn App.link_line(s: App) -> str {
     if all.all({ x => x.2 == way }) { return bracketed("${std.text.join([x.1.clone() for x in all], ", ")} (${if all[0].2.is_empty() { "" } else { s.t(all[0].2) }})") }
     std.text.join([bracketed("${x.1} (${if x.2.is_empty() { "" } else { s.t(x.2) }})") for x in all], ", ")
 }
-/// `LinkStatus` (Common.swift 219): a dot and whom it is linked to, and when that last brought something. A press shows the
+/// `LinkStatus` (Common.swift 219): a dot and whom it is linked to, or "Show code", and when that last brought something. A press shows the
 /// code again, for one more device (VaultViews.swift 611).
 fn link_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink, room: f32, balance: f32) {
     let line = s.link_line()
-    let to = if line.is_empty() { s.t("Not linked") } else { s.words.with("Linked to {0}", [line]) }
+    // Linked to nobody it says what a press does, not how the link is (decision 97). "Show code" is the 2FA code's in the Chinese table.
+    let to = if line.is_empty() { s.t(if s.words.language == "zh-Hans" { "Show QR" } else { "Show code" }) } else { s.words.with("Linked to {0}", [line]) }
     let at = if s.sharing.linked_said.is_empty() { "" } else { s.words.with("Synced {0}", [s.sharing.linked_said.clone()]) }
     let progress = s.file_progress()
     if progress is .Some(p) {
@@ -169,8 +170,7 @@ fn link_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink, room: f32, balance:
     let right = if std.num.max(v.measure_text(to, font) + 14.0, v.measure_text(at, font)) <= room - balance - 8.0 { balance } else { 0.0 }
     let wide = std.num.max(24.0, room - right - 8.0)
     v.stack("link", ui.Box { w: .Fill, h: .Fill }) { mut v =>
-        let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
-        v.button_box("do", if at.is_empty() { to.clone() } else { "$to, $at" }, .Fill, .Fill, st, .Sharing { msg: .LinkCode })
+        app.look.press(mut v, "do", if at.is_empty() { to.clone() } else { "$to, $at" }, app.look.tint(c.primary, 0.0), .Sharing { msg: .LinkCode })
         v.describe_help(s.t("Shows the code your other device scans to open"))
         v.col("face", ui.Box { h: .Fill, gap: 1.0, align: .Center, justify: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right, bottom: 0.0 } }) { mut v =>
             v.row("to", ui.Box { w: .Hug, gap: 6.0, align: .Center }) { mut v =>

@@ -48,6 +48,7 @@ pub struct Dev {
     granted: Vec<str> = []
     /// What the helpers were answered in this step, for the tally.
     news: Vec<str> = []
+    desktop: bool = false
 }
 
 /// What one entry of the vault says, without what the app changes by itself. `sum` is over all a person put in it.
@@ -110,6 +111,12 @@ pub fn Dev.unread_gone(d: Dev) -> (Vec<str>, Option<str>) {
     let had = std.sync.Shared.with_mutex<Trouble, Vec<(str, u64)>>(d.t, |mut t: Trouble| -> Vec<(str, u64)> { std.mem.replace(mut t.had, []) })
     for h in had {
         let now = std.sync.Shared.with_mutex<app.device.Files, u64>(d.files, |mut f: app.device.Files| -> u64 { if f.get(h.0) is .Some(b) { b.len() + 1 } else { 0 } })
+        // A login saved for the owner goes by two ways at once, and one may fail to read it while the other has sent it: then its mark is there (`.sent`), or
+        // the owner's package has come with it, and its copy is gone too.
+        if now == 0 && h.0.starts_with("main/member/inbox/") && h.0.ends_with(".bin") {
+            let at = h.0[0..h.0.len() - 4].clone()
+            if std.sync.Shared.with_mutex<app.device.Files, bool>(d.files, |mut f: app.device.Files| -> bool { f.get("$at.sent").is_some() || f.get("$at.mine").is_none() }) { continue }
+        }
         if now == 0 { wrong = .Some("${h.0} could not be read, and is gone") } else if 2 * now < h.1 && !h.0.starts_with("slots/") { wrong = .Some("${h.0} could not be read, and has ${now - 1} bytes of ${h.1 - 1}") }
     }
     (names, wrong)
@@ -260,7 +267,7 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
     w.s.now = app.device.Now.seconds()
     // Nobody comes to a form or a row under a help card.
     let made_up = false
-    for x in ["add", "edit", "item", "look", "many", "note", "more", "dropped", "folder", "row", "code", "page", "move", "codes", "uncode"] { if x == at(a, 0) { made_up = true } }
+    for x in ["add", "edit", "item", "look", "many", "note", "more", "dropped", "restore", "folder", "row", "code", "page", "move", "codes", "uncode"] { if x == at(a, 0) { made_up = true } }
     if made_up { w.draw(); for x in pressables(w) { if x.0 == "Got it" { return "a help card lies over it" } }; if w.s.menu != 0 { return "a menu lies over it" } }
     let said = match at(a, 0) {
         "press" => { if at(a, 1) == "Save" { form = Form.of(w.s) }; press(mut w, at(a, 1), std.num.parse_u64(at(a, 2)) ?? 0) }
@@ -297,6 +304,8 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
                 w.send(.Add)
                 w.draw()
                 if !(w.s.sheet is .Login { .. }) { "no form" } else {
+                    // For the owner of what is shared with it, and not for its own vault: that is on the form where it has both.
+                    if at(a, 5) == "theirs" { for p in pressables(w) { if p.0.starts_with("Shared by ") { let _ = press(mut w, p.0, p.1); break } } }
                     field(mut w, 0, at(a, 1)); field(mut w, 1, at(a, 2)); field(mut w, 2, at(a, 3)); field(mut w, 3, at(a, 4))
                     form = Form.of(w.s)
                     let r = press(mut w, "Save", 0)
@@ -428,7 +437,32 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
             }
         }
         // Files dropped on the list.
-        "dropped" => { if w.s.screen != .Unlocked || w.s.sheet != .None { "no list" } else { w.send(.Items { msg: .Dropped { paths: [if at(a, 1) == "picture" { "/tmp/picture.png" } else { "/tmp/notes.txt" }] } }); let _ = go(mut w, held); if w.s.sheet == (app.Sheet.Items { sheet: .File { id: "" } }) { press(mut w, "Save", 0) } else { "" } } }
+        // A backup of the vault as it is now, where the person finds it later.
+        "backup" => {
+            if w.s.screen != .Unlocked || !w.s.open.there() || w.s.open.stored.decoy || w.s.saving() { "no vault to back up" } else {
+                let made = try { app.backup.make(w.s.open, true, w.s.now)?.data } catch { _ => [] }
+                if made.is_empty() || !app.device.Disk.write("given/tmp/saved.vultibackup", made) { "no backup" } else { "" }
+            }
+        }
+        // It is dropped on the window, and Restore said where it is offered.
+        "restore" => {
+            if w.s.sheet != .None || !(w.s.screen == .Unlocked || w.s.screen == .Locked) { "no place for a backup" } else {
+                // An alert of before would lie over it, and so would a page of the help.
+                if !w.s.error.is_empty() { let _ = press(mut w, "OK", 0) }
+                let _ = press(mut w, "Got it", 0)
+                w.send(.Items { msg: .Dropped { paths: ["/tmp/saved.vultibackup"] } })
+                let _ = go(mut w, held)
+                if w.s.screen != .RestoreOffer { "not offered: ${w.s.error}" } else {
+                    let same = w.s.incoming.same
+                    let r = if same && w.s.open.there() { press(mut w, "Restore", 0) } else { press(mut w, "Cancel", 0) }
+                    let _ = go(mut w, held)
+                    if !r.is_empty() { "FAULT a backup is offered, and there is no way on: $r" } else if !w.s.error.is_empty() { "refused: ${w.s.error}" } else if same { "" } else { "another vault's" }
+                }
+            }
+        }
+        "dropped" => { if w.s.screen != .Unlocked || w.s.sheet != .None { "no list" } else { w.send(.Items { msg: .Dropped { paths: [match at(a, 1) { "picture" => "/tmp/picture.png", "long" => "/tmp/long.txt", "pdf" => "/tmp/paper.pdf", "torn" => "/tmp/torn.pdf", _ => "/tmp/notes.txt" }] } }); let _ = go(mut w, held); if w.s.sheet == (app.Sheet.Items { sheet: .File { id: "" } }) { press(mut w, "Save", 0) } else { "" } } }
+        // The file of the page that is open, whole.
+        "view" => { if w.s.sheet != .None || w.s.file_page().is_none() { "no file" } else { w.send(.Items { msg: .OpenFile }); let _ = go(mut w, held); "" } }
         "folder" => {
             if w.s.screen != .Unlocked || w.s.sheet != .None { "no list" } else {
                 w.s.path = []
@@ -462,6 +496,8 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
         "look" => {
             if w.s.screen != .Unlocked || w.s.sheet != .None || w.s.open.contents.entries.is_empty() { "nothing to open" } else {
                 let n = (std.num.parse_u64(at(a, 1)) ?? 0) % w.s.open.contents.entries.len()
+                // The file that came last.
+                if at(a, 1) == "file" { let last: u64 = 0; for i in 0..w.s.open.contents.entries.len() { let e = w.s.open.contents.entries[i]; if e.file is .Some(_) { if !e.deleted && e.updated_at >= last { last = e.updated_at; n = i } } } }
                 w.s.path = []
                 w.send(.Open { id: w.s.open.contents.entries[n].id.clone() })
                 ""
@@ -548,6 +584,8 @@ pub fn Dev.start(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: st
     provide { Bad(d.files, d.t), Hands(d.t) } { s.now = app.device.Now.seconds(); s.load() }
     app.system.seen_help(mut s)
     let _ = app.system.open_front(mut s, d.door)
+    // The pages that the desktop app has and the Mac app has not: Join, Take Photo, Paste.
+    if d.desktop { s.words.os = .Linux }
     d.w = app.walk.Walk.new(move s, "")
     d.up = true
     d.act(["turn"], "", net, dice)
@@ -648,8 +686,8 @@ fn page_name(p: app.Page) -> str {
 fn sheet_name(p: app.Sheet) -> str {
     match p {
         .None => "", .AskLabel { .. } => "asklabel", .Login { id } => if id.is_empty() { "addlogin" } else { "editlogin" }, .Item { kind, id } => "${if id.is_empty() { "add" } else { "edit" }}$kind", .SetupKey => "setupkey", .AskDelete { .. } => "askdelete", .AskVault => "askvault", .AskAnew => "askanew"
-        .Items { sheet } => match sheet { .NewFolder { .. } => "newfolder", .TakePhoto => "takephoto", .Rename { .. } => "renamefolder", .AskFolder { .. } => "askfolder", .AskPasskey { .. } => "askpasskey", .Move { .. } => "move", .File { .. } => "file", .ImportCodes => "importcodes", .AddCode => "addcode", .Gallery { .. } => "gallery", .WifiCode { .. } => "wificode", .Text { .. } => "text" }
-        .Sharing { sheet } => match sheet { .AskRemove { .. } => "askremove", .AskCsv => "askcsv", .AskLeave => "askleave", .CsvSaved => "csvsaved", .Import => "import", .Inbox => "inbox" }
+        .Items { sheet } => match sheet { .NewFolder { .. } => "newfolder", .TakePhoto => "takephoto", .Rename { .. } => "renamefolder", .AskFolder { .. } => "askfolder", .AskPasskey { .. } => "askpasskey", .Move { .. } => "move", .File { .. } => "file", .ImportCodes => "importcodes", .AddCode => "addcode", .Gallery { .. } => "gallery", .WifiCode { .. } => "wificode", .FilePreview => "text" }
+        .Sharing { sheet } => match sheet { .AskRemove { .. } => "askremove", .AskCsv => "askcsv", .AskLeave => "askleave", .AskDropSent { .. } => "askdropsent", .CsvSaved => "csvsaved", .Import => "import", .Inbox => "inbox" }
         .System { sheet } => match sheet { .AgentAccess => "agentaccess", .AgentSite => "agentsite", .BotAsk => "botask", .Steps { .. } => "steps", .AskCosigner { .. } => "askcosigner" }
     }
 }

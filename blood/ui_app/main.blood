@@ -98,6 +98,7 @@ fn App.ticks(s: App) -> bool {
         let .Some(n) = s.found() else { return false }
         return if s.got is .Some(all) { all[n].totp.is_some() } else { false }
     }
+    if app.system.answers_soon(s) { return true }
     if s.sheet is .Login { .. } && s.totp.is_some() { return true }
     if s.page_entry() is .Some(i) { s.open.contents.entries[i].totp.is_some() } else { false }
 }
@@ -235,9 +236,15 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         app.system.shell(s, mut sh)
         app.system.help_window(s, mut sh, Win.Help)
         // Nothing wakes a window in which nothing moves: codes tick once a second, and an open vault
-        // looks now and then whether anybody is there.
-        if s.window && s.frontmost && s.motion_active() { sh.each_frame(.OrbitFrame) }
+        // looks now and then whether anybody is there. The home moves while it can be seen, also with another program in front (decision 92).
+        match s.window_frames() {
+            .None => ()
+            .Each => sh.each_frame(.OrbitFrame)
+            .Steady => sh.every("home", std.time.Duration { ns: STEADY_FRAME.to_i64() }, .OrbitFrame)
+            .Look => sh.every("sight", std.time.Duration { ns: 500000000 }, .Tick)
+        }
         if s.window && s.ticks() { sh.every("second", std.time.Duration { ns: 1000000000 }, .Tick) }
+        if app.system.holds_back(s) { sh.every("told", std.time.Duration { ns: 1000000000 }, .Tick) }
         if s.open.there() { sh.every("idle", std.time.Duration { ns: app.autolock.LOOK.to_i64() * 1000000000 }, .LookIdle) }
         // STAND-IN: the link is looked at, not waited on.
         if bell is .Some(b) { sh.fd(b.fd(), .Rang) }
@@ -261,6 +268,11 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         // First of all: what comes after this rings again.
         if bell is .Some(b) { b.quiet() }
         s.heed()
+        let seen = !app.host.Host.now(.Hidden).yes()
+        // The next turn says again what it waits for.
+        if seen != s.sight { s.sighted(seen); r.invalidate(.Main) }
+        let plain = app.host.Host.now(.ByProcessor).yes()
+        if plain != s.by_processor { s.by_processor = plain; r.invalidate(.Main) }
         if s.look_idle {
             // Where the system cannot say, from the last message a person's doing sent.
             s.check_idle(ui.idle_ms() ?? (s.now - std.num.min(s.touched_at, s.now)) * 1000)
@@ -336,7 +348,7 @@ fn driven(a: [str]) -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.s
                 let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
                 app.by_proxy(mut o)
                 // A walk is asked by its letter, a window's folder has the switch.
-                app.with_iroh(mut o, held, !w.contains("i") || app.host.Host.now(.Flag { key: app.system.IROH_OFF }).yes())
+                if w.contains("i") { app.with_iroh(mut o, held) }
                 o.local = w.contains("l")
                 o.tailcat = w.contains("t")
                 o.relay_only = w.contains("r")

@@ -34,7 +34,6 @@ test "Paste stands over a held field and leaves the field under the finger: it i
 test "what was on the clipboard goes into the secret field that has the focus" {
     let s = App.new(app.words.Words.english())
     s.words.os = .Android
-    s.handset = true
     s.view_root = ui.key("phone").child("root")
     s.has_main = true
     s.screen = .VaultName { create: false }

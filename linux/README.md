@@ -13,9 +13,9 @@ An experiment for test vaults: no cryptographer has read it. What works and what
 Needs clang 23, lld, the headers of Wayland, xcb, xkbcommon, HarfBuzz, FreeType, Fontconfig and D-Bus, `libwgpu_native.so` with its headers in `/usr/local`, and a clone of the Blood fork.
 
 ```sh
-# 1. The compiler, and the std of the TOOLKIT's own commit: an std of another commit is refused.
+# 1. The compiler and its own std.
 export BLOOD_SRC=<clone of vultisig/blood> UI_REV=<the toolkit's commit>
-(cd <a checkout of $UI_REV> && env -u BLOOD_STD_STORE blood build --std-store <std>)
+(cd <a checkout of release/pins' BLOOD_COMPILER, not of $UI_REV: its std is an older one> && env -u BLOOD_STD_STORE blood build --std-store <std>)
 export BLOOD_STD_STORE=<std>
 # 2. The app and its two helpers, for any 64-bit PC since about 2009. About ten minutes.
 sh linux/ui_shell/build.sh <out>
@@ -35,6 +35,12 @@ SYSROOT=<a64>/sys ARCH=arm64 sh linux/pkg/build.sh <out>/vulti-blood <out>/helpe
 ```
 
 Built so on 30 December 2026 with Blood 0.0.25 (`f81cf33e`) and the toolkit `dddb5f9b` (`vulti/review-linux-0.0.25`). `workspace.sh` picks an older toolkit when `UI_REV` is not set.
+
+## What moves
+
+The home moves while it can be seen, as on the other computers. On a PC without a graphics driver, where the processor draws everything (Mesa's lavapipe), its rings set off and then rest, for else they would keep the processor busy for ever; what ends by itself, as the flight to the next page, plays there too. So on Windows. For who asked the desktop for less motion nothing of it moves.
+
+In a minimised window it stands still too, and the app looks twice a second whether it is seen again: X11's `_NET_WM_STATE_HIDDEN` and Wayland's `suspended` say so (`blood_linux_out_of_sight`). Both from the toolkit's branch `vulti/linux-hidden` on; with an older one the home stands still where the processor draws, and a minimised window goes on. A window that others cover on X11 goes on, for X11 does not say it.
 
 ## Where things lie
 

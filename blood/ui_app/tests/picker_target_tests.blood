@@ -44,15 +44,17 @@ test "phone pickers fit their captions and keep adjacent rows and full accessibl
                 }
                 assert named == 1
                 if !os.phone() {
-                    assert hit.h == 24.0 && scene.rect_of(row.child("name")).is_some()
+                    assert if s.narrow() { hit.h >= 24.0 } else { hit.h == 24.0 && scene.rect_of(row.child("name")).is_some() }
                     continue
                 }
                 assert hit == (scene.rect_of(row) ?? ui.Rect.zero()) && hit.w == room
                 let face = pick.child("face")
-                let label = scene.rect_of(face.child("name")) ?? ui.Rect.zero()
-                let value = scene.rect_of(face.child("t")) ?? ui.Rect.zero()
+                // In a narrow row the name stands over the value.
+                let words = if s.narrow() { face.child("both") } else { face }
+                let label = scene.rect_of(words.child("name")) ?? ui.Rect.zero()
+                let value = scene.rect_of(words.child("t")) ?? ui.Rect.zero()
                 let round = scene.rect_of(face.child("round")) ?? ui.Rect.zero()
-                assert label.w > 0.0 && value.w > 0.0 && label.x + label.w <= value.x
+                assert label.w > 0.0 && value.w > 0.0 && (if s.narrow() { label.y >= hit.y && label.y + label.h <= value.y && value.y + value.h <= hit.y + hit.h } else { label.x + label.w <= value.x })
                 assert value.x + value.w <= round.x && round.w == 20.0 && round.x + round.w <= room
                 let .Some(button) = scene.control(id) else { assert false; return }
                 assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(button)

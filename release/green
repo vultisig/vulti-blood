@@ -1,0 +1,13 @@
+666d275e4740c923fb27918fe261bd601ab25e82 2026-12-31T09:36:11Z
+# The last commit of main whose slow gate passed whole (first line: the commit, the time it was said). Moved by the session that lands, when every part below
+# is green on that commit, or on one that differs from it in nothing the part reads. main's head may be newer: that has passed the fast gate alone.
+# Build          26.46 (4424)
+# Fast gate      907 of 907, here and on GitHub
+# Slow gate      all 14 parts of run 52932029219 at 0fa84928c, which differs from the commit in checks/ci, slow.sh, check.sh, the workflows and reports alone:
+#                slow tests 18 of 18; onlooker 0 of 9,067 idle, 0 of 5,534 beside other work; release gate 46 needles, 0 found; walk 520/0; steps 114/0;
+#                pasted, never, files_tell; the iPhone's entry on Linux (no UIKit, no Keychain)
+# The core       in the same run: 348 passed, 0 failed
+# Harnesses      in the same run, the 24 outside the root: 285 passed, 0 failed, 8 ignored (one of the 24, nonce-residue, has no test and only compiles)
+# Windows        the full workflow, x64 and arm64: run 52930053477 at the commit itself
+# NOT in it      a Mac, a phone, Windows Hello, two real devices, a person. No cryptographer and no accessibility reviewer has seen it.
+# Not green      the ninth landing (4426): never.py, a disk that hangs over a Lock. In main from build 4425 on, until the mend lands.

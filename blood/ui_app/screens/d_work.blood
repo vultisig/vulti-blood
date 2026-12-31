@@ -6,6 +6,11 @@ namespace app.system
 /// An ask that waits for the person: its number at the door, what it wants, and what to look up. SECRET, some of it.
 pub struct Held { n: u64, want: app.browser.Want, look: app.browse.Look }
 
+/// An ask whose answer is told when it is there, or at `until`: where a code stands, or whether the vault is still locked.
+pub struct Told { n: u64, want: app.browser.Want, until: u64 }
+/// More are answered at once, as an app without this does.
+const MOST_TOLD: u64 = 32
+
 /// Puts the app's end of the doors into the state. `d` stays the caller's. False: there is no room for it.
 pub fn open_front(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>) -> bool {
     match move std.hot.try_box_new_shared<std.sync.Shared<std.sync.Mutex<app.doors.Table>>>(move d.share()) {
@@ -15,6 +20,8 @@ pub fn open_front(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Ta
 }
 
 pub fn close_front(mut s: app.App) {
+    // Whoever waits to be told is not left waiting: the helper asks again, and hears what holds then.
+    for t in move std.mem.replace(mut s.system.told, []) { let n = t.n; give(s, n, app.browser.reply(fail_with("busy"))) }
     let _ = mac.held.end<std.sync.Shared<std.sync.Mutex<app.doors.Table>>>(s.system.front) { move d => std.sync.Shared.release_mutex_with<app.doors.Table>(move d) { move t => app.doors.drop_table(move t) } }
     s.system.front = 0
 }
@@ -61,7 +68,7 @@ pub fn forget_list(s: app.App, mark: str) needs { app.host.Host } { if s.words.o
 fn told_all(s: app.App) -> bool { s.system.front == 0 || std.hot.with_box<std.sync.Shared<std.sync.Mutex<app.doors.Table>>, bool>(s.system.front) { d => app.doors.none_left(d) } }
 
 /// Whether a helper may ask or waits: the loop looks often then.
-pub fn waits(s: app.App) -> bool { s.system.switches || s.system.turned != s.open.version || (s.system.front != 0 && !s.belled) || ssh_waits(s) || browsers_wait(s) || bots_wait(s) || accounts_wait(s) }
+pub fn waits(s: app.App) -> bool { s.system.switches || s.system.turned != s.open.version || (s.system.front != 0 && !s.belled) || agent_waits(s) || ssh_waits(s) || browsers_wait(s) || bots_wait(s) || accounts_wait(s) || s.system.told.any({ t => told_now(s, t.want, t.until) }) }
 
 /// Each turn: what the helpers asked meanwhile.
 pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } {
@@ -102,6 +109,27 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     if s.saving() { return }
     start_look(mut s)
     s.system.turned = s.open.version
+}
+
+/// An answer is held back: the window looks at the time each second, and no oftener.
+pub fn holds_back(s: app.App) -> bool { !s.system.told.is_empty() }
+/// Whether what was asked has its answer. A change of vaults waits for nobody.
+fn told_now(s: app.App, w: app.browser.Want, until: u64) -> bool {
+    if s.now >= until || leaving(s) { return true }
+    match w {
+        .CodeState { id, .. } => !((app.code_for_browser_now(s, id) ?? app.owner_code_for_browser(s, id) ?? app.browser.Asked.Ended) is .Asking)
+        .Watch { locked, .. } => locked == s.open.there()
+        _ => true
+    }
+}
+/// At the end of each turn: whoever waits hears it in the same one.
+pub fn tell_told(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } {
+    if s.system.told.is_empty() { return }
+    for t in move std.mem.replace(mut s.system.told, []) {
+        if !told_now(s, t.want, t.until) { s.system.told.push(move t); continue }
+        let n = t.n
+        begin(mut s, n, match t.want { .CodeState { id, .. } => .CodeState { id: id.clone() }, _ => .Status }, "")
+    }
 }
 
 fn fail_with(why: str) -> app.browser.Answer { .Failed { why: why.clone() } }
@@ -164,7 +192,7 @@ fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.bro
     // A vault of its own, or logins that somebody shares with it (`hasVault`).
     let has = s.gets() || open
     match w {
-        .Status | .Front { .. } => .Err(.Status { locked: .Some(!open) })
+        .Status | .Watch { .. } | .Front { .. } => .Err(.Status { locked: .Some(!open) })
         .Query { host } => {
             if !has { return .Err(fail_with("No vault")) }
             let h = site(host) ?? { return .Err(.Logins { all: [], now: s.now }) }
@@ -229,7 +257,7 @@ fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.bro
         // `begin` has it.
         .Used { .. } => .Err(.Done)
         .CodeAsk { host, username } => { let id = app.ask_owner_for_browser(mut s, host, username); .Err(if id.is_empty() { fail_with("not a login whose code the owner keeps") } else { .Asked { id } }) }
-        .CodeState { id } => .Err(if app.code_for_browser_now(s, id) is .Some(x) { .State { state: x.clone() } } else if app.owner_code_for_browser(s, id) is .Some(x) { .State { state: x.clone() } } else { fail_with(if s.route.other && !app.device.Disk.kept().is_empty() { app.browser.GONE } else { "unknown ask" }) })
+        .CodeState { id, .. } => .Err(if app.code_for_browser_now(s, id) is .Some(x) { .State { state: x.clone() } } else if app.owner_code_for_browser(s, id) is .Some(x) { .State { state: x.clone() } } else { fail_with(if s.route.other && !app.device.Disk.kept().is_empty() { app.browser.GONE } else { "unknown ask" }) })
         .AgentFill { host } => {
             if s.system.desk == 0 { return .Err(.Fill { fill: .None }) }
             let fill = match move with_desk(mut s, .Page { host: host.clone() }) { .Page(b) => { let x = b; let f = fill_of(x); x.zeroize(); f }, .Reply(b) => { let x = b; x.zeroize(); Option<app.browser.Fill>.None }, .Waits(c) => { c.wipe(); Option<app.browser.Fill>.None }, .Ended => Option<app.browser.Fill>.None }
@@ -266,6 +294,9 @@ pub fn front_of(s: app.App) -> Front needs { app.device.Disk } { if asks_open(s)
 /// The mark of the vault in front; "": it has none here.
 fn own_mark(all: [app.device.Kept]) -> str needs { app.device.Disk } { if all.is_empty() { app.brought.mark() } else { all[0].mark.clone() } }
 
+/// As `Status` tells it: with one vault it names none.
+fn front_mark(s: app.App) -> str needs { app.device.Disk } { if s.route.other { let all = app.device.Disk.kept(); if !all.is_empty() { return all[0].mark.clone() } }; "" }
+
 /// `browserFront`: as a press on the other vault's logo on the locked home.
 fn to_front(mut s: app.App, move all: Vec<app.device.Kept>, mark: str) -> app.browser.Answer needs { app.device.Disk } {
     let open = s.open.there()
@@ -290,6 +321,9 @@ fn begin(mut s: app.App, n: u64, move w: app.browser.Want, mark: str) needs { st
         let all = app.device.Disk.kept()
         if leaving(s) || (if mark.is_empty() { !all.is_empty() } else { mark != own_mark(all) }) { want.wipe(); give(s, n, app.browser.reply(fail_with(if row { app.browser.GONE } else { "busy" }))); return }
     }
+    let wait = match want { .CodeState { wait, .. } => wait, .Watch { front, wait, .. } => if front == front_mark(s) { wait } else { 0 }, _ => 0 }
+    if wait > 0 && s.system.told.len() < MOST_TOLD && !told_now(s, want, s.now + wait) { s.system.told.push(Told { n, want: move want, until: s.now + wait }); return }
+    if want is .Watch { .. } { want = .Status }
     match want {
         .Status => if s.route.other { let all = app.device.Disk.kept(); if !all.is_empty() { give(s, n, app.browser.reply(.Homes { locked: !s.open.there(), all })); return } }
         .Front { mark: to } => { let all = app.device.Disk.kept(); let a = to_front(mut s, move all, to); give(s, n, app.browser.reply(move a)); return }

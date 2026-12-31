@@ -60,7 +60,7 @@ pub fn Three.meet(mut t: Three, host: str, guest: str) {
 }
 
 /// A save on a locked device, at its time.
-fn save(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+pub fn save(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     provide { app.device.Memory(o.f), app.device.Guarded(o.k) } { assert try { let _ = app.inbox.add(login(site, "ada")?, app.device.Keys.public(), o.now)?; true } catch { app.call.Fault { .. } => false } }
     o.w.s.todo.push(.Sharing { work: .Unsynced })
     o.turn(wire)
@@ -81,6 +81,27 @@ fn get(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std.
     t
 }
 fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+
+test "the Inbox of a locked device says that an open one is connected, and no more so once it is gone" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        // The locked one is the guest: an open one's own dial to it is turned away (`sync_none`).
+        let t = Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert t.a.w.s.open.there() && !t.b.w.s.open.there() && steps(t.a) == "kept " && steps(t.b) == "kept "
+        assert t.b.w.press("Inbox") == ""
+        t.pass(2)
+        let x = t.b.seen()
+        if !x.contains("Connected (local)") || x.contains("Not connected.") { std.sys.Stdio.eprintln(x) }
+        assert x.contains("Connected (local)") && !x.contains("Not connected.")
+        // The other one goes: it says so.
+        t.a.w.send(.Lock)
+        t.pass(3)
+        assert steps(t.b) == "" && !t.b.seen().contains("Connected (local)")
+        t.end()
+    } catch { e => why(e) } }
+}
 
 test "an open device and a locked one: its saves join the vault, and Get there finds what is new" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
@@ -128,6 +149,142 @@ test "an open device and a locked one that stay connected: what is saved and cha
     } catch { e => why(e) } }
 }
 
+/// A locked device's hello has five long saves, what it knows to be in the vault, and what it passes on for others: more than one frame, which is all
+/// there is before the host's first word.
+fn laden(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let hashes: Vec<str> = []
+    for i in 0..4096 { hashes.push(app.inbox.hash_of(std.bytes.of_str("save $i"))) }
+    let many: Vec<str> = []
+    for _ in 0..50 { many.push("QUJD".repeat(1000)) }
+    let lists: Vec<app.relay.List> = []
+    for to in ["00000000000000a1", "00000000000000a2"] { lists.push(app.relay.List { to: to.clone(), seen: T0, at: T0, news: 50, changes: many.clone() }) }
+    provide { app.device.Memory(o.f), app.device.Guarded(o.k) } {
+        app.inbox.done(hashes)
+        let _ = app.relay.take_lists(lists, app.device.Keys.public(), o.now)
+        assert "${app.inbox.done_list().len()} ${app.relay.held(app.device.Keys.public()).lists.len()}" == "4096 2"
+        assert try { for i in 0..5 { let e = login("long$i.example", "ada")?; e.notes = "n".repeat(60000); let _ = app.inbox.add(e, app.device.Keys.public(), o.now)? }; true } catch { app.call.Fault { .. } => false }
+    }
+    o.w.s.todo.push(.Sharing { work: .Unsynced })
+    o.turn(wire)
+    assert waiting(o) == 5
+}
+
+test "a locked device's hello that is more than a frame goes in parts, to an open device and to a locked one" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        laden(mut t.b, t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(12)
+        assert steps(t.a) == "kept " && steps(t.b) == "kept " && waiting(t.b) == 0
+        for i in 0..5 { assert there(t.a, "long$i.example") }
+        t.end()
+        let u = Three.new(2, true)?
+        laden(mut u.b, u.wire)
+        u.meet("Mac A", "Phone B")
+        u.pass(20)
+        assert steps(u.a) == "kept " && steps(u.b) == "kept " && waiting(u.a) == 5
+        provide { app.device.Memory(u.a.f), app.device.Guarded(u.a.k) } { assert "${app.inbox.done_list().len()} ${app.relay.held(app.device.Keys.public()).lists.len()}" == "4096 2" }
+        u.end()
+    } catch { e => why(e) } }
+}
+
+test "a member's hello holds as many saves as go into one frame, the oldest first, and one that is alone always goes" {
+    let all: Vec<app.member.Queued> = []
+    for i in 0..99 { all.push(app.member.Queued { name: "save$i", save: std.Vec.filled(1500, 7u8), notes: "{\"a\":\"${"QUJD".repeat(2000)}\"}" }) }
+    let m = app.link.message("share_hello")
+    let sent = app.joined.put_saves(mut m, all)
+    assert sent.len() > 40 && sent.len() < 99 && sent[0] == "save0" && app.link.Channel {}.takes(m.b.len() + 5000)
+    let n = app.link.message("share_hello")
+    assert app.joined.put_saves(mut n, all[0..1]).len() == 1
+    let o = app.link.message("share_hello")
+    assert app.joined.put_saves(mut o, all[0..20]).len() == 20
+}
+
+fn waits(o: app.setup_screens_tests.One) -> Vec<u8> { provide { app.device.Memory(o.f) } { app.device.Disk.read(app.beside.PACKAGE) ?? [] } }
+/// Its notes as long as that, in ASCII: so its package grows by the same.
+fn put_notes(mut o: app.setup_screens_tests.One, host: str, n: u64, at: u64) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } {
+    let all: Vec<vault.entry.Entry> = []
+    for e in o.w.s.open.contents.entries { if e.host == host { all.push(e.clone()) } }
+    assert all.len() == 1
+    all[0].notes = "n".repeat(n)
+    all[0].updated_at = at
+    provide { app.device.Memory(o.f) } { assert try { o.w.s.open.save(all[0], at)?; true } catch { app.call.Fault { .. } => false } }
+    o.w.s.fill()
+}
+
+@timeout(ms: 90000)
+test "a vault that is more than one package holds: the link stays, all but the package goes, and Get there keeps what it had" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let most: u64 = 524288 + seal.OVERHEAD
+        let t = Three.new(2, false)?
+        change(mut t.a, "old.example", T0 + 5)
+        for i in 0..24 { change(mut t.a, "small$i.example", T0 + 10) }
+        for i in 0..9 { change(mut t.a, "big$i.example", T0 + 6); put_notes(mut t.a, "big$i.example", 50000, T0 + 7) }
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert steps(t.a) == "kept " && steps(t.b) == "kept "
+        let n = waits(t.b).len()
+        assert n > 450000 && n < most
+        // One byte under what a package holds, and all of it.
+        let pad = 50000 + (most - n)
+        for (less, at) in [(1u64, T0 + 20), (0, T0 + 30)] {
+            put_notes(mut t.a, "big0.example", pad - less, at)
+            t.pass(4)
+            assert waits(t.b).len() == most - less && steps(t.a) == "kept " && steps(t.b) == "kept "
+        }
+        // To a device that has not said that it reads pieces, as a released one: with thirty changes and eight lists beside it, it is more
+        // than a frame, and goes by itself.
+        let full = waits(t.b)
+        let third = provide { app.device.Guarded(t.c.k) } { app.device.Keys.public() }
+        for r in mut t.a.w.s.sharing.auto.runs { r.ch.pieces = false; let ask = app.relay.Ask { key: third.clone(), seen: T0 }; r.asks = [ask.clone(), ask.clone(), ask.clone(), ask.clone(), ask.clone(), ask.clone(), ask.clone(), ask] }
+        put_notes(mut t.a, "big0.example", pad, T0 + 35)
+        t.pass(4)
+        assert waits(t.b).len() == most && waits(t.b) != full && steps(t.a) == "kept " && steps(t.b) == "kept "
+        assert provide { app.device.Memory(t.b.f), app.device.Guarded(t.b.k) } { app.relay.held(app.device.Keys.public()).lists.len() } == 1
+        // One byte over: none goes, and the one that waits stays.
+        let last = waits(t.b)
+        put_notes(mut t.a, "big0.example", pad + 1, T0 + 40)
+        save(mut t.b, "fir.example", t.wire)
+        t.pass(12)
+        assert steps(t.a) == "kept " && steps(t.b) == "kept " && waits(t.b) == last
+        assert there(t.a, "fir.example") && waiting(t.b) == 0
+        let had = news(t.b)
+        change(mut t.a, "elm.example", T0 + 50)
+        t.pass(4)
+        assert news(t.b) == had + 1 && waits(t.b) == last
+        // Nothing new: nothing is said, tried or written.
+        let quiet: fn(Three) -> str = { t => "${t.a.w.s.sharing.auto.last_seq} ${t.b.w.s.sharing.auto.synced_at}" }
+        let q = quiet(t).clone()
+        t.pass(20)
+        // Read again, with nothing in it that the other one would be told.
+        t.a.w.s.open.version += 1
+        t.pass(20)
+        assert quiet(t) == q && steps(t.a) == "kept " && steps(t.b) == "kept "
+        // A new session begins the same way.
+        t.a.w.send(.Lock)
+        t.rounds(3)
+        assert steps(t.a) == "" && app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.rounds(3)
+        provide { app.link.Wire(t.wire, "Mac A") } { t.a.w.s.hang_up("bye") }
+        t.rounds(2)
+        app.adding_tests.lock(mut t.b, t.wire)
+        change(mut t.a, "ash.example", T0 + 70)
+        save(mut t.b, "oak.example", t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert steps(t.a) == "kept " && steps(t.b) == "kept " && waits(t.b).is_empty()
+        assert there(t.a, "oak.example") && waiting(t.b) == 0
+        assert get(mut t.b, "elm.example", t.wire) == "x Test-1!amber" && get(mut t.b, "old.example", t.wire) == "x Test-1!amber" && get(mut t.b, "ash.example", t.wire) == "none"
+        // It fits again: a package goes by itself.
+        put_notes(mut t.a, "big0.example", 10, T0 + 80)
+        t.pass(9)
+        assert !waits(t.b).is_empty() && get(mut t.b, "ash.example", t.wire) == "x Test-1!amber"
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "a package that waits for Get goes with an unlock: Get after it finds what the vault has, and not what it had" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(2, false)?
@@ -152,6 +309,36 @@ test "a package that waits for Get goes with an unlock: Get after it finds what 
         t.rounds(3)
         app.adding_tests.lock(mut t.b, t.wire)
         assert get(mut t.b, "elm.example", t.wire) == "x Test-2!newer"
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a locked device brings its own save and a member's for the same site and user: the vault's own is read first, and is not shared by the other" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        // Two saves are made there; the copies of them, with another password, are a member's that it carries.
+        let put: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.b.f), app.device.Guarded(t.b.k) } {
+            let copies: Vec<app.inbox.Carried> = []
+            for site in ["oak.example", "fir.example"] {
+                let _ = app.inbox.add(app.core_tests.login(site, "ada", "Test-1!a member's", "", T0)?, app.device.Keys.public(), t.b.now)?
+                let c = app.inbox.carried()[0].clone()
+                app.inbox.drop([c.name.clone()])
+                c.member = "a1a1"
+                c.id = ""
+                copies.push(c)
+            }
+            for c in copies { assert app.inbox.keep_copy(c, "Eve's phone", app.device.Keys.public(), [], t.b.now) == .Kept }
+            let _ = app.inbox.add(login("oak.example", "ada")?, app.device.Keys.public(), t.b.now)?
+        } }
+        assert put is .Ok(_) && waiting(t.b) == 3
+        t.meet("Mac A", "Phone B")
+        t.pass(12)
+        assert waiting(t.b) == 0 && there(t.a, "oak.example") && there(t.a, "fir.example")
+        // Nobody can say whose the carried ones are: a new one is for all members, and only that.
+        let ids: Vec<str> = []
+        for e in t.a.w.s.open.contents.entries { if e.host == "fir.example" { ids.push(e.id.clone()) }; if e.host == "oak.example" { assert e.password == SECRET } }
+        assert ids.len() == 1 && app.shares.state(t.a.w.s.open).ids == ids
         t.end()
     } catch { e => why(e) } }
 }
@@ -190,6 +377,25 @@ test "two locked devices carry each other's saves and records; the one that unlo
     } catch { e => why(e) } }
 }
 
+test "a person waits for a code: the device with the higher number does not hold back, whichever side it is" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for who in ["nobody", "the host", "the guest"] {
+            let t = Three.new(2, true)?
+            let half = app.pieces_tests.code(1, "AAAA")
+            let ask = app.pieces.Who { me: 1, others: [2] }
+            if who == "the host" { assert t.a.w.s.items.split.post("id-1", "elm.example", "ada", half, t.a.now, true, false, [], ask, t.a.now) }
+            if who == "the guest" { assert t.b.w.s.items.split.post("id-1", "elm.example", "ada", app.pieces_tests.code(2, "AAAA"), t.b.now, true, false, [], app.pieces.Who { me: 2, others: [1] }, t.b.now) }
+            t.meet("Mac A", "Phone B")
+            // No second passes.
+            t.rounds(8)
+            assert steps(t.b) == (if who == "nobody" { "on the way " } else { "kept " })
+            t.pass(4)
+            assert steps(t.b) == "kept "
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
 test "two open devices are linked, once, by whoever comes first, and a change reaches the other" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(2, false)?
@@ -203,6 +409,386 @@ test "two open devices are linked, once, by whoever comes first, and a change re
         t.meet("Mac A", "Phone B")
         t.pass(9)
         assert t.a.w.s.sharing.links.is_empty() && t.b.w.s.sharing.links.is_empty() && steps(t.b) == "" && t.a.w.s.flow.on()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "a link that ended on one side without a word: the other lets it go for the new one, but not one that something comes by" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for wait in [1u64, 7] {
+            let t = Three.new(2, false)?
+            t.meet("Phone B", "Mac A")
+            t.pass(6)
+            assert t.a.w.s.linked_to(2) && t.b.w.s.linked_to(1)
+            // The last word came by it just now; then the cable is pulled.
+            change(mut t.a, "elm.example", T0 + 10)
+            t.pass(1)
+            let was = t.b.w.s.flow.ch.sid.clone()
+            t.a.w.s.flow.end()
+            t.pass(wait)
+            t.meet("Phone B", "Mac A")
+            t.rounds(8)
+            assert t.b.w.s.linked_to(1) && t.b.w.s.sharing.links.is_empty()
+            assert (t.b.w.s.flow.ch.sid != was) == (wait == 7)
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
+/// What it knows the other to have is what both have now.
+fn knows_all(o: app.setup_screens_tests.One) -> bool {
+    let .Some(h) = o.w.s.flow.has else { return false }
+    let (a, b) = (app.auto.ids_of(h), app.auto.ids_of(app.summary_of(o.w.s.open.stored.log) catch { app.call.Fault { .. } => return false }))
+    a.records.len() == b.records.len() && a.retired.len() == b.retired.len() && b.records.all({ r => a.records.contains(r) }) && b.retired.all({ r => a.retired.contains(r) })
+}
+
+test "a change goes over an open link at once, and the other side need not ask for it: both ways, and nothing of it comes back" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        t.meet("Phone B", "Mac A")
+        t.pass(6)
+        assert t.a.w.s.linked_to(2) && t.b.w.s.linked_to(1) && knows_all(t.a) && knows_all(t.b)
+        // Long at rest.
+        t.pass(10)
+        let (began_a, began_b) = (t.a.w.s.flow.ch.sent, t.b.w.s.flow.ch.sent)
+        change(mut t.a, "elm.example", T0 + 10)
+        t.a.turn(t.wire)
+        // From here on A stands still: what B asked would have no answer.
+        t.b.turn(t.wire)
+        t.b.turn(t.wire)
+        assert there(t.b, "elm.example") && knows_all(t.b)
+        t.pass(3)
+        assert knows_all(t.a)
+        // The record and a fingerprint, and a fingerprint back: no sketch, whose answer would be the whole of it a second time.
+        let (one, two) = (t.a.w.s.flow.ch.sent - began_a, t.b.w.s.flow.ch.sent - began_b)
+        if one != 2 || two != 1 { std.sys.Stdio.eprintln("sent for one save: $one, back: $two"); assert false }
+        change(mut t.b, "oak.example", T0 + 20)
+        t.b.turn(t.wire)
+        t.a.turn(t.wire)
+        t.a.turn(t.wire)
+        assert there(t.a, "oak.example") && knows_all(t.a)
+        t.pass(3)
+        let (x, y) = (t.a.w.s.flow.ch.sent, t.b.w.s.flow.ch.sent)
+        t.rounds(6)
+        assert (t.a.w.s.flow.ch.sent, t.b.w.s.flow.ch.sent) == (x, y) && knows_all(t.a) && knows_all(t.b)
+        // One that is no longer in the vault's list is sent no record unasked, though its link still stands.
+        t.a.w.s.open.stored.roster.retain { r => r.0 != 2 }
+        change(mut t.a, "yew.example", T0 + 30)
+        t.a.turn(t.wire)
+        t.b.turn(t.wire)
+        t.b.turn(t.wire)
+        assert !there(t.b, "yew.example") && t.a.w.s.flow.has.is_none()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+fn delete_there(mut o: app.setup_screens_tests.One, site: str) { let id = ""; for e in o.w.s.open.contents.entries { if e.host == site { id = e.id.clone() } }; o.w.s.todo.push(.Delete { id }) }
+/// How many changes this one would send now, by what it believes the other has.
+fn goes_next(o: app.setup_screens_tests.One) -> u64 {
+    try { let n: u64 = 0; for p in app.parts_for(o.w.s.open.stored.log, o.w.s.flow.has.clone() ?? [])? { n += app.fetching.changes(p)? }; n } catch { app.call.Fault { .. } => 999 }
+}
+fn said(t: Three) -> (u64, u64) { (t.a.w.s.flow.ch.sent, t.b.w.s.flow.ch.sent) }
+
+test "a deletion by the other side while it is known what that side has: taken once, not sent back with the next change, and nobody answers for ever" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        t.meet("Phone B", "Mac A")
+        t.pass(6)
+        for i in 0..3u64 { change(mut t.a, "elm$i.example", T0 + 10 + i); t.pass(3) }
+        assert there(t.b, "elm0.example") && there(t.b, "elm2.example") && t.a.w.s.flow.has.is_some()
+        // At rest each says by a ping every 20 s that it is there, and no more.
+        let quiet = said(t)
+        for _ in 0..12 { t.pass(5) }
+        let at0 = said(t)
+        let pings = (at0.0 - quiet.0, at0.1 - quiet.1)
+        delete_there(mut t.b, "elm1.example")
+        t.pass(5)
+        let at1 = said(t)
+        assert !there(t.b, "elm1.example")
+        assert !there(t.a, "elm1.example")
+        assert t.a.w.s.flow.has.is_some() && t.b.w.s.flow.has.is_some()
+        // The next change here: this record alone, by what the other is believed to have.
+        change(mut t.a, "oak.example", T0 + 40)
+        let n = goes_next(t.a)
+        t.pass(5)
+        let at2 = said(t)
+        assert there(t.b, "oak.example")
+        // A minute with nobody doing anything.
+        for _ in 0..12 { t.pass(5) }
+        let at3 = said(t)
+        // And the other way round, at the same moment as a change there.
+        delete_there(mut t.a, "elm2.example")
+        change(mut t.b, "yew.example", T0 + 120)
+        t.pass(8)
+        let at4 = said(t)
+        assert !there(t.a, "elm2.example") && !there(t.b, "elm2.example") && there(t.a, "yew.example")
+        for _ in 0..12 { t.pass(5) }
+        let at5 = said(t)
+        // The deletion and a fingerprint; then each has a change of its own to tell, once.
+        assert n == 1 && at1.0 - at0.0 <= 5 && at1.1 - at0.1 <= 6
+        assert pings.0 <= 3 && pings.1 <= 3 && (at3.0 - at2.0, at3.1 - at2.1) == pings && (at5.0 - at4.0, at5.1 - at4.1) == pings
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "it is wrong of what the other side has, which has less: the two fingerprints differ, and a sketch finds the record" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        t.meet("Phone B", "Mac A")
+        t.pass(6)
+        change(mut t.a, "elm.example", T0 + 10)
+        // It believes that this one is there already.
+        t.a.w.s.flow.has = try { .Some(app.summary_of(t.a.w.s.open.stored.log)?) } catch { app.call.Fault { .. } => .None }
+        // It sends nothing of itself.
+        t.a.turn(t.wire)
+        t.b.turn(t.wire)
+        t.b.turn(t.wire)
+        assert !there(t.b, "elm.example")
+        t.pass(5)
+        assert there(t.b, "elm.example") && knows_all(t.a) && knows_all(t.b) && t.a.w.s.linked_to(2)
+        t.end()
+    } catch { e => why(e) } }
+}
+
+// Two linked devices compare their logs by a sketch, which hides one new record in 4096, and a second one finds it up to 2 s later. Locked before that, a device
+// has no link any more: the next session tells its log record by record, and there nothing hides.
+test "saved and locked at once, before the other device has the change: it comes with the next session, which tells the whole log and no sketch" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        t.meet("Phone B", "Mac A")
+        t.pass(5)
+        assert t.a.w.s.linked_to(2) && t.b.w.s.linked_to(1)
+        change(mut t.a, "elm.example", t.a.now)
+        app.adding_tests.lock(mut t.a, t.wire)
+        // Whatever the link still said of it is lost, as with a sketch that hid it.
+        t.b.w.s.flow.end()
+        t.b.turn(t.wire)
+        assert !there(t.b, "elm.example")
+        t.meet("Phone B", "Mac A")
+        let whole = false
+        for _ in 0..8u64 { t.pass(1); if t.b.w.s.sharing.auto.runs.any({ r => r.heard_summary }) { whole = true } }
+        assert there(t.b, "elm.example") && whole
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// The key signs nothing, as a real one may while the screen is locked, or signs again.
+fn mute(k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, on: bool) { std.sync.Shared.with_mutex<app.device.Soft, ()>(k, |mut s: app.device.Soft| { s.mute = on }) }
+
+/// What a guest and then a host say that cannot sign, "" for an answer.
+fn unsigned(a: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, b: std.sync.Shared<std.sync.Mutex<app.device.Soft>>) -> (str, str) needs { key_shares.Vc } fails { app.call.Fault } {
+    let any = app.pair.allowed(.None)
+    let (half, qr) = provide { app.device.Guarded(a) } { app.pair.initiator(app.auto.SYNC)? }
+    mute(b, true)
+    let guest = provide { app.device.Guarded(b) } { try { let (h, _) = app.pair.responder(qr, any)?; app.call.end(h); "" } catch { app.call.Fault { why, .. } => why.clone() } }
+    mute(b, false)
+    let (h, response) = provide { app.device.Guarded(b) } { app.pair.responder(qr, any)? }
+    app.call.end(h)
+    mute(a, true)
+    let host = provide { app.device.Guarded(a) } { try { let (h, _) = app.pair.answered(half, response, any)?; app.call.end(h); "" } catch { app.call.Fault { why, .. } => why.clone() } }
+    mute(a, false)
+    app.call.end(half)
+    (guest, host)
+}
+
+test "a device whose key does not sign gives no answer without its end, which the other could only call malformed: guest and host" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, true)?
+        let (guest, host) = unsigned(t.a.k, t.b.k) catch { e => (e.why.clone(), "") }
+        t.end()
+        assert guest == "This device's key did not sign"
+        assert host == "This device's key did not sign"
+    } catch { e => why(e) } }
+}
+
+/// Whom the Mac's road was told to dial in the last round, and whether somebody waits.
+fn hurried(t: Three) -> bool { let f = frame(t, "auto.Mac A"); f.contains(" now") && f.contains("tcPHONE") }
+
+test "an ask while the phone is away: its silent session counts no more, each round says that somebody waits, and once it is back it has the ask at once" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        // Both locked, and both open.
+        for locked in [true, false] {
+            let t = Three.new(2, locked)?
+            at(t, "Phone B", "tcPHONE")
+            at(t, "Mac A", "tcMAC")
+            t.meet("Phone B", "Mac A")
+            t.pass(8)
+            assert t.a.w.s.linked_to(2) != locked && (steps(t.a) == "kept ") == locked
+            t.pass(1)
+            assert !hurried(t) && !frame(t, "auto.Mac A").contains("tcPHONE")
+            // The phone takes no turn from here on. The Mac asks.
+            assert t.a.w.s.items.split.post("id-1", "elm.example", "ada", app.pieces_tests.code(1, "AAAA"), t.a.now, true, false, [], app.pieces.Who { me: 1, others: [2] }, t.a.now)
+            t.a.turn(t.wire)
+            let early = frame(t, "auto.Mac A").contains("tcPHONE")
+            t.a.now += 2
+            t.a.turn(t.wire)
+            t.a.turn(t.wire)
+            let rounds = 0u64
+            for _ in 0..28u64 { t.a.now += 1; t.a.turn(t.wire); if hurried(t) { rounds += 1 } }
+            assert !early && rounds == 28
+            // It is back, and the road has got through.
+            t.b.now = t.a.now
+            t.meet("Phone B", "Mac A")
+            t.pass(5)
+            assert t.b.w.s.items.split.seen.len() == 1
+            assert t.a.w.s.linked_to(2) != locked && t.b.w.s.linked_to(1) != locked && (steps(t.a) == "kept ") == locked && t.a.w.s.sharing.links.is_empty()
+            // It has the ask, and has not answered: nobody dials for it.
+            t.pass(3)
+            assert !frame(t, "auto.Mac A").contains(" now")
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
+test "an answer given here owes nothing: the session that the ask came by stands, and nobody dials beside it; one that has missed its ping as well does not" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for quiet in [0u64, 15, 30] {
+            let t = Three.new(2, true)?
+            at(t, "Phone B", "tcPHONE")
+            at(t, "Mac A", "tcMAC")
+            t.meet("Phone B", "Mac A")
+            t.pass(8)
+            assert steps(t.a) == "kept "
+            // The other one is silent for so long before the answer.
+            for _ in 0..quiet { t.a.now += 1; t.a.turn(t.wire) }
+            t.a.w.s.items.split.answered("id-1", app.pieces.whole(app.link.message("code_piece_code")), t.a.now)
+            let dialled = 0u64
+            for _ in 0..12u64 { t.a.now += 1; t.a.turn(t.wire); if frame(t, "auto.Mac A").contains("tcPHONE") { dialled += 1 } }
+            if (dialled == 0) != (quiet < 25) { std.sys.Stdio.eprintln("after $quiet s: dialled in $dialled rounds"); assert false }
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
+test "a code asked for while this device still waits for the other to connect by itself: it goes on at once, and the ask with it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, true)?
+        // B has the higher number: it dials, and gives A three seconds to do so.
+        t.meet("Mac A", "Phone B")
+        t.rounds(4)
+        assert t.b.w.s.sharing.auto.runs.any({ r => r.step == .Yield }) && t.a.w.s.items.split.seen.is_empty()
+        assert t.b.w.s.items.split.post("id-1", "elm.example", "ada", app.pieces_tests.code(1, "AAAA"), t.b.now, true, false, [], app.pieces.Who { me: 2, others: [1] }, t.b.now)
+        // No clock moves.
+        t.rounds(5)
+        assert t.a.w.s.items.split.seen.len() == 1 && !kept_ones(t.b).is_empty()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// Device `d` has shown the code of that ask.
+fn acks(mut t: Three, id: str, d: u8) { let m = app.link.In {}; m.set("t", std.bytes.of_str("\"code_piece_ack\"")); m.set("id", std.bytes.of_str("\"$id\"")); m.set_num("device", d.to_u64()); t.a.w.s.items.split.acked(m) }
+
+/// The sessions that stay, by their ids.
+fn kept_ones(o: app.setup_screens_tests.One) -> str { let t = ""; for r in o.w.s.sharing.auto.runs { if r.step == .Kept { t.push("${r.ch.sid} ") } }; t }
+
+test "both ask, both doubt their old session and dial each other at once: they agree on one that stands, and neither throws it out again" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, true)?
+        t.meet("Phone B", "Mac A")
+        t.pass(8)
+        let old = kept_ones(t.a)
+        assert old != "" && kept_ones(t.b) == old
+        assert t.a.w.s.items.split.post("id-1", "elm.example", "ada", app.pieces_tests.code(1, "AAAA"), t.a.now, true, false, [], app.pieces.Who { me: 1, others: [2] }, t.a.now)
+        assert t.b.w.s.items.split.post("id-2", "fir.example", "ada", app.pieces_tests.code(2, "BBBB"), t.b.now, true, false, [], app.pieces.Who { me: 2, others: [1] }, t.b.now)
+        // Nothing comes by it for either.
+        t.a.now += 3
+        t.a.turn(t.wire)
+        t.b.now += 3
+        // An offer alone takes nobody's place.
+        t.meet("Phone B", "Mac A")
+        t.a.turn(t.wire)
+        t.b.turn(t.wire)
+        let early = kept_ones(t.a).contains(old)
+        t.met += 1
+        for x in [("Mac A", "host"), ("Phone B", "guest")] { std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("met.${x.0}", std.bytes.of_str("conn${t.met} ${x.1}\n"))) }
+        t.rounds(12)
+        t.pass(6)
+        let (a, b) = (kept_ones(t.a), kept_ones(t.b))
+        t.pass(15)
+        let one = kept_ones(t.a)
+        assert early
+        assert a == b && a != ""
+        assert one == a && kept_ones(t.b) == a
+        assert t.a.w.s.items.split.seen.len() == 1 && t.b.w.s.items.split.seen.len() == 1
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "three devices, and one of them answers: nobody waits any more, though the third never hears of it and the one that answered goes away" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(3, true)?
+        at(t, "Phone B", "tcPHONE")
+        at(t, "Phone C", "tcTHIRD")
+        t.meet("Phone B", "Phone C")
+        t.pass(6)
+        t.meet("Phone B", "Mac A")
+        t.pass(8)
+        assert steps(t.a) == "kept "
+        assert t.a.w.s.items.split.post("id-1", "elm.example", "ada", app.pieces_tests.code(1, "AAAA"), t.a.now, false, false, [], app.pieces.Who { me: 1, others: [2, 3] }, t.a.now)
+        t.pass(3)
+        // Phone B has it. It shows the code, and is gone.
+        assert t.b.w.s.items.split.seen.len() == 1 && !frame(t, "auto.Mac A").contains(" now")
+        acks(mut t, "id-1", 2)
+        assert t.a.w.s.items.split.sent.len() == 1 && t.a.w.s.items.split.has_waiting(t.a.now)
+        provide { app.link.Wire(t.wire, "Mac A") } { app.auto.end_all(mut t.a.w.s) }
+        let seen = false
+        for _ in 0..20u64 { t.a.now += 1; t.a.turn(t.wire); let f = frame(t, "auto.Mac A"); assert !f.contains(" now"); if f.contains("tcTHIRD") && f.contains("tcPHONE") { seen = true } }
+        // Both are dialled, at the road's own pace.
+        assert seen
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "that somebody waits is said until the ask is answered, declined or over, and never without one" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, true)?
+        at(t, "Phone B", "tcPHONE")
+        t.meet("Phone B", "Mac A")
+        t.pass(8)
+        provide { app.link.Wire(t.wire, "Phone B") } { app.auto.end_all(mut t.b.w.s) }
+        provide { app.link.Wire(t.wire, "Mac A") } { app.auto.end_all(mut t.a.w.s) }
+        t.a.now += 1
+        t.a.turn(t.wire)
+        // Dialled, at the road's own pace.
+        assert frame(t, "auto.Mac A").contains("tcPHONE") && !hurried(t)
+        for end in ["acked", "over"] {
+            assert t.a.w.s.items.split.post("id-$end", "elm.example", "ada", app.pieces_tests.code(1, "AAAA"), t.a.now, false, false, [], app.pieces.Who { me: 1, others: [2] }, t.a.now)
+            for _ in 0..4u64 { t.a.now += 1; t.a.turn(t.wire); assert hurried(t) }
+            if end == "acked" { acks(mut t, "id-acked", 2) } else { t.a.now += 120 }
+            t.a.turn(t.wire)
+            t.a.now += 1
+            t.a.turn(t.wire)
+            assert frame(t, "auto.Mac A").contains("tcPHONE") && !hurried(t)
+        }
+        // The other way: what the person said to an ask, a No here, waits to be told for a minute.
+        t.a.w.s.items.split.deny("id-9", t.a.now)
+        for _ in 0..4u64 { t.a.now += 1; t.a.turn(t.wire); assert hurried(t) }
+        t.a.now += 60
+        t.a.turn(t.wire)
+        t.a.now += 1
+        t.a.turn(t.wire)
+        assert !hurried(t)
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "an offer while this device cannot read who its vault's devices are: it is tried again soon, and not refused for good" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, true)?
+        let kept = read(t.a, app.beside.ROSTER)
+        assert kept.len() > 0
+        t.meet("Phone B", "Mac A")
+        // The connection is taken, and only then the file cannot be read.
+        t.a.turn(t.wire)
+        put(t.a, app.beside.ROSTER, std.bytes.of_str("{"))
+        t.b.turn(t.wire)
+        t.a.turn(t.wire)
+        assert steps(t.a) == "" && frame(t, "done.conn1.Mac A") == "5"
+        put(t.a, app.beside.ROSTER, kept)
+        t.meet("Phone B", "Mac A")
+        t.pass(8)
+        assert steps(t.a) == "kept "
         t.end()
     } catch { e => why(e) } }
 }
@@ -536,7 +1122,7 @@ test "the other device locks while this one is still opening: it opens all the s
         std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("over.$sid", []))
         for _ in 0..3 { t.b.turn(t.wire) }
         assert t.b.kind() == "unlocked" && t.b.w.s.open.there() && t.b.w.s.error.is_empty() && !t.b.w.s.flow.on() && !t.b.w.s.linked_to(1)
-        assert t.b.seen().contains("Not linked") && !t.b.seen().contains("Connection lost")
+        assert t.b.seen().contains("AXButton Show code") && !t.b.seen().contains("Connection lost")
         t.end()
     } catch { e => why(e) } }
 }
@@ -565,4 +1151,29 @@ test "Got it follows paired devices and merges offline topics without syncing Ca
         }
         t.end()
     } catch { e => why(e) } }
+}
+
+test "a script's expect waits its whole time on an open device that others may come to, and not once the words are there" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        t.pass(3)
+        // Nothing of its own is on the way, and the other device may still come by itself.
+        assert t.a.w.s.sharing.auto.on && !t.a.w.s.waits()
+        let (never, there) = (expect(mut t.a, "No such words", "0.4", t.wire), expect(mut t.a, "Inbox", "30", t.wire))
+        assert !never.0 && never.1 >= 400000000
+        assert there.0 && there.1 < 10000000000
+        t.end()
+    } catch { e => why(e) } }
+}
+/// One `expect` of a script on a device, and how many ns it took.
+fn expect(mut o: app.setup_screens_tests.One, words: str, seconds: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> (bool, i64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.sys.Clock, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    provide { app.filer.Clerk(o.f), app.Inline(waiting), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } {
+        let from = std.sys.Clock.wall().ns
+        let (ok, _) = o.w.line("expect\t$words\t$seconds")
+        (ok, std.sys.Clock.wall().ns - from)
+    }
 }

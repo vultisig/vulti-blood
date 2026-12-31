@@ -29,7 +29,9 @@ fn draw_file_form(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
 fn draw_file(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, f: vault.entry.FileRef, c: app.look.Ink) {
     let here = s.items.here == f.blob
     let trailing = if s.words.os.phone() { edit_width(s, mut v) } else { 0.0 }
-    over(s, mut v, f.label, c, { mut v => bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .Items { msg: .EditFile }) }, trailing) { mut v =>
+    let live = s.file_live()
+    let sign = edit_sign(s, mut v)
+    over(s, mut v, f.label, c, { mut v => bar_button(s, mut v, "edit", s.t("Edit"), sign, if live { c.primary } else { c.dim }, c, .Items { msg: .EditFile }, false, live, false, std.num.max(s.detail_touch(), 36.0)) }, trailing) { mut v =>
         app.look.section(mut v, "head", "", c) { mut v =>
             if here { file_peek(s, mut v, f, c) }
             v.row("label", ui.Box { min_h: PLAIN_ROW, align: .Center }) { mut v => v.text_box("t", f.label, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_BOLD), color: .Some(c.word) })) }
@@ -50,19 +52,27 @@ fn draw_file(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, f: vault.entry.F
         }
         app.look.section(mut v, "do", "", c) { mut v =>
             if !s.words.os.desktop() {
-                file_link_action(s, mut v, "open", "Open", here && !s.items.busy, c, .Items { msg: .OpenFile })
+                file_link_action(s, mut v, "open", "Open", here && live && !s.items.busy, c, .Items { msg: .OpenFile })
                 row_rule(mut v, "x", c)
             }
-            file_link_action(s, mut v, "export", "Export", here && !s.items.busy, c, .Items { msg: .Export })
+            file_link_action(s, mut v, "export", "Export", here && live && !s.items.busy, c, .Items { msg: .Export })
             if s.items.no_preview || (here && s.words.os.desktop() && (app.b.peek_of(f.name, f.mime) == .None || s.items.pictures.none.contains(picture_key(.Peek, f.blob)))) { file_warning(mut v, s.words.os.phone(), s.t("No preview. Use Export"), c) }
         }
         delete_row(s, mut v, c)
     }
 }
 
+// What is done to a file waits for a chooser or a save that is still going on. Looked at when the press arrives, not only when it is drawn.
+fn App.file_live(s: App) -> bool { !s.words.os.phone() || (s.sheet == .None && phone_folder_ready(s)) }
+
+/// A file, a photo from the library or one from the camera may come to the Files folder that is shown.
+fn App.imports(s: App) -> bool {
+    !s.words.os.phone() || !s.open.there() || !s.items.files || (s.file_live() && s.items.raw.is_empty() && s.items.plain.is_empty())
+}
+
 fn file_link_action(s: App, mut v: ui.View<Msg>, key: str, en: str, on: bool, c: app.look.Ink, move msg: Msg) {
-    if s.words.os == .Ios {
-        phone_plain_action(mut v, key, "b", s.t(en), std.num.max(PLAIN_ROW, 44.0), on, c.primary, move msg)
+    if s.words.os.phone() {
+        phone_plain_action(mut v, key, "b", s.t(en), std.num.max(PLAIN_ROW, s.detail_touch()), on, c.primary, move msg, false, s.preview_body_pt)
     } else {
         v.row(key, ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v =>
             say_button(s, mut v, "b", en, .Link, on, c, move msg)
@@ -117,65 +127,26 @@ fn preview_hint(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let hint = if s.words.os.phone() {
         let inset: f32 = if s.words.os == .Ios { 40.0 } else { 20.0 }
         let room = std.num.max(1.0, s.column() - inset)
-        app.look.fit(mut v, s.t("Open"), app.look.font(10.0, ui.FACE_REGULAR), room)
+        app.look.fit(mut v, s.t("Open"), app.look.font(app.look.SMALL, ui.FACE_REGULAR), room)
     } else { s.t("Click to open") }
-    app.look.say(mut v, "hint", hint, 10.0, ui.FACE_REGULAR, c.dim)
-}
-
-fn App.file_image(s: App, f: vault.entry.FileRef) -> Option<Shown> {
-    if !s.words.os.desktop() || s.items.here != f.blob || !(app.b.peek_of(f.name, f.mime) is .Image | .Pdf) { return .None }
-    let p = s.picture(.Peek, f.blob)?
-    if p.id.is_none() || p.w <= 0.0 || p.h <= 0.0 { return .None }
-    .Some(p)
-}
-
-// Recheck both the page and the exact upload when the action arrives
-// and while it is displayed. Never request another copy or open a file.
-fn App.displayed_file(s: App, id: str, image: ui.ImageId, key: str) -> Option<Shown> {
-    if !s.words.os.desktop() || !s.window || s.screen != .Unlocked || !s.open.there() ||
-        s.menu != 0 || s.big || s.items.rows.menu.is_some() || s.items.eye.sheet().is_some() ||
-        s.items.looking || s.items.busy || s.in_flow() || s.asked_over() || !s.no_panel() { return .None }
-    let i = s.file_page()?
-    let e = s.open.contents.entries[i]
-    if e.id != id || e.item.is_some() { return .None }
-    let .Some(f) = e.file else { return .None }
-    let shown = s.file_image(f)?
-    if shown.id == image && shown.key == key { .Some(shown) } else { .None }
-}
-
-fn enlarge_file(mut s: App, id: str, image: ui.ImageId, key: str) {
-    if s.sheet != .None || s.displayed_file(id, image, key).is_none() { return }
-    s.sheet = .Items { sheet: .Gallery { id: id.clone(), at: 0, file: .Some((image, key.clone())) } }
+    app.look.say(mut v, "hint", hint, app.look.SMALL, ui.FACE_REGULAR, c.dim)
 }
 
 @inline
 fn peek_box(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, tall: f32, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
-    // Linux and Windows can enlarge the image already in the window, and open a text whole.
-    // A reader still hears the title, never the file contents.
-    let image = s.file_image(f)
-    let opens = !s.words.os.desktop() || image.is_some() || app.b.peek_of(f.name, f.mime) == .Text
+    // A reader hears the title, never what is in the file.
     let title = s.words.with("Preview of {0}", [if f.label.is_empty() { f.name.clone() } else { f.label.clone() }])
     // A panoramic image may be only a few points high. Keep its size
     // while giving the whole preview the usual phone action height.
-    let height = if opens { std.num.max(s.detail_touch(), tall + 6.0 + 14.0) } else { tall }
-    v.stack("peek", ui.Box { h: .Fixed { pt: height } }) { mut v =>
-        if opens {
-            let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
-            if image is .Some(p) {
-                let .Some(i) = s.file_page() else { return }
-                let id = s.open.contents.entries[i].id.clone()
-                v.button_box("do-${p.id.raw}-${p.key}", title, .Fill, .Fill, st, .Items { msg: .Ask { sheet: .Gallery { id, at: 0, file: .Some((p.id, p.key.clone())) } } })
-            } else {
-                v.button_box("do", title, .Fill, .Fill, st, .Items { msg: .OpenFile })
-            }
-        }
+    v.stack("peek", ui.Box { h: .Fixed { pt: std.num.max(s.detail_touch(), tall + 6.0 + std.num.max(14.0, app.look.line_of(app.look.SMALL))) } }) { mut v =>
+        let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+        v.button_box("do", title, .Fill, .Fill, st, .Items { msg: .OpenFile })
         v.col("face", ui.Box { h: .Fill, gap: 6.0, align: .Center }) { mut v =>
             body(mut v)
-            if opens { preview_hint(s, mut v, c) }
+            preview_hint(s, mut v, c)
             v.decorative()
         }
     }
-    if !opens { v.describe_role(.Label); v.describe_name(title) }
 }
 
 // ------------------------------------------------------------- what they do
@@ -363,7 +334,7 @@ fn look_at_file(mut s: App) needs { app.device.Disk } {
 fn export_file(mut s: App) { open_file(mut s, false) }
 
 /// Open: the same, for Quick Look. One at a time.
-fn look_file(mut s: App) { if s.words.os.desktop() { open_text(mut s) } else if !s.items.looking { s.items.no_preview = false; open_file(mut s, true) } }
+fn look_file(mut s: App) { if !s.words.os.apple() { view_file(mut s) } else if !s.items.looking { s.items.no_preview = false; open_file(mut s, true) } }
 
 fn open_file(mut s: App, look: bool) {
     let .Some(i) = s.file_page() else { return }
@@ -432,6 +403,6 @@ fn leave_file(mut s: App) {
     std.text.zeroize(mut s.items.peek)
     s.items.peek = ""
     s.items.peek_of = ""
-    s.items.text.wipe()
+    close_preview(mut s)
     file_presence(mut s.items, "")
 }

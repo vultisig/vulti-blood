@@ -3,7 +3,7 @@
 namespace app.host_mac
 
 /// What waits for an answer. A ticket is worth nothing once it was answered or left, so it leaves the list first.
-pub struct Desk { last: u64 = 0, out: Vec<(u64, ui_shell.jobs.Ticket)> = [], phone: Option<ui_shell.iphone.Behind> = .None }
+pub struct Desk { last: u64 = 0, out: Vec<(u64, ui_shell.jobs.Ticket)> = [], echo: Option<(u64, u64)> = .None, phone: Option<ui_shell.iphone.Behind> = .None }
 
 fn took(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) -> Option<ui_shell.jobs.Ticket> {
     std.sync.Shared.with_mutex<Desk, Option<ui_shell.jobs.Ticket>>(desk, |mut d: Desk| -> Option<ui_shell.jobs.Ticket> {
@@ -13,6 +13,17 @@ fn took(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) -> Option<ui_shell.
         found
     })
 }
+
+/// What listens for the app's own voice on the local network (echo.blood), if `n` is its ticket. It is the one's who has it.
+fn listens(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) -> Option<u64> {
+    std.sync.Shared.with_mutex<Desk, Option<u64>>(desk, |mut d: Desk| -> Option<u64> {
+        if d.echo is .Some(e) { if e.0 == n { d.echo = .None; return .Some(e.1) } }
+        .None
+    })
+}
+
+/// The bundle was made with this extension.
+fn has_plugin(inside: str, name: str) -> bool needs { std.sys.Fs } { !inside.is_empty() && (try { std.sys.Fs.exists("$inside/PlugIns/$name.appex")? } catch { _ => false }) }
 
 fn yes(b: bool) -> app.host.Said { if b { .Yes } else { .No } }
 fn told(t: str) -> app.host.Said { if t.is_empty() { .No } else { .Text { text: t.clone() } } }
@@ -28,30 +39,53 @@ extern service Clock { priv fn nanoseconds(clock: i32) -> u64 = "clock_gettime_n
 /// `support`: the app's own folder. `temp`: this account's own temporary folder; "" when macOS names none, and then
 /// nothing decrypted is written. `inside`: the bundle's Contents; "" outside one. `library`: ~/Library/Application Support.
 pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move support: str, move library: str, move temp: str, move inside: str): app.host.Host needs {
+    std.sys.Clock,
     std.sys.Fs, std.os.Libc, ui_shell.jobs.Entry, ui_shell.wait.Dispatch, ui_shell.cf.Sys, ui_shell.auth.La, ui_shell.camera.Av, ui.MacUnsafeHost, ui_shell.iphone.Kit, ui_shell.show.Kit, objc.Runtime, objc.ClassRuntime, std.Unsafe, ui_shell.open.Elsewhere, ui_shell.words.Words, ui_shell.words.Calendar, ui_shell.reminder.Notices,
     ui_shell.settings.Sys, ui_shell.login_item.Sm, ui_shell.app.Mac, ui_shell.exchange.Kit, ui_shell.keychain.Items, Clock
 } {
     fn pairing_display(on: bool) { ui_shell.app.pairing_display(on) }
     fn start(move job: ui_shell.jobs.Job) -> u64 {
+        if job is .Allow { what: .Network, ask, .. } {
+            if !ask || std.sync.Shared.with_mutex<Desk, bool>(desk, |mut d: Desk| -> bool { d.echo.is_some() }) { return 0 }
+            let e = app.echo_begin(app.echo_name(), app.MAC_REFUSED_FOR)
+            return std.sync.Shared.with_mutex<Desk, u64>(desk, |mut d: Desk| -> u64 { d.last += 1; d.echo = .Some((d.last, e)); d.last })
+        }
+        // Safari's is asked for by the name of its extension, which the app knows.
+        let job = if job is .Allow { what: .Extension, .. } { ui_shell.jobs.Job.SafariOn { extension: app.own_name.SAFARI.clone() } } else { move job }
         // None: macOS has no memory for it, and its bytes are wiped there.
         let .Some(t) = ui_shell.jobs.start_with(move job, bell) else { return 0 }
         std.sync.Shared.with_mutex<Desk, u64>(desk, |mut d: Desk| -> u64 { d.last += 1; d.out.push((d.last, t)); d.last })
     }
     fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> {
+        if listens(desk, ticket) is .Some(e) {
+            // macOS's question lies over the app, which stays in front.
+            return match app.echo_answer(e, app.echo_seconds(), true, false) {
+                .Some(h) => .Some(match h { .Yes => .Yes, .No => .No, .Nothing => .Unknown })
+                .None => { std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| { d.echo = .Some((ticket, e)) }); .None }
+            }
+        }
         let .Some(t) = took(desk, ticket) else { return .None }
         let a = t.answer()
         if a.is_none() { std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| { d.out.push((ticket, t)) }) }
         a
     }
-    fn leave(ticket: u64) { if took(desk, ticket) is .Some(t) { t.leave() } }
+    fn leave(ticket: u64) { if listens(desk, ticket) is .Some(e) { let _ = app.echo_answer(e, 0, true, true) } else if took(desk, ticket) is .Some(t) { t.leave() } }
     fn end(move a: ui_shell.jobs.Answer) { a.wipe() }
     fn now(ask: app.host.Now) -> app.host.Said {
         match ask {
             .Site { url } => yes(ui_shell.open.site(url))
             .Mail { url } => yes(url.lower().starts_with("mailto:") && ui_shell.open.Elsewhere.open(url, .None))
-            .SiteIn { url, app } => yes(ui_shell.open.Elsewhere.open(url, .Some(app.clone())))
+            .SiteIn { url, app } => yes(if url.is_empty() { ui_shell.open.Elsewhere.launch(app) } else { ui_shell.open.Elsewhere.open(url, .Some(app.clone())) })
             .Has { app } => yes(ui_shell.open.Elsewhere.has(app))
             .Finder { path } => yes(ui_shell.open.Elsewhere.reveal(path))
+            // Filling in and Safari's extension are in a bundle that was made with them. Codes have a place of their own in macOS's settings.
+            .Permits => {
+                .Text { text: "network person${if has_plugin(inside, "VultiAutoFill") { " fill codes" } else { "" }}${if has_plugin(inside, "VultiSafari") { " extension" } else { "" }} browsers" }
+            }
+            // The one that a no to is macOS's: the local network.
+            .AppSettings => yes(ui_shell.open.network_settings())
+            .Hidden => yes(ui_shell.app.hidden())
+            .ByProcessor => .No
             .Joins | .Pasted { .. } | .CameraShot { .. } => .No
             .CameraSettings => yes(ui_shell.open.camera_settings())
             .CameraSees { camera, on } => {
@@ -88,7 +122,6 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
                 let .Some(p) = std.sync.Shared.with_mutex<Desk, Option<ui_shell.iphone.Behind>>(desk, |mut d: Desk| -> Option<ui_shell.iphone.Behind> { d.phone }) else { return .No }
                 match move p.photo() { .Some(bytes) => .Photo { bytes: move bytes }, .None => .No }
             }
-            .SafariSettings { extension } => { ui_shell.open.Elsewhere.safari_settings(extension); .Yes }
             .Ago { at, now } => told(ui_shell.words.ago(at, now))
             .Day { at } => told(ui_shell.words.Words.date(at, .Day))
             .DayAndTime { at } => told(ui_shell.words.Words.date(at, .DayTime))
@@ -124,6 +157,7 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
                 let _ = app.extension.hosts(from, library, "$inside/MacOS/vulti-native-host")
                 yes(replaced == .Some(true))
             }
+            .ExtensionOut { firefox, put } => app.extension.out(support, if library.ends_with("/Library/Application Support") { "${library[0..library.len() - 28]}/Downloads" } else { "" }, firefox, put)
             .Item { account } => {
                 let b = std.bytes.Bytes.with_capacity(1024)
                 defer b.zeroize()

@@ -39,9 +39,9 @@ pub service Kept {
     /// Whether something came; takes it out, and never waits.
     fn heard(at: i64) -> bool
     fn hears_no_more(at: i64)
-    /// This machine's IPv6 addresses, 16 bytes each, but the ones Go leaves out: of a link alone, its own, Tailscale's inner ones, and more than two
-    /// of a network. Upstream's std has IPv4 alone. None if nobody tells: the relay does, by STUN.
-    fn six() -> Vec<u8>
+    /// This machine's addresses that the other device hears, 16 bytes each (`chosen`). None if nobody tells: then std is asked, which has IPv4 alone, and
+    /// the relay tells the one of IPv6 that it sees, by STUN.
+    fn ends() -> Vec<u8>
 }
 
 /// Reading them takes 0.1 s on a Mac. Go does not on a Mac, where it asks the system at each connection, and keeps them for good
@@ -106,6 +106,8 @@ pub linear struct State {
     asked: bool,
     /// Somebody has said that the network may be another one.
     look: bool,
+    /// The program slept: no socket of before is believed.
+    slept: bool,
 }
 
 pub fn millis() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
@@ -116,7 +118,7 @@ pub fn peer(move n: tailcat.Node, area: tcaddr.Region, address: str) -> std.sync
     node.push_linear(n)
     std.sync.Shared.new_mutex<State>(State {
         common: 0,        node, tx: std.bytes.Bytes.new(), area: area.clone(), started: false, closed: false, inside: 0, items: [], serial: 0,
-        flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>(), wakers: [], thread: 0, address: address.clone(), trouble: "", asked: false, look: false,
+        flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>(), wakers: [], thread: 0, address: address.clone(), trouble: "", asked: false, look: false, slept: false,
     })
 }
 
@@ -539,6 +541,7 @@ fn nap(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, un
 
 /// While there is no relay: what the direct paths have to do. When next.
 fn without_relay(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut air: Air) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, Kept } {
+    if awoke(p, mut poller, mut air) { p.with_mutex({ mut s => s.asked = true }) }
     let now = millis()
     let wall = std.sys.Clock.wall()
     let (looked, was) = (air.looked, air.ends.clone())
@@ -632,6 +635,20 @@ fn close_air(move a: Air, mut poller: std.sys.Poller) needs { std.sys.Net, std.s
     shut_air(move fd6, mut poller)
 }
 
+/// After a sleep, once: new sockets for direct paths. An iPhone takes the old ones and says nothing, and the relay's is believed for two minutes.
+fn awoke(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut a: Air) -> bool needs { std.sys.Net, std.sys.Poll, Kept } {
+    if !p.with_mutex({ mut s => std.mem.replace(mut s.slept, false) }) { return false }
+    let (four, six) = (open_air(mut poller, false), open_air(mut poller, true))
+    shut_air(move std.mem.replace(mut a.fd, move four), mut poller)
+    shut_air(move std.mem.replace(mut a.fd6, move six), mut poller)
+    a.port = 0
+    a.port6 = 0
+    a.left = []
+    a.ends = []
+    a.looked = 0
+    true
+}
+
 fn shut_air(move fd: Option<std.os.Fd>, mut poller: std.sys.Poller) needs { std.sys.Net, std.sys.Poll } {
     match move fd {
         .Some(f) => {
@@ -665,24 +682,27 @@ fn addr_of(e: disco.End) -> std.sys.SocketAddr {
     if disco.is_v6(e) { std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets(e.ip), e.port) } else { std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_octets([e.ip[12], e.ip[13], e.ip[14], e.ip[15]]), e.port) }
 }
 
-/// This machine's own addresses with the sockets' ports: loopback only if there is no other, as in Go.
+/// What std has: IPv4, and no names.
+fn by_std() -> Vec<Place> needs { std.sys.Net } {
+    let out: Vec<Place> = []
+    for x in std.sys.Net.local_addrs() catch { _ => [] } { out.push(Place { name: [], up: true, loops: false, ip: end_of(x, 0).ip, mask: [0xff; 16] }) }
+    out
+}
+
+/// This machine's own addresses with the sockets' ports.
 fn own_ends(a: Air) -> Vec<disco.End> needs { std.sys.Net, Kept } {
-    let out: Vec<disco.End> = []
-    let loop_: Vec<disco.End> = []
-    for x in std.sys.Net.local_addrs() catch { _ => [] } { if x.octets()[0] == 127 { loop_.push(end_of(x, a.port)) } else { out.push(end_of(x, a.port)) } }
-    if a.port6 != 0 {
-        let all = Kept.six()
-        let inner: Vec<disco.End> = []
-        for i in 0..all.len() / 16 {
-            let ip: [u8; 16] = [0; 16]
-            let _ = std.slice.copy_bytes(mut ip, all[16 * i..16 * i + 16])
-            let e = disco.End { ip, port: a.port6 }
-            if ip[0] & 0xfe == 0xfc { inner.push(e) } else { out.push(e) }
-        }
-        // Those for one network alone, as Go: if there is nothing else.
-        if out.len() == 0 { out = inner }
+    let all = Kept.ends()
+    if all.len() == 0 {
+        all = chosen(by_std())
     }
-    if out.len() > 0 { out } else { loop_ }
+    let out: Vec<disco.End> = []
+    for i in 0..all.len() / 16 {
+        let e = disco.End { ip: [0; 16], port: 0 }
+        let _ = std.slice.copy_bytes(mut e.ip, all[16 * i..16 * i + 16])
+        e.port = if disco.is_v6(e) { a.port6 } else { a.port }
+        if e.port != 0 { out.push(e) }
+    }
+    out
 }
 
 /// Tells the node where this machine is, first and whenever that changes. True if it changed: then the connection to the relay is
@@ -1069,6 +1089,8 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
     let up = false
     let buf = std.bytes.Bytes.with_capacity(65_535)
     while true {
+        // As `look_at_network` below: joined again at once.
+        if awoke(p, mut poller, mut air) { return true }
         let now = millis()
         // Joined again at once, on the new network.
         if look_at_network(p, mut air, now) { return true }
