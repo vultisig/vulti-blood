@@ -73,7 +73,7 @@ watch	V	unknown	reports/production/watch-apple.md	| Core against the Rust, on th
 mac,ios,android,windows,linux	S	unknown	reports/review-2026-12-30/secure.md	**S1. The disk says which vault was open, twice.	decoy told from vault at c513f7a1 (disk and screen); mended in aca0f510, onlooker 0 of 7,811 per that commit; not re-reviewed
 mac	T	unknown	reports/production/release.md	| `release/gate.sh` |	release-kind IR on Linux: 0 of 38 needles (test kind 21); no built Mac bundle swept; lab names in TestGroup.h are outside the IR
 ios	T	red	reports/production/release.md	| iPhone entry |	device entry is source on vulti-wip/release, not compiled; main.m and TestGroup.h still hold lab names and a scripted read
-chrome,edge,firefox	T	unknown	reports/production/release.md	| `release/build.sh extensions` |	store packages: 0 of 38 needles, same bytes twice; on vulti-wip/release only
+chrome,edge,firefox	T	green	reports/production/release.md	| `release/build.sh extensions` of main 666d275e	store packages of main 666d275e: 0 of 52 needles, 0 faults, same bytes twice
 chrome,edge,firefox	E	unknown	reports/production/release.md	| `release/build.sh extensions` |	one command, same bytes twice; a rehearsal on the branch; a store copy cannot yet reach the app
 mac,ios	E	unknown	reports/production/release.md	| Apple scripts |	scripts written, run on no Mac
 all	D	red	reports/production/release.md	| One pin file |	only release/ reads the pin file; ten toolkit pins and three compilers remain in platform scripts
@@ -84,5 +84,5 @@ mac,ios	I	unknown	reports/upgrade/report.md	| Apple's names, app folder and app 
 all	G	green	reports/handoff/mac/QUEUE.md	**main is green 658cd59e	gate green, Linux only: fast 787/787, slow 14/14, onlooker 0 of 7,720, walk 489/0, release gate 0 of 40, at 658cd59e
 mac,ios,android,windows,linux	M	unknown	reports/handoff/mac/QUEUE.md	**main is green 658cd59e	gate green on Linux at 658cd59e (787/787, slow 14/14); later commits and other platforms not covered; walks, fuzzing, bad networks not re-reported together
 wear	P	green	reports/production/watch-wear.md	| Speed | 21 of the watch's 22 calls at or under the Rust	21 of 22 calls at or under the Rust, 0.467 over all (arm64, qemu, no watch); packSummary first call accepted by the coordinator; library 1.4 MB against 6.4
-linux	T	unknown	reports/production/release.md	| `release/build.sh linux-amd64` of 28ffd1238, twice	x86-64 release build of 28ffd1238: 0 of 52 needles, runtime switches ignored; that commit is not on main; arm64 not released
-linux	E	unknown	reports/production/release.md	| `release/build.sh linux-amd64` of 28ffd1238, twice	one command, same bytes twice, final pins, one machine; 28ffd1238 not on main; second machine and arm64 not shown
+linux	T	green	reports/production/release.md	| The runtime's switches in that release build	x86-64 release build: 0 of 52 needles, 0 faults; app ends with 2 and writes nothing when asked by a runtime switch; same bytes on two machines; no arm64 release exists
+linux	E	unknown	reports/production/release.md	on **two machines**	same .deb and .rpm on two machines from one command; AppImage not on a second machine; arm64 refused
