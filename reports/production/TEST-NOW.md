@@ -31,7 +31,7 @@ Status at 31 December 07:40 UTC: every platform has a row; Linux has six files, 
 | iPhone | built by the iOS agent: `sh scripts/test-now/iphone.sh DEVICE`, "iPhone" below; it ends with the path of `VultiBlood.app`, its SHA-256 and the two lines that install and start it | printed by the script | `vulti-wip/capture-2` 6dc7afb6e until it is on main (screenshots and shared screens work in it) | **the script has never run on a Mac**; it installs nothing by itself. `org.vulti.blood` 26.46 (4422): it goes OVER the installed app, its vault and its keys; there is no trial build for a phone |
 | Apple Watch | built by the iOS agent: steps W0 to W6 in "Apple Watch" below | | main 140106db0, with a compiler of its own for the watch (vulti/targets-watch 58cbbf01 and one line changed) | **none of it has run on a Mac**: the first run may stop at W3, W4 or W5. Useful only with the iPhone app of this tree under `org.vulti.blood` ("iPhone" below, built with the watch app inside) |
 
-## Which std library a package was built with (31 December 07:35 UTC)
+## Which std library a package was built with (31 December 07:40 UTC)
 
 Ruled by the coordinating session: THE std is the pinned compiler's own, built from the compiler's tree (565f42c7), on
 every platform and in every gate. A store built from the toolkit's tree (7877893d) has an OLDER std in 14 files: a
@@ -47,7 +47,7 @@ call that reads a folder. A store says which std it is by the one folder under `
 | Wear OS, both APKs | **std: the compiler's** (the 64-bit one's store shows `afceeaef…`; the 32-bit one's was built in its own compiler's tree, whose std is the same; the files looked at: no 20 ms slice in them). Nothing to rebuild |
 | Mac, iPhone (`scripts/test-now`) | **std: the compiler's** (`tools.sh` builds the compiler and then the store in a checkout of the compiler's pin; the shell session, by the lines; not run on a Mac). **Build by `scripts/test-now` only**: the words for a build by hand in `ios/ui_shell/build.sh`, `blood/ui_app/workspace.sh` and `CONTRIBUTING.md` still name the toolkit's tree and give the older std |
 | Apple Watch | **std: the compiler's** (W3 builds the store in the watch compiler's own tree, whose whole `std/` is the same as 565f42c7's; read from git) |
-| Android | **asked twice, not answered yet: unknown** |
+| Android | **std: the compiler's** (one store for all its packages, by the Android session: `afceeaef…`, digest `77a32e76…`, the pinned one). Nothing to rebuild |
 | Linux | **std: the compiler's** (a clean checkout of 565f42c7, by the Linux session). That store's three prebuilt archives came from another back end than the pinned one, so its digest was `11a67c24…`; with the pinned store (`77a32e76…`) the x64 app, both helpers, the .deb and the .rpm came out as the same bytes. The AppImage and arm64 were not built again. Nothing to rebuild |
 | Browser extension zips | none: no Blood code in them |
 | GitHub's gate (`checks/ci/tools.sh`) | **OLDER**: it builds the store in the toolkit's tree; the speed-of-work session mends it |
