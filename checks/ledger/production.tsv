@@ -23,14 +23,9 @@ ios	H	device	reports/production/TEST-NOW.md	on the owner's iPhone Air, over 4422
 ios	D	run	-	-	iOS queue 67 (Mac offline since 31 Dec 20:35). README/compiler reds mended for libraries (31140ce9, 13a8dcf8). scripts/test-now/iphone.sh has not run to its end on a Mac: iOS agent, clean checkout.
 ios	E	red	reports/production/release.md	build of the Mac or iPhone app, and the switches asked of one.	No ios in release/build.sh on main; no release build of the iPhone app ever. Release session + iOS agent. owner: profiles, signing.
 ios	V	run	-	-	iOS queue 67 (Mac offline since 31 Dec 20:35). All 45 harnesses passed on x86-64 (24bde638e; 3 on a branch); nothing on iOS by 0.0.27. iOS agent: core parts in simulator (ios-core.md); session: all 45.
-watch	F	red	reports/production/TEST-NOW.md	at setup is not there.	Watch at setup is missing. Engine of 26.9 passes on Linux; the watch app with it has not been built (W4 ran, W5a not). Watch/screens sessions.
 watch	U	run	-	-	Stored share read and answered both ways on Linux. Run watch-apple.md entry W steps 4-5 in paired simulators (with released iPhone app).
 watch	I	run	-	-	Run watch-apple.md entry W step 5: Rust watch app, Blood over it, back, in simulator. On a watch needs released id and team (owner:).
-watch	S	nobody	-	-	Freed blocks and stack 0 on Linux for the calls (move-0.0.27/watch.md). No check of the watch app memory, disk, logs: watch session to write.
-watch	T	nobody	-	-	None found by reading only; release/check.py has no watch kind. Release + watch sessions: add it and sweep VultiWatch.app.
 watch	C	run	-	-	arm64_32 all 24 parts 1,780,458 cases 0 wrong, emulated (826127a6); arm64 0.0.27 on Linux. Owed: on watchOS simulator (ios-core.md), iOS agent.
-watch	P	red	reports/production/watch-apple.md	Over 1.00, two of 16: two constants	Two of 16 Swift-side calls over Rust (Linux, 0.0.22); no quiet Mac or watch run since. 0.0.27 timed three calls only, all under.
-watch	M	run	-	-	Linux engine 645 checks, 36/36 broken caught. Run entry W step 3 (harness 10 times) and 4; drop/kill/bad radio on a watch has no script.
 watch	H	device	reports/production/TEST-NOW.md	no real watch is seen by it	No physical watch seen by the Mac. Pair the owner's watch (Developer Mode), run TEST-NOW W5, W6 and its 10 checks. owner: yes to registering.
 watch	D	run	-	-	TEST-NOW W0-W4 ran on the Mac (W2 part failed, script mended since). Run W0-W5a whole from a clean checkout: iOS agent.
 watch	E	red	reports/production/try-it.md	| Apple Watch | none | no |	No release build for the watch; only hand steps W0-W6. Release + watch sessions. owner: signing.
@@ -147,3 +142,8 @@ mac	R	device	reports/production/notices.md	| Mac | `Contents/Resources/Notices/`
 ios	R	device	reports/production/notices.md	Made by `apple-store/privacy.py` for the iPhone app	notices and privacy manifest made by the build (6abd29316), compared on Linux only; Mac agent: test-now/iphone.sh; VoiceOver
 watch	R	device	reports/production/notices.md	| Apple Watch | `words/` in the watch app	notices carried (6abd29316), shown nowhere as released; built by no Mac; a reader once on a watch
 wasm	R	run	reports/production/notices.md	**The public page has them after its next publishing**	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): check.py 0 found; a reader on a device.
+watch	F	red	reports/production/watch-apple.md	| F, the watch app | Not built: W5a on a Mac |	setup with a watch is in the iPhone app (1,024 tests); the watch app with this core is not built (W5a, Mac).
+watch	P	run	reports/production/watch-apple.md	| P | 0 of 16 calls over the Rust	0 of 16 calls over the Rust on Linux, 0.0.27; no Mac or watch run (Mac queue).
+watch	S	run	reports/production/watch-apple.md	| S, in the app |	log and stored 0 secrets; memory no more than the Rust but not 0 (Swift around the core); watch/leaks-sim.sh not run.
+watch	T	run	reports/production/watch-apple.md	| T | `release/check.py watch PATH`	check written (26 of 26 broken refused); no real VultiWatch.app swept until W5a.
+watch	M	run	reports/production/watch-apple.md	| M | `STEP=rough checks/watch/swift.sh`	600 kills and link faults on each core, 0 wrong on Linux; entry W steps 3-4 not run.
