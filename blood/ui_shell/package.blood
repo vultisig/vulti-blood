@@ -331,6 +331,7 @@ Package {
             "openCredentialProviderAppSettingsWithCompletionHandler:",
             "openPanel",
             "openURL:",
+            "openApplicationAtURL:configuration:completionHandler:",
             "openURLs:withApplicationAtURL:configuration:completionHandler:",
             "orderOut:",
             "pageAtIndex:",

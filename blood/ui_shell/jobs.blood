@@ -66,6 +66,8 @@ pub enum Job {
     SafariOn { extension: str }
     /// System Settings, AutoFill: Yes or No.
     AutofillSettings
+    /// Safari's settings at the extension. No: Safari did not show them, and was opened alone.
+    SafariSettings { extension: str }
     /// The list for a site's passkey and code questions: Yes or No.
     List { passkeys: Vec<ui_shell.listed.Passkey>, logins: Vec<ui_shell.listed.Code> }
     ListAdd { passkey: ui_shell.listed.Passkey }
@@ -191,7 +193,8 @@ fn done(move job: Job, gone: ui_shell.wait.Semaphore, bell: Option<ui_shell.bell
         .Touch { reason } => match Person.touch(reason) { .Some(grant) => .Allowed { grant }, .None => .No }
         .AskToNotify => yes(ui_shell.reminder.Notices.ask())
         .SafariOn { extension } => match ui_shell.open.Elsewhere.safari_on(extension) { .Some(on) => yes(on), .None => .Unknown }
-        .AutofillSettings => yes(ui_shell.open.Elsewhere.autofill_settings())
+        .AutofillSettings => yes(ui_shell.open.autofill_settings())
+        .SafariSettings { extension } => yes(ui_shell.open.safari_settings(extension))
         .List { passkeys, logins } => yes(ui_shell.listed.replace(passkeys, logins))
         .ListAdd { passkey } => yes(ui_shell.listed.List.add([move passkey], []))
         .ListPick { site, user } => { ui_shell.listed.pick(site, user); .Yes }

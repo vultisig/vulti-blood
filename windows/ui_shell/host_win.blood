@@ -139,7 +139,8 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
             .Site { url } => said_yes(may_open(url) && !url.lower().starts_with("mailto:") && asked(OPEN, url, 0).is_some())
             .Mail { url } => said_yes(may_open(url) && url.lower().starts_with("mailto:") && asked(OPEN, url, 0).is_some())
             .SiteIn { url, app: which } => said_yes(app.browsers_win.open(which, url))
-            .Has { app: which } => said_yes(app.browsers_win.has(which))
+            // A package without the extension has nothing to add to a browser.
+            .Has { app: which } => said_yes((try { std.sys.Fs.exists("$programs/extension/manifest.json")? } catch { _ => false }) && app.browsers_win.has(which))
             .InstallExtension => said_yes(!programs.is_empty() && app.browsers_win.install("$programs/extension", slashes(root), "$programs/vulti-native-host.exe"))
             .ExtensionOut { firefox, put } => { let own = slashes(root); app.extension.out(own, if (try own.find("/AppData/")) is .Ok(n) { "${own[0..n]}/Downloads" } else { "" }, firefox, put) }
             .Finder { path } => said_yes(asked(REVEAL, path, 0).is_some())
@@ -171,7 +172,7 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
             .LookCopy { .. } => .No
             .LookGone => .Yes
             // The released app has neither here, and says so nowhere.
-            .Phone { .. } | .PhonePhoto | .SafariSettings { .. } | .OpenAtLogin { .. } | .Exchange => .No
+            .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .Exchange => .No
             .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } =>
                 provide { Desk(root.clone(), table) } { Host.now(ask) }
         }
@@ -185,7 +186,7 @@ fn no_handler(move j: ui_shell.jobs.Job) -> ui_shell.jobs.Answer {
         // Windows reminders have no separate app permission prompt.
         .AskToNotify => .Yes
         .SafariOn { .. } => .Unknown
-        .List { .. } | .ListAdd { .. } | .ListPick { .. } | .ListClear | .Touch { .. } | .AutofillSettings => .No
+        .List { .. } | .ListAdd { .. } | .ListPick { .. } | .ListClear | .Touch { .. } | .AutofillSettings | .SafariSettings { .. } => .No
         _ => .Failed
     }
     spent(move j)

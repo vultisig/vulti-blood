@@ -115,18 +115,27 @@ fn step_live(s: app.App, n: u64) -> bool {
 /// A step's button opens the browser's own page or reveals the extension.
 fn step_does(mut s: app.App, n: u64, folder: bool) needs { app.host.Host } {
     if !step_live(s, n) { return }
-    if n == SAFARI { let _ = app.host.Host.now(.SafariSettings { extension: app.own_name.SAFARI.clone() }); return }
+    if n == SAFARI { if !folder { s.ask(.App, .SafariSettings { extension: app.own_name.SAFARI.clone() }, .System { wanted: .SafariSettings }) }; return }
     if n >= ui_shell.open.BROWSERS.len() { return }
     let b = ui_shell.open.BROWSERS[n]
     let opened = if !folder {
-        app.host.Host.now(.SiteIn { url: b.page.clone(), app: b.id.clone() }).yes()
+        // A browser of Chromium's takes its own pages' addresses from no other program: it is opened alone, and the address is on the clipboard. On Linux that is all.
+        (s.words.os == .Linux && !b.firefox) || app.host.Host.now(.SiteIn { url: if b.firefox { b.page.clone() } else { "" }, app: b.id.clone() }).yes()
     } else {
         // InstallExtension reports whether an older copy was replaced.
         if app.host.Host.now(.InstallExtension).yes() { let _ = app.host.Host.now(.SetFlag { key: UPDATED.clone(), on: true }) }
         let at = put_out(mut s, b.firefox) ?? "${folder_of(s)}/${if b.firefox { app.extension.FIREFOX_FOLDER } else { app.extension.FOLDER }}"
         show_out(at, b.firefox)
     }
-    if !opened && s.words.os.desktop() { s.error = s.t("Failed") }
+    if !opened { s.error = s.t("Failed") }
+}
+
+/// The address of the browser's own page, for a person to paste there.
+fn copy_address(mut s: app.App, n: u64) { if n < ui_shell.open.BROWSERS.len() { s.todo.push(.CopyPlain { text: ui_shell.open.BROWSERS[n].page.clone() }) } }
+
+/// Safari knows the extension only once it has looked at the app: then the person is told where to look.
+fn safari_reply(mut s: app.App, a: ui_shell.jobs.Answer) {
+    if !(a is .Yes) && s.sheet == (app.Sheet.System { sheet: .Steps { browser: SAFARI } }) && s.error.is_empty() { s.error = s.t("Safari did not open Vulti's settings. In Safari, choose Settings, then Extensions. If Vulti is not listed, restart Safari.") }
 }
 
 /// The app's own folder: the agent's socket is in it.
@@ -233,7 +242,7 @@ fn steps(s: app.App, n: u64) -> Vec<(str, StepDo)> {
     let gone = (s.words.with("{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.", [folder.clone(), b.name.clone()]), StepDo.Folder { label: s.t("Put Back") })
     if b.firefox {
         return [
-            (s.t("Open Firefox's This Firefox page."), .Page { label: s.t("Open in Firefox") })
+            (s.words.with("Open Firefox's This Firefox page. If it does not open by itself, paste {0} into the address bar.", [b.page.clone()]), .Page { label: s.words.with("Copy Address, Open {0}", [b.name.clone()]) })
             match out {
                 .Gone => gone
                 .There => (s.words.with("Click Load Temporary Add-on, then choose manifest.json in {0} in Downloads.", [folder.clone()]), .Folder { label: s.t("Show File") })
@@ -242,10 +251,9 @@ fn steps(s: app.App, n: u64) -> Vec<(str, StepDo)> {
             (s.t("Firefox removes a temporary add-on when it quits: load it again after a restart."), .Nothing)
         ]
     }
-    let page = s.words.with("Open {0}'s extensions page.", [b.name.clone()])
     [
-        // On Linux a browser of Chromium's opens its new-tab page when another program gives it this address: the person types it.
-        if s.words.os == .Linux { ("$page ${b.page}", .Nothing) } else { (page, .Page { label: s.t("Open Extensions") }) }, (s.t("Turn on Developer mode (top right of that page)."), .Nothing)
+        (s.words.with("Open {0}'s extensions page: paste {1} into its address bar.", [b.name.clone(), b.page.clone()]), .Page { label: if s.words.os == .Linux { s.t("Copy Address") } else { s.words.with("Copy Address, Open {0}", [b.name.clone()]) } })
+        (s.t("Turn on Developer mode (top right of that page)."), .Nothing)
         match out {
             .Gone => gone
             .There => (s.words.with("Click Load unpacked and choose {0} in Downloads. Keep this folder: {1} runs Vulti from it.", [folder.clone(), b.name.clone()]), .Folder { label: s.t("Show Folder") })
