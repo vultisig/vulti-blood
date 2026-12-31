@@ -57,19 +57,25 @@ A session has no state but what the two sides last said of themselves.
 7. **A device that is taken out of the vault** gets nothing more: rule 1 at each turn, and what waits is asked about again before it goes, as today.
 8. **Lock is as quick as it was.** The vault's keys go first; `now_locked` is made from what lies beside the vault, and nothing of Lock waits for it.
 
+9. **What comes is heard as a locked device from the moment of Lock**, and not from when the vault is closed: a save can be out for ten seconds, and nothing is served in between.
+   Only `now_locked` itself waits for the end of it. What comes meanwhile falls under rule 4.
+10. **A session does not live for ever.** Unlock and Lock gave it new keys several times a day. When its handshake is more than 12 hours old by this side's clock it is ended and
+    dialled anew, at a moment when nothing is on its way, and never because of an Unlock or a Lock.
+11. **A vault with new keys or other devices** since the session began: rule 1 asks the list and all that `sync_hello` compares.
+12. **A `now_open` or `now_locked` whose `n` does not go up** ends the session.
+13. **What each side heard is said again under the seal.** The first sealed word of each has the flags that it read in the other's `hello` or `finish`. If they are not what was said, the
+    session ends: nobody in between takes a flag away unseen. Only if a released app passes the field over; else between two of ours alone.
+
 ## 5. What goes when
 
 | What the person does | What goes over a session that stands | When |
 |---|---|---|
 | starts the app, types, chooses a picture | what a locked device says today | by today's clock |
 | opens the vault | `now_open`, once | in the turn that shows the list |
-| anything else is opened | nothing | |
-| an Unlock that is refused | nothing | |
 | locks the vault | `now_locked`, once | when it is closed |
-| locks anything else | nothing | |
 | ends the app, or it goes to the background | `bye`, as today | |
 
-No dial, no handshake and no end of a session comes of any of these. The next look of the clocks (20 s for `ping`, 5 s for what is new) is not moved by them.
+No other thing a person does sends anything of this page. No dial, no handshake and no end of a session comes of Unlock or Lock. The next look of the clocks (20 s for `ping`, 5 s for what is new) is not moved by them.
 
 ## 6. What it should give, to be measured
 
@@ -78,7 +84,8 @@ that was just woken, the dial stays: 723 by iroh with what is built beside this 
 
 ## 7. The tests
 
-- Every row of 3 and of 5, on two devices in one program, with the frames counted on the wire: kind, number, and the turn they go in.
+- Every row of 3 and of 5, and every other way in and out of the app, on two devices in one program, with the frames counted on the wire: kind, number, and the turn they go in.
+- A save that is still out when the vault is locked; and that nothing waits in either queue, nor a file half sent, behind `now_locked`.
 - Both at once, and an Unlock while each message of the handshake is on its way.
 - A side without `stays`: what goes is byte for byte in kind and order what goes today.
 - The device removed, another number, another `mark`: the end, and nothing after it.
