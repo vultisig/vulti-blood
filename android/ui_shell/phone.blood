@@ -7,6 +7,19 @@ shareable extern service Java {
     priv fn ask(what: i32, a: [u8], b: [u8]) -> i64 = "vulti_phone_ask"
     priv fn take(mut out: [u8]) = "vulti_phone_take"
     priv fn boot() -> u64 = "vulti_phone_boot"
+    priv fn ends(mut out: [u8]) -> u64 = "vulti_phone_ends"
+}
+
+/// A relay's certificates are judged as on the other systems but Apple's; and this phone tells its addresses of IPv6 too, which nobody else finds out here.
+/// No state, and called on threads of its own.
+pub layer Trust: libtailcat.Trust needs { Java } {
+    fn who() -> libtailcat.Who { .System }
+    fn trusts(_chain: Vec<Vec<u8>>, _host: str) -> bool { false }
+    fn ends() -> Vec<u8> {
+        let b: Vec<u8> = Vec.filled<u8>(8192, 0)
+        let n = Java.ends(mut b)
+        libtailcat.listed_ends(b[..std.num.min(n, b.len())])
+    }
 }
 
 // Phone.java has the same numbers.
