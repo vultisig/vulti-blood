@@ -1565,6 +1565,27 @@ not start" is reproduced with the app's socket out of reach for 3 s, no crash ne
 commit then. The extension's own files change too, so the folder in Downloads has to be made anew and loaded again in Brave: tell the
 owner so when that build is installed. 165 and 166 are still wanted: why the socket was out of reach.
 
+**168. WITH 4429, WHEN I NAME ITS COMMIT (2026-12-31 10:15 UTC); nothing before**. Beside the app, the helpers and the extension's folder:
+1. The display stays on under a pairing code: Awake.m is linked in the driver's program and in the app with AutoFill for the first time, on no
+   Mac yet. `sh mac/ui-shell/app.sh --driver FOLDER` (same.py must say "not the same: 0"); then the app from mac.sh, a pairing code left on
+   the screen for longer than the display's sleep time as it is set now. Change no setting for it.
+2. "offer -> other" is explained: ours and the released app announce under one name of Bonjour; a released app takes a new name at each lock and
+   unlock, ours asks once and is refused. Normal, nothing to look for.
+3. The line "declined yes/no" of your logging build is yours: it is in no tree of the cloud's.
+
+**169. BUILD 4429 FOR THE OWNER'S MAC (2026-12-31 10:38 UTC): main `000e235826228304f770f7f1a4a6b8231cbffd7c`, fast gate 926 of 926.** In place
+of 4427; your logging on top, local only.
+1. First 163 and 166, while 4427 still runs: the start time of the running process; if after 13:22, launchd's line. Then build.
+2. All of it anew, the app, `vulti-native-host` and the other helpers, both app extensions, the browser's folder. By 168: `mac/ext/one/build.sh`,
+   `app.sh --driver`, same.py "not the same: 0". Awake.m's linking has run on no Mac yet: a failure there comes back with its output.
+3. Install over 4427 (decisions 82, 89), unless an entry 170 says to wait. A test of two devices opened and shut in turn still runs in the cloud.
+4. THE EXTENSION: the owner has to renew it, or Brave goes on with the old one: Settings, AutoFill, Brave (the folder goes to Downloads again),
+   Reload on its card in brave://extensions, reload the page. Tell them so in one line.
+5. THE OWNER'S TESTS, Mac locked, iPhone unlocked with Vulti Blood open: (a) Get, Share on the phone: the field fills AND the phone shows the
+   code until Done; (b) a second Get for the same login at once, and one for another; (c) phone's Wi-Fi off, wait a minute, Get; (d) Get, then
+   open the phone's app 30 s later: the ask within 5 s; (e) an answered ask does not come up again. Your log's times for each.
+Known, mended in 4430: from a relay to a direct way takes some 6 s; a session may drop when a thread starves and stands again within a second.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

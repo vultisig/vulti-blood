@@ -1,0 +1,180 @@
+// The first run: the welcome, then what the system has to allow, a row each. A row is green once the system has said so and never before;
+// Continue is there whatever was said. Who has a vault here already sees neither.
+namespace app.system
+
+/// Set once the person went on from the second page. This device's own.
+pub const FIRST_RUN: str = "firstRunDone"
+
+@derive(Copy, Eq, Show) pub enum Stand { Not, Asking, On, Off }
+pub struct Permits { network: Stand = .Not, person: Stand = .Not, fill: Stand = .Not, passkeys: Stand = .Not, extension: Stand = .Not, rows: Vec<ui_shell.jobs.Permission> = [], codes: bool = false }
+
+fn Permits.of(a: Permits, what: ui_shell.jobs.Permission) -> Stand { match what { .Network => a.network, .Person => a.person, .Fill => a.fill, .Passkeys => a.passkeys, .Extension => a.extension } }
+fn Permits.put(mut a: Permits, what: ui_shell.jobs.Permission, to: Stand) { match what { .Network => a.network = to, .Person => a.person = to, .Fill => a.fill = to, .Passkeys => a.passkeys = to, .Extension => a.extension = to } }
+
+/// The rows, as the app's own system layer names them (`Now.Permits`): the page knows no system by name.
+fn permits_named(names: str) -> Vec<ui_shell.jobs.Permission> {
+    let rows: Vec<ui_shell.jobs.Permission> = []
+    for n in names.split(" ") { match n { "network" => rows.push(.Network), "person" => rows.push(.Person), "fill" => rows.push(.Fill), "passkeys" => rows.push(.Passkeys), "extension" => rows.push(.Extension), _ => () } }
+    rows
+}
+
+pub fn in_first_run(s: app.App) -> bool { if s.screen is .System { screen } { screen == .Welcome || screen == .Permissions || screen == .FillSteps } else { false } }
+
+/// At the start of every app (`App.load`), on a device with nothing of the person's. A layer that answers No has no first run: a script's, which can ask for one.
+fn first_run(mut s: app.App) needs { app.host.Host } {
+    if s.screen != .Locked || s.has_main || s.unread || s.only_shared() || s.vaults.other != 0 { return }
+    let app.host.Said.Text { text } = app.host.Host.now(.Permits) else { return }
+    if app.host.Host.now(.Flag { key: FIRST_RUN }).yes() { return }
+    s.system.allowed.rows = permits_named(text)
+    s.system.allowed.codes = text.split(" ").contains("codes")
+    s.screen = .System { screen: .Welcome }
+    s.version += 1
+}
+
+/// Whether the way to other devices is to be open: iOS asks for the local network as soon as it is. Not before a person has a use for it.
+pub fn wants_network(s: app.App) -> bool {
+    if s.system.allowed.network == .On { return true }
+    if in_first_run(s) { return false }
+    if s.has_main || s.unread || s.open.there() || s.only_shared() || s.vaults.other != 0 { return true }
+    s.screen is .Scanning | .Hosting | .Working { .. } | .SecondDevice | .RestoreOffer | .Unlocked | .Sharing(_)
+}
+
+fn first_run_next(mut s: app.App) {
+    if s.screen == (app.Screen.System { screen: .Welcome }) {
+        if s.system.allowed.rows.is_empty() { first_run_over(mut s); return }
+        s.screen = .System { screen: .Permissions }
+        look_at_switches(mut s)
+    } else if s.screen == (app.Screen.System { screen: .FillSteps }) {
+        s.screen = .System { screen: .Permissions }
+    } else if s.screen == (app.Screen.System { screen: .Permissions }) {
+        first_run_over(mut s)
+    }
+}
+fn first_run_over(mut s: app.App) { s.rest(); s.todo.push(.System { work: .FirstRunDone }) }
+
+/// The switches that lie in Settings too: they are looked at again when the person comes back.
+pub fn look_at_switches(mut s: app.App) {
+    if s.screen != (app.Screen.System { screen: .Permissions }) && s.screen != (app.Screen.System { screen: .FillSteps }) { return }
+    for i in 0..s.system.allowed.rows.len() {
+        let what = s.system.allowed.rows[i]
+        if !(what is .Fill | .Passkeys | .Extension) || s.system.allowed.of(what) == .Asking { continue }
+        s.ask(.App, .Allow { what, ask: false, reason: "" }, .System { wanted: .Allow { what, asked: false } })
+    }
+}
+
+fn permit(mut s: app.App, what: ui_shell.jobs.Permission) {
+    if s.screen != (app.Screen.System { screen: .Permissions }) { return }
+    // One question of the system's at a time.
+    for x in s.system.allowed.rows { if s.system.allowed.of(x) == .Asking { return } }
+    // Two things in Settings, of which no question of the system's does both: they have a page.
+    if what == .Fill { s.screen = .System { screen: .FillSteps }; return }
+    match s.system.allowed.of(what) {
+        .On | .Asking => ()
+        // The system asks once. After a no it is Settings.
+        .Off => if what == .Passkeys { ask_autofill_settings(mut s) } else { s.todo.push(.System { work: .AppSettings }) }
+        .Not => {
+            s.system.allowed.put(what, .Asking)
+            s.ask(.App, .Allow { what, ask: true, reason: s.t("Turn on Touch ID for Vulti") }, .System { wanted: .Allow { what, asked: true } })
+        }
+    }
+}
+
+fn allow_reply(mut s: app.App, what: ui_shell.jobs.Permission, asked: bool, a: ui_shell.jobs.Answer) {
+    let had = s.system.allowed.of(what)
+    if !asked {
+        // Only looked at: a no that nobody was asked for is no refusal.
+        if a is .Yes { s.system.allowed.put(what, .On) } else if had == .On { s.system.allowed.put(what, .Not) }
+    } else { s.system.allowed.put(what, if a is .Yes { .On } else if a is .No { .Off } else { .Not }) }
+    s.version += 1
+}
+
+fn draw_welcome(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    app.page(s, mut v, 26.0) { mut v =>
+        let mark = app.sketch.Sketch.new(c, s.dark)
+        mark.welcome(c, s.orbit.seconds)
+        app.sketch.show(mut v, "mark", mark, 320.0, 270.0, std.num.min(s.w - 48.0, if s.h < 640.0 { 220.0 } else { 300.0 }))
+        v.decorative()
+        app.look.guide(mut v, s.t("Welcome to Vulti"), s.t("Your passwords, passkeys and codes. Protected across your devices."), c)
+        app.continue_button(s, mut v, first_width(s), false, c, .System { msg: .FirstRunNext })
+    }
+}
+
+fn first_width(s: app.App) -> f32 { std.num.clamp(s.w - 48.0, 180.0, 360.0) }
+
+fn draw_permissions(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    app.page(s, mut v, 22.0) { mut v =>
+        app.look.guide(mut v, s.t("Set up this device"), s.t("Tap each one to allow it. You can change them later in Settings."), c)
+        v.col("rows", ui.Box { w: .Fixed { pt: first_width(s) }, gap: 10.0 }) { mut v =>
+            for what in s.system.allowed.rows {
+                match what {
+                    .Network => permission(s, mut v, "network", what, "wifi", s.t("Local network"), s.t("Finds your other devices, to unlock and sync."), c)
+                    .Person => permission(s, mut v, "person", what, "person.badge.key", s.t("Touch ID"), s.t("Checks it's you before anything opens or fills."), c)
+                    .Fill => permission(s, mut v, "fill", what, "key.viewfinder", s.t(if s.system.allowed.rows.contains(.Passkeys) { "AutoFill" } else { "AutoFill and passkeys" }), s.t("Signs you in to apps and websites."), c)
+                    .Passkeys => permission(s, mut v, "passkeys", what, "key", s.t("Passkeys"), s.t("Signs you in without a password."), c)
+                    .Extension => permission(s, mut v, "extension", what, "puzzlepiece.extension", s.t("Browser extension"), s.t("Fills and saves logins in your browser."), c)
+                }
+            }
+        }
+        app.continue_button(s, mut v, first_width(s), false, c, .System { msg: .FirstRunNext })
+    }
+}
+
+fn permission(s: app.App, mut v: ui.View<app.Msg>, key: str, what: ui_shell.jobs.Permission, sign: str, title: str, line: str, c: app.look.Ink) {
+    let at = s.system.allowed.of(what)
+    let under = if at == .Off { s.t("Off. Tap to turn it on in Settings.") } else { line }
+    let said = if at == .On { "$title. $line ${s.t("Allowed")}" } else { "$title. $under" }
+    let st = v.style(ui.Style {
+        bg: .Some(c.raised), radius: 16.0, border_w: if at == .On { 1.5 } else { 0.75 }, pressed_opacity: .Some(0.7)
+        border: .Some(if at == .On { c.green } else { app.look.mixed(c.surface, c.line, 0.53) }), color: .Some(ui.Color.clear())
+    })
+    v.stack(key, ui.Box { w: .Fill }) { mut v =>
+        // Its words give the row its height; the button lies under them and takes the tap.
+        v.button_box("do", said, .Fill, .Fill, st, .System { msg: .Permit { what } })
+        v.row("face", ui.Box { min_h: 72.0, gap: 14.0, align: .Center, pad: ui.Insets.xy(16.0, 12.0) }) { mut v =>
+            v.decorative()
+            v.row("sign", ui.Box { w: .Fixed { pt: 30.0 }, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "i", sign, 22.0, c.primary) }
+            v.col("words", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
+                v.text_box("t", title, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), color: .Some(c.text) }))
+                app.look.lines(mut v, "l", under, .Fill, v.style(ui.Style { font: app.look.font(app.look.CALLOUT, ui.FACE_REGULAR), color: .Some(c.soft) }))
+            }
+            v.row("state", ui.Box { w: .Fixed { pt: 26.0 }, align: .Center, justify: .Center }) { mut v =>
+                if at == .On { app.look.symbol(mut v, "on", "checkmark.circle.fill", 22.0, c.green) }
+                else if at == .Asking { ui.kit.spinner(mut v, "busy", 20.0, c.primary) }
+                else { app.look.symbol(mut v, "off", "chevron.right", 13.0, c.soft) }
+            }
+        }
+    }
+}
+
+/// Filling in is turned on in the system's settings, at two places where codes have one of their own: what to do, and how it looks when it is done.
+fn draw_fill_steps(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    let codes = s.system.allowed.codes
+    app.page(s, mut v, if s.h < 700.0 { 12.0 } else { 20.0 }) { mut v =>
+        app.look.guide(mut v, s.t(if s.system.allowed.rows.contains(.Passkeys) { "AutoFill" } else { "AutoFill and passkeys" })
+            s.t(if codes { "Two things to turn on in Settings. This is how they look when they're on." } else { "Turn it on in Settings. This is how it looks when it's on." }), c)
+        fill_step(s, mut v, "switch", if codes { "1. " } else { "" }, "Turn on {0}.", .AutofillOn, s.system.allowed.fill == .On, c)
+        if codes { fill_step(s, mut v, "codes", "2. ", "Choose {0} for codes.", .CodesOn, false, c) }
+        v.col("ends", ui.Box { gap: 6.0, align: .Center }) { mut v =>
+            app.look.button(mut v, "open", s.t("Open AutoFill Settings"), if s.system.allowed.fill == .On { .Quiet } else { .Primary }, true, c, .System { msg: .AutofillSettings }, "gearshape")
+            app.look.button(mut v, "done", s.t("Done"), if s.system.allowed.fill == .On { .Primary } else { .Quiet }, true, c, .System { msg: .FirstRunNext })
+        }
+    }
+}
+
+fn fill_step(s: app.App, mut v: ui.View<app.Msg>, key: str, n: str, line: str, picture: app.sketch.Picture, on: bool, c: app.look.Ink) {
+    let wide = first_width(s)
+    // The codes' row is a third of its picture's height: the rest is not shown.
+    let part: f32 = if picture == .CodesOn { 0.42 } else { 1.0 }
+    let high = wide * app.sketch.HEIGHT / app.sketch.WIDTH
+    v.col(key, ui.Box { w: .Fixed { pt: wide }, gap: 8.0 }) { mut v =>
+        v.row("line", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            v.text_box("t", "$n${s.words.with(line, [app.own_name.NAME.clone()])}", .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), color: .Some(c.text) }))
+            if on { app.look.symbol(mut v, "on", "checkmark.circle.fill", 20.0, c.green) }
+        }
+        let ground = v.style(ui.Style { bg: .Some(app.look.mixed(c.surface, c.line, 0.42)), radius: 18.0 })
+        v.row("picture", ui.Box { style: ground, w: .Fill, h: .Fixed { pt: high * part }, align: .Center }) { mut v =>
+            v.decorative()
+            app.sketch.show(mut v, "p", picture.drawn(s.words, c, s.dark), app.sketch.WIDTH, app.sketch.HEIGHT, wide)
+        }
+    }
+}
