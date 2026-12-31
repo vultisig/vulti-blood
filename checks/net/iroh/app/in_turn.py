@@ -1,6 +1,6 @@
 """in_turn.py VULTI_UI BASE GO_PEER|- NEW_FOLDER i|tr|tri [ROUNDS] [both]: two copies of ours by the relays alone (run as code_asked.py) open and lock in turn, and ask each other for a code. Each round the one shows
 a code and the other scans it, both are open; the first locks and asks; the other locks too, and the first asks again. The next round it is the other way round. Every ask has to come up once on the other one,
-no more (`both`: when both are locked the other one asks at the same
+by the relay and not by the local network (each connection that was opened is looked at), no more (`both`: when both are locked the other one asks at the same
 moment), and the sessions between the two may not throw each other out: how many connections each opened is counted, and more than MOST a round is a loop. The last line says ok or FAILED."""
 import json, os, pathlib, shutil, subprocess, sys, time
 ui, base, go, new, mode = sys.argv[1:6]; rounds = int(sys.argv[6]) if len(sys.argv) > 6 else 6; both = "both" in sys.argv[7:]; bad = 0; MOST = 12
@@ -55,7 +55,7 @@ try:
     a, b = start("a", "".join(one) + "end", 390), start("b", "".join(two) + "end", 390)
     for p in (a, b): p.wait()
     A, B = (p.log.read_text(errors="replace").splitlines() for p in (a, b))
-    seen, dials, steps = [], [], []
+    seen, dials, steps, near = [], [], [], 0
     for who, L in (("a", A), ("b", B)):
         was = False
         for l in L:
@@ -65,7 +65,7 @@ try:
                 up = l.startswith("FAIL")
                 if up and not was: seen.append((at, who))
                 was = up
-            if "road: dial" in l and ": open" in l: dials.append(who)
+            if "road: dial" in l and ": open" in l: dials.append(who); near += "this network" in l
             if "trap" in l or l.startswith("FAIL") and not any(x in l for x in ("expectnot", "press Share", "press Done")): steps.append(who + ": " + l[:150])
         if not any(l.startswith("ok   end") for l in L): steps.append(who + " did not come to its end")
     asked.sort(); seen.sort()
@@ -75,6 +75,7 @@ try:
         good = len(came) == 1 and came[0] < 10; bad += not good
         print(("ok   " if good else "BAD  ") + f"ask {i + 1} of {who}: " + (", ".join(f"{x:.1f} s" for x in came) or "NOT SHOWN") + ("" if len(came) < 2 else f"   SHOWN {len(came)} TIMES"), flush=True)
     for x in steps[:8]: print("BAD   " + x)
+    if near: print(f"BAD  {near} of {len(dials)} connections went by the local network: this says nothing of the relay"); bad += 1
     bad += len(steps); loop = len(dials) > MOST * rounds; bad += loop
     print(("BAD  " if loop else "ok   ") + f"{len(dials)} connections opened in {rounds} rounds")
 finally:
