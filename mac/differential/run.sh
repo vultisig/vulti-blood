@@ -24,7 +24,7 @@ make() {   # make <folder> <build arguments ...>
 }
 rm -f "$t"/own/libvulti_blood.a "$t"/own/test "$t"/clang/libvulti_blood.a "$t"/clang/test   # a build that fails must not leave the last one to be compared
 make "$t/own" & make "$t/clang" --clang & wait
-[ -x "$t/own/test" ] && [ -x "$t/clang/test" ] || { echo "NOT as expected: a library was not built"; exit 1; }
+"$ffi/build.sh" --is-fresh "$t/own" "$t/clang" && [ -x "$t/own/test" ] && [ -x "$t/clang/test" ] || { echo "NOT as expected: a library was not built"; exit 1; }
 for d in own clang; do echo "$d: $(tail -1 "$t/$d/log")"; done
 ! cmp -s "$t/own/libvulti_blood.a" "$t/clang/libvulti_blood.a" || { echo "the two back ends gave one file"; exit 1; }
 bad=0 n=0
