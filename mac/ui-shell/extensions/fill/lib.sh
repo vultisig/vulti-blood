@@ -1,6 +1,6 @@
 #!/bin/sh
 # The Blood library of the AutoFill extension: `app.fill` (blood/ui_app) behind C.
-#   BLOOD_SRC=<clone of vultisig/blood> BLOOD_STD_STORE=<its std> lib.sh <a workspace of its own; it is made anew> mac|stock|arm|stand [script that breaks <workspace>/app ...]
+#   BLOOD_SRC=<clone of vultisig/blood> BLOOD_STD_STORE=<std of the pinned compiler> lib.sh <a workspace of its own; it is made anew> mac|stock|arm|stand [script that breaks <workspace>/app ...]
 #     mac     on a Mac: <workspace>/libvulti_fill.a and vulti_fill.h
 #     stock   the same with two calls more, for stock.m alone: a vault of made-up logins, and its end
 #     arm     elsewhere: the same for macos-arm64 as objects, and what a Mac would still have to link; it cannot run

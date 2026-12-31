@@ -1,7 +1,7 @@
 #!/bin/sh
 # The app's program for bundle.sh --exe, as small as its link can make it: blood/ui_app/workspace.sh, then a release build. It is the one that ships: the tests'
 # driver (walks, a window over a test folder) is not in it.
-#   BLOOD_SRC=<the toolkit> BLOOD_STD_STORE=<its std store> mac/ui-shell/app.sh [--driver] <new folder> [flag of `blood build` ...]
+#   BLOOD_SRC=<the toolkit> BLOOD_STD_STORE=<std of the pinned compiler> mac/ui-shell/app.sh [--driver] <new folder> [flag of `blood build` ...]
 # makes <folder>/ws and <folder>/vulti-ui. VB_MAP=<file> writes the linker's map there too.
 # --driver: <folder>/vulti-ui-driver too, the program for walk.sh and all the other tests, linked a second time from the same objects, which stay in
 # <folder>/objects with the maps beside them; same.py then has to find every function of the first the same in the second.

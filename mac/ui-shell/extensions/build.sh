@@ -2,7 +2,7 @@
 # Two extensions: a class in Objective-C by clang over a Blood library each.
 #   mac/ui-shell/extensions/build.sh --sign CERTIFICATE [--profile AUTOFILL.provisionprofile --words i18n/words [--id ID] [--exports]] [output folder]
 #   --exports: AutoFill's says that its app takes other apps' exports (bundle.sh --exports); for the owner's bundle alone, never a probe's
-#   BLOOD_SRC=<clone of vultisig/blood> BLOOD_STD_STORE=<its std>: only AutoFill needs them (blood/ui_app/workspace.sh)
+#   BLOOD_SRC=<clone of vultisig/blood> BLOOD_STD_STORE=<std of the pinned compiler>: only AutoFill needs them (blood/ui_app/workspace.sh)
 # Makes VultiSafari.appex and, with a profile for ID (org.vulti.blood.probe.autofill), VultiAutoFill.appex, signed, for mac/ui-shell/bundle.sh --plugin;
 # and fill-stock, the probe bundle's program, which makes a vault of made-up logins for it. Safari's has no Swift; AutoFill's has the one file of CryptoKit
 # (../keys, decision 36). Elsewhere than on a Mac: checks and tests what can be, and stops there. Installs and registers nothing.
