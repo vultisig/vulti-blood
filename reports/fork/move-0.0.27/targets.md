@@ -5,7 +5,7 @@ Branch **`vulti/targets-0.0.27`** of `vultisig/blood`, new, **head 0dda65b329878
 the fork's `vulti/all-0.0.27` at f26e8fb6, then one merge of `vulti/targets` (2e45687f, which already held `vulti/android-x64` f981fe0f): 7faf9196; one commit that changes a test, 837e89c1; then `vulti/all-0.0.27` merged again each time it moved: abfcd1d6 (registers cleared on return to C, 249d5dfa2; `android-arm64` at API 31, abfcd1d60) as f023ffaf, and **84a96f9c** (a wait inside an export frame, in std) as 0dda65b3. No branch was replaced; no pull request (the fork has none).
 **Every figure for 0.0.27 below is of 0dda65b3.** The same checks were run before on 837e89c1 and on f023ffaf, with the same answers each time.
 
-**This commit is the one compiler for every platform** (the coordinator's decision of 30 December, with the fork session): built by the recipe of `compiler.md` it is `eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f`, 51,366,048 bytes, `blood 0.0.27 (#aee9ed64)`; built here too, the fourth build with that hash. The branch is closed: nothing more goes into it. The watch's 32-bit targets are begun on `vulti/targets-watch` (the last section).
+**This commit is the one compiler for every platform** (the coordinator's decision of 30 December, with the fork session): built by the recipe of `compiler.md` it is `eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f`, 51,366,048 bytes, `blood 0.0.27 (#aee9ed64)`; built here too, the fourth build with that hash. The branch is closed to me; the fork session has since put one commit on it, the candidate 565f42c7b (`f77f9ca7…b712b`), for which the core comes out byte for byte the same on every target (its own section below). The watch's 32-bit targets are begun on `vulti/targets-watch` (the last section).
 
 **The compiler builds, the core's static library builds for every target the branch has, and where it could be run here it answers as the Rust does: 0 wrong.**
 **Not there, on 0.0.25 or now: `arm64_32` watches and Android `armeabi-v7a`.** Neither is on `vulti/targets` or `vulti/android-x64`; see the end.
@@ -116,6 +116,29 @@ My counts below were made with a `--dev` build of 0dda65b3 (`8abd1f39…d99d`, 1
 **The pins must say which clang makes Android's objects.** I would name the NDK's (r29): the Android session links with it anyway, and one clang fewer is in play.
 
 **Which compiler each platform is built with: the same one, `vulti/targets-0.0.27` at 0dda65b3, `eb60a19b`.** It is `vulti/all-0.0.27` at 84a96f9c with 33 files more, and for the targets that `all-0.0.27` has it changes three things only: `std.os.host_cpu` and `host_arch_raw` answer from a constant (records and two system call numbers; not the futex number), folders on Apple's systems other than macOS are read with `getattrlistbulk`, and `is_x86_64_target` asks the processor. I did not compare the IR of the two compilers for those targets; the core proved on this one is the answer I have. `android-x64` exists on this one alone.
+
+### The candidate that follows it: 565f42c7b, and the core is the same bytes
+
+The fork session added one commit to the branch after it was closed, with the coordinator's word: **565f42c7b3009970a736a6168a2c240641a4c5e0**, "a constant may reach a question about the target". It mends a fault my "CPU as a constant" caused: the check before compile-time evaluation refused every `cpu_has`, so a `const` that could reach `std.os.host_cpu` no longer compiled (`std/sys/thread_tests`). The mend lets through a `cpu_has` whose mask is a fact of the target; code generation is untouched. I read it and its five tests.
+
+Built by the recipe here (fresh checkout, empty cache): `f77f9ca7f8b27d60757b2b9268a34e229b819e658cc873dbdb2f5792b49b712b`, 51,366,240 bytes, as the fork session announced.
+
+**The core built by it against the core built by `eb60a19b`, both recipe compilers, the core frozen at vulti-blood 6cee705a: identical for every target** (31 December).
+
+| Target | What was compared | Both give |
+|---|---|---|
+| `linux-x64` | the static library (the shipped pipeline) | `3c6dd0adde16db99`, 14,169,088 bytes |
+| `linux-arm64` | the static library | `4f4b3a9cbc8b7ddd`, 13,893,864 |
+| `android-arm64` | the static library, with the NDK's clang and with clang 18 | `4c430d8e53ee0e55`; `5c59711ecc09fe12` |
+| `android-x64` | the static library, with the NDK's clang and with clang 18 | `b334a87c206cd99e`; `a12be14add310fd9` |
+| `windows-x64` | the static library, both built on the day with the same `cc.sh` | `6e0bb75c3231c7c2`, 17,005,624 |
+| `windows-arm64` | the same | `37292b2a0ec56e7b`, 15,862,760 |
+| `ios-arm64`, `ios-sim-arm64`, `watchos-arm64`, `watchos-sim-arm64` | **not a shipped object:** the IR (188 pieces each) and my clang-18 objects of it | IR `56f2e2558352eb6e`, `f08a0ba53787729c`, `6ca86383400f1e03`, `4bc3e23b70ce9ed3`; objects `e5f430af42cf48ca`, `d045de6a7f9031da`, `d7f7d356d920ec3c`, `30941d1b53208a2d` |
+| `wasm32-unknown`, `wasm32-wasi` | the same, 183 pieces each | IR `4349b483d7d32c8a`, `ec668860265ed9e3`; objects `32163c40d130eec5`, `32ebf75e539dd8cc` |
+
+Nothing was run anew for it: the bytes are the ones that ran. The two Windows hashes are not those of the tables below (`815156cbeb28af68`, `5baf441ad3c6db79`): the archive names its members by a key that takes in the bytes of `windows/pkg/toolchain/cc.sh`, which vulti-blood 3f69f05f changed; all 188 objects inside are the same.
+
+**A mistake of mine in the order of work:** the coordinator asked for this comparison at 19:18 on 30 December and held the pin on it. I did not read my queue until 00:48 and worked on `armeabi-v7a` meanwhile; the comparison was sent at about 02:30.
 
 ## The core, target by target
 
@@ -231,6 +254,7 @@ Branch **`vulti/targets-watch`** of `vultisig/blood`, new, on 0dda65b3; **not** 
 - **The other targets do not move.** With the compiler of the first commit the core comes out byte for byte as with the pinned one for every other target: the six libraries (`linux-x64` `3c6dd0adde16db99`, `linux-arm64` `4f4b3a9cbc8b7ddd`, `android-arm64` `4c430d8e53ee0e55`, `android-x64` `b334a87c206cd99e`, `windows-x64` `815156cbeb28af68`, `windows-arm64` `5baf441ad3c6db79`), and IR and objects of the four Apple targets and of both wasm32 ones. **With the compiler of the head (a82b9a630) the same again, all twelve: the rule holds for the branch as it stands.** (Also for the third commit, all twelve; for the second, the six libraries.) The compared compilers are `--dev` builds of the branch against the pinned compiler's output; the commit that goes into a pin is to be built by the recipe and compared once more.
 - **A failed `mmap` is seen again (42ce8ddaa).** Its answer is narrowed to a 32-bit pointer and was widened back with zeros, so the failure word, all ones, came back as `0x00000000ffffffff` and no comparison with `MAP_FAILED` saw it; the allocator trapped a step later in place of reporting "no memory". That one word now widens to 64-bit all ones, every other address as before (not sign-extended: a 32-bit process maps above 2 GiB). Exactly the 8 `mmap` call sites of the core's IR for `arm64_32` change; 188 of 188 objects (9,252,720 bytes). A test holds it. **The byte rule holds for 42ce8ddaa: all twelve other targets as the pin gives them.** Found on 32-bit ARM under qemu, where it could be run.
 - **Windows library hashes follow `windows/pkg/toolchain/cc.sh`.** The archive's members are named by a key that takes the C compiler wrapper's bytes in. Since vulti-blood 3f69f05f changed that file, the pinned compiler itself gives `windows-x64` `6e0bb75c3231c7c2` and `windows-arm64` `37292b2a0ec56e7b` (17,005,624 and 15,862,760 bytes as before); all 188 objects inside are byte for byte those of `815156cbeb28af68` and `5baf441ad3c6db79`. The comparisons from here on are against the pin rebuilt with today's wrapper.
+- **The Apple Watch session ran it** (under its emulation, not on a watch; `reports/watch/arm64-32.md` on `vulti-wip/watch-phone`): on a82b9a630 and again on 42ce8ddaa, 23 parts of the core (not `pictures`), 1,778,774 cases, 0 traps, 0 wrong; traps come back as errors without the crash trace; `@scrub` leaves 0 of 200 secret words on the stack where an unmarked function leaves 146 to 148; 2,863 SHA instructions, none a Series 4 lacks (the core has no AES, so that switch is not tried); and the `mmap` mend tried: with the first or second mapping refused, a82b9a630 dies and 42ce8ddaa goes on, 25,000 checks right.
 - Tests: the files that count targets or pin the runtime's C declarations pass (two expectations moved: the list of declarations that differ on 32 bits, and its fingerprint); in the others only upstream's clang-23 tests fail, the same ones as on 0dda65b3.
 - **Nothing was linked and nothing has run.** A watch of that kind is the only place it can run: the simulator is arm64.
 
@@ -308,7 +332,9 @@ It is a larger case than `arm64_32`: another instruction set, not only another p
 
 **About three weeks was the guess; steps 1, 2 and 6 took a day once it could be run.** What is left is steps 3's rest, 4, 5's `@scrub`, 7, 8 on a real system, 9.
 
-**What the Wear session must supply:**
+**What the Wear session has supplied (30 December):** the list of C functions its arm64 library asks for (all of those found above are in it; it adds `fstat`, `strncmp`, the `pthread_mutex_*` and `pthread_once` of its own C layer); NEON may be assumed (the released app's 32-bit Rust library is itself marked NEON; no watch could be asked); `minSdk` is 33, so API 31 here is below the floor; it holds Android 13's 32-bit linker and libraries and qemu-arm with an instruction counter, and its recorded calls play there on the released 32-bit Rust library (1,495 calls, 0 wrong). It offers to run this core for a named commit: the merged head below, once pushed.
+
+**What was asked of it:**
 - **Which watches:** `adb shell getprop ro.product.cpu.abilist` of a watch people own, and whether NEON may be taken for granted (the NDK's default for `armeabi-v7a` says yes; the processor floor follows it unless a watch says no).
 - **The 32-bit system to run under:** for arm64 it ran the library under emulation with Android 13's own libc; the same for `armeabi-v7a` (the linker and libraries of a 32-bit image), so that the proof is not only the NDK's static Bionic.
 - **Its checks with the ABI as a parameter:** `wear/lib.sh` takes it already; the recorded calls and the Rust's answers for them, built for `armeabi-v7a` too, for the speed table.
