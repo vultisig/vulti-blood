@@ -1,24 +1,13 @@
 #!/bin/sh
 # Builds blood/quick (release) as the static library this crate links, and as
-# a cdylib for its size. Blood must be installed already (../BLOOD_VERSION).
+# a cdylib for its size. The compiler is release/pins' (scripts/compiler.sh).
 # VQ_SRC names another copy of the package (the broken copies of the
 # harness's self-test), VQ_OUT where its library goes.
 set -eu
 cd "$(dirname "$0")/.."
-# The caller's Blood first (the fork's env.sh puts it there), then the
-# installed one. Which one it is, is printed: the fork calls itself 0.0.23 as
-# upstream's does, and only the hash tells them apart.
 PATH="$PATH:$HOME/.blood/bin"
 export PATH BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-echo "build-blood: $(command -v blood), $(blood --version)"
-# The build hash differs per platform; version and store vintage must match,
-# or VB_BLOOD=<version> says that another is meant.
-want=$(sed 's/(#[0-9a-f]*, /(/' BLOOD_VERSION)
-have=$(blood --version | sed 's/(#[0-9a-f]*, /(/')
-[ "$want" = "$have" ] || case "$have" in
-    "blood ${VB_BLOOD:-none} "*) ;;
-    *) echo "this is '$have', pinned is '$want': VB_BLOOD=<version> to build with it" >&2; exit 1 ;;
-esac
+scripts/compiler.sh harness-quick   # release/pins' compiler and no other (VB_BLOOD=<version>: a trial)
 out=${VQ_OUT:-$(pwd)/target/m-quick/blood}
 src=${VQ_SRC:-$(pwd)/blood/quick}
 # The package stands on copies: refuse stale ones.

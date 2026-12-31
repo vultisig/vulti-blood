@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds blood/actlog (release) as the static library this crate links.
-# Blood must be installed already (../BLOOD_VERSION).
+# The compiler is release/pins' (scripts/compiler.sh).
 #
 #   target/m-actlog/blood/libva_actlog.a
 #
@@ -11,14 +11,7 @@ set -eu
 cd "$(dirname "$0")/.."
 PATH="$PATH:$HOME/.blood/bin"
 export PATH BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-echo "blood: $(command -v blood), $(blood --version)" >&2   # the caller's, else the installed one; the hash tells the fork from upstream's
-# The build hash differs per platform; version and store vintage must match.
-want=$(sed 's/(#[0-9a-f]*, /(/' BLOOD_VERSION)
-have=$(blood --version | sed 's/(#[0-9a-f]*, /(/')
-[ "$want" = "$have" ] || case "$have" in
-    "blood ${VB_BLOOD:-none} "*) ;;
-    *) echo "this is '$have', pinned is '$want': VB_BLOOD=<version> to build with it" >&2; exit 1 ;;
-esac
+scripts/compiler.sh harness-actlog   # release/pins' compiler and no other (VB_BLOOD=<version>: a trial)
 if [ -z "${VA_PKG:-}" ]; then harness-actlog/sync-copies.sh --check; fi
 # No secret text copied by `.clone()` (blood/merge/entry.blood, "copying").
 [ -n "${VA_PKG:-}" ] || python3 -I scripts/check-clones.py merge actlog

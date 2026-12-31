@@ -45,8 +45,7 @@ if [ "${1:-}" = --into ]; then
 fi
 [ $# -gt 0 ] || set -- macos-arm64 linux-x64 linux-arm64
 
-want=$(cat BLOOD_VERSION) have=$(blood --version)
-[ "$want" = "$have" ] || { echo "build-desktop: installed '$have', pinned '$want' (BLOOD_VERSION)" >&2; exit 1; }
+scripts/compiler.sh build-desktop
 
 ANDROID_NDK_HOME=${ANDROID_NDK_HOME:-/opt/homebrew/share/android-commandlinetools/ndk/29.0.14206865}
 export ANDROID_NDK_HOME
