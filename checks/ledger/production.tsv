@@ -74,7 +74,7 @@ windows	V	green	reports/production/windows.md	| The core's cases against the Rus
 linux	F	red	reports/production/TEST-NOW.md	dragging the key picture out of the window is not built.	Also a photo of a code is not read (TEST-NOW, 4438). No landing. Linux session.
 linux	U	run	-	-	Moves 27/27 x4, two vaults 72/72, large 7/7 on Linux (upgrade/report.md). Left: released and ours running together on one desktop; share page stays "Sending" ~1 in 60 (walks session).
 linux	I	red	reports/upgrade/report.md	`core/released.blood` is called by no build.	Released store opens 43/43 only by code no build calls; package/folder names are constants (as-update.md). Linux session.
-linux	S	red	reports/production/TEST-NOW.md	a press on Lock did nothing now and then and the second one locked	Unmended (3 of 8 new keys). Dump and keyring reds mended (no_dumps_linux.c, identity.py). callers.patch for pictures also unapplied.
+linux	S	red	reports/production/TEST-NOW.md	a press on Lock did nothing now and then and the second one locked	A press on Lock could be lost (3 of 8 new keys): mended on branches, not on main. Picture callers.patch unapplied.
 linux	T	green	reports/production/release.md	the same of main 7c86390a (26.46, 4438) on the same two machines	x86-64 release build 0 of 52, 0 faults, switches write 0 bytes. arm64 package of 4438: TEST-NOW says check 0.
 linux	C	green	reports/fork/move-0.0.27/core.md	arm64 under qemu the same count, 0 wrong, 0 traps	Pin 565f42c7: 7.1M cases x86-64 and arm64, 0 wrong; slow gate core 348/0 and 24 harnesses 285/0.
 linux	P	red	reports/fork/move-0.0.27/core.md	| newLogin | 0.87 | 1.50 | 1.72 (1.70 to 1.75) | open |	Core rows over the Rust, no mend. Start-screen CPU red mended; app beats released on start, get, save, size. Core session.
@@ -128,22 +128,22 @@ safari	H	device	reports/ext/try-it.md	**Safari**: inside the Mac app, through th
 safari	D	device	reports/ext/try-it.md	**Safari**: inside the Mac app, through the Mac's queue (`mac.md`). It has not been used in Safari by anyone.	Mac: follow ext/mac.md Build from a clean checkout; its steps still name 3f6bfc16 clone and were not run whole
 safari	E	device	reports/ext/try-it.md	**Safari**: inside the Mac app, through the Mac's queue (`mac.md`). It has not been used in Safari by anyone.	Mac: release/build.sh mac twice with the appex; not shown (release.md). owner: signing, notarizing
 safari	V	run	reports/ext/report.md	`blood/ext/safari` its Blood part	Run blood/ext/safari tests and build the appex on 565f42c7; no report on 0.0.27
-wasm	F	red	reports/production/TEST-NOW.md	Known not to work: linking with real devices (greyed out); installing, and opening without a network; AutoFill, the	4438 page: no real-device linking, AutoFill, extension, agents, ssh; feature table (221) still has stand-in, unwalked and impossible rows. No mend
-wasm	U	nobody	reports/production/TEST-NOW.md	**Not run: Safari, a phone, pairing on this module.	No backup, kit or pairing run between the current module and released 26.6-26.9; linking greyed on the public page. wasm session
-wasm	I	nobody	-	-	does not apply: there is no released browser app to replace; own older vaults open (demo.md 4438). No report says it does not apply
-wasm	S	red	reports/web/demo.md	The browser stores that key unsealed beside it	Paste residue mended (0 left, 4438), but the key sealing the kept files and device keys lies unsealed in the profile; clipboard can keep a secret
-wasm	T	red	reports/web/demo.md	| Touch ID, Secure Enclave | STAND-IN: the check always says yes; keys as above |	Published app stands in for Touch ID (always yes); a browser has none. Release check itself is 0. owner: accept for an experiment or gate it
-wasm	C	nobody	-	-	Only xchacha and p256 ran under node/Chromium (older compiler); no whole core-vs-Rust differential on wasm32 with 565f42c7. Core session
-wasm	M	nobody	reports/web/demo.md	**Release build 4438** (main `7c86390a6`	Part: 4438 781+81+24 checks, drops 383, app 548, two devices in page, 1,000 logins. No tab killed mid-save, full quota or bad network run
+wasm	F	red	reports/production/TEST-NOW.md	Known not to work: linking with real devices (greyed out); installing, and opening without a network; AutoFill, the	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): experiment, for test vaults, as its honest end.
+wasm	U	nobody	reports/production/TEST-NOW.md	**Not run: Safari, a phone, pairing on this module.	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): 26.6-26.9 into the browser 8 of 8, out refused as decided.
+wasm	I	nobody	-	-	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): does not apply.
+wasm	S	red	reports/web/demo.md	The browser stores that key unsealed beside it	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): experiment as the honest end.
+wasm	T	red	reports/web/demo.md	| Touch ID, Secure Enclave | STAND-IN: the check always says yes; keys as above |	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): experiment as the honest end.
+wasm	C	nobody	-	-	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): wasm32 run queued with core.
+wasm	M	nobody	reports/web/demo.md	**Release build 4438** (main `7c86390a6`	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): 28 checks, 66 kills, 0 lost.
 wasm	H	device	reports/production/TEST-NOW.md	**Not run: Safari, a phone, pairing on this module.	A person opens app.html on a real computer, a phone, and Safari; make vault, reload, unlock, backup and restore
-wasm	D	run	-	-	Follow demo.md "Build it" / release/build.sh wasm on a clean machine; README still says 0.0.22. Release + wasm sessions
-wasm	E	run	reports/web/demo.md	twice with empty caches the same bytes	release/build.sh wasm twice, not a rehearsal, on 4438+ and report sums; twice-same shown only on a 0.0.27 candidate. No wasm step in release-steps.md
-wasm	V	nobody	reports/web/demo.md	**Release build 4438** (main `7c86390a6`	Part: 4438 suites on 0.0.27, 0 bad; code by LLVM 18.1; core not re-proved on wasm32. Core + wasm sessions
+wasm	D	run	-	-	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): from nothing in 8 minutes.
+wasm	E	run	reports/web/demo.md	twice with empty caches the same bytes	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): two clones, one archive.
+wasm	V	nobody	reports/web/demo.md	**Release build 4438** (main `7c86390a6`	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): wasm32 run queued with core.
 mac	L	run	-	-	Thin words: ui-text is in pinned toolkit 7877893d (move-0.0.27/toolkit.md), never pictured. Mac agent: render.md 5k/5l and pictures beside Swift app on 4439.
 chrome,edge,firefox	P	red	reports/speed-of-work/extension-and-web.md	The zip is 8 % larger than the released one (98,846 bytes, 91,151)	speed: no difference beside released 26.9 on Linux (40 rounds; two rows not run in Firefox); red by size only, if the zip counts
-wasm	P	red	reports/speed-of-work/extension-and-web.md	| Imported | 4,430 | 4,116 |	1,000 logins: import 4.4 s, opening 3.4-3.9 s, page stands still; P-384 slower than the Rust crate. Web session, then core.
+wasm	P	red	reports/speed-of-work/extension-and-web.md	| Imported | 4,430 | 4,116 |	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): 3.3 s stand-still, being mended.
 ios	P	run	reports/speed-of-work/iphone.md	**No iPhone and no simulator has run this yet.**	iOS agent: ios/ui_shell/time.sh on vulti-wip/speed-rows 0342bd637; a phone needs a trial app id (owner:).
 mac	R	device	reports/production/notices.md	| Mac | `Contents/Resources/Notices/`	notices in the bundle and shown (6abd29316), no manifest asked; built by no Mac (Mac queue); VoiceOver unheard
 ios	R	device	reports/production/notices.md	Made by `apple-store/privacy.py` for the iPhone app	notices and privacy manifest made by the build (6abd29316), compared on Linux only; Mac agent: test-now/iphone.sh; VoiceOver
 watch	R	device	reports/production/notices.md	| Apple Watch | `words/` in the watch app	notices carried (6abd29316), shown nowhere as released; built by no Mac; a reader once on a watch
-wasm	R	run	reports/production/notices.md	**The public page has them after its next publishing**	notices are published with the next publishing (wasm session); then a screen reader once
+wasm	R	run	reports/production/notices.md	**The public page has them after its next publishing**	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): check.py 0 found; a reader on a device.
