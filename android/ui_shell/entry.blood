@@ -404,28 +404,6 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         }
     } else if d.reader.heard(mut d.view, ev, d.front.presence == .Visible && !d.layout_pending) {
         if person_input(d.front.presence, ev) { d.front.touched = app.phone.since_start_ms() }
-    } else if ev.kind == ui.android.EV_TEXT_SCALE {
-        let action = phone_text_size(text, d.front.s.phone_action_pt, 15.0)
-        let body = phone_text_size(text, d.front.s.preview_body_pt, app.look.BODY)
-        let settings = app.system.SettingsText {
-            title: body
-            detail: phone_text_size(text, d.front.s.system.settings_text.detail, app.look.SMALL)
-            callout: phone_text_size(text, d.front.s.system.settings_text.callout, app.look.CALLOUT)
-        }
-        if action != d.front.s.phone_action_pt || body != d.front.s.preview_body_pt || settings != d.front.s.system.settings_text {
-            if action != d.front.s.phone_action_pt { dismiss_paste(mut d.front) }
-            d.front.s.phone_action_pt = action
-            d.front.s.preview_body_pt = body
-            d.front.s.system.settings_text = settings
-            // Never activate a button after its bounds changed under a finger.
-            if phone_text_reflows(d.front.s) || app.system.settings_text_active(d.front.s) {
-                d.layout_pending = true
-                d.front.finger = .None
-                stop_pinch(mut d.front.s)
-                ui.android.cancel(mut d.view.inner.window)
-                d.view.inner.window.invalidate()
-            }
-        }
     } else if ev.kind == ui.android.EV_EDGES {
         if phone_edges(mut d.view.inner.window, mut d.front.edge, text) {
             d.layout_pending = true
@@ -730,16 +708,6 @@ fn pictures(mut s: App, h: u64) needs { ui.WindowHost } {
         app.picture_in(mut s, x.key, x.w, x.h, id)
     }
     if s.forget_pictures { s.forget_pictures = false; ui.forget_pictures() }
-}
-
-// Where a change of the system's text size must lay a screen of files out anew.
-fn phone_file_area(s: App) -> bool { s.file_page().is_some() || s.shared_file().is_some() }
-
-fn phone_text_reflows(s: App) -> bool {
-    s.menu != 0 || s.items.rows.menu.is_some() ||
-    !s.error.is_empty() || s.system.help.open.is_some() || phone_file_area(s) || s.sheet != .None ||
-        s.screen == .Scanning || s.screen == .CheckScan || s.screen == (Screen.CheckKey { code: false }) ||
-        s.screen == .KeyOpen || s.screen == .EmergencyPicture || s.items.eye.to != .Nothing
 }
 
 fn sized(mut d: Droid) {

@@ -444,13 +444,10 @@ fn sheet_bar(s: App, c: app.look.Ink) -> ui.Style { ui.Style { overlay: true, bg
 fn sheet_top(s: App, mut v: ui.View<Msg>, title: str, room: f32, c: app.look.Ink) {
     v.row("top", ui.Box { style: v.style(ui.Style { radii: .Some(ui.CornerRadii.new(ROUND, ROUND, 0.0, 0.0)), ..sheet_bar(s, c) }), h: .Fixed { pt: SHEET_TOP }, align: .Center, pad: ui.Insets { left: 48.0, top: 1.5, right: 20.0, bottom: 0.0 } }) { mut v =>
         if !title.is_empty() {
-            // The Android body size already includes the system font curve.
-            let android = s.words.os == .Android
-            let pt = if android { std.num.min(s.system.settings_text.title, 35.0) } else { app.look.BODY }
-            let visible = app.look.fit(mut v, title, app.look.font(pt, ui.FACE_BOLD), room)
-            app.look.say(mut v, "name", visible, pt, ui.FACE_BOLD, sheet_ink(s, c))
+            let visible = app.look.fit(mut v, title, app.look.font(app.look.BODY, ui.FACE_BOLD), room)
+            app.look.say(mut v, "name", visible, app.look.BODY, ui.FACE_BOLD, sheet_ink(s, c))
             v.describe_heading()
-            if android && visible != title { v.describe_name(title) }
+            if visible != title { v.describe_name(title) }
         }
     }
 }
@@ -463,9 +460,8 @@ fn sheet_end(mut v: ui.View<Msg>, c: app.look.Ink, buttons: |mut ui.View<Msg>| -
 
 /// The one field a question has: white, with what is wanted in it.
 fn word_field(s: App, mut v: ui.View<Msg>, hint: str, c: app.look.Ink) {
-    let pt = if s.words.os == .Android { s.system.settings_text.title } else { app.look.BODY }
-    let high = if s.words.os.phone() { std.num.max(s.detail_touch(), app.look.line_of(pt) + 8.0) } else { 24.0 }
-    let st = v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), pad: ui.Insets.xy(6.0, 4.0), radius: 6.0, bg: .Some(if s.dark { c.high } else { ui.Color.from_rgb(0xFFFFFF, 1.0) }), color: .Some(c.word), border_w: 1.0, border: .Some(c.line), font: app.look.font(pt, ui.FACE_REGULAR) })
+    let high = if s.words.os.phone() { std.num.max(s.detail_touch(), app.look.line_of(app.look.BODY) + 8.0) } else { 24.0 }
+    let st = v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), pad: ui.Insets.xy(6.0, 4.0), radius: 6.0, bg: .Some(if s.dark { c.high } else { ui.Color.from_rgb(0xFFFFFF, 1.0) }), color: .Some(c.word), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
     v.text_field("f$WORD", hint, s.fields[WORD], ui.FieldSpec { style: st, h: .Fixed { pt: high } }) { move change => .Edit { at: WORD, change: move change } }
 }
 
@@ -484,9 +480,9 @@ fn panel(s: App, mut v: ui.View<Msg>, name: str, w: f32, c: app.look.Ink, body: 
 }
 
 
-/// A phone's sheet button: its letters, the room beside them, and how high it is. Android's grow with the system's own text size.
-fn sheet_letters(ios: bool, pt: f32) -> (f32, f32, f32) {
-    if ios { (app.look.BODY, 24.0, 44.0) } else { (pt, 28.0, std.num.clamp(app.look.line_of(pt) + 16.0, 48.0, 60.0)) }
+/// A phone's sheet button: its letters, the room beside them, and how high it is.
+fn sheet_letters(ios: bool) -> (f32, f32, f32) {
+    if ios { (app.look.BODY, 24.0, 44.0) } else { (15.0, 28.0, 48.0) }
 }
 /// How wide one is that wants `want`, and two side by side, inside the 20 points at each side and the 8 between them.
 fn sheet_one(wide: f32, want: f32) -> f32 { std.num.min(std.num.max(0.0, wide - 40.0), std.num.max(66.0, want)) }
@@ -501,7 +497,7 @@ fn sheet_two(wide: f32, no: f32, go: f32) -> (f32, f32) {
 /// Cancel and what the sheet is for, on a phone. iOS has both as wide as the wider.
 fn sheet_pair(s: App, mut v: ui.View<Msg>, go: str, on: bool, c: app.look.Ink, move msg: Msg) {
     let ios = s.words.os == .Ios
-    let (pt, pad, high) = sheet_letters(ios, s.phone_action_pt)
+    let (pt, pad, high) = sheet_letters(ios)
     let font = app.look.font(pt, ui.FACE_SEMIBOLD)
     let (a, b) = (v.measure_text(s.t("Cancel"), font) + pad, v.measure_text(s.t(go), font) + pad)
     let both = std.num.max(a, b)
@@ -514,27 +510,21 @@ fn App.phone_form(s: App) -> bool {
     app.this_os.OS == .Ios && (s.sheet is .Login { .. } || s.sheet is .Item { .. } || (s.sheet == .AskLabel && s.under is .Login { .. }))
 }
 
-// Keep the full Android Settings action and its measured space in sync.
-fn App.form_action_pt(s: App) -> f32 {
-    if s.words.os == .Android { std.num.min(s.system.settings_text.title, 35.0) } else { app.look.BODY }
-}
-
 fn settings_reserve(s: App, mut v: ui.View<Msg>) -> f32 {
-    let w = std.num.max(64.0, v.measure_text(s.t("Done"), app.look.font(s.form_action_pt(), ui.FACE_SEMIBOLD)) + 32.0)
+    let w = std.num.max(64.0, v.measure_text(s.t("Done"), app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)) + 32.0)
     64.0 + if s.words.os == .Android { std.num.min(w, s.page_wide() * 0.5) } else { w }
 }
 
 fn form_action(s: App, mut v: ui.View<Msg>, key: str, label: str, limit: f32, confirm: bool, on: bool, c: app.look.Ink, move msg: Msg) {
-    let pt = s.form_action_pt()
     let high = if s.words.os == .Android { 48.0 } else { 44.0 }
-    let font = app.look.font_at(pt, if confirm { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center)
+    let font = app.look.font_at(app.look.BODY, if confirm { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center)
     let label_w = v.measure_text(label, font) + 32.0
     let w = std.num.min(limit, if s.words.os == .Android { std.num.max(label_w, high) } else { label_w })
     let title = app.look.fit(mut v, label, font, w - 20.0)
     let bg = if confirm && on { c.primary } else { c.box }
     let look = ui.Style {
         corners: .Capsule, bg: .Some(bg), pressed_bg: .Some(app.look.mixed(bg, c.word, 0.12)), border: .Some(app.look.mixed(bg, c.primary, 0.22)), border_w: 1.0
-        font, color: .Some(if confirm { c.on_primary } else { c.primary }), pad: ui.Insets.xy(0.0, (high - app.look.line_of(pt)) / 2.0)
+        font, color: .Some(if confirm { c.on_primary } else { c.primary }), pad: ui.Insets.xy(0.0, (high - app.look.line_of(app.look.BODY)) / 2.0)
     }
     app.look.worded(mut v, key, title, .Fixed { pt: w }, high, on, look, bg, app.look.mixed(bg, c.word, 0.38), move msg)
     v.describe_name(label)
@@ -602,17 +592,16 @@ fn draw_asked(s: App, mut v: ui.View<Msg>, q: AskBox, c: app.look.Ink) {
             v.describe_dialog()
             v.describe_name(q.title)
             v.key(.Escape, ui.Mods {}, .Cancel)
-            let pt = if s.words.os == .Android { s.system.settings_text.title } else { app.look.BODY }
             v.col("words", ui.Box { gap: 10.0, pad: ui.Insets.xy(6.0, 0.0) }) { mut v =>
-                v.text_box("title", q.title, .Fill, .Hug, v.style(ui.Style { font: app.look.font_at(pt, ui.FACE_BOLD, if q.text.is_empty() { .Center } else { .Left }), color: .Some(c.word) }))
+                v.text_box("title", q.title, .Fill, .Hug, v.style(ui.Style { font: app.look.font_at(app.look.BODY, ui.FACE_BOLD, if q.text.is_empty() { .Center } else { .Left }), color: .Some(c.word) }))
                 v.describe_heading()
-                if !q.text.is_empty() { app.look.wrap(mut v, "text", q.text, pt, c.word) }
+                if !q.text.is_empty() { app.look.wrap(mut v, "text", q.text, app.look.BODY, c.word) }
                 if !q.field.is_empty() { word_field(s, mut v, s.t(q.field), c) }
             }
             let (keep, does) = (s.t(q.keep().0), s.t(q.go))
             let no = q.keep().1
             let phone = s.words.os.phone()
-            app.look.alert_pair(mut v, width - 30.0, if phone { s.detail_touch() } else { 30.0 }, pt, keep, does, q.on, !q.harmless, c, move no, q.msg.clone())
+            app.look.alert_pair(mut v, width - 30.0, if phone { s.detail_touch() } else { 30.0 }, app.look.BODY, keep, does, q.on, !q.harmless, c, move no, q.msg.clone())
         }
     }
 }

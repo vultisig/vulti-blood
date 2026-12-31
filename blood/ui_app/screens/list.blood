@@ -245,7 +245,7 @@ fn list_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 /// `Button` with `.press` and nothing of its own: its words, as large as they are.
 fn bare_button(s: App, mut v: ui.View<Msg>, key: str, en: str, pt: f32, c: app.look.Ink, move msg: Msg, room: f32 = 1000.0) {
-    let (t, font) = (s.t(en), app.look.font(pt, ui.FACE_REGULAR))
+    let (t, font) = (s.t(en), app.look.font(app.look.BODY, ui.FACE_REGULAR))
     let short = app.look.fit(mut v, t, font, room)
     v.stack(key, ui.Box.fixed(v.measure_text(short, font), app.look.line_of(pt))) { mut v =>
         app.look.press(mut v, "do", t, ui.Style {}, move msg)
@@ -840,7 +840,6 @@ fn menu_label_room(wide: f32, adding: bool, android: bool, choice: Choice) -> f3
 fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let phone = s.words.os.phone()
     let android = s.words.os == .Android
-    let pt = if android { std.num.min(s.system.settings_text.title, 35.0) } else { app.look.BODY }
     let held = s.items.rows.menu.is_some() && (phone || s.words.os.desktop())
     let adding = s.menu == MENU_ADD
     let row_keys = held && s.row_keys()
@@ -877,7 +876,7 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                         let x = all[i]
                         if x.apart { app.look.rule(mut v, "r$i", c) }
                         let key = if held { row_choice_press(true, i, x.msg) } else { x.key.clone() }
-                        let name = app.look.fit(mut v, x.name, app.look.font(pt, ui.FACE_REGULAR), menu_label_room(wide, adding, android, x))
+                        let name = app.look.fit(mut v, x.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), menu_label_room(wide, adding, android, x))
                         if x.on && x.msg is .Some(m) {
                             let action = if held && s.items.rows.menu is .Some(of) { Msg.RowPicked { of: of.clone(), n: i, name: x.name.clone(), origin: if !phone || m is .Items { msg: .MoveFolder { .. } } { .Some(choice_button(v.scope_id().child(key), x)) } else { .None } } }
                                 else if keyboard { Msg.ListMenuPick { n: i, key: key.clone(), turn: s.list_turn, back } }
@@ -885,9 +884,9 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                             if !x.sign.is_empty() {
                                 let high: f32 = if adding { if phone { 50.0 } else { 40.0 } } else if phone { 48.0 } else { 32.0 }
                                 let row: Option<RowOf> = if row_keys { s.items.rows.menu.clone() } else { .None }
-                                symbol_menu_row(mut v, key, x, name, high, c, move action, keyboard, i, s.list_turn, pt, row, s.items.rows.back)
+                                symbol_menu_row(mut v, key, x, name, high, c, move action, keyboard, i, s.list_turn, row, s.items.rows.back)
                             } else {
-                                menu_item(mut v, key, name, x.ticked, c, move action, if phone { 48.0 } else { 28.0 }, if android { pt } else { 0.0 })
+                                menu_item(mut v, key, name, x.ticked, c, move action, if phone { 48.0 } else { 28.0 })
                                 if keyboard { list_choice_keys(mut v, i, key, s.list_turn) }
                                 if row_keys && s.items.rows.menu is .Some(of) {
                                     row_choice_keys(mut v, s.items.rows.back, of, i, x.name)
@@ -896,11 +895,11 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                         } else if !x.sign.is_empty() {
                             v.row(key, ui.Box { h: .Fixed { pt: if phone { 48.0 } else { 32.0 } }, gap: 12.0, align: .Center, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
                                 v.row("glyph", ui.Box { w: .Fixed { pt: 28.0 }, justify: .Center }) { mut v => app.look.symbol(mut v, "icon", x.sign, 15.0, c.dim) }
-                                app.look.say(mut v, "text", name, pt, ui.FACE_REGULAR, c.dim)
+                                app.look.say(mut v, "text", name, app.look.BODY, ui.FACE_REGULAR, c.dim)
                                 v.describe_name(x.name)
                                 if x.ticked { v.spacer("gap", .Fill, .Fixed { pt: 1.0 }); app.look.symbol(mut v, "mark", "checkmark", 11.0, c.dim) }
                             }
-                        } else { app.look.say(mut v, key, name, pt, ui.FACE_REGULAR, c.dim) }
+                        } else { app.look.say(mut v, key, name, app.look.BODY, ui.FACE_REGULAR, c.dim) }
                         // Fitting only changes the displayed text. Keep the complete
                         // menu item or heading for assistive technology.
                         if name != x.name { v.describe_name(x.name) }
@@ -911,19 +910,15 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 
-fn menu_item(mut v: ui.View<Msg>, key: str, name: str, on: bool, c: app.look.Ink, move msg: Msg, height: f32 = 28.0, android_pt: f32 = 0.0) {
-    let style = ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.14)), color: .Some(if on { c.primary } else { c.word }), pad: ui.Insets.xy(10.0, 6.0) }
-    if android_pt > 0.0 {
-        style.font = app.look.font(android_pt, ui.FACE_REGULAR)
-        style.pad = ui.Insets.xy(10.0, (height - app.look.line_of(android_pt)) / 2.0)
-    }
+fn menu_item(mut v: ui.View<Msg>, key: str, name: str, on: bool, c: app.look.Ink, move msg: Msg, height: f32) {
+    let style = ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.14)), color: .Some(if on { c.primary } else { c.word }), font: app.look.font(app.look.BODY, ui.FACE_REGULAR), pad: ui.Insets.xy(10.0, (height - app.look.line_of(app.look.BODY)) / 2.0) }
     v.button_box(key, name, .Fill, .Fixed { pt: height }, v.style(style), move msg)
     v.describe_role(.MenuItem)
     if on { v.describe(ui.SELECTABLE | ui.SELECTED, "") }
 }
 
 /// Keep one full-width menu target. The glyph and visible label are decorative.
-pub fn symbol_menu_row(mut v: ui.View<Msg>, key: str, x: Choice, fitted: str, height: f32, c: app.look.Ink, move action: Msg, keyboard: bool, n: u64, turn: u64, pt: f32, row: Option<RowOf> = .None, back: ui.Id = ui.Id.none()) {
+pub fn symbol_menu_row(mut v: ui.View<Msg>, key: str, x: Choice, fitted: str, height: f32, c: app.look.Ink, move action: Msg, keyboard: bool, n: u64, turn: u64, row: Option<RowOf> = .None, back: ui.Id = ui.Id.none()) {
     v.stack(key, ui.Box { w: .Fill, h: .Fixed { pt: height } }) { mut v =>
         app.look.press(mut v, "do", fitted, app.look.tint(c.primary, 12.0, 0.10), move action)
         v.describe_role(.MenuItem)
@@ -936,7 +931,7 @@ pub fn symbol_menu_row(mut v: ui.View<Msg>, key: str, x: Choice, fitted: str, he
             v.row("glyph", ui.Box { w: .Fixed { pt: 28.0 }, h: .Fill, align: .Center, justify: .Center }) { mut v =>
                 app.look.symbol(mut v, "icon", x.sign, 15.0, c.primary)
             }
-            app.look.say(mut v, "text", fitted, pt, ui.FACE_REGULAR, c.word)
+            app.look.say(mut v, "text", fitted, app.look.BODY, ui.FACE_REGULAR, c.word)
             v.decorative()
             if x.ticked || !x.more.is_empty() {
                 v.spacer("gap", .Fill, .Fixed { pt: 1.0 })

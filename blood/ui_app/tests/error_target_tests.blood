@@ -17,43 +17,37 @@ fn error_touch_heard(mut t: AlertTouch, move m: Msg, move c: ui.Cmds<Msg>) -> ui
 test "phone errors keep OK visible above the keyboard and long text scrolls separately" {
     for os in [app.os.Os.Android, .Ios] {
         for size in [(260.0f32, 120.0f32), (480.0, 176.0), (320.0, 360.0)] {
-            for large in [false, true] {
-                let t = AlertTouch { s: App.new(app.words.Words.english()) }
-                t.s.words.os = os
-                t.s.w = size.0
-                t.s.h = size.1
-                t.s.error = std.text.repeat("Die Datei konnte nicht geöffnet werden. ", 15)
-                if large {
-                    t.s.system.settings_text.title = 26.0
-                    t.s.system.settings_text.callout = 24.0
-                }
-                let scene = ui.Scene.open<Msg>(96, size.0, size.1)
-                scene.prefer(.Instant)
-                let sh = ui.FakeShell {}
-                let _ = scene.step_with(t, mut sh, ui.OutlineText {}, error_touch_draw)
-                let panel = ui.key("alert").child("panel")
-                let why = panel.child("why")
-                let ok = panel.child("ok")
-                let box = scene.rect_of(panel) ?? ui.Rect.zero()
-                let text = scene.rect_of(why) ?? ui.Rect.zero()
-                let r = scene.rect_of(ok) ?? ui.Rect.zero()
-                assert box.x >= 0.0 && box.x + box.w <= size.0 && box.y >= 0.0 && box.y + box.h <= size.1
-                let side = t.s.detail_touch()
-                assert text.h > 0.0 && text.y + text.h <= r.y && r.h >= side && r.w >= side
-                assert r.x >= box.x && r.x + r.w <= box.x + box.w && r.y + r.h <= box.y + box.h
-                scene.input_with(mut t, .Wheel { x: text.x + 2.0, y: text.y + 2.0, dy: 120.0 }, error_touch_draw, error_touch_heard)
-                let _ = scene.step_with(t, mut sh, ui.OutlineText {}, error_touch_draw)
-                assert scene.scroll_of(why) > 0.0
-                let after = scene.rect_of(ok) ?? ui.Rect.zero()
-                assert after.x == r.x && after.y == r.y && t.closed == 0
-                let (x, y) = (r.x + r.w - 1.0, r.y + r.h - 1.0)
-                scene.input_with(mut t, .Down { x, y }, error_touch_draw, error_touch_heard)
-                scene.input_with(mut t, .Up { x, y }, error_touch_draw, error_touch_heard)
-                assert t.closed == 1
-                scene.input_with(mut t, .Key { key: .Enter }, error_touch_draw, error_touch_heard)
-                scene.input_with(mut t, .Key { key: .Escape }, error_touch_draw, error_touch_heard)
-                assert t.closed == 3
-            }
+            let t = AlertTouch { s: App.new(app.words.Words.english()) }
+            t.s.words.os = os
+            t.s.w = size.0
+            t.s.h = size.1
+            t.s.error = std.text.repeat("Die Datei konnte nicht geöffnet werden. ", 15)
+            let scene = ui.Scene.open<Msg>(96, size.0, size.1)
+            scene.prefer(.Instant)
+            let sh = ui.FakeShell {}
+            let _ = scene.step_with(t, mut sh, ui.OutlineText {}, error_touch_draw)
+            let panel = ui.key("alert").child("panel")
+            let why = panel.child("why")
+            let ok = panel.child("ok")
+            let box = scene.rect_of(panel) ?? ui.Rect.zero()
+            let text = scene.rect_of(why) ?? ui.Rect.zero()
+            let r = scene.rect_of(ok) ?? ui.Rect.zero()
+            assert box.x >= 0.0 && box.x + box.w <= size.0 && box.y >= 0.0 && box.y + box.h <= size.1
+            let side = t.s.detail_touch()
+            assert text.h > 0.0 && text.y + text.h <= r.y && r.h >= side && r.w >= side
+            assert r.x >= box.x && r.x + r.w <= box.x + box.w && r.y + r.h <= box.y + box.h
+            scene.input_with(mut t, .Wheel { x: text.x + 2.0, y: text.y + 2.0, dy: 120.0 }, error_touch_draw, error_touch_heard)
+            let _ = scene.step_with(t, mut sh, ui.OutlineText {}, error_touch_draw)
+            assert scene.scroll_of(why) > 0.0
+            let after = scene.rect_of(ok) ?? ui.Rect.zero()
+            assert after.x == r.x && after.y == r.y && t.closed == 0
+            let (x, y) = (r.x + r.w - 1.0, r.y + r.h - 1.0)
+            scene.input_with(mut t, .Down { x, y }, error_touch_draw, error_touch_heard)
+            scene.input_with(mut t, .Up { x, y }, error_touch_draw, error_touch_heard)
+            assert t.closed == 1
+            scene.input_with(mut t, .Key { key: .Enter }, error_touch_draw, error_touch_heard)
+            scene.input_with(mut t, .Key { key: .Escape }, error_touch_draw, error_touch_heard)
+            assert t.closed == 3
         }
     }
 }

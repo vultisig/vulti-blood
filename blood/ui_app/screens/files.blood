@@ -72,7 +72,7 @@ fn App.imports(s: App) -> bool {
 
 fn file_link_action(s: App, mut v: ui.View<Msg>, key: str, en: str, on: bool, c: app.look.Ink, move msg: Msg) {
     if s.words.os.phone() {
-        phone_plain_action(mut v, key, "b", s.t(en), std.num.max(PLAIN_ROW, s.detail_touch()), on, c.primary, move msg, false, s.preview_body_pt)
+        phone_plain_action(mut v, key, "b", s.t(en), std.num.max(PLAIN_ROW, s.detail_touch()), on, c.primary, move msg)
     } else {
         v.row(key, ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v =>
             say_button(s, mut v, "b", en, .Link, on, c, move msg)
