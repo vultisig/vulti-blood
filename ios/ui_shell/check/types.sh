@@ -7,4 +7,4 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); to=${1:?the folder to make}
 export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0
 sh "$here/../workspace.sh" "$to" > "$to.log" 2>&1 || { tail -5 "$to.log" >&2; exit 2; }
-rm -f "$to.log"; cd "$to"; blood check app
+rm -f "$to.log"; cd "$to"; "$here/../../../blood/ui_app/kept.sh" push-iphone "$to" blood check app   # a verdict over the same inputs is kept (kept.sh)

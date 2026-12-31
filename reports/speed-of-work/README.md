@@ -159,6 +159,34 @@ Each alone, clean `target/`. Before: main. After: branch `vulti-wip/speed-of-wor
   `sjson` fuzz 187 s, `picture_key` `seam` 176 s, `picture_gallery` vectors 117 s.
 - Not run: the 25 harnesses outside the root; a Mac; a planted fault (nothing is remembered between runs here).
 
+### The one command, `scripts/check.sh` (branch at `779ab28b`, not on main yet)
+
+Against the bar "green from a clean checkout, under 30 minutes and 8 GB on 4 cores". Clean `target/`, no Vulti clone.
+
+| | `86f3eab3` | `779ab28b` |
+|---|---|---|
+| compile (`--no-run`; with the clone and the Blood libraries in the second column) | 62 + 373 s | 376 s |
+| tests | 3,045 s | 1,576 s |
+| verdict | 346 ok, 23 ignored, 1 failed | 347 ok, 24 ignored, 0 failed |
+| `target/` | 9.7 GB | 4.8 GB |
+
+- Green: yes. Size: yes. Time: about 32 minutes, two over the bar.
+- The clone of Vulti (public, not checked out): 4 s, 150 MB. Without it one reference test failed and two
+  (`vb-picture`, `vb-picture_key`) passed having checked nothing ("is not there: skipped").
+- No debug info for dependencies; line tables for the workspace's own crates.
+- `picture_key` `tests/vectors.rs`, timed case by case: of 1,062 lines, the ten of `hide` and `embed_checked`
+  are 87% of its 29 minutes (reference 771 s, Blood 780 s over all lines); `--release` takes as long (1,670 s
+  against 1,748 s). Those ten are now a test of their own, ignored in a plain `cargo test`, 1,362 s alone,
+  run by `scripts/check.sh --slow`. Every other line stays in the plain test (333 s with the test beside it).
+- The 370 tests of the run before: 346 ok and 23 ignored the same; the one failure passes with the clone.
+- Planted faults in the Blood library, the split test against them: the harness's own `mark-at-half`
+  (`embed.blood`): the plain test refuses it in 262 s (embed lines differ). `hide` begun a step stronger
+  (`mod.blood`): the plain vectors test passes, the slow one refuses it (`hide/Photo-900x600` differs).
+  **So a fault that only `hide` shows is seen by these vectors only with `--slow`**: until something runs
+  `--slow` daily, nothing does. Whether `tests/seam.rs` or `differential.rs` would also see it was not tried.
+- Slowest left in the plain run: `picture_key` vectors 333 s, differential 244 s, `sjson` fuzz 205 s,
+  `picture_key` seam 155 s, `picture_gallery` vectors 100 s, `merge` properties 99 s.
+
 ## Not measured yet (this file grows)
 
 the whole gate on its own compiler (0.0.23, running), the lists of broken copies, `cargo test` from a clean checkout, the core's differential and
