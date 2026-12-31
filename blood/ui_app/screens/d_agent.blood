@@ -283,6 +283,8 @@ pub fn agent_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, key_
     }
 }
 
+/// The question is up and its Allow cannot be pressed yet: the seconds are counted, or it would stay grey in a window in which nothing moves.
+pub fn answers_soon(s: app.App) -> bool { if s.system.asking is .Some(a) { a.since != 0 && !may_answer(s) } else { false } }
 /// Whether an answer may be given now: the sheet has been up for a moment.
 pub fn may_answer(s: app.App) -> bool { if s.system.asking is .Some(a) { a.since != 0 && s.now >= a.since + MOMENT } else { false } }
 

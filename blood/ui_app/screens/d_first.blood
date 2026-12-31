@@ -6,7 +6,7 @@ namespace app.system
 pub const FIRST_RUN: str = "firstRunDone"
 
 @derive(Copy, Eq, Show) pub enum Stand { Not, Asking, On, Off }
-pub struct Permits { network: Stand = .Not, person: Stand = .Not, fill: Stand = .Not, passkeys: Stand = .Not, extension: Stand = .Not, rows: Vec<ui_shell.jobs.Permission> = [], codes: bool = false, browsers: bool = false, asks: bool = false, passwords: bool = false }
+pub struct Permits { network: Stand = .Not, person: Stand = .Not, fill: Stand = .Not, passkeys: Stand = .Not, extension: Stand = .Not, rows: Vec<ui_shell.jobs.Permission> = [], codes: bool = false, browsers: bool = false, asks: bool = false, passwords: bool = false, again: bool = false }
 
 fn Permits.of(a: Permits, what: ui_shell.jobs.Permission) -> Stand { match what { .Network => a.network, .Person => a.person, .Fill => a.fill, .Passkeys => a.passkeys, .Extension => a.extension, .Browsers => .Not } }
 fn Permits.put(mut a: Permits, what: ui_shell.jobs.Permission, to: Stand) { match what { .Network => a.network = to, .Person => a.person = to, .Fill => a.fill = to, .Passkeys => a.passkeys = to, .Extension => a.extension = to, .Browsers => () } }
@@ -76,6 +76,12 @@ pub fn look_at_switches(mut s: app.App) {
     if s.screen != (app.Screen.System { screen: .Permissions }) && s.screen != (app.Screen.System { screen: .FillSteps }) { return }
     for i in 0..s.system.allowed.rows.len() {
         let what = s.system.allowed.rows[i]
+        // Nobody says whether the local network was allowed there: it is tried once more, once for each return, and the row says Off until it is heard.
+        if what == .Network && s.system.allowed.network == .Off && !s.system.allowed.again {
+            s.system.allowed.again = true
+            s.ask(.App, .Allow { what, ask: true, reason: "" }, .System { wanted: .Allow { what, asked: false } })
+            continue
+        }
         if !(what is .Fill | .Passkeys | .Extension) || s.system.allowed.of(what) == .Asking { continue }
         s.ask(.App, .Allow { what, ask: false, reason: "" }, .System { wanted: .Allow { what, asked: false } })
     }
@@ -107,6 +113,7 @@ fn permit(mut s: app.App, what: ui_shell.jobs.Permission) {
 
 fn allow_reply(mut s: app.App, what: ui_shell.jobs.Permission, asked: bool, a: ui_shell.jobs.Answer) {
     let had = s.system.allowed.of(what)
+    if what == .Network { s.system.allowed.again = false }
     if !asked {
         // Only looked at: a no that nobody was asked for is no refusal.
         if a is .Yes { s.system.allowed.put(what, .On) } else if had == .On { s.system.allowed.put(what, .Not) }

@@ -162,6 +162,39 @@ test "on a Mac Safari's row opens Safari's own steps, and is green once Safari s
     }
 }
 
+/// As the window tells that it comes to the front, or goes: how many questions that made.
+fn turned(mut w: app.walk.Walk, there: bool) -> u64 {
+    let had = w.s.asks.len()
+    w.send(.Size { info: ui.WindowInfo { w: 900.0, h: 700.0, scale: 2.0, focused: there } })
+    w.s.asks.len() - had
+}
+
+test "back from the system's settings: what was turned on there is green, and the local network, once refused, is tried again and no more than once" {
+    let s = fresh()
+    s.words.os = .Mac
+    s.system.allowed.rows = [.Network, .Person, .Fill, .Extension]
+    s.screen = .System { screen: .Permissions }
+    let w = app.walk.Walk.new(move s, "")
+    // Not asked yet: the two switches are looked at, and the network is not, for that would be the question itself.
+    assert turned(mut w, false) == 0 && turned(mut w, true) == 2
+    allow_reply(mut w.s, .Network, true, .No)
+    w.s.asks.clear()
+    assert turned(mut w, false) == 0 && turned(mut w, true) == 3 && w.s.system.allowed.network == .Off
+    let n: u64 = 0
+    for x in w.s.asks { if x.job is .Some(j) { if j is .Allow { what: .Network, ask, .. } { assert ask; n += 1 } } }
+    assert n == 1
+    // It listens still: no second one.
+    w.s.asks.clear()
+    assert turned(mut w, false) == 0 && turned(mut w, true) == 2
+    allow_reply(mut w.s, .Network, false, .No)
+    assert w.s.system.allowed.network == .Off && !wants_network(w.s)
+    w.s.asks.clear()
+    assert turned(mut w, false) == 0 && turned(mut w, true) == 3
+    allow_reply(mut w.s, .Network, false, .Yes)
+    assert w.s.system.allowed.network == .On && wants_network(w.s)
+    w.s.close()
+}
+
 test "where the system asks about filling in by itself there is no page before it, and its name says whether passkeys are with it" {
     provide { std.sys.Host, std.os.Libc } {
         let dir = std.r#test.TempDir.with_prefix("first")?
