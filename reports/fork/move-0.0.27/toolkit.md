@@ -4,7 +4,7 @@ Branch `vulti/ui-0.0.27` in vultisig/blood: the joined 0.0.25 toolkit (`vulti/ui
 `vulti/ui-ios-mac`, the Android reader's mend (48fbf072) and the Windows wipe mend (55f6d229) taken in, then upstream's tag
 v0.0.27 merged by way of the fork's `vulti/all-0.0.27`, 907a23072, then f26e8fb64 and abfcd1d60. No branch was replaced.
 
-**Head 83bd1933d,** on the fork's abfcd1d60 (registers cleared on leaving a library, `std.mem.wiping`), with the secure session's codecs for a secret picture (`pkg/image/secret.blood`) and the Linux session's `image.decode_reduced` for pictures of up to 268 million points. The merge of upstream is 943b88c10; on it stand the Linux session's mend (any number of links at once, less motion
+**Head 7877893dc,** on the fork's abfcd1d60 (registers cleared on leaving a library, `std.mem.wiping`), with the secure session's codecs for a secret picture (`pkg/image/secret.blood`) and the Linux session's `image.decode_reduced` for pictures of up to 268 million points. The merge of upstream is 943b88c10; on it stand the Linux session's mend (any number of links at once, less motion
 where the processor draws), the Windows session's test of the drops, three more of Android's own role names, and the secrets session's change: the phone hosts log a trap's number, not its text,
 and Android's View host exits without a crash record; and the phones forget what was drawn, Android a secret as soon as it is hidden. The suite is green on Linux, frames are faster than on e83a66ea, no wipe is lost.
 It has not run on a Mac, on Windows or on a screen.
@@ -120,7 +120,7 @@ hash (4824c93f…): it differs in one 256-byte identity stamp and in no machine 
 
 | What | Result |
 |---|---|
-| `pkg/ui`, whole suite in four parts | 2,482 run on a099afadd by `pkg/ui/test.sh`, 2,481 pass; the head adds one line of a README, 1 fails, 2 skipped |
+| `pkg/ui`, whole suite in four parts | 2,484 run on the head by `pkg/ui/test.sh`, 2,483 pass, 1 fails, 2 skipped |
 | `pkg/image`, `pkg/motion` | 486 of 486, 51 of 51 |
 | `tools/ui-frames`, its scenes | 5 of 5 |
 | `apps/bdu`, `apps/bpm`, `apps/bterm`, `pkg/terminal`, which use the toolkit | check |
@@ -230,6 +230,10 @@ windows-arm64, macos-arm64, ios-arm64 and wasm32 has the hashes of the table abo
 
 Its two tests skip themselves here for want of headers; their programs built by hand pass, and one broken copy of each fails. They hold
 which connection is used and the 30 a second; no test makes a late click itself.
+
+## 7877893dc: every platform is to be built again
+
+`step.blood` and `view.blood` changed, which all platforms share; the hashes above are of earlier heads.
 
 ## Not checked here
 

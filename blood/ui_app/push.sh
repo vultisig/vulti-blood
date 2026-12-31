@@ -14,7 +14,7 @@ root=$(git -C "$here" rev-parse --show-toplevel)
 [ -z "$(git -C "$root" status --porcelain --untracked-files=no)" ] || { echo "push: commit or put aside what is changed first" >&2; exit 2; }
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 # No test, a Mac's above all, ever opens the installed app's folder or keychain: every workspace made here is held to the trial names.
-unset VB_OVER_INSTALLED VB_KIND VB_FOR REPLACES_RELEASED
+unset VB_OVER_INSTALLED VB_KIND VB_FOR REPLACES_RELEASED VB_TRIAL
 held() { python3 "$root/release/names.py" --check "$1" || { echo "push: $1 has not the names of a test build" >&2; exit 1; }; }
 export GIT_COMMITTER_NAME=vulti-admin GIT_COMMITTER_EMAIL=32980929+vulti-admin@users.noreply.github.com
 # The verdicts on what stays in memory hold for the machine code of this compiler and this LLVM: both are said.
@@ -70,6 +70,8 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     onto || { echo "push: a conflict to mend" >&2; exit 1; }
     # Asked with what goes out, after each merge: a commit that once is in main's history can't be taken out of it.
     python3 "$here/kept_out.py" HEAD || { echo "push: nothing is pushed" >&2; exit 1; }
+    # A merge that was left half done.
+    if git -C "$root" grep -nE '^(<{7}|>{7}) ' HEAD -- >&2; then echo "push: a conflict's marks are in the tree" >&2; exit 1; fi
     if [ -n "$tested" ]; then
         # Nothing came that the program is built from: pushed at once, before main moves again.
         if ! git -C "$root" diff --name-only "$commit" HEAD | grep -qE '^(blood|mac/blood-ffi|mac/ui-shell/extensions/fill)/'; then
@@ -101,7 +103,7 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     # (one of 27 s under a limit of 30, in 3 of 4 runs on 2026-12-30). On cores that are busy either way it costs nothing; with everything cached, a minute.
     wait $mac || { cat "$out" >&2; echo "push: the Mac's part does not compile; nothing is pushed" >&2; good=0; }
     wait $steps || { cat "$out.steps" >&2; echo "push: the walks (checks/walks/gate.sh); nothing is pushed" >&2; good=0; }
-    if wait $others; then tail -1 "$out.others"; else cat "$out.others" >&2; echo "push: the Windows or the Android app; nothing is pushed" >&2; good=0; fi
+    if wait $others; then tail -1 "$out.others"; else cat "$out.others" >&2; echo "push: the Windows, the Android or the iPhone app; nothing is pushed" >&2; good=0; fi
     wait $autofill || { cat "$out.fill" >&2; echo "push: AutoFill's library ($fill) fails; nothing is pushed" >&2; good=0; }
     if [ -n "$next" ]; then wait $next || { good=0; echo "push: Blood 0.0.25 (next.sh); nothing is pushed" >&2; }; cat "$out.next" >&2; fi
     # Two and three devices, as programs of their own: on 2026-12-27 a fault of theirs that no test here has was pushed. Then on their folder, whether the disk

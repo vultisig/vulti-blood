@@ -13,7 +13,7 @@ backup: a blob is not looked at~app/core/backup.blood~s/if (std.text.from_utf8_s
 backup: a cut file is said to be whole~app/core/backup.blood~s/if x.1 > file.len() - at { return (n, true) }/if x.1 > file.len() - at { return (n, false) }/~a backup: made
 backup: asked for each day~app/core/backup.blood~s/now - m.at >= REMIND_AFTER/now - m.at >= 86400/~when a backup is asked for
 backup: the folder is forgotten~app/core/backup.blood~s/^    k.auto = auto_of(d)$//~when a backup is asked for
-backup: the mark is not kept~app/screens/backup.blood~s/^    k.mark = .Some(mark)$//~the list asks for a backup
+backup: the mark is not kept~app/core/alone_key.blood~s/^    k.mark = .Some(mark)$//~the list asks for a backup
 backup: a panel that was closed counts as saved~app/groups/sharing.blood~s/.Cancelled => { s.sharing.said = more.clone(); s.lay_out() }/.Cancelled => s.backed_up(mark)?/~the list asks for a backup
 backup: Not now for good~app/groups/sharing.blood~s/s.sharing = State { left: move left,/s.sharing = State { not_now: s.sharing.not_now, left: move left,/~Not now hides
 backup: automatic, with no wait~app/groups/sharing.blood~s/s.now + AUTO_AFTER/s.now/~the page: a backup
@@ -298,7 +298,7 @@ last session: the box is not written again~app/core/places.blood~/^pub const AMO
 last session: the list of taken saves is the newest~app/core/inbox.blood~s/^    app.stored.level()$//~leave the files beside the slots alike
 last session: an unlock writes the main vault's file anew~app/core/places.blood~s/app.device.Disk.read(name) == .Some(bytes.to_vec()) || put/put/~leave the files beside the slots alike
 last session: a refused save counts as told~app/core/session.blood~s/^fn Open.untold(mut o: Open) .*/fn Open.untold(mut _o: Open) { }/~takes nothing from the decoy
-last session: the roster keeps its own time~app/core/places.blood~s/, "main.roster.json", "main.done.json"\]$/, "main\/done.json", "main\/done.json"]/~have one time
+last session: the roster keeps its own time~app/core/places.blood~s/, "main.roster.json", "main.done.json", "main.alone.bin"\]$/, "main\/done.json", "main\/done.json", "main\/alone.bin"]/~have one time
 soon: a name that was left stops it~app/core/device.blood~s/if code != std.os.EEXIST { fail/if true { fail/~a file that lies elsewhere too
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi

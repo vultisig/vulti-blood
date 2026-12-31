@@ -155,14 +155,13 @@ def main():
         # Two copies the decoy-guards stager must refuse (ruling of 30 December on Stored.set_main).
         core = top / 'blood/ui_app/core'
         marker = "    if app.device.Disk.read(app.places.UNOPENED).is_some() { app.device.Disk.remove(app.places.UNOPENED) }\n"
-        note = "    // Before anything asks which of the two was opened.\n"
         guard = "    if s.decoy { return }\n"
         source = (core / 'stored.blood').read_text()
-        if note + marker + guard not in source:
+        if marker + guard not in source:
             stopped.append('isolation: Stored.set_main no longer has the ruled statement before its guard')
         else:
-            for label, text in (('the statement behind the guard', source.replace(note + marker + guard, guard + note + marker)),
-                                ('a statement that reads the session before the guard', source.replace(note + marker + guard, note + marker + "    let _ = s.decoy_slot\n" + guard))):
+            for label, text in (('the statement behind the guard', source.replace(marker + guard, guard + marker)),
+                                ('a statement that reads the session before the guard', source.replace(marker + guard, "    let _ = s.decoy_slot\n" + marker + guard))):
                 copy = folder('broken-' + label.replace(' ', '-'))
                 shutil.copytree(core, copy / 'blood/ui_app/core')
                 (copy / 'blood/ui_app/core/stored.blood').write_text(text)

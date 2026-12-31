@@ -1,0 +1,185 @@
+// The picture key as the only key of a vault on one device (decisions 81 and 83, reports/design/backup-carries-a-share.md).
+// Share 4, which used to be a code, is sealed under the picture's key as share 5 is. The sealed share 5 goes with the device's
+// key share; the sealed share 4 is kept here, in the vault's slot and its decoy's, and both go into every backup, so that the
+// backup and the picture open the vault on a new device. A vault without this field has a code, and its backups are as they were.
+//
+//   "alone": {"four":"<b64>","seen":N}          and "own":1 or 2 in a decoy that made a new key of its own
+//
+// An older build that writes the slot again drops the field, and the vault's later backups would open for nobody. So a file that
+// older builds leave alone says that this device's vault has no code: `PICTURE_ONLY`. The slot without the box beside that file is
+// a vault whose backups are refused, until a new key is made: the device and the picture have shares 1 and 5, not share 4.
+namespace app.stored
+
+const ALONE: str = "alone"
+/// How long the app waits before it asks again whether the person still has the picture.
+pub const ASK_AFTER: u64 = 30 * 24 * 3600
+
+/// `four`: the sealed share 4, no secret. `seen`: when the person last showed the picture because the app asked, or when it was made.
+/// `own`, of a decoy: it made a new key itself, which opens nothing, and `four` is no share. 1: the vault had a code then; 2: its box was lost.
+struct Boxed { four: Vec<u8>, seen: u64, own: u64 = 0 }
+
+/// The bytes of `MAIN`: which vault has no code. Whichever of the vault and its decoy is opened, or makes a new key, this file comes to be alike.
+pub const PICTURE_ONLY: str = "main/alone.bin"
+/// Why no backup is made.
+pub const LOST: str = "the picture no longer opens this vault's backups: make a new key"
+
+fn Stored.boxed(s: Stored) -> Option<Boxed> {
+    let raw = other_field(s.others, ALONE)?
+    let d = key_shares.sjson.Doc.parse_text(std.bytes.of_str(raw), key_shares.sjson.Limits {})?
+    let four = un64(text_at(d, "four")?)?
+    if four.is_empty() { return .None }
+    .Some(Boxed { four, seen: d.root().get("seen")?.as_u64()?, own: match d.root().get("own") { .Some(n) => n.as_u64() ?? 0, .None => 0 } })
+}
+
+pub fn Stored.keep_box(mut s: Stored, four: [u8], now: u64) { s.put_box(Boxed { four: four.to_vec(), seen: now }) }
+fn Stored.put_box(mut s: Stored, b: Boxed) {
+    let own = if b.own == 0 { "" } else { ",\"own\":${b.own}" }
+    s.put_other(ALONE, .Some("{\"four\":\"${b64(b.four)}\",\"seen\":${b.seen}$own}"))
+    s.boxes_lost = false
+}
+
+fn Stored.boxed_anew(mut s: Stored, four: [u8], now: u64) {
+    if four.is_empty() { return }
+    s.keep_box(four, now)
+    s.forget_backup()
+}
+
+/// The last backup has the keys from before: another is owed. The folder of automatic backup stays.
+pub fn Stored.forget_backup(mut s: Stored) {
+    let k = app.backup.kept(s)
+    k.mark = .None
+    app.backup.keep(mut s, k)
+}
+
+/// Whether the vault is on this device alone and opens with its picture key alone: it has no code.
+pub fn Stored.picture_only(s: Stored) -> bool { s.one_device() && s.boxed().is_some() }
+
+/// The same, also where an older version dropped the box: there is no code to speak of.
+pub fn Stored.no_code(s: Stored) -> bool { s.one_device() && (s.boxes_lost || s.boxed().is_some()) }
+
+/// What a backup of it carries: shares 4 and 5, sealed; empty for a vault that has a code or another device. Fails rather than leave them out of a
+/// vault that has no code: such a backup would open for nobody.
+pub fn Stored.boxes(s: Stored) -> Vec<u8> fails { app.call.Fault } {
+    if !s.one_device() { return [] }
+    let .Some(b) = s.boxed() else {
+        if s.boxes_lost || other_field(s.others, ALONE).is_some() { fail app.call.Fault { tag: app.call.OTHER, why: LOST } }
+        return []
+    }
+    let k = app.call.answer(1024, |mut out| mac.key.vb_mac_key_share_sealed_key(s.share, mut out))?
+    let i = mac.wire.In.new(k)
+    let (.Some(true), .Some(five)) = (i.flag(), i.bytes()) else { fail bad() }
+    let all = b.four
+    all.push_bytes(five)
+    all
+}
+
+/// Whether the vault's first backup is owed: without one, a lost device is a lost vault. Also after a new key, and for a vault with nothing in it.
+/// The decoy owes one when the vault does and no longer: the vault's first mark is the decoy's too (`backed_up`). Asked for by a device in use, or by one
+/// of the two alone, it would tell them apart.
+pub fn Stored.owes_backup(s: Stored) -> bool { s.picture_only() && app.backup.kept(s).mark.is_none() }
+
+/// A backup was saved: `mark` is kept. Of a vault with a picture alone its decoy gets one of the same time, in the same round, if it has none. It says
+/// that the decoy held nothing then, so that a decoy with something in it asks for a backup after a week, as a vault does.
+pub fn Stored.backed_up(mut s: Stored, mark: app.backup.Mark) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    s.put_mark(mark)
+    if !s.decoy && s.decoy_slot != 0 && s.picture_only() {
+        // One that does not read takes nothing from the vault: its own backup was saved.
+        let held: Option<Stored> = try { held_decoy(s)? } catch { app.call.Fault { .. } => .None }
+        if move held is .Some(h) {
+            let d = move h
+            defer d.end_keeping_slot()
+            d.decoy = true
+            if app.backup.kept(d).mark.is_none() {
+                d.put_mark(app.backup.Mark { at: mark.at, newest: 0, count: 0 })
+                let both = try { let _ = s.saved_with(.Some(d.sealed()?))?; true } catch { app.call.Fault { .. } => false }
+                if both { return }
+                // The vault's own at the least: the decoy gets its mark with the vault's next opening (`share_box`).
+            }
+        }
+    }
+    s.save()?
+}
+fn Stored.put_mark(mut s: Stored, mark: app.backup.Mark) {
+    let k = app.backup.kept(s)
+    k.mark = .Some(mark)
+    app.backup.keep(mut s, k)
+}
+
+/// Whether it takes nothing in yet: its first backup is owed, and no folder is set where one is written by itself.
+pub fn Stored.holds_out(s: Stored) -> bool { s.owes_backup() && app.backup.kept(s).auto.is_none() }
+
+/// Whether to ask for the picture, with the vault open: only then can a lost one still be replaced. Opening the vault with it does not count: that
+/// shows one of its two copies, and it is the other that nobody looks at.
+pub fn Stored.asks_picture(s: Stored, now: u64) -> bool {
+    if !s.picture_only() { return false }
+    let .Some(b) = s.boxed() else { return false }
+    // A clock that was far ahead: never due, and no sum that overflows.
+    now >= b.seen && now - b.seen >= ASK_AFTER
+}
+
+/// The picture was read and is this vault's; or the person put the question off. The caller saves the vault.
+pub fn Stored.picture_seen(mut s: Stored, now: u64) { if s.boxed() is .Some(b) { s.put_box(Boxed { four: b.four.clone(), seen: now, own: b.own }) } }
+
+fn marked() -> bool needs { app.device.Disk } { if app.device.Disk.read(MAIN) is .Some(m) { app.device.Disk.read(PICTURE_ONLY) == .Some(m) } else { false } }
+
+/// At each opening, of the vault and of its decoy: whether the box is lost, and what mends that without the person. The vault takes the box from its
+/// decoy's slot, or gives it. What cannot be written now is done at the next opening.
+pub fn Stored.settle_boxes(mut s: Stored) needs { app.device.Disk, key_shares.Vc } {
+    if !s.one_device() { if marked() { app.device.Disk.remove(PICTURE_ONLY) }; return }
+    let was = marked()
+    let _ = try { s.share_box(was)? } catch { app.call.Fault { .. } => () }
+    if s.boxed().is_some() {
+        if !was { if app.device.Disk.read(MAIN) is .Some(m) { let _ = app.places.put(PICTURE_ONLY, m) } }
+        return
+    }
+    s.boxes_lost = s.boxes_lost || other_field(s.others, ALONE).is_some() || was && !s.decoy_made_own()
+}
+
+/// Whether the file is there because the decoy made a new key: the vault itself has its code still.
+fn Stored.decoy_made_own(s: Stored) -> bool needs { app.device.Disk } {
+    if s.decoy || s.decoy_slot == 0 { return false }
+    let held = try { load(s.decoy_slot, s.name)? } catch { app.call.Fault { .. } => return false }
+    let .Some(h) = move held else { return false }
+    let d = move h
+    let own = if d.boxed() is .Some(b) { b.own == 1 } else { false }
+    d.end_keeping_slot()
+    own
+}
+
+fn Stored.share_box(mut s: Stored, was: bool) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    if s.decoy || s.decoy_slot == 0 { return }
+    let mine = s.boxed()
+    if mine.is_none() && !was { return }
+    let .Some(h) = move load(s.decoy_slot, s.name)? else { return }
+    let d = move h
+    defer d.end_keeping_slot()
+    d.decoy = true
+    if d.epoch()? != s.epoch()? { return }
+    let its = d.boxed()
+    if mine is .Some(m) {
+        let same = if its is .Some(i) { i.own == 0 && std.bytes.eq(i.four, m.four) } else { false }
+        // One that the first mark did not reach, on a disk that was full or from a version that gave it none.
+        let mark = app.backup.kept(s).mark
+        let unmarked = mark.is_some() && app.backup.kept(d).mark.is_none()
+        if same && !unmarked { return }
+        if !same { d.put_box(Boxed { four: m.four.clone(), seen: m.seen }) }
+        if unmarked { if mark is .Some(k) { d.put_mark(app.backup.Mark { at: k.at, newest: 0, count: 0 }) } }
+        d.save()?
+    } else if its is .Some(i) {
+        if i.own != 0 { return }
+        s.put_box(Boxed { four: i.four.clone(), seen: i.seen })
+        s.save()?
+    }
+}
+
+/// "Make a new key" in a decoy: nothing of its keys changes, and all that can be seen does as in the vault. One that has no box gets one that opens
+/// for nobody, as the picture shown opens nothing; the vault puts the right one there when it is next opened with one of its own.
+pub fn Stored.new_key_in_decoy(mut s: Stored, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    if s.boxed() is .Some(b) { s.put_box(Boxed { four: b.four.clone(), seen: now, own: b.own }) }
+    else {
+        let none = app.call.plain(256, |mut out| mac.emergency.vb_mac_emergency_decoy_sealed(mut out))?
+        s.put_box(Boxed { four: none, seen: now, own: if marked() || s.boxes_lost { 2 } else { 1 } })
+    }
+    s.forget_backup()
+    s.save()?
+}

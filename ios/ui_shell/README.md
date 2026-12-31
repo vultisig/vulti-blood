@@ -17,10 +17,10 @@ EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any 
 export BLOOD_SRC=<vultisig/blood with vulti/ui-ios> BLOOD_STD_STORE=<its std>
 ios/ui_shell/workspace.sh $W && cd $W
 blood test app
-blood build app.phone_walk.main --release -o walk && ./walk $PWD/folder $S/first.txt $S/again.txt      # S=ios/ui_shell/scripts, whole paths
+cd - && ios/ui_shell/check/walk.sh $W /tmp/new-folder ios/ui_shell/scripts/first.txt ios/ui_shell/scripts/again.txt      # Linux
 ```
 
-`first.txt`: a fresh install, a vault with a picture key and a code, a login saved, the background, which locks it. `again.txt`: started again, opened with the picture key, the login read.
+`first.txt`: a fresh install, a vault with its picture key alone (two copies saved, one read back, the first backup), a login saved, the background, which locks it. `again.txt`: started again, opened with the picture, the login read.
 
 ### Testing the iOS toolkit checkout
 

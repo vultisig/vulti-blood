@@ -127,7 +127,7 @@ pub fn Walk.settle(mut w: Walk) needs { app.device.Disk, app.device.Keys, app.de
     for _ in 0..16 {
         w.draw()
         if w.once { return }
-        if w.s.todo.is_empty() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
+        if w.s.todo.is_empty() && !w.s.first_backup_due() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
         app.work(mut w.s)
         w.forget_drawn()
         // As the window does after it (`main.window`).
@@ -148,7 +148,7 @@ fn Walk.settle_beside(mut w: Walk) needs { app.device.Disk, app.device.Keys, app
         if now - from > w.longest { w.longest = now - from }
         if now - from >= FELT { w.held = now }
         if w.once || now - began > 60000000000 { return }
-        if w.s.todo.is_empty() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
+        if w.s.todo.is_empty() && !w.s.first_backup_due() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
         // Nothing but jobs that are out: the window sleeps till one rings.
         if w.s.waits() && !w.s.polls() { try { std.tasks.sleep(std.time.Duration { ns: 1000000 })? } catch { std.tasks.Cancelled { .. } => () } }
         from = std.perf.now_ns()
@@ -211,7 +211,9 @@ pub fn Walk.press(mut w: Walk, text: str) -> str {
     ""
 }
 
-pub fn Walk.type_into(mut w: Walk, name: str, text: str) -> str {
+pub fn Walk.type_into(mut w: Walk, name: str, text: str) -> str { w.put_into(name, text, false) }
+/// `whole`: in one piece.
+fn Walk.put_into(mut w: Walk, name: str, text: str, whole: bool) -> str {
     w.draw()
     let all = w.fields()
     let at: Option<u64> = .None
@@ -235,6 +237,12 @@ pub fn Walk.type_into(mut w: Walk, name: str, text: str) -> str {
     if w.scene.focused() != id { return "no focus" }
     // Everything that is there is replaced, a character at a time, as keys do it.
     w.scene.input_with(mut w.s, .Key { key: .Char { ch: 97 }, mods: ui.Mods { cmd: true } }, app.draw, on)
+    if whole {
+        let one = ""
+        one.push(text)
+        w.scene.input_with(mut w.s, .Commit { text: move one }, app.draw, on)
+        return ""
+    }
     let k: u64 = 0
     while k < text.len() {
         let d = std.text.decode_char(text, k)
@@ -346,13 +354,23 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
             w.settle()
             (why.is_empty(), why)
         }
-        // typefile FIELD FILE: as `type`, from a file, so that no script and no log has a secret in it.
-        "typefile" => {
+        // typefile FIELD FILE: as `type`, from a file, so that no script and no log has a secret in it. pastefile: the same in one piece.
+        "typefile" | "pastefile" => {
             let t = try { std.sys.Fs.read_text("${w.dir}/${last(part(a, 2))}")? } catch { _ => return (false, "no file") }
             defer std.text.zeroize(mut t)
-            let why = w.type_into(part(a, 1), t)
+            let why = w.put_into(part(a, 1), t, a[0] == "pastefile")
             w.settle()
             (why.is_empty(), why)
+        }
+        // A vault as the versions before this one made it, with a code beside its picture: `withcode <passphrase> <file>`, while the picture is up.
+        "withcode" => {
+            if !w.s.alone.there() || w.s.screen != .EmergencyPicture { return (false, "no new vault") }
+            let code = try { w.s.alone.seal_code(part(a, 1))? } catch { e => return (false, e.why) }
+            defer std.text.zeroize(mut code)
+            w.s.alone.with_code = true
+            let .Some(b) = app.device.code_png(code) else { return (false, "no picture of it") }
+            let ok = try { std.sys.Fs.write("${w.dir}/${last(part(a, 2))}", b)?; true } catch { _ => false }
+            (ok, if ok { "saved" } else { "not written" })
         }
         "savekey" => {
             let png = if w.s.screen == .EmergencyKey { app.device.code_png(w.s.code) } else if !w.s.shown_code().is_empty() { app.device.code_png(w.s.shown_code()) } else if w.s.picture is .Some(p) { app.device.png_of(p) } else { Option<Vec<u8>>.None }

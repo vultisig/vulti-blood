@@ -58,6 +58,13 @@ fi
 if ! grep -q 'fn Cmds.tap_origin' "$to/pkg/ui/app.blood"; then
     patch -s -d "$to/pkg/ui" -p1 < "$here/origin.patch"
 fi
+# A short text is wiped with its field (the fork's be8fc4e4c, which a later toolkit has itself). The patch goes on whole and without fuzz, or there is
+# no workspace. The second patch is the first with the lines around it as the 0.0.27 toolkits have them.
+if ! grep -q 'fn own_text(' "$to/pkg/ui/step.blood"; then
+    short=$here/short-texts.patch
+    patch -s -F0 --dry-run -d "$to" -p1 < "$short" > /dev/null 2>&1 || short=$here/short-texts-27.patch
+    patch -s -F0 -d "$to" -p1 < "$short" || { echo "workspace: the toolkit at $ui_rev does not take $short" >&2; exit 1; }
+fi
 # The 0.0.25 toolkit split these packages out of ui. Use the selected
 # manifest so the old and new pins cannot silently mix their dependencies.
 ui_deps=
@@ -85,7 +92,7 @@ python3 "$here/direct.py" "$to/app/mac"
 # The engine for a watch, and the side of the device that helps to add one.
 for f in wrist helper; do cp "$here/../watch_phone/$f.blood" "$to/app/core/watch_$f.blood"; done
 # What only a newer compiler has.
-case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in 'blood 0.0.2'[3-6]' '*) ;; *) cp "$here"/on_27/*.blood "$to/app/core/" ;; esac
+case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in 'blood 0.0.2'[3-6]' '*) ;; *) cp "$here"/on_27/*.blood "$to/app/core/"; python3 "$here/on_27/lists.py" "$to/app" ;; esac
 # What only a Mac can link, in the place of its stand-in. VB_FOR=macos on another system: to compile it alone.
 case ${VB_FOR:-$(uname -s)} in macos|Darwin) cp "$here"/on_mac/*.blood "$to/app/core/" ;; esac
 # Both Apple hosts use Blood's Objective-C bindings. Leave other assemblies alone.
@@ -166,6 +173,8 @@ echo "$VB_KIND" > "$to/kind"
 echo "${VB_FOR:-$(uname -s)}" > "$to/for"
 # Whether it was made, on purpose, with the installed app's names though it is a test build (VB_OVER_INSTALLED=yes; release/names.py).
 echo "${VB_OVER_INSTALLED:-no}" > "$to/over-installed"
+# Which trial set a test build was made as (VB_TRIAL: screens, or try for a build a person installs beside the installed app; release/names.py).
+echo "${VB_TRIAL:-screens}" > "$to/trial"
 # One small sort in the place of std's, which is made anew for each of the app's 125 calls: half a megabyte.
 python3 "$here/tidy.py" "$to/app"
 if grep -q 'fn dispatch_enqueue<' "$to/pkg/ui/step.blood"; then

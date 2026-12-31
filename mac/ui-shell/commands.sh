@@ -67,7 +67,7 @@ blood build ui_shell.main --release -o "$w/shell"
 blood build ui_keys.main --release -o "$w/keys"
 for n in $(names ui_shell/main.blood); do
     # The sockets: a folder that is not there, so that nothing waits.
-    case "$n" in peer-serve|peer-call|door|account-door) try "$w/shell" "$n" "$w/none/none/s" /bin/ls x ;; qr|cryptokit|picture|page) try "$w/shell" "$n" /none /none ;; *) try "$w/shell" "$n" ;; esac
+    case "$n" in peer-serve|peer-call|door|account-door) try "$w/shell" "$n" "$w/none/none/s" /bin/ls x ;; qr|cryptokit|picture|page|judge) try "$w/shell" "$n" /none /none ;; *) try "$w/shell" "$n" ;; esac
 done
 for n in $(names ui_keys/main.blood); do case "$n" in move) try "$w/keys" move "$w/m" G ;; *) try "$w/keys" "$n" ;; esac; done
 # The threads of `jobs` are real here too: nothing else in that command asks Apple anything.

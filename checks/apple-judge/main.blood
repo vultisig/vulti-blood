@@ -1,0 +1,42 @@
+// The rules of ui_shell.judge over a stand-in for Apple's functions (apple.c): run.sh.
+namespace judged.main
+extern service Stand {
+    fn say(cert: i32, policy: i32, status: i32, handed: i32, yes: i32, constant: i32) = "stand_say"
+    fn live() -> i32 = "stand_live"
+    fn wrong() -> i32 = "stand_wrong"
+    fn seen(@ptr mut to: [u8], room: i64) -> i64 = "stand_seen"
+}
+struct Case { what: str, chain: Vec<str>, host: str, cert: i32 = 1, policy: i32 = 1, status: i32 = 0, handed: i32 = 1, yes: i32 = 1, constant: i32 = 1, want: bool = false, seen: str = "" }
+fn one(c: Case) -> bool needs { std.sys.Stdio, Stand, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec } {
+    Stand.say(c.cert, c.policy, c.status, c.handed, c.yes, c.constant)
+    let chain: Vec<Vec<u8>> = []
+    for t in c.chain { chain.push(std.bytes.of_str(t)) }
+    let got = ui_shell.judge.trusts(chain, c.host)
+    let b: [u8; 4096] = [0; 4096]
+    let n = Stand.seen(mut b, 4096).to_u64()
+    let seen = std.text.from_utf8_lossy(b[0..n])
+    let good = got == c.want && seen == c.seen && Stand.live() == 0 && Stand.wrong() == 0
+    let _ = try std.sys.Stdio.write_out("${if good { "ok    " } else { "FAILED" }} ${c.what}${if good { "" } else { "   said $got, saw '$seen', ${Stand.live()} left, ${Stand.wrong()} wrong" }}\n")
+    good
+}
+pub fn main() -> u8 {
+    provide { std.Unsafe, std.sys.Host } { provide { Stand, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec } {
+        let bad: u8 = 0
+        let all = "host=relay.example cert=own cert=next "
+        for c in [
+            Case { what: "a chain Apple trusts: yes, asked for this host, each certificate in its order", chain: ["own", "next"], host: "relay.example", want: true, seen: "${all}asked " },
+            Case { what: "one it does not trust: no", chain: ["own", "next"], host: "relay.example", yes: 0, seen: "${all}asked " },
+            Case { what: "another answer than 1 is no yes", chain: ["own", "next"], host: "relay.example", yes: 2, seen: "${all}asked " },
+            Case { what: "no certificate: no, and nobody is asked", chain: [], host: "relay.example" },
+            Case { what: "no host: no, and nobody is asked", chain: ["own"], host: "" },
+            Case { what: "the first cannot be read: no", chain: ["x", "next"], host: "relay.example" },
+            Case { what: "the last cannot be read: no, it is not left out", chain: ["own", "x"], host: "relay.example" },
+            Case { what: "no policy: no", chain: ["own"], host: "relay.example", policy: 0 },
+            Case { what: "no trust object is made: no", chain: ["own", "next"], host: "relay.example", status: -50, handed: 0, seen: "$all" },
+            Case { what: "success is said but nothing handed over: no", chain: ["own", "next"], host: "relay.example", handed: 0, seen: "$all" },
+            Case { what: "one is handed over with an error: no, not evaluated, and let go", chain: ["own", "next"], host: "relay.example", status: -50, seen: "$all" },
+            Case { what: "CoreFoundation's own constant is missing: no", chain: ["own"], host: "relay.example", constant: 0 },
+        ] { if !one(c) { bad = 1 } }
+        bad
+    } }
+}

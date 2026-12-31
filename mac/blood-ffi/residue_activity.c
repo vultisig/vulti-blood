@@ -107,6 +107,9 @@ int main(int argc, char **argv) {
     memcpy(&head_n, big + 1, 4); if (head_n > (int)sizeof head) return 1;
     memcpy(head, big + 5, head_n); look("backupHeader");
     no(vb_mac_unlocked_vault_backup_header(u, d, k[0], l, (const uint8_t *)"\0\0\0\0", 4, 1, 1, out, ROOM), "backupHeader refused (another vault)");
+    { uint8_t boxes[290] = { 4 }; boxes[145] = 4;
+      if (vb_mac_unlocked_vault_backup_header_with_keys(u, v, k[0], l, (const uint8_t *)"\0\0\0\0", 4, 1, 1800000000, boxes, 290, big, sizeof big) < head_n || big[0]) return 1;
+      look("backupHeaderWithKeys"); }
     good(n = vb_mac_unlocked_vault_open_backup(u, v, head, head_n, out, ROOM)); memcpy(&l2, out + n - 8, 8); look("openBackup");
     no(vb_mac_unlocked_vault_open_backup(du, d, head, head_n, out, ROOM), "openBackup refused (another session)");
     head[head_n - 1] ^= 1; no(vb_mac_unlocked_vault_open_backup(u, v, head, head_n, out, ROOM), "openBackup refused (changed)");

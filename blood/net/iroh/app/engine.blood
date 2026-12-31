@@ -266,7 +266,7 @@ enum Judge { Blood, App, Nobody }
 fn judge(o: Options) -> Judge needs { libtailcat.Trust } {
     if !o.roots.is_empty() { return .Blood }
     match libtailcat.Trust.who() {
-        .System => if std.os.target() is .Linux | .MacOs { .Blood } else { .Nobody },
+        .System => if std.os.target() is .Linux | .MacOs | .Windows { .Blood } else { .Nobody },
         .App => .App,
         .Nobody => .Nobody,
     }
@@ -308,6 +308,14 @@ fn Engine.tend(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, 
             }
         }
         i += 1
+    }
+    for i in 0..e.pings.len_linear() {
+        if e.pings[i].mark == 0 || e.pings[i].asked || e.pings[i].cover.is_empty_linear() { continue }
+        if e.pings[i].cover[0].question() is .Some(chain) {
+            e.pings[i].asked = true
+            let (mark, host) = (e.pings[i].mark, e.pings[i].url.name())
+            if !e.desk.judge(mark, chain, host) { e.end_ping(i, .Failed) }
+        }
     }
 }
 
