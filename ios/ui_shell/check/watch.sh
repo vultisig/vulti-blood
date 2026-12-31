@@ -37,6 +37,7 @@ new = {
     "messages": "namespace app.link\n\n" + cut("link.blood", "// ------------------------------------------------------------- messages\n", "// -------------------------------------------------------------- the channel\n"),
     "beside": "namespace app.beside\n\n" + one("beside.blood", "pub const ROSTER: str") + one("beside.blood", "fn number(m: app.link.In, k: str)") + fn("beside.blood", "pub fn kept()") + one("beside.blood", "fn put(m: app.link.In)") + fn("beside.blood", "pub fn change("),
     "places": "namespace app.places\n\n" + one("places.blood", "pub const ALL: [str;") + one("places.blood", "pub const UNREAD_SAID: str") + fn("places.blood", "pub fn absent(") + fn("places.blood", "pub fn aside("),
+    "given_back": (core / "given_back.blood").read_text(),
     "stored": "namespace app.stored\n\n" + one("stored.blood", "pub const MAIN: str") + fn("stored.blood", "pub fn sure_read(") + one("stored.blood", "pub fn unread("),
     "marks": "namespace app.inbox\n\n" + one("inbox.blood", "fn mark_of(vault_bytes"),
     "auto": "namespace app.auto\n\n" + one("auto.blood", "fn mark_of(vault_bytes"),
