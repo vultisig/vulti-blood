@@ -37,6 +37,17 @@ Later the same day:
 | **A tap on Home's "Site, App or File" ended the app once a vault was there** | `tests/typing.sh`; emulator |
 | iroh was not in the Android app | it is, its key sealed as tailcat's (`tests/network.sh` 14 of 14); two Linux apps joined by it (below) |
 
+In the night to 31 December, each with a test that was red before:
+
+| What | Shown by |
+|---|---|
+| **Past 15 seconds after the person's check a phone's key answers no more, and five steps asked it later than that**: a restore onto three devices, Replace device with the emergency key, Rename vault with other devices, a new key, joining by a backup. Each ended in an error. Four read the vault again by the slots that the run holds, the fifth asks the person once more | `restore_tests`, `adding_tests`, `renaming_tests`, `alone_screens_tests`, with a check that runs out; emulator: the restore |
+| A vault that opened after a quarter of an hour without a touch locked at once, and a setup under way ended | `jobs_tests.blood`; emulator |
+| 14 of 200 code images that Save image itself makes were not read, and the person waited for a search in a picture | `tests/code-images.sh`: all read now |
+| Paste over a held field went away at once, and reached no secret field | `tests/paste-offer.sh`; emulator |
+| Get's store began anew where the key's 15 seconds were too few for all the sites | `quick_sites_tests.blood`, `tests/keystore.sh`; made in turns now, with a count |
+| Another quick key under an open vault: Get found nothing | `quick_sites_tests.blood` |
+
 ## The packaging
 
 The release session's: `android.md` beside this. The manifest here has the released app's backup rules, right-to-left, own names for AutoFill, passkeys and the
@@ -48,7 +59,8 @@ The package for people was made once by `release/build.sh android` with the pinn
 ## Blood 0.0.27
 
 The one compiler, built here by the fork's recipe, has the announced hash (`eb60a19b…f538f`). The app is built with it for arm64 and x86-64, and the x86-64 one runs
-on the emulator. All scripts of `tests/` and Wear's: 55 runs, 55 green.
+on the emulator. All scripts of `tests/` and Wear's: 58 of 58 on 59d503dc3. The shared suite on 4bf65a06d: 849 of 850 in time; the one, a restore that finds real keys in pictures, had lost
+its longer limit by a mistake of mine, has it again, and passed when run alone (5 min 28 s) on the merged tree 8098d674f.
 
 ## A vault from its first screen on, on the emulator (30 December, 18:15 to 19:14 UTC)
 
@@ -62,14 +74,39 @@ address was the only change to the program. Seen on the screens of both sides:
 5. Locked, AutoFill in another app's form: the row, the PIN, the login chosen, the warning that the site could not be reached to check the app, "Fill anyway": both
    fields were filled.
 
-Not in it: a direct path of iroh (the emulator is in airplane mode), a public relay, a fingerprint, passkeys, a real browser.
+## A backup of released 26.9, on the emulator (31 December)
+
+Made by the engine built from the tag 26.9: a vault with 70 entries and 11 files, its code and its picture key; test data. On the phone: Import backup, three devices, the
+code image, passphrase and name, the picture; then two of our Linux apps joined. Each of the two had 70 entries. Their values were not compared here. The key was found in the
+picture in 11 to 13 minutes, without hardware help for the emulator; a phone's time is not known.
+
+A backup that the phone saved was read by one of the Linux apps, which lacked one login and 7 files: "1 items added. 7 files restored."
+
+Not in either walk: a direct path of iroh (the emulator is in airplane mode), a public relay, a fingerprint, a real browser.
+
+## Passkeys, on the emulator (Android 14, 31 December, 04:19 to 05:13 UTC)
+
+Tree 8098d674f, x86-64. The caller was a small test app in a browser's name, signed with a test key; the test build alone trusted that key. No site answered: the answers were
+checked here with another library (P-256 by Python's `cryptography`).
+
+1. Vault locked, "Create passkey for webauthn.io?" in Android's own sheet, the PIN: made. The Inbox said "1 pending"; after the next unlock the entry stood in the vault.
+2. Two sign-ins by the PIN: both signatures good under the key given at the making; challenge, origin, site's hash and user right.
+   Android's sheet covers the app, and leaving the app locks it: on a phone a sign-in is always one to a locked vault.
+3. Nothing offered to: another site, `notwebauthn.io`, `http://`, a request for another key's id, an app that is no known browser (sign-in and making). Offered to
+   `login.webauthn.io`, as the rules of passkeys allow.
+4. The same key asked for twice: "Already saved in Vulti". A no at the PIN: the page is told that the person cancelled.
+5. The entry deleted: no longer offered.
+
+Android waits 3 seconds for the list. From a process that Android had ended, a build made as for people answered in 1.8 to 2.2 s (4 of 4). A build that can be debugged
+took longer than 3 s each of the 2 times it was measured, and the page was told that there is no passkey: at a trial with such a build, open the app first. A phone's own time is not known.
 
 ## Not done, or not shown
 
-- A vault with a picture key to its end. Hiding the key takes 74 s of processor time on this machine and more than an hour in the emulator, which has no hardware help
+- A vault that opens by its picture, made on the phone, to its end. Hiding the key takes 74 s of processor time on this machine and more than an hour in the emulator, which has no hardware help
   here. Two tries ended while it hid the key: the second in the emulator's own Vulkan library, the first left no trace.
-- Pairing, backup and emergency kit with the released app, both ways: begun. 26.9 was built from its tag (debug and `profile`) and runs beside ours on the
-  emulator with the network cut; no vault has moved yet. Two Blood devices joining over the local network on Android 14.
+- With the released app: a backup of the phone's restored in 26.9, which needs a key exported on the phone; pairing, both ways. Two Blood devices joining over the local
+  network on Android 14.
+- A vault whose decoy shows retired logins asks for the check once more after an unlock that took longer than 15 seconds.
 - Typing by voice or a switch into a field (`SET_TEXT`), and TalkBack itself (the emulator has none).
 - Features: most rows of `reports/ledger.md` still say part.
 - The look beside the Mac app, by pictures.

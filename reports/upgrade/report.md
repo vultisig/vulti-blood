@@ -30,7 +30,7 @@ The runs marked * are of the branch, with main 6b5499ef and later in it. Release
 Two released devices sync 10,000. They send a **sketch**, some 14 bits a record, where the app sent a summary that names every record; the app now does as they do. `message_piece` was no way out: a released device passes it over. Main at 8aa6c2dc sends pieces only to who reads them, which should mend the row of 8,200 by itself; that was read, not run. A held save (`vulti-wip/held-saves`) was not run beside a released device.
 
 **Two vaults, both on a released device and both in the app** (`two.py`, app at 606068ccc; 26.6 has one vault a device): 63 of 63 checks with each of 26.7, 26.8 and 26.9. The app is added to both; unlocks of each by codes that either side shows, a login each way; then each side in the other one's vault: nothing crosses, and what was made meanwhile comes with that vault's next unlock. At the end every login of both vaults, on both sides, by name.
-**One difference:** a code of the vault that is not in front. The released app looks in both and brings the right one to the front; ours says "Not your vault", and the person has to change vaults first. Nothing is lost. Not mended.
+**A code of the vault that is not in front** was refused ("Not your vault"). On the branch the app does as the released one: it looks in both and brings the right one to the front. The name decides, then whose roster has the device. Run with the released device, both ways: 72 of 72 with each of the three. Where the name alone says it, the person is asked twice, once in each vault, for a change of vaults lets go of the first check; where only the other vault knows the device, once. The change as a Mac and an iPhone do it (a new window, a new core) was not run.
 
 **A link that goes silent** (`silent.py`, app at 606068ccc; tailcat over a relay on this machine, no local network, times as shipped). Every connection is dropped without being closed, new ones go through; both sides save a login 4 s later. Seconds from the silence until both have both:
 
@@ -54,6 +54,8 @@ The build on the owner's devices, 26.45 (4420, commit cafb426e), and a build of 
 **What it taught for the released app's update** (decision 74): a wrong name does not fail, it looks like a new device, and until now the app then made a new key. On the branch it does not: where a vault is that nothing opens (its key is gone; it lies under another name of ours; an update finds neither files nor keys, where the system can tell), no key is made, no vault is offered, and one page says so. "Start anew", behind a typed word, moves the old files whole into `before-<date>` first. Apple and Linux; Windows and Android wait for their sessions.
 
 **A vault with the picture as its only key (decision 81)**, `vulti-wip/picture-alone` bcd60b09 with this branch in it: across with 26.6 and 26.9, 27 of 27 each (its backup is refused by a released restore, as decided; it moves back by Add device); over 4420 9 of 9. A released version that opens and saves such a vault drops the new field `alone` from its slot (`older.py`, four versions, each with and without the decoy's slot written, 56 of 56 checks): the app takes it back from the decoy's slot, and a backup made after that opens on a new device; where the released version had written the decoy's slot too, the app says it, saves no backup, and after "Make a new key" a backup opens again.
+
+**The same vault beside each released version** (`codeless.py`; the branch on main d8705d51): 17 of 17 checks with each of 26.6, 26.7, 26.8 and 26.9. A released device added to it joins, two unlocks, a login each way each time; the backup from before goes into the open vault there, every login as before. Its backup on a released device alone is refused, as decided, and leaves nothing there. In the app the picture alone restores it. On the branch the backup page says: "Restore it with this version of Vulti or a later one. Older versions can't."
 
 ## (b) In place, and back (decision 74): kept, tested, built into nothing
 
@@ -85,17 +87,21 @@ The core of main 6b5499ef: 50 vaults of each version, seeds 401 to 450: 236,926 
 
 **Addresses.** After a setup or Add device shown by the app, the others had no relay address of each other until a first unlock on one network or by a scanned code. Mended on the branch: the released messages' own `tc` and `tcs`. Beside 26.6 to 26.9: the released device has the app's address right after the setup, where before it had none.
 
-## An update that finds no vault
+## A start that finds neither vault nor keys
 
-`app.device.Disk.updated()`: this start follows an update, not a first install. With no vault, no slots and the keys gone, the app then says that the vault is gone; where it is false, a person sees the first page, which offers a new vault.
+On the branch the app itself marks that there was a vault: `had-vault`, an empty file beside the slots, from the first save on (for a vault of an earlier build: from its next start) until Delete vault or "Start anew". A start with the mark, no slots, no note of a deletion and no keys offers no new vault: one page says that what Vulti kept is not here. The mark says nothing of a decoy: it is there before any decoy's save, no later save writes it, and a slot says as much. It is no use where the whole folder went; then a person sees the first page.
 
-| System | How it could tell | Done |
-|---|---|---|
-| Android | the package's times of install and update, and a trace of the app from before this start | yes, 92ed6abe2 on `vulti-wip/android-production`, not on main; a real phone not run |
-| Windows | only by traces of the app in its folder; no installer keeps a record. They are there too after a start without a vault, and after an uninstall. A mark written when the first vault is saved would tell | no: the first page |
-| Linux, Mac, iPhone | asked, not answered yet | no: the first page |
+`app.device.Disk.updated()`, which can say the same without a mark, as the sessions answered:
 
-Windows' and Android's rows are as their sessions say.
+| System | How it could tell | Done | With the mark alone |
+|---|---|---|---|
+| Android | the package's times, and a trace of the app from before this start | yes, on `vulti-wip/android-production`, not on main; no real phone | |
+| Windows | traces in the app's folder, which a start without a vault leaves too; no installer's record helps | no | the page, if the folder is there |
+| Linux | the same traces; the package's record knows no account | no: it goes with the folder, as the mark does | the page, if the folder is there |
+| iPhone | a file in the container, which outlives an update and goes with the app | no | the page, if the container is there |
+| Mac | the same in Application Support, which outlives an app in the Trash | no | the page, if the folder is there |
+
+A phone or a Mac filled from a backup has the slots and the mark, but not the keys: that is the page that says that the key is missing. By reading, not run.
 
 ## Can the checks fail?
 
@@ -103,8 +109,8 @@ Windows' and Android's rows are as their sessions say.
 
 ## Open
 
-1. The branch is on main up to f6c53d1f (merge daacd1f75); "with the branch" above is main from there on. Its whole fast suite at f6c53d1f: 808 of 808. The slow part, main at 1a70d7dc8: 14 tests, 0 failed, and every check on the release program went well.
-2. A code of the vault that is not in front (above). An updated app that finds no vault says so only where the system can tell (above).
+1. The whole fast and slow part with the two mends above, merged with main d8705d51: 838 of 840 fast (two passed the limit of 30 s on a busy machine; alone, both passed); 17 slow, 0 failed; `onlooker.py` 0 of 9,081 values, `walk.sh` 520 lines, 0 wrong. The check found a race of its own on busy machines, mended on the branch, with a run beside busy cores (`onlooker.py busy`).
+2. The two mends above are on the branch, not on main.
 3. Automatic sync of a large vault with a released device; `VULTI-RESTORE-1` shown to one: not run.
 4. Files that today's app adds beside a released store (`slots.lock`, `.<name>.lock`, `ssh-device`): the released version opens the vault with them there; whether its own Delete vault takes them away was not looked at.
 5. A released device beside a held save, side by side on one device, and everything that needs a Mac, a phone, a keychain or a keystore: not run.
