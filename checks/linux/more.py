@@ -40,8 +40,8 @@ def long():
     ok(44, "a short list has no letters to choose", not has("All, ", .3)); open(f, "w").write("\n".join(L[:35]) + "\n" + "\n".join(L[35:]) + "\n"); d.files(f); d.tap("Add"); d.tap("Import Passwords…", role="menu item"); d.tap("Import", t=20); says("Imported 37 logins", 20); d.tap("Done"); home()
     ok(44, "38 logins are 36 rows: no letters yet", not has("All, ", .5) and says("A") and says("B")); login("www.rowan.example", "ro", "pw r"); home(); login("www.sorrel.example", "so", "pw s"); home(); login("www.tansy.example", "ta", "pw t"); home(); login("www.ulmus.example", "ul", "pw u"); home()
     ok(44, "with 40 rows a letter each, and how many", has("All, 40", 4) and says("A, 3") and says("M, 3") and not has("Z, ", .1)); d.tap("M, 3"); time.sleep(.6); ok(44, "a letter shows its own alone", row("msite0.example") and row("msite1.example") and "asite0.example, u0" not in names()[names().index("M"):])
-    hit = seek(lambda x: x.startswith("multi.example")); ok(51, "three accounts of a site in one row", hit and "user" not in hit and "3" in hit, hit)
-    if hit: d.tap(hit); time.sleep(.7); n = names(); ok(51, "its page has the three", all(any(f"user{i}" in x for x in n) for i in range(3)), n); pick(next(x for x in n if "user1" in x)); time.sleep(.5); ok(51, "and each its own", says("user1") and says("Copy password")); 
+    hit = seek(lambda x: x.startswith("multi.example") and ", user" not in x) or [x for x in names() if x.startswith("multi")][:1]; ok(51, "three accounts of a site in one row", isinstance(hit, str) and "3" in hit, hit)
+    if isinstance(hit, str): d.tap(hit); time.sleep(.7); n = names(); ok(51, "its page has the three", all(any(f"user{i}" in x for x in n) for i in range(3)), n); pick(next(x for x in n if "user1" in x)); time.sleep(.5); ok(51, "and each its own", says("user1") and says("Copy password")); 
 @scene
 def groups():
     for s, l in (("asite0", "Work"), ("bsite0", "Work"), ("csite0", "Home")): search(s); d.tap(row(s + ".example")); d.tap("Edit"); choose("Label", l); d.tap("Save"); time.sleep(.8); d.tap("Back"); all_again()
@@ -81,7 +81,7 @@ def transfers():
     search("pine"); d.tap([x for x in names() if x.lower().startswith("pine")][0]); ok(84, "in the vault, and right", right_code("MFRGGZDFMZTWQ2LK"))
 def taken(n, to="New login"):
     for x in ("New login", to) if any(x.startswith("Add to, ") for x in n) else ():   # Picked by hand, the one and then the other.
-        if x != to or to != "New login" or "Add to, New login" not in names():
+        if x != "New login" or "Add to, New login" not in names():
             if x not in names(): pick("Add to, ")
             d.tap(x); time.sleep(.4)
     d.tap("Import", role="push button"); time.sleep(2); print("     ", names()); d.tap("Done") if d.there("Done", None, 2) else None; home()
