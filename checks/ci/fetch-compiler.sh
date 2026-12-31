@@ -21,13 +21,17 @@ if ! is compiler/blood "$BIN" || [ "$(cat std-of 2> /dev/null)" != "$BIN $COMMIT
 fi
 [ -d src/.git ] || { git init -q src; git -C src remote add origin "$REPO"; }
 git -C src cat-file -e "$UI^{commit}" 2> /dev/null || git -C src fetch -q --depth 1 origin "$UI"
-# The std store by its bytes too, where release/pins has BLOOD_UI_STD_SHA256: the digest of its files' digests, in the order of their names
+# The std store by its bytes too, where release/pins has BLOOD_STD_SHA256: the digest of its files' digests, in the order of their names
 # (it is the same on every build: two here gave one). Without that line the store stands on the compiler's sum and the toolkit's commit alone.
-STD=$(sed -n 's/^BLOOD_UI_STD_SHA256=//p' "$root/release/pins" | head -1)
+STD=$(sed -n 's/^BLOOD_STD_SHA256=//p' "$root/release/pins" | head -1)
 if [ -n "$STD" ]; then
     got=$(cd std && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-64)
     [ "$got" = "$STD" ] || { echo "fetch-compiler: the std store in $V/std is $got, release/pins names $STD" >&2; exit 1; }
 fi
+# Which std the store is of, by the one folder under k2-std: BLOOD_STD_KEY of release/pins is the pinned compiler's own std (the toolkit
+# branch's older std gives another name), on any host; refused on another.
+KEY=$(sed -n 's/^BLOOD_STD_KEY=//p' "$root/release/pins" | head -1); key=$(ls std/k2-std 2> /dev/null | tr '\n' ' ' | sed 's/ $//')
+[ -z "$KEY" ] || [ "$key" = "$KEY" ] || { echo "fetch-compiler: the std store in $V/std is of the std '$key', release/pins names $KEY (BLOOD_STD_KEY)" >&2; exit 1; }
 mkdir -p bin; ln -sfn "$V/compiler/blood" bin/blood
 echo "export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_SRC=$V/src BLOOD_STD_STORE=$V/std BLOOD_CACHE_DIR=\${BLOOD_CACHE_DIR:-$V/cache} PATH=$V/bin:\$PATH" > env.sh
 echo "fetch-compiler: $(bin/blood --version), SHA-256 $BIN, toolkit $UI, in $V"
