@@ -1,6 +1,6 @@
 // A phone that is left finishes sending what was just saved (decision 97, reports/net/phone-away.md): the vault locks at once, as ever, and this device goes
 // on as the LOCKED one that it is then: what goes is the sealed log and the sealed saves, in the sessions that any locked device has. Nothing of the open
-// vault is asked for, or held back for it: this begins only once the vault is closed.
+// vault is asked for, or held back for it: this begins only once the vault is closed and all that a job still had of it has been let go of.
 //
 // - Only after a change made here, once for each, and only with another device in the vault.
 // - It ends when every other device has said that it holds all of it, or after `LEAVE_MOST`; or as the app is in front again.
@@ -26,19 +26,25 @@ pub struct Leave {
     /// Since when each other device has had all of it.
     calm: Vec<(u8, u64)> = []
     looked: u64 = 0
+    /// When the app was left, or its vault was last seen open since: what is left of that is waited for from then on.
+    since: u64 = 0
 }
 
 /// A person's change is in the vault, or a save of theirs waits beside it.
 pub fn changed(mut s: app.App) { s.sharing.auto.leave.owes = true }
-pub fn left(mut s: app.App) { s.sharing.auto.leave.away = true }
+pub fn left(mut s: app.App) { s.sharing.auto.leave.away = true; s.sharing.auto.leave.since = s.now }
 pub fn back(mut s: app.App) { let owes = s.sharing.auto.leave.owes; s.sharing.auto.leave = Leave { owes } }
-/// Whether the system is asked for its time still: until the run is over, the moment before it begins with it.
-pub fn leaves(s: app.App) -> bool { s.sharing.auto.leave.away && (s.sharing.auto.leave.owes || s.sharing.auto.leave.until != 0) }
+/// Whether the system is asked for its time still: until the run is over, the moment before it begins with it. Not for a vault that is open yet: whatever holds
+/// its lock off (`App.in_flow`) asks for itself, as ever. A disk that does not answer holds the beginning up, but not for ever: then it goes the next time.
+pub fn leaves(s: app.App) -> bool { !s.open.there() && s.sharing.auto.leave.away && (s.sharing.auto.leave.until != 0 || (s.sharing.auto.leave.owes && s.now < s.sharing.auto.leave.since + LEAVE_MOST)) }
 
 /// Before a round. `mine`: this device's vault is known here, and nothing keeps it from the others.
 fn leave_begins(mut s: app.App, mine: bool) needs { app.device.Disk } {
     let l = s.sharing.auto.leave
-    if !l.away || !l.owes || l.until != 0 || s.open.there() || s.saving() { return }
+    if s.open.there() { if l.away { s.sharing.auto.leave.since = s.now }; return }
+    if !leaves(s) || l.until != 0 { return }
+    // What a job has on loan of the vault is ended in a later turn, by a job again: so none at all is out.
+    if s.saving() || s.old_waits() || !s.dropped.is_empty() || !s.none_out() { return }
     let more = if own(s) is .Some(o) { mine && o.roster.any({ r => r.0 != o.me }) } else { false }
     if !more { s.sharing.auto.leave.owes = false; return }
     s.sharing.auto.leave.until = s.now + LEAVE_MOST
