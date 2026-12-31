@@ -47,6 +47,8 @@ pub fn on_its_own(move t: std.sys.Thread<()>) { match move std.hot.try_box_new_s
 pub shareable extern service Opener {
     priv fn open_with(what: [u8]) -> u64 = "blood_linux_open_with_desktop"
     priv fn firefox(page: [u8]) -> u64 = "blood_linux_open_in_firefox"
+    priv fn out_of_sight() -> u64 = "blood_linux_out_of_sight"
+    priv fn drawn_by_cpu() -> u64 = "blood_linux_drawn_by_cpu"
     priv fn pasted_image(window: u64, mut out: [u8]) -> u64 = "blood_linux_clipboard_image"
 }
 fn has_extension(res: str) -> bool needs { std.sys.Fs } { !res.is_empty() && (try { std.sys.Fs.exists("$res/extension/manifest.json")? } catch { _ => false }) }
@@ -88,10 +90,9 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, web: std.sync.Sh
             // The rows of the first run: the browsers that are here; the rest asks nothing on Linux.
             .Permits => .Text { text: "browsers" }
             .Joins => can_join(desk)
-            // The toolkit does not tell yet whether an X11 or a Wayland window is minimised.
-            .Hidden => .No
-            // There the toolkit asks for less motion of any kind (`blood_ui_appearance`).
-            .ByProcessor => .No
+            // Minimised, or on Wayland not in sight at all, where the desktop says so.
+            .Hidden => yes(Opener.out_of_sight() == 1)
+            .ByProcessor => yes(Opener.drawn_by_cpu() == 1)
             .CameraShot { camera } => shot(desk, camera.number())
             .CameraPreview { camera } => preview(desk, camera.number())
             .CameraSees { camera, on } => sees(desk, camera.number(), on)
