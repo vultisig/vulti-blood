@@ -1,8 +1,8 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=79fc63c9'
-import { samples } from './samples.js?v=79fc63c9'
-import { programs } from './programs.js?v=79fc63c9'
-import { zip, unzip } from './zip.js?v=79fc63c9'
+import { around } from './around.js?v=a91e31e8'
+import { samples } from './samples.js?v=a91e31e8'
+import { programs } from './programs.js?v=a91e31e8'
+import { zip, unzip } from './zip.js?v=a91e31e8'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12, action: 17 }
 const SHOW_MENU = 6
 
@@ -74,7 +74,7 @@ async function open() {
   const mine = ++run
   opened = false
   try {
-    worker ||= new Worker('worker.js?v=79fc63c9' + (LINKING === 'on' ? '&link' : ''), { type: 'module' })
+    worker ||= new Worker('worker.js?v=a91e31e8' + (LINKING === 'on' ? '&link' : ''), { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -150,7 +150,7 @@ function keeping({ on, why, none, vault }) {
   } else if (vault === false && !lost) mark(false)
   $('kept').textContent = none ? 'This browser keeps nothing: the vault is gone when the page is closed.' : why ? 'NOT kept: the browser did not write it. It is asked again; before you close this page:' : lost ? LOST : on ? 'Writing…' : 'Kept in this browser.'
   $('kept').className = none || why || lost ? 'bad' : ''
-  $('wayout').hidden = !why
+  $('nowbackup').hidden = !why
 }
 let unkept = false, lost = false, wished = false
 const LOST = 'This browser lost the vault that it kept: its disk was full, or something cleared its data. Restore it from your backup.', MARK = 'vulti-blood-wasm-kept'
@@ -988,7 +988,7 @@ async function wayOut() {
   await press(d, 'Settings'); await press(d, 'Backup and export'); await press(d, 'Save encrypted backup')
 }
 if (APP) {
-  $('wayout').onclick = () => { $('wayout').disabled = true; wayOut().catch(e => { console.info('backup:', e.message); tell('That did not go through from here. In the app: Settings, Backup and export.') }).finally(() => { $('wayout').disabled = false }) }
+  $('nowbackup').onclick = () => { $('nowbackup').disabled = true; wayOut().catch(e => { console.info('backup:', e.message); tell('That did not go through from here. In the app: Settings, Backup and export.') }).finally(() => { $('nowbackup').disabled = false }) }
   $('surenot').onclick = () => $('sure').close()
   $('surely').onclick = async () => { $('sure').close(); try { await Promise.race([ask(null, 'forget'), sleep(5000).then(() => { throw Error('no answer') })]) } catch { dead = true; worker?.terminate(); worker = null; await new Promise(y => { const r = indexedDB.deleteDatabase('vulti-blood-wasm'); r.onsuccess = r.onerror = r.onblocked = y }); dead = false }; lost = unkept = false; mark(false); phones(false); anew(); tell('Everything is deleted') }
   $('phones').onclick = () => phones(!two)
