@@ -306,7 +306,7 @@ fn draw_thumb(s: App, mut v: ui.View<Msg>, i: u64, side: f32, c: app.look.Ink) {
             v.decorative()
             for x in s.items.pictures.have { if x.key == thumb_key(i) { v.image("t", ui.Size { w: side, h: side }, x.id) } }
         }
-        v.button_box("do", name, .Fill, .Fill, v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.12)), pressed_bg: .Some(c.primary.with_alpha(0.3)) }), .Hide { picture: i })
+        app.look.press(mut v, "do", name, app.look.tint(c.primary, 8.0, 0.12, 0.3), .Hide { picture: i })
     }
 }
 
@@ -341,7 +341,7 @@ fn draw_key_art(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if s.can_change_picture() {
             v.row("other", ui.Box { w: .Fill, h: .Fill, align: .End, justify: .End, pad: ui.Insets.all(8.0) }) { mut v =>
                 v.stack("in", ui.Box.fixed(40.0, 40.0)) { mut v =>
-                    v.button_box("do", s.t("Choose another picture"), .Fill, .Fill, v.style(ui.Style { bg: .Some(c.primary), radius: 20.0, color: .Some(ui.Color.clear()) }), .Sharing { msg: .OtherPicture })
+                    app.look.press(mut v, "do", s.t("Choose another picture"), ui.Style { bg: .Some(c.primary), radius: 20.0 }, .Sharing { msg: .OtherPicture })
                     v.row("face", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "sign", "photo.on.rectangle.angled", 17.0, c.on_primary) }
                 }
             }

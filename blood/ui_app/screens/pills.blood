@@ -93,7 +93,7 @@ fn segment(mut v: ui.View<Msg>, i: u64, wide: f32, said: str, on: bool, line: bo
                 v.describe_role(.RadioButton)
             }
         } else {
-            v.button_box("do", said, .Fill, .Fill, v.style(ui.Style { radius: if app.this_os.OS == .Ios { 16.0 } else { 6.0 }, bg: .Some(bg), hover_bg: .Some(bg), pressed_bg: .Some(if on { bg } else { app.look.plain(c.text.r > 0.5, c.track, 0.186) }), color: .Some(ui.Color.clear()) }), move msg)
+            app.look.press(mut v, "do", said, ui.Style { radius: if app.this_os.OS == .Ios { 16.0 } else { 6.0 }, bg: .Some(bg), pressed_bg: .Some(if on { bg } else { app.look.plain(c.text.r > 0.5, c.track, 0.186) }) }, move msg)
             v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
             v.describe_role(.RadioButton)
         }
