@@ -2,6 +2,13 @@ namespace app
 
 @derive(Copy, Eq) pub enum VaultChoice { Add, Pick { scan: bool }, Tint { colour: u8 }, Begin, Switch, Back }
 @derive(Copy, Eq) pub enum VaultPage { None, Another, Palette }
+/// Two vaults here: the scanned code says which it opens (`Homes.find`). `Named`: the name was looked up in both. `Known`: only the other's roster had the device.
+@derive(Copy, Eq) pub enum Sought { No, Known, Named }
+/// A scanned code on its way into the other vault. SECRET.
+pub struct Carried { qr: str = "", route: str = "", name: str = "", sought: Sought = .No }
+pub fn Carried.there(c: Carried) -> bool { !c.qr.is_empty() }
+pub fn Carried.wipe(mut c: Carried) { std.text.zeroize(mut c.qr); std.text.zeroize(mut c.route); std.text.zeroize(mut c.name); c = Carried {} }
+
 pub struct VaultPicker {
     page: VaultPage = .None
     scan: bool = false
@@ -10,6 +17,7 @@ pub struct VaultPicker {
     began: u64 = 0
     progress: f32 = 1.0
     unread: u64 = 0
+    code: Carried = Carried {}
 }
 fn VaultPicker.advance(mut p: VaultPicker, now: u64) {
     if p.progress >= 1.0 { return }
@@ -54,11 +62,33 @@ pub struct VaultTransition {
     action: app.device.VaultAction = .Status
     scan: bool = false
     unread: u64 = 0
+    /// SECRET. It goes on in the vault that came to the front, where the person is asked.
+    code: Carried = Carried {}
 }
 
-fn App.arrive(mut s: App, t: VaultTransition) {
+/// The scanned code is the other vault's: that one comes to the front, once nothing runs in this one (`vault_turn`).
+fn App.cross(mut s: App, move code: Carried) {
+    s.stop()
+    s.screen = .Locked
+    s.sheet = .None
+    s.menu = 0
+    s.picker.code.wipe()
+    s.picker.code = move code
+    s.picker.request = .Switch
+}
+/// It could not come: the code is let go, and that is said.
+fn App.stay(mut s: App) {
+    s.picker.request = .Status
+    if s.picker.code.there() { s.picker.code.wipe(); s.error = s.t(NOT_CHANGED) }
+}
+const NOT_CHANGED: str = "Could not select this vault. Try again."
+
+fn App.arrive(mut s: App, move t: VaultTransition) {
     s.picker = VaultPicker { unread: t.unread, progress: if t.action == .Switch && !s.still { 0.0 } else { 1.0 } }
     if s.vaults.pending { s.screen = if t.scan { .Scanning } else { .VaultName { create: true } } }
+    let c = move t.code
+    if c.there() { s.ask_code(c.qr, c.route, c.name, c.sought) }
+    c.wipe()
 }
 
 fn App.vault_due(s: App) -> bool {
@@ -72,16 +102,16 @@ fn App.vault_turn(mut s: App) needs { app.device.Disk, app.device.Keys, app.link
     if s.route.switch || !s.vault_due() { return }
     if s.vaults.pending && s.has_main {
         if app.device.Disk.vaults(.Finish) is .Some(info) { s.vaults = info; s.route.other = info.other != 0 }
-        else { s.error = s.t("Could not select this vault. Try again.") }
+        else { s.error = s.t(NOT_CHANGED) }
         return
     }
     if s.screen != .Locked || s.open.there() || s.sheet != .None || s.menu != 0 || s.using_get() {
-        s.picker.request = .Status
+        s.stay()
         return
     }
     // An answer that a helper waits for goes out first; what waits for the person here, or a check of AutoFill's, keeps this vault in front.
     if s.picker.request != .Status {
-        match app.system.front_of(s) { .Free => (), .Wait => return, .Busy => { s.picker.request = .Status; return } }
+        match app.system.front_of(s) { .Free => (), .Wait => return, .Busy => { s.stay(); return } }
     }
     if s.out != 0 || !s.jobs.is_empty() || !s.running.is_empty() || s.old_waits() || s.saving() || app.Worker.stuck() ||
        s.own.wait || !s.todo.is_empty() || s.flow.on() || !s.left.is_empty() || !s.asks.is_empty() ||
@@ -90,15 +120,16 @@ fn App.vault_turn(mut s: App) needs { app.device.Disk, app.device.Keys, app.link
     s.picker.request = .Status
     let unread = s.sharing.unsynced+s.sharing.news
     let scan = s.picker.scan
-    let transition = VaultTransition { action, scan, unread }
+    let transition = VaultTransition { action, scan, unread, code: std.mem.replace(mut s.picker.code, Carried {}) }
     // The device and Mac hosts stop the old workers before rebinding a disk.
     if s.route.enabled {
-        s.route.transition = transition
+        s.route.transition = move transition
         s.route.switch = true
         return
     }
     let .Some(info) = app.device.Disk.vaults(action) else {
-        s.error = s.t("Could not select this vault. Try again.")
+        transition.code.wipe()
+        s.error = s.t(NOT_CHANGED)
         return
     }
     app.auto.end_all(mut s)
@@ -113,5 +144,5 @@ fn App.vault_turn(mut s: App) needs { app.device.Disk, app.device.Keys, app.link
     s.picker = VaultPicker {}
     s.load()
     s.vaults = info
-    s.arrive(transition)
+    s.arrive(move transition)
 }

@@ -100,8 +100,13 @@ fn lock_of(own: str, group: str, name: str) -> Option<std.os.Fd> needs { std.sys
     } catch { _ => .None }
 }
 
+/// This device has had a vault: an empty file in the app's own folder, one for the device, from the first save on until Delete vault or "Start anew". Every slot says
+/// as much while it is there; the mark is for the start that finds neither slots nor keys (`run_keys`). A decoy's save finds it there.
+pub const HAD: str = "had-vault"
+pub fn mark_had() needs { app.device.Disk } { if app.device.Disk.read(HAD).is_none() { let _ = app.device.Disk.write(HAD, []) } }
+
 /// What of a vault lies at a root: all that no other app of ours, and no other vault, needs. The slots last: while they are there, so is the vault.
-pub const ALL: [str; 18] = ["main", "member", "blobs", "no-vault", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "ssh-root.bin", "ssh-device", "ssh-keys.json", "front", "active-vault", "second-vault", "slots.aside", "homes", "main.vault", "main.roster", "slots"]
+pub const ALL: [str; 19] = ["had-vault", "main", "member", "blobs", "no-vault", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "ssh-root.bin", "ssh-device", "ssh-keys.json", "front", "active-vault", "second-vault", "slots.aside", "homes", "main.vault", "main.roster", "slots"]
 
 /// Moves `names`, those that are there, out of each root into `<root>/<to>`: `to`, `to-2` and so on, the first that no root has. All of them or none: at the
 /// first that does not go (Windows moves no folder with a file in it that another program holds) those that went are put back, or a vault that opens again

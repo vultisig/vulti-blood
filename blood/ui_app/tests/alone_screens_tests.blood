@@ -46,7 +46,7 @@ test "the first backup is tried with the picture, sealed and as it lies on the d
         let (w, picture) = made()?
         assert w.s.screen == .KeepBackup && app.layout.everywhere(mut w) == ""
         let t = seen(mut w)
-        assert t.contains("If this device is lost, the backup and your picture bring the vault back.") && t.contains("Never keep both in one place or one account.") && !t.contains("Not now")
+        assert t.contains("If this device is lost, the backup and your picture bring the vault back.") && t.contains("Never keep both in one place or one account.") && !t.contains("Not now") && t.contains("Older versions can't.")
         app.device.Disk.write("panel/folder", std.bytes.of_str("kept"))
         // Another picture than the vault's: nothing is even saved.
         w.s.proof = strange()?

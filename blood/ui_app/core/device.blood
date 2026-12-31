@@ -13,6 +13,8 @@ pub struct Kept { home: u64, colour: str, mark: str, active: bool }
 pub service Disk {
     /// Supported by the app only. Extensions always keep their original binding.
     fn vaults(_action: VaultAction) -> Option<VaultInfo> { .None }
+    /// `read` in the vault that is not in front. None where there is none, or no such file.
+    fn read_other(_name: str) -> Option<Vec<u8>> { .None }
     fn read(name: str) -> Option<Vec<u8>>;
     /// Outer None is an I/O failure. Only a confirmed missing file is Some(None): not one whose whole folder has gone away (`stands`).
     fn checked_read(name: str) -> Option<Option<Vec<u8>>>;
@@ -320,6 +322,19 @@ fn Files.names(f: Files, folder: str) -> Vec<str> {
     let out: Vec<str> = []
     f.at.for_each { (k: str, _v: Vec<u8>) -> () => if k.starts_with("$folder/") { out.push(k[folder.len() + 1..].clone()) } }
     out
+}
+
+/// The other vault of this device, to look a scanned code's name up in it (`App.answer_offer`): nothing is written there.
+pub layer Other: Disk needs { Disk } {
+    fn read(name: str) -> Option<Vec<u8>> { Disk.read_other(name) }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { .Some(Disk.read_other(name)) }
+    fn checked_remove(_name: str) -> Option<bool> { .None }
+    fn write(_name: str, _bytes: [u8]) -> bool { false }
+    fn soon(_name: str, _bytes: [u8]) -> Option<bool> { .Some(false) }
+    fn remove(_name: str) { }
+    fn names(_folder: str) -> Vec<str> { [] }
+    fn checked_names(_folder: str) -> Option<Vec<str>> { .None }
+    fn changed(_name: str) -> u64 { 0 }
 }
 
 pub layer Memory(files: std.sync.Shared<std.sync.Mutex<Files>>): Disk {

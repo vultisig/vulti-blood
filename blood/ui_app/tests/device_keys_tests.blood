@@ -279,9 +279,18 @@ test "whether a vault is here, as the Swift app says it: the note of a deleted o
         s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, s.now)?
         app.commit(mut s)?
         assert app.device_keys.vault_here() && !app.stored.has_no_vault() && app.device.Disk.read("no-vault").is_none()
+        // The mark that there was one: from the first save on, and no later save writes it, the vault's or its decoy's.
+        assert app.device.Disk.read(app.places.HAD) == .Some([]) && app.device.Disk.write(app.places.HAD, [7])
+        s.open.stored.save()?
+        let g = app.stored.find("a name of none")?
+        let .Some(d) = move g.vault else { assert false; return }
+        assert d.decoy
+        d.save()?
+        d.end()
+        assert app.device.Disk.read(app.places.HAD) == .Some([7u8])
         // Deleted here: the fillers stay, and the note says that none of them is a vault.
         assert s.open.stored.remove()?
-        assert app.device.Disk.read("no-vault") == .Some([]) && app.device.Disk.names("slots").len() >= 5 && !app.device_keys.vault_here()
+        assert app.device.Disk.read(app.places.HAD).is_none() && app.device.Disk.read("no-vault") == .Some([]) && app.device.Disk.names("slots").len() >= 5 && !app.device_keys.vault_here()
         for n in ["main/roster.json", "main/member/membership.json"] {
             assert app.device.Disk.write(n, std.bytes.of_str("{\"v\":1}")) && app.device_keys.vault_here()
             app.device.Disk.remove(n)
@@ -290,7 +299,7 @@ test "whether a vault is here, as the Swift app says it: the note of a deleted o
         provide { app.places.Shut } { assert app.device_keys.vault_here() }
         // The next vault that is saved takes the note away.
         s.open.stored.save()?
-        assert app.device.Disk.read("no-vault").is_none() && app.device_keys.vault_here()
+        assert app.device.Disk.read("no-vault").is_none() && app.device_keys.vault_here() && app.device.Disk.read(app.places.HAD) == .Some([])
         s.close()
     }
 }

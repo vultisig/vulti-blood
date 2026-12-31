@@ -10,6 +10,7 @@ case $(blood --version) in *0.0.23*) ;; *) echo "broken: Blood 0.0.23 is needed"
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_CACHE_DIR=$to/cache
 trap 'rm -rf "$to/cache" "$to"/ws?' EXIT
 cat > "$to/list" <<'L'
+what a locked device left keeps the time of its reading~app/core/lockbox.blood~s/^    app.places.even()$//~what the locked device left is read
 the secret field is a plain box~app/screens/fields.blood~s/if s.secure_now(at) \&\& masks \&\& !lines {/if false {/~a login's page
 a hidden value stays in its store~app/state.blood~s/s.unfit = ""; if s.seen is .Some(cell) { cell.clear() } }/s.unfit = "" }/~a login's page masks
 a password is shown unasked~app/screens/entry.blood~s/let masked = hidden \&\& s.reveal != key/let masked = false/~a login's page

@@ -65,6 +65,7 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
             mount = app.places.mounted_state(routes)
             if route.transition.action != .Status {
                 if mount.route(route.transition.action).is_none() {
+                    route.transition.code.wipe()
                     route.transition = VaultTransition {}
                     route.failed = true
                 } else { route.came = true }

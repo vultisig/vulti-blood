@@ -10,5 +10,6 @@ engine) v=$2
     on=$(ls "$v"/android/vault/src/rust/on/*.kt 2>/dev/null || true)
     kotlinc "$v"/bindings/kotlin/uniffi/vulti_ffi/vulti_ffi.kt "$v"/android/vault/src/main/java/com/vulti/engine/*.kt "$v"/android/engine-test/*.kt $on -cp "$jna" -nowarn -d "$3" ;;
 desk) k=$2/desktop/src/main/kotlin/com/vulti/desktop/core; kotlinc "$k/DesktopStore.kt" "$k/Fs.kt" -cp "$jna:$3" -nowarn -d "$4" ;;
-driver) kotlinc "$here/Driver.kt" -cp "$jna:$2:$3" -nowarn -d "$4" ;;
+driver) two=; ! unzip -l "$2" | grep -q ' MemoryHomes.class' || two=$here/Two.kt
+    kotlinc "$here/Driver.kt" $two -cp "$jna:$2:$3" -nowarn -d "$4" ;;
 esac

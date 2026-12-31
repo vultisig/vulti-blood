@@ -467,6 +467,7 @@ fn write_held(new: [Sealed]) needs { app.device.Disk, key_shares.Vc } fails { ap
     prepare()?
     if !round(new) { fail unwritten() }
     app.device.Disk.remove(NO_VAULT)
+    app.places.mark_had()
 }
 
 fn Stored.write_at(keys: Stored, s: Stored, slot: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
@@ -732,7 +733,7 @@ fn all_held() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } 
     }
     if !listed { fail unread() }
     if still { fail unwritten() }
-    let _ = app.device.Disk.write(NO_VAULT, [])
+    let _ = app.device.Disk.write(NO_VAULT, []); app.device.Disk.remove(app.places.HAD)
     app.device.Disk.moved()
     // Without room for them the vaults are gone all the same.
     try { prepare()? } catch { _ => () }
@@ -757,7 +758,7 @@ fn Stored.remove_held(s: Stored) -> bool needs { app.device.Disk, key_shares.Vc 
             if app.device.Disk.checked_remove(f).is_none() { fail unwritten() }
         }
         app.beside.clear()
-        let _ = app.device.Disk.write(NO_VAULT, [])
+        let _ = app.device.Disk.write(NO_VAULT, []); app.device.Disk.remove(app.places.HAD)
         app.device.Disk.moved()
     }
     let all = true
