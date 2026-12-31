@@ -51,6 +51,7 @@ fi
 unset BLOOD_STD_STORE BLOOD_SRC BLOOD_DB BLOOD_JOBS BLOOD_CACHE_DIR
 # Vulti's reference, twice needed: the three tests of 1 read its files at the pinned commit, and cargo builds it as a dependency.
 . scripts/reference.sh
+target_is_ours "$(pwd)" || exit 2
 reference_for_cargo || exit 2
 [ -d "${VULTI_CLONE:-$(pwd)/../vulti}" ] || reference_mirror || exit 2
 clone=${VULTI_CLONE:-$(pwd)/../vulti}; [ -d "$clone" ] || clone=$mirror

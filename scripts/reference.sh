@@ -22,3 +22,18 @@ reference_for_cargo() {
     fi
     cargo fetch --locked || { echo "cargo cannot fetch what $(pwd)/Cargo.lock names: the registry (crates.io), or a commit of Vulti that $mirror lacks (git -C $mirror fetch)" >&2; return 2; }
 }
+# A target folder belongs to ONE checkout. cargo (1.100) takes a package of the same name in another checkout of this repository for the
+# same unit: with one CARGO_TARGET_DIR between two checkouts it reuses the other's build, which links the OTHER checkout's Blood library,
+# so a changed module is tested against the other tree's code and passes (seen 2026-12-31: a fault in xchacha's quarter round, green).
+# So the folder is marked with the checkout it is of, and one marked for another is refused. $1: this checkout's root.
+target_is_ours() {
+    t=${CARGO_TARGET_DIR:-$1/target}; mkdir -p "$t"
+    case "$(cd "$t" && pwd -P)/" in "$(cd "$1" && pwd -P)"/*) return 0 ;; esac   # inside this checkout: its own
+    if [ -f "$t/.checkout" ]; then
+        [ "$(cat "$t/.checkout")" = "$1" ] || { echo "the target folder $t holds the builds of another checkout ($(cat "$t/.checkout")): cargo would link that one's libraries. Name another, or remove it" >&2; return 2; }
+    else
+        [ -z "$(ls -A "$t" 2> /dev/null | head -1)" ] \
+            || { echo "the target folder $t has builds in it and no mark of the checkout they are of: remove it, or name another (CARGO_TARGET_DIR)" >&2; return 2; }
+        echo "$1" > "$t/.checkout"
+    fi
+}

@@ -50,6 +50,7 @@ P
     [ $# -gt 0 ] || { echo "others: nothing of this change reaches a harness outside the root workspace; none run"; exit 0; }
 fi
 . scripts/reference.sh
+target_is_ours "$root" || exit 2
 vectors/acvp/fetch.sh > /dev/null; vectors/wycheproof/fetch.sh > /dev/null
 log=$(mktemp); trap 'rm -f "$log" "$log.rc"' EXIT
 bad=; n=0
