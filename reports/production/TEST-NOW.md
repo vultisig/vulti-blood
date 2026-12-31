@@ -5,8 +5,8 @@ session. **Test builds, for made-up vaults only**: no cryptographer has reviewed
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
 **Where main is** (session A, 31 December 06:19 UTC): the third landing is on main at
-**140106db03a6e96ec3656abe2d124adecef3b432**. **The Mac agents check out that ONE commit for everything below**: Mac,
-extensions, iPhone and Apple Watch. Nothing under `blood/` differs between it and the second landing 75a4fb6ef, so a
+**140106db03a6e96ec3656abe2d124adecef3b432**. **The Mac agents check out `vulti-wip/capture` c7f4c86ba, which is on top of it, for the Mac and the
+iPhone** ("Mac" below says why), until that is on main; the Apple Watch's steps name what they fetch themselves. Nothing under `blood/` differs between it and the second landing 75a4fb6ef, so a
 package built from either is the same program; Linux, Windows, Android and the extension zips are built from 75a4fb6ef
 or from this one, as each row says.
 **Only the fast gate has run (902 of 902); the slow gate is running on this commit; `release/green` does not exist.**
