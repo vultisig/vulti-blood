@@ -82,6 +82,27 @@ fn get(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std.
 }
 fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
 
+test "the Inbox of a locked device says that an open one is connected, and no more so once it is gone" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        // The locked one is the guest: an open one's own dial to it is turned away (`sync_none`).
+        let t = Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert t.a.w.s.open.there() && !t.b.w.s.open.there() && steps(t.a) == "kept " && steps(t.b) == "kept "
+        assert t.b.w.press("Inbox") == ""
+        t.pass(2)
+        let x = t.b.seen()
+        if !x.contains("Connected (local)") || x.contains("Not connected.") { std.sys.Stdio.eprintln(x) }
+        assert x.contains("Connected (local)") && !x.contains("Not connected.")
+        // The other one goes: it says so.
+        t.a.w.send(.Lock)
+        t.pass(3)
+        assert steps(t.b) == "" && !t.b.seen().contains("Connected (local)")
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "an open device and a locked one: its saves join the vault, and Get there finds what is new" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(2, false)?
