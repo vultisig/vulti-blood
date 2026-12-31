@@ -998,7 +998,8 @@ test "a setup with a watch that is left alone locks on each of its pages; a watc
             }
             t.end()
         }
-        // One that answers is at work: its steps have times of their own, and the vault stays open for them.
+        // While another device makes its part the vault stays open: that step has a time of its own. Set by hand: with the key in hand, as here, the way
+        // stays `.Watch` to the end, and the join is under the 25 minutes.
         let t = fresh()?
         errdefer app.two_tests.Two.end(move t)
         let w = Wrist.new()?

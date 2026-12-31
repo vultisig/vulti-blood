@@ -29,7 +29,8 @@ The search was blind to the shares at first: they are kept as words, the first o
 - Add your watch, Make a spare key and Back up your vault lock after 15 minutes, as any page. The spare's key is gone from the core then, asked by its number.
 - **A fault, mended:** while a watch was being added, "Open Vulti on your watch" (and the code for another device to scan) has no time of its own and counted as a run in progress, which holds the
   idle lock off. A watch that never answered kept the vault open for as long as the app was in front. It was so for Add device, Apple Watch, on main too. Now it counts as an ask: 25 minutes,
-  not longer. Once the watch has answered, each step has its own limit, 60 seconds at the most, and is not cut short.
+  not longer. Once the watch has answered, each step has its own limit, 60 seconds at the most. Where another device gives its part, such a step holds the lock off. With the key in hand,
+  as in this setup, the whole join counts as the wait: a lock at exactly 25 minutes can cut it, and then goes the way of Lock pressed by hand (the secrets session's note).
 - `d_watch_tests`, "a setup with a watch that is left alone ..."; both broken copies of it are caught.
 
 ## 3. The backup's reminder
