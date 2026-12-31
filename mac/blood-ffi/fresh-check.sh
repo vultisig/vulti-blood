@@ -25,7 +25,7 @@ all() {
         give; rm "$t/libs/$v/made-of"; refused "$v, a library of nobody knows what" "nothing says" "${ask[@]}"
         give; printf x >> "$t/libs/$v/libvulti_blood.a"; refused "$v, another library put there" "its library is another" "${ask[@]}"
         give; echo "changed made with --edit" >> "$t/libs/$v/made-of"; refused "$v, a broken copy" "made with --edit" "${ask[@]}"
-        give; sed -i 's/^compiler .*/compiler 0000 blood 0.0.22 (#22a8a91f, store vintage #97d9c993)/' "$t/libs/$v/made-of"; refused "$v, by another compiler" "by another compiler" "${ask[@]}"
+        give; sed -i 's/^compiler .*/compiler 0000 blood 9.9.9 (#00000000, store vintage #00000000)/' "$t/libs/$v/made-of"; refused "$v, by another compiler" "by another compiler" "${ask[@]}"
     done
     give; echo "// later" >> "$c/blood/genpass/genpass.blood"; git -C "$c" commit -qam later; refused "a port changed since" "made of other sources (ports )" "${ask[@]}"; back
     for f in mac.blood schema/15-log.toml build.sh gather.py dispatch.py; do echo "# later" >> "$c/mac/blood-ffi/$f"; refused "$f changed since" "made of other sources (own )" "${ask[@]}"; back; done
