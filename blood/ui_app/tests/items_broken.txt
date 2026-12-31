@@ -290,3 +290,4 @@ sent: a file on its way is forgotten~app/core/share.blood~s/^    h.quiet = s.now
 sent: who leaves the page undoes it there~app/core/share.blood~s/if h.step != .Unsure { h.side.fail_with(why) }/h.side.fail_with(why)/~a member that is gone
 sent: an older package is taken for this one~app/core/share.blood~s/ \&\& m.synced_version >= h.version$//~says at another meeting that it holds it
 sent: it goes on holding up the rest~app/core/share.blood~s/{ h.on() \&\& h.step != .Unsure }/{ h.on() }/~after ten seconds the page says what is known
+sent: the next meeting is not looked at~app/core/share.blood~s/if met_since(s, h) { shared(mut s, mut h); return }/()/~a share whose last word is lost

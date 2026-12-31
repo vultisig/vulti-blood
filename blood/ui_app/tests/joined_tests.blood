@@ -89,6 +89,43 @@ test "a share code scanned by another person's app: what is shared is there for 
 }
 
 @timeout(ms: 120000)
+test "a share whose last word is lost: the sharer says that it is not confirmed, the other has it, and their next meeting confirms it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        let s = state(t.a); s.all = true
+        assert set(mut t.a, s)
+        t.a.w.s.path = [.Settings, .Sharing { page: .Share }]
+        assert t.a.w.press("Show share code") == ""
+        t.a.turn(t.wire)
+        t.c.scan(t.a.w.s.sharing.share.code(), t.wire)
+        t.rounds(3)
+        assert t.a.w.press("Share") == ""
+        let sid = t.a.w.s.sharing.share.side.ch.sid.clone()
+        // Its last frame is taken off the way before the owner looks, and the connection is gone.
+        for _ in 0..8 { if t.c.seen().contains("AXHeading Shared by Mac A") { break }; t.rounds(1) }
+        assert t.c.seen().contains("AXHeading Shared by Mac A") && t.a.w.s.sharing.share.on()
+        let lost = std.sync.Shared.with_mutex<app.device.Files, bool>(t.wire, |mut f: app.device.Files| -> bool {
+            let last: Option<str> = .None
+            for n in 0..40u64 { if f.get("$sid.guest.$n").is_some() { last = .Some("$sid.guest.$n") } }
+            f.set("over.$sid", [])
+            if last is .Some(x) { f.take(x).is_some() } else { false }
+        })
+        assert lost
+        t.rounds(1)
+        assert t.a.seen().contains("AXHeading Sent. Not confirmed yet") && state(t.a).members.len() == 1 && state(t.a).members[0].synced == "" && found(t.c, "elm.example") == "elm.example x Test-1!amber shared;"
+        // Both stay as they are, the page too, and automatic sync finds them.
+        t.c.w.send(.Done)
+        t.meet("Mac A", "Phone C")
+        t.pass(6)
+        assert t.a.seen().contains("AXHeading Shared with Phone C") && !t.a.w.s.sharing.share.on()
+        assert state(t.a).members.len() == 1 && !state(t.a).members[0].synced.is_empty() && state(t.a).members[0].id == (if ship(t.c) is .Some(w) { w.member } else { "" })
+        assert found(t.c, "elm.example") == "elm.example x Test-1!amber shared;"
+        t.end()
+    } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
 test "a member in automatic sync: what changes comes sealed, Get opens it, its saves go; the end reaches it" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.auto_tests.Three.new(2, false)?
