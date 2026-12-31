@@ -9,6 +9,8 @@ pub struct Sky {
     /// Seconds in sight.
     at: f64 = 0.0
     seed: u64 = 0
+    /// The page has no free ground that is large enough for a figure: the badges have its turn.
+    full: bool = false
     /// What a finger gave the two rings, the inner and the outer: how far, and how fast still.
     turn: [f32; 2] = [0.0; 2]
     speed: [f32; 2] = [0.0; 2]
@@ -123,6 +125,7 @@ pub fn Sky.now(s: Sky) -> Option<Now> {
     let n = ((s.at - ACTS_FROM) / EVERY).to_u64()
     let t = (s.at - act_from(s.seed, n)).to_f32()
     let act = act_of(s.seed, n)
+    if act == .Figure && s.full { act = if n == 0 || mixed_up(s.seed, 34, n) % 3 != 0 { .Scatter } else { .Line } }
     if t >= 0.0 && t < act_long(act) { .Some(Now { act, n, t, long: act_long(act) }) } else { .None }
 }
 

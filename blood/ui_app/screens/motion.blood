@@ -136,12 +136,12 @@ fn App.sky_room(s: App, width: f32, height: f32) -> app.sky.Room {
     let mid = (from + foot) / 2.0
     let half = std.num.min(width - 32.0, 480.0) / 2.0
     let words: Vec<ui.Rect> = [about(x, 54.0, name, 28.0), about(x, std.num.min(width / 2.0 - 16.0, 165.0), name + 30.0, 34.0), about(x, if gets { 130.0 } else { 60.0 }, foot, 48.0), about(x, if gets { 150.0 } else { 100.0 }, foot + 48.0, high - 48.0)]
-    if gets { words.push(about(x, half, mid - 34.0, 68.0)) }
+    if gets { words.push(about(x, half, mid - 56.0, 112.0)) }
     // A figure has room beside the column, or else in the free ground over the buttons, over and under the field.
     let clear: Vec<ui.Rect> = []
     if width >= 860.0 { for left in [28.0f32, x + 260.0] { clear.push(ui.Rect { x: left, y: height * 0.12, w: width / 2.0 - 288.0, h: height * 0.7 }) } }
     else {
-        let parts: Vec<(f32, f32)> = if gets { [(from + 24.0, mid - 58.0), (mid + 58.0, foot - 24.0)] } else { [(from + 24.0, foot - 24.0)] }
+        let parts: Vec<(f32, f32)> = if gets { [(from + 24.0, mid - 80.0), (mid + 80.0, foot - 24.0)] } else { [(from + 24.0, foot - 24.0)] }
         for (top, end) in parts { if end - top >= 72.0 { clear.push(ui.Rect { x: 22.0, y: top, w: width - 44.0, h: end - top }) } }
     }
     app.sky.Room { w: width, h: height, x, y, k, words, clear, dx, dy }
@@ -401,8 +401,13 @@ fn App.motion_quick(s: App) -> bool { (s.home_moves() && (s.orbit.lively() || s.
 @derive(Copy, Eq, Show)
 enum Wakes { None, Each, Steady, Look }
 fn App.window_frames(s: App) -> Wakes {
-    if !s.window || !s.motion_active() { .None } else if !s.sight { if s.words.os == .Mac { .None } else { .Look } } else if s.motion_quick() { .Each } else { .Steady }
+    if !s.window || !s.motion_active() || s.rests() { .None } else if !s.sight { if s.words.os == .Mac { .None } else { .Look } } else if s.motion_quick() { .Each } else { .Steady }
 }
+
+/// Linux does not say yet whether a window is minimised. There the home rests once nothing was pressed or typed in the window, and its size and focus stayed as
+/// they were, for ten minutes, so that one that nobody sees does not draw for days. It goes on from where it stood.
+const REST: f32 = 600.0
+fn App.rests(s: App) -> bool { s.words.os == .Linux && s.untouched >= REST && s.home_moves() }
 
 /// Whether this display tick is to be drawn: each one while something is quick, else about 30 a second. A tick comes a little early or late.
 fn App.motion_due(s: App, now: u64) -> bool { s.motion_active() && (s.motion_quick() || s.orbit.last == 0 || now < s.orbit.last || now - s.orbit.last + 4000000 >= STEADY_FRAME) }
@@ -411,7 +416,9 @@ fn App.advance_motion(mut s: App, now: u64) {
     if s.still { s.wave.live = false; s.picker.progress = 1.0; return }
     if s.home_moves() {
         let took = frame_time(s.orbit.last, now).to_f32() / 1000000000.0
+        s.untouched = std.num.min(s.untouched + took, REST)
         s.orbit.step(now)
+        s.sky.full = s.sky_room(s.w, s.tall).clear.is_empty()
         s.sky.step(now, took, s.plain_angles(), PACES)
         s.picker.advance(now)
     }

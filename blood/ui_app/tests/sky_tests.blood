@@ -225,3 +225,40 @@ test "sky: a screen reader is told the same after three minutes as at first" {
     let now = START
     for _ in 0..12 { on(mut w.s, mut now, 15.0); w.draw(); assert told(w) == first }
 }
+
+test "sky: a figure has free ground clear of the words, and where there is none the badges have its turn" {
+    for (w, h, vault, figure) in [(390.0f32, 844.0f32, false, true), (390.0, 844.0, true, true), (308.0, 600.0, true, false), (1100.0, 760.0, true, true)] {
+        let s = watched(START)
+        s.has_main = vault
+        if vault { s.vaults = app.device.VaultInfo { active: 1 } }
+        s.w = w; s.h = h; s.tall = h
+        let now = START
+        on(mut s, mut now, 17.5)
+        let .Some(a) = s.sky.now() else { assert false; return }
+        assert a.act == (if figure { app.sky.Act.Figure } else { .Scatter })
+        let room = s.sky_room(w, h)
+        assert room.clear.is_empty() != figure
+        for r in room.clear { for (x, y) in [(r.x, r.y), (r.x + r.w, r.y), (r.x, r.y + r.h), (r.x + r.w, r.y + r.h), (r.x + r.w / 2.0, r.y), (r.x + r.w / 2.0, r.y + r.h)] { assert room.free(x, y) > 0.8 } }
+        // Nothing bright near words, whatever is on.
+        for _ in 0..60 {
+            on(mut s, mut now, 1.0)
+            for i in s.sky.ground(room) { for r in room.words { if i.x1 > r.x - 11.0 && i.x1 < r.x + r.w + 11.0 && i.y1 > r.y - 11.0 && i.y1 < r.y + r.h + 11.0 { assert i.a < 0.08 } } }
+        }
+    }
+}
+
+test "sky: a tap in the free ground makes a ripple and a star that stays, and nothing that is pressed is held up" {
+    let w = app.walk.Walk.new(watched(START), "")
+    w.resize(390.0, 844.0)
+    let room = w.s.sky_room(390.0, 844.0)
+    let (x, y) = (195.0f32, room.clear[0].y + 40.0)
+    app.d_note_tests.click(mut w, x, y - room.dy)
+    assert w.s.sky.tapped == 1 && w.s.sky.tap_x[0] == x && w.s.motion_quick()
+    let now = START
+    on(mut w.s, mut now, 3.0)
+    assert w.s.sky.tapped == 1
+    // More taps than it keeps: the oldest go.
+    for i in 0..20 { w.s.sky.tap(100.0 + i.to_f32(), 300.0) }
+    assert w.s.sky.ground(room).len() < 256
+    assert w.press("Add vault") == "" && w.s.screen != .Locked
+}
