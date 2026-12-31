@@ -1438,6 +1438,18 @@ number of logins from the owner is enough. If it is under about 3,000, look for 
 ended after 3 s with both awake: the Mac's own words at that moment, no names or addresses in the report. In every sample
 from now on: screen on or off, app in front or not.
 
+**151. BUILD THIS: main is 4b24db1de52dde8dac0e98f7aa5d9cc41daa2248 (2026-12-31 08:57 UTC), build 4426**; fast gate 908 of 908,
+no slow gate on it yet. It holds what 148 says of 4424, and the AutoFill guide in Settings. Build it beside the link work;
+it does NOT mend the phone's link. Then 148's list, and the guide's button: does it open the right page of System Settings?
+**The phone's link, with the three tries of 149** (the cloud's reading so far: nothing makes the road's sockets anew after
+a sleep, which is being mended on `vulti-wip/iphone-link`; that does not explain a connection lost while both are awake):
+a. On the Mac, all through the tries: `dns-sd -B _vulti._tcp local.`; when do the phone's lines come and go?
+b. Is the phone on the Mac's own Wi-Fi, no VPN, no guest network, and is Vulti Blood on under iOS Settings, Privacy and
+   Security, Local Network?
+c. Once with the phone's Wi-Fi off, cellular alone: connected within 70 s? That is the relay's way by itself.
+d. The inbox's line for the Mac each time, word for word, with its time.
+What the owner has to do for these, ask as one short list.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
