@@ -5,7 +5,7 @@
 set -u; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd) p=$(cd "$1" && pwd) t=$(mktemp -d)
 if [ -n "${WINE:-}" ]; then run() { local x=$1; shift; "$WINE" "$x" "$@"; }; m() { echo "Z:$1"; }; else run() { "$@"; }; m() { cygpath -m "$1"; }; fi
 is() { if [ "$3" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1: \"${3:0:400}\", not \"$2\""; fi | tee -a "$t/lines"; }
-walk() { printf "$2" > "$t/$1.txt"; timeout 60 bash -c "$(declare -f run); $(declare -p WINE 2> /dev/null); run '$p/vulti.exe' walk '$(m "$v")' '$(m "$t/$1.txt")'" 2>&1 | tr -d '\r' > "$t/$1"; }
+walk() { printf "$2" > "$t/$1.txt"; local x=("$p/vulti.exe"); [ -z "${WINE:-}" ] || x=("$WINE" "$p/vulti.exe"); timeout 60 "${x[@]}" walk "$(m "$v")" "$(m "$t/$1.txt")" 2>&1 | tr -d '\r' > "$t/$1"; grep -q 'screen ' "$t/$1" || echo "     $1 said nothing of its screen: $(head -c 300 "$t/$1")"; }
 says() { grep -qF "$2" "$t/$1" && echo yes || echo no; }
 files() { (cd "$v" && find . -type f \( -path '*main/*' -o -path '*slots/*' \) ! -name '*.lock' ! -name unread | sort); }
 sums() { (cd "$v" && find . -type f \( -path '*main/*' -o -path '*slots/*' \) ! -name '*.lock' ! -name unread -exec sha256sum {} + 2> /dev/null | cut -c1-64 | sort); }
@@ -14,6 +14,8 @@ is "a vault" yes "$([ -s "$v/main/vault.bin" ] && ! grep -q '^FAIL' "$t/make" &&
 run "$p/hold.exe" "$(m "$v/main/vault.bin")" > "$t/hold" 2>&1 & h=$!; for _ in $(seq 50); do grep -q . "$t/hold" && break; sleep 0.2; done; is "another program has it" holds "$(tr -d '\r' < "$t/hold")"
 W="This vault's file on this device can't be read"
 walk one 'sleep\t2\nstate\ntree\nend\n'; is "the first start says that it cannot be read, and offers nothing else" "yes no" "$(says one "$W") $(says one 'Start anew on this device')"
+# The page wants a second start two minutes after the first that failed: the first is made older.
+[ -e "$v/main/unread" ] && touch -d '5 minutes ago' "$v/main/unread"; echo "     the note of the first: $(ls "$v/main/unread" 2>&1 | head -1)"
 walk two 'sleep\t2\nstate\ntree\nend\n'; is "the second has the page with the way out" "yes yes" "$(says two "$W") $(says two 'Start anew on this device')"
 walk three 'sleep\t2\npress\tStart anew on this device\nsleep\t0.5\ntype\tType START\tSTART\npress\tStart anew\nsleep\t3\nstate\ntree\nend\n'
 is "Start anew with the file still held: it says that not all could be moved" yes "$(says three 'The old files could not all be moved out of the way')"
