@@ -299,7 +299,7 @@ scan: Add device asks once it is locked~app/screens/adding.blood~s/^    s.ask_to
 scan: an ask before its code ends at once~app/screens/scan_asks.blood~s/^    if !s.items.scans.ahead.is_empty() .*$//~Export and Add device say it
 round: the decoy has one of its own~app/core/session.blood~s/^    try { o.write(std.mem.replace(mut m.new, .None), now)? }/    if move std.mem.replace(mut m.new, .None) is .Some(d) { app.stored.write_all([move d])? }; try { o.write(.None, now)? }/~a save writes every slot once
 round: only what changed is written~app/core/stored.blood~s/if !own { if app.device.Disk.read(f)/if false { if app.device.Disk.read(f)/~a save writes every slot once
-round: the use of a new login has one of its own~app/saves.blood~s/if then is .Form { id, .. } { s.use_now(id);/if then is .Form { id, .. } { for e in s.uses_to_share() { all.push(e.clone()) } }; if false { let id = \"\";/~a new login is one round
+round: the use of a new login has one of its own~app/saves.blood~s/if then is .Form { id, .. } { s.use_now(id);/if then is .Form { id, .. } { for e in s.uses_to_share("") { all.push(e.clone()) } }; if false { let id = \"\";/~a new login is one round
 lock: it writes though nothing is new~app/jobs.blood~s/if !o.stored.recent_is_kept() {/if true {/~a new login is one round
 lock: what a disk refused is not tried again~app/core/stored.blood~s/let .Some(d) = s.on_disk else { return false }/let .Some(d) = s.on_disk else { return true }/~a new login is one round
 soon: a file's rights are lost~app/core/device.blood~s/if mode != 384 { std.os.fchmod/if false { std.os.fchmod/~a file that lies elsewhere too
