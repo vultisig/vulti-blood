@@ -1,89 +1,184 @@
 # platforms	item	colour	file	anchor	note
-mac,ios,android,windows,linux	F	red	reports/review-2026-12-30/ui-app.md	**New messages between devices and a new QR prefix, `VULTI-RESTORE-1:`**	new messages no release has; nothing new is switched on without the coordinator
-mac	F	red	reports/ui/screens-b.md	| 82, both sides |	behaviour of v26.9 owed (rows 82, 86, 87)
-ios	F	red	reports/review-2026-12-30/apple-docs.md	### 2. The app for a physical iPhone is not source on main	the device app is made by text edits; it is not source on main
-watch	F	unknown	reports/review-2026-12-30/apple-docs.md	**The watch does not wrap the Blood core in this work.**	the new watch views are fixtures; the core watch is earlier work, unproven on a device
-wear	F	unknown	reports/wear/linux.md	# The watch's core calls on arm64-v8a, on Linux	core calls run; the features row by row are part (reports/ledger.md)
-android	F	red	reports/android/ui-plan.md	| Passkeys for browsers (Credential Manager, Android 14) | **seen**	most rows only part (reports/ledger.md)
-windows	F	red	reports/windows/needs-windows.md	#	rows owed; see reports/ledger.md
-linux	F	red	reports/linux/plan.md	**Owed in the app:** TPM keys	owed: TPM keys, identity in the keyring, photos of codes, camera, PDF, browser registration
-safari,chrome,edge,firefox	F	red	reports/ext/report.md	#	extension rows are part, none fully evidenced (reports/ledger.md)
-wasm	F	red	reports/web/demo.md	| works: **110** | works, not walked: **48** | stand-in: **37**	110 work, 48 unwalked, 63 stand-in or missing of 221
-mac,ios	U	unknown	reports/review-2026-12-30/ui-app.md	whether a released device still pairs	the reviewer did not check that a released device still pairs
-mac,ios	S	red	reports/review-2026-12-30/secure.md	**S2. "Delete vault" does not reach an older whole copy.	Delete vault leaves the older copy (by reading)
-windows	S	red	reports/review-2026-12-30/secure.md	**S3. Windows: a picture with the emergency key in it is encoded without a wipe.	picture with the emergency key encoded without a wipe
-ios	S	red	reports/review-2026-12-30/secure.md	**S4. iPhone: what is exported lies in `tmp` in the clear	exports lie in tmp in the clear while Files is open
-android	S	red	reports/review-2026-12-30/secure.md	**S6. Android: with a system picker open the vault is not locked.	not locked while a system picker is open
-linux	S	red	reports/review-2026-12-30/secure.md	**S7. A crash can write the open vault to disk on Linux.	a crash can write the open vault to disk
-wasm	S	red	reports/web/demo.md	nothing is claimed for constant time or for wiping in a browser	no wiping or constant time claimed in a browser
-android,windows	T	red	reports/review-2026-12-30/secure.md	**S8. The network identity is a plain file on Android, Linux and Windows.	network identity is a stand-in plain file
-ios	T	red	reports/review-2026-12-30/apple-docs.md	### 2. The app for a physical iPhone is not source on main	main builds with stand-in software keys; scripted mode in entry.blood
-mac	T	unknown	reports/review-2026-12-30/secure.md	**S11. The build that may be photographed is told by its name alone.	a screenshot build is told by its name; no sweep of a shipped build for test doors
-mac	P	red	reports/review-2026-12-30/core.md	| `HiddenPicture.hide` | 1.14 | 1.18 |	two calls slower than the Rust (measured on Linux); draw 0.1 to 0.2 ms slower; app not beside the released one
-windows	P	red	reports/windows/speed.md	**89 rows. Blood is faster in 83, the same in 1, slower in 5.	5 of 89 core calls slower than the Rust; app not timed on a PC
-linux	P	unknown	reports/linux/plan.md	the comparison with the released app in time, memory and disk	against the released app nothing measured; packages 7.6 MB against 80.2 MB
-mac	L	red	reports/review-2026-12-30/toolkit.md	On the Mac words are thin again	pinned toolkit draws words thin; glass, pitch, resizing never pictured on a Mac
-ios	M	unknown	reports/review-2026-12-30/apple-docs.md	**no result**	the iPhone workspace tests did not finish in 40 minutes
-mac	H	unknown	reports/review-2026-12-30/toolkit.md	I found no report, picture or figure from a Mac for any of it	no Mac run of the pinned toolkit or of the two days of work
-ios	H	red	reports/review-2026-12-30/apple-docs.md	No report, log or picture of a run on a phone is committed.	never run on an iPhone
-watch	H	unknown	reports/review-2026-12-30/apple-docs.md	anything on a watch or a simulator	the new views were not run on a watch or simulator
-android	H	red	reports/android/ui-plan.md	There is no phone and no hardware virtualisation	emulator only
-wear	H	red	reports/wear/linux.md	# The watch's core calls on arm64-v8a, on Linux	Linux and an emulator only
-windows	H	red	reports/decisions.md	and Windows Hello still need a real PC.	TPM and Windows Hello need a real PC
-linux	H	red	reports/linux/plan.md	a real polkit question, real logind, a real portal dialog, a real graphics card	stand-ins for polkit, logind, portal, graphics card
-chrome,edge,firefox	H	unknown	reports/windows/plan.md	real Chrome, Edge and Firefox each loaded the extension	browsers on a Windows runner reached a test app, not the window; no Mac or Linux browser
-linux	R	red	reports/review-2026-12-30/fork.md	`THIRD-PARTY-NOTICES.md` does not name them	notices do not name two Wayland protocols
-ios	R	red	reports/review-2026-12-30/fork.md	**An iOS app with these toolkits still names the private `__getdirentries64`	names a private function; App Review refuses it
-all	D	red	reports/review-2026-12-30/apple-docs.md	**`README.md` "Running it" does not run.**	README build steps fail; compiler named three ways; no document says how to build 0.0.25
-chrome	M	unknown	reports/ext/report.md	The released app's own browser test passes on all 172 of its made-up sites	172 of 172 sites on Linux, at 3f6bfc16 on 0.0.23; not rerun on current main or compiler
-safari	H	unknown	reports/ext/report.md	**AutoFill** passes its 60 checks through C	AutoFill and Safari have not run on a Mac
-mac,ios,android,linux,windows	F	red	reports/review-2026-12-30/net.md	**iroh is not back in the apps, by any port.**	iroh off in every app (decision 66); iroh session 30 Dec: relay 138/138 on Linux at c1138587 on vulti-wip/review-net, direct paths not begun, unreviewed
-linux	P	red	reports/review-2026-12-30/linux.md	### 1. The start screen draws without end	the locked start screen draws every frame: 16 s of CPU in 5 idle seconds on a software driver
-linux	D	red	reports/review-2026-12-30/linux.md	### 2. The symbol font no longer builds, so there is no clean package from main	no clean package from main at c513f7a1 (symbol font)
-linux	M	red	reports/review-2026-12-30/linux.md	### 4. The toolkit's own Linux tests are red	the toolkit's own Linux tests are red
-windows	S	red	reports/review-2026-12-30/windows.md	**4. The new picture encoders leave the picture in memory.**	picture encoders leave the picture in memory
-windows	M	red	reports/review-2026-12-30/windows.md	**2. The 0.0.25 toolkit that main pins falls on a real Windows, and would at Lock.**	the pinned 0.0.25 toolkit falls at Lock on a real Windows; mend not taken
-mac	R	red	reports/production/store-rules.md	| Mac | no | part | part | no |	no privacy manifest; no licence notices; accessibility part (no VoiceOver heard)
-ios	R	red	reports/production/store-rules.md	| iPhone + extensions | no | part | no evidence | no |	no manifest, no notices, a permission text missing; no VoiceOver run
-watch	R	red	reports/production/store-rules.md	| Apple Watch | yes (released target) | yes (released) | no evidence | no |	manifest and texts as released; no notices
-android	R	red	reports/production/store-rules.md	| Android | part (answers derivable; no AAB) | yes | **no** | no |	accessibility fails (no reader tree on phone); no notices
-wear	R	red	reports/production/store-rules.md	| Wear OS | part | yes (released) | no evidence | no |	no notices
-windows	R	red	reports/production/store-rules.md	| Windows | n/a | n/a | no evidence | no |	no third-party notices; Narrator never tried
-linux	R	red	reports/production/store-rules.md	| Linux | n/a | n/a | part | part |	notices part; no screen reader heard (AT-SPI 25/25 scripted)
-safari,chrome,edge,firefox	R	unknown	reports/production/store-rules.md	| Extensions | part (released answers) | part (justifications not here) | no evidence | yes (none inside) |	licences fine; data form and texts part; popup never tried with a reader
-wasm	R	red	reports/production/store-rules.md	| Web demo | n/a | n/a | part | part |	licence file has one licence only
-wear	F	unknown	reports/production/watch-wear.md	| Features | **all of 26.9**	released 26.9 program untouched on the Blood core, own screens; never used by hand on a watch
-wear	U	unknown	reports/production/watch-wear.md	## A watch that already helps a vault	released engine as the phone with the Blood watch app over Bluetooth between two emulators: joined, vault, decoy, code; never between real devices
-wear	I	unknown	reports/production/watch-wear.md	| Upgrade and back |	upgraded over the released app's library and back in an emulator, a watch that already helps a vault included (16/16, over the emulators' Bluetooth); the package's twin for emulators, a test app as the phone
-wear	S	unknown	reports/production/watch-wear.md	## Memory (	core memory search finds nothing, constant-time look nothing unexplained, 0.0.27 arm64; Kotlin's copies as released
-wear	T	unknown	reports/production/watch-wear.md	| No test door |	library exports exactly the app's 701 names, checked at each build
-wear	C	unknown	reports/production/watch-wear.md	## On 0.0.27	arm64: 503,836 cases 0 wrong; armeabi-v7a not built
-wear	E	unknown	reports/wear/release.md	# The Wear OS app built from source	one command, same bytes twice (0.0.25); 0.0.27 packages installed and started in an emulator; id, name, key are the owner's; no THIRD-PARTY-NOTICES yet
-wear	V	unknown	reports/production/watch-wear.md	## On 0.0.27	core, engine tests, memory, constant time, the C layer's wipes, emulator upgrade all redone on 0.0.27, arm64 only; armeabi-v7a not built
-watch	F	unknown	reports/production/watch-apple.md	| Features of 26.9 |	26.9 engine on Blood: 645 checks 0 wrong on Linux; released SwiftUI; 26.9 never built on a Mac
-watch	U	unknown	reports/production/watch-apple.md	| Upgrade and back |	stored state only, on Linux
-watch	I	unknown	reports/production/watch-apple.md	| Upgrade and back |	on a watch it needs the released app's id and team: the owner's
-watch	S	unknown	reports/production/watch-apple.md	| Secrets |	core searches are the Mac library's; nothing looked for on a watch
-watch	T	unknown	reports/production/watch-apple.md	| No test door in a build for people |	none found by reading; radio stand-in in simulator builds only
-watch	C	unknown	reports/production/watch-apple.md	| Core against the Rust, on the compiler that builds the app |	502,857 cases 0 wrong on 0.0.22; 0.0.27 owed
-watch	P	red	reports/production/watch-apple.md	Over 1.00, two of 16	two of 16 Swift-side calls slower than the Rust (constants, a once-in-a-life seed); the rest faster; Linux, no watch
-watch	H	red	reports/production/watch-apple.md	| Real hardware | **none** |	no real watch has run it
-watch	V	unknown	reports/production/watch-apple.md	| Core against the Rust, on the compiler that builds the app |	0.0.27 owed
-mac,ios,android,windows,linux	S	unknown	reports/review-2026-12-30/secure.md	**S1. The disk says which vault was open, twice.	decoy told from vault at c513f7a1 (disk and screen); mended in aca0f510, onlooker 0 of 7,811 per that commit; not re-reviewed
-mac	T	unknown	reports/production/release.md	| `release/gate.sh` |	release-kind IR on Linux: 0 of 38 needles (test kind 21); no built Mac bundle swept; lab names in TestGroup.h are outside the IR
-ios	T	red	reports/production/release.md	| iPhone entry |	device entry is source on vulti-wip/release, not compiled; main.m and TestGroup.h still hold lab names and a scripted read
-chrome,edge,firefox	T	green	reports/production/release.md	| `release/build.sh extensions` of main 666d275e	store packages of main 666d275e: 0 of 52 needles, 0 faults, same bytes twice
-chrome,edge,firefox	E	unknown	reports/production/release.md	| `release/build.sh extensions` |	one command, same bytes twice; a rehearsal on the branch; a store copy cannot yet reach the app
-mac,ios	E	unknown	reports/production/release.md	| Apple scripts |	scripts written, run on no Mac
-all	D	red	reports/production/release.md	| One pin file |	only release/ reads the pin file; ten toolkit pins and three compilers remain in platform scripts
-linux	U	red	reports/upgrade/report.md	| 10,000, with 26.9 |	across and back 27 of 27 per release, 26.6 to 26.9; red on main: files over the unlock link, vaults above ~8,700 logins (mend on review-upgrade); side by side not run
-linux	I	unknown	reports/upgrade/report.md	| The released desktop app	part: released store opened in place and back, 43 of 43, by code no build calls; keyring not in it
-windows	I	unknown	reports/upgrade/report.md	| The released desktop app	part: desktop store layout only, on Linux; DPAPI and installer not in it
-mac,ios	I	unknown	reports/upgrade/report.md	| Apple's names, app folder and app group	part at most: released homes laid out on Linux, 148 of 148; no Swift file, keychain or device
 all	G	green	reports/handoff/mac/QUEUE.md	**main is green 658cd59e	gate green, Linux only: fast 787/787, slow 14/14, onlooker 0 of 7,720, walk 489/0, release gate 0 of 40, at 658cd59e
-mac,ios,android,windows,linux	M	unknown	reports/handoff/mac/QUEUE.md	**main is green 658cd59e	gate green on Linux at 658cd59e (787/787, slow 14/14); later commits and other platforms not covered; walks, fuzzing, bad networks not re-reported together
-wear	P	green	reports/production/watch-wear.md	| Speed | 21 of the watch's 22 calls at or under the Rust	21 of 22 calls at or under the Rust, 0.467 over all (arm64, qemu, no watch); packSummary first call accepted by the coordinator; library 1.4 MB against 6.4
-linux	T	green	reports/production/release.md	| The runtime's switches in that release build	x86-64 release build: 0 of 52 needles, 0 faults; app ends with 2 and writes nothing when asked by a runtime switch; same bytes on two machines; no arm64 release exists
-linux	E	unknown	reports/production/release.md	on **two machines**	same .deb and .rpm on two machines from one command; AppImage not on a second machine; arm64 refused
-mac,ios,android,windows,linux,wasm,watch	C	unknown	reports/fork/move-0.0.27/core.md	**A gap, found 2026-12-31: the harnesses below are 23 of 45.**	part: 42 of 45 harnesses on main (session, 31 Dec; page not yet updated); 3 picture ones pass on a branch only; library against the Rust 7,121,768 cases 0 wrong on x86-64 at 0cd6dad7; arm64 of that commit not finished
-mac,ios,android,windows,linux,wasm,watch	V	unknown	reports/fork/move-0.0.27/core.md	**A gap, found 2026-12-31: the harnesses below are 23 of 45.**	part: 42 of 45 harnesses on main (session, 31 Dec; page not yet updated); 3 picture ones pass on a branch only; library against the Rust 7,121,768 cases 0 wrong on x86-64 at 0cd6dad7; arm64 of that commit not finished
+mac	F	run	-	-	Old rows 82/86/87 since built, by code read. 205/219 built, 33 run on a Mac (reports/ledger.md). Mac agent: TEST-NOW "Mac" and extension steps on 4439.
+mac	U	run	-	-	Linux 27/27 each with 26.6-26.9; large-vault red mended (all runs again on 4436). Mac agent: for-devices.md U2, U3 and side by side with released app.
+mac	I	run	-	-	Linux only (released folders opened in place 180/180 at 4436); no Swift files or keychain. Mac agent: for-devices.md U1, U7; real ids are owner:.
+mac	S	red	reports/handoff/ios/QUEUE.md	**As built every crash writes an `.ips`** (36 of 36), the simulator's too	No crash handler in the Mac app on main, so .ips dumps are written (decision 63). Delete-vault copy mended 484cc674 (Linux only); stacks not searched.
+mac	T	run	-	-	release/gate.sh IR 0 of 46 (release/green, Linux). No built Mac app of current main swept: check.py and switches.py on a Mac; release/build.sh mac not on main.
+mac	C	run	-	-	Core 0 wrong on Linux x86-64/arm64 by the pin; nothing run on an Apple system on 0.0.27. Mac agent: mac/differential/run.sh on the Mac.
+mac	P	red	reports/handoff/mac/speed-mac-6.md	| `newLogin` (1.6 µs) | 1.23, 1.23, 1.24, 1.23, 1.24 | 1.22 tonight |	Mac, 0.0.23: newLogin 1.23, hide about 1.1 of Rust; Linux 0.0.27 still 7 rows over (core.md). No later mend or Mac run.
+mac	L	run	-	-	Thin words: ui-text is in pinned toolkit 7877893d (move-0.0.27/toolkit.md), never pictured. Mac agent: render.md 5k/5l and pictures beside Swift app on 4439.
+mac	M	run	-	-	Gate, walks, fuzz are Linux (slow gate whole on 666d275e). Mac agent: 2-3 real devices, checks/net/two, large-vault.sh; full disk/kill on a Mac has no script.
+mac	H	device	reports/production/TEST-NOW.md	**Runs now:** `libvulti_blood.dylib`	Owner's Mac runs 4427 (0.0.27), owner earlier "all works"; no counts. Install 4439, do TEST-NOW "Mac, Check first" and write each result.
+mac	R	red	reports/production/store-rules.md	| Mac | no | part | part | no |	apple-store manifest wired into no build; Mac bundle carries no notices; no VoiceOver heard. No later mend for Mac.
+mac	D	run	-	-	README/compiler reds mended (31140ce9 scripts/check.sh, 13a8dcf8; Linux only). No app build from a clean Mac: scripts/test-now/mac.sh on a fresh machine or user.
+mac	E	red	reports/production/release.md	build of the Mac or iPhone app, and the switches asked of one.	release/build.sh on main has no mac; rehearsal is on vulti-wip/release-apple, 4 of 37 files differed. Release session + Mac agent land it. owner: signing.
+mac	V	run	-	-	42 of 45 harnesses on main (ledger); gallery mend 039b3761 since. All 45 and the Mac library on an Apple system owed: mac/differential/run.sh.
+ios	F	red	reports/production/TEST-NOW.md	there are no suggestions above the keyboard.	System AutoFill suggestions missing; live entry refuses the List jobs (entry.blood). iOS/shell session to build.
+ios	U	device	-	-	iPhone and Mac unlocked together on 4422 (owner). Never with released app: for-devices.md U4 (pair, sync, back, side by side) on the iPhone Air.
+ios	I	device	-	-	Own build over own build kept the vault (4422). Over released app needs its ids and signing (owner:); meanwhile U4 in simulator: released Swift app files.
+ios	S	red	reports/review-2026-12-30/secure.md	**S5. iPhone: Delete vault cannot clear the system's AutoFill list. New, read.**	S5: .ListClear still refused on a live phone (entry.blood). S4 tmp exports unchanged; no crash handler (crash-1.md). iOS/secure sessions.
+ios	T	run	-	-	Script reads now behind VB_DRIVE (simulator). No built iPhone app of main swept: release/check.py on the device .app; no release/build.sh ios yet.
+ios	C	run	-	-	Nothing of the core run on an Apple system on 0.0.27. iOS agent: the 24 parts in the iOS simulator (fork ios-core.md on vulti/targets).
+ios	P	nobody	-	-	No iPhone timing or released-app comparison; no program for it (speed-of-work/where-it-is-slow.md). Speed session to write, iOS agent to run on the iPhone Air.
+ios	L	run	-	-	No current iPhone pictures beside the Mac app. iOS agent: simulator pictures of 4439 (light, dark, large text), then owner on the iPhone.
+ios	M	run	-	-	blood test app --release 68/68 on 30 Dec (branch, 0.0.25); Linux gate covers entry. Run on current main; 2-3 devices, bad network, kill on the iPhone.
+ios	H	device	reports/production/TEST-NOW.md	on the owner's iPhone Air, over 4422	iPhone Air runs 4427 (0.0.27); only "unlocked" reported. Install 4439, do TEST-NOW "iPhone, Check first" (10 points) and write results.
+ios	R	red	reports/production/store-rules.md	| iPhone + extensions | no | part | no evidence | no |	No privacy manifest in the build, no notices, no VoiceOver run; only radio usage texts take apple-store strings. __getdirentries64 not rechecked.
+ios	D	run	-	-	README/compiler reds mended for libraries (31140ce9, 13a8dcf8). scripts/test-now/iphone.sh has not run to its end on a Mac: iOS agent, clean checkout.
+ios	E	red	reports/production/release.md	build of the Mac or iPhone app, and the switches asked of one.	No ios in release/build.sh on main; no release build of the iPhone app ever. Release session + iOS agent. owner: profiles, signing.
+ios	V	run	-	-	42 of 45 harnesses on main; nothing on iOS by 0.0.27. iOS agent: core parts in simulator (ios-core.md); session: all 45.
+watch	F	red	reports/production/TEST-NOW.md	at setup is not there.	Watch at setup is missing. Engine of 26.9 passes on Linux; the watch app with it has not been built (W4 ran, W5a not). Watch/screens sessions.
+watch	U	run	-	-	Stored share read and answered both ways on Linux. Run watch-apple.md entry W steps 4-5 in paired simulators (with released iPhone app).
+watch	I	run	-	-	Run watch-apple.md entry W step 5: Rust watch app, Blood over it, back, in simulator. On a watch needs released id and team (owner:).
+watch	S	nobody	-	-	Freed blocks and stack 0 on Linux for the calls (move-0.0.27/watch.md). No check of the watch app memory, disk, logs: watch session to write.
+watch	T	nobody	-	-	None found by reading only; release/check.py has no watch kind. Release + watch sessions: add it and sweep VultiWatch.app.
+watch	C	run	-	-	arm64_32 all 24 parts 1,780,458 cases 0 wrong, emulated (826127a6); arm64 0.0.27 on Linux. Owed: on watchOS simulator (ios-core.md), iOS agent.
+watch	P	red	reports/production/watch-apple.md	Over 1.00, two of 16: two constants	Two of 16 Swift-side calls over Rust (Linux, 0.0.22); no quiet Mac or watch run since. 0.0.27 timed three calls only, all under.
+watch	L	run	-	-	Released SwiftUI in red (cb56c259e), never built or seen. iOS agent: W4 icon check and W5a, then simulator pictures.
+watch	M	run	-	-	Linux engine 645 checks, 36/36 broken caught. Run entry W step 3 (harness 10 times) and 4; drop/kill/bad radio on a watch has no script.
+watch	H	device	reports/production/TEST-NOW.md	no real watch is seen by it	No physical watch seen by the Mac. Pair the owner's watch (Developer Mode), run TEST-NOW W5, W6 and its 10 checks. owner: yes to registering.
+watch	R	red	reports/production/store-rules.md	| Apple Watch | yes (released target) | yes (released) | no evidence | no |	Released manifest and texts are in the target; no third-party notices carried; no accessibility evidence. Release/watch sessions.
+watch	D	run	-	-	TEST-NOW W0-W4 ran on the Mac (W2 part failed, script mended since). Run W0-W5a whole from a clean checkout: iOS agent.
+watch	E	red	reports/production/try-it.md	| Apple Watch | none | no |	No release build for the watch; only hand steps W0-W6. Release + watch sessions. owner: signing.
+watch	V	run	-	-	Linux/emulation on 0.0.27: cases, engine 1,098 checks, 36/36 broken (watch.md). Not on watchOS: simulator run; watch/speed.sh.
+android	F	red	reports/production/TEST-NOW.md	a crash still leaves no report. No watch link.	Released Android app co-signs with a watch; the Blood phone app has no watch link. No landing adds it. Android session.
+android	U	device	-	-	Android phone: released 26.9 beside ours: pair both ways, restore our backup and kit in 26.9, use both installed (android-app.md "Not done"). Emulator only showed 26.9 backup into ours.
+android	I	red	reports/production/as-update.md	until the classes carry the released names	Update would switch AutoFill off; core/released.blood (released store) called by no build; x86-64 missing. Manifest still names .Fill/.Passkeys. Android session.
+android	S	red	reports/production/TEST-NOW.md	a copied password can stay on the clipboard longer than its minute	Frozen/ended app keeps the clipboard; mend not in 4439, not landed. Picker-lock and dumps reds are mended. pkg/image secret callers.patch also unapplied.
+android	T	green	reports/production/TEST-NOW.md	The check ends 0 on the first (0 of 55)	release/build.sh android at 516df56c (4439); keystore identity (tests/network.sh) mends the plain file.
+android	C	run	-	-	No core differential for the android-arm64 library on the pin (linux aarch64 and Wear calls only). Run mac/blood-ffi/build.sh --target android-arm64, cases under Android libc (as checks/wear/arm.sh).
+android	P	device	-	-	arm64 phone: cold start, unlock, 1,000 logins, frames, beside released (android-app.md step 9). No Android speed table exists; emulator shows none.
+android	L	nobody	-	-	No picture comparison with the Mac Blood screens (android-app.md "Not done"). Android session: capture screens and lay beside Mac.
+android	M	nobody	-	-	Shown: 61 scripts on the emulator, two-device walk. No full disk, killed mid-save or bad-network check of the Android shell. Android session.
+android	H	device	-	-	arm64 phone: android-app.md steps 1-10 with a test vault; the 4439 arm64 files have been started by nobody.
+android	R	device	-	-	TalkBack on a phone (mended tree: 85 screens by script). Notices now in assets; release check requires them. owner: Play forms.
+android	D	run	-	-	Follow release/README on a fresh machine for android; README-fails and three-compilers reds (30 Dec) mended (87117aba one-compiler) but no clean-machine run since.
+android	E	run	-	-	One command and check green (4439); same-bytes only shown on 0.0.25. Run release/build.sh android twice from two clones on the pin. owner: signing.
+android	V	run	-	-	App, 61 scripts on the pin (4439) and suite 849/850 on 0.0.27; core differential for the Android library and engine checks not rerun on 565f42c7.
+wear	F	device	-	-	Released 26.9 Kotlin untouched, engine cosign 132/132; wrist, distance, haptics need a real watch with a released 26.9 phone (TEST-NOW steps 1-7).
+wear	U	device	-	-	Real watch + phone with released 26.9: add beside released watch app, unlock, decoy, code, remove. Shown: moves 24/24 over pipes, two emulators over virtual Bluetooth.
+wear	I	red	reports/wear/release.md	**32-bit watches** get nothing until armeabi-v7a is built.	Released watch ships armeabi-v7a; no pinned-compiler 32-bit build. 64-bit upgrade and back 16/16 on emulators. Targets/Wear session. owner: app id, key.
+wear	S	nobody	-	-	Core memory search clean (arm64); no search of watch disk, logcat or dumps of the built app. Wear session (emulator).
+wear	T	green	reports/production/TEST-NOW.md	`release/build.sh wear` ends 0 on the 64-bit one (0 of 53)	4438, main 7c86390a; exports held to the 701 names. The 32-bit file is test-only and not a release build.
+wear	C	red	reports/production/TEST-NOW.md	its core is of the same commit by vulti/targets-armv7 756b3179, not the pin	32-bit core is not on the pinned compiler. arm64: 503,836 cases 0 wrong. Targets session: land armv7 in the pin.
+wear	P	red	reports/production/watch-wear.md	**Not done: speed.** `splitQr` 8,015 against 6,616	32-bit calls over the Rust. arm64 meets (21 of 22, packSummary first call accepted; app 4.2 MB against 9.1). Instructions only, no watch time.
+wear	L	device	-	-	Real round watch: released screens with the red icon and signs, beside released. Only emulator pictures.
+wear	M	nobody	-	-	No fuzz, bad-network, full-disk or killed-mid-save run of the watch app; moves and two-emulator walks only. Wear session.
+wear	H	device	-	-	Real Wear OS watch: reports/wear/watch-entry.md and TEST-NOW Wear steps; nobody has run it on one.
+wear	R	device	-	-	TalkBack on a watch. Notices are in assets (wear.sh refuses without them); no page shows them on the watch. owner: Play forms, 32-bit.
+wear	D	run	-	-	Build by release/build.sh wear on a fresh machine from the docs; needs a released-app checkout and Gradle. Never shown.
+wear	E	run	-	-	release/build.sh wear ends 0 (4438); same bytes twice only on 0.0.25. Run twice on the pin; release-steps.md still has no Wear steps (Wear/release session).
+wear	V	run	-	-	Cases, residue, ct on 0.0.27 (0dda65b3, same library bytes). 26.9 engine tests were on 0.0.25: rerun checks/wear/engine.sh on 565f42c7.
+windows	F	nobody	-	-	No row-by-row feature walk: reports/ledger.md has 2 of 204 built-with-evidence, rest part. Windows session on the runner. Extension comes from stores (owner).
+windows	U	nobody	-	-	No released<->Blood move or sync run on Windows (engine runs are Linux). Windows session: checks/upgrade move.py on the runner beside the 26.9 installer it builds. Side by side files: 15 checks.
+windows	I	red	reports/production/windows.md	The released store taken over in place (decision 74): not begun here.	MSI now exists (upgrade code from env); the store take-over is missing. Windows session.
+windows	S	red	reports/review-2026-12-30/secure.md	a picture with the emergency key in it is encoded without a wipe	Not mended: pictures_win.blood still calls plain png_encode; blood/ui_secure/pictures/callers.patch unapplied though pin has the codecs. Windows/secure session.
+windows	T	green	reports/production/windows.md	`release/check.py` finds 0 of 53 marks. The same bytes here and on GitHub	Release build x64 and arm64 on 0.0.27; identity sealed by DPAPI. Plain-file red mended. TEST packages keep stand-in keys by design.
+windows	C	green	reports/production/windows.md	| The core's cases against the Rust: 3,560,991 each | 0 wrong | 0 wrong |	Real Windows x64 and arm64, pin 565f42c7.
+windows	P	red	reports/production/windows.md	Slower on x64: `newLogin` 1.73 (a microsecond), the list by date 1.38	Core rows still over the Rust (x64, arm64), no mend landed. App start, size beat released. Core session.
+windows	L	nobody	-	-	No picture comparison with the Mac Blood screens. Windows session: capture on the runner (screenshots now allowed) and lay beside Mac.
+windows	M	run	-	-	Workflow (cases, scripts 520, installers, dead disk) last whole green on 4436: rerun on current build. No walks, fuzz, two-PC, bad-network or kill run on Windows.
+windows	H	device	-	-	Windows 11 PC with TPM and Hello: release build makes a vault, camera, Wi-Fi, graphics card, SmartScreen (needs-windows.md).
+windows	R	device	-	-	Narrator, keyboard and high contrast on a PC. Notices now installed (installer.nsi). owner: signing/SmartScreen.
+windows	D	run	-	-	Follow release/README + windows/pkg/toolchain/get.sh on a fresh machine; workflow builds from pins but the docs have not been followed clean.
+windows	E	green	reports/production/windows.md	`release/check.py` finds 0 of 53 marks. The same bytes here and on GitHub	One command, EXE and MSI same bytes on two machines (3733c8613), pins in release/pins, steps in release-steps.md W. owner: signing.
+windows	V	green	reports/production/windows.md	| The core's cases against the Rust: 3,560,991 each | 0 wrong | 0 wrong |	Whole Windows table on 565f42c7/toolkit 7877893d: installs 55/55, scripts 520, keys 27/42.
+linux	F	red	reports/production/TEST-NOW.md	dragging the key picture out of the window is not built.	Also a photo of a code is not read (TEST-NOW, 4438). No landing. Linux session.
+linux	U	run	-	-	Moves 27/27 x4, two vaults 72/72, large 7/7 on Linux (upgrade/report.md). Left: released and ours running together on one desktop; share page stays "Sending" ~1 in 60 (walks session).
+linux	I	red	reports/upgrade/report.md	`core/released.blood` is called by no build.	Released store opens 43/43 only by code no build calls; package/folder names are constants (as-update.md). Linux session.
+linux	S	red	reports/production/TEST-NOW.md	a press on Lock did nothing now and then and the second one locked	Unmended (3 of 8 new keys). Dump and keyring reds mended (no_dumps_linux.c, identity.py). callers.patch for pictures also unapplied.
+linux	T	green	reports/production/release.md	the same of main 7c86390a (26.46, 4438) on the same two machines	x86-64 release build 0 of 52, 0 faults, switches write 0 bytes. arm64 package of 4438: TEST-NOW says check 0.
+linux	C	green	reports/fork/move-0.0.27/core.md	arm64 under qemu the same count, 0 wrong, 0 traps	Pin 565f42c7: 7.1M cases x86-64 and arm64, 0 wrong; slow gate core 348/0 and 24 harnesses 285/0.
+linux	P	red	reports/fork/move-0.0.27/core.md	| newLogin | 0.87 | 1.50 | 1.72 (1.70 to 1.75) | open |	Core rows over the Rust, no mend. Start-screen CPU red mended; app beats released on start, get, save, size. Core session.
+linux	L	nobody	-	-	No picture comparison with the Mac Blood screens. Linux session: capture X11/Wayland screens and lay beside Mac.
+linux	M	run	-	-	Slow gate green on 4436, not run on 4438; release/green still at 4424; walks, fuzz, 2-3 devices shown. No killed-mid-save check found (nobody). Rerun slow.sh on the candidate.
+linux	H	device	-	-	A real Linux PC with GNOME/KDE, graphics driver, camera, polkit, keyring; arm64 machine; a Fedora. (Decision 60 makes cloud machines the target: owner may waive.)
+linux	R	run	-	-	Notices now in packages (release check 0 faults). a11y.py 40/40 was on 0.0.25: rerun checks/linux/a11y.py on the 0.0.27 package. No Orca heard.
+linux	D	run	-	-	Follow release/README on a fresh machine; same bytes on two set-up machines shown. Symbol-font and pin reds mended (87117aba).
+linux	E	green	reports/production/release.md	the same of main 7c86390a (26.46, 4438) on the same two machines	x64 one command, same bytes, check 0, release/pins, release-steps.md L. arm64 built once, not compared. owner: package signing.
+linux	V	green	reports/fork/move-0.0.27/core.md	arm64 under qemu the same count, 0 wrong, 0 traps	Core on the pin both arches; app suite 920/920 and linux checks on 565f42c7 (production/linux.md).
+chrome	F	run	reports/production/TEST-NOW.md	Walked on Linux with an app of the same commit, from the same source under test names: vault open 174 of 174 sites	Part: 4438 walk Chromium 174/174 open, locked sites, other-device code 16 of 16. checks/ext/test.sh CLONE (released unit checks) not run on it; popup rows (add, languages) unshown. Extensions session
+chrome	U	nobody	reports/ext/try-it.md	With the released extension beside it	Vault moves do not apply. Side by side with released extension in one Chromium claimed, never run; no check. Extensions session
+chrome	I	nobody	reports/production/as-update.md	| Browser extensions | the same store listings	Store update of released 26.9 extension under its ids is planned, no check and no run. Extensions + upgrade sessions
+chrome	S	nobody	-	-	No search of extension storage, memory, clipboard or console against released 26.9; no check. Secure session
+chrome	T	green	reports/production/TEST-NOW.md	`release/build.sh extensions` twice and the commands below once: the same sums (the try file by the commands alone); check 0 of 52	Release check 0 of 52 on the 4438 zips (main 7c86390a); no blood/ext change since
+chrome	C	green	reports/production/TEST-NOW.md	| Browser extension zips | none: no Blood code in them |	does not apply: the extension zips hold no Blood code, so no core
+chrome	P	nobody	reports/production/TEST-NOW.md	98,846 bytes, 4435: 97,942	No speed timing beside released 26.9; zip 98,846 B vs released 91,151 (ext/report.md). Speed-of-work session
+chrome	L	nobody	-	-	Released popup page, recoloured red (18a6f2a0); no picture comparison with released popup on any check. Extensions session
+chrome	M	nobody	reports/production/TEST-NOW.md	Walked on Linux with an app of the same commit, from the same source under test names: vault open 174 of 174 sites	Part: 174 sites, two vaults 12/12, code from 2nd device. No app killed/unreachable, bad network or full disk run for the extension; no JS fuzz. Fuzz/ext sessions
+chrome	H	device	-	-	Load 4438+ zip in real Chrome/Brave on the owner's Mac or a PC; Get, Save, code, lock. Only Brave run (30 Dec, pre-0.0.27, chrome-try.md)
+chrome	R	nobody	reports/production/store-rules.md	| Extension popup | UNKNOWN | Nobody looked |	Notices in packages (0abc1ff0). Popup never tried with a screen reader, no check; owner: store forms, host-permission justification
+chrome	D	run	reports/production/try-it.md	twice from two clean checkouts, the same bytes	Docs exist (TEST-NOW "Extensions", blood/ext/browser.md); not followed on a clean machine, only clean checkouts. Release session
+chrome	E	green	reports/production/TEST-NOW.md	`release/build.sh extensions` twice and the commands below once: the same sums (the try file by the commands alone); check 0 of 52	One command, same bytes, check clean; steps in release-steps.md B. owner: store ids, Mozilla signing, upload
+chrome	V	green	reports/production/TEST-NOW.md	| Browser extension zips | none: no Blood code in them |	does not apply: no Blood code in the zips (4438 walk was against the 0.0.27 app)
+edge	F	run	reports/production/TEST-NOW.md	Walked on Linux with an app of the same commit, from the same source under test names: vault open 174 of 174 sites	Part: 4438 walk Edge 174/174 open, locked sites, other-device code 16 of 16. checks/ext/test.sh CLONE (released unit checks) not run on it; popup rows (add, languages) unshown. Extensions session
+edge	U	nobody	reports/ext/try-it.md	With the released extension beside it	Vault moves do not apply. Side by side with released extension in one Edge claimed, never run; no check. Extensions session
+edge	I	nobody	reports/production/as-update.md	| Browser extensions | the same store listings	Store update of released 26.9 extension under its ids is planned, no check and no run. Extensions + upgrade sessions
+edge	S	nobody	-	-	No search of extension storage, memory, clipboard or console against released 26.9; no check. Secure session
+edge	T	green	reports/production/TEST-NOW.md	`release/build.sh extensions` twice and the commands below once: the same sums (the try file by the commands alone); check 0 of 52	Release check 0 of 52 on the 4438 zips (main 7c86390a); no blood/ext change since
+edge	C	green	reports/production/TEST-NOW.md	| Browser extension zips | none: no Blood code in them |	does not apply: the extension zips hold no Blood code, so no core
+edge	P	nobody	reports/production/TEST-NOW.md	98,846 bytes, 4435: 97,942	No speed timing beside released 26.9; zip 98,846 B vs released 91,151 (ext/report.md). Speed-of-work session
+edge	L	nobody	-	-	Released popup page, recoloured red (18a6f2a0); no picture comparison with released popup on any check. Extensions session
+edge	M	nobody	reports/production/TEST-NOW.md	Walked on Linux with an app of the same commit, from the same source under test names: vault open 174 of 174 sites	Part: 174 sites, two vaults 12/12, code from 2nd device. No app killed/unreachable, bad network or full disk run for the extension; no JS fuzz. Fuzz/ext sessions
+edge	H	device	-	-	A person loads the zip in Edge on a real Windows PC (or Mac) with the app of same build; Get, Save, code, lock
+edge	R	nobody	reports/production/store-rules.md	| Extension popup | UNKNOWN | Nobody looked |	Notices in packages (0abc1ff0). Popup never tried with a screen reader, no check; owner: store forms, host-permission justification
+edge	D	run	reports/production/try-it.md	twice from two clean checkouts, the same bytes	Docs exist (TEST-NOW "Extensions", blood/ext/browser.md); not followed on a clean machine, only clean checkouts. Release session
+edge	E	green	reports/production/TEST-NOW.md	`release/build.sh extensions` twice and the commands below once: the same sums (the try file by the commands alone); check 0 of 52	One command, same bytes, check clean; steps in release-steps.md B. owner: store ids, Mozilla signing, upload
+edge	V	green	reports/production/TEST-NOW.md	| Browser extension zips | none: no Blood code in them |	does not apply: no Blood code in the zips (4438 walk was against the 0.0.27 app)
+firefox	F	run	reports/production/TEST-NOW.md	Walked on Linux with an app of the same commit, from the same source under test names: vault open 174 of 174 sites	Part: 4438 walk Firefox 174/174 open, locked sites, other-device code 14 of 15. checks/ext/test.sh CLONE (released unit checks) not run on it; popup rows (add, languages) unshown. Extensions session
+firefox	U	nobody	reports/ext/try-it.md	With the released extension beside it	Vault moves do not apply. Side by side with released extension in one Firefox claimed, never run; no check. Extensions session
+firefox	I	nobody	reports/production/as-update.md	| Browser extensions | the same store listings	Store update of released 26.9 extension under its ids is planned, no check and no run. Extensions + upgrade sessions
+firefox	S	nobody	-	-	No search of extension storage, memory, clipboard or console against released 26.9; no check. Secure session
+firefox	T	green	reports/production/TEST-NOW.md	`release/build.sh extensions` twice and the commands below once: the same sums (the try file by the commands alone); check 0 of 52	Release check 0 of 52 on the 4438 zips (main 7c86390a); no blood/ext change since
+firefox	C	green	reports/production/TEST-NOW.md	| Browser extension zips | none: no Blood code in them |	does not apply: the extension zips hold no Blood code, so no core
+firefox	P	nobody	reports/production/TEST-NOW.md	98,846 bytes, 4435: 97,942	No speed timing beside released 26.9; zip 98,846 B vs released 91,151 (ext/report.md). Speed-of-work session
+firefox	L	nobody	-	-	Released popup page, recoloured red (18a6f2a0); no picture comparison with released popup on any check. Extensions session
+firefox	M	nobody	reports/production/TEST-NOW.md	Walked on Linux with an app of the same commit, from the same source under test names: vault open 174 of 174 sites	Part: 174 sites, two vaults 12/12, code from 2nd device. No app killed/unreachable, bad network or full disk run for the extension; no JS fuzz. Fuzz/ext sessions
+firefox	H	device	-	-	A person loads the add-on in Firefox on a real computer with the app of same build; Get, Save, code, lock
+firefox	R	nobody	reports/production/store-rules.md	| Extension popup | UNKNOWN | Nobody looked |	Notices in packages (0abc1ff0). Popup never tried with a screen reader, no check; owner: store forms, host-permission justification
+firefox	D	run	reports/production/try-it.md	twice from two clean checkouts, the same bytes	Docs exist (TEST-NOW "Extensions", blood/ext/browser.md); not followed on a clean machine, only clean checkouts. Release session
+firefox	E	green	reports/production/TEST-NOW.md	`release/build.sh extensions` twice and the commands below once: the same sums (the try file by the commands alone); check 0 of 52	One command, same bytes, check clean; steps in release-steps.md B. owner: store ids, Mozilla signing, upload
+firefox	V	green	reports/production/TEST-NOW.md	| Browser extension zips | none: no Blood code in them |	does not apply: no Blood code in the zips (4438 walk was against the 0.0.27 app)
+safari	F	device	reports/ext/try-it.md	**Safari**: inside the Mac app, through the Mac's queue (`mac.md`). It has not been used in Safari by anyone.	Owner's Mac: build app with VultiSafari.appex, turn on in Safari; popup Get, Save, Generate, card, code (ext/mac.md step 12; Mac QUEUE)
+safari	U	device	reports/ext/try-it.md	**Safari**: inside the Mac app, through the Mac's queue (`mac.md`). It has not been used in Safari by anyone.	Mac with released Vulti and its Safari extension beside ours: each fills for its own app; vault moves do not apply to the extension
+safari	I	device	reports/ext/try-it.md	**Safari**: inside the Mac app, through the Mac's queue (`mac.md`). It has not been used in Safari by anyone.	Mac: released 26.9 app updated in place (REPLACES_RELEASED=yes), its Safari extension still on and filling. No run
+safari	S	nobody	-	-	No search of Safari extension storage, logs or socket traffic for secrets on current code; no check. Secure session
+safari	T	device	reports/ext/try-it.md	**Safari**: inside the Mac app, through the Mac's queue (`mac.md`). It has not been used in Safari by anyone.	Mac: release/build.sh mac then release/check.py over the .appex; no Apple release build has ever run
+safari	C	nobody	reports/ext/report.md	`blood/ext/safari` its Blood part	does not apply: Blood part is a socket relay with no core crypto; no report says so
+safari	P	nobody	-	-	No Safari timing or appex size beside released extension on current code; on a Mac. Speed-of-work + Mac agent
+safari	L	device	reports/ext/try-it.md	**Safari**: inside the Mac app, through the Mac's queue (`mac.md`). It has not been used in Safari by anyone.	Mac: open our popup beside the released one in Safari and compare; never seen in Safari
+safari	M	device	reports/ext/try-it.md	**Safari**: inside the Mac app, through the Mac's queue (`mac.md`). It has not been used in Safari by anyone.	Mac: the site walk has no Safari driver; by hand including app quit (ext/mac.md step 12). No walk, fuzz or kill run in Safari
+safari	H	device	reports/ext/try-it.md	**Safari**: inside the Mac app, through the Mac's queue (`mac.md`). It has not been used in Safari by anyone.	Owner's Mac (and macOS Safari profile without released extension): ext/mac.md steps 8-13
+safari	R	nobody	reports/production/store-rules.md	| RED | Safari extension carries a probe page under `org.vulti.blood.probe.safari`; never run in Safari |	Probe build still in mac/ui-shell/extensions/build.sh; privacy manifest and popup reader check of appex unshown. Mac + store sessions
+safari	D	device	reports/ext/try-it.md	**Safari**: inside the Mac app, through the Mac's queue (`mac.md`). It has not been used in Safari by anyone.	Mac: follow ext/mac.md Build from a clean checkout; its steps still name 3f6bfc16 clone and were not run whole
+safari	E	device	reports/ext/try-it.md	**Safari**: inside the Mac app, through the Mac's queue (`mac.md`). It has not been used in Safari by anyone.	Mac: release/build.sh mac twice with the appex; not shown (release.md). owner: signing, notarizing
+safari	V	run	reports/ext/report.md	`blood/ext/safari` its Blood part	Run blood/ext/safari tests and build the appex on 565f42c7; no report on 0.0.27
+wasm	F	red	reports/production/TEST-NOW.md	Known not to work: linking with real devices (greyed out); installing, and opening without a network; AutoFill, the	4438 page: no real-device linking, AutoFill, extension, agents, ssh; feature table (221) still has stand-in, unwalked and impossible rows. No mend
+wasm	U	nobody	reports/production/TEST-NOW.md	**Not run: Safari, a phone, pairing on this module.	No backup, kit or pairing run between the current module and released 26.6-26.9; linking greyed on the public page. wasm session
+wasm	I	nobody	-	-	does not apply: there is no released browser app to replace; own older vaults open (demo.md 4438). No report says it does not apply
+wasm	S	red	reports/web/demo.md	The browser stores that key unsealed beside it	Paste residue mended (0 left, 4438), but the key sealing the kept files and device keys lies unsealed in the profile; clipboard can keep a secret
+wasm	T	red	reports/web/demo.md	| Touch ID, Secure Enclave | STAND-IN: the check always says yes; keys as above |	Published app stands in for Touch ID (always yes); a browser has none. Release check itself is 0. owner: accept for an experiment or gate it
+wasm	C	nobody	-	-	Only xchacha and p256 ran under node/Chromium (older compiler); no whole core-vs-Rust differential on wasm32 with 565f42c7. Core session
+wasm	P	nobody	reports/web/demo.md	**With 1,000 logins** (4438, Chromium, one run	Module 10.0 MB; 3 s stalls with 1,000 logins; no released wasm app and no timing against the Rust on wasm. Speed-of-work + wasm
+wasm	L	nobody	reports/web/demo.md	drawn text fits: 0 bad	Text-fit checks pass on 4438 (looks.cjs), Mac app screens; no picture comparison with released Mac app. UI/wasm session
+wasm	M	nobody	reports/web/demo.md	**Release build 4438** (main `7c86390a6`	Part: 4438 781+81+24 checks, drops 383, app 548, two devices in page, 1,000 logins. No tab killed mid-save, full quota or bad network run
+wasm	H	device	reports/production/TEST-NOW.md	**Not run: Safari, a phone, pairing on this module.	A person opens app.html on a real computer, a phone, and Safari; make vault, reload, unlock, backup and restore
+wasm	R	run	-	-	Licence red mended for the archive (0abc1ff0: NOTICE, THIRD-PARTY-NOTICES); run release/check.py on it; published page has LICENSES.txt only. No screen reader run
+wasm	D	run	-	-	Follow demo.md "Build it" / release/build.sh wasm on a clean machine; README still says 0.0.22. Release + wasm sessions
+wasm	E	run	reports/web/demo.md	twice with empty caches the same bytes	release/build.sh wasm twice, not a rehearsal, on 4438+ and report sums; twice-same shown only on a 0.0.27 candidate. No wasm step in release-steps.md
+wasm	V	nobody	reports/web/demo.md	**Release build 4438** (main `7c86390a6`	Part: 4438 suites on 0.0.27, 0 bad; code by LLVM 18.1; core not re-proved on wasm32. Core + wasm sessions
+extblood	F	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
+extblood	U	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
+extblood	I	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
+extblood	S	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
+extblood	T	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
+extblood	C	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
+extblood	P	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
+extblood	L	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
+extblood	M	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
+extblood	H	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
+extblood	R	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
+extblood	D	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
+extblood	E	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
+extblood	V	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge

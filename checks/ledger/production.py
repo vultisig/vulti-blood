@@ -5,7 +5,8 @@
 
 production.tsv: platforms (comma list or "all")  item  colour  file  anchor  note.
 A cell is kept only while `anchor` is in `file` at the ref (file "absent": red while no tracked file has `anchor` in its
-name). A cell without a line is unknown. Red outweighs green, green outweighs unknown. The ten blockers are in blockers.md.
+name). A cell without a line is "nobody". Red outweighs green; then run, device, nobody (the last three need no anchor:
+file "-"). The ten blockers are in blockers.md.
 """
 import csv, subprocess, sys
 from pathlib import Path
@@ -23,8 +24,8 @@ ITEMS = {"F": "Features of the releases to 26.9", "U": "Moves across and back, m
          "M": "Massive testing", "H": "Real hardware", "R": "Store rules", "D": "Docs, clean build",
          "E": "Release build: one command, reproducible, no test door, one file of versions, owner's steps written",
          "V": "Re-proved on Blood 0.0.27", "K": "Stack searched with a stack of its own", "G": "The gate"}
-MARK = {"green": "🟢", "red": "🔴", "unknown": "❔"}
-RANK = {"red": 2, "green": 1, "unknown": 0}
+MARK = {"green": "🟢", "red": "🔴", "run": "run", "device": "device", "nobody": "nobody"}
+RANK = {"red": 4, "green": 3, "run": 2, "device": 1, "nobody": 0}
 
 
 def git(*a):
@@ -36,6 +37,8 @@ _text, _sha = {}, {}
 
 
 def cite(path, anchor):
+    if path == "-":
+        return "", ""
     if path == "absent":
         return None if any(anchor in f for f in tracked) else ("no file `" + anchor + "`", "")
     if path not in _text:
@@ -52,7 +55,7 @@ for line in (HERE / "production.tsv").read_text().splitlines():
     if not line.strip() or line.startswith("#"):
         continue
     plats, item, colour, path, anchor, note = (line.split("\t") + [""] * 6)[:6]
-    assert item in ITEMS and colour in MARK, line
+    assert item in ITEMS and colour in MARK and (path != "-" or colour not in ("green", "red")), line
     where = cite(path, anchor)
     for p in PLATFORMS if plats == "all" else plats.split(","):
         assert p in PLATFORMS, line
@@ -70,11 +73,11 @@ for d in csv.DictReader((ROOT / "reports/ledger.tsv").open(), delimiter="\t", qu
         c[1] += d["built"] == "yes"
         c[2] += all(d[x] == "yes" for x in ("built", "linux", "mac", "looks", "faster"))
 
-colour = {(p, i): max((c[0] for c in cells.get((p, i), [])), key=RANK.get, default="unknown") for p in PLATFORMS for i in ITEMS}
+colour = {(p, i): max((c[0] for c in cells.get((p, i), [])), key=RANK.get, default="nobody") for p in PLATFORMS for i in ITEMS}
 main = git("log", "-1", "--format=%h (%cI)", REF, "--", ".", ":!reports/ledger.md", ":!reports/ledger.tsv", ":!checks/ledger",
            ":!reports/production/ledger.md").strip()
 n = {k: sum(v == k for (p, i), v in colour.items() if i not in "KG") for k in MARK}
-STEPS = ["## Where we stand on the six steps (decision 77)", "", "| Step | Cells | 🟢 | 🔴 | ❔ |", "|---|---|--:|--:|--:|"]
+STEPS = ["## Where we stand on the six steps (decision 77)", "", "| Step | Cells | 🟢 | 🔴 | open |", "|---|---|--:|--:|--:|"]
 apps = [p for p in PLATFORMS if p != "extblood"]
 gate = cells.get(("mac", "G"), [])
 current = None
@@ -91,7 +94,7 @@ for title, items in [("1. Main green", "M"), ("2. Pins to Blood 0.0.27 (compiler
         STEPS.append(f"| {title} | gate | met at `{sha}`; {since} commits outside reports and checks since | | |")
         current = None
         continue
-    STEPS.append(f"| {title} | {', '.join(items)} | {v.count('green')} | {v.count('red')} | {v.count('unknown')} |")
+    STEPS.append(f"| {title} | {', '.join(items)} | {v.count('green')} | {v.count('red')} | {len(v) - v.count('green') - v.count('red')} |")
 STEPS += ["", f"**Current step: {current}** (the first whose cells are not all green).", ""]
 if (HERE / "steps.md").exists():
     STEPS += [(HERE / "steps.md").read_text().rstrip(), ""]
@@ -99,9 +102,11 @@ if (HERE / "steps.md").exists():
 md = ["# Towards production: the bar, platform by item", "",
       f"Built by `checks/ledger/production.py` from main {main}; do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says "
       "ready, secure, verified or equivalent.", "",
-      "🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. ❔ nobody has shown it. "
-      "A red from the reviews of 30 December was seen at `c513f7a1`; main has moved since and nobody has reviewed or rerun it.", "",
-      f"**{n['green']} green, {n['red']} red, {n['unknown']} unknown.**", "", *STEPS,
+      "🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. **run**: a check exists "
+      "and has not been run or reported there. **device**: needs a device (which and what: below). **nobody**: no check or no "
+      "owner of one (who should: below). "
+      "", "",
+      f"**{n['green']} green, {n['red']} red, {n['run']} run, {n['device']} device, {n['nobody']} nobody.**", "", *STEPS,
       "| Platform | " + " | ".join(i for i in ITEMS if i not in "KG") + " | Rows built / fully evidenced |", "|---|" + "---|" * (len(ITEMS) - 2) + "---|"]
 for p, title in PLATFORMS.items():
     key = "chrome" if p in ("edge", "firefox") else p
@@ -123,10 +128,10 @@ for i, title in ITEMS.items():
     for p in PLATFORMS:
         for col, path, sha, note in cells.get((p, i), []):
             seen.setdefault((col, path, sha, note), []).append(PLATFORMS[p])
-    md += [f"- {MARK[col]} {', '.join(ps)}: {note} ({path}{' ' + sha if sha else ''})" for (col, path, sha, note), ps in seen.items()]
+    md += [f"- {MARK[col]} {', '.join(ps)}: {note}" + (f" ({path}{' ' + sha if sha else ''})" if path else "") for (col, path, sha, note), ps in seen.items()]
     bare = [PLATFORMS[p] for p in PLATFORMS if (p, i) not in cells]
     if bare:
-        md.append(f"- ❔ {', '.join(bare)}: nobody has shown it")
+        md.append(f"- nobody {', '.join(bare)}: not judged")
     md.append("")
 if stale:
     md += ["## Citations not on main (not counted)", ""] + [f"- {p} {i}: `{f}`" for p, i, f in stale]

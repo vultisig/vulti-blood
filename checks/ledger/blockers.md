@@ -1,19 +1,21 @@
-## The ten cells that block most, ranked
+## What stands between each platform and "ready" (owner's own steps apart)
 
-By what a person could lose or leak first, then by what keeps a platform from shipping at all.
+Reds first; then the open cells that need work of ours. Details and sources per cell below.
 
-| # | Cell | Why it blocks | What turns it green |
-|---|---|---|---|
-| 1 | Moves across and back (🔴 Linux, ❔ the rest) | Backup and Add device work both ways on Linux, but main fails on large vaults and files over the link; no other platform run; side by side never run | `vulti-wip/review-upgrade` on main; the same runs per platform; side by side on one device |
-| 2 | Secrets: every app (🔴/❔, heap only) | Delete vault leaves a copy, pictures and exports unwiped or in the clear; the decoy mend is on main but not re-reviewed; no stack search | Each platform's finding mended; `onlooker.py` rerun on current main; stacks searched |
-| 3 | Massive testing: the five shared-screen apps (❔/🔴) | 150 files landed after the last green gate (eb9bd2f7) | `push.sh` and `slow.sh` green on current main, and reported |
-| 4 | Core = Rust, all platforms (❔) | No run of the differential on the compiler that builds the apps | The 25 parts, `residue.sh`, `threads.sh` on 0.0.27, 0 wrong (column V too) |
-| 5 | No stand-in: iPhone (🔴), with its Features | The device build is text edits over a software-key app | The device app as source on main, with tests of its key path |
-| 6 | Secrets: Delete vault, Mac and iPhone (🔴) | A deleted vault stays on disk | The originals removed; a test that looks in both places |
-| 7 | No stand-in: Android, Linux, Windows (🔴) | The network identity is a plain file | Each platform's key store |
-| 8 | Real hardware: iPhone (🔴), Mac (❔) | Nothing of the newest toolkit or compiler has run on either | The review's Mac list, counts written down |
-| 9 | Features: Android, Linux, Windows, extensions (🔴) | Most rows are only part, or owed | `reports/ledger.md` rows to yes |
-| 10 | Store rules: every app (🔴) | No privacy manifest (Mac, iPhone), no licence notices, Android unreadable by screen reader, iPhone names a private function | `vulti-wip/review-store` in; manifests tracked; packages carry and show the notices |
+| Platform | Red | Also open |
+|---|---|---|
+| Mac | crash dumps written; speed over the Rust; no notices/manifest, VoiceOver unheard; no release build on main | released-device and features runs on a Mac; stress; clean build |
+| iPhone | AutoFill suggestions and list; exports in `tmp`, dumps; store files; no release build | a device walk; pairing with a released app; no timing program |
+| Apple Watch | no watch at setup; two calls over the Rust; notices; no release build | app build, simulator pairing, a real watch; no secret or test-door sweep |
+| Android | no watch link; in-place upgrade; clipboard kept by a frozen app, pictures' wipe | a phone; look; walks; clean build |
+| Wear | 32-bit build off the pin (upgrade, core, speed) | a real watch; clean build |
+| Windows | released store not taken over; picture wipe patch unapplied; core speed | a PC with TPM and Hello; features and walks |
+| Linux | photo of a code; released store taken over by no build; secrets; core speed | a real desktop; look; walks |
+| Safari ext. | none shown | a Mac for almost everything |
+| Chrome, Edge, Firefox ext. | features not all | a person in real browsers; no checks for secrets, speed, look, store form |
+| Wasm app | features; a key lies unsealed in the profile, clipboard; Touch ID stand-in | no checks for upgrade, core, speed, look, testing; a real phone |
+
+Green for the extensions under C and V means "does not apply": the zips hold no Blood code.
 
 ## Rows outside the platform table
 
