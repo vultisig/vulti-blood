@@ -606,7 +606,7 @@ test "files: the page and the form at every size: nothing over the edge, the pre
             let _ = seen(mut w)
             assert w.outside().is_empty()
             let (head, peek) = (app.items_tests.frame(w, ["over", w.s.page_key(), "head"]), app.items_tests.frame(w, ["over", w.s.page_key(), "head", "rows", "peek"]))
-            assert peek.w > 100.0 && peek.x >= head.x && peek.x + peek.w <= head.x + head.w + 0.1 && peek.h == 13.0 * 13.0 + 24.0 + 20.0
+            assert peek.w > 100.0 && peek.x >= head.x && peek.x + peek.w <= head.x + head.w + 0.1 && peek.h == 13.0 * 13.0 + 24.0 + 6.0 + app.look.line_of(app.look.SMALL)
             w.s.close()
         }
     }
