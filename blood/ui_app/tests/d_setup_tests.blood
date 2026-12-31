@@ -40,12 +40,38 @@ layer Bundle: app.host.Host {
     fn now(ask: app.host.Now) -> app.host.Said { if ask is .Tongue { .Text { text: "/Applications/Vulti Blood.app/Contents/Resources\nen-AU" } } else { .No } }
 }
 
+layer Mounted: app.host.Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 { let j = move job; app.host.spent(move j); 0 }
+    fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
+    fn leave(_ticket: u64) { }
+    fn end(move _a: ui_shell.jobs.Answer) { }
+    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Tongue { .Text { text: "/tmp/.mount_vulti-gjkEGP/opt/vulti-blood/share/vulti-blood\nen-AU" } } else { .No } }
+}
+
 test "the helper of this copy, by where its resources are: a Mac's bundle, a folder of Linux; elsewhere its bare name" {
     assert app.system.helper_of("/Applications/Vulti Blood.app/Contents/Resources") == HELPER
     assert app.system.helper_of("/opt/vulti-blood/share/vulti-blood") == "/opt/vulti-blood/bin/vulti-mcp"
     assert app.system.helper_of("C:/Users/Ada B/AppData/Local/Programs/Vulti Blood") == WINDOWS
     assert app.system.helper_of("//server/ada/Vulti") == "\\\\server\\ada\\Vulti\\vulti-mcp.exe"
     for x in ["C:", "", "/", "/share", "/opt/shared/vulti-blood", "words"] { assert app.system.helper_of(x) == "vulti-mcp" }
+}
+
+test "in an AppImage: no line for an agent here, but why not; a bot elsewhere has its text" {
+    assert app.system.passes("/tmp/.mount_vulti-gjkEGP/opt/vulti-blood/share/vulti-blood") && app.system.passes("/tmp/appimage_extracted_1f/opt/vulti-blood/share/vulti-blood") && !app.system.passes("/opt/vulti-blood/share/vulti-blood")
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, Mounted, app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+        let w = app.walk.Walk.new(move app.items_tests.full()?, "")
+        w.settle()
+        assert w.press("Password health") == ""
+        w.settle()
+        let t = app.screens_tests.seen(mut w)
+        assert t.contains("An agent needs the installed app (.deb or .rpm).") && !t.contains("vulti-mcp") && w.frame("Copy prompt").is_none() && app.layout.everywhere(mut w) == ""
+        w.send(.System { msg: .CopyPrompt })
+        assert w.s.todo.is_empty()
+        assert w.press(app.system.Setup.Remote.name()) == "" && w.press("Copy prompt") == "" && w.s.todo.len() == 1
+        w.s.close()
+    }
 }
 
 test "the health page: an agent is chosen, its text is there and copied whole, and the mark goes with another choice or after its seconds" {
