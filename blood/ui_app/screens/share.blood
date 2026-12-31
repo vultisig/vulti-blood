@@ -67,7 +67,7 @@ pub fn draw_share_end(s: App, mut v: ui.View<Msg>, title: str, good: bool, c: ap
     page(s, mut v, 24.0) { mut v =>
         if s.sharing.sending is .Some(p) { share_graph(s, mut v, p, c) }
         else { app.look.symbol(mut v, "sign", if good { "checkmark.circle.fill" } else { "xmark.circle.fill" }, 72.0, if good { c.green } else { c.error }) }
-        app.look.guide(mut v, title, "", c)
+        app.look.guide(mut v, title, if s.sharing.sending is .Some(p) { if p.end == .Unsure { s.t("Vulti checks again when both devices are open.") } else { "" } } else { "" }, c)
         say_button(s, mut v, "done", "Done", .Primary, true, c, .Done)
     }
 }
@@ -84,7 +84,7 @@ pub fn draw_share_files(s: App, mut v: ui.View<Msg>, done: u64, total: u64, c: a
 /// `ShareSendGraph`: this device, the other one and the link between them; then the three steps.
 fn share_graph(s: App, mut v: ui.View<Msg>, p: app.share.Sending, c: app.look.Ink) {
     let running = p.end == .Running
-    let tint = match p.end { .Done => c.green, .Failed => c.error, .Running => c.primary }
+    let tint = match p.end { .Done => c.green, .Failed => c.error, .Running | .Unsure => c.primary }
     let waiting = running && !p.receiving
     v.col("graph", ui.Box { w: .Hug, gap: 20.0, align: .Center }) { mut v =>
         v.row("two", ui.Box { w: .Hug, align: .Center }) { mut v =>
@@ -94,7 +94,7 @@ fn share_graph(s: App, mut v: ui.View<Msg>, p: app.share.Sending, c: app.look.In
                 v.decorative()
                 if p.end == .Failed { v.row("no", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "x", "xmark.circle.fill", 26.0, c.error) } }
             }
-            share_node(mut v, "there", "iphone", p.name, if p.end == .Failed { c.soft } else { tint }, if p.end == .Done { "checkmark.circle.fill" } else if waiting { "questionmark.circle.fill" } else { "" }, c)
+            share_node(mut v, "there", "iphone", p.name, if p.end == .Failed { c.soft } else { tint }, if p.end == .Done { "checkmark.circle.fill" } else if waiting || p.end == .Unsure { "questionmark.circle.fill" } else { "" }, c)
         }
         if p.receiving && p.total > 0 && p.end != .Failed {
             v.col("how", ui.Box { w: .Fixed { pt: 220.0 }, gap: 6.0, align: .Center }) { mut v =>

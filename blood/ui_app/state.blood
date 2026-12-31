@@ -1632,7 +1632,7 @@ fn transfer_screen(screen: Screen) -> bool {
     }
 }
 
-fn App.in_flow(s: App) -> bool { (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || s.system.export.on() || app.system.wrist_on(s) || s.sharing.share.on() || s.sharing.joining.on() }
+fn App.in_flow(s: App) -> bool { (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || s.system.export.on() || app.system.wrist_on(s) || s.sharing.share.holds() || s.sharing.joining.on() }
 
 /// Nothing is revealed any more.
 pub fn App.hide(mut s: App) { leave_file(mut s); s.reveal = ""; s.unfit = ""; if s.seen is .Some(cell) { cell.clear() } }

@@ -282,3 +282,11 @@ held: one goes though its place here cannot be told~app/core/member.blood~/\.min
 a save that waits, discarded: the other open device is told of it only with the next change~app/core/session.blood~s/return 2 \* now - n/return now/~a save that waits, settled on one of two
 log: how many there are is not asked again~app/core/session.blood~s/if now == was { return/if now >= was { return/~is asked while many records come in
 log: the last count is said where none stood still~app/core/session.blood~s/^    first$/    was/~ends with a number that is too low
+sent: the last word is waited for as long as any~app/core/share.blood~s/^const LAST: u64 = 10$/const LAST: u64 = 100/~after ten seconds the page says what is known
+sent: what is only sent is said to be shared~app/core/share.blood~s/if h.all_went() \&\& s.now >= h.quiet + LAST { unsure(/if h.all_went() \&\& s.now >= h.quiet + LAST { shared(/~after ten seconds the page says what is known
+sent: a part is taken for everything~app/core/share.blood~s/h.whole = n >= total/h.whole = true/~a member that is gone
+sent: a reason it gives is not heard~app/core/share.blood~s/if !h.all_went() || !app.link.is_closed(e) { fail e }/if !h.all_went() { fail e }/~a member that is gone
+sent: a file on its way is forgotten~app/core/share.blood~s/^    h.quiet = s.now$/    ()/~a member that is gone
+sent: who leaves the page undoes it there~app/core/share.blood~s/if h.step != .Unsure { h.side.fail_with(why) }/h.side.fail_with(why)/~a member that is gone
+sent: an older package is taken for this one~app/core/share.blood~s/ \&\& m.synced_version >= h.version$//~says at another meeting that it holds it
+sent: it goes on holding up the rest~app/core/share.blood~s/{ h.on() \&\& h.step != .Unsure }/{ h.on() }/~after ten seconds the page says what is known

@@ -443,6 +443,8 @@ pub fn Channel.send_open(mut c: Channel, move o: Out) needs { Link } fails { app
 }
 
 fn closed() -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "Connection closed" } }
+/// It ended, and the other side did not say why.
+pub fn is_closed(e: app.call.Fault) -> bool { e.why == closed().why }
 /// Why the other side is not there: it was and went, or a guest never found its host (`ProtocolError.closed` and `noHub`).
 fn Channel.lost(c: Channel) -> app.call.Fault needs { Link } { if !c.host && c.got == 0 && Link.not_found(c.sid) { app.call.Fault { tag: app.call.OTHER, why: "No host" } } else { closed() } }
 
