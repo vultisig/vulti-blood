@@ -10,12 +10,12 @@ export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0
 e=$here/../entry.blood
 mkdir "$d/app"
 cp -R "$assembled/pkg" "$d/"
-cp "$here/away_tests.blood" "$here/../background_tests.blood" "$here/../../../blood/ui_app/core/autolock.blood" "$d/app/"
+cp "$here/away_tests.blood" "$here/../background_tests.blood" "$here/../../../blood/ui_app/core/autolock.blood" "$here/../pinch.blood" "$d/app/"
 echo 'Workspace { members: ["pkg/color", "pkg/gpu", "pkg/motion", "pkg/abi", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/verify", "app"] }' >"$d/workspace.blood"
 echo 'Package { name: "app", caps: [], deps: [Dep { name: "ui", allow_ffi: true }, Dep { name: "ui.tokens" }] }' >"$d/app/package.blood"
 {
     echo 'namespace app'
-    sed -n '/enum PhoneBackground /p; /^fn PhoneBackground\./,/^}/p; /^fn away_ms(/p; /^fn phone_person(/,/^}/p; /^const \(DARK\|LIGHT\|FOREGROUND\|TRANSPARENCY\|LOOK\|FIND_LIST\|PHOTO_LEFT\|PHOTO_RIGHT\|PINCH_[A-Z]*\): i32 /p' "$e"
+    sed -n '/enum PhoneBackground /p; /^fn PhoneBackground\./,/^}/p; /^fn away_ms(/p; /^fn phone_person(/,/^}/p; /^const \(DARK\|LIGHT\|FOREGROUND\|TRANSPARENCY\|LOOK\|FIND_LIST\|PHOTO_LEFT\|PHOTO_RIGHT\): i32 /p' "$e"
 } >"$d/app/away.blood"
 # What the entry does with them.
 has() { grep -qF -- "$1" "$2" || { echo "away: not there: $1"; exit 1; }; }
