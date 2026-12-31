@@ -492,6 +492,14 @@ YET**: in 4427 Done comes up exactly where Show code was, and a second tap at th
 place, and nothing closes the sheet for 700 ms. If your own test of the two places is done, a line with its result is enough; no mend
 of yours. The proof on the iPhone comes with the next named commit, after 4428.
 
+**59. BUILD 4429 FOR THE OWNER'S IPHONE (2026-12-31 10:38 UTC): main `000e235826228304f770f7f1a4a6b8231cbffd7c`, fast gate 926 of 926.** In
+place of 4427; your logging on top, local only.
+1. BEFORE it goes on: the phone's log of 13:24 to 13:27, each start of the app, any crash report or end by the system for org.vulti.blood and its
+   AutoFill extension. Function, file and line only: a trap's text can hold a value.
+2. Build now; install over 4427 with the owner's yes in your session, unless an entry 60 says to wait.
+3. Look at: one Share button that also shows the code; Done at another place, nothing closes the sheet for 700 ms; the ask of a Mac that was made
+   while the phone's app was closed (within 5 s of opening it, up to 2 minutes after the ask); an answered ask stays away after the app starts anew.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
