@@ -1,0 +1,59 @@
+The 23 harnesses against the real Rust, x86-64, Blood's own back end, 31 December 2026.
+Compiler 565f42c7b (blood 0.0.27, #a0f86f39, the pin). Sources: main f1d2bdd9; quick from 129b8387 (the mend of its rebuild, now on main).
+Rust tests: cargo test --release --locked. Blood tests: blood test and blood test --release in blood/<name>; the count is the release run's.
+keys: differential, pbkdf2 and vectors alone; its random, release and wipe tests call macOS.
+
+harness    passed failed  ignored  Blood tests
+actlog         16      0        0           24
+cosign          5      0        0            5
+emergency       9      0        0            6
+frost          12      0        0           17
+keys           14      0        0           21
+mldsa          13      0        3           18
+mlkem           8      0        1           19
+p256           17      0        0           34
+p384           16      0        0           29
+pairing        10      0        0           10
+passkey        10      0        0           22
+pqid            8      0        0            9
+quick          13      0        2            9
+seal           16      0        0           16
+seal3           9      0        0            9
+shares         33      0        0           10
+siterules       4      0        0         none
+sshroot        11      0        0           17
+sync           14      0        1           12
+unlock         12      0        0            4
+vault          17      0        1            9
+vault3          6      0        0            5
+xchacha         6      0        0           12
+
+ACVP (cargo test --test acvp -- --ignored), its own output:
+mlkem:
+ML-KEM-encapDecap-FIPS203-tr1 tg  8 encapsulation: libcrux portable: 25/25 cases, 50 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg 11 encapsulationKeyCheck: Blood: 10/10 cases, 10 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg 11 encapsulationKeyCheck: libcrux: 10/10 cases, 10 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg 11 encapsulationKeyCheck: libcrux portable: 10/10 cases, 10 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg 14 decapsulationKeyCheck: Blood: 10/10 cases, 10 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg 14 decapsulationKeyCheck: libcrux: 10/10 cases, 10 comparisons
+TOTAL Blood: 167/167 cases, 294 comparisons
+TOTAL libcrux: 167/167 cases, 242 comparisons
+TOTAL libcrux portable: 147/147 cases, 222 comparisons
+TOTAL not run: 0 cases
+test nist_acvp ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+mldsa:
+ML-DSA-sigVer-FIPS204 tg  3 verification, external pure: Blood: 15/15 cases, 15 comparisons
+ML-DSA-sigVer-FIPS204 tg  3 verification, external pure: libcrux: 15/15 cases, 15 comparisons
+ML-DSA-sigVer-FIPS204 tg  4 verification, external preHash: NOT RUN, 15 cases: HashML-DSA: not in the port, not used by Vulti's core
+ML-DSA-sigVer-FIPS204 tg  9 verification, internal mu: NOT RUN, 15 cases: external mu: neither side takes mu
+ML-DSA-sigVer-FIPS204 tg 10 verification, internal message: Blood: 15/15 cases, 15 comparisons
+ML-DSA-sigVer-FIPS204 tg 10 verification, internal message: libcrux: 15/15 cases, 15 comparisons
+verification: NIST accepts 6; same result code from both sides: 30/30
+TOTAL Blood: 235/235 cases, 260 comparisons
+TOTAL libcrux: 235/235 cases, 260 comparisons
+TOTAL not run: 210 cases
+test nist_acvp ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+quick/tests/wipes.rs with the mend: 40 of 40 runs clean on each back end.
