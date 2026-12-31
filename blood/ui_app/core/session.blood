@@ -347,9 +347,14 @@ fn Open.write(mut o: Open, move decoy: Option<app.stored.Sealed>, now: u64) need
     for g in o.contents.gone_blobs { app.blobs.remove(g) }
 }
 
+/// Room for the answer for each record of the log.
+const ROOM_EACH: u64 = 768
+
 fn Open.read(mut o: Open, now: u64) needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
     let c = Contents {}
-    let b = app.call.checked(o.room, |mut out| mac.reconcile.vb_mac_unlocked_vault_reconcile(o.unlocked, o.stored.vault, o.stored.log, now, mut out))?
+    // The core asks for the most that the answer can take before it does anything, some 700 bytes for a login: too little is asked again from the start.
+    let room = std.num.max(o.room, 65536 + ROOM_EACH * log_size(o.stored.log)?)
+    let b = app.call.checked(room, |mut out| mac.reconcile.vb_mac_unlocked_vault_reconcile(o.unlocked, o.stored.vault, o.stored.log, now, mut out))?
     defer b.zeroize()
     o.room = b.len() + b.len() / 16 + 65536
     // The list is made in the same call: an object in use is waited for there, and nothing comes half.

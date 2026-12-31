@@ -206,6 +206,13 @@ fn arrived(all: [vault.entry.Entry]) needs { app.device.Disk, app.device.Keys } 
     }
 }
 
+/// How many saves for the owner lie here that no package has shown: those that went and those that did not.
+pub fn untaken() -> u64 needs { app.device.Disk } {
+    let all: std.Set<str> = std.Set.new()
+    for f in app.device.Disk.names("$DIR/inbox") { for end in [".bin", ".sent"] { if f.ends_with(end) { let _ = all.insert(f[0..f.len() - end.len()].clone()) } } }
+    all.len()
+}
+
 /// The shared logins go from this device, with what was saved for their owner. Its own vault stays as it is.
 pub fn leave() needs { app.device.Disk } {
     for n in app.device.Disk.names("$DIR/inbox") { app.device.Disk.remove("$DIR/inbox/$n") }

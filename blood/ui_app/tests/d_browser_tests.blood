@@ -7,7 +7,7 @@ const T0: u64 = 1766700000
 /// An app of the test's own: what it was asked is `said`.
 fn act(w: app.browser.Want, mut said: str) -> app.browser.Answer {
     match w {
-        .Status => .Status { locked: .Some(true) }
+        .Status | .Watch { .. } => .Status { locked: .Some(true) }
         .Front { mark } => { said = "front $mark"; .Homes { locked: true, all: [app.device.Kept { home: 1, colour: "teal", mark: mark.clone(), active: true }, app.device.Kept { home: 0, colour: "gold", mark: "aa", active: false }] } }
         .Query { host } => {
             said = "query $host"
@@ -42,7 +42,7 @@ fn act(w: app.browser.Want, mut said: str) -> app.browser.Answer {
             .Done
         }
         .CodeAsk { host, username } => { said = "code_ask $host $username"; if username == "dave" { .Asked { id: "i1" } } else { .Failed { why: "not a login whose code the owner keeps" } } }
-        .CodeState { id } => match id {
+        .CodeState { id, .. } => match id {
             "1" => .State { state: .Asking }, "2" => .State { state: .Given { code: "123456", left: 9, next: "654321", period: 30 } }, "3" => .State { state: .Declined }, "4" => .State { state: .Ended }
             "5" => .State { state: .Given { code: "77", left: 1, next: "", period: 0 } }, _ => .Failed { why: "unknown ask" }
         }

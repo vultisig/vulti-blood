@@ -96,6 +96,10 @@ class Eye:
 # longer than its decoy, so on a machine with other work the next step had one in the vault alone (2026-12-30: 22 values, all of that one save).
 AFTER = {"Mac A, open": "Mac B, open", "Mac A, save": "Mac B, sync", "Mac B, sync": "Mac A, change", "Mac A, sync": "Mac B, save", "Mac B, save": "Mac A, sync"}
 
+# How long each device waited for the other after its vault was open. The link is not what is judged here, so it has 60 s: on a loaded machine of GitHub's with
+# an EPYC 9V74 it took more than the 5 it had (2026-12-31, 6 of 6 runs). One that does not come in 60 s is still a red.
+LINKED = []
+
 def walk(d, script, called, link, looks, seen=None, holds=False):
     """One device's walk; what is on its disk at each step of `looks`, by its name. `seen`: the steps that were looked at, of both devices."""
     lines = script.strip().split("\n"); steps = [l.split("  <- ")[0] for l in lines]
@@ -103,17 +107,18 @@ def walk(d, script, called, link, looks, seen=None, holds=False):
     env = dict(os.environ, VULTI_STOPS="1", VULTI_NAME=called, VULTI_LINK=str(link))
     # The jobs beside the window, and a key that keeps Get's store waiting until Lock comes.
     if holds: env |= dict(VULTI_THREADS="1", VULTI_KEY_HOLDS="1")
-    p = subprocess.Popen([app, "walk", d, d / "s.txt"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env); end = time.time() + 120
+    p = subprocess.Popen([app, "walk", d, d / "s.txt"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env); end = time.time() + 300; let_go = time.time()
     try:
         for l in lines:
             while not (d / "held").exists() and p.poll() is None and time.time() < end: time.sleep(0.001)
             if not (d / "held").exists(): break
+            if l.startswith("expect\tLinked to"): LINKED.append(time.time() - let_go)   # it holds after each step
             if "  <- " in l and looks:
                 step = l.split("  <- ")[1]; out[step] = eye.look(began); step = f"{called}, {step}"
                 if seen is not None:
                     if step in seen: seen[step].set()
                     if step in AFTER and not seen[AFTER[step]].wait(60): break
-            (d / "held").unlink()
+            let_go = time.time(); (d / "held").unlink()
     finally:
         if time.time() >= end: p.kill()
         said = p.communicate()[0].decode(errors="replace"); eye.close(); (d / "held").unlink(missing_ok=True)
@@ -123,7 +128,7 @@ def walk(d, script, called, link, looks, seen=None, holds=False):
 
 save = lambda site, p: f"nav\tadd\ntype\t#0\t{site}\ntype\t#1\tzed\ntype\t#2\t{p}\npress\tSave"
 ALONE = "wait\tlocked\t8\npress\tUnlock\nwait\tkeyopen\t3\ndrop\tpicture.png\nwait\temergencyopen\t20\ntype\tVault name\t{name}\npress\tOpen\nwait\tunlocked\t10  <- open"
-HOST = "wait\tlocked\t8\npress\tUnlock\nwait\tnamefalse\t3\ntype\tVault name\t{name}\npress\tUnlock\nwait\thosting\t10\nsavekey\tu.png\nwait\tunlocked\t20\nexpect\tLinked to Mac B\t5\nsleep\t1  <- open"
+HOST = "wait\tlocked\t8\npress\tUnlock\nwait\tnamefalse\t3\ntype\tVault name\t{name}\npress\tUnlock\nwait\thosting\t10\nsavekey\tu.png\nwait\tunlocked\t20\nexpect\tLinked to Mac B\t60\nsleep\t1  <- open"
 LOCK = "press\tLock\nwait\tlocked\t5  <- lock"
 GET = "type\t#0\t{site}\n{get}\nexpect\tCopy password\t3  <- Get\npress\tCopy password  <- Get, copied"
 # {still}: seconds from a save to the look, in which the device stands still. Two devices tell each other what they have by a sketch, which hides a new record once in
@@ -134,7 +139,7 @@ SYNC = "waitentries\t{m}\t10\nsleep\t1  <- sync"
 SITE = {False: "amber.example", True: "copper.example"}; SEED = [save("ember.example", "Ember pass 1"), "waitentries\t{n}\t10"]; SHOW = ["openentry\t{site}", "press\tShow in decoy", "nav\tback"]
 # How many logins are open: in the vault, and in the decoy after a session of the vault, which leaves it what it shows, and after one of its own.
 COUNT = {(False, "vault"): (1, 1), (False, "decoy"): (1, 2), (True, "vault"): (4, 1), (True, "decoy"): (4, 2)}
-JOIN = "wait\tlocked\t8\nwaitfile\tu.png\t30\ndrop\tu.png\nwait\tunlocked\t20\nexpect\tLinked to Mac A\t5\nsleep\t1  <- open"
+JOIN = "wait\tlocked\t8\nwaitfile\tu.png\t30\ndrop\tu.png\nwait\tunlocked\t20\nexpect\tLinked to Mac A\t60\nsleep\t1  <- open"
 
 def fill(t, **k):
     for a, b in k.items(): t = t.replace("{" + a + "}", str(b))
@@ -247,6 +252,8 @@ for two in BOTH:
         grows = [k for k in sure if k[2] == "size" and k[1].startswith(GROWS)]; sure = [k for k in sure if k not in grows]; wrong += len(sure)
         print(f"{where}: {len(steps)} looks, {len(said)} values, {len(maybe)} looked at again, {len(sure)} follow the name; {len(grows)} sizes that grew", flush=True)
         for s, f, what in sure: print(f"  after {s}: {f} {what}: the vault {short(again[s, f, what][1])}, the decoy {short(again[s, f, what][2])}")
+        if loud: [print(f"    each run: {k}: {again[k][1]}, {again[k][2]}; first: {said[k][1]}, {said[k][2]}") for k in sure]
         if loud: [print(f"    only once: {k} {said[k][0]:.4f}: {short(said[k][1])}, {short(said[k][2])}") for k in maybe if k not in sure and k not in grows]
+if LINKED: print(f"linked: {len(LINKED)} times, median {sorted(LINKED)[len(LINKED) // 2]:.1f} s, longest {max(LINKED):.1f} s")
 print(f"{looked} values, {wrong} tell the vault from its decoy, {time.time() - began:.0f} s{', beside busy cores' if busy else ''}")
 shutil.rmtree(room); sys.exit(1 if wrong else 0)

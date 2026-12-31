@@ -1,0 +1,29 @@
+# Quiet. A save for the owner is not read once while it goes: it stays, and goes the next time. An app that throws it away then is noticed here.
+seed	9500390	4
+W	setup
+A	page	sharing	1
+A	press	Secret keys	0
+A	shut
+W	share	A
+B	open
+W	ill	vanish	11
+B	kill
+A	kill
+A	start
+B	start
+A	open
+B	open
+B	add	https://login.delta.example/start?x=1	é ✓ 漢字	Zq71-lamp!327	note 91
+W	pass	7
+W	pass	5
+W	pass	7
+W	pass	5
+W	share	B
+A	open
+B	lock
+B	add	bridge.example	ada	Zq72-lamp!910	note 45	theirs
+B	add	xn--bcher-kva.example	ada	Zq73-lamp!190	note 6	theirs
+B	add	ember.co.uk	O'Brien; DROP	Zq74-lamp!410	note 11	theirs
+B	disk	blink	2	main/member/inbox/40B25729-9B6F-4C3A-9092-7EC393103707.bin
+W	share	B
+W	share	A

@@ -160,6 +160,8 @@ priv fn settle(mut s: Stack, i: u64) {
     s.dues[i] = due(s.conns[i])
     if !(s.conns[i].phase is .Dead) { return }
     unpair(mut s, i)
+    // One that said its word, and was gone before a busy program took it, is handed out with that word, as gVisor's: its reset leaves `acceptQueue` alone.
+    if s.conns[i].owner is .Queue && s.conns[i].stood && s.listeners.any({ x => x.waiting.any({ w => w.to_u64() == i }) }) { return }
     if s.conns[i].owner is .Queue {
         for x in mut s.listeners { x.waiting.retain { w => w.to_u64() != i } }
     }
@@ -225,8 +227,10 @@ pub fn Stack.unlisten(mut s: Stack, port: u16) {
     let waiting = s.listeners[k].waiting.clone()
     s.listeners.retain { x => x.port != port }
     for w in waiting {
-        send_reset(s.conns[w.to_u64()], s.l, mut s.ready)
+        if !(s.conns[w.to_u64()].phase is .Dead) { send_reset(s.conns[w.to_u64()], s.l, mut s.ready) }
         die(mut s.conns[w.to_u64()], .Closed)
+        // What a dead one brought is still there.
+        ring_end(mut s.conns[w.to_u64()].inn)
         settle(mut s, w.to_u64())
     }
 }
