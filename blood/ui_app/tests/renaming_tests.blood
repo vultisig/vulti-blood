@@ -118,7 +118,7 @@ test "a rename cut short leaves the vault under a name that opens it, and can be
         assert d.kind() == "setup3"
         // As a second program of the same device would.
         let bare = app.call.text(2048, |mut out| mac.pairing.vb_mac_split_qr(d.w.s.shown_code(), mut out))?
-        let side = provide { app.device.Guarded(e.k), app.link.Wire(wire, "Phone B") } { app.pair.dial(bare, app.pair.allowed(.None))? }
+        let side = provide { app.device.Guarded(e.k), app.link.Wire(wire, "Phone B") } { app.core_tests.dialled(bare, app.pair.allowed(.None))? }
         for _ in 0..3 { d.turn(wire); e.turn(wire) }
         side.end()
         assert d.kind() == "unlocked" && !d.w.s.error.is_empty() && !d.w.s.sharing.renaming.on() && under(d, NAME) && under(e, NAME) && !under(d, NEW) && !under(e, NEW)
