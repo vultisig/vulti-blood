@@ -194,6 +194,7 @@ ssh's length is read little end first~app/screens/d_sockets.blood~s/if from != .
 Esc takes the help's (?) away too~app/groups/system.blood~s/if got \&\& has_help(s, t)/if has_help(s, t)/~a help sheet at every size
 a help sheet comes at every start~app/screens/d_help.blood~s/if s.system.help.seen.contains(t) || !has_help(s, t) { return }/if !has_help(s, t) { return }/~the two sheets that show themselves
 a page's link opens anything~app/core/help.blood~s/if to.starts_with("https:\/\/") { .Site/if true { .Site/~a line's bold
+the help names a switch that is not here~app/core/help.blood~s/if t.contains(NOT_HERE) { .None } else { .Some(t) }/.Some(t)/~the help speaks of no switch
 help that is half there is shown~app/core/help.blood~s/id: t.get("id")?.own()?, group: t.get("group")?.own()?, title: t.get("title")?.own()?/id: t.get("id")?.own()?, group: t.get("group")?.own()?, title: ""/~help.json is read whole
 the extension's folder keeps what was added~app/core/extension.blood~s/if same(had, files) { return false }/if had.len() >= files.len() { return false }/~the extension's two copies
 Firefox gets Chrome's manifest~app/core/extension.blood~s/if name == "key" || name == "background"/if name == "background"/~the extension's two copies
@@ -479,7 +480,7 @@ dates: a turn does not ask~app/work.blood~s/^    if app.dates.tell(.*$//~a turn 
 dates: how long ago is never asked again~app/core/dates.blood~s/if kind == .Ago { now \/ 60 } else { 0 }/0/~how long ago: what
 dates: a day and a moment are one~app/core/dates.blood~s/.DayTime => 1/.DayTime => 0/~how long ago: what
 dates: the book grows for ever~app/core/dates.blood~s/^            if b.have.len() >= MOST .*$//~a book holds
-wipe: a save's password, a copy of it~app/core/browse.blood~s/match move std.mem.replace(mut p, .Add {[^}]*}) {/match p {/; s/let x = move password/let x = password/; s/let x = move code/let x = code/~a wipe leaves nothing
+wipe: a save's password, a copy of it~app/core/browse.blood~/^pub fn Put.wipe/,/^}/{s/match move std.mem.replace(mut p, .Add {[^}]*}) {/match p {/;s/gone(move \([a-z]*\))/gone(\1.clone())/g;s/let x = move code/let x = code.clone()/;}~a wipe leaves nothing
 wipe: what goes back to the page, a copy of it~app/core/fill.blood~s/match move std.mem.replace(mut e, .Cancel) {/match e {/; s/let p = move password;/let p = password;/; s/let c = move code;/let c = code;/~a wipe leaves nothing
 wipe: the codes the system lists are copied~app/core/fill.blood~s/let .Some(t) = e.totp else { continue }/let t = e.totp ?? continue/~a wipe leaves nothing
 wipe: the half that is left is copied~app/core/fill.blood~s/let .Some(t) = l.totp else { return "" }/let t = l.totp ?? { return "" }/~a wipe leaves nothing

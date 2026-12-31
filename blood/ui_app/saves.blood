@@ -107,6 +107,7 @@ fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, notes
 /// the form goes on as an edit of it, or another try would make a second one.
 fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Contents, move frames: Frames, index: u64, move kept: app.session.Kept, fault: Option<app.call.Fault>, then: Then) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let (c, x) = (move contents, move frames)
+    if fault.is_none() && then.by_person() { app.auto.changed(mut s) }
     // It came after Lock, as the released app's does: what the person changed and the disk has not is told.
     if !s.open.there() && fault.is_some() && then.by_person() { s.error = s.t(UNSAVED_LOCK) }
     if !s.open.there() || s.open.unlocked != of { if then is .Told { n } { app.system.saved(mut s, n, fault) }; x.wipe(); s.old.contents.push(move c); s.let_go(index); return }

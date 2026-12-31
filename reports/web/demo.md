@@ -241,7 +241,7 @@ Mended by the app's owner on December 30: **Done** stood left of the middle wher
 
 Found here and mended by the app's owner in `9585768a`: with the vault open, the + menu had no "Secret key", so no key for ssh could be made (rows 95, 177 to 179).
 
-Seen, not looked into: on the "shared" page the row of a member has no text for a screen reader.
+On the "shared" page the row of a member had no text for a screen reader; on the page of 4438 it says "Ben, Account here · Nothing received yet · Never connected".
 
 The restore, above, and four of drawing are mended.
 
@@ -280,6 +280,10 @@ If it says "This browser could not start the demo", send the console's line.
 **Build `2a83400c`** (app `daa60c3b9`, module SHA-256 `75ba7e757e22d3eff522f97722244a5a25b42444ffe99fb8f94b6956c36105c0`), with the mend of the copies that a pasted password left: right after a paste 0 of 30 leave one, about one in three before (`NOW=1 paste.cjs`). The "0" of the days before was of too few runs: after a Lock something was left in one of about 60. `index.html` 781 checks in 45 walks, 81 with keys, 24 long, `drops.cjs` 383 of 383; the app's page 548 in 33 walks and 24 with one device; `host.cjs` 22 in Chromium, 21 in Firefox; an older vault opens: 0 bad. A check more in each run than before: what is drawn.
 
 **Release build 4430** (main `6e5d76349`; archive 4,609,372 bytes, SHA-256 `2461a3adb3d982db75f48384111c54a811f53bf0076d14cd736188fd0a95f066`; `demo.wasm` `a5a412d28d50819ab348d2f3328d00f47c5e469b6f85bdff60bf617872bcfe4e`), the page here byte for byte: `index.html` 781 checks in 45 walks, 81 with keys, 24 long, `drops.cjs` 383 of 383; the app's page 548 in 33 walks and 24 with one device; `host.cjs` 22 in Chromium, 21 in Firefox; vaults of an older build and of 4424 open; nothing is left of a pasted password: 0 bad. Two tests were mended on the way and those walks run again, with no change of the page: `more` follows the app's new AutoFill guide; the long one no longer counts the stand-still above as the picture's. The app's first-run page does not show here: a browser has no such settings to allow.
+
+**Release build 4438** (main `7c86390a6`; archive 4,668,889 bytes, SHA-256 `4f9adf3d9de0fe130df570f505cef64f43d47aca7d44e29498668643005cd0c4`; `demo.wasm` 10,003,333 bytes, `b520f8b71b1aad6b42a509a846a24ca2fb32d3a4faa1497c4ee13689788e1ff3`), the page here byte for byte, on the public page and the artifact since December 31: `index.html` 781 checks in 45 walks, 81 with keys, 24 long, `drops.cjs` 383 of 383; the app's page 548 in 33 walks and 24 with one device; `host.cjs` 22 in Chromium, 21 in Firefox; vaults of an older build and of 4430 open; nothing is left of a pasted password; drawn text fits: 0 bad. An experiment, for test vaults only; not an approved release. The public address itself was not loaded from the test machine, which cannot reach it: the files of its branch were checked. 4435 passed the same suites and was not put on either page.
+
+**With 1,000 logins** (4438, Chromium, one run, a script that is not in this repository): the import takes 4.2 s and the window stands still for up to 3.1 s of it, once more for up to 1.4 s after it; an unlock stands still for 3.2 s and is open after 3.3 s, so there is no moment to press Cancel or Lock, and those two were not tried while a vault opens. All 1,000 are there on both devices, after another unlock, and after the page was loaded again.
 
 **The module's code is made by LLVM 18.1, not by libLLVM 20.1,** whatever `BLOOD_RELEASE_CC` says (seen with `strace` over a whole release build): clang 18.1.3 compiles 1,429 files of LLVM's own language, `wasm-ld` 18.1.3 optimizes and links them; libLLVM 20.1 is opened for the std store only. No C goes into the module.
 

@@ -16,9 +16,8 @@ TRY FIRST
 3. Save a backup, then Not now.
 4. Add, Login: a site, a name, a password. Save.
 5. Lock. Unlock: the picture, the vault's name, Open. The login is there.
-6. Settings: "On trial" is iroh, on at first.
-7. Close it, start it again, unlock once more.
-8. A file, a PDF, a note, a photo; copy a password and look at what Win+V shows.
+6. Close it, start it again, unlock once more.
+7. A file, a PDF, a note, a photo; copy a password and look at what Win+V shows.
 
 KNOWN
 - Screenshots and screen sharing show the window. Take pictures of what is wrong.

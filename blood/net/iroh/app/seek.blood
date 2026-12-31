@@ -1,0 +1,86 @@
+/// When a device that does not answer where its address says is asked for at every relay of the map. Each of them then learns who asks for whom, so it is done
+/// at once when it is likely to help, and less and less for one that stays away.
+namespace iroh_app
+
+const MINUTE_NS: u64 = 60_000_000_000
+const HOUR_NS: u64 = 3_600_000_000_000
+const DAY_NS: u64 = 86_400_000_000_000
+/// After the first, second and third time; then every hour; and once a day for one that has not answered for a day.
+const SEEK_AGAIN: [u64; 3] = [MINUTE_NS, 5 * MINUTE_NS, 15 * MINUTE_NS]
+const MOST_SOUGHT: u64 = 64
+
+struct Sought {
+    id: [u8; 32]
+    /// Since when it has not answered; none while it has.
+    since: Option<u64> = .None
+    at: u64 = 0
+    times: u64 = 0
+    /// It was not looked for since this node began; since we have another home or network.
+    fresh: bool = true
+    anew: bool = false
+    /// Where it was the last time, if not where its address says.
+    found: Option<iroh_relay.RelayUrl> = .None
+}
+
+/// In memory alone: how long a device has been away is nobody's to read later.
+struct Seeker { all: Vec<Sought> = [], dropped: bool = false }
+
+/// Its place in the list. Once one had to go for want of room, a new one counts as asked for just now: it may be the one that went.
+fn Seeker.place(mut s: Seeker, id: [u8; 32], t: u64) -> u64 {
+    for i in 0..s.all.len() { if s.all[i].id == id { return i } }
+    if s.all.len() >= MOST_SOUGHT { s.all.drop_front(1); s.dropped = true }
+    s.all.push(if s.dropped { Sought { id, since: .Some(t), at: t, times: 1, fresh: false } } else { Sought { id } })
+    s.all.len() - 1
+}
+
+/// Whether to look for it now; it counts as done then. `ours`: a device of this vault, and not another person's. `waits`: a person waits for this very one.
+fn Seeker.may(mut s: Seeker, id: [u8; 32], ours: bool, waits: bool, t: u64) -> bool {
+    let i = s.place(id, t)
+    let x = s.all[i].clone()
+    let since = x.since ?? t
+    let away = t.saturating_sub(since) >= DAY_NS
+    let pause = if away { DAY_NS } else if x.times == 0 { 0 } else if x.times <= SEEK_AGAIN.len() { SEEK_AGAIN[x.times - 1] } else { HOUR_NS }
+    // Another person's device leaves no more traces than somebody's wish for it, but for once.
+    let yes = waits || x.fresh || (ours && (x.anew || t >= x.at + pause))
+    s.all[i].since = .Some(since)
+    if !yes { return false }
+    s.all[i].at = t
+    s.all[i].times = x.times + 1
+    s.all[i].fresh = false
+    s.all[i].anew = false
+    s.all[i].found = .None
+    true
+}
+
+/// It answered; `at`: elsewhere than its address says.
+fn Seeker.answered(mut s: Seeker, id: [u8; 32], at: Option<iroh_relay.RelayUrl>, t: u64) {
+    let i = s.place(id, t)
+    s.all[i].since = .None
+    s.all[i].times = 0
+    s.all[i].at = 0
+    s.all[i].fresh = false
+    s.all[i].anew = false
+    s.all[i].found = at.clone()
+}
+
+/// We have another home or network, or were asleep.
+fn Seeker.begin_anew(mut s: Seeker, t: u64) {
+    for x in mut s.all {
+        x.anew = true
+        if t.saturating_sub(x.since ?? t) < DAY_NS { x.times = 0 }
+    }
+}
+
+fn Seeker.last_place(s: Seeker, id: [u8; 32]) -> Option<iroh_relay.RelayUrl> {
+    for x in s.all { if x.id == id { return x.found.clone() } }
+    .None
+}
+
+/// Of whom a connection was ended because its relay was away, and when: a relay that comes and goes has it dialled anew once a minute and no more.
+struct Ends { all: Vec<([u8; 32], u64)> = [] }
+fn Ends.may(mut s: Ends, id: [u8; 32], t: u64) -> bool {
+    s.all.retain { x => t < x.1 + MINUTE_NS }
+    if s.all.any({ x => x.0 == id }) || s.all.len() >= MOST_SOUGHT { return false }
+    s.all.push((id, t))
+    true
+}
