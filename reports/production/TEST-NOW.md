@@ -154,7 +154,8 @@ storage.
 
 `org.vulti.blood`, "Vulti Blood" 26.46 (4422), Android 13 / Wear OS 4 or later, signed with a throwaway test key. It
 installs beside the released Vulti (`org.vulti.app`) and touches nothing of it. Only an older `org.vulti.blood` signed
-with another key must be removed first.
+with another key would have to be removed first: **if there is one on the watch, do not remove it; say so and wait**
+(the top of this part).
 
 Install:
 1. `adb connect WATCH_IP:PORT` (on the watch: Developer options, Wireless debugging; `adb pair` first).
