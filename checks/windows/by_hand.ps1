@@ -48,9 +48,9 @@ function File($path, $what) {
     $h = [IntPtr]$d.Current.NativeWindowHandle; if (-not [U]::Name($h, $path)) { Bad "the window for a file has no field, $what" }; Start-Sleep -Milliseconds 500; [U]::Go($h)
     for ($i = 0; $i -lt 40; $i++) { Start-Sleep -Milliseconds 300; try { [void]$d.Current.Name; if (-not (Dialog 0)) { Ok $what; return } } catch { Ok $what; return } }; Bad "the window for a file stays, $what"
 }
-# The switch of what is on trial, in Settings: whether it is on; pressed first where `turn` is said.
-function Trial([switch]$turn) { Press 'Settings'; $e = Find 'Use iroh as well as tailcat' 'CheckBox' 15; if (-not $e) { Bad 'Settings has no switch of what is on trial' }; $s = $e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
-    if ($turn) { $s.Toggle(); Start-Sleep -Milliseconds 700; $e = Find 'Use iroh as well as tailcat' 'CheckBox' 5; $s = $e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern) }; $script:trial = "$($s.Current.ToggleState)" }
+# A choice of the person's, in Settings under Decoy: whether it is on; pressed first where `turn` is said.
+function Choice([switch]$turn) { if (-not (Find 'Decoy' 'Button' 1)) { Press 'Settings' }; if (Find 'Use iroh' 'CheckBox' 1) { Bad 'Settings lets a person choose the way to the other devices (decision 97)' }; Press 'Decoy'; $e = Find 'Use retired logins as decoy' 'CheckBox' 15; if (-not $e) { Bad 'Settings has no switch for the decoy' }; $s = $e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    if ($turn) { $s.Toggle(); Start-Sleep -Milliseconds 700; $e = Find 'Use retired logins as decoy' 'CheckBox' 5; $s = $e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern) }; $script:choice = "$($s.Current.ToggleState)" }
 function Start-App { $script:p = Start-Process -FilePath $exe -PassThru; for ($i = 0; $i -lt 100; $i++) { Start-Sleep -Milliseconds 200; if (Window) { return } }; Bad 'no window' }
 # Whether Windows leaves the window, and what stands beside it, in screenshots and screen sharing: as release/capture says for this kind of build (runner.sh gives it as CAPTURE).
 function Pictured($where) { if ($env:CAPTURE -notin 'allowed', 'blocked') { Bad "CAPTURE is '$env:CAPTURE'" }; $want = if ($env:CAPTURE -eq 'blocked') { 17 } else { 0 }; $mine = New-Object System.Windows.Automation.PropertyCondition $A::ProcessIdProperty, $script:p.Id
@@ -104,9 +104,9 @@ try {
     if (-not [U]::Power($script:p.Id, 18)) { Bad 'the app has no window that Windows tells of a sleep' }; Start-Sleep -Seconds 3; if (-not (Find 'Lock' 'Button' 3)) { Bad 'the vault is locked because the PC woke' }; Ok 'the PC woke: the vault stays open'
     [void][U]::Power($script:p.Id, 4); if (-not (Find 'Unlock' 'Button' 10)) { Bad 'the PC sleeps and the vault stays open' }; if (& $row) { Bad 'the login can be read while the PC sleeps' }; Ok 'the PC sleeps: the vault is locked'
     [void][U]::Power($script:p.Id, 18); Into
-    Trial; if ($script:trial -ne 'On') { Bad "what is on trial is $script:trial at first" }; Press 'Done'; Trial -turn; if ($script:trial -ne 'Off') { Bad "switched off, it is $script:trial" }; Ok 'what is on trial is on at first, and can be switched off'
+    Choice; $first = $script:choice; Press 'Done'; Choice -turn; if ($script:choice -eq $first) { Bad "pressed, the switch is still $first" }; $chosen = $script:choice; Ok 'a choice in Settings can be changed'; Start-Sleep -Seconds 2
     [void]$script:p.CloseMainWindow(); if (-not $script:p.WaitForExit(15000)) { '      (it goes on after its window is closed: ended here)'; $script:p.Kill(); $script:p.WaitForExit() }
     Start-App; Ok 'it starts again'; if (Welcomed) { Bad 'the welcome is there again' }; Into; for ($i = 0; $i -lt 20 -and -not (& $row); $i++) { Start-Sleep -Milliseconds 300 }; if (-not (& $row)) { Bad 'the login is gone after a new start' }; Ok 'the login is there after a new start'
-    Trial; if ($script:trial -ne 'Off') { Bad "after a new start what is on trial is $script:trial" }; Ok 'what is on trial is still off after a new start'
+    Choice; if ($script:choice -ne $chosen) { Bad "after a new start the choice is $script:choice, not $chosen" }; Ok 'the choice is kept after a new start'
     $script:p.Kill(); "$script:good good, 0 bad"
 } catch { Bad "$_ $($_.InvocationInfo.PositionMessage)" }
