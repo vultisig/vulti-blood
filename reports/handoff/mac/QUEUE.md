@@ -1473,6 +1473,10 @@ wait two minutes, then begin. Log for each session's end: which side, and by "by
 or the socket's own end. Then the owner's one round as in 152 and 153. If the owner's app says "local" with no cable and
 Wi-Fi off in iOS Settings, that is a finding of its own.
 
+**155. THE OWNER'S WORD (2026-12-31 09:15 UTC): the cable was in at the "(local)" scan; unplugged, the scan went by
+"relay".** So the label is right and the QR unlock works over the relay. Do not ask for it again. Still open, for the one
+round of 154: the automatic link and "Show code" with the Mac locked and no cable, on Wi-Fi and on cellular.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
