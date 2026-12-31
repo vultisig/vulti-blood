@@ -328,7 +328,8 @@ pub layer Memory(files: std.sync.Shared<std.sync.Mutex<Files>>): Disk {
 
 /// A key in memory and nobody asked: for tests and Linux ALONE. `yes`: what the user check says.
 /// `strict`: as real keys (core/device_keys.blood), none works but under a check, a job's own or the open vault's.
-pub struct Soft { strict: bool = false, mine: bool = false, kept: bool = false, key: quick.SoftwareDeviceKey, public: Vec<u8>, identity: Vec<u8>, ec: Vec<u8>, seed: Vec<u8>, yes: bool, ssh: Vec<(Vec<u8>, Vec<u8>)> = [], ssh_made: u64 = 0 }
+/// `holds`: with a vault open it answers nothing until that is locked, and then no more: a Lock always comes while Get's store is being made (onlooker.py).
+pub struct Soft { strict: bool = false, holds: bool = false, mine: bool = false, kept: bool = false, key: quick.SoftwareDeviceKey, public: Vec<u8>, identity: Vec<u8>, ec: Vec<u8>, seed: Vec<u8>, yes: bool, ssh: Vec<(Vec<u8>, Vec<u8>)> = [], ssh_made: u64 = 0 }
 
 /// From 32 bytes of each: the quick key, the identity's P-256 key and its ML-DSA seed.
 fn Soft.may(s: Soft) -> bool { !s.strict || s.mine || s.kept }
@@ -414,6 +415,7 @@ pub layer Guarded(soft: std.sync.Shared<std.sync.Mutex<Soft>>): Keys {
     fn keep() { std.sync.Shared.with_mutex<Soft, ()>(soft, |mut s: Soft| { if s.mine { s.kept = true; s.mine = false } }) }
     fn let_go() { std.sync.Shared.with_mutex<Soft, ()>(soft, |mut s: Soft| { s.kept = false }) }
     fn ecdh(peer: [u8], mut out: [u8]) -> bool {
+        while std.sync.Shared.with_mutex<Soft, bool>(soft, |mut s: Soft| -> bool { s.holds && s.kept && !s.mine }) { }
         // The answer comes out as a value: 32 bytes, wiped here.
         let x = std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { if s.may() { s.shared_with(peer) } else { [] } })
         defer x.zeroize()
