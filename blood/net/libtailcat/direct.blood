@@ -177,6 +177,7 @@ layer Held(common: u64): Kept needs { std.sys.Clock, std.sys.Net, std.sys.Fs, Tr
         chosen(places)
     }
     fn widen(fd: std.os.Fd) { Trust.widen(fd) }
+    fn bundle(fd: std.os.Fd, size: i32) -> bool { Trust.bundle(fd, size) }
     fn relay_only() -> bool {
         let .Some(all) = shared_of(common, false) else { return false }
         let r = all.with_mutex({ mut c => c.options.relay_only })
@@ -211,6 +212,8 @@ pub shareable service Trust default Trust.System {
     fn ends() -> Vec<u8> { [] }
     /// The same root's for a socket's room: `widened(fd)`. Without it the system's own size counts, about 90 packets on Linux, and what comes in a burst beyond is lost.
     fn widen(_fd: std.os.Fd) {}
+    /// And for sending many datagrams of `size` bytes in one go: `bundled(fd, size)`. False: one at a time.
+    fn bundle(_fd: std.os.Fd, _size: i32) -> bool { false }
 }
 
 pub layer Trust.System: Trust {

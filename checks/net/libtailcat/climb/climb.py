@@ -120,6 +120,9 @@ for k in range(rounds):
                 note(p, f"  taker's processor, ms/MB, {w}", (b[rx]["cpu"] - a[rx]["cpu"]) * 1000 / mb)
                 note(p, f"  sent on the wire per byte, {w}", (b[tx]["net"][0] - a[tx]["net"][0]) / r["bytes"])
                 note(p, f"  sent back per byte, {w}", (b[rx]["net"][0] - a[rx]["net"][0]) / r["bytes"])
+                out = max(b[tx]["net"][2] - a[tx]["net"][2], 1)
+                note(p, f"  packets out for each back, {w}", out / max(b[rx]["net"][2] - a[rx]["net"][2], 1))
+                note(p, f"  lost at the taker's socket of 1000, {w}", (b[rx]["net"][4] - a[rx]["net"][4]) * 1000 / out)
         c("drop")
 for (at, n), e in ends.items():
     note((n, n), f"memory at the end, {'dialler' if at == 0 else 'dialled'}, MB", e("used")["rss_kb"] / 1024)

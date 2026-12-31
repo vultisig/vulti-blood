@@ -23,6 +23,7 @@ pub layer Trust.Here: Trust needs { Interfaces, std.os.Libc } {
     fn trusts(_chain: Vec<Vec<u8>>, _host: str) -> bool { false }
     fn ends() -> Vec<u8> { interfaces() }
     fn widen(fd: std.os.Fd) { widened(fd) }
+    fn bundle(fd: std.os.Fd, size: i32) -> bool { bundled(fd, size) }
 }
 
 /// `Trust.System` for a program elsewhere: nothing but the sockets' room.
@@ -30,6 +31,7 @@ pub layer Trust.Wide: Trust needs { std.os.Libc } {
     fn who() -> Who { .System }
     fn trusts(_chain: Vec<Vec<u8>>, _host: str) -> bool { false }
     fn widen(fd: std.os.Fd) { widened(fd) }
+    fn bundle(fd: std.os.Fd, size: i32) -> bool { bundled(fd, size) }
 }
 
 /// As much as Go asks for (magicsock's `socketBufferSize`): by force where the program may, as it does, else as far as the system lets it. No refusal is a fault.
@@ -42,6 +44,12 @@ pub fn widened(fd: std.os.Fd) needs { std.os.Libc } {
         let _ = try std.os.set_option(fd, std.os.SOL_SOCKET, plain[i], room)
         if std.os.target() is .Linux { let _ = try std.os.set_option(fd, std.os.SOL_SOCKET, forced[i], room) }
     }
+}
+
+/// On Linux: from now on what is sent by `fd` goes in datagrams of `size` bytes each, the last one shorter; 0: as it is (UDP_SEGMENT, which Go's magicsock uses too).
+pub fn bundled(fd: std.os.Fd, size: i32) -> bool needs { std.os.Libc } {
+    if !(std.os.target() is .Linux) { return false }
+    try { std.os.set_option(fd, 17, 103, size)?; true } catch { _ => false }
 }
 
 /// For `Trust.ends`.

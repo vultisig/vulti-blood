@@ -67,12 +67,14 @@ def used():
 
 
 def net():
-    """Bytes that left this machine and came to it, by the way out."""
-    out = [0, 0]
+    """Bytes and packets that left this machine and came to it, by the way out; and the datagrams that a full socket lost."""
+    out = [0, 0, 0, 0, 0]
     for x in os.listdir("/sys/class/net"):
         if x != "lo" and os.path.exists(f"/sys/class/net/{x}/device") or x == os.environ.get("CLIMB_NIC"):
-            for i, w in enumerate(("tx_bytes", "rx_bytes")):
+            for i, w in enumerate(("tx_bytes", "rx_bytes", "tx_packets", "rx_packets")):
                 out[i] += int(open(f"/sys/class/net/{x}/statistics/{w}").read())
+    head, now = [x.split() for x in open("/proc/net/snmp") if x.startswith("Udp:")]
+    out[4] = int(now[head.index("RcvbufErrors")]) + sum(int(x.split()[1]) for x in (open("/proc/net/snmp6") if os.path.exists("/proc/net/snmp6") else ()) if x.startswith("Udp6RcvbufErrors"))
     return out
 
 

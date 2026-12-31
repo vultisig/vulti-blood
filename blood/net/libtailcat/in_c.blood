@@ -42,6 +42,7 @@ layer InC.Kept: Kept needs { KeptC, std.sys.Env, AddressesC, std.Unsafe, std.os.
     fn hears_no_more(at: i64) { KeptC.hears_no_more(at) }
     fn ends() -> Vec<u8> { by_c() }
     fn widen(fd: std.os.Fd) { widened(fd) }
+    fn bundle(fd: std.os.Fd, size: i32) -> bool { bundled(fd, size) }
     /// Tailscale's own name for it.
     fn relay_only() -> bool { if std.sys.Env.var("TS_DEBUG_NEVER_DIRECT_UDP") is .Some(v) { v == "1" || v == "true" } else { false } }
 }
