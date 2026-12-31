@@ -4,41 +4,128 @@ The owner, 31 December: "get all platforms ready to test as fast as possible". O
 session. **Test builds, for made-up vaults only**: no cryptographer has reviewed this; nothing here is signed with
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
-Built from the train's tree `vulti-wip/app-0.0.27-d` **071fb4fd0** (Blood 0.0.27: compiler 565f42c7 `f77f9ca7…b712b`,
-toolkit 7877893d). Rebuilt from main's landing commit at about 08:00 UTC on 31 December; the rows are replaced then.
+**Where main is** (session A, 31 December 06:19 UTC): the third landing is on main at
+**140106db03a6e96ec3656abe2d124adecef3b432**. **The Mac agents check out `vulti-wip/capture-2` 6dc7afb6e, which is on top of it, for the Mac and the
+iPhone** ("Mac" below says why), until that is on main; the Apple Watch's steps name what they fetch themselves. Nothing under `blood/` differs between it and the second landing 75a4fb6ef, so a
+package built from either is the same program; Linux, Windows, Android and the extension zips are built from 75a4fb6ef
+or from this one, as each row says.
+**Only the fast gate has run (902 of 902); the slow gate is running on this commit; `release/green` does not exist.**
+Blood 0.0.27: compiler 565f42c7 `f77f9ca7…b712b`, toolkit 7877893d. A row that names an earlier commit is of a
+package that is being rebuilt.
 A row says **awaited** where its session has not sent its package yet: that is not a package, do not go looking.
 
-Status at 31 December 06:05 UTC: Windows, the wasm page, the extensions and the Apple Watch's commands are there; Wear is there too; Linux, Android, Mac and iPhone awaited.
+Status at 31 December 06:50 UTC: every platform has a row; Linux has six files. The Windows run on the landing and the iPhone's and the Mac's own builds are still to come.
 
 ## The packages
 
 | Platform | Where the package is | SHA-256 | Built from | State |
 |---|---|---|---|---|
-| Linux .deb, .rpm, x64 | awaited (Linux session) | | | |
-| Linux .deb, .rpm, arm64 | awaited (Linux session) | | | |
-| Linux AppImage | awaited: whether there is one | | | |
-| Windows EXE, MSI, x64 and arm64 | workflow run [52902968845](https://github.com/vultisig/vulti-blood/actions/runs/52902968845), artifacts `programs-x64` and `programs-arm64` (a GitHub sign-in is needed; gone after 2027-01-01 04:50 UTC). In each take `setup-0.0.1.exe` OR `setup-0.0.1.msi` and nothing else | x64 EXE `646fd052e6f54429115d4950f0d6332362a0c498fe305ad36f249a565d003d30`, x64 MSI `04fcd3dfc623b445463793f9478ac2c9d9427b89d223fae52f88ca01940602e2`, arm64 EXE `59c09193224245b3b205ec408bc7d2db03c3b545de7b87f0e7b9de0d34dd311e`, arm64 MSI `0aa4cc8222ec4b839f1e624d54b83a3ca7bed93b47d6d5eae7c9a85d1fd7df29` | 308fc8f7b (the final pins; an ancestor of the train's 071fb4fd0, not the train itself, which does not build for Windows without one more commit) | every step green on both processors; each of the four installed and used in its window by a script on GitHub's PCs, 55 good, 0 bad; **no person has** |
-| Android APK, arm64 | awaited (Android session) | | | |
-| The wasm app | <https://vultisig.github.io/vulti-blood/app.html> (the full app); <https://vultisig.github.io/vulti-blood/> (laptop, phones and a watch in one page, made-up data, keeps nothing) | a folder is served, no archive: `demo.wasm` `066a9149a4bd6b9864476ec247c3274138dfef1a87ba10984e2d2798fe731c12`, 9,669,081 bytes | branch `gh-pages` a797baf29, from commit 86a94973f (compiler 565f42c7, toolkit 7877893d). **Older than the train**: 130 files of app and core changed since | deployed, by GitHub's word; **nobody here has opened the address**; the same files were walked on a local server. Renewed from main once the train has landed (the wasm session) |
-| Wear OS | two APKs attached for the owner in the Wear session's chat (no workflow makes them): `vulti-blood-wear-26.46-4422-test.apk` for a 64-bit watch, `vulti-blood-wear-26.46-4422-test-32bit.apk` for a 32-bit one. Rebuild of the first: `VULTI_ANDROID_ID=org.vulti.blood VULTI_APP_NAME="Vulti Blood" sh release/build.sh wear OUT`, then sign with any key (a signed file's hash differs by key) | 64-bit `de6419f932ad89db1c8dff92d28ba6798038dcc60fd9cf5262a240c21b158ab7`; 32-bit `50345a6ca1850c24e68af31109dd4d3ba47e78e01da001ef1d14220ec8e7e400` | 071fb4fd0. The 64-bit one by the pinned compiler; **the 32-bit one is a test-only build by another compiler** (vulti/targets-armv7 785be8afa, not the pin) | `release/build.sh wear` ends 0 on the 64-bit one (0 of 53); **nobody has run either on a real watch**; the 16 of 16 walk on two emulators was with build 4421, not these |
-| Browser extensions | not downloadable: built by the commands in "Extensions" below, on any machine with git and python3 | on the release session's Linux: chrome = edge `45a93118f4877a3a0aa3b1508ab843437511a795e4a27a96041c7e4003b33e8a`, firefox `3b2b162ea3e26ae2c5fb6dd07bb05067b026e56d77d75c3ac7b624d022a761f0`, try `4902a05c60d2a68c2bad6559d6eff987aef68b740d8c1a08c4fabf40b2942b04` (a Mac's zlib may pack to other bytes; the files inside are the same) | 071fb4fd0 | built, check 0 of 52; loaded in no browser from this commit |
-| Mac | built by the Mac agent: "Mac" below | | | commands awaited (shell session) |
-| iPhone | built by the iOS agent: "iPhone" below | | | commands awaited (shell session) |
-| Apple Watch | built by the iOS agent: steps W0 to W6 in "Apple Watch" below | | 071fb4fd0, with a compiler of its own for the watch (vulti/targets-watch 58cbbf01 and one line changed) | **none of it has run on a Mac**: the first run may stop at W3, W4 or W5. Useful only with the iPhone app of this tree under `org.vulti.blood`: allowed under the four conditions below |
+| Linux .deb, .rpm, AppImage, x64 | attached for the owner in the Linux session's chat (no workflow makes them), **with the red icon; the same names and version as the six before, which they replace**: `vulti-blood_26.46-4422_amd64.deb`, `vulti-blood-26.46-4422.x86_64.rpm`, `vulti-blood_26.46-4422_x86_64.AppImage`. Tell them from the earlier ones by the sum | .deb `5a7afe356714487d62059d610ece213d39fc19350ea115df0c0d25f7a5dc6499`; .rpm `fde8216738e63d7f049b253119f485b79dbc181c15fd1b8e3e0656ccb0d8940e`; AppImage `146990f707bb88180d5965a4a1eb0057770e57937dde7ef4fe35c0668c21be28` | `vulti-wip/linux-test` bd19315ca: main e5c6ebefc with the red icon (a640703bf), the extension's red icons, the mend for an AI agent's Cancel (5aa9e50d2) and the AppImage script; none of the four on main yet | built once. On these very files, by scripts on virtual desktops: every one of the 74 pictures in the six files is red; check 0; a vault made and used 39 of 39 on X11 and on Wayland; an AI agent 29 of 29; the .deb 15 of 15; the .rpm 13 of 13 by rpm on Ubuntu; the AppImage 39 of 39 on X11 as root. **No real computer, no person; the icon not seen in a real desktop's menu** |
+| Linux .deb, .rpm, AppImage, arm64 | the same place: `vulti-blood_26.46-4422_arm64.deb`, `vulti-blood-26.46-4422.aarch64.rpm`, `vulti-blood_26.46-4422_aarch64.AppImage` | .deb `50862c3b7b1df5fa7916c6d5a98e6c68cbeaac0f174efdcbd2c41afed18c7207`; .rpm `94f50ecb9b3c8f3aacc010d063002f5cdd41e9e9f91c8b78add18a6a6badb2ec`; AppImage `cfb462a945ac29e14dfcfd9439b6b5362dc3eaa9939f9ebbfece14b088ca5f54` | the same commit, by `linux/pkg/arm64.sh` | built; check 0; the pictures red. **No window, no install, no keyring on arm64, by anybody** |
+| (superseded) | the two x64 files the release session attached in its own chat at 06:40 UTC, `vulti-blood-TEST-…-140106db0.deb` (`df8484c6…6733`) and `.rpm` (`2bab2864…768e`): a test-kind build made while the Linux session was silent. **Use the Linux session's files above instead**; these were never opened in a window | | | |
+| Windows EXE, MSI, x64 and arm64 | workflow run [52914640361](https://github.com/vultisig/vulti-blood/actions/runs/52914640361), artifacts `vulti-blood-TEST-windows-x64` and `vulti-blood-TEST-windows-arm64`; a GitHub sign-in is needed; kept 14 days. In each: the setup `.exe`, the `.msi`, `READ ME.txt`, `SHA256SUMS`, `Start without Windows Hello.cmd` | x64 setup.exe `e248fe1b357d52c822bff29939eea89f6a78ea91799a554b99511b69e48524a1`, x64 .msi `173014956643e2007901d14bbc7ab1d1c7635cb012edf4eea2a7895383905ed3`, arm64 setup.exe `5364f57b5f926d6ef2a8ca8fa8c21d69ec397397689d9e534aad085f9ef6a041`, arm64 .msi `853a1a8cc8eef20f666a2dcdb0d93999acd01cdefc038aac49401bb1811dafdc` | main 75a4fb6ef | the step in which a script installs and uses all four passed on both processors; the rest of the run was still going. **The icon in these is the gold one** (mended in 201f8f08c), and their window is left out of screenshots and screen sharing; run 52919461573 (of b2ed59661 on `vulti-wip/windows-red-capture`: the red icon, and the window in screenshots, by the owner's second order) replaces them. **No person has run them; Windows Hello and the `.cmd` starter have not been run** |
+| Android APK, arm64 | two APKs attached for the owner in the Android session's chat (no workflow makes them): `vulti-blood-26.46-4422-arm64-test-b4bd24b96.apk` (`org.vulti.blood`) and `vulti-blood-try-26.46-4422-arm64-test-b4bd24b96.apk` (`org.vulti.blood.try`, "Vulti Blood Try"). They replace the files of 75a4fb6ef and of baf8e8a3c, which have the same build number 4422: tell them apart by the name or the sum. Rebuild of the first: `VULTI_ANDROID_ID=org.vulti.blood VULTI_APP_NAME="Vulti Blood" VULTI_CHROME_ID=- VULTI_EDGE_ID=- sh release/build.sh android OUT`, then `zipalign -P 16 4` and `apksigner` with any key; the unsigned one is `2c9113444d9114391e1a906ed76e93ce939efc34b8b1ebfc42f92b04c8d9f05c` | `org.vulti.blood`: `d559e61c035f322655ecc901369bebde4a09818d838ded9bcc88e91a378740c9`; `org.vulti.blood.try`: `1063fe51a0aa9404ea5d1677fb0c4a9488beacdea4e1ad92d4ed8dfacd2958a3`; 14,125,469 bytes each | b4bd24b96 on `vulti-wip/android-capture` (not on main yet): the landing with screenshots and recording allowed (decision 90) | 26.46 (4422), Android 12 or later, a throwaway key. The check ends 0 (0 of 55). Screenshots seen on the emulator. **Neither has been started on an arm64 phone** |
+| The wasm app | <https://vultisig.github.io/vulti-blood/app.html> (the full app); <https://vultisig.github.io/vulti-blood/> (laptop, phones and a watch in one page, made-up data, keeps nothing). The page before this one (db9d38edd) showed all text four times too large: if you see that, reload | a folder is served, no archive: `demo.wasm` `53659b79c3c64bbb6d8b310fcf27286903731eda9173b8fa4d756535de19c7c0` | branch `gh-pages` 720546325, published from main f8e3c27e2 (compiler 565f42c7, toolkit 7877893d) | deployed 31 December; the text at its right size, the red shield as the icon in the browser's tab, "An experiment, for test vaults only" on both addresses (the wasm session). **Nobody here has opened the address** |
+| Wear OS | two APKs attached for the owner in the Wear session's chat (no workflow makes them), **with the red icon and red signs**; they replace both earlier files: `vulti-blood-wear-26.46-4422-red.apk` for a 64-bit watch, `vulti-blood-wear-26.46-4422-red-32bit.apk` for a 32-bit one. The same test key and number as before, so `adb install -r FILE.apk` goes over the gold ones. Rebuild of the first: `VULTI_ANDROID_ID=org.vulti.blood VULTI_APP_NAME="Vulti Blood" sh release/build.sh wear OUT`, then sign with any key (unsigned APK `fcec520d66611bc7a9a97931532ce818cb3849aff64b1ebd010fb378cdebf243`) | 64-bit `e3f93dc284b1b12f986a38937b0c6d571c8aadc74c102025045e9fd7f412fbac`; 32-bit `77dad7747dd99d56d0c79ef7a11de27780fd5b50faa0bc0fe1432fe06e5f9abb` | fea2766be (on main as f13dc5606); the core unchanged. **The 32-bit one is a test-only build**: its core from 071fb4fd0 by vulti/targets-armv7 fbe51aef, not the pin | `release/build.sh wear` ends 0 on the 64-bit one (0 of 53); the build now refuses a package with gold in its resources or code. Checked by the files, **not yet seen by eye** (the emulator was starting); **nobody has run either on a real watch** |
+| Browser extensions | not downloadable: built by the commands in "Extensions" below, on any machine with git and python3 | on the release session's Linux: chrome = edge `0665acd7330f64621d8e8438b3f089aaa0d6b40cab92432241a66bf42d395c10`, firefox `72920fb0730d4e89c4e429c342be65c3b03f9fe59b7e1a34bb1a7bc6092941e2`, try `b2d0294860ad422c67245b3aabfd988feb498fae97234a5544e44734533646f0` (a Mac's zlib may pack to other bytes; the files inside are the same) | 75a4fb6ef | built both ways, the same sums; check 0 of 52. With an app of an earlier tree in Chromium on Linux, by script: 174 of 174. On a Mac: nothing run yet |
+| Mac | built by the Mac agent: `sh scripts/test-now/mac.sh`, "Mac" below; it ends with the path of the .app and of a `-local.dmg` and their SHA-256 | printed by the script | `vulti-wip/capture-2` 6dc7afb6e until it is on main | **run once on the Mac: it built, but that app (`454c8392…`) lacks Safari's extension and AutoFill and is not to be installed; mended, to be built again**; it installs nothing by itself. `org.vulti.blood` 26.46 (4422): it touches the installed app's vault and keys |
+| iPhone | built by the iOS agent: `sh scripts/test-now/iphone.sh DEVICE`, "iPhone" below; it ends with the path of `VultiBlood.app`, its SHA-256 and the two lines that install and start it | printed by the script | `vulti-wip/capture-2` 6dc7afb6e until it is on main (screenshots and shared screens work in it) | **the script has never run on a Mac**; it installs nothing by itself. `org.vulti.blood` 26.46 (4422): it goes OVER the installed app, its vault and its keys; there is no trial build for a phone |
+| Apple Watch | built by the iOS agent: steps W0 to W6 in "Apple Watch" below | | main 140106db0, with a compiler of its own for the watch (vulti/targets-watch 58cbbf01 and one line changed) | **none of it has run on a Mac**: the first run may stop at W3, W4 or W5. Useful only with the iPhone app of this tree under `org.vulti.blood` ("iPhone" below, built with the watch app inside) |
+
+## The icon: red for Vulti Blood everywhere (the owner, 31 December)
+
+The check is `sh checks/brand.sh` (branch `vulti-wip/brand-check` d432b48b, for the fast gate; it lands with the mends, since a red gate would stop every other landing). The
+source of truth is `mac/ui-shell/AppIcon.icon`: a gradient srgb 0.95,0.19,0.28 → 0.70,0.07,0.16 with the shield
+`#fff7f7`. Audited 31 December 07:00 UTC, on main 7498c475 and on the released app's sources that two builds take:
+
+| Platform | Icon | What was measured |
+|---|---|---|
+| Mac (app, Dock, dmg) | **red, checked** | `mac/ui-shell/AppIcon.icon` and `LabRed.icns` |
+| iPhone (the app; Share and AutoFill take the app's) | **red, checked** | `ios/ui_shell/Assets.xcassets/AppIcon.appiconset/icon-1024.png`; the project takes `AppIcon.icon` |
+| Android (launcher, adaptive and themed) | **red, checked** | the three `ic_launcher_*.xml`: gradient #F23047 → #B31229, shield #FFF7F7. Its reminder shows Android's own lock sign, no logo |
+| Apple Watch | **red in the source, on main (cb56c259e)**; was the released app's gold in any build before | `watch/brand-watch.py`, run by `watch/drop-in.sh`, puts this repository's red shield in place of the released app's icon and makes the key, the ticks, the "Ready" shield, the spinner and the yes button red; the steps below run the check on the icon after W4. **Not built or seen on a watch** |
+| Wear OS | **red, checked, in the packages above** (fea2766be; on main as f13dc5606) | the launcher icon is `android/ui_shell`'s three red vectors, laid over in the build; the first screen's shield, buttons and tick, which the released app's Kotlin drew gold, have the Blood app's dark colours. No splash, tile, complication or ongoing-activity icon. `wear/release.sh` looks into the finished APK and stops at gold. By the files; not yet by eye |
+| Windows (program, taskbar, tray, installer, MSI) | **WRONG in the package above (the released app's gold), mended in 201f8f08c** (`vulti-wip/windows-red-icon`, with session A) | `windows/pkg/vulti.ico`: all 7 pictures were average rgb(195,160,110); the mended file's 7 are red (measured here). No other picture: the setup and the MSI have no banner. **Every Windows package so far has the gold icon, those of run 52914640361 too**; run 52919461573 builds them with the red one |
+| Linux (.deb, .rpm, AppImage: the applications menu) | **red, checked, in the packages above** (a640703bf, `vulti-wip/linux-red`, with session A; not on main yet) | the red shield at 16, 24, 32, 48, 64, 128, 256 and 512, drawn from `AppIcon.icon` by `linux/pkg/icon.py`; the AppImage's own icons are the same file; the extension inside the packages is red too. All 74 pictures taken back out of the six files: 0 faults (the Linux session). Not seen in a real desktop's menu |
+| The wasm app (the page's icon, its manifest, the tab) | **red, checked, on the page above** (on main; published as gh-pages 720546325) | `web-demo/host/icon.svg` with the gradient and the shield of `AppIcon.icon`, `icon-192.png` and `icon-512.png` drawn from it, a favicon on both pages: the three on main measured here, 0 faults. The app's own first page shows the red shield on a white disc over a pale ground: that is the shared app's picture on every platform |
+| Browser extension (toolbar, extensions page; Safari's and AutoFill's too) | **WRONG in the zips above (the released app's gold), mended in 31b62f3e3** (`vulti-wip/ext-red`, with session A) | the four `blood/ext/browser/icons/*.png` were average rgb(193,154,98). The mend has the app's exact reds, the popup's colours and the badge, both `.appex` icons, and the store zips now refuse an icon that is not red. On Linux: its tests green, 174 of 174 in Chromium. **The `.appex` icons were not run** (their tool needs a Mac). The zips are rebuilt when it is on main |
+| The shield on the locked home, the medallions, the primary buttons | **red, checked** | the app's own constant, not the system's accent: `primary` in `blood/ui_app/screens/look.blood`, dark 0xFF4A55 and light 0xB3122A (session A); held by the check from d432b48b |
+| About | the Mac's is macOS' own panel with the app's icon; on the other systems no picture of ours is in one (session A) | |
+| A second vault's colour | decided (the coordinating session, under decision 55; told to the owner, who may overrule): the other vaults keep the colour a person picks (the first is this red; then teal, blue, violet, magenta, gold, green, grey), and while such a vault is in front the shield and the buttons take it. The owner's word is about the LOGO (app, extension, installers, launchers, page), which is red everywhere | not looked at by the check |
+
+A row is changed to "red, checked" with the commit when its mend is on main and the package above has been rebuilt.
 
 ## Per platform: install, try, known not to work
 
-**Replacing the installed `org.vulti.blood`** (the coordinating session, 31 December 05:43 UTC, on the owner's "ready to
-test as fast as possible"; decision 82's conditions and no others):
+**A share taken by scanning its code ended in "Connection lost"** in the builds before the landing: main 75a4fb6ef has
+the mend (Linux on these very files: 20 of 20). Every package on this page is of a tree that has it (on
+Windows the mend itself was not run).
+
+**An AI agent that asks for access and gets Cancel hears nothing** (waited 100 s): mended in the Linux files above
+(5aa9e50d2). The fault is in the desktop code the Mac and Windows share, so their packages without that commit should
+have it (by reading; seen on Linux alone).
+
+**The installed `org.vulti.blood` (26.45, build 4420) may be installed over or removed** on the Mac, the iPhone, the
+Apple Watch and the Pixel: the owner, asked whether its vaults are test vaults that may be replaced or lost, said
+"yes they are trial vaults" (decision 89; Mac queue 145, iOS queue 43). **The released app, `org.vulti.app`, is never
+touched.** Four conditions hold for every such install (decision 82's):
 1. test vaults only;
 2. the version is above the one replaced: 26.46, build 4422 or above;
 3. BEFORE removing or replacing, the agent writes into its RESULTS what was installed: version, build, what data it
    held, and the names it was found by (folder, key service, key group, app group);
 4. nothing uploaded, notarized or published.
-This holds for the Mac, the iPhone, the Apple Watch and the Pixel rows below.
 
 ### Linux
-Awaited.
+(the Linux session)
+
+"Vulti Blood", 26.46 (4422). It stands beside the released app. Needs glibc 2.38 (Ubuntu 24.04, Debian 13, Fedora 39 or
+later) and a Vulkan driver (Mesa's software one will do). `uname -m` says which files: x86_64 or aarch64.
+
+Install:
+1. Debian/Ubuntu: `sudo apt install ./vulti-blood_26.46-4422_amd64.deb` (arm: `_arm64.deb`); out:
+   `sudo apt remove vulti-blood`.
+2. Fedora: `sudo dnf install ./vulti-blood-26.46-4422.x86_64.rpm` (arm: `.aarch64.rpm`); out:
+   `sudo dnf remove vulti-blood`.
+3. AppImage: `chmod +x vulti-blood_26.46-4422_x86_64.AppImage && ./vulti-blood_26.46-4422_x86_64.AppImage`; if it
+   says fusermount is missing, add `--appimage-extract-and-run`.
+
+If you installed the six files of before: the version is the same, so `sudo apt install --reinstall ./FILE.deb` or
+`sudo dnf reinstall ./FILE.rpm` (neither was run by the Linux session). The vault stays. A menu that still shows the
+gold icon keeps an old picture until the next login.
+
+Start "Vulti Blood" from the applications menu. The data is in `~/.local/share/vulti-blood` and in the keyring;
+removing the package leaves it. **The .deb and the AppImage use the SAME data: do not run both at once.**
+
+Try first, made-up data:
+1. Create a vault with a picture key; save the key picture; save a backup.
+2. Add a login; lock; unlock with the picture and the vault's name.
+3. The same picture, another name: a decoy opens.
+4. While locked: Get, type part of a site, Copy password, paste it elsewhere.
+5. While locked: add a login; unlock; it is there.
+6. Add a card, an ID, a Wi-Fi network, a note with a checklist.
+7. Add a photo and a PDF; open both; export one.
+8. Close the window, start again, unlock: everything is there.
+9. Restore the backup with the picture.
+10. Two computers: link a second device by its code, change a login on each, see both; or share one login with another
+    person by scanning the code.
+
+Not tried: any real computer, graphics driver, camera, unlock by fingerprint or password through real polkit, a GNOME
+or KDE session; these .rpm files on a Fedora (an earlier build was installed there by dnf, 19 of 19); the AppImage as
+an ordinary user or on Wayland; Firefox and Flatpak browsers; the breach check and Help against the real servers. The
+first X11 run had 2 scenes stopped while the arm64 build was using the processors; the runs after it were whole: taken
+for load, not proved.
+
+Known not to work:
+- A photo of a code (not the app's own PNG) is not read; dragging the key picture out of the window is not built.
+- The key is kept by the keyring in software: the "software key" mark always shows. Without a keyring service
+  (gnome-keyring or KWallet's) expect trouble.
+- AppImage only: no unlock by the computer's own password, no folder shared between accounts, no daily reminder, no
+  menu entry; the browser extension's link to the app is good only while the app is open. Use the .deb or .rpm for
+  those. The released app has no AppImage: this one is for testing only.
+- No updater, no tray, no start at login (nor has the released Linux app).
+
+Rebuild of the x64 .deb and .rpm: `VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood
+VULTI_HOST_NAME=com.vulti.blood.host VULTI_CHROME_ID=- VULTI_EDGE_ID=- sh release/build.sh linux-amd64 OUT`.
 
 ### Windows
 (the Windows session)
@@ -47,12 +134,13 @@ It installs as **"Vulti Blood Screens"**, for the account alone, no administrato
 beside "Vulti Blood", touching neither. The EXE and the MSI refuse each other: choose one.
 
 Install:
-1. Download the artifact for the processor, unzip, run the setup file.
+1. Download the artifact for the processor, unzip everything, run the setup `.exe` or the `.msi` (one of them).
 2. It is not signed, so SmartScreen may say "Windows protected your PC": "More info", then "Run anyway".
-3. On a PC WITH Windows Hello: start "Vulti Blood Screens" from the Start menu. On a PC WITHOUT, in a Command Prompt,
-   every time: `set "VULTI_TEST_KEYS=1" & "%LOCALAPPDATA%\Programs\Vulti Blood Screens\vulti.exe"`, with the quotes as written (stand-in keys in
-   a plain file: made-up vaults only). The next packages (run 52910358176, when it is through) carry a
-   "Start without Windows Hello.cmd" to double-click instead. Stay with one way: a vault made one way does not open the other.
+3. On a PC WITH Windows Hello: start "Vulti Blood Screens" from the Start menu. On a PC WITHOUT: double-click
+   `Start without Windows Hello.cmd`, every time (stand-in keys in a plain file: made-up vaults only; the `.cmd` itself
+   has not been run by anyone yet: if it fails, in a Command Prompt
+   `set "VULTI_TEST_KEYS=1" & "%LOCALAPPDATA%\Programs\Vulti Blood Screens\vulti.exe"`, with the quotes as written).
+   Stay with one way: a vault made one way does not open the other.
 
 Try first (made-up data only):
 1. Add vault > "This computer and a picture key" > Continue; a made-up name > Create vault.
@@ -69,10 +157,45 @@ Windows. Unsigned, unreviewed. It reaches public relays when used. It asks Windo
 screenshots.
 
 ### Android
-Package awaited (Android session). A package named `org.vulti.blood` that is signed with another key than the app on
-the Pixel is refused by Android as an update; it installs only after that app is removed, **and its vault and keys
-go with it**: allowed under the four conditions above. A package named `org.vulti.blood.try` installs beside it and
-touches nothing of it.
+(the Android session)
+
+**Which touches what.** The try file touches nothing that is installed (it goes over an earlier "Vulti Blood Try" and
+keeps that one's test vault). `org.vulti.blood` signed with another key is refused as an update: the app on the Pixel
+must be removed first, and **its vaults and keys are gone for good**: allowed (decision 89), under the four conditions
+above.
+Neither touches the released `org.vulti.app`.
+
+Before removing, into RESULTS (condition 3), and if any vault it shows is not a test vault: stop.
+
+```sh
+adb shell dumpsys package org.vulti.blood | grep -E "versionName|versionCode|firstInstallTime|lastUpdateTime"
+adb shell pm path org.vulti.blood        # then: adb pull THAT_PATH old.apk
+apksigner verify --print-certs old.apk
+```
+
+Install:
+1. `adb shell getprop ro.product.cpu.abi` (it must say `arm64-v8a`).
+2. For `org.vulti.blood` only, after the lines above: `adb uninstall org.vulti.blood`.
+3. `adb install -r FILE.apk`
+
+Try first, made-up data:
+1. Open it: the rings round the shield turn about 2.5 s, then rest. Settings must not say "software key".
+2. Add vault, "This device, a picture key and a QR code"; note how long the key takes to be hidden.
+3. Save the picture twice, then a backup.
+4. Add a login. Lock. Unlock with the picture: note the seconds.
+5. End the app from the recent apps, open it, Get the login with the fingerprint.
+6. Three large photos in one item.
+7. A second device: scan its code, lock, unlock with it.
+8. Android's settings, Passwords and accounts: choose it for AutoFill; fill a login on a test site.
+9. Android 14 or later: the same place, passkeys; webauthn.io in Chrome: make one, sign in.
+10. Passkeys cold: end the app, wait, sign in again; does Chrome offer it at the first try?
+
+Known: leaving the app locks the vault, by design. Screenshots and recordings work; a crash still leaves no report. No watch link. It reaches public relays when used. Never tried by us: a real
+phone, a fingerprint, a real browser, the camera on a phone, TalkBack, pairing with the released 26.9. A picture-key
+vault was not made to its end on the slow emulator. Tried on the emulator with an earlier tree of the same day: a
+vault on three devices, AutoFill, a 26.9 backup restored, passkeys.
+After a session of the real vault the list of passkeys is newer than the vault's other files, after a decoy's it is
+not: mended on `vulti-wip/android-list-time`, not in these files.
 
 ### The wasm app
 (the wasm session)
@@ -106,7 +229,7 @@ storage.
 
 `org.vulti.blood`, "Vulti Blood" 26.46 (4422), Android 13 / Wear OS 4 or later, signed with a throwaway test key. It
 installs beside the released Vulti (`org.vulti.app`) and touches nothing of it. Only an older `org.vulti.blood` signed
-with another key must be removed first.
+with another key must be removed first (allowed, decision 89; write down what it was).
 
 Install:
 1. `adb connect WATCH_IP:PORT` (on the watch: Developer options, Wireless debugging; `adb pair` first).
@@ -135,7 +258,7 @@ time.
 Build, from a clean checkout of the commit above (no compiler needed):
 
 ```sh
-git clone https://github.com/vultisig/vulti-blood && cd vulti-blood && git checkout 071fb4fd0
+git clone https://github.com/vultisig/vulti-blood && cd vulti-blood && git checkout 75a4fb6ef
 mkdir -p /tmp/ext/src && git archive HEAD:blood/ext browser | tar -xf - -C /tmp/ext/src
 VB_NAME="Vulti Blood" VB_HOST=com.vulti.blood.host VULTI_CHROME_ID=- VULTI_EDGE_ID=- \
   VB_GECKO=$(sed -n 's/^pub const FIREFOX_ID: str = "\(.*\)"$/\1/p' blood/ui_app/core/extension.blood) \
@@ -145,24 +268,198 @@ ls /tmp/ext    # vulti-blood-try-26.46.4422.zip is the one to load unpacked
 ```
 
 On Linux the whole of it is `VULTI_CHROME_ID=- VULTI_EDGE_ID=- sh release/build.sh extensions OUT`, which also
-searches the result. These talk to the native host `com.vulti.blood.host`, the release name: a trial app
-("Vulti Blood Try", host `com.vulti.blood.try.host`) does not answer them. Which app build goes beside them on a Mac,
-and the steps per browser: awaited (extensions session).
+searches the result. **These zips have the RELEASE names** (native host `com.vulti.blood.host`): they are for an app built with the release
+names, and the `chrome` and `edge` ones are refused by the app until a store has given them an id. **The trial app
+"Vulti Blood Try" does not answer them** (its host is `com.vulti.blood.try.host`): with the trial app use the folders
+the app lays itself, as follows.
+
+**The trial app with its own extension** (the extensions session; no profile needed; the installed app is not
+touched). From the checkout of main 140106db0; blood 0.0.27 as `release/pins` has it, node, Xcode; `C` is the certificate
+of 243DQ8379V, `V` a clone of vultisig/vulti at v26.9:
+
+```sh
+export VB_TRIAL=try BLOOD_SRC=<vultisig/blood> BLOOD_STD_STORE=<its std>
+N=$(sh mac/ui-shell/own-name.sh NAME)          # must say: Vulti Blood Try
+mac/ui-shell/app.sh APP
+mac/ui-shell/helpers.sh --folder "$N" HELP
+mac/ui-shell/bundle.sh --screens --exe APP/vulti-ui --helper HELP/vulti-mcp --helper HELP/vulti-native-host --words $V/i18n/words --extension blood/ext/browser --sign "$C" --out OUT
+```
+
+At its start the app writes, by itself, under `~/Library/Application Support/`: the folders
+`Vulti Blood Try/Vulti Extension` and `Vulti Blood Try/Vulti Extension (Firefox)`, and `com.vulti.blood.try.host.json`
+in `Google/Chrome/NativeMessagingHosts` (always) and in Brave's, Edge's and Mozilla's when that browser is there.
+**Mac agent, before the person: look that the two folders and the files are there** (on a first start without a vault
+this was mended and has not been seen on a Mac). An older Vulti Blood extension loaded for an earlier test has the
+same id: remove it first. The released app's extension has another id and may stay.
+
+Chrome (Brave: `brave://extensions`; Edge: `edge://extensions`):
+1. Start the app once, then quit Chrome (Command-Q) and open it.
+2. `chrome://extensions`, Developer mode on, Load unpacked, Command-Shift-G, paste
+   `~/Library/Application Support/Vulti Blood Try/Vulti Extension`
+3. Pin it with the puzzle piece; open a login page; press its button.
+
+Firefox:
+1. Start the app once, then quit Firefox and open it.
+2. `about:debugging#/runtime/this-firefox`, Load Temporary Add-on, choose `manifest.json` in
+   `~/Library/Application Support/Vulti Blood Try/Vulti Extension (Firefox)`
+3. Open a login page, press its button. It is gone when Firefox quits: step 2 again.
+
+Try first, a test vault and made-up logins; say the browser and its version and what was on the page:
+1. Vault open: one login for a site, Get: both boxes filled.
+2. The same with the vault locked: the app asks for you, then it fills.
+3. Two logins for one site: the list, pick one, Back, pick the other.
+4. A login with a 2FA code, vault open: the code is filled, or shown with Copy.
+5. Type a new login by hand and send the form: a "+" on the button; Save; look for it in the app.
+6. Generate on a sign-up page: both password boxes filled.
+7. A card on a checkout page, vault open.
+8. Save a 2FA code on a page that shows a QR code.
+9. Quit the app, press the button: what does it say?
+
+**Safari and AutoFill on the Mac: in the "Vulti Blood" build of `sh scripts/test-now/mac.sh`** ("Mac" below, at main 140106db0), **when the Mac has the profiles already.**
+The script looks in the installed app and where Xcode keeps them, writes what it found into `installed.txt`, and
+registers nothing. A macOS development profile for `org.vulti.blood` puts Safari's extension in; one for
+`org.vulti.blood.autofill` as well puts AutoFill in. Its last lines say "with" (what is in the app) and "missing"
+(which profile is not there): copy both into the RESULTS. Profiles by hand: `PROFILE=<file> AUTOFILL_PROFILE=<file>`.
+If an extension cannot be built the app is made without it and the log's path is said: send that log.
+
+**It opens the installed app's vault and keys**: allowed (decision 89), under the four conditions at the top of the
+per-platform part. The install lines that the script prints also make macOS forget the two
+other copies of the app, or it may start an old copy's extension.
+
+Then, a person:
+1. Start the app, unlock the TEST vault. Safari, Settings, Extensions: switch "Vulti Blood" on, allow it for the test
+   page. A login page, its button in the toolbar: Get, Save, Generate; then the same with the app quit: it should start
+   by itself in the background.
+2. System Settings, General, AutoFill & Passwords: switch "Vulti Blood" on. Safari, a login field, the key icon, Vulti
+   Blood: one Touch ID, both fields filled; a code field; a passkey made and used on a test page.
+3. Not listed: `pluginkit -m -v -i org.vulti.blood.safari` and `pluginkit -m -v -i org.vulti.blood.autofill`: each
+   once, in /Applications.
+
+Send: the macOS and Safari versions, "with" and "missing", one line for each step with what was SEEN, the exact words
+of an error, and `log show --last 10m --predicate 'process == "VultiSafari" OR process == "VultiAutoFill"'` with no
+secret in it.
+
+Brave, Chrome, Edge and Firefox beside THIS app: the same three lines as with the trial app, but the folders are in
+`~/Library/Application Support/Vulti Blood/`. The `try` zip works with this app too (the same host, the same id). Since
+the names are the installed app's, an extension loaded from it earlier is the same one: reload it.
+
+(With the TRIAL app, Safari and AutoFill would need two profiles that do not exist: `org.vulti.blood.try` and
+`org.vulti.blood.try.autofill`. Not needed for the above.)
+
+Known not to work, or never seen: Safari's extension has never run in Safari; AutoFill of this tree has never filled
+on a Mac. With the vault locked a 2FA code is filled only for a login with "Code on one device" on. Many fills in a
+short time with a locked vault give "Too many tries. Wait a minute.": the limit on locked lookups, not a fault. On the
+iPhone a code that needs another device is not fetched by the panel, and there are no suggestions above the keyboard.
+The shortcut Command-Shift-L is the released extension's too: with both on, press the button. Checked, all on Linux by
+scripts with the pinned compiler: the extension with an app of this tree in Chromium, 174 of 174; **none of the Mac
+commands above has been run**.
 
 ### Mac
-Awaited (shell session): the exact commands for the Mac agent.
+(the shell session; mended by the extensions session after the first run on the Mac)
+
+**For the Mac's and the iPhone's parts the checkout is `vulti-wip/capture-2` 6dc7afb6e**, until it is on main (the shell
+session; it has the mends below and, new: screenshots and shared screens work, "screens can be captured" in the
+script's last lines, and the Mac app is offered under Set Up Codes In). **Build it; installing the Mac app waits for
+the coordinating session's decision on the 2FA links** (iOS queue 42c said no). It mends the
+first run's three faults: Safari's extension and AutoFill were built and signed but thrown out at the last step by a
+wrong check, and stay in now; the summary with the paths, SHA-256 and install lines is printed and the script ends 0;
+a download of the compiler that stands still begins again where it stopped. What the Mac has built already stays (the
+compiler is not built again). **The first run's app (`454c8392…`) has neither extension in it: do not install that
+one, build again.** The script's last lines must say "with Safari's extension and AutoFill" and "missing nothing"; if
+they say anything else, send `autofill.log` and `safari.log`.
+
+Before that first run its parts were run on Linux as far as Linux goes (type check, compiled to arm64
+IR, an unsigned bundle by the real names). Needs: Apple silicon, Xcode, python3, 10 GB, the "Apple Development"
+certificate of team 243DQ8379V. It builds the pinned compiler from source once (about 10 minutes) and clones
+vultisig/blood and vultisig/vulti into `~/vulti-test-now` unless `BLOOD_SRC` and `VULTI` name clones.
+
+```sh
+git clone https://github.com/vultisig/vulti-blood vulti-blood-test && cd vulti-blood-test
+git fetch origin vulti-wip/capture-2 && git checkout 6dc7afb6e     # until it is on main
+# the profile inside the installed app is used if there is one; else PROFILE=<a macOS development profile for org.vulti.blood>
+sh scripts/test-now/mac.sh
+```
+
+It installs nothing. It writes what is installed now into `installed.txt` FIRST (version, groups, entitlements, names
+of files: copy it into the RESULTS, condition 3 above), and ends with the path of the .app and of a `-local.dmg`,
+their SHA-256, and the lines that put the app in place: the old one is moved aside, not deleted.
+
+Name and id: "Vulti Blood", `org.vulti.blood`, 26.46 (4422). It TOUCHES the installed app's vault and keys (the same
+folder, key service and groups). **If its last lines say "profile NONE", it does not find them, starts as new and has
+no AutoFill: do not install that one over a vault anybody wants back.** A build beside the installed app, touching
+nothing: `mac.sh` does not make it; the block in "Extensions" above does ("Vulti Blood Try", its own folder and keys),
+and it is right for a plain app test too.
+
+Check first:
+1. It starts and shows the vault that was there, or Add vault; note which.
+   A screenshot of the open vault shows it. System Settings, AutoFill & Passwords, Set Up Codes In has Vulti Blood;
+   and the app that had the 2FA links before still has them (`mac.sh` prints how to ask; if not, choose that one
+   again and write it down).
+2. Add vault with a picture, save it twice, Next, choose it again, Save a backup.
+3. A login, a note, a photo; quit; start; Unlock with picture and name: all there.
+4. The same picture and another name: the decoy.
+5. Close the lid for a minute: locked after.
+6. Copy a password; the menu bar's Get.
+7. An iPhone of this tree beside it: Add device, both ways.
+8. Anything that ends it: the crash log whole, and `log show --last 5m --predicate 'process == "vulti-blood"'`.
+
+Known: Safari's extension and AutoFill are in this build when the Mac has their profiles ("Extensions" above says how
+to see which, and what to try). The browsers' extension files are inside, with the experiment's own id. Unreviewed; it reaches public relays when used. Opened on a Mac by nobody yet from this tree.
 
 ### iPhone
-Commands awaited (shell session). A build under the installed app's own id goes over that app's vault and keys: it is
-made with `VB_OVER_INSTALLED=yes` and allowed under the four conditions above. A build under the trial id
-`org.vulti.blood.screens` (decision 84) sits beside it and touches nothing of it.
+(the shell session)
+
+From the same checkout as the Mac's, `vulti-wip/capture-2` 6dc7afb6e (`git fetch origin vulti-wip/capture-2 && git checkout
+6dc7afb6e`; it has the mend for a real phone's workspace: that workspace
+type-checks with the pinned compiler and its device library builds on Linux with the keychain's and the device keys'
+calls in it). Xcode's link, the signing and the phone itself: run by nobody yet.
+
+**The script has never run on a Mac.** On Linux: both libraries compiled (not linked by Xcode), the type check green,
+a vault made and opened again by script without a screen. Needs what the Mac's does, and XcodeGen, Xcode with the
+iOS 26.2 SDK or later signed in to the team, the iPhone by cable with Developer Mode on.
+
+```sh
+# with the watch app inside: after step W4 of "Apple Watch", in that shell:
+#   export VULTI_WATCH=$V VB_WATCH_ARCHS=arm64_32 VB_WATCH_FLOOR=10.4
+# W3 to W5 leave their own compiler in no PATH of this shell; the script takes its own
+xcrun devicectl list devices
+sh scripts/test-now/iphone.sh DEVICE        # DEVICE: the udid
+```
+
+It writes `installed.txt` first (condition 3 above), builds and signs with Xcode's managed profiles
+(`-allowProvisioningUpdates`), installs nothing, and ends with the path of `VultiBlood.app`, its SHA-256, what is
+inside (AutoFill, Share, the watch app) and the two `devicectl` lines that install and start it.
+
+It is `org.vulti.blood` 26.46 (4422), from `release/version` (the script stops if the app says otherwise), and goes
+OVER the installed app, its vault and its keys, as an update of it: allowed (decision 89),
+under the four conditions at the top of this part. There is no trial build
+for a phone: `org.vulti.blood.screens` has no profile and the scripts refuse it.
+
+Check first:
+1. It starts and shows the vault that was there, or the first page; note which. **"Device key changed" is a fault:
+   stop and write it down.**
+2. Add vault with a picture, backup, a login; kill the app; Unlock again.
+3. The decoy by another name.
+4. Send it to the background: locked at once, and nothing of it in the app switcher.
+5. Scan a code with the camera; add a photo from the library; save a file.
+6. Settings, Passwords, AutoFill: "Vulti Blood" on; fill a login in Safari.
+7. Share a photo into it.
+8. Add device with the Mac of this tree, on one Wi-Fi and then over a phone network alone (iOS judges the relay's
+   certificate: its first time on a phone).
+9. The watch, if it is inside: the watch part's list below.
+10. A crash: Xcode, Devices, the log whole.
+
+Known: the watch pages, iroh and the relay's certificate check have never run on a phone. Unreviewed.
 
 ### Apple Watch
-(the Apple Watch session; its file is `reports/watch/test-now.md` on `vulti-wip/watch-phone`)
+(the Apple Watch session; its file is `reports/watch/test-now.md` on `vulti-wip/watch-phone`, 0a025684d: with the red icon
+and signs in place of the released app's gold. On 31 December 06:16 UTC no physical watch was visible to the Mac.)
+
+The page to run is `../production/TEST-NOW.md` on main; this is where its watch part comes from.
 
 2026-12-31. For the iOS agent, from a clean checkout of the train's tree (071fb4fd0). `arm64_32`: every watch from Series 4 on runs it. `armv7k` is not
 built: those watches (to Series 3) stop at watchOS 8, below the released app's own floor. Development signing only; nothing is uploaded. Test vaults only.
-**None of this has run on a Mac.** On Linux: the core's `arm64_32` code under emulation (`arm64-32.md`), the text steps of `drop-in.sh` on this tree, and
+**On the Mac so far (31 December, the iOS agent):** W1 and W2, both mended since; the SDK says `timespec` is 8 bytes with `tv_nsec` at 4; W3 was building. No physical watch was seen. On Linux: the core's `arm64_32` code under emulation (`arm64-32.md`), the text steps of `drop-in.sh` on this tree, and
 the Swift wrapper compiled for a 32-bit target.
 
 Must be there: Xcode 27.2, Python 3.11, the team 243DQ8379V signed in to Xcode, a clone of vultisig/blood and one of vultisig/vulti; the iPhone by cable, the
@@ -173,17 +470,22 @@ watch paired with it, on the wrist and unlocked, watchOS 10.4 or later, Develope
 export T=$PWD BLOOD=/path/to/vultisig/blood VULTI=/path/to/vultisig/vulti
 export W=$HOME/vulti-watch-now V=$HOME/vulti-watch-now/vulti; mkdir -p $W/seed
 
-# W1. Which watch. Expect one line with watchOS 10.4 or later and developer mode enabled
-xcrun devicectl list devices --json-output $W/devices.json >/dev/null
-python3 - $W/devices.json <<'P' | tee $W/watch.txt
+# W1. Which watch: physical ones alone, never a simulator. Expect one line with watchOS 10.4 or later and developer mode enabled
+xcrun devicectl list devices --json-output $W/devices.json >/dev/null; xcrun simctl list devices --json > $W/simulators.json
+python3 - $W/devices.json $W/simulators.json > $W/watch.txt <<'P'
 import json, sys
+sims = {d["udid"] for all in json.load(open(sys.argv[2]))["devices"].values() for d in all}
 for d in json.load(open(sys.argv[1]))["result"]["devices"]:
     h, p = d.get("hardwareProperties", {}), d.get("deviceProperties", {})
-    if h.get("platform") == "watchOS": print(h.get("udid"), h.get("productType"), (h.get("cpuType") or {}).get("name"), "watchOS", p.get("osVersionNumber"), "developer mode", p.get("developerModeStatus"))
+    if h.get("platform") != "watchOS" or h.get("reality", "physical") != "physical" or {h.get("udid"), d.get("identifier")} & sims: continue
+    print(h.get("udid"), h.get("productType"), (h.get("cpuType") or {}).get("name"), "watchOS", p.get("osVersionNumber"), "developer mode", p.get("developerModeStatus"))
 P
-export WATCH=$(head -1 $W/watch.txt | cut -d' ' -f1); echo "watch: $WATCH"
+cat $W/watch.txt; export WATCH=$(head -1 $W/watch.txt | cut -d' ' -f1)
+[ -n "$WATCH" ] && echo "watch: $WATCH" || echo "NO APPLE WATCH IS SEEN BY THIS MAC (simulators do not count). W2 to W4 and W5a go on without one; W5 and W6 do not."
+# Not seen? Watch on the wrist, unlocked, near the iPhone; iPhone unlocked, by cable, trusted; Bluetooth and one Wi-Fi for all three; Xcode, Window, Devices and
+# Simulators open on the iPhone: the watch comes under it, and asks to trust the Mac. Only then has the watch its Developer Mode switch. Then W1 again
 
-# W2. The SDK's facts, a minute. Keep the output. Go on only if "floor 10.4: taken"; send it if timespec is not 8 with tv_nsec at 4
+# W2. The SDK's facts, a minute. Keep the output. Stop only if "floor 10.4" is refused, timespec is not 8 with tv_nsec at 4, or getentropy does not link
 git fetch origin vulti-wip/watch-phone; mkdir -p $W/look/watch; git show FETCH_HEAD:watch/arm64-32-mac.sh > $W/look/watch/arm64-32-mac.sh
 sh $W/look/watch/arm64-32-mac.sh $W/look/out sdk 2>&1 | tee $W/sdk.txt
 
@@ -201,10 +503,20 @@ mkdir -p $W/bin; (cd $W/src && BLOOD_CACHE_DIR=$W/cache-seed $W/seed/blood build
 git clone $VULTI $V && git -C $V checkout --detach fd40ba83ed9e228facafff53b1f6b2c90b1c0f21
 (cd $T && PATH=$W/bin:$PATH BLOOD_STD_STORE=$W/std BLOOD_CACHE_DIR=$W/cache VB_BLOOD=0.0.27 FLOOR=10.4 watch/drop-in.sh $V watchos-arm64_32)
 lipo -info $T/target/watch/device/libvulti_blood.a        # arm64_32
+# The red icon and signs, not the released app's gold: a tree from before has it not in its drop-in.sh; done twice it does no harm
+git fetch origin vulti-wip/watch-phone; git show FETCH_HEAD:watch/brand-watch.py > $W/look/brand-watch.py; python3 $W/look/brand-watch.py $V $T
+git fetch origin vulti-wip/brand-check; mkdir -p $W/look/checks; for f in brand.py brand.sh; do git show FETCH_HEAD:checks/$f > $W/look/checks/$f; done
+sh $W/look/checks/brand.sh $V/apple/Watch/Assets.xcassets/AppIcon.appiconset/icon-1024.png        # "0 faults". A fault: STOP, the icon is gold
+
+# W5a. With no watch: does it compile and link? Unsigned, for no device. (With a watch, skip it)
+(cd $V/apple && xcodebuild -project Vulti.xcodeproj -scheme VultiWatch -configuration Release -destination generic/platform=watchOS -derivedDataPath $W/dd-unsigned \
+   ARCHS=arm64_32 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build) 2>&1 | tee $W/build-unsigned.txt | tail -20
+lipo -info $W/dd-unsigned/Build/Products/Release-watchos/VultiWatch.app/VultiWatch        # arm64_32
 
 # W5. Build and sign for development: org.vulti.blood.watch, companion org.vulti.blood
+# ONLY the scheme VultiWatch: VultiPhone in the same project makes an iPhone app under org.vulti.blood, which would replace the installed one
 . $T/release/version
-(cd $V/apple && xcodebuild -project Vulti.xcodeproj -scheme VultiWatch -configuration Release -destination "platform=watchOS,id=$WATCH" -derivedDataPath $W/dd \
+(cd $V/apple && xcodebuild -project Vulti.xcodeproj -scheme VultiWatch -configuration Release -destination "platform=watchOS,id=${WATCH:?no watch: W1}" -derivedDataPath $W/dd \
    ARCHS=arm64_32 ONLY_ACTIVE_ARCH=NO DEVELOPMENT_TEAM=243DQ8379V MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=$BUILD \
    -allowProvisioningUpdates -allowProvisioningDeviceRegistration build) 2>&1 | tee $W/build.txt | tail -20
 export APP=$W/dd/Build/Products/Release-watchos/VultiWatch.app
@@ -212,19 +524,26 @@ lipo -info $APP/VultiWatch; codesign -dv $APP 2>&1 | grep -E "Identifier|Team"; 
 python3 $T/watch/words-watch-local.py $V --check $APP
 
 # W6. Onto the watch, and start it
+xcrun devicectl device info apps --device ${WATCH:?no watch: W1} --bundle-id org.vulti.blood.watch | tee $W/installed.txt        # what was there, into the RESULTS
 xcrun devicectl device install app --device $WATCH $APP
 xcrun devicectl device process launch --device $WATCH org.vulti.blood.watch
 ```
 
-If the iPhone app is built after W4, give its `ios/lab/project.sh` these, and the watch app goes inside it as in the released app:
+The iPhone app with the watch app inside, as the released one: after W5 (it registers the watch, whose profile this build needs too), in the same shell, from a
+checkout that has `scripts/test-now/iphone.sh`. `W` and `BLOOD_SRC` are said for that script alone: it uses the name `W` for its own folder.
+While no physical watch is seen, leave this out and build the iPhone app without `VULTI_WATCH`: signing the watch app inside may want a registered watch.
 
 ```sh
 export VULTI_WATCH=$V VB_WATCH_ARCHS=arm64_32 VB_WATCH_FLOOR=10.4
+W=$HOME/vulti-test-now BLOOD_SRC=$BLOOD sh scripts/test-now/iphone.sh DEVICE        # "inside" has to name Watch/VultiWatch.app
+# after the iPhone's two devicectl lines, the watch gets the app from inside the one just installed (in place of W6; PHONE_APP: the "app" line's path)
+xcrun devicectl device install app --device $WATCH $PHONE_APP/Watch/VultiWatch.app
+xcrun devicectl device process launch --device $WATCH org.vulti.blood.watch
 ```
 
 Check first:
 
-1. The watch app starts and says "Add on your iPhone", not "Set a passcode" (then the watch has none), and is still there after 10 s.
+1. The icon on the watch is the red shield, and the key on the first screen is red: nothing is gold. The watch app starts and says "Add on your iPhone", not "Set a passcode" (then the watch has none), and is still there after 10 s.
 2. iPhone app `org.vulti.blood` of the same tree, a test vault open: Add device shows "Apple Watch".
 3. Choose it: the watch asks "Help … unlock?"; yes: "Added", then "Ready"; the iPhone says "… added".
 4. Lock, Unlock, the name, both apps in front: "Unlocked with … (UWB)" or "(Bluetooth)". Seconds from the tap to the list, three times.
@@ -237,8 +556,8 @@ Check first:
 
 Known not to work, or not known:
 
-- Without the iPhone app of this tree, under `org.vulti.blood`, the watch app shows its first screen and nothing more. The iPhone app now on the owner's phone has no watch part;
-  it may be replaced under the four conditions at the top of this part.
+- Without the iPhone app of this tree, under `org.vulti.blood`, the watch app shows its first screen and nothing more. The iPhone app now on the owner's phone has no watch part.
+  It may be replaced (decision 89, under decision 82's conditions). Until it is, W6 shows checks 1 and 10 alone. W0 to W6 install nothing on the phone.
 - W3's one-line change is needed: the compiler hands `arm64` to Apple's linker for this target too. Found by reading; the targets session has it.
 - The Blood core has never been linked by Apple's linker for `arm64_32`, nor run on a watch. If W2 says that `timespec` is not two 32-bit words, stop: clocks and waits would be wrong.
 - A processor fault in the core ends the app with no message of ours.

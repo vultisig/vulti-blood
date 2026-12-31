@@ -1,6 +1,6 @@
 #!/bin/sh
 # The device keys: the one Swift file that stays (DeviceKeys.swift) as a library, and Blood over it.
-#   BLOOD_SRC=<upstream at v0.0.23> mac/ui-shell/keys/build.sh [--vulti CHECKOUT] [output folder]
+#   BLOOD_SRC=<clone of vultisig/blood that has release/pins' BLOOD_UI> mac/ui-shell/keys/build.sh [--vulti CHECKOUT] [output folder]
 # On a Mac: <folder>/libvulti_keys.a, <folder>/ui-keys-probe, and with --vulti (a checkout of vultisig/vulti at 3f6bfc16, which
 # is only read) <folder>/vulti-real-keys, the app's own unchanged Swift for the check. Elsewhere: checks, tests, and compiles
 # the Blood for macos-arm64. Installs nothing.
@@ -9,15 +9,15 @@ here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../../.." && pwd); vulti= 
 while [ $# -gt 0 ]; do
     case "$1" in --vulti) vulti=$(cd "${2:?}" && pwd); shift 2 ;; --*) echo "build: unknown option $1" >&2; exit 1 ;; *) out=$1; shift ;; esac
 done
-: "${BLOOD_SRC:?a clone of upstream at v0.0.23}"
+: "${BLOOD_SRC:?a clone of vultisig/blood}"
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-case "$(blood --version)" in "blood 0.0.23 "*) ;; *) echo "build: needs blood 0.0.23" >&2; exit 1 ;; esac
+case "$(blood --version)" in "blood 0.0.27 "*) ;; *) echo "build: needs blood 0.0.27" >&2; exit 1 ;; esac
 # The C side is written twice, in the header and in Blood: the same names in both, and in the Swift.
 names() { grep -oE 'vulti_keys_[a-z]+' "$1" | sort -u; }
 [ "$(names "$here/vulti_keys.h")" = "$(names "$here/DeviceKeys.swift" | grep -v 'vulti_keys_h')" ] || { echo "build: the header and the Swift differ" >&2; exit 1; }
 [ "$(names "$here/vulti_keys.h")" = "$(names "$root/blood/ui_keys/live.blood")" ] || { echo "build: the header and the Blood differ" >&2; exit 1; }
 mkdir -p "$out"; out=$(cd "$out" && pwd); src=$(mktemp -d "$out/src.XXXXXX"); trap 'rm -rf "$src"' EXIT
-git -C "$BLOOD_SRC" archive v0.0.23 pkg/objc | tar -xf - -C "$src"
+git -C "$BLOOD_SRC" archive "$(sed -n 's/^BLOOD_UI=//p' "$root/release/pins")" pkg/objc | tar -xf - -C "$src"
 cp -R "$root/blood/ui_shell" "$root/blood/ui_keys" "$src/"
 echo 'Workspace { members: ["pkg/objc", "ui_shell", "ui_keys"] }' > "$src/workspace.blood"
 # On a Mac the tests link the library too, so it comes first.

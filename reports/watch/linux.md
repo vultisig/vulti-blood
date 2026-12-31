@@ -45,6 +45,10 @@ Microseconds, one cloud machine with nothing else running, own back end, the med
 **Over 1.00, three rows:**
 
 - **The share's id, epoch and vault key: 21 µs, the app asks at each reading of the keychain.** The library makes the short form of the vault's key and reads that again, which costs a square root. `long-point.patch` writes the long form from the coordinates it has: **1.8 µs, 1.4 of the Rust's**. It also leaves out the stack's wipe after this one call, which handles a public key only, as the calls for the id and the epoch do. Cases of cosign and key, two seeds, own back end: 335,066, 0 wrong. **It touches `mac/blood-ffi`: for that library's session.**
+  **Since 30 December** the watch's copy of the wrapper keeps the three after the first reading (`watch/kept-facts.py`, from the Wear OS session's
+  finding; all are public and fixed once a share is made): 0.06 µs against the Rust's 0.93 and 1.38 without it, medians of seven runs by turns. The first reading
+  costs what it did; `fromBytes` is 7.93 against 7.84, within the runs' spread. The engine over it: 20 rounds, 860 checks, 0 wrong; with one epoch kept for
+  all shares, every round fails. One difference: a share lost to a trap still tells a fact read before, as the released app's does. Not run on a Mac or a watch.
 - `newPqIdentitySeed`, once in a watch's life: 0.8 µs more, less than the wipe of 96 KiB of stack after it.
 - The two constants: 0.07 µs.
 

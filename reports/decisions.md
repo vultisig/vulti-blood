@@ -1024,3 +1024,32 @@ This replaces the coordinator's reading in decision 87: no session mends the rel
 pushed to vultisig/vulti. Faults are mended in the Blood apps as they are found, without a word each time. What
 the port held back to keep in step with the released app may land. The limits on cryptography, stored data, test
 vaults and publication stand as before.
+
+## 89. The vaults in the installed test build are trial vaults (2026-12-31)
+
+Asked whether the vaults in the build installed on the owner's Mac, iPhone and Pixel (`org.vulti.blood`, 26.45,
+build 4420) are test vaults that may be replaced or lost, the owner: "yes they are trial vaults".
+
+So `org.vulti.blood` may be installed over or removed on those devices and the watch, under decision 82's
+conditions: test vaults only, a version above the one replaced, what was installed written into the agent's
+RESULTS first, nothing uploaded, notarized or published. The released app (`org.vulti.app`) is not touched.
+
+## 90. Red logo everywhere, screenshots allowed, and Vulti Blood offered for setting up codes (2026-12-31)
+
+The owner, testing 26.46 (4422) on the Mac:
+
+- "red logo for vulti-blood everywhere, stop doingthis to me, the extension was wrong!!!! Fix all!!!" Every icon
+  and logo of a Vulti Blood build is the red shield (source: `mac/ui-shell/AppIcon.icon`); `checks/brand.sh` holds
+  it in the gate. A second vault keeps the colour a person picks for it (the coordinator's ruling; the owner may
+  overrule).
+- "dude stop making vulti-blood no-screenshot!!! I can't show you what I'm looking at!!!" Builds named Vulti Blood
+  may be captured (`release/names.py`, CAPTURE=allowed). A build made with REPLACES_RELEASED=yes stays as it was
+  until the owner says.
+- With a picture of System Settings, where "Set Up Codes In" offered Passwords and Vulti only: "can't see it in
+  2fa". The coordinator reads it so, and the owner may correct it: Vulti Blood is to be offered there, so it
+  claims the links for setting up codes. This replaces point (c) of decision 42 and its repetition in 73 ("does
+  not claim the otpauth scheme on the owner's Mac"). It does not take the choice away from the app that has it by
+  any act of ours; the build script records which app had it before and prints how to choose again.
+- Guides for steps outside the app: "use "simple" screenshots or images or gifs to explain", "minimal text", "I
+  don't want to blow out the binary": one to three small pictures a guide, one short line each, 300 KB of
+  pictures a platform at most.

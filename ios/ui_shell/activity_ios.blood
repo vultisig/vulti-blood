@@ -95,10 +95,14 @@ fn activity_finish(h: u64, sent: bool, failed: bool) {
     }
 }
 
+/// Since 0.0.27 a function gives out a layer over the system's calls only if it was handed those.
+fn activity_with_block(mut state: Activity, what: Item, at: Spot, h: u64) -> bool needs { ActivityKit, PhotoKit, Kit, objc.Runtime, ui_shell.cf.Sys, objc.BlockSys } {
+    provide { objc.DarwinBlockRuntime } { activity_start(mut state, what, at, h) }
+}
 pub fn activity_open(move what: Item, at: Spot) -> u64 needs { std.Unsafe, std.os.Libc } {
     let h = std.hot.box_new_shared<Activity>(Activity {})
     let ok = std.hot.with_box_mut<Activity, bool>(h, |mut state: Activity| -> bool {
-        provide { ActivityKit, PhotoKit, Kit, objc.Runtime, ui_shell.cf.Sys, objc.BlockSys, objc.DarwinBlockRuntime } { activity_start(mut state, what, at, h) }
+        provide { ActivityKit, PhotoKit, Kit, objc.Runtime, ui_shell.cf.Sys, objc.BlockSys } { activity_with_block(mut state, what, at, h) }
     })
     what.wipe()
     if !ok { activity_end(h); return 0 }

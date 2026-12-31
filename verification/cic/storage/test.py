@@ -23,7 +23,7 @@ def select(file,*prefixes):
 def write(file,body):
     (out/'app'/(file+'.blood')).write_text('namespace app.'+file+'\n'+body)
 write('device',select('device','pub fn again('))
-write('places',select('places','pub const AMONG:', 'pub const AFTER:', 'pub const UNREAD_SAID:?')+'pub fn even() {}\n')
+write('places',select('places','pub const AMONG:', 'pub const AFTER:', 'pub const UNREAD_SAID:?', 'pub const HAD:?', 'pub fn mark_had(?')+'pub fn even() {}\n')
 write('beside',select('beside','pub const LOG:')+'''pub fn clear() {}
 pub fn is_main(s: app.stored.Stored) -> bool { true }
 ''')

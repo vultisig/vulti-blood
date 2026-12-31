@@ -259,28 +259,30 @@ fn clear_temporary(startup: bool = false) needs { PhoneSheets, std.sys.Fs, std.o
 }
 
 fn start_phone(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, resume: Option<app.places.Mount> = .None) -> u64 needs { std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
-    provide { objc.Runtime, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } {
-        let h = opened(begun, previous, wake, resume)
-        if h != 0 {
-            let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
-            std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
-                provide { std.sys.Threads.Live, ui_shell.jobs.AppleDecoder } {
-                    app.phone_media.install(mut k.media, k.bell, mut k.threads)
-                    if !k.scripted {
-                        let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")
-                        app.with_iroh(mut o, k.identity, app.host.stored(k.folder, .Flag { key: app.system.IROH_OFF }).yes())
-                        provide { AskApple } {
-                            match move (try open_road(move o)) {
-                                .Ok(w) => k.way.push_linear(move w),
-                                .Err(_) => std.sys.Stdio.eprintln("Pairing network unavailable"),
-                            }
+    provide { objc.Runtime, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } { started(begun, previous, wake, resume) }
+}
+/// Since 0.0.27 a function gives out a layer over the system's calls only if it was handed those.
+fn started(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, resume: Option<app.places.Mount>) -> u64 needs { objc.Runtime, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+    let h = opened(begun, previous, wake, resume)
+    if h != 0 {
+        let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
+        std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
+            provide { std.sys.Threads.Live, ui_shell.jobs.AppleDecoder } {
+                app.phone_media.install(mut k.media, k.bell, mut k.threads)
+                if !k.scripted {
+                    let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")
+                    app.with_iroh(mut o, k.identity, app.host.stored(k.folder, .Flag { key: app.system.IROH_OFF }).yes())
+                    provide { AskApple } {
+                        match move (try open_road(move o)) {
+                            .Ok(w) => k.way.push_linear(move w),
+                            .Err(_) => std.sys.Stdio.eprintln("Pairing network unavailable"),
                         }
                     }
                 }
-            })
-        }
-        h
+            }
+        })
     }
+    h
 }
 /// Each export is these three lines, so that a test can have what is below.
 fn opened(begun: [u8], previous: u64 = 0, wake: Option<ui_shell.bell.Bell> = .None, resume: Option<app.places.Mount> = .None) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Fs, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
