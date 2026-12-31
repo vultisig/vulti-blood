@@ -1,21 +1,31 @@
-diff --git a/android/ui_shell/entry.blood b/android/ui_shell/entry.blood
-index b4cd3707e..88a5f54b2 100644
---- a/android/ui_shell/entry.blood
-+++ b/android/ui_shell/entry.blood
-@@ -160,7 +160,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
-         let held: app.net_identity.Held = provide { app.phone.Network } { app.net_identity.begin(app.phone.network(), folder) }
-         let called = app.phone.called()
-         let changes = app.phone.Changes.empty()
--        provide { std.Unsafe, std.sys.Threads.Live, libtailcat.Trust.System } { if move app.phone.open_road(folder, called, held, mut changes) is .Some(w) { way.push_linear(move w) } }
-+        provide { std.Unsafe, std.sys.Threads.Live, libtailcat.Trust.Wide } { if move app.phone.open_road(folder, called, held, mut changes) is .Some(w) { way.push_linear(move w) } }
-         if way.is_empty() { changes.finish() }
-         let kept = match std.hot.try_box_new_shared<Kept>(Kept {
-             folder: folder.clone()
+diff --git a/android/ui_shell/phone.blood b/android/ui_shell/phone.blood
+index f3b835637..63799f2de 100644
+--- a/android/ui_shell/phone.blood
++++ b/android/ui_shell/phone.blood
+@@ -12,7 +12,7 @@ shareable extern service Java {
+ 
+ /// A relay's certificates are judged as on the other systems but Apple's; and this phone tells its addresses of IPv6 too, which nobody else finds out here.
+ /// No state, and called on threads of its own.
+-pub layer Trust: libtailcat.Trust needs { Java } {
++pub layer Trust: libtailcat.Trust needs { Java, std.os.Libc } {
+     fn who() -> libtailcat.Who { .System }
+     fn trusts(_chain: Vec<Vec<u8>>, _host: str) -> bool { false }
+     fn ends() -> Vec<u8> {
+@@ -20,6 +20,9 @@ pub layer Trust: libtailcat.Trust needs { Java } {
+         let n = Java.ends(mut b)
+         libtailcat.listed_ends(b[..std.num.min(n, b.len())])
+     }
++    /// Room for what comes in a burst, as much as Go asks for, and many datagrams in one call.
++    fn widen(fd: std.os.Fd) { libtailcat.widened(fd) }
++    fn bundle(fd: std.os.Fd, size: i32) -> bool { libtailcat.bundled(fd, size) }
+ }
+ 
+ // Phone.java has the same numbers.
 diff --git a/blood/ui_app/main.blood b/blood/ui_app/main.blood
-index 8af084f25..97297bfa2 100644
+index 6283683fb..441b8d2cc 100644
 --- a/blood/ui_app/main.blood
 +++ b/blood/ui_app/main.blood
-@@ -328,7 +328,7 @@ fn driven(a: [str]) -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.s
+@@ -337,7 +337,7 @@ fn driven(a: [str]) -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.s
          let called = std.sys.Env.var("VULTI_NAME") ?? "This device"
          // By the network only when asked: the walks have the folder. VULTI_NET: letters as in checks/net/road, or "lt" for all there is.
          let ways = std.sys.Env.var("VULTI_NET")
@@ -25,7 +35,7 @@ index 8af084f25..97297bfa2 100644
              let held = if ways.is_some() { app.net_identity.read(store) } else { app.net_identity.Held {} }
              defer held.wipe()
 diff --git a/ios/ui_shell/entry.blood b/ios/ui_shell/entry.blood
-index eadb9e044..cd4b7bf8b 100644
+index fb0b8ca0d..75eaa02e4 100644
 --- a/ios/ui_shell/entry.blood
 +++ b/ios/ui_shell/entry.blood
 @@ -34,11 +34,13 @@ struct Kept {
@@ -43,3 +53,22 @@ index eadb9e044..cd4b7bf8b 100644
  }
  
  layer Told(told: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>): app.notices.Notices {
+diff --git a/ios/ui_shell/workspace.sh b/ios/ui_shell/workspace.sh
+index 95152abc9..51ba7965e 100755
+--- a/ios/ui_shell/workspace.sh
++++ b/ios/ui_shell/workspace.sh
+@@ -152,11 +152,11 @@ from pathlib import Path
+ f = Path(sys.argv[1]); t = f.read_text(); old = "    fn who() -> Who { .System }\n"
+ if t.count(old) != 1: sys.exit("workspace: libtailcat's Trust.System is not as it was")
+ f.write_text(t.replace(old, "    fn who() -> Who { .Nobody }\n"))
+-# `Trust.Here` is the same with the addresses told: a Mac's.
++# `Trust.Here` is the same with the addresses told, a Mac's, and `Trust.Wide` with room at the sockets.
+ f = f.with_name("interfaces.blood"); t = f.read_text()
+-if t.count(old) != 1: sys.exit("workspace: libtailcat's Trust.Here is not as it was")
++if t.count(old) != 2: sys.exit("workspace: libtailcat's Trust.Here and Trust.Wide are not as they were")
+ f.write_text(t.replace(old, "    fn who() -> Who { .Nobody }\n"))
+-for one in ("Trust.System", "Trust.Here"):
++for one in ("Trust.System", "Trust.Here", "Trust.Wide"):
+     if one in Path(sys.argv[2]).read_text(): sys.exit(f"workspace: the iPhone's entry goes by {one} and not by Apple")
+ PYJUDGE
+ if [ "${VB_ENCLAVE:-0}" = 1 ]; then
