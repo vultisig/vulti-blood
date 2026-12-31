@@ -554,3 +554,20 @@ test "what the app's folder lies on goes away and comes back: nothing is said no
         assert app.device.stands("$root/homes/1") && !app.device.stands("$top/none/app/homes/1") && app.device.stands("$top/new") && !app.device.stands("$top/none/new")
     }) }
 }
+
+test "a start says again only some minutes after the first that could not read it" {
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d) } {
+        provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } { let start = false; assert app.stored.main_unread(mut start) == .Once }
+        // Its time is not known.
+        assert app.stored.unread_since(T0)
+        std.sync.Shared.with_mutex<app.device.Files, ()>(d, |mut f: app.device.Files| f.written("main/unread", T0))
+        assert !app.stored.unread_since(T0) && !app.stored.unread_since(T0 + 119) && app.stored.unread_since(T0 + 120)
+        // The clock was set back a little, and by a day.
+        assert !app.stored.unread_since(T0 - 100) && app.stored.unread_since(T0 - 86400)
+        // The next start that cannot read it leaves the first one's note.
+        provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } { let next = false; assert app.stored.main_unread(mut next) == .Again }
+        assert app.device.Disk.changed("main/unread") == T0
+    }
+}

@@ -358,6 +358,8 @@ pub struct App {
     /// Why, where it is the main vault's file; and whether this run of the app has noted it.
     main_unread: app.stored.Unread = .No
     main_noted: bool = false
+    /// The first start that could not read it is some minutes ago (`app.stored.unread_since`).
+    main_apart: bool = false
     has_main: bool = false
     incoming: IncomingBackup = IncomingBackup {}
     wants_third: bool = false

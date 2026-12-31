@@ -333,7 +333,7 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .Kept { turn, edit, yes, shared } => { kept_locked(mut s, turn, edit, yes, shared); if yes { app.sharing.work(mut s, .Unsynced)? } }
         .Sharing { answer } => app.sharing.land(mut s, move answer)?,
         .System { answer } => app.system.land(mut s, move answer)?,
-        .OwnKeys { make, found, known, software, stop } => s.keys_found(make, found, known, software, stop),
+        .OwnKeys { make, found, known, software, stop } => { s.main_apart = s.main_unread == .Again && app.stored.unread_since(s.now); s.keys_found(make, found, known, software, stop) }
     }
 }
 

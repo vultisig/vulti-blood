@@ -82,7 +82,7 @@ pub fn compare(own: [u8], pinned: [u8]) -> Known {
 fn App.keys_found(mut s: App, make: bool, found: app.device.Loaded, known: Known, software: bool, stop: Stopped) {
     // The vault's file cannot be read again: the same page, with the same way out. Not over a keychain that does not answer yet, which is asked again.
     // Nor where this device has another vault: the page would shut that one off, and its way out would set both aside. The home says it, and leads to the other.
-    let again = stop == .No && !make && s.main_unread == .Again && s.vaults.other == 0 && !s.route.other && !(found is .Unavailable { .. })
+    let again = stop == .No && !make && s.main_unread == .Again && s.main_apart && s.vaults.other == 0 && !s.route.other && !(found is .Unavailable { .. })
     if again { s.own.stop = .Unread; s.own.trouble = ""; s.own.lost = false; s.error = ""; s.sheet = .None; s.version_up(); return }
     if stop != .No { s.own.stop = stop.clone(); s.own.trouble = ""; s.own.lost = false; s.sheet = .None; s.version_up(); return }
     let anew = s.own.stop != .No
