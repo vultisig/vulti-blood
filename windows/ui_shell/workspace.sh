@@ -48,15 +48,8 @@ sed -i 's/std\.os\.save_atomic(/app.win.save_atomic(/g; s/std\.os\.rmdir(/app.wi
 sed -i '/^pub fn write_in(/s/needs { std\.os\.Libc }/needs { std.sys.Fs, std.os.Libc }/' "$to/app/core/filer.blood"
 if grep -nE 'std\.os\.(save_atomic|rmdir|fchmod)\(' "$to"/app/core/*.blood | grep -v '//' >&2; then echo "a call that Windows has not is left" >&2; exit 1; fi
 cp "$here"/shell/*.blood "$to/shell/ui_shell/"
-# Not here: the shared test of the bell, which asks a pipe by poll (ours is an event of the kernel's), and the root of Apple's probe, which is no program of Windows'.
+# Not here: the shared test of the bell, which asks a pipe by poll (ours is an event of the kernel's).
 rm "$to/shell/ui_shell/bell_tests.blood"
-python3 - "$to/shell/ui_shell" <<'P'
-import re, sys
-for f, what in [("main.blood", r"(?ms)^pub fn main\(\).*?^}\n"), ("package.blood", r"(?m)^    entry: \"ui_shell\.main\"\n")]:
-    p = f"{sys.argv[1]}/{f}"; t = open(p).read(); t, n = re.subn(what, "", t)
-    if n != 1: sys.exit(f"{f}: the root of Apple's probe is not there as it was")
-    open(p, "w").write(t)
-P
 # Only Windows supplies indexed PDF rendering for the desktop inline preview.
 patch -s -F0 -d "$to" -p1 < "$here/patches/pdf.patch"
 # A camera is a number here (camera_win.blood); the Mac's is made of handles whose parts no other file may make.
