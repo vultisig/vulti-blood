@@ -88,6 +88,8 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, web: std.sync.Sh
             // The rows of the first run: the browsers that are here; the rest asks nothing on Linux.
             .Permits => .Text { text: "browsers" }
             .Joins => can_join(desk)
+            // The toolkit does not tell yet whether an X11 or a Wayland window is minimised.
+            .Hidden => .No
             .CameraShot { camera } => shot(desk, camera.number())
             .CameraPreview { camera } => preview(desk, camera.number())
             .CameraSees { camera, on } => sees(desk, camera.number(), on)
