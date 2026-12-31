@@ -18,10 +18,30 @@ pub shareable extern service Interfaces {
 }
 
 /// `Trust.System`, and on Apple's systems the addresses told in full.
-pub layer Trust.Here: Trust needs { Interfaces } {
+pub layer Trust.Here: Trust needs { Interfaces, std.os.Libc } {
     fn who() -> Who { .System }
     fn trusts(_chain: Vec<Vec<u8>>, _host: str) -> bool { false }
     fn ends() -> Vec<u8> { interfaces() }
+    fn widen(fd: std.os.Fd) { widened(fd) }
+}
+
+/// `Trust.System` for a program elsewhere: nothing but the sockets' room.
+pub layer Trust.Wide: Trust needs { std.os.Libc } {
+    fn who() -> Who { .System }
+    fn trusts(_chain: Vec<Vec<u8>>, _host: str) -> bool { false }
+    fn widen(fd: std.os.Fd) { widened(fd) }
+}
+
+/// As much as Go asks for (magicsock's `socketBufferSize`): by force where the program may, as it does, else as far as the system lets it. No refusal is a fault.
+pub fn widened(fd: std.os.Fd) needs { std.os.Libc } {
+    let room: i32 = 7 << 20
+    // SO_SNDBUFFORCE and SO_RCVBUFFORCE.
+    let forced: [i32; 2] = [32, 33]
+    let plain: [i32; 2] = [std.os.SO_SNDBUF, std.os.SO_RCVBUF]
+    for i in 0..2u64 {
+        let _ = try std.os.set_option(fd, std.os.SOL_SOCKET, plain[i], room)
+        if std.os.target() is .Linux { let _ = try std.os.set_option(fd, std.os.SOL_SOCKET, forced[i], room) }
+    }
 }
 
 /// For `Trust.ends`.

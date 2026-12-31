@@ -176,6 +176,7 @@ layer Held(common: u64): Kept needs { std.sys.Clock, std.sys.Net, std.sys.Fs, Tr
         for p in by_std() { places.push(p.clone()) }
         chosen(places)
     }
+    fn widen(fd: std.os.Fd) { Trust.widen(fd) }
     fn relay_only() -> bool {
         let .Some(all) = shared_of(common, false) else { return false }
         let r = all.with_mutex({ mut c => c.options.relay_only })
@@ -208,6 +209,8 @@ pub shareable service Trust default Trust.System {
     /// This machine's addresses for the other device to try, 16 bytes each. On Apple's systems: `interfaces()`, whose needs only the program's root can meet.
     /// Without a word the other device is told those of IPv4, on Linux those of IPv6 too, and by IPv6 the one that the relay sees.
     fn ends() -> Vec<u8> { [] }
+    /// The same root's for a socket's room: `widened(fd)`. Without it the system's own size counts, about 90 packets on Linux, and what comes in a burst beyond is lost.
+    fn widen(_fd: std.os.Fd) {}
 }
 
 pub layer Trust.System: Trust {

@@ -42,6 +42,8 @@ pub service Kept {
     /// This machine's addresses that the other device hears, 16 bytes each (`chosen`). None if nobody tells: then std is asked, which has IPv4 alone, and
     /// the relay tells the one of IPv6 that it sees, by STUN.
     fn ends() -> Vec<u8>
+    /// Asks the system for room for what comes to this socket and leaves it (`widened`).
+    fn widen(fd: std.os.Fd)
 }
 
 /// Reading them takes 0.1 s on a Mac. Go does not on a Mac, where it asks the system at each connection, and keeps them for good
@@ -617,6 +619,7 @@ fn open_air(mut poller: std.sys.Poller, six: bool) -> Option<std.os.Fd> needs { 
     let fd = std.sys.bind_udp(if six { std.sys.SocketAddr.unspecified_v6(0) } else { std.sys.SocketAddr.unspecified(0) }) catch { _ => return .None }
     let ok = try {
         std.sys.Net.set_nonblocking(fd, true)?
+        Kept.widen(fd)
         std.sys.Poll.register_fd(mut poller, fd.borrow(), std.sys.Token { raw: if six { 5 } else { 3 } }, std.sys.Interest.of(.Readable))?
         true
     } catch { _ => false }

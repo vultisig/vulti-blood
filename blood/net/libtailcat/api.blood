@@ -608,11 +608,11 @@ pub fn work(h: u64) {
     let .Some(v) = std.hot.try_box_into_inner<Handle>(h) else { return }
     match move v {
         .Peer { p, .. } => {
-            provide { std.Unsafe, AddressesC } { provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.Dns.Live, std.sys.TlsRoots.Live, std.sys.SystemEnv, std.sys.SystemFs, JudgeC, InC.Judge, KeptC, InC.Kept } { serve(p) } }
+            provide { std.Unsafe, AddressesC } { provide { std.os.Libc, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.Dns.Live, std.sys.TlsRoots.Live, std.sys.SystemEnv, std.sys.SystemFs, JudgeC, InC.Judge, KeptC, InC.Kept } { serve(p) } }
             drop_peer(move p)
         },
         .Errand { b, i } => {
-            provide { std.Unsafe, AddressesC } { provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.Dns.Live, std.sys.TlsRoots.Live, std.sys.SystemEnv, std.sys.SystemFs, JudgeC, InC.Judge, KeptC, InC.Kept } { run_errand(b, i) } }
+            provide { std.Unsafe, AddressesC } { provide { std.os.Libc, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.Dns.Live, std.sys.TlsRoots.Live, std.sys.SystemEnv, std.sys.SystemFs, JudgeC, InC.Judge, KeptC, InC.Kept } { run_errand(b, i) } }
             drop_board(move b)
         },
         other => end(move other),
