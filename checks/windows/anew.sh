@@ -29,13 +29,15 @@ v=$t/half; cp -r "$o" "$v"; mkdir "$v/before"; mv "$v/slots" "$v/before/"; walk 
 # up NAME: a copy whose page is up at its next start.
 up() { v=$t/$1; cp -r "$o" "$v"; files > "$v.was"; sums > "$v.sums"; is "another program has the file" holds "$(hold "$v/main/vault.bin"; echo $h > "$t/pid")"; h=$(cat "$t/pid"); }
 first() { walk one "$LOOK"; is "the first start says that it cannot be read, and offers nothing else" "yes no" "$(says one "$W") $(says one "$WAY")"; [ -e "$v/main/unread" ] && touch -d '5 minutes ago' "$v/main/unread"; }
-stays() { is "nothing has moved, and no folder was left" "same -" "$(files | cmp -s - "$v.was" && echo same || files | comm -3 - "$v.was" | head -c 300) $(aside)-"; is "every byte is what it was" same "$(sums | cmp -s - "$v.sums" && echo same)"; }
+stays() { is "nothing has moved, and no folder was left" "same -" "$(files | cmp -s - "$v.was" && echo same || files | comm -3 - "$v.was" | head -c 300) $(aside)-"; }
+# Once nobody holds a file: before, it cannot be read here either.
+whole() { is "every byte is what it was" same "$(sums | cmp -s - "$v.sums" && echo same || echo "$(sums | comm -3 - "$v.sums" | wc -l) differ")"; }
 c="held on: "; up one; first; walk two "$LOOK"; is "the second start has the page with the way out" "yes yes" "$(says two "$W") $(says two "$WAY")"
 walk three "sleep\t2\n$START"; is "it says that not all could be moved" yes "$(says three "$NOT")"; stays
-walk four "$LOOK"; is "a new start offers no new vault" "yes no" "$(says four "$WAY") $(says four 'Add vault')"; free; sleep 1
+walk four "$LOOK"; is "a new start offers no new vault" "yes no" "$(says four "$WAY") $(says four 'Add vault')"; free; sleep 1; whole
 walk five "$LOOK"; is "once it is free the home is there again" "no yes no" "$(says five "$WAY") $(says five Unlock) $(says five 'Add vault')"; walk open "$OPEN"; is "and the old vault opens with its picture" yes "$(opens open)"
 c="let go in time: "; up two; first; walk three "sleep\t2\nstate\nhold\t4\n$START" & w=$!; held; free; wait $w
 is "all goes, and a new vault is offered" "no no yes" "$(says three "$NOT") $(says three "$WAY") $(says three 'Add vault')"; is "all of it is in one folder" "1 0" "$(aside | wc -w | tr -d ' ') $(files | grep -vc '^./before-')"; is "every byte is what it was" same "$(sums | comm -13 - "$v.sums" | wc -l | grep -qx 0 && echo same)"
 c="a slot held instead: "; up three; first; s=$(ls -d "$v"/slots/* | head -1); walk three "sleep\t2\nstate\nhold\t6\n$START" & w=$!; held; free; is "another program has a slot" holds "$(hold "$s"; echo $h > "$t/pid")"; h=$(cat "$t/pid"); wait $w
-is "it says that not all could be moved" yes "$(says three "$NOT")"; stays; free; sleep 1; walk open "$OPEN"; is "and once it is free the old vault opens with its picture" yes "$(opens open)"
+is "it says that not all could be moved" yes "$(says three "$NOT")"; stays; free; sleep 1; whole; walk open "$OPEN"; is "and once it is free the old vault opens with its picture" yes "$(opens open)"
 good=$(grep -c '^ok ' "$t/lines") bad=$(grep -c '^FAIL' "$t/lines"); echo "$good good, $bad bad"; [ "$bad" = 0 ]
