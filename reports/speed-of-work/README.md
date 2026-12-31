@@ -187,6 +187,79 @@ Against the bar "green from a clean checkout, under 30 minutes and 8 GB on 4 cor
 - Slowest left in the plain run: `picture_key` vectors 333 s, differential 244 s, `sjson` fuzz 205 s,
   `picture_key` seam 155 s, `picture_gallery` vectors 100 s, `merge` properties 99 s.
 
+### The gate's compile-only parts, the core in the gate, and the harnesses outside the root (31 Dec, branch `vulti-wip/speed-of-work`)
+
+Not on main yet; through session A's batch. 4 cores; the gate's parts on 0.0.23, the core on 0.0.22.
+
+**Verdicts kept for the parts that only compile** (`blood/ui_app/kept.sh`). `--emit ir` and `check` take nothing from a
+`BLOOD_DB` (by design, 0.0.23 to 0.0.27), so the Mac's part, Windows, Android and the iPhone were compiled at every push.
+A green verdict is kept under a key of every input by content; a kept one says "NOT compiled now: as compiled at <time>";
+`VB_DB=off` and the slow gate neither read nor write it.
+
+| | compiled | kept |
+|---|---|---|
+| `others.sh` (Windows to IR, Android and iPhone checks) | 306 s | 38 s (three workspaces assembled and hashed) |
+| the Mac's part to IR | 73 s | 4 s |
+| type checks added: the Mac's (app, shell/ui_shell, shell/ui_keys, apple_glass) | 71 s | 0 |
+| Windows' (app, without its tests) | 26 s | 0 |
+| Android's widened (app, shell/ui_shell, shell/ui_keys) | 34 s | 0 |
+
+- Planted in `blood/ui_app`, kept and with `VB_DB=off` the same each time: a type error red; a file deleted red; a
+  comment added: compiled again, green; unchanged again: kept. The Windows toolkit pin changed was red both ways before
+  `kept.sh` was reached, so it shows nothing. Not tried: a changed std store, a changed compiler.
+- **A build to IR compiles only what the program reaches**: an uncalled `fn planted_fault() -> u64 { "no" }` went through
+  the Windows and the Mac IR builds. And **`blood check app` passes over the packages beside the app**: the same plant in
+  `shell/ui_shell`, `shell/ui_keys`, `apple_glass` gave "ok: check" in all four workspaces, and was refused with the
+  package named. Android's and the iPhone's own files sit in `shell/ui_shell`.
+- Red as the sources stood (merge of main `59902302`), so not widened and nothing changed: Windows' `shell/ui_shell`
+  on 0.0.23, 2 definitions (`bell_tests.blood:43` `take_signal`; `ui_shell.main` needs `ui_shell.bell.Events`, no default
+  layer); the iPhone's on 0.0.25, 8 (`cannot provide std.Unsafe` at `exchange.blood:72`, `iphone.blood:45`, `:60`,
+  `jobs.blood:284`, `lock_on.blood:84`-`86`; `needs ui_shell.cf.Sys` at `jobs.blood:303`). The shell session mends the
+  iPhone's; the gate's line names both as not checked.
+- `@target` is refused on an ordinary function; a `@c_fn` marked macos, windows or linux with a type error in its
+  body is refused by `blood check` on Linux. All 46 marks in the tree are macos: 16 extern services with 93 foreign
+  declarations, 30 functions. Whether a marked foreign declaration matches Apple's signature nothing here can see.
+
+**The core in the gate.** `push.sh` runs `scripts/check.sh --changed origin/main` (only the root packages the push
+can reach; `scripts/changed.py` makes the map from the tree and names what is tested elsewhere), `slow.sh` runs
+`scripts/check.sh --slow`. Tried under the gate's environment: `blood/totp` touched: 2 packages, green, about 6 minutes
+from an empty target; totp's period 30 to 31: FAILED, exit 1; nothing changed: none run; the 0.0.23 compiler: stops.
+With an empty cargo home and no clone of Vulti: green, 318 s (the script makes a mirror for cargo, for its own process).
+The two reference tests that passed without a clone having checked nothing now fail unless `VB_ALLOW_SKIP=1`.
+Not run here: `push.sh` and `slow.sh` whole with these lines.
+
+**The 24 harnesses outside the root workspace** (`scripts/check-others.sh`; `harness-ct` is not a test harness).
+Each: `build-blood.sh`, then `cargo test --release --locked --no-fail-fast`; one target folder, 1.2 GB. One after
+another: 137 minutes, 285 passed, 0 failed, 8 ignored. The Blood cache was warm (libraries in seconds); for some
+minutes other checks of mine ran beside p384 to pqid and seal3 to emergency.
+
+| harness | library s | tests wall s | tests CPU s | passed | failed | ignored |
+|---|---|---|---|---|---|---|
+| shares | 5 | 1519 | 3951 | 33 | 0 | 0 |
+| unlock | 4 | 997 | 2377 | 12 | 0 | 0 |
+| cosign | 5 | 940 | 1727 | 5 | 0 | 0 |
+| sync | 11 | 480 | 1829 | 13 | 0 | 1 |
+| p384 | 6 | 462 | 922 | 16 | 0 | 0 |
+| actlog | 4 | 414 | 1515 | 16 | 0 | 0 |
+| frost | 5 | 349 | 774 | 12 | 0 | 0 |
+| vault3 | 5 | 336 | 720 | 6 | 0 | 0 |
+| mldsa | 4 | 329 | 615 | 13 | 0 | 3 |
+| vault | 7 | 314 | 1098 | 16 | 0 | 1 |
+| pairing | 7 | 304 | 1162 | 10 | 0 | 0 |
+| sshroot | 2 | 235 | 879 | 11 | 0 | 0 |
+| quick | 12 | 214 | 799 | 13 | 0 | 2 |
+| seal3 | 4 | 210 | 579 | 9 | 0 | 0 |
+| seal | 4 | 199 | 462 | 16 | 0 | 0 |
+| emergency | 4 | 188 | 706 | 9 | 0 | 0 |
+| p256 | 7 | 172 | 341 | 17 | 0 | 0 |
+| pqid | 5 | 134 | 338 | 8 | 0 | 0 |
+| passkey | 9 | 88 | 246 | 10 | 0 | 0 |
+| keys | 14 | 68 | 133 | 22 | 0 | 0 |
+| siterules | 1 | 45 | 84 | 4 | 0 | 0 |
+| mlkem | 0 | 31 | 80 | 8 | 0 | 1 |
+| xchacha | 0 | 30 | 83 | 6 | 0 | 0 |
+| nonce-residue | 0 | 11 | 23 | 0 | 0 | 0 |
+
 ## Not measured yet (this file grows)
 
 the whole gate on its own compiler (0.0.23, running), the lists of broken copies, `cargo test` from a clean checkout, the core's differential and
