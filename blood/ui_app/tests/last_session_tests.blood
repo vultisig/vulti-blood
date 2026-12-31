@@ -3,7 +3,7 @@ namespace app.last_session_tests
 
 const T0: u64 = 1766700000
 /// What the main vault's sessions write beside the slots: here by name, so that one the app forgets is missed.
-const AMONG: [str; 4] = ["main/main.log", "main/roster.json", "main/activity.bin", "main/done.json"]
+const AMONG: [str; 5] = ["main/main.log", "main/roster.json", "main/activity.bin", "main/done.json", "main/help-done.json"]
 const AFTER: [str; 7] = ["ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "passkeys.json"]
 
 fn says(all: [str], f: str, after: u64, before: u64) -> bool {
@@ -41,6 +41,8 @@ test "a session of the vault and one of its decoy leave the files beside the slo
         let made = a.commit(T0)?
         a.end()
         app.lockbox.ensure()
+        // A help sheet that was read.
+        assert app.places.put("main/help-done.json", std.bytes.of_str(r#"{"t":"help_done","topics":["vault"]}"#))
         // A login, a save that waited for the vault, and what Get finds.
         let _ = app.inbox.add(app.core_tests.login("oak.example", "ada", "Test-1!waits", "", T0 + 1)?, app.device.Keys.public(), T0 + 1)?
         forget(said)
