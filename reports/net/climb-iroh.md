@@ -50,3 +50,21 @@ An address names one relay, the device's home when it was told. If both had anot
 
 108 of 108. Over a restart most of the time is the app's own start and opening. The library alone: 24 of 24 at a wrong relay, ours and the released, 0.72 s at worst.
 Not covered: a relay outside the map, or a device whose map is another; the web page's node, which has its own code; phones.
+
+## The network is back, and another address
+
+Two whole apps, iroh alone, its relay 50 ms away each way, every connection cut for 30 s (`checks/net/two/faults.py` of vulti-wip/two-machines); milliseconds from the moment the way was there again:
+
+| | before (reports/net/faults.md, and one round of 4440) | now, 20 rounds |
+|---|---|---|
+| a login saved, to seen on the other | 6,639 to 38,233; 5,365 | median 1,886, worst 2,626; 18 of 20 under 2 s |
+| a code asked for, to shown | 2,088 to 2,299; 2,490 | median 978, worst 2,682; 15 of 20 under 2 s |
+
+What it was: once the link had ended nothing "waited" for the relay any more, so the pause between two dials of it grew to 16 s and more; the road dialled a device once a minute; and nobody told the road that the network was back. Now the home relay is dialled
+every 0.25 to 0.5 s in the first minute and every 1 to 2 s for ten; the library rings when it is back; the road dials at once, one of the two first, and for two minutes after a loss never waits more than 2 s after a dial has ended. A dial that gets no answer
+itself still lasts up to 10 s, but it goes on by itself when the relay is there again.
+
+Another address and nobody tells the app (two homes on one machine, the library alone, by the relay): 15.5 s of silence before, 0.54 to 0.56 now, three runs each: the machine's own addresses are looked at once a second while there is a connection.
+
+A round in between was worse, 31 s for one ask: the device that goes second had dropped its dial, and a locked device asks only by one that it began. Taken back.
+Not run: the rented machines, phones, tailcat beside it.
