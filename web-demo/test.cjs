@@ -439,10 +439,11 @@ async function picture(t) {
   await p.waitForFunction(() => demo.all.laptop.code); await p.click('#phone .under button'); await until('laptop', 'emergency key'); await click('laptop', 'Make key'); await click('laptop', 'Coast picture 2')
   await p.evaluate(() => { window.gap = 0; let l = performance.now(); setInterval(() => { const n = performance.now(); gap = Math.max(gap, n - l); l = n }, 10) })
   await p.waitForFunction(() => demo.all.laptop.hiding); await p.waitForTimeout(3000)
+  // After a vault was made each device stands still once, for 2 to 3 seconds here (one call of the module; reports/web/demo.md). That is over first.
+  await p.waitForTimeout(9000)
   const from = Date.now(), each = []
   for (let i = 0, was = await dev('laptop', 'frames'); i < 8; i++) { await p.waitForTimeout(1000); const now = await dev('laptop', 'frames'); each.push(now - was); was = now }
-  // One of these seconds is the stand-still after the vault was made (reports/web/demo.md); the others say how it goes.
-  check('the app draws its own progress meanwhile', [...each].sort((a, b) => a - b)[4] > 10, `frames in each second: ${each.join(' ')}`)
+  check('the app draws its own progress meanwhile', [...each].sort((a, b) => a - b)[1] > 10, `frames in each second: ${each.join(' ')}`)
   await shot('hiding')
   await until('laptop', 'Check key', 110000); console.log('     hidden after', Math.round((Date.now() - from) / 1000) + 4, 's')
   check('the page never stood still', await p.evaluate(() => gap) < 300, `longest ${Math.round(await p.evaluate(() => gap))} ms`)
