@@ -96,11 +96,12 @@ class Eye:
 # longer than its decoy, so on a machine with other work the next step had one in the vault alone (2026-12-30: 22 values, all of that one save).
 AFTER = {"Mac A, open": "Mac B, open", "Mac A, save": "Mac B, sync", "Mac B, sync": "Mac A, change", "Mac A, sync": "Mac B, save", "Mac B, save": "Mac A, sync"}
 
-# How long each device waited for the other after its vault was open. The link is not what is judged here, so it has 60 s: on a loaded machine of GitHub's with
-# an EPYC 9V74 it took more than the 5 it had (2026-12-31, 6 of 6 runs). One that does not come in 60 s is still a red.
+# How long each device waited for the other after its vault was open. The link is not what is judged here, so it has 60 s, and neither device goes on before both
+# have seen it: one that linked, stood its second and locked was gone when the other, on a loaded machine, had just unlocked half a second later and stood
+# there without a link (2026-12-31, nine runs; that is right of the app). A link that does not come in 60 s is a red.
 LINKED = []
 
-def walk(d, script, called, link, looks, seen=None, holds=False):
+def walk(d, script, called, link, looks, seen=None, holds=False, both=None):
     """One device's walk; what is on its disk at each step of `looks`, by its name. `seen`: the steps that were looked at, of both devices."""
     lines = script.strip().split("\n"); steps = [l.split("  <- ")[0] for l in lines]
     (d / "s.txt").write_text("\n".join(steps) + "\n"); began = time.time_ns(); eye = Eye(d); out = {}
@@ -112,7 +113,10 @@ def walk(d, script, called, link, looks, seen=None, holds=False):
         for l in lines:
             while not (d / "held").exists() and p.poll() is None and time.time() < end: time.sleep(0.001)
             if not (d / "held").exists(): break
-            if l.startswith("expect\tLinked to"): LINKED.append(time.time() - let_go)   # it holds after each step
+            if l.startswith("expect\tLinked to"):   # it holds after each step
+                LINKED.append(time.time() - let_go)
+                try: both.wait(90)
+                except threading.BrokenBarrierError: pass
             if "  <- " in l and looks:
                 step = l.split("  <- ")[1]; out[step] = eye.look(began); step = f"{called}, {step}"
                 if seen is not None:
@@ -167,8 +171,9 @@ def session(d, two, real, kind, n=0, looks=True):
     (d / "a/u.png").unlink(missing_ok=True); (d / "b/u.png").unlink(missing_ok=True); shutil.rmtree(d / "link", ignore_errors=True); (d / "link").mkdir()
     os.symlink(d / "a/u.png", d / "b/u.png")
     seen = {k: threading.Event() for k in AFTER.values()} if kind == "work" and looks else None
+    both = threading.Barrier(2)
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
-        x = pool.submit(walk, d / "a", fill("\n".join(a), **k), "Mac A", d / "link", looks, seen); y = pool.submit(walk, d / "b", fill("\n".join(b), **k), "Mac B", d / "link", looks, seen)
+        x = pool.submit(walk, d / "a", fill("\n".join(a), **k), "Mac A", d / "link", looks, seen, both=both); y = pool.submit(walk, d / "b", fill("\n".join(b), **k), "Mac B", d / "link", looks, seen, both=both)
         x, y = x.result(), y.result()
     return {f"Mac A, {q}": v for q, v in x.items()} | {f"Mac B, {q}": v for q, v in y.items()}
 
