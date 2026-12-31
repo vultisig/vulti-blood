@@ -25,6 +25,7 @@ python3 "$here/residue_quick.py" > "$t/quick.in"
 python3 "$here/residue_sharing.py" > "$t/sharing.in"
 "$gen" 1 1 pairing | python3 "$here/residue_pairing.py" > "$t/pairing.in"
 for g in emergency cosign; do "$gen" 1 1 $g | python3 "$here/residue_inputs.py" $g "$t/$g.in" > /dev/null; done
+cc -O2 "$here/residue_read_test.c" -o "$t/read" -lpthread && "$t/read" || { echo "THE SEARCH ITSELF FAILED"; exit 1; }
 for v in own clang; do for s in residue residue_key residue_ssh residue_sessions residue_emergency residue_cosign residue_opening residue_pairing residue_quick residue_sharing residue_activity residue_log residue_list residue_short residue_calls; do
     cc -O2 -I"$libs/$v" "$here/$s.c" "$libs/$v/libvulti_blood.a" -o "$t/$s-$v" -lm -lpthread -ldl
     case $s in
@@ -36,6 +37,7 @@ for v in own clang; do for s in residue residue_key residue_ssh residue_sessions
     esac
     echo "== $s, $v"
     "$t/$s-$v" "$@" > "$t/$s-$v.out" 2>&1 || { echo "FAILED"; bad=1; }
+    [ $s != residue_log ] || MANY=2 "$t/$s-$v" "$@" >> "$t/$s-$v.out" 2>&1 || { echo "FAILED, ended between two parts"; bad=1; }
     cat "$t/$s-$v.out"
     # Where no object is alive any more, nothing may be left; the words are the programs' own.
     case $s in

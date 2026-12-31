@@ -116,7 +116,7 @@ fn compare_export(source: str, intent: ui_shell.cf.Ref, error: u64) -> ui_shell.
     let data = try { std.sys.Fs.read_regular_bounded(source,32 * 1024 * 1024)? } catch { _ => return unconfirmed }
     defer data.zeroize()
     let check = ui_shell.jobs.saved(name,target,data.view_of())
-    if check is .CheckedSave { .. } { move check } else { unconfirmed }
+    if check is .CheckedSave { .. } || check is .Failed { move check } else { unconfirmed }
 }
 
 fn discard_document(move a: ui_shell.jobs.Answer) {
@@ -225,9 +225,13 @@ pub fn save_open(path: str) -> u64 needs { std.Unsafe, std.os.Libc } {
 pub fn document_open(kind: ui_shell.panel.Kind, most: u64) -> u64 needs { std.Unsafe, std.os.Libc } {
     provide { DocumentKit, PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { document_begin(kind, most) }
 }
+/// Since 0.0.27 a function gives out a layer over the system's calls only if it was handed those.
+fn document_with_block(mut state: Document) -> Option<ui_shell.jobs.Answer> needs { DocumentKit, DocumentURL, Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockSys, std.sys.Fs, std.Unsafe, std.os.Libc } {
+    provide { objc.DarwinBlockRuntime } { document_poll(mut state) }
+}
 pub fn document_next(h: u64) -> Option<ui_shell.jobs.Answer> needs { std.Unsafe, std.os.Libc, std.sys.Fs } {
     std.hot.with_box_mut<Document, Option<ui_shell.jobs.Answer>>(h, |mut state: Document| -> Option<ui_shell.jobs.Answer> {
-        provide { DocumentKit, DocumentURL, Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockSys, objc.DarwinBlockRuntime } { document_poll(mut state) }
+        provide { DocumentKit, DocumentURL, Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockSys } { document_with_block(mut state) }
     })
 }
 pub fn document_end(h: u64) needs { std.Unsafe, std.os.Libc } {

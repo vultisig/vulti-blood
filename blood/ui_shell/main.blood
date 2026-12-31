@@ -281,6 +281,13 @@ fn peer_call(path: str) needs { std.sys.Stdio, std.os.Libc } fails { std.os.Errn
     let _ = b.read_from_fd(s, 1)?
 }
 
+/// Whether Apple trusts these certificates (DER files, the server's own first, with a comma between) for a server at `host`.
+fn judge(host: str, files: str) needs { std.sys.Stdio, std.sys.Fs, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec } fails { std.sys.IoError } {
+    let chain: Vec<Vec<u8>> = []
+    for f in files.split(",") { chain.push(std.sys.Fs.read(f)?) }
+    say("Apple trusts them for this host", ui_shell.judge.trusts(chain, host))
+}
+
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.os.Libc } {
     // `arg(0)` is the first argument, not the program's name.
     let which = std.sys.Env.arg(0) ?? ""
@@ -289,7 +296,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.os.Libc 
     let c = std.sys.Env.arg(3) ?? ""
     provide { std.Unsafe } { provide {
         objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool,
-        ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.auth.La, ui_shell.enclave.Sec,
+        ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, ui_shell.wait.Dispatch, ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.auth.La, ui_shell.enclave.Sec,
         ui_shell.camera.Av, ui_shell.camera.Vision, ui_shell.login_item.Sm, ui_shell.lock_on.Notes, ui_shell.lock_on.Io, Post, ui_shell.extension.Ext, ui_shell.app.Mac, ui_shell.settings.Sys,
         ui_shell.peer.Sys, ui_shell.peer.Files, ui_shell.peer.Code.Live,
         std.tasks.PoolTasks, std.sys.Clock.Live, Look, ui_shell.iphone.Kit, ui_shell.jobs.Entry, ui_shell.wait.Main, ui_shell.show.Kit, ui_shell.kept.Kit, ui_shell.kept.Files.Live, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.picture.Images.Live,
@@ -337,7 +344,8 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.os.Libc 
                 "listing" => listing()
                 "overwritten" => overwritten()
                 "windows" => windows(a, b)
-                _ => { std.sys.Stdio.eprintln("one of: names, keychain [GROUP], keychain-put, keychain-get, keychain-clean, app [ID], group GROUP, settings, peer-serve SOCKET PROGRAM ID, peer-call SOCKET, door SOCKET PROGRAM ID, extension, cosigner, touch, enclave, enclave-touch, enclave-kept [GROUP], enclave-grant [GROUP], cryptokit BLOB PUBLIC, qr PICTURE TEXT, camera, login [change], lock, account-door SOCKET, apple, jobs, files, picture FILE WORD, page PDF, shared [lay | look | clean], fetch, words, others [site | camera | autofill | safari | reveal | page], notice, network, remind, listing, windows WHICH [FILE]"); return 2 }
+                "judge" => judge(a, b)?
+                _ => { std.sys.Stdio.eprintln("one of: names, keychain [GROUP], keychain-put, keychain-get, keychain-clean, app [ID], group GROUP, settings, peer-serve SOCKET PROGRAM ID, peer-call SOCKET, door SOCKET PROGRAM ID, extension, cosigner, touch, enclave, enclave-touch, enclave-kept [GROUP], enclave-grant [GROUP], cryptokit BLOB PUBLIC, qr PICTURE TEXT, camera, login [change], lock, account-door SOCKET, apple, jobs, files, picture FILE WORD, page PDF, shared [lay | look | clean], fetch, words, others [site | camera | autofill | safari | reveal | page], notice, network, remind, listing, windows WHICH [FILE], judge HOST CERT.der,..."); return 2 }
             }
             0
         } catch {

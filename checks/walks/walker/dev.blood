@@ -48,6 +48,7 @@ pub struct Dev {
     granted: Vec<str> = []
     /// What the helpers were answered in this step, for the tally.
     news: Vec<str> = []
+    desktop: bool = false
 }
 
 /// What one entry of the vault says, without what the app changes by itself. `sum` is over all a person put in it.
@@ -100,6 +101,46 @@ pub fn Dev.now(d: Dev) -> u64 { std.sync.Shared.with_mutex<Trouble, u64>(d.t, |m
 pub fn Dev.set_now(d: Dev, at: u64) { std.sync.Shared.with_mutex<Trouble, ()>(d.t, |mut t: Trouble| { t.now = at }) }
 fn Dev.mode(d: Dev, mode: u8, left: u64) { std.sync.Shared.with_mutex<Trouble, ()>(d.t, |mut t: Trouble| { t.mode = mode; t.left = left }) }
 pub fn Dev.trouble(d: Dev) -> (u8, u64) { std.sync.Shared.with_mutex<Trouble, (u8, u64)>(d.t, |mut t: Trouble| -> (u8, u64) { (t.mode, t.refused) }) }
+fn Dev.fails_to_read(d: Dev, mode: u8, left: u64, of: str) { std.sync.Shared.with_mutex<Trouble, ()>(d.t, |mut t: Trouble| { t.mode = mode; t.left = left; t.of = of.clone() }) }
+/// The files that could not be read since it was asked last.
+pub fn Dev.unread(d: Dev) -> Vec<str> { std.sync.Shared.with_mutex<Trouble, Vec<str>>(d.t, |mut t: Trouble| -> Vec<str> { std.mem.replace(mut t.unread, []) }) }
+/// A file that could not be read is there after the step, and not much less of it, but for a slot, whose log an opening makes shorter: what goes was not known. Asked after each step; it says which files were not read.
+pub fn Dev.unread_gone(d: Dev) -> (Vec<str>, Option<str>) {
+    let names = d.unread()
+    let wrong: Option<str> = .None
+    let had = std.sync.Shared.with_mutex<Trouble, Vec<(str, u64)>>(d.t, |mut t: Trouble| -> Vec<(str, u64)> { std.mem.replace(mut t.had, []) })
+    for h in had {
+        let now = std.sync.Shared.with_mutex<app.device.Files, u64>(d.files, |mut f: app.device.Files| -> u64 { if f.get(h.0) is .Some(b) { b.len() + 1 } else { 0 } })
+        // A login saved for the owner goes by two ways at once, and one may fail to read it while the other has sent it: then its mark is there (`.sent`), or
+        // the owner's package has come with it, and its copy is gone too.
+        if now == 0 && h.0.starts_with("main/member/inbox/") && h.0.ends_with(".bin") {
+            let at = h.0[0..h.0.len() - 4].clone()
+            if std.sync.Shared.with_mutex<app.device.Files, bool>(d.files, |mut f: app.device.Files| -> bool { f.get("$at.sent").is_some() || f.get("$at.mine").is_none() }) { continue }
+        }
+        if now == 0 { wrong = .Some("${h.0} could not be read, and is gone") } else if 2 * now < h.1 && !h.0.starts_with("slots/") { wrong = .Some("${h.0} could not be read, and has ${now - 1} bytes of ${h.1 - 1}") }
+    }
+    (names, wrong)
+}
+/// What it starts with, where a vault lies: the vault, or that the storage could not be read; never an offer of a new one.
+pub fn Dev.offers_anew(d: Dev) -> bool { d.up && !d.w.s.has_main && !d.w.s.unread && std.sync.Shared.with_mutex<app.device.Files, bool>(d.files, |mut f: app.device.Files| -> bool { f.get(app.stored.MAIN).is_some() }) }
+/// Every slot's file as it is, where the disk lists none of them whatever is asked: nothing is saved then. None: it lists them.
+pub fn Dev.unlisted(d: Dev) -> Option<str> {
+    if !std.sync.Shared.with_mutex<Trouble, bool>(d.t, |mut t: Trouble| -> bool { t.mode == BLIND && "list slots".starts_with(t.of) }) { return .None }
+    .Some(d.slots_sum())
+}
+pub fn Dev.slots_sum(d: Dev) -> str {
+    let all = std.sync.Shared.with_mutex<app.device.Files, Vec<str>>(d.files, |mut f: app.device.Files| -> Vec<str> { let x: Vec<str> = []; f.at.for_each { (k: str, v: Vec<u8>) -> () => if k.starts_with("slots/") { x.push("$k ${v.len()} ${std.enc.hex_str(v[..std.num.min(24, v.len())])}") } }; x })
+    all.sort()
+    std.text.join(all, "\n")
+}
+/// The slots' names alone.
+pub fn Dev.slots(d: Dev) -> Vec<str> { std.sync.Shared.with_mutex<app.device.Files, Vec<str>>(d.files, |mut f: app.device.Files| -> Vec<str> { let x: Vec<str> = []; f.at.for_each { (k: str, _v: Vec<u8>) -> () => if k.starts_with("slots/") { x.push(k.clone()) } }; x }) }
+/// One of the files that lie on its disk, or "".
+pub fn Dev.a_file(d: Dev, lot: u64) -> str {
+    let all = std.sync.Shared.with_mutex<app.device.Files, Vec<str>>(d.files, |mut f: app.device.Files| -> Vec<str> { let x: Vec<str> = []; f.at.for_each { (k: str, _v: Vec<u8>) -> () => if !k.starts_with("given") { x.push(k.clone()) } }; x })
+    all.sort()
+    if all.is_empty() { "" } else { all[lot % all.len()].clone() }
+}
 fn Dev.hold(d: Dev, on: bool) { std.sync.Shared.with_mutex<Trouble, ()>(d.t, |mut t: Trouble| { t.hold = on }) }
 fn Dev.holds(d: Dev) -> bool { std.sync.Shared.with_mutex<Trouble, bool>(d.t, |mut t: Trouble| -> bool { t.hold }) }
 
@@ -198,7 +239,7 @@ fn paste(mut w: app.walk.Walk, at: str, text: str) -> str {
 /// `press` by the first of these texts that is there.
 fn first(mut w: app.walk.Walk, texts: [str]) -> bool { for t in texts { if press(mut w, t, 0).is_empty() { return true } }; false }
 
-/// The vault's own way in for a device that has its emergency code: Lost your key or Scan, the code, passphrase and name, Open.
+/// The vault's own way in for a device that has its emergency code: Have a code? or Scan, the code, passphrase and name, Open.
 fn open_by_code(mut w: app.walk.Walk, code: str, name: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     if w.s.open.there() { return "open already" }
     if w.s.screen != .Locked { return "not at home" }
@@ -226,7 +267,7 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
     w.s.now = app.device.Now.seconds()
     // Nobody comes to a form or a row under a help card.
     let made_up = false
-    for x in ["add", "edit", "item", "look", "many", "note", "more", "dropped", "folder", "row", "code", "page", "move", "codes", "uncode"] { if x == at(a, 0) { made_up = true } }
+    for x in ["add", "edit", "item", "look", "many", "note", "more", "dropped", "restore", "folder", "row", "code", "page", "move", "codes", "uncode"] { if x == at(a, 0) { made_up = true } }
     if made_up { w.draw(); for x in pressables(w) { if x.0 == "Got it" { return "a help card lies over it" } }; if w.s.menu != 0 { return "a menu lies over it" } }
     let said = match at(a, 0) {
         "press" => { if at(a, 1) == "Save" { form = Form.of(w.s) }; press(mut w, at(a, 1), std.num.parse_u64(at(a, 2)) ?? 0) }
@@ -263,6 +304,8 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
                 w.send(.Add)
                 w.draw()
                 if !(w.s.sheet is .Login { .. }) { "no form" } else {
+                    // For the owner of what is shared with it, and not for its own vault: that is on the form where it has both.
+                    if at(a, 5) == "theirs" { for p in pressables(w) { if p.0.starts_with("Shared by ") { let _ = press(mut w, p.0, p.1); break } } }
                     field(mut w, 0, at(a, 1)); field(mut w, 1, at(a, 2)); field(mut w, 2, at(a, 3)); field(mut w, 3, at(a, 4))
                     form = Form.of(w.s)
                     let r = press(mut w, "Save", 0)
@@ -288,7 +331,7 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
             if w.s.screen != .Unlocked || w.s.sheet != .None { "no list" } else {
                 w.s.path = []
                 match at(a, 1) {
-                    "health" => w.send(.Health), "files" => w.send(.Items { msg: .Files { on: true } }), "settings" => w.send(.Settings)
+                    "health" => w.send(.Health), "files" => w.send(.Items { msg: .Files { on: true } }), "settings" => w.send(.Settings), "delete" => w.send(.AskVault)
                     "sharing" => {
                         w.s.path = [.Settings]
                         w.send(.Sharing { msg: .Page { page: .Share } })
@@ -394,7 +437,32 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
             }
         }
         // Files dropped on the list.
-        "dropped" => { if w.s.screen != .Unlocked || w.s.sheet != .None { "no list" } else { w.send(.Items { msg: .Dropped { paths: [if at(a, 1) == "picture" { "/tmp/picture.png" } else { "/tmp/notes.txt" }] } }); let _ = go(mut w, held); if w.s.sheet == (app.Sheet.Items { sheet: .File { id: "" } }) { press(mut w, "Save", 0) } else { "" } } }
+        // A backup of the vault as it is now, where the person finds it later.
+        "backup" => {
+            if w.s.screen != .Unlocked || !w.s.open.there() || w.s.open.stored.decoy || w.s.saving() { "no vault to back up" } else {
+                let made = try { app.backup.make(w.s.open, true, w.s.now)?.data } catch { _ => [] }
+                if made.is_empty() || !app.device.Disk.write("given/tmp/saved.vultibackup", made) { "no backup" } else { "" }
+            }
+        }
+        // It is dropped on the window, and Restore said where it is offered.
+        "restore" => {
+            if w.s.sheet != .None || !(w.s.screen == .Unlocked || w.s.screen == .Locked) { "no place for a backup" } else {
+                // An alert of before would lie over it, and so would a page of the help.
+                if !w.s.error.is_empty() { let _ = press(mut w, "OK", 0) }
+                let _ = press(mut w, "Got it", 0)
+                w.send(.Items { msg: .Dropped { paths: ["/tmp/saved.vultibackup"] } })
+                let _ = go(mut w, held)
+                if w.s.screen != .RestoreOffer { "not offered: ${w.s.error}" } else {
+                    let same = w.s.incoming.same
+                    let r = if same && w.s.open.there() { press(mut w, "Restore", 0) } else { press(mut w, "Cancel", 0) }
+                    let _ = go(mut w, held)
+                    if !r.is_empty() { "FAULT a backup is offered, and there is no way on: $r" } else if !w.s.error.is_empty() { "refused: ${w.s.error}" } else if same { "" } else { "another vault's" }
+                }
+            }
+        }
+        "dropped" => { if w.s.screen != .Unlocked || w.s.sheet != .None { "no list" } else { w.send(.Items { msg: .Dropped { paths: [match at(a, 1) { "picture" => "/tmp/picture.png", "long" => "/tmp/long.txt", "pdf" => "/tmp/paper.pdf", "torn" => "/tmp/torn.pdf", _ => "/tmp/notes.txt" }] } }); let _ = go(mut w, held); if w.s.sheet == (app.Sheet.Items { sheet: .File { id: "" } }) { press(mut w, "Save", 0) } else { "" } } }
+        // The file of the page that is open, whole.
+        "view" => { if w.s.sheet != .None || w.s.file_page().is_none() { "no file" } else { w.send(.Items { msg: .OpenFile }); let _ = go(mut w, held); "" } }
         "folder" => {
             if w.s.screen != .Unlocked || w.s.sheet != .None { "no list" } else {
                 w.s.path = []
@@ -428,6 +496,8 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
         "look" => {
             if w.s.screen != .Unlocked || w.s.sheet != .None || w.s.open.contents.entries.is_empty() { "nothing to open" } else {
                 let n = (std.num.parse_u64(at(a, 1)) ?? 0) % w.s.open.contents.entries.len()
+                // The file that came last.
+                if at(a, 1) == "file" { let last: u64 = 0; for i in 0..w.s.open.contents.entries.len() { let e = w.s.open.contents.entries[i]; if e.file is .Some(_) { if !e.deleted && e.updated_at >= last { last = e.updated_at; n = i } } } }
                 w.s.path = []
                 w.send(.Open { id: w.s.open.contents.entries[n].id.clone() })
                 ""
@@ -508,11 +578,14 @@ pub fn Dev.act(mut d: Dev, a: [str], with: str, net: std.sync.Shared<std.sync.Mu
 /// The program starts: what is on the disk is all it has.
 pub fn Dev.start(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: std.sync.Shared<std.sync.Mutex<Dice>>) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.hold(false)
-    d.mode(GOOD, 0)
+    // A disk that cannot be read is no better for a start.
+    if d.trouble().0 != BLINK && d.trouble().0 != BLIND { d.mode(GOOD, 0) }
     let s = app.App.new(app.words.Words.english())
     provide { Bad(d.files, d.t), Hands(d.t) } { s.now = app.device.Now.seconds(); s.load() }
     app.system.seen_help(mut s)
     let _ = app.system.open_front(mut s, d.door)
+    // The pages that the desktop app has and the Mac app has not: Join, Take Photo, Paste.
+    if d.desktop { s.words.os = .Linux }
     d.w = app.walk.Walk.new(move s, "")
     d.up = true
     d.act(["turn"], "", net, dice)
@@ -561,6 +634,8 @@ pub fn Dev.alone(mut d: Dev, dice: std.sync.Shared<std.sync.Mutex<Dice>>) -> str
         d.w.s.now = app.device.Now.seconds()
         let f = app.stored.find(NAME)?
         d.w.s.alone = app.keys.alone(NAME, f.slot, f.decoy_slot, d.w.s.now)?
+        // With a code, as the released app makes one: its backup is not asked for first.
+        d.w.s.alone.with_code = true
         code = d.w.s.alone.seal_code(PHRASE)?
         app.commit(mut d.w.s)?
         d.w.s.screen = .Unlocked
@@ -611,8 +686,8 @@ fn page_name(p: app.Page) -> str {
 fn sheet_name(p: app.Sheet) -> str {
     match p {
         .None => "", .AskLabel { .. } => "asklabel", .Login { id } => if id.is_empty() { "addlogin" } else { "editlogin" }, .Item { kind, id } => "${if id.is_empty() { "add" } else { "edit" }}$kind", .SetupKey => "setupkey", .AskDelete { .. } => "askdelete", .AskVault => "askvault", .AskAnew => "askanew"
-        .Items { sheet } => match sheet { .NewFolder { .. } => "newfolder", .TakePhoto => "takephoto", .Rename { .. } => "renamefolder", .AskFolder { .. } => "askfolder", .AskPasskey { .. } => "askpasskey", .Move { .. } => "move", .File { .. } => "file", .ImportCodes => "importcodes", .AddCode => "addcode", .Gallery { .. } => "gallery", .WifiCode { .. } => "wificode" }
-        .Sharing { sheet } => match sheet { .AskRemove { .. } => "askremove", .AskCsv => "askcsv", .AskLeave => "askleave", .CsvSaved => "csvsaved", .Import => "import", .Inbox => "inbox" }
+        .Items { sheet } => match sheet { .NewFolder { .. } => "newfolder", .TakePhoto => "takephoto", .Rename { .. } => "renamefolder", .AskFolder { .. } => "askfolder", .AskPasskey { .. } => "askpasskey", .Move { .. } => "move", .File { .. } => "file", .ImportCodes => "importcodes", .AddCode => "addcode", .Gallery { .. } => "gallery", .WifiCode { .. } => "wificode", .FilePreview => "text" }
+        .Sharing { sheet } => match sheet { .AskRemove { .. } => "askremove", .AskCsv => "askcsv", .AskLeave => "askleave", .AskDropSent { .. } => "askdropsent", .CsvSaved => "csvsaved", .Import => "import", .Inbox => "inbox" }
         .System { sheet } => match sheet { .AgentAccess => "agentaccess", .AgentSite => "agentsite", .BotAsk => "botask", .Steps { .. } => "steps", .AskCosigner { .. } => "askcosigner" }
     }
 }

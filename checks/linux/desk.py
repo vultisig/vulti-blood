@@ -123,19 +123,39 @@ class Desk:
             n = s.there(name, role, max(0, end - time.time()))
             if not n: raise RuntimeError(f"no {name!r}: {[(x['role'], x['name']) for x in s.tree()]!r}")
             now = (n["box"], s.corner(), "sensitive" in n["states"])
-            if now == was and now[2]: break
+            if now == was and now[1] and now[2]:
+                turn = s.away(n)
+                if not turn: break
+                s.wheel(*turn)
             if time.time() > end: raise RuntimeError(f"{name!r} never stands still, or cannot be pressed: {now}")
             was = now; time.sleep(0.12)
         x, y, w, h = n["box"]; ox, oy = now[1]; s.click(x + ox + w // 2, y + oy + h // 2); return n
+    def away(s, n):
+        """What lies above or below what is in sight of the list or page it is in: where to turn the wheel, and how. None: it is in sight."""
+        all = s.tree(); at = next((i for i, x in enumerate(all) if x["ref"] == n["ref"]), None)
+        if at is None or not n["box"]: return None
+        deep = n["deep"]; y = n["box"][1] + n["box"][3] / 2
+        for x in reversed(all[:at]):
+            if x["deep"] < deep:
+                deep = x["deep"]
+                if x["role"] == "scroll pane" and x["box"]:
+                    X, Y, B, H = x["box"]
+                    if not Y + 4 <= y <= Y + H - 4: return X + B // 2, Y + H // 2, 5 if y > Y else 4
+        return None
+    def wheel(s, x, y, button):
+        ox, oy = s.corner(); x, y = x + ox, y + oy; s.move(x, y); time.sleep(0.05)
+        if s.how == "x11": s.run("xdotool", "click", str(button))
+        else: s.tell(f"wheel {1 if button == 5 else -1}")
+        time.sleep(0.25)
     def corner(s):
-        """Where a Wayland window's corner is: the window itself is not told."""
+        """Where a Wayland window's corner is: the window itself is not told. None: it is not on the screen yet, though a reader may have its tree."""
         if s.how == "x11": return 0, 0
         def find(n):
             if n.get("pid") and n.get("app_id") is not None: return n["rect"]["x"] + n["window_rect"]["x"], n["rect"]["y"] + n["window_rect"]["y"]
             for k in n.get("nodes", []) + n.get("floating_nodes", []):
                 r = find(k)
                 if r: return r
-        return find(json.loads(s.run("swaymsg", "-t", "get_tree").stdout)) or (0, 0)
+        return find(json.loads(s.run("swaymsg", "-t", "get_tree").stdout))
 
     # ---- the person
     def look(s, to=None):

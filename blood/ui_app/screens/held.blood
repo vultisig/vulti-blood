@@ -9,8 +9,7 @@ fn held_title(s: App) -> str { s.words.count(s.open.contents.pending.len(), "{0}
 fn held_line(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let t = held_title(s)
     v.stack("held", ui.Box { h: .Fixed { pt: HELD_HIGH }, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: 10.0 } }) { mut v =>
-        let clear = ui.Color.clear()
-        v.button_box("do", t, .Fill, .Fill, v.style(ui.Style { corners: .Squircle, radius: app.look.BOX_ROUND, bg: .Some(c.box), color: .Some(clear), hover_bg: .Some(c.box), pressed_bg: .Some(app.look.row_press(c)) }), .Held)
+        app.look.press(mut v, "do", t, ui.Style { corners: .Squircle, bg: .Some(c.box), ..app.look.row_ground(c, app.look.BOX_ROUND) }, .Held)
         v.row("face", ui.Box { h: .Fill, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
             app.look.row_sign(mut v, "exclamationmark.circle.fill", app.look.BODY, c.review)
             app.look.say(mut v, "t", t, app.look.BODY, ui.FACE_REGULAR, c.review)
@@ -39,6 +38,8 @@ fn held_card(s: App, mut v: ui.View<Msg>, i: u64, p: app.session.Pending, c: app
     v.col_ix(i, ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: app.look.BOX_ROUND, pad: ui.Insets.xy(10.0, 16.0) }), gap: 6.0 }) { mut v =>
         app.look.say(mut v, "name", app.look.fit(mut v, held_name(s, p, now), app.look.font(app.look.BODY, ui.FACE_BOLD), std.num.min(s.w - 72.0, 600.0)), app.look.BODY, ui.FACE_BOLD, c.word)
         v.describe_heading()
+        let from = s.held_from(p)
+        if !from.is_empty() { app.look.wrap(mut v, "from", from, app.look.BODY, c.dim) }
         let lines = held_lines(s, p, now)
         for k in 0..lines.len() { v.col_ix(k, ui.Box {}) { mut v => app.look.wrap(mut v, "t", lines[k], app.look.BODY, c.dim) } }
         for t in mut lines { std.text.zeroize(mut t) }
@@ -55,14 +56,37 @@ fn held_card(s: App, mut v: ui.View<Msg>, i: u64, p: app.session.Pending, c: app
     }
 }
 fn held_buttons(s: App, mut v: ui.View<Msg>, p: app.session.Pending, c: app.look.Ink) {
+    let first = s.held_stands_out(p)
     if !p.matches.is_empty() {
-        let (label, ink, on) = held_yes(p, c)
-        held_button(s, mut v, "update", label, ink, on, c, p.record, .Update { id: p.matches[0].clone() })
+        let (label, ink) = held_yes(p, c)
+        held_button(s, mut v, "update", label, ink, first == label, c, p.record, .Update { id: p.matches[0].clone() })
     }
-    if !p.retire && !p.agent_change { held_button(s, mut v, "both", "Keep both", c.soft, false, c, p.record, .AddAsNew) }
+    if !p.retire && !p.agent_change { held_button(s, mut v, "both", "Keep both", if first == "Keep both" { c.primary } else { c.soft }, first == "Keep both", c, p.record, .AddAsNew) }
     held_button(s, mut v, "no", held_no(p), if p.retire { c.green } else { c.error }, false, c, p.record, .Reject)
 }
-fn held_yes(p: app.session.Pending, c: app.look.Ink) -> (str, ui.Color, bool) { if p.agent_change { ("The site took it", c.text, false) } else if p.retire { ("Retire", c.review, true) } else { ("Update", c.primary, true) } }
+/// Who sent it, where the vault is shared with somebody: else nobody can have but its own devices.
+fn App.held_from(s: App, p: app.session.Pending) -> str {
+    match app.shares.sender(app.shares.state(s.open), app.shares.from(s.open), p.record) {
+        .Member { name, .. } => s.words.with("From {0}", [name.clone()])
+        .Own => ""
+        .Unknown => if s.held_is_own(p) { "" } else { s.t("Sender unknown") }
+    }
+}
+/// The vault's own device made it; a vault that is shared with nobody has no others.
+fn App.held_is_own(s: App, p: app.session.Pending) -> bool {
+    let shares = app.shares.state(s.open)
+    shares.members.is_empty() || app.shares.sender(shares, app.shares.from(s.open), p.record) == .Own
+}
+/// When the password that is there now was set.
+fn password_since(e: vault.entry.Entry) -> u64 { let at = e.created_at; for h in e.password_history { at = std.num.max(at, h.replaced_at) }; at }
+
+fn held_yes(p: app.session.Pending, c: app.look.Ink) -> (str, ui.Color) { if p.agent_change { ("The site took it", c.text) } else if p.retire { ("Retire", c.review) } else { ("Update", c.primary) } }
+/// The button that stands out, "" for none: what somebody else sent is never offered as the answer where it changes a login of the owner's.
+fn App.held_stands_out(s: App, p: app.session.Pending) -> str {
+    if p.agent_change { return "" }
+    if s.held_is_own(p) { return if p.retire { "Retire" } else { "Update" } }
+    if p.retire { "" } else { "Keep both" }
+}
 fn held_no(p: app.session.Pending) -> str { if p.retire { "Keep it" } else { "Discard" } }
 const BY_AGENT: str = "An agent's new password that the site has not been seen to take. Keep it only if you saw the site accept it; otherwise the site still has the old one."
 
@@ -100,7 +124,11 @@ fn held_lines(s: App, p: app.session.Pending, now: Option<u64>) -> Vec<str> {
         .Same => ()
         .Earlier { until } => out.push(s.words.with("Earlier password, used until {0}", [s.words.day(until)]))
         .Older { changed } => out.push(s.words.with("Older password, saved before the change on {0}", [s.words.day(changed)]))
-        .New => out.push(s.t("New password"))
+        // Somebody else's: how old each of the two is, before one takes the other's place.
+        .New => if s.held_is_own(p) { out.push(s.t("New password")) } else {
+            out.push(s.words.with("Password changed {0}", [s.words.day(password_since(e))]))
+            out.push(s.words.with("New password, saved {0}", [s.words.day(p.saved_at)]))
+        }
     }
     if !p.edit { return out }
     // Only what Update sets: the login keeps the rest.

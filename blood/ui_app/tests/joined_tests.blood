@@ -126,13 +126,18 @@ test "a member in automatic sync: what changes comes sealed, Get opens it, its s
         assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
         t.pass(3)
         assert app.auto_tests.there(t.a, "new.example")
+        app.auto_tests.change(mut t.a, "pine.example", T0 + 30)
+        assert kept(t.c, "pine.example", "x", "Test-1!mine")
         t.meet("Mac A", "Phone C")
-        t.pass(6)
+        t.pass(8)
         assert provide { app.device.Memory(t.c.f) } { app.member.queued().is_empty() } && app.auto_tests.steps(t.c) == "kept "
+        // One went and waits for the owner, one has not gone: both go with the membership, and it is said how many, once, and nothing of what they were.
+        assert provide { app.device.Memory(t.c.f) } { app.member.queued().is_empty() && app.member.sent().len() == 1 }
         let out = state(t.a); out.members = []
-        assert set(mut t.a, out)
+        assert set(mut t.a, out) && kept(t.c, "fir.example", "x", "Test-1!late")
         t.pass(4)
-        assert ship(t.c).is_none() && app.auto_tests.steps(t.c) == "" && t.c.w.s.notice == "No longer shared"
+        assert ship(t.c).is_none() && app.auto_tests.steps(t.c) == "" && t.c.w.s.notice == "No longer shared. What you saved for them, not taken and gone from here: 2"
+        assert provide { app.device.Memory(t.c.f) } { app.member.untaken() == 0 && app.device.Disk.names("main/member/inbox").is_empty() }
         t.end()
     } catch { e => why(e) } }
 }
@@ -172,4 +177,49 @@ test "a scan that is not to be trusted: this vault's own code, one that a strang
         assert t.a.w.s.screen.kind() == "failed" && ship(t.c).is_none() && !t.c.w.s.sharing.joining.on()
         t.end()
     } catch { e => why(e) } }
+}
+
+/// Saved on the locked home for the owner of the shared logins, through the job that the form starts.
+fn kept(o: app.setup_screens_tests.One, site: str, user: str, password: str) -> bool needs { key_shares.Vc, std.sys.Random } { provide { app.device.Memory(o.f), app.device.Guarded(o.k) } { try {
+    let w = app.locked.Save { e: app.core_tests.login(site, user, password, "", T0 + 20)?, reason: "Add $site", now: T0 + 20, shared: true }
+    let y = app.locked.keep(mut w)?
+    app.device.Keys.done()
+    y
+} catch { app.call.Fault { .. } => false } } }
+
+@timeout(ms: 120000)
+test "what is saved for the owner over a login that is not shared: the member keeps it and finds it until the owner's package has it, and the owner is asked" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        app.auto_tests.change(mut t.a, "oak.example", T0 + 11)
+        let s = state(t.a)
+        s.ids = [id_of(t.a, "elm.example")]
+        assert set(mut t.a, s)
+        share(mut t, true)
+        // Through the job that the form starts, for the owner of the shared logins.
+        assert kept(t.c, "oak.example", "x", "Test-1!mine") && kept(t.c, "new.example", "eve", "Test-1!new")
+        assert found(t.c, "oak.example") == "oak.example x Test-1!mine shared;"
+        share(mut t, true)
+        // The owner is asked, and has the other one. The member keeps what it was not told of; what came back in the package it has from there, once.
+        assert t.a.w.s.open.contents.pending.len() == 1 && app.auto_tests.there(t.a, "new.example")
+        assert provide { app.device.Memory(t.c.f) } { app.member.queued().is_empty() && app.member.sent().len() == 1 && app.member.mine().len() == 1 }
+        assert found(t.c, "oak.example") == "oak.example x Test-1!mine shared;" && found(t.c, "new.example") == "new.example eve Test-1!new shared;"
+        // Keep both: it is the member's, comes with the next package, and nothing is kept beside it.
+        t.a.w.send(.Done)
+        t.a.w.send(.Settle { record: t.a.w.s.open.contents.pending[0].record.clone(), how: .AddAsNew })
+        t.rounds(3)
+        share(mut t, true)
+        assert provide { app.device.Memory(t.c.f) } { app.member.sent().is_empty() && app.member.mine().is_empty() } && found(t.c, "oak.example") == "oak.example x Test-1!mine shared;"
+        // The person does not want one any more.
+        assert kept(t.c, "oak.example", "x", "Test-1!other")
+        // It went, and the disk cannot note that: nothing of it is taken away, and it goes again.
+        let names: Vec<str> = []
+        provide { app.device.Memory(t.c.f) } { for q in app.member.queued() { names.push(q.name.clone()) } }
+        provide { app.delete_full_tests.Brim(t.c.f) } { app.member.delivered(names, T0) }
+        assert names.len() == 1 && provide { app.device.Memory(t.c.f) } { app.member.queued().len() == 1 && app.member.mine().len() == 1 }
+        share(mut t, true)
+        provide { app.device.Memory(t.c.f) } { for x in app.member.sent() { app.member.drop_sent(x.name) }; assert app.member.mine().is_empty() }
+        t.end()
+    } catch { e => { why(e); assert false } } }
 }

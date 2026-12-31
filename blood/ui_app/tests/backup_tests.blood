@@ -42,8 +42,8 @@ pub fn Stage.turn(mut t: Stage, at: u64) needs { key_shares.Vc, std.sys.Random, 
     let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
     defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
     provide { app.filer.Clerk(t.f), app.Inline(waiting), app.device.Memory(t.f), app.device.Guarded(t.k), app.device.Scrap(paper), app.link.Wire(t.f, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + at) } {
-        // Until nothing is left: a job's answer may ask for more.
-        for _ in 0..8 {
+        // Until nothing is left: a job's answer may ask for more, and the pictures to choose a key from come one in a turn.
+        for _ in 0..200 {
             app.work(mut t.w.s)
             if t.w.s.todo.is_empty() && t.w.s.jobs.is_empty() && t.w.s.running.is_empty() { return }
         }
@@ -145,6 +145,11 @@ test "the page: a backup, a restore of it, a file that is none, and the folder t
         assert t.w.s.waits() && get(t.f, "kept/My backups/$name") == .Some(first.clone())
         t.turn(203)
         assert !app.sharing.waits(t.w.s) && (get(t.f, "kept/My backups/$name") ?? []) != first
+        // One of the vault's files cannot be read: the last backup stays, and the line does not send anyone to the folder.
+        let last = get(t.f, "kept/My backups/$name")
+        provide { app.device.Memory(t.f) } { t.w.s.write_auto(app.backup.Read { missing: 1, unread: 1 }) }
+        t.turn(250)
+        assert has(seen(mut t.w), "AXStaticText ${app.BACKUP_UNREAD}") && !seen(mut t.w).contains("Choose the folder again") && get(t.f, "kept/My backups/$name") == last
         // A write that fails is said here and on the list, and tried again after the next change.
         put(t.f, "panel/broken", "")
         t.save("fir.example", 300)?

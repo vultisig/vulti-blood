@@ -6,6 +6,7 @@ layer NoPhone: Java {
     fn ask(_what: i32, _a: [u8], _b: [u8]) -> i64 { -1 }
     fn take(mut _out: [u8]) { }
     fn boot() -> u64 { 0 }
+    fn ends(mut _out: [u8]) -> u64 { 0 }
 }
 
 test "Android's disk: a file that is there, one that is not, and one taken away are told apart, as a save of the vault needs" {
@@ -16,6 +17,38 @@ test "Android's disk: a file that is there, one that is not, and one taken away 
             assert app.device.Disk.checked_read("slots/a") == .Some(.Some([1u8, 2].to_vec()))
             assert app.device.Disk.checked_remove("slots/a") == .Some(true)
             assert app.device.Disk.checked_remove("slots/a") == .Some(false)
+        }
+    }
+}
+
+/// The time of a file's bytes, and its number on the disk.
+fn made(f: str) -> (i64, u64) needs { std.sys.Fs } { try { let s = std.sys.Fs.lstat("list-fixture/$f")?; (s.modified.ns, s.inode) } catch { _ => (0, 0) } }
+
+test "Android's disk: the list of passkeys, which the main vault's session writes alone, is as new as the slots and made after Get's stores" {
+    provide { std.sys.Host, std.os.Libc, NoPhone } {
+        provide { app.device.Folder("list-fixture") } {
+            for f in ["slots/a", "slots/b", "quick.bin", "quick-memo.bin", "quick-decoy.bin"] { assert app.device.Disk.write(f, [1u8]) }
+            app.places.even()
+            let slots = made("slots/a").0
+            assert slots != 0
+            std.sys.Clock.sleep(std.time.Duration { ns: 20000000 })
+            for _ in 0..2 {
+                app.fill.list_these([app.fill.Key { rp_id: "oak.example", credential_id: [1], user_handle: [2], user_name: "ada" }])
+                assert made("passkeys.json").1 != 0
+                for f in ["slots/a", "slots/b", "quick.bin", "quick-decoy.bin", "slots"] { assert made(f).0 == made("passkeys.json").0 }
+            }
+            // Get's job has made it anew by then, as the decoy's session does: the same list is not made once more.
+            let was = made("passkeys.json").1
+            app.fill.list_these([app.fill.Key { rp_id: "oak.example", credential_id: [1], user_handle: [2], user_name: "ada" }])
+            assert was != 0 && made("passkeys.json").1 == was
+            app.fill.list_these([app.fill.Key { rp_id: "oak.example", credential_id: [1], user_handle: [2], user_name: "bob" }])
+            assert made("passkeys.json").1 != was
+            // Another session's round writes it again, after the others.
+            was = made("passkeys.json").1
+            app.stored.stores_again()
+            assert made("passkeys.json").1 != was
+            app.fill.list_these([])
+            assert made("passkeys.json") == (0, 0)
         }
     }
 }

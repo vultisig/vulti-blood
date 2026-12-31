@@ -28,7 +28,7 @@ echo 'Package { name: "ui", src: "." }' > ui/package.blood
 {
     echo 'namespace ui.android'
     sed -n '/^pub fn scaled_size(/,/^}/p' "$ui/android/view.blood"
-    sed -n '/^pub const TYPING_TEXT:/p' "$ui/android/view.blood"
+    sed -n '/^pub const TYPING_TEXT:/p; /^pub const TYPING_SECRET:/s/ui.IME_SECURE/2/p' "$ui/android/view.blood"
     sed -n '/^pub const EV_.*: u32 = [0-9]/p' "$ui/android/view.blood" "$ui/android/editor.blood" "$ui/android/access.blood"
 } > ui/android.blood
 {
@@ -41,7 +41,6 @@ echo 'Package { name: "ui", src: "." }' > ui/package.blood
         s/ui.android.route_text_with/hold_record/
         p
     }' "$here/../entry.blood"
-    sed -n '/^fn preview_button_size(/,/^}/p' "$here/../preview.blood"
 } > app/idle.blood
 cp "$root/blood/ui_app/core/autolock.blood" "$here/idle_tests.blood" app/
 {
@@ -57,16 +56,8 @@ pub fn host_clipboard_read(host: u64) -> Option<str> {
     assert host == 9
     .Some("synthetic")
 }
-pub fn sync_field_clipboard_in(mut w: ui.Scene, host: u64, ev: HostEvent) {
-    assert host == 1 && ev.kind == EV_KEY && ev.a == 118 && ev.mods == 1
-    w.reads += 1
-}
 BLOOD
 cat >> ui/android.blood <<'BLOOD'
 pub fn cancel(mut w: ui.Scene) { w.cancelled = true }
-pub fn route_text_with<F>(mut w: ui.Scene, mut f: F, ev: ui.engine.HostEvent, text: [u8], draw: || -> (), on: || -> ()) {
-    assert w.reads == 1 && ev.kind == ui.engine.EV_KEY && ev.a == 118 && ev.mods == 1 && text.is_empty()
-    w.routes += 1
-}
 BLOOD
 blood test app

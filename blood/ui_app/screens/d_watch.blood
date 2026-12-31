@@ -1,0 +1,725 @@
+// The phone's watch as a co-signer, by its screens (CosignerModel.swift 45 to 330, `showCode` and `askUnlock` of AppModel.swift, `needsCode` of
+// EmergencyModel.swift, EmergencyViews.swift 973 to 1085, `TotpCardRow` of RootView.swift, `sendPieces` and `canGive` of CosignPhone.swift): Add device's
+// choice, adding it with a second member, the ask at an unlock before the code shows, a locked Get's code, and a one-device vault's code where its key
+// is wanted and the watch opened it. And the other device's side after a scan (`CosignSurvivor`); that over an open link is screens/d_cosign.blood.
+//
+// What the watch says comes by `s.system.watch` (core/watch_host.blood) and is looked at once in every round (`wrist_turn`). Its clock is in
+// milliseconds. A device without a watch asks nothing and offers nothing.
+//
+// NOT here: "This device, a watch and a QR code" at setup.
+namespace app.system
+
+/// "Unlocked with": how long it is read.
+const OPENED_FOR: u64 = 700
+
+/// What goes on once the code has opened the vault (`afterCode`).
+@derive(Copy, Eq) pub enum After { Nothing, Device, Watch, Keys { removing: u8 } }
+
+@derive(Copy, Eq) enum Way {
+    /// The vault's other devices with an open link are asked, one after the other.
+    Links
+    /// The code for one of them is on the screen; then it has scanned.
+    Code, Scanned
+    /// The second member is ready: the question is on the watch, and then the part is waited for.
+    Watch, Part
+}
+/// The watch is being added. SECRET: `end` it.
+struct AddWatch {
+    way: Way = .Links
+    /// The vault's own objects, for as long as it lasts, and the open vault, by its number in the core.
+    stored: app.stored.Stored, unlocked: u64
+    /// The emergency key in hand is the second member: its share, or 0. Else `other` is a device's id.
+    key: u64 = 0, other: u8 = 0
+    id: u8 = 0, seed: Vec<u8> = []
+    links: Vec<u8> = []
+    /// What is said to the other device, one or none; what it answered; and its channel after a scan.
+    asking: Vec<app.wrist.Asking> = [], said: Vec<app.wrist.Heard> = [], side: app.pair.Side = app.pair.Side {}
+    /// On the watch's clock; 0: nobody is waited for.
+    until: u64 = 0
+}
+fn AddWatch.end(mut a: AddWatch) {
+    a.stored.end()
+    app.call.end(a.key)
+    a.key = 0
+    a.seed.zeroize()
+    for x in mut a.asking { x.wipe() }
+    a.asking = []
+    a.side.end()
+}
+
+/// Another device adds a co-signer, and this one scanned its code.
+struct HelpWatch { stored: app.stored.Stored, side: app.pair.Side, helper: app.wrist.Helper, until: u64 }
+fn HelpWatch.end(mut h: HelpWatch) { h.helper.wipe(); h.stored.end(); h.side.end() }
+
+/// SECRET: a locked Get's code, asked of the watch.
+struct WatchCode { of: str = "", asking: str = "", from: str = "", whole: Option<vault.entry.Totp> = .None }
+fn WatchCode.wipe(mut c: WatchCode) { if std.mem.replace(mut c.whole, .None) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) }; c = WatchCode {} }
+
+@derive(Copy, Eq) struct Given { open: u64 = 0, version: u64 = 0, turns: u64 = 0 }
+/// What this device asks of its watch, and of another device for it. One or none of each.
+pub struct Wrist {
+    adding: Vec<AddWatch> = [], left: Vec<AddWatch> = []
+    helping: Vec<HelpWatch> = []
+    /// The watch is asked to open `flow.stored`, and then the open vault while the person reads who opened it. `name`: the vault's. SECRET.
+    asking: bool = false, opened: u64 = 0, shown_at: u64 = 0, name: str = ""
+    after: After = .Nothing
+    code: WatchCode = WatchCode {}
+    /// The open vault, its version and the session that the pieces were made for.
+    given: Given = Given {}
+}
+
+fn watch_now(s: app.App) -> u64 { s.system.watch.now }
+fn say_no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: why.clone() } }
+
+// ------------------------------------------------------------------- may it
+
+/// Add device can offer the watch: one is paired, and none helps this vault yet (`canAddWatch`). The decoy looks the same.
+pub fn can_add_watch(s: app.App) -> bool {
+    if !s.open.there() || s.system.watch.phone.is_empty() || !s.system.watch.paired || !s.system.wrist.adding.is_empty() { return false }
+    for r in s.system.cosign.rows { if !r.left_out { return false } }
+    true
+}
+/// A one-device vault that its watch opened: what changes its keys needs the code's share.
+pub fn wants_code(s: app.App) -> bool { s.open.there() && s.key_share == 0 && !s.system.cosign.rows.is_empty() && s.open.stored.one_device() }
+/// Unlock asks for the name first and then the watch (`askUnlock`), where a one-device vault opens with its key otherwise.
+pub fn watch_opens(s: app.App) -> bool { s.main_one && s.system.cosign.helped }
+pub fn adding_watch(s: app.App) -> bool { !s.system.wrist.adding.is_empty() }
+/// A run of these is on, or the watch is being asked.
+pub fn wrist_on(s: app.App) -> bool { let w = s.system.wrist; !w.adding.is_empty() || !w.helping.is_empty() || w.asking || w.opened != 0 }
+/// The loop has to come back by itself: another device may say something.
+pub fn wrist_waits(s: app.App) -> bool { wrist_on(s) || !s.system.wrist.left.is_empty() || s.system.watch.calls() }
+/// This device's code for the other one, "" for none. SECRET until it was answered.
+pub fn wrist_code(s: app.App) -> str { if s.system.wrist.adding.is_empty() { "" } else { s.system.wrist.adding[0].side.qr.clone() } }
+pub fn wrist_shows(s: app.App) -> bool { !s.system.wrist.adding.is_empty() && s.system.wrist.adding[0].way == .Code }
+
+/// The channels in use, and whether the other side is still to come.
+pub fn wrist_sessions(s: app.App, mut all: Vec<(str, bool)>) {
+    for a in s.system.wrist.adding { app.one_session(mut all, a.side.ch) }
+    for a in s.system.wrist.left { app.one_session(mut all, a.side.ch) }
+    for h in s.system.wrist.helping { app.one_session(mut all, h.side.ch) }
+}
+/// Its code waited for this device's address. True: it is there now.
+pub fn wrist_dress(mut s: app.App) -> bool needs { app.link.Link } fails { app.call.Fault } { let new = false; for a in mut s.system.wrist.adding { if a.side.dress()? { new = true } }; new }
+
+// ------------------------------------------------------------ what is pressed
+
+@derive(Copy, Eq) pub enum WatchMsg {
+    /// Add device's choice, and "Add again" in Settings.
+    Add
+    Phone
+    /// The watch did not answer: once more; and the picture key instead.
+    Again
+    Picture
+}
+fn on_watch(mut s: app.App, m: WatchMsg) {
+    match m {
+        .Add => if can_add_watch(s) && (s.screen == .Unlocked || s.screen == (app.Screen.System { screen: .WatchChoice })) { s.path = []; s.todo.push(.System { work: .AddWatch }) }
+        .Phone => if s.screen == (app.Screen.System { screen: .WatchChoice }) { s.rest(); s.todo.push(.AddDevice) }
+        .Again => if s.screen is .System { screen } { if screen is .CodeOpen { .. } { s.todo.push(.System { work: .AskWatchAgain }) } }
+        .Picture => if s.screen is .System { screen } { if screen is .CodeOpen { .. } { s.screen = .KeyOpen } }
+    }
+}
+
+/// It locks and asks for the code, then goes on (`needsCode`). A vault that has no code (decision 83) opens with its picture alone.
+fn need_code(mut s: app.App, hint: str, then: After) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let picture = s.open.stored.no_code()
+    s.lock()
+    s.system.wrist.after = then
+    s.screen = if picture { .KeyOpen } else { .System { screen: .CodeOpen { hint: hint.clone(), code: true } } }
+}
+/// Add device, New keys and Remove, where the vault was opened by its watch. True: the code is asked for first.
+pub fn code_first(mut s: app.App, then: After) -> bool needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    if !wants_code(s) { return false }
+    let hint = match then { .Device => "Adding a device needs it", .Watch => "Adding your watch needs it", .Keys { removing } => if removing == 0 { "Making new keys needs it" } else { "Removing your watch needs it" }, .Nothing => "" }
+    need_code(mut s, hint, then)
+    true
+}
+/// The code, or the picture, has opened it.
+pub fn code_opened(mut s: app.App) {
+    match std.mem.replace(mut s.system.wrist.after, .Nothing) {
+        .Nothing => ()
+        .Device => s.todo.push(.AddDevice)
+        .Watch => s.todo.push(.System { work: .AddWatch })
+        .Keys { removing } => s.todo.push(.System { work: .NewKeys { removing } })
+    }
+}
+
+/// Done, Cancel and Lock: what the code was asked for is not wanted any more.
+pub fn wrist_done(mut s: app.App) { s.system.wrist.after = .Nothing }
+/// Off the screen (`App.stop`): the watch is told, and in the next round the other device.
+fn wrist_stopped(mut s: app.App) {
+    if !s.system.watch.phone.is_empty() { s.system.watch.phone[0].cancel(); s.system.watch.phone[0].stop_unlock() }
+    while move app.wrist.taken(mut s.system.wrist.adding) is .Some(a) { s.system.wrist.left.push(move a) }
+    if std.mem.replace(mut s.system.wrist.asking, false) || s.system.wrist.opened != 0 { let v = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty()); v.end() }
+    app.call.end(std.mem.replace(mut s.system.wrist.opened, 0))
+    std.text.zeroize(mut s.system.wrist.name)
+    s.system.wrist.name = ""
+    for h in mut s.system.wrist.helping { h.until = 1 }
+}
+/// The app ends.
+pub fn wrist_ends(mut s: app.App) {
+    wrist_stopped(mut s)
+    for a in mut s.system.wrist.left { a.end() }
+    for h in mut s.system.wrist.helping { h.end() }
+    s.system.wrist.code.wipe()
+    s.system.wrist = Wrist {}
+    s.system.watch.wipe()
+}
+
+// ------------------------------------------------------------------ adding
+
+/// Add your watch (`addCosigner`): the person first.
+fn add_watch(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    if !can_add_watch(s) { return }
+    if code_first(mut s, .Watch) { return }
+    if s.open.stored.one_device() && s.key_share == 0 { return }
+    s.stop()
+    s.check_person(s.t("Add your watch"), "", .System { then: .AddWatch })
+}
+
+/// The entries that have a one-time code, in the core's frame. SECRET.
+fn with_codes(s: app.App) -> Vec<u8> {
+    let (n, room) = (0u32, 4u64)
+    for e in s.open.contents.entries { if e.totp.is_some() { n += 1; room += mac.wire.room_of(e) } }
+    let b = std.bytes.Bytes.with_capacity(room)
+    defer b.zeroize()
+    b.push_u32_le(n)
+    for e in s.open.contents.entries { if e.totp.is_some() { mac.wire.put_entry(mut b, e) } }
+    b.view_of().to_vec()
+}
+fn challenge_of(blob: [u8]) -> Vec<u8> {
+    if blob.is_empty() { return [] }
+    try { let v = app.stored.vault_from(blob)?; defer app.call.end(v); app.call.bytes(256, |mut out| mac.opening.vb_mac_vault_unlock_challenge(v, mut out))? } catch { app.call.Fault { .. } => [] }
+}
+
+/// The person has said yes. No key changes and nothing locks.
+fn add_watch_go_on(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if !can_add_watch(s) || (s.open.stored.one_device() && s.key_share == 0) { return }
+    let decoy = s.open.stored.decoy
+    let a = AddWatch { stored: s.open.stored.for_code()?, unlocked: s.open.unlocked }
+    errdefer a.end()
+    if s.key_share != 0 {
+        a.key = app.stored.copy_share(s.key_share)?
+        a.other = app.call.flag(|mut out| mac.key.vb_mac_key_share_device_id(a.key, mut out))?
+    }
+    let taken: Vec<u8> = []
+    if app.beside.kept() is .Some(k) { for e in app.cosigners.read(k) { taken.push(e.id) } }
+    let owners: Vec<(u8, Vec<u8>)> = a.stored.roster.clone()
+    let of = app.wrist.Vault {
+        share: a.stored.share, vault: a.stored.vault, unlocked: if decoy { 0 } else { a.unlocked }, me: a.stored.device, epoch: a.stored.epoch()?
+        owners, names: a.stored.names.clone(), vault_key: app.keys.public_key(a.stored.share)?
+        decoy: if s.open.contents.decoy is .Some(d) { challenge_of(d.vault) } else { [] }
+        mark: if decoy { "" } else { app.auto.mark_of(app.stored.blob_of_vault(a.stored.vault)?) }
+        taken, entries: with_codes(s)
+    }
+    let .Some((id, seed)) = move s.system.watch.phone[0].add(move of) else { fail say_no("too many co-signers") }
+    a.id = id
+    a.seed = seed
+    // An open link asks for no scan; a decoy is on none.
+    if a.key == 0 && !decoy {
+        if s.is_own_device() { a.links.push(s.flow.peer) }
+        s.each_link() { mut s => if s.is_own_device() { a.links.push(s.flow.peer) } }
+    }
+    s.system.wrist.adding = []
+    s.system.wrist.adding.push(move a)
+    let went: Result<(), app.call.Fault> = try { if s.system.wrist.adding[0].key != 0 { offer_watch(mut s) } else { next_member(mut s)? } }
+    if went is .Err(e) { watch_failed(mut s, e) }
+}
+
+/// To the device `to`, over its link.
+fn say_link(mut s: app.App, to: u8, move o: app.link.Out) needs { app.link.Link } {
+    let m = app.pieces.whole(move o)
+    defer m.zeroize()
+    app.send_code(mut s, to, m)
+    s.each_link() { mut s => app.send_code(mut s, to, m) }
+}
+
+/// The next linked device is asked; with none left, the code is shown for one to scan.
+fn next_member(mut s: app.App) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let (id, me, now) = (s.system.wrist.adding[0].id, s.system.wrist.adding[0].stored.device, watch_now(s))
+    for x in mut s.system.wrist.adding[0].asking { x.wipe() }
+    s.system.wrist.adding[0].asking = []
+    let seed = s.system.wrist.adding[0].seed.clone()
+    defer seed.zeroize()
+    while app.wrist.taken(mut s.system.wrist.adding[0].links) is .Some(to) {
+        if !s.linked_to(to) { continue }
+        let x = app.wrist.Asking.linked(id, me, seed)
+        let o = x.request(0)?
+        s.system.wrist.adding[0].asking.push(move x)
+        s.system.wrist.adding[0].other = to
+        s.system.wrist.adding[0].way = .Links
+        s.system.wrist.adding[0].until = now + app.wrist.READY_LINKED
+        s.system.watch.at(now + app.wrist.READY_LINKED)
+        s.screen = .Working { title: "" }
+        say_link(mut s, to, move o)
+        return
+    }
+    s.system.wrist.adding[0].other = 0
+    s.system.wrist.adding[0].until = 0
+    s.system.wrist.adding[0].asking.push(app.wrist.Asking.scanned(id, me, seed))
+    s.system.wrist.adding[0].side = app.pair.offer(app.pair.UNLOCK, s.system.wrist.adding[0].stored.name)?
+    s.system.wrist.adding[0].way = .Code
+    s.screen = .System { screen: .WatchScan }
+}
+
+/// The second member is there: the question goes to the watch.
+fn offer_watch(mut s: app.App) needs { app.device.Keys, key_shares.Vc } {
+    let (other, now) = (s.system.wrist.adding[0].other, watch_now(s))
+    s.system.wrist.adding[0].way = .Watch
+    s.system.wrist.adding[0].until = 0
+    provide { app.WatchOwn } { s.system.watch.phone[0].offer_watch(other, now) }
+    s.screen = .System { screen: .WatchAdd }
+}
+
+/// The watch has said who it is, and wants both parts.
+fn give_part(mut s: app.App, seed: [u8], key: [u8], pin: [u8], name: str) needs { app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let now = watch_now(s)
+    if s.system.wrist.adding[0].key != 0 {
+        let (k, me, id) = (s.system.wrist.adding[0].other, s.system.wrist.adding[0].stored.device, s.system.wrist.adding[0].id)
+        let mine = app.wrist.sealed_part(s.system.wrist.adding[0].key, k, me, id, seed, key)?
+        s.system.watch.phone[0].part(mine, now)
+        return
+    }
+    let linked = !s.system.wrist.adding[0].asking[0].run.is_empty()
+    let o = s.system.wrist.adding[0].asking[0].key(s.system.wrist.adding[0].unlocked, key, pin, name)?
+    let to = s.system.wrist.adding[0].other
+    if linked { say_link(mut s, to, move o) } else { s.system.wrist.adding[0].side.ch.send(move o)? }
+    let until = now + (if linked { app.wrist.PART_LINKED } else { app.wrist.PART_SCANNED })
+    s.system.wrist.adding[0].way = .Part
+    s.system.wrist.adding[0].until = until
+    s.system.watch.at(until)
+}
+
+/// What the other device answers over its link (`heard_cosigners`): looked at in the round, not among the links. True: it was for this.
+fn heard_member(mut s: app.App, m: app.link.In) -> bool {
+    if !app.wrist.for_host(m.t()) { return false }
+    let from = s.flow.peer
+    for a in mut s.system.wrist.adding {
+        if a.other != from || a.asking.is_empty() || a.asking[0].run.is_empty() { continue }
+        match move a.asking[0].heard(m) { .Nothing => (), h => a.said.push(move h) }
+    }
+    true
+}
+
+/// It has joined: kept beside the main vault, said to the others, and asked from now on.
+fn watch_added(mut s: app.App, move e: app.cosigners.Entry) needs { app.device.Disk, app.link.Link } {
+    let .Some(b) = move app.wrist.taken(mut s.system.wrist.adding) else { return }
+    let a = move b
+    if !a.asking.is_empty() {
+        let o = a.asking[0].done(e)
+        if a.asking[0].run.is_empty() { try { a.side.ch.send(move o)? } catch { app.call.Fault { .. } => () } } else { say_link(mut s, a.other, move o) }
+    }
+    a.end()
+    keep_cosigner(mut s, e)
+    s.stop()
+    s.screen = .Finished { title: s.words.with("{0} added", [e.name.clone()]), hint: s.t("It helps you unlock while it's near and showing Vulti") }
+}
+/// `keepCosigner`
+fn keep_cosigner(mut s: app.App, e: app.cosigners.Entry) needs { app.device.Disk } {
+    app.beside.change() { mut k => k.set("cosigners", app.cosigners.list(app.wrist.added(e, app.cosigners.read(k)))); true }
+    s.system.cosign.of = 0
+    s.system.cosign.say = true
+    s.system.watch.again()
+}
+
+fn watch_failed(mut s: app.App, e: app.call.Fault) needs { app.link.Link } {
+    // `FailureText`: whoever does not answer in time is not found.
+    let why = if e.why == "Timed out" { s.t("Other device not found") } else { s.t(s.said(e)) }
+    s.fail(why)
+}
+/// The other device of a run that is over hears of it.
+fn end_left(mut s: app.App) needs { app.link.Link } {
+    while move app.wrist.taken(mut s.system.wrist.left) is .Some(l) {
+        let a = move l
+        if !a.asking.is_empty() && !a.asking[0].run.is_empty() { let o = a.asking[0].end(); say_link(mut s, a.other, move o) }
+        if a.side.ch.there() { a.side.fail_with("cancelled") }
+        a.end()
+    }
+}
+
+// ------------------------------------------------------------------ unlock
+
+/// Before this device's code shows (`unlockWithCosigner`): the watch is asked for the vault in `flow`, or for its decoy the same way. False: the code
+/// for another device is what comes now.
+pub fn ask_watch(mut s: app.App, name: str) -> bool needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let one = s.flow.stored.one_device()
+    std.text.zeroize(mut s.system.wrist.name)
+    s.system.wrist.name = if one { vault.text.own(name) } else { "" }
+    if watch_asked(mut s)? { return true }
+    if one { watch_silent(mut s) }
+    one
+}
+fn watch_asked(mut s: app.App) -> bool needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    if s.system.watch.phone.is_empty() || !s.system.watch.here { return false }
+    let (epoch, now, mark) = (s.flow.stored.epoch()?, watch_now(s), s.system.watch.mark.clone())
+    let .Some(who) = s.system.watch.phone[0].can_unlock(epoch) else { return false }
+    let (share, open) = (s.flow.stored.share, s.flow.stored.vault)
+    provide { app.WatchOwn } { s.system.watch.phone[0].unlock(share, open, epoch, mark, now) }
+    s.system.wrist.asking = true
+    s.screen = .Working { title: s.words.with("Asking {0}", [who]) }
+    true
+}
+/// A vault on this device alone has no other to scan with: the code.
+fn watch_silent(mut s: app.App) {
+    let v = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty())
+    let code = !v.no_code()
+    v.end()
+    s.screen = .System { screen: .CodeOpen { hint: "", code } }
+}
+fn ask_again(mut s: app.App) {
+    let name = vault.text.own(s.system.wrist.name)
+    if name.is_empty() || s.open.there() { return }
+    s.stop()
+    s.check_person(s.t("Unlock vault"), "", .ShowCode { name: move name })
+}
+
+/// "Helped <time>" (`noteCosigner`).
+fn note_helped(mut s: app.App, id: u8) needs { app.device.Disk } {
+    let at = s.now
+    app.beside.change() { mut k =>
+        let used = if k.raw("cosign_used") is .Some(b) { app.link.read(b) ?? app.link.In {} } else { app.link.In {} }
+        used.set_num("$id", at)
+        k.set("cosign_used", used.whole())
+        true
+    }
+    s.system.cosign.of = 0
+}
+
+// ------------------------------------------------------------------- codes
+
+/// This device's pieces and what they are of, beside the roster: a locked Get knows its piece and not its entry. And the watch's pieces to the watch.
+fn give_pieces(mut s: app.App) needs { app.device.Disk } {
+    if !s.open.there() || s.open.stored.decoy || s.system.watch.phone.is_empty() { return }
+    let of = Given { open: s.open.unlocked, version: s.open.version, turns: s.system.watch.turns }
+    if s.system.wrist.given == of { return }
+    s.system.wrist.given = of
+    if !app.beside.is_main(s.open.stored) { return }
+    let .Some(k) = app.beside.kept() else { return }
+    if app.cosigners.live(app.cosigners.read(k)).is_empty() { return }
+    let all = with_codes(s)
+    defer all.zeroize()
+    if move name_pieces(s, all) is .Some(ids) {
+        if ids != named(k) {
+            app.beside.change() { mut k =>
+                if ids.is_empty() { k.drop("cosign_codes") } else { let m = app.link.In {}; for i in ids { m.set(i.0, app.cosigners.quoted(i.1)) }; k.set("cosign_codes", m.whole()) }
+                true
+            }
+        }
+    }
+    let mark = s.system.watch.mark.clone()
+    let key = app.keys.public_key(s.open.stored.share) ?? []
+    s.system.watch.phone[0].give_pieces(s.open.unlocked, all, mark, key)
+}
+fn name_pieces(s: app.App, all: [u8]) -> Option<Vec<(str, str)>> {
+    let (h, me) = (s.open.unlocked, s.open.stored.device.to_u64())
+    let b = try { app.call.checked(4096 + 2 * all.len(), |mut out| mac.activity.vb_mac_unlocked_vault_code_pieces(h, all, me, mut out))? } catch { app.call.Fault { .. } => return .None }
+    defer b.zeroize()
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let .Some(mine) = i.entries() else { return .None }
+    defer mac.wire.wipe_all(mut mine)
+    let out: Vec<(str, str)> = []
+    for e in mine { if e.totp is .Some(t) { if t.piece != 0 { out.push((app.wrist.piece_name(t), e.id.clone())) } } }
+    std.slice.sort_by(mut out, |a, b| a.0.cmp(b.0))
+    .Some(out)
+}
+fn named(k: app.link.In) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    let m = if k.raw("cosign_codes") is .Some(b) { app.link.read(b) ?? app.link.In {} } else { app.link.In {} }
+    for f in m.fields { if m.maybe(f.0) is .Some(id) { out.push((f.0.clone(), id)) } }
+    std.slice.sort_by(mut out, |a, b| a.0.cmp(b.0))
+    out
+}
+
+/// This device's piece of the code that a locked Get shows, as it is named; "": none.
+fn piece_wanted(s: app.App) -> str {
+    if s.open.there() { return "" }
+    let .Some(n) = s.found() else { return "" }
+    if s.got is .Some(all) { if all[n].totp is .Some(t) { if t.piece != 0 { return app.wrist.piece_name(t) } } }
+    ""
+}
+/// The watch gives the rest with nothing to press, once for each code that comes up (`askCosigner`).
+fn ask_code(mut s: app.App) needs { app.device.Disk, key_shares.Vc } {
+    if s.system.wrist.code.of.is_empty() && s.got.is_none() { return }
+    let want = piece_wanted(s)
+    if s.system.wrist.code.of == want { return }
+    s.system.wrist.code.wipe()
+    s.version += 1
+    if s.system.watch.phone.is_empty() { return }
+    s.system.watch.phone[0].stop_code()
+    if want.is_empty() { return }
+    s.system.wrist.code.of = want.clone()
+    let .Some(who) = s.system.watch.phone[0].connected() else { return }
+    let .Some(k) = app.beside.kept() else { return }
+    let entry = ""
+    for i in named(k) { if i.0 == want { entry = i.1.clone() } }
+    if entry.is_empty() { return }
+    for e in app.cosigners.live(app.cosigners.read(k)) { if e.id == who { s.system.wrist.code.asking = e.name.clone() } }
+    let .Some(n) = s.found() else { return }
+    let mine: Vec<vault.entry.Totp> = []
+    defer wipe_codes(mut mine)
+    if s.got is .Some(all) { if all[n].totp is .Some(t) { mine.push(t.twin()) } }
+    if mine.is_empty() { return }
+    let now = watch_now(s)
+    s.system.watch.phone[0].code(entry, mine[0], now)
+}
+fn wipe_codes(mut all: Vec<vault.entry.Totp>) { for t in mut all { std.text.zeroize(mut t.secret) } }
+fn code_came(mut s: app.App, frame: [u8], name: str) {
+    if s.system.wrist.code.of.is_empty() || s.system.wrist.code.asking.is_empty() { return }
+    s.system.wrist.code.asking = ""
+    let i = mac.wire.In.new(frame)
+    let .Some(t) = i.totp() else { return }
+    s.system.wrist.code.whole = .Some(move t)
+    s.system.wrist.code.from = name.clone()
+}
+/// Who is being asked for the rest of the piece `t`; "": nobody.
+pub fn code_asked_of(s: app.App, t: vault.entry.Totp) -> str { let c = s.system.wrist.code; if t.piece == 0 || c.asking.is_empty() || c.of != app.wrist.piece_name(t) { "" } else { c.asking.clone() } }
+/// The code that the watch completed, and its name. SECRET.
+pub fn code_of_watch(s: app.App, t: vault.entry.Totp) -> Option<(vault.entry.Totp, str)> {
+    let c = s.system.wrist.code
+    if t.piece == 0 || c.whole.is_none() || c.of != app.wrist.piece_name(t) { return .None }
+    if c.whole is .Some(w) { .Some((w.twin(), c.from.clone())) } else { .None }
+}
+
+// ------------------------------------------------- the other device, after a scan
+
+/// The device whose unlock code was scanned adds a co-signer: the scan is the approval, and this one gives its part (`CosignSurvivor.take`).
+pub fn asked_to_cosign(mut s: app.App, m: app.link.In) needs { app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let from = s.flow.peer
+    if app.who(s.flow.stored, s.flow.pin) != from { fail say_no("unknown device") }
+    let mine = app.call.bytes(256, |mut out| mac.opening.vb_mac_vault_unlock_challenge(s.flow.stored.vault, mut out))?
+    if m.bytes("challenge")? != mine { fail say_no(s.t("Not your vault")) }
+    // Never the decoy vault: its share is no part of a co-signer's, and the record would go beside the real one.
+    if s.flow.stored.decoy { fail say_no("Unexpected: co-signer") }
+    let stored = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty())
+    let side = app.pair.Side { ch: std.mem.replace(mut s.flow.ch, app.link.Channel {}), pin: s.flow.pin.clone() }
+    s.flow.end()
+    let helper = app.wrist.Helper.scanned(stored.share, stored.device, from)
+    let h = HelpWatch { stored: move stored, side: move side, helper: move helper, until: s.now + app.wrist.KEY_WAIT / 1000 }
+    errdefer h.end()
+    let got = h.helper.answer(m)
+    let .Some(o) = move got.say else { h.side.fail_with("could not go on"); fail say_no("Unexpected: ${m.t()}") }
+    h.side.ch.send(move o)?
+    s.system.wrist.helping.push(move h)
+    s.screen = .System { screen: .WatchHelp }
+}
+
+fn help_round(mut s: app.App) needs { app.device.Disk, app.link.Link, key_shares.Vc } {
+    if s.system.wrist.helping.is_empty() { return }
+    let went: Result<Option<app.cosigners.Entry>, app.call.Fault> = try { help_step(mut s)? }
+    match move went {
+        .Ok(.None) => ()
+        .Ok(.Some(e)) => {
+            drop_help(mut s, "")
+            keep_cosigner(mut s, e)
+            s.stop()
+            s.screen = .Finished { title: s.words.with("{0} is a co-signer", [e.name.clone()]), hint: s.t("It helps unlock when it is near and showing Vulti") }
+            s.version += 1
+        }
+        .Err(e) => {
+            let left = s.system.wrist.helping[0].until <= 1
+            drop_help(mut s, if left { "cancelled" } else { "could not go on" })
+            // One that the person left says nothing over what they went to.
+            if !left { watch_failed(mut s, e); s.version += 1 }
+        }
+    }
+}
+fn drop_help(mut s: app.App, why: str) needs { app.link.Link } {
+    while move app.wrist.taken(mut s.system.wrist.helping) is .Some(x) { let h = move x; if !why.is_empty() { h.side.fail_with(why) }; h.end() }
+}
+/// What has come of the other device; the new co-signer once it is there.
+fn help_step(mut s: app.App) -> Option<app.cosigners.Entry> needs { app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    loop {
+        if s.now >= s.system.wrist.helping[0].until { fail say_no("No host") }
+        let came = s.system.wrist.helping[0].side.ch.next()?
+        let .Some(x) = move came else { return .None }
+        let m = move x
+        defer m.wipe()
+        let got = s.system.wrist.helping[0].helper.answer(m)
+        if got.kept is .Some(e) { return .Some(e.clone()) }
+        if move got.say is .Some(o) {
+            s.system.wrist.helping[0].side.ch.send(move o)?
+            s.system.wrist.helping[0].until = s.now + app.wrist.DONE_WAIT / 1000
+        } else { fail say_no("Unexpected: ${m.t()}") }
+    }
+}
+
+// --------------------------------------------------------------- the round
+
+/// What the watch and the other device have said since, and whose time is over.
+fn wrist_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, app.Worker, key_shares.Vc } {
+    s.system.watch.moved = false
+    if s.system.watch.wake != 0 && watch_now(s) >= s.system.watch.wake { s.system.watch.wake = 0 }
+    end_left(mut s)
+    help_round(mut s)
+    while move app.wrist.taken(mut s.system.watch.news) is .Some(n) { watch_says(mut s, move n); s.version += 1 }
+    if !s.system.wrist.adding.is_empty() {
+        let went: Result<(), app.call.Fault> = try { add_round(mut s)? }
+        if went is .Err(e) { watch_failed(mut s, e); s.version += 1 }
+    }
+    if s.system.wrist.opened != 0 { if watch_now(s) >= s.system.wrist.shown_at { enter_with_watch(mut s) } else { let at = s.system.wrist.shown_at; s.system.watch.at(at) } }
+    ask_code(mut s)
+    give_pieces(mut s)
+}
+
+fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+    let adding = !s.system.wrist.adding.is_empty()
+    match move n {
+        .Unlocked { unlocked, id, name, near } => {
+            if !s.system.wrist.asking { app.call.end(unlocked); return }
+            s.system.wrist.asking = false
+            s.system.wrist.opened = unlocked
+            s.system.wrist.shown_at = watch_now(s) + OPENED_FOR
+            note_helped(mut s, id)
+            s.screen = .System { screen: .WatchOpened { title: s.words.with("Unlocked with {0} ({1})", [name.clone(), if near == "uwb" { "UWB" } else { "Bluetooth" }]) } }
+        }
+        .NoUnlock => {
+            if !s.system.wrist.asking { return }
+            s.system.wrist.asking = false
+            if s.flow.stored.one_device() { watch_silent(mut s); return }
+            let went: Result<(), app.call.Fault> = try { s.offer(app.pair.UNLOCK)?; s.screen = .Hosting }
+            if went is .Err(e) { watch_failed(mut s, e) }
+        }
+        .Code { frame, name, .. } => { let f = move frame; defer f.zeroize(); code_came(mut s, f, name) }
+        .NoCode => s.system.wrist.code.asking = ""
+        .Part { seed, key, pin, name, .. } => {
+            let x = move seed
+            defer x.zeroize()
+            if !adding { return }
+            let went: Result<(), app.call.Fault> = try { give_part(mut s, x, key, pin, name)? }
+            if went is .Err(e) { watch_failed(mut s, e) }
+        }
+        .Added { id, pin, key, name, epoch } => if adding { watch_added(mut s, app.cosigners.Entry { id, pin: move pin, key: move key, name: move name, at: s.now, epoch }) }
+        .NotAdded { why } => if adding { watch_failed(mut s, say_no(why)) }
+        // Cancel on the watch, once the question is there.
+        .Declined => if adding { if s.system.wrist.adding[0].way == .Watch || s.system.wrist.adding[0].way == .Part { watch_failed(mut s, say_no("Denied")) } }
+        other => app.wrist.wipe_news(move other)
+    }
+}
+
+fn add_round(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let now = watch_now(s)
+    // After a scan it says what it says on a channel of its own.
+    while !s.system.wrist.adding.is_empty() && s.system.wrist.adding[0].side.ch.there() {
+        let came = s.system.wrist.adding[0].side.ch.next()?
+        let .Some(x) = move came else { break }
+        let m = move x
+        defer m.wipe()
+        s.version += 1
+        if s.system.wrist.adding[0].way == .Code { member_scanned(mut s, m)?; continue }
+        match move s.system.wrist.adding[0].asking[0].heard(m) { .Nothing => fail app.pair.unexpected(m), h => s.system.wrist.adding[0].said.push(move h) }
+    }
+    while move app.wrist.taken(mut s.system.wrist.adding[0].said) is .Some(h) {
+        s.version += 1
+        let (way, linked) = (s.system.wrist.adding[0].way, !s.system.wrist.adding[0].asking[0].run.is_empty())
+        match move h {
+            .Ready => if way == .Links || way == .Scanned { offer_watch(mut s) }
+            .Part { sealed } => if way == .Part { s.system.wrist.adding[0].until = 0; s.system.watch.phone[0].part(sealed, now) }
+            .No => if way == .Links && linked { next_member(mut s)? } else { fail say_no("Denied") }
+            .Nothing => ()
+        }
+    }
+    let a = s.system.wrist.adding[0]
+    let (way, until, other, linked) = (a.way, a.until, a.other, !a.asking.is_empty() && !a.asking[0].run.is_empty())
+    // It left: nothing comes of the rest.
+    if linked && !s.linked_to(other) { if way == .Links { next_member(mut s)?; return }; fail say_no("Connection closed") }
+    if until == 0 { return }
+    if now < until { s.system.watch.at(until); return }
+    if way == .Links { next_member(mut s)?; return }
+    fail say_no("No host")
+}
+/// The vault's other device answered the code.
+fn member_scanned(mut s: app.App, m: app.link.In) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let who = app.export.peers(s.system.wrist.adding[0].stored)
+    s.system.wrist.adding[0].side.hello(m, who)?
+    let id: u8 = 0
+    for r in s.system.wrist.adding[0].stored.roster { if app.pair.same(r.1, s.system.wrist.adding[0].side.pin) { id = r.0 } }
+    if id == 0 || id == s.system.wrist.adding[0].stored.device { fail say_no("unknown device") }
+    let o = s.system.wrist.adding[0].asking[0].request(s.system.wrist.adding[0].stored.vault)?
+    s.system.wrist.adding[0].side.ch.send(move o)?
+    s.system.wrist.adding[0].other = id
+    s.system.wrist.adding[0].way = .Scanned
+    let until = watch_now(s) + app.wrist.READY_SCANNED
+    s.system.wrist.adding[0].until = until
+    s.system.watch.at(until)
+    s.screen = .Working { title: s.t("Approve on your other device") }
+}
+
+/// The vault that the watch opened comes on.
+fn enter_with_watch(mut s: app.App) needs { app.Worker, app.device.Keys } {
+    let (unlocked, stored) = (std.mem.replace(mut s.system.wrist.opened, 0), std.mem.replace(mut s.flow.stored, app.stored.Stored.empty()))
+    std.text.zeroize(mut s.system.wrist.name)
+    s.system.wrist.name = ""
+    s.keep_check()
+    let _ = s.start(.Run, .Enter { stored: move stored, unlocked, now: s.now, then: .Watch })
+}
+
+// ------------------------------------------------------------------- drawn
+
+/// The step the watch is at: it changes while the page is on (`watchStep`).
+fn watch_step(s: app.App) -> (str, str) {
+    if !s.system.watch.installed { return ("Install Vulti on your watch", "On your iPhone: the Watch app, under Available Apps") }
+    if s.system.watch.reachable { return ("Answer on your watch", "Keep Wrist Detection on, so your watch locks when you take it off") }
+    ("Open Vulti on your watch", "It goes on by itself")
+}
+fn draw_waiting(s: app.App, mut v: ui.View<app.Msg>, title: str, hint: str, c: app.look.Ink) {
+    app.page(s, mut v, 24.0) { mut v =>
+        ui.kit.spinner(mut v, "busy", 32.0, c.primary)
+        app.look.guide(mut v, s.t(title), s.t(hint), c)
+        app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
+    }
+}
+fn draw_watch_add(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { let (title, hint) = watch_step(s); draw_waiting(s, mut v, title, hint, c) }
+
+/// `AddDeviceChoiceView`
+fn draw_watch_choice(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    app.page(s, mut v, 28.0) { mut v =>
+        app.look.badged(mut v, "plus", s.t("Add device"), s.t("A watch helps you unlock and get 2FA codes while it's near. It never gets your passwords."), c)
+        v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            app.look.button(mut v, "watch", s.t("Apple Watch"), .Primary, true, c, .System { msg: .Watch { msg: .Add } }, "applewatch")
+            app.look.button(mut v, "phone", s.t("Phone or computer"), .Secondary, true, c, .System { msg: .Watch { msg: .Phone } }, "laptopcomputer.and.iphone")
+            app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
+        }
+    }
+}
+
+fn draw_watch_scan(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    app.page(s, mut v, 24.0) { mut v =>
+        app.look.guide(mut v, s.t("Scan with your other device"), "", c)
+        let qr = wrist_code(s)
+        defer std.text.zeroize(mut qr)
+        app.code_or_wait(s, mut v, qr, c)
+        app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
+    }
+}
+
+/// `CodeOpenView`: the watch did not answer (`hint` empty), or something needs the code's share. Without `code` the picture is all there is.
+fn draw_code_open(s: app.App, mut v: ui.View<app.Msg>, hint: str, code: bool, c: app.look.Ink) {
+    let silent = hint.is_empty()
+    app.page(s, mut v, 28.0) { mut v =>
+        if silent { app.look.badged(mut v, "applewatch", s.t("Your watch didn't answer"), if code { s.t("Open Vulti on your watch and hold it near, or scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
+        else { app.look.badged(mut v, "qrcode", s.t("Scan your code"), s.t(hint), c) }
+        v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            if silent { app.say_button(s, mut v, "again", "Try again", .Primary, true, c, .System { msg: .Watch { msg: .Again } }) }
+            if code { app.look.button(mut v, "scan", s.t("Scan code"), if silent { .Secondary } else { .Primary }, true, c, .Scan, "qrcode.viewfinder") }
+            app.say_button(s, mut v, "picture", "Use a picture key", if code { .Quiet } else { .Secondary }, true, c, .System { msg: .Watch { msg: .Picture } })
+            app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
+        }
+    }
+}
+fn draw_watch_opened(s: app.App, mut v: ui.View<app.Msg>, title: str, c: app.look.Ink) { app.page(s, mut v, 24.0) { mut v => app.look.badged(mut v, "checkmark.circle.fill", title, "", c) } }
+
+/// The foot of the list in a one-device vault that its watch opened (`EmergencyStatus`).
+pub fn draw_opened_with_watch(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink, room: f32, side: f32) {
+    let font = app.look.font(app.look.SMALL, ui.FACE_REGULAR)
+    let extra = v.measure_text(s.t("Add device"), font) + 8.0
+    let full = s.t("Opened with your watch")
+    let right = if v.measure_text(full, font) + extra + side + 38.0 <= room { side } else { 0.0 }
+    let short = app.look.fit(mut v, full, font, std.num.max(12.0, room - right - extra - 38.0))
+    v.row("watchStatus", ui.Box { w: .Fill, h: .Fill, gap: 8.0, align: .Center, justify: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right, bottom: 0.0 } }) { mut v =>
+        let ink = app.look.plain(s.dark, c.bar, if s.dark { 0.55 } else { 0.5 })
+        app.look.symbol(mut v, "watch", "applewatch", app.look.SMALL, ink)
+        app.look.say(mut v, "with", short, app.look.SMALL, ui.FACE_REGULAR, ink)
+        v.describe_name(full)
+        app.bare_button(s, mut v, "device", "Add device", app.look.SMALL, c, .AddDevice)
+    }
+}

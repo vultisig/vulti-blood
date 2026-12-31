@@ -43,7 +43,7 @@ echo "Android toolkit selection passed"
 for pin in "$legacy" "$current"; do
     ws=$tmp/$pin
     mkdir -p "$ws/app"
-    git -C "$BLOOD_SRC" archive "$pin" pkg/ui/android/java | tar -xf - -C "$ws"
+    (UI_TREE= UI_REV=$pin; . "$here/../toolkit.sh"; stage_android_java "$ws")
     git -C "$BLOOD_SRC" archive "$pin:pkg/ui" android/host android/AndroidApp.h mac/ui_types.h \
         ui_host_abi.h ui_host_abi_gen.h ui_clips.h ui_icons.h | tar -xf - -C "$ws/app"
     UI_TREE= UI_REV=$pin sh "$here/toolkit.sh" "$ws"

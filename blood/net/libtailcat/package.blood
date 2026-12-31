@@ -4,7 +4,7 @@ Package {
     name: "libtailcat"
     version: "0.1.0"
     caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler]
-    ffi: Ffi { symbols: ["tcb_*"] }
+    ffi: Ffi { symbols: ["tcb_*", "getifaddrs", "freeifaddrs", "sysctl"] }
     deps: [
         Dep { name: "tailcat", source: .Path { path: "../tailcat" }, caps: [.Random, .Net, .Env, .Fs, .Stdio, .Clock], allow_ffi: true }
         Dep { name: "secure", source: .Path { path: "../secure" }, caps: [.Fs] }

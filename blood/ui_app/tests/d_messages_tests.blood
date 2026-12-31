@@ -1,0 +1,131 @@
+/// The one list of what the browser extension asks of the app: each message as the extension sends it, the reply as the app writes it, and what the app was asked
+/// (after "|" the mark of the vault the row was of). Both sides are held to it: the app here, the extension in checks/ext/messages/run.mjs, which reads the lines below.
+/// A message or a reply that changes on one side changes here, or a check fails. Nothing in it is anybody's.
+namespace app.messages_tests
+
+fn list() -> Vec<(str, str, str)> { [
+    (r#"{"type":"status"}"#, r#"{"ok":true,"locked":true,"homes":[{"home":1,"colour":"teal","mark":"m1","active":true},{"home":0,"colour":"gold","mark":"m0","active":false}]}"#, "status")
+    (r#"{"type":"status","locked":false,"front":"m1","wait":20}"#, r#"{"ok":true,"locked":true,"homes":[{"home":1,"colour":"teal","mark":"m1","active":true},{"home":0,"colour":"gold","mark":"m0","active":false}]}"#, "status false m1 20")
+    (r#"{"type":"front","t":"front","mark":"m1"}"#, r#"{"ok":true,"locked":true,"homes":[{"home":1,"colour":"teal","mark":"m1","active":true},{"home":0,"colour":"gold","mark":"m0","active":false}]}"#, "front m1 | m1")
+    (r#"{"type":"query","host":"shop.example"}"#, r#"{"ok":true,"credentials":[{"username":"alice","password":"pw-a","recent":true,"site":"Shop.example","totp":{"code":"848317","remaining":30,"next":"845623","period":30},"mark":"m1"},{"username":"bob","password":"pw-b","codeElsewhere":true,"mark":"m1"},{"username":"carol","password":"pw-c","ownerCode":true,"mark":"m1"}]}"#, "query shop.example")
+    (r#"{"type":"query","host":"none.example"}"#, r#"{"ok":true,"credentials":[]}"#, "query none.example")
+    (r#"{"type":"used","host":"shop.example","username":"alice","mark":"m1"}"#, r#"{"ok":true}"#, "used shop.example alice  | m1")
+    (r#"{"type":"used","host":"shop.example","username":"bob","mark":"m1"}"#, r#"{"ok":true,"codeId":"i-bob"}"#, "used shop.example bob  | m1")
+    (r#"{"type":"used","host":"shop.example","username":"carol","mark":"m1"}"#, r#"{"ok":true}"#, "used shop.example carol  | m1")
+    (r#"{"type":"used","host":"other.example","username":"dan","on":"shop.example","mark":"m1"}"#, r#"{"ok":true,"added":true}"#, "used other.example dan shop.example | m1")
+    (r#"{"type":"code-ask","host":"shop.example","username":"gus","mark":"m9"}"#, r#"{"ok":false,"error":"gone"}"#, "code-ask shop.example gus | m9")
+    (r#"{"type":"find","query":"bank"}"#, r#"{"ok":true,"logins":[{"site":"other.example","username":"dan","password":"pw-d","shared":true,"mark":"m1"}]}"#, "find bank")
+    (r#"{"type":"save","host":"shop.example","username":"new","password":"typed-1"}"#, r#"{"ok":true,"locked":false}"#, "save shop.example new typed-1 ")
+    (r#"{"type":"save","host":"shop.example","username":"new","password":"typed-1","url":"https://shop.example/login"}"#, r#"{"ok":true,"locked":false}"#, "save shop.example new typed-1 https://shop.example/login")
+    (r#"{"type":"edit","host":"shop.example","username":"alice","new_username":"alma","password":"pw-2","new_host":"new.example","mark":"m1"}"#, r#"{"ok":true,"locked":true,"site":"new.example"}"#, "edit shop.example alice>alma pw-2 new.example | m1")
+    (r#"{"type":"add-code","host":"shop.example","username":"alice","images":[],"text":"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ","mark":"m1"}"#, r#"{"ok":true,"locked":false,"username":"alice","totp":{"code":"848317","remaining":30,"next":"845623","period":30}}"#, "add-code GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ shop.example alice | m1")
+    (r#"{"type":"add-code","host":"shop.example","username":"","images":["cXI="],"text":""}"#, r#"{"ok":false,"error":"pick","usernames":["alice","bob"]}"#, "add-code GEZDGNBVGY3TQOJQ shop.example ")
+    (r#"{"type":"cards","host":"shop.example"}"#, r#"{"ok":true,"cards":[{"title":"Visa","holder":"Ana Example","number":"4111111111111111","expiry":"08/29","cvv":"737","mark":"m1"}]}"#, "cards shop.example")
+    (r#"{"type":"generate"}"#, r#"{"ok":true,"password":"made-1","style":{"words":3,"digits":true,"special":false}}"#, "generate - - - -")
+    (r#"{"type":"generate","style":{"words":4,"digits":false,"special":true,"max":20}}"#, r#"{"ok":true,"password":"made-1","style":{"words":3,"digits":true,"special":false}}"#, "generate 4 false true 20")
+    (r#"{"type":"code-ask","host":"shop.example","username":"carol","mark":"m1"}"#, r#"{"ok":true,"id":"i-carol"}"#, "code-ask shop.example carol | m1")
+    (r#"{"type":"code-ask-status","id":"i-carol"}"#, r#"{"ok":true,"state":"asking"}"#, "code-ask-status i-carol")
+    (r#"{"type":"code-ask","host":"shop.example","username":"dave","mark":"m1"}"#, r#"{"ok":true,"id":"i-dave"}"#, "code-ask shop.example dave | m1")
+    (r#"{"type":"code-ask-status","id":"i-dave"}"#, r#"{"ok":true,"state":"declined"}"#, "code-ask-status i-dave")
+    (r#"{"type":"code-ask","host":"shop.example","username":"erin","mark":"m1"}"#, r#"{"ok":true,"id":"i-erin"}"#, "code-ask shop.example erin | m1")
+    (r#"{"type":"code-ask-status","id":"i-erin"}"#, r#"{"ok":true,"state":"ended"}"#, "code-ask-status i-erin")
+    // `wait`: told when it is there, or after so many seconds.
+    (r#"{"type":"code-ask-status","id":"i-bob","wait":20}"#, r#"{"ok":true,"state":"given","code":"123456","remaining":9,"next":"654321","period":60}"#, "code-ask-status i-bob 20")
+    (r#"{"type":"agent-sites","hosts":["shop.example","www.shop.example"]}"#, r#"{"ok":true,"sites":["shop.example","shop.example"]}"#, "")
+    (r#"{"type":"agent-fill","host":"shop.example"}"#, r#"{"ok":true,"fill":{"rotation":"r1","form":"login","username":"alice","current":"pw-a","code":"123456"}}"#, "agent-fill shop.example")
+    (r#"{"type":"agent-fill","host":"change.example"}"#, r#"{"ok":true,"fill":{"rotation":"r1","form":"change","username":"alice","current":"pw-a","new":"pw-n"}}"#, "agent-fill change.example")
+    (r#"{"type":"agent-fill","host":"none.example"}"#, r#"{"ok":true,"fill":null}"#, "agent-fill none.example")
+    (r#"{"type":"agent-filled","rotation":"r1","filled":{"username":true,"current_password":true,"new_password_fields":0,"code":true}}"#, r#"{"ok":true}"#, "agent-filled r1 true true 0 true - -")
+    (r#"{"type":"agent-filled","rotation":"r1","filled":{"username":true,"current_password":true,"new_password_fields":0,"code":true,"after_submit":{"left_form":true,"error_shown":false,"asks_code":true}}}"#, r#"{"ok":true}"#, "agent-filled r1 true true 0 true - true false true")
+    (r#"{"type":"agent-filled","rotation":"r1","filled":{"username":false,"current_password":true,"new_password_fields":2,"code":false}}"#, r#"{"ok":true}"#, "agent-filled r1 false true 2 false - -")
+    (r#"{"type":"agent-filled","rotation":"r1","filled":{"username":false,"current_password":false,"new_password_fields":0,"code":false,"reason":"no_fields"}}"#, r#"{"ok":true}"#, "agent-filled r1 false false 0 false no_fields -")
+    (r#"{"type":"agent-filled","rotation":"r1","filled":{"username":false,"current_password":false,"new_password_fields":0,"code":false,"reason":"sign_up_form"}}"#, r#"{"ok":true}"#, "agent-filled r1 false false 0 false sign_up_form -")
+    (r#"{"type":"agent-filled","rotation":"r1","filled":{"username":false,"current_password":false,"new_password_fields":0,"code":false,"reason":"page_moved"}}"#, r#"{"ok":true}"#, "agent-filled r1 false false 0 false page_moved -")
+    (r#"{"type":"agent-filled","rotation":"r1","filled":{"username":false,"current_password":false,"new_password_fields":0,"code":false,"reason":"other_site_frame"}}"#, r#"{"ok":true}"#, "agent-filled r1 false false 0 false other_site_frame -")
+    (r#"{"type":"agent-filled","rotation":"r1","filled":{"username":false,"current_password":false,"new_password_fields":0,"code":false,"reason":"box_refused"}}"#, r#"{"ok":true}"#, "agent-filled r1 false false 0 false box_refused -")
+] }
+
+const T0: u64 = 1766700000
+fn code() -> vault.entry.Totp { vault.entry.Totp { secret: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false } }
+
+fn homes() -> app.browser.Answer { .Homes { locked: true, all: [app.device.Kept { home: 1, colour: "teal", mark: "m1", active: true }, app.device.Kept { home: 0, colour: "gold", mark: "m0", active: false }] } }
+fn n(x: Option<u64>) -> str { if x is .Some(v) { "$v" } else { "-" } }
+fn b(x: Option<bool>) -> str { if x is .Some(v) { "$v" } else { "-" } }
+
+/// An app of the test's own.
+fn act(w: app.browser.Want, mark: str, mut said: str) -> app.browser.Answer {
+    let of = if mark.is_empty() { "" } else { " | $mark" }
+    match w {
+        .Status => { said = "status$of"; homes() }
+        .Watch { locked, front, wait } => { said = "status $locked $front $wait$of"; homes() }
+        .Front { mark: m } => { said = "front $m$of"; homes() }
+        .Query { host } => {
+            said = "query $host$of"
+            if host == "none.example" { return .Logins { all: [], now: T0 } }
+            let half = code()
+            half.piece = 1
+            .Logins { now: T0, all: [
+                app.browser.Login { username: "alice", password: "pw-a", recent: true, home: "Shop.example", totp: .Some(code()) }
+                app.browser.Login { username: "bob", password: "pw-b", totp: .Some(half) }
+                app.browser.Login { username: "carol", password: "pw-c", owner_code: true }
+            ] }
+        }
+        .Find { query } => { said = "find $query$of"; .Found { all: [app.browser.Found { site: "other.example", username: "dan", password: "pw-d", shared: true }] } }
+        .Save { host, username, password, url } => { said = "save $host $username $password $url$of"; .Saved { locked: false, site: "" } }
+        .Edit { host, before, username, password, site } => { said = "edit $host $before>$username $password $site$of"; .Saved { locked: true, site: site.clone() } }
+        .AddCode { code: c, host, username } => {
+            said = "add-code ${c.secret} $host $username$of"
+            if username.is_empty() { .Pick { usernames: ["alice", "bob"] } } else { .CodeAdded { username: username.clone(), locked: false, code: .Some(c.clone()), now: T0 } }
+        }
+        .Cards { host } => { said = "cards $host$of"; .Cards { all: [app.browser.Card { title: "Visa", holder: "Ana Example", number: "4111111111111111", expiry: "08/29", cvv: "737" }] } }
+        .Generate { style } => {
+            said = "generate ${n(style.words)} ${b(style.digits)} ${b(style.special)} ${n(style.most)}$of"
+            .Made { made: app.browser.Made { password: "made-1", words: 3, digits: true, special: false } }
+        }
+        .Used { host, username, on } => {
+            said = "used $host $username $on$of"
+            .Used { code: if username == "bob" { "i-bob" } else { "" }, added: !on.is_empty() }
+        }
+        .CodeAsk { host, username } => { said = "code-ask $host $username$of"; if mark == "m9" { .Failed { why: app.browser.GONE } } else { .Asked { id: "i-$username" } } }
+        .CodeState { id, wait } => {
+            said = "code-ask-status $id${if wait > 0 { " $wait" } else { "" }}$of"
+            .State { state: match id { "i-carol" => .Asking, "i-dave" => .Declined, "i-erin" => .Ended, _ => .Given { code: "123456", left: 9, next: "654321", period: 60 } } }
+        }
+        .AgentFill { host } => {
+            said = "agent-fill $host$of"
+            .Fill { fill: match host {
+                "none.example" => .None
+                "change.example" => .Some(app.browser.Fill { rotation: "r1", form: "change", username: "alice", current: "pw-a", new: .Some("pw-n") })
+                _ => .Some(app.browser.Fill { rotation: "r1", form: "login", username: "alice", current: "pw-a", code: .Some("123456") })
+            } }
+        }
+        .AgentFilled { rotation, report: r } => {
+            let after = if r.after is .Some(a) { "${a.left_form} ${a.error_shown} ${a.asks_code}" } else { "-" }
+            said = "agent-filled $rotation ${r.username} ${r.current} ${r.new} ${r.code} ${r.reason ?? "-"} $after$of"
+            .Done
+        }
+    }
+}
+
+layer Codes: app.device.Pictures {
+    fn code_in(image: [u8]) -> Option<str> { if std.bytes.eq(image, b"qr") { .Some("otpauth://totp/a?secret=GEZDGNBVGY3TQOJQ") } else { .None } }
+    fn pixels(image: [u8]) -> Option<app.keys.Pixels> { .None }
+}
+
+/// Every line that is not so is said, by its number, before the test fails.
+test "each message of the list: what the app is asked, and what it answers" {
+    let wrong: u64 = 0
+    let list = list()
+    for i in 0..list.len() {
+        let line = list[i]
+        let said = ""
+        let r = match move provide { Codes } { app.browser.heard(std.bytes.of_str(line.0), true) } {
+            .Err(b) => b
+            .Ok(w) => { let (x, mark) = move w; let a = act(x, mark, mut said); x.wipe(); app.browser.served(move a, "m1") }
+        }
+        let t = std.text.from_utf8_lossy(r)
+        r.zeroize()
+        if t != line.1 || said != line.2 { wrong += 1; provide { std.sys.Host } { std.sys.Stdio.eprintln("LINE ${i + 1} ${line.0}\n  $t\n  $said") } }
+    }
+    assert wrong == 0
+}

@@ -93,6 +93,18 @@ test "pictures: a card's tiles are cut to four by three, once each; the gallery 
         assert seen(mut w).contains("Back · 2 of 2") && asked() == ""
         w.send(.Items { msg: .Step { forth: true } })
         assert seen(mut w).contains("2 of 2")
+        // A phone lets go of what is not beside the one that is looked at; a Mac keeps it for the page.
+        for os in [app.os.Os.Mac, app.os.Os.Android] {
+            let was = w.s.words.os
+            w.s.words.os = os
+            w.s.items.pictures.have.push(app.Shown { key: "gallery/far", id: ui.ImageId { raw: 900 }, w: 4.0, h: 3.0 })
+            let n = w.s.items.pictures.have.len()
+            app.want_gallery(mut w.s, 1)
+            assert w.s.items.pictures.have.len() == (if os == .Mac { n } else { n - 1 }) && w.s.items.pictures.gone.contains(ui.ImageId { raw: 900 }) == (os != .Mac)
+            w.s.items.pictures.have.retain { x => x.key != "gallery/far" }
+            w.s.items.pictures.gone.retain { x => x.raw != 900 }
+            w.s.words.os = was
+        }
         assert w.press("Done") == "" && w.s.sheet == .None
         for n in [2u64, 1 << 40] { w.send(.Items { msg: .Gallery { at: n } }); assert w.s.sheet == .None }
         // The list: none is kept. Lock with some there, and some on the way: none is kept either.
@@ -122,7 +134,12 @@ test "pictures: a file arriving during a miss or a pending read refreshes only i
     defer b.end()
     provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
-        w.send(.Open { id: "0b0b0b02" })
+        // A picture and no PDF, which the Linux app does not preview.
+        let scan = app.items_tests.file("0b0b0b0c", "Scan", "")
+        if scan.file is .Some(f) { let g = f.clone(); g.name = "scan.png"; g.mime = "image/png"; scan.file = .Some(move g) }
+        w.s.open.save_all([scan], T0 + 6)?
+        w.s.fill()
+        w.send(.Open { id: "0b0b0b0c" })
         w.settle()
         let blob = std.text.repeat("ab", 32)
         let key = "peek/$blob"
@@ -327,44 +344,26 @@ test "pictures: the middle of one, whatever its shape; what is no picture is not
     }
 }
 
-test "Linux skips PDF preview reads without disabling Export or image previews" {
-    let s = app.App.new(app.words.Words.english())
-    s.words.os = .Linux
-    let e = app.items_tests.file("letter", "Letter", "")
-    let .Some(f) = e.file else { assert false; return }
-    s.open.contents.entries.push(e.clone())
-    s.path = [.Entry { id: "letter" }]
-    s.items.here = f.blob.clone()
-    let before = s.last_job
-    app.want_pictures(mut s)
-    app.want_pictures(mut s)
-    assert s.last_job == before && s.items.pictures.asked.is_empty()
-    assert s.items.pictures.none == [app.picture_key(.Peek, f.blob)]
-    app.export_file(mut s)
-    assert s.items.busy && s.last_job == before + 1
-    let photo = vault.entry.FileRef { name: "sample.png", mime: "image/png", blob: "photo", ..f.clone() }
-    app.want_picture(mut s, .Peek, photo)
-    assert s.last_job == before + 2 && s.items.pictures.asked == [app.picture_key(.Peek, "photo")]
+test "Linux and Windows ask for a PDF page inline and exports only on request" {
+    for os in [app.os.Os.Linux, .Windows] {
+        let s = app.App.new(app.words.Words.english())
+        s.words.os = os
+        let e = app.items_tests.file("letter", "Letter", "")
+        let .Some(f) = e.file else { assert false; return }
+        s.open.contents.entries.push(e.clone())
+        s.path = [.Entry { id: "letter" }]
+        s.items.here = f.blob.clone()
+        let before = s.last_job
+        app.want_pictures(mut s)
+        assert s.items.pictures.asked == [app.picture_key(.Peek, f.blob)]
+        app.look_file(mut s)
+        assert !s.items.busy && s.last_job == before + 1
+        app.export_file(mut s)
+        assert s.items.busy && s.last_job == before + 2
+    }
 }
 
-test "Windows asks for a PDF page inline and exports only on request" {
-    let s = app.App.new(app.words.Words.english())
-    s.words.os = .Windows
-    let e = app.items_tests.file("letter", "Letter", "")
-    let .Some(f) = e.file else { assert false; return }
-    s.open.contents.entries.push(e.clone())
-    s.path = [.Entry { id: "letter" }]
-    s.items.here = f.blob.clone()
-    let before = s.last_job
-    app.want_pictures(mut s)
-    assert s.items.pictures.asked == [app.picture_key(.Peek, f.blob)]
-    app.look_file(mut s)
-    assert !s.items.busy && s.last_job == before + 1
-    app.export_file(mut s)
-    assert s.items.busy && s.last_job == before + 2
-}
-
-test "a desktop file enlarges only its displayed image and releases it on lock" {
+test "a file opens whole in the window, lets go of what it was drawn from when it closes, and of all of it on lock" {
     let b = app.items_tests.bench()?
     defer b.end()
     provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
@@ -378,39 +377,30 @@ test "a desktop file enlarges only its displayed image and releases it on lock" 
         w.send(.Items { msg: .Go })
         g.turn(mut w)
         assert asked() == "pixels 840;" && g.held.len() == 1
-        let .Some(i) = w.s.page_entry() else { assert false; return }
-        let id = w.s.open.contents.entries[i].id.clone()
-        let p = w.s.items.pictures.have[0].clone()
-        for os in [app.os.Os.Linux, .Windows] {
+        for os in [app.os.Os.Linux, .Windows, .Android] {
             w.s.words.os = os
-            app.enlarge_file(mut w.s, "other", p.id, p.key)
-            app.enlarge_file(mut w.s, id, ui.ImageId.none(), p.key)
-            app.enlarge_file(mut w.s, id, p.id, "peek/other")
-            assert w.s.sheet == .None
             assert w.press("Preview of sample") == ""
             g.turn(mut w)
+            assert asked() == "pixels 2048;" && g.held.len() == 2 && w.s.sheet == (app.Sheet.Items { sheet: .FilePreview })
             let t = seen(mut w)
-            assert t.contains("AXImage Photo") && t.contains("AXButton Done")
-            assert !t.contains("Next photo") && !t.contains("Previous photo")
+            assert t.contains("AXImage sample.png") && t.contains("AXButton Done")
+            assert !t.contains("AXButton Next") && !t.contains("AXButton Back")
             for ch in [102u32, 44u32] {
+                if !os.desktop() { break }
                 w.scene.input_with(mut w.s, .Key { key: .Char { ch }, mods: ui.Mods { cmd: true } }, app.draw, app.walk.on)
-                assert w.s.displayed_file(id, p.id, p.key).is_some() && !w.s.finding
                 w.send(if ch == 102 { .Find } else { .Settings })
-                assert w.s.sheet is .Items { sheet: .Gallery { .. } }
-                assert w.s.displayed_file(id, p.id, p.key).is_some() && !w.s.finding
+                assert w.s.sheet == (app.Sheet.Items { sheet: .FilePreview }) && !w.s.finding
             }
-            w.send(.Items { msg: .Step { forth: true } })
-            assert w.s.gallery().is_empty() && w.s.displayed_file(id, p.id, p.key).is_some()
             assert !w.s.items.looking && app.device.Disk.names("looks").is_empty()
-            assert asked() == "" && g.held.len() == 1
             assert w.press("Done") == "" && w.s.sheet == .None
+            g.turn(mut w)
+            assert g.held.len() == 1
         }
         assert w.press("Preview of sample") == ""
+        g.turn(mut w)
         w.s.close()
         g.turn(mut w)
-        assert g.held.is_empty() && w.s.items.pictures.have.is_empty()
-        app.enlarge_file(mut w.s, id, p.id, p.key)
-        assert w.s.sheet == .None
+        assert g.held.is_empty() && w.s.items.pictures.have.is_empty() && w.s.items.preview.key.is_empty()
     }
 }
 

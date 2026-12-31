@@ -132,7 +132,7 @@ void obj_drop(uint64_t h) {
     if (atomic_fetch_sub_explicit(&o->refs, 1, memory_order_acq_rel) != 1) return;
     if (o->number) vb_mac_object_end(o->number, &one, 1);    /* what it held is wiped there */
     if (o->identity) IDENTITIES.drop(o->identity);
-    pthread_mutex_destroy(&o->lock); (free)(o);    /* (free): no value of a vault in it, so checks/wiped.h does not look */
+    pthread_mutex_destroy(&o->lock); (free)(o->kept); (free)(o);    /* (free): no value of a vault in it, so checks/wiped.h does not look */
 }
 
 /* ---------------------------------------------------------- calling Blood */

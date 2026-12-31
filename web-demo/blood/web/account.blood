@@ -98,6 +98,7 @@ pub layer Disks(common: std.sync.Shared<std.sync.Mutex<Common>>, account: u32, h
     fn settled(folder: str) -> bool { app.device.Disk.settled(place_of(homes, folder)) }
     fn remove(name: str) { app.device.Disk.remove(touch(homes, name)) }
     fn names(folder: str) -> Vec<str> { app.device.Disk.names(place_of(homes, folder)) }
+    fn checked_names(folder: str) -> Option<Vec<str>> { app.device.Disk.checked_names(place_of(homes, folder)) }
     fn changed(name: str) -> u64 { app.device.Disk.changed(place_of(homes, name)) }
     fn alone(name: str, f: || -> ()) { app.device.Disk.alone(place_of(homes, name), f) }
     fn one_time(names: [str]) { let all: Vec<str> = []; for n in names { all.push(place_of(homes, n)) }; app.device.Disk.one_time(all) }

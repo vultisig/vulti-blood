@@ -8,15 +8,15 @@ const SECRET: str = "Test-1!amber lamp"
 /// The person at the check: what they say to each, and what they were shown.
 struct Person { says: bool, asked: Vec<str> }
 
-/// The test's keys, and the person before them.
-layer Watched(soft: view app.device.Soft, person: std.sync.Shared<std.sync.Mutex<Person>>): app.device.Keys {
+/// The test's keys, and the person before them. Held as `Guarded` holds them: a job's threads may ask at once.
+layer Watched(soft: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, person: std.sync.Shared<std.sync.Mutex<Person>>): app.device.Keys {
     fn person(reason: str) -> bool { person.with_mutex { mut p => p.asked.push(reason.clone()); p.says } }
-    fn ecdh(peer: [u8], mut out: [u8]) -> bool { let x = soft.shared_with(peer); defer x.zeroize(); x.len() == 32 && std.slice.copy_bytes(mut out, x) == 32 }
-    fn identity() -> Vec<u8> { soft.identity.clone() }
-    fn public() -> Vec<u8> { soft.public.clone() }
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool { let x = soft.with_mutex { mut s => s.shared_with(peer) }; defer x.zeroize(); x.len() == 32 && std.slice.copy_bytes(mut out, x) == 32 }
+    fn identity() -> Vec<u8> { soft.with_mutex { mut s => s.identity.clone() } }
+    fn public() -> Vec<u8> { soft.with_mutex { mut s => s.public.clone() } }
     fn identity_key() -> Vec<u8> { [] }
-    fn sign(message: [u8]) -> Vec<u8> { soft.signed(message) }
-    fn seed() -> Vec<u8> { soft.seed.clone() }
+    fn sign(message: [u8]) -> Vec<u8> { soft.with_mutex { mut s => s.signed(message) } }
+    fn seed() -> Vec<u8> { soft.with_mutex { mut s => s.seed.clone() } }
     fn enclave() -> bool { false }
     fn ssh_make() -> Vec<u8> { [] }
     fn ssh_sign(_blob: [u8], _message: [u8]) -> Vec<u8> { [] }
@@ -71,7 +71,10 @@ fn opened() -> app.App needs { std.tasks.Tasks, app.device.Disk, app.device.Keys
     let s = app.App.new(app.words.Words.english())
     s.now = T0 + 100
     let f = app.stored.find("blood test one")?
+    app.screens_tests.make_room(f.slot)?
     s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+    // With a code, as the released app makes one: its backup is not asked for first.
+    s.alone.with_code = true
     app.commit(mut s)?
     let all: Vec<vault.entry.Entry> = []
     all.push(app.core_tests.login("bank.com", "ada", SECRET, "note", T0 + 1)?)
@@ -99,11 +102,12 @@ fn opened() -> app.App needs { std.tasks.Tasks, app.device.Disk, app.device.Keys
     s
 }
 
-@derive(Copy, Eq) pub enum Scene { Reads, Refused, Writes, Locked, One, Beside, Agent { n: u8 }, Bot { n: u8 } }
+@derive(Copy, Eq) pub enum Scene { Reads, Refused, Writes, Locked, One, Beside, Told, Agent { n: u8 }, Bot { n: u8 } }
 
 /// A scene with an open vault, the doors' table and the person at the check.
 pub fn play(which: Scene) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    let k = app.core_tests.soft()?
+    let k = std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft()?)
+    defer std.sync.Shared.release_mutex<app.device.Soft>(move k)
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
     let person = std.sync.Shared.new_mutex<Person>(Person { says: true, asked: [] })
@@ -118,7 +122,7 @@ pub fn play(which: Scene) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sy
         let s = opened()?
         let d = app.doors.desk()
         assert app.system.open_front(mut s, d)
-        let done = try { match which { .Reads => reads(mut s, d, person)?, .Refused => refused(mut s, d, person)?, .Writes => writes(mut s, d, person)?, .Locked => locked(mut s, d, person)?, .One => one(mut s, d, person)?, .Beside => beside(mut s, d, files)?, .Agent { n } => app.d_agent_tests.scene(n, mut s, d)?, .Bot { n } => app.d_bots_tests.scene(n, mut s, person)? }; "" } catch { e => "${e.tag} ${e.why}" }
+        let done = try { match which { .Reads => reads(mut s, d, person)?, .Refused => refused(mut s, d, person)?, .Writes => writes(mut s, d, person)?, .Locked => locked(mut s, d, person)?, .One => one(mut s, d, person)?, .Told => told(mut s, d)?, .Beside => beside(mut s, d, files)?, .Agent { n } => app.d_agent_tests.scene(n, mut s, d)?, .Bot { n } => app.d_bots_tests.scene(n, mut s, person)? }; "" } catch { e => "${e.tag} ${e.why}" }
         assert done == ""
         s.close()
         app.system.end_agents(mut s)
@@ -241,6 +245,70 @@ test "the popup's save, edit, 2FA code and use of a login, in the open vault" {
 }
 test "a lock while the person is asked: the ask is answered and nothing is written; what a locked vault gives" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Locked)? }
+}
+/// Answers that are told when they are there, and not asked for each second.
+fn told(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let w = app.pieces.Who { me: 1, others: [2] }
+    let half = vault.entry.Totp { secret: "AAAA", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 1, alone: false, fixed: false }
+    let whole = vault.entry.Totp { secret: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false }
+    assert s.items.split.post("ask-1", "elm.example", "ada", half, s.now, true, false, [], w, s.now) && s.items.split.post("ask-2", "elm.example", "bob", half, s.now, true, false, [], w, s.now)
+    // As before without `wait`; with it nothing is said while nobody has answered.
+    let at_once = lay(d, r#"{"type":"code-ask-status","id":"ask-1"}"#)
+    let a = lay(d, r#"{"type":"code-ask-status","id":"ask-1","wait":20}"#)
+    let b = lay(d, r#"{"type":"code-ask-status","id":"ask-2","wait":5}"#)
+    let none = lay(d, r#"{"type":"code-ask-status","id":"nobody","wait":20}"#)
+    app.system.turn(mut s)
+    app.system.tell_told(mut s)
+    assert said(d, at_once) == r#"{"ok":true,"state":"asking"}"# && said(d, a) == "-" && said(d, b) == "-" && said(d, none).contains("unknown ask") && app.system.holds_back(s)
+    // The code comes: it is told in the same turn, and the other one goes on waiting.
+    let there = app.pieces.Model {}
+    assert there.give_back("ask-1", whole, s.now)
+    let m = try { app.link.read(there.made[0].message)? } catch { app.call.Fault { .. } => app.link.In {} }
+    assert app.heard_code(mut s, m, 2) && app.system.waits(s)
+    app.system.tell_told(mut s)
+    assert said(d, a).contains(r#""state":"given","code":""#) && said(d, b) == "-"
+    // Nobody answers: that is said when its seconds are over, and no later.
+    s.now += 4
+    app.system.tell_told(mut s)
+    assert said(d, b) == "-"
+    s.now += 1
+    app.system.tell_told(mut s)
+    assert said(d, b) == r#"{"ok":true,"state":"asking"}"# && !app.system.holds_back(s)
+    // Whether the vault is locked: told at once when it is another than the extension has, and when it changes.
+    let other = lay(d, r#"{"type":"status","locked":true,"wait":20}"#)
+    let c = lay(d, r#"{"type":"status","locked":false,"wait":20}"#)
+    let front = lay(d, r#"{"type":"status","locked":false,"front":"other","wait":20}"#)
+    app.system.turn(mut s)
+    app.system.tell_told(mut s)
+    assert said(d, other) == r#"{"ok":true,"locked":false}"# && said(d, c) == "-" && said(d, front) == r#"{"ok":true,"locked":false}"#
+    s.close()
+    app.system.tell_told(mut s)
+    assert said(d, c) == r#"{"ok":true,"locked":true}"# && !app.system.holds_back(s)
+    // No more than so many are held, and none longer than twenty seconds, whatever is asked.
+    let first = lay(d, r#"{"type":"status","locked":true,"wait":4000000000}"#)
+    for _ in 0..31 { let _ = lay(d, r#"{"type":"status","locked":true,"wait":20}"#) }
+    let more = lay(d, r#"{"type":"status","locked":true,"wait":20}"#)
+    app.system.turn(mut s)
+    assert said(d, more) == r#"{"ok":true,"locked":true}"# && said(d, first) == "-" && s.system.told.len() == 32
+    s.now += 20
+    app.system.tell_told(mut s)
+    assert said(d, first) == r#"{"ok":true,"locked":true}"# && !app.system.holds_back(s)
+    // The other vault comes to the front: nobody holds that up.
+    let e = lay(d, r#"{"type":"status","locked":true,"wait":20}"#)
+    app.system.turn(mut s)
+    s.system.switches = true
+    app.system.tell_told(mut s)
+    assert said(d, e) != "-" && !app.system.holds_back(s)
+    s.system.switches = false
+    // Nor does one hang when the window's end lets go of the doors: its helper would keep a place at the socket.
+    let f = lay(d, r#"{"type":"status","locked":true,"wait":20}"#)
+    app.system.turn(mut s)
+    assert said(d, f) == "-"
+    app.system.close_front(mut s)
+    assert said(d, f).contains("busy") && !app.system.holds_back(s) && app.system.open_front(mut s, d)
+}
+test "an answer that is not there yet is told when it comes: a code, a lock; after its seconds, or before the other vault, as it stands" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Told)? }
 }
 test "one check at a time, and an answer for each ask" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.One)? }

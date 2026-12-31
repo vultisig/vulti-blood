@@ -3,8 +3,8 @@ namespace app.last_session_tests
 
 const T0: u64 = 1766700000
 /// What the main vault's sessions write beside the slots: here by name, so that one the app forgets is missed.
-const AMONG: [str; 4] = ["main/main.log", "main/roster.json", "main/activity.bin", "main/done.json"]
-const AFTER: [str; 6] = ["ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin"]
+const AMONG: [str; 5] = ["main/main.log", "main/roster.json", "main/activity.bin", "main/done.json", "main/help-done.json"]
+const AFTER: [str; 7] = ["ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "passkeys.json"]
 
 fn says(all: [str], f: str, after: u64, before: u64) -> bool {
     let at: Option<u64> = .None
@@ -24,6 +24,15 @@ fn left_out(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> str needs { app.
     out
 }
 fn forget(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) { std.sync.Shared.with_mutex<Vec<str>, ()>(said, |mut s: Vec<str>| s.clear()) }
+/// Every file that was written, once for each time.
+fn writes(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> str {
+    std.sync.Shared.with_mutex<Vec<str>, str>(said, |mut s: Vec<str>| -> str {
+        let all: Vec<str> = []
+        for x in s { all.push(if x.starts_with("slots/") { "a slot" } else { x.clone() }) }
+        all.sort()
+        std.text.join(all, ", ")
+    })
+}
 fn number(k: str) -> u64 needs { app.device.Disk } { if app.beside.kept() is .Some(m) { app.beside.number(m, k) } else { 0 } }
 
 test "a session of the vault and one of its decoy leave the files beside the slots alike: all are as new as the slots, and the time in the roster is this session's" {
@@ -35,10 +44,14 @@ test "a session of the vault and one of its decoy leave the files beside the slo
         let phrase = "test phrase nine lamps"
         let f = app.stored.find("blood test one")?
         let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+        // With a code, as the released app makes one: its backup is not asked for first.
+        a.with_code = true
         let code = app.keys.open_code(a.seal_code(phrase)?, phrase)?
         let made = a.commit(T0)?
         a.end()
         app.lockbox.ensure()
+        // A help sheet that was read.
+        assert app.places.put("main/help-done.json", std.bytes.of_str(r#"{"t":"help_done","topics":["vault"]}"#))
         // A login, a save that waited for the vault, and what Get finds.
         let _ = app.inbox.add(app.core_tests.login("oak.example", "ada", "Test-1!waits", "", T0 + 1)?, app.device.Keys.public(), T0 + 1)?
         forget(said)
@@ -48,8 +61,8 @@ test "a session of the vault and one of its decoy leave the files beside the slo
         let m = app.quick.memo(made.unlocked)?
         assert app.run(.Quick { work: app.quick.work_of(made, m) }) is .Rebuilt { .. }
         assert left_out(said) == ""
-        // All that is looked at is there. This vault has no signing root: something in its place.
-        assert app.ssh.keep(made) && app.device.Disk.write("ssh-root.bin", [1])
+        // All that is looked at is there. This vault has no signing root, and only a phone has the list of passkeys: something in their place.
+        assert app.ssh.keep(made) && app.device.Disk.write("ssh-root.bin", [1]) && app.device.Disk.write("passkeys.json", [1])
         assert app.run(.Quick { work: app.quick.work_of(made, m) }) is .Rebuilt { .. }
         assert left_out(said) == ""
         for n in AMONG { assert app.device.Disk.read(n).is_some() }
@@ -59,6 +72,9 @@ test "a session of the vault and one of its decoy leave the files beside the slo
         forget(said)
         made.save(shown, T0 + 4)?
         assert left_out(said) == "" && number("seen") == T0 + 4
+        forget(said)
+        made.save(app.core_tests.login("ivy.example", "ada", "Test-1!saved", "", T0 + 4)?, T0 + 4)?
+        let one = writes(said)
         app.call.end(m)
         made.end()
 
@@ -93,6 +109,8 @@ test "a session of the vault and one of its decoy leave the files beside the slo
                 forget(said)
                 o.save(app.core_tests.login("bay.example", "ada", "Test-1!decoy", "", T0 + 20)?, T0 + 20)?
                 assert left_out(said) == "" && number("seen") == T0 + 20
+                // As many files as any save.
+                assert writes(said) == one
                 // No later than what the next session says.
                 app.beside.change() { mut m => m.set_num("seen", T0 + 4); true }
             }
@@ -149,6 +167,8 @@ fn there(b: app.items_tests.Bench, refuse: bool) -> str needs { std.tasks.Tasks,
         let phrase = "test phrase nine lamps"
         let f = app.stored.find("blood test one")?
         let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+        // With a code, as the released app makes one: its backup is not asked for first.
+        a.with_code = true
         let code = app.keys.open_code(a.seal_code(phrase)?, phrase)?
         let o = a.commit(T0)?
         a.end()

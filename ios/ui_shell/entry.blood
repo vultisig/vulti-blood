@@ -14,6 +14,7 @@ struct Kept {
     routes: std.sync.Shared<std.sync.Mutex<app.places.Mount>>
     /// Local discovery for the interactive test build only. Scripts use Shelf.
     way: Vec<road.Road>
+    way_tried: bool = false
     logged: std.sync.Shared<std.sync.Mutex<str>>
     identity: app.net_identity.Held
     media: Option<app.phone_media.Queue> = .None
@@ -32,6 +33,14 @@ struct Kept {
     /// What iOS told since the last frame.
     told: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>
 }
+/// A relay's certificates are judged by Apple, tailcat's and iroh's: an iPhone tells no roots. No state, and called on threads of its own.
+layer AskApple: libtailcat.Trust needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces } {
+    fn who() -> libtailcat.Who { .App }
+    fn trusts(chain: Vec<Vec<u8>>, host: str) -> bool { ui_shell.judge.trusts(chain, host) }
+    /// All that Go tells the other device, IPv6 too.
+    fn ends() -> Vec<u8> { libtailcat.interfaces() }
+}
+
 layer Told(told: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>): app.notices.Notices {
     fn next() -> Option<ui_shell.lock_on.Event> {
         std.sync.Shared.with_mutex<Vec<ui_shell.lock_on.Event>, Option<ui_shell.lock_on.Event>>(told, |mut t: Vec<ui_shell.lock_on.Event>| -> Option<ui_shell.lock_on.Event> { if t.is_empty() { return .None }; let e = t.remove(0) ?? return .None; .Some(e) })
@@ -148,11 +157,12 @@ fn words(inside: str, person: str) -> app.words.Words needs { std.sys.Fs } {
 layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move version: str, media: Option<app.phone_media.Queue>, scripted: bool): app.host.Host needs { PhoneSheets, PhoneActions, std.sys.Fs, std.os.Libc } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         if media is .Some(q) {
-            if !scripted && job is .Fetch { url, accept, most } && (accept == "image/*" || url == app.help.FILE) {
+            if !scripted && job is .Fetch { url, accept, most } && (accept == "image/*" || accept == "application/json") {
                 return app.phone_media.download(q, url, accept, most)
             }
             if !scripted && job is .BreachRange { prefix } { return app.phone_media.health_range(q, prefix) }
             if !scripted && job is .AskToNotify { return app.phone_media.ask_to_notify(q) }
+            if !scripted && job is .Allow { what, ask, reason } { return app.phone_media.permit(q, what, ask, reason) }
             if !scripted && job is .Camera { return app.phone_media.scan(q) }
             if !scripted && job is .CameraStop { camera } {
                 PhoneSheets.stop_camera(camera)
@@ -164,7 +174,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
             if !scripted && job is .Save { .. } { return app.phone_media.save(q, move job) }
             if job is .Open { ask, most } { return app.phone_media.document(q, ask, most) }
             if job is .Look { path } { return app.phone_media.preview(q, path) }
-            if job is .Photos { most, camera } { return app.phone_media.pick(q, most, camera) }
+            if job is .Photos { most, camera, .. } { return app.phone_media.pick(q, most, camera) }
             if job is .Share { .. } { return app.phone_media.share_sheet(q, move job) }
             if job is .AutofillSettings {
                 if PhoneActions.settings(true) is .Some(sent) { return app.phone_media.dispatched(q, sent) }
@@ -191,6 +201,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
         app.host.plain(move a)
     }
     fn now(ask: app.host.Now) -> app.host.Said {
+        if ask is .Permits { return .Text { text: "network person fill codes" } }
         if media is .Some(q) {
             if !scripted && ask is .Remind { oldest, now, body } {
                 PhoneSheets.schedule(oldest, now, body)
@@ -215,7 +226,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
             }
             if ask is .LookGone { return if clear_previews() { .Yes } else { .No } }
         }
-        if ask is .CameraSettings {
+        if ask is .CameraSettings | .AppSettings {
             if PhoneActions.settings(false) is .Some(sent) { return if sent { .Yes } else { .No } }
         }
         if ask is .Site { url } {
@@ -253,27 +264,45 @@ fn clear_temporary(startup: bool = false) needs { PhoneSheets, std.sys.Fs, std.o
 }
 
 fn start_phone(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, resume: Option<app.places.Mount> = .None) -> u64 needs { std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
-    provide { objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } {
-        let h = opened(begun, previous, wake, resume)
-        if h != 0 {
-            let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
-            std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
-                provide { std.sys.Threads.Live, ui_shell.jobs.AppleDecoder } {
-                    app.phone_media.install(mut k.media, k.bell, mut k.threads)
-                    if !k.scripted {
-                        let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")
-                        provide { libtailcat.Trust.System } {
-                            match move (try open_road(move o)) {
-                                .Ok(w) => k.way.push_linear(move w),
-                                .Err(_) => std.sys.Stdio.eprintln("Pairing network unavailable"),
-                            }
-                        }
-                    }
-                }
-            })
-        }
-        h
+    provide { objc.Runtime, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } { started(begun, previous, wake, resume) }
+}
+/// Since 0.0.27 a function gives out a layer over the system's calls only if it was handed those.
+fn started(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, resume: Option<app.places.Mount>) -> u64 needs { objc.Runtime, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+    let h = opened(begun, previous, wake, resume)
+    if h != 0 {
+        let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
+        std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
+            provide { std.sys.Threads.Live, ui_shell.jobs.AppleDecoder } {
+                app.phone_media.install(mut k.media, k.bell, mut k.threads)
+            }
+        })
+        provide { std.sys.Threads.Live } { network_due(h) }
     }
+    h
+}
+/// The way to other devices, where there is none yet.
+fn begin_road(mut k: Kept) needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Threads, std.os.Libc } {
+    if k.scripted || !k.way.is_empty() { return }
+    let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")
+    app.with_iroh(mut o, k.identity)
+    provide { AskApple } {
+        match move (try open_road(move o)) {
+            .Ok(w) => k.way.push_linear(move w),
+            .Err(_) => std.sys.Stdio.eprintln("Pairing network unavailable"),
+        }
+    }
+}
+/// Once this person has a use for it (`app.system.wants_network`), and then for as long as the app runs: iOS asks for the local network the moment it is
+/// opened. Tried once, and once more at each return to the front if that failed: a phone that cannot open it now says so where a device is looked for.
+fn network_due(h: u64, again: bool = false) needs { std.sys.Threads, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.os.Libc } {
+    if h == 0 { return }
+    let (at, wanted) = std.hot.with_box_mut<Phone, (u64, bool)>(h, |mut d: Phone| -> (u64, bool) { (d.kept, app.system.wants_network(d.front.s)) })
+    if !wanted { return }
+    std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
+        if k.way_tried && !again { return }
+        k.way_tried = true
+        begin_road(mut k)
+    })
 }
 /// Each export is these three lines, so that a test can have what is below.
 fn opened(begun: [u8], previous: u64 = 0, wake: Option<ui_shell.bell.Bell> = .None, resume: Option<app.places.Mount> = .None) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Fs, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
@@ -305,7 +334,7 @@ fn opened(begun: [u8], previous: u64 = 0, wake: Option<ui_shell.bell.Bell> = .No
         folder: folder.clone()
         way: Vec.new_linear<road.Road>()
         logged: std.sync.Shared.new_mutex<str>("")
-        identity: app.net_identity.Held { may_keep: false }
+        identity: app.net_identity.Held { may_keep: false, may_keep_iroh: false }
         scripted: scripted
         version: if line.len() >= 5 { line[4].clone() } else { "" }
         keys: move keys
@@ -366,6 +395,8 @@ layer PlainBar: BarMaterial {
 pub fn phone_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 {
     provide { std.Unsafe, ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         let flags = provide { PhoneBar, LiveActions, LiveSheets } { event_drawing(h, kind, mods, a, b, now, still, text) }
+        if kind != END { provide { WatchKit } { watch_out(h, kind == ui.ios.EV_EXTERNAL && is_watch(a)) } }
+        if kind != END { provide { std.sys.Threads.Live, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces } { network_due(h, kind == ui.ios.EV_EXTERNAL && a == FOREGROUND) } }
         phone_display(h, false)
         flags
     }
@@ -378,6 +409,8 @@ fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: 
     let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now }
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
     std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
+        // iOS takes the sockets of an app that sleeps, and nobody says so: the simulator does not (reports/ios/after-sleep.md).
+        if kind == ui.ios.EV_EXTERNAL && (a == FOREGROUND || a == LOOK) { if !k.way.is_empty() { k.way[0].woke() } }
         let (folder, bell) = (k.folder.clone(), k.bell)
         let notices = k.told.share()
         defer std.sync.Shared.release_mutex<Vec<ui_shell.lock_on.Event>>(move notices)
@@ -607,13 +640,17 @@ fn phone_pinch(mut d: Phone, kind: i32, data: [u8]) {
 
 fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, bell: Option<ui_shell.bell.Bell>, notices: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>) -> u32 needs { BarMaterial, ui.WindowHost, app.notices.Notices, std.os.Libc, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
-    if ev.kind == END { d.selection.clear(); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
+    if ev.kind == END { d.selection.clear(); app.system.wrist_ends(mut d.front.s); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
     phone_motion(mut d.view.window, still)
     d.front.s.still = still
     if ev.kind == ui.ios.EV_EXTERNAL && ev.a == FIND_LIST {
         phone_find(mut d, text)
     } else if ev.kind == ui.ios.EV_EXTERNAL && (ev.a == PHOTO_LEFT || ev.a == PHOTO_RIGHT) {
         phone_step_photo(mut d, ev.a == PHOTO_RIGHT, text)
+    } else if ev.kind == ui.ios.EV_EXTERNAL && is_watch(ev.a) {
+        // Not a person's: a held row stays held.
+        d.front.s.system.watch.heard(ev.a, text, d.front.background == .Visible, ev.t_ns / 1000000)
+        watch_turn(mut d, ev.t_ns, false)
     } else if ev.kind == ui.ios.EV_EXTERNAL {
         d.hold.cancel()
         match ev.a {
@@ -641,12 +678,15 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
                     d.front.s.wave.y = 36.0 / std.num.max(36.0, d.front.s.tall)
                 }
             }
+            LOOK => { let _ = app.auto.look(mut d.front.s) }
             FOREGROUND => {
                 d.front.s.refresh_phone_dates()
+                d.front.s.shown_again()
                 d.front.s.system.about.site_hidden = false
                 d.front.s.items.scans.suspended = false
                 if d.front.s.screen == .Scanning && d.front.s.items.scans.waits.is_some() { d.front.s.rest() }
                 eye_of_scan(mut d.front.s)
+                app.auto.back(mut d.front.s)
                 if d.front.background.advance(d.front.s.in_flow(), true) { queue_lock(notices) }
             }
             DARK | LIGHT | TRANSPARENCY => {
@@ -676,13 +716,14 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
         if move d.selection.take() is .Some(b) { say_to(mut d, .Image { bytes: move b }); d.front.said = true }
         let visible = d.front.background == .Visible
         if !visible { d.front.s.system.browsers.settings_ask = 0 }
-        if visible && d.front.s.motion_active() {
+        if visible && d.front.s.motion_due(ev.t_ns) {
             d.front.s.advance_motion(ev.t_ns)
             d.view.window.invalidate()
         }
         let label_due = d.label_clock.due(visible, d.front.s.ticks(), d.front.s.now)
         let scan_due = d.scan_clock.due(visible, d.front.s.items.eye.camera.is_some(), ev.t_ns)
-        let work_due = std.mem.replace(mut d.front.said, false) || !d.front.s.todo.is_empty() || d.front.s.heeding || std.mem.replace(mut d.front.s.rang, false) || d.front.s.looks() || scan_due
+        d.front.s.system.watch.now = ev.t_ns / 1000000
+        let work_due = std.mem.replace(mut d.front.said, false) || !d.front.s.todo.is_empty() || d.front.s.heeding || std.mem.replace(mut d.front.s.rang, false) || d.front.s.looks() || scan_due || d.front.s.system.watch.calls()
         if work_due { work(mut d.front.s) }
         if work_due || label_due {
             let at = d.front.s.now
@@ -694,6 +735,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
             queue_lock(notices)
             d.front.s.heed()
         }
+        watch_turn(mut d, ev.t_ns, work_due)
         pictures(mut d.front.s, h)
         d.view.frame_with(d.front, h) { f, mut v =>
             let native = BarMaterial.apply(f, mut v)
@@ -713,6 +755,17 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
     if d.hold.pending.is_some() || d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.heeding || d.front.s.polls() || (bell is .None && (d.front.s.waits() || (d.front.background == .Visible && d.front.s.has_main))) || (d.front.background == .Visible && (d.front.s.ticks() || d.front.s.motion_active() || app.dates.wants(d.front.s.words.book))) { r = r | ui.ios.REQ_WANTS_FRAME }
     if phone_wants_back(d.front) { r = r | ui.ios.REQ_BACK }
     r
+}
+
+/// The watch's round. One that is a co-signer no more leaves the page that lists them, and the linked devices hear of it.
+fn watch_turn(mut d: Phone, t_ns: u64, worked: bool) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    if d.front.s.system.watch.settle(d.front.background == .Visible, worked, d.front.s.route.other, t_ns / 1000000, d.front.s.now) {
+        d.front.s.system.cosign.of = 0
+        d.front.s.system.cosign.say = true
+        d.front.said = true
+    }
+    // The screens take what came in the next frame.
+    if d.front.s.system.watch.calls() { d.front.said = true }
 }
 
 /// The pictures that the next frame shows, from their bytes: `app.items.window` of the desktop's loop.
@@ -809,7 +862,7 @@ fn paint_phone(f: Front, mut v: ui.View<Msg>, native: bool) {
             }
         }
         // One gradient and one grid extend behind the system bars. Only controls are inset.
-        let full_home = f.s.screen == .Locked && !native
+        let full_home = f.s.at_door() && !native
         if full_home { draw_ground(f.s, mut v, c, f.w, f.h) }
         v.stack("in", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { pad }) }) { mut v =>
             // What a screen takes for the window's height is what the keyboard leaves. The root keeps the whole surface.
@@ -910,6 +963,8 @@ const FIND_LIST: i32 = 13
 const PHOTO_LEFT: i32 = 14
 const PHOTO_RIGHT: i32 = 15
 const FOREGROUND: i32 = 5
+/// iOS lets the app look for news while it is out of sight: in a build with VB_LOOKS alone.
+const LOOK: i32 = 25
 /// STAND-INS for the photo picker and for Files, for scripts: a picture is chosen, or the file of that name that the app has saved.
 const PICTURE: i32 = 3
 const CHOSEN: i32 = 4
@@ -965,16 +1020,24 @@ fn left(h: u64) {
         d.front.s.system.about.site_visit += 1
         d.front.s.system.browsers.settings_ask = 0
         d.front.s.items.scans.suspend(d.front.s.screen == .Scanning)
+        app.auto.left(mut d.front.s)
         if d.front.background.leave(d.front.s.in_flow()) { d.kept } else { 0 }
     })
     if at != 0 { std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| queue_lock(k.told)) }
 }
 
-/// Whether something is under way that the background must not end: main.m keeps iOS's time for it, and looks again.
+/// What a look for news (`LOOK`) came to: -1, it goes on; else `app.auto.look_said`, 0 where none was begun. For main.m's line of the measurement.
+@export("vulti_ios_looked") pub fn phone_looked(h: u64) -> i32 {
+    if h == 0 { return 0 }
+    std.hot.with_box_mut<Phone, i32>(h, |mut d: Phone| -> i32 { if app.auto.looking(d.front.s) { -1 } else { app.auto.look_said(d.front.s).cast_signed() } })
+}
+
+/// Whether something is under way that the background must not end: main.m keeps iOS's time for it, and looks again. With the vault locked too, what was
+/// just saved goes out (`app.auto.leaves`, 20 seconds at the most).
 @export("vulti_ios_busy") pub fn phone_busy(h: u64) -> bool { busy(h) }
 fn busy(h: u64) -> bool {
     if h == 0 { return false }
-    std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool { d.front.s.in_flow() })
+    std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool { d.front.s.in_flow() || app.auto.leaves(d.front.s) })
 }
 
 fn ended(move k: Kept) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {

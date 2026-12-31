@@ -62,6 +62,8 @@ priv linear struct Slot {
     /// Where its client was at first, and whether it has shown that it was there.
     priv origin: Origin = Origin { bytes: [0; 16] }
     priv is_proven: bool = false
+    /// VULTI: where it came from, if it is a friend's (`receive_friends`): it has no place among those that are counted.
+    priv friend: Option<std.sys.SocketAddr> = .None
     /// It got through the handshake, but its address had no connection left.
     priv is_refused: bool = false
     /// Whether the slot is in these lines, which may outlast the connection.
@@ -119,6 +121,8 @@ pub linear struct Endpoint {
     /// How many things were made with `EndpointKeys.making`.
     priv made: u64 = 0
     priv is_accepting: bool = true
+    /// VULTI: during `receive_friends`.
+    priv is_friendly: bool = false
     /// Which part of a server it is, and how many parts there are: see `Endpoint.split`.
     priv core: u64
     priv cores: u64
@@ -533,7 +537,7 @@ priv fn sweep(mut e: Endpoint) {
 }
 
 /// Gives back the place of the connection in a slot.
-priv fn leave_slot(e: Endpoint, i: u64) { leave_place(e, e.slots[i].origin, e.slots[i].is_proven, e.slots[i].is_new) }
+priv fn leave_slot(e: Endpoint, i: u64) { if e.slots[i].friend is .None { leave_place(e, e.slots[i].origin, e.slots[i].is_proven, e.slots[i].is_new) } }
 
 /// `take_place` has counted it already, for the same origin.
 priv fn add_connection(mut e: Endpoint, move c: Connection, origin: Origin, is_proven: bool) -> u64 {
@@ -560,6 +564,7 @@ priv fn remove_connection(mut e: Endpoint, i: u64) {
         .Err(_) => return
     }
     leave_slot(e, i)
+    e.slots[i].friend = .None
     e.slots[i].is_new = false
     e.slots[i].is_refused = false
     e.growth_left += e.slots[i].growth

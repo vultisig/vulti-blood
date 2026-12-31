@@ -82,7 +82,7 @@ fn App.called(s: App, name: str) -> str { if name == app.setup.FALLBACK || name.
 pub fn App.key_waits(s: App) -> bool { s.on_shared_key() && s.sharing.pics.live.on && !s.sharing.pics.live.settled() }
 
 /// The key is on the check as a picture, not as a code.
-fn App.checks_picture(s: App) -> bool { if s.on_shared_key() { s.picture.is_some() || !s.sharing.pics.made_on.is_empty() } else { s.step == .CheckPicture } }
+fn App.checks_picture(s: App) -> bool { if s.on_shared_key() { s.picture.is_some() || !s.sharing.pics.made_on.is_empty() } else { s.step == .CheckPicture || s.step == .Copy } }
 
 /// "Choose another picture" (`chooseAnotherPicture`): the same key, in another one.
 fn App.can_change_picture(s: App) -> bool {
@@ -93,7 +93,8 @@ fn App.can_change_picture(s: App) -> bool {
 /// The picture for the window. Its number is new, so that the one before is not taken for it.
 fn App.show_picture(mut s: App, move p: app.keys.Pixels) {
     s.drop_picture()
-    s.picture_saved = false
+    s.pictures_kept = 0
+    s.kept_at = []
     s.sharing.pics.seen += 1
     s.items.pictures.fresh.push(Fresh { key: s.key_shot(), w: p.width, h: p.height, rgba: p.rgba.clone() })
     s.picture = .Some(move p)
@@ -305,7 +306,7 @@ fn draw_thumb(s: App, mut v: ui.View<Msg>, i: u64, side: f32, c: app.look.Ink) {
             v.decorative()
             for x in s.items.pictures.have { if x.key == thumb_key(i) { v.image("t", ui.Size { w: side, h: side }, x.id) } }
         }
-        v.button_box("do", name, .Fill, .Fill, v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.12)), pressed_bg: .Some(c.primary.with_alpha(0.3)) }), .Hide { picture: i })
+        app.look.press(mut v, "do", name, app.look.tint(c.primary, 8.0, 0.12, 0.3), .Hide { picture: i })
     }
 }
 
@@ -340,7 +341,7 @@ fn draw_key_art(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if s.can_change_picture() {
             v.row("other", ui.Box { w: .Fill, h: .Fill, align: .End, justify: .End, pad: ui.Insets.all(8.0) }) { mut v =>
                 v.stack("in", ui.Box.fixed(40.0, 40.0)) { mut v =>
-                    v.button_box("do", s.t("Choose another picture"), .Fill, .Fill, v.style(ui.Style { bg: .Some(c.primary), radius: 20.0, color: .Some(ui.Color.clear()) }), .Sharing { msg: .OtherPicture })
+                    app.look.press(mut v, "do", s.t("Choose another picture"), ui.Style { bg: .Some(c.primary), radius: 20.0 }, .Sharing { msg: .OtherPicture })
                     v.row("face", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "sign", "photo.on.rectangle.angled", 17.0, c.on_primary) }
                 }
             }
@@ -355,7 +356,7 @@ fn draw_shared_key(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         app.look.warning(mut v, "same", s.t("Do not proceed unless all devices have the same key displayed here"), c)
     }
     if !s.picture_error.is_empty() { app.look.hint(mut v, "why", s.t(s.picture_error), c) }
-    say_button(s, mut v, "save", "Save to Files", .Quiet, true, c, .SaveKey)
+    save_buttons(s, mut v, c)
     if s.key_waits() { app.look.hint(mut v, "wait", s.t("Waiting for every device to get this picture"), c) }
     else { way_on(s, mut v, c) }
 }

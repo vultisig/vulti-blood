@@ -21,6 +21,8 @@ module.exports = ({ check, save, holdUp }) => {
   }
   /// The app's Choose button, and in the panel under the device the thing from the shelf.
   async function choose(t, d, button, name) { await t.click(d, button); const b = t.p.locator(`#${d} .chooser button`, { hasText: name }).first(); await b.waitFor({ timeout: 8000 }); await b.click() }
+  /// A button that is there and can't be pressed.
+  const off = (t, d, name) => t.p.evaluate(([d, n]) => demo.all[d].said.nodes.some(x => x.text === n && x.flags & 8), [d, name])
   const giveTo = (t, d, name) => t.p.locator('#shelf li', { hasText: name }).first().locator('button', { hasText: d === 'phone' ? /phone$/ : d === 'phone2' ? 'phone 2' : 'laptop' }).click()
   async function lock(t, ...all) { for (const d of all) if (await t.dev(d, 'open')) { await t.click(d, 'Lock'); await at(t, d, 'locked') } await t.p.waitForTimeout(1300) }
   async function first(t, d, site, ...seen) { await save(t, d, site); for (const x of [d, ...seen]) await t.until(x, site, 25000); check(`a first login on the ${d}${seen.length ? ', and it is on ' + seen.join(' and ') : ''}`, true) }
@@ -59,7 +61,7 @@ module.exports = ({ check, save, holdUp }) => {
   const withPicture = start => async t => {
     const o = other(start)
     await begin(t, start, 'This computer, a phone', 'Pictured'); await code(t, start); await t.p.waitForTimeout(400); await holdUp(t.p, o)
-    await at(t, start, 'emergencyformtrue'); await t.click(start, 'Make key'); await t.click(start, 'Coast picture 2'); await t.until(start, 'Save to Files', 118000)
+    await at(t, start, 'emergencyformtrue'); await t.click(start, 'Make key'); await t.click(start, 'Coast picture 2'); await t.until(start, 'Save to Files', 240000)
     const key = await keep(t, start, 'Save to Files', /^Picture.*\.png$/); await t.click(start, 'Check key'); await choose(t, start, 'Choose image', key)
     await at(t, start, 'finished', 40000); await t.click(start, 'Done'); check('the saved picture was checked', true)
     await t.p.waitForTimeout(1500); if (!(await t.dev(o, 'text')).startsWith('unlocked')) await t.click(o, 'Done')
@@ -97,9 +99,9 @@ module.exports = ({ check, save, holdUp }) => {
   const alone = start => async t => {
     const o = other(start), p = t.p
     /// The code and the picture made, saved and checked: a new vault's, and a restored one's.
-    async function keys(d, upload) {
-      await put(t, d, 'Passphrase', WORDS); await put(t, d, 'Repeat passphrase', WORDS); await t.click(d, 'Make code')
-      const a = await keep(t, d, 'Save to Files', /^Emergency code.*\.png$/); await t.click(d, 'Next')
+    /// The picture that is the vault's only key: saved twice, one copy read back. `Next` is off until then.
+    async function key(d, upload) {
+      await at(t, d, 'emergencypicture', 40000)
       if (upload) {
         // A picture of the visitor's own, from their disk.
         const png = await p.evaluate(() => { const n = 300, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), i = x.createImageData(n, n); for (let k = 0; k < n * n * 4; k += 4) { i.data[k] = 120 + 60 * Math.sin(k / 124 % n / 31) + Math.random() * 30; i.data[k + 1] = 110 + 50 * Math.sin(k / 4 / n / 23) + Math.random() * 30; i.data[k + 2] = 130 + Math.random() * 40; i.data[k + 3] = 255 } x.putImageData(i, 0, 0); return c.toDataURL('image/png').split(',')[1] })
@@ -107,50 +109,43 @@ module.exports = ({ check, save, holdUp }) => {
         const pick = p.waitForEvent('filechooser'); await p.locator(`#${d} .chooser button`, { hasText: 'A file of yours' }).click()
         await (await pick).setFiles({ name: 'mine.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
       } else await t.click(d, 'Coast picture 2')
-      await t.until(d, 'Check both', 118000)
-      const b = await keep(t, d, 'Save to Files', /^Picture.*\.png$/); await t.click(d, 'Check both')
-      await choose(t, d, 'Choose image', a); await put(t, d, 'Passphrase', WORDS); await t.click(d, 'Check'); await t.until(d, 'Check your picture key', 25000)
-      await choose(t, d, 'Choose image', b); await at(t, d, 'seconddevice|keepbackup|unlocked', 40000); check(`on the ${d}: the code and the picture were saved and checked`, true)
-      return [a, b]
+      await t.until(d, 'Save to Files', 240000)
+      const none = await off(t, d, 'Next'); await keep(t, d, 'Save to Files', /^Picture.*\.png$/)
+      const one = await off(t, d, 'Next'), b = await keep(t, d, 'Save a second copy', /^Picture.*\.png$/); at2 = await off(t, d, 'Next'), on = await p.waitForFunction(d => demo.all[d].said.nodes.some(x => x.text === 'Next' && !(x.flags & 8)), d, { timeout: 5000 }).then(() => true, () => false); check(`on the ${d}: Next only after two copies`, none && one && on, `off before: ${none}, after one: ${one}, on after two: ${on}${at2 ? ', a moment later' : ''}`)
+      await t.click(d, 'Next'); await at(t, d, 'checkkey'); await choose(t, d, 'Choose image', b); await at(t, d, 'keepbackup', 60000); check(`on the ${d}: the second copy was read back`, true)
+      return b
     }
-    await begin(t, start, 'This computer, a picture key', 'Solo'); await at(t, start, 'emergencyformtrue')
-    const [a, b] = await keys(start, start === 'phone' ? 'Photos' : ''); await t.shot('shelf')
+    await begin(t, start, 'This computer and a picture key', 'Solo'); const a = await key(start, start === 'phone' ? 'Photos' : ''); await t.shot('shelf')
+    const open = async (d, name) => { await lock(t, d); await t.click(d, 'Unlock'); await at(t, d, 'keyopen'); await choose(t, d, 'Choose your key', name); await at(t, d, 'emergencyopen', 40000); await put(t, d, 'Vault name', 'Solo'); await t.click(d, 'Open') }
     let file
-    await at(t, start, 'seconddevice'); await t.click(start, 'Not now'); await at(t, start, 'unlocked'); await first(t, start, 'lotus.example')
-    // By the code, then by the picture, as on every day.
-    for (const [key, name] of [[a, 'code'], [b, 'picture']]) {
-      await lock(t, start); await t.click(start, 'Unlock'); await at(t, start, 'keyopen')
-      if (name === 'code') { await t.click(start, 'Lost your key'); await at(t, start, 'scanning') }
-      await choose(t, start, name === 'code' ? 'Choose image' : 'Choose your key', key); await at(t, start, 'emergencyopen', 40000)
-      if (name === 'code') await put(t, start, 'Passphrase', WORDS)
-      await put(t, start, 'Vault name', 'Solo'); await t.click(start, 'Open')
-      await at(t, start, 'unlocked', 40000); check(`opened with the ${name}`, await t.dev(start, 'entries') === 1)
-    }
-    // An empty vault is not asked for a backup any more: it is made in Settings, on the laptop by hand, on the phone automatically.
+    check('the first backup is not passed by', !(await t.spot(start, 'Not now')) && !!(await t.spot(start, 'Lock')))
+    if (start === 'laptop') { await open(start, a); await at(t, start, 'keepbackup', 40000); check('locked and opened again: it is asked for again', true) }
+    await keep(t, start, 'Save a backup…', /backup/i)
+    if (start === 'phone') { await at(t, start, 'seconddevice', 40000); await t.click(start, 'Not now') }
+    await at(t, start, 'unlocked', 40000); await first(t, start, 'lotus.example')
+    await open(start, a); await at(t, start, 'unlocked', 40000); check('opened with the picture', await t.dev(start, 'entries') === 1)
+    // One with the login in it: in Settings, on the laptop by hand, on the phone automatically.
     await t.settings(start); await t.click(start, 'Backup and export')
     if (start === 'laptop') file = await keep(t, start, 'Save encrypted backup', /backup/i)
     else {
       const had = (await shelf(t)).length
       await t.click(start, 'Back up automatically'); await p.waitForFunction(n => document.querySelectorAll('#shelf li').length > n, had, { timeout: 15000 })
-      file = (await shelf(t)).find(n => /vulti/i.test(n)); check('automatic backup: written on the shelf', !!file, file)
+      file = (await shelf(t)).slice(had).find(n => /vulti/i.test(n)); check('automatic backup: written on the shelf', !!file, file)
     }
-    // The device is lost: on the other one, from the backup and both keys. The laptop's by its code first, the phone's by its picture.
-    const byCode = start === 'laptop'
-    await giveTo(t, o, byCode ? a : b); await at(t, o, 'emergencyopen', 40000); if (byCode) await put(t, o, 'Passphrase', WORDS); await put(t, o, 'Vault name', 'Solo'); await t.click(o, 'Open')
-    await at(t, o, 'restoreoffer', 25000); await choose(t, o, 'Choose backup', file); await at(t, o, 'checkkey')
-    await choose(t, o, 'Choose image', byCode ? b : a); if (!byCode) { await put(t, o, 'Passphrase', WORDS); await t.click(o, 'Check') }
-    await at(t, o, 'emergencyformtrue', 40000); await keys(o, '')
-    await at(t, o, 'unlocked', 30000); await p.waitForTimeout(3000)
+    // The device is lost: on the other one, from the backup and the picture, and nothing else.
+    const last = async name => p.locator('#shelf li', { hasText: name }).last()
+    await (await last(a)).locator('button', { hasText: o === 'phone' ? /phone$/ : 'laptop' }).click(); await at(t, o, 'emergencyopen', 40000); await put(t, o, 'Vault name', 'Solo'); await t.click(o, 'Open')
+    await at(t, o, 'restoreoffer', 25000); await t.click(o, 'Choose backup'); const row = p.locator(`#${o} .chooser button`, { hasText: file }); await row.first().waitFor({ timeout: 8000 }); await row.last().click()
+    const again = await key(o, ''); await keep(t, o, 'Save a backup…', /backup/i)
+    await at(t, o, 'unlocked', 40000); await p.waitForTimeout(3000)
     const wrong = /^unlocked \| Error · ([^·]*)/.exec(await t.dev(o, 'text')); check('the restore ends without an error', !wrong, wrong?.[1])
     if (wrong) await t.click(o, 'OK')
-    await t.until(o, 'lotus.example', 20000); check(`restored on the ${o} from the backup, the ${byCode ? 'code and the picture' : 'picture and the code'}, with its login`, true)
+    await t.until(o, 'lotus.example', 20000); check(`restored on the ${o} from the backup and the picture alone, with its login`, true)
     await save(t, o, 'mint.example'); await p.waitForTimeout(2500)
     const kept = !/ \| Error · /.test(await t.dev(o, 'text')); check('a login is saved in the restored vault', kept && await t.dev(o, 'entries') === 2, (await t.dev(o, 'text')).slice(0, 60))
     if (!kept) { await t.click(o, 'OK'); if (await t.spot(o, 'Cancel')) await t.click(o, 'Cancel'); await p.waitForTimeout(500) }
     // And it is on the disk, not in this window alone.
-    const again = (await shelf(t)).filter(x => /^Picture/.test(x)).pop()
-    await lock(t, o); await t.click(o, 'Unlock'); await at(t, o, 'keyopen'); await choose(t, o, 'Choose your key', again); await at(t, o, 'emergencyopen', 40000); await put(t, o, 'Vault name', 'Solo'); await t.click(o, 'Open')
-    await at(t, o, 'unlocked', 40000); await p.waitForTimeout(1500); check('the restored vault opens again with its new picture, and the login of the backup is in it', (await t.dev(o, 'text')).includes('lotus.example'), `${await t.dev(o, 'entries')} entries`)
+    await open(o, again); await at(t, o, 'unlocked', 40000); await p.waitForTimeout(1500); check('the restored vault opens again with its new picture, and the login of the backup is in it', (await t.dev(o, 'text')).includes('lotus.example'), `${await t.dev(o, 'entries')} entries`)
     await first(t, o, 'nettle.example')
   }
   /// The app's own page (app.html), with no phone at all: one device and its two keys. Saved to the disk, the page loaded again, opened with each key as a file,
@@ -159,30 +154,24 @@ module.exports = ({ check, save, holdUp }) => {
     const p = t.p, d = 'laptop', fs = require('fs')
     const down = async (button, name) => { const w = p.waitForEvent('download', { timeout: 30000 }); await t.click(d, button); const g = await w, f = { name: g.suggestedFilename(), mimeType: 'image/png', buffer: fs.readFileSync(await g.path()) }; check(`${button}: ${f.name.replace(/\d{4}.*(?=\.)/, '…')} is downloaded`, name.test(f.name) && f.buffer.length > 500, `${f.buffer.length} bytes`); if (!/\.png$/.test(f.name)) f.mimeType = 'application/octet-stream'; return f }
     const from = async (button, f) => { await t.click(d, button); const w = p.waitForEvent('filechooser'); await p.locator(`#${d} .chooser button`, { hasText: 'A file of yours' }).click(); await (await w).setFiles(f) }
-    const keys = async () => {
-      await put(t, d, 'Passphrase', WORDS); await put(t, d, 'Repeat passphrase', WORDS); await t.click(d, 'Make code'); const a = await down('Save to Files', /^Emergency code.*\.png$/); await t.click(d, 'Next')
-      await t.click(d, 'Coast picture 2'); await t.until(d, 'Check both', 118000); const b = await down('Save to Files', /^Picture.*\.png$/); await t.click(d, 'Check both')
-      await from('Choose image', a); await put(t, d, 'Passphrase', WORDS); await t.click(d, 'Check'); await t.until(d, 'Check your picture key', 25000); await from('Choose image', b); await at(t, d, 'seconddevice|keepbackup|unlocked', 40000)
-      return [a, b]
+    const key = async () => {
+      await at(t, d, 'emergencypicture', 40000); await t.click(d, 'Coast picture 2'); await t.until(d, 'Save to Files', 240000); await down('Save to Files', /^Picture.*\.png$/); const b = await down('Save a second copy', /^Picture.*\.png$/)
+      await t.click(d, 'Next'); await at(t, d, 'checkkey'); await from('Choose image', b); await at(t, d, 'keepbackup', 60000); return b
     }
-    const open = async (f, code) => {
-      await t.click(d, 'Unlock'); await at(t, d, 'keyopen'); if (code) { await t.click(d, 'Lost your key'); await at(t, d, 'scanning') }
-      await from(code ? 'Choose image' : 'Choose your key', f); await at(t, d, 'emergencyopen', 40000); if (code) await put(t, d, 'Passphrase', WORDS); await put(t, d, 'Vault name', 'Solo'); await t.click(d, 'Open'); await at(t, d, 'unlocked', 40000)
-    }
+    const open = async (f, then = 'unlocked') => { await t.click(d, 'Unlock'); await at(t, d, 'keyopen'); await from('Choose your key', f); await at(t, d, 'emergencyopen', 40000); await put(t, d, 'Vault name', 'Solo'); await t.click(d, 'Open'); await at(t, d, then, 40000) }
     check('no phone is on the page until it is asked for', !(await p.locator('#phone').isVisible()))
-    await begin(t, d, 'This computer, a picture key', 'Solo'); await at(t, d, 'emergencyformtrue'); let [a, b] = await keys()
-    await at(t, d, 'seconddevice'); await t.click(d, 'Not now'); await at(t, d, 'unlocked'); await save(t, d, 'lotus.example'); await p.waitForTimeout(1500)
-    await t.again(); check('loaded again: the vault is there, locked, with one device', await t.dev(d, 'vault') && !(await t.dev(d, 'open')) && !(await p.locator('#phone').isVisible()))
-    await open(b, false); check('the picture key opens it, from a file', await t.dev(d, 'entries') === 1 && (await t.dev(d, 'text')).includes('lotus.example'))
-    await save(t, d, 'mint.example'); await p.waitForTimeout(1500); await t.again(); await open(a, true); check('loaded again, the emergency code opens it, with what was added since', await t.dev(d, 'entries') === 2)
-    await t.settings(d); await t.click(d, 'Backup and export'); const file = await down('Save encrypted backup', /backup/i)
+    await begin(t, d, 'This computer and a picture key', 'Solo'); let b = await key()
+    await p.waitForTimeout(1500); await t.again(); check('loaded again before the first backup: the vault is there, locked, with one device', await t.dev(d, 'vault') && !(await t.dev(d, 'open')) && !(await p.locator('#phone').isVisible()))
+    await open(b, 'keepbackup'); check('the picture key opens it, from a file, and the first backup is asked for again', true); await down('Save a backup…', /backup/i); await at(t, d, 'unlocked', 40000)
+    await save(t, d, 'lotus.example'); await p.waitForTimeout(1500); await t.again(); await open(b); check('loaded again: the login is there', await t.dev(d, 'entries') === 1 && (await t.dev(d, 'text')).includes('lotus.example'))
+    await save(t, d, 'mint.example'); await p.waitForTimeout(1500); await t.settings(d); await t.click(d, 'Backup and export'); const file = await down('Save encrypted backup', /backup/i)
     await p.click('#restart'); await p.click('#surely'); await p.waitForFunction(() => demo.ready && demo.all.laptop.said.screen && !demo.all.laptop.vault, null, { timeout: 30000 }); check('everything is deleted', true)
-    await t.click(d, 'Scan'); await at(t, d, 'scanning'); await from('Choose image', a); await at(t, d, 'emergencyopen', 40000); await put(t, d, 'Passphrase', WORDS); await put(t, d, 'Vault name', 'Solo'); await t.click(d, 'Open'); await at(t, d, 'restoreoffer', 25000)
+    await t.click(d, 'Scan'); await at(t, d, 'scanning'); await from('Choose image', b); await at(t, d, 'emergencyopen', 40000); await put(t, d, 'Vault name', 'Solo'); await t.click(d, 'Open'); await at(t, d, 'restoreoffer', 25000)
     // As the page gives it where only known kinds of files are handed out: in a ZIP.
     const zipped = Buffer.from(await p.evaluate(async ([name, b]) => { const { zip } = await import(performance.getEntriesByType('resource').map(e => e.name).find(n => n.includes('/zip.js'))); return Array.from(zip(name, Uint8Array.from(atob(b), c => c.charCodeAt(0)))) }, [file.name, file.buffer.toString('base64')]))
-    await from('Choose backup', { name: file.name + '.zip', mimeType: 'application/zip', buffer: zipped }); await at(t, d, 'checkkey'); await from('Choose image', b); await at(t, d, 'emergencyformtrue', 40000); [a, b] = await keys(); await at(t, d, 'unlocked|keepbackup', 30000); await p.waitForTimeout(3000)
-    await t.until(d, 'mint.example', 20000); check('had back from the backup and both keys: both logins', await t.dev(d, 'entries') === 2)
-    await p.waitForTimeout(1500); await t.again(); await open(b, false); check('and it stays: loaded again, opened with its new picture key', await t.dev(d, 'entries') === 2)
+    await from('Choose backup', { name: file.name + '.zip', mimeType: 'application/zip', buffer: zipped }); b = await key(); await down('Save a backup…', /backup/i); await at(t, d, 'unlocked', 40000); await p.waitForTimeout(3000)
+    await t.until(d, 'mint.example', 20000); check('had back from the backup and the picture alone: both logins', await t.dev(d, 'entries') === 2)
+    await p.waitForTimeout(1500); await t.again(); await open(b); check('and it stays: loaded again, opened with its new picture key', await t.dev(d, 'entries') === 2)
   }
   return { withCode, withPicture, two, three, alone, kept }
 }

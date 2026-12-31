@@ -392,6 +392,10 @@ fn folds(index: u64) -> Vec<(u64, u64)> fails { app.call.Fault } {
 
 /// Whether the sheet's button may be pressed.
 fn App.items_ready(s: App) -> bool {
+    if s.words.os.phone() && s.sheet is .Items { sheet } {
+        if sheet is .File { .. } && s.items.picking { return false }
+        if (sheet is .NewFolder { .. } || sheet is .Rename { .. }) && !phone_folder_ready(s) { return false }
+    }
     if s.sheet is .Items { sheet } { return match sheet { .NewFolder { .. } => !s.items.name.value.trim().is_empty(), .Rename { .. } => !s.items.name.value.trim().is_empty(), .Move { .. } => false, .WifiCode { .. } => false, .AddCode => false, .Gallery { .. } => false, .ImportCodes => !s.items.codes.busy && s.items.codes.done.is_none() && !s.items.codes.codes.is_empty(), .File { .. } => !s.items.busy && !s.saving() && !s.keeping() && !s.items.name.value.trim().is_empty(), _ => true } }
     false
 }
@@ -419,7 +423,7 @@ fn items_go(mut s: App) {
         .AddCode => return,
         .Gallery { .. } => return,
         .Move { .. } => return,
-        .WifiCode { .. } | .TakePhoto => return,
+        .WifiCode { .. } | .TakePhoto | .FilePreview => return,
     }
     s.close_form()
     s.fill()

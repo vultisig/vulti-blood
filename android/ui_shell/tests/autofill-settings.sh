@@ -11,8 +11,9 @@ echo 'Package { name: "app", src: ".", caps: [] }' > package.blood
 cat >settings.blood <<'BLOOD'
 namespace app.system
 BLOOD
-sed -n '/^pub struct Browsers {/,/^}/p; /^fn in_settings(/,/^fn browsers_wait(/{ /^fn browsers_wait(/!p; }' "$src/screens/d_browsers.blood" | sed 's/ui_shell.jobs.Answer/app.Answer/g' >>settings.blood
-sed -n '/^pub enum Wanted /p' "$src/groups/system.blood" >>settings.blood
+sed -n '/^\(@derive([^)]*) \)\{0,1\}\(pub \)\{0,1\}enum Out /p; /^pub struct Browsers {/,/^}/{ /Playback/!p; }; /^fn in_settings(/,/^fn browsers_wait(/{ /^fn browsers_wait(/!p; }' "$src/screens/d_browsers.blood" | sed 's/ui_shell.jobs.Answer/app.Answer/g' >>settings.blood
+sed -n '/^pub enum Wanted /p' "$src/groups/system.blood" | sed 's/ui_shell\.jobs\.Permission/Permission/' >>settings.blood
+sed -n '/enum Permission /p' "$src/../ui_shell/jobs.blood" >>settings.blood
 echo 'fn reply(mut s: app.App, w: Wanted, a: app.Answer) {' >>settings.blood
 sed -n '/^    if w is .AutofillSettings /p' "$src/groups/system.blood" >>settings.blood
 cat >>settings.blood <<'BLOOD'

@@ -1,0 +1,50 @@
+The same checks on the compiler compiler.md names: vulti/targets-0.0.27 565f42c7, blood 0.0.27 (#a0f86f39, store vintage #b6a0044a),
+SHA-256 f77f9ca7f8b27d60757b2b9268a34e229b819e658cc873dbdb2f5792b49b712b (built here from upstream's 0.0.27 tarball; its own std-store). Linux x86-64, 2026-12-31 UTC, vulti-blood 9c4ad59d.
+
+libraries (with the tests' exports):
+own: built 335 functions, 14168328 bytes, sha256 5e835f9549f70d12
+clang: built 335 functions, 14322784 bytes, sha256 e8e0a0f0683a135e
+libraries (the app's 331 calls): own built 331 functions, 14141646 bytes, sha256 6f1cc2ef29a68489; clang built 331 functions, 14296134 bytes, sha256 de3385c76983396b
+shared, stripped: own 5355856, clang 5396808
+
+differential, 24 parts, 2 seeds (mac/differential/run.sh without its broken copies):
+  own: 48 runs, 3560156 cases, 0 traps, 0 wrong
+  clang: 48 runs, 3560156 cases, 0 traps, 0 wrong
+
+residue.sh: nothing left behind; 30 programs; 380 arguments of 335 calls, 55 left something; 17229 freed blocks were held for the look
+threads.sh rows (its broken copies do not build, the cache folder):
+  == reconcile, own
+  reconcile, its list and an index of it, beside a thread that seals: 400 rounds, -3 told 105781 times, the other thread answered 502 times, 0 wrong
+  == quick, own
+  a save into the quick store, beside a thread that reads it: 400 rounds, -3 told 61 times, the other thread answered 3945 times, 0 wrong
+  a rebuild, beside a thread that seals its memo: 400 rounds, -3 told 64 times, the other thread answered 69924 times, 0 wrong
+  == pairing, own
+  SessionResponder.init, beside a thread in a hurry: 400 rounds, -3 told 397 times, the other thread answered 156839 times, 0 wrong
+  SessionInitiator.finish, beside a thread in a hurry: 400 rounds, -3 told 385 times, the other thread answered 198927 times, 0 wrong
+  == reconcile, clang
+  reconcile, its list and an index of it, beside a thread that seals: 400 rounds, -3 told 94396 times, the other thread answered 419 times, 0 wrong
+  == quick, clang
+  a save into the quick store, beside a thread that reads it: 400 rounds, -3 told 93 times, the other thread answered 4099 times, 0 wrong
+  a rebuild, beside a thread that seals its memo: 400 rounds, -3 told 29 times, the other thread answered 36137 times, 0 wrong
+  == pairing, clang
+  SessionResponder.init, beside a thread in a hurry: 400 rounds, -3 told 381 times, the other thread answered 128877 times, 0 wrong
+  SessionInitiator.finish, beside a thread in a hurry: 400 rounds, -3 told 355 times, the other thread answered 205754 times, 0 wrong
+
+freed/run.sh, own: no secret freed as it is; 36 programs, 0 with a place that frees a secret
+freed/run.sh, clang: no secret freed as it is; 36 programs, 0 with a place that frees a secret
+
+harness-ct/check.sh:
+  keys: ok: 3 functions, 12 places in four builds, all accepted 0 lines not accepted
+  mlkem: ok: 3 functions, 93 places in four builds, all accepted 0 lines not accepted
+  mldsa: FAILED 24 lines not accepted
+  frost: ok: 2 functions, 8 places in four builds, all accepted 0 lines not accepted
+  p256: ok: 7 functions, 72 places in four builds, all accepted 0 lines not accepted
+  p384: ok: 8 functions, 76 places in four builds, all accepted 0 lines not accepted
+  mldsa's 24 lines are those of 907a23072, line for line (ct/x64-taint.txt)
+
+harness-quick, tests/wipes.rs (VQ_DYLIB=0, library 44695825f181fa77):
+  thread 'what_is_left' (1789) panicked at tests/wipes.rs:331:9:
+  test result: FAILED. 0 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 1.09s
+  blood rebuild of many: name_slot_key=2/0 halves (stack/elsewhere): name_slot_key is left on the stack, as on 907a23072
+
+Not run on 565f42c7: the 594 broken copies, the 23 harnesses but quick's wipe test, arm64, the speed table, the arm64 code tables.

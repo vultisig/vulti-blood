@@ -80,7 +80,8 @@ fn tree(f: app.fill.Flow, w: f32, h: f32) -> (Vec<str>, Vec<str>) {
 @derive(Copy, Eq) enum Scene { Logins, Codes, Passkeys, Limit, Browser, Saves, Refused }
 
 fn play(which: Scene) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    let k = app.core_tests.soft()?
+    let k = std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft()?)
+    defer std.sync.Shared.release_mutex<app.device.Soft>(move k)
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
     let person = std.sync.Shared.new_mutex<app.d_work_tests.Person>(app.d_work_tests.Person { says: true, asked: [] })
@@ -198,7 +199,7 @@ fn codes(person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>) needs
     assert ended(f) == "code 222222"
     let f = asks(.Code { site: "half.example" }, T0 + 220)
     go(mut f, T0 + 341)
-    assert sees(f, "No code came. Open Vulti on your other device, press Show code there and type it in.") && f.waits()
+    assert sees(f, "No code came. Open Vulti on your other device, then try again.") && f.waits()
     let id = if f.waiting is .Some(w) { w.id.clone() } else { "" }
     assert back(",\"code\":\"\",\"declined\":true", id, T0 + 341)
     go(mut f, T0 + 342)

@@ -1,0 +1,235 @@
+// The first run is one page for every app: what it asks for is what the app's own layer names, and it starts at the one place where every app does.
+namespace app.system
+
+// `active` is the colour of the place in front, which there is without a vault too.
+fn fresh() -> app.App { let s = app.App.new(app.words.Words.english()); s.screen = .Locked; s.vaults.active = 1; s }
+
+test "the first run shows the rows that the system's layer names, on every system alike" {
+    provide { std.sys.Host, std.os.Libc } {
+        for os in [app.os.Os.Mac, .Ios, .Android, .Linux, .Windows] {
+            let dir = std.r#test.TempDir.with_prefix("first")?
+            defer dir.close_quiet()
+            let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+            defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+            provide { app.host.Desk(dir.path().clone(), table) } {
+                let s = fresh()
+                s.words.os = os
+                first_run(mut s)
+                assert s.screen == .Locked      // a layer without one
+                std.sys.Fs.write(dir.join("permits")?, std.bytes.of_str("network fill extension unheard"))?
+                first_run(mut s)
+                assert s.screen == (app.Screen.System { screen: .Welcome }) && s.system.allowed.rows == [ui_shell.jobs.Permission.Network, .Fill, .Extension]
+                assert !wants_network(s)
+                first_run_next(mut s)
+                assert s.screen == (app.Screen.System { screen: .Permissions })
+                first_run_next(mut s)
+                assert !in_first_run(s) && s.todo.len() > 0
+                assert app.host.Host.now(.SetFlag { key: FIRST_RUN, on: true }).yes()
+                let again = fresh()
+                first_run(mut again)
+                assert again.screen == .Locked      // once
+            }
+        }
+    }
+}
+
+test "a device with a vault has no first run, and one with nothing to allow has the welcome alone" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("first")?
+        defer dir.close_quiet()
+        std.sys.Fs.write(dir.join("permits")?, [])?
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+            defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        provide { app.host.Desk(dir.path().clone(), table) } {
+            let s = fresh()
+            s.has_main = true
+            first_run(mut s)
+            // Locked, from its first moment: other devices find it, and ask it to approve.
+            assert s.screen == .Locked && !s.open.there() && wants_network(s)
+            let t = fresh()
+            first_run(mut t)
+            assert t.screen == (app.Screen.System { screen: .Welcome })
+            first_run_next(mut t)
+            assert !in_first_run(t)
+        }
+    }
+}
+
+test "a row is green on the system's yes alone, and one question is asked at a time" {
+    let s = fresh()
+    s.system.allowed.rows = [.Network, .Person, .Fill]
+    s.screen = .System { screen: .Permissions }
+    permit(mut s, .Network)
+    assert s.system.allowed.network == .Asking
+    permit(mut s, .Person)
+    assert s.system.allowed.person == .Not
+    allow_reply(mut s, .Network, true, .Unknown)
+    assert s.system.allowed.network == .Not
+    permit(mut s, .Network)
+    allow_reply(mut s, .Network, true, .No)
+    assert s.system.allowed.network == .Off && !wants_network(s)
+    allow_reply(mut s, .Person, true, .Yes)
+    assert s.system.allowed.person == .On
+    // Turned on in Settings, and off again there.
+    allow_reply(mut s, .Fill, false, .No)
+    assert s.system.allowed.fill == .Not
+    allow_reply(mut s, .Fill, false, .Yes)
+    assert s.system.allowed.fill == .On
+    allow_reply(mut s, .Fill, false, .No)
+    assert s.system.allowed.fill == .Not
+}
+
+test "filling in has a page of its own, with a second step where codes have a place of their own" {
+    let s = fresh()
+    s.system.allowed.rows = [.Fill]
+    s.screen = .System { screen: .Permissions }
+    permit(mut s, .Fill)
+    assert s.screen == (app.Screen.System { screen: .FillSteps }) && s.system.allowed.fill == .Not && in_first_run(s)
+    // Turned on in Settings: looked at on the return, from this page too.
+    look_at_switches(mut s)
+    assert s.todo.len() > 0 || s.last_ask > 0
+    allow_reply(mut s, .Fill, false, .Yes)
+    assert s.system.allowed.fill == .On
+    first_run_next(mut s)
+    assert s.screen == (app.Screen.System { screen: .Permissions })
+}
+
+// A computer with these browsers, by their place in `ui_shell.open.BROWSERS`. All else is refused.
+layer Has(which: [u64]): app.host.Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 { let j = move job; app.host.spent(move j); 0 }
+    fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
+    fn leave(_ticket: u64) { }
+    fn end(move _a: ui_shell.jobs.Answer) { }
+    fn now(ask: app.host.Now) -> app.host.Said {
+        match ask {
+            .Permits => .Text { text: "network person fill codes extension browsers" }
+            .Has { app } => { for i in which { if ui_shell.open.BROWSERS[i].id == app { return .Yes } }; .No }
+            _ => .No
+        }
+    }
+}
+
+test "the browsers' row opens the steps of the one that is here, names several under it, and is not there without any" {
+    for os in [app.os.Os.Mac, .Linux, .Windows] {
+        let none: Vec<u64> = []
+        for here in [none, [6], [0, 1, 6]] {
+            provide { Has(here) } {
+                let s = fresh()
+                s.words.os = os
+                first_run(mut s)
+                assert s.system.allowed.rows.contains(.Browsers) == !here.is_empty() && s.system.allowed.rows.contains(.Extension)
+                if here.is_empty() { continue }
+                first_run_next(mut s)
+                s.todo = []
+                let w = app.walk.Walk.new(move s, "")
+                let row = "Browser extension. Fills and saves logins in your browser."
+                assert w.press(row) == ""
+                let n = here[0]
+                if here.len() > 1 {
+                    let t = app.screens_tests.seen(mut w)
+                    for i in here { assert t.contains(ui_shell.open.BROWSERS[i].name) }
+                    assert w.s.todo.is_empty() && w.press(ui_shell.open.BROWSERS[n].name) == ""
+                }
+                assert w.s.todo.len() == 1 && w.s.todo[0] is .System { work: .Steps { browser } } && browser == n
+                w.s.todo = []
+                open_steps(mut w.s, n)
+                assert app.screens_tests.seen(mut w).contains("Add ${app.own_name.NAME} to ${ui_shell.open.BROWSERS[n].name}") && step_live(w.s, n)
+                assert w.press("Done") == "" && w.s.sheet == .None && w.s.screen == (app.Screen.System { screen: .Permissions }) && step_live(w.s, n) == !os.desktop()
+                // Nobody tells whether the steps were taken: the row does not say so.
+                assert !app.screens_tests.seen(mut w).contains("Browser extension. Fills and saves logins in your browser. Allowed")
+                w.s.close()
+            }
+        }
+    }
+}
+
+test "on a Mac Safari's row opens Safari's own steps, and is green once Safari says that it is on" {
+    provide { Has([0]) } {
+        let s = fresh()
+        s.words.os = .Mac
+        first_run(mut s)
+        first_run_next(mut s)
+        s.todo = []
+        let w = app.walk.Walk.new(move s, "")
+        assert w.press("Safari extension. Fills and saves logins in your browser.") == ""
+        assert w.s.todo.len() == 1 && w.s.todo[0] is .System { work: .Steps { browser: SAFARI } }
+        w.s.todo = []
+        open_steps(mut w.s, SAFARI)
+        assert app.screens_tests.seen(mut w).contains("Add ${app.own_name.NAME} to Safari") && w.press("Done") == ""
+        allow_reply(mut w.s, .Extension, false, .Yes)
+        assert app.screens_tests.seen(mut w).contains("Safari extension. Fills and saves logins in your browser. Allowed")
+        w.s.close()
+    }
+}
+
+/// As the window tells that it comes to the front, or goes: how many questions that made.
+fn turned(mut w: app.walk.Walk, there: bool) -> u64 {
+    let had = w.s.asks.len()
+    w.send(.Size { info: ui.WindowInfo { w: 900.0, h: 700.0, scale: 2.0, focused: there } })
+    w.s.asks.len() - had
+}
+
+test "back from the system's settings: what was turned on there is green, and the local network, once refused, is tried again and no more than once" {
+    let s = fresh()
+    s.words.os = .Mac
+    s.system.allowed.rows = [.Network, .Person, .Fill, .Extension]
+    s.screen = .System { screen: .Permissions }
+    let w = app.walk.Walk.new(move s, "")
+    // Not asked yet: the two switches are looked at, and the network is not, for that would be the question itself.
+    assert turned(mut w, false) == 0 && turned(mut w, true) == 2
+    allow_reply(mut w.s, .Network, true, .No)
+    w.s.asks.clear()
+    assert turned(mut w, false) == 0 && turned(mut w, true) == 3 && w.s.system.allowed.network == .Off
+    let n: u64 = 0
+    for x in w.s.asks { if x.job is .Some(j) { if j is .Allow { what: .Network, ask, .. } { assert ask; n += 1 } } }
+    assert n == 1
+    // It listens still: no second one.
+    w.s.asks.clear()
+    assert turned(mut w, false) == 0 && turned(mut w, true) == 2
+    allow_reply(mut w.s, .Network, false, .No)
+    assert w.s.system.allowed.network == .Off && !wants_network(w.s)
+    w.s.asks.clear()
+    assert turned(mut w, false) == 0 && turned(mut w, true) == 3
+    allow_reply(mut w.s, .Network, false, .Yes)
+    assert w.s.system.allowed.network == .On && wants_network(w.s)
+    w.s.close()
+}
+
+test "where the system asks about filling in by itself there is no page before it, and its name says whether passkeys are with it" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("first")?
+        defer dir.close_quiet()
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        provide { app.host.Desk(dir.path().clone(), table) } {
+            for (names, title) in [("person fill asks", "AutoFill and passkeys"), ("person fill asks passwords", "AutoFill"), ("fill passkeys", "AutoFill")] {
+                std.sys.Fs.write(dir.join("permits")?, std.bytes.of_str(names))?
+                let s = fresh()
+                s.words.os = .Android
+                first_run(mut s)
+                first_run_next(mut s)
+                assert s.system.allowed.fills() == title
+                permit(mut s, .Fill)
+                if !names.contains("asks") { assert s.screen == (app.Screen.System { screen: .FillSteps }); continue }
+                assert s.screen == (app.Screen.System { screen: .Permissions }) && s.system.allowed.fill == .Asking
+                // Its page came up; what the person chose there is seen on the return.
+                allow_reply(mut s, .Fill, true, .Cancelled)
+                assert s.system.allowed.fill == .Not
+                allow_reply(mut s, .Fill, false, .Yes)
+                assert s.system.allowed.fill == .On
+            }
+        }
+    }
+}
+
+test "Back in the first run is one page back, and never past it" {
+    let s = fresh()
+    s.system.allowed.rows = [.Fill]
+    s.screen = .System { screen: .FillSteps }
+    first_run_back(mut s)
+    assert s.screen == (app.Screen.System { screen: .Permissions })
+    for _ in 0..2 { first_run_back(mut s); assert at_welcome(s) && in_first_run(s) }
+    s.screen = .Locked
+    first_run_back(mut s)
+    assert s.screen == .Locked
+}

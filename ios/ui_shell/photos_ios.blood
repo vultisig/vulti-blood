@@ -239,9 +239,13 @@ pub fn phone_open(most: u64, camera: bool) -> u64 needs { std.Unsafe, std.os.Lib
     }
     provide { PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { phone_begin(most) }
 }
+/// Since 0.0.27 a function gives out a layer over the system's calls only if it was handed those.
+fn poll_with_block(mut state: PhonePick) -> Option<Photos> needs { PhotoSize, PhotoKit, Kit, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch } {
+    provide { objc.DarwinBlockRuntime } { poll_phone(mut state) }
+}
 pub fn phone_next(handle: u64) -> Option<Photos> needs { std.Unsafe, std.os.Libc } {
     std.hot.with_box_mut<PhonePick, Option<Photos>>(handle, |mut state: PhonePick| -> Option<Photos> {
-        provide { PhotoSize, PhotoKit, Kit, objc.BlockSys, objc.DarwinBlockRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { poll_phone(mut state) }
+        provide { PhotoSize, PhotoKit, Kit, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { poll_with_block(mut state) }
     })
 }
 pub fn phone_end(handle: u64) needs { std.Unsafe, std.os.Libc } {

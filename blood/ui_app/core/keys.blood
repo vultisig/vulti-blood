@@ -1,6 +1,7 @@
 // The keys of a vault on one device (Setup.swift's `SetupHost.prepareAlone` and
 // `commit`, EmergencyKey.swift): it is made here with its code and its picture
-// key, saved only once both are read back, and opened with either.
+// key, saved only once both are read back, and opened with either. Since decision 81 a new one is made with its
+// picture key alone: share 4 is sealed for the vault's backups (core/alone_key.blood), and no code of it is shown.
 namespace app.keys
 
 /// A one-device vault made and not saved. SECRET: `end` it.
@@ -12,6 +13,11 @@ pub struct Alone {
     /// The picture's key, and share 5 sealed under it.
     picture: u64 = 0
     sealed_spare: Vec<u8> = []
+    /// Share 4 sealed under it too.
+    sealed_code: Vec<u8> = []
+    /// It has a code, as a vault that the released app makes. No page asks for it: the tests and the walks make such vaults. Without this an empty
+    /// `sealed_code` is a box that is lost, and never a vault with a code.
+    with_code: bool = false
     decoy: u64 = 0
 }
 
@@ -58,6 +64,7 @@ pub fn alone(name: str, slot: u64, decoy_slot: u64, now: u64) -> Alone needs { a
 
     a.picture = app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_new(mut out))?
     a.sealed_spare = app.call.bytes(1024, |mut out| mac.emergency.vb_mac_hidden_picture_seal(a.picture, spare, mut out))?
+    a.sealed_code = app.call.bytes(1024, |mut out| mac.emergency.vb_mac_hidden_picture_seal(a.picture, a.code, mut out))?
     let with = app.call.made(|mut out| mac.key.vb_mac_key_share_with_sealed_key(a.stored.share, a.sealed_spare, mut out))?
     app.call.end(a.stored.share)
     a.stored.share = with
@@ -93,6 +100,8 @@ fn share_of(me: u64, at: u64, ids: [u64], sessions: [u64], dealings: [u8]) -> u6
 
 /// Both keys were read back: the vault and its decoy are written, and it opens.
 pub fn Alone.commit(mut a: Alone, now: u64) -> app.session.Open needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    // The decoy's slot gets the same with it.
+    if !a.with_code { a.stored.keep_box(a.sealed_code, now) }
     let d = app.stored.decoy_of(a.stored, a.decoy)?
     defer d.end_keeping_vault()
     let _ = a.stored.saved_with(.Some(d.sealed()?))?
@@ -100,6 +109,7 @@ pub fn Alone.commit(mut a: Alone, now: u64) -> app.session.Open needs { std.task
     let o = app.session.Open { stored: std.mem.replace(mut a.stored, app.stored.Stored.empty()), unlocked: a.unlocked }
     a.unlocked = 0
     errdefer o.end()
+    o.stored.settle_boxes()
     o.reconcile(now)?
     o
 }
@@ -221,13 +231,21 @@ pub fn unlock_with(s: app.stored.Stored, key: u64) -> (u64, u64) needs { key_sha
 
 /// The first half of `enter`: read, and not written yet. What came for it while it was locked, for `App.first_save`.
 pub fn enter_shown(move s: app.stored.Stored, unlocked: u64, now: u64) -> (app.session.Open, Vec<u8>) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let (o, came) = enter_begun(move s, unlocked)?
+    errdefer o.end()
+    o.read(now)?
+    (move o, came)
+}
+
+/// The same up to the reading: `Open.open_on` until it says yes, then `Open.read`.
+pub fn enter_begun(move s: app.stored.Stored, unlocked: u64) -> (app.session.Open, Vec<u8>) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let o = app.session.Open { stored: move s, unlocked }
     errdefer o.end()
     o.stored.set_main()?
+    o.stored.settle_boxes()
     // What the other devices sent while it was locked, before the first reading.
     let came = app.beside.merge_inbox_log(o.stored) ?? []
     app.addresses.take_locked(mut o.stored)
-    o.read(now)?
     (move o, came)
 }
 
@@ -236,6 +254,7 @@ pub fn enter(move s: app.stored.Stored, unlocked: u64, now: u64) -> app.session.
     let o = app.session.Open { stored: move s, unlocked }
     errdefer o.end()
     o.stored.set_main()?
+    o.stored.settle_boxes()
     // What the other devices sent while it was locked, before the first reading.
     let came = app.beside.merge_inbox_log(o.stored)
     app.addresses.take_locked(mut o.stored)

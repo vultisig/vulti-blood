@@ -1,0 +1,22 @@
+--- app/walk.blood
++++ app/walk.blood
+@@ -457,6 +457,19 @@
+             (true, "")
+         }
+         "rows" => (true, w.rows())
++        // What Get found has this password: yes or no (checks/upgrade/share.py).
++        "gotpassword" => {
++            if w.s.got.is_none() { return (false, "nothing found") }
++            let ok = if w.s.got is .Some(all) { all.any({ g => g.username == part(a, 1) && g.password == part(a, 2) }) } else { false }
++            (ok, if ok { "username and password as shared" } else { "differs" })
++        }
++        // A mark of its own name in the device's folder, by which another program knows how far this one is; and: until no login of this site is left
++        // (checks/upgrade/long.py).
++        "mark" => { let _ = app.device.Disk.write("mark.${part(a, 1)}", []); (true, "") }
++        "waitgone" => {
++            w.until(part(a, 2), |s| !s.open.contents.entries.any({ e => e.host == part(a, 1) && !e.deleted }))
++            (!w.s.open.contents.entries.any({ e => e.host == part(a, 1) && !e.deleted }), "")
++        }
+         "compare" => {
+             for e in w.s.open.contents.entries {
+                 if e.host != part(a, 1) || e.username != part(a, 2) { continue }

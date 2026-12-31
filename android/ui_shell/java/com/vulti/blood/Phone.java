@@ -2,8 +2,11 @@ package com.vulti.blood;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.ColorSpace;
@@ -27,6 +30,7 @@ import android.text.format.DateUtils;
 import android.text.format.Formatter;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -59,14 +63,14 @@ final class Phone {
 
     // What `ask` is asked. phone.blood: `Op`.
     private static final int KEYS = 1, AGREE = 2, SIGN = 3, PERSON = 4, QUICK = 5, SITE = 7, MAIL = 8, WHEN = 9, SIZE = 10, NUMBER = 11, NAME = 12, REMIND = 13, VERSION = 14,
-            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47, FELT = 48, CAMERA_CURRENT = 49, KEYBOARD = 50, NETWORK = 51, NETWORK_KEEP = 52;
+            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47, FELT = 48, CAMERA_CURRENT = 49, KEYBOARD = 50, NETWORK = 51, NETWORK_KEEP = 52, UPDATED = 53, BELL = 54, PERMITS = 55, HOLD = 56, LOOKS = 57;
     // The jobs of START. phone.blood: `start`.
-    private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19, PHOTO_CAMERA = 20, SHUTTER = 21;
+    private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19, PHOTO_CAMERA = 20, SHUTTER = 21, GALLERY = 22, ALLOW = 23;
     // What an answer begins with. phone.blood: `answered`.
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13, BYTES = 10;
     private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15;
     /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
-    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9, FIND = 10, COVERED = 11;
+    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9, FIND = 10, COVERED = 11, NEWS = 12;
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final ExecutorService beside = Executors.newCachedThreadPool();
@@ -97,6 +101,8 @@ final class Phone {
     }
     static void shows(BloodView v) { view = v; }
     static void end(Main a) { if (front == a) { front = null; view = null; } cancelPickers(0, a); }
+    /** The app is asked to look for news (Looks). Why it cannot, or null. */
+    static String look() { Main m = front; return m == null || view == null ? "not in memory" : m.shown ? "in front" : tell(NEWS) ? null : "no view"; }
     static boolean tell(int what) { BloodView v = view; return v != null && v.postEvent(what, null); }
 
     private static String text(byte[] b) { return new String(b, StandardCharsets.UTF_8); }
@@ -137,8 +143,8 @@ final class Phone {
                 case AGREE: return DeviceKeys.agree(a);
                 case SIGN: return DeviceKeys.sign(a);
                 case QUICK: return DeviceKeys.quietly();
-                case NETWORK: return DeviceKeys.network(app);
-                case NETWORK_KEEP: DeviceKeys.network(app, a); return yes(true);
+                case NETWORK: return DeviceKeys.network(app, a.length != 0);
+                case NETWORK_KEEP: DeviceKeys.network(app, b.length != 0, a); return yes(true);
                 case PERSON: return yes(person(text(a)));
                 case SITE: return yes(go(new Intent(Intent.ACTION_VIEW, Uri.parse(text(a))).addCategory(Intent.CATEGORY_BROWSABLE)));
                 case MAIL: return yes(go(new Intent(Intent.ACTION_SENDTO, Uri.parse(text(a)))));
@@ -150,7 +156,10 @@ final class Phone {
                     return bytes(said == null || said.isBlank() ? Build.MODEL : said);
                 }
                 case REMIND: Reminder.set(app, read(a).getLong(), text(b)); return yes(true);
+                case UPDATED: return yes(ran && updated());
                 case VERSION: return bytes(app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName);
+                // The first run's rows: the check of the person, and filling in, which Android asks about itself; with passkeys from Android 14 on.
+                case PERMITS: return bytes(Build.VERSION.SDK_INT >= 34 ? "person fill asks" : "person fill asks passwords");
                 case WAKE: {
                     // Whoever asks is woken: the app's own view, or the sheet over another app.
                     SheetTarget target = target(b);
@@ -184,12 +193,15 @@ final class Phone {
                         if (visible(m, turn)) m.awake(on);
                     }));
                 }
+                case HOLD: return yes(a.length == 1 && Leaving.hold(app, a[0] == 1));
+                // Nothing: the app was left, and may look from now on. Four bytes: what a look came to.
+                case LOOKS: if (a.length == 4) return yes(Looks.done(read(a).getInt())); Looks.line(app, "left"); return yes(Looks.next(app));
                 case FELT: return yes(feel(a));
                 case ASSET: try (InputStream in = app.getAssets().open(text(a))) { return whole(in, 16 << 20, Long.MAX_VALUE); }
                 case CAMERA_CURRENT: return yes(Eye.current(read(a).getLong()));
                 case FRAME: return Eye.frame(read(a).getLong());
                 case FINISH: Eye.finish(read(a).getLong()); return yes(true);
-                case PLACE: return yes(main.post(Eye.placement(read(a), app.getResources().getDisplayMetrics().density)));
+                case PLACE: return yes(main.post(Eye.placement(read(a), view == null ? app.getResources().getDisplayMetrics().density : view.pointScale())));
                 // To whoever makes passkeys here, as the camera app does; with nobody for it, the camera app itself (QrScanner.kt).
                 case PASSKEY: return yes(go(new Intent(Intent.ACTION_VIEW, Uri.parse(text(a)))) || go(new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)));
                 case ANNOUNCE: {
@@ -201,6 +213,7 @@ final class Phone {
                 }
                 case LOOK: return ByteBuffer.allocate(8).putLong(Nearby.look(app, text(a))).array();
                 case NEXT: return Nearby.next(read(a).getLong());
+                case BELL: return Nearby.bell(read(a).getLong());
                 case END: Nearby.end(read(a).getLong()); return yes(true);
                 case CHANGES: return Nearby.changes(app, a);
                 case GIVE: given.set(a.clone()); return yes(true);
@@ -236,23 +249,37 @@ final class Phone {
 
     // ------------------------------------------------------------- the person
 
+    private static final int STRONG = BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+    private static boolean locks() { return app.getSystemService(BiometricManager.class).canAuthenticate(STRONG) == BiometricManager.BIOMETRIC_SUCCESS; }
+    /** Vulti fills, and from Android 14 on it is asked for passkeys as well. */
+    private static boolean fills() {
+        android.view.autofill.AutofillManager m = app.getSystemService(android.view.autofill.AutofillManager.class);
+        if (m == null || !m.hasEnabledAutofillServices()) return false;
+        if (Build.VERSION.SDK_INT < 34) return true;
+        android.credentials.CredentialManager c = app.getSystemService(android.credentials.CredentialManager.class);
+        // Android 14 can throw here, over an entry of its own list that is empty. Then nothing is claimed: it is asked again at the next look.
+        try { return c != null && c.isEnabledCredentialProviderService(new android.content.ComponentName(app, Passkeys.class)); } catch (RuntimeException e) { return false; }
+    }
+    /** From Android 14 on the page where one choice is for passwords and passkeys: Android's question for AutoFill alone leaves passkeys off. */
+    private static Intent fillPage() {
+        return new Intent(Build.VERSION.SDK_INT >= 34 ? Settings.ACTION_CREDENTIAL_PROVIDER : Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:" + app.getPackageName()));
+    }
     /**
      * A strong biometric or the phone's own lock, as the app's Biometrics.kt asks: a face passes without a tap, and no CryptoObject, for the
      * quick key opens for some seconds after it. Waits; never on the main thread. A finger that did not match may try again.
      */
     private static boolean person(String title) throws InterruptedException {
         if (Looper.getMainLooper().isCurrentThread()) return false;
-        int allowed = BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
         FillActivity o = over;
         Activity m = o != null ? o : front;
-        if (m == null || app.getSystemService(BiometricManager.class).canAuthenticate(allowed) != BiometricManager.BIOMETRIC_SUCCESS) return false;
+        if (m == null || !locks()) return false;
         boolean[] ok = {false};
         CountDownLatch said = new CountDownLatch(1);
         main.post(() -> {
             // An Activity that is stopped would have it cancelled without a word.
             if (m.isFinishing() || (m instanceof Main && !((Main) m).shown)) { said.countDown(); return; }
             try {
-                new BiometricPrompt.Builder(m).setTitle(title).setAllowedAuthenticators(allowed).setConfirmationRequired(false).build()
+                new BiometricPrompt.Builder(m).setTitle(title).setAllowedAuthenticators(STRONG).setConfirmationRequired(false).build()
                     .authenticate(new CancellationSignal(), m.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
                         @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { ok[0] = true; said.countDown(); }
                         @Override public void onAuthenticationError(int code, CharSequence why) { said.countDown(); }
@@ -272,12 +299,31 @@ final class Phone {
     private static native void quiet();
 
     static boolean debuggable(Context c) { return (c.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0; }
+    /** Whether the screens may be pictured and recorded: the package says `allowed` (release/capture). One that says nothing may not. */
+    static boolean pictured(Context c) {
+        try {
+            android.os.Bundle said = c.getPackageManager().getApplicationInfo(c.getPackageName(), PackageManager.GET_META_DATA).metaData;
+            return said != null && "allowed".equals(said.getString("com.vulti.blood.capture"));
+        } catch (PackageManager.NameNotFoundException e) { return false; }
+    }
     /** The library; and in an app that is given out nothing is left behind by a crash. */
     static void load() {
+        if (!looked) { looked = true; ran = holds(app.getNoBackupFilesDir()) || holds(app.getFilesDir()) || holds(new File(app.getDataDir(), "shared_prefs")) || DeviceKeys.any(); }
         System.loadLibrary("app");
         if (debuggable(app)) return;
         quiet();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> Runtime.getRuntime().halt(1));
+    }
+    /** Before anything of ours is written: the app, this one or the one before it, has run here. A store may update an app that nobody opened yet. */
+    private static boolean looked, ran;
+    private static boolean holds(File folder) {
+        File[] all = folder.listFiles();
+        // An empty file is no trace of a run.
+        return all != null && Arrays.stream(all).anyMatch(f -> f.isDirectory() || f.length() != 0);
+    }
+    private static boolean updated() throws Exception {
+        android.content.pm.PackageInfo p = app.getPackageManager().getPackageInfo(app.getPackageName(), 0);
+        return p.firstInstallTime != p.lastUpdateTime;
     }
     private static final ThreadLocal<byte[]> given = new ThreadLocal<>();
     static byte[] given() { byte[] b = given.get(); given.remove(); return b == null ? new byte[0] : b; }
@@ -607,6 +653,15 @@ final class Phone {
                 done(n, said((page != null && go(page)) || go(new Intent(Settings.ACTION_SETTINGS)) ? YES : FAILED));
                 break;
             }
+            case ALLOW: {
+                boolean ask = a[1] == 1;
+                if (a[0] == 1) {
+                    String title = text(b);
+                    beside.execute(() -> { byte got = FAILED; try { got = !ask ? FAILED : !locks() ? (go(new Intent(Settings.ACTION_SECURITY_SETTINGS)) ? CANCELLED : FAILED) : person(title) ? YES : CANCELLED; } catch (Exception e) { /* it was not said */ } done(n, said(got)); });
+                } else if (!ask) done(n, said(fills() ? YES : NO));
+                else done(n, said(go(fillPage()) || go(new Intent(Settings.ACTION_SETTINGS)) ? CANCELLED : FAILED));     // looked at when the person comes back
+                break;
+            }
             case SHUTTER: {
                 long ticket = read(a).getLong();
                 if (!main.post(() -> {
@@ -686,6 +741,7 @@ final class Phone {
                 synchronized (backups) { replace(Uri.parse(text(tree)), text(name), b); }
                 return said(YES);
             }
+            case GALLERY: gallery(text(a), b); return said(YES);
             case WHERE: return said(TEXT, folder(Uri.parse(text(b))), new byte[0]);
             case FETCH: { ByteBuffer r = read(a); long most = r.getLong(); byte[] accept = new byte[r.remaining()]; r.get(accept); return said(BYTES, "", web(text(b), most, true, accept.length == 0 ? null : new String[] {"Accept", text(accept)})); }
             case RANGE: return said(BYTES, "", web("https://api.pwnedpasswords.com/range/" + text(b), 1 << 20, false, "Add-Padding", "true", "User-Agent", "Vulti"));
@@ -944,6 +1000,26 @@ final class Phone {
 
     private static void write(Uri u, byte[] b) throws IOException {
         try (OutputStream out = app.getContentResolver().openOutputStream(u, "wt")) { if (out == null) throw new IOException(); out.write(b); }
+    }
+
+    /** Into the shared Pictures folder; no permission is needed for it from Android 10. Nothing stays of one that did not get there whole. */
+    private static void gallery(String name, byte[] b) throws IOException {
+        ContentResolver to = app.getContentResolver();
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.Images.Media.DISPLAY_NAME, name);
+        v.put(MediaStore.Images.Media.MIME_TYPE, name.endsWith(".png") ? "image/png" : "image/jpeg");
+        v.put(MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES);
+        v.put(MediaStore.Images.Media.IS_PENDING, 1);
+        Uri u = to.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
+        if (u == null) throw new IOException();
+        boolean whole = false;
+        try {
+            write(u, b);
+            v.clear();
+            v.put(MediaStore.Images.Media.IS_PENDING, 0);
+            whole = to.update(u, v, null, null) == 1;
+        } finally { if (!whole) to.delete(u, null, null); }
+        if (!whole) throw new IOException();
     }
 
     private static String called(Uri u) {

@@ -1,0 +1,2 @@
+NSBluetoothAlwaysUsageDescription = "Vulti checks that your watch is near when it helps you unlock.";
+NSNearbyInteractionUsageDescription = "Vulti measures how near your watch is, so it helps you unlock only when it's with you.";

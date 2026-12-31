@@ -47,7 +47,10 @@ pub enum Want {
     /// `on`: the page's host when the login is another site's, or "".
     Used { host: str, username: str, on: str }
     CodeAsk { host: str, username: str }
-    CodeState { id: str }
+    /// `wait`: so many seconds the answer may take, while it would be that nobody has answered yet; 0: it is wanted at once.
+    CodeState { id: str, wait: u64 = 0 }
+    /// `Status`, once it is another than what the extension has: whether the vault is locked, and the mark of the one in front ("": it has none).
+    Watch { locked: bool, front: str, wait: u64 }
     /// The vault of this mark is to be in front.
     Front { mark: str }
     AgentFill { host: str }
@@ -78,11 +81,16 @@ pub enum Answer {
     Done
 }
 
+/// A user name too: it says whose login it is. One of up to 23 bytes that is not in a block of its own (`vault.text.own`, not `clone`) is left behind by each move.
+pub fn gone(move t: str) { let x = move t; std.text.zeroize(mut x) }
+
 pub fn Want.wipe(mut w: Want) {
     match move std.mem.replace(mut w, .Status) {
-        .Save { password, .. } => { let p = password; std.text.zeroize(mut p) }
-        .Edit { password, .. } => { let p = password; std.text.zeroize(mut p) }
-        .AddCode { code, .. } => { let c = code; std.text.zeroize(mut c.secret) }
+        .Save { password, username, .. } => { gone(move password); gone(move username) }
+        .Edit { password, username, before, .. } => { gone(move password); gone(move username); gone(move before) }
+        .AddCode { code, username, .. } => { let c = code; std.text.zeroize(mut c.secret); gone(move username) }
+        .Used { username, .. } => gone(move username)
+        .CodeAsk { username, .. } => gone(move username)
         _ => ()
     }
 }
@@ -180,6 +188,7 @@ fn put_login(mut o: Out, l: Login, now: u64, mark: str) {
 }
 
 pub fn Login.wipe(mut l: Login) {
+    std.text.zeroize(mut l.username)
     std.text.zeroize(mut l.password)
     if std.mem.replace(mut l.totp, .None) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) }
 }
@@ -285,6 +294,9 @@ pub fn heard(message: [u8], from_browser: bool) -> Result<(Want, str), std.bytes
     if !m.is_object() { return .Err(failed("unrecognised request")) }
     match move wanted(m, from_browser) { .Ok(w) => .Ok((move w, text(m, "mark"))), .Err(b) => .Err(move b) }
 }
+/// The longest that an answer is held back: a browser puts a worker to sleep after thirty seconds with nothing new.
+const MOST_WAIT: u64 = 20
+fn seconds_of(m: key_shares.sjson.Val) -> u64 { std.num.min(whole(m, "wait", 0) ?? 0, MOST_WAIT) }
 fn wanted(m: key_shares.sjson.Val, from_browser: bool) -> Result<Want, std.bytes.Bytes> needs { app.device.Pictures } {
     // `front` was first written with "t"; the extension sends both.
     let kind = if m.get("type") is .Some(x) { x.own() ?? text(m, "t") } else { text(m, "t") }
@@ -294,7 +306,7 @@ fn wanted(m: key_shares.sjson.Val, from_browser: bool) -> Result<Want, std.bytes
         _ => ()
     }
     match kind {
-        "status" => .Ok(.Status)
+        "status" => { let wait = seconds_of(m); if wait > 0 && yes(m, "locked") is .Some(locked) { .Ok(.Watch { locked, front: text(m, "front"), wait }) } else { .Ok(.Status) } }
         "front" => { let mark = text(m, "mark"); if mark.is_empty() { .Err(failed(GONE)) } else { .Ok(.Front { mark }) } }
         "query" => .Ok(.Query { host })
         "find" => {
@@ -309,7 +321,7 @@ fn wanted(m: key_shares.sjson.Val, from_browser: bool) -> Result<Want, std.bytes
             let password = text(m, "password")
             if password.is_empty() { return .Err(failed("empty password")) }
             let before = text(m, "username")
-            let username = if m.get("new_username") is .Some(x) { x.own() ?? before.clone() } else { before.clone() }
+            let username = if m.get("new_username") is .Some(x) { x.own() ?? vault.text.own(before) } else { vault.text.own(before) }
             .Ok(.Edit { host, before, username, password, site: text(m, "new_host").trim().clone() })
         }
         "add-code" => if setup_code(m, host) is .Some(code) { .Ok(.AddCode { code, host, username: text(m, "username") }) } else { .Err(failed("no-code")) }
@@ -329,7 +341,7 @@ fn wanted(m: key_shares.sjson.Val, from_browser: bool) -> Result<Want, std.bytes
         }
         "code-ask-status" => {
             let id = text(m, "id")
-            if id.is_empty() { .Err(failed("missing id")) } else { .Ok(.CodeState { id }) }
+            if id.is_empty() { .Err(failed("missing id")) } else { .Ok(.CodeState { id, wait: seconds_of(m) }) }
         }
         // Asking the rotation at all would disarm it.
         "agent-fill" => if from_browser { .Ok(.AgentFill { host }) } else { .Err(reply(.Fill { fill: .None })) }
@@ -410,13 +422,14 @@ pub fn served(move a: Answer, mark: str) -> std.bytes.Bytes {
                 o.raw("}")
             }
             o.raw("]")
-            for f in mut found { std.text.zeroize(mut f.password) }
+            for f in mut found { std.text.zeroize(mut f.password); std.text.zeroize(mut f.username) }
         }
         .Saved { locked, site } => { o.flag("locked", locked); if !site.is_empty() { o.text("site", site) } }
         .CodeAdded { username, locked, code, now } => {
             o.flag("locked", locked)
             o.text("username", username)
             if code is .Some(k) { let c = k; put_code(mut o, c, now); std.text.zeroize(mut c.secret) }
+            gone(move username)
         }
         .Pick { usernames } => {
             let p = Out.ok(false)
@@ -425,6 +438,7 @@ pub fn served(move a: Answer, mark: str) -> std.bytes.Bytes {
             p.raw("[")
             for u in usernames { p.name(""); p.quoted(u) }
             p.raw("]")
+            for u in move usernames { gone(move u) }
             return p.end()
         }
         .Cards { all } => {

@@ -30,7 +30,8 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
     let trailing = if s.words.os.phone() && known.is_some() { edit_width(s, mut v) } else { 0.0 }
     let card = it.kind == item.CARD
     let wifi = it.kind == item.WIFI && !field_of(it,"ssid").is_empty()
-    over(s, mut v, if card { name.clone() } else { title.clone() }, c, { mut v => if known.is_some() { bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .EditEntry) } }, trailing) { mut v =>
+    let sign = edit_sign(s, mut v)
+    over(s, mut v, if card { name.clone() } else { title.clone() }, c, { mut v => if known.is_some() { bar_button(s, mut v, "edit", s.t("Edit"), sign, c.primary, c, .EditEntry) } }, trailing) { mut v =>
         if card { saved_card(s,mut v,e.id,it) }
         else {
             app.look.section(mut v, "head", "", c) { mut v =>
@@ -51,10 +52,12 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
                     let first = true
                     for f in k.fields {
                         if card && on_card_face(it,f.key) { continue }
-                        let x = field_of(it, f.key)
+                        if it.fields.get_view(f.key) is .Some(x) { if x.is_empty() { continue } } else { continue }
+                        // A secret one is not copied: its row draws a mask, or the store that Reveal filled. What a copy leaves on the stack, the styles
+                        // that are made there next keep in the bytes of their parts that are not there, until the vault locks.
+                        let x = if f.secret { "" } else { field_of(it, f.key) }
                         defer std.text.zeroize(mut x)
-                        if x.is_empty() { continue }
-                        let shown = s.item_shown(it.kind, f, x)
+                        let shown = if f.secret { "" } else { s.item_shown(it.kind, f, x) }
                         defer std.text.zeroize(mut shown)
                         if !first { row_rule(mut v, "r-${f.key}", c) }
                         first = false
@@ -83,9 +86,7 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
             app.look.section(mut v, "other", s.t("Other fields"), c) { mut v =>
                 for key in other {
                     if key != other[0] { row_rule(mut v, "r-$key", c) }
-                    let x = field_of(it, key)
-                    copy_row(s, mut v, e.id, key, key, x, true, c)
-                    std.text.zeroize(mut x)
+                    copy_row(s, mut v, e.id, key, key, "", true, c)
                 }
             }
         }
@@ -235,8 +236,7 @@ fn phone_date_row(mut v: ui.View<Msg>, at: u64, label: str, shown: str, name: st
         let font = app.look.font(app.look.BODY, ui.FACE_REGULAR)
         let flat = v.measure_text(label, font) + 6.0 + v.measure_text(shown, font) <= wide
         v.stack("open", ui.Box { w: .Fill }) { mut v =>
-            let st = v.style(ui.Style { font, color: .Some(ui.Color.clear()), radius: 6.0, bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.1)), pressed_bg: .Some(c.primary.with_alpha(0.2)) })
-            v.button_box("do", name, .Fill, .Fill, st, .Items { msg: .Date { at } })
+            app.look.press(mut v, "do", name, app.look.tint(c.primary, 6.0, 0.1, 0.2), .Items { msg: .Date { at } })
             if flat {
                 v.row("face", ui.Box { w: .Fill, min_h: touch, align: .Center }) { mut v =>
                     v.decorative()
@@ -292,10 +292,9 @@ fn date_row(s: App, mut v: ui.View<Msg>, at: u64, label: str, c: app.look.Ink) {
         v.row("date$at", ui.Box { h: .Fixed { pt: LINE }, gap: 6.0, align: .Center }) { mut v =>
             app.look.say(mut v, "t", label, app.look.BODY, ui.FACE_REGULAR, c.word)
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            let st = v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_REGULAR), color: .Some(ui.Color.clear()), radius: 6.0, bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.1)), pressed_bg: .Some(c.primary.with_alpha(0.2)) })
             let wide = v.measure_text(shown, app.look.font(app.look.BODY, ui.FACE_REGULAR))
             v.stack("open", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: 26.0 } }) { mut v =>
-                v.button_box("do", name, .Fill, .Fill, st, .Items { msg: .Date { at } })
+                app.look.press(mut v, "do", name, app.look.tint(c.primary, 6.0, 0.1, 0.2), .Items { msg: .Date { at } })
                 v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
                     app.look.say(mut v, "x", shown, app.look.BODY, ui.FACE_REGULAR, if x.is_empty() { c.dim } else if open { c.primary } else { c.word })
                     v.decorative()

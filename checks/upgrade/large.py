@@ -2,7 +2,7 @@
 Runs as move.py does. The app is added to the released vault, then two unlocks shown by the released version, with a new login made on each side while both are
 open; the login must arrive at the other. With `released` after the number: the same between two released devices, and no app. Said: how long a summary is, for it goes in one frame of at most 1 MiB in the released versions."""
 import sys
-alone = "released" in sys.argv[6:]
+no_app = "released" in sys.argv[6:]
 sys.argv, n = sys.argv[:5], int(sys.argv[5])
 import re, pathlib
 src = (pathlib.Path(__file__).resolve().parent / "move.py").read_text()
@@ -12,7 +12,7 @@ ask("solo", "A", NAME, 5)
 print("     ", ask("many", "A", 9, n))
 ask("shown", "A", "a.tsv")
 A = tsv("a.tsv")
-if alone:
+if no_app:
     ask("addkey", "A", NAME, "two.txt")
     picture("two")
     ask("scan", "C", "two.png")

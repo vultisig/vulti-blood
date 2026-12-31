@@ -128,6 +128,21 @@ function native(message) {
   });
 }
 
+// An answer that may be a while: the app holds it back until there is something new, HOLD seconds at most, so nobody
+// asks each second. (Under the 30 s after which a browser puts a worker with nothing to do to sleep.) An app that does
+// not know `wait` answers at once: then no sooner than `pace` ms, as it was asked before. None at all: an error.
+const HOLD = 20;
+async function held(message, same, pace) {
+  const from = Date.now();
+  let late = null;
+  const none = new Promise((r) => { late = setTimeout(() => r({ ok: false, error: shown("Vulti app did not answer") }), (HOLD + 10) * 1000); });
+  const reply = await Promise.race([native({ ...message, wait: HOLD }), none]);
+  clearTimeout(late);
+  const left = pace - (Date.now() - from);
+  if (left > 0 && (!reply.ok || same(reply))) await new Promise((r) => setTimeout(r, left));
+  return reply;
+}
+
 // A device may hold two vaults (docs/SPEC.md 6.37). The app answers the
 // extension from the one in front only, and every row it sends (a login,
 // a found login, a card) carries "mark": which vault served it. What is
@@ -234,11 +249,11 @@ async function getPending(tabId, host) {
 // browser drops a tab's badge whenever the tab loads a page, so it is put
 // back for each page of the site while the login waits.
 // In the colour of the vault in front, whose save it will be (the popup's light accents).
-const BADGE = { gold: "#7d581d", teal: "#206967", blue: "#2a5fa5", violet: "#753ec9", magenta: "#a13183", red: "#a93830", green: "#246c33", grey: "#5c5f66" }; // colours: ok
+const BADGE = { gold: "#7d581d", teal: "#206967", blue: "#2a5fa5", violet: "#753ec9", magenta: "#a13183", red: "#b3122a", green: "#246c33", grey: "#5c5f66" }; // colours: ok
 async function showPendingBadge(tabId) {
   chrome.action.setBadgeText({ tabId, text: "+" }).catch(() => {});
   const front = vaultsOf(await native({ type: "status" }).catch(() => null)).find((v) => v.active);
-  chrome.action.setBadgeBackgroundColor({ tabId, color: BADGE[front?.colour] || BADGE.gold })?.catch(() => {});
+  chrome.action.setBadgeBackgroundColor({ tabId, color: BADGE[front?.colour] || BADGE.red })?.catch(() => {});
 }
 
 async function clearPending(tabId) {
@@ -1155,21 +1170,42 @@ async function fillAskedCode(tab, ask, code) {
 // fills the code into the page, popup open or not. Each ask keeps the
 // worker awake; it gives up with the ask (OWN_ASK_MS).
 const OWN_ASK_MS = 2 * 60 * 1000;
-async function awaitOwnCode(tab, ask) {
+// Where an ask stands: now, or (`next`) as soon as somebody has answered it. The worker and the popup both want to know:
+// what one has under way is the other's too.
+const asksOut = new Map();
+function askState(id, next) {
+  const key = `${next ? "next" : "now"}:${id}`, ask = { type: "code-ask-status", id };
+  if (!asksOut.has(key)) asksOut.set(key, (next ? held(ask, (r) => r.state === "asking", 1000) : native(ask)).finally(() => asksOut.delete(key)));
+  return asksOut.get(key).then((reply) => ({ ...reply }));
+}
+// The app knows nothing of it any more: another vault is in front, or the app was started again.
+const askOver = (reply) => reply.error === "gone" || reply.error === "unknown ask";
+// The asks that are waited for, each with the end of it. A worker that was stopped meanwhile takes them up when it starts.
+const awaited = new Map();
+function awaitOwnCode(tab, ask) {
+  if (!awaited.has(ask.id)) awaited.set(ask.id, waitForCode(tab, ask).catch(() => {}).finally(() => awaited.delete(ask.id)));
+  return awaited.get(ask.id);
+}
+chrome.storage.session.get(null).then((all) => {
+  for (const [k, ask] of Object.entries(all || {})) {
+    if (k.startsWith("ask:") && ask?.own && !ask.given && Date.now() - ask.at < OWN_ASK_MS) awaitOwnCode({ id: Number(k.slice(4)) }, ask);
+  }
+}).catch(() => {});
+async function waitForCode(tab, ask) {
   while (Date.now() - ask.at < OWN_ASK_MS) {
-    await new Promise((r) => setTimeout(r, 1000));
+    const reply = await askState(ask.id, true);
     const now = (await chrome.storage.session.get(askKey(tab.id)))[askKey(tab.id)];
     // Another ask took the tab's place, or the tab closed.
-    if (!now || now.id !== ask.id) return;
-    const reply = await native({ type: "code-ask-status", id: ask.id }).catch(() => null);
-    if (!reply?.ok) return;
+    if (!now || now.id !== ask.id || now.given) return;
+    // One poll that failed is no answer: the next one may be.
+    if (!reply.ok) { if (askOver(reply)) return; continue; }
     if (reply.state === "given") {
       const filled = await fillAskedCode(tab, ask, reply.code).catch(() => false);
       // Kept with the ask for as long as the code lasts: the popup shows it
       // whenever it is opened, whatever the app says of the ask by then.
       const until = Date.now() + (reply.remaining > 0 ? reply.remaining : 30) * 1000;
       await chrome.storage.session.set({ [askKey(tab.id)]: { ...ask, filled: true, filledCode: filled,
-        given: { code: String(reply.code), until, ...(typeof reply.next === "string" && reply.next ? { next: reply.next } : {}) } } });
+        given: { code: String(reply.code), until, ...(typeof reply.next === "string" && reply.next ? { next: reply.next, period: reply.period > 0 ? reply.period : 30 } : {}) } } });
       return;
     }
     if (reply.state !== "asking") return;
@@ -1350,9 +1386,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     // The code a login's page shows ran out: a new one for that login (a
     // fresh check by the app, as every Get). Nothing goes into the page:
     // the code shows in the popup because no field took it.
-    // The open popup asks each second or two: whether the vault is locked (the apps tell; an older one does not).
+    // The open popup: whether the vault is locked, told when that is another than it was (`locked`, `front`: what it has).
     if (msg.type === "locked?") {
-      const status = await native({ type: "status" }).catch(() => null);
+      const was = typeof msg.locked === "boolean" ? { locked: msg.locked, ...(msg.front ? { front: String(msg.front) } : {}) } : null;
+      const same = (r) => r.locked === was.locked && (vaultsOf(r).find((v) => v.active)?.mark || "") === (was.front || "");
+      const status = await (was ? held({ type: "status", ...was }, same, 1500) : native({ type: "status" })).catch(() => null);
       // `front`: the mark of the vault in front, with two; the popup starts again when it is another.
       const front = vaultsOf(status).find((v) => v.active)?.mark;
       return { ok: true, ...(typeof status?.locked === "boolean" ? { locked: status.locked } : {}), ...(front ? { front } : {}) };
@@ -1412,7 +1450,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       // Run out, and the app gave the code after it: that one, for what is left of it.
       const period = credential.totp.period > 0 ? credential.totp.period : 30;
       if (typeof credential.totp.next === "string" && left > 3 - period) {
-        return fill(tab, mine.host, { ...credential, totp: { code: credential.totp.next, remaining: left + period } });
+        return fill(tab, mine.host, { ...credential, totp: { code: credential.totp.next, remaining: left + period, period } });
       }
       // Run out while the user picked: not put in the page; the popup says so.
       const result = await fill(tab, mine.host, { ...credential, totp: null });
@@ -1433,13 +1471,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       // The code the worker already took and filled: shown while it lasts, then nothing more of this ask.
       if (ask.own && ask.given) {
         const left = Math.ceil((ask.given.until - Date.now()) / 1000);
-        if (left > 0) return { ok: true, state: "given", code: ask.given.code, remaining: left, ...(ask.given.next ? { next: ask.given.next } : {}),
+        if (left > 0) return { ok: true, state: "given", code: ask.given.code, remaining: left, ...(ask.given.next ? { next: ask.given.next, period: ask.given.period } : {}),
           username: ask.username, own: true, filledCode: ask.filledCode === true };
-        if (ask.given.next && left > -27) return { ok: true, state: "given", code: ask.given.next, remaining: left + 30, username: ask.username, own: true, filledCode: ask.filledCode === true };
+        if (ask.given.next && left > 3 - ask.given.period) return { ok: true, state: "given", code: ask.given.next, remaining: left + ask.given.period, period: ask.given.period, username: ask.username, own: true, filledCode: ask.filledCode === true };
         await chrome.storage.session.remove(askKey(tab.id));
         return { ok: true, state: "none" };
       }
-      const reply = await native({ type: "code-ask-status", id: ask.id });
+      const reply = await askState(ask.id, msg.next === true);
+      // This device's own: the worker has the same answer and fills it. What came of that goes with it.
+      if (reply.state === "given" && ask.own) {
+        await Promise.race([awaited.get(ask.id), new Promise((r) => setTimeout(r, 1000))]);
+        const now = (await chrome.storage.session.get(askKey(tab.id)))[askKey(tab.id)];
+        if (now?.id === ask.id) ask.filledCode = now.filledCode;
+      }
+      // Not answered: the ask goes on, and the popup asks again. `away`: why, for when it lasts.
+      if (!reply.ok && !askOver(reply)) return { ok: true, state: "asking", away: String(reply.error || ""), username: ask.username, ...(ask.own ? { own: true } : {}) };
+      if (reply.error === "unknown ask") { await chrome.storage.session.remove(askKey(tab.id)); return { ok: true, state: "ended", username: ask.username, ...(ask.own ? { own: true } : {}) }; }
       // "gone": the ask was the other vault's. Said once: the ask is dropped here, so the popup,
       // which starts again on hearing it, is not told the same on every start.
       if (reply.error === "gone") await chrome.storage.session.remove(askKey(tab.id));

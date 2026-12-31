@@ -273,7 +273,7 @@ test "the Scan page has the camera while it is up: a passkey code is only told o
             assert told(table) == "camera, camera view" && w.s.items.eye.camera.is_some()
             held(table, "passkey")
             app.work(mut w.s)
-            assert seen(mut w).contains("That's a passkey sign-in code. Scan it with your iPhone's Camera app, then choose Vulti.") && w.s.screen == .Scanning && told(table) == ""
+            assert seen(mut w).contains(if w.s.words.os == .Linux || w.s.words.os == .Windows { "That's a passkey sign-in code. Scan it with your phone's Camera app, then choose Vulti." } else { "That's a passkey sign-in code. Scan it with your iPhone's Camera app, then choose Vulti." }) && w.s.screen == .Scanning && told(table) == ""
             for no in [app.NoEye.None, .NotAllowed, .NotFound] { for passkey in [false, true] {
                 w.s.items.eye.no = no
                 w.s.items.eye.passkey = passkey
@@ -300,7 +300,7 @@ test "a key's check has the camera on a page of its own: Cancel and Escape go ba
         let s = app.App.new(app.words.Words.english())
         s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
         let code = s.alone.seal_code("amber lamp violet comb harbour")?
-        s.step = .CheckCode
+        s.step = .Setup
         s.screen = .CheckKey { code: false }
         let w = app.walk.Walk.new(move s, "")
         app.work(mut w.s)
@@ -323,7 +323,7 @@ test "a key's check has the camera on a page of its own: Cancel and Escape go ba
             for _ in 0..4 { app.work(mut w.s) }
             assert w.s.items.eye.camera.is_none() && w.s.items.eye.ending.is_empty() && told(table).contains("camera view out, camera stop")
             // Nothing of the run is lost: it is the same check.
-            assert w.s.step == .CheckCode && w.s.alone.stored.name == "blood test one"
+            assert w.s.step == .Setup && w.s.alone.stored.name == "blood test one"
             if how == "window" { assert w.s.screen == .CheckScan; w.s.window = true; w.send(.ScanCheck { on: false }); for _ in 0..3 { app.work(mut w.s) }; let _ = told(table) }
             assert w.s.screen == (app.Screen.CheckKey { code: how == "key" })
             assert (w.s.check_error == "That isn't this vault's key") == (how == "another" || how == "dropped")
@@ -368,12 +368,12 @@ test "a Wi-Fi code held up to the camera, and its form given up: nothing of the 
         std.text.zeroize(mut code)
         for _ in 0..3 { app.work(mut w.s) }
         let in_form = app.wipe_copies_tests.marks(1)
-        assert w.s.items.eye.camera.is_none() && in_form >= 55 && in_form < 60 + app.wipes_tests.BLOCK
+        assert w.s.items.eye.camera.is_none() && in_form == app.wipes_tests.FULL
         w.send(.Cancel)
         w.settle()
         let after = app.wipe_copies_tests.marks(1)
-        if after >= app.wipes_tests.BLOCK { std.sys.Stdio.eprintln("given up: $after") }
-        assert w.s.sheet == .None && after < app.wipes_tests.BLOCK
+        if after > 0 { std.sys.Stdio.eprintln("given up: $after") }
+        assert w.s.sheet == .None && after == 0
         w.s.close()
     }
 }

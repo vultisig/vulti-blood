@@ -8,20 +8,26 @@ fn vault_gesture(e: ui.DragEvent, tap: bool) -> Option<Msg> {
 }
 
 fn vault_orbit(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    let k = std.num.min(s.brand_width()/320.0,std.num.max(0.30,(s.w-42.0)/420.0))
+    let (_, _, k) = s.shield()
     let gap = 61.0+10.0/k
     let w = (320.0+gap*2.0)*k
     let h = 270.0*k
     let other = s.vaults.other
     v.stack("orbit",ui.Box.fixed(w,h)) { mut v =>
         let a = app.sketch.Sketch.new(c,s.dark)
-        a.vault_orbit(c,s.dark,s.orbit.seconds,other,s.picker.progress,gap,s.picker.unread)
-        app.sketch.show(mut v,"mark",a,320.0+gap*2.0,270.0,w)
+        a.vault_orbit(c,s.dark,s.round(),other,s.picker.progress,gap,s.picker.unread)
+        let st = drawn_mark(s,mut v)
+        v.stack("art",ui.Box { style: st, w: .Hug, h: .Hug }) { mut v => app.sketch.show(mut v,"mark",a,320.0+gap*2.0,270.0,w) }
         v.decorative()
+        // The swipe to the other vault wins where there is one; a tap on a badge is a tap in both.
         if other != 0 {
             v.rect("swipe",ui.Box.fixed(w-54.0,h))
             v.decorative()
-            v.on_drag { e => vault_gesture(e,false) }
+            v.on_drag { e => if vault_gesture(e,false) is .Some(m) { Option<Msg>.Some(m) } else if e.kind == .End && !e.pulled { sky_touch(e,k) } else { Option<Msg>.None } }
+        } else if s.sky_plays() {
+            v.rect("spin",ui.Box.fixed(w,h))
+            v.decorative()
+            v.on_drag { e => sky_touch(e,k) }
         }
         v.col("next",ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: w-54.0*k-26.0, top: h*0.5-26.0, right: 0.0, bottom: 0.0 } }) { mut v =>
             v.rect("hit",ui.Box.fixed(52.0,52.0))
@@ -38,25 +44,29 @@ fn vault_orbit(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 
+fn picker_heading(s: App, mut v: ui.View<Msg>, text: str, pt: f32, c: app.look.Ink) {
+    if s.narrow() { app.look.middle(mut v,"heading",text,pt,ui.FACE_BOLD,c.text) } else { app.look.say(mut v,"heading",text,pt,ui.FACE_BOLD,c.text) }
+}
+
 fn draw_vault_picker(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.key(.Escape,ui.Mods {},.OrbitVault { choice: .Back })
     let start = s.picker.page == .Another
     let ink = c
     if !start { ink.primary = app.sketch.vault_colour(s.picker.colour,s.dark) }
-    let w = std.num.min(320.0,std.num.max(200.0,s.w-48.0))
+    let w = std.num.min(320.0,std.num.max(120.0,s.w-48.0))
     page(s,mut v,if s.h < 590.0 { 10.0 } else { 17.0 }) { mut v =>
         let art = app.sketch.Sketch.new(ink,s.dark)
         if start {
             art.another(c,s.dark,s.orbit.seconds,s.picker.progress)
             app.sketch.show(mut v,"two",art,320.0,232.0,w)
             v.decorative()
-            app.look.say(mut v,"heading",s.t("Add another vault"),25.0,ui.FACE_BOLD,c.text)
+            picker_heading(s,mut v,s.t("Add another vault"),25.0,c)
             v.describe_heading()
             app.look.hint(mut v,"explain",s.t("Keep two vaults on this device. Each has its own code, decoy and Inbox."),c)
             app.look.button(mut v,"add",s.t("Add vault"),.Primary,true,c,.OrbitVault { choice: .Pick { scan: false } },"plus")
             app.look.button(mut v,"pair",s.t("Scan"),.Word,true,c,.OrbitVault { choice: .Pick { scan: true } },"qrcode.viewfinder")
         } else {
-            app.look.say(mut v,"heading",s.t("Pick a colour for this vault"),if w < 300.0 { 19.0 } else { 23.0 },ui.FACE_BOLD,c.text)
+            picker_heading(s,mut v,s.t("Pick a colour for this vault"),if w < 300.0 { 19.0 } else { 23.0 },c)
             v.describe_heading()
             art.palette_orbit(ink,s.dark,s.picker.colour,s.picker.progress)
             let k = w/320.0

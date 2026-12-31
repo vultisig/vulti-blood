@@ -97,7 +97,7 @@ fn dress(mut side: app.pair.Side) -> bool needs { app.link.Link } fails { app.ca
 }
 
 /// Each round, while nothing is being saved.
-pub fn poll(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+pub fn poll(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
     for x in move std.mem.replace(mut s.sharing.unshared, []) { let h = move x; h.fail_with("cancelled") }
     if !s.sharing.share.on() || s.saving() { return }
     if !s.open.there() { s.sharing.share.fail_with("cancelled"); return }
@@ -120,7 +120,7 @@ fn failed(mut s: app.App, why: str) {
     s.version += 1
 }
 
-fn go(mut s: app.App, mut h: Host) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+fn go(mut s: app.App, mut h: Host) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     // Some messages in a round, and one piece of a file.
     for _ in 0..16 {
         match h.step {
@@ -155,7 +155,7 @@ fn go(mut s: app.App, mut h: Host) needs { app.device.Disk, app.device.Keys, app
                 return
             }
             .Taking => {
-                if !h.taking.step(s)? { return }
+                if !ready(mut s)? || !h.taking.step(s)? { return }
                 let record = h.taking.finish(mut s)?
                 h.step = .Saving
                 keep(mut s, record, .Sharing { then: .Shared { n: h.n } })
@@ -167,7 +167,8 @@ fn go(mut s: app.App, mut h: Host) needs { app.device.Disk, app.device.Keys, app
                 let why = std.mem.replace(mut s.error, "")
                 fail no(if why.is_empty() { "not saved" } else { why })
             }
-            .Saved => { seal(mut s, mut h)?; h.step = .Sealing; return }
+            // An earlier change was refused by the disk: with this save all of it is there, or nothing goes.
+            .Saved => if s.refused { h.step = .Saving; keep(mut s, .None, .Sharing { then: .Shared { n: h.n } }); return } else { seal(mut s, mut h)?; h.step = .Sealing; return }
             .Sending => {
                 let came = h.side.ch.next()?
                 if move came is .Some(got) { let m = move got; defer m.wipe(); told(mut s, mut h, m)?; continue }
@@ -233,9 +234,19 @@ pub struct Taking {
     /// Its device's new key, if it made one.
     key: Option<Vec<u8>> = .None
     saves: Vec<Vec<u8>> = []
+    /// So many of them were looked at, by a reading of so many records.
     looked: u64 = 0
+    read_of: u64 = 0
     good: Vec<Vec<u8>> = []
+    /// Logins, or edits of one, that would change what is not shared with it: they wait for the owner, and what they would change is not told to the member.
+    /// `maybe`: those not tried yet. `log`: the vault's log with all of `good` and `held` in it, while the vault's own knew `log_of` records.
+    maybe: Vec<Vec<u8>> = []
+    held: Vec<Vec<u8>> = []
+    log: Vec<u8> = []
+    log_of: u64 = 0
     ids: Vec<str> = []
+    /// The records of those that were let in and are for a login that is there: they wait, and it is known whose they are.
+    asks: Vec<str> = []
     entries: std.bytes.Bytes = std.bytes.Bytes.new()
     entries_of: u64 = 0
 }
@@ -251,10 +262,30 @@ pub fn saves_in(m: app.link.In) -> Vec<Vec<u8>> {
     out
 }
 
-/// Looks at the next of them: one that would change a login that is not shared with the member is dropped. True: all are
-/// looked at. One in a round, since each reads every entry.
-pub fn Taking.step(mut t: Taking, s: app.App) -> bool fails { app.call.Fault } {
-    if t.looked >= t.saves.len() { return true }
+/// As many of one member's wait at once for the owner, and of all members'. Whoever sends more has them not taken: a device of ours keeps its own copy then.
+const HELD_MOST: u64 = 20
+const HELD_ALL: u64 = 100
+
+/// Whether a member's saves can be looked at: against all that the vault has, so it is read again first where records came in since (as `takeSaves` waits for
+/// `whenReconciled`). False: that goes on now, and the next round asks again.
+pub fn ready(mut s: app.App) -> bool fails { app.call.Fault } {
+    if s.open.shows_all()? { return true }
+    // One that failed is tried again by `App.catch_up`.
+    if !s.open.behind && !s.saving() { s.change([], .Told { n: 0 }) }
+    false
+}
+
+/// Only where `ready` said yes in this round. Looks at the next of them: one that would change a login that is not shared with the member waits for the owner
+/// (decision 72; the released app drops it). What does not open, and what is no login, is dropped. True: all are looked at. One in a round, since each reads
+/// every entry.
+pub fn Taking.step(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
+    // Read again since: all of them once more, against what is there now.
+    if t.read_of != s.open.contents.log_of {
+        t.looked = 0
+        t.good = []; t.ids = []; t.asks = []; t.maybe = []; t.held = []; t.log = []
+        t.read_of = s.open.contents.log_of
+    }
+    if t.looked >= t.saves.len() { return t.tried(s)? }
     if t.entries_of != s.open.version { t.entries.zeroize(); t.entries = app.shares.entries_frame(s.open.contents.entries); t.entries_of = s.open.version }
     let save = t.saves[t.looked].clone()
     t.looked += 1
@@ -262,21 +293,76 @@ pub fn Taking.step(mut t: Taking, s: app.App) -> bool fails { app.call.Fault } {
     if !t.member.is_empty() { theirs.for_member(t.member) }
     let f = app.shares.state_frame(theirs)
     if app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed(s.open.unlocked, save, t.entries, f, mut out))? == 1 {
-        let i = mac.wire.In.new(app.call.answer(256, |mut out| mac.grants.vb_mac_unlocked_vault_accepted_id_of(s.open.unlocked, save, mut out))?)
-        t.ids.push(i.text() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "accepted" } })
+        // Only a login that is new is shared with it by this. The rule with nothing shared at all says yes to no other.
+        let none = app.shares.state_frame(mac.sharing.State {})
+        if app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed(s.open.unlocked, save, t.entries, none, mut out))? == 1 {
+            let i = mac.wire.In.new(app.call.answer(256, |mut out| mac.grants.vb_mac_unlocked_vault_accepted_id_of(s.open.unlocked, save, mut out))?)
+            let id = i.text() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "accepted" } }
+            let there = false
+            for e in s.open.contents.entries { if e.id == id && !e.deleted { there = true } }
+            if !there { t.ids.push(id) }
+        } else { t.asks.push(app.beside.record_id(save)) }
         t.good.push(save)
+    } else {
+        // The core says yes to any login where all are shared: so this one was refused for whose it is, and not for what it is.
+        theirs.all = true
+        let any = app.shares.state_frame(theirs)
+        if t.maybe.len() < HELD_MOST && app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed(s.open.unlocked, save, t.entries, any, mut out))? == 1 { t.maybe.push(save) }
     }
-    t.looked >= t.saves.len()
+    t.looked >= t.saves.len() && t.maybe.is_empty()
+}
+
+/// The next of those that may have to wait, tried on a copy of the log: held only if that is all it would do. What the vault would take of it by itself,
+/// a label for one, would be a change of a login that is not shared; and of what has nothing to ask nobody is told. True: none is left.
+fn Taking.tried(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
+    if t.maybe.is_empty() { return true }
+    // The vault has changed since: all of them again.
+    if t.log.is_empty() || t.log_of != app.session.log_size(s.open.stored.log)? {
+        let all = std.mem.replace(mut t.held, [])
+        for m in std.mem.replace(mut t.maybe, []) { all.push(m.clone()) }
+        t.maybe = all
+        let now = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(s.open.stored.log, mut out))?
+        let log = app.call.made(|mut out| mac.log.vb_mac_vault_log_from_bytes(now, mut out))?
+        defer app.call.end(log)
+        for g in t.good { app.session.add(log, g)? }
+        t.log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(log, mut out))?
+        t.log_of = app.session.log_size(s.open.stored.log)?
+    }
+    let save = t.maybe[0].clone()
+    let _ = try t.maybe.remove(0)
+    let from = app.shares.from(s.open)
+    let room = app.shares.held_of(s.open.contents, from, .Some(t.member.clone())) + t.held.len() < HELD_MOST && app.shares.held_of(s.open.contents, from, .None) + t.held.len() < HELD_ALL
+    if room { if s.open.only_waits(t.log, save, s.now)? is .Some(log) { t.log = log; t.held.push(save) } }
+    t.maybe.is_empty()
 }
 
 /// Those that may join are in the log then, each to be marked as shared with it. The change that says so, for `keep`.
-pub fn Taking.finish(mut t: Taking, mut s: app.App) -> Option<vault.entry.Entry> needs { key_shares.Vc } fails { app.call.Fault } {
+pub fn Taking.finish(mut t: Taking, mut s: app.App) -> Option<vault.entry.Entry> needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
     defer t.end()
+    // Records come into the log without the vault being shown anew, from another device: those that wait are tried again then.
+    if !t.held.is_empty() && t.log_of != app.session.log_size(s.open.stored.log)? { t.maybe = std.mem.replace(mut t.held, []); while !t.tried(s)? { } }
     let state = app.shares.state(s.open)
     for g in t.good { app.session.add(s.open.stored.log, g)? }
     let next = if t.ids.is_empty() { state.clone() } else { app.shares.accepted(state, t.member, t.ids)? }
     if t.key is .Some(k) { if next.place(t.member) is .Some(i) { next.members[i].key = k.clone() } }
-    if !t.saves.is_empty() { let _ = app.shares.note_with(mut s.open, [app.shares.Done { kind: "saves_taken", name: t.name.clone(), count: t.saves.len() }], s.now) }
+    let said: Vec<app.shares.Done> = []
+    if !t.good.is_empty() { said.push(app.shares.Done { kind: "saves_taken", name: t.name.clone(), count: t.good.len() }) }
+    let from: Vec<app.shares.From> = []
+    for h in t.held {
+        // Into the log as a locked device's own is: it waits there, on every device of the vault, and changes nothing. One that was settled does not come
+        // again. Its id is NOT among those that are shared: that could give the member a login of the owner's.
+        app.session.add(s.open.stored.log, h)?
+        let record = app.beside.record_id(h)
+        let known = false
+        for p in s.open.contents.pending { if p.record == record { known = true } }
+        // Sent again while it waits: nothing new.
+        if !known { from.push(app.shares.From { record, member: t.member.clone() }) }
+    }
+    let whose = from.clone()
+    for r in t.asks { whose.push(app.shares.From { record: r.clone(), member: t.member.clone() }) }
+    app.shares.note_from(mut s.open, whose)
+    if !from.is_empty() { said.push(app.shares.Done { kind: app.shares.HELD.clone(), name: t.name.clone(), count: from.len() }) }
+    if !said.is_empty() { let _ = app.shares.note_with(mut s.open, said, s.now) }
     if next == state { .None } else { .Some(app.shares.record(next, s.now)?) }
 }
 
@@ -310,8 +396,9 @@ pub fn pack(mut s: app.App, n: u64, m: mac.sharing.Member, after: u64) -> Pack n
     p.entries = app.shares.entries_frame(s.open.contents.entries)
     p
 }
-/// The same without the entries; `from`: who shares it.
+/// The same without the entries; `from`: who shares it. Never of a state that the disk refused: after another start the vault would not know what it gave.
 pub fn pack_from(mut s: app.App, n: u64, m: mac.sharing.Member, after: u64, from: str) -> Pack needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    if s.refused { fail app.stored.unwritten() }
     let seq = std.num.max(s.now, std.num.max(s.sharing.share_seq, after) + 1)
     s.sharing.share_seq = seq
     let head = std.bytes.Bytes.new()

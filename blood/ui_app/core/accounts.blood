@@ -41,6 +41,7 @@ pub layer Beside: app.device.Disk needs { app.device.Disk, ui_shell.shared.Folde
     fn checked_remove(name: str) -> Option<bool> { app.device.Disk.checked_remove(name) }
     fn vaults(action: app.device.VaultAction) -> Option<app.device.VaultInfo> { app.device.Disk.vaults(action) }
     fn read(name: str) -> Option<Vec<u8>> { app.device.Disk.read(name) }
+    fn read_other(name: str) -> Option<Vec<u8>> { app.device.Disk.read_other(name) }
     fn write(name: str, bytes: [u8]) -> bool { app.device.Disk.write(name, bytes) }
     fn soon(name: str, bytes: [u8]) -> Option<bool> { app.device.Disk.soon(name, bytes) }
     fn settled(folder: str) -> bool { app.device.Disk.settled(folder) }
@@ -53,6 +54,7 @@ pub layer Beside: app.device.Disk needs { app.device.Disk, ui_shell.shared.Folde
     fn set_aside(to: str) -> Option<str> { app.device.Disk.set_aside(to) }
     fn remove(name: str) { app.device.Disk.remove(name) }
     fn names(folder: str) -> Vec<str> { app.device.Disk.names(folder) }
+    fn checked_names(folder: str) -> Option<Vec<str>> { app.device.Disk.checked_names(folder) }
     fn changed(name: str) -> u64 { app.device.Disk.changed(name) }
     fn alone(name: str, f: || -> ()) { app.device.Disk.alone(name, f) }
     fn one_time(names: [str]) { app.device.Disk.one_time(names) }
@@ -279,13 +281,13 @@ fn write_seen(mark: str, seq: u64, now: u64) needs { app.device.Disk } {
 
 /// Use, after the person's yes: the package is opened and taken, and the account that owns its file is the only one that counts from now on.
 pub fn use_offer(o: Offer, now: u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
-    if app.member.ship().is_some() { fail no(app.share.REMOVED) }
+    if app.member.ship_surely()?.is_some() { fail no(app.share.REMOVED) }
     let sealed = package(o.mark, o.owner) ?? { fail no(app.share.REMOVED) }
     let own = app.device.Keys.public()
     let p = app.member.open(sealed, own)?
     defer p.end()
     if app.auto.mark_of(p.vault) != o.mark { fail no("Mismatch: share package") }
-    if app.device.Disk.read(app.stored.MAIN) == .Some(p.vault.clone()) { fail no(app.share.OWN) }
+    if app.stored.sure_read(app.stored.MAIN)? == .Some(p.vault.clone()) { fail no(app.share.OWN) }
     let _ = app.member.accept_from(p, sealed, .None, own, .Some(o.owner.to_u64()))?
     write_seen(o.mark, p.seq, now)
 }
@@ -309,7 +311,8 @@ pub fn refresh(now: u64) -> bool needs { app.device.Disk, app.device.Keys, key_s
 }
 
 /// What was saved here for the owner goes to the vault's inbox; once there it leaves this account's own. How many.
-pub fn deliver() -> u64 needs { app.device.Disk, std.sys.Random } {
+/// `now`: 0 where the caller does not know it; the file's own time says it then.
+pub fn deliver(now: u64) -> u64 needs { app.device.Disk, std.sys.Random } {
     let n: u64 = 0
     let s = app.member.ship() ?? { return n }
     if me().is_none() || owner_of(s).is_none() || !is_mark(s.mark) { return n }
@@ -323,9 +326,10 @@ pub fn deliver() -> u64 needs { app.device.Disk, std.sys.Random } {
             if !write("inbox/${s.mark}/$name.bin", q.save) { break }
             gone.push(q.name.clone())
         }
-        app.member.delivered(gone)
+        // One that this disk does not let go is still queued: it goes another time, not again now.
+        let done = app.member.delivered(gone, now)
         n += gone.len()
-        if gone.is_empty() || gone.len() < all.len() { return n }
+        if gone.is_empty() || gone.len() < all.len() || done < gone.len() { return n }
     }
 }
 
@@ -349,5 +353,5 @@ pub fn look() -> Look needs { app.device.Disk, app.device.Keys, std.sys.Random }
     if app.share.is_key(key) && name_of(mine) is .Some(n) { write_card(mine, n, key) }
     // It leaves on the window's thread; then it is looked at again.
     if is_removed() { return Look { removed: true } }
-    Look { delivered: deliver(), offers: offers() }
+    Look { delivered: deliver(0), offers: offers() }
 }

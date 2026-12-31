@@ -31,5 +31,3 @@ checks/fuzz/broken.sh core WORK/seeds 45                             # planted f
 ```
 
 A finding goes to the coordinating session by message with its smallest input (`-minimize_crash=1`), and becomes a test in `found/` only once it is known to be Blood's alone.
-
-Until the fault in `found/irohnode` is mended, some of the kept inputs of `irohnode` stop on it too: other devices reset their streams in them.

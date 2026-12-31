@@ -243,6 +243,7 @@ class Driver : Side {
             "device" -> Device(a[0] as String, net(a[1] as Net))
             // As the apps are: tailcat on, any interface; what is on the local network is what the controller says.
             "deviceReal" -> Device(a[0] as String, net(a[1] as Net), config = EngineConfig(tailcat = a[2] as Boolean, autoDialMs = 5_000))
+            "net" -> net(a[0] as Net)
             // The relay a device of the test would have found nearest: ours, on this machine (DERPRegion).
             "relay" -> { val o = Tailcat; field(o, "relay").set(null, Json.parse(a[0] as String)); field(o, "relayAt").set(null, System.currentTimeMillis()); Tailcat.available }
             "tcOf" -> d!!.vaults.tailcat()?.address(waitMs = 30_000)
@@ -298,6 +299,8 @@ class Driver : Side {
             // The logins a member was given, as it has them; and what the owner says it shares.
             "given" -> { d!!.biometrics(); d.quick.sharedLogins().orEmpty().map { plain(listOf(it.id, it.host, it.username, it.password, it.notes)) }.sorted() }
             "shares" -> (a[0] as VaultSession).let { s -> val ids = s.sharedIds(); s.contents.entries.filter { it.id in ids && it.file == null && it.item == null && !it.deleted && it.host.isNotEmpty() }.map { plain(listOf(it.id, it.host, it.username, it.password, it.notes)) }.sorted() }
+            // Each login of this site: "id|user|password|shared", and each save for it that waits for a yes.
+            "ofSite" -> (a[0] as VaultSession).let { s -> val ids = s.sharedIds(); s.contents.entries.filter { it.host == a[1] && !it.deleted }.map { "${it.id}|${it.username}|${it.password}|${it.id in ids}" }.sorted() + s.contents.pending.filter { it.host == a[1] }.map { "to review: ${it.username}|${it.password}" } }
             "shareLogins" -> (a[0] as VaultSession).setShareAll(a[1] as Boolean)
             "removeMembers" -> (a[0] as VaultSession).let { s -> s.sharedState().members.forEach { s.removeMember(it.id) } }
             // Passkeys while locked: the sign-in is checked by this version, with the public half that the other made.
@@ -307,6 +310,7 @@ class Driver : Side {
                 val pub = passkeyRegister(pk, hash).publicKeySpki
                 java.security.Signature.getInstance("SHA256withECDSA").run { initVerify(java.security.KeyFactory.getInstance("EC").generatePublic(java.security.spec.X509EncodedKeySpec(pub))); update(s.authenticatorData + hash); verify(s.signature) } }
             // One field of a login changed, the rest as it is here; and what a login has of the two.
+            "deleteLogin" -> (a[0] as VaultSession).let { s -> s.delete(s.entry(a[1] as String)!!); null }
             "editPassword" -> (a[0] as VaultSession).let { s -> val e = s.entry(a[1] as String)!!; s.edit(e, e.host, e.username, a[2] as String, e.notes, e.quick, e.totp) }
             "editNotes" -> (a[0] as VaultSession).let { s -> val e = s.entry(a[1] as String)!!; s.edit(e, e.host, e.username, e.password, a[2] as String, e.quick, e.totp) }
             "two" -> (a[0] as VaultSession).entry(a[1] as String)?.let { listOf(it.password, it.notes) + it.passwordHistory.map { p -> p.password } }
@@ -329,10 +333,14 @@ class Driver : Side {
                 fun there(n: String) = java.io.File(base, n).list().orEmpty().filter { x -> x.all { it in "0123456789abcdef" } }
                 copy(s, new.store, there("slots"), there("blobs")); new }
             "addLogin" -> { (a[0] as VaultSession).addAll(listOf(login(a[1] as String, a[2] as String, a[3] as String, true, nowSeconds()))); null }
+            // One login more or less in the decoy: this writes the decoy's slot as well.
+            "inDecoy" -> { val s = a[0] as VaultSession; val had = s.decoySlot != null; s.setInDecoy(s.contents.entries.first { !it.deleted && it.file == null && it.item == null }, true); had }
             "saveLocked" -> { d!!.biometrics(); d.quick.saveLocked(a[1] as String, a[2] as String, a[3] as String, null).id }
             "saveLockedItem" -> { d!!.biometrics(); d.quick.saveLockedItem("card", a[1] as String, mapOf("number" to "378282246310005"), "locked").id }
             "unsynced" -> d!!.vaults.unsyncedCount()
             "backup" -> java.io.ByteArrayOutputStream().also { (a[0] as VaultSession).writeBackup(it, a[1] as Boolean) }.toByteArray()
+            // What a released app says of a restore that it refuses.
+            "describe" -> RestoreOnNewDevice.describe(a[0] as Throwable)
             "restore" -> plain((a[0] as VaultSession).restoreBackup(java.io.ByteArrayInputStream(a[1] as ByteArray)))
             "restoreNew" -> { d!!.biometrics(); val b = a[1] as ByteArray
                 val p = RestoreOnNewDevice.prepare(RestoreOnNewDevice.head(b.inputStream()), a[2] as EmergencyKey, a[3] as EmergencyKey, d.vaults.locate(a[4] as String), ownIdentity(d.identity)).setup

@@ -61,7 +61,10 @@ pub fn Typed.push(mut t: Typed, text: str) -> bool {
     if t.cell is .Some(c) {
         let was = if t.all { "" } else { t.text() }
         defer std.text.zeroize(mut was)
-        let x = vault.text.own("$was$text")
+        // Not "$was$text": that is a block of its own, let go of with both in it.
+        let x = std.text.with_capacity(was.len() + text.len() + 1)
+        x.push(was)
+        x.push(text)
         defer std.text.zeroize(mut x)
         if !took(c, x) { return false }
         t.all = false

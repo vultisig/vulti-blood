@@ -1,11 +1,11 @@
 #!/bin/sh
 # The probe of the app's device keys and disk (probe.blood), in the app's own workspace: it links the one Swift file as the app does.
-#   BLOOD_SRC=<clone of vultisig/blood> BLOOD_STD_STORE=<its std> mac/ui-shell/device/build.sh [output folder]
+#   BLOOD_SRC=<clone of vultisig/blood> BLOOD_STD_STORE=<std of the pinned compiler> mac/ui-shell/device/build.sh [output folder]
 # On a Mac builds <folder>/device-probe. Elsewhere compiles it for macos-arm64 and lists what a Mac would still have to link; it cannot run there.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(git -C "$here" rev-parse --show-toplevel); out=${1:-$root/target/ui-shell}
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-case "$(blood --version)" in "blood 0.0.23 "*) ;; *) echo "build: needs blood 0.0.23" >&2; exit 1 ;; esac
+"$root/scripts/compiler.sh" build
 mkdir -p "$out"; out=$(cd "$out" && pwd); ws=$(mktemp -d "$out/src.XXXXXX"); trap 'rm -rf "$ws"' EXIT
 VB_FOR=macos "$root/blood/ui_app/workspace.sh" "$ws" > /dev/null
 cp "$here/probe.blood" "$ws/app/"

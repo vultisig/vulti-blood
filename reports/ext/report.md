@@ -3,6 +3,24 @@
 27 December 2026. An experiment: nothing ships, no cryptographer has reviewed it. Released app: `3f6bfc16`. **All numbers here are of Linux x86-64;** what a Mac has seen is under Open. Work stopped on 28 December and goes on on the 30th.
 Compiler: the fork's 0.0.23. Toolkit `a350b25c`. Sizes in bytes.
 
+## 30 December, evening: messages, boxes, zips (branch `vulti-wip/ext-messages` d6bb71ec9, not on main yet)
+| Check, Linux, 0.0.23 | Result |
+|---|---|
+| One list of the messages, `blood/ui_app/tests/d_messages_tests.blood`: 37 messages of 15 kinds, each with its reply and what the app was asked | the app gives every line word for word; the extension sends every line and no other |
+| A fault for each kind of message | 15 of 15 noticed on the extension's side, 15 of 15 on the app's |
+| Which box is which, beside 26.9's files (`checks/ext/boxes/same.mjs`, Chromium) | 174 sites with their steps and frames, 205,600 answers; 3,000 made-up forms, 150,000: none that is not meant |
+| Copies with a fault there | 16 of 16 noticed |
+| The zip to try, unpacked, beside an app of that branch | Chromium 174 of 174 at once, Edge 174; two vaults 12 of 12; locked 121 and `s148` in three tries of three. Firefox, the add-on as the app makes it: 173 and `s099` in three of three |
+
+`checks/ext/test.sh CLONE` runs the first four; without a clone the messages alone.
+
+Mended on that branch:
+- `release/build.sh extensions` and the Windows test installer did not take `blood/ext/browser`. They do now, and `own.py check` notices another source.
+- A store's zip, loaded unpacked, has no id that the app knows before a store gives it one, so the app does not answer it. While `VULTI_CHROME_ID` is `-`, a fourth file is made,
+  `vulti-blood-try-….zip`, with the id of the app's own copy.
+
+Open, each needs a device or a person: Brave again and the signed app's code and save (Mac queue 125), Safari (`mac.md`), the iPhone's two extensions (`ios.md`), a person who tries any of it.
+
 ## 30 December: where it stands
 The two vaults, Linux's browsers and the source are on main; what Brave showed is on `vulti-wip/ext-brave` (50d77dc56), not on main yet. Linux x86-64, compiler 0.0.23.
 **Not run: an iPhone, Safari, AutoFill on a Mac, the installed Linux package, 0.0.27.** Brave on a Mac: the Mac session's run, below.

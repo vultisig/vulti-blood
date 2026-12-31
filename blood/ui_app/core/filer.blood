@@ -48,8 +48,11 @@ pub fn choose(root: str, kind: str, most: u64) -> Chosen needs { std.sys.Fs } {
 }
 
 pub fn save_as(root: str, name: str, bytes: [u8]) -> Saved needs { std.sys.Fs, std.os.Libc } {
-    try { std.sys.Fs.make_dir_all("$root/saved")?; std.os.save_atomic("$root/saved/$name", bytes)? } catch { _ => return .Failed }
-    .File { name: name.clone(), path: "$root/saved/$name" }
+    // A second copy of a key's picture goes to another place, as its page asks.
+    let first = "$root/saved/$name"
+    let at = if name.ends_with(".png") && (std.sys.Fs.exists(first) ?? false) { "$root/saved elsewhere" } else { "$root/saved" }
+    try { std.sys.Fs.make_dir_all(at)?; std.os.save_atomic("$at/$name", bytes)? } catch { _ => return .Failed }
+    .File { name: name.clone(), path: "$at/$name" }
 }
 
 pub fn trash(root: str, path: str) -> bool needs { std.sys.Fs, std.os.Libc } {
@@ -88,6 +91,11 @@ pub layer Clerk(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.h
                     f.set("files/$name", b)
                     "saved files/$name"
                 })
+            }
+            .ToPhotos { name, bytes } => {
+                let b = move bytes
+                defer b.zeroize()
+                std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { if f.get("panel/broken").is_some() { return "failed" }; f.set("gallery/$name", b); "yes" })
             }
             .Trash { path } => std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { if f.get("panel/broken").is_none() && f.take(path).is_some() { "yes" } else { "no" } })
             .Folder { .. } => std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { if f.get("panel/folder") is .Some(b) { "folder ${std.text.from_utf8_lossy(b)}" } else { "closed" } })

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Whether the disk tells, after any step, that the open vault was the decoy. Linux.
-  onlooker.py [-v] <vulti-ui> <folder devices.sh made> [one|two]      with one device or two alone; both take five minutes on 4 cores
+  onlooker.py [-v] [busy] <vulti-ui> <folder devices.sh made> [one|two]      with one device or two alone; both take five minutes on 4 cores
+  busy: beside twice as many busy loops as there are cores. A save takes the vault longer than its decoy, and on a machine with other work that shows.
 The same steps from the same files, many times each: once by the vault's name, once by another. After each step it looks at the folder as somebody who
 finds the disk may, without the bytes in the files:
   there    which files there are            size    of each
@@ -9,13 +10,14 @@ finds the disk may, without the bytes in the files:
   time     of change and of access, against the slots' one time: older, before, the same, after; whether something in a folder changed after it
   written  whether the step wrote the file
   says     in a file that anybody can read (JSON): its keys, and how far its times lie from one another and from the slots' one time
-What only chance orders differs from run to run, so each value of each file is compared over all runs (Mann and Whitney's test). What looks as if it
+What only chance orders differs from run to run, so each value of each file is compared over all runs: by rank (Mann and Whitney's test), and by how many
+of the very values the two have in common (names shuffled). What looks as if it
 followed the name is looked at again in twice as many NEW runs, and counts only if it does there too. Ends with 1 if one does.
 Not seen here: the time of creation, which Linux lets nobody set. Counted and not wrong: the sizes in GROWS, which tell only somebody who has a copy of the
 folder from before the session as well, and to them the bytes that changed say the same."""
-import collections, concurrent.futures, ctypes, json, math, os, shutil, struct, subprocess, sys, tempfile, threading, time
+import atexit, collections, concurrent.futures, ctypes, json, math, os, random, shutil, struct, subprocess, sys, tempfile, threading, time
 from pathlib import Path
-loud = "-v" in sys.argv; args = [a for a in sys.argv[1:] if a != "-v"]; app, made = (Path(a).resolve() for a in args[:2])
+loud = "-v" in sys.argv; busy = "busy" in sys.argv; args = [a for a in sys.argv[1:] if a not in ("-v", "busy")]; app, made = (Path(a).resolve() for a in args[:2])
 BOTH = {"one": [False], "two": [True]}.get("".join(args[2:]), [False, True])
 room = Path(tempfile.mkdtemp(prefix="onlooker")); REAL, OTHER = "blood test one", "some other name"
 RUNS = int(os.environ.get("ONLOOKER_RUNS", 10))
@@ -90,24 +92,33 @@ class Eye:
 # With two devices one goes on only when the other was looked at: else what it does next falls into this step of the other or the next, as the machine is
 # busy, and a session of the vault takes other times than one of the decoy.
 # The first save of the one, too, waits until the other was looked at after opening: that is how two in three folders were red on 2026-12-27.
-AFTER = {"Mac A, open": "Mac B, open", "Mac A, save": "Mac B, sync", "Mac A, sync": "Mac B, save", "Mac B, save": "Mac A, sync"}
+# Mac B's own save waits for the look at Mac A after its change: what came sooner than that look counted as a part of the change, and a save takes the vault
+# longer than its decoy, so on a machine with other work the next step had one in the vault alone (2026-12-30: 22 values, all of that one save).
+AFTER = {"Mac A, open": "Mac B, open", "Mac A, save": "Mac B, sync", "Mac B, sync": "Mac A, change", "Mac A, sync": "Mac B, save", "Mac B, save": "Mac A, sync"}
 
-def walk(d, script, called, link, looks, seen=None):
+# How long each device waited for the other after its vault was open. The link is not what is judged here, so it has 60 s: on a loaded machine of GitHub's with
+# an EPYC 9V74 it took more than the 5 it had (2026-12-31, 6 of 6 runs). One that does not come in 60 s is still a red.
+LINKED = []
+
+def walk(d, script, called, link, looks, seen=None, holds=False):
     """One device's walk; what is on its disk at each step of `looks`, by its name. `seen`: the steps that were looked at, of both devices."""
     lines = script.strip().split("\n"); steps = [l.split("  <- ")[0] for l in lines]
     (d / "s.txt").write_text("\n".join(steps) + "\n"); began = time.time_ns(); eye = Eye(d); out = {}
     env = dict(os.environ, VULTI_STOPS="1", VULTI_NAME=called, VULTI_LINK=str(link))
-    p = subprocess.Popen([app, "walk", d, d / "s.txt"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env); end = time.time() + 120
+    # The jobs beside the window, and a key that keeps Get's store waiting until Lock comes.
+    if holds: env |= dict(VULTI_THREADS="1", VULTI_KEY_HOLDS="1")
+    p = subprocess.Popen([app, "walk", d, d / "s.txt"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env); end = time.time() + 300; let_go = time.time()
     try:
         for l in lines:
             while not (d / "held").exists() and p.poll() is None and time.time() < end: time.sleep(0.001)
             if not (d / "held").exists(): break
+            if l.startswith("expect\tLinked to"): LINKED.append(time.time() - let_go)   # it holds after each step
             if "  <- " in l and looks:
                 step = l.split("  <- ")[1]; out[step] = eye.look(began); step = f"{called}, {step}"
                 if seen is not None:
                     if step in seen: seen[step].set()
                     if step in AFTER and not seen[AFTER[step]].wait(60): break
-            (d / "held").unlink()
+            let_go = time.time(); (d / "held").unlink()
     finally:
         if time.time() >= end: p.kill()
         said = p.communicate()[0].decode(errors="replace"); eye.close(); (d / "held").unlink(missing_ok=True)
@@ -117,15 +128,18 @@ def walk(d, script, called, link, looks, seen=None):
 
 save = lambda site, p: f"nav\tadd\ntype\t#0\t{site}\ntype\t#1\tzed\ntype\t#2\t{p}\npress\tSave"
 ALONE = "wait\tlocked\t8\npress\tUnlock\nwait\tkeyopen\t3\ndrop\tpicture.png\nwait\temergencyopen\t20\ntype\tVault name\t{name}\npress\tOpen\nwait\tunlocked\t10  <- open"
-HOST = "wait\tlocked\t8\npress\tUnlock\nwait\tnamefalse\t3\ntype\tVault name\t{name}\npress\tUnlock\nwait\thosting\t10\nsavekey\tu.png\nwait\tunlocked\t20\nexpect\tLinked to Mac B\t5\nsleep\t1  <- open"
+HOST = "wait\tlocked\t8\npress\tUnlock\nwait\tnamefalse\t3\ntype\tVault name\t{name}\npress\tUnlock\nwait\thosting\t10\nsavekey\tu.png\nwait\tunlocked\t20\nexpect\tLinked to Mac B\t60\nsleep\t1  <- open"
 LOCK = "press\tLock\nwait\tlocked\t5  <- lock"
 GET = "type\t#0\t{site}\n{get}\nexpect\tCopy password\t3  <- Get\npress\tCopy password  <- Get, copied"
-MORE = f"{save('new.example', 'Onlooker pass 77 x')}\nwaitentries\t{{n}}\t10\nsleep\t1  <- save\nopenentry\tnew.example\npress\tCopy password  <- copy\nnav\tback\npress\tHelp: Your vault\npress\tGot it  <- help\nopenentry\tnew.example\npress\tEdit\ntype\t#2\tOnlooker pass 78 y\npress\tSave\nnav\tback\nsleep\t1  <- change"
+# {still}: seconds from a save to the look, in which the device stands still. Two devices tell each other what they have by a sketch, which hides a new record once in
+# some thousand times by design; they see that and send another, once nothing has moved for up to 2 s. Held after 1 s a device could not, and the other waited for
+# that save until the script gave up (one session in some thousand, 2026-12-31: "FAIL waitentries 2  1 entries", idle too).
+MORE = f"{save('new.example', 'Onlooker pass 77 x')}\nwaitentries\t{{n}}\t10\nsleep\t{{still}}  <- save\nopenentry\tnew.example\npress\tCopy password  <- copy\nnav\tback\npress\tHelp: Your vault\npress\tGot it  <- help\nopenentry\tnew.example\npress\tEdit\ntype\t#2\tOnlooker pass 78 y\npress\tSave\nnav\tback\nsleep\t{{still}}  <- change"
 SYNC = "waitentries\t{m}\t10\nsleep\t1  <- sync"
 SITE = {False: "amber.example", True: "copper.example"}; SEED = [save("ember.example", "Ember pass 1"), "waitentries\t{n}\t10"]; SHOW = ["openentry\t{site}", "press\tShow in decoy", "nav\tback"]
 # How many logins are open: in the vault, and in the decoy after a session of the vault, which leaves it what it shows, and after one of its own.
 COUNT = {(False, "vault"): (1, 1), (False, "decoy"): (1, 2), (True, "vault"): (4, 1), (True, "decoy"): (4, 2)}
-JOIN = "wait\tlocked\t8\nwaitfile\tu.png\t30\ndrop\tu.png\nwait\tunlocked\t20\nexpect\tLinked to Mac A\t5\nsleep\t1  <- open"
+JOIN = "wait\tlocked\t8\nwaitfile\tu.png\t30\ndrop\tu.png\nwait\tunlocked\t20\nexpect\tLinked to Mac A\t60\nsleep\t1  <- open"
 
 def fill(t, **k):
     for a, b in k.items(): t = t.replace("{" + a + "}", str(b))
@@ -134,7 +148,10 @@ def fill(t, **k):
 def session(d, two, real, kind, n=0, looks=True):
     """One session in a copy of `d`'s devices, with everything it left behind at each step. `kind`: what is done in it."""
     name = REAL if real else OTHER; site = SITE[two]
-    k = dict(name=name, n=n + 1, m=n + 2, site=site, get="press\tGet" if real else "gethold")
+    k = dict(name=name, n=n + 1, m=n + 2, site=site, still=4 if two else 1, get="press\tGet" if real else "gethold")
+    if kind == "cut":
+        s = "\n".join([ALONE, save("new.example", "Onlooker pass 77 x").removesuffix("press\tSave") + "lockstore", "wait\tlocked\t5\nsleep\t1  <- lock over the store"])
+        return walk(d / "a", fill(s, **k), "Mac A", d / "link", looks, holds=True)
     if not two:
         s = "\n".join([ALONE] + ([MORE] if kind == "work" else SEED[:1] if kind == "seed" else SHOW if kind == "show" else []) + [LOCK] + ([GET] if kind == "work" else []))
         return {f"{a}": v for a, v in walk(d / "a", fill(s, **k), "Mac A", d / "link", looks).items()}
@@ -143,7 +160,7 @@ def session(d, two, real, kind, n=0, looks=True):
     if kind == "show": a += SHOW + ["sleep\t3"]; b += ["sleep\t3"]
     if kind == "work":
         # Each takes in what the other saved.
-        a += [MORE, SYNC]; b += [f"waitentries\t{n + 1}\t10\nsleep\t1  <- sync", "waitentry\tnew.example\tOnlooker pass 78 y\t10", save("far.example", "Far pass 5") + f"\nwaitentries\t{n + 2}\t10\nsleep\t3  <- save"]
+        a += [MORE, SYNC]; b += [f"waitentries\t{n + 1}\t10\nsleep\t1  <- sync", "waitentry\tnew.example\tOnlooker pass 78 y\t10", save("far.example", "Far pass 5") + f"\nwaitentries\t{n + 2}\t10\nsleep\t{{still}}  <- save"]
     a += [LOCK]; b += [LOCK]
     if kind == "work": a += [GET]; b += [GET]
     # The code goes from one folder to the other as a camera sees it.
@@ -182,7 +199,21 @@ def odds(x, y):
     v = n * m / 12 * (N + 1 - tie / (N * (N - 1)))
     return 1.0 if v <= 0 else math.erfc(abs(sum(at[a] for a in x) - n * (N + 1) / 2) / math.sqrt(v) / math.sqrt(2))
 
-def compare(two, kind, runs, first):
+def exact(x, y, most):
+    """How likely it is by chance alone that the two groups share so few of their very values: names shuffled up to `most` times, between runs that began
+    alike (every other one: `last`). Sees what lies on both sides of the other group's values, or beside them by one, which ranks do not."""
+    if x == y or len(set(x + y)) == 1: return 1.0
+    parts = [(x[k::2] + y[k::2], len(x[k::2])) for k in (0, 1)]; dice = random.Random(1)
+    def apart(v, n):
+        a = collections.Counter(v[:n]); b = collections.Counter(v[n:]); return sum(abs(a[k] - b[k]) for k in a | b)
+    here = sum(apart(v, n) for v, n in parts); as_far = 0
+    for i in range(1, most + 1):
+        for v, _ in parts: dice.shuffle(v)
+        as_far += sum(apart(v, n) for v, n in parts) >= here
+        if as_far >= 20: return as_far / i
+    return (as_far + 1) / (most + 1)
+
+def compare(two, kind, runs, first, keys=None):
     with concurrent.futures.ThreadPoolExecutor(2 if two else 4) as pool:
         jobs = [(real, pool.submit(one, two, kind, real, first + i)) for i in range(runs) for real in (True, False)]
         got = {True: [], False: []}
@@ -192,12 +223,19 @@ def compare(two, kind, runs, first):
         for f in sorted({f for r in got.values() for x in r for f in x[s]}):
             for what in sorted({w for r in got.values() for x in r for w in x[s].get(f, {})}):
                 x, y = ([r[s].get(f, {}).get(what, -10**12 if " to " in what else 0 if what == "there" or what.startswith("says") else -9) for r in got[real]] for real in (True, False))
-                said[s, f, what] = (odds(x, y), x, y)
+                said[s, f, what] = (min(odds(x, y), exact(x, y, 1000) if keys is None else exact(x, y, 30000) if (s, f, what) in keys else 1), x, y)
     return steps, said
 
 def short(v):
     """The values, and how many runs had each."""
     c = collections.Counter(v); return str(v[0]) if len(c) == 1 else " ".join(f"{k}x{c[k]}" for k in sorted(c)[:12])
+
+def keeps_reading_times():
+    """Whether this disk says when a file was read, as `noatime` does not: then nothing here could see a reading."""
+    f = room / "read"; f.write_bytes(b"x"); os.utime(f, (10**9, 10**9)); f.read_bytes(); t = f.stat().st_atime; f.unlink(); return t > 10**9
+if not keeps_reading_times(): sys.exit(f"onlooker: {room} is on a disk that does not keep the time of reading")
+loops = [subprocess.Popen([sys.executable, "-c", "while True: pass"]) for _ in range(2 * os.cpu_count() if busy else 0)]
+atexit.register(lambda: [p.kill() for p in loops])
 
 began = time.time()
 with concurrent.futures.ThreadPoolExecutor(4) as pool:
@@ -205,15 +243,17 @@ with concurrent.futures.ThreadPoolExecutor(4) as pool:
     STARTS = {k: j.result() for k, j in jobs.items()}
 wrong = looked = 0
 for two in BOTH:
-    for kind in ("alone", "work"):
+    for kind in ("alone", "work") if two else ("alone", "work", "cut"):
         steps, said = compare(two, kind, RUNS, 0); looked += len(said)
-        where = f"{'two devices' if two else 'one device'}, {'opened and locked' if kind == 'alone' else 'worked in'}"
+        where = f"{'two devices' if two else 'one device'}, {dict(alone='opened and locked', work='worked in', cut='locked while the store of Get is being made')[kind]}"
         maybe = [k for k, v in said.items() if v[0] < 0.01]
-        again = compare(two, kind, 2 * RUNS, RUNS)[1] if maybe else {}
+        again = compare(two, kind, 2 * RUNS, RUNS, set(maybe))[1] if maybe else {}
         sure = [k for k in maybe if again.get(k, (1,))[0] < 1e-4]
         grows = [k for k in sure if k[2] == "size" and k[1].startswith(GROWS)]; sure = [k for k in sure if k not in grows]; wrong += len(sure)
         print(f"{where}: {len(steps)} looks, {len(said)} values, {len(maybe)} looked at again, {len(sure)} follow the name; {len(grows)} sizes that grew", flush=True)
         for s, f, what in sure: print(f"  after {s}: {f} {what}: the vault {short(again[s, f, what][1])}, the decoy {short(again[s, f, what][2])}")
+        if loud: [print(f"    each run: {k}: {again[k][1]}, {again[k][2]}; first: {said[k][1]}, {said[k][2]}") for k in sure]
         if loud: [print(f"    only once: {k} {said[k][0]:.4f}: {short(said[k][1])}, {short(said[k][2])}") for k in maybe if k not in sure and k not in grows]
-print(f"{looked} values, {wrong} tell the vault from its decoy, {time.time() - began:.0f} s")
+if LINKED: print(f"linked: {len(LINKED)} times, median {sorted(LINKED)[len(LINKED) // 2]:.1f} s, longest {max(LINKED):.1f} s")
+print(f"{looked} values, {wrong} tell the vault from its decoy, {time.time() - began:.0f} s{', beside busy cores' if busy else ''}")
 shutil.rmtree(room); sys.exit(1 if wrong else 0)

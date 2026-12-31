@@ -11,7 +11,7 @@ const TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 
 /// PAGE_NAME=app.html: the app's own page, whose vaults stay in the browser, in place of the one with all the devices.
 const ENTRY = process.env.PAGE_NAME || 'index.html', APP = process.env.APP ? true : ENTRY === 'app.html'
 // A folder of out.py --host: its worker holds the page's files in a cache of its own, and asks for some by their plain names.
-const OWN = fs.existsSync(path.join(HERE, 'sw.js')), PLAIN = /\/(index\.html|sw\.js|LICENSES\.txt|NOTICE\.txt|THIRD-PARTY-NOTICES\.md|icon\.svg|icon-(192|512)\.png)$/
+const OWN = fs.existsSync(path.join(HERE, 'sw.js')), PLAIN = /\/(index\.html|link\.html|sw\.js|LICENSES\.txt|NOTICE\.txt|THIRD-PARTY-NOTICES\.md|icon\.svg|icon-(192|512)\.png)$/
 let good = 0, bad = 0
 const check = (what, ok, more = '') => { ok ? good++ : bad++; console.log(ok ? 'ok  ' : 'FAIL', what, more) }
 const PRESSED = [7, 9, 12, 64, 65, 66, 69, 73]
@@ -439,10 +439,11 @@ async function picture(t) {
   await p.waitForFunction(() => demo.all.laptop.code); await p.click('#phone .under button'); await until('laptop', 'emergency key'); await click('laptop', 'Make key'); await click('laptop', 'Coast picture 2')
   await p.evaluate(() => { window.gap = 0; let l = performance.now(); setInterval(() => { const n = performance.now(); gap = Math.max(gap, n - l); l = n }, 10) })
   await p.waitForFunction(() => demo.all.laptop.hiding); await p.waitForTimeout(3000)
+  // After a vault was made each device stands still once, for 2 to 3 seconds here (one call of the module; reports/web/demo.md). That is over first.
+  await p.waitForTimeout(9000)
   const from = Date.now(), each = []
   for (let i = 0, was = await dev('laptop', 'frames'); i < 8; i++) { await p.waitForTimeout(1000); const now = await dev('laptop', 'frames'); each.push(now - was); was = now }
-  // One of these seconds is the stand-still after the vault was made (reports/web/demo.md); the others say how it goes.
-  check('the app draws its own progress meanwhile', [...each].sort((a, b) => a - b)[4] > 10, `frames in each second: ${each.join(' ')}`)
+  check('the app draws its own progress meanwhile', [...each].sort((a, b) => a - b)[1] > 10, `frames in each second: ${each.join(' ')}`)
   await shot('hiding')
   await until('laptop', 'Check key', 110000); console.log('     hidden after', Math.round((Date.now() - from) / 1000) + 4, 's')
   check('the page never stood still', await p.evaluate(() => gap) < 300, `longest ${Math.round(await p.evaluate(() => gap))} ms`)
@@ -538,6 +539,8 @@ const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('
   if (APP) keys.splice(0, keys.length, Object.assign(() => visit(browser, base, 'kept', { ...plain, acceptDownloads: true }, make.kept), { called: 'kept' }))
   if (process.env.KEYS) await run(process.env.WAYS ? keys.filter(x => process.env.WAYS.split(',').includes(x.called)) : keys, 2)
   await browser.close(); server.close()
+  // What is drawn, not what the tree says (looks.cjs): of this very folder, whatever was asked for besides. Chromium's, for it is asked of the page's worker.
+  if (!process.env.BASE && !process.env.BROWSER) { const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'looks.cjs'), HERE], { encoding: 'utf8', timeout: 110000 }); check('every text is drawn at its size and fits its place', r.status === 0, r.stdout.split('\n').filter(l => l.startsWith('FAIL')).join(' ').slice(0, 400)) }
   console.log(`${good} good, ${bad} bad`)
   process.exit(bad ? 1 : 0)
 })()

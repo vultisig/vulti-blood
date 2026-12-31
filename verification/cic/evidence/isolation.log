@@ -1,11 +1,11 @@
-K2 direct-lib [pCIC]: 1 target(s), 460 linked fn(s) (admit=8233ms select=41ms inspect=1878ms link=487ms)
+K2 direct-lib [pCIC]: 1 target(s), 460 linked fn(s) (admit=9156ms select=37ms inspect=1983ms link=337ms)
   tier: L2-BIR (interim M2 VCG, llvm-unverified)
-  prelude: BLOOD_SOURCE/tools/verify/kernel-lean/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  prelude: /tmp/tmp.jJqSVAy3ip/tools/verify/kernel-lean/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
   proofs: 1 file(s) (0 goal(s), 0 lemma(s), 1 theorem(s), 0 loop(s))
-PROVED vproof.protected_step [pCIC total]: goals=9/9 paths=9 traps=0 safety=0 steps=63351 taint=public time=1849355us
+PROVED vproof.protected_step [pCIC total]: goals=9/9 paths=9 traps=0 safety=0 steps=63353 taint=public time=873730us
 THEOREM vproof.protected_step.preserved: steps=521 axioms=0
-BOUNDARY ok=true headlines=11 spec_consts=3 contract_consts=11 axioms=[Classical.choice, Quot.sound, propext] time=10ms
-VC_LOCK root=e2211f59b9c7a88287157c1d0451b2c1de81c6d89e9733cd11ae9470728e5d04 receipts=10 theorems=1 prove_total=20875ms
-SPEC_LOCK root=56ee0908ef3d1c38365c49a8bb6627e729d862b148b35832340ed7cf93b1f54f spec_consts=3
+BOUNDARY ok=true headlines=11 spec_consts=3 contract_consts=11 axioms=[Classical.choice, Quot.sound, propext] time=14ms
+VC_LOCK root=62ee26e1ae35466657dc70ccecd12f0183e8d17dc9ea95aa626f7a325debe420 receipts=10 theorems=1 prove_total=10479ms
+SPEC_LOCK root=e91bed102b8fb14f69989737bf3edff06916720e90b0964a9bd9873e579eade6 spec_consts=3
   wrote spec lock -> isolation.spec.lock
   wrote .bproof (1447560 B) -> isolation.bproof

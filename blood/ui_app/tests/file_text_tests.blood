@@ -1,0 +1,9 @@
+/// All of a text file, as its Copy takes it (screens/file_view.blood).
+namespace app.file_text_tests
+
+test "all of a file is read: past its first lines, with a mark of its kind or none, and what is no text of ours is shown as it can be" {
+    let long = "line\n".repeat(5000)
+    assert app.b.whole_text(std.bytes.of_str(long)) == long
+    assert app.b.whole_text(b"\xef\xbb\xbfhi") == "hi" && app.b.whole_text(b"\xff\xfeh\x00i\x00") == "hi" && app.b.whole_text(b"\xfe\xff\x00h\x00i") == "hi"
+    assert app.b.whole_text(b"a\xffb") == "a�b" && app.b.whole_text(b"") == ""
+}

@@ -46,8 +46,8 @@ __attribute__((constructor)) static void begin(void) {
     ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1u);
     if (!w || !file || (only && (n <= 0 || !strstr(exe, only)))) return;
     snprintf(to, sizeof to, "%s", file);
-    // Blood keeps small blocks for itself otherwise, and never frees them.
-    setenv("BLOOD_RT_NOCACHE", "1", 1);
+    // Blood keeps small blocks for itself otherwise, and never frees them. FREED_CACHE=1: it may, as in the app, where a block is made of another's leavings.
+    if (!getenv("FREED_CACHE")) setenv("BLOOD_RT_NOCACHE", "1", 1);
     dl_iterate_phdr(own_text, NULL);
     pthread_attr_t a;
     void *low;

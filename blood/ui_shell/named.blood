@@ -3,7 +3,7 @@ namespace ui_shell.named
 
 /// Class, method, and whether it is the class's own: the names of Apple's that were written from memory for section 9. One
 /// that is missing would end the app where it is called.
-pub const ASKED: [(std.ffi.CStr, std.ffi.CStr, bool); 59] = [
+pub const ASKED: [(std.ffi.CStr, std.ffi.CStr, bool); 60] = [
     (c"NSOpenPanel", c"beginSheetModalForWindow:completionHandler:", false), (c"NSOpenPanel", c"beginWithCompletionHandler:", false),
     (c"NSOpenPanel", c"setAllowedContentTypes:", false), (c"NSSavePanel", c"setNameFieldStringValue:", false), (c"UTType", c"typeWithIdentifier:", true),
     (c"NSURL", c"bookmarkDataWithOptions:includingResourceValuesForKeys:relativeToURL:error:", false),
@@ -14,7 +14,7 @@ pub const ASKED: [(std.ffi.CStr, std.ffi.CStr, bool); 59] = [
     (c"UNCalendarNotificationTrigger", c"triggerWithDateMatchingComponents:repeats:", true), (c"UNNotificationRequest", c"requestWithIdentifier:content:trigger:", true),
     (c"VNRecognizeTextRequest", c"setRecognitionLevel:", false), (c"VNRecognizeTextRequest", c"setUsesLanguageCorrection:", false), (c"VNRecognizedTextObservation", c"topCandidates:", false),
     (c"VNImageRequestHandler", c"initWithCGImage:options:", false),
-    (c"NSWorkspace", c"URLForApplicationWithBundleIdentifier:", false), (c"NSWorkspace", c"openURLs:withApplicationAtURL:configuration:completionHandler:", false), (c"NSWorkspace", c"activateFileViewerSelectingURLs:", false),
+    (c"NSWorkspace", c"URLForApplicationWithBundleIdentifier:", false), (c"NSWorkspace", c"openURLs:withApplicationAtURL:configuration:completionHandler:", false), (c"NSWorkspace", c"openApplicationAtURL:configuration:completionHandler:", false), (c"NSWorkspace", c"activateFileViewerSelectingURLs:", false),
     (c"SFSafariApplication", c"showPreferencesForExtensionWithIdentifier:completionHandler:", true), (c"SFSafariExtensionManager", c"getStateOfSafariExtensionWithIdentifier:completionHandler:", true),
     (c"SFSafariExtensionState", c"isEnabled", false), (c"ASSettingsHelper", c"openCredentialProviderAppSettingsWithCompletionHandler:", true),
     (c"ASCredentialIdentityStore", c"sharedStore", true), (c"ASCredentialIdentityStore", c"replaceCredentialIdentityEntries:completion:", false),

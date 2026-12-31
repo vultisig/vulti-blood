@@ -11,7 +11,7 @@ fn lock(mut w: app.walk.Walk, way: Way) needs { app.device.Disk, app.device.Keys
     match way {
         .No => ()
         .Pressed => w.send(.Lock)
-        .Idle => { w.s.synced_at = 0; w.s.check_idle(app.autolock.AFTER + 1) }
+        .Idle => { w.s.synced_at = 0; w.s.opened_at = 0; w.s.check_idle(app.autolock.AFTER + 1) }
         .Sleep => {
             let told = std.sync.Shared.new_mutex<app.jobs_tests.Told>(app.jobs_tests.Told { events: [ui_shell.lock_on.Event.Sleep] })
             defer std.sync.Shared.release_mutex<app.jobs_tests.Told>(move told)
@@ -170,6 +170,7 @@ layer Stuck(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, gate: std.
     }
     fn remove(name: str) { provide { app.device.Memory(files) } { app.device.Disk.remove(name) } }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(files) } { app.device.Disk.checked_names(folder) } }
 }
 
 /// A login is added, its save is stuck at the file `at`, and Lock comes over it. Then the disk answers, or refuses. With the app's two threads.
@@ -479,4 +480,139 @@ test "two abandoned disk calls block new dispatch until both replies arrive" {
             assert !app.patient.is_out(late) && app.patient.dispatch(app.patient.is_out(late), false)
         }
     }
+}
+
+test "what the disk refused is given to nobody: a share saves first, and ends where it cannot" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let (w, _) = provide { app.device.Memory(b.files), app.Inline(b.waiting) } { app.saves_tests.vault()? }
+            let m = mac.sharing.Member { id: "m-1", name: "Ada's phone", kind: "phone", key: app.device.Keys.public(), identity: app.device.Keys.identity(), added_at: T0 }
+            provide { app.screens_tests.Full(b.files), app.Inline(b.waiting) } {
+                w.s.note([app.shares.Done { kind: actlog.activity.DECOY.clone(), count: 1 }])
+                for _ in 0..4 { app.work(mut w.s) }
+                assert w.s.refused
+                let said = match move (try app.share.pack_from(mut w.s, 1, m, 0, "Mac A")) { .Ok(_) => "", .Err(e) => e.why.clone() }
+                assert said == app.stored.unwritten().why
+                // A device that is a member already, and nothing of its own to take in: the save that comes first is refused too.
+                w.s.sharing.share = app.share.Host { step: .Saved, n: 7, member: m.clone() }
+                app.share.poll(mut w.s)
+                assert w.s.sharing.share.step == .Saving
+                for _ in 0..4 { app.work(mut w.s) }
+                assert !w.s.sharing.share.on() && w.s.refused
+            }
+            provide { app.device.Memory(b.files), app.Inline(b.waiting) } {
+                w.s.error = ""
+                w.s.sharing.share = app.share.Host { step: .Saved, n: 8, member: m.clone() }
+                app.share.poll(mut w.s)
+                assert w.s.sharing.share.step == .Saving
+                for _ in 0..2 { app.work(mut w.s) }
+                assert !w.s.refused && (w.s.sharing.share.step == .Sealing || w.s.sharing.share.step == .Sending || !w.s.sharing.share.on())
+                assert (try { let _ = app.share.pack_from(mut w.s, 9, m, 0, "Mac A")?; true } catch { app.call.Fault { .. } => false })
+                w.s.end_app()
+            }
+        }
+    }
+}
+
+/// A disk that hangs at the third slot it writes from when it is `on`, until that is over.
+struct Hang { on: bool = false, slots: u64 = 0, here: bool = false }
+layer Hangs(root: str, h: std.sync.Shared<std.sync.Mutex<Hang>>): app.device.Disk needs { std.tasks.Tasks, std.sys.Fs, std.os.Libc } {
+    fn changed(name: str) -> u64 { provide { app.device.Folder(root.clone()) } { app.device.Disk.changed(name) } }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_remove(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Folder(root.clone()) } { app.device.Disk.read(name) } }
+    fn remove(name: str) { provide { app.device.Folder(root.clone()) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Folder(root.clone()) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_names(folder) } }
+    fn one_time(names: [str]) { provide { app.device.Folder(root.clone()) } { app.device.Disk.one_time(names) } }
+    fn write(name: str, bytes: [u8]) -> bool {
+        let wait = h.with_mutex { mut x => if x.on && name.starts_with("slots/") { x.slots += 1; x.here = x.slots >= 3 }; x.on && x.here }
+        while wait && h.with_mutex({ mut x => x.on }) { try { std.tasks.sleep(std.time.Duration { ns: 1000000 })? } catch { std.tasks.Cancelled { .. } => return false } }
+        provide { app.device.Folder(root.clone()) } { app.device.Disk.write(name, bytes) }
+    }
+}
+/// How many times there are among the slots and what lies beside them.
+fn times_in(root: str) -> u64 needs { app.device.Disk, std.sys.Fs } {
+    let (all, seen): (Vec<str>, Vec<i64>) = (["slots"], [])
+    for n in app.device.Disk.names("slots") { all.push("slots/$n") }
+    for n in app.places.BESIDE { all.push(n.clone()) }
+    for n in all { let t = try { std.sys.Fs.stat("$root/$n")?.modified.ns } catch { _ => continue }; if !seen.contains(t) { seen.push(t) } }
+    seen.len()
+}
+
+@timeout(ms: 120000)
+test "a round that is given up after Lock: once the disk is back the slots and all beside them have one time; only what a person changed is told" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { {
+        for what in ["Recent", "synced", "a login"] {
+            let person = what == "a login"
+            let b = app.items_tests.bench()?
+            defer b.end()
+            let dir = std.r#test.TempDir.with_prefix("cut")?
+            defer dir.close_quiet()
+            let root = "${dir.path()}/d"
+            {
+                let h = std.sync.Shared.new_mutex<Hang>(Hang {})
+                defer std.sync.Shared.release_mutex<Hang>(move h)
+                let late = app.patient.late()
+                defer std.sync.Shared.release_mutex<app.patient.Late>(move late)
+                provide { app.host.Quiet, Hangs(root.clone(), h), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+                    let (w, code) = provide { app.device.Fixed(T0 + 100), app.Inline(b.waiting) } { app.saves_tests.vault()? }
+                    app.call.end(code)
+                    let jobs = std.sync.Channel.new<(u64, app.Job)>(0)
+                    let answers = std.sync.Channel.new<(u64, app.Answer)>(0)
+                    scope {
+                        let one = fork { app.serve_with(jobs, answers, .None, late) }
+                        let two = fork { app.serve_with(jobs, answers, .None, late) }
+                        provide { app.Bounded(jobs, answers, late) } {
+                            provide { app.device.Fixed(T0 + 100) } {
+                                app.places.even()
+                                assert times_in(root) == 1
+                                if person {
+                                    w.send(.Add)
+                                    assert w.type_into("Site", "kept.example") == "" && w.type_into("Password", "Test-1!kept") == ""
+                                    h.with_mutex { mut x => x.on = true }
+                                    assert w.press("Save") == ""
+                                    for _ in 0..5000 { app.work(mut w.s); if h.with_mutex({ mut x => x.here }) { break }; nap() }
+                                } else if what == "synced" {
+                                    // What the app notes by itself after a sync with another device.
+                                    h.with_mutex { mut x => x.on = true }
+                                    w.s.todo.push(.Sharing { work: .Synced { id: 2, name: "Phone B" } })
+                                    for _ in 0..5000 { app.work(mut w.s); if h.with_mutex({ mut x => x.here }) { break }; nap() }
+                                    assert h.with_mutex { mut x => x.here }
+                                } else {
+                                    // Recent alone: a login was opened.
+                                    w.s.open.stored.recent.insert(w.s.open.contents.entries[0].id.clone(), T0 + 99)
+                                    h.with_mutex { mut x => x.on = true }
+                                }
+                                w.send(.Lock)
+                                for _ in 0..5000 { app.work(mut w.s); if h.with_mutex({ mut x => x.here }) { break }; nap() }
+                                assert h.with_mutex { mut x => x.here }
+                            }
+                            provide { app.device.Fixed(T0 + 104) } { for _ in 0..50 { app.work(mut w.s); nap() }; assert !w.s.open.there() && w.s.saving() }
+                            provide { app.device.Fixed(T0 + 111) } {
+                                for _ in 0..3000 { app.work(mut w.s); if !w.s.saving() && !w.s.old_waits() { break }; nap() }
+                                assert !w.s.saving() && app.patient.is_out(late)
+                                assert (w.s.error == "Could not save the vault") == person
+                                // While the disk hangs nothing is begun for the times: it would only wait behind the call that is out.
+                                for _ in 0..20 { app.work(mut w.s); nap() }
+                                assert app.patient.is_out(late) && w.s.running.is_empty()
+                                h.with_mutex { mut x => x.on = false }
+                                for _ in 0..3000 { app.work(mut w.s); nap(); if w.s.none_out() && !app.patient.is_out(late) && w.s.running.is_empty() { break } }
+                                for _ in 0..20 { app.work(mut w.s); nap() }
+                                assert times_in(root) == 1
+                                w.s.end_app()
+                            }
+                        }
+                        std.sync.Channel.close(jobs)
+                        std.tasks.Task.join_ok(move one)
+                        std.tasks.Task.join_ok(move two)
+                    }
+                    std.sync.Channel.release(move jobs)
+                    std.sync.Channel.release(move answers)
+                }
+            }
+        }
+    } }
 }

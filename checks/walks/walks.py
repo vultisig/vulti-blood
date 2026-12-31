@@ -4,7 +4,7 @@
   walks.py shrink <walker> <file of lines> [<out>]      the shortest walk with the same fault
   walks.py stay <walker> <out.tsv> [--steps N] [--every N] [--devices 1]    one long walk: memory, handles, threads and time per step as it goes
   walks.py table <folder>                               what a run has reached, and every fault by its signature
-A walk is `kind` (devices, 4: two people with a vault each, who share; h: with faults of disk and network) and `seed`. A program that traps, or says nothing for a minute, is a fault too: its
+A walk is `kind` (devices, 4: two people with a vault each, who share; h: with faults of disk and network; r: and with reads that fail) and `seed`. A program that traps, or says nothing for a minute, is a fault too: its
 walk is made again line by line to learn the last one. Faults of one signature are kept once, with how often and the first seeds."""
 import argparse, collections, concurrent.futures as cf, json, os, re, subprocess, sys, tempfile, threading, time
 from pathlib import Path
@@ -63,9 +63,9 @@ class Tally:
 
 def batch(app, kind, seed, count, steps, t, folder):
     """`count` walks from `seed`; one that ends the program is written down, and the next one goes on after it."""
-    devices, harsh = kind[0], kind.endswith("h"); end = seed + count
+    devices, harsh = kind[0], {"h": ["harsh"], "r": ["blind"]}.get(kind[1:], []); end = seed + count
     while seed < end:
-        p = subprocess.Popen([app, "many", str(seed), str(end - seed), str(steps), devices] + (["harsh"] if harsh else []), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        p = subprocess.Popen([app, "many", str(seed), str(end - seed), str(steps), devices] + harsh, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         beat = [time.time()]; hung = [False]
         def watch():
             while p.poll() is None:
@@ -94,12 +94,16 @@ def batch(app, kind, seed, count, steps, t, folder):
         p.wait()
         if p.returncode in (0, 1) and not hung[0]: return
         # It ended in the middle of `at`: the same walk, each line said.
-        r = subprocess.Popen([app, "one", str(at), str(steps), devices] + (["harsh"] if harsh else []), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        r = subprocess.Popen([app, "one", str(at), str(steps), devices] + harsh, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         try: said = r.communicate(timeout=3 * QUIET)[0]
         except subprocess.TimeoutExpired: r.kill(); said = r.communicate()[0]
         said = said.decode(errors="replace")
         lines = [f"seed\t{at}\t{devices}"] + [l.split("\t", 1)[1] for l in said.splitlines() if re.match(r"\d+\t[A-CW]\t", l)]
-        what = "HANG" if hung[0] else trap_of("\n".join(tail)) if any("trap" in x for x in tail) else trap_of(said)
+        # By the step it stood at, or, where it came to its end after all, by the one that took longest: hiding a key in a picture takes a minute here
+        # and is no fault, and another's hang must not lie under it.
+        slow = sorted(((int(x[2].split()[0]), x[4:]) for x in (l.split("\t") for l in said.splitlines()) if x[0] == "SLOW" and len(x) > 5), reverse=True)
+        step = lines[-1].split("\t")[1:] if r.returncode != 0 or not slow else slow[0][1]
+        what = ("HANG at " + re.sub(r"[A-Z][\w ]* picture \d+", "a picture of the gallery", " ".join(step[:2]))) if hung[0] else trap_of("\n".join(tail)) if any("trap" in x for x in tail) else trap_of(said)
         with t.lock: t.n["steps"] += len(lines) - 1
         found(app, t, folder, what, kind, at, lines); seed = at + 1
 

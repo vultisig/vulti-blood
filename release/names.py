@@ -2,7 +2,8 @@
 """release/names.py    every name an installed app is found by, for the kind of build this is. THE one function for it.
 
   names.py APP-FOLDER     writes them into a workspace's app/core/own_name.blood, and app/core/build_version.blood from release/version
-  names.py --say KEY      prints one (NAME ID SHARED SAFARI ACCOUNTS HOST TEAM PHONE_ID PHONE_GROUP PHONE_SHARED PHONE_KEYS STORE_IDS PICTURED)
+  names.py --say KEY      prints one (NAME ID SHARED SAFARI ACCOUNTS HOST TEAM PHONE_ID PHONE_GROUP PHONE_SHARED PHONE_KEYS STORE_IDS PICTURED CAPTURE
+                          WINDOWS_DEVICE_KEY WINDOWS_IDENTITY_KEY)
   names.py --all          prints all of them, KEY=value
   names.py --installed    holds the tree's names against release/installed, the record of the installed app's: exit 1 when one differs
   names.py --check WS     holds a workspace's names against its kind: exit 1 when a test build has a real name or a release build a trial one
@@ -14,7 +15,10 @@ The release names are the constants of blood/ui_app/core/own_name.blood, and now
             With REPLACES_RELEASED=yes (decision 74, the owner's alone): NAME, ID, HOST from VULTI_APP_NAME, VULTI_BUNDLE_ID, VULTI_HOST_NAME.
   trial     every other build, on every platform, the iPhone included. Derived from the release names, so that a test can never touch an
             installed app's folder or keys: "<NAME> Screens", "<ID>.screens" and what is made of the id (the phone's id, groups and key
-            service too), "….screens.host". TEAM and PICTURED stay."""
+            service too), "….screens.host". TEAM and PICTURED stay.
+            VB_TRIAL=try: the second trial set, for a build a person installs BESIDE the installed app on a real device (the Pixel, a Mac's
+            browsers): "<NAME> Try", "<ID>.try", "….try.host", derived the same way. No other word is taken; a workspace records its word
+            (the file `trial`) and --check holds it to that one."""
 import os, re, subprocess, sys
 from pathlib import Path
 
@@ -29,18 +33,28 @@ def env(name, what):
     return r.stdout.strip()
 
 
+def capture():
+    """release/capture: whether the app's screens can be captured. A build that takes the released app's place does not read it: blocked."""
+    said = re.findall(r"(?m)^CAPTURE=(.*)$", (root / "release/capture").read_text())
+    if len(said) != 1 or said[0] not in ("allowed", "blocked"): sys.exit(f"names: release/capture says {said}, not allowed or blocked, once")
+    return "blocked" if os.environ.get("REPLACES_RELEASED") == "yes" else said[0]
+
+
 def names(platform=None, only=None):
     """`only`: the one name asked for; what it does not need of the environment is then not asked."""
     n = dict(re.findall(LINE, TREE.read_text()))
     for k in ("NAME", "ID", "SHARED", "SAFARI", "ACCOUNTS", "HOST"):
         if k not in n: sys.exit(f"names: own_name.blood does not say {k}")
+    n["CAPTURE"] = capture()
     release = os.environ.get("VB_KIND", "test") == "release"
     if not release and os.environ.get("VB_OVER_INSTALLED") != "yes":
-        ident = n["ID"] + ".screens"; name = n["NAME"] + " Screens"
+        word = os.environ.get("VB_TRIAL") or "screens"
+        if word not in TRIALS: sys.exit(f"names: VB_TRIAL={word} is no trial set ({' or '.join(TRIALS)})")
+        ident = n["ID"] + "." + word; name = n["NAME"] + " " + word.capitalize()
         # The phone's too: a trial on a phone is another app, with its own id, folder, key service and groups (and needs its own profile).
         if "PHONE_ID" in n: n.update(PHONE_ID=ident, PHONE_GROUP=f"group.{ident}.shared", PHONE_SHARED=ident + ".shared", PHONE_KEYS=ident)
         if not n["HOST"].endswith(".host"): sys.exit("names: HOST does not end in .host")
-        n.update(NAME=name, ID=ident, SHARED=ident + ".shared", SAFARI=ident + ".safari", ACCOUNTS="/Users/Shared/" + name, HOST=n["HOST"][:-5] + ".screens.host")
+        n.update(NAME=name, ID=ident, SHARED=ident + ".shared", SAFARI=ident + ".safari", ACCOUNTS="/Users/Shared/" + name, HOST=n["HOST"][:-5] + "." + word + ".host")
         return n
     n["PICTURED"] = ""
     if not release: return n     # VB_OVER_INSTALLED=yes in a test build: the installed app's names, the lab's team, no store
@@ -63,6 +77,13 @@ def names(platform=None, only=None):
     return n
 
 
+TRIALS = ("screens", "try")
+# The names of the app's two keys in Windows' own key store, which is one for all apps of an account: made of the id by windows/ui_shell/keys_win.blood
+# (Names.of). The released app's are others: WindowsKeys.kt, DEVICE_KEY_NAME and IDENTITY_KEY_NAME.
+RELEASED_WINDOWS = ("Vulti device key v1", "Vulti identity key v1")
+def windows_keys(n): return {"WINDOWS_DEVICE_KEY": n["ID"] + " device key v1", "WINDOWS_IDENTITY_KEY": n["ID"] + " identity key v1"}
+
+
 SIX = ("NAME", "ID", "SHARED", "SAFARI", "ACCOUNTS", "HOST")
 PHONE = ("PHONE_ID", "PHONE_GROUP", "PHONE_SHARED", "PHONE_KEYS")
 
@@ -70,7 +91,7 @@ PHONE = ("PHONE_ID", "PHONE_GROUP", "PHONE_SHARED", "PHONE_KEYS")
 def installed():
     """--installed: the tree's names against release/installed, the record of the installed app's. The lines that differ; none when they agree."""
     rec = dict(l.split("=", 1) for l in (root / "release/installed").read_text().splitlines() if re.match(r"[A-Z_]+=", l))
-    real = dict(re.findall(LINE, TREE.read_text()))
+    real = dict(re.findall(LINE, TREE.read_text())); real.update(windows_keys(real))
     was = rec.pop("INSTALLED_BUILD", ""); rec.pop("INSTALLED_VERSION", None)
     now = dict(l.split("=", 1) for l in (root / "release/version").read_text().splitlines() if re.match(r"[A-Z]+=", l)).get("BUILD", "")
     if not (was.isdigit() and now.isdigit() and int(now) > int(was)):
@@ -89,8 +110,15 @@ def check(ws):
         print(f"names: {ws} cannot be read: {e}"); return 2
     if kind not in ("test", "release"): print(f"names: {ws}/kind says {kind!r}"); return 2
     real = dict(re.findall(LINE, TREE.read_text()))
-    saved = {k: os.environ.pop(k, None) for k in ("VB_KIND", "VB_OVER_INSTALLED", "VB_FOR", "REPLACES_RELEASED")}
-    trial = names()     # with nothing in the environment: the derived ones
+    saved = {k: os.environ.pop(k, None) for k in ("VB_KIND", "VB_OVER_INSTALLED", "VB_FOR", "REPLACES_RELEASED", "VB_TRIAL")}
+    # The trial set the workspace was made as (the file `trial`; one made before there were two has none and is "screens"), whatever is set now.
+    word = (ws / "trial").read_text().strip() if (ws / "trial").is_file() else "screens"
+    if word not in TRIALS: print(f"names: {ws}/trial says {word!r}"); return 2
+    every = {}          # with nothing else in the environment: the derived ones, of each trial set
+    for w in TRIALS:
+        os.environ["VB_TRIAL"] = w; every[w] = names()
+    del os.environ["VB_TRIAL"]
+    trial = every[word]
     for k, v in saved.items():
         if v is not None: os.environ[k] = v
     keys = [k for k in SIX + PHONE if k in real]
@@ -100,13 +128,23 @@ def check(ws):
         if len(lines) != 1: bad.append(f"{k} is there {len(lines)} times")
         else: got[k] = lines[0]
         if real[k] == trial[k]: bad.append(f"the trial {k} is the real one: the rule derives nothing for it")
+    win = ws / "app/core/keys_win.blood"
+    if win.exists() and "ID" in got:
+        w = win.read_text(); mine = windows_keys(got)
+        for k, v in mine.items():
+            if v in RELEASED_WINDOWS: bad.append(f"{k} = {v} is the released app's")
+        sets = [v for n in [real, *every.values()] for v in windows_keys(n).values()]
+        if len(set(sets)) != len(sets): bad.append("two of the name sets (release, trials) share a key in Windows' store")
+        if w.count('Names { device: "$id device key v1", identity: "$id identity key v1"') != 1 or "{ Names.of(app.own_name.ID, folder) }" not in w: bad.append("keys_win.blood does not make its keys' names of the app's id")
     over_it = kind == "test" and over and saved["VB_OVER_INSTALLED"] == "yes"
     for k, v in got.items():
         if kind == "test" and not over_it:
             if v == real[k]: bad.append(f"a test build has the real {k} = {v}" + (" (made with VB_OVER_INSTALLED=yes; the check was not)" if over else ""))
             elif v != trial[k]: bad.append(f"a test build's {k} = {v} is not the derived {trial[k]}")
-        elif v == trial[k]: bad.append(f"a build over the installed app has the trial {k} = {v}" if over_it else f"a release build has the trial {k} = {v}")
+        elif any(v == e[k] for e in every.values()): bad.append(f"a build over the installed app has the trial {k} = {v}" if over_it else f"a release build has the trial {k} = {v}")
         elif over_it and v != real[k]: bad.append(f"a build over the installed app has {k} = {v}, not its {real[k]}")
+    said = re.findall(r'(?m)^pub const CAPTURE: str = "(.*)"$', t)
+    if said != [capture()]: bad.append(f"CAPTURE is {said}, and release/capture says {capture()!r} for this build")
     for b in bad: print(f"names: {ws}: {b}")
     if over_it and not bad: print(f"names: {ws}: A TEST BUILD UNDER THE INSTALLED APP'S NAMES (VB_OVER_INSTALLED=yes): IT GOES OVER THAT APP'S VAULT AND KEYS")
     return 1 if bad else 0
@@ -114,7 +152,7 @@ def check(ws):
 
 def main(a):
     if a[:1] == ["--say"] and len(a) == 2:
-        n = names("macos" if a[1] == "TEAM" else None, a[1])
+        n = names("macos" if a[1] == "TEAM" else None, a[1]); n.update(windows_keys(n))
         if a[1] not in n: sys.exit(f"names: own_name.blood does not say {a[1]}")
         print(n[a[1]]); return
     if a[:1] == ["--check"] and len(a) == 2: sys.exit(check(Path(a[1])))
@@ -123,7 +161,8 @@ def main(a):
         for b in bad: print(f"names: {b}")
         sys.exit(1 if bad else 0)
     if a == ["--all"]:
-        for k, v in names().items(): print(f"{k}={v}")
+        n = names(); n.update(windows_keys(n))
+        for k, v in n.items(): print(f"{k}={v}")
         return
     if len(a) != 1: sys.exit(__doc__)
     app = Path(a[0])

@@ -6,6 +6,7 @@ namespace app
 const MENU_ADD: u8 = 1
 @derive(Copy, Eq) enum Os { Android, Ios }
 fn Os.desktop(_o: Os) -> bool { false }
+fn Os.phone(_o: Os) -> bool { true }
 fn Os.apple(o: Os) -> bool { o == .Ios }
 struct Words { os: Os = .Android }
 struct Choice { key: str, name: str, on: bool = true, msg: Msg }
@@ -33,51 +34,17 @@ struct App {
     error: str = ""
     screen: Screen = .List
     todo: Vec<Task> = []
-    sheet_no: u64 = 0, menu: u8 = 0, words: Words = Words {}, handset: bool = true, sheet: Sheet = .None, items: Items = Items {}, open: Open = Open {}
+    sheet_no: u64 = 0, menu: u8 = 0, words: Words = Words {}, sheet: Sheet = .None, items: Items = Items {}, open: Open = Open {}
     active: bool = true, shared: bool = false, save: bool = false, keep: bool = false, actions: Vec<Msg> = []
     phone_action_pt: f32 = 15.0, wide: f32 = 220.0
 }
 fn App.shared_file(s: App) -> Option<u64> { if s.shared { .Some(0) } else { .None } }
 fn App.file_page(s: App) -> Option<u64> { if s.active { .Some(0) } else { .None } }
+fn App.phone_form(_s: App) -> bool { false }
 fn App.keeping(s: App) -> bool { s.keep }
 fn App.saving(s: App) -> bool { s.save }
 fn App.sheet_wide(s: App) -> f32 { s.wide }
 fn App.t(_s: App, name: str) -> str { name.clone() }
-fn edit_file(mut s: App) { s.actions.push(.EditFile) }
-fn phone_file(mut s: App) { s.actions.push(.OpenFile) }
-fn export_file(mut s: App) { s.actions.push(.Export) }
-
-test "A stale action cannot interrupt a pending picker, conversion, save or lock" {
-    for n in 0..7 {
-        let s = App {}
-        if n == 0 { s.items.picking = true }
-        if n == 1 { s.items.busy = true }
-        if n == 2 { s.save = true }
-        if n == 3 { s.keep = true }
-        if n == 4 { s.open.unlocked = false }
-        if n == 5 { s.sheet = .Items { sheet: .File { id: 1 } } }
-        for msg in [Msg.EditFile, .OpenFile, .Export] { dispatch(mut s, msg) }
-        assert phone_file_live(s) == (n == 6)
-        if n == 6 { assert s.actions == [Msg.EditFile, .OpenFile, .Export] }
-        else { assert s.actions.is_empty() }
-    }
-}
-test "File links wrap and the toolbar retains its full action name" {
-    for pt in [9.0f32, 15.0, 28.0, 35.0] {
-        let s = App { phone_action_pt: pt }
-        let v = ui.View<Msg> {}
-        let c = app.look.Ink {}
-        phone_file_action(s, mut v, c, "edit", "Long translated edit action", true, .EditFile)
-        phone_file_action(s, mut v, c, "open", "Open", false, .OpenFile)
-        phone_file_action(s, mut v, c, "export", "Export", true, .Export)
-        phone_file_action(s, mut v, c, "delete", "Delete", true, .AskDelete)
-        assert v.names == ["Long translated edit action", "Open", "Export", "Delete"]
-        assert v.labels[0] != v.names[0] && v.labels[1] == v.names[1]
-        assert v.actions == [Msg.EditFile, .Export, .AskDelete]
-        assert v.disabled == 1 && v.buttons == 3
-        for height in v.heights { assert height >= 48.0 }
-    }
-}
 test "Android sheet controls stay in bounds and Enter only fires when enabled" {
     for width in [200.0f32, 260.0, 320.0, 600.0] {
         for pt in [12.0f32, 15.0, 30.0, 35.0] {
@@ -91,7 +58,7 @@ test "Android sheet controls stay in bounds and Enter only fires when enabled" {
                 assert v.widths.len() == 2 && v.widths[0] + v.widths[1] + 48.0 <= width
                 for w in v.widths { assert w >= 48.0 }
                 if on { assert v.actions == [Msg.Cancel, .Save] && v.shortcuts == [Msg.Save] && v.disabled == 0 }
-                else { assert v.actions == [Msg.Cancel] && v.shortcuts.is_empty() && v.disabled == 1 && v.buttons == 1 }
+                else { assert v.actions == [Msg.Cancel] && v.shortcuts.is_empty() && v.disabled == 1 && v.buttons == 1 && v.grounds == 1 }
                 for h in v.heights { assert h >= 48.0 && h <= 60.0 }
                 for face in [app.look.Face.Filled, .Pale] {
                     let a = ui.View<Msg> {}
@@ -115,27 +82,7 @@ test "Font changes invalidate taps on an open file or a new file form" {
     assert phone_file_area(s)
     s.shared = false
     s.sheet = .Items { sheet: .File { id: 0 } }
-    assert phone_file_area(s)
-}
-
-test "Pending imports keep all file menu positions and full names without actions" {
-    for n in 0..5 {
-        let s = App { menu: MENU_ADD, active: false, phone_action_pt: 30.0 }
-        if n == 0 { s.items.busy = true }
-        if n == 1 { s.items.picking = true }
-        if n == 2 { s.items.raw.push(1) }
-        if n == 3 { s.items.plain.push(1) }
-        assert phone_file_menu(s) && phone_file_area(s)
-        let v = ui.View<Msg> {}
-        for x in imports(s) {
-            phone_file_action(s, mut v, app.look.Ink {}, x.key, x.name, x.on, x.msg.clone(), true)
-        }
-        assert v.menus == 3 && v.names == ["File","Choose from Photos","Take Photo"]
-        assert v.heights.len() == 3
-        for h in v.heights { assert h >= 48.0 }
-        if n < 4 { assert v.disabled == 3 && v.actions.is_empty() }
-        else { assert v.disabled == 0 && v.actions.len() == 3 }
-    }
+    assert phone_text_reflows(s)
 }
 
 test "Move rechecks the current sheet, source, destination and competing jobs" {
@@ -145,7 +92,7 @@ test "Move rechecks the current sheet, source, destination and competing jobs" {
     assert !phone_move_allowed(s, "synthetic", "Other", 1)
     s.sheet = .Items { sheet: .Move { id: "synthetic" } }
     s.sheet_no = 2
-    assert phone_folder_form(s) && phone_file_area(s)
+    assert phone_text_reflows(s)
     assert phone_move_allowed(s, "synthetic", "Other", 2)
     assert !phone_move_allowed(s, "synthetic", "Other", 1)
     assert !phone_move_allowed(s, "synthetic", "Other", 0)
@@ -159,9 +106,9 @@ test "Move rechecks the current sheet, source, destination and competing jobs" {
     assert !phone_move_allowed(s, "synthetic", "Other", 2)
     s.active = true
     s.sheet = .Items { sheet: .Rename { path: "Current" } }
-    assert phone_folder_form(s) && !phone_move_allowed(s, "synthetic", "Other", 2)
+    assert !phone_move_allowed(s, "synthetic", "Other", 2)
     s.sheet = .Items { sheet: .NewFolder { inside: "" } }
-    assert phone_folder_form(s) && !phone_move_allowed(s, "synthetic", "Other", 2)
+    assert !phone_move_allowed(s, "synthetic", "Other", 2)
 }
 
 test "Move dispatch ignores stale taps and preserves direct menu moves" {
@@ -212,16 +159,6 @@ test "Text changes cancel gestures on errors, camera surfaces and file previews"
     s.screen = .List
     s.sheet = .Items { sheet: .FilePreview }
     assert phone_text_reflows(s)
-}
-
-test "Try again keeps the preview request key and a full touch target" {
-    for pt in [9.0f32, 15.0, 28.0, 35.0] {
-        let s = App { phone_action_pt: pt }
-        let v = ui.View<Msg> {}
-        retry_button(s, mut v, app.look.Ink {}, "preview/9")
-        assert v.names == ["Try again"] && v.labels == v.names && v.heights[0] >= 48.0
-        assert v.buttons == 1 && v.actions == [Msg.Items { msg: .PreviewRetry { key: "preview/9" } }]
-    }
 }
 
 test "Android shared cards keep Save available without offering an unsupported preview" {

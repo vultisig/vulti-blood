@@ -1,0 +1,7 @@
+seed	500072	4
+W	setup
+W	share	A
+B	open
+W	share	A
+B	disk	blind	main/member/membership.json
+W	share	A

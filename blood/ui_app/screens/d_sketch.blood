@@ -9,9 +9,10 @@ pub const HEIGHT: f32 = 150.0
 pub enum Mark {
     /// `border`: a line `width` wide, half of it on each side of the edge.
     Rect { at: ui.Rect, radius: f32, fill: ui.Color, border: ui.Color, width: f32 }
-    /// `at`: its middle, or with `left` the middle of its left edge.
-    Text { x: f32, y: f32, text: str, size: f32, color: ui.Color, bold: bool, left: bool }
+    /// `at`: its middle, or with `left` the middle of its left edge. `fit`: no wider than that, in smaller letters if it has to be; 0: as it comes.
+    Text { x: f32, y: f32, text: str, size: f32, color: ui.Color, bold: bool, left: bool, fit: f32 }
     /// `dash`: a dot every so many.
+    /// `dash` under 0: with blunt ends, for the parts of a faint bow, which must not lie over each other.
     Line { x0: f32, y0: f32, x1: f32, y1: f32, width: f32, ink: ui.Color, dash: f32 }
     Tri { x0: f32, y0: f32, x1: f32, y1: f32, x2: f32, y2: f32, ink: ui.Color }
     Symbol { name: str, at: ui.Rect, color: ui.Color }
@@ -49,7 +50,9 @@ fn Sketch.tri(mut s: Sketch, a: (f32, f32), b: (f32, f32), c: (f32, f32)) { s.ma
 fn Sketch.rect(mut s: Sketch, at: ui.Rect, radius: f32, fill: ui.Color) { s.marks.push(.Rect { at, radius, fill, border: ui.Color.clear(), width: 0.0 }) }
 fn Sketch.card(mut s: Sketch, at: ui.Rect, radius: f32, fill: ui.Color, border: ui.Color, width: f32) { s.marks.push(.Rect { at, radius, fill, border, width }) }
 fn Sketch.disc(mut s: Sketch, x: f32, y: f32, r: f32, color: ui.Color) { s.rect(box(x - r, y - r, 2.0 * r, 2.0 * r), r, color) }
-fn Sketch.text(mut s: Sketch, t: str, x: f32, y: f32, size: f32, color: ui.Color, bold: bool, left: bool) { s.marks.push(.Text { x, y, text: t.clone(), size, color, bold, left }) }
+fn Sketch.text(mut s: Sketch, t: str, x: f32, y: f32, size: f32, color: ui.Color, bold: bool, left: bool) { s.marks.push(.Text { x, y, text: t.clone(), size, color, bold, left, fit: 0.0 }) }
+/// From its left edge, and in the room there is: a translation may be half as long again.
+fn Sketch.text_in(mut s: Sketch, t: str, x: f32, y: f32, size: f32, color: ui.Color, fit: f32) { s.marks.push(.Text { x, y, text: t.clone(), size, color, bold: false, left: true, fit }) }
 fn Sketch.symbol(mut s: Sketch, name: str, at: ui.Rect, color: ui.Color) { s.marks.push(.Symbol { name: name.clone(), at, color }) }
 
 fn Sketch.linked(mut s: Sketch, x0: f32, y0: f32, x1: f32, y1: f32) { s.marks.push(.Line { x0, y0, x1, y1, width: 2.0, ink: s.gold, dash: 8.0 }) }
@@ -66,6 +69,14 @@ fn Sketch.pulse(mut s: Sketch, x: f32, y: f32, radius: f32, start: f32, end: f32
     if p <= 0.0 || p >= 1.0 { return }
     let r = radius*(0.75+0.55*p)
     s.card(box(x-r, y-r, 2.0*r, 2.0*r), r, ui.Color.clear(), s.gold.with_alpha(0.72*(1.0-p)), 2.0)
+}
+
+/// What to click: a red ring that closes on it, and stays.
+fn Sketch.ring(mut s: Sketch, at: ui.Rect) {
+    let p = s.part(0.08, 0.30)
+    if p <= 0.0 { return }
+    let out = 8.0 * (1.0 - p)
+    s.card(inset(at, -out, -out), (at.h / 2.0 + out), ui.Color.clear(), ui.Color.from_rgb(0xE5202E, p), 3.0)
 }
 
 fn Sketch.send_dot(mut s: Sketch, x: f32, y: f32, to_x: f32, to_y: f32, start: f32, end: f32) {
@@ -213,11 +224,23 @@ fn Sketch.rows(mut s: Sketch, at: ui.Rect, count: u64, tagged: [u64], tag: str, 
     }
 }
 
-/// A switch, 38 by 20.
+/// The app's icon: the mark in white on the brand's red, light or dark.
+fn Sketch.app_icon(mut s: Sketch, x: f32, y: f32, w: f32) {
+    let red = ui.Color.from_rgb(0xD01F33, 1.0)
+    s.rect(box(x, y, w, w), w * 0.25, red)
+    let (gold, paper) = (s.gold, s.paper)
+    s.gold = ui.Color.from_rgb(0xFFFFFF, 1.0)
+    s.paper = red
+    s.shield(x + w * 0.18, y + w * 0.17, w * 0.64)
+    s.gold = gold
+    s.paper = paper
+}
+
+/// A switch, 38 by 20, green when it is on as the system's are.
 fn Sketch.toggle(mut s: Sketch, x: f32, y: f32, on: bool) {
     let k = if on { s.part(0.32, 0.49) } else { 0.0 }
-    s.rect(box(x, y, 38.0, 20.0), 10.0, app.look.mixed(app.look.mixed(s.paper, s.dim, 0.6), s.gold, k))
-    s.disc(x + 10.0 + 18.0*k, y + 10.0, 8.0, s.paper)
+    s.rect(box(x, y, 38.0, 20.0), 10.0, app.look.mixed(app.look.mixed(s.paper, s.dim, 0.6), s.shared, k))
+    s.disc(x + 10.0 + 18.0*k, y + 10.0, 8.0, ui.Color.from_rgb(0xFFFFFF, 1.0))
     if on { s.pulse(x+28.0, y+10.0, 16.0, 0.43, 0.75) }
 }
 
@@ -258,7 +281,12 @@ pub fn show<Msg>(mut v: ui.View<Msg>, key: str, s: Sketch, w: f32, h: f32, wide:
                             let e = width / 2.0
                             let _ = v.paint_rect(ui.PaintRect { at: ui.Rect { x: (at.x - e) * k, y: (at.y - e) * k, w: (at.w + width) * k, h: (at.h + width) * k }, fill, radius: if radius > 0.0 { (radius + e) * k } else { 0.0 }, border_w: width * k, border_color: border })
                         }
-                        .Text { x, y, text, size, color, bold, left } => {
+                        .Text { x, y, text, size: full, color, bold, left, fit } => {
+                            let size = full
+                            if fit > 0.0 {
+                                let long = v.measure_text(text, app.look.font_at(full * k, if bold { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Left))
+                                if long > fit * k { size = full * fit * k / long }
+                            }
                             let font = app.look.font_at(size * k, if bold { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, if left { .Left } else { .Center })
                             let high = app.look.line_of(size * k)
                             let room: f32 = 200.0
@@ -301,7 +329,7 @@ fn strokes(mut g: ui.canvas.Ctx, all: [Mark], k: f32) {
     for m in all {
         match m {
             .Line { x0, y0, x1, y1, width, ink, dash } => {
-                let st = ui.canvas.StrokeStyle { width: width * k, ink, caps: ui.CAP_ROUND | (if dash > 0.0 { ui.CAP_DASH } else { 0 }), dash_period: dash * k, dash_duty: if dash > 0.0 { 0.5 } else { 1.0 }, ..ui.canvas.StrokeStyle.plain(ink) }
+                let st = ui.canvas.StrokeStyle { width: width * k, ink, caps: (if dash < 0.0 { 0 } else { ui.CAP_ROUND }) | (if dash > 0.0 { ui.CAP_DASH } else { 0 }), dash_period: std.num.max(dash, 0.0) * k, dash_duty: if dash > 0.0 { 0.5 } else { 1.0 }, ..ui.canvas.StrokeStyle.plain(ink) }
                 g.line(ui.canvas.Pt.new(x0 * k, y0 * k), ui.canvas.Pt.new(x1 * k, y1 * k), st)
             }
             .Tri { x0, y0, x1, y1, x2, y2, ink } => g.tri_solid(ui.canvas.Pt.new(x0 * k, y0 * k), ui.canvas.Pt.new(x1 * k, y1 * k), ui.canvas.Pt.new(x2 * k, y2 * k), ink, 0)
@@ -310,15 +338,60 @@ fn strokes(mut g: ui.canvas.Ctx, all: [Mark], k: f32) {
     }
 }
 
+/// The badges at this moment and what the home's sky draws round the shield (app.sky). Without one: the rings alone.
+pub struct Round { badges: [app.sky.Badge; 7], under: Vec<app.sky.Ink>, moon: Option<(f32, f32, f32, f32, bool)>, of: u64, away: bool, glow: f32 }
+
+pub fn alone(seconds: f32) -> [app.sky.Badge; 7] {
+    let out: [app.sky.Badge; 7] = [app.sky.Badge { ring: 0.0, r: 0.0, angle: 0.0, out: 0.0, k: 1.0, lit: 0.0 }; 7]
+    let all = planets(seconds)
+    for i in 0u64..7u64 { out[i] = app.sky.Badge { ring: all[i].1, r: all[i].2, angle: all[i].3, out: 0.0, k: 1.0, lit: 0.0 } }
+    out
+}
+
+/// The strokes of the sky. Those nearer to the words' colour are the paler ones.
+pub fn sky_ink(c: app.look.Ink, x: app.sky.Ink) -> ui.Color { app.look.mixed(c.text, c.primary, x.red).with_alpha(x.a) }
+fn Sketch.under(mut s: Sketch, c: app.look.Ink, round: Round, x: f32, y: f32, k: f32) {
+    // The shield's light: discs over each other, so that it has no edge.
+    if round.glow > 0.0 { for i in 0u64..9u64 { s.disc(x, y, k * (58.0 + 2.9 * i.to_f32()), c.primary.with_alpha(0.075 * round.glow)) } }
+    for i in round.under { if i.a > 0.004 { s.marks.push(.Line { x0: x + k * i.x0, y0: y + k * i.y0, x1: x + k * i.x1, y1: y + k * i.y1, width: i.w, ink: sky_ink(c, i), dash: -1.0 }) } }
+}
+/// The badges while they are out in the page (`app.sky.Sky.loose`), in its points.
+pub fn Sketch.loose_badges(mut s: Sketch, c: app.look.Ink, all: [app.sky.Badge; 7], at: [(f32, f32, f32); 7], k: f32) {
+    let names = planets(0.0)
+    for i in 0u64..7u64 {
+        let faint = c
+        faint.primary = c.primary.with_alpha(at[i].2)
+        faint.raised = c.raised.with_alpha(at[i].2)
+        s.badge(faint, names[i].0, at[i].0, at[i].1, all[i].r * k, 15.0 * k, 0.0)
+    }
+}
+/// The badges round (x, y): `k` as far out as they are, `turn` further, and `small` of their size.
+fn Sketch.round_badges(mut s: Sketch, c: app.look.Ink, round: Round, x: f32, y: f32, k: f32, turn: f32, small: f32, side: f32) {
+    // Out in the page, where the ground draws them.
+    if round.away { return }
+    let names = planets(0.0)
+    for i in 0u64..7u64 {
+        let b = round.badges[i]
+        let far = k * (b.ring + b.out)
+        if round.moon is .Some(m) { if round.of == i && !m.4 { s.moon(c, m, x, y, k) } }
+        s.badge(c, names[i].0, x + far * std.f32.cos(b.angle + turn), y + far * std.f32.sin(b.angle + turn), b.r * b.k * small, side * b.k * small, b.lit)
+        if round.moon is .Some(m) { if round.of == i && m.4 { s.moon(c, m, x, y, k) } }
+    }
+}
+fn Sketch.moon(mut s: Sketch, c: app.look.Ink, m: (f32, f32, f32, f32, bool), x: f32, y: f32, k: f32) {
+    s.disc(x + k * m.0, y + k * m.1, m.2 + 1.2, c.surface.with_alpha(m.3))
+    s.disc(x + k * m.0, y + k * m.1, m.2, app.look.mixed(c.text, c.primary, 0.55).with_alpha(0.9 * m.3))
+}
+
 /// Welcome illustration, 320 x 270. Use the same shield and system glyphs as Home.
-pub fn Sketch.welcome(mut s: Sketch, c: app.look.Ink, seconds: f32 = 0.0) {
+pub fn Sketch.welcome(mut s: Sketch, c: app.look.Ink, seconds: f32 = 0.0, round: Option<Round> = .None) {
     for (r, a) in [(82.0f32, 0.13f32), (100.0, 0.055), (117.0, 0.09)] {
         s.card(box(160.0-r, 135.0-r, 2.0*r, 2.0*r), r, ui.Color.clear(), app.look.mixed(c.raised, c.primary, a), 1.0)
     }
+    if round is .Some(x) { s.under(c, x, 160.0, 135.0, 1.0) }
     s.emblem(c, 160.0, 135.0, 1.0)
-    for (name, radius, r, angle) in planets(seconds) {
-        s.badge(c, name, 160.0 + radius * std.f32.cos(angle), 135.0 + radius * std.f32.sin(angle), r, 15.0)
-    }
+    if round is .Some(x) { s.round_badges(c, x, 160.0, 135.0, 1.0, 0.0, 1.0, 15.0) }
+    else { s.round_badges(c, Round { badges: alone(seconds), under: [], moon: .None, of: 7, away: false, glow: 0.0 }, 160.0, 135.0, 1.0, 0.0, 1.0, 15.0) }
 }
 
 pub fn Sketch.emblem(mut s: Sketch, c: app.look.Ink, x: f32, y: f32, k: f32) {
@@ -347,7 +420,8 @@ fn Sketch.medallion(mut s: Sketch, c: app.look.Ink, x: f32, y: f32, r: f32) {
     s.disc(x, y, r, c.raised)
 }
 
-pub fn Sketch.badge(mut s: Sketch, c: app.look.Ink, name: str, x: f32, y: f32, r: f32, side: f32) {
+pub fn Sketch.badge(mut s: Sketch, c: app.look.Ink, name: str, x: f32, y: f32, r: f32, side: f32, lit: f32 = 0.0) {
     if r > 0.0 { s.medallion(c, x, y, r) }
+    if r > 0.0 && lit > 0.01 { s.card(box(x-r, y-r, 2.0*r, 2.0*r), r, c.primary.with_alpha(0.22*lit), c.primary.with_alpha(0.85*lit), 1.5) }
     s.symbol(name, box(x-side*0.5, y-side*0.5, side, side), c.primary)
 }

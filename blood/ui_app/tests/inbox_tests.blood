@@ -19,6 +19,7 @@ layer NoRoom(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.devi
     fn write(name: str, bytes: [u8]) -> bool { name.is_empty() && bytes.is_empty() }
     fn remove(name: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { let _ = f.take(name) }) }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(files) } { app.device.Disk.checked_names(folder) } }
 }
 
 /// The note as the locked home opens it: site, username, kind, time.
@@ -101,6 +102,21 @@ test "a new password for a login that is there waits to be settled; the vault's 
         assert app.inbox.take(mut o, T0 + 20)? == 1 && ending("").is_empty()
         let .Some(i) = at(o, "amber.example") else { assert false; return }
         assert o.contents.entries[i].password != "Test-2!newer" && o.contents.pending.len() == 1
+        // Its own, it knows; what a member sent beside it is that one's; and both are known when the vault is opened again, from its slot alone.
+        let (mine, other) = (o.contents.pending[0].record.clone(), std.text.repeat("ab", 32))
+        let p = o.contents.pending[0].clone()
+        p.record = other.clone()
+        o.contents.pending.push(p)
+        app.shares.note_from(mut o, [app.shares.From { record: other.clone(), member: "a1a1" }])
+        o.keep(T0 + 30)?
+        o.end()
+        for n in app.device.Disk.names("main") { assert !n.contains("held") }
+        let f = app.stored.find("blood test one")?
+        let .Some(v) = move f.vault else { assert false; return }
+        let o = app.session.Open { stored: move v }
+        let s = mac.sharing.State { all: false, ids: [], members: [app.share_tests.member("a1a1", "Eve")], created_at: 0, updated_at: 0 }
+        let all = app.shares.from(o)
+        assert app.shares.sender(s, all, mine) == .Own && app.shares.sender(s, all, other) == .Member { id: "a1a1", name: "Eve" } && app.shares.sender(s, all, std.text.repeat("cd", 32)) == .Unknown
         o.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }

@@ -26,12 +26,18 @@ fn holds(t: Option<ui.SecretText>, want: str) -> bool { if t is .Some(x) { x.wit
 
 pub fn write(mut w: app.walk.Walk, name: str, text: str) { assert w.type_into(name, text) == "" }
 
+/// A test that makes its vault once more in the same files: the one from before goes first. The app writes no vault over another one.
+pub fn make_room(slot: u64) needs { app.device.Disk } fails { app.call.Fault } { app.device.Disk.remove(app.stored.file_of(slot)?) }
+
 /// An open vault with logins and a card, all of a test's own.
 pub fn full(n: u64) -> app.App needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let s = app.App.new(app.words.Words.english())
     s.now = T0 + 100
     let f = app.stored.find("blood test one")?
+    make_room(f.slot)?
     s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+    // With a code, as the released app makes one: its backup is not asked for first.
+    s.alone.with_code = true
     app.commit(mut s)?
     let all: Vec<vault.entry.Entry> = []
     all.push(app.core_tests.login("amber.example", "ada@mail.example", SECRET, "first note é ✓", T0 + 1)?)
@@ -67,7 +73,7 @@ test "add a vault: a setup, the name twice, and never the name in the tree" {
     let w = at(.VaultName { create: true })
     let t = seen(mut w)
     assert has(t, "AXHeading Choose your setup") && has(t, "AXButton ${app.this_os.OS.says("This computer and two phones")}. Recommended. Any two of them open the vault")
-    assert w.press(app.this_os.OS.says("This computer, a picture key and a QR code")) == "" && w.press("Continue") == ""
+    assert w.press(app.this_os.OS.says("This computer and a picture key")) == "" && w.press("Continue") == ""
     let u = seen(mut w)
     assert has(u, "AXHeading Add vault") && has(u, "AXButton Create vault (disabled)") && has(u, "AXStaticText This name can't be recovered")
     write(mut w, "Vault name", "blood test one")
@@ -86,8 +92,8 @@ test "add a vault: a setup, the name twice, and never the name in the tree" {
 
 test "the code's passphrase: long enough, not the vault's name, twice the same" {
     let w = at(.EmergencyForm)
-    w.s.alone.stored.name = "blood test one"
-    w.s.step = .Code
+    w.s.open.stored.name = "blood test one"
+    w.s.step = .Setup
     let _ = seen(mut w)
     write(mut w, "Passphrase", "short")
     assert has(seen(mut w), "AXStaticText At least ${app.keys.least_passphrase()} characters")
@@ -101,15 +107,11 @@ test "the code's passphrase: long enough, not the vault's name, twice the same" 
     assert w.press("Make code") == "" && w.s.todo.len() == 1
 }
 
-test "the key screens: the code, the pictures, the checks in their order" {
-    let w = at(.EmergencyKey)
-    w.s.step = .Code
-    w.s.code = "VULTIK1:00ff"
-    let t = seen(mut w)
-    assert has(t, "AXImage Vulti code") && !t.contains("VULTIK1") && has(t, "AXButton Next") && has(t, "AXButton Save to Files")
-    assert w.press("Next") == "" && w.s.screen == .EmergencyPicture
+test "the key's screens: a picture to choose, two copies, the check; no code and no passphrase anywhere" {
+    let w = at(.EmergencyPicture)
+    w.s.step = .Picture
     let u = seen(mut w)
-    assert has(u, "AXHeading Your picture key") && has(u, "AXButton Dunes picture 3") && !has(u, "AXButton Check both")
+    assert has(u, "AXHeading Your key") && has(u, "AXStaticText Choose a picture to hide it in") && has(u, "AXButton Dunes picture 3") && has(u, "AXButton Cancel") && !has(u, "AXButton Next (disabled)")
     // Without a picture there is nothing to check.
     w.send(.ToCheck)
     assert w.s.screen == .EmergencyPicture
@@ -122,11 +124,20 @@ test "the key screens: the code, the pictures, the checks in their order" {
     w.draw()
     w.scene.input_with(mut w.s, .Key { key: .Escape }, app.draw, app.walk.on)
     assert !w.s.big && w.s.screen == .EmergencyPicture
-    assert has(seen(mut w), "AXButton Check both") && w.press("Check both") == "" && w.s.screen == (app.Screen.CheckKey { code: false })
-    assert has(seen(mut w), "AXHeading Check your QR code")
-    // Leaving forgets the code and the picture.
+    let p = seen(mut w)
+    assert has(p, "AXStaticText This picture opens your vault. Save it in two places, away from this device.") && !p.contains("QR") && !p.contains("assphrase")
+    for _ in 0..2 { w.s.copy_saved("") }
+    assert w.press("Next") == "" && w.s.screen == (app.Screen.CheckKey { code: false })
+    let q = seen(mut w)
+    assert has(q, "AXHeading Check your key") && has(q, "AXStaticText Choose or drop one of the copies you saved") && has(q, "AXButton Choose image") && !has(q, "AXButton Scan")
+    // Leaving forgets the picture.
     w.send(.Done)
-    assert w.s.screen == .Locked && w.s.code.is_empty() && w.s.picture.is_none() && w.s.step == .None
+    assert w.s.screen == .Locked && w.s.picture.is_none() && w.s.step == .None && w.s.proof == 0
+}
+
+test "Open with your key offers the way of a code always: a line that went away would tell the vault from its decoy" {
+    let w = at(.KeyOpen)
+    assert has(seen(mut w), "AXButton Have a code? Use it") && has(seen(mut w), "AXButton Cancel")
 }
 
 test "a key that was read asks for the vault's name, a code for its passphrase too; a failure says why" {
@@ -137,7 +148,7 @@ test "a key that was read asks for the vault's name, a code for its passphrase t
     let f = seen(mut at(.Failed { why: "No key in this picture" }))
     assert has(f, "AXHeading No key in this picture") && has(f, "AXButton Done")
     let b = seen(mut at(.KeepBackup))
-    assert has(b, "AXHeading Back up your vault") && has(b, "AXButton Back up automatically…") && has(b, "AXButton Save encrypted backup…") && has(b, "AXButton Not now")
+    assert has(b, "AXHeading Back up your vault") && has(b, "AXButton Back up automatically…") && has(b, "AXButton Save a backup…") && has(b, "AXButton Lock") && !has(b, "AXButton Not now")
 }
 
 /// `body` over an open vault of `n` made logins and three more, in memory.
@@ -354,7 +365,7 @@ test "a code for another device: the code itself is not told" {
 fn every(n: u64) -> Vec<app.Msg> {
     [
         .AskCreate, .AskUnlock, .Scan, .Setup { devices: (n % 256).to_u8() }, .Submit, .Get, .Pick { n }, .NotPicked, .AddDevice, .SavedElsewhere, .ScanCheck { on: true }, .ScanCheck { on: false }
-        .Back, .ToPicture, .Hide { picture: n }, .ToCheck, .SaveKey, .NotNow, .Image { bytes: [1, 2, 3] }
+        .Back, .Hide { picture: n }, .ToCheck, .SaveKey, .NotNow, .Image { bytes: [1, 2, 3] }
         .Type { at: n, text: "é" }, .Erase { at: n }, .All { at: n }, .Eye { at: n }, .Next { at: n }
         .Edit { at: n, change: ui.FieldChange { operation: .Commit, selection: ui.FieldSelection { anchor: n, caret: n }, text: "x" } }
         .Sort { by: (n % 256).to_u8() }, .Kind { kind: (n % 256).to_u8() }, .Letter { letter: "Q" }, .Fold { key: "no such thing" }, .More
@@ -487,6 +498,7 @@ layer Full(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device
     fn write(_name: str, _bytes: [u8]) -> bool { false }
     fn remove(_name: str) { }
     fn names(_folder: str) -> Vec<str> { ["x"] }
+    fn checked_names(_folder: str) -> Option<Vec<str>> { .Some(["x"]) }
 }
 
 test "a save that is refused says so in the form, which keeps what was typed; a row out of view is reached" {

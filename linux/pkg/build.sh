@@ -5,12 +5,18 @@
 # WGPU: libwgpu_native.so, stripped here. Needs dpkg-dev, rpm, patchelf, fakeroot. An experiment for test vaults: names of its own, beside the released app.
 # The staged font check needs fontTools, as does font generation.
 # Version and build number: release/version. The words "an experiment, for test vaults" stay until the owner says VULTI_REVIEWED=yes in a release build
-# (release/lib.sh). Every file in both packages has the commit's time, so that the same inputs give the same bytes. ARCH: amd64 (default: this machine's) or arm64.
+# (release/lib.sh). Every file in both packages has the commit's time, so that the same inputs give the same bytes. ARCH: amd64 (default: this machine's) or arm64, which
+# also needs SYSROOT, the folder that arm64.sh makes: what the package depends on is read there.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); app=$1 helpers=$2 res=$3 wgpu=$4; mkdir -p "$5"; out=$(cd "$5" && pwd)
 vb_root=$here/../..; . "$vb_root/release/lib.sh"
-name=vulti-blood version=$VB_VERSION build=$VB_BUILD arch=${ARCH:-$(dpkg --print-architecture)}
+# The names are the app's own (host_linux.blood); what is written in files/ has to agree.
+own() { sed -n "s/^pub const $1: str = \"\([a-z-]*\)\"\$/\1/p" "$here/../ui_shell/on_linux/host_linux.blood"; }
+name=$(own ENTRY) entry=$(own DESKTOP); [ -n "$name" ] && [ -n "$entry" ] || vb_die "host_linux.blood is not as expected"
+for w in "StartupWMClass=$entry" "Icon=$entry" "Exec=/opt/$name/bin/$name %u"; do grep -qxF "$w" "$here/files/$entry.desktop" || vb_die "$entry.desktop does not say $w"; done
+version=$VB_VERSION build=$VB_BUILD arch=${ARCH:-$(dpkg --print-architecture)}
 case $arch in amd64) rpmarch=x86_64 strip=strip ;; arm64) rpmarch=aarch64 strip=aarch64-linux-gnu-strip ;; *) vb_die "ARCH is $arch: amd64 or arm64" ;; esac
+if [ "$arch" = arm64 ]; then : "${SYSROOT:?the folder that arm64.sh makes}"; DEB_HOST_ARCH=arm64; export DEB_HOST_ARCH; else SYSROOT=; fi
 SOURCE_DATE_EPOCH=$(vb_epoch); export SOURCE_DATE_EPOCH TZ=UTC LC_ALL=C
 if vb_reviewed; then lab=; else lab=" (an experiment, for test vaults)"; fi
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT; r=$t/root; o=$r/opt/$name
@@ -18,7 +24,7 @@ t=$(mktemp -d); trap 'rm -rf "$t"' EXIT; r=$t/root; o=$r/opt/$name
 # failure paths before stripping and packaging, without starting the app.
 sh "$here/window.sh" "$app"
 sh "$here/machines.sh" "$arch" "$app" "$helpers/vulti-mcp" "$helpers/vulti-native-host" "$wgpu"
-sh "$here/../ui_shell/old_pc.sh" "$app" "$helpers/vulti-mcp" "$helpers/vulti-native-host" "$wgpu" >&2
+[ "$arch" != amd64 ] || sh "$here/../ui_shell/old_pc.sh" "$app" "$helpers/vulti-mcp" "$helpers/vulti-native-host" "$wgpu" >&2
 install -d "$o/bin" "$o/lib" "$o/share/$name"
 install -m 0755 "$app" "$o/bin/$name"; install -m 0755 "$helpers/vulti-mcp" "$helpers/vulti-native-host" "$o/bin/"
 install -m 0644 "$wgpu" "$o/lib/libwgpu_native.so"; $strip --strip-unneeded "$o/lib/libwgpu_native.so"
@@ -40,21 +46,24 @@ test -f "$res/extension/manifest.json" || { echo "missing extension folder: pyth
 mkdir "$t/of"; cp -RL "$res/extension" "$t/of/BrowserExtension"; python3 -B "$here/../../mac/ui-shell/extension/own.py" check "$t/of"
 cp -R "$t/of/BrowserExtension" "$o/share/$name/extension"
 f=$here/files
-install -D -m 0644 "$f/$name.desktop" "$r/usr/share/applications/$name.desktop"
+install -D -m 0644 "$f/$entry.desktop" "$r/usr/share/applications/$entry.desktop"
 if vb_reviewed; then
-    sed -i 's/ (an experiment, for test vaults)$//' "$r/usr/share/applications/$name.desktop"
-    ! grep -q experiment "$r/usr/share/applications/$name.desktop" || vb_die "$name.desktop is not as expected"
+    sed -i 's/ (an experiment, for test vaults)$//' "$r/usr/share/applications/$entry.desktop"
+    ! grep -q experiment "$r/usr/share/applications/$entry.desktop" || vb_die "$entry.desktop is not as expected"
 fi
-install -D -m 0644 "$f/$name.png" "$r/usr/share/icons/hicolor/512x512/apps/$name.png"
+install -D -m 0644 "$f/$entry.png" "$r/usr/share/icons/hicolor/512x512/apps/$entry.png"
+# The other sizes, all from the Mac app's icon: icon.py.
+for n in 16 24 32 48 64 128 256; do install -D -m 0644 "$f/icons/$entry-$n.png" "$r/usr/share/icons/hicolor/${n}x$n/apps/$entry.png"; done
+install -D -m 0644 "$f/icons/$entry.svg" "$r/usr/share/icons/hicolor/scalable/apps/$entry.svg"
 install -D -m 0644 "$f/org.vulti.blood.desktop.policy" "$r/usr/share/polkit-1/actions/org.vulti.blood.desktop.policy"
 install -D -m 0644 "$f/$name-remind.service" "$r/usr/lib/systemd/user/$name-remind.service"; install -D -m 0644 "$f/$name-remind.timer" "$r/usr/lib/systemd/user/$name-remind.timer"
-install -D -m 0644 "$f/copyright" "$r/usr/share/doc/$name/copyright"
+install -D -m 0644 "$f/copyright" "$r/usr/share/doc/$name/copyright"; install -m 0644 "$here/../../NOTICE" "$here/../../THIRD-PARTY-NOTICES.md" "$r/usr/share/doc/$name/"
 if vb_reviewed; then
     sed -i '1s/^Vulti Blood, an experiment\. /Vulti Blood. /' "$r/usr/share/doc/$name/copyright"
     ! head -1 "$r/usr/share/doc/$name/copyright" | grep -q experiment || vb_die "copyright is not as expected"
 fi
 find "$r" -type d -exec chmod 0755 {} +; find "$o/share" -type f -exec chmod 0644 {} +
-desktop-file-validate "$r/usr/share/applications/$name.desktop"
+desktop-file-validate "$r/usr/share/applications/$entry.desktop"
 says="Password manager kept across your devices$lab"
 if vb_reviewed; then long="The Vulti desktop app on the Blood core."; else long="The Vulti desktop app on the Blood core. For test vaults alone: nobody has read its cryptography yet."; fi
 # The commit's time on every file and folder, whatever the clock said when it was staged.
@@ -63,7 +72,7 @@ find "$r" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 mkdir -p "$t/debian"; echo "Source: $name" > "$t/debian/control"
 # Preserve the dependency scanner's exit status. A missing shared library
 # must stop the build even if the scanner produced partial output.
-if ! fields=$(cd "$t" && dpkg-shlibdeps -O -l"$o/lib" "$o"/bin/* "$o/lib/libwgpu_native.so" 2>"$t/dependencies.log"); then
+if ! fields=$(cd "$t" && dpkg-shlibdeps ${SYSROOT:+--admindir="$SYSROOT/dpkg" -l"$SYSROOT/usr/lib/aarch64-linux-gnu"} -O -l"$o/lib" "$o"/bin/* "$o/lib/libwgpu_native.so" 2>"$t/dependencies.log"); then
     cat "$t/dependencies.log" >&2
     exit 1
 fi
@@ -77,7 +86,7 @@ Architecture: $arch
 Maintainer: vulti-admin <32980929+vulti-admin@users.noreply.github.com>
 Installed-Size: $kb
 Depends: ${needs:+$needs, }libvulkan1, mesa-vulkan-drivers | vulkan-icd, xdg-utils, polkitd | policykit-1
-Recommends: xdg-desktop-portal, gnome-keyring | org.freedesktop.secrets, fonts-dejavu-core | fonts-liberation
+Recommends: xdg-desktop-portal, gnome-keyring | org.freedesktop.secrets, fonts-dejavu-core | fonts-liberation, poppler-utils
 Section: utils
 Priority: optional
 Homepage: https://github.com/vultisig/vulti-blood
@@ -86,7 +95,10 @@ Description: $says
 C
 install -m 0755 "$f/after-install" "$r/DEBIAN/postinst"; install -m 0755 "$f/before-remove" "$r/DEBIAN/prerm"; install -m 0755 "$f/after-remove" "$r/DEBIAN/postrm"
 find "$r/DEBIAN" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
-fakeroot dpkg-deb --root-owner-group -Zxz -b "$r" "$out/${name}_$version-${build}_$arch.deb" > /dev/null
+fakeroot dpkg-deb --root-owner-group -Zxz -b "$r" "$t/plain.deb" > /dev/null
+# xz's filter for x86 code, which dpkg-deb has no switch for and every dpkg reads, makes the package a sixteenth smaller. The order of the three parts is the format's.
+case $arch in amd64) bcj=--x86 ;; arm64) bcj= ;; esac
+(mkdir "$t/deb"; cd "$t/deb"; ar x "$t/plain.deb"; xz -dc data.tar.xz | xz ${bcj:+"$bcj"} --lzma2=preset=9e,dict=16MiB --check=crc64 -c > d; mv d data.tar.xz; rm -f "$out/${name}_$version-${build}_$arch.deb"; ar rcD "$out/${name}_$version-${build}_$arch.deb" debian-binary control.tar.xz data.tar.xz)
 rm -rf "$r/DEBIAN"
 cat > "$t/$name.spec" <<S
 Name: $name
@@ -96,7 +108,7 @@ Summary: $says
 License: Apache-2.0
 URL: https://github.com/vultisig/vulti-blood
 Requires: vulkan-loader, mesa-vulkan-drivers, xdg-utils, polkit
-Recommends: xdg-desktop-portal, gnome-keyring
+Recommends: xdg-desktop-portal, gnome-keyring, poppler-utils
 # The library in the package is its own.
 %global __requires_exclude ^libwgpu_native
 %global __provides_exclude_from ^/opt/
@@ -108,16 +120,21 @@ $long
 %files
 %defattr(-,root,root)
 /opt/$name
-/usr/share/applications/$name.desktop
-/usr/share/icons/hicolor/512x512/apps/$name.png
+/usr/share/applications/$entry.desktop
+/usr/share/icons/hicolor/*/apps/$entry.png
+/usr/share/icons/hicolor/scalable/apps/$entry.svg
 /usr/share/polkit-1/actions/org.vulti.blood.desktop.policy
 /usr/lib/systemd/user/$name-remind.service
 /usr/lib/systemd/user/$name-remind.timer
 %doc /usr/share/doc/$name/copyright
+%doc /usr/share/doc/$name/NOTICE
+%doc /usr/share/doc/$name/THIRD-PARTY-NOTICES.md
 %post
 $(tail -n +2 "$f/after-install")
 %preun
 $(tail -n +2 "$f/before-remove")
+%postun
+$(tail -n +2 "$f/after-remove")
 S
 # Only the staged files are packaged. Keep RPM's scratch database and
 # temporary scripts in the same private build directory.

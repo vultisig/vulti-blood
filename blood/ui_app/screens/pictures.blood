@@ -6,10 +6,10 @@
 namespace app
 
 /// What a picture is for: it decides how large it is asked for.
-@derive(Copy, Eq) pub enum View { Tile, Peek, Gallery, Note }
-fn View.name(k: View) -> str { match k { .Tile => "tile", .Peek => "peek", .Gallery => "gallery", .Note => "note" } }
+@derive(Copy, Eq) pub enum View { Tile, Peek, Gallery, Note, Whole }
+fn View.name(k: View) -> str { match k { .Tile => "tile", .Peek => "peek", .Gallery => "gallery", .Note => "note", .Whole => "whole" } }
 /// Twice the points it is drawn at, or what the Swift asks for (ItemViews.swift:863, FileViews.swift:310).
-fn View.side(k: View) -> u64 { match k { .Tile => 300, .Peek => 840, .Gallery => 2048, .Note => 1280 } }
+fn View.side(k: View) -> u64 { match k { .Tile => 300, .Peek => 840, .Gallery => 2048, .Note => 1280, .Whole => 2048 } }
 
 /// A PDF's page: twice the 280 points it may be high (FileViews.swift:288).
 const PDF_SIDE: u64 = 560
@@ -48,11 +48,9 @@ fn want_picture(mut s: App, k: View, f: vault.entry.FileRef) {
     for x in p.fresh { if x.key == key { return } }
     let pdf = match app.b.peek_of(f.name, f.mime) { .Image => false, .Pdf => true, _ => return }
     if pdf && k != .Peek { return }
-    // Linux has no in-memory PDF renderer. Show the existing Export hint
-    // without reading the file for a preview the host always declines.
-    if pdf && s.words.os == .Linux { no_picture(mut s, key); return }
     s.items.pictures.asked.push(key.clone())
-    let g = f.clone()
+    // In blocks of their own, which the job wipes: a short name would stay behind in the list of jobs.
+    let g = f.twin()
     let _ = s.start(.Vault, .Items { job: .ReadPicture { key, file: move g, kind: k, pdf } })
 }
 
@@ -88,6 +86,7 @@ fn superseded_picture(mut s: App, key: str) -> bool {
 
 /// The file is opened: its pixels are the system's to make.
 fn picture_read(mut s: App, move key: str, kind: View, pdf: bool, move data: Vec<u8>) {
+    if kind == .Whole { preview_read(mut s, move key, move data); return }
     if superseded_picture(mut s, key) { let old = move data; old.zeroize(); return }
     if data.is_empty() { no_picture(mut s, key); return }
     let job = if pdf { ui_shell.jobs.Job.Page { pdf: move data, side: PDF_SIDE } } else { ui_shell.jobs.Job.Pixels { image: move data, side: kind.side() } }
@@ -97,6 +96,10 @@ fn picture_read(mut s: App, move key: str, kind: View, pdf: bool, move data: Vec
 fn no_picture(mut s: App, key: str) { s.items.pictures.asked.retain { x => x != key }; if !s.items.pictures.none.contains(key) { s.items.pictures.none.push(key.clone()) } }
 
 fn picture_made(mut s: App, move key: str, kind: View, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
+    if kind == .Whole {
+        if !preview_current(s, key) { app.host.wipe(move a); return }
+        if a is .Pixels { pixels } { preview_pages(mut s, key, pixels.pages) }
+    }
     if superseded_picture(mut s, key) { app.host.wipe(move a); return }
     match move a {
         .Pixels { pixels } => {
@@ -151,27 +154,35 @@ fn want_pictures(mut s: App) {
     let e = s.open.contents.entries[i]
     if e.item is .Some(it) {
         let files: Vec<vault.entry.FileRef> = []
-        for k in s.photos_of(it) { if s.open.contents.entries[k].file is .Some(f) { files.push(f.clone()) } }
+        for k in s.photos_of(it) { if s.open.contents.entries[k].file is .Some(f) { files.push(f.twin()) } }
         for f in files { want_picture(mut s, .Tile, f) }
+        for f in mut files { app.session.wipe_file(mut f) }
         if s.sheet is .Items { sheet: .Gallery { at, .. } } { want_gallery(mut s, at) }
-    } else if e.file is .Some(f) { let g = f.clone(); want_picture(mut s, .Peek, g) }
+    } else if e.file is .Some(f) { let g = f.twin(); want_picture(mut s, .Peek, g); app.session.wipe_file(mut g) }
 }
 
 // ----------------------------------------------------------------------------- the gallery
 
 /// The photos of the item whose gallery is open.
 fn App.gallery(s: App) -> Vec<u64> {
-    let .Items { sheet: .Gallery { id, file: .None, .. } } = s.sheet else { return [] }
+    let .Items { sheet: .Gallery { id, .. } } = s.sheet else { return [] }
     let .Some(i) = s.entry(id) else { return [] }
     if s.open.contents.entries[i].item is .Some(it) { s.photos_of(it) } else { [] }
 }
 
 fn want_gallery(mut s: App, at: u64) {
     let all = s.gallery()
+    // A phone's window has room for a few large ones, not for all that were leafed through.
+    if s.words.os.phone() {
+        let near: Vec<str> = []
+        for k in 0..all.len() { if k + 1 >= at && k <= at + 1 { if s.open.contents.entries[all[k]].file is .Some(f) { near.push(picture_key(.Gallery, f.blob)) } } }
+        for x in s.items.pictures.have { if x.key.starts_with("gallery/") && !near.contains(x.key) { s.items.pictures.gone.push(x.id) } }
+        s.items.pictures.have.retain { x => !x.key.starts_with("gallery/") || near.contains(x.key) }
+    }
     // The one that is looked at, and those beside it.
     for k in 0..all.len() {
         if k + 1 < at || k > at + 1 { continue }
-        if s.open.contents.entries[all[k]].file is .Some(f) { let g = f.clone(); want_picture(mut s, .Gallery, g) }
+        if s.open.contents.entries[all[k]].file is .Some(f) { let g = f.twin(); want_picture(mut s, .Gallery, g); app.session.wipe_file(mut g) }
     }
 }
 
@@ -218,21 +229,6 @@ fn fitted(p: Shown, w: f32, h: f32) -> ui.Size {
 }
 
 fn draw_gallery(s: App, mut v: ui.View<Msg>, at: u64) {
-    if s.sheet is .Items { sheet: .Gallery { id, file: .Some((image, key)), .. } } {
-        let back = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 1.0)) })
-        v.col("file-image", ui.Box { style: back, w: .Fill, h: .Fill }) { mut v =>
-            v.describe_dialog()
-            v.describe_name(s.t("Photo"))
-            v.key(.Escape, ui.Mods {}, .Cancel)
-            gallery_frame(s, mut v, s.w, s.h, 0, 0) { mut v, w, h =>
-                if s.displayed_file(id, image, key) is .Some(p) {
-                    v.image("image", fitted(p, w, h), p.id)
-                    v.describe_image(s.t("Photo"))
-                } else { gallery_unavailable(s, mut v) }
-            }
-        }
-        return
-    }
     let all = s.gallery()
     gallery_panel(s, mut v, at, all.len()) { mut v, w, h =>
         let .Some(f) = s.open.contents.entries[all[at]].file else { gallery_unavailable(s, mut v); return }

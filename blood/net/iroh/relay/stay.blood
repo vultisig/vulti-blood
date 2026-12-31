@@ -12,6 +12,9 @@ priv const PONG_MAX_NS: i64 = 5_000_000_000
 priv const SEND_NS: i64 = 15_000_000_000
 priv const DELAY_MIN_NS: i64 = 10_000_000
 priv const DELAY_MAX_NS: i64 = 16_000_000_000
+/// Ours: while a connection hangs on this relay. With iroh's 16 seconds, and as much again by chance, a relay that was away for 15 left its
+/// connections without a word for 30, where they end. That end keeps this short: some ten dials more in all.
+priv const DELAY_WANTED_NS: i64 = 2_000_000_000
 
 @derive(Eq, Show, Copy)
 pub enum Turn {
@@ -30,6 +33,8 @@ priv enum Stage { Waiting, Dialling, Up }
 priv struct Asked { data: [u8; 8], at: i64, until: i64 }
 
 pub struct Stay {
+    /// A connection between two devices goes by this relay and waits for it.
+    pub wanted: bool = false
     priv stage: Stage = .Waiting
     /// When to dial, or to stop dialling.
     priv until: i64
@@ -165,7 +170,7 @@ pub fn Stay.lost(mut s: Stay, now: std.time.Instant) {
         s.delay = 0
         s.until = t
     } else {
-        s.delay = if s.delay == 0 { DELAY_MIN_NS } else { std.num.min<i64>(s.delay * 2, DELAY_MAX_NS) }
+        s.delay = if s.delay == 0 { DELAY_MIN_NS } else { std.num.min<i64>(s.delay * 2, if s.wanted { DELAY_WANTED_NS } else { DELAY_MAX_NS }) }
         let drawn = draw(mut s)
         s.until = t + s.delay + (std.bytes.load_u64_be(drawn, 0) % s.delay.cast_unsigned()).cast_signed()
     }

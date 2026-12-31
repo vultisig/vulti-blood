@@ -180,7 +180,12 @@ fn note_tool(mut s: App, tool: Tool, mut c: ui.Cmds<Msg>) {
         .Bold => app.note_text.wrap(x, at, len, "**"), .Italic => app.note_text.wrap(x, at, len, "*"), .Strike => app.note_text.wrap(x, at, len, "~~")
         .Code => app.note_text.code(x, at, len), .Link => app.note_text.link(x, at, len), _ => app.note_text.table(x, at, len)
     })
-    if note_edit(mut s, rich(e)) { note_changed(mut s, mut c) }
+    // Between two new marks the caret stays: `****` alone on a line is a rule, out of which the editor would move it, and what is typed next came after it.
+    let between: Option<u64> = if len == 0 && (tool == .Bold || tool == .Italic || tool == .Strike || tool == .Code) { if e is .Some(x) { if x.sel_len == 0 { .Some(x.sel) } else { .None } } else { .None } } else { .None }
+    if note_edit(mut s, rich(e)) {
+        if between is .Some(x) { t.select(x, 0) }
+        note_changed(mut s, mut c)
+    }
     c.focus(note_field(s))
 }
 fn rich(e: Option<app.note_text.Edit>) -> Option<ui.RichEdit> { let x = e?; .Some(ui.RichEdit { at: x.at, len: x.len, with: x.with.clone(), sel: x.sel, sel_len: x.sel_len }) }
@@ -383,8 +388,9 @@ fn want_note_pictures(mut s: App, ids: Vec<str>, only: str = "") {
         let .Some(k) = s.entry(id) else { continue }
         let .Some(f) = s.open.contents.entries[k].file else { continue }
         if !only.is_empty() && picture_key(.Note, f.blob) != only { continue }
-        let g = f.clone()
+        let g = f.twin()
         want_picture(mut s, .Note, g)
+        app.session.wipe_file(mut g)
     }
 }
 
@@ -566,8 +572,7 @@ fn draw_tools(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 fn note_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink, box: ui.Box) {
     for t in TOOLS {
         v.stack(t.1, box) { mut v =>
-            let st = v.style(ui.Style { radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.12)), pressed_bg: .Some(c.primary.with_alpha(0.2)) })
-            v.button_box("do", s.t(t.1), .Fill, .Fill, st, .Items { msg: .Note { msg: .Tool { tool: t.0 } } })
+            app.look.press(mut v, "do", s.t(t.1), app.look.tint(c.primary, 6.0, 0.12, 0.2), .Items { msg: .Note { msg: .Tool { tool: t.0 } } })
             v.row("face", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol_as(mut v, "sign", t.2, app.look.BODY, 1u8, c.primary) }
         }
     }

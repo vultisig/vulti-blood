@@ -86,12 +86,7 @@ fn site_of(address: str) -> Option<str> {
 }
 
 /// `Items.title`
-fn title_of(it: vault.entry.Item) -> str {
-    let b = std.bytes.Bytes.with_capacity(mac.wire.room_of_item(it))
-    defer b.zeroize()
-    mac.wire.put_item(mut b, it)
-    try { let v = app.call.plain(1024, |mut out| mac.items.vb_mac_item_title(b, mut out))?; std.text.from_utf8_slice(v)? } catch { _ => "" }
-}
+fn title_of(it: vault.entry.Item) -> str { app.listing.title_of(it) }
 
 pub fn sealed_note(to: [u8], note: [u8]) -> Vec<u8> needs { key_shares.Vc } fails { app.call.Fault } { app.call.bytes(512 + 2 * note.len(), |mut out| mac.pairing.vb_mac_seal_unsynced_note(to, note, mut out))? }
 
@@ -127,8 +122,10 @@ fn texts_of(b: [u8], key: str) -> Vec<str> {
 /// written: then nothing is kept, and the person has to be told. For any thread.
 pub fn add(e: vault.entry.Entry, note_key: [u8], now: u64) -> str needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } { add_in("main", e, note_key, now)? }
 /// The same for the vault whose files are in `base`: `MEMBER`, for the owner of the shared logins.
-pub fn add_in(base: str, e: vault.entry.Entry, note_key: [u8], now: u64) -> str needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let .Some(main) = app.device.Disk.read("$base/vault.bin") else { fail app.call.Fault { tag: app.call.OTHER, why: "No vault on this device" } }
+pub fn add_in(base: str, e: vault.entry.Entry, note_key: [u8], now: u64) -> str needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } { add_at(base, e, note_key, now)?.0 }
+/// The same, and its file without the ending.
+pub fn add_at(base: str, e: vault.entry.Entry, note_key: [u8], now: u64) -> (str, str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let .Some(main) = app.stored.sure_read("$base/vault.bin")? else { fail app.call.Fault { tag: app.call.OTHER, why: "No vault on this device" } }
     let v = app.stored.vault_from(main)?
     defer app.call.end(v)
     let f = app.session.frame(e)
@@ -160,7 +157,7 @@ pub fn add_in(base: str, e: vault.entry.Entry, note_key: [u8], now: u64) -> str 
     let meta = if blob.is_empty() { "" } else { "\"blob\":\"$blob\"" }
     if id != own { meta.push("${if meta.is_empty() { "" } else { "," }}\"id\":\"$id\"") }
     if !meta.is_empty() { let _ = app.device.Disk.write("$at.meta", std.bytes.of_str("{$meta}")) }
-    id
+    (id, at)
 }
 
 /// `acceptedSaveId`: a login's comes from its site and username, anything else's from the save.
@@ -185,11 +182,11 @@ fn items_in(folder: str, vault_bytes: [u8]) -> Vec<str> needs { app.device.Disk 
 /// How many saves wait for the main vault (`unsyncedCount`).
 pub fn waiting() -> u64 needs { app.device.Disk } { if app.device.Disk.read(app.stored.MAIN) is .Some(v) { items(v).len() } else { 0 } }
 
-/// Another member's save, which joins only by an unlocked device's checks of who may.
-fn is_members(at: str) -> bool needs { app.device.Disk } {
-    let .Some(b) = app.device.Disk.read("$FOLDER/$at.meta") else { return false }
-    let .Some(d) = key_shares.sjson.Doc.parse_text(b, key_shares.sjson.Limits {}) else { return false }
-    if d.root().get("member") is .Some(m) { !(m.own() ?? "").is_empty() } else { false }
+/// Another member's save, which joins only by an unlocked device's checks of who may. None: what is said of it cannot be read, and it waits.
+fn is_members(at: str) -> Option<bool> needs { app.device.Disk } {
+    let .Some(b) = app.device.Disk.checked_read("$FOLDER/$at.meta")? else { return .Some(false) }
+    let .Some(d) = key_shares.sjson.Doc.parse_text(b, key_shares.sjson.Limits {}) else { return .Some(false) }
+    .Some(if d.root().get("member") is .Some(m) { !(m.own() ?? "").is_empty() } else { false })
 }
 
 /// At unlock (`importProposals`): what waits for this vault goes into it, and it is saved; only then the files go.
@@ -197,6 +194,7 @@ fn is_members(at: str) -> bool needs { app.device.Disk } {
 pub fn take(mut o: app.session.Open, now: u64) -> u64 needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let t = into_log(o)?
     if t.names.is_empty() { return 0 }
+    app.shares.note_from(mut o, t.own)
     o.keep(now)?
     t.gone()
     t.names.len()
@@ -204,7 +202,8 @@ pub fn take(mut o: app.session.Open, now: u64) -> u64 needs { std.tasks.Tasks, a
 
 /// The saves whose records are in the vault's log now. They stay where they are until the vault is on the disk: then `gone`.
 /// `more`: there are more of the members' than one turn looks at.
-pub struct Taken { names: Vec<str> = [], hashes: Vec<str> = [], more: bool = false }
+/// `own`: the records of those that are the vault's own devices'.
+pub struct Taken { names: Vec<str> = [], hashes: Vec<str> = [], more: bool = false, own: Vec<app.shares.From> = [] }
 pub fn Taken.gone(t: Taken) needs { app.device.Disk, key_shares.Vc } {
     if t.names.is_empty() { return }
     for n in t.names { for end in ["bin", "note", "meta", "notes"] { app.device.Disk.remove("$FOLDER/$n.$end") } }
@@ -215,22 +214,24 @@ pub fn Taken.gone(t: Taken) needs { app.device.Disk, key_shares.Vc } {
 pub fn into_log(o: app.session.Open) -> Taken needs { app.device.Disk } fails { app.call.Fault } {
     let mine: Vec<str> = []
     let hashes: Vec<str> = []
+    let own: Vec<app.shares.From> = []
     for n in items(app.stored.blob_of_vault(o.stored.vault)?) {
-        if is_members(n) { continue }
+        if is_members(n) != .Some(false) { continue }
         let .Some(b) = app.device.Disk.read("$FOLDER/$n.bin") else { continue }
         app.session.add(o.stored.log, b[8..])?
+        own.push(app.shares.From { record: app.beside.record_id(b[8..]), member: app.shares.OWN.clone() })
         hashes.push(hash_of(b))
         mine.push(n.clone())
     }
     drop_strays()
-    Taken { names: mine, hashes }
+    Taken { names: mine, hashes, own }
 }
 
 /// The members' saves that wait here, without the vault's mark: into `saves`, and what they are called into `t`.
 const MEMBERS_AT_ONCE: u64 = 16
 pub fn of_members(o: app.session.Open, mut t: Taken, mut saves: Vec<Vec<u8>>) needs { app.device.Disk } fails { app.call.Fault } {
     for n in items(app.stored.blob_of_vault(o.stored.vault)?) {
-        if !is_members(n) { continue }
+        if is_members(n) != .Some(true) { continue }
         if saves.len() == MEMBERS_AT_ONCE { t.more = true; return }
         let .Some(b) = app.device.Disk.read("$FOLDER/$n.bin") else { continue }
         saves.push(b[8..].to_vec())
@@ -239,13 +240,14 @@ pub fn of_members(o: app.session.Open, mut t: Taken, mut saves: Vec<Vec<u8>>) ne
     }
 }
 
-/// What is said of an item that is gone, taken between its writes.
+/// What is said of an item that is gone, taken between its writes. Not what says that it is another member's: that is written before the save, which may
+/// come yet and would then be without it.
 fn drop_strays() needs { app.device.Disk } {
     let all = app.device.Disk.names(FOLDER)
     for n in all {
         for end in [".notes", ".note", ".meta"] {
             if !n.ends_with(end) { continue }
-            if !all.contains("${n[0..n.len() - end.len()]}.bin") { app.device.Disk.remove("$FOLDER/$n") }
+            if !all.contains("${n[0..n.len() - end.len()]}.bin") && (end != ".meta" || is_members(n[0..n.len() - end.len()].clone()) == .Some(false)) { app.device.Disk.remove("$FOLDER/$n") }
             break
         }
     }
@@ -253,6 +255,8 @@ fn drop_strays() needs { app.device.Disk } {
 
 /// `addDone`: the oldest go when there are too many.
 fn add_done(new: [str]) needs { app.device.Disk } {
+    // One that cannot be read is not written over: what it has is more than what it would get.
+    if app.device.Disk.checked_read(DONE).is_none() { return }
     let all: Vec<str> = []
     for h in texts_in(DONE, "done") { if is_hash(h) { all.push(h.clone()) } }
     for h in new { if !all.contains(h) { all.push(h.clone()) } }
@@ -295,6 +299,7 @@ fn is_carried(at: str) -> bool needs { app.device.Disk } {
     if d.root().get("carried") is .Some(c) { c.as_bool() ?? false } else { false }
 }
 
+/// Of the kind "sent": it went to the owner of the shared logins, and no package has shown it yet.
 /// `UnsyncedChange`, a row of the Inbox. `site` none: a save without a note that opens. `name`: the save it is of, "" for none.
 pub struct Row { site: Option<str> = .None, username: str = "", kind: str = "", at: u64 = 0, shared: bool = false, by: str = "", name: str = "" }
 
@@ -322,6 +327,7 @@ pub fn opened(reason: str) -> Option<Found> needs { app.device.Disk, app.device.
         }
     }
     let more = all.len() - out.len()
+    for r in app.member.sent_rows(own) { if out.len() < 2 * LISTED { out.push(r.clone()) } }
     let (used, changes): (Vec<Row>, u64) = ([], 0)
     for b in app.beside.news_notes() {
         let r: Result<Row, app.call.Fault> = try note_in(own, b)
@@ -371,6 +377,9 @@ fn row_of(x: Item, own: [u8]) -> Row needs { app.device.Disk, app.device.Keys } 
 
 /// `UnsyncedChange.otherDevice`: in English in the file, whatever the language.
 pub const OTHER_DEVICE: str = "another device"
+
+/// What a note says, or None.
+pub fn said_by(own: [u8], sealed: [u8]) -> Option<Row> needs { app.device.Keys } { let r: Result<Row, app.call.Fault> = try note_in(own, sealed); match move r { .Ok(x) => .Some(move x), .Err(_) => .None } }
 
 fn note_in(own: [u8], sealed: [u8]) -> Row needs { app.device.Keys } fails { app.call.Fault } {
     let p = app.call.checked(256, |mut out| mac.pairing.vb_mac_open_unsynced_note_begin(own, sealed, mut out))?
@@ -481,10 +490,8 @@ pub const ROOM: u64 = (1 << 20) / 3
 pub struct Carried { name: str, hash: str, item: Vec<u8>, blob: str = "", member: str = "", id: str = "", notes: str = "{}" }
 
 fn field_of(m: Option<app.link.In>, k: str) -> str { if m is .Some(x) { x.maybe(k) ?? "" } else { "" } }
-fn json_at(file: str) -> Option<app.link.In> needs { app.device.Disk } {
-    let .Some(b) = app.device.Disk.read(file) else { return .None }
-    try { .Some(app.link.read(b)?) } catch { app.call.Fault { .. } => .None }
-}
+fn json_at(file: str) -> Option<app.link.In> needs { app.device.Disk } { json_of(app.device.Disk.read(file)?) }
+fn json_of(b: [u8]) -> Option<app.link.In> { try { .Some(app.link.read(b)?) } catch { app.call.Fault { .. } => .None } }
 /// `isMemberId`, `isAcceptedId`
 pub fn is_member_id(s: str) -> bool {
     if s.is_empty() || s.len() > 128 { return false }
@@ -500,7 +507,9 @@ pub fn carried() -> Vec<Carried> needs { app.device.Disk } {
         if i.shared { continue }
         let b = app.device.Disk.read("${i.at}.bin") ?? []
         if b.len() <= 8 || b.len() - 8 > SAVE_MOST { continue }
-        let m = json_at("${i.at}.meta")
+        // Whose it is stands there: without that it goes to nobody.
+        let .Some(said) = app.device.Disk.checked_read("${i.at}.meta") else { continue }
+        let m: Option<app.link.In> = if said is .Some(x) { json_of(x) } else { .None }
         let (blob, member, id) = (field_of(m, "blob"), field_of(m, "member"), field_of(m, "id"))
         let notes = if json_at("${i.at}.notes") is .Some(n) { notes_json(clean_notes(n)) } else { "{}" }
         out.push(Carried { name: i.name(), hash: hash_of(b), item: b, blob: if app.blobs.is_id(blob) { blob } else { "" }, member: if is_member_id(member) { member } else { "" }, id: if is_hash(id) { id } else { "" }, notes })
@@ -583,7 +592,7 @@ pub fn drop_done() -> u64 needs { app.device.Disk } {
 
 /// The quick keys of the vault's other devices, the newest last, eight at most (`rememberPeerKeys`).
 pub fn remember_keys(keys: Vec<Vec<u8>>, own: [u8]) needs { app.device.Disk } {
-    if !app.stored.has_main() { return }
+    if !app.stored.has_main() || app.device.Disk.checked_read(PEERS).is_none() { return }
     let had = peers()
     let all: Vec<Vec<u8>> = []
     for k in had { if !keys.contains(k) { all.push(k.clone()) } }
@@ -607,17 +616,23 @@ pub fn keep_copy(c: Carried, from: str, own: [u8], held: Vec<str>, now: u64) -> 
     let .Some(main) = app.device.Disk.read(app.stored.MAIN) else { return .Skipped }
     if c.item.len() <= 8 || c.item[0..8] != mark_of(main) || c.item.len() - 8 > SAVE_MOST { return .Skipped }
     let hash = hash_of(c.item)
-    if held.contains(hash) || done_list().contains(hash) { return .Skipped }
+    if held.contains(hash) { return .Skipped }
+    if app.device.Disk.checked_read(DONE).is_none() { return .Failed }
+    if done_list().contains(hash) { return .Skipped }
     let name = try { new_name()? } catch { app.call.Fault { .. } => return .Failed }
     let at = "$FOLDER/$name"
-    if !app.device.Disk.write("$at.bin", c.item) { return .Failed }
     let member = if is_member_id(c.member) { c.member.clone() } else { "" }
     let id = if is_hash(c.id) { c.id.clone() } else { "" }
     let meta = "\"carried\":true"
     if member.is_empty() && app.blobs.is_id(c.blob) { meta.push(",\"blob\":\"${c.blob}\"") }
     if !member.is_empty() { meta.push(",\"member\":\"$member\"") }
     if !id.is_empty() { meta.push(",\"id\":\"$id\"") }
-    let _ = app.device.Disk.write("$at.meta", std.bytes.of_str("{$meta}"))
+    // What is said of it first, whose it is above all, and the save only after that. If either is not written, both are taken back; the note stays as long as
+    // the save may be there.
+    if !app.device.Disk.write("$at.meta", std.bytes.of_str("{$meta}")) || !app.device.Disk.write("$at.bin", c.item) {
+        if app.device.Disk.checked_remove("$at.bin").is_some() { app.device.Disk.remove("$at.meta") }
+        return .Failed
+    }
     let notes = clean_notes(try { app.link.read(std.bytes.of_str(c.notes))? } catch { app.call.Fault { .. } => app.link.In {} })
     if !notes.is_empty() { let _ = app.device.Disk.write("$at.notes", std.bytes.of_str(notes_json(notes))) }
     // It shows as waiting here: never also among the changes from the other devices.

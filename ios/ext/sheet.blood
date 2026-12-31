@@ -317,7 +317,7 @@ pub fn phone_panel(f: Flow) -> Vec<Part> {
         // The app sleeps while another is in front, and this sheet has no network of its own (reports/ext/report.md, Open): the half waits for the app.
         if x.declined { return all }
         return [Part { shape: .Head, text: "Vulti" }, Part { shape: .Text, text: w.t("Your other devices didn't answer"), size: .Title }, Part { shape: .Text, text: if x.username.is_empty() { x.site.clone() } else { "${x.site} · ${x.username}" }, tone: .Soft, size: .Callout }
-            Part { shape: .Text, text: w.t("Open Vulti on this iPhone for a moment to ask again. Then press Show code on your other device and type the code here."), size: .Callout }, Part { shape: .Foot, text: w.t("OK"), what: CANCEL }]
+            Part { shape: .Text, text: w.t("Open Vulti on this iPhone for a moment to ask again. Then press Share on your other device and type the code here."), size: .Callout }, Part { shape: .Foot, text: w.t("OK"), what: CANCEL }]
     }
     let mac_none = w.t(NO_VAULT)
     for p in mut all {

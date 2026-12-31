@@ -1,0 +1,9 @@
+Main 0cd6dad7 by the pin 565f42c7b (blood 0.0.27, #a0f86f39), x86-64, 31 December 2026.
+libraries with the tests' exports: own: built 338 functions, 14216038 bytes, sha256 075f5528081bbc17;clang: built 338 functions, 14369758 bytes, sha256 635ffaa86a305945;
+
+differential, 24 parts, 2 seeds, both back ends: 96 runs, 7,121,768 cases, 0 traps, 0 wrong
+residue.sh: 384 arguments of 338 calls, 55 left something; nothing left behind
+threads.sh: as expected; caught pairing, 2 rows: 13 wrong 0 wrong 
+5 of 5 caught
+freed/run.sh: 36 programs on each back end, 0 places free a secret
+freed/pieces.sh: own and clang, no piece of a secret in a block that is given back

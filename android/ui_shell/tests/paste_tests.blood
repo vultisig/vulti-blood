@@ -37,6 +37,11 @@ struct Front {
 struct Droid { view: Surface = Surface {}, front: Front = Front {} }
 fn picture_of() {}
 fn heard() {}
+fn put_pasted(mut w: ui.Scene, mut _f: Front, mut b: [u8], secret: bool, _now: u64) {
+    assert secret && std.text.from_utf8_lossy(b) == "synthetic"
+    w.reads += 1
+    w.routes += 1
+}
 
 fn touch(mut d: Droid, kind: u32, x: i32) -> bool {
     let e = ui.engine.HostEvent { kind, a: x, b: 0, mods: 0, t_ns: 12 }
@@ -205,15 +210,6 @@ test "the Settings detail, document body and footer use independent Android size
     std.bytes.store_u32_le_slice(mut curve, 60u64, 0x41e00000u32)
     assert phone_text_size(curve, 13.0, 13.0) == 26.0
     assert phone_text_size(curve, 15.0, 15.0) == 28.0
-    for wide in [120.0f32, 260.0, 412.0, 640.0] {
-        for measured in [32.0f32, 114.0, 720.0] {
-            for line in [12.0f32, 19.0, 33.0, 46.0] {
-                let (w, h) = preview_button_size(wide, measured, line)
-                assert w >= 48.0 && w <= wide - 40.0
-                assert h >= 48.0 && h <= 60.0 && h >= line
-            }
-        }
-    }
 }
 
 test "only an explicit foreground Scan Paste activation consumes clipboard text" {

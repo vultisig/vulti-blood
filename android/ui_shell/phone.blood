@@ -7,6 +7,19 @@ shareable extern service Java {
     priv fn ask(what: i32, a: [u8], b: [u8]) -> i64 = "vulti_phone_ask"
     priv fn take(mut out: [u8]) = "vulti_phone_take"
     priv fn boot() -> u64 = "vulti_phone_boot"
+    priv fn ends(mut out: [u8]) -> u64 = "vulti_phone_ends"
+}
+
+/// A relay's certificates are judged as on the other systems but Apple's; and this phone tells its addresses of IPv6 too, which nobody else finds out here.
+/// No state, and called on threads of its own.
+pub layer Trust: libtailcat.Trust needs { Java } {
+    fn who() -> libtailcat.Who { .System }
+    fn trusts(_chain: Vec<Vec<u8>>, _host: str) -> bool { false }
+    fn ends() -> Vec<u8> {
+        let b: Vec<u8> = Vec.filled<u8>(8192, 0)
+        let n = Java.ends(mut b)
+        libtailcat.listed_ends(b[..std.num.min(n, b.len())])
+    }
 }
 
 // Phone.java has the same numbers.
@@ -53,6 +66,11 @@ const CAMERA_CURRENT: i32 = 49
 const KEYBOARD: i32 = 50
 const NETWORK: i32 = 51
 const NETWORK_KEEP: i32 = 52
+const UPDATED: i32 = 53
+const BELL: i32 = 54
+const PERMITS: i32 = 55
+const HOLD: i32 = 56
+const LOOKS: i32 = 57
 
 /// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front; it is again.
 pub const RANG: i32 = 1
@@ -69,6 +87,8 @@ pub const DAY: i32 = 9
 pub const FIND: i32 = 10
 /// Out of sight under a picker or a question of Android's that the app itself opened.
 pub const COVERED: i32 = 11
+/// Android lets the app look for news while it is out of sight: in a build with VB_LOOKS alone.
+pub const NEWS: i32 = 12
 
 /// SECRET, some of it: the caller wipes it. None: no.
 fn asked(what: i32, a: [u8], b: [u8]) -> Option<Vec<u8>> needs { Java } {
@@ -119,6 +139,12 @@ pub fn woke(mut woken: u64, stamp: [u8]) -> bool {
 pub fn wake_sheet(ticket: u64, ms: u64) -> bool needs { Java } { asked(WAKE, big(ms), big(ticket)).is_some() }
 /// The screen stays on, or no more.
 pub fn awake(on: bool) -> bool needs { Java } { asked(AWAKE, [if on { 1 } else { 0 }], []).is_some() }
+/// The app was left and has something to send still: Android lets it run for that (Leaving.java), and no more.
+pub fn hold(on: bool) -> bool needs { Java } { asked(HOLD, [if on { 1 } else { 0 }], []).is_some() }
+/// The app was left, and may look for news from now on (Looks.java).
+pub fn looks_from_now() needs { Java } { let _ = asked(LOOKS, [], []) }
+/// What a look came to: `app.auto.look_said`, 0 where none was begun.
+pub fn looked(said: u32) needs { Java } { let _ = asked(LOOKS, big4(said.to_u64()), []) }
 /// A tap on the same focused custom field after the keyboard was dismissed.
 pub fn reopen_keyboard() needs { Java } { let _ = asked(KEYBOARD, [], []) }
 /// The default is a held finger. Other cues follow visible UI transitions.
@@ -163,7 +189,7 @@ pub fn since_start_ms() -> u64 needs { Java } { Java.boot() / 1000000 }
 // ------------------------------------------------------------- the keys
 
 /// SECRET: the seed. `wipe` it at the end. `kept`: the vault is open, by a check that was given for it. `refused`: the person was asked again since, and said
-/// no. `again`: and this job has asked already. `why`: what they are asked then ("Update quick access").
+/// no. `again`: this job has asked, and the key has not answered since. `why`: what they are asked then ("Update quick access").
 pub struct Held { ready: bool = false, soft: bool = false, point: Vec<u8> = [], identity: Vec<u8> = [], quick: Vec<u8> = [], seed: Vec<u8> = [], kept: bool = false, refused: bool = false, again: bool = false, why: str = "" }
 pub fn Held.wipe(mut h: Held) { h.seed.zeroize() }
 
@@ -171,7 +197,7 @@ fn held<R>(h: std.sync.Shared<std.sync.Mutex<Held>>, f: |mut Held| -> R) -> R { 
 
 /// The device's keys, in Android's keystore (DeviceKeys.java). `mine`: one for each thread, false at first: whether the check that its own
 /// `person` gave still holds. The keystore holds it for 15 seconds and no longer, whatever is said here: with an open vault past that, a job
-/// that needs the quick key (a new site for Get) has the person asked again, once until the next lock, as the Kotlin app does. `waits`: this thread
+/// that needs the quick key (a new site for Get) has the person asked again, and after a no not until the next lock, as the Kotlin app does. `waits`: this thread
 /// may wait for a person; the one that draws may not.
 pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Shared<std.sync.Mutex<bool>>, waits: bool): app.device.Keys needs { Java, key_shares.Vc } {
     fn begin(vault_here: bool) -> app.device.Loaded {
@@ -209,7 +235,8 @@ pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Sh
     }
     fn done() { held(all, |mut h: Held| { h.again = false }); std.sync.Shared.with_mutex<bool, ()>(mine, |mut m: bool| { m = false }) }
     fn keep() { if std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { std.mem.replace(mut m, false) }) { held(all, |mut h: Held| { h.kept = true }) } }
-    fn let_go() { held(all, |mut h: Held| { h.kept = false; h.refused = false }) }
+    // The quick key's point too: the phone's lock may be removed and set again before the next one, and the key is another then.
+    fn let_go() { held(all, |mut h: Held| { h.kept = false; h.refused = false; h.quick = [] }) }
 
     fn ecdh(peer: [u8], mut out: [u8]) -> bool {
         if !std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { m }) && !held(all, |mut h: Held| -> bool { h.kept }) { return false }
@@ -224,6 +251,8 @@ pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Sh
         }
         // The phone's lock was removed, and the key went with it: the next one is another.
         if x.is_empty() { held(all, |mut h: Held| { h.quick = [] }) }
+        // It answers: when it stops again, its 15 seconds were too few for all the sites, and the person may be asked once more.
+        if waits && x.len() == 32 { held(all, |mut h: Held| { h.again = false }) }
         x.len() == 32 && out.len() >= 32 && std.slice.copy_bytes(mut out, x) == 32
     }
     /// A phone that had no lock when the app began may have one now.
@@ -245,12 +274,13 @@ pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Sh
     fn ssh_drop(_blob: [u8]) -> bool { true }
 }
 
-/// The network's identity (app.net_identity), sealed by a key of the keystore that asks nobody: DeviceKeys.java, `network`. The one item of a store of
-/// `ui_shell.keychain` that asks for each item in two places: here there is one.
+/// The network's two identities (app.net_identity), tailcat's and iroh's, each sealed by a key of the keystore of its own that asks nobody: DeviceKeys.java,
+/// `network`. A store of `ui_shell.keychain` asks for each item in two places: here there is one.
 pub layer Network: ui_shell.keychain.Items needs { Java } {
     fn copy(q: ui_shell.keychain.Query, mut into: std.bytes.Bytes) -> i32 {
-        if !q.data_protection || q.account != app.net_identity.ACCOUNT { return ui_shell.keychain.NOT_FOUND }
-        let .Some(b) = asked(NETWORK, [], []) else { return ui_shell.keychain.LOCKED }
+        if !q.data_protection { return ui_shell.keychain.NOT_FOUND }
+        let .Some(which) = network_item(q.account) else { return ui_shell.keychain.NOT_FOUND }
+        let .Some(b) = asked(NETWORK, which, []) else { return ui_shell.keychain.LOCKED }
         let none = b.is_empty()
         into.push_bytes(b)
         b.zeroize()
@@ -258,11 +288,13 @@ pub layer Network: ui_shell.keychain.Items needs { Java } {
     }
     fn made_at(_q: ui_shell.keychain.Query) -> Option<f64> { .None }
     /// Over what is there: a write that fails leaves the old one.
-    fn add(q: ui_shell.keychain.Query, value: [u8], _access: ui_shell.keychain.Access) -> i32 { if q.account == app.net_identity.ACCOUNT && asked(NETWORK_KEEP, value, []).is_some() { ui_shell.keychain.OK } else { ui_shell.keychain.LOCKED } }
+    fn add(q: ui_shell.keychain.Query, value: [u8], _access: ui_shell.keychain.Access) -> i32 { if network_item(q.account) is .Some(which) && asked(NETWORK_KEEP, value, which).is_some() { ui_shell.keychain.OK } else { ui_shell.keychain.LOCKED } }
     fn update(_q: ui_shell.keychain.Query, _value: [u8]) -> i32 { ui_shell.keychain.NOT_FOUND }
     fn remove(_q: ui_shell.keychain.Query) -> i32 { ui_shell.keychain.NOT_FOUND }
 }
-pub fn network() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: "com.vulti.blood" } }
+/// Nothing for tailcat's, a byte for iroh's.
+fn network_item(account: str) -> Option<Vec<u8>> { if account == app.net_identity.ACCOUNT { .Some([]) } else if account == app.net_identity.IROH { .Some([1]) } else { .None } }
+pub fn network() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: "network" } }
 
 // ------------------------------------------------------------- files
 
@@ -276,8 +308,11 @@ pub layer Lent(move root: str): app.device.Disk needs { Java, std.sys.Fs, std.os
     fn settled(folder: str) -> bool { provide { app.device.Folder(root.clone()) } { app.device.Disk.settled(folder) } }
     fn remove(name: str) { provide { app.device.Folder(root.clone()) } { app.device.Disk.remove(name) } }
     fn names(folder: str) -> Vec<str> { provide { app.device.Folder(root.clone()) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_names(folder) } }
     fn changed(name: str) -> u64 { provide { app.device.Folder(root.clone()) } { app.device.Disk.changed(name) } }
     fn alone(name: str, f: || -> ()) { provide { app.device.Folder(root.clone()) } { app.device.Disk.alone(name) { f() } } }
+    fn set_aside(to: str) -> Option<str> { provide { app.device.Folder(root.clone()) } { app.device.Disk.set_aside(to) } }
+    fn updated() -> bool { asked(UPDATED, [], []).is_some() }
     fn one_time(names: [str]) { provide { app.device.Folder(root.clone()) } { app.device.Disk.one_time(names) } }
     fn given(path: str) -> app.device.Given {
         let .Some(n) = lent(path) else { return .Nothing }
@@ -352,7 +387,7 @@ pub struct PreviewSlot { ticket: u64, rect: ui.Rect, radius: f32, clip: ui.Rect,
 fn preview_slot(camera: Option<ui_shell.camera.Running>, slot: Option<ui.engine.SurfacePlacement>) -> Option<PreviewSlot> {
     let .Some(c) = camera else { return .None }
     let .Some(p) = slot else { return .None }
-    let ticket = c.android_ticket()
+    let ticket = c.number()
     if ticket == 0 || !p.visible || p.leaving { return .None }
     .Some(PreviewSlot { ticket, rect: p.rect, radius: p.radii.tl, clip: p.clip, alpha: p.alpha })
 }
@@ -388,7 +423,7 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
         let codes = job is .Code { .. }
         let opens = job is .Camera
         if job is .CameraStop { camera } {
-            let ticket = camera.android_ticket()
+            let ticket = camera.number()
             std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.stop_scan(ticket))
         }
         let n = started(move job, root)
@@ -409,7 +444,7 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
     }
     fn end(move a: ui_shell.jobs.Answer) {
         if a is .Camera { camera } {
-            let ticket = camera.android_ticket()
+            let ticket = camera.number()
             std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.stop_scan(ticket))
             let n = begin(18, big(ticket), [])
             if n != 0 { let _ = asked(LEAVE, big(n), []) }
@@ -420,7 +455,7 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
         match ask {
             .Site { url } => yes(ui_shell.open.is_web(url) && asked(SITE, std.bytes.of_str(url), []).is_some())
             .Mail { url } => yes(url.lower().starts_with("mailto:") && asked(MAIL, std.bytes.of_str(url), []).is_some())
-            .CameraSettings => yes(asked(SETTINGS, [], []).is_some())
+            .CameraSettings | .AppSettings => yes(asked(SETTINGS, [], []).is_some())
             .Ago { at, now } => told(WHEN, moment(0, at, now), [])
             .Day { at } => told(WHEN, moment(1, at, 0), [])
             .DayAndTime { at } => told(WHEN, moment(2, at, 0), [])
@@ -433,7 +468,7 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
             .Person => .No
             .CameraView { .. } => .Yes
             .CameraSees { camera, .. } => {
-                let ticket = camera.android_ticket()
+                let ticket = camera.number()
                 let .Some(t) = std.sync.Shared.with_mutex<Desk, Option<str>>(desk, |mut d: Desk| -> Option<str> { d.take_scan(ticket) }) else { return .No }
                 if asked(CAMERA_CURRENT, big(ticket), []).is_none() {
                     let stale = move t
@@ -447,11 +482,12 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
             .Remind { oldest, body, .. } => yes(asked(REMIND, big(whole(oldest ?? 0)), std.bytes.of_str(body)).is_some())
             .Version => told(VERSION, [], [])
             .Boot => .Text { text: "${Java.boot()}" }
-            .Finder { .. } | .SiteIn { .. } | .OpenAtLogin { .. } | .InstallExtension | .SafariSettings { .. } | .PhonePhoto | .Phone { .. } | .Has { .. } => .No
+            .Finder { .. } | .SiteIn { .. } | .OpenAtLogin { .. } | .InstallExtension | .ExtensionOut { .. } | .PhonePhoto | .Phone { .. } | .Has { .. } => .No
             .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } => app.host.stored(root, ask)
             // Still clean up any temporary preview left by an older build.
             .LookGone => yes(app.looks.clear(root))
-            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Joins | .Tongue => .No
+            .Permits => told(PERMITS, [], [])
+            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Joins | .Hidden | .ByProcessor | .Tongue => .No
         }
     }
 }
@@ -474,6 +510,7 @@ fn started(move job: ui_shell.jobs.Job, root: str) -> u64 needs { Java, std.sys.
     match move job {
         .Open { ask, most } => begin(1, big(most), std.bytes.of_str(match ask.kind { .Image => "image/*", _ => "" }))
         .Save { name, bytes } => begin(2, std.bytes.of_str(name), move bytes)
+        .ToPhotos { name, bytes } => begin(22, std.bytes.of_str(name), move bytes)
         .Folder { .. } => begin(3, [], [])
         .Photos { most, camera, shutter } => {
             if !camera && shutter == 0 { begin(4, big(most), []) }
@@ -503,8 +540,14 @@ fn started(move job: ui_shell.jobs.Job, root: str) -> u64 needs { Java, std.sys.
         .BreachRange { prefix } => { let b = std.bytes.of_str(prefix); if b.len() != 5 || b.any({ c => !((c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)) }) { return 0 }; begin(14, [], move b) }
         .AskToNotify => begin(15, [], [])
         .AutofillSettings => begin(19, [], [])
+        .Allow { what, ask, reason } => match what {
+            .Person => begin(23, [1, if ask { 1 } else { 0 }], std.bytes.of_str(reason))
+            .Fill => begin(23, [2, if ask { 1 } else { 0 }], [])
+            // Android has no row for these: `PERMITS`.
+            .Network | .Passkeys | .Extension | .Browsers => 0
+        }
         .Camera => begin(17, [], [])
-        .CameraStop { camera } => begin(18, big(camera.android_ticket()), [])
+        .CameraStop { camera } => begin(18, big(camera.number()), [])
         .Code { image } => begin(16, big(CODE_SIDE), move image)
         .List { passkeys, .. } => {
             // Which passkeys Android's sheet may show; what has a code is of no use to it.
@@ -587,7 +630,7 @@ fn photo_reply(b: [u8]) -> ui_shell.jobs.Answer {
 }
 
 fn ticket_reply(b: [u8], ticket: u64) -> ui_shell.jobs.Answer {
-    if b.len() == 1 && b[0] == 13 && ticket != 0 { return .Camera { camera: ui_shell.camera.of_the_phone(ticket) } }
+    if b.len() == 1 && b[0] == 13 && ticket != 0 { if ui_shell.camera.Running.numbered(ticket) is .Some(camera) { return .Camera { camera } } }
     answered(b)
 }
 
@@ -623,7 +666,8 @@ fn code_of(move a: ui_shell.jobs.Answer) -> ui_shell.jobs.Answer {
             let x = move pixels
             defer x.wipe()
             let r = zxing.Reader.new()
-            let t = r.key(x.rgba, x.width, x.height) ?? r.picture(x.rgba, x.width, x.height) ?? { return .No }
+            // The desktop's tries last: a sharp code, as Save image makes it, is one in fourteen times read only by looking at it as nothing but a code.
+            let t = r.key(x.rgba, x.width, x.height) ?? r.picture(x.rgba, x.width, x.height) ?? r.desktop(x.rgba, x.width, x.height) ?? { return .No }
             defer std.text.zeroize(mut t)
             .Bytes { bytes: std.bytes.of_str(t) }
         }
@@ -655,6 +699,13 @@ pub layer Nsd: nearby.Nearby needs { Java } {
             3 => .Lost { instance: b[1..].to_vec() }
             _ => .Failed { code: (len4(b, 1) & 0x7fffffff).to_i32() }
         })
+    }
+    /// Phone.java's pipe can be read while there is an event. A handle that has none is asked as before.
+    fn rests(h: u64, mut fds: Vec<i32>) -> u64 {
+        let .Some(b) = asked(BELL, big(h), []) else { return 100 }
+        if b.len() != 4 || len4(b, 0) > 0x7fffffff { return 100 }
+        fds.push(len4(b, 0).to_i32())
+        60000
     }
     fn end(h: u64) { let _ = asked(END, big(h), []) }
 }
@@ -700,12 +751,13 @@ pub fn Changes.finish(mut c: Changes) needs { Java } {
     if b.len() == 12 { let _ = asked(CHANGES, b, []) }
 }
 
-/// Both ways to another device, as the other apps have them (`app.way_out`). `folder`: with a file `local-only` in it, as a test has, tailcat is left out, and
-/// nothing outside of this network is ever asked.
-pub fn open_road(folder: str, called: str, identity: str, mut changes: Changes) -> Option<road.Road> needs { Java, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } {
-    let o = app.way_out(called, -1, identity)
-    if (try { std.sys.Fs.exists("$folder/local-only")? } catch { _ => false }) { o.tailcat = false; o.kind = app.TESTS.clone(); o.port = 0 }
+/// Both ways to another device, as the other apps have them (`app.way_out`). What a test may change of them is in tests_road.blood, which a release build
+/// has without it.
+pub fn open_road(folder: str, called: str, held: app.net_identity.Held, mut changes: Changes) -> Option<road.Road> needs { Java, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } {
+    let o = app.way_out(called, -1, held.text)
+    app.with_iroh(mut o, held)
+    tests_road(folder, mut o)
     o.changes = changes.watch()
     match move (try opened(move o)) { .Ok(r) => .Some(move r), .Err(_) => .None }
 }
-fn opened(move o: road.Options) -> road.Road needs { Java, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } fails { libtailcat.Bad } { provide { Nsd, Ring, road.second.None } { road.Road.open_ringing(move o)? } }
+fn opened(move o: road.Options) -> road.Road needs { Java, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } fails { libtailcat.Bad } { provide { Nsd, Ring, iroh_app.Iroh } { road.Road.open_ringing(move o)? } }

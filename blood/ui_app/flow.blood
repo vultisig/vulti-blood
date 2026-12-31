@@ -63,6 +63,9 @@ pub struct Flow {
     old: u64 = 0
     /// The log as the other side knows it.
     told: u64 = 0
+    /// What the other side has of this log, as a summary, as far as this one knows: what it had when it was answered, what it was sent and what it sent
+    /// (`VaultSession.pushed`). With it a change here goes out at once. None: it is asked first.
+    has: Option<Vec<u8>> = .None
     /// A first sync over this link: how much of it has come.
     fetch: app.fetching.Fetch = app.fetching.Fetch {}
     sketches: Sketches = Sketches {}
@@ -135,6 +138,7 @@ pub fn App.dress(mut s: App) needs { app.link.Link } {
         for x in mut s.sharing.adding.sides { if x.dress()? { new = true } }
         for x in mut s.sharing.renaming.sides { if x.dress()? { new = true } }
         for x in mut s.system.export.sides { if x.dress()? { new = true } }
+        if app.system.wrist_dress(mut s)? { new = true }
         new
     }
     match done { .Ok(new) => if new { s.version += 1 }, .Err(e) => { let why = s.said(e); s.stop(); s.fail(why) } }
@@ -156,6 +160,7 @@ pub fn App.sessions(s: App) -> Vec<(str, bool)> {
     for r in s.sharing.unrenamed { for x in r.sides { one_session(mut all, x.ch) } }
     for x in s.system.export.sides { one_session(mut all, x.ch) }
     for r in s.system.exports_left { for x in r.sides { one_session(mut all, x.ch) } }
+    app.system.wrist_sessions(s, mut all)
     one_session(mut all, s.sharing.share.side.ch)
     one_session(mut all, s.sharing.joining.side.ch)
     for g in s.sharing.unjoined { one_session(mut all, g.side.ch) }
@@ -266,6 +271,7 @@ fn App.show_code_of(mut s: App, n: str) needs { app.device.Disk, app.device.Keys
         return
     }
     s.flow.stored = v
+    if app.system.ask_watch(mut s, n)? { return }
     s.offer(app.pair.UNLOCK)?
     s.screen = .Hosting
 }
@@ -307,10 +313,43 @@ fn App.answer_code(mut s: App, text: str) needs { app.device.Disk, app.device.Ke
         return
     }
     if o.purpose == app.share.SHARE { s.ask_shared(qr, route); return }
-    let ask = if o.purpose == app.pair.PAIR { "Add vault {0}?" } else if o.purpose == app.pair.ADD { "Add this device to {0}?" } else if o.purpose == app.pair.UNLOCK { "Unlock {0}?" } else { fail bad }
+    if asks_for(o.purpose).is_empty() { fail bad }
+    // From a device that only the other vault knows: the person is asked there, once.
+    if s.may_cross(o.purpose) && !app.beside.knows(o.pin) && (provide { app.device.Other } { app.beside.knows(o.pin) }) {
+        s.cross(Carried { qr: vault.text.own(qr), route: vault.text.own(route), name: vault.text.own(name), sought: .Known })
+        return
+    }
+    s.ask_code(qr, route, name, .No)
+}
+
+fn asks_for(purpose: u8) -> str { if purpose == app.pair.PAIR { "Add vault {0}?" } else if purpose == app.pair.ADD { "Add this device to {0}?" } else if purpose == app.pair.UNLOCK { "Unlock {0}?" } else { "" } }
+
+fn App.ask_code(mut s: App, qr: str, route: str, name: str, sought: Sought) {
+    let ask = asks_for(try { offer_of(qr)?.purpose } catch { app.call.Fault { .. } => 0 })
+    if ask.is_empty() { return }
     let question = s.words.with(ask, [name.clone()])
     s.stop()
-    s.check_person(question, question, .Answer { qr: qr.clone(), route: route.clone(), name: name.clone() })
+    s.check_person(question, question, .Answer { qr: vault.text.own(qr), route: vault.text.own(route), name: vault.text.own(name), sought })
+}
+
+/// A code for a new vault is for the one in front, and so is one scanned from "Add another vault".
+fn App.may_cross(s: App, purpose: u8) -> bool { purpose != app.pair.PAIR && !s.open.there() && s.vaults.other != 0 && !s.vaults.pending }
+
+/// Whether `name` is the other vault's (`Homes.find`): the vault of that name, of two such the one that knows the device; with none, the one that knows it.
+/// Of two that say the same, the one in front. The device's key is used as often whatever is found.
+fn is_others(name: str, pin: [u8], front: app.stored.Found) -> bool needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let (mine, known) = known_in(front, pin)
+    provide { app.device.Other } {
+        let f = app.stored.find(name)?
+        let (theirs, knows) = known_in(f, pin)
+        if move f.vault is .Some(v) { let had = v; had.end() } else { app.call.end(f.slot); app.call.end(f.decoy_slot) }
+        if mine != theirs { theirs } else { knows && !known }
+    }
+}
+/// Whether a vault, not its decoy, was found; and whether that vault, or the one that is kept, knows the device.
+fn known_in(f: app.stored.Found, pin: [u8]) -> (bool, bool) needs { app.device.Disk } {
+    if f.vault is .Some(v) { if !v.decoy { for r in v.roster { if is_same(r.1, pin) { return (true, true) } }; return (true, false) } }
+    (false, app.beside.knows(pin))
 }
 
 /// Another person's share code (`scannedShare`).
@@ -321,7 +360,7 @@ fn App.ask_shared(mut s: App, qr: str, route: str) {
 }
 
 /// The person said yes to it.
-fn App.answer_offer(mut s: App, qr: str, route: str, name: str) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+fn App.answer_offer(mut s: App, qr: str, route: str, name: str, sought: Sought) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let o = offer_of(qr)?
     if o.purpose == app.pair.PAIR {
         // A setup of a new vault: this device must have none of that name.
@@ -332,6 +371,11 @@ fn App.answer_offer(mut s: App, qr: str, route: str, name: str) needs { app.devi
         return
     }
     let f = app.stored.find(name)?
+    if sought != .Named && s.may_cross(o.purpose) && is_others(name, o.pin, f)? {
+        if move f.vault is .Some(v) { let had = v; had.end() } else { app.call.end(f.slot); app.call.end(f.decoy_slot) }
+        s.cross(Carried { qr: vault.text.own(qr), route: vault.text.own(route), name: vault.text.own(name), sought: .Named })
+        return
+    }
     // Whoever does not go on with it is not in `sessions` at the end of the round, and it is hung up.
     app.link.Link.dial(std.enc.hex_str(o.sid), route)
     if o.purpose == app.pair.ADD { s.join_vault(qr, o.pin, name, move f)?; return }
@@ -369,23 +413,24 @@ fn App.run_after(mut s: App, move then: app.sharing.Then) needs { app.device.Dis
     match move then {
         .AddDevice { name, decoy } => { let n = move name; defer std.text.zeroize(mut n); s.add_go_on(n, move decoy)? }
         .PairBackup => {
-            if !s.incoming.pairing || s.open.there() || app.stored.has_main() { fail app.call.Fault { tag: app.call.OTHER, why: app.adding.ALREADY } }
+            if !s.incoming.pairing || s.open.there() || !app.stored.no_main() { fail app.call.Fault { tag: app.call.OTHER, why: app.adding.ALREADY } }
             let key = app.backup.pairing_key(s.incoming.file) ?? { fail app.call.Fault { tag: app.call.OTHER, why: app.backup.NOT_BACKUP } }
             s.sharing.adding = app.adding.invite(key, app.link.Link.name())?
             s.add_screen()
         }
+        .PairName => { let went: Result<(), app.call.Fault> = try s.sharing.adding.name_again(); match went { .Ok(_) => s.add_screen(), .Err(e) => s.add_failed(e) } }
         .AddWithKey { key } => s.add_with_key_go_on(key)?,
         .System { then } => app.system.go_on(mut s, move then)?,
         .Shared { qr, route } => { let (q, r) = (move qr, move route); defer std.text.zeroize(mut q); defer std.text.zeroize(mut r); app.joined.begin(mut s, q, r)? }
         .Create { name } => { let n = move name; defer std.text.zeroize(mut n); s.create_go_on(n)? }
         .Rename { name } => { let n = move name; defer std.text.zeroize(mut n); s.rename_to(n)? }
         .ShowCode { name } => { let n = move name; defer std.text.zeroize(mut n); s.show_code_of(n)? }
-        .Answer { qr, route, name } => {
+        .Answer { qr, route, name, sought } => {
             let (q, r, n) = (move qr, move route, move name)
             defer std.text.zeroize(mut q)
             defer std.text.zeroize(mut r)
             defer std.text.zeroize(mut n)
-            s.answer_offer(q, r, n)?
+            s.answer_offer(q, r, n, sought)?
         }
     }
 }
@@ -418,7 +463,7 @@ fn App.attach(mut s: App, move ch: app.link.Channel, peer: u8, pin: [u8]) needs 
     let was = std.mem.replace(mut s.flow, Flow { stored: app.stored.Stored.empty(), turn: .Linked, ch: move ch, peer, pin: pin.to_vec() })
     s.flow.told = s.log_version()
     s.flow.says_where = s.flow.ch.host
-    try { for m in s.waiting_own() { s.flow.ch.send_whole(m)? }; s.send_summary()? } catch { app.call.Fault { .. } => s.flow.end() }
+    try { for m in s.waiting_own(s.flow.peer) { s.flow.ch.send_whole(m)? }; s.send_summary()? } catch { app.call.Fault { .. } => s.flow.end() }
     if was.on() { let new = std.mem.replace(mut s.flow, move was); if new.on() { s.sharing.links.push(move new) } }
     s.version_up()
 }
@@ -438,6 +483,24 @@ pub fn App.linked_to(s: App, id: u8) -> bool {
     for l in s.sharing.links { if l.peer == id { return true } }
     false
 }
+
+fn Flow.is_silent(f: Flow, id: u8, since: u64) -> bool { f.turn == .Linked && f.peer == id && f.heard.at != 0 && f.heard.at <= since }
+/// There is a link with that device, and nothing has come by it after `since`.
+pub fn App.has_silent(s: App, id: u8, since: u64) -> bool { s.flow.is_silent(id, since) || s.sharing.links.any({ l => l.is_silent(id, since) }) }
+/// Ends it. False: something has come, or there is none.
+pub fn App.end_silent(mut s: App, id: u8, since: u64) -> bool {
+    let gone = s.end_if_silent(id, since)
+    s.each_link() { mut s => if s.end_if_silent(id, since) { gone = true } }
+    if gone { s.version_up() }
+    gone
+}
+fn App.end_if_silent(mut s: App, id: u8, since: u64) -> bool {
+    if !s.flow.is_silent(id, since) { return false }
+    s.flow.end()
+    true
+}
+/// Two that connect to each other at once are through with it sooner.
+pub const SILENT: u64 = 5
 
 /// `f` with each of the other links in `flow`'s place. One that ended goes; the first takes the place of a `flow` that did.
 fn App.each_link(mut s: App, f: |mut App| -> ()) {
@@ -501,7 +564,7 @@ fn App.step(mut s: App) -> bool needs { std.tasks.Tasks, app.device.Disk, app.de
             s.let_in(m)?
         }
         // One whose key changed is taken for an unlock alone.
-        .Request => if s.flow.changed && m.t() != "unlock_request" { fail stranger() } else if m.t() == "add_request" { s.asked(m)? } else if m.t() == "rename_request" { s.asked_to_rename(m)? } else if m.t() == "emergency_request" { app.system.asked_for_key(mut s, m)? } else { want(m, "unlock_request")?; s.approve(m)? },
+        .Request => if s.flow.changed && m.t() != "unlock_request" { fail stranger() } else if m.t() == "add_request" { s.asked(m)? } else if m.t() == "rename_request" { s.asked_to_rename(m)? } else if m.t() == "emergency_request" { app.system.asked_for_key(mut s, m)? } else if m.t() == "cosign_request" { app.system.asked_to_cosign(mut s, m)? } else { want(m, "unlock_request")?; s.approve(m)? },
         .Theirs => { want(m, "partial")?; s.came_in(m)? }
         // The other device waits: anything it says ends it.
         .Ask => want(m, "never")?
@@ -697,7 +760,7 @@ fn App.linked_again(mut s: App, u: u64) needs { std.tasks.Tasks, app.device.Disk
     s.rest()
     s.send_summary()?
     app.system.tell_cosigners(mut s)
-    if s.is_own_device() { for m in s.waiting_own() { s.flow.ch.send_whole(m)? } }
+    if s.is_own_device() { for m in s.waiting_own(s.flow.peer) { s.flow.ch.send_whole(m)? } }
 }
 
 fn App.opened_by_other(mut s: App, u: u64) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
@@ -726,7 +789,7 @@ fn App.link_up(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.link.Li
     s.flow.told = s.log_version()
     s.send_summary()?
     app.system.tell_cosigners(mut s)
-    if s.is_own_device() { for m in s.waiting_own() { s.flow.ch.send_whole(m)? } }
+    if s.is_own_device() { for m in s.waiting_own(s.flow.peer) { s.flow.ch.send_whole(m)? } }
 }
 
 // ------------------------------------------------------------------ the link
@@ -740,11 +803,12 @@ fn App.is_own_device(s: App) -> bool {
 }
 
 /// What still waits for the vault's other devices: a way to one has just opened (`CodePieces.opened`). It goes first.
-pub fn App.waiting_own(s: App) -> Vec<Vec<u8>> {
+/// `to`: that device.
+pub fn App.waiting_own(s: App, to: u8) -> Vec<Vec<u8>> {
     let out = app.system.open_ssh_asks(s)
     if app.system.help_message(s) is .Some(data) { out.push(data) }
     for m in app.system.bot_answers(s) { out.push(m.clone()) }
-    for m in s.items.split.waiting(s.now) { out.push(m.clone()) }
+    for m in s.items.split.waiting(to, s.now) { out.push(m.clone()) }
     if s.items.scans.message(s.now) is .Some(m) { out.push(m) }
     for m in s.items.asks.own_messages(s.now) { out.push(m.clone()) }
     out
@@ -791,7 +855,7 @@ pub fn App.say_bye(mut s: App) needs { app.link.Link } {
     app.link.Link.keep([])
 }
 
-fn App.log_version(s: App) -> u64 { try { let b = app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_version(s.open.stored.log, mut out))?; if b.len() >= 8 { std.bytes.load_u64_le(b, b.len() - 8) } else { 0 } } catch { _ => 0 } }
+fn App.log_version(s: App) -> u64 { try { app.session.log_size(s.open.stored.log)? } catch { _ => 0 } }
 
 fn App.send_summary(mut s: App) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let short = s.flow.ch.sketches
@@ -828,6 +892,7 @@ fn App.answer_sketch(mut s: App, theirs: [u8]) needs { app.link.Link } fails { a
         s.flow.ch.send(move d)?
     }
     if n > 0 { s.flow.sketches.moved = s.now }
+    s.flow.has = .Some(summary_of(s.open.stored.log)?)
     s.tell_fingerprint()?
 }
 
@@ -850,6 +915,8 @@ fn App.my_fingerprint(mut s: App) -> Vec<u8> fails { app.call.Fault } {
 /// salt, finds what the last one hid. Once for each pair, so that two devices never go on for ever (`checkFingerprints`).
 fn App.fingerprints(mut s: App) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if !s.flow.ch.sketches || !s.open.there() { return }
+    // A change of this device's own goes first, in this same turn (`tell_flow`): a sketch before it would be answered with the whole of it once more.
+    if s.flow.told != s.log_version() { return }
     let mine = s.my_fingerprint()?
     if s.flow.sketches.told != mine { s.tell_fingerprint()? }
     if s.flow.sketches.theirs.is_empty() || s.flow.sketches.theirs == mine || s.now < s.flow.sketches.moved + 2 { return }
@@ -869,8 +936,38 @@ pub fn App.tell(mut s: App) needs { app.link.Link } {
 fn App.tell_flow(mut s: App) needs { app.link.Link } {
     if s.flow.turn != .Linked || !s.open.there() || s.log_version() == s.flow.told { return }
     s.flow.told = s.log_version()
-    try { s.flow.ch.send(app.link.message("changed"))? } catch { _ => s.flow.end() }
+    try { s.push_change()? } catch { _ => s.flow.end() }
 }
+
+/// What the other side lacks goes to it at once, and it need not ask (`LinkSession.changed`, Link.swift): asking and being asked are two more ways over the
+/// wire. Only before it has said what it has is it told that there is something.
+fn App.push_change(mut s: App) needs { app.link.Link } fails { app.call.Fault } {
+    // Unasked it goes to a device of this vault's list alone, as it is now: one that was removed while its link stood gets nothing of itself.
+    if !s.is_own_device() { s.flow.has = .None }
+    let .Some(had) = std.mem.replace(mut s.flow.has, .None) else { s.flow.ch.send(app.link.message("changed"))?; return }
+    let now = summary_of(s.open.stored.log)?
+    if now != had {
+        for p in parts_for(s.open.stored.log, had)? {
+            let d = app.link.message("delta")
+            d.bytes("delta", p)
+            s.flow.ch.send(move d)?
+        }
+        s.flow.sketches.moved = s.now
+    }
+    s.flow.has = .Some(move now)
+}
+
+fn summary_of(log: u64) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(16384, |mut out| mac.log.vb_mac_vault_log_summary(log, mut out))? }
+
+/// `has`, and what came since `start`: that is the other side's own (`VaultSession.take`).
+fn with_theirs(has: [u8], start: [u8], now: [u8]) -> Vec<u8> {
+    let all = app.auto.ids_of(has)
+    if app.auto.ids_of(now).since(app.auto.ids_of(start)) is .Some(new) { all.add(new) }
+    all.whole()
+}
+
+/// So many changes at once are a first sync, or as good as one.
+const MOST_NOTED: u64 = 256
 
 fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let t = m.t()
@@ -896,12 +993,17 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
             d.bytes("delta", p)
             s.flow.ch.send(move d)?
         }
+        s.flow.has = .Some(summary_of(s.open.stored.log)?)
     }
     else if t == "delta" {
         let d = m.bytes("delta")?
         s.flow.sync_until = s.now + 30
         let all_told = s.flow.told == s.log_version()
+        // A long log's many parts are not read once more for each: it is asked again after them.
+        if s.flow.fetch.on() || m.has("n") && m.num("n")? > MOST_NOTED { s.flow.has = .None }
+        let start = if s.flow.has.is_some() { summary_of(s.open.stored.log)? } else { [] }
         let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(s.open.stored.log, s.open.stored.vault, d, mut out))?
+        if move std.mem.replace(mut s.flow.has, .None) is .Some(had) { s.flow.has = .Some(with_theirs(had, start, summary_of(s.open.stored.log)?)) }
         s.flow.sketches.moved = s.now
         if m.has("n") && !s.flow.fetch.on() { s.flow.fetch = app.fetching.counted(m.num("n")?) }
         if s.flow.fetch.on() { if s.flow.fetch.counted { s.flow.fetch.part(d)? } else { s.flow.fetch.step(s.open.stored.log)? }; s.version_up() }
@@ -909,7 +1011,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         // What came is the other side's own: it is not told of it, unless a change here waits to be told.
         if all_told { s.flow.told = s.log_version() }
         // Settings shows it as this device's last sync.
-        app.sharing.again(mut s, if s.open.stored.decoy { .None } else { .Some((s.open.stored.device, app.link.Link.name())) })
+        app.sharing.again(mut s, .Some((s.open.stored.device, app.link.Link.name())))
     }
     else if t == "bye" { s.flow.end() }
     else if s.is_own_device() { let _ = app.system.heard_help(mut s, m) || app.system.heard_cosigners(mut s, m) || heard_code(mut s, m, s.flow.peer) || app.system.heard_ssh(mut s, m) || app.system.heard_bot_done(mut s, m) }
@@ -918,7 +1020,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
 /// The code on screen for another device, "" for none. SECRET until it was answered.
 pub fn App.shown_code(s: App) -> str {
     if !s.flow.qr.is_empty() { return s.flow.qr.clone() }
-    for c in [s.sharing.setup.code(), s.sharing.adding.code(), s.sharing.renaming.code(), s.sharing.share.code(), s.system.export.qr()] { if !c.is_empty() { return c.clone() } }
+    for c in [s.sharing.setup.code(), s.sharing.adding.code(), s.sharing.renaming.code(), s.sharing.share.code(), s.system.export.qr(), app.system.wrist_code(s)] { if !c.is_empty() { return c.clone() } }
     ""
 }
 

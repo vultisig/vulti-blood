@@ -2,7 +2,8 @@ namespace app
 
 /// What Delete vault leaves (`SettingsView.keepsLine`).
 fn App.keeps_line(s: App) -> str {
-    s.t(if s.open.stored.one_device() { "This is the vault's only device. Only a backup and the code and the key bring it back." }
+    s.t(if s.open.stored.no_code() { "This is the vault's only device. Only a backup and your picture bring it back." }
+        else if s.open.stored.one_device() { "This is the vault's only device. Only a backup and the code and the key bring it back." }
         else if s.open.stored.roster.len() == 2 { "Your other device keeps the vault." }
         else { "Your other two devices keep the vault." })
 }
@@ -37,7 +38,6 @@ fn draw_settings(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 preference_row(s, mut v, .Agent, "terminal", "", c)
             }
         }
-        app.system.draw_trial(s, mut v, c)
         app.system.draw_about(s, mut v, c)
     }
 }
@@ -64,6 +64,7 @@ fn preference_row(s: App, mut v: ui.View<Msg>, move section: Preference, sign: s
 
 fn settings_link(s: App, mut v: ui.View<Msg>, key: str, sign: str, title: str, value: str, c: app.look.Ink, move msg: Msg) {
     let pt = s.form_action_pt()
+    if s.narrow() { link_grown(mut v, key, title, value, sign, c.word, if s.words.os.phone() { 48.0 } else { 44.0 }, c, move msg); return }
     let said = if value.is_empty() { title.clone() } else { "$title, $value" }
     press_apart(mut v, key, said, if s.words.os.phone() { 48.0 } else { 44.0 }, 0.0, c, move msg) { mut v =>
         v.row("icon", ui.Box { w: .Fixed { pt: 30.0 }, align: .Center }) { mut v => app.look.symbol(mut v, "s", sign, app.look.BODY, c.primary) }

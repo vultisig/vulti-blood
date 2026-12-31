@@ -1,0 +1,86 @@
+harness-ct/tools/static_arm64.py p384 <0.0.22 lib> <0.0.27 lib>: aarch64-unknown-linux-gnu, own back end; left column blood 0.0.22 (#22a8a91f), right column 0.0.27 fork 907a23072 (#df019716); 2026-12-30
+function | lib.a: instructions, branches / divisions / indexed / selects | lib.a: instructions, branches / divisions / indexed / selects
+Scalar.add | 58, 0 / 0 / 0 / 2 | 58, 0 / 0 / 0 / 2
+Scalar.sub | 39, 0 / 0 / 0 / 1 | 39, 0 / 0 / 0 / 1
+add | 1230, 0 / 0 / 0 / 50 | 1230, 0 / 0 / 0 / 50
+add_base | 1290, 0 / 0 / 0 / 49 | 1273, 0 / 0 / 0 / 49
+bytes_of | inlined | 27, 1 / 0 / 0 / 0
+clear_below | 18, 0 / 0 / 0 / 0 | 18, 0 / 0 / 0 / 0
+csel | inlined | 19, 0 / 0 / 0 / 0
+curve_rhs | 178, 0 / 0 / 0 / 7 | 179, 0 / 0 / 0 / 7
+decode | 286, 15 / 0 / 0 / 2 | 286, 15 / 0 / 0 / 2
+decode_key | inlined | 45, 2 / 0 / 0 / 0
+der_get_int | 68, 11 / 0 / 0 / 0 | 68, 11 / 0 / 0 / 0
+der_of_sig | 75, 5 / 0 / 0 / 0 | 72, 5 / 0 / 0 / 0
+der_put_int | 235, 50 / 0 / 1 / 1 | 235, 50 / 0 / 1 / 1
+divsteps | 33, 1 / 0 / 0 / 0 | 33, 1 / 0 / 0 / 0
+double | 838, 0 / 0 / 0 / 37 | 837, 0 / 0 / 0 / 37
+drbg_step | 437, 9 / 0 / 0 / 0 | 338, 9 / 0 / 0 / 0
+encode | 77, 5 / 0 / 0 / 1 | 78, 5 / 0 / 0 / 1
+fadd | inlined | 49, 0 / 0 / 0 / 2
+fdbl | inlined | 46, 0 / 0 / 0 / 2
+fmul | 413, 0 / 0 / 0 / 60 | 414, 0 / 0 / 0 / 60
+fold | inlined | 35, 1 / 0 / 0 / 5
+from_mont | inlined | 6, 1 / 0 / 0 / 0
+from_mont_n | 194, 0 / 0 / 0 / 36 | 194, 0 / 0 / 0 / 36
+from_mont_p | 181, 0 / 0 / 0 / 48 | 181, 0 / 0 / 0 / 48
+fsqr | 301, 0 / 0 / 0 / 57 | 302, 0 / 0 / 0 / 57
+fsqrt | 1053, 3 / 0 / 0 / 1 | 1151, 3 / 0 / 0 / 1
+fsub | inlined | 26, 0 / 0 / 0 / 1
+ftriple | inlined | 87, 0 / 0 / 0 / 4
+identity | inlined | 11, 0 / 0 / 0 / 0
+invert_n | 897, 1 / 0 / 0 / 59 | 881, 1 / 0 / 0 / 59
+invert_p | 808, 1 / 0 / 0 / 63 | 809, 1 / 0 / 0 / 63
+is_p | inlined | 5, 0 / 0 / 0 / 1
+is_zero | inlined | 11, 0 / 0 / 0 / 1
+limbs_of | inlined | 23, 1 / 0 / 0 / 0
+lt | 24, 0 / 0 / 0 / 11 | 24, 0 / 0 / 0 / 11
+madd | inlined | 48, 0 / 0 / 0 / 2
+mask_of | inlined | 2, 0 / 0 / 0 / 0
+minv | inlined | 6, 1 / 0 / 0 / 0
+mmul | inlined | 6, 1 / 0 / 0 / 0
+mneg | 30, 0 / 0 / 0 / 1 | 30, 0 / 0 / 0 / 1
+msub | inlined | 33, 0 / 0 / 0 / 1
+mul | 846, 3 / 0 / 1 / 1 | 934, 3 / 0 / 1 / 1
+mul_base | 246, 5 / 0 / 11 / 0 | 348, 5 / 0 / 11 / 0
+point_eq | 56, 0 / 0 / 0 / 2 | 54, 0 / 0 / 0 / 2
+point_of | inlined | 32, 0 / 0 / 0 / 0
+psel | inlined | 46, 0 / 0 / 0 / 0
+qmul | 421, 0 / 0 / 0 / 48 | 417, 0 / 0 / 0 / 48
+redc_p | inlined | 199, 0 / 0 / 0 / 49
+reduce_once | inlined | 38, 0 / 0 / 0 / 1
+reduce_small | inlined | 37, 0 / 0 / 0 / 1
+scalar_into | 25, 1 / 0 / 0 / 1 | 25, 1 / 0 / 0 / 1
+scalar_of_digest | inlined | 88, 1 / 0 / 0 / 2
+seam.arith | 511, 31 / 0 / 0 / 8 | 510, 30 / 0 / 0 / 8
+seam.code | inlined | 5, 0 / 0 / 1 / 0
+seam.put | 33, 2 / 0 / 0 / 0 | 33, 2 / 0 / 0 / 0
+seam.put_point | 51, 1 / 0 / 1 / 1 | 47, 1 / 0 / 1 / 1
+seam.put_scalar | 33, 1 / 0 / 0 / 0 | 31, 1 / 0 / 0 / 0
+seam.vq_ecdh | 279, 11 / 0 / 1 / 7 | 263, 7 / 0 / 1 / 7
+seam.vq_field | 13, 0 / 0 / 0 / 0 | 4, 0 / 0 / 0 / 0
+seam.vq_mul | 136, 4 / 0 / 1 / 2 | 143, 2 / 0 / 2 / 3
+seam.vq_mul_base | 89, 3 / 0 / 1 / 2 | 105, 2 / 0 / 2 / 3
+seam.vq_point | 79, 5 / 0 / 1 / 0 | 82, 5 / 0 / 1 / 0
+seam.vq_point_add | 227, 4 / 0 / 1 / 2 | 206, 4 / 0 / 1 / 2
+seam.vq_point_eq | 229, 8 / 0 / 1 / 3 | 229, 8 / 0 / 1 / 3
+seam.vq_random_scalar | 119, 7 / 0 / 0 / 2 | 104, 4 / 0 / 0 / 2
+seam.vq_scalar | 12, 0 / 0 / 0 / 0 | 4, 0 / 0 / 0 / 0
+seam.vq_scalar_type | 420, 20 / 0 / 1 / 5 | 492, 22 / 0 / 1 / 5
+seam.vq_sig_der | 26, 3 / 0 / 1 / 0 | 29, 3 / 0 / 1 / 0
+seam.vq_sign | 93, 6 / 0 / 1 / 0 | 93, 6 / 0 / 1 / 0
+seam.vq_verify | 120, 10 / 0 / 1 / 1 | 112, 8 / 0 / 1 / 1
+sig_of_der | 126, 20 / 0 / 0 / 0 | 126, 20 / 0 / 0 / 0
+sig_scalars | 91, 5 / 0 / 0 / 2 | 81, 5 / 0 / 0 / 2
+sign_frame | 768, 11 / 0 / 0 / 13 | 631, 9 / 0 / 0 / 11
+sign_prehash | 21, 2 / 0 / 0 / 2 | 21, 2 / 0 / 0 / 2
+step_n | inlined | 69, 1 / 0 / 0 / 6
+step_p | inlined | 47, 1 / 0 / 0 / 8
+sub_limbs | inlined | 17, 0 / 0 / 0 / 1
+times | 21, 0 / 0 / 0 / 0 | 24, 0 / 0 / 0 / 0
+times_base | 18, 0 / 0 / 0 / 0 | 20, 0 / 0 / 0 / 0
+to_affine | inlined | 32, 0 / 0 / 0 / 1
+to_mont | inlined | 7, 1 / 0 / 0 / 0
+verify_prehash | 312, 5 / 0 / 0 / 6 | 262, 5 / 0 / 0 / 4
+wide_mul | inlined | 230, 0 / 0 / 0 / 11
+wipe_point | inlined | 13, 0 / 0 / 0 / 0

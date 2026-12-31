@@ -29,13 +29,22 @@ const TAGS_REACH: u64 = 30 * 86400
 fn number(m: app.link.In, k: str) -> u64 { try { m.num(k)? } catch { app.call.Fault { .. } => 0 } }
 
 /// The kept roster, or none.
-pub fn kept() -> Option<app.link.In> needs { app.device.Disk } {
-    let .Some(b) = app.device.Disk.read(ROSTER) else { return .None }
+pub fn kept() -> Option<app.link.In> needs { app.device.Disk } { roster_in(app.device.Disk.read(ROSTER)?) }
+/// The same; the fault: it cannot be read, and nobody knows whether there is one.
+pub fn kept_surely() -> Option<app.link.In> needs { app.device.Disk } fails { app.call.Fault } { if app.stored.sure_read(ROSTER)? is .Some(b) { roster_in(b) } else { .None } }
+fn roster_in(b: [u8]) -> Option<app.link.In> {
     let m = try { app.link.read(b)? } catch { app.call.Fault { .. } => return .None }
     if number(m, "v") == 1 { .Some(m) } else { .None }
 }
 
-fn put(m: app.link.In) needs { app.device.Disk } { let _ = app.device.Disk.write(ROSTER, m.whole()) }
+/// The kept roster has a device of this identity.
+pub fn knows(pin: [u8]) -> bool needs { app.device.Disk } {
+    let m = kept() ?? return false
+    try { for p in m.map("roster")? { if app.pair.same(p.1, pin) { return true } }; false } catch { app.call.Fault { .. } => false }
+}
+
+/// What the other devices say comes at any time: what it is written to is as old as the slots afterwards, or it says when they spoke.
+fn put(m: app.link.In) needs { app.device.Disk } { let _ = app.device.Disk.write(ROSTER, m.whole()); app.places.even() }
 
 /// The kept roster read, changed and written with nobody else between: AutoFill's extension writes it too. `f` says whether
 /// it changed anything; nothing slow in it, and no other `change`.
@@ -65,7 +74,8 @@ pub fn note_main(s: app.stored.Stored, log: [u8], now: u64) needs { app.device.D
 /// The same without the log, which goes with the vault in its round (`app.stored.round`). Of another vault, a decoy: the time alone, or it would say
 /// that this session was not the main vault's. The others count what changed by `have` and `from`, which stay, so they still tell all that this
 /// device lacks; what was already told is dropped as after any unlock, and comes again. `mine` stays: those saves still wait.
-pub fn note_seen(s: app.stored.Stored, now: u64) needs { app.device.Disk } {
+/// `tags`: of what the main vault holds now (`have`): they go with it in one write.
+pub fn note_seen(s: app.stored.Stored, now: u64, tags: Option<(Vec<str>, u64)> = .None) needs { app.device.Disk } {
     if !is_main(s) {
         let moved = false
         change() { mut m =>
@@ -92,12 +102,18 @@ pub fn note_seen(s: app.stored.Stored, now: u64) needs { app.device.Disk } {
     // The vault's addresses. (Those learned while it was locked are in it since the unlock.)
     for k in ["tcs", "tcs_at"] { for o in s.others { if o.0 == k && o.1 != "{}" { m.set(k, std.bytes.of_str(o.1)) } } }
     m.set_num("seen", now)
+    let known = false
     app.device.Disk.alone(ROSTER) {
-        if kept() is .Some(old) {
+        // What cannot be read is not written over: it has what is kept nowhere else.
+        let had: Result<Option<app.link.In>, app.call.Fault> = try kept_surely()
+        known = had is .Ok(_)
+        if had is .Ok(.Some(old)) {
             for k in ["have", "from", "members", "codeLogins", "cosigners", "cosign_parts", "cosign_codes", "cosign_used"] { if old.raw(k) is .Some(v) { m.set(k, v) } }
         }
-        put(m)
+        if tags is .Some(t) { m.set("have", app.link.texts_json(t.0)); m.set_num("from", t.1) }
+        if known { put(m) }
     }
+    if !known { return }
     app.device.Disk.remove(NEWS)
     // Its own uses are in the vault by its box; what is told from now on is later than this.
     app.device.Disk.alone(app.relay.OWN_USES) { app.device.Disk.remove(app.relay.OWN_USES) }
@@ -105,13 +121,13 @@ pub fn note_seen(s: app.stored.Stored, now: u64) needs { app.device.Disk } {
 
 /// The files of a main vault that is not it any more (`clearSyncFiles`).
 pub fn clear() needs { app.device.Disk } {
-    for f in ["main/help-done.json", ROSTER, LOG, INBOX_LOG, PACKAGE, PACKAGE_OF, NEWS, app.inbox.PEERS, app.relay.FILE, app.relay.TOLD, app.relay.OWN_USES, app.boxes.FILE, app.lockbox.BOX] { app.device.Disk.remove(f) }
+    for f in ["main/help-done.json", ROSTER, LOG, INBOX_LOG, PACKAGE, PACKAGE_OF, NEWS, app.stored.PICTURE_ONLY, app.inbox.PEERS, app.relay.FILE, app.relay.TOLD, app.relay.OWN_USES, app.boxes.FILE, app.lockbox.BOX] { app.device.Disk.remove(f) }
     for f in app.places.LATER { app.device.Disk.remove(f) }
 }
 
 /// A vault that is new here holds nothing yet: said so, the other devices send it what it lacks (`keepEmptyLogCopy`).
 pub fn keep_empty_log() needs { app.device.Disk } fails { app.call.Fault } {
-    if app.device.Disk.read(LOG).is_some() { return }
+    if !(app.device.Disk.checked_read(LOG) is .Some(.None)) { return }
     let l = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
     defer app.call.end(l)
     let _ = app.places.put(LOG, app.call.bytes(1024, |mut out| mac.log.vb_mac_vault_log_to_bytes(l, mut out))?)
@@ -142,17 +158,7 @@ pub fn tag_of(id: str, updated_at: u64) -> str { tag("$id:$updated_at") }
 pub fn tag_of_record(record: str) -> str { tag("p:$record") }
 
 /// What the open main vault holds now, as tags (`NewsTag.have`, `noteHave`): what changed in the last thirty days, the
-/// newest 512, and since when all of it has a tag. Without the kept roster nothing is noted.
-pub fn note_have(c: app.session.Contents, now: u64) needs { app.device.Disk } {
-    // Reckoned before the file is held.
-    let (tags, from) = have(c, now)
-    let j = app.link.texts_json(tags)
-    change() { mut m =>
-        if !m.has("seen") || (m.raw("have") == .Some(j.clone()) && number(m, "from") == from) { false }
-        else { m.set("have", j); m.set_num("from", from); true }
-    }
-}
-
+/// newest 512, and since when all of it has a tag. `note_seen` notes them.
 pub fn have(c: app.session.Contents, now: u64) -> (Vec<str>, u64) {
     let since = if now > TAGS_REACH { now - TAGS_REACH } else { 1 }
     let all: Vec<(u64, str)> = []
@@ -194,7 +200,7 @@ pub fn take_news(count: u64, notes: Option<Vec<str>>, seen: u64, at: u64, direct
         j.set_num("seen", seen)
         j.set("notes", app.link.texts_json(all[0..std.num.min(all.len(), NOTES_MOST)]))
         let b = j.whole()
-        if app.device.Disk.read(NEWS) != .Some(b.clone()) { let _ = app.device.Disk.write(NEWS, b) }
+        if app.device.Disk.read(NEWS) != .Some(b.clone()) { let _ = app.device.Disk.write(NEWS, b); app.places.even() }
     }
     true
 }
@@ -219,8 +225,8 @@ pub fn news_notes() -> Vec<Vec<u8>> needs { app.device.Disk } {
 pub struct Held { vault: u64 = 0, log: u64 = 0 }
 pub fn Held.end(mut h: Held) { app.call.end(h.vault); app.call.end(h.log); h = Held {} }
 
-fn log_in(file: str) -> u64 needs { app.device.Disk } {
-    let .Some(b) = app.device.Disk.read(file) else { return 0 }
+fn log_in(file: str) -> u64 needs { app.device.Disk } { log_of(app.device.Disk.read(file) ?? { return 0 }) }
+fn log_of(b: [u8]) -> u64 {
     try { app.call.made(|mut out| mac.log.vb_mac_vault_log_from_bytes(b, mut out))? } catch { app.call.Fault { .. } => 0 }
 }
 
@@ -257,23 +263,25 @@ pub fn take_records(delta: [u8]) -> u64 needs { app.device.Disk } {
         defer app.call.end(came)
         let _ = apply(came, h.vault, delta)?
         let fresh = delta_of(came, summary_of(h.log)?)?
-        let inbox = log_in(INBOX_LOG)
+        let inbox = if app.stored.sure_read(INBOX_LOG)? is .Some(b) { log_of(b) } else { 0 }
         if inbox == 0 { inbox = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))? }
         defer app.call.end(inbox)
         let n = apply(inbox, h.vault, fresh)?
         if n == 0 { return 0 }
         let b = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(inbox, mut out))?
-        if app.device.Disk.write(INBOX_LOG, b) { n } else { 0 }
+        let done = app.device.Disk.write(INBOX_LOG, b)
+        app.places.even()
+        if done { n } else { 0 }
     } catch { app.call.Fault { .. } => 0 }
 }
 
 /// At the unlock of the main vault, before it is read first, and later when more came: the records that came while it was
 /// locked join its log (`mergeInboxLog`). The file as it was merged, for `drop_inbox_log` once the vault is saved; none when
-/// there is nothing, or it did not join: then it stays for the next time. One that cannot be read holds nothing, and goes.
+/// there is nothing, or it did not join: then it stays for the next time. One that is no log holds nothing, and goes.
 pub fn merge_inbox_log(s: app.stored.Stored) -> Option<Vec<u8>> needs { app.device.Disk } {
     if !is_main(s) { return .None }
     let .Some(b) = app.device.Disk.read(INBOX_LOG) else { return .None }
-    let came = log_in(INBOX_LOG)
+    let came = log_of(b)
     if came == 0 { app.device.Disk.remove(INBOX_LOG); return .None }
     defer app.call.end(came)
     try { let _ = apply(s.log, s.vault, delta_of(came, summary_of(s.log)?)?)?; .Some(b) } catch { app.call.Fault { .. } => .None }

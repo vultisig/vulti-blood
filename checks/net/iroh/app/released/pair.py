@@ -1,13 +1,13 @@
 """An app of ours and the released app's engine as two devices of one vault, over iroh and tailcat alone:
-../pair.sh IROH_RELAY python3 pair.py VULTI_UI WALK_FOLDER PEER_JAR JNA_JAR LIBS GO_PEER NEW_FOLDER iroh|both|tailcat|switch ours|theirs
+../pair.sh IROH_RELAY python3 pair.py VULTI_UI WALK_FOLDER PEER_JAR JNA_JAR LIBS GO_PEER NEW_FOLDER iroh|both|tailcat ours|theirs
 near.sh python3 pair.py VULTI_UI WALK_FOLDER PEER_JAR JARS LIBS - NEW_FOLDER near|taken ours|theirs
 LIBS: folders with the released libvulti_ffi, libvulti_net (../released.sh) and libtailcat, with colons. A code goes from one to the other as
 the picture that a person would scan (zxing-cpp). `iroh`: tailcat's relay goes away once the released engine has its address, so every session
 after that is iroh's. `both`: it stays, and whichever is first carries it. `tailcat`: our app
-has no iroh. `switch`: as `iroh`, and our app's switch is turned off in the first session, which goes on; the next start has no iroh, so it opens
-nothing. `near`: the local network alone, under the released app's own service name, each with a machine of its own (near.sh). `taken`: the
+has no iroh. `near`: the local network alone, under the released app's own service name, each with a machine of its own (near.sh). `taken`: the
 same, with 47823 taken on both, so each has to follow the port that the other says. `ours`: our app made the vault and
-the released one is added; `theirs`: the other way round."""
+the released one is added; `theirs`: the other way round. CROWD=vn-iroh (../../src): 128 strangers hold our app's places
+for iroh while the released one, a device of the vault by then, scans its code."""
 import json
 import os
 import pathlib
@@ -110,9 +110,18 @@ class App:
         os.rename(self.dir / "x.png", self.dir / name)
 
 
+def crowd(code):
+    """128 strangers at the iroh address that is in the code, for as long as the 15 s they are given."""
+    vn = r("where", code)
+    p = subprocess.Popen([os.environ["CROWD"], "crowd", vn, "140", "silent"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={**os.environ, "CA": CA})
+    held = p.stdout.readline().strip()
+    ok("  128 strangers hold all the places there are for them", held == "held 128", held)
+    return p
+
+
 def by(answer):
     a = answer.split()
-    return a[:1] == ["unlocked"] and (a[1] == {"switch": "iroh", "near": "Wi-Fi", "taken": "Wi-Fi"}.get(mode, mode) if mode != "both" else a[1] in ("iroh", "tailcat"))
+    return a[:1] == ["unlocked"] and (a[1] == {"near": "Wi-Fi", "taken": "Wi-Fi"}.get(mode, mode) if mode != "both" else a[1] in ("iroh", "tailcat"))
 
 
 def together(app, tag, start):
@@ -159,13 +168,6 @@ sleep	3
 press	Lock
 wait	locked	5
 """
-    if mode == "switch":
-        turn = """nav	settings
-expect	iroh: first 0, also connected 0, too slow 0, failed 0	3
-press	Use iroh as well as tailcat
-nav	back
-"""
-        host = host.replace("nav	add\n", turn + "nav	add\n")
     n = start
     for who, script in (("h", host), ("g", guest)):
         t = tag + who
@@ -174,16 +176,15 @@ nav	back
             code = app.code(f"{t}.png")
             # A person needs some seconds; the script none, and then the released one may still know the last code's port alone.
             time.sleep(float(os.environ.get("SCAN_AFTER", 3)))
+            c = crowd(code) if os.environ.get("CROWD") else None
             r("scan", code)
         else:
             app.show(f"{t}.png", r("host", V))
         a = r("unlocked")
-        if mode == "switch" and who == "g":
-            ok("the switch is kept", (app.dir / "settings/net.iroh.off").exists())
-            app.p.wait()
-            t = app.log.read_text(errors="replace")
-            ok("the next start has no iroh: neither opens", a.startswith("no: ") and "FAIL wait unlocked" in t, a)
-            continue
+        if who == "h" and c:
+            c.stdin.write("\n"), c.stdin.flush()
+            left = c.stdout.readline().strip()
+            ok("  they were there all the time", left == "kept 128", left)
         ok(f"{'the released one scans ours' if who == 'h' else 'ours scans the released one'}: both open", by(a), a)
         r("add", f"{t}-theirs.example", "kim", "Theirs é 1", "a note ✓")
         ok("  ours comes there", r("has", f"{t}-ours.example", "ada", "Ours é 1", "typed here ✓") == "true")
@@ -200,7 +201,7 @@ try:
     if not local:
         a = r("address")
         ok("it has an address with both in it", a == "true true", a)
-    if mode in ("iroh", "switch"):
+    if mode == "iroh":
         relay.terminate()
         relay.wait()
         print("      tailcat's relay is gone", flush=True)

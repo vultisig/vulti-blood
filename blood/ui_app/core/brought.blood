@@ -6,10 +6,12 @@
 //   main/device.json  {"v":1,"mark":"<the vault it came for>","used":<number>,"usedMark":"<the vault that was for>"}
 namespace app.brought
 
-fn about() -> app.link.In needs { app.device.Disk } {
+fn about() -> app.link.In needs { app.device.Disk } { try { about_surely()? } catch { app.call.Fault { .. } => { let m = app.link.In {}; m.set_num("v", 1); m } } }
+/// The fault: it cannot be read, and nobody knows what was used.
+fn about_surely() -> app.link.In needs { app.device.Disk } fails { app.call.Fault } {
     let m = app.link.In {}
     m.set_num("v", 1)
-    if app.device.Disk.read(app.beside.PACKAGE_OF) is .Some(b) { try { m = app.link.read(b)? } catch { app.call.Fault { .. } => () } }
+    if app.stored.sure_read(app.beside.PACKAGE_OF)? is .Some(b) { try { m = app.link.read(b)? } catch { app.call.Fault { .. } => () } }
     m
 }
 fn mark() -> str needs { app.device.Disk } { if app.device.Disk.read(app.stored.MAIN) is .Some(b) { app.auto.mark_of(b) } else { "" } }
@@ -23,10 +25,13 @@ pub fn used_seq() -> u64 needs { app.device.Disk } {
 /// One came: it takes the place of the one that waits. False: it was not written.
 pub fn store(sealed: [u8]) -> bool needs { app.device.Disk } {
     let k = mark()
+    // Before anything is written: the number of the last one that was used is in it.
+    let m = try { about_surely()? } catch { app.call.Fault { .. } => return false }
     if k.is_empty() || !app.device.Disk.write(app.beside.PACKAGE, sealed) { return false }
-    let m = about()
     m.set("mark", std.bytes.of_str("\"$k\""))
-    app.device.Disk.write(app.beside.PACKAGE_OF, m.whole())
+    let done = app.device.Disk.write(app.beside.PACKAGE_OF, m.whole())
+    app.places.even()
+    done
 }
 
 /// It was used, or does not count: it goes, unless another came meanwhile.
@@ -37,6 +42,7 @@ fn gone(sealed: [u8], seq: u64) needs { app.device.Disk } {
     m.set_num("used", seq)
     m.set("usedMark", std.bytes.of_str("\"${mark()}\""))
     let _ = app.device.Disk.write(app.beside.PACKAGE_OF, m.whole())
+    app.places.even()
 }
 
 /// After a Get's user check, before its lookup: the store is made anew from what came. Two uses of the key for each site.
@@ -44,8 +50,12 @@ fn gone(sealed: [u8], seq: u64) needs { app.device.Disk } {
 pub fn refresh() -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
     let .Some(sealed) = app.device.Disk.read(app.beside.PACKAGE) else { return false }
     let k = mark()
-    if k.is_empty() || (about().maybe("mark") ?? "") != k { gone(sealed, 0); return false }
-    let went: Result<(str, u64), app.call.Fault> = try { open(sealed, k)? }
+    // One of the two cannot be read: at the next Get.
+    let m = try { about_surely()? } catch { app.call.Fault { .. } => return false }
+    if k.is_empty() && !app.stored.no_main() { return false }
+    if k.is_empty() || (m.maybe("mark") ?? "") != k { gone(sealed, 0); return false }
+    let used = if (m.maybe("usedMark") ?? "") == k { app.beside.number(m, "used") } else { 0 }
+    let went: Result<(str, u64), app.call.Fault> = try { open(sealed, k, used)? }
     match went {
         .Ok(x) => { gone(sealed, x.1); x.1 > 0 }
         // The check did not cover the key: at the next Get.
@@ -53,8 +63,8 @@ pub fn refresh() -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc
     }
 }
 
-/// The vault it is for and its number, 0 when it was not used.
-fn open(sealed: [u8], mark: str) -> (str, u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+/// The vault it is for and its number, 0 when it was not used. `used`: the number of the last that was.
+fn open(sealed: [u8], mark: str, used: u64) -> (str, u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let own = app.device.Keys.public()
     let p = app.call.checked(256, |mut out| mac.pairing.vb_mac_open_device_package_begin(own, sealed, mut out))?
     if p.len() < 66 { fail app.inbox.broken("package") }
@@ -66,7 +76,7 @@ fn open(sealed: [u8], mark: str) -> (str, u64) needs { app.device.Disk, app.devi
     let i = mac.wire.In.new(b.view_of()[1..])
     let (.Some(of), .Some(seq)) = (i.text(), i.u64()) else { fail app.inbox.broken("package") }
     // Another vault's, or one that is older than the last that was used.
-    if of != mark || seq <= used_seq() { return (of, 0) }
+    if of != mark || seq <= used { return (of, 0) }
     let all = i.entries() ?? { fail app.inbox.broken("package") }
     defer mac.wire.wipe_all(mut all)
     let recent = i.texts() ?? []

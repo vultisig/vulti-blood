@@ -29,7 +29,10 @@ fn draw_health(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     over(s, mut v, s.t("Password health"), c, { _v => () }) { mut v =>
         let .Some(r) = s.health else { return }
         let p = app.b.plan(r, s.items.same)
-        titled_over(mut v, "sum", s.t("Reused and weak passwords"), s.t("Click Reused or Weak to see those logins."), 0.0, c, 0.0) { mut v =>
+        // On a PC the breached and the old count too, as in the released desktop app and in the list's row.
+        if s.words.os.desktop() { p.change = r.at_risk.to_u64() }
+        draw_looked_up(s, mut v, c)
+        titled_over(mut v, "sum", s.t("Reused and weak passwords"), if s.words.os.phone() { "" } else { s.t("Click Reused or Weak to see those logins.") }, 0.0, c, 0.0) { mut v =>
             if p.reused == 0 { plain_row(mut v, "reused", s.t("Reused"), s.t("None"), c) }
             else { link_row(s, mut v, "reused", s.t("Reused"), "${s.words.count(p.reused, "{0} logins", [])} · ${s.words.count(p.passwords, "{0} passwords", [])}", c.word, c, .Items { msg: .Page { page: .Same } }) }
             row_rule(mut v, "r1", c)
@@ -42,6 +45,7 @@ fn draw_health(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 app.look.say(mut v, "value", s.words.with("{0} of {1} logins", ["${p.change}", "${r.checked}"]), app.look.BODY, ui.FACE_REGULAR, if p.change > 0 { c.error } else { c.soft })
             }
         }
+        draw_other_issues(s, mut v, r, c)
         if r.unused > 0 {
             titled_over(mut v, "unused", s.words.with("Not used in 6 months ({0})", ["${r.unused}"]), s.t("Retire it if the account is gone or you no longer use it. It leaves the list, Get and AutoFill, and stays under Retired."), 0.0, c) { mut v =>
                 for h in r.logins {
@@ -69,6 +73,36 @@ fn draw_health(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 plain_row(mut v, "agent", s.t("With an agent"), s.words.with("About {0}, mostly unattended", [app.b.duration(s.words, p.change * app.b.BY_AGENT)]), c)
             }
             app.system.draw_setup(s, mut v, c)
+        }
+    }
+}
+
+/// Whether the breach check looked at all of them, before anything here is taken for an all-clear. While it is off, that it is: on every page but the Mac's.
+fn draw_looked_up(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if !s.system.breach.on {
+        if s.words.os != .Mac { v.row("off", ui.Box { pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 10.0 } }) { mut v => app.look.wrap(mut v, "t", s.t("Turn on the breach check in Settings."), app.look.SUB, c.note) } }
+        return
+    }
+    if !s.system.breach.incomplete { return }
+    v.col("half", ui.Box { gap: 4.0, pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 10.0 } }) { mut v =>
+        app.look.wrap(mut v, "t", s.t("Breach check incomplete: some passwords could not be checked. Logins without a breach warning may still be breached."), app.look.CALLOUT, c.error)
+        say_button(s, mut v, "again", "Try again", .Link, true, c, .System { msg: .BreachAgain })
+    }
+}
+
+/// On a PC, as the released desktop app's page: the logins that are breached, old, or without a one-time code.
+fn draw_other_issues(s: App, mut v: ui.View<Msg>, r: health.Report, c: app.look.Ink) {
+    if !s.words.os.desktop() { return }
+    for (key, title, n) in [("breached", "Breached", r.breached), ("old", "Old", r.old), ("codes", "No one-time code", r.no_totp)] {
+        if n == 0 { continue }
+        titled_over(mut v, key, "${s.t(title)} ($n)", "", 0.0, c) { mut v =>
+            let left = HEALTH_MOST
+            for h in r.logins {
+                if left == 0 { break }
+                if !(if key == "breached" { h.breaches > 0 } else if key == "old" { h.old } else { h.no_totp }) { continue }
+                left -= 1
+                health_row(s, mut v, h.id, if key == "breached" { s.words.count(h.breaches, "Seen {0} times in leaked password lists", []) } else { "" }, left + 1 < HEALTH_MOST, c)
+            }
         }
     }
 }

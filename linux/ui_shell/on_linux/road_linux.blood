@@ -1,0 +1,56 @@
+// Who this device is on the network lies in the keyring, and a keyring that is locked asks the person first: the released app asks on a thread behind its window
+// (DesktopModel.kt `start`), and so does this. The local network is there at once; the ways by a relay begin when it has been read.
+//
+// It is asked after this device's own keys, which are in the same keyring: the person is asked once, and one who said no is not asked again for this.
+namespace app.road_linux
+
+pub struct Asks { at: linux_shell.ask.Buses, own: str, all: std.sync.Shared<std.sync.Mutex<app.keys_linux.All>>, held: std.sync.Shared<std.sync.Mutex<app.net_identity.Held>>, over: std.sync.Shared<std.sync.Mutex<bool>>, later: road.Later }
+
+pub fn asks(move a: Asks) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Fs, std.os.Libc } {
+    let Asks { at, own, all, held, over, later } = move a
+    let wait = 50i64
+    let ended = false
+    loop {
+        ended = over.with_mutex({ mut o => o })
+        if ended || (all.with_mutex({ mut k => k.soft.is_some() || k.tpm.is_some() })) { break }
+        std.sys.Clock.sleep(std.time.millis(wait))
+        wait = std.num.min(wait * 2, 1000)
+    }
+    if ended { later.drop() } else {
+        let h = provide { app.identity_linux.Ring(at) } { app.net_identity.begin(app.identity_linux.store(), own) }
+        // Before the road has it: a new one that it makes is kept by what is in here.
+        held.with_mutex({ mut was => was.text = vault.text.own(h.text); was.iroh = vault.text.own(h.iroh); was.may_keep = h.may_keep; was.may_keep_iroh = h.may_keep_iroh })
+        later.tell(h.text, h.iroh)
+        h.wipe()
+    }
+    ends(move all, move held, move over)
+}
+/// Without a thread: the local network alone.
+pub fn never(move a: Asks) needs { std.sys.Net, std.sys.Poll } { let Asks { all, held, over, later, .. } = move a; later.drop(); ends(move all, move held, move over) }
+fn ends(move all: std.sync.Shared<std.sync.Mutex<app.keys_linux.All>>, move held: std.sync.Shared<std.sync.Mutex<app.net_identity.Held>>, move over: std.sync.Shared<std.sync.Mutex<bool>>) {
+    std.sync.Shared.release_mutex<app.keys_linux.All>(move all)
+    std.sync.Shared.release_mutex<app.net_identity.Held>(move held)
+    std.sync.Shared.release_mutex<bool>(move over)
+}
+
+/// app.link.Real with what the keyring had, once that is known.
+pub layer Late(way: road.Road, held: std.sync.Shared<std.sync.Mutex<app.net_identity.Held>>, store: ui_shell.keychain.Store, logged: std.sync.Shared<std.sync.Mutex<str>>): app.link.Link needs { std.sys.Net, std.sys.Clock, std.sys.Stdio, ui_shell.keychain.Items } {
+    fn name() -> str { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.name() } }
+    fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.send(sid, host, n, frame) } }
+    fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.next(sid, host, n) } }
+    fn address() -> Option<str> { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.address() } }
+    fn dial(sid: str, address: str) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.dial(sid, address) } }
+    fn over(sid: str) -> bool { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.over(sid) } }
+    fn not_found(sid: str) -> bool { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.not_found(sid) } }
+    fn way(sid: str) -> str { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.way(sid) } }
+    fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.auto(host, guest, round, hurry, dial) } }
+    fn known(addresses: [str]) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.known(addresses) } }
+    fn met() -> Option<(str, bool, u8)> { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.met() } }
+    fn done(sid: str, again: Option<u64>) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.done(sid, again) } }
+    fn soon(id: u8) -> bool { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.soon(id) } }
+    fn tried(id: u8) -> str { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.tried(id) } }
+    fn map_wanted() -> Option<str> { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.map_wanted() } }
+    fn map_read(text: str) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.map_read(text) } }
+    fn trial() -> Option<([u64; 4], [u64; 4])> { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.trial() } }
+    fn keep(all: [(str, bool)]) { held.with_mutex({ mut h => provide { app.link.Real(way, h, store, logged) } { app.link.Link.keep(all) } }) }
+}

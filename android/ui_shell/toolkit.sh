@@ -11,8 +11,8 @@ elif [ -z "${UI_REV:-}" ]; then
     if command -v blood >/dev/null 2>&1; then
         case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
             "blood 0.0.25 "*) UI_REV=82aef3a46e9b10d407622b51706171f8a35984c3 ;;
-            # From 0.0.27 on one toolkit serves every platform (vulti/ui-0.0.27); this is it with two mends (vulti/ui-android-0.0.27).
-            "blood 0.0.27 "*) UI_REV=0dc7cf9db70cd4fcb0b2f5f121eb3b1d34a002f6 ;;
+            # From 0.0.27 on one toolkit serves every platform (vulti/ui-0.0.27).
+            "blood 0.0.27 "*) UI_REV=7877893dc797fd17790989e0188a7ae305290cde ;;
         esac
     fi
 fi
@@ -36,5 +36,9 @@ stage_android_java() {
     else
         git -C "$BLOOD_SRC" archive "$UI_REV" "$android_java" | tar -xf - -C "$1"
     fi
+    # The system's text size grows the app's whole window; workspace.sh gives the library's workspace the same.
+    # `here` is ours or, for a check, our folder of them.
+    if [ -f "$here/text-size.patch" ]; then grown=$here/text-size.patch; else grown=$here/../text-size.patch; fi
+    patch -s -d "$1" -p1 < "$grown"
     test -f "$1/$clipboard"
 }

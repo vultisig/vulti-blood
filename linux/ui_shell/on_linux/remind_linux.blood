@@ -114,7 +114,7 @@ pub fn look(own: str, buses: linux_shell.ask.Buses, shown: std.sync.Shared<std.s
     if words is .Some(w) {
         // A new request may have arrived while connecting to the bus.
         if !enabled(own) || shown.with_mutex({ mut n => n.pending.is_some() }) { b.close(); return }
-        let posted = linux_shell.notice.post(mut b, had, app.host_linux.ENTRY, "Vulti", w, "Open Vulti")
+        let posted = linux_shell.notice.post(mut b, had, app.host_linux.DESKTOP, "Vulti", w, "Open Vulti")
         b.close()
         if posted.id == 0 { return }
         shown.with_mutex { mut s => s.posted = posted.clone(); s.accepted = now }
@@ -152,7 +152,7 @@ fn announce(own: str, buses: linux_shell.ask.Buses, now: i64) -> Option<(dbus.bu
     let .Some(words) = time_for(own, now) else { return .None }
     let .Some(b) = move linux_shell.ask.bus(buses, .Session) else { return .None }
     let _ = linux_shell.notice.listen(mut b)
-    let n = linux_shell.notice.post(mut b, linux_shell.notice.Posted {}, app.host_linux.ENTRY, "Vulti", words, "Open Vulti")
+    let n = linux_shell.notice.post(mut b, linux_shell.notice.Posted {}, app.host_linux.DESKTOP, "Vulti", words, "Open Vulti")
     if n.id == 0 { b.close(); return .None }
     fired(own, now)
     .Some((move b, move n))

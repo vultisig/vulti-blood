@@ -24,9 +24,9 @@ const send = async (msg) => {
 // large and in its colour, the other small beside it. A press on the
 // other brings it to the front, while Vulti is locked. The popup wears
 // the colour of the one in front. The colours' values are in popup.html;
-// a name this build does not know is drawn as gold.
-const VAULT_COLOURS = ["gold", "teal", "blue", "violet", "magenta", "red", "green", "grey"];
-const vaultColour = (name) => (VAULT_COLOURS.includes(name) ? name : "gold");
+// a name this build does not know is drawn as red.
+const VAULT_COLOURS = ["red", "teal", "blue", "violet", "magenta", "gold", "green", "grey"];
+const vaultColour = (name) => (VAULT_COLOURS.includes(name) ? name : "red");
 // The mark of the vault the popup shows: what it asks about a row goes with the row's own, else with this.
 let shownMark = "";
 const markOf = (row) => (typeof row?.mark === "string" && row.mark ? row.mark : shownMark) || undefined;
@@ -238,28 +238,40 @@ function codeButtons() {
 // 6.30): Ask owner for code asks the owner's devices; the popup waits for the
 // answer, and the worker fills the code into the page once it comes.
 let asking = false;
-let askTimer = null;
 // The ask is this device's own (a code that needs two devices), not a member's of the owner.
 let askOwn = false;
+// So many polls after one another had no answer of the app.
+let askMissed = 0;
 
 function askStatus(text, error = false) { show($("account-status"), text, error); }
 
-async function pollAsk() {
-  clearTimeout(askTimer);
-  const reply = await send({ type: "code-ask-status" });
+// `next`: told once somebody has answered; else how it stands now.
+let askTurn = 0;
+async function pollAsk(next = false) {
+  const mine = ++askTurn;
+  const reply = await send({ type: "code-ask-status", next });
+  if (mine !== askTurn) return;
   if (!reply.ok) { asking = false; askStatus(say(reply.error), true); codeButtons(); return; }
   if (reply.own) askOwn = true;
   if (reply.state === "asking") {
     asking = true;
-    askStatus(askOwn ? tr("Asked. Press Share in Vulti on your other device.") : tr("Asking the owner's devices…"));
+    askMissed = reply.away ? askMissed + 1 : 0;
+    // The app is busy, or gone: after some seconds that is said, and it is asked on.
+    if (askMissed > 4) askStatus(say(reply.away), true);
+    else askStatus(askOwn ? tr("Asked. Press Share in Vulti on your other device.") : tr("Asking the owner's devices…"));
     codeButtons();
-    askTimer = setTimeout(pollAsk, 1000);
+    pollAsk(true);
     return;
   }
   asking = false;
   if (reply.state === "given") {
-    showCode({ code: reply.code, remaining: reply.remaining, next: reply.next, asked: true });
+    showCode({ code: reply.code, remaining: reply.remaining, next: reply.next, period: reply.period, asked: true });
     askStatus(reply.filledCode ? tr("Filled 2FA code") : "");
+    // All of it is here now.
+    if (askOwn && held && held.username === (reply.username || "")) {
+      held = { ...held, totp: { code: reply.code, remaining: reply.remaining, next: reply.next, period: reply.period }, at: Date.now() };
+      fillOrGet(false);
+    }
   } else if (reply.state === "declined") {
     askStatus(askOwn ? tr("Declined on your other device.") : tr("Declined."), true);
   } else if (reply.state === "ended") {
@@ -279,25 +291,31 @@ async function askOwner() {
   asking = true;
   askStatus(tr("Asking the owner's devices…"));
   codeButtons();
-  askTimer = setTimeout(pollAsk, 1000);
+  pollAsk(true);
 }
 
 // Vulti unlocked while the popup was open (the apps tell, docs/SPEC.md
 // 8): a code that waited on the other device is this device's to give
 // now, so the popup gets it (the app's user check, as for any Get), shows
 // it and puts it in the page's code box.
-let lockTimer = null;
-function watchLock(was) {
-  clearInterval(lockTimer);
-  if (typeof was !== "boolean") return;
-  lockTimer = setInterval(async () => {
-    const reply = await send({ type: "locked?" }).catch(() => null);
+let lockWatch = 0;
+async function watchLock(was) {
+  const mine = ++lockWatch;
+  while (typeof was === "boolean") {
+    const from = Date.now();
+    const reply = await send({ type: "locked?", locked: was, front: shownMark }).catch(() => null);
+    if (mine !== lockWatch) return;
     // Another vault came to the front in the app: everything here was the other one's.
     if (shownMark && typeof reply?.front === "string" && reply.front !== shownMark) return startAgain();
-    if (typeof reply?.locked !== "boolean" || reply.locked === was) return;
+    if (typeof reply?.locked !== "boolean" || reply.locked === was) {
+      // No answer, or none that says anything: not at once again.
+      if (Date.now() - from < 1000) await new Promise((r) => setTimeout(r, 1500));
+      if (mine !== lockWatch) return;
+      continue;
+    }
     was = reply.locked;
     if (!was) unlocked();
-  }, 1500);
+  }
 }
 async function unlocked() {
   const login = current;
@@ -306,7 +324,7 @@ async function unlocked() {
   // Another login meanwhile, or the other device's code came first.
   if (current !== login || $("code").hidden || !$("code").classList.contains("elsewhere")) return;
   if (!reply?.ok || !reply.totp || !(reply.totp.remaining > 0)) return;
-  clearTimeout(askTimer);
+  askTurn++;
   asking = false;
   showCode(reply.totp);
   askStatus(reply.filledCode ? tr("Filled 2FA code") : "");
@@ -367,7 +385,7 @@ function showCode(totp) {
       const over = Math.floor((Date.now() - end) / 1000);
       if (typeof totp.next === "string" && totp.next && over < span - 3) return showCode({ code: totp.next, remaining: span - over, period: span, asked: totp.asked });
       $("code-copy").disabled = true;
-      if (totp.asked) { $("code").classList.add("expired"); codeButtons(); return; }
+      if (totp.asked) { $("code").classList.add("expired"); if (askOwn) fillOrGet(true); codeButtons(); return; }
       renewCode();
     }
   };
@@ -435,6 +453,13 @@ $("account-fill").addEventListener("click", async () => {
   if (reply.filledCode) hideCode();
 });
 
+// The button under a login: Fill puts in the page again what is here, Get asks the app anew. `missing`: its code is not here.
+function fillOrGet(missing) {
+  const fill = !!held && !missing;
+  $("account-fill").hidden = !fill;
+  $("account-get").hidden = fill;
+}
+
 function showAccount(reply) {
   $("account-busy").hidden = true;
   if (!reply.ok) {
@@ -465,8 +490,8 @@ function showAccount(reply) {
   // The login is here now: the button under it fills the page again (the
   // next step of a sign-in), with no new Get.
   held = typeof reply.password === "string" && reply.password ? { username: reply.username || "", password: reply.password, totp: reply.totp || null, at: Date.now() } : null;
-  $("account-fill").hidden = !held;
-  $("account-get").hidden = !!held;
+  // Fill alone has no code to give while that waits on the other device: then the button is a new Get, which asks for it again.
+  fillOrGet(!!reply.codeElsewhere && !reply.totp);
   if (reply.totp) showCode(reply.totp);
   else if (reply.codeElsewhere) showCodeElsewhere();
   // Asked of the other devices: the popup follows the ask while it is open.
@@ -474,8 +499,7 @@ function showAccount(reply) {
     askOwn = true;
     asking = true;
     askStatus(tr("Asked. Press Share in Vulti on your other device."));
-    clearTimeout(askTimer);
-    askTimer = setTimeout(pollAsk, 1000);
+    pollAsk(true);
   }
   if (current) {
     if (reply.mark) current.mark = reply.mark;
@@ -820,6 +844,8 @@ $("account-back").addEventListener("click", () => { hideCode(); page(fromList ? 
 // This login again: a new approval, a fresh code, filled again. Get 2FA
 // code does the same from its own button, for a code page.
 async function getAgain(button) {
+  // One ask at a time: the other device has it, and shows it until it is answered.
+  if (asking && askOwn) return askStatus(tr("Asked. Press Share in Vulti on your other device."));
   hideCode();
   show($("account-status"), "");
   busy(true, button);

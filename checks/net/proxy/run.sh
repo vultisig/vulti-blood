@@ -10,7 +10,7 @@ for s in 1 2; do "$out/go" $s "$n" >"$out/$s.txt"; done
 "$here/../tailcat/stage.sh" "$out/ws"
 cp "$here/inside.blood" "$out/ws/blood/net/libtailcat/"
 rm -rf "$out/ws/checks"; mkdir -p "$out/ws/checks/net/proxy"; cp "$here/main.blood" "$here/package.blood" "$out/ws/checks/net/proxy/"
-echo 'Workspace { members: ["blood/xchacha", "blood/mlkem", "blood/net/*", "checks/net/proxy"] }' >"$out/ws/workspace.blood"
+sed -i.was 's#"blood/net/\*"#"blood/net/*", "checks/net/proxy"#' "$out/ws/workspace.blood"; rm "$out/ws/workspace.blood.was"
 r=0
 for b in ${VN_BACK_ENDS:-libllvm clang}; do
     (cd "$out/ws" && BLOOD_RELEASE_CC=$b blood --db "$out/db-$b" build proxyrules.main.main --release -o "$out/$b")

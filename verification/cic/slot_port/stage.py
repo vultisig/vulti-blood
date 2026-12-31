@@ -54,12 +54,11 @@ def expression(file,start,end,replace):
     return x
 
 sequence('Storage','private let io = NSLock()', 'func save(_ v: StoredVault)', 'try io.withLock {','let newer = newerInSlot(than: v)', 'if let newer {','v.share = newer.share','v.roster = newer.roster','"log": Wire.b64(try v.log.toBytes())','try sealed.write(to: url(v.slot), options: .atomic)','levelLocked()', 'private func newerInSlot(', 'guard let blob = try? Data(contentsOf: url(v.slot))', 'let share = try? KeyShare.fromBytes(', 'share.epoch() > v.share.epoch(), share.vaultPublicKey() == v.vaultPublicKey,','let roster = try? Wire.parseIdMap(', 'else { return nil }','return (share, roster, j)')
-sequence('stored','fn newer_in_slot(', 'app.device.Disk.checked_read(file_of(s.slot)?) else { fail unwritten() }','let .Some(blob) = move found else { return .None }','if std.bytes.eq(d.mark, mark_of(blob)) { return .None }','let there = load_from(s.slot, blob, s.name, false)?','let later =','if later { return .Some(move there) }','fn Stored.saved_with(', 'let done: Result<(), app.call.Fault> = .Err(unwritten())', 'app.device.Disk.alone(WRITING) { done = try { all.push(s.sealed()?); write_held(all)? } }', 'if done is .Err(e) { fail e.clone() }','fn Stored.sealed(', 'if move newer_in_slot(s)? is .Some(n)','let bytes = at.sealed_in(s, s.slot, log)?', 'let bytes = s.sealed_in(s, s.slot, log)?','fn Stored.sealed_in(', 'vb_mac_key_share_to_bytes(keys.share,','let vault = blob_of_vault(s.vault)?','for i in 0..keys.roster.len()')
+sequence('stored','fn newer_in_slot(', 'app.device.Disk.checked_read(file_of(s.slot)?) else { fail unwritten() }','let .Some(blob) = move found else { return .None }','if std.bytes.eq(d.mark, mark_of(blob)) { return .None }','let there = try { load_from(s.slot, blob, s.name, false)? } catch { e => if s.anew && is_damaged(s.slot, blob) { return .None } else { fail e } }','let same = blob_of_vault(there.vault)? == blob_of_vault(s.vault)?','if same && there.epoch()? > s.epoch()? { return .Some(move there) }','if !same && !s.decoy { fail app.call.Fault { tag: app.call.OTHER, why: TAKEN } }','fn Stored.saved_with(', 'let done: Result<(), app.call.Fault> = .Err(unwritten())', 'app.device.Disk.alone(WRITING) { done = try { all.push(s.sealed()?); write_held(all)? } }', 'if done is .Err(e) { fail e.clone() }','fn Stored.sealed(', 'if move newer_in_slot(s)? is .Some(n)','let bytes = at.sealed_in(s, s.slot, log)?', 'let bytes = s.sealed_in(s, s.slot, log)?','fn Stored.sealed_in(', 'vb_mac_key_share_to_bytes(keys.share,','let vault = blob_of_vault(s.vault)?','for i in 0..keys.roster.len()')
 swift=expression('Storage','let share = try? KeyShare.fromBytes(bytes: try j.bytes("share")),\n              ', ',\n              let roster =',[
     ('v.share.epoch()', 'proposed'),('share.epoch()', 'disk'),(', share.vaultPublicKey() == v.vaultPublicKey',' && same != 0')])
-blood=expression('stored','let later = there.epoch()? > ', '\n',[
-    ('s.epoch()?','proposed'),('blob_of_vault(there.vault)? == blob_of_vault(s.vault)?','same != 0')])
-blood='disk > '+blood
+blood=expression('stored','if same && there.epoch()? > ', ' { return .Some(move there) }',[('s.epoch()?','proposed')])
+blood='same != 0 && disk > '+blood
 if group=='history':
     for prefix,cond in [('swift_',swift),('blood_',blood)]:
         emit(prefix+'prefer','disk proposed same',f'if {cond} {{ return 1 }}\n    0',
@@ -79,7 +78,7 @@ if group=='history':
     shutil.copyfile(here/'history.proof',pkg/'proofs/history.proof')
     names.append('same_epoch.history')
 elif group=='faults':
-    sequence('device','pub fn with_slots(', 'if root.is_empty() { return }', 'if (try std.sys.Fs.make_dir_all(root)) is .Err(_) { return }','"$root/slots.lock"', 'else { return }', 'let held = (try std.sys.Fs.lock(fd, .Exclusive)) is .Ok(_)', 'if held { f() }','std.sys.Fs.close_quiet(move fd)', 'fn checked_read(', 'if kind is std.sys.IoKind.NotFound { .Some(.None) } else { .None }','if name == "slots" { with_slots(root, f); return }')
+    sequence('device','pub fn with_slots(', 'if root.is_empty() || !stands(root) { return }', 'if (try std.sys.Fs.make_dir_all(root)) is .Err(_) { return }','"$root/slots.lock"', 'else { return }', 'let held = (try std.sys.Fs.lock(fd, .Exclusive)) is .Ok(_)', 'if held { f() }','std.sys.Fs.close_quiet(move fd)', 'fn checked_read(', 'if kind is std.sys.IoKind.NotFound && stands(root) { .Some(.None) } else { .None }','if name == "slots" { with_slots(root, f); return }')
     sequence('places','if name == "slots" { app.device.with_slots(own, f); return }')
     sequence('patient','let held = ask(d, l, .Alone { name: name.clone() }) is .Held','if may_run(name == "slots", held) { f() }', 'if held { let _ = d.calls.try_send((0, .Free)) }')
     sequence('stored','const WRITING: str = "slots"')
@@ -92,6 +91,7 @@ elif group=='faults':
 priv struct WorkerSpec {}
 ''')
     names.append('may_run.verified')
+    # prepared: the root is named, stands (cf290c91) and can be made.
     # Swift's withLock has no failed callback result. Compare callback admission
     # after it has acquired io to Blood's fallible file-lock prerequisites.
     pair('callback','prepared opened held',
@@ -102,18 +102,32 @@ priv struct WorkerSpec {}
     1''','ret == 1',
         'if prepared == 0 { ret == 0 } else if opened == 0 { ret == 0 } else if held == 0 { ret == 0 } else { ret == 1 }',
         'if prepared == 0 { !ret } else if opened == 0 { !ret } else if held == 0 { !ret } else { ret }')
-    # Absent, valid, failure. Candidate source is local(1), disk(2), or aborted(0).
-    pair('candidate','read later',
+    # read: absent(0), loaded(1), damaged: its seal does not open it(2), any other failure(3 and more:
+    # the disk gave no answer, or the seal opens it and it does not load). anew: the saver is a decoy
+    # just made in the place of one that is not there or is damaged (b3ae493f), and nothing else is.
+    # Candidate source is local(1), disk(2), or aborted(0). Blood takes local over a failed read only
+    # for a damaged slot and a decoy made anew; Swift for every failed read.
+    # taken: the slot loads, holds another vault, and the saver is no decoy. Since 78cea190 Blood
+    # refuses then; Swift takes local. The later share of the same vault is asked first, as in the source.
+    # After the two failures, `read != 1` is an absent slot.
+    sequence('stored','fn is_damaged(', 'if blob.len() < 40 { return true }', 'catch { e => e.tag == app.call.OTHER && e.why == "decryption failed" }', 'fn decoy_of(', 'd.anew = true')
+    if files['stored'].count('anew = true') != 1: raise ValueError('anew is set in one place')
+    pair('candidate','read later anew taken',
         '''if read != 1 { return 1 }
     if later != 0 { return 2 }
     1''',
-        '''if read > 1 { return 0 }
-    if read == 0 { return 1 }
-    if later == 0 { return 1 }
-    2''',
+        '''if read > 2 { return 0 }
+    if read == 2 {
+        if anew != 0 { return 1 }
+        return 0
+    }
+    if read != 1 { return 1 }
+    if later != 0 { return 2 }
+    if taken != 0 { return 0 }
+    1''',
         'if read == 1 && later != 0 { ret == 2 } else { ret == 1 }',
-        'if read > 1 { ret == 0 } else if read == 1 && later != 0 { ret == 2 } else { ret == 1 }',
-        'if read > 1 { !ret } else { ret }')
+        'if read > 2 { ret == 0 } else if read == 2 { if anew != 0 { ret == 1 } else { ret == 0 } } else if read != 1 { ret == 1 } else if later != 0 { ret == 2 } else if taken != 0 { ret == 0 } else { ret == 1 }',
+        'if read > 2 { !ret } else if read == 2 { if anew == 0 { !ret } else { ret } } else if read != 1 { ret } else if later != 0 { ret } else if taken != 0 { !ret } else { ret }')
     pair('identity','newer public_equal bytes_equal',
         '''if newer != 0 && public_equal != 0 { return 1 }
     0''',
@@ -145,7 +159,7 @@ priv struct WorkerSpec {}
         'if current > sealed_epoch { !ret } else { ret }')
 elif group=='authority':
     sequence('Storage','func reshared(', 'guard !v.isDecoy else { return }', 'let waiting = pending.subtracting([v.deviceId])', 'waiting.isEmpty || share.epoch() <= v.share.epoch() ? nil : PrevShare.Kept(', 'real.prev.kept = kept', 'try save(real)', 'if let slot = v.decoySlot, var decoy = try? load(slot, name: v.name)', 'decoy.prev.kept = kept', 'try save(decoy)')
-    sequence('keychange','fn Stored.new_keys(', 'if s.decoy { app.call.end(share); return }','if id != s.device { waiting.push(id) }','if share_epoch(share)? <= s.epoch()? { waiting = [] }','let held = if s.decoy_slot != 0 { load(s.decoy_slot, s.name)? }', 's.change(share, roster, before, waiting)', 'try s.save()','d.change(copy_share(share)?, roster, before, waiting)','d.save()?','fn Stored.change(', 's.put_prev(before, waiting)')
+    sequence('keychange','fn Stored.new_keys(', 'if s.decoy { app.call.end(share); return }','if id != s.device { waiting.push(id) }','if share_epoch(share)? <= s.epoch()? { waiting = [] }','let held = held_decoy(s)?', 's.change(share, roster, before, waiting)', 'try s.save()','d.change(copy_share(share)?, roster, before, waiting)','d.save()?','fn Stored.change(', 's.put_prev(before, waiting)')
     sequence('keychange','fn Stored.put_prev(', 'if pending.is_empty() { s.put_other("prev", .None); return }')
     pair('keep_previous','decoy waiting before after',
         '''if decoy != 0 { return 0 }
@@ -156,15 +170,19 @@ elif group=='authority':
     if waiting == 0 { return 0 }
     1''',
         'if decoy == 0 && waiting != 0 && after > before { ret == 1 } else { ret == 0 }')
+    # companion_fault: the companion's load did not throw(0), it is damaged: its seal does not open it(1),
+    # it threw otherwise(2 and more). Since b3ae493f a damaged companion is as none on the Blood side.
+    # Since 78cea190 a companion's file that cannot be read is a throw there, no longer a missing file.
+    sequence('stored','fn sure_read(', 'app.device.Disk.checked_read(name) else { fail unread() }', 'fn slot_file(', 'sure_read(file_of(slot)?)?', 'fn held_decoy(', 'if real.decoy || real.decoy_slot == 0 { return .None }', 'let .Some(blob) = slot_file(real.decoy_slot)? else { return .None }', 'try { .Some(load_from(real.decoy_slot, blob, real.name, true)?) } catch { e => if is_damaged(real.decoy_slot, blob) { .None } else { fail e } }')
     pair('rotate_attempt','decoy companion_fault',
         '''if decoy != 0 { return 0 }
     1''',
         '''if decoy != 0 { return 0 }
-    if companion_fault != 0 { return 0 }
+    if companion_fault > 1 { return 0 }
     1''',
         'if decoy == 0 { ret == 1 } else { ret == 0 }',
-        'if decoy != 0 || companion_fault != 0 { ret == 0 } else { ret == 1 }',
-        'if decoy == 0 && companion_fault != 0 { !ret } else { ret }')
+        'if decoy != 0 || companion_fault > 1 { ret == 0 } else { ret == 1 }',
+        'if decoy == 0 && companion_fault > 1 { !ret } else { ret }')
     sequence('Storage','func confirm(_ ids:', 'guard var k = _kept else { return false }', 'guard let ids else { _kept = nil; return true }', 'guard !k.pending.isDisjoint(with: ids) else { return false }', 'k.pending.subtract(ids)', '_kept = k.pending.isEmpty ? nil : k')
     sequence('keychange','fn Stored.confirm(', 'let .Some(p) = s.prev() else { return false }','p.pending.retain { x => !all.contains(x) }','else { p.pending = [] }','if p.pending.len() == n { return false }', 's.put_prev(p.bytes, p.pending)')
     pair('confirmed','pending all overlap',
@@ -194,7 +212,7 @@ elif group=='authority':
         'if authorized != 0 && destination != 0 && old == 0 { !ret } else { ret }')
 elif group=='fields':
     sequence('Storage','func save(_ v: StoredVault)', 'if let b = v.backup.json() { j["backup"] = b }','if let newer {', 'for k in ["names", "addrs", "tcs", "tcs_at", "key_unchecked", "spare_unchecked", "prev"] { j[k] = newer.slot[k] }', 'if !v.isDecoy, let e = v.keyCheck.epoch, e == v.share.epoch()', 'if !v.isDecoy, let e = v.spareCheck.epoch, e == v.share.epoch()', 'k.share.epoch() < v.share.epoch()')
-    sequence('stored','fn load_from(', 's.key_unchecked = number_at(d, "key_unchecked")','s.spare_unchecked = number_at(d, "spare_unchecked")','for k in ["addrs", "tcs", "tcs_at", "backup", "prev"] {','s.others.push((k.clone()', 'fn Stored.sealed_in(', 'if !s.decoy {','if keys.key_unchecked is .Some(e) && e == epoch', 'if keys.spare_unchecked is .Some(e) && e == epoch', 'for o in keys.others { field(mut b, o.0); b.push_str(o.1) }')
+    sequence('stored','fn load_from(', 's.key_unchecked = number_at(d, "key_unchecked")','s.spare_unchecked = number_at(d, "spare_unchecked")','for k in ["addrs", "tcs", "tcs_at", "backup", "alone", "prev", "held_from"] {','s.others.push((k.clone()', 'fn Stored.sealed_in(', 'if !s.decoy {','if keys.key_unchecked is .Some(e) && e == epoch', 'if keys.spare_unchecked is .Some(e) && e == epoch', 'for o in keys.others { field(mut b, o.0); b.push_str(o.1) }')
     # Marker provenance, even if both values happen to coincide.
     pair('backup_marker','newer',
         '0',

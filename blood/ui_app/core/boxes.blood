@@ -17,9 +17,10 @@ struct File { boxes: Vec<Box> = [], own: Option<(u64, str)> = .None }
 fn size() -> u64 { try { std.bytes.load_u64_le(app.call.answer(8, |mut out| mac.activity.vb_mac_activity_box_size(mut out))?.view_of(), 0) } catch { app.call.Fault { .. } => 0 } }
 fn is_box(b: [u8]) -> bool { !b.is_empty() && b.len() == size() }
 
-fn read() -> File needs { app.device.Disk } {
+/// None: it cannot be read, and is not to be written over.
+fn read() -> Option<File> needs { app.device.Disk } { if app.device.Disk.checked_read(FILE)? is .Some(b) { .Some(file_in(b)) } else { .Some(File {}) } }
+fn file_in(b: [u8]) -> File {
     let f = File {}
-    let .Some(b) = app.device.Disk.read(FILE) else { return f }
     let m = try { app.link.read(b)? } catch { app.call.Fault { .. } => return f }
     if app.beside.number(m, "v") != 1 { return f }
     for x in fields_of(m, "boxes") {
@@ -48,16 +49,18 @@ fn File.write(f: File) -> bool needs { app.device.Disk } {
     m.set_num("v", 1)
     m.set("boxes", boxes.whole())
     if f.own is .Some(o) { m.set("own", std.bytes.of_str("{\"seq\":${o.0},\"hash\":\"${o.1}\"}")) }
-    app.device.Disk.write(FILE, m.whole())
+    let done = app.device.Disk.write(FILE, m.whole())
+    app.places.even()
+    done
 }
 
 /// Those of the other devices.
-pub fn others() -> Vec<Box> needs { app.device.Disk } { if app.stored.has_main() { read().boxes } else { [] } }
+pub fn others() -> Vec<Box> needs { app.device.Disk } { if app.stored.has_main() { if read() is .Some(f) { return f.boxes.clone() } }; [] }
 
 /// All that this device can pass on while it is locked, its own among them (`heldBoxes`): numbered anew when it changed.
 pub fn held(me: u8, now: u64) -> Vec<Box> needs { app.device.Disk } {
     if !app.stored.has_main() { return [] }
-    let f = read()
+    let f = read() ?? { return [] }
     let out = f.boxes.clone()
     out.retain { x => x.id != me }
     let mine = app.device.Disk.read(app.lockbox.BOX) ?? []
@@ -87,7 +90,7 @@ pub fn keep(x: Box, me: u8, roster: [(u8, Vec<u8>)]) -> bool needs { app.device.
     let there = false
     for r in roster { if r.0 == x.id { there = true } }
     if !there { return false }
-    let f = read()
+    let f = read() ?? { return false }
     for had in f.boxes { if had.id == x.id && had.seq >= x.seq { return false } }
     f.boxes.retain { b => b.id != x.id }
     f.boxes.push(x.clone())

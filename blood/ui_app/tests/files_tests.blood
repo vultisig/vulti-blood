@@ -30,7 +30,7 @@ layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host
             .Photo { image, .. } => { let b = move image; b.zeroize(); 8 }
             // A picture's pixels, as many as "picture/pixels" says; and what was asked of Photos.
             .Pixels { image, side } => pixels_asked(files, "pixels", move image, side)
-            .Page { pdf, side } => pixels_asked(files, "page", move pdf, side)
+            .Page { pdf, side, .. } => pixels_asked(files, "page", move pdf, side)
             // Pixels as a JPEG: five bytes, of which the third tells one from another.
             .Jpeg { pixels } => { let p = move pixels; let n = p.width; p.wipe(); (1 << 50) + n }
             .Photos { most, camera } => {
@@ -124,6 +124,8 @@ test "files: added from the panel into the folder that is open, sealed in the st
     defer b.end()
     provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
+        // The steps and the words are a Mac's.
+        w.s.words.os = .Mac
         assert w.press("Files") == ""
         w.send(.Items { msg: .Folder { path: "Taxes" } })
         // The panel closed: nothing opens.
@@ -168,10 +170,27 @@ test "files: added from the panel into the folder that is open, sealed in the st
         for os in [app.os.Os.Linux, .Windows] {
             w.s.words.os = os
             let desktop = seen(mut w)
-            assert desktop.contains("Preview of A letter") && !desktop.contains("AXButton Preview") && !desktop.contains("second line")
+            assert has(desktop, "AXButton Preview of A letter") && !desktop.contains("second line")
             assert has(desktop, "AXButton Export") && !desktop.contains("AXButton Open") && !desktop.contains("No preview")
+            // In the app and from memory: no copy for another program. Whole, and told to a reader; gone from memory with its page.
             w.send(.Items { msg: .OpenFile })
-            assert !w.s.items.busy && !w.s.items.looking && looks() == 0
+            assert !w.s.items.busy && !w.s.items.looking && looks() == 0 && w.s.items.preview.blob == f.blob
+            w.settle()
+            let whole = seen(mut w)
+            let .Some(shown) = w.s.items.preview.text else { assert false; return }
+            assert shown.1.with_bytes(|b| std.text.from_utf8_lossy(b).contains("second line of the made-up letter")) == .Some(true)
+            assert has(whole, "AXButton Copy")
+            assert has(whole, "AXButton Done")
+            // Copy takes all of it from the file, not the part that is shown.
+            w.send(.Items { msg: .CopyText })
+            w.settle()
+            assert w.s.plain.contains("second line of the made-up letter")
+            w.send(.Cancel)
+            assert w.s.sheet == .None && w.s.items.preview.text.is_none() && !shown.1.is_live()
+            // What comes for a page that is gone is not kept.
+            let had = w.s.todo.len()
+            app.items.land(mut w.s, .WholeText { blob: f.blob.clone(), text: "late" })?
+            assert w.s.todo.len() == had
         }
         w.s.words.os = original
         // A press on it opens Quick Look, as Open does.
@@ -192,6 +211,8 @@ test "files: one byte over 16 MB is refused and says so, 16 MB is taken; one tha
     defer b.end()
     provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
+        // The steps and the words are a Mac's.
+        w.s.words.os = .Mac
         assert w.press("Files") == ""
         let big: Vec<u8> = Vec.filled(MOST + 1, 7)
         lay("big.bin", big)
@@ -220,6 +241,8 @@ test "files: Export writes what was added, byte for byte, under a safe name; clo
     defer b.end()
     provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
+        // The steps and the words are a Mac's.
+        w.s.words.os = .Mac
         let body: Vec<u8> = []
         for i in 0..70000 { body.push((i * 7 % 251).to_u8()) }
         lay("odd name.bin", body)
@@ -262,6 +285,8 @@ test "files: one that is not on this device says so, offers nothing, and does on
     defer b.end()
     provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
+        // The steps and the words are a Mac's.
+        w.s.words.os = .Mac
         w.send(.Open { id: "0b0b0b02" })
         w.settle()
         let t = seen(mut w)
@@ -339,6 +364,7 @@ layer Only(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move yes: s
     }
     fn remove(name: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { let _ = f.take(name) }) }
     fn names(folder: str) -> Vec<str> { ["x"] }
+    fn checked_names(folder: str) -> Option<Vec<str>> { .Some(["x"]) }
 }
 
 test "Change password on site opens that site's address, and says so when nothing opens" {
@@ -375,6 +401,8 @@ test "Quick Look: no decrypted copy is left after it, after Lock during it, nor 
     defer b.end()
     provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
+        // The steps and the words are a Mac's.
+        w.s.words.os = .Mac
         // What an earlier run left goes with the first turn.
         assert app.device.Disk.write("looks/old.txt", [1])
         w.s.items.look_left = true
@@ -396,6 +424,8 @@ test "Quick Look: closed, it may be opened again; Lock closes it, and the copy g
     defer b.end()
     provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
+        // The steps and the words are a Mac's.
+        w.s.words.os = .Mac
         with_one(mut w)
         assert w.press("Open") == ""
         w.settle()
@@ -415,6 +445,8 @@ test "Quick Look: Back closes it and takes the copy, and the page opens it again
     defer b.end()
     provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
+        // The steps and the words are a Mac's.
+        w.s.words.os = .Mac
         with_one(mut w)
         assert w.press("Open") == ""
         w.settle()
@@ -437,6 +469,8 @@ test "Quick Look: the app's end takes the copy too; the page left before it open
     defer b.end()
     provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
+        // The steps and the words are a Mac's.
+        w.s.words.os = .Mac
         with_one(mut w)
         w.send(.Items { msg: .OpenFile })
         w.send(.Up)
@@ -460,6 +494,8 @@ test "Quick Look: what cannot be shown or written says so; a copy that will not 
     defer b.end()
     provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
+        // The steps and the words are a Mac's.
+        w.s.words.os = .Mac
         with_one(mut w)
         assert app.device.Disk.write("panel/broken", [1]) && w.press("Open") == ""
         w.settle()
@@ -562,6 +598,8 @@ test "files: the page and the form at every size: nothing over the edge, the pre
     provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         for (ww, hh) in app.walk.SIZES {
             let w = app.items_tests.opened()?
+            // The steps and the words are a Mac's.
+            w.s.words.os = .Mac
             w.resize(ww, hh)
             let long = std.text.repeat("a long line of words ", 30)
             lay("${std.text.repeat("name ", 20)}.txt", std.bytes.of_str("$long\n$long\n$long"))
@@ -576,7 +614,7 @@ test "files: the page and the form at every size: nothing over the edge, the pre
             let _ = seen(mut w)
             assert w.outside().is_empty()
             let (head, peek) = (app.items_tests.frame(w, ["over", w.s.page_key(), "head"]), app.items_tests.frame(w, ["over", w.s.page_key(), "head", "rows", "peek"]))
-            assert peek.w > 100.0 && peek.x >= head.x && peek.x + peek.w <= head.x + head.w + 0.1 && peek.h == 13.0 * 13.0 + 24.0 + 20.0
+            assert peek.w > 100.0 && peek.x >= head.x && peek.x + peek.w <= head.x + head.w + 0.1 && peek.h == 13.0 * 13.0 + 24.0 + 6.0 + app.look.line_of(app.look.SMALL)
             w.s.close()
         }
     }

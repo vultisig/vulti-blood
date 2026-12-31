@@ -1,0 +1,43 @@
+harness-emergency on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-emergency/build-blood.sh   # its sync-copies.sh --check passed
+  (cd harness-emergency && cargo test --release --locked -- --nocapture)   # reference: vultisig/vulti at 3f6bfc16 (the report used --profile diff: release without LTO)
+  (cd blood/emergency && blood test && blood test --release)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  8ae0c235013e01ea 2556774 target/m-emergency/blood/libvem_emergency.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/hidden.rs: test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/pins.rs: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/texts.rs: test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (3 more binaries with 0 tests: ok)
+counts printed:
+  opens: cases=60000 compared=240000 mismatches=0 seed=0x56454d2d454d4700 first=0
+  pairs: cases=30000 compared=60000 mismatches=0 seed=0x56454d2d454d4700 first=0
+  small: cases=100000 compared=1618052 mismatches=0 seed=0x56454d2d454d4700 first=0
+  every character: cases=1114112 compared=4588064 mismatches=0 seed=0x56454d2d454d4700 first=0
+  not sealed: cases=60000 compared=720000 mismatches=0 seed=0x56454d2d454d4700 first=0
+  parsed: cases=300000 compared=600000 mismatches=0 seed=0x56454d2d454d4700 first=0
+  opened: cases=40000 compared=160000 mismatches=0 seed=0x56454d2d454d4700 first=0
+  sealed: cases=400 compared=1013 mismatches=0 seed=0x56454d2d454d4700 first=0
+
+Blood tests (blood/emergency):
+  blood test:           ok listed=0 picked=6 executed=6 passed=6 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=6 executed=6 passed=6 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sum: seed 0x56454d2d454d4700, hidden 3 + texts 5 + pins 1 = 9 of 9 tests; 240,000 + 60,000 + 1,618,052 + 4,588,064
+  + 720,000 + 160,000 + 600,000 + 1,013 = 7,987,129 comparisons, 0 mismatches. (The "seconds=" each line prints is
+  a timing and is left out.)
+0.0.22 (reports/crypto/emergency.md; harness-emergency/results/differential-full.txt): first seed, the same eight
+  per-test figures (7,987,129), 0 mismatches; 15,974,157 over two seeds; Blood tests 6.
+  Here: same. Not run here: the report's second seed 0x2026122500000002.
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/emergency/ (not in the repository)

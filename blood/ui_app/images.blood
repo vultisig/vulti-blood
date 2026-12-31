@@ -40,7 +40,7 @@ fn heard_image(mut s: App, move w: Seeking, move a: ui_shell.jobs.Answer) needs 
     match move a {
         .Bytes { bytes } => {
             let b = move bytes
-            if w is .Png { name } { s.ask(.Run, .Save { name: name.clone(), bytes: move b }, .Sharing { wanted: .KeySaved }); return }
+            if w is .Png { name } { s.key_made(name, move b); return }
             let t = vault.text.of_bytes(b) ?? ""
             defer std.text.zeroize(mut t)
             b.zeroize()
@@ -63,6 +63,14 @@ fn heard_image(mut s: App, move w: Seeking, move a: ui_shell.jobs.Answer) needs 
         }
         x => { app.host.wipe(move x); if w is .Photo { return }; if w is .Png { name } { png_ourselves(mut s, name) } else { by_ourselves(mut s, w is .Own)? } }
     }
+}
+
+/// The name of the picture in the phone's gallery: that of any picture.
+pub const IN_GALLERY: str = "picture.png"
+/// The key's picture is a file's bytes now: to where it was asked for.
+pub fn App.key_made(mut s: App, name: str, move bytes: Vec<u8>) {
+    if name == IN_GALLERY { s.ask(.Run, .ToPhotos { name: name.clone(), bytes: move bytes }, .Sharing { wanted: .KeyInPhotos }) }
+    else { s.ask(.Run, .Save { name: name.clone(), bytes: move bytes }, .Sharing { wanted: .KeySaved }) }
 }
 
 fn png_ourselves(mut s: App, name: str) { if s.picture is .Some(p) { let _ = s.start(.Run, .Png { picture: p.clone(), name: name.clone() }) } }
