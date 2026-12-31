@@ -146,7 +146,7 @@ fn never(hub: iroh_stream.Hub, node: iroh_node.Node, move key: std.crypto.Secret
 /// The endpoint for those who dial us. Apart from `run`, because an array given to a call leaves a copy in the caller's frame, and that of
 /// `run` lasts as long as the node.
 @cold
-fn listening(key: std.crypto.Secret<[u8; 32]>) -> Option<bquic.Endpoint> needs { std.sys.Random } {
+fn listening(key: std.crypto.Secret<[u8; 32]>, paths: u32) -> Option<bquic.Endpoint> needs { std.sys.Random } {
     try {
         let seed = random32()?
         defer std.mem.volatile_zero(mut seed)
@@ -154,7 +154,7 @@ fn listening(key: std.crypto.Secret<[u8; 32]>) -> Option<bquic.Endpoint> needs {
         defer std.mem.volatile_zero(mut raw_key)
         let config = bquic.ServerConfig {
             identities: [bquic.tls.raw_identity(raw_key)], alpn: [ALPN_QR, ALPN_SYNC], raw_keys: true,
-            limits: bquic.Limits { bidi_streams: 1, uni_streams: 0 }, max_connections: 128, max_handshakes: 32,
+            limits: bquic.Limits { bidi_streams: 1, uni_streams: 0, paths }, max_connections: 128, max_handshakes: 32,
             // Everyone comes by a relay, which has checked their keys, and all have the same made-up network.
             retry: .Never,
         }
@@ -176,7 +176,7 @@ fn run(hub: iroh_stream.Hub, node: iroh_node.Node, move key: std.crypto.Secret<[
         return never(hub, node, move key)
     }
     let id = key.ed25519_public()
-    let made = listening(key)
+    let made = listening(key, o.paths)
     let .Some(endpoint) = move made else {
         owner.close()
         wake.release()
@@ -685,7 +685,7 @@ fn Engine.dial(mut e: Engine, ticket: iroh_node.Ticket, address: str) needs { st
     let raw_key = copied(e.key)
     defer std.mem.volatile_zero(mut raw_key)
     // A name is wanted by the type and sent to nobody.
-    let config = bquic.ClientConfig { server_name: .Ip4 { addr: 0 }, roots: tls.TrustStore.new(), alpn: [alpn], limits: bquic.Limits { bidi_streams: 0, uni_streams: 0 } }
+    let config = bquic.ClientConfig { server_name: .Ip4 { addr: 0 }, roots: tls.TrustStore.new(), alpn: [alpn], limits: bquic.Limits { bidi_streams: 0, uni_streams: 0, paths: e.o.paths } }
     let made: Option<bquic.Connection> = try bquic.Connection.client(move config, made_up(peer), seed, now(), std.time.Timestamp { ns: 0 }, .None,
         .Some(bquic.tls.RawClient.new(raw_key, to, random.view_of()[32..])))
     std.mem.volatile_zero(mut seed)

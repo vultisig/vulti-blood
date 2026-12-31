@@ -9,7 +9,11 @@ pub const RELAYS: [str; 4] = [
 ]
 
 /// For tests: relays of one's own, and a file with the only roots their certificates may come from.
-pub struct Options { pub relays: Vec<str>, pub roots: str = "" }
+///
+/// `paths`: how many paths beside the first a connection may have, as iroh 1.7.0 with its 8 in all. 0: one path, by the relay, and the other
+/// side isn't told of any others. It stays 0 in what is released until a cryptographer has read reports/net/iroh/path-nonce.md (decision 95).
+pub struct Options { pub relays: Vec<str>, pub roots: str = "", pub paths: u32 = 0 }
+pub const PATHS: u32 = 7
 
 /// What a node's thread tells the calls.
 ///
