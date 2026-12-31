@@ -21,6 +21,7 @@ codesign --verify --deep --strict "$app"
 get() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Info.plist"; }
 [ "$(get CFBundleIdentifier)" = org.vulti.blood ] || die "the app has another identifier"
 [ "$(get CFBundleShortVersionString) $(get CFBundleVersion)" = "$VERSION $BUILD" ] || die "the app has another version than release/version"
+python3 "$root/scripts/test-now/setup-codes.py" iphone "$app" || die "iOS would not offer it for setting up 2FA codes"
 before="NOT READ, no DEVICE was given. Before installing: xcrun devicectl device info apps --device DEVICE --bundle-id org.vulti.blood"
 [ -z "$device" ] || before="$out/installed.txt        (copy it into your RESULTS first)"
 cat <<X
