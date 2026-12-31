@@ -145,7 +145,8 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
     fn name() -> str { called.clone() }
     fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool {
         // As on the network: nothing goes to one that is gone. What it said before is still there to be read.
-        std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { if f.get("over.$sid").is_some() { false } else { f.set(at(sid, host, n), frame); true } })
+        // Nor is a guest heard before `dial` named its session, as the road does it (Road.send).
+        std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { if f.get("over.$sid").is_some() || (!host && n == 0 && f.get("dial.$sid").is_none() && f.get("met.sid.$sid").is_none()) { false } else { f.set(at(sid, host, n), frame); true } })
     }
     fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
         std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.take(at(sid, !host, n)) })
@@ -174,6 +175,8 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
             let p = lines[0].split(" ")
             let rest = all[std.num.min(lines[0].len() + 1, all.len())..]
             f.set("met.$called", std.bytes.of_str(rest))
+            // The road made this session itself, so it knows it.
+            if p.len() >= 2 && p[1] != "host" { f.set("met.sid.${p[0]}", []) }
             if p.len() < 2 { .None } else { .Some((p[0].clone(), p[1] == "host", if p.len() > 2 { (std.num.parse_u64(p[2]) ?? 0).to_u8() } else { 0 })) }
         })
     }

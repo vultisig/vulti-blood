@@ -60,7 +60,7 @@ The package for people was made once by `release/build.sh android` with the pinn
 
 The one compiler, built here by the fork's recipe, has the announced hash (`eb60a19b…f538f`). The app is built with it for arm64 and x86-64, and the x86-64 one runs
 on the emulator. All scripts of `tests/` and Wear's: 58 of 58 on 59d503dc3. The shared suite on 4bf65a06d: 849 of 850 in time; the one, a restore that finds real keys in pictures, had lost
-its longer limit by a mistake of mine, has it again, and was not run to its end since.
+its longer limit by a mistake of mine, has it again, and passed when run alone (5 min 28 s) on the merged tree 8098d674f.
 
 ## A vault from its first screen on, on the emulator (30 December, 18:15 to 19:14 UTC)
 
@@ -82,7 +82,23 @@ picture in 11 to 13 minutes, without hardware help for the emulator; a phone's t
 
 A backup that the phone saved was read by one of the Linux apps, which lacked one login and 7 files: "1 items added. 7 files restored."
 
-Not in either walk: a direct path of iroh (the emulator is in airplane mode), a public relay, a fingerprint, passkeys, a real browser.
+Not in either walk: a direct path of iroh (the emulator is in airplane mode), a public relay, a fingerprint, a real browser.
+
+## Passkeys, on the emulator (Android 14, 31 December, 04:19 to 05:13 UTC)
+
+Tree 8098d674f, x86-64. The caller was a small test app in a browser's name, signed with a test key; the test build alone trusted that key. No site answered: the answers were
+checked here with another library (P-256 by Python's `cryptography`).
+
+1. Vault locked, "Create passkey for webauthn.io?" in Android's own sheet, the PIN: made. The Inbox said "1 pending"; after the next unlock the entry stood in the vault.
+2. Two sign-ins by the PIN: both signatures good under the key given at the making; challenge, origin, site's hash and user right.
+   Android's sheet covers the app, and leaving the app locks it: on a phone a sign-in is always one to a locked vault.
+3. Nothing offered to: another site, `notwebauthn.io`, `http://`, a request for another key's id, an app that is no known browser (sign-in and making). Offered to
+   `login.webauthn.io`, as the rules of passkeys allow.
+4. The same key asked for twice: "Already saved in Vulti". A no at the PIN: the page is told that the person cancelled.
+5. The entry deleted: no longer offered.
+
+Android waits 3 seconds for the list. From a process that Android had ended, a build made as for people answered in 1.8 to 2.2 s (4 of 4). A build that can be debugged
+took longer than 3 s each of the 2 times it was measured, and the page was told that there is no passkey: at a trial with such a build, open the app first. A phone's own time is not known.
 
 ## Not done, or not shown
 

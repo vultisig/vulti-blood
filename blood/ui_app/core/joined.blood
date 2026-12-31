@@ -45,8 +45,9 @@ pub fn begin(mut s: app.App, qr: str, route: str) needs { app.device.Disk, app.d
     let from = if was is .Some(x) { x.from.clone() } else { s.t("their device") }
     let sid = std.enc.hex_str(app.pair.offer_of(qr)?.sid)
     // The code has its device's one key, so whoever shows it may answer; who that is comes with the package.
-    let side = app.pair.dial(qr, app.pair.allowed(.None))?
+    // The way first: the road takes no word of a session that it has not heard of.
     app.link.Link.dial(sid, route)
+    let side = app.pair.dial(qr, app.pair.allowed(.None))?
     s.stop()
     s.sharing.share_runs += 1
     s.sharing.joining = Guest { step: .Finish, n: s.sharing.share_runs, side: move side, route: vault.text.own(route), was: move was }
