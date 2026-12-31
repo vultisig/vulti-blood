@@ -4,8 +4,9 @@
   ends.py dial WHO LIB RELAYS CA ADDRESS_FILE|- WHAT ...  prints a line of JSON for each value
 WHO: ours or before (libclimb.so, climb.blood) | ways (the same, with several paths in a connection) | rust (libvulti_net.so, ../app/released.sh: it goes direct where it can) | rustrelay (the same, by the relay alone). RELAYS: with commas. CA: a file, or "" for the system's.
 WHAT: links=N  a node made, linked, asked once and ended, N times: start, dial, first (ms)      asks=N,BYTES  asks on an open link, each answered with as many bytes
-      down=N,BYTES  up=N,BYTES  in ms      steady=SECONDS  a stream down: MB/s and what it took      drop=N  links made and dropped by one node      wait=SECONDS  way  says whether it is direct"""
-import ctypes as C, json, os, resource, struct, sys, threading, time
+      down=N,BYTES  up=N,BYTES  in ms      steady=SECONDS  a stream down: MB/s and what it took      drop=N  links made and dropped by one node
+      pulse=SECONDS,BYTES  an ask after the other; a link that ends is dialled again: the longest time without an answer, and how many links it took. A SIGUSR1 says that the network is another.      wait=SECONDS  way  says whether it is direct"""
+import ctypes as C, json, os, resource, signal, struct, sys, threading, time
 
 def pattern(n): return (bytes((i * 31 + (i >> 8) * 7) & 255 for i in range(65536)) * (n // 65536 + 1))[:n]
 class Ours:
@@ -28,6 +29,7 @@ class Ours:
     def read(s, c, p, n): return s.L.climb_read(s.b, c, p, n)
     def write(s, c, p, n): return s.L.climb_write(s.b, c, p, n)
     def end(s, c): s.L.climb_end(s.b, c)
+    def changed(s, n): s.L.climb_changed(s.b, n)
     def end_node(s, n): s.L.climb_end(s.b, n)
     def direct(s, c): return False
 class Rust:
@@ -51,6 +53,7 @@ class Rust:
     def read(s, c, p, n): return s.L.vn_conn_read(c, p, n, 120_000)
     def write(s, c, p, n): return s.L.vn_conn_write(c, p, n)
     def end(s, c): s.L.vn_conn_close(c); s.L.vn_conn_free(c)
+    def changed(s, n): s.L.vn_node_network_changed(n)
     def end_node(s, n): s.L.vn_node_free(n)
     def direct(s, c): return bool(s.L.vn_conn_is_direct(c))
 
@@ -106,11 +109,17 @@ def say(**k): print(json.dumps(k), flush=True)
 def ms(t): return round((time.monotonic() - t) * 1000, 2)
 def ask(x, c, op, k, more=b""): return x.write(c, op + struct.pack(">Q", k) + more, 9 + len(more))
 def main():
-    role, who, lib, relays, ca, file, *what = sys.argv[1:]
+    role, who, lib, relays, ca, file, *what = sys.argv[1:]; n = 0
+    signal.pthread_sigmask(signal.SIG_BLOCK, [signal.SIGUSR1])
+    def news():
+        while True:
+            signal.sigwait([signal.SIGUSR1])
+            if n: x.changed(n)
+    threading.Thread(target=news, daemon=True).start()
     x = Ours(lib, relays, ca, who == "ways") if who in ("ours", "before", "ways") else Rust(lib, relays, ca, who == "rustrelay")
     if role == "serve":
         n = x.node(os.urandom(32)); a = x.address(n, 30); assert a; open(file + ".new", "w").write(a); os.rename(file + ".new", file); print("up", flush=True); serve(x, n)
-    to = open(file).read().strip(); n = c = 0
+    to = open(file).read().strip(); c = 0; assert to, "no address to dial"
     def linked():
         nonlocal n, c
         if not n: n = x.node(os.urandom(32)); x.address(n)
@@ -132,6 +141,20 @@ def main():
                 t1 = time.monotonic(); k = x.dial(n, to, 30_000); good += bool(k and ask(x, k, b"e", 1, b"x") and take(x, k, 1)); all_.append(ms(t1))
                 if k: x.end(k)
             all_.sort(); say(what="drop", of=int(a[0]), good=good, median=all_[len(all_) // 2], worst=all_[-1])
+        elif name == "pulse":
+            linked(); k = int(a[1]); more = DATA.raw[:k]; t0 = last = time.monotonic(); gap = at = 0; links, good, slow = 1, 0, []
+            while time.monotonic() < t0 + a[0]:
+                t = time.monotonic()
+                if c and ask(x, c, b"e", k, more) and take(x, c, k) == more:
+                    now = time.monotonic(); good += 1; slow.append((now - t) * 1000)
+                    if now - last > gap: gap, at = now - last, last - t0
+                    last = now; time.sleep(0.02); continue
+                if c: x.end(c)
+                c = x.dial(n, to, 5000)
+                if c: links += 1
+                else: time.sleep(0.1)
+            if time.monotonic() - last > gap: gap, at = time.monotonic() - last, last - t0
+            slow.sort(); say(what="pulse", bytes=k, longest_s=round(gap, 2), from_s=round(at, 2), links=links, answers=good, median=round(slow[len(slow) // 2], 2) if slow else None, direct=bool(c and x.direct(c)))
         elif name in ("asks", "down", "up"):
             k = int(a[1]); buf = C.create_string_buffer(ROOM); more = bytes(DATA.raw[:min(k, ROOM)])
             for _ in range(int(a[0])):

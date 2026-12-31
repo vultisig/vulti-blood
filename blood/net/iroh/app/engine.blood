@@ -30,6 +30,8 @@ const MOST_PEERS: u64 = 1024
 const MOST_STRANGE_SYNC: u64 = 16
 const MOST_STRANGE_QR: u64 = 32
 const PIECE: u64 = 65_536
+/// How many packets go in one message to the relay. Some 23 KB, of 64 that it takes.
+const MOST_AT_ONCE: u64 = 16
 
 linear struct Relay {
     serial: u64
@@ -915,16 +917,31 @@ fn Engine.send(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
 
 fn Engine.pack(mut e: Engine) needs { std.sys.Clock } {
     let t = now()
-    for d in e.out.items {
+    let next: u64 = 0
+    while next < e.out.items.len() {
+        let d = e.out.items[next]
+        let first = next
+        next += 1
+        // Those that follow it to the same peer, of one size but for the last, go in one message.
+        let end = d.at + d.len
+        while next < e.out.items.len() && next - first < MOST_AT_ONCE {
+            let n = e.out.items[next]
+            if n.peer != d.peer || n.at != end || n.len > d.len || end - d.at != (next - first) * d.len { break }
+            end += n.len
+            next += 1
+        }
         let k = place_of(d.peer)
         if k >= e.peers.len() { continue }
         let to = e.peers[k]
         let .Some(i) = e.relay_at(to.relay) else { continue }
-        let bytes = e.out.bytes.view_of()[d.at..d.at + d.len]
+        let bytes = e.out.bytes.view_of()[d.at..end]
         e.relays[i].used = t.ns
-        if e.relays[i].link.is_empty_linear() || !e.relays[i].link[0].is_up() { e.relays[i].held.put(to.id, bytes); continue }
+        if e.relays[i].link.is_empty_linear() || !e.relays[i].link[0].is_up() {
+            for n in first..next { let one = e.out.items[n]; e.relays[i].held.put(to.id, e.out.bytes.view_of()[one.at..one.at + one.len]) }
+            continue
+        }
         if e.relays[i].wire.len() > MOST_WAITING { continue }
-        let _ = e.relays[i].link[0].send(to.id, bytes)
+        let _ = e.relays[i].link[0].send_many(to.id, bytes, d.len)
         e.relays[i].said = true
     }
 }

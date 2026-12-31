@@ -123,6 +123,9 @@ pub fn Link.flush(mut l: Link, mut wire: std.bytes.Bytes) fails { Error } {
 /// One QUIC packet for the endpoint `to`. False if it isn't sent: see `iroh_relay.Client.send`.
 pub fn Link.send(mut l: Link, to: [u8; 32], packet: [u8], ecn: u8 = 0) -> bool { l.client.send(to, packet, mut l.said, ecn) }
 
+/// Several at once: see `iroh_relay.Client.send_many`.
+pub fn Link.send_many(mut l: Link, to: [u8; 32], packets: [u8], segment: u64, ecn: u8 = 0) -> bool { l.client.send_many(to, packets, segment, mut l.said, ecn) }
+
 pub fn Link.ping(mut l: Link, data: [u8; 8]) { l.client.ping(data, mut l.said) }
 
 pub fn Link.is_up(l: Link) -> bool { l.client.is_up() }

@@ -26,3 +26,4 @@ So by relay ours is level or ahead. What it lacks is the direct way (decision 95
 | | what | before | after | kept |
 |---|---|---|---|---|
 | 1 | the sender's processor time. Half of it was one copy: each look into the app's queues copied them, 512 KB, some 90 bytes for each byte sent. `let .Some((lease, q)) = take()` copies in Blood 0.0.27 (35 us for 1 MB); taken apart after, by `move`, it does not (17 ns) | 20.8 ms per MB (released: 27.1) | 13.0; speed, start, dial and memory as they were | yes |
+| 2 | many packets in one message to the relay, as the released client sends them (iroh-relay's ClientToRelayDatagramBatch, up to 16 at once); ours only read such messages before. 20 s became 12 s here, three each, medians | 22.3 MB/s; sender 11.1, receiver 21.8 ms per MB; 1.157 bytes on the wire for each | 35.3 MB/s; 4.7, 11.9; 1.045. To the released receiver 11.5 for 10.8 MB/s: there its own window is the limit | yes |
