@@ -2,11 +2,12 @@
 """Two homes and the internet between them, on this machine alone: network namespaces joined by veth pairs (rtnetlink, as there may be
 no `ip`), each home behind a router that lets in only what was asked for (nftables). Needs root.
 
-    netlab.py nat|hard|open|noudp|lossy COMMAND_IN_THE_MIDDLE -- COMMAND_IN_HOME_A -- COMMAND_IN_HOME_B
+    netlab.py nat|hard|open|noudp|lossy|cone|A-B COMMAND_IN_THE_MIDDLE -- COMMAND_IN_HOME_A -- COMMAND_IN_HOME_B
 
 middle 198.51.100.1 - router A 198.51.100.2, 10.1.0.1 - home A 10.1.0.2
                     - router B 198.51.100.6, 10.2.0.1 - home B 10.2.0.2
 nat: a router keeps a port for every destination, as most do; hard: another port for each, by chance; noudp: no UDP goes through;
+cone: as nat, but what comes for a port is let in from anybody, as some home routers do; A-B: one of these for home A's router, one for B's (cone-hard);
 lossy: as nat, and each router loses 3 of 100 packets each way;
 open: no address translation, and nothing kept out. Ends with B's status, and ends the others then."""
 import ctypes
@@ -66,7 +67,7 @@ middle, in_a, in_b = rest[: cut[0]], rest[cut[0] + 1 : cut[1]], rest[cut[1] + 1 
 world, ra, rb, a, b = [Place() for _ in range(5)]
 
 
-def rules():
+def rules(mode, home):
     open("/proc/sys/net/ipv4/ip_forward", "w").write("1")
     if mode == "open":
         return
@@ -76,8 +77,10 @@ def rules():
     if mode == "lossy":
         text.append("numgen random mod 100 < 3 drop")
     # What nobody asked for is dropped, as routers do: taken in, it would hold the port against the answer.
+    if mode == "cone":
+        text.append('iifname "wan" ct status dnat accept')
     text += ['iifname "wan" ct state established,related accept', 'iifname "wan" drop', "}",
-             "chain i {", "type filter hook input priority 0", 'iifname "wan" ct state established,related accept', 'iifname "wan" drop', "}", "chain n {", "type nat hook postrouting priority 100",
+             "chain i {", "type filter hook input priority 0", 'iifname "wan" ct state established,related accept', 'iifname "wan" drop', "}", *(["chain o {", "type nat hook prerouting priority -100", f'iifname "wan" udp dport 1024-65535 dnat to {home}', "}"] if mode == "cone" else []), "chain n {", "type nat hook postrouting priority 100",
              'oifname "wan" masquerade' + (" fully-random" if mode == "hard" else ""), "}", "}", ""]
     subprocess.run(["nft", "-f", "-"], input="\n".join(text).encode(), check=True)
 
@@ -88,7 +91,7 @@ for r, home, n in ((ra, a, 1), (rb, b, 2)):
     r.run(lambda: veth("lan", "eth", home.pid))
     # The middle has an address of its own on each link, and 198.51.100.1 is the first.
     world.run(lambda: (up("lo"), up(f"m{n}", f"198.51.100.{4 * n - 3}", 30)))
-    r.run(lambda: (up("lo"), up("wan", out, 30), up("lan", f"{inn}.1", 24), default(f"198.51.100.{4 * n - 3}"), rules()))
+    r.run(lambda: (up("lo"), up("wan", out, 30), up("lan", f"{inn}.1", 24), default(f"198.51.100.{4 * n - 3}"), rules(mode.split("-")[n - 1] if "-" in mode else mode, f"{inn}.2")))
     home.run(lambda: (up("lo"), up("eth", f"{inn}.2", 24), default(f"{inn}.1")))
 world.run(lambda: open("/proc/sys/net/ipv4/ip_forward", "w").write("1"))
 if mode == "open":
