@@ -129,13 +129,18 @@ jobs:
           cp target/release/vulti_ffi.dll desktop/native/win32-x86-64/ && cp target/release/vulti-relay.exe desktop/appResources/windows-x64/
           sh scripts/build-tailcat.sh host; sh scripts/build-vulti-net.sh host || echo "libvulti_net was not built: the app goes without it, as its workflow allows"
           cd desktop && ./gradlew packageMsi packageExe --no-daemon && mkdir -p /d/released && cp build/compose/binaries/main/msi/*.msi /d/released/vulti.msi && cp build/compose/binaries/main/exe/*.exe /d/released/vulti.exe && ls -l /d/released
-      # A vault goes from the released version to this one by its backup; made here, taken away here.
+      # A vault goes from the released version to this one and is on both, by a relay on this machine. Windows' firewall keeps the three programs from every other machine, and a control
+      # shows that such a rule holds. All of it is made here and taken away here.
       - name: A vault moves
         if: "!cancelled()"
         run: |
           echo 'segno==1.6.6 --hash=sha256:28c7d081ed0cf935e0411293a465efd4d500704072cdb039778a2ab8736190c7' > "$RUNNER_TEMP/r.txt"; python -m pip install -q --require-hashes --only-binary :all: -r "$(cygpath -m "$RUNNER_TEMP/r.txt")"
-          export JAVA_HOME=$(cygpath -w /d/java/jdk-17*) PYTHONUTF8=1
-          for x in "$JAVA_HOME\\bin\\java.exe" "$(cygpath -w "$PWD/programs/vulti.exe")"; do powershell -NoProfile -c "New-NetFirewallRule -DisplayName vulti-moves -Direction Outbound -Action Block -Program '$x' | Out-Null"; done
-          python checks/windows/moves.py programs/vulti.exe programs/moves /d/vulti/target/release/vulti_ffi.dll "$(cygpath -m "$RUNNER_TEMP/moves")" | tee "$RUNNER_TEMP/moved"; r=${PIPESTATUS[0]}
-          echo "a vault moves: $(tail -1 "$RUNNER_TEMP/moved")" | tee -a "$GITHUB_STEP_SUMMARY"; exit $r
+          export JAVA_HOME=$(cygpath -w /d/java/jdk-17*) PYTHONUTF8=1 T=/d/vulti/target/tailcat
+          mkdir -p /d/moves/link && cp $T/lib/libtailcat.dll /d/moves/link/tailcat.dll && cp /c/Windows/System32/curl.exe /d/moves/control.exe
+          cp -r checks/net/tailcat-peer $T/peer && cd $T/peer && sed -i 's/if i.Flags&net.FlagLoopback == 0 {/if false { \/\/ here the firewall sees to it/' main.go && grep -q 'if false {' main.go
+          CGO_ENABLED=0 go build -mod=readonly -tags "$(cat ../src/build-tags.txt)" -o /d/moves/peer.exe . && cd - > /dev/null
+          for x in "$JAVA_HOME\\bin\\java.exe" "$(cygpath -w "$PWD/programs/vulti.exe")" 'D:\moves\peer.exe' 'D:\moves\control.exe'; do powershell -NoProfile -c "New-NetFirewallRule -DisplayName vulti-moves -Direction Outbound -Action Block -Program '$x' -ErrorAction Stop | Out-Null" || exit 2; done
+          curl -sS -m 20 -o /dev/null https://github.com && ! /d/moves/control.exe -sS -m 20 -o NUL https://github.com || { echo "FAIL the firewall's rule does not hold: nothing is started"; exit 2; }
+          CERT="certutil -f -addstore Root" python checks/windows/moves.py programs/vulti.exe programs/moves /d/vulti/target/release/vulti_ffi.dll "$(cygpath -m "$RUNNER_TEMP/moves")" /d/moves/peer.exe /d/moves/link | tee "$RUNNER_TEMP/moved"; r=${PIPESTATUS[0]}
+          echo "a vault moves, and is on both: $(tail -1 "$RUNNER_TEMP/moved")" | tee -a "$GITHUB_STEP_SUMMARY"; exit $r
       - { name: The two beside each other, run: 'bash checks/windows/beside.sh /d/released/vulti.msi programs | tee "$RUNNER_TEMP/said"; r=${PIPESTATUS[0]}; cat "$RUNNER_TEMP/said" >> "$GITHUB_STEP_SUMMARY"; exit $r' }
