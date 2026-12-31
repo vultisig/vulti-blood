@@ -233,7 +233,7 @@ leaving: a save made while locked is not told~app/screens/inbox.blood~s/if all.l
 inbox: a name is not remembered~app/core/auto.blood~s/s.sharing.auto.names.learn(r.pin, called(s, r))/false/~the Inbox says who
 inbox: nobody connected is not said~app/screens/inbox.blood~s/if rows.is_empty() { inbox_note(mut v, s.t("Not connected."), c) }/if rows.is_empty() { }/~the Inbox says who
 tries: a piece of a code goes to another person~app/core/auto.blood~s/r.step == .Kept \&\& !elsewhere(r) \&\& (to == 0/r.step == .Kept \&\& r.role != .Member \&\& (to == 0/~a message for one of this vault
-fetch: the window waits for all of it~app/flow.blood~s/if s.flow.fetch.on() { s.keep_link(); return },/(),/~a first sync says
+fetch: the window waits for all of it~app/flow.blood~s/if s.flow.fetch.on() { s.more = true; s.keep_link(); return },/(),/~a first sync says
 fetch: it never ends~app/core/fetching.blood~s/^    if f.ids.is_empty() { f = Fetch {}; return }$//~a first sync says
 fetch: an ordinary sync is counted~app/core/fetching.blood~s/^pub const SHOWN: u64 = 50/pub const SHOWN: u64 = 1/~a first sync says
 fetch: what is here already is counted~app/core/fetching.blood~s/^    for t in a { out.insert(t.clone()) }$//~a first sync says
