@@ -1601,6 +1601,11 @@ WITH 4431, NOT NOW: the Mac's first-run rows, on a fresh user or a home of its o
 row is pressed or a device is paired; (b) press and allow: green; press and refuse: "Off" after up to 30 s; (c) after Off a press opens Privacy,
 Local Network; (d) Touch ID, filling in, Safari. Never by deleting the owner's vault or resetting a permission of the Mac's.
 
+**172. 4431 IN PLACE OF 4430, IF THAT IS NOT INSTALLED YET (2026-12-31 11:52 UTC): main `5e35b2108364f8ba011dcba88f51e5b6179ebdd3`, fast gate 940 of
+940.** 168 to 171 hold word for word with this commit; 171's rows of the Mac's first run are in it, and so is IPv6: run 171's `ends/mac.sh` FIRST, from
+this commit: if its line shows a difference between ours and Go's, install 4430 instead and send the line. If 4430 is on the Mac already, leave it
+until the owner has made its tests; 4432 comes with the mend of a change that did not reach the other device (1 of 40 runs).
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
