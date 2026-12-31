@@ -314,11 +314,15 @@ node web-demo/drops.cjs                                # 383 drops, two minutes
 
 ## A public link
 
-NOT published yet. `web-demo/publish.sh` puts `web-demo/page` of main on the branch `gh-pages`, a commit more each time, never replaced; without `--push` it only shows what would change. Tried against a repository on this machine, and the page then opened from a folder of a plain web server, as Pages has it: three steps of the guide, no error.
+**Public since December 31, 02:12 UTC, by the owner's word ("Push gh-pages"):** https://vultisig.github.io/vulti-blood/ (all devices) and https://vultisig.github.io/vulti-blood/app.html (the full app), branch `gh-pages` at `a797baf29`, Build `aa3c1eed` of commit `86a94973f`. GitHub says that it was deployed; the address itself was not opened from this machine, which may not reach it. On that build: `index.html` 736 checks in 45 walks, 80 with keys, 23 long, `drops.cjs` 383 of 383; the app's page 515 and 23; `host.cjs` 22 and 21; walks from a subfolder of a plain web server, as Pages has it: 0 bad.
+
+`web-demo/publish.sh` puts `web-demo/page` of a commit there, a commit more each time, never replaced; without `--push` it only shows what would change. It refuses a commit that is not on main, and a page whose memory still holds 8 bytes of a password after both devices are locked (`paste.cjs`: pasted 12 and 24 characters, typed 12, three times each; the page of December 30 fails it). The first push came before these two rules.
+
+- The full app keeps its vaults in the browser under the address `vultisig.github.io`, which every project page of that account shares: another page there could read them. Test vaults only.
 
 - Nothing in it needs `SharedArrayBuffer` or a header of its own. The content policy stands in the page and does not bind the workers; Pages cannot send it as a header.
 - Pages picks the compression itself; `.br` files of ours it would not serve as such. So a visitor loads between 3.0 MB (brotli) and 10.1 MB (none). Not measured: this machine may not reach `vultisig.github.io`.
-- Read again before publishing: the text files, and the texts in both modules, for paths, names, addresses and keys. Nothing but the licence's names, `vulti.org` and format words such as "BEGIN OPENSSH PRIVATE KEY", with no key after it.
+- Read before the first push: the text files, and the texts in both modules, for paths, names, addresses and keys. Nothing but the licence's names, `vulti.org` and format words such as "BEGIN OPENSSH PRIVATE KEY", with no key after it.
 
 ## For the site, on the owner's word
 
