@@ -27,13 +27,22 @@ linear struct Air {
     six: Vec<bool>
     ports: Vec<u16>
     marks: Vec<u64>
+    /// And the size that it cuts what it sends into, 0 before that was used, -1 where the system can't (`libtailcat.Trust.bundle`).
+    cuts: Vec<i64>
     /// What the system had no room for.
-    left: Vec<(std.sys.SocketAddr, Vec<u8>)>
+    left: Vec<Thrown>
     ends: Vec<std.sys.SocketAddr>
     looked: u64
     weighed: u64
     ready: bool
 }
+
+/// Datagrams of `size` bytes each, one after the other, the last of which may be shorter.
+struct Thrown { to: std.sys.SocketAddr, bytes: Vec<u8>, size: u64 }
+
+/// The most that go to the system in one call, as Linux has it.
+const MOST_THROWN: u64 = 64
+const MOST_THROWN_BYTES: u64 = 65_000
 
 /// What a connection knows of its direct ways.
 struct Way {
@@ -52,8 +61,8 @@ fn is_made_up(a: std.sys.SocketAddr) -> bool {
     std.bytes.eq(ip.octets()[..6], [0xfdu8, 0x15, 0x70, 0x7a, 0x51, 0x0b])
 }
 
-fn Engine.open_air(mut e: Engine) needs { std.sys.Net, std.sys.Poll } {
-    let a = Air { fds: Vec.new_linear<std.os.Fd>(), six: [], ports: [], marks: [], left: [], ends: [], looked: 0, weighed: 0, ready: false }
+fn Engine.open_air(mut e: Engine) needs { std.sys.Net, std.sys.Poll, libtailcat.Trust } {
+    let a = Air { fds: Vec.new_linear<std.os.Fd>(), six: [], ports: [], marks: [], cuts: [], left: [], ends: [], looked: 0, weighed: 0, ready: false }
     for six in [false, true] {
         let fd = std.sys.bind_udp(if six { std.sys.SocketAddr.unspecified_v6(0) } else { std.sys.SocketAddr.unspecified(0) }) catch { _ => continue }
         let mark = e.mark()
@@ -67,7 +76,10 @@ fn Engine.open_air(mut e: Engine) needs { std.sys.Net, std.sys.Poll } {
             std.sys.Net.close_quiet(move fd)
             continue
         }
+        // As iroh, 7 MiB either way: with the system's own room a burst is lost.
+        libtailcat.Trust.widen(fd)
         a.fds.push_linear(move fd)
+        a.cuts.push(0)
         a.six.push(six)
         a.ports.push(port)
         a.marks.push(mark)
@@ -92,6 +104,8 @@ fn Engine.hear_air(mut e: Engine) needs { std.sys.Net, std.sys.Clock } {
     e.air[0].ready = false
     let buf = std.bytes.Bytes.new()
     let host = bquic.Batch.new()
+    let run = bquic.Batch.new()
+    let whose: u64 = 0
     let t = now()
     for n in 0..e.air[0].fds.len_linear() {
         for k in 0..MOST_HEARD {
@@ -112,9 +126,10 @@ fn Engine.hear_air(mut e: Engine) needs { std.sys.Net, std.sys.Clock } {
             for i in 0..e.dials.len_linear() {
                 if mine || !e.dials[i].conn.is_for(bytes) { continue }
                 mine = true
-                let one = bquic.Batch.new()
-                one.push(bytes, got.addr)
-                e.dials[i].conn.receive(mut one, t)
+                // What follows one another for one connection is given to it together, and is acknowledged so.
+                if whose != i && !run.items.is_empty() { e.dials[whose].conn.receive(mut run, t); run = bquic.Batch.new() }
+                whose = i
+                run.push(bytes, got.addr)
             }
             for i in 0..e.asks.len_linear() {
                 if mine || e.asks[i].at != got.addr { continue }
@@ -126,34 +141,60 @@ fn Engine.hear_air(mut e: Engine) needs { std.sys.Net, std.sys.Clock } {
             if !mine && e.endpoint.expects(bytes) { host.push(bytes, got.addr) }
         }
     }
+    if !run.items.is_empty() { e.dials[whose].conn.receive(mut run, t) }
     if !host.items.is_empty() { e.endpoint.receive(mut host, t) }
 }
 
-/// Sends one packet to an address of the network.
-fn Engine.throw(mut e: Engine, to: std.sys.SocketAddr, bytes: [u8]) needs { std.sys.Net } {
+/// Sends packets to an address of the network, all of `size` bytes but for the last.
+fn Engine.throw(mut e: Engine, to: std.sys.SocketAddr, bytes: [u8], size: u64) needs { std.sys.Net, libtailcat.Trust } {
     if e.air.is_empty_linear() { return }
-    if !e.air[0].left.is_empty() || !thrown(e.air[0], to, bytes) {
-        // More than a round of all connections is not kept: QUIC sends it again.
-        if e.air[0].left.len() < 256 { e.air[0].left.push((to, bytes.to_vec())) }
-    }
+    if !e.air[0].left.is_empty() { return e.air[0].keep(to, bytes, size) }
+    let gone = thrown(mut e.air[0], to, bytes, size)
+    if gone < bytes.len { e.air[0].keep(to, bytes[gone..], size) }
 }
 
-/// False: there is no room now. What can't go at all is gone, and QUIC finds out.
-fn thrown(a: Air, to: std.sys.SocketAddr, bytes: [u8]) -> bool needs { std.sys.Net } {
+/// More than a round of all connections is not kept: QUIC sends it again.
+fn Air.keep(mut a: Air, to: std.sys.SocketAddr, bytes: [u8], size: u64) { if a.left.len() < 256 { a.left.push(Thrown { to, bytes: bytes.to_vec(), size }) } }
+
+/// How many of the bytes are done with; less than all: there is no room now. What can't go at all is gone, and QUIC finds out.
+fn thrown(mut a: Air, to: std.sys.SocketAddr, bytes: [u8], size: u64) -> u64 needs { std.sys.Net, libtailcat.Trust } {
     let six = to.ip() is .V6(_)
     for n in 0..a.fds.len_linear() {
         if a.six[n] != six { continue }
-        let _ = std.sys.Net.send_to(a.fds[n], to, bytes) catch { std.sys.IoError { kind, .. } => return !(kind is .WouldBlock) }
-        return true
+        let cut = a.cuts[n]
+        let len = size.to_i64()
+        // One that is longer than the size the socket cuts into would be cut too.
+        if cut >= 0 && cut != len && (bytes.len > size || cut > 0 && bytes.len.to_i64() > cut) {
+            cut = if libtailcat.Trust.bundle(a.fds[n], len.to_i32()) { len } else { let _ = libtailcat.Trust.bundle(a.fds[n], 0); -1 }
+            a.cuts[n] = cut
+        }
+        if bytes.len > size && cut == len {
+            let went = try { let _ = std.sys.Net.send_to(a.fds[n], to, bytes)?; true } catch { std.sys.IoError { kind, .. } => if kind is .WouldBlock { return 0 } else { false } }
+            if went { return bytes.len }
+            // A card or a way that can't. None of it went.
+            let _ = libtailcat.Trust.bundle(a.fds[n], 0)
+            a.cuts[n] = -1
+        }
+        let at: u64 = 0
+        while at < bytes.len {
+            let end = std.num.min(at + size, bytes.len)
+            let full = try { let _ = std.sys.Net.send_to(a.fds[n], to, bytes[at..end])?; false } catch { std.sys.IoError { kind, .. } => kind is .WouldBlock }
+            if full { return at }
+            at = end
+        }
+        return bytes.len
     }
-    true
+    bytes.len
 }
 
 /// Sends what had to wait. Whether all has gone.
-fn Engine.clear_air(mut e: Engine) -> bool needs { std.sys.Net, std.sys.Poll } {
+fn Engine.clear_air(mut e: Engine) -> bool needs { std.sys.Net, std.sys.Poll, libtailcat.Trust } {
     if e.air.is_empty_linear() || e.air[0].left.is_empty() { return true }
     let all = std.mem.replace(mut e.air[0].left, [])
-    for (to, bytes) in all { if !e.air[0].left.is_empty() || !thrown(e.air[0], to, bytes) { e.air[0].left.push((to, bytes.clone())) } }
+    for x in all {
+        let gone = if e.air[0].left.is_empty() { thrown(mut e.air[0], x.to, x.bytes, x.size) } else { 0 }
+        if gone < x.bytes.len() { e.air[0].left.push(Thrown { to: x.to, bytes: x.bytes.view_of()[gone..].to_vec(), size: x.size }) }
+    }
     let more = !e.air[0].left.is_empty()
     for n in 0..e.air[0].fds.len_linear() {
         let interest = if more { std.sys.Interest.of(.Readable).with(.Writable) } else { std.sys.Interest.of(.Readable) }

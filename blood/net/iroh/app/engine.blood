@@ -929,7 +929,7 @@ fn Engine.move_some(mut e: Engine) -> bool needs { std.sys.Clock } {
 }
 
 /// Everything QUIC has to say goes to the relays, and they to their sockets.
-fn Engine.send(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
+fn Engine.send(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, libtailcat.Trust } {
     // What the system had no room for goes first, or nothing more goes.
     if !e.clear_air() { for i in 0..e.relays.len_linear() { e.flush(i) }; return }
     while e.endpoint.transmit(mut e.out, now()) {
@@ -951,25 +951,27 @@ fn Engine.send(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
     for i in 0..e.relays.len_linear() { e.flush(i) }
 }
 
-fn Engine.pack(mut e: Engine) needs { std.sys.Net, std.sys.Clock } {
+fn Engine.pack(mut e: Engine) needs { std.sys.Net, std.sys.Clock, libtailcat.Trust } {
     let t = now()
     let next: u64 = 0
     while next < e.out.items.len() {
         let d = e.out.items[next]
         let first = next
         next += 1
-        if !is_made_up(d.peer) {
-            let one = e.out.bytes.view_of()[d.at..d.at + d.len].to_vec()
-            e.throw(d.peer, one)
-            continue
-        }
-        // Those that follow it to the same peer, of one size but for the last, go in one message.
+        let direct = !is_made_up(d.peer)
+        let most = if direct { MOST_THROWN } else { MOST_AT_ONCE }
+        // Those that follow it to the same peer, of one size but for the last, go in one message, or to the system in one call.
         let end = d.at + d.len
-        while next < e.out.items.len() && next - first < MOST_AT_ONCE {
+        while next < e.out.items.len() && next - first < most && (!direct || end - d.at + d.len <= MOST_THROWN_BYTES) {
             let n = e.out.items[next]
             if n.peer != d.peer || n.at != end || n.len > d.len || end - d.at != (next - first) * d.len { break }
             end += n.len
             next += 1
+        }
+        if direct {
+            let some = e.out.bytes.view_of()[d.at..end].to_vec()
+            e.throw(d.peer, some, d.len)
+            continue
         }
         let k = place_of(d.peer)
         if k >= e.peers.len() { continue }
@@ -1053,7 +1055,7 @@ fn Engine.wait(mut e: Engine, busy: bool) needs { std.sys.Poll, std.sys.Clock } 
 // ---- the end
 
 /// Closes every connection, and gives the words a second to go out.
-fn Engine.goodbye(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+fn Engine.goodbye(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, libtailcat.Trust } {
     let t = now()
     for id in e.endpoint.open_connections() { let _ = e.endpoint.with(id) { mut c => c.disconnect(0, "", t) } }
     for i in 0..e.dials.len_linear() { if !e.dials[i].over { e.dials[i].conn.disconnect(0, "", t) } }
