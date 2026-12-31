@@ -261,7 +261,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 ### R: Store rules
 
 - 🔴 Mac, iPhone: the manifest is right and is in no bundle: one line in each build script (`reports/ui/ledger-ui.md` 31219f58)
-- 🔴 Apple Watch: release session: notices mended on vulti-wip/apple-notices d59d19ae, not on main, built on no Mac (`reports/production/store-rules.md` b3052a53)
+- 🔴 Apple Watch: notices mended on vulti-wip/linked-notices 64b1ce885 (also apple-notices; coordinator to choose), not on main, built on no Mac; then device (`reports/production/store-rules.md` b3052a53)
 - device Apple Watch, Wear: Wear: notices are in the package; a reader once. Watch: whether its package carries the notices was not looked at (`reports/ui/ledger-ui.md` 31219f58)
 - device Android, Windows, Linux: the reds of 30 December are mended (notices in every package, the Wayland protocols named, Android's reader tree); a screen reader once on each (`reports/ui/ledger-ui.md` 31219f58)
 - device Safari ext., Chrome ext., Edge ext., Firefox ext.: the owner, at the upload: confirm the data form; the reasons exist; popup: 43 controls, all named (`reports/ui/ledger-ui.md` ab404fd9)

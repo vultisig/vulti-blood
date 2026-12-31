@@ -144,5 +144,5 @@ wasm	H	device	reports/production/TEST-NOW.md	**Not run: Safari, a phone, pairing
 wasm	D	run	-	-	Follow demo.md "Build it" / release/build.sh wasm on a clean machine; README still says 0.0.22. Release + wasm sessions
 wasm	E	run	reports/web/demo.md	twice with empty caches the same bytes	release/build.sh wasm twice, not a rehearsal, on 4438+ and report sums; twice-same shown only on a 0.0.27 candidate. No wasm step in release-steps.md
 wasm	V	nobody	reports/web/demo.md	**Release build 4438** (main `7c86390a6`	Part: 4438 suites on 0.0.27, 0 bad; code by LLVM 18.1; core not re-proved on wasm32. Core + wasm sessions
-watch	R	red	reports/production/store-rules.md	### 2a. Notices and privacy manifest in the Apple bundles	release session: notices mended on vulti-wip/apple-notices d59d19ae, not on main, built on no Mac
+watch	R	red	reports/production/store-rules.md	### 2a. Notices and privacy manifest in the Apple bundles	notices mended on vulti-wip/linked-notices 64b1ce885 (also apple-notices; coordinator to choose), not on main, built on no Mac; then device
 mac	L	run	-	-	Thin words: ui-text is in pinned toolkit 7877893d (move-0.0.27/toolkit.md), never pictured. Mac agent: render.md 5k/5l and pictures beside Swift app on 4439.
