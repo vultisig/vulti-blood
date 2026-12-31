@@ -18,6 +18,9 @@ priv const IDS_EACH: u64 = 2
 /// The most paths open at a time, whatever the peer does. iroh's MAX_MULTIPATH_PATHS, and those that are just being left.
 priv const MOST_WAYS: u64 = 16
 
+/// The most used path numbers above one that isn't used up, on either list. After that no more paths can be opened until that one is.
+priv const MOST_GAPS: u64 = 4096
+
 /// The most new connection IDs for a path, so that a peer that retires them for ever gets no more.
 priv const MOST_IDS_EACH: u64 = 1000
 
@@ -512,7 +515,8 @@ priv fn take_way_frame(mut c: Connection, payload: [u8], frame: Frame, at: std.t
                 forget_way(mut c, path)
             }
             // So that as many can be open as before.
-            if c.ways.most < std.u32.MAX {
+            // Nor for one that leaves gaps for ever: the numbers between would have to be remembered.
+            if c.ways.most < std.u32.MAX && c.ways.numbers.others.len() < MOST_GAPS && c.ways.left_by_peer.others.len() < MOST_GAPS {
                 c.ways.most += 1
                 c.ways.most_due = true
                 issue_ids(mut c)

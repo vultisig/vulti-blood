@@ -17,6 +17,10 @@ priv const MOST_TRY_NS: i64 = 2_000_000_000
 /// The most answers that wait to be sent, and questions of ours that are remembered.
 priv const MOST_STRAY_ANSWERS: u64 = 16
 priv const MOST_STRAY_ASKED: u64 = 512
+/// Not of noq: a peer names whom we ask, and one short frame of it makes us send 1200 bytes to each. So no more than so many questions at once, and
+/// so many more a second. An honest round with all 32 addresses is 288 in nine seconds.
+priv const MOST_QUESTIONS: u64 = 300
+priv const QUESTION_NS: i64 = 16_666_667
 
 /// An address of the other side, and how often it is still to be asked in this round.
 @derive(Copy)
@@ -47,6 +51,21 @@ priv struct Reach {
     priv answers: Vec<Stray> = []
     /// Where the peer answered, for paths that can't be opened yet.
     priv open: Vec<std.sys.SocketAddr> = []
+    /// How many questions may still go out, and since when that counts.
+    priv questions: u64 = MOST_QUESTIONS
+    priv counted_at: Option<std.time.Instant> = .None
+}
+
+/// One question may go out: takes it off what is left.
+priv fn may_ask(mut c: Connection) -> bool {
+    let since = c.reach.counted_at ?? c.clock
+    let more = (std.num.max<i64>(c.clock.ns.to_i64() - since.ns.to_i64(), 0) / QUESTION_NS).to_u64()
+    c.reach.questions = std.num.min<u64>(MOST_QUESTIONS, c.reach.questions + more)
+    // What is left of a part of one goes on counting.
+    c.reach.counted_at = .Some(if c.reach.questions == MOST_QUESTIONS { c.clock } else { later(since, std.time.Duration { ns: more.to_i64() * QUESTION_NS }) })
+    if c.reach.questions == 0 { return false }
+    c.reach.questions -= 1
+    true
 }
 
 /// The peer's parameters are there. Without several paths there is nothing to open.
@@ -229,7 +248,7 @@ priv fn take_stray_answer(mut c: Connection, from: std.sys.SocketAddr, data: [u8
     if !found { return false }
     c.reach.asked.retain { s => s.to != from }
     for t in mut c.reach.theirs { if t.address == from { t.left = 0; t.due = false } }
-    if !is_server(c) && !c.reach.open.contains(from) { c.reach.open.push(from) }
+    if !is_server(c) && !c.reach.open.contains(from) && c.reach.open.len() < c.reach.our_most { c.reach.open.push(from) }
     true
 }
 
@@ -266,7 +285,7 @@ priv fn build_strays(mut c: Connection, mut batch: Batch, most: u64) fails { Une
             to = answer.to
             write_frame(mut c.work.frames, .PathResponse { data: answer.data }, b"")?
             // The client asks back at once, wherever it is asked from: the router may have made up that address.
-            if !is_server(c) && !is_known_way(c, to) { write_stray_question(mut c, to)? }
+            if !is_server(c) && !is_known_way(c, to) && may_ask(mut c) { write_stray_question(mut c, to)? }
         } else {
             for i in 0..c.reach.theirs.len() {
                 if !c.reach.theirs[i].due { continue }
@@ -274,6 +293,8 @@ priv fn build_strays(mut c: Connection, mut batch: Batch, most: u64) fails { Une
                 to = c.reach.theirs[i].address
                 break
             }
+            // It is asked again with the next try, if there is one.
+            if !may_ask(mut c) { continue }
             write_stray_question(mut c, to)?
         }
         let h = next_header(c, .Application)?

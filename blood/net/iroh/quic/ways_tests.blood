@@ -380,6 +380,29 @@ test "VULTI: a path's number is never open twice, on either side, however long a
     assert p.c.ways.own.len() == 16 && p.e.slots[0].connection[0].ways.own.len() == 16 && p.e.routes.len() == 18
 }
 
+test "VULTI: a peer that leaves gaps for ever is remembered up to a limit, and one that asks for questions gets so many" {
+    let p = reaching_roads(1)?
+    defer end_roads(move p)
+    let now = at_ms(p.ms)
+    let id = p.id ?? return
+    let asked: u64 = 0
+    let _ = p.e.with(id) { mut c =>
+        // Path 1 stays unused, so none of the others can be forgotten.
+        for path in 2..6000u32 { let _ = try take_way_frame(mut c, b"", .PathAbandon { path, code: 0 }, now) }
+        assert c.ways.numbers.others.len() <= MOST_GAPS + 16 && c.ways.left_by_peer.others.len() <= MOST_GAPS + 16
+        assert c.ways.most < 5000
+        for _ in 0..5000 { if may_ask(mut c) { asked += 1 } }
+        assert asked == MOST_QUESTIONS
+        c.clock = later(c.clock, std.time.millis(1010))
+        for _ in 0..5000 { if may_ask(mut c) { asked += 1 } }
+        assert asked == MOST_QUESTIONS + 60
+        c.clock = later(c.clock, std.time.millis(100_000))
+        for _ in 0..5000 { if may_ask(mut c) { asked += 1 } }
+        assert asked == 2 * MOST_QUESTIONS + 60
+    }
+    assert asked > 0
+}
+
 test "VULTI: numbers that are used up stay so, in any order" {
     let n = WayNumbers {}
     let so_far: Vec<u32> = []
