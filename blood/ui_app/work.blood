@@ -123,6 +123,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
         }
     }
     s.drop_check()
+    if !s.own.wait { app.system.tell_told(mut s) }
     // What the turn itself began. Jobs that end have a bell; one is not waited for till the next.
     s.hand_out()
     s.vault_turn()

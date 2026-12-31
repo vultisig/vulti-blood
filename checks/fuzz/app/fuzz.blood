@@ -24,7 +24,7 @@ pub fn fz_browser(d: [u8]) -> i32 {
                     .Find { query } => query.clone(),
                     .Save { username, .. } | .Used { username, .. } | .CodeAsk { username, .. } => username.clone(),
                     .Edit { site, .. } => site.clone(),
-                    .CodeState { id } => id.clone(),
+                    .CodeState { id, .. } => id.clone(),
                     .AgentFilled { rotation, .. } => rotation.clone(),
                     .Front { mark } => mark.clone(),
                     _ => "a",

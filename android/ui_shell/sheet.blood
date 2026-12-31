@@ -400,9 +400,9 @@ pub fn draw_sheet(s: Sheet, wide: f32, high: f32, now: u64, mut v: ui.View<Tap>)
                     v.col("body", ui.Box { gap: 8.0 }) { mut v => body(s, mut v, c, now, p.room) }
                     app.look.rule(mut v, "edge", c)
                     if s.sizes.action != 15.0 || p.stack(s.step == .Choose) {
-                        v.col("foot", ui.Box { w: .Fill, gap: 4.0, align: .Center }) { mut v => foot_of(s, mut v, c) }
+                        v.col("foot", ui.Box { w: .Fill, gap: 4.0, align: .Center }) { mut v => foot_of(s, mut v, c, true) }
                     } else {
-                        v.row("foot", ui.Box { w: .Fill, gap: 8.0, align: .Center, justify: .End }) { mut v => foot_of(s, mut v, c) }
+                        v.row("foot", ui.Box { w: .Fill, gap: 8.0, align: .Center, justify: .End }) { mut v => foot_of(s, mut v, c, false) }
                     }
                 }
             }
@@ -423,12 +423,14 @@ fn Sheet.title(s: Sheet) -> str {
 }
 
 fn plain(s: Sheet, mut v: ui.View<Tap>, key: str, text: str, ink: ui.Color) { app.look.wrap(mut v, key, text, s.sizes.callout, ink) }
-fn word(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, key: str, text: str, on: bool, move m: Tap) {
+/// `main`: what the step is for, filled as the app's own; the others are words.
+fn word(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, key: str, text: str, on: bool, move m: Tap, main: bool = false) {
     // Share the row equally and let translations wrap even at default scale.
     let st = ui.Style {
-        font: app.look.font_at(s.sizes.action, ui.FACE_SEMIBOLD, .Center), color: .Some(c.primary)
-        opacity: if on { 1.0 } else { 0.4 }, pad: ui.Insets.xy(0.0, s.sizes.action_pad())
-        press: ui.Press { scale: 0.95, opacity: 0.55 }
+        font: app.look.font_at(s.sizes.action, ui.FACE_SEMIBOLD, .Center), color: .Some(if main { c.on_primary } else { c.primary })
+        opacity: if on { 1.0 } else { 0.4 }, pad: ui.Insets.xy(if main { 12.0 } else { 0.0 }, s.sizes.action_pad())
+        press: app.look.press_of(main)
+        ..if main { ui.Style { corners: .Capsule, bg: .Some(c.primary), hover_bg: .Some(c.primary) } } else { ui.Style {} }
     }
     app.look.wrapped_action(mut v, key, s.t(text), on, st, move m)
 }
@@ -439,14 +441,16 @@ fn body(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, now: u64, room: f32) {
         .Choose => plain(s, mut v, "text", s.t("Get finds the login saved for this site. New login saves one for it."), c.soft)
         .Search => {
             plain(s, mut v, "intro", if s.by.is_some() { s.t("The one you pick is filled here, and its site's logins are offered in this app from now on.") } else { s.with("Saved under another site? Look for it; the one you pick is filled here, and {0} is added to it as an alternate site.", s.site.clone()) }, c.soft)
-            v.row("ask", ui.Box {}) { mut v =>
+            v.row("ask", ui.Box { style: v.style(app.look.capsule_field(false, c)), h: .Fixed { pt: s.sizes.field_height() }, gap: 8.0, align: .Center }) { mut v =>
                 v.key(.Enter, ui.Mods {}, .Get)
-                let st = v.style(ui.Style { caret_ink: .Some(c.primary), pad: ui.Insets.xy(16.0, 16.0), radius: 4.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(s.sizes.body, ui.FACE_REGULAR) })
-                v.text_field("site", s.t("Site or name, e.g. northbank"), s.flow.typed, ui.FieldSpec { style: st, h: .Fixed { pt: s.sizes.field_height() } }) { move change => .Type { change: move change } }
+                app.look.symbol(mut v, "sign", "magnifyingglass", s.sizes.body, app.look.prompt_ink(c))
+                v.decorative()
+                let st = v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), pad: ui.Insets.all(0.0), bg: .Some(ui.Color.clear()), border_w: 0.0, color: .Some(if s.flow.typed.value.is_empty() { app.look.prompt_ink(c) } else { c.word }), font: app.look.font(s.sizes.body, ui.FACE_REGULAR) })
+                v.text_field("site", s.t("Site or name, e.g. northbank"), s.flow.typed, ui.FieldSpec { style: st, h: .Fixed { pt: s.sizes.field_height() - 4.0 } }) { move change => .Type { change: move change } }
             }
             if !s.problem.is_empty() { plain(s, mut v, "problem", s.problem, c.error) }
             if s.busy { ui.kit.spinner(mut v, "busy", 20.0, c.primary) }
-            else if s.flow.found.is_some() && s.held.is_empty() { plain(s, mut v, "nothing", s.t("None found. Try the site's name, e.g. northbank."), c.soft) }
+            else if s.problem.is_empty() && s.flow.found.is_some() && s.held.is_empty() { plain(s, mut v, "nothing", s.t("None found. Try the site's name, e.g. northbank."), c.soft) }
             choices(s, mut v, c, room, true)
         }
         .Pieces => choices(s, mut v, c, room, false)
@@ -475,10 +479,9 @@ fn body(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, now: u64, room: f32) {
             if s.by is .Some(b) { app.look.wrap(mut v, "package", b.package, s.sizes.small, c.soft) }
         }
         .Found => {
-            v.col("all", ui.Box {}) { mut v =>
-                for i in 0..s.held.len() { v.col_ix(i, ui.Box {}) { mut v =>
+            v.col("all", ui.Box { gap: 10.0 }) { mut v =>
+                for i in 0..s.held.len() { v.col_ix(i, ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: app.look.BOX_ROUND, pad: ui.Insets.xy(12.0, 4.0) }) }) { mut v =>
                     let l = s.held[i]
-                    if i > 0 { app.look.rule(mut v, "rule", c) }
                     if l.recent { app.look.say(mut v, "recent", s.t("Recent"), s.sizes.small, ui.FACE_MEDIUM, c.primary) }
                     if !l.username.is_empty() { value(s, mut v, room, "u", s.t("Username"), l.username, s.t("Copy username"), c, .Copy { i, part: .Username }) }
                     if !l.password.is_empty() { value(s, mut v, room, "p", s.t("Password"), "••••••••••", s.t("Copy password"), c, .Copy { i, part: .Password }) }
@@ -492,41 +495,55 @@ fn body(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, now: u64, room: f32) {
 fn value(s: Sheet, mut v: ui.View<Tap>, room: f32, key: str, label: str, shown: str, copy: str, c: app.look.Ink, move msg: Tap) {
     v.row(key, ui.Box { h: .Fixed { pt: s.sizes.value_height() }, align: .Center }) { mut v =>
         v.col("words", ui.Box { w: .Fill }) { mut v =>
-            app.look.say(mut v, "l", label, s.sizes.small, ui.FACE_MEDIUM, c.soft)
-            app.look.say(mut v, "v", app.look.fit(mut v, shown, app.look.font(s.sizes.body, ui.FACE_REGULAR), std.num.max(0.0, room - 48.0)), s.sizes.body, ui.FACE_REGULAR, c.text)
+            app.look.say(mut v, "l", label, s.sizes.small, ui.FACE_REGULAR, c.dim)
+            app.look.say(mut v, "v", app.look.fit(mut v, shown, app.look.font(s.sizes.body, ui.FACE_REGULAR), std.num.max(0.0, room - 72.0)), s.sizes.body, ui.FACE_REGULAR, c.word)
         }
         app.look.copy(mut v, copy, false, c, move msg)
     }
 }
 
-/// The logins to pick from, in the sheet’s single scroll area. `sites`: with the site of each.
+/// The logins to pick from, in a box as the app's list has them, in the sheet's single scroll area. `sites`: with the site of each.
 fn choices(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, room: f32, sites: bool) {
     if s.held.is_empty() { return }
     let high: f32 = s.sizes.row_height(sites)
-    v.col("rows", ui.Box {}) { mut v =>
+    // The box's sides, the arrow and what stands before it.
+    let text = std.num.max(0.0, room - 48.0)
+    v.col("rows", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: app.look.BOX_ROUND }) }) { mut v =>
         for i in 0..s.held.len() {
             let l = s.held[i]
             let name = if l.username.is_empty() { s.t("(no username)") } else { l.username.clone() }
             v.stack_ix(i, ui.Box { h: .Fixed { pt: high } }) { mut v =>
-                let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+                let (up, down): (f32, f32) = (if i == 0 { app.look.BOX_ROUND } else { 0.0 }, if i + 1 == s.held.len() { app.look.BOX_ROUND } else { 0.0 })
+                let st = v.style(ui.Style { corners: .Squircle, radii: .Some(ui.CornerRadii.new(up, up, down, down)), bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(app.look.row_press(c)) })
                 v.button_box("do", if sites { "$name, ${l.site}" } else { name.clone() }, .Fill, .Fill, st, .Pick { i })
-                v.col("face", ui.Box { h: .Fill, justify: .Center, pad: ui.Insets.xy(16.0, 0.0) }) { mut v =>
+                v.row("face", ui.Box { h: .Fill, gap: 8.0, align: .Center, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
                     v.decorative()
-                    app.look.say(mut v, "one", app.look.fit(mut v, name, app.look.font(s.sizes.body, ui.FACE_REGULAR), std.num.max(0.0, room - 32.0)), s.sizes.body, ui.FACE_REGULAR, c.text)
-                    if sites { app.look.say(mut v, "two", app.look.fit(mut v, l.site, app.look.font(s.sizes.callout, ui.FACE_REGULAR), std.num.max(0.0, room - 32.0)), s.sizes.callout, ui.FACE_REGULAR, c.soft) }
+                    v.col("text", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
+                        app.look.say(mut v, "one", app.look.fit(mut v, name, app.look.font(s.sizes.body, ui.FACE_REGULAR), text), s.sizes.body, ui.FACE_REGULAR, c.word)
+                        if sites { app.look.say(mut v, "two", app.look.fit(mut v, l.site, app.look.font(s.sizes.small, ui.FACE_REGULAR), text), s.sizes.small, ui.FACE_REGULAR, c.dim) }
+                    }
+                    app.look.go(mut v, c)
                 }
+                if i > 0 { v.col("rule", ui.Box { h: .Fill, pad: ui.Insets.xy(12.0, 0.0) }) { mut v => v.rect("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } }); v.decorative() } }
             }
         }
     }
 }
 
-fn foot_of(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink) {
+/// `stacked`: one under another, with what the step is for at the top.
+fn foot_of(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, stacked: bool) {
     match s.step {
         .Quiet => ()
-        .Says { .. } => word(s, mut v, c, "ok", if s.address.is_empty() && s.site.is_empty() && s.by.is_none() { "Close" } else { "Done" }, true, .Close)
-        .Found => word(s, mut v, c, "ok", "Done", true, .Close)
-        .Choose => { word(s, mut v, c, "new", "New login", true, .Add); word(s, mut v, c, "cancel", "Cancel", true, .Close); word(s, mut v, c, "get", "Get", !s.busy, .Get) }
-        .Search => { word(s, mut v, c, "cancel", "Cancel", true, .Close); word(s, mut v, c, "get", "Get", !s.busy && !s.flow.typed.value.trim().is_empty(), .Get) }
+        .Says { .. } => word(s, mut v, c, "ok", if s.address.is_empty() && s.site.is_empty() && s.by.is_none() { "Close" } else { "Done" }, true, .Close, true)
+        .Found => word(s, mut v, c, "ok", "Done", true, .Close, true)
+        .Choose | .Search => {
+            let choose = s.step == .Choose
+            let on = !s.busy && (choose || !s.flow.typed.value.trim().is_empty())
+            if stacked { word(s, mut v, c, "get", "Get", on, .Get, true) }
+            if choose { word(s, mut v, c, "new", "New login", true, .Add) }
+            word(s, mut v, c, "cancel", "Cancel", true, .Close)
+            if !stacked { word(s, mut v, c, "get", "Get", on, .Get, true) }
+        }
         .Pieces => word(s, mut v, c, "cancel", "Cancel", true, .Close)
         .Wait => word(s, mut v, c, "cancel", if s.flow.waits() && !(if s.flow.waiting is .Some(w) { w.late } else { false }) { "Cancel" } else { "OK" }, true, .Close)
         .Check { .. } => { word(s, mut v, c, "cancel", "Cancel", true, .Close); if s.says.is_some() { word(s, mut v, c, "fill", "Fill anyway", !s.busy, .Fill) } }

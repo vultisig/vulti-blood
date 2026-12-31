@@ -57,7 +57,8 @@ priv fn Node.take(n: Node) -> Option<(std.hot.BoxLease<Book>, Book)> needs { std
 }
 
 pub fn Node.live(n: Node) -> bool needs { std.sys.Clock } {
-    let .Some((lease, book)) = n.take() else { return false }
+    let .Some(got) = n.take() else { return false }
+    let (lease, book) = move got
     std.hot.box_restore(move lease, move book)
     true
 }
@@ -66,7 +67,8 @@ pub fn Node.live(n: Node) -> bool needs { std.sys.Clock } {
 /// Check both limits before consuming an incoming offer. This snapshot
 /// does not reserve capacity. Admission still checks for a racing dial.
 pub fn Node.has_slot(n: Node, worker_limit: u64) -> bool needs { std.sys.Clock } {
-    let .Some((lease, book)) = n.take() else { return false }
+    let .Some(got) = n.take() else { return false }
+    let (lease, book) = move got
     let room = book.slots.len() < book.limit && book.slots.len() < worker_limit && book.issued < std.u64.MAX
     std.hot.box_restore(move lease, move book)
     room
@@ -88,7 +90,8 @@ priv fn publish(move lease: std.hot.BoxLease<Book>, move b: Book, changed: bool)
 }
 
 priv fn Node.add(n: Node, from_peer: bool, kind: Kind, preparing: bool = false) -> Option<Ticket> needs { std.sys.Clock } {
-    let .Some((lease, b)) = n.take() else { return .None }
+    let .Some(got) = n.take() else { return .None }
+    let (lease, b) = move got
     if b.slots.len() >= b.limit || b.issued == std.u64.MAX {
         std.hot.box_restore(move lease, move b)
         return .None
@@ -116,7 +119,8 @@ pub fn Node.dial(n: Node, kind: Kind = .Qr) -> Option<Ticket> needs { std.sys.Cl
 /// Publish a dial once. A result arriving after cancellation or shutdown is
 /// refused so the worker can immediately discard the stream.
 pub fn Ticket.connected(id: Ticket) -> bool needs { std.sys.Clock } {
-    let .Some((lease, b)) = id.owner.take() else { return false }
+    let .Some(got) = id.owner.take() else { return false }
+    let (lease, b) = move got
     let found = false
     for s in mut b.slots {
         if s.id == id && s.state is .Dialling { s.state = .Open; found = true; break }
@@ -126,7 +130,8 @@ pub fn Ticket.connected(id: Ticket) -> bool needs { std.sys.Clock } {
 }
 
 pub fn Ticket.ready(id: Ticket) -> bool needs { std.sys.Clock } {
-    let .Some((lease, b)) = id.owner.take() else { return false }
+    let .Some(got) = id.owner.take() else { return false }
+    let (lease, b) = move got
     let found = false
     for s in b.slots { if s.id == id && s.state is .Open { found = true; break } }
     std.hot.box_restore(move lease, move b)
@@ -136,7 +141,8 @@ pub fn Ticket.ready(id: Ticket) -> bool needs { std.sys.Clock } {
 /// Called for either local cancellation or the worker observing a close.
 /// Only the first claimant takes responsibility for closing the stream.
 pub fn Ticket.close(id: Ticket) -> bool needs { std.sys.Clock } {
-    let .Some((lease, b)) = id.owner.take() else { return false }
+    let .Some(got) = id.owner.take() else { return false }
+    let (lease, b) = move got
     let found = false
     for i in 0..b.slots.len() {
         if b.slots[i].id == id { let _ = b.slots.swap_remove(i) ?? break; found = true; break }
@@ -160,7 +166,8 @@ pub fn Wake.wait(move w: Wake, ns: u64) -> bool {
 /// Choose in arrival order even after swap_remove. Record the wait under
 /// the same lease as the empty check, so an offer or end cannot be missed.
 pub fn Node.accept(n: Node, kind: Kind = .Qr) -> Poll needs { std.sys.Clock } {
-    let .Some((lease, b)) = n.take() else { return .Closed }
+    let .Some(got) = n.take() else { return .Closed }
+    let (lease, b) = move got
     let first = b.slots.len()
     for i in 0..b.slots.len() {
         if b.slots[i].id.kind == kind && b.slots[i].state is .Queued && (first == b.slots.len() || b.slots[i].id.serial < b.slots[first].id.serial) { first = i }
@@ -180,7 +187,8 @@ pub fn Node.end(n: Node) -> Vec<Ticket> needs { std.sys.Clock } { n.retire() ?? 
 /// A retired node and a live node with no connections have different
 /// shutdown obligations. Only the winner calls the worker's stop.
 fn Node.retire(n: Node) -> Option<Vec<Ticket>> needs { std.sys.Clock } {
-    let .Some((lease, b)) = n.take() else { return .None }
+    let .Some(got) = n.take() else { return .None }
+    let (lease, b) = move got
     std.hot.box_retire(move lease)
     let left: Vec<Ticket> = []
     for s in b.slots { left.push(s.id) }
@@ -192,7 +200,8 @@ fn Node.retire(n: Node) -> Option<Vec<Ticket>> needs { std.sys.Clock } {
 /// Dials that have not yet completed wait on the current change flag. The
 /// worker does not hand out a queued incoming ticket before its acceptance.
 pub fn Ticket.poll(id: Ticket) -> Poll needs { std.sys.Clock } {
-    let .Some((lease, b)) = id.owner.take() else { return .Closed }
+    let .Some(got) = id.owner.take() else { return .Closed }
+    let (lease, b) = move got
     for s in b.slots {
         if s.id == id {
             let result: Poll = match s.state {
@@ -237,7 +246,8 @@ pub fn Ticket.wait_connected(id: Ticket, ns: u64) -> Outcome needs { std.sys.Clo
 /// Reserve the write-side close exactly once. The read side can still be
 /// drained. Actual stream operations are serialized by the worker.
 fn Ticket.writable(id: Ticket, finish: bool) -> bool needs { std.sys.Clock } {
-    let .Some((lease, b)) = id.owner.take() else { return false }
+    let .Some(got) = id.owner.take() else { return false }
+    let (lease, b) = move got
     let found = false
     for slot in mut b.slots {
         if slot.id == id && slot.state is .Open && !slot.write_closed {
@@ -254,7 +264,8 @@ fn Ticket.writable(id: Ticket, finish: bool) -> bool needs { std.sys.Clock } {
 /// The node lease is never held across a worker call.
 fn Ticket.present(id: Ticket, owner: Node) -> bool needs { std.sys.Clock } {
     if owner != id.owner { return false }
-    let .Some((lease, b)) = owner.take() else { return false }
+    let .Some(got) = owner.take() else { return false }
+    let (lease, b) = move got
     let found = false
     for s in b.slots { if s.id == id { found = true; break } }
     std.hot.box_restore(move lease, move b)
@@ -268,7 +279,8 @@ pub fn Node.reserve_incoming(n: Node, kind: Kind) -> Option<Ticket> needs { std.
 }
 
 pub fn Ticket.offer_incoming(id: Ticket) -> bool needs { std.sys.Clock } {
-    let .Some((lease, b)) = id.owner.take() else { return false }
+    let .Some(got) = id.owner.take() else { return false }
+    let (lease, b) = move got
     let found = false
     for slot in mut b.slots {
         if slot.id == id && slot.state is .Preparing {

@@ -47,6 +47,46 @@ async function away(b, server, app) {
   await person("Share");
   check(await shows(p) && await button() === "Fill", "its answer is in the popup, and the button is Fill", [await says(p), await button()]);
   await p.close();
+
+  // The answer is told, not asked for: from the other device's press to the page's box. No popup is open; the worker alone waits.
+  const boxes = `(() => { document.body.innerHTML = '<form><input name=user autocomplete=username><input type=password name=pass><input name=otp autocomplete=one-time-code maxlength=6></form>'; window.__in = 0; addEventListener("input", (e) => { if (e.target.name === "otp" && e.target.value) window.__in = Date.now(); }, true) })()`;
+  const filled = async (ms = 5000) => { const end = Date.now() + ms; let t; while (!(t = await b.site.eval("window.__in")) && Date.now() < end) await sleep(20); return t; };
+  const polls = () => app.log.filter((m) => m.type === "code-ask-status").length;
+  const wait = async () => { await b.newTab(); await b.site.goto(at); await b.site.eval(boxes); await sleep(300); const q = await get(); await q.close(); };
+  const took = [];
+  for (let i = 0; i < 10; i++) {
+    await wait(); await sleep(300 + Math.random() * 1200);
+    const from = Date.now(); await person("Share"); const t = await filled(); took.push(t ? t - from : 99999); await sleep(900);
+  }
+  took.sort((x, y) => x - y);
+  check(took[9] < 150, `from Share on the other device to the code in the page: ${took[5]} ms in the middle, ${took[9]} at worst, of ten`, took);
+  await wait(); n = polls(); await sleep(10000);
+  check(polls() - n <= 1, "ten seconds of waiting: no helper more than one is started for it", polls() - n);
+  await person("Share"); await filled(); await sleep(900);
+  // Longer than a browser lets a worker with nothing to do live.
+  await wait(); await sleep(75000);
+  let from = Date.now(); await person("Share"); let t = await filled();
+  check(t && t - from < 1000, "after 75 seconds the code is still filled in at once", t && t - from);
+  await sleep(900);
+  if (b.cdp && !process.env.VB_NO_WORKER) {
+    // The worker is stopped while it waits; what the page does next starts it, and it goes on.
+    await wait();
+    const worker = async () => (await b.cdp.send("Target.getTargets")).targetInfos.find((x) => x.type === "service_worker" && x.url.endsWith("/background.js"));
+    const w = await worker();
+    if (w) {
+      await b.cdp.send("Target.closeTarget", { targetId: w.targetId }); await sleep(500);
+      const gone = !(await worker());
+      await b.site.eval("document.querySelector('[name=pass]').blur(); document.querySelector('[name=pass]').focus()"); await sleep(1500);
+      from = Date.now(); await person("Share"); t = await filled();
+      check(gone && t, "a worker that was stopped while it waited, and started by the page: the code is filled in", [gone, t && t - from]);
+    }
+  }
+  // The vault is unlocked while the popup waits for the other device: the code is this device's to give then, and comes by itself.
+  await b.newTab(); await b.site.goto(at); await b.site.eval(boxes); p = await get(); await sleep(700);
+  from = Date.now(); app.locked = false; await app.turn;
+  const shown = await shows(p, 5000); t = Date.now() - from;
+  check(shown && t < 1000 && await filled(1000), `unlocked with the popup open: the code is in it and in the page, after ${t} ms`, [await says(p), t]);
+  await p.close();
   const wrong = results.filter((r) => !r).length;
   console.log(`${results.length - wrong} of ${results.length} checks with a code on another device`);
   return wrong;

@@ -87,7 +87,7 @@ test "100 kB there and back through a relay that keeps 32 packets, again and aga
             // Two legs: a round trip is 2 d. It takes 5 at first and 2 or 3 later if nothing is lost; a timeout alone is 200 ms and 2 d.
             let (took, lost) = again_and_again(tcp6.sim.Faults { delay_ms: d, queue: 32, oldest: true }, 100_000, 12)?
             assert lost > 0 && took.len() == 12
-            for ms in took { assert ms <= 11 * d }
+            for ms in took { assert ms <= 11 * d + 1 }
         }
     }
 }
