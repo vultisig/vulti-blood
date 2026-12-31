@@ -22,6 +22,7 @@ get() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Info.plist"; }
 [ "$(get CFBundleIdentifier)" = org.vulti.blood ] || die "the app has another identifier"
 [ "$(get CFBundleShortVersionString) $(get CFBundleVersion)" = "$VERSION $BUILD" ] || die "the app has another version than release/version"
 capture=$(python3 "$root/release/names.py" --say CAPTURE); [ "$(get VultiCapture)" = "$capture" ] || die "the app was not built as release/capture says ($capture)"
+[ "$capture" = allowed ] || die "the app keeps its screens out of screenshots (release/capture): a test build is for looking at together"
 before="NOT READ, no DEVICE was given. Before installing: xcrun devicectl device info apps --device DEVICE --bundle-id org.vulti.blood"
 [ -z "$device" ] || before="$out/installed.txt        (copy it into your RESULTS first)"
 cat <<X
