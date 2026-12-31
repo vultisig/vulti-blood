@@ -135,7 +135,7 @@ pub enum Job {
     SealFile { data: Vec<u8>, name: str, label: str, notes: str, folder: str }
     ReadText { file: vault.entry.FileRef }
     PeekFile { file: vault.entry.FileRef }
-    /// The barcode of a licence, in a photo's pixels.
+    /// The barcode of a licence, in a photo's pixels: Android's host gives them, the others' read it themselves. Its reader is 65 KB.
     ReadLicence { turn: u64, pixels: ui_shell.picture.Pixels }
     /// A file to be shown as a picture.
     ReadPicture { key: str, file: vault.entry.FileRef, kind: app.View, pdf: bool }
@@ -599,7 +599,7 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
         .ReadLicence { turn, pixels } => {
             let p = move pixels
             defer p.wipe()
-            .LicenceRead { turn, read: ui_shell.picture.Read { lines: [], barcode: zxing.Reader.new().licence(p.rgba, p.width, p.height) } }
+            .LicenceRead { turn, read: ui_shell.picture.Read { lines: [], barcode: if app.this_os.OS == .Android { zxing.Reader.new().licence(p.rgba, p.width, p.height) } else { .None } } }
         }
         .ReadText { file } => {
             let f = move file
