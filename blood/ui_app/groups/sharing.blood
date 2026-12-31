@@ -579,6 +579,8 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
             defer theirs.end()
             app.inbox.of_members(s.open, mut t, mut theirs.saves)?
             if t.names.is_empty() { return }
+            // The vault's own are read first. Nothing of these is kept or gone yet: all of it once more then.
+            if !theirs.saves.is_empty() && !app.share.ready(mut s)? { if s.saving() { s.todo.push(.Sharing { work: .Take }) }; return }
             let record: Option<vault.entry.Entry> = .None
             if !theirs.saves.is_empty() { while !theirs.step(s)? { }; record = theirs.finish(mut s)? }
             app.share.keep(mut s, record, .Sharing { then: .Taken { taken: t } })

@@ -155,7 +155,7 @@ fn go(mut s: app.App, mut h: Host) needs { std.tasks.Tasks, app.device.Disk, app
                 return
             }
             .Taking => {
-                if !h.taking.step(s)? { return }
+                if !ready(mut s)? || !h.taking.step(s)? { return }
                 let record = h.taking.finish(mut s)?
                 h.step = .Saving
                 keep(mut s, record, .Sharing { then: .Shared { n: h.n } })
@@ -234,7 +234,9 @@ pub struct Taking {
     /// Its device's new key, if it made one.
     key: Option<Vec<u8>> = .None
     saves: Vec<Vec<u8>> = []
+    /// So many of them were looked at, by a reading of so many records.
     looked: u64 = 0
+    read_of: u64 = 0
     good: Vec<Vec<u8>> = []
     /// Logins, or edits of one, that would change what is not shared with it: they wait for the owner, and what they would change is not told to the member.
     /// `maybe`: those not tried yet. `log`: the vault's log with all of `good` and `held` in it, while the vault's own knew `log_of` records.
@@ -264,10 +266,25 @@ pub fn saves_in(m: app.link.In) -> Vec<Vec<u8>> {
 const HELD_MOST: u64 = 20
 const HELD_ALL: u64 = 100
 
-/// Looks at the next of them: one that would change a login that is not shared with the member waits for the owner (decision 72; the released app drops it).
-/// What does not open, and what is no login, is dropped. True: all are
-/// looked at. One in a round, since each reads every entry.
+/// Whether a member's saves can be looked at: against all that the vault has, so it is read again first where records came in since (as `takeSaves` waits for
+/// `whenReconciled`). False: that goes on now, and the next round asks again.
+pub fn ready(mut s: app.App) -> bool fails { app.call.Fault } {
+    if s.open.shows_all()? { return true }
+    // One that failed is tried again by `App.catch_up`.
+    if !s.open.behind && !s.saving() { s.change([], .Told { n: 0 }) }
+    false
+}
+
+/// Only where `ready` said yes in this round. Looks at the next of them: one that would change a login that is not shared with the member waits for the owner
+/// (decision 72; the released app drops it). What does not open, and what is no login, is dropped. True: all are looked at. One in a round, since each reads
+/// every entry.
 pub fn Taking.step(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
+    // Read again since: all of them once more, against what is there now.
+    if t.read_of != s.open.contents.log_of {
+        t.looked = 0
+        t.good = []; t.ids = []; t.asks = []; t.maybe = []; t.held = []; t.log = []
+        t.read_of = s.open.contents.log_of
+    }
     if t.looked >= t.saves.len() { return t.tried(s)? }
     if t.entries_of != s.open.version { t.entries.zeroize(); t.entries = app.shares.entries_frame(s.open.contents.entries); t.entries_of = s.open.version }
     let save = t.saves[t.looked].clone()

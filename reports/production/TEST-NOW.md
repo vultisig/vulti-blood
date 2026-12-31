@@ -5,11 +5,20 @@ session. **Test builds, for made-up vaults only**: no cryptographer has reviewed
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
 **The packages are of the seventh landing, main 666d275e4740c923fb27918fe261bd601ab25e82, build 4424**, one round for every
-platform; until its row says 4424, a row is of the package before. The fast gate has run on it (907 of 907); **the slow gate
-has not: `release/green` is the older 140106db0**. Main itself has gone on since: the eighth landing is 1528748d, build
-4425, the ninth **4b24db1de52dde8dac0e98f7aa5d9cc41daa2248, build 4426** (session A, 31 December 08:57 UTC; fast gate 908 of
-908, no slow gate). Of the eighth are the browser extensions' zips alone; from the ninth the Mac and the iPhone are built. The next whole
-round is a later landing, with the guides; the coordinating session names it.
+platform; until its row says 4424, a row is of the package before. **Both gates have passed on it: the fast one (907 of 907) and the slow one, whole
+(`release/green`).** Main itself has gone on since:
+
+- the eighth landing 1528748d, build 4425: the browser extensions' zips are of it;
+- the ninth 4b24db1d, 4426, and the tenth 494f8586, 4427: no package. **From 4425 to 4427 the slow gate is red** on one point, a
+  disk that hangs over a Lock; the Mac and the iPhone run a 4427 (their rows);
+- the eleventh **8d532ab8468bd50af0e0bb28312578735d68d9ed, 4428** (session A, 31 December 09:57 UTC): has the mend for that; fast gate
+  916 of 916, no slow gate yet, no package yet.
+
+**The Mac and the iPhone wait for 4429** (one Share button, the extension's mends, the redial of the link, the large vault), so
+that it is installed once; 4428 is skipped on them. The commit comes through the two Mac queues.
+
+The next whole round for the other platforms comes after the guides and the first-run page; the coordinating session names it.
+
 Blood 0.0.27: compiler 565f42c7 `f77f9ca7…b712b`, toolkit 7877893d. A row that names an earlier commit is of a
 package that is being rebuilt.
 A row says **awaited** where its session has not sent its package yet: that is not a package, do not go looking.
@@ -17,8 +26,9 @@ A row says **awaited** where its session has not sent its package yet: that is n
 **Build numbers.** The packages from before the sixth landing are all 26.46, build **4422**, so among them only the sum tells one from
 another. Those of the sixth are **4423**, those of the seventh **4424**.
 
-Status at 31 December 08:55 UTC: 4424 is there for Linux, Android and Wear OS, 4425 for the browser extensions; Windows (4423 now) is being built; the web app waits for its landing.
-The Mac and the iPhone have 26.46 (4422) installed. 4426 is the one for them; a build of 4424 that has begun is finished first.
+Status at 31 December 09:05 UTC: 4424 is there for Linux, Windows, Android, Wear OS and the web app, 4425 for the browser extensions.
+The Mac and the iPhone go their own way while their link is mended: their commit is the newest one in the two Mac queues
+(`reports/handoff/mac/QUEUE.md`, `ios/QUEUE.md`; at 09:35 UTC entries 161 and 54), build 4427, and both run it. If this page and a queue differ, the queue holds.
 
 ## The packages
 
@@ -26,13 +36,13 @@ The Mac and the iPhone have 26.46 (4422) installed. 4426 is the one for them; a 
 |---|---|---|---|---|
 | Linux .deb, .rpm, AppImage, x64 | attached for the owner in the Linux session's chat (no workflow makes them): `vulti-blood_26.46-4424_amd64.deb`, `vulti-blood-26.46-4424.x86_64.rpm`, `vulti-blood_26.46-4424_x86_64.AppImage` | .deb `88b344c5ef6066a4ab4f92b82e5e18466439e1c86c1e18eabd94ba36328fdd38`; .rpm `dd6b0f930601784afd97897eb025ca6c5c125c19823a40f14f32e059893c4660`; AppImage `db3264da7ffcae0da95bdf56155041e0701cce2dfc82b397116ae2e1c3664628` | **main 666d275e**; the AppImages packed from the finished .deb by `linux/pkg/appimage.sh` of 374e4eb22 (`vulti-wip/linux-files`), not on main | **26.46 (4424).** On these very files, by scripts on virtual desktops: a vault made and used 39 of 39 on X11 and on Wayland; the extension in a real Chromium 159, 33 of 33 (its shortcut set by the test, see "Known" below); an AI agent 29 of 29; a share by scanning 19 of 20, the one being the check's own (it looked for a button that is no longer on a Linux page); the .deb 15 of 15 and the .rpm 13 of 13 in a clean Ubuntu; 4424 over 4422 by apt; the AppImage 39 of 39 on X11 as root. All six: check 0, 80 pictures red. The .deb and the .rpm built on a second machine too (the release session's): the same bytes. **No real computer, no person; the icon not seen in a real desktop's menu** |
 | Linux .deb, .rpm, AppImage, arm64 | the same place: `vulti-blood_26.46-4424_arm64.deb`, `vulti-blood-26.46-4424.aarch64.rpm`, `vulti-blood_26.46-4424_aarch64.AppImage` | .deb `adcc856039d2964c896419a6766491f6f26ce2ea7af363e12af8c3b75f92a181`; .rpm `96191d4f3fb739dee52e49826e9e009c9e77a0b628829711f2b7ab1189e8213b`; AppImage `09eec28749224ed933e7d4877f28ac0c1e16a576f168b3b0baeb3c17dd860afc` | the same commit, by `linux/pkg/arm64.sh` | **26.46 (4424).** Built once; check 0; the pictures red; unpacked. **No window, no install, no keyring on arm64, by anybody** |
-| Windows EXE, MSI, x64 and arm64 | workflow run [52927753634](https://github.com/vultisig/vulti-blood/actions/runs/52927753634), artifacts `vulti-blood-TEST-windows-x64` and `vulti-blood-TEST-windows-arm64`; a GitHub sign-in is needed; kept 14 days. In each: the setup `.exe`, the `.msi`, `READ ME.txt`, `SHA256SUMS`, `Start without Windows Hello.cmd` | x64 setup.exe `2f0ae62982da09cea2df71d4d38befaeca5257a4e704d2a50a0d8ebabf4ae45f`, x64 .msi `470935f906e8ceedbdbbdcb8f2d1e1490ab2bb7c10998a6417679b3da7c81625`, arm64 setup.exe `ea1934f5284987fe8b744205aec032ad4d30d1818982296beecaeed015679132`, arm64 .msi `3292a5c5fb021d051cd740284f39bb733dbc55e52bc3e0dd68d5975d3df5af76` | main bb23007d | **26.46 (4423)**, red icon, its window in screenshots. The run is green on both processors: a script installed and used each of the four files, 56 good, 0 bad; the MSI's own check 48 of 48, the EXE's 44 of 44 (the Windows session's counts and sums). 4424 is being built: run 52930053477. **No person has run them; Windows Hello and the `.cmd` starter have not been run** |
+| Windows EXE, MSI, x64 and arm64 | workflow run [52930053477](https://github.com/vultisig/vulti-blood/actions/runs/52930053477), artifacts `vulti-blood-TEST-windows-x64` and `vulti-blood-TEST-windows-arm64`; a GitHub sign-in is needed; kept 14 days. In each: the setup `.exe`, the `.msi`, `READ ME.txt`, `SHA256SUMS`, `Start without Windows Hello.cmd` | x64 setup.exe `42a8a4f0141ce584ab7bb4280b974fc2aebc261e843ac832a74620c113025173`, x64 .msi `a154892e8307053c534b8bd18006f00bfc2ff37256a8ef7354d8c4ec1607f118`, arm64 setup.exe `49907d66e7a9b3cfc6fd8ad3a6412494ef921d7bdd7c2a5019d7d11c9469e5f8`, arm64 .msi `841c185eae21500559c848942cf6b1182a57df3c0b57668becb2bfe7df74795a` | **main 666d275e** | **26.46 (4424)**, red icon, its window in screenshots. The whole run is green on both processors: a script installed and used each of the four files, 56 good, 0 bad (the Windows session's count). The extension inside has the old key Ctrl+Shift+L, which Chrome and Edge keep for themselves: use its popup. **No person has run them; Windows Hello and the `.cmd` starter have not been run** |
 | Android APK, arm64 | two APKs attached for the owner in the Android session's chat (no workflow makes them): `vulti-blood-26.46-4424-arm64-test-666d275e4.apk` (`org.vulti.blood`) and `vulti-blood-try-26.46-4424-arm64-test-666d275e4.apk` (`org.vulti.blood.try`, "Vulti Blood Try"). The same throwaway key as the 4422 files, so they go over those. Rebuild of the first: `VULTI_ANDROID_ID=org.vulti.blood VULTI_APP_NAME="Vulti Blood" VULTI_CHROME_ID=- VULTI_EDGE_ID=- sh release/build.sh android OUT`, then `zipalign -P 16 4` and `apksigner` with any key; the unsigned one is `dd6cf003cf7b2f04ba4ea7fe0a8b5eb025586c97b87c82593a1ad621ae55f9c1` | `org.vulti.blood`: `b53f5860005ada183b664e28f2250fa00bc450be982c6e3e5cf6e0682bff2432`; `org.vulti.blood.try`: `683ac73f08f3a5217a1b12c20cc8ae456f53fc9c897c33b47e9decea58b4ad48`; 14,150,045 bytes each | **main 666d275e** | **26.46 (4424)**, Android 12 or later, a throwaway key. The check ends 0 on the first (0 of 55); on the try one it is red for that one's own name and id alone. Both manifests: screenshots allowed, links for setting up 2FA codes taken. The Android and Wear scripts on this commit: 60 of 61, the one being a test that did not compile (mended on `vulti-wip/android-scripts-7`), no fault of the app. The same commit built for x86-64 on the emulator (Android 14): opened a vault of earlier builds, linked to a PC by a relay on that machine, synced 57 entries. **Neither has been started on an arm64 phone** |
-| The wasm app | <https://vultisig.github.io/vulti-blood/app.html> (the full app); <https://vultisig.github.io/vulti-blood/> (laptop, phones and a watch in one page, made-up data, keeps nothing). An earlier page (db9d38edd) showed all text four times too large: if you see that, reload | a folder is served, no archive: `demo.wasm` `75ba7e757e22d3eff522f97722244a5a25b42444ffe99fb8f94b6956c36105c0` | branch `gh-pages` 17389921c, published from main 3fec31617, before the sixth landing (compiler 565f42c7, toolkit 7877893d) | its commit's build number is 4422; tell the page by the sum (this one measured in the branch too). Deployed 31 December; new: a pasted password leaves no copy (0 of 30); all its suites 0 bad; the text at its right size, the red shield as the icon in the browser's tab, "An experiment, for test vaults only" on both addresses (the wasm session). **Nobody here has opened the address.** Next: 26.46 (4424) of main 666d275e is built, once, check 0 (`demo.wasm` `725fb38de2dc6bf2619cbf298506718215cef65c35c8dfc6cec8c868e93929ff`); it is not on the address yet: its suites run, then session A lands it |
+| The wasm app | <https://vultisig.github.io/vulti-blood/app.html> (the full app); <https://vultisig.github.io/vulti-blood/> (laptop, phones and a watch in one page, made-up data, keeps nothing). If a page looks like an old one, reload | a folder is served, no archive: `demo.wasm` `725fb38de2dc6bf2619cbf298506718215cef65c35c8dfc6cec8c868e93929ff` (read in the branch too) | **main 666d275e**; branch `gh-pages` 34c2e41f | **26.46 (4424)**, "Build 4f1d2db8" on the page. Deployed 31 December. The wasm session's suites on this module: 0 bad, in Chromium and Firefox; a vault of before opens; a pasted password leaves no copy (0 of 18); every text at its size; the red shield as the icon; "An experiment, for test vaults only" on both addresses. **Not run: Safari, a phone, pairing on this module. Nobody here has opened the address** |
 | Wear OS | two APKs attached for the owner in the Wear session's chat (no workflow makes them), red: `vulti-blood-wear-26.46-4424.apk` for a 64-bit watch, `vulti-blood-wear-26.46-4424-32bit-TEST.apk` for a 32-bit one. The same test key as before, so `adb install -r FILE.apk` goes over every earlier one. Rebuild of the first: `VULTI_ANDROID_ID=org.vulti.blood VULTI_APP_NAME="Vulti Blood" sh release/build.sh wear OUT`, then sign with any key (unsigned APK `624caa0645c4d1c85ed9fce7026e511607ebb34884500532b81b96ccb0238de2`) | 64-bit `fd19a395a6d8d037a2a78b64f6351228739eb55b86782985a83878410ad2dfa2`; 32-bit `673771a49e8edefbaf5f2f1ecb12ef0914f7e3d178085579033a091d7a8c2321` | **main 666d275e**. **The 32-bit one is a test-only build**: its core is from 071fb4fd0 by vulti/targets-armv7 fbe51aef, not the pin | **26.46 (4424).** `release/build.sh wear` ends 0 on the 64-bit one (0 of 53); no gold in either package. The 64-bit file itself, installed over 4422 on the emulator (Wear OS 4), starts, shows the red shield and 26.46 (4424), no crash. **The 32-bit one has been started nowhere.** Its core and app libraries are the very bytes of 4422's, which was seen red on the emulator, installed and started there, and walked from the released core to this one and back on two emulators over Bluetooth, 16 of 16 (the Wear session). **Nobody has run either on a real watch** |
 | Browser extensions | not downloadable: built by the commands in "Extensions" below, on any machine with git and python3; **with the red icon** | on the release session's Linux (the sums follow the commit's time): chrome = edge `0e1a166afac4299d790a861eb457d96847cf7725abb89604a1a994f91af811bb`, firefox `0a949831984792f5a8aa0177c7457f31b4d48b7e2d92dd7e2ff0d0c03e375051`, try `72d2ebb9675ecf56b2714753458af4f33d94dd76d9ac481ecd7bc4381ccef3f8` (a Mac's zlib may pack to other bytes; the files inside are the same) | **main 1528748d**, the eighth landing | **26.46.4425**, alone of that landing: its key to fill is Alt+Shift+L on Linux and Windows, where Chrome and Edge keep Ctrl+Shift+L for themselves; on a Mac Command+Shift+L, asked of no Mac's browser yet. `release/build.sh extensions` twice and the commands below once: the same sums (the try file by the commands alone); check 0 of 52; the icons taken back out of all four files: red. The mend's own tests and 174 of 174 in Chromium on Linux were the extensions session's, on its branch. On a Mac: nothing run yet |
-| Mac | built by the Mac agent: `sh scripts/test-now/mac.sh`, "Mac" below; it ends with the path of the .app and of a `-local.dmg` and their SHA-256 | printed by the script. Installed first: program `741102278b0dacb76551fff82006d534d0bf667551a42c036c84bc9d6478b91c` | next: main 4b24db1d (build 4426). Installed first: 56922ef5b. **Runs now, by the coordinating session's word from the relay, not seen by us: 2c94b1300** (`vulti-wip/mac-workspace-quote`), program `120fea527091ad35ff3262a175ba5dea34de272c24fb2569bf7fd84ead50dc0e` | 26.46 (4422), `org.vulti.blood`, first installed over 26.45 (4420) by the owner's word ("you can replace vulti blood on mac, it's test ony"), with Safari's extension and AutoFill; it kept its vault (the relay's word). 2c94b1300 has the red extension icon, and its window can be seen in screenshots (read in its source). The first run's app (`454c8392…`) is not to be installed. The "Check first" list: not told yet |
-| iPhone | built by the iOS agent: `sh scripts/test-now/iphone.sh DEVICE`, "iPhone" below; it ends with the path of `VultiBlood.app`, its SHA-256 and the two lines that install and start it | printed by the script. Installed: program `ba87d89092bd7b10cac53daf0abfeff6b53ff8307a484d8d31ab1f2aa2b3a61a` | next: main 4b24db1d (build 4426). **Runs now, by the coordinating session's word from the relay, not seen by us: c890c5644 with the reworded message in `workspace.sh`**, the same app code as the Mac's 2c94b1300 | 26.46 (4422), `org.vulti.blood`, on the owner's iPhone Air, over f90621f26 of the same number (`8e2b51a3…`), on the owner's yes; data kept; up for the 14 s it was watched. **What its screen shows, and the unlock with the Mac on this build: not told yet** (on f90621f26 the owner said "ios-mac unlocked"). Screenshots and shared screens work in it (read in its source). There is no trial build for a phone |
+| Mac | built by the Mac agent: `sh scripts/test-now/mac.sh`, "Mac" below; it ends with the path of the .app and of a `-local.dmg` and their SHA-256 | printed by the script. **Runs now:** `libvulti_blood.dylib` `860edc47b5f3c1276a0a2b2693ce91ee07918d040f12849338f8fee0af80429a` | `vulti-wip/devices-4427` 895344604b046d6858b5ed51157af9c93286d04e with logging of the link (32624b7b0, a26aef27d; the Mac's own 26317b8b2) | **26.46 (4427)**, `org.vulti.blood`, over 4422; by the coordinating session's word from the Mac agent, not seen by us. The next build for it must be 4428 or higher. The "Check first" list: not told yet |
+| iPhone | built by the iOS agent: `sh scripts/test-now/iphone.sh DEVICE`, "iPhone" below; it ends with the path of `VultiBlood.app`, its SHA-256 and the two lines that install and start it | printed by the script. **Runs now:** program `7803d4c5853f40454c6506c26e786a97a9f847094e5e177e35cc528e7ebb5661` | the same 895344604 with logging of the link (32624b7b0) | **26.46 (4427)**, `org.vulti.blood`, on the owner's iPhone Air, over 4422; the phone itself says 4427; by the same word. The next build for it must be 4428 or higher. **Known, being mended: the prompt for a code closes by itself after "Show code"; the code does reach the device that asked.** The rest of "Check first": not told yet. There is no trial build for a phone |
 | Apple Watch | built by the iOS agent: steps W0 to W6 in "Apple Watch" below | | main 140106db0, with a compiler of its own for the watch (vulti/targets-watch 826127a6; the one the Mac has, 58cbbf01 with one line changed, does for this test) | W1 to W4 run on the Mac: no real watch is seen by it (W1 lists simulators: do not take one for `WATCH`); W2's second part stopped (`sys/random.h` not in the watchOS 27.2 SDK), its sizes asked by hand; W3 and W4 made the compiler, the std and the arm64_32 library. **Next: the red icon lines and W5a. W5 and W6 not begun**: they wait for a real watch and the owner's yes (W5 writes to the account). Useful only with the iPhone app of this tree under `org.vulti.blood` ("iPhone" below, built with the watch app inside) |
 
 ## Which std library a package was built with (31 December 07:40 UTC)
@@ -71,7 +81,7 @@ source of truth is `mac/ui-shell/AppIcon.icon`: a gradient srgb 0.95,0.19,0.28 �
 | Wear OS | **red, checked, in the packages above** (fea2766be; on main as f13dc5606) | the launcher icon is `android/ui_shell`'s three red vectors, laid over in the build; the first screen's shield, buttons and tick, which the released app's Kotlin drew gold, have the Blood app's dark colours. No splash, tile, complication or ongoing-activity icon. `wear/release.sh` looks into the finished APK and stops at gold. By the files, and by eye on the emulator (4422, the same libraries) |
 | Windows (program, taskbar, tray, installer, MSI) | **red in the package above** (201f8f08c; on main since bb23007d) | `windows/pkg/vulti.ico` at the package's commit: its 7 pictures are red (measured here, in the source; the packages themselves were not opened here). No other picture: the setup and the MSI have no banner. **Earlier Windows packages, those of run 52914640361 too, have the gold icon: do not use them** |
 | Linux (.deb, .rpm, AppImage: the applications menu) | **red, checked, in the packages above** (a640703bf; on main since bb23007d) | the red shield at 16, 24, 32, 48, 64, 128, 256 and 512, drawn from `AppIcon.icon` by `linux/pkg/icon.py`; the AppImage's own icons are the same file; the extension inside the packages is red too. All 80 pictures taken back out of the six files: 0 faults (the Linux session). Not seen in a real desktop's menu |
-| The wasm app (the page's icon, its manifest, the tab) | **red, checked, on the page above** (on main; published as gh-pages 17389921c, whose own icon was measured here) | `web-demo/host/icon.svg` with the gradient and the shield of `AppIcon.icon`, `icon-192.png` and `icon-512.png` drawn from it, a favicon on both pages: the three on main measured here, 0 faults. The app's own first page shows the red shield on a white disc over a pale ground: that is the shared app's picture on every platform |
+| The wasm app (the page's icon, its manifest, the tab) | **red, checked, on the page above** (on main; published as gh-pages 34c2e41f, whose own icon was measured here) | `web-demo/host/icon.svg` with the gradient and the shield of `AppIcon.icon`, `icon-192.png` and `icon-512.png` drawn from it, a favicon on both pages: the three on main measured here, 0 faults. The app's own first page shows the red shield on a white disc over a pale ground: that is the shared app's picture on every platform |
 | Browser extension (toolbar, extensions page; Safari's and AutoFill's too) | **red, checked, in the zips above** (on main, 18a6f2a03) | the shield drawn from the Mac's icon; the popup, the badge and AutoFill's panel in the app's own colours; the store zips refuse an icon that is not red. The four icons inside each rebuilt file measured here: 0 faults. **The `.appex` icons were not run** (their tool needs a Mac) |
 | The shield on the locked home, the medallions, the primary buttons | **red, checked** | the app's own constant, not the system's accent: `primary` in `blood/ui_app/screens/look.blood`, dark 0xFF4A55 and light 0xB3122A (session A); held by the check from d432b48b |
 | About | the Mac's is macOS' own panel with the app's icon; on the other systems no picture of ours is in one (session A) | |
@@ -94,8 +104,8 @@ Apple Watch and the Pixel: the owner, asked whether its vaults are test vaults t
 "yes they are trial vaults" (decision 89; Mac queue 145, iOS queue 43). **The released app, `org.vulti.app`, is never
 touched.** Four conditions hold for every such install (decision 82's):
 1. test vaults only;
-2. the build is above the one replaced: 4422 or above over 26.45 (4420); **4423 or above on the Mac and the iPhone, which have
-   4422 now**;
+2. the build is above the one replaced: 4422 or above over 26.45 (4420); **4428 or above on the Mac and the iPhone, which have
+   4427 now**;
 3. BEFORE removing or replacing, the agent writes into its RESULTS what was installed: version, build, what data it
    held, and the names it was found by (folder, key service, key group, app group);
 4. nothing uploaded, notarized or published.
@@ -322,7 +332,17 @@ in `Google/Chrome/NativeMessagingHosts` (always) and in Brave's, Edge's and Mozi
 this was mended and has not been seen on a Mac). An older Vulti Blood extension loaded for an earlier test has the
 same id: remove it first. The released app's extension has another id and may stay.
 
-The app puts the folder a browser loads into Downloads; the paths above are its own copies. **The links to try on a Mac** (the
+The app puts the folder a browser loads into Downloads; the paths above are its own copies.
+
+**After every new version of the app, 4429 first of all, the extension has to be renewed in the browser as well:**
+1. Start the new app, Settings, AutoFill, Brave (or the browser it is): the folder is copied to Downloads again. Leave it there,
+   the browser runs the extension from it.
+2. In `brave://extensions` press the round arrow (Reload) on Vulti Blood's card. If the card is gone or red: Load unpacked,
+   the folder in Downloads.
+3. Reload the page with the login, then try. Without step 2 Brave goes on running the old one, and its faults look like the new
+   app's.
+
+**The links to try on a Mac** (the
 extensions session; a test vault; an app whose build says "with Safari's extension and AutoFill"; `<app>` is "Vulti Blood"
 or "Vulti Blood Try"). **None of it has been seen on a Mac.** Settings, AutoFill:
 1. Chrome (then Brave, Edge, Arc, Vivaldi, Firefox if there). Wanted: macOS may ask once for Downloads, allow; Finder comes
@@ -400,12 +420,15 @@ commands above has been run**.
 ### Mac
 (the shell session; mended by the extensions session after the first run on the Mac)
 
-**For the Mac's and the iPhone's parts the checkout is main 4b24db1d, build 4426** (one of 4424, main 666d275e, that has begun
-is finished). New in it, seen on no Mac and no iPhone yet: a guide of drawings for AutoFill; press its button "Open AutoFill
+**For the Mac's and the iPhone's parts the checkout is `vulti-wip/devices-4427` 895344604b046d6858b5ed51157af9c93286d04e,
+build 4427** (the tenth landing's 174eff4e1 and the mend of the Inbox's "Not connected."), one commit for both; the two Mac
+queues hold where they name a newer one. **Known in 4425 to 4427 (session A): after a save was given up on a disk that hangs,
+one job goes on waiting for the disk; mended in 4428.** New: two mends of the link between the Mac and the iPhone, texts
+that are easier to read, and a guide of drawings for AutoFill; press its button "Open AutoFill
 Settings" once on each and write down what opens. Nothing before main bb23007d builds on a Mac: macOS' own shell stops at a
 message in `workspace.sh` there. It has the red icon in the browsers' extension too, and screenshots and
-shared screens work ("capture is allowed" in the script's last lines). **It is build 4426, above the 4422 that the Mac and the iPhone
-have.** What the Mac has built already stays (the
+shared screens work ("capture is allowed" in the script's last lines). **Both have it now (4427): the next build for them
+is 4428 or higher.** What the Mac has built already stays (the
 compiler is not built again). The script's last lines must say "with Safari's extension and AutoFill" and "missing
 nothing"; if they say anything else, send `autofill.log` and `safari.log`.
 
@@ -416,7 +439,7 @@ vultisig/blood and vultisig/vulti into `~/vulti-test-now` unless `BLOOD_SRC` and
 
 ```sh
 git clone https://github.com/vultisig/vulti-blood vulti-blood-test && cd vulti-blood-test
-git checkout 4b24db1d
+git fetch origin vulti-wip/devices-4427 && git checkout 895344604
 # the profile inside the installed app is used if there is one; else PROFILE=<a macOS development profile for org.vulti.blood>
 sh scripts/test-now/mac.sh
 ```
@@ -455,7 +478,7 @@ to see which, and what to try). The browsers' extension files are inside, with t
 ### iPhone
 (the shell session)
 
-From the same checkout as the Mac's: main 4b24db1d, build 4426, with the same new guide to look at.
+From the same checkout as the Mac's: `vulti-wip/devices-4427` 895344604, build 4427, with the same new guide to look at.
 
 **The script has not run to its end on a Mac**: the iOS agent took its steps from f90621f26, let Xcode build unsigned and signed by
 hand. On Linux: both libraries compiled (not linked by Xcode), the type check green,

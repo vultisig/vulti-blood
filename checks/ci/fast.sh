@@ -15,9 +15,11 @@ rm -rf "$ws" "$ws.devices"; "$app/workspace.sh" "$ws" > /dev/null; said "the wor
 db=$("$app/db.sh" push-app "$ws"); [ -z "$db" ] || export BLOOD_DB=$db
 (cd "$ws" && blood build app.main -o "$ws/built"); said "the program"
 out=$(mktemp); trap 'rm -f "$out"' EXIT
-{ "$app/devices.sh" "$ws/built" "$ws.devices" && python3 "$app/../ui_secure/app/onlooker.py" "$ws/built" "$ws.devices" one; } > "$out" 2>&1 & walks=$!
 bad=0
-(cd "$ws" && blood test app --skip-tag slow --slowest 6 < /dev/null) || { echo "fast: NOT ALL GREEN" >&2; bad=1; }; said "the fast tests"
-wait $walks || { tail -30 "$out" >&2; echo "fast: two or three devices fail (devices.sh), or the disk tells the vault from its decoy (onlooker.py)" >&2; bad=1; }
+# The devices and the onlooker first, then the tests, as push.sh has it: beside each other on GitHub's 4 cores four tests that wait on clocks ran out
+# of their 30 and 60 seconds (run 52920561054, 2026-12-31: 898 of 902; in a green run the longest had taken 44 of its 60). No limit is changed.
+{ "$app/devices.sh" "$ws/built" "$ws.devices" && python3 "$app/../ui_secure/app/onlooker.py" "$ws/built" "$ws.devices" one; } > "$out" 2>&1 \
+    || { tail -30 "$out" >&2; echo "fast: two or three devices fail (devices.sh), or the disk tells the vault from its decoy (onlooker.py)" >&2; bad=1; }
 tail -2 "$out"; said "two and three devices, the onlooker"
+(cd "$ws" && blood test app --skip-tag slow --slowest 12 < /dev/null) || { echo "fast: NOT ALL GREEN" >&2; bad=1; }; said "the fast tests"
 exit $bad

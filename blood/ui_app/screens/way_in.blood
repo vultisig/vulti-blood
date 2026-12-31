@@ -114,7 +114,7 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
         // Tiny at the foot, 6 over the window's end (RootView.swift:933). It scrolls with the rest, and so lies over nothing.
         v.col("versionline", ui.Box { align: .Center, pad: ui.Insets { left: 0.0, top: 1.0, right: 0.0, bottom: 0.0 } }) { mut v =>
-            app.look.say(mut v, "version", s.system.about.version, app.look.SMALL, ui.FACE_REGULAR, app.look.mixed(c.surface, c.soft, 0.7))
+            app.look.say(mut v, "version", s.system.about.version, app.look.SMALL, ui.FACE_REGULAR, c.soft)
             v.describe_name(s.words.with("Version {0}", [s.system.about.version.clone()]))
         }
     } }
@@ -322,7 +322,7 @@ fn card_row(s: App, mut v: ui.View<Msg>, key: str, label: str, value: str, hidde
         let room = s.wide(480.0) - 36.0 - if hidden { 100.0 } else if key == "network" { 82.0 } else { 50.0 }
         v.col("words", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
             let focus = hidden && !masked && key == "password" && s.seen.is_some()
-            if !focus { app.look.say(mut v, "label", label, 10.0, ui.FACE_REGULAR, c.soft) }
+            if !focus { app.look.say(mut v, "label", label, app.look.SMALL, ui.FACE_REGULAR, c.soft) }
             if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: ui.Font.sized(if focus { PASSWORD_PT } else { app.look.BODY }, ui.FACE_MONO), style: v.style(ui.Style { color: .Some(c.text), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: true }, true) } }
             else {
                 let text = if masked { mask.clone() } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, ui.FACE_REGULAR), room) }

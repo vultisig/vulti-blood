@@ -154,7 +154,7 @@ fn words(inside: str, person: str) -> app.words.Words needs { std.sys.Fs } {
 layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move version: str, media: Option<app.phone_media.Queue>, scripted: bool): app.host.Host needs { PhoneSheets, PhoneActions, std.sys.Fs, std.os.Libc } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         if media is .Some(q) {
-            if !scripted && job is .Fetch { url, accept, most } && (accept == "image/*" || url == app.help.FILE) {
+            if !scripted && job is .Fetch { url, accept, most } && (accept == "image/*" || accept == "application/json") {
                 return app.phone_media.download(q, url, accept, most)
             }
             if !scripted && job is .BreachRange { prefix } { return app.phone_media.health_range(q, prefix) }
@@ -269,20 +269,28 @@ fn started(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, resume:
         std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
             provide { std.sys.Threads.Live, ui_shell.jobs.AppleDecoder } {
                 app.phone_media.install(mut k.media, k.bell, mut k.threads)
-                if !k.scripted {
-                    let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")
-                    app.with_iroh(mut o, k.identity, app.host.stored(k.folder, .Flag { key: app.system.IROH_OFF }).yes())
-                    provide { AskApple } {
-                        match move (try open_road(move o)) {
-                            .Ok(w) => k.way.push_linear(move w),
-                            .Err(_) => std.sys.Stdio.eprintln("Pairing network unavailable"),
-                        }
-                    }
-                }
+                begin_road(mut k)
             }
         })
     }
     h
+}
+/// The way to other devices, where there is none yet: at the start, and at each return to the front if that failed.
+fn begin_road(mut k: Kept) needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Threads, std.os.Libc } {
+    if k.scripted || !k.way.is_empty() { return }
+    let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")
+    app.with_iroh(mut o, k.identity, app.host.stored(k.folder, .Flag { key: app.system.IROH_OFF }).yes())
+    provide { AskApple } {
+        match move (try open_road(move o)) {
+            .Ok(w) => k.way.push_linear(move w),
+            .Err(_) => std.sys.Stdio.eprintln("Pairing network unavailable"),
+        }
+    }
+}
+fn begin_road_again(h: u64) needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Threads, std.os.Libc } {
+    if h == 0 { return }
+    let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
+    std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| begin_road(mut k))
 }
 /// Each export is these three lines, so that a test can have what is below.
 fn opened(begun: [u8], previous: u64 = 0, wake: Option<ui_shell.bell.Bell> = .None, resume: Option<app.places.Mount> = .None) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Fs, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
@@ -374,6 +382,7 @@ layer PlainBar: BarMaterial {
 @export("blood_ios_event")
 pub fn phone_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 {
     provide { std.Unsafe, ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        if kind == ui.ios.EV_EXTERNAL && a == FOREGROUND { provide { std.sys.Threads.Live, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec } { begin_road_again(h) } }
         let flags = provide { PhoneBar, LiveActions, LiveSheets } { event_drawing(h, kind, mods, a, b, now, still, text) }
         if kind != END { provide { WatchKit } { watch_out(h, kind == ui.ios.EV_EXTERNAL && is_watch(a)) } }
         phone_display(h, false)
@@ -388,6 +397,8 @@ fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: 
     let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now }
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
     std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
+        // iOS takes the sockets of an app that sleeps, and nobody says so: the simulator does not (reports/ios/after-sleep.md).
+        if kind == ui.ios.EV_EXTERNAL && a == FOREGROUND && !k.way.is_empty() { k.way[0].woke() }
         let (folder, bell) = (k.folder.clone(), k.bell)
         let notices = k.told.share()
         defer std.sync.Shared.release_mutex<Vec<ui_shell.lock_on.Event>>(move notices)

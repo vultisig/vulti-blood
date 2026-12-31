@@ -107,6 +107,8 @@ pub fn queued() -> Vec<Queued> needs { app.device.Disk } {
     let room: u64 = app.inbox.ROOM
     for x in all {
         if out.len() == 256 { break }
+        // Whether it is to stay here could not be said once it went: it would go again and again.
+        if app.device.Disk.checked_read("$DIR/inbox/${x.1}.mine").is_none() { continue }
         let b = app.device.Disk.read("$DIR/inbox/${x.1}.bin") ?? continue
         if b.len() <= 8 || b.len() - 8 > 65536 { continue }
         let cost = b.len() + 2048
@@ -121,8 +123,9 @@ pub fn queued() -> Vec<Queued> needs { app.device.Disk } {
     out
 }
 /// The owner's device has them, or has seen them: it does not say which it took, and may not, since that would tell of logins that are not shared. A login of
-/// ours goes no more, and stays here (`.mine`) until a package has it (`arrived`); anything else goes.
-pub fn delivered(names: [str], now: u64) needs { app.device.Disk } {
+/// ours goes no more, and stays here (`.mine`) until a package has it (`arrived`); anything else goes. How many are done with: the others go another time.
+pub fn delivered(names: [str], now: u64) -> u64 needs { app.device.Disk } {
+    let done: u64 = 0
     for n in names {
         // Not to be told now: it stays as it is, and goes over once more. The owner's device knows it by its record.
         let .Some(kept) = app.device.Disk.checked_read("$DIR/inbox/$n.mine") else { continue }
@@ -131,7 +134,9 @@ pub fn delivered(names: [str], now: u64) needs { app.device.Disk } {
         if stays && !app.device.Disk.write("$DIR/inbox/$n.sent", std.bytes.of_str("$now")) { continue }
         for end in ["bin", "note", "meta", "notes"] { if !(stays && end == "note") { app.device.Disk.remove("$DIR/inbox/$n.$end") } }
         if !stays { app.device.Disk.remove("$DIR/inbox/$n.mine") }
+        done += 1
     }
+    done
 }
 
 /// A login that this device saved for the owner and sent, and that no package has shown yet. `at`: when it went, as its mark says; 0: it does not.
@@ -150,7 +155,11 @@ pub fn sent() -> Vec<Sent> needs { app.device.Disk } {
 /// After this long the person is asked whether it is still wanted.
 pub const SENT_FOR: u64 = 30 * 86400
 /// It is wanted still: asked again after as long. False: the disk refused.
-pub fn keep_sent(name: str, now: u64) -> bool needs { app.device.Disk } { app.filer.last(name) != name || app.device.Disk.checked_read("$DIR/inbox/$name.sent") == .Some(.None) || app.device.Disk.write("$DIR/inbox/$name.sent", std.bytes.of_str("$now")) }
+pub fn keep_sent(name: str, now: u64) -> bool needs { app.device.Disk } {
+    if app.filer.last(name) != name { return true }
+    // Gone meanwhile, a new mark would be a row without a login.
+    match app.device.Disk.checked_read("$DIR/inbox/$name.sent") { .Some(.Some(_)) => app.device.Disk.write("$DIR/inbox/$name.sent", std.bytes.of_str("$now")), .Some(.None) => true, .None => false }
+}
 /// The person does not want it any more. False: something of it is there still. The login first, so that none is left of which nothing is said.
 pub fn drop_sent(name: str) -> bool needs { app.device.Disk } { if app.filer.last(name) != name { return true }; for end in ["mine", "sent", "note"] { if app.device.Disk.checked_remove("$DIR/inbox/$name.$end").is_none() { return false } }; true }
 

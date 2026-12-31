@@ -326,9 +326,10 @@ pub fn deliver(now: u64) -> u64 needs { app.device.Disk, std.sys.Random } {
             if !write("inbox/${s.mark}/$name.bin", q.save) { break }
             gone.push(q.name.clone())
         }
-        app.member.delivered(gone, now)
+        // One that this disk does not let go is still queued: it goes another time, not again now.
+        let done = app.member.delivered(gone, now)
         n += gone.len()
-        if gone.is_empty() || gone.len() < all.len() { return n }
+        if gone.is_empty() || gone.len() < all.len() || done < gone.len() { return n }
     }
 }
 

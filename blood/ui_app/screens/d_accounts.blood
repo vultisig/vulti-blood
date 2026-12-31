@@ -148,7 +148,7 @@ fn record_kept(mut s: app.App) {
 fn take_one(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } {
     let (t, paths) = move std.mem.replace(mut s.system.accounts.taking[0], (app.share.Taking {}, []))
     let went: Result<(), app.call.Fault> = try {
-        if !t.step(s)? { s.system.accounts.taking[0] = (move t, move paths); return }
+        if !app.share.ready(mut s)? || !t.step(s)? { s.system.accounts.taking[0] = (move t, move paths); return }
         let _ = try s.system.accounts.taking.remove(0)
         let record = t.finish(mut s)?
         app.share.keep(mut s, record, .TakenIn { paths: move paths })

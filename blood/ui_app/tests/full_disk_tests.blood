@@ -595,6 +595,9 @@ test "a round that is given up after Lock: once the disk is back the slots and a
                                 for _ in 0..3000 { app.work(mut w.s); if !w.s.saving() && !w.s.old_waits() { break }; nap() }
                                 assert !w.s.saving() && app.patient.is_out(late)
                                 assert (w.s.error == "Could not save the vault") == person
+                                // While the disk hangs nothing is begun for the times: it would only wait behind the call that is out.
+                                for _ in 0..20 { app.work(mut w.s); nap() }
+                                assert app.patient.is_out(late) && w.s.running.is_empty()
                                 h.with_mutex { mut x => x.on = false }
                                 for _ in 0..3000 { app.work(mut w.s); nap(); if w.s.none_out() && !app.patient.is_out(late) && w.s.running.is_empty() { break } }
                                 for _ in 0..20 { app.work(mut w.s); nap() }

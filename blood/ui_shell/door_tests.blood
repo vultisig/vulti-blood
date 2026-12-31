@@ -171,3 +171,19 @@ test "one at a time: a stranger gives none and is closed unread, the next may co
         }
     } }
 }
+
+test "a browser's burst of helpers waits at the door: forty at once, and none is refused" {
+    provide { std.sys.Host } { provide { std.os.Libc } {
+        let dir = std.r#test.TempDir.new_in("/tmp", "d")?
+        defer dir.close_quiet()
+        let path = "${dir.path()}/own/a.sock"
+        let l = listening(path)?
+        let came = Vec.new_linear<std.os.Fd>()
+        // Nobody is let in meanwhile, as while macOS checks who the first one is.
+        for _ in 0..40 { match move try std.os.unix_connect_nonblocking(path) { .Ok(c) => came.push_linear(move c), .Err(_) => () } }
+        let n = came.len()
+        std.Vec.drain_with(move came) { move c => std.os.close_quiet(move c) }
+        l.close()
+        assert n == 40
+    } }
+}

@@ -1155,14 +1155,23 @@ async function fillAskedCode(tab, ask, code) {
 // fills the code into the page, popup open or not. Each ask keeps the
 // worker awake; it gives up with the ask (OWN_ASK_MS).
 const OWN_ASK_MS = 2 * 60 * 1000;
+// Where an ask stands. The worker and the popup both want to know, each second: what one has under way is the other's too.
+const asksOut = new Map();
+function askState(id) {
+  if (!asksOut.has(id)) asksOut.set(id, native({ type: "code-ask-status", id }).finally(() => asksOut.delete(id)));
+  return asksOut.get(id).then((reply) => ({ ...reply }));
+}
+// The app knows nothing of it any more: another vault is in front, or the app was started again.
+const askOver = (reply) => reply.error === "gone" || reply.error === "unknown ask";
 async function awaitOwnCode(tab, ask) {
   while (Date.now() - ask.at < OWN_ASK_MS) {
     await new Promise((r) => setTimeout(r, 1000));
     const now = (await chrome.storage.session.get(askKey(tab.id)))[askKey(tab.id)];
     // Another ask took the tab's place, or the tab closed.
     if (!now || now.id !== ask.id) return;
-    const reply = await native({ type: "code-ask-status", id: ask.id }).catch(() => null);
-    if (!reply?.ok) return;
+    const reply = await askState(ask.id);
+    // One poll that failed is no answer: the next one may be.
+    if (!reply.ok) { if (askOver(reply)) return; continue; }
     if (reply.state === "given") {
       const filled = await fillAskedCode(tab, ask, reply.code).catch(() => false);
       // Kept with the ask for as long as the code lasts: the popup shows it
@@ -1439,7 +1448,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         await chrome.storage.session.remove(askKey(tab.id));
         return { ok: true, state: "none" };
       }
-      const reply = await native({ type: "code-ask-status", id: ask.id });
+      const reply = await askState(ask.id);
+      // Not answered: the ask goes on, and the popup asks again. `away`: why, for when it lasts.
+      if (!reply.ok && !askOver(reply)) return { ok: true, state: "asking", away: String(reply.error || ""), username: ask.username, ...(ask.own ? { own: true } : {}) };
+      if (reply.error === "unknown ask") { await chrome.storage.session.remove(askKey(tab.id)); return { ok: true, state: "ended", username: ask.username, ...(ask.own ? { own: true } : {}) }; }
       // "gone": the ask was the other vault's. Said once: the ask is dropped here, so the popup,
       // which starts again on hearing it, is not told the same on every start.
       if (reply.error === "gone") await chrome.storage.session.remove(askKey(tab.id));
