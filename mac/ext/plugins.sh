@@ -20,7 +20,8 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$out" ] && [ -n "$browser" ] && [ ! -e "$out" ] || { echo "plugins: --browser EXTENSION, and a new folder" >&2; exit 1; }
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-case "$(blood --version)" in "blood 0.0.23 "*) ;; *) echo "plugins: needs blood 0.0.23" >&2; exit 1 ;; esac
+case "$(blood --version)" in "blood 0.0.27 "*) ;; *) echo "plugins: needs blood 0.0.27" >&2; exit 1 ;; esac
+vb_root=$root; . "$root/release/lib.sh"      # the version and the build number: of two copies of an extension macOS starts the higher
 team=243DQ8379V; id=$("$shell/own-name.sh" ID); name=$("$shell/own-name.sh" NAME); group=$team.$("$shell/own-name.sh" SHARED)
 mkdir -p "$out"; out=$(cd "$out" && pwd); src=$(mktemp -d "$out/src.XXXXXX"); trap 'rm -rf "$src"' EXIT
 
@@ -28,7 +29,8 @@ mkdir "$src/ext" "$src/helpers"; cp -R "$root/blood/ext/safari" "$src/ext/"; cp 
 echo 'Workspace { members: ["helpers/relay", "ext/safari"] }' > "$src/workspace.blood"
 (cd "$src" && blood test safari && blood build safari --release --opt z --emit staticlib --rt-prefix vulti_safari --emit-header vulti_safari.h -o libvulti_safari.a)
 python3 -I "$shell/extension/own.py" make "$browser" "$src/own"
-node --expose-internals "$here/browser/slim.mjs" "$src/own" "$src/browser"
+# Without node the comments stay in: larger, and the same program.
+if command -v node > /dev/null; then node --expose-internals "$here/browser/slim.mjs" "$src/own" "$src/browser"; else cp -R "$src/own" "$src/browser"; fi
 if [ "$(uname -s)" != Darwin ]; then
     clang --target=arm64-apple-macos15.0 -ffreestanding -nostdlibinc -fsyntax-only -fobjc-arc -fblocks -Wall -Wextra -Werror -Wno-unused-parameter \
         -I "$shell/extensions/fill/shapes" -I "$here/safari/shapes" -I "$src" "$here/safari/Safari.m"
@@ -50,8 +52,8 @@ $plist
     <key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>es</string><string>fr</string><string>it</string><string>ja</string><string>ko</string><string>nl</string><string>pl</string><string>pt-BR</string><string>zh-Hans</string></array>
     <key>CFBundleName</key><string>$1</string>
     <key>CFBundlePackageType</key><string>XPC!</string>
-    <key>CFBundleShortVersionString</key><string>26.6</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>$VB_VERSION</string>
+    <key>CFBundleVersion</key><string>$VB_BUILD</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>NSExtension</key><dict><key>NSExtensionPointIdentifier</key><string>$3</string><key>NSExtensionPrincipalClass</key><string>$4</string>$5</dict>
     <key>VultiAppGroup</key><string>$group</string>

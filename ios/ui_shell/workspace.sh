@@ -10,6 +10,8 @@ PIN=1137f818ee1494694910052c954876118d981875
 if [ -z "${UI_REV:-}" ] && [ -z "${UI_TREE:-}" ] && command -v blood >/dev/null 2>&1; then
     case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
         'blood 0.0.25 '*) PIN=b403ece40dcfcee0b938836bec3e6ff00eafc53d ;;
+        # One toolkit for every platform (vulti/ui-0.0.27).
+        'blood 0.0.27 '*) PIN=7877893dc797fd17790989e0188a7ae305290cde ;;
     esac
 fi
 here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../..

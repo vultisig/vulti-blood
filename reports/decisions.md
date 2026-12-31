@@ -1024,3 +1024,12 @@ This replaces the coordinator's reading in decision 87: no session mends the rel
 pushed to vultisig/vulti. Faults are mended in the Blood apps as they are found, without a word each time. What
 the port held back to keep in step with the released app may land. The limits on cryptography, stored data, test
 vaults and publication stand as before.
+
+## 89. The vaults in the installed test build are trial vaults (2026-12-31)
+
+Asked whether the vaults in the build installed on the owner's Mac, iPhone and Pixel (`org.vulti.blood`, 26.45,
+build 4420) are test vaults that may be replaced or lost, the owner: "yes they are trial vaults".
+
+So `org.vulti.blood` may be installed over or removed on those devices and the watch, under decision 82's
+conditions: test vaults only, a version above the one replaced, what was installed written into the agent's
+RESULTS first, nothing uploaded, notarized or published. The released app (`org.vulti.app`) is not touched.

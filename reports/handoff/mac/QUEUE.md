@@ -1369,6 +1369,30 @@ as the page says). The other rows fill in during the morning of 31 December (UTC
 with the landing near 08:00 UTC. This replaces the waiting entries that ask for a build; the ones that ask for a
 fact (installed-names.md) still stand.
 
+**143. STOP entry 132 (Safari) until the owner has allowed two development profiles.** Entry 132 said Safari needs
+no profile: the extension needs none, but the app does, or there is no shared folder and Safari finds no app.
+Wanted on team 243DQ8379V, development only: `org.vulti.blood.try` and `org.vulti.blood.try.autofill` (AutoFill,
+App Groups, Keychain Sharing). Register nothing until an entry here says the owner has allowed it. Brave/Chrome
+needs none of this: do that row of TEST-NOW.md now.
+
+**144. Replacing `org.vulti.blood`: entries 122 and 123 are lifted ONLY when the owner has said that the vaults in the
+installed build 26.45 (4420) are test vaults.** That word is asked for and not yet given. Until an entry here says
+it is given: build everything, install only what installs beside it (the trial builds), and do not install over
+or remove `org.vulti.blood` on any device. When it is given, decision 82's conditions hold: test vaults only,
+version above the one replaced, what was installed written into RESULTS first, nothing uploaded or notarized.
+
+**145. The owner has spoken: "yes they are trial vaults" (decision 89). Entry 144 is answered: `org.vulti.blood`
+may be installed over or removed** on the Mac, iPhone, Watch and Pixel, under decision 82's conditions: test vaults
+only, a version above the one replaced, what was installed written into RESULTS first (the scripts write
+installed.txt), nothing uploaded or notarized. The released app `org.vulti.app` is not touched. Run your part of
+`reports/production/TEST-NOW.md` top to bottom, install lines included.
+
+**146. PINS MOVED, BUILD THIS: main is 75a4fb6ef (2026-12-31 06:17 UTC), on Blood 0.0.27 (compiler 565f42c7b,
+toolkit 7877893d).** Fast gate only (902 of 902; the slow gate runs behind it and moves `release/green`). In it:
+the Mac's build scripts with Safari and AutoFill, a share taken by its scanned code, the night's mends. Build the
+Mac app and the extensions from this commit, by `reports/production/TEST-NOW.md`. The Mac type-checks here; it was
+not linked or run by anybody but you.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

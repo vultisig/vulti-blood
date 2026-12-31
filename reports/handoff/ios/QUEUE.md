@@ -381,6 +381,22 @@ iPhone, Apple Watch and the Safari/AutoFill extensions. Run each row as it fills
 and write what you saw under its name in your RESULTS file. This replaces the waiting entries that ask for a
 build; the ones that ask for a fact (installed-names.md) still stand.
 
+**42. Replacing `org.vulti.blood`: entries 21, 22 and 26 are lifted ONLY when the owner has said that the vaults in the
+installed build 26.45 (4420) are test vaults.** That word is asked for and not yet given. Until an entry here says
+it is given: build everything, install only what installs beside it (the trial builds), and do not install over
+or remove `org.vulti.blood` on any device. When it is given, decision 82's conditions hold: test vaults only,
+version above the one replaced, what was installed written into RESULTS first, nothing uploaded or notarized.
+
+**43. The owner has spoken: "yes they are trial vaults" (decision 89). Entry 42 is answered: `org.vulti.blood`
+may be installed over or removed** on the Mac, iPhone, Watch and Pixel, under decision 82's conditions: test vaults
+only, a version above the one replaced, what was installed written into RESULTS first (the scripts write
+installed.txt), nothing uploaded or notarized. The released app `org.vulti.app` is not touched. Run your part of
+`reports/production/TEST-NOW.md` top to bottom, install lines included.
+
+**44. PINS MOVED: main is 75a4fb6ef (2026-12-31 06:17 UTC), on Blood 0.0.27. NOT for a real iPhone yet:** build
+the iPhone from f90621f26 (`vulti-wip/ios-27b`) and the watch scripts from 26080f66c, as TEST-NOW.md says, until
+an entry here names the third landing, which has both.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
