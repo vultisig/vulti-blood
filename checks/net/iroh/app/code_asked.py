@@ -3,7 +3,8 @@ one vault, by the relays alone from the first link on: neither Bonjour nor a loc
     DELAY=100 checks/net/iroh/app/pair.sh IROH_RELAY python3 -I checks/net/iroh/app/code_asked.py ...      DELAY: ms each way to the relays
 BASE: a folder with a vault, `mkdir BASE; VULTI_UI walk BASE blood/ui_app/scripts/create.txt`. GO_PEER: checks/net/tailcat-peer; `-` with `i`, which needs none. MOST: how many seconds it may take, 10 unless said. The last line says ok or FAILED, and the exit code is 1 when a step before went wrong,
 nothing was shown, or it took longer. HOLD: seconds from the lock, or the start, to the ask.
-HOW, together in one word: same; fresh: the locked one is started anew; swap: the locked one is the device with the higher number; sleepN: the open one's process is stopped for N s; long, with fresh: the locked one's log
+HOW, together in one word: same; fresh: the locked one is started anew; swap: the locked one is the device with the higher number; sleepN: the open one's process is stopped for N s; reborn: the other one's process is killed
+4 s before the ask, started again and opened, so that the asking one has a session with nobody; long, with fresh: the locked one's log
 is so long that its summary is more than a frame (the walk's `longlog`)."""
 import json, os, pathlib, shutil, subprocess, sys, time
 ui, base, go, new, mode = sys.argv[1:6]; how = sys.argv[6] if len(sys.argv) > 6 else "same"; swap = "swap" in how; sleepy = "sleep" in how; import signal; hold = float(sys.argv[7]) if len(sys.argv) > 7 else 12; most = float(sys.argv[8]) if len(sys.argv) > 8 else 10; bad = 0
@@ -55,6 +56,12 @@ try:
     if sleepy:
         while not any("wait locked" in l and "[locked]" in l and "@" in l for l in a.log.read_text(errors="replace").splitlines()[8:]): time.sleep(.05)
         z = float(how.split("sleep")[1]); time.sleep(1); os.killpg(b.pid, signal.SIGSTOP); print(f"     the open one frozen for {z:g} s"); time.sleep(z); os.killpg(b.pid, signal.SIGCONT); print("     thawed, now", int(time.time() * 1000))
+    if "reborn" in how:
+        while not any("wait locked" in l and "[locked]" in l for l in a.log.read_text(errors="replace").splitlines()[8:] or []): time.sleep(.05)
+        time.sleep(max(0, hold - 4)); os.killpg(b.pid, signal.SIGKILL); b.wait()
+        # Open again before it speaks to anybody, as a phone does that comes to the front: REBORN is a copy of the app that takes part in automatic sync only when it is open.
+        ui = os.environ.get("REBORN", ui)
+        b = start(O, A1 + "sleep\t0.5\nexpectnot\tShow code\n" * 700 + "end"); print("     the other one killed, and started again", flush=True)
     t = None; t0 = time.time()
     while t is None and time.time() < t0 + 330 and a.poll() is None:
         for l in a.log.read_text(errors="replace").splitlines():
