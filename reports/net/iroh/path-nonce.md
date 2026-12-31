@@ -1,6 +1,6 @@
 # For a cryptographer: the nonce of a packet on a second path
 
-For reading before any release. Decision 95 allows iroh's direct way, built as the released iroh has it; decision 25's list of what is never on without a reader has this on it. It is written on a branch and **off**: nothing in the app
+For reading before any release. Decision 95 allows iroh's direct way, built as the released iroh has it, and wants this part read by a cryptographer before any release. It is written on a branch and **off**: nothing in the app
 asks for more than one path (`Options.paths` is 0), and it is to be on in Vulti Blood's own test builds alone until somebody who can judge it has read this page.
 
 **Why.** One QUIC connection is to have two paths and more, one by the relay and one directly, so that it moves from one to the other without a new handshake. Each path counts its packets by itself, all have the same key.
