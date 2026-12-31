@@ -83,6 +83,7 @@ linear struct Dial {
     over: bool
     way: Way = Way {}
     direct: bool = false
+    pace: Pace = Pace {}
 }
 
 /// One that another device began. `open`: its first byte was right, and the app has it.
@@ -97,6 +98,7 @@ linear struct Guest {
     over: bool
     way: Way = Way {}
     direct: bool = false
+    pace: Pace = Pace {}
 }
 
 linear struct Engine {
@@ -109,6 +111,10 @@ linear struct Engine {
     poller: std.sys.Poller
     desk: Desk
     serial: u64 = 0
+    bells: std.sync.Shared<std.sync.Mutex<Bells>>
+    /// When the connections' states were last told, and whether there is something new to tell.
+    told_at: u64 = 0
+    untold: bool = false
     relays: Vec<Relay>
     peers: Vec<Peer> = []
     next_peer: u64 = 0
@@ -177,7 +183,7 @@ fn listening(key: std.crypto.Secret<[u8; 32]>, paths: u32) -> Option<bquic.Endpo
     }
 }
 
-fn run(hub: iroh_stream.Hub, node: iroh_node.Node, move key: std.crypto.Secret<[u8; 32]>, o: Options, told: std.sync.Shared<std.sync.Mutex<Told>>)
+fn run(hub: iroh_stream.Hub, node: iroh_node.Node, move key: std.crypto.Secret<[u8; 32]>, o: Options, told: std.sync.Shared<std.sync.Mutex<Told>>, bells: std.sync.Shared<std.sync.Mutex<Bells>>)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     let poller = std.sys.Poll.open() catch { _ => return never(hub, node, move key) }
     let wake = poller.waker(std.sys.WAKE_TOKEN) catch { _ => {
@@ -200,7 +206,7 @@ fn run(hub: iroh_stream.Hub, node: iroh_node.Node, move key: std.crypto.Secret<[
         return
     }
     let e = Engine {
-        node, pump: owner.pump(), key: move key, id, o: o.clone(), told: told.share(), poller, desk: Desk.new(move wake), relays: Vec.new_linear<Relay>(),
+        node, pump: owner.pump(), key: move key, id, o: o.clone(), told: told.share(), bells: bells.share(), poller, desk: Desk.new(move wake), relays: Vec.new_linear<Relay>(),
         home: iroh_relay.Home.new(), pings: Vec.new_linear<Ping>(), roots: Vec.new_linear<(std.sync.Shared<tls.TrustStore>, u64)>(), endpoint: move endpoint,
         guests: Vec.new_linear<Guest>(), dials: Vec.new_linear<Dial>(), heard: bquic.Batch.new(), out: bquic.Batch.new(), air: Vec.new_linear<Air>(), asks: Vec.new_linear<Ask>(),
     }
@@ -238,6 +244,7 @@ fn Engine.turn(mut e: Engine, owner: iroh_stream.EndpointOwner) -> bool needs { 
     e.mind_ways()
     let busy = e.move_bytes()
     e.send()
+    e.tell_states()
     e.wait(busy)
     true
 }
@@ -828,8 +835,9 @@ fn Engine.first_byte(mut e: Engine, i: u64) needs { std.sys.Clock } {
     let .Some(got) = read else { return }
     if got.len == 0 && !got.fin { return }
     // A full queue (nobody accepts this kind) ends it, as there.
-    if got.len == 1 && first.byte(0) == FIRST && e.has_room(i) && e.guests[i].routes.incoming(mut e.endpoint, e.node, kind, stream, false) is .Some(_) {
+    if got.len == 1 && first.byte(0) == FIRST && e.has_room(i) && e.guests[i].routes.incoming(mut e.endpoint, e.node, kind, stream, false) is .Some(ticket) {
         e.guests[i].open = true
+        e.guests[i].pace.id = .Some(ticket)
         // More may have come with it, or its end, and QUIC says so only once.
         let _ = e.guests[i].routes.event(mut e.endpoint, id, .Readable { stream })
     } else { e.dismiss(i) }
@@ -843,7 +851,7 @@ fn Engine.dialled(mut e: Engine, i: u64) needs { std.sys.Clock } {
         let sent = e.dials[i].conn.write(s, [FIRST]) catch { _ => 0 }
         ok = sent == 1 && e.dials[i].routes.outgoing(ticket, s)
     }
-    if ok { e.dials[i].up = true; return }
+    if ok { e.dials[i].up = true; e.dials[i].pace.id = .Some(ticket); return }
     // Given up meanwhile.
     e.dials[i].over = true
     e.dials[i].conn.disconnect(0, "", now())
@@ -1044,6 +1052,7 @@ fn Engine.wait(mut e: Engine, busy: bool) needs { std.sys.Poll, std.sys.Clock } 
     for i in 0..e.dials.len_linear() { if e.dials[i].conn.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) } }
     for i in 0..e.asks.len_linear() { if e.asks[i].conn.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) } }
     for i in 0..e.guests.len_linear() { if !e.guests[i].open && !e.guests[i].over { until = std.num.min<u64>(until, e.guests[i].since + SILENT_NS + 1) } }
+    if e.untold { until = std.num.min<u64>(until, e.told_at + TELL_NS) }
     let ready: Vec<std.sys.PollEvent> = []
     let _ = try std.sys.Poll.wait(mut e.poller, mut ready, .Some(if at_once { 0 } else { until.saturating_sub(t) }))
     for x in ready {
@@ -1071,7 +1080,7 @@ fn Engine.goodbye(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
 
 fn Engine.dismantle(move e: Engine) needs { std.sys.Clock, std.sys.Net, std.sys.Poll } {
     e.shut_air()
-    let Engine { key, told, poller, desk, relays, pings, roots, endpoint, guests, dials, air, asks, .. } = move e
+    let Engine { key, told, bells, poller, desk, relays, pings, roots, endpoint, guests, dials, air, asks, .. } = move e
     asks.drain_with { move a => let Ask { conn, .. } = move a; conn.wipe() }
     air.drain_with { move a => let Air { fds, .. } = move a; fds.drain_with { move f => std.sys.Net.close_quiet(move f) } }
     relays.drain_with { move r => close_relay(move r) }
@@ -1081,7 +1090,9 @@ fn Engine.dismantle(move e: Engine) needs { std.sys.Clock, std.sys.Net, std.sys.
     roots.drain_with { move x => let (r, _) = move x; r.release() }
     endpoint.wipe()
     key.wipe()
-    told.with_mutex({ mut t => t.address = "" })
+    told.with_mutex({ mut t => t.address = ""; t.states = [] })
+    ring(bells)
+    hush(move bells)
     told.release_mutex()
     desk.close()
     std.sys.Poll.close(mut poller) ?? ()

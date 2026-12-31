@@ -170,6 +170,7 @@ pub linear struct Connection {
     /// How many datagrams went out, or failed for good, and how many came in.
     priv datagrams_sent: u64 = 0
     priv datagrams_received: u64 = 0
+    priv packets_lost: u64 = 0
     /// Set while a server finds out whether its client is really at `path`.
     priv validation: Option<Validation> = .None
     /// How many PATH_CHALLENGE frames there were, and what makes their data hard to guess.
@@ -568,6 +569,8 @@ priv fn advance_clock(mut c: Connection, now: std.time.Instant) {
 /// Deals with what `Recovery` found out about packets sent in `space`.
 priv fn apply_recovery(mut c: Connection, space: Space) {
     let s = space_index(space)
+    c.packets_lost += c.recovery.newly_lost
+    c.recovery.newly_lost = 0
     for f in c.recovery.acked {
         match f {
             .Ack(largest) => forget_received(mut c.seen[s], largest)

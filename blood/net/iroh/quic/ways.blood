@@ -668,6 +668,29 @@ priv fn one_way_stats(w: WayState, p: Path, r: Recovery, used: Option<u32>) -> W
     }
 }
 
+/// How what is sent gets on, over all paths. For one that chooses between this connection and another.
+pub struct Progress {
+    /// Bytes of streams that the peer has acknowledged, without a gap before them, on the streams that there still are.
+    pub acked: u64
+    /// Those that were written and aren't.
+    pub waiting: u64
+    /// Datagrams that went out, and packets that were taken for lost, some of them wrongly.
+    pub sent: u64
+    pub lost: u64
+    /// When a packet of the peer last came, by any path.
+    pub heard_at: std.time.Instant
+}
+
+pub fn Connection.progress(c: Connection) -> Progress {
+    let p = Progress { acked: 0, waiting: 0, sent: c.datagrams_sent, lost: c.packets_lost, heard_at: c.way.heard_at }
+    for w in c.ways.others { p.heard_at = std.num.max<std.time.Instant>(p.heard_at, w.way.heard_at) }
+    for s in c.streams.slots {
+        p.acked += s.send.data.ring.start
+        p.waiting += s.send.data.ring.end - s.send.data.ring.start
+    }
+    p
+}
+
 /// Whether this side was dialled.
 pub fn Connection.was_dialled(c: Connection) -> bool { is_server(c) }
 
