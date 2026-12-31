@@ -249,7 +249,10 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .Preferences { section } => s.path.push(.System { page: .Preferences { section } })
         .AutofillSettings => ask_autofill_settings(mut s)
         .Steps { browser } => s.todo.push(.System { work: .Steps { browser } })
-        .StepDo { browser, folder } => if step_live(s, browser) { s.todo.push(.System { work: .StepDo { browser, folder } }) }
+        .StepDo { browser, folder } => if step_live(s, browser) {
+            if !folder { copy_address(mut s, browser) }
+            s.todo.push(.System { work: .StepDo { browser, folder } })
+        }
         .Bot { msg } => on_bot(mut s, move msg)
         .AskCosigner { id } => ask_cosigner(mut s, id)
         .RemoveCosigner { id } => if s.sheet == (app.Sheet.System { sheet: .AskCosigner { id } }) { s.sheet = .None; remove_cosigner(mut s, id, mut c) }
@@ -358,11 +361,12 @@ pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.I
 }
 
 /// What the group asked the system for (`App.ask`), so that the answer finds its way.
-pub enum Wanted { Nothing, SafariOn, AutofillSettings { n: u64, page: u64 }, Help, Range { prefix: str, turn: u64 }, Shot { url: str, window: bool, n: u64 } }
+pub enum Wanted { Nothing, SafariOn, SafariSettings, AutofillSettings { n: u64, page: u64 }, Help, Range { prefix: str, turn: u64 }, Shot { url: str, window: bool, n: u64 } }
 
 /// The answer to it. Its bytes are this function's to wipe.
 pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     if w is .AutofillSettings { n, page } { autofill_reply(mut s, n, page, a) }
+    if w is .SafariSettings { safari_reply(mut s, a) }
     if w is .SafariOn { s.system.browsers.safari = if a is .Yes { .Some(true) } else if a is .No { .Some(false) } else { .None } }
     if w is .Help { if a is .Bytes { bytes } { help_came(mut s, bytes) } else { help_came(mut s, []) } }
     if w is .Shot { url, window, n } { shot_came(mut s, url, window, n, move a); return }

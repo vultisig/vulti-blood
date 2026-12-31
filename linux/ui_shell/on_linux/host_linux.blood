@@ -105,7 +105,7 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, web: std.sync.Sh
             .ExtensionOut { firefox, put } => app.extension.out(at.own, app.browsers_linux.downloads(at.home, app.browsers_linux.config_home(at.home)), firefox, put)
             // Firefox opens its page by its address. The others take no such address from outside, and the steps name it (app.system `steps`).
             .SiteIn { url, app: which } => yes(which == app.browsers_linux.FIREFOX && Opener.firefox(std.bytes.of_str(url)) == 1)
-            .Exchange | .CameraSettings | .SafariSettings { .. } | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraView { .. } => .No
+            .Exchange | .CameraSettings | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraView { .. } => .No
             .Remind { oldest, now, body } => yes(app.remind_linux.schedule(at.own, at.buses, shown, now, oldest, body)),
             // Files in the app's own folder: nothing secret, and a link in it is not followed out of it.
             .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } | .Boot | .LookGone =>
@@ -322,6 +322,6 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
         .Exchange { token } => { let b = move token; b.zeroize(); .Failed }
         .Share { what, at: _ } => { what.wipe(); .Failed }
         .ToPhotos { name: _, bytes } => { let b = move bytes; b.zeroize(); .Failed }
-        .ListAdd { .. } | .ListPick { .. } | .ListClear | .SafariOn { .. } | .AutofillSettings | .Touch { .. } => .Failed
+        .ListAdd { .. } | .ListPick { .. } | .ListClear | .SafariOn { .. } | .AutofillSettings | .SafariSettings { .. } | .Touch { .. } => .Failed
     }
 }

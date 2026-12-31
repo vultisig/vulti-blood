@@ -12,7 +12,8 @@ pub fn draw_share_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         app.look.code(mut v, qr, s.t("Vulti code"), s.share_side(), c)
         v.row("as", ui.Box { w: .Hug, gap: 20.0, align: .Center }) { mut v =>
             signed(s, mut v, "copy", "Copy code", if s.copied == "share/code" { "checkmark" } else { "doc.on.doc" }, true, c, .Sharing { msg: .CopyShare })
-            signed(s, mut v, "send", "Send code…", "square.and.arrow.up", !s.sharing.sending_code, c, .Sharing { msg: .SendCode })
+            // Linux and Windows have no such menu here.
+            if !s.words.os.desktop() { signed(s, mut v, "send", "Send code…", "square.and.arrow.up", !s.sharing.sending_code, c, .Sharing { msg: .SendCode }) }
         }
         app.look.hint(mut v, "keep", s.t("Keep this open until they answer."), c)
         say_button(s, mut v, "cancel", "Cancel", .Secondary, true, c, .Done)

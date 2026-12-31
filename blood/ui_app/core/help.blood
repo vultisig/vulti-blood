@@ -133,11 +133,14 @@ fn link(rest: str) -> Option<(u64, Run)> {
 }
 pub fn plain(line: str) -> str { let o = ""; for r in runs(line) { o.push(r.text) }; o }
 
-/// Where a link goes: another subject, one of the two pages, or the browser. Nothing else is a link.
-pub enum Target { Subject { id: str }, Privacy, Terms, Site { url: str }, Nowhere }
+/// Where a link goes: another subject, one of the two pages, the browser, or a mail. Nothing else is a link.
+pub enum Target { Subject { id: str }, Privacy, Terms, Site { url: str }, Mail { url: str }, Nowhere }
 pub fn target(d: Doc, to: str) -> Target {
     if to.starts_with("#") { for x in d.subjects { if x.id == to[1..] { return .Subject { id: x.id.clone() } } }; return .Nowhere }
     if to == "privacy" { return .Privacy }
     if to == "terms" { return .Terms }
+    // The page as it is served has its mail addresses behind the site's own.
+    let mail = if to.starts_with("https://vulti.org/mailto:") { to["https://vulti.org/".len()..].clone() } else { to.clone() }
+    if mail.starts_with("mailto:") { return if mail.len() > 7 { .Mail { url: mail } } else { .Nowhere } }
     if to.starts_with("https://") { .Site { url: to.clone() } } else { .Nowhere }
 }

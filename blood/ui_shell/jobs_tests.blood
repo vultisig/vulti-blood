@@ -31,7 +31,8 @@ layer Elsewhere.One(on: Option<bool>): ui_shell.open.Elsewhere {
     fn has(app: str) -> bool { false }
     fn open(url: str, app: Option<str>) -> bool { false }
     fn reveal(path: str) -> bool { false }
-    fn safari_settings(extension: str) {}
+    fn launch(app: str) -> bool { false }
+    fn safari_settings(extension: str) -> bool { on ?? false }
     fn safari_on(extension: str) -> Option<bool> { on }
     fn autofill_settings() -> bool { on ?? false }
 }
@@ -111,7 +112,7 @@ test "pictures, lists and questions" { provide { std.os.Libc, std.sys.SystemFs }
     assert said("", true, log, .SafariOn { extension: "x" }) == "yes" && said("", false, log, .SafariOn { extension: "x" }) == "unknown"
     for ok in [true, false] {
         let want = if ok { "yes" } else { "no" }
-        assert said("", ok, log, .AskToNotify) == want && said("", ok, log, .AutofillSettings) == want && said("", ok, log, .ListClear) == want && said("", ok, log, a_list()) == want
+        assert said("", ok, log, .AskToNotify) == want && said("", ok, log, .AutofillSettings) == want && said("", ok, log, .SafariSettings { extension: "x" }) == want && said("", ok, log, .ListClear) == want && said("", ok, log, a_list()) == want
         assert said("", ok, log, .ListAdd { passkey: ui_shell.listed.Passkey { site: "", user: "", id: [], handle: [] } }) == want
     }
 } }

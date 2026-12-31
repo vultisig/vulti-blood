@@ -91,8 +91,7 @@ fn open_help_site(mut s: app.App, move url: str, window: bool, source: Option<He
     let phone = s.words.os.phone()
     let settings = if source is .Some(from) { from.settings } else { false }
     if (settings || phone || s.words.os.desktop()) && (source.is_none() || source != help_source(s, window, settings)) { return }
-    let opened = app.host.Host.now(.Site { url: move url }).yes()
-    if !phone && !s.words.os.desktop() { return }
+    let opened = (if url.starts_with("mailto:") { app.host.Host.now(.Mail { url: move url }) } else { app.host.Host.now(.Site { url: move url }) }).yes()
     if window { s.system.about.browser_failed = !opened }
     else if !opened && s.error.is_empty() { s.error = browser_error(s) }
 }
@@ -103,7 +102,7 @@ fn follow(mut s: app.App, to: str, window: bool) {
         .Subject { id } => .Subject { id }
         .Privacy => .Privacy
         .Terms => .Terms
-        .Site { url } => { request_help_site(mut s, move url, window); return }
+        .Site { url } | .Mail { url } => { request_help_site(mut s, move url, window); return }
         .Nowhere => return
     }
     to_paper(mut s, move p, window)
