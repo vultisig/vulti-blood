@@ -127,7 +127,9 @@ try:
             got, front = [], []
             for i in range(N):
                 d = new / f"o{more}-{i}"; d.mkdir(); [shutil.copytree(h, d / h.name) for h in (a, b)]; n = logins + more
-                pa = walk(ns, env, "a", d / "a", f"o{more}-{i}-a", OPEN + f"addmany\t{more}\tnew\ncount\t{n}\t20\nrest\t{30 + logins / 1000}\nend\n"); time.sleep(3.5 + logins / 1500)
+                pa = walk(ns, env, "a", d / "a", f"o{more}-{i}-a", OPEN + f"addmany\t{more}\tnew\ncount\t{n}\t20\nrest\t90\nend\n"); z = time.time() + 60
+                while not any(r[1] == "count" for r in rows(f"o{more}-{i}-a")) and time.time() < z: time.sleep(.1)
+                time.sleep(1 + n / 2500)
                 pb = walk(ns, env, "b", d / "b", f"o{more}-{i}-b", OPEN + f"count\t{n}\t25\nend\n"); pb.wait(60); os.killpg(pa.pid, signal.SIGTERM); pa.wait(); r = rows(f"o{more}-{i}-b")
                 u, z = r[5], r[6] if len(r) > 6 else None; got.append(z[2] - u[2] if z and z[0] else None); shutil.rmtree(d)
             say(f"{way} {logins} opened, {more} behind: list there to in step", got, N)
