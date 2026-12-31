@@ -38,7 +38,7 @@ when its package is there.
   drops the add-on when it quits; the folder in Downloads has to stay.
 - An AI agent asks for access and Allow stays grey after you ticked: untick and tick once more. Allow is grey for its first two seconds on
   purpose; who ticks within them finds it grey afterwards. Nothing is lost by it, and no access is given that was not allowed. In 4430
-  and before; seen on Linux, by reading on the Mac and Windows too. Mended on `vulti-wip/agent-allow` 31436595c, not in these files.
+  and before; seen on Linux, by reading on the Mac and Windows too. Mended on main since 4432 (eea51d6f), not in these files.
 - Web app: some seconds after a new vault is made the window stands still for 2 to 3 seconds for each device in the page; no first-run page (a browser has no permissions to give), no AutoFill, extension, SSH, agents or real devices. Safari and phones never tried.
 - Unreviewed by a cryptographer: made-up vaults only.
 
