@@ -52,10 +52,10 @@ fn hears(mut e: app.share_host_tests.Eve, wire: std.sync.Shared<std.sync.Mutex<a
     }
 }
 fn pin(e: app.share_host_tests.Eve) -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(e.k, |mut k: app.device.Soft| -> Vec<u8> { k.identity.clone() }) }
-fn state(o: app.setup_screens_tests.One) -> mac.sharing.State { app.shares.state(o.w.s.open) }
-fn set(mut o: app.setup_screens_tests.One, s: mac.sharing.State) -> bool needs { std.tasks.Tasks, key_shares.Vc } { let went = provide { app.device.Memory(o.f), app.device.Guarded(o.k) } { try { app.shares.change(mut o.w.s.open, s, o.now)?; true } catch { app.call.Fault { .. } => false } }; o.w.s.fill(); went }
+pub fn state(o: app.setup_screens_tests.One) -> mac.sharing.State { app.shares.state(o.w.s.open) }
+pub fn set(mut o: app.setup_screens_tests.One, s: mac.sharing.State) -> bool needs { std.tasks.Tasks, key_shares.Vc } { let went = provide { app.device.Memory(o.f), app.device.Guarded(o.k) } { try { app.shares.change(mut o.w.s.open, s, o.now)?; true } catch { app.call.Fault { .. } => false } }; o.w.s.fill(); went }
 /// Eve is a member, by her device's keys.
-fn join(mut o: app.setup_screens_tests.One, e: app.share_host_tests.Eve, bot: bool) -> bool needs { std.tasks.Tasks, key_shares.Vc } {
+pub fn join(mut o: app.setup_screens_tests.One, e: app.share_host_tests.Eve, bot: bool) -> bool needs { std.tasks.Tasks, key_shares.Vc } {
     let s = state(o)
     s.members = [mac.sharing.Member { id: "a1a1", name: "Eve's phone", kind: "phone", key: e.public.clone(), identity: pin(e), added_at: T0, agent: bot, ask: bot }]
     set(mut o, s)
@@ -67,7 +67,7 @@ fn seal(o: app.setup_screens_tests.One, site: str, user: str) -> Vec<u8> needs {
         app.call.bytes(8192, |mut out| mac.opening.vb_mac_vault_seal_entry(o.w.s.open.stored.vault, f.view_of()[4..], mut out))?
     } catch { app.call.Fault { .. } => [] }
 }
-fn id_of(o: app.setup_screens_tests.One, host: str) -> str { for e in o.w.s.open.contents.entries { if e.host == host { return e.id.clone() } }; "" }
+pub fn id_of(o: app.setup_screens_tests.One, host: str) -> str { for e in o.w.s.open.contents.entries { if e.host == host { return e.id.clone() } }; "" }
 fn kept(o: app.setup_screens_tests.One, field: str) -> str { provide { app.device.Memory(o.f) } { if app.beside.kept() is .Some(k) { std.text.from_utf8_slice(k.raw(field) ?? []) ?? "" } else { "none" } } }
 
 test "a member at an open device: its saves join, it gets a package at each change of what it is given, and the end when it is removed" {

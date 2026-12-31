@@ -167,3 +167,83 @@ test "a link over more than one way is no code that waits, and one that locks sa
         t.end()
     } catch { e => why(e) } }
 }
+
+/// What a device's open vault holds: each login once, with how often it is there, and who shares what.
+fn holds(o: app.setup_screens_tests.One) -> str {
+    let all: Vec<str> = []
+    for e in o.w.s.open.contents.entries { all.push("${e.id} ${e.host}") }
+    all.sort()
+    let t = ""
+    for x in all { t.push("$x; ") }
+    let s = app.member_tests.state(o)
+    for m in s.members { t.push("member ${m.id}; ") }
+    t.push(if s.all { "all" } else { "chosen" })
+    t
+}
+
+/// `what`, with the way in use cut ("over") or still at four moments of it: both devices hold the same in the end, each thing once.
+fn midst(what: str, fault: str) needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    for moment in 0..4u64 {
+        let k = app.core_tests.soft_of(9)?
+        let t = linked(true, true)?
+        let eve = app.share_host_tests.eve(move k)
+        // Known to both before it begins.
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 100)
+        if what == "removal" { assert app.member_tests.join(mut t.a, eve, false) }
+        t.pass(4)
+        tick(mut t, 5)
+        assert holds(t.a) == holds(t.b) && in_use(t.a) == "conn2"
+        if moment == 0 { put(t, "$fault.conn2", "") }
+        if what == "share" {
+            assert app.member_tests.join(mut t.a, eve, false)
+            let s = app.member_tests.state(t.a)
+            s.all = true
+            assert app.member_tests.set(mut t.a, s)
+        } else if what == "removal" {
+            let s = app.member_tests.state(t.a)
+            s.members = []
+            assert app.member_tests.set(mut t.a, s)
+        }
+        app.auto_tests.change(mut t.a, "fir.example", T0 + 110)
+        if what == "merge" {
+            app.auto_tests.change(mut t.b, "oak.example", T0 + 111)
+            app.auto_tests.change(mut t.a, "yew.example", T0 + 112)
+            app.auto_tests.change(mut t.b, "ash.example", T0 + 113)
+        }
+        // One device's turn at a time: the moment lies between what one sends and the other reads.
+        for i in 1..moment + 1 { if i % 2 == 1 { t.a.turn(t.wire) } else { t.b.turn(t.wire) } }
+        if moment > 0 { put(t, "$fault.conn2", "") }
+        tick(mut t, 15)
+        t.pass(6)
+        tick(mut t, 15)
+        let (a, b) = (holds(t.a), holds(t.b))
+        if a != b { std.sys.Stdio.eprintln("$what $fault $moment: $a | $b") }
+        assert a == b && t.a.w.s.flow.on() && t.b.w.s.flow.on()
+        let hosts: Vec<str> = if what == "merge" { ["elm", "fir", "oak", "yew", "ash"].to_vec() } else { ["elm", "fir"].to_vec() }
+        for host in hosts { assert a.split("$host.example").len() == 2 }
+        assert a.contains("member a1a1") == (what == "share")
+        // What comes late by the way that stood still changes nothing.
+        if fault == "still" { drop(t, "still.conn2"); tick(mut t, 10); assert holds(t.a) == a && holds(t.b) == a }
+        eve.end()
+        t.end()
+    }
+}
+
+test "in the midst of a removal the way in use is cut: both devices hold the same, each thing once" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { midst("removal", "over")? } catch { e => why(e) } }
+}
+test "in the midst of a removal the way in use is still: both devices hold the same, each thing once" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { midst("removal", "still")? } catch { e => why(e) } }
+}
+test "in the midst of a share the way in use is cut: both devices hold the same, each thing once" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { midst("share", "over")? } catch { e => why(e) } }
+}
+test "in the midst of a share the way in use is still: both devices hold the same, each thing once" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { midst("share", "still")? } catch { e => why(e) } }
+}
+test "in the midst of a merge the way in use is cut: both devices hold the same, each thing once" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { midst("merge", "over")? } catch { e => why(e) } }
+}
+test "in the midst of a merge the way in use is still: both devices hold the same, each thing once" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { midst("merge", "still")? } catch { e => why(e) } }
+}
