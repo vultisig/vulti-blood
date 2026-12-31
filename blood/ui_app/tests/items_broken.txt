@@ -116,6 +116,8 @@ codes: a Deny undoes a code~app/core/pieces.blood~s/        if w.came.is_some() 
 codes: all of a site's halves go at once~app/core/pieces.blood~s/ || (!picked \&\& h.host != host)//~a field that waits
 codes: shown here alone~app/screens/split_codes.blood~s/^    s.items.split.show_there.*//~two devices, both locked
 codes: Share fills nothing there~app/screens/split_codes.blood~s/    let gave = s.items.asked.back \&\& .*/    let gave = false/~an ask for a login
+codes: a second tap closes the code~app/screens/split_codes.blood~s/fn CodeAsk.stays(a: CodeAsk, now: u64) -> bool { .*/fn CodeAsk.stays(a: CodeAsk, now: u64) -> bool { false }/~a second tap where Share
+codes: a new half takes the shown code away~app/screens/split_codes.blood~s/    if s.items.asked.code.is_some() {$/    if false {/~a second tap where Share
 codes: Done after Share takes it back~app/screens/split_codes.blood~s/    if gave { s.items.asked.back = false }//~an ask for a login
 codes: a joined code outlives a Lock~app/groups/items.blood~s/^    asked.forget()$//~one open, one locked
 codes: an old half is good for ever~app/screens/split_codes.blood~s/if s.now >= p.at + app.pieces.KEEP_FOR {/if false {/~an ask for a login

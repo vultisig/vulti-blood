@@ -6,11 +6,34 @@
 namespace app
 
 /// The ask that is up, if any. `back`: a code field waits there. SECRET.
-pub struct CodeAsk { piece: Option<app.pieces.Piece> = .None, back: bool = false, code: Option<vault.entry.Totp> = .None, failed: bool = false, busy: bool = false }
+pub struct CodeAsk { piece: Option<app.pieces.Piece> = .None, back: bool = false, code: Option<vault.entry.Totp> = .None, failed: bool = false, busy: bool = false
+    /// The code came up a moment ago: until `Settled`, nothing closes the page. Where Share or Show code was, another button may lie now, and a second tap
+    /// or a key that is held down would press it. `came`: when that was, in seconds.
+    fresh: bool = false, timed: bool = false, came: u64 = 0
+    /// Another half that came while a code is shown: its ask is up after Done.
+    next: Option<app.pieces.Piece> = .None
+}
+/// So long the page stays after the code came up, in nanoseconds; and in whole seconds, should its end never be told.
+const STAYS_NS: i64 = 700000000
+const STAYS_FOR: u64 = 2
+fn CodeAsk.stays(a: CodeAsk, now: u64) -> bool { a.fresh && now < a.came + STAYS_FOR }
+/// After each message: the time begins when the window has the code to draw.
+pub fn tend_code_ask(mut s: App, mut c: ui.Cmds<Msg>) { if s.items.asked.fresh && !s.items.asked.timed { s.items.asked.timed = true; c.after(std.time.Duration { ns: STAYS_NS }, .Items { msg: .Settled }) } }
 
-/// The joined code goes; the ask stays.
-pub fn CodeAsk.forget(mut a: CodeAsk) { if move std.mem.replace(mut a.code, .None) is .Some(t) { let x = move t; std.text.zeroize(mut x.secret) } }
+/// The joined code goes; the ask stays, or the one that waited for it takes its place.
+pub fn CodeAsk.forget(mut a: CodeAsk) {
+    if move std.mem.replace(mut a.code, .None) is .Some(t) { let x = move t; std.text.zeroize(mut x.secret) }
+    a.fresh = false
+    a.timed = false
+    if move std.mem.replace(mut a.next, .None) is .Some(p) {
+        if move std.mem.replace(mut a.piece, .None) is .Some(q) { let x = move q; x.wipe() }
+        a.back = p.back
+        a.failed = false
+        a.piece = .Some(move p)
+    }
+}
 fn CodeAsk.drop(mut a: CodeAsk) {
+    if move std.mem.replace(mut a.next, .None) is .Some(p) { let x = move p; x.wipe() }
     a.forget()
     if move std.mem.replace(mut a.piece, .None) is .Some(p) { let x = move p; x.wipe() }
     a = CodeAsk {}
@@ -45,6 +68,11 @@ pub fn heard_code(mut s: App, m: app.link.In, from: u8) -> bool needs { app.devi
 /// Over any screen. Another login's takes the place of the one that is up, which counts as set aside.
 fn code_arrived(mut s: App, move piece: app.pieces.Piece, me: u8) {
     let p = move piece
+    if s.items.asked.code.is_some() {
+        // A code is being read here: it stays until Done. Of several that come meanwhile, the last.
+        if move std.mem.replace(mut s.items.asked.next, .Some(move p)) is .Some(q) { let x = move q; x.wipe() }
+        return
+    }
     if s.items.asked.piece is .Some(a) { if a.host != p.host || a.username != p.username { let (h, u) = (a.host.clone(), a.username.clone()); s.items.split.shown(h, u, me) } }
     s.items.asked.drop()
     let back = p.back
@@ -235,6 +263,9 @@ fn code_joined(mut s: App, move whole: vault.entry.Totp) needs { app.device.Disk
     if gave { s.items.asked.back = false }
     s.items.asked.forget()
     s.items.asked.code = .Some(move t)
+    s.items.asked.fresh = true
+    s.items.asked.timed = false
+    s.items.asked.came = s.now
     s.items.split.shown(p.host, p.username, me)
 }
 
@@ -249,11 +280,15 @@ fn copy_ask(mut s: App, mut c: ui.Cmds<Msg>) {
 
 /// Done, Esc: a device whose field still waits hears that there is no code.
 fn close_code(mut s: App) needs { app.device.Disk } {
+    if s.items.asked.stays(s.now) { return }
     let .Some(a) = s.items.asked.piece else { return }
     let (id, host, username) = (a.id.clone(), a.host.clone(), a.username.clone())
     if s.items.asked.back { s.items.split.deny(id, s.now) }
-    s.items.split.shown(host, username, code_who(s).me)
+    let next = move std.mem.replace(mut s.items.asked.next, .None)
+    // One of the same login is not answered by this: it is asked next.
+    if !(if next is .Some(n) { n.host == host && n.username == username } else { false }) { s.items.split.shown(host, username, code_who(s).me) }
     s.items.asked.drop()
+    if move next is .Some(p) { if s.now < p.at + app.pieces.KEEP_FOR { let back = p.back; s.items.asked = CodeAsk { piece: .Some(move p), back } } else { let x = move p; x.wipe() } }
 }
 
 // ------------------------------------------------------------------- drawn
@@ -330,7 +365,7 @@ pub fn draw_code_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                     app.look.button(mut v, "share", s.t("Share"), .Primary, !a.busy, c, .Items { msg: .ShowCode })
                 } else {
                     if asks { app.look.button(mut v, "show", s.t(if p.totp.fixed { "Show CVV" } else { "Show code" }), .Primary, !a.busy, c, .Items { msg: .ShowCode }) }
-                    app.look.button(mut v, "done", s.t("Done"), .Secondary, true, c, .Items { msg: .CloseCode })
+                    app.look.button(mut v, "done", s.t("Done"), .Secondary, !a.stays(s.now), c, .Items { msg: .CloseCode })
                 }
             }
         }

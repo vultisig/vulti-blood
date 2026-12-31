@@ -106,6 +106,8 @@ pub enum Msg {
     ShowCode
     CloseCode
     CopyCode
+    /// The code has been on the screen for a moment: Done closes it now.
+    Settled
     ShareMember
     CloseMember
     AskOwner
@@ -364,6 +366,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .ShowCode => { s.todo.push(.Items { work: .ShowCode }); return }
         .CloseCode => { s.todo.push(.Items { work: .CloseCode }); return }
         .CopyCode => { app.copy_ask(mut s, mut c); return }
+        .Settled => { s.items.asked.fresh = false; return }
         .ShareMember => { s.todo.push(.Items { work: .ShareMember }); return }
         .CloseMember => { s.todo.push(.Items { work: .CloseMember }); return }
         .AskOwner => { s.todo.push(.Items { work: .AskOwner }); return }
@@ -476,7 +479,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .PlaceCode { at, id } => app.choose_place(mut s, at, id),
         .ScanStill { what, turn } => app.scan_still(mut s, what, turn),
         .ToEdit { at } => s.items.covered.retain { x => x != at },
-        .ShowCode | .CloseCode | .CopyCode | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound | .Join { .. } | .PasteCode | .NoSearch | .Typing { .. } | .NoGet => ()
+        .ShowCode | .CloseCode | .CopyCode | .Settled | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound | .Join { .. } | .PasteCode | .NoSearch | .Typing { .. } | .NoGet => ()
     }
 }
 

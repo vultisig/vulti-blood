@@ -45,7 +45,9 @@ test "a page's 2FA field while both devices are locked: the other one shows who 
         assert got.contains(r#""state":"given""#) && part(got, r#""code":""#, "\"") == code
         // The one that shared it shows it too, and its Done takes nothing back there.
         let seen = t.a.seen()
-        assert seen.contains(app.grouped(code)) && !seen.contains("AXButton Share") && t.a.w.press("Done") == ""
+        assert seen.contains(app.grouped(code)) && !seen.contains("AXButton Share")
+        t.a.w.send(.Items { msg: .Settled })
+        assert t.a.w.press("Done") == ""
         t.a.turn(t.wire)
         t.rounds(2)
         assert t.a.w.s.items.asked.piece.is_none()

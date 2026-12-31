@@ -245,6 +245,7 @@ test "two devices, both locked: Get on one shows an ask on the other, which show
         t.rounds(2)
         let seen = t.b.seen()
         assert seen.contains(good(t.b)) && seen.contains("from your other device") && !seen.contains("open Vulti there")
+        t.a.w.send(.Items { msg: .Settled })
         assert t.a.w.press("Done") == ""
         t.pass(2)
         assert t.a.w.s.items.asked.piece.is_none() && t.b.w.s.items.split.sent.is_empty()
@@ -286,6 +287,10 @@ test "one open, one locked: the open one shows its whole code; the ask outlives 
             }
             assert r.step == (if k == 2 && back { app.auto.Step.Asker } else { app.auto.Step.Over })
         }
+        // The sheet's asks came while the code was read here: the last of them is up after Done.
+        t.a.w.send(.Items { msg: .Settled })
+        assert t.a.seen().contains(good(t.a)) && t.a.w.press("Done") == ""
+        t.a.turn(t.wire)
         assert t.a.w.press("Show code") == ""
         t.a.turn(t.wire)
         // One the person keeps on one device: whole there, and never sent.
@@ -338,7 +343,9 @@ test "an ask for a login that is not here says so; Share is the one button where
                 w.send(.Items { msg: .ShowCode })
                 app.work(mut w.s)
                 assert w.s.items.split.made.len() == sent
-                // Done takes nothing back.
+                // Done takes nothing back; it is dead for a moment first.
+                assert w.press("Done") == "disabled"
+                w.send(.Items { msg: .Settled })
                 assert w.press("Done") == ""
                 app.work(mut w.s)
                 assert w.s.items.asked.piece.is_none() && w.s.items.split.made.len() == sent && !text(w.s.items.split.made[sent - 1].message).contains("declined")
@@ -348,6 +355,10 @@ test "an ask for a login that is not here says so; Share is the one button where
                 assert w.press("Show code") == ""
                 w.settle()
                 assert w.s.items.asked.code.is_some() && w.press("Copy code") == ""
+                w.send(.Items { msg: .CloseCode })
+                w.settle()
+                assert w.s.items.asked.code.is_some()
+                w.send(.Items { msg: .Settled })
                 w.send(.Items { msg: .CloseCode })
                 w.settle()
             } else if n == "5" {
@@ -396,6 +407,89 @@ test "what the AutoFill sheet left goes to the others, once; the code that comes
         assert c.usable(w.s.now) == .Some("123456") && c.usable(w.s.now + 18) == .Some("654321")
         for k in 0..12 { app.fill.leave_code("n$k", "", "", 0, w.s.now) }
         assert app.fill.code_in(id, w.s.now).is_none() && (app.fill.code_in("n11", w.s.now) ?? c).declined
+        w.s.close()
+    }
+}
+
+fn asks(id: str, back: bool) -> str { "{\"t\":\"code_piece\",\"id\":\"$id\",\"host\":\"elm.example\",\"username\":\"ada\",\"totp\":{\"secret\":\"AAAA\",\"piece\":2,\"issuer\":\"\",\"account\":\"\",\"digits\":6,\"period\":30,\"algorithm\":\"SHA1\"}${if back { ",\"back\":true" } else { "" }}}" }
+/// A finger at `x`, `y`, `ms` after the scene's time now: down and up.
+fn tap(mut w: app.walk.Walk, x: f32, y: f32, ms: u64) {
+    let at = w.scene.now_ns + ms * 1000000
+    w.scene.now_ns = at
+    w.scene.input_with(mut w.s, .Tick { now_ns: at }, app.draw, app.walk.on)
+    w.draw()
+    w.scene.input_with(mut w.s, .Down { x, y }, app.draw, app.walk.on)
+    w.scene.input_with(mut w.s, .Up { x, y }, app.draw, app.walk.on)
+    w.draw()
+}
+
+test "a second tap where Share or Show code was, at once or soon after, leaves the code on the screen; a new ask for the login waits until Done" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        let e = app.core_tests.login("elm.example", "ada", "Test-1!amber", "", T0)?
+        e.totp = .Some(code(0, WHOLE))
+        w.s.open.save(e, T0 + 1)?
+        w.s.fill()
+        let closed: Vec<str> = []
+        let n: u64 = 0
+        for (os, ww, hh) in [(app.os.Os.Ios, 393.0f32, 759.0f32), (.Ios, 375.0, 647.0), (.Android, 412.0, 860.0), (.Mac, 1000.0, 700.0)] { for back in [true, false] { for ms in [0u64, 100, 300, 600] { for f in [0.15f32, 0.5, 0.85] {
+            w.s.words.os = os
+            w.resize(ww, hh)
+            n += 1
+            // It keeps no more than so many at once.
+            w.s.items.split = app.pieces.Model {}
+            assert app.heard_code(mut w.s, read(asks("t$n", back)), 2)
+            w.draw()
+            let r = app.layout.place(w, if back { "Share" } else { "Show code" }) ?? ui.Rect { x: -9.0, y: -9.0, w: 0.0, h: 0.0 }
+            let (x, y) = (r.x + r.w / 2.0, r.y + r.h * f)
+            tap(mut w, x, y, 5000)
+            app.work(mut w.s)
+            let at = w.s.now
+            w.send(.Now { at })
+            assert w.s.items.asked.code.is_some()
+            tap(mut w, x, y, ms)
+            app.work(mut w.s)
+            if w.s.items.asked.piece.is_none() { closed.push("$os ${if back { "Share" } else { "Show code" }} at $f of its height, after $ms ms") }
+            tap(mut w, 1.0, 1.0, 2000)
+            w.send(.Items { msg: .CloseCode })
+            app.work(mut w.s)
+            assert w.s.items.asked.piece.is_none()
+        } } } }
+        // Escape held down: it closes no sooner than the moment is over, by the window's clock, and by the seconds should that never be told.
+        for by_clock in [true, false] {
+            w.s.items.split = app.pieces.Model {}
+            assert app.heard_code(mut w.s, read(asks("held$by_clock", true)), 2)
+            assert w.press("Share") == ""
+            app.work(mut w.s)
+            let at = w.s.now
+            w.send(.Now { at })
+            for ms in [0u64, 200, 200, 200] {
+                tap(mut w, 1.0, 1.0, ms)
+                w.scene.input_with(mut w.s, .Key { key: .Escape }, app.draw, app.walk.on)
+                app.work(mut w.s)
+                assert w.s.items.asked.code.is_some()
+            }
+            if by_clock { tap(mut w, 1.0, 1.0, 200) } else { w.s.items.asked.came -= 2 }
+            // Another half of the same login meanwhile: the code stays, and the new ask is up after Done.
+            assert app.heard_code(mut w.s, read(asks("next$by_clock", true)), 2) && w.s.items.asked.code.is_some() && app.screens_tests.seen(mut w).contains("AXButton Done")
+            w.scene.input_with(mut w.s, .Key { key: .Escape }, app.draw, app.walk.on)
+            app.work(mut w.s)
+            assert w.s.items.asked.code.is_none() && w.s.items.asked.back && app.screens_tests.seen(mut w).contains("AXButton Share")
+            assert w.press("Share") == ""
+            app.work(mut w.s)
+            assert text(w.s.items.split.made[w.s.items.split.made.len() - 1].message).contains("\"id\":\"next$by_clock\"")
+            // The same with a Lock in the place of Done.
+            assert app.heard_code(mut w.s, read(asks("after$by_clock", true)), 2)
+            w.s.items.asked.forget()
+            assert app.screens_tests.seen(mut w).contains("AXButton Share") && w.s.items.asked.next.is_none()
+            w.send(.Items { msg: .CloseCode })
+            app.work(mut w.s)
+            assert w.s.items.asked.piece.is_none()
+        }
+        if !closed.is_empty() { std.sys.Stdio.eprintln(std.text.join(closed, "\n")) }
+        assert closed.is_empty()
         w.s.close()
     }
 }
