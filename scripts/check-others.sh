@@ -12,13 +12,8 @@
 set -eu
 cd "$(dirname "$0")/.."; root=$(pwd)
 base=; [ "${1:-}" != --changed ] || { base=${2:?--changed <base commit>}; shift 2; }
-if [ -n "${VB_ROOT_BLOOD:-}" ]; then
-    [ -x "$VB_ROOT_BLOOD" ] || { echo "others: VB_ROOT_BLOOD=$VB_ROOT_BLOOD is no program" >&2; exit 2; }
-    PATH="$(cd "$(dirname "$VB_ROOT_BLOOD")" && pwd):$PATH"; export PATH
-fi
-PATH="$PATH:$HOME/.blood/bin"; export PATH
-want=$(sed 's/(#[0-9a-f]*, /(/' BLOOD_VERSION); have=$(blood --version | sed 's/(#[0-9a-f]*, /(/')
-[ "$want" = "$have" ] || { echo "others: the compiler is '$have', BLOOD_VERSION wants '$want' (VB_ROOT_BLOOD=<the program>)" >&2; exit 2; }
+. scripts/reference.sh
+compiler_is_pinned || exit 2
 unset BLOOD_STD_STORE BLOOD_SRC BLOOD_DB BLOOD_JOBS BLOOD_CACHE_DIR
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target/others}"
 all=$(grep '^exclude' Cargo.toml | grep -oE 'harness-[a-z0-9_-]+' | sed 's/^harness-//' | grep -vx ct | tr '\n' ' ')
@@ -49,22 +44,26 @@ P
     set -- $said
     [ $# -gt 0 ] || { echo "others: nothing of this change reaches a harness outside the root workspace; none run"; exit 0; }
 fi
-. scripts/reference.sh
 target_is_ours "$root" || exit 2
 vectors/acvp/fetch.sh > /dev/null; vectors/wycheproof/fetch.sh > /dev/null
 log=$(mktemp); trap 'rm -f "$log" "$log.rc"' EXIT
-bad=; n=0
+bad=; n=0; table="| harness | verdict | passed | failed | ignored | seconds |\n|---|---|---|---|---|---|\n"
 for x in "$@"; do
     h=harness-$x; [ -d "$h" ] || { echo "others: no $h" >&2; exit 2; }
-    n=$((n + 1)); ok=1
+    n=$((n + 1)); ok=1; from=$(date +%s); : > "$log.this"
     echo "others: $x"
     (cd "$h" && reference_for_cargo) || exit 2
     if [ -x "$h/build-blood.sh" ]; then "$h/build-blood.sh" > "$log.one" 2>&1 || { tail -30 "$log.one"; ok=; }; fi
-    if [ -n "$ok" ]; then { (cd "$h" && cargo test --release --locked --no-fail-fast); echo $? > "$log.rc"; } 2>&1 | tee -a "$log"; [ "$(cat "$log.rc")" = 0 ] || ok=; fi
-    [ -n "$ok" ] || bad="$bad $x"
+    if [ -n "$ok" ]; then { (cd "$h" && cargo test --release --locked --no-fail-fast); echo $? > "$log.rc"; } 2>&1 | tee "$log.this"; [ "$(cat "$log.rc")" = 0 ] || ok=; fi
+    cat "$log.this" >> "$log"
+    [ -n "$ok" ] && v=green || { v=FAILED; bad="$bad $x"; }
+    table="$table| $x | $v | $(awk '/^test result/ { p += $4; f += $6; i += $8 } END { print p + 0 " | " f + 0 " | " i + 0 }' "$log.this") | $(($(date +%s) - from)) |\n"
 done
-rm -f "$log.one"
+rm -f "$log.one" "$log.this"
 sum=$(awk '/^test result/ { p += $4; f += $6; i += $8 } END { print p + 0 " passed, " f + 0 " failed, " i + 0 " ignored" }' "$log")
 [ -z "$bad" ] && word=green || word="FAILED ($bad )"
-echo "others: $word: $n harness(es): $sum${left:+; NOT run, not reached by this change:$left}; never here: ct"
+last="others: $word: $n harness(es): $sum${left:+; NOT run, not reached by this change:$left}; never here: ct"
+# On a machine of GitHub's the table goes to the run's summary, the verdict first.
+[ -z "${GITHUB_STEP_SUMMARY:-}" ] || { echo "### $last"; echo; printf "$table"; echo; echo "$(blood --version); $(cargo --version); $(git rev-parse HEAD)"; } >> "$GITHUB_STEP_SUMMARY"
+echo "$last"
 [ -z "$bad" ]

@@ -1,0 +1,4 @@
+# The bytes of the compiler BLOOD_VERSION names, by system: scripts/check.sh and scripts/check-others.sh take no other where a line is here.
+# The build id in BLOOD_VERSION is the Mac build's; version and store vintage are the same for every system.
+# linux-x86_64: upstream's release archive blood-0.0.22-linux-x86_64.tar.gz (SHA-256 f2189452575967f00d754e8a9c67dc6a915f9d8e8110b65514dcf52547e20b7b), `blood 0.0.22 (#22a8a91f, ...)`
+linux-x86_64 00ef5d447d5caaf6ee633e00cf645aeb4904c7fd9f0e381145721d99067bfc88
