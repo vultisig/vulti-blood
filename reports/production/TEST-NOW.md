@@ -14,15 +14,15 @@ Blood 0.0.27: compiler 565f42c7 `f77f9ca7…b712b`, toolkit 7877893d. A row that
 package that is being rebuilt.
 A row says **awaited** where its session has not sent its package yet: that is not a package, do not go looking.
 
-Status at 31 December 06:45 UTC: every platform has a row. Linux arm64 and the iPhone's and the Mac's own builds are still to come.
+Status at 31 December 06:50 UTC: every platform has a row; Linux has six files. The Windows run on the landing and the iPhone's and the Mac's own builds are still to come.
 
 ## The packages
 
 | Platform | Where the package is | SHA-256 | Built from | State |
 |---|---|---|---|---|
-| Linux .deb, .rpm, x64 | two files attached for the owner in the release session's chat (no workflow makes them): `vulti-blood-TEST-26.46-4422-amd64-140106db0.deb` and `vulti-blood-TEST-26.46-4422-x86_64-140106db0.rpm`. Built by the release session because the Linux session had not answered in an hour; the commands are in "Linux" below | .deb `df8484c667585dec7bfafdbf8b7ad570ab656c3851dc8b16525e97a5be796733`; .rpm `2bab2864945030616a368f5dc668db8c24552244429281702ad052666bd2768e` | main 140106db0 | a TEST build (the trial identity inside, the tests' doors open), built once. The .deb was installed with apt on Ubuntu 24.04 in a container: every library found, the program starts and ends as it should when given words it does not know. **No window was opened, no vault made, the .rpm installed nowhere; no person has run either** |
-| Linux .deb, .rpm, arm64 | none yet: the Linux session builds them (its `linux/pkg/arm64.sh`); it has not answered | | | |
-| Linux AppImage | none: no script in the tree makes one | | | |
+| Linux .deb, .rpm, AppImage, x64 | attached for the owner in the Linux session's chat, with `SHA256SUMS` (no workflow makes them): `vulti-blood_26.46-4422_amd64.deb`, `vulti-blood-26.46-4422.x86_64.rpm`, `vulti-blood_26.46-4422_x86_64.AppImage` | .deb `2d874de16bf9d4dafad170d4de1c7990082580899877ebcad0e2aca342e4ac4f`; .rpm `62c6b9fb83e34ee539f6cdbeee66edbbfcf2f4b1a2ec7450d7655ca1de7c5cca`; AppImage `189b2f33e408dd95c1e97bd2684eb8712e04afbb224c1da96fc028d515f32f94` | main 75a4fb6ef; the AppImage by `linux/pkg/appimage.sh` on `vulti-wip/linux-files` 374e4eb22, not on main (it repacks the .deb's own program) | built once ("the same bytes twice" not tried). On these very files, by scripts on virtual desktops with a software renderer: check 0 of 52; a vault made and used 39 of 39 on X11 and on Wayland; a share by scan 20 of 20; beside the released app 8 of 8; the .deb installed, again, removed 15 of 15; the .rpm 13 of 13 by rpm on Ubuntu; the AppImage 39 of 39 on X11 as root. **No real computer, no person** |
+| Linux .deb, .rpm, AppImage, arm64 | the same place: `vulti-blood_26.46-4422_arm64.deb`, `vulti-blood-26.46-4422.aarch64.rpm`, `vulti-blood_26.46-4422_aarch64.AppImage` | .deb `ff911f6b001692626925c6715e2c3eab6e55a04952ae91657151f8e87e7febef`; .rpm `55918918ac2058514d8bfd88d6a323449322d5fde0917cc7450103fff292bb22`; AppImage `5c10152a6fd9dc3233b992bc8539e67d33ec2f4ee332d61667d192958b8d62f3` | main 75a4fb6ef, by `linux/pkg/arm64.sh` (`release/build.sh` refuses arm64 so far) | check 0; under qemu the program starts and ends as the x64 one does. **No window, no install, no keyring on arm64, by anybody** |
+| (superseded) | the two x64 files the release session attached in its own chat at 06:40 UTC, `vulti-blood-TEST-…-140106db0.deb` (`df8484c6…6733`) and `.rpm` (`2bab2864…768e`): a test-kind build made while the Linux session was silent. **Use the Linux session's files above instead**; these were never opened in a window | | | |
 | Windows EXE, MSI, x64 and arm64 | workflow run [52910358176](https://github.com/vultisig/vulti-blood/actions/runs/52910358176), artifacts `vulti-blood-TEST-windows-x64` (20 MB) and `vulti-blood-TEST-windows-arm64` (19 MB); a GitHub sign-in is needed; kept to 2027-01-14. In each: the setup `.exe`, the `.msi`, `READ ME.txt`, `SHA256SUMS`, `Start without Windows Hello.cmd` | from the build's own log: `Vulti-Blood-Screens-TEST-x64-setup.exe` `15803cebffe2d16a1fe61bf17fa105d40e9b018fbff9e711d4c9a1b052736911`, `…-x64.msi` `135eebe02cc6d62fc9aaa2d9a8785ee0090c0cb972b8fd4e71759b48db4de9c8`, `…-arm64-setup.exe` `05eb8964553d091f212ad90d25e187a72c69543046bf0bcdc32da2d0b6ace7a8`, `…-arm64.msi` `3ad8f499b0aeab2b6cce776b974a7f1ae63950e4c4aacb71f4533dad012431bd` | 06a14b078 (in the train; what the train has after it is reports and checks, not the app) | the run is complete and green on both processors: each of the four files, by these very sums, was installed, used in its window and removed by a script, 55 good, 0 bad each. **No person has run them; Windows Hello and the `.cmd` starter have not been run** |
 | Android APK, arm64 | two APKs attached for the owner in the Android session's chat (no workflow makes them): `vulti-blood-26.46-4422-arm64-test-75a4fb6ef.apk` (`org.vulti.blood`) and `vulti-blood-try-26.46-4422-arm64-test-75a4fb6ef.apk` (`org.vulti.blood.try`, "Vulti Blood Try"). They replace the files of baf8e8a3c, which have the same build number 4422: tell them apart by the name or the sum. Rebuild of the first: `VULTI_ANDROID_ID=org.vulti.blood VULTI_APP_NAME="Vulti Blood" VULTI_CHROME_ID=- VULTI_EDGE_ID=- sh release/build.sh android OUT`, then `zipalign -P 16 4` and `apksigner` with any key (a signed file's hash differs by key); the unsigned one is `68bf9d7e3b62f39c887670274ba8b2c40c73a32cec52d00e7742e34df38f9acb` | `org.vulti.blood`: `2676f1e48e4d6e9ed03416019b3c74db57de8686b3d53c1eb49ace09f701f823`; `org.vulti.blood.try`: `71d2516df648a303497fb0a29c29e59a4b9260543e6dd729dd39df1c50cb36c9`; 14,125,469 bytes each | main 75a4fb6ef | 26.46 (4422), Android 12 or later, a throwaway key. `release/build.sh android` ends 0 (0 of 55); the try file's library is the same one. **Neither has been started on an arm64 phone** |
 | The wasm app | <https://vultisig.github.io/vulti-blood/app.html> (the full app); <https://vultisig.github.io/vulti-blood/> (laptop, phones and a watch in one page, made-up data, keeps nothing) | a folder is served, no archive: `demo.wasm` `6e74d5cd1153f8a110f8ae8349a0f1f54ed8287b7408869e95a7b43700043e23` | branch `gh-pages` db9d38edd, from `vulti-wip/wasm-train` 7aae57efb: the train (238107777) and the mend for a share taken by scan (compiler 565f42c7, toolkit 7877893d) | deployed 31 December, by GitHub's word; **nobody here has opened the address**; the same kind of build was walked on a local server |
@@ -34,9 +34,9 @@ Status at 31 December 06:45 UTC: every platform has a row. Linux arm64 and the i
 
 ## Per platform: install, try, known not to work
 
-**Known on every platform with the app's own screens built from this tree** (shared app code; found by the Linux session, said for Windows by the
-Windows session): taking another person's share by scanning its code ends in "Connection lost" at once. The mend
-is in the train from b0f3a4311 on, so what the Mac agents build has it; the Windows and Android packages named below are of the tree before and do not. (The Wear watch app has no such screen and none of that code.) The line goes when they are rebuilt.
+**A share taken by scanning its code ended in "Connection lost"** in the builds before the landing: main 75a4fb6ef has
+the mend (Linux on these very files: 20 of 20). Still without it: the Windows files of run 52910358176, until the run
+on the landing replaces them.
 
 **The installed `org.vulti.blood` (26.45, build 4420) may be installed over or removed** on the Mac, the iPhone, the
 Apple Watch and the Pixel: the owner, asked whether its vaults are test vaults that may be replaced or lost, said
@@ -49,42 +49,53 @@ touched.** Four conditions hold for every such install (decision 82's):
 4. nothing uploaded, notarized or published.
 
 ### Linux
-(the release session, in place of the Linux session, which has not answered; what the app does on a desktop is from
-`reports/production/linux.md`, not seen by the release session)
+(the Linux session)
 
-It installs as the package `vulti-blood` into `/opt/vulti-blood`, with "Vulti Blood" in the applications menu. It
-touches nothing of the released Vulti: no file of the two packages has the same path, and folder, keyring attribute
-and window class are its own. Ubuntu 24.04 or as new; Fedora for the .rpm.
+"Vulti Blood", 26.46 (4422). It stands beside the released app. Needs glibc 2.38 (Ubuntu 24.04, Debian 13, Fedora 39 or
+later) and a Vulkan driver (Mesa's software one will do). `uname -m` says which files: x86_64 or aarch64.
 
 Install:
-1. `sha256sum FILE` and compare with the table.
-2. `sudo apt install ./vulti-blood-TEST-26.46-4422-amd64-140106db0.deb`, or on Fedora
-   `sudo dnf install ./vulti-blood-TEST-26.46-4422-x86_64-140106db0.rpm` (not signed: dnf says so).
-3. Start "Vulti Blood" from the applications menu, or `/opt/vulti-blood/bin/vulti-blood`. Remove:
+1. Debian/Ubuntu: `sudo apt install ./vulti-blood_26.46-4422_amd64.deb` (arm: `_arm64.deb`); out:
    `sudo apt remove vulti-blood`.
+2. Fedora: `sudo dnf install ./vulti-blood-26.46-4422.x86_64.rpm` (arm: `.aarch64.rpm`); out:
+   `sudo dnf remove vulti-blood`.
+3. AppImage: `chmod +x vulti-blood_26.46-4422_x86_64.AppImage && ./vulti-blood_26.46-4422_x86_64.AppImage`; if it
+   says fusermount is missing, add `--appimage-extract-and-run`.
 
-Try first, made-up data only:
-1. It opens a window at once; the desktop's keyring may ask to be unlocked beside it: say yes (the device's keys and
-   the network's identity are kept there).
-2. Add vault, "This computer and a picture key", a made-up name, Create vault.
-3. Choose a picture, save it twice, Next, choose one of the two again. Save a backup.
-4. Add a login; Lock; Unlock with the picture and the vault's name: the login is there.
-5. The same picture and another name: a decoy opens.
-6. Quit, start again, unlock.
-7. A note, a file, a photo; copy a password.
-8. On X11 and on Wayland, if you have both.
-9. If the window does not come: run it from a terminal and send what it prints.
+Start "Vulti Blood" from the applications menu. The data is in `~/.local/share/vulti-blood` and in the keyring;
+removing the package leaves it. **The .deb and the AppImage use the SAME data: do not run both at once.**
 
-Known, or not known: built and installed once by the release session, never opened in a window by it. The Linux
-session walked earlier builds of this tree on X11 and Wayland by script (`reports/production/linux.md`); nobody has
-walked this file. It needs Vulkan (the package asks for Mesa's drivers). Without a keyring, or with one nobody unlocks,
-it says so on a page and makes no vault. It reaches public relays when used. Unsigned, unreviewed.
+Try first, made-up data:
+1. Create a vault with a picture key; save the key picture; save a backup.
+2. Add a login; lock; unlock with the picture and the vault's name.
+3. The same picture, another name: a decoy opens.
+4. While locked: Get, type part of a site, Copy password, paste it elsewhere.
+5. While locked: add a login; unlock; it is there.
+6. Add a card, an ID, a Wi-Fi network, a note with a checklist.
+7. Add a photo and a PDF; open both; export one.
+8. Close the window, start again, unlock: everything is there.
+9. Restore the backup with the picture.
+10. Two computers: link a second device by its code, change a login on each, see both; or share one login with another
+    person by scanning the code.
 
-Rebuild (Ubuntu 24.04 x86-64 with the pinned compiler `f77f9ca7…b712b` first in `PATH`, its std store, a clone of
-vultisig/blood as `BLOOD_SRC`, clang-23 and lld-23 as `release/pins` names them): `sh release/linux.sh amd64 OUT`
-without `VB_KIND` builds the test app and stops at the check that only a release build passes; then the lines of that
-script from `linux/pkg/window.sh` on make the two packages. The release build is
-`sh release/build.sh linux-amd64 OUT` with the names in the environment.
+Not tried: any real computer, graphics driver, camera, unlock by fingerprint or password through real polkit, a GNOME
+or KDE session; these .rpm files on a Fedora (an earlier build was installed there by dnf, 19 of 19); the AppImage as
+an ordinary user or on Wayland; Firefox and Flatpak browsers; the breach check and Help against the real servers. The
+first X11 run had 2 scenes stopped while the arm64 build was using the processors; the runs after it were whole: taken
+for load, not proved.
+
+Known not to work:
+- An AI agent asks for access and you press Cancel: the agent gets no answer (waited 100 s). Cause not found.
+- A photo of a code (not the app's own PNG) is not read; dragging the key picture out of the window is not built.
+- The key is kept by the keyring in software: the "software key" mark always shows. Without a keyring service
+  (gnome-keyring or KWallet's) expect trouble.
+- AppImage only: no unlock by the computer's own password, no folder shared between accounts, no daily reminder, no
+  menu entry; the browser extension's link to the app is good only while the app is open. Use the .deb or .rpm for
+  those. The released app has no AppImage: this one is for testing only.
+- No updater, no tray, no start at login (nor has the released Linux app).
+
+Rebuild of the x64 .deb and .rpm: `VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood
+VULTI_HOST_NAME=com.vulti.blood.host VULTI_CHROME_ID=- VULTI_EDGE_ID=- sh release/build.sh linux-amd64 OUT`.
 
 ### Windows
 (the Windows session)
