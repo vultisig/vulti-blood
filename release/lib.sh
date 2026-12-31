@@ -89,15 +89,21 @@ vb_compiler() {
 }
 # vb_std_said: which std a store was built from: the names under STORE/k2-std, with blanks between; "none" where there is no store.
 vb_std_said() { if [ -d "${BLOOD_STD_STORE:-/nonexistent}/k2-std" ]; then ls "$BLOOD_STD_STORE/k2-std" | tr '\n' ' ' | sed 's/ $//'; else echo none; fi; }
-# The std of a release build is the pinned compiler's own and no other (release/pins: BLOOD_STD_KEY): a store built from another tree, the toolkit's
+# vb_std_sources: the digest of the std's own files that the store holds, the same on every host (release/std.py); "unread" where it cannot be read.
+vb_std_sources() { python3 -B "$vb_root/release/std.py" "${BLOOD_STD_STORE:-/nonexistent}" 2> /dev/null || echo unread; }
+# The std of a release build is the pinned compiler's own and no other (release/pins: BLOOD_STD_SOURCES): a store built from another tree, the toolkit's
 # above all, has another std. A rehearsal keeps the store it was given, and says which in BUILT-WITH.
 vb_std() {
     vb_release || return 0
     [ -z "${VB_REHEARSAL:-}" ] || return 0
-    [ -n "${VB_PIN_BLOOD_STD_KEY:-}" ] || vb_die "release/pins names no std (BLOOD_STD_KEY)"
+    [ -n "${VB_PIN_BLOOD_STD_SOURCES:-}" ] && [ -n "${VB_PIN_BLOOD_STD_KEY:-}" ] || vb_die "release/pins names no std (BLOOD_STD_SOURCES, BLOOD_STD_KEY)"
     [ -n "${BLOOD_STD_STORE:-}" ] || vb_die "BLOOD_STD_STORE is not set: the std store built by the pinned compiler from its own tree"
+    said=$(vb_std_sources)
+    [ "$said" = "$VB_PIN_BLOOD_STD_SOURCES" ] || vb_die "BLOOD_STD_STORE=$BLOOD_STD_STORE was built from another std ($said), not the pinned compiler's own (release/pins: BLOOD_STD_SOURCES). Build it with the pinned compiler in a checkout of the compiler's commit, not the toolkit's"
+    # Its name says which compiler made it, too; the pin is Linux's.
+    [ "$(uname -sm)" = "Linux x86_64" ] || return 0
     said=$(vb_std_said)
-    [ "$said" = "$VB_PIN_BLOOD_STD_KEY" ] || vb_die "BLOOD_STD_STORE=$BLOOD_STD_STORE is of the std '$said', not the pinned compiler's own (release/pins: BLOOD_STD_KEY). Build it with the pinned compiler in a checkout of the compiler's commit, not the toolkit's"
+    [ "$said" = "$VB_PIN_BLOOD_STD_KEY" ] || vb_die "BLOOD_STD_STORE=$BLOOD_STD_STORE has the name '$said': the std is right, but another compiler than the pinned one built it (release/pins: BLOOD_STD_KEY)"
 }
 # What makes the machine code (release/pins: LIBLLVM, COMPILER_CC, CLANG, LLD). Blood takes the newest libLLVM and clang a machine has, and other ones
 # give other code than was counted and read: a release build names them, and stops where they are not the pinned ones. A script that needs another
@@ -145,6 +151,8 @@ vb_built_with() {
     echo "libllvm=${BLOOD_LIBLLVM:-the newest on the machine} sha256=$([ -f "${BLOOD_LIBLLVM:-/nonexistent}" ] && sha256sum < "$BLOOD_LIBLLVM" | cut -c1-64)"
     echo "release_cc=${BLOOD_RELEASE_CC:-what Blood chooses}"
     echo "std=$(vb_std_said)"
+    echo "std_sources=$([ "$(vb_std_said)" = none ] && echo none || vb_std_sources)"
+    echo "host=$(uname -sm)"
     echo "toolkit=${UI_REV:-what each script chose}"
     # What the platform's script says it compiled and linked its C with (vb_made_by); where it says nothing, what this shell would have given Blood,
     # which is NOT proof of what a script that sets BLOOD_CC itself used.
