@@ -12,11 +12,11 @@ and no accessibility reviewer has seen any of it. "Device" is what only a person
 - The extension's popup: 43 controls, all with a name; its texts in ten languages, none missing, nothing outside its 320 points. The state lines ("Approve in Vulti…", errors) are not told to a reader by themselves, as in the released one. Read from the page with nothing behind it; no popup of a running app was looked at.
 - `checks/ext/keys.mjs`: Chrome 159 gives the extension its key. `checks/ext/messages`: 38 messages, 0 wrong.
 - Look, by what the app hands over to be drawn (places, sizes, colours, words): of 744 views Linux has 562 and Windows 608 line for line as the Mac, but for the order of the sample rows. The others have rows or words that are the system's own. That is not a picture of a screen.
-- `apple-store/check.sh`: 0 faults. `checks/notices/check.sh`: 0 missing.
+- `apple-store/check.sh`: 0 faults (the manifest of that time). `checks/notices/check.sh`: 0 missing.
 - Android's `reader.sh`, `reader-app.sh`, `reader-host.sh`, `focus.sh`, `keyboard.sh`, `typing.sh`, `locales.sh`: green (4440 with `vulti-wip/one-text-size` on it).
 - iPhone's `voice.sh`, `hold.sh`, `pinch.sh`, `text-size.sh`, `theme.sh`, `types.sh`, `words.sh`: green with stand-ins for Apple's headers, on Linux; `sheets.sh` is red (the shell session's).
 
-**Found: no build of the Mac or the iPhone takes the privacy manifest in.** `apple-store/PrivacyInfo.xcprivacy` is right and is copied by neither `mac/ui-shell/bundle.sh` nor `ios/ui_shell/build.sh`. One line in each, and in the extensions' bundles.
+**Found, and mended the same evening (6abd29316, `reports/production/notices.md`): no build of the iPhone took a privacy manifest in.** It is made from each finished program now. The Mac needs none: Apple asks for one on iOS and watchOS. Not seen on a Mac or an iPhone yet.
 
 ## Cells
 
@@ -35,8 +35,8 @@ and no accessibility reviewer has seen any of it. "Device" is what only a person
 **Look:** Mac: red stays (words drawn thin). Linux, Windows: device, a picture of the first page, the list, a login and Settings beside the Mac's. iPhone: device, the simulator is enough, the same four. Android: run, the same four on
 the emulator beside the Mac's. Wasm: run, the same four from Chromium. Watch, Wear: they show the released app's own screens, so "as the Mac app" asks nothing of them. Extensions: the released popup in the app's colours, checked by `mac/ui-shell/extension/test.sh`.
 
-**Store rules:** the notices are in the packages of Android, Wear, Linux, Windows, the extensions and the page, and the app names its parts (`blood/ui_app/core/components.blood`); the two Wayland protocols are named. What is left: Mac and iPhone,
-the manifest in the bundle; iPhone, `nm -u` of a device build on 0.0.27 must no longer name `__getdirentries64` (`reports/fork/move-0.0.27/targets.md`: gone from the code made for iOS, not looked at in an app). The extensions: every permission of ours has its reason in the released store notes (the same four, and the hosts); the data form is the owner's to confirm, at the upload. For the rest a screen reader once, as above.
+**Store rules:** the notices are in the packages of Android, Wear, Linux, Windows, the extensions and the page, and the app names its parts (`blood/ui_app/core/components.blood`); the two Wayland protocols are named. What is left: iPhone,
+a build with its manifest and notices in it, and `nm -u` of a device build on 0.0.27 must no longer name `__getdirentries64` (`reports/fork/move-0.0.27/targets.md`: gone from the code made for iOS, not looked at in an app). The extensions: every permission of ours has its reason in the released store notes (the same four, and the hosts); the data form is the owner's to confirm, at the upload. For the rest a screen reader once, as above.
 The extensions in Blood are a plan: nothing to look at or to hold to a rule yet.
 
 The ledger's lines: `reports/ui/ledger-ui.tsv`.
