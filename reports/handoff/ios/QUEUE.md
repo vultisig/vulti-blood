@@ -525,6 +525,7 @@ light and dark, and the camera page's Done and Other buttons, whose ground is kn
 **65. 4435 IN PLACE OF 4434 (2026-12-31 15:40 UTC): main `6a7a7c4a94bc6cf2e0b112514670d07d927f1d64`, fast gate 980 of 980; slow gate runs on 4436.**
 FIRST the phone's link log and crash logs for the prompt that closed, as asked of the owner at 10:06 UTC; only then install, over whatever is there. 61 to 64 hold word for word
 with this commit. New to look at: the times to linked and of ten asks, with the Mac's agent (Mac queue 176). Known: a share's page may stay "Sending" now and then (2 in 25).
+**READ FIRST (2026-12-31 15:57 UTC): 4436, main `b7af1c731076fc04cfacdfae297b89f819e94c04`, fast gate 981 of 981, takes the place of 4435 in this item, if 4435 is not installed yet. If it is, leave it. All else in the item holds.**
 
 ## Done
 
