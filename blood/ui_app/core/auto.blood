@@ -11,7 +11,7 @@
 // A member, whose device is another person's, comes by the same way ("A member", "A member, while locked"). **What goes to the
 // vault's own devices never goes to it, and of what it says only its own messages are heard (`member_says`).**
 //
-// Not here yet: two queues: what a person waits for goes in its order.
+// What a person waits for goes before all of it (`link.Channel`, "Two queues").
 namespace app.auto
 
 pub const SYNC: u8 = 5
@@ -525,11 +525,19 @@ fn offer(mut r: Run, now: bool) needs { app.device.Keys, app.link.Link, key_shar
     r.ch.send_open(move m)?
 }
 
+/// Whoever is at the other end is still what it was when the session was opened: a device of this vault, a member of it, or one of the owner's.
+fn may_have(s: app.App, r: Run) -> bool needs { app.device.Disk } {
+    if r.role == .Member { return member_by(s, r.pin).is_some() }
+    if r.role == .Shared { return if s.sharing.ship is .Some(x) { x.device(r.pin) != 0 } else { false } }
+    if own(s) is .Some(o) { id_of(o, r.pin) != 0 } else { false }
+}
+
 fn one(mut s: app.App, move given: Run) -> Run needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
     let r = move given
+    if r.ch.holds() && !may_have(s, r) { r.ch.drop() }
     let went: Result<(), app.call.Fault> = try {
         // Some frames in a round, so that a long log holds nothing up.
-        for _ in 0..16 {
+        for n in 0..16 {
             if r.step == .Over || s.saving() || !taken(mut s, mut r)? { break }
             if r.step == .Yield { yielded(mut s, mut r)?; if r.step == .Yield { break } }
             let came = r.ch.next()?
@@ -537,6 +545,7 @@ fn one(mut s: app.App, move given: Run) -> Run needs { std.tasks.Tasks, app.devi
             let m = move got
             defer m.wipe()
             step(mut s, mut r, m)?
+            if n == 15 { s.more = true }
         }
         if s.saving() || r.after != .Nothing { }
         else if r.step == .Kept { kept(mut s, mut r)? }
@@ -557,7 +566,7 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
             let (session, finish) = app.pair.let_answer(mut r.ch, r.half, m.bytes("response")?, who_may(s, o))?
             let f = app.link.message("finish")
             f.bytes("finish", finish)
-            f.num("sketch", 1)
+            f.reads()
             r.ch.heard(m)
             let sent: Result<(), app.call.Fault> = try r.ch.send_open(move f)
             r.ch.session = session
@@ -588,7 +597,7 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
             let h = app.link.message("hello")
             h.text("sid", std.enc.hex_str(x.sid))
             h.bytes("response", response)
-            h.num("sketch", 1)
+            h.reads()
             r.ch.send_open(move h)?
             r.step = .Finish
             r.until = s.now + STEP_IN
@@ -721,6 +730,7 @@ fn keep_open(s: app.App, mut r: Run, role: Role) needs { app.link.Link } fails {
     app.call.end(r.half)
     r.half = 0
     r.step = .Kept
+    r.ch.queues = true
     r.role = role
     r.file_until = s.now + 30
     r.looked_at = s.now
@@ -752,11 +762,11 @@ fn message(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, 
         "log_summary" => {
             r.heard_summary = true
             r.reads_more = app.beside.number(m, "more") == 1
-            r.theirs = ids_of(m.bytes("summary")?)
+            r.theirs = ids_of(m.log("summary")?)
             send_parts(s, mut r)?
         }
-        "log_more" => if r.heard_summary { r.theirs.add(ids_of(m.bytes("summary")?)); send_parts(s, mut r)? }
-        "records" => took_records(mut s, m.bytes("delta")?)?
+        "log_more" => if r.heard_summary { r.theirs.add(ids_of(m.log("summary")?)); send_parts(s, mut r)? }
+        "records" => took_records(mut s, m.log("delta")?)?
         "blob_have" => if !elsewhere(r) { inventory(mut s, mut r, m)? }
         "blob_want" => { for id in m.texts("ids") { if r.going.len() < 4096 { r.going.push((id.clone(), 0, 0)) } } }
         "blob" | "blob_none" => file_came(mut s, mut r, m)
@@ -811,7 +821,7 @@ fn kept(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, ap
         r.file_until = s.now + 30
         s.version += 1
     }
-    send_file(s, mut r)?
+    send_file(mut s, mut r)?
     if r.step != .Kept { return }
     if r.heard.at == 0 || r.heard.count != r.ch.got { r.heard = app.Mark { at: s.now, count: r.ch.got } }
     if r.spoke.at == 0 || r.spoke.count != r.ch.sent { r.spoke = app.Mark { at: s.now, count: r.ch.sent } }
@@ -896,7 +906,7 @@ fn send_parts(s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } f
     for p in parts {
         if is_empty(p) { continue }
         let m = app.link.message("records")
-        m.bytes("delta", p)
+        m.log("delta", p)
         r.ch.send(move m)?
     }
 }
@@ -1008,7 +1018,7 @@ fn taken(mut s: app.App, mut r: Run) -> bool needs { std.tasks.Tasks, app.device
     match then {
         .Serve => serve_on(mut s, mut r)?
         .Answer => { want_files(s, mut r, missing(s))?; push(mut s, mut r, false, true)? }
-        .Member => { app.call.end(r.half); r.half = 0; r.step = .Kept; r.role = .Member; r.looked_at = s.now }
+        .Member => { app.call.end(r.half); r.half = 0; r.step = .Kept; r.ch.queues = true; r.role = .Member; r.looked_at = s.now }
         .Nothing => ()
     }
     true
@@ -1043,6 +1053,7 @@ fn member_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.D
         r.member = id
         r.name = from
         r.step = .Kept
+        r.ch.queues = true
         r.role = .Member
         r.looked_at = s.now
         return
@@ -1183,6 +1194,7 @@ fn as_member(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Key
     r.name = x.from.clone()
     r.codes = app.open_owner_codes(mut s)
     r.step = .Kept
+    r.ch.queues = true
     r.role = .Shared
     r.looked_at = s.now
 }
@@ -1664,7 +1676,7 @@ pub fn Pieces.came(mut p: Pieces, m: app.link.In) -> Option<(str, Vec<u8>)> {
     let c = if move std.mem.replace(mut p.coming, .None) is .Some(x) { if x.id == id { move x } else { let _ = p.awaited.remove(x.id); Coming { id: id.clone(), next: 0, data: [] } } } else { Coming { id: id.clone(), next: 0, data: [] } }
     let piece = try { m.bytes("data")? } catch { app.call.Fault { .. } => { let _ = p.awaited.remove(id); return .None } }
     if !m.has("seq") || app.beside.number(m, "seq") != c.next || c.data.len() + piece.len() > BLOB_MOST { let _ = p.awaited.remove(id); return .None }
-    for x in piece { c.data.push(x) }
+    c.data.push_bytes(piece)
     c.next += 1
     if !m.yes("last") { p.coming = .Some(move c); return .None }
     let _ = p.awaited.remove(id)
@@ -1673,21 +1685,27 @@ pub fn Pieces.came(mut p: Pieces, m: app.link.In) -> Option<(str, Vec<u8>)> {
 }
 fn want_files(_s: app.App, mut r: Run, ids: Vec<str>) needs { app.link.Link } fails { app.call.Fault } { r.files.want(mut r.ch, ids)? }
 
-/// A piece in a round, so that a file holds nothing else up.
-fn send_file(s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+/// As many pieces as there is room for, some in a round: a file holds nothing else up (`Channel.files`).
+fn send_file(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     if r.going.is_empty() { return }
     // A member gets the files shared with it now, and no other.
     // A locked device gives it none.
     if r.role == .Member && !s.open.there() { r.may = [] }
     else if r.role == .Member && r.may_of != s.open.version { r.may = app.shares.blobs_for(s.open, r.member)?; r.may_of = s.open.version }
-    let _ = send_piece(mut r.ch, mut r.going, if r.role == .Shared { false } else { r.role != .Member || r.may.contains(r.going[0].0) })?
+    for _ in 0..16 {
+        if r.going.is_empty() || !r.ch.hungry() { return }
+        let _ = send_piece(mut r.ch, mut r.going, if r.role == .Shared { false } else { r.role != .Member || r.may.contains(r.going[0].0) })?
+    }
+    if !r.going.is_empty() && r.ch.hungry() { s.more = true }
 }
 
 /// The next piece of the first of `going`: its id, and how far it is. `may`: the other side may have it; else it is not
 /// there. True: that one is answered.
 pub fn send_piece(mut ch: app.link.Channel, mut going: Vec<(str, u64, u64)>, may: bool) -> bool needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     let (id, at, seq) = going[0].clone()
-    let b = if may { app.blobs.read(id) ?? [] } else { [] }
+    let had = std.mem.replace(mut ch.file, .None)
+    let b: Vec<u8> = []
+    if may { if had is .Some(h) && h.0 == id { b = std.mem.replace(mut h.1, []) } else { b = app.blobs.read(id) ?? [] } }
     if b.is_empty() || at >= b.len() {
         let _ = try going.remove(0)
         let m = app.link.message("blob_none")
@@ -1701,9 +1719,10 @@ pub fn send_piece(mut ch: app.link.Channel, mut going: Vec<(str, u64, u64)>, may
     m.num("size", b.len())
     m.num("seq", seq)
     m.raw("last", std.bytes.of_str(if to == b.len() { "true" } else { "false" }))
-    m.bytes("data", b[at..to])
+    m.big("data", b[at..to])
     let last = to == b.len()
     if last { let _ = try going.remove(0) } else { going[0] = (id, to, seq + 1) }
+    if !last { ch.file = .Some((going[0].0.clone(), move b)) }
     ch.send(move m)?
     last
 }

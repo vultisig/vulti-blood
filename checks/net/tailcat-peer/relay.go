@@ -74,7 +74,11 @@ func startRelay(refuseDERP bool) *relay {
 	if relayIP != "127.0.0.1" {
 		r.tls.Listener.Close()
 		var err error
-		r.tls.Listener, err = net.Listen("tcp4", relayIP+":0")
+		port := os.Getenv("VN_RELAY_PORT") // a kept vault's addresses name it: the same in each run (../two/sync.py)
+		if port == "" {
+			port = "0"
+		}
+		r.tls.Listener, err = net.Listen("tcp4", relayIP+":"+port)
 		check(err)
 	}
 	r.tls.Config.ErrorLog = quiet
