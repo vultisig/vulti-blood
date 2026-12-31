@@ -1607,6 +1607,11 @@ this commit: if its line shows a difference between ours and Go's, install 4430 
 until the owner has made its tests. (The change that did not reach the other device in 1 of 40 runs was the check's own doing: it froze the
 first device 1 s after its save. No mend of the app waits for it.)
 
+**173. 4432 IN PLACE OF 4431, IF NEITHER 4430 NOR 4431 IS INSTALLED YET (2026-12-31 12:47 UTC): main `eea51d6ff3992494bdf7b8add516623eac87f77e`, fast gate 941
+of 941.** 172 holds word for word with this commit. New to look at, on the first run's page: press a row, change the thing in System Settings (filling in; the
+local network; Safari's extension), come back to the window: does the row change by itself? For the local network also: refused first, then allowed there: does
+the row follow without a new start of the app? No setting of the owner's is changed for this without their word.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

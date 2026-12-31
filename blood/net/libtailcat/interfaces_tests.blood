@@ -52,3 +52,11 @@ test "the system's own list: this machine's IPv4 addresses are in it, as std tel
         assert known == b.len() / 16
     } }
 }
+
+test "ZeroTier's and NetBird's interfaces are left out; a friendly name that has ZeroTier in it on Windows alone" {
+    for windows in [false, true] {
+        for n in ["zt", "ztabc", "wt0"] { assert troubles(std.bytes.of_str(n), windows) }
+        for n in ["", "z", "azt", "wt01", "wt", "ZeroTie", "zerotier", "Ethernet 2"] { assert !troubles(std.bytes.of_str(n), windows) }
+        for n in ["ZeroTier One [8056c2e21c000001]", "My ZeroTier", "ZeroTier"] { assert troubles(std.bytes.of_str(n), windows) == windows }
+    }
+}

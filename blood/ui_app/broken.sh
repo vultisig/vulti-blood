@@ -151,7 +151,9 @@ the sheet comes up without end~app/screens/d_agent.blood~s/^const MOST_CLOSED: u
 a forward window for a question counts as the person's~app/screens/d_agent.blood~s/if s.system.asking.is_none() { s.system.closed.times = 0 }/s.system.closed.times = 0/~after three sheets
 Allow works at once~app/screens/d_agent.blood~s/^const MOMENT: u64 = 2/const MOMENT: u64 = 0/~an agent asks for access
 a login that is not on the sheet is ticked~app/screens/d_agent.blood~s/for l in all { if l.0 == id { if s.system/for l in all { if true { if s.system/~an agent asks for access
-closing the sheet is no answer~app/screens/d_agent.blood~s/if a.since != 0 \&\& !mine { answer_agent(mut s, .None) }//~after three sheets
+closing the sheet is no answer~app/screens/d_agent.blood~s/if a.since != 0 \&\& !sheet_up(s) { answer_agent(mut s, .None) }//~after three sheets
+nothing asks for the turn that says no~app/screens/d_agent.blood~s/return if a.since != 0 { !sheet_up(s) } else/return if a.since != 0 { false } else/~after three sheets
+Allow does not wake~app/main.blood~s/^    if app.system.answers_soon(s) { return true }$//~an agent asks for access
 a full history takes one more~app/core/agent_host.blood~s/^    n > HISTORY$/    false/~a full history
 the lock is not told~app/groups/system.blood~s/s.system.lapsed = true;//~a lock while the access sheet
 the access has no end~app/screens/d_agent.blood~s/if s.now \* 1000 >= g.until_ms/if false/~a full history

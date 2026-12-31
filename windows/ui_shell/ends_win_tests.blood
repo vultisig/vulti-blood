@@ -1,0 +1,33 @@
+namespace app.ends_win
+
+fn one(mut b: Vec<u8>, name: str, ip: [u8; 16], bits: u8, flags: u8) {
+    b.push_bytes(ip); b.push(bits); b.push(flags); b.push(name.len().to_u8()); b.push_bytes(std.bytes.of_str(name))
+}
+const HOME: [u8; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 192, 168, 1, 7]
+const SIX: [u8; 16] = [0x20, 1, 0xd, 0xb8, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 9]
+
+test "the adapters that Windows names are read as they were written, and a piece that is cut off is left" {
+    let b: Vec<u8> = []
+    one(mut b, "Ethernet", HOME, 120, 1); one(mut b, "", SIX, 64, 3); one(mut b, "WLAN é", SIX, 128, 0)
+    let all = read(b)
+    assert all.len() == 3 && std.bytes.eq(all[0].name, std.bytes.of_str("Ethernet")) && all[0].ip == HOME && all[0].up && !all[0].loops
+    assert all[0].mask == [0xffu8, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0]
+    assert all[1].name.is_empty() && all[1].loops && all[1].mask == [0xffu8, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0, 0, 0, 0, 0]
+    assert !all[2].up && all[2].mask == [0xffu8; 16]
+    assert read(b[..b.len() - 1]).len() == 2 && read(b[..18]).is_empty() && read([]).is_empty()
+}
+
+layer Answers(all: Vec<u8>, says: i64): List {
+    fn list(mut to: [u8]) -> i64 { if all.len() <= to.len() { let _ = std.slice.copy_bytes(mut to[..all.len()], all) }; says }
+}
+test "IPv6 is told with IPv4, not of an adapter that is down; a longer list is asked for again; and none when Windows does not say" {
+    let b: Vec<u8> = []
+    one(mut b, "Ethernet", HOME, 120, 1); one(mut b, "Ethernet", SIX, 64, 1); one(mut b, "Down", [0x20, 1, 0xd, 0xb8, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 3], 64, 0)
+    let want: Vec<u8> = []; want.push_bytes(HOME); want.push_bytes(SIX)
+    provide { Answers(b.clone(), b.len().to_i64()) } { assert listed() == want }
+    for i in 0..200u64 { one(mut b, "an adapter with a long name of its own that is down", SIX, 64, 0) }
+    assert b.len() > 8192
+    provide { Answers(b.clone(), b.len().to_i64()) } { assert listed() == want }
+    provide { Answers([], -1) } { assert listed().is_empty() }
+    provide { Answers([], 0) } { assert listed().is_empty() }
+}

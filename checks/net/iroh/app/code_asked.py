@@ -73,6 +73,10 @@ try:
     print(f"RESULT {mode} {how} hold {hold:g}: " + (f"the open one shows it after {seen - t:.1f} s" if seen and t else "NOTHING on the open one"), flush=True)
     if not (seen and t and -.05 <= seen - t <= most): bad += 1      # Before the ask: it was something else.
     for p in (a, b): p.terminate(); p.wait()
+    # Of the devices' own word: each connection that they opened. Two on one machine find each other on it, if the app lets them.
+    dials = [l for f in d.glob("*.log") for l in f.read_text(errors="replace").splitlines() if "road: dial" in l and ": open" in l]
+    near = sum("this network" in l for l in dials)
+    if near or not dials: bad += 1; print(f"BAD  {near} of {len(dials)} connections went by the local network: this says nothing of the relay")
 finally:
     if slow: slow.kill()
     if relay: relay.stdin.close(); relay.terminate()
