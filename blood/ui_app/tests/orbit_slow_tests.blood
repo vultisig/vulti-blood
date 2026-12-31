@@ -115,7 +115,7 @@ test "where the processor draws the window the rings set off and then rest, and 
     s.wave.live = true
     assert s.window_frames() == .Each
     s.wave.live = false
-    // The app is in front again. They go on from where they stood.
+    // A phone's app is in front again. They go on from where they stood.
     s.shown_again()
     assert s.window_frames() == .Each
     s.advance_motion(now + 60000000000)
