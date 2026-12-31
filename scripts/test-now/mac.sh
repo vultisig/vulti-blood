@@ -68,6 +68,10 @@ fi
 [ "$with" != none ] || bundle "$out/build/vulti-ui" "$out/app" --extension "$root/blood/ext/browser"
 app="$out/app/Vulti Blood.app"
 [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = org.vulti.blood ] || die "the bundle has another identifier"
+# release/capture: what the program was compiled with, and what the bundle says of it.
+capture=$(python3 "$root/release/names.py" --say CAPTURE); made=$out/build/ws; [ "$with" != "Safari's extension and AutoFill" ] || made=$out/one/ws
+grep -qx "pub const CAPTURE: str = \"$capture\"" "$made/app/core/own_name.blood" && [ "$(/usr/libexec/PlistBuddy -c 'Print :VultiCapture' "$app/Contents/Info.plist")" = "$capture" ] \
+    || die "the app was not built as release/capture says ($capture)"
 sh "$root/mac/ui-shell/dmg.sh" --local "$app" "$out/Vulti-Blood-$VERSION-$BUILD-local.dmg"
 # The texts first: macOS's sh (bash 3.2) reads an apostrophe inside ${...:-...} of a here-document as the start of a quotation, and ends the script.
 commit=$(git -C "$root" rev-parse HEAD); sum=$(shasum -a 256 "$app/Contents/MacOS/vulti-blood" | cut -c1-64); missing=$(grep '^MISSING: ' "$out/profiles.txt" | cut -c10- || :)
@@ -81,6 +85,7 @@ program  $sum
 image    $out/Vulti-Blood-$VERSION-$BUILD-local.dmg
 profile  $profile
 with     $with
+screens  capture is $capture (release/capture)
 missing  ${missing:-nothing}
 before   $out/installed.txt        (copy it into your RESULTS first)
 
