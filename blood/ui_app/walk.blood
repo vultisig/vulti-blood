@@ -400,6 +400,16 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
             w.settle()
             (true, "")
         }
+        // longlog COUNT: the summary of the log is one of COUNT records that no other device has, as of a vault that was used for long, until the log changes or the
+        // vault is opened or locked. 14000 are more than a frame. In a locked app's first lines, before it has met another device.
+        "longlog" => {
+            let t = std.text.with_capacity(1 << 21)
+            t.push("{\"records\":[")
+            for i in 0..std.num.parse_u64(part(a, 1)) ?? 1 { t.push("${if i > 0 { "," } else { "" }}\"${std.enc.hex_str(std.crypto.sha256(std.bytes.of_str("record $i")))}\"") }
+            t.push("],\"retired\":[]}")
+            w.s.sharing.auto.held = .Some(std.bytes.of_str(t))
+            (true, "${t.len()} bytes")
+        }
         // benchlogins COUNT: the made-up logins of the Swift app's own run (reports/handoff/mac/baseline-time/BaselineDriver.swift), one save.
         "benchlogins" => {
             let all: Vec<vault.entry.Entry> = []
