@@ -45,6 +45,11 @@ Two released devices sync 10,000. They send a **sketch**, some 14 bits a record,
 
 No login was lost. A mixed pair is no slower than two of ours. The time is the road's: Tailscale's client and ours both give up a relay 120 s after the last word from it, and the devices dial once a minute, so it is one minute's try or the next. Which of the two changes from round to round, in mixed and unmixed pairs alike. The network gone altogether for 30 s: 32 to 35 s, once 106; for 90 s: 105 to 157 s. Over iroh alone the iroh session measured 18 to 26 s for a mixed pair.
 
+**A share with another person, by scanning its code** (`share.py`, main b6ecfd9cb, which has the mend a7540ed6d; the owner's vault on two devices, tailcat over a relay on this machine): 22 of 22 checks with each of 26.6, 26.7, 26.8 and 26.9.
+- Our vault, a released device scans: the owner is asked by name; the other person has the two logins that are shared and not the third; a login they save comes to the owner; a password that the owner changes goes to them; removed, they are told and have nothing left. 11 checks.
+- A released vault, our app scans: the same, with 24 of 24 shared logins found by Get, each with its password. 11 checks.
+The build before the mend fails the second way at its first step. Notes, cards and files of a share were not looked at in this run.
+
 **Side by side on one device:** by reading alone (`reports/production/identifiers.md`). Not run.
 
 ## (a2) Our own builds, one over the other
@@ -110,8 +115,7 @@ A phone or a Mac filled from a backup has the slots and the mark, but not the ke
 ## Open
 
 1. **On the move to Blood 0.0.27** (branch at e80d5263a, on `vulti-wip/app-0.0.27-c` 6df300b7e, the pinned compiler f77f9ca7…b712b, Linux), run again whole: fast 896 of 896; slow 18, 0 failed; `onlooker.py` 0 of 9,413 values, and beside busy cores 0 of 5,686; `walk.sh` 520, 0 wrong. `move.py` 27 of 27 with each of the four; `two.py` 72 of 72 with each of three; `codeless.py` 17 of 17 with 26.6 and 26.9; over 4420 9 of 9 and 24 of 24; released folders opened in place 180 of 180 (Apple's layout) and 43 of 43 (the released desktop store); `older.py` 56 of 56; mistakes put into the app 37 of 37 seen, one of them written anew, since what it broke is guarded twice now. Three of these checks were behind the app and were mended for it (2026-12-31). **Red there, not from this branch:** the Mac's part did not compile with that compiler, nor did a test file of the shell in Android's check. Not looked at: the core's own check (`scripts/check.sh --slow`), which wants a clone this machine has not.
-2. The two mends above are on the branch, not on main.
+2. "On the branch" above: all of it is in main since 33d50745c (31 December); there the Mac's part and Android's are type-checked with the pinned compiler, and the Mac's compiled to IR; neither linked nor run.
 3. Automatic sync of a large vault with a released device; `VULTI-RESTORE-1` shown to one: not run.
-4. A share between two people, one with a released app and one with ours, taken by scanning: never run between the two apps. Ours could not do it before a7540ed6d (`vulti-wip/share-scan`).
-5. Files that today's app adds beside a released store (`slots.lock`, `.<name>.lock`, `ssh-device`): the released version opens the vault with them there; whether its own Delete vault takes them away was not looked at.
-6. A released device beside a held save, side by side on one device, and everything that needs a Mac, a phone, a keychain or a keystore: not run.
+4. Files that today's app adds beside a released store (`slots.lock`, `.<name>.lock`, `ssh-device`): the released version opens the vault with them there; whether its own Delete vault takes them away was not looked at.
+5. A released device beside a held save, side by side on one device, and everything that needs a Mac, a phone, a keychain or a keystore: not run.
