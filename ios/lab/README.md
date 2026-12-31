@@ -2,7 +2,7 @@
 
 The app, AutoFill and Share targets use the org.vulti.blood identifiers and the test app group. Use test vaults only. The project generator builds the device libraries and writes a local Xcode project. It does not provision, sign or install the app.
 
-Use Xcode with the iOS 26.2 SDK or later, XcodeGen, Python 3 and the Vulti Blood 0.0.25 compiler. Set BLOOD_SRC to a local clone of vultisig/blood containing both vulti/cloud-ui-0.0.25 and vulti/cloud-ios-0.0.25. The workspace scripts select their pinned commits. Set BLOOD_STD_STORE to the standard store built from vulti/cloud-ui-0.0.25 and VULTI to the reference checkout containing i18n/words and apple. Keep those checkouts available while using the generated project.
+Use Xcode with the iOS 26.2 SDK or later, XcodeGen, Python 3 and the Blood compiler of `release/pins`. `scripts/test-now/iphone.sh` builds that compiler and does all of this in one go. By hand: set BLOOD_SRC to a local clone of vultisig/blood containing the toolkit commit of `release/pins`, BLOOD_STD_STORE to the standard store built from the compiler's own commit, and VULTI to the reference checkout containing i18n/words and apple. Keep those checkouts available while using the generated project.
 
 From the root of vulti-blood, choose a new output directory outside the repository.
 
