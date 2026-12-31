@@ -759,7 +759,6 @@ fn doubts(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
             x.doubt = now + PROBE
             ask.push((x.id, at))
         }
-        if x.doubt != 0 && now >= x.doubt { gone.push(x.id) }
     }
     for a in ask { match move road.pipe.Pipe.dial(a.1) { .Ok(p) => s.probes.push_linear(Probe { id: a.0, pipe: p }), .Err(why) => if why != refused() { gone.push(a.0) } else { for x in mut s.sessions { if x.id == a.0 { x.doubt = 0 } } } } }
     let old = std.mem.replace(mut s.probes, Vec.new_linear<Probe>())
@@ -772,6 +771,8 @@ fn doubts(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
         for x in mut s.sessions { if x.id == p.id && x.doubt != 0 { if there { x.doubt = 0 } else if p.pipe.over { gone.push(x.id) } else { asked = true } } }
         if asked && !gone.contains(p.id) { s.probes.push_linear(move p) } else { let Probe { pipe, .. } = move p; leave(mut s, move pipe, now, true) }
     }
+    // Only now: this thread may not have run for longer than that, and then the answer is there and was not looked at.
+    for x in s.sessions { if x.doubt != 0 && now >= x.doubt { gone.push(x.id) } }
     let ended = false
     for x in mut s.sessions {
         if x.over || !gone.contains(x.id) { continue }
