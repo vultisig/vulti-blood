@@ -68,11 +68,16 @@ COPIES = [
     ("setup: Cancel at the spare loses its key", N, "{ s.system.wrist.spare = std.mem.replace(mut s.alone.picture, 0); return", "{ if !BROKEN { s.system.wrist.spare = std.mem.replace(mut s.alone.picture, 0) }; return", None),
     ("setup: the backup's page is passed over", N, "return .Some(.KeepBackup) }", "return .Some(if BROKEN { .Unlocked } else { .KeepBackup }) }", None),
     ("setup: Lock leaves it on", S, "cell.clear() }\n    app.system.setup_over(mut s)\n", "cell.clear() }\n    if !BROKEN { app.system.setup_over(mut s) }\n", None, "{ s.end_proof(); app.system.setup_over(mut s) }", "{ s.end_proof(); if !BROKEN { app.system.setup_over(mut s) } }"),
+    ("a watch that never answers holds the idle lock off", W, "pub fn waits_for_person(s: app.App) -> bool { ", "pub fn waits_for_person(s: app.App) -> bool { if BROKEN { return false }; ", None),
+    ("it locks while a watch answers, as if nobody did anything", S, "s.other_flow() || (app.system.wrist_on(s) && !waits)", "s.other_flow() || (app.system.wrist_on(s) && !waits && !BROKEN)", None),
     ("setup: it is still on after its last page", S, "s.open.stored.boxes_lost { return }\n    app.system.setup_over(mut s)\n", "s.open.stored.boxes_lost { return }\n    if !BROKEN { app.system.setup_over(mut s) }\n", None),
 ]
 app = at / "app"; T = app / "tests/d_watch_tests.blood"
 before = {f: (app / f).read_text() for f in {c[1] for c in COPIES} | {"groups/system.blood"}}; before["tests/d_watch_tests.blood"] = T.read_text()
+before["tests/d_watch_left_tests.blood"] = (app / "tests/d_watch_left_tests.blood").read_text()
 now = dict(before)
+# The harness of leftovers_watch.py is no test of these: it is not there in this run.
+now["tests/d_watch_left_tests.blood"] = "namespace app.d_watch_tests\n"
 def put(f, a, b, what):
     if now[f].count(a) != 1: sys.exit(f"{what}: {now[f].count(a)} places in {f}")
     now[f] = now[f].replace(a, b)

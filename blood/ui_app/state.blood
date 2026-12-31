@@ -1643,7 +1643,9 @@ pub fn App.check_idle(mut s: App, idle: u64) {
     s.look_idle = false
     if !s.open.there() || s.system.grant.is_some() { return }
     let since = std.num.min(idle, (s.now - std.num.min(std.num.max(s.synced_at, s.opened_at), s.now)) * 1000)
-    if app.autolock.due(since, s.in_flow(), app.system.asked(s)) { s.todo.push(.Lock) }
+    // A watch that never answers must not keep the vault open for ever: it is waited for as an ask is.
+    let waits = app.system.waits_for_person(s)
+    if app.autolock.due(since, s.other_flow() || (app.system.wrist_on(s) && !waits), app.system.asked(s) || waits) { s.todo.push(.Lock) }
 }
 
 /// A pair, a share or a sync that is not over: it ends by itself.
@@ -1665,7 +1667,9 @@ fn transfer_screen(screen: Screen) -> bool {
     }
 }
 
-fn App.in_flow(s: App) -> bool { (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || s.system.export.on() || app.system.wrist_on(s) || s.sharing.share.holds() || s.sharing.joining.on() }
+fn App.in_flow(s: App) -> bool { s.other_flow() || app.system.wrist_on(s) }
+/// The same without the watch.
+fn App.other_flow(s: App) -> bool { (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || s.system.export.on() || s.sharing.share.holds() || s.sharing.joining.on() }
 
 /// Nothing is revealed any more.
 pub fn App.hide(mut s: App) { leave_file(mut s); s.reveal = ""; s.unfit = ""; if s.seen is .Some(cell) { cell.clear() } }
