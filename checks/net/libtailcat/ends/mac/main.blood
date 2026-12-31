@@ -1,0 +1,21 @@
+/// On a Mac: whether the kernel's table and getifaddrs tell the same addresses, and how many of each kind; never which. ../mac.sh
+namespace ends_mac
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, libtailcat.AddressesC, libtailcat.Interfaces } { provide { std.Unsafe } { compare() } }
+}
+
+fn compare() -> u8 needs { std.sys.Stdio, libtailcat.AddressesC, libtailcat.Interfaces, std.Unsafe } {
+    let (a, b) = (sorted(libtailcat.ends_by_c()), sorted(libtailcat.interfaces()))
+    let six = b.filter({ x => !x.starts_with("00000000000000000000ffff") }).len()
+    let same = a == b && b.len() > 0
+    let _ = try std.sys.Stdio.write_out("${if same { "ok     " } else { "FAILED " }} the table and getifaddrs tell the same: ${b.len() - six} by IPv4, $six by IPv6; getifaddrs ${a.len()}\n")
+    if same { 0 } else { 1 }
+}
+
+fn sorted(b: Vec<u8>) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..b.len() / 16 { out.push(std.enc.hex_str(b[16 * i..16 * i + 16])) }
+    out.sort()
+    out
+}
