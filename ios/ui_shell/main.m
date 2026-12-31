@@ -214,14 +214,16 @@ static NSString *VBReadyFolder(NSString *home) {
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gesture {
     if (_blood.away || !_blood.handle) return NO;
     CGPoint p = [gesture locationInView:_blood];
-    return vulti_ios_gallery_hit(_blood.handle, (float)p.x, (float)p.y);
+    CGFloat by = _blood.pointScale;
+    return vulti_ios_gallery_hit(_blood.handle, (float)(p.x / by), (float)(p.y / by));
 }
 
 - (void)pinch:(UIPinchGestureRecognizer *)gesture {
     if (_blood.away) return;
     if (gesture.state == UIGestureRecognizerStateBegan || gesture.state == UIGestureRecognizerStateChanged) {
         CGPoint p = [gesture locationInView:_blood];
-        const float sample[] = {(float)gesture.scale, (float)p.x, (float)p.y};
+        CGFloat by = _blood.pointScale;
+        const float sample[] = {(float)gesture.scale, (float)(p.x / by), (float)(p.y / by)};
         [_blood post:gesture.state == UIGestureRecognizerStateBegan ? PinchBegin : PinchMove
                bytes:[NSData dataWithBytes:sample length:sizeof sample]];
     } else {
