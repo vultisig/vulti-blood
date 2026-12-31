@@ -96,9 +96,23 @@ The released app asks one after the other, this one four at once, as the Mac's.
 
 `checks/linux/share.py`, new: two people, each with a vault of their own, in a closed network with a relay of the test's (`closed.py`): the owner says no, then yes; the other finds by Get what is shared and nothing else; a change follows in 14 s; an edit comes back and waits for the owner's yes; removed, it is gone there. 20 of 20 on both desktops.
 
-**Found by it and mended, in the shared app, for every platform:** nobody could take another person's share. The app said its first word before it had named the session to the network, which refuses that; "Connection lost" stood there 0.3 s after the scan. The tests' link in memory took every word; now it is as strict as the network, and with it the old order fails three tests. That mend is a branch of its own, `vulti-wip/share-scan`. A row without a name for a screen reader, under "Shared with", has one. And on Linux alone automatic sync was not given the addresses it may dial.
+`checks/linux/three.py`, new: a vault of three devices; one is lost and replaced, and the old one is refused by the others. 15 of 15 on both desktops.
+
+`checks/linux/agent.py`, new: `vulti-mcp` on two pipes, as an agent starts it: refused, allowed one login of two, sorting it, a new password held and given up, ended, locked. No password was in anything it was told. 29 of 29 on both desktops. No real agent and no browser were there.
+
+**Found by it and mended, in the shared app, for every desktop:** the person closes the question, and the agent hears nothing: the app says no in its next turn of work, and nothing asked for that turn (100 s and more, also in the packages of 75a4fb6ef). The tests called the turn themselves. Now the app knows that it is owed, and three lines in the tests say when. The mend alone is `vulti-wip/agent-no`.
+
+**Found by `share.py` and mended, in the shared app, for every platform:** nobody could take another person's share. The app said its first word before it had named the session to the network, which refuses that; "Connection lost" stood there 0.3 s after the scan. The tests' link in memory took every word; now it is as strict as the network, and with it the old order fails three tests. That mend is a branch of its own, `vulti-wip/share-scan`. A row without a name for a screen reader, under "Shared with", has one. And on Linux alone automatic sync was not given the addresses it may dial.
 
 **Found by `daily.py` and mended, in the shared app:** in a note, Bold on an empty line, then a word, gave `****word`. The two marks alone are a horizontal rule, out of which our editor moved the caret; the released app leaves it between them. A test, red before.
+
+## AppImage
+
+For testing only, no release package: AppImage's own runtime, somebody else's code, stands in front of the program, and the released app has none. `linux/pkg/appimage.sh` repacks the `.deb`'s program and names the runtime by its SHA-256. `vault.py` 39 of 39 on X11, as root. It has no unlock by the computer's password, no folder shared by accounts, no daily reminder and no menu entry; the browser's link to the app holds while the app is open.
+
+## Icon
+
+The red shield, in eight sizes from 16 to 512, drawn from `mac/ui-shell/AppIcon.icon` by `linux/pkg/icon.py` (`--check` draws them again). Taken back out of the six test packages, all 74 pictures, the browser extension's among them, are red by `checks/brand.py`.
 
 ## arm64
 
@@ -180,4 +194,4 @@ Of the Linux workspace's tests picked by name, 120 of 122 pass. The two others f
 - The breach check and Help against the real servers.
 - Firefox and Flatpak browsers: the files are written and tested as files, no such browser has run.
 - Real polkit, logind, NetworkManager, portal, camera, graphics card, a PC without AVX.
-- The features row by row: 121 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 69 of them whole. Most of what is left needs a browser's page, an agent, a bot or a third device.
+- The features row by row: 132 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 74 of them whole. Most of what is left needs a browser's page, a bot or a third device.

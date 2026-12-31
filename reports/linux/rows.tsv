@@ -1,10 +1,11 @@
 row	feature	state	seen by	stand-ins
 1	How Vulti works sheet on the first start	works	checks/linux/vault.py make	
-2	Choose how many devices the vault gets: one, two or three (three recommended)	part	checks/linux/vault.py make: one device; checks/linux/pair.py: two. Three devices not run	
+2	Choose how many devices the vault gets: one, two or three (three recommended)	works	checks/linux/vault.py make: one; pair.py: two; checks/linux/three.py: three	
 3	Name the vault, typed twice, with a warning that the name can't be recovered	works	checks/linux/vault.py make	
 4	Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved	works	checks/linux/vault.py make: both keys saved, read back and checked before the vault is kept	file dialogs by a stand-in portal
 5	Make a two-device vault with an emergency key	works	checks/linux/pair.py make, key	
-7	See each step of joining, with the device names	part	checks/linux/pair.py make: the names and the steps were on the screen; not each step looked at	
+6	Make a three-device vault	works	checks/linux/three.py make	
+7	See each step of joining, with the device names	works	checks/linux/three.py make: each step and each name, on both sides	
 8	Join as a new device by scanning the code of the first	works	checks/linux/pair.py make: from a picture of the screen; no camera	
 9	Cancel a setup or any other run half way	part	checks/linux/pair.py make: a setup. No other run cancelled	
 12	Software key mark when the Mac has no Secure Enclave key	part	seen in every run; there is no TPM key yet, so the mark is always there	
@@ -33,7 +34,7 @@ row	feature	state	seen by	stand-ins
 50	Recently used at the top	works	checks/linux/daily.py lists	
 53	A row's menu: share, decoy, move	part	checks/linux/daily.py lists: the menu. Its three actions not run from there	
 54	The pill: this vault, shared, decoy, and "with me"	works	checks/linux/daily.py decoy; checks/linux/share.py member: "with me"	
-57	How the devices are linked (local, direct or relay), at the foot	part	checks/linux/pair.py sync: local. Direct and relay not run	
+57	How the devices are linked (local, direct or relay), at the foot	part	checks/linux/pair.py sync, checks/linux/three.py sync: local. Direct and relay not run	
 58	Add a login	works	checks/linux/vault.py make	
 59	See a login	part	checks/linux/vault.py opened: username, password, site, notes	
 60	Edit a login	works	checks/linux/vault.py opened	
@@ -102,6 +103,8 @@ row	feature	state	seen by	stand-ins
 152	A member's edits and new logins come back to the owner	part	checks/linux/share.py follow: an edit, after the owner's yes. A new login not run	a relay on this computer
 153	A member edits a shared note, or opens a shared file	part	checks/linux/share.py follow: a login. A note and a file not run	a relay on this computer
 154	The vault's devices, with last sync	works	checks/linux/pair.py devices	
+155	Add a third device, or replace one	part	checks/linux/three.py replace: a lost one replaced, with one other device. A third added to two not run	
+156	Join an existing vault as the new device	works	checks/linux/three.py replace	
 159	Rename the vault	works	checks/linux/daily.py name: the old name opens the decoy; checks/linux/pair.py devices: on both	
 161	Where the key is stored	works	checks/linux/daily.py pages: "Software"; with a TPM not built in	
 162	Delete the vault from this Mac, by typing DELETE	works	checks/linux/daily.py ending	
@@ -109,10 +112,18 @@ row	feature	state	seen by	stand-ins
 164	Locked devices sync too: Get finds what the other just saved	works	checks/linux/pair.py locked	
 166	After an unlock the link stays open and carries each change	works	checks/linux/pair.py sync: both ways	
 167	Files follow the sync, with progress	part	checks/linux/pair.py sync: a small file. The progress not looked at	
+168	A device left behind by a key change is told so	part	checks/linux/three.py back: the others refuse it, "Not one of your devices". What it says itself not looked at	
 169	Inbox: what arrived, what waits, and the connections with their last try	part	the Inbox opens; what waited for a yes was under the list's own line. No second device	
 170	Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old)	part	checks/linux/reminder.py, X11 alone: the rule, the notice, a click; the note it reads is the test's own. Not run by a real systemd timer	the notification service is a stand-in
 171	"Saved. Joins the vault at next unlock." and the row that waits	works	checks/linux/daily.py locked; checks/linux/pair.py locked: the other, locked too, has it in its Inbox	
 182	Steps to add the extension, per browser	part	checks/linux/browser.py: a real Chromium with the packaged extension is answered by the app. The steps themselves are not walked; no Firefox, no Flatpak	
+198	Connect Claude Code, Codex or another agent by the bundled helper	part	checks/linux/agent.py connect: the helper on two pipes, as they start it; neither of them has run	
+199	Allow an agent: which logins, for how long	part	checks/linux/agent.py refuse, allow: no, yes for one of two. Another time than an hour not chosen	
+200	Banner while an agent has access; End	works	checks/linux/agent.py allow, over	
+201	An agent changes a password: start, fill, commit or abort	part	checks/linux/agent.py rotate: started, armed, refused before a site had it, given up. No browser's form, so no commit	
+203	An agent sorts logins: label, site, user name, second factor, note, retire	part	checks/linux/agent.py sort: label, note, second factor, username. Site and retire not run	
+204	An agent moves a secret out of notes, converts an entry, adds a secret	part	checks/linux/agent.py sort: adds one. The two others not run	
+205	An agent lists and settles pending saves	part	checks/linux/agent.py rotate: lists. Settling not run	
 208	Reused, weak and to-change passwords, with counts	part	checks/linux/daily.py pages: weak and to change. Reused not run	
 210	Change password on the site	part	the button is there; a click not run	
 211	Check passwords against known breaches	works	checks/linux/web.py, against a stand-in server; the real one never asked	a server on this computer

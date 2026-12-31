@@ -1,60 +1,9 @@
 """Two Linux apps on two desktops of this computer, in one closed network, as the two devices of a vault: made, synced, opened by each other, edited on both, renamed, one left.
   /usr/bin/python3.12 pair.py INSTALLED [x11|wayland]     Lines name their row of reports/linux/released-rows.tsv. The codes go from screen to screen as pictures: no camera."""
-import os, re, shutil, subprocess as sp, sys, tempfile, time
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import desk
-APP, HOW = sys.argv[1] + "/bin/vulti-blood", (sys.argv[2:] or ["x11"])[0]; W = tempfile.mkdtemp(prefix="vpair"); bad = 0; done = []; NAME = "pair test one"; T0 = time.time()
-def ok(row, name, good, saw=None):
-    global bad; bad += not good; done.append((row, bool(good))); print(f"{'PASS' if good else 'FAIL'} [{row}] {name}" + ("" if good else f": {saw if saw is not None else (A.names(), B.names())!r}"), flush=True)
-class One(desk.Desk):
-    net = None
-    def begin(s):
-        """All in the first one's network, each with a computer's name of its own."""
-        own = ("unshare", "--uts", "sh", "-c", f'hostname {s.host}; exec "$@"', "sh", APP)
-        if One.net: s.it = s.start("nsenter", "-t", str(One.net), "-n", *own)
-        else: s.it = s.app(*own); One.net = s.it.pid; time.sleep(1)
-        return s
-    def names(s): return [n["name"] for n in s.tree() if n["name"]]
-    def says(s, n, t=8): return bool(s.there(n, None, t))
-    def has(s, *t, wait=8):
-        end = time.time() + wait
-        while True:
-            try: n = s.names()
-            except Exception: n = []
-            if all(any(x in y for y in n) for x in t): return True
-            if time.time() > end: return False
-            time.sleep(.1)
-    def row(s, site, t=8):
-        end = time.time() + t
-        while True:
-            hit = [x for x in s.names() if x.startswith(site + ", ")]
-            if hit or time.time() > end: return hit[-1] if hit else None
-            time.sleep(.1)
-    def pick(s, start): s.tap([x for x in s.names() if x.startswith(start)][0])
-    def home(s):
-        for _ in range(7):
-            if s.there("Clear", None, .1): s.tap("Clear"); time.sleep(.3)
-            if s.there("Lock", None, .6) or s.there("Get", None, .1): return
-            b = next((x for x in ("Got it", "Done", "Back", "Cancel", "Discard") if s.there(x, None, .1)), None); s.tap(b) if b else s.key("Escape"); time.sleep(.5)
-    def scan(s, other):
-        """What the other's screen shows, brought here as a picture once a code can be read on it."""
-        p = f"{W}/code-{time.time()}.png"; wait(lambda: other.run("zbarimg", "-q", other.look(p)).returncode == 0, 15); s.files(p); s.tap("Choose image")
-    def add(s, site, user, pw): s.tap("Add"); s.tap("Login", role="menu item"); s.tap("Site"); s.type(site); s.tap("Username"); s.type(user); s.tap("Password"); s.type(pw); s.tap("Save"); time.sleep(.5)
-    def lock(s):
-        s.home()
-        if s.there("Lock", None, .3): s.tap("Lock")
-        s.says("Unlock"); time.sleep(.5)
-    def password(s): s.tap("Copy password"); time.sleep(.3); return s.pasted()
-def desk_of(host):
-    d = One(HOW, keep=f"{W}/{host}"); d.host = host; d.person(True); d.reader(); return d.begin()
-def wait(f, t=20):
-    end = time.time() + t
-    while time.time() < end:
-        try:
-            if f(): return True
-        except Exception: pass
-        time.sleep(.1)
-    return False
-A = desk_of("anna-pc"); B = desk_of("bert-pc")
+import os, shutil, subprocess as sp, sys, tempfile, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from people import One, end, ok, play, wait
+APP, HOW = sys.argv[1] + "/bin/vulti-blood", (sys.argv[2:] or ["x11"])[0]; W = tempfile.mkdtemp(prefix="vpair"); NAME = "pair test one"
+A, B = (One(HOW, f"{W}/{h}", h, APP) for h in ("anna-pc", "bert-pc"))
 def make():
     for d in (A, B): d.tap("Got it", t=25); time.sleep(.5)
     A.tap("Add vault"); A.pick("This computer, a phone and"); A.tap("Continue"); A.tap("Vault name"); A.type(NAME); A.tap("Vault name again"); A.type(NAME); A.tap("Create vault"); ok(9, "a setup under way, with its code", A.says("Scan with your other device", 20)); A.tap("Cancel"); ok(9, "cancelled: as if nothing was", A.has("Create vault") or A.has("Add vault"), A.names())
@@ -105,12 +54,4 @@ def both():
         for d in (A, B): d.tap(d.row("birch.example")); time.sleep(.4); got.append(d.password()); d.home()
     ok(71, "of two edits made apart the later one is on both", got == ["from bert 2!"] * 2, got); print(f"      after {time.time() - t:.0f} s")
 SCENES = [make, key, sync, other, codes, locked, both, devices]
-if __name__ == "__main__":
-    try:
-        for f in SCENES:
-            print("--", f.__name__, round(time.time() - T0), flush=True); f(); [d.home() for d in (A, B) if f is not make]
-    except Exception as e: A.look("/tmp/pair-a.png"); B.look("/tmp/pair-b.png"); ok("-", f"{f.__name__} ran to its end", False, (repr(e)[:300], A.names(), B.names()))
-    finally:
-        for d in (B, A): d.it.terminate(); d.it.wait(); d.close()
-        shutil.rmtree(W, True)
-    print(f"{sum(g for _, g in done)} of {len(done)}; rows {sorted({r for r, _ in done if r != '-'})}"); sys.exit(bad > 0)
+play(SCENES, stay=[make]); shutil.rmtree(W, True); end()
