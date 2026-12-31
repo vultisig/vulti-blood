@@ -820,3 +820,8 @@ later. The earlier 27.0 (1) install of today is replaced by it. Still not known:
   `912de18039ff7a3a7c0b372a14b0d6b6ae670dbca6964a4175e24a83b676646e`; std store 392 files.
 - **W4.** `drop-in.sh $V watchos-arm64_32` on v26.9 (fd40ba83): exit 0; `libvulti_blood.a` is arm64_32; words 49 keys,
   32,683 bytes. **W5 and W6: not begun**: they wait for a real watch and the owner's yes (W5 writes to the account).
+
+**43, the first result from the phone (2026-12-31).** The owner, of 26.46 (4422) on the iPhone Air: "ios-mac unlocked".
+So the build on Blood 0.0.27 starts on a real iPhone, finds the vault and key that were there (no "device key
+changed"), and the iPhone and the Mac unlock together. Which Mac build, which road (one Wi-Fi or the relay) and
+the seconds: not told. The rest of the "Check first" list is open.
