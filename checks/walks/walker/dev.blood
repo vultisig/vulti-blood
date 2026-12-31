@@ -648,7 +648,7 @@ fn page_name(p: app.Page) -> str {
 fn sheet_name(p: app.Sheet) -> str {
     match p {
         .None => "", .AskLabel { .. } => "asklabel", .Login { id } => if id.is_empty() { "addlogin" } else { "editlogin" }, .Item { kind, id } => "${if id.is_empty() { "add" } else { "edit" }}$kind", .SetupKey => "setupkey", .AskDelete { .. } => "askdelete", .AskVault => "askvault", .AskAnew => "askanew"
-        .Items { sheet } => match sheet { .NewFolder { .. } => "newfolder", .TakePhoto => "takephoto", .Rename { .. } => "renamefolder", .AskFolder { .. } => "askfolder", .AskPasskey { .. } => "askpasskey", .Move { .. } => "move", .File { .. } => "file", .ImportCodes => "importcodes", .AddCode => "addcode", .Gallery { .. } => "gallery", .WifiCode { .. } => "wificode" }
+        .Items { sheet } => match sheet { .NewFolder { .. } => "newfolder", .TakePhoto => "takephoto", .Rename { .. } => "renamefolder", .AskFolder { .. } => "askfolder", .AskPasskey { .. } => "askpasskey", .Move { .. } => "move", .File { .. } => "file", .ImportCodes => "importcodes", .AddCode => "addcode", .Gallery { .. } => "gallery", .WifiCode { .. } => "wificode", .Text { .. } => "text" }
         .Sharing { sheet } => match sheet { .AskRemove { .. } => "askremove", .AskCsv => "askcsv", .AskLeave => "askleave", .CsvSaved => "csvsaved", .Import => "import", .Inbox => "inbox" }
         .System { sheet } => match sheet { .AgentAccess => "agentaccess", .AgentSite => "agentsite", .BotAsk => "botask", .Steps { .. } => "steps", .AskCosigner { .. } => "askcosigner" }
     }

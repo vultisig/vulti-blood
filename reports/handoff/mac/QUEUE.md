@@ -1355,6 +1355,20 @@ scripts, the wasm page. Linux: fast 844/844, slow 17/17, walk 520/0. Mac compile
 second half can run now: the same paste check on a build of fa7dc2359: 0 wanted. Linux: fast 844/844, slow 17/17,
 walk 520/0, the paste check green. Mac compiled to IR only (uncalled functions not type-checked), never linked.
 
+**141. main is green: aa915b8dc (2026-12-31 05:20 UTC), batch 5. Do NOT start a big build from it: ONE landing
+follows near 10:30 UTC that moves everything to Blood 0.0.27 (compiler 565f42c7b, toolkit 7877893d) with the
+night's mends; entry 142 will name it "pins moved, build this".** Until then: answer the waiting entries that need
+no build (installed-names.md, the paste check of entry 140). Two faults are known on aa915b8dc and mended in that
+landing: one of the watch screens (do not build the watch from it), and the order and times of files after a Lock
+over Get's store. The Mac type-checks here, with its packages; it was not linked or run.
+
+**142. START HERE from now on: `reports/production/TEST-NOW.md` on main.** One page, a row per platform: where the
+package is, its SHA-256, how to install, what to try first, what is known not to work. Run it top to bottom and
+write what you saw under each row's name in your RESULTS file. Ready now: the browser extension (load it in Brave
+as the page says). The other rows fill in during the morning of 31 December (UTC); the Mac's own build row comes
+with the landing near 08:00 UTC. This replaces the waiting entries that ask for a build; the ones that ask for a
+fact (installed-names.md) still stand.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

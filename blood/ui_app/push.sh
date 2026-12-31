@@ -100,7 +100,7 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     "$fill/test.sh" "$ws.fill" > "$out.fill" 2>&1 & autofill=$!
     "$here/others.sh" "$ws.others" > "$out.others" 2>&1 & others=$!
     # The core's own tests (scripts/check.sh and check-others.sh) are the slow gate's, which runs after the landing: here it is said which of them the push owes.
-    echo "push: the core's own tests are NOT run here; owed to the slow gate: $(python3 "$root/scripts/changed.py" origin/main 2> /dev/null | tr '\n' ' ' || :)"
+    echo "push: the core's own tests are NOT run here; owed to the slow gate: $(PATH="$(dirname "${VB_ROOT_BLOOD:-$HOME/.blood/bin/blood}"):$PATH" python3 "$root/scripts/changed.py" origin/main 2> /dev/null | tr '\n' ' ' || :)"
     # Once: when main moved, what came was looked at by whoever pushed it.
     next=; if [ -z "$short" ]; then "$here/next.sh" "$ws.next" > "$out.next" 2>&1 & next=$!; fi
     # The walks of checks/walks still build, and a few go.
