@@ -290,9 +290,11 @@ log: the last count is said where none stood still~app/core/session.blood~s/^   
 sent: the last word is waited for as long as any~app/core/share.blood~s/^const LAST: u64 = 10$/const LAST: u64 = 100/~after ten seconds the page says what is known
 sent: what is only sent is said to be shared~app/core/share.blood~s/if h.all_went() \&\& s.now >= h.quiet + LAST { unsure(/if h.all_went() \&\& s.now >= h.quiet + LAST { shared(/~after ten seconds the page says what is known
 sent: a part is taken for everything~app/core/share.blood~s/h.whole = n >= total/h.whole = true/~a member that is gone
-sent: a reason it gives is not heard~app/core/share.blood~s/if !h.all_went() || !app.link.is_closed(e) { fail e }/if !h.all_went() { fail e }/~a member that is gone
+sent: a reason it gives is not heard~app/core/share.blood~s/if !h.whole || !h.all_went() || !app.link.is_closed(e) { fail e }/if !h.whole || !h.all_went() { fail e }/~a member that is gone
 sent: a file on its way is forgotten~app/core/share.blood~s/^    h.quiet = s.now$/    ()/~a member that is gone
 sent: who leaves the page undoes it there~app/core/share.blood~s/if h.step != .Unsure { h.side.fail_with(why) }/h.side.fail_with(why)/~a member that is gone
 sent: an older package is taken for this one~app/core/share.blood~s/ \&\& m.synced_version >= h.version$//~says at another meeting that it holds it
 sent: it goes on holding up the rest~app/core/share.blood~s/{ h.on() \&\& h.step != .Unsure }/{ h.on() }/~after ten seconds the page says what is known
 sent: the next meeting is not looked at~app/core/share.blood~s/if met_since(s, h) { shared(mut s, mut h); return }/()/~a share whose last word is lost
+sent: silence is waited out where nothing was said~app/core/share.blood~s/if h.all_went() \&\& s.now >= h.quiet + LAST/if h.whole \&\& h.all_went() \&\& s.now >= h.quiet + LAST/~not a word after the package
+sent: where to confirm is not said~app/screens/share.blood~s/else if p.whole { s.t/else if true { s.t/~not a word after the package

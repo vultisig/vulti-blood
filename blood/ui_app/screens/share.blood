@@ -67,7 +67,7 @@ pub fn draw_share_end(s: App, mut v: ui.View<Msg>, title: str, good: bool, c: ap
     page(s, mut v, 24.0) { mut v =>
         if s.sharing.sending is .Some(p) { share_graph(s, mut v, p, c) }
         else { app.look.symbol(mut v, "sign", if good { "checkmark.circle.fill" } else { "xmark.circle.fill" }, 72.0, if good { c.green } else { c.error }) }
-        app.look.guide(mut v, title, if s.sharing.sending is .Some(p) { if p.end == .Unsure { s.t("Vulti checks again when both devices are open.") } else { "" } } else { "" }, c)
+        app.look.guide(mut v, title, if s.sharing.sending is .Some(p) { if p.end != .Unsure { "" } else if p.whole { s.t("Vulti checks again when both devices are open.") } else { s.words.with("Confirm on {0}", [p.name.clone()]) } } else { "" }, c)
         say_button(s, mut v, "done", "Done", .Primary, true, c, .Done)
     }
 }

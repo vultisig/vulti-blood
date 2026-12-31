@@ -9,9 +9,8 @@ namespace app.share
 /// The core's number for a share code (`pairing.Purpose`), and what stands where a vault's name would.
 pub const SHARE: u8 = 4
 const WORD: str = "share"
-/// Seconds without a word before a device that got its package is given up.
-const WAIT: u64 = 120
-/// The same once it has unlocked all of them and nothing is on its way: its last word is due then, and may never come.
+/// Seconds without a word from a device that got its package, while nothing is on its way to it. Its person may be asked there still, or its last word may
+/// never come: from then on the page says no more than what is known.
 const LAST: u64 = 10
 /// `ShareOps.maxSave`, `maxSaves`
 pub const SAVE_MOST: u64 = 65536
@@ -52,7 +51,6 @@ pub struct Host {
     taking: Taking = Taking {}
     digest: str = ""
     version: u64 = 0
-    until: u64 = 0
     /// When the package went, and when something was last heard or sent. `whole`: it said that it has unlocked every login. That is no word for their being kept.
     went: u64 = 0
     quiet: u64 = 0
@@ -73,12 +71,12 @@ pub fn Host.end(mut h: Host) { h.side.end(); h.taking.end(); h = Host {} }
 pub fn Host.fail_with(mut h: Host, why: str) needs { app.link.Link } { if h.step != .Unsure { h.side.fail_with(why) }; h.end() }
 /// It holds up nothing else that the person or the app may do.
 pub fn Host.holds(h: Host) -> bool { h.on() && h.step != .Unsure }
-/// Nothing of it is left to send, and nothing it asked for.
-fn Host.all_went(h: Host) -> bool { h.whole && h.going.is_empty() && h.answered >= h.asked }
+/// Nothing is left to send of what it asked for.
+fn Host.all_went(h: Host) -> bool { h.going.is_empty() && h.answered >= h.asked }
 
 /// How far the other device has got, for the picture (`ShareSending`).
 @derive(Copy, Eq) pub enum End { Running, Done, Failed, Unsure }
-@derive(Eq) pub struct Sending { name: str, receiving: bool = false, files: bool = false, done: u64 = 0, total: u64 = 0, end: End = .Running }
+@derive(Eq) pub struct Sending { name: str, receiving: bool = false, files: bool = false, done: u64 = 0, total: u64 = 0, end: End = .Running, whole: bool = false }
 
 fn no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: why.clone() } }
 
@@ -184,11 +182,10 @@ fn go(mut s: app.App, mut h: Host) needs { std.tasks.Tasks, app.device.Disk, app
             .Saved => if s.refused { h.step = .Saving; keep(mut s, .None, .Sharing { then: .Shared { n: h.n } }); return } else { seal(mut s, mut h)?; h.step = .Sealing; return }
             .Sending => {
                 // It may be gone with everything it was to have. One that says why it stops has failed.
-                let came = try { h.side.ch.next()? } catch { e => { if !h.all_went() || !app.link.is_closed(e) { fail e }; unsure(mut s, mut h); return } }
+                let came = try { h.side.ch.next()? } catch { e => { if !h.whole || !h.all_went() || !app.link.is_closed(e) { fail e }; unsure(mut s, mut h); return } }
                 if move came is .Some(got) { let m = move got; defer m.wipe(); h.quiet = s.now; told(mut s, mut h, m)?; continue }
                 send_file(mut s, mut h)?
-                if h.all_went() && s.now >= h.quiet + LAST { unsure(mut s, mut h); return }
-                if s.now >= h.until { fail no("Timed out") }
+                if h.all_went() && s.now >= h.quiet + LAST { unsure(mut s, mut h) }
                 return
             }
             .Unsure => {
@@ -485,7 +482,6 @@ pub fn land(mut s: app.App, p: Packed) needs { app.device.Disk, app.link.Link } 
     app.addresses.say(s, mut m, 0)
     s.sharing.share.digest = p.digest.clone()
     s.sharing.share.version = p.version
-    s.sharing.share.until = s.now + WAIT
     s.sharing.share.went = s.now
     s.sharing.share.quiet = s.now
     s.sharing.share.step = .Sending
@@ -512,13 +508,11 @@ fn told(mut s: app.App, mut h: Host, m: app.link.In) needs { app.device.Disk, ap
     match m.t() {
         "share_done" => done(mut s, mut h)?
         "blob_want" => {
-            h.until = s.now + WAIT
             let ids = m.texts("ids")
             h.asked += ids.len()
             for id in ids { if h.going.len() < 4096 { h.going.push((id.clone(), 0, 0)) } }
         }
         "share_progress" => {
-            h.until = s.now + WAIT
             let (n, total) = try { (m.num("done")?, m.num("total")?) } catch { app.call.Fault { .. } => return }
             if total > 1000000 { return }
             h.whole = n >= total
@@ -536,7 +530,6 @@ fn send_file(mut s: app.App, mut h: Host) needs { app.device.Disk, app.link.Link
         h.may_of = s.open.version
     }
     let whole = app.auto.send_piece(mut h.side.ch, mut h.going, h.may.contains(h.going[0].0))?
-    h.until = s.now + WAIT
     h.quiet = s.now
     if !whole { return }
     h.answered += 1
@@ -564,9 +557,10 @@ fn shared(mut s: app.App, mut h: Host) {
 
 /// "Sent. Not confirmed yet": what is known, and no more. Nothing is noted of what it holds, so its next meeting with an open device of this vault gives it all
 /// once more, which takes the place of what it has, and its answer then is the word that is missing.
+/// `whole` or not: whether its person may have to confirm it there.
 fn unsure(mut s: app.App, mut h: Host) {
     h.step = .Unsure
-    if s.sharing.sending is .Some(p) { let x = p.clone(); x.end = .Unsure; s.sharing.sending = .Some(x) }
+    if s.sharing.sending is .Some(p) { let x = p.clone(); x.end = .Unsure; x.whole = h.whole; s.sharing.sending = .Some(x) }
     s.screen = .Sharing { screen: .ShareEnd { title: s.t("Sent. Not confirmed yet"), good: false } }
     s.version += 1
 }

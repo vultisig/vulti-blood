@@ -493,6 +493,37 @@ test "all went and the last word does not come: after ten seconds the page says 
     } catch { e => why(e) } }
 }
 
+test "not a word after the package: after ten seconds the page says that it is not confirmed and where to confirm, and goes on when they do" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k5 = app.core_tests.soft_of(5)?
+        let t = app.backup_tests.stage()?
+        let e = eve(move k5)
+        assert app.share_tests.stock(mut t) && meet(mut t, mut e, 100, hello("Eve's phone", e.public, "", "", "", 0, [])) && t.w.press("Share") == ""
+        t.turn(101)
+        assert e.next(t.f).t() == "share_package"
+        t.turn(110)
+        assert app.backup_tests.seen(mut t.w).contains("AXHeading Confirm on Eve's phone")
+        t.turn(111)
+        let x = app.backup_tests.seen(mut t.w)
+        assert x.contains(UNSURE) && x.contains("AXStaticText Confirm on Eve's phone") && !x.contains("Vulti checks again") && say(app.layout.everywhere(mut t.w))
+        // As long as nothing is said it stays so, and is no failure.
+        t.turn(500)
+        assert app.backup_tests.seen(mut t.w).contains(UNSURE) && state(t).members.len() == 1 && state(t).members[0].synced == ""
+        // Their person confirms: it goes on, and silent again it is not confirmed again.
+        let p = app.link.message("share_progress"); p.num("done", 1); p.num("total", 3)
+        assert e.send(move p, t.f)
+        t.turn(501)
+        assert app.backup_tests.seen(mut t.w).contains("AXHeading Sending to Eve's phone") && t.w.s.in_flow()
+        t.turn(511)
+        assert app.backup_tests.seen(mut t.w).contains(UNSURE) && app.backup_tests.seen(mut t.w).contains("AXStaticText Confirm on Eve's phone")
+        assert e.send(app.link.message("share_done"), t.f)
+        t.turn(512)
+        assert app.backup_tests.seen(mut t.w).contains("AXHeading Shared with Eve's phone")
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "a member that is gone: with everything it is not confirmed at once, with a part or a reason it has failed; left, it is told nothing" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         for n in 0..4u64 {
