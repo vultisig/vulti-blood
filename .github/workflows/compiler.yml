@@ -31,7 +31,7 @@ jobs:
         run: |
           bin=$(sed -n 's/^BLOOD_COMPILER_SHA256=//p' release/pins); ui=$(sed -n 's/^BLOOD_UI=//p' release/pins)
           cd "$VT" && sha256sum compiler/blood && tar -cf "$RUNNER_TEMP/blood.tar" compiler/blood std std-of && sha256sum "$RUNNER_TEMP/blood.tar"
-          echo "name=blood-$(echo "$bin" | cut -c1-16)-$(echo "$ui" | cut -c1-12)" >> "$GITHUB_OUTPUT"
+          echo "name=blood-$(echo "$bin" | cut -c1-16)-$(echo "$ui" | cut -c1-12)-std2" >> "$GITHUB_OUTPUT"   # std2: the std store of the compiler's own tree
           { echo "### $(compiler/blood --version)"; echo; echo "compiler SHA-256 \`$bin\` (release/pins), toolkit \`$ui\`"; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with:
