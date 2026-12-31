@@ -118,7 +118,7 @@ fn from_proc(text: str) -> Vec<Place> {
 }
 
 /// One address of an interface. IPv4 in IPv6.
-struct Place { name: Vec<u8>, up: bool, loops: bool, ip: [u8; 16], mask: [u8; 16] }
+pub struct Place { pub name: Vec<u8>, pub up: bool, pub loops: bool, pub ip: [u8; 16], pub mask: [u8; 16] }
 
 /// For the C library.
 fn by_c() -> Vec<u8> needs { AddressesC, std.Unsafe } { if std.os.target() is .Linux | .MacOs { chosen(listed()) } else { [] } }
@@ -173,7 +173,7 @@ fn ip_of(kind: std.ffi.Ptr<u8>, sa: std.ffi.Ptr<u8>) -> Option<[u8; 16]> needs {
 
 /// Which of them the other device hears, 16 bytes each: not those of Tailscale's own networks, of ZeroTier or NetBird, or of a link alone, and at most two of one
 /// IPv6 network. If that leaves none: IPv4 of a link alone and IPv6 of one site alone, for some clouds translate those. If there is none at all: loopback.
-fn chosen(all: [Place]) -> Vec<u8> {
+pub fn chosen(all: [Place]) -> Vec<u8> {
     let regular: Vec<u8> = []
     let second: Vec<u8> = []
     let loops: Vec<u8> = []
