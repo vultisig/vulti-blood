@@ -128,7 +128,7 @@ pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. }
 /// The first half of a change that the person made: files are sealed before their entries are saved, imported codes placed, a backup's records merged.
 /// Every other job of the open vault reads, or writes what is made anew at the next unlock.
 fn Job.keeps(j: Job) -> bool { match j { .Items { job } => app.items.keeps(job), .Sharing { job } => job is .Merge { .. }, _ => false } }
-/// An unlock, which can be begun again: a Lock ends it as Cancel does. Not one with a new emergency key still to be shown, or a new device.
+/// An unlock, which can be begun again: a Lock ends it as Cancel does. Not one with a new emergency key still to be shown, or a new device (`App.locks_after`).
 fn Job.unlocks(j: Job) -> bool {
     match j { .Open { .. } => true, .Enter { then, .. } | .EnterOn { then, .. } => then is .Key { .. } || then is .Other || then is .Watch, _ => false }
 }

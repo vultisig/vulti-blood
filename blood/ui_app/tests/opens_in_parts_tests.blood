@@ -59,3 +59,45 @@ test "while a large vault opens its page stays; Cancel, a Mac that sleeps or a p
         assert !kept(b)
     }
 }
+
+/// The Mac sleeps, or its screen locks.
+fn told(mut w: app.walk.Walk, unlocked: u64, how: ui_shell.lock_on.Event) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let all = std.sync.Shared.new_mutex<app.jobs_tests.Told>(app.jobs_tests.Told { events: [how] })
+    defer std.sync.Shared.release_mutex<app.jobs_tests.Told>(move all)
+    provide { app.jobs_tests.Mac(all, unlocked) } { w.s.heed() }
+}
+
+@timeout(ms: 240000)
+test "a new key's page is not lost to a Lock that came while its vault opened: it locks once the page is left, or by its time; with no page at once" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 30) } {
+        let key = app.open_parts_tests.many()?
+        let s = app.App.new(app.words.Words.english())
+        s.load()
+        let w = app.screens_tests.walk(move s)
+        w.settle()
+        for how in ["left", "time", "no page"] {
+            let (o, came) = app.open_parts_tests.begun(key)?
+            let unlocked = o.unlocked
+            let new = if how == "no page" { 0 } else { app.stored.copy_share(key)? }
+            w.s.screen = .Working { title: "Unlocking" }
+            let _ = w.s.start(.Run, .EnterOn { open: move o, came: move came, now: T0 + 30, then: .Made { key: new } })
+            w.s.hand_out()
+            w.s.gather()
+            assert w.s.is_running("open") && !w.s.open.there()
+            told(mut w, unlocked, .Sleep)
+            if how != "no page" {
+                told(mut w, unlocked, .ScreenLocked)
+                w.settle()
+                assert w.s.open.there() && w.s.screen == .EmergencyForm && w.s.locks_after
+                if how == "left" { w.send(.Done) } else { w.s.opened_at = 0; w.s.synced_at = 0; w.s.check_idle(app.autolock.AFTER * 2) }
+                for _ in 0..4 { app.work(mut w.s) }
+            }
+            assert !w.s.open.there() && w.s.screen == .Locked && !w.s.locks_after && mac.patient.state(unlocked) == .Gone
+            w.settle()
+        }
+        app.call.end(key)
+        w.s.end_app()
+    }
+}
