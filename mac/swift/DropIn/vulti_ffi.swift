@@ -4632,6 +4632,40 @@ public enum VBMac {
         }
     }
 
+    /// Not in vulti-ffi: decision 81.
+    public static func restoreWithPicture(head: Data, picture: UInt64) throws -> RestoredPair {
+        return try vbSlice(head) { vbP0, vbN0 in
+            try library.require("vb_mac_restore_with_picture") {
+                vb_mac_restore_with_picture(vbP0, vbN0, picture, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try RestoredPair(from: &r)
+            }
+        }
+    }
+
+    /// Not in vulti-ffi: decision 81.
+    public static func backupKeyBoxes(head: Data) throws -> Data {
+        return try vbSlice(head) { vbP0, vbN0 in
+            try library.require("vb_mac_backup_key_boxes") {
+                vb_mac_backup_key_boxes(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
     /// SECRET.
     public static func unlockedVaultCosignerPieces(unlocked: UInt64, entries: [Entry], id: UInt8) throws -> [CosignerPiece] {
         let vbIn0 = VBFrame()
@@ -4947,6 +4981,15 @@ public enum VBMac {
         }
     }
 
+    /// How many of the log's records are open now.
+    public static func unlockedVaultOpenSome(unlocked: UInt64, log: UInt64, most: UInt64) throws -> UInt64 {
+        return try library.require("vb_mac_unlocked_vault_open_some") {
+            vb_mac_unlocked_vault_open_some(unlocked, log, most, $0, $1)
+        } read: { r in
+            try r.u64()
+        }
+    }
+
     /// SECRET. The log is changed: persist it.
     public static func unlockedVaultReconcile(unlocked: UInt64, vault: UInt64, log: UInt64, now: UInt64) throws -> VaultContents {
         return try library.require("vb_mac_unlocked_vault_reconcile") {
@@ -5251,6 +5294,27 @@ public enum VBMac {
                     throw error
                 }
                 return try r.bytes()
+            }
+        }
+    }
+
+    /// Not in vulti-ffi: decision 81.
+    public static func unlockedVaultBackupHeaderWithKeys(unlocked: UInt64, vault: UInt64, share: UInt64, log: UInt64, blobs: [BackupBlob], withFiles: Bool, now: UInt64, boxes: Data) throws -> Data {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(blobs) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(boxes) { vbP1, vbN1 in
+                try library.require("vb_mac_unlocked_vault_backup_header_with_keys") {
+                    vb_mac_unlocked_vault_backup_header_with_keys(unlocked, vault, share, log, vbP0, vbN0, withFiles ? 1 : 0, now, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.bytes()
+                }
             }
         }
     }
