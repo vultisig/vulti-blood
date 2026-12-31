@@ -111,10 +111,23 @@ is opened for it. Loading the library while Android still binds the service was 
 When the 3 seconds pass, Android shows no sheet and tells the page "No credentials available", the same as for none; the service is not asked again and cannot change it. The process
 runs by then, and the next try is answered in about half a second. At a trial with a build that can be debugged, open the app first.
 
+## 31 December, afternoon: first run, IPv6, the sheet, the gate
+
+On branches until the landing named takes them; all on the emulator (x86-64, Android 14), nothing on a phone.
+
+| What | Shown by | Goes in |
+|---|---|---|
+| The first run has rows for AutoFill (Android 14: "asks", and passkeys with it), green on the system's own yes alone | `first_run_tests.blood` 9 of 9; emulator: both settings turned on from it. **The AutoFill row stays grey there**: this image's own call for passkeys throws, also with both on | 4433 |
+| The phone's IPv6 addresses are in what it tells the others: C reads `getifaddrs`, `libtailcat.listed_ends` hands it to the shared choice | libtailcat 7 of 7; emulator: IPv4, link-local and two test addresses with their masks. **No real IPv6 or mobile network** | 4433 |
+| AutoFill's and the share sheet have the app's own rows, search and buttons | emulator, light and dark: search, a login picked, "Fill anyway" still asked, a site with a login, one without. Cold start, 8 each on a slow machine: mean 5.0 s before, 5.1 s after, spread 1.5 to 1.8 s | 4436 |
+| A button that wraps its words had no ground: on the Docs page without a network white words on almost white | `settings_text_tests.blood`, red before; seen on the sheet, the Docs page itself not looked at | 4435 |
+| A changed shared screen could break Android's checks unseen | `android/ui_shell/tests/shared.sh`, in the gate by `others.sh`: 23 checks, found by what they read | 4436 |
+| "None found" stood beside "Too many tries", though nothing had been looked for | emulator, before; not seen again after | 4436 |
+
 ## Not done, or not shown
 
-- A Lock right after a save, on the slow emulator: Lock gives its own save 10 seconds, one round over the slots takes about 9 there, and the home said "Could not save the
-  vault". Nothing was lost: the login was there at the next unlock. A phone's own time is not known.
+- A Lock right after a save, on the slow emulator, said "Could not save the vault" though nothing was lost. Lock now ends its cut round evenly; seen without the message on the emulator. A
+  phone's own time is not known.
 - A vault that opens by its picture, made on the phone, to its end. Hiding the key takes 74 s of processor time on this machine and more than an hour in the emulator, which has no hardware help
   here. Two tries ended while it hid the key: the second in the emulator's own Vulkan library, the first left no trace.
 - With the released app: a backup of the phone's restored in 26.9, which needs a key exported on the phone; pairing, both ways. Two Blood devices joining over the local
