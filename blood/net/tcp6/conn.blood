@@ -234,7 +234,8 @@ priv fn window(mut c: Conn, l: Limits) -> u16 {
 /// The widest that it may be offered.
 priv fn opens(c: Conn, l: Limits) -> u64 { if c.ours { l.widest } else { l.offers } }
 
-priv fn first_of(c: Conn, l: Limits) -> u64 { if c.begins == 0 { l.begins } else { c.begins } }
+/// `Stack.begins` counts only where the peer is near: on a longer way what goes is spread, `MOST_AT_ONCE` a ms, and a trip more is dear.
+priv fn first_of(c: Conn, l: Limits) -> u64 { if c.begins == 0 || c.srtt > FAR { l.begins } else { c.begins } }
 
 /// What could come now. Beyond the size that a connection begins with it opens by two bytes for each that came, and not at once: into a window that opens by
 /// megabytes a sender that waited for it sends them in one go, faster than any network, which loses them (measured: 2 MB at a time from Go's).
