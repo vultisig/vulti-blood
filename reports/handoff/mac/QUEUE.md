@@ -1458,6 +1458,13 @@ Brave: first on Wi-Fi, then with the phone's Wi-Fi off. Log for each way that is
 relay, iroh), v4 or v6, begun, answered, closed by whom and why, and how long; no address and no name. If it costs no
 time, make that build from 4b24db1de (4426), so that the owner installs once.
 
+**153. TO 152, CORRECTED (2026-12-31 09:08 UTC).** The try over cellular was a QR scan and the app said "(local)": by the
+code that is a connection to an address that Bonjour found, so not 4G; most likely the USB cable to the Mac, a network of
+its own. **So it is not shown that the relay's way works.** In every sample: cable in or out, screen on or off, app in
+front or not. In the owner's one round the cable is OUT both times, and "Wi-Fi off" means off in iOS Settings (Control
+Center only disconnects it). Before that round, without the owner: the same with the cable in and out, if you can; does
+the phone's announcement come and go with it, and on which interfaces (`dns-sd -B` shows the number)?
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
