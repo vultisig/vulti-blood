@@ -281,7 +281,7 @@ def travel():
     for i in range(FIRST, FIRST + N):
         fresh(); mover = os.environ.get("MOVER") or "ab"[i % 2]; m = M[mover]; T = now() + BASE * 1000; S = {w: Script(x) for w, x in M.items()}; saver, other = ("a", "b") if (i // 2) % 2 == 0 else ("b", "a"); n = STEPS[-1][0] // 2; name = f"travel{i}"
         for k in range(n):
-            h, p = f"t{k}.example", f"Test-{k}!way"; S[saver].at(T + k * 2000); S[saver].add(*form(h, p)); S[saver].note(f"p{k}", "press\tSave\t1.4"); S[other].note(f"s{k}", f"seen\t{h}\t{p}\t{170 if k == 0 else 170 + 2 * (n - k)}")
+            h, p = f"t{k}.example", f"Test-{k}!way"; S[saver].at(T + k * 2000); S[saver].add(*form(h, p)); S[saver].note(f"p{k}", "press\tSave\t25"); S[other].note(f"s{k}", f"seen\t{h}\t{p}\t{170 if k == 0 else 170 + 2 * (n - k)}")
         for s in S.values(): s.note("all", f"count\t{LOGINS + 1 + n}\t60"); s.at(T + (n * 2 + 5) * 1000)
         S[saver].at(T + (n * 2 + 150) * 1000)   # it stays open until the other has it all, two and a half minutes at most
         if place != "here": tunnel(m)
@@ -293,9 +293,12 @@ def travel():
         g = {}; x = finish(*ps, S["a"], S["b"], name); trace(False); every = [y["all"] is not None for y in x]; [g.update(y) for y in x]; P = [g[f"p{k}"] for k in range(n)]; Q = [g[f"s{k}"] for k in range(n)]; lost = sum(q is None for q in Q)
         keep(name, [None if x is None or y is None else y - x for x, y in zip(P, Q)], 45000, start=T, moves=marks, mover=mover, saver=saver)
         print(f"     {way} round {i}: {mover} moves, {saver} saves: {n - lost} of {n} came, both have exactly {LOGINS + 1 + n}: {every}", flush=True)
+        # How long after its form was filled in (the line's time) a Save could not be pressed, for a save before it was still under way.
+        G = [x for x in rows(M[saver], f"{name}-{saver}") if x[3].startswith("ok   ")]; grey = [int(y[3].split("from=")[1].split()[0]) - M[saver].off - x[2] for x, y in zip(G, G[1:]) if "from=" in y[3]]
+        if any(x > 300 for x in grey): print(f"     Save was grey: {[round(x) for x in grey if x > 300]} ms", flush=True)
         # The silence of a step: the longest that a login took which was saved in it, for that is what the other person waits.
         for (s, what), (e, _) in zip(STEPS, STEPS[1:]):
-            d = [None if P[k] is None or Q[k] is None else Q[k] - P[k] for k in range(n) if s <= k * 2 < e]; say(f"traveller, {what}", d, round=i, mover=mover, saver=saver, lost=lost, exact=every)
+            d = [None if P[k] is None or Q[k] is None else Q[k] - P[k] for k in range(n) if s <= k * 2 < e]; say(f"traveller, {what}", d, round=i, mover=mover, saver=saver, lost=lost, exact=every, grey=round(max(grey)))
 LEGS = [(0, 30, "at home"), (45, 105, "on another machine"), (120, 160, "home again")]
 def away():
     """The mover's app is shut, its folder goes to a machine far away and goes on there, and comes back: one device at every moment, never two."""
@@ -305,7 +308,7 @@ def away():
         K = [2 * k for k in range(78) if saves or any(s + 8 <= 2 * k <= e - 6 for s, e, _ in LEGS)]; login = lambda t: (f"w{t}.example", f"Test-{t}!far")
         for t in K:
             h, p = login(t)
-            if saves: F.at(T + t * 1000); F.add(*form(h, p)); F.note(f"p{t}", "press\tSave\t1.4")
+            if saves: F.at(T + t * 1000); F.add(*form(h, p)); F.note(f"p{t}", "press\tSave\t25")
             else: F.note(f"s{t}", f"seen\t{h}\t{p}\t90")
         F.note("all", f"count\t{LOGINS + 1 + len(K)}\t60"); F.at(T + 170000); pf = walk(f, f"{f.dir}/{fixed}", f"{name}-{fixed}", F.text()); G = {}; U = []; wrong = []
         for j, (s, e, what) in enumerate(LEGS):
@@ -319,7 +322,7 @@ def away():
             for t in [t for t in K if (LEGS[j - 1][1] - 6 if j else -1) < t <= e - 6]:
                 h, p = login(t)
                 if saves: L.note(f"s{t}", f"seen\t{h}\t{p}\t25")
-                else: L.at(T + t * 1000); L.add(*form(h, p)); L.note(f"p{t}", "press\tSave\t1.4")
+                else: L.at(T + t * 1000); L.add(*form(h, p)); L.note(f"p{t}", "press\tSave\t25")
             if j == 2: L.note("all", f"count\t{LOGINS + 1 + len(K)}\t60")
             L.at(T + e * 1000); q = walk(x, f"{x.dir}/{mover}", f"{name}-{mover}{j}", L.text()); end(q, 200); g = L.read(f"{name}-{mover}{j}"); U.append(g.pop("u")); end_all = g.pop("all", None); G.update(g); wrong += L.wrong
         end(pf, 60); g = F.read(f"{name}-{fixed}"); exact = [g.pop("all") is not None, end_all is not None]; G.update(g); wrong += F.wrong; lost = sum(G[f"s{t}"] is None for t in K)
