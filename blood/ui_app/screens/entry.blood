@@ -576,7 +576,7 @@ fn draw_asked(s: App, mut v: ui.View<Msg>, q: AskBox, c: app.look.Ink) {
             let (keep, does) = (s.t(q.keep().0), s.t(q.go))
             let no = q.keep().1
             let phone = s.words.os.phone()
-            app.look.alert_pair(mut v, width - 30.0, if phone { s.detail_touch() } else { 30.0 }, pt, keep, does, q.on, !phone || !q.harmless, c, move no, q.msg.clone())
+            app.look.alert_pair(mut v, width - 30.0, if phone { s.detail_touch() } else { 30.0 }, pt, keep, does, q.on, !q.harmless, c, move no, q.msg.clone())
         }
     }
 }
