@@ -43,14 +43,16 @@ Run 52843577854, on `be541d788`: the same compiler and toolkit, before the setup
 | Processor time in the first 8 s, ms | 4,922 | **1,219** |
 | Private memory; private working set, MB | 291; 152 | **184; 86** |
 | Processor time in 5 s at rest, ms | 0 (0 to 31) | 0 (0 to 16) |
-| Threads woken in 5 s at rest, before a vault | 119 (3 to 142) | 112 (109 to 112) |
+| Threads woken in 5 s, from 8 s after the start, before a vault | 119 (3 to 142) | 112 (109 to 112) |
 
 - The two times are not of one kind. The released app's is when its first button is seen. Ours lets no program picture its window, so it is when Windows lets the
   window go, which the toolkit holds back until its first frame; what that frame shows was not seen.
 - Neither app changes a file, an entry of the registry or a shortcut of the other, by EXE or by MSI: 15 checks.
-- At rest for 5 s, the release build before a vault, five starts, its middle count of wakings: x64 108, arm64 76; processor time 0 to 16 ms on both (52881569059). About 75
-  (x64) and 38 (arm64) of them are "road", the network's thread, while no relay is in reach; about 30 are Blood's own thread pool, which reads no process clock on Windows.
-  The fork session's mend for the next pin, not in this one, takes those 30 to 1: x64 82, arm64 46 (52882512584).
+- **At rest**, the release build before a vault, 5 s counted from 25 s after the start, five starts, the middle one: 44 wakings on x64, 43 on arm64; processor time 0 to 16 ms
+  (52885219283). The network's thread has 10 and 5 of them; about 32 are Blood's own thread pool, which reads no process clock on Windows. The fork session's mend for the
+  next pin, not in this one, takes those to 1: 14 and 13 in all (52885221918). In two of the twenty starts a thread ended within the 5 s and its count went from the sum, which
+  then says too little; the counts by thread are the same in all.
+- The table's row of wakings is counted from 8 s after the start, for both apps: ours still looks for a relay every 50 ms then, for its first ten seconds, and no longer after.
 - The page of the very first start moves its drawings for ten seconds. With no graphics card and Windows' animations on (the arm64 machine) that takes about two processors
   for as long as it moves, 26 s of processor time in the first 8 s, and about 7.4 s at every later start. On a PC with a graphics card: not measured.
 - Not compared: unlock, search, saving, a large vault, a PC with a graphics card, arm64 (26.9 has no arm64).
