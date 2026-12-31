@@ -65,6 +65,11 @@ if [ -n "${TEST_BROWSER:-}" ]; then
     sed "s/Map.of(/new java.util.HashMap<>(Map.of(/; s/\(319b04\"))\);/\1) {{ put(\"${TEST_BROWSER%%:*}\", Set.of(\"${TEST_BROWSER##*:}\")); }};/" "$here/java/com/vulti/blood/Form.java" > "$w/Form.java"
     src="$(printf '%s\n' $src | grep -v /Form.java) $w/Form.java"
 fi
+# VB_LOOKS=1: the test build that looks for news while it is out of sight, to measure its battery (reports/net/phone-away.md).
+if [ "${VB_LOOKS:-}" = 1 ]; then
+    vb_release && vb_die "VB_LOOKS is for a measurement: a release build has it once it is decided"
+    src="$(printf '%s\n' $src | grep -v /Looks.java) $here/looks/Looks.java"
+fi
 stage_android_java "$w"
 javac -nowarn -encoding UTF-8 -source 17 -target 17 -cp "$pf/android.jar" -d "$w/c" $src $(find "$w/$android_java" -name '*.java' | LC_ALL=C sort)
 "$bt/d8" --release --lib "$pf/android.jar" --min-api 31 --output "$w/stage" $(find "$w/c" -name '*.class' | LC_ALL=C sort)
@@ -102,6 +107,9 @@ if os.environ.get('VB_KIND') == 'release' and os.environ.get('REPLACES_RELEASED'
     links[0].set('{' + android + '}autoVerify', 'true')
 # Whether the screens may be pictured: Phone.pictured reads it.
 ET.SubElement(doc.find('application'), 'meta-data', {'{' + android + '}name': 'com.vulti.blood.capture', '{' + android + '}value': capture})
+if os.environ.get('VB_LOOKS') == '1':
+    job = ET.SubElement(doc.find('application'), 'service')
+    for k, v in (('name', '.Looks'), ('exported', 'false'), ('permission', 'android.permission.BIND_JOB_SERVICE')): job.set('{' + android + '}' + k, v)
 doc.write(path, encoding='utf-8')
 PYTHON
 # From their folder: a bundle's resource table names each file as aapt2 was given it, and the folder this was built in is nobody's business.

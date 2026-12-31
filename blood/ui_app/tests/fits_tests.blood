@@ -20,12 +20,12 @@ fn look(name: str) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks
             let t = app.layout.wrong(w)
             if !t.is_empty() { bad = "at $z: $t" }
         }
-        // A phone 390 wide whose system asks for text of 130, 150 and 200 %: the host gives a window that much smaller.
+        // A phone 390 wide whose system asks for text of 82, 130, 150 and 200 %: the host gives a window that much smaller.
         if bad.is_empty() && !mixed(name) {
             let os = w.s.words.os
             for phone in [app.os.Os.Ios, .Android] {
                 w.s.words.os = phone
-                for z in [1.0f32, 1.3, 1.5, 2.0] {
+                for z in [0.82f32, 1.0, 1.3, 1.5, 2.0] {
                     if !bad.is_empty() { break }
                     app.layout.size(mut w, 390.0 / z, 760.0 / z)
                     let t = app.layout.wrong(w)

@@ -69,7 +69,9 @@ fun serve(dir: File, n: String, at: File) {
             // What the owner shares, what the other person has: <device> <file>, a login a line, its fields in base64.
             "shares", "given" -> { val l = v.call(a[0], if (a[0] == "given") dev(a[1]) else v.call("session", dev(a[1]))) as List<*>; out(a[2], l.joinToString("\n") { Base64.getEncoder().encodeToString("$it".toByteArray()) }); "${l.size} logins" }
             "savelocked" -> { v.call("saveLocked", dev(a[1]), a[2], a[3], a[4]); "saved" }
+            "delete" -> { v.call("deleteLogin", v.call("session", dev(a[1])), a[2]); "deleted" }
             "repassword" -> { v.call("editPassword", v.call("session", dev(a[1])), a[2], a[3]); "changed" }
+            "ofsite" -> (v.call("ofSite", v.call("session", dev(a[1])), a[2]) as List<*>).joinToString(" ; ")
             "ismember" -> "${v.call("isMember", dev(a[1]))}"
             "removemembers" -> { v.call("removeMembers", v.call("session", dev(a[1]))); "removed" }
             "linked" -> if (v.call("linked", dev(a[1])) == true) "linked" else "not linked"
