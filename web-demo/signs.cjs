@@ -35,7 +35,7 @@ for (const name of ['arrow.clockwise', 'plus.circle']) names.add(name)
         f.text = new TextEncoder().encode(name)
         record.setUint32(36, f.text.length, true)
         for (const size of [15, 24]) {
-          record.setUint16(40, size * 16, true)
+          record.setUint16(40, size * 64, true)
           for (const dark of [true, false]) {
             f.back = dark ? '#000' : '#fff'
             icons.fill(dark ? 255 : 0, 44, 47)

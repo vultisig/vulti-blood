@@ -2,6 +2,8 @@
 // are read follows pkg/ui/web/js/render.js of github.com/vultisig/blood (MIT, Copyright (c) 2026 Anomaly).
 const UI = "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif", MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
 const FACES = [[400, UI], [500, UI], [600, UI], [700, UI], [400, MONO], [300, UI], [400, MONO]]
+/// The toolkit says a text's and a sign's size in 64ths of a point (in 16ths before its v0.0.26: looks.cjs sees when that changes).
+const POINT = 64
 export const fontOf = (face, size) => { const f = FACES[face] || FACES[0]; return `${f[0]} ${size}px ${f[1]}` }
 
 const half = new Float32Array(65536)
@@ -247,7 +249,7 @@ export function drawFrame(c, f, width, height, scale, pictures) {
     const kind = I.getUint8(p + 42), at = U(I, p + 32), n = U(I, p + 36)
     if (!(kind & 64 ? slot(U(I, p + 16)) : box(F(I, p + 16), F(I, p + 20), F(I, p + 24), F(I, p + 28)))) return
     const name = utf8.decode(f.text.subarray(at, at + n)), x = F(I, p), y = F(I, p + 4), w = F(I, p + 8), h = F(I, p + 12)
-    const pt = I.getUint16(p + 40, true) / 16 || Math.min(w, h), z = pt * 1.15 / 24
+    const pt = I.getUint16(p + 40, true) / POINT || Math.min(w, h), z = pt * 1.15 / 24
     const ink = `rgba(${I.getUint8(p + 44)},${I.getUint8(p + 45)},${I.getUint8(p + 46)},${I.getUint8(p + 47) / 255})`
     if ((kind & 3) === 2) { c.font = fontOf(0, pt); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name, x + w / 2, y + h / 2); return }
     c.translate(x + w / 2 - 12 * z, y + h / 2 - 12 * z); c.scale(z, z)
@@ -263,7 +265,7 @@ export function drawFrame(c, f, width, height, scale, pictures) {
     const a = R.getUint8(p + 43), indexed = a & 64, banded = (a & 0x48) === 0x48
     if (!(indexed ? slot(U(R, p + 16)) : box(F(R, p + 16), F(R, p + 20), F(R, p + 24), F(R, p + 28)))) return
     const zoom = banded && F(R, p + 24) > 0 ? F(R, p + 24) : 1
-    const size = R.getUint16(p + 40, true) / 16 * zoom, face = R.getUint8(p + 42), align = a & 3
+    const size = R.getUint16(p + 40, true) / POINT * zoom, face = R.getUint8(p + 42), align = a & 3
     const x = F(R, p) + F(R, p + 48), y = F(R, p + 4) + F(R, p + 52), w = F(R, p + 8), h = F(R, p + 12)
     const font = fontOf(face, size), line = 16 * size / 13
     c.font = font; c.fontKerning = 'none'; c.textBaseline = 'alphabetic'; c.textAlign = align === 1 ? 'center' : align === 2 ? 'right' : 'left'
