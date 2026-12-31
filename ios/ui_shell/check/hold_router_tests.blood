@@ -209,10 +209,11 @@ fn tapped(at: u64, coming: bool, under: bool, goes: i32) -> u64 needs { ui.Windo
     d.front.dones
 }
 
+// `drift`: a finger is not a mouse, and moves some points (7 here) as it is let go.
 test "Done is pressed once by one tap, whenever the keyboard slides under it, coming and going" {
     provide { ui.WindowHost } {
         for coming in [true, false] { for under in [false, true] {
-            for at in [0u64, 100000000, 200000000, 350000000] { assert tapped(at, coming, under, 0) == 1 }
+            for at in [0u64, 100000000, 200000000, 350000000] { for drift in [0i32, 112] { assert tapped(at, coming, under, drift) == 1 } }
         } }
     }
 }
