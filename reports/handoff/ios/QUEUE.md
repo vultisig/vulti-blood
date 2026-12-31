@@ -549,7 +549,7 @@ seen the program: its errors whole. On the phone itself only in a trial app besi
 (b) Open the app on iOS 17: it starts. (c) Start an export and, with the Files sheet open, read the protection class of the file under `tmp/vulti-save/vulti-preview` (`NSFileProtectionKey`): Complete. It fails without a word, so the class itself in the log.
 
 **71. THE APPLE WATCH APP, BUILT FOR A REAL WATCH FOR THE FIRST TIME (2026-12-31 23:37 UTC, watch session), on 4444.** `reports/production/watch-apple.md`, "For the Mac, 31 December": six runs in order, each with its commands and what is wanted.
-No watch, no signing for a device, nothing registered, nothing installed on the phone. Run 1 first; stop at its first error and send it whole.
+No watch, no signing for a device, nothing registered, nothing installed on the phone. Run 1 first, its steps W0, W2 to W4 and W5a from `reports/watch/test-now.md` (not TEST-NOW.md); stop at its first error and send it whole.
 
 ## Done
 
