@@ -59,11 +59,17 @@ static int s_munmap(u32 p, u32 n) { return munmap(P(p), (n + 0x3fff) & ~0x3fffu)
 static int s_madvise(u32 p, u32 n, int how) { (void)p; (void)n; (void)how; return 0; }
 static int s_mprotect(u32 p, u32 n, int prot) { return mprotect(P(p), n, prot & 7); }
 static u64 s_nsec(int id) { (void)id; struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (u64)t.tv_sec * 1000000000u + (u64)t.tv_nsec; }
-// `time_t` and `long` have 32 bits on arm64_32: so I believe; the Mac says (watch/arm64-32-mac.sh). WIDE_TIME=1: as if time_t had 64.
+// `time_t` and `long` have 32 bits on arm64_32, as the SDK says (31 December). WIDE_TIME=1: as if time_t had 64.
 static int s_clock_gettime(int id, u32 to) {
     struct timespec t; clock_gettime(id ? CLOCK_MONOTONIC : CLOCK_REALTIME, &t);
     if (getenv("WIDE_TIME")) { *(u64 *)P(to) = (u64)t.tv_sec; ((u32 *)P(to))[2] = (u32)t.tv_nsec; ((u32 *)P(to))[3] = 0; } else { ((u32 *)P(to))[0] = (u32)t.tv_sec; ((u32 *)P(to))[1] = (u32)t.tv_nsec; }
     return 0;
+}
+static int s_usleep(u32 us) { usleep(us); return 0; }
+static int s_nanosleep(u32 want, u32 left) {
+    struct timespec t; if (getenv("WIDE_TIME")) { t.tv_sec = *(int64_t *)P(want); t.tv_nsec = ((int32_t *)P(want))[2]; } else { t.tv_sec = ((int32_t *)P(want))[0]; t.tv_nsec = ((int32_t *)P(want))[1]; }
+    if (t.tv_sec > 5) { fprintf(stderr, "loader: a sleep of %ld s\n", (long)t.tv_sec); t.tv_sec = 5; }
+    if (nanosleep(&t, 0)) { my_errno = errno == EINTR ? 4 : 22; return -1; } if (left) memset(P(left), 0, 8); return 0;
 }
 static int s_zero(void) { return 0; }
 static int s_minus(void) { return -1; }
@@ -131,7 +137,7 @@ void tlv_make(void) { void *own = memalign(4096, tls_to - tls_from + 4096); mems
 static const struct { const char *name; void *to; } HAVE[] = {
     {"___error", s_errno}, {"__NSGetEnviron", s_environ}, {"_malloc", s_malloc}, {"_calloc", s_calloc}, {"_realloc", s_realloc}, {"_free", s_free}, {"_posix_memalign", s_posix_memalign},
     {"_memcpy", s_memcpy}, {"_memmove", s_memmove}, {"_memset", s_memset}, {"_bzero", s_bzero}, {"_memset_pattern16", s_pattern}, {"_memcmp", s_memcmp}, {"_memchr", s_memchr}, {"_strlen", s_strlen}, {"_getentropy", s_getentropy},
-    {"_mmap", s_mmap}, {"_munmap", s_munmap}, {"_madvise", s_madvise}, {"_mprotect", s_mprotect}, {"_clock_gettime", s_clock_gettime}, {"_clock_gettime_nsec_np", s_nsec},
+    {"_mmap", s_mmap}, {"_munmap", s_munmap}, {"_madvise", s_madvise}, {"_mprotect", s_mprotect}, {"_clock_gettime", s_clock_gettime}, {"_nanosleep", s_nanosleep}, {"_usleep", s_usleep}, {"_clock_gettime_nsec_np", s_nsec},
     {"_dlsym", s_zero}, {"_dlerror", s_zero}, {"_issetugid", s_zero}, {"_getpagesize", s_page}, {"_sysconf", s_sysconf}, {"_getrlimit", s_minus}, {"_sysctl", s_minus}, {"_sysctlbyname", s_sysctlbyname}, {"_pthread_atfork", s_zero}, {"_atexit", s_zero}, {"__tlv_atexit", s_zero},
     {"_pthread_key_create", s_key_create}, {"_pthread_setspecific", s_setspecific}, {"_pthread_self", s_self}, {"_pthread_main_np", s_zero}, {"_pthread_is_threaded_np", s_threads_made}, {"_getpid", s_one}, {"_getppid", s_one}, {"_sched_yield", s_zero},
     {"_write", s_write}, {"_snprintf", s_snprintf}, {"_dprintf", s_dprintf}, {"__exit", s_exit}, {"__setjmp", s_setjmp}, {"__longjmp", s_longjmp}, {"__tlv_bootstrap", tlv},
@@ -152,7 +158,7 @@ static u32 refuse(const char *name) {
 }
 static u32 stand(const char *name) { for (size_t i = 0; i < sizeof HAVE / sizeof *HAVE; i++) if (!strcmp(HAVE[i].name, name)) return low(HAVE[i].to); return refuse(name); }
 
-typedef int32_t (*Call)(u32 op, u32 a, u32 n, u32 x, u32 out, u32 cap); Call w32_call; int32_t (*w32_enter)(void), (*w32_code)(void); void (*w32_leave)(void);
+typedef int32_t (*Call)(u32 op, u32 a, u32 n, u32 x, u32 out, u32 cap); Call w32_call; int32_t (*w32_clock)(u64 which, u32 out, u32 cap); int32_t (*w32_enter)(void), (*w32_code)(void); void (*w32_leave)(void);
 static u32 need(const char *names, const char *want) {
     FILE *f = fopen(names, "r"); char n[256]; u32 at, got = 0; if (!f) { perror(names); exit(2); }
     while (fscanf(f, "%x %255s", &at, n) == 2) if (!strcmp(n, want)) got = at;
@@ -179,5 +185,5 @@ __attribute__((constructor)) static void load(void) {
     u32 at; char name[256]; int add; while (fscanf(f, "%x %255s %d", &at, name, &add) == 3) *(u32 *)P(at) = stand(name) + (u32)add;
     fclose(f);
     snprintf(path, sizeof path, "%s/names", dir);
-    w32_call = (Call)(uintptr_t)need(path, "_w32_call"); w32_enter = (void *)(uintptr_t)need(path, "_blood_thread_enter"); w32_leave = (void *)(uintptr_t)need(path, "_blood_thread_leave"); w32_code = (void *)(uintptr_t)need(path, "_blood_last_trap_code");
+    w32_call = (Call)(uintptr_t)need(path, "_w32_call"); w32_clock = (void *)(uintptr_t)need(path, "_w32_clock"); w32_enter = (void *)(uintptr_t)need(path, "_blood_thread_enter"); w32_leave = (void *)(uintptr_t)need(path, "_blood_thread_leave"); w32_code = (void *)(uintptr_t)need(path, "_blood_last_trap_code");
 }

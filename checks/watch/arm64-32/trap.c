@@ -22,6 +22,18 @@ static __attribute__((noinline)) void scrub(void) {
     }
     printf("scrub: of 200 secret words, left at most:"); for (int i = 0; i < 7; i++) printf(" %u %s;", most[i], say[i]); printf("\n");
 }
+// The time of day and a sleep: the system's record of a time is 8 bytes here, and std's own is 16.
+#include <time.h>
+#include <stdlib.h>
+extern int32_t (*w32_clock)(uint64_t, uint32_t, uint32_t);
+static int32_t ask(uint64_t which, uint64_t *t) { static uint64_t at; int32_t n = w32_clock(which, (uint32_t)(uintptr_t)&at, 8); *t = at; return n; }
+static void clocks(void) {
+    uint64_t got, was = 0; struct timespec now; int64_t off = 0; int32_t n;
+    for (int i = 0; i < 100; i++) { clock_gettime(CLOCK_REALTIME, &now); n = ask(0, &got); off = (int64_t)(got - ((uint64_t)now.tv_sec * 1000000000 + now.tv_nsec)); check(n == 8 && llabs(off) < 1000000000, "clock: the time of day"); }
+    for (int i = 0; i < 100; i++) { n = ask(1, &got); check(n == 8 && got && got >= was, "clock: the monotonic one goes on"); was = got; }
+    n = ask(2, &got); check(n == 8 && got >= 20000000 && got < 2000000000, "clock: a sleep of 20 ms");
+    printf("clock: the time of day is off by %.3f s; a sleep of 20 ms took %.1f ms\n", off / 1e9, got / 1e6);
+}
 static void *all(void *none) {
     int t = op("test_trap"); static uint8_t out[64]; int codes[4] = {0};
     vulti_blood_thread_enter();
@@ -30,6 +42,6 @@ static void *all(void *none) {
         if (!how) check(got == 2 && out[0] == 7 && out[1] == 18 && !code, "an answer"); else { check(got == 0 && code, "a trap is told"); check(out[0] == 0xa5, "a trap writes no answer"); check(!codes[how] || codes[how] == code, "the same code each time"); codes[how] = code; }
         check(vb_mac_interface_version(out, sizeof out) == 4 && !vulti_blood_last_trap_code(), "the next call is answered");
     }
-    scrub(); vulti_blood_thread_leave(); printf("trap: %lu checks, %lu wrong; codes %d %d %d\n", good + bad, bad, codes[1], codes[2], codes[3]); return none;
+    scrub(); clocks(); vulti_blood_thread_leave(); printf("trap: %lu checks, %lu wrong; codes %d %d %d\n", good + bad, bad, codes[1], codes[2], codes[3]); return none;
 }
 int main(void) { pthread_t t; pthread_attr_t a; pthread_attr_init(&a); if (pthread_attr_setstack(&a, stack, sizeof stack) || pthread_create(&t, &a, all, 0) || pthread_join(t, 0)) return 2; return bad || !good; }
