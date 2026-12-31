@@ -274,8 +274,8 @@ fn draw_steps(s: app.App, mut v: ui.View<app.Msg>, n: u64, c: app.look.Ink) {
             let (label, folder) = step_door(s, n)
             app.look.button(mut v, "door", label, .Primary, true, c, .System { msg: .StepDo { browser: n, folder } })
             v.row("also", ui.Box { w: .Hug, gap: 20.0 }) { mut v =>
-                if n != SAFARI && !folder { app.look.button(mut v, "folder", s.t(if ui_shell.open.BROWSERS[n].firefox { "Show File" } else { "Show Folder" }), .Quiet, true, c, .System { msg: .StepDo { browser: n, folder: true } }) }
-                app.look.button(mut v, "done", s.t("Done"), .Quiet, true, c, .Cancel)
+                if n != SAFARI && !folder { app.look.button(mut v, "folder", s.t(if ui_shell.open.BROWSERS[n].firefox { "Show File" } else { "Show Folder" }), .Link, true, c, .System { msg: .StepDo { browser: n, folder: true } }) }
+                app.look.button(mut v, "done", s.t("Done"), .Link, true, c, .Cancel)
             }
         }
         v.key(.Enter, ui.Mods {}, .Cancel)

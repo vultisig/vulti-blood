@@ -361,3 +361,20 @@ test "a browser's steps play once in their sheet and stand still under Reduce Mo
     w.draw()
     assert !w.s.help_moves() && w.press("Done") == "" && w.s.sheet == .None
 }
+
+test "a guide's button grows with its words, and stays inside its sheet" {
+    // The longest there are of the ten languages.
+    let words = app.words.Words.read("fr", std.bytes.of_str(r#"{"Copy Address, Open {0}":"Copier l’adresse, ouvrir {0}","Open AutoFill Settings":"Otwórz ustawienia autouzupełniania"}"#)) ?? { assert false; return }
+    for (os, wide) in [(app.os.Os.Mac, 460.0f32), (.Ios, 390.0), (.Windows, 460.0)] {
+        let s = app.App.new(words.clone())
+        s.words.os = os
+        s.screen = .Unlocked
+        s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
+        let w = app.walk.Walk.new(move s, "")
+        w.resize(wide, 760.0)
+        let label = if os.apple() { w.send(.System { msg: .Help { topic: .Autofill } }); w.s.t("Open AutoFill Settings") } else { w.s.sheet = .System { sheet: .Steps { browser: 5 } }; app.system.step_door(w.s, 5).0 }
+        w.draw()
+        let at = w.frame(label) ?? { assert false; return }
+        assert at.w > app.look.WIDE && at.x >= 12.0 && at.x + at.w <= wide - 12.0
+    }
+}

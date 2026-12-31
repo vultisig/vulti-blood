@@ -373,7 +373,7 @@ fn draw_help(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
                 explain(s, mut v, t, art, c)
             }
             v.col("foot", ui.Box { pad: ui.Insets.xy(0.0, if short { 4.0 } else { 16.0 }), gap: if short { 4.0 } else { 8.0 }, align: .Center }) { mut v =>
-                if t.door(s.words) is .Some(d) { app.look.button(mut v, "door", d.0, .Primary, true, c, d.2, d.1) }
+                if t.door(s.words) is .Some(d) { app.look.button(mut v, "door", d.0, .Primary, true, c, d.2, if s.words.os.phone() { "" } else { d.1 }) }
                 help_done(s, mut v, w, short, t.door(s.words).is_some(), c)
             }
         }
