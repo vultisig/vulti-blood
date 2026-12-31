@@ -70,6 +70,7 @@ const UPDATED: i32 = 53
 const BELL: i32 = 54
 const PERMITS: i32 = 55
 const HOLD: i32 = 56
+const LOOKS: i32 = 57
 
 /// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front; it is again.
 pub const RANG: i32 = 1
@@ -86,6 +87,8 @@ pub const DAY: i32 = 9
 pub const FIND: i32 = 10
 /// Out of sight under a picker or a question of Android's that the app itself opened.
 pub const COVERED: i32 = 11
+/// Android lets the app look for news while it is out of sight: in a build with VB_LOOKS alone.
+pub const NEWS: i32 = 12
 
 /// SECRET, some of it: the caller wipes it. None: no.
 fn asked(what: i32, a: [u8], b: [u8]) -> Option<Vec<u8>> needs { Java } {
@@ -138,6 +141,10 @@ pub fn wake_sheet(ticket: u64, ms: u64) -> bool needs { Java } { asked(WAKE, big
 pub fn awake(on: bool) -> bool needs { Java } { asked(AWAKE, [if on { 1 } else { 0 }], []).is_some() }
 /// The app was left and has something to send still: Android lets it run for that (Leaving.java), and no more.
 pub fn hold(on: bool) -> bool needs { Java } { asked(HOLD, [if on { 1 } else { 0 }], []).is_some() }
+/// The app was left, and may look for news from now on (Looks.java).
+pub fn looks_from_now() needs { Java } { let _ = asked(LOOKS, [], []) }
+/// What a look came to: `app.auto.look_said`, 0 where none was begun.
+pub fn looked(said: u32) needs { Java } { let _ = asked(LOOKS, big4(said.to_u64()), []) }
 /// A tap on the same focused custom field after the keyboard was dismissed.
 pub fn reopen_keyboard() needs { Java } { let _ = asked(KEYBOARD, [], []) }
 /// The default is a held finger. Other cues follow visible UI transitions.

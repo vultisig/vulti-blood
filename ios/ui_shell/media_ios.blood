@@ -8,21 +8,39 @@ pub fn is_media(job: Job) -> bool {
     }
 }
 
+/// What iOS offers above the keyboard and in its own list: it answers after a while, so here and never on the UI thread.
+pub fn is_list(job: Job) -> bool {
+    match job { .List { .. } | .ListAdd { .. } | .ListPick { .. } | .ListClear => true, _ => false }
+}
+
 pub shareable service Decoder {
     fn run(move job: Job) -> Answer
 }
 
 // Only stateless system calls cross the thread boundary. All Foundation
 // objects, pixel contexts, Vision requests and the pool stay on that thread.
-pub layer AppleDecoder: Decoder needs { objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } {
+pub layer AppleDecoder: Decoder needs { objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.listed.Kit, ui_shell.wait.Dispatch, objc.BlockSys } {
     fn run(move job: Job) -> Answer {
         provide { objc.DarwinAutoreleasePool, objc.DarwinBlockRuntime } {
             if job is .Write { .. } || job is .Where { .. } {
                 return provide { ui_shell.kept.Files.Live } { backup_with(move job) }
             }
+            if is_list(job) { return provide { ui_shell.listed.List.Live } { listed_with(move job) } }
             provide { ui_shell.picture.Images.Live } { media_with(move job) }
         }
     }
+}
+
+// As blood/ui_shell/jobs.blood has them for the Mac.
+pub fn listed_with(move job: Job) -> Answer needs { ui_shell.listed.List } {
+    let ok = match move job {
+        .List { passkeys, logins } => ui_shell.listed.replace(passkeys, logins)
+        .ListAdd { passkey } => ui_shell.listed.List.add([move passkey], [])
+        .ListPick { site, user } => { ui_shell.listed.pick(site, user); true }
+        .ListClear => ui_shell.listed.List.clear()
+        _ => false
+    }
+    if ok { .Yes } else { .No }
 }
 
 // Backup writes and provider resolution can wait on iCloud. The serial

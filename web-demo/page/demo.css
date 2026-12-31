@@ -150,6 +150,7 @@ footer { padding: 14px 20px 22px; max-width: 900px; margin: 0 auto; font-size: 1
 [data-mode=app] header { padding: 8px 14px; gap: 6px 14px; }
 [data-mode=app] h1 small { font-weight: 500; color: var(--muted); }
 [data-mode=app] #plain b { color: var(--text); }
+[data-mode=app] #nowbackup { margin-left: 6px; min-height: 0; padding: 1px 10px; font-size: inherit; }
 [data-mode=app] #kept.bad { color: #b3261e; font-weight: 600; }
 [data-mode=app] :is(#guide, #around, #programs, #watch, #ghost, #more, #fill, #tabs [data-to=watch]) { display: none !important; }
 [data-mode=app]:not(.two) #tabs { display: none !important; }

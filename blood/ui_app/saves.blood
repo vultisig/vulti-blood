@@ -52,7 +52,7 @@ pub const BACKUP_FIRST: str = "Back up your vault first."
 pub fn App.change(mut s: App, move all: Vec<vault.entry.Entry>, move then: Then) {
     let all = move all
     // An entry that is saved is used (`noteSaved`, AppModel.swift:2065): that is written with it, and not by a save of its own after it.
-    if then is .Form { id, .. } { s.use_now(id); for e in s.uses_to_share() { all.push(e.clone()) } }
+    if then is .Form { id, .. } { s.use_now(id); for e in s.uses_to_share(id) { all.push(e.clone()) } }
     // `.App`: it lands also when the screen has gone on.
     let _ = s.start(.App, .Save { open: s.open.lend(), all: move all, notes: [], now: s.now, then: move then })
 }

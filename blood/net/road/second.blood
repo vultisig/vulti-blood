@@ -24,7 +24,15 @@ pub shareable service Second {
     /// `vn` and what is needed to dial it, as it is now; "" while no relay has answered. It changes with the relay.
     fn address(b: u64, node: u64) -> str;
     /// The addresses of the vault's own devices: their connections are taken whatever strangers do.
-    fn known(_b: u64, _node: u64, _addresses: [str]) {}
+    /// The first `ours` are; the others are another person's devices.
+    fn known(_b: u64, _node: u64, _addresses: [str], _ours: u64) {}
+    /// Relays, two at the most and all of them each time, at which it stays reachable beside its own: where a device of the vault may still look for it.
+    fn also_at(_b: u64, _node: u64, _relays: [str]) {}
+    /// A person waits for the device with this address: said before a `dial` of it, which then looks for it wherever it may be.
+    fn waited(_b: u64, _node: u64, _address: str) {}
+    /// Of its relays that answered: which, the ms there and back as last measured, and how many ms ago that was. It measures when it starts, when the
+    /// network changes and every five minutes.
+    fn times(_b: u64, _node: u64) -> Vec<(str, u64, u64)> { [] }
     /// The network may be another.
     fn changed(b: u64, node: u64);
     /// 0: nobody, `limit` ms are over, or `stop` was cancelled.

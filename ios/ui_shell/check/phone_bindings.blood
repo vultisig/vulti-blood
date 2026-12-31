@@ -50,7 +50,7 @@ pub fn main() -> u8 {
         let _ = ui_shell.show.phone_next(picker)
         ui_shell.show.phone_end(picker)
     }
-    provide { std.sys.Host, std.os.Libc, std.sys.Threads.Live, objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } { provide { ui_shell.jobs.AppleDecoder } {
+    provide { std.sys.Host, std.os.Libc, std.sys.Threads.Live, objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.listed.Kit, ui_shell.wait.Dispatch, objc.BlockSys } { provide { ui_shell.jobs.AppleDecoder } {
         let threads = Vec.new_linear<std.sys.Thread<()>>()
         let q = app.phone_media.start(.None, mut threads)
         let ticket = app.phone_media.submit(q, .Pixels { image: [], side: 64 })

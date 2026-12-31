@@ -11,6 +11,8 @@ EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any 
 | `watch_out.blood`, `WatchSeam.m`, `watch/` | the phone's side of its Apple Watch over `blood/watch_phone`: the link, the two radios, the watch app in the iPhone app; its host and screens are `blood/ui_app`'s (`core/watch_host.blood`, `screens/d_watch.blood`). `reports/ios/watch-phone.md` |
 | `run.sh`, `drive.m`, `scripts/` | works it in a simulator by a script, with pictures |
 | `phone_walk.blood`, `entry_tests.blood` | the same scripts on any computer, without a screen |
+| `time.sh`, `scripts/time.txt` | the speed table: each row from the press to its end, in the simulator, or without a screen on any computer |
+| `check/text-size.sh` | the system's text size, which grows the app's whole window (`text-size.patch`): the arithmetic, and that no place misses it |
 | `check/idle.sh` | counts how often the job threads wake with nothing to do |
 | `check/` | reads the Objective-C on a computer without Xcode, against headers that are NOT Apple's |
 

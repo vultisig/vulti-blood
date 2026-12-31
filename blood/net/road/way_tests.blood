@@ -11,3 +11,11 @@ fn cost(frames: bool) -> u64 {
 }
 
 test "a frame that nobody took is wiped itself: a wipe that needs new memory wiped a copy" { assert cost(true) == cost(false) }
+
+test "a raw frame has 1 in the first byte of its length, and one of JSON has 0; here each begins as it was handed over" {
+    let json = std.bytes.of_str("{}")
+    assert head(json) == (2u32, 0u64) && frame(false, json) == json
+    let raw: Vec<u8> = [RAW, 9, 8, 7]
+    assert head(raw) == (0x01000003u32, 1u64) && frame(true, raw[1..]) == raw
+    assert head([]) == (0u32, 0u64)
+}

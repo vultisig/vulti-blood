@@ -93,6 +93,13 @@ python3 "$here/direct.py" "$to/app/mac"
 for f in wrist helper; do cp "$here/../watch_phone/$f.blood" "$to/app/core/watch_$f.blood"; done
 # What only a newer compiler has.
 case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in 'blood 0.0.2'[3-6]' '*) ;; *) cp "$here"/on_27/*.blood "$to/app/core/"; python3 "$here/on_27/lists.py" "$to/app" ;; esac
+# The page "Open-source components" says what this app holds, not what another does (checks/notices/parts.txt).
+case ${VB_FOR:-$(uname -s)} in
+    macos|Darwin) python3 "$here/components.py" --for mac "$to/app/core/components.blood" ;;
+    ios) python3 "$here/components.py" --for ios "$to/app/core/components.blood" ;;
+    web) python3 "$here/components.py" --for wasm "$to/app/core/components.blood" ;;
+    android|linux|windows) python3 "$here/components.py" --for "$VB_FOR" "$to/app/core/components.blood" >&2 ;;
+esac
 # What only a Mac can link, in the place of its stand-in. VB_FOR=macos on another system: to compile it alone.
 case ${VB_FOR:-$(uname -s)} in macos|Darwin) cp "$here"/on_mac/*.blood "$to/app/core/" ;; esac
 # Both Apple hosts use Blood's Objective-C bindings. Leave other assemblies alone.
@@ -172,6 +179,12 @@ if vb_release; then
         sed -i.was 's/^    ffi: Ffi { symbols: \[/    ffi: Ffi { common: Link { c_sources: ["no_switches.c"] }, symbols: [/' "$to/app/package.blood"; rm "$to/app/package.blood.was"
         grep -q '"no_switches.c"' "$to/app/package.blood" || vb_die "package.blood is not as expected" ;;
     esac
+fi
+# VB_LOOKS=1: a phone's test build that looks for news while it is out of sight, to measure what that takes of the battery (reports/net/phone-away.md).
+if [ "${VB_LOOKS:-}" = 1 ]; then
+    vb_release && vb_die "VB_LOOKS is for a measurement: a release build has it once it is decided"
+    sed -i.was 's/^pub const LOOKS: bool = false$/pub const LOOKS: bool = true/' "$to/app/core/build_kind.blood"; rm "$to/app/core/build_kind.blood.was"
+    grep -q '^pub const LOOKS: bool = true$' "$to/app/core/build_kind.blood" || vb_die "build_kind.blood is not as expected"
 fi
 python3 "$root/release/names.py" "$to/app"
 echo "$VB_KIND" > "$to/kind"

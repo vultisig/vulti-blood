@@ -8,6 +8,8 @@ pub service Link {
     fn name() -> str;
     /// Sends frame `n`, from 0, of one side of the session `sid`.
     fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool;
+    /// Whether more may be sent of what nobody waits for; false: what was sent has not left yet, and the bell rings when it has.
+    fn room(_sid: str, _host: bool) -> bool { true }
     /// Frame `n` of the other side, once.
     fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>>;
     /// This device's address on the relay, for a code. None while it is still on its way
@@ -32,7 +34,7 @@ pub service Link {
     fn woke() {}
     fn front() {}
     /// The addresses of this vault's devices, all of them, each round: strangers do not keep them out (iroh).
-    fn known(_addresses: [str]) {}
+    fn known(_addresses: [str], _ours: u64) {}
     /// A connection of automatic sync that is there, once: the name to call it by (as a `sid`), whether this side is
     /// the host, and which device was dialled, 0 for one that was found.
     fn met() -> Option<(str, bool, u8)>;
@@ -87,6 +89,7 @@ pub layer Shelf(move root: str, move called: str): Link needs { std.sys.Fs, std.
 pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keychain.Store, logged: std.sync.Shared<std.sync.Mutex<str>>): Link needs { std.sys.Net, std.sys.Clock, std.sys.Stdio, ui_shell.keychain.Items } {
     fn name() -> str { way.name() }
     fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { way.send(sid, host, n, frame) }
+    fn room(sid: str, host: bool) -> bool { way.room(sid, host) }
     fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> { way.next(sid, host, n) }
     fn address() -> Option<str> { way.address() }
     fn dial(sid: str, address: str) { way.dial(sid, address) }
@@ -98,7 +101,7 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
     fn near() { way.near() }
     fn woke() { way.woke() }
     fn front() { way.front() }
-    fn known(addresses: [str]) { way.known(addresses) }
+    fn known(addresses: [str], ours: u64) { way.known(addresses, ours) }
     fn met() -> Option<(str, bool, u8)> { way.met() }
     fn done(sid: str, again: Option<u64>) { way.done(sid, again) }
     fn tried(id: u8) -> str { way.tried(id) }
@@ -127,6 +130,7 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
 pub layer Either(way: Option<road.Road>, held: app.net_identity.Held, store: ui_shell.keychain.Store, root: str, called: str, logged: std.sync.Shared<std.sync.Mutex<str>>): Link needs { std.sys.Net, std.sys.Clock, std.sys.Stdio, ui_shell.keychain.Items, std.sys.Fs, std.os.Libc } {
     fn name() -> str { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.name() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.name() } } }
     fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.send(sid, host, n, frame) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.send(sid, host, n, frame) } } }
+    fn room(sid: str, host: bool) -> bool { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.room(sid, host) } } else { true } }
     fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.next(sid, host, n) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.next(sid, host, n) } } }
     fn address() -> Option<str> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.address() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.address() } } }
     fn dial(sid: str, address: str) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.dial(sid, address) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.dial(sid, address) } } }
@@ -139,7 +143,7 @@ pub layer Either(way: Option<road.Road>, held: app.net_identity.Held, store: ui_
     fn near() { if !root.is_empty() { return }; if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.near() } } }
     fn woke() { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.woke() } } }
     fn front() { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.front() } } }
-    fn known(addresses: [str]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.known(addresses) } } }
+    fn known(addresses: [str], ours: u64) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.known(addresses, ours) } } }
     fn met() -> Option<(str, bool, u8)> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.met() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.met() } } }
     fn done(sid: str, again: Option<u64>) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.done(sid, again) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.done(sid, again) } } }
     fn soon(id: u8) -> bool { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.soon(id) } } else { false } }
@@ -170,6 +174,8 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
     fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
         std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.take(at(sid, !host, n)) })
     }
+    // A test puts "full.<name>" there while nothing leaves.
+    fn room(_sid: str, _host: bool) -> bool { std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { f.get("full.$called").is_none() }) }
     // A test puts "address" there ("wait": not known yet), and "over.<sid>", with "nobody" in it when no host was found; it reads "dial.<sid>" and "keep.<name>".
     fn address() -> Option<str> {
         let b = std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { if f.get("address.$called") is .Some(own) { .Some(own) } else { f.get("address") } })
@@ -222,11 +228,12 @@ fn at(sid: str, host: bool, n: u64) -> str { "$sid.${if host { "host" } else { "
 
 fn bad(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.MALFORMED, why: "Malformed message: $why" } }
 
-/// A message being written. It may hold a secret: `done` hands it on, to be wiped.
-pub struct Out { b: std.bytes.Bytes }
+/// A message being written. It may hold a secret: `done` hands it on, to be wiped. `att`: the one big field, which goes beside the JSON where the other side
+/// reads raw frames, and in it as base64 where it does not (`big`); `sync`: it is a summary or a delta, packed for whoever reads that.
+pub struct Out { b: std.bytes.Bytes, att: Option<(str, Vec<u8>)> = .None, sync: bool = false, t: str = "" }
 
 pub fn message(t: str) -> Out {
-    let o = Out { b: std.bytes.Bytes.with_capacity(16384) }
+    let o = Out { b: std.bytes.Bytes.with_capacity(256), t: t.clone() }
     o.b.push_byte('{')
     o.text("t", t)
     o
@@ -261,6 +268,13 @@ pub fn Out.bytes(mut o: Out, k: str, v: [u8]) {
     o.b.push_byte('"')
     std.text.zeroize(mut t)
 }
+/// The message's big bytes, `t`'s and no field's that is there already.
+pub fn Out.big(mut o: Out, k: str, v: [u8]) { o.att = .Some((k.clone(), v.to_vec())) }
+/// The same of a summary or a delta, as the log's own JSON.
+pub fn Out.log(mut o: Out, k: str, v: [u8]) { o.big(k, v); o.sync = true }
+/// What this side reads, in a `hello` and a `finish` (docs/APP-PROTOCOL.md): raw sealed frames, packed summaries and deltas, sketches; and, passed over by a released
+/// device, `message_piece`, which else only the JSON form of a sealed frame says.
+pub fn Out.reads(mut o: Out) { o.num("raw", 1); o.num("pack", 1); o.num("sketch", 1); o.num("p", 1) }
 /// `{"1":"<b64>",...}`
 pub fn Out.map(mut o: Out, k: str, all: [(u8, Vec<u8>)]) {
     let n = 24 + k.len()
@@ -289,9 +303,10 @@ pub fn Out.names(mut o: Out, k: str, all: [(u8, str)]) {
 }
 
 /// A message that came: its fields, each as its JSON. It may hold a secret: `wipe` it.
-pub struct In { fields: Vec<(str, Vec<u8>)> = [] }
+/// `att`: a field that came beside the JSON of a raw frame, as its bytes.
+pub struct In { fields: Vec<(str, Vec<u8>)> = [], att: Option<(str, Vec<u8>)> = .None }
 
-pub fn In.wipe(mut m: In) { for f in mut m.fields { f.1.zeroize() }; m.fields = [] }
+pub fn In.wipe(mut m: In) { for f in mut m.fields { f.1.zeroize() }; m.fields = []; if move std.mem.replace(mut m.att, .None) is .Some(a) { let x = move a; x.1.zeroize() } }
 
 pub fn read(b: [u8]) -> In fails { app.call.Fault } {
     let .Some(d) = key_shares.sjson.Doc.parse_text(b, key_shares.sjson.Limits {}) else { fail bad("not JSON") }
@@ -357,7 +372,7 @@ pub fn texts_json(all: [str]) -> Vec<u8> {
 
 fn In.at(m: In, k: str) -> Option<u64> { for i in 0..m.fields.len() { if m.fields[i].0 == k { return .Some(i) } }; .None }
 
-pub fn In.has(m: In, k: str) -> bool { m.at(k).is_some() }
+pub fn In.has(m: In, k: str) -> bool { m.at(k).is_some() || (if m.att is .Some(a) { a.0 == k } else { false }) }
 pub fn In.t(m: In) -> str { m.maybe("t") ?? "" }
 /// A text field. The caller wipes a secret one.
 pub fn In.maybe(m: In, k: str) -> Option<str> {
@@ -385,9 +400,16 @@ pub fn In.numbers(m: In, k: str) -> Option<Vec<u64>> {
 pub fn In.raw(m: In, k: str) -> Option<Vec<u8>> { let i = m.at(k)?; .Some(m.fields[i].1.clone()) }
 /// The caller wipes a secret one.
 pub fn In.bytes(m: In, k: str) -> Vec<u8> fails { app.call.Fault } {
+    if m.att is .Some(a) { if a.0 == k { return a.1.clone() } }
     let .Some(t) = m.maybe(k) else { fail bad(k) }
     defer std.text.zeroize(mut t)
     try { std.enc.base64_decode_vec(t, .Standard)? } catch { std.Malformed { .. } => { fail bad(k) } }
+}
+/// A summary or a delta as the log reads it, whether it came packed or not.
+pub fn In.log(m: In, k: str) -> Vec<u8> fails { app.call.Fault } {
+    let b = m.bytes(k)?
+    if b.is_empty() || b[0] == '{' { return b }
+    app.call.bytes(64 + 3 * b.len(), |mut out| mac.log.vb_mac_unpack_sync(b, mut out))?
 }
 /// `{"1":"...",...}`: ids 1 to 255, each once, in order.
 fn In.by_id(m: In, k: str) -> Option<Vec<(u8, str)>> {
@@ -435,12 +457,17 @@ pub fn clean(name: str) -> str {
 
 /// One side of a session. `session`: the core's, 0 until both sides have shown their keys. `pieces`: the other side has said that it reads
 /// `message_piece`. `sketches`: it said in its `hello` or `finish` that it reads sketches, as this side does in its own (flow.blood).
-pub struct Channel { sid: str = "", host: bool = false, session: u64 = 0, sent: u64 = 0, got: u64 = 0, assembling: Vec<u8> = [], expected: u64 = 0, pieces: bool = false, sketches: bool = false }
+/// `waits` and `files`: what is not sealed yet, since too much is on its way already ("Two queues", docs/APP-PROTOCOL.md): first what a person waits for, which is in
+/// neither, then the rest in its order, and the pieces of files last. `queues`: only on a session that stays; a run that hands a vault over ends right behind its
+/// last message, and keeps nothing back. `file`: the one that is being sent, as it lies on the disk, sealed: read once.
+/// `raw`: it reads raw sealed frames; `packs`: and packed summaries and deltas in them.
+pub struct Channel { sid: str = "", host: bool = false, session: u64 = 0, sent: u64 = 0, got: u64 = 0, assembling: Vec<u8> = [], expected: u64 = 0, pieces: bool = false, sketches: bool = false, raw: bool = false, packs: bool = false, queues: bool = false, waits: Vec<Out> = [], files: Vec<Out> = [], file: Option<(str, Vec<u8>)> = .None }
 
 pub fn Channel.there(c: Channel) -> bool { !c.sid.is_empty() }
-pub fn Channel.end(mut c: Channel) { app.call.end(c.session); c.assembling.zeroize(); c = Channel {} }
+pub fn Channel.end(mut c: Channel) { app.call.end(c.session); c.assembling.zeroize(); for o in mut c.waits { o.wipe() }; for o in mut c.files { o.wipe() }; c = Channel {} }
 
-pub fn Channel.heard(mut c: Channel, m: In) { c.sketches = m.has("sketch") && (try { m.num("sketch")? == 1 } catch { app.call.Fault { .. } => false }) }
+pub fn Channel.heard(mut c: Channel, m: In) { c.sketches = one(m, "sketch"); c.raw = one(m, "raw"); c.packs = c.raw && one(m, "pack"); if one(m, "p") { c.pieces = true } }
+fn one(m: In, k: str) -> bool { m.has(k) && (try { m.num(k)? == 1 } catch { app.call.Fault { .. } => false }) }
 
 /// A frame as it is: `offer`, `hello`, `finish` and `error` alone.
 pub fn Channel.send_open(mut c: Channel, move o: Out) needs { Link } fails { app.call.Fault } {
@@ -452,13 +479,59 @@ pub fn Channel.send_open(mut c: Channel, move o: Out) needs { Link } fails { app
 }
 
 fn closed() -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "Connection closed" } }
+/// It ended, and the other side did not say why.
+pub fn is_closed(e: app.call.Fault) -> bool { e.why == closed().why }
 /// Why the other side is not there: it was and went, or a guest never found its host (`ProtocolError.closed` and `noHub`).
 fn Channel.lost(c: Channel) -> app.call.Fault needs { Link } { if !c.host && c.got == 0 && Link.not_found(c.sid) { app.call.Fault { tag: app.call.OTHER, why: "No host" } } else { closed() } }
 
+/// It goes when its turn has come (`waits`), at once where nothing is before it.
 pub fn Channel.send(mut c: Channel, move o: Out) needs { Link } fails { app.call.Fault } {
     let m = move o
-    m.b.push_byte('}')
+    // The last word: all that was said before it goes first.
+    if !c.queues || m.t == "bye" || m.t == "error" || m.t == "sync_none" || m.t.starts_with("share_") { for x in move std.mem.replace(mut c.waits, []) { c.put(move x)? }; c.put(move m)?; return }
+    if m.t == "blob" || m.t == "blob_none" { c.files.push(move m) } else { c.waits.push(move m) }
+    c.flush()?
+}
+/// Whether the pieces of files that were given to `send` are on their way: then there may be another.
+pub fn Channel.hungry(c: Channel) -> bool { c.files.is_empty() }
+/// What waits, as far as there is room; `next` does it in each turn.
+pub fn Channel.flush(mut c: Channel) needs { Link } fails { app.call.Fault } {
+    while !(c.waits.is_empty() && c.files.is_empty()) && Link.room(c.sid, c.host) {
+        let first = try { Option<Out>.Some(if c.waits.is_empty() { c.files.remove(0)? } else { c.waits.remove(0)? }) } catch { _ => .None }
+        if move first is .Some(m) { c.put(move m)? }
+    }
+}
+pub fn Channel.holds(c: Channel) -> bool { !(c.waits.is_empty() && c.files.is_empty()) }
+/// What waits goes nowhere, and is wiped: whether the other side may have it was asked when it was said, and that one is no device of this vault any more.
+pub fn Channel.drop(mut c: Channel) {
+    for o in mut c.waits { o.wipe() }
+    for o in mut c.files { o.wipe() }
+    c.waits = []
+    c.files = []
+    c.file = .None
+}
+pub fn Out.wipe(mut o: Out) { o.b.zeroize(); if move std.mem.replace(mut o.att, .None) is .Some(a) { let x = move a; x.1.zeroize() } }
+
+fn Channel.put(mut c: Channel, move o: Out) needs { Link } fails { app.call.Fault } {
+    let m = move o
     defer m.b.zeroize()
+    if move std.mem.replace(mut m.att, .None) is .Some(a) {
+        let (k, v) = move a
+        defer v.zeroize()
+        if c.raw && raw_fits(m.b.len() + v.len() + 32) {
+            if m.sync && c.packs && !v.is_empty() && v[0] == '{' {
+                let small = app.call.plain(64 + v.len(), |mut out| if k == "summary" { mac.log.vb_mac_pack_summary(v, mut out) } else { mac.log.vb_mac_pack_delta(v, mut out) })?
+                v.zeroize()
+                v = small
+            }
+            m.text("_att", k)
+            m.b.push_byte('}')
+            c.seal_raw(m.b.view_of(), v)?
+            return
+        }
+        m.bytes(k, v)
+    }
+    m.b.push_byte('}')
     c.send_whole(m.b.view_of())?
 }
 
@@ -468,20 +541,31 @@ pub fn Channel.send_whole(mut c: Channel, m: [u8]) needs { Link } fails { app.ca
     // in a sealed frame of its own, in order. But only to a device that has said that it reads them: a released one passes a message that it
     // does not know over without a word, and what was in it would be missing there with nobody the wiser. To such a one it cannot be sent,
     // and the session ends, as between two released devices (`ProtocolError.frameTooLarge`).
+    if c.raw && raw_fits(m.len()) { c.seal_raw(m, [])?; return }
     if fits(m.len()) { c.seal_frame(m)?; return }
     if !c.pieces || m.len() > MESSAGE_LIMIT { fail bad("message too large") }
     let at: u64 = 0
     while at < m.len() {
         let to = std.num.min(at + PIECE, m.len())
         let f = message("message_piece")
-        defer f.b.zeroize()
         f.num("at", at)
         f.num("size", m.len())
-        f.bytes("data", m[at..to])
-        f.b.push_byte('}')
-        c.seal_frame(f.b.view_of())?
+        f.big("data", m[at..to])
+        c.send_one(move f)?
         at = to
     }
+}
+
+/// A piece of a longer message, which fits either form.
+fn Channel.send_one(mut c: Channel, move o: Out) needs { Link } fails { app.call.Fault } {
+    let m = move o
+    defer m.b.zeroize()
+    let (k, v) = std.mem.replace(mut m.att, .None) ?? ("", [])
+    defer v.zeroize()
+    if c.raw { m.text("_att", k); m.b.push_byte('}'); c.seal_raw(m.b.view_of(), v)?; return }
+    m.bytes(k, v)
+    m.b.push_byte('}')
+    c.seal_frame(m.b.view_of())?
 }
 
 /// Whether a message of `n` bytes is, sealed, in base64 and in its `s`, no longer than a frame may be (Wire.swift:11, 1 MiB).
@@ -495,6 +579,40 @@ pub fn Channel.takes(c: Channel, n: u64) -> bool { fits(n) || (c.pieces && n <= 
 const WHOLE_LIMIT: u64 = 700000
 const PIECE: u64 = 1 << 18
 const MESSAGE_LIMIT: u64 = 1 << 25
+
+/// The same of a raw frame: the seal's own bytes, and the length of the JSON.
+fn raw_fits(n: u64) -> bool { n + 64 <= 1 << 20 }
+/// What begins a raw frame between here and whoever carries it, who puts it into the length's first byte; one of JSON begins with `{`.
+const RAW: u8 = 1
+
+/// "Raw sealed frames" (docs/APP-PROTOCOL.md): the length of the JSON, the JSON, the attachment.
+fn Channel.seal_raw(mut c: Channel, json: [u8], att: [u8]) needs { Link } fails { app.call.Fault } {
+    let plain = std.bytes.Bytes.with_capacity(4 + json.len() + att.len())
+    defer plain.zeroize()
+    plain.push_u32_be(json.len().to_u32())
+    plain.push_bytes(json)
+    plain.push_bytes(att)
+    let sealed = app.call.bytes(64 + plain.len(), |mut out| mac.pairing.vb_mac_secure_session_seal(c.session, plain.view_of(), mut out))?
+    let f = std.bytes.Bytes.with_capacity(1 + sealed.len())
+    f.push_byte(RAW)
+    f.push_bytes(sealed)
+    if !Link.send(c.sid, c.host, c.sent, f.view_of()) { fail c.lost() }
+    c.sent += 1
+}
+/// What a raw frame held. Anything that is not so ends the session.
+fn read_raw(plain: [u8]) -> In fails { app.call.Fault } {
+    if plain.len() < 4 { fail bad("raw frame") }
+    let n = std.bytes.load_u32_be(plain, 0).to_u64()
+    if n > plain.len() - 4 { fail bad("raw frame") }
+    let m = read(plain[4..4 + n])?
+    let rest = plain[4 + n..]
+    if !m.has("_att") { if !rest.is_empty() { fail bad("raw frame") }; return m }
+    let k = m.maybe("_att") ?? ""
+    m.drop("_att")
+    if k.is_empty() || k == "t" || m.has(k) { m.wipe(); fail bad("raw frame") }
+    m.att = .Some((k, rest.to_vec()))
+    m
+}
 
 fn Channel.seal_frame(mut c: Channel, m: [u8]) needs { Link } fails { app.call.Fault } {
     let sealed = app.call.bytes(64 + m.len(), |mut out| mac.pairing.vb_mac_secure_session_seal(c.session, m, mut out))?
@@ -548,6 +666,7 @@ fn is_known(t: str) -> bool { for k in KNOWN { if k == t { return true } }; fals
 /// and so is a connection that is over with nothing left to take. An outer frame that is no `s` is
 /// passed over (Connection.swift:256).
 pub fn Channel.next(mut c: Channel) -> Option<In> needs { Link } fails { app.call.Fault } {
+    c.flush()?
     loop {
         let got = Link.next(c.sid, c.host, c.got)
         if got.is_none() {
@@ -557,6 +676,14 @@ pub fn Channel.next(mut c: Channel) -> Option<In> needs { Link } fails { app.cal
         }
         let .Some(f) = move got else { fail c.lost() }
         c.got += 1
+        let inner = In {}
+        if !f.is_empty() && f[0] == RAW {
+            // Before there is a session nothing is sealed.
+            if c.session == 0 { fail bad("raw frame") }
+            let plain = app.call.bytes(64 + f.len(), |mut out| mac.pairing.vb_mac_secure_session_open(c.session, f[1..], mut out))?
+            defer plain.zeroize()
+            inner = read_raw(plain)?
+        } else {
         let m = read(f)?
         let t = m.t()
         if t == "error" { fail app.call.Fault { tag: app.call.OTHER, why: "Other device: ${m.maybe("reason") ?? ""}" } }
@@ -566,7 +693,8 @@ pub fn Channel.next(mut c: Channel) -> Option<In> needs { Link } fails { app.cal
         let sealed = m.bytes("c")?
         let plain = app.call.bytes(64 + sealed.len(), |mut out| mac.pairing.vb_mac_secure_session_open(c.session, sealed, mut out))?
         defer plain.zeroize()
-        let inner = read(plain)?
+        inner = read(plain)?
+        }
         if inner.t() == "message_piece" {
             let ready = c.accept_piece(inner)?
             inner.wipe()

@@ -312,7 +312,7 @@ No longer parked (the coordinator, 30 December: the released watch app ships `ar
 
 **The Wear session ran it on a real 32-bit Android's own linker and libc** (785be8afa; Android 13's 32-bit linker, libc, `dlopen`, under qemu-arm 8.2.2, linked by the NDK's clang and lld from the static library): the watch's library of 360 functions, **1,190 recorded watch calls of 22 functions, 0 wrong**; no text relocations, TLS through `__tls_get_addr`. In instructions against the released 32-bit Rust library on the same calls: 0.58 of them in all (`enrollCosigner` 0.60, `cosignUnlock` 0.56, `SessionResponder.new` 0.46; slower in `splitQr` 1.28 and `vaultPublicKey` 1.09, both a few thousand instructions). Then the rest, all on that system: **503,836 cases (`cosign`, `pairing`, `key`, `log`, both seeds), 0 traps, 0 wrong; the phone and a second device on the Rust with the watch on Blood, all 32-bit, 3,360 checks of 30 kinds, 0 wrong; `threads.c` 40 rounds, three modes right; its memory search for the watch's three parts: nothing left behind, nothing on the stack, no pieces in registers** (its wrapper for 32-bit ARM is new and finds a value planted on the stack and one in a vector register). Not run by it on 32 bits: constant time, a package on a device, Blood's own shared-library step.
 
-**PARKED (the coordinator, 31 December): `android-armv7` and its speed are off the critical path.** The branch stands at **756b31799a9c3616898ff731d8482fce194cce8a**, one commit after fbe51aef1: the runtime's hot thread-locals are members of one block on this target, so that a function pays one `__tls_get_addr` and not one for each variable (3,506 calls in the core become 1,868; `__blood_export_enter` 10 to 1). The Wear session measured it on Android 13's 32-bit libc: **every call of the watch is at or under the Rust in instructions, but for `packSummary`'s one-time first call**; 1,190 recorded calls, 0 wrong. The byte rule holds for it, all twelve other targets. Its own parts under qemu: all 24, 1,780,818 cases, 0 traps, 0 wrong. Not run on it: `threads.c`, the memory search, the Wear session's cases. The branch does not have the watch branch's 7db3d8119 and 826127a61 (it needs neither).
+**PARKED (the coordinator, 31 December): `android-armv7` and its speed are off the critical path.** The branch stands at **756b31799a9c3616898ff731d8482fce194cce8a**, one commit after fbe51aef1: the runtime's hot thread-locals are members of one block on this target, so that a function pays one `__tls_get_addr` and not one for each variable (3,506 calls in the core become 1,868; `__blood_export_enter` 10 to 1). The Wear session measured it on Android 13's 32-bit libc: **every call of the watch is at or under the Rust in instructions, but for `packSummary`'s one-time first call**; 1,190 recorded calls, 0 wrong. The byte rule holds for it, all twelve other targets. Its own parts under qemu: all 24, 1,780,818 cases, 0 traps, 0 wrong. Run on it since: `threads.c` under qemu, three modes right (the `quick` mode said "nothing was tried" once, when run beside the other two; alone it is right at 40 and at 200 rounds); by the Wear session on Android 13's 32-bit libc 504,564 cases, 3,360 checks between two devices, the threads and the memory search: 0 wrong. The branch does not have the watch branch's 7db3d8119 and 826127a61 (it needs neither).
 **Not pushed:** a 32-bit path for 64-bit divisions whose numbers are small. The library built with it answered one part right; its own test does not compile yet, and by the Wear session's count no call needs it.
 
 **The system's records on 32-bit ARM, measured** (a C file with the NDK's headers, run under qemu, beside arm64's): `long`, `size_t`, `off_t`, `time_t`, `pthread_t`, `rlim_t`, `sigset_t` 4 bytes (8); `struct timespec` 8 with nanoseconds at 4 (16, at 8); `struct rlimit` 8 (16); `struct iovec` 8 (16); `struct stat` 104 with `st_ino` at 96 and the times at 72, 80, 88 (128; 8; 72, 88, 104); `struct sigaction` 16 with the handler first (32, flags first); `stack_t` 12 (24); `ucontext_t` 744 (4,560); `cpu_set_t` 4 (128); `pthread_attr_t` 24 (56); `jmp_buf` 256 (256); `epoll_event` 16 with the data at 8, `pollfd`, `utsname`, `siginfo_t` as on arm64.
@@ -322,7 +322,7 @@ No longer parked (the coordinator, 30 December: the released watch app ships `ar
 - **`@scrub` is refused on ARM** ("needs a 64-bit native stack"), not skipped: its frame-wiping lines are to be written for ARM (step 5). The core names no `@scrub` function of its own; std's are behind it.
 - **A C record by value** is refused, as on `arm64_32`.
 - **A program** (not a library) still goes through `--emit ir` and the NDK's clang: Blood's link step for programs reads 64-bit ELF only.
-- **Constant time** (step 7): the machine code is new and unread. The 64-bit division helpers above are calls into the NDK's runtime; where they are reached from is the first thing to read.
+- **Constant time** (step 7): looked at for 15 of the watch's calls, those that hold a secret; no leak of one found; the section below says how and what that does not cover.
 - **A real 32-bit Android** and a watch: the Wear session's.
 
 It is a larger case than `arm64_32`: another instruction set, not only another pointer width. What exists is the owner's patch (`reports/fork/armv7/work-in-progress.patch` on `vulti-wip/targets`, 47 files, 289 lines), with nine faults listed in `../armv7.md`. It applies to 0.0.25 and **not to 0.0.27** (15 places, most where upstream's `TargetSpec` replaced what it edits), and no program was ever made with it. It is read as a list of places, not merged.
@@ -363,9 +363,185 @@ $N/armv7a-linux-androideabi31-clang -static -O2 -IOUT mac/blood-ffi/threads.c OU
 ROUNDS=40 qemu-arm OUT/threads reconcile          # and quick, pairing with their inputs, as threads.sh makes them
 ```
 
+### `armeabi-v7a`: does what a call does depend on a secret? (31 December, 756b31799)
+
+**No branch, table look-up or division on a secret was found in the 15 functions of the watch that were looked at, beyond what the arm64 build does too.** Everything that differed was read and named. It is one reader's look at 33 to 273 calls of each function and seed, not a proof and not a review by a cryptographer.
+
+How: the Wear session's look (`checks/wear/ct/`) moved to 32-bit ARM. A plugin of qemu-arm 8.2.2 counts how often each instruction runs and where it reads or writes on the stack and in the image; calls that have everything public the same (function, lengths, shape) must agree. Library `66f81125d1f697a5`, the frozen core, seeds 1 and 2, linked with the NDK's static libc.
+
+| Looked at | Result |
+|---|---|
+| Answers | seed 1: 162 + 208 + 806 cases; seed 2: 161 + 208 + 818; 0 wrong, 0 traps |
+| `cosignUnlock`, the same challenge for every share | 33 calls on each seed: **no instruction differs**, and no length given to the C library |
+| Divisions (`__aeabi_uldivmod` and the three others), numbers recorded by caller | none in the core differs but the growth of buffers; those seen at first were Android's allocator's |
+| `memcpy`, `memset`, `memcmp`, `memchr`, lengths recorded by caller | they differ only where a refusal, the order of ids or public texts do |
+| Two leaks planted in the P-256 multiplication | both found (75 and 65 instructions) |
+
+What differs beyond the Wear session's own list, and why:
+- `p256.decode`, `p384.decode`: one jump by the first byte of an encoded public point; the source says "VARIABLE TIME: the bytes are public". It is also what makes a third way in `openEnrollPartFinish`: one try, one try with the other first byte, two tries. **One try or two tells one bit of the shared point** (whether its y is odd). That is in the source (`open_with_x`, "as in Rust, the even point is tried first"), and on arm64 and in the Rust alike.
+- `SessionResponder.complete` on seed 2: the P-256 check of the other side's signature runs or does not. All three calls of that kind are refusals with the same answer (9): the time tells whether the finish message fell at its tag or at its signature.
+- `keyShareToBytes` on seed 2: `push_u64` reads its table of digits at another place: the epoch, 90 in one share and 36 in the other, no secret.
+- `keyShareFromBytes` on seed 2: `dlsym` and `memchr` from the runtime's set-up, once in a process.
+
+**The pinned compiler's arm64 library under the same look, with the same cases: seed 1 nothing unexplained, seed 2 the same three leftovers.** They come from the source and the cases, not from ARM code. The Wear session's list lacks them because it was read on other cases.
+
+The 15: the four of `cosign` (`enroll_cosigner`, `cosign_unlock`, `open_enroll_part_begin`, `open_enroll_part_finish`), `key_share_from_bytes`, `_to_bytes`, `_device_id`, `_epoch`, `session_responder_new_begin`, `_new_sign`, `_new_end`, `_response`, `_complete`, `secure_session_seal`, `secure_session_open`.
+
+**Not covered:** `key_share_vault_public_key` and `secure_session_peer_identity`, which the Wear session's script names too: too few of their calls are in the cases for the look to say anything (what they return is public); the watch's calls that hold no secret, and all other entries of the core; Android's own libc (the static one stood in, with a plain allocator without division); addresses on the heap, of which only the number of accesses is compared; time itself, and whether a real 32-bit core multiplies in the same time for all numbers. The look must be made again for any new compiler or core.
+
+To do it again: `checks/wear/ct/` as it is, with these changes. qemu-arm must be built with plugins (Ubuntu's package has none): source 8.2.2 from Ubuntu, `configure --target-list=arm-linux-user --enable-plugins --disable-system --disable-tools --disable-docs --disable-werror --disable-install-blobs`; `orig.tar.xz` SHA-256 `5e692dd20950a819ff6550cd3974e00319a93f47c0a15f808c58df1a9e4d2478`. `gcc -O2 -shared -fPIC -IQEMU/include/qemu $(pkg-config --cflags glib-2.0) plugin32.c -o plugin.so`; the paths in the scripts are this machine's.
+
+<details><summary>plugin32.c, accepted-arm.txt (what changes), arm.sh, alloc.c, and the recorder of lengths and divisions (armlibc.sh, libc.c, who.py)</summary>
+
+```diff
+--- plugin.c
++++ plugin32.c
+@@ -23,0 +24 @@
++    else place[(uintptr_t)who] += 0x9e3779b97f4a7c15ull;      /* heap: only that it was touched; ARM can skip a load or store by condition, without a branch */
+@@ -70,0 +72 @@
++    a1 = (uint32_t)a1; a2 = (uint32_t)a2; a3 = (uint32_t)a3; a4 = (uint32_t)a4; /* a 32-bit guest: words arrive sign-extended */
+
+--- accepted.txt
++++ accepted-arm.txt
+@@ -6,2 +5,0 @@
+-__aarch64_(cas|ldset|ldadd|swp).*            the counts of the same
+-__CortexA53843419_.*                         the linker's own detour for a fault of the Cortex-A53, inside functions of this list
+@@ -18,0 +17,5 @@
++__wrap_.*|ct_get   the look's own allocator
++pthread_mutex_(lock|unlock)   the look's own allocator's lock
++__tls_get_addr   where the block of thread-locals is; no value goes in
++(__memcpy_a15|memset_a15|memset|__aeabi_mem(set|clr)[48]?|__ARMv7ABSLongThunk_memset)   lengths: judged by caller, who.py
++vulti_mac_key_shares\.(p256|p384)\.decode@1   the jump by the first byte of an encoded public point ("VARIABLE TIME: the bytes are public" in its source)
+```
+```sh
+#!/bin/sh
+# arm.sh LIBDIR WORK [ACCEPTED]: checks/wear/ct over the android-armv7 library, under qemu-arm with plugins
+V=/home/user/vulti-blood/checks/wear/ct F=/opt/prove/vb-frozen core=$1 w=$2 acc=${3:-/opt/prove/ct/accepted-arm.txt}; mkdir -p $w; rm -f $w/bad*
+B=/opt/ndk/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/bin
+python3 $V/ct.py driver $F/mac/blood-ffi/test.c $w/driver.c && sed -i 's/(kind_ & 0xffffff) << 9/(kind_ \& 0x3fffff) << 9/' $w/driver.c && grep -q 0x3fffff $w/driver.c || exit 2
+$B/armv7a-linux-androideabi31-clang -static -O2 -w -I$core -I$F/mac/blood-ffi $w/driver.c /opt/prove/ct/alloc.c $core/libvulti_blood.a -Wl,--wrap=malloc,--wrap=free,--wrap=calloc,--wrap=realloc,--wrap=posix_memalign -o $w/driver -lm -ldl || exit 2
+one() { p=$1; shift
+  python3 -I $V/pick.py /opt/prove/cases.$p.${SEED:-1} 40 $w/$p.in "$@" > /dev/null
+  CT_OUT=$w/$p.report /opt/qsrc/b/qemu-arm -plugin /opt/prove/ct/plugin.so $w/driver < $w/$p.in > $w/$p.log 2>&1 || { tail -4 $w/$p.log; echo x > $w/bad.$p; }
+  { grep ' cases, ' $w/$p.log; grep -E '^op' $w/$p.log | while read -r _ k n; do case " $* " in *" $n "*) ;; *) continue ;; esac
+    [ $n != cosign_unlock ] || continue
+    if [ $n = open_enroll_part_finish ]; then printf '%s (one or two tries known): ' $n; CT_TWO=1 CT_KIND=$k python3 -I $V/ct.py read $w/driver $w/$p.report $B/llvm-nm > $w/$p.said || echo x > $w/bad.$p; head -1 $w/$p.said; continue; fi
+    printf '%s: ' $n; CT_KIND=$k python3 -I $V/ct.py read $w/driver $w/$p.report $B/llvm-nm $acc > $w/$p.$n.said; r=$?; head -1 $w/$p.$n.said; [ $r = 0 ] || { grep '^?' $w/$p.$n.said; echo x > $w/bad.$p; }
+  done
+  [ $p != cosign ] || { printf 'cosign_unlock, one challenge for every share: '; CT_KIND=511 python3 -I $V/ct.py read $w/driver $w/$p.report $B/llvm-nm $acc > $w/$p.x.said; r=$?; head -1 $w/$p.x.said; [ $r = 0 ] || { grep '^?' $w/$p.x.said; echo x > $w/bad.$p; }; }
+  } > $w/$p.out 2>&1; }
+one cosign open_enroll_part_begin enroll_cosigner cosign_unlock open_enroll_part_finish &
+one key key_share_from_bytes key_share_to_bytes key_share_device_id key_share_epoch key_share_vault_public_key &
+one pairing session_responder_new_begin session_responder_new_sign session_responder_new_end session_responder_response session_responder_complete secure_session_seal secure_session_open secure_session_peer_identity &
+wait; cat $w/cosign.out $w/key.out $w/pairing.out; ls $w/bad.* > /dev/null 2>&1 && echo UNEXPLAINED || echo "nothing unexplained"
+```
+```c
+/* The core's allocator for the constant-time look: powers of two, last freed first given, on memory outside the image; no division. */
+#include <stdint.h>
+#include <string.h>
+#include <errno.h>
+#include <sys/mman.h>
+#include <pthread.h>
+static pthread_mutex_t L = PTHREAD_MUTEX_INITIALIZER; static uint8_t *at, *end; static void *freed[32];
+static void *ct_get(size_t n) { int c = 4; while (((size_t)1 << c) < n) c++; pthread_mutex_lock(&L); void *p = freed[c];
+  if (p) freed[c] = *(void **)p; else { size_t s = ((size_t)1 << c) + 64; if ((size_t)(end - at) < s) { size_t m = s > (32u << 20) ? s : 32u << 20; at = mmap(0, m, 3, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0); end = at + m; }
+    at = (uint8_t *)(((uintptr_t)at + 63) & ~(uintptr_t)63); p = at + 0; if (end - at < (long)(s)) { at = end; pthread_mutex_unlock(&L); return ct_get(n); } at += ((size_t)1 << c); ; }
+  pthread_mutex_unlock(&L); return p; }
+/* the class is kept in a 64-byte head before each block */
+void *__wrap_malloc(size_t n) { uint8_t *p = ct_get(n + 64); *(size_t *)(p + 32) = n + 64; return p + 64; }
+void __wrap_free(void *v) { if (!v) return; uint8_t *p = (uint8_t *)v - 64; size_t n = *(size_t *)(p + 32); int c = 4; while (((size_t)1 << c) < n) c++; pthread_mutex_lock(&L); *(void **)p = freed[c]; freed[c] = p; pthread_mutex_unlock(&L); }
+void *__wrap_calloc(size_t a, size_t b) { uint64_t n = (uint64_t)a * b; if (n >> 31) return 0; void *p = __wrap_malloc((size_t)n); memset(p, 0, (size_t)n); return p; }
+void *__wrap_realloc(void *v, size_t n) { if (!v) return __wrap_malloc(n); size_t o = *(size_t *)((uint8_t *)v - 32) - 64; void *p = __wrap_malloc(n); memcpy(p, v, o < n ? o : n); __wrap_free(v); return p; }
+int __wrap_posix_memalign(void **o, size_t al, size_t n) { if (al > 64) return EINVAL; *o = __wrap_malloc(n); return *o ? 0 : ENOMEM; }
+```
+```sh
+#!/bin/sh
+# arm.sh LIBDIR WORK [ACCEPTED]: checks/wear/ct over the android-armv7 library, under qemu-arm with plugins
+V=/home/user/vulti-blood/checks/wear/ct F=/opt/prove/vb-frozen core=$1 w=$2 acc=${3:-/opt/prove/ct/accepted-arm.txt}; mkdir -p $w; rm -f $w/bad*
+B=/opt/ndk/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/bin
+python3 $V/ct.py driver $F/mac/blood-ffi/test.c $w/driver.c && sed -i 's/(kind_ & 0xffffff) << 9/(kind_ \& 0x3fffff) << 9/' $w/driver.c && sed -i -E 's/^static int run\(void\) \{/void ct_libc(int, uint64_t);\n&/; s/syscall\(SYS_getpriority, 4301, ([^;]*)\);/{ ct_libc(1, (uint64_t)(\1)); syscall(SYS_getpriority, 4301, \1); }/; s/syscall\(SYS_getpriority, 4302\);/{ syscall(SYS_getpriority, 4302); ct_libc(0, 0); }/' $w/driver.c && grep -q 0x3fffff $w/driver.c || exit 2
+$B/armv7a-linux-androideabi31-clang -static -O2 -w -I$core -I$F/mac/blood-ffi $w/driver.c /opt/prove/ct/alloc.c -marm /opt/prove/ct/libc.c $core/libvulti_blood.a -Wl,--wrap=malloc,--wrap=free,--wrap=calloc,--wrap=realloc,--wrap=posix_memalign,--wrap=memcpy,--wrap=memmove,--wrap=memset,--wrap=memcmp,--wrap=memchr,--wrap=__aeabi_memcpy,--wrap=__aeabi_memcpy4,--wrap=__aeabi_memcpy8,--wrap=__aeabi_memmove,--wrap=__aeabi_memmove4,--wrap=__aeabi_memmove8,--wrap=__aeabi_memset,--wrap=__aeabi_memset4,--wrap=__aeabi_memset8,--wrap=__aeabi_memclr,--wrap=__aeabi_memclr4,--wrap=__aeabi_memclr8,--wrap=__aeabi_uidiv,--wrap=__aeabi_uidivmod,--wrap=__aeabi_uldivmod,--wrap=__aeabi_ldivmod -o $w/driver -lm -ldl || exit 2
+one() { p=$1; shift
+  python3 -I $V/pick.py /opt/prove/cases.$p.${SEED:-1} 40 $w/$p.in "$@" > /dev/null
+  CT_OUT=$w/$p.report /opt/qsrc/b/qemu-arm -plugin /opt/prove/ct/plugin.so $w/driver < $w/$p.in > $w/$p.log 2>&1 || { tail -4 $w/$p.log; echo x > $w/bad.$p; }
+  { grep ' cases, ' $w/$p.log; grep -E '^op' $w/$p.log | while read -r _ k n; do case " $* " in *" $n "*) ;; *) continue ;; esac
+    [ $n != cosign_unlock ] || continue
+    if [ $n = open_enroll_part_finish ]; then printf '%s (one or two tries known): ' $n; CT_TWO=1 CT_KIND=$k python3 -I $V/ct.py read $w/driver $w/$p.report $B/llvm-nm > $w/$p.said || echo x > $w/bad.$p; head -1 $w/$p.said; continue; fi
+    printf '%s: ' $n; CT_KIND=$k python3 -I $V/ct.py read $w/driver $w/$p.report $B/llvm-nm $acc > $w/$p.$n.said; r=$?; head -1 $w/$p.$n.said; [ $r = 0 ] || { grep '^?' $w/$p.$n.said; echo x > $w/bad.$p; }
+  done
+  [ $p != cosign ] || { printf 'cosign_unlock, one challenge for every share: '; CT_KIND=511 python3 -I $V/ct.py read $w/driver $w/$p.report $B/llvm-nm $acc > $w/$p.x.said; r=$?; head -1 $w/$p.x.said; [ $r = 0 ] || { grep '^?' $w/$p.x.said; echo x > $w/bad.$p; }; }
+  } > $w/$p.out 2>&1; }
+one cosign open_enroll_part_begin enroll_cosigner cosign_unlock open_enroll_part_finish &
+one key key_share_from_bytes key_share_to_bytes key_share_device_id key_share_epoch key_share_vault_public_key &
+one pairing session_responder_new_begin session_responder_new_sign session_responder_new_end session_responder_response session_responder_complete secure_session_seal secure_session_open secure_session_peer_identity &
+wait; cat $w/cosign.out $w/key.out $w/pairing.out; ls $w/bad.* > /dev/null 2>&1 && echo UNEXPLAINED || echo "nothing unexplained"
+```
+```c
+/* Who asks libc to copy, clear, compare or search, and how much: per caller, the lengths of one marked call against the first of its kind. */
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+typedef struct { uint32_t who; uint32_t calls; uint64_t mix; } C; enum { N = 1024, KN = 4096 };
+static C now[N]; static int on; typedef struct { uint64_t kind; C *c; } K; static K k[KN]; static int kn; static struct { uint32_t op, who; } told[4096]; static int tn;
+static void note(void *lr, size_t n) { if (!__atomic_load_n(&on, __ATOMIC_SEQ_CST)) return; uint32_t w = (uint32_t)(uintptr_t)lr, i = (w >> 2) & (N - 1); while (now[i].who && now[i].who != w) i = (i + 1) & (N - 1);
+  now[i].who = w; now[i].calls++; now[i].mix = (now[i].mix ^ n) * 0x9e3779b97f4a7c15ull + (now[i].mix >> 29); }
+static const C *find(const C *t, uint32_t w) { uint32_t i = (w >> 2) & (N - 1); while (t[i].who && t[i].who != w) i = (i + 1) & (N - 1); return &t[i]; }
+static void tell(uint32_t op, uint32_t w) { for (int i = 0; i < tn; i++) if (told[i].op == op && told[i].who == w) return; if (tn < 4096) { told[tn].op = op; told[tn++].who = w; fprintf(stderr, "libc %u %x\n", op, w); } }
+void ct_libc(int start, uint64_t kind) { static uint64_t cur; if (start) { memset(now, 0, sizeof now); cur = kind; __atomic_store_n(&on, 1, __ATOMIC_SEQ_CST); return; }
+  __atomic_store_n(&on, 0, __ATOMIC_SEQ_CST); int i = 0; while (i < kn && k[i].kind != cur) i++;
+  if (i == kn) { if (kn == KN) return; k[kn].kind = cur; k[kn].c = malloc(sizeof now); memcpy(k[kn++].c, now, sizeof now); return; }
+  for (int j = 0; j < N; j++) { const C *a = &now[j], *b = &k[i].c[j]; if (a->who) { const C *o = find(k[i].c, a->who); if (o->calls != a->calls || o->mix != a->mix) tell(cur & 511, a->who); } if (b->who && !find(now, b->who)->who) tell(cur & 511, b->who); } }
+#define LR __builtin_return_address(0)
+#define CPY(name) void *__real_##name(void *, const void *, size_t); void *__wrap_##name(void *d, const void *s, size_t n) { note(LR, n); return __real_##name(d, s, n); }
+CPY(memcpy) CPY(memmove) CPY(__aeabi_memcpy) CPY(__aeabi_memcpy4) CPY(__aeabi_memcpy8) CPY(__aeabi_memmove) CPY(__aeabi_memmove4) CPY(__aeabi_memmove8)
+#define SET(name) void __real_##name(void *, size_t, int); void __wrap_##name(void *d, size_t n, int c) { note(LR, n); __real_##name(d, n, c); }
+SET(__aeabi_memset) SET(__aeabi_memset4) SET(__aeabi_memset8)
+#define CLR(name) void __real_##name(void *, size_t); void __wrap_##name(void *d, size_t n) { note(LR, n); __real_##name(d, n); }
+CLR(__aeabi_memclr) CLR(__aeabi_memclr4) CLR(__aeabi_memclr8)
+void *__real_memset(void *, int, size_t); void *__wrap_memset(void *d, int c, size_t n) { note(LR, n); return __real_memset(d, c, n); }
+int __real_memcmp(const void *, const void *, size_t); int __wrap_memcmp(const void *a, const void *b, size_t n) { note(LR, n); return __real_memcmp(a, b, n); }
+void *__real_memchr(const void *, int, size_t); void *__wrap_memchr(const void *a, int c, size_t n) { note(LR, n); return __real_memchr(a, c, n); }
+/* the divisions that the processor has no instruction for: the numbers themselves, since how long they take depends on them */
+typedef struct { uint64_t q, r; } UL; uint32_t __real___aeabi_uidiv(uint32_t, uint32_t); uint32_t __wrap___aeabi_uidiv(uint32_t a, uint32_t b) { note(LR, a ^ b * 0x9e3779b1u); return __real___aeabi_uidiv(a, b); }
+uint64_t __real___aeabi_uidivmod(uint32_t, uint32_t); uint64_t __wrap___aeabi_uidivmod(uint32_t a, uint32_t b) { note(LR, a ^ b * 0x9e3779b1u); return __real___aeabi_uidivmod(a, b); }
+void ct_div(void *lr, uint32_t *a) { note(lr, a[0] ^ a[1] * 0x9e3779b1u ^ a[2] * 0x85ebca6bu ^ a[3] * 0xc2b2ae35u); }
+__asm__(".arm\n.global __wrap___aeabi_uldivmod\n.type __wrap___aeabi_uldivmod,%function\n__wrap___aeabi_uldivmod:\n push {r0-r3,r12,lr}\n mov r0,lr\n mov r1,sp\n bl ct_div\n pop {r0-r3,r12,lr}\n b __real___aeabi_uldivmod\n"
+ ".global __wrap___aeabi_ldivmod\n.type __wrap___aeabi_ldivmod,%function\n__wrap___aeabi_ldivmod:\n push {r0-r3,r12,lr}\n mov r0,lr\n mov r1,sp\n bl ct_div\n pop {r0-r3,r12,lr}\n b __real___aeabi_ldivmod\n");
+```
+```python
+# who.py WORK: the callers whose lengths (or divided numbers) differed, by function of the core
+import subprocess,bisect,re,sys,collections
+w=sys.argv[1]; B='/opt/ndk/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/bin/'
+nm=[l.split(None,2) for l in subprocess.run([B+'llvm-nm','-n',w+'/driver'],capture_output=True,text=True).stdout.splitlines()]
+syms=[(int(f[0],16),f[2]) for f in nm if len(f)==3 and f[1] in 'tT' and not f[2].startswith('$')]; at=[a for a,_ in syms]
+d=subprocess.run([B+'llvm-objdump','-d','--no-show-raw-insn',w+'/driver'],capture_output=True,text=True).stdout
+target=dict((int(m[1],16),m[2]) for m in re.finditer(r'^ *([0-9a-f]+):\s+blx?\S*\s+0x[0-9a-f]+ <([^>]*)>',d,re.M))
+out=collections.defaultdict(set)
+for p in ('cosign','key','pairing'):
+    ops=dict(l.split()[1:3] for l in open(f'{w}/{p}.log') if l.startswith('op ')); ops['511']='cosign_unlock across shares'
+    for l in open(f'{w}/{p}.log'):
+        if l.startswith('libc '):
+            _,op,a=l.split(); a=int(a,16); n=re.sub(r'\$[0-9a-f]{16,}.*$','',syms[bisect.bisect_right(at,a)-1][1]); out[n,target.get(a-4,'?').replace('__wrap_','')].add(ops.get(op,op))
+for (n,t),o in sorted(out.items()): print(f'{n} -> {t}: {", ".join(sorted(o))}')
+```
+</details>
+
 ### The arm64 fault in `EmergencyKey.fromPicture`: the library's own witness
 
 The core re-proof session saw a segmentation fault under qemu in or after this call on a 2048x2048 picture. The Wear session located it in the test's own reader of `/proc/self/maps`. My part was the library by itself: **30 of 30 runs clean**, each four such calls of 16 MB through `test.c` on its 512 KiB stack, the pinned `linux-arm64` library (`4f4b3a9cbc8b7ddd`), qemu-aarch64 8.2.2, core dumps on: 120 calls, 0 traps, 0 wrong. And from the source (`std/rt/sync.blood`): a pool thread above the target count retires after 5 s without work (`CARRIER_IDLE_NS`), its thread ends and libc gives its 8 MiB stack back, so a range read from the map can be gone when it is read.
+
+### After the pin: what waits for the next one
+
+No new pin is made before `release/green` moves. Then `vulti/next-pin`, on upstream's newest release if there is one, is made of:
+
+| Branch | Commit | State |
+|---|---|---|
+| `vulti/targets-watch` | 826127a61 | `arm64_32`; the byte rule holds |
+| `vulti/targets-armv7` | 756b31799 | kept. **It conflicts with the watch branch** in `llvm_unit_rt.blood`, `llvm_wasm32_tests.blood` and `runtime/libc.blood`: both write 32-bit stand-ins there |
+| `vulti/scrub-vl` | 5b5f221a7 | one commit and a stricter test on the pin 565f42c7b; read and approved by the fork session |
+
+**`vulti/scrub-vl`:** where the processor has AVX512VL, registers 16 to 31 are wiped by the 128-bit form (which clears all 512 bits) in place of the 512-bit one. Its tests: scrub 8 of 8, scrub_e2e 1 of 1, trap_wipe 3 of 3; `cdylib_trap_abi` 4 of 13 here, as the pin does here, and whole with clang 23 at the fork session. The core on linux-x64: four parts, 252,662 cases, 0 wrong; the linux-arm64 library is the pin's, byte for byte. In a machine without the feature (Bochs) and with it hidden from the program it takes the old form and is right; no processor that faults on the short form was at hand. Speed: none seen here in small loops on two Xeons; the re-proof session's table on this commit 0.979 over 89 rows, about 5 % on small calls (a Xeon at 2.60 GHz, model not known), one row slower (dealing 3 shares, 1.07), to be measured again with the processor named.
 
 ### The rule (accepted by the coordinator)
 

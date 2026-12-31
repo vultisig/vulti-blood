@@ -1,11 +1,12 @@
 #!/bin/sh
 # The demo's wasm: the app's workspace (blood/ui_app/workspace.sh) with blood/web and blood/page put in, built for wasm32.
 #   BLOOD_SRC=<vultisig/blood at the toolkit's pin> BLOOD_STD_STORE=<its std> build.sh <folder for the workspace> [--dev]
+# The commit is cut here: how short git's own %h is depends on how much the clone holds, and the page would not be the same bytes from two clones.
 # Nothing is downloaded. blood/ui_app is not changed: its copy in the workspace gets a folder more and another manifest.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 W=${1:?the workspace folder}; how=${2:---release}
-if [ ! -d "$W/app" ] || [ -z "${KEEP:-}" ]; then VB_FOR=web "$here/../blood/ui_app/workspace.sh" "$W"; git -C "$here" log -1 --format=%h -- ../blood/ui_app > "$W/app-commit"; fi
+if [ ! -d "$W/app" ] || [ -z "${KEEP:-}" ]; then VB_FOR=web "$here/../blood/ui_app/workspace.sh" "$W"; git -C "$here" log -1 --format=%H -- ../blood/ui_app | cut -c1-9 > "$W/app-commit"; fi
 rm -rf "$W/page" "$W/app/web"
 cp -R "$here/blood/page" "$W/page"
 cp -R "$here/blood/web" "$W/app/web"
@@ -52,6 +53,9 @@ P
 cd "$W"
 case $how in --dev) set -- --dev ;; *) set -- --release --opt "${OPT:-z}" ;; esac
 blood build app.web --target wasm32-unknown-unknown --emit cdylib "$@" -o "$W/demo.wasm"
+# The same again with its functions' names, for one question alone: whose work is in it (checks/notices/parts.txt).
+blood build app.web --target wasm32-unknown-unknown --emit cdylib "$@" --symbols -o "$W/named.wasm"
+python3 "$here/../checks/notices/parts.py" linked wasm "$W/named.wasm"; rm "$W/named.wasm"
 python3 - "$W/demo.wasm" "$how" <<'P'
 import re, sys
 b = open(sys.argv[1], "rb").read()

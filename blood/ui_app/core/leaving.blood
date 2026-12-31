@@ -4,6 +4,8 @@
 //
 // - Only after a change made here, once for each, and only with another device in the vault.
 // - It ends when every other device has said that it holds all of it, or after `LEAVE_MOST`; or as the app is in front again.
+// - And, in a build that has it (`app.build_kind.LOOKS`), `look`: the system woke the app out of sight, and this device asks the others for news, locked.
+//   It ends with the first round that brings none, or at once where nobody answers.
 // The system's side: ios/ui_shell/main.m (`endWhenNotSharing`), android's Leaving.java. A computer's app goes on by itself and needs none of this.
 namespace app.auto
 
@@ -28,6 +30,12 @@ pub struct Leave {
     looked: u64 = 0
     /// When the app was left, or its vault was last seen open since: what is left of that is waited for from then on.
     since: u64 = 0
+    /// It is a look for news, from then on, with so much here then.
+    look: bool = false
+    began: u64 = 0
+    had: u64 = 0
+    /// What the last one came to (`look_said`).
+    said: u32 = 0
 }
 
 /// A person's change is in the vault, or a save of theirs waits beside it.
@@ -36,15 +44,54 @@ pub fn left(mut s: app.App) { s.sharing.auto.leave.away = true; s.sharing.auto.l
 pub fn back(mut s: app.App) { let owes = s.sharing.auto.leave.owes; s.sharing.auto.leave = Leave { owes } }
 /// Whether the system is asked for its time still: until the run is over, the moment before it begins with it. Not for a vault that is open yet: whatever holds
 /// its lock off (`App.in_flow`) asks for itself, as ever. A disk that does not answer holds the beginning up, but not for ever: then it goes the next time.
+/// So it is while a look goes on.
 pub fn leaves(s: app.App) -> bool { !s.open.there() && s.sharing.auto.leave.away && (s.sharing.auto.leave.until != 0 || (s.sharing.auto.leave.owes && s.now < s.sharing.auto.leave.since + LEAVE_MOST)) }
+
+/// How long a look waits for somebody to answer.
+const LOOK_NOBODY: u64 = 8
+/// The system lets the app look for news. False: not now, and nothing was begun: it is in front, open, at something else, or alone in its vault.
+pub fn look(mut s: app.App) -> bool needs { app.device.Disk, app.link.Link } {
+    let l = s.sharing.auto.leave
+    // One that the system cut off is over by its time, though no round has come to say so.
+    let under_way = if l.until != 0 { s.now < l.until } else { leaves(s) }
+    if !app.build_kind.LOOKS || !l.away || under_way || !s.has_main || busy(s) || !let_go_of(s) { return false }
+    if !(if own(s) is .Some(o) { o.roster.any({ r => r.0 != o.me }) } else { false }) { return false }
+    let (had, owes) = (here(mut s), s.sharing.auto.leave.owes)
+    s.sharing.auto.leave = Leave { away: true, owes, until: s.now + LEAVE_MOST, hurry: true, look: true, began: s.now, had }
+    true
+}
+pub fn looking(s: app.App) -> bool { s.sharing.auto.leave.look }
+/// Of the last look: the seconds it took, times 65536; how many devices answered, times 256; 1 if it brought something. Numbers alone, for the measurement.
+pub fn look_said(s: app.App) -> u32 { s.sharing.auto.leave.said }
+
+/// How much is here of what the others may bring: records, and what they count as news.
+fn here(mut s: app.App) -> u64 needs { app.device.Disk } { (if summary(mut s) is .Some(b) { both(ids_of(b)).len() } else { 0 }) + app.beside.news() }
+
+fn look_ends(mut s: app.App) needs { app.device.Disk, app.link.Link } {
+    let (began, until, had) = (s.sharing.auto.leave.began, s.sharing.auto.leave.until, s.sharing.auto.leave.had)
+    let there: u64 = 0
+    for r in s.sharing.auto.runs { if r.step == .Kept && !elsewhere(r) { there += 1 } }
+    // Those that are there have what is here and bring nothing more; for the others no longer than that.
+    let all = all_have(mut s)
+    let done = all || (s.now >= began + LOOK_NOBODY && s.sharing.auto.leave.calm.len() >= there && !s.sharing.auto.leave.calm.any({ c => s.now < c.1 + LEAVE_CALM }))
+    if s.now < until && !done { return }
+    let news: u32 = if here(mut s) > had { 1 } else { 0 }
+    let took = std.num.min(s.now - std.num.min(s.now, began), 255)
+    // A change that a disk held up as the app was left goes with it, or stays owed.
+    let owes = s.sharing.auto.leave.owes && !all
+    s.sharing.auto.leave = Leave { away: true, owes, rests: true, said: (took * 65536 + std.num.min(there, 255) * 256).to_u32() + news }
+    end_all(mut s)
+}
+
+/// Nothing of an open vault is here any more. What a job has on loan of it is ended in a later turn, by a job again: so none at all is out.
+fn let_go_of(s: app.App) -> bool { !s.open.there() && !s.saving() && !s.old_waits() && s.dropped.is_empty() && s.none_out() }
 
 /// Before a round. `mine`: this device's vault is known here, and nothing keeps it from the others.
 fn leave_begins(mut s: app.App, mine: bool) needs { app.device.Disk } {
     let l = s.sharing.auto.leave
     if s.open.there() { if l.away { s.sharing.auto.leave.since = s.now }; return }
     if !leaves(s) || l.until != 0 { return }
-    // What a job has on loan of the vault is ended in a later turn, by a job again: so none at all is out.
-    if s.saving() || s.old_waits() || !s.dropped.is_empty() || !s.none_out() { return }
+    if !let_go_of(s) { return }
     let more = if own(s) is .Some(o) { mine && o.roster.any({ r => r.0 != o.me }) } else { false }
     if !more { s.sharing.auto.leave.owes = false; return }
     s.sharing.auto.leave.until = s.now + LEAVE_MOST
@@ -56,6 +103,7 @@ fn leave_begins(mut s: app.App, mine: bool) needs { app.device.Disk } {
 fn leave_ends(mut s: app.App) needs { app.device.Disk, app.link.Link } {
     if s.sharing.auto.leave.until == 0 || s.sharing.auto.leave.looked == s.now { return }
     s.sharing.auto.leave.looked = s.now
+    if s.sharing.auto.leave.look { look_ends(mut s); return }
     if s.now < s.sharing.auto.leave.until && !all_have(mut s) { return }
     s.sharing.auto.leave.until = 0
     s.sharing.auto.leave.owes = false
@@ -69,11 +117,12 @@ fn all_have(mut s: app.App) -> bool needs { app.device.Disk } {
     let .Some(o) = own(s) else { return true }
     let need = if summary(mut s) is .Some(b) { both(ids_of(b)) } else { std.Set.new() }
     let saves: Vec<str> = [c.hash.clone() for c in app.inbox.carried()]
+    let looks = s.sharing.auto.leave.look
     let all = true
     for d in o.roster {
         if d.0 == o.me { continue }
         let since = 0u64
-        if s.sharing.auto.runs.any({ r => r.peer == d.0 && r.has_all(need, saves) }) {
+        if s.sharing.auto.runs.any({ r => r.peer == d.0 && r.has_all(need, saves, looks) }) {
             since = s.now
             for c in s.sharing.auto.leave.calm { if c.0 == d.0 { since = c.1 } }
         }
@@ -85,13 +134,14 @@ fn all_have(mut s: app.App) -> bool needs { app.device.Disk } {
 }
 
 /// By the other's own word: its list of the log's records. A batch of saves that it has not answered yet is not there.
-fn Run.has_all(r: Run, need: std.Set<str>, saves: [str]) -> bool {
+fn Run.has_all(r: Run, need: std.Set<str>, saves: [str], looks: bool) -> bool {
     if r.step != .Kept || elsewhere(r) || !r.going.is_empty() || !r.files.settled() { return false }
     if r.role == .Guest && !r.both_locked && r.batch.is_some() { return false }
     for h in saves { if !r.known.contains(h) { return false } }
-    if need.is_empty() { return true }
+    if need.is_empty() { return !looks || r.heard_summary }
     if !r.heard_summary { return false }
     let has = both(r.theirs)
     for id in need.items_view() { if !has.contains(id) { return false } }
-    true
+    // What it has and this one lacks is on its way here: that is news still.
+    !looks || (has.len() == need.len() && (r.role != .Guest || r.both_locked || r.answered))
 }

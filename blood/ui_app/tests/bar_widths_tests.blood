@@ -169,7 +169,7 @@ test "iPhone Search keeps the material opening aligned above the keyboard and th
     let s = App.new(app.words.Words.english())
     s.words.os = .Ios
     s.screen = .Unlocked
-    for width in [320.0f32, 390.0, 440.0] {
+    for width in [320.0f32, 390.0, 440.0, 535.0] {
         for height in [252.0f32, 720.0] {
             for banner in [false, true] {
                 s.own.software = banner
@@ -196,7 +196,7 @@ test "iPhone Search keeps the material opening aligned above the keyboard and th
     s.path = [.Settings]
     assert !s.dock_glass()
     s.path = []
-    s.w = 441.0
+    s.w = 541.0
     assert !s.dock_glass()
     s.w = 320.0
     s.h = 120.0
