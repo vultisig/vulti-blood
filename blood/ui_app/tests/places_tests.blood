@@ -163,6 +163,39 @@ test "after any unlock, the vault's or its decoy's, and after Get's store was ma
     } }
 }
 
+/// Of another day each; then `f` writes, and all beside the slots have one time again.
+fn evened(own: str, group: str, f: || -> bool) -> bool needs { app.device.Disk, ui_shell.times.Times, std.sys.Fs } { apart(own, group); told(own, group) > 2 && f() && told(own, group) == 1 }
+
+test "what another device sends while this one is locked: each file it is written to is as old as the slots afterwards" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        two() { own, group => provide { app.places.Two(own.clone(), group.clone()), app.device.Guarded(b.keys), app.host.Quiet } {
+            let f = app.stored.find("blood test one")?
+            let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, 1766700000)?
+            a.with_code = true
+            let o = a.commit(1766700000)?
+            a.end()
+            // What a device that was open meanwhile has and this one has not: one login.
+            let had = app.beside.summary_of(o.stored.log)?
+            app.session.add(o.stored.log, app.session.sealed(o.unlocked, o.stored.vault, app.core_tests.login("elm.example", "ada", "Test-1!saved", "", 1766700005)?)?)?
+            let new = app.beside.delta_of(o.stored.log, had)?
+            o.end()
+            let key: Vec<u8> = Vec.filled(65, 4u8)
+            assert evened(own, group) { app.brought.store([1, 2, 3]) } && there("$group/device.bin") && there("$group/device.json")
+            assert evened(own, group) { app.brought.gone([1, 2, 3], 7); app.brought.used_seq() == 7 } && !there("$group/device.bin")
+            assert evened(own, group) { app.beside.change() { mut k => k.set("members", std.bytes.of_str("[1]")); true }; (app.beside.kept() ?? app.link.In {}).has("members") }
+            let seen = app.beside.number(app.beside.kept() ?? app.link.In {}, "seen")
+            assert seen > 0 && evened(own, group) { app.beside.take_news(1, .Some(["note"]), seen, 1766700100, true) } && there("$group/news.json")
+            assert evened(own, group) { app.relay.remember([app.relay.Ask { key: key.clone(), seen: 1766700000 }], true, app.device.Keys.public()); there("$group/relay.json") }
+            assert evened(own, group) { app.beside.take_records(new) == 1 } && there("$group/inbox.log")
+            app.lockbox.ensure()
+            let box = app.device.Disk.read(app.lockbox.BOX) ?? []
+            assert evened(own, group) { app.boxes.keep(app.boxes.Box { id: 2, seq: 5, box: box.clone() }, 1, [(1, key.clone()), (2, key.clone())]) } && there("$group/activity-peers.json")
+        } }?
+    } }
+}
+
 /// The numbers that the disk has for the files that are written after a round.
 fn made_as(own: str, group: str) -> Vec<u64> needs { std.sys.Fs } {
     let all: Vec<u64> = []
