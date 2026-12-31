@@ -152,11 +152,11 @@ from pathlib import Path
 f = Path(sys.argv[1]); t = f.read_text(); old = "    fn who() -> Who { .System }\n"
 if t.count(old) != 1: sys.exit("workspace: libtailcat's Trust.System is not as it was")
 f.write_text(t.replace(old, "    fn who() -> Who { .Nobody }\n"))
-# `Trust.Here` is the same with the addresses told: a Mac's.
+# `Trust.Here`, a Mac's, and `Trust.Wide` are the same with more told: both refuse here.
 f = f.with_name("interfaces.blood"); t = f.read_text()
-if t.count(old) != 1: sys.exit("workspace: libtailcat's Trust.Here is not as it was")
+if t.count(old) != 2: sys.exit("workspace: libtailcat's Trust.Here and Trust.Wide are not as they were")
 f.write_text(t.replace(old, "    fn who() -> Who { .Nobody }\n"))
-for one in ("Trust.System", "Trust.Here"):
+for one in ("Trust.System", "Trust.Here", "Trust.Wide"):
     if one in Path(sys.argv[2]).read_text(): sys.exit(f"workspace: the iPhone's entry goes by {one} and not by Apple")
 PYJUDGE
 if [ "${VB_ENCLAVE:-0}" = 1 ]; then

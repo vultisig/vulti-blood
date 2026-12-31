@@ -63,6 +63,9 @@ pub struct Flow {
     old: u64 = 0
     /// The log as the other side knows it.
     told: u64 = 0
+    /// What the other side has of this log, as a summary, as far as this one knows: what it had when it was answered, what it was sent and what it sent
+    /// (`VaultSession.pushed`). With it a change here goes out at once. None: it is asked first.
+    has: Option<Vec<u8>> = .None
     /// A first sync over this link: how much of it has come.
     fetch: app.fetching.Fetch = app.fetching.Fetch {}
     sketches: Sketches = Sketches {}
@@ -889,6 +892,7 @@ fn App.answer_sketch(mut s: App, theirs: [u8]) needs { app.link.Link } fails { a
         s.flow.ch.send(move d)?
     }
     if n > 0 { s.flow.sketches.moved = s.now }
+    s.flow.has = .Some(summary_of(s.open.stored.log)?)
     s.tell_fingerprint()?
 }
 
@@ -911,6 +915,8 @@ fn App.my_fingerprint(mut s: App) -> Vec<u8> fails { app.call.Fault } {
 /// salt, finds what the last one hid. Once for each pair, so that two devices never go on for ever (`checkFingerprints`).
 fn App.fingerprints(mut s: App) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if !s.flow.ch.sketches || !s.open.there() { return }
+    // A change of this device's own goes first, in this same turn (`tell_flow`): a sketch before it would be answered with the whole of it once more.
+    if s.flow.told != s.log_version() { return }
     let mine = s.my_fingerprint()?
     if s.flow.sketches.told != mine { s.tell_fingerprint()? }
     if s.flow.sketches.theirs.is_empty() || s.flow.sketches.theirs == mine || s.now < s.flow.sketches.moved + 2 { return }
@@ -930,8 +936,38 @@ pub fn App.tell(mut s: App) needs { app.link.Link } {
 fn App.tell_flow(mut s: App) needs { app.link.Link } {
     if s.flow.turn != .Linked || !s.open.there() || s.log_version() == s.flow.told { return }
     s.flow.told = s.log_version()
-    try { s.flow.ch.send(app.link.message("changed"))? } catch { _ => s.flow.end() }
+    try { s.push_change()? } catch { _ => s.flow.end() }
 }
+
+/// What the other side lacks goes to it at once, and it need not ask (`LinkSession.changed`, Link.swift): asking and being asked are two more ways over the
+/// wire. Only before it has said what it has is it told that there is something.
+fn App.push_change(mut s: App) needs { app.link.Link } fails { app.call.Fault } {
+    // Unasked it goes to a device of this vault's list alone, as it is now: one that was removed while its link stood gets nothing of itself.
+    if !s.is_own_device() { s.flow.has = .None }
+    let .Some(had) = std.mem.replace(mut s.flow.has, .None) else { s.flow.ch.send(app.link.message("changed"))?; return }
+    let now = summary_of(s.open.stored.log)?
+    if now != had {
+        for p in parts_for(s.open.stored.log, had)? {
+            let d = app.link.message("delta")
+            d.bytes("delta", p)
+            s.flow.ch.send(move d)?
+        }
+        s.flow.sketches.moved = s.now
+    }
+    s.flow.has = .Some(move now)
+}
+
+fn summary_of(log: u64) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(16384, |mut out| mac.log.vb_mac_vault_log_summary(log, mut out))? }
+
+/// `has`, and what came since `start`: that is the other side's own (`VaultSession.take`).
+fn with_theirs(has: [u8], start: [u8], now: [u8]) -> Vec<u8> {
+    let all = app.auto.ids_of(has)
+    if app.auto.ids_of(now).since(app.auto.ids_of(start)) is .Some(new) { all.add(new) }
+    all.whole()
+}
+
+/// So many changes at once are a first sync, or as good as one.
+const MOST_NOTED: u64 = 256
 
 fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let t = m.t()
@@ -957,12 +993,17 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
             d.bytes("delta", p)
             s.flow.ch.send(move d)?
         }
+        s.flow.has = .Some(summary_of(s.open.stored.log)?)
     }
     else if t == "delta" {
         let d = m.bytes("delta")?
         s.flow.sync_until = s.now + 30
         let all_told = s.flow.told == s.log_version()
+        // A long log's many parts are not read once more for each: it is asked again after them.
+        if s.flow.fetch.on() || m.has("n") && m.num("n")? > MOST_NOTED { s.flow.has = .None }
+        let start = if s.flow.has.is_some() { summary_of(s.open.stored.log)? } else { [] }
         let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(s.open.stored.log, s.open.stored.vault, d, mut out))?
+        if move std.mem.replace(mut s.flow.has, .None) is .Some(had) { s.flow.has = .Some(with_theirs(had, start, summary_of(s.open.stored.log)?)) }
         s.flow.sketches.moved = s.now
         if m.has("n") && !s.flow.fetch.on() { s.flow.fetch = app.fetching.counted(m.num("n")?) }
         if s.flow.fetch.on() { if s.flow.fetch.counted { s.flow.fetch.part(d)? } else { s.flow.fetch.step(s.open.stored.log)? }; s.version_up() }

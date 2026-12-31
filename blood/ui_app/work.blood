@@ -359,7 +359,8 @@ pub fn App.heed(mut s: App) needs { app.notices.Notices, app.device.Disk, app.de
     // The question that lets the Mac sleep: the lock screen was shown since.
     s.heeding = false
     while app.notices.Notices.next() is .Some(e) {
-        if e.locks() { s.todo.retain { d => !(d is .Lock) }; s.lock(); s.all_gone(); s.heeding = true; return } else { app.system.came_to_front(mut s) }
+        if e.locks() { s.todo.retain { d => !(d is .Lock) }; s.lock(); s.all_gone(); s.heeding = true; return }
+        if e == .Woke { app.link.Link.woke() } else { app.system.came_to_front(mut s) }
     }
 }
 
