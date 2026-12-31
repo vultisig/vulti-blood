@@ -120,7 +120,7 @@ The released app asks one after the other, this one four at once, as the Mac's.
 
 ## AppImage
 
-For testing only, no release package: AppImage's own runtime, somebody else's code, stands in front of the program, and the released app has none. `linux/pkg/appimage.sh` repacks the `.deb`'s program and names the runtime by its SHA-256. `vault.py` 39 of 39 on X11, as root. It has no unlock by the computer's password, no folder shared by accounts, no daily reminder and no menu entry; the browser's link to the app holds while the app is open.
+For testing only, no release package: AppImage's own runtime, somebody else's code, stands in front of the program, and the released app has none. `linux/pkg/appimage.sh` repacks the `.deb`'s program and names the runtime by its SHA-256. `vault.py` 39 of 39 on X11, as root. It has no unlock by the computer's password, no folder shared by accounts, no daily reminder and no menu entry; the browser's link to the app holds while the app is open. No agent can be connected to it: its helper's path is gone with the mount, and the health page says so in place of the line (`vulti-wip/agent-helper-path`; up to 4430 it gave a line that cannot work).
 
 ## Icon
 
