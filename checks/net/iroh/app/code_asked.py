@@ -1,4 +1,4 @@
-"""code_asked.py VULTI_UI BASE GO_PEER|- NEW_FOLDER i|tr|tri [HOW] [HOLD] [MOST]: how long until "Show code" stands on the open device after a code was asked for at the locked one's browser door. Two copies of ours,
+"""code_asked.py VULTI_UI BASE GO_PEER|- NEW_FOLDER i|tr|tri [HOW] [HOLD] [MOST]: how long until the request stands on the open device after a code was asked for at the locked one's browser door. Two copies of ours,
 one vault, by the relays alone from the first link on: neither Bonjour nor a local dial. Run it by pair.sh (iroh's four relays; `i`), with a DERP relay of its own (`tr`):
     DELAY=100 checks/net/iroh/app/pair.sh IROH_RELAY python3 -I checks/net/iroh/app/code_asked.py ...      DELAY: ms each way to the relays
 BASE: a folder with a vault, `mkdir BASE; VULTI_UI walk BASE blood/ui_app/scripts/create.txt`. GO_PEER: checks/net/tailcat-peer; `-` with `i`, which needs none. MOST: how many seconds it may take, 10 unless said. The last line says ok or FAILED, and the exit code is 1 when a step before went wrong,
@@ -49,7 +49,7 @@ try:
     host = f"wait\tlocked\t8\npress\tUnlock\nwait\tnamefalse\t3\ntype\tVault name\t{V}\npress\tUnlock\nwait\thosting\t10\nsavekey\t/x/u.png\nwait\tunlocked\t30\nsleep\t1\nbrowser\t/x/code.json\nsleep\t4\nlock\nwait\tlocked\t5\n"
     L, O = ("b", "a") if swap else ("a", "b")
     ask = "sleep\t{}\nstate\nbrowser\t/x/query.json\nbrowser\t/x/used.json\nsleep\t{}\nstate\nend"
-    b = start(O, "wait\tlocked\t8\nwaitfile\t/x/u.png\t30\ndrop\t/x/u.png\nwait\tunlocked\t30\nstate\n" + ("sleep\t14\nforget\n" if "gone" in how else "") + "sleep\t0.5\nexpectnot\tShow code\n" * 700 + "tree\nend")
+    b = start(O, "wait\tlocked\t8\nwaitfile\t/x/u.png\t30\ndrop\t/x/u.png\nwait\tunlocked\t30\nstate\n" + ("sleep\t14\nforget\n" if "gone" in how else "") + "sleep\t0.5\nexpectnot\tada@mail.example · 2FA\n" * 700 + "tree\nend")
     if "fresh" in how:
         end("unlock and lock", start(L, host + "end")); a = start(L, "wait\tlocked\t8\n" + ("longlog\t14000\n" if "long" in how else "") + ask.format(hold, 70))
     else: a = start(L, host + ask.format(hold, 70))
@@ -62,16 +62,16 @@ try:
     t = None; t0 = time.time()
     while t is None and time.time() < t0 + 330 and a.poll() is None:
         for l in a.log.read_text(errors="replace").splitlines():
-            if "used.json" in l and "@" in l: t = int(l.split("@")[1]) / 1000; print("     asked:", l)
+            if "used.json" in l and "@" in l: t = int(l.rsplit("@", 1)[1]) / 1000; print("     asked:", l)
         time.sleep(.05)
     (x / "asked").write_text("1")
     seen = None
     while seen is None and time.time() < (t or time.time()) + 72 and b.poll() is None:
         for l in b.log.read_text(errors="replace").splitlines():
-            if l.startswith("FAIL") and "expectnot" in l: seen = int(l.split("@")[1]) / 1000; break
+            if l.startswith("FAIL") and "expectnot" in l: seen = int(l.rsplit("@", 1)[1]) / 1000; break
         time.sleep(.1)
     print(f"RESULT {mode} {how} hold {hold:g}: " + (f"the open one shows it after {seen - t:.1f} s" if seen and t else "NOTHING on the open one"), flush=True)
-    if not (seen and t and seen - t <= most): bad += 1
+    if not (seen and t and -.05 <= seen - t <= most): bad += 1      # Before the ask: it was something else.
     for p in (a, b): p.terminate(); p.wait()
 finally:
     if slow: slow.kill()
