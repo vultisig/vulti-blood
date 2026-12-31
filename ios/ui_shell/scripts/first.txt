@@ -1,4 +1,5 @@
 # From a fresh install to a saved login. A TEST vault: its name is this. Its key is a picture and there is no code (decision 83).
+until Got it
 press Got it
 press Add vault
 press This device and a picture key. Use the picture each time you open the vault
