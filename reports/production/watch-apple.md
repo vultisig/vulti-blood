@@ -36,7 +36,8 @@
 
 `drop-in.sh` now cuts the word lists too, as the owner asked on 27 December.
 
-**Speed through Swift against 26.9's Rust, Linux:** the answer to an unlock 0.36, a session 0.57, a message of 60,000 bytes 0.14. The share's id, epoch and vault key: 0.06, as the watch's copy of the wrapper keeps them after the first reading (`watch/kept-facts.py`; that first reading of all three is 1.4 µs against 0.9). Over 1.00, two of 16: two constants (0.1 µs) and a seed made once in a watch's life (2.4 against 1.1). On the Mac's simulator three more were over under load (`../handoff/ios/watch-2.md`); a quiet run is owed.
+**Speed through Swift against 26.9's Rust, Linux, Blood 0.0.27, main of build 4440: 0 of 16 calls over the Rust** (`../watch/linux.md`, "Speed", 31 December). The answer to an unlock 0.36, a
+session 0.56, a message of 60,000 bytes 0.13, `fromBytes` 0.83 (the nearest). Owed: the same on a watch simulator (`watch/speed.sh`) and on a watch.
 
 **Size, the Mac's figures** (`../handoff/ios/watch-4.md`, on 3f6bfc16): app 2,254,959 bytes, the Rust one 12,693,207 as built.
 
@@ -70,6 +71,32 @@
    After a key change the released 26.9 app leaves the watch out until it is added again, so there is nothing to port for that.
 
 **Floors:** **watchOS 10.4 is the lowest, where the released app has 10.0: a difference from the release** (the coordinator, 30 December, as decision 30 has the iPhone's at 17.4). Blood waits for a lock with `os_sync_wait_on_address`, which comes with that version; to be confirmed in the SDK's header by the Mac's agent. Watches that stop at watchOS 10 can take 10.4; one still on 10.0 to 10.3 has to update first. The simulator and `arm64_32` 10.4, the arm64 slice 26.0. `project.py` sets 10.4 for the target; for a device build the arm64 slice has to be marked 26.0, to be tried on the Mac.
+
+## 31 December, build 4440: the row's cells
+
+| Cell | What there is | Where it ran |
+|---|---|---|
+| F, setup with a watch | The iPhone app's fourth setup, "This device, a watch and a QR code", as the released app has it: the code is made and read back before anything is saved, the watch joins with no question on the phone, then a spare picture key that may be passed over, then the backup. "Soon" while no watch is paired. 11 of 11 watch tests, 60 of 60 broken copies caught (14 of this), the app's suite 1,024 of 1,024 on main of 4441. `vulti-wip/watch-setup` | Linux, the watch a stand-in on the real core |
+| F, the watch app | Not built: W5a on a Mac | nowhere |
+| P | 0 of 16 calls over the Rust (above) | Linux |
+| S, log and stored | The watch's engine as a process of its own (`STEP=leaks checks/watch/swift.sh`): the share, the key its parts are sealed to, codes' secrets, the ML-DSA seed and an answer to an unlock, each as bytes, base64 and hex: **0 in its log, 0 files written beside the keychain, 0 of a vault it left in the keychain**, 9 runs. A log, a file, a keychain item and a held copy put there on purpose are all seen | Linux; the keychain a folder |
+| S, memory | The whole memory of that process, read at four steps. The core's own searches find 0 in what it frees (`../watch/phone.md`, `../fork/move-0.0.27/watch.md`). For the process as a whole: on Blood no more of any secret than on the core it replaces, 9 runs each; the counts are with the coordinating session. **Open: what the Swift layer holds is not called clean** | Linux |
+| S, in the app | `watch/leaks-sim.sh`: memory, files and system log of the app in a simulator, for what a watch never gets | nowhere yet |
+| T | `release/check.py watch PATH` and `release/watchos.py`: names, version, floor, slices, the files in the bundle, what it loads, notices, privacy manifest, the Rust core, the watch's two test programs, a Debug build. A bundle put together from the real `arm64_32` program passes; 26 of 26 broken ones are refused, each for its reason (`checks/watch/release_check.py`). **The sweep of a real VultiWatch.app: after W5a** | Linux |
+| M | `STEP=rough checks/watch/swift.sh`: the watch's process killed while it joins, at an unlock and as new pieces come, and started again on what it had stored; the link losing a message, doubling one, turning two round, refusing one; the app away and back. 600 faults over 40 rounds on each core, 1,761 checks each, 0 wrong: it helps again each time, its stored state is whole, its code is the last it was given or the one before. A watch that stores in halves and one that is deaf after a restart are both seen. The keychain here is a folder that takes an item whole | Linux |
+| H, notices | main's own way: `checks/notices/parts.py` puts what the watch links beside the app's words, and `release/check.py watch` holds the app to it. `watch/project.py` gives the app the version and build of `release/version` | text only (`checks/watch/drop-in.sh`); W5a shows it |
+
+## For the Mac, 31 December (the coordinator's queue)
+
+Build 4441 or newer once `vulti-wip/watch-phone` and `vulti-wip/watch-setup` are on main. Simulators of your own, test vaults, nothing signed but ad hoc, nothing installed on
+the phone. One report file; for each line: pass or the failing output, the counts, the commit. In this order, for each unblocks the next:
+
+1. **D, L, T.** From a clean checkout: W0, W2 to W4, then W5a of `TEST-NOW.md`. Wanted: every line as its comment says; W4's icon "0 faults"; W5a links; `release/check.py watch` "0 found, 0 other faults"; `du -sk` of the app.
+2. **C.** The core's cases in a watchOS simulator: `git show origin/vulti-wip/targets:mac/blood-ffi/on-simulator.sh` with `watchos-sim-arm64 <UDID> <work folder>` (part D of `ios-core.md` there). Wanted: 24 of 24 parts, 0 wrong, and its broken copy caught.
+3. **Entry W, steps 1 and 2:** the simulator's app, then `watch/speed.sh` with the load under 2, three times. Wanted: no row over 1.00 in two of the three.
+4. **L.** Pictures of the simulator's watch app: "Add on your iPhone", the question, "Ready", "Unlocked", "Code sent", "Stop helping", in English and German, at 41 mm and 49 mm. The icon and signs are red.
+5. **U, I, M.** Entry W, steps 3 to 5. For step 4 use the Blood iPhone app in the simulator too, once with its new setup: Add vault, "This device, a watch and a QR code". In step 4, after "Ready": `xcrun simctl terminate <watch> org.vulti.blood.watch`, launch it again, unlock, ten times; the same with the phone's app; then the watch simulator shut down in the middle of an unlock (the phone shows the code after its wait) and booted again.
+6. **S.** With the app of step 5 in front, after an unlock and a code: `watch/leaks-sim.sh <watch UDID> <file with the test vault's own secrets>`. Wanted: 0 wrong, and "Vulti" found.
 
 ## Entry W, for `reports/handoff/ios/QUEUE.md`
 
