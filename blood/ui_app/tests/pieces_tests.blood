@@ -54,14 +54,20 @@ test "a half is sent again on every way that opens, until each other device has 
     provide { key_shares.Os, key_shares.System } {
         let m = app.pieces.Model {}
         assert m.post("id-1", "elm.example", "ada", code(1, "AAAA"), T0, false, false, [], who(1, [2, 3]), T0) && m.hurry
-        assert m.waiting(T0 + 599).len() == 1 && m.waiting(T0 + 600).is_empty()
-        for x in [("other", ",\"device\":2"), ("id-1", ",\"device\":2"), ("id-1", ",\"device\":2")] { let _ = m.heard(read("{\"t\":\"code_piece_ack\",\"id\":\"${x.0}\"${x.1}}"), 2, who(1, [2, 3]), T0 + 5); assert m.waiting(T0 + 5).len() == 1 }
+        assert m.waiting(0, T0 + 599).len() == 1 && m.waiting(0, T0 + 600).is_empty()
+        for x in [("other", ",\"device\":2"), ("id-1", ",\"device\":2"), ("id-1", ",\"device\":2")] { let _ = m.heard(read("{\"t\":\"code_piece_ack\",\"id\":\"${x.0}\"${x.1}}"), 2, who(1, [2, 3]), T0 + 5); assert m.waiting(0, T0 + 5).len() == 1 }
         let _ = m.heard(read("{\"t\":\"code_piece_ack\",\"id\":\"id-1\",\"device\":3}"), 3, who(1, [2, 3]), T0 + 6)
-        assert m.waiting(T0 + 6).is_empty()
+        assert m.waiting(0, T0 + 6).is_empty()
+        // The one that has shown it gets it no more, though it has forgotten that; the other does.
+        assert m.post("id-0", "elm.example", "ada", code(1, "AAAA"), T0, false, false, [], who(1, [2, 3]), T0)
+        let _ = m.heard(read("{\"t\":\"code_piece_ack\",\"id\":\"id-0\",\"device\":2}"), 2, who(1, [2, 3]), T0 + 6)
+        assert m.waiting(2, T0 + 7).is_empty() && m.waiting(3, T0 + 7).len() == 1 && m.has_waiting(T0 + 7)
+        let _ = m.heard(read("{\"t\":\"code_piece_ack\",\"id\":\"id-0\",\"device\":3}"), 3, who(1, [2, 3]), T0 + 8)
+        assert !m.has_waiting(T0 + 8)
         // An older app says no device: that ends it.
         assert m.post("id-2", "elm.example", "ada", code(1, "AAAA"), T0, false, false, [], who(1, [2, 3]), T0)
         let _ = m.heard(read("{\"t\":\"code_piece_ack\",\"id\":\"id-2\"}"), 2, who(1, [2, 3]), T0)
-        assert m.waiting(T0).is_empty()
+        assert m.waiting(0, T0).is_empty()
         assert m.post("id-3", "elm.example", "ada", code(1, "AAAA"), T0, false, false, [], who(1, [2, 3]), T0)
         m.tidy(T0 + 600)
         assert m.sent.is_empty()
@@ -85,7 +91,7 @@ test "Show code there shows it here too, for the Get that asked and for no other
         let now = app.pieces.answer(code(0, WHOLE), T0 + 4) ?? { assert false; return }
         assert c.code == now.code && c.next == now.next && c.until == now.until && c.code != c.next && c.until > T0 + 4 && c.until <= T0 + 34
         assert (c.current(T0 + 4) ?? ("", .None)).0 == c.code && (c.current(c.until) ?? ("", .None)) == (c.next.clone(), Option<u64>.Some(30)) && c.current(c.until + 30).is_none()
-        assert a.waiting(T0 + 5).is_empty()
+        assert a.waiting(0, T0 + 5).is_empty()
         // Another answer changes nothing; and another half has none.
         let id = a.both[0].id.clone()
         let _ = a.heard(read("{\"t\":\"code_piece_code\",\"id\":\"$id\",\"code\":\"000000\",\"until\":${T0 + 9}}"), 2, who(1, [2]), T0 + 5)
@@ -94,7 +100,7 @@ test "Show code there shows it here too, for the Get that asked and for no other
         a.found([found("elm.example", "ada", code(1, "AAAA"))], who(1, [2]), T0 + 8)
         assert a.shown_there(code(1, "AAAA")).is_none()
         // Its session was cut: it comes again by another way, and the answer goes there.
-        let again = a.waiting(T0 + 8)
+        let again = a.waiting(0, T0 + 8)
         assert again.len() == 1
         let _ = b.heard(read(text(again[0])), 1, who(2, [1]), T0 + 8)
         b.show_there(code(0, WHOLE), code(1, "AAAA"), T0 + 9)
@@ -139,7 +145,7 @@ test "a field that waits for the code: asking, given, its next, over; Deny; a co
             let e = bring(mut a, mut b, 1, 2, T0 + 2)
             assert e.len() == 1
             if denied { b.deny(id, T0 + 3) } else { assert b.give_back(id, code(0, WHOLE), T0 + 3) }
-            assert b.waiting(T0 + 62).len() == 1 && b.waiting(T0 + 63).is_empty()
+            assert b.waiting(0, T0 + 62).len() == 1 && b.waiting(0, T0 + 63).is_empty()
             let c = bring(mut b, mut a, 2, 1, T0 + 3)
             assert c.len() == 1
             let .Came { id: of, code: k } = c[0] else { assert false; return }
@@ -349,7 +355,7 @@ test "an ask for a login that is not here says so; Share is the one button where
                 assert w.press("Done") == ""
                 app.work(mut w.s)
                 assert w.s.items.asked.piece.is_none() && w.s.items.split.made.len() == sent && !text(w.s.items.split.made[sent - 1].message).contains("declined")
-                let made = w.s.items.split.waiting(w.s.now)
+                let made = w.s.items.split.waiting(0, w.s.now)
                 assert made.len() == 2 && text(made[1]).contains("\"id\":\"i2\"") && text(made[1]).contains((app.code_now(code(0, WHOLE), w.s.now) ?? app.Code { text: "?", period: 0, left: 0 }).text)
             } else if n == "3" {
                 assert w.press("Show code") == ""
@@ -400,7 +406,7 @@ test "what the AutoFill sheet left goes to the others, once; the code that comes
         w.s.now += 1
         w.s.pass_codes()
         assert !app.fill.has_left()
-        let all = w.s.items.split.waiting(w.s.now)
+        let all = w.s.items.split.waiting(0, w.s.now)
         assert all.len() == 1 && text(all[0]).contains("\"id\":\"$id\"") && text(all[0]).contains("\"back\":true")
         assert app.heard_code(mut w.s, read("{\"t\":\"code_piece_code\",\"id\":\"$id\",\"code\":\"123456\",\"next\":\"654321\",\"until\":${w.s.now + 20}}"), 2)
         let c = app.fill.code_in(id, w.s.now) ?? { assert false; return }
@@ -412,6 +418,64 @@ test "what the AutoFill sheet left goes to the others, once; the code that comes
 }
 
 fn asks(id: str, back: bool) -> str { "{\"t\":\"code_piece\",\"id\":\"$id\",\"host\":\"elm.example\",\"username\":\"ada\",\"totp\":{\"secret\":\"AAAA\",\"piece\":2,\"issuer\":\"\",\"account\":\"\",\"digits\":6,\"period\":30,\"algorithm\":\"SHA1\"}${if back { ",\"back\":true" } else { "" }}}" }
+test "an ask that has its answer goes to nobody any more: the one that answered and forgot, and the one that was away; while it waits it does" {
+    provide { key_shares.Os, key_shares.System } {
+        let w = who(1, [2, 3])
+        for how in ["given", "declined", "never", "waits"] {
+            let (a, b) = (app.pieces.Model {}, app.pieces.Model {})
+            a.hold("elm.example", [half("ada")], T0)
+            let id = a.used("elm.example", "ada", w, T0)
+            let e = bring(mut a, mut b, 1, 2, T0)
+            assert e.len() == 1 && a.waiting(2, T0 + 1).len() == 1 && a.waiting(3, T0 + 1).len() == 1
+            if how == "given" { assert b.give_back(id, code(0, WHOLE), T0 + 3) }
+            if how == "declined" { b.deny(id, T0 + 3) }
+            // The code alone, and no ack yet.
+            let _ = bring(mut b, mut a, 2, 1, T0 + 3)
+            let over = how != "waits"
+            let at = if how == "never" { T0 + 120 } else { T0 + 4 }
+            for to in [2u8, 3, 0] { assert a.waiting(to, at).is_empty() == over }
+            assert a.has_waiting(at) == !over
+        }
+    }
+}
+
+test "three devices: an answered ask comes up on none, neither on the one that answered and started anew nor on the one that was away; one that waits does" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { for answered in [true, false] { try {
+        let t = app.auto_tests.Three.new(3, true)?
+        t.open()
+        with_code(mut t.a, "elm.example", "ada", T0 + 10, true)
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(6)
+        // B asks as a page's field does; A, which is open, answers, or not; C is away.
+        let w = provide { app.device.Memory(t.b.f) } { app.code_who(t.b.w.s) }
+        assert w.me == 2 && w.others.len() == 2 && t.b.w.s.items.split.post("ask-1", "elm.example", "ada", code(2, "AAAA"), t.b.now, true, false, [], w, t.b.now)
+        t.pass(3)
+        assert t.a.seen().contains("ada · 2FA")
+        if answered {
+            assert t.a.w.press("Share") == ""
+            t.a.turn(t.wire)
+            t.pass(3)
+            assert t.b.w.s.items.split.back("ask-1", t.b.now) is .Some(.Given { .. })
+            t.a.w.send(.Items { msg: .Settled })
+            assert t.a.w.press("Done") == ""
+            t.a.turn(t.wire)
+        }
+        // A's app starts anew: it knows of nothing.
+        t.a.w.s.items.split = app.pieces.Model {}
+        t.a.w.s.items.asked = app.CodeAsk {}
+        provide { app.link.Wire(t.wire, "Mac A") } { app.auto.end_all(mut t.a.w.s) }
+        t.pass(4)
+        t.meet("Mac A", "Phone B")
+        t.pass(6)
+        assert t.a.seen().contains("ada · 2FA") == !answered
+        t.meet("Phone B", "Phone C")
+        t.pass(6)
+        assert t.c.seen().contains("ada · 2FA") == !answered && t.b.w.s.items.split.has_waiting(t.b.now) == !answered
+        t.end()
+    } catch { e => app.auto_tests.why(e) } } }
+}
+
 /// A finger at `x`, `y`, `ms` after the scene's time now: down and up.
 fn tap(mut w: app.walk.Walk, x: f32, y: f32, ms: u64) {
     let at = w.scene.now_ns + ms * 1000000
@@ -487,6 +551,14 @@ test "a second tap where Share or Show code was, at once or soon after, leaves t
             w.send(.Items { msg: .CloseCode })
             app.work(mut w.s)
             assert w.s.items.asked.piece.is_none()
+        }
+        // A third device hears the answer that another one gave: its ask is over, and closing it is no matter. The answer to another ask is none to this.
+        for (said, over) in [("\"id\":\"third\",\"declined\":true", true), ("\"id\":\"third\",\"code\":\"123456\",\"until\":${w.s.now + 20}", true), ("\"id\":\"else\",\"declined\":true", false), ("\"id\":\"third\"", false)] {
+            w.s.items.split = app.pieces.Model {}
+            assert app.heard_code(mut w.s, read(asks("third", true)), 2) && w.s.items.asked.piece.is_some()
+            assert app.heard_code(mut w.s, read("{\"t\":\"code_piece_code\",$said}"), 3)
+            assert w.s.items.asked.piece.is_none() == over && w.s.items.split.made.is_empty()
+            if !over { w.send(.Items { msg: .CloseCode }); app.work(mut w.s) }
         }
         if !closed.is_empty() { std.sys.Stdio.eprintln(std.text.join(closed, "\n")) }
         assert closed.is_empty()

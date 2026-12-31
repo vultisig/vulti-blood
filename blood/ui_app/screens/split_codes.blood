@@ -54,6 +54,7 @@ pub fn heard_code(mut s: App, m: app.link.In, from: u8) -> bool needs { app.devi
     if !m.t().starts_with("code_") { return false }
     if heard_own_ask(mut s, m) { return true }
     let w = code_who(s)
+    ask_over(mut s, app.pieces.answered_id(m), w.me)
     let .Some(e) = move s.items.split.heard(m, from, w, s.now) else { return false }
     match move e {
         .Nothing => ()
@@ -63,6 +64,16 @@ pub fn heard_code(mut s: App, m: app.link.In, from: u8) -> bool needs { app.devi
     }
     s.version += 1
     true
+}
+
+/// Another device answered the ask `id`: here it is over too, if it is up and has no code yet, or waits behind one.
+fn ask_over(mut s: App, id: str, me: u8) {
+    if id.is_empty() { return }
+    if if s.items.asked.next is .Some(n) { n.id == id && n.back } else { false } { if move std.mem.replace(mut s.items.asked.next, .None) is .Some(n) { let x = move n; x.wipe() }; s.items.split.settled(id, me) }
+    if s.items.asked.code.is_some() || s.items.asked.busy || !s.items.asked.back || !(if s.items.asked.piece is .Some(a) { a.id == id } else { false }) { return }
+    s.items.split.settled(id, me)
+    s.items.asked.drop()
+    s.version += 1
 }
 
 /// Over any screen. Another login's takes the place of the one that is up, which counts as set aside.

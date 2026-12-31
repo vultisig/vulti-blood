@@ -710,7 +710,7 @@ fn keep_open(s: app.App, mut r: Run, role: Role) needs { app.link.Link } fails {
     r.file_until = s.now + 30
     r.looked_at = s.now
     // What a person waits for goes before the package, the log and the boxes.
-    for m in s.waiting_own() { r.ch.send_whole(m)? }
+    for m in s.waiting_own(r.peer) { r.ch.send_whole(m)? }
 }
 
 /// The other side is another person's: nothing that is for this vault's devices goes to it.
