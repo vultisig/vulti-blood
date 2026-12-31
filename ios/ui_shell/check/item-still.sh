@@ -11,7 +11,7 @@ echo 'Workspace { members: ["app"] }' >"$d/workspace.blood"
 echo 'Package { name: "app", src: "." }' >"$d/app/package.blood"
 {
     echo 'namespace app'
-    sed -n '/^@derive(Copy, Eq) pub enum Scan /p; /^const PICTURE_MOST:/p; /^fn App.scan_wanted(/p; /^fn App.still_form(/,/^}/p; /^fn App.offers_still(/,/^}/p; /^fn scan_still(/,/^}/p; /^fn scan_image(/,/^}/p; /^fn picture_chosen(/,/^}/p' "$root/screens/scan.blood"
+    sed -n '/^@derive(Copy, Eq) pub enum Scan /p; /^const PICTURE_MOST:/p; /^fn App.scan_wanted(/p; /^fn App.photo_only(/p; /^fn App.still_form(/,/^}/p; /^fn App.offers_still(/,/^}/p; /^fn scan_still(/,/^}/p; /^fn scan_image(/,/^}/p; /^fn picture_chosen(/,/^}/p' "$root/screens/scan.blood"
     sed -n '/^const PHOTOS_MOST:/p; /^fn wipe_photos(/p' "$root/screens/photos.blood"
 } | sed 's/ui_shell.jobs.Answer/Answer/g; s/ui_shell.jobs.Job/Job/g; s/app.host.Host/Host/g; s/app.host.wipe/wipe/g' >"$d/app/picker.blood"
 grep -q 'app.scan_still(mut s, what, turn)' "$root/groups/items.blood"
