@@ -211,8 +211,17 @@ test "sky: an alert and Reduce Motion have none of it at once, and the home that
     s.sighted(true)
     s.advance_motion(now)
     assert s.sky.at == at
-    s.focus_changed(.Scan, .Other, true, .None)
-    assert s.sky.at == 0.0
+    // Back within three minutes its stars are there, and nothing is going on, so that the flight ends where the badges are.
+    for wait in [2u64, 170, 200] {
+        on(mut s, mut now, 13.0)
+        let (seed, was) = (s.sky.seed, s.sky.at)
+        s.focus_changed(.Scan, .Other, true, .None)
+        assert s.sky.now().is_none() && s.sky.comet().is_none() && s.sky.scattered() == 0.0
+        now += wait * 1000000000
+        s.advance_motion(now)
+        assert (s.sky.seed == seed && s.sky.at >= was && s.sky.at < was + 20.0) == (wait < 180)
+        assert (s.sky.at == 0.0) == (wait > 180)
+    }
 }
 
 fn told(w: app.walk.Walk) -> str { let out = ""; for n in w.tree() { if !n.text.is_empty() || n.role != 0 { out.push("${n.role} ${n.text}\n") } }; out }
@@ -261,4 +270,23 @@ test "sky: a tap in the free ground makes a ripple and a star that stays, and no
     for i in 0..20 { w.s.sky.tap(100.0 + i.to_f32(), 300.0) }
     assert w.s.sky.ground(room).len() < 256
     assert w.press("Add vault") == "" && w.s.screen != .Locked
+}
+
+test "sky: in a window as narrow as a phone's with the largest text it stays in the window, and clear of the words" {
+    for (w, h) in [(300.0f32, 585.0f32), (260.0, 507.0), (195.0, 380.0)] {
+        for vault in [false, true] {
+            let s = watched(START)
+            s.has_main = vault
+            if vault { s.vaults = app.device.VaultInfo { active: 1 } }
+            s.w = w; s.h = h; s.tall = h
+            let now = START
+            for _ in 0..90 {
+                on(mut s, mut now, 1.0)
+                let room = s.sky_room(w, h)
+                for r in room.clear { assert r.x >= 0.0 && r.x + r.w <= w && r.y >= 0.0 && r.y + r.h <= h }
+                if s.sky.scattered() == 1.0 { for (x, y, _) in s.sky.loose(room, s.badges()) { assert x > 10.0 && x < w - 10.0 && y > 10.0 && y < h - 10.0 } }
+                assert s.sky.ground(room).len() < 256
+            }
+        }
+    }
 }

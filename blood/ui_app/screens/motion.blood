@@ -128,7 +128,7 @@ fn App.sky_room(s: App, width: f32, height: f32) -> app.sky.Room {
     y += dy
     // The words under the shield, the field in the middle where there is one, and the buttons of the foot (`draw_home`).
     let gets = s.gets()
-    let high: f32 = if gets { 156.0 } else { 206.0 }
+    let high: f32 = (if gets { 156.0 } else { 206.0 }) + (if gets && width < 284.0 { 44.0 } else { 0.0 })
     let bottom = y - 135.0 * k - s.home_box().pad.top + s.h
     let foot = bottom - high
     let name = y + 135.0 * k + 6.0
@@ -320,8 +320,8 @@ fn App.focus_changed(mut s: App, before: Focus, action: Focus, dismiss: bool, po
     let known = s.wave.known
     s.wave.open = s.screen == .Unlocked
     if s.screen != .Loading { s.wave.known = true }
-    // Come to anew: the rings set off lively, and the sky begins again from nothing.
-    if after == .Home && before != .Home { s.orbit.left = SETTLE; s.sky = app.sky.Sky {} }
+    // Come to anew: the rings set off lively. The sky goes on for some minutes, or begins again from nothing (`Sky.step`).
+    if after == .Home && before != .Home { s.orbit.left = SETTLE; s.sky.again() }
     // Whatever stopped the rings, they take up where they stood.
     if !s.home_moves() { s.orbit.last = 0 }
     let at = s.wave.point(point, s.w, s.tall)

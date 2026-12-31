@@ -9,6 +9,9 @@ pub struct Sky {
     /// Seconds in sight.
     at: f64 = 0.0
     seed: u64 = 0
+    /// The clock when it was last in sight, and that the home was just come back to.
+    seen: u64 = 0
+    back: bool = false
     /// The page has no free ground that is large enough for a figure: the badges have its turn.
     full: bool = false
     /// What a finger gave the two rings, the inner and the outer: how far, and how fast still.
@@ -133,6 +136,10 @@ pub fn Sky.now(s: Sky) -> Option<Now> {
 
 /// `d` seconds more in sight. `angles`: where the rings alone have the badges, and `steady` how fast each of the two goes.
 pub fn Sky.step(mut s: Sky, now: u64, d: f32, angles: [f32; 7], steady: (f32, f32)) {
+    // Come back to after a longer time: from nothing.
+    if s.back && (now < s.seen || now - s.seen > KEPT) { s = Sky { full: s.full } }
+    s.back = false
+    s.seen = now
     if s.seed == 0 { s.seed = now | 1 }
     s.at += d.to_f64()
     if s.held == 0 {
@@ -143,6 +150,19 @@ pub fn Sky.step(mut s: Sky, now: u64, d: f32, angles: [f32; 7], steady: (f32, f3
         if std.f32.abs(s.speed[0]) < 0.02 && std.f32.abs(s.speed[1]) < 0.02 { s.speed = [0.0, 0.0] }
     }
     if s.now() is .Some(a) { if a.act == .Line && s.way_of != a.n + 1 { s.way_of = a.n + 1; s.take_way(a.t, angles, steady) } }
+}
+
+/// So long after the home was left, what has grown is still there.
+pub const KEPT: u64 = 180000000000
+
+/// The home is come back to: with its stars, and with none of what was going on, for the badges have to be where the flight brings them.
+pub fn Sky.again(mut s: Sky) {
+    if s.seed == 0 { return }
+    s.back = true
+    s.held = 0
+    s.speed = [0.0, 0.0]
+    s.hop = 7
+    for _ in 0..80 { if s.now().is_none() && s.comet().is_none() { break }; s.at += 0.25 }
 }
 
 /// The inner three stay where they are and go a little slower; three of the outer four come to stand behind them, and the fourth between two.
