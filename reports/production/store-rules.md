@@ -252,7 +252,7 @@ nothing. The Linux program needs `libc` and `libm` alone; no curl, no libsoup. T
 |---|---|---|---|---|
 | `tailcat.dev` (`/derpmap.json`) | `blood/net/relaymap/fetch.blood:7` | the relay map for sync | yes, every app with sync | same |
 | `tc301a` to `tc304a.ipn.dev`, with 4 IPv4 and 4 IPv6 addresses | `blood/net/relaymap/builtin.blood:6` | the relays, built in for when the map cannot be had (TLS, and STUN on 3478). A fetched map can name others | yes: the app's own sync | the same relays, read from the map |
-| `use1-1`, `usw1-1`, `euc1-1`, `aps1-1` `.relay.n0.iroh.link` | `blood/net/iroh/app/app.blood:7-8` | iroh's relays, the link's second far way; a device that does not answer is looked for at all of them (since 4440) | yes, every app with sync | the released app has iroh too; which relays it asks was not compared |
+| `use1-1`, `usw1-1`, `euc1-1`, `aps1-1` `.relay.n0.iroh.link` | `blood/net/iroh/app/app.blood:7-8` | iroh's relays, the link's second far way; a device that does not answer is looked for at all of them (since 4440). A device also connects to the relay that the OTHER device's address names: one of the four for our apps, but the address decides | yes, every app with sync | the released app has iroh too; which relays it asks was not compared |
 | `api.pwnedpasswords.com` (`/range/`) | `blood/ui_shell/fetch.blood:44`, `android/ui_shell/java/com/vulti/blood/Phone.java:679` | breach check: five characters of a hash, padded, no redirect; when the person asks | yes, on every platform | same |
 | `vulti.org` (`/help.json`) | `blood/ui_app/core/help.blood:5` | help, privacy, terms | yes | same |
 | `vulti.org/<picture>`, **or any https host that `help.json` names** | `help.blood:64-68`, `screens/d_shots.blood:54` | help screenshots; redirects are followed (`blood/ui_shell/fetch.blood:27-30`) | yes | not compared |
@@ -267,6 +267,11 @@ Not found anywhere: Tailscale's control, login or log hosts, a DNS-over-HTTPS re
 check, a favicon service, a store link. (31 December: iroh's four relays added to the table; they are in the Linux program of 4443,
 read with `strings`. The rest of the table was not read again since.) 539 host-like
 strings are in tests alone (parser inputs).
+
+iroh's part, by its session's reading of the source, not measured on the wire: it asks no host but relays, no discovery service and no name server of
+iroh's (the system's own resolver sees the relays' names), and follows no redirect. Its direct way is in no app yet; once on, it asks the same
+relays on UDP 7842 at which address they see the device, and two devices then know each other's network addresses: a change to this section and
+to the text below.
 
 **For the privacy text** (a draft; the owner decides and publishes). The review of secrets asked for this line as a condition of the search over
 all relays, which is in since 4440; the page of the docs that tells people of iroh needs it too, and there is none on main yet:

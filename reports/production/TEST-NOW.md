@@ -31,6 +31,11 @@ The Mac and the iPhone get 4443, and 4439 (main 516df56c) if Xcode does not buil
 **Being built: the round of 26.46 (4443), main `2375bfc61767e0eb69799882be7045000c1317b7`** (gate 1025 of 1025, Linux), every platform but the web page, which follows with a
 later build. A row says 4443 when its package is there; until then its 4438 or 4439 holds.
 
+**On main since, in no package yet:** 4444, `522376d461d139e7c0233ef597fa35dd4745059b` (gate 1034 of 1034, Linux); the web page is asked for from it. New to
+try when it is there: two devices, one open, unlock the other: the list is in step within half a second; the list's foot says "Show QR"; an iPhone
+with a paired watch and no vault offers "This device, a watch and a QR code", without a watch the row says "Soon". **That last one with test
+vaults only**: a look for secrets left in memory is still owed on it.
+
 **New in 4442 and 4443, for the Mac and the iPhone:**
 open a login, Edit, tap in a field; while the keyboard still comes up tap Done at the top, and in a page whose button stands on
 the keyboard tap that one, ten times each: every tap is taken once, none twice. Finger on Done, move it well away, let go: nothing is pressed. Scroll
