@@ -133,7 +133,7 @@ test "the browsers' row opens the steps of the one that is here, names several u
                 assert w.s.todo.len() == 1 && w.s.todo[0] is .System { work: .Steps { browser } } && browser == n
                 w.s.todo = []
                 open_steps(mut w.s, n)
-                assert app.screens_tests.seen(mut w).contains("Add Vulti to ${ui_shell.open.BROWSERS[n].name}") && step_live(w.s, n)
+                assert app.screens_tests.seen(mut w).contains("Add ${app.own_name.NAME} to ${ui_shell.open.BROWSERS[n].name}") && step_live(w.s, n)
                 assert w.press("Done") == "" && w.s.sheet == .None && w.s.screen == (app.Screen.System { screen: .Permissions }) && step_live(w.s, n) == !os.desktop()
                 // Nobody tells whether the steps were taken: the row does not say so.
                 assert !app.screens_tests.seen(mut w).contains("Browser extension. Fills and saves logins in your browser. Allowed")
@@ -155,7 +155,7 @@ test "on a Mac Safari's row opens Safari's own steps, and is green once Safari s
         assert w.s.todo.len() == 1 && w.s.todo[0] is .System { work: .Steps { browser: SAFARI } }
         w.s.todo = []
         open_steps(mut w.s, SAFARI)
-        assert app.screens_tests.seen(mut w).contains("Add Vulti to Safari") && w.press("Done") == ""
+        assert app.screens_tests.seen(mut w).contains("Add ${app.own_name.NAME} to Safari") && w.press("Done") == ""
         allow_reply(mut w.s, .Extension, false, .Yes)
         assert app.screens_tests.seen(mut w).contains("Safari extension. Fills and saves logins in your browser. Allowed")
         w.s.close()
