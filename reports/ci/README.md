@@ -22,6 +22,12 @@ The app's slow part whole was 53 minutes here before the split (30 Dec, compiler
 about four hours one after another. The counts are those of the unsplit runs: core 348, slow tests 18, walk 520, steps 114, harnesses
 285 and 8.
 
+## The fast gate before a push (`blood/ui_app/push.sh`), on the machine of the gate's owner
+
+Its last three landings, by the owner's note of start and end (session A, 31 Dec, not measured by this report): 17 minutes (07:59 to
+08:16), about 18 (08:27 to 08:45), 10 (08:46 to 08:56, stores warm). On 30 Dec it said 16 to 20. The goal was under 30. What made
+the difference between them is not known: the log has no times of the steps.
+
 ## What it does not say
 
 - `fast` depends on how fast GitHub's machine is. In run 52920561054 four of 902 tests ran out of their time on a slow one; no answer was
