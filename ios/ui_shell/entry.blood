@@ -20,7 +20,7 @@ struct Kept {
     media: Option<app.phone_media.Queue> = .None
     scripted: bool = false
     folder: str
-    /// "26.6 (1)", out of the bundle; empty: not said.
+    /// "26.64", out of the bundle; empty: not said.
     version: str
     keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>
     table: std.sync.Shared<std.sync.Mutex<app.host.Table>>
