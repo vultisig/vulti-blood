@@ -1697,6 +1697,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 190. **The key's picture on the Pixel with fewer threads** (five minutes, no new build; after 189). The same `picture-time` as in 179, on the phone with its screen on and off the charger's heat: `BLOOD_THREADS=1`, then 2, 4, 8, one run each, a minute of rest between. The result must be `57234bed8170dbd7` every time. Before: 31.34 s with all. Write the four times, and the phone's temperature if `dumpsys battery` tells it. If 4 is as fast as 8, the slow cores hold up the rest.
 
+191. **What the Mac's app costs when nobody looks** (to 174 (3)'s 4.8 % and 0.7 %; after 189, on the build that is installed). Locked, 60 s after the start, window minimised: the processor's share over 30 s, once with the other devices' apps closed and once with them open. Then the window in full sight, locked, 30 s. Where it is over 1 % minimised or over 10 % in sight, a `sample` of the process for 5 s. Say for each: minimised, covered or in sight, for certain.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
