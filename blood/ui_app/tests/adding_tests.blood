@@ -672,7 +672,7 @@ test "a record part that does not go in: an ordinary Add device leaves it out, o
                 a.turn(wire)
                 if packed && !spoilt && a.w.s.sharing.adding.packed && !a.w.s.sharing.adding.parts.is_empty() {
                     assert a.w.s.sharing.adding.part_at == 0
-                    a.w.s.sharing.adding.parts.push(b"{\"records\":[\"010203\"],\"retired\":{}}".to_vec())
+                    a.w.s.sharing.adding.parts.push(b"{no delta".to_vec())
                     std.sync.Shared.with_mutex<app.device.Files, ()>(wire, |mut f: app.device.Files| { let _ = f.take("full.Mac A") })
                     spoilt = true
                     a.turn(wire)
