@@ -2,13 +2,13 @@
 /// screen, or that the computer goes to sleep; and the screen savers' own signal, for lockers that logind does not hear of.
 namespace linux_shell.session
 
-@derive(Copy, Eq, Show) pub enum Event { Sleep, OtherAccount, ScreenLocked }
+@derive(Copy, Eq, Show) pub enum Event { Sleep, OtherAccount, ScreenLocked, Woke }
 
 const LOGIN: str = "org.freedesktop.login1"
 
 /// What a signal means for this session, whose place at logind is `mine`. None: nothing.
 pub fn meaning(m: dbus.wire.Message, mine: str) -> Option<Event> {
-    if m.interface == "org.freedesktop.login1.Manager" && m.member == "PrepareForSleep" { return if m.at(0) is .Some(v) { if v.yes() == .Some(true) { .Some(.Sleep) } else { .None } } else { .None } }
+    if m.interface == "org.freedesktop.login1.Manager" && m.member == "PrepareForSleep" { return if m.at(0) is .Some(v) { match v.yes() { .Some(true) => .Some(.Sleep), .Some(false) => .Some(.Woke), .None => .None } } else { .None } }
     if m.interface == "org.freedesktop.login1.Session" && m.member == "Lock" && m.path == mine { return .Some(.ScreenLocked) }
     if m.interface == "org.freedesktop.DBus.Properties" && m.member == "PropertiesChanged" && m.path == mine {
         let .Some(new) = m.at(1) else { return .None }

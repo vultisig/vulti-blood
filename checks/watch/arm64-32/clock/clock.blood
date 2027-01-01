@@ -1,0 +1,15 @@
+/// The two clocks of std (0, 1) and a sleep of 20 ms, how long it took (2), as the library reads them, for checks/watch/arm64-32 alone. The system's record of a time is another one on arm64_32: nothing of the
+/// core asks for the time of day, so none of its cases would see a wrong one.
+/// The core may not: its package has no `.Clock`. run.sh puts this file and the capability into its own copy, after build.sh.
+namespace mac.clock_test
+
+@export("vb_mac_test_clock")
+pub fn vb_mac_test_clock(which: u64, mut out: [u8]) -> i32 {
+    let t: u64 = provide { std.sys.Clock.Live } {
+        if which == 0 { std.time.wall_ns().to_u64() }
+        else if which == 1 { std.sys.Clock.now() }
+        else { let from = std.sys.Clock.now(); std.sys.Clock.sleep(std.time.millis(20)); std.sys.Clock.now() - from }
+    }
+    for i in 0..8 { out[i] = ((t >> (i * 8)) & 255).to_u8() }
+    8
+}

@@ -109,3 +109,30 @@ test "orbit onboarding exported code PNG is readable without Vision" {
         assert decode(.Code { image: [1, 2, 3] }) is .No
     }
 }
+
+/// iOS's list as this app changes it.
+layer Listed(at: std.sync.Shared<std.sync.Mutex<Vec<str>>>): ui_shell.listed.List {
+    fn replace(passkeys: [ui_shell.listed.Passkey], codes: [ui_shell.listed.Code]) -> bool { at.with_mutex({ mut l => l.push("all ${passkeys.len()} ${codes.len()}") }); true }
+    fn add(passkeys: [ui_shell.listed.Passkey], codes: [ui_shell.listed.Code]) -> bool { at.with_mutex({ mut l => l.push("add ${passkeys.len()} ${codes.len()}") }); true }
+    fn codes(_site: Option<str>) -> Vec<ui_shell.listed.Code> { [] }
+    fn remove(_codes: [ui_shell.listed.Code]) -> bool { false }
+    fn clear() -> bool { at.with_mutex({ mut l => l.push("clear") }); true }
+}
+
+fn key() -> ui_shell.listed.Passkey { ui_shell.listed.Passkey { site: "a.example", user: "ada", id: [1], handle: [2] } }
+
+test "each of the four jobs of iOS's AutoFill list is one, and reaches the list; no other is" {
+    assert !ui_shell.jobs.is_list(.Page { pdf: [], side: 1 }) && !ui_shell.jobs.is_list(.AutofillSettings)
+    let at = std.sync.Shared.new_mutex<Vec<str>>([])
+    let ok = true
+    provide { Listed(at) } {
+        let jobs: Vec<ui_shell.jobs.Job> = [ui_shell.jobs.Job.List { passkeys: [key()], logins: [ui_shell.listed.Code { site: "b.example", label: "bo" }] }, .ListAdd { passkey: key() }, .ListPick { site: "b.example", user: "bo" }, .ListClear]
+        for job in move jobs {
+            if !ui_shell.jobs.is_list(job) { ok = false }
+            if !(ui_shell.jobs.listed_with(move job) is .Yes) { ok = false }
+        }
+    }
+    let said = at.with_mutex({ mut l => l.clone() })
+    std.sync.Shared.release_mutex<Vec<str>>(move at)
+    assert ok && said == ["all 1 1", "add 1 0", "clear"]
+}

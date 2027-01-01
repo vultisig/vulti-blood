@@ -419,7 +419,7 @@ void vw_remind(int64_t oldest, const uint8_t *words, uint64_t n, const uint8_t *
 
 // ---- When the vault locks: as WindowsSession.kt of the released app. A hidden top-level window, for a message-only one hears no broadcasts.
 
-enum { SLEEP = 1, OTHER_ACCOUNT = 2, SCREEN_LOCKED = 3 };
+enum { SLEEP = 1, OTHER_ACCOUNT = 2, SCREEN_LOCKED = 3, WOKE = 4 };
 static SRWLOCK g_lock_mu = SRWLOCK_INIT; static int g_events[16]; static int g_count; static HANDLE g_dealt; static int32_t g_lock_bell; static HANDLE g_lock_thread;
 static void heard(int e) {
     // The event and queue change together. Otherwise an empty poll can
@@ -434,6 +434,8 @@ static LRESULT CALLBACK lock_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     int e = 0;
     if (m == WM_WTSSESSION_CHANGE) e = w == WTS_SESSION_LOCK ? SCREEN_LOCKED : w == WTS_CONSOLE_DISCONNECT || w == WTS_REMOTE_DISCONNECT || w == WTS_SESSION_LOGOFF ? OTHER_ACCOUNT : 0;
     if (m == WM_POWERBROADCAST && w == PBT_APMSUSPEND) e = SLEEP;
+    // Sent at each waking, whether a person is there or not.
+    if (m == WM_POWERBROADCAST && w == PBT_APMRESUMEAUTOMATIC) e = WOKE;
     if (m == WM_ENDSESSION && w) e = OTHER_ACCOUNT;
     if (e) {
         heard(e);

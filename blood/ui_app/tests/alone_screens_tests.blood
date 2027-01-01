@@ -39,6 +39,43 @@ fn strange() -> u64 needs { key_shares.Vc } fails { app.call.Fault } {
 }
 fn count(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> u64 { provide { app.device.Memory(files) } { app.device.Disk.names("files").len() } }
 
+/// Where a button lies.
+fn lies(w: app.walk.Walk, name: str) -> ui.Rect { if w.frame(name) is .Some(n) { w.scene.rect_of(ui.Id { bits: n.id }) ?? ui.Rect.zero() } else { ui.Rect.zero() } }
+
+test "a page to back up stays where it is while something is saved: Lock and the backup are not missed by a press then" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.filer.Clerk(b.files), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, _picture) = made()?
+        w.draw()
+        let names = ["Back up automatically…", "Save a backup…", "Lock"]
+        let still: Vec<ui.Rect> = []
+        for n in names { still.push(lies(w, n)) }
+        assert still[2].h > 20.0
+        let (x, y) = (still[2].x + still[2].w / 2.0, still[2].y + still[2].h / 2.0)
+        // A save that nobody asked for begins with the finger down, and ends before it is up.
+        w.scene.input_with(mut w.s, .Down { x, y }, app.draw, app.walk.on)
+        w.s.running.push(app.Running { id: 9999, span: .App, what: "save" })
+        w.s.version += 1
+        w.draw()
+        for i in 0..names.len() { assert lies(w, names[i]) == still[i] }
+        // What is pressed meanwhile is taken, and waits.
+        assert w.press("Save a backup…") == "" && w.s.sharing.busy && w.s.todo.len() == 1
+        w.draw()
+        for i in 0..names.len() { assert lies(w, names[i]) == still[i] }
+        w.s.todo.clear()
+        w.s.sharing.busy = false
+        w.scene.input_with(mut w.s, .Down { x, y }, app.draw, app.walk.on)
+        w.s.running.retain { r => r.id != 9999 }
+        w.draw()
+        w.scene.input_with(mut w.s, .Up { x, y }, app.draw, app.walk.on)
+        assert w.s.todo.len() == 1
+        w.settle()
+        assert !w.s.open.there()
+        w.s.end_app()
+    }
+}
+
 test "the first backup is tried with the picture, sealed and as it lies on the disk; one that does not open is no backup" {
     let b = app.items_tests.bench()?
     defer b.end()

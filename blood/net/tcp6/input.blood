@@ -25,23 +25,32 @@ priv fn dialled(mut c: Conn, l: Limits, s: Segment, now: u64, mut to: Vec<Vec<u8
         return
     }
     c.ack_now = true
-    open(mut c, s, now)
+    open(mut c, l, s, now)
 }
 
 /// What the peer's SYN says. Data in it is left for the peer to send again.
 priv fn offered(mut c: Conn, l: Limits, s: Segment) {
     c.rnxt = s.seq.wrapping_add(1)
+    c.counted = c.rnxt
     // As the SYN has it, unscaled.
-    c.edge = plus(c.rnxt, std.num.min(l.receive, 65535))
+    c.edge = plus(c.rnxt, std.num.min(std.num.min(l.receive, NARROW), 65535))
+    c.edge_at = c.rnxt
+    c.said = c.rnxt
     c.mss = std.num.clamp((s.mss ?? NO_MSS.to_u16()).to_u64(), LEAST_MSS, MSS)
     c.scales = s.scale.is_some()
     c.shift = s.scale ?? 0
     c.own_shift = if c.scales { l.scale } else { 0 }
     c.sacks = s.sack
+    c.stamps = l.stamps && s.stamped
+    if c.stamps {
+        c.recent = s.stamp
+        // The clocks' place in each segment (RFC 6691).
+        c.mss = c.mss - 12
+    }
 }
 
 /// Our SYN is acknowledged.
-priv fn open(mut c: Conn, s: Segment, now: u64) {
+priv fn open(mut c: Conn, l: Limits, s: Segment, now: u64) {
     c.phase = .Synced
     c.stood = true
     c.una = c.max
@@ -50,7 +59,7 @@ priv fn open(mut c: Conn, s: Segment, now: u64) {
     c.timed = .None
     // Also after a SYN that was sent again, as gVisor; RFC 5681 section 3.1 would have one segment then. Here a SYN is mostly sent
     // again because the tunnel under it took longer than a second to come up, not because the network lost it.
-    c.cwnd = FIRST_WINDOW * c.mss
+    c.cwnd = first_of(c, l) * c.mss
     // What sends begins now, not with the SYN (gVisor's newSender).
     c.cubic = cubic(now)
     c.start = start(c.una, now)
@@ -122,13 +131,15 @@ priv fn input(mut c: Conn, l: Limits, seg: Segment, packet: [u8], now: u64, mut 
         return
     }
     if s.flags & ACK == 0 { return }
+    // RFC 7323 section 4.3: of a segment that holds the next byte this side has asked for, or one before it.
+    if c.stamps && s.stamped && !before(s.stamp, c.recent) && !before(c.said, s.seq) { c.recent = s.stamp }
     if c.phase is .Answering {
         // `max` is where it was as long as our SYN has not gone out.
         if s.ack != c.max || c.max == c.una {
             to.push(refusal(l, s))
             return
         }
-        open(mut c, s, now)
+        open(mut c, l, s, now)
     }
     if !acknowledged(mut c, l, s, len, now, mut to) { return }
     c.heard = now
@@ -151,7 +162,7 @@ priv fn acceptable(c: Conn, seq: u32, len: u64) -> bool {
 /// has lost something can send a whole congestion window into a shut one; all its ACKs then stand after that, and without
 /// this the two never hear each other again (gVisor with gVisor does not). Not further than what this side can take.
 priv fn beyond(c: Conn, l: Limits, s: Segment, len: u64, fin: bool) -> bool {
-    c.phase is .Synced && c.edge == c.rnxt && len == 0 && !fin && s.flags & ACK != 0 && !before(s.seq, c.rnxt) && past(s.seq, c.rnxt) <= l.receive
+    c.phase is .Synced && c.edge == c.rnxt && len == 0 && !fin && s.flags & ACK != 0 && !before(s.seq, c.rnxt) && past(s.seq, c.rnxt) <= std.num.max(l.receive, l.widest)
 }
 
 /// The ACK field and the window. False if the segment is to be left.
@@ -294,7 +305,6 @@ priv fn data(mut c: Conn, l: Limits, s: Segment, bytes: [u8], fin: bool, now: u6
         let end = past(f, c.rnxt)
         if at >= end { d = d[..0] } else if at + d.len() > end { d = d[..end - at] }
     }
-    c.longest = std.num.max(c.longest, d.len())
     let end = plus(seq, d.len())
     if ends && c.fin_at is .None {
         // Not if something was seen after it.
@@ -305,10 +315,11 @@ priv fn data(mut c: Conn, l: Limits, s: Segment, bytes: [u8], fin: bool, now: u6
     if at == 0 {
         ring_put(mut c.inn, c.inn.len, d)
         joined(mut c, d.len())
-        c.unacked = c.unacked + d.len()
+        flowed(mut c, l, now)
     } else if d.len() > 0 {
         keep(mut c, seq, d)
     }
+    if c.rest_at == NEVER && c.inn.buf.len() > NARROW { c.rest_at = c.heard + REST }
     if c.fin_at is .Some(f) {
         if f == c.rnxt {
             c.peer_fin = true
@@ -323,14 +334,26 @@ priv fn data(mut c: Conn, l: Limits, s: Segment, bytes: [u8], fin: bool, now: u6
     // Out of order, or a hole filled: at once, one for each (RFC 5681 section 4.2).
     if at > 0 || held || (d.len() == 0 && !c.peer_fin) {
         send_ack(mut c, l, now, mut to)
-    } else if c.unacked * 10 >= 19 * c.longest && c.unacked > 0 && !c.peer_fin {
-        send_ack(mut c, l, now, mut to)
     } else {
-        // With what is read next in one go, and with an answer if there is one by then, but never later: a sender whose window is one segment holds the rest
-        // back until it hears this, and may not stay that long. So does gVisor ("Send an ACK for all processed packets if needed"); it waits for no clock.
+        // One for all that is read in one go, and with an answer if there is one by then, but never later: a sender whose window is one segment holds the rest
+        // back until it hears this, and may not stay that long. So does gVisor ("Send an ACK for all processed packets if needed"); it waits for no clock, nor does it say every second segment.
         c.ack_now = true
         c.work = true
     }
+}
+
+/// Counts what comes in a round trip. A sender that starts doubles that each time, and hears of a wider window only a round trip later: so four times as much
+/// has to be open by then.
+priv fn flowed(mut c: Conn, l: Limits, now: u64) {
+    if opens(c, l) <= c.wide_in { return }
+    c.flow = c.flow + past(c.rnxt, c.counted)
+    c.counted = c.rnxt
+    if now < c.flow_at + std.num.max(c.srtt / 1000, 1) { return }
+    // Over more than two of them it was no steady stream.
+    // And where the program leaves lying what came, more room is no help.
+    if now < c.flow_at + 2 * std.num.max(c.srtt / 1000, 1) + 1 && c.flow * 4 > c.wide_in && c.inn.len * 2 <= c.wide_in { c.wants = c.flow * 4 }
+    c.flow = 0
+    c.flow_at = now
 }
 
 /// `n` more bytes in order, and the pieces they reach.
