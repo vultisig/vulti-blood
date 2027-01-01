@@ -61,6 +61,9 @@ Before them: 4458 (landing-52 34a8e2429, the release's network, three rounds) wa
 
 - **4463 does not hold the member's mend**, by choice: a large file to a member goes by iroh's relay at 50 KB a second in it, 3 MB in about a minute. It comes after the candidate (0a418b2a5), and a release that
   people get must hold it.
+- **Why a change takes 0.79 s to the member in 4463**: a session is begun for each change, some 40 KB, and without the mend it goes by iroh's relay, which lets 50 KB a second through. Shown on one machine (100 ms there
+  and back, `IROHKB=50`: our own iroh relay with that limit): a change / the member's save: 4463 0.74, 0.75 / 0.63, 0.74; 4463 with no limit at the relay 0.14 / 0.23; member-relay
+  f5ecd20a5 with the limit **0.12, 0.12** / 0.32, 0.33. This is the row for the next candidate: `IROHKB=50 LOGINS=10 far.py here UI TOOLS NEW member ti`. A member's 3 MB is no such row here: it took 0.44 in both.
 - The second of the two is found after nearly 4 s in each of these: the dial itself takes 0.45 s, but after it left as a locked one nothing is dialled to it for 4 s. Without the member's mend (4462) it is the same. In
   members-second d86b9c101, another tree, both were found after 1.2 s, one run.
 - The file goes from the owner's device that is 86 ms from the member, in ours and in 26.9. (From the one 12 ms away 26.9 took 0.47 s.)

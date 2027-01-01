@@ -12,6 +12,7 @@ PART    people, released     every step that people take, once, PUBLIC=1: our ap
         apart    one is opened APART (20) seconds after the other, by turns: what it missed, a login, 3 MB, a code, each with its way
         after    a code asked for 1 s after one side was without a network for 30 s
         travel   a login each 2 s, and one side moves (MOVER=a|b; FIRST=the round's number, which says who saves): STEPS below       away    the mover's app ends, its folder goes to a third machine, goes on there, and comes home
+IROHKB=50: our own iroh relay lets a device send so many KB a second and no more, as the public one does (place here alone)
 A line of JSON for each result (NEW_FOLDER/results.jsonl) and one to read. Times go from a press on one machine to the sight on the other, in the desk's clock; how sure that is, is said.
 Test vaults alone. What it starts it ends, and nothing else: its namespaces, tables and folders are called `trav`."""
 import json, os, pathlib, re, shlex, shutil, signal, statistics, subprocess, sys, threading, time
@@ -31,7 +32,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "relays":   # relays FOLDER IP TOOLS: ir
     open("ext", "w").write("subjectAltName=" + ",".join("DNS:" + h for h in HOSTS) + "\nextendedKeyUsage=serverAuth\n")
     q("x509", "-req", "-in", "csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-days", "2", "-extfile", "ext", "-out", "cert.pem")
     # One iroh relay: of four just as far away a device takes another home at each start, and two that both moved while apart do not meet (reports/net/ways.md).
-    open("relay.toml", "w").write(f'enable_relay = true\nhttp_bind_addr = "{ip}:{IROH + 10}"\nenable_metrics = false\nenable_quic_addr_discovery = true\nrelay_urls = ["https://{HOSTS[0]}./"]\n[tls]\nhttps_bind_addr = "{ip}:{IROH}"\nquic_bind_addr = "{ip}:{IROH + 1}"\nhostname = "relay"\ncert_mode = "Manual"\nmanual_cert_path = "{d}/cert.pem"\nmanual_key_path = "{d}/key.pem"\nprod_tls = false\n')
+    open("relay.toml", "w").write(f'enable_relay = true\nhttp_bind_addr = "{ip}:{IROH + 10}"\nenable_metrics = false\nenable_quic_addr_discovery = true\nrelay_urls = ["https://{HOSTS[0]}./"]\n[tls]\nhttps_bind_addr = "{ip}:{IROH}"\nquic_bind_addr = "{ip}:{IROH + 1}"\nhostname = "relay"\ncert_mode = "Manual"\nmanual_cert_path = "{d}/cert.pem"\nmanual_key_path = "{d}/key.pem"\nprod_tls = false\n' + (f'[limits.client.rx]\nbytes_per_second = {int(float(os.environ["IROHKB"]) * 1000)}\n' if os.environ.get("IROHKB") else ""))
     ps.append(subprocess.Popen([str(tools / "iroh-relay"), "--config-path", "relay.toml"], stdout=open("iroh.log", "w"), stderr=subprocess.STDOUT))
     ps.append(subprocess.Popen([str(tools / "tailcat-peer"), "serve", "-file", "real.json"], stdin=subprocess.PIPE, stdout=open("tailcat.log", "w"), stderr=subprocess.STDOUT, env={**os.environ, "VN_RELAY_IP": ip, "VN_RIG": "1", "VN_RELAY_PORT": str(TAIL), "VN_STUN_PORT": str(TAIL - 1)}))
     while not (os.path.exists("real.json") and os.path.getsize("real.json")): time.sleep(.05)
@@ -205,7 +206,7 @@ class Script:
             x = R[i] if len(R) > i else None; g[k] = None if not x or not x[0] else (int(x[3].split("from=")[1].split()[0]) - s.m.off if "from=" in x[3] else x[2])
         return g
 def say(what, v, **more):
-    g = sorted(x for x in v if x is not None); d = dict(place=place, way=way, public=PUBLIC, logins=LOGINS, build=ui.name, third=os.environ.get("THIRD", "d"), noudp=bool(os.environ.get("NOUDP")), disk="memory", asks=True, rmem=int(os.environ.get("RMEM") or 8388608), what=what, n=len(v), came=len(g), median=round(statistics.median(g)) if g else None, worst=round(g[-1]) if g else None, all=[None if x is None else round(x) for x in v], sure=round(a.sure + b.sure, 1), at=time.strftime("%FT%TZ", time.gmtime()), **more)
+    g = sorted(x for x in v if x is not None); d = dict(place=place, way=way, public=PUBLIC, logins=LOGINS, build=ui.name, third=os.environ.get("THIRD", "d"), noudp=bool(os.environ.get("NOUDP")), irohkb=os.environ.get("IROHKB"), disk="memory", asks=True, rmem=int(os.environ.get("RMEM") or 8388608), what=what, n=len(v), came=len(g), median=round(statistics.median(g)) if g else None, worst=round(g[-1]) if g else None, all=[None if x is None else round(x) for x in v], sure=round(a.sure + b.sure, 1), at=time.strftime("%FT%TZ", time.gmtime()), **more)
     with open(new / "results.jsonl", "a") as f: f.write(json.dumps(d) + "\n")
     print(f"{way:3} {what}: {len(g)} of {len(v)}, median {d['median']} ms, worst {d['worst']} ms   {d['all']}", flush=True)
 def both(sa, sb, name, ha=None, hb=None, most=600):
