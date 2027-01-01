@@ -21,8 +21,7 @@ fn wrist_round(mut d: Droid, worked: bool) needs { app.phone.Java, app.device.Di
     // Whether the vault has a co-signer is read without a link too: it is what opens one.
     if visible && worked && d.front.s.system.watch.look_at == 0 { d.front.s.system.watch.look_soon(now) }
     if d.front.s.system.watch.settle(visible, worked, d.front.s.route.other, now, d.front.s.now) {
-        d.front.s.system.cosign.of = 0
-        d.front.s.system.cosign.say = true
+        app.system.cosigners_changed(mut d.front.s)
         d.front.said = true
     }
     if d.front.s.system.watch.calls() { d.front.said = true }

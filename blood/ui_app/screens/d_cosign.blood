@@ -18,6 +18,9 @@ pub struct Cosign {
     was_open: bool = false
 }
 
+/// The watch stopped being one: the pages read it anew, those of a locked vault too, and the linked devices hear of it.
+pub fn cosigners_changed(mut s: app.App) { s.system.cosign.of = 0; s.system.cosign.seen = false; s.system.cosign.say = true }
+
 fn cosigner(s: app.App, id: u8) -> Option<app.cosigners.Row> { for r in s.system.cosign.rows { if r.id == id { return .Some(r.clone()) } }; .None }
 
 pub fn ask_cosigner(mut s: app.App, id: u8) { if s.open.there() && cosigner(s, id).is_some() { s.sheet = .System { sheet: .AskCosigner { id } } } }
