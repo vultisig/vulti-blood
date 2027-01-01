@@ -119,6 +119,7 @@ fn App.pass_codes(mut s: App) needs { app.device.Disk, app.link.Link, key_shares
     for o in move std.mem.replace(mut s.items.asks.out, []) { if o.way == 0 { mine.push(move o) } else if theirs.len() < 64 { theirs.push(move o) } }
     s.items.asks.out = move theirs
     for o in mine { s.items.split.out.push(app.pieces.Out { to: 0, message: o.message.clone() }) }
+    s.mark_asked()
     if s.items.split.out.is_empty() { return }
     for o in move std.mem.replace(mut s.items.split.out, []) {
         let x = move o
