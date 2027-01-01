@@ -77,17 +77,17 @@ capture=$(python3 "$root/release/names.py" --say CAPTURE); made=$out/build/ws; [
 grep -qx "pub const CAPTURE: str = \"$capture\"" "$made/app/core/own_name.blood" && [ "$(/usr/libexec/PlistBuddy -c 'Print :VultiCapture' "$app/Contents/Info.plist")" = "$capture" ] \
     || die "the app was not built as release/capture says ($capture)"
 [ "$capture" = allowed ] || die "the app keeps its window out of screenshots (release/capture): a test build is for looking at together"
-sh "$root/mac/ui-shell/dmg.sh" --local "$app" "$out/Vulti-Blood-$VERSION-$BUILD-local.dmg"
+sh "$root/mac/ui-shell/dmg.sh" --local "$app" "$out/Vulti-Blood-$VERSION-local.dmg"
 # The texts first: macOS's sh (bash 3.2) reads an apostrophe inside ${...:-...} of a here-document as the start of a quotation, and ends the script.
 commit=$(git -C "$root" rev-parse HEAD); sum=$(shasum -a 256 "$app/Contents/MacOS/vulti-blood" | cut -c1-64); missing=$(grep '^MISSING: ' "$out/profiles.txt" | cut -c10- || :)
 [ -n "$profile" ] || profile="NONE: no app group and no keychain group. The vault of an installed app is NOT found; AutoFill is not there"
 cat <<X
 
 commit   $commit
-version  $VERSION ($BUILD)
+version  $VERSION
 app      $app
 program  $sum
-image    $out/Vulti-Blood-$VERSION-$BUILD-local.dmg
+image    $out/Vulti-Blood-$VERSION-local.dmg
 profile  $profile
 with     $with
 screens  capture is $capture (release/capture)

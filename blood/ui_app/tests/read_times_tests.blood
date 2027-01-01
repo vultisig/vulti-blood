@@ -56,3 +56,56 @@ fn both() needs { std.sys.Stdio, std.tasks.Tasks, key_shares.Vc, std.sys.Random 
         }
     }
 }
+
+test "what waits beside the vault for its login is read once in the vault and in its decoy, and no file keeps the time of it" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { try { beside()? } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+fn beside() needs { std.sys.Stdio, std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = app.decoy_slot_tests.files()
+    let (l, all) = (std.sync.Shared.new_mutex<Vec<str>>([]), std.sync.Shared.new_mutex<Vec<str>>([]))
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    defer std.sync.Shared.release_mutex<Vec<str>>(move l)
+    defer std.sync.Shared.release_mutex<Vec<str>>(move all)
+    // Of the files that have one time.
+    let took: fn(std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> str = { x => std.sync.Shared.with_mutex<Vec<str>, str>(x, |mut v: Vec<str>| -> str { v.retain { n => app.places.BESIDE.any({ b => b == n }) }; let t = std.text.join(v, " "); v.clear(); t }) }
+    let (key, _) = provide { app.device.Memory(d), app.device.Software(k) } { app.decoy_slot_tests.made()? }
+    defer app.call.end(key)
+    for name in [app.decoy_slot_tests.NAME, app.decoy_slot_tests.OTHER_NAME] {
+        let o = provide { app.device.Memory(d), app.device.Software(k) } {
+            let v = app.decoy_slot_tests.found(name)?
+            let (u, share) = app.keys.unlock_with(v, key)?
+            app.call.end(share)
+            let (o, _) = app.keys.enter_shown(move v, u, T0 + 20)?
+            move o
+        }
+        defer o.end()
+        provide { app.device.Memory(d), app.device.Software(k) } { o.keep(T0 + 21)? }
+        if !o.stored.decoy {
+            let e = app.core_tests.login("new.example", "eve", "Test-2!by eve", "", T0 + 10)?
+            e.edit_of = .Some("eve")
+            let f = app.shares.entries_frame([e])
+            let save = app.call.bytes(8192, |mut out| mac.opening.vb_mac_vault_seal_entry(o.stored.vault, f.view_of()[4..], mut out))?
+            provide { Noting(d, l) } { assert app.aside.lay([save]).is_some() }
+            let left = took(l)
+            if left != "" { std.sys.Stdio.eprintln("laid there, and a time stays: $left"); assert false }
+        }
+        provide { Noting(d, l) } { let x = app.beside.left_apart(o)?; assert x.is_some() == !o.stored.decoy }
+        let left = took(l)
+        if left != "" { std.sys.Stdio.eprintln("read, and its time stays: $left"); assert false }
+        provide { Every(d, all) } { let _ = app.beside.left_apart(o)? }
+        assert took(all) == app.beside.INBOX_LOG
+    }
+}
+/// Notes each reading.
+layer Every(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, seen: std.sync.Shared<std.sync.Mutex<Vec<str>>>): app.device.Disk {
+    fn read(name: str) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<Vec<str>, ()>(seen, |mut l: Vec<str>| { l.push(name.clone()) }); provide { app.device.Memory(files) } { app.device.Disk.read(name) } }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(files) } { app.device.Disk.checked_read(name) } }
+    fn checked_remove(_name: str) -> Option<bool> { .Some(false) }
+    fn write(_name: str, _bytes: [u8]) -> bool { false }
+    fn remove(_name: str) { }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { .Some(provide { app.device.Memory(files) } { app.device.Disk.names(folder) }) }
+    fn changed(_name: str) -> u64 { 0 }
+    fn one_time(_names: [str]) { }
+}

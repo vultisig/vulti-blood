@@ -81,12 +81,14 @@ test "the app that comes to the front begins the local network anew and dials at
         r.auto(true, true, 1, false, [])
         let first = announced(r, 0)
         let (names, wait) = r.all.with_mutex({ mut s => { s.auto.next_round = ms() + 50_000; (s.auto.names.len(), s.auto.next_round) } })
+        let before = r.slept()
         r.woke()
         let second = announced(r, first)
+        let told = before == 0 && r.slept() == 1
         let (after_, due, looks) = r.all.with_mutex({ mut s => (s.auto.names.len(), s.auto.next_round, s.looking) })
         let good = second != 0 && takes(r, second)
         r.close()
-        assert first != 0 && second != 0 && after_ == names + 1 && due + 40_000 < wait + 60_000 && looks != 0 && good
+        assert first != 0 && second != 0 && after_ == names + 1 && due + 40_000 < wait + 60_000 && looks != 0 && good && told
     }
 }
 
@@ -285,6 +287,77 @@ test "a host of the local network that refuses, or takes the connection and says
     }
 }
 
+test "a code scanned: tailcat has three seconds first, and iroh has it at once where there is no other" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Quick, Town } {
+        let nobody = tcaddr.encode(tcaddr.Address { server: [9; 32], disco: [9; 32], psk: [7; 32], regions: [tcaddr.Region { id: 900, code: "t", nodes: [tcaddr.Node { host: "127.0.0.1", derp_port: 1 }] }], region_id: 0 })
+        for both in [true, false] {
+            match move try Road.open(Options { name: "Test", tailcat: both, iroh: true, local: false }) {
+                .Err(_) => assert false,
+                .Ok(r) => {
+                    for _ in 0..200u64 { if r.all.with_mutex({ mut s => s.far.node != 0 }) { break }; std.sys.Clock.sleep(std.time.nanos(5_000_000)) }
+                    let began = ms()
+                    r.dial("00112233445566aa", tcaddr.join(nobody, "vnMadeUp"))
+                    let took = 0u64
+                    for _ in 0..500u64 { if r.all.with_mutex({ mut s => s.sessions.any({ x => x.race.won == 2 }) }) { took = ms() - began; break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+                    r.close()
+                    assert took > 0 && if both { took >= TAILCAT_FIRST && took < TAILCAT_FIRST + 1000 } else { took < 500 }
+                }
+            }
+        }
+    }
+}
+
+test "a device of this vault, where iroh stays by its relay: tailcat has its start in every dial, none where somebody waits or comes to wait, none where iroh alone reached it the last time, and it is over once tailcat's dial has failed" {
+    let a = Auto { far_from: 500 }
+    assert a.iroh_from(2, 10_000, false) == 10_000 + TAILCAT_START
+    assert a.iroh_from(2, 10_000, true) == 500
+    a.dials = [Dialled { id: 2, address: "", busy: true, state: 1, race: Race { both: true }, later: .Some(11_500) }, Dialled { id: 3, address: "", busy: true, state: 1, race: Race { both: true } }]
+    a.failed_first(3, 10_200)
+    assert a.dials[0].later == .Some(11_500) && a.dials[1].later.is_none()
+    a.failed_first(2, 10_200)
+    assert a.dials[0].later == .Some(10_200)
+    // That alone is no word of tailcat: the device may be off.
+    assert a.iroh_from(2, 20_000, false) == 20_000 + TAILCAT_START
+    a.missed(2)
+    a.missed(2)
+    assert a.iroh_from(2, 20_000, false) == 500 && a.iroh_from(3, 20_000, false) == 20_000 + TAILCAT_START
+    a.reached(2)
+    assert a.iroh_from(2, 20_000, false) == 20_000 + TAILCAT_START
+    a.dials[0].later = .Some(21_500)
+    a.hastens()
+    assert a.dials[0].later == .Some(500) && a.dials[1].later.is_none()
+}
+
+test "tailcat's start by the clock: it is given in full to a dial nobody waits for, after one that iroh alone reached it is not, and who begins to wait ends it" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Quick, Town } {
+        // Nobody listens there, and tailcat does not know it for ten seconds.
+        let nobody = tcaddr.encode(tcaddr.Address { server: [9; 32], disco: [9; 32], psk: [7; 32], regions: [tcaddr.Region { id: 900, code: "t", nodes: [tcaddr.Node { host: "127.0.0.1", derp_port: 1 }] }], region_id: 0 })
+        let both = tcaddr.join(nobody, "vnMadeUp")
+        for how in [0u64, 1, 2] {
+            match move try Road.open(Options { name: "Test", tailcat: true, iroh: true, local: false }) {
+                .Err(_) => assert false,
+                .Ok(r) => {
+                    for _ in 0..200u64 { if r.all.with_mutex({ mut s => s.far.node != 0 }) { break }; std.sys.Clock.sleep(std.time.nanos(5_000_000)) }
+                    if how == 1 { r.all.with_mutex({ mut s => s.auto.unreached = [2u8] }) }
+                    r.auto(false, true, 1, false, [(2u8, both.clone())])
+                    let (began, took) = (ms(), 0u64)
+                    for _ in 0..500u64 {
+                        if r.met().is_some() { took = ms() - began; break }
+                        if how == 2 && ms() > began + 300 { r.auto(false, true, 1, true, [(2u8, both.clone())]) }
+                        std.sys.Clock.sleep(std.time.nanos(10_000_000))
+                    }
+                    // Tailcat does not reach it in its four seconds either: no start for the next dial.
+                    let missed = how != 0
+                    if how == 0 { for _ in 0..600u64 { if r.all.with_mutex({ mut s => s.auto.unreached.contains(2) }) { missed = true; break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) } }
+                    r.close()
+                    assert missed
+                    assert took > 0 && if how == 0 { took >= TAILCAT_START && took < TAILCAT_START + 1000 } else if how == 1 { took < 500 } else { took >= 300 && took < 1000 }
+                }
+            }
+        }
+    }
+}
+
 // A second way that takes a while and gets nowhere.
 layer Lame: road.second.Second needs { std.sys.Clock } {
     fn there() -> bool { true }
@@ -317,13 +390,33 @@ test "just after the network is back a device whose session ends is dialled at o
     a.failed(2, 200)
     assert a.hurried(d) == 240
     // From then on every two seconds, for two minutes and not only four times.
-    for at in [500u64, 12_000, 24_000, 36_000, 48_000, 110_000] { a.failed(2, at); assert a.hurried(d) == at + 2000 && a.soon(2, at) }
+    for at in [500u64, 12_000, 24_000, 36_000, 48_000, 110_000] { a.dialled(2); a.failed(2, at); assert a.hurried(d) == at + 2000 && a.soon(2, at) }
+    a.dialled(2)
     a.failed(2, 119_000)
     assert a.hurried(d) == std.u64.MAX
     // Lost, and no word yet of the network.
     let lost = Auto { early: 120_000, quick: 120_000 }
     lost.failed(2, 100)
     assert lost.hurried(d) == 1100
+}
+
+test "a link over two ways ends with two sessions: its device is dialled when one of them alone would have had it" {
+    let d = Dialled { id: 2, address: "vnMadeUp", busy: false, state: 0, race: Race {} }
+    // The first of the two said that the link is lost, and the other ends in the same turn or the next.
+    let a = Auto { early: 120_000, quick: 120_000 }
+    a.at_once(2, 100)
+    a.failed(2, 100)
+    a.failed(2, 130)
+    assert a.hurried(d) == 100
+    // After that dial it is as ever, and two ends of what came of it are one again.
+    a.dialled(2)
+    a.failed(2, 900)
+    a.failed(2, 901)
+    assert a.hurried(d) == 1900
+    a.dialled(2)
+    a.failed(2, 2500)
+    a.failed(2, 2500)
+    assert a.hurried(d) == 4500
 }
 
 test "a device that could not be reached as this one was opened is dialled again after 1, 2, 4 and 8 s, for two that open at once miss one another; then by the minute alone" {
@@ -681,5 +774,34 @@ test "a session that stood and broke with no goodbye: its device is dialled at o
         assert breaks(1, 3, 60_000) == (999, 5)
         assert breaks(0, 0, 60_000) == (999, 5)
         assert breaks(0, 3, 5000) == (999, 5)
+    }
+}
+
+/// When that device is dialled next, if nothing is under way with it.
+fn next_dial(s: State, id: u8) -> u64 { for d in s.auto.dials { if d.id == id { return s.auto.hurried(Dialled { id, address: "vnMadeUp", busy: false, state: 0, race: Race {} }) } }; 0 }
+
+test "a device that becomes known in the middle of a round is dialled at once, and again after 1, 2, 4 and 8 s; so is a known one that says it is elsewhere, and nobody else" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Lame, nearby.Nobody } {
+        match move try Road.open(Options { name: "Test", local: false, tailcat: false, iroh: true }) {
+            .Err(_) => assert false,
+            .Ok(r) => {
+                r.auto(false, true, 1, false, [(2u8, "vnMadeUp")])
+                begun_long_ago(r)
+                r.auto(false, true, 1, false, [(2u8, "vnMadeUp")])
+                let old = r.all.with_mutex({ mut s => next_dial(s, 2) })
+                r.auto(false, true, 1, false, [(2u8, "vnMadeUp"), (101u8, "vnTheOwners")])
+                let (other, new, soon) = r.all.with_mutex({ mut s => { let now = ms(); s.auto.begin_fresh(now); let n = next_dial(s, 101); s.auto.failed(101, now); (next_dial(s, 2), n <= now, next_dial(s, 101) == now + 1000) } })
+                // It had a session meanwhile and comes back: that is its end's to say.
+                r.auto(false, true, 1, false, [(2u8, "vnMadeUp")])
+                r.auto(false, true, 1, false, [(2u8, "vnMadeUp"), (101u8, "vnTheOwners")])
+                let back = r.all.with_mutex({ mut s => s.auto.fresh.is_empty() })
+                r.auto(false, true, 1, false, [(2u8, "vnMovedAway"), (101u8, "vnTheOwners")])
+                let moved = r.all.with_mutex({ mut s => { let now = ms(); s.auto.begin_fresh(now); next_dial(s, 2) <= now } })
+                r.close()
+                assert old == std.u64.MAX && other == std.u64.MAX
+                assert new && soon
+                assert back && moved
+            }
+        }
     }
 }

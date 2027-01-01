@@ -1,0 +1,85 @@
+/// The app is left with a save under way (core/leaving.blood, `closes`): a phone is asked for its time until the disk has it and the vault is locked.
+namespace app.left_saving_tests
+
+const T0: u64 = 1766700000
+
+/// Every job is done but a save: that one waits, as on a disk that takes its time.
+layer Slow(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, held: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>): app.Worker needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    fn start(id: u64, move job: app.Job) {
+        if job is .Save { .. } { std.sync.Shared.with_mutex<Vec<(u64, app.Job)>, ()>(held, |mut w: Vec<(u64, app.Job)>| w.push((id, move job))) }
+        else { provide { app.Inline(waiting) } { app.Worker.start(id, move job) } }
+    }
+    fn take() -> Option<(u64, app.Answer)> { provide { app.Inline(waiting) } { app.Worker.take() } }
+}
+
+/// A worker that has begun a job and of whose answer nobody has heard.
+layer Unheard(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>): app.Worker {
+    fn start(id: u64, move job: app.Job) { std.sync.Shared.with_mutex<Vec<(u64, app.Job)>, ()>(waiting, |mut w: Vec<(u64, app.Job)>| w.push((id, move job))) }
+    fn take() -> Option<(u64, app.Answer)> { .None }
+}
+
+test "Save, and the app is left at once: a phone is asked for its time until the login is on the disk and the vault is locked, wherever the save was" {
+    for at in 0..2u64 {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let (w, code) = provide { app.Inline(b.waiting) } { app.saves_tests.vault()? }
+            w.send(.Add)
+            assert w.type_into("Site", "fir.example") == "" && w.type_into("Password", "Test-1!fir") == ""
+            w.send(.Save)
+            // 0: the press and the Lock in one turn. 1: the save is out.
+            if at == 1 { provide { Unheard(b.waiting) } { app.work(mut w.s) } }
+            assert w.s.saving() == (at > 0)
+            app.auto.left(mut w.s)
+            w.send(.Lock)
+            let n: u64 = 0
+            while w.s.open.there() && n < 9 {
+                n += 1
+                assert app.auto.closes(w.s)
+                provide { app.Inline(b.waiting) } { app.work(mut w.s) }
+            }
+            assert n <= 3 && w.s.screen == .Locked && !w.s.saving() && !app.auto.closes(w.s) && w.s.error.is_empty()
+            let o = app.saves_tests.again("blood test one", code)?
+            assert o.contents.entries.any({ e => e.host == "fir.example" })
+            o.end()
+            provide { app.Inline(b.waiting) } { w.settle(); w.s.end_app() }
+        }
+    }
+}
+
+test "Save, and the app is left, and the disk takes its time: the vault locks over it, and a phone is asked for its time until the disk has the login, but not for ever" {
+    for ends in [true, false] {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+            let (w, code) = provide { app.Inline(b.waiting), app.device.Fixed(T0 + 100) } { app.saves_tests.vault()? }
+            let out = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+            defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move out)
+            provide { app.device.Fixed(T0 + 100) } {
+                w.send(.Add)
+                assert w.type_into("Site", "fir.example") == "" && w.type_into("Password", "Test-1!fir") == ""
+                w.send(.Save)
+                provide { Slow(b.waiting, out) } { app.work(mut w.s); app.work(mut w.s) }
+            }
+            assert w.s.saving() && !app.auto.closes(w.s)
+            app.auto.left(mut w.s)
+            w.send(.Lock)
+            let asked: u64 = 0
+            for at in 101..140u64 {
+                provide { app.device.Fixed(T0 + at) } {
+                    if ends && at == 110 { provide { app.Inline(out) } { app.work(mut w.s); app.work(mut w.s) }; assert !app.auto.closes(w.s) }
+                    provide { Slow(b.waiting, out) } { app.work(mut w.s) }
+                }
+                if app.auto.closes(w.s) { asked += 1; if at > 105 { assert w.s.screen == .Locked } }
+            }
+            assert if ends { asked == 9 } else { asked > 15 && asked <= app.auto.LEAVE_MOST + 5 }
+            if ends {
+                let o = provide { app.device.Fixed(T0 + 150) } { app.saves_tests.again("blood test one", code)? }
+                assert o.contents.entries.any({ e => e.host == "fir.example" })
+                o.end()
+            }
+            provide { app.Inline(out), app.device.Fixed(T0 + 150) } { w.settle() }
+            provide { app.Inline(b.waiting), app.device.Fixed(T0 + 150) } { w.settle(); w.s.end_app() }
+        }
+    }
+}

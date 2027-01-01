@@ -33,6 +33,8 @@ pub service Link {
     /// The computer slept and runs again (`Road.woke`), and the app came to the front (`Road.front`).
     fn woke() {}
     fn front() {}
+    /// How often this device slept and woke, as the way to the others knows it (`Road.slept`).
+    fn slept() -> u64 { 0 }
     /// The addresses of this vault's devices, all of them, each round: strangers do not keep them out (iroh).
     fn known(_addresses: [str], _ours: u64) {}
     /// A connection of automatic sync that is there, once: the name to call it by (as a `sid`), whether this side is
@@ -69,6 +71,8 @@ pub service Link {
     /// A clock of its own, ms, and when this side has something to do that no word from the others tells it: a round has to come then. `u64.MAX`: never.
     fn now() -> u64 { 0 }
     fn ring_at(_at: u64) {}
+    /// The sessions whose other end has proved that it is one of this vault's own devices, all each round: these may go directly.
+    fn kin(_all: [str]) {}
     /// The devices that have a session and need a way more beside it, all each round: device, address, and whether by tailcat and by iroh. What connects comes by `met`.
     fn more(_all: [(u8, str, bool, bool)]) {}
     /// The sessions still in use, after each round; true: its `hello` is waited for. Any other is hung up,
@@ -117,6 +121,7 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
     fn came(sid: str) -> Option<u64> { way.came(sid) }
     fn ours(sid: str) { way.ours(sid) }
     fn ring_at(at: u64) { way.ring_at(at) }
+    fn kin(all: [str]) { way.kin(all) }
     fn more(all: [(u8, str, bool, bool)]) { way.more(all) }
     fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { way.send(sid, host, n, frame) }
     fn room(sid: str, host: bool) -> bool { way.room(sid, host) }
@@ -130,6 +135,7 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) { way.auto(host, guest, round, hurry, dial) }
     fn near() { way.near() }
     fn woke() { way.woke() }
+    fn slept() -> u64 { way.slept() }
     fn front() { way.front() }
     fn known(addresses: [str], ours: u64) { way.known(addresses, ours) }
     fn met() -> Option<(str, bool, u8)> { way.met() }
@@ -171,6 +177,7 @@ pub layer Either(way: Option<road.Road>, held: app.net_identity.Held, store: ui_
     fn came(sid: str) -> Option<u64> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.came(sid) } } else { .None } }
     fn now() -> u64 { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.now() } } else { 0 } }
     fn ring_at(at: u64) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.ring_at(at) } } else {  } }
+    fn kin(all: [str]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.kin(all) } } else {  } }
     fn more(all: [(u8, str, bool, bool)]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.more(all) } } else {  } }
     fn name() -> str { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.name() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.name() } } }
     fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.send(sid, host, n, frame) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.send(sid, host, n, frame) } } }
@@ -186,6 +193,7 @@ pub layer Either(way: Option<road.Road>, held: app.net_identity.Held, store: ui_
     // two on one machine would never use the relay (blood/ui_app/main.blood, VULTI_NET).
     fn near() { if !root.is_empty() { return }; if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.near() } } }
     fn woke() { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.woke() } } }
+    fn slept() -> u64 { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.slept() } } else { 0 } }
     fn front() { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.front() } } }
     fn known(addresses: [str], ours: u64) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.known(addresses, ours) } } }
     fn met() -> Option<(str, bool, u8)> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.met() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.met() } } }
@@ -232,6 +240,11 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
     fn acked(sid: str) -> Option<u64> { counted(files, "acked.$sid") }
     fn came(sid: str) -> Option<u64> { counted(files, "came.$sid") }
     fn now() -> u64 { std.num.parse_u64(std.text.from_utf8_lossy(std.sync.Shared.with_mutex<app.device.Files, Vec<u8>>(files, |mut f: app.device.Files| -> Vec<u8> { f.get("clock") ?? [] }))) ?? 0 }
+    fn kin(all: [str]) {
+        let t = ""
+        for x in all { t.push("$x ") }
+        std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("kin.$called", std.bytes.of_str(t)))
+    }
     fn more(all: [(u8, str, bool, bool)]) {
         let t = ""
         for m in all { t.push("${m.0}${if m.2 { " tailcat" } else { "" }}${if m.3 { " iroh" } else { "" }};") }
@@ -248,6 +261,7 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
     // A test reads "near.<name>".
     fn near() { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("near.$called", [])) }
     fn woke() { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("woke.$called", [])) }
+    fn slept() -> u64 { std.sync.Shared.with_mutex<app.device.Files, u64>(files, |mut f: app.device.Files| -> u64 { (f.get("slept.$called") ?? []).len() }) }
     fn front() { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("front.$called", [])) }
     fn dial(sid: str, address: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("dial.$sid", std.bytes.of_str(address))) }
     fn over(sid: str) -> bool { std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { f.get("over.$sid").is_some() }) }

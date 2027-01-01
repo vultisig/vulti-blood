@@ -1,5 +1,5 @@
 """ways.py VULTI_UI TOOLS NEW_FOLDER DEVICES LOGINS [WALKS]: two or three whole apps with one vault, both libraries on, each steered by lot while the ways between them are cut, brought back and changed by lot.
-VULTI_UI: the app with driver.patch, both libraries on. TOOLS: a folder with wire5 (cc -O2 wire5.c), tailcat-peer (../../net/tailcat-peer) and iroh-relay (../../net/iroh/README.md). Needs root; nothing leaves the machine. Test vaults alone. SEED=1 STEPS=60 VAULTS=FOLDER NET=ti BIG=16000 (KB, the largest file) CALM=1: no cuts. REMOVE=1, three devices: then a fourth takes
+VULTI_UI: the app with driver.patch, both libraries on. TOOLS: a folder with wire6 (cc -O2 wire6.c), tailcat-peer (../../net/tailcat-peer) and iroh-relay (../../net/iroh/README.md). Needs root; nothing leaves the machine. Test vaults alone. SEED=1 STEPS=60 VAULTS=FOLDER NET=ti BIG=16000 (KB, the largest file) CALM=1: no cuts. REMOVE=1, three devices: then a fourth takes
 the third one's place while ways are cut, and nothing made after that may come to the third, not even sealed; PLANT=1 puts it there, and has to be found. LATEST=8: seconds that a change may take once a relay is whole again.
 At the end all ways are back, all devices open, and each is held against a model of what was saved: every login once with its last password and those before in its history, every file byte for byte, what was deleted gone."""
 import collections, hashlib, json, mmap, os, pathlib, random, re, shutil, signal, subprocess, sys, threading, time
@@ -7,6 +7,7 @@ if os.environ.get("INSIDE") != "1":
     os.environ["INSIDE"] = "1"; os.execvp("unshare", ["unshare", "-m", "--propagation", "private", sys.executable, "-I", *sys.argv])
 ui, tools, new, M, logins = os.path.abspath(sys.argv[1]), pathlib.Path(sys.argv[2]).absolute(), pathlib.Path(sys.argv[3]).absolute(), int(sys.argv[4]), int(sys.argv[5]); W = int(sys.argv[6]) if len(sys.argv) > 6 else 1
 D = "abc"[:M]; V = "blood test ways"; SEED = int(os.environ.get("SEED", "1")); STEPS = int(os.environ.get("STEPS", "60")); BIG = int(os.environ.get("BIG", "16000")); NET = os.environ.get("NET", "ti"); CALM = os.environ.get("CALM") == "1"
+SEAT = {"a": 0, "b": 1, "c": 2, "d": 1}; SEATS = 3; WHO = {i: w for i, w in enumerate(D)}   # each device's place on the wire, how many there are, and whose ways are cut by lot
 HOSTS = [f"{n}.relay.n0.iroh.link" for n in ("use1-1", "usw1-1", "euc1-1", "aps1-1")]; kids = []; faults = []; new.mkdir(parents=True); t00 = time.time(); now = lambda: int(time.time() * 1000)
 def sh(*a, **k): return subprocess.run(a, check=True, capture_output=True, text=True, **k).stdout
 def inside(p, c): return ["nsenter", "-t", str(p.pid), "-n", *c]
@@ -25,14 +26,14 @@ def fault(t):
     with lock: faults.append(t); say("FAULT", t); print("FAULT", t, flush=True)
 def net():
     global cut
-    ns = [start(["unshare", "-n", "sleep", "1000000"]) for _ in range(4)]; time.sleep(.3); f = open(new / "cut", "wb"); f.write(bytes(64)); f.close()
+    ns = [start(["unshare", "-n", "sleep", "1000000"]) for _ in range(SEATS + 1)]; time.sleep(.3); f = open(new / "cut", "wb"); f.write(bytes(64)); f.close()
     cut = mmap.mmap(os.open(new / "cut", os.O_RDWR), 64)
-    w = start([str(tools / "wire5"), "50000", "25000", *(f"/proc/{p.pid}/ns/net" for p in ns), str(new / "cut")], stdout=open(new / "wire.log", "w"))
+    w = start([str(tools / "wire6"), "50000", "25000", *(f"/proc/{p.pid}/ns/net" for p in ns), str(new / "cut")], stdout=open(new / "wire.log", "w"))
     while "up" not in (new / "wire.log").read_text(): time.sleep(.05); assert w.poll() is None, "the wire"
     for p in ns: sh(*inside(p, ["ip", "link", "set", "lo", "up"])); sh(*inside(p, ["sh", "-c", "echo 1 > /proc/sys/net/ipv4/conf/all/promote_secondaries; echo 1 > /proc/sys/net/ipv4/conf/wire0/promote_secondaries"]))
-    for i in range(4): sh(*inside(ns[3], ["ip", "addr", "add", f"198.51.100.{131 + i}/32", "dev", "wire0"]))
+    for i in range(4): sh(*inside(ns[SEATS], ["ip", "addr", "add", f"198.51.100.{131 + i}/32", "dev", "wire0"]))
     k = new / "net"; k.mkdir()
-    peer = start(inside(ns[3], [str(tools / "tailcat-peer"), "serve", "-file", str(k / "real.json")]), stdin=subprocess.PIPE, stdout=open(k / "peer.log", "w"), stderr=subprocess.STDOUT, env={**os.environ, "VN_RELAY_IP": "198.51.100.130", "VN_RELAY_PORT": "9443"})
+    peer = start(inside(ns[SEATS], [str(tools / "tailcat-peer"), "serve", "-file", str(k / "real.json")]), stdin=subprocess.PIPE, stdout=open(k / "peer.log", "w"), stderr=subprocess.STDOUT, env={**os.environ, "VN_RELAY_IP": "198.51.100.130", "VN_RELAY_PORT": "9443"})
     for _ in range(100):
         if (k / "real.json").exists() and (k / "real.json").stat().st_size: break
         time.sleep(.1); assert peer.poll() is None, (k / "peer.log").read_text()
@@ -45,7 +46,7 @@ def net():
     (k / "roots").write_text(pathlib.Path("/etc/ssl/certs/ca-certificates.crt").read_text() + (k / "ca.pem").read_text())
     for a, b in (("hosts", "/etc/hosts"), ("roots", "/etc/ssl/certs/ca-certificates.crt")): sh("mount", "--bind", str(k / a), b)
     (k / "relay0.toml").write_text(f'enable_relay = true\nhttp_bind_addr = "198.51.100.131:80"\nenable_metrics = false\nenable_quic_addr_discovery = false\nrelay_urls = ["https://{HOSTS[0]}./"]\n[tls]\nhttps_bind_addr = "198.51.100.131:443"\nhostname = "{HOSTS[0]}"\ncert_mode = "Manual"\nmanual_cert_path = "{k}/cert.pem"\nmanual_key_path = "{k}/key.pem"\n')
-    start(inside(ns[3], [str(tools / "iroh-relay"), "--config-path", str(k / "relay0.toml")]), stdout=open(k / "relay0.log", "w"), stderr=subprocess.STDOUT); time.sleep(.6)
+    start(inside(ns[SEATS], [str(tools / "iroh-relay"), "--config-path", str(k / "relay0.toml")]), stdout=open(k / "relay0.log", "w"), stderr=subprocess.STDOUT); time.sleep(.6)
     assert all(p.poll() is None for p in kids), "a relay did not start: " + (k / "relay0.log").read_text()[-500:]
     env = {x: y for x, y in os.environ.items() if x.lower() not in ("ssl_cert_file", "ssl_cert_dir", "https_proxy", "http_proxy", "all_proxy", "no_proxy")}
     return ns, {**env, "VULTI_AREA": str(k / "area.json"), "VULTI_ROOTS": str(k / "root.pem"), "VULTI_THREADS": "1", "VULTI_STAMPS": "1", "VULTI_WINDOW": "1"}
@@ -56,7 +57,7 @@ class Dev:
         with s.busy: s.up_()
     def up_(s):
         s.life += 1; s.n = 0; s.base = new / f"{s.tag}-{s.w}{s.life}"; (s.base.with_suffix(".cmd")).write_text(""); s.base.with_suffix(".txt").write_text(f"follow\t{s.base}.cmd\n"); x = new / "x" / s.tag; x.mkdir(parents=True, exist_ok=True); (new / "link").mkdir(exist_ok=True)
-        s.p = start(inside(ns["abcb".index(s.w) if s.w != "d" else 1], [ui, "walk", str(s.home), f"{s.base}.txt"]), stdout=open(f"{s.base}.log", "wb"), stderr=subprocess.STDOUT, env={**env, "VULTI_NET": NET, "VULTI_NAME": f"Mac {s.w.upper()}", "VULTI_XFER": str(x), "VULTI_LINK": str(new / "link")}); s.open = False; say(s.w, "started")
+        s.p = start(inside(ns[SEAT[s.w]], [ui, "walk", str(s.home), f"{s.base}.txt"]), stdout=open(f"{s.base}.log", "wb"), stderr=subprocess.STDOUT, env={**env, "VULTI_NET": NET, "VULTI_NAME": f"Mac {s.w.upper()}", "VULTI_XFER": str(x), "VULTI_LINK": str(new / "link")}); s.open = False; say(s.w, "started")
     def do(s, line, patience=60):
         with s.busy:
             if s.p is None or s.p.poll() is not None: raise Gone(f"{s.w} is not running (exit {s.p and s.p.poll()})")
@@ -110,7 +111,7 @@ def vault():
     (keep / "done").write_text(""); print("the vault is made", flush=True); return keep
 ALL = collections.defaultdict(list)
 M2FA = "ada@mail.example · 2FA"; CODE = {"code": {"type": "add-code", "host": "www.amber.example", "username": "ada@mail.example", "text": "otpauth://totp/amber.example:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=amber.example"}, "query": {"type": "query", "host": "www.amber.example"}, "used": {"type": "used", "host": "www.amber.example", "username": "ada@mail.example"}}
-ip = {w: 2 + 32 * i for i, w in enumerate(D)}; serial = 0
+ip = {w: 2 + 32 * i for w, i in SEAT.items()}; serial = 0
 class Login:
     def __init__(s, host, word): s.host, s.word, s.past, s.gone, s.busy = host, word, [], False, False
 class Walk:
@@ -120,7 +121,7 @@ class Walk:
         s.who = D; s.d = {w: Dev(w, s.home / w, s.tag) for w in D}; x = new / "x" / s.tag; x.mkdir(parents=True, exist_ok=True); s.x = x
         if M == 2: shutil.copy(s.home / "a" / "kit" / "picture.png", x)
         for n, j in CODE.items(): (x / f"{n}.json").write_text(json.dumps(j))
-        s.base = None; s.opening = threading.RLock(); s.asking = threading.Lock(); s.late = []; s.net = []
+        s.base = None; s.waiting = []; s.opening = threading.RLock(); s.asking = threading.Lock(); s.late = []; s.net = []
     # ---- one and another device
     def unlock(s, w):
         y = s.d[w]
@@ -156,7 +157,7 @@ class Walk:
                         try:
                             s.home_(h); h.must("wait\tlocked\t9", "press\tUnlock", "wait\tnamefalse\t5", f"type\tVault name\t{V}", "press\tUnlock", "wait\thosting\t20", "rest\t1.2", f"savekey\t/x/{pic}"); y.must(f"drop\t/x/{pic}"); both(lambda: y.must("wait\tunlocked\t45"), lambda: h.must("wait\tunlocked\t45")); h.state()
                         finally: h.hold.release()
-                y.state(); s.did["unlock"] += 1; say(w, "unlocked"); return True
+                y.state(); y.fails = 0; s.did["unlock"] += 1; say(w, "unlocked"); return True
             except No as e:
                 say(w, "did not unlock:", e); s.did["unlock failed"] += 1
                 for z in s.d.values():
@@ -165,7 +166,8 @@ class Walk:
                             try: s.home_(z); z.state()
                             except (Gone, Stuck): pass
                             z is y or z.hold.release()
-                if not s.calm_for(25): return False
+                y.fails = getattr(y, "fails", 0) + 1
+                if not s.calm_for(25) or y.fails < 3: return False
                 fault(f"{s.tag}: {w} does not unlock though every way was whole for 25 s: {e}"); return False
     def home_(s, y):
         """Back to the locked home, as a person would, by the button that is there."""
@@ -202,13 +204,16 @@ class Walk:
                 l = r.choice(c[-12:]); l.busy = True
             try:
                 if not y.do(f"seen\t{l.host}\t{l.word}\t{r.choice([0, 0, 2, 8])}")[0]: s.did["not there yet"] += 1; return
+                if not s.ready(y, l, what): s.did["not ready"] += 1; return
                 if what == "edit":
-                    s.n += 1; word = f"Test-{s.n}!{w}e"; y.must(f"open\t{l.host}", "press\tEdit", f"type\t#2\t{word}", "press\tSave\t20"); l.past.append(l.word); l.word = word; s.shown(y, l)
+                    s.n += 1; word = f"Test-{s.n}!{w}e"; s.will(l, word); y.must(f"open\t{l.host}", "press\tEdit", f"type\t#2\t{word}", "press\tSave\t20"); l.past.append(l.word); l.word = word; s.shown(y, l)
                 else:
                     y.must(f"open\t{l.host}", "press\tDelete", "press\tDelete\t5"); l.gone = True; y.must(f"gone\t{l.host}\t30")
             finally: l.busy = False
         elif what == "file":
-            s.n += 1; kb = int(min(BIG, 20 * 2 ** (r.random() ** 1.6 * 9.7))); f = s.x / f"f{s.n}{w}.bin"; f.write_bytes(os.urandom(min(kb * 1000, 16777216))); y.must(f"give\t{f}", "press\tSave\t20"); s.files.append([f, False, False]); y.must(f"isfile\t{f.name}\t60"); say(w, "file", f.name, kb, "KB")
+            s.n += 1; kb = int(min(BIG, 20 * 2 ** (r.random() ** 1.6 * 9.7))); f = s.x / f"f{s.n}{w}.bin"; f.write_bytes(os.urandom(min(kb * 1000, 16777216))); y.must(f"give\t{f}", "shown\tAdd file\t20", "press\tSave\t20"); s.files.append([f, False, False])
+            if not y.do(f"isfile\t{f.name}\t60", 90)[0]: fault(f"{s.tag}: {w}: {f.name}: Save was pressed and after 60 s it is not there: {y.state()} {y.do('tree')[1][:700]}"); y.must("press\tSave\t3", f"isfile\t{f.name}\t60")
+            say(w, "file", f.name, kb, "KB")
         elif what == "unfile":
             with lock:
                 c = [f for f in s.files if not f[1] and not f[2]]
@@ -226,7 +231,12 @@ class Walk:
             if y.p.returncode not in (0, 6): fault(f"{s.tag}: {w} ended with {y.p.returncode} at a quit")
         elif what == "kill": y.kill()
         s.did[what] += 1
-    def shown(s, y, l): 
+    # What a walk with another person in it adds (members.py).
+    def ready(s, y, l, what): return True
+    def will(s, l, word): pass
+    def begin(s): pass
+    def lives(s): return D
+    def shown(s, y, l):
         good, said = y.do(f"seen\t{l.host}\t{l.word}\t30")
         if not good:
             st = y.state()
@@ -265,7 +275,7 @@ class Walk:
             for x in [x for x in live if x[0] < t]: live.remove(x); [put(i, k, 0) for i, k in x[1]]; say("  net: back:", x[2])
             s.last = s.last if s.calm == (not live) else t; s.calm = not live
             if len(live) < 3 and r.random() < .10:
-                i = r.randrange(M); w = D[i]; all_ = r.random() < .35; who = range(M) if all_ else [i]; name = "all" if all_ else w
+                i = r.choice(list(WHO)); w = WHO[i]; all_ = r.random() < .35; who = list(WHO) if all_ else [i]; name = "all" if all_ else w
                 kind = r.choices(["tailcat's relay", "iroh's relay", "both relays", "udp", "offline", "loss", "slow", "address", "pair"], [5, 5, 4, 5, 3, 3, 2, 4, 2])[0]; long = r.choice([.3, 1, 3, 8, 20, 45]) * (.5 + r.random())
                 if kind == "address":
                     serial += 1; old = ip[w]; ip[w] = 32 * i + 3 + serial % 27; p = ns[i]; a = ["ip", "addr"]
@@ -276,13 +286,13 @@ class Walk:
                         for z in [["ip", "link", "set", "wire0", "up"]]: sh(*inside(p, z))
                     except subprocess.CalledProcessError as e: fault(f"the rig: {e.stderr}")
                     s.net.append((now(), i, "address", 1)); s.last = time.time(); say(f"  net: {w} has another address, .{ip[w]}"); s.did["net address"] += 1; continue
-                keys = {"tailcat's relay": [1], "iroh's relay": [2], "both relays": [1, 2], "udp": [3], "offline": [0], "loss": [7], "slow": [8], "pair": [4 + (i + 1) % M]}[kind]
+                keys = {"tailcat's relay": [1], "iroh's relay": [2], "both relays": [1, 2], "udp": [3], "offline": [0], "loss": [7], "slow": [8], "pair": [(4, 5, 6, 9)[r.choice([j for j in WHO if j != i])]]}[kind]
                 if any((j, k) in x[1] for x in live for j in who for k in keys): continue
                 for j in who:
                     for k in keys: put(j, k, {7: 12, 8: 15}.get(k, 1))
                 live.append((time.time() + long, [(j, k) for j in who for k in keys], f"{kind} of {name}")); s.calm = False; s.last = time.time(); s.did["net " + kind] += 1; say(f"  net: {kind} of {name} for {long:.1f} s")
             time.sleep(.5)
-        for i in range(M):
+        for i in WHO:
             for k in range(16): put(i, k, 0)
         s.calm = True; s.last = time.time()
     # ---- the whole
@@ -294,7 +304,7 @@ class Walk:
         y = s.d["a"]; y.must("nav\tadd", "type\t#0\twww.amber.example", "type\t#1\tada@mail.example", "type\t#2\tTest-1!amber", "press\tSave\t9", "seen\tamber.example\tTest-1!amber\t20"); y.do("browser\t/x/code.json"); s.code_ready = True
         for z in s.d.values(): z.do("seen\tamber.example\tTest-1!amber\t20")
         y.do("rest\t1"); s.dump(y, "base"); s.base = s.read("a", "base")
-        c = None if CALM else threading.Thread(target=s.chaos); c and c.start()
+        s.begin(); c = None if CALM else threading.Thread(target=s.chaos); c and c.start()
         def life(w):
             for _ in range(STEPS):
                 try:
@@ -306,7 +316,7 @@ class Walk:
                     fault(f"{s.tag}: {e}"); s.d[w].kill()
                 except Exception as e: fault(f"{s.tag}: the script, {w}: {e!r}")
                 time.sleep(s.r.random() * .8)
-        ts = [threading.Thread(target=life, args=(w,)) for w in D]; [t.start() for t in ts]; [t.join() for t in ts]; s.stop = True; c and c.join()
+        ts = [threading.Thread(target=life, args=(w,)) for w in s.lives()]; [t.start() for t in ts]; [t.join() for t in ts]; s.stop = True; c and c.join()
         for i in range(64): cut[i] = 0
         say("all ways are whole; the end"); t1 = time.time(); s.last = t1; s.end(); print(f"{s.tag}: {len(s.logins)} logins, {len(s.files)} files, {time.time() - t0:.0f} s, the same after {s.took:.1f} s; {dict(sorted(s.did.items()))}; " + "; ".join(f"{k} {'whole' if c else 'cut'} " + " ".join(f"{x[1]:.1f}" for x in s.late if x[0] == k and x[2] == c) for k in ("ask", "code") for c in (True, False)), flush=True)
         s.goners = {l.host for l in s.logins if l.gone} | {f[0].name for f in s.files if f[1]}; s.mine = {l.host for l in s.logins} | {f[0].name for f in s.files}; json.dump(s.net, open(new / f"{s.tag}-net.json", "w")); s.times()
@@ -459,7 +469,7 @@ class Walk:
                     if g: out.append(f"{w}: {n} was deleted and is there")
                 elif len(g) != 1: out.append(f"{w}: {n} is there {len(g)} times")
                 elif g[0][3] != f.__getitem__(0).sha: out.append(f"{w}: {n} of {f[0].stat().st_size} bytes: {'not here yet' if g[0][3] == '-' else 'OTHER BYTES'}")
-            if v[w]["P"]: out.append(f"{w}: waits for the person: {v[w]['P'][:2]}")
+            if sorted(x[1:] for x in v[w]["P"]) != sorted(s.waiting): out.append(f"{w}: waits for the person: {[x[1:] for x in v[w]['P']][:4]}, and should: {s.waiting[:4]}")
             if v[w]["L"]: out.append(f"{w}: {v[w]['L']} files that nothing names")
         return out
     def end(s):
@@ -490,10 +500,13 @@ class Walk:
 class File(type(pathlib.Path())):
     @property
     def sha(s): return hashlib.sha256(s.read_bytes()).hexdigest()
-try:
-    ns, env = net(); keep = vault()
-    for k in range(W): Walk(k, keep).run()
-finally: stop()
-for k, x in ALL.items():
-    d = sorted(y[0] for y in x); q = lambda p: d[min(len(d) - 1, int(len(d) * p))]; print(f"shown on the others, {k}: {len(d)}, s: median {q(.5):.2f}, 9 of 10 {q(.9):.2f}, 99 of 100 {q(.99):.2f}, worst {d[-1]:.2f}; not come {sum(not y[1] for y in x)}")
-print("wire:", (new / "wire.log").read_text().splitlines()[-1]); print(f"{len(faults)} faults"); sys.exit(bool(faults))
+def main(walk):
+    global ns, env, keep
+    try:
+        ns, env = net(); keep = vault()
+        for k in range(W): walk(k, keep).run()
+    finally: stop()
+    for k, x in ALL.items():
+        d = sorted(y[0] for y in x); q = lambda p: d[min(len(d) - 1, int(len(d) * p))]; print(f"shown on the others, {k}: {len(d)}, s: median {q(.5):.2f}, 9 of 10 {q(.9):.2f}, 99 of 100 {q(.99):.2f}, worst {d[-1]:.2f}; not come {sum(not y[1] for y in x)}")
+    print("wire:", (new / "wire.log").read_text().splitlines()[-1]); print(f"{len(faults)} faults"); sys.exit(bool(faults))
+if __name__ == "__main__": main(Walk)

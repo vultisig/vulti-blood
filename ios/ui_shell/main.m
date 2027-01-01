@@ -137,9 +137,9 @@ static NSString *VBReadyFolder(NSString *home) {
 #endif
     BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
     NSDictionary *info = NSBundle.mainBundle.infoDictionary;
-    NSString *begun = [NSString stringWithFormat:@"%@\n%@\n%@\n%@\n%@ (%@)%@", home, NSBundle.mainBundle.resourcePath,
+    NSString *begun = [NSString stringWithFormat:@"%@\n%@\n%@\n%@\n%@%@", home, NSBundle.mainBundle.resourcePath,
                        NSLocale.preferredLanguages.firstObject ?: @"en", dark ? @"dark" : @"light",
-                       info[@"CFBundleShortVersionString"] ?: @"?", info[@"CFBundleVersion"] ?: @"?", mode];
+                       info[@"CFBundleShortVersionString"] ?: @"?", mode];
     BloodView *view = [[BloodView alloc] initWithState:[begun dataUsingEncoding:NSUTF8StringEncoding]];
     _blood = view;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(transparencyChanged:)

@@ -31,6 +31,8 @@ pub service Kept {
     fn file() -> str
     /// No direct paths: everything through the relay.
     fn relay_only() -> bool
+    /// Direct paths for every peer (`tailcat.Node.anyone`).
+    fn anyone() -> bool
     /// HTTPS_PROXY and NO_PROXY, or what the program gave for them. SECRET: the first can have a password in it.
     fn proxy() -> (str, str)
     /// Asks the system to tell when the network changes: a descriptor in the low half, readable then, and what else it takes to end it in the
@@ -39,6 +41,8 @@ pub service Kept {
     /// Whether something came; takes it out, and never waits.
     fn heard(at: i64) -> bool
     fn hears_no_more(at: i64)
+    /// This one has just come to its relay: the others of its kind ask theirs whether it is still there (`tailcat.Node.doubt`).
+    fn joined()
     /// This machine's addresses that the other device hears, 16 bytes each (`chosen`). None if nobody tells: then std is asked, which has IPv4 alone, and
     /// the relay tells the one of IPv6 that it sees, by STUN.
     fn ends() -> Vec<u8>
@@ -59,6 +63,7 @@ const JUDGE_MS: u64 = 8_000
 
 /// Until a relay's TCP connection stands. After it the node counts (10 s to be let in).
 const DIAL_MS: u64 = 5_000
+const TRIES_MS: [u64; 1] = [1_500]
 const PIECE: u64 = 65_536
 /// Of that in one record of TLS: the relay reads none of it before all is there, and a connection that begins, or was idle, carries some 14 KB in one time there
 /// and back. Go's client writes as much at a time.
@@ -115,6 +120,8 @@ pub linear struct State {
     look: bool,
     /// The program slept: no socket of before is believed.
     slept: bool,
+    /// Another of this program's has just come to its relay.
+    doubt: bool,
 }
 
 pub fn millis() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
@@ -125,7 +132,7 @@ pub fn peer(move n: tailcat.Node, area: tcaddr.Region, address: str) -> std.sync
     node.push_linear(n)
     std.sync.Shared.new_mutex<State>(State {
         common: 0,        node, tx: std.bytes.Bytes.new(), area: area.clone(), started: false, closed: false, inside: 0, items: [], serial: 0,
-        flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>(), wakers: [], thread: 0, address: address.clone(), trouble: "", asked: false, look: false, slept: false,
+        flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>(), wakers: [], thread: 0, address: address.clone(), trouble: "", asked: false, look: false, slept: false, doubt: false,
     })
 }
 
@@ -500,7 +507,8 @@ pub fn serve(p: std.sync.Shared<std.sync.Mutex<State>>) needs { Judge, Kept, std
         (s.area.clone(), s.closed)
     })
     if shut || area.nodes.len() == 0 { return }
-    let air = Air { fd: open_air(mut poller, false), fd6: open_air(mut poller, true), port6: 0, size4: 0, size6: 0, left: [], port: 0, looked: 0, ends: [], servers: [], hears: listen_to_system(mut poller), told: false, told_at: 0, by_app: false }
+    if Kept.anyone() { p.with_mutex({ mut s => s.node[0].anyone() }) }
+    let air = Air { fd: open_air(mut poller, false), fd6: open_air(mut poller, true), port6: 0, size4: 0, size6: 0, left: [], port: 0, looked: 0, ends: [], servers: [], hears: listen_to_system(mut poller), told: false, told_at: 0, by_app: false, worn4: Worn {}, worn6: Worn {} }
     defer close_air(move air, mut poller)
     let k: u64 = 0
     while !is_closed(p) {
@@ -543,6 +551,7 @@ fn nap(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, un
         if now >= until || p.with_mutex({ mut s => std.mem.replace(mut s.asked, false) }) { return }
         let events: Vec<std.sys.PollEvent> = []
         if try { std.sys.Poll.wait(mut poller, mut events, .Some((if next < now { 0 } else if next < until { next - now } else { until - now }) * 1_000_000))?; false } catch { _ => true } { return }
+        said_of(mut air, events)
     }
 }
 
@@ -553,9 +562,10 @@ fn without_relay(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.
     let wall = std.sys.Clock.wall()
     let (looked, was) = (air.looked, air.ends.clone())
     listened(mut air)
+    renew_air(mut air, mut poller, now)
     let _ = look_at_network(p, mut air, now)
     let other = looked > 0 && air.ends.len() > 0 && air.ends != was
-    let heard = hear_air(air, mut std.bytes.Bytes.new())
+    let heard = hear_air(mut air, mut std.bytes.Bytes.new(), now)
     let next = p.with_mutex({ mut s =>
         if s.closed { return now }
         if other { s.asked = true }
@@ -566,7 +576,7 @@ fn without_relay(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.
         wake(mut s.flags)
         s.node[0].next() ?? now + 1000
     })
-    let _ = flush_air(p, mut poller, mut air)
+    flush_air(p, mut poller, mut air)
     std.num.min(next, look_due(air))
 }
 
@@ -593,6 +603,8 @@ linear struct Air {
     told_at: u64,
     /// The app says when to look, and not the system.
     by_app: bool,
+    worn4: Worn,
+    worn6: Worn,
 }
 
 /// How often to look whether the network is another one, where nobody says so, and where somebody does, in case a word is lost.
@@ -616,10 +628,12 @@ fn listened(mut a: Air) needs { Kept } { if a.hears >= 0 { if Kept.heard(a.hears
 
 fn said_look(mut s: State, mut a: Air) { if std.mem.replace(mut s.look, false) { a.told = true; a.by_app = true } }
 
-/// When to look next.
+/// When to look next, and when there is something to be done for a socket.
 fn look_due(a: Air) -> u64 {
     let due = a.looked + if a.hears >= 0 || a.by_app { LOOK_SELDOM } else { LOOK_EVERY }
-    if a.told { std.num.min(due, a.told_at + BURST) } else { due }
+    if a.told { due = std.num.min(due, a.told_at + BURST) }
+    for w in [a.worn4, a.worn6] { if w.over { return 0 }; if w.anew != 0 { due = std.num.min(due, w.anew) } }
+    due
 }
 
 fn open_air(mut poller: std.sys.Poller, six: bool) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, Kept } {
@@ -647,9 +661,12 @@ fn close_air(move a: Air, mut poller: std.sys.Poller) needs { std.sys.Net, std.s
 }
 
 /// After a sleep, once: new sockets for direct paths. An iPhone takes the old ones and says nothing, and the relay's is believed for two minutes.
-fn awoke(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut a: Air) -> bool needs { std.sys.Net, std.sys.Poll, Kept } {
+fn awoke(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut a: Air) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock, Kept } {
     if !p.with_mutex({ mut s => std.mem.replace(mut s.slept, false) }) { return false }
     let (four, six) = (open_air(mut poller, false), open_air(mut poller, true))
+    let now = millis()
+    if a.fd.is_some() || a.worn4.anew != 0 { a.worn4 = Worn {}; a.worn4.opened(four.is_some(), now) }
+    if a.fd6.is_some() || a.worn6.anew != 0 { a.worn6 = Worn {}; a.worn6.opened(six.is_some(), now) }
     shut_air(move std.mem.replace(mut a.fd, move four), mut poller)
     shut_air(move std.mem.replace(mut a.fd6, move six), mut poller)
     a.port = 0
@@ -804,40 +821,57 @@ fn sent_to(f: std.os.Fd, to: std.sys.SocketAddr, data: [u8]) -> (bool, bool) nee
     (true, false)
 }
 
-/// Sends what there is, and asks to be woken for more of either kind. False if the system does not do that.
-fn flush_air(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut a: Air) -> bool needs { std.sys.Net, std.sys.Poll, Kept } {
+/// Sends what there is, and asks to be woken for more of either kind.
+fn flush_air(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut a: Air) needs { std.sys.Net, std.sys.Poll, Kept } {
     let bad = send_air(mut a)
     if bad.len() > 0 { p.with_mutex({ mut s => if !s.closed { for e in bad { s.node[0].no_way(e) } } }) }
     let (four, six) = (false, false)
     for d in a.left { if disco.is_v6(d.to) { six = true } else { four = true } }
-    try {
-        if a.fd is .Some(f) { std.sys.Poll.modify_fd(mut poller, f.borrow(), std.sys.Token { raw: 3 }, wants(four))? }
-        if a.fd6 is .Some(f) { std.sys.Poll.modify_fd(mut poller, f.borrow(), std.sys.Token { raw: 5 }, wants(six))? }
-        true
-    } catch { _ => false }
+    // One that the poller does not know any more is none.
+    if a.fd is .Some(f) { if !asks_for(mut poller, f, 3, four) { a.worn4.over = true } }
+    if a.fd6 is .Some(f) { if !asks_for(mut poller, f, 5, six) { a.worn6.over = true } }
 }
+fn asks_for(mut poller: std.sys.Poller, f: std.os.Fd, raw: u64, more: bool) -> bool needs { std.sys.Poll } { try { std.sys.Poll.modify_fd(mut poller, f.borrow(), std.sys.Token { raw }, wants(more))?; true } catch { _ => false } }
 
 fn wants(more: bool) -> std.sys.Interest { if more { std.sys.Interest.of(.Readable).with(.Writable) } else { std.sys.Interest.of(.Readable) } }
 
 /// What came by UDP.
-fn hear_air(a: Air, mut buf: std.bytes.Bytes) -> Vec<tailcat.Datagram> needs { std.sys.Net } {
+fn hear_air(mut a: Air, mut buf: std.bytes.Bytes, now: u64) -> Vec<tailcat.Datagram> needs { std.sys.Net } {
     let got: Vec<tailcat.Datagram> = []
-    if a.fd is .Some(f) { hear_one(f, mut buf, mut got, false) }
-    if a.fd6 is .Some(f) { hear_one(f, mut buf, mut got, true) }
+    if a.fd is .Some(f) { a.worn4.heard(hear_one(f, mut buf, mut got, false), now) }
+    if a.fd6 is .Some(f) { a.worn6.heard(hear_one(f, mut buf, mut got, true), now) }
     got
 }
 
-fn hear_one(f: std.os.Fd, mut buf: std.bytes.Bytes, mut got: Vec<tailcat.Datagram>, six: bool) needs { std.sys.Net } {
-    for _ in 0..128u64 {
-        buf.clear()
-        let i = std.sys.Net.recv_from(f, mut buf, 65535) catch { std.sys.IoError { kind, .. } => {
-            if kind is .WouldBlock { break }
-            // Linux and macOS tell here that an earlier datagram did not arrive.
-            continue
-        } }
-        let from = end_at(i.addr)
-        // On Linux the one for IPv6 also hears IPv4, which nobody was told of.
-        if disco.is_v6(from) == six { got.push(tailcat.Datagram { to: from, data: buf.view_of().to_vec() }) }
+/// What the poller said of the two sockets.
+fn said_of(mut a: Air, events: [std.sys.PollEvent]) {
+    for e in events {
+        if !(e.readable || e.hangup || e.error) { continue }
+        if e.token.raw == 3 { a.worn4.said = true } else if e.token.raw == 5 { a.worn6.said = true }
+    }
+}
+
+/// A socket that is over is closed at once and opened anew a little later; the node hears where this machine is without it, and then with the new one.
+fn renew_air(mut a: Air, mut poller: std.sys.Poller, now: u64) needs { std.sys.Net, std.sys.Poll, Kept } {
+    for six in [false, true] {
+        let w = if six { a.worn6 } else { a.worn4 }
+        let ends = w.over
+        if !ends && !w.is_due(now) { continue }
+        let new = if ends { Option<std.os.Fd>.None } else { open_air(mut poller, six) }
+        if ends { w.closed(now) } else { w.opened(new.is_some(), now) }
+        if six {
+            shut_air(move std.mem.replace(mut a.fd6, move new), mut poller)
+            a.worn6 = w
+            a.port6 = 0
+            a.size6 = 0
+        } else {
+            shut_air(move std.mem.replace(mut a.fd, move new), mut poller)
+            a.worn4 = w
+            a.port = 0
+            a.size4 = 0
+        }
+        a.ends = []
+        a.looked = 0
     }
 }
 
@@ -1095,9 +1129,20 @@ fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n
 }
 
 fn connected(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, a: std.sys.SocketAddr, mut air: Air) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, Kept } {
+    let until = millis() + DIAL_MS
+    // The system asks again after 1, 3 and 7 s. If the network comes back in between, the next one is long in coming: so it is begun anew meanwhile.
+    for most in TRIES_MS {
+        let end = millis() + most
+        if move connected_in(p, mut poller, a, mut air, end) is .Some(fd) { return .Some(fd) }
+        // It was refused, which is an answer.
+        if is_closed(p) || millis() < end { return .None }
+    }
+    connected_in(p, mut poller, a, mut air, until)
+}
+
+fn connected_in(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, a: std.sys.SocketAddr, mut air: Air, until: u64) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, Kept } {
     let started = std.sys.Net.connect_start(a) catch { _ => return .None }
     let (fd, wait) = match move started { .Connected { fd } => (fd, false), .InProgress { fd } => (fd, true) }
-    let until = millis() + DIAL_MS
     let ok = try {
         std.sys.Poll.register_fd(mut poller, fd.borrow(), std.sys.Token { raw: 1 }, if wait { std.sys.Interest.of(.Writable) } else { std.sys.Interest.of(.Readable) })?
         let done = !wait
@@ -1106,6 +1151,7 @@ fn connected(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poll
             let events: Vec<std.sys.PollEvent> = []
             let _ = std.sys.Poll.wait(mut poller, mut events, .Some((next - std.num.min(millis(), next)) * 1_000_000))?
             for e in events { if e.token.raw == 1 { done = true } }
+            said_of(mut air, events)
         }
         if done && wait { std.sys.Net.connect_finish(fd)? }
         done
@@ -1147,14 +1193,16 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
         // As `look_at_network` below: joined again at once.
         if awoke(p, mut poller, mut air) { return true }
         let now = millis()
+        renew_air(mut air, mut poller, now)
         // Joined again at once, on the new network.
         if look_at_network(p, mut air, now) { return true }
-        let heard = hear_air(air, mut buf)
+        let heard = hear_air(mut air, mut buf, now)
         let .Some(look) = judged(mut l, mut plain, now) else { fail Lost { why: SAID_NO } }
         let wall = std.sys.Clock.wall()
         let ready = l.cover.ready()
         // The node looks at how much waits to know when to hold back, so it is taken only as it can go out.
         let take = ready && tx.len() == 0 && l.wire.len() == 0
+        let came = false
         let (next, stop) = p.with_mutex({ mut s =>
             if s.closed {
                 // What was written goes out if the network takes it at once.
@@ -1168,6 +1216,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
                 (Option<u64>.None, true)
             } else {
                 said_look(mut s, mut air)
+                if std.mem.replace(mut s.doubt, false) { s.node[0].doubt(now, mut s.tx) }
                 // Before anything of what it was to say first has gone out.
                 if ready && !l.met {
                     l.met = true
@@ -1180,14 +1229,16 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
                 wake(mut s.flags)
                 let st = s.node[0].state()
                 if s.node[0].let_in() && !(st is .Failed | .RelaySilent) {
+                    came = !up
                     up = true
                     if !s.trouble.is_empty() { s.trouble = "" }
                 }
                 (s.node[0].next(), st is .Failed | .RelaySilent)
             }
         })
+        if came { Kept.joined() }
         plain.clear()
-        if !flush_air(p, mut poller, mut air) { fail Lost {} }
+        flush_air(p, mut poller, mut air)
         if stop {
             if l.wire.len() > 0 { let _ = try std.sys.Net.send_from(l.fd, l.wire, 0) }
             return up
@@ -1216,6 +1267,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
         let events: Vec<std.sys.PollEvent> = []
         let _ = std.sys.Poll.wait(mut poller, mut events, .Some(if more || until <= at { 0 } else { (until - at) * 1_000_000 })) catch { _ => fail Lost {} }
         for e in events { if e.token.raw == 4 { listened(mut air) } }
+        said_of(mut air, events)
         for _ in 0..16u64 {
             rx.clear()
             let k = std.sys.Net.recv_upto(l.fd, mut rx, PIECE) catch { std.sys.IoError { kind, .. } => {
