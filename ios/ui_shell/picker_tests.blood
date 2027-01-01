@@ -250,7 +250,7 @@ test "iOS reminder authorization waits for one OS answer and reports errors" {
     provide { SyntheticPicker(0) } { assert ask_to_notify(q) == 0 }
     provide { SyntheticPicker(1) } {
         let t = ask_to_notify(q)
-        assert owns(t) && scan(q) == 0 && poll(q, t).is_none()
+        assert owns(t) && ask_to_notify(q) == 0 && poll(q, t).is_none()
         stop_sheet(q, t, true)
         assert poll(q, t) is .Some(.Cancelled)
     }
@@ -281,6 +281,28 @@ test "what the first run asks for is one question at a time, and a refusal is a 
         close(q)
         release(move q)
     }
+}
+
+test "a question of the system's that nobody answered gives way to what the person asks for, once, and a sheet does not" {
+    let q = empty(.None)
+    provide { SyntheticPicker(1) } {
+        for what in [ui_shell.jobs.Permission.Person, .Network] {
+            let asked = permit(q, what, true, "")
+            let saved = save(q, sample_save())
+            assert owns(saved) && poll(q, asked) is .Some(.Cancelled) && poll(q, asked).is_none() && poll(q, saved).is_none()
+            assert permit(q, what, true, "") == 0 && pick(q, 2) == 0
+            stop_sheet(q, saved)
+        }
+        for what in 0..5u64 {
+            let asked = ask_to_notify(q)
+            let ask = ui_shell.panel.Ask { kind: .Csv }
+            let next = if what == 0 { pick(q, 2) } else if what == 1 { document(q, ask, 4) } else if what == 2 { preview(q, "sample") } else if what == 3 { scan(q) } else { share_sheet(q, example_share()) }
+            assert owns(next) && poll(q, asked) is .Some(.Cancelled) && poll(q, next).is_none() && ask_to_notify(q) == 0
+            stop_sheet(q, next)
+        }
+    }
+    close(q)
+    release(move q)
 }
 
 test "only the single backup folder request may receive the bookmark" {

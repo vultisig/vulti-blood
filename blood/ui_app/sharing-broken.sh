@@ -225,6 +225,7 @@ member: a deletion waits for ever~app/core/share.blood~s/if says.of_one \&\& s.n
 member: a deletion waits from when it came here~app/core/share.blood~s/if says.at > 0 { says.at } else { came })/came)/~a member deletes a login that this device has not heard of
 member: its login is told by the save's id~app/core/share.blood~s/ \&\& !is_here(s, save, t.entries)? { t.later/ \&\& !s.open.contents.entries.any({ e => e.id == (app.call.answer(256, |mut out| mac.grants.vb_mac_unlocked_vault_accepted_id_of(s.open.unlocked, save, mut out))?.to_str() ?? "") }) { t.later/~a deletion or an agent's password
 member: carried as the vault's own~app/core/auto.blood~s/, item, member: id.clone(), notes:/, item, notes:/~a member at a locked device
+member: a newer package goes with the one that was opened~app/core/member.blood~s/^    if app.device.Disk.read(PENDING) == .Some(there) { \(.*\) }$/    \1/~a newer package that comes while the one before it is opened
 member: any key, locked~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.id == id }/~a member at a locked device
 member: any key, open~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.id == id }/~a member with another key
 member: whoever comes is let in~app/core/auto.blood~s/m.bytes("response")?, who_may(s, o))?/m.bytes("response")?, app.pair.allowed(.None))?/~a member at an open device
@@ -324,6 +325,9 @@ round: with no chance an order that tells~app/core/stored.blood~s/catch { _ => {
 round: what changed is waited for by itself~app/core/stored.blood~s/if !app.device.again(f, body(n.bytes)) { good = false }/if !app.device.again(f, body(n.bytes)) || !app.device.Disk.settled("slots") { good = false }/~a save writes every slot once
 round: the last wait is forgotten~app/core/stored.blood~s/^    if !app.device.Disk.settled("slots") { good = false }$//~with no random order
 round: two at once~app/core/stored.blood~s/app.device.Disk.alone(WRITING) { done = try write_held(new) }/done = try write_held(new)/~two saves at once
+round: what would not be read again is written~app/core/stored.blood~s/^    keys.reads_back(s, slot, .*$//~what would not be read again
+round: what is not checked yet of an older epoch stops every save~app/core/stored.blood~s/(if wrote == now { wrote } else { .None })/wrote/~what would not be read again
+round: it is read again, and nobody looks at what it says~app/core/stored.blood~s/^    if !same { fail unwritten() }$//~what would not be read again
 round: the box is newer than the slots~app/core/session.blood~/^    let _ = o.told(mut x.decoy)$/{h;d}; /^    try { o.round(/{p;x}~after any unlock
 soon: a slot keeps the rights it had~app/core/device.blood~s/bytes, name.starts_with("slots\/"))/bytes, false)/~a file that lies elsewhere too
 round: a new vault and its decoy apart~app/core/keys.blood~s/let _ = a.stored.saved_with(.Some(d.sealed()?))?/a.stored.save()?; d.save()?/~a new vault and its decoy
@@ -381,6 +385,7 @@ aside: one session reads it and the other does not~app/core/beside.blood~/^pub f
 aside: the time of its own reading stays~app/core/aside.blood~/^fn lay/,/^}/s/^    app.places.even()$//~what waits beside the vault for its login is read
 aside: the file goes with more in it than were looked at~app/core/aside.blood~s/{ s.sharing.aside.more = true; break }/{ break }/~more changes than are looked at at once
 aside: the file stays for good~app/core/aside.blood~s/ { app.beside.drop_inbox_log(b); app.places.even() }/ { let _ = b }/~a change that comes from another device before its login
+aside: the file goes though the disk refused~app/core/aside.blood~s/if !s.refused \&\& !s.open.behind {/if true {/~what waits beside the vault for its login stays
 aside: they join at once~app/core/aside.blood~s/if waits.contains(id) { go.push/if true { go.push/~a change that comes from another device before its login
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi

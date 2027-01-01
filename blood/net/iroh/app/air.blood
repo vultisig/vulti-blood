@@ -67,8 +67,9 @@ const MOST_THROWN_BYTES: u64 = 65_000
 
 /// What a connection knows of its direct ways.
 struct Way {
-    /// When it last looked for one, and among which addresses of either side.
+    /// When it last looked for one, how often since there was last something new or a way, and among which addresses of either side.
     tried_at: u64 = 0
+    rounds: u64 = 0
     ours: Vec<std.sys.SocketAddr> = []
     theirs: Vec<std.sys.SocketAddr> = []
     /// The path in use, once there was a choice.
@@ -156,6 +157,7 @@ fn Engine.mend_air(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
         e.air[0].looked = 0
         e.air[0].weighed = 0
         e.asked_at = 0
+        for i in 0..e.dials.len_linear() { e.dials[i].way.tried_at = 0; e.dials[i].way.rounds = 0 }
         e.way_is_back(.None)
     }
 }
@@ -332,6 +334,7 @@ fn Engine.take_kin(mut e: Engine) {
             if e.dials[i].ticket != id || !e.dials[i].up || e.dials[i].over { continue }
             e.dials[i].kin = yes
             e.dials[i].way.tried_at = 0
+            e.dials[i].way.rounds = 0
             // For `ask_where`, which comes before `mind_ways`.
             e.dials[i].conn.allow_reach(yes || e.may_meet(e.peers[e.dials[i].peer].id), e.o.local_too)
         }
@@ -360,6 +363,7 @@ fn Engine.mind_ways(mut e: Engine) needs { std.sys.Net, std.sys.Clock, std.sys.F
         let theirs = e.dials[i].conn.their_addresses()
         let ways = e.dials[i].conn.way_stats()
         if e.dials[i].way.is_due(ends, theirs, ways, t.ns) && e.dials[i].conn.reach_out(t) {
+            e.dials[i].way.rounds = if e.dials[i].way.has_news(ends, theirs) { 1 } else { e.dials[i].way.rounds + 1 }
             e.dials[i].way.tried_at = t.ns
             e.dials[i].way.ours = ends.clone()
             e.dials[i].way.theirs = theirs.clone()
@@ -369,7 +373,7 @@ fn Engine.mind_ways(mut e: Engine) needs { std.sys.Net, std.sys.Clock, std.sys.F
         leave_dead(mut e.dials[i].conn, ways, t)
         let direct = goes_direct(e.dials[i].conn.way_stats())
         e.dials[i].places = places_of(e.dials[i].conn.way_stats(), e.dials[i].peer)
-        if direct != e.dials[i].direct { e.dials[i].direct = direct; e.dials[i].routes.tell_direct(direct) }
+        if direct != e.dials[i].direct { e.dials[i].way.rounds = 0; e.dials[i].direct = direct; e.dials[i].routes.tell_direct(direct) }
     }
     for i in 0..e.guests.len_linear() {
         if e.guests[i].over || !e.guests[i].open { continue }
@@ -396,18 +400,25 @@ fn Engine.mind_ways(mut e: Engine) needs { std.sys.Net, std.sys.Clock, std.sys.F
     }
 }
 
-/// Whether it is time to look for a way: at once when either side has an address that wasn't tried, every 5 seconds while there is none, and every
-/// minute while there is only a slow one.
+/// Whether it is time to look for a way: at once when either side has an address that wasn't tried; while there is none 5, 10, 20 and 40 seconds after the
+/// one before and then every minute; and every minute while there is only a slow one. iroh looks once when something is new and then every minute
+/// (UPGRADE_INTERVAL): each time is nine packets to every address, and a phone's radio wakes for them.
 fn Way.is_due(w: Way, ours: Vec<std.sys.SocketAddr>, theirs: Vec<std.sys.SocketAddr>, ways: Vec<bquic.WayStats>, t: u64) -> bool {
     if ours.is_empty() || theirs.is_empty() { return false }
     let best: Option<i64> = .None
     for x in ways { if x.is_open && !is_made_up(x.address) { best = .Some(std.num.min<i64>(best ?? x.rtt.ns, x.rtt.ns)) } }
     if w.tried_at == 0 { return true }
-    let is_new = ours.any({ a => !w.ours.contains(a) }) || theirs.any({ a => !w.theirs.contains(a) })
     // Though there is one: whoever has moved has a path that is still open and leads nowhere. Many new ones, one after the other, are one reason.
-    if is_new && t > w.tried_at + WEIGH_NS { return true }
-    let pause = if best is .Some(rtt) { if rtt <= GOOD_NS { return false }; UPGRADE_NS } else { PUNCH_NS }
+    if w.has_news(ours, theirs) && t > w.tried_at + WEIGH_NS { return true }
+    let pause = if best is .Some(rtt) { if rtt <= GOOD_NS { return false }; UPGRADE_NS } else { w.pause() }
     t >= w.tried_at + pause
+}
+
+fn Way.pause(w: Way) -> u64 { std.num.min<u64>(PUNCH_NS << std.num.min<u64>(w.rounds.saturating_sub(1), 5), UPGRADE_NS) }
+
+/// Whether either side has an address that wasn't tried.
+fn Way.has_news(w: Way, ours: Vec<std.sys.SocketAddr>, theirs: Vec<std.sys.SocketAddr>) -> bool {
+    !ours.is_empty() && !theirs.is_empty() && (ours.any({ a => !w.ours.contains(a) }) || theirs.any({ a => !w.theirs.contains(a) }))
 }
 
 /// The path to take from now on, if there is reason to say so: a direct one before the relays', of those the fastest, and no change for little.
@@ -506,14 +517,20 @@ fn goes_direct(ways: Vec<bquic.WayStats>) -> bool { ways.any({ x => x.is_used &&
 /// The relays' port for it (iroh-relay 1.7.0, DEFAULT_RELAY_QUIC_PORT), and its protocol.
 const ASK_PORT: u16 = 7842
 const ALPN_ASK: str = "/iroh-qad/0"
-/// How long an answer counts while a connection has no direct way, and how long one may take.
+/// How long an answer counts while a connection has no direct way, and how long one may take: a public relay has been seen to answer after 30 seconds, and QUIC
+/// says its question again after 1, 3, 7 and 15.
 const ASK_NS: u64 = 60_000_000_000
-const ASK_WAIT_NS: u64 = 5_000_000_000
+const ASK_WAIT_NS: u64 = 40_000_000_000
+/// So many relays are asked at once, and the others of the map if none of them has answered by then. iroh asks up to five at once, whenever it starts.
+const ASK_FIRST: u64 = 2
+const ASK_MOST: u64 = 5
+const ASK_MORE_NS: u64 = 1_000_000_000
 
-/// A question to our own relay: at which address does it see this socket? What it says is only tried, and nothing else hangs on it.
+/// A question to a relay: at which address does it see this socket? What it says is only tried, and nothing else hangs on it.
 linear struct Ask { at: std.sys.SocketAddr, conn: bquic.Connection, since: u64 }
 
-/// Asks while a connection could use a direct way and has none. iroh asks when it starts and keeps the connection: here nothing is asked of a node at rest.
+/// Asks while a connection could use a direct way and has none: of IPv4 and of IPv6 the first answer counts. iroh asks when it starts and keeps the
+/// connection: here nothing is asked of a node at rest.
 fn Engine.ask_where(mut e: Engine) needs { std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Fs } {
     if e.air.is_empty_linear() { return }
     let t = now()
@@ -522,35 +539,75 @@ fn Engine.ask_where(mut e: Engine) needs { std.sys.Clock, std.sys.Random, std.sy
         i -= 1
         while e.asks[i].conn.event() is .Some(_) {}
         if e.asks[i].conn.deadline() is .Some(at) && at <= t { e.asks[i].conn.expire(t) }
-        if e.asks[i].conn.seen_at() is .Some(a) {
-            if !e.seen_at.contains(a) {
-                e.seen_at.retain { x => (x.ip() is .V4(_)) != (a.ip() is .V4(_)) }
-                e.seen_at.push(a)
-                e.air[0].looked = 0
-                e.air[0].weighed = 0
+        if e.asked_at != 0 && e.asks[i].conn.seen_at() is .Some(a) {
+            let six = a.ip() is .V6(_)
+            if !e.answered.contains(six) {
+                e.answered.push(six)
+                if !e.seen_at.contains(a) {
+                    e.seen_at.retain { x => (x.ip() is .V6(_)) != six }
+                    e.seen_at.push(a)
+                    e.air[0].looked = 0
+                    e.air[0].weighed = 0
+                }
             }
-            if e.asks[i].conn.close_cause() is .None { e.asks[i].conn.disconnect(1, "finished", t) }
         }
-        if e.asks[i].conn.deadline() is .None || t.ns > e.asks[i].since + ASK_WAIT_NS {
+        let needless = e.asked_at == 0 || e.answered.contains(e.asks[i].at.ip() is .V6(_))
+        if needless && e.asks[i].conn.close_cause() is .None { e.asks[i].conn.disconnect(1, "finished", t) }
+        // After a change of the network what was asked before says nothing.
+        if e.asked_at == 0 || e.asks[i].conn.deadline() is .None || t.ns > e.asks[i].since + ASK_WAIT_NS {
             let old = e.asks.swap_remove(i) ?? return
             let Ask { conn, .. } = move old
             conn.wipe()
         }
     }
-    if !e.asks.is_empty_linear() || (e.asked_at != 0 && t.ns < e.asked_at + ASK_NS) || !e.lacks_way() { return }
-    let home: Option<u64> = .None
-    for k in 0..e.relays.len_linear() { if e.relays[k].home && e.relays[k].url.tls && !e.relays[k].places.is_empty() { home = .Some(k) } }
-    let .Some(k) = home else { return }
-    e.asked_at = t.ns
-    let host = e.relays[k].url.name()
-    for six in [false, true] {
-        for a in e.relays[k].places.clone() {
-            if (a.ip() is .V6(_)) != six { continue }
-            e.ask_one(host, a.with_port(ASK_PORT))
-            break
+    let more = e.asked_at != 0 && !e.asked_more && t.ns >= e.asked_at + ASK_MORE_NS
+    let anew = e.asks.is_empty_linear() && (e.asked_at == 0 || t.ns >= e.asked_at + ASK_NS)
+    if (!more && !anew) || !e.lacks_way() { return }
+    e.asked_more = !anew
+    let hosts = e.askable()
+    if hosts.is_empty() { return }
+    if anew { e.asked_at = t.ns; e.answered.clear() }
+    let (from, to) = if anew { (0u64, ASK_FIRST) } else { (ASK_FIRST, ASK_MOST) }
+    for n in from..std.num.min<u64>(to, hosts.len()) {
+        for six in [false, true] {
+            if e.answered.contains(six) { continue }
+            for a in e.places_by_name(hosts[n]) {
+                if (a.ip() is .V6(_)) != six { continue }
+                e.ask_one(hosts[n], a.with_port(ASK_PORT))
+                break
+            }
         }
     }
 }
+
+/// The names of the relays that can be asked: the home's, then the others of the map, those first that were the nearest when that was last measured.
+fn Engine.askable(e: Engine) -> Vec<str> {
+    let texts: Vec<str> = []
+    for k in 0..e.relays.len_linear() { if e.relays[k].home { texts.push(e.relays[k].url.text()) } }
+    let times = e.told.with_mutex({ mut x => x.times.clone() })
+    times.sort_by_key { x => x.took_ns }
+    for x in times { texts.push(x.relay.clone()) }
+    for x in e.o.relays { texts.push(x.clone()) }
+    let all: Vec<str> = []
+    for x in texts {
+        let .Ok(u) = (try iroh_relay.RelayUrl.parse(x)) else { continue }
+        if u.tls && !all.contains(u.name()) && !e.places_by_name(u.name()).is_empty() { all.push(u.name()) }
+    }
+    all
+}
+
+/// Where a relay of this name is, as it was last looked up, when it was dialled or its distance measured.
+fn Engine.places_by_name(e: Engine, name: str) -> Vec<std.sys.SocketAddr> {
+    for x in e.placed { if x.0 == name { return x.1.clone() } }
+    []
+}
+fn Engine.place_name(mut e: Engine, name: str, at: Vec<std.sys.SocketAddr>) {
+    if at.is_empty() { return }
+    e.placed.retain { x => x.0 != name }
+    if e.placed.len() >= MOST_PLACED { e.placed.drop_front(1) }
+    e.placed.push((name.clone(), at.clone()))
+}
+const MOST_PLACED: u64 = 16
 
 /// Whether some connection could have a direct way and has none.
 fn Engine.lacks_way(e: Engine) -> bool {

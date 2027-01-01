@@ -126,6 +126,7 @@ pub fn add_in(base: str, e: vault.entry.Entry, note_key: [u8], now: u64) -> str 
 /// The same, and its file without the ending.
 pub fn add_at(base: str, e: vault.entry.Entry, note_key: [u8], now: u64) -> (str, str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let .Some(main) = app.stored.sure_read("$base/vault.bin")? else { fail app.call.Fault { tag: app.call.OTHER, why: "No vault on this device" } }
+    if base == "main" && app.beside.in_doubt(main)? { fail app.call.Fault { tag: app.call.OTHER, why: app.stored.MAIN_DOUBT } }
     let v = app.stored.vault_from(main)?
     defer app.call.end(v)
     let f = app.session.frame(e)

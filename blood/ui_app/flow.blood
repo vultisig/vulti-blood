@@ -38,6 +38,8 @@ pub struct Flow {
     bare: str = ""
     /// When a frame last came and went, and how many had: the link's `ping` and its end.
     heard: Mark = Mark {}
+    /// How much had come by it when a person last asked something (`App.mark_asked`); none: nothing was asked since it began.
+    came_then: Option<u64> = .None
     /// How much had come by the link when this device woke last; none: it has not slept since the link began.
     before: Option<u64> = .None
     spoke: Mark = Mark {}
@@ -498,7 +500,19 @@ pub fn App.linked_to(s: App, id: u8) -> bool {
     false
 }
 
-fn Flow.is_silent(f: Flow, id: u8, since: u64) -> bool { f.turn == .Linked && f.peer == id && f.heard.at != 0 && f.heard.at <= since }
+fn Flow.is_silent(f: Flow, id: u8, since: u64) -> bool { f.turn == .Linked && f.peer == id && f.heard.is_silent(f.came_then, since) }
+/// Nothing came after `since`. The clock is of whole seconds, and on a network at home the answer is there in the same one: what had come as it was asked tells the two apart.
+pub fn Mark.is_silent(m: Mark, asked: Option<u64>, since: u64) -> bool { m.at != 0 && (m.at < since || m.at == since && asked == .Some(m.count)) }
+/// Said before an ask goes out: what comes by a session after that is a sign that it goes.
+fn App.mark_asked(mut s: App) {
+    let at = s.items.split.owed_since(s.now)
+    if at == s.sharing.auto.owed_at { return }
+    s.sharing.auto.owed_at = at
+    if at == 0 { return }
+    s.flow.came_then = .Some(s.flow.ch.got)
+    for l in mut s.sharing.links { l.came_then = .Some(l.ch.got) }
+    for r in mut s.sharing.auto.runs { r.came_then = .Some(r.ch.got) }
+}
 /// There is a link with that device, and nothing has come by it after `since`.
 pub fn App.has_silent(s: App, id: u8, since: u64) -> bool { s.flow.is_silent(id, since) || s.sharing.links.any({ l => l.is_silent(id, since) }) }
 /// Ends it. False: something has come, or there is none.

@@ -141,7 +141,7 @@ for version in sorted(p for p in made.iterdir() if p.is_dir()):
             check(t.count("ok   expect") == 3, f"{name}: the app does not say that it could not read its storage")
             check({k: v for k, v in files(folder).items() if k in before} == before and not (set(files(folder)) - set(before) - OWN), f"{name}: something was written")
             continue
-        text = walk(folder, ["wait\tlocked\t5", "press\tUnlock", "press\tLost your key", "drop\tcode.png", f"type\tPassphrase\t{PASS}", f"type\tVault name\t{(vault / 'name.txt').read_text()}",
+        text = walk(folder, ["wait\tlocked\t5", "press\tUnlock", "drop\tcode.png", f"type\tPassphrase\t{PASS}", f"type\tVault name\t{(vault / 'name.txt').read_text()}",
                              "press\tOpen", "wait\tunlocked\t20", "state"] + ["\t".join(["compare", *f]) for f in plain]
                     + ["nav\tadd", "type\t#0\tback.example", "type\t#1\tme", "type\t#2\tBack-1!word", "press\tSave", f"waitentries\t{count + 1}\t8", "lock", "wait\tlocked\t5"], name)
         opened, same = re.search(r"screen unlocked, hasMain true, entries (\d+)", text), len(re.findall(r"^ok  .*as typed", text, re.M))

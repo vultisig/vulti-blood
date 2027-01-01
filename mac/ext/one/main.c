@@ -1,10 +1,18 @@
-/* The app's program where the app is a library (one.blood). A library does not see its program's arguments, so they go to it in VULTI_ARGS, parted by tabs
-   (build.sh): without them "window FOLDER" would open the owner's real folder and keys. If they cannot be handed over, nothing is started. */
+/* The app's program where the app is a library (one.blood). A library does not see its program's arguments, so in a test build they go to it in VULTI_ARGS, parted by tabs
+   (build.sh): without them "window FOLDER" would open the owner's real folder and keys. If they cannot be handed over, nothing is started.
+   A release build takes no words, and has no variable for them. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 int32_t vulti_app_main(void);
+#ifdef VB_RELEASE
+int main(int n, char **a) {
+    (void)a;
+    if (n > 1) { fputs("It starts in its bundle, with nothing said to it\n", stderr); return 2; }
+    return vulti_app_main();
+}
+#else
 int main(int n, char **a) {
     if (n > 1) {
         size_t room = 0;
@@ -20,3 +28,4 @@ int main(int n, char **a) {
     }
     return vulti_app_main();
 }
+#endif

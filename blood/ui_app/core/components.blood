@@ -8,7 +8,7 @@ pub const DESC: str = "The work of others in this app, and the licences it comes
 /// The page, in place of the one that the site's help has for the released app.
 pub fn subject(group: str) -> app.help.Subject {
     let b: Vec<app.help.Block> = []
-    b.push(.Para { text: r#"Vulti Blood is an experiment: unaudited, nothing ships. Its own code is under the Apache License 2.0 (the file `LICENSE`). This file names the work of others that an app, extension, installer or the web page holds, or that its parts were written from, with each one's licence; the licences' words are at the end. The copy inside a build has the rows of that build alone, and that build is compared with them."# })
+    b.push(.Para { text: r#"This app is an experiment: unaudited. Its own code is under the Apache License 2.0 (the file `LICENSE`). This file names the work of others that an app, extension, installer or the web page holds, or that its parts were written from, with each one's licence; the licences' words are at the end. The copy inside a build has the rows of that build alone, and that build is compared with them."# })
     b.push(.Para { text: r#""Written after" below means: no line was copied, but the Blood code was written with the original open, to give the same bytes and the same checks in the same order. Whether that makes it a derived work is a lawyer's question; the notice is given either way, as the released app gives it for the originals."# })
     b.push(.Heading { text: r#"Blood"# })
     b.push(.Table { head: [r#"What"#, r#"From"#, r#"Licence"#], rows: [

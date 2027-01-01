@@ -82,6 +82,8 @@ pub struct Run {
     /// Whether the main vault was open here when it began, or when an unlock came before that was said: a lock ends it, and any other unlock.
     open: bool = false
     heard: app.Mark = app.Mark {}
+    /// As `Flow.came_then`.
+    came_then: Option<u64> = .None
     spoke: app.Mark = app.Mark {}
     /// How much had come by it when this device woke last, or the other one came anew; none: neither was.
     before: Option<u64> = .None
@@ -210,6 +212,8 @@ pub struct Auto {
     opened_at: u64 = 0
     /// How often this device had slept when that was looked at last, and when it woke then; 0: it has not slept.
     slept: u64 = 0
+    /// `owed_since`, when the sessions were last marked for it.
+    owed_at: u64 = 0
     woken_at: u64 = 0
     /// Another number after each lock and unlock.
     round: u64 = 0
@@ -462,7 +466,7 @@ fn slept_through(r: Run) -> bool { r.step == .Kept && r.before == .Some(r.ch.got
 /// nobody has to answer at once: the device is dialled beside it, and a new session takes its place.
 fn is_doubted(s: app.App, r: Run) -> bool {
     let at = owed_since(s)
-    r.step == .Kept && !elsewhere(r) && at != 0 && r.heard.at != 0 && r.heard.at <= at && s.now >= std.num.max(at, r.began) + DOUBT
+    r.step == .Kept && !elsewhere(r) && at != 0 && r.heard.is_silent(r.came_then, at) && s.now >= std.num.max(at, r.began) + DOUBT
 }
 const DOUBT: u64 = 2
 /// `has_session`, without those.
