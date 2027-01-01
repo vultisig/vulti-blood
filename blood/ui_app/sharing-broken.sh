@@ -197,6 +197,7 @@ member: carried as the vault's own~app/core/auto.blood~s/, item, member: id.clon
 member: any key, locked~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.id == id }/~a member at a locked device
 member: any key, open~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.id == id }/~a member with another key
 member: whoever comes is let in~app/core/auto.blood~s/m.bytes("response")?, who_may(s, o))?/m.bytes("response")?, app.pair.allowed(.None))?/~a member at an open device
+member: a package goes as base64 to everybody~app/core/auto.blood~s/        m.big("package", p.sealed)/        m.bytes("package", p.sealed)/~a package goes as it is
 member: a package at any change~app/core/auto.blood~s/^    if digest == r.digest { return }$//~a member at an open device
 member: removed, and it stays~app/core/auto.blood~s/^    if !still { r.ch.send.*$//~a member at an open device
 member: up to date without a package~app/core/auto.blood~s/if r.waiting.is_empty() || !s.open.there() { return }/if !s.open.there() { return }; if r.waiting.is_empty() { r.waiting.push(("x", 9)) }/~a member at an open device

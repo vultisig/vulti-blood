@@ -480,7 +480,7 @@ pub fn land(mut s: app.App, p: Packed) needs { app.device.Disk, app.link.Link } 
     if app.auto.packed(mut s, p) { return }
     if s.sharing.share.n != p.n || s.sharing.share.step != .Sealing { return }
     let m = app.link.message("share_package")
-    m.bytes("package", p.sealed)
+    m.big("package", p.sealed)
     m.raw("blobs", app.link.texts_json(p.blobs))
     app.addresses.say(s, mut m, 0)
     s.sharing.share.digest = p.digest.clone()

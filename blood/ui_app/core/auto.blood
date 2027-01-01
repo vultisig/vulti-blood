@@ -1333,7 +1333,7 @@ pub fn packed(mut s: app.App, p: app.share.Packed) -> bool needs { app.device.Di
         s.sharing.auto.runs[i].packing = 0
         if s.sharing.auto.runs[i].step != .Kept { return true }
         let m = app.link.message("share_package")
-        m.bytes("package", p.sealed)
+        m.big("package", p.sealed)
         // Outside the seal, for a device that keeps it sealed until its next Get.
         m.num("version", p.version)
         m.num("seq", p.seq)
@@ -1518,8 +1518,9 @@ fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.devic
     }
     if sealed is .Some(x) {
         let p = app.link.message("device_package")
-        p.bytes("package", x)
-        if r.ch.takes(p.b.len() + m.b.len()) { p.b.push_bytes(m.b.view_of()[head..]); m = p } else {
+        p.big("package", x)
+        // As long as it is for a side that reads no raw frame, or where it does not fit one.
+        if r.ch.takes(p.b.len() + (x.len() + 2) / 3 * 4 + m.b.len()) { p.b.push_bytes(m.b.view_of()[head..]); m = p } else {
             // Together they are more than a frame, and a released device reads no pieces: the package goes first, by itself.
             if r.took > 0 { p.num("took", r.took) }
             r.ch.send(move p)?

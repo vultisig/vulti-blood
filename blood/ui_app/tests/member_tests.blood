@@ -136,6 +136,32 @@ test "a member at an open device: its saves join, it gets a package at each chan
     } catch { e => why(e) } }
 }
 
+test "a package goes as it is, and not as base64, to a side that reads raw frames; to any other as before" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        let s = state(t.a); s.all = true
+        assert set(mut t.a, s)
+        t.pass(2)
+        let mine = mark(t.a)
+        for raw in [false, true] {
+            assert come(mut t, mut e, "Mac A", "a1a1", mine)
+            // What it says in its `hello`.
+            for r in mut t.a.w.s.sharing.auto.runs { if r.step != .Over { r.ch.raw = raw } }
+            assert e.send(app.share_host_tests.hello("Eve's phone", e.public, "a1a1", mine, "", 0, []), t.wire)
+            t.pass(3)
+            let (names, p) = hears(mut e, t.wire)
+            let apart = if p.att is .Some(a) { a.0 == "package" } else { false }
+            assert names.contains("share_package ") && apart == raw && e.open(p).all.len() == 1
+        }
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "a member at a locked device: its saves are carried, marked as its own, and join by an open one's checks" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let k = app.core_tests.soft_of(9)?
