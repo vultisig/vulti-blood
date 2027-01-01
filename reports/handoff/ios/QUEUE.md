@@ -653,6 +653,11 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
      **19:25 UTC: 27.3 LANDED: `b0ad50d98101528042c246d187773b5a0109934f`** (the program of b4f62f2e8; what is built of that holds). Fast gate 1,171 of 1,171; 16 of 17 parts and arm64 green. The red is explained: a fault of the test's stand-in for the device's key; the five platforms' own layers read, not touched. **One part (`asks`) runs again until about 19:30: "green" is written here when it ends.**
      **19:28 UTC: GREEN. `b0ad50d98101528042c246d187773b5a0109934f`** (27.3, 5403; the program of b4f62f2e8). On the owner's word in your session: on the iPhone in place over the Vulti Blood that is there (`org.vulti.blood`); the released app is not touched. Then, on the phone itself: does the phone's own lock lock the vault at once (f); under 15 minutes the page as left; the keyboard in an ID and in Notes; a banner over the save window.
 
+90. **A key's file has a name of its own: before 27.4 (shell, 20:40 UTC).** Branch `vulti-wip/key-names` c09fc1d785363ce25e3ec88a3dfd8c62c8a477ed (it has item 89's `phone-places` in it, so one build does for both). Simulator, test vaults, a folder in Files:
+    (a) the run that failed 2 of 2: a key saved into the folder, then another vault's key (and then the same vault's new one) into the same folder: two names, "Picture 1234.png" each with other figures, no question
+    from iOS, and EACH file opens its own vault afterwards; (b) one key saved twice: the same name both times; into another folder both count and "Next" comes on; into the same folder with Keep Both, and with Replace:
+    what the page says; (c) the emergency code the same way; (d) a key's picture dragged out (iPad): the name of its copies; (e) an old "Picture.png" of an earlier build still opens its vault.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
