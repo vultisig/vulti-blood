@@ -43,6 +43,8 @@ python3 "$here/disks.py" || { echo "push: a disk without checked_read or checked
 python3 "$here/symbols.py" || { echo "push: a symbol without a shape" >&2; exit 1; }
 # Every script can be read by macOS's own sh: Linux' reads what that one does not (checks/sh32.py).
 python3 "$root/checks/sh32.py" || { echo "push: a script that the sh of a Mac cannot read" >&2; exit 1; }
+# The file name of every package a release makes, without building one: one that release/check.py refuses stops here (release/file_names.py; under a second).
+python3 "$root/release/file_names.py" > "$ws.names" || { grep '^file_names' "$ws.names" >&2; echo "push: a release's package has a name that no release may have" >&2; exit 1; }
 # A tree that is held goes out by its own word alone.
 sh "$root/checks/push-hold.sh" || { echo "push: a held tree may go out by another's word" >&2; exit 1; }
 # One place names the compiler, and everything that builds Blood refuses another (scripts/compiler-check.sh; seconds).
