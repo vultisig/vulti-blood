@@ -6,7 +6,10 @@ the owner's identities, uploaded to a store or published beyond workflow artifac
 
 ## 26.46 (4463), main 6714d332f4c3498a94b899d9a16e721f0994e317
 
-**4463 is for testing; the candidate is 4464.**
+**4463 is for testing; the candidate is 26.64.**
+
+**How a build is called:** from 26.64 on by one number, YY.BUILD, which rises with every build (decision 103): 26.64, 26.65 and so on, in the app, in the files' names and here.
+Every build before it said 26.46, and is told apart by the number behind it: 4448, 4463. 26.64 is the one after 4463.
 
 Begun 1 January 2027, 12:30 UTC, every platform, in place of 4459, 4461 and 4462. Toolkit cffac068, the compiler as before. Packages for everybody come with the candidate. The web page alone is out already. **Take 4448 everywhere else, the extension too**, and use devices of one build together. **The Mac and the iPhone alone are the exception**: their agents build and try the
 build that their queues name, the pair alike, with the extension that the Mac app lays in Downloads itself.
