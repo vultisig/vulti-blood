@@ -229,9 +229,27 @@ fn Engine.look_at_air(mut e: Engine) needs { std.sys.Net, std.sys.Clock, std.sys
     e.air[0].ends = ends
 }
 
-/// Whether a direct way may be looked for with this device, which has proved its key: with the vault's own alone. Another person's device, though `known`,
+/// Whether a direct way may be looked for with this device, which has proved its key: with the vault's own alone, and with
+/// one that the app has recognised on this very connection (`kin`). Another person's device, though `known`,
 /// never hears where this one is and never has it send anywhere (the secrets session's reading, for decision 95).
 fn Engine.may_meet(e: Engine, id: [u8; 32]) -> bool { e.o.tells_all || e.is_ours(id) }
+
+/// Takes what `kin` has said, and looks for a way at once.
+fn Engine.take_kin(mut e: Engine) {
+    let all = e.told.with_mutex({ mut t => std.mem.replace(mut t.kin, []) })
+    if all.is_empty() || e.air.is_empty_linear() { return }
+    for (id, yes) in all {
+        for i in 0..e.dials.len_linear() {
+            if e.dials[i].ticket != id || !e.dials[i].up || e.dials[i].over { continue }
+            e.dials[i].kin = yes
+            e.dials[i].way.tried_at = 0
+            // For `ask_where`, which comes before `mind_ways`.
+            e.dials[i].conn.allow_reach(yes || e.may_meet(e.peers[e.dials[i].peer].id), e.o.local_too)
+        }
+        for i in 0..e.guests.len_linear() { if e.guests[i].pace.id is .Some(x) && x == id { e.guests[i].kin = yes } }
+    }
+    e.air[0].weighed = 0
+}
 
 /// Ends the direct paths of a connection that may have none any more.
 fn leave_direct(mut c: bquic.Connection, t: std.time.Instant) { for x in c.way_stats() { if !is_made_up(x.address) { let _ = c.close_way(x.path, t) } } }
@@ -246,7 +264,7 @@ fn Engine.mind_ways(mut e: Engine) needs { std.sys.Net, std.sys.Clock, std.sys.F
     let ends = e.air[0].ends.clone()
     for i in 0..e.dials.len_linear() {
         if !e.dials[i].up || e.dials[i].over || !e.dials[i].conn.knows_reach() { continue }
-        let may = e.may_meet(e.peers[e.dials[i].peer].id)
+        let may = e.dials[i].kin || e.may_meet(e.peers[e.dials[i].peer].id)
         e.dials[i].conn.allow_reach(may, e.o.local_too)
         if !may { leave_direct(mut e.dials[i].conn, t) }
         e.dials[i].conn.set_addresses(ends)
@@ -266,7 +284,7 @@ fn Engine.mind_ways(mut e: Engine) needs { std.sys.Net, std.sys.Clock, std.sys.F
     }
     for i in 0..e.guests.len_linear() {
         if e.guests[i].over || !e.guests[i].open { continue }
-        let (may, local) = (e.may_meet(e.guests[i].key), e.o.local_too)
+        let (may, local) = (e.guests[i].kin || e.may_meet(e.guests[i].key), e.o.local_too)
         let way = std.mem.replace(mut e.guests[i].way, Way {})
         let direct = false
         let first = e.guests[i].peer
@@ -448,7 +466,7 @@ fn Engine.ask_where(mut e: Engine) needs { std.sys.Clock, std.sys.Random, std.sy
 /// Whether some connection could have a direct way and has none.
 fn Engine.lacks_way(e: Engine) -> bool {
     for i in 0..e.dials.len_linear() { if !e.dials[i].over && !e.dials[i].direct && e.dials[i].conn.may_reach() { return true } }
-    for i in 0..e.guests.len_linear() { if e.guests[i].open && !e.guests[i].over && !e.guests[i].direct && e.may_meet(e.guests[i].key) { return true } }
+    for i in 0..e.guests.len_linear() { if e.guests[i].open && !e.guests[i].over && !e.guests[i].direct && (e.guests[i].kin || e.may_meet(e.guests[i].key)) { return true } }
     false
 }
 

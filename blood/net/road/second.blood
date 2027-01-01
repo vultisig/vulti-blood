@@ -60,6 +60,9 @@ pub shareable service Second {
     fn also_by(_b: u64, _conn: u64, _relay: str) -> bool { false }
     /// The relay that the data of this connection goes by, "" if directly.
     fn relay_of(_b: u64, _conn: u64) -> str { "" }
+    /// The app's own session on this connection has proved that the other side is a device of this vault, or it is one no longer. From then on, and for as
+    /// long as the connection lasts, a direct way is looked for as with one that `known` names as ours; each side has to say it. Never waits.
+    fn kin(_b: u64, _conn: u64, _yes: bool) {}
     /// A person waits for the device with this address: said before a `dial` of it, which then looks for it wherever it may be.
     fn waited(_b: u64, _node: u64, _address: str) {}
     /// Of its relays that answered: which, the ms there and back as last measured, and how many ms ago that was. It measures when it starts, when the

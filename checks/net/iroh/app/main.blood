@@ -94,6 +94,7 @@ fn one(b: u64, w: [str]) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     if w[1] == "stays" { let text = ""; for x in iroh_app.stays_at(b, n) { text.push("$x ") }; return text }
     if w[1] == "by" { return "${iroh_app.also_by(b, n, w[3])}" }
     if w[1] == "relay" { return iroh_app.relay_of(b, n) }
+    if w[1] == "kin" { iroh_app.kin(b, n, w[3] == "yes") }
     if w[1] == "times" {
         let text = ""
         for x in iroh_app.times(b, n) { text.push("${x.relay},${x.took_ns / 1000},${(std.sys.Clock.now() - x.at) / 1_000_000} ") }
