@@ -81,7 +81,7 @@ jobs:
         with: { name: "vulti-blood-TEST-windows-${{ matrix.arch }}", path: "${{ runner.temp }}/try", retention-days: 14, if-no-files-found: error }
   windows:
     needs: build
-    if: "!cancelled() && inputs.only != 'clean'"
+    if: "!cancelled() && inputs.only != 'clean' && inputs.only != 't1'"
     strategy: { fail-fast: false, matrix: { include: [{ arch: x64, os: windows-2025, rust: "D:/rust" }, { arch: arm64, os: windows-11-arm, rust: "C:/rust" }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
@@ -198,3 +198,16 @@ jobs:
           set -o pipefail
           for w in shut card; do MADE=0 CERT="certutil -f -addstore Root" PYTHONUTF8=1 python checks/windows/bad_net.py programs/vulti.exe /d/moves/peer.exe "$(cygpath -m "$RUNNER_TEMP/$w")" $w | tr -d '\r' | tee "$RUNNER_TEMP/$w.said" || r=1
             echo "$w: $(tail -1 "$RUNNER_TEMP/$w.said"); $(grep 'of a processor' "$RUNNER_TEMP/$w.said" | sed 's/^ *//' | paste -sd';')" | tee -a "$GITHUB_STEP_SUMMARY"; done; exit ${r:-0}
+  t1:
+    needs: build
+    if: "!cancelled() && inputs.only == 't1'"
+    strategy: { fail-fast: false, matrix: { include: [{ os: windows-2022, arch: x64 }, { os: windows-2025, arch: x64 }, { os: windows-11-arm, arch: arm64 }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
+        with: { name: "programs-${{ matrix.arch }}", path: programs }
+      - run: bash checks/windows/t1.sh programs 30
