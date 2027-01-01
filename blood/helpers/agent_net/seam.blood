@@ -28,11 +28,13 @@ pub struct Oops { kind: str, why: str }
 fn bad(why: str) -> Oops { Oops { kind: "protocol", why: why.clone() } }
 
 fn core_error(o: Oops) -> bool {
-    match o.kind { "protocol" | "remote" | "eof" | "io" | "timeout" | "unreached" => false, _ => true }
+    match o.kind { "usage" | "protocol" | "remote" | "eof" | "io" | "timeout" | "unreached" => false, _ => true }
 }
 
 /// As the owner's device and the command line are told it (Engine.describe).
 fn Oops.told(o: Oops) -> str {
+    // The program's own text, on lines of its own.
+    if o.kind == "usage" { return o.why.clone() }
     // Another program's own word may be in it, of a host that has proved nothing yet, and it goes to a terminal.
     let b = std.bytes.Bytes.new()
     // Control characters of one byte, and those of two that begin with 0xc2: blanks.

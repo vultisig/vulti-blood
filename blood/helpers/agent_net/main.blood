@@ -107,7 +107,7 @@ fn run() needs { Vulti, std.os.Libc, std.sys.Net, std.sys.Poll, std.sys.Clock, s
             }
             h.close()
         },
-        _ => fail bad(USAGE),
+        _ => fail Oops { kind: "usage", why: USAGE.clone() },
     }
 }
 
