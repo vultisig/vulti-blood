@@ -186,6 +186,8 @@ pub struct Open {
     index: u64 = 0
     /// The log, and the disk, hold more than `contents` shows: the last reading failed.
     behind: bool = false
+    /// The log holds a use that the disk does not (`Then.Used`): it goes with the next save, or at Lock.
+    owes: bool = false
     /// What the decoy's activity was last kept for, and whether the box of locked events was told the same.
     activity_for: str = ""
     box_told: bool = false
@@ -263,7 +265,7 @@ pub fn Open.shows_all(o: Open) -> bool fails { app.call.Fault } { !o.behind && o
 pub fn Open.reconcile(mut o: Open, now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let failed: Option<app.call.Fault> = try { o.read(now)?; .None } catch { e => .Some(e) }
     o.behind = failed.is_some()
-    o.write(.None, now)?
+    o.write(o.made_ready(Mirrored {}, .None, now), now)?
     if failed is .Some(e) { fail e }
 }
 
@@ -339,6 +341,30 @@ fn Open.looked(o: Open, log: u64, now: u64) -> (std.bytes.Bytes, Vec<str>) needs
 /// The same, and the decoy vault with it (`keep_decoy`): each is read and settled first, and then both are written in ONE round over the slots. What
 /// one of them could not do does not keep the other from the disk.
 pub fn Open.keep(mut o: Open, now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let r = o.ready(now)
+    o.write(move r, now)?
+}
+
+/// Read and settled, and not on the disk: what the round needs besides the vault itself. The contents can be shown meanwhile. `wipe` it, or `write` does.
+pub struct Ready {
+    decoy: Mirrored = Mirrored {}
+    /// What the vault holds, as tags (`app.beside.have`); none: the decoy says nothing of it.
+    tags: Option<(Vec<str>, u64)> = .None
+    gone_blobs: Vec<str> = []
+    /// What could not be done: the round is made all the same, and says so.
+    failed: Option<app.call.Fault> = .None
+}
+pub fn Ready.wipe(mut r: Ready) { std.text.zeroize(mut r.decoy.what); r.decoy.shown.zeroize() }
+
+/// Read alone, for what need not be on the disk yet.
+pub fn Open.read_again(mut o: Open, now: u64) -> Ready needs { std.tasks.Tasks, key_shares.Vc } {
+    let failed: Option<app.call.Fault> = try { o.read(now)?; .None } catch { e => .Some(e) }
+    o.behind = failed.is_some()
+    Ready { failed: move failed }
+}
+
+/// The first half of a save: nothing here touches the disk.
+pub fn Open.ready(mut o: Open, now: u64) -> Ready needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } {
     let failed: Option<app.call.Fault> = try { o.read(now)?; .None } catch { e => .Some(e) }
     o.behind = failed.is_some()
     let ready: Option<Mirrored> = .None
@@ -352,19 +378,25 @@ pub fn Open.keep(mut o: Open, now: u64) needs { std.tasks.Tasks, app.device.Disk
         // What happened in the decoy came into this vault's log: it shows that too.
         if ready is .Some(m) { if m.real { let again: Option<app.call.Fault> = try { o.read(now)?; .None } catch { e => .Some(e) }; o.behind = again.is_some(); if move again is .Some(e) { failed = .Some(e) } } }
     }
-    let m = if move ready is .Some(x) { move x } else { Mirrored {} }
-    defer std.text.zeroize(mut m.what)
-    defer m.shown.zeroize()
-    // Before the round, which writes the box again with all else.
-    let _ = o.told(mut m)
-    try { o.write(std.mem.replace(mut m.new, .None), now)? } catch { e => { o.untold(); fail e } }
-    if failed is .Some(e) { fail e }
+    o.made_ready(if move ready is .Some(x) { move x } else { Mirrored {} }, move failed, now)
+}
+fn Open.made_ready(o: Open, move decoy: Mirrored, move failed: Option<app.call.Fault>, now: u64) -> Ready {
+    Ready { decoy: move decoy, tags: if o.stored.decoy { .None } else { .Some(app.beside.have(o.contents, now)) }, gone_blobs: o.contents.gone_blobs.clone(), failed: move failed }
 }
 
-/// To the disk, with the decoy's slot if that changed, and what follows a write.
-fn Open.write(mut o: Open, move decoy: Option<app.stored.Sealed>, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+/// The second half: to the disk, with the decoy's slot if that changed, and what follows a write.
+pub fn Open.write(mut o: Open, move r: Ready, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let x = move r
+    defer x.wipe()
+    // Before the round, which writes the box again with all else.
+    let _ = o.told(mut x.decoy)
+    try { o.round(std.mem.replace(mut x.decoy.new, .None), x, now)? } catch { e => { o.untold(); fail e } }
+    if x.failed is .Some(e) { fail e.clone() }
+}
+
+fn Open.round(mut o: Open, move decoy: Option<app.stored.Sealed>, r: Ready, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     // First what lies beside the slots, so that the round is the last that writes: it says of no file that it is newer than another.
-    app.beside.note_seen(o.stored, now, if o.stored.decoy { .None } else { .Some(app.beside.have(o.contents, now)) })
+    app.beside.note_seen(o.stored, now, r.tags.clone())
     let own = try { o.stored.saved_with(move decoy)? } catch { e => {
         // Nobody knows what is there now.
         o.stored.on_disk = .None
@@ -373,7 +405,7 @@ fn Open.write(mut o: Open, move decoy: Option<app.stored.Sealed>, now: u64) need
     o.stored.on_disk = std.mem.replace(mut own.on_disk, .None)
     app.device.Disk.moved()
     // The blobs of deleted files leave this device (VaultOps.swift:106).
-    for g in o.contents.gone_blobs { app.blobs.remove(g) }
+    for g in r.gone_blobs { app.blobs.remove(g) }
 }
 
 /// Opens records of the log, for the first reading, which is quick then; most of an unlock with many logins. It comes back after a quarter of a second, so
@@ -681,8 +713,12 @@ pub fn Open.resolve(mut o: Open, record: str, keep: Option<str>, now: u64) needs
 
 /// The same, or as an entry of its own.
 pub fn Open.settle(mut o: Open, record: str, what: Settled, now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    o.log_settled(record, what, now)?
+    o.keep(now)?
+}
+/// Into the log alone.
+pub fn Open.log_settled(mut o: Open, record: str, what: Settled, now: u64) needs { key_shares.Vc } fails { app.call.Fault } {
     let how = std.bytes.Bytes.new()
     match what { .Update { id } => { how.push_byte(0); mac.wire.put_text(mut how, id) }, .AddAsNew => how.push_byte(1), .Reject => how.push_byte(2) }
     let _ = app.call.checked(256, |mut out| mac.reconcile.vb_mac_unlocked_vault_resolve(o.unlocked, o.stored.vault, o.stored.log, record, how, now, mut out))?
-    o.keep(now)?
 }

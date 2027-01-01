@@ -32,7 +32,7 @@ green=; red=; end=0
 begin() { before=$end; end=0; }                 # a part begins: what it does to $end is its own
 ended() { if [ $end = 0 ]; then green="$green $1"; v=green; else red="$red $1"; v=FAILED; fi; echo "slow: part $1: $v at $at"; [ $before = 0 ] || end=$before; }
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-unset VB_OVER_INSTALLED VB_KIND VB_FOR REPLACES_RELEASED VB_TRIAL
+unset VB_OVER_INSTALLED VB_KIND VB_FOR REPLACES_RELEASED VB_TRIAL VB_DRY_RUN
 # The app's workspace and its compiler: for the parts that are of the app.
 if want tests || want devices || want gate || want walk || want asks; then
 if [ -z "${VB_MADE:-}" ]; then

@@ -1,7 +1,8 @@
 #!/bin/bash
 # installer.sh OLD-SETUP.exe NEW-SETUP.exe     puts the app on, over itself, over an older one, and off again, in a new Wine prefix. WINE IS NOT WINDOWS.
-# WIN: the tools. NATIVE=1, in Git Bash on a real Windows: with no Wine, in the account's own folders, for a machine that has no such app. The setups: windows/pkg/installer.sh's, versions 0.0.1 and 0.0.2.
+# WIN: the tools. NATIVE=1, in Git Bash on a real Windows: with no Wine, in the account's own folders, for a machine that has no such app. The setups: runner-build.sh's: release/version's VERSION, and the next.
 set -u; W=${WIN:-/opt/win} old=$(realpath "$1") new=$(realpath "$2"); P=$(mktemp -d); export WINEPREFIX=$P/prefix; good=0 bad=0; N="Vulti Blood Screens"
+V=$(sed -n 's/^VERSION=//p' "$(dirname "$0")/../../release/version") || exit 2; X=${V%.*}.$((${V##*.} + 1))   # the one number that a person is shown (decision 103)
 if [ -n "${NATIVE:-}" ]; then export MSYS2_ARG_CONV_EXCL='/S;/v;/ve;/d;/f;HKCU'; wine() { [ "$1" != wineboot ] || return 0; timeout 100 "$@" 2>/dev/null; }
 else wine() { timeout 100 "$W/wine.sh" "$@" 2>/dev/null; }; fi
 ok() { if "${@:2}"; then good=$((good + 1)); echo "ok   $1"; else bad=$((bad + 1)); echo "FAIL $1"; fi; }
@@ -33,7 +34,7 @@ tables "$old" "install"
 for f in NOTICE THIRD-PARTY-NOTICES.md; do ok "$f is there" test -s "$D/$f"; done
 ok "the Start menu has it" test -s "$menu"
 ok "the desktop has it" test -s "$U/Desktop/$N.lnk"
-ok "Windows' list of programs has its version" test "$(reg DisplayVersion)" = 0.0.1
+ok "Windows' list of programs has its version" test "$(reg DisplayVersion)" = "$V"
 ok "it installs for this account alone" no test -e "$C/$N"
 ok "the browser extension is there" test -s "$D/extension/manifest.json"
 mkdir -p "$L/$N/slots"; echo vault > "$L/$N/slots/a"; echo mine > "$D/mine.txt"
@@ -44,8 +45,8 @@ sleep 30 | wine "$D/vulti-mcp.exe" & sleep 2
 ok "a newer one over it, with a helper open" wine "$new" /S
 tables "$new" "upgrade"
 ok "the helper is there anew" test -s "$D/vulti-mcp.exe"
-ok "the version is the newer one's" test "$(reg DisplayVersion)" = 0.0.2
-if [ -n "${SIGNS:-}" ]; then ok "Windows finds its icon, its name and the version in it" test "$(wine "$SIGNS" "$(if [ -n "${NATIVE:-}" ]; then cygpath -w "$D/vulti.exe"; else echo "Z:$D/vulti.exe"; fi)" | tr -d '\r')" = "$N | 0.0.2, an experiment | 0.0.2.0 | 1 icon, its largest picture 67624 bytes | manifest there"; fi
+ok "the version is the newer one's" test "$(reg DisplayVersion)" = "$X"
+if [ -n "${SIGNS:-}" ]; then ok "Windows finds its icon, its name and the version in it" test "$(wine "$SIGNS" "$(if [ -n "${NATIVE:-}" ]; then cygpath -w "$D/vulti.exe"; else echo "Z:$D/vulti.exe"; fi)" | tr -d '\r')" = "$N | $X, an experiment | $X.0.0 | 1 icon, its largest picture 67624 bytes | manifest there"; fi
 ok "the vault's folder is as it was" test "$(cat "$L/$N/slots/a")" = vault
 ok "off again" wine "$D/uninstall.exe" /S; for _ in $(seq 20); do wine reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\org.vulti.blood.screens' > /dev/null 2>&1 || break; sleep 1; done   # its last deed
 for f in vulti.exe vulti-native-host.exe vulti-mcp.exe symbols.otf vulti.ico LICENSE.txt uninstall.exe; do ok "$f is gone" no test -e "$D/$f"; done

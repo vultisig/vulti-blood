@@ -6,7 +6,7 @@
 - **Of:** Flag projections written by hand in `stage.py` for both sides. From the sources: `may_run` (cut from `patient.blood`) and the newer-share comparison (from `Storage.swift` and `stored.blood`, with scalars substituted). Two Swift and seven Blood files are pinned by SHA-256; substrings must occur in order.
 - **Shows:** For four pairs the two projections return the same value on all flags. For ten pairs they differ exactly on the stated flags; the README lists those ten differences.
 - **Assumes:** That each projection says what its program does. The history theorem assumes that both sequences obey the same one-step rule (the two rules are the same text) on the same inputs from the same start, with the same vault; that is its conclusion for one step.
-- **Does not show:** That Swift and Blood saves give the same slot contents or epochs, that writers are kept apart, crash behaviour, or whether any listed difference can be reached.
+- **Does not show:** That Swift and Blood saves give the same slot contents or epochs, that writers are kept apart, crash behaviour, or whether any listed difference can be reached. Blood refuses an image that does not read back as what it was made of (`Stored.reads_back`); Swift has no such step, and no pair here compares it.
 <!-- scope:end -->
 
 [Staging](stage.py) reads Vulti Swift Storage and VaultOps at
@@ -64,10 +64,11 @@ without assuming every input state is reachable.
 ## Interleaving outside the theorem
 
 Swift DecoyOps.keep calls save, which consults newerInSlot under io.
-Blood Open.mirrored calls d.sealed before Open.keep hands the sealed image
-to saved_with or Open.keep_decoy passes it to write_all. The critical
-section then writes the supplied companion bytes without rechecking its
-epoch. If both start with epoch 7 and another writer publishes epoch 9
+Blood Open.mirrored calls d.sealed in the first half of a save (Open.ready);
+the second half (Open.write, then Open.round) hands the sealed image to
+saved_with. In a save of the app the window takes a turn between the two.
+Open.keep_decoy passes its image to write_all. The critical section then
+writes the supplied companion bytes without rechecking its epoch. If both start with epoch 7 and another writer publishes epoch 9
 in the gap, the projected Blood write restores 7 while Swift keeps 9.
 This conditional result leaves open whether the application permits this
 schedule. It assumes the same vault, a readable intervening image, no

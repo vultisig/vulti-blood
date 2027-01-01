@@ -7,7 +7,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(root / "checks"))
 import brand, look
 POPUP = "blood/ext/browser/popup.html"
-READ = ["checks/brand.py", "release/look.py", "release/names.py", "release/lib.sh", brand.INK, brand.TONES, POPUP, *brand.FILES, *("release/gold/" + f for f in look.TWINS)]
+READ = ["checks/brand.py", "release/look.py", "release/names.py", "release/released.py", "release/released-names", "release/file_names.py", "release/lib.sh", brand.INK, brand.TONES, POPUP, *brand.FILES, *("release/gold/" + f for f in look.TWINS)]
 
 
 def swap(f, a, b): t = f.read_text(); assert t.count(a), (f, a); f.write_text(t.replace(a, b))
@@ -22,7 +22,7 @@ BROKEN = [
     ("the gold row turned red", brand.TONES, lambda t: swap(t / brand.TONES, "[0x7D581D", "[0xB3122A")),
     ("another gold in the popup than the app's", "popup, gold", lambda t: swap(t / "release/look.py", "--accent: #e9c088", "--accent: #e9c0ff")),
     ("a look that is always red", "look()", lambda t: swap(t / "release/names.py", 'return "gold" if', 'return "red" if')),
-    ("a look that is gold in a test build", "look()", lambda t: swap(t / "release/names.py", 'os.environ.get("VB_KIND", "test") == "release" and os.environ.get("REPLACES_RELEASED") == "yes" else "red"', 'os.environ.get("REPLACES_RELEASED") == "yes" else "red"')),
+    ("a look that is gold in a test build", "look()", lambda t: swap(t / "release/names.py", 'os.environ.get("VB_KIND", "test") == "release" and "yes" in', '"yes" in')),
 ]
 bad = 0
 with tempfile.TemporaryDirectory() as d:

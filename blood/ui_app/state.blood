@@ -508,6 +508,11 @@ pub struct App {
     wave: Wave = Wave {}
     orbit: Orbit = Orbit {}
     sky: app.sky.Sky = app.sky.Sky {}
+    /// A phone's whole screen, where the home's ground reaches under the system's bars (`on_screen`). 0: the ground is as large as the page.
+    screen_w: f32 = 0.0
+    screen_h: f32 = 0.0
+    /// Goes on with everything that may change a page: all that happens but the clock of what moves by itself (`kept`).
+    page_turn: u64 = 0
     /// For how many seconds the home has moved since the window was last touched or changed (`rests`).
     untouched: f32 = 0.0
     frontmost: bool = true
@@ -588,6 +593,10 @@ pub struct App {
     /// Changes came over a link and are in the log, and not in the list yet (`App.poll`): who shows as synced with. And when that was last done in a long one.
     came: Option<(u8, str)> = .None
     came_shown: u64 = 0
+    /// What was read last is all that the log had, when a use was put into it.
+    used_alone: bool = false
+    /// The logins before a "Keep both" that is being saved.
+    both_had: std.BTreeSet<str> = std.BTreeSet.new()
     frames: app.Frames = app.Frames {}
     /// When the vault was last read again (`catch_up`).
     behind_at: u64 = 0
@@ -667,6 +676,24 @@ pub fn App.drop_found(mut s: App) {
     s.hide()
 }
 
+/// What a locked device shows of a secret: what Get found, and a code that was shared or is being read.
+fn App.shows_found(s: App) -> bool { !s.open.there() && (s.got.is_some() || s.items.asked.code.is_some()) }
+/// Whether it matters that nobody has touched anything: else nothing wakes for it.
+pub fn App.idle_counts(s: App) -> bool { s.open.there() || s.shows_found() }
+/// A locked device that is left: what Get found goes, wiped, and what was typed for it, as at a Lock. A form over the home stays as it is. So does an ask; its code
+/// goes, and with a code that its field has, the page.
+pub fn App.end_found(mut s: App) {
+    if s.open.there() { return }
+    empty(mut s.fields[GET])
+    s.drop_found()
+    if s.items.typing == .Some(PLAIN + GET) { s.items.typing = .None }
+    if s.sheet == (Sheet.Items { sheet: .WifiCode { id: "" } }) { s.close_form() }
+    if s.items.asked.code.is_some() { if s.items.asked.sent { next_ask(mut s) } else { s.items.asked.forget(s.now) } }
+    s.version += 1
+    // Off the picture too, also of a window that nobody can see: it must not be there for a moment when it is seen again. Whoever calls this from no message draws anew (`version`).
+    s.page_anew()
+}
+
 pub fn App.drop_picture(mut s: App) {
     let p = std.mem.replace(mut s.picture, .None)
     if move p is .Some(x) { let q = move x; q.rgba.zeroize() }
@@ -688,6 +715,7 @@ pub fn App.clear_fields(mut s: App) {
 
 /// The vault is closed: `Lock` and the end of the app.
 pub fn App.close(mut s: App) {
+    s.page_anew()
     s.wants_third = false
     s.clear_backup()
     s.locks_after = false
@@ -955,7 +983,10 @@ fn App.use_now(mut s: App, id: str) {
     let before = s.open.stored.recent.lookup(id) ?? 0
     for u in s.open.contents.last_used { if u.0 == id { before = std.num.max(before, u.1) } }
     if s.used_before.lookup(id).is_none() || before + 60 < s.now { s.used_before.insert(id.clone(), before); s.used_said = .None }
+    let (version, known) = (s.open.version, s.open.stored.recent.contains(id))
     s.open.note_used(id, s.now)
+    // Get says which logins were used at all, and not when.
+    if known { s.only_used(version) }
 }
 
 /// "Added 2 Dec 2026 · Last used today 14:05" (`Dates.addedAndUsed`, EntryList.swift:516).
@@ -1155,7 +1186,9 @@ const SECRET_FOR: u64 = 60000
 
 pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     // What nobody did does not count as being there.
-    if !(msg is .Now { .. } || msg is .Tick || msg is .LookIdle || msg is .Rang || msg is .Size { .. } || msg is .CopiedOver { .. } || msg is .Sys { .. }) { s.touched_at = s.now; s.untouched = 0.0 }
+    let alone = msg is .Now { .. } || msg is .Tick || msg is .LookIdle || msg is .Rang || msg is .CopiedOver { .. } || msg is .Sharing { msg: .Meet }
+    if alone { s.page_later() } else { s.page_anew() }
+    if !(alone || msg is .Size { .. } || msg is .Sys { .. }) { s.touched_at = s.now; s.untouched = 0.0 }
     // Work (including Inbox and Lock) changes the page by itself, and whatever message comes next is the first to see it.
     let before = if s.wave.known { s.wave.last } else { s.focus_scene() }
     let action = orbit_action(msg)
@@ -1566,12 +1599,12 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Sky { touch } => if s.home_moves() { let all = s.badges(); s.sky.touch(touch, c.now_ns(), all, s.vaults.other == 0) },
         .Tick => (),
         .Rang => s.rang = true,
-        .LookIdle => s.look_idle = s.open.there(),
+        .LookIdle => s.look_idle = s.idle_counts(),
         // The main window closes: it locks, and the app goes on only for the SSH agent (VultiMacApp.swift:42, 129).
         .MainClosed => {
             s.window = false
             eye_close(mut s)
-            if s.open.there() { s.todo.push(.Lock) }
+            if s.open.there() { s.todo.push(.Lock) } else { s.end_found() }
             if !app.system.stays(s) { c.forget_copied(); c.quit() }
         }
         // A copied secret goes with the app (`VultiMacApp.swift:132`).
@@ -1644,10 +1677,11 @@ fn App.untouched(s: App, at: u64, stored: str) -> bool {
 }
 
 /// Nobody has touched anything for `idle` milliseconds: locks when it is time (`AppModel.checkIdle`).
-/// An agent's grant holds it off until it ends; an ask only ten minutes more.
+/// An agent's grant holds it off until it ends; an ask only ten minutes more. On a locked device what Get found goes, after the same time.
 pub fn App.check_idle(mut s: App, idle: u64) {
     s.look_idle = false
-    if !s.open.there() || s.system.grant.is_some() { return }
+    if !s.open.there() { if s.shows_found() && app.autolock.due(idle, false, false) { s.end_found() }; return }
+    if s.system.grant.is_some() { return }
     // Neither a watch nor another device that never answers keeps the vault open for ever: it is waited for as an ask is, from its last message on.
     let run = s.other_flow()
     let steps = if run { s.run_steps() } else { 0 }
@@ -1686,7 +1720,7 @@ pub fn App.left_page(mut s: App) {
 pub fn App.check_away(mut s: App, gone: u64) -> bool {
     if !app.autolock.away(gone, s.open.there() && app.system.asked(s)) { return false }
     if s.open.there() || s.is_running("open") || s.running.any({ r => r.opens }) { if !s.todo.any({ d => d is .Lock }) { s.todo.push(.Lock) } }
-    else if s.screen == .Locked && !s.in_flow() { s.drop_found() }
+    else if s.screen == .Locked && !s.in_flow() { s.end_found() }
     else if !app.system.in_first_run(s) { app.system.wrist_done(mut s); s.stop(); s.rest() }
     true
 }

@@ -26,8 +26,8 @@ fun lay(m: Map<String, Any?>, to: File, main: File) {
 }
 
 @Suppress("UNCHECKED_CAST")
-/** back <version> <vault0 or vault1 of that version's folder> <the app's folder, or the home in it>: what the Blood app left there, opened by the released version. */
-fun back(dir: File, n: String, made: File, app: File) {
+/** back <version> <vault0 or vault1 of that version's folder> <the app's folder, or the home in it> [logins made in the app, 1]: what the Blood app left there, opened by the released version. */
+fun back(dir: File, n: String, made: File, app: File, more: Int = 1) {
     val v = versions(dir, listOf(n)).getValue(n); val net = Net()
     val m = java.io.ObjectInputStream(File(made, "export.ser").inputStream()).use { it.readObject() } as HashMap<String, Any?>
     fun all(d: String) = LinkedHashMap<String, ByteArray>().also { o -> File(app, d).listFiles().orEmpty().filter { it.isFile && !it.name.startsWith(".") && it.name.matches(Regex("[0-9a-f]+")) }.forEach { f -> o[f.name] = f.readBytes() } }
@@ -38,9 +38,9 @@ fun back(dir: File, n: String, made: File, app: File) {
     val was = File(made, "shown.tsv").readLines().associate { l -> l.split("\t").let { it[0] to String(Base64.getDecoder().decode(it[1])) } }
     val now = v.text("dump", v.call("open", d, key, File(made, "name.txt").readText())!!); v.call("lock", d)
     val new = now.keys.filter { it.startsWith("entries/") && it !in was }
-    check(new.size == 1 && now.getValue(new[0]).contains("Back-1!word")) { "$n: the login made in the Blood app: $new" }
+    check(new.size == more && (more == 0 || new.count { now.getValue(it).contains("Back-1!word") } == 1)) { "$n: the $more logins made in the Blood app: ${new.size}" }
     for ((k, x) in was) if (k.startsWith("entries/") || k.startsWith("bytes/") || k.startsWith("pending/") || k == "decoy" || k == "shared") check(now[k] == x) { "$n: $k after the app\n" + apart(x, now[k]) }
-    if (m["file:quick"] != null) check((v.call("get", d, "back.example") as List<*>).any { "$it".contains("Back-1!word") }) { "$n: Get does not find the login made in the app" }
+    if (m["file:quick"] != null && more > 0) check((v.call("get", d, "back.example") as List<*>).any { "$it".contains("Back-1!word") }) { "$n: Get does not find the login made in the app" }
 }
 
 // desk <out> <versions> <seed> <logins>: the same vaults as the released desktop app itself writes them on a disk, by its own DesktopStore, and moves them into homes.
@@ -78,11 +78,11 @@ private fun keep(to: File, code: String, name: String, shown: Map<String, String
     java.io.ObjectOutputStream(File(to, "export.ser").outputStream()).use { it.writeObject(HashMap(m)) } }
 
 @Suppress("UNCHECKED_CAST")
-fun deskback(dir: File, n: String, made: File, app: File, home: String) {
+fun deskback(dir: File, n: String, made: File, app: File, home: String, more: Int = 1) {
     val v = versions(dir, listOf(n)).getValue(n); val net = Net()
     val m = java.io.ObjectInputStream(File(made, "export.ser").inputStream()).use { it.readObject() } as HashMap<String, Any?>
     if (home != "flat") check(v.call("stuck", app.path) == false) { "$n: the released app says that it cannot read its storage" }
-    returned(v, n, made, v.call("fromDisk", net, m, app.path, home.toIntOrNull())!!, true, app.name.endsWith("waiting") || app.name.endsWith("homes"))
+    returned(v, n, made, v.call("fromDisk", net, m, app.path, home.toIntOrNull())!!, true, app.name.endsWith("waiting") || app.name.endsWith("homes"), more)
 }
 /** A store that a build of ours wrote under the released names, its vault opened here with the picture key alone, one login added, and written there again. */
 @Suppress("UNCHECKED_CAST")
@@ -98,15 +98,15 @@ fun older(dir: File, n: String, made: File, app: File, picture: File, name: Stri
     // What this version does not know by name it leaves where it is; its slots it writes whole.
     File(app, "slots").deleteRecursively(); v.call("toDisk", d, app.path, null)
 }
-private fun returned(v: Version, n: String, made: File, d: Any, quick: Boolean, waits: Boolean = false) {
+private fun returned(v: Version, n: String, made: File, d: Any, quick: Boolean, waits: Boolean = false, more: Int = 1) {
     val key = v.call("key", File(made, "code.txt").readText(), PASS)
-    if (quick) check((v.call("get", d, "back.example") as List<*>).any { "$it".contains("Back-1!word") }) { "$n: Get does not find the login made in the app" }
+    if (quick && more > 0) check((v.call("get", d, "back.example") as List<*>).any { "$it".contains("Back-1!word") }) { "$n: Get does not find the login made in the app" }
     val was = File(made, "shown.tsv").readLines().associate { l -> l.split("\t").let { it[0] to String(Base64.getDecoder().decode(it[1])) } }
     val now = v.text("dump", v.call("open", d, key, File(made, "name.txt").readText())!!); v.call("lock", d)
     // One made while locked in the released app: taken in as a login, or it waits for the person to look at it.
     if (waits) check(now.any { (k, x) -> (k.startsWith("entries/") || k.startsWith("pending/")) && x.contains("waiting.example") && x.contains("typed while locked") }) { "$n: the save that waited is lost" }
     val new = now.keys.filter { it.startsWith("entries/") && it !in was && !now.getValue(it).contains("waiting.example") }
-    check(new.size == 1 && now.getValue(new[0]).contains("Back-1!word")) { "$n: the login made in the Blood app: $new" }
+    check(new.size == more && (more == 0 || new.count { now.getValue(it).contains("Back-1!word") } == 1)) { "$n: the $more logins made in the Blood app: ${new.size}" }
     for ((k, x) in was) if (k.startsWith("entries/") || k.startsWith("bytes/") || k.startsWith("pending/") || k == "decoy" || k == "shared") check(now[k] == x) { "$n: $k after the app\n" + apart(x, now[k]) }
 }
 

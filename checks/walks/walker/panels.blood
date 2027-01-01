@@ -39,7 +39,7 @@ pub layer Panels(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, table
     fn leave(ticket: u64) { if ticket > OURS { if move app.host.taken(table, ticket) is .Some(a) { app.host.plain(move a) } } else { provide { app.filer.Clerk(files) } { app.host.Host.leave(ticket) } } }
     fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
     /// Settings are kept as on a Mac; dates and sizes are said in some way.
-    fn now(ask: app.host.Now) -> app.host.Said {
+    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Boot { return app.host.standing() }
         match ask {
             .Flag { key } => if kept(files, "set/$key").is_some() { .Yes } else { .No }
             .SetFlag { key, on } => { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { if on { f.set("set/$key", [1]) } else { let _ = f.take("set/$key") } }); .Yes }

@@ -89,7 +89,7 @@ struct ListBar { lock: f32, title: f32, tools: f32, search: f32, compact: bool, 
 /// Collapse idle Search first, then the tools. Keep a live query editable.
 fn list_bar(s: App, mut v: ui.View<Msg>) -> ListBar {
     let lock = lock_width(s, mut v)
-    let title = v.measure_text(if s.iphone_list() { "Vulti" } else { "Vulti Blood" }, app.look.font(if s.iphone_list() { app.look.BODY } else { 15.0 }, ui.FACE_SEMIBOLD))
+    let title = v.measure_text(if s.iphone_list() { "Vulti" } else { app.own_name.NAME }, app.look.font(if s.iphone_list() { app.look.BODY } else { 15.0 }, ui.FACE_SEMIBOLD))
     measured_bar(s, lock, title)
 }
 
@@ -162,7 +162,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
             if s.finding && s.bottom_search() { return }
             if bar.alone { search_field(s, mut v, bar.search, c, native); return }
             if bar.title > 0.0 {
-                app.look.say(mut v, "name", if phone { "Vulti" } else { "Vulti Blood" }, if phone { app.look.BODY } else { 15.0 }, ui.FACE_SEMIBOLD, bar_ink(s, c))
+                app.look.say(mut v, "name", if phone { "Vulti" } else { app.own_name.NAME }, if phone { app.look.BODY } else { 15.0 }, ui.FACE_SEMIBOLD, bar_ink(s, c))
                 v.describe_heading()
             }
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })

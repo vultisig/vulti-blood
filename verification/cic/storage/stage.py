@@ -69,7 +69,9 @@ pins={
     # Since the secure session's change the room for the log's bytes is s.log_room(), not 65536: the
     # order of the read, the seal and the mark, which the model follows, is as it was.
     'Stored.sealed': '993e65b1820f591a063c8864eeb3a1e5cbe4323f40b773d78a5ed3d462bb9441',
-    'Stored.sealed_in': 'f570545f7c6a922f2f1487edc1e3d590bceaca7df1b7672feadc428d7732d415',
+    # Its last step reads the sealed bytes once more (reads_back) and fails where they do not say what they
+    # were made of: then nothing is written, which the model has as `survives` false.
+    'Stored.sealed_in': 'ab857bfd66f7523b9668b5b07cdd2298fdf52fe4d494e1629540a66832b186a5',
 }
 for name,expected in pins.items():
     i=stored.index('fn '+name+'(')

@@ -3,12 +3,12 @@
 # WORDS is the optional i18n/words directory. Without it the app falls
 # back to its built-in English, as in a standalone development build.
 # The staged font check needs fontTools, as does font generation.
-# VERSION: by default release/version's VERSION.BUILD. The names: blood/ui_app/core/own_name.blood's; in a release build (VB_KIND=release,
+# VERSION: by default release/version's, the one number that people see (decision 103). The names: blood/ui_app/core/own_name.blood's; in a release build (VB_KIND=release,
 # release/lib.sh) VULTI_APP_NAME, VULTI_BUNDLE_ID and VULTI_HOST_NAME, with no default; the words "an experiment" stay until the owner says VULTI_REVIEWED=yes. Every file in it has the
 # commit's time, and the experiment's copy of the browser extension is left out. MSI: a path; then the same files go into an MSI there too (msi.py). STAGE: a new folder to lay the installer's files in, which then stays; without it a temporary one.
 set -eu; here=$(cd "$(dirname "$0")" && pwd); exe=$(realpath "$1") sym=$(realpath "$2") out=$(realpath -m "$3")
 vb_root=$(cd "$here/../.." && pwd); . "$vb_root/release/lib.sh"
-v=${4:-$VB_VERSION.$VB_BUILD}
+v=${4:-$VB_VERSION} four=${4:-$VB_VERSION}.0.0.0; four=$(echo "$four" | cut -d. -f1-4)   # Windows' fixed number has four places: 26.64.0.0
 name=$(vb_name NAME) id=$(vb_name ID) host=$(vb_name HOST)
 for x in "$name" "$id" "$host"; do case $x in ''|*[\"\\\$\`]*) vb_die "'$x' cannot be a name in the installer" ;; esac; done
 if vb_reviewed; then about=$name; else about="$name: an experiment, for test vaults alone"; fi
@@ -33,5 +33,5 @@ python3 "$vb_root/checks/notices/parts.py" put windows "$w/notices"; cp "$w/noti
 arm=$(python3 "$here/machines.py" "$w")
 # The same commit, the same bytes: NSIS keeps each file's time, and stamps the installer and the uninstaller with SOURCE_DATE_EPOCH.
 find "$w" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
-makensis -V2 -NOCD $arm $tables $ext "-DNAME=$name" "-DID=$id" "-DHOST=$host" "-DABOUT=$about" "-DFROM=$w" "-DICON=$w/vulti.ico" "-DOUT=$out" "-DVERSION=$v" "$here/installer.nsi"; ls -l "$out"
+makensis -V2 -NOCD $arm $tables $ext "-DNAME=$name" "-DID=$id" "-DHOST=$host" "-DABOUT=$about" "-DFROM=$w" "-DICON=$w/vulti.ico" "-DOUT=$out" "-DVERSION=$v" "-DFOUR=$four" "$here/installer.nsi"; ls -l "$out"
 [ -z "${MSI:-}" ] || { HOST=$host python3 "$here/msi.py" "$w" "$MSI" "$name" "$id" "$v" "$([ -n "$arm" ] && echo arm64 || echo x64)"; ls -l "$MSI"; }

@@ -1,7 +1,7 @@
 # The look under the released name
 
 A build that takes the released app's place (`VB_KIND=release REPLACES_RELEASED=yes`) looks like the released app: its gold, its icons, its labels. Every other build, test and trial ones
-too, is Vulti Blood's red, as before. One switch: `release/names.py`, `look()`, by the same two variables that give the name.
+too, is Vulti Blood's red, as before. The Mac's dry run of that build (`VB_DRY_RUN=yes`) is gold too. One switch: `release/names.py`, `look()`, by the same two variables that give the name.
 
 | What | Where it comes from |
 |---|---|

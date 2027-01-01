@@ -93,7 +93,7 @@ typedef NSString *NSAttributedStringKey;
 @property(readonly) void *mutableBytes; - (void)resetBytesInRange:(NSRange)r; + (instancetype)dataWithLength:(NSUInteger)n;
 @end
 @interface NSNumber : NSObject <NSCopying>
-@property(readonly) double doubleValue; @property(readonly) int intValue;
+@property(readonly) double doubleValue; @property(readonly) int intValue; @property(readonly) unsigned long long unsignedLongLongValue;
 + (NSNumber *)numberWithUnsignedLongLong:(unsigned long long)v; + (NSNumber *)numberWithUnsignedLong:(unsigned long)v; + (NSNumber *)numberWithBool:(BOOL)v; + (NSNumber *)numberWithInt:(int)v;
 @end
 @interface NSArray<__covariant T> : NSObject <NSCopying>
@@ -107,7 +107,7 @@ typedef NSString *NSAttributedStringKey;
 @interface NSMutableArray<T> : NSArray<T>
 + (instancetype)arrayWithCapacity:(NSUInteger)n;
 - (void)addObject:(T)o;
-- (void)removeObjectAtIndex:(NSUInteger)i;
+- (void)removeObjectAtIndex:(NSUInteger)i; - (void)removeObjectIdenticalTo:(T)o;
 - (void)removeAllObjects;
 @end
 @interface NSDictionary<__covariant K, __covariant V> : NSObject <NSCopying>
@@ -156,7 +156,7 @@ typedef uint64_t dispatch_time_t;
 #define DISPATCH_TIME_NOW 0ull
 #define NSEC_PER_SEC 1000000000ull
 #define NSEC_PER_MSEC 1000000ull
-typedef enum { CLOCK_MONOTONIC_RAW = 4 } clockid_t;
+typedef enum { CLOCK_MONOTONIC_RAW = 4, CLOCK_UPTIME_RAW = 8 } clockid_t;
 uint64_t clock_gettime_nsec_np(clockid_t c);
 @interface NSTimer : NSObject
 + (NSTimer *)scheduledTimerWithTimeInterval:(NSTimeInterval)s repeats:(BOOL)r block:(void (^)(NSTimer *timer))b;
@@ -166,6 +166,7 @@ uint64_t clock_gettime_nsec_np(clockid_t c);
 dispatch_time_t dispatch_time(dispatch_time_t t, int64_t d);
 void dispatch_async(dispatch_queue_t q, void (^b)(void));
 void dispatch_after(dispatch_time_t t, dispatch_queue_t q, void (^b)(void));
+Class NSClassFromString(NSString *n);
 @interface NSError : NSObject @property(readonly) NSInteger code; @end
 @interface NSKeyedArchiver : NSObject + (NSData *)archivedDataWithRootObject:(id)o requiringSecureCoding:(BOOL)y error:(NSError **)e; @end
 @interface NSKeyedUnarchiver : NSObject + (id)unarchivedObjectOfClass:(Class)c fromData:(NSData *)d error:(NSError **)e; @end

@@ -28,6 +28,7 @@ umask 077; D=~/vulti-before-$(date +%Y%m%d-%H%M); mkdir "$D"
 ditto ~/Library/Application\ Support/Vulti "$D/own"
 ditto ~/Library/Group\ Containers/<team>.org.vulti.shared "$D/group"     # macOS asks whether Terminal may: yes
 ditto /Applications/Vulti.app "$D/Vulti.app"
+[ ! -d /Users/Shared/Vulti ] || ditto /Users/Shared/Vulti "$D/accounts"     # what the accounts of this Mac share, if it is there
 defaults export org.vulti.app "$D/settings.plist"
 diff -rq ~/Library/Application\ Support/Vulti "$D/own"; diff -rq ~/Library/Group\ Containers/<team>.org.vulti.shared "$D/group"; codesign --verify --deep --strict "$D/Vulti.app"
 ```
@@ -41,11 +42,25 @@ The last line has to say nothing but sockets. The copy is as private as the vaul
 3. Unlock with the other device beside it. The number of entries as written down; five logins, a card, a file, a 2FA code by eye.
 4. Save one made-up login; see it come to the other device; delete it there; see it go here.
 
+## Before and after, without an export in the clear
+
+No CSV of a vault in use: it would lie on the disk with every password in it. Instead, the same list twice, once in 26.9 just before and once in Blood just after, and a phone on 26.9 beside both as the witness:
+
+1. The number of entries: of all, and of each kind (logins, cards, notes, files, passkeys). The same number on the phone.
+2. The health page's figures: how many weak, reused, old. They are made from every password, so one that is damaged or missing moves them. Not wholly by the same rules: ours also flags a password that holds the login's own site or user name, so Blood's figure may be a little higher, never lower. The letters' "All" counts rows, and a site with several logins is one row, in both apps.
+3. The devices and the vaults by name, and who shares.
+4. Ten entries by eye, chosen before and the same after: the oldest, the newest, the longest note, one with letters beyond English, a card, one with a 2FA code (the code equal to the phone's at the same moment), one with password history, a file opened, a passkey used.
+5. An encrypted backup made in 26.9 before, and one in Blood after, each opened once elsewhere with the key: the same numbers in both. They are also the way back of last resort.
+6. The folders: names and sizes of both, `find . -type f -exec shasum -a 256 {} +`, before and after. Nothing that was there may be gone. Hashes of sealed files change at a save; that they changed says nothing.
+7. One made-up login saved on each side comes to the other, and its deletion too. Then 1 again.
+
+Any difference in 1 to 5: save nothing more, take no second try, go to "Back".
+
 ## Back
 
 **First way, for anything that is wrong but where the vault still opens: the app alone.** Quit Blood, its login item too; put 26.9 from the copy back under its name; start it; unlock. It reads what Blood wrote, and has what was saved meanwhile. Seen on a Mac under scratch names with one team and one certificate, and on Linux with 26.7 and 26.9. The files that Blood added (`had-vault` and locks) lie there unused.
 
-**Second way, only if the vault does not open in either app: the folders too.** Close both apps. Move OWN aside; move what is in GROUP aside, and not GROUP itself, which is the system's; `ditto` both back from the copy; then 26.9. What was saved on this Mac since the copy is then only on the other devices, and comes back from them at the next meeting. For Blood such a return was run on Linux beside 26.9 and lost nothing; with 26.9 itself as the one that goes back it has not been run°.
+**Second way, only if the vault does not open in either app: the folders too.** Close both apps. Move OWN aside; move what is in GROUP aside, and not GROUP itself, which is the system's; `ditto` both back from the copy; then 26.9. (`/Users/Shared/Vulti` stays as it is: both apps read it, and other accounts of the Mac may have written there since. Its copy is for a folder that is gone or damaged.) What was saved on this Mac since the copy is then only on the other devices, and comes back from them at the next meeting. For Blood such a return was run on Linux beside 26.9 and lost nothing; with 26.9 itself as the one that goes back it has not been run°.
 
 **Third way: this Mac is lost to the vault.** The other two devices open it together and take the Mac as a new one. With only one left, the emergency key.
 

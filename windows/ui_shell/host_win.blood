@@ -17,7 +17,7 @@ pub shareable extern service Win32 {
     fn remind(oldest: i64, words: [u8], shown_at: [u8]) = "vw_remind"
 }
 /// The version of release/version (app.build_kind, written by release/names.py), for a program that no installer has stamped.
-fn own_version() -> str { "${app.build_kind.VERSION}.${app.build_kind.BUILD}" }
+fn own_version() -> str { app.build_kind.VERSION.clone() }
 
 // The numbers are c/system.c's.
 const OPEN: u32 = 1
@@ -48,7 +48,8 @@ fn version_of_resource(b: [u8]) -> str {
     let major = std.bytes.load_u16_le(b, 50)
     let minor = std.bytes.load_u16_le(b, 48)
     let patch = std.bytes.load_u16_le(b, 54)
-    "$major.$minor.$patch"
+    // 26.64 in four places is 26.64.0.0: a person is told the two that count (decision 103).
+    if patch == 0 { "$major.$minor" } else { "$major.$minor.$patch" }
 }
 
 fn windows_version(programs: str) -> str needs { Win32 } {

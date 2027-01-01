@@ -182,15 +182,15 @@ def ink():
 
 
 def switch():
-    """One switch: gold exactly where a release build takes the released app's place, by release/names.py."""
+    """One switch: gold exactly where a release build takes the released app's place, or is the dry run of that, by release/names.py."""
     import os
-    was = {k: os.environ.pop(k, None) for k in ("VB_KIND", "REPLACES_RELEASED")}; got = {}
-    for kind in ("test", "release"):
-        for takes in ("", "yes"): os.environ.update(VB_KIND=kind, REPLACES_RELEASED=takes); got[kind, takes] = names.look()
+    ways = [(k, t, d) for k in ("test", "release") for t, d in (("", ""), ("yes", ""), ("", "yes"))]; keys = ("VB_KIND", "REPLACES_RELEASED", "VB_DRY_RUN")
+    was = {k: os.environ.pop(k, None) for k in keys}; got = {}
+    for w in ways: os.environ.update(zip(keys, w)); got[w] = names.look()
     for k, v in was.items():
         os.environ.pop(k, None)
         if v is not None: os.environ[k] = v
-    want = {(k, t): "gold" if (k, t) == ("release", "yes") else "red" for k in ("test", "release") for t in ("", "yes")}
+    want = {w: "gold" if w[0] == "release" and "yes" in w[1:] else "red" for w in ways}
     return [] if got == want else [f"release/names.py look(): {got}"]
 
 

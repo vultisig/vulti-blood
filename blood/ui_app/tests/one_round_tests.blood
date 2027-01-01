@@ -115,21 +115,23 @@ test "a new login is one round, with its use in it; Lock writes nothing after it
         let id = ""
         for e in w.s.open.contents.entries { if e.host == "saved.example" { id = e.id.clone() } }
         assert !id.is_empty() && three(said) == (1, 1, 2)
+        // Its use went with it: nothing is owed.
+        assert !w.s.open.owes
         // Its use is in the vault, for the other devices.
         let used = false
         for u in w.s.open.contents.last_used { if u.0 == id { used = true } }
         assert used
         w.send(.Open { id: id.clone() })
         w.settle()
-        // Within the hour nothing of it is new to the others, and Get's store would be the same: no round, and its file with the same bytes.
-        assert three(said) == (0, 0, 1)
-        // One that was not used today: its use is a round, and Get's store is made once, after it.
+        // Within the hour nothing of it is new to the others, and Get's store would be the same: nothing is written.
+        assert three(said) == (0, 0, 0)
+        // One that was not used today: Get's store is made once, and its use is on no disk before the Lock, whose round has it.
         for e in w.s.open.contents.entries { if e.host == "amber.example" { w.s.path = []; w.send(.Open { id: e.id.clone() }); break } }
         w.settle()
-        assert three(said) == (1, 1, 2)
+        assert three(said) == (0, 0, 1)
         w.send(.Lock)
         w.settle()
-        assert w.s.screen == .Locked && rounds(said) == (0, 0)
+        assert w.s.screen == .Locked && rounds(said) == (1, 1)
 
         let o = app.saves_tests.again("blood test one", code)?
         let found = false
@@ -152,7 +154,10 @@ test "a new login is one round, with its use in it; Lock writes nothing after it
         let f = app.stored.find("blood test one")?
         let .Some(s) = move f.vault else { assert false; return }
         // The change that was in the vault, though not on the disk, is there now.
-        assert s.on_disk.is_some()
+        assert s.on_disk.is_some() && s.recent_is_kept()
+        // With no word from the disk nothing counts as kept.
+        s.on_disk = .None
+        assert !s.recent_is_kept()
         s.end()
     }
 }

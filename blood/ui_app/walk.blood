@@ -117,6 +117,7 @@ pub fn Walk.outside(w: Walk) -> Vec<str> {
 
 /// Draws, so that the tree is of the state as it is.
 pub fn Walk.draw(mut w: Walk) {
+    w.s.page_anew()
     w.scene.invalidate()
     let _ = w.scene.step_with(w.s, mut w.shell, ui.OutlineText {}, app.draw)
 }

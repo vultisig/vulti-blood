@@ -1,0 +1,114 @@
+// The camera over the whole screen, as on the iPhone (`paint_scanner` of ios/ui_shell/entry.blood): one page for every door to it. The picture is a
+// view of Android's that lies over all Blood draws (Eye.java), so it leaves the controls free: where they stand is told with its place.
+// Until the picture comes the page has the app's own ground, and the picture fades in over it: nothing turns black.
+namespace app
+
+/// The most controls and notes that lie over the picture at a time.
+pub const OVER: u64 = 6
+
+/// What the page says and does, by what the camera is for.
+struct Scanner { title: str, note: str, bad: bool, leave: str, cancel: Msg, choose: Option<Msg>, paste: bool, shutter: bool }
+
+/// The page is up. Without a camera, and under a question, the pages of before stand: they say why, and have their buttons.
+fn camera_full(s: App, h: f32) -> bool {
+    let on = s.screen == .Scanning || s.screen == .CheckScan || s.items.eye.sheet().is_some() || (s.items.eye.to == .Shot && s.sheet == (Sheet.Items { sheet: .TakePhoto }))
+    on && s.items.eye.no == .None && !s.asked_over() && h >= 300.0
+}
+
+fn scanner(s: App) -> Scanner {
+    let e = s.items.eye
+    let still = e.to.still()
+    let (title, under, _, leave) = if e.sheet() is .Some(what) { scan_words(s, what) }
+        else if e.to == .Shot { (s.t("Take Photo"), "", "", "Cancel") }
+        else if s.screen == .CheckScan { (s.t("Hold the key's QR up to the camera"), "", "", "Cancel") }
+        else { (s.t("Hold the code up to the camera"), s.t("An emergency key picture can't be scanned. Choose or drop the image instead."), "", "Cancel") }
+    let said = if e.passkey { passkey_words(s) } else if e.sheet().is_some() { s.items.scan_note.clone() } else { "" }
+    Scanner {
+        title, leave: s.t(leave), shutter: still, paste: s.screen == .Scanning
+        bad: !said.is_empty() && !e.passkey && said != under
+        note: if said.is_empty() { under } else { said }
+        cancel: if s.screen == .CheckScan { .ScanCheck { on: false } } else if s.screen == .Scanning { .Done } else { .Cancel }
+        choose: if still || s.screen == .CheckScan { .None } else if e.sheet() is .Some(what) { .Some(.Items { msg: .ScanPicture { what } }) } else { .Some(.Sharing { msg: .ChooseImage }) }
+    }
+}
+
+/// One that is round, or a note: as wide as its words, and no wider than `room`.
+fn over_note(mut v: ui.View<Msg>, key: str, text: str, face: u8, ink: ui.Color, room: f32) {
+    let pt: f32 = 15.0
+    let w = std.num.min(std.f32.ceil(v.measure_text(text, app.look.font(pt, face))) + 36.0, room)
+    if text.is_empty() { return }
+    v.col(key, ui.Box { style: v.style(ui.Style { bg: .Some(OVER_GROUND), radius: 24.0, pad: ui.Insets.xy(16.0, 12.0) }), w: .Fixed { pt: w }, h: .Hug, min_h: 48.0, justify: .Center }) { mut v =>
+        app.look.middle(mut v, "t", text, pt, face, ink)
+        if key == "title" { v.describe_heading() }
+    }
+}
+const OVER_GROUND: ui.Color = ui.Color.from_rgb(0x1C1C1E, 1.0)
+
+fn over_sign(mut v: ui.View<Msg>, key: str, name: str, sign: str, on: bool, move msg: Msg) {
+    v.stack(key, ui.Box { style: v.style(ui.Style { bg: .Some(OVER_GROUND), radius: 24.0 }), w: .Fixed { pt: 48.0 }, h: .Fixed { pt: 48.0 }, align: .Center, justify: .Center }) { mut v =>
+        if on { app.look.icon_as(mut v, "sign", name, sign, ui.Color.from_rgb(0xFFFFFF, 1.0), .Button, move msg, "", 48.0, 20.0, 1u8, 48.0) }
+        else { app.look.symbol_as(mut v, "off", sign, 20.0, 1u8, ui.Color.from_rgb(0xFFFFFF, 0.4)) }
+    }
+}
+
+fn over_word(mut v: ui.View<Msg>, key: str, text: str, on: bool, room: f32, move msg: Msg) {
+    let w = std.num.min(std.f32.ceil(v.measure_text(text, app.look.font(15.0, ui.FACE_SEMIBOLD))) + 36.0, room)
+    let st = ui.Style {
+        font: app.look.font_at(15.0, ui.FACE_SEMIBOLD, .Center), color: .Some(ui.Color.from_rgb(0xFFFFFF, if on { 1.0 } else { 0.4 })), bg: .Some(OVER_GROUND), radius: 24.0
+        pad: ui.Insets.xy(16.0, std.num.max(12.0, (48.0 - app.look.line_of(15.0)) / 2.0))
+    }
+    v.col(key, ui.Box { w: .Fixed { pt: w }, h: .Hug }) { mut v => app.look.wrapped_action(mut v, "do", text, on, st, move msg) }
+}
+
+fn paint_camera(f: Front, mut v: ui.View<Msg>) {
+    let s = f.s
+    let c = app.look.ink(s.dark, s.vaults.active)
+    let p = scanner(s)
+    let white = ui.Color.from_rgb(0xFFFFFF, 1.0)
+    // Free of the cut-out, the bars and the round corners.
+    let side = ui.Insets { left: std.num.max(f.edge.left, 16.0), right: std.num.max(f.edge.right, 16.0), top: f.edge.top + 12.0, bottom: f.edge.bottom + 20.0 }
+    let room = std.num.min(f.w - side.left - side.right, 560.0)
+    v.stack("viewfinder", ui.Box { style: v.style(ui.Style { bg: .Some(c.surface), transition: .Snap }), w: .Fill, h: .Fill }) { mut v =>
+        v.describe_dialog()
+        v.describe_name(p.title)
+        v.key(.Escape, ui.Mods {}, p.cancel.clone())
+        v.surface_styled("picture", app.host.CAMERA_SLOT, .Fill, .Fill, v.style(ui.Style { transition: .Snap }))
+        v.col("controls", ui.Box { style: v.style(ui.Style { pad: side }), w: .Fill, h: .Fill, align: .Center }) { mut v =>
+            v.row("top", ui.Box { w: .Fixed { pt: room }, h: .Hug, gap: 12.0 }) { mut v =>
+                over_sign(mut v, "exit", p.leave, if p.leave == s.t("Done") { "checkmark" } else { "xmark" }, true, p.cancel.clone())
+                v.col("words", ui.Box { w: .Fill, h: .Hug, align: .Center }) { mut v => over_note(mut v, "title", p.title, ui.FACE_SEMIBOLD, white, room - 60.0) }
+            }
+            v.col("wait", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                if s.items.eye.camera.is_none() && !s.still { ui.kit.spinner(mut v, "busy", 24.0, c.primary); v.decorative() }
+            }
+            v.col("low", ui.Box { w: .Fixed { pt: room }, h: .Hug, gap: 16.0, align: .Center }) { mut v =>
+                if !p.note.is_empty() { over_note(mut v, "note", p.note, ui.FACE_REGULAR, if p.bad { app.look.ink(true).error } else { white }, room) }
+                if p.shutter {
+                    let on = s.shutter_ready(s.items.eye.turn)
+                    v.stack("shutter", ui.Box { style: v.style(ui.Style { bg: .Some(OVER_GROUND), radius: 36.0 }), w: .Fixed { pt: 72.0 }, h: .Fixed { pt: 72.0 }, align: .Center, justify: .Center }) { mut v =>
+                        let disc = ui.Style { bg: .Some(white.with_alpha(if on { 1.0 } else { 0.4 })), radius: 29.0, press: ui.Press { scale: 0.92, opacity: 0.7 } }
+                        if on { v.button_box("take", s.t("Take Photo"), .Fixed { pt: 58.0 }, .Fixed { pt: 58.0 }, v.style(disc), .Items { msg: .Shutter }) }
+                        else { v.rect("off", ui.Box { style: v.style(disc), w: .Fixed { pt: 58.0 }, h: .Fixed { pt: 58.0 } }) }
+                    }
+                }
+                if p.choose is .Some(go) {
+                    v.row("row", ui.Box { w: .Fill, h: .Hug, gap: 12.0, justify: .End, align: .Center }) { mut v =>
+                        let on = !s.items.scanning && !s.is_reading()
+                        if p.paste { over_word(mut v, "paste", s.t("Paste"), on, room - 60.0, .Items { msg: .PasteCode }) }
+                        over_sign(mut v, "photo", s.t(if s.items.eye.scans(.Transfer) { "Choose a picture" } else { "Choose image" }), "photo", on, go.clone())
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Where its controls stand in the frame that was just drawn, each with the radius of its corners. An empty one is none.
+fn camera_over(w: ui.Scene<Msg>) -> [app.phone.Free; 6] {
+    let page = ui.key("viewfinder").child("controls")
+    let (top, low) = (page.child("top"), page.child("low"))
+    let at = [top.child("exit"), top.child("words").child("title"), low.child("note"), low.child("shutter"), low.child("row").child("photo"), low.child("row").child("paste")]
+    let out = [app.phone.Free {}; 6]
+    for i in 0..OVER { if w.rect_of(at[i]) is .Some(r) { out[i] = app.phone.Free { rect: r, radius: std.num.min(r.h / 2.0, if i == 3 { 36.0 } else { 24.0 }) } } }
+    out
+}
