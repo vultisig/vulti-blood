@@ -208,5 +208,9 @@
   "Add device?": "Apparaat toevoegen?",
   "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "Je andere twee apparaten kunnen deze kluis dan niet meer openen. Wil je ze houden, ontgrendel dan eerst met een ervan.",
   "Add anyway": "Toch toevoegen",
-  "Your watch stops opening this vault. Add it again on its phone afterwards.": "Je horloge opent deze kluis dan niet meer. Voeg het daarna opnieuw toe op de bijbehorende telefoon."
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "Je horloge opent deze kluis dan niet meer. Voeg het daarna opnieuw toe op de bijbehorende telefoon.",
+  "It helps you unlock while it's near": "Het helpt je ontgrendelen zolang het in de buurt is",
+  "Declined on your watch": "Geweigerd op je horloge",
+  "On the watch, press Stop.": "Druk op het horloge op ‘Stop’.",
+  "Or scan your code": "Of scan je code"
 }

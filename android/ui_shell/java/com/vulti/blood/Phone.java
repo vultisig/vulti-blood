@@ -63,14 +63,14 @@ final class Phone {
 
     // What `ask` is asked. phone.blood: `Op`.
     private static final int KEYS = 1, AGREE = 2, SIGN = 3, PERSON = 4, QUICK = 5, SITE = 7, MAIL = 8, WHEN = 9, SIZE = 10, NUMBER = 11, NAME = 12, REMIND = 13, VERSION = 14,
-            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47, FELT = 48, CAMERA_CURRENT = 49, KEYBOARD = 50, NETWORK = 51, NETWORK_KEEP = 52, UPDATED = 53, BELL = 54, PERMITS = 55, HOLD = 56, LOOKS = 57, GUARD = 62, INHERIT = 63;
+            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47, FELT = 48, CAMERA_CURRENT = 49, KEYBOARD = 50, NETWORK = 51, NETWORK_KEEP = 52, UPDATED = 53, BELL = 54, PERMITS = 55, HOLD = 56, LOOKS = 57, WATCH = 60, GUARD = 62, INHERIT = 63;
     // The jobs of START. phone.blood: `start`.
     private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19, PHOTO_CAMERA = 20, SHUTTER = 21, GALLERY = 22, ALLOW = 23;
     // What an answer begins with. phone.blood: `answered`.
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13, BYTES = 10;
     private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15, CHECKED = 16, TAKEN = 17, COPIED = 18;
     /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
-    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9, FIND = 10, COVERED = 11, NEWS = 12, LOCKED = 41;
+    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9, FIND = 10, COVERED = 11, NEWS = 12, WRIST = 40, LOCKED = 41;
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final ExecutorService beside = Executors.newCachedThreadPool();
@@ -199,6 +199,7 @@ final class Phone {
                 case INHERIT: return Place.released(app) ? frame(released()) : null;
                 case GUARD: return yes(Guard.at(app, read(a).getLong()));
                 case FELT: return yes(feel(a));
+                case WATCH: return Wrist.ask(app, front, a, b);
                 case ASSET: try (InputStream in = app.getAssets().open(text(a))) { return whole(in, 16 << 20, Long.MAX_VALUE); }
                 case CAMERA_CURRENT: return yes(Eye.current(read(a).getLong()));
                 case FRAME: return Eye.frame(read(a).getLong());

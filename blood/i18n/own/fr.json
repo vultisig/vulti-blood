@@ -208,5 +208,9 @@
   "Add device?": "Ajouter un appareil ?",
   "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "Vos deux autres appareils ne pourront plus ouvrir ce coffre. Pour les conserver, déverrouillez d’abord avec l’un d’eux.",
   "Add anyway": "Ajouter quand même",
-  "Your watch stops opening this vault. Add it again on its phone afterwards.": "Votre montre n’ouvrira plus ce coffre. Ajoutez-la de nouveau ensuite sur son téléphone."
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "Votre montre n’ouvrira plus ce coffre. Ajoutez-la de nouveau ensuite sur son téléphone.",
+  "It helps you unlock while it's near": "Votre montre vous aide à déverrouiller quand elle est à proximité",
+  "Declined on your watch": "Refusé sur votre montre",
+  "On the watch, press Stop.": "Sur la montre, touchez « Arrêter ».",
+  "Or scan your code": "Ou scannez votre code"
 }

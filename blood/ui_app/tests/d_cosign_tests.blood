@@ -88,7 +88,7 @@ test "Settings lists them under the devices; one that an earlier key change left
         // The first row's button, and then the question's.
         assert app.reach_tests.first(mut t.w, "Remove") && t.w.s.sheet == (app.Sheet.System { sheet: .AskCosigner { id: 6 } })
         let y = seen(mut t.w)
-        assert has(y, "AXHeading Remove Watch 6?") && has(y, "AXStaticText It already can't help unlock.")
+        assert has(y, "AXHeading Remove Watch 6?") && has(y, "AXStaticText It already can't help unlock. On the watch, press Stop.")
         assert app.layout.everywhere(mut t.w) == ""
         assert t.w.press("Remove") == ""
         t.turn(102)
@@ -96,7 +96,7 @@ test "Settings lists them under the devices; one that an earlier key change left
         provide { app.device.Memory(t.f) } { let k = app.beside.kept() ?? app.link.In {}; assert app.cosigners.read(k)[0].gone && app.cosigners.read(k)[0].at >= T0 }
         // One whose share still works does not go by itself.
         t.w.send(.System { msg: .AskCosigner { id: 7 } })
-        assert seen(mut t.w).contains("Your code and spare key stop working too. You make new ones now.")
+        assert seen(mut t.w).contains("Your code and spare key stop working too. You make new ones now. On the watch, press Stop.")
         t.w.send(.Cancel)
         // In the decoy.
         provide { app.device.Memory(t.f) } { put([one(6, T0 + 9000, 0)]) }

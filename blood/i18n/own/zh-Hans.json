@@ -205,5 +205,9 @@
   "Add device?": "要添加设备吗？",
   "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "你的另外两台设备将无法再打开此保险库。若要保留它们，请先与其中一台一起解锁。",
   "Add anyway": "仍然添加",
-  "Your watch stops opening this vault. Add it again on its phone afterwards.": "你的手表将无法再打开此保险库。之后请在与它配对的手机上重新添加。"
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "你的手表将无法再打开此保险库。之后请在与它配对的手机上重新添加。",
+  "It helps you unlock while it's near": "它在附近时可帮助你解锁",
+  "Declined on your watch": "已在手表上拒绝",
+  "On the watch, press Stop.": "在手表上按“停止”。",
+  "Or scan your code": "或扫描你的码"
 }

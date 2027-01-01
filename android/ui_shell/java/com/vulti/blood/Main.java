@@ -132,9 +132,13 @@ public final class Main extends Activity {
     /** `then` once the person has said whether the camera may be used, now or before. While Android asks, the app does not lock. */
     boolean leaveForCamera(Runnable then) {
         if (checkSelfPermission("android.permission.CAMERA") == android.content.pm.PackageManager.PERMISSION_GRANTED) { then.run(); return true; }
+        return leaveFor(then, 2, "android.permission.CAMERA");
+    }
+    /** Android's question for `what`; `then` after the answer. False: it could not be asked. */
+    private boolean leaveFor(Runnable then, int code, String... what) {
         leave = then;
         try {
-            requestPermissions(new String[] {"android.permission.CAMERA"}, 2);
+            requestPermissions(what, code);
             return true;
         } catch (RuntimeException e) {
             // No callback will arrive. Do not leave onStop waiting for it.
@@ -142,10 +146,14 @@ public final class Main extends Activity {
             return false;
         }
     }
+    /** "Nearby devices", for a watch that is being added (Wrist). */
+    boolean askNearby() {
+        return cameraVisible() && leaveFor(Wrist::answered, Wrist.ASKED, "android.permission.BLUETOOTH_ADVERTISE", "android.permission.BLUETOOTH_CONNECT");
+    }
     @Override public void onRequestPermissionsResult(int code, String[] what, int[] said) {
         super.onRequestPermissionsResult(code, what, said);
         Runnable then = leave;
-        if (code != 2) return;
+        if (code != 2 && code != Wrist.ASKED) return;
         leave = null;
         if (then != null) then.run();
     }

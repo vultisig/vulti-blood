@@ -15,6 +15,7 @@ timestamps must stay unchanged.
 | `phone.blood`, `phone.c` | the phone's side of the app's services `Keys` and `Host`, and the way to Java |
 | `sheet.blood`, `passkeys.blood`, `sheet_host.blood` | what Vulti shows over another app: AutoFill's search and questions, a page that was shared; and passkeys for browsers. Its rules are `app.fill`'s and the released app's; mostly nothing is drawn |
 | `java/` | `Main`, the app's Activity; `Fill` and `Form`, AutoFill's service and what a form is; `Passkeys`, Credential Manager's service; `FillActivity`, `PasskeyActivity` and `ShareActivity`, over other apps; `Phone`, what Blood asks for; `DeviceKeys`, Android's keystore; `Reminder`. All else that is Java is the toolkit's |
+| `watch_out.blood`, `java/…/Wrist.java` | the phone's side of its watch: when the link is looked for, what the shared engine (`blood/watch_phone`, `blood/ui_app/core/watch_host.blood`) wants done, and the Bluetooth of it: a socket to a paired watch, the nearby check's token, and the call to a closed watch app. `tests/wrist.sh` runs it over pipes, `tests/wrist.sh --broken` with faults in it. [What was seen](../../reports/production/watch-phone-android.md) |
 | `workspace.sh`, `package.blood` | `blood/ui_app`'s workspace, made one Android library |
 | `apk.sh` | the library as a test app, without Gradle |
 | `res/`, `symbols.py` | the screens' symbols as Android drawables, and what made them |
