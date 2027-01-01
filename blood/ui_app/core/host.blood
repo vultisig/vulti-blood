@@ -143,6 +143,15 @@ pub layer Quiet: Host {
     fn now(ask: Now) -> Said { if ask is .Boot { standing() } else { .No } }
 }
 
+/// What a job's thread has of the system: nothing, and no clock, so that a limit that is asked there by mistake refuses (core/throttle.blood).
+pub layer Beside: Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 { let j = move job; spent(move j); 0 }
+    fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
+    fn leave(_ticket: u64) { }
+    fn end(move a: ui_shell.jobs.Answer) { plain(move a) }
+    fn now(ask: Now) -> Said { if ask is .Boot { .Failed } else { .No } }
+}
+
 /// STAND-IN for a test that says what the person does: `say` holds the answers, in their
 /// order, and `asked` the names of what was asked. Without an answer it waits for ever.
 pub layer Told(table: std.sync.Shared<std.sync.Mutex<Table>>): Host {

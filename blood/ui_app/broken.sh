@@ -249,7 +249,7 @@ Firefox gets Chrome's manifest~app/core/extension.blood~s/if name == "key" || na
 another extension may talk to the helper~app/core/extension.blood~s/o.push_byte('a' + h\[i\] \/ 16)/o.push_byte('b' + h[i] \/ 17)/~the extension's two copies
 the switch says on when macOS refused~app/screens/d_ssh.blood~s/on }).yes() { return }/on }).yes() { }/~the menu bar has Vulti
 an error is not said~app/screens/d_help.blood~s/^    draw_error(s, mut v, c)$//~what went wrong is one alert
-throttle: the person is asked first~app/work.blood~s/^    if wait > 0 {$/    if wait > 0 \&\& !app.device.Keys.person("") {/~the sixth miss
+throttle: the person is asked first~app/work.blood~s/^fn App.look_up(\(.*\)needs { /fn App.look_up(\1needs { app.device.Keys, /; s/^    if wait > 0 {$/    if wait > 0 \&\& !app.device.Keys.person("") {/~the sixth miss
 throttle: a find gives the misses back~app/core/throttle.blood~s/^    if found { s.finds =/    if found { s.misses = MISS_CAP }; if found { s.finds =/~five misses
 throttle: a restart refills~app/core/throttle.blood~s/^    if now >= s.at {$/    if now < s.at { return State { at: now } }; if now >= s.at {/~five misses
 throttle: a lookup is not counted~app/work.blood~s/^    app.throttle.record(.*$//~the sixth miss
@@ -261,6 +261,12 @@ throttle: a clock that says No is taken for the start of time~app/core/throttle.
 throttle: an iPhone has no clock~app/core/phone_lookups.blood~s/^        .Boot => .*/        .Boot => .Some(.Text { text: "1" })/~an iPhone gives lookups back
 throttle: the count in the folder is forgotten~app/core/throttle.blood~s/^    let a = read(old)?$/    let a = State { at: now }/~the count that an iPhone
 throttle: the count in the folder is joined again and again~app/core/phone_lookups.blood~s/!(try { std.os.unlink(at)?; true } catch { _ => false })/false/~the count that an iPhone
+get: what is found stays on a locked device that nobody touches~app/state.blood~s/^    if !s.open.there() { if s.shows_found() .*/    if !s.open.there() { return }/~what Get found on a locked
+get: nothing looks whether a locked device is touched~app/state.blood~s/^        .LookIdle => s.look_idle = .*/        .LookIdle => s.look_idle = s.open.there(),/~what Get found on a locked
+get: what is found stays at sleep and at the lock screen~app/work.blood~s/{ s.end_found(); s.leave_unlock(); return }/{ s.leave_unlock(); return }/~what Get found on a locked
+get: a form goes with what was found~app/state.blood~s/^    empty(mut s.fields\[GET\])$/&; s.close_form()/~what was typed into a form over
+get: nobody is told that what was found is gone~app/state.blood~/^pub fn App.end_found/,/^}/s/^    s.version += 1$//~what Get found is off the picture
+get: a window that closes over a locked vault keeps what was found~app/state.blood~s/{ s.todo.push(.Lock) } else { s.end_found() }/{ s.todo.push(.Lock) }/~what Get found is off the picture
 throttle: what is no state is taken as none left~app/core/throttle.blood~s/number(d, "at")? }/number(d, "at") ?? 0.0 }/~what the AutoFill
 bots: a person's device asks as a bot does~app/screens/d_bots.blood~s/if !all.members\[k\].agent { return .None }//~a bot asks: declined
 bots: what is always available is asked for too~app/screens/d_bots.blood~s/all.members\[k\].ask \&\& !open.contains(e.id)/all.members[k].ask/~a bot asks: the person

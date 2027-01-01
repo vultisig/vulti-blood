@@ -132,7 +132,8 @@ codes: a finger that went down on one Share is lifted on another's~app/screens/s
 codes: an older ask of the same device piles up~app/screens/split_codes.blood~s/    s.items.asked.leave_out({ w => w.from == from .*//~two devices ask at once
 codes: an ask that is pushed aside is lost~app/screens/split_codes.blood~s/^fn set_back(mut s: App) {$/fn set_back(mut s: App) { if true { return }/~three asks in a row
 codes: a Lock takes an ask away that has no answer~app/screens/split_codes.blood~s/    let over = a.code.is_some() || a.failed$/    let over = true/~a Lock leaves the ask
-codes: a held Escape closes the next ask~app/screens/split_codes.blood~s/ || s.items.asked.stays(s.now) || !taken_over(s.items.asked.since, s.now) { return }/ || s.items.asked.stays(s.now) { return }/~a Lock leaves the ask
+codes: a held Escape closes the next ask~app/screens/split_codes.blood~s/ || s.items.asked.stays(s.now) || !closes_now(s.items.asked.since, s.now) { return }/ || s.items.asked.stays(s.now) { return }/~a Lock leaves the ask
+codes: Escape is alive after one second and a bit~app/screens/split_codes.blood~s/now > since + TAKES_OVER }/now >= since + TAKES_OVER }/~a Lock leaves the ask
 codes: asks wait without number~app/screens/split_codes.blood~s/^const WAIT_MOST: u64 = 32$/const WAIT_MOST: u64 = 3200/~a Lock leaves the ask
 codes: nothing says that another waits~app/screens/split_codes.blood~s/if others_ask(s) { "Next" } else { "Done" }/"Done"/~a code that is only read
 codes: Done after Share takes it back~app/screens/split_codes.blood~s/    if gave { s.items.asked.back = false }//~an ask for a login

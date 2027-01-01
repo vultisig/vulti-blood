@@ -67,6 +67,7 @@ fn App.unread_said(s: App) -> str { s.t(if s.main_unread == .No { app.places.UNR
 fn App.drop_check(mut s: App) needs { app.device.Keys } { if std.mem.replace(mut s.let_key, false) && !s.open.there() { app.device.Keys.let_go() } }
 
 pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    s.page_later()
     s.now = app.device.Now.seconds()
     let waits: Vec<Do> = []
     s.copied_all = false
@@ -358,7 +359,7 @@ fn App.cover_due(mut s: App) { if s.lock_due() { s.screen = .Loading } }
 /// Locks now. Nothing holds it up: no answer that is missing, no disk that is full.
 pub fn App.lock(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     // Asked for twice in one turn: it is locked.
-    if !s.open.there() { s.leave_unlock(); return }
+    if !s.open.there() { s.end_found(); s.leave_unlock(); return }
     // One that waited in its turn has waited enough.
     s.patience = if s.lock_from != 0 && s.now >= s.lock_from + LOCK_WAITS { 0 } else { LOOKS }
     let since = if s.lock_from != 0 { s.lock_from } else { s.now }

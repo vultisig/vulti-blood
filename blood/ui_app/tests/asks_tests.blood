@@ -168,6 +168,7 @@ test "the owner's sheet: Share sends the code and closes, closing declines; the 
         assert w.press("Share") == ""
         w.settle()
         assert seen(mut w).contains("No code here for this login.")
+        w.s.items.member.since -= 1
         w.send(.Items { msg: .CloseMember })
         app.work(mut w.s)
         assert answer(w.s, "b") == "{\"t\":\"code_declined\",\"id\":\"b\"}" && w.s.items.member.id.is_empty()
