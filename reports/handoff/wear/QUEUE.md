@@ -94,4 +94,15 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
    - **No true ask, no notice:** a stranger's advertisement now shows nothing and does not buzz. The pace of 11 then holds for the linking in the back (battery), not for notices.
    - **To find out first, and to tell here before the rest is written:** whether Android lets the app link and hold for up to 30 s from the scan's PendingIntent (the receiver's own time is some 10 s; a service of kind connectedDevice may or may not be started from there), on Wear OS with Android 13 to 17; how long from the ask to the buzz (goal: under 5 s; the link alone took about 4 s); whether the phone's side needs to know that the watch holds and is not in front ("here" says today that it is). If it can't be done, say so here: then the words of 13 stay, for a notice may not say what nobody has checked.
 
+15. **The security session's reading of 14: yes, with these** (they go before 14 where they differ).
+   - **The pace holds for notices too:** a true ask can come again and again until the wearer taps to have peace. One notice at a time. One that is wiped away or runs out is a no, and the phone is told so as by Cancel. After three of those within 10 minutes: none until the app is opened by hand or an hour has gone; the phone then says "Open Vulti on your watch".
+   - **Before anything is opened:** on the wrist, unlocked, a share held; else no link either. Asked again at the tap, and right before the answer.
+   - **In the back only the device's identity for the channel is used;** the share is not read into memory before the tap.
+   - **One kind of message is taken in the back:** the ask to unlock or for a code. All else (a new share, an offer to join, a removal, the near check's start) waits for the app in front, as today.
+   - **Roles as they are:** the watch listens, for its bonded own phone alone, and the phone connects; never a link to the advertisement's sender. At most 20 s for the link, one channel, then closed.
+   - **The notice carries the ask's number and nothing else;** its PendingIntent is immutable, one-shot, explicit. At the tap: the same channel up, the same ask open and under 30 s old; else no answer, and the app says that the ask has ended. An app killed meanwhile has no ask.
+   - **Words:** the thing from a fixed list, never text that the phone sends; an unknown kind shows nothing. The phone's name as kept at the join, at most 24 characters, one line, no control or direction marks.
+   - **"here"** means today that the watch is in front: a watch that holds says something else or nothing. With the released app on the phone all is as today.
+   - **More tests:** three asks wiped away; the watch locked or taken off between notice and tap; the phone cancels as the finger comes down; a new share sent to a watch in the back (taken only in front); two phones of one vault asking at once (one notice after the other).
+
 ## Done
