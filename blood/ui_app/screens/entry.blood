@@ -568,7 +568,7 @@ fn App.to_ask(s: App) -> Option<AskBox> {
         .AskAnew => .Some(AskBox { title: s.t(ANEW), text: s.t(ANEW_SAID), go: "Start anew", on: s.can_save(), msg: .StartAnew, field: "Type START" })
         .AskLabel => .Some(AskBox { title: s.t("Your own label"), text: s.t("24 characters at most."), go: "Use", on: s.can_save(), msg: .UseLabel, field: "Label", harmless: true })
         .Items { sheet } => match sheet { .AskFolder { path } => .Some(ask_folder(s, path)), .AskPasskey { id } => .Some(ask_passkey(s, id)), _ => .None }
-        .Sharing { sheet } => match sheet { .AskCsv => .Some(ask_csv(s)), .CsvSaved => .Some(ask_csv_saved(s)), .AskLeave => .Some(ask_leave(s)), .AskDropSent { name } => .Some(ask_drop_sent(s, name)), .AskRemove { id } => .Some(ask_remove(s, id)), _ => .None }
+        .Sharing { sheet } => match sheet { .AskAdd => .Some(ask_add(s)), .AskCsv => .Some(ask_csv(s)), .CsvSaved => .Some(ask_csv_saved(s)), .AskLeave => .Some(ask_leave(s)), .AskDropSent { name } => .Some(ask_drop_sent(s, name)), .AskRemove { id } => .Some(ask_remove(s, id)), _ => .None }
         .System { sheet } => match sheet { .AskCosigner { id } => app.system.cosigner_question(s, id), _ => .None }
         _ => .None
     }

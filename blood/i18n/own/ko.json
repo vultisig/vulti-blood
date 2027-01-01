@@ -194,5 +194,9 @@
     "other": "이 휴대전화에 저장한 암호 {0}개가 아직 동기화되지 않았습니다. 동기화하려면 다른 기기에서 Vulti를 여세요."
   },
   "{0}'s saves waiting for review ({1})": "{0}의 저장, 검토 대기 중({1})",
-  "{0}, in use": "{0}, 사용 중"
+  "{0}, in use": "{0}, 사용 중",
+  "Add device?": "기기를 추가할까요?",
+  "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "다른 기기 2대로는 더 이상 이 보관함을 열 수 없게 됩니다. 계속 사용하려면 먼저 그중 하나로 잠금 해제하세요.",
+  "Add anyway": "그래도 추가",
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "워치로 더 이상 이 보관함을 열 수 없게 됩니다. 나중에 페어링된 휴대전화에서 다시 추가하세요."
 }

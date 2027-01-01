@@ -197,5 +197,9 @@
     "other": "{0} auf diesem Smartphone gesicherte Passwörter sind noch nicht synchronisiert. Öffne Vulti auf deinen anderen Geräten, um sie zu synchronisieren."
   },
   "{0}'s saves waiting for review ({1})": "Von {0} gesichert, wartet auf Prüfung ({1})",
-  "{0}, in use": "{0}, vergeben"
+  "{0}, in use": "{0}, vergeben",
+  "Add device?": "Gerät hinzufügen?",
+  "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "Deine beiden anderen Geräte können diesen Tresor dann nicht mehr öffnen. Um sie zu behalten, entsperre zuerst mit einem davon.",
+  "Add anyway": "Trotzdem hinzufügen",
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "Deine Uhr öffnet diesen Tresor dann nicht mehr. Füge sie danach auf ihrem Smartphone erneut hinzu."
 }

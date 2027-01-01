@@ -25,6 +25,8 @@ fn lost_card(s: App, mut v: ui.View<Msg>, d: app.devices.Row, c: app.look.Ink) {
             say_button(s, mut v, "replace", "Replace device", .Link, true, c, .Sharing { msg: .Replace { id: d.id } })
             say_button(s, mut v, "have", "I still have it", .Link, !s.sharing.busy, c, .Sharing { msg: .StillHave { id: d.id } })
         }
+        let watch = app.system.watch_line(s)
+        if !watch.is_empty() { app.look.wrap(mut v, "watch", watch, app.look.CALLOUT, c.soft) }
     }
 }
 
@@ -76,6 +78,8 @@ pub fn settings_devices(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         else if s.open.stored.one_device() { "Adds a second device. Needs only the new one. Your code and key stop working." }
         else if s.open.stored.roster.len() == 2 { "Adds a third device. Needs your other device and the new one. Your emergency key stops working." }
         else { "Replaces a lost device. Needs your other device and the new one. The lost device can no longer unlock the vault." }), c)
+    let watch = app.system.watch_line(s)
+    if !watch.is_empty() { footer(mut v, "adds watch", watch, c) }
 }
 
 /// A vault on one device needs to be opened with its key for it. An unlock's link ends with the vault.

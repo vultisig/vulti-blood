@@ -197,5 +197,9 @@
     "other": "{0} mots de passe enregistrés sur ce téléphone ne sont pas encore synchronisés. Ouvrez Vulti sur vos autres appareils pour les synchroniser."
   },
   "{0}'s saves waiting for review ({1})": "Enregistré par {0}, en attente de vérification ({1})",
-  "{0}, in use": "{0}, déjà utilisée"
+  "{0}, in use": "{0}, déjà utilisée",
+  "Add device?": "Ajouter un appareil ?",
+  "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "Vos deux autres appareils ne pourront plus ouvrir ce coffre. Pour les conserver, déverrouillez d’abord avec l’un d’eux.",
+  "Add anyway": "Ajouter quand même",
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "Votre montre n’ouvrira plus ce coffre. Ajoutez-la de nouveau ensuite sur son téléphone."
 }

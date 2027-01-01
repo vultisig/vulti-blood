@@ -197,5 +197,9 @@
     "other": "{0} wachtwoorden die op deze telefoon zijn bewaard, zijn nog niet gesynchroniseerd. Open Vulti op je andere apparaten om ze te synchroniseren."
   },
   "{0}'s saves waiting for review ({1})": "Bewaard door {0}, wacht op controle ({1})",
-  "{0}, in use": "{0}, in gebruik"
+  "{0}, in use": "{0}, in gebruik",
+  "Add device?": "Apparaat toevoegen?",
+  "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "Je andere twee apparaten kunnen deze kluis dan niet meer openen. Wil je ze houden, ontgrendel dan eerst met een ervan.",
+  "Add anyway": "Toch toevoegen",
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "Je horloge opent deze kluis dan niet meer. Voeg het daarna opnieuw toe op de bijbehorende telefoon."
 }
