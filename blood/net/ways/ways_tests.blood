@@ -30,3 +30,36 @@ test "what goes once ends the link rather than be lost" {
 test "hostile words" { assert ways.fuzz(1, 5000).wrong == 0 }
 
 test "each rule by its own small case" { assert ways.tool.same() == 0 }
+
+fn far(t: str) -> Vec<ways.Far> fails { std.Malformed, std.Overflow } {
+    let all: Vec<ways.Far> = []
+    for x in t.split(" ") { let p = x.split(":"); all.push(ways.Far { library: p[0].clone(), relay: p[1].clone(), ms: std.num.parse_u64(p[2])? }) }
+    all
+}
+fn said(all: [ways.Far]) -> str { let t = ""; for f in all { t.push("${f.library}:${f.relay}:${f.ms} ") }; t }
+fn chosen(f: Option<ways.Far>) -> str { if f is .Some(x) { "${x.library}:${x.relay}:${x.ms}" } else { "" } }
+
+test "the relay for the pair: not the nearest to one of them but the shortest way between them, and only if it is worth a change" {
+    // Sydney and London: each has a relay of its own near it, and Singapore is between them.
+    let sydney = far("iroh:syd:8 iroh:sin:95 iroh:lon:280 iroh:nyc:210")?
+    let london = far("iroh:lon:6 iroh:nyc:75 iroh:sin:165 iroh:syd:282")?
+    assert chosen(ways.between(sydney, london, 400)) == "iroh:sin:260"
+    // Both sides find the same.
+    assert chosen(ways.between(london, sydney, 400)) == "iroh:sin:260"
+    // A fifth and 20 ms: what is used takes 300, or 325, or is that one itself.
+    assert chosen(ways.between(sydney, london, 300)) == "" && chosen(ways.between(sydney, london, 325)) == "iroh:sin:260" && chosen(ways.between(sydney, london, 260)) == ""
+    assert chosen(ways.between(far("iroh:a:10")?, far("iroh:a:10")?, 39)) == "" && chosen(ways.between(far("iroh:a:10")?, far("iroh:a:10")?, 40)) == "iroh:a:20"
+    // The other library's relay of the same name is another relay, and one that only one of them knows is none.
+    assert chosen(ways.between(far("iroh:a:10 tailcat:b:5")?, far("tailcat:a:10 iroh:b:5")?, 1000)) == ""
+    // At a tie the lower name, whoever asks and in whatever order.
+    assert chosen(ways.between(far("iroh:b:10 iroh:a:20")?, far("iroh:a:20 iroh:b:30")?, 1000)) == "iroh:a:40"
+    assert chosen(ways.between([], sydney, 1000)) == ""
+}
+
+test "what a device says of its relays: the five nearest, each once, in one order; and nothing that cannot be" {
+    assert said(ways.nearest(far("iroh:c:30 iroh:a:10 iroh:b:10 tailcat:a:10 iroh:d:40 iroh:e:50 iroh:f:60")?)) == "iroh:a:10 tailcat:a:10 iroh:b:10 iroh:c:30 iroh:d:40 "
+    assert said(ways.nearest(far("iroh:a:30 iroh:a:10 iroh:a:20 iroh:b:9999")?)) == "iroh:a:10 "
+    // A number that cannot be takes part in no sum.
+    let wild = [ways.Far { library: "iroh", relay: "a", ms: std.u64.MAX }]
+    assert chosen(ways.between(wild, wild, std.u64.MAX)) == ""
+}

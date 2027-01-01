@@ -1,0 +1,48 @@
+// The relay for the pair (reports/net/ways.md, decision 97): not the one nearest to one of two devices but the one by which the way from one to the other is
+// shortest. Nothing here measures, listens or dials.
+namespace ways
+
+/// How far a relay is from a device, there and back. `library`: which of the two it belongs to, for neither can use the other's.
+pub struct Far { pub library: str, pub relay: str, pub ms: u64 }
+
+/// What a device says of itself, at most.
+pub const SAID: u64 = 5
+/// A way is left only for one that is so much shorter: a fifth, and this.
+const LEAST: u64 = 20
+/// No relay on earth is farther, and none is nearer than that.
+const FARTHEST: u64 = 5000
+
+/// The nearest of `all`, as they are said to the other side: each once, in an order that the same times give again.
+pub fn nearest(all: [Far]) -> Vec<Far> {
+    let out: Vec<Far> = []
+    for f in all {
+        if f.ms > FARTHEST || f.relay.is_empty() { continue }
+        // Measured twice: the shorter counts.
+        if out.any({ o => o.library == f.library && o.relay == f.relay && o.ms <= f.ms }) { continue }
+        out.retain { o => o.library != f.library || o.relay != f.relay }
+        let i = out.len()
+        while i > 0 && before(f, out[i - 1]) { i -= 1 }
+        out.push(f.clone())
+        let k = out.len() - 1
+        while k > i { out.swap(k, k - 1); k -= 1 }
+    }
+    out.truncate(SAID)
+    out
+}
+
+fn before(a: Far, b: Far) -> bool { if a.ms != b.ms { a.ms < b.ms } else if a.relay != b.relay { a.relay < b.relay } else { a.library < b.library } }
+
+/// The relay by which these two are nearest, if it is worth a change: `now` is how long the way in use takes there and back, by a relay. The time is the sum of both.
+/// None where a direct way is used: the caller does not ask then.
+pub fn between(mine: [Far], theirs: [Far], now: u64) -> Option<Far> {
+    let best: Option<Far> = .None
+    for a in mine { for b in theirs {
+        if a.library != b.library || a.relay != b.relay || a.ms > FARTHEST || b.ms > FARTHEST { continue }
+        let f = Far { library: a.library.clone(), relay: a.relay.clone(), ms: a.ms + b.ms }
+        let nearer = if best is .Some(o) { before(f, o) } else { true }
+        if nearer { best = .Some(f) }
+    } }
+    let .Some(f) = best else { return .None }
+    if f.ms + std.num.max(LEAST, now / 5) > now { return .None }
+    .Some(f)
+}
