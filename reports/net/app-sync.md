@@ -46,7 +46,8 @@ Everything cut off for a while, a save 3 s before it is back, told first, 1,000 
 | 36 s | 2,260 / 3,257 | 1,852 / 3,943 | 1,925 / 4,081 |
 | 45 s | 2,891 / 3,581 | 2,926 / 30,034 | 2,586 / 35,368 |
 
-The 30,034 and the 35,368 are one each; the next are 4,004 and 4,710. In both the tries to connect ran into their 10 s for some 25 to 30 s after the line was back; why is open. By iroh, saves and asks: at most 1,581 (12).
+The 30,034 and the 35,368 are one each; the next are 4,004 and 4,710. 121 more by the relay after 45 s: median 3,101, 118 at most 4,302, and 28,316, 29,651 and 32,788. In those three the device that did not dial kept its
+connection of before to the relay: what came by it arrived, what it answered waited for TCP's next try, which after 45 s is up to 33 s off. By iroh, saves and asks: at most 1,581 (12).
 `WHAT=save CUT=30,36,45 [NARROW=50] ... cut N`.
 
 ## Opened: from the list being there to in step with the other device, 1,000 logins
