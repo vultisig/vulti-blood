@@ -7,14 +7,18 @@ the owner's identities, uploaded to a store or published beyond workflow artifac
 ## Being built: THE CANDIDATE, 26.46 (4463), main 6714d332f4c3498a94b899d9a16e721f0994e317
 
 Begun 1 January 2027, 12:30 UTC, every platform, in place of 4459, 4461 and 4462. **Not green yet**: its slow runs have begun. Toolkit cffac068, the compiler as before.
-Its packages are built and walked, and **go to nobody until the coordinating session says so**; one question is open: a login saved while locked that takes 9 s to a
-released device. **Take 4448 everywhere, the extension too**, and use devices of one build together. **The Mac and the iPhone alone are the exception**: their agents build and try the
+Its packages are built and walked, and **are handed out, all at once, when its slow runs are green and the walks are whole**. (The 9 s of a login saved while locked were a false
+alarm: the test's script opened the released device at one unlucky moment each time.) **Take 4448 everywhere, the extension too**, and use devices of one build together. **The Mac and the iPhone alone are the exception**: their agents build and try the
 build that their queues name, the pair alike, with the extension that the Mac app lays in Downloads itself.
 
 **Mended in it, and in every build from 4456 or earlier to 4462:** an unlock with the other device that hung when a code was read from a picture as the Scan page opened by
 itself (the web app, 5 of 78 runs at 4459; the installed Linux app never, 100 of 100); and on an iPhone, the app that used a whole processor core after the system had taken its
 network connections back. **Files of 4455, 4459, 4461 and 4462 that somebody has already: leave them uninstalled.** Somebody who has one installed stays on it until 4463 is there; never
 remove an app to go back: its vaults go with it.
+
+**Known in 4463:** after you have shared a code press Done, or the next ask waits unseen. A login picked from the browser's list after the computer has locked, or a minute after
+Get, may ask nobody for its code: Back, Get again, pick. Android: a keyboard hidden with Back does not come back at the same field (tap another first); the camera is not
+full-screen. And "Known faults and open points" below, where no build is named that mends them.
 
 To try with 4463, when it is handed out, the most wanted first, with test vaults: 1. Both phones: a large vault, a login saved and at once the home screen, twenty times; the same with the app
 swiped away right after Save; start again: every login is there. 2. In RELEASE builds: make a vault on two devices on different networks: some 5 s. **In TEST builds
