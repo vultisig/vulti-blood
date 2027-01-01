@@ -57,6 +57,9 @@ of `blood/picture/README.md`.
   tried. `harness-picture_key/tests/told.rs` reads both ways and lists any.
   The picture is read once more as it is given, by `find`; the Rust gives it
   after the damages alone.
+- **`hide` keeps what no strength changes**: what drawing takes from the
+  picture alone (`picture.embed.Ground`) and the paper of the print asked
+  first (`picture.attack.far_paper`). The Rust makes them each time.
 - **The budget** is what is left of it, passed `mut`, and a step that would
   overspend fails with `Spent`; the Rust has a struct and an outer `None`.
 - **`V` is a struct** (`x`, `y`) where the Rust has `[f32; 2]`, and `Map` is

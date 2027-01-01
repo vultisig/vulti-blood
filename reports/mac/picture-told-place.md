@@ -1,8 +1,14 @@
-# Hiding a key: the place of the tile told to the check
+# Hiding a key in a picture, faster
 
-`hide` draws the key at one strength after another and reads each through eight damages. It made the damages itself, so it knows where
-the tile lies after each; the reader is now told (`blood/picture_key/told.blood`). With nothing there, the strength is given up at once.
-With a key there, the free reader's walk decides as before. At the end the picture is read once more, as it is given, by `find`.
+`hide` draws the key at one strength after another and reads each through eight damages until all are read. Four changes, none to what is
+drawn, chosen or read. Everything below is Blood 0.0.22, x86-64, 4 cores: NOT the pin. It says before against after, nothing of the app.
+
+1. **The reader is told where the tile lies** (`blood/picture_key/told.blood`). `hide` made the damage, so it knows. With no key there the
+   strength is given up at once; with one, the free reader's walk decides as before. The picture is then read once more, as it is given, by `find`.
+2. **The paper of the print asked first is kept**: the same at every strength. 50 MB at 2048 x 1536.
+3. **What drawing takes from the picture alone is made once**, and the rows are drawn on threads.
+4. **The blurs, the transforms and the prints work in place**, in room that is used again. Before, each step made a new array of up to
+   50 MB and gave it back: 1.2 million pages a `hide`, a third of its processor time.
 
 ## What is promised
 
@@ -11,28 +17,34 @@ With a key there, the free reader's walk decides as before. At the end the pictu
   strength is tried. The widest seen was 0.098, in 126 reads that gave a key (12 gallery pictures, 6 kinds of made-up photo).
 - No picture is given that `find` does not read.
 
-## Counted so far
-
-On Blood 0.0.22, x86-64, 4 cores. NOT the pin, and not the 3,000 pairs asked for: those are still to be run, x86-64 and arm64.
-
-| | |
-|---|---|
-| pairs of picture and key, chosen with and without the place | 26, all the same picture byte for byte; 3 of them also by the Rust |
-| broken copies (`harness-picture_key/broken.txt`, `told-*` and `given-*`) | 6 of 6 caught |
-
-To run: `VB_TOLD_FROM=<number> VB_TOLD_PAIRS=<count> cargo test --release -p vb-picture_key --test told -- --nocapture`. Every
-disagreement is listed.
-
 ## Time
 
-2048 x 1536, one key each, seconds, before and after. Without the last reading, 0.4.
+`hide` of each gallery picture, 2048 x 1536, one key (`mac/differential/picture-time`'s). One run each, one after the other, seconds. Every
+pair gave the same picture, byte for byte.
 
-| Picture | Before | After |
-|---|---|---|
-| gallery 0 | 22.4 | 13.1 |
-| gallery 1 | 19.9 | 12.8 |
-| gallery 5 | 36.9 | 15.5 |
-| gallery 1, the key of `mac/differential/picture-time` | 10.9 | 10.5 |
+| Picture | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | mean |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| before | 10.9 | 9.8 | 25.0 | 12.0 | 21.0 | 25.7 | 14.3 | 7.4 | 14.0 | 9.3 | 13.8 | 8.1 | 14.3 |
+| after | 7.3 | 7.5 | 7.4 | 8.9 | 10.5 | 9.8 | 10.8 | 6.1 | 5.6 | 7.1 | 6.6 | 6.2 | 7.8 |
 
-The gain is in reads that find nothing: 3 to 9 s each before, about 1 after. The last picture has none of those: its two failed reads
-find the key, too weak.
+Most memory at once, picture 1: 348 MB before, 368 after. How a system gives and takes memory differs, so change 4 has to be timed on each.
+
+## Run
+
+| What | Result |
+|---|---|
+| `tests/told.rs`: 18 pairs, both readers on the same damaged pictures | the same strength 18 times; 205 pictures read both ways, no answer differs; 3 hidden whole by the Rust too, the same bytes |
+| the other tests of harness-picture, -picture_gallery and -picture_key, but the slow vectors | all pass |
+| broken copies written for these changes | 15 of 15 caught (told and given 6, drawing and paper 4, in place 5) |
+| `mac/differential/run.sh 1 emergency` | 0 wrong, 23 of 23 broken copies caught |
+| `mac/blood-ffi/residue.sh` | nothing left behind, on both back ends |
+
+Not run: the 3,000 pairs asked for, the pin's compiler, arm64, the slow vectors, a phone.
+
+The pairs: `VB_TOLD_FROM=<number> VB_TOLD_PAIRS=<count> cargo test --release -p vb-picture_key --test told -- --nocapture`. Any number of
+machines can take a share. Every disagreement is listed; a weaker strength fails it, and so does a stronger one past `VB_TOLD_STRONGER`.
+
+## Tried and left
+
+Smaller runs of rows for cores that are not alike: no gain with two cores slowed to a quarter, nor with eight threads on cores made as unlike
+as a phone's, and a fifth more processor time in the blurs.
