@@ -683,3 +683,32 @@ test "a session that stood and broke with no goodbye: its device is dialled at o
         assert breaks(0, 3, 5000) == (999, 5)
     }
 }
+
+/// When that device is dialled next, if nothing is under way with it.
+fn next_dial(s: State, id: u8) -> u64 { for d in s.auto.dials { if d.id == id { return s.auto.hurried(Dialled { id, address: "vnMadeUp", busy: false, state: 0, race: Race {} }) } }; 0 }
+
+test "a device that becomes known in the middle of a round is dialled at once, and again after 1, 2, 4 and 8 s; so is a known one that says it is elsewhere, and nobody else" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Lame, nearby.Nobody } {
+        match move try Road.open(Options { name: "Test", local: false, tailcat: false, iroh: true }) {
+            .Err(_) => assert false,
+            .Ok(r) => {
+                r.auto(false, true, 1, false, [(2u8, "vnMadeUp")])
+                begun_long_ago(r)
+                r.auto(false, true, 1, false, [(2u8, "vnMadeUp")])
+                let old = r.all.with_mutex({ mut s => next_dial(s, 2) })
+                r.auto(false, true, 1, false, [(2u8, "vnMadeUp"), (101u8, "vnTheOwners")])
+                let (other, new, soon) = r.all.with_mutex({ mut s => { let now = ms(); s.auto.begin_fresh(now); let n = next_dial(s, 101); s.auto.failed(101, now); (next_dial(s, 2), n <= now, next_dial(s, 101) == now + 1000) } })
+                // It had a session meanwhile and comes back: that is its end's to say.
+                r.auto(false, true, 1, false, [(2u8, "vnMadeUp")])
+                r.auto(false, true, 1, false, [(2u8, "vnMadeUp"), (101u8, "vnTheOwners")])
+                let back = r.all.with_mutex({ mut s => s.auto.fresh.is_empty() })
+                r.auto(false, true, 1, false, [(2u8, "vnMovedAway"), (101u8, "vnTheOwners")])
+                let moved = r.all.with_mutex({ mut s => { let now = ms(); s.auto.begin_fresh(now); next_dial(s, 2) <= now } })
+                r.close()
+                assert old == std.u64.MAX && other == std.u64.MAX
+                assert new && soon
+                assert back && moved
+            }
+        }
+    }
+}

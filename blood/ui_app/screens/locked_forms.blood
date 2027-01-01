@@ -127,6 +127,7 @@ fn App.keep_locked(mut s: App, move e: vault.entry.Entry, move photos: Vec<vault
 fn kept_locked(mut s: App, turn: u64, edit: bool, yes: bool, shared: bool) {
     if !yes { return }
     if s.open.there() { return }
+    s.sharing.auto.saved = true
     s.notice = if shared { s.words.with("Saved. {0} gets it at their next unlock.", [s.shares_from()]) } else { s.t(if edit { "Saved. Approve it at next unlock." } else { "Saved. Joins the vault at next unlock." }) }
     if turn != s.items.scan_turn { return }
     s.close_form()
