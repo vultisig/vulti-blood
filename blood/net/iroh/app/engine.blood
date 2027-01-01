@@ -1329,7 +1329,7 @@ fn Engine.wait(mut e: Engine, busy: bool) needs { std.sys.Poll, std.sys.Clock } 
     if e.endpoint.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) }
     for i in 0..e.dials.len_linear() { if e.dials[i].conn.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) } }
     for i in 0..e.asks.len_linear() { if e.asks[i].conn.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) } }
-    if !e.asks.is_empty_linear() && !e.asked_more { until = std.num.min<u64>(until, e.asked_at + ASK_MORE_NS) }
+    if !e.asks.is_empty_linear() && !e.asked_more && e.lacks_way() { until = std.num.min<u64>(until, e.asked_at + ASK_MORE_NS) }
     for i in 0..e.guests.len_linear() { if !e.guests[i].open && !e.guests[i].over { until = std.num.min<u64>(until, e.guests[i].since + SILENT_NS + 1) } }
     if e.untold { until = std.num.min<u64>(until, e.told_at + TELL_NS) }
     if e.back_at != 0 && t < e.back_at + JUST_BACK_NS { for d in e.dials { if !d.up && !d.over && d.again < 2 { until = std.num.min<u64>(until, d.begun + (d.again + 1) * SAY_AGAIN_NS) } } }
