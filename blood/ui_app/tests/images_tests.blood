@@ -70,6 +70,7 @@ test "each key's files have a name of their own, its copies the same one; over a
             assert w.press("Save to Files") == ""
             w.settle()
             assert app.device.Disk.read("files/$one.png").is_some()
+            assert seen(mut w).contains("AXStaticText 1 of 2 saved. Save the second in another place.\n") && app.layout.everywhere(mut w) == ""
             names.push(one)
         }
         assert key_files(b.files).len() == 3

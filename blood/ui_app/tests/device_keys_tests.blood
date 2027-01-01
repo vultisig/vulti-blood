@@ -3,7 +3,7 @@
 namespace app.device_keys_tests
 
 struct Item { service: str, account: str, value: Vec<u8> }
-struct Desk { items: Vec<Item> = [], refused: str = "", yes: bool = true, last: u64 = 0, asked: Vec<str> = [], made: u64 = 0, ops: u64 = 0, opens_after: u64 = 0, meanwhile: Vec<u64> = [] }
+struct Desk { items: Vec<Item> = [], refused: str = "", yes: bool = true, last: u64 = 0, asked: Vec<str> = [], made: u64 = 0, ops: u64 = 0, opens_after: u64 = 0, meanwhile: Vec<u64> = [], bare: bool = false }
 
 layer Items(d: std.sync.Shared<std.sync.Mutex<Desk>>): ui_shell.keychain.Items {
     fn copy(q: ui_shell.keychain.Query, mut into: std.bytes.Bytes) -> i32 {
@@ -39,7 +39,9 @@ layer Items(d: std.sync.Shared<std.sync.Mutex<Desk>>): ui_shell.keychain.Items {
 /// Software keys made by the core: 32 bytes each, another for each that is made.
 layer Kit(d: std.sync.Shared<std.sync.Mutex<Desk>>): ui_keys.Keys {
     fn enclave() -> bool { false }
-    fn make(_kind: ui_keys.Kind, _place: ui_keys.Place, mut out: std.bytes.Bytes) -> bool {
+    fn make(kind: ui_keys.Kind, _place: ui_keys.Place, mut out: std.bytes.Bytes) -> bool {
+        // A phone without a passcode: no key that asks for the person.
+        if kind == .Quick && std.sync.Shared.with_mutex<Desk, bool>(d, |mut d: Desk| -> bool { d.bare }) { return false }
         let n = std.sync.Shared.with_mutex<Desk, u64>(d, |mut d: Desk| -> u64 { d.made += 1; d.made })
         let b: [u8; 32] = [n.to_u8(); 32]
         out.push_bytes(b)
@@ -79,6 +81,7 @@ fn log(d: std.sync.Shared<std.sync.Mutex<Desk>>) -> str { std.sync.Shared.with_m
 fn kept(d: std.sync.Shared<std.sync.Mutex<Desk>>) -> str { std.sync.Shared.with_mutex<Desk, str>(d, |mut d: Desk| -> str { let all: Vec<str> = []; for i in d.items { all.push("${i.service}/${if i.account.starts_with("sshkey.") { "sshkey" } else { i.account.clone() }}") }; all.sort(); std.text.join(all, " ") }) }
 fn set(d: std.sync.Shared<std.sync.Mutex<Desk>>, refused: str, yes: bool) { std.sync.Shared.with_mutex<Desk, ()>(d, |mut d: Desk| { d.refused = refused.clone(); d.yes = yes }) }
 fn drop_item(d: std.sync.Shared<std.sync.Mutex<Desk>>, account: str) { std.sync.Shared.with_mutex<Desk, ()>(d, |mut d: Desk| d.items.retain { i => i.account != account }) }
+fn bare(d: std.sync.Shared<std.sync.Mutex<Desk>>, yes: bool) { std.sync.Shared.with_mutex<Desk, ()>(d, |mut d: Desk| { d.bare = yes }) }
 fn store(name: str) -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: name.clone() } }
 fn shares() -> [u8; 65] { let p: [u8; 65] = [4; 65]; p }
 fn works() -> bool needs { app.device.Keys } { let x: [u8; 32] = [0; 32]; app.device.Keys.ecdh(shares(), mut x) && x[0] != 0 }
@@ -110,6 +113,28 @@ test "a new device makes its keys once, each in its store; the next start finds 
         assert app.device.Keys.identity().is_empty() && app.device.Keys.begin(true) == .Ready && app.device.Keys.identity() == i && app.device.Keys.public() == q
         assert log(b.desk) == "" && kept(b.desk) == WHOLE
     } }
+}
+
+test "a phone that gets its passcode while the app runs has its quick key as that is first wanted; where a vault is, none is made" {
+    for vault in [false, true] {
+        let b = bench()
+        defer b.end()
+        provide { Items(b.desk), Kit(b.desk), Touch(b.desk) } { provide { app.device_keys.Real(b.all, b.mine, store("app"), store("group")) } {
+            bare(b.desk, true)
+            assert app.device.Keys.begin(false) == .Ready && app.device.Keys.identity().len() == 2017 && app.device.Keys.public().is_empty()
+            assert app.device.Keys.person("make a vault") && !works() && kept(b.desk) == "app/identity.pq app/identity.software"
+            // A vault came meanwhile, and the keys were looked for again.
+            if vault { assert app.device.Keys.begin(true) == .Ready }
+            bare(b.desk, false)
+            // A vault's place is looked up first of all.
+            assert works() == !vault && app.device.Keys.public().is_empty() == vault
+            assert kept(b.desk) == if vault { "app/identity.pq app/identity.software" } else { WHOLE }
+            let q = app.device.Keys.public()
+            assert works() == !vault && app.device.Keys.public() == q
+            app.device.Keys.done()
+            if !vault { b.again(); assert app.device.Keys.begin(true) == .Ready && app.device.Keys.public() == q }
+        } }
+    }
 }
 
 test "the identity is the same whichever form the key's public half comes in" {
