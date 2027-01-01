@@ -169,6 +169,42 @@ test "a vault's file that reads and is not what it was: nothing is written over 
     } catch { e => app.beside_tests.why(e) } }
 }
 
+test "where the roster was written without the sum, a file that is not as its copy is taken for neither: nothing is saved for it until the next unlock, which says which it is" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let o = app.keep_tests.open(NAME)?
+            defer o.end()
+            app.beside.mend_main()
+            let good = main_now() ?? []
+            let other = of_another()?
+            // The file is another, or its copy is.
+            for copy in [false, true] {
+                lay()
+                app.beside.change() { mut m => m.drop("vault_sum"); true }
+                assert app.device.Disk.write(if copy { app.beside.COPY } else { app.stored.MAIN }, other)
+                let was = all(d)
+                app.beside.mend_main()
+                assert all(d) == was && saves() == app.stored.MAIN_DOUBT && all(d) == was
+                // Nobody knows while the copy cannot be read.
+                provide { app.decoy_slot_tests.Mute(d, app.beside.COPY) } { assert saves() == app.stored.MAIN_DOUBT }
+                o.stored.set_main()?
+                assert main_now() == .Some(good.clone()) && saves() == "" && (!copy || lies())
+                app.beside.note_main(o.stored, o.stored.sealed()?.log, T0 + 41)
+                app.beside.mend_main()
+                assert app.device.Disk.read(app.beside.COPY) == .Some(good.clone()) && app.beside.was_main(good) && saves() == ""
+            }
+            // A copy that reads as no vault says nothing: it is made again.
+            app.beside.change() { mut m => m.drop("vault_sum"); true }
+            assert app.device.Disk.write(app.beside.COPY, text("x")) && saves() == ""
+            app.beside.mend_main()
+            assert app.device.Disk.read(app.beside.COPY) == .Some(good.clone()) && app.beside.was_main(good)
+        }
+    } catch { e => app.beside_tests.why(e) } }
+}
+
 test "the copy goes with the vault: when another becomes the main one, and when it is deleted, from it or from the other" {
     provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { try {
         for way in [0u64, 1, 2] {

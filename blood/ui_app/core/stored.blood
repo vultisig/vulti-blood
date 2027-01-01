@@ -627,6 +627,7 @@ pub fn main_one_device() -> bool needs { app.device.Disk } {
 pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fault } {
     // Before anything asks which of the two was opened. In a decoy too: the file still there after an unlock would tell it.
     if app.device.Disk.read(app.places.UNOPENED).is_some() { app.device.Disk.remove(app.places.UNOPENED) }
+    let copy = app.device.Disk.checked_read(app.beside.COPY)
     if s.decoy { return }
     let blob = blob_of_vault(s.vault)?
     // Another vault than before: what lay beside that one was its own (`setMain`). Where it cannot be read nobody knows which it is: refused, and nothing is cleared.
@@ -640,7 +641,7 @@ pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fau
     // Only what is not so already: these keep their own times, and an unlock of the main vault would leave them the newest.
     let ok = app.places.put_new(MAIN, blob) && app.places.put_new(ROSTER, std.bytes.of_str("${s.roster.len()}"))
     if !ok { fail unwritten() }
-    if new { app.beside.keep_empty_log()? }
+    if new { app.beside.keep_empty_log()? } else { app.beside.settle(copy, blob) }
 }
 
 /// What lies in the slot of `real`'s decoy. A damaged one is as none: the vault does not depend on it, and its next save makes the decoy anew. One that a

@@ -61,9 +61,16 @@ fn reads(vault: [u8]) -> bool { let v = try { app.stored.vault_from(vault)? } ca
 pub fn was_main(vault: [u8]) -> bool needs { app.device.Disk } { let m = kept() ?? return false; m.maybe(VAULT_SUM) == .Some(sum_of(vault)) }
 /// The vault's file is another than it was at a start, and no save of this app made it so: what is sealed for it now might open nowhere.
 pub fn in_doubt(vault: [u8]) -> bool needs { app.device.Disk } fails { app.call.Fault } {
-    let m = kept_surely()? ?? return false
-    let sum = m.maybe(VAULT_SUM) ?? return false
-    sum != sum_of(vault)
+    if kept_surely()? is .Some(m) { if m.maybe(VAULT_SUM) is .Some(sum) { return sum != sum_of(vault) } }
+    match app.device.Disk.checked_read(COPY) { .Some(c) => another(c, vault), .None => true }
+}
+/// The copy reads as a vault, and is not this one.
+fn another(copy: Option<Vec<u8>>, vault: [u8]) -> bool { match copy { .Some(c) => !std.bytes.eq(c, vault) && reads(c), .None => false } }
+/// After an unlock: the vault that was opened is what the copy has to be. Where there is none, the next start makes it.
+pub fn settle(copy: Option<Option<Vec<u8>>>, vault: [u8]) needs { app.device.Disk } {
+    if copy is .Some(.None) { return }
+    if copy is .Some(.Some(c)) && std.bytes.eq(c, vault) { return }
+    let _ = app.places.put(COPY, vault)
 }
 
 /// At each start, before anybody unlocks. The first time the copy and its sum are made. Later a file that reads as no vault any more is put back from the copy; one that
@@ -76,6 +83,8 @@ pub fn mend_main() needs { app.device.Disk } {
     let (.Some(now), .Ok(.Some(m))) = (there, move had) else { return }
     let sum = m.maybe(VAULT_SUM) ?? ""
     let copy = app.device.Disk.checked_read(COPY) ?? return
+    // The roster was written without the sum, and the two differ: which of them is the vault's is known at the next unlock (`settle`).
+    if sum.is_empty() && another(copy, now) { return }
     if sum.is_empty() || sum == sum_of(now) {
         if sum.is_empty() && !reads(now) { return }
         if copy != .Some(now.clone()) && !app.places.put(COPY, now) { return }
