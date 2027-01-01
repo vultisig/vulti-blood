@@ -56,3 +56,4 @@ shown that released versions pass a filler over; on one piece alone it would hid
 
 When two devices dial each other at the same moment there are two links for a while, and with some thousand changes to bring the long answer sometimes goes over more than once: in 5 of 35 openings
 with 3,000 behind (two apps, 100 ms, tailcat's relay). It costs bytes and no data, and the whole took no longer. The cause is not looked for yet.
+- Wear OS: the watch answers only while its app is in front, and after a doze the clock is in front (seen on a Galaxy Watch9), as in the released app. To weigh: a notice on the watch when the phone asks, which opens the app. New to both apps; the watch session and the security session.

@@ -1329,6 +1329,50 @@ fn accepted_id_of_(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
     }
 }
 
+/// 1 where the record in `sealed` is what a locked device or a member saved, else 0, and where it does not open. The session keeps it opened for the reading that comes
+/// next, as that would. For the app in Blood alone: no C name.
+pub fn is_save(h: u64, sealed: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    is_save_(h, sealed)
+}
+
+@inline(never)
+fn is_save_(h: u64, sealed: [u8]) -> i32 {
+    match move std.hot.try_with_box_mut<mac.session.Unlocked, Result<(vault.entry.Entry, bool), vault.Error>>(h, |mut u| try u.session.open_record_cached(sealed)) {
+        .None => mac.held.CLOSED,
+        .Some(.Err(_)) => 0,
+        .Some(.Ok(x)) => {
+            let (e, authored) = move x
+            mac.wire.wipe(mut e)
+            if authored { 0 } else { 1 }
+        },
+    }
+}
+
+/// Of the save in `sealed`: when it was made, by the clock of the device that made it, 8 bytes, and 1 where it is a change of a login, else 0; nothing if it does not
+/// open. For the app in Blood alone: no C name.
+pub fn save_says(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    save_says_(h, sealed, mut out)
+}
+
+@inline(never)
+fn save_says_(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
+    if out.len() < 9 { return TOO_SMALL }
+    match move opened_save(h, sealed) {
+        .None => mac.held.CLOSED,
+        .Some(.Err(_)) => 0,
+        .Some(.Ok(x)) => {
+            let e = move x
+            defer mac.wire.wipe(mut e)
+            let n = e.updated_at
+            for i in 0..8 { out[i] = ((n >> (8 * i)) & 255).to_u8() }
+            out[8] = if e.edit_of.is_some() && e.item.is_none() { 1 } else { 0 }
+            9
+        },
+    }
+}
+
 /// `UnlockedVault.member_save_allowed`.
 @export("vb_mac_unlocked_vault_member_save_allowed")
 pub fn vb_mac_unlocked_vault_member_save_allowed(h: u64, sealed: [u8], entries: [u8], shared: [u8], mut out: [u8]) -> i32 {

@@ -328,6 +328,92 @@ test "a member's save for a site and user that came into the vault just before i
         t.end()
     } catch { e => why(e) } }
 }
+
+/// Saves of Eve's for logins that are new, each (made when by her clock, here when, the share of that login ended by the owner when, 0 for never, whether she has it then).
+/// Another device carried them here; an open one of the owner's had taken them at once. This device hears of the ends after it took the saves in itself, at 1000, or
+/// `before`. Those that come out otherwise.
+fn carried_and_ended(mut t: app.backup_tests.Stage, all: [(u64, u64, u64, bool)], before: bool) -> str needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    try {
+        assert app.share_tests.stock(mut t) && app.share_tests.join(mut t, [app.share_tests.member("a1a1", "Eve's phone")])
+        t.turn(101)
+        let ids: Vec<str> = []
+        let ends: Vec<Vec<u8>> = []
+        for k in 0..all.len() {
+            let (made, came, end, _) = all[k]
+            let f = app.shares.entries_frame([app.core_tests.login("oak$k.example", "ada", "Test-1!from eve", "", if made == 0 { 0 } else { T0 + made })?])
+            let save = app.call.bytes(8192, |mut out| mac.opening.vb_mac_vault_seal_entry(t.w.s.open.stored.vault, f.view_of()[4..], mut out))?
+            let i = mac.wire.In.new(app.call.answer(256, |mut out| mac.grants.vb_mac_unlocked_vault_accepted_id_of(t.w.s.open.unlocked, save, mut out))?)
+            let id = i.text() ?? ""
+            ids.push(id.clone())
+            if end > 0 {
+                let on = app.shares.record(app.shares.accepted(state(t), "a1a1", [id.clone()])?, T0 + 110)?
+                let .Some(s) = mac.sharing.state_of(on, []) else { return "no state" }
+                s.ids.retain { x => x != id }
+                ends.push(app.session.sealed(t.w.s.open.unlocked, t.w.s.open.stored.vault, app.shares.record(s, T0 + end)?)?)
+            }
+            provide { app.device.Memory(t.f), app.device.Guarded(t.k) } {
+                let item = app.inbox.mark_of(app.stored.blob_of_vault(t.w.s.open.stored.vault)?)
+                for b in save { item.push(b) }
+                let c = app.inbox.Carried { name: "", hash: app.inbox.hash_of(item), item, member: "a1a1" }
+                assert app.inbox.keep_copy(c, "Phone B", app.device.Keys.public(), [], T0 + came) == .Kept
+                for x in app.inbox.carried() { if x.hash == c.hash { std.sync.Shared.with_mutex<app.device.Files, ()>(t.f, |mut f: app.device.Files| -> () { f.written("main/inbox/${x.name}.bin", T0 + came) }) } }
+            }
+        }
+        if before { for x in ends { assert comes_in(t, x) }; t.w.s.change([], .Nothing); for _ in 0..3 { t.turn(999) } }
+        t.w.s.todo.push(.Sharing { work: .Take })
+        for _ in 0..6 { t.turn(1000) }
+        for k in 0..all.len() { assert password(t, "oak$k.example") == "Test-1!from eve" && app.share_tests.id_of(t, "oak$k.example") == ids[k] }
+        if !before { for x in ends { assert comes_in(t, x) }; t.w.s.change([], .Nothing); for _ in 0..3 { t.turn(1001) } }
+        let wrong: Vec<str> = []
+        for k in 0..all.len() { if state(t).ids.contains(ids[k]) != all[k].3 { wrong.push("${all[k].0} ${all[k].1} ${all[k].2}") } }
+        std.text.join(wrong, "; ")
+    } catch { app.call.Fault { .. } => "fault" }
+}
+
+test "an owner ends the share of a login that a member had saved: it does not come back when a device that still carried the save takes it in" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let all: [(u64, u64, u64, bool); 11] = [
+            // Nobody ended it: hers, whatever her clock says.
+            (200, 240, 0, true), (0, 240, 0, true), (250, 240, 0, true), (5000, 240, 0, true),
+            // Saved before the end. Then clocks that are a little ahead and far ahead, and a save that says no time.
+            (200, 240, 400, false), (250, 240, 400, false), (900, 240, 400, false), (5000, 240, 400, false), (0, 240, 400, false),
+            // Saved anew since the end: hers, as any new login she saves. In the second of the end: not.
+            (500, 540, 400, true), (400, 540, 400, false),
+        ]
+        for before in [false, true] {
+            let t = app.backup_tests.stage()?
+            let wrong = carried_and_ended(mut t, all, before)
+            t.end()
+            assert wrong == ""
+        }
+    } catch { e => why(e) } }
+}
+
+test "a member with a choice of its own, whose save two devices take in at different times: one mark on both, and the owner's end of it stays" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let m = app.share_tests.member("a1a1", "Eve's phone")
+        m.own = true
+        let first = app.shares.record(mac.sharing.State { members: [m], created_at: 0 }, 100)?
+        let .Some(s) = mac.sharing.state_of(first, []) else { assert false; return }
+        let id = "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+        let here = app.shares.record(app.shares.joined(s, "a1a1", [(id.clone(), 200)]), 1000)?
+        let there = app.shares.record(app.shares.joined(s, "a1a1", [(id.clone(), 200)]), 300)?
+        assert here.notes == there.notes
+        let .Some(on) = mac.sharing.state_of(there, []) else { assert false; return }
+        assert on.members[0].own_ids == [id.clone()] && on.ids.is_empty()
+        on.members[0].own_ids = []
+        let ended = app.shares.record(on, 400)?
+        for pair in [(here.twin(), ended.twin()), (ended.twin(), here.twin())] {
+            let both = mac.sharing.merge_shared(pair.0, [pair.1.twin()])
+            let .Some(now) = mac.sharing.state_of(both ?? pair.0.twin(), []) else { assert false; return }
+            assert now.members[0].own_ids.is_empty() && now.ids.is_empty()
+            // Known to be ended: the same save once more changes nothing. One that was made since is hers.
+            assert app.shares.joined(now, "a1a1", [(id.clone(), 200)]) == now && app.shares.joined(now, "a1a1", [(id.clone(), 400)]) == now
+            assert app.shares.joined(now, "a1a1", [(id.clone(), 401)]).members[0].own_ids == [id.clone()]
+        }
+    } catch { e => why(e) } }
+}
+
 /// A record comes into the log as from another device. True: the vault does not show it yet.
 fn comes_in(t: app.backup_tests.Stage, record: [u8]) -> bool { try { app.session.add(t.w.s.open.stored.log, record)?; !t.w.s.open.shows_all()? } catch { app.call.Fault { .. } => false } }
 fn password(t: app.backup_tests.Stage, host: str) -> str { for e in t.w.s.open.contents.entries { if e.host == host && !e.deleted { return e.password.clone() } }; "" }
