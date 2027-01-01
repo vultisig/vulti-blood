@@ -265,10 +265,19 @@ throttle: the count in the folder is joined again and again~app/core/phone_looku
 get: what is found stays on a locked device that nobody touches~app/state.blood~s/^    if !s.open.there() { if s.shows_found() .*/    if !s.open.there() { return }/~what Get found on a locked
 get: nothing looks whether a locked device is touched~app/state.blood~s/^        .LookIdle => s.look_idle = .*/        .LookIdle => s.look_idle = s.open.there(),/~what Get found on a locked
 get: what is found stays at sleep and at the lock screen~app/work.blood~s/{ s.end_found(); s.leave_unlock(); return }/{ s.leave_unlock(); return }/~what Get found on a locked
+left: an open phone never counts the time before in which nobody touched it~app/state.blood~s/^    s.left_idle = std.num.min(idle.*/    s.left_idle = 0/~how long a vault was left
+left: what comes from another device begins the quarter of an hour anew~app/state.blood~s/^    s.left_idle = std.num.min(idle, (s.now - std.num.min(s.opened_at, /    s.left_idle = std.num.min(idle, (s.now - std.num.min(std.num.max(s.synced_at, s.opened_at), /~how long a vault was left
+left: what was uncovered stays on a phone that is left~app/state.blood~s/^    s.cover_secrets()$/    s.reveal = "x"/~a phone that is left
+left: the vault's name stays in its field on a phone that is left~app/state.blood~s/^    for i in .NAME, AGAIN, PHRASE, PHRASE_AGAIN. .*//~a phone that is left
+left: a phone that is left locks only without the time before~app/state.blood~s/gone.saturating_add(if s.is_left { s.left_idle } else { 0 })/gone/~how long a vault was left
+left: a phone that comes back goes on as one that is left~app/state.blood~s/^    if std.mem.replace(mut s.is_left, false) .*//~how long a vault was left
 get: a form goes with what was found~app/state.blood~s/^    empty(mut s.fields\[GET\])$/&; s.close_form()/~what was typed into a form over
 get: nobody is told that what was found is gone~app/state.blood~/^pub fn App.end_found/,/^}/s/^    s.version += 1$//~what Get found is off the picture
 get: a window that closes over a locked vault keeps what was found~app/state.blood~s/{ s.todo.push(.Lock) } else { s.end_found() }/{ s.todo.push(.Lock) }/~what Get found is off the picture
 copies: a key that could not be read back counts as saved~app/screens/way_in.blood~s/^    if !checked \&\& s.words.os.apple() .*//~a copy of the key that could not
+first start: the system's folder is made over a vault whose folder went~app/core/places.blood~s/^    if !group.is_empty() { for all in .*//~an iPhone whose own folder has gone
+first start: a new phone is left without the system's folder~app/core/places.blood~s/^    let _ = try std.sys.Fs.make_dir_all(over)$//~an iPhone that never had it
+first start: the system's folder is made though its Library has gone~app/core/places.blood~s/ || !app.device.is_folder(own\[.*\]) { return }/ { return }/~an iPhone whose own folder has gone
 throttle: what is no state is taken as none left~app/core/throttle.blood~s/number(d, "at")? }/number(d, "at") ?? 0.0 }/~what the AutoFill
 bots: a person's device asks as a bot does~app/screens/d_bots.blood~s/if !all.members\[k\].agent { return .None }//~a bot asks: declined
 bots: what is always available is asked for too~app/screens/d_bots.blood~s/all.members\[k\].ask \&\& !open.contains(e.id)/all.members[k].ask/~a bot asks: the person

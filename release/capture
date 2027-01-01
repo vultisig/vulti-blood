@@ -1,6 +1,6 @@
-# Whether the screens of an app named Vulti Blood can be captured: a screenshot, a recording, a shared screen, the picture that a phone keeps for its
-# app switcher. The one switch, read by release/names.py for every platform's build (own_name.blood, CAPTURE; `names.py --say CAPTURE`).
+# Whether the screens of an app named Vulti Blood can be captured: a screenshot, a recording, a shared screen. Not the picture that a phone keeps for
+# its app switcher: that shows nothing of a vault in any build. The one switch, read by release/names.py for every platform's build (own_name.blood, CAPTURE; `names.py --say CAPTURE`).
 #   allowed   the system may capture the windows and sheets, and nothing is laid over them. For builds that people look at together: test vaults only.
-#   blocked   as before 31 December 2026: windows left out of captures, the phone's cover in the app switcher.
+#   blocked   as before 31 December 2026: windows left out of captures.
 # A build that takes the released app's place (REPLACES_RELEASED=yes) reads this as every other. For a store: blocked, on the owner's word, before that build.
 CAPTURE=allowed
