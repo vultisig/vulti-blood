@@ -1718,6 +1718,11 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
    - **From your list:** 5 (what "Have a code? Use it" opens), 7 (no setting for a vault's colour) and 8 ("Needs your key" cut off at the lower edge, the lines under Unlock moving) go to the screens' session. For 8, please put one picture of it beside the report, with the window's size.
    - Next: 190 when the Pixel is on the cable, and 191.
 
+198. **Replacing 26.9 on a Mac: not yet; what comes first** (the coordinating session, 2027-01-01 17:10 UTC; answers to the relay's questions a to f).
+   - **a.** No build is named yet. Meant is 26.67, whole green with its slow parts; not 26.65. The commit will stand here. Nobody builds with `REPLACES_RELEASED=yes`, signs with another team than 243DQ8379V or touches `org.vulti.app` before the owner has said yes, to that build and that team by name.
+   - **b, c, d.** A second rehearsal under the scratch id, with a 26.9 on a second device beside it and a passkey in it. The upgrade session writes its steps here.
+   - **e, f.** The way back, and what a person has to switch on anew (the browser's extension too): a page by the upgrade session, named here. First read only, no change: are there profiles for the released app's three ids on this Mac, and which entitlements has the installed app? Names alone.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
