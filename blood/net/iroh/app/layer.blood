@@ -13,6 +13,7 @@ pub layer Iroh: road.second.Second needs { std.sys.Net, std.sys.Poll, std.sys.Cl
     fn stays_at(b: u64, node: u64) -> Vec<str> { stays_at(b, node) }
     fn also_by(b: u64, conn: u64, relay: str) -> bool { also_by(b, conn, relay) }
     fn relay_of(b: u64, conn: u64) -> str { relay_of(b, conn) }
+    fn kin(b: u64, conn: u64, yes: bool) { kin(b, conn, yes) }
     fn waited(b: u64, node: u64, address: str) { waited(b, node, address) }
     fn times(b: u64, node: u64) -> Vec<(str, u64, u64)> {
         let t = std.sys.Clock.now()
@@ -52,6 +53,7 @@ pub layer IrohDirect: road.second.Second needs { std.sys.Net, std.sys.Poll, std.
     fn stays_at(b: u64, node: u64) -> Vec<str> { stays_at(b, node) }
     fn also_by(b: u64, conn: u64, relay: str) -> bool { also_by(b, conn, relay) }
     fn relay_of(b: u64, conn: u64) -> str { relay_of(b, conn) }
+    fn kin(b: u64, conn: u64, yes: bool) { kin(b, conn, yes) }
     fn waited(b: u64, node: u64, address: str) { waited(b, node, address) }
     fn times(b: u64, node: u64) -> Vec<(str, u64, u64)> {
         let t = std.sys.Clock.now()

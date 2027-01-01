@@ -129,3 +129,9 @@ direct path, open by then, knew nothing of it. What a path that no longer carrie
 Only in test builds, and nothing calls it yet. Two devices whose home relay is far may have one that is near to both. The one that was dialled stays there too (`also_at`, and `stays_at` says when it is), and the dialler opens a second path by it in the
 same connection (`also_by`): no second handshake, and nothing to carry over. Each side sends by the nearer one, by a fifth and 20 ms at least, and a direct way before both. On one machine (`app.py pair`, one relay 80 ms farther there and back): both change
 over, 1 MB each way; the near relay cut: on by the far one with nothing lost; back: used again; the far one, by which it began, cut: the link stays; a released app at the other end: nothing changes. Not run: two machines, the app.
+
+### A device that is being added (`kin`)
+
+Only in test builds. A new device is in nobody's list, so its connection stayed with the relay, and a vault of 7 to 8 MB came by 50 KB a second. Once the app's own session has proved who is there, `kin` says it for that one connection, and what is on its way goes directly. On one machine, by a real
+relay that takes 50 KB a second of each client, 80 ms there and back (`app.py kin`): about 0.4 s from the word of both sides to the direct way when it is said 0.3 s into the transfer, and all 7 MB each way there 0.8 s after the word. Said later it takes longer, for each side's addresses go by the relay behind all
+that waits there: 1.3 s after 1 s, 4.3 s after 8 s of full load both ways. So it is to be said before the megabytes begin. Not run: two machines, two networks with routers between them, the app.
