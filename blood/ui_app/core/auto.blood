@@ -709,13 +709,13 @@ fn joined(mut s: app.App, mut r: Run, asked: Option<Vec<u8>>) -> bool needs { ap
 /// The sessions with this vault's own devices, by the key that each has proved and by the list as it is now: the same whichever vault is open, and whether one is.
 fn kin(mut s: app.App) -> Vec<str> needs { app.device.Disk } {
     let all: Vec<(Vec<u8>, str)> = []
-    of_channel(mut all, s.flow.ch)
+    if s.flow.turn == .Linked { of_channel(mut all, s.flow.ch) }
     for l in s.sharing.links { of_channel(mut all, l.ch) }
     for r in s.sharing.auto.runs { of_channel(mut all, r.ch) }
-    // Without a session nothing is read.
-    if all.is_empty() { return [] }
+    let out = by_code(s)
+    // Without another session nothing is read.
+    if all.is_empty() { return out }
     let roster = listed(mut s)
-    let out: Vec<str> = []
     for x in all { if roster.any({ r => app.pair.same(r, x.0) }) { out.push(x.1.clone()) } }
     out
 }
@@ -729,6 +729,19 @@ fn listed(mut s: app.App) -> Vec<Vec<u8>> needs { app.device.Disk } {
     s.sharing.auto.keys = all.clone()
     all
 }
+/// Those that a code began with which a vault is made, a device is added or another one opens: whoever holds the two scanned one from the other, and each has proved since that it has the
+/// key it showed. None of them is in the list yet, or what goes by them is how it comes to be. Not a share's, which is with another person.
+fn by_code(s: app.App) -> Vec<str> {
+    let out: Vec<str> = []
+    for x in s.sharing.setup.sides { stood(mut out, x.1.ch) }
+    for r in s.sharing.left { for x in r.sides { stood(mut out, x.1.ch) } }
+    for x in s.sharing.adding.sides { stood(mut out, x.ch) }
+    for r in s.sharing.finishing { for x in r.sides { stood(mut out, x.ch) } }
+    // Not one whose key has changed, before the person has said yes to it.
+    if !s.flow.changed && (s.flow.turn is .Partial | .Request | .Theirs | .Entering) { stood(mut out, s.flow.ch) }
+    out
+}
+fn stood(mut out: Vec<str>, c: app.link.Channel) { if c.session != 0 { out.push(c.sid.clone()) } }
 fn of_channel(mut all: Vec<(Vec<u8>, str)>, c: app.link.Channel) {
     if !c.stands() { return }
     let pin = c.peer() catch { app.call.Fault { .. } => return }

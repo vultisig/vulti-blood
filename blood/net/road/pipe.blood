@@ -89,7 +89,7 @@ pub fn Pipe.came(p: Pipe) -> Option<u64> { for w in p.cat { return .Some(w.came(
 pub fn Pipe.ours(p: Pipe, net: libtailcat.Net) needs { std.sys.Clock } { for w in p.cat { w.ours(net) } }
 
 /// `Way.kin`; the local network has no other way.
-pub fn Pipe.kin(p: Pipe, net: libtailcat.Net, yes: bool) -> bool needs { std.sys.Clock, std.sys.Random } { for w in p.cat { return w.kin(net, yes) }; true }
+pub fn Pipe.kin(p: Pipe, net: libtailcat.Net, yes: bool) -> bool needs { std.sys.Clock, std.sys.Random, road.second.Second } { for w in p.cat { return w.kin(net, yes) }; true }
 
 /// What carries it: "near", "tailcat" or "iroh".
 pub fn Pipe.by(p: Pipe) -> str { for w in p.cat { return if w.is_iroh() { "iroh" } else { "tailcat" } }; "near" }
