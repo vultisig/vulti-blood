@@ -71,7 +71,7 @@ pub fn App.note(mut s: App, notes: Vec<app.shares.Done>) {
 
 /// The open vault for a save. Where another of the person's own devices is linked, the save stops for it once the change is in the log (`logged`): to read
 /// ten thousand logins takes longer than the way to that device, which reads them itself.
-pub fn App.lent(mut s: App) -> app.session.Open {
+pub fn App.lent(s: App) -> app.session.Open {
     let o = s.open.lend()
     o.stops = s.own_linked()
     o

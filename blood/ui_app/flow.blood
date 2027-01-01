@@ -922,10 +922,11 @@ fn App.link_up(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.link.Li
 
 /// The link goes to another device of this vault by its roster: what is for those alone may go over it, and
 /// never to a member's (group D's SSH asks).
-fn App.is_own_device(s: App) -> bool {
-    if s.flow.turn != .Linked || !s.open.there() || s.flow.peer == s.open.stored.device { return false }
-    let id = who(s.open.stored, s.flow.pin)
-    id != 0 && id == s.flow.peer
+fn App.is_own_device(s: App) -> bool { s.is_own(s.flow) }
+fn App.is_own(s: App, f: Flow) -> bool {
+    if f.turn != .Linked || !s.open.there() || f.peer == s.open.stored.device { return false }
+    let id = who(s.open.stored, f.pin)
+    id != 0 && id == f.peer
 }
 
 /// What still waits for the vault's other devices: a way to one has just opened (`CodePieces.opened`). It goes first.
@@ -1088,11 +1089,7 @@ fn App.tell_read(mut s: App) needs { app.link.Link } {
 }
 
 /// Whether there is one.
-fn App.own_linked(mut s: App) -> bool {
-    let any = s.is_own_device()
-    s.each_link() { mut s => any = any || s.is_own_device() }
-    any
-}
+fn App.own_linked(s: App) -> bool { s.is_own(s.flow) || s.sharing.links.any({ l => s.is_own(l) }) }
 
 fn App.tell_flow(mut s: App) needs { app.link.Link } {
     if s.flow.turn != .Linked || !s.open.there() || s.log_version() == s.flow.told { return }
