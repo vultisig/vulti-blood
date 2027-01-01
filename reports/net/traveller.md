@@ -3,7 +3,44 @@
 Decision 97's proof. Two Linux test builds of the whole app, one test vault with 1,001 made-up logins, on rented machines in two countries (91 ms there and back), each behind a home
 router of its own, over relays of our own in a third place. Driver: `checks/net/two/far.py` (its head says how); raw results and traces stay on the rig.
 31 December 2026 and 1 January 2027. Times are seconds, **middle / worst**, from a press on one machine to the sight on the other; the two clocks are compared before each part.
-**4443** is main of 31 December. **The head for 4449** is ways-app 213d3c0e2: one link over both libraries, and iroh direct. Not landed when this was written.
+**Two kinds of build.** *Test kind*: switching between ways, and iroh's direct way, are on. *The release's network*: both are off, as in what people get (WAYS and IROH_DIRECT; otherwise still a test
+build, for a release build has no driver). Every table names its kind. **The first table is the one to tell by**; all after it are over relays of our own, and in the test kind.
+
+## As people have it: over the public relays
+
+Devices in two countries, each behind a router, the third device in another place. 4458 is landing-52 at 34a8e2429 with the release's network, three rounds, middle (worst), every step 3 of 3, and one round
+with UDP blocked on one side. 26.9 is the released app's own engine, built from its tag and run without its window, one round. 1 January 2027. Seconds, and the way that the bytes took.
+
+| | **4458, the release's network** | the same, UDP blocked on one side | released 26.9 | 4455, test kind |
+|---|---|---|---|---|
+| a vault made on two devices, from the scan | 0.95 (1.02) tailcat, relay and direct | 1.1 | 2.0 direct and relay | 1.4 iroh's relay |
+| the picture that opens it, 7 MB, to the other device | 4.7 (4.8) tailcat's relay | 4.6 | 3.9 direct | **142** iroh's relay |
+| opened by a code, from the scan | 0.79 (0.85) both relays | 0.83 | 0.60 direct | 0.58 |
+| a login, saved to seen | 0.09 (0.09) direct | 0.11 | 0.08 direct | 0.09 direct |
+| a code, asked to shown | 0.08 (0.08) | 0.08 | 0.06 | 0.06 |
+| a file of 1 MB | 0.60 (0.60) direct | 0.88 | 0.84 direct | 0.61 direct |
+| a file of 3 MB | 0.76 (0.83) direct | 1.6 | 0.61 direct | 0.77 direct |
+| a third device added, from its scan | 0.72 (0.80) direct | not its case | 1.9 direct and relay | 3.4 iroh's relay |
+
+- With UDP blocked all goes by tailcat's relay.
+- **The public relays are not alike.** Iroh's lets 50 KB a second through, flat; tailcat's carried 7 MB in 4.6 s. So a large thing on iroh's relay takes minutes, and none of the tables over our own relay shows it.
+- networking's ways-size 01f1d5433, test kind, still sends the picture by iroh's relay: 145 and 143 s. With UDP blocked 4.7 s.
+
+**A member**: a vault on three devices is shared once, by a code, from one of them; then that one is closed and the two others are opened. Four machines, each step once.
+
+| | members-second d86b9c101, the release's network | released 26.9 | 4455, test kind |
+|---|---|---|---|
+| a login shared, from Share to there | 1.1 | 0.7 | 1.1 |
+| the sharer closed, the two others opened: the member is with them after | 1.2, 1.2 | 36, 37 | 1.4, 3.3 |
+| a save of the member's in the vault on an owner's device | 0.32 | not within 75 | not within 75 |
+| a change on an owner's device, until the member has it | 0.86 | 0.08 | 0.52 |
+| a code asked by the member, until the owner sees the question | 0.06 | 0.01 | 0.06 |
+
+Ours go by iroh's relay nearly throughout; no shared file was measured. No agent was run.
+
+## All below: over relays of our own, test kind
+
+**4443** is main of 31 December. **The head for 4449** is ways-app 213d3c0e2: one link over both libraries, and iroh direct. 4438 and 4443 have neither switching nor iroh's direct way in them.
 
 **In short**
 - In 44 travels of four builds and six heads (5,630 logins) **nothing was lost and nothing came twice**. Nor in nine where the app was carried to another machine and home.
@@ -81,7 +118,7 @@ without root's right to go past it. The rented machines were set to 8 MB by hand
 ## What this does not say
 
 - Two Linux apps on rented machines: no phone, no Mac, no real mobile network or Wi-Fi, no sleep. Another address is made by a tunnel and a router, and nothing tells the app of it, as a phone's system would.
-- Our own relays, one of each kind, near one of the two. Over the relays people get: not run yet (ten saves and ten codes each, to be kept apart).
+- Our own relays, one of each kind, near one of the two; over the relays people get only the first table.
 - One to three travels are few: a single number can be chance. A step that shows under 0.3 s right at a change may have been just before it; then the next login, 2 s later, was on time.
 - The walk waits as the window does, but for the display's beat (up to 17 ms) and the drawing itself.
 - Up to the head fd46af850 our iroh relay told no device its outer address, so iroh stood by its relay alone in the heads before 213d3c0e2. 4443 and older have no direct ways of iroh as far as I know.
