@@ -427,6 +427,7 @@ pub fn Node.rejoin(mut n: Node, relay_host: str, now: u64, mut tx: std.bytes.Byt
     tx.clear()
     n.relay.start(mut tx)
     n.doubted = .None
+    n.stands = 0
     n.state = .Rejoining
     n.let_in = false
     n.clock = now

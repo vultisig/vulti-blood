@@ -852,7 +852,7 @@ test "another has just come to the relay: one that answers is kept, one that doe
 
 test "much was said before the relay is asked, over a narrow line: its answer may take as long as that, if it is heard meanwhile; if it is not, no longer than ever" {
     provide { std.sys.Random.Live } {
-        for (said, hears, stays) in [(40_000u64, true, true), (40_000, false, false), (0, true, false)] {
+        for (said, hears, more) in [(40_000u64, true, 5_000u64), (200_000, true, 8_000), (40_000, false, 0), (0, true, 0)] {
             let h = hub(0)
             let (s, c) = two(mut h, PSK)?
             defer s.close()
@@ -873,13 +873,26 @@ test "much was said before the relay is asked, over a narrow line: its answer ma
             }
             h.now += 500
             s.poll(h.now, wall(h.now), mut h.wires[0].up)
-            assert (s.state() is .Up) == stays
-            if !stays { continue }
-            // 5 s for the 40 KB, and its 1.5.
-            h.now += 4_900
+            assert (s.state() is .Up) == (more > 0)
+            if more == 0 { continue }
+            // What that takes, 8 s at most, and its 1.5.
+            h.now += more - 100
             s.poll(h.now, wall(h.now), mut h.wires[0].up)
             assert s.state() is .Up
             h.now += 200
+            s.poll(h.now, wall(h.now), mut h.wires[0].up)
+            assert s.state() is .RelaySilent
+            // What stood in that connection is no reason to wait for the next one's answer.
+            h.wires[0].joined = false
+            for _ in 0..200u64 { if s.rejoin_at().is_some() || !s.let_in() { h.now += 20; mend(mut h, 0, mut s)?; pump(mut h, 0, mut s)? } }
+            assert s.let_in()
+            s.doubt(h.now, mut h.wires[0].up)
+            h.wires[0].up.clear()
+            h.now += 1_000
+            deliver(mut h, c.public_key(), s.public_key(), [0])
+            let d = std.mem.replace(mut h.wires[0].down, std.bytes.Bytes.new())
+            s.receive(d, h.now, wall(h.now), mut h.wires[0].up)
+            h.now += 500
             s.poll(h.now, wall(h.now), mut h.wires[0].up)
             assert s.state() is .RelaySilent
         }
