@@ -149,5 +149,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
    - **The code beside it, whoever answers first,** with a third emulator or the computer's build as the second device; then two phones asking at once.
    - The newest head, f60d95195, once: an ask ends 30 s from its beginning whatever the watch says.
    - Then a night without an ask: how often the scan starts and how long it runs, by Android's own battery statistics. The real watch and the Pixel rest until the owner says so.
+     **21:06 UTC, to your red (Back, and opened again): a very good find; the Wear session mends it, HEAD TO COME here.** `android-watch` is for 27.5, not in 27.4. The app first opened before there was a screen lock: with the Android session, which tries it on 27.4's tree. Go on with the second device, the two phones and the night meanwhile.
 
 ## Done
