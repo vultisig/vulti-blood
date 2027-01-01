@@ -37,7 +37,7 @@ fn told(mut w: app.walk.Walk) -> str needs { app.device.Disk, app.device.Keys, a
     out
 }
 
-test "a disk that takes nothing: what the app says as logins are opened does not tell the vault from its decoy" {
+test "a disk that takes nothing: opening a login says nothing" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         let b = app.items_tests.bench()?
         defer b.end()
@@ -63,6 +63,49 @@ test "a disk that takes nothing: what the app says as logins are opened does not
             d.s.end_app()
         }
         assert real == decoy && real == ""
+    }
+}
+
+/// The password that Get finds.
+fn found(site: str) -> str needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let all = app.quick.find(site)?
+    defer app.quick.wipe(mut all)
+    if all.len() == 1 { all[0].password.clone() } else { "${all.len()} found" }
+}
+
+test "a disk that refuses what Get reads, and nothing else: a new password is saved without a word, and Get has it after the next unlock" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let f = app.stored.find(NAME)?
+            let a = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+            a.with_code = true
+            let code = app.keys.open_code(a.seal_code(PHRASE)?, PHRASE)?
+            defer app.call.end(code)
+            let o = a.commit(T0)?
+            a.end()
+            o.save_all([app.core_tests.login("one.example", "ada", "Test-1!amber lamp", "", T0 + 5)?], T0 + 7)?
+            o.end()
+            let w = window(NAME, code)?
+            assert found("one.example")? == "Test-1!amber lamp"
+            provide { app.alone_key_tests.But(b.files, app.quick.STORE) } { provide { app.Inline(b.waiting) } {
+                w.send(.Open { id: id_of(w.s, "one.example") })
+                w.settle()
+                assert w.press("Edit") == "" && w.type_into("Password", "Test-2!amber lamp") == "" && w.press("Save") == ""
+                for _ in 0..12 { app.work(mut w.s); assert w.s.error.is_empty() }
+                w.settle()
+                assert w.s.sheet == .None && !w.s.unsaved
+                w.send(.Lock)
+                for _ in 0..8 { app.work(mut w.s); assert w.s.error.is_empty() }
+            } }
+            w.s.end_app()
+            let n = window(NAME, code)?
+            n.send(.Lock)
+            n.settle()
+            assert found("one.example")? == "Test-2!amber lamp"
+            n.s.end_app()
+        }
     }
 }
 

@@ -445,8 +445,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
             .Rebuilt { list: app.fill.listing(all), of }
         } catch { app.call.Fault { tag, why } =>
             // Android closes the device key as the phone locks: the next Unlock makes the store.
-            // So it does where the disk took it not (no room). Nothing is said of that: the decoy has no such store, and words that the
-            // vault alone says would tell the two apart (the released app writes it into its log).
+            // Where the disk took it not, the next Unlock makes it. Nothing is said of it in either session.
             if (tag == 7 && app.this_os.OS == .Android) || why == "not written" { .Done } else { fail app.call.Fault { tag, why } }
         }
         .Seal { share, spare, passphrase, name, decoy } => {
