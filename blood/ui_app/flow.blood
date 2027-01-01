@@ -1008,6 +1008,8 @@ fn App.push_change(mut s: App) needs { app.link.Link } fails { app.call.Fault } 
         }
         s.flow.sketches.moved = s.now
         s.flow.sketches.sent = true
+        // The last fingerprint counts all no more.
+        s.flow.sketches.through = false
     }
     s.flow.has = .Some(move now)
 }
