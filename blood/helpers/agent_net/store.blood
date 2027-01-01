@@ -115,7 +115,8 @@ fn device_id(name: agent.sjson.Val) -> i64 {
     match name.own() ?? "" { "1" => 1, "2" => 2, "3" => 3, _ => 0 }
 }
 
-fn is_tc(s: str) -> bool { s.starts_with("tc") && { let (n, _) = agent.utf16(s, 601); n <= 600 } }
+/// `tc...`, which may have iroh's inside, or iroh's alone, `vn...` (the app's core/addresses.blood).
+fn is_tc(s: str) -> bool { (s.starts_with("tc") || s.starts_with("vn")) && { let (n, _) = agent.utf16(s, 601); n <= 600 } }
 
 fn get_id<T: std.Copy>(all: Vec<(i64, T)>, id: i64) -> Option<T> {
     for (k, v) in all { if k == id { return .Some(v) } }

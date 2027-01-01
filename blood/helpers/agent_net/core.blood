@@ -3,7 +3,7 @@
 namespace agent_net
 
 /// `hub` is locked for one call at a time; the program has one thread.
-pub layer Real(hub: view std.sync.Mutex<Hub>): agent.Core needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } {
+pub layer Real(hub: view std.sync.Mutex<Hub>): agent.Core needs { Vulti, Ways, std.os.Libc, std.sys.Clock, std.sys.Env } {
     fn call(request: [u8]) -> std.bytes.Bytes {
         let a = Fields.of(copy(request))
         let out = agent.block(256)
@@ -46,7 +46,7 @@ fn rest(a: Fields, from: u64) -> Vec<str> {
     all
 }
 
-fn Hub.answer(mut h: Hub, name: str, a: Fields, mut out: Vec<std.bytes.Bytes>) needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } fails { Oops } {
+fn Hub.answer(mut h: Hub, name: str, a: Fields, mut out: Vec<std.bytes.Bytes>) needs { Vulti, Ways, std.os.Libc, std.sys.Clock, std.sys.Env } fails { Oops } {
     match name {
         "ensure_slots" => h.store.ensure_slots()?,
         "authorize" => ask("key.authorize").with(a.get(1)).done(),
@@ -143,7 +143,7 @@ fn Hub.answer(mut h: Hub, name: str, a: Fields, mut out: Vec<std.bytes.Bytes>) n
 }
 
 /// The package kept, opened for one question.
-fn Hub.from_package(h: Hub, what: str, mut out: Vec<std.bytes.Bytes>) needs { Vulti, std.os.Libc } fails { Oops } {
+fn Hub.from_package(h: Hub, what: str, mut out: Vec<std.bytes.Bytes>) needs { Vulti, Ways, std.os.Libc } fails { Oops } {
     let m = h.store.member() ?? return
     let sealed = h.store.read("member/package.bin") ?? return
     let p = Package.open(m.key, sealed)?
@@ -151,7 +151,7 @@ fn Hub.from_package(h: Hub, what: str, mut out: Vec<std.bytes.Bytes>) needs { Vu
     give_all(mut out, ask(what).with(p.handle).go()?)
 }
 
-fn Hub.find(mut h: Hub, site: str, mut out: Vec<std.bytes.Bytes>) needs { Vulti, std.os.Libc } fails { Oops } {
+fn Hub.find(mut h: Hub, site: str, mut out: Vec<std.bytes.Bytes>) needs { Vulti, Ways, std.os.Libc } fails { Oops } {
     let q = ask("site.query").with(site).go()?
     defer Fields.wipe(move q)
     if q.len() == 0 || !h.store.is_member() || h.store.read("member/main.vault").is_none() { return }
@@ -164,7 +164,7 @@ fn Hub.find(mut h: Hub, site: str, mut out: Vec<std.bytes.Bytes>) needs { Vulti,
 
 // ------------------------------------------------- a package that waits
 
-fn Hub.use_waiting(mut h: Hub) needs { Vulti, std.os.Libc, std.sys.Clock } {
+fn Hub.use_waiting(mut h: Hub) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } {
     h.settled()
     h.open_waiting()
     h.settled()
@@ -172,7 +172,7 @@ fn Hub.use_waiting(mut h: Hub) needs { Vulti, std.os.Libc, std.sys.Clock } {
 
 /// Opens what waits; drops what does not count. Without the device key's
 /// approval it waits on.
-fn Hub.open_waiting(mut h: Hub) needs { Vulti, std.os.Libc } {
+fn Hub.open_waiting(mut h: Hub) needs { Vulti, Ways, std.os.Libc } {
     let m = h.store.member() ?? return
     let w = h.store.waiting() ?? return
     let p = try { Package.open(m.key, w.sealed)? } catch { Oops { kind, .. } => {
@@ -198,7 +198,7 @@ fn Hub.drop_waiting(h: Hub, sealed: [u8]) needs { std.os.Libc } {
 }
 
 /// Makes the quick store of the package opened, and keeps both.
-fn Hub.settled(mut h: Hub) needs { Vulti, std.os.Libc } {
+fn Hub.settled(mut h: Hub) needs { Vulti, Ways, std.os.Libc } {
     let .Some(p) = std.mem.replace(mut h.opened, .None) else { return }
     if h.store.waiting() is .Some(w) {
         try {
@@ -218,7 +218,7 @@ fn Hub.settled(mut h: Hub) needs { Vulti, std.os.Libc } {
 
 /// A save for the owner: sealed with its vault's public bytes into the inbox,
 /// and into this agent's quick store, so that a Get finds it at once.
-fn Hub.save(mut h: Hub, a: Fields) needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+fn Hub.save(mut h: Hub, a: Fields) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } fails { Oops } {
     let typed = ask("site.typed").with(a.get(1)).go()?
     defer Fields.wipe(move typed)
     if typed.len() == 0 { fail refused("not a site") }
@@ -256,14 +256,14 @@ fn Hub.save(mut h: Hub, a: Fields) needs { Vulti, std.os.Libc, std.sys.Clock } f
 }
 
 /// Puts username, password and notes (from field `i`) in the quick store.
-fn Hub.upsert(h: Hub, host: str, edit_of: str, a: Fields, i: u64) needs { Vulti, std.os.Libc } fails { Oops } {
+fn Hub.upsert(h: Hub, host: str, edit_of: str, a: Fields, i: u64) needs { Vulti, Ways, std.os.Libc } fails { Oops } {
     let store = h.store.read("member/quick.bin") ?? copy("new")
     let new = ask("quick.upsert").with(store).with(host).with(edit_of).with(a.get(i)).with(a.get(i + 1)).with(a.get(i + 2)).one()?
     h.store.write("member/quick.bin", new)?
 }
 
 /// A save taken back: its login is again as it was.
-fn Hub.restore(mut h: Hub, a: Fields) needs { Vulti, std.os.Libc } fails { Oops } {
+fn Hub.restore(mut h: Hub, a: Fields) needs { Vulti, Ways, std.os.Libc } fails { Oops } {
     h.settled()
     if h.store.is_member() && h.store.read("member/quick.bin").is_some() { h.upsert(a.text(1), a.text(2), a, 3)? }
 }
