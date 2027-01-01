@@ -314,6 +314,12 @@ def file(devs, g):
     for k in range(int(env.get("N", "3"))):
         was = set(at.iterdir()) if at.exists() else set(); f = new / f"given{k}.bin"; f.write_bytes(os.urandom(n)); a.do(f"give\t{f}", "press\tSave\t9", f"isfile\t{f.name}\t20", "nav\tback", may=True); a.do("press\tFiles", "rest\t0.3"); row = re.findall(rf"AXButton ({f.stem}[^\n]*)", a.tree()); a.do(f"press\t{row[0].strip() if row else f.name}", "rest\t0.3"); t = time.time(); a.do("press\tShared")
         told(f"{n / 1e6:g} MB, shared on A: whole with the guest", soon(lambda: at.exists() and any(x.stat().st_size >= n for x in set(at.iterdir()) - was), 120, t)); a.do("nav\tback", may=True)
+def added(devs, g):
+    """The vault is on two devices as it is shared. A third one is added after it; then it alone is there."""
+    a, b = devs; shared_once(devs, g); d = Ours("D", places[len(owners) + 1]); kind["D"] = "o"; b.start(); b.until("kept=1", 70); a.close(); a.start(); opens(a, b, "second"); b.do("nav\tback", may=True)
+    code = a.adds(); b.do("nav\tback", may=True); b.do("press\tLock", "wait\tlocked\t9", "press\tScan", "wait\tscanning\t20"); b.scan(code); d.start(); d.scan(a.adds_new()); [x.do("wait\tunlocked\t90", secs=100) for x in (a, b, d)]; print("     a third device is added", flush=True)
+    print("     before it has looked anything up, with the new device:", since(d, with_guest(d), time.time(), 20), flush=True); ok = knows(g, "cedar.example", "Cedar-1!word"); t = time.time(); say("it looks a login up", ok); told("after that it is with the new device", since(d, with_guest(d), t, 90))
+    a.close(), b.close(); d.lock(); t = g.saves("elm.example", "Elm-1!word"); told("the new device alone, locked: the guest's save is with it", since(d, "carried=[1-9]", t, 75))
 def own(devs, g):
     """The guest has a vault of its own, on two devices, made before; then as `found`."""
     global V, owners

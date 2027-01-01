@@ -195,6 +195,7 @@ member: a save's own clock is believed~app/core/shares.blood~s/at: if at > came 
 member: a save is marked over what the owner said~app/mac/sharing.blood~s/.Some(o) => m.at > o.at, .None => true }$/.Some(_) => true, .None => true }/~a member with a choice of its own
 member: its change of a login not here yet is a new login~app/core/share.blood~s/^                if says.edit {$/                if false {/~a member changes a login of its own that this device
 member: a change that comes with its login is not asked about~app/core/share.blood~s/if new.contains(x.1) { t.later/if new.contains(x.1) \&\& !t.ids.any({ y => y.0 == x.1 }) { t.later/~a member changes a login of its own that this device
+member: a save made while locked waits for the round~app/screens/locked_forms.blood~s/s.sharing.auto.saved = true/()/~a login that a member saves while it has a session
 member: what waits for its login is not kept~app/core/auto.blood~s/let kept = try { x.keep_later(.*$/let kept = true/~a member changes a login of its own that this device
 member: it is not tried again when the login comes~app/core/auto.blood~s/^        s.todo.push(.Sharing { work: .Take })$//~a member changes a login of its own that this device
 member: what waits goes when others call it settled~app/core/inbox.blood~s/if !all.contains(app.beside.record_id(c.item.*$/}/~a member changes a login of its own that this device
