@@ -75,7 +75,12 @@ pub fn colour_in(path: str, second: bool) -> u8 needs { std.sys.Fs } {
 fn Home.paint(h: Home, colour: u8) -> bool needs { std.sys.Fs, std.os.Libc } {
     if colour < 1 || colour > 8 || !h.complete() { return false }
     if h.across() is .Some(change) { if change.after.colour() == colour { return false } }
-    try { std.os.save_atomic("${h.group}${h.suffix}/home.json", std.bytes.of_str("{\"v\":1,\"colour\":\"${COLOURS[colour.to_u64() - 1]}\"}"))?; true } catch { _ => false }
+    keep_colour("${h.group}${h.suffix}/home.json", colour)
+}
+/// `colour`: 1 to 8. The file is the released apps' too.
+pub fn keep_colour(path: str, colour: u8) -> bool needs { std.sys.Fs, std.os.Libc } {
+    if colour < 1 || colour > 8 { return false }
+    try { std.os.save_atomic(path, std.bytes.of_str("{\"v\":1,\"colour\":\"${COLOURS[colour.to_u64() - 1]}\"}"))?; true } catch { _ => false }
 }
 
 /// Set up a sibling without publishing it. A cancelled setup may reuse only

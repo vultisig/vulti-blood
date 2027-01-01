@@ -109,13 +109,16 @@ test "a place: the app's own folder as it is; of a released store the vault in f
             put("$d/homes/moved", "")?
             let p = app.released.here(d, true)
             // One vault: no other, and nothing to turn to.
-            assert p.home == .Some("homes/0") && p.turn(.Status) == .Some(app.device.VaultInfo {}) && p.turn(.Switch).is_none() && app.places.absent("$d/front")
+            assert p.home == .Some("homes/0") && p.turn(.Status) == .Some(app.device.VaultInfo {}) && p.turn(.Switch).is_none() && p.turn(.Colour { colour: 5 }).is_none() && app.places.absent("$d/front")
             put("$d/homes/1/slots/b", "y")?; put("$d/homes/1/main.vault", "second")?; put("$d/homes/1/home.json", "{\"v\":1,\"colour\":\"gold\"}")?
             assert p.turn(.Status) == .Some(app.device.VaultInfo { active: 2, other: 6 })
             provide { app.released.At(p.clone()) } { assert app.device.Disk.read("main/vault.bin") == .Some(b"first".to_vec()) && app.device.Disk.read_other("main/vault.bin") == .Some(b"second".to_vec()) && app.device.Disk.vaults(.Status) == p.turn(.Status) }
             let before = p.clone()
             assert p.turn(.Switch) == .Some(app.device.VaultInfo { active: 6, other: 2 }) && app.places.text("$d/front") == "1"
             provide { app.released.At(p.clone()) } { assert app.device.Disk.read("main/vault.bin") == .Some(b"second".to_vec()) && app.device.Disk.names("slots") == ["b"] }
+            // Its colour, in the released app's file: never the other's, and none that there is not. With one vault there is none to choose (above).
+            assert p.turn(.Colour { colour: 2 }).is_none() && p.turn(.Colour { colour: 0 }).is_none() && p.turn(.Colour { colour: 9 }).is_none()
+            assert p.turn(.Colour { colour: 4 }) == .Some(app.device.VaultInfo { active: 4, other: 2 }) && p.turn(.Colour { colour: 6 }) == .Some(app.device.VaultInfo { active: 6, other: 2 })
             // What began before goes on in its own, and a new start finds the one in front.
             provide { app.released.At(move before) } { assert app.device.Disk.write("main/vault.bin", b"first again") }
             assert std.sys.Fs.read("$d/homes/0/main.vault")? == b"first again".to_vec() && app.released.here(d, true).home == .Some("homes/1")
