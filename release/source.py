@@ -12,7 +12,8 @@ if (ws / "kind").read_text().strip() != "release": sys.exit(f"source: {ws} is no
 DRIVER = {"main.blood", "package.blood", "walk.blood"}
 # In the sources and in no release program, as the gate has shown (0 of its marks): layers and a usage text that only the tests' driver names. Another is told.
 KNOWN = {("app/core/net_identity.blood", "org.vulti.blood.test"), ("app/core/real_app.blood", "Vulti Blood Screens"),
-         ("app/core/real_app.blood", "walk FOLDER"), ("app/core/way_out.blood", "_vbuitest._tcp")}
+         ("app/core/real_app.blood", "walk FOLDER"), ("app/core/way_out.blood", "_vbuitest._tcp"),
+         ("app/core/link.blood", "iroh may go directly")}
 bad, seen = [], 0
 for f in sorted((ws / "app").rglob("*.blood")):
     if "tests" in f.parts or f.name.endswith("_tests.blood") or (f.parent == ws / "app" and f.name in DRIVER): continue

@@ -243,6 +243,46 @@ test "VULTI: with one side alone knowing of several paths there is one" {
     }
 }
 
+test "VULTI: without paths nothing that is said of them is taken, and none but 0 begins on either side" {
+    for (client, server) in [(0u32, 0u32), (8, 0), (0, 8)] {
+        let p = connected_roads(client, server, 1)?
+        defer end_roads(move p)
+        let now = at_ms(p.ms)
+        for id in 0..40u32 { assert !begin_way(mut p.c, id, road_address(1), true) && p.c.way.id == 0 }
+        let id = p.id ?? return
+        let looked = false
+        let _ = p.e.with(id) { mut c =>
+            for way in 0..40u32 { assert !begin_way(mut c, way, road_address(1), false) && c.way.id == 0 }
+            let told: [Frame] = [.PathAbandon { path: 1, code: 0 }, .PathStatus { path: 0, sequence: 1, backup: true }, .MaxPathId(8), .PathsBlocked(1)]
+            for f in told { assert (try take_way_frame(mut c, b"", f, now)) == .Err(.ProtocolViolation) }
+            assert c.ways.others.is_empty() && c.ways.spare.is_empty() && c.ways.own.is_empty()
+            looked = true
+        }
+        assert looked
+        for f in [Frame.PathAbandon { path: 1, code: 0 }, Frame.MaxPathId(8)] { assert (try take_way_frame(mut p.c, b"", f, now)) == .Err(.ProtocolViolation) }
+    }
+}
+
+test "VULTI: a path whose first datagram is damaged on the way is opened by the next" {
+    for seed in 1..6 {
+        let p = connected_roads(8, 8, seed)?
+        defer end_roads(move p)
+        run_until(mut p, 700)
+        assert open_road(mut p, 1) == .Some(1)
+        run_until(mut p, p.ms + 1)
+        let damaged: u64 = 0
+        for s in mut p.air { if s.to_server && s.road == 1 { s.bytes[s.bytes.len() - 1] ^= 1; damaged += 1 } }
+        assert damaged > 0
+        run_until(mut p, p.ms + 5000)
+        assert p.events.contains(.WayOpened { path: 1 }) && p.server_events.contains(.WayOpened { path: 1 })
+        let id = p.id ?? return
+        p.c.set_way(0, true, std.time.millis(0))
+        let _ = p.e.with(id) { mut c => c.set_way(0, true, std.time.millis(0)) }
+        p.want = 100_000
+        assert run_transfer(mut p, 10_000) is .Some(_) && p.faults.is_empty()
+    }
+}
+
 test "VULTI: a second path is opened, answered, and carries once the first is a backup" {
     let p = connected_roads(8, 8, 1)?
     defer end_roads(move p)

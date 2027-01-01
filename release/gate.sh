@@ -17,4 +17,9 @@ VB_FOR=macos VB_KIND=release VB_GATE=1 VULTI_TEAM=GATE000000 VULTI_CHROME_ID=- V
 (cd "$work" && blood build app.main --target macos-arm64 --emit ir -o "$work/ir") > "$work.log" 2>&1 || { grep -v '^$' "$work.log" | head -20; exit 1; }
 [ "$(find "$work/ir" -type f | xargs cat | wc -c)" -gt 20000000 ] || { echo "release gate: the release build's IR is too small to be the app"; exit 1; }
 python3 "$here/check.py" gate "$work/ir" || { echo "release gate: a release build holds what it may not"; exit 1; }
-rm -rf "$work" "$work.log" "$work.blind"
+# The same with the direct way on: neither the build nor the check lets it through.
+kind=$work/app/core/build_kind.blood; sed -i.was 's/^pub const IROH_DIRECT: bool = false$/pub const IROH_DIRECT: bool = true/' "$kind"; ! cmp -s "$kind" "$kind.was"; rm "$kind.was"
+! (vb_root=$here/..; VB_KIND=release; . "$here/lib.sh"; vb_unread_off "$kind") 2> /dev/null || { echo "release gate: the build does not stop where iroh may go directly"; exit 1; }
+rm -rf "$work/ir"; (cd "$work" && blood build app.main --target macos-arm64 --emit ir -o "$work/ir") > "$work.log" 2>&1 || { grep -v '^$' "$work.log" | head -20; exit 1; }
+if python3 "$here/check.py" gate "$work/ir" > "$work.direct" || ! grep -q "'iroh may go directly'" "$work.direct"; then tail -3 "$work.direct"; echo "release gate: a release build in which iroh may go directly is let through"; exit 1; fi
+rm -rf "$work" "$work.log" "$work.blind" "$work.direct"

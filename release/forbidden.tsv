@@ -26,6 +26,7 @@ all	VULTI_TEST_CAMERA	a file in the place of the camera	windows/ui_shell/c/camer
 all	VULTI_BROWSER_SOCKET	a helper led to another socket	blood/helpers/relay/app.blood:54	vulti-mcp,vulti-native-host,vulti-mcp.exe,vulti-native-host.exe: the helpers hand the name to relay.socket, which reads no variable when IN_THE_APP is true; helpers.sh checks that line
 all	VULTI_AGENT_SOCKET	a helper led to another socket	blood/helpers/relay/app.blood:54	vulti-mcp,vulti-native-host,vulti-mcp.exe,vulti-native-host.exe: the helpers hand the name to relay.socket, which reads no variable when IN_THE_APP is true; helpers.sh checks that line
 all	VULTI_HELPER_OPEN	a helper told what to start	blood/helpers/relay/app.blood:60
+all	iroh may go directly	the direct way of iroh, which a cryptographer has yet to read (reports/net/iroh/path-nonce.md)	blood/ui_app/core/link.blood, NOT_FOR_PEOPLE
 all	VULTI_ARGS	words handed to the driver through the library	mac/ext/one/main.c:18
 all	VB_SCRIPT	the scripted phone	ios/ui_shell/main.m:382
 all	VB_NO_COVER	the scripted phone	ios/ui_shell/main.m:425

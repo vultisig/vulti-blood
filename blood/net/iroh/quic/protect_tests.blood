@@ -32,6 +32,34 @@ priv fn check_packet(s: bquic.tls.TrafficSecret, number: u64, header: [u8], numb
     assert plain.view_of().eq(payload)
 }
 
+/// As it was before there were paths (RFC 9001 section 5.3): the packet number in the last eight bytes, and the first four as they are.
+priv fn nonce_before_paths(iv: [u8; 12], number: u64) -> [u8; 12] {
+    let nonce = iv
+    std.bytes.store_u64_be_slice(mut nonce, 4, std.bytes.load_u64_be(iv, 4) ^ number)
+    nonce
+}
+
+test "VULTI: on path 0 the nonce is what it was before there were paths, in 2,000,000 cases" {
+    let dice: u64 = 20270101
+    let next: [u64; 3] = [0, 0, 0]
+    let others: u64 = 0
+    for i in 0..2_000_000u64 {
+        for k in 0..3 {
+            dice = std.u64.wrapping_add(std.u64.wrapping_mul(dice, 6364136223846793005), 1442695040888963407)
+            next[k] = dice ^ (dice >> 31)
+        }
+        let iv: [u8; 12] = [0; 12]
+        std.bytes.store_u64_be_slice(mut iv, 4, next[0])
+        std.bytes.store_u32_be_slice(mut iv, 0, (next[1] & 0xffff_ffff).to_u32())
+        // Of every length up to the 62 bits that there are, with the ends among them.
+        let number = if i < 62 { 1 << i } else if i < 124 { (1 << (i - 61)) - 1 } else { (next[2] >> 2) >> (i % 62) }
+        assert packet_nonce(iv, 0, number) == nonce_before_paths(iv, number)
+        if packet_nonce(iv, 1, number) != nonce_before_paths(iv, number) { others += 1 }
+    }
+    // The comparison sees a path.
+    assert others == 2_000_000
+}
+
 test "RFC 9001 appendix A.2 client Initial" {
     let payload = std.enc.hex_decode_vec(client_frames())?
     while payload.len() < 1162 { payload.push(0) }

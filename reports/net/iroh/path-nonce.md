@@ -1,7 +1,9 @@
 # For a cryptographer: the nonce of a packet on a second path
 
-For reading before any release. Decision 95 allows iroh's direct way, built as the released iroh has it, and wants this part read by a cryptographer before any release. It is written on a branch and **off**: nothing in the app
-asks for more than one path (`Options.paths` is 0), and it is to be on in Vulti Blood's own test builds alone until somebody who can judge it has read this page.
+For reading before any release. Decision 95 allows iroh's direct way, built as the released iroh has it, and wants this part read by a cryptographer before any release. It is **on in Vulti Blood's own test builds
+and off in every release build** (`IROH_DIRECT` in `blood/ui_app/core/build_kind.blood` and `in_release/build_kind.blood`), until somebody who can judge it has read this page. A release build that had it on is not made (`vb_unread_off` in
+`release/lib.sh`) and not let through (`release/check.py` finds its mark; `release/gate.sh` shows both on a broken copy). With it off `Options.paths` is 0, and no path but 0 begins: tests `with one side alone knowing of several paths there is one`
+and `without paths nothing that is said of them is taken`. On path 0 the nonce is the one from before: test `on path 0 the nonce is what it was before there were paths`, 2,000,000 cases.
 
 **Why.** One QUIC connection is to have two paths and more, one by the relay and one directly, so that it moves from one to the other without a new handshake. Each path counts its packets by itself, all have the same key.
 
