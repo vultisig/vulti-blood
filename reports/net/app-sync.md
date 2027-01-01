@@ -18,7 +18,8 @@ Not in it: a real screen's beat, a phone, a real network, loss. "Before" is main
 
 (1) login-first alone, before the other two were on it. Without login-first a save at 1,000 logins is 515 by tailcat's relay and 295 by iroh; a change and a deletion hardly move.
 
-Of the 165: 50 is the way over. Each device takes some 54: 13 to read the vault again, 37 to write its files, the rest the window. It grows with the vault: some 400 on each device at 10,000.
+Of the 165: 50 is the way over. Each device takes some 54: 13 to read the vault again, 37 to write its files, the rest the window. It grows with the vault: some 375 on each device at
+10,000, 135 to read and 230 to write. Of the reading a seventh is the hash by which each record is looked up though the log has it as the record's name; left as it is, for it is 1 ms at 1,000.
 
 ## Opened: from the list being there to in step with the other device, 1,000 logins
 
@@ -42,11 +43,12 @@ Open pressed 8 s after the name was typed: 0 (6, iroh), for the change came whil
 
 | | before, relay, tailcat | now | before, iroh | now | now, direct, tailcat |
 |---|---|---|---|---|---|
-| 1 MB | 2,596 / 4,639 | 744 / 889 (10) (3) | 3,997 / 5,814 | 410 / 926 (10) | 661 / 698 (10) |
-| 10 MB | 8,837 (4) | not steady (3) | - | 626 / 1,682 (10) | 1,130 / 1,230 (10) |
+| 1 MB | 2,596 / 4,639 | 2,155 / 2,321 (10) (3) | 3,997 / 5,814 | 410 / 926 (10) | 661 / 698 (10) |
+| 10 MB | 8,837 (4) | 4,685 / 8,836 (10) (3) | - | 626 / 1,682 (10) | 1,130 / 1,230 (10) |
 | 16 MB | - | - | - | 740 / 1,723 (8) | 1,387 / 1,664 (10) |
 
-(3) With head-start 8a319bdfe. 10 MB: 14 of 30 under 3 s, most others 6 to 11 s, always in one direction of a connection; its mend is being made.
+(3) code-beside-file before relay-speed was under it. With head-start 036349c84 and the three branches: 1 MB 701 / 790 (10), 10 MB 1,524 / 1,748 (30); a code beside 16 MB is then 372 / 1,649 (30),
+so that head waits until both are good. With it a new device has 10,000 logins after 5,736 / 6,635 (3) by tailcat's relay.
 The bare link carries 23 MB/s here by one plain TCP connection. 10 MB by iroh is 16 MB/s, direct by tailcat 9. The goal of 90 % is not reached.
 
 ## A code asked for by a locked device
