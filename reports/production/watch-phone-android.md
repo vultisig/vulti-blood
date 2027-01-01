@@ -22,8 +22,8 @@ The phone: the Blood app built for `android-x64`. The watch: 26.9's own Wear app
 
 ## By tests
 
-- `blood/ui_app`, the watch's: 27 of 27. New: Android's words and why no watch can be reached; an unlock that waits for a link; the call (once for an ask, 20 s at most, ended by the link, Cancel and leaving); an ask that is held for a tap, and a no; a vault of two devices, where whoever answers first opens it; a watch that leaves a locked vault; the decoy beside the vault on each of these ways: the same screens, asks and moments, and a decoy made to differ is seen.
-- `android/ui_shell/tests/wrist.sh`: 83 checks of the Java link, 0 wrong; 26 faults put in on purpose, all seen. Among them: the app closed with Back and opened again in one process, and a new one that begins before the old one ends.
+- `blood/ui_app`, the watch's: 28 of 28. New: Android's words and why no watch can be reached; an unlock that waits for a link; the call (once for an ask, 20 s at most, ended by the link, Cancel and leaving); an ask that is held for a tap, and a no; a vault of two devices, where whoever answers first opens it; a watch that leaves a locked vault; the decoy beside the vault on each of these ways: the same screens, asks and moments, and a decoy made to differ is seen.
+- `android/ui_shell/tests/wrist.sh`: 89 checks of the Java link, 0 wrong; 29 faults put in on purpose, all seen. Among them: the app closed with Back and opened again in one process, and a new one that begins before the old one ends.
 - The other Android tests that read the changed files pass on the merged head.
 
 ## Three faults that the runs found, mended with a test each
@@ -36,6 +36,8 @@ The phone: the Blood app built for `android-x64`. The watch: 26.9's own Wear app
 
 An advertisement with one fixed service and nothing else, begun as somebody asks to unlock or for a code and before it is known which vault that opens; only for a home whose vault has a watch. Meanwhile the phone tries to connect every 0.25 s. What comes without the watch is on the screen after 2.5 s as before. **What is on the air tells whoever listens nearby that somebody here uses this app and is asking now;** nothing of who, or of what. For 20 s at most. The owner can say no to it: then a closed watch app has to be opened by hand, as today.
 
-A watch that says "held" has 30 s from the ask, however often it says so; "declined" is a no; Cancel closes its session.
+A watch that says "held" has 30 s from the ask, however often it says so, and what opens the vault without it stands beside the ask: whoever answers first opens it, and the other one's ask is ended; "declined" is a no; Cancel closes its session.
 
 AutoFill's sheet over another app does not ask the watch for a code yet.
+
+A watch helps every device of its vault. A phone that joined later is asked for "Nearby devices" once, after it is open, if the vault has a watch; it reaches the watch only if Android has the two paired.
