@@ -1763,6 +1763,7 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
      **On the owner's Mac** the same commit follows 27.2, when it is green and on the owner's word in your session: it holds the mend for a damaged file and the end of the 30-second waits. Built as 27.2 was (199), a fresh copy of both folders first, over 27.2; not by way of 26.9.
      **18:58 UTC: one red, not understood yet; so still NOT green.** A network test: right after a start an Unlock ended at "failed" before its code was shown. Once; no vault touched. `relay-back` is suspected and goes out if it is that, and then the hash changes. Trying goes on in the simulator; nothing on a real device.
      **19:17 UTC: native-library.py with GNU readelf 2.42 on the arm64 library of b4f62f2e8: exit 0** (Android session, its release build: 16 KB alignment, 159 imports all in the API 31 stubs). Android's own checks 64 of 64. Still not green: the one network red.
+     **19:25 UTC: 27.3 LANDED: `b0ad50d98101528042c246d187773b5a0109934f`** (the program of b4f62f2e8; what is built of that holds). Fast gate 1,171 of 1,171; 16 of 17 parts and arm64 green. The red is explained: a fault of the test's stand-in for the device's key; the five platforms' own layers read, not touched. **One part (`asks`) runs again until about 19:30: "green" is written here when it ends.**
 
 ## Done
 
