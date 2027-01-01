@@ -269,7 +269,7 @@ read with `strings`. The rest of the table was not read again since.) 539 host-l
 strings are in tests alone (parser inputs).
 
 iroh's part, by its session's reading of the source, not measured on the wire: it asks no host but relays, no discovery service and no name server of
-iroh's (the system's own resolver sees the relays' names), and follows no redirect. Its direct way is in no app yet; once on, it asks the same
+iroh's (the system's own resolver sees the relays' names), and follows no redirect. Its direct way is on in test builds alone since 4455, off in every release build; once on, it asks the same
 relays on UDP 7842 at which address they see the device, and two devices then know each other's network addresses: a change to this section and
 to the text below.
 
