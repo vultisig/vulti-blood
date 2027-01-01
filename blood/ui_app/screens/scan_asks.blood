@@ -15,9 +15,9 @@ fn App.shows_for(s: App) -> str {
     ""
 }
 
-/// `atRestForScan`: the locked home, or the list, as it is when it comes on.
+/// `atRestForScan`: the locked home, or the list, as it is when it comes on. Not while a picture is being read: it would go with the page that comes (`stop`).
 fn App.at_rest(s: App) -> bool {
-    if !s.window || s.own.wait || s.in_flow() || s.saving() || s.fetching().is_some() || s.asked_over() || !s.no_panel() || s.sheet != .None || s.menu != 0 || s.sharing.inbox.is_some() || !s.todo.is_empty() { return false }
+    if !s.window || s.own.wait || s.is_reading() || s.in_flow() || s.saving() || s.fetching().is_some() || s.asked_over() || !s.no_panel() || s.sheet != .None || s.menu != 0 || s.sharing.inbox.is_some() || !s.todo.is_empty() { return false }
     if s.open.there() { return s.screen == .Unlocked && s.path.is_empty() && s.fields[SEARCH].value.is_empty() && s.system.ssh.allowed.is_empty() }
     s.screen == .Locked && s.fields[GET].value.is_empty() && s.got.is_none() && !s.is_running("get")
 }
