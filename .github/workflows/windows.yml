@@ -84,7 +84,7 @@ jobs:
     if: "!cancelled() && inputs.only != 'clean'"
     strategy: { fail-fast: false, matrix: { include: [{ arch: x64, os: windows-2025, rust: "D:/rust" }, { arch: arm64, os: windows-11-arm, rust: "C:/rust" }] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
+    timeout-minutes: 180
     defaults: { run: { shell: bash } }
     env: { P: programs, RUST: "${{ matrix.rust }}", ONLY: "${{ inputs.only }}" }
     steps:

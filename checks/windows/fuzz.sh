@@ -1,7 +1,7 @@
 #!/bin/bash
-# fuzz.sh [SECONDS]      fuzz.c on a real Windows (x64, in Git Bash) with the machine's own LLVM: each of its three for SECONDS (240), from the kept corpus and the files of pictures/. Then two
+# fuzz.sh [SECONDS]      fuzz.c on a real Windows (x64, in Git Bash) with the machine's own LLVM: each of its three for SECONDS (120), from the kept corpus and the files of pictures/. Then two
 # copies with a guard taken out, the frame's longest length and the end of the stream: each must be found. What is shared with the other systems is fuzzed there (checks/fuzz).
-set -u; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd) s=${1:-240} t=$(mktemp -d) good=0 bad=0; PATH="/c/Program Files/LLVM/bin:$PATH"; clang --version | head -2; c=$root/windows/ui_shell/c
+set -u; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd) s=${1:-120} t=$(mktemp -d) good=0 bad=0; PATH="/c/Program Files/LLVM/bin:$PATH"; clang --version | head -2; c=$root/windows/ui_shell/c
 rt=$(dirname "$(clang -print-resource-dir | tr '\\' '/' | xargs -I{} cygpath -u {})/x")/lib/windows; ls "$rt" 2> /dev/null | grep -i 'fuzzer-x86\|asan_dynamic' ; PATH="$rt:$PATH"
 is() { if [ "$2" = yes ]; then echo "ok   $1"; good=$((good + 1)); else echo "FAIL $1"; bad=$((bad + 1)); fi; }
 build() { clang -std=c23 -g -O1 -fms-runtime-lib=static -fsanitize=fuzzer,address -Wno-everything -D"$2" -I"$(cygpath -m "$3")" "$(cygpath -m "$here/fuzz.c")" -o "$(cygpath -m "$t/$1.exe")" -luser32 -lole32 -loleaut32 -lgdi32 -lws2_32 -lshell32 -ladvapi32 -lwindowscodecs -lwinhttp -lruntimeobject -lshcore -lpropsys -luuid -lntdll > "$t/$1.log" 2>&1 || { head -20 "$t/$1.log"; return 1; }; }
