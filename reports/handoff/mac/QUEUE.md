@@ -1775,6 +1775,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
      - New in it: each key and each backup a file name of its own, never written over another; a backup counts only when it was read back; the question before "Add device" when opened with the emergency key; the gold look; one link between two devices; slow relays.
      - **The Pixel: still `org.vulti.blood` alone.** Taking the released app's place waits for the owner's word and a run of its own, as the build refuses it.
 
+203. **27.5 (5405), a try** (23:50 UTC; green is written here). `vulti-wip/landing-27-5c`, `bcaaa37df5c05e67ed36c72ee114f68647414d36`. In it over 27.4: a screen lock set after the first start (Android, iPhone), names of an iPhone's exports, the watch on Android. For the Mac little is new: 201's twenty run on whichever you have begun with, 27.4 is good for that. Build the Android app of it; on the Pixel after "green", on the owner's yes, in 27.4's place if that is not on it yet.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
