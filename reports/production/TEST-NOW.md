@@ -14,8 +14,8 @@ saved while locked that takes 9 s to a released device. 4462 (888a43ce) is 4461 
 4462 on purpose, the pair alike, with the extension that the Mac app lays in Downloads itself. Known in 4462: the picture of a code that is dropped on a locked window in the very
 second when another device begins to show its own is lost, and the other waits: show the code again.
 
-**Found in 4459, and being looked into:** in the web app, unlocking a vault with the other device hung in 5 of 78 scripted runs (0 on 4455 and on 4448). Whether 4461 and the
-installed apps have it is not known. The web page stays at 4448 until it is. If an unlock with a second device hangs: note the time, the build and both devices.
+**Found in 4459, and being looked into:** in the web app, unlocking a vault with the other device hung in 5 of 78 scripted runs (0 on 4455 and on 4448). The installed
+Linux app of 4461 did it 100 of 100 times without a hang, on one network; the other apps are not known. The web page stays at 4448 until it is. If an unlock with a second device hangs: note the time, the build and both devices.
 
 To try with 4461 (or 4459), the most wanted first, with test vaults: 1. Both phones: a large vault, a login saved and at once the home screen, twenty times; the same with the app
 swiped away right after Save; start again: every login is there. 2. In RELEASE builds: make a vault on two devices on different networks: some 5 s. **In TEST builds
@@ -106,6 +106,7 @@ vault: neither is any more. It starts on iOS 17. With the Files sheet of an expo
   itself opens.
 - Windows: a link after a sleep or a change of Wi-Fi: mended in 4443, please try. Shown on real Windows: the app is told of both. Not shown: two
   devices that find each other again after it.
+- Linux, 4459 and 4461, on a busy computer: after the app was killed and started again its window did not come within 25 s, three times in all. Being looked into.
 - Linux: the AppImage cannot be used by an AI agent, and says so.
 - Browser extension, three small faults up to 4446, mended in 4447, no data lost: in the light popup the line between two logins cannot be
   seen; the popup can stand still on a malformed answer of the app (seen with made-up answers alone); in Firefox it opens 11 to 18 ms later than
