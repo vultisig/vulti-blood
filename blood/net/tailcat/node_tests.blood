@@ -973,6 +973,34 @@ test "we say something and nothing comes for three seconds: the relay is asked, 
     }
 }
 
+test "the first hello gets nowhere: the next comes a quarter of a second later and not after a whole one, two of them, and then every second; of a relay that is far, later" {
+    provide { std.sys.Random.Live } {
+        for (joins, first) in [(40u64, 250u64), (200, 600), (2_000, 1_000)] {
+            let h = hub(0)
+            let (s, c) = two(mut h, PSK)?
+            defer s.close()
+            defer c.close()
+            // The relay's word is that long in coming.
+            c.poll(h.now, wall(h.now), mut h.wires[1].up)
+            relay(mut h, 1)?
+            h.now += joins
+            let at: Vec<u64> = []
+            for _ in 0..500u64 {
+                relay(mut h, 1)?
+                let d = std.mem.replace(mut h.wires[1].down, std.bytes.Bytes.new())
+                if d.len() > 0 { c.receive(d, h.now, wall(h.now), mut h.wires[1].up) }
+                let was = h.wires[1].up.len()
+                c.poll(h.now, wall(h.now), mut h.wires[1].up)
+                if c.state() is .Calling && h.wires[1].up.len() > was { at.push(h.now) }
+                if at.len() == 3 { break }
+                h.now += 10
+            }
+            // The very first goes as it is taken in.
+            assert at.len() == 3 && at[0] - 1_000_000 - joins == first && at[1] - at[0] == first && at[2] - at[1] == 1_000
+        }
+    }
+}
+
 test "asked for a knock, and then another connection has reason to ask: no more patience than it always had" {
     provide { std.sys.Random.Live } {
         let h = hub(0)
