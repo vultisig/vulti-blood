@@ -279,7 +279,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - run Apple Watch: TEST-NOW W0-W4 ran on the Mac (W2 part failed, script mended since). Run W0-W5a whole from a clean checkout: iOS agent.
 - run Android: Follow release/README on a fresh machine for android; README-fails and three-compilers reds (30 Dec) mended (87117aba one-compiler) but no clean-machine run since.
 - 🟢 Wear: followed from the docs on a bare Ubuntu 24.04 (chroot): same bytes, after four mends. (`reports/production/watch-wear.md` 3635e180)
-- 🟢 Windows: release/README lines in a bare Ubuntu container: EXE and MSI, x64 and arm64, check 0 (run 53078946748, build 4446; rerun on 390129634 pending). (`reports/windows/rough.md` d49b04da)
+- 🟢 Windows: release/README lines in a bare Ubuntu container: EXE and MSI, x64 and arm64, check 0 (main 390129634, run 53107391392, as the Windows session reports; page names run 53078946748; unsigned, not installed). (`reports/windows/rough.md` d49b04da)
 - run Linux: Follow release/README on a fresh machine; same bytes on two set-up machines shown. Symbol-font and pin reds mended (87117aba).
 - device Safari ext.: Mac: follow ext/mac.md Build from a clean checkout; its steps still name 3f6bfc16 clone and were not run whole (`reports/ext/try-it.md` 66a24c88)
 - 🟢 Chrome ext., Edge ext., Firefox ext.: documented commands in an empty home from a new clone of 2375bfc6: the release session's own bytes (same machine). (`reports/ext/bar.md` e36f1cbd)
