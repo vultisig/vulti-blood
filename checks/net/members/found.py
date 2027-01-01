@@ -145,6 +145,7 @@ class Ours(Device):
     def gets(s, host, word):
         s.do("press\tClear", may=True); s.do(f"type\t#0\t{host}", "press\tGet", "rest\t0.3"); return s.do(f"gotpassword\tada\t{word}", may=True)[0].startswith("ok")
     def saves(s, host, word): s.do("press\tClear", may=True); s.do("press\tAdd", "press\tLogin"); s.do("press\tShared by A", may=True); s.do(f"type\tSite\t{host}", "type\tUsername\tada", f"type\tPassword\t{word}", "press\tSave", "rest\t0.2"); return time.time()
+    def changes(s, host, was, word): assert s.gets(host, was); s.do("press\tEdit", f"type\tPassword\t{word}", "press\tSave", "rest\t0.3")
     def remove(s):
         """The row says how many seconds ago it was there: it is another text a second later."""
         t = (s.do("nav\tsettings", "rest\t0.3"), s.tree())[1]; s.do("press\t" + re.findall(r"Sharing, [^\n/]*", t)[0].strip(), "rest\t0.3")
@@ -300,6 +301,12 @@ def ended(devs, g):
     c.close(); a.shares(h); time.sleep(1); a.close(); c.start(), b.start(); t = opens(b, c, "third"); told("A ended its share. B takes in what it carried", soon(lambda: b.has(h, one), 30, t)); time.sleep(3)
     a.start(); b.lock(); c.close(); opens(a, b, "fourth"); time.sleep(6); b.change(h, two); told("its password is changed on B, and A has that", soon(lambda: a.has(h, two), 30, time.time())); time.sleep(8); say("ended stays ended: the guest does not get it", not g.gets(h, two))
     a.shares(h); told("shared again by the owner: the guest has it", soon(lambda: g.gets(h, two), 60, time.time()))
+def changed(devs, g):
+    """The guest saves a login, which A takes in; then A is closed, and it changes that login. B and C, who do not have it yet, are open and hear of the change alone."""
+    a, b, c = devs; h, one, two = "elm.example", "Elm-1!word", "Elm-2!word"; shared_once(devs, g); b.start(), c.start(); [d.until("kept=1", 70) for d in (b, c)]; time.sleep(1); b.close(), c.close()
+    t = g.saves(h, one); told("a save of the guest's is in the vault on A", soon(lambda: a.has(h, one), 75, t)); time.sleep(4); a.close(); g.changes(h, one, two); time.sleep(1); b.start(), c.start(); t = opens(b, c, "second"); told("B and C are open, without A: the guest is with B", since(b, with_guest(b), t, 75)); time.sleep(6)
+    say("B has not taken the change for a login of its own", not b.has(h, two)); print("     B says:", b.last()[:170], flush=True)
+    b.lock(); c.close(); a.start(); opens(a, b, "third"); told("A is there: B has the login", soon(lambda: b.has(h, one) or b.has(h, two), 30, time.time())); time.sleep(8); say("as it was, for nobody has said yes to the change", b.has(h, one) and a.has(h, one)); print("     A says:", a.last()[:170], flush=True)
 def own(devs, g):
     """The guest has a vault of its own, on two devices, made before; then as `found`."""
     global V, owners

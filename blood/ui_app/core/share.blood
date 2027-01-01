@@ -259,6 +259,11 @@ pub struct Taking {
     saves: Vec<Vec<u8>> = []
     /// When each came to this device, where that was before now.
     came: Vec<u64> = []
+    /// Whose each is, where not all are `member`'s.
+    whose: Vec<str> = []
+    /// Changes of a login that this device has not heard of yet, by their places in `saves`: nobody could be asked about them here, and they would come in as new logins.
+    /// They are not taken. Whoever took them in keeps them as carried (`keep_later`), till the login is here; then they ask as always.
+    later: Vec<u64> = []
     /// So many of them were looked at, by a reading of so many records.
     looked: u64 = 0
     read_of: u64 = 0
@@ -308,7 +313,7 @@ pub fn Taking.step(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, k
     // Read again since: all of them once more, against what is there now.
     if t.read_of != s.open.contents.log_of {
         t.looked = 0
-        t.good = []; t.ids = []; t.asks = []; t.maybe = []; t.held = []; t.log = []
+        t.good = []; t.ids = []; t.asks = []; t.maybe = []; t.held = []; t.log = []; t.later = []
         t.read_of = s.open.contents.log_of
     }
     if t.looked >= t.saves.len() { return t.tried(s)? }
@@ -326,7 +331,15 @@ pub fn Taking.step(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, k
             let id = i.text() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "accepted" } }
             let there = false
             for e in s.open.contents.entries { if e.id == id && !e.deleted { there = true } }
-            if !there { t.ids.push((id, app.shares.saved_at(s.open, save, if t.looked <= t.came.len() { std.num.min(t.came[t.looked - 1], s.now) } else { s.now })?)) }
+            if !there {
+                let says = app.shares.says(s.open, save, if t.looked <= t.came.len() { std.num.min(t.came[t.looked - 1], s.now) } else { s.now })?
+                // The login that it changes may be among those that came with it.
+                if says.edit && !t.ids.any({ x => x.0 == id }) && (s.sharing.auto.later.contains(app.beside.record_id(save)) || s.open.becomes_new(save, id, s.now)?) {
+                    t.later.push(t.looked - 1)
+                    return t.looked >= t.saves.len() && t.maybe.is_empty()
+                }
+                t.ids.push((id, says.at))
+            }
         } else { t.asks.push(app.beside.record_id(save)) }
         t.good.push(save)
     } else {
@@ -391,6 +404,26 @@ pub fn Taking.finish(mut t: Taking, mut s: app.App) -> Option<vault.entry.Entry>
     if !said.is_empty() { let _ = app.shares.note_with(mut s.open, said, s.now) }
     if next == state { .None } else { .Some(app.shares.record(next, s.now)?) }
 }
+
+/// The changes that wait for their login, kept as a locked device keeps a member's save: on the disk, whose they are beside them, and passed on. False: one could not be
+/// written, and then nothing of all that came may be said to be taken. `from`: the device they came by.
+pub fn Taking.keep_later(t: Taking, mut s: app.App, from: str) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    if t.later.is_empty() { return true }
+    let held: Vec<str> = []
+    for c in app.inbox.carried() { held.push(c.hash.clone()) }
+    let mark = app.inbox.mark_of(app.stored.blob_of_vault(s.open.stored.vault)?)
+    for i in t.later {
+        let item = mark.clone()
+        for b in t.saves[i] { item.push(b) }
+        let c = app.inbox.Carried { name: "", hash: app.inbox.hash_of(item), item, member: if i < t.whose.len() { t.whose[i].clone() } else { t.member.clone() } }
+        if app.inbox.keep_copy(c, from, app.device.Keys.public(), held, s.now) == .Failed { return false }
+        t.wait(mut s, i)
+    }
+    s.todo.push(.Sharing { work: .Unsynced })
+    true
+}
+/// It is known here for one that waits: tried again after the next change of the vault, and not before.
+pub fn Taking.wait(t: Taking, mut s: app.App, i: u64) { let r = app.beside.record_id(t.saves[i]); if !s.sharing.auto.later.contains(r) { s.sharing.auto.later.push(r) }; s.sharing.auto.later_at = s.open.version }
 
 /// What is in the log goes to the disk, with that change if there is one.
 pub fn keep(mut s: app.App, record: Option<vault.entry.Entry>, move then: app.Then) { if record is .Some(e) { s.change_one(e.twin(), move then) } else { s.change([], move then) } }

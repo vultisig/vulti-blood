@@ -296,6 +296,20 @@ pub fn Open.only_waits(o: Open, log: [u8], save: [u8], now: u64) -> Option<Vec<u
     .Some(app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(copy, mut out))?)
 }
 const STILL_AFTER: u64 = 3
+/// Whether the vault would make a new login of that save, `id`, at its next reading. Tried on a copy. (It is not so where the login was deleted since.)
+pub fn Open.becomes_new(o: Open, save: [u8], id: str, now: u64) -> bool needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
+    let log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(o.stored.log, mut out))?
+    let copy = app.call.made(|mut out| mac.log.vb_mac_vault_log_from_bytes(log, mut out))?
+    defer app.call.end(copy)
+    add(copy, save)?
+    let (b, _) = o.looked(copy, now)?
+    defer b.zeroize()
+    let i = mac.wire.In.new(b)
+    let all = i.entries() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "entries" } }
+    defer wipe_entries(mut all)
+    for e in all { if e.id == id && !e.deleted { return true } }
+    false
+}
 /// What a log says, for `only_waits`: the frame of its entries (SECRET), and the records that wait, sorted.
 fn Open.looked(o: Open, log: u64, now: u64) -> (std.bytes.Bytes, Vec<str>) needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
     let c = Contents {}

@@ -1329,15 +1329,16 @@ fn accepted_id_of_(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
     }
 }
 
-/// When the save in `sealed` was made, by the clock of the device that made it, 8 bytes; none if it does not open. For the app in Blood alone: no C name.
-pub fn save_time(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
+/// Of the save in `sealed`: when it was made, by the clock of the device that made it, 8 bytes, and 1 where it is a change of a login, else 0; nothing if it does not
+/// open. For the app in Blood alone: no C name.
+pub fn save_says(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
     defer unlock.cover_stack()
-    save_time_(h, sealed, mut out)
+    save_says_(h, sealed, mut out)
 }
 
 @inline(never)
-fn save_time_(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
-    if out.len() < 8 { return TOO_SMALL }
+fn save_says_(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
+    if out.len() < 9 { return TOO_SMALL }
     match move opened_save(h, sealed) {
         .None => mac.held.CLOSED,
         .Some(.Err(_)) => 0,
@@ -1346,7 +1347,8 @@ fn save_time_(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
             defer mac.wire.wipe(mut e)
             let n = e.updated_at
             for i in 0..8 { out[i] = ((n >> (8 * i)) & 255).to_u8() }
-            8
+            out[8] = if e.edit_of.is_some() && e.item.is_none() { 1 } else { 0 }
+            9
         },
     }
 }
