@@ -1,0 +1,81 @@
+/// On a phone a field is of use only if the system's keyboard comes for it: the surface says so of the toolkit's own fields (`Surface.typing`, here
+/// `ime_cursor.active`), and of no row that takes keys itself. So every field of every screen and form is tapped, and has to be one.
+namespace app.keyboard_tests
+
+const T0: u64 = 1766700000
+
+fn phone(move s: app.App, os: app.os.Os) -> app.App {
+    let x = move s
+    x.words.os = os
+    // `App.new` asks for the system as it makes this one.
+    x.typed[app.NOTES] = app.typed.Typed.secret(x.secrets)
+    x
+}
+
+/// A finger on each field that is there: those that are left without a keyboard, by name.
+fn silent(mut w: app.walk.Walk, where_: str, mut tapped: u64) -> Vec<str> {
+    let bad: Vec<str> = []
+    w.draw()
+    let n = w.fields().len()
+    for i in 0..n {
+        let all = w.fields()
+        if i >= all.len() { break }
+        let (id, name, flags) = (ui.Id { bits: all[i].id }, all[i].text.clone(), all[i].flags)
+        app.walk.forget(mut all)
+        if flags & ui.DISABLED != 0 { continue }
+        w.scene.input_with(mut w.s, .Reveal { id }, app.draw, app.walk.on)
+        w.draw()
+        let .Some(r) = w.scene.rect_of(id) else { bad.push("$where_: $name: nowhere"); continue }
+        w.scene.input_with(mut w.s, .Down { x: r.x + r.w / 2.0, y: r.y + std.num.min(r.h / 2.0, 20.0) }, app.draw, app.walk.on)
+        w.scene.input_with(mut w.s, .Up { x: r.x + r.w / 2.0, y: r.y + std.num.min(r.h / 2.0, 20.0) }, app.draw, app.walk.on)
+        w.draw()
+        tapped += 1
+        if w.scene.slab.shown.ime_cursor.active == 0 { bad.push("$where_: $name") }
+    }
+    bad
+}
+
+@timeout(ms: 240000)
+test "on a phone every field of every form and of every screen asks for the keyboard when it is tapped, one of several lines too" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let bad: Vec<str> = []
+        let tapped = 0u64
+        for os in [app.os.Os.Ios, .Android] {
+            let b = app.items_tests.bench()?
+            defer b.end()
+            provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Phone A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+                let w = app.walk.Walk.new(phone(app.a11y_tests.full(0)?, os), "")
+                w.resize(390.0, 844.0)
+                w.settle()
+                let kinds = item.KINDS
+                for k in kinds {
+                    let types: Vec<str> = if k.types.is_empty() { [""] } else { [t.clone() for t in k.types] }
+                    for t in types {
+                        w.send(.AddItem { kind: k.kind.clone() })
+                        if !t.is_empty() { w.s.items.kind_type = t.clone() }
+                        for x in silent(mut w, "$os ${k.kind} $t", mut tapped) { bad.push(x) }
+                        w.send(.Cancel)
+                    }
+                }
+                w.s.end_app()
+            }
+            // And each screen that there is, its forms among them.
+            for i in 0..app.a11y_tests.SCREENS.len() + app.a11y_more.MORE.len() {
+                let name = app.a11y_tests.screen(i).0
+                if name.starts_with("a long list") || name.starts_with("an agent asks") { continue }
+                let c = app.items_tests.bench()?
+                defer c.end()
+                provide { app.host.Quiet, app.Inline(c.waiting), app.device.Memory(c.files), app.device.Guarded(c.keys), app.device.Scrap(c.paper), app.link.Wire(c.wire, "Phone A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+                    let w = app.walk.Walk.new(phone(app.a11y_tests.full(0)?, os), "")
+                    w.resize(390.0, 844.0)
+                    w.settle()
+                    // What a phone has no way to is none of its screens.
+                    if app.a11y_tests.bring(mut w, name).is_empty() { for x in silent(mut w, "$os $name", mut tapped) { bad.push(x) } }
+                    w.s.end_app()
+                }
+            }
+        }
+        assert std.text.join(bad, "; ") == ""
+        assert tapped > 150
+    }
+}
