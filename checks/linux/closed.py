@@ -28,11 +28,17 @@ def worse(how):
     import threading, time; do = lambda *a: sp.run(a, check=True)
     if not how: return
     do("ip", "link", "set", "lo", "mtu", "1400"); print(f"      a bad network: {how}", flush=True)
+    import atexit
+    def said():
+        """What the network did to them: without packets lost or held back it was no bad one."""
+        drops = sum(int(l.split()[0]) for l in sp.run(["iptables", "-L", "INPUT", "-v", "-n", "-x"], capture_output=True, text=True).stdout.splitlines() if "DROP" in l) + lost[0]
+        print(f"      of {sp.run(['ip', '-s', 'link', 'show', 'lo'], capture_output=True, text=True).stdout.split('RX:')[1].splitlines()[1].split()[1]} packets {drops} were lost; held back: {' '.join(sp.run(['tc', '-s', 'qdisc', 'show', 'dev', 'lo'], capture_output=True, text=True).stdout.split()[-30:])[:160]}", flush=True)
+    lost = [0]; atexit.register(said)
     for w in how.split(","):
         if w.startswith("loss"): do("iptables", "-A", "INPUT", "-i", "lo", "-m", "statistic", "--mode", "random", "--probability", str(int(w[4:]) / 100), "-j", "DROP")
         elif w.startswith("rate"): do("tc", "qdisc", "add", "dev", "lo", "root", "tbf", "rate", w[4:] + "kbit", "burst", "8kb", "latency", "600ms")
         elif w == "holes":
             def holes():
-                while True: time.sleep(32); do("iptables", "-I", "INPUT", "1", "-i", "lo", "-j", "DROP"); time.sleep(8); do("iptables", "-D", "INPUT", "1")
+                while True: time.sleep(32); do("iptables", "-I", "INPUT", "1", "-i", "lo", "-j", "DROP"); time.sleep(8); lost[0] += int(sp.run(["iptables", "-L", "INPUT", "1", "-v", "-n", "-x"], capture_output=True, text=True).stdout.split()[0]); do("iptables", "-D", "INPUT", "1")
             threading.Thread(target=holes, daemon=True).start()
         else: sys.exit(f"closed: no such network: {w}")

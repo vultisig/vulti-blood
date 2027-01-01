@@ -257,6 +257,16 @@ The x64 program, closed network, test vaults, X11 where nothing else is said: `v
 
 An unlock with no room says "Not saved" once, and opening a login says nothing. Counted on the program of `vulti-wip/not-saved`.
 
+**A bad network:** `share.py` in the closed network made worse by the kernel (`VULTI_NET`, `checks/linux/closed.py`), two people through a relay, the packets counted:
+
+| Network | Lost | Result |
+|---|---|---|
+| three of ten packets lost | 1,292 of 4,479 | 36 of 36 |
+| 64 kbit a second, and 3 % lost | 175 of 5,968, 136 more for want of room | 36 of 36 |
+| nothing at all for 8 of every 40 seconds, and 10 % lost | 841 of 5,498 | 36 of 36; one login came after 44 s instead of 4 |
+
+Counted on the program of `vulti-wip/fetch-no-panel`. On 4443 the first of them failed at its first step: while the list of relays was asked for, at the app's start, "Choose your key" did nothing, so on a slow network the vault could not be opened by its picture until that answer came or was given up. Seen in 3 starts of 4 with 30 % lost, in none of 4 without; 6 of 6 with the mend. Not run: a real network, and two devices of one person on a bad one.
+
 **The slow tests:** `blood/ui_app/slow.sh` at `2375bfc61` on this Linux machine, from nothing: tests 18 of 18, devices, gate and walk green. Two and three devices; the onlooker with 9,260 values, and 5,690 beside other work, 0 of them tell the vault from its decoy; 520 lines of the walk, 0 wrong. Not run here: asks, iphone, notices, core, vectors, others.
 
 **What a screen reader gets:** `checks/linux/a11y.py`, the toolkit's adapter read by libatspi and by D-Bus, with both sanitizers, on the pin's Linux files: 40 of 40, and 11 broken copies of it seen. Orca itself has not spoken.
