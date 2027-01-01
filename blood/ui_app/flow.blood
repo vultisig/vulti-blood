@@ -904,7 +904,7 @@ fn App.send_summary(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
     let short = s.flow.ch.sketches
     let log = s.open.stored.log
     let b = if short { app.call.plain(16384, |mut out| mac.log.vb_mac_vault_log_sketch(log, mut out))? } else { app.call.bytes(16384, |mut out| mac.log.vb_mac_vault_log_summary(log, mut out))? }
-    if short { s.flow.sketches.told = fingerprint_in(b)?; s.flow.sketches.asked += 1; s.flow.sketches.sent = false; s.flow.sketches.next = false }
+    if short { s.flow.sketches.told = fingerprint_in(b)?; s.flow.sketches.asked += 1; s.flow.sketches.sent = !s.flow.sketches.heard; s.flow.sketches.next = false }
     s.flow.sync_until = s.now + 30
     let m = app.link.message(if short { "sketch" } else { "summary" })
     if s.is_own_device() { m.yes("files_v1") }
@@ -919,8 +919,9 @@ fn App.send_summary(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
 /// logins is longer than a frame may be, about 14 bits for each. `theirs`, `told`: the fingerprint of the whole log that the other side said last, and this
 /// one. `mine`: this log's, at version `at`. `sent_for`: the two for which a sketch went a second time.
 /// `asked`: this side's sketches that were not answered yet, which is done in their order; what is said here is of the last. `answers`: an answer is coming. `sent`: something of this side's went after that sketch: the other side takes it behind the sketch, so the
-/// fingerprint of the answer is without it, and the one that follows, for its log changes then, is with it (`next`). `through`: a fingerprint is here that counts all.
-struct Sketches { told: Vec<u8> = [], theirs: Vec<u8> = [], mine: Vec<u8> = [], at: Option<u64> = .None, sent_for: Vec<u8> = [], moved: u64 = 0, asked: u64 = 0, answers: bool = false, sent: bool = false, next: bool = false, through: bool = false }
+/// fingerprint of the answer is without it, and the one that follows, for its log changes then, is with it (`next`). So it is with what its own sketch will bring out,
+/// until that was answered (`heard`). `through`: a fingerprint is here that counts all.
+struct Sketches { told: Vec<u8> = [], theirs: Vec<u8> = [], mine: Vec<u8> = [], at: Option<u64> = .None, sent_for: Vec<u8> = [], moved: u64 = 0, asked: u64 = 0, answers: bool = false, heard: bool = false, sent: bool = false, next: bool = false, through: bool = false }
 
 fn fingerprint_in(sketch: [u8]) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(64, |mut out| mac.log.vb_mac_sketch_fingerprint(sketch, mut out))? }
 
@@ -936,7 +937,13 @@ fn App.answer_sketch(mut s: App, theirs: [u8]) needs { app.link.Link } fails { a
         if i == 0 { d.num("n", n) }
         s.flow.ch.send(move d)?
     }
+    let first = !std.mem.replace(mut s.flow.sketches.heard, true)
     if n > 0 { s.flow.sketches.moved = s.now; s.flow.sketches.sent = true }
+    // It had all: nothing follows, and what it said last counts everything.
+    else if first {
+        s.flow.sketches.sent = false
+        if std.mem.replace(mut s.flow.sketches.next, false) { s.flow.sketches.through = true }
+    }
     s.flow.has = .Some(summary_of(s.open.stored.log)?)
     s.tell_fingerprint()?
 }
