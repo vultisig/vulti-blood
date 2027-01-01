@@ -29,7 +29,7 @@ Green for the extensions under C and V means "does not apply": the zips hold no 
 
 | Proofs are of the present sources | ❔ | The verification session: 96 of 96 at main `9be290b0` with `vulti-wip/review-verification` `1e3bd96e` (95 by one full regeneration, 110 minutes, the decoy-guards one apart). Green only once `1e3bd96e` is on main. |
 | Pasted password leaves nothing | 🟢 wasm page, Linux; ❔ elsewhere | The secure session, `daa60c3b9`: page 6 of 15 before, 0 of 150 after a paste (published page of 31 December, 08:04 UTC); Linux freed blocks over 140 pastes 1 place before, 0 after; 600 of 600 after Lock clean; test red before, both broken copies caught. Not run: iPhone, Mac, Windows, arm64, a real phone. Android: emulator only, on an earlier build. |
-| The core compared with the real Rust on the pinned compiler (565f42c7b, Blood 0.0.27) | 🟢 x86-64 and arm64 (qemu); ❔ Apple systems | `reports/fork/move-0.0.27/core.md` (`f9f6830c2`): main `50bffda7e`, 7,121,768 cases on each, 24 parts, two seeds, both back ends, 0 wrong; 45 of 45 harnesses on main. wasm32: 2 wrong from the host's powf. Memory search on arm64 running. |
+| The core compared with the real Rust on the pinned compiler (565f42c7b, Blood 0.0.27) | 🟢 x86-64 and arm64 (qemu); ❔ Apple systems | `reports/fork/move-0.0.27/core.md` (`f9f6830c2`): main `50bffda7e`, 7,121,768 cases on each, 24 parts, two seeds, both back ends, 0 wrong; 45 of 45 harnesses on main. wasm32: 2 wrong from the host's powf. Memory search on arm64 under qemu (`7bf151dae`): 15 programs on both back ends, nothing left behind; emergency key 6 of 6 each. The reader beside moving memory is not proven on arm64 (qemu faults). |
 
 
 
