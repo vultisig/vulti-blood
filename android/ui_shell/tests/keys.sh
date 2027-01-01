@@ -108,6 +108,14 @@ public class T {
         chip = true; n = makes;
         new File(c.dir, "slot-key").delete(); has.remove("vulti-quick"); DeviceKeys.quietly(c);
         ok(makes == ++n && new File(c.dir, "slot-key").isFile(), "a phone that got its lock while the app ran: the slot key is made then, and noted then");
+        // The phone's lock was taken away and set again while the app runs: both keys are gone for good, and another beside the vault would be taken for them at the next start.
+        File slots = new File(c.dir, "slots"); slots.mkdir();
+        for (String gone : new String[] {"vulti-quick", "vulti-quick-tee"}) {
+            new File(slots, "a").createNewFile(); has.add("vulti-quick"); has.add("vulti-quick-tee"); has.remove(gone); DeviceKeys.quietly(c);
+            ok(makes == n && !has.contains(gone) && lost(DeviceKeys.begin(c, true, fresh)).equals("quick key\n"), gone + " went while the app ran: none is made beside the vault, and the next start names it");
+            new File(slots, "a").delete(); DeviceKeys.quietly(c);
+            ok(makes == ++n && has.contains(gone), "without a vault it is made, as on a phone that got its lock just now");
+        }
         new File(c.dir, "slot-key").delete(); new File(c.dir, "slot-key").mkdir(); ok(DeviceKeys.begin(c, true, fresh)[0] == DeviceKeys.READY, "the note cannot be written: the app begins all the same");
         // In the released app's place.
         place("yes");
@@ -118,7 +126,9 @@ public class T {
         has.add("vulti-quick"); has.remove("vulti-quick-tee");
         byte[] b = DeviceKeys.begin(c, true, fresh);
         ok(b[0] == DeviceKeys.READY && (b[1] & 2) != 0 && makes == n + 1 && asKotlin("vulti-quick-tee", false) && own.list().length == 1 && !new File(c.dir, "slot-key").exists(), "the released app's vault without a quick key: it is made, as there, and nothing else is written");
-        place(null); n = makes;
+        n = makes; File home = new File(own, "homes/1/slots"); home.mkdirs(); new File(home, "a").createNewFile(); has.remove("vulti-quick"); has.remove("vulti-quick-tee"); DeviceKeys.quietly(c);
+        ok(makes == n + 1 && !has.contains("vulti-quick") && has.contains("vulti-quick-tee"), "the released app's vault, in either home, and both keys gone: the quick key alone is made again, as there");
+        place(null); n = makes; has.add("vulti-quick");
         silent = true;
         boolean threw = false; try { DeviceKeys.begin(c, true, fresh); } catch (Exception e) { threw = true; }
         ok(threw && makes == n && !DeviceKeys.any(), "a keystore that does not answer: an error, never a missing key");

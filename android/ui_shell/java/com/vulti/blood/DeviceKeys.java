@@ -80,8 +80,8 @@ final class DeviceKeys {
         byte[] seed = file.isFile() ? opened(ks, file) : made(ks, file, fresh);
         try {
             PublicKey point = had != null ? had.getCertificate().getPublicKey() : make(IDENTITY);
-            byte[] quick = quietly(QUICK);
-            quietly(SLOT);
+            byte[] quick = quietly(QUICK, true);
+            quietly(SLOT, true);
             noted(c);
             ByteArrayOutputStream out = new Wiped(1 + 1 + 65 + 32 + 65);
             out.write(READY);
@@ -111,22 +111,36 @@ final class DeviceKeys {
         return s.sign();
     }
 
-    /** The quick key's point, made if there is none, and the slot key with it; nothing where that cannot be. */
-    static byte[] quietly(Context c) { quietly(SLOT); noted(c); return quietly(QUICK); }
+    /** The quick key's point, made if there is none, and the slot key with it; nothing where that cannot be. Beside a vault none is made in the place of one that went while
+     * the app ran: the next start would take it for the one it knows, and say nothing of a vault that no longer opens. The released app's quick key finds no slot, and it
+     * makes that one again itself. */
+    static byte[] quietly(Context c) {
+        boolean vault = slotted(Place.files(c));
+        quietly(SLOT, !vault);
+        noted(c);
+        return quietly(QUICK, !vault || Place.released(c));
+    }
+    private static boolean slotted(File root) {
+        for (String at : new String[] {"slots", "homes/0/slots", "homes/1/slots"}) {
+            String[] all = new File(root, at).list();
+            if (all != null && all.length != 0) return true;
+        }
+        return false;
+    }
     /** That this phone has a slot key, for {@link #begin}. A full disk: at the next start. */
     private static synchronized void noted(Context c) {
         File file = new File(Place.files(c), SLOT_FILE);
         try { if (!Place.released(c) && !file.isFile() && store().getCertificate(SLOT) != null) Files.write(file.toPath(), new byte[0]); } catch (Exception e) { }
     }
-    private static synchronized byte[] quietly(String alias) {
+    private static synchronized byte[] quietly(String alias, boolean makes) {
         try {
             KeyStore ks = store();
             Certificate had = ks.getCertificate(alias);
-            return x963(had != null ? had.getPublicKey() : make(alias));
+            return had != null ? x963(had.getPublicKey()) : makes ? x963(make(alias)) : new byte[0];
         } catch (Exception e) { return new byte[0]; }
     }
 
-    /** The 32 bytes that the quick key, or the `slot` key, shares with `peer`; none, if the key is gone for good (the phone's lock was removed): the next one is made anew. One byte: the person has not proven who they are, or it was too long ago. Throws: refused. */
+    /** The 32 bytes that the quick key, or the `slot` key, shares with `peer`; none, if the key is gone for good (the phone's lock was removed): {@link #quietly}. One byte: the person has not proven who they are, or it was too long ago. Throws: refused. */
     static synchronized byte[] agree(byte[] peer, boolean slot) throws Exception {
         String alias = slot ? SLOT : QUICK;
         KeyStore ks = store();
