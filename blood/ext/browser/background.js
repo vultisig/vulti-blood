@@ -203,7 +203,15 @@ async function activeTab() {
 // browser stops an idle worker after about 30 s, and a variable with it.
 const HELD_KEY = "held";
 const getHeld = async () => (await chrome.storage.session.get(HELD_KEY))[HELD_KEY] || null;
-const setHeld = async (held) => { await (held ? chrome.storage.session.set({ [HELD_KEY]: held }) : chrome.storage.session.remove(HELD_KEY)); if (held) watchHeld(); };
+// One change after the other, each of what is there then: a pick must not write back a list that the app's word has just ended.
+let heldTurn = Promise.resolve();
+const changeHeld = (f) => (heldTurn = heldTurn.then(async () => {
+  const held = await getHeld(), next = f(held) || null;
+  if (next === held) return;
+  await (next ? chrome.storage.session.set({ [HELD_KEY]: next }) : chrome.storage.session.remove(HELD_KEY));
+  if (next) watchHeld();
+}).catch(() => {}));
+const setHeld = (held) => changeHeld(() => held);
 // The list goes when its minute is over, whoever picks or not. A browser stops a worker that did nothing for 30 s, and a timer with it: so it is looked at
 // each 20 s, which is something done. One that was stopped all the same looks as it starts.
 let heldTimer = null;
@@ -212,20 +220,20 @@ async function watchHeld() {
   const held = await getHeld().catch(() => null);
   if (!held) return;
   const left = HELD_TTL_MS - (Date.now() - held.used);
-  if (!(left > 0) || left > HELD_TTL_MS) return setHeld(null);
+  if (!(left > 0) || left > HELD_TTL_MS) return changeHeld((now) => (now && now.used !== held.used ? now : null));
   clearTimeout(heldTimer);
   heldTimer = setTimeout(watchHeld, Math.min(left + 50, 20 * 1000));
 }
 watchHeld();
 // What a status of the app says of it: another vault is in front, or this one was open at the Get and is locked now. Then that there was a list is all that
 // is left, for the rest of its minute: a login picked from it is got anew.
-async function heldBy(status) {
-  const held = await getHeld();
-  if (!held) return;
+const heldBy = (status) => changeHeld((held) => {
+  if (!held) return held;
   const front = vaultsOf(status).find((v) => v.active)?.mark, mark = held.credentials?.[0]?.mark;
-  if (front && mark && front !== mark) await setHeld(null);
-  else if (status.locked === true && held.open === true) await setHeld({ tabId: held.tabId, host: held.host, credentials: [], at: held.at, used: held.used, anew: true });
-}
+  if (front && mark && front !== mark) return null;
+  if (status.locked !== true || held.open !== true) return held;
+  return { tabId: held.tabId, host: held.host, credentials: [], at: held.at, used: held.used, anew: true };
+});
 
 const pendingKey = (tabId) => `pending:${tabId}`;
 // The username sent on an identifier-first sign-in's first step.
@@ -1422,7 +1430,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const creds = found.credentials;
         const credential = creds[msg.index]?.username === msg.username ? creds[msg.index] : creds.find((c) => c.username === msg.username);
         if (!credential) return { ok: false, error: shown("This login is no longer saved for this site.") };
-        if (creds.length > 1) await setHeld({ tabId: tab.id, host: found.host, credentials: creds, at: Date.now(), used: Date.now(), open: msg.locked === false });
+        if (creds.length > 1) await setHeld({ tabId: tab.id, host: found.host, credentials: creds, at: Date.now(), used: Date.now(), open: msg.locked !== true });
         return { count: 1, ...(await fill(tab, found.host, credential)) };
       }
       await setHeld(null);
@@ -1432,7 +1440,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (found.credentials.length === 1) {
         return { count: 1, ...(await fill(tab, found.host, found.credentials[0])) };
       }
-      await setHeld({ tabId: tab.id, host: found.host, credentials: found.credentials, at: Date.now(), used: Date.now(), open: msg.locked === false });
+      await setHeld({ tabId: tab.id, host: found.host, credentials: found.credentials, at: Date.now(), used: Date.now(), open: msg.locked !== true });
       return {
         ok: true, count: found.credentials.length, usernames: found.credentials.map((c) => c.username),
         // In the vault's Recent when the app last built its quick store (most recent first).
@@ -1501,14 +1509,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         if (!found.ok) return found;
         const creds = found.credentials, again = creds[msg.index]?.username === msg.username ? creds[msg.index] : creds.find((c) => c.username === msg.username);
         if (!again) return { ok: false, error: shown("The list changed. Press Get again.") };
-        if (creds.length > 1) await setHeld({ tabId: tab.id, host: found.host, credentials: creds, at: Date.now(), used: Date.now(), open: msg.locked === false });
+        if (creds.length > 1) await setHeld({ tabId: tab.id, host: found.host, credentials: creds, at: Date.now(), used: Date.now(), open: msg.locked !== true });
         return fill(tab, found.host, again);
       }
       // Picked from a list another vault served, and that vault is no longer in front: nothing of it is filled.
       if (await rowGone(tab, credential.mark)) return { ok: false, error: "gone" };
       // As it is now: what the app said just before may have ended it.
-      const still = await getHeld();
-      if (still?.credentials?.length) await setHeld({ ...still, used: Date.now() });
+      await changeHeld((now) => (now?.credentials?.length ? { ...now, used: Date.now() } : now));
       // The code's seconds count from the lookup.
       const left = credential.totp ? credential.totp.remaining - Math.floor((Date.now() - mine.at) / 1000) : 0;
       if (!credential.totp || left > 0) {
