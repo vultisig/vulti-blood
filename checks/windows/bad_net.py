@@ -5,6 +5,9 @@ stands between them and the relay and makes it so (PEER: checks/net/tailcat-peer
   cut     every connection is reset after 4 to 9 s, again and again
   hole    once, in the middle of the unlock, all connections go silent for good; new ones work
   away    the relay is away while both try to unlock: neither opens, and both are as they were
+Two only when they are named, the direct way open, by tailcat alone and then beside iroh:
+  shut    while both are open every UDP socket of both is shut from here, as a system does that takes them back: neither works on and on for it, each has new ones, and what is saved after it arrives
+  card    while both are open the network card is turned off and on. Windows alone, and as an administrator
 On each: one shows a code, the other scans it, both open, each saves a login and each has to get the other's, and its changed password. In the end both hold every login with what was last saved.
 Before that a vault is made on two new devices, twice, the relay at 64 kbit/s: by the relay alone, whose time is told, and with the direct way open, which has to take no more than MADE (20) s:
 the code was just scanned, so the two may go directly.
@@ -14,7 +17,7 @@ app, peer = (pathlib.Path(x).resolve() for x in sys.argv[1:3]); d = pathlib.Path
 theirs = (lambda p: "Z:" + str(p)) if os.environ.get("PATHS") == "wine" else str
 #          one way s, bytes/s, stalls, cut, seconds that an unlock and the exchange may take
 NET = dict(good=(0, 0, 0, 0, 60), far=(0.075, 0, 0, 0, 90), slow=(0.025, 125_000, 0, 0, 90), crawl=(0.05, 8_000, 0, 0, 240), lossy=(0.015, 0, 0.03, 0, 150), cut=(0.005, 0, 0, 1, 240), hole=(0.005, 0, 0, 0, 180), away=(0, 0, 0, 0, 60))
-which = sys.argv[4:] or [k for k in NET if k != "good"]; random.seed(7)
+GONE = ("shut", "card"); which = sys.argv[4:] or [k for k in NET if k != "good"]; random.seed(7)
 def check(ok, what):
     global good, bad
     good, bad = good + bool(ok), bad + (not ok); print("ok  " if ok else "FAIL", what, flush=True)
@@ -125,6 +128,78 @@ def round_(net, k):
     if not ok:
         for r in (p, q): print(f"---- {r.log.name}\n" + r.log.read_text(encoding="utf-8", errors="replace")[-2500:])
     front.end(); time.sleep(1)
+def sockets(p):
+    """Copies of the UDP sockets of a process: what is done to one is done to its own."""
+    if os.name != "nt":
+        # Under Wine they are its server's, and so of both apps.
+        import ctypes; C = ctypes.CDLL(None, use_errno=True); out = []
+        for pid in subprocess.run(["pgrep", "-x", "wineserver64"], capture_output=True, text=True).stdout.split() or [p.pid]:
+            h = os.pidfd_open(int(pid))
+            for f in os.listdir(f"/proc/{pid}/fd"):
+                try: s = os.readlink(f"/proc/{pid}/fd/{f}").startswith("socket:")
+                except OSError: continue
+                k = C.syscall(438, h, int(f), 0) if s else -1
+                if k < 0: continue
+                s = socket.socket(fileno=k); (out.append if s.type & 15 == socket.SOCK_DGRAM and s.family in (socket.AF_INET, socket.AF_INET6) else socket.socket.close)(s)
+            os.close(h)
+        return out
+    import ctypes; from ctypes import wintypes as W
+    K, S = ctypes.WinDLL("kernel32"), ctypes.WinDLL("ws2_32"); me = W.HANDLE(-1); out = []
+    K.DuplicateHandle.argtypes = [W.HANDLE, W.HANDLE, W.HANDLE, ctypes.POINTER(W.HANDLE), W.DWORD, W.BOOL, W.DWORD]; K.CloseHandle.argtypes = [W.HANDLE]; S.getsockopt.argtypes = [W.HANDLE, ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p]
+    for v in range(4, 16384, 4):
+        h = W.HANDLE()
+        if not K.DuplicateHandle(W.HANDLE(int(p._handle)), W.HANDLE(v), me, ctypes.byref(h), 0, False, 2): continue
+        kind, size = ctypes.c_int(0), ctypes.c_int(4)
+        if S.getsockopt(h, 0xffff, 0x1008, ctypes.byref(kind), ctypes.byref(size)) == 0 and kind.value == 2: out.append(h)
+        else: K.CloseHandle(h)
+    return out
+def shut(p):
+    all_ = sockets(p); said = []
+    for s in all_:
+        if os.name == "nt":
+            import ctypes; S, K = ctypes.WinDLL("ws2_32"), ctypes.WinDLL("kernel32"); said.append(0 if S.shutdown(s, 2) == 0 else S.WSAGetLastError()); K.CloseHandle(s)
+        else:
+            try: s.shutdown(socket.SHUT_RDWR)
+            except OSError: pass      # Linux says ENOTCONN of UDP, and does it
+            s.close(); said.append(0)
+    return said
+def count(p):
+    all_ = sockets(p)
+    for s in all_:
+        if os.name == "nt": import ctypes; ctypes.WinDLL("kernel32").CloseHandle(s)
+        else: s.close()
+    return len(all_)
+def used(p):
+    """Seconds of a processor."""
+    if os.name != "nt": f = open(f"/proc/{p.pid}/stat").read().rsplit(")", 1)[1].split(); return (int(f[11]) + int(f[12])) / os.sysconf("SC_CLK_TCK")
+    import ctypes; t = [ctypes.c_ulonglong() for _ in range(4)]; ctypes.WinDLL("kernel32").GetProcessTimes(ctypes.c_void_p(int(p._handle)), *(ctypes.byref(x) for x in t)); return (t[2].value + t[3].value) / 1e7
+def share(ps, secs):
+    was, t = [used(p) for p in ps], time.time(); time.sleep(secs); return [(used(p) - w) / (time.time() - t) for p, w in zip(ps, was)]
+def gone(what, ways, k):
+    """Both are open and at rest; then their sockets or the card go; then each saves a login and gets the other's. A script waits half a minute for a file, so there are three."""
+    h, o = "a", "b"; code, go = f"g{k}.png", f"go{k}"; front.net, front.on = NET["good"], True
+    word = {f"{w}{k}{j}.example": f"{w}{k}{j} {random.getrandbits(40):x}" for w in "ab" for j in "xy"}; get = lambda w, j, most: [f"waitentry\t{w}{k}{j}.example\t{word[f'{w}{k}{j}.example']}\t{most}"]; put = lambda w, j: add(f"{w}{k}{j}.example", word[f"{w}{k}{j}.example"])
+    def rest(w, other): return ["wait\tunlocked\t60"] + put(w, "x") + get(other, "x", 60) + [f"waitfile\t{go}{j}" for j in "123"] + put(w, "y") + get(other, "y", 90) + ["sleep\t8", "lock", "wait\tlocked\t10"]
+    p = start(h, ["wait\tlocked\t20", "press\tUnlock", "wait\tnamefalse\t10", f"type\tVault name\t{V}", "press\tUnlock", "wait\thosting\t20", f"savekey\t{code}"] + rest(h, o), ways); q = start(o, ["wait\tlocked\t20", f"waitfile\t{code}\t60", f"drop\t{code}"] + rest(o, h), ways); both = (p, q)
+    def has(r, j): return f"{'b' if r is p else 'a'}{k}{j}.example" in "".join(l for l in r.log.read_text(encoding="utf-8", errors="replace").splitlines() if "waitentry" in l)
+    t = time.time()
+    while time.time() - t < 120 and not all(has(r, "x") for r in both) and all(r.poll() is None for r in both): time.sleep(0.1)
+    time.sleep(3); name = f"{what} ({ways})"; before = share(both, 4); had = [count(r) for r in both]; check(min(had) > 0, f"{name}: both are open, with {had} UDP sockets")
+    (x / f"{go}1").write_text("")
+    if what == "shut": said = [shut(r) for r in both]; check(all(x and not any(x) for x in said), f"{name}: each of them is shut: {said}")
+    else:
+        r = subprocess.run(["powershell", "-NoProfile", "-c", "$c = @(Get-NetAdapter -Physical | ? Status -eq Up); if (!$c) { exit 3 }; $c | Disable-NetAdapter -Confirm:$false -ErrorAction Stop; Start-Sleep 4; $off = @($c | Get-NetAdapter | ? Status -eq Up).Count; $c | Enable-NetAdapter -Confirm:$false -ErrorAction Stop; \"$($c.Count) off, $off of them still up\"; for ($i = 0; $i -lt 60; $i++) { if (Get-NetRoute -DestinationPrefix 0.0.0.0/0 -ErrorAction SilentlyContinue) { \"a way out after $i s\"; break }; Start-Sleep 1 }"], capture_output=True, text=True)
+        check(r.returncode == 0 and " 0 of them still up" in r.stdout and "a way out" in r.stdout, f"{name}: the card was off and is on: {' '.join((r.stdout + r.stderr).split())[:300]}")
+    (x / f"{go}2").write_text(""); at_once = share(both, 2); after = share(both, 6); now = [count(r) for r in both]; told = lambda x: "/".join(f"{100 * y:.1f}" for y in x)
+    print(f"      {name}: of a processor, in %: before {told(before)}, the first 2 s {told(at_once)}, then {told(after)}; sockets {had} before, {now} after", flush=True)
+    check(max(after) < 0.1, f"{name}: neither works on and on for it"); check(now == had, f"{name}: each has as many sockets as before")
+    (x / f"{go}3").write_text(""); t = time.time()
+    while time.time() - t < 120 and not all(has(r, "y") for r in both) and all(r.poll() is None for r in both): time.sleep(0.05)
+    t = time.time() - t; ok = end(f"{name}: what each saves after it the other gets, in {t:.1f} s", p, q, most=150)
+    if ok: have.update(word)
+    else:
+        for r in both: print(f"---- {r.log.name}\n" + r.log.read_text(encoding="utf-8", errors="replace")[-2500:])
+    front.end(); time.sleep(1)
 try:
     if "MADE" not in os.environ or os.environ["MADE"] != "0": make("tr", 0); make("t", int(os.environ.get("MADE", "20")))
     (d / "a").mkdir(); create = (pathlib.Path(__file__).resolve().parents[2] / "blood/ui_app/scripts/create.txt").read_text(encoding="utf-8").splitlines()
@@ -134,7 +209,9 @@ try:
     if end("a vault with one login", start("a", ALONE + add("shared.example", "first word") + ["waitentries\t1\t8", "sleep\t1", "press\tLock", "wait\tlocked\t5"])) and \
        end("its second device, by the relay", start("a", ALONE + ["waitquick\t10", "sleep\t0.6", "press\tAdd device", "wait\tshowqr\t10", "savekey\tadd.png", "wait\temergencyformtrue\t60", "sleep\t1", "state"]),
            start("b", ["wait\tlocked\t8", "waitfile\tadd.png\t60", "drop\tadd.png", "wait\temergencyformtrue,unlocked,finished,failed\t90", "sleep\t1", "state"])):
-        for k, net in enumerate(which): round_(net, k)
+        for k, net in enumerate(which):
+            if net in GONE: gone(net, "t", f"{k}t"); gone(net, "ti", f"{k}i")
+            else: round_(net, k)
         front.net, front.on = NET["good"], True; k = len(which); round_("good", k)
         last = [f"compare\t{h}\tada\t{w}\t" for h, w in have.items()]
         p = start("a", ["wait\tlocked\t20", "press\tUnlock", "wait\tnamefalse\t10", f"type\tVault name\t{V}", "press\tUnlock", "wait\thosting\t20", "savekey\tlast.png", "wait\tunlocked\t60", "sleep\t3", f"waitentries\t{len(have)}\t30"] + last + ["lock", "wait\tlocked\t10"])
