@@ -642,6 +642,8 @@ test "two links with one device for a moment: what it asks is answered on the li
         assert t.a.w.s.linked_to(2)
         provide { app.device.Memory(t.a.f), app.device.Guarded(t.a.k), app.link.Wire(t.wire, "Mac A") } {
             let first = asks(t.a)
+            // As of this round no link with it was answered.
+            t.a.w.s.answered = []
             // Its first words on a newer link are none of this one's.
             let n = t.a.w.s.flow.ch.sent
             t.a.w.s.flow.sketches.heard = false
@@ -649,8 +651,6 @@ test "two links with one device for a moment: what it asks is answered on the li
             t.a.w.s.first_word(2, first)
             assert t.a.w.s.flow.ch.sent == n && !t.a.w.s.flow.sketches.heard
             t.a.w.s.links_made -= 1
-            // As of this round no link with it was answered.
-            t.a.w.s.answered = []
             t.a.w.s.first_word(2, first)
             assert t.a.w.s.flow.ch.sent > n && t.a.w.s.flow.sketches.heard
             // Another link has the answer already: this one's waits, until the other has gone, or for two seconds.
