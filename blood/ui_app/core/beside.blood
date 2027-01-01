@@ -223,6 +223,8 @@ pub fn news_notes() -> Vec<Vec<u8>> needs { app.device.Disk } {
 /// What a session with another device of the vault needs of the log while this one is locked. It has numbers of the
 /// core's objects: `end` it.
 pub struct Held { vault: u64 = 0, log: u64 = 0 }
+/// The log alone, which is the caller's to end.
+pub fn log_held() -> u64 needs { app.device.Disk } { let there = held(); let .Some(x) = move there else { return 0 }; let h = move x; app.call.end(h.vault); h.log }
 pub fn Held.end(mut h: Held) { app.call.end(h.vault); app.call.end(h.log); h = Held {} }
 
 fn log_in(file: str) -> u64 needs { app.device.Disk } { log_of(app.device.Disk.read(file) ?? { return 0 }) }

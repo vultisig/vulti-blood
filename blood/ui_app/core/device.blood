@@ -317,10 +317,13 @@ pub fn Newest.see(mut t: Newest, name: str, ns: i64) { t.all = std.num.max(t.all
 pub fn Newest.at(t: Newest) -> i64 { if t.slots > 0 { t.slots } else { t.all } }
 
 /// Files in memory: a test's device.
-pub struct Files { priv at: std.OrderedMap<str, Vec<u8>>, priv times: Vec<(str, u64)> = [] }
+pub struct Files { priv at: std.OrderedMap<str, Vec<u8>>, priv times: Vec<(str, u64)> = [], priv counted: str = "", priv reads: u64 = 0 }
 pub fn Files.new() -> Files { Files { at: std.OrderedMap.new() } }
 pub fn Files.set(mut f: Files, name: str, bytes: [u8]) { f.at.insert(name.clone(), bytes.to_vec()) }
 pub fn Files.take(mut f: Files, name: str) -> Option<Vec<u8>> { let b = f.at.get_cloned(name); let _ = f.at.remove(name); b }
+/// From here on it is counted how often that file is read, and how often it was.
+pub fn Files.count(mut f: Files, name: str) { f.counted = name.clone(); f.reads = 0 }
+pub fn Files.reads(f: Files) -> u64 { f.reads }
 /// Memory has no clock: a test says when a file was written.
 pub fn Files.written(mut f: Files, name: str, at: u64) { f.times.retain { x => x.0 != name }; f.times.push((name.clone(), at)) }
 pub fn Files.get(f: Files, name: str) -> Option<Vec<u8>> { f.at.get_cloned(name) }
@@ -345,12 +348,12 @@ pub layer Other: Disk needs { Disk } {
 
 pub layer Memory(files: std.sync.Shared<std.sync.Mutex<Files>>): Disk {
     fn checked_read(name: str) -> Option<Option<Vec<u8>>> {
-        .Some(std.sync.Shared.with_mutex<Files, Option<Vec<u8>>>(files, |mut f: Files| -> Option<Vec<u8>> { f.get(name) }))
+        .Some(std.sync.Shared.with_mutex<Files, Option<Vec<u8>>>(files, |mut f: Files| -> Option<Vec<u8>> { if f.counted == name { f.reads += 1 }; f.get(name) }))
     }
     fn checked_remove(name: str) -> Option<bool> {
         .Some(std.sync.Shared.with_mutex<Files, bool>(files, |mut f: Files| -> bool { f.take(name).is_some() }))
     }
-    fn read(name: str) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<Files, Option<Vec<u8>>>(files, |mut f: Files| -> Option<Vec<u8>> { f.get(name) }) }
+    fn read(name: str) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<Files, Option<Vec<u8>>>(files, |mut f: Files| -> Option<Vec<u8>> { if f.counted == name { f.reads += 1 }; f.get(name) }) }
     fn write(name: str, bytes: [u8]) -> bool {
         std.sync.Shared.with_mutex<Files, ()>(files, |mut f: Files| { f.at.insert(name.clone(), bytes.to_vec()) })
         true
