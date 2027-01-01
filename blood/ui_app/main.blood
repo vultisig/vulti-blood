@@ -122,8 +122,8 @@ fn beside(folder: str, bell: Option<ui_shell.bell.Bell>) -> u8 needs { std.sys.T
 
     scope {
         // A job asks nothing of the system: that is the window's thread's (`App.ask`, `Host.now`).
-        let one = fork { provide { app.host.Quiet } { serve_with(jobs, answers, bell, late) } }
-        let two = fork { provide { app.host.Quiet } { serve_with(jobs, answers, bell, late) } }
+        let one = fork { provide { app.host.Beside } { serve_with(jobs, answers, bell, late) } }
+        let two = fork { provide { app.host.Beside } { serve_with(jobs, answers, bell, late) } }
         code = provide { app.Bounded(jobs, answers, late) } { watched(bell, folder) }
         end_now(late, code, folder)
         std.sync.Channel.close(jobs)
@@ -255,7 +255,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         }
         if s.window && s.ticks() { sh.every("second", std.time.Duration { ns: 1000000000 }, .Tick) }
         if app.system.holds_back(s) { sh.every("told", std.time.Duration { ns: 1000000000 }, .Tick) }
-        if s.open.there() { sh.every("idle", std.time.Duration { ns: app.autolock.LOOK.to_i64() * 1000000000 }, .LookIdle) }
+        if s.idle_counts() { sh.every("idle", std.time.Duration { ns: app.autolock.LOOK.to_i64() * 1000000000 }, .LookIdle) }
         // STAND-IN: the link is looked at, not waited on.
         if bell is .Some(b) { sh.fd(b.fd(), .Rang) }
         if s.polls() || (bell is .None && s.waits()) { sh.every("link", std.time.Duration { ns: if s.running.is_empty() || bell.is_some() { 100000000 } else { 15000000 } }, .Tick) }
@@ -388,8 +388,8 @@ fn go(walks: bool, folder: str, scripts: [str], given: u64, bell: Option<ui_shel
         let late = app.patient.late()
         let code: u8 = 0
         scope {
-            let one = fork { provide { app.host.Quiet } { serve_with(jobs, answers, bell, late) } }
-            let two = fork { provide { app.host.Quiet } { serve_with(jobs, answers, bell, late) } }
+            let one = fork { provide { app.host.Beside } { serve_with(jobs, answers, bell, late) } }
+            let two = fork { provide { app.host.Beside } { serve_with(jobs, answers, bell, late) } }
             code = provide { app.Bounded(jobs, answers, late) } { walk(folder, scripts, true, bell) }
             end_now(late, code, folder)
             std.sync.Channel.close(jobs)

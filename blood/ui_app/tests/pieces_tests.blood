@@ -762,3 +762,23 @@ test "a Lock leaves the ask that is up where it is, also while it is being share
         w.s.close()
     }
 }
+
+test "on a locked device a code that was shared goes with its page after the time of an idle vault, and at once at a Lock; one that is only read goes, and its ask stays" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = three()?
+        w.s.close()
+        w.s.rest()
+        for (by, sent) in [(0u8, true), (1, true), (0, false), (1, false)] {
+            assert app.heard_code(mut w.s, wants("c$by$sent", "elm.example", "ada"), 2)
+            w.s.items.asked.code = .Some(code(0, WHOLE))
+            w.s.items.asked.sent = sent
+            assert w.s.idle_counts()
+            if by == 0 { w.s.check_idle(app.autolock.AFTER); assert w.s.items.asked.code.is_some(); w.s.check_idle(app.autolock.AFTER + 1) } else { w.s.lock() }
+            assert w.s.items.asked.code.is_none() && w.s.items.asked.piece.is_none() == sent && !w.s.idle_counts()
+            w.s.items.asked.drop()
+        }
+        w.s.end_app()
+    }
+}
