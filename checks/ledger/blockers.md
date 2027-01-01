@@ -29,7 +29,7 @@ Green for the extensions under C and V means "does not apply": the zips hold no 
 
 | Proofs are of the present sources | ❔ | The verification session: 96 of 96 at main `9be290b0` with `vulti-wip/review-verification` `1e3bd96e` (95 by one full regeneration, 110 minutes, the decoy-guards one apart). Green only once `1e3bd96e` is on main. |
 | Pasted password leaves nothing | 🟢 wasm page, Linux; ❔ elsewhere | The secure session, `daa60c3b9`: page 6 of 15 before, 0 of 150 after a paste (published page of 31 December, 08:04 UTC); Linux freed blocks over 140 pastes 1 place before, 0 after; 600 of 600 after Lock clean; test red before, both broken copies caught. Not run: iPhone, Mac, Windows, arm64, a real phone. Android: emulator only, on an earlier build. |
-| The core compared with the real Rust on the pinned compiler (565f42c7b, Blood 0.0.27) | ❔ part: 45 of 45 passed on x86-64, not all on main | `reports/fork/move-0.0.27/core.md` section 2 (`24bde638e`): 42 on main; picture, picture_gallery, picture_key on `vulti-wip/picture-speed`. Apple systems: queued for the Mac. Speed over the Rust stays red; new table being timed, none for Windows. |
+| The core compared with the real Rust on the pinned compiler (565f42c7b, Blood 0.0.27) | ❔ part: x86-64 done, arm64 of main owed | `reports/fork/move-0.0.27/core.md` (`e7484a5bb`): main `286eda071`, 7,121,768 cases, 24 parts, two seeds, both back ends, 0 wrong. 45 of 45 harnesses, 3 on `vulti-wip/picture-speed`. Speed red on main until that branch lands; there one row stays over (totpFromSecret 1.16, closed by the coordinator as the price of a safety measure). |
 
 
 
