@@ -43,15 +43,6 @@
              }
          } else { say(w.run(text)) }
          w.s.end_app()
-@@ -182,7 +197,7 @@
- // Search and Lock. Give the system its own frame outside the client area.
- fn main_window_kind(os: app.os.Os) -> ui.app.WindowKind {
-     let toolbar: ui.app.Toolbar = if os == .Windows { .None } else { .Unified {} }
--    .Standard { initial_size: ui.app.Size.new(640.0, 760.0), min: .Some(ui.app.Size.new(LEAST_W, LEAST_H)), toolbar }
-+    .Standard { initial_size: ui.Size.new(640.0, 760.0), min: .Some(ui.Size.new(LEAST_W, LEAST_H)), toolbar }
- }
- 
- /// The main window and the menus. STAND-IN: images still come from `Panels` too.
 --- a/paced.blood
 +++ b/paced.blood
 @@ -10,13 +10,26 @@
@@ -136,7 +127,7 @@
          "seen" => .Some((p.until(mut w, z, |mut w| app.walk.has_login(w.s, x, y)), ""))
          "gone" => .Some((p.until(mut w, y, |mut w| !w.s.open.contents.entries.any({ e => e.host == x && !e.deleted })), ""))
          "count" => { let n = std.num.parse_u64(x) ?? 0; let ok = p.until(mut w, y, |mut w| w.s.open.contents.entries.len() == n); .Some((ok, "${w.s.open.contents.entries.len()} entries")) }
-@@ -117,6 +147,53 @@
+@@ -117,6 +147,99 @@
          "coded" => { let all = w.s.items.split.wanted.len(); .Some((all > 0 && p.until(mut w, x, |mut w| { let n = w.s.items.split.wanted.len(); n > 0 && w.s.items.split.wanted[n - 1].came.is_some() }), "$all")) }
          "give" => { w.send(.Items { msg: .Dropped { paths: [x] } }); p.did(mut w); .Some((true, "")) }
          "whole" => { let n = std.num.parse_u64(y) ?? 0; let most = beat() + ((std.num.parse_f64(z) ?? 1.0) * 1000.0).to_u64(); let ok = whole_file(w.s, x, n); while !ok && beat() < most { p.turn(mut w, most); ok = whole_file(w.s, x, n) }; .Some((ok, "")) }
@@ -152,6 +143,52 @@
 +        }
 +        // Esc, as often as something lies over the page.
 +        "esc" => { if w.s.items.asked.piece.is_some() { w.send(.Items { msg: .CloseCode }) } else { w.send(.Escape) }; p.did(mut w); .Some((true, "")) }
++        // What Get finds here of what another person shares with this device, locked or not: for each SITE, as `|` parts them. Test vaults alone.
++        "finds" => {
++            let out = ""
++            let _ = app.device.Keys.person("")
++            // As Get does after its check: a package that came is taken in first.
++            let _ = app.member.refresh()
++            for q in x.split("|") {
++                let all = try { app.quick.find(app.quick.query(q))? } catch { e => { app.device.Keys.done(); return .Some((false, "$q: ${e.why}")) } }
++                for f in all { if f.shared { out.push("$q,${f.username},${f.password},${if f.waits { "waits" } else { "theirs" }} ") } }
++                app.quick.wipe(mut all)
++            }
++            app.device.Keys.done()
++            .Some((true, out))
++        }
++        // shares HOST on|off: "Shared" on a login's page. all on|off: everything of its kind.
++        "shares" => {
++            let id = ""
++            for e in w.s.open.contents.entries { if e.host == x && !e.deleted { id = e.id.clone() } }
++            if id.is_empty() { return .Some((false, "no such login")) }
++            w.s.path = [.Settings, .Sharing { page: .Share }]
++            w.send(.Sharing { msg: .Give { member: "", give: .Entry { id, on: y == "on" } } })
++            p.did(mut w)
++            .Some((true, ""))
++        }
++        // What the open vault says of who has what: the members, then the logins that all of them get.
++        "gives" => {
++            let st = app.shares.state(w.s.open)
++            let out = "${st.all} "
++            for m in st.members { out.push("member:${m.id}:${m.name.replace(" ", "_")}:${m.own} ") }
++            for e in w.s.open.contents.entries { if !e.deleted && st.ids.contains(e.id) { out.push("${e.host} ") } }
++            .Some((true, out))
++        }
++        // How the sharing record has it, each mark with its time: for a login by its site, by its id.
++        "marks" => { let id = ""; for e in w.s.open.contents.entries { if e.host == x { id = e.id.clone() } }; .Some((true, "$id ${app.shares.state(w.s.open).base}")) }
++        "askremove" => {
++            let st = app.shares.state(w.s.open)
++            if st.members.is_empty() { return .Some((false, "nobody")) }
++            // From its own page, as a person gets there; then "Remove" in the question.
++            w.s.path = [.Settings, .Sharing { page: .Share }, .Sharing { page: .Member { id: st.members[0].id.clone() } }]
++            w.send(.Sharing { msg: .AskRemove { id: st.members[0].id.clone() } })
++            p.did(mut w)
++            .Some((true, ""))
++        }
++        // What waits on a member's device to be sent.
++        "queued" => .Some((true, "${app.member.queued().len()} ${if app.member.ship() is .Some(_) { "member" } else { "none" }}"))
++        "sharepage" => { w.s.path = [.Settings, .Sharing { page: .Share }]; w.send(.Now { at: w.s.now }); p.did(mut w); .Some((true, "")) }
 +        "is" => .Some((true, "${w.s.screen.kind()} ${if w.s.open.there() { "open" } else { "shut" }} ${if w.s.saving() { "saving" } else { "still" }} ${w.s.open.contents.entries.len()} ${if w.s.sheet == .None { "nosheet" } else { "sheet" }} ${w.s.error}"))
 +        "openfile" => {
 +            let id = ""

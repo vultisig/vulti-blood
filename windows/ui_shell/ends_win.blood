@@ -12,10 +12,11 @@ service List { fn list(mut to: [u8]) -> i64 }
 layer Asked: List needs { Adapters } { fn list(mut to: [u8]) -> i64 { Adapters.list(mut to) } }
 
 /// `Trust.System`, and the addresses told in full.
-pub layer Here: libtailcat.Trust needs { Adapters } {
+pub layer Here: libtailcat.Trust needs { Adapters, std.os.Libc } {
     fn who() -> libtailcat.Who { .System }
     fn trusts(_chain: Vec<Vec<u8>>, _host: str) -> bool { false }
     fn ends() -> Vec<u8> { ends() }
+    fn widen(fd: std.os.Fd) { let _ = libtailcat.widened(fd) }
 }
 
 /// None if Windows does not say: then the engine asks std, which has IPv4 alone.

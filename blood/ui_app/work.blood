@@ -309,6 +309,8 @@ fn App.look_up(mut s: App, decoy: bool) needs { app.device.Disk, app.host.Host, 
 fn App.got_it(mut s: App, site: str, move got: Option<Vec<app.quick.Found>>, decoy: bool) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
     let .Some(found) = move got else { return }
     let all = move found
+    // The look took what had come from the owner (`app.member.refresh`), and with it who the owner's devices are now.
+    if s.sharing.ship.is_some() { s.todo.push(.Sharing { work: .Unsynced }) }
     app.throttle.record(!all.is_empty())
     if !s.at_locked_home() || s.fields[GET].value.trim() != site { app.quick.wipe(mut all); return }
     s.drop_found()

@@ -36,7 +36,8 @@ struct Seen { instance: Vec<u8>, at: Vec<std.sys.SocketAddr>, due: u64, busy: bo
 struct Dialled { id: u8, address: str, busy: bool, state: u8, race: Race, later: bool = false }
 
 /// A device that was dialled while somebody waits: how often that came to its end, and when it is dialled again. Kept beside `dials`, which it leaves with a session.
-struct Rest { id: u8, ends: u64, until: u64 }
+/// `dialled`: it has been since.
+struct Rest { id: u8, ends: u64, until: u64, dialled: bool = false }
 
 /// One way more to a device that has a session already, by one library: `far` iroh, else tailcat. `ends`: how often it came to nothing.
 struct Go { far: bool, busy: bool, ends: u64, due: u64 }
@@ -56,6 +57,10 @@ struct Auto {
     rests: Vec<Rest> = [],
     /// The same of this round's beginning, which lasts until `early`.
     starts: Vec<Rest> = [],
+    /// Those of whom this round has heard already, and of them those that are to be dialled at once: a device, or an address of one, that became known only after the
+    /// round's first dial. Else it would wait for the next round, a minute at the most, and it is then that it is most likely there.
+    heard: Vec<u8> = [],
+    fresh: Vec<u8> = [],
     /// When the round's first dial was due: the local network goes before it.
     opens: u64 = 0,
     early: u64 = 0,
@@ -111,6 +116,13 @@ pub fn Road.auto(r: Road, host: bool, guest: bool, round: u64, hurry: bool, dial
             s.auto.dials.push(n)
         }
         if s.auto.changed || begins || s.auto.dials.any({ d => !d.busy && !old.any({ o => o.id == d.id && o.address == d.address }) }) { s.rouse() }
+        for d in dial {
+            let other = old.any({ o => o.id == d.0 && o.address != d.1 })
+            if s.auto.heard.contains(d.0) && !other { continue }
+            if !s.auto.heard.contains(d.0) { s.auto.heard.push(d.0) }
+            // A round that is about to begin dials them all.
+            if !s.auto.changed && !s.auto.fresh.contains(d.0) { s.auto.fresh.push(d.0) }
+        }
         // One that is left out now has a session, or is no device any more.
         for o in mut old { std.text.zeroize(mut o.address) }
     })
@@ -205,9 +217,13 @@ fn sync(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
         begin_round(mut s, now)
         s.auto.opens = s.auto.next_round
         s.auto.starts = []
+        s.auto.fresh = []
+        s.auto.heard = []
+        for d in s.auto.dials { s.auto.heard.push(d.id) }
         s.auto.early = now + ROUND
         s.auto.quick = 0
     }
+    s.auto.begin_fresh(now)
     let shows = false
     for x in s.sessions { if x.waits { shows = true } }
     take_in(mut s, now, shows)
@@ -337,6 +353,8 @@ fn Auto.soon(a: Auto, id: u8, now: u64) -> bool {
 /// A dial of this device failed, or its session ended.
 fn Auto.failed(mut a: Auto, id: u8, now: u64) {
     if now < a.quick {
+        // A link over several ways ends with a session for each of them: that is one end, and what it is to be dialled for has not been tried yet.
+        if a.starts.any({ r => r.id == id && !r.dialled }) { return }
         let had = a.starts.any({ r => r.id == id && r.ends > 0 })
         a.starts.retain { r => r.id != id }
         a.starts.push(Rest { id, ends: 1, until: now + if had { AGAIN_SOON } else if now < a.back { a.lag } else { START[0] } })
@@ -348,10 +366,20 @@ fn Auto.failed(mut a: Auto, id: u8, now: u64) {
     a.rest(id, now)
 }
 
+fn Auto.dialled(mut a: Auto, id: u8) { for r in mut a.starts { if r.id == id { r.dialled = true } } }
+
 /// It is dialled as if the round began now.
 fn Auto.at_once(mut a: Auto, id: u8, now: u64) {
     a.starts.retain { r => r.id != id }
     a.starts.push(Rest { id, ends: 0, until: now })
+}
+
+/// Who became known since the last turn is dialled as if the round began for it now, and so again after 1, 2, 4 and 8 s: the one that said where it is may still have its code
+/// on the screen, and takes nobody then.
+fn Auto.begin_fresh(mut a: Auto, now: u64) {
+    if a.fresh.is_empty() { return }
+    for id in std.mem.replace(mut a.fresh, []) { a.at_once(id, std.num.max(now, a.opens)) }
+    a.early = std.num.max(a.early, now + ROUND)
 }
 
 /// It is not dialled at once again for one who waits.
@@ -447,6 +475,7 @@ fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
                 continue
             }
             under_way(mut s.auto.dials[i], mut s.news)
+            s.auto.dialled(id)
             s.auto.dials[i].race = Race { both: ways == 2 }
             s.auto.dials[i].later = later
         }
