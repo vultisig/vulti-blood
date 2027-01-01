@@ -129,3 +129,20 @@ of it is not told. One who watches a network sees connections to up to three rel
 on its way: nothing lost or doubled, and the seconds until in step.
 
 **The order:** step (b) with the local network and two ways; (c); then the relay for the pair and `moved`; then the traveller.
+
+## The network changes while a code is asked for (1 January 2027)
+
+Two whole apps on one machine, a place each; the one that is open gets another network: its old one is gone and swallows all that is still sent to it, the new one has another address, and nobody says a word to the locked one that
+asks. Relays and the way between them 50 ms there and back. The ask goes out 0 to 8 s after the change, or the change comes with the card on the screen and Share is pressed 0 to 4 s after it. Seconds from the ask to the card, or from Share to
+the code:
+
+| | |
+|---|---|
+| more than one way (test kind), direct and by relays alone | 22 of 22, worst 0.83 |
+| one way alone (the switches as in a release build) | 56 of 56, worst 4.48; asked or answered a second or more after the change, at most 2.0 |
+
+**What the first connection brings from before.** Both sides number what they say once each has heard that the other knows ways. What was said before that was in nobody's count, and a quicker second connection brought later messages before the
+last of it, or between the pieces of a long one: "incomplete message", and the session ended. What the link brings waits now until the first connection has brought its first numbered frame; if it ends or stands still before that the link begins anew.
+
+**IPv6 alone, with NAT64,** was read and not run (this machine has no IPv6). Iroh's relays are found by name, so the network's own DNS gives their address in its form. Tailcat's are dialled by the addresses in the relay map, IPv4 and then IPv6, as the Go program does: Tailscale's
+have both. A relay of one's own with an IPv4 address alone is reached there only where the system translates (Android, and iOS on mobile data); its name is not asked then. Directly the two meet only where both have IPv6, else by a relay.
