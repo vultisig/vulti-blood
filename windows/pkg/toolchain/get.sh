@@ -5,6 +5,8 @@
 set -eu; here=$(cd "$(dirname "$0")" && pwd); W=${WIN:-/opt/win}; mkdir -p "$W"/{dl,seed,mingw,sdk,fork,crt}; cd "$W"
 vb_root=$(cd "$here/../../.." && pwd); . "$vb_root/release/lib.sh"; VB_TOOLS=${VB_TOOLS:-$W}; . "$vb_root/release/tools.sh"
 FORK=$VB_PIN_BLOOD_COMPILER UI=${UI_COMMIT:-$VB_PIN_BLOOD_UI}
+# Without the pinned linker the compiler is linked by whatever `ld` is there: it works, and is not the pinned one's bytes, which release/build.sh says only an hour later.
+[ -e "$VB_PIN_COMPILER_LD_FILE" ] || vb_die "$VB_PIN_COMPILER_LD_FILE is not there: apt-get install lld-18 (release/pins)"
 # What lies here was fetched and built for the pins of that day: for others it goes, and comes anew. (The workflow keeps these folders by this file's hash.)
 pins="$VB_PIN_BLOOD_SEED_SHA256 $VB_PIN_WIN_MINGW_SHA256 $VB_PIN_WIN_SDK_SHA256 $VB_PIN_WIN_SDK_X64_SHA256 $VB_PIN_WIN_SDK_ARM64_SHA256 $FORK $UI $VB_PIN_LIBLLVM_SHA256"
 if [ -e seed/pins ] && [ "$(cat seed/pins)" != "$pins" ]; then echo "get.sh: release/pins has other tools than those in $W: they are fetched and built anew" >&2; rm -rf seed mingw sdk fork cache; mkdir -p seed mingw sdk fork; fi

@@ -72,7 +72,7 @@ account, and the same files as `….msi` (`windows/pkg/msi.py`, by `wixl`, also 
 On a machine with nothing on it but Ubuntu 24.04 (x86-64, as root, 15 GB, about an hour), in this order; `windows.yml`'s job `clean` runs these very lines:
 
 ```sh
-apt-get update && apt-get install -y git curl ca-certificates unzip xz-utils python3 python3-venv nsis wixl msitools faketime libllvm20 clang-18
+apt-get update && apt-get install -y git curl ca-certificates unzip xz-utils python3 python3-venv nsis wixl msitools faketime libllvm20 clang-18 lld-18
 git clone https://github.com/vultisig/vulti-blood vulti-blood && cd vulti-blood && git checkout "${COMMIT:-main}"
 export WIN=/opt/win && windows/pkg/toolchain/get.sh
 export PATH=$WIN/fork:$PATH BLOOD_SRC=$WIN/src-ui BLOOD_STD_STORE=$WIN/fork/std-store

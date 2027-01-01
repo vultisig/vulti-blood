@@ -6,8 +6,8 @@ for n in 1 2 3 4 5 6; do
     rm -rf "$t/ws"; cp -r "$ws" "$t/ws"; cp "$t/calm" "$t/left" "$t/ws/"; python3 -B "$here/cases_app.py" "$t/ws" "$@" > /dev/null
     if (cd "$t/ws" && blood build app.cases.main --target "windows-$ARCH" -o "$out/cases.exe") > "$t/log" 2>&1; then
         cp "$t/ws/cases.tsv" "$out/"; echo "the app's tests as a program: $(wc -l < "$out/cases.tsv"), $(wc -l < "$t/left") left out:"; grep -P '\tleft\t' "$out/cases.tsv" | cut -f5 | sed 's/^/  /'; exit 0; fi
-    grep '^\[check\] rejected' "$t/log" > "$t/no" || break
-    grep unreachable_catch_arm "$t/no" | grep -oE 'case_[0-9]+' | cut -d_ -f2 | sort -u > "$t/c"; grep -v unreachable_catch_arm "$t/no" | grep -oE 'case_[0-9]+' | cut -d_ -f2 | sort -u > "$t/l" || true
+    grep -E '^\[(check|access)\] rejected' "$t/log" > "$t/no" || break
+    grep unreachable_catch_arm "$t/no" | grep -oE 'case_[0-9]+' | cut -d_ -f2 | sort -u > "$t/c"; grep -v unreachable_catch_arm "$t/no" | sed -nE 's/.*\((vulti_app:)?(app[A-Za-z0-9_.]*)\) at .*/\2/p' | sed -E 's/.*\.case_([0-9]+)\.main$/\1/' | sort -u > "$t/l" || true
     [ -s "$t/c" ] || [ -s "$t/l" ] || break; sort -u "$t/c" "$t/calm" -o "$t/calm"; [ -s "$t/c" ] || sort -u "$t/l" "$t/left" -o "$t/left"; [ "$(wc -l < "$t/left")" -lt 30 ] || break
 done
-grep -v '^warning' "$t/log" | cut -c1-300 | head -40; exit 1
+grep -v '^warning' "$t/log" | cut -c1-900 | head -60; exit 1

@@ -8,15 +8,22 @@ def end(s, i):
     if s[i:e].rstrip().endswith("}") and after not in (" ", "}"): return i + s[i:e].rindex("}")
     at = s.index("\n}", i) + 1; stop = s.find("\n", at); line = s[at:stop if stop >= 0 else len(s)]; assert not line.strip(" }"), line; return at + line.rindex("}")
 # What fails in a test has to fail here: a trap, as of an `assert`. The compiler says in which tests nothing can (WORKSPACE/calm: their numbers, by cases_app.sh).
-LEAD, TAIL = " try {", "} catch { _ => { assert false } } }"; calm = set(map(int, (w / "calm").read_text().split())) if (w / "calm").exists() else set(); left = set(map(int, (w / "left").read_text().split())) if (w / "left").exists() else set()   # left: what only the test runner may have
+LEAD, TAIL = " try {", "} catch { _ => { assert false } } }"; calm = set(map(int, (w / "calm").read_text().split())) if (w / "calm").exists() else set(); left = set((w / "left").read_text().split()) if (w / "left").exists() else set()   # left: what only the test runner may have
+def leaves(ns, body, parts):
+    """Whether a test has something of `left` in it that is no number: a layer by its whole name, in the test or in what it calls of its own file."""
+    want = {x if not x.startswith(ns + ".") else x[len(ns) + 1:] for x in left if not x.isdigit()} ; want |= {x.split(".", 1)[1] for x in want if x.startswith("app.")}
+    if not want: return False
+    has = lambda t, names: any(re.search(rf"(?<![\w.]){re.escape(n)}\b", t) for n in names); mine = set(want)
+    for _ in range(6): mine |= {n for n, t in parts if has(t, mine)}
+    return has(body, mine)
 calls, made = [], {}
 for f in sorted((w / "app").rglob("*.blood")):
     s = f.read_text(encoding="utf-8"); ns = re.search(r"^namespace (\S+)", s, re.M)
     if not ns or not HEAD.search(s) or only and ns[1] not in only: continue
-    out, at = "", 0
+    out, at = "", 0; parts = [(m[1], s[m.start():(s.find("\n}", m.start()) + 1 or len(s))]) for m in re.finditer(r"^(?:pub )?(?:fn|layer) ([\w.]+)", s, re.M)]
     for m in HEAD.finditer(s):
         e = end(s, m.end()); slow = '@tag("slow")' in m[1]; k = len(calls); limit = re.search(r"ms: (\d+)", m[1])
-        if k in left: out += s[at:m.start()] + f"pub fn left_{k}() {{}}"; at = e + 1; calls.append((None, f"{ns[1]}: {m[2]}", slow, 0)); continue
+        if str(k) in left or leaves(ns[1], s[m.end():e], parts): out += s[at:m.start()] + f"pub fn left_{k}() {{}}"; at = e + 1; calls.append((None, f"{ns[1]}: {m[2]}", slow, 0)); continue
         out += s[at:m.start()] + f"pub fn {ns[1]}.case_{k}.main() {{" + (LEAD if k not in calm else "") + s[m.end():e] + (TAIL if k not in calm else "}"); at = e + 1; calls.append((f"{ns[1]}.case_{k}", m[2], slow, int(limit[1]) if limit else 0))
     made[f] = out + s[at:]
 # A file of tests is none of a build's, by its name: all of them go by another.
@@ -43,4 +50,4 @@ pub fn main() -> u8 {{
 }}
 """, encoding="utf-8")
 (w / "cases.tsv").write_text("".join(f"{i}\t{c.rsplit('.', 1)[0] if c else 'left'}\t{'slow' if slow else '-'}\t{limit}\t{name}\n" for i, (c, name, slow, limit) in enumerate(calls)), encoding="utf-8"); print(len(calls), "tests")
-f = w / "app/package.blood"; t = f.read_text(encoding="utf-8"); assert 'entry: "app.main"' in t; f.write_text(t.replace('entry: "app.main"', 'entry: "app.cases.main"'), encoding="utf-8")   # the one that may call the others
+f = w / "app/package.blood"; t = f.read_text(encoding="utf-8"); assert 'entry: "app.main"' in t; f.write_text(t.replace('    entry: "app.main"\n', ''), encoding="utf-8")   # with none named, every `main` may do what a program's first may

@@ -4,7 +4,7 @@
 set -u; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd) s=${1:-240} t=$(mktemp -d) good=0 bad=0; PATH="/c/Program Files/LLVM/bin:$PATH"; clang --version | head -2; c=$root/windows/ui_shell/c
 rt=$(dirname "$(clang -print-resource-dir | tr '\\' '/' | xargs -I{} cygpath -u {})/x")/lib/windows; ls "$rt" 2> /dev/null | grep -i 'fuzzer-x86\|asan_dynamic' ; PATH="$rt:$PATH"
 is() { if [ "$2" = yes ]; then echo "ok   $1"; good=$((good + 1)); else echo "FAIL $1"; bad=$((bad + 1)); fi; }
-build() { clang -std=c23 -g -O1 -fms-runtime-lib=dll -fsanitize=fuzzer,address -Wno-everything -D"$2" -I"$(cygpath -m "$3")" "$(cygpath -m "$here/fuzz.c")" -o "$(cygpath -m "$t/$1.exe")" -luser32 -lole32 -loleaut32 -lgdi32 -lws2_32 -lshell32 -ladvapi32 -lwindowscodecs -lwinhttp -lruntimeobject -lshcore -lpropsys -luuid -lntdll > "$t/$1.log" 2>&1 || { head -20 "$t/$1.log"; return 1; }; }
+build() { clang -std=c23 -g -O1 -fms-runtime-lib=static -fsanitize=fuzzer,address -Wno-everything -D"$2" -I"$(cygpath -m "$3")" "$(cygpath -m "$here/fuzz.c")" -o "$(cygpath -m "$t/$1.exe")" -luser32 -lole32 -loleaut32 -lgdi32 -lws2_32 -lshell32 -ladvapi32 -lwindowscodecs -lwinhttp -lruntimeobject -lshcore -lpropsys -luuid -lntdll > "$t/$1.log" 2>&1 || { head -20 "$t/$1.log"; return 1; }; }
 run() { mkdir -p "$t/$1.found"; (cd "$t/$1.found" && "$t/$1.exe" "$(cygpath -m "$2")" -max_total_time="$3" -max_len="$4" -timeout=90 -rss_limit_mb=6000 -print_final_stats=1 -seed=1) > "$t/$1.said" 2>&1; }
 # The first byte says how large; the files of the kept corpus have a byte of their own there or not: either way they are seeds.
 for k in picture pdf door; do mkdir "$t/$k.in"; done
