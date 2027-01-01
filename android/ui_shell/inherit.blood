@@ -1,0 +1,54 @@
+// What the released app kept in its preferences, taken over as this app starts in its place for the first time: how many wrong tries there were, and what the person
+// had set. It is read where it lies and nothing of it is written, so that the released app finds its own when it is put back. The vault's files are app.released's.
+namespace app.inherit
+
+/// That it was taken, and with which count of tries: another one there later was made by the released app, back in its place for a while.
+const TAKEN: str = "released-prefs"
+
+/// `all`: the released names and what they hold, one after the other (Phone.java, `released`). `now`: nanoseconds since the phone was started, sleep counted: the clock of
+/// both counts.
+pub fn take(root: str, all: [str], now: u64) needs { std.sys.Fs, std.os.Libc } {
+    let had = app.host.stored(root, .Item { account: TAKEN })
+    let tries = held(all, "throttle/get")
+    // First, and by itself: an update is no way to new tries.
+    if !(had is .Text { .. }) || had.text() != tries { if !tries_taken(root, tries, now) { return } }
+    if had is .Text { .. } { if had.text() != tries { let _ = app.host.stored(root, .SetItem { account: TAKEN, text: tries }) }; return }
+    for i in 0..all.len() / 2 {
+        let (name, said) = (all[i * 2].clone(), all[i * 2 + 1].clone())
+        let yes: u64 = if said == "true" { 1 } else { 0 }
+        let _ = match name {
+            "generator/words" => app.host.stored(root, .Keep { key: "generator.words", value: try { std.num.clamp(std.num.parse_u64(said)?, 2, 5) } catch { _ => 3 } })
+            "generator/digits" => app.host.stored(root, .Keep { key: "generator.digits", value: yes })
+            "generator/special" => app.host.stored(root, .Keep { key: "generator.special", value: yes })
+            "saveTo/shared" => app.host.stored(root, .Keep { key: "saveTo.shared", value: yes })
+            "settings/breach_check" => app.host.stored(root, .SetFlag { key: "breachCheck", on: yes == 1 })
+            _ => app.host.Said.No
+        }
+        // On unless it was turned off; here a file says that it is off.
+        if name == "settings/remind_unsynced" && yes == 0 { let _ = try std.sys.Fs.write("$root/remind-off", []) }
+        for what in ["seen", "done"] {
+            let from = "help/$what."
+            if yes == 1 && name.starts_with(from) && name.len() > from.len() { let topic = name[from.len()..].clone(); let _ = app.host.stored(root, .SetFlag { key: "help.$what.${topic[..1].lower()}${topic[1..]}", on: true }) }
+        }
+    }
+    let _ = app.host.stored(root, .SetItem { account: TAKEN, text: tries })
+}
+
+fn held(all: [str], name: str) -> str { for i in 0..all.len() / 2 { if all[i * 2] == name { return all[i * 2 + 1].clone() } }; "" }
+
+/// "misses finds at" or with when a refusal was last noted behind, as GetThrottle.kt keeps it. Each allowance is the lower of the two counts, as of now: time gives back
+/// to both alike. False: it could not be kept, and is taken at the next start.
+fn tries_taken(root: str, text: str, now: u64) -> bool needs { std.sys.Fs, std.os.Libc } {
+    let n: Vec<f64> = []
+    for x in text.split(" ") { try { n.push(std.num.parse_f64(x)?) } catch { _ => return true } }
+    if n.len() < 3 || n.len() > 4 { return true }
+    for x in n { if !(x >= 0.0) { return true } }
+    let at = now.to_f64() / 1000000000.0
+    let theirs = app.throttle.State.of(.Some(app.throttle.State { misses: n[0], finds: n[1], at: n[2] }), at)
+    let own = app.host.stored(root, .Item { account: app.throttle.ACCOUNT })
+    let s = app.throttle.State.of(if own is .Text { .. } { app.throttle.read(own.text()) } else { .None }, at)
+    if theirs.misses < s.misses { s.misses = theirs.misses }
+    if theirs.finds < s.finds { s.finds = theirs.finds }
+    if s.logged.is_none() && n.len() == 4 { s.logged = .Some(n[3]) }
+    app.host.stored(root, .SetItem { account: app.throttle.ACCOUNT, text: s.json() }) is .Yes
+}

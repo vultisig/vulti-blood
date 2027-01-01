@@ -190,6 +190,7 @@ systems: Linux's sheet of browsers is System Settings'~app/screens/d_help.blood~
 systems: Passwords' export on Windows~app/screens/d_help.blood~s/if w.os.apple() { \[(w.with("In Passwords/if true { [(w.with("In Passwords/~every help sheet
 English whatever the person speaks~app/main.blood~s/app.words.pick(if end < t.len() { t\[end + 1..\].clone() } else { "" })/"en"/~the words come from the bundle
 traditional Chinese taken for simplified~app/core/words.blood~s/ \&\& place != "TW" \&\& place != "HK" \&\& place != "MO"//~the first of the person's languages
+released: a vault takes the other one's colour~app/core/released.blood~s/if p.colour(p.other()?) == colour || /if /~a released store with two vaults
 a test run on the released app's network~app/core/way_out.blood~s/^pub const TESTS: str = .*/pub const TESTS: str = "_vulti._tcp"/~a program over a test folder
 a test run on the real app's port~app/core/way_out.blood~s/parse_u16(port ?? "") ?? 0/parse_u16(port ?? "") ?? 47823/~a program over a test folder
 a living app's socket is taken~shell/ui_shell/door.blood~s/if (try std.sys.Fs.lock(fd, .ExclusiveNonBlocking)) is .Ok(_) {/if true {/~a socket that another process
