@@ -1736,7 +1736,8 @@ pub fn App.left_open(mut s: App, idle: u64) {
     s.cover_secrets()
     if s.clip is .Some(cell) { cell.clear() }
     for i in [NAME, AGAIN, PHRASE, PHRASE_AGAIN] { s.typed[i].wipe() }
-    if s.items.eye.to != .Nothing { eye_close(mut s); s.forget_image() }
+    // Android's page has its camera again on the return (`eye_rest`).
+    if s.items.eye.to != .Nothing { if s.words.os == .Android { eye_rest(mut s) } else { eye_close(mut s) }; s.forget_image() }
     // A file that is being looked at stays up, and its picture with it: it lies in this app's memory alone, as the vault does.
     if s.sheet != (Sheet.Items { sheet: .FilePreview }) { pictures_away(mut s); s.forget_pictures = true }
     s.forget_drawn = true

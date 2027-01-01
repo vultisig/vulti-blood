@@ -10,7 +10,7 @@ import android.os.Looper;
 /**
  * While what was just saved still goes to the person's other devices, after the app was left (blood/ui_app/core/leaving.blood): Android stops the threads of an
  * app that nobody sees and that has nothing running within seconds, and this is what runs. It does nothing itself, shows nothing, and needs no permission: for some
- * minutes after an app was left it may have a service. The vault is locked by then. Blood ends it; if it does not, it ends itself.
+ * minutes after an app was left it may have a service. The vault may be open by then (decision 104). Blood ends it; if it does not, it ends itself.
  */
 public final class Leaving extends Service {
     private static final long MOST = 25_000;
