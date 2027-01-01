@@ -174,23 +174,25 @@ pub enum Wanted {
     Way { wanted: Seeking }
 }
 
-pub struct Asked { n: u64, span: Span, ticket: u64, job: Option<ui_shell.jobs.Job>, wanted: Option<Wanted> }
+/// `quiet`: it is read from the network, and puts nothing before the person.
+pub struct Asked { n: u64, span: Span, ticket: u64, job: Option<ui_shell.jobs.Job>, wanted: Option<Wanted>, quiet: bool = false }
 
 /// Asks the system for something that waits (a panel, Photos, a picture's words). The answer
 /// comes to the group's `heard` in a later turn, unless Cancel (`.Run`) or Lock (`.Vault`) came
 /// before it. May be called from `on`.
 pub fn App.ask(mut s: App, span: Span, move job: ui_shell.jobs.Job, move wanted: Wanted) { let _ = s.ask_one(span, move job, move wanted) }
 
-/// Nothing is asked but the camera, which is no window of the system's over ours.
+/// Nothing is asked but the camera, which is no window of the system's over ours, and what is read from the network, which may take as long as it likes.
 pub fn App.no_panel(s: App) -> bool {
-    for a in s.asks { if a.wanted is .Some(w) { if w is .Items { wanted } { if wanted is .Camera { .. } { continue } } }; return false }
+    for a in s.asks { if a.quiet { continue }; if a.wanted is .Some(w) { if w is .Items { wanted } { if wanted is .Camera { .. } { continue } } }; return false }
     true
 }
 
 /// The same; its number, for `unask`.
 pub fn App.ask_one(mut s: App, span: Span, move job: ui_shell.jobs.Job, move wanted: Wanted) -> u64 {
     s.last_ask += 1
-    s.asks.push(Asked { n: s.last_ask, span, ticket: 0, job: .Some(move job), wanted: .Some(move wanted) })
+    let quiet = job is .Fetch { .. } | .BreachRange { .. }
+    s.asks.push(Asked { n: s.last_ask, span, ticket: 0, job: .Some(move job), wanted: .Some(move wanted), quiet })
     s.last_ask
 }
 
