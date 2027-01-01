@@ -38,7 +38,7 @@
   "checkout/vectors/acvp/fetch.sh": "fcf0b8a77881aeea588745c05057ff3d27c105783e4893f155557436f5834745",
   "checkout/vectors/wycheproof/SHA256SUMS": "7388742f9c733ccbbd25ca1f4537557a98eef439bd11d4099b91ab6ff4e7ccee",
   "checkout/vectors/wycheproof/fetch.sh": "35d147e22e267cebe43933183dc80829d2d3707bbd30f36eb07b0783a25a418f",
-  "checkout/web-demo/blood/web/account.blood": "dacd2d02580c5f60d13de7d6f809541355f36c4d0e2a98f3c8efefccc94c6c56",
+  "checkout/web-demo/blood/web/account.blood": "0498941fba612cbeae6d74aaa8375e11294c5ae16bdd4d31c9136ddcb7ac2f73",
   "cosign/seal_xchacha.blood": "e79e9fc5b1d1b3743e95aadc3c9e06d15ca3e9b144be629847b39d836d2ad815",
   "cosign/shares_error.blood": "54053d8a15f8336fbd34ec5a447e74572375fb1e19cfc59ee5fd084f2cff8ca2",
   "cosign/shares_lagrange_ed.blood": "82ff2c535460a4fc18af8225abbd85bf5c71b329dfb8efc043fd694f805e3c86",
