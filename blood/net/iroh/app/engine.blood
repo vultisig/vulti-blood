@@ -107,6 +107,8 @@ linear struct Dial {
     up: bool
     over: bool
     way: Way = Way {}
+    /// The peers, beside `peer`, by whose relays it has a path too (`also_by`).
+    places: Vec<u64> = []
     direct: bool = false
     pace: Pace = Pace {}
 }
@@ -115,6 +117,8 @@ linear struct Dial {
 linear struct Guest {
     id: bquic.ConnId
     peer: u64
+    /// The one that it has proved: that of `peer` is the relay's word.
+    key: [u8; 32]
     kind: iroh_node.Kind
     since: u64
     stream: Option<bquic.Stream>
@@ -122,6 +126,8 @@ linear struct Guest {
     open: bool
     over: bool
     way: Way = Way {}
+    /// The peers, beside `peer`, by whose relays it has a path too (`also_by`).
+    places: Vec<u64> = []
     direct: bool = false
     pace: Pace = Pace {}
 }
@@ -154,6 +160,8 @@ linear struct Engine {
     choosing_since: u64 = 0
     /// Where it stays reachable too (`also_at`).
     also: Vec<str> = []
+    /// Made of the relays that it was connected to when that was last told.
+    up_was: u64 = 0
     pings: Vec<Ping>
     roots: Vec<(std.sync.Shared<tls.TrustStore>, u64)>
     endpoint: bquic.Endpoint
@@ -259,7 +267,7 @@ fn Engine.turn(mut e: Engine, owner: iroh_stream.EndpointOwner) -> bool needs { 
             .Idle => break,
             .Refresh { network, retired } => {
                 if network { e.look_again() }
-                if retired { e.sweep(); e.stay_at() }
+                if retired { e.sweep(); e.stay_at(); e.go_by() }
             },
             .Dial { id, peer } => e.dial(id, peer),
         }
@@ -279,6 +287,7 @@ fn Engine.turn(mut e: Engine, owner: iroh_stream.EndpointOwner) -> bool needs { 
     e.mind_ways()
     let busy = e.move_bytes()
     e.send()
+    e.tell_up()
     e.tell_states()
     e.wait(busy)
     true
@@ -336,13 +345,34 @@ fn judge(o: Options) -> Judge needs { libtailcat.Trust } {
 /// Whether a connection goes by this relay, dialled or taken.
 fn Engine.is_wanted(e: Engine, i: u64) -> bool {
     let serial = e.relays[i].serial
-    for k in 0..e.dials.len_linear() { if !e.dials[k].over && e.peers[e.dials[k].peer].relay == serial { return true } }
-    for k in 0..e.guests.len_linear() { if e.guests[k].open && !e.guests[k].over && e.peers[e.guests[k].peer].relay == serial { return true } }
+    for k in 0..e.dials.len_linear() { if !e.dials[k].over && e.goes_by(e.dials[k].peer, e.dials[k].places, serial) { return true } }
+    for k in 0..e.guests.len_linear() { if e.guests[k].open && !e.guests[k].over && e.goes_by(e.guests[k].peer, e.guests[k].places, serial) { return true } }
+    false
+}
+
+/// Whether a connection with these has a path by this relay.
+fn Engine.goes_by(e: Engine, peer: u64, places: Vec<u64>, relay: u64) -> bool { e.peers[peer].relay == relay || places.any({ k => e.peers[k].relay == relay }) }
+
+/// Whether a connection with these has a path by a relay that is there.
+fn Engine.has_relay(e: Engine, peer: u64, places: Vec<u64>) -> bool {
+    for i in 0..e.relays.len_linear() { if e.relays[i].stay.is_up() && e.goes_by(peer, places, e.relays[i].serial) { return true } }
     false
 }
 
 /// Whether we stay at this relay though nothing uses it.
 fn Engine.stays(e: Engine, i: u64) -> bool { e.relays[i].home || (!e.also.is_empty() && e.also.contains(e.relays[i].url.text())) }
+
+/// Tells at which relays it is, if that is new, and rings.
+fn Engine.tell_up(mut e: Engine) {
+    let sum: u64 = 0
+    for i in 0..e.relays.len_linear() { if e.relays[i].stay.is_up() { sum = std.u64.wrapping_add(std.u64.wrapping_mul(sum, 1_000_003), e.relays[i].serial + 1) } }
+    if sum == e.up_was { return }
+    e.up_was = sum
+    let all: Vec<str> = []
+    for i in 0..e.relays.len_linear() { if e.relays[i].stay.is_up() { all.push(e.relays[i].url.text()) } }
+    e.told.with_mutex({ mut t => t.up = all })
+    ring(e.bells)
+}
 
 /// Goes to the relays that `also_at` names, if that is new.
 fn Engine.stay_at(mut e: Engine) needs { std.sys.Clock, std.sys.Random } {
@@ -441,9 +471,9 @@ fn Engine.end_stranded(mut e: Engine) needs { std.sys.Clock } {
     for i in 0..e.relays.len_linear() {
         if !e.is_away(i, t.ns) || there.contains(e.relays[i].url.text()) { continue }
         let serial = e.relays[i].serial
-        for k in 0..e.dials.len_linear() { if e.dials[k].up && !e.dials[k].over && e.peers[e.dials[k].peer].relay == serial && !e.dials[k].direct && e.ends.may(e.peers[e.dials[k].peer].id, t.ns) { e.dials[k].conn.disconnect(0, "", t) } }
+        for k in 0..e.dials.len_linear() { if e.dials[k].up && !e.dials[k].over && e.peers[e.dials[k].peer].relay == serial && !e.dials[k].direct && !e.has_relay(e.dials[k].peer, e.dials[k].places) && e.ends.may(e.peers[e.dials[k].peer].id, t.ns) { e.dials[k].conn.disconnect(0, "", t) } }
         for k in 0..e.guests.len_linear() {
-            if e.guests[k].open && !e.guests[k].over && e.peers[e.guests[k].peer].relay == serial && !e.guests[k].direct && e.ends.may(e.peers[e.guests[k].peer].id, t.ns) { let _ = e.endpoint.with(e.guests[k].id) { mut c => c.disconnect(0, "", t) } }
+            if e.guests[k].open && !e.guests[k].over && e.peers[e.guests[k].peer].relay == serial && !e.guests[k].direct && !e.has_relay(e.guests[k].peer, e.guests[k].places) && e.ends.may(e.peers[e.guests[k].peer].id, t.ns) { let _ = e.endpoint.with(e.guests[k].id) { mut c => c.disconnect(0, "", t) } }
         }
     }
 }
@@ -646,10 +676,10 @@ fn Engine.known(e: Engine) -> Vec<[u8; 32]> { e.told.with_mutex({ mut t => t.kno
 /// Whether one more stranger may open a stream of this kind.
 fn Engine.has_room(e: Engine, i: u64) -> bool {
     let known = e.known()
-    if known.contains(e.peers[e.guests[i].peer].id) { return true }
+    if known.contains(e.guests[i].key) { return true }
     let kind = e.guests[i].kind
     let n: u64 = 0
-    for g in e.guests { if g.open && !g.over && g.kind == kind && !known.contains(e.peers[g.peer].id) { n += 1 } }
+    for g in e.guests { if g.open && !g.over && g.kind == kind && !known.contains(g.key) { n += 1 } }
     n < if kind == .Sync { MOST_STRANGE_SYNC } else { MOST_STRANGE_QR }
 }
 
@@ -662,8 +692,8 @@ fn Engine.place_for(mut e: Engine, relay: u64, id: [u8; 32]) -> u64 {
         let k = e.next_peer
         e.next_peer = (k + 1) % MOST_PEERS
         let used = known.contains(e.peers[k].id)
-        for d in e.dials { if d.peer == k { used = true } }
-        for g in e.guests { if g.peer == k { used = true } }
+        for d in e.dials { if d.peer == k || d.places.contains(k) { used = true } }
+        for g in e.guests { if g.peer == k || g.places.contains(k) { used = true } }
         if !used { e.peers[k] = Peer { relay, id }; return k }
     }
     0
@@ -809,10 +839,10 @@ fn Engine.look_again(mut e: Engine) needs { std.sys.Clock } {
 fn Engine.way_is_back(mut e: Engine, relay: Option<u64>) needs { std.sys.Clock } {
     let t = now()
     for i in 0..e.dials.len_linear() {
-        if (relay ?? e.peers[e.dials[i].peer].relay) == e.peers[e.dials[i].peer].relay { e.dials[i].conn.way_changed(t) }
+        if relay is .None || e.goes_by(e.dials[i].peer, e.dials[i].places, relay ?? 0) { e.dials[i].conn.way_changed(t) }
     }
     for i in 0..e.guests.len_linear() {
-        if (relay ?? e.peers[e.guests[i].peer].relay) == e.peers[e.guests[i].peer].relay { let _ = e.endpoint.with(e.guests[i].id) { mut c => c.way_changed(t) } }
+        if relay is .None || e.goes_by(e.guests[i].peer, e.guests[i].places, relay ?? 0) { let _ = e.endpoint.with(e.guests[i].id) { mut c => c.way_changed(t) } }
     }
 }
 
@@ -902,6 +932,8 @@ fn Engine.dial_at(mut e: Engine, ticket: iroh_node.Ticket, to: [u8; 32], url: ir
     std.mem.volatile_zero(mut seed)
     std.Vec.zeroize(mut random)
     let .Some(conn) = move made else { return false }
+    // Nothing of it is used before the other side has proved that it has this key.
+    conn.allow_reach(e.may_meet(to), e.o.local_too)
     e.dials.push_linear(Dial { ticket, begun: now().ns, asks, peer, conn: move conn, routes: iroh_stream.Routes.new(e.pump), up: false, over: false })
     true
 }
@@ -915,7 +947,7 @@ fn Engine.hear(mut e: Engine) needs { std.sys.Clock, std.sys.Random } {
             let bytes = all.bytes.view_of()[item.at..item.at + item.len]
             let mine = false
             for i in 0..e.dials.len_linear() {
-                if !mine && e.dials[i].peer == place_of(item.peer) && e.dials[i].conn.is_for(bytes) {
+                if !mine && (e.dials[i].peer == place_of(item.peer) || e.dials[i].places.contains(place_of(item.peer))) && e.dials[i].conn.is_for(bytes) {
                     mine = true
                     let one = bquic.Batch.new()
                     one.push(bytes, item.peer)
@@ -1002,7 +1034,12 @@ fn Engine.welcome(mut e: Engine, id: bquic.ConnId) needs { std.sys.Clock } {
     let .Some(info) = c.client_info() else { return }
     let kind: iroh_node.Kind = if info.alpn == ALPN_SYNC { .Sync } else { .Qr }
     let peer = place_of(c.peer_address())
-    e.guests.push_linear(Guest { id, peer, kind, since: now().ns, stream: .None, routes: iroh_stream.EndpointRoutes.new(e.pump, id), open: false, over: false })
+    // The key that it has proved, and not the one that the relay names as the sender. What it says of addresses is not taken before this.
+    let .Some(proved) = info.key else { return }
+    let key = proved.bytes
+    let (may, local) = (e.may_meet(key), e.o.local_too)
+    let _ = e.endpoint.with(id) { mut c => c.allow_reach(may, local) }
+    e.guests.push_linear(Guest { id, peer, key, kind, since: now().ns, stream: .None, routes: iroh_stream.EndpointRoutes.new(e.pump, id), open: false, over: false })
 }
 
 fn Engine.first_byte(mut e: Engine, i: u64) needs { std.sys.Clock } {

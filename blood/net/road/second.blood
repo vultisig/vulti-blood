@@ -52,6 +52,12 @@ pub shareable service Second {
     fn known(_b: u64, _node: u64, _addresses: [str], _ours: u64) {}
     /// Relays, two at the most and all of them each time, at which it stays reachable beside its own: where a device of the vault may still look for it.
     fn also_at(_b: u64, _node: u64, _relays: [str]) {}
+    /// The relays that it is connected to this moment: after `also_at`, whether another can find it there.
+    fn stays_at(_b: u64, _node: u64) -> Vec<str> { [] }
+    /// A path by this relay too, on a connection that we dialled. False: it can't be asked for, as in a build with one path alone.
+    fn also_by(_b: u64, _conn: u64, _relay: str) -> bool { false }
+    /// The relay that the data of this connection goes by, "" if directly.
+    fn relay_of(_b: u64, _conn: u64) -> str { "" }
     /// A person waits for the device with this address: said before a `dial` of it, which then looks for it wherever it may be.
     fn waited(_b: u64, _node: u64, _address: str) {}
     /// Of its relays that answered: which, the ms there and back as last measured, and how many ms ago that was. It measures when it starts, when the

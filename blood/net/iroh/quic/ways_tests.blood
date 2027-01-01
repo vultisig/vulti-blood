@@ -544,7 +544,7 @@ test "VULTI: numbers that are used up stay so, in any order" {
 }
 
 /// `Roads` whose sides know the way through routers.
-priv fn reaching_roads(seed: u64) -> Roads fails { BadServerConfig, BadClientConfig } {
+priv fn reaching_roads(seed: u64, may: bool = true) -> Roads fails { BadServerConfig, BadClientConfig } {
     let own = Endpoint.new(ServerConfig { identities: [bquic.tls.raw_identity([0x51; 32])], alpn: ["echo"], raw_keys: true, limits: Limits { paths: 7, nat_addresses: 32 } }, [5; 32])?
     own.add_random(Vec.filled(4096, 9u8).view_of())
     let config = ClientConfig { server_name: .Ip4 { addr: 0 }, roots: tls.TrustStore.new(), alpn: ["echo"], limits: Limits { paths: 7, nat_addresses: 32 } }
@@ -556,7 +556,54 @@ priv fn reaching_roads(seed: u64) -> Roads fails { BadServerConfig, BadClientCon
     }
     run_until(mut p, 500)
     p.stream = (try p.c.open(.Bidi)).ok()
+    if may {
+        p.c.allow_reach(true, true)
+        if p.id is .Some(id) { let _ = p.e.with(id) { mut c => c.allow_reach(true, true) } }
+    }
     p
+}
+
+test "VULTI: who is not allowed to look for a direct way hears no address, and nothing goes to one that it names" {
+    for (here, there) in [(false, false), (true, false), (false, true)] {
+        let p = reaching_roads(3, false)?
+        defer end_roads(move p)
+        let id = p.id ?? return
+        p.c.allow_reach(here, true)
+        let _ = p.e.with(id) { mut c => c.allow_reach(there, true); c.set_addresses([road_address(1)]) }
+        p.c.set_addresses([std.sys.SocketAddr.localhost(5001)])
+        // A client that does all it can: its own engine is made to ask, whatever it was told.
+        let held = p.c.reach.on
+        p.c.reach.on = true
+        if !here { p.c.set_addresses([std.sys.SocketAddr.localhost(5001)]) }
+        assert p.c.reach_out(at_ms(p.ms))
+        let asked: u64 = 0
+        for _ in 0..3000 {
+            run_until(mut p, p.ms + 1)
+            for s in p.air { if !s.to_server && s.road != 0 { asked += 1 } }
+            if !there { assert p.e.slots[0].connection[0].reach.theirs.is_empty() && p.e.slots[0].connection[0].reach.asked.is_empty() && p.e.slots[0].connection[0].reach.own.is_empty() }
+        }
+        if !there { assert asked == 0 && p.c.their_addresses().is_empty() && p.server_events.contains(.WayOpened { path: 1 }) == false } else { assert p.c.their_addresses() == [road_address(1)] }
+        p.c.reach.on = held
+        // The connection itself goes on.
+        p.want = 50_000
+        assert run_transfer(mut p, 10_000) is .Some(_) && p.faults == NO_FAULTS
+    }
+}
+
+test "VULTI: a direct way that is no longer allowed is forgotten on both sides" {
+    let p = reaching_roads(4)?
+    defer end_roads(move p)
+    let id = p.id ?? return
+    let _ = p.e.with(id) { mut c => c.set_addresses([road_address(1)]) }
+    run_until(mut p, 700)
+    assert p.c.their_addresses() == [road_address(1)]
+    let _ = p.e.with(id) { mut c => c.allow_reach(false) }
+    p.c.allow_reach(false)
+    p.c.set_addresses([std.sys.SocketAddr.localhost(5001)])
+    assert !p.c.reach_out(at_ms(p.ms)) && p.c.reach.own.is_empty()
+    run_until(mut p, 2000)
+    // It was told that the address is no more.
+    assert p.c.their_addresses().is_empty() && p.faults == NO_FAULTS
 }
 
 test "VULTI: addresses are told, asked and answered, and a path is opened where that worked" {
@@ -618,10 +665,18 @@ test "VULTI: an answer counts only from where the question went, and nobody is a
 priv fn v4(ip: [u8; 4], port: u16) -> std.sys.SocketAddr { std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_octets(ip), port) }
 
 test "VULTI: what may be asked" {
-    for (ip, port, may) in [([127u8, 0, 0, 1], 5u16, true), ([192, 168, 1, 2], 5, true), ([192, 168, 1, 2], 0, false), ([0, 0, 0, 0], 5, false), ([224, 0, 0, 251], 5353, false), ([255, 255, 255, 255], 5, false)] {
-        assert may_be_asked(v4(ip, port)) == may
+    for (ip, port, may) in [([127u8, 0, 0, 1], 5u16, false), ([127, 9, 9, 9], 5, false), ([192, 168, 1, 2], 5, true), ([192, 168, 1, 2], 0, false), ([0, 0, 0, 0], 5, false), ([224, 0, 0, 251], 5353, false), ([255, 255, 255, 255], 5, false)] {
+        assert may_be_asked(v4(ip, port), false) == may
+        // For tests this machine too, and nothing else.
+        assert may_be_asked(v4(ip, port), true) == (may || ip[0] == 127)
     }
-    assert !may_be_asked(std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets([0; 16]), 5)) && !may_be_asked(std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets([0xff; 16]), 5))
+    let here: [u8; 16] = [0; 16]
+    here[15] = 1
+    for o in [[0u8; 16], [0xff; 16], here, [0xfd, 0x15, 0x70, 0x7a, 0x51, 0x0b, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7]] {
+        let a = std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets(o), 5)
+        assert !may_be_asked(a, false) && may_be_asked(a, true) == (o == here)
+    }
+    for o in [[0xfdu8, 0x15, 0x70, 0x7a, 0x51, 0x0c, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7], [0x20, 1, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]] { assert may_be_asked(std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets(o), 5), false) }
     // IPv4 written as IPv6 is the same address.
     assert plain(std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 192, 0, 2, 1]), 7)) == v4([192, 0, 2, 1], 7)
 }

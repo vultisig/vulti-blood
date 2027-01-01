@@ -127,6 +127,7 @@ priv fn new_two(ways: bool) -> Two fails { BadClientConfig, BadServerConfig } {
     let config = ClientConfig { server_name: .Ip4 { addr: 0 }, roots: tls.TrustStore.new(), alpn: ["echo"], limits }
     let c = Connection.client(move config, std.sys.SocketAddr.localhost(THERE), [3; 32], moment(0), std.time.Timestamp { ns: 0 }, .None,
         .Some(bquic.tls.RawClient.new([0x52u8; 32], std.crypto.ed25519_public([0x51u8; 32]), [3u8; 64])))?
+    c.allow_reach(true, true)
     Two { c, e, kept: [], ms: 0, honest: true, sent: 0, got: 0, up: false, begun: false, ways, alarms: [], strays: 0 }
 }
 
@@ -273,7 +274,7 @@ priv fn Two.drive(mut t: Two, b: [u8]) {
 }
 
 priv fn change(mut c: Connection, which: u8, path: u32, n: u8, places: [std.sys.SocketAddr], now: std.time.Instant) {
-    if which == 1 { let _ = c.close_way(path, now) } else if which == 2 { c.set_way(path, n & 16 != 0, std.time.millis((n >> 5).to_i64() * 3000)) } else { c.set_addresses(places) }
+    if which == 1 { let _ = c.close_way(path, now) } else if which == 2 { c.set_way(path, n & 16 != 0, std.time.millis((n >> 5).to_i64() * 3000)) } else { c.allow_reach(n & 31 != 31, true); c.set_addresses(places) }
 }
 
 /// Of every path the next number.
@@ -334,7 +335,8 @@ priv fn Two.look(mut t: Two) -> i32 {
     let n: u64 = 0
     while t.c.event() is .Some(e) { if e is .Closed(_) { closed = true }; n += 1; if n > 10_000 { return 23 } }
     let buffer = std.bytes.Bytes.new()
-    while t.e.event() is .Some((_, e)) { if e is .Closed(_) { closed = true }; n += 1; if n > 10_000 { return 24 } }
+    // The app's node says so of its own devices, once it knows who it is.
+    while t.e.event() is .Some((id, e)) { if e is .Closed(_) { closed = true }; if e is .Connected { let _ = t.e.with(id) { mut c => c.allow_reach(true, true) } }; n += 1; if n > 10_000 { return 24 } }
     if t.c.connected && !t.up { t.up = true }
     // Data comes whole and in order while nobody with the keys lies; and then nobody else can end the connection.
     if t.honest && t.up && closed { return 25 }
