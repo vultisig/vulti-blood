@@ -81,12 +81,14 @@ test "the app that comes to the front begins the local network anew and dials at
         r.auto(true, true, 1, false, [])
         let first = announced(r, 0)
         let (names, wait) = r.all.with_mutex({ mut s => { s.auto.next_round = ms() + 50_000; (s.auto.names.len(), s.auto.next_round) } })
+        let before = r.slept()
         r.woke()
         let second = announced(r, first)
+        let told = before == 0 && r.slept() == 1
         let (after_, due, looks) = r.all.with_mutex({ mut s => (s.auto.names.len(), s.auto.next_round, s.looking) })
         let good = second != 0 && takes(r, second)
         r.close()
-        assert first != 0 && second != 0 && after_ == names + 1 && due + 40_000 < wait + 60_000 && looks != 0 && good
+        assert first != 0 && second != 0 && after_ == names + 1 && due + 40_000 < wait + 60_000 && looks != 0 && good && told
     }
 }
 
