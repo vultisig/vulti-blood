@@ -59,6 +59,11 @@ ok "Windows' list has it no more" test -z "$(reg DisplayVersion)"
 ok "a file that is not ours stays" test -s "$D/mine.txt"
 ok "the vault's folder stays" test "$(cat "$L/$N/slots/a")" = vault
 beside "off again"
+# Each older one that is beside it (runner-build.sh, when ONLY has "from"), straight to this one.
+gone() { for _ in $(seq 20); do wine reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\org.vulti.blood.screens' > /dev/null 2>&1 || return 0; sleep 1; done; return 1; }
+for f in "$(dirname "$old")"/from-*.exe; do [ -f "$f" ] || continue; x=$(basename "$f" .exe); x=${x#from-}
+    ok "$x goes on" wine "$f" /S; ok "and is in the list" test "$(reg DisplayVersion)" = "$x"; ok "$V over $x" wine "$old" /S; ok "and the list says it" test "$(reg DisplayVersion)" = "$V"
+    ok "the vault's folder is as it was" test "$(cat "$L/$N/slots/a")" = vault; ok "off again" wine "$D/uninstall.exe" /S; ok "and the list has nothing" gone; done
 # What this test made, by name.
 if [ -n "$BESIDE" ]; then theirs | while read -r f; do rm "$f"; done; rmdir "$L/Vulti/secrets" "$L/Vulti" "$L/Programs/Vulti" "$U/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Vulti" 2>/dev/null
     for b in 'Google\Chrome' 'Microsoft\Edge' Mozilla; do wine reg delete "HKCU\\Software\\$b\\NativeMessagingHosts\\com.vulti.host" /f > /dev/null; done; fi

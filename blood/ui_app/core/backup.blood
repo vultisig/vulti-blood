@@ -121,8 +121,23 @@ pub fn figures() -> str needs { key_shares.Vc } fails { app.call.Fault } {
 }
 /// Another for each backup.
 pub fn file_name(now: u64) -> str needs { app.host.Host, key_shares.Vc } fails { app.call.Fault } { "Vulti backup ${day_here(now)} ${figures()?}${ui_shell.jobs.BACKUP}" }
-/// A list that the vault can write again: no figures.
+/// A list that the vault can write again: figures on an iPhone alone (`name_out`).
 pub fn csv_name(now: u64) -> str needs { app.host.Host } { "Vulti passwords ${day_here(now)}.csv" }
+/// The name under which a file leaves the app. An iPhone's Files writes it over a file of that name though the person said "Keep Both", and that may be one of their own: there
+/// it has figures before its ending. Elsewhere the system asks, and the name stays.
+pub fn name_out(name: str, os: app.os.Os) -> str needs { key_shares.Vc } fails { app.call.Fault } {
+    if os != .Ios { return name.clone() }
+    let dot = name.rfind(".") ?? 0
+    // ".profile", "a name. With words": no ending.
+    let (stem, end) = if dot == 0 || name.len() - dot > 16 || name[dot..].contains(" ") { (name.clone(), "") } else { (name[..dot].clone(), name[dot..].clone()) }
+    // A file's name has 255 bytes at the most.
+    if stem.len() + end.len() > 250 {
+        let n = 250 - end.len()
+        while n > 0 && stem.byte(n) & 0xC0 == 0x80 { n -= 1 }
+        stem = stem[..n].clone()
+    }
+    "${stem.trim()} ${figures()?}$end".trim().clone()
+}
 
 /// The one file automatic backup writes: a random name, never the vault's.
 pub fn auto_name() -> str needs { key_shares.Vc } fails { app.call.Fault } {

@@ -6,6 +6,21 @@ words alone. Nothing here says the app is ready: that is the ledger's to say.
 **The whole of `windows.yml` in one run, both processors, every step green: [run 53091129501](https://github.com/vultisig/vulti-blood/actions/runs/53091129501)**, build 4450 with the checks named here (commit 55e7796c4). The two apps beside each other
 and the bad network, same commit, x64: [run 53091131137](https://github.com/vultisig/vulti-blood/actions/runs/53091131137), green. Where a run is not named below, it is the first of these.
 
+**27.4.** The whole of it on 08f4a3229, both processors, every step green: [run 53197473574](https://github.com/vultisig/vulti-blood/actions/runs/53197473574). One small commit came after it (the names of key and backup files, and that a backup is read back once
+written). On that last one, 94b68af13: the app's own tests (1,170 of 1,170 on both), the walks, the pictures, the window by hand, the looks: [run 53202809058](https://github.com/vultisig/vulti-blood/actions/runs/53202809058); the two apps beside each other, a vault's
+move by backup and the bad network, x64: [run 53202962341](https://github.com/vultisig/vulti-blood/actions/runs/53202962341); the build on a bare machine: [run 53202798217](https://github.com/vultisig/vulti-blood/actions/runs/53202798217). All green. What follows is of 4450 where nothing else is said.
+
+## An update over what people have
+
+27.4, both processors, [run 53202883224](https://github.com/vultisig/vulti-blood/actions/runs/53202883224), steps `real` and `from`.
+
+- **The real 26.46.4448**, made again from its own commit and with the sums that were noted of it then. By the EXE and by the MSI it goes on, and in its own window makes a vault, a picture key, a backup and a login. 27.4
+  goes over it, opens that vault with that picture, and has the login with its name and password, and the switch in Settings as 4448 had left it; a login is added, and both are there after a new start. 30 of 30 each time.
+- **From 0.0.1, 26.46.4448, 26.46.4463 and 27.3 straight to 27.4**, by the EXE (72 of 72) and the MSI (82 of 82): Windows' list says 27.4 alone, the vault's folder is as it was, and the MSI of the older number is
+  refused afterwards. In these the older number stands on today's program.
+
+Not tried: a vault of the release build, which wants Windows Hello; a PC of a person's.
+
 ## The app's own tests
 
 `checks/windows/cases_app.sh`: the tests that `blood test` runs on Linux, made a program, since the test runner has no Windows. **1,056 ran: 1,049 went well on x64 and the same 1,049 on ARM.** The other 7 are for

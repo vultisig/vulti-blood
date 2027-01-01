@@ -135,7 +135,8 @@
   "The SSH key was not deleted from this device.": "La chiave SSH non è stata eliminata da questo dispositivo.",
   "The agent wants to use {0} on {1}. Its password would go there, and if the login moves there, your own Get and AutoFill go there too. Allow it only if you know that the new site belongs to the same service.": "L’agente vuole usare {0} su {1}. La password andrebbe lì e, se l’accesso viene spostato lì, ci andranno anche Ottieni e la compilazione automatica. Consentilo solo se sai che il nuovo sito appartiene allo stesso servizio.",
   "The backup wasn't written: a file couldn't be read. Vulti will try again.": "Il backup non è stato scritto: non è stato possibile leggere un file. Vulti riproverà.",
-  "That copy could not be checked. Save it again in another place.": "Non è stato possibile controllare questa copia. Salvala di nuovo in un altro posto.",
+  "Vulti can't check what was saved there. Choose another place.": "Vulti non può controllare ciò che è stato salvato lì. Scegli un altro posto.",
+  "1 of 2 saved. Save the second in another place.": "1 di 2 salvata. Salva la seconda in un altro posto.",
   "The first copy is there already. Save the second one in another place.": "Lì c’è già la prima copia. Salva la seconda in un altro posto.",
   "The key this device opens it with is missing. Nothing was changed. If you installed another version of Vulti over this one, put the one before back: it may still open it.": "Manca la chiave con cui questo dispositivo la apre. Non è cambiato nulla. Se hai installato un’altra versione di Vulti sopra questa, rimetti quella precedente: forse può ancora aprirla.",
   "The keychain did not delete the SSH key from this Mac.": "Il portachiavi non ha eliminato la chiave SSH da questo Mac.",
@@ -207,5 +208,9 @@
   "Add device?": "Aggiungere un dispositivo?",
   "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "Gli altri due dispositivi non potranno più aprire questa cassaforte. Per mantenerli, sblocca prima con uno di essi.",
   "Add anyway": "Aggiungi comunque",
-  "Your watch stops opening this vault. Add it again on its phone afterwards.": "L’orologio non aprirà più questa cassaforte. Aggiungilo di nuovo dopo, sul suo telefono."
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "L’orologio non aprirà più questa cassaforte. Aggiungilo di nuovo dopo, sul suo telefono.",
+  "It helps you unlock while it's near": "Ti aiuta a sbloccare quando è vicino",
+  "Declined on your watch": "Rifiutato sull’orologio",
+  "On the watch, press Stop.": "Sull’orologio, premi «Interrompi».",
+  "Or scan your code": "Oppure scansiona il tuo codice"
 }
