@@ -38,8 +38,9 @@ pub enum Event {
 
 /// What ends the waiting: the token while it dials, then the connection.
 /// `said`: why the dial failed, where the library knows more than that time was up.
+/// `came`: bytes that the connection has brought, those of a frame that is not whole yet too.
 /// `queued`: bytes that were given to `send` and that no connection has taken yet.
-struct Stop { token: u64, far: u64, conn: u64, asked: bool, now: bool, said: str, queued: u64 = 0, full: u64 = FULL }
+struct Stop { token: u64, far: u64, conn: u64, asked: bool, now: bool, said: str, queued: u64 = 0, full: u64 = FULL, came: u64 = 0 }
 
 pub linear struct Way {
     events: std.sync.Channel<Event>,
@@ -137,6 +138,9 @@ pub fn Way.kin(w: Way, net: libtailcat.Net, yes: bool) -> bool needs { std.sys.C
     if conn != 0 && far == 0 { net.kin(conn, yes) }
     conn != 0
 }
+
+/// How many bytes have come by it since it began. Never waits.
+pub fn Way.came(w: Way) -> u64 { w.stop.with_mutex({ mut s => s.came }) }
 
 pub fn Way.is_iroh(w: Way) -> bool { w.stop.with_mutex({ mut s => s.far != 0 }) }
 
@@ -279,13 +283,13 @@ fn talk(e: Ends, conn: u64) -> i32 needs { std.sys.Net, std.sys.Poll, std.sys.Cl
 fn read_all(e: Ends, conn: u64) -> i32 needs { std.sys.Clock, std.sys.Random, road.second.Second } fails { libtailcat.Bad } {
     while true {
         let head: [u8; 4] = [0; 4]
-        fill(e.net, e.far, conn, mut head)?
+        fill(e.net, e.far, conn, mut head, e.stop)?
         let n = std.bytes.load_u32_be(head, 0).to_u64()
         let from: u64 = if n >> 24 == 1 { 1 } else { 0 }
         if from == 1 { n = n & 0xFFFFFF }
         if n > MAX_FRAME { return libtailcat.FAILURE }
         let b: Vec<u8> = Vec.filled<u8>(from + n, RAW)
-        fill(e.net, e.far, conn, mut b[from..]) catch { why => {
+        fill(e.net, e.far, conn, mut b[from..], e.stop) catch { why => {
             b.zeroize()
             fail why
         } }
@@ -301,13 +305,13 @@ fn read_all(e: Ends, conn: u64) -> i32 needs { std.sys.Clock, std.sys.Random, ro
     libtailcat.OK
 }
 
-fn fill(net: libtailcat.Net, far: u64, conn: u64, mut into: [u8]) needs { std.sys.Clock, std.sys.Random, road.second.Second } fails { libtailcat.Bad } {
+fn fill(net: libtailcat.Net, far: u64, conn: u64, mut into: [u8], stop: std.sync.Shared<std.sync.Mutex<Stop>>) needs { std.sys.Clock, std.sys.Random, road.second.Second } fails { libtailcat.Bad } {
     let at: u64 = 0
     while at < into.len() {
-        if far == 0 { at = at + net.read(conn, 0, mut into[at..])?; continue }
-        let n = road.second.Second.read(far, conn, mut into[at..])
+        let n: i64 = if far == 0 { net.read(conn, 0, mut into[at..])?.to_i64() } else { road.second.Second.read(far, conn, mut into[at..]) }
         if n <= 0 { fail libtailcat.Bad { code: if n == 0 { libtailcat.EOF } else { libtailcat.CLOSED }, text: "" } }
         at = at + n.cast_unsigned()
+        stop.with_mutex({ mut s => s.came += n.cast_unsigned() })
     }
 }
 

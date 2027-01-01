@@ -62,6 +62,8 @@ pub service Link {
     fn by(_sid: str) -> str { "" }
     /// What of this side's the other one has got by that session's connection, bytes since it began; none: nobody can say.
     fn acked(_sid: str) -> Option<u64> { .None }
+    /// And how many it has brought, those of a frame that is not whole yet too.
+    fn came(_sid: str) -> Option<u64> { .None }
     /// The other end of that session is one of ours, and not a released app.
     fn ours(_sid: str) {}
     /// A clock of its own, ms, and when this side has something to do that no word from the others tells it: a round has to come then. `u64.MAX`: never.
@@ -114,6 +116,7 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
     fn by(sid: str) -> str { way.by(sid) }
     fn now() -> u64 { way.now() }
     fn acked(sid: str) -> Option<u64> { way.acked(sid) }
+    fn came(sid: str) -> Option<u64> { way.came(sid) }
     fn ours(sid: str) { way.ours(sid) }
     fn ring_at(at: u64) { way.ring_at(at) }
     fn kin(all: [str]) { way.kin(all) }
@@ -168,6 +171,7 @@ pub layer Either(way: Option<road.Road>, held: app.net_identity.Held, store: ui_
     fn by(sid: str) -> str { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.by(sid) } } else { "" } }
     fn ours(sid: str) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.ours(sid) } } }
     fn acked(sid: str) -> Option<u64> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.acked(sid) } } else { .None } }
+    fn came(sid: str) -> Option<u64> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.came(sid) } } else { .None } }
     fn now() -> u64 { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.now() } } else { 0 } }
     fn ring_at(at: u64) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.ring_at(at) } } else {  } }
     fn kin(all: [str]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.kin(all) } } else {  } }
@@ -207,6 +211,12 @@ fn news(logged: std.sync.Shared<std.sync.Mutex<str>>, t: str) -> Option<str> {
     })
 }
 
+/// A number that a test put there.
+fn counted(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, file: str) -> Option<u64> {
+    let b = std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(file) })
+    if b is .Some(t) { .Some(std.num.parse_u64(std.text.from_utf8_lossy(t)) ?? 0) } else { .None }
+}
+
 /// STAND-IN for the tests: the same in memory, two devices in one program.
 pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move called: str): Link {
     fn name() -> str { called.clone() }
@@ -222,11 +232,9 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
     // A test puts "ways.<name>", eight bytes, there for a device that knows more than one way, "clock" with the ms, "by.<sid>" and "way.<sid>"; and reads "more.<name>".
     fn salt() -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Files, Vec<u8>>(files, |mut f: app.device.Files| -> Vec<u8> { f.get("ways.$called") ?? [] }) }
     fn by(sid: str) -> str { std.text.from_utf8_lossy(std.sync.Shared.with_mutex<app.device.Files, Vec<u8>>(files, |mut f: app.device.Files| -> Vec<u8> { f.get("by.$sid") ?? [] })) }
-    // And "acked.<sid>", for a road that says how much of what went has come: all do.
-    fn acked(sid: str) -> Option<u64> {
-        let b = std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get("acked.$sid") })
-        if b is .Some(t) { .Some(std.num.parse_u64(std.text.from_utf8_lossy(t)) ?? 0) } else { .None }
-    }
+    // And "acked.<sid>" and "came.<sid>", for a road that says how much of what went has come, and how much came: all do.
+    fn acked(sid: str) -> Option<u64> { counted(files, "acked.$sid") }
+    fn came(sid: str) -> Option<u64> { counted(files, "came.$sid") }
     fn now() -> u64 { std.num.parse_u64(std.text.from_utf8_lossy(std.sync.Shared.with_mutex<app.device.Files, Vec<u8>>(files, |mut f: app.device.Files| -> Vec<u8> { f.get("clock") ?? [] }))) ?? 0 }
     fn kin(all: [str]) {
         let t = ""

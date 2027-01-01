@@ -238,6 +238,70 @@ test "a way that comes from a device that was taken out of the vault a moment ag
     } catch { e => why(e) } }
 }
 
+fn has(o: app.setup_screens_tests.One, site: str) -> bool { o.w.s.open.contents.entries.any({ e => e.host == site }) }
+
+@timeout(ms: 120000)
+test "two that opened by a code have more than one way as well: the first is cut, and what is saved then goes by the other" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(3, true)?
+        put(t, "clock", "1000000")
+        for d in ["Mac A", "Phone B", "Phone C"] { put(t, "ways.$d", if d == "Mac A" { "aaaaaaaa" } else if d == "Phone B" { "bbbbbbbb" } else { "cccccccc" }) }
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        tick(mut t, 5)
+        assert lanes(t.a) == 1 && lanes(t.b) == 1
+        // And the third, by the code of the one that is open.
+        assert t.a.w.press("Linked to Phone B (local)") == ""
+        t.a.turn(t.wire)
+        t.c.scan(t.a.w.s.shown_code(), t.wire)
+        t.rounds(6)
+        tick(mut t, 5)
+        assert t.c.kind() == "unlocked" && t.c.w.s.linked_to(1) && lanes(t.c) == 1
+        for x in [("Phone B", 1u64), ("Phone C", 2)] {
+            let first = if x.1 == 1 { t.b.w.s.flow.ch.sid.clone() } else { t.c.w.s.flow.ch.sid.clone() }
+            put(t, "by.$first", "tailcat")
+            put(t, "way.$first", "relay")
+            put(t, "by.conn${x.1}", "iroh")
+            put(t, "way.conn${x.1}", "relay")
+            t.meet("Mac A", x.0)
+            t.pass(9)
+            tick(mut t, 10)
+            assert (if x.1 == 1 { lanes(t.b) } else { lanes(t.c) }) == 2
+            put(t, "over.$first", "")
+            tick(mut t, 2)
+            let site = "after-${x.1}.example"
+            app.auto_tests.change(mut t.a, site, T0 + 20 + x.1)
+            tick(mut t, 10)
+            assert (if x.1 == 1 { has(t.b, site) } else { has(t.c, site) })
+        }
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a long message on a slow way is no sign that the way is dead: as long as it goes on coming nobody begins anew" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for comes in [true, false] {
+            let t = linked(true, false)?
+            put(t, "acked.conn1", "100")
+            put(t, "came.conn1", "100")
+            tick(mut t, 2)
+            // What is said on it stands behind that message: nothing is whole for three seconds, though what this side said has arrived.
+            put(t, "still.conn1", "")
+            let late = false
+            for n in 0..30u64 {
+                put(t, "acked.conn1", "${200 + n}")
+                if comes { put(t, "came.conn1", "${16_000 * (n + 1)}") }
+                // Something is waited for, as with a code that is asked for.
+                if n == 0 { app.auto_tests.change(mut t.a, "behind.example", T0 + 20) }
+                if n == 1 { put(t, "acked.conn1", "500") }
+                tick(mut t, 1)
+                for m in t.a.w.s.flow.ch.many { if m.link.is_late(1) { late = true } }
+            }
+            assert late == !comes
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
 @timeout(ms: 120000)
 test "the network is told which sessions are with the vault's own devices: once that is proved, as long as the list has them, and the same in every session" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
