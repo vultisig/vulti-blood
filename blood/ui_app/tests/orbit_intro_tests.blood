@@ -153,6 +153,21 @@ test "the new picture is saved twice before the app goes on, each time anew for 
     assert w.s.pictures_kept == 0 && w.s.picture.is_none()
 }
 
+test "a copy of the key that could not be read back is none on Apple's systems: Files names the folder after Keep Both, and one file is there" {
+    for os in [app.os.Os.Ios, .Mac, .Windows, .Android] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.screen = .EmergencyPicture
+        s.step = .Picture
+        s.picture = .Some(app.keys.Pixels {})
+        s.copy_saved("/files/Picture.png")
+        s.copy_saved("/files", false)
+        assert (s.pictures_kept == 1) == os.apple() && (s.picture_error == app.UNCHECKED) == os.apple()
+        s.copy_saved("/files/2/Picture.png")
+        assert s.pictures_kept >= 2 && s.picture_error.is_empty()
+    }
+}
+
 test "orbit onboarding matches actual exported bytes and ignores unrelated files" {
     provide { std.sys.Host, std.os.Libc } {
         let dir = std.r#test.TempDir.with_prefix("recovery-readback")?

@@ -49,7 +49,8 @@ struct Front {
     back: Option<u64> = .None
 }
 
-fn App.drop_found(mut s: App) { s.drops += 1 }
+fn App.end_found(mut s: App) { s.drops += 1 }
+fn App.shows_found(_s: App) -> bool { false }
 fn App.stop(mut s: App) { s.stops += 1 }
 fn App.rest(mut s: App) { s.screen = .Locked }
 

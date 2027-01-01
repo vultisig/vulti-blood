@@ -10,14 +10,15 @@ and the bad network, same commit, x64: [run 53091131137](https://github.com/vult
 
 `checks/windows/cases_app.sh`: the tests that `blood test` runs on Linux, made a program, since the test runner has no Windows. **1,056 ran: 1,049 went well on x64 and the same 1,049 on ARM.** The other 7 are for
 another system, each with its reason in `cases_known.txt`, and the check is red should one of them go well. 65 more ask for what the test runner alone may have and are left out, by name in `cases_left.txt`.
-What they play for the system (a folder, a clock, the keys) is played here too. Row by row, with what the app's own window did besides: `rows.tsv`, 165 of the ledger's 204 Windows rows have tests that all went well on
-both; of the other 39 the table says what there is, and for some that is nothing.
+What they play for the system (a folder, a clock, the keys) is played here too. Row by row, with what the app's own window did besides: `rows.tsv`, 167 of the ledger's 204 Windows rows have tests that all went well on
+both; of the other 37 the table says what there is. Four have nothing: joining a Wi-Fi, the camera, an agent that settles saves, and `vulti-agent`.
 
 ## By hand, in the installed app's own window
 
-`checks/windows/by_hand.ps1`, from the EXE and from the MSI: **82 of 82 each on x64, 73 of 73 each on ARM**, and the release build, which takes no test's words, 13 of 13 each. New in it: a second copy of the app ends and the first
+`checks/windows/by_hand.ps1`, from the EXE and from the MSI: **96 of 96 each on x64, 87 of 87 each on ARM** ([run 53113245554](https://github.com/vultisig/vulti-blood/actions/runs/53113245554)), and the release build, which takes no test's words, 13 of 13 each. New in it: a second copy of the app ends and the first
 comes to the front; a copied password carries the marks that keep it out of Windows' history and its cloud, and is gone after a minute; Ctrl+N, Ctrl+comma, Ctrl+F and Ctrl+L (x64 alone: the ARM machine passes no keys
-from a program). The menu bar was not looked at.
+from a program). Also: a made password, one word more, without numbers and special characters, and what it then says of the time to guess; a label; the list by label and by name, one kind alone and all;
+Passwords or Files. Not pressed: "Your own" label, and the kinds besides Wi-Fi, 2FA and passwords. The menu bar was not looked at.
 
 ## Killed in the middle of a save
 
@@ -47,7 +48,16 @@ nothing else; the check stands between them and the relay. On each network one s
 In the end both hold all 29 logins, each with what was last saved. The silent one comes back by itself, but takes two minutes to notice. That part of the app is the same on every system.
 
 Found while the check was made, and true of any system: a password changed on a slow network and locked four seconds later was not on the other device yet; it came with the next unlock.
-Not tried: two PCs, a network that changes under the app, a real sleep, ARM.
+
+**Again with 4463** ([run 53138582786](https://github.com/vultisig/vulti-blood/actions/runs/53138582786), x64): 12 good, 0 bad. The silent one takes **24 s** in all now, not 131; the rest 10 to 15 s, 64 kbit/s 36 s.
+
+**The network card off for some seconds and on again, both apps open** (4463, [run 53158543921](https://github.com/vultisig/vulti-blood/actions/runs/53158543921), x64, step `gone`): both rest, under 2 % of a processor each, and what
+each saves afterwards is at the other in 0.6 s; with tailcat alone and with iroh beside it. 14 good, 0 bad. The relay is on the same PC, so its way never broke: what is shown is that the app bears the card's going.
+
+**Every UDP socket of both shut from outside** (the same run): both rest and the saves arrive in 0.5 s, by the relay. The app keeps the dead sockets: Windows calls nobody for them. Nothing is known in Windows that does this to
+an app by itself. Under Wine, where the system calls a shut socket ready for ever, 4458 worked on and on (55 to 82 % of a processor) and 4463 rests and has new sockets.
+
+Not tried: two PCs, another network under the app, a real sleep, ARM.
 
 ## The session ends, or the window is closed, right after Save
 
@@ -89,7 +99,7 @@ named `lld-18`, without which the compiler comes out with other bytes than the p
 agree by eye. What differs:
 
 - **Lines between the rows of the list were missing** at 100 %: of three, two. Mended in the shared list (`row-lines`), and pictured again: all there, on both processors. The pictures are of that build.
-- **Sort and the button beside it have the same sign.** The released desktop app has two. Told to the Linux session, whose list of signs Windows uses. Open.
+- **Sort and the button beside it had the same sign.** The released desktop app has two. Mended (70ea4a3b5) and seen with 4463 on both processors ([run 53149232471](https://github.com/vultisig/vulti-blood/actions/runs/53149232471), step `looks`).
 - The signs are the released desktop app's, not the Mac's; the letters are Segoe UI's. As the released app.
 - "Also used on 1 other logins": the program of the check has no table of words beside it. An installed app has; not looked at there.
 

@@ -16,9 +16,8 @@ export VB_ENCLAVE=1 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 # project has no watch app. VB_WATCH_ARCHS, VB_WATCH_FLOOR: what that library has; arm64_32 as well needs "arm64 arm64_32" and 10.0.
 VB_WATCH=NO; [ -z "${VULTI_WATCH:-}" ] || VB_WATCH=YES
 : "${VB_WATCH_ARCHS:=arm64}" "${VB_WATCH_FLOOR:=26.0}"; export VB_WATCH VB_WATCH_ARCHS VB_WATCH_FLOOR
-# The watch app's id and team follow the iPhone app's, as project.yml has them.
-of_app() { sed -n "s/^        $1: *//p" "$here/project.yml" | head -1; }
-: "${VB_APP_ID:=$(of_app PRODUCT_BUNDLE_IDENTIFIER)}" "${VB_TEAM:=$(of_app DEVELOPMENT_TEAM)}"; export VB_APP_ID VB_TEAM
+# The watch app's id and team follow the iPhone app's, as release/names.py has them.
+: "${VB_APP_ID:=$(vb_name PHONE_ID)}" "${VB_TEAM:=$(vb_name TEAM)}"; export VB_APP_ID VB_TEAM
 if [ "$VB_WATCH" = YES ]; then
     VULTI_WATCH=$(cd "$VULTI_WATCH" && pwd)
     for f in apple/Watch/VultiWatchApp.swift bindings/blood/vulti_ffi.swift bindings/blood/words/en.json bindings/blood/words/THIRD-PARTY-NOTICES.md bindings/blood/VultiBloodWatch.xcframework/Info.plist; do
@@ -47,8 +46,9 @@ fi
 ln -s "$root" "$out/source"
 mkdir -p "$out/xcode/words"
 cp "$here"/*.plist "$here"/*.entitlements "$here"/*.yml "$out/xcode/"
+python3 "$here/names.py" "$out/xcode"
 [ "${VB_LOOKS:-}" != 1 ] || python3 "$here/looks.py" "$out/xcode/Info.plist" "$VB_APP_ID"
-if [ "$VB_WATCH" = YES ]; then ln -s "$VULTI_WATCH" "$out/watch"; python3 "$here/watch-plist.py" "$VULTI_WATCH/apple/Watch/Info.plist" "$VB_APP_ID" "$out/xcode/VultiWatch.plist"; fi
+if [ "$VB_WATCH" = YES ]; then ln -s "$VULTI_WATCH" "$out/watch"; python3 "$here/watch-plist.py" "$VULTI_WATCH/apple/Watch/Info.plist" "$VB_APP_ID" "$out/xcode/VultiWatch.plist" "$(vb_name NAME)"; fi
 python3 "$root/checks/notices/parts.py" put ios "$out/xcode/notices"
 python3 "$root/blood/i18n/pack.py" "$words" "$out/xcode/words.pack"
 cp "$words/en.json" "$out/xcode/words/"

@@ -6,7 +6,7 @@ the owner's identities, uploaded to a store or published beyond workflow artifac
 
 ## 26.46 (4463), main 6714d332f4c3498a94b899d9a16e721f0994e317
 
-**4463 is for testing; the candidate is 26.64.**
+**4463 is for testing. 26.64 was built and is not given out (its Windows packages carry a wrong number); the next one is 26.65.**
 
 **How a build is called:** from 26.64 on by one number, YY.BUILD, which rises with every build (decision 103): 26.64, 26.65 and so on, in the app, in the files' names and here.
 Every build before it said 26.46, and is told apart by the number behind it: 4448, 4463. 26.64 is the one after 4463.

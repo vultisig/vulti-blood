@@ -31,6 +31,8 @@ pub struct Eye {
     camera: Option<ui_shell.camera.Running> = .None
     /// The picture is being taken.
     taking: bool = false
+    /// The phone has the app out of sight: its camera is off, and comes again with the page (`eye_rest`).
+    resting: bool = false
     no: NoEye = .None
     /// A passkey sign-in code was in view.
     passkey: bool = false
@@ -51,6 +53,10 @@ fn eye_open(mut s: App, to: For) {
     eye_close(mut s)
     if to == .Nothing { return }
     s.items.eye.to = to
+    eye_ask(mut s)
+}
+fn eye_ask(mut s: App) {
+    let to = s.items.eye.to
     // Not of the vault's span: one that comes after a Lock is ended here, by its turn.
     let job = if to.still() && s.words.os == .Android { ui_shell.jobs.Job.Photos { most: 1, camera: true } } else { ui_shell.jobs.Job.Camera }
     s.ask(.App, move job, .Items { wanted: .Camera { turn: s.items.eye.turn } })
@@ -62,11 +68,29 @@ fn eye_close(mut s: App) {
     s.items.eye.to = .Nothing
     s.items.eye.turn += 1
     s.items.eye.taking = false
+    s.items.eye.resting = false
     s.items.eye.no = .None
     s.items.eye.passkey = false
     std.text.zeroize(mut s.items.eye.last)
     s.items.eye.last = ""
     if std.mem.replace(mut s.items.eye.camera, .None) is .Some(c) { s.items.eye.ending.push(c); s.todo.push(.Items { work: .Eye }) }
+}
+
+/// A phone takes the camera from an app that it hides, under a picker too. The page stays, without its camera and with nothing of what was seen last;
+/// back in sight (`eye_wake`) it has it again. One that is not here yet is left alone: Android's question for it may be what lies over the page.
+pub fn eye_rest(mut s: App) {
+    let .Some(c) = std.mem.replace(mut s.items.eye.camera, .None) else { return }
+    s.items.eye.ending.push(c)
+    s.items.eye.turn += 1
+    s.items.eye.resting = true
+    s.items.eye.taking = false
+    std.text.zeroize(mut s.items.eye.last)
+    s.items.eye.last = ""
+    s.todo.push(.Items { work: .Eye })
+}
+pub fn eye_wake(mut s: App) {
+    if !std.mem.replace(mut s.items.eye.resting, false) || s.items.eye.to == .Nothing { return }
+    eye_ask(mut s)
 }
 
 /// The camera runs as long as the Scan page, or the one of a key's check, is up in its window: it opens and closes with it, however that came on or went.
@@ -240,14 +264,19 @@ fn passkey_words(s: App) -> str {
     if s.words.os == .Linux || s.words.os == .Windows { "${s.t("That's a passkey sign-in code")}. $how" } else { how }
 }
 
-/// The sheet over a form, which is seen under it.
-fn draw_scan(s: App, mut v: ui.View<Msg>, what: Scan, c: app.look.Ink) {
-    let (title, under, choose, done) = match what {
+/// Its title, what stands under it, the words of the button that chooses or takes a picture, and those of the one that closes it.
+fn scan_words(s: App, what: Scan) -> (str, str, str, str) {
+    match what {
         .Card | .Id => (s.item_form_title(), "", s.t("Take Photo"), "Cancel")
         .Transfer => (s.t("Hold a Google Authenticator export code up to the camera"), s.transfer_so_far(), s.t("Choose a picture"), "Done")
         .Wifi => (s.t("Hold the Wi-Fi code up to the camera"), s.t("Or choose a picture of it, such as a screenshot."), s.t("Choose image"), "Cancel")
         _ => (s.t("Hold the site's QR code up to the camera"), s.t("Or choose a picture of it, such as a screenshot."), s.t("Choose image"), "Cancel")
     }
+}
+
+/// The sheet over a form, which is seen under it.
+fn draw_scan(s: App, mut v: ui.View<Msg>, what: Scan, c: app.look.Ink) {
+    let (title, under, choose, done) = scan_words(s, what)
     let note = s.items.scan_note.clone()
     let bad = !note.is_empty() && note != under
     // 420 by 315, and smaller by the same measure in a smaller window: 32 round the panel, 64 in it.

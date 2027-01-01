@@ -62,6 +62,19 @@ static void VBPrepareEmptyHome(NSString *home, NSString *group) {
     [fm createDirectoryAtPath:[home stringByAppendingPathComponent:@"homes/0/slots"]
        withIntermediateDirectories:NO attributes:@{NSFilePosixPermissions:@0700} error:nil];
 }
+#if !TARGET_OS_OSX
+// Any other app than the installed Blood one (release/names.py: the rehearsal of the update from the released app, or a build in that app's place): the group
+// that its Info.plist names. Nothing is copied: what is there is the released app's, or nothing, and app.places says which.
+static NSString *VBNamedGroup(NSString *home) {
+    id group = NSBundle.mainBundle.infoDictionary[@"VultiAppGroup"];
+    if (![group isKindOfClass:NSString.class] || ![group length]) return nil;
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSString *dest = [fm containerURLForSecurityApplicationGroupIdentifier:group].path;
+    if (!dest.length || ![fm createDirectoryAtPath:dest withIntermediateDirectories:YES attributes:nil error:nil]) return nil;
+    VBPrepareEmptyHome(home, dest);
+    return dest;
+}
+#endif
 static NSString *VBUpgradeGroup(NSString *home) {
 #if TARGET_OS_OSX
     NSString *identifier = @"org.vulti.blood.lab", *service = identifier;
@@ -70,7 +83,11 @@ static NSString *VBUpgradeGroup(NSString *home) {
     NSString *identifier = @"org.vulti.blood", *service = @"org.vulti.blood";
     NSString *main = [home stringByAppendingPathComponent:@"main"];
 #endif
+#if TARGET_OS_OSX
     if (![NSBundle.mainBundle.bundleIdentifier isEqual:identifier]) return nil;
+#else
+    if (![NSBundle.mainBundle.bundleIdentifier isEqual:identifier]) return VBNamedGroup(home);
+#endif
     NSString *shared = [identifier stringByAppendingString:@".shared"];
     NSString *keyGroup = [@"243DQ8379V." stringByAppendingString:shared];
     NSString *group = TARGET_OS_OSX ? keyGroup : [@"group." stringByAppendingString:shared];

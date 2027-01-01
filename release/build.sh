@@ -1,6 +1,6 @@
 #!/bin/sh
 # release/build.sh PLATFORM OUT      ONE release build of a platform, from a clean checkout, and the check that nothing of a test is in it.
-#   PLATFORM   linux-amd64 | linux-arm64 | windows-x64 | windows-arm64 | android | extensions | wasm | wear          (the others as they are added: release/README.md)
+#   PLATFORM   linux-amd64 | linux-arm64 | windows-x64 | windows-arm64 | mac | android | extensions | wasm | wear          (the others as they are added: release/README.md)
 #   OUT        a new folder outside the checkout: the packages, SHA256SUMS, and work/ (which is not for keeping)
 # The names come from the environment and have no default (release/README.md). Nothing is signed for distribution, notarized or uploaded here:
 # those are the owner's steps, reports/production/release-steps.md.
@@ -9,7 +9,9 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; VB_KIND=release; export VB_KIND
 . "$here/lib.sh"
 platform=${1:?the platform}; out=${2:?the folder to make}
-case $(realpath -m "$out")/ in "$(realpath "$vb_root")"/*) vb_die "OUT is inside the checkout" ;; esac
+# (A Mac's realpath has no -m.)
+real() { python3 -I -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$1"; }
+case $(real "$out")/ in "$(real "$vb_root")"/*) vb_die "OUT is inside the checkout" ;; esac
 [ ! -e "$out" ] || [ -z "$(ls -A "$out")" ] || vb_die "$out is not empty"
 vb_clean; named=
 # The notices name what is in the tree and what the apps are made from; every package carries them (release/check.py looks).
@@ -18,6 +20,7 @@ vb_llvm; vb_toolkit
 case $platform in
     linux-amd64|linux-arm64) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/linux.sh" "${platform#linux-}" "$out"; kind=linux ;;
     windows-x64|windows-arm64) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/windows.sh" "${platform#windows-}" "$out"; kind=windows ;;
+    mac) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/mac.sh" "$out"; kind=mac ;;
     android) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/android.sh" "$out"; kind=android
         . "$here/tools.sh"; vb_android ;;   # the check reads the manifests back with the pinned aapt2 and bundletool
     extensions)
@@ -34,9 +37,11 @@ esac
 out=$(cd "$out" && pwd)
 if [ -n "$named" ]; then for f in "$out"/*; do [ -f "$f" ] && mv "$f" "$(dirname "$f")/REHEARSAL-$(basename "$f")"; done; fi
 vb_built_with "$out/work/c-compilers" > "$out/BUILT-WITH"
-(cd "$out" && find . -maxdepth 1 -type f ! -name SHA256SUMS | LC_ALL=C sort | xargs sha256sum > SHA256SUMS)
+# An .app is a folder, with blanks in its name: each of its files.
+(cd "$out" && { find . -maxdepth 1 -type f ! -name SHA256SUMS; find . -path './*.app/*' -type f ! -path './work/*'; } | LC_ALL=C sort | while IFS= read -r f; do sha256sum "$f"; done > SHA256SUMS)
 echo "release: $platform at $(git -C "$vb_root" rev-parse HEAD), $VB_VERSION"; cat "$out/SHA256SUMS"
 # The gate: nothing of a test in what was built.
-found=0; python3 "$here/check.py" "$kind" $(find "$out" -maxdepth 1 -type f ! -name SHA256SUMS ! -name BUILT-WITH) "$out/BUILT-WITH" || found=$?
+set --; for f in "$out"/*; do case $f in */SHA256SUMS|*/BUILT-WITH|*/work) ;; *.app|*/sign) set -- "$@" "$f" ;; *) [ ! -f "$f" ] || set -- "$@" "$f" ;; esac; done
+found=0; python3 "$here/check.py" "$kind" "$@" "$out/BUILT-WITH" || found=$?
 [ "${notfor:-0}" = 0 ] || found=1
 [ "$found" = 0 ] || { echo "release: NOT A RELEASE: the check found what a release may not hold" >&2; exit 1; }

@@ -426,7 +426,7 @@ test "the run for the third device waits for a save that has the vault on loan: 
             let s = app.screens_tests.full(0)?
             let slot = s.open.stored.slot
             s.sharing.adding.step = .ThirdReady
-            for what in ["save", "close"] {
+            for what in ["save", "write", "agent", "close"] {
                 s.running = [app.Running { id: 1, span: .Vault, what: what.clone() }]
                 assert s.saving()
                 s.poll_adding()

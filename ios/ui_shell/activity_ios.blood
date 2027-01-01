@@ -17,6 +17,7 @@ struct Activity {
     controller: Option<ui_shell.cf.Ref> = .None
     secret: Option<ui_shell.cf.Ref> = .None
     result: Option<Shared> = .None
+    shown: Shown = Shown {}
 }
 
 // A typed provider holds the mutable data until UIKit signals completion.
@@ -83,8 +84,8 @@ fn activity_start(mut state: Activity, item: Item, at: Spot, h: u64) -> bool nee
     }
     ActivityKit.listen(a, b)
     objc.once_block_release(move b)
-    PhotoKit.present(parent, a, true, .None)
-    PhotoKit.parent(a).is_some()
+    PhotoKit.show(parent, a)
+    true
 }
 
 fn activity_finish(h: u64, sent: bool, failed: bool) {
@@ -109,15 +110,19 @@ pub fn activity_open(move what: Item, at: Spot) -> u64 needs { std.Unsafe, std.o
     h
 }
 
-pub fn activity_next(h: u64) -> Option<Shared> {
-    std.hot.with_box<Activity, Option<Shared>>(h, { s => s.result })
+pub fn activity_next(h: u64, now: u64) -> Option<Shared> needs { std.Unsafe, std.os.Libc } {
+    std.hot.with_box_mut<Activity, Option<Shared>>(h, |mut s: Activity| -> Option<Shared> {
+        if s.result.is_some() { return s.result }
+        let .Some(a) = s.controller else { return .None }
+        provide { PhotoKit } { match s.shown.look(PhotoKit.parent(a).is_some(), PhotoKit.came(a), now, SHARE_MS) { .Coming | .There => .None, .Never => .Some(.Failed), .Gone => .Some(.Dismissed) } }
+    })
 }
 
 pub fn activity_end(h: u64) needs { std.Unsafe, std.os.Libc } {
     let .Some(s) = move std.hot.try_box_into_inner<Activity>(h) else { return }
     provide { PhotoKit, ui_shell.cf.Sys } {
         if s.controller is .Some(a) {
-            if s.result.is_none() && PhotoKit.parent(a).is_some() { PhotoKit.dismiss(a, false, .None) }
+            if s.result.is_none() { PhotoKit.put_away(a) }
             ui_shell.cf.claim(a).drop()
         }
         if s.secret is .Some(d) {
