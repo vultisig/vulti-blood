@@ -1223,3 +1223,7 @@ The owner, as the watch agent reports it: "make it automatic or send a notificat
 - The phone asks, the watch buzzes and shows a notice, the tap opens the app, and it answers as when it is opened by hand (`reports/handoff/wear/QUEUE.md`, 11 to 13). Nothing is answered without the tap.
 - Its words, the owner's: "{your phone} is asking for {thing}. Tap to approve". So the watch asks its own phone first, over their own channel, and shows the notice only for a true ask; the tap approves
   that one ask (queue, 14).
+
+## 106. The version is 27.1, and begins again at 1 each year (2027-01-01)
+
+The owner, as the Mac agent reports it: "it should be 27.1"; and here: "It's 2027". YY is the year. Each build after it: 27.2, 27.3. The number the systems count by goes on rising: 1000 * YY - 21600 + the second part, so 26.67 was 4467 and 27.1 is 5401; nobody is shown it.

@@ -29,7 +29,7 @@ vb_read "$vb_root/release/version" VB_
 vb_read "$vb_root/release/pins" VB_PIN_
 case $VB_VERSION in [1-9][0-9].[1-9]|[1-9][0-9].[1-9][0-9]|[1-9][0-9].[1-9][0-9][0-9]) ;; *) vb_die "release/version: VERSION is $VB_VERSION, not YY.BUILD" ;; esac
 case $VB_BUILD in ''|0*|*[!0-9]*) vb_die "release/version: BUILD is $VB_BUILD, not a whole number from 1" ;; esac
-[ "$VB_BUILD" = $((4400 + ${VB_VERSION#*.})) ] || vb_die "release/version: BUILD is $VB_BUILD, not 4400 + the second part of VERSION $VB_VERSION"
+[ "$VB_BUILD" = $((1000 * ${VB_VERSION%%.*} - 21600 + ${VB_VERSION#*.})) ] || vb_die "release/version: BUILD is $VB_BUILD, not 1000 * YY - 21600 + the second part of VERSION $VB_VERSION"
 VB_KIND=${VB_KIND:-test}
 case $VB_KIND in test|release) ;; *) vb_die "VB_KIND is $VB_KIND: test or release" ;; esac
 export VB_KIND VB_VERSION VB_BUILD
