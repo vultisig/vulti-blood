@@ -186,6 +186,7 @@ layer Held(common: u64): Kept needs { std.sys.Clock, std.sys.Net, std.sys.Fs, Tr
         let_go_of(move all)
         r
     }
+    fn joined() { tell_all(Net { n: common }, .Doubt) }
     fn anyone() -> bool {
         let .Some(all) = shared_of(common, false) else { return false }
         let r = all.with_mutex({ mut c => c.options.anyone })
@@ -510,19 +511,21 @@ pub fn Net.seek(_n: Net, conn: u64) needs { std.sys.Clock, std.sys.Random } {
 
 /// The system says that the network may have changed: every server and client of this Net looks at once, or within a second when it has just
 /// looked, and from then on only once a minute without a word. Cheap, and right to call for nothing. Without it they look every 5 seconds.
-pub fn Net.network_changed(n: Net) needs { std.sys.Clock } { tell_all(n, false) }
+pub fn Net.network_changed(n: Net) needs { std.sys.Clock } { tell_all(n, .Look) }
 
 /// The program slept and runs again: every server and client has new sockets and joins its relay anew. Go's does so when its clock has jumped.
-pub fn Net.woke(n: Net) needs { std.sys.Clock } { tell_all(n, true) }
+pub fn Net.woke(n: Net) needs { std.sys.Clock } { tell_all(n, .Slept) }
 
-fn tell_all(n: Net, slept: bool) needs { std.sys.Clock } {
+@derive(Copy, Eq) enum Word { Look, Slept, Doubt }
+
+fn tell_all(n: Net, what: Word) needs { std.sys.Clock } {
     let .Some(all) = shared_of(n.n, false) else { return }
     let peers = all.with_mutex({ mut c => std.mem.replace(mut c.peers, []) })
     let there: Vec<u64> = []
     for h in peers {
         let c = begin(h, 0, [.Server, .Client]) catch { _ => continue }
         c.p.with_mutex({ mut s =>
-            if slept { s.slept = true } else { s.look = true }
+            match what { .Look => { s.look = true }, .Slept => { s.slept = true }, .Doubt => { s.doubt = true } }
             nudge(s)
         })
         c.done()

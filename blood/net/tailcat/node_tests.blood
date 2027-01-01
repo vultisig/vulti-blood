@@ -69,6 +69,8 @@ fn relay(mut h: Hub, i: u64) fails { std.Malformed, std.NotFound } {
             let shared = nacl.shared(RELAY_KEY, key) ?? [0u8; 32]
             let nonce: [u8; 24] = [9; 24]
             frame(mut h.wires[i].down, 3, nonce, nacl.seal(shared, nonce, "{\"version\":2}"))
+        } else if kind == 0x12 {
+            frame(mut h.wires[i].down, 0x13, body, [])
         } else if kind == 4 {
             h.carried = h.carried + 1
             if disco.sender(body[32..]) is .Some(_) { h.about_ways += 1 }
@@ -817,5 +819,33 @@ test "with the relay's key known, the hello goes out with the first words, and t
         s.poll(h.now, wall(h.now), mut tx)
         // The second failure in a row, not the first again: it was never let in.
         assert s.state() is .RelaySilent && s.rejoin_at() is .Some(u) && u - h.now >= 20
+    }
+}
+
+test "another has just come to the relay: one that answers is kept, one that does not is joined anew, though something still comes by it" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 3_000, mut echo)?
+        assert s.let_in()
+        h.now += 30_000
+        // It answers.
+        s.doubt(h.now, mut h.wires[0].up)
+        run(mut h, mut s, mut c, 3_000, mut echo)?
+        assert s.state() is .Up && s.let_in()
+        // What it is asked does not get there any more, and what it says still comes.
+        h.now += 30_000
+        s.doubt(h.now, mut h.wires[0].up)
+        h.wires[0].up.clear()
+        h.now += 1_400
+        deliver(mut h, c.public_key(), s.public_key(), [0])
+        let d = std.mem.replace(mut h.wires[0].down, std.bytes.Bytes.new())
+        s.receive(d, h.now, wall(h.now), mut h.wires[0].up)
+        assert d.len() > 0 && s.state() is .Up && (s.next() ?? 0) <= h.now + 100
+        s.poll(h.now + 100, wall(h.now + 100), mut h.wires[0].up)
+        assert s.state() is .RelaySilent && s.rejoin_at() is .Some(_)
     }
 }

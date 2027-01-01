@@ -240,6 +240,18 @@ test "a way that comes from a device that was taken out of the vault a moment ag
 
 fn has(o: app.setup_screens_tests.One, site: str) -> bool { o.w.s.open.contents.entries.any({ e => e.host == site }) }
 
+test "nobody is heard any more: the side that did not dial is woken to seek as well, and not before" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked(true, false)?
+        put(t, "over.conn1", "")
+        tick(mut t, 1)
+        let (host, at) = (if t.a.w.s.flow.ch.many[0].dials { "b" } else { "a" }, std.num.parse_u64(read(t, "clock")) ?? 0)
+        let due = provide { app.link.Wire(t.wire, "x") } { app.lanes.due(if host == "a" { t.a.w.s.flow.ch } else { t.b.w.s.flow.ch }) }
+        assert due > at && due <= at + 3000
+        t.end()
+    } catch { e => why(e) } }
+}
+
 @timeout(ms: 120000)
 test "two that opened by a code have more than one way as well: the first is cut, and what is saved then goes by the other" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
