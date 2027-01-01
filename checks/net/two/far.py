@@ -45,7 +45,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "relays":   # relays FOLDER IP TOOLS: ir
 place, ui, tools, new, part, way = sys.argv[1], *(pathlib.Path(x).absolute() for x in sys.argv[2:5]), *sys.argv[5:7]
 N = int(sys.argv[7]) if len(sys.argv) > 7 else 10; LOGINS = int(os.environ.get("LOGINS", 1000)); FIRST = int(os.environ.get("FIRST", 0)); PUBLIC = os.environ.get("PUBLIC") == "1"; kids = []
 assert place in ("here", "rig1") and os.geteuid() == 0
-assert not PUBLIC or (part in ("vault", "save", "code") and N <= 10 and LOGINS <= 10), "over the public relays: a few saves and codes, and no more"
+assert not PUBLIC or (LOGINS <= 10 and (part in ("vault", "save", "code") and N <= 10 or part == "file" and N <= 3 and os.environ.get("KB") == "1000")), "over the public relays: a few saves and codes, and no more"
 held = []
 if place != "here":
     import fcntl
@@ -237,7 +237,7 @@ def make():
          "wait\tunlocked\t9", f"count\t{LOGINS + 1}\t180", "rest\t8", "lock", "wait\tlocked\t9", "rest\t1", "end"]
     for m in (a, b): m.sh(f"rm -rf {m.dir}/run {m.dir}/vault {m.dir}/make {m.dir}/x; mkdir -p {m.dir}/make {m.dir}/x")
     a.write(f"{a.dir}/x/code.json", json.dumps({"type": "add-code", "host": "www.amber.example", "username": "ada@mail.example", "text": "otpauth://totp/amber.example:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=amber.example"}))
-    trace(True); pa, pb = walk(a, f"{a.dir}/make", "make-a", "\n".join(A) + "\n", os.environ.get("MAKE", "ti"), f"{a.dir}/x"), walk(b, f"{b.dir}/make", "make-b", "\n".join(B) + "\n", os.environ.get("MAKE", "ti"), f"{b.dir}/x")
+    trace(True); pa, pb = walk(a, f"{a.dir}/make", "make-a", "\n".join(A) + "\n", os.environ.get("MAKE", "t" if PUBLIC else "ti"), f"{a.dir}/x"), walk(b, f"{b.dir}/make", "make-b", "\n".join(B) + "\n", os.environ.get("MAKE", "t" if PUBLIC else "ti"), f"{b.dir}/x")
     # The code on a's screen goes to b as a person's camera would take it.
     def carry(name):
         for _ in range(1200):
