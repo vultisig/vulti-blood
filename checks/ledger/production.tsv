@@ -33,14 +33,13 @@ watch	V	run	-	-	Linux/emulation on 0.0.27: cases, engine 1,098 checks, 36/36 bro
 android	F	red	reports/production/TEST-NOW.md	a crash still leaves no report. No watch link.	Released Android app co-signs with a watch; the Blood phone app has no watch link. No landing adds it. Android session.
 android	U	device	-	-	Android phone: released 26.9 beside ours: pair both ways, restore our backup and kit in 26.9, use both installed (android-app.md "Not done"). Emulator only showed 26.9 backup into ours.
 android	I	red	reports/production/as-update.md	until the classes carry the released names	Update would switch AutoFill off; core/released.blood (released store) called by no build; x86-64 missing. Manifest still names .Fill/.Passkeys. Android session.
-android	S	red	reports/production/TEST-NOW.md	a copied password can stay on the clipboard longer than its minute	Clipboard mended on vulti-wip/android-clip (tried on Android 12, 14, 16), decided: secure reads it, then one toolkit push (waits for the owner's yes in the render session). Red until a landing has the pin.
+android	S	red	reports/production/TEST-NOW.md	a copied password can stay on the clipboard longer than its minute	Clipboard mended and read by secure, red until the toolkit pin lands; picture wipe (callers.patch) waits for the same pin.
 android	T	green	reports/production/TEST-NOW.md	The check finds nothing in the first; on the try one	release/build.sh android, main 2375bfc6 (4443): the check finds nothing in the release APK
 android	C	run	-	-	No core differential for the android-arm64 library on the pin (linux aarch64 and Wear calls only). Run mac/blood-ffi/build.sh --target android-arm64, cases under Android libc (as checks/wear/arm.sh).
 android	P	device	-	-	arm64 phone: cold start, unlock, 1,000 logins, frames, beside released (android-app.md step 9). No Android speed table exists; emulator shows none.
 android	M	nobody	-	-	Shown: 61 scripts on the emulator, two-device walk. No full disk, killed mid-save or bad-network check of the Android shell. Android session.
 android	H	device	-	-	arm64 phone: android-app.md steps 1-10 with a test vault; the 4439 arm64 files have been started by nobody.
 android	D	run	-	-	Follow release/README on a fresh machine for android; README-fails and three-compilers reds (30 Dec) mended (87117aba one-compiler) but no clean-machine run since.
-android	E	run	-	-	One command and check green (4439); same-bytes only shown on 0.0.25. Run release/build.sh android twice from two clones on the pin. owner: signing.
 android	V	run	-	-	App, 61 scripts on the pin (4439) and suite 849/850 on 0.0.27; core differential for the Android library and engine checks not rerun on 565f42c7.
 wear	F	device	-	-	Released 26.9 Kotlin untouched, engine cosign 132/132; wrist, distance, haptics need a real watch with a released 26.9 phone (TEST-NOW steps 1-7).
 wear	U	device	-	-	Real watch + phone with released 26.9: add beside released watch app, unlock, decoy, code, remove. Shown: moves 24/24 over pipes, two emulators over virtual Bluetooth.
@@ -148,3 +147,4 @@ watch	T	run	reports/production/watch-apple.md	| T | `release/check.py watch PATH
 watch	M	run	reports/production/watch-apple.md	| M | `STEP=rough checks/watch/swift.sh`	600 kills and link faults on each core, 0 wrong on Linux; entry W steps 3-4 not run.
 linux	M	run	ef3f8e15310a481d5155888a8965b475dc6f89c1:reports/production/linux.md	**Killed in the middle of a save:** `checks/linux/killed.py`, new.	killed at each of 109 steps of a save: vault opened each time (4443); walks, fuzz, 2-3 devices shown; slow.sh not run on 4443
 linux	R	device	ef3f8e15310a481d5155888a8965b475dc6f89c1:reports/production/linux.md	40 of 40, and 11 broken copies of it seen	a11y.py 40/40 on the pin (toolkit adapter, not a package); notices in packages; Orca not heard: a desktop with Orca
+android	E	green	reports/production/android-app.md	| The release build is the same bytes from two clones |	4443: APK and bundle byte for byte from two clones, empty caches; one machine. owner: signing.
