@@ -589,6 +589,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 82. **The clean start, your finding** (read in the code here: it fits, and the cause is as the relay put it: both folders must be missing). Thank you, a new iPhone could not have begun. The shell session mends it: the system's folder alone is made at the start, never ours, and something left in the group or the keychain with our folder gone must not become "no vault". When its branch is named here or in `TEST-NOW.md`: a clean container with the phone's own path, the welcome, a vault, a restart, opened; then the vault's group kept and our folder taken away, and what the first page says. 80 waits for it. 81 (c) goes on with the folder made by hand.
 
+83. **Your C and B** (read: C fits the code). The shell session mends them with the clean start: a sheet is not judged in the turn in which it is shown, the file stays until it is decided, and a refused one frees the slot; in documents, photos, previews and the share sheet. When its branch is named here: 82's clean start, then Save to Files with a finger and with the script, a photo picked, a photo saved, a preview, a share; the permissions page left within a second and then a save. On the phone, when 4463 or a later one is installed on the owner's yes: one Save to Files of a made-up file with a finger, as that was never seen failing there. 81 (a) to (c): very good, thank you; the branch may land.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
