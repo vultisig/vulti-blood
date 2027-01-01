@@ -634,6 +634,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     Issuer, a card's and a file's Notes, the public key of Secret key and SSH key: the keyboard comes; Return in several lines makes a line; a word is put into the MIDDLE of what
     is there (that could not be done before); what was typed is there after Save and opened again. And look whether several lines in letters of one width are bearable.
 
+86. **The fields without a keyboard: made by the shell session, no patch needed from you** (17:59 UTC). `vulti-wip/phone-fields` 4afa212ce: on iPhone AND Android every field is a real editor; a test taps every field of every form and wants the keyboard. On an iPhone, by real taps: each field of your list, a card's other fields and Notes, the SSH key form, a Secret key's other fields: the keyboard comes, what is typed is kept and saved, return and the keyboard's "next" do what they did. Known and accepted for 27.3: notes in letters of one width, no suggestions. Look as well: does VoiceOver say what is in a field that is not secret?
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
