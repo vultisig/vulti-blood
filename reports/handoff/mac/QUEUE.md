@@ -1678,6 +1678,8 @@ Mac and Pixel, or Mac and iPhone, the same test vault, both open. Save a login o
 it goes by mobile data; (3) Wi-Fi on again; (4) the phone in flight mode for a minute, then back; (5) the Mac's Wi-Fi off and on. Nobody opens a page or presses anything to help. Wanted: 1 s, and 5 s after a change
 of network. Then lock both, ask for a code in the browser on the Mac ten times, a minute apart: each ask is on the phone when it is opened. Report seconds per step and what the page of devices says it runs over.
 
+186. **The 40 seconds after the phone's Wi-Fi went** (4462, 1 January, 15:46 local). (a) The Mac's filtered log lines from 15:45:30 to 15:47:20, put as a file into `reports/handoff/mac/logs/186.txt`: every line of the link, with each network address, name of a device, network or site, login name and code taken out first (this repository is public; write `addr1`, `addr2` for addresses that are the same). (b) The same from the iPhone if its build has any lines of the link; else only its network in that minute: mobile data with IPv4, or IPv6 alone? (c) Then five rounds: both linked on Wi-Fi, the Mac locked, the phone's Wi-Fi off, wait 2 s, ask from Brave; and five the other way, Wi-Fi on again. For each: the second the card is on the phone, the second the code is in Brave, by which way. Press Done after each code.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
