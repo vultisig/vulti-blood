@@ -508,6 +508,28 @@ test "an answer that ends with another fingerprint is asked again at once, once 
             if n != x.2 { std.sys.Stdio.eprintln("answer ${x.0}, ${x.1[0]}: $n") }
             assert n == x.2
         }
+        // Two of A's sketches are on their way: the answer to the first says nothing of the second.
+        provide { app.link.Wire(t.wire, "Mac B") } { for _ in 0..2 { t.b.flow.ch.send(app.link.message("changed"))? } }
+        for _ in 0..3 { turn(mut t.a, t.da, t.ka, t.wire, "Mac A") }
+        let asked: u64 = 0
+        for y in hear(mut t) { if y.0 == "sketch" { asked += 1 } }
+        assert asked == t.a.flow.sketches.asked && asked >= 2
+        for i in 0..asked {
+            t.a.flow.sketches.moved = t.a.now
+            provide { app.link.Wire(t.wire, "Mac B") } {
+                let d = app.link.message("delta")
+                d.log("delta", b"{\"records\":[],\"retired\":{}}")
+                d.num("n", 0)
+                t.b.flow.ch.send(move d)?
+                let m = app.link.message("fp")
+                m.bytes("fp", Vec.filled<u8>(32, 21))
+                t.b.flow.ch.send(move m)?
+            }
+            for _ in 0..3 { turn(mut t.a, t.da, t.ka, t.wire, "Mac A") }
+            let n: u64 = 0
+            for y in hear(mut t) { if y.0 == "sketch" { n += 1 } }
+            assert n == (if i + 1 == asked { 1u64 } else { 0u64 })
+        }
         // Something of A's goes after its sketch: the answer's fingerprint is without it, so that is no reason; the next one has it, and is.
         provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } { t.a.open.save_all([app.core_tests.login("new.example", "ada", "from-A 1!", "", T0 + 9)?], T0 + 9)?; t.a.fill() }
         for _ in 0..3 { turn(mut t.a, t.da, t.ka, t.wire, "Mac A") }
