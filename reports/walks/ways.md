@@ -54,7 +54,7 @@ The two late spells with three devices are this: 17.3 and 8.2 s. Nothing was los
 
 ## Not covered
 
-The local network, phones, real relays and real distances, a member of another person, a released app on the other side, a vault of more than some hundred logins, files over 8 MB in these twenty walks.
+The local network, phones, real relays and real distances, a released app on the other side, a vault of more than some hundred logins, files over 8 MB in these twenty walks.
 
 ## Tools
 
