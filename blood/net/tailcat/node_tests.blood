@@ -849,3 +849,41 @@ test "another has just come to the relay: one that answers is kept, one that doe
         assert s.state() is .RelaySilent && s.rejoin_at() is .Some(_)
     }
 }
+
+/// The server hears this one's first word, and what it says to it goes nowhere.
+fn knock(mut h: Hub, mut s: tailcat.Node, who: [u8; 32]) needs { std.sys.Random } {
+    deliver(mut h, who, s.public_key(), hello(who))
+    let d = std.mem.replace(mut h.wires[0].down, std.bytes.Bytes.new())
+    s.receive(d, h.now, wall(h.now), mut h.wires[0].up)
+    h.wires[0].up.clear()
+}
+
+test "somebody knocks a second time: the relay is asked whether it hears us, and joined anew if it does not; once, not while it is just joined, and a first knock asks nothing" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 1_000, mut echo)?
+        // Just joined.
+        knock(mut h, mut s, c.public_key())
+        h.now += 1_600
+        s.poll(h.now, wall(h.now), mut h.wires[0].up)
+        assert s.state() is .Up
+        h.now += 30_000
+        // Another one's first.
+        knock(mut h, mut s, nth(7))
+        h.now += 1_600
+        s.poll(h.now, wall(h.now), mut h.wires[0].up)
+        assert s.state() is .Up
+        // And its second: what we say goes nowhere.
+        knock(mut h, mut s, nth(7))
+        h.now += 1_400
+        knock(mut h, mut s, nth(7))
+        assert s.state() is .Up
+        h.now += 100
+        s.poll(h.now, wall(h.now), mut h.wires[0].up)
+        assert s.state() is .RelaySilent
+    }
+}

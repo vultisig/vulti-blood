@@ -28,6 +28,8 @@ const JOIN_FOR: u64 = 10_000
 const RELAY_FOR: u64 = 120_000
 /// A relay that is asked whether it is still there has so long to answer, and is asked with these bytes.
 const ANSWERS_IN: u64 = 1_500
+/// A connection to the relay that is no older is not asked because somebody knocks twice.
+const FRESH: u64 = 5_000
 const STILL: [u8; 8] = [0x76, 0x75, 0x6c, 0x74, 0x69, 0x3f, 0, 0]
 /// How long to wait before joining again: the failures in a row squared times this, up to the most, and that by half or by
 /// half more (Tailscale's util/backoff, with magicsock's limit).
@@ -369,7 +371,7 @@ pub fn Node.lost(mut n: Node, now: u64) needs { std.sys.Random } {
 }
 
 /// Somebody else has just come to that relay, so it can be reached, and this connection to it may be one from before the network was away: then nothing comes by it until
-/// the relay sends again what it sent meanwhile, or nothing goes until this system does, up to ten seconds later. It is asked, and joined anew if it does not answer:
+/// the relay sends again what it sent meanwhile, or nothing goes until this system does, half a minute later after one of 45 seconds. It is asked, and joined anew if it does not answer:
 /// that alone says that it goes both ways.
 pub fn Node.doubt(mut n: Node, now: u64, mut tx: std.bytes.Bytes) {
     if !n.let_in || !(n.state is .Up | .Calling) || n.doubted.is_some() { return }
@@ -473,6 +475,8 @@ fn packet(mut n: Node, from: [u8; 32], d: [u8], now: u64, wall: std.time.Timesta
         if d.len() < HELLO_LEN || std.bytes.eq(d[37..69], [0u8; 32]) { return }
         if n.welcome.len() > 0 && !n.welcome.contains(from) { return }
         let known = by_key(n, from).is_some()
+        // It says it again, so what we answered did not get there: our words may go no further than this system, while the relay's come. Not so soon after we came to it.
+        if known && now >= n.joined_at + FRESH { n.doubt(now, mut tx) }
         if welcome(mut n, from, d[37..69], now) {
             put(mut n, from, [MEOW[0], MEOW[1], MEOW[2], MEOW[3], 2], mut tx)
             if !known && by_key(n, from) is .Some(i) { call(mut n, i, mut tx) }
