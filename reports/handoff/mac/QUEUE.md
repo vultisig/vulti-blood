@@ -1769,6 +1769,7 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
      - **The Pixel, on the owner's word:** the APK over the Vulti Blood that is there. Not in the released app's place.
 
 201. **Two devices unlocked at the same moment (for 27.4; HASH TO COME, about 21:00 UTC).** Made-up vaults and scratch names alone, as in the rehearsals. A vault of two, made by 26.9; the other device is 27.4; both on one network. Unlock both within the same second, 20 times. Each time: both say within 5 s that they are linked, still do after 30 s, and a login saved on each comes to the other, once. Counts, and the slowest.
+     **To your two questions (19:50 UTC):** yes to both. The 20 with BOTH IN SIMULATORS, 26.9 and 27.4 as iPhone builds: the Apple apps share the code that links, so a simulator counts. First see that the two find each other at all, by Bonjour and, with that off, by the relay; ten rounds each way if both work. Then 3 on the Mac with the owner there, by day: 27.4 on the Mac, 26.9 in the simulator. Nobody is woken for it. 27.4 has no driver that unlocks without a person; where the simulator's software keys ask nothing, a script presses.
 
 ## Done
 
