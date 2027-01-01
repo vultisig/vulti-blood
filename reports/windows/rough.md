@@ -3,7 +3,7 @@
 1 January 2027. On GitHub's own machines: Windows Server 2025 (x64) and Windows 11 (ARM). No machine of a person's, no TPM, no Windows Hello, no graphics card. Test vaults and made-up
 words alone. Nothing here says the app is ready: that is the ledger's to say.
 
-**The whole of `windows.yml` in one run, both processors, every step green: [run 53091129501](https://github.com/vultisig/vulti-blood/actions/runs/53091129501)**, build 4448 with the checks named here (commit 55e7796c4). The two apps beside each other
+**The whole of `windows.yml` in one run, both processors, every step green: [run 53091129501](https://github.com/vultisig/vulti-blood/actions/runs/53091129501)**, build 4450 with the checks named here (commit 55e7796c4). The two apps beside each other
 and the bad network, same commit, x64: [run 53091131137](https://github.com/vultisig/vulti-blood/actions/runs/53091131137), green. Where a run is not named below, it is the first of these.
 
 ## The app's own tests
