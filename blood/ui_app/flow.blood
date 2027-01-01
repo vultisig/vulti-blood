@@ -647,6 +647,8 @@ pub fn put_last(parts: [Vec<u8>], last: [Vec<u8>]) -> Vec<Vec<u8>> fails { app.c
     let late: std.Set<str> = std.Set.new()
     for b in last { late.insert(std.enc.hex_str(b)) }
     let end: Vec<str> = []
+    let tail = app.link.In {}
+    tail.set("retired", std.bytes.of_str("{}"))
     for p in mut all {
         let m = app.link.read(p)?
         let (stay, go): (Vec<str>, Vec<str>) = ([], [])
@@ -655,15 +657,15 @@ pub fn put_last(parts: [Vec<u8>], last: [Vec<u8>]) -> Vec<Vec<u8>> fails { app.c
         // Nothing goes before them.
         if few && stay.is_empty() { return all }
         m.set("records", app.link.texts_json(stay))
+        // What is retired goes behind what takes its place, and that may be among the last. (Of several parts it is in the first, as the core parts them.)
+        if few { for k in ["retired", "batches"] { if m.raw(k) is .Some(b) { tail.set(k, b) } }; m.set("retired", std.bytes.of_str("{}")); m.drop("batches") }
         p = m.whole()
         for x in go { end.push(x.clone()) }
     }
     if end.is_empty() { return all }
     if few && all[0].len() > SMALL { all = small_first(all[0]) }
-    let m = app.link.In {}
-    m.set("records", app.link.texts_json(end))
-    m.set("retired", std.bytes.of_str("{}"))
-    all.push(m.whole())
+    tail.set("records", app.link.texts_json(end))
+    all.push(tail.whole())
     all
 }
 

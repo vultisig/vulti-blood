@@ -342,6 +342,8 @@ waits: of many parts it stays in its own~app/flow.blood~s/^        if go.is_empt
 waits: in no order while the log is not read~app/flow.blood~s/^    if !read \&\& parts.len() > 1 \&\& .*$/    if !read { return parts.to_vec() }/~what waits for the owner goes to another device behind
 waits: a locked device sends all in one~app/core/auto.blood~s/^    app.put_last(parts, app.beside.unsure(parts)?)?$/    parts/~a locked device sends the smallest first
 waits: a locked device does not know what waited~app/core/beside.blood~s/came.contains(id) || tags.contains(tag_of_record(id))/came.contains(id)/~a locked device sends the smallest first
+waits: what is retired goes before what takes its place~app/flow.blood~s/^        if few { for k in \["retired", "batches"\] .*$//~what a locked device took of a login that was changed elsewhere
+waits: the tags of what waits go before the newest~app/core/beside.blood~s/^    let out: Vec<str> = \[\]$/    let out: Vec<str> = [tag_of_record(p.record) for p in c.pending]/~what waits for the owner has its tag
 waits: a locked device does not know what came since~app/core/beside.blood~s/came.contains(id) || tags.contains(tag_of_record(id))/tags.contains(tag_of_record(id))/~a locked device sends the smallest first
 aside: not in a session~app/core/auto.blood~s/app.aside.take(mut s, delta)?)? == 0/delta)? == 0/~a change that comes from another device before its login
 aside: not over a link~app/flow.blood~s/let rest = app.aside.take(mut s, d)?$/let rest = d.clone()/~a change that comes from another device before its login

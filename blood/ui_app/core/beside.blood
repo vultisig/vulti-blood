@@ -166,12 +166,13 @@ pub fn have(c: app.session.Contents, now: u64) -> (Vec<str>, u64) {
     for p in c.pending { if p.saved_at > since { all.push((p.saved_at, tag_of_record(p.record))) } }
     std.slice.sort_by(mut all, |a, b| b.0.cmp(a.0))
     let out: Vec<str> = []
-    // What waits for the owner has its tag however old it is (`unsure`).
-    for p in c.pending { if p.saved_at <= since || all.len() > TAGS_MOST { out.push(tag_of_record(p.record)) } }
-    if all.len() <= TAGS_MOST { for t in all { out.push(t.1.clone()) }; return (out, since) }
+    // What waits for the owner has its tag however old it is (`unsure`): behind the others, of which another device takes the first alone.
+    let old: fn(app.session.Contents, u64, mut Vec<str>) -> () = { c, from, mut out => for p in c.pending { if p.saved_at <= from { out.push(tag_of_record(p.record)) } } }
+    if all.len() <= TAGS_MOST { for t in all { out.push(t.1.clone()) }; old(c, since, mut out); return (out, since) }
     // Too many: back to the oldest kept, and nothing at that very second is claimed.
     let from = all[TAGS_MOST - 1].0
     for t in all { if t.0 > from { out.push(t.1.clone()) } }
+    old(c, from, mut out)
     (out, from)
 }
 
