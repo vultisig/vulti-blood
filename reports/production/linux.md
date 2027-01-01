@@ -339,4 +339,4 @@ the first count; by `links_once.py`, which holds the list still for 8 s, 34 of 3
 right list on the screen at its end; what it saw before was not kept, and the later form has not seen it. `pair.py` 34 of 34, `three.py` 15 of 15, `share.py` 36 of 36, `apart.py` 11 of 11, `unlocks.py` with 30.
 App suite on `002902d32`: 1,236 of 1,237; the red one, the heading of the list, is 27.2's own.
 
-Not run: a piece of a file under way on the link that ends; a 26.9 at the other end (the upgrade session runs that).
+With a 26.9 at the other end the upgrade session ran it: its long script 10 of 10, and 54 delayed rounds unlocked together without a fault; two links at once did not come up there, so what happens then is shown by the unit test alone. Not run: a piece of a file under way on the link that ends.
