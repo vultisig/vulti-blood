@@ -175,7 +175,7 @@ pub const AT_ONCE: u64 = 500
 pub fn App.looks(s: App) -> bool { s.waits() || app.auto.leaves(s) || thumbs_due(s) || app.system.box_waits(s) || app.dates.wants(s.words.book) }
 
 /// Whether something may come without a key pressed.
-pub fn App.waits(s: App) -> bool { s.vault_due() || s.lock_due() || s.first_backup_due() || s.late_since != 0 || (s.own.wait && s.own.again_at != 0) || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.waits(s: App) -> bool { s.vault_due() || s.lock_due() || s.first_backup_due() || s.late_since != 0 || (s.own.wait && s.own.again_at != 0) || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.quick_unmade != 0 || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 fn App.uses_due(s: App) -> bool { s.open.there() && !s.saving() && (s.own_uses.of != s.open.unlocked || s.own_uses.seen != s.open.version) }
 
@@ -233,7 +233,9 @@ fn App.say_used(mut s: App) needs { app.host.Host } {
 }
 
 /// Not between a change and its save: that makes a version of its own, and the store would be made twice.
-fn App.quick_due(s: App) -> bool { s.open.there() && !s.saving() && !s.uses_due() && s.quick_of != s.open.version && !s.is_running("quick") }
+fn App.quick_due(s: App) -> bool { s.open.there() && !s.saving() && !s.uses_due() && (s.quick_of != s.open.version || (s.quick_unmade != 0 && s.now >= s.quick_unmade + UNMADE_RESTS)) && !s.is_running("quick") }
+/// What the disk did not take is tried again after so many seconds, as long as the vault is open.
+const UNMADE_RESTS: u64 = 5
 
 /// After a change of the main vault: what Get finds is written again, beside the
 /// window. One at a time: a change made meanwhile is taken by the next.
