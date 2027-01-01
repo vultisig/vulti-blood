@@ -690,6 +690,8 @@ pub fn App.end_found(mut s: App) {
     if s.sheet == (Sheet.Items { sheet: .WifiCode { id: "" } }) { s.close_form() }
     if s.items.asked.code.is_some() { if s.items.asked.sent { next_ask(mut s) } else { s.items.asked.forget(s.now) } }
     s.version += 1
+    // Off the picture too, also of a window that nobody can see: it must not be there for a moment when it is seen again. Whoever calls this from no message draws anew (`version`).
+    s.page_anew()
 }
 
 pub fn App.drop_picture(mut s: App) {
@@ -1601,7 +1603,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .MainClosed => {
             s.window = false
             eye_close(mut s)
-            if s.open.there() { s.todo.push(.Lock) }
+            if s.open.there() { s.todo.push(.Lock) } else { s.end_found() }
             if !app.system.stays(s) { c.forget_copied(); c.quit() }
         }
         // A copied secret goes with the app (`VultiMacApp.swift:132`).

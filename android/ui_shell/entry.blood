@@ -482,7 +482,10 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         if std.mem.replace(mut d.front.sized, false) { sized(mut d) }
         if std.mem.replace(mut d.front.back, .None) is .Some(id) { d.front.had = .None; d.view.inner.send_with(mut d.front, .Now { at: d.front.s.now }, { mut f, move m, mut c => c.focus(id); on(mut f.s, move m, mut c) }) }
         d.front.s.look_idle = d.front.s.idle_counts()
+        let shown = d.front.s.version
         if d.front.s.look_idle { d.front.s.check_idle(app.phone.since_start_ms() - d.front.touched) }
+        // What Get found may have gone, with no message: this very frame is without it.
+        if d.front.s.version != shown { d.front.said = true }
         if app.device.Panels.dropped() is .Some(b) { say_to(mut d, .Image { bytes: b }); d.front.said = true }
         if std.mem.replace(mut d.front.said, false) || !d.front.s.todo.is_empty() || std.mem.replace(mut d.front.s.rang, false) || d.front.s.looks() {
             d.front.advance()

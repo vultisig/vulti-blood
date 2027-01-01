@@ -277,6 +277,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         if app.device.Panels.dropped() is .Some(b) { let _ = r.send(mut s, .Main, .Image { bytes: b }, on) }
         // First of all: what comes after this rings again.
         if bell is .Some(b) { b.quiet() }
+        let shown = s.version
         s.heed()
         let seen = !app.host.Host.now(.Hidden).yes()
         // The next turn says again what it waits for.
@@ -287,6 +288,8 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
             // Where the system cannot say, from the last message a person's doing sent.
             s.check_idle(ui.idle_ms() ?? (s.now - std.num.min(s.touched_at, s.now)) * 1000)
         }
+        // No message came of either, and the page may have changed (`end_found`).
+        if s.version != shown { r.invalidate(.Main) }
         if s.has_todo() || s.heeding || std.mem.replace(mut s.rang, false) { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.looks() { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.ticks() && app.device.Now.seconds() != s.now { let _ = r.send(mut s, .Main, .Now { at: app.device.Now.seconds() }, on) }

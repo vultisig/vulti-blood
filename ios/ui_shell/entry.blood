@@ -723,8 +723,11 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
         // A wake schedules a frame only. Idle paired devices also need a network turn.
         if bell is .Some(b) { if b.take_signal() { d.front.s.rang = true } }
         else if d.front.background == .Visible && d.front.s.has_main { d.front.s.rang = true }
+        let shown = d.front.s.version
         d.front.s.heed()
         if d.front.background == .Visible && !d.front.s.locks_next() { d.front.s.check_idle((ev.t_ns / 1000000).saturating_sub(d.front.touched)) }
+        // What Get found may have gone, with no message: this very frame is without it.
+        if d.front.s.version != shown { d.front.said = true }
         if move d.selection.take() is .Some(b) { say_to(mut d, .Image { bytes: move b }); d.front.said = true }
         let visible = d.front.background == .Visible
         if !visible { d.front.s.system.browsers.settings_ask = 0 }
