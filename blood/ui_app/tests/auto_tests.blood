@@ -729,9 +729,7 @@ fn opened_on_the_way(hosts: bool) needs { std.sys.Stdio, key_shares.Vc, std.sys.
         let over = false
         for gone in [false, true] {
             // More than the time after an unlock in which nobody holds back.
-            t.a.now += 6
-            t.b.now += 6
-            t.rounds(1)
+            t.pass(6)
             // B is locked, dials or is dialled, and is opened after so many turns.
             let kept = std.mem.replace(mut t.b.w.s.open, app.session.Open.none())
             t.rounds(1)
