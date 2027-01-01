@@ -1,0 +1,85 @@
+// Whether a UDP socket is still of use. The system can take one back under a running program, as an iPhone does: each read fails at once from then on, and the poller says for ever
+// that there is something to read, so a thread that only reads again never rests.
+namespace libtailcat
+
+/// What came of reading a socket until it had no more.
+@derive(Copy, std.Eq) enum Heard {
+    Well
+    /// Only that an earlier datagram did not arrive.
+    Bad
+    /// Nothing was there.
+    Mute
+    /// It is the socket that fails, and will.
+    Over
+}
+
+/// More errors than that one after another, and never "nothing there": a datagram's error is told once.
+const MOST_ERRORS: u64 = 16
+/// So often in a second the poller had something to read, and it was nothing, or an error alone: those can come fast where much goes to somebody who has just ended.
+const MOST_MUTE: u64 = 64
+const MOST_BAD: u64 = 1024
+const MUTE_MS: u64 = 1000
+/// How long until there is a new one; twice as long each time up to the last, and the first again once one has lived so long.
+const ANEW_MS: u64 = 250
+const ANEW_MOST: u64 = 60_000
+
+/// One socket's state beside it. `said`: the poller had something to read. `anew`: when it is opened again, 0 for never.
+@derive(Copy) struct Worn { said: bool = false, mute: u64 = 0, bad: u64 = 0, since: u64 = 0, over: bool = false, anew: u64 = 0, pause: u64 = ANEW_MS, born: u64 = 0 }
+
+/// The error is the socket's and not a datagram's.
+fn is_the_sockets(kind: std.sys.IoKind) -> bool {
+    match kind {
+        .BrokenPipe => true
+        .Other { code } => code == std.os.EBADF || code == std.os.ENOTCONN || code == std.os.ENOTSOCK
+        _ => false
+    }
+}
+
+/// No address at all, which nobody can send from.
+fn is_nobody(a: std.sys.SocketAddr) -> bool { a.port() == 0 && match a.ip() { .V4(ip) => !ip.octets().any({ o => o != 0 }), .V6(ip) => !ip.octets().any({ o => o != 0 }) } }
+
+fn Worn.heard(mut w: Worn, h: Heard, now: u64) {
+    let said = std.mem.replace(mut w.said, false)
+    if h == .Over { w.over = true; return }
+    if h == .Well { w.mute = 0; w.bad = 0; return }
+    if !said { return }
+    if w.mute + w.bad == 0 || now >= w.since + MUTE_MS { w.since = now; w.mute = 0; w.bad = 0 }
+    if h == .Mute { w.mute += 1 } else { w.bad += 1 }
+    if w.mute >= MOST_MUTE || w.bad >= MOST_BAD { w.over = true }
+}
+
+/// It was closed.
+fn Worn.closed(mut w: Worn, now: u64) {
+    if w.born != 0 && now >= w.born + ANEW_MOST { w.pause = ANEW_MS }
+    w = Worn { anew: now + w.pause, pause: std.num.min(w.pause * 2, ANEW_MOST) }
+}
+fn Worn.is_due(w: Worn, now: u64) -> bool { w.anew != 0 && now >= w.anew }
+/// A new one is there, or could not be had.
+fn Worn.opened(mut w: Worn, there: bool, now: u64) { if there { w.anew = 0; w.born = now } else { w.closed(now) } }
+
+fn hear_one(f: std.os.Fd, mut buf: std.bytes.Bytes, mut got: Vec<tailcat.Datagram>, six: bool) -> Heard needs { std.sys.Net } {
+    let (errors, any) = (0u64, false)
+    for _ in 0..128u64 {
+        buf.clear()
+        let i = std.sys.Net.recv_from(f, mut buf, 65535) catch { std.sys.IoError { kind, .. } => {
+            if kind is .WouldBlock { return if any { .Well } else if errors > 0 { .Bad } else { .Mute } }
+            if is_the_sockets(kind) { return .Over }
+            // Linux and macOS tell here that an earlier datagram did not arrive.
+            errors += 1
+            if errors > MOST_ERRORS { return .Over }
+            continue
+        } }
+        let from = end_at(i.addr)
+        // From nobody: a socket that was shut reads so. An empty datagram is no sign, whatever port it names as its sender's: anybody can send those.
+        if buf.len() == 0 && is_nobody(i.addr) {
+            errors += 1
+            if errors > MOST_ERRORS { return .Over }
+            continue
+        }
+        errors = 0
+        any = true
+        // On Linux the one for IPv6 also hears IPv4, which nobody was told of.
+        if disco.is_v6(from) == six { got.push(tailcat.Datagram { to: from, data: buf.view_of().to_vec() }) }
+    }
+    .Well
+}
