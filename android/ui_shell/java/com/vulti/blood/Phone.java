@@ -68,7 +68,7 @@ final class Phone {
     private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19, PHOTO_CAMERA = 20, SHUTTER = 21, GALLERY = 22, ALLOW = 23;
     // What an answer begins with. phone.blood: `answered`.
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13, BYTES = 10;
-    private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15, CHECKED = 16, TAKEN = 17;
+    private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15, CHECKED = 16, TAKEN = 17, COPIED = 18;
     /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
     static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9, FIND = 10, COVERED = 11, NEWS = 12, WRIST = 40, LOCKED = 41;
 
@@ -653,7 +653,7 @@ final class Phone {
                     if (only && taken(i.getData(), b)) return said(TAKEN);
                     write(i.getData(), b);
                     if (only && name.startsWith("Picture")) return keyKept(i.getData(), b);
-                    if (only && same(i.getData(), b)) return said(CHECKED, called(i.getData()), new byte[0]);
+                    if (only && same(i.getData(), b)) return said(COPIED, called(i.getData()), new byte[0]);
                     return said(SAVED, called(i.getData()), new byte[0]);
                 });
                 break;

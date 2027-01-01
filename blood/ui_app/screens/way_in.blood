@@ -736,17 +736,19 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 /// The chosen file is another one: an old key may be in it.
 pub const TAKEN: str = "Another file is there already, and it was not replaced. Save this one under another name."
-pub const UNCHECKED: str = "That copy could not be checked. Save it again in another place."
+/// What was written could not be read back: another try there ends the same way.
+const FIRST_AGAIN: str = "The first copy is there already. Save the second one in another place."
+pub const UNCHECKED: str = "Vulti can't check what was saved there. Choose another place."
 /// The picture of a vault on one device was saved once more. Where it went the app can't see: the page asks for two places.
 /// `path`: the file, or on Android the document by its provider's own name for it; the other systems may give none, and then each save counts. `checked`: it was read back,
 /// and is this picture.
 pub fn App.copy_saved(mut s: App, path: str, checked: bool = true) {
     if s.step != .Picture || s.screen != .EmergencyPicture || s.picture.is_none() { return }
-    // Apple's Files may name the folder, or a file that it did not write, and an app that keeps files on Android may let nobody read them: what could not be read back as
-    // this picture is no copy.
-    if !checked && (s.words.os.apple() || s.words.os == .Android) { s.picture_error = UNCHECKED; s.version += 1; return }
+    // Apple's Files may name the folder, or a file that it did not write, and an app that keeps files may let nobody read them: what could not be read back as this picture is no
+    // copy, on any system.
+    if !checked { s.picture_error = UNCHECKED; s.version += 1; return }
     if path.contains("/") || path.contains("\\") {
-        if s.kept_at.contains(path) { s.picture_error = "The first copy is there already. Save the second one in another place."; s.version += 1; return }
+        if s.kept_at.contains(path) { s.picture_error = FIRST_AGAIN; s.version += 1; return }
         s.kept_at.push(path.clone())
     }
     if s.pictures_kept < 255 { s.pictures_kept += 1 }
@@ -790,6 +792,7 @@ fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             }
             app.look.warning(mut v, "warn", s.t("Without this picture nobody can open this vault, not even on this device."), c)
             if !s.picture_error.is_empty() { app.look.hint(mut v, "why", s.t(s.picture_error), c) }
+            if s.pictures_kept == 1 && s.picture_error != FIRST_AGAIN { app.look.hint(mut v, "one", s.t("1 of 2 saved. Save the second in another place."), c) }
             let enough = s.pictures_kept >= COPIES
             // The gallery is one place of the two.
             if s.words.os == .Android { save_buttons(s, mut v, c) }

@@ -1,11 +1,8 @@
 // Joining: the other end of the owner's "Share with ...?" (engine/Engine.kt:
-// joinShare, openShareHost, searchLocal, exec). One thing after the other: each
+// joinShare, openShareHost, exec). The road finds the host, by the local network and by the code's address at once. One thing after the other: each
 // wait goes on with the poll, and says every 15 s that it still waits.
 namespace agent_net
 
-const FIND_LOOK_MS: i64 = 1500
-const FIND_MS: i64 = 8000
-const REACH_AGAIN_MS: i64 = 5000
 const SHARE_FIND_MS: i64 = 30000
 const SHARE_DONE_MS: i64 = 120000
 const STILL_MS: i64 = 15000
@@ -30,7 +27,7 @@ pub fn Hub.pause(mut h: Hub, ms: i64) needs { std.os.Libc, std.sys.Clock } {
 }
 
 /// Answers a share code; the owner's device asks its owner.
-pub fn Hub.join(mut h: Hub, code: str) -> Outcome needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } {
+pub fn Hub.join(mut h: Hub, code: str) -> Outcome needs { Vulti, Ways, std.os.Libc, std.sys.Clock, std.sys.Env } {
     if h.joining == 0 {
         h.joining = now_ms()
         h.say_at = h.joining + STILL_MS
@@ -49,17 +46,18 @@ pub fn Hub.join(mut h: Hub, code: str) -> Outcome needs { Vulti, std.os.Libc, st
         Outcome.Failed { why: move told }
     } }
     for c in mut all { c.close() }
+    Ways.keep([])
     out
 }
 
 /// `all`: the one connection, once there is one.
-fn Hub.join_on(mut h: Hub, code: str, mut all: Vec<Conn>) -> Outcome needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } fails { Oops } {
+fn Hub.join_on(mut h: Hub, code: str, mut all: Vec<Conn>) -> Outcome needs { Vulti, Ways, std.os.Libc, std.sys.Clock, std.sys.Env } fails { Oops } {
     let f = ask("scan").with(std.text.trim(code)).go() ?? fail bad("not a Vulti code")
     let (purpose, qr, sid, tc) = (f.text(0), f.text(1), f.own(2), f.text(3))
     f.wipe()
     if purpose != "share" { fail bad(if qr == std.text.trim(code) { "wrong code type" } else { "not a Vulti code" }) }
     let m = h.store.member()
-    let peer = h.open_share_host(qr, sid, mut all)?
+    let peer = h.open_share_host(qr, sid, tc, mut all)?
     let known = false
     if m is .Some(x) { for (_, k) in x.roster { if std.bytes.eq(k, peer) { known = true } } }
     // 1. Who asks, with the saves that wait when the host is known.
@@ -104,7 +102,7 @@ fn kind_of(m: Msg) -> str {
 }
 
 fn Hub.accept_package(mut h: Hub, p: Package, sealed: [u8], peer: [u8], known: bool, m: Option<Member>, sending: Vec<Outgoing>, tc: str,
-    o: agent.sjson.Val, mut all: Vec<Conn>) -> Outcome needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+    o: agent.sjson.Val, mut all: Vec<Conn>) -> Outcome needs { Vulti, Ways, std.os.Libc, std.sys.Clock } fails { Oops } {
     let from_host = false
     for (_, k) in p.roster { if same_device(k, peer) { from_host = true } }
     if !p.roster_ok() || !from_host { fail bad("bad package") }
@@ -137,7 +135,7 @@ fn Hub.accept_package(mut h: Hub, p: Package, sealed: [u8], peer: [u8], known: b
 
 /// The quick store, a slice of it at a time, so that the owner's bar moves
 /// (at each slice, where the original tells at most every 120 ms).
-fn Hub.build_shared(mut h: Hub, p: Package, mut all: Vec<Conn>) -> std.bytes.Bytes needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+fn Hub.build_shared(mut h: Hub, p: Package, mut all: Vec<Conn>) -> std.bytes.Bytes needs { Vulti, Ways, std.os.Libc, std.sys.Clock } fails { Oops } {
     let (count, told, stuck) = (0i64, -1i64, 0i64)
     let store: Option<std.bytes.Bytes> = .None
     loop {
@@ -161,7 +159,7 @@ fn Hub.build_shared(mut h: Hub, p: Package, mut all: Vec<Conn>) -> std.bytes.Byt
     }
 }
 
-fn Hub.fetch_shared(mut h: Hub, ids: Vec<str>, mut all: Vec<Conn>) needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+fn Hub.fetch_shared(mut h: Hub, ids: Vec<str>, mut all: Vec<Conn>) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } fails { Oops } {
     all[0].want(h.store, ids)?
     while !all[0].blobs.awaiting.is_empty() {
         let m = h.await(mut all, SHARE_DONE_MS)?
@@ -171,115 +169,50 @@ fn Hub.fetch_shared(mut h: Hub, ids: Vec<str>, mut all: Vec<Conn>) needs { Vulti
 }
 
 /// The next message, within `ms` (-1: whenever it comes).
-fn Hub.await(mut h: Hub, mut all: Vec<Conn>, ms: i64) -> Msg needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+fn Hub.await(mut h: Hub, mut all: Vec<Conn>, ms: i64) -> Msg needs { Vulti, Ways, std.os.Libc, std.sys.Clock } fails { Oops } {
     let until = now_ms() + ms
     loop {
         let m = try { all[0].next()? } catch { Oops { kind, why } => fail Oops { kind: if kind == "io" { "eof" } else { kind.clone() }, why } }
         if move m is .Some(x) { return x }
         if ms >= 0 && now_ms() >= until { fail Oops { kind: "timeout", why: "the other device did not answer" } }
         h.still_waiting()
-        let _ = poll_all(mut all, -1, 100)
+        let _ = wait_all(-1, 100)
     }
 }
 
 // ----------------------------------------------------------- the owner's device
 
-/// The host that shows this code, its session open: tried for 30 s, unless one
-/// answered for the code and refused.
-fn Hub.open_share_host(mut h: Hub, qr: str, sid: [u8], mut all: Vec<Conn>) -> std.bytes.Bytes needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } fails { Oops } {
-    let deadline = now_ms() + SHARE_FIND_MS
-    loop {
-        try { return h.search(qr, sid, mut all)? } catch { Oops { kind, why } => {
-            let o = Oops { kind, why }
-            if core_error(o) || (o.kind == "remote" && o.why != "unknown session") || now_ms() >= deadline { fail move o }
-        } }
-        h.pause(500)
-    }
-}
-
-/// An address tried once more at `at`: nothing listened there.
-struct Again { name: str, to: std.sys.SocketAddr, at: i64 }
-
-/// Tries every host on the network that shows a code: the first whose session
-/// opens is it.
-fn Hub.search(mut h: Hub, qr: str, sid: [u8], mut all: Vec<Conn>) -> std.bytes.Bytes needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } fails { Oops } {
-    let tries: Vec<Conn> = []
+/// The host that shows this code, its session open. The road looks for it for as long as the app's does, and the first that has the session is it.
+fn Hub.open_share_host(mut h: Hub, qr: str, sid: [u8], tc: str, mut all: Vec<Conn>) -> std.bytes.Bytes needs { Vulti, Ways, std.os.Libc, std.sys.Clock, std.sys.Env } fails { Oops } {
+    let name = hex_of(sid)
+    Ways.dial(name, tc)
+    let c = Conn.of(name, SHARE_FIND_MS)
     try {
-        let peer = h.search_in(qr, sid, mut tries, mut all)?
-        for c in mut tries { c.close() }
-        peer
-    } catch { Oops { kind, why } => {
-        for c in mut tries { c.close() }
-        fail Oops { kind, why }
-    } }
-}
-
-fn Hub.search_in(mut h: Hub, qr: str, sid: [u8], mut tries: Vec<Conn>, mut all: Vec<Conn>) -> std.bytes.Bytes
-    needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } fails { Oops } {
-    let began = now_ms()
-    let (finding, look) = (true, began)
-    let waiting: Vec<Again> = []
-    let last = bad("no hub found")
-    loop {
-        h.still_waiting()
-        let now = now_ms()
-        if finding && now >= look {
-            let seen: Vec<std.sys.SocketAddr> = []
-            for (name, to) in peers(false) {
-                let twice = false
-                for x in seen { if x == to { twice = true } }
-                if twice { continue }
-                seen.push(to)
-                waiting.push(Again { name: name.clone(), to, at: now })
-            }
-            look = look + FIND_LOOK_MS
-            if !seen.is_empty() || now - began >= FIND_MS { finding = false }
-        }
-        let later: Vec<Again> = []
-        for a in move std.mem.take(mut waiting) { if a.at <= now { tries.push(Conn.to(a.name, a.to)) } else { later.push(move a) } }
-        waiting = move later
-        if !finding && tries.is_empty() && waiting.is_empty() { fail move last }
-        let _ = poll_all(mut tries, -1, 50)
-        for _ in 0..tries.len() {
-            let c = tries.remove(0) ?? break
-            let opened: Option<std.bytes.Bytes> = .None
-            let why: Option<Oops> = .None
-            try { opened = h.say_hello(mut c, qr, sid)? } catch { Oops { kind, why: w } => why = .Some(Oops { kind, why: w }) }
-            if move opened is .Some(peer) {
-                all.push(move c)
-                return peer
-            }
-            let .Some(o) = move why else {
-                tries.push(move c)
+        c.hello(qr, sid, [])?
+        c.until = now_ms() + SHARE_FIND_MS
+        loop {
+            h.still_waiting()
+            Ways.keep([name.clone()])
+            let got = try { c.next()? } catch { Oops { kind, why } => {
+                if kind == "eof" && Ways.not_found(name) { fail bad("no hub found") }
+                fail Oops { kind, why }
+            } }
+            if move got is .Some(m) {
+                let d = parse(m.json) ?? fail bad("bad JSON")
+                if kind_of(m) == "finish" {
+                    let peer = c.finish(d.root())?
+                    all.push(move c)
+                    return peer
+                }
                 continue
             }
-            let (name, to) = (c.name.clone(), c.to)
-            c.close()
-            // The host that owns this code failed the check: no other will do.
-            if core_error(o) { fail move o }
-            let t = now_ms()
-            if o.kind == "unreached" && (finding || t - began < REACH_AGAIN_MS) {
-                // It has not heard the hello: again in a moment.
-                waiting.push(Again { name: move name, to, at: t + 300 })
-            } else {
-                last = if o.kind == "eof" { Oops { kind: "io", why: o.why.clone() } } else { move o }
-            }
+            let no = Ways.refused(name)
+            if no != "" { fail Oops { kind: "remote", why: no } }
+            if now_ms() >= c.until { fail bad("no hub found") }
+            let _ = wait_all(-1, 100)
         }
-    }
-}
-
-/// Goes on with one host; its identity once the session is open.
-fn Hub.say_hello(h: Hub, mut c: Conn, qr: str, sid: [u8]) -> Option<std.bytes.Bytes> needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
-    if c.phase == .Connecting {
-        if !c.connected()? { return .None }
-        c.hello(qr, sid, [])?
-        return .None
-    }
-    c.flush()
-    while c.next()? is .Some(m) {
-        let d = parse(m.json) ?? fail bad("bad JSON")
-        if kind_of(m) == "finish" { return .Some(c.finish(d.root())?) }
-    }
-    if now_ms() >= c.until { fail bad("hub did not answer") }
-    .None
+    } catch { Oops { kind, why } => {
+        c.close()
+        fail Oops { kind, why }
+    } }
 }

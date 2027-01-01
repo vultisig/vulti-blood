@@ -67,7 +67,7 @@ a new login's use does not go with it~app/core/uses.blood~s/^    if !coming.is_e
 a device from before gets packed parts~app/core/adding.blood~s/^    a.packed = m.yes(.*$/    a.packed = true/~a new device gets a long log in packed parts
 the new device is believed before all has gone~app/core/adding.blood~s/^    if a.packed \&\& !a.parts.is_empty() { fail .*$//~pairing blocks reject
 the vault goes before the last part~app/core/adding.blood~s/^    if a.part_at == a.parts.len() {$/    if a.part_at + 1 == a.parts.len() {/~a new device gets a long log in packed parts
-a saved login waits for the record of uses~app/flow.blood~s/{ return if few { small_first(all\[0\]) } else { all } }$/{ return all }/~a login that is saved goes in a delta of its own
+a saved login waits for the record of uses~app/flow.blood~s/{ small_first(all\[0\]) } else { all } }$/{ all } else { all } }/~a login that is saved goes in a delta of its own
 one vault of a device sends a record fewer than its other~app/work.blood~/^fn App.uses_to_share(/a\    if s.open.stored.decoy { return [] }~a login that is added, changed, used and deleted
 what an answer hid is asked for after two seconds~app/flow.blood~s/(!through \&\& s.now </(s.now </~an answer that ends with another fingerprint
 it asks before it has answered~app/flow.blood~s/s.flow.sketches.sent = !s.flow.sketches.heard;/s.flow.sketches.sent = false;/~an answer that ends with another fingerprint
@@ -95,6 +95,17 @@ who may still have a session is asked by another rule~app/core/auto.blood~s/^   
 whose activity is here is said by another number~app/core/auto.blood~s/^    let .Some(o) = mains(s) else { return \[\] }$/    let .Some(o) = own(s) else { return [] }/~a device whose main vault is not open
 another device's activity is kept by another list~app/core/auto.blood~/^fn box_came/,/^}/s/= mains(s) else/= own(s) else/~a device whose main vault is not open
 whose files are offered is said by another list~app/core/auto.blood~/^fn offer_files/,/^}/s/= mains(s) else/= own(s) else/~a device whose main vault is not open
+the log that sessions go by is another one~app/core/auto.blood~/^fn log_here(/,/^}/s/if opened(s) {/if s.open.there() {/~what a log holds is said as a sketch
+the log beside the vault is read for each session~app/core/auto.blood~s/^    if s.sharing.auto.copy_of != s.open.unlocked { copy_goes/    if true { copy_goes/~what a log holds is said as a sketch
+the log's fingerprint is another one's~app/core/auto.blood~/^fn log_fp(/,/^}/s/if !opened(s) {/if !s.open.there() {/~what a log holds is said as a sketch
+where there is no log beside the vault it is looked for again and again~app/core/auto.blood~s/^    if s.sharing.auto.copy_of != s.open.unlocked { copy_goes/    if s.sharing.auto.copy_of != s.open.unlocked || s.sharing.auto.copy == 0 { copy_goes/~where there is no log beside the vault
+what came is said at once by another rule~app/core/auto.blood~s/^            if r.ch.held { r.looked_at = 0 }$/            if r.ch.held \&\& !s.open.there() { r.looked_at = 0 }/~what a log holds is said as a sketch
+the fingerprint of an open log is an old one~app/core/auto.blood~s/ \&\& x.1 == at { return x.2.clone() }/ { return x.2.clone() }/~an open device takes records from a locked one
+a locked device says later what it has now~app/core/auto.blood~s/^            if r.ch.held { r.looked_at = 0 }$//~an open device has records that a locked one lacks
+what a sketch hid never comes out~app/core/auto.blood~s/^    if r.listed_for.contains(both) { return }$/    if r.held_seq < u64.MAX { return }/~what a log holds is said as a sketch
+all the ids go again and again~app/core/auto.blood~s/^    r.listed_for.push(move both)$//~what a log holds is said as a sketch
+a sketch goes to one that does not read it~app/core/auto.blood~s/ else if r.ch.held \&\& r.said is .None/ else if r.said is .None/~a device whose main vault is not open
+a member is told of the log~app/core/auto.blood~s/^    if r.role == .Member { member_says/    if r.role == .Member \&\& m.t() != "log_sketch" { member_says/; s/^            let ours = .*$/            let ours = true/~a member that says what a log holds
 an open device takes an open one for its guest~app/core/auto.blood~s/opened(s) \&\& !m.yes("unlocked") \&\& r.peer != 0/opened(s) \&\& r.peer != 0/~an open device that came to another
 an open device takes another number for its guest's~app/core/auto.blood~s/ \&\& app.beside.number(m, "device") == r.peer.to_u64() \&\& / \&\& /; s/^    if id == 0 || its != id.to_u64() { over(mut r); return }$//~an open device that came to another
 an open device answers what is no guest's hello~app/core/auto.blood~s/if begins { said_hello(mut s, mut r, m)? } else { over(mut r) }/said_hello(mut s, mut r, m)?/~an open device that came to another
@@ -288,7 +299,7 @@ left: a phone that comes back goes on as one that is left~app/state.blood~s/^   
 get: a form goes with what was found~app/state.blood~s/^    empty(mut s.fields\[GET\])$/&; s.close_form()/~what was typed into a form over
 get: nobody is told that what was found is gone~app/state.blood~/^pub fn App.end_found/,/^}/s/^    s.version += 1$//~what Get found is off the picture
 get: a window that closes over a locked vault keeps what was found~app/state.blood~s/{ s.todo.push(.Lock) } else { s.end_found() }/{ s.todo.push(.Lock) }/~what Get found is off the picture
-copies: a key that could not be read back counts as saved~app/screens/way_in.blood~s/^    if !checked \&\& (s.words.os.apple() .*//~a copy of the key that could not
+copies: a key that could not be read back counts as saved~app/screens/way_in.blood~s/^    if !checked { s.picture_error = UNCHECKED; .*$//~a copy of the key that could not be read back
 first start: the system's folder is made over a vault whose folder went~app/core/places.blood~s/^    if !group.is_empty() { for all in .*//~an iPhone whose own folder has gone
 first start: a new phone is left without the system's folder~app/core/places.blood~s/^    let _ = try std.sys.Fs.make_dir_all(over)$//~an iPhone that never had it
 first start: the system's folder is made though its Library has gone~app/core/places.blood~s/ || !app.device.is_folder(own\[.*\]) { return }/ { return }/~an iPhone whose own folder has gone
@@ -455,7 +466,7 @@ a change: the form goes before the disk has it~app/work.blood~s/^    s.change_on
 a change: refused, the next try makes another login~app/saves.blood~s/if here { now_an_edit(mut s, id) }/()/~a save that is refused
 what needs a key does not wait for it~app/work.blood~s/if s.own.wait || (s.saving()/if (s.saving()/~a locked keychain is asked again
 a locked keychain is asked at every turn~app/own_keys.blood~s/s.own.again_at = s.now + 2;/s.own.again_at = 1;/~a locked keychain is asked again
-a new identity is made unasked~app/own_keys.blood~s/begin(!make \&\& app.device_keys.vault_here())/begin(false)/~a lost key is said
+a new identity is made unasked~app/own_keys.blood~s/let told = !make \&\& app.device_keys.vault_here()/let told = false/~a lost key is said
 a keychain that refuses the new key is not told~app/own_keys.blood~s/if make { s.own.trouble = KEY_UNWRITTEN.clone() }/if make { s.own.trouble = "" }/~a lost key is said
 a key the others do not know is not told~app/own_keys.blood~s/^    if pinned.is_empty() || std.bytes.eq(own, pinned) { .Same }/    if true { .Same }/~this device
 an image without a key is not said~app/images.blood~s/^const NO_KEY: str = .*/const NO_KEY: str = ""/~an image without a key
@@ -465,6 +476,17 @@ a backup: one that nobody could read back counts~app/groups/sharing.blood~s/^   
 a backup: another file there is not told~app/groups/sharing.blood~s/why: app.TAKEN }$/why: app.UNCHECKED }/~each backup has a name of its own
 a backup: one name for those of a day~app/core/backup.blood~s/^    "${10000 + .*/    "0000"/~each backup has a name of its own
 a backup: the day of Greenwich~app/core/backup.blood~s/{ n \* 86400 } else { now }/{ now } else { now }/~each backup has a name of its own
+a restore: its hour is that of Greenwich~app/screens/backup.blood~s/^    let date = "$MOMENT.*/    let date = s.moment(r.created_at)/~the page: a backup, a restore of it
+late passcode: the quick key waits for a new start~app/core/device_keys.blood~s/^        if a.quick.is_none() \&\& a.makes .*$//~a phone that gets its passcode
+late passcode: a new key beside the vault here opens the way for another~app/own_keys.blood~s/(app.device_keys.vault_here() || (app.device.Disk.vaults/((app.device.Disk.vaults/~a new key beside a vault, here or
+late passcode: a new key beside the other place's vault opens the way for another~app/own_keys.blood~s/ || (app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}).other != 0)/)/~a new key beside a vault, here or
+late passcode: one is made beside a vault~app/core/device_keys.blood~s/a.makes = !vault_here; /a.makes = true; /~a phone that gets its passcode
+a file out: no figures on an iPhone~app/core/backup.blood~s/^    if os != .Ios { return name.clone() }$/    if true { return name.clone() }/~when a backup is asked for
+a file out: an entry's file goes without them~app/screens/files.blood~s/try { name_for(s, name, mut b)? } catch.*/name.clone()/~a file that leaves an iPhone
+a file out: the list of passwords goes without them~app/groups/sharing.blood~s/let name = app.name_for(s, app.backup.csv_name(s.now), mut b)?/let name = app.backup.csv_name(s.now)/~the CSV: asked first
+a file out: without a name what was in it stays~app/screens/files.blood~s/catch { e => { data.zeroize(); fail e } }/catch { e => fail e }/~a system without random
+a file out: without a name the page stays busy~app/groups/sharing.blood~s/^            let b = move data$/            s.sharing.busy = true; let b = move data/~the CSV: asked first
+a key's page: nothing says that a copy is missing~app/screens/way_in.blood~s/^            if s.pictures_kept == 1 \&\& s.picture_error != FIRST_AGAIN .*$//~each key's files have a name
 the key's name: one for every key~app/screens/key_pictures.blood~s/^        no = app.backup.figures()?$/        no = "0000"/~each key's files have a name
 the key's name: another for each copy~app/screens/key_pictures.blood~s/^    if no.is_empty() {$/    if true {/~each key's files have a name
 the key's name: the next key keeps it~app/state.blood~s/^    s.picture_no = ""$//~each key's files have a name

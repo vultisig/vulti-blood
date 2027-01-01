@@ -1349,7 +1349,8 @@ fn is_save_(h: u64, sealed: [u8]) -> i32 {
     }
 }
 
-/// Of the save in `sealed`: when it was made, by the clock of the device that made it, 8 bytes, and 1 where it is a change of a login, else 0; nothing if it does not
+/// Of the save in `sealed`: when it was made, by the clock of the device that made it, 8 bytes, and 1 where it is a change of a login, 2 where it is a deletion or an agent's new password, which make no login of
+/// their own, else 0; nothing if it does not
 /// open. For the app in Blood alone: no C name.
 pub fn save_says(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
     defer unlock.cover_stack()
@@ -1367,7 +1368,7 @@ fn save_says_(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
             defer mac.wire.wipe(mut e)
             let n = e.updated_at
             for i in 0..8 { out[i] = ((n >> (8 * i)) & 255).to_u8() }
-            out[8] = if e.edit_of.is_some() && e.item.is_none() { 1 } else { 0 }
+            out[8] = if (e.edit_of.is_some() && e.retired_at != 0) || e.agent_change { 2 } else if e.edit_of.is_some() && e.item.is_none() { 1 } else { 0 }
             9
         },
     }
