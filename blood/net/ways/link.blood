@@ -143,7 +143,13 @@ pub fn Link.gone(mut l: Link, way: u32, now: u64) {
 }
 
 /// That way goes otherwise now: from the relay to a direct path, or back.
-pub fn Link.goes(mut l: Link, way: u32, kind: Kind) { if at(l, way) is .Some(i) { l.ways[i].kind = kind } }
+pub fn Link.goes(mut l: Link, way: u32, kind: Kind, now: u64) {
+    let .Some(i) = at(l, way) else { return }
+    let fell = l.ways[i].kind is .Direct && kind is .Relay
+    l.ways[i].kind = kind
+    // What ended that direct path may well have ended the others: they have to show again that they go before one of them is taken for the better.
+    if fell { for k in 0..l.ways.len() { if k != i && l.ways[k].kind is .Direct && l.using != .Some(l.ways[k].name) { l.ways[k].answers = 0; if l.ways[k].asked.is_none() { l.ways[k].ask_at = now } } } }
+}
 /// How it goes. Not `over`, but without a way: messages are kept, and a new way is wanted.
 pub fn Link.is_over(l: Link) -> bool { l.over }
 pub fn Link.way(l: Link) -> Option<u32> { l.using }

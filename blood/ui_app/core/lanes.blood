@@ -151,7 +151,7 @@ pub fn turn(mut c: app.link.Channel) needs { app.link.Link } {
     let gone: Vec<u32> = []
     for i in 0..c.many[0].lanes.len() {
         let name = c.many[0].lanes[i].name
-        c.many[0].link.goes(name, kind_of(app.link.Link.way(c.many[0].lanes[i].sid)))
+        c.many[0].link.goes(name, kind_of(app.link.Link.way(c.many[0].lanes[i].sid)), now)
         if app.link.Link.acked(c.many[0].lanes[i].sid) is .Some(n) { c.many[0].link.moved(name, n, now) }
         for _ in 0..MOST {
             if c.many[0].link.full() { break }
