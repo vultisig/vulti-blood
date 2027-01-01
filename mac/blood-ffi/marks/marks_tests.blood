@@ -1,0 +1,193 @@
+// marks.sh runs these in the library's own package.
+namespace mac.sharing
+
+const T0: u64 = 1_800_000_000
+struct Dice { x: u64 }
+fn Dice.below(mut d: Dice, n: u64) -> u64 {
+    d.x = d.x ^ (d.x << 13)
+    d.x = d.x ^ (d.x >> 7)
+    d.x = d.x ^ (d.x << 17)
+    (d.x >> 11) % n
+}
+/// The clock `skew` seconds from the true time `t`; 1000 is none.
+fn clock(t: u64, skew: u64) -> u64 { t + skew - 1000 }
+
+fn entry(b: [u8]) -> vault.entry.Entry {
+    let i = mac.wire.In.new(b)
+    i.entry() ?? { assert false; vault.entry.Entry {} }
+}
+/// What a device saves that turned `s` into what it is now. `alone`: by `shared_entry_now`; else as the export does.
+fn saved(s: State, now: u64, alone: bool) -> vault.entry.Entry {
+    let x = s.clone()
+    if x.created_at == 0 { x.created_at = now; x.updated_at = now } else { x.updated_at = std.num.max(now, x.updated_at + 1) }
+    let f = std.bytes.Bytes.new()
+    put_state(mut f, x)
+    let out: Vec<u8> = Vec.filled(1 << 18, 0)
+    let n = if alone { shared_entry_now(f.view_of(), now, mut out) } else { by_export(x, mut out) }
+    assert n > 0
+    entry(out[0..n.to_u64()])
+}
+/// `vb_mac_shared_entry`, which Blood may not call (an export), line for line.
+fn by_export(s: State, mut out: [u8]) -> i32 {
+    let read = Note.read(s.base)
+    let base = move read ?? Note {}
+    let at = std.num.max(s.updated_at, one_more(base.latest()))
+    base.change(s, at)
+    out_record(SHARED_ENTRY_ID.clone(), base.json(), s.created_at, at, mut out)
+}
+fn state(e: vault.entry.Entry) -> State { state_of(e, []) ?? { assert false; State {} } }
+/// Both versions in one, the newer record first, as reconcile joins them.
+fn both(a: vault.entry.Entry, b: vault.entry.Entry) -> vault.entry.Entry {
+    if a.updated_at >= b.updated_at { merge_shared(a, [b.twin()]) ?? a.twin() } else { merge_shared(b, [a.twin()]) ?? b.twin() }
+}
+fn note(e: vault.entry.Entry) -> Note { let n = Note.read(e.notes) ?? { assert false; Note {} }; n.sort(); n }
+fn shared(s: State, id: str) -> bool { for x in s.ids { if x == id { return true } }; false }
+fn press(mut s: State, id: str, on: bool) { s.ids.retain { x => x != id }; if on { s.ids.push(id.clone()) } }
+fn State.drop(mut s: State, id: str) { s.members.retain { x => x.id != id } }
+fn flip(mut all: Vec<str>, id: str) { let had = all.contains(id); all.retain { x => x != id }; if !had { all.push(id.clone()) } }
+fn member(n: u64) -> Member { Member { id: "${(n + 10) * 1111111111111111}", name: "M$n", kind: "phone", key: Vec.filled<u8>(65, n.to_u8()), added_at: T0 } }
+fn start() -> vault.entry.Entry {
+    let s = State { members: [member(1), member(2)] }
+    saved(s, T0 - 100, true)
+}
+
+/// Something a person does to the record.
+fn act(mut s: State, mut d: Dice) {
+    match d.below(10) {
+        0 => s.all = !s.all,
+        1 => s.codes = !s.codes,
+        2 => flip(mut s.kinds, "card"),
+        3 => { let m = member(1 + d.below(3)); if s.place(m.id) is .Some(i) { s.drop(m.id) } else { s.members.push(m) } }
+        4 => if s.members.len() > 0 { let i = d.below(s.members.len()); s.members[i].own = !s.members[i].own; s.members[i].own_all = d.below(2) == 0 }
+        5 => if s.members.len() > 0 { let i = d.below(s.members.len()); flip(mut s.members[i].own_ids, "x${d.below(3)}"); flip(mut s.members[i].own_kinds, "card") }
+        6 => if s.members.len() > 0 { let i = d.below(s.members.len()); s.members[i].ask = !s.members[i].ask; flip(mut s.members[i].open_ids, "x${d.below(3)}") }
+        7 => if s.members.len() > 0 { let i = d.below(s.members.len()); s.members[i].name = "N${d.below(50)}" }
+        _ => flip(mut s.ids, "x${d.below(4)}"),
+    }
+}
+/// The two agree in what a person can turn.
+fn same(a: State, b: State) -> bool {
+    let (x, y) = (a.clone(), b.clone())
+    for s in [0u64, 1] {
+        let z = if s == 0 { x.clone() } else { y.clone() }
+        z.base = ""; z.updated_at = 0; z.created_at = 0
+        z.ids.sort_by { p, q => std.text.cmp(p, q) }
+        z.kinds.sort_by { p, q => std.text.cmp(p, q) }
+        for i in 0..z.members.len() {
+            z.members[i].own_ids.sort_by { p, q => std.text.cmp(p, q) }
+            z.members[i].own_kinds.sort_by { p, q => std.text.cmp(p, q) }
+            z.members[i].open_ids.sort_by { p, q => std.text.cmp(p, q) }
+        }
+        z.members.sort_by { p, q => std.text.cmp(p.id, q.id) }
+        if s == 0 { x = z } else { y = z }
+    }
+    x == y
+}
+
+test "a change wins over all that its device had seen, whatever the clocks, and joined in any order three devices have the same" {
+    // The third saves by the export.
+    let plain = 0u64
+    for seed in 1u64..=400 {
+        let d = Dice { x: seed.wrapping_mul(0x9e3779b97f4a7c15) }
+        let all: Vec<vault.entry.Entry> = [start(), start(), start()]
+        let skew: Vec<u64> = [995 + d.below(11), 995 + d.below(11), if seed % 4 == 0 { 4600 } else { 995 + d.below(11) }]
+        for t in 0..24u64 {
+            let i = d.below(3)
+            if d.below(3) == 0 {
+                let j = d.below(3)
+                let (p, q) = (both(all[i], all[j]), both(all[j], all[i]))
+                assert note(p) == note(q)
+                all[i] = p
+                continue
+            }
+            let s = state(all[i])
+            act(mut s, mut d)
+            let new = saved(s, clock(T0 + t / 2, skew[i]), i < 2)
+            assert same(state(new), s)
+            // What it came from comes back from another device: nothing of it returns.
+            assert note(both(new, all[i])) == note(new) && note(both(all[i], new)) == note(new)
+            all[i] = new
+        }
+        let want = note(both(both(all[0], all[1]), all[2]))
+        // Members that went and came back are left to the test of their own: what one chose is kept by the versions that have it.
+        let back = false
+        for x in all { for m in note(x).members { for y in all { if note(y).gone.contains(m.m.id) { back = true } } } }
+        if back { continue }
+        plain += 1
+        for (a, b, c) in [(0u64, 2u64, 1u64), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0)] { assert note(both(both(all[a], all[b]), all[c])) == want && note(both(all[a], both(all[b], all[c]))) == want }
+    }
+    provide { std.sys.Host } { std.sys.Stdio.eprintln("joined in every order: $plain of 400") }
+    assert plain > 60
+}
+
+/// How often of 200 times the later of two presses lost. x is not `on`. A turns up to four other logins, x to `on` and back, all in the second T0; B, which has seen none
+/// of it, turns x to `on` 1 or 2 seconds after. `told`: how often B's clock was past the time that A's press got.
+fn lost(on: bool, alone: bool, old_b: bool, most: u64, mut told: u64) -> u64 {
+    let (d, n) = (Dice { x: 88172645463325252 }, 0u64)
+    told = 0
+    for _ in 0..200 {
+        let s = state(start())
+        press(mut s, "x", !on)
+        let from = saved(s, T0 - 50, true)
+        let (a, b) = (1000 + d.below(2 * most + 1) - most, 1000 + d.below(2 * most + 1) - most)
+        let e = from.twin()
+        for k in 0..d.below(5) { let s = state(e); flip(mut s.ids, "o$k"); e = saved(s, clock(T0, a), alone) }
+        for to in [on, !on] { let s = state(e); press(mut s, "x", to); e = saved(s, clock(T0, a), alone) }
+        let late = clock(T0 + 1 + d.below(2), b)
+        let s = state(from)
+        press(mut s, "x", on)
+        let g = saved(s, late, alone && !old_b)
+        let (p, q) = (state(both(e, g)), state(both(g, e)))
+        assert shared(p, "x") == shared(q, "x")
+        let apart = match note(e).marks.get_cloned("x") { .Some(m) => late > m.at, .None => false }
+        if apart { told += 1 }
+        if shared(p, "x") != on { n += 1; assert !apart }
+    }
+    n
+}
+
+test "of two presses that had not seen each other the later wins where the clocks tell them apart, off as well as on" {
+    for on in [false, true] { for old_b in [false, true] { for skew in [0u64, 1, 5] {
+        let told: u64 = 0
+        let n = lost(on, true, old_b, skew, mut told)
+        provide { std.sys.Host } { std.sys.Stdio.eprintln("x to ${if on { "on" } else { "off" }}, clocks up to $skew s off${if old_b { ", B by the export" } else { "" }}: told apart by the clocks $told of 200, the later lost $n of the rest") }
+        assert told + n <= 200 && (skew > 0 || on || n == 0)
+    } } }
+}
+
+test "a clock an hour ahead holds its own switch till somebody who saw it turns it, and pulls nothing else along" {
+    let s = state(start())
+    press(mut s, "far", true)
+    let a = saved(s, T0 + 3600, true)
+    // Another device saw it, and turns another login; a third had not seen it and turns that login later.
+    let s = state(a); press(mut s, "x", true); let b = saved(s, T0 + 1, true)
+    let s = state(start()); press(mut s, "x", true); let c = saved(s, T0, true)
+    let s = state(c); press(mut s, "x", false); let c = saved(s, T0 + 5, true)
+    assert !shared(state(both(b, c)), "x") && shared(state(both(b, c)), "far")
+    // Who saw it turns it off for good.
+    let s = state(a); press(mut s, "far", false); let e = saved(s, T0 + 2, true)
+    assert !shared(state(both(e, a)), "far") && !shared(state(both(a, e)), "far")
+}
+
+test "a member that went comes back, on a device whose clock is an hour behind too" {
+    let m = member(1)
+    let s = state(start())
+    s.drop(m.id)
+    let gone = saved(s, T0, true)
+    assert state(gone).place(m.id).is_none() && state(both(gone, start())).place(m.id).is_none()
+    let s = state(gone); s.members.push(m.clone())
+    let back = saved(s, T0 - 3600, true)
+    for e in [back.twin(), both(back, gone), both(gone, back), both(back, start())] { assert state(e).place(m.id).is_some() }
+    // And goes again there.
+    let s = state(back); s.drop(m.id)
+    let again = saved(s, T0 - 3600, true)
+    assert state(both(again, back)).place(m.id).is_none() && state(both(back, again)).place(m.id).is_none()
+}
+
+test "the record is never older than a time in it, and one that is no state is refused" {
+    let d = Dice { x: 77 }
+    let e = start()
+    for t in 0..300u64 { let s = state(e); act(mut s, mut d); e = saved(s, clock(T0 + t / 9, 995 + d.below(11)), true); assert e.updated_at >= note(e).latest() && e.id == SHARED_ENTRY_ID }
+    let out: [u8; 64] = [0; 64]
+    assert shared_entry_now([], T0, mut out) == NONE && shared_entry_now([1, 2, 3], T0, mut out) == NONE
+}
