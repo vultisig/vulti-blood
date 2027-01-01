@@ -153,4 +153,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 26. **The mend for your red: `vulti-wip/android-watch` `128f2bae677b0637e84eaf8ccc231e888482a9b9`** (21:40 UTC). The link now belongs to one app at a time. On the emulators, before the night of 25: Back, open, unlock by the notice, ten times; Back DURING an ask, then open and ask again; the app taken away from the recents and opened; turned to the side and back; Home alone once. Then without an ask for 15 minutes: the link's tries come after 1, 4, 16, 64 s, then every 5 minutes, and an ask still connects at once. A no on the watch: "Declined on your watch". The night of 25 is run on this head.
 
+27. **Two phones and one watch** (22:05 UTC, to your results of 26). The phone's side is with the Wear session, HEAD TO COME: the no on the watch is said on the scan page too; the code stands beside "Asking", whoever answers first; Nearby devices for a phone that joined later. The watch's side (your change for two phones) is pushed to `wear-wake` once the owner allows it in your session; please put the security session's small mend in with it: a failed write of the small file beside the share may not make the share's own save count as failed. Your night runs on 128f2bae6 with your local watch build.
+
 ## Done
