@@ -477,7 +477,7 @@ layer Dies(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, left: std.s
 }
 fn goes(left: std.sync.Shared<std.sync.Mutex<u64>>) -> bool { std.sync.Shared.with_mutex<u64, bool>(left, |mut n: u64| -> bool { if n == 0 { return false }; n -= 1; true }) }
 
-/// A login is saved and told, and the power goes after each of the writes of `part` of three: what is on the disk opens, and all is on both in the end.
+/// A login is saved and told, and the power goes after each of the writes of `part` of six: what is on the disk opens, and all is on both in the end.
 fn cut_at(part: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc, std.sys.Stdio } {
     try {
         let n = part
@@ -511,10 +511,10 @@ fn cut_at(part: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, pic
             t.end()
             tried += 1
             if over { break }
-            n += 3
+            n += 6
         }
         std.sys.Stdio.eprintln("part $part: $tried cuts, $had with the login on the disk")
-        assert tried > 6 && had > 0 && had < tried
+        assert tried > 3 && had > 0 && had < tried
     } catch { e => why(e) }
 }
 @timeout(ms: 300000)
@@ -523,6 +523,12 @@ test "a login is saved, and the power goes after each write, part 1: what is the
 test "the same, part 2" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { cut_at(1) } }
 @timeout(ms: 300000)
 test "the same, part 3" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { cut_at(2) } }
+@timeout(ms: 300000)
+test "the same, part 4" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { cut_at(3) } }
+@timeout(ms: 300000)
+test "the same, part 5" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { cut_at(4) } }
+@timeout(ms: 300000)
+test "the same, part 6" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { cut_at(5) } }
 
 test "Get's store waits for the agent's list of the same version, and a use moves both on or neither" {
     let b = app.items_tests.bench()?
