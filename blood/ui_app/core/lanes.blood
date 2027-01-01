@@ -170,6 +170,7 @@ pub fn turn(mut c: app.link.Channel) needs { app.link.Link } {
     }
     for n in gone { away(mut c, n, now) }
     act(mut c)
+    if surplus(c.many[0]) is .Some(n) { away(mut c, n, now); act(mut c) }
     tell(mut c, now)
 }
 
@@ -263,13 +264,26 @@ pub fn sessions(c: app.link.Channel, mut all: Vec<(str, bool)>) { for x in c.man
 /// When it is to be looked at again, by `Link.now`.
 pub fn due(c: app.link.Channel) -> u64 { for x in c.many { return x.link.due_at() }; std.u64.MAX }
 
-/// Which libraries are to be dialled for it: tailcat, iroh. The local network finds its devices by itself.
+/// Which libraries are to be dialled for it: tailcat, iroh. The local network finds its devices by itself. Two connections of one library are no two ways: they go by the same
+/// socket and the same relay, and what stops the one stops the other. So the second has to be of another.
 pub fn wants(c: app.link.Channel) -> (bool, bool) needs { app.link.Link } {
     for x in c.many {
-        if !x.link.wants() || !x.dials && (x.bare == 0 || app.link.Link.now() < x.bare + BOTH_AFTER) { return (false, false) }
+        if x.link.is_over() || !x.dials && (x.bare == 0 || app.link.Link.now() < x.bare + BOTH_AFTER) { return (false, false) }
+        let kinds: u64 = 0
+        for by in ["near", "tailcat", "iroh"] { if has(x, by) { kinds += 1 } }
+        if kinds >= (if app.link.Link.stands_by() { 2 } else { 1 }) { return (false, false) }
         return (!has(x, "tailcat"), !has(x, "iroh"))
     }
     (false, false)
+}
+
+/// Of two connections of one library that both go the older, once it is not used: the newer may be the better and has to show it first. Who dials lets it go.
+fn surplus(x: Many) -> Option<u32> {
+    if !x.dials { return .None }
+    for a in x.lanes { for b in x.lanes {
+        if a.by == b.by && a.name < b.name && x.link.way() != .Some(a.name) && !x.link.is_late(b.name) { return .Some(a.name) }
+    } }
+    .None
 }
 
 fn has(x: Many, by: str) -> bool { x.lanes.any({ l => l.by == by && !x.link.is_late(l.name) }) }

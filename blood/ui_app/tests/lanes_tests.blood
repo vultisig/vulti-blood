@@ -112,6 +112,48 @@ test "with a device that does not know of it all is as before; and one way alone
     } catch { e => why(e) } }
 }
 
+/// What either side would have dialled for the link: by tailcat, by iroh.
+fn sought(t: app.auto_tests.Three) -> (bool, bool) {
+    let a = provide { app.link.Wire(t.wire, "Mac A") } { app.lanes.wants(t.a.w.s.flow.ch) }
+    let b = provide { app.link.Wire(t.wire, "Phone B") } { app.lanes.wants(t.b.w.s.flow.ch) }
+    (a.0 || b.0, a.1 || b.1)
+}
+
+test "two connections of one library are no two ways: another library is sought beside them, and the doubled one is let go" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked(true, false)?
+        // Whoever dialled seeks the other library beside the one there is.
+        let asks = sought(t)
+        assert asks == (false, true)
+        // The one there is stands still, so another of its library comes too; and then it goes again.
+        put(t, "still.conn1", "")
+        app.auto_tests.change(mut t.b, "elm.example", T0 + 100)
+        tick(mut t, 15)
+        put(t, "by.conn2", "tailcat")
+        put(t, "way.conn2", "relay")
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        tick(mut t, 20)
+        assert app.auto_tests.there(t.a, "elm.example") && lanes(t.a) == 2 && in_use(t.b) == "conn2"
+        drop(t, "still.conn1")
+        tick(mut t, 60)
+        assert lanes(t.b) == 1 && in_use(t.b) == "conn2"
+        // The road hangs up what is in no list any more.
+        put(t, "over.conn1", "")
+        tick(mut t, 3)
+        assert lanes(t.a) == 1 && in_use(t.a) == "conn2"
+        assert sought(t) == (false, true)
+        put(t, "by.conn3", "iroh")
+        put(t, "way.conn3", "relay")
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        tick(mut t, 20)
+        assert lanes(t.a) == 2 && lanes(t.b) == 2
+        assert sought(t) == (false, false)
+        t.end()
+    } catch { e => why(e) } }
+}
+
 /// The same of a session that stays, with a device that is locked.
 fn lanes_kept(o: app.setup_screens_tests.One) -> (u64, str) { for r in o.w.s.sharing.auto.runs { for m in r.ch.many { return (m.lanes.len(), r.ch.sid.clone()) } }; (0, "") }
 
