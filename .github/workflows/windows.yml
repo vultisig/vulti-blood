@@ -56,6 +56,14 @@ jobs:
       - name: The programs
         run: PATH=/opt/win/py/bin:$PATH checks/windows/runner-build.sh "$RUNNER_TEMP/out"   # the installer reads the font: fontTools
         env: { LICENSE: "${{ github.workspace }}/LICENSE", SYMBOLS: /opt/win/symbols.otf, VULTI_SRC: /tmp/vulti, ONLY: "${{ inputs.only }}" }
+      # A relay of Tailscale's own code for the step `wide`, which runs on the other machine's loopback alone: tailcat v0.8.0, by its commit.
+      - name: A relay for the direct ways
+        if: "inputs.only == '' || contains(inputs.only, 'wide')"
+        run: |
+          git init -q /tmp/tc/src && cd /tmp/tc/src && git remote add origin https://github.com/tailscale/tailcat
+          for i in 1 2 3 4; do git fetch -q --depth 1 origin b9491c13c63925af4119aca70bd21b1691ff3d5b && break; sleep 15; done; git checkout -q FETCH_HEAD
+          cp -r "$GITHUB_WORKSPACE/checks/net/tailcat-peer" /tmp/tc/peer && cd /tmp/tc/peer && sed -i 's/if i.Flags&net.FlagLoopback == 0 {/if false { \/\/ here the firewall sees to it/' main.go && grep -q 'if false {' main.go
+          CGO_ENABLED=0 GOOS=windows GOARCH=$([ "$ARCH" = arm64 ] && echo arm64 || echo amd64) go build -mod=readonly -tags "$(cat ../src/build-tags.txt)" -o "$RUNNER_TEMP/out/peer.exe" .
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with: { name: "programs-${{ matrix.arch }}", path: "${{ runner.temp }}/out", retention-days: 1, if-no-files-found: error }
       # What a person installs and tries (reports/production/TEST-NOW.md): the test build alone, the very files that the steps below install, unsigned, with no vault.
@@ -81,6 +89,7 @@ jobs:
         with: { name: "programs-${{ matrix.arch }}", path: programs }
       - { name: The keys' calls, if: "!cancelled()", run: 'checks/windows/runner.sh $P keys' }
       - { name: The port of the keys, if: "!cancelled()", run: 'checks/windows/runner.sh $P port' }
+      - { name: "Ten megabytes, directly", if: "!cancelled()", run: 'checks/windows/runner.sh $P wide' }
       - { name: The times of the app's files, if: "!cancelled()", run: 'checks/windows/runner.sh $P times' }
       - { name: The helpers' door, if: "!cancelled()", run: 'checks/windows/runner.sh $P door' }
       - { name: The accounts of one PC, if: "!cancelled()", run: 'checks/windows/runner.sh $P accounts' }

@@ -1,6 +1,6 @@
 #!/bin/bash
 # runner.sh PROGRAMS STEP      on a real Windows, in Git Bash: one of the checks of reports/windows/needs-windows.md. PROGRAMS: runner-build.sh's folder.
-#   keys | port | times | door | accounts | pictures | web | walk | installer | msi | hand | browsers | fill | anew | never | toolkit | fault | window     what each says is in its lines
+#   keys | port | wide | times | door | accounts | pictures | web | walk | installer | msi | hand | browsers | fill | anew | never | toolkit | fault | window     what each says is in its lines
 #   rust                       builds the released app's crates here (mac/differential), for the two below
 #   cases                      the core's cases, 24 groups, two seeds, answered by the Rust of this machine. They are piped, never written to a file.
 #   speed                      the app's calls, Blood beside the Rust
@@ -14,6 +14,12 @@ keys) bad=0; for w in make again off; do echo "== $w"; "$p/cng.exe" $w | tr -d '
 port) bad=0; mkdir "$t/k"; for w in make again off; do echo "== $w"; "$p/keys-port.exe" $w "$(cygpath -m "$t/k")" | tr -d '\r' | tee "$t/$w" || bad=1; say "the port of the keys, $w: $(tail -1 "$t/$w")"; done
     "$p/keys-port.exe" bell | tr -d '\r' | tee "$t/bell" || bad=1; say "the bell that wakes the window: $(tail -1 "$t/bell")"
     powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$here/ends.ps1")" "$(cygpath -w "$p/keys-port.exe")" | tr -d '\r' | tee "$t/ends" || bad=1; say "this PC's addresses for the other device: $(tail -1 "$t/ends")"; exit $bad ;;
+wide) # The two programs reach no other machine: Windows' firewall, and a control that shows such a rule to hold.
+    cp /c/Windows/System32/curl.exe "$t/control.exe"; for x in "$p/keys-port.exe" "$p/peer.exe" "$t/control.exe"; do powershell -NoProfile -c "New-NetFirewallRule -DisplayName vulti-wide -Direction Outbound -Action Block -Program '$(cygpath -wl "$x")' -ErrorAction Stop | Out-Null" || exit 2; done
+    curl -sS -m 20 -o /dev/null https://github.com && ! "$t/control.exe" -sS -m 20 -o NUL https://github.com || { say "FAIL the firewall's rule does not hold: nothing is started"; exit 2; }
+    PYTHONUTF8=1 python "$(cygpath -m "$here/wide.py")" "$(cygpath -m "$p/keys-port.exe")" "$(cygpath -m "$p/peer.exe")" "$(cygpath -m "$t/wide")" 20 2>&1 | tr -d '\r' | tee "$t/said"; r=${PIPESTATUS[0]}
+    say "10 MB directly between two processes of this PC: $(grep "^ok   a UDP" "$t/said" | cut -c6-); $(grep "^plain:\|^wide:\|^the round" "$t/said" | paste -sd";")"
+    powershell -NoProfile -c "Remove-NetFirewallRule -DisplayName vulti-wide"; exit $r ;;
 times) bash "$here/times.sh" "$p" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say "the times of the app's files: $(tail -1 "$t/said")"; exit $r ;;
 door) bash "$here/door.sh" "$p" | tee "$t/said"; r=$?; say "the helpers' door: $(tail -1 "$t/said")"; exit $r ;;
 accounts) bash "$here/accounts.sh" "$p" | tee "$t/said"; r=$?; say "the accounts of one PC: $(tail -1 "$t/said")"; exit $r ;;

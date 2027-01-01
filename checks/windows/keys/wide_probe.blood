@@ -1,0 +1,144 @@
+// Direct ways on Windows, between two processes: what room a socket gets, and how long ten megabytes take. checks/windows/wide.py starts them.
+//   room                              what Windows says a UDP socket has for receiving, before and after `libtailcat.widened`
+//   serve AREA ROOTS ADDRESS_FILE     until ADDRESS_FILE is gone: a small frame comes back, of large ones the last is answered
+//   call ADDRESS_FILE ROOTS TIMES     so many connections, each sends BYTES once the way is direct
+// `wide` after it: with the app's own `ends_win.Here`; `plain`: the same without asking for room.
+namespace app.wide_probe
+
+const BYTES: u64 = 10_000_000
+const PIECE: u64 = 65_536
+
+/// `ends_win.Here` as it was: the sockets have what the system gives.
+pub layer Plain: libtailcat.Trust needs { app.ends_win.Adapters } {
+    fn who() -> libtailcat.Who { .System }
+    fn trusts(_chain: Vec<Vec<u8>>, _host: str) -> bool { false }
+    fn ends() -> Vec<u8> { app.ends_win.ends() }
+}
+
+fn ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
+fn rest(n: u64) needs { std.sys.Clock } { std.sys.Clock.sleep(std.time.nanos(n * 1_000_000)) }
+
+pub fn room() -> u8 needs { std.sys.Stdio, std.sys.Net, std.os.Libc } {
+    let fd = std.sys.bind_udp(std.sys.SocketAddr.unspecified(0)) catch { _ => { app.say("FAIL no socket"); return 1 } }
+    let before = std.os.get_option(fd, std.os.SOL_SOCKET, std.os.SO_RCVBUF) catch { _ => -1 }
+    let sends = std.os.get_option(fd, std.os.SOL_SOCKET, std.os.SO_SNDBUF) catch { _ => -1 }
+    let after = libtailcat.widened(fd)
+    let sent = std.os.get_option(fd, std.os.SOL_SOCKET, std.os.SO_SNDBUF) catch { _ => -1 }
+    std.sys.Net.close_quiet(move fd)
+    app.say("${if before > 0 && after > before { "ok  " } else { "FAIL" }} a UDP socket has $before bytes for receiving by itself and $after once asked for more; for sending $sends and $sent")
+    if before > 0 && after > before { 0 } else { 1 }
+}
+
+/// `Trust`: `ends_win.Here` or `Plain`, by the last word.
+pub fn run(a: [str]) -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, std.sys.Threads, libtailcat.Trust, road.second.Second } {
+    let net = libtailcat.Net.new(libtailcat.Options { roots: a[2].clone(), anyone: true }) catch { _ => return 1 }
+    let r: u8 = try {
+        if a[0] == "serve" { serve(net, std.sys.Fs.read_text(a[1])?, a[3])? } else { call(net, std.sys.Fs.read_text(a[1])?, std.num.parse_u64(a[3])?) }
+    } catch {
+        libtailcat.Bad { code, text } => { app.say("FAIL $code $text"); 1 },
+        _ => { app.say("FAIL it did not begin"); 1 },
+    }
+    net.close()
+    r
+}
+
+fn serve(net: libtailcat.Net, area: str, file: str) -> u8
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, road.second.Second, libtailcat.Trust, std.sys.Stdio } fails { libtailcat.Bad, std.sys.IoError } {
+    let keys = net.keys()?
+    defer std.text.zeroize(mut keys)
+    let c = std.json.Cursor.new(std.bytes.of_str(keys))
+    let (key, psk) = try { (c.str_or("private_key", "")?, c.str_or("preshared_key", "")?) } catch { _ => ("", "") }
+    let config = "{\"key\":\"$key\",\"preshared_key\":\"$psk\",\"region\":$area}"
+    defer { std.text.zeroize(mut key); std.text.zeroize(mut psk); std.text.zeroize(mut config) }
+    let server = net.server(config)?
+    defer net.end(server)
+    net.start(server)?
+    let port = net.listen(server, 47823)?
+    let told = net.info(server)?
+    std.sys.Fs.write(file, std.bytes.of_str(try { std.json.Cursor.new(std.bytes.of_str(told)).str_or("address", "")? } catch { _ => "" }))?
+    std.text.zeroize(mut told)
+    while std.sys.Fs.exists(file)? {
+        // One at a time: the caller makes its next connection when the last has ended.
+        let conn = net.accept(port, 0) catch { _ => break }
+        let w = road.way.Way.answer(net, conn, Vec.new_linear<std.sys.Waker>())
+        let (got, over, right) = (0u64, false, true)
+        while !over {
+            let quiet = true
+            while move w.next() is .Some(e) {
+                quiet = false
+                match move e {
+                    .Open => {},
+                    .Frame { bytes } => if bytes.len() < 100 { let _ = w.send(move bytes) } else {
+                        right = right && bytes[1] == (got / PIECE).to_u8() && bytes[bytes.len() - 1] == 7
+                        got = got + bytes.len()
+                        if got == BYTES { let _ = w.send([if right { 1u8 } else { 0 }, 1]) }
+                    },
+                    .Over { .. } => over = true,
+                }
+            }
+            if quiet { rest(1) }
+        }
+        w.hang_up(net, true)
+        w.close()
+    }
+    net.end(port)
+    0
+}
+
+/// The next frame, or none after `patience` ms or the end.
+fn next(w: road.way.Way, patience: u64) -> Option<Vec<u8>> needs { std.sys.Clock } {
+    let end = ms() + patience
+    while ms() < end {
+        match move w.next() {
+            .Some(.Frame { bytes }) => return .Some(move bytes),
+            .Some(.Over { .. }) => return .None,
+            .Some(.Open) => {},
+            .None => rest(1),
+        }
+    }
+    .None
+}
+
+fn call(net: libtailcat.Net, address: str, times: u64) -> u8
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, road.second.Second, libtailcat.Trust, std.sys.Stdio } {
+    let bad: u8 = 0
+    for _ in 0..times {
+        let w = road.way.Way.call(net, address, 47823, Vec.new_linear<std.sys.Waker>())
+        let began = ms()
+        // Small frames there and back until the way is direct, and five more for the round trip.
+        let (after, trip) = (0u64, 1_000_000u64)
+        while after == 0 && ms() < began + 20_000 {
+            let _ = w.send([0u8, 2])
+            if next(w, 5000) is .None { break }
+            if w.is_direct(net) { after = ms() - began + 1 } else { w.seek(net); rest(50) }
+        }
+        for _ in 0..5 {
+            let t = std.sys.Clock.now()
+            let _ = w.send([0u8, 3])
+            if next(w, 5000) is .Some(_) { trip = std.num.min(trip, (std.sys.Clock.now() - t) / 1000) }
+        }
+        let pieces: Vec<Vec<u8>> = []
+        let at = 0u64
+        while at < BYTES {
+            let p: Vec<u8> = Vec.filled<u8>(std.num.min(PIECE, BYTES - at), 7)
+            p[0] = 0
+            p[1] = (at / PIECE).to_u8()
+            at = at + p.len()
+            pieces.push(move p)
+        }
+        let t0 = ms()
+        for p in pieces { let _ = w.send(p.clone()) }
+        let good = if next(w, 60_000) is .Some(b) { b.len() == 2 && b[0] == 1 } else { false }
+        let took = ms() - t0
+        let good = good && after > 0 && w.is_direct(net)
+        app.say("${if good { "ok  " } else { "FAIL" }} $took ms for $BYTES bytes, direct after $after ms, there and back in $trip us${if good { "" } else { " (direct at the end: ${w.is_direct(net)})" }}")
+        if !good { bad = 1 }
+        w.hang_up(net, false)
+        let end = ms() + 3000
+        while !w.done() && ms() < end { rest(1) }
+        w.hang_up(net, true)
+        w.close()
+
+    }
+    bad
+}
