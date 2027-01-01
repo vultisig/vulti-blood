@@ -18,6 +18,7 @@ extern service PhotoKit {
     @objc("away") fn away(v: ui_shell.cf.Ref) -> bool
     @objc("presentedViewController") fn child(c: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
     @objc("presentingViewController") fn parent(c: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("isEqual:") fn same(a: ui_shell.cf.Ref, b: ui_shell.cf.Ref) -> bool
     @objc("presentViewController:animated:completion:") fn present(c: ui_shell.cf.Ref, p: ui_shell.cf.Ref, animated: bool, done: Option<ui_shell.cf.Ref>)
     @objc("dismissViewControllerAnimated:completion:") fn dismiss(c: ui_shell.cf.Ref, animated: bool, done: Option<ui_shell.cf.Ref>)
     @objc("setModalInPresentation:") fn modal(p: ui_shell.cf.Ref, yes: bool)
@@ -41,6 +42,19 @@ fn presenter() -> Option<ui_shell.cf.Ref> needs { PhotoKit, Kit, objc.Runtime } 
     .None
 }
 
+/// Off the screen. One that has no parent yet may be on its way: then it is asked of the window's page, which knows what it shows.
+fn put_away(sheet: ui_shell.cf.Ref) needs { PhotoKit, Kit, objc.Runtime } {
+    let up = PhotoKit.parent(sheet).is_some() // fn put_away
+    if up { PhotoKit.dismiss(sheet, false, .None); return }
+    let .Some(app) = objc.Runtime.get_class(c"UIApplication") else { return }
+    let windows = PhotoKit.windows(PhotoKit.app(app))
+    for i in 0..Kit.count(windows) {
+        let .Some(c) = PhotoKit.controller(Kit.at(windows, i)) else { continue }
+        // Another's sheet stays: UIKit refused this one for it.
+        if PhotoKit.child(c) is .Some(shows) && PhotoKit.same(shows, sheet) { PhotoKit.dismiss(c, false, .None) }
+    }
+}
+
 struct PhonePick {
     delegate_box: u64
     camera: bool = false
@@ -51,6 +65,7 @@ struct PhonePick {
     pending: u64 = 0
     task: Option<ui_shell.cf.Ref> = .None
     out: Photos = Photos { files: [], missed: 0 }
+    shown: Shown = Shown {}
 }
 struct PhotoData { ready: bool = false, bytes: Vec<u8> = [] }
 
@@ -78,7 +93,6 @@ fn still_begin() -> u64 needs { PhotoKit, ui_shell.camera.Av, DocumentKit, Kit, 
     PhotoKit.modal(p, true)
     PhotoKit.source(p, 1)
     PhotoKit.present(parent, p, true, .None)
-    if PhotoKit.parent(p).is_none() { phone_drop_delegate(box); return 0 }
     std.hot.box_new<PhonePick>(PhonePick { delegate_box: box, most: 1, camera: true })
 }
 
@@ -104,15 +118,14 @@ fn phone_begin(most: u64) -> u64 needs { PhotoKit, Kit, objc.Runtime, objc.Class
     Kit.hear(p, .Some(delegate))
     PhotoKit.modal(p, true)
     PhotoKit.present(parent, p, true, .None)
-    if PhotoKit.parent(p).is_none() { phone_drop_delegate(box); return 0 }
     std.hot.box_new<PhonePick>(PhonePick { delegate_box: box, most })
 }
 
-fn phone_drop_delegate(box: u64) needs { PhotoKit, Kit, ui_shell.cf.Sys } {
+fn phone_drop_delegate(box: u64) needs { PhotoKit, Kit, objc.Runtime, ui_shell.cf.Sys } {
     let .Some(k) = std.hot.try_box_into_inner<Pick>(box) else { return }
     if k.picker is .Some(p) {
         Kit.hear(p, .None)
-        if k.up && PhotoKit.parent(p).is_some() { PhotoKit.dismiss(p, false, .None) }
+        if k.up { put_away(p) }
     }
     for held in [k.picker, k.chosen, k.delegate] { if held is .Some(r) { ui_shell.cf.claim(r).drop() } }
     PhotoKit.release(k.done)
@@ -194,11 +207,15 @@ fn load_still(mut state: PhonePick, info: ui_shell.cf.Ref) -> u64 needs { PhotoS
     load_one(mut state, writer.lend(), PHOTO_LIMIT)
 }
 
-fn poll_phone(mut state: PhonePick) -> Option<Photos> needs { PhotoSize, PhotoKit, Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } {
+fn poll_phone(mut state: PhonePick, now: u64) -> Option<Photos> needs { PhotoSize, PhotoKit, Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } {
     let box = state.delegate_box
     let (up, done, picker, chosen) = std.hot.with_box<Pick, (bool, ui_shell.wait.Semaphore, Option<ui_shell.cf.Ref>, Option<ui_shell.cf.Ref>)>(box) { p => (p.up, p.done, p.picker, p.chosen) }
     if up {
-        if !done.came() { return .None }
+        if !done.came() {
+            let .Some(p) = picker else { return .Some(Photos { files: [], missed: 1 }) }
+            // It never came: as a picture that could not be had. It went without a word: none was picked.
+            return match state.shown.look(PhotoKit.parent(p).is_some(), now) { .Undecided | .There => .None, .Refused => .Some(Photos { files: [], missed: 1 }), .Gone => .Some(Photos { files: [], missed: 0 }) }
+        }
         std.hot.with_box_mut<Pick, ()>(box) { mut p => p.up = false }
         if picker is .Some(p) { Kit.hear(p, .None); PhotoKit.dismiss(p, true, .None) }
         if chosen is .Some(all) {
@@ -240,12 +257,12 @@ pub fn phone_open(most: u64, camera: bool) -> u64 needs { std.Unsafe, std.os.Lib
     provide { PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { phone_begin(most) }
 }
 /// Since 0.0.27 a function gives out a layer over the system's calls only if it was handed those.
-fn poll_with_block(mut state: PhonePick) -> Option<Photos> needs { PhotoSize, PhotoKit, Kit, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch } {
-    provide { objc.DarwinBlockRuntime } { poll_phone(mut state) }
+fn poll_with_block(mut state: PhonePick, now: u64) -> Option<Photos> needs { PhotoSize, PhotoKit, Kit, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch } {
+    provide { objc.DarwinBlockRuntime } { poll_phone(mut state, now) }
 }
-pub fn phone_next(handle: u64) -> Option<Photos> needs { std.Unsafe, std.os.Libc } {
+pub fn phone_next(handle: u64, now: u64) -> Option<Photos> needs { std.Unsafe, std.os.Libc } {
     std.hot.with_box_mut<PhonePick, Option<Photos>>(handle, |mut state: PhonePick| -> Option<Photos> {
-        provide { PhotoSize, PhotoKit, Kit, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { poll_with_block(mut state) }
+        provide { PhotoSize, PhotoKit, Kit, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { poll_with_block(mut state, now) }
     })
 }
 pub fn phone_end(handle: u64) needs { std.Unsafe, std.os.Libc } {
@@ -257,5 +274,5 @@ pub fn phone_end(handle: u64) needs { std.Unsafe, std.os.Libc } {
         provide { PhotoKit, ui_shell.cf.Sys } { PhotoKit.cancel(task); ui_shell.cf.claim(task).drop() }
     }
     for b in mut state.out.files { b.zeroize() }
-    provide { PhotoKit, Kit, ui_shell.cf.Sys } { phone_drop_delegate(state.delegate_box) }
+    provide { PhotoKit, Kit, objc.Runtime, ui_shell.cf.Sys } { phone_drop_delegate(state.delegate_box) }
 }

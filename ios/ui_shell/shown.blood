@@ -1,0 +1,27 @@
+// Whether a sheet that UIKit was asked to show is up, was refused, or has gone. UIKit says so by `presentingViewController`, and on iOS 27 not in the turn in which it was
+// asked: a sheet that was given up for that stayed on the screen with nobody to hear it. So nothing is concluded from one look: this is the one place that asks.
+namespace ui_shell.show
+
+/// So many looks, a turn of the app each, and so many milliseconds, before no parent means anything.
+const SHOWN_LOOKS: u64 = 5
+const SHOWN_MS: u64 = 1000
+
+@derive(Copy, Eq, Show) pub enum Sight { Undecided, There, Refused, Gone }
+/// `seen`: it was up once. `looks`, `since`: how often and since when it has had no parent, one after another.
+@derive(Copy) pub struct Shown { seen: bool = false, looks: u64 = 0, since: u64 = 0 }
+
+/// `up`: it has a parent now; `now` in milliseconds.
+pub fn Shown.look(mut s: Shown, up: bool, now: u64) -> Sight {
+    if up { s = Shown { seen: true }; return .There }
+    if s.looks == 0 || now < s.since { s.since = now }
+    s.looks += 1
+    if s.looks <= SHOWN_LOOKS || now - s.since < SHOWN_MS { return .Undecided }
+    if s.seen { .Gone } else { .Refused }
+}
+
+/// Of a sheet without a delegate: the person closed it. At once where it was seen up, for they are waiting.
+pub fn Shown.closed(mut s: Shown, up: bool, now: u64) -> bool {
+    let seen = s.seen
+    let sight = s.look(up, now)
+    !up && (seen || sight == .Refused)
+}

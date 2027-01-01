@@ -11,6 +11,7 @@ struct Preview {
     controller: ui_shell.cf.Ref
     source: ui_shell.cf.Ref
     file: ui_shell.cf.Ref
+    shown: Shown = Shown {}
 }
 
 pub fn preview_folder() -> Option<str> needs { std.Unsafe, std.os.Libc } {
@@ -29,12 +30,11 @@ fn preview_start(path: str) -> u64 needs { PreviewKit, PhotoKit, Kit, objc.Runti
     let state = Preview { controller: sheet.park(), source: source.park(), file: file.park() }
     Kit.source(state.controller, .Some(state.source))
     PhotoKit.present(parent, state.controller, true, .None)
-    if PhotoKit.parent(state.controller).is_none() { preview_drop(move state); return 0 }
     std.hot.box_new<Preview>(move state)
 }
 
-fn preview_drop(move p: Preview) needs { PhotoKit, Kit, ui_shell.cf.Sys } {
-    if PhotoKit.parent(p.controller).is_some() { PhotoKit.dismiss(p.controller, false, .None) }
+fn preview_drop(move p: Preview) needs { PhotoKit, Kit, objc.Runtime, ui_shell.cf.Sys } {
+    put_away(p.controller)
     Kit.source(p.controller, .None)
     for held in [p.controller, p.source, p.file] { ui_shell.cf.claim(held).drop() }
 }
@@ -43,13 +43,12 @@ pub fn preview_open(path: str) -> u64 needs { std.Unsafe, std.os.Libc } {
     provide { PreviewKit, PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys } { preview_start(path) }
 }
 
-pub fn preview_done(h: u64) -> bool needs { std.Unsafe, std.os.Libc } {
-    let sheet = std.hot.with_box<Preview, ui_shell.cf.Ref>(h, { p => p.controller })
-    provide { PhotoKit } { PhotoKit.parent(sheet).is_none() }
+pub fn preview_done(h: u64, now: u64) -> bool needs { std.Unsafe, std.os.Libc } {
+    std.hot.with_box_mut<Preview, bool>(h, |mut p: Preview| -> bool { provide { PhotoKit } { p.shown.closed(PhotoKit.parent(p.controller).is_some(), now) } })
 }
 
 pub fn preview_end(h: u64) needs { std.Unsafe, std.os.Libc } {
     if move std.hot.try_box_into_inner<Preview>(h) is .Some(p) {
-        provide { PhotoKit, Kit, ui_shell.cf.Sys } { preview_drop(move p) }
+        provide { PhotoKit, Kit, objc.Runtime, ui_shell.cf.Sys } { preview_drop(move p) }
     }
 }
