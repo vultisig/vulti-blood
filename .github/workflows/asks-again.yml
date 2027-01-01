@@ -1,0 +1,42 @@
+# The part "asks" again and again on two commits, to tell whether a red is the newer one's. Runs by a push to its own branch alone; not for main.
+name: asks-again
+on: { push: { branches: [vulti-wip/asks-again] } }
+permissions: { contents: read }
+env: { VT: /opt/vt-gate, BLOOD_CACHE_DIR: /opt/vt-gate/cache, VB_DB: /opt/vt-gate/db }
+jobs:
+  asks:
+    name: ${{ matrix.at }} ${{ matrix.k }}
+    strategy:
+      fail-fast: false
+      matrix:
+        at: [32d0432ed797c9d560faf4121af8ee33db9dd0b5, e073d6164a72a2cc36968961782ba7bf8648cb8e]
+        k: [1, 2, 3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false, ref: "${{ matrix.at }}" }
+      - run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: |
+            /opt/vt-gate/compiler
+            /opt/vt-gate/src
+            /opt/vt-gate/std
+            /opt/vt-gate/std-of
+          key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
+      - name: Tools
+        run: checks/ci/tools.sh
+      - name: Eight times
+        shell: bash
+        run: |
+          . "$VT/env.sh"; export VB_DB=off; grep -m1 'model name' /proc/cpuinfo; w="$RUNNER_TEMP/ws"; here=$PWD
+          blood/ui_app/workspace.sh "$w" > /dev/null; (cd "$w" && blood build app.main --release --symbols -o "$w.eye") | tail -1
+          red=0
+          for i in 1 2 3 4 5 6 7 8; do
+            MOMENTS=3:0,3:1,3:4 checks/net/iroh/app/gate.sh "$w.eye" "$w.asks" > said 2>&1 || { red=$((red+1)); echo "--- round $i RED"
+              for f in "$w".asks/run/*a.log "$w".asks/run/*b.log; do echo "-- $(basename "$f")"; grep -vE "expectnot|press Share|press Done|sleep" "$f" | tail -150 | sed -E 's/[0-9a-zA-Z+\/_-]{24,}/<long>/g; s/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/<ip>/g' | cut -c1-220; done; }
+            echo "round $i: $(grep -cE '^ok   ask' said) shown, $(grep -cE '^BAD' said) bad; $(tail -1 said)"; grep -E '^BAD' said || :
+            rm -rf "$w.asks"
+          done
+          echo "TOTAL ${{ matrix.at }}: $red of 8 red"
