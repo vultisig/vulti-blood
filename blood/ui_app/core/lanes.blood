@@ -92,7 +92,14 @@ pub fn post(mut c: app.link.Channel, m: [u8]) -> bool needs { app.link.Link } {
 }
 
 /// Whether a file's piece can go now; if not, in a later round.
-pub fn room(c: app.link.Channel) -> bool { for x in c.many { return x.link.takes(400_000, false) }; true }
+/// Only as much as its connection takes soon (`Link.room`), or what a person waits for would stand behind megabytes of it.
+pub fn room(c: app.link.Channel) -> bool needs { app.link.Link } {
+    for x in c.many {
+        if !x.link.takes(400_000, false) { return false }
+        for l in x.lanes { if x.link.way() == .Some(l.name) { return app.link.Link.room(l.sid, l.host) } }
+    }
+    true
+}
 /// A piece of a file, `m`: it is not kept here, but read again if it has to go by another way. False: as `post`.
 pub fn post_piece(mut c: app.link.Channel, id: str, at: u64, seq: u64, m: [u8]) -> bool needs { app.link.Link } {
     let now = app.link.Link.now()
