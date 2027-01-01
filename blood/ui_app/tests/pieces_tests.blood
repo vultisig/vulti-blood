@@ -560,6 +560,7 @@ test "a second tap where Share or Show code was, at once or soon after, leaves t
             assert app.heard_code(mut w.s, read(asks("after$by_clock", true)), 2)
             w.s.items.asked.forget(w.s.now)
             assert app.screens_tests.seen(mut w).contains("AXButton Share") && w.s.items.asked.waits.is_empty()
+            w.s.items.asked.since = 0
             w.send(.Items { msg: .CloseCode })
             app.work(mut w.s)
             assert w.s.items.asked.piece.is_none()
@@ -725,6 +726,33 @@ test "a code that is only read stays, and its button says that another waits; on
         w.draw()
         w.s.items.member = app.MemberAsk { id: "m" }
         assert shared(mut w, "Share") == "" && up(w) == "" && answers(w.s).ends_with("sent") && w.s.items.member.since == w.s.now
+        w.s.close()
+    }
+}
+
+test "a Lock leaves the ask that is up where it is, also while it is being shared; what waits behind it waits on, 32 at the most; nothing closes an ask in the moment it came up" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = three()?
+        assert app.heard_code(mut w.s, wants("one", "elm.example", "ada"), 2) && app.heard_code(mut w.s, wants("two", "fir.example", "ada"), 2)
+        w.draw()
+        // Escape, held down since the one before.
+        w.scene.input_with(mut w.s, .Key { key: .Escape }, app.draw, app.walk.on)
+        app.work(mut w.s)
+        assert up(w) == "two" && answers(w.s) == ""
+        for busy in [false, true] {
+            w.s.items.asked.busy = busy
+            app.items.close(mut w.s)
+            assert up(w) == "two" && w.s.items.asked.waits.len() == 1 && w.s.items.asked.waits[0].piece.id == "one"
+        }
+        later(mut w, 2)
+        w.scene.input_with(mut w.s, .Key { key: .Escape }, app.draw, app.walk.on)
+        app.work(mut w.s)
+        assert up(w) == "one" && answers(w.s) == "two no"
+        w.s.items.asked.drop()
+        for i in 0..40u64 { w.s.items.split = app.pieces.Model {}; assert app.heard_code(mut w.s, wants("n$i", "elm.example", "user$i"), 2) }
+        assert up(w) == "n39" && w.s.items.asked.waits.len() == 32 && w.s.items.asked.waits[0].piece.id == "n7"
         w.s.close()
     }
 }

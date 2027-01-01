@@ -25,6 +25,7 @@ pub struct CodeAsk { piece: Option<app.pieces.Piece> = .None, back: bool = false
 pub struct CodeWaits { piece: app.pieces.Piece, from: u8 }
 /// As long as an agent's Allow is dead (screens/d_agent.blood), in seconds.
 const TAKES_OVER: u64 = 2
+const WAIT_MOST: u64 = 32
 fn taken_over(since: u64, now: u64) -> bool { since == 0 || now >= since + TAKES_OVER }
 /// A dead button comes alive by itself.
 fn asks_soon(s: App) -> bool { (s.items.asked.piece.is_some() && !taken_over(s.items.asked.since, s.now)) || (!s.items.member.id.is_empty() && !taken_over(s.items.member.since, s.now)) }
@@ -36,12 +37,13 @@ fn CodeAsk.stays(a: CodeAsk, now: u64) -> bool { a.fresh && now < a.came + STAYS
 /// After each message: the time begins when the window has the code to draw.
 pub fn tend_code_ask(mut s: App, mut c: ui.Cmds<Msg>) { if s.items.asked.fresh && !s.items.asked.timed { s.items.asked.timed = true; c.after(std.time.Duration { ns: STAYS_NS }, .Items { msg: .Settled }) } }
 
-/// The joined code goes; the ask stays, or the newest of those that waited takes its place.
+/// The joined code goes, and the newest of those that waited behind it is up. One that has no answer yet stays as it is.
 pub fn CodeAsk.forget(mut a: CodeAsk, now: u64) {
+    let over = a.code.is_some() || a.failed
     if move std.mem.replace(mut a.code, .None) is .Some(t) { let x = move t; std.text.zeroize(mut x.secret) }
     a.fresh = false
     a.timed = false
-    if !a.waits.is_empty() { a.follow(now) }
+    if over && !a.waits.is_empty() { a.follow(now) }
 }
 fn CodeAsk.drop(mut a: CodeAsk) {
     for w in mut a.waits { w.piece.wipe() }
@@ -69,7 +71,9 @@ fn CodeAsk.tidy(mut a: CodeAsk, now: u64) -> bool {
 }
 fn CodeAsk.leave_out(mut a: CodeAsk, which: |CodeWaits| -> bool) {
     let keep: Vec<CodeWaits> = []
-    for w in move std.mem.replace(mut a.waits, []) { let x = move w; if which(x) { x.piece.wipe() } else { keep.push(move x) } }
+    // So many at the most, the newest.
+    let more = a.waits.len().saturating_sub(WAIT_MOST)
+    for w in move std.mem.replace(mut a.waits, []) { let x = move w; if more > 0 || which(x) { more = more.saturating_sub(1); x.piece.wipe() } else { keep.push(move x) } }
     a.waits = move keep
 }
 /// Whether another ask is hidden by the one that is up: of another device of this vault, or of a member.
@@ -131,6 +135,7 @@ fn code_arrived(mut s: App, move piece: app.pieces.Piece, from: u8, me: u8) {
     let again = s.items.asked.from == from && (if s.items.asked.piece is .Some(a) { same_login(a, p) } else { false })
     if s.items.asked.busy || (s.items.asked.code.is_some() && !s.items.asked.sent) {
         s.items.asked.waits.push(CodeWaits { piece: move p, from })
+        let _ = s.items.asked.tidy(s.now)
         return
     }
     let back = p.back
@@ -146,6 +151,7 @@ fn code_arrived(mut s: App, move piece: app.pieces.Piece, from: u8, me: u8) {
     else if s.items.asked.code.is_none() && s.items.asked.piece is .Some(a) { if !same_login(a, p) { let (h, u) = (a.host.clone(), a.username.clone()); s.items.split.shown(h, u, me) } }
     s.items.asked.waits.push(CodeWaits { piece: move p, from })
     s.items.asked.follow(s.now)
+    let _ = s.items.asked.tidy(s.now)
     if !over { s.items.asked.since = 0 }
 }
 /// The one that is up has not been answered, and a field waits for it: it waits with the others.
@@ -372,7 +378,7 @@ fn copy_ask(mut s: App, mut c: ui.Cmds<Msg>) {
 
 /// Done, Esc: a device whose field still waits hears that there is no code.
 fn close_code(mut s: App) needs { app.device.Disk } {
-    if !std.mem.replace(mut s.items.asked.closes, false) || s.items.asked.stays(s.now) { return }
+    if !std.mem.replace(mut s.items.asked.closes, false) || s.items.asked.stays(s.now) || !taken_over(s.items.asked.since, s.now) { return }
     let .Some(p) = s.piece_asked() else { return }
     defer p.wipe()
     if s.items.asked.back { s.items.split.deny(p.id, s.now) }
@@ -457,7 +463,7 @@ pub fn draw_code_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                     app.look.button(mut v, "share", s.t("Share"), .Primary, may, c, .Items { msg: .ShowCode })
                 } else {
                     if asks { app.look.button(mut v, "show", s.t(if p.totp.fixed { "Show CVV" } else { "Show code" }), .Primary, may, c, .Items { msg: .ShowCode }) }
-                    app.look.button(mut v, "done", s.t(if others_ask(s) { "Next" } else { "Done" }), .Secondary, !a.stays(s.now), c, .Items { msg: .CloseCode })
+                    app.look.button(mut v, "done", s.t(if others_ask(s) { "Next" } else { "Done" }), .Secondary, !a.stays(s.now) && taken_over(a.since, s.now), c, .Items { msg: .CloseCode })
                 }
             }
         }
