@@ -230,8 +230,8 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
         std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { if f.get("over.$sid").is_some() || (!host && n == 0 && f.get("dial.$sid").is_none() && f.get("met.sid.$sid").is_none()) { false } else { f.set(at(sid, host, n), frame); true } })
     }
     fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
-        // "still.<sid>": its frames stay on the way.
-        std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { if f.get("still.$sid").is_some() { .None } else { f.take(at(sid, !host, n)) } })
+        // "still.<sid>": its frames stay on the way; "still.<sid>.<name>": those to that device alone.
+        std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { if f.get("still.$sid").is_some() || f.get("still.$sid.$called").is_some() { .None } else { f.take(at(sid, !host, n)) } })
     }
     // A test puts "ways.<name>", eight bytes, there for a device that knows more than one way, "clock" with the ms, "by.<sid>" and "way.<sid>"; and reads "more.<name>".
     fn salt() -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Files, Vec<u8>>(files, |mut f: app.device.Files| -> Vec<u8> { f.get("ways.$called") ?? [] }) }
