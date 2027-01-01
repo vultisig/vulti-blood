@@ -32,7 +32,7 @@ while [ $k -lt $3 ]; do k=$((k + 1)); was=$(kept); phone; heard "takes the conne
 echo "killed: $none before its share was saved, $saved after; files half written beside: $($W shell "ls $d" | grep -c tmp)"
 for t in 1 2 3; do phone; heard "takes the connection"; $YES > /dev/null; heard "is kept|the watch is added \((Fail|null)" && $H shell "logcat -d -s pair" | grep -q "is kept" && break; done
 $H shell "logcat -d -s pair" | grep "checks," | cut -c32-; $H shell "logcat -d -s pair" | grep -q "6 checks, 0 failed" || bad "not added after the kills"
-echo "-- $4 presses anywhere (two of them, \"...\" and Stop, end the help for every vault: the shares may be gone after it, and phones.xml empty)"; # Other apps' faults are passed over: Google's own screen ends again and again in an emulator whose Google services are switched off (pair.sh's notes).
+echo "-- $4 presses anywhere (they may find Stop: the shares are gone then, and phones.xml empty)"; # Other apps' faults are passed over: Google's own screen ends again and again in an emulator whose Google services are switched off (pair.sh's notes).
 $W shell "monkey -p $p --throttle 40 --pct-syskeys 0 --ignore-crashes --ignore-timeouts -s 7 -v $4" | grep -E "^// (CRASH|NOT RESP)|aborted|Events injected" | sed 's/ (pid.*//' | sort | uniq -c
 c=$($W shell "logcat -d -b crash" | grep -c "Process: $p"); [ "$c" = 0 ] || bad "$c crashes"; front > /dev/null; sleep 5; [ -n "$($W shell pidof $p)" ] || bad "it does not run in the end"
 [ "$(kept | wc -l)" -gt 0 ] || [ "$($W shell "grep -c string /data/data/$p/shared_prefs/phones.xml")" = 0 ] || bad "the shares are gone and nobody pressed Stop"

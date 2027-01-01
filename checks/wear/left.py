@@ -2,8 +2,7 @@
 """left.py SERIAL PACKAGE WORK mark | look [--broken]      what the built watch app leaves outside its memory: files, logs, crash reports, pictures of its screen.
 
 For a rooted emulator with a DEBUGGABLE build (WEAR_FOR_EMULATOR) that helps a TEST vault. `mark` before the vault is made: from then on every file under
-/data that is new or changed is looked at. `look` reads the app's own state out of its memory (the test vault's share, part key and code pieces, as the
-running app has them), ends the app in four ways that write a report (a native fault, an exception, a frozen main thread, a bug report), and searches
+/data that is new or changed is looked at. `look` takes the test vault's share, part key and code pieces from the running app as needles, ends the app in four ways that write a report (a native fault, an exception, a frozen main thread, a bug report), and searches
 the files, every log buffer and the reports for any 8 bytes in a row of a secret, raw, in hex, in base64 and in the words of a memory dump.
 Nothing secret is printed: names, lengths and places only. --broken: a secret is put into a log, a file and a dump by hand first; each must be found.
 Ends with 1 when something is found (with --broken: when something is not)."""
@@ -17,7 +16,7 @@ pid = lambda: text(sh(f"pidof {pkg}")).strip().split(" ")[0]
 if what == "mark":
     sh("logcat -b all -c; rm -f /data/misc/logd/logcat* /data/tombstones/* /data/system/dropbox/* /data/anr/*; touch /data/local/tmp/mark"); print("marked"); sys.exit()
 
-# ---- the secrets, from the app's memory: the state's JSON as Kotlin wrote it
+# ---- the needles
 comp = f"{pkg}/com.vulti.watch.WatchActivity"
 def again(): sh(f"input keyevent KEYCODE_WAKEUP; am start -W -n {comp}"); time.sleep(12)
 # To the front again: it reads its states then, and they are in its memory for a while.
@@ -78,7 +77,7 @@ def dumped(t):
         else: b += b"".join(b"\0" + bytes.fromhex(x.decode())[::-1] for x in re.findall(rb"\b[xw]\d+\s+([0-9a-f]{16})\b", line))
     return bytes(b)
 assert search(b"abc" + next(iter(next(iter(secret.values())))) + b"def"), "the search does not see what is there"
-print(f"in the app's own memory, as in the released one's: {'found' if search(memory) else 'NOT FOUND'}"); del memory
+print(f"the search finds its needles where they were taken from: {'yes' if search(memory) else 'NO'}"); del memory
 
 if "--broken" in more:
     x = max((y for v in secret.values() for y in v), key=len)[-24:]; h = x.hex()
