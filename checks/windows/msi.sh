@@ -16,6 +16,7 @@ why() { [ -s "$P/msi.log" ] && tr -d '\0' < "$P/msi.log" | grep -aiE "error|retu
 hosts() { local n=0; for b in 'Google\Chrome' 'BraveSoftware\Brave-Browser' 'Microsoft\Edge' Chromium Mozilla; do wine reg query "HKCU\\Software\\$b\\NativeMessagingHosts\\com.vulti.blood.screens.host" /ve > /dev/null && n=$((n + 1)); done; echo $n; }
 files="vulti.exe vulti-native-host.exe vulti-mcp.exe symbols.otf vulti.ico LICENSE.txt NOTICE THIRD-PARTY-NOTICES.md extension/manifest.json"
 ok "26.46.4463 goes on" msi /i "$(dirname "$old")/setup-was.msi"; ok "and is in the list" test "$(listed)" = 26.46.4463
+ok "26.64.4464 over it" msi /i "$(dirname "$old")/setup-64.msi"; ok "and is in the list" test "$(listed)" = 26.64.4464
 ok "a silent install over it ends well" msi /i "$old"; [ $bad = 0 ] || { why 40; tr -d '\0' < "$P/msi.log" | tail -30 | cut -c1-300; echo "$good went well, $bad did not"; exit 1; }
 for f in $files; do ok "$f is there" test -s "$D/$f"; done; ok "the Start menu has it" test -s "$menu"; ok "the desktop has it" test -s "$U/Desktop/$N.lnk"
 ok "Windows' list of programs has its version" test "$(listed)" = "$V"
@@ -25,7 +26,7 @@ ok "the EXE refuses beside it" no wine "$exe" /S; ok "and has changed nothing" t
 ok "the same again over itself" msi /i "$old"
 was=$(sha256sum < "$D/vulti.exe"); b=$bad; ok "a newer one over it" msi /i "$new"; [ $bad = $b ] || why; ok "the program is the newer one's" no test "$was" = "$(sha256sum < "$D/vulti.exe")"; for f in $files; do ok "$f is there still" test -s "$D/$f"; done
 ok "and the list has the newer one's alone" test "$(listed)" = "$X"
-ok "26.46.4463 is refused now" no msi /i "$(dirname "$old")/setup-was.msi"
+ok "26.46.4463 is refused now" no msi /i "$(dirname "$old")/setup-was.msi"; ok "and 26.64.4464" no msi /i "$(dirname "$old")/setup-64.msi"
 ok "the browsers still know the app" test "$(hosts)" = 2
 ok "an older one is refused" no msi /i "$old"
 b=$bad; ok "off again" msi /x "$new"; [ $bad = $b ] || why; for f in $files; do ok "$f is gone" no test -e "$D/$f"; done; ok "its folder is gone" no test -e "$D"

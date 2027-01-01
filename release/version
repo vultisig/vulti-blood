@@ -4,5 +4,5 @@
 #   BUILD    the same number for the systems (Play's versionCode, Apple's CFBundleVersion, Windows, the Debian revision, the RPM release): 4400 + VERSION's
 #            second part, as the Blood apps on people's devices have 4462 and a system takes only a higher one. Shown to nobody, never lowered.
 # release/names.py --installed (in the gate) and release/lib.sh are red when the two do not go together.
-VERSION=26.64
-BUILD=4464
+VERSION=26.65
+BUILD=4465
