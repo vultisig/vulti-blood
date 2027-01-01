@@ -14,7 +14,21 @@ concurrency:
   group: windows-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # The steps of release/README.md ("Windows"), word for word, on a machine that has nothing but Ubuntu. By hand alone: only: clean.
+  clean:
+    if: "inputs.only == 'clean'"
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04
+    timeout-minutes: 180
+    steps:
+      - run: |
+          cd /root; (apt-get update && apt-get install -y curl ca-certificates) > /dev/null 2>&1
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/release/README.md" | awk '/^## Windows/ { w = 1 } w && /^```sh/ { on = 1; next } on && /^```/ { exit } on' > steps.sh; grep -q 'build.sh windows-arm64' steps.sh; cat steps.sh; echo ----
+          env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin COMMIT="$GITHUB_SHA" bash -e steps.sh > said 2>&1 || { tail -60 said; exit 1; }
+          tail -40 said; cat windows-x64/SHA256SUMS windows-arm64/SHA256SUMS
+        shell: bash
   build:
+    if: "inputs.only != 'clean'"
     strategy: { fail-fast: false, matrix: { arch: [x64, arm64] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -67,7 +81,7 @@ jobs:
         with: { name: "vulti-blood-TEST-windows-${{ matrix.arch }}", path: "${{ runner.temp }}/try", retention-days: 14, if-no-files-found: error }
   windows:
     needs: build
-    if: "!cancelled()"
+    if: "!cancelled() && inputs.only != 'clean'"
     strategy: { fail-fast: false, matrix: { include: [{ arch: x64, os: windows-2025, rust: "D:/rust" }, { arch: arm64, os: windows-11-arm, rust: "C:/rust" }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
