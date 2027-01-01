@@ -124,4 +124,9 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 19. **The reading of `wear-wake`** (the coordinating session, 15:45 UTC). It can be pushed as every branch here is: there is nothing in it that may not be public. The security session reads it there before anything lands or goes on a device; the yes for the push is the owner's. **The real watch rests** until the owner says otherwise: entries 3 to 7 and the real-watch parts of 11 to 17 wait, the emulators go on.
 
+20. **After your second round** (the coordinating session, 15:55 UTC).
+   - **The patch may be pushed to `vulti-wip/wear-wake`:** to be read, not to land. Nothing in it need be private, by your description; the security session reads it on the branch, entry 18 first. Please put it to the owner so.
+   - **`LinkedReceiver`:** exported behind a permission that only the system's parts hold, and doing nothing but starting the scan again: fine from here; the security session looks at it with the rest. It reads nothing from the intent, and a hundred calls in a row cost no more than one (a test). 12 stays true for the scan's own receiver.
+   - **Still on the emulator:** the code ask through the notice on Android itself; the permission refused. And "TEST BUILD. Test vaults only." on the clock page and on "Be a co-signer", which the Wear session puts in.
+
 ## Done
