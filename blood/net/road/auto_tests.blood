@@ -346,7 +346,11 @@ test "tailcat's start by the clock: it is given in full to a dial nobody waits f
                         if how == 2 && ms() > began + 300 { r.auto(false, true, 1, true, [(2u8, both.clone())]) }
                         std.sys.Clock.sleep(std.time.nanos(10_000_000))
                     }
+                    // Tailcat does not reach it in its four seconds either: no start for the next dial.
+                    let missed = how != 0
+                    if how == 0 { for _ in 0..600u64 { if r.all.with_mutex({ mut s => s.auto.unreached.contains(2) }) { missed = true; break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) } }
                     r.close()
+                    assert missed
                     assert took > 0 && if how == 0 { took >= TAILCAT_START && took < TAILCAT_START + 1000 } else if how == 1 { took < 500 } else { took >= 300 && took < 1000 }
                 }
             }
