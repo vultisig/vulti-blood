@@ -119,6 +119,7 @@ def world():
             time.sleep(.1); assert r.run.poll() is None, (new / "relays.log").read_text()
         else: raise SystemExit("far: no relays")
         got = {f: r.sh(f"cat {r.dir}/net/{f}") for f in ("ca.pem", "root.pem", "area.json")}
+    if os.environ.get("RMEM") and place != "here": [room(m) for m in (a, b)]
     for k, m in enumerate((a, b, *third), 1): home(m, k); [m.write(f"{m.dir}/{f}", t) for f, t in (got.items() if not PUBLIC else ())]
 
 def home(m, k):
@@ -133,6 +134,12 @@ nft "table ip names {{ chain o {{ type nat hook output priority -100; ip daddr 1
 nft "table inet bad {{ chain o {{ type filter hook output priority 0; }}; chain i {{ type filter hook input priority 0; }}; }}"'
 mkdir -p /etc/netns/{n}; grep ^nameserver /run/systemd/resolve/resolv.conf > /etc/netns/{n}/resolv.conf 2>/dev/null || :""")
     m.write(f"/etc/netns/{n}/hosts", hosts)
+def room(m, back=False):
+    """RMEM=212992: the usual Linux lets a program have no more for a socket; the rented machines were set to 8 MB by hand. For this part alone, under the lock. The value
+    before is written down and set back at the end, and by a timer of the machine's own should this run break off."""
+    f = "/srv/trav/rmem-before"; key = "net.core.rmem_max"
+    if back: m.sh(f"test -s {f} && sysctl -qw {key}=$(cat {f}) && rm {f}; systemctl stop trav-rmem.timer 2>/dev/null; :", must=False)
+    else: m.sh(f"test -s {f} || sysctl -n {key} > {f}; systemctl stop trav-rmem.timer 2>/dev/null; systemctl reset-failed trav-rmem.service 2>/dev/null; systemd-run -q --unit trav-rmem --on-active=1800 sh -c 'test -s {f} && sysctl -qw {key}=$(cat {f}) && rm {f}'; sysctl -qw {key}={int(os.environ['RMEM'])}")
 def unhome(m):
     if hasattr(m, "ns"): m.sh(f"rm -rf /dev/shm/trav-{m.name} /dev/shm/trav-{m.name}.pcap; ip netns pids {m.ns} 2>/dev/null | xargs -r kill -9; ip netns del {m.ns}; ip link del {m.ns}o 2>/dev/null; nft delete table ip {m.ns}; rm -rf /etc/netns/{m.ns}", must=False)
 
@@ -166,8 +173,9 @@ def untunnel(m):
 def walk(m, home_, name, script, mode=None, x=None):
     d = f"{m.dir}/run"; m.write(f"{d}/{name}.txt", script); mode = mode or way
     env = f"VULTI_NET={mode} VULTI_THREADS=1 VULTI_STAMPS=1 VULTI_WINDOW=1 VULTI_NAME='Mac {m.name.upper()}' VULTI_XFER={x or home_ + '/kit'} VULTI_LINK={d}/link" + ("" if PUBLIC else f" VULTI_AREA={m.dir}/area.json VULTI_ROOTS={m.dir}/root.pem")
+    # Without the right that root alone has: to take more room for a socket than the system gives to anybody.
     roots = "" if PUBLIC else f"cat /etc/ssl/certs/ca-certificates.crt {m.dir}/ca.pem > {d}/roots; mount --bind {d}/roots /etc/ssl/certs/ca-certificates.crt; "
-    p = start(m.argv(f"mkdir -p {d}/link; cd {d}; echo $$ > {name}.pid; exec ip netns exec {m.ns} bash -c {shlex.quote('unset SSL_CERT_FILE SSL_CERT_DIR HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY all_proxy NO_PROXY no_proxy; ' + roots + f'exec env {env} {m.dir}/ui walk {home_} {d}/{name}.txt')}"), new / f"{name}.log")
+    p = start(m.argv(f"mkdir -p {d}/link; cd {d}; echo $$ > {name}.pid; exec ip netns exec {m.ns} bash -c {shlex.quote('unset SSL_CERT_FILE SSL_CERT_DIR HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY all_proxy NO_PROXY no_proxy; ' + roots + f'exec setpriv --bounding-set=-net_admin env {env} {m.dir}/ui walk {home_} {d}/{name}.txt')}"), new / f"{name}.log")
     p.m, p.pidfile = m, f"{d}/{name}.pid"; return p
 def end(p, most):
     try: p.wait(most)
@@ -194,7 +202,7 @@ class Script:
             x = R[i] if len(R) > i else None; g[k] = None if not x or not x[0] else (int(x[3].split("from=")[1].split()[0]) - s.m.off if "from=" in x[3] else x[2])
         return g
 def say(what, v, **more):
-    g = sorted(x for x in v if x is not None); d = dict(place=place, way=way, public=PUBLIC, logins=LOGINS, build=ui.name, disk="memory", asks=True, what=what, n=len(v), came=len(g), median=round(statistics.median(g)) if g else None, worst=round(g[-1]) if g else None, all=[None if x is None else round(x) for x in v], sure=round(a.sure + b.sure, 1), at=time.strftime("%FT%TZ", time.gmtime()), **more)
+    g = sorted(x for x in v if x is not None); d = dict(place=place, way=way, public=PUBLIC, logins=LOGINS, build=ui.name, disk="memory", asks=True, rmem=int(os.environ.get("RMEM") or 8388608), what=what, n=len(v), came=len(g), median=round(statistics.median(g)) if g else None, worst=round(g[-1]) if g else None, all=[None if x is None else round(x) for x in v], sure=round(a.sure + b.sure, 1), at=time.strftime("%FT%TZ", time.gmtime()), **more)
     with open(new / "results.jsonl", "a") as f: f.write(json.dumps(d) + "\n")
     print(f"{way:3} {what}: {len(g)} of {len(v)}, median {d['median']} ms, worst {d['worst']} ms   {d['all']}", flush=True)
 def both(sa, sb, name, ha=None, hb=None, most=600):
@@ -366,6 +374,7 @@ def stop(*_):
     if 'M' in globals() and all(hasattr(m, 'ns') for m in M.values()): trace(False)
     for p in reversed(kids):
         if getattr(p, "m", None) and p.poll() is None: p.m.sh(f"kill -9 $(cat {p.pidfile})", must=False)
+    if os.environ.get("RMEM") and place != "here": [room(m, True) for m in (globals().get("a"), globals().get("b")) if m]
     # The end of ssh ends nothing over there.
     if hasattr(globals().get("r"), "run"): r.sh(f"kill $(cat {r.dir}/relays.pid)", must=False)
     if globals().get("c") and place != "here":
