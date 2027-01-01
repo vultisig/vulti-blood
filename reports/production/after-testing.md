@@ -45,3 +45,9 @@ two turns, which halves the longest stand-still. Whether the second step may be 
 a backslash of its line, so the copy did not build and counted as neither caught nor missed. With the runner mended (4442) it builds, and "more than a frame
 goes in parts" passes all the same. The app's own line is right by reading; the test does not hold it. Later: an assert that what was left out of a
 long hello comes after the first answer, not only in the end. Two other lines with the same trouble, and one that did not build for another reason, are caught.
+
+## The length of what is sent
+
+Records go over the link without filling up, as the released design has it and says (SPEC, known limits, no. 10): an onlooker sees lengths, never what is in them.
+With login-first (4446) a new login's length stands alone. Later, if the owner wants it: every delta filled up to steps of 256 bytes, once it is
+shown that released versions pass a filler over; on one piece alone it would hide little.
