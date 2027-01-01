@@ -123,7 +123,7 @@ function savedText(reply) {
 
 // background.js API: a worker started before the files changed answers with
 // another number (or none), so the extension reloads and starts the new one.
-const API = 16;
+const API = 17;
 
 async function init() {
   const state = await send({ type: "state" });

@@ -33,7 +33,7 @@ const NATIVE_HOST = "com.vulti.host";
 // other. Brave and Chrome read an unpacked popup from disk on every open but
 // keep this worker until the extension reloads; the popup reloads it when
 // the numbers differ (popup.js API).
-const API = 16;
+const API = 17;
 const PENDING_TTL_MS = 5 * 60 * 1000; // a captured login waiting to be saved
 const HELD_TTL_MS = 60 * 1000; // several logins: a minute from the last pick
 // English text the popup translates and shows (popup.js: say; scripts/i18n.py finds it here).
@@ -1506,7 +1506,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       // Picked from a list another vault served, and that vault is no longer in front: nothing of it is filled.
       if (await rowGone(tab, credential.mark)) return { ok: false, error: "gone" };
-      await setHeld({ ...mine, used: Date.now() });
+      // As it is now: what the app said just before may have ended it.
+      const still = await getHeld();
+      if (still?.credentials?.length) await setHeld({ ...still, used: Date.now() });
       // The code's seconds count from the lookup.
       const left = credential.totp ? credential.totp.remaining - Math.floor((Date.now() - mine.at) / 1000) : 0;
       if (!credential.totp || left > 0) {
