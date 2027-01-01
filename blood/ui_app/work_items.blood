@@ -88,7 +88,7 @@ fn blank(s: App, at: u64) -> bool {
 /// `Items.new` and `Items.edited`: an edit keeps the id, the dates, the kind and the
 /// fields this version does not know.
 fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let .Item { id, kind } = s.sheet else { return }
+    let .Item { id, kind } = s.form() else { return }
     // Save pressed twice in one turn.
     if s.items.busy || s.keeping() { return }
     let kinds = item.KINDS
