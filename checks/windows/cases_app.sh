@@ -1,0 +1,13 @@
+#!/bin/bash
+# cases_app.sh WORKSPACE OUT [NAMESPACE ...]      the app's own tests as OUT/cases.exe and their list, OUT/cases.tsv, for ARCH (windows/pkg/toolchain/cc.sh), from a copy of WORKSPACE (windows/ui_shell/
+# workspace.sh). The compiler is asked again until it agrees: it says in which tests nothing can fail, and which ask for what the test runner alone may have: those are left out, and named.
+set -eu; here=$(cd "$(dirname "$0")" && pwd); ws=$1 out=$2; shift 2; t=$(mktemp -d); trap 'rm -rf "$t"' EXIT; : > "$t/calm"; : > "$t/left"
+for n in 1 2 3 4 5 6; do
+    rm -rf "$t/ws"; cp -r "$ws" "$t/ws"; cp "$t/calm" "$t/left" "$t/ws/"; python3 -B "$here/cases_app.py" "$t/ws" "$@" > /dev/null
+    if (cd "$t/ws" && blood build app.cases.main --target "windows-$ARCH" -o "$out/cases.exe") > "$t/log" 2>&1; then
+        cp "$t/ws/cases.tsv" "$out/"; echo "the app's tests as a program: $(wc -l < "$out/cases.tsv"), $(wc -l < "$t/left") left out:"; grep -P '\tleft\t' "$out/cases.tsv" | cut -f5 | sed 's/^/  /'; exit 0; fi
+    grep '^\[check\] rejected' "$t/log" > "$t/no" || break
+    grep unreachable_catch_arm "$t/no" | grep -oE 'case_[0-9]+' | cut -d_ -f2 | sort -u > "$t/c"; grep -v unreachable_catch_arm "$t/no" | grep -oE 'case_[0-9]+' | cut -d_ -f2 | sort -u > "$t/l" || true
+    [ -s "$t/c" ] || [ -s "$t/l" ] || break; sort -u "$t/c" "$t/calm" -o "$t/calm"; [ -s "$t/c" ] || sort -u "$t/l" "$t/left" -o "$t/left"; [ "$(wc -l < "$t/left")" -lt 30 ] || break
+done
+grep -v '^warning' "$t/log" | cut -c1-300 | head -40; exit 1

@@ -5,12 +5,13 @@ $text = Get-Content -Raw (Join-Path $PSScriptRoot 'by_hand.ps1'); $at = $text.In
 . ([scriptblock]::Create($text.Substring(0, $at))) $exe $folder
 Add-Type -AssemblyName System.Drawing
 Add-Type 'using System; using System.Runtime.InteropServices; public class P { [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; } [StructLayout(LayoutKind.Sequential)] public struct O { public int x, y; } [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out R r); [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r);
-    [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref O o); [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f); [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h); [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref O o); [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f); [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h); [DllImport("user32.dll")] static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr d, uint f);
     public static void Size(IntPtr h, int w, int t) { SetProcessDPIAware(); R c, o; GetClientRect(h, out c); GetWindowRect(h, out o); SetWindowPos(h, IntPtr.Zero, 0, 0, w + (o.r - o.l) - c.r, t + (o.b - o.t) - c.b, 4); }
     public static int[] In(IntPtr h) { R c; GetClientRect(h, out c); O o = new O(); ClientToScreen(h, ref o); return new[] { o.x, o.y, c.r, c.b, (int)GetDpiForWindow(h) }; } }'
 function Start-App { $script:p = Start-Process -FilePath $exe -ArgumentList 'window', "`"$folder`"" -WorkingDirectory $folder -PassThru; for ($i = 0; $i -lt 100; $i++) { Start-Sleep -Milliseconds 200; if (Window) { return } }; Bad 'no window' }
 function Picture($n) { Front; [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point 1020, 760; Start-Sleep -Seconds 2; $r = [P]::In($script:p.MainWindowHandle); $b = New-Object System.Drawing.Bitmap $r[2], $r[3]
-    [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($r[0], $r[1], 0, 0, $b.Size); $b.Save("$out\$n.png"); Ok "$n, $($r[2]) x $($r[3]) at $($r[4]) dpi" }
+    # What Windows draws for that window, whatever lies over it: GitHub's ARM machine has Windows' own first questions in front.
+    $g = [System.Drawing.Graphics]::FromImage($b); $d = $g.GetHdc(); if (-not [P]::PrintWindow($script:p.MainWindowHandle, $d, 3)) { Bad 'Windows gives no picture of the window' }; $g.ReleaseHdc($d); $b.Save("$out\$n.png"); Ok "$n, $($r[2]) x $($r[3]) at $($r[4]) dpi" }
 try {
     Start-App; if (Find 'Continue' 'Button' 3) { Press 'Continue' }; if (Find 'Got it' 'Button' 1) { Press 'Got it' }; [P]::Size($script:p.MainWindowHandle, 900, 652); Picture 'home'
     Into; Start-Sleep -Seconds 2; Picture 'list'

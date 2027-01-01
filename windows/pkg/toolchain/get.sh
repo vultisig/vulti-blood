@@ -15,6 +15,8 @@ echo "$pins" > seed/pins
 [ -d sdk/c/um/arm64 ] || unzip -q -o "$(vb_fetch WIN_SDK_ARM64)" 'c/*' -d sdk
 tree() { [ -d "$1/.git" ] || { git init -q "$1"; git -C "$1" remote add origin https://github.com/vultisig/blood; }; git -C "$1" cat-file -e "$2" 2>/dev/null || git -C "$1" fetch -q --depth 1 origin "$2"; git -C "$1" checkout -q --detach "$2"; }
 tree src-fork $FORK; tree src-ui $UI
+# The notices (checks/notices, asked by release/build.sh) read the compiler's own beside the toolkit's, in the one clone that BLOOD_SRC names.
+git -C src-ui cat-file -e "$FORK^{commit}" 2> /dev/null || git -C src-ui fetch -q --depth 1 origin $FORK
 WIN=$W "$BASH" "$here/crt.sh"
 # Blood's back end is the libLLVM it loads: the pinned one, as in a release build (release/lib.sh, vb_llvm); the compiler's own C by the pinned clang.
 [ "$(sha256sum < "$VB_PIN_LIBLLVM" | cut -c1-64)" = "$VB_PIN_LIBLLVM_SHA256" ] || vb_die "$VB_PIN_LIBLLVM is not the library of release/pins ($VB_PIN_LIBLLVM_PACKAGE)"

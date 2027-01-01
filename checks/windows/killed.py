@@ -15,6 +15,7 @@ def walk(v, lines, by_step=None, name="s.txt"):
 OPEN = ["wait\tlocked\t8", "press\tUnlock", "wait\tkeyopen\t3", "drop\tpicture.png", "wait\temergencyopen\t20", "type\tVault name\tblood test one", "press\tOpen", "wait\tunlocked\t10"]
 KEEP = [("birch.example", "bob", "Birch pass 5!"), ("localhost", "ada@mail.example", "Test-1!amber lamp")]
 def new(h, u, w): return ["nav\tadd", f"type\t#0\t{h}", f"type\t#1\t{u}", f"type\t#2\t{w}", "press\tSave", "waitquick\t10"]
+def tells_so(t): return "Your last change may not be saved" in t or "Could not save the vault" in t   # the second until 4446
 def cedar(i): return f"cy{i}", f"cedar {i} " + "x" * (40 * (i % 5))
 lock = threading.Lock(); good = bad = old_n = new_n = tells = 0
 def check(ok, said):
@@ -44,8 +45,8 @@ def part(k):
                 for s in (v / "slots").iterdir(): os.truncate(s, s.stat().st_size // 2)
             look = OPEN + ["waitentries\t3\t8"] + [f"compare\t{h}\t{u}\t{w}\t" for h, u, w in KEEP] + [f"compare\tcedar.example\t{u}\t{w}\t" for u, w in (cedar(was), cedar(i))]
             # At once every third time. Else, and then as well, after six seconds: what is younger than five may be another program's and stays; older, it goes at the start, which says so once.
-            seen = [walk(v, look)] if i % 3 == 0 else []; time.sleep(6); told = "Could not save the vault" in walk(v, ["sleep\t1", "state"]); seen.append(walk(v, look))
-            if "press Unlock  not there" in seen[0] and "Could not save the vault" in seen[0]: seen = seen[1:]   # this start was slow, and was the one that said it
+            seen = [walk(v, look)] if i % 3 == 0 else []; time.sleep(6); told = tells_so(walk(v, ["sleep\t1", "state"])); seen.append(walk(v, look))
+            if "press Unlock  not there" in seen[0] and tells_so(seen[0]): seen = seen[1:]   # this start was slow, and was the one that said it
             states = []
             for after in seen:
                 c = [l[:4] == "ok  " for l in after.splitlines() if " compare " in l]; states.append("ok   wait unlocked" in after and "ok   waitentries 3" in after and len(c) == 4 and c[0] and c[1] and c[2] != c[3] and c[2:])
@@ -56,5 +57,5 @@ def part(k):
             if c[3]: was = i
         except Exception as e: check(False, f"step {i}: {e!r}"[:600]); return
 all_ = [threading.Thread(target=part, args=(k,)) for k in range(parts)]; [x.start() for x in all_]; [x.join() for x in all_]
-"--torn" in flags or check(old_n and new_n, f"both sides of a save were met: {old_n} times the login as it was, {new_n} times as it was to be; {tells} times the next start said that it was not saved")
+"--torn" in flags or check(old_n and new_n, f"both sides of a save were met: {old_n} times the login as it was, {new_n} times as it was to be; {tells} times the next start said that the last change may not be saved")
 shutil.rmtree(t, True); print(f"{good} good, {bad} bad"); sys.exit(bad > 0)
