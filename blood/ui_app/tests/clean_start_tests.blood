@@ -1,0 +1,82 @@
+/// The first start of all on an iPhone: a container with a Library and nothing in it, and the group that iOS gives (ios/ui_shell/main.m). And what has gone away.
+namespace app.clean_start_tests
+
+const NAME: str = "blood test one"
+/// `own` and `group` as main.m names them; `has`: the folders that are there.
+fn phone(has: [str], body: |str, str, std.sync.Shared<std.sync.Mutex<app.places.Mount>>| -> ()) needs { std.sys.Fs, std.sys.Env, std.sys.Random, std.os.Libc, std.sys.Clock } fails { std.sys.IoError } {
+    let dir = std.r#test.TempDir.with_prefix("clean")?
+    defer std.r#test.TempDir.close_quiet(move dir)
+    let root = dir.join("container")?.clone()
+    std.sys.Fs.make_dir_all("$root/group")?
+    // The mark that main.m leaves before the app is asked.
+    std.sys.Fs.write("$root/group/.blood-upgrade-v1", [])?
+    for x in has { if x.ends_with("/") { std.sys.Fs.make_dir_all("$root/$x")? } else { std.sys.Fs.make_dir_all("$root/${x[..x.rfind("/") ?? 0]}")?; std.sys.Fs.write("$root/$x", [1])? } }
+    let (own, group) = ("$root/Library/Application Support/Vulti Blood", "$root/group")
+    let routes = std.sync.Shared.new_mutex<app.places.Mount>(app.places.Mount { active: app.places.Home { own: own.clone(), group: group.clone() } })
+    defer std.sync.Shared.release_mutex<app.places.Mount>(move routes)
+    body(own, group, routes)
+}
+/// As the app begins: whether there is a vault in the group, whether that cannot be read, and whether the device's keys are asked for as where a vault is. Then none
+/// is made: on a new phone that said "There is a vault on this device that Vulti can't open".
+fn begun() -> (bool, bool, bool) needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } { let s = app.App.new(app.words.Words.english()); s.look_at_main(); let r = (s.has_main, s.unread, app.device_keys.vault_here()); s.close(); r }
+
+test "an iPhone that never had it: the system's folder is made, and not the app's own; no vault is said to be there, one is made, and a new start opens it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, ui_shell.times.Times.Plain } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        phone(["Library/"]) { own, group, routes => provide { app.device.Guarded(b.keys), app.host.Quiet, app.places.Mounted(routes) } {
+            // Without it: this is what new phones were told.
+            assert begun() == (false, false, true)
+            app.places.first_start(own, group)
+            assert !app.places.absent(app.device.folder_over(own, false) ?? "") && app.places.absent(own)
+            assert begun() == (false, false, false)
+            let s = try { app.a11y_tests.full(0)? } catch { _ => { assert false; return } }
+            s.close()
+            app.places.first_start(own, group)
+            assert begun() == (true, false, true)
+            let v = try { app.decoy_slot_tests.found(NAME)? } catch { _ => { assert false; return } }
+            assert !v.decoy
+            v.end()
+        } }?
+    }
+}
+
+test "an iPhone whose own folder has gone away while something of a vault lies in the group, or whose Library has gone, is no new one: nothing is made, and it goes on saying so" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, ui_shell.times.Times.Plain } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        for left in ["group/vault.bin", "group/homes/0/vault.bin", "group/front", "group/quick.bin", "group/slots/", "group/second-vault/", "group/member", "group/no-vault"] {
+            phone(["Library/", left.clone()]) { own, group, routes => provide { app.device.Guarded(b.keys), app.host.Quiet, app.places.Mounted(routes) } {
+                app.places.first_start(own, group)
+                assert app.places.absent(app.device.folder_over(own, false) ?? "") && !app.device.stands(own) && app.device_keys.vault_here()
+            } }?
+        }
+        phone([]) { own, group, routes => provide { app.device.Guarded(b.keys), app.host.Quiet, app.places.Mounted(routes) } {
+            app.places.first_start(own, group)
+            assert app.places.absent(own[..own.find("/Library/") ?? 0].clone()) == false && !app.device.stands(own) && begun() == (false, false, true)
+        } }?
+        // Another system's folder is not its matter.
+        phone([]) { _own, group, _routes => app.places.first_start("$group/x/app", ""); assert app.places.absent("$group/x") }?
+    }
+}
+
+test "an iPhone's vault whose own folder went, slots and all, while the system's stands: it is said to be there, and the device's keys are asked for and never made anew" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, ui_shell.times.Times.Plain } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        phone(["Library/Application Support/"]) { own, group, routes => provide { app.device.Guarded(b.keys), app.host.Quiet, app.places.Mounted(routes) } {
+            let s = try { app.a11y_tests.full(0)? } catch { _ => { assert false; return } }
+            s.close()
+            assert begun() == (true, false, true)
+            assert try { std.sys.Fs.rename(own, "$own.away")?; true } catch { _ => false }
+            assert app.places.absent(own)
+            app.places.first_start(own, group)
+            assert begun() == (true, false, true)
+            // And with the folder above gone too, it is not made.
+            let over = app.device.folder_over(own, false) ?? ""
+            assert try { std.sys.Fs.rename(over, "$over.away")?; true } catch { _ => false }
+            app.places.first_start(own, group)
+            assert app.places.absent(over) && begun() == (true, false, true)
+        } }?
+    }
+}

@@ -316,6 +316,7 @@ fn opened(begun: [u8], previous: u64 = 0, wake: Option<ui_shell.bell.Bell> = .No
     let scripted = line.len() == 6 && line[5] == "script"
     if (!scripted && line.len() != 4 && line.len() != 5) || !line[0].starts_with("/") { return 0 }
     let folder: str = line[0].clone()
+    app.places.first_start(folder, if line.len() == 6 && line[5].starts_with("/") { line[5] } else { "" })
     let group = app.places.select_home(folder,"$folder/main") ?? return 0
     let routes = std.sync.Shared.new_mutex<app.places.Mount>(resume.clone() ?? app.places.Mount { active: group.clone() })
     defer std.sync.Shared.release_mutex<app.places.Mount>(move routes)
