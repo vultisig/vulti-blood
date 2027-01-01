@@ -324,19 +324,21 @@ pub fn Taking.step(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, k
     if t.entries_of != s.open.version { t.entries.zeroize(); t.entries = app.shares.entries_frame(s.open.contents.entries); t.entries_of = s.open.version }
     let save = t.saves[t.looked].clone()
     t.looked += 1
+    let came = if t.looked <= t.came.len() { std.num.min(t.came[t.looked - 1], s.now) } else { s.now }
+    let says = app.shares.says(s.open, save, came)?
+    // The vault would drop it if the login is not here, and if it has nothing to change.
+    if says.of_one && s.now < (if says.at > 0 { says.at } else { came }).saturating_add(ONE_COMES) && !is_here(s, save, t.entries)? { t.later.push(t.looked - 1); return t.done() }
     let theirs = app.shares.state(s.open)
     if !t.member.is_empty() { theirs.for_member(t.member) }
     let f = app.shares.state_frame(theirs)
     if app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed(s.open.unlocked, save, t.entries, f, mut out))? == 1 {
         // Only a login that is new is shared with it by this. The rule with nothing shared at all says yes to no other.
-        let none = app.shares.state_frame(mac.sharing.State {})
-        if app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed(s.open.unlocked, save, t.entries, none, mut out))? == 1 {
+        if !is_here(s, save, t.entries)? {
             let i = mac.wire.In.new(app.call.answer(256, |mut out| mac.grants.vb_mac_unlocked_vault_accepted_id_of(s.open.unlocked, save, mut out))?)
             let id = i.text() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "accepted" } }
             let there = false
             for e in s.open.contents.entries { if e.id == id && !e.deleted { there = true } }
             if !there {
-                let says = app.shares.says(s.open, save, if t.looked <= t.came.len() { std.num.min(t.came[t.looked - 1], s.now) } else { s.now })?
                 if says.edit {
                     if s.sharing.auto.later.contains(app.beside.record_id(save)) { t.later.push(t.looked - 1) } else { t.unsure.push((t.looked - 1, id, says.at)) }
                     return t.done()
@@ -354,6 +356,16 @@ pub fn Taking.step(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, k
     t.done()
 }
 fn Taking.done(t: Taking) -> bool { t.looked >= t.saves.len() && t.maybe.is_empty() && t.unsure.is_empty() }
+
+/// Whether the vault has a login for the site and name that a save is for, in the Trash too. By the save's id it could not be told: a login that the owner made has its own.
+fn is_here(s: app.App, save: [u8], entries: [u8]) -> bool fails { app.call.Fault } {
+    // Where nothing is shared, the rule says no to a save for a login that is there, and yes to every other.
+    let none = app.shares.state_frame(mac.sharing.State {})
+    app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed(s.open.unlocked, save, entries, none, mut out))? != 1
+}
+/// So long a deletion, or an agent's new password, waits for its login: one that is not known by then was deleted for good. From when it was made, so that it is over on each
+/// device at the same time, and none of them has it from another once more.
+const ONE_COMES: u64 = 30 * 86400
 
 /// Changes of logins that are not here. Those that the vault would make new logins of wait, also where the login itself came with them: another device of the owner's may have it
 /// already, and the owner has seen it there as it was. Where it was deleted since they go in as ever.

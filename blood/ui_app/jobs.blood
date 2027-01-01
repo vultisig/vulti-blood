@@ -25,6 +25,8 @@ pub enum Job {
     Even
     /// A change of the open vault, which is lent (saves.blood). SECRET.
     Save { open: app.session.Open, all: Vec<vault.entry.Entry>, notes: Vec<app.shares.Done>, now: u64, then: Then }
+    /// What is left of its first half once the person's own open devices have the change (`Answer.Logged`): the same vault, still lent, is read. SECRET.
+    Read { open: app.session.Open, now: u64, then: Then }
     /// Its second half, once the change is shown: the same vault, still lent, to the disk.
     Write { open: app.session.Open, of: u64, ready: app.session.Ready, now: u64, then: Then }
     /// What the SSH agent finds, after the main vault was opened or changed; none: the same file again, of the decoy (`app.system.keep_ssh`).
@@ -75,7 +77,9 @@ pub enum Answer {
     /// Its key and the name go back: a backup may bring the vault here (group C).
     NoVault { key: u64, name: str }
     Done
-    /// A change is in the log and nowhere else yet: `contents` and its `index`, if `read`, are what the vault holds now. The rest is for the disk. SECRET.
+    /// A change is in the log and nothing more of it is done: the person's own open devices get it now, and `Job.Read` goes on. SECRET.
+    Logged { open: app.session.Open, now: u64, then: Then }
+    /// A change is in the log and not on the disk yet: `contents` and its `index`, if `read`, are what the vault holds now. The rest is for the disk. SECRET.
     Shown { open: app.session.Open, of: u64, read: bool, contents: app.session.Contents, frames: Frames, index: u64, ready: app.session.Ready, now: u64, then: Then }
     Saved { of: u64, read: bool, kept: app.session.Kept, fault: Option<app.call.Fault>, then: Then }
     /// `kept`: false, it was not written.
@@ -132,11 +136,11 @@ pub service Worker {
 
 /// The form whose Save this is, until the disk has it.
 fn Job.form(j: Job) -> Option<u64> {
-    let then = match j { .Save { then, .. } | .Write { then, .. } => then.clone(), _ => return .None }
+    let then = match j { .Save { then, .. } | .Read { then, .. } | .Write { then, .. } => then.clone(), _ => return .None }
     if then is .Form { turn, .. } { .Some(turn) } else { .None }
 }
 /// The name `is_running` asks by.
-pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again => "quick", .Even => "even", .Save { .. } => "save", .Write { .. } => "write", .Agent { .. } => "agent", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } | .EnterOn { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
+pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again => "quick", .Even => "even", .Save { .. } | .Read { .. } => "save", .Write { .. } => "write", .Agent { .. } => "agent", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } | .EnterOn { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
 
 /// The first half of a change that the person made: files are sealed before their entries are saved, imported codes placed, a backup's records merged.
 /// Every other job of the open vault reads, or writes what is made anew at the next unlock.
@@ -384,6 +388,7 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .Closed { lost } => if lost { s.error = s.t(UNSAVED_LOCK) }
         .QuickPart { done, total } => s.quick_goes_on(done, total),
         .Rebuilt { list, of } => { s.quick_part = Turns {}; s.quick_had = of.clone(); app.system.keep_list(s, list); s.ask(.App, move list, .System { wanted: .Nothing }) }
+        .Logged { open, now, then } => s.logged(move open, now, move then)?,
         .Shown { open, of, read, contents, frames, index, ready, now, then } => s.shown(move open, of, read, move contents, move frames, index, move ready, now, then)?,
         .Saved { of, read, kept, fault, then } => s.saved(of, read, move kept, fault, then)?,
         .Refused { fault } => if s.hiding { s.hiding = false; s.picture_error = s.said(fault) } else { fail fault },
@@ -406,6 +411,7 @@ fn drop_answer(move a: Answer) {
         .NoVault { key, name } => { let n = move name; std.text.zeroize(mut n); app.call.end(key) }
         .Rebuilt { list, .. } => app.host.spent(move list),
         .Done | .Agent { .. } | .QuickPart { .. } | .Closed { .. } | .Declined | .Kept { .. } | .OwnKeys { .. } => (),
+        .Logged { open, .. } => { let o = move open; o.give_back() }
         .Shown { open, contents, frames, index, ready, .. } => { let (o, c, x, r) = (move open, move contents, move frames, move ready); o.give_back(); c.wipe(); x.wipe(); r.wipe(); app.call.end(index) }
         .Saved { .. } => (),
         .Got { found, .. } => if move found is .Some(all) { let x = move all; app.quick.wipe(mut x) }
@@ -454,6 +460,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
         .EnterOn { open, came, now, then } => entered_on(move open, move came, now, move then)?
         .End { old } => { let o = move old; o.end(); .Done }
         .Save { open, all, notes, now, then } => run_save(move open, move all, notes, now, move then)
+        .Read { open, now, then } => run_read(move open, now, move then)
         .Write { open, of, ready, now, then } => run_write(move open, of, move ready, now, move then)
         .Agent { keeps } => .Agent { kept: if keeps is .Some(k) { k.write() } else { app.stored.root_again(); true } }
         .Close { open, unsaved } => {
