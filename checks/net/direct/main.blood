@@ -34,7 +34,7 @@ pub fn main() -> u8 {
     provide { std.sys.Host, std.sys.Threads.Live, Told, road.second.None } {
         let a = std.os.args()
         if a.len() < 5 { return 2 }
-        let net = libtailcat.Net.new(libtailcat.Options { roots: a[2].clone(), relay_only: a.len() > 5 && a[5] == "relay" }) catch { _ => return 1 }
+        let net = libtailcat.Net.new(libtailcat.Options { roots: a[2].clone(), relay_only: a.len() > 5 && a[5] == "relay", anyone: true }) catch { _ => return 1 }
         let r: u8 = try {
             let n = std.num.parse_u64(a[4])?
             if a[0] == "serve" { serve(net, std.sys.Fs.read_text(a[1])?, a[3], n)? } else if a[0] == "crowd" { crowd(net, std.sys.Fs.read_text(a[1])?, std.num.parse_u64(a[3])?, n)? } else if a[0] == "hold" { hold(net, std.sys.Fs.read_text(a[1])?, std.num.parse_u64(a[3])?, n) } else if a[0] == "stop" { stop(net, std.sys.Fs.read_text(a[1])?, std.num.parse_u64(a[3])?)? } else { call(net, std.sys.Fs.read_text(a[1])?, std.num.parse_u64(a[3])?, n)? }

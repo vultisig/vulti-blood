@@ -34,11 +34,12 @@ struct Kept {
     told: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>
 }
 /// A relay's certificates are judged by Apple, tailcat's and iroh's: an iPhone tells no roots. No state, and called on threads of its own.
-layer AskApple: libtailcat.Trust needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces } {
+layer AskApple: libtailcat.Trust needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces, std.os.Libc } {
     fn who() -> libtailcat.Who { .App }
     fn trusts(chain: Vec<Vec<u8>>, host: str) -> bool { ui_shell.judge.trusts(chain, host) }
     /// All that Go tells the other device, IPv6 too.
     fn ends() -> Vec<u8> { libtailcat.interfaces() }
+    fn widen(fd: std.os.Fd) { let _ = libtailcat.widened(fd) }
 }
 
 layer Told(told: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>): app.notices.Notices {

@@ -41,8 +41,11 @@ layer InC.Kept: Kept needs { KeptC, std.sys.Env, AddressesC, std.Unsafe, std.os.
     fn heard(at: i64) -> bool { KeptC.heard(at) != 0 }
     fn hears_no_more(at: i64) { KeptC.hears_no_more(at) }
     fn ends() -> Vec<u8> { by_c() }
-    fn widen(fd: std.os.Fd) { widened(fd) }
+    fn widen(fd: std.os.Fd) { let _ = widened(fd) }
     fn bundle(fd: std.os.Fd, size: i32) -> bool { bundled(fd, size) }
+    fn joined() {}
+    /// As Go's library, whose place this takes.
+    fn anyone() -> bool { true }
     /// Tailscale's own name for it.
     fn relay_only() -> bool { if std.sys.Env.var("TS_DEBUG_NEVER_DIRECT_UDP") is .Some(v) { v == "1" || v == "true" } else { false } }
 }

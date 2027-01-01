@@ -37,6 +37,23 @@ fn share(mut t: app.auto_tests.Three, yes: bool) needs { key_shares.Vc, std.sys.
     for _ in 0..8 { t.rounds(1) }
 }
 
+/// `share`: the session's name, and those that a device named to its network meanwhile.
+fn share_seen(mut t: app.auto_tests.Three) -> (str, Vec<str>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    if t.a.w.s.screen.kind() != "unlocked" { t.a.w.send(.Done) }
+    t.a.w.s.path = [.Settings, .Sharing { page: .Share }]
+    assert t.a.w.press("Show share code") == ""
+    t.a.turn(t.wire)
+    let code = t.a.w.s.sharing.share.code()
+    assert !code.is_empty()
+    t.c.scan(code, t.wire)
+    let (sid, all) = (t.a.w.s.sharing.share.side.ch.sid.clone(), Vec.new<str>())
+    for _ in 0..3 { t.rounds(1); app.lanes_tests.named(t, mut all) }
+    assert t.a.w.s.screen.kind() == "shareask" && t.a.w.press("Share") == ""
+    for _ in 0..8 { t.rounds(1); app.lanes_tests.named(t, mut all) }
+    assert t.a.seen().contains("AXHeading Shared with Phone C")
+    (sid, all)
+}
+
 // Three devices for minutes of theirs: 13 s alone, more than the usual 30 on a machine that is busy.
 @timeout(ms: 120000)
 test "a share code scanned by another person's app: what is shared is there for Get, the file too, and nothing else" {

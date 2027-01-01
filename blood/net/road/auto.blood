@@ -36,7 +36,8 @@ struct Seen { instance: Vec<u8>, at: Vec<std.sys.SocketAddr>, due: u64, busy: bo
 struct Dialled { id: u8, address: str, busy: bool, state: u8, race: Race, later: bool = false }
 
 /// A device that was dialled while somebody waits: how often that came to its end, and when it is dialled again. Kept beside `dials`, which it leaves with a session.
-struct Rest { id: u8, ends: u64, until: u64 }
+/// `dialled`: it has been since.
+struct Rest { id: u8, ends: u64, until: u64, dialled: bool = false }
 
 /// One way more to a device that has a session already, by one library: `far` iroh, else tailcat. `ends`: how often it came to nothing.
 struct Go { far: bool, busy: bool, ends: u64, due: u64 }
@@ -352,6 +353,8 @@ fn Auto.soon(a: Auto, id: u8, now: u64) -> bool {
 /// A dial of this device failed, or its session ended.
 fn Auto.failed(mut a: Auto, id: u8, now: u64) {
     if now < a.quick {
+        // A link over several ways ends with a session for each of them: that is one end, and what it is to be dialled for has not been tried yet.
+        if a.starts.any({ r => r.id == id && !r.dialled }) { return }
         let had = a.starts.any({ r => r.id == id && r.ends > 0 })
         a.starts.retain { r => r.id != id }
         a.starts.push(Rest { id, ends: 1, until: now + if had { AGAIN_SOON } else if now < a.back { a.lag } else { START[0] } })
@@ -362,6 +365,8 @@ fn Auto.failed(mut a: Auto, id: u8, now: u64) {
     } else { a.starts.retain { r => r.id != id } }
     a.rest(id, now)
 }
+
+fn Auto.dialled(mut a: Auto, id: u8) { for r in mut a.starts { if r.id == id { r.dialled = true } } }
 
 /// It is dialled as if the round began now.
 fn Auto.at_once(mut a: Auto, id: u8, now: u64) {
@@ -470,6 +475,7 @@ fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
                 continue
             }
             under_way(mut s.auto.dials[i], mut s.news)
+            s.auto.dialled(id)
             s.auto.dials[i].race = Race { both: ways == 2 }
             s.auto.dials[i].later = later
         }

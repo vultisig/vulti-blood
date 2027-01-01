@@ -351,7 +351,7 @@ fn driven(a: [str]) -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.s
         let called = std.sys.Env.var("VULTI_NAME") ?? "This device"
         // By the network only when asked: the walks have the folder. VULTI_NET: letters as in checks/net/road, or "lt" for all there is.
         let ways = std.sys.Env.var("VULTI_NET")
-        provide { std.sys.Threads.Live, libtailcat.Trust.System, app.net_identity.Paper(folder.clone()) } {
+        provide { std.sys.Threads.Live, libtailcat.Trust.Wide, app.net_identity.Paper(folder.clone()) } {
             let store = app.net_identity.test_store()
             let held = if ways.is_some() { app.net_identity.read(store) } else { app.net_identity.Held {} }
             defer held.wipe()

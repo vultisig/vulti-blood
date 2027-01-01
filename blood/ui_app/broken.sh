@@ -51,6 +51,10 @@ what waits goes to a device that is removed~app/flow.blood~s/^    if s.flow.ch.h
 a link over several ways keeps what was for a device that is removed~app/core/link.blood~s/ || c.many.any({ x => x.link.waits() }) }/ }/~what a link keeps for the next way
 a device that is removed joins again~app/core/auto.blood~s/let done = id != 0 \&\& s.flow.peer == id \&\& app/let done = app/~a way that comes from a device
 a link seeks its next way from a place of its own~app/core/auto.blood~s/let seekers = book(mut s)/let seekers = if s.open.there() { app.addresses.of_vault(s.open.stored) } else { app.addresses.beside() }/~a link seeks its next way
+a session is named before its keys are proved~app/core/auto.blood~s/^    if !c.stands() { return }$//; s/let pin = c.peer() catch { app.call.Fault { .. } => return }/let pin = c.peer() catch { app.call.Fault { .. } => [] }/; s/if roster.any({ r => app.pair.same(r, x.0) })/if x.0.is_empty() || roster.any({ r => app.pair.same(r, x.0) })/~the network is told which sessions
+a session by a code is named before its keys are proved~app/core/auto.blood~s/{ if c.session != 0 { out.push/{ if c.there() { out.push/~two whose code was just scanned
+a share's session is named~app/core/auto.blood~s/^    for r in s.sharing.finishing { for x in r.sides { stood(mut out, x.ch) } }$/    stood(mut out, s.sharing.share.side.ch); stood(mut out, s.sharing.joining.side.ch)/~two whose code was just scanned
+a session is named whoever it is with~app/core/auto.blood~s/if roster.any({ r => app.pair.same(r, x.0) }) { out/if true { out/~the network is told which sessions
 two that opened by a code stay on one way~app/flow.blood~/^    s\.more_ways()?$/d~two that opened by a code
 a way that brings a long message is taken for dead~app/core/lanes.blood~/Link\.came(/d~a long message on a slow way
 of two links with one device both stay~app/core/auto.blood~s/^    doubled(mut s)$//~both devices dial at one moment
