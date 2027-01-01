@@ -266,6 +266,7 @@ fn App.show_code(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.
     let n = app.keys.normal(name) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "invalid vault name" } }
     defer std.text.zeroize(mut n)
     s.stop()
+    app.system.call_watch(mut s)
     s.check_person(s.t("Unlock vault"), "", .ShowCode { name: n.clone() })
 }
 

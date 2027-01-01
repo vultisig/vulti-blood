@@ -211,5 +211,8 @@
   "Add device?": "Dodać urządzenie?",
   "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "Twoje dwa pozostałe urządzenia nie będą już mogły otworzyć tego sejfu. Aby je zachować, najpierw odblokuj z jednym z nich.",
   "Add anyway": "Dodaj mimo to",
-  "Your watch stops opening this vault. Add it again on its phone afterwards.": "Zegarek przestanie otwierać ten sejf. Potem dodaj go ponownie na jego telefonie."
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "Zegarek przestanie otwierać ten sejf. Potem dodaj go ponownie na jego telefonie.",
+  "It helps you unlock while it's near": "Pomaga odblokować sejf, gdy jest blisko",
+  "Declined on your watch": "Odrzucono na zegarku",
+  "On the watch, press Stop.": "Na zegarku naciśnij „Przestań”."
 }

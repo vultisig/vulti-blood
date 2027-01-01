@@ -72,3 +72,13 @@ On an iPhone, and on a Mac, the vault's file and what opens it lie in two folder
 
 The quick key asks for the person. Whether iOS refuses to make one on a phone without a passcode was not seen: a simulator has no Secure Enclave. The app makes it later in the same run if it was refused
 (27.5); a real iPhone without a passcode has to show both.
+
+## A removed watch is told
+
+A watch that was removed on a device opens nothing any more, as in the released app, and keeps its share until somebody presses Stop on it; the phone says so at the removal. The protocol has no word for it. A way, looked at and put off (1 January 2027):
+
+- The roster keeps removed watches with their pins (`gone`). The phone also offers its session to those that were not told yet, asks such a watch nothing and gives it no pieces.
+- It says only `cosign_removed {vault_key}`, waits 5 s for `bye`, and keeps "told" beside the roster. At most three tries: an app that does not know the word passes it over.
+- The watch takes it only in front, and only from a device in that share's own list of owners. It deletes the copy of the pins, then the share, answers `bye`, and says "Removed on <phone>".
+- What it could do wrong: a device of the vault makes the watch forget its share, which a removal does to it anyway. Nothing is given out.
+- About half a day for both sides, with tests. A new message, so the security session reads it first.

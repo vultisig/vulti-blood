@@ -208,5 +208,8 @@
   "Add device?": "Aggiungere un dispositivo?",
   "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "Gli altri due dispositivi non potranno più aprire questa cassaforte. Per mantenerli, sblocca prima con uno di essi.",
   "Add anyway": "Aggiungi comunque",
-  "Your watch stops opening this vault. Add it again on its phone afterwards.": "L’orologio non aprirà più questa cassaforte. Aggiungilo di nuovo dopo, sul suo telefono."
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "L’orologio non aprirà più questa cassaforte. Aggiungilo di nuovo dopo, sul suo telefono.",
+  "It helps you unlock while it's near": "Ti aiuta a sbloccare quando è vicino",
+  "Declined on your watch": "Rifiutato sull’orologio",
+  "On the watch, press Stop.": "Sull’orologio, premi «Interrompi»."
 }

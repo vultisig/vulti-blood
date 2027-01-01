@@ -71,7 +71,7 @@ class Main {
     }
     void answer() { Runnable r=leave; leave=null; r.run(); }
 JAVA
-sed -n '/^    boolean cameraVisible(/p; /^    boolean leaveForCamera(/,/^    }/{ s/android.content.pm.PackageManager.PERMISSION_GRANTED/0/g; p; }' "$src/Main.java" >>Test.java
+sed -n '/^    boolean cameraVisible(/p; s/android.content.pm.PackageManager.PERMISSION_GRANTED/0/g; /^    boolean leaveForCamera(/,/^    }/p; /^    private boolean leaveFor(/,/^    }/p' "$src/Main.java" >>Test.java
 cat >>Test.java <<'JAVA'
 }
 class FrameLayout {

@@ -9,7 +9,7 @@ namespace app
 /// `said`: a message came, and a round of work follows it. `sized`: the room is another.
 /// `woken`: when the view will be told to look again, in milliseconds since the phone started; 0: it was not asked. `touched`: when a person last
 /// did something, by the same clock. `lit`: the screen was asked to stay on. `eye`: where the camera's picture was put last. `presence`: whether leaving the app still needs to lock it.
-struct Front { s: App, held: bool = false, looks: bool = false, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<app.phone.PreviewSlot> = .None, presence: Presence = .Visible, gone: u64 = 0, shut: u64 = 0, clock: u64 = 0, guard: u64 = 0, handed: bool = false, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None, paste: Option<PasteOffer> = .None, scan_paste: bool = false, had: Option<Had> = .None, back: Option<ui.Id> = .None }
+struct Front { s: App, held: bool = false, looks: bool = false, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<app.phone.PreviewSlot> = .None, presence: Presence = .Visible, wrist: Option<(bool, bool, bool)> = .None, calls: bool = false, gone: u64 = 0, shut: u64 = 0, clock: u64 = 0, guard: u64 = 0, handed: bool = false, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None, paste: Option<PasteOffer> = .None, scan_paste: bool = false, had: Option<Had> = .None, back: Option<ui.Id> = .None }
 /// What had the keys as the finger came down, and what the keyboard was open for. A press takes the keys at once; one that turns into a scroll gives them back.
 @derive(Copy) struct Had { focus: ui.Id, typing: u32 }
 /// A finger that is down and has not moved: where, and since when.
@@ -364,7 +364,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     d.front.s.now = app.device.Now.seconds()
     // Only a tick in which nothing else came leaves the home's still parts as they are (`kept`).
     if ev.kind != ui.engine.EV_TICK { d.front.s.page_anew() }
-    if ev.kind == END { app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
+    if ev.kind == END { let _ = app.phone.wrist_turn(h, false, false, false, true); app.system.wrist_ends(mut d.front.s); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
     let previous = phone_feedback(d.front.s, d.front.presence)
     let closing_paste = d.front.paste.is_some()
     // The Scan button must request a read during this event.
@@ -404,7 +404,9 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                 d.front.s.shown_again()
                 eye_wake(mut d.front.s)
                 d.front.s.refresh_phone_dates()
+                d.front.wrist = .None
             }
+            app.phone.WRIST => wrist_heard(mut d)
             app.phone.NEWS => if !app.auto.look(mut d.front.s) { app.phone.looked(0) } else { d.front.looks = true }
             app.phone.LOCKED => { if d.front.shut == 0 { d.front.shut = std.num.max(d.front.clock, 1) }; if d.front.presence == .Visible { d.front.advance() } }
             app.phone.HANDS => d.front.handed = true
@@ -417,7 +419,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             app.phone.CARDS => tell_cards(d.front.s, text, d.front.presence == .Visible)
             _ => ()
         }
-        if ev.a != app.phone.WOKE || app.phone.woke(mut d.front.woken, text) {
+        if ev.a != app.phone.WRIST && (ev.a != app.phone.WOKE || app.phone.woke(mut d.front.woken, text)) {
             d.front.said = true
             // Out of sight no frame comes, and a pair, a share or a sync goes on: its work is done here.
             if d.front.presence != .Visible { d.front.s.rang = false; d.front.idles(app.phone.since_start_ms()); d.front.advance() }
@@ -504,13 +506,16 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         // What Get found may have gone, with no message: this very frame is without it.
         if d.front.s.version != shown { d.front.said = true }
         if app.device.Panels.dropped() is .Some(b) { say_to(mut d, .Image { bytes: b }); d.front.said = true }
-        if std.mem.replace(mut d.front.said, false) || !d.front.s.todo.is_empty() || std.mem.replace(mut d.front.s.rang, false) || d.front.s.looks() {
+        d.front.s.system.watch.now = app.phone.since_start_ms()
+        let worked = d.front.said || d.front.s.system.watch.calls()
+        if std.mem.replace(mut d.front.said, false) || worked || !d.front.s.todo.is_empty() || std.mem.replace(mut d.front.s.rang, false) || d.front.s.looks() {
             d.front.advance()
             // What another app gave comes into a form of ours, and never in the place of one that somebody is typing in.
             if d.front.handed && d.front.s.sheet == .None { d.front.handed = false; hand_in(mut d.front.s) }
             let at = d.front.s.now
             say_to(mut d, .Now { at })
         }
+        wrist_round(mut d, worked)
         if d.front.presence == .Visible && d.front.s.window && d.front.s.motion_due(ev.t_ns) {
             d.front.s.advance_motion(ev.t_ns)
             d.view.inner.window.invalidate()
@@ -521,6 +526,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         d.reader.stale = d.reader.on
         if d.front.presence == .Visible { d.layout_pending = false; d.moves = false; d.unseen = false }
     }
+    wrist_out(mut d, h)
     let r = d.view.requests(if d.front.had is .Some(x) { x.typing } else { typing_now(d) }, false)
     d.view.copied(h)
     if ev.kind == ui.engine.EV_TICK {

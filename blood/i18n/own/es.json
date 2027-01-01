@@ -208,5 +208,8 @@
   "Add device?": "¿Añadir dispositivo?",
   "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "Tus otros dos dispositivos ya no podrán abrir esta bóveda. Para conservarlos, desbloquea antes con uno de ellos.",
   "Add anyway": "Añadir de todos modos",
-  "Your watch stops opening this vault. Add it again on its phone afterwards.": "Tu reloj dejará de abrir esta bóveda. Vuelve a añadirlo después en su teléfono."
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "Tu reloj dejará de abrir esta bóveda. Vuelve a añadirlo después en su teléfono.",
+  "It helps you unlock while it's near": "Te ayuda a desbloquear mientras está cerca",
+  "Declined on your watch": "Rechazado en tu reloj",
+  "On the watch, press Stop.": "En el reloj, pulsa «Dejar»."
 }
