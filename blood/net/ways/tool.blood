@@ -83,13 +83,31 @@ fn behind() -> u8 {
     for t in 1..30u64 { l.comes(1, t * 16_000, 1300 + t * 100); let _ = l.poll(1300 + t * 100); if l.is_late(1) { return 11 } }
     let _ = l.poll(7000)
     if !l.is_late(1) { return 12 }
-    // It comes as well, but nothing says that our question has arrived.
+    // It comes as well, but nothing says that our question has arrived: some seconds, and no more.
     let m = ways.open(id, [5], ways.Rules { standing: false }, 1000)
     if !m.join(1, .Relay, id, [5], 1000) { return 13 }
     m.moved(1, 100, 1000)
     let _ = m.poll(1001)
-    for t in 1..30u64 { m.comes(1, t * 16_000, 1300 + t * 100); let _ = m.poll(1300 + t * 100) }
-    if m.is_late(1) { 0 } else { 14 }
+    for t in 1..60u64 { m.comes(1, t * 16_000, 1300 + t * 100); let _ = m.poll(1300 + t * 100); if t == 25 && m.is_late(1) { return 14 } }
+    if !m.is_late(1) { return 15 }
+    // What we said is told of after all: it goes, and is the way again.
+    m.moved(1, 200, 7400)
+    if m.is_late(1) { return 16 }
+    // Half a megabyte of ours by the only way there is: the first word of it may take as long as all of it. Beside another way it is a matter of a second.
+    for two in [false, true] {
+        let n = ways.open(id, [5], ways.Rules { standing: two }, 1000)
+        if !n.join(1, .Relay, id, [5], 1000) || two && !n.join(2, .Relay, id, [5], 1000) { return 17 }
+        n.moved(1, 100, 1000)
+        let _ = n.poll(1000)
+        if !n.receive(1, words(.Answer, 1, 0, []), 1100) || two && !n.receive(2, words(.Answer, 2, 0, []), 1100) { return 18 }
+        if n.post_once([7u8; 486_000], 1200).is_none() { return 19 }
+        for a in n.poll(1200) { if a is .Send { way: 2, frame } { if ways.read(frame) is .Some(h) { if h.word is .Question { let _ = n.receive(2, words(.Answer, h.no, 0, []), 1250) } } } }
+        let _ = n.poll(3500)
+        if n.is_late(1) != two { return if two { 20 } else { 21 } }
+        let _ = n.poll(9000)
+        if !n.is_late(1) { return 22 }
+    }
+    0
 }
 
 fn first(link: [u8; 16]) -> Vec<u8> { ways.write(ways.Head { word: .Message, link, no: 1, got: 0 }, [1, 2, 3]) }
