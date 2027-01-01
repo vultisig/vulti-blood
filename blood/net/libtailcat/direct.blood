@@ -191,6 +191,7 @@ layer Held(common: u64): Kept needs { std.sys.Clock, std.sys.Net, std.sys.Fs, Tr
         r
     }
     fn joined() { tell_all(Net { n: common }, .Doubt) }
+    fn reached(ms: u64) { tell_all(Net { n: common }, .Near(patience_of(ms))) }
     fn returned() {
         let .Some(all) = shared_of(common, false) else { return }
         all.with_mutex({ mut c => c.back += 1; for w in c.watch { w.wake() } })
@@ -538,7 +539,7 @@ pub fn Net.watch(n: Net, move w: std.sys.Waker) needs { std.sys.Clock } {
 /// The program slept and runs again: every server and client has new sockets and joins its relay anew. Go's does so when its clock has jumped.
 pub fn Net.woke(n: Net) needs { std.sys.Clock } { tell_all(n, .Slept) }
 
-@derive(Copy, Eq) enum Word { Look, Slept, Doubt }
+@derive(Copy, Eq) enum Word { Look, Slept, Doubt, Near(u64) }
 
 fn tell_all(n: Net, what: Word) needs { std.sys.Clock } {
     let .Some(all) = shared_of(n.n, false) else { return }
@@ -547,7 +548,7 @@ fn tell_all(n: Net, what: Word) needs { std.sys.Clock } {
     for h in peers {
         let c = begin(h, 0, [.Server, .Client]) catch { _ => continue }
         c.p.with_mutex({ mut s =>
-            match what { .Look => { s.look = true }, .Slept => { s.slept = true }, .Doubt => { s.doubt = true } }
+            match what { .Look => { s.look = true }, .Slept => { s.slept = true }, .Doubt => { s.doubt = true }, .Near(ms) => { s.doubt = true; s.near = ms } }
             nudge(s)
         })
         c.done()

@@ -44,6 +44,9 @@ pub service Kept {
     /// This one has just come to its relay, or could not: the others of its kind ask theirs whether it is still there (`tailcat.Node.doubt`). One that waits for others
     /// would find out by itself only when the relay has been silent for two minutes, or once the system sends again what is under way, half a minute later.
     fn joined()
+    /// The same for one that did come to its relay, whose connection took `ms`: so it can be reached, and one that has waited much longer than that for its own begins it
+    /// anew (`connected`).
+    fn reached(ms: u64)
     /// A server that had been at its relay is there again.
     fn returned()
     /// This machine's addresses that the other device hears, 16 bytes each (`chosen`). None if nobody tells: then std is asked, which has IPv4 alone, and
@@ -66,7 +69,7 @@ const JUDGE_MS: u64 = 8_000
 
 /// Until a relay's TCP connection stands. After it the node counts (10 s to be let in).
 const DIAL_MS: u64 = 5_000
-const TRIES_MS: [u64; 1] = [1_500]
+const TRY_MS: u64 = 1_500
 const PIECE: u64 = 65_536
 /// Of that in one record of TLS: the relay reads none of it before all is there, and a connection that begins, or was idle, carries some 14 KB in one time there
 /// and back. Go's client writes as much at a time.
@@ -125,6 +128,8 @@ pub linear struct State {
     slept: bool,
     /// Another of this program's has just come to its relay.
     doubt: bool,
+    /// That one did, since this one's connection was begun: how long it may take then, ms. 0: none did.
+    near: u64,
     /// It has been at its relay.
     was_in: bool,
 }
@@ -137,7 +142,7 @@ pub fn peer(move n: tailcat.Node, area: tcaddr.Region, address: str) -> std.sync
     node.push_linear(n)
     std.sync.Shared.new_mutex<State>(State {
         common: 0,        node, tx: std.bytes.Bytes.new(), area: area.clone(), started: false, closed: false, inside: 0, items: [], serial: 0,
-        flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>(), wakers: [], thread: 0, address: address.clone(), trouble: "", asked: false, look: false, slept: false, doubt: false, was_in: false,
+        flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>(), wakers: [], thread: 0, address: address.clone(), trouble: "", asked: false, look: false, slept: false, doubt: false, near: 0, was_in: false,
     })
 }
 
@@ -894,6 +899,8 @@ linear struct Line {
     given: bool,
     /// The node was told the relay's key, if its certificates have it.
     met: bool,
+    /// How long its TCP connection took to come about, ms.
+    took: u64,
 }
 
 /// It could not be made, or broke. `why`: the relay is not trusted, or it answers and will not talk; empty if it is only the network.
@@ -1110,7 +1117,8 @@ fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n
     let why = if ask.len() > 0 { NO_ANSWER } else { "" }
     for a in to {
         if is_closed(p) { break }
-        if connected(p, mut poller, a, mut air) is .Some(fd) {
+        let took = 0u64
+        if connected(p, mut poller, a, mut air, mut took) is .Some(fd) {
             if ask.len() > 0 {
                 let until = millis() + DIAL_MS
                 let good = through(mut poller, fd, ask, |mut own: std.sys.Poller| -> Option<u64> {
@@ -1126,37 +1134,52 @@ fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n
                 }
             }
             let _ = try c.start(mut wire)
-            return Line { common: p.with_mutex({ mut s => s.common }), fd, cover: c, wire, host: n.host.clone(), question: 0, until: 0, given, met: false }
+            return Line { common: p.with_mutex({ mut s => s.common }), fd, cover: c, wire, host: n.host.clone(), question: 0, until: 0, given, met: false, took }
         }
     }
     c.close(mut wire)
     fail Lost { why }
 }
 
-fn connected(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, a: std.sys.SocketAddr, mut air: Air) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, Kept } {
+/// `took`: how long the one that came about did, the last that was begun.
+fn connected(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, a: std.sys.SocketAddr, mut air: Air, mut took: u64) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, Kept } {
     let until = millis() + DIAL_MS
-    // The system asks again after 1, 3 and 7 s. If the network comes back in between, the next one is long in coming: so it is begun anew meanwhile.
-    for most in TRIES_MS {
-        let end = millis() + most
-        if move connected_in(p, mut poller, a, mut air, end) is .Some(fd) { return .Some(fd) }
+    let end = millis() + TRY_MS
+    while true {
+        // The system asks again after 1, 3 and 7 s. If the network comes back in between, the next one is long in coming: so it is begun anew meanwhile, and at once when
+        // another of this program's has just come to its relay.
+        p.with_mutex({ mut s => s.near = 0 })
+        let from = millis()
+        if move connected_in(p, mut poller, a, mut air, end) is .Some(fd) { took = millis() - from; return .Some(fd) }
+        let near = is_near(p, from)
         // It was refused, which is an answer.
-        if is_closed(p) || millis() < end { return .None }
+        if is_closed(p) || !near && millis() < end || millis() >= until { return .None }
+        end = until
     }
-    connected_in(p, mut poller, a, mut air, until)
+    .None
 }
 
+/// When a connection that was begun at `from` has waited long enough, now that another has come to its relay: what was sent for it may have been before the network was back,
+/// and the system sends it again seconds later. Twice as long as that one's took, and a little more: one that is only slow is not cut off.
+fn near_at(p: std.sync.Shared<std.sync.Mutex<State>>, from: u64) -> u64 { let ms = p.with_mutex({ mut s => s.near }); if ms == 0 { NEVER } else { from + ms } }
+fn is_near(p: std.sync.Shared<std.sync.Mutex<State>>, from: u64) -> bool needs { std.sys.Clock } { millis() >= near_at(p, from) }
+/// What another's connection took, as the patience with this one's.
+fn patience_of(ms: u64) -> u64 { 2 * ms + 100 }
+
 fn connected_in(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, a: std.sys.SocketAddr, mut air: Air, until: u64) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, Kept } {
+    let from = millis()
     let started = std.sys.Net.connect_start(a) catch { _ => return .None }
     let (fd, wait) = match move started { .Connected { fd } => (fd, false), .InProgress { fd } => (fd, true) }
     let ok = try {
         std.sys.Poll.register_fd(mut poller, fd.borrow(), std.sys.Token { raw: 1 }, if wait { std.sys.Interest.of(.Writable) } else { std.sys.Interest.of(.Readable) })?
         let done = !wait
         while !done && !is_closed(p) && millis() < until {
-            let next = std.num.min(without_relay(p, mut poller, mut air), until)
+            let next = std.num.min(std.num.min(without_relay(p, mut poller, mut air), until), near_at(p, from))
             let events: Vec<std.sys.PollEvent> = []
             let _ = std.sys.Poll.wait(mut poller, mut events, .Some((next - std.num.min(millis(), next)) * 1_000_000))?
             for e in events { if e.token.raw == 1 { done = true } }
             said_of(mut air, events)
+            if !done && is_near(p, from) { break }
         }
         if done && wait { std.sys.Net.connect_finish(fd)? }
         done
@@ -1243,7 +1266,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
                 (s.node[0].next(), st is .Failed | .RelaySilent)
             }
         })
-        if came { Kept.joined() }
+        if came { Kept.reached(l.took) }
         if again { Kept.returned() }
         plain.clear()
         flush_air(p, mut poller, mut air)

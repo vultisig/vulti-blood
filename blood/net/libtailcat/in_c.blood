@@ -44,6 +44,7 @@ layer InC.Kept: Kept needs { KeptC, std.sys.Env, AddressesC, std.Unsafe, std.os.
     fn widen(fd: std.os.Fd) { let _ = widened(fd) }
     fn bundle(fd: std.os.Fd, size: i32) -> bool { bundled(fd, size) }
     fn joined() {}
+    fn reached(_ms: u64) {}
     fn returned() {}
     /// As Go's library, whose place this takes.
     fn anyone() -> bool { true }
