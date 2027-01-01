@@ -87,6 +87,8 @@ pub fn watch_opens(s: app.App) -> bool { s.main_one && s.system.cosign.helped }
 pub fn adding_watch(s: app.App) -> bool { !s.system.wrist.adding.is_empty() }
 /// A run of these is on, or the watch is being asked.
 pub fn wrist_on(s: app.App) -> bool { let w = s.system.wrist; !w.adding.is_empty() || !w.helping.is_empty() || w.asking || w.opened != 0 }
+/// A watch is being added, and nothing goes on before somebody does something: opens Vulti on the watch, or scans. No time ends that.
+pub fn waits_for_person(s: app.App) -> bool { let w = s.system.wrist; !w.adding.is_empty() && w.helping.is_empty() && (w.adding[0].way == .Watch || w.adding[0].way == .Code) }
 /// The loop has to come back by itself: another device may say something.
 pub fn wrist_waits(s: app.App) -> bool { wrist_on(s) || !s.system.wrist.left.is_empty() || s.system.watch.calls() }
 /// This device's code for the other one, "" for none. SECRET until it was answered.
