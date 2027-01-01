@@ -51,6 +51,8 @@ cp "$here/verification-metadata.xml" "$w/app/android/gradle/"
 # The notices the app carries, in its assets.
 python3 "$root/checks/notices/parts.py" put wear "$w/notices" || { echo "release: NOT FOR PEOPLE: the app does not carry its notices" >&2; people=no; }
 # The Blood apps' red for the released app's gold: the launcher icon and the screen (red.py). checks/brand.sh looks at the icon as it is staged.
+# What the watch keeps, as bytes that are wiped (kept.patch; checks/wear/kept: the stored bytes are the same).
+git -C "$w/app" apply "$here/kept.patch" || no "kept.patch does not go onto the released app"
 python3 "$here/red.py" put "$root" "$w/app" "$w/red" || no "the red"
 [ ! -f "$root/checks/brand.sh" ] || sh "$root/checks/brand.sh" "$w"/red/drawable/*.xml >&2 || no "the icon is not the red one"
 git -C "$w/app" diff > "$w/red.diff"

@@ -1,0 +1,223 @@
+diff --git a/android/vault/src/main/java/com/vulti/engine/Cosigner.kt b/android/vault/src/main/java/com/vulti/engine/Cosigner.kt
+index f7ac894..4d4dfb3 100644
+--- a/android/vault/src/main/java/com/vulti/engine/Cosigner.kt
++++ b/android/vault/src/main/java/com/vulti/engine/Cosigner.kt
+@@ -13,12 +13,10 @@ import java.security.KeyFactory
+ import java.security.KeyPairGenerator
+ import java.security.MessageDigest
+ import java.security.SecureRandom
+-import java.security.interfaces.ECPrivateKey
+ import java.security.interfaces.ECPublicKey
+ import java.security.spec.ECGenParameterSpec
+ import java.security.spec.ECParameterSpec
+ import java.security.spec.ECPoint
+-import java.security.spec.ECPrivateKeySpec
+ import java.security.spec.ECPublicKeySpec
+ import java.util.UUID
+ import java.util.concurrent.LinkedBlockingQueue
+@@ -183,19 +181,43 @@ class CosignerEntry(
+ 
+ // ------------------------------------------------------- the co-signer's own side
+ 
+-/** The co-signer's P-256 key that parts are sealed to: in software, kept with the share. */
+-class PartKey private constructor(private val private: ECPrivateKey, val publicKey: ByteArray) : DeviceKeyProvider {
+-    /** SECRET: the scalar (32 bytes) and the public key (65). */
+-    fun toBytes(): ByteArray = fixed(private.s) + publicKey
++/**
++ * The co-signer's P-256 key that parts are sealed to: in software, kept with the share. Its secret half is had from [secret]
++ * when it is used, as bytes of the caller's own, and wiped then: a kept state does not hold it.
++ */
++class PartKey private constructor(val publicKey: ByteArray, private val secret: () -> ByteArray) : DeviceKeyProvider {
++    /** SECRET: the scalar (32 bytes) and the public key (65). The caller wipes it. */
++    fun toBytes(): ByteArray = use { s -> ByteArray(97).also { s.copyInto(it); publicKey.copyInto(it, 32) } }
+ 
+     override fun ecdh(peerPublicKey: ByteArray): ByteArray = KeyAgreement.getInstance("ECDH").run {
+-        init(private); doPhase(publicOf(peerPublicKey), true); generateSecret()
++        init(use(::privateOf)); doPhase(publicOf(peerPublicKey), true); generateSecret()
+     }
+ 
++    private fun <T> use(f: (ByteArray) -> T): T { val s = secret(); return try { f(s) } finally { s.fill(0) } }
++
+     companion object {
+         private val curve: ECParameterSpec by lazy {
+             AlgorithmParameters.getInstance("EC").apply { init(ECGenParameterSpec("secp256r1")) }.getParameterSpec(ECParameterSpec::class.java)
+         }
++        /** PKCS#8 of a P-256 key up to its scalar, and what stands before the scalar in every such encoding. */
++        private val head = intArrayOf(0x30, 0x41, 2, 1, 0, 0x30, 0x13, 6, 7, 0x2a, 0x86, 0x48, 0xce, 0x3d, 2, 1, 6, 8, 0x2a, 0x86, 0x48, 0xce, 0x3d, 3, 1, 7,
++            4, 0x27, 0x30, 0x25, 2, 1, 1, 4, 0x20).let { h -> ByteArray(h.size) { h[it].toByte() } }
++        private val mark = head.copyOfRange(head.size - 5, head.size)
++
++        /** An encoding that gives its own bytes, where the platform's class gives a copy of a copy that nobody wipes. */
++        private class Encoded(private val bytes: ByteArray) : java.security.spec.PKCS8EncodedKeySpec(ByteArray(0)) { override fun getEncoded() = bytes }
++
++        private fun privateOf(scalar: ByteArray): java.security.PrivateKey {
++            val e = ByteArray(head.size + 32); head.copyInto(e); scalar.copyInto(e, head.size)
++            return try { KeyFactory.getInstance("EC").generatePrivate(Encoded(e)) } finally { e.fill(0) }
++        }
++        private fun scalarOf(key: java.security.PrivateKey): ByteArray {
++            val e = key.encoded
++            try {
++                val at = (0..e.size - mark.size - 32).firstOrNull { i -> mark.indices.all { e[i + it] == mark[it] } } ?: throw ProtocolException("part key")
++                return e.copyOfRange(at + mark.size, at + mark.size + 32)
++            } finally { e.fill(0) }
++        }
+         private fun fixed(n: BigInteger): ByteArray = n.toByteArray().let { b -> if (b.size >= 32) b.copyOfRange(b.size - 32, b.size) else ByteArray(32 - b.size) + b }
+         private fun publicOf(x963: ByteArray): java.security.PublicKey {
+             if (x963.size != 65 || x963[0] != 4.toByte()) throw ProtocolException("bad key")
+@@ -206,12 +228,14 @@ class PartKey private constructor(private val private: ECPrivateKey, val publicK
+         fun make(): PartKey {
+             val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+             val w = (pair.public as ECPublicKey).w
+-            return PartKey(pair.private as ECPrivateKey, byteArrayOf(4) + fixed(w.affineX) + fixed(w.affineY))
++            return PartKey(byteArrayOf(4) + fixed(w.affineX) + fixed(w.affineY)) { scalarOf(pair.private) }
+         }
+-        fun from(bytes: ByteArray): PartKey {
++        fun from(bytes: ByteArray): PartKey { val b = bytes.copyOf(); return kept(b) { b.copyOf() } }
++
++        /** The key of [bytes], of which only the public half is kept; [again] gives the same 97 bytes when the secret one is used. */
++        internal fun kept(bytes: ByteArray, again: () -> ByteArray): PartKey {
+             if (bytes.size != 97) throw ProtocolException("part key")
+-            val k = KeyFactory.getInstance("EC").generatePrivate(ECPrivateKeySpec(BigInteger(1, bytes.copyOf(32)), curve))
+-            return PartKey(k as ECPrivateKey, bytes.copyOfRange(32, 97))
++            return PartKey(bytes.copyOfRange(32, 97)) { val b = again(); try { b.copyOf(32) } finally { b.fill(0) } }
+         }
+     }
+ }
+@@ -233,20 +257,61 @@ class CosignerState(
+ 
+     fun with(pieces: Map<String, Totp>, mark: String? = this.mark) = CosignerState(share, partKey, owners, names, challenges, pieces, vaultKey, mark)
+ 
+-    /** SECRET. */
+-    fun toBytes(): ByteArray = Json.write(mapOf("v" to 1, "share" to B64.encode(share.toBytes()), "part_key" to B64.encode(partKey.toBytes()),
+-        "owners" to owners.entries.associate { it.key.toString() to B64.encode(it.value) }, "names" to names.mapKeys { it.key.toString() },
+-        "challenges" to challenges.map { B64.encode(it) }, "pieces" to pieces.mapValues { codePieceJson(it.value) },
+-        "vault_key" to B64.encode(vaultKey)) + (mark?.let { mapOf("mark" to it) } ?: emptyMap())).toByteArray()
++    /**
++     * SECRET; the caller wipes it. The share and the part key go in as bytes and are never text of the JVM's, which nobody
++     * can wipe. The bytes are those that `Json.write` of the whole gives.
++     */
++    fun toBytes(): ByteArray {
++        val rest = Json.write(mapOf(
++            "owners" to owners.entries.associate { it.key.toString() to B64.encode(it.value) }, "names" to names.mapKeys { it.key.toString() },
++            "challenges" to challenges.map { B64.encode(it) }, "pieces" to pieces.mapValues { codePieceJson(it.value) },
++            "vault_key" to B64.encode(vaultKey)) + (mark?.let { mapOf("mark" to it) } ?: emptyMap())).toByteArray()
++        val s = text(share.toBytes()); val p = try { text(partKey.toBytes()) } catch (e: Throwable) { s.fill(0); throw e }
++        try {
++            val out = ByteArray(SHARE.size + s.size + PART.size + p.size + AFTER.size + rest.size - 1)
++            var at = 0
++            for (b in listOf(SHARE, s, PART, p, AFTER)) { b.copyInto(out, at); at += b.size }
++            rest.copyInto(out, at, 1)
++            return out
++        } finally { s.fill(0); p.fill(0) }
++    }
+ 
+     companion object {
+         /** The store's name for it: from the vault key's hash, so two vaults never meet. */
+         fun account(vaultKey: ByteArray): String = "cosigner." + hex(MessageDigest.getInstance("SHA-256").digest(vaultKey).copyOf(12))
+ 
+-        fun from(bytes: ByteArray): CosignerState {
+-            val j = Json.parseObject(String(bytes))
+-            if ((j["v"] as? Number)?.toInt() != 1) throw ProtocolException("co-signer state")
+-            return CosignerState(KeyShare.fromBytes(j.bytes("share")), PartKey.from(j.bytes("part_key")), Cosign.pins(j["owners"]), Cosign.names(j["names"]),
++        /** What stands before the share, between it and the part key, and after that, as [toBytes] and every version before it write them. */
++        private val SHARE = "{\"v\":1,\"share\":\"".toByteArray()
++        private val PART = "\",\"part_key\":\"".toByteArray()
++        private val AFTER = "\",".toByteArray()
++
++        /** [bytes] as base64, in bytes; [bytes] is wiped. */
++        private fun text(bytes: ByteArray): ByteArray = try { java.util.Base64.getEncoder().encode(bytes) } finally { bytes.fill(0) }
++
++        /** The base64 in [b] from [at] to the next quote, decoded, and where that quote is. */
++        private fun secret(b: ByteArray, at: Int): Pair<ByteArray, Int> {
++            var end = at
++            while (end < b.size && b[end] != '"'.code.toByte()) end++
++            val t = b.copyOfRange(at, end)
++            return try { java.util.Base64.getDecoder().decode(t) to end } catch (e: IllegalArgumentException) { throw ProtocolException("bad base64") } finally { t.fill(0) }
++        }
++        private fun expect(b: ByteArray, at: Int, what: ByteArray): Int {
++            if (at + what.size > b.size || what.indices.any { b[at + it] != what[it] }) throw ProtocolException("co-signer state")
++            return at + what.size
++        }
++        private fun partOf(b: ByteArray): Pair<ByteArray, Int> = secret(b, expect(b, secret(b, expect(b, 0, SHARE)).let { it.first.fill(0); it.second }, PART))
++
++        /** [again]: the same stored bytes once more, its own to wipe, when the part key is used. Without it that key stays here. */
++        fun from(bytes: ByteArray, again: (() -> ByteArray)? = null): CosignerState {
++            val (share, end) = secret(bytes, expect(bytes, 0, SHARE))
++            val kept = try { KeyShare.fromBytes(share) } finally { share.fill(0) }
++            val (part, quote) = secret(bytes, expect(bytes, end, PART))
++            val key = try {
++                if (again == null) PartKey.from(part) else PartKey.kept(part) { val b = again(); try { partOf(b).first } finally { b.fill(0) } }
++            } finally { part.fill(0) }
++            val rest = expect(bytes, quote, AFTER)
++            val j = Json.parseObject("{" + String(bytes, rest, bytes.size - rest))
++            return CosignerState(kept, key, Cosign.pins(j["owners"]), Cosign.names(j["names"]),
+                 (j["challenges"] as? List<*>).orEmpty().map { B64.decode(it as String) },
+                 (j["pieces"] as? Map<*, *>).orEmpty().entries.mapNotNull { (k, v) -> codePieceFrom(v)?.let { k as String to it } }.toMap(), j.bytes("vault_key"),
+                 Cosign.mark(j["mark"]))
+@@ -264,15 +329,20 @@ interface CosignerSecrets {
+     fun get(account: String): ByteArray?
+     fun set(account: String, bytes: ByteArray)
+     fun delete(account: String)
++    /** What [get] gave, or [set] was given, is done with: wiped where it is nobody else's. (A store in memory gives its own.) */
++    fun done(bytes: ByteArray) {}
+ }
+ 
+ class CosignerStore(private val secrets: CosignerSecrets) {
+     /** Every vault this device helps; none while it is locked. */
+     fun all(): List<CosignerState> = secrets.accounts().mapNotNull(::read)
+     fun find(vaultKey: ByteArray): CosignerState? = read(CosignerState.account(vaultKey))
+-    fun save(s: CosignerState) = secrets.set(s.account, s.toBytes())
++    fun save(s: CosignerState) { val b = s.toBytes(); try { secrets.set(s.account, b) } finally { secrets.done(b) } }
+     fun remove(vaultKey: ByteArray) = secrets.delete(CosignerState.account(vaultKey))
+-    private fun read(account: String) = try { secrets.get(account)?.let(CosignerState::from) } catch (e: Exception) { null }
++    private fun read(account: String) = try {
++        secrets.get(account)?.let { b -> try { CosignerState.from(b) { copy(account) } } finally { secrets.done(b) } }
++    } catch (e: Exception) { null }
++    private fun copy(account: String): ByteArray { val b = secrets.get(account) ?: throw ProtocolException("locked"); return try { b.copyOf() } finally { secrets.done(b) } }
+ }
+ 
+ /** The co-signer's new state from a `cosign_enroll`: both parts opened, the share made and checked against the vault key. */
+@@ -281,7 +351,8 @@ private fun enrolled(m: JsonObject, key: PartKey, old: CosignerState?): Cosigner
+     val parts = (m["parts"] as? List<*>).orEmpty().map { B64.decode(it as? String ?: throw ProtocolException("parts")) }
+     if (parts.size != 2) throw ProtocolException("parts")
+     val vaultKey = m.bytes("vault_key")
+-    val share = enrollCosigner(id.toUByte(), m.bytes("public"), parts.map { openEnrollPart(key, key.publicKey, it) })
++    val opened = ArrayList<ByteArray>()
++    val share = try { parts.forEach { opened.add(openEnrollPart(key, key.publicKey, it)) }; enrollCosigner(id.toUByte(), m.bytes("public"), opened) } finally { opened.forEach { it.fill(0) } }
+     if (!share.vaultPublicKey().contentEquals(vaultKey)) throw ProtocolException("vault key")
+     if (old != null && (!old.vaultKey.contentEquals(vaultKey) || share.epoch().toLong() <= old.epoch)) throw ProtocolException("epoch")
+     val owners = Cosign.pins(m["owners"])
+@@ -462,7 +533,7 @@ object CosignerServe {
+         if (!c.foreground) return none("locked")
+         if (piece != null) return mapOf("t" to "cosign_piece", "id" to ask, "totp" to codePieceJson(piece), "near" to near)
+         val partial = try { cosignUnlock(st.share, challenge!!, st.challenges) } catch (e: VultiException) { return none("locked") }
+-        return mapOf("t" to "cosign_partial", "id" to ask, "partial" to B64.encode(partial), "near" to near)
++        return try { mapOf("t" to "cosign_partial", "id" to ask, "partial" to B64.encode(partial), "near" to near) } finally { partial.fill(0) }
+     }
+ 
+     /** A `cosign_enroll` after a key change: taken with no question from an owner, for the same vault and id and a greater epoch. */
+diff --git a/android/watch/src/main/java/com/vulti/watch/WatchSecrets.kt b/android/watch/src/main/java/com/vulti/watch/WatchSecrets.kt
+index d5b594e..1c8d6f7 100644
+--- a/android/watch/src/main/java/com/vulti/watch/WatchSecrets.kt
++++ b/android/watch/src/main/java/com/vulti/watch/WatchSecrets.kt
+@@ -64,6 +64,20 @@ class WatchSecrets(context: Context) : CosignerSecrets {
+     @Synchronized
+     override fun delete(account: String) { File(dir, account).delete() }
+ 
++    /** Both ways the bytes are only ours: opened here, or written for this. */
++    override fun done(bytes: ByteArray) { bytes.fill(0); tidy() }
++
++    private val later = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "vulti-tidy").apply { isDaemon = true } }
++    private val waiting = java.util.concurrent.atomic.AtomicBoolean()
++
++    /**
++     * The platform's cipher leaves two arrays of its own with all that it opened, and a share is the core's until its handle is
++     * collected. Neither can be reached from here, so they are collected, a second after the last of a few reads in a row.
++     */
++    private fun tidy() {
++        if (waiting.compareAndSet(false, true)) later.schedule({ waiting.set(false); Runtime.getRuntime().gc() }, 1, java.util.concurrent.TimeUnit.SECONDS)
++    }
++
+     private companion object {
+         const val ALIAS = "vulti-cosigner"
+         const val GCM = "AES/GCM/NoPadding"
