@@ -20,7 +20,7 @@ At the end of each walk every device was the same and as it was saved: each logi
 
 | | Changes | Median | 9 of 10 | 99 of 100 | Worst |
 |---|---|---|---|---|---|
-| Two devices | 289 | 0.09 | 1.8 | 3.1 | 3.1 (1) |
+| Two devices | 289 | 0.09 | 1.8 | 3.1 | under 8 (1) |
 | Three devices | 745 | 0.09 | 0.7 | 8.3 | 17.3 |
 
 (1) One more was counted as 12.4 s: that login had been deleted before it could come. The check leaves such ones out since.
