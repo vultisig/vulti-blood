@@ -254,7 +254,9 @@ class Look:
 
     def msi(self, p):
         import tempfile
-        v, n = version()
+        sys.path.insert(0, str(here.parent / "windows/pkg"))
+        from msi_version import inside
+        v = inside(version()[0])
         said = [l.split("\t")[1].strip() for l in subprocess.run(["msiinfo", "export", str(p), "Property"], capture_output=True, text=True).stdout.splitlines() if l.startswith("ProductVersion\t")]
         if said != [v]: self.faults.append(f"{p}: version {said} is not release/version's {v}")
         with tempfile.TemporaryDirectory() as t:

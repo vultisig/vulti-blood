@@ -13,7 +13,7 @@ vb_root=$root; . "$root/release/lib.sh"
 # One compiler for the app, its helpers and the core, with its std and the toolkit: get.sh's.
 export BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=$VB_PIN_LIBLLVM VB_BLOOD=$VB_PIN_BLOOD PATH=$W/fork:$PATH BLOOD_STD_STORE=$W/fork/std-store BLOOD_SRC=$W/src-ui BLOOD_CACHE_DIR=$W/cache/fork UI_REV=$(git -C "$W/src-ui" rev-parse HEAD) ui=$W/src-ui/pkg/ui
 # What needs no Windows: our C beside a made-up one, and the installer's guards.
-sh "$root/blood/ui_secure/pictures/callers.sh"; for x in activation browser-path camera-preview extension session; do bash "$here/$x.sh"; done; python3 "$here/machines.py"
+sh "$root/blood/ui_secure/pictures/callers.sh"; for x in activation browser-path camera-preview extension session; do bash "$here/$x.sh"; done; python3 "$here/machines.py"; python3 "$here/msi_version.py"
 # The app.
 ("$root/windows/ui_shell/workspace.sh" "$t/ws" > "$t/ws.log" 2>&1 || { tail -20 "$t/ws.log"; exit 1; }
  python3 "$root/release/names.py" --check "$t/ws" || exit 1
