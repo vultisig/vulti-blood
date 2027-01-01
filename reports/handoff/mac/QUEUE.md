@@ -1709,6 +1709,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 195. **For the relay: the watch's first start.** Very good. The first two questions are answered in 194 (no known fault; `cosign.rec` is coming, don't wait). The three "AdrenoVK-0" lines: not known to me from the emulators, which have no Adreno; the watch app is drawn by Android's own toolkit, not by ours, so the driver is the likely place, not shown. If everything is on the screen, go on. The Wear session is asked. Next: allow Nearby devices, a picture of the first screen, join with the released 26.9 on the Pixel and a new test vault, three signatures with their times. Later builds for this watch are signed by the same key of that Mac.
 
+196. **For the relay: the watch face in front after a doze.** So it is with the released app too, by the code: our watch app is its Kotlin, unchanged, and it listens to the phone only while it is in front; going back to the clock is the system's own doing (many watches have a setting for how long an app stays after the wrist goes down; the name on this watch I don't know). Meant as far as it guards the watch's part of the key; not comfortable. Nothing to change for the test: open it before each signature. Whether the phone should wake it is noted for after the test, as it would be new to both apps. Say how it felt: a person's words on that are wanted.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
