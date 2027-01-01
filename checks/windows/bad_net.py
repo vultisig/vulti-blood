@@ -154,7 +154,8 @@ def sockets(p):
         # A pipe that somebody reads answers only when that read is over: such a question is left alone.
         said = []; t = threading.Thread(target=ask, args=(h, said), daemon=True); t.start(); t.join(0.3); e = said[0] if said else "no answer"; told[e] = told.get(e, 0) + 1
         if e == 2: out.append(h)
-        elif said: ctypes.WinDLL("kernel32").CloseHandle(h)
+        # Winsock remembers a socket by its handle's number: one of TCP stays open here, or the next copy with that number would be taken for it. (closesocket might end the app's.)
+        elif said and e != 1: ctypes.WinDLL("kernel32").CloseHandle(h)
     if not out: print(f"      no UDP socket found in {p.pid}: {told}; Windows' own list has {listed(p.pid)}", flush=True)
     return out
 def listed(pid):
@@ -165,7 +166,7 @@ def shut(p):
     all_ = sockets(p); said = []
     for s in all_:
         if os.name == "nt":
-            import ctypes; S, K = ctypes.WinDLL("ws2_32"), ctypes.WinDLL("kernel32"); said.append(0 if S.shutdown(s, 2) == 0 else S.WSAGetLastError()); K.CloseHandle(s)
+            import ctypes; S = ctypes.WinDLL("ws2_32"); said.append(0 if S.shutdown(s, 2) == 0 else S.WSAGetLastError()); S.closesocket(s)
         else:
             try: s.shutdown(socket.SHUT_RDWR)
             except OSError: pass      # Linux says ENOTCONN of UDP, and does it
@@ -174,7 +175,7 @@ def shut(p):
 def count(p):
     all_ = sockets(p)
     for s in all_:
-        if os.name == "nt": import ctypes; ctypes.WinDLL("kernel32").CloseHandle(s)
+        if os.name == "nt": import ctypes; ctypes.WinDLL("ws2_32").closesocket(s)
         else: s.close()
     return len(all_)
 def used(p):
