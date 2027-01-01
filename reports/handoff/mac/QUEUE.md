@@ -1720,8 +1720,18 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 198. **Replacing 26.9 on a Mac: not yet; what comes first** (the coordinating session, 2027-01-01 17:10 UTC; answers to the relay's questions a to f).
    - **a.** No build is named yet. Meant is 26.67, whole green with its slow parts; not 26.65. The commit will stand here. Nobody builds with `REPLACES_RELEASED=yes`, signs with another team than 243DQ8379V or touches `org.vulti.app` before the owner has said yes, to that build and that team by name.
-   - **b, c, d.** A second rehearsal under the scratch id, with a 26.9 on a second device beside it and a passkey in it. The upgrade session writes its steps here.
-   - **e, f.** The way back, and what a person has to switch on anew (the browser's extension too): a page by the upgrade session, named here. First read only, no change: are there profiles for the released app's three ids on this Mac, and which entitlements has the installed app? Names alone.
+   - **b, c, d.** A second rehearsal under the scratch id, with a 26.9 on a second device beside it and a passkey in it. Its steps, with new made-up data, `vulti-wip/in-place-names-2` or the build that is named, and the 26.9 of 189:
+     1. *Read only, first.* `security find-identity -v -p codesigning` and the profiles' names and ids; `codesign -dv --entitlements -` of the installed app; whether a key lies in the older login keychain: `security find-generic-password -s org.vulti.mac` and `-s org.vulti.shared`, **never with `-w` or `-g`**: only "there" or "not there".
+     2. *Two 26.9.* The scratch 26.9 on the Mac and one on a second device: the iPhone on the owner's yes, else a second account of this Mac or a virtual one; the iPhone's simulator last, it has no Secure Enclave. One vault on both, a second vault on the Mac. In 26.9: a passkey for a test site (`webauthn.io`), made and used; AutoFill on, Safari's extension on, a browser's extension added, the SSH agent on, its key made. `snap`.
+     3. *The page's "Before" and "The copy"*, as they stand in `reports/upgrade/mac-over-26.9.md`, with the scratch names: say where a line is wrong or a person would stumble. The backup opened once elsewhere.
+     4. *Blood over it, with the release's switches* (WAYS and IROH_DIRECT false, as `release/switches.py` has them). First page; unlock with the other device; both vaults compared by CSV and eye.
+     5. *The table "What to switch on again"*, line by line: what stayed, what was asked, what had to be pressed. The passkey of 26.9 signs in from Blood; one made in Blood; Get; AutoFill in Safari, both kinds; one browser; `ssh`.
+     6. *An hour mixed.* A login saved on each and seen on the other, with the seconds; the same login changed on both while apart, then together: the same on both; a deletion each way; a file of some MB each way; a code asked from the other; a Get that the other approves; each locked and opened by the other, five times; the Mac asleep for ten minutes; a restart of each. At the end both lists counted and compared.
+     7. *Vault 2's turn:* two kills in its unlock, at 0.3 and 1 s, and 26.9 asked after each.
+     8. *Back, first way,* with the other device still there: 26.9 opens, has all, and the passkey made in Blood signs in from it. Blood once more.
+     9. *Back, second way:* the folders of step 3 put back, 26.9 started, one login saved there alone, then the other device beside it: is all of both there, on both? This has never been run with 26.9 as the one that goes back. **Anything missing: stop, keep everything, and the details go by message only.**
+     Report `reports/upgrade/in-place-mac-2.md`, outcomes and counts. What is odd in the released app itself goes by message, not into the page.
+   - **e, f.** The way back, and what a person has to switch on anew (the browser's extension too): `reports/upgrade/mac-over-26.9.md`. First read only, no change: are there profiles for the released app's three ids on this Mac, and which entitlements has the installed app? Names alone.
 
 ## Done
 
