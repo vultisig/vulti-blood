@@ -586,6 +586,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 **Note, 2027-01-01, the version (decision 103, the owner's word):** a build is called 26.XX and by nothing else, in what you write and say to the owner. What these entries call 4464 is 26.64, 4465 is 26.65, and so on. Builds up to 4463 say "26.46" in the app; that was our fault and ends with 26.64.
 
+82. **The clean start, your finding** (read in the code here: it fits, and the cause is as the relay put it: both folders must be missing). Thank you, a new iPhone could not have begun. The shell session mends it: the system's folder alone is made at the start, never ours, and something left in the group or the keychain with our folder gone must not become "no vault". When its branch is named here or in `TEST-NOW.md`: a clean container with the phone's own path, the welcome, a vault, a restart, opened; then the vault's group kept and our folder taken away, and what the first page says. 80 waits for it. 81 (c) goes on with the folder made by hand.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
