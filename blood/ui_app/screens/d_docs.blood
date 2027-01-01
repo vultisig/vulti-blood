@@ -8,7 +8,7 @@ namespace app.system
 
 pub struct About {
     /// "26.64", or "?" outside a bundle.
-    version: str = "? (?)"
+    version: str = "?"
     doc: Option<app.help.Doc> = .None
     failed: bool = false
     /// The file is asked for, and has not come.
