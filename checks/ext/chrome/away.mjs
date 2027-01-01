@@ -111,6 +111,21 @@ async function away(b, server, app) {
     await pick(p, "away-two"); await comes(p, `Get with the vault locked, unlocked, picked ${wait / 1000} s later: the code is there`); await p.close();
   }
   await fresh();
+  // The list of a Get goes when it is over, when its tab does, and when the vault it came from is locked. What is kept is looked at from a page of the extension's own.
+  const kept = async () => { const h = await b.harness.eval("chrome.storage.session.get('held').then((x) => x.held ? x.held.credentials.length : 0)"); return h; };
+  const gone = async (ms) => { const end = Date.now() + ms; while (await kept() && Date.now() < end) await sleep(50); return !(await kept()); };
+  await page(); p = await list(); await p.close(); check(await kept() === 2, "several logins: the list is kept while the person picks", await kept());
+  await sleep(50000); check(await kept() === 2, "after 50 s it is there", await kept()); check(await gone(13000), "after a minute it is gone, with no popup and nobody picking", await kept());
+  await page(); p = await list(); await p.close(); await b.site.goto(at.replace("/login", "/")); await sleep(800); check(await kept() === 2, "another page of the site: it stays", await kept());
+  await b.site.goto(`https://shop.vultipay.test:${server.ports.https}/`); check(await gone(3000), "the tab went to another site: gone", await kept());
+  await page(); p = await list(); await p.close(); const tabs = b.site; b.site = null; await b.cdp.send("Target.closeTarget", { targetId: tabs.targetId }); check(await gone(3000), "the tab was closed: gone", await kept()); await b.newTab();
+  if (b.cdp && !process.env.VB_NO_WORKER) {
+    await page(); p = await list(); await p.close(); const w = (await b.cdp.send("Target.getTargets")).targetInfos.find((x) => x.type === "service_worker" && x.url.endsWith("/background.js"));
+    if (w) { await b.cdp.send("Target.closeTarget", { targetId: w.targetId }); await sleep(62000); await page(); check(await gone(3000), "a worker that was stopped meanwhile: gone as it starts", await kept()); }
+  }
+  await fresh(); app.locked = false; await app.turn; await page(); p = await list(); await sleep(900); check(await kept() === 2, "the vault is open: the list is kept", await kept());
+  if (await app.app.ask({ do: "lock" }) !== "done") throw new Error("lock"); check(await gone(2000), "it is locked: gone", await kept());
+  await pick(p, "away-two"); await comes(p, "and a pick from it gets that login anew: the code is there"); await p.close(); await fresh();
   // The app is out of reach at the pick: nothing was asked, and the popup does not speak of the other device.
   await page(); p = await list(); await sleep(3500); reach(false); const no = await pick(p, "away-two"); reach(true); check(no && !/other device/.test(no), "the app is not there at the pick: the popup does not say that the other device was asked", no); await p.close();
   app.reset([{ host, username: "away-user", password: "Away-pass-1", secret: TOTP_SECRET, code: "elsewhere" }]); app.device.answer = "silent"; app.locked = true; await app.sync();
