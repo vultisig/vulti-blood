@@ -137,4 +137,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
    - **Not in it yet:** the ask's advertisement and 7, 2 and 6. They come to the same branch after the first run stands. Link and near advertising are in `Wrist.java`; no piece is free to write.
    - The real watch rests (19).
 
+23. **The pace's counts, to your question on 18:** yes, searches that found no phone may be counted. A count and the time of the last one, written over in place, no list; no address, name or signal strength; gone once the pace has run out or the app was opened by hand. The same for the noes. And a test of the 3 s pace among the automated ones.
+
 ## Done
