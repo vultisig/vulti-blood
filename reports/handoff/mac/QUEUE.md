@@ -1695,6 +1695,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
     (h) Delete vault in the app for both, then `in_place.py wipe`, the app away, and the CSVs, backups and keys.
     Report `reports/upgrade/in-place-mac.md`: a line for each of (a) to (h), the outputs of `told` (names and counts alone), no content of a vault. **Anything lost or a vault that does not open: stop there, keep the folders and snaps, write at once.** Needs the owner: each Touch ID; the consent that macOS asks for the group's folder. Not in it yet: a second device on the scratch 26.9 (with the iPhone's turn).
 
+190. **The key's picture on the Pixel with fewer threads** (five minutes, no new build; after 189). The same `picture-time` as in 179, on the phone with its screen on and off the charger's heat: `BLOOD_THREADS=1`, then 2, 4, 8, one run each, a minute of rest between. The result must be `57234bed8170dbd7` every time. Before: 31.34 s with all. Write the four times, and the phone's temperature if `dumpsys battery` tells it. If 4 is as fast as 8, the slow cores hold up the rest.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
