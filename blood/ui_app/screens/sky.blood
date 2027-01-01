@@ -417,7 +417,8 @@ fn Sky.stars(s: Sky, mut out: Vec<Ink>, m: Room) {
         let (dx, dy) = (x - m.x, y - m.y)
         let (r, least) = (std.num.max(std.f32.hypot(dx, dy), 1.0), 148.0 * m.k)
         if r < least { let far = least + r * 0.5; x = m.x + dx / r * far; y = m.y + dy / r * far }
-        let free = m.free(x, y)
+        // Where its stroke ends, as for all that is drawn (`dot`).
+        let free = m.free(x + 0.05, y)
         if free < 0.4 { continue }
         let bright = part(s.seed, 11, n)
         let deep = 0.16 + 0.16 * part(s.seed, 12, n)
