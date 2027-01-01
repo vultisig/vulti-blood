@@ -30,18 +30,36 @@ Before them: 4458 (landing-52 34a8e2429, the release's network, three rounds) wa
 - **In the test kind the picture took minutes until 4462**, where a scanned code goes by tailcat first in every build. Before: ways-size 01f1d5433 145 and 143 s, iroh-kin-main 82e4ca99c 143 s (a third device there 1.5 s, direct). Seen in the packets of six runs: one device asks its
   home relay, the European one, for its own outer address and gets no answer for exactly 30 s; no other relay is asked, so the other device knocks at its inner address alone and no direct way comes. The US relay
   answers in 0.1 s, and 26.9 goes direct at this step. Why that relay is silent is not known; it may be this rig's place.
+- **The joined head, tailcat-iroh-ask 0a418b2a5, in the test kind**, once: picture 5.1 s (all by tailcat's relay), made 1.02, opened by a code 0.78, login 0.09, code 0.07, 3 MB 0.79, third device 0.77. Iroh asks two
+  relays there, and its direct way is there within 0.13 s of each link's first line. What b sends to places that never answer: iroh-kin-main 6.4 KB a second, 4462 4.6, this head 1.0; it does not stop.
 
-**A member**: a vault on three devices is shared once, by a code, from one of them; then that one is closed and the two others are opened. Four machines, each step once.
+- **The picture's row is the sending alone.** Before it the app makes the picture, from *Make key* on: 28 to 81 s on the rented machines (two shared virtual cores), mostly 34 to 48, in 29 runs of every build, and
+  11 s on a session's machine. 26.9 took 37 s for it there, one run. It is computing, not the network. No phone was measured.
 
-| | members-second d86b9c101, the release's network | released 26.9 | 4455, test kind |
-|---|---|---|---|
-| a login shared, from Share to there | 1.1 | 0.7 | 1.1 |
-| the sharer closed, the two others opened: the member is with them after | 1.2, 1.2 | 36, 37 | 1.4, 3.3 |
-| a save of the member's in the vault on an owner's device | 0.32 | not within 75 | not within 75 |
-| a change on an owner's device, until the member has it | 0.86 | 0.08 | 0.52 |
-| a code asked by the member, until the owner sees the question | 0.06 | 0.01 | 0.06 |
+**One opened 20 s after the other**, a person's own two devices, once each way (b later | a later), the release's network.
 
-Ours go by iroh's relay nearly throughout. **A file of 3 MB shared with a member who is there takes 64 s** (members b6cae48ad, the release's network, once): all of it by iroh's relay at 50 KB/s.
+| | 4461, 4666baecd | 4458, 34a8e2429 |
+|---|---|---|
+| what it missed is there, from its opening | 1.0 \| 1.2 | 0.77 \| 1.2 |
+| a login, saved to seen | 0.08 \| 0.09 direct | 0.12 \| 0.11 iroh's relay |
+| a file of 3 MB | 0.88 \| 0.83 direct | **63 \| 48** iroh's relay |
+| a code, asked to shown | 0.07 \| 0.07 direct | not measured: it fell beside the file |
+
+**A member**: a vault on three devices is shared once, by a code, from one of them; then that one is closed and the two others are opened. Four machines. Every build of ours with the release's network; middle
+(worst) where there are more runs than one.
+
+| | **member-relay f5ecd20a5**, 3 runs | tailcat-iroh-ask 0a418b2a5, once | 4462 a1d2f86a3, 2 runs | released 26.9, 3 runs |
+|---|---|---|---|---|
+| a login shared, from Share to there | 0.50 (0.53) | 0.50 | 0.47 (0.47) | 0.67 (0.68) |
+| **a file of 3 MB shared with a member who is there** | **1.49 (1.55)** tailcat's relay | 1.53 tailcat's relay | not run; **64** in members b6cae48ad, iroh's relay | 1.1 direct, once |
+| the sharer closed, the two others opened: the member is with them after | 0.80 (1.01), 3.8 (3.9) | 0.52, 3.6 | 0.82 (0.93), 3.7 (3.9) | 36 (36), 37 (37) |
+| a save of the member's in the vault on an owner's device | 0.26 (0.31) | 0.27 | 0.35 (0.38) | not within 75 |
+| a change on an owner's device, until the member has it | 0.17 (0.39) | 0.10 | 0.75 (0.76) | 0.13 (0.13) |
+| a code asked by the member, until the owner sees the question | 0.07 (0.07) | 0.08 | 0.05 (0.06) | 0.01 (0.02) |
+
+- The second of the two is found after nearly 4 s in each of these: the dial itself takes 0.45 s, but after it left as a locked one nothing is dialled to it for 4 s. Without the member's mend (4462) it is the same. In
+  members-second d86b9c101, another tree, both were found after 1.2 s, one run.
+- The file goes from the owner's device that is 86 ms from the member, in ours and in 26.9. (From the one 12 ms away 26.9 took 0.47 s.)
 
 **An agent** in the member's place, the same steps, one run each.
 
