@@ -7,14 +7,14 @@ fn login(host: str, password: str, at: u64) -> vault.entry.Entry needs { key_sha
 fn note(seen: std.sync.Shared<std.sync.Mutex<Vec<str>>>, what: str) { std.sync.Shared.with_mutex<Vec<str>, ()>(seen, |mut s: Vec<str>| s.push(what.clone())) }
 fn listed(ran: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> str {
     let all = std.sync.Shared.with_mutex<Vec<str>, Vec<str>>(ran, |mut s: Vec<str>| -> Vec<str> { std.mem.replace(mut s, []) })
-    all.retain { x => x.starts_with("save") || x.starts_with("close with") }
+    all.retain { x => x.starts_with("save") || x == "write" || x.starts_with("close with") }
     std.text.join(all, ", ")
 }
 
 /// `Inline`, that writes down which jobs of the vault ran.
 layer Listed(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, ran: std.sync.Shared<std.sync.Mutex<Vec<str>>>): app.Worker needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     fn start(id: u64, move job: app.Job) {
-        if job is .Save { then, .. } { note(ran, "save${if then is .First { .. } { " first" } else if then is .Told { .. } { " told" } else { "" }}") } else if job is .Close { open, .. } { note(ran, if !open.stored.recent_is_kept() { "close with a round" } else { "close" }) } else { note(ran, job.what()) }
+        if job is .Save { then, .. } { note(ran, "save${if then is .First { .. } { " first" } else if then is .Told { .. } { " told" } else { "" }}") } else if job is .Close { open, .. } { note(ran, if open.owes || !open.stored.recent_is_kept() { "close with a round" } else { "close" }) } else { note(ran, job.what()) }
         provide { app.Inline(waiting) } { app.Worker.start(id, move job) }
     }
     fn take() -> Option<(u64, app.Answer)> { provide { app.Inline(waiting) } { app.Worker.take() } }
