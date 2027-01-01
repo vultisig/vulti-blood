@@ -4,7 +4,8 @@ PLACE   here   three network namespaces on this machine with ../two/wire.c betwe
         rig1   the rented machines a and b, relays on c, and d as the far third place; run ON c, as root, holding /srv/rig.lock, and /srv/rig2.lock where d is used
 TOOLS   a folder with iroh-relay and tailcat-peer (and wire)        UI   the app with the waiting walk (build.sh)
 WAY     t tailcat (direct where it can), tr tailcat by its relay alone, i iroh, ti both          PUBLIC=1: the relays that people get, for a few saves and codes and nothing else
-PART    vault    two devices of one vault with LOGINS (1000) logins, made over this very network by both libraries; kept in NEW_FOLDER/vault for the others
+PART    people, released     every step that people take, once, PUBLIC=1: our app, and the released app's engine (Released.kt)
+        vault    two devices of one vault with LOGINS (1000) logins, made over this very network by both libraries; kept in NEW_FOLDER/vault for the others
         save     N logins saved on one and seen on the other, by turns               code    one locked, N codes asked for there, until the open one shows it
         open     BEHIND=1,100: a locked one is opened after so much was saved on the other, until it has it all
         file     KB=1000,10000: a file added on one until it opens on the other      beside  a code asked for one second after a 10 MB file began
@@ -45,7 +46,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "relays":   # relays FOLDER IP TOOLS: ir
 place, ui, tools, new, part, way = sys.argv[1], *(pathlib.Path(x).absolute() for x in sys.argv[2:5]), *sys.argv[5:7]
 N = int(sys.argv[7]) if len(sys.argv) > 7 else 10; LOGINS = int(os.environ.get("LOGINS", 1000)); FIRST = int(os.environ.get("FIRST", 0)); PUBLIC = os.environ.get("PUBLIC") == "1"; kids = []
 assert place in ("here", "rig1") and os.geteuid() == 0
-assert not PUBLIC or (LOGINS <= 10 and (part in ("vault", "save", "code") and N <= 10 or part == "file" and N <= 3 and os.environ.get("KB") == "1000")), "over the public relays: a few saves and codes, and no more"
+assert not PUBLIC or (LOGINS <= 10 and (part in ("vault", "save", "code") and N <= 10 or part == "file" and N <= 3 and os.environ.get("KB") == "1000") or part in ("people", "released")), "over the public relays: a few saves and codes, and no more"
 held = []
 if place != "here":
     import fcntl
@@ -57,7 +58,7 @@ if place != "here":
         probe = open("/srv/rig.lock", "a"); fcntl.flock(probe, fcntl.LOCK_EX)
         if not wait(): held.append(probe); break
         probe.close()
-    for l in ["/srv/rig2.lock"] if part in ("travel", "away") else []: held.append(open(l, "a")); fcntl.flock(held[-1], fcntl.LOCK_EX)
+    for l in ["/srv/rig2.lock"] if part in ("travel", "away", "people", "released") else []: held.append(open(l, "a")); fcntl.flock(held[-1], fcntl.LOCK_EX)
 new.mkdir(parents=True, exist_ok=True)
 
 def start(argv, log=None, stdin=subprocess.DEVNULL, **k):
@@ -98,7 +99,7 @@ def world():
         r.ssh = None; r.pid = os.getpid(); r.dir = f"/srv/trav/{new.name}"
         for m in (a, b, r): m.pub = m.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip(); m.eth = "eth0"
     M = {"a": a, "b": b}; c = None
-    if part in ("travel", "away"):
+    if part in ("travel", "away", "people", "released"):
         # A third machine, far from both: the first of the other set. Here it is a home of its own beside b's.
         if place == "here": c = Machine("c", pid=b.pid); c.pub = b.pub
         else: c = Machine("c", ssh="d"); c.pub = c.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip()
@@ -371,6 +372,81 @@ def away():
             for before in (True, False):
                 if d[before]: say(f"away, {what}" + (", saved while it was shut or locked: from its opening" if before else ""), d[before], round=i, mover=mover, saver=fixed if saves else mover, lost=lost, exact=exact)
 
+# ---- as people have it: every step once, over the relays that people get, for our app (people) and for the released app's engine (released: Released.kt, in TOOLS/released)
+def carried(t0, t1, w="b"):
+    """Which way a step took: what this device's packets carried in that time, in KB. The two libraries' direct ways are both UDP to the other's address."""
+    m = {"a": a, "b": b, "c": c}[w]; o = subprocess.run(m.argv(f"tcpdump -nr /dev/shm/trav-{m.name}.pcap -tt 2>/dev/null"), capture_output=True, text=True).stdout; n = {}
+    for l in o.splitlines():
+        p = l.split()
+        if len(p) < 5 or p[1] != "IP" or "length " not in l or not t0 - 50 <= float(p[0]) * 1000 - m.off <= t1 + 50: continue
+        away = (p[4].rstrip(":") if p[2].startswith("10.78") else p[2]).split("."); ip = ".".join(away[:4]); k = "direct" if "UDP" in l and ip in PEERS else "udp other" if "UDP" in l else "iroh relay" if ip in RELAYS else "tailcat relay"
+        n[k] = n.get(k, 0) + int(l.rsplit("length ", 1)[1].split()[0].rstrip(":"))
+    return {k: round(x / 1000) for k, x in sorted(n.items(), key=lambda x: -x[1]) if x >= 1000}
+def step(what, t0, t1, w="b", **more):
+    ms = None if t0 is None or t1 is None else t1 - t0; say(what, [ms], carried=carried(t0, t1, w) if ms is not None else None, **more); print("       ", carried(t0, t1, w) if ms is not None else "", more or "", flush=True)
+def whole_trace(on):
+    for m in (a, b, c): m.sh(f"cat {m.dir}/dump.pid 2>/dev/null | xargs -r kill 2>/dev/null; rm -f {m.dir}/dump.pid; sleep .2; " + (f"(ip netns exec {m.ns} tcpdump -Z root -U -ni in0 -s 100 -w /dev/shm/trav-{m.name}.pcap >/dev/null 2>&1 & echo $! > {m.dir}/dump.pid)" if on else ":"), must=False)
+def known():
+    global RELAYS, PEERS
+    import socket
+    RELAYS = {socket.gethostbyname(h) for h in HOSTS}; PEERS = {m.pub for m in (a, b, c)}
+class Rel:
+    """The released app's engine on a machine, asked line by line."""
+    def __init__(s, m):
+        s.m = m; s.p = subprocess.Popen(m.argv(f"cd {m.dir}/released; exec ip netns exec {m.ns} env -u JAVA_TOOL_OPTIONS jre/bin/java -Djna.library.path=libs -cp released.jar:jna-5.17.0.jar Released {m.name.upper()}"), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(new / f"released-{m.name}.log", "ab"), text=True, start_new_session=True); kids.append(s.p); s.hear()
+    def hear(s):
+        while True:
+            l = s.p.stdout.readline()
+            if not l: raise SystemExit(f"far: the released engine on {s.m.name} went away")
+            if (t := l.rsplit("@", 1)[-1].strip()).isdigit() and len(t) == 13: s.at = int(t) - s.m.off; print(f"        {s.m.name}: {l.strip()[:110]}", flush=True); return l.rsplit(" @", 1)[0]
+    def ask(s, *x): s.p.stdin.write("\t".join(map(str, x)) + "\n"); s.p.stdin.flush(); return s.hear()
+def together(*fs):
+    out = [None] * len(fs); ts = [threading.Thread(target=lambda i=i, f=f: out.__setitem__(i, f())) for i, f in enumerate(fs)]; [t.start() for t in ts]; [t.join() for t in ts]; return out
+def released():
+    known(); kit = tools / "released"
+    for m in (a, b, c):
+        if "y" not in m.sh(f"test -s {m.dir}/released/released.jar && echo y", must=False): subprocess.run(m.argv(f"mkdir -p {m.dir}/released; tar -C {m.dir}/released -xzf -"), input=(kit / "kit.tgz").read_bytes(), check=True)
+    whole_trace(True); A, B, C = Rel(a), Rel(b), Rel(c); together(*[lambda x=x: (x.ask("auto"), x.ask("address")) for x in (A, B, C)]); time.sleep(3)
+    q = A.ask("setup", V); B.ask("scan", q); t = B.at; together(lambda: A.ask("end", 120), lambda: B.ask("end", 120)); step("a vault made on two devices, from the scan", t, max(A.at, B.at))
+    size = A.ask("picture", 2048, 1536); t = A.at; B.ask("picture-came", 600); step("the picture that opens it, to the other device", t, B.at, size=int(size.split()[1])); together(lambda: A.ask("keys-done"), lambda: B.ask("keys-done")); time.sleep(3)
+    q = A.ask("host", V); time.sleep(3); B.ask("scan", q); t = B.at; x = together(lambda: A.ask("end", 120), lambda: B.ask("end", 120)); step("opened by a code, from the scan", t, max(A.at, B.at), says=x[1]); time.sleep(4)
+    A.ask("add", "s1.example", "Test-1!one"); t = A.at; B.ask("has", "s1.example", "Test-1!one", 60); step("a login, saved to seen", t, B.at, says=B.ask("way"))
+    for kb in (1000, 3000): A.ask("file", f"f{kb}", kb * 1000); t = A.at; B.ask("has-file", f"f{kb}", 400); step(f"a file of {kb // 1000} MB", t, B.at, says=B.ask("way")); time.sleep(2)
+    A.ask("add-code", "otp.example"); B.ask("has", "otp.example", "Test-1!code", 30); time.sleep(3); B.ask("lock"); B.ask("met", 60); B.ask("ready", "otp.example", 30); time.sleep(5); x = B.ask("way"); B.ask("ask", "otp.example"); t = B.at; A.ask("asked", "otp.example", 60); step("a code, asked to shown", t, A.at, says=x)
+    A.ask("lock"); time.sleep(3); q = A.ask("add-device", V); time.sleep(3); B.ask("scan", q); q = A.ask("add-second"); time.sleep(3); C.ask("scan", q); t = C.at; x = together(*[lambda y=y: y.ask("end", 120) for y in (A, B, C)]); step("a third device added, from its scan", t, C.at, "c", says=x[2]); [print("       ", y.ask("counts")) for y in (A, B, C)]; whole_trace(False)
+def people():
+    known(); D = {"a": a, "b": b, "c": c}
+    for w, m in D.items(): m.sh(f"rm -rf {m.dir}/run {m.dir}/p{w} {m.dir}/x; mkdir -p {m.dir}/p{w} {m.dir}/x {m.dir}/run; rm -rf /dev/shm/trav-p{w}; mkdir /dev/shm/trav-p{w}; rmdir {m.dir}/p{w}; ln -s /dev/shm/trav-p{w} {m.dir}/p{w}")
+    a.write(f"{a.dir}/x/code.json", json.dumps({"type": "add-code", "host": "www.amber.example", "username": "ada@mail.example", "text": "otpauth://totp/amber.example:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=amber.example"}))
+    b.write(f"{b.dir}/x/query.json", json.dumps({"type": "query", "host": "www.amber.example"})); b.write(f"{b.dir}/x/used.json", json.dumps({"type": "used", "host": "www.amber.example", "username": "ada@mail.example"}))
+    for kb in (1000, 3000): a.sh(f"head -c {kb * 1000} /dev/urandom > {a.dir}/x/f{kb}.bin")
+    A, B, C = Script(a, ["wait\tlocked\t10", "rest\t5", "press\tAdd vault", "press\tThis computer, a phone", "press\tContinue", f"type\tVault name\t{V}", f"type\tVault name again\t{V}", "press\tCreate vault", "wait\tshowqr\t30", "rest\t3", "savekey\t/x/pic.png"]), Script(b, ["wait\tlocked\t10"]), Script(c, ["wait\tlocked\t10"])
+    B.add("waitfile\t/x/pic.png\t90"); B.note("m0", "drop\t/x/pic.png"); B.note("m1", "wait\temergencyformtrue\t90"); A.note("m2", "wait\temergencyformtrue\t90"); A.add("press\tMake key"); B.add("press\tMake key", "wait\temergencypicture\t30"); B.note("k0", "press\tCoast picture 2\t30")
+    A.note("made", "shown\tMade on Mac B\t200"); A.note("k1", "shown\tCheck key\t600"); A.add("savekey\t/x/picture.png", "press\tCheck key", "drop\t/x/picture.png", "wait\tfinished\t60", "shown\tYour vault is ready\t30", "press\tDone", "wait\tunlocked\t30")
+    B.add("shown\tWaiting for every device to get this picture\t200", "shown\tCheck key\t600", "shown\tChecked on Mac A\t200", "press\tDone", "wait\tunlocked\t30")
+    A.add(*form("www.amber.example", "Test-1!amber")[0:2], "type\t#1\tada@mail.example", "type\t#2\tTest-1!amber", "press\tSave\t9", "count\t1\t9", "rest\t1", "browser\t/x/code.json", "rest\t8", "lock", "wait\tlocked\t9"); B.add("count\t1\t60", "rest\t8", "lock", "wait\tlocked\t9")
+    A.add("rest\t4", "press\tUnlock", "wait\tnamefalse\t9", f"type\tVault name\t{V}", "press\tUnlock", "wait\thosting\t30", "rest\t1", "savekey\t/x/open.png"); A.note("u2", "wait\tunlocked\t120"); B.add("waitfile\t/x/open.png\t120"); B.note("u0", "drop\t/x/open.png"); B.note("u1", "wait\tunlocked\t120")
+    A.add("rest\t8", *form("s1.example", "Test-1!one")); A.note("s0", "press\tSave\t9"); B.note("s1", "seen\ts1.example\tTest-1!one\t90")
+    for kb in (1000, 3000): A.add("rest\t5", f"give\t{a.dir}/x/f{kb}.bin"); A.note(f"f{kb}-0", "press\tSave\t9"); B.note(f"f{kb}-1", f"whole\tf{kb}.bin\t{kb * 1000}\t400"); A.add("nav\tback"); A.note(f"gone{kb}", f"wait\tunlocked\t5")
+    # The locked one asks when the open one is at rest; the file before has come by then.
+    B.add("rest\t3", "lock", "wait\tlocked\t9", "rest\t15"); B.note("c0", "rest\t0"); B.add("browser\t/x/query.json", "browser\t/x/used.json"); A.note("c1", f"shown\t{MARK}\t500"); A.add("press\tShare\t4", "sleep\t3", "press\tDone\t4")
+    A.add("nav\tsettings", "press\tDevices and activity", "press\tAdd device", "wait\tshowqr\t30", "expect\tScan with your other device\t9", "savekey\t/x/other.png", "expect\tNow scan with the new device\t90", "savekey\t/x/new.png", "wait\tunlocked\t120", "rest\t3"); B.add("waitfile\t/x/other.png\t120", "drop\t/x/other.png", "wait\tunlocked\t180", "rest\t3"); C.add(*["waitfile\t/x/new.png\t115"] * 14); C.note("d0", "drop\t/x/new.png"); C.note("d1", "wait\tunlocked\t120"); C.add("rest\t2")
+    whole_trace(True); ps = [walk(m, f"{m.dir}/p{w}", f"people-{w}", S.text(), "ti", f"{m.dir}/x") for (w, m), S in zip(D.items(), (A, B, C))]
+    def carry(name, to):
+        for _ in range(14000):
+            if "y" in a.sh(f"test -s {a.dir}/x/{name} && echo y", must=False): time.sleep(3); p = subprocess.run(a.argv(f"cat {a.dir}/x/{name}"), capture_output=True).stdout; to.write(f"{to.dir}/x/.{name}", p); to.sh(f"mv {to.dir}/x/.{name} {to.dir}/x/{name}"); return
+            if ps[0].poll() is not None: return
+            time.sleep(.3)
+    for n, to in (("pic.png", b), ("open.png", b), ("other.png", b), ("new.png", c)): carry(n, to)
+    for p in ps: end(p, 1500)
+    g = {}; [g.update(S.read(f"people-{w}")) for w, S in zip("abc", (A, B, C))]; wrong = [x for S in (A, B, C) for x in S.wrong if "waitfile new.png" not in x]   # a line waits two minutes at most; whole_trace(False)
+    if wrong: print("     wrong:", len(wrong), wrong[:8], flush=True)
+    late = lambda *k: None if any(g[x] is None for x in k) else max(g[x] for x in k)
+    step("a vault made on two devices, from the scan", g["m0"], late("m1", "m2")); step("the picture that opens it, to the other device", g["made"], g["k1"])   # from the word that it is made, which goes just before it; step("opened by a code, from the scan", g["u0"], late("u1", "u2")); step("a login, saved to seen", g["s0"], g["s1"])
+    for kb in (1000, 3000): step(f"a file of {kb // 1000} MB", g[f"f{kb}-0"], g[f"f{kb}-1"])
+    step("a code, asked to shown", g["c0"], g["c1"]); step("a third device added, from its scan", g["d0"], g["d1"], "c")
+    for m, w in zip((a, b, c), "abc"): subprocess.run(m.argv(f"cat /dev/shm/trav-{m.name}.pcap"), stdout=open(new / f"people-{w}.pcap", "wb"))
+
 def stop(*_):
     if 'M' in globals() and all(hasattr(m, 'ns') for m in M.values()): trace(False)
     for p in reversed(kids):
@@ -391,6 +467,6 @@ def stop(*_):
 for x in (signal.SIGTERM, signal.SIGHUP): signal.signal(x, lambda *_: sys.exit(1))
 try:
     world(); print(f"far: {place}, {way}; the clocks of a and b are {a.off:.1f} and {b.off:.1f} ms before the desk's, sure to {a.sure:.1f} and {b.sure:.1f} ms; load {os.getloadavg()[0]:.1f}; there and back a-b {trip(a, b.pub)}, a-relay {trip(a, r.pub)}, b-relay {trip(b, r.pub)} ms", flush=True)
-    if part != "vault" and not all(m.sh(f"test -d {m.dir}/vault && echo y", must=False) for m in (a, b)): make()
-    {"vault": make, "save": saves, "code": codes, "open": opened, "file": files, "beside": lambda: codes(True), "after": after, "travel": travel, "away": away}[part]()
+    if part not in ("vault", "people", "released") and not all(m.sh(f"test -d {m.dir}/vault && echo y", must=False) for m in (a, b)): make()
+    {"vault": make, "save": saves, "code": codes, "open": opened, "file": files, "beside": lambda: codes(True), "after": after, "people": people, "released": released, "travel": travel, "away": away}[part]()
 finally: stop()
