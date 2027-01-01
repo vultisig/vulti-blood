@@ -156,31 +156,38 @@ test "two connections of one library are no two ways: another library is sought 
 
 test "both devices dial at one moment: of the two links that come of it one is left, the same on both sides" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        let t = app.auto_tests.Three.new(2, false)?
-        put(t, "clock", "1000000")
-        put(t, "ways.Mac A", "aaaaaaaa")
-        put(t, "ways.Phone B", "bbbbbbbb")
-        for c in ["conn1", "conn2"] { put(t, "by.$c", "tailcat"); put(t, "way.$c", "relay") }
-        put(t, "met.Mac A", "conn1 host\nconn2 guest\n")
-        put(t, "met.Phone B", "conn1 guest\nconn2 host\n")
-        // Each has let the other's session in before it heard that its own was let in.
-        t.rounds(1)
-        // Somebody waits on both, so neither gives way to the other.
-        for r in mut t.a.w.s.sharing.auto.runs { r.urgent = true }
-        for r in mut t.b.w.s.sharing.auto.runs { r.urgent = true }
-        put(t, "still.conn1", "")
-        t.rounds(1)
-        drop(t, "still.conn1")
-        let most = 0u64
-        for _ in 0..8u64 { t.rounds(1); most = std.num.max(most, std.num.max(t.a.w.s.sharing.links.len(), t.b.w.s.sharing.links.len())) }
-        tick(mut t, 20)
-        assert most == 1
-        assert t.a.w.s.sharing.links.is_empty() && t.b.w.s.sharing.links.is_empty()
-        assert lanes(t.a) == 1 && lanes(t.b) == 1 && in_use(t.a) == in_use(t.b)
-        app.auto_tests.change(mut t.b, "elm.example", T0 + 100)
-        tick(mut t, 5)
-        assert app.auto_tests.there(t.a, "elm.example")
-        t.end()
+        for waits in [true, false] {
+            let t = app.auto_tests.Three.new(2, false)?
+            put(t, "clock", "1000000")
+            put(t, "ways.Mac A", "aaaaaaaa")
+            put(t, "ways.Phone B", "bbbbbbbb")
+            for c in ["conn1", "conn2"] { put(t, "by.$c", "tailcat"); put(t, "way.$c", "relay") }
+            put(t, "met.Mac A", "conn1 host\nconn2 guest\n")
+            put(t, "met.Phone B", "conn1 guest\nconn2 host\n")
+            // Each has let the other's session in before it heard that its own was let in.
+            t.rounds(1)
+            // Neither gives way to the other: somebody waits on both, or both were opened a moment ago.
+            if waits {
+                for r in mut t.a.w.s.sharing.auto.runs { r.urgent = true }
+                for r in mut t.b.w.s.sharing.auto.runs { r.urgent = true }
+            } else {
+                t.a.w.s.sharing.auto.opened_at = t.a.now
+                t.b.w.s.sharing.auto.opened_at = t.b.now
+            }
+            put(t, "still.conn1", "")
+            t.rounds(1)
+            drop(t, "still.conn1")
+            let most = 0u64
+            for _ in 0..8u64 { t.rounds(1); most = std.num.max(most, std.num.max(t.a.w.s.sharing.links.len(), t.b.w.s.sharing.links.len())) }
+            tick(mut t, 20)
+            assert most == 1
+            assert t.a.w.s.sharing.links.is_empty() && t.b.w.s.sharing.links.is_empty()
+            assert lanes(t.a) == 1 && lanes(t.b) == 1 && in_use(t.a) == in_use(t.b)
+            app.auto_tests.change(mut t.b, "elm.example", T0 + 100)
+            tick(mut t, 5)
+            assert app.auto_tests.there(t.a, "elm.example")
+            t.end()
+        }
     } catch { e => why(e) } }
 }
 
