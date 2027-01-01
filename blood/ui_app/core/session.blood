@@ -626,11 +626,15 @@ pub fn Open.seal_last(o: Open, mut all: Vec<vault.entry.Entry>, n: u64) needs { 
 
 /// Many new entries at once (`VaultOps.saveAll`): sealed one by one, read and written once.
 pub fn Open.save_all(mut o: Open, all: [vault.entry.Entry], now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    o.log_all(all)?
+    o.keep(now)?
+}
+/// Into the log alone.
+pub fn Open.log_all(mut o: Open, all: [vault.entry.Entry]) needs { key_shares.Vc } fails { app.call.Fault } {
     for e in all {
         let record = sealed(o.unlocked, o.stored.vault, e)?
         add(o.stored.log, record)?
     }
-    o.keep(now)?
 }
 
 /// A new password held as a locked save is, though the vault is open: for a login that is there it waits in the log, and

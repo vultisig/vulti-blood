@@ -96,11 +96,12 @@ class Eye:
 # longer than its decoy, so on a machine with other work the next step had one in the vault alone (2026-12-30: 22 values, all of that one save).
 AFTER = {"Mac A, open": "Mac B, open", "Mac A, save": "Mac B, sync", "Mac B, sync": "Mac A, change", "Mac A, sync": "Mac B, save", "Mac B, save": "Mac A, sync"}
 
-# How long each device waited for the other after its vault was open. The link is not what is judged here, so it has 60 s: on a loaded machine of GitHub's with
-# an EPYC 9V74 it took more than the 5 it had (2026-12-31, 6 of 6 runs). One that does not come in 60 s is still a red.
+# How long each device waited for the other after its vault was open. The link is not what is judged here, so it has 60 s, and neither device goes on before both
+# have seen it: one that linked, stood its second and locked was gone when the other, on a loaded machine, had just unlocked half a second later and stood
+# there without a link (2026-12-31, nine runs; that is right of the app). A link that does not come in 60 s is a red.
 LINKED = []
 
-def walk(d, script, called, link, looks, seen=None, holds=False):
+def walk(d, script, called, link, looks, seen=None, holds=False, both=None):
     """One device's walk; what is on its disk at each step of `looks`, by its name. `seen`: the steps that were looked at, of both devices."""
     lines = script.strip().split("\n"); steps = [l.split("  <- ")[0] for l in lines]
     (d / "s.txt").write_text("\n".join(steps) + "\n"); began = time.time_ns(); eye = Eye(d); out = {}
@@ -112,7 +113,10 @@ def walk(d, script, called, link, looks, seen=None, holds=False):
         for l in lines:
             while not (d / "held").exists() and p.poll() is None and time.time() < end: time.sleep(0.001)
             if not (d / "held").exists(): break
-            if l.startswith("expect\tLinked to"): LINKED.append(time.time() - let_go)   # it holds after each step
+            if l.startswith("expect\tLinked to"):   # it holds after each step
+                LINKED.append(time.time() - let_go)
+                try: both.wait(90)
+                except threading.BrokenBarrierError: pass
             if "  <- " in l and looks:
                 step = l.split("  <- ")[1]; out[step] = eye.look(began); step = f"{called}, {step}"
                 if seen is not None:
@@ -167,8 +171,9 @@ def session(d, two, real, kind, n=0, looks=True):
     (d / "a/u.png").unlink(missing_ok=True); (d / "b/u.png").unlink(missing_ok=True); shutil.rmtree(d / "link", ignore_errors=True); (d / "link").mkdir()
     os.symlink(d / "a/u.png", d / "b/u.png")
     seen = {k: threading.Event() for k in AFTER.values()} if kind == "work" and looks else None
+    both = threading.Barrier(2)
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
-        x = pool.submit(walk, d / "a", fill("\n".join(a), **k), "Mac A", d / "link", looks, seen); y = pool.submit(walk, d / "b", fill("\n".join(b), **k), "Mac B", d / "link", looks, seen)
+        x = pool.submit(walk, d / "a", fill("\n".join(a), **k), "Mac A", d / "link", looks, seen, both=both); y = pool.submit(walk, d / "b", fill("\n".join(b), **k), "Mac B", d / "link", looks, seen, both=both)
         x, y = x.result(), y.result()
     return {f"Mac A, {q}": v for q, v in x.items()} | {f"Mac B, {q}": v for q, v in y.items()}
 
@@ -199,11 +204,11 @@ def odds(x, y):
     v = n * m / 12 * (N + 1 - tie / (N * (N - 1)))
     return 1.0 if v <= 0 else math.erfc(abs(sum(at[a] for a in x) - n * (N + 1) / 2) / math.sqrt(v) / math.sqrt(2))
 
-def exact(x, y, most):
+def exact(x, y, most, pairs=True):
     """How likely it is by chance alone that the two groups share so few of their very values: names shuffled up to `most` times, between runs that began
     alike (every other one: `last`). Sees what lies on both sides of the other group's values, or beside them by one, which ranks do not."""
     if x == y or len(set(x + y)) == 1: return 1.0
-    parts = [(x[k::2] + y[k::2], len(x[k::2])) for k in (0, 1)]; dice = random.Random(1)
+    parts = [(x[k::2] + y[k::2], len(x[k::2])) for k in (0, 1)] if pairs else [(x + y, len(x))]; dice = random.Random(1)
     def apart(v, n):
         a = collections.Counter(v[:n]); b = collections.Counter(v[n:]); return sum(abs(a[k] - b[k]) for k in a | b)
     here = sum(apart(v, n) for v, n in parts); as_far = 0
@@ -212,6 +217,11 @@ def exact(x, y, most):
         as_far += sum(apart(v, n) for v, n in parts) >= here
         if as_far >= 20: return as_far / i
     return (as_far + 1) / (most + 1)
+
+def halves(x, y, most):
+    """The same within the runs that began alike, each kind alone. What differs only after a session of the vault is in half of the runs, and together with the
+    other half's chance it hid: a decoy opened after the vault saved once more when a login was opened, in each such run, and 1 of 8 checks said so (2026-12-31)."""
+    return min(1.0, 2 * min(exact(x[k::2], y[k::2], most, False) if len(set(x[k::2] + y[k::2])) > 1 else 1.0 for k in (0, 1)))
 
 def compare(two, kind, runs, first, keys=None):
     with concurrent.futures.ThreadPoolExecutor(2 if two else 4) as pool:
@@ -223,7 +233,7 @@ def compare(two, kind, runs, first, keys=None):
         for f in sorted({f for r in got.values() for x in r for f in x[s]}):
             for what in sorted({w for r in got.values() for x in r for w in x[s].get(f, {})}):
                 x, y = ([r[s].get(f, {}).get(what, -10**12 if " to " in what else 0 if what == "there" or what.startswith("says") else -9) for r in got[real]] for real in (True, False))
-                said[s, f, what] = (min(odds(x, y), exact(x, y, 1000) if keys is None else exact(x, y, 30000) if (s, f, what) in keys else 1), x, y)
+                said[s, f, what] = (min(odds(x, y), exact(x, y, 1000) if keys is None else exact(x, y, 30000) if (s, f, what) in keys else 1), x, y, halves(x, y, 1000) if keys is None else halves(x, y, 60000) if (s, f, what) in keys else 1)
     return steps, said
 
 def short(v):
@@ -246,9 +256,9 @@ for two in BOTH:
     for kind in ("alone", "work") if two else ("alone", "work", "cut"):
         steps, said = compare(two, kind, RUNS, 0); looked += len(said)
         where = f"{'two devices' if two else 'one device'}, {dict(alone='opened and locked', work='worked in', cut='locked while the store of Get is being made')[kind]}"
-        maybe = [k for k, v in said.items() if v[0] < 0.01]
+        maybe = [k for k, v in said.items() if v[0] < 0.01 or v[3] < 0.05]   # five runs a side cannot say less than 0.016
         again = compare(two, kind, 2 * RUNS, RUNS, set(maybe))[1] if maybe else {}
-        sure = [k for k in maybe if again.get(k, (1,))[0] < 1e-4]
+        sure = [k for k in maybe if k in again and (again[k][0] < 1e-4 or again[k][3] < 4e-5)]
         grows = [k for k in sure if k[2] == "size" and k[1].startswith(GROWS)]; sure = [k for k in sure if k not in grows]; wrong += len(sure)
         print(f"{where}: {len(steps)} looks, {len(said)} values, {len(maybe)} looked at again, {len(sure)} follow the name; {len(grows)} sizes that grew", flush=True)
         for s, f, what in sure: print(f"  after {s}: {f} {what}: the vault {short(again[s, f, what][1])}, the decoy {short(again[s, f, what][2])}")

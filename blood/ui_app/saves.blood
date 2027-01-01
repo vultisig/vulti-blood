@@ -110,8 +110,10 @@ const AHEAD: u64 = 8
 fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, notes: Vec<app.shares.Done>, now: u64, move then: Then) -> Answer needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } {
     let (o, x) = (move open, move all)
     // Before its first backup a vault takes nothing in: it would be on this device alone. Nothing of it is in the log, so a Lock writes none of it either.
+    // An unlock is no change, and its save is made in any case.
+    if then is .First { .. } && o.stored.holds_out() { app.session.wipe_entries(mut x); x = [] }
     let owed = !x.is_empty() && o.stored.holds_out()
-    let went: Result<(), app.call.Fault> = if owed { .Err(app.call.Fault { tag: app.call.OTHER, why: BACKUP_FIRST }) } else if then is .Held { record, how } { try o.settle(record, how, now) } else if !notes.is_empty() { try { if app.shares.note_with(mut o, notes, now) || then is .First { .. } { o.keep(now)? } } } else if x.is_empty() { try { o.keep(now)? } } else { try o.save_all(x, now) }
+    let went: Result<(), app.call.Fault> = if owed { .Err(app.call.Fault { tag: app.call.OTHER, why: BACKUP_FIRST }) } else if then is .Held { record, how } { try o.settle(record, how, now) } else if !notes.is_empty() { try { if !x.is_empty() { o.log_all(x)? }; if app.shares.note_with(mut o, notes, now) || then is .First { .. } { o.keep(now)? } } } else if x.is_empty() { try { o.keep(now)? } } else { try o.save_all(x, now) }
     app.session.wipe_entries(mut x)
     if then is .First { came } { if went is .Ok(_) && !came.is_empty() { app.beside.drop_inbox_log(came) } }
     // None: it could not be read. The change may be in the log all the same.
