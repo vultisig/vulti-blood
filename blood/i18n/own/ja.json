@@ -173,6 +173,7 @@
   "You sign in to {0} with Touch ID, no password.": "{0}にはTouch IDでサインインします。パスワードは不要です。",
   "Your code stops working on this device.": "あなたのコードはこのデバイスでは使えなくなります。",
   "Your key": "あなたのキー",
+  "Your last change may not be saved. Check it.": "最後の変更が保存されていない可能性があります。確認してください。",
   "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture.": "古い画像では、古いバックアップも、今後作るバックアップも開けます。古いバックアップを削除し、古い画像を破棄してください。",
   "Your passwords, passkeys and codes. Protected across your devices.": "パスワード、パスキー、コード。すべてのデバイスで保護されます。",
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "保管庫は2台のデバイスにあり、古い画像では開けなくなりました。古いバックアップを削除してください。",

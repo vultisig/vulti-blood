@@ -10,9 +10,9 @@ fn encode(p: ui_shell.picture.Pixels, jpeg: Option<u32>) -> Option<Vec<u8>> {
     if n > image.DEFAULT_MAX_PIXELS || p.rgba.len() != n * 4 { return .None }
     let src = image.Image { w: p.width.to_u32(), h: p.height.to_u32(), pixels: p.rgba.clone() }
     defer src.pixels.zeroize()
-    let .Some(quality) = jpeg else { return try { .Some(image.png_encode(src)?) } catch { _ => .None } }
+    let .Some(quality) = jpeg else { return try { .Some(image.png_encode_secret(src)?) } catch { _ => .None } }
     white(mut src)
-    try { .Some(image.jpeg_encode(src, quality)?) } catch { _ => .None }
+    try { .Some(image.jpeg_encode_secret(src, quality)?) } catch { _ => .None }
 }
 
 // The shell accepts 0..1. JPEG accepts 1..100. A tiny quality is still JPEG.

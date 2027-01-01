@@ -1,0 +1,23 @@
+/// What the iPhone's entry makes of being left and of coming back: away.sh takes the pieces out of entry.blood.
+namespace app
+
+fn ev(kind: u32, a: i32, mods: u32) -> ui.engine.HostEvent { ui.engine.HostEvent { kind, mods, a, b: 0, t_ns: 5000000 } }
+
+test "how long it was away is said in eight bytes; what is not said was too long for any lock" {
+    let b = std.bytes.Bytes.with_capacity(8)
+    b.push_u32_le(900001)
+    b.push_u32_le(0)
+    assert away_ms(b) == 900001 && app.autolock.away(away_ms(b), false) && !app.autolock.away(away_ms(b), true)
+    assert app.autolock.away(away_ms([]), true) && app.autolock.away(away_ms([1, 2, 3]), true)
+}
+
+test "a person alone begins the idle time anew: no frame, no notice of iOS, no list that rolls on, and nothing out of sight" {
+    for k in [ui.engine.EV_DOWN, ui.engine.EV_UP, ui.engine.EV_MOVE, ui.engine.EV_KEY, ui.engine.EV_TEXT, ui.engine.EV_PREEDIT, ui.engine.EV_COMMIT, ui.engine.EV_SELECT, ui.engine.EV_A11Y_ACTION] {
+        assert phone_person(.Visible, ev(k, 0, 0))
+        assert !phone_person(.Waiting, ev(k, 0, 0)) && !phone_person(.Handled, ev(k, 0, 0))
+    }
+    for k in [ui.engine.EV_TICK, ui.engine.EV_RESIZE, ui.engine.EV_BLUR, ui.engine.EV_FOCUS, ui.ios.EV_EDGES] { assert !phone_person(.Visible, ev(k, 1, 0)) }
+    for a in [FOREGROUND, DARK, LIGHT, TRANSPARENCY, LOOK, 8, 20] { assert !phone_person(.Visible, ev(ui.ios.EV_EXTERNAL, a, 0)) }
+    for a in [PINCH_BEGIN, PINCH_MOVE, PINCH_END, FIND_LIST, PHOTO_LEFT, PHOTO_RIGHT, 6, 7] { assert phone_person(.Visible, ev(ui.ios.EV_EXTERNAL, a, 0)) }
+    assert phone_person(.Visible, ev(ui.engine.EV_SCROLL, 3, 0)) && !phone_person(.Visible, ev(ui.engine.EV_SCROLL, 0, 0)) && !phone_person(.Visible, ev(ui.engine.EV_SCROLL, 3, ui.engine.WHEEL_MOMENTUM_MASK))
+}

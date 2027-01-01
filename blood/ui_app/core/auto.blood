@@ -21,8 +21,8 @@ const OFFER_IN: u64 = 10
 const STEP_IN: u64 = 15
 const POLL: u64 = 5
 const YIELD: u64 = 3
-/// `pieceSize`, `wantLimit`, `maxBlobSize`
-const PIECE: u64 = 262144
+/// `wantLimit`, `maxBlobSize`; and a file's pieces, which may be of `pieceSize`, four times this, and are not: what a person waits for stands behind a whole one.
+const PIECE: u64 = 65536
 const WANT_MOST: u64 = 64
 const BLOB_MOST: u64 = (1 << 24) + 4096
 
@@ -486,6 +486,7 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
 }
 
 /// Half a code, or an ask for one, or one to scan, waits to go, or the app was left: the others are dialled at once.
+pub fn in_hurry(s: app.App) -> bool { s.items.split.hurry || s.items.scans.hurry || s.sharing.auto.leave.hurry || s.items.asks.hurry }
 fn hurries(mut s: app.App) -> bool { let a = std.mem.replace(mut s.items.split.hurry, false); let b = std.mem.replace(mut s.items.scans.hurry, false); let l = std.mem.replace(mut s.sharing.auto.leave.hurry, false); std.mem.replace(mut s.items.asks.hurry, false) || a || b || l }
 
 /// Another device of this vault is still to hear of the code that is on the screen here, or that it is gone.

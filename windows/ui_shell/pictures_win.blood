@@ -63,8 +63,8 @@ fn win_encode(p: ui_shell.picture.Pixels, jpeg: Option<u32>) -> Option<Vec<u8>> 
         }
         src.pixels[4 * i + 3] = 255
     }
-    let .Some(quality) = jpeg else { return try { .Some(image.png_encode(src)?) } catch { _ => .None } }
-    try { .Some(image.jpeg_encode(src, quality)?) } catch { _ => .None }
+    let .Some(quality) = jpeg else { return try { .Some(image.png_encode_secret(src)?) } catch { _ => .None } }
+    try { .Some(image.jpeg_encode_secret(src, quality)?) } catch { _ => .None }
 }
 
 // Windows does not always have the optional WebP Image Extensions.
@@ -236,7 +236,7 @@ pub fn shot(camera: ui_shell.camera.Running) -> app.host.Said needs { Codecs } {
     // Give the encoder that buffer directly, without another full frame.
     let src = image.Image { w: size[0], h: size[1], pixels: std.mem.replace(mut rgba, []) }
     defer src.pixels.zeroize()
-    let bytes = try { image.png_encode(src)? } catch { _ => return .No }
+    let bytes = try { image.png_encode_secret(src)? } catch { _ => return .No }
     .Photo { bytes: move bytes }
 }
 

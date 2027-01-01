@@ -300,13 +300,12 @@ fn help_done(s: app.App, mut v: ui.View<app.Msg>, wide: f32, short: bool, beside
     let close = app.Msg.System { msg: .HelpClose { got: true } }
     if !s.words.os.phone() { app.look.button(mut v, "got", name, if beside { .Quiet } else { .Primary }, true, c, move close); return }
     let w = std.num.min(app.look.WIDE, wide - 24.0)
-    let pt = std.num.max(15.0, s.system.settings_text.title)
-    let font = app.look.font_at(pt, ui.FACE_SEMIBOLD, .Center)
+    let font = app.look.font_at(15.0, ui.FACE_SEMIBOLD, .Center)
     let h: f32 = if short { 48.0 } else { 56.0 }
     let st = v.style(ui.Style {
         corners: .Capsule, radius: 6.0, font, color: .Some(if beside { c.primary } else { c.on_primary })
         bg: .Some(if beside { ui.Color.clear() } else { c.primary }), hover_bg: .Some(if beside { ui.Color.clear() } else { c.primary }), pressed_bg: .Some(c.primary.with_alpha(if beside { 0.16 } else { 0.85 }))
-        press: app.look.press_of(true), pad: ui.Insets.xy(0.0, std.num.max(0.0, (h - app.look.line_of(pt)) / 2.0))
+        press: app.look.press_of(true), pad: ui.Insets.xy(0.0, std.num.max(0.0, (h - app.look.line_of(15.0)) / 2.0))
     })
     let label = app.look.fit(mut v, name, font, w - 16.0)
     v.button_box("got", label, .Fixed { pt: w }, .Fixed { pt: h }, st, move close)
@@ -366,21 +365,18 @@ fn draw_error(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
             v.key(.Escape, ui.Mods {}, .System { msg: .ErrorSeen })
             v.key(.Enter, ui.Mods {}, .System { msg: .ErrorSeen })
             if phone {
-                // Leave a fixed dismissal target even with a keyboard or
-                // larger type. The heading and explanation can scroll together.
-                let text = s.system.settings_text
-                let line = app.look.line_of(text.title)
-                let side = std.num.max(if s.words.os == .Android { 48.0f32 } else { 44.0f32 }, line)
+                // Leave a fixed dismissal target even with a keyboard. The heading and explanation can scroll together.
+                let side = s.detail_touch()
                 let room = s.h - 2.0 * inset - gap - side - (if short { 4.0 } else { 24.0 })
                 v.scroll("why", ui.Box { h: .Hug, max_h: std.num.max(room, 1.0), gap }) { mut v =>
-                    app.look.middle(mut v, "title", s.t("Error"), text.title, ui.FACE_SEMIBOLD, c.text)
+                    app.look.middle(mut v, "title", s.t("Error"), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
                     v.describe_heading()
-                    app.look.middle(mut v, "t", s.error, text.callout, ui.FACE_REGULAR, c.text)
+                    app.look.middle(mut v, "t", s.error, app.look.CALLOUT, ui.FACE_REGULAR, c.text)
                 }
-                let font = app.look.font_at(text.title, ui.FACE_REGULAR, .Center)
+                let font = app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Center)
                 let style = v.style(ui.Style {
                     font, color: .Some(c.primary), bg: .Some(ui.Color.clear())
-                    pad: ui.Insets.xy(0.0, (side - line) / 2.0), press: ui.Press { scale: 0.95, opacity: 0.55 }
+                    pad: ui.Insets.xy(0.0, (side - app.look.line_of(app.look.BODY)) / 2.0), press: ui.Press { scale: 0.95, opacity: 0.55 }
                 })
                 let ok = s.t("OK")
                 let label = app.look.fit(mut v, ok, font, wide - 2.0 * inset)
