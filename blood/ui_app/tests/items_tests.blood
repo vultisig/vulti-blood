@@ -389,7 +389,7 @@ test "an item's page: a card's number in groups once revealed, a date as it is r
         // Revealed out of the store alone: not in the tree, whole with its lines, and not to be changed.
         assert !seen(mut w).contains("made up line") && app.screens_tests.holds(w.s.seen, "made up line 1\nline 2")
         let from = w.tree()
-        for n in from { if n.text.contains("mnemonic") && n.role != 7 && n.role != 6 { w.scene.input_with(mut w.s, .Focus { id: ui.Id { bits: n.id } }, app.draw, app.walk.on); w.scene.input_with(mut w.s, .Commit { text: "x" }, app.draw, app.walk.on) } }
+        for n in from { if n.text.contains("mnemonic") && n.role != 7 && n.role != 6 { w.scene.input_with(mut w.s, .Focus { id: ui.Id { bits: n.id } }, app.draw, heard); w.scene.input_with(mut w.s, .Commit { text: "x" }, app.draw, heard) } }
         assert app.screens_tests.holds(w.s.seen, "made up line 1\nline 2")
         // Delete says what goes.
         assert w.press("Delete") == "" && seen(mut w).contains("Deletes it from all your devices") && w.press("Cancel") == ""
@@ -582,7 +582,7 @@ test "every kind of item, opened in the form and saved as it is: the fields, the
     }
 }
 
-fn enter(mut w: app.walk.Walk) { w.draw(); w.scene.input_with(mut w.s, .Key { key: .Enter }, app.draw, app.walk.on) }
+fn enter(mut w: app.walk.Walk) { w.draw(); w.scene.input_with(mut w.s, .Key { key: .Enter }, app.draw, heard) }
 
 test "Return saves an item's form only when it may be saved, and closes the network's code; Move to has no button but Cancel" {
     let b = bench()?
@@ -735,6 +735,48 @@ test "desktop import results check the full folder index even away from Files" {
             w.s.items.empty = ["Other/Empty"]
             assert (try w.s.check_pick_folder("Taxes/Empty")) is .Err(_)
         }
+        w.s.close()
+    }
+}
+
+fn heard(mut s: app.App, move m: app.Msg, move c: ui.Cmds<app.Msg>) -> ui.Cmds<app.Msg> {
+    app.on(mut s, move m, mut c)
+    c
+}
+
+/// A picture is drawn after each key, as a screen does it: a field that loses the focus with the first letter would keep that one alone.
+test "what is typed key by key stands whole in every field of every form, secret ones too" {
+    let b = bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = opened()?
+        let forms: Vec<(str, app.Msg)> = [("login", .Add)]
+        for k in item.KINDS { if k.kind != item.NOTE { forms.push((k.kind.clone(), .AddItem { kind: k.kind.clone() })) } }
+        let (fields, hidden, wrong): (u64, u64, str) = (0, 0, "")
+        for (kind, open) in move forms {
+            w.send(move open)
+            w.draw()
+            for at in 0..app.TYPED {
+                let id = w.s.field_id(at)
+                if w.scene.rect_of(id).is_none() { continue }
+                w.scene.input_with(mut w.s, .Reveal { id }, app.draw, heard)
+                w.scene.input_with(mut w.s, .Focus { id }, app.draw, heard)
+                w.draw()
+                // A month and a year as well, for a field that takes no other.
+                for c in ["1", "1", "2", "9"] {
+                    w.scene.input_with(mut w.s, .Commit { text: c.clone() }, app.draw, heard)
+                    w.draw()
+                }
+                let t = w.s.typed[at].text()
+                let digits = ""
+                for i in 0..t.len() { if t.byte(i) >= '0' && t.byte(i) <= '9' { digits.push(t[i..i + 1]) } }
+                if digits != "1129" { wrong.push("$kind, field $at: ${t.len()} letters; ") }
+                fields += 1
+                if w.s.secure_now(at) { hidden += 1 }
+            }
+            w.send(.Cancel)
+        }
+        assert wrong == "" && fields > 20 && hidden > 6
         w.s.close()
     }
 }
