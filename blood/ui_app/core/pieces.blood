@@ -14,7 +14,7 @@ namespace app.pieces
 
 /// `keepFor`, `backWait`, `backFor`, `holdFor`, `maxPerGet`, `maxFixed`
 pub const KEEP_FOR: u64 = 600
-const BACK_WAIT: u64 = 120
+pub const BACK_WAIT: u64 = 120
 const BACK_FOR: u64 = 60
 const HOLD_FOR: u64 = 60
 const MOST_PER_GET: u64 = 3

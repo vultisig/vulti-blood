@@ -100,7 +100,7 @@ fn codes(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
 
 /// Whether a one-time code is on screen, which ticks. While none is, nothing is drawn that nobody asked for.
 fn App.ticks(s: App) -> bool {
-    if s.is_owed() { return true }
+    if s.is_owed() || asks_soon(s) { return true }
     // A line says so when it takes long (`preparing`).
     if s.is_running("quick") { return true }
     if !s.open.there() {
