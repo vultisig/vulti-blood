@@ -174,7 +174,7 @@ pub enum Wanted {
     Way { wanted: Seeking }
 }
 
-/// `quiet`: it is read from the network, and puts nothing before the person.
+/// `quiet`: it puts nothing before the person (`shows`).
 pub struct Asked { n: u64, span: Span, ticket: u64, job: Option<ui_shell.jobs.Job>, wanted: Option<Wanted>, quiet: bool = false }
 
 /// Asks the system for something that waits (a panel, Photos, a picture's words). The answer
@@ -182,7 +182,20 @@ pub struct Asked { n: u64, span: Span, ticket: u64, job: Option<ui_shell.jobs.Jo
 /// before it. May be called from `on`.
 pub fn App.ask(mut s: App, span: Span, move job: ui_shell.jobs.Job, move wanted: Wanted) { let _ = s.ask_one(span, move job, move wanted) }
 
-/// Nothing is asked but the camera, which is no window of the system's over ours, and what is read from the network, which may take as long as it likes.
+/// Whether the system puts something before the person for it, a panel or a question: one at a time, and what is pressed behind it is not taken. All else is
+/// work beside the window, which may take as long as it likes, and puts nothing off.
+fn shows(j: ui_shell.jobs.Job) -> bool {
+    match j {
+        .Open { .. } | .Folder { .. } | .Save { .. } | .Photos { .. } | .Look { .. } | .Share { .. } | .Join { .. } | .Touch { .. } | .AskToNotify | .AutofillSettings | .SafariSettings { .. } | .Camera => true
+        // The gallery's own question, the first time.
+        .ToPhotos { .. } => true
+        .Allow { ask, .. } => ask
+        .Trash { .. } | .Write { .. } | .Where { .. } | .Code { .. } | .Pixels { .. } | .Page { .. } | .Photo { .. } | .Read { .. } | .Png { .. } | .Jpeg { .. } | .CameraStop { .. } => false
+        .Fetch { .. } | .BreachRange { .. } | .Exchange { .. } | .SafariOn { .. } | .List { .. } | .ListAdd { .. } | .ListPick { .. } | .ListClear => false
+    }
+}
+
+/// Nothing is asked that shows, but the camera, which is no window of the system's over ours.
 pub fn App.no_panel(s: App) -> bool {
     for a in s.asks { if a.quiet { continue }; if a.wanted is .Some(w) { if w is .Items { wanted } { if wanted is .Camera { .. } { continue } } }; return false }
     true
@@ -191,7 +204,7 @@ pub fn App.no_panel(s: App) -> bool {
 /// The same; its number, for `unask`.
 pub fn App.ask_one(mut s: App, span: Span, move job: ui_shell.jobs.Job, move wanted: Wanted) -> u64 {
     s.last_ask += 1
-    let quiet = job is .Fetch { .. } | .BreachRange { .. }
+    let quiet = !shows(job)
     s.asks.push(Asked { n: s.last_ask, span, ticket: 0, job: .Some(move job), wanted: .Some(move wanted), quiet })
     s.last_ask
 }
