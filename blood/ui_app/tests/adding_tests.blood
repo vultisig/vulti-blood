@@ -649,7 +649,7 @@ test "backup first: only join the matching vault and wait for approval before re
 
 test "a record part that does not go in: an ordinary Add device leaves it out, one that restores a backup stops" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        for strict in [false, true] {
+        for strict in [false, true] { for packed in [true, false] {
             let wire = files()
             defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
             let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
@@ -665,12 +665,22 @@ test "a record part that does not go in: an ordinary Add device leaves it out, o
             a.w.s.sharing.adding.recovering = strict
             c.scan(a.w.s.shown_code(), wire)
             let spoilt = false
+            // Whole and packed: the vault comes right behind the last part, and both in one turn. So the line is full until there is one part more at the host, which is none.
+            if packed { std.sync.Shared.with_mutex<app.device.Files, ()>(wire, |mut f: app.device.Files| f.set("full.Mac A", [1])) }
             for _ in 0..16 {
+                if !packed { for x in mut a.w.s.sharing.adding.sides { x.ch.packs = false } }
                 a.turn(wire)
+                if packed && !spoilt && a.w.s.sharing.adding.packed && !a.w.s.sharing.adding.parts.is_empty() {
+                    assert a.w.s.sharing.adding.part_at == 0
+                    a.w.s.sharing.adding.parts.push(b"{\"records\":[\"010203\"],\"retired\":{}}".to_vec())
+                    std.sync.Shared.with_mutex<app.device.Files, ()>(wire, |mut f: app.device.Files| { let _ = f.take("full.Mac A") })
+                    spoilt = true
+                    a.turn(wire)
+                }
                 b.turn(wire)
                 // All records are here, and what follows them is not: one more, which is none.
                 let n = c.w.s.sharing.adding.parts.len()
-                if !spoilt && n > 0 && c.w.s.sharing.adding.received == .Some((n, n)) { c.w.s.sharing.adding.parts.push([1, 2, 3]); spoilt = true }
+                if !packed && !spoilt && n > 0 && c.w.s.sharing.adding.received == .Some((n, n)) { c.w.s.sharing.adding.parts.push([1, 2, 3]); spoilt = true }
                 c.turn(wire)
             }
             assert spoilt
@@ -679,6 +689,6 @@ test "a record part that does not go in: an ordinary Add device leaves it out, o
             a.end()
             b.end()
             c.end()
-        }
+        } }
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
