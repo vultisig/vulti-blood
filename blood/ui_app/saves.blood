@@ -40,6 +40,8 @@ pub enum Then {
 
 /// What the locked home says when a change of the person's is not on the disk.
 const UNSAVED_LOCK: str = "Could not save the vault"
+/// What the start says after a program that ended in the middle of a save: that save may be there all the same.
+const UNSURE_START: str = "Your last change may not be saved. Check it."
 /// Whether it is a change that the person made, and not what the app does by itself.
 fn Then.by_person(t: Then) -> bool { match t { .Told { .. } | .First { .. } | .TakenIn { .. } | .Sharing { then: .Again { .. } } => false, _ => true } }
 
