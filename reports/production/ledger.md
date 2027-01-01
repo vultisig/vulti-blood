@@ -1,10 +1,10 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main 05d26279 (2026-12-31T23:35:47+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main e7484a5b (2027-01-01T00:40:52+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. **run**: a check exists and has not been run or reported there. **device**: needs a device (which and what: below). **nobody**: no check or no owner of one (who should: below). **as released**: the released app has it alike and decision 55 keeps it. Column **E** is the owner's: shown, not counted. The extensions rewritten in Blood are a plan and no condition: left out. 
 
-**23 green, 0 as released, 24 red, 44 run, 40 device, 25 nobody.**
+**23 green, 0 as released, 25 red, 43 run, 40 device, 25 nobody.**
 
 ## Where we stand on the six steps (decision 77)
 
@@ -12,9 +12,9 @@ Built by `checks/ledger/production.py` from main 05d26279 (2026-12-31T23:35:47+0
 |---|---|--:|--:|--:|
 | 1. Main green | gate | met at `658cd59e`; 1241 commits outside reports and checks since | | |
 | 2. Pins to Blood 0.0.27 (compiler suite, core re-proof) | C, V | 10 | 1 | 13 |
-| 3. Upgrade and mixed-fleet runs committed | U, I | 0 | 4 | 20 |
+| 3. Upgrade and mixed-fleet runs committed | U, I | 0 | 5 | 19 |
 | 4. Release check green per platform | T | 7 | 1 | 4 |
-| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, V | 23 | 20 | 101 |
+| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, V | 23 | 21 | 100 |
 | 6. Upgrade in place | I, H | 0 | 4 | 20 |
 
 **Current step: 2. Pins to Blood 0.0.27 (compiler suite, core re-proof)** (the first whose cells are not all green).
@@ -30,10 +30,10 @@ Built by `checks/ledger/production.py` from main 05d26279 (2026-12-31T23:35:47+0
 | Mac | run | device | device | run heap | run | run | 🔴 | run | run | device | device | run | 🔴 | run | 205 / 0 of 219 |
 | iPhone | 🔴 | device | device | 🔴 heap | run | run | run | device | run | device | device | run | 🔴 | run | 6 / 0 of 201 |
 | Apple Watch | 🔴 | run | run | run heap | run | run | run | 🟢 | run | device | device | run | 🔴 | run | 0 / 0 of 10 |
-| Android | 🔴 | device | 🔴 | 🔴 heap | 🟢 | run | device | run | nobody | device | device | run | run | run | 7 / 0 of 196 |
+| Android | 🔴 | device | 🔴 | 🔴 heap | 🟢 | run | device | run | nobody | device | device | run | 🟢 | run | 7 / 0 of 196 |
 | Wear | device | device | 🔴 | nobody heap | 🟢 | 🔴 | 🔴 | 🟢 | nobody | device | device | run | run | run | 0 / 0 of 10 |
 | Windows | nobody | nobody | 🔴 | 🔴 heap | 🟢 | 🟢 | 🔴 | device | run | device | device | run | 🟢 | 🟢 | 2 / 0 of 204 |
-| Linux | 🔴 | run | 🔴 | 🔴 heap | 🟢 | 🟢 | 🔴 | device | run | device | device | run | 🟢 | 🟢 | 10 / 0 of 203 |
+| Linux | 🔴 | 🔴 | 🔴 | 🔴 heap | 🟢 | 🟢 | 🔴 | device | run | device | device | run | 🟢 | 🟢 | 10 / 0 of 203 |
 | Safari ext. | device | device | device | nobody heap | device | nobody | nobody | 🟢 | device | device | device | device | device | run | 0 / 0 of 30 |
 | Chrome ext. | run | nobody | nobody | nobody heap | 🟢 | 🟢 | 🔴 | 🟢 | nobody | device | device | run | 🟢 | 🟢 | 7 / 0 of 29 |
 | Edge ext. | run | nobody | nobody | nobody heap | 🟢 | 🟢 | 🔴 | 🟢 | nobody | device | device | run | 🟢 | 🟢 |  |
@@ -73,7 +73,7 @@ Green for the extensions under C and V means "does not apply": the zips hold no 
 
 | Proofs are of the present sources | ❔ | The verification session: 96 of 96 at main `9be290b0` with `vulti-wip/review-verification` `1e3bd96e` (95 by one full regeneration, 110 minutes, the decoy-guards one apart). Green only once `1e3bd96e` is on main. |
 | Pasted password leaves nothing | 🟢 wasm page, Linux; ❔ elsewhere | The secure session, `daa60c3b9`: page 6 of 15 before, 0 of 150 after a paste (published page of 31 December, 08:04 UTC); Linux freed blocks over 140 pastes 1 place before, 0 after; 600 of 600 after Lock clean; test red before, both broken copies caught. Not run: iPhone, Mac, Windows, arm64, a real phone. Android: emulator only, on an earlier build. |
-| The core compared with the real Rust on the pinned compiler (565f42c7b, Blood 0.0.27) | ❔ part: 45 of 45 passed on x86-64, not all on main | `reports/fork/move-0.0.27/core.md` section 2 (`24bde638e`): 42 on main; picture, picture_gallery, picture_key on `vulti-wip/picture-speed`. Apple systems: queued for the Mac. Speed over the Rust stays red; new table being timed, none for Windows. |
+| The core compared with the real Rust on the pinned compiler (565f42c7b, Blood 0.0.27) | ❔ part: x86-64 done, arm64 of main owed | `reports/fork/move-0.0.27/core.md` (`e7484a5bb`): main `286eda071`, 7,121,768 cases, 24 parts, two seeds, both back ends, 0 wrong. 45 of 45 harnesses, 3 on `vulti-wip/picture-speed`. Speed red on main until that branch lands; there one row stays over (totpFromSecret 1.16, closed by the coordinator as the price of a safety measure). |
 
 
 
@@ -125,6 +125,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - Wasm app, input: device; a phone's keyboard on the page; Chromium by script is green
 - Mac, R: device; a build on a Mac: the notices are in the bundle; VoiceOver once
 - iPhone, R: device; a build on a Mac: manifest and notices in the app and its extensions; `nm -u` names no __getdirentries64; VoiceOver once
+- Linux, R: device; the reds of 30 December are mended (notices in every package, the Wayland protocols named, Android's reader tree); a screen reader once on each
 - Apple Watch, R: device; Wear: notices are in the package; a reader once. Watch: whether its package carries the notices was not looked at
 - Wasm app, R: device; no store takes it; the licence files are on the page; a reader once
 
@@ -153,7 +154,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - device Android: Android phone: released 26.9 beside ours: pair both ways, restore our backup and kit in 26.9, use both installed (android-app.md "Not done"). Emulator only showed 26.9 backup into ours.
 - device Wear: Real watch + phone with released 26.9: add beside released watch app, unlock, decoy, code, remove. Shown: moves 24/24 over pipes, two emulators over virtual Bluetooth.
 - nobody Windows: No released<->Blood move or sync run on Windows (engine runs are Linux). Windows session: checks/upgrade move.py on the runner beside the 26.9 installer it builds. Side by side files: 15 checks.
-- run Linux: Moves 27/27 x4, two vaults 72/72, large 7/7 on Linux (upgrade/report.md). Left: released and ours running together on one desktop; share page stays "Sending" ~1 in 60 (walks session).
+- 🔴 Linux: moves 27/27; beside released 24 of 25 (4443): X11 window class, no dock icon; mend on vulti/x11-window-class. Not run: one browser, one share, Wayland. (`reports/production/linux.md` at `vulti-wip/linux-files` bf453077)
 - device Safari ext.: Mac with released Vulti and its Safari extension beside ours: each fills for its own app; vault moves do not apply to the extension (`reports/ext/try-it.md` 66a24c88)
 - nobody Chrome ext.: Vault moves do not apply. Side by side with released extension in one Chromium claimed, never run; no check. Extensions session (`reports/ext/try-it.md` 66a24c88)
 - nobody Edge ext.: Vault moves do not apply. Side by side with released extension in one Edge claimed, never run; no check. Extensions session (`reports/ext/try-it.md` 66a24c88)
@@ -178,10 +179,10 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - run Mac: Mac queue 178. Dumps mended in source (561e2d6cd, de5b19829), Delete-vault copy 484cc674: neither run on a Mac; stacks not searched. Run the list in reports/crash/apple-mend.md. (`reports/crash/apple-mend.md` de5b1982)
 - 🔴 iPhone: .ListClear and export protection built on vulti-wip/phone-list, not on main or a phone; exports still clear while unlocked; our files set no protection class (released sets one). (`reports/review-2026-12-30/secure.md` 4d36532d)
 - run Apple Watch: log and stored 0 secrets; memory no more than the Rust but not 0 (Swift around the core); watch/leaks-sim.sh not run. (`reports/production/watch-apple.md` 06f05b19)
-- 🔴 Android: Clipboard mended on vulti-wip/android-clip (tried on Android 12, 14, 16), decided: secure reads it, then one toolkit push (waits for the owner's yes in the render session). Red until a landing has the pin. (`reports/production/TEST-NOW.md` cff098ac)
+- 🔴 Android: Clipboard mended and read by secure, red until the toolkit pin lands; picture wipe (callers.patch) waits for the same pin. (`reports/production/TEST-NOW.md` cff098ac)
 - nobody Wear: Core memory search clean (arm64); no search of watch disk, logcat or dumps of the built app. Wear session (emulator).
 - 🔴 Windows: Picture wipe and card reader mended on vulti-wip/pictures-wiped 87d2585aa, not on main; its Windows run 53037458544 has no result. (`reports/review-2026-12-30/secure.md` 4d36532d)
-- 🔴 Linux: A press on Lock can be lost when a save ends at once: mended in 4443 on one page only, other buttons later. Picture callers.patch unapplied. (`reports/production/TEST-NOW.md` addb6f81)
+- 🔴 Linux: A press, on Lock too, can be lost on a busy computer. Picture callers.patch unapplied (waits for the toolkit pin). (`reports/production/TEST-NOW.md` fab57b1c)
 - nobody Safari ext.: No search of Safari extension storage, logs or socket traffic for secrets on current code; no check. Secure session
 - nobody Chrome ext., Edge ext., Firefox ext.: No search of extension storage, memory, clipboard or console against released 26.9; no check. Secure session
 - 🔴 Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): experiment as the honest end. (`reports/web/demo.md` 96b04d94)
@@ -191,7 +192,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - run Mac: Mac queue 178 (Mac offline since 31 Dec 20:35). release/gate.sh IR 0 of 46 (release/green, Linux). No built Mac app of current main swept: check.py and switches.py on a Mac; release/build.sh mac not on main.
 - run iPhone: iOS queue 67 (Mac offline since 31 Dec 20:35). Script reads now behind VB_DRIVE (simulator). No built iPhone app of main swept: release/check.py on the device .app; no release/build.sh ios yet.
 - run Apple Watch: check written (26 of 26 broken refused); no real VultiWatch.app swept until W5a. (`reports/production/watch-apple.md` 9dd6ddeb)
-- 🟢 Android: release/build.sh android, main 2375bfc6 (4443): the check finds nothing in the release APK (`reports/production/TEST-NOW.md` dab2ea8e)
+- 🟢 Android: release/build.sh android, main 2375bfc6 (4443): the check finds nothing in the release APK (`reports/production/TEST-NOW.md` 7b70137f)
 - 🟢 Wear: 4438, main 7c86390a; exports held to the 701 names. The 32-bit file is test-only and not a release build. (`reports/production/TEST-NOW.md` 966777fc)
 - 🟢 Windows: Release build x64 and arm64 on 0.0.27; identity sealed by DPAPI. Plain-file red mended. TEST packages keep stand-in keys by design. (`reports/production/windows.md` 4d0684da)
 - 🟢 Linux: x86-64 release build 0 of 52, 0 faults, switches write 0 bytes. arm64 package of 4438: TEST-NOW says check 0. (`reports/production/release.md` 12ad6824)
@@ -242,7 +243,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - nobody Android: Shown: 61 scripts on the emulator, two-device walk. No full disk, killed mid-save or bad-network check of the Android shell. Android session.
 - nobody Wear: No fuzz, bad-network, full-disk or killed-mid-save run of the watch app; moves and two-emulator walks only. Wear session.
 - run Windows: Windows session: workflow with walk (520/520 at 4436) and a kill running on 4440 (run 53036535968). Then fuzz, two PCs, bad network, kill mid-save.
-- run Linux: Slow gate green on 4436, not run on 4438; release/green still at 4424; walks, fuzz, 2-3 devices shown. No killed-mid-save check found (nobody). Rerun slow.sh on the candidate.
+- run Linux: killed at each of 109 steps of a save: vault opened each time (4443); walks, fuzz, 2-3 devices shown; slow.sh not run on 4443 (`reports/production/linux.md` at `vulti-wip/linux-files` ef3f8e15)
 - device Safari ext.: Mac: the site walk has no Safari driver; by hand including app quit (ext/mac.md step 12). No walk, fuzz or kill run in Safari (`reports/ext/try-it.md` 66a24c88)
 - nobody Chrome ext., Edge ext., Firefox ext.: Part: 174 sites, two vaults 12/12, code from 2nd device. No app killed/unreachable, bad network or full disk run for the extension; no JS fuzz. Fuzz/ext sessions (`reports/production/TEST-NOW.md` 036f2ac5)
 - nobody Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): 28 checks, 66 kills, 0 lost. (`reports/web/demo.md` 3d01f8f9)
@@ -267,8 +268,9 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - device Mac: notices in the bundle and shown (6abd29316), no manifest asked; built by no Mac (Mac queue); VoiceOver unheard (`reports/production/notices.md` 8abf2465)
 - device iPhone: notices and privacy manifest made by the build (6abd29316), compared on Linux only; Mac agent: test-now/iphone.sh; VoiceOver (`reports/production/notices.md` 8abf2465)
 - device Apple Watch: notices carried (6abd29316), shown nowhere as released; built by no Mac; a reader once on a watch (`reports/production/notices.md` 4597efb7)
-- device Android, Windows, Linux: the reds of 30 December are mended (notices in every package, the Wayland protocols named, Android's reader tree); a screen reader once on each (`reports/ui/ledger-ui.md` 73508b8a)
+- device Android, Windows: the reds of 30 December are mended (notices in every package, the Wayland protocols named, Android's reader tree); a screen reader once on each (`reports/ui/ledger-ui.md` 73508b8a)
 - device Wear: Wear: notices are in the package; a reader once. Watch: whether its package carries the notices was not looked at (`reports/ui/ledger-ui.md` 73508b8a)
+- device Linux: a11y.py 40/40 on the pin (toolkit adapter, not a package); notices in packages; Orca not heard: a desktop with Orca (`reports/production/linux.md` at `vulti-wip/linux-files` ef3f8e15)
 - device Safari ext., Chrome ext., Edge ext., Firefox ext.: the owner, at the upload: confirm the data form; the reasons exist; popup: 43 controls, all named (`reports/ui/ledger-ui.md` 73508b8a)
 - run Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): check.py 0 found; a reader on a device. (`reports/production/notices.md` 8abf2465)
 
@@ -290,7 +292,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - 🔴 Mac: release/build.sh on main has no mac; rehearsal is on vulti-wip/release-apple, 4 of 37 files differed. Release session + Mac agent land it. owner: signing. (`reports/production/release.md` 404d2956)
 - 🔴 iPhone: No ios in release/build.sh on main; no release build of the iPhone app ever. Release session + iOS agent. owner: profiles, signing. (`reports/production/release.md` 404d2956)
 - 🔴 Apple Watch: No release build for the watch; only hand steps W0-W6. Release + watch sessions. owner: signing. (`reports/production/try-it.md` 2e9b0ace)
-- run Android: One command and check green (4439); same-bytes only shown on 0.0.25. Run release/build.sh android twice from two clones on the pin. owner: signing.
+- 🟢 Android: 4443: APK and bundle byte for byte from two clones, empty caches; one machine. owner: signing. (`reports/production/android-app.md` e68866f5)
 - run Wear: release/build.sh wear ends 0 (4438); same bytes twice only on 0.0.25. Run twice on the pin; release-steps.md still has no Wear steps (Wear/release session).
 - 🟢 Windows: One command, EXE and MSI same bytes on two machines (3733c8613), pins in release/pins, steps in release-steps.md W. owner: signing. (`reports/production/windows.md` 4d0684da)
 - 🟢 Linux: x64 one command, same bytes, check 0, release/pins, release-steps.md L. arm64 built once, not compared. owner: package signing. (`reports/production/release.md` 12ad6824)
