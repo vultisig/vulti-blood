@@ -9,14 +9,15 @@ namespace app
 /// `said`: a message came, and a round of work follows it. `sized`: the room is another.
 /// `woken`: when the view will be told to look again, in milliseconds since the phone started; 0: it was not asked. `touched`: when a person last
 /// did something, by the same clock. `lit`: the screen was asked to stay on. `eye`: where the camera's picture was put last. `presence`: whether leaving the app still needs to lock it.
-struct Front { s: App, held: bool = false, looks: bool = false, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<app.phone.PreviewSlot> = .None, presence: Presence = .Visible, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None, paste: Option<PasteOffer> = .None, scan_paste: bool = false, had: Option<Had> = .None, back: Option<ui.Id> = .None }
+struct Front { s: App, held: bool = false, looks: bool = false, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<app.phone.PreviewSlot> = .None, presence: Presence = .Visible, gone: u64 = 0, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None, paste: Option<PasteOffer> = .None, scan_paste: bool = false, had: Option<Had> = .None, back: Option<ui.Id> = .None }
 /// What had the keys as the finger came down, and what the keyboard was open for. A press takes the keys at once; one that turns into a scroll gives them back.
 @derive(Copy) struct Had { focus: ui.Id, typing: u32 }
 /// A finger that is down and has not moved: where, and since when.
 @derive(Copy) struct Finger { a: i32, b: i32, since: u64, owner: Option<(u64, u64)> = .None }
 /// `ViewConfiguration.getLongPressTimeout`
 const HOLD_MS: u64 = 400
-struct Droid { front: Front, view: ui.android.Surface<Msg>, kept: u64, layout_pending: bool = false, reader: Reader = Reader {} }
+/// `unseen`: it was left, and no frame has come since it is back. What the last one had is told to no reader.
+struct Droid { front: Front, view: ui.android.Surface<Msg>, kept: u64, layout_pending: bool = false, unseen: bool = false, moves: bool = false, press: Option<Press> = .None, reader: Reader = Reader {} }
 /// What the layers hold from one event to the next.
 struct Kept {
     folder: str
@@ -187,7 +188,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
 
 @export("blood_android_reader")
 pub fn droid_reader(h: u64, mut out: [u8]) -> u64 {
-    if move std.hot.try_with_box_mut<Droid, Vec<u8>>(h, |mut d: Droid| -> Vec<u8> { d.reader.say(d.view, d.front.presence == .Visible && d.front.s.window) }) is .Some(tree) { return hand_over(move tree, mut out) }
+    if move std.hot.try_with_box_mut<Droid, Vec<u8>>(h, |mut d: Droid| -> Vec<u8> { d.reader.say(d.view, d.front.presence == .Visible && !d.unseen && d.front.s.window) }) is .Some(tree) { return hand_over(move tree, mut out) }
     if move std.hot.try_with_box_mut<Lying, Vec<u8>>(h, |mut d: Lying| -> Vec<u8> { d.reader.say(d.view, d.wake != .Finished) }) is .Some(tree) { return hand_over(move tree, mut out) }
     0
 }
@@ -315,11 +316,11 @@ fn phone_theme<M>(mut view: ui.android.Surface<M>, current: bool, code: i32) -> 
 
 /// Both surfaces consume EV_EDGES before the toolkit router sees it.
 /// Cancel an armed tap before reflow, but keep it on duplicate reports.
-fn phone_edges<M>(mut scene: ui.Scene<M>, mut edge: ui.android.Insets, data: [u8]) -> bool {
+/// The keyboard slides: the page moves. It lets go of no finger (press.blood).
+fn phone_edges(mut edge: ui.android.Insets, data: [u8]) -> bool {
     let .Some(e) = ui.android.Edges.decode(data) else { return false }
     let next = e.combined()
     if next == edge { return false }
-    ui.android.cancel(mut scene)
     edge = next
     true
 }
@@ -378,13 +379,15 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                 app.auto.left(mut d.front.s)
                 if app.build_kind.LOOKS { app.phone.looks_from_now() }
                 d.layout_pending = true
+                d.unseen = true
                 d.reader.forget()
                 d.front.visible(false)
             }
-            app.phone.COVERED => { stop_pinch(mut d.front.s); ui.android.cancel(mut d.view.inner.window); dismiss_paste(mut d.front); d.reader.forget(); d.layout_pending = true; d.front.covered() }
+            app.phone.COVERED => { stop_pinch(mut d.front.s); ui.android.cancel(mut d.view.inner.window); dismiss_paste(mut d.front); d.reader.forget(); d.layout_pending = true; d.unseen = true; d.front.covered() }
             app.phone.SHOWN => {
                 app.auto.back(mut d.front.s)
                 d.front.lit = false
+                d.front.returns(app.phone.since_start_ms())
                 d.front.visible(true)
                 d.front.s.shown_again()
                 d.front.s.refresh_phone_dates()
@@ -406,33 +409,11 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             // Nor does a frame come to let go of a closed vault's pictures.
             if d.front.presence != .Visible { for id in app.pictures_gone(mut d.front.s) { let _ = ui.WindowHost.release_image(h, id.raw.to_u64()) } }
         }
-    } else if d.reader.heard(mut d.view, ev, d.front.presence == .Visible && !d.layout_pending) {
+    } else if d.reader.heard(mut d.view, ev, d.front.presence == .Visible && !d.layout_pending && !d.moves) {
         if person_input(d.front.presence, ev) { d.front.touched = app.phone.since_start_ms() }
-    } else if ev.kind == ui.android.EV_TEXT_SCALE {
-        let action = phone_text_size(text, d.front.s.phone_action_pt, 15.0)
-        let body = phone_text_size(text, d.front.s.preview_body_pt, app.look.BODY)
-        let settings = app.system.SettingsText {
-            title: body
-            detail: phone_text_size(text, d.front.s.system.settings_text.detail, app.look.SMALL)
-            callout: phone_text_size(text, d.front.s.system.settings_text.callout, app.look.CALLOUT)
-        }
-        if action != d.front.s.phone_action_pt || body != d.front.s.preview_body_pt || settings != d.front.s.system.settings_text {
-            if action != d.front.s.phone_action_pt { dismiss_paste(mut d.front) }
-            d.front.s.phone_action_pt = action
-            d.front.s.preview_body_pt = body
-            d.front.s.system.settings_text = settings
-            // Never activate a button after its bounds changed under a finger.
-            if phone_text_reflows(d.front.s) || app.system.settings_text_active(d.front.s) {
-                d.layout_pending = true
-                d.front.finger = .None
-                stop_pinch(mut d.front.s)
-                ui.android.cancel(mut d.view.inner.window)
-                d.view.inner.window.invalidate()
-            }
-        }
     } else if ev.kind == ui.android.EV_EDGES {
-        if phone_edges(mut d.view.inner.window, mut d.front.edge, text) {
-            d.layout_pending = true
+        if phone_edges(mut d.front.edge, text) {
+            d.moves = true
             stop_pinch(mut d.front.s)
             d.front.finger = .None
             dismiss_paste(mut d.front)
@@ -454,7 +435,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         }
         if ev.kind == ui.engine.EV_BLUR || ev.kind == ui.engine.EV_DOWN { stop_pinch(mut d.front.s) }
         if person_input(d.front.presence, ev) { d.front.touched = app.phone.since_start_ms() }
-        let menu = phone_menu_event(d.front, typing_now(d), d.view.inner.window.eph.focus, d.layout_pending || d.front.sized || d.front.back.is_some(), ev)
+        let menu = phone_menu_event(d.front, typing_now(d), d.view.inner.window.eph.focus, d.layout_pending || d.moves || d.front.sized || d.front.back.is_some(), ev)
         if !phone_layout_blocks(d.front.presence == .Visible, d.layout_pending, ev) && !paste_event(mut d, ev) {
             let start = d.front.finger
             phone_touch_focus(mut d.front, ev.kind, d.view.inner.window.eph.focus)
@@ -480,7 +461,10 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                         })
                     }
                 }
-            } else { ui.android.route_text_with(mut d.view.inner.window, mut d.front, ev, text, picture_of, heard) }
+            } else {
+                let told = Press.follow(mut d.press, d.view.inner.window, ev)
+                ui.android.route_text_with(mut d.view.inner.window, mut d.front, told, text, picture_of, heard)
+            }
             if repeat_field_tap(d, start, ev) { app.phone.reopen_keyboard() }
             if ev.kind == ui.engine.EV_TICK && d.front.finger is .Some(at) { if app.phone.since_start_ms() - at.since >= HOLD_MS { d.front.finger = .None; held(mut d, at, ev.t_ns) } }
         }
@@ -511,7 +495,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         pictures(mut d.front.s, h)
         d.view.frame_with(d.front, h, picture_of)
         d.reader.stale = d.reader.on
-        if d.front.presence == .Visible { d.layout_pending = false }
+        if d.front.presence == .Visible { d.layout_pending = false; d.moves = false; d.unseen = false }
     }
     let r = d.view.requests(if d.front.had is .Some(x) { x.typing } else { typing_now(d) }, false)
     d.view.copied(h)
@@ -636,7 +620,16 @@ fn Front.covered(mut f: Front) {
 /// No tick comes out of sight: the idle timer is looked at whenever the view is woken (`autoLock` of the released app). An ask that held a lock off as the app
 /// was left holds it for its ten minutes more and no longer.
 fn Front.idles(mut f: Front, now: u64) {
-    if f.presence != .Visible && f.s.open.there() && !f.s.locks_next() { f.s.check_idle(now - std.num.min(f.touched, now)) }
+    if f.presence == .Visible { return }
+    if f.gone == 0 { f.gone = std.num.max(now, 1) }
+    if f.s.open.there() && !f.s.locks_next() { f.s.check_idle(now - std.num.min(f.touched, now)) }
+    let _ = f.s.check_away(now - std.num.min(f.gone, now))
+}
+
+/// Before anything of the app is shown again: Android may have let nothing of it run since it was left.
+fn Front.returns(mut f: Front, now: u64) {
+    let since = std.mem.replace(mut f.gone, 0)
+    if since != 0 { let _ = f.s.check_away(now - std.num.min(since, now)) }
 }
 
 /// Apply the usual background policy exactly once per absence. Only a
@@ -649,7 +642,7 @@ fn Front.finish_hiding(mut f: Front) -> bool {
     } else if f.s.screen == .Locked { f.s.drop_found() }
     // The first run sends the person to Android's settings, and is there when they come back. Nothing of theirs is on it.
     else if app.system.in_first_run(f.s) { }
-    else { f.s.stop(); f.s.rest() }
+    else { app.system.wrist_done(mut f.s); f.s.stop(); f.s.rest() }
     true
 }
 
@@ -737,16 +730,6 @@ fn pictures(mut s: App, h: u64) needs { ui.WindowHost } {
         app.picture_in(mut s, x.key, x.w, x.h, id)
     }
     if s.forget_pictures { s.forget_pictures = false; ui.forget_pictures() }
-}
-
-// Where a change of the system's text size must lay a screen of files out anew.
-fn phone_file_area(s: App) -> bool { s.file_page().is_some() || s.shared_file().is_some() }
-
-fn phone_text_reflows(s: App) -> bool {
-    s.menu != 0 || s.items.rows.menu.is_some() ||
-    !s.error.is_empty() || s.system.help.open.is_some() || phone_file_area(s) || s.sheet != .None ||
-        s.screen == .Scanning || s.screen == .CheckScan || s.screen == (Screen.CheckKey { code: false }) ||
-        s.screen == .KeyOpen || s.screen == .EmergencyPicture || s.items.eye.to != .Nothing
 }
 
 fn sized(mut d: Droid) {

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""A share's id, epoch and vault key, asked of the library once and kept with the Swift object.
+"""A share's id, epoch and vault key, asked of the library once and kept with the Swift object; and the two bounds of a
+co-signer's id, constants of the core, once for the program.
 
   watch/kept-facts.py <vulti_ffi.swift>      rewrites the watch's copy of the wrapper in place
 
@@ -14,6 +15,7 @@ not shaped as it expects.
 import re, sys
 
 FACTS = (("deviceId", "UInt8"), ("epoch", "UInt32"), ("vaultPublicKey", "Data"))
+BOUNDS = (("cosignerFirstId", "keptFirstId"), ("cosignerLastId", "keptLastId"))
 HEAD = """
     /// Written by watch/kept-facts.py: public, and fixed once the share is made.
     private let factsLock = NSLock()
@@ -37,7 +39,13 @@ def rewrite(text):
         body, n = re.subn(r"(    (?:public )?func %s\(\) -> %s \{\n)        (Blood\.must\(\"KeyShare\.%s\"\) \{ .* \})\n    \}\n" % (name, kind, name),
                           lambda k: k[1] + "        factsLock.lock(); defer { factsLock.unlock() }\n        return kept(&kept%s) { %s }\n    }\n" % (name[0].upper() + name[1:], k[2]), body)
         if n != 1: raise ValueError(f"KeyShare.{name} is not as expected")
-    return text[:m.start()] + body + text[m.end():]
+    text = text[:m.start()] + body + text[m.end():]
+    for name, kept in BOUNDS:
+        # Swift makes a global once, at its first reading, whichever thread comes first.
+        text, n = re.subn(r"^((?:public )?func %s\(\) -> UInt8 \{\n)    (Blood\.must\(\"%s\"\) \{ .* \})\n\}\n" % (name, name),
+                          lambda k: "/// Written by watch/kept-facts.py: a constant of the core.\nprivate let %s: UInt8 = %s\n%s    %s\n}\n" % (kept, k[2], k[1], kept), text, flags=re.M)
+        if n != 1: raise ValueError(f"{name} is not as expected")
+    return text
 
 
 def main():
@@ -45,7 +53,7 @@ def main():
     try: new = rewrite(open(sys.argv[1], encoding="utf-8").read())
     except ValueError as e: sys.exit(f"kept-facts: {e}. Nothing was written.")
     if new is None: print("kept-facts: there already"); return
-    open(sys.argv[1], "w", encoding="utf-8").write(new); print("kept-facts: three of KeyShare's")
+    open(sys.argv[1], "w", encoding="utf-8").write(new); print("kept-facts: three of KeyShare's, and the two bounds of a co-signer's id")
 
 
 main()

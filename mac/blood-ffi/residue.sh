@@ -10,6 +10,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=${VB_ROOT:-$(cd "$here/../.." && pwd)}
 libs=${1:-$root/target/mac-diff} gen=${VB_CASES:-$root/target/mac-cases/release/vb-mac-cases}
+"$here/build.sh" --is-fresh "$libs/own" "$libs/clang"
 t=$root/target/mac-residue; mkdir -p "$t/key" "$t/ssh"
 bad=0
 "$gen" 1 1 key | python3 "$here/residue_key.py" "$t/key" > /dev/null

@@ -152,43 +152,28 @@ fn safari_reply(mut s: app.App, a: ui_shell.jobs.Answer) {
 /// The app's own folder: the agent's socket is in it.
 fn folder_of(s: app.App) -> str { let p = s.system.ssh.path; p[0..p.rfind("/") ?? 0].clone() }
 
-/// Independent points from Android's nonlinear font scale. Other hosts
-/// keep the ordinary title and detail fonts and existing touch geometry.
-@derive(Copy, Eq)
-pub struct SettingsText {
-    title: f32 = app.look.BODY
-    detail: f32 = app.look.SMALL
-    callout: f32 = app.look.CALLOUT
-}
-
-pub fn settings_text_active(s: app.App) -> bool {
-    if s.screen != .Unlocked || s.path.is_empty() { return false }
-    let top = s.path[s.path.len() - 1]
-    top == .Settings || top is .System { page: .Preferences { .. } } || top is .System { page: .Help { .. } }
-}
-
 /// A row: a title, a line under it that wraps, and what stands at its end.
 @inline
 fn told_row(mut v: ui.View<app.Msg>, key: str, sign: str, title: str, detail: str, color: ui.Color, c: app.look.Ink, end: |mut ui.View<app.Msg>| -> ()) {
-    v.row(key, ui.Box { gap: 8.0, align: .Center, pad: ui.Insets.xy(0.0, 10.0) }) { mut v => v.row("said", ui.Box { w: .Fill, align: .Center }) { mut v => told(mut v, sign, title, detail, color, c, SettingsText {}) }; end(mut v) }
+    v.row(key, ui.Box { gap: 8.0, align: .Center, pad: ui.Insets.xy(0.0, 10.0) }) { mut v => v.row("said", ui.Box { w: .Fill, align: .Center }) { mut v => told(mut v, sign, title, detail, color, c) }; end(mut v) }
 }
 /// Its sign and two texts, 2 between them; the second takes the lines it needs.
-fn told(mut v: ui.View<app.Msg>, sign: str, title: str, detail: str, color: ui.Color, c: app.look.Ink, size: SettingsText) {
+fn told(mut v: ui.View<app.Msg>, sign: str, title: str, detail: str, color: ui.Color, c: app.look.Ink) {
     if !sign.is_empty() { app.look.row_sign(mut v, sign, app.look.BODY, color) }
     v.col("text", ui.Box { gap: 2.0, w: .Fill }) { mut v =>
-        app.look.wrap(mut v, "one", title, size.title, color)
-        app.look.wrap(mut v, "two", detail, size.detail, c.dim)
+        app.look.wrap(mut v, "one", title, app.look.BODY, color)
+        app.look.wrap(mut v, "two", detail, app.look.SMALL, c.dim)
     }
 }
 /// The same as a button or a switch (`on`): pressed on all of it, and read as one.
-fn told_press(mut v: ui.View<app.Msg>, key: str, sign: str, title: str, detail: str, color: ui.Color, on: Option<bool>, c: app.look.Ink, move msg: app.Msg, scale: Option<SettingsText> = .None) {
+fn told_press(mut v: ui.View<app.Msg>, key: str, sign: str, title: str, detail: str, color: ui.Color, on: Option<bool>, c: app.look.Ink, move msg: app.Msg, min_h: f32 = 0.0) {
     v.stack(key, ui.Box { w: .Fill }) { mut v =>
         app.look.press(mut v, "do", "$title, $detail", ui.Style { corners: .Squircle, ..if on.is_some() { app.look.tint(c.primary, app.look.BOX_ROUND) } else { ui.Style { radius: app.look.BOX_ROUND } } }, move msg)
         if on is .Some(x) { v.describe_switch(x) }
         // A switch stands beside the first line (`Toggle` in a form).
-        v.row("face", ui.Box { min_h: if scale.is_some() { 48.0 } else { 0.0 }, gap: 10.0, align: if on.is_some() { ui.Align.Start } else { ui.Align.Center }, pad: ui.Insets.xy(if on.is_some() { 10.0 } else { 0.0 }, 10.0) }) { mut v =>
+        v.row("face", ui.Box { min_h, gap: 10.0, align: if on.is_some() { ui.Align.Start } else { ui.Align.Center }, pad: ui.Insets.xy(if on.is_some() { 10.0 } else { 0.0 }, 10.0) }) { mut v =>
             v.decorative()
-            v.row("said", ui.Box { w: .Fill, align: .Center }) { mut v => told(mut v, sign, title, detail, color, c, scale ?? SettingsText {}) }
+            v.row("said", ui.Box { w: .Fill, align: .Center }) { mut v => told(mut v, sign, title, detail, color, c) }
             if on is .Some(x) { app.switch_face(mut v, x, c) }
         }
     }
@@ -196,8 +181,7 @@ fn told_press(mut v: ui.View<app.Msg>, key: str, sign: str, title: str, detail: 
 
 fn autofill_row(s: app.App, mut v: ui.View<app.Msg>, title: str, detail: str, c: app.look.Ink) {
     v.row("apps", ui.Box { min_h: 52.0, gap: 8.0, align: .Center }) { mut v =>
-        let scale: Option<SettingsText> = if s.words.os == .Android { .Some(s.system.settings_text) } else { .None }
-        told_press(mut v, "in", "key.viewfinder", title, detail, c.primary, .None, c, .System { msg: if s.words.os.apple() { Msg.Help { topic: .Autofill } } else { .AutofillSettings } }, scale)
+        told_press(mut v, "in", "key.viewfinder", title, detail, c.primary, .None, c, .System { msg: if s.words.os.apple() { Msg.Help { topic: .Autofill } } else { .AutofillSettings } }, if s.words.os == .Android { 48.0 } else { 0.0 })
         if !s.words.os.apple() { help_button(s, mut v, .Autofill, c) }
     }
 }
