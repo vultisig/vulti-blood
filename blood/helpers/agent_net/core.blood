@@ -207,6 +207,7 @@ fn Hub.settled(mut h: Hub) needs { Vulti, Ways, std.os.Libc } {
             // The key's window passed: it waits for the next Get.
             if f.len() > 1 {
                 h.store.accept(p, w.sealed, f.get(1), h.key)?
+                h.ask_where()
                 h.drop_waiting(w.sealed)
             }
         } catch { Oops { .. } => h.drop_waiting(w.sealed) }

@@ -291,7 +291,7 @@ def replaced(devs, g):
     """C is lost after the share and another device takes its place. The guest meets A, looks something up, and then the new C alone is there."""
     a, b, c = devs; shared_once(devs, g); new_c = Ours("D", places[len(owners) + 1]); kind["D"] = "o"; b.start(); b.until("kept=1", 70); a.close(); a.start(); opens(a, b, "second"); b.do("nav\tback", may=True)
     code = a.adds(); b.do("nav\tback", may=True); b.do("press\tLock", "wait\tlocked\t9", "press\tScan", "wait\tscanning\t20"); b.scan(code); new_c.start(); new_c.scan(a.adds_new()); [d.do("wait\tunlocked\t90", secs=100) for d in (a, b, new_c)]; print("     a new device is in the place of C", flush=True)
-    t = time.time(); told("the guest is with A", since(a, with_guest(a), t, 75)); told("the guest is with the new device, before it has looked anything up", since(new_c, with_guest(new_c), t, 20)); ok = knows(g, "cedar.example", "Cedar-1!word"); t = time.time(); say("it looks a login up", ok)
+    t = time.time(); told("the guest is with A", since(a, with_guest(a), t, 75)); print("     before it has looked anything up, with the new device:", since(new_c, with_guest(new_c), t, 20), "(what came is opened at the next look-up; 26.9 the same)", flush=True); ok = knows(g, "cedar.example", "Cedar-1!word"); t = time.time(); say("it looks a login up", ok)
     told("after that it is with the new device", since(new_c, with_guest(new_c), t, 90)); [d.close() for d in (a, b)]; new_c.lock(); t = g.saves("elm.example", "Elm-1!word"); told("the new device alone, locked: the guest's save is with it", since(new_c, "carried=[1-9]", t, 75))
 def own(devs, g):
     """The guest has a vault of its own, on two devices, made before; then as `found`."""

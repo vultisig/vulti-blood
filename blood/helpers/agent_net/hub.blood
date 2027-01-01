@@ -67,12 +67,14 @@ struct Guest {
     unlocked: bool
     uses: Vec<Use>
     finished: bool
+    /// It was ended to begin again at once (`Hub.ask_where`).
+    anew: bool
 }
 
 fn Guest.new() -> Guest {
     Guest {
         dialled: 0, handle: "", host: std.bytes.Bytes.new(), owner: 0, from: "", ours: false, retry: 0, sent: [], owed: 0, held: [], posted: [], unlocked: false,
-        uses: [], finished: false,
+        uses: [], finished: false, anew: false,
     }
 }
 
@@ -94,6 +96,15 @@ fn Hub.see_again(mut h: Hub) needs { std.sys.Clock } { h.hurry = true; h.used = 
 
 /// A line came from the agent's client (`mcp`).
 pub fn Hub.asked(mut h: Hub) needs { std.sys.Clock } { let now = now_ms(); if now - h.used >= USED_AGAIN_MS { h.hurry = true }; h.used = now }
+
+/// A package is in use now that names a device of the owner's whose address is not known, as one that took another's place. The others say where each is as a session
+/// begins, and never later: so those that are open begin again. (The app's: core/auto.blood, `unplaced`.)
+fn Hub.ask_where(mut h: Hub) needs { std.os.Libc } {
+    let m = h.store.member() ?? return
+    let all = true
+    for (k, _) in m.roster { if k >= 1 && k <= 3 && m.tc(k) == "" { all = false } }
+    if !all { for c in mut h.conns { if c.phase == .Open { c.guest.finished = true; c.guest.anew = true } } }
+}
 
 /// How often, now: 0, not often.
 fn Hub.pace(h: Hub, now: i64) -> u64 {
@@ -267,8 +278,8 @@ fn Hub.over(mut h: Hub, move c: Conn, move why: Option<Oops>) needs { Vulti, Way
         _ => {
             let lost = false
             for id in c.guest.posted { if h.asking(id) { lost = true } }
-            if lost { h.hurry = true }
-            wait = .Some(soon)
+            if lost || c.guest.anew { h.hurry = true }
+            wait = .Some(if c.guest.anew { 0 } else { soon })
         },
     }
     Ways.done(c.sid, wait)
