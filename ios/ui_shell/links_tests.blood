@@ -20,6 +20,7 @@ test "headless phone links defer to the recording host" {
         assert !PhoneActions.menu_feedback()
         assert PhoneActions.settings(false).is_none() && PhoneActions.settings(true).is_none()
         assert PhoneActions.format(.Day { at: 100 }).is_none()
+        assert PhoneActions.lookups("/nowhere", .Boot).is_none()
         assert PhoneActions.request("https://example.invalid", false).is_none()
         assert PhoneActions.request("mailto:test@example.invalid", true).is_none()
     }
