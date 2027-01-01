@@ -162,7 +162,7 @@ fn travel(b: std.sync.Shared<std.sync.Mutex<Board>>, i: u64, node: tcaddr.Node, 
                 continue
             }
             let _ = try c.start(mut wire)
-            let l = Line { common: b.with_mutex({ mut s => s.common }), fd, cover: c, wire, host: node.host.clone(), question: 0, until: 0, given, met: false }
+            let l = Line { common: b.with_mutex({ mut s => s.common }), fd, cover: c, wire, host: node.host.clone(), question: 0, until: 0, given, met: false, took: 0 }
             defer drop(move l, mut poller)
             talk(b, i, mut poller, mut l, map, mut p, mut f)?
             return
