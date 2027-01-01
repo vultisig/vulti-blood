@@ -1655,6 +1655,9 @@ A made-up key and the app's own gallery picture. All lines back, please; "a key"
 **180. THE PIXEL LOCKS, AND TAKES EVERY PRESS (2027-01-01 01:17 UTC, shell and Android sessions), on 4445's `org.vulti.blood` test APK (the Android session's chat), test vault.** a) Show a share code, go to another app, back after 2 minutes: still there. b) The same, back after
 16 minutes: locked, no flash of the page. c) On the unlock page with the keyboard up, press the eye ten times while the keyboard slides away: each press is taken, and once.
 
+**181. SAFARI'S EXTENSION, NINE STEPS (2027-01-01 01:37 UTC, extensions session), on 4445, a test vault, the owner at the Mac for what asks for a finger.** `reports/ext/bar.md`, the table "For the Mac agent" at its end, as it stands there. Steps that need no person first;
+the rest when the owner says they are there. One line for each: what was seen.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
