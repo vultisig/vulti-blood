@@ -432,6 +432,14 @@ priv fn copy_oldest(s: SentPackets, count: u64, mut out: Vec<SentFrame>) {
     }
 }
 
+/// Adds the frames of the ack-eliciting packets in flight from number `first` on to `out`, but for size probes.
+priv fn copy_since(s: SentPackets, first: u64, mut out: Vec<SentFrame>) {
+    for i in 0..s.sent {
+        let p = s.packets.items[s.packets.head + i]
+        if p.number >= first && p.kind is .Eliciting { copy_frames(s, p, mut out) }
+    }
+}
+
 /// Forgets every packet below number `first`, sent or not, and adds their frames to `lost`. If one is
 /// acknowledged later, that is ignored.
 priv fn forget_before(mut s: SentPackets, first: u64, mut lost: Vec<SentFrame>) {

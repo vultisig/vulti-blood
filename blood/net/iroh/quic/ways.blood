@@ -28,6 +28,9 @@ priv const MOST_IDS_EACH: u64 = 1000
 priv const WAY_TIMED_OUT: u64 = 0x3e76
 priv const WAY_NOT_WANTED: u64 = 0x3e
 
+/// VULTI: so long at least has a path to answer before another says it again.
+priv const MIN_PASS_ON_NS: u64 = 500_000_000
+
 /// What isn't about packets.
 @derive(Copy)
 priv struct WayState {
@@ -48,6 +51,8 @@ priv struct WayState {
     pub heard_at: std.time.Instant = std.time.Instant { ns: 0 }
     /// `Event.WayOpened` was given.
     pub told: bool = false
+    /// What was sent there below this number went again by the path that carries the data, where it wasn't answered in time.
+    pub passed_on: u64 = 0
 }
 
 /// All that `turn_to` exchanges. The fields are those of `Connection` with the same names, or of its 1-RTT space.
@@ -342,6 +347,7 @@ priv fn way_deadline(c: Connection) -> Option<std.time.Instant> {
     if c.seen[2].ack_at is .Some(due) && due > c.looked_at { at = .Some(earliest(at, due)) }
     if pacing_deadline(c) is .Some(due) && due > c.looked_at { at = .Some(earliest(at, due)) }
     if silent_at(c) is .Some(due) { at = .Some(earliest(at, due)) }
+    if passes_on_at(c) is .Some(due) { at = .Some(earliest(at, due)) }
     at
 }
 
@@ -393,8 +399,9 @@ priv fn expire_way(mut c: Connection) {
 /// All paths but path 0, and the end if there is none left.
 priv fn expire_ways(mut c: Connection) {
     if !c.ways.agreed { return }
-    for id in way_ids(c) { if id != 0 && turn_to(mut c, id) { expire_way(mut c) } }
+    for id in way_ids(c) { if id != 0 && turn_to(mut c, id) { expire_way(mut c); pass_on_unanswered(mut c) } }
     let _ = turn_to(mut c, 0)
+    pass_on_unanswered(mut c)
     if silent_at(c) is .Some(at) && at <= c.clock { give_up_way(mut c, WAY_TIMED_OUT) }
     if c.way.until is .None || has_other_way(c) {
         c.ways.end_at = .None
@@ -565,6 +572,27 @@ priv fn add_way_id(mut p: PeerIds, new: PeerId, retire_prior_to: u64) fails { Tr
         return
     }
     add_peer_id(mut p, new, retire_prior_to)?
+}
+
+/// When what is on its way on the path at hand goes again by another, which carries the data now. VULTI, not of noq.
+///
+/// The path's own probe may be many seconds off: an answer to what was sent before a break makes its round trip look that long, and nothing new goes
+/// there that would correct it.
+priv fn passes_on_at(c: Connection) -> Option<std.time.Instant> {
+    if !(c.ways.carrier is .Some(id) && id != c.way.id) || c.way.until is .Some(_) || !c.confirmed { return .None }
+    if c.recovery.spaces[2].eliciting == 0 || c.recovery.spaces[2].next_number <= c.way.passed_on { return .None }
+    let patient = std.num.max<u64>(MIN_PASS_ON_NS, c.recovery.rtt.min.ns.to_u64().saturating_mul(3))
+    .Some(later(c.recovery.spaces[2].last_eliciting_at, std.num.min<std.time.Duration>(std.time.nanos(patient), pto_interval(c.recovery, .Application))))
+}
+
+/// Has the path that carries the data say again what the one at hand got no answer to, if it is time. The packets stay in flight here.
+priv fn pass_on_unanswered(mut c: Connection) {
+    if !(passes_on_at(c) is .Some(at) && at <= c.clock) { return }
+    c.recovery.acked.clear()
+    c.recovery.resend.clear()
+    copy_since(c.recovery.spaces[2], c.way.passed_on, mut c.recovery.resend)
+    c.way.passed_on = c.recovery.spaces[2].next_number
+    apply_recovery(mut c, .Application)
 }
 
 /// Builds datagrams of every path that has something to send. As `build_batch`.
