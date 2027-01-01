@@ -1,5 +1,5 @@
 #!/bin/sh
-# certs.sh DIR: test certificates for relays on this machine, made anew: ca.pem, and signed by it good (localhost, 127.0.0.1), other
+# certs.sh DIR: test certificates for relays on this machine, made anew: ca.pem, and signed by it good (localhost, two.localhost, three.localhost, 127.0.0.1), other
 # (another name) and old (over since 2021); self is good's name signed by a CA that nobody has. No key here is used anywhere else.
 set -eu
 cd "$1"
@@ -14,7 +14,7 @@ leaf() { # name CA SAN from to
     openssl ca -batch -notext -config "$1.cnf" -cert "$2.pem" -keyfile "$2.key" -in "$1.csr" -out "$1.pem" -extfile "$1.ext" -startdate "$4" -enddate "$5" 2> /dev/null
 }
 from=$(date -u -d yesterday +%Y%m%d%H%M%SZ) to=$(date -u -d '+30 days' +%Y%m%d%H%M%SZ)
-leaf good ca DNS:localhost,IP:127.0.0.1 "$from" "$to"
+leaf good ca DNS:localhost,DNS:two.localhost,DNS:three.localhost,IP:127.0.0.1 "$from" "$to"
 leaf other ca DNS:relay.invalid "$from" "$to"
 leaf old ca DNS:localhost,IP:127.0.0.1 20200101000000Z 20210101000000Z
 leaf self stranger DNS:localhost,IP:127.0.0.1 "$from" "$to"

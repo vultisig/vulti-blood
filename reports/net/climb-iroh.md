@@ -135,3 +135,18 @@ over, 1 MB each way; the near relay cut: on by the far one with nothing lost; ba
 Only in test builds. A new device is in nobody's list, so its connection stayed with the relay, and a vault of 7 to 8 MB came by 50 KB a second. Once the app's own session has proved who is there, `kin` says it for that one connection, and what is on its way goes directly. On one machine, by a real
 relay that takes 50 KB a second of each client, 80 ms there and back (`app.py kin`): about 0.4 s from the word of both sides to the direct way when it is said 0.3 s into the transfer, and all 7 MB each way there 0.8 s after the word. Said later it takes longer, for each side's addresses go by the relay behind all
 that waits there: 1.3 s after 1 s, 4.3 s after 8 s of full load both ways. So it is to be said before the megabytes begin. Not run: two machines, two networks with routers between them, the app.
+
+### Where are we seen: two relays are asked
+
+Only in test builds. Behind a router a direct way needs the address that the router shows, and a relay says which it is. We asked the home relay alone, gave up after 5 s and asked again after a minute. On the rented machines a public relay answered 30 s after the question, six runs of six, and then to nobody: the picture of a
+new vault took 143 s. Now the home and the nearest other are asked at once, the rest of the map (five at most) after 1 s without an answer, the first answer counts, for IPv4 and IPv6 each, and a late one counts for 40 s. And an address that comes while the last look is less than 0.1 s old is no longer left lying for up to a second. Two
+devices behind a router each, on one machine (`nat.py`), from the dial to the direct way:
+
+| | before | now |
+|---|---|---|
+| all relays answer | 0.3 s | 0.2 s |
+| the home doesn't | not in 3 s | 0.3 s |
+| nor the next one | not run | 1.3 s |
+| none for 6 s | not in 10 s | 7.2 s |
+
+Not run: the rented machines and public relays with this.
