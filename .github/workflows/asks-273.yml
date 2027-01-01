@@ -1,0 +1,42 @@
+# The part "asks", whole as the gate has it, again and again on 27.3 and on 26.67's head. Runs by a push to its own branch alone; not for main.
+name: asks-273
+on: { push: { branches: [vulti-wip/asks-273] } }
+permissions: { contents: read }
+env: { VT: /opt/vt-gate, BLOOD_CACHE_DIR: /opt/vt-gate/cache, VB_DB: /opt/vt-gate/db }
+jobs:
+  asks:
+    name: ${{ matrix.at }} ${{ matrix.k }}
+    strategy:
+      fail-fast: false
+      matrix:
+        at: [b4f62f2e8aa04d2a120adf23797eec48ee6ca1a5, d714aef3c3632d22536ead7cacf6e8c5c96db26a]
+        k: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false, ref: "${{ matrix.at }}" }
+      - run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: |
+            /opt/vt-gate/compiler
+            /opt/vt-gate/src
+            /opt/vt-gate/std
+            /opt/vt-gate/std-of
+          key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
+      - name: Tools
+        run: checks/ci/tools.sh
+      - name: Seven times, whole; from the third on beside busy cores
+        shell: bash
+        run: |
+          . "$VT/env.sh"; export VB_DB=off; grep -m1 'model name' /proc/cpuinfo; w="$RUNNER_TEMP/ws"
+          blood/ui_app/workspace.sh "$w" > /dev/null; (cd "$w" && blood build app.main --release --symbols -o "$w.eye") | tail -1
+          red=0
+          for i in 1 2 3 4 5 6 7; do
+            if [ $i = 3 ]; then for b in 1 2 3; do (while :; do :; done) & done; fi
+            checks/net/iroh/app/gate.sh "$w.eye" "$w.asks" > said 2>&1 || { red=$((red+1)); echo "--- round $i RED"; grep -vE '^ok' said | cut -c1-300
+              for d in run rest; do [ -d "$w.asks/$d" ] || continue; for f in $(ls "$w.asks/$d"/*.log | sort -V | tail -2); do echo "-- $d $(basename "$f")"; grep -vE "expectnot|press Share|press Done|ok   sleep" "$f" | head -120 | sed -E 's/[0-9a-zA-Z+\/_-]{24,}/<long>/g; s/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/<ip>/g' | cut -c1-240; done; done; }
+            echo "round $i: $(grep -cE '^ok   (ask|open)' said) shown, $(grep -cE '^BAD' said) bad; $(tail -1 said)"; rm -rf "$w.asks"
+          done
+          echo "TOTAL ${{ matrix.at }}: $red of 7 red"; kill $(jobs -p) 2>/dev/null || :
