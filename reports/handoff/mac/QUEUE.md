@@ -1758,6 +1758,9 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
    - Before that also, read only: `codesign -d --entitlements -` of the installed app shows `com.apple.application-identifier` with its team and id. If it does not: stop and say so.
    - Its tests on Linux began at 17:10 and go on beside this; a red one is written here at once.
 
+200. **27.3 (5403), a try, for the Pixel** (18:18 UTC; not green yet, green about 20:30). `vulti-wip/landing-27-3`, `668c78affb6a66275062e7d7556883fa653b8b1e`. Build the Android app (`org.vulti.blood`) now; on the Pixel in place over the Vulti Blood that is there once "green" stands here. Then: every field of every form brings the keyboard; under 15 minutes in another app the page is as it was, over 15 it is locked, the phone's own lock locks at once; the other things of the phone as before. The released app on it is not touched.
+     **On the owner's Mac** the same commit follows 27.2, when it is green and on the owner's word in your session: it holds the mend for a damaged file and the end of the 30-second waits. Built as 27.2 was (199), a fresh copy of both folders first, over 27.2; not by way of 26.9.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
