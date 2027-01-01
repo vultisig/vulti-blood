@@ -528,12 +528,13 @@ def relmember():
     q = A.ask("setup", V, 3); B.ask("scan", q); t = B.at; q = A.ask("setup-third"); time.sleep(3); C.ask("scan", q); together(*[lambda x=x: x.ask("end", 120) for x in (A, B, C)]); step("a vault made on three devices, from the first scan to the last ready", t, max(A.at, B.at, C.at)); [x.ask("lock") for x in (A, B, C)]; time.sleep(2)
     def opens(x, y): q = x.ask("host", V); time.sleep(2); y.ask("scan", q); t = y.at; together(lambda: x.ask("end", 120), lambda: y.ask("end", 120)); return max(x.at, y.at)
     opens(A, B); A.ask("add-code", H, "Cedar-1!word"); time.sleep(3); B.ask("lock"); B.ask("off"); C.ask("off"); A.ask("mark", H); q = A.ask("share"); time.sleep(3); G.ask("join", q); A.ask("yes"); t = A.at; x = together(lambda: G.ask("shared"), lambda: A.ask("shared")); step("a login shared with another person, from Share to there", t, G.at, "a", says=x[0])
-    A.ask("connected", "R", 90) ; step("A alone: the member's device is connected to it", t, A.at, "a"); B.ask("auto"); C.ask("auto"); time.sleep(20); A.ask("lock"); A.ask("off"); t = opens(B, C)
+    A.ask("connected", "R", 90) ; step("A alone: the member's device is connected to it", t, A.at, "a"); time.sleep(8)
+    # As in memberfile, from A and with A alone: it is as far from the member as there.
+    A.ask("file", "given", 3000000); time.sleep(3); A.ask("mark-file", "given"); t = A.at; ok = G.ask("member-has-file", 3000000, 600) == "true"; step("a file of 3 MB shared with a member who is there, from Shared until it is whole there", t, G.at if ok else None, "a"); B.ask("auto"); C.ask("auto"); time.sleep(20); A.ask("lock"); A.ask("off"); t = opens(B, C)
     for x, w in ((B, "b"), (C, "c")): ok = x.ask("connected", "R", 120).startswith("true"); step(f"A is closed, B and C opened: the member is with {x.m.name.upper()}", t, x.at if ok else None, w)
     time.sleep(3); G.ask("save", "elm.example", "Elm-1!word"); t = G.at; ok = B.ask("has", "elm.example", "Elm-1!word", 75) == "true"; step("a save of the member's, to an owner's device", t, B.at if ok else None); time.sleep(2)
     B.ask("change", H, "Cedar-2!new"); t = B.at; ok = G.ask("gets", H, "Cedar-2!new", 75) == "true"; step("a change on B, until the member's Get has it", t, G.at if ok else None); time.sleep(2)
-    G.ask("member-asks", H); t = G.at; ok = B.ask("member-asked", 75) == "true"; step("a code asked by the member, until B shows the question", t, B.at if ok else None); time.sleep(4)
-    B.ask("file", "given", 3000000); time.sleep(3); B.ask("mark-file", "given"); t = B.at; ok = G.ask("member-has-file", 3000000, 600) == "true"; step("a file of 3 MB shared with a member who is there, from Shared until it is whole there", t, G.at if ok else None, "b"); whole_trace(False); unhome(r)
+    G.ask("member-asks", H); t = G.at; ok = B.ask("member-asked", 75) == "true"; step("a code asked by the member, until B shows the question", t, B.at if ok else None); whole_trace(False); unhome(r)
 
 def memberfile():
     """A file of 3 MB that an owner shares with a member who is there: until it lies whole on the member's device. The owner's other devices are closed."""
