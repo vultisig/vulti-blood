@@ -235,6 +235,8 @@ fn Engine.look_at_air(mut e: Engine) needs { std.sys.Net, std.sys.Clock, std.sys
 fn Engine.may_meet(e: Engine, id: [u8; 32]) -> bool { e.o.tells_all || e.is_ours(id) }
 
 /// Takes what `kin` has said, and looks for a way at once.
+/// A word that finds no connection is for one that is over: the app has its handle only from `dialled` or `first_byte`, which set `up` and `pace.id` in the same turn
+/// of this thread, and the words are taken at the beginning of a later one.
 fn Engine.take_kin(mut e: Engine) {
     let all = e.told.with_mutex({ mut t => std.mem.replace(mut t.kin, []) })
     if all.is_empty() || e.air.is_empty_linear() { return }
