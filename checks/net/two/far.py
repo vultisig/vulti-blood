@@ -210,6 +210,9 @@ def keep(name, v, most, **more):
         shutil.copy(new / f"{name}-{w}.log", d)
         for f in (f"{m.dir}/run/{name}-{w}.txt", f"/dev/shm/trav-{w}.pcap"): (d / (w + "-" + f.split("/")[-1])).write_bytes(subprocess.run(m.argv(f"cat {f}"), capture_output=True).stdout)
     (d / "values.json").write_text(json.dumps(dict(ms=v, most=most, ahead={w: m.off for w, m in M.items()}, **more))); print(f"     kept: {d}", flush=True)
+def dropped(m):
+    """UDP packets that reached this home and were thrown away at the app's socket, for its buffer was full."""
+    h, v = [l.split() for l in m.sh(f"ip netns exec {m.ns} grep ^Udp: /proc/net/snmp").splitlines()][:2]; return int(v[h.index("RcvbufErrors")])
 def finish(pa, pb, sa, sb, name, most=600):
     end(pa, most); end(pb, 60); ga, gb = sa.read(name + "-a"), sb.read(name + "-b")
     if sa.wrong or sb.wrong: print("     wrong:", len(sa.wrong) + len(sb.wrong), (sa.wrong + sb.wrong)[:4], flush=True)
@@ -295,7 +298,7 @@ def files():
         for i in range(N):
             w, o = ("ab", "ba")[i % 2]; t = T + i * each * 1000; S[w].at(t - 1500); S[w].add(f"give\t{M[w].dir}/run/f{kb}-{i}.bin"); S[w].at(t); S[w].note(f"p{i}", "press\tSave\t3"); S[o].at(t - 300); S[o].note(f"s{i}", f"whole\tf{kb}-{i}.bin\t{size}\t{each - 2.5}")
         for s in S.values(): s.at(T + N * each * 1000)
-        trace(True); g = {}; [g.update(x) for x in finish(*both(S["a"], S["b"], f"file{kb}"), S["a"], S["b"], f"file{kb}")]; v = [g[f"s{i}"] - g[f"p{i}"] if g[f"s{i}"] and g[f"p{i}"] else None for i in range(N)]; say(f"a file of {kb} KB, added to open there", v); trace(False); keep(f"file{kb}", v, 0, pressed=[g[f"p{i}"] for i in range(N)])
+        trace(True); d = {w: dropped(m) for w, m in M.items()}; g = {}; [g.update(x) for x in finish(*both(S["a"], S["b"], f"file{kb}"), S["a"], S["b"], f"file{kb}")]; d = {w: dropped(m) - d[w] for w, m in M.items()}; print(f'     thrown away at the full socket: {d}', flush=True); v = [g[f"s{i}"] - g[f"p{i}"] if g[f"s{i}"] and g[f"p{i}"] else None for i in range(N)]; say(f"a file of {kb} KB, added to open there", v); trace(False); keep(f"file{kb}", v, 0, pressed=[g[f"p{i}"] for i in range(N)])
 
 # ---- the traveller. Seconds from the first save: what happens to the mover, and until when.
 STEPS = [(0, "at home"), (20, "another address"), (50, "UDP blocked"), (80, "UDP again"), (110, "the relay cut"), (140, "the relay again"), (170, "no network for 30 s"), (200, "the network again"), (230, "home again"), (260, "")]
