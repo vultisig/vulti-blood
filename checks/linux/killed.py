@@ -53,7 +53,7 @@ def start():
     global a; a = d.start("unshare", "--net", desk_python, "-Ic", LO_UP, "env", "LD_PRELOAD=" + W + "/k.so", APP); told = False; d.wait(lambda: d.there("Unlock", None, 0) or d.there("OK", None, 0), "the window", 25)
     end = time.time() + 2.5   # The notice may come a moment after the home.
     while time.time() < end:
-        if d.there("OK", None, .1): told = "Could not save the vault" in names(); d.tap("OK"); time.sleep(.5); break
+        if d.there("OK", None, .1): told = "Your last change may not be saved. Check it." in names(); d.tap("OK"); time.sleep(.5); break
     d.there("Unlock", None, 25); time.sleep(.3); return told
 from desk import LO_UP, PYTHON as desk_python
 def steps(): return [l.split(" ", 2) for l in open(LOG).read().splitlines()] if os.path.exists(LOG) else []

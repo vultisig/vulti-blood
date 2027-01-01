@@ -273,6 +273,31 @@ Counted on the program of `vulti-wip/fetch-no-panel`. On 4443 the first of them 
 
 Not run: a window on Fedora, a real computer, a graphics card. On arm64 the program was only started, under qemu.
 
+## Build 4448
+
+`9f0e2cdb8`, all six files built from exactly it; the x64 `.deb` and `.rpm` the same bytes as in another session. `check.py` 0, `brand.py` 40 pictures without a fault for each architecture, the notices in all six. `.deb` 15 of 15, `.rpm` 13 of 13, 4448 over 4443 by apt.
+
+The x64 program, closed network, test vaults: `vault.py` 39 on X11, on Wayland and in the AppImage; `fill.py` 33; `first_run.py` 11; `agent.py` 32; `share.py` 36; `kinds.py` 23; `pair.py` 34; `three.py` 15; `bot.py` 22; `more.py` 46; `decoy.py` 37; `full.py` 23; `browser.py` 6; `killed.py` 30 of its 109 steps: each of as many. With the release's own extension zip in place of the package's: `browser.py` 6 of 6, `fill.py` 33 of 33. `share.py` on a bad network: 30 % lost 36 of 36, nothing for 8 of every 40 seconds 36 of 36, 64 kbit a second not finished in its time.
+
+Red at first and green alone: `pair.py` once, `share.py` at 30 % lost once, `decoy.py` once: after Delete vault and a restart the app was not seen for 25 seconds. Not explained; not again in 3,636 restarts and 105 deletes with a restart.
+
+## Build 4455
+
+`a02a426ee`, toolkit `cffac068`, all six, the x64 two the same bytes as in another session. `check.py` 0 of 54, brand, notices, `.deb` 15, `.rpm` 13, 4455 over 4448: as above. The same checks as at 4448, each of as many; `killed.py` 28 of 28 steps. Asked for a code while both devices are locked, the other shows it within 0.1 s, four times.
+
+**Open: a press that is lost.** Once, in `killed.py`: the app was started, Unlock was pressed, and nothing happened. Once before, on 4443. Made for it since, and none lost: 385 starts after a kill, 1,304 presses with the keys elsewhere or moving at that moment, 79 starts where the home moves under the pointer at the click.
+
+**Pictures of a code.** The codes between devices grow with the vault's name and the address. On a screen of one pixel for a point their squares are now two and now three pixels wide, and a picture of the screen is not read at some lengths, by ZXing 3.5.3 itself as by its port here: 10 of 13 pictures of the app, the same ones by both. Drawn on whole pixels (`vulti-wip/code-whole-pixels`, not to land) 48 of 48 drawn pictures are read, now 38. As a camera sees the screen (turned, tilted, blurred, with the screen's raster; made by a script, not by a camera), pairs of the same view, read before and after:
+
+| | ZXing | zbar 0.23.93 |
+|---|---|---|
+| the same distance | 794, 792 of 1,728 | 367, 321 of 864 |
+| the code as large in the view | 372, 380 of 864 | 274, 305 of 864 |
+
+Worse at some lengths with either, so the drawing stays as it is; "Copy code" is beside each code. No phone was tried. numpy 2.2.6 for the script, from PyPI, SHA-256 `fd83c01228a688733f1ded5201c678f0c53ecc1006ffbc404db9f7a899ac6249`.
+
+**A broken scale on Wayland:** at 1.25, 1.5 and 1.75 the toolkit told the app 2. The window is drawn at the right one. Mended on `vulti/wayland-display-scale` of the toolkit.
+
 ## Owed
 
 - A running Fedora, with SELinux and its own desktop. Graphics by a computer's own driver.

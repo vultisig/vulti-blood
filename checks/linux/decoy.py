@@ -69,7 +69,7 @@ def made_new():
 def gone():
     with_key(OTHER, W + "/new/picture.png"); owed(); before = files_of(); settings("Devices and activity"); d.tap("Delete vault"); time.sleep(.6); e = [n for n in d.tree() if n["role"] == "entry"]; d.tap(e[-1]["name"]); d.type("DELETE"); b = [n["name"] for n in d.tree() if n["role"] == "push button" and "elete" in n["name"]]; d.tap(b[-1], role="push button"); time.sleep(3)
     ok(142, "deleted from the decoy: no vault is left on this computer", says("Add vault", 8) and not d.there("Unlock", None, .3)); after = files_of(); own = [f for f in before if not f.endswith(".lock") and not any(x in f for x in ("Vulti Extension", "/settings/", "get.throttle", "main/device-name"))]; same = [f for f in own if before[f] == after.get(f)]; ok(142, "no file of the vault is as it was", len(own) > 5 and not same, (len(own), same)); print(f"      {len(own)} files of the vault before; of them there still, with other bytes:", [f for f in own if f in after])
-    global a; a.terminate(); a.wait(); a = d.app(APP); ok(142, "nor after another start", says("Welcome to Vulti", 25) and not d.there("Unlock", None, .5))
+    global a; a.terminate(); a.wait(); a = d.app(APP); good = says("Welcome to Vulti", 25) and not d.there("Unlock", None, .5); good or d.look("/tmp/decoy-start.png"); ok(142, "nor after another start", good, (a.poll(), names(), open(d.T + "/err").read()[-500:]))
 # Not the vault's: locks, the browser extension, the settings, the limit of Gets, the computer's own name.
 def files_of():
     """Every file of the app's own, by its bytes."""
