@@ -1,0 +1,70 @@
+3both | newLogin | 1.63 | 1.00 | 0.61 |
+3both | newLogin, www.bank.com | 1.86 | 1.00 | 0.54 |
+3both | newLogin, https://www.bank.com/login | 1.87 | 1.05 | 0.56 |
+3both | siteLabels | 0.20 | 0.19 | 0.98 |
+3both | planPasswordImport, 1,000 rows | 2993.81 | 2571.79 | 0.86 |
+3nl3 | newLogin | 1.60 | 0.70 | 0.44 |
+3nl3 | newLogin, www.bank.com | 1.87 | 0.84 | 0.45 |
+3nl3 | newLogin, https://www.bank.com/login | 1.87 | 0.99 | 0.53 |
+3nl3 | siteLabels | 0.21 | 0.20 | 0.95 |
+3nl3 | planPasswordImport, 1,000 rows | 3006.57 | 2582.13 | 0.86 |
+3both | newLogin | 1.59 | 0.92 | 0.58 |
+3both | newLogin, www.bank.com | 1.87 | 1.00 | 0.53 |
+3both | newLogin, https://www.bank.com/login | 1.87 | 1.04 | 0.56 |
+3both | siteLabels | 0.23 | 0.22 | 0.97 |
+3both | planPasswordImport, 1,000 rows | 3019.25 | 2597.09 | 0.86 |
+3nl3 | newLogin | 1.60 | 0.71 | 0.44 |
+3nl3 | newLogin, www.bank.com | 1.87 | 0.84 | 0.45 |
+3nl3 | newLogin, https://www.bank.com/login | 1.87 | 0.99 | 0.53 |
+3nl3 | siteLabels | 0.21 | 0.20 | 0.98 |
+3nl3 | planPasswordImport, 1,000 rows | 2996.46 | 2546.95 | 0.85 |
+3both | newLogin | 1.61 | 0.93 | 0.58 |
+3both | newLogin, www.bank.com | 1.88 | 1.01 | 0.54 |
+3both | newLogin, https://www.bank.com/login | 1.89 | 1.06 | 0.56 |
+3both | siteLabels | 0.20 | 0.19 | 0.97 |
+3both | planPasswordImport, 1,000 rows | 3003.76 | 2628.75 | 0.88 |
+3nl3 | newLogin | 1.61 | 0.70 | 0.44 |
+3nl3 | newLogin, www.bank.com | 1.88 | 0.84 | 0.45 |
+3nl3 | newLogin, https://www.bank.com/login | 1.88 | 1.00 | 0.53 |
+3nl3 | siteLabels | 0.21 | 0.20 | 0.96 |
+3nl3 | planPasswordImport, 1,000 rows | 3015.94 | 2615.36 | 0.87 |
+3both | newLogin | 1.59 | 0.92 | 0.58 |
+3both | newLogin, www.bank.com | 1.88 | 1.01 | 0.54 |
+3both | newLogin, https://www.bank.com/login | 1.88 | 1.05 | 0.56 |
+3both | siteLabels | 0.20 | 0.19 | 0.97 |
+3both | planPasswordImport, 1,000 rows | 2942.38 | 2566.39 | 0.87 |
+3nl3 | newLogin | 1.58 | 0.70 | 0.44 |
+3nl3 | newLogin, www.bank.com | 1.86 | 0.84 | 0.45 |
+3nl3 | newLogin, https://www.bank.com/login | 1.86 | 1.00 | 0.54 |
+3nl3 | siteLabels | 0.20 | 0.20 | 0.97 |
+3nl3 | planPasswordImport, 1,000 rows | 2988.71 | 2588.47 | 0.87 |
+3both | newLogin | 1.60 | 0.93 | 0.58 |
+3both | newLogin, www.bank.com | 1.87 | 1.00 | 0.53 |
+3both | newLogin, https://www.bank.com/login | 1.87 | 1.05 | 0.56 |
+3both | siteLabels | 0.20 | 0.19 | 0.99 |
+3both | planPasswordImport, 1,000 rows | 3000.54 | 2573.17 | 0.86 |
+3nl3 | newLogin | 1.62 | 0.71 | 0.44 |
+3nl3 | newLogin, www.bank.com | 1.87 | 0.84 | 0.45 |
+3nl3 | newLogin, https://www.bank.com/login | 1.88 | 1.00 | 0.53 |
+3nl3 | siteLabels | 0.21 | 0.21 | 0.98 |
+3nl3 | planPasswordImport, 1,000 rows | 3012.66 | 2616.57 | 0.87 |
+3both | newLogin | 1.60 | 0.93 | 0.58 |
+3both | newLogin, www.bank.com | 1.87 | 1.00 | 0.54 |
+3both | newLogin, https://www.bank.com/login | 1.88 | 1.05 | 0.56 |
+3both | siteLabels | 0.20 | 0.20 | 0.98 |
+3both | planPasswordImport, 1,000 rows | 3002.06 | 2600.94 | 0.87 |
+3nl3 | newLogin | 1.59 | 0.69 | 0.44 |
+3nl3 | newLogin, www.bank.com | 1.87 | 0.84 | 0.45 |
+3nl3 | newLogin, https://www.bank.com/login | 1.88 | 1.00 | 0.53 |
+3nl3 | siteLabels | 0.20 | 0.19 | 0.95 |
+3nl3 | planPasswordImport, 1,000 rows | 2983.62 | 2542.80 | 0.85 |
+3both | newLogin | 1.59 | 0.92 | 0.58 |
+3both | newLogin, www.bank.com | 1.86 | 1.00 | 0.53 |
+3both | newLogin, https://www.bank.com/login | 1.87 | 1.04 | 0.56 |
+3both | siteLabels | 0.35 | 0.33 | 0.94 |
+3both | planPasswordImport, 1,000 rows | 3030.79 | 2597.28 | 0.86 |
+3nl3 | newLogin | 1.59 | 0.71 | 0.44 |
+3nl3 | newLogin, www.bank.com | 1.87 | 0.84 | 0.45 |
+3nl3 | newLogin, https://www.bank.com/login | 1.87 | 1.00 | 0.53 |
+3nl3 | siteLabels | 0.21 | 0.20 | 0.95 |
+3nl3 | planPasswordImport, 1,000 rows | 3020.34 | 2579.03 | 0.85 |
