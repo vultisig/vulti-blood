@@ -668,6 +668,13 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 93. **Where may Vulti read a file back? (21:40 UTC; needs the owner's word, test vault alone, on the phone after "green".)** A backup and a key count only when they were read back. Save one of each into iCloud Drive, into "On My iPhone", and into every other place the phone offers: for each, does it count, how long does it take, what does the page say? Airplane mode once with iCloud Drive. The Pixel's agent the same with Google Drive and Downloads.
 
+94. **For 27.5: names of exports, four lines (simulator), and a passcode that comes late (a real iPhone alone) (shell, 22:30 UTC).** Branch `vulti-wip/iphone-late-lock` 1a8de39ea5ec8345dabdd3e9e58c9ac4fa1e4228, with `names-27-5` in it, on 27.4.
+    Simulator: (a) a file of an entry "Contract.pdf" saved twice into one folder that has a "Contract.pdf" of the person's own: "Contract 1234.pdf" with other figures each time, the person's file unchanged; the CSV the same;
+    (b) the key page after the first copy: "1 of 2 saved. Save the second in another place."; (c) the same key into the same folder with Keep Both: "Vulti can't check what was saved there. Choose another place.";
+    (d) a backup restored, the phone's zone four hours east: "Backup of …" with the phone's hour, also in German.
+    A real iPhone without a passcode, test vault, when the owner has one for it; a simulator has no Secure Enclave and cannot show it: (e) the app started anew with no passcode, a vault begun: what is said; then a passcode
+    set in Settings, back into the SAME run of the app, a vault made: it goes, opens, and opens again after a new start. The same once with 27.4: does it fail there? Only that says whether iOS refuses the key without a passcode.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
