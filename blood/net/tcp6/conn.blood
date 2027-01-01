@@ -110,7 +110,7 @@ priv struct Conn {
     /// When what was sent again last should have been told of, and whether it was looked at once already since the peer said anything new.
     look_at: u64,
     looked: bool,
-    /// By a relay (`calms`): after how many round trips without a loss the window is tried wider, how many there were, the window at the last loss, and the shortest round trip.
+    /// (`calms`) After how many round trips without a loss the window is tried wider, how many there were, the window at the last loss, and the shortest round trip.
     calm: u64,
     calms: u64,
     lost_at: u64,
