@@ -97,7 +97,7 @@ beside: what others keep there is lost~app/core/beside.blood~s/"members", "codeL
 beside: an older count that was passed on counts~app/core/beside.blood~s/ || (!direct \&\& at <= had) { return false }/ { return false }/~the roster beside the vault
 beside: a list for another time of this device~app/core/beside.blood~s/if number(m, "seen") != seen || seen == 0 || /if /~the roster beside the vault
 beside: its own locked saves are not noted~app/core/inbox.blood~s/if base == "main" { app.beside.note_mine(mine) }//~the roster beside the vault
-beside: records wait for ever~app/core/keys.blood~s/let came = app.beside.merge_inbox_log(o.stored)/let came = Option<Vec<u8>>.None/~records that come while
+beside: records wait for ever~app/core/keys.blood~s/let came = app.beside.merge_inbox_log(o.stored, o.unlocked)/let came = Option<Vec<u8>>.None/~records that come while
 beside: records that came meanwhile are dropped~app/core/beside.blood~s/if std.bytes.eq(b, merged) {/if b.len() > 0 {/~records that come while
 beside: the old vault's files stay~app/core/stored.blood~s/^        app.beside.clear()$//~another vault becomes
 beside: the decoy is written there~app/core/beside.blood~s/^    if s.decoy { return false }$/    if s.decoy { return true }/~another vault becomes
@@ -320,6 +320,16 @@ last session: a refused save counts as told~app/core/session.blood~s/^fn Open.un
 last session: the roster keeps its own time~app/core/places.blood~s/"main.roster.json", "main.done.json", "main.alone.bin", "passkeys.json"/"main\/done.json", "main\/done.json", "main\/alone.bin", "passkeys.json"/~have one time
 soon: a name that was left stops it~app/core/device.blood~s/if code != std.os.EEXIST { fail/if true { fail/~a file that lies elsewhere too
 round: what an earlier session left is a round of its own~app/work.blood~/^    \/\/ What an earlier session left/,+1s/s.uses_to_share("")/[]/~a session makes the same saves
+waits: it goes by its size as the others~app/flow.blood~s/^    if s.open.contents.pending.is_empty() { return if few/    if true { return if few/~what waits for the owner goes to another device behind
+waits: of many parts it stays in its own~app/flow.blood~s/^        if go.is_empty() { continue }$/        if go.is_empty() || !few { continue }/~what waits for the owner goes to another device behind
+aside: not in a session~app/core/auto.blood~s/app.aside.take(mut s, delta)?)? == 0/delta)? == 0/~a change that comes from another device before its login
+aside: not over a link~app/flow.blood~s/let rest = app.aside.take(mut s, d)?$/let rest = d.clone()/~a change that comes from another device before its login
+aside: not at the unlock~app/core/beside.blood~s/let (rest, apart) = app.aside.parted(unlocked, \(delta_of.*\))?$/let (rest, apart): (Vec<u8>, Vec<Vec<u8>>) = (\1, [])/~a change that comes from another device before its login
+aside: the file goes with the first save~app/core/beside.blood~s/if apart.is_empty() { .Some(b) } else { .None }$/.Some(b)/~a change that comes from another device before its login
+aside: what the file has is not looked at again~app/core/aside.blood~s/if !std.mem.replace(mut s.sharing.aside.looked, true) {/if false {/~a change that comes from another device before its login
+aside: one that is over stays~app/core/aside.blood~s/^        if over.contains(id) { continue }$//~a change whose login comes later
+aside: the file stays for good~app/core/aside.blood~s/ { app.beside.drop_inbox_log(b) }/ { let _ = b }/~a change that comes from another device before its login
+aside: they join at once~app/core/aside.blood~s/if waits.contains(id) { go.push/if true { go.push/~a change that comes from another device before its login
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"
