@@ -8,6 +8,7 @@ PART    vault    two devices of one vault with LOGINS (1000) logins, made over t
         save     N logins saved on one and seen on the other, by turns               code    one locked, N codes asked for there, until the open one shows it
         open     BEHIND=1,100: a locked one is opened after so much was saved on the other, until it has it all
         file     KB=1000,10000: a file added on one until it opens on the other      beside  a code asked for one second after a 10 MB file began
+        after    a code asked for 1 s after one side was without a network for 30 s
         travel   a login each 2 s, and one side moves (MOVER=a|b; FIRST=the round's number, which says who saves): STEPS below       away    the mover's app ends, its folder goes to a third machine, goes on there, and comes home
 A line of JSON for each result (NEW_FOLDER/results.jsonl) and one to read. Times go from a press on one machine to the sight on the other, in the desk's clock; how sure that is, is said.
 Test vaults alone. What it starts it ends, and nothing else: its namespaces, tables and folders are called `trav`."""
@@ -49,7 +50,14 @@ held = []
 if place != "here":
     import fcntl
     # Whoever needs a third machine needs both sets: always the first set's lock first.
-    for l in ["/srv/rig.lock", "/srv/rig2.lock"] if part in ("travel", "away") else ["/srv/rig.lock" if place == "rig1" else "/srv/rig2.lock"]: held.append(open(l, "a")); fcntl.flock(held[-1], fcntl.LOCK_EX)
+    # AHEAD=1: what somebody waits for. While `ahead` lies beside the folder, all else of ours waits without the lock.
+    wait = lambda: not os.environ.get("AHEAD") and (new.parent / "ahead").exists()
+    while True:
+        while wait(): time.sleep(2)
+        probe = open("/srv/rig.lock" if part in ("travel", "away") or place == "rig1" else "/srv/rig2.lock", "a"); fcntl.flock(probe, fcntl.LOCK_EX)
+        if not wait(): held.append(probe); break
+        probe.close()
+    for l in ["/srv/rig2.lock"] if part in ("travel", "away") else []: held.append(open(l, "a")); fcntl.flock(held[-1], fcntl.LOCK_EX)
 new.mkdir(parents=True, exist_ok=True)
 
 def start(argv, log=None, stdin=subprocess.DEVNULL, **k):
@@ -258,6 +266,20 @@ def codes(file=False):
     ga, gb = finish(*both(A, B, n), A, B, n); v = [ga[f"s{i}"] - gb[f"p{i}"] if ga[f"c{i}"] and ga[f"s{i}"] and gb[f"p{i}"] else None for i in range(N + 1)]
     say("a code, asked to shown" + (", beside a 10 MB file" if file else ""), v[1:], first=v[0])
     if not file: trace(False); keep(n, v, 1000, pressed=[gb[f"p{i}"] for i in range(N + 1)])
+def after():
+    """A code asked for one second after a network that was gone for 30 s is back: by turns the asking side's and the other's (MOVER: one alone)."""
+    fresh(); T = now() + BASE * 1000; A, B = Script(a), Script(b); B.at(T); B.add("lock", "wait\tlocked\t9"); each = 90.0; cut = [os.environ.get("MOVER") or "ba"[i % 2] for i in range(N)]
+    for i in range(N):
+        t = T + 45000 + i * each * 1000
+        A.at(t - 300); A.note(f"c{i}", f"expectnot\t{MARK}"); A.note(f"s{i}", f"shown\t{MARK}\t45"); A.add("press\tShare\t4", "sleep\t3", "press\tDone\t2"); B.at(t); B.note(f"p{i}", "rest\t0"); B.add("browser\t/x/query.json", "browser\t/x/used.json")
+    for s in (A, B): s.at(T + N * each * 1000 + 20000)
+    trace(True); ps = both(A, B, "after")
+    for i in range(N):
+        t = T + 45000 + i * each * 1000
+        for at, on in ((t - 31000, False), (t - 1000, True)): time.sleep(max(0, (at - now()) / 1000)); gone(M[cut[i]], on)
+    ga, gb = finish(*ps, A, B, "after"); trace(False); v = [ga[f"s{i}"] - gb[f"p{i}"] + 1000 if ga[f"c{i}"] and ga[f"s{i}"] and gb[f"p{i}"] else None for i in range(N)]; keep("after", v, 3000, cut=cut, pressed=[gb[f"p{i}"] for i in range(N)])
+    for w in "ba":
+        if w in cut: say(f"a code after 30 s without a network ({'the asking' if w == 'b' else 'the other'} side's), from its return", [x for x, y in zip(v, cut) if y == w])
 def opened():
     for more in [int(x) for x in os.environ.get("BEHIND", "1,100").split(",")]:
         v = []
@@ -354,5 +376,5 @@ for x in (signal.SIGTERM, signal.SIGHUP): signal.signal(x, lambda *_: sys.exit(1
 try:
     world(); print(f"far: {place}, {way}; the clocks of a and b are {a.off:.1f} and {b.off:.1f} ms before the desk's, sure to {a.sure:.1f} and {b.sure:.1f} ms; load {os.getloadavg()[0]:.1f}; there and back a-b {trip(a, b.pub)}, a-relay {trip(a, r.pub)}, b-relay {trip(b, r.pub)} ms", flush=True)
     if part != "vault" and not all(m.sh(f"test -d {m.dir}/vault && echo y", must=False) for m in (a, b)): make()
-    {"vault": make, "save": saves, "code": codes, "open": opened, "file": files, "beside": lambda: codes(True), "travel": travel, "away": away}[part]()
+    {"vault": make, "save": saves, "code": codes, "open": opened, "file": files, "beside": lambda: codes(True), "after": after, "travel": travel, "away": away}[part]()
 finally: stop()
