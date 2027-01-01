@@ -355,6 +355,7 @@ fn anew(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     stop_auto(mut s, now)
     s.auto.rests = []
     s.auto.starts = []
+    s.auto.unreached = []
     s.auto.early = now + ROUND
     // Somebody looks at it now: nothing waits but what waits at any beginning.
     begin_round(mut s, now)
@@ -394,6 +395,7 @@ fn renew(mut s: State, now: u64) {
 fn back_again(mut s: State, now: u64) {
     s.auto.rests = []
     s.auto.starts = []
+    s.auto.unreached = []
     s.auto.early = now + LOST
     s.auto.quick = now + LOST
     s.auto.next_round = now + ROUND
@@ -990,7 +992,7 @@ fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, st
         if over { break }
         if news { Bell.ring(bell) }
         if changes >= 0 { if Bell.came(changes) {
-            all.with_mutex({ mut s => { s.front = true; s.rouse() } })
+            all.with_mutex({ mut s => { s.front = true; s.auto.unreached = []; s.rouse() } })
             net.network_changed()
             if node != 0 { road.second.Second.changed(b, node) }
         } }
@@ -1130,7 +1132,7 @@ fn rests(s: State, now: u64, mut fds: Vec<(i32, bool, bool)>) -> u64 needs { nea
     if s.auto.can_dial(shows) {
         t = std.num.min(t, s.auto.next_round)
         for d in s.auto.dials { t = std.num.min(t, s.auto.hurried(d)) }
-        if s.auto.dials.any({ d => d.later }) { t = std.num.min(t, s.auto.far_from) }
+        for d in s.auto.dials { if d.later is .Some(l) { t = std.num.min(t, l) } }
         for m in s.auto.more { for g in m.goes { if !g.busy { t = std.num.min(t, g.due) } } }
         for h in s.auto.seen { if h.busy { if h.next < h.at.len() { t = std.num.min(t, h.next_at) } else { busy = true } } else { t = std.num.min(t, h.due) } }
     }
