@@ -91,6 +91,9 @@ fn App.arrive(mut s: App, move t: VaultTransition) {
     c.wipe()
 }
 
+/// Something is asked that writes here, or is a person's. The list of relays is neither: it is of no vault, and may take as long as it likes.
+fn App.asks_rest(s: App) -> bool { for a in s.asks { if a.wanted is .Some(w) { if w is .Sharing { wanted } { if wanted is .RelayMap { continue } } }; return true }; false }
+
 fn App.vault_due(s: App) -> bool {
     if s.route.switch { return true }
     s.picker.request != .Status || (s.vaults.pending && (s.has_main || s.screen == .Locked) && s.error.is_empty())
@@ -114,7 +117,7 @@ fn App.vault_turn(mut s: App) needs { app.device.Disk, app.device.Keys, app.link
         match app.system.front_of(s) { .Free => (), .Wait => return, .Busy => { s.stay(); return } }
     }
     if s.out != 0 || !s.jobs.is_empty() || !s.running.is_empty() || s.old_waits() || s.saving() || app.Worker.stuck() ||
-       s.own.wait || !s.todo.is_empty() || s.flow.on() || !s.left.is_empty() || !s.asks.is_empty() ||
+       s.own.wait || !s.todo.is_empty() || s.flow.on() || !s.left.is_empty() || s.asks_rest() ||
        !s.sharing.links.is_empty() || app.sharing.waits(s) { return }
     let action = if s.vaults.pending { app.device.VaultAction.Cancel } else { s.picker.request }
     s.picker.request = .Status

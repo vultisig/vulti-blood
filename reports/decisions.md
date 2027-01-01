@@ -1177,3 +1177,8 @@ The owner: "Once you're happy with performance you can tear down those servers u
   `vulti-link-test`, made by us on 31 December. Never by tag, never by a list of everything, and nothing else in the account is touched.
 - When: the next networking head (larger socket, quicker recovery, switching after a code unlock), the relay for the pair, and members are measured on them. At the
   latest at the limit of decision 94.
+
+## 101. While a candidate is being tested, its runs have the machines (2027-01-01, the coordinator)
+
+No session starts `gate.yml` or `windows.yml` on a branch without asking the landing session first, as long as a candidate is named and not yet green. The fast suite on
+one's own machine is enough until then. (GitHub gives some 20 machines at once and knows no order among runs.)

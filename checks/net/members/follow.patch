@@ -1,0 +1,82 @@
+--- a/main.blood	2027-01-01 06:38:41.449635659 +0000
++++ b/main.blood	2027-01-01 06:33:31.930208768 +0000
+@@ -61,14 +61,29 @@
+             // VULTI_WINDOW: each line waits as the window does (paced.blood).
+             let paced: Vec<Paced> = []
+             if bell is .Some(b) { if std.sys.Env.var("VULTI_WINDOW").is_some() { paced.push(Paced { bell: b, ticks_alone: std.sys.Env.var("VULTI_TICKS").is_some() }) } }
+-            for raw in text.lines() {
+-                let mine = false
+-                if !w.done && !raw.is_empty() { for p in mut paced {
+-                    if p.line(mut w, raw) is .Some(x) { mine = true; if !x.0 { w.failed = true }; say("${if x.0 { "ok  " } else { "FAIL" }} ${raw.split("\t")[0]}  ${x.1}  @${std.sys.Clock.wall().ns / 1000000}") }
+-                } }
+-                if mine { continue }
+-                let done = w.run(raw)
+-                if !done.is_empty() { say("${done.trim()}  @${std.sys.Clock.wall().ns / 1000000}") }
++            // VULTI_FOLLOW: the script grows while it is read (checks/net/members), and what changes between its lines is told with its time.
++            let follow = std.sys.Env.var("VULTI_FOLLOW").is_some()
++            let at: u64 = 0
++            let was = ""
++            loop {
++                let n: u64 = 0
++                for raw in text.lines() {
++                    n += 1
++                    if n <= at { continue }
++                    at = n
++                    let mine = false
++                    if !w.done && !raw.is_empty() { for p in mut paced {
++                        if p.line(mut w, raw) is .Some(x) { mine = true; if !x.0 { w.failed = true }; say("${if x.0 { "ok  " } else { "FAIL" }} ${raw.split("\t")[0]}  ${x.1}  @${std.sys.Clock.wall().ns / 1000000}") }
++                    } }
++                    if mine { continue }
++                    let done = w.run(raw)
++                    if !done.is_empty() { say("${done.trim()}  @${std.sys.Clock.wall().ns / 1000000}") }
++                }
++                if !follow || w.done { break }
++                for p in mut paced { p.turn(mut w, beat() + 20) }
++                let is = told(w.s)
++                if is != was { was = is.clone(); say("NOW $is  @${std.sys.Clock.wall().ns / 1000000}") }
++                text = try { std.sys.Fs.read_text(path)? } catch { _ => text.clone() }
+             }
+         } else { say(w.run(text)) }
+         w.s.end_app()
+--- a/paced.blood	2027-01-01 06:33:31.904269599 +0000
++++ b/paced.blood	2027-01-01 06:42:07.097651243 +0000
+@@ -76,7 +76,7 @@
+ fn nth(a: [str], i: u64) -> str { if i < a.len() { a[i].clone() } else { "" } }
+ 
+ /// Whether it went well and what is said of it; None: no line of these.
+-fn Paced.line(mut p: Paced, mut w: app.walk.Walk, raw: str) -> Option<(bool, str)> needs { std.os.Libc, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
++fn Paced.line(mut p: Paced, mut w: app.walk.Walk, raw: str) -> Option<(bool, str)> needs { std.sys.Fs, std.os.Libc, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+     let a = raw.split("\t")
+     let (x, y, z) = (nth(a, 1), nth(a, 2), nth(a, 3))
+     match a[0] {
+@@ -87,6 +87,8 @@
+             let _ = p.until(mut w, "${(to - now).to_f64() / 1000.0}", |mut _w| false)
+             .Some((true, "${p.turns} turns, ${p.ticks} ticks"))
+         }
++        // The text of the code that is shown, into a file: the released engine is given texts, not pictures.
++        "savecode" => .Some((!w.s.shown_code().is_empty() && (try { std.sys.Fs.write(x, std.bytes.of_str(w.s.shown_code()))?; true } catch { _ => false }), ""))
+         "rest" => { let _ = p.until(mut w, x, |mut _w| false); .Some((true, "")) }
+         // press TEXT SECONDS: as soon as it can be pressed. Said is when that was, for whoever counts from it.
+         "press" if !y.is_empty() => {
+@@ -120,3 +122,21 @@
+         _ => .None
+     }
+ }
++
++/// What a test of several devices watches: who is connected, and what this device keeps of members and of the owner's devices. Numbers and ids alone, never an address.
++pub fn told(s: App) -> str needs { app.device.Disk } {
++    let out = "${s.screen.kind()} open=${s.open.there()}"
++    if s.flow.turn == .Linked { out.push(" link=${s.flow.peer}") }
++    for l in s.sharing.links { out.push(" link=${l.peer}") }
++    for r in s.sharing.auto.runs {
++        if r.step != .Kept { continue }
++        if r.role == .Member { out.push(" member=${r.member[0..4]}:${if r.given { "given" } else if r.open { "open" } else { "held" }}") }
++        else if r.role == .Shared { out.push(" owner=${if s.sharing.ship is .Some(x) { x.device(r.pin) } else { 0 }}") }
++        else { out.push(" session=${r.peer}") }
++    }
++    if app.beside.kept() is .Some(k) { let n = k.raws("members").len(); let b = app.addresses.read(k); out.push(" kept=$n book="); for t in b.tcs { out.push("${t.0}") } }
++    if s.has_main && !s.open.there() { out.push(" carried=${app.inbox.carried().len()}") }
++    if s.open.there() { out.push(" members=${app.shares.state(s.open).members.len()} entries=${s.open.contents.entries.len()}") }
++    if s.sharing.ship is .Some(x) { out.push(" ship=${x.version} book="); for t in x.book.tcs { out.push("${t.0}") }; out.push(" updated=${app.member.updated()} unsynced=${app.member.untaken()}") }
++    out
++}
