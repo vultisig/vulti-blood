@@ -1,0 +1,91 @@
+/// A phone's app out of sight for longer than the lock's time, on every screen there is (a11y_tests.blood) and in the middle of whatever is on it:
+/// brought to the front again the vault is locked, and nothing of the page is there. The shells' own part of it: android/ui_shell/tests/background.sh, ios/ui_shell/check/away.sh.
+namespace app.away_tests
+
+const T0: u64 = 1766700000
+const PARTS: u64 = 8
+fn count() -> u64 { app.a11y_tests.SCREENS.len() + app.a11y_more.MORE.len() }
+
+/// What is wrong with a screen that was left for `gone` ms: "" for none. `run`: with an unlock that waits for another device's answer.
+fn left(name: str, run: bool) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Phone A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.walk.Walk.new(app.a11y_tests.full(if name.starts_with("a long list") { 200 } else { 0 })?, "")
+        w.settle()
+        let why = app.a11y_tests.bring(mut w, name)
+        if !why.is_empty() { w.s.end_app(); return "$name: not shown: $why" }
+        if run { w.s.flow.turn = .Partial }
+        let (open, asks) = (w.s.open.there(), app.system.asked(w.s))
+        let most = app.autolock.AFTER + if open && asks { app.autolock.ASK } else { 0 }
+        // In time nothing happens to it.
+        let bad = if w.s.check_away(most) || !w.s.todo.is_empty() && open && w.s.todo.any({ d => d is .Lock }) || w.s.open.there() != open { "$name: locked too soon" } else { "" }
+        if bad.is_empty() && !w.s.check_away(most + 1) { bad = "$name: nothing came of it" }
+        // A Mac's alone, and its other end is not there to be told.
+        if name.starts_with("an agent asks") { w.s.system.asking = .None }
+        w.settle()
+        w.draw()
+        if bad.is_empty() && w.s.open.there() { bad = "$name: the vault is open" }
+        if bad.is_empty() && w.s.screen != .Locked { bad = "$name: still on ${w.s.screen.kind()}" }
+        if bad.is_empty() && (w.s.in_flow() || w.s.step != .None) { bad = "$name: a run goes on" }
+        if bad.is_empty() && (!w.s.code.is_empty() || !w.s.scanned.is_empty() || !w.s.reveal.is_empty() || w.s.picture.is_some() || w.s.got.is_some()) { bad = "$name: something of it is left" }
+        w.s.end_app()
+        bad
+    }
+}
+
+fn part(n: u64) -> Vec<str> needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let bad: Vec<str> = []
+    for i in 0..count() {
+        if i % PARTS != n { continue }
+        for run in [false, true] { let x = left(app.a11y_tests.screen(i).0, run)?; if !x.is_empty() { bad.push(if run { "$x (in a run)" } else { x.clone() }) } }
+    }
+    bad
+}
+
+/// What an iPhone leaves as it is when its app is left (`left_page`, `in_flow`), with a time limit of a quarter of an hour (`check_away`): runs with another device, and the
+/// pages of a new vault's key, which the person may be keeping in another app.
+const STAYS: [str; 13] = [
+    // Another device is part of it, or the vault is being opened or made.
+    "working", "a code, joining", "a setup's code", "joining", "a new key's code", "making a new key", "a share code", "files that come", "a device refreshes its key"
+    // A new vault's key, on its way to where the person keeps it; the backup that is being chosen.
+    "the QR code", "a picture to choose", "the picture key", "Restore from a backup"
+]
+
+test "an iPhone's app that is left locks at once, on every screen but those that are named" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    let stay: Vec<str> = []
+    for i in 0..count() {
+        let name = app.a11y_tests.screen(i).0
+        if name.starts_with("a long list") || name.starts_with("an agent asks") { continue }
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Phone A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let w = app.walk.Walk.new(app.a11y_tests.full(0)?, "")
+            w.settle()
+            let _ = app.a11y_tests.bring(mut w, name)
+            if !w.s.in_flow() { w.s.left_page(); if w.s.open.there() { w.s.lock() } }
+            w.settle()
+            if w.s.open.there() || w.s.screen != .Locked { if !STAYS.any({ x => x == name }) { stay.push("$name: ${w.s.screen.kind()}") } } else if STAYS.any({ x => x == name }) { stay.push("$name: it locks now") }
+            w.s.end_app()
+        }
+    }
+    assert std.text.join(stay, "; ") == ""
+} }
+
+test "all the screens are looked at" { assert count() == 124 }
+@timeout(ms: 120000)
+test "left for longer than the lock's time and brought back, part 1 of 8: every screen is locked" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert std.text.join(part(0)?, "; ") == "" } }
+@timeout(ms: 120000)
+test "left for longer than the lock's time and brought back, part 2 of 8: every screen is locked" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert std.text.join(part(1)?, "; ") == "" } }
+@timeout(ms: 120000)
+test "left for longer than the lock's time and brought back, part 3 of 8: every screen is locked" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert std.text.join(part(2)?, "; ") == "" } }
+@timeout(ms: 120000)
+test "left for longer than the lock's time and brought back, part 4 of 8: every screen is locked" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert std.text.join(part(3)?, "; ") == "" } }
+@timeout(ms: 120000)
+test "left for longer than the lock's time and brought back, part 5 of 8: every screen is locked" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert std.text.join(part(4)?, "; ") == "" } }
+@timeout(ms: 120000)
+test "left for longer than the lock's time and brought back, part 6 of 8: every screen is locked" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert std.text.join(part(5)?, "; ") == "" } }
+@timeout(ms: 120000)
+test "left for longer than the lock's time and brought back, part 7 of 8: every screen is locked" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert std.text.join(part(6)?, "; ") == "" } }
+@timeout(ms: 120000)
+test "left for longer than the lock's time and brought back, part 8 of 8: every screen is locked" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert std.text.join(part(7)?, "; ") == "" } }

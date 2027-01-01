@@ -518,6 +518,9 @@ pub struct App {
     still: bool = false
     /// The window is to ask how long nobody has touched anything.
     look_idle: bool = false
+    /// How far the runs with other devices were when it was looked last, and since when they are.
+    steps_seen: u64 = 0
+    steps_at: u64 = 0
     /// A change of the person's was refused by the disk, and no save went well since.
     unsaved: bool = false
     /// The last save was refused, whoever's it was: what is shown is not on the disk, and nothing of it is given to anybody (`app.share.pack_from`).
@@ -1639,10 +1642,44 @@ fn App.untouched(s: App, at: u64, stored: str) -> bool {
 pub fn App.check_idle(mut s: App, idle: u64) {
     s.look_idle = false
     if !s.open.there() || s.system.grant.is_some() { return }
-    let since = std.num.min(idle, (s.now - std.num.min(std.num.max(s.synced_at, s.opened_at), s.now)) * 1000)
-    // A watch that never answers must not keep the vault open for ever: it is waited for as an ask is.
+    // Neither a watch nor another device that never answers keeps the vault open for ever: it is waited for as an ask is, from its last message on.
+    let run = s.other_flow()
+    let steps = if run { s.run_steps() } else { 0 }
+    if steps != s.steps_seen { s.steps_seen = steps; s.steps_at = s.now }
+    let since = std.num.min(idle, (s.now - std.num.min(std.num.max(std.num.max(s.synced_at, s.opened_at), if run { s.steps_at } else { 0 }), s.now)) * 1000)
     let waits = app.system.waits_for_person(s)
-    if app.autolock.due(since, s.other_flow() || (app.system.wrist_on(s) && !waits), app.system.asked(s) || waits) { s.todo.push(.Lock) }
+    if app.autolock.due(since, app.system.wrist_on(s) && !waits, app.system.asked(s) || waits || run) { s.todo.push(.Lock) }
+}
+
+/// How far the runs with other devices are: the messages of each. One that stands still is waiting.
+fn App.run_steps(s: App) -> u64 {
+    let of: fn(app.link.Channel) -> u64 = { c => 1 + c.sent + c.got }
+    let n: u64 = if s.flow.on() && s.flow.turn != .Linked { of(s.flow.ch) } else { 0 }
+    for x in s.sharing.setup.sides { n += of(x.1.ch) }
+    for x in s.sharing.adding.sides { n += of(x.ch) }
+    for x in s.sharing.renaming.sides { n += of(x.ch) }
+    for x in s.system.export.sides { n += of(x.ch) }
+    n + of(s.sharing.share.side.ch) + of(s.sharing.joining.side.ch)
+}
+
+/// An iPhone's app is left with no vault open: pages with something typed or read on them go back to the home (`AppModel.backgrounded`). A new vault's key stays: it is
+/// being kept elsewhere.
+pub fn App.left_page(mut s: App) {
+    if s.open.there() { return }
+    match s.screen {
+        .Scanning | .KeyOpen | .EmergencyOpen { .. } | .Failed { .. } | .Finished { .. } | .VaultName { .. } | .NoSuchVault | .EmergencyForm | .CheckKey { .. } | .CheckScan => { s.stop(); s.rest() }
+        _ => ()
+    }
+}
+
+/// A phone's app has been out of sight for `gone` milliseconds. Leaving it in the middle of something with another device does not lock; staying away does.
+/// True: it was too long.
+pub fn App.check_away(mut s: App, gone: u64) -> bool {
+    if !app.autolock.away(gone, s.open.there() && app.system.asked(s)) { return false }
+    if s.open.there() || s.is_running("open") || s.running.any({ r => r.opens }) { if !s.todo.any({ d => d is .Lock }) { s.todo.push(.Lock) } }
+    else if s.screen == .Locked && !s.in_flow() { s.drop_found() }
+    else if !app.system.in_first_run(s) { s.stop(); s.rest() }
+    true
 }
 
 /// A pair, a share or a sync that is not over: it ends by itself.
