@@ -5,7 +5,7 @@ OWNERS: a letter each, `o` our app, `r` the released 26.9 (fleet.sh): `ooo` thre
 NET: lan, one network with multicast and the relay; far, no network in common and no way between two but the relay (tailcat's, iroh's, or both by LIBS=t, i, ti); direct, as far, but packets go between them.
 APP, FLEET, AGENT, OURS, TOOLS: our program (built with follow.patch and got.patch), the folders of fleet.sh and agent269.sh, one with our agent as `vulti-agent`, and one with tailcat-peer and iroh-relay.
 One line for each thing waited for: its name, ok or WRONG, seconds. Exit 1 if one was WRONG."""
-import base64, json, os, pathlib, re, shutil, signal, subprocess, sys, time
+import hashlib, base64, json, os, pathlib, re, shutil, signal, subprocess, sys, time
 import segno
 if os.environ.get("INSIDE") != "1":
     os.environ["INSIDE"] = "1"; os.execvp("unshare", ["unshare", "-m", "--propagation", "private", sys.executable, *sys.argv])
@@ -326,13 +326,18 @@ def codes(devs, g):
     [d.start() for d in rest]; [d.until("kept=1", 70) for d in rest]; a.close(); t = opens(*rest, "second"); rest[1].close(); told("B alone is open: the guest is with it", since(b, with_guest(b), t, 90)); time.sleep(1)
     t = g.asks("cedar.example"); at = b.answers("cedar.example"); told("B alone is open: an ask for a code is shown there", at and at - t); told("from Share to the code being there", at and soon(g.answered, 20, at))
     t = g.saves("elm.example", "Elm-1!word"); told("a save of the guest's is in the vault on B", soon(lambda: b.has("elm.example", "Elm-1!word"), 75, t))
+def held(g):
+    """What a bot holds of the owner's, as it lies on its disk, with what came and waits for its next call (`waiting.bin`): `vulti_list` gives only names, and those it had before."""
+    return {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in (g.dir / "store/member").iterdir() if f.suffix in (".bin", ".vault")}
 def removed(devs, g):
     """Removed on B while A is off and never hears of it; the guest is away then. C heard. The guest comes back to A, which still believes in it, and then to A and C."""
-    a, b, c = devs; shared_once(devs, g); b.start(), c.start(); [d.until("kept=1", 70) for d in (b, c)]; a.close(); t = opens(b, c, "second"); since(b, with_guest(b), t, 75); time.sleep(1); g.close()
-    b.remove(); b.change("cedar.example", "Cedar-3!secret"); time.sleep(3); b.close(), c.close(); ta = a.start(); g.start(); time.sleep(3); say("A, which has not heard, alone and locked: the guest gets nothing new", not knows(g, "cedar.example", "Cedar-3!secret") or guest in AGENTS)
+    a, b, c = devs; shared_once(devs, g); b.start(), c.start(); [d.until("kept=1", 70) for d in (b, c)]; a.close(); t = opens(b, c, "second"); since(b, with_guest(b), t, 75); time.sleep(1); bot = guest in AGENTS
+    if bot: was = held(g); b.change("cedar.example", "Cedar-2!secret"); told("a change before it is removed is on the bot's disk", soon(lambda: held(g) != was, 20, time.time())); time.sleep(1)
+    g.close(); was = bot and held(g); new_of = lambda: held(g) != was if bot else knows(g, "cedar.example", "Cedar-3!secret")
+    b.remove(); b.change("cedar.example", "Cedar-3!secret"); time.sleep(3); b.close(), c.close(); ta = a.start(); g.start(); time.sleep(3); say("A, which has not heard, alone and locked: the guest gets nothing new", not new_of())
     c.start(); time.sleep(20); print("     C comes too, locked: A has heard:", a.is_("kept=0"), " the guest has heard:", is_gone(g), flush=True)
     # It was away when it was removed: no device lets it in any more, and so none can tell it so either (26.9 the same).
-    t = opens(a, c, "third"); told("A and C unlocked: A has heard", since(a, "members=0", t, 30)); time.sleep(70); say("a minute of both open: the guest never had what was changed since", is_gone(g) or not knows(g, "cedar.example", "Cedar-3!secret")); say("and is in no session with A", not a.is_(with_guest(a)))
+    t = opens(a, c, "third"); told("A and C unlocked: A has heard", since(a, "members=0", t, 30)); time.sleep(70); say("a minute of both open: the guest never had what was changed since", is_gone(g) or not new_of()); say("and is in no session with A", not a.is_(with_guest(a)))
 try:
     mid, places = network(); made = {"o": Ours, "r": Released, "a": Agent, "b": Agent}; devs = [made[k](n, places[i]) for i, (k, n) in enumerate(zip(owners, "ABC"))]; g = made[guest]("Guest", places[len(owners)])
     vault(devs); print(f"     the vault is made, {time.time() - began:.0f} s", flush=True)
