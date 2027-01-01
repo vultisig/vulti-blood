@@ -31,6 +31,7 @@
   "Copy Address": "Kopiuj adres",
   "Copy Address, Open {0}": "Kopiuj adres, otwórz {0}",
   "Could not read this vault.": "Nie udało się odczytać tego sejfu.",
+  "Could not save while locked. Unlock your vault once.": "Nie udało się zapisać przy zablokowanym sejfie. Odblokuj go raz.",
   "Could not save the new key. Keep both pictures.": "Nie udało się zapisać nowego klucza. Zachowaj oba obrazki.",
   "Could not select this vault. Try again.": "Nie udało się wybrać tego sejfu. Spróbuj ponownie.",
   "Developer mode": "Tryb dewelopera",

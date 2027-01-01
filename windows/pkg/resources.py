@@ -21,7 +21,7 @@ def block(key, value=b"", kind=1, inner=b""):
     head = key.encode("utf-16-le") + b"\0\0"; head += b"\0" * (-(6 + len(head)) % 4); body = head + value; body += b"\0" * (-(6 + len(body)) % 4) if inner else b""
     return struct.pack("<HHH", 6 + len(body) + len(inner), len(value) // 2 if kind else len(value), kind) + body + inner
 def row(all_): return b"".join(x + b"\0" * (-len(x) % 4) for x in all_)
-n = [int(x) for x in version.split(".")] + [0]; hi, lo = n[0] << 16 | n[1], n[2] << 16 | n[3]
+n = ([int(x) for x in version.split(".")] + [0, 0, 0])[:4]; hi, lo = n[0] << 16 | n[1], n[2] << 16 | n[3]
 says = {"CompanyName": "The Vulti contributors", "FileDescription": name, "FileVersion": version, "InternalName": "vulti", "LegalCopyright": "The Vulti contributors", "OriginalFilename": "vulti.exe", "ProductName": name, "ProductVersion": version + ("" if (os.environ.get("VB_KIND") == "release" and os.environ.get("VULTI_REVIEWED") == "yes") else ", an experiment")}
 strings = block("StringFileInfo", inner=block("040904b0", inner=row(block(k, (v + "\0").encode("utf-16-le")) for k, v in says.items())))
 info = block("VS_VERSION_INFO", struct.pack("<13I", 0xFEEF04BD, 0x10000, hi, lo, hi, lo, 0x3F, 0, 0x40004, 1, 0, 0, 0), 0, row([strings, block("VarFileInfo", inner=block("Translation", struct.pack("<HH", 0x409, 1200), 0))]))

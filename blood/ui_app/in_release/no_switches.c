@@ -35,7 +35,13 @@ __attribute__((constructor(101))) static void no_switches(void) {
     FreeEnvironmentStringsW(all);
 }
 #else
+// A Mac's app is a library (mac/ext/one), and Apple gives a library this way to it and no other (environ(7)).
+#ifdef __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__
+extern char ***_NSGetEnviron(void);
+#define environ (*_NSGetEnviron())
+#else
 extern char **environ;
+#endif
 // Apple's linker takes no number: there it is enough to be before `main`, where the runtime first looks.
 #ifdef __APPLE__
 __attribute__((constructor))

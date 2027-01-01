@@ -12,10 +12,6 @@ void vb_drive(BloodView *view);     // drive.m: works the app by a script, in th
 // entry.blood's numbers for BloodView.post; the watch's, from 20, are WatchSeam.m's.
 enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12, FindList = 13, PhotoLeft = 14, PhotoRight = 15, Look = 25, Away = 26 };
 
-#if !TARGET_OS_SIMULATOR
-static NSString *const Name = @"Vulti Blood";
-#endif
-
 // Since when the app is out of sight, by the clock that runs while the phone sleeps and that no date changes; 0: it is not. And whether iOS said meanwhile that the phone was
 // being locked: some ten seconds after it was, and never on a phone without a passcode.
 static uint64_t leftAt;
@@ -184,12 +180,13 @@ static NSString *VBReadyFolder(NSString *home) {
 #if TARGET_OS_SIMULATOR
     NSString *home = [NSHomeDirectory() stringByAppendingString:@"/Library/Application Support/Vulti Blood Screens/test"];
 #else
-    // This folder predates the multi-vault layout. Changing it hides existing device slots.
-    NSString *home = [NSString stringWithFormat:@"%@/Library/Application Support/%@", NSHomeDirectory(), Name];
+    // The folder's name is release/names.py's, by way of Info.plist. Under another the device's slots would not be found; without one nothing is opened.
+    NSString *name = NSBundle.mainBundle.infoDictionary[@"VultiFolder"];
+    NSString *home = [NSString stringWithFormat:@"%@/Library/Application Support/%@", NSHomeDirectory(), name];
 #endif
     NSString *mode = @"";
 #if !TARGET_OS_SIMULATOR
-    NSString *dest = VBReadyFolder(home);
+    NSString *dest = name.length ? VBReadyFolder(home) : nil;
     if (!dest) {
         self.view = [UIView new];
         UIContentUnavailableConfiguration *no = UIContentUnavailableConfiguration.emptyConfiguration;

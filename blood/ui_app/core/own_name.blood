@@ -11,6 +11,10 @@ namespace app.own_name
 pub const NAME: str = "Vulti Blood"
 pub const ID: str = "org.vulti.blood"
 pub const SHARED: str = "org.vulti.blood.shared"
+/// The Mac's keychain service of the device's own keys. The released Mac app's is not its id (release/released-names).
+pub const KEYS: str = "org.vulti.blood"
+/// The Bonjour type that the devices of a vault find each other by, the released app's.
+pub const SERVICE: str = "_vulti._tcp"
 /// The extension in Safari.
 pub const SAFARI: str = "org.vulti.blood.safari"
 /// Where this Mac's accounts share (`ui_shell.shared`); every account can write there. The released app's is /Users/Shared/Vulti.

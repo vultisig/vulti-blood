@@ -31,6 +31,7 @@
   "Copy Address": "Copia indirizzo",
   "Copy Address, Open {0}": "Copia indirizzo, apri {0}",
   "Could not read this vault.": "Impossibile leggere questa cassaforte.",
+  "Could not save while locked. Unlock your vault once.": "Impossibile salvare da bloccato. Sblocca la cassaforte una volta.",
   "Could not save the new key. Keep both pictures.": "Impossibile salvare la nuova chiave. Conserva entrambe le immagini.",
   "Could not select this vault. Try again.": "Impossibile selezionare questa cassaforte. Riprova.",
   "Developer mode": "Modalità sviluppatore",

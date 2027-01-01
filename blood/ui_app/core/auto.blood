@@ -188,6 +188,11 @@ pub struct Auto {
     held_open: bool = false
     /// A login was saved here while it is locked: whoever takes it is dialled at once, and not with the next round.
     saved: bool = false
+    /// The records of a member's changes that wait here for the login they are of (`Taking.later`), and the vault's version they were last tried against.
+    later: Vec<str> = []
+    later_at: u64 = 0
+    /// The inbox is gone through in parts, and this is not its first: those found waiting in the parts before are passed over.
+    later_on: bool = false
     /// `Ship.unplaced`, as it was when the owner's devices were last asked for it: once for each answer.
     unplaced: str = ""
     /// Somebody looks at the window again: said to the road once.
@@ -457,6 +462,8 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     if s.sharing.auto.held_open != now_open {
         s.sharing.auto.held_open = now_open
         s.sharing.auto.opened_at = if now_open { s.now } else { 0 }
+        s.sharing.auto.later = []
+        s.sharing.auto.later_on = false
         s.sharing.auto.held = .None
         s.sharing.auto.round += 1
         s.sharing.auto.listed_at = 0
@@ -466,6 +473,9 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     }
     if !paused && s.has_main && !s.sharing.auto.named { s.sharing.auto.named = true; app.relay.note_name(app.link.Link.name()) }
     if !paused && now_open { keep_lists(mut s); read_boxes(mut s) }
+    if !paused && now_open && !s.sharing.auto.later.is_empty() && s.sharing.auto.later_at != s.open.version && !s.sharing.auto.later_on && !s.saving() {
+        s.todo.push(.Sharing { work: .Take })
+    }
     let theirs = s.sharing.ship.is_some()
     let mine = !paused && s.has_main && own(s).is_some()
     // Where an owner's device is, the others say as a session begins. So they are met anew, if one is there.
@@ -1101,7 +1111,7 @@ fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link }
 fn send_parts(s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     let theirs = r.theirs.whole()
     let parts: Vec<Vec<u8>> = []
-    if opened(s) { parts = app.parts_for(s.open.stored.log, theirs)? }
+    if opened(s) { parts = app.in_order(s, app.parts_for(s.open.stored.log, theirs)?)? }
     else {
         let there = app.beside.held()
         if move there is .Some(x) { let h = move x; defer h.end(); parts = app.parts_for(h.log, theirs)? }
@@ -1126,7 +1136,7 @@ fn is_empty(delta: [u8]) -> bool {
 fn took_records(mut s: app.App, delta: [u8]) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     if is_empty(delta) { return }
     if !opened(s) { if app.beside.take_records(delta) > 0 { s.sharing.auto.held = .None }; return }
-    if app.beside.apply(s.open.stored.log, s.open.stored.vault, delta)? == 0 { return }
+    if app.beside.apply(s.open.stored.log, s.open.stored.vault, app.aside.take(mut s, delta)?)? == 0 { return }
     s.synced_at = s.now
     app.sharing.again(mut s, .None)
 }
@@ -1189,8 +1199,9 @@ fn take_saves(mut s: app.App, mut r: Run, m: app.link.In, then: After) needs { a
     for c in app.inbox.offered(m) {
         if c.item.len() <= 8 || c.item[0..8] != mark || c.item.len() - 8 > app.share.SAVE_MOST { continue }
         n += 1
-        if c.member.is_empty() { app.session.add(s.open.stored.log, c.item[8..])?; own.push(app.shares.From { record: app.beside.record_id(c.item[8..]), member: app.shares.OWN.clone() }) } else { theirs.saves.push(c.item[8..].to_vec()) }
+        if c.member.is_empty() { app.session.add(s.open.stored.log, c.item[8..])?; own.push(app.shares.From { record: app.beside.record_id(c.item[8..]), member: app.shares.OWN.clone() }) } else { theirs.saves.push(c.item[8..].to_vec()); theirs.whose.push(c.member.clone()) }
     }
+    theirs.logged = !own.is_empty()
     app.shares.note_from(mut s.open, own)
     if n > 0 { r.taking = .Some(move theirs); s.synced_at = s.now }
 }
@@ -1209,7 +1220,13 @@ fn taken(mut s: app.App, mut r: Run) -> bool needs { std.tasks.Tasks, app.device
             .Err(e) => { x.end(); fail e.clone() }
             .Ok(false) => { r.taking = .Some(move x); return false }
             .Ok(true) => {
+                // First: if they can't be kept, nothing of it is taken.
+                let kept = try { x.keep_later(mut s, if x.member.is_empty() { r.name } else { x.name })? } catch { app.call.Fault { .. } => false }
+                if !kept { x.end(); fail app.stored.unwritten() }
+                // All of it waits: the vault is as it was, and is not written for it.
+                let nothing = x.nothing()
                 let record = x.finish(mut s)?
+                if nothing && record.is_none() { return taken(mut s, mut r)? }
                 s.sharing.auto.last_n += 1
                 r.wait = s.sharing.auto.last_n
                 app.share.keep(mut s, record, .Sharing { then: .Auto { n: r.wait } })

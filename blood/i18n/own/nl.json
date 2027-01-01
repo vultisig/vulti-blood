@@ -31,6 +31,7 @@
   "Copy Address": "Kopieer adres",
   "Copy Address, Open {0}": "Kopieer adres, open {0}",
   "Could not read this vault.": "Deze kluis kon niet worden gelezen.",
+  "Could not save while locked. Unlock your vault once.": "Opslaan lukte niet tijdens vergrendeling. Ontgrendel je kluis één keer.",
   "Could not save the new key. Keep both pictures.": "De nieuwe sleutel kon niet worden bewaard. Houd beide afbeeldingen.",
   "Could not select this vault. Try again.": "Deze kluis kon niet worden gekozen. Probeer het opnieuw.",
   "Developer mode": "Ontwikkelaarsmodus",

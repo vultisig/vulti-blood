@@ -60,6 +60,8 @@ class Main {
     boolean shown = true, finishing, destroyed;
     boolean isFinishing() { return finishing; }
     boolean isDestroyed() { return destroyed; }
+    boolean overPicture;
+    void overPicture(boolean on) { overPicture=on; }
     Runnable leave;
     boolean unavailable, granted;
     int checkSelfPermission(String permission) { return granted ? 0 : -1; }
@@ -96,8 +98,17 @@ class Eye {
         void setLayoutParams(FrameLayout.LayoutParams p) { bounds=p; }
         void invalidateOutline() { outlines++; }
         void setAlpha(float a) { alpha=a; }
+        // A fade, told apart from a change at once.
+        int fades, stopped;
+        View animate() { return this; }
+        View alpha(float a) { alpha=a; fades++; return this; }
+        void setDuration(int ms) { assert ms==FADE_MS; }
+        void cancel() { stopped++; }
     }
-    final View view = new View();
+    final View view = new View(), shade = new View();
+    private boolean whole;
+    float[] freed;
+    void leave(float[] free) { freed=free; }
     float radius;
     static int opened;
     static void open(Main m, long ticket, boolean photo, Came c) { opened++; now = new Eye(ticket, c); now.photo=photo; c.with(Phone.CAMERA_IS); }
@@ -122,6 +133,10 @@ sed -n '
     /^    private static Matrix previewTransform(/,/^    }/p
     /^    static Runnable placement(/,/^    }/p
     /^    static void place(long /,/^    }/p
+    /^    private static final int FADE_MS/p
+    /^    private float wanted;/p
+    /^    private void show(float/,/^    }/p
+    /^    private void came(/,/^    }/p
     /^    private volatile boolean streaming;/p
     /^    static boolean current(long /,/^    }/p
     /^    static void stop(Main /,/^    }/p
@@ -221,13 +236,13 @@ cat >>Test.java <<'JAVA'
         before.publish(stale);
         assert stale[0]==0 && next==last && next[0]==2;
         Rect clip=new Rect(0,0,240,400);
-        place(7, 1, 2, 3, 4, 5f, clip, 1);
+        place(7, 1, 2, 3, 4, 5f, clip, 1, null);
         assert after.view.bounds == null && after.view.alpha == 0;
-        place(4294967303L, 10, 12, 240, 400, 5f, clip, 1);
+        place(4294967303L, 10, 12, 240, 400, 5f, clip, 1, null);
         assert after.view.alpha == 1 && after.view.outlines == 1 && after.radius == 5f;
         assert after.view.bounds.leftMargin == 10 && after.view.bounds.topMargin == 12;
         assert after.view.bounds.width == 240 && after.view.bounds.height == 400;
-        place(7, 0, 0, 0, 0, 0f, clip, 0);
+        place(7, 0, 0, 0, 0, 0f, clip, 0, null);
         assert after.view.alpha == 1;
         ByteBuffer data=ByteBuffer.allocate(48).putLong(4294967303L);
         for (float f : new float[]{-8,-30,120,200,12,13,45,73,165,0.25f}) data.putFloat(f);
@@ -238,8 +253,23 @@ cat >>Test.java <<'JAVA'
         assert after.view.bounds.leftMargin==-16 && after.view.bounds.topMargin==-60;
         assert after.view.bounds.width==240 && after.view.bounds.height==400;
         assert after.view.clip.equals(new Rect(26,90,146,330));
-        place(4294967303L, 0, 0, 0, 0, 0f, clip, 0);
-        assert after.view.alpha == 0;
+        place(4294967303L, 0, 0, 0, 0, 0f, clip, 0, null);
+        assert after.view.alpha == 0 && after.view.fades == 0 && !after.main.overPicture;
+        // Over the whole screen it waits for the first frame, fades in once, and out again; what it leaves free comes behind its place.
+        data=ByteBuffer.allocate(48+2*20).putLong(4294967303L);
+        for (float f : new float[]{0,0,411,914,0,0,0,411,914,1, 16,64,48,48,24, 76,64,300,52,24}) data.putFloat(f);
+        update=placement(data.rewind(), 2);
+        Arrays.fill(data.array(),(byte)0);
+        update.run();
+        assert after.view.alpha==0 && after.view.fades==0 && !after.main.overPicture;
+        assert Arrays.equals(after.freed, new float[]{32,128,96,96,48, 152,128,600,104,48});
+        after.came();
+        after.came();
+        assert after.view.alpha==1 && after.view.fades==1 && after.main.overPicture;
+        update.run();
+        assert after.view.alpha==1 && after.view.fades==1;
+        place(4294967303L, 0, 0, 0, 0, 0f, clip, 0, null);
+        assert after.view.alpha==0 && after.view.fades==2 && !after.main.overPicture;
         stop(before.main);
         assert current(4294967303L) && !current(7);
         stop(7);

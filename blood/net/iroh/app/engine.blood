@@ -65,8 +65,6 @@ linear struct Relay {
     gone: u64
     said: bool
     used: u64
-    /// The addresses of its name.
-    places: Vec<std.sys.SocketAddr> = []
     /// Since when it is away, and when the others were last asked because of that; 0: it is there, not yet.
     away: u64 = 0
     asked_others: u64 = 0
@@ -177,7 +175,12 @@ linear struct Engine {
     air: Vec<Air>
     seen_at: Vec<std.sys.SocketAddr> = []
     asks: Vec<Ask>
+    /// When the round of questions began, whether the rest was asked too, and for which of IPv4 (false) and IPv6 there was an answer.
     asked_at: u64 = 0
+    asked_more: bool = false
+    answered: Vec<bool> = []
+    /// Where the relays are, by name.
+    placed: Vec<(str, Vec<std.sys.SocketAddr>)> = []
     ports: Vec<Port> = []
     /// See `end_mute`.
     rings: Vec<Ring> = []
@@ -541,13 +544,14 @@ fn Engine.take_answer(mut e: Engine, move a: Answer) needs { std.sys.Net, std.sy
             if !ok { e.broken(i) }
             return
         }
+        let name = e.relays[i].url.name()
+        e.place_name(name, places)
         if fd.is_empty_linear() || !e.join(i, fd[0]) {
             fd.drain_with { move f => std.sys.Net.close_quiet(move f) }
             e.broken(i)
             return
         }
         fd.drain_with { move f => e.relays[i].fd.push_linear(move f) }
-        e.relays[i].places = places
         return
     }
     for i in 0..e.pings.len_linear() {
@@ -560,6 +564,8 @@ fn Engine.take_answer(mut e: Engine, move a: Answer) needs { std.sys.Net, std.sy
             if !ok { e.end_ping(i, .Failed) }
             return
         }
+        let name = e.pings[i].url.name()
+        e.place_name(name, places)
         if fd.is_empty_linear() || !e.join_ping(i, fd[0]) {
             fd.drain_with { move f => std.sys.Net.close_quiet(move f) }
             e.end_ping(i, .Failed)
@@ -875,7 +881,12 @@ fn Engine.look_again(mut e: Engine) needs { std.sys.Clock } {
     e.way_is_back(.None)
     e.seeker.begin_anew(t.ns)
     e.choose_at = t.ns
-    if !e.air.is_empty_linear() { e.air[0].looked = 0; e.air[0].weighed = 0; e.asked_at = 0; e.seen_at.clear() }
+    if e.air.is_empty_linear() { return }
+    e.air[0].looked = 0
+    e.air[0].weighed = 0
+    e.asked_at = 0
+    e.seen_at.clear()
+    for i in 0..e.dials.len_linear() { e.dials[i].way.tried_at = 0; e.dials[i].way.rounds = 0 }
 }
 
 /// Has the connections by this relay, or all, ask at once whether the other side is there. After some seconds without a way the next
@@ -1308,12 +1319,18 @@ fn Engine.wait(mut e: Engine, busy: bool) needs { std.sys.Poll, std.sys.Clock } 
         for p in e.ports { if p.at != 0 { until = std.num.min<u64>(until, p.at) } }
         // While a dial has no direct way there is something to look for soon.
         let pause = LOOK_NS
-        for i in 0..e.dials.len_linear() { if !e.dials[i].direct { pause = 1_000_000_000 } }
+        for i in 0..e.dials.len_linear() {
+            if e.dials[i].direct { continue }
+            pause = std.num.min<u64>(pause, 1_000_000_000)
+            if e.dials[i].up && !e.dials[i].over && e.dials[i].conn.may_reach() && e.dials[i].way.has_news(e.air[0].ends, e.dials[i].conn.their_addresses()) { pause = WEIGH_NS }
+        }
         if !e.dials.is_empty_linear() || !e.guests.is_empty_linear() { until = std.num.min<u64>(until, e.air[0].weighed + pause) }
     }
     if e.endpoint.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) }
     for i in 0..e.dials.len_linear() { if e.dials[i].conn.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) } }
     for i in 0..e.asks.len_linear() { if e.asks[i].conn.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) } }
+    // Not once there is a way: then the others are not asked, and this moment would stay past.
+    if !e.asks.is_empty_linear() && !e.asked_more && e.lacks_way() { until = std.num.min<u64>(until, e.asked_at + ASK_MORE_NS) }
     for i in 0..e.guests.len_linear() { if !e.guests[i].open && !e.guests[i].over { until = std.num.min<u64>(until, e.guests[i].since + SILENT_NS + 1) } }
     if e.untold { until = std.num.min<u64>(until, e.told_at + TELL_NS) }
     if e.back_at != 0 && t < e.back_at + JUST_BACK_NS { for d in e.dials { if !d.up && !d.over && d.again < 2 { until = std.num.min<u64>(until, d.begun + (d.again + 1) * SAY_AGAIN_NS) } } }

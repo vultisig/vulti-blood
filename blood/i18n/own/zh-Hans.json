@@ -31,6 +31,7 @@
   "Copy Address": "拷贝地址",
   "Copy Address, Open {0}": "拷贝地址并打开 {0}",
   "Could not read this vault.": "无法读取此保险库。",
+  "Could not save while locked. Unlock your vault once.": "锁定时无法保存。请解锁保险库一次。",
   "Could not save the new key. Keep both pictures.": "无法存储新密钥。请保留两张图片。",
   "Could not select this vault. Try again.": "无法选择此保险库。请重试。",
   "Developer mode": "开发者模式",
