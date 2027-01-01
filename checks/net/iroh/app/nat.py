@@ -25,6 +25,7 @@ def up(n):
     c = os.path.abspath("certs/good"); open(f"relay{n}.toml", "w").write(f'enable_relay = true\nhttp_bind_addr = "203.0.113.{n}:3300"\nenable_metrics = false\nenable_quic_addr_discovery = true\n[tls]\nhttps_bind_addr = "203.0.113.{n}:3310"\nquic_bind_addr = "203.0.113.{n}:7842"\nhostname = "localhost"\ncert_mode = "Manual"\nmanual_cert_path = "{c}.pem"\nmanual_key_path = "{c}.key"\nprod_tls = false\n')
     return subprocess.Popen(["ip", "netns", "exec", "nm", relay, "--config-path", f"relay{n}.toml"], stdout=open(f"relay{n}.log", "ab"), stderr=subprocess.STDOUT)
 def node(host): Blood.program = os.path.abspath(host + ".sh"); return Blood(["https://localhost:3310/", "https://two.localhost:3310/", "https://three.localhost:3310/"], "certs/ca.pem", PATHS="7", NO_DIRECT="1")
+def used(x): f = open(f"/proc/{x.p.pid}/stat").read().rsplit(")", 1)[1].split(); return (int(f[11]) + int(f[12])) / os.sysconf("SC_CLK_TCK")
 def run(what, silent, secs, least, most):
     """`silent`: relays that say nothing of addresses, for `secs`."""
     one = up(1); time.sleep(0.5); a, b = node("na"), node("nb"); of, at = a.address(), b.address(); rest = [up(2), up(3)]; time.sleep(0.5)
@@ -35,6 +36,8 @@ def run(what, silent, secs, least, most):
         if a.direct(c) and b.direct(d): took = time.time() - t; break
         time.sleep(0.02)
     ok(f"{what}: directly after {took or 0:.1f} s", "localhost" in at and "localhost" in of and took is not None and least <= took <= most, (at[67:], of[67:], c, d, took))
+    # Questions may still be open when the way is there.
+    p = [used(x) for x in (a, b)]; time.sleep(5); p = [(used(x) - y) / 5 for x, y in zip((a, b), p)]; ok(f"{what}: both threads rest in the 5 s after, {max(p) * 100:.0f} % of a processor", max(p) < 0.1, p)
     if c and d: tag = b.send(f"read {d} 500000 1"); a.write(c, 500_000, 1); got = b.wait(tag); ok(f"{what}: and all goes through", got.startswith("right"), got)
     a.close(); b.close(); [(x.kill(), x.wait()) for x in (one, *rest)]; sh("nft flush chain ip f in", "nm")
 run("all relays say where we are", (), 0, 0, 2)
