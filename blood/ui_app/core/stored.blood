@@ -100,13 +100,14 @@ fn bad() -> app.call.Fault { app.call.Fault { tag: app.call.MALFORMED, why: "the
 
 // ------------------------------------------------------------------ slots
 
-/// One answer of the device's key, as the core takes them (`KeyAnswers`).
-fn told(points: [u8], mut to: std.bytes.Bytes) needs { app.device.Keys } fails { app.call.Fault } {
+/// One answer of the device's key, as the core takes them (`KeyAnswers`). `quick`: of the quick key, also where the slots have a key of their own.
+fn told(points: [u8], quick: bool, mut to: std.bytes.Bytes) needs { app.device.Keys } fails { app.call.Fault } {
     // u32 1, u32 65 and the point.
     if points.len() != 73 { fail bad() }
     let x: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut x)
-    if !app.device.Keys.ecdh(points[8..], mut x) { fail app.call.Fault { tag: 7, why: "device key" } }
+    let own: Option<bool> = if quick { .None } else { app.device.Keys.slot_ecdh(points[8..], mut x) }
+    if !(own ?? app.device.Keys.ecdh(points[8..], mut x)) { fail app.call.Fault { tag: 7, why: "device key" } }
     to.push_u32_le(1)
     to.push_u32_le(32)
     to.push_bytes(x)
@@ -114,20 +115,33 @@ fn told(points: [u8], mut to: std.bytes.Bytes) needs { app.device.Keys } fails {
 }
 
 /// `VaultSlot.derive`: where a vault of this name is, or would be, here.
-pub fn slot_for(name: str) -> u64 needs { app.device.Keys } fails { app.call.Fault } {
-    let points = app.call.checked(256, |mut out| mac.slots.vb_mac_vault_slot_derive_begin(name, mut out))?
-    let a = std.bytes.Bytes.with_capacity(64)
-    defer a.zeroize()
-    told(points.view_of()[1..], mut a)?
-    app.call.made(|mut out| mac.slots.vb_mac_vault_slot_derive_finish(name, a, mut out))?
-}
+pub fn slot_for(name: str) -> u64 needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } { slot_of(name, false)? }
+pub fn slot_of_decoy() -> u64 needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } { slot_of("", true)? }
 
-pub fn slot_of_decoy() -> u64 needs { app.device.Keys } fails { app.call.Fault } {
-    let points = app.call.checked(256, |mut out| mac.slots.vb_mac_vault_slot_decoy_begin(mut out))?
+/// Of this name, or the `decoy`'s, which has none. By the slots' key; or, where slots by the quick key may be here too (`slots_by_quick`), the one of these two that there is a
+/// file of, and by the slots' key where there is none. Both keys are asked whatever is there, and the folder's list alone says it: a file read for it would
+/// tell by its time which of them a name opens.
+fn slot_of(name: str, decoy: bool) -> u64 needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let slot = slot_by(name, decoy, false)?
+    if !app.device.Keys.slots_by_quick() { return slot }
+    errdefer app.call.end(slot)
+    let before = slot_by(name, decoy, true)?
+    errdefer app.call.end(before)
+    // One that is listed and cannot be read may be a vault: it is the answer, and whoever reads it is refused.
+    let all = app.device.Disk.checked_names("slots") ?? { fail unread() }
+    let (a, b) = (file_of(slot)?, file_of(before)?)
+    let (here, there) = (false, false)
+    for n in all { here = here || "slots/$n" == a; there = there || "slots/$n" == b }
+    if there && !here { app.call.end(slot); return before }
+    app.call.end(before)
+    slot
+}
+fn slot_by(name: str, decoy: bool, quick: bool) -> u64 needs { app.device.Keys } fails { app.call.Fault } {
+    let points = app.call.checked(256, |mut out| if decoy { mac.slots.vb_mac_vault_slot_decoy_begin(mut out) } else { mac.slots.vb_mac_vault_slot_derive_begin(name, mut out) })?
     let a = std.bytes.Bytes.with_capacity(64)
     defer a.zeroize()
-    told(points.view_of()[1..], mut a)?
-    app.call.made(|mut out| mac.slots.vb_mac_vault_slot_decoy_finish(a, mut out))?
+    told(points.view_of()[1..], quick, mut a)?
+    app.call.made(|mut out| if decoy { mac.slots.vb_mac_vault_slot_decoy_finish(a, mut out) } else { mac.slots.vb_mac_vault_slot_derive_finish(name, a, mut out) })?
 }
 
 fn file_of(slot: u64) -> str fails { app.call.Fault } {

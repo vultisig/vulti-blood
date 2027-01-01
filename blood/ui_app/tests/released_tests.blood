@@ -95,3 +95,41 @@ test "storage that could not be told: it is said, no vault is offered or taken i
         assert s.screen == before && !app.device.Disk.write("slots/a", [1])
     }
 }
+
+test "a place: the app's own folder as it is; of a released store the vault in front, and the other one when it is asked for, for the released app too" {
+    provide { std.sys.Host, std.os.Libc } {
+        root() { d =>
+            // A folder of this app's: the names are as they are, and no other vault is spoken of.
+            let own = app.released.here(d, false)
+            provide { app.released.At(own.clone()) } { assert app.device.Disk.write("main/vault.bin", b"mine") && app.device.Disk.vaults(.Status).is_none() }
+            assert std.sys.Fs.read("$d/main/vault.bin")? == b"mine".to_vec()
+        }?
+        root() { d =>
+            put("$d/homes/0/slots/a", "x")?; put("$d/homes/0/main.vault", "first")?; put("$d/homes/0/home.json", "{\"v\":1,\"colour\":\"teal\"}")?
+            put("$d/homes/moved", "")?
+            let p = app.released.here(d, true)
+            // One vault: no other, and nothing to turn to.
+            assert p.home == .Some("homes/0") && p.turn(.Status) == .Some(app.device.VaultInfo {}) && p.turn(.Switch).is_none() && app.places.absent("$d/front")
+            put("$d/homes/1/slots/b", "y")?; put("$d/homes/1/main.vault", "second")?; put("$d/homes/1/home.json", "{\"v\":1,\"colour\":\"gold\"}")?
+            assert p.turn(.Status) == .Some(app.device.VaultInfo { active: 2, other: 6 })
+            provide { app.released.At(p.clone()) } { assert app.device.Disk.read("main/vault.bin") == .Some(b"first".to_vec()) && app.device.Disk.read_other("main/vault.bin") == .Some(b"second".to_vec()) && app.device.Disk.vaults(.Status) == p.turn(.Status) }
+            let before = p.clone()
+            assert p.turn(.Switch) == .Some(app.device.VaultInfo { active: 6, other: 2 }) && app.places.text("$d/front") == "1"
+            provide { app.released.At(p.clone()) } { assert app.device.Disk.read("main/vault.bin") == .Some(b"second".to_vec()) && app.device.Disk.names("slots") == ["b"] }
+            // What began before goes on in its own, and a new start finds the one in front.
+            provide { app.released.At(move before) } { assert app.device.Disk.write("main/vault.bin", b"first again") }
+            assert std.sys.Fs.read("$d/homes/0/main.vault")? == b"first again".to_vec() && app.released.here(d, true).home == .Some("homes/1")
+            // No second one is begun here, and one that the released app begins or takes away is none yet, or none any more.
+            assert p.turn(.Begin { colour: 3 }).is_none()
+            put("$d/homes/0/removing", "ab")?; put("$d/homes/removing", "0 ab")?
+            assert p.turn(.Switch).is_none() && p.turn(.Status) == .Some(app.device.VaultInfo {}) && app.places.text("$d/front") == "1"
+        }?
+        // A move that was cut short: nothing is read, nothing is written.
+        root() { d =>
+            put("$d/slots/a", "x")?; put("$d/homes/0/slots/b", "y")?
+            provide { app.released.At(app.released.here(d, true)) } {
+                assert app.device.Disk.read(app.places.UNREAD).is_some() && !app.device.Disk.write("main/vault.bin", b"new") && app.device.Disk.checked_names("slots").is_none() && app.device_keys.vault_here()
+            }
+        }?
+    }
+}
