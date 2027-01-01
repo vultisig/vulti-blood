@@ -3,11 +3,12 @@
 namespace app.device_keys_tests
 
 struct Item { service: str, account: str, value: Vec<u8> }
-struct Desk { items: Vec<Item> = [], refused: str = "", yes: bool = true, last: u64 = 0, asked: Vec<str> = [], made: u64 = 0, ops: u64 = 0, meanwhile: Vec<u64> = [] }
+struct Desk { items: Vec<Item> = [], refused: str = "", yes: bool = true, last: u64 = 0, asked: Vec<str> = [], made: u64 = 0, ops: u64 = 0, opens_after: u64 = 0, meanwhile: Vec<u64> = [] }
 
 layer Items(d: std.sync.Shared<std.sync.Mutex<Desk>>): ui_shell.keychain.Items {
     fn copy(q: ui_shell.keychain.Query, mut into: std.bytes.Bytes) -> i32 {
         let (status, b) = std.sync.Shared.with_mutex<Desk, (i32, Vec<u8>)>(d, |mut d: Desk| -> (i32, Vec<u8>) {
+            if d.opens_after > 0 { d.opens_after -= 1; if d.opens_after == 0 { d.refused = "" } }
             if d.refused == q.account || d.refused == "*" || d.refused == "${q.service}/*" || d.refused == "${q.service}/${q.account}" { return (ui_shell.keychain.LOCKED, []) }
             if q.data_protection { for i in d.items { if i.service == q.service && i.account == q.account { return (0, i.value.clone()) } } }
             (ui_shell.keychain.NOT_FOUND, [])
@@ -356,4 +357,20 @@ test "no quick key is made, and none is told as lost, before both stores have sa
             else { assert app.device.Keys.begin(false) == .Ready && kept(b.desk) == WHOLE }
         } }
     }
+}
+
+test "a keychain that opens while it is asked makes no quick key where a vault is" {
+    for after in 1..16u64 { for shut in ["app/*", "group/*", "*"] {
+        let b = bench()
+        defer b.end()
+        provide { Items(b.desk), Kit(b.desk), Touch(b.desk) } { provide { app.device_keys.Real(b.all, b.mine, store("app"), store("group")) } {
+            assert app.device.Keys.begin(false) == .Ready
+            drop_item(b.desk, "quickkey.software")
+            let was = whole(b.desk)
+            std.sync.Shared.with_mutex<Desk, ()>(b.desk, |mut d: Desk| { d.refused = shut.clone(); d.opens_after = after })
+            b.again()
+            let _ = app.device.Keys.begin(true)
+            assert whole(b.desk) == was
+        } }
+    } }
 }

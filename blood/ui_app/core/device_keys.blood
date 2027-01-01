@@ -75,11 +75,11 @@ pub layer Real(all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<
         if whole.is_none() {
             // The identity is told as lost, and none is made. The quick key goes its own way, as in the Swift app: loaded where it is, made where there is
             // none (AppModel.swift:1118-1122 asks for it whatever the identity's answer is). What cannot be read makes nothing at all.
-            if said is .Lost { .. } { put_quick(all, quick_of(own, shared)) }
+            if said is .Lost { .. } { put_quick(all, quick_of(own, shared, !vault_here)) }
             return said
         }
         // Loaded where it is; where there is none it is made, as the Swift app does (AppModel.swift:1122). A keychain that cannot be read gives none, and none is made.
-        put_quick(all, quick_of(own, shared))
+        put_quick(all, quick_of(own, shared, !vault_here))
         let late = std.sync.Shared.with_mutex<All, Option<Whole>>(all, |mut a: All| -> Option<Whole> { if a.ready.is_some() { return std.mem.replace(mut whole, .None) }; a.ready = std.mem.replace(mut whole, .None); .None })
         if move late is .Some(w) { let x = w; x.wipe() }
         .Ready
@@ -160,9 +160,9 @@ fn gone(own: ui_shell.keychain.Store, shared: ui_shell.keychain.Store) -> bool n
 fn elsewhere(own: ui_shell.keychain.Store, shared: ui_shell.keychain.Store) -> bool needs { ui_shell.keychain.Items } {
     (own.service != shared.service || own.group != shared.group) && ui_keys.quick_absent(shared) && !ui_keys.quick_absent(own)
 }
-/// The quick key where it is, and made in the shared store where neither has one. In the app's own it is used as it lies there: nothing is written, copied or taken away.
-fn quick_of(own: ui_shell.keychain.Store, shared: ui_shell.keychain.Store) -> Option<ui_keys.Key> needs { ui_keys.Keys, ui_shell.keychain.Items } {
-    if elsewhere(own, shared) { ui_keys.quick(own, false) } else { ui_keys.quick(shared, true) }
+/// The quick key where it is, and with `make` a new one in the shared store where neither has one: never beside a vault, whatever the keychain says a moment later. In the app's own it is used as it lies there: nothing is written, copied or taken away.
+fn quick_of(own: ui_shell.keychain.Store, shared: ui_shell.keychain.Store, make: bool) -> Option<ui_keys.Key> needs { ui_keys.Keys, ui_shell.keychain.Items } {
+    if elsewhere(own, shared) { ui_keys.quick(own, false) } else { ui_keys.quick(shared, make) }
 }
 
 /// `errSecDecode`
