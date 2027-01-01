@@ -643,6 +643,9 @@ the vault's file unread: this run's own note counts~app/core/stored.blood~s/if n
 main file: a damaged one is not put back~app/core/beside.blood~s/^    if reads(now) { return }$/    return/~reads as no vault is put back
 main file: one that reads is written over~app/core/beside.blood~s/^    if reads(now) { return }$//~reads and is not what it was
 main file: a copy that nothing speaks for is put back~app/core/beside.blood~s/if sum_of(c) == sum \&\& reads(c) {/if reads(c) {/~reads as no vault is put back
+main file: put back over what another program did~app/core/beside.blood~s/{ if is_still(now) { let _ = app.places.put/{ if true { let _ = app.places.put/~another program deletes the vault
+main file: a sum of what is gone~app/core/beside.blood~s/if sum.is_empty() \&\& is_still(now) {/if sum.is_empty() {/~another program deletes the vault
+main file: the copy of a deleted vault stays~app/core/beside.blood~s/^    if there.is_none() { if .*/    if there.is_none() { return }/~another program deletes the vault
 main file: the app's start does not look~app/work.blood~s/^    app.beside.mend_main()$//~reads as no vault is put back
 main file: a save for one that is not what it was~app/core/inbox.blood~s/^    if base == "main" \&\& app.beside.in_doubt(main)? .*//~reads and is not what it was
 main file: the unlock takes its own vault for another~app/core/stored.blood~s/ \&\& !app.beside.was_main(blob)$//~reads and is not what it was
