@@ -295,7 +295,7 @@ def files():
         for i in range(N):
             w, o = ("ab", "ba")[i % 2]; t = T + i * each * 1000; S[w].at(t - 1500); S[w].add(f"give\t{M[w].dir}/run/f{kb}-{i}.bin"); S[w].at(t); S[w].note(f"p{i}", "press\tSave\t3"); S[o].at(t - 300); S[o].note(f"s{i}", f"whole\tf{kb}-{i}.bin\t{size}\t{each - 2.5}")
         for s in S.values(): s.at(T + N * each * 1000)
-        g = {}; [g.update(x) for x in finish(*both(S["a"], S["b"], f"file{kb}"), S["a"], S["b"], f"file{kb}")]; say(f"a file of {kb} KB, added to open there", [g[f"s{i}"] - g[f"p{i}"] if g[f"s{i}"] and g[f"p{i}"] else None for i in range(N)])
+        g = {}; [g.update(x) for x in finish(*both(S["a"], S["b"], f"file{kb}"), S["a"], S["b"], f"file{kb}")]; v = [g[f"s{i}"] - g[f"p{i}"] if g[f"s{i}"] and g[f"p{i}"] else None for i in range(N)]; say(f"a file of {kb} KB, added to open there", v); keep(f"file{kb}", v, 0, pressed=[g[f"p{i}"] for i in range(N)])
 
 # ---- the traveller. Seconds from the first save: what happens to the mover, and until when.
 STEPS = [(0, "at home"), (20, "another address"), (50, "UDP blocked"), (80, "UDP again"), (110, "the relay cut"), (140, "the relay again"), (170, "no network for 30 s"), (200, "the network again"), (230, "home again"), (260, "")]
