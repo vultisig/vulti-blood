@@ -287,6 +287,26 @@ test "a host of the local network that refuses, or takes the connection and says
     }
 }
 
+test "a code scanned: tailcat has three seconds first, and iroh has it at once where there is no other" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Quick, Town } {
+        let nobody = tcaddr.encode(tcaddr.Address { server: [9; 32], disco: [9; 32], psk: [7; 32], regions: [tcaddr.Region { id: 900, code: "t", nodes: [tcaddr.Node { host: "127.0.0.1", derp_port: 1 }] }], region_id: 0 })
+        for both in [true, false] {
+            match move try Road.open(Options { name: "Test", tailcat: both, iroh: true, local: false }) {
+                .Err(_) => assert false,
+                .Ok(r) => {
+                    for _ in 0..200u64 { if r.all.with_mutex({ mut s => s.far.node != 0 }) { break }; std.sys.Clock.sleep(std.time.nanos(5_000_000)) }
+                    let began = ms()
+                    r.dial("00112233445566aa", tcaddr.join(nobody, "vnMadeUp"))
+                    let took = 0u64
+                    for _ in 0..500u64 { if r.all.with_mutex({ mut s => s.sessions.any({ x => x.race.won == 2 }) }) { took = ms() - began; break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+                    r.close()
+                    assert took > 0 && if both { took >= TAILCAT_FIRST && took < TAILCAT_FIRST + 1000 } else { took < 500 }
+                }
+            }
+        }
+    }
+}
+
 // A second way that takes a while and gets nowhere.
 layer Lame: road.second.Second needs { std.sys.Clock } {
     fn there() -> bool { true }
