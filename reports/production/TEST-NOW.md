@@ -64,8 +64,8 @@ vault: neither is any more. It starts on iOS 17. With the Files sheet of an expo
   edited, Save, and at once: iPhone: swipe to the home screen; swipe the app away from the switcher. Android: Home; the lock button; the app swiped
   away. Mac: Cmd-Q; the lid closed; sign out. Start again, open the vault: the change is there each time. And on each: press Save while another
   device's change is just coming in: the press is not ignored.
-- **A locked device's ask for a code can come about 20 s late, or not at all**, since 4440 or before. Known, no need to report it: the mend comes
-  with 4448. Till then: open the vault on the device that has the code, or ask again.
+- **A locked device's ask for a code can come about 20 s late, or not at all**, since 4440 or before. Known, no need to report it: the mend is
+  meant for 4448.
 - **Android and iPhone, 4444 or older: lock the vault yourself when you put the phone down.** While something was under way (a share code shown, for
   example) a phone that was left could stay open. Mended in 4445.
 - Android: a copied password can stay on the clipboard longer than its minute when Android has frozen or ended the app: **copy something else after
