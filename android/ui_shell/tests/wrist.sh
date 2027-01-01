@@ -24,6 +24,10 @@ s/        if (was) state();//
 s/call(false);     \/\/ it is here//
 s/if (on \&\& socket != null) return;//
 s/called() ? 250 : //
+s/events.removeIf(e -> e\[0\] == HEARD);//
+s/if (!d.getAddress().equals(prefs().getString(LAST, null))) prefs/prefs/
+s/if (a\[3\] == 1) w.forget();//
+s/        quiet(0, null);//
 s/if (adds \&\& !adding) said = null;//
 F
     echo "wrist: $n faults, all seen"; exit 0
@@ -51,7 +55,8 @@ put('android.content.pm.ApplicationInfo', 'public class ApplicationInfo { public
 put('android.content.pm.PackageManager', 'public class PackageManager { public static final int PERMISSION_GRANTED = 0; public static final String FEATURE_BLUETOOTH = "b"; public boolean there = true; public boolean hasSystemFeature(String s) { return there; } }')
 put('android.content.SharedPreferences', '''public class SharedPreferences { public String last;
     public String getString(String k, String d) { return last == null ? d : last; }
-    public SharedPreferences edit() { return this; } public SharedPreferences putString(String k, String v) { last = v; return this; } public void apply() {} }''')
+    public int writes; public boolean contains(String k) { return last != null; } public SharedPreferences remove(String k) { last = null; return this; }
+    public SharedPreferences edit() { writes++; return this; } public SharedPreferences putString(String k, String v) { last = v; return this; } public void apply() {} }''')
 put('android.content.Context', '''public class Context { public static final int MODE_PRIVATE = 0;
     public final android.bluetooth.BluetoothManager m = new android.bluetooth.BluetoothManager(); public final android.content.pm.PackageManager p = new android.content.pm.PackageManager();
     public final SharedPreferences prefs = new SharedPreferences(); public final java.util.Set<String> given = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -93,7 +98,8 @@ public class WristTest {
     static final Main m = new Main();
     static int checks;
     static void is(boolean b, String what) { checks++; if (!b) throw new AssertionError(what); }
-    static void turn(boolean on, boolean adds) { Wrist.ask(c, m, new byte[] {1, (byte) (on ? 1 : 0), (byte) (adds ? 1 : 0)}, new byte[0]); }
+    static void turn(boolean on, boolean adds) { turn(on, adds, false); }
+    static void turn(boolean on, boolean adds, boolean none) { Wrist.ask(c, m, new byte[] {1, (byte) (on ? 1 : 0), (byte) (adds ? 1 : 0), (byte) (none ? 1 : 0)}, new byte[0]); }
     static void call(boolean on) { Wrist.ask(c, m, new byte[] {6, (byte) (on ? 1 : 0)}, new byte[0]); }
     static byte[] next() { return Wrist.ask(c, m, new byte[] {5}, new byte[0]); }
     static byte[] event(int ms) throws Exception { for (int i = 0; i <= ms; i += 5) { byte[] e = next(); if (e != null) return e; Thread.sleep(5); } return null; }
@@ -151,8 +157,11 @@ public class WristTest {
         Wrist.ask(c, m, new byte[] {3}, token); is(air.size() == 2, "the near check beside it"); call(false); is(air.size() == 3 && air.get(2).equals("stop"), "no more"); call(false); is(air.size() == 3, "once");
         until(() -> air.size() == 4, "the near check is over"); air.clear(); call(true); watch.answers = true; state(1 | 2 | 4, "it came"); until(() -> air.contains("stop"), "off the air with its link"); s = watch.last;
         // Let go: the socket is closed, and nothing is tried any more.
-        turn(false, false); state(2 | 4, "let go"); is(s.closed, "closed with the app"); int n = watch.tried.get(); Thread.sleep(1300); is(watch.tried.get() == n, "quiet"); is(m.asked == 1, "never asked again");
-        is(event(50) == null, "nothing left");
+        is(c.prefs.writes == 1, "its address is written once for all its links: " + c.prefs.writes);
+        // A message that nobody took, and a check that is on: both end with the link.
+        while (event(100) != null) { } air.clear(); Wrist.ask(c, m, new byte[] {3}, token); s.watch.write(frame(new byte[] {5})); s.watch.flush(); Thread.sleep(1300);
+        turn(false, false); is(air.size() == 2 && air.get(1).equals("stop"), "the near check ends with it"); state(2 | 4, "let go"); is(s.closed, "closed with the app"); int n = watch.tried.get(); Thread.sleep(1300); is(watch.tried.get() == n, "quiet"); is(m.asked == 1, "never asked again");
+        is(event(50) == null, "nothing left"); is("01".equals(c.prefs.last), "still its watch"); turn(false, false, true); is(c.prefs.last == null, "the vault has none: forgotten"); int k = c.prefs.writes; turn(false, false, true); is(c.prefs.writes == k, "once");
         System.out.println("wrist: " + checks + " checks, 0 wrong");
         System.exit(0);
     }

@@ -9,7 +9,7 @@ namespace app
 /// `said`: a message came, and a round of work follows it. `sized`: the room is another.
 /// `woken`: when the view will be told to look again, in milliseconds since the phone started; 0: it was not asked. `touched`: when a person last
 /// did something, by the same clock. `lit`: the screen was asked to stay on. `eye`: where the camera's picture was put last. `presence`: whether leaving the app still needs to lock it.
-struct Front { s: App, held: bool = false, looks: bool = false, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<app.phone.PreviewSlot> = .None, presence: Presence = .Visible, wrist: Option<(bool, bool)> = .None, calls: bool = false, gone: u64 = 0, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None, paste: Option<PasteOffer> = .None, scan_paste: bool = false, had: Option<Had> = .None, back: Option<ui.Id> = .None }
+struct Front { s: App, held: bool = false, looks: bool = false, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<app.phone.PreviewSlot> = .None, presence: Presence = .Visible, wrist: Option<(bool, bool, bool)> = .None, calls: bool = false, gone: u64 = 0, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None, paste: Option<PasteOffer> = .None, scan_paste: bool = false, had: Option<Had> = .None, back: Option<ui.Id> = .None }
 /// What had the keys as the finger came down, and what the keyboard was open for. A press takes the keys at once; one that turns into a scroll gives them back.
 @derive(Copy) struct Had { focus: ui.Id, typing: u32 }
 /// A finger that is down and has not moved: where, and since when.
@@ -358,7 +358,7 @@ fn phone_touch_focus(mut f: Front, kind: u32, focus: ui.Id) {
 
 fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -> u32 needs { app.phone.Java, ui.WindowHost, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
-    if ev.kind == END { let _ = app.phone.wrist_turn(false, false); app.system.wrist_ends(mut d.front.s); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
+    if ev.kind == END { let _ = app.phone.wrist_turn(false, false, false); app.system.wrist_ends(mut d.front.s); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
     let previous = phone_feedback(d.front.s, d.front.presence)
     let closing_paste = d.front.paste.is_some()
     // The Scan button must request a read during this event.

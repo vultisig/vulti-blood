@@ -92,7 +92,7 @@ final class Wrist {
         if (w == null || a.length == 0) return null;
         switch (a[0]) {
             // Look for the watch app or let it go; whether a watch is being added: then Android's question is asked, once.
-            case TURN: w.turn(a[1] == 1, a[2] == 1, m); return new byte[0];
+            case TURN: w.turn(a[1] == 1, a[2] == 1, m); if (a[3] == 1) w.forget(); return new byte[0];
             case SAY: w.say(b.clone()); return new byte[0];
             case ADVERTISE: if (b.length == 16) { ByteBuffer t = ByteBuffer.wrap(b); w.advertise(0, new UUID(t.getLong(), t.getLong()), NEAR_MS); } return new byte[0];
             case WAIT: w.later(ByteBuffer.wrap(b).getLong()); return new byte[0];
@@ -204,12 +204,17 @@ final class Wrist {
     private synchronized void pause(int mine, long ms) { try { if (on && run == mine) wait(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
     private static void close(Closeable c) { if (c != null) try { c.close(); } catch (IOException e) { /* gone is gone */ } }
 
+    /** The vault has no watch any more: nothing of it stays. */
+    private void forget() { if (prefs().contains(LAST)) prefs().edit().remove(LAST).apply(); }
+
     private void drop() {
         BluetoothSocket a, b;
-        synchronized (this) { a = socket; b = trying; socket = null; trying = null; notifyAll(); }
+        // What came of a link that is let go is for nobody. That a message arrived or did not is still told: the engine gives no other before.
+        synchronized (this) { events.removeIf(e -> e[0] == HEARD); a = socket; b = trying; socket = null; trying = null; notifyAll(); }
         close(a);
         close(b);
         call(false);
+        quiet(0, null);
     }
 
     @SuppressLint("MissingPermission")
@@ -225,7 +230,8 @@ final class Wrist {
                 try { s.connect(); up = true; } catch (IOException | RuntimeException e) { up = false; }
                 synchronized (this) { if (trying == s) trying = null; }
                 if (!up) { close(s); continue; }
-                prefs().edit().putString(LAST, d.getAddress()).apply();
+                // Written when it is another one alone: the file's time would say when this phone last talked with its watch.
+                if (!d.getAddress().equals(prefs().getString(LAST, null))) prefs().edit().putString(LAST, d.getAddress()).apply();
                 serve(s, mine);
             }
             boolean first;

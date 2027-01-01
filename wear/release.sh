@@ -12,6 +12,7 @@
 #   --code     1 to 999999999, not used before for this id
 # Leaves in the folder: watch-unsigned.apk, watch-unsigned.aab (Play takes this), mapping.txt (R8's, to read a stack trace), built.txt.
 # Ends with 3 when all is built and looked at but must not be given to people, and says why (NOT FOR PEOPLE); with 1 or 2 when nothing is.
+# Every build says on its own pages that it is a TEST BUILD, for test vaults only; WEAR_RELEASE=yes takes that away, for one that is given out as a release.
 # WEAR_FOR_EMULATOR=yes makes it debuggable: without a wrist sensor the released app helps no vault otherwise.
 # Signs nothing, uploads nothing, reads no key. Needs ANDROID_HOME (platform 36), ANDROID_NDK_HOME (29.0.14206865), Java 17, python3.
 set -eu
@@ -53,6 +54,19 @@ python3 "$root/checks/notices/parts.py" put wear "$w/notices" || { echo "release
 # The Blood apps' red for the released app's gold: the launcher icon and the screen (red.py). checks/brand.sh looks at the icon as it is staged.
 # What the watch keeps, as bytes that are wiped (kept.patch; checks/wear/kept: the stored bytes are the same).
 git -C "$w/app" apply "$here/kept.patch" || no "kept.patch does not go onto the released app"
+if [ "${WEAR_RELEASE:-}" != yes ]; then
+    python3 - "$w/app/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt" <<'P' || no "the words of a test build"
+import sys
+p = sys.argv[1]; s = open(p).read()
+# On the page that asks whether to help a vault, and on the one that stands there always. Not translated: no build for people has it.
+words = '\n        Text("TEST BUILD. Test vaults only.", color = Bad, fontSize = 11.sp, lineHeight = 13.sp, textAlign = TextAlign.Center)'
+for line in ("        Line(model.status)", "        Line(line)"):
+    if s.count(line + "\n") != 1: sys.exit("release: not once: " + line)
+    s = s.replace(line + "\n", line + words + "\n")
+open(p, "w").write(s)
+P
+    echo "release: a TEST BUILD, and its pages say so" >&2
+fi
 python3 "$here/red.py" put "$root" "$w/app" "$w/red" || no "the red"
 [ ! -f "$root/checks/brand.sh" ] || sh "$root/checks/brand.sh" "$w"/red/drawable/*.xml >&2 || no "the icon is not the red one"
 git -C "$w/app" diff > "$w/red.diff"
