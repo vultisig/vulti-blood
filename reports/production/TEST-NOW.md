@@ -57,6 +57,9 @@ vault: neither is any more. It starts on iOS 17. With the Files sheet of an expo
 - The first-run page and the guides have been seen on no real Mac or phone yet. The first-run page shows on a first start only.
 - Wear OS: the watch helps only while its app is open in front; with the released Vulti watch app there too, the one on the screen answers.
   The 32-bit file has been started nowhere.
+- **Every package up to 4446: after Save, a delete or a move, wait a few seconds before you quit the app, lock it, or log out.** A Save that still waited
+  behind another one could be lost when the app was ended or the vault closed at once. By reading the mend (cd72e88f), not seen with a person.
+  Mended in 4447 (main 17cc68ec), which no package has yet. To try then: Save and quit at once, start again: the change is there.
 - **Android and iPhone, 4444 or older: lock the vault yourself when you put the phone down.** While something was under way (a share code shown, for
   example) a phone that was left could stay open. Mended in 4445.
 - Android: a copied password can stay on the clipboard longer than its minute when Android has frozen or ended the app: **copy something else after
@@ -69,7 +72,7 @@ vault: neither is any more. It starts on iOS 17. With the Files sheet of an expo
 - Windows: a link after a sleep or a change of Wi-Fi: mended in 4443, please try. Shown on real Windows: the app is told of both. Not shown: two
   devices that find each other again after it.
 - Linux: the AppImage cannot be used by an AI agent, and says so.
-- Browser extension, three small faults in 4443, mended for a later build, no data lost: in the light popup the line between two logins cannot be
+- Browser extension, three small faults in 4443, mended on main in 4447, no data lost: in the light popup the line between two logins cannot be
   seen; the popup can stand still on a malformed answer of the app (seen with made-up answers alone); in Firefox it opens 11 to 18 ms later than
   the released one.
 - Browser extension: on a sign-up or a checkout page the vault must be open. After Share the other device shows that code for a moment, and a second
