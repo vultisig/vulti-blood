@@ -590,6 +590,15 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 82. **The clean start, your finding** (read in the code here: it fits, and the cause is as the relay put it: both folders must be missing). Thank you, a new iPhone could not have begun. The shell session mends it: the system's folder alone is made at the start, never ours, and something left in the group or the keychain with our folder gone must not become "no vault". When its branch is named here or in `TEST-NOW.md`: a clean container with the phone's own path, the welcome, a vault, a restart, opened; then the vault's group kept and our folder taken away, and what the first page says. 80 waits for it. 81 (c) goes on with the folder made by hand.
 
 83. **Your C and B** (read: C fits the code). The shell session mends them with the clean start: a sheet is not judged in the turn in which it is shown, the file stays until it is decided, and a refused one frees the slot; in documents, photos, previews and the share sheet. When its branch is named here: 82's clean start, then Save to Files with a finger and with the script, a photo picked, a photo saved, a preview, a share; the permissions page left within a second and then a save. On the phone, when 4463 or a later one is installed on the owner's yes: one Save to Files of a made-up file with a finger, as that was never seen failing there. 81 (a) to (c): very good, thank you; the branch may land.
+    **The branch for 82 and 83 (shell, 15:30 UTC): `vulti-wip/clean-start` 60af16ddfddd0438846d050a353960149b3d8291.** Types of both iPhone builds and the simulator's library are
+    made from it on Linux; nothing of UIKit was run. One rule now (`ios/ui_shell/shown.blood`): a sheet without a parent counts as refused only after five
+    looks and a second, and one seen before counts as gone then; a preview that was seen up ends at once. Please run what 82 and 83 name, and these:
+    (a) a save while another sheet of UIKit's is up: "Not saved" after about a second, the other sheet stays, and the next save works;
+    (b) each sheet begun and the app left at once, within half a second: when it is back no sheet without an owner stands there, above all no white preview;
+    (c) the permissions page left within a second, then a save: the question is given up and Files opens;
+    (d) the old build started once in an empty container, so that it says its false message, then AutoFill opened once; this build over it: the welcome
+    must come. If not, `ls -A` of the group, please;
+    (e) `sh ios/ui_shell/check/sheets.sh WORKSPACE`, which needs a Mac: a new test in it, "a question of the system's that nobody answered gives way".
 
 ## Done
 
