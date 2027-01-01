@@ -62,7 +62,17 @@ unset VULTI_UPLOAD_STORE_FILE VULTI_UPLOAD_STORE_PASSWORD VULTI_UPLOAD_KEY_ALIAS
 (cd "$w/app/android" && ./gradlew ${GRADLE_FLAGS:-} --console=plain --init-script "$here/release.gradle" :watch:packageRelease :watch:bundleRelease) > "$w/gradle.log" 2>&1 \
     || { sed -n '/went wrong/,/Try:/p' "$w/gradle.log" | head -20; no "Gradle: $w/gradle.log"; }
 b=$w/app/android/watch/build/outputs
-cp "$b/apk/release/watch-release-unsigned.apk" "$out/watch-unsigned.apk"; cp "$b/bundle/release/watch-release.aab" "$out/watch-unsigned.aab"; cp "$b/mapping/release/mapping.txt" "$out/"
+cp "$b/apk/release/watch-release-unsigned.apk" "$out/watch-unsigned.apk"
+# The bundle with its entries by name: Gradle takes a folder's files in the order the disk gives them, which is another on another machine.
+python3 - "$b/bundle/release/watch-release.aab" "$out/watch-unsigned.aab" <<'P'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as a, zipfile.ZipFile(sys.argv[2], "w", zipfile.ZIP_DEFLATED, compresslevel=9) as b:
+    if len(a.namelist()) != len(set(a.namelist())): sys.exit("release: the bundle has a name twice")
+    for n in sorted(a.namelist()):
+        i = zipfile.ZipInfo(n, (1981, 1, 1, 1, 1, 2)); i.compress_type = a.getinfo(n).compress_type; i.create_system = 3; i.external_attr = 0o100644 << 16
+        b.writestr(i, a.read(n))
+P
+cp "$b/mapping/release/mapping.txt" "$out/"
 git -C "$w/app" diff | cmp -s - "$w/red.diff" || no "the build changed a source file"
 # ---- what came out, looked at and not believed
 bt=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
