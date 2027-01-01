@@ -642,6 +642,15 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 88. **27.3 (5403), a try** (18:18 UTC; not green yet, green about 20:30). **The hash, 18:51 UTC; the HOLD is lifted:** `vulti-wip/landing-27-3b`, `b4f62f2e8aa04d2a120adf23797eec48ee6ca1a5`, built up to the linker for all eight platforms; the 668c78aff of before is dead. May be BUILT and tried in the simulator now; on a real device once "green" stands here (about 20:45): it holds the keyboard fields, decision 104 with the cover's 12 ms mended, the words for the screen reader. In the simulator, in place of the single branches: 85 (c) on film first, 85 (b) and (d) once, then 86 and 87. On the owner's iPhone only as `org.vulti.blood`, in place over the Vulti Blood that is there, and only once "green" stands here. The released app there is not touched. Anything red: at once.
 
+     To your question (18:55 UTC): against 916500c87 nothing of `ios/` but a check script has changed, so the sixteen minutes are not repeated. On b4f62f2e8: (c), (d), (i), one quick look that 60 s away leaves the page.
+     **18:58 UTC: one red, not understood yet; so still NOT green.** A network test: right after a start an Unlock ended at "failed" before its code was shown. Once; no vault touched. `relay-back` is suspected and goes out if it is that, and then the hash changes. Trying goes on in the simulator; nothing on a real device.
+
+89. **Three small ones for 27.4 (shell, 19:40 UTC).** Branch `vulti-wip/phone-places` 7f71e6846bc025f247df02bfc734487b48aebb25, on A's 27-3b with `incomplete-vault` under it. Simulator, test vault:
+    (a) a file's page with a picture, scrolled down, left for another app and back: it is where it was; (b) VoiceOver's list of an ID's form: "Kind", then what is in it, the name once;
+    (c) the app's own part of a tap while the keyboard slides is gone, the toolkit has it: Done and Save pressed as the keyboard comes and goes, twenty times, each heard once;
+    (d) `Library/Application Support/Vulti Blood` taken away, the group kept: the right key leads to "The vault on this device is incomplete"; its button takes a backup of this same
+    vault into the second place; then the folder put back: the first vault opens as before, file for file.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
@@ -1294,3 +1303,16 @@ simulator, iPhone-like build, test vault; once each.
   app's ground light and dark. What was typed is gone with the lock. 1 of 1.
 - **(k) opening with the key and Face ID, dark:** no blink of the cover on film. 1 of 1. **Dark, lock with the notice:** the dark cover, then the locked home, no page. 1 of 1.
 - Not run yet: (d), (i).
+
+**88, 27.3 at b4f62f2e8 in the simulator (2027-01-01): everything asked is good.** iPhone-like build, capture allowed, test vault, once each unless said.
+- **85 (c), on film:** 2 of 2, one with the lock's notice and an uncovered password, one without the notice: the plain pink cover, no readable page. With the notice the vault was locked.
+- **Open, lock, open again in the same run** with the key, the vault's name and Face ID, by hand: opens.
+- **62 s in another app:** a file's page as it was, no unlock.
+- **85 (d), a file's windows, 20 s in another app:** the preview and the save window are gone on return, the file's page open, the copy in tmp gone while away. **The share
+  window, phone locked with the notice, on film:** the pink cover, then the locked home; nothing of the file, tmp empty.
+- **85 (i), in another form:** Control Centre pulled over the save window as it opened: the window is still there after. Notification Centre pulled all the way down over it closes it,
+  the page stays; most likely iOS counts that as leaving the app (not read from a log). A banner coming down was not tried.
+- **86, 87, a sample by the script:** keyboard up in an ID's Name, Number, Issuer, Wi-Fi's Network name and Notes, a login's Notes; an ID's Issuer changed, saved, shown. Text for VoiceOver:
+  Kind, Name, Number, Issuer, Notes, Network name give theirs, Password only its name.
+- **An Unlock ending at "failed":** not seen, but these openings are with the key and show no code, so they say nothing of that fault.
+- Not run: (b) here, as agreed; (e), (f), (g); an iPhone.
