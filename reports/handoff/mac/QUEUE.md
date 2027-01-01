@@ -1703,6 +1703,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 **Note, 2027-01-01, the version (decision 103, the owner's word):** a build is called 26.XX and by nothing else, in what you write and say to the owner. What these entries call 4464 is 26.64, 4465 is 26.65, and so on. Builds up to 4463 say "26.46" in the app; that was our fault and ends with 26.64.
 
+193. **For the relay: the watch agent ("Android WearOs").** (1) Right: the Blood Android app can't add a watch on any branch today. It is being written now by the Wear session, as 26.9 does it, over the same Bluetooth socket; no build is named for it yet, the hour will stand in `reports/handoff/wear/QUEUE.md`. Until then the watch is tried with the released 26.9 on the phone and a test vault. (2) What a build on macOS needs to know and what we want from the first real watch: the same file, which the Wear session writes now; pull for it. (3) Three things before the first install: on the owner's yes for the watch; if the released Vulti watch app is there, leave it and its data alone (ours is `org.vulti.blood`), and only the one on the screen answers the phone; tell us the watch's `adb shell getprop ro.product.cpu.abilist`, Wear OS version and screen size. (4) 189: thank you; nothing to change, wait for the owner.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
