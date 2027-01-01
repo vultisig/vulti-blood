@@ -10,9 +10,10 @@ BLOOD_REPO=https://github.com/vultisig/blood
 # by the recipe in six sessions; its suite, std and the core's bytes against the commit before: reports/fork/move-0.0.27/compiler.md (main 17e85f04).
 # Empty, a release build that is not a rehearsal stops.
 BLOOD_COMPILER=565f42c7b3009970a736a6168a2c240641a4c5e0
-# vulti/ui-0.0.27: the toolkit, one for every platform. THE PIN (the coordinator, 2026-12-31): 7877893d, the branch closed; its suite 2,483 of
-# 2,484 (the known #embed). Has UI_RELEASE (from 263af0cc). Shared code changed since 83bd1933, so what was built on an earlier head is built again.
-BLOOD_UI=7877893dc797fd17790989e0188a7ae305290cde
+# vulti/ui-0.0.27: the toolkit, one for every platform. THE PIN (the coordinator, 2027-01-01): cffac068, a fast-forward of 7877893d; its suite 2,491 of
+# 2,492 on Linux x64 (the known #embed), 2 more want Windows. Has UI_RELEASE. Shared code changed since 7877893d (step, routing/ephemera, window/core,
+# window/forget), so every app is built again; no shader and no file of mac/, ios/ or win/ did.
+BLOOD_UI=cffac068afbd51520e9d6074653882e5aad1a80c
 # upstream's release that builds the compiler (reports/fork/move-0.0.27/compiler.md)
 BLOOD_SEED_URL=https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
 BLOOD_SEED_SHA256=cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a

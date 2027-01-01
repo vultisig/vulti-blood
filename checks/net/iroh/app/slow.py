@@ -1,8 +1,9 @@
 """slow.py MS FROM=TO ...: a TCP forwarder that keeps every byte MS milliseconds each way, for a kernel without netem. The connection itself costs a round trip.
-CUT names a file: once it is there, with a number of seconds in it, every connection ends and none is let in for that long."""
+CUT names a file: once it is there, with a number of seconds in it, every connection ends and none is let in for that long.
+RATE: so many KB a second each way on each connection, and no more; 0 or nothing: as fast as it goes."""
 import asyncio, os, sys
 D = float(sys.argv[1]) / 1000
-CUT = os.environ.get("CUT", ""); away = 0; live = set()
+RATE = float(os.environ.get("RATE") or 0) * 1000; CUT = os.environ.get("CUT", ""); away = 0; live = set()
 async def cutter():
     global away; done = 0
     while CUT:
@@ -13,10 +14,12 @@ async def cutter():
         done = at; away = asyncio.get_running_loop().time() + float(open(CUT).read())
         for w in list(live): w.transport.abort()
 async def pump(r, w):
-    q = asyncio.Queue(); loop = asyncio.get_running_loop()
+    q = asyncio.Queue(64 if RATE else 0); loop = asyncio.get_running_loop()
     async def out():
+        free = 0.0
         while True:
             t, b = await q.get()
+            if RATE and b: free = max(free, t) + len(b) / RATE; t = free
             await asyncio.sleep(max(0, t - loop.time()))
             if b is None:
                 try: w.close()
@@ -26,9 +29,9 @@ async def pump(r, w):
             except Exception: return
     o = asyncio.create_task(out())
     try:
-        while b := await r.read(65536): q.put_nowait((loop.time() + D, b))
+        while b := await r.read(2048 if RATE else 65536): await q.put((loop.time() + D, b))
     except Exception: pass
-    q.put_nowait((loop.time() + D, None)); await o
+    await q.put((loop.time() + D, None)); await o
 def serve(to):
     h, p = to.split(":")
     async def f(r, w):

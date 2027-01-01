@@ -29,6 +29,9 @@ Every package comes from one command, on a clean checkout of the release commit,
        export VULTI_TEAM=<team id> VULTI_ANDROID_ID=org.vulti.blood
        export VULTI_CHROME_ID=<from step B2, or - > VULTI_EDGE_ID=<from step B2, or - > VULTI_WINDOWS_UPGRADE_CODE=<a GUID, made once: uuidgen>
 
+Screenshots: `release/capture` says `allowed` for every build named Vulti Blood (decision 90). For the store release, if you say so, one word in
+that one file: `blocked`; then build. A build in the released app's place is blocked without it.
+
 No key, password or profile is ever given to a build; signing takes the finished, unsigned package.
 The day the Blood apps take the released app's place: `as-update.md`, and `REPLACES_RELEASED=yes` with the released
 names in the lines above; never before you say so.
