@@ -122,8 +122,10 @@ final class DeviceKeys {
     }
     private static boolean slotted(File root) {
         for (String at : new String[] {"slots", "homes/0/slots", "homes/1/slots"}) {
-            String[] all = new File(root, at).list();
-            if (all != null && all.length != 0) return true;
+            File folder = new File(root, at);
+            String[] all = folder.list();
+            // One that is there and cannot be looked into may hold a vault.
+            if (all == null ? folder.exists() : all.length != 0) return true;
         }
         return false;
     }

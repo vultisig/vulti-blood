@@ -116,6 +116,7 @@ public class T {
             new File(slots, "a").delete(); DeviceKeys.quietly(c);
             ok(makes == ++n && has.contains(gone), "without a vault it is made, as on a phone that got its lock just now");
         }
+        slots.delete(); slots.createNewFile(); has.remove("vulti-quick"); DeviceKeys.quietly(c); ok(makes == n && !has.contains("vulti-quick"), "a folder that cannot be looked into may hold a vault"); slots.delete(); has.add("vulti-quick");
         new File(c.dir, "slot-key").delete(); new File(c.dir, "slot-key").mkdir(); ok(DeviceKeys.begin(c, true, fresh)[0] == DeviceKeys.READY, "the note cannot be written: the app begins all the same");
         // In the released app's place.
         place("yes");
