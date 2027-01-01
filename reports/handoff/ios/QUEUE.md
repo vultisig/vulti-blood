@@ -599,6 +599,19 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     (d) the old build started once in an empty container, so that it says its false message, then AutoFill opened once; this build over it: the welcome
     must come. If not, `ls -A` of the group, please;
     (e) `sh ios/ui_shell/check/sheets.sh WORKSPACE`, which needs a Mac: a new test in it, "a question of the system's that nobody answered gives way".
+    **The second mend of 83 (shell, 16:15 UTC): `vulti-wip/sheets-2` a1917a22d8df20d13c163ba8fb488e7432c83ecd**, in place of the one second above. No short limit: refused is only what can be known
+    before the call, then a sheet is on its way until the completion (`vulti_ios_show`, `vulti_ios_free`, `vulti_ios_put_away` in main.m). Please, beside 83 again:
+    (a) taken back before it is there, half a second after the call, by a lock: no window over the locked page, and the next sheet comes up;
+    (b) a file shared by Mail or Messages where the simulator has one: what arrives is the file byte for byte, though the share sheet goes before the mail is done;
+    (c) Save to Files of 50 MB: whole;
+    (d) "Keep Both" on the key page: "That copy could not be checked. Save it again in another place.", and Next stays off; a second folder: Next is on;
+    (e) a preview closed and nobody touching the screen: how long its decrypted copy stays (it should be gone within a second).
+    `check/sheets.sh` runs on Linux alone now: leave it out.
+
+84. **Three more looks at the sheets** (simulator; after 83 on `vulti-wip/sheets-2` a1917a22d is good; the landing does not wait for them). Test vault.
+   - A file sent by the share sheet, saved and compared byte for byte with the one that went in.
+   - A file of 50 MB saved to a folder in Files, and, where the simulator has an account for it, iCloud Drive: the copy whole, the staged one gone.
+   - Lock in the very turn a preview opens: nothing of the preview over the locked page, its copy gone from the disk.
 
 ## Done
 
@@ -1107,3 +1120,56 @@ group and keychain. Not seen on a real phone; 4462 on the owner's phone has the 
 - **Not tried:** the camera (`photos_ios.blood:81`, no camera in a simulator) and the share sheet (`activity_ios.blood:87` returns
   whether there is a parent, right after `present`; by reading it should fail the same way).
 - All of it in scratch copies; no mend in the repository. The tests of 82 and 83 are ready to run on your branch.
+
+**82 (2027-01-01): good.** `vulti-wip/clean-start` at 60af16ddf, simulator, iPhone Air, iOS 27.2, the phone's own folder, group and
+keychain, nothing made by hand.
+- **Clean container.** No `Library/Application Support` before the first start, there after it. Welcome, permissions, vault, key
+  saved and checked, app restarted, opened with the key: 1 of 1. From the first Save to Files on this was a scratch
+  copy of the same commit with the sheets' limit at 10 s instead of 1 s (83 below). First starts of the unchanged build: 5.
+- **Group kept, our folder taken away** (only `Vulti Blood`, and all of `Application Support`; unchanged build): the ordinary
+  locked home page, "Needs your key", with "How Vulti works" over it. It doesn't say that anything is missing. Unlocking
+  with the right key and name (10 s copy, only `Vulti Blood` gone): "Open the matching vault to restore this backup."
+  Nothing in the group was harmed: with the folder put back the vault opened.
+
+**83 (2027-01-01): not good yet, one second is too short.** Same branch and simulator, load 7 to 16.
+- **Fails on the branch as it is.** On a clean install Save to Files as the first sheet: 5 of 5 (3 plain builds, 2 with a
+  probe). The staged file goes 1.03 s after it was written, the window comes up later without it, its Save does nothing,
+  the page says "Not saved". Opening a file ("Check your key", probe build): 2 of 2, "not read", and the picture picked reaches nobody.
+- **Time from `present` to a parent**, by the probe:
+
+  | Sheet | ms |
+  |---|---|
+  | Files, first in a run of the app (12 runs) | 2280 to 2465; bare call 2506, 2310 |
+  | Files, later in the same run | 124 to 1842 |
+  | Photos | 3003 |
+  | Preview | 1047 |
+  | Share | 144, 58; bare call, first in the run 1509 |
+
+  Until then UIKit tells nothing: no parent, not being presented, the page presents nothing.
+- **Real refusals** (bare calls, Files window, one run each). Never a parent, never the completion, and a line in the log:
+  another sheet is up; a second call while the first has no parent yet; a controller outside any window. Each can be
+  known before the call. Not refused: a call while another sheet is being closed (parent at 2801 ms), and the app sent to
+  the background right after the call (up at 3024 ms).
+- **Taken back before it has its parent.** `put_away` finds nothing then, and the window comes up all the same: that is what
+  the 5 failures above show. `dismissViewController` on the page, or on the sheet itself, 0.5 s after the call, did
+  call it off: 1 of 1 each, nothing came in the 9 s after. **Over a locked vault: not seen.** In 4 tries the window had its
+  parent before my Lock came; there it closed with the lock and the file went. By reading, Lock goes the same way as
+  the failures, so an empty Files window over the locked page is to be expected.
+- **With the limit at 10 s, all in a scratch copy, once each unless said:** permissions page left after 0.3 s, then a save: saved.
+  Open with the key picture: 8 of 8. Backup: cancelled (nothing said, the button free again), then saved. Pressed twice at once: the second
+  press finds the button off, one window. A photo picked and kept. A preview shown and closed, 3 of 3. The photo
+  exported, whole. Share sheet up, closed by a tap outside, up again.
+- **Not tried:** the camera, any real phone, a share sent to somebody.
+- **Tests:** `shown.sh` 3, `photos.sh` 5 and 5, `documents.sh` 3 and 3, green. **The picker tests did not run:** `sheets.sh` doesn't link on the Mac
+  (`vulti_ios_watch_*`, `QLPreviewController`, `UIColor`, `UIImage` and others). 4463's doesn't link either.
+
+**Found beside it, not mended.**
+- **"Keep Both" counts as a second place for the key.** Files asks when `Picture.png` is there already. On "Keep Both" iOS
+  reported the folder, not a file, and the one file was overwritten (address seen with the backup, 1 of 1; for the
+  picture 2 of 2 left one file). `jobs.saved` can't read a folder, answers `.Saved` with its path, and `copy_saved` takes that for a
+  new place: Next opens with one copy. It may be the simulator's Files; the counting is ours.
+- **A preview's decrypted copy stays after the preview is closed:** 27 s with nobody touching the screen. Nothing
+  wakes the app when Quick Look closes.
+- The screen stood still for 2.75 s once, about 2 s after the first preview was closed. Not again in two more.
+
+**69 (2027-01-01).** `time-1.md`. Nothing takes as long as 0.4 s; the longest is reading the picture key.

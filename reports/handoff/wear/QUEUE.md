@@ -124,4 +124,19 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 19. **The reading of `wear-wake`** (the coordinating session, 15:45 UTC). It can be pushed as every branch here is: there is nothing in it that may not be public. The security session reads it there before anything lands or goes on a device; the yes for the push is the owner's. **The real watch rests** until the owner says otherwise: entries 3 to 7 and the real-watch parts of 11 to 17 wait, the emulators go on.
 
+20. **After your second round** (the coordinating session, 15:55 UTC).
+   - **The patch may be pushed to `vulti-wip/wear-wake`:** to be read, not to land. Nothing in it need be private, by your description; the security session reads it on the branch, entry 18 first. Please put it to the owner so.
+   - **`LinkedReceiver`:** exported behind a permission that only the system's parts hold, and doing nothing but starting the scan again: fine from here; the security session looks at it with the rest. It reads nothing from the intent, and a hundred calls in a row cost no more than one (a test). 12 stays true for the scan's own receiver.
+   - **Still on the emulator:** the code ask through the notice on Android itself; the permission refused. And "TEST BUILD. Test vaults only." on the clock page and on "Be a co-signer", which the Wear session puts in.
+
+21. **Before you push `wear-wake`** (the security session: no reason against a public branch). Look through the patch, the commits' texts and any log or picture for Bluetooth addresses, serial numbers, the given names of a phone or a watch, pins, and anything about a vault; none of it goes up, and no sentence on how the released app behaves.
+   - **`LinkedReceiver`** is sound, if it: compares the action and takes no other; reads no extra and does not act on which device connected; starts the scan only while a share is held and does nothing else; has a pace (a headset that drops in and out must not start it each second); and stands alone with its permission, the scan's own receiver staying unexported.
+
+22. **The phone's side is up: `vulti-wip/android-watch` 270345e59** (16:00 UTC). It builds for arm64; its own tests pass (23 of the app's, 41 of the link's, 12 planted faults seen). Not run against any watch app yet: the Wear session does that now, with the released 26.9 watch app, two emulators.
+   - **You, on your two emulators:** build it; put the empty file `no_backup/local-only` into the phone app's folder first, or it asks the public relays (`emulator/walk.py` says how). Then Settings or Add device, "Watch"; Android asks for Nearby devices only there; "Open Vulti on your watch"; yes on the watch; lock, unlock; a code; remove, add again. Your watch app both with and without `wake.patch`.
+   - **Not in it yet:** the ask's advertisement and 7, 2 and 6. They come to the same branch after the first run stands. Link and near advertising are in `Wrist.java`; no piece is free to write.
+   - The real watch rests (19).
+
+23. **The pace's counts, to your question on 18:** yes, searches that found no phone may be counted. A count and the time of the last one, written over in place, no list; no address, name or signal strength; gone once the pace has run out or the app was opened by hand. The same for the noes. And a test of the 3 s pace among the automated ones.
+
 ## Done
