@@ -113,6 +113,7 @@ jobs:
       - { name: The C that reads what comes from outside is fuzzed, if: "!cancelled()", run: 'checks/windows/runner.sh $P fuzz' }
       - { name: A fault leaves no dump, if: "!cancelled()", run: 'checks/windows/runner.sh $P fault' }
       - { name: The toolkit's own test, if: "!cancelled()", run: 'checks/windows/runner.sh $P toolkit' }
+      - { name: Pictures of four pages, if: "!cancelled()", run: 'checks/windows/runner.sh $P looks' }
       - { name: The window, if: "!cancelled()", run: 'checks/windows/runner.sh $P window' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         if: "!cancelled()"
