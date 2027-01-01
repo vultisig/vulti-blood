@@ -13,7 +13,7 @@ fn phone(move s: app.App, os: app.os.Os) -> app.App {
 }
 
 /// A finger on each field that is there: those that are left without a keyboard, by name.
-fn silent(mut w: app.walk.Walk, where_: str, mut tapped: u64) -> Vec<str> {
+fn silent(mut w: app.walk.Walk, where_: str, mut tapped: u64, mut names: std.Set<str>) -> Vec<str> {
     let bad: Vec<str> = []
     w.draw()
     let n = w.fields().len()
@@ -30,15 +30,20 @@ fn silent(mut w: app.walk.Walk, where_: str, mut tapped: u64) -> Vec<str> {
         w.scene.input_with(mut w.s, .Up { x: r.x + r.w / 2.0, y: r.y + std.num.min(r.h / 2.0, 20.0) }, app.draw, app.walk.on)
         w.draw()
         tapped += 1
+        names.insert(name.split(" / ")[0].clone())
         if w.scene.slab.shown.ime_cursor.active == 0 { bad.push("$where_: $name") }
     }
     bad
 }
 
+/// The fields that had a caret and no keyboard on an iPhone, by name: these are among those that are tapped.
+const HAD_NONE: [str; 7] = ["Notes", "Kind", "Name", "Number", "Issuer or country", "Public key or address", "Public key"]
+
 /// What is wrong on `os`, and how many fields were tapped.
 fn looked(os: app.os.Os) -> (str, u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
     let bad: Vec<str> = []
     let tapped = 0u64
+    let names: std.Set<str> = std.Set.new()
     let b = app.items_tests.bench()?
     defer b.end()
     provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Phone A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
@@ -51,7 +56,7 @@ fn looked(os: app.os.Os) -> (str, u64) needs { key_shares.Vc, std.sys.Random, st
             for t in types {
                 w.send(.AddItem { kind: k.kind.clone() })
                 if !t.is_empty() { w.s.items.kind_type = t.clone() }
-                for x in silent(mut w, "$os ${k.kind} $t", mut tapped) { bad.push(x.clone()) }
+                for x in silent(mut w, "$os ${k.kind} $t", mut tapped, mut names) { bad.push(x.clone()) }
                 w.send(.Cancel)
             }
         }
@@ -68,10 +73,11 @@ fn looked(os: app.os.Os) -> (str, u64) needs { key_shares.Vc, std.sys.Random, st
             w.resize(390.0, 844.0)
             w.settle()
             // What a phone has no way to is none of its screens.
-            if app.a11y_tests.bring(mut w, name).is_empty() { for x in silent(mut w, "$os $name", mut tapped) { bad.push(x.clone()) } }
+            if app.a11y_tests.bring(mut w, name).is_empty() { for x in silent(mut w, "$os $name", mut tapped, mut names) { bad.push(x.clone()) } }
             w.s.end_app()
         }
     }
+    for x in HAD_NONE { if !names.contains(x) { bad.push("not tapped: $x") } }
     (std.text.join(bad, "; "), tapped)
 }
 
@@ -82,4 +88,29 @@ test "on an iPhone every field of every form and of every screen asks for the ke
 @timeout(ms: 240000)
 test "on Android every field of every form and of every screen asks for the keyboard when it is tapped, one of several lines too" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { let (bad, tapped) = looked(.Android)?; assert bad == ""; assert tapped > 75 }
+}
+
+test "on a phone a screen reader is told what is in a plain field of a form, and of a secret one its name alone" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        for os in [app.os.Os.Ios, .Android] {
+            let b = app.items_tests.bench()?
+            defer b.end()
+            provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Phone A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+                let w = app.walk.Walk.new(phone(app.a11y_tests.full(0)?, os), "")
+                w.resize(390.0, 844.0)
+                w.settle()
+                for (kind, names, secret) in [("identity", "Kind/Name/Number/Notes", ""), ("card", "Cardholder/Notes", "CVV"), ("secret", "Public key or address/Notes", "Passphrase")] {
+                    let plain = names.split("/")
+                    w.send(.AddItem { kind: kind.clone() })
+                    for name in plain { assert w.type_into(name, "made up é 1") == "" }
+                    if !secret.is_empty() { assert w.type_into(secret, "never said 2") == "" }
+                    let t = app.items_tests.seen(mut w)
+                    for name in plain { assert t.contains("$name, made up é 1") }
+                    assert !t.contains("never said") && (secret.is_empty() || !t.contains("$secret, "))
+                    w.send(.Cancel)
+                }
+                w.s.end_app()
+            }
+        }
+    }
 }
