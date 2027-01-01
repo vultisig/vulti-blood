@@ -236,7 +236,9 @@ fn answered(panel: std.sync.Shared<std.sync.Mutex<Panel>>, move job: ui_shell.jo
             let b = move bytes
             std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.hand(name, b, SAVED))
             b.zeroize()
-            .Saved { path: name.clone() }
+            // A browser says nothing of what becomes of a download, and nothing was read back: a key counts as saved as it does on Linux and Windows. After
+            // two copies the app has the person open one of them, and reads that.
+            if ui_shell.jobs.recovery_file(name) { .CheckedSave { path: name.clone(), picture: name == "Picture.png" } } else { .Saved { path: name.clone() } }
         }
         .ToPhotos { name: _, bytes } => { let b = move bytes; b.zeroize(); .Failed }
         // The folder of automatic backup is the page's shelf.
