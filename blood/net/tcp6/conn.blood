@@ -21,6 +21,9 @@ priv const MOST_AT_ONCE: u64 = 16
 priv const RELAY: u64 = 32
 priv const RELAY_EACH: u64 = 1
 priv const RELAY_MOST: u64 = 12
+/// The widest window by a relay, in segments, for each 100 ms there and back, and the least of these: 10 MB a second. A file needs no more there, and a faster one ends each
+/// time in a loss, behind which all that comes later waits: a code that somebody waits for too.
+priv const RELAY_WIDEST: u64 = 870
 /// The least MSS believed of a peer, so that it cannot ask for a header a byte. gVisor's `TCPMinimumMSS`.
 priv const LEAST_MSS: u64 = 88
 /// What an MSS option that is not there means for IPv6 (RFC 9293 section 3.7.1).
@@ -365,6 +368,7 @@ priv fn send_syn(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
 
 // ---- time
 
+priv fn relay_widest(c: Conn) -> u64 { std.num.max(RELAY_WIDEST, RELAY_WIDEST * std.num.min(c.srtt, c.quick) / 100_000) * c.mss }
 priv fn relayed(c: Conn) -> bool { c.begins > 0 && c.begins < RELAY && c.srtt > FAR }
 
 /// Whether one segment more may go in this ms; if not, `more_at` is when.
@@ -373,7 +377,10 @@ priv fn spread(mut c: Conn, now: u64) -> bool {
     // To a near one what was lost is there again in no time.
     if c.srtt <= FAR { return true }
     // Twice what the window is for each ms of a round trip: with a large one a fixed number would be what holds it back.
-    let rate = std.num.max(if relayed { RELAY_EACH } else { MOST_AT_ONCE }, 2 * c.cwnd * 1000 / (c.mss * c.srtt))
+    let whole = c.cwnd * 1000 / (c.mss * c.srtt)
+    // A window that grows no more goes evenly.
+    let even = relayed && (c.cwnd >= c.ssthresh || c.cwnd >= relay_widest(c))
+    let rate = std.num.max(if relayed { RELAY_EACH } else { MOST_AT_ONCE }, if even { whole + whole / 4 + 1 } else { 2 * whole })
     c.burst = c.burst.saturating_sub(now.saturating_sub(c.burst_at) * rate)
     c.burst_at = now
     // After a rest its places are free. On the way they may not be, and it may stand still for some ms itself.
