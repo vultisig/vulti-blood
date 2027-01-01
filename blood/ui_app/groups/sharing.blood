@@ -297,7 +297,7 @@ pub fn saved(mut s: app.App, then: After, good: bool) needs { app.device.Disk, k
             if move std.mem.replace(mut s.sharing.plan, .None) is .Some(p) { let x = move p; x.end(); s.sharing.plan = .Some(move x); s.sharing.imported = .Some(n) }
         }
         // What did not join stays where it was, for the next unlock.
-        .Taken { taken } => { if good { taken.gone(); if taken.more { s.todo.push(.Sharing { work: .Take }) } }; s.todo.push(.Sharing { work: .Unsynced }) }
+        .Taken { taken } => { if good { taken.gone(); if taken.more { s.todo.push(.Sharing { work: .Take }) } } else { s.sharing.auto.later_on = false }; s.todo.push(.Sharing { work: .Unsynced }) }
         .Shared { n } => app.share.saved(mut s, n, good)
         .Auto { n } => app.auto.saved(mut s, n, good)
         .Restored => app.restored_in(mut s, good)
@@ -579,12 +579,26 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
             // Those of members, which another device carried here, by the checks of who may.
             let theirs = app.share.Taking {}
             defer theirs.end()
-            app.inbox.of_members(s.open, mut t, mut theirs.saves)?
+            let own = t.names.len()
+            // A new pass looks at all of them; its later parts go past those that wait.
+            if !s.sharing.auto.later_on { s.sharing.auto.later = []; s.sharing.auto.later_at = s.open.version }
+            s.sharing.auto.later_on = false
+            app.inbox.of_members(s.open, mut t, mut theirs.saves, mut theirs.came, s.sharing.auto.later)?
             if t.names.is_empty() { return }
             // The vault's own are read first. Nothing of these is kept or gone yet: all of it once more then.
             if !theirs.saves.is_empty() && !app.share.ready(mut s)? { if s.saving() { s.todo.push(.Sharing { work: .Take }) }; return }
             let record: Option<vault.entry.Entry> = .None
-            if !theirs.saves.is_empty() { while !theirs.step(s)? { }; record = theirs.finish(mut s)? }
+            if !theirs.saves.is_empty() { while !theirs.step(s)? { } }
+            // Those that wait for the login they are of stay where they are.
+            for k in 0..theirs.later.len() {
+                let i = theirs.later[theirs.later.len() - 1 - k]
+                theirs.wait(mut s, i)
+                let _ = try t.names.remove(own + i)
+                let _ = try t.hashes.remove(own + i)
+            }
+            if t.more { s.sharing.auto.later_on = true }
+            if t.names.is_empty() { if t.more { s.todo.push(.Sharing { work: .Take }) }; return }
+            if !theirs.saves.is_empty() { record = theirs.finish(mut s)? }
             app.share.keep(mut s, record, .Sharing { then: .Taken { taken: t } })
             return
         }

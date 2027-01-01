@@ -6,11 +6,11 @@ namespace app.aside
 /// A part that comes over the wire has some 200. Of more, which only a locked device can have gathered, none is looked at: each takes 0.4 ms to open, though the reading that
 /// follows need not do it again.
 const MOST: u64 = 4096
-/// So many are looked at while a vault is open; the file has them all.
+/// So many are looked at at once; the file has them all, and is read again when those are gone.
 const KEPT: u64 = 512
 
-/// `of`: the vault that is open. `tried`: its version as they were last looked at. `file`: what came while it was locked, as it lies there, if some of it is among them; `looked`: whether that was seen.
-pub struct Aside { of: u64 = 0, records: Vec<Vec<u8>> = [], tried: u64 = 0, file: Option<Vec<u8>> = .None, looked: bool = false }
+/// `of`: the vault that is open. `tried`: its version as they were last looked at. `file`: what came while it was locked, as it lies there, if some of it is among them; `looked`: whether that was seen; `more`: it has more than are here.
+pub struct Aside { of: u64 = 0, records: Vec<Vec<u8>> = [], tried: u64 = 0, file: Option<Vec<u8>> = .None, looked: bool = false, more: bool = false }
 
 /// The delta without those, and they.
 pub fn parted(unlocked: u64, delta: [u8]) -> (Vec<u8>, Vec<Vec<u8>>) fails { app.call.Fault } {
@@ -57,7 +57,12 @@ fn lay(apart: [Vec<u8>]) -> Option<Vec<u8>> needs { app.device.Disk } {
 }
 fn hold(mut s: app.App, apart: [Vec<u8>]) {
     mine(mut s)
-    for b in apart { if s.sharing.aside.records.len() < KEPT && !s.sharing.aside.records.any({ x => std.bytes.eq(x, b) }) { s.sharing.aside.records.push(b.clone()); s.sharing.aside.tried = 0 } }
+    for b in apart {
+        if s.sharing.aside.records.any({ x => std.bytes.eq(x, b) }) { continue }
+        if s.sharing.aside.records.len() == KEPT { s.sharing.aside.more = true; break }
+        s.sharing.aside.records.push(b.clone())
+        s.sharing.aside.tried = 0
+    }
 }
 fn mine(mut s: app.App) { if s.sharing.aside.of != s.open.unlocked { s.sharing.aside = Aside { of: s.open.unlocked } } }
 
@@ -83,6 +88,7 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, key_shares
         if !s.open.shows_all()? { return }
         if !std.mem.replace(mut s.sharing.aside.looked, true) { if app.beside.left_apart(s.open)? is .Some(x) { s.sharing.aside.file = .Some(x.0.clone()); hold(mut s, x.1) } }
         if s.sharing.aside.records.is_empty() {
+            if std.mem.replace(mut s.sharing.aside.more, false) { s.sharing.aside.looked = false; return }
             // The vault has them on the disk.
             if !s.refused && !s.open.behind { if std.mem.replace(mut s.sharing.aside.file, .None) is .Some(b) { app.beside.drop_inbox_log(b); app.places.even() } }
             return

@@ -251,6 +251,16 @@ pub fn held() -> Option<Held> needs { app.device.Disk } {
     .Some(move h)
 }
 
+/// Every record of that copy, those that are over too.
+pub fn records() -> std.Set<str> needs { app.device.Disk } {
+    let out: std.Set<str> = std.Set.new()
+    let .Some(h) = held() else { return out }
+    defer h.end()
+    let m = try { app.link.read(summary_of(h.log)?)? } catch { app.call.Fault { .. } => return out }
+    for k in ["records", "retired"] { for t in m.texts(k) { let _ = out.insert(t.clone()) } }
+    out
+}
+
 /// A part of the vault's log from another device, while this one is locked (`takeRecords`): what is new here is kept for
 /// the next unlock. How many records were new.
 pub fn take_records(delta: [u8]) -> u64 needs { app.device.Disk } {

@@ -1349,6 +1349,30 @@ fn is_save_(h: u64, sealed: [u8]) -> i32 {
     }
 }
 
+/// Of the save in `sealed`: when it was made, by the clock of the device that made it, 8 bytes, and 1 where it is a change of a login, else 0; nothing if it does not
+/// open. For the app in Blood alone: no C name.
+pub fn save_says(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    save_says_(h, sealed, mut out)
+}
+
+@inline(never)
+fn save_says_(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
+    if out.len() < 9 { return TOO_SMALL }
+    match move opened_save(h, sealed) {
+        .None => mac.held.CLOSED,
+        .Some(.Err(_)) => 0,
+        .Some(.Ok(x)) => {
+            let e = move x
+            defer mac.wire.wipe(mut e)
+            let n = e.updated_at
+            for i in 0..8 { out[i] = ((n >> (8 * i)) & 255).to_u8() }
+            out[8] = if e.edit_of.is_some() && e.item.is_none() { 1 } else { 0 }
+            9
+        },
+    }
+}
+
 /// `UnlockedVault.member_save_allowed`.
 @export("vb_mac_unlocked_vault_member_save_allowed")
 pub fn vb_mac_unlocked_vault_member_save_allowed(h: u64, sealed: [u8], entries: [u8], shared: [u8], mut out: [u8]) -> i32 {
