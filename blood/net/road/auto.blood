@@ -22,6 +22,9 @@ const REDIAL: [u64; 2] = [2000, 3000]
 /// Two that are opened at once miss one another: each ends what the other began with it a moment before, or is not there yet. So a device whose first dial of a round came
 /// to nothing is dialled again so long after each end, in the first minute; then every minute, as ever: one that is off costs these and no more.
 const START: [u64; 4] = [1000, 2000, 4000, 8000]
+/// For so long after a session was lost, or the network was back, no device is left undialled for more than two seconds.
+const LOST: u64 = 120_000
+const AGAIN_SOON: u64 = 2000
 /// Sessions of this kind at once, and how long one waits for `met`.
 const MOST_SYNC: u64 = 32
 const UNMET: u64 = 10_000
@@ -56,6 +59,12 @@ struct Auto {
     /// When the round's first dial was due: the local network goes before it.
     opens: u64 = 0,
     early: u64 = 0,
+    /// Until then the network is just back: a session that ends for the first time was dead before, so its device is dialled at once and not after a second. After `lag`,
+    /// which is another number for each device, for the other may do the same.
+    back: u64 = 0,
+    lag: u64 = 0,
+    /// Until then a session was lost or the network came back a short while ago: no more than `AGAIN_SOON` between two dials.
+    quick: u64 = 0,
     /// `auto` said something else than before.
     changed: bool = false,
     /// This device's names, the one in use last: it does not connect to itself.
@@ -197,6 +206,7 @@ fn sync(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
         s.auto.opens = s.auto.next_round
         s.auto.starts = []
         s.auto.early = now + ROUND
+        s.auto.quick = 0
     }
     let shows = false
     for x in s.sessions { if x.waits { shows = true } }
@@ -326,7 +336,11 @@ fn Auto.soon(a: Auto, id: u8, now: u64) -> bool {
 
 /// A dial of this device failed, or its session ended.
 fn Auto.failed(mut a: Auto, id: u8, now: u64) {
-    if now < a.early {
+    if now < a.quick {
+        let had = a.starts.any({ r => r.id == id && r.ends > 0 })
+        a.starts.retain { r => r.id != id }
+        a.starts.push(Rest { id, ends: 1, until: now + if had { AGAIN_SOON } else if now < a.back { a.lag } else { START[0] } })
+    } else if now < a.early {
         let known = false
         for r in mut a.starts { if r.id == id { known = true; r.ends = r.ends + 1; r.until = now + START[std.num.min(r.ends, START.len()) - 1] } }
         if !known { a.starts.push(Rest { id, ends: 1, until: now + START[0] }) }
@@ -548,11 +562,17 @@ fn parted(mut s: State, i: u64, now: u64) {
     // While that one said nothing it may be that the device was dialled anew: then that goes on.
     if x.device == 0 { return }
     for k in s.knocks { if k.instance.len() == 0 && k.id == x.device && !k.more { return } }
-    // It stood and broke, and nobody said goodbye: a network went, and comes back. The device is looked for as at a beginning, not once and then each minute. (A cut of 30 s
-    // was over 92 s after the network was there again.)
-    if x.said == 0 && x.taken > 0 && now >= s.auto.early && now >= x.began + STOOD { s.auto.starts.retain { r => r.id != x.device }; s.auto.early = now + ROUND }
-    // One of the round before ends because this device was locked or opened, and held its device's place meanwhile (`stop_auto`): that is no try that failed.
-    if now < s.auto.early && x.began + ROUND < s.auto.early { s.auto.at_once(x.device, std.num.max(now, s.auto.opens)) } else { s.auto.failed(x.device, now) }
+    // Nobody said goodbye: the way is gone, and the device most likely not.
+    if x.said == 0 && x.taken > 0 && now >= x.began + STOOD && now >= s.auto.quick {
+        s.auto.starts.retain { r => r.id != x.device }
+        s.auto.quick = now + LOST
+        s.auto.early = std.num.max(s.auto.early, now + LOST)
+        s.auto.at_once(x.device, now)
+        // One of the round before ends because this device was locked or opened, and held its device's place meanwhile (`stop_auto`): that is no try that failed.
+        // (Not while the two minutes after a loss last: `early` is no round's then.)
+    } else if now >= s.auto.quick && now < s.auto.early && x.began + ROUND < s.auto.early {
+        s.auto.at_once(x.device, std.num.max(now, s.auto.opens))
+    } else { s.auto.failed(x.device, now) }
     // The caller looks whether it is dialled again soon.
     s.news = true
     for d in mut s.auto.dials { if d.id == x.device { d.busy = false } }

@@ -22,7 +22,7 @@ pub const PATHS: u32 = 7
 /// `known`: the keys of the vault's own devices, and `also`: more relays to be reached at, which the calls tell it.
 ///
 /// `states`: of the node's connections, once somebody has asked for one.
-struct Told { address: str = "", known: Vec<[u8; 32]> = [], also: Vec<str> = [], times: Vec<RelayTime> = [], asked: bool = false, states: Vec<Seen> = [], waited: Vec<[u8; 32]> = [], own: Vec<[u8; 32]> = [] }
+struct Told { address: str = "", known: Vec<[u8; 32]> = [], also: Vec<str> = [], times: Vec<RelayTime> = [], asked: bool = false, states: Vec<Seen> = [], waited: Vec<[u8; 32]> = [], own: Vec<[u8; 32]> = [], back: u64 = 0 }
 
 /// `heard`: when, of which `heard_ms` says how long ago.
 struct Seen { id: iroh_node.Ticket, state: road.second.Way, heard: u64 }
@@ -31,6 +31,7 @@ struct Seen { id: iroh_node.Ticket, state: road.second.Way, heard: u64 }
 linear struct Bells { all: Vec<std.sys.Waker> }
 
 fn hush(move bells: std.sync.Shared<std.sync.Mutex<Bells>>) { bells.release_mutex_with({ move x => let Bells { all } = move x; all.drain_with { move w => w.release() } }) }
+fn ring(bells: std.sync.Shared<std.sync.Mutex<Bells>>) { bells.with_mutex({ mut b => for w in b.all { w.wake() } }) }
 
 /// One question to a relay and its answer, and when that was (`std.sys.Clock.now`).
 pub struct RelayTime { pub relay: str, pub took_ns: u64, pub at: u64 }
@@ -263,7 +264,17 @@ pub fn state(b: u64, conn: u64) -> Option<road.second.Way> needs { std.sys.Clock
     found
 }
 
-/// Rings when the way of a connection changes, when one ends, and while bytes are acknowledged, at most every 20 ms. For all nodes of `b`, those too that begin later.
+/// How often the network came back: the node's own relay was away for some seconds and is there again. Whoever could not be reached is worth a dial then.
+pub fn back(b: u64, h: u64) -> u64 needs { std.sys.Clock } {
+    let .Some(got) = claim(b) else { return 0 }
+    let (lease, a) = move got
+    let n: u64 = 0
+    for k in a.nodes { if k.h == h { n = k.told.with_mutex({ mut t => t.back }) } }
+    std.hot.box_restore(move lease, move a)
+    n
+}
+
+/// Rings when the way of a connection changes, when one ends, while bytes are acknowledged, at most every 20 ms, and when `back` rises. For all nodes of `b`, those too that begin later.
 pub fn watch(b: u64, move w: std.sys.Waker) needs { std.sys.Clock } {
     let .Some(got) = claim(b) else { w.release(); return }
     let (lease, a) = move got

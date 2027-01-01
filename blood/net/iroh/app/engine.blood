@@ -37,6 +37,13 @@ const SEEK_NS: u64 = 700_000_000
 /// A relay that is away for so long, though something hangs on it, has the others asked whether they are there, and again after the second.
 const AWAY_NS: u64 = 3_000_000_000
 const AWAY_AGAIN_NS: u64 = 10_000_000_000
+const SHORT_NS: u64 = 600_000_000_000
+/// So long after the network is back a dial says its first word again after 0.3 and 0.6 s and not after QUIC's second: the other side comes back in this moment too.
+const JUST_BACK_NS: u64 = 10_000_000_000
+const SAY_AGAIN_NS: u64 = 300_000_000
+/// How often this machine's own addresses are looked at: while there is a connection, and else.
+const LOOK_AT_OWN_NS: u64 = 1_000_000_000
+const LOOK_SELDOM_NS: u64 = 5_000_000_000
 /// How many packets go in one message to the relay. Some 23 KB, of 64 that it takes.
 const MOST_AT_ONCE: u64 = 16
 
@@ -90,6 +97,8 @@ linear struct Dial {
     begun: u64
     asks: bool
     sought: bool = false
+    /// How often its first word was said again.
+    again: u64 = 0
     /// A person waits for this device.
     waits: bool = false
     peer: u64
@@ -119,6 +128,10 @@ linear struct Guest {
 
 linear struct Engine {
     seeker: Seeker = Seeker {}
+    own: Vec<std.sys.Ipv4Addr> = []
+    own_at: u64 = 0
+    back_at: u64 = 0
+    bells: std.sync.Shared<std.sync.Mutex<Bells>>
     ends: Ends = Ends {}
     node: iroh_node.Node
     pump: iroh_node.Pump
@@ -129,7 +142,6 @@ linear struct Engine {
     poller: std.sys.Poller
     desk: Desk
     serial: u64 = 0
-    bells: std.sync.Shared<std.sync.Mutex<Bells>>
     /// When the connections' states were last told, and whether there is something new to tell.
     told_at: u64 = 0
     untold: bool = false
@@ -256,6 +268,7 @@ fn Engine.turn(mut e: Engine, owner: iroh_stream.EndpointOwner) -> bool needs { 
     e.take_answers()
     e.read_relays()
     e.hear_air()
+    e.look_at_own()
     e.choose()
     e.tend()
     if !e.heard.items.is_empty() { e.hear() }
@@ -353,7 +366,9 @@ fn Engine.tend(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, 
             continue
         }
         let (all, gone) = (e.relays[i].gone + e.relays[i].wire.len(), e.relays[i].gone)
-        e.relays[i].stay.wanted = e.is_wanted(i)
+        // While the home is away nobody can reach us; after some minutes it is no short trouble any more.
+        e.relays[i].stay.wanted = e.is_wanted(i) || (e.relays[i].home && (e.relays[i].away == 0 || t.ns < e.relays[i].away + SHORT_NS))
+        e.relays[i].stay.soon = e.relays[i].away == 0 || t.ns < e.relays[i].away + MINUTE_NS
         if e.relays[i].stay.is_up() { e.relays[i].away = 0; e.relays[i].asked_others = 0 } else if e.relays[i].away == 0 { e.relays[i].away = t.ns }
         else if e.is_away(i, t.ns) && t.ns >= e.relays[i].asked_others + AWAY_AGAIN_NS && !e.choosing {
             e.relays[i].asked_others = t.ns
@@ -394,6 +409,21 @@ fn Engine.tend(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, 
     }
 }
 
+/// Another network, though nobody said so: an address that is gone takes its connections with it without a word, and only the next ping, up to 15 seconds later,
+/// would find out.
+fn Engine.look_at_own(mut e: Engine) needs { std.sys.Net, std.sys.Clock } {
+    let t = now().ns
+    if t < e.own_at + e.own_every() { return }
+    e.own_at = t
+    let all = std.sys.Net.local_addrs() catch { _ => return }
+    let was = e.own.clone()
+    if all.len() == was.len() && !all.any({ a => !was.contains(a) }) { return }
+    let was_empty = was.is_empty()
+    e.own = all.clone()
+    if !was_empty { e.look_again() }
+}
+fn Engine.own_every(e: Engine) -> u64 { if e.dials.is_empty_linear() && e.guests.is_empty_linear() { LOOK_SELDOM_NS } else { LOOK_AT_OWN_NS } }
+
 /// Whether something waits for this relay, and it is away for too long.
 fn Engine.is_away(e: Engine, i: u64, t: u64) -> bool { e.relays[i].away != 0 && t >= e.relays[i].away + AWAY_NS && (e.relays[i].home || e.is_wanted(i)) }
 
@@ -411,9 +441,9 @@ fn Engine.end_stranded(mut e: Engine) needs { std.sys.Clock } {
     for i in 0..e.relays.len_linear() {
         if !e.is_away(i, t.ns) || there.contains(e.relays[i].url.text()) { continue }
         let serial = e.relays[i].serial
-        for k in 0..e.dials.len_linear() { if e.dials[k].up && !e.dials[k].over && e.peers[e.dials[k].peer].relay == serial && e.ends.may(e.peers[e.dials[k].peer].id, t.ns) { e.dials[k].conn.disconnect(0, "", t) } }
+        for k in 0..e.dials.len_linear() { if e.dials[k].up && !e.dials[k].over && e.peers[e.dials[k].peer].relay == serial && !e.dials[k].direct && e.ends.may(e.peers[e.dials[k].peer].id, t.ns) { e.dials[k].conn.disconnect(0, "", t) } }
         for k in 0..e.guests.len_linear() {
-            if e.guests[k].open && !e.guests[k].over && e.peers[e.guests[k].peer].relay == serial && e.ends.may(e.peers[e.guests[k].peer].id, t.ns) { let _ = e.endpoint.with(e.guests[k].id) { mut c => c.disconnect(0, "", t) } }
+            if e.guests[k].open && !e.guests[k].over && e.peers[e.guests[k].peer].relay == serial && !e.guests[k].direct && e.ends.may(e.peers[e.guests[k].peer].id, t.ns) { let _ = e.endpoint.with(e.guests[k].id) { mut c => c.disconnect(0, "", t) } }
         }
     }
 }
@@ -578,6 +608,11 @@ fn Engine.take_events(mut e: Engine, i: u64, events: Vec<iroh_relay.Event>) need
     for x in events {
         match x {
             .Up { .. } => {
+                if e.relays[i].home && e.relays[i].away != 0 && now().ns >= e.relays[i].away + AWAY_NS {
+                    e.told.with_mutex({ mut t => t.back += 1 })
+                    e.back_at = now().ns
+                    ring(e.bells)
+                }
                 e.relays[i].stay.up(now())
                 e.way_is_back(.Some(e.relays[i].serial))
                 for p in e.relays[i].held.take() { let _ = e.relays[i].link[0].send(p.to, p.bytes.view_of(), p.ecn) }
@@ -805,6 +840,13 @@ fn Engine.dial(mut e: Engine, ticket: iroh_node.Ticket, address: str) needs { st
 /// at once, and so there is always one of the two that looks when both are there.
 fn Engine.seek(mut e: Engine) needs { std.sys.Clock, std.sys.Random } {
     let t = now().ns
+    if e.back_at != 0 && t < e.back_at + JUST_BACK_NS {
+        for i in 0..e.dials.len_linear() {
+            if e.dials[i].up || e.dials[i].over || e.dials[i].again >= 2 || t < e.dials[i].begun + (e.dials[i].again + 1) * SAY_AGAIN_NS { continue }
+            e.dials[i].again += 1
+            e.dials[i].conn.way_changed(now())
+        }
+    }
     for i in 0..e.dials.len_linear() {
         if e.dials[i].up || e.dials[i].over || e.dials[i].asks || e.dials[i].sought || t < e.dials[i].begun + SEEK_NS { continue }
         e.dials[i].sought = true
@@ -1170,7 +1212,7 @@ fn Engine.flush(mut e: Engine, i: u64) needs { std.sys.Net, std.sys.Poll, std.sy
 fn Engine.wait(mut e: Engine, busy: bool) needs { std.sys.Poll, std.sys.Clock } {
     let t = now().ns
     let at_once = busy
-    let until = std.num.min<u64>(e.choose_at, t + 60_000_000_000)
+    let until = std.num.min<u64>(std.num.min<u64>(e.choose_at, t + 60_000_000_000), e.own_at + e.own_every())
     if e.choosing { if e.home.wake() is .Some(at) { until = std.num.min<u64>(until, at.ns) } }
     for i in 0..e.relays.len_linear() {
         until = std.num.min<u64>(until, e.relays[i].stay.next().ns)
@@ -1190,6 +1232,7 @@ fn Engine.wait(mut e: Engine, busy: bool) needs { std.sys.Poll, std.sys.Clock } 
     for i in 0..e.asks.len_linear() { if e.asks[i].conn.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) } }
     for i in 0..e.guests.len_linear() { if !e.guests[i].open && !e.guests[i].over { until = std.num.min<u64>(until, e.guests[i].since + SILENT_NS + 1) } }
     if e.untold { until = std.num.min<u64>(until, e.told_at + TELL_NS) }
+    if e.back_at != 0 && t < e.back_at + JUST_BACK_NS { for d in e.dials { if !d.up && !d.over && d.again < 2 { until = std.num.min<u64>(until, d.begun + (d.again + 1) * SAY_AGAIN_NS) } } }
     for d in e.dials { if !d.up && !d.over && !d.asks && !d.sought { until = std.num.min<u64>(until, d.begun + SEEK_NS) } }
     let ready: Vec<std.sys.PollEvent> = []
     let _ = try std.sys.Poll.wait(mut e.poller, mut ready, .Some(if at_once { 0 } else { until.saturating_sub(t) }))
@@ -1230,8 +1273,8 @@ fn Engine.dismantle(move e: Engine) needs { std.sys.Clock, std.sys.Net, std.sys.
     key.wipe()
     told.with_mutex({ mut t => t.address = ""; t.states = [] })
     ring(bells)
-    hush(move bells)
     told.release_mutex()
+    hush(move bells)
     desk.close()
     std.sys.Poll.close(mut poller) ?? ()
 }
