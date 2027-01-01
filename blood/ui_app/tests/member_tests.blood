@@ -182,6 +182,37 @@ test "a member at a locked device: its saves are carried, marked as its own, and
     } catch { e => why(e) } }
 }
 
+test "a locked device says to a member where the vault's devices are, as an open one does; to nobody else, and not before the member has said who it is" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.adding_tests.lock(mut t.b, t.wire)
+        assert join(mut t.a, e, false)
+        t.pass(2)
+        let mine = mark(t.a)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        provide { app.device.Memory(t.b.f) } { app.beside.change() { mut m => m.set("tcs", std.bytes.of_str("{\"1\":\"tcMadeUp\"}")); m.set("tcs_at", std.bytes.of_str("{\"1\":$T0}")); true } }
+        assert come(mut t, mut e, "Phone B", "a1a1", mine)
+        // The session is open, and it has not said yet which member it is.
+        assert e.next(t.wire).t() == ""
+        assert e.send(app.share_host_tests.hello("Eve's phone", e.public, "a1a1", mine, "", 0, []), t.wire)
+        t.pass(2)
+        let m = e.next(t.wire)
+        assert m.t() == "share_held" && app.addresses.read(m).of(1) == .Some("tcMadeUp") && (std.text.from_utf8_slice(m.raw("tcs_at") ?? []) ?? "") == "{\"1\":$T0}"
+        // With another key: nothing but that there is nothing.
+        let other: Vec<u8> = e.public.clone()
+        other[64] ^= 1
+        assert come(mut t, mut e, "Phone B", "a1a1", mine) && e.send(app.share_host_tests.hello("Eve's phone", other, "a1a1", mine, "", 0, []), t.wire)
+        t.pass(2)
+        let n = e.next(t.wire)
+        assert n.t() == "sync_none" && !n.has("tcs") && !n.has("tc")
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "a member with another key is told it is none; a bot's ask reaches the person, and its session's end takes it back" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let k = app.core_tests.soft_of(9)?

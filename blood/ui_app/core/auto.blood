@@ -1142,6 +1142,9 @@ fn member_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.D
         app.member_codes_hello(mut s, way, id, if from.is_empty() { "a member" } else { from }, m)
         let asks = s.items.asks.held_by(way)
         if asks.is_empty() { app.shut_member_codes(mut s, way) } else { h.raw("asks", app.link.texts_json(asks)) }
+        // Where this device is, and the others, as it lies beside the vault: one that meets locked devices alone would never hear that one has moved ("A member, while locked",
+        // Any network). It has proved by now that it is that member.
+        app.addresses.say(s, mut h, 0)
         let went: Result<(), app.call.Fault> = try r.ch.send(move h)
         if asks.is_empty() { went?; over(mut r); return }
         r.codes = way
