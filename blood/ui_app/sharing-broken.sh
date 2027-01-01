@@ -193,7 +193,7 @@ member: at an unlock its saves wait on~app/groups/sharing.blood~s/^            a
 member: a save counts from when it was taken in~app/core/share.blood~s/t.ids.push((id, says.at))/t.ids.push((id, s.now))/~an owner ends the share of a login that a member had saved
 member: a save's own clock is believed~app/core/shares.blood~s/at: if at > came { 0 } else { at }/at: at/~an owner ends the share of a login that a member had saved
 member: a save is marked over what the owner said~app/mac/sharing.blood~s/.Some(o) => m.at > o.at, .None => true }$/.Some(_) => true, .None => true }/~a member with a choice of its own
-member: its change of a login not here yet is a new login~app/core/share.blood~s/if says.edit \&\& !t.ids.any/if false \&\& !t.ids.any/~a member changes a login of its own that this device
+member: its change of a login not here yet is a new login~app/core/share.blood~s/^                if says.edit {$/                if false {/~a member changes a login of its own that this device
 member: what waits for its login is not kept~app/core/auto.blood~s/let kept = try { x.keep_later(.*$/let kept = true/~a member changes a login of its own that this device
 member: it is not tried again when the login comes~app/core/auto.blood~s/^        s.todo.push(.Sharing { work: .Take })$//~a member changes a login of its own that this device
 member: what waits goes when others call it settled~app/core/inbox.blood~s/ \&\& !c.waits { gone.push/ { gone.push/~a member changes a login of its own that this device

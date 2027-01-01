@@ -264,6 +264,8 @@ pub struct Taking {
     /// Changes of a login that this device has not heard of yet, by their places in `saves`: nobody could be asked about them here, and they would come in as new logins.
     /// They are not taken. Whoever took them in keeps them as carried (`keep_later`), till the login is here; then they ask as always.
     later: Vec<u64> = []
+    /// Those of which that is still to be found out, with their logins' ids and times: for all at once, since it reads the whole vault.
+    unsure: Vec<(u64, str, u64)> = []
     /// Saves of the vault's own devices came with them and are in the log already.
     logged: bool = false
     /// So many of them were looked at, by a reading of so many records.
@@ -315,10 +317,10 @@ pub fn Taking.step(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, k
     // Read again since: all of them once more, against what is there now.
     if t.read_of != s.open.contents.log_of {
         t.looked = 0
-        t.good = []; t.ids = []; t.asks = []; t.maybe = []; t.held = []; t.log = []; t.later = []
+        t.good = []; t.ids = []; t.asks = []; t.maybe = []; t.held = []; t.log = []; t.later = []; t.unsure = []
         t.read_of = s.open.contents.log_of
     }
-    if t.looked >= t.saves.len() { return t.tried(s)? }
+    if t.looked >= t.saves.len() { if t.unsure.is_empty() { return t.tried(s)? }; t.sure(s)?; return t.maybe.is_empty() }
     if t.entries_of != s.open.version { t.entries.zeroize(); t.entries = app.shares.entries_frame(s.open.contents.entries); t.entries_of = s.open.version }
     let save = t.saves[t.looked].clone()
     t.looked += 1
@@ -335,10 +337,9 @@ pub fn Taking.step(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, k
             for e in s.open.contents.entries { if e.id == id && !e.deleted { there = true } }
             if !there {
                 let says = app.shares.says(s.open, save, if t.looked <= t.came.len() { std.num.min(t.came[t.looked - 1], s.now) } else { s.now })?
-                // The login that it changes may be among those that came with it.
-                if says.edit && !t.ids.any({ x => x.0 == id }) && (s.sharing.auto.later.contains(app.beside.record_id(save)) || s.open.becomes_new(save, id, s.now)?) {
-                    t.later.push(t.looked - 1)
-                    return t.looked >= t.saves.len() && t.maybe.is_empty()
+                if says.edit {
+                    if s.sharing.auto.later.contains(app.beside.record_id(save)) { t.later.push(t.looked - 1) } else { t.unsure.push((t.looked - 1, id, says.at)) }
+                    return t.done()
                 }
                 t.ids.push((id, says.at))
             }
@@ -350,7 +351,24 @@ pub fn Taking.step(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, k
         let any = app.shares.state_frame(theirs)
         if t.maybe.len() < HELD_MOST && app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed(s.open.unlocked, save, t.entries, any, mut out))? == 1 { t.maybe.push(save) }
     }
-    t.looked >= t.saves.len() && t.maybe.is_empty()
+    t.done()
+}
+fn Taking.done(t: Taking) -> bool { t.looked >= t.saves.len() && t.maybe.is_empty() && t.unsure.is_empty() }
+
+/// Changes of logins that are not here. The login may have come with them, or have been deleted since: then they go in as ever. Those that the vault would make new logins of wait.
+fn Taking.sure(mut t: Taking, s: app.App) needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
+    let all = std.mem.replace(mut t.unsure, [])
+    let saves: Vec<Vec<u8>> = []
+    for x in all { if !t.ids.any({ y => y.0 == x.1 }) { saves.push(t.saves[x.0].clone()) } }
+    let new = if saves.is_empty() { [] } else { s.open.become_new(saves, s.now)? }
+    let with: Vec<(str, u64)> = []
+    for x in all {
+        if !t.ids.any({ y => y.0 == x.1 }) && new.contains(x.1) { t.later.push(x.0); continue }
+        with.push((x.1.clone(), x.2))
+        t.good.push(t.saves[x.0].clone())
+    }
+    for x in with { t.ids.push(x.clone()) }
+    t.later.sort()
 }
 
 /// The next of those that may have to wait, tried on a copy of the log: held only if that is all it would do. What the vault would take of it by itself,

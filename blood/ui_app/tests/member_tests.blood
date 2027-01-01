@@ -168,9 +168,9 @@ test "a member changes a login of its own that this device has not heard of: it 
         let mine = mark(t.a)
         // With a login that is new it goes as ever, and the two that come together are one new login.
         assert come(mut t, mut e, "Mac A", "a1a1", mine)
-        assert e.send(app.share_host_tests.hello("Eve's phone", e.public, "a1a1", mine, "", 0, [sealed_change(t.a, "late.example", T0 + 60), seal(t.a, "new.example", "eve"), seal(t.a, "both.example", "eve"), sealed_change(t.a, "both.example", T0 + 60)]), t.wire)
+        assert e.send(app.share_host_tests.hello("Eve's phone", e.public, "a1a1", mine, "", 0, [sealed_change(t.a, "late.example", T0 + 60), seal(t.a, "new.example", "eve"), seal(t.a, "both.example", "eve"), sealed_change(t.a, "both.example", T0 + 60), sealed_change(t.a, "first.example", T0 + 60), seal(t.a, "first.example", "eve")]), t.wire)
         t.pass(8)
-        assert app.auto_tests.there(t.a, "new.example") && password(t.a, "both.example") == "Test-2!changed by eve" && !app.auto_tests.there(t.a, "late.example")
+        assert app.auto_tests.there(t.a, "new.example") && password(t.a, "both.example") == "Test-2!changed by eve" && password(t.a, "first.example") == "Test-2!changed by eve" && !app.auto_tests.there(t.a, "late.example")
         assert app.auto_tests.waiting(t.a) == 1 && t.a.w.s.open.contents.pending.is_empty() && t.a.w.s.sharing.auto.later.len() == 1
         provide { app.device.Memory(t.a.f) } { assert app.inbox.carried()[0].member == "a1a1" }
         // It is not asked for again by every turn, and not at a change that does not bring the login.
