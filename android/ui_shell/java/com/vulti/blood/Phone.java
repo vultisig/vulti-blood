@@ -68,7 +68,7 @@ final class Phone {
     private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19, PHOTO_CAMERA = 20, SHUTTER = 21, GALLERY = 22, ALLOW = 23;
     // What an answer begins with. phone.blood: `answered`.
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13, BYTES = 10;
-    private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15;
+    private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15, CHECKED = 16;
     /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
     static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9, FIND = 10, COVERED = 11, NEWS = 12, LOCKED = 41;
 
@@ -628,6 +628,7 @@ final class Phone {
                 send(n, new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(kind == null ? "application/octet-stream" : kind).putExtra(Intent.EXTRA_TITLE, name), b, i -> {
                     if (i == null || i.getData() == null) return said(CANCELLED);
                     write(i.getData(), b);
+                    if (KEY_PICTURE.equals(name)) return keyKept(i.getData(), b);
                     return said(SAVED, called(i.getData()), new byte[0]);
                 });
                 break;
@@ -748,7 +749,7 @@ final class Phone {
                 synchronized (backups) { replace(Uri.parse(text(tree)), text(name), b); }
                 return said(YES);
             }
-            case GALLERY: gallery(text(a), b); return said(YES);
+            case GALLERY: { Uri u = gallery(text(a), b); return keyKept("/gallery", u, b); }
             case WHERE: return said(TEXT, folder(Uri.parse(text(b))), new byte[0]);
             case FETCH: { ByteBuffer r = read(a); long most = r.getLong(); byte[] accept = new byte[r.remaining()]; r.get(accept); return said(BYTES, "", web(text(b), most, true, accept.length == 0 ? null : new String[] {"Accept", text(accept)})); }
             case RANGE: return said(BYTES, "", web("https://api.pwnedpasswords.com/range/" + text(b), 1 << 20, false, "Add-Padding", "true", "User-Agent", "Vulti"));
@@ -1009,8 +1010,46 @@ final class Phone {
         try (OutputStream out = app.getContentResolver().openOutputStream(u, "wt")) { if (out == null) throw new IOException(); out.write(b); }
     }
 
+    /** The picture of an emergency key, by the name Blood gives it (`recovery_file`). */
+    private static final String KEY_PICTURE = "Picture.png";
+    /** Where its copies went in this run of the app, each by `known`. */
+    private static final java.util.LinkedHashMap<String, Uri> keys = new java.util.LinkedHashMap<>();
+
+    /** A copy of the key counts once it was read back from the address that the system gave and is this very picture, and the earlier ones are looked at again: two are two
+     * documents that are both there. What cannot be read back is said to be saved, and no more. */
+    private static byte[] keyKept(Uri u, byte[] b) { return keyKept(known(u), u, b); }
+    private static synchronized byte[] keyKept(String at, Uri u, byte[] b) {
+        if (!same(u, b)) return said(SAVED, called(u), new byte[0]);
+        StringBuilder gone = new StringBuilder();
+        for (var k = keys.entrySet().iterator(); k.hasNext(); ) {
+            var one = k.next();
+            if (one.getKey().equals(at) || same(one.getValue(), b)) continue;
+            gone.append(gone.length() == 0 ? "" : "\n").append(one.getKey());
+            k.remove();
+        }
+        keys.put(at, u);
+        return said(CHECKED, at, bytes(gone.toString()));
+    }
+
+    /** The document by its provider and that one's own name for it: the same one chosen twice may come with another address. */
+    private static String known(Uri u) {
+        String id;
+        try { id = DocumentsContract.getDocumentId(u); } catch (IllegalArgumentException e) { id = u.getPath(); }
+        return u.getAuthority() + "/" + id;
+    }
+
+    private static boolean same(Uri u, byte[] b) {
+        byte[] read = null;
+        try (InputStream in = app.getContentResolver().openInputStream(u)) {
+            if (in == null) return false;
+            read = whole(in, b.length + 1, System.nanoTime() + 20_000_000_000L);
+            return java.security.MessageDigest.isEqual(read, b);
+        } catch (IOException | RuntimeException e) { return false; }
+        finally { wipe(read); }
+    }
+
     /** Into the shared Pictures folder; no permission is needed for it from Android 10. Nothing stays of one that did not get there whole. */
-    private static void gallery(String name, byte[] b) throws IOException {
+    private static Uri gallery(String name, byte[] b) throws IOException {
         ContentResolver to = app.getContentResolver();
         ContentValues v = new ContentValues();
         v.put(MediaStore.Images.Media.DISPLAY_NAME, name);
@@ -1027,6 +1066,7 @@ final class Phone {
             whole = to.update(u, v, null, null) == 1;
         } finally { if (!whole) to.delete(u, null, null); }
         if (!whole) throw new IOException();
+        return u;
     }
 
     private static String called(Uri u) {

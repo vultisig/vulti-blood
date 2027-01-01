@@ -1188,12 +1188,13 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
         // No key and no picture of one stays in the app for it.
         .KeySaved => {
             s.picture_error = if a is .Failed { "Not saved" } else { "" }
-            if a is .CheckedSave { path, .. } { s.copy_saved(path) } else if a is .Saved { path } { s.copy_saved(path, false) }
+            if a is .CheckedSave { path, gone, .. } { s.copies_gone(gone); s.copy_saved(path) } else if a is .Saved { path } { s.copy_saved(path, false) }
             app.host.wipe(move a)
         }
         .KeyInPhotos => {
             // The gallery is one place, however often it is saved there.
-            if a is .Yes { s.copy_saved("/gallery"); if s.picture_error.is_empty() { s.picture_error = "Saved to your gallery" } }
+            if a is .CheckedSave { gone, .. } { s.copies_gone(gone) }
+            if a is .Yes || a is .CheckedSave { .. } { s.copy_saved("/gallery"); if s.picture_error.is_empty() { s.picture_error = "Saved to your gallery" } }
             else { s.picture_error = "Couldn't save to your gallery" }
             app.host.wipe(move a)
         }
