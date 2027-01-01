@@ -84,7 +84,8 @@ appex VultiAutoFill VultiAutoFill autofill AutoFill "Vulti checks it is you befo
 appex VultiShare VultiShare share Share "Vulti checks it is you before showing a login." com.apple.share-services \
     '<key>NSExtensionActivationRule</key><dict><key>NSExtensionActivationSupportsWebURLWithMaxCount</key><integer>1</integer></dict>' "" ""
 
-xcrun nm -m "$f/VultiFill" | grep 'OBJC_CLASS_\$_ASOneTimeCodeCredentialIdentity' | grep -q weak || die "iOS 17.4 could not start it: ASOneTimeCodeCredentialIdentity is not weak"
+# Looked up by its name while it runs, it is not linked at all; linked, it has to be weakly.
+if xcrun nm -m "$f/VultiFill" | grep 'OBJC_CLASS_\$_ASOneTimeCodeCredentialIdentity' | grep -qv weak; then die "iOS 17.4 could not start it: ASOneTimeCodeCredentialIdentity is not weak"; fi
 # What iOS does not have, or an extension may not ask.
 xcrun nm -u "$f/VultiFill" | grep -E '_(SecCode|SecStaticCode|SecRequirement|IOPM|IOService|proc_pid|NSApplication|NSWorkspace|UIApplicationMain)' && die "that is macOS's, or the app's"
 if grep -raqE "org\.vulti\.(app|mac|shared)|5BP27CHH4Y" "$out/PlugIns" "$out/Frameworks"; then die "a name of the released app is in it"; fi
