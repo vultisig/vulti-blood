@@ -7,7 +7,7 @@ namespace app
 
 /// What a person sees and does.
 /// `said`: a message came, and a round of work follows it. `sized`: the room is another.
-struct Front { s: App, feedback: bool = false, background: PhoneBackground = .Visible, said: bool = false, sized: bool = false, edge: ui.Insets = ui.Insets {}, w: f32 = 0.0, h: f32 = 0.0 }
+struct Front { s: App, feedback: bool = false, background: PhoneBackground = .Visible, touched: u64 = 0, said: bool = false, sized: bool = false, edge: ui.Insets = ui.Insets {}, w: f32 = 0.0, h: f32 = 0.0 }
 struct Phone { pinch: PinchStream = PinchStream {}, hold: RowHold = RowHold {}, press: Option<Press> = .None, label_clock: LabelClock = LabelClock {}, scan_clock: ScanClock = ScanClock {}, selection: Selection = Selection {}, display: DisplayLease = DisplayLease {}, front: Front, view: ui.ios.Surface<Msg>, kept: u64 }
 /// What the layers hold from one event to the next.
 struct Kept {
@@ -644,6 +644,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
     if ev.kind == END { d.selection.clear(); app.system.wrist_ends(mut d.front.s); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
     phone_motion(mut d.view.window, still)
     d.front.s.still = still
+    if phone_person(d.front.background, ev) { d.front.touched = ev.t_ns / 1000000 }
     if ev.kind == ui.ios.EV_EXTERNAL && ev.a == FIND_LIST {
         phone_find(mut d, text)
     } else if ev.kind == ui.ios.EV_EXTERNAL && (ev.a == PHOTO_LEFT || ev.a == PHOTO_RIGHT) {
@@ -688,7 +689,9 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
                 if d.front.s.screen == .Scanning && d.front.s.items.scans.waits.is_some() { d.front.s.rest() }
                 eye_of_scan(mut d.front.s)
                 app.auto.back(mut d.front.s)
-                if d.front.background.advance(d.front.s.in_flow(), true) { queue_lock(notices) }
+                if d.front.background.advance(d.front.s.in_flow(), true) { d.front.s.left_page(); queue_lock(notices) }
+                // Nothing of the app ran while iOS had it stopped. The next frame, the first that is seen, has the vault locked.
+                if d.front.s.check_away(away_ms(text)) { d.front.said = true }
             }
             DARK | LIGHT | TRANSPARENCY => {
                 if phone_theme(mut d.view, d.front.s.dark, ev.a) {
@@ -714,6 +717,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
         if bell is .Some(b) { if b.take_signal() { d.front.s.rang = true } }
         else if d.front.background == .Visible && d.front.s.has_main { d.front.s.rang = true }
         d.front.s.heed()
+        if d.front.background == .Visible && !d.front.s.locks_next() { d.front.s.check_idle((ev.t_ns / 1000000).saturating_sub(d.front.touched)) }
         if move d.selection.take() is .Some(b) { say_to(mut d, .Image { bytes: move b }); d.front.said = true }
         let visible = d.front.background == .Visible
         if !visible { d.front.s.system.browsers.settings_ask = 0 }
@@ -733,6 +737,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
         // A worker can finish the last flow with no subsequent background
         // notification. Use the normal lock and save path on this same turn.
         if d.front.background.advance(d.front.s.in_flow(), false) {
+            d.front.s.left_page()
             queue_lock(notices)
             d.front.s.heed()
         }
@@ -1005,6 +1010,19 @@ fn PhoneBackground.advance(mut state: PhoneBackground, busy: bool, returning: bo
     due
 }
 
+/// How long the app was out of sight, in milliseconds, as main.m says it with FOREGROUND: sleep counted, whatever the date. What is not said was long.
+fn away_ms(said: [u8]) -> u64 { if said.len() == 8 { std.bytes.load_u64_le(said, 0) } else { ~0u64 } }
+
+/// A person's doing, of all that iOS sends: it alone begins the idle time anew.
+fn phone_person(at: PhoneBackground, ev: ui.engine.HostEvent) -> bool {
+    if at != .Visible { return false }
+    let k = ev.kind
+    if k == ui.ios.EV_EXTERNAL { return ev.a == PINCH_BEGIN || ev.a == PINCH_MOVE || ev.a == PINCH_END || ev.a == FIND_LIST || ev.a == PHOTO_LEFT || ev.a == PHOTO_RIGHT || ev.a == 6 || ev.a == 7 }
+    if k == ui.engine.EV_SCROLL { return (ev.mods & ui.engine.WHEEL_MOMENTUM_MASK) == 0 && (ev.a != 0 || ev.b != 0) }
+    k == ui.engine.EV_DOWN || k == ui.engine.EV_UP || k == ui.engine.EV_MOVE || k == ui.engine.EV_KEY || k == ui.engine.EV_KEY_UP || k == ui.engine.EV_TEXT ||
+        k == ui.engine.EV_PREEDIT || k == ui.engine.EV_COMMIT || k == ui.engine.EV_SELECT || k == ui.engine.EV_A11Y_ACTION
+}
+
 fn queue_lock(notices: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>) {
     notices.with_mutex { mut t => t.push(.ScreenLocked) }
 }
@@ -1022,7 +1040,7 @@ fn left(h: u64) {
         d.front.s.system.browsers.settings_ask = 0
         d.front.s.items.scans.suspend(d.front.s.screen == .Scanning)
         app.auto.left(mut d.front.s)
-        if d.front.background.leave(d.front.s.in_flow()) { d.kept } else { 0 }
+        if d.front.background.leave(d.front.s.in_flow()) { d.front.s.left_page(); d.kept } else { 0 }
     })
     if at != 0 { std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| queue_lock(k.told)) }
 }

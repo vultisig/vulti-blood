@@ -135,6 +135,10 @@ test "a link says every 20 s that it is there, and is lost after 50 s in which n
         for _ in 0..1 { app.adding_tests.lock(mut a, wire); app.adding_tests.lock(mut b, wire) }
         assert app.adding_tests.unlock(mut a, mut b, wire) == "unlocked unlocked"
         for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        // A sketch hides a record 1 time in some thousands, by design, and a second one goes after two quiet seconds (`fingerprints`): it is over before the counting.
+        a.w.s.flow.sketches.moved = 0
+        b.w.s.flow.sketches.moved = 0
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
         let sent = a.w.s.flow.ch.sent
         a.now = T0 + 19
         a.turn(wire)

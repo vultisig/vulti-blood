@@ -173,6 +173,7 @@
   "You sign in to {0} with Touch ID, no password.": "你使用触控 ID 登录 {0}，无需密码。",
   "Your code stops working on this device.": "你的二维码将在此设备上失效。",
   "Your key": "你的密钥",
+  "Your last change may not be saved. Check it.": "上次的更改可能未存储。请检查。",
   "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture.": "旧图片仍可打开旧备份以及之后创建的任何备份。请删除旧备份，并销毁旧图片。",
   "Your passwords, passkeys and codes. Protected across your devices.": "你的密码、通行密钥和验证码，在所有设备上都受到保护。",
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "你的保险库现在位于两台设备上，旧图片不再能打开它。请删除旧备份。",

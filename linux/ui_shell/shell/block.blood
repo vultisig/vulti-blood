@@ -1,0 +1,70 @@
+/// AES-128's block, opened (FIPS 197): the one direction `std.crypto` has not. Moved here as it was from `agreed.blood`; what goes with it is there.
+/// No table is read by a secret.
+namespace linux_shell.agreed
+
+// ------------------------------------------------------------------ AES-128 (FIPS 197), a byte at a time: a key and a hundred bytes, no more
+
+@inline(always)
+@overflow(wrap)
+fn twice(x: u8) -> u8 { (x << 1) ^ ((0 - (x >> 7)) & 0x1B) }
+@overflow(wrap)
+fn times(a: u8, b: u8) -> u8 {
+    let (r, x): (u8, u8) = (0, a)
+    for i in 0u8..8 { r = r ^ (x & (0 - ((b >> i) & 1))); x = twice(x) }
+    r
+}
+/// x^254: the inverse, and 0 for 0.
+fn inverse(x: u8) -> u8 {
+    let x2 = times(x, x)
+    let x3 = times(x2, x)
+    let x6 = times(x3, x3)
+    let x12 = times(x6, x6)
+    let x15 = times(x12, x3)
+    let x30 = times(x15, x15)
+    let x60 = times(x30, x30)
+    let x120 = times(x60, x60)
+    let x126 = times(x120, x6)
+    let x252 = times(x126, x126)
+    times(x252, x2)
+}
+@overflow(wrap)
+fn turned(x: u8, n: u8) -> u8 { (x << n) | (x >> (8 - n)) }
+fn sub(x: u8) -> u8 { let i = inverse(x); i ^ turned(i, 1) ^ turned(i, 2) ^ turned(i, 3) ^ turned(i, 4) ^ 0x63 }
+fn unsub(y: u8) -> u8 { inverse(turned(y, 1) ^ turned(y, 3) ^ turned(y, 6) ^ 0x05) }
+
+fn schedule(key: [u8; 16], mut w: [u8; 176]) {
+    for i in 0u64..16 { w[i] = key[i] }
+    let round: u8 = 1
+    for i in 4u64..44 {
+        let t: [u8; 4] = [w[4 * i - 4], w[4 * i - 3], w[4 * i - 2], w[4 * i - 1]]
+        if i % 4 == 0 { let first = t[0]; t[0] = sub(t[1]) ^ round; t[1] = sub(t[2]); t[2] = sub(t[3]); t[3] = sub(first); round = twice(round) }
+        for k in 0u64..4 { w[4 * i + k] = w[4 * i - 16 + k] ^ t[k] }
+        std.mem.volatile_zero_slice(mut t)
+    }
+}
+fn add(mut s: [u8; 16], w: [u8; 176], r: u64) { for i in 0u64..16 { s[i] = s[i] ^ w[16 * r + i] } }
+
+fn open_block(mut s: [u8; 16], w: [u8; 176]) {
+    add(mut s, w, 10)
+    let r: u64 = 10
+    while r > 0 {
+        r -= 1
+        let t: [u8; 16] = [0; 16]
+        for c in 0u64..4 { for k in 0u64..4 { t[4 * ((c + k) % 4) + k] = unsub(s[4 * c + k]) } }
+        add(mut t, w, r)
+        for c in 0u64..4 {
+            let (a, b, d, e) = (t[4 * c], t[4 * c + 1], t[4 * c + 2], t[4 * c + 3])
+            if r == 0 { s[4 * c] = a; s[4 * c + 1] = b; s[4 * c + 2] = d; s[4 * c + 3] = e; continue }
+            // 14, 11, 13 and 9 times, by doubling.
+            let u = twice(twice(a ^ d))
+            let v = twice(twice(b ^ e))
+            let (a1, b1, d1, e1) = (a ^ u, b ^ v, d ^ u, e ^ v)
+            let all = a1 ^ b1 ^ d1 ^ e1
+            s[4 * c] = a1 ^ all ^ twice(a1 ^ b1)
+            s[4 * c + 1] = b1 ^ all ^ twice(b1 ^ d1)
+            s[4 * c + 2] = d1 ^ all ^ twice(d1 ^ e1)
+            s[4 * c + 3] = e1 ^ all ^ twice(e1 ^ a1)
+        }
+        std.mem.volatile_zero_slice(mut t)
+    }
+}
