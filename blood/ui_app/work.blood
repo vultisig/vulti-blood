@@ -699,7 +699,7 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     let notes = if how is .Other { s.unlock_event() } else { [] }
     // What an earlier session left of this device's uses goes with it: a save of its own would be a round that other sessions do not make.
     let all = s.uses_to_share("")
-    let _ = s.start(.App, .Save { open: s.open.lend(), all: move all, notes: move notes, now: s.now, then: .First { came } })
+    let _ = s.start(.App, .Save { open: s.lent(), all: move all, notes: move notes, now: s.now, then: .First { came } })
     if how is .Key { .. } { app.system.code_opened(mut s) }
     // The roster may be another now, or this device's place in it.
     s.look_for_keys(false)

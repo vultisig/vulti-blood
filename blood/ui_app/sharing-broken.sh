@@ -315,7 +315,10 @@ last session: an unlock writes the main vault's file anew~app/core/places.blood~
 last session: a refused save counts as told~app/core/session.blood~s/^fn Open.untold(mut o: Open) .*/fn Open.untold(mut _o: Open) { }/~takes nothing from the decoy
 last session: the roster keeps its own time~app/core/places.blood~s/"main.roster.json", "main.done.json", "main.alone.bin", "passkeys.json"/"main\/done.json", "main\/done.json", "main\/alone.bin", "passkeys.json"/~have one time
 soon: a name that was left stops it~app/core/device.blood~s/if code != std.os.EEXIST { fail/if true { fail/~a file that lies elsewhere too
-shown first: the other device waits for this disk~app/saves.blood~s/^        s.tell_own()$//~a change is shown here
+shown first: the other device waits for this disk~app/saves.blood~s/^    if s.open.there() \&\& s.open.unlocked == o.unlocked { s.tell_own() }$//~a change is shown here
+told first: the other device waits until it is read here~app/saves.blood~s/^    o.stops = s.own_linked()$//~has a change before it is read here
+told first: what brings nothing is read and written~app/flow.blood~s/if m.has("n") || s.refused || s.log_version() != was { s.came = \(.*\) }$/s.came = \1/~brings nothing new
+told first: a refused disk is not tried again~app/flow.blood~s/if m.has("n") || s.refused || s.log_version() != was/if m.has("n") || s.log_version() != was/~brings nothing new
 shown first: it is said to be here before the disk has it~app/flow.blood~s/^    if s.refused || s.is_running("write") || s.came.is_some() || s.todo.any({ d =>.*$//~a device shows what came
 shown first: the window writes for the agent~app/screens/d_ssh.blood~s/^    let _ = s.start(.App, .Agent { .*$/    let _ = app.ssh.keep(s.open)/~the window's own thread writes nothing
 shown first: a use is a whole save~app/saves.blood~s/^    if then is .Used {$/    if false {/~the window's own thread writes nothing

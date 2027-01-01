@@ -1020,6 +1020,13 @@ fn App.tell_own(mut s: App) needs { app.link.Link } {
     s.each_link() { mut s => if s.is_own_device() { s.tell_flow() } }
 }
 
+/// Whether there is one.
+fn App.own_linked(mut s: App) -> bool {
+    let any = s.is_own_device()
+    s.each_link() { mut s => any = any || s.is_own_device() }
+    any
+}
+
 fn App.tell_flow(mut s: App) needs { app.link.Link } {
     if s.flow.turn != .Linked || !s.open.there() || s.log_version() == s.flow.told { return }
     s.flow.told = s.log_version()
@@ -1094,7 +1101,8 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
     else if t == "delta" {
         let d = m.log("delta")?
         s.flow.sync_until = s.now + 30
-        let all_told = s.flow.told == s.log_version()
+        let was = s.log_version()
+        let all_told = s.flow.told == was
         // A long log's many parts are not read once more for each: it is asked again after them.
         if s.flow.fetch.on() || m.has("n") && m.num("n")? > MOST_NOTED { s.flow.has = .None }
         let start = if s.flow.has.is_some() { summary_of(s.open.stored.log)? } else { [] }
@@ -1107,8 +1115,9 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         if !s.flow.fetch.on() { s.flow.sync_until = 0 }
         // What came is the other side's own: it is not told of it, unless a change here waits to be told.
         if all_told { s.flow.told = s.log_version() }
-        // Settings shows it as this device's last sync.
-        s.came = .Some((s.open.stored.device, app.link.Link.name()))
+        // Settings shows it as this device's last sync. Of one that nobody asked for and that brought nothing, such as what both retired by themselves, there is
+        // nothing to read or to write.
+        if m.has("n") || s.refused || s.log_version() != was { s.came = .Some((s.open.stored.device, app.link.Link.name())) }
     }
     else if t == "bye" { s.flow.end() }
     else if s.is_own_device() { let _ = app.system.heard_help(mut s, m) || app.system.heard_cosigners(mut s, m) || heard_code(mut s, m, s.flow.peer) || app.system.heard_ssh(mut s, m) || app.system.heard_bot_done(mut s, m) }

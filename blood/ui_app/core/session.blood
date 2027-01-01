@@ -195,6 +195,8 @@ pub struct Open {
     noted: Vec<(str, u64)> = []
     /// Room for what the vault holds, by the last reading: too small a one is zeroed, wiped and asked for again four times as large.
     room: u64 = 65536
+    /// Lent for a save that stops once the change is in the log (`App.logged`).
+    stops: bool = false
     /// How long `open_on` goes on at a time, in nanoseconds.
     opens_for: u64 = 250000000
 }
