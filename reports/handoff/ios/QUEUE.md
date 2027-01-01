@@ -1290,4 +1290,7 @@ simulator, iPhone-like build, test vault; once each.
 - **(h) Control Centre** over a half-typed login, keyboard up: page hidden under it, then form, text, caret and keyboard as they were. 1 of 1.
 - **VoiceOver's text is back:** "Kind, passport", "Name, test lamp", "Number, n123", "Issuer or country, nowhere", "Notes, login note", "Bank or issuer, bank". The name alone comes
   after it as the field itself, so it is there twice. Read from what the app hands to iOS; VoiceOver was not run.
-- Not run yet: (b), (d), (i), (k), dark.
+- **(b), 16 min 11 s in another app, a half-typed login open:** locked on return; film: the plain cover, then the locked home. iOS's two kept pictures are one plain colour each, the
+  app's ground light and dark. What was typed is gone with the lock. 1 of 1.
+- **(k) opening with the key and Face ID, dark:** no blink of the cover on film. 1 of 1. **Dark, lock with the notice:** the dark cover, then the locked home, no page. 1 of 1.
+- Not run yet: (d), (i).
