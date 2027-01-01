@@ -30,6 +30,7 @@ Every package comes from one command, on a clean checkout of the release commit,
        export VULTI_CHROME_ID=<from step B2, or - > VULTI_EDGE_ID=<from step B2, or - > VULTI_WINDOWS_UPGRADE_CODE=<a GUID, made once: uuidgen>
 
 No key, password or profile is ever given to a build; signing takes the finished, unsigned package.
+(Android cannot yet: its build refuses, because the vaults of the released app would not be found; `as-update.md`.)
 The day the Blood apps take the released app's place: `as-update.md`, and `REPLACES_RELEASED=yes` with the released
 names in the lines above; never before you say so.
 
