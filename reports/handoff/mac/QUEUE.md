@@ -2749,7 +2749,9 @@ known to the Mac session.** The number is still 26.46 (4422): tell builds apart 
   Open: "Malformed message: incomplete message" on a direct session, 15:47:11.
   The Pixel (10a, Android 17): 4420 (signed by "Vulti Blood Preview", c3b89e54) removed on the owner's word, 4462 built here with `android/ui_shell` as a test build and
   installed 15:49:53; it starts and draws; `org.vulti.app` and AutoFill as before. `native-library.py` was not run (no readelf here). The owner joined it to the vault.
-  177, 179: `unlock-many.md`; the Mac's half of 177 is still to run.
+  177, 179: `unlock-many.md`, phone and Mac.
+  178 (T): `check.py mac` on the built 4462, a test build: exit 1, 15 of 54 needles found, 0 other faults, as a test build has them; no release build was swept, and
+  `switches.py` was not run. 174 (3), window not on the screen: 4.8 and 0.7 % of a core, 30 s each, footprint 249 MB; the seen half is still to run.
 
 ## Needs the owner
 
