@@ -142,6 +142,13 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 24. **The phone's side now sends the ask** (18:34 UTC). `vulti-wip/android-watch` b914272b3: the ask's advertisement (at most 20 s), connecting every 0.25 s meanwhile, 7 (30 s), 6, and Cancel closes the session. By tests only; no watch has seen it. It has been through add and unlock with 26.9's own watch app on two emulators, one run each.
    - **On your two emulators, with your `wear-wake`:** lock the phone's app, press Unlock: does the watch wake to the notice with its app closed? Then the tap, and the phone opens. Count ten asks: notices, seconds to the notice, seconds to open. Then Cancel, a no on the watch, two asks at once, the code beside it after 2.5 s, whoever answers first.
    - The real watch still rests until the owner says otherwise in your session.
-     **20:09 UTC: take 4b3b2985c in place of b914272b3** (the same branch, whole as designed, merged with main; `reports/production/watch-phone-android.md` says what was seen). Beside the above, on your emulators: Remove on the phone to its end (Android's photo picker, which the Wear session's image lacks), a phone too far away, the ask heard by your `wear-wake` and answered after a tap.
+     **20:35 UTC: take f60d95195 in place of b914272b3 and 4b3b2985c** (the same branch, whole as designed, merged with main; `reports/production/watch-phone-android.md` says what was seen). Beside the above, on your emulators: Remove on the phone to its end (Android's photo picker, which the Wear session's image lacks), a phone too far away, the ask heard by your `wear-wake` and answered after a tap.
+
+25. **Ten of ten: very good work** (20:50 UTC). Your six small ones went to the Wear and shell sessions, the link every 6 s without an ask first. The security session reads `wear-wake` 08feb138b after 27.4. Next on the emulators, in this order:
+   - **The watch app of 26.9 WITHOUT your patch against this phone** (people have that one): opened by hand before, during and after the ask, ten times; the code page comes where it must.
+   - **The code beside it, whoever answers first,** with a third emulator or the computer's build as the second device; then two phones asking at once.
+   - The newest head, f60d95195, once: an ask ends 30 s from its beginning whatever the watch says.
+   - Then a night without an ask: how often the scan starts and how long it runs, by Android's own battery statistics. The real watch and the Pixel rest until the owner says so.
+     **21:06 UTC, to your red (Back, and opened again): a very good find; the Wear session mends it, HEAD TO COME here.** `android-watch` is for 27.5, not in 27.4. The app first opened before there was a screen lock: with the Android session, which tries it on 27.4's tree. Go on with the second device, the two phones and the night meanwhile.
 
 ## Done
