@@ -153,19 +153,40 @@ test "the new picture is saved twice before the app goes on, each time anew for 
     assert w.s.pictures_kept == 0 && w.s.picture.is_none()
 }
 
-test "a copy of the key that could not be read back is none on Apple's systems: Files names the folder after Keep Both, and one file is there" {
+test "a copy of the key that could not be read back is none where it can be: Files names the folder after Keep Both, and an app that keeps files on Android may let nobody read them" {
     for os in [app.os.Os.Ios, .Mac, .Windows, .Android] {
         let s = App.new(app.words.Words.english())
         s.words.os = os
         s.screen = .EmergencyPicture
         s.step = .Picture
         s.picture = .Some(app.keys.Pixels {})
+        let strict = os.apple() || os == .Android
         s.copy_saved("/files/Picture.png")
         s.copy_saved("/files", false)
-        assert (s.pictures_kept == 1) == os.apple() && (s.picture_error == app.UNCHECKED) == os.apple()
+        assert (s.pictures_kept == 1) == strict && (s.picture_error == app.UNCHECKED) == strict
         s.copy_saved("/files/2/Picture.png")
         assert s.pictures_kept >= 2 && s.picture_error.is_empty()
     }
+}
+
+test "a copy of the key that is not there any more does not count: two are two that are there" {
+    let s = App.new(app.words.Words.english())
+    s.words.os = .Android
+    s.screen = .EmergencyPicture
+    s.step = .Picture
+    s.picture = .Some(app.keys.Pixels {})
+    s.copy_saved("files/one")
+    s.copies_gone([])
+    s.copy_saved("files/one")
+    assert s.pictures_kept == 1 && s.picture_error == "The first copy is there already. Save the second one in another place."
+    // Written into the gallery, and nobody could look whether it is this picture.
+    s.copy_saved("/gallery", false)
+    assert s.pictures_kept == 1 && s.picture_error == app.UNCHECKED
+    s.copies_gone(["files/one", "files/never"])
+    s.copy_saved("files/two")
+    assert s.pictures_kept == 1 && s.picture_error.is_empty()
+    s.copy_saved("files/one")
+    assert s.pictures_kept == 2
 }
 
 test "orbit onboarding matches actual exported bytes and ignores unrelated files" {

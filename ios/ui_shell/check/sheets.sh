@@ -22,7 +22,8 @@ for part in ("shell", "pkg/objc", "pkg/ui", "blood", "apple_glass", "app"):
         if s != t: f.write_text(s); n += 1
 if n < 10: sys.exit("sheets: what is Apple's alone is not marked as it was")
 NAMES = """CFDataGetLength CFDataReplaceBytes CFRelease DNSServiceBrowse DNSServiceGetAddrInfo DNSServiceProcessResult DNSServiceRefDeallocate DNSServiceRefSockFD
-DNSServiceRegister DNSServiceResolve dispatch_async_f dispatch_get_global_queue dispatch_release dispatch_semaphore_signal dispatch_semaphore_wait""".split()
+DNSServiceRegister DNSServiceResolve dispatch_async_f dispatch_get_global_queue dispatch_release dispatch_semaphore_signal dispatch_semaphore_wait
+vulti_ios_show vulti_ios_came vulti_ios_free vulti_ios_put_away""".split()
 p = Path("shell/ui_shell/package.blood"); t = p.read_text()
 if t.count('"vulti_ios_show"') != 1: sys.exit("sheets: package.blood is not as it was")
 Path("pkg/ui/linux/apple_none.c").write_text("#include <stdlib.h>\n" + "".join(f"void {x}(void);\nvoid {x}(void) {{ abort(); }}\n" for x in NAMES))
@@ -38,5 +39,5 @@ $(sed -n 's/^test "\(.*\)" {.*/\1/p' "$here/../${f}_tests.blood")
 N
     done
     blood test app "$how" "$@"
-    blood test app.phone_media app.save_stage "$how"
+    blood test app.phone_media app.save_stage "$how" --timeout 300      # whole starts of the app are among them
 done

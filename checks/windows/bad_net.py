@@ -107,9 +107,10 @@ def round_(net, k):
     h, o = ("a", "b") if k % 2 else ("b", "a"); most = NET[net][4]; code = f"r{k}.png"; dark = net == "away"; front.net = NET[net]; front.n = front.resets = 0; front.on = True
     new = {w: f"{w}{k}.example" for w in "ab"}; word = {w: f"{w}{k} {random.getrandbits(40):x}" for w in "ab"}; changed = f"changed {k}"
     def both(w, other, edits):
+        # The last word has to go out before its app locks. At 64 kbit/s with what is still on the way before it that took up to 7 s, and once more than 8 (26.64).
         # Who changes waits for the other's word that it came; a lock before that ends the session, and the change goes with the next unlock.
         got, done = [f"waitentry\tgot{k}.example\tthanks\t{most}"], [f"waitentry\tdone{k}.example\tsaid\t{most}", "sleep\t1", f"compare\tshared.example\tada\t{changed}\t"]
-        return add(new[w], word[w]) + [f"waitentry\t{new[other]}\t{word[other]}\t{most}"] + (edit("shared.example", changed) + add(f"done{k}.example", "said") + got if edits else done + add(f"got{k}.example", "thanks") + ["sleep\t8"])
+        return add(new[w], word[w]) + [f"waitentry\t{new[other]}\t{word[other]}\t{most}"] + (edit("shared.example", changed) + add(f"done{k}.example", "said") + got if edits else done + add(f"got{k}.example", "thanks") + [f"sleep\t{30 if net == 'crawl' else 8}"])
     lock = ["lock", "wait\tlocked\t10"]
     one = ["wait\tlocked\t20", "press\tUnlock", "wait\tnamefalse\t10", f"type\tVault name\t{V}", "press\tUnlock", "wait\thosting\t20", f"savekey\t{code}"]; two = ["wait\tlocked\t20", f"waitfile\t{code}\t60", f"drop\t{code}"]
     if dark:
@@ -123,7 +124,8 @@ def round_(net, k):
         else: time.sleep(0.4); front.silence()
     ok = end(f"{net}: " + ("neither opens, and nothing is said to be wrong with the vault" if dark else f"both open, each has what the other saved, and the change"), p, q, most=4 * most + 60)
     if dark: said = [r.log.read_text(encoding="utf-8", errors="replace") for r in (p, q)]; check(not any("screen unlocked" in s for s in said), "away: " + "; ".join(l[5:200].strip() for s in said for l in s.splitlines() if l.startswith("ok   state")))
-    elif ok: have.update({new[w]: word[w] for w in "ab"}); have["shared.example"] = changed; have[f"done{k}.example"] = "said"; have[f"got{k}.example"] = "thanks"
+    # After a bad round too: what was saved has to be on both in the end.
+    else: have.update({new[w]: word[w] for w in "ab"}); have["shared.example"] = changed; have[f"done{k}.example"] = "said"; have[f"got{k}.example"] = "thanks"
     print(f"      {net}: {time.time() - t:.0f} s in all, {front.n} connections to the relay, {front.resets} reset", flush=True)
     if not ok:
         for r in (p, q): print(f"---- {r.log.name}\n" + r.log.read_text(encoding="utf-8", errors="replace")[-2500:])

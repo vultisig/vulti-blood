@@ -9,7 +9,7 @@ namespace app
 /// `said`: a message came, and a round of work follows it. `sized`: the room is another.
 /// `woken`: when the view will be told to look again, in milliseconds since the phone started; 0: it was not asked. `touched`: when a person last
 /// did something, by the same clock. `lit`: the screen was asked to stay on. `eye`: where the camera's picture was put last. `presence`: whether leaving the app still needs to lock it.
-struct Front { s: App, held: bool = false, looks: bool = false, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<app.phone.PreviewSlot> = .None, presence: Presence = .Visible, gone: u64 = 0, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None, paste: Option<PasteOffer> = .None, scan_paste: bool = false, had: Option<Had> = .None, back: Option<ui.Id> = .None }
+struct Front { s: App, held: bool = false, looks: bool = false, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<app.phone.PreviewSlot> = .None, presence: Presence = .Visible, gone: u64 = 0, shut: u64 = 0, clock: u64 = 0, guard: u64 = 0, handed: bool = false, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None, paste: Option<PasteOffer> = .None, scan_paste: bool = false, had: Option<Had> = .None, back: Option<ui.Id> = .None }
 /// What had the keys as the finger came down, and what the keyboard was open for. A press takes the keys at once; one that turns into a scroll gives them back.
 @derive(Copy) struct Had { focus: ui.Id, typing: u32 }
 /// A finger that is down and has not moved: where, and since when.
@@ -369,6 +369,9 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     d.front.s.still = still
     // Seen only now: while the app opens its frames lie under Android's own opening.
     if ev.kind == ui.engine.EV_FOCUS && d.front.presence == .Visible { d.front.s.shown_again() }
+    // Whatever wakes an app that nobody sees, the return too: first whether it is time to lock, and then the rest (decision 104).
+    d.front.clock = app.phone.since_start_ms()
+    if d.front.presence != .Visible { d.front.woken_up() }
     if ev.kind == ui.android.EV_EXTERNAL {
         if phone_theme(mut d.view, d.front.s.dark, ev.a) is .Some(dark) { say_to(mut d, .Look { dark }) }
         match ev.a {
@@ -390,20 +393,24 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             app.phone.SHOWN => {
                 app.auto.back(mut d.front.s)
                 d.front.lit = false
-                d.front.returns(app.phone.since_start_ms())
+                let late = d.front.returns(d.front.clock)
                 d.front.visible(true)
+                // Before a frame, and before a finger that is already waiting: it is locked first.
+                if late { d.front.advance() }
                 d.front.s.shown_again()
                 eye_wake(mut d.front.s)
                 d.front.s.refresh_phone_dates()
             }
             app.phone.NEWS => if !app.auto.look(mut d.front.s) { app.phone.looked(0) } else { d.front.looks = true }
-            app.phone.HANDS => hand_in(mut d.front.s)
+            app.phone.LOCKED => { if d.front.shut == 0 { d.front.shut = std.num.max(d.front.clock, 1) }; if d.front.presence == .Visible { d.front.advance() } }
+            app.phone.HANDS => d.front.handed = true
             app.phone.FIND => if phone_find(d.front, typing_now(d)) {
                 d.front.had = .None
                 d.front.back = .None
                 say_to(mut d, .Find)
             }
-            app.phone.CARDS => tell_cards(d.front.s, text)
+            // Another app's form gains nothing from a vault that was left open behind it.
+            app.phone.CARDS => tell_cards(d.front.s, text, d.front.presence == .Visible)
             _ => ()
         }
         if ev.a != app.phone.WOKE || app.phone.woke(mut d.front.woken, text) {
@@ -411,6 +418,9 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             // Out of sight no frame comes, and a pair, a share or a sync goes on: its work is done here.
             if d.front.presence != .Visible { d.front.s.rang = false; d.front.idles(app.phone.since_start_ms()); d.front.advance() }
             // Nor does a frame come to let go of a closed vault's pictures.
+            // The words of earlier frames go as a frame is drawn, and no glass is there for one: it is drawn for that alone.
+            if d.front.presence != .Visible && d.front.s.forget_drawn { let at = d.front.s.now; say_to(mut d, .Now { at }); d.view.frame_with(d.front, h, picture_of) }
+            app.phone.guard(mut d.front.guard, d.front.looks_next(app.phone.since_start_ms()))
             if d.front.presence != .Visible { for id in app.pictures_gone(mut d.front.s) { let _ = ui.WindowHost.release_image(h, id.raw.to_u64()) } }
         }
     } else if d.reader.heard(mut d.view, ev, d.front.presence == .Visible && !d.layout_pending && !d.moves) {
@@ -485,12 +495,15 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         if std.mem.replace(mut d.front.back, .None) is .Some(id) { d.front.had = .None; d.view.inner.send_with(mut d.front, .Now { at: d.front.s.now }, { mut f, move m, mut c => c.focus(id); on(mut f.s, move m, mut c) }) }
         d.front.s.look_idle = d.front.s.idle_counts()
         let shown = d.front.s.version
+        if d.front.shut != 0 { d.front.said = true }
         if d.front.s.look_idle { d.front.s.check_idle(app.phone.since_start_ms() - d.front.touched) }
         // What Get found may have gone, with no message: this very frame is without it.
         if d.front.s.version != shown { d.front.said = true }
         if app.device.Panels.dropped() is .Some(b) { say_to(mut d, .Image { bytes: b }); d.front.said = true }
         if std.mem.replace(mut d.front.said, false) || !d.front.s.todo.is_empty() || std.mem.replace(mut d.front.s.rang, false) || d.front.s.looks() {
             d.front.advance()
+            // What another app gave comes into a form of ours, and never in the place of one that somebody is typing in.
+            if d.front.handed && d.front.s.sheet == .None { d.front.handed = false; hand_in(mut d.front.s) }
             let at = d.front.s.now
             say_to(mut d, .Now { at })
         }
@@ -524,7 +537,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     let cue = phone_cue(previous, phone_feedback(d.front.s, d.front.presence), ev.kind == ui.engine.EV_UP)
     if cue != 0 { app.phone.tick_felt(cue) }
     phone_light(mut d.front)
-    let holds = app.auto.closes(d.front.s) || app.auto.leaves(d.front.s) && !app.auto.looking(d.front.s)
+    let holds = app.auto.closes(d.front.s) || app.auto.leaves(d.front.s) && !app.auto.looking(d.front.s) || d.front.sends_open(app.phone.since_start_ms())
     if holds != d.front.held { d.front.held = holds; let _ = app.phone.hold(holds) }
     if d.front.looks && !app.auto.looking(d.front.s) { d.front.looks = false; app.phone.looked(app.auto.look_said(d.front.s)) }
     if d.front.paste.is_some() || d.front.s.phone_back() != .System { r = r | ui.android.REQ_BACK }
@@ -635,18 +648,55 @@ fn Front.idles(mut f: Front, now: u64) {
 }
 
 /// Before anything of the app is shown again: Android may have let nothing of it run since it was left.
-fn Front.returns(mut f: Front, now: u64) {
+/// True: a Lock waits, and comes before anything else.
+fn Front.returns(mut f: Front, now: u64) -> bool {
     let since = std.mem.replace(mut f.gone, 0)
-    if since != 0 { let _ = f.s.check_away(now - std.num.min(since, now)) }
+    // An unlock that was under way goes on: the person is back, and had to unlock the phone for it.
+    if !f.s.open.there() { f.shut = 0 }
+    if since == 0 { return f.shut != 0 }
+    f.s.came_back(now - std.num.min(since, now)) || f.shut != 0
+}
+fn Front.woken_up(mut f: Front) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    f.idles(f.clock)
+    if f.shuts() || f.s.locks_next() { f.advance() }
+}
+
+/// The phone was locked, in front of the app or behind it, and the vault goes with it (decision 104): at once, or as a run with another device is over, for which it has as
+/// long as what was just saved has. Coming back does not save it. A run that would open a vault has none to lock yet: it locks as it comes.
+fn Front.shuts(mut f: Front) -> bool {
+    if f.shut == 0 { return false }
+    if (f.s.in_flow() || app.system.asked(f.s)) && (!f.s.open.there() || f.clock < f.shut + app.auto.LEAVE_MOST * 1000) { return false }
+    f.shut = 0
+    if f.s.open.there() && !f.s.locks_next() { f.s.todo.push(.Lock) }
+    true
+}
+
+/// Android stops an app that nobody sees: when it is to be woken, to look whether it is time to lock. 0: never. Some minutes after it was left, which finds a phone that
+/// was locked meanwhile, and as the quarter of an hour is over that nobody touched it. Android may let such an alarm wait for three quarters of its time more: so in
+/// steps, each of which is short, and the last comes within a minute of its time.
+fn Front.looks_next(f: Front, now: u64) -> u64 {
+    if f.presence == .Visible || f.gone == 0 || !(f.s.open.there() || f.s.in_flow()) { return 0 }
+    let over = f.gone + app.autolock.AFTER - std.num.min(if f.s.is_left { f.s.left_idle } else { f.gone - std.num.min(f.touched, f.gone) }, app.autolock.AFTER) + 1000
+    let next: u64 = 0
+    for at in [if f.shut != 0 { f.shut + app.auto.LEAVE_MOST * 1000 + 1000 } else { 0 }, f.gone + 60000, f.gone + 300000, f.gone + 540000, f.gone + 720000, over - 60000, over, over + app.autolock.ASK] {
+        if at > now && (next == 0 || at < next) { next = at }
+    }
+    if next == 0 { now + 60000 } else { next }
+}
+
+/// What was just saved goes to the other devices in the first seconds after the app was left, also while the vault stays open: for these Android is asked for time.
+fn Front.sends_open(f: Front, now: u64) -> bool {
+    f.presence != .Visible && f.gone != 0 && f.s.is_left && f.s.sharing.auto.leave.owes && now < f.gone + app.auto.LEAVE_MOST * 1000
 }
 
 /// Apply the usual background policy exactly once per absence. Only a
-/// deferred lock is cancelled on return. A queued Lock still goes through.
+/// deferred one is cancelled on return. A queued Lock still goes through.
 fn Front.finish_hiding(mut f: Front) -> bool {
     if f.presence != .Deferred || f.s.in_flow() || app.system.asked(f.s) { return false }
     f.presence = .Hidden
     if f.s.open.there() {
-        if !f.s.locks_next() { f.s.todo.push(.Lock) }
+        // It stays open for a quarter of an hour, and shows nothing of itself meanwhile.
+        if !f.s.locks_next() { f.s.left_open(f.gone - std.num.min(f.touched, f.gone)) }
     } else if f.s.screen == .Locked { f.s.end_found() }
     // The first run sends the person to Android's settings, and is there when they come back. Nothing of theirs is on it.
     else if app.system.in_first_run(f.s) { }
@@ -659,9 +709,10 @@ fn Front.finish_hiding(mut f: Front) -> bool {
 fn Front.advance(mut f: Front) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     // Input queued across pause may arrive after visible(false).
     if f.presence != .Visible { f.s.system.browsers.settings_ask = 0 }
+    let _ = f.shuts()
     let _ = f.finish_hiding()
     work(mut f.s)
-    if f.finish_hiding() { work(mut f.s) }
+    if f.shuts() || f.finish_hiding() { work(mut f.s) }
 }
 
 /// What another app gave. A login that was typed there, or a page that was shared: into the app's own form, for the person to look at and save
@@ -696,9 +747,9 @@ fn card_details(how: [u8]) -> Option<bool> {
 
 /// For a card's form in another app, while a vault is open here (CardFill.kt): of each card its name, number, expiry, code and holder; or, where `how` is
 /// a presence check and nobody was asked yet, only that there is one. Of a decoy vault nothing.
-fn tell_cards(s: App, how: [u8]) needs { app.phone.Java } {
+fn tell_cards(s: App, how: [u8], seen: bool) needs { app.phone.Java } {
     let .Some(details) = card_details(how) else { return }
-    let all = if s.open.there() && !s.open.stored.decoy { app.browser.cards_of(s.open.contents.entries, s.words) } else { [] }
+    let all = if seen && s.open.there() && !s.open.stored.decoy { app.browser.cards_of(s.open.contents.entries, s.words) } else { [] }
     let out: Vec<str> = []
     if !details { if !all.is_empty() { out.push("1") } }
     else { for k in all {

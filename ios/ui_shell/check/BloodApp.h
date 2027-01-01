@@ -9,6 +9,7 @@ extern uint64_t blood_ios_open(const uint8_t *begun_ptr, size_t begun_len);
 extern int32_t vulti_ios_bell(uint64_t h);
 extern void vulti_ios_left(uint64_t h);
 extern bool vulti_ios_busy(uint64_t h);
+extern bool vulti_ios_shows(uint64_t h);
 extern bool vulti_ios_can_step_photo(uint64_t h, bool forth);
 extern bool vulti_ios_can_find(uint64_t h);
 extern bool vulti_ios_gallery_hit(uint64_t h, float x, float y);

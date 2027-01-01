@@ -95,6 +95,105 @@ test "the page that asks for the code of a vault with a watch goes at once as an
     }
 }
 
+/// Where the app is, for a person: the page, what lies over it, and what is typed in a form.
+fn place(w: app.walk.Walk) -> str { "${w.s.screen.kind()} ${w.s.path.len()} ${w.s.sheet == .None} ${w.s.finding} ${w.s.fields[app.SEARCH].value} ${w.s.fields[app.SITE].value} ${w.s.typed[app.PASSWORD].count()} ${w.s.typed[app.NOTES].count()} ${w.s.typed[app.KEY].count()}" }
+
+/// What is wrong with a screen of an open vault that was left for a quarter of an hour at the most and brought back: "" for none.
+fn kept(name: str) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Phone A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.walk.Walk.new(app.a11y_tests.full(if name.starts_with("a long list") { 200 } else { 0 })?, "")
+        defer w.s.end_app()
+        w.settle()
+        let why = app.a11y_tests.bring(mut w, name)
+        if !why.is_empty() { return "$name: not shown: $why" }
+        if !w.s.open.there() { return "" }
+        w.s.reveal = "password"
+        let before = place(w)
+        for gone in [0u64, 1000, app.autolock.AFTER] {
+            w.s.left_open(0)
+            w.settle()
+            w.draw()
+            if !w.s.reveal.is_empty() || w.s.typed.any({ t => t.shown }) || w.s.items.eye.to != .Nothing { return "$name: something is uncovered" }
+            for i in [app.NAME, app.AGAIN, app.PHRASE, app.PHRASE_AGAIN] { if !w.s.typed[i].is_empty() { return "$name: a name or a passphrase is there" } }
+            if w.s.came_back(gone) { return "$name: locked after $gone" }
+            w.settle()
+            w.draw()
+            if !w.s.open.there() || place(w) != before { return "$name: was $before, is ${place(w)}" }
+        }
+        // Nobody had touched it for ten minutes: five more are left. And each absence has its own time.
+        w.s.left_open(600000)
+        let idle = w.s.left_idle
+        if w.s.came_back(app.autolock.AFTER - idle) { return "$name: locked too soon after $idle" }
+        w.s.left_open(600000)
+        let late = app.autolock.AFTER - w.s.left_idle + if app.system.asked(w.s) { app.autolock.ASK } else { 0 }
+        if !w.s.came_back(late + 1) { return "$name: open after $late and $idle" }
+        if name.starts_with("an agent asks") { w.s.system.asking = .None }
+        w.settle()
+        if w.s.open.there() || w.s.screen != .Locked || w.s.is_left { return "$name: not locked" }
+        ""
+    }
+}
+
+@timeout(ms: 120000)
+test "a phone that is left for a quarter of an hour or less is as it was, on every screen of an open vault, with nothing uncovered; a moment longer, or with the time before in which nobody touched it, and it is locked" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    let bad: Vec<str> = []
+    for i in 0..count() { let x = kept(app.a11y_tests.screen(i).0)?; if !x.is_empty() { bad.push(x) } }
+    assert std.text.join(bad, "; ") == ""
+} }
+
+test "how long a vault was left is the time away and the time before in which nobody touched it; what was opened since begins it anew, and what came from another device does not" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Phone A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let w = app.walk.Walk.new(app.a11y_tests.full(0)?, "")
+            w.settle()
+            w.s.opened_at = w.s.now - 5000
+            w.s.synced_at = w.s.now
+            // Touched at 0, left after ten minutes, back six later.
+            w.s.left_open(600000)
+            assert w.s.left_idle == 600000 && w.s.check_away(360000) && w.s.todo.any({ d => d is .Lock })
+            w.s.todo.clear()
+            assert !w.s.came_back(300000) && !w.s.is_left
+            // Opened four minutes ago: the last touch may be longer ago than that.
+            w.s.opened_at = w.s.now - 240
+            w.s.left_open(600000)
+            assert w.s.left_idle == 240000 && !w.s.came_back(660000)
+            w.s.left_open(0)
+            assert !w.s.came_back(app.autolock.AFTER)
+            // A clock that cannot be read was too long.
+            w.s.left_open(0)
+            assert w.s.came_back(~0u64)
+            w.s.end_app()
+        }
+    }
+}
+
+test "the check with which the vault was opened is there after a return, for what the vault itself needs; whoever asks for the person asks again; and the app's own copy of a secret is gone" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Phone A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let w = app.walk.Walk.new(app.a11y_tests.full(0)?, "")
+            w.settle()
+            assert app.device.Keys.person("open")
+            app.device.Keys.keep()
+            assert std.sync.Shared.with_mutex<app.device.Soft, bool>(b.keys, { mut k => k.kept })
+            w.s.left_open(0)
+            w.settle()
+            assert !w.s.came_back(60000)
+            w.settle()
+            assert std.sync.Shared.with_mutex<app.device.Soft, bool>(b.keys, { mut k => k.kept }) && w.s.open.there()
+            std.sync.Shared.with_mutex<app.device.Soft, ()>(b.keys, |mut k: app.device.Soft| k.yes = false)
+            assert !app.device.Keys.person("Get a login")
+            if w.s.clip is .Some(cell) { assert cell.is_empty() }
+            w.s.end_app()
+        }
+    }
+}
+
 test "all the screens are looked at" { assert count() == 126 }
 @timeout(ms: 120000)
 test "left for longer than the lock's time and brought back, part 1 of 8: every screen is locked" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert std.text.join(part(0)?, "; ") == "" } }

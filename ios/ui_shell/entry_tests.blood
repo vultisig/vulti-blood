@@ -11,10 +11,6 @@ test "a fresh install, and a vault's name typed as the keyboard does" {
         assert r.go("press Continue") && r.go("until Set up this device")
         assert r.go("press Local network. Finds your other devices, to unlock and sync.") && r.go("until Local network. Finds your other devices, to unlock and sync. Allowed")
         assert r.go("press Continue")
-        // The heading can precede the footer in the presented VoiceOver tree.
-        // Wait for each visible control, as the simulator drive does.
-        assert r.go("until Got it")
-        assert r.go("press Got it")
         assert r.go("until Add vault")
         assert !r.tree().contains("How Vulti works")
         assert r.go("press Add vault")
@@ -37,8 +33,7 @@ test "in the background a job goes on and the vault's lock is asked for once" {
         defer std.r#test.TempDir.close_quiet(move dir)
         let r = app.phone_walk.Rig.open(dir.join("test")?)
         assert r.go("press Continue") && r.go("until Set up this device") && r.go("press Continue")
-        assert r.go("until Got it")
-        assert r.go("press Got it") && r.go("leave")
+        assert r.go("until Add vault") && r.go("leave")
         // At rest nothing asks for another frame: the battery's.
         for _ in 0..4 { let _ = r.tick() }
         assert r.tick() & ui.ios.REQ_WANTS_FRAME == 0
