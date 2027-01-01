@@ -355,6 +355,40 @@ test "sky: what is kept while only the sky moves is the page that would be built
     }
 }
 
+test "a locked window that nobody can see builds nothing anew for what comes by itself, and shows all of it once it is seen" {
+    let s = watched(START)
+    s.has_main = true
+    s.vaults = app.device.VaultInfo { active: 1 }
+    let w = app.walk.Walk.new(move s, "")
+    w.resize(390.0, 844.0)
+    let c = ui.Cmds.new<app.Msg>()
+    for seen in [true, false] {
+        w.s.sighted(seen)
+        for m in [app.Msg.Tick, .Now { at: 5 }, .Rang, .Sharing { msg: .Meet }] {
+            let turn = w.s.page_turn
+            app.on(mut w.s, m.clone(), mut c)
+            assert (w.s.page_turn > turn) == seen
+        }
+    }
+    w.scene.invalidate()
+    let _ = w.scene.step_with(w.s, mut w.shell, ui.OutlineText {}, app.draw)
+    w.s.notice = "Saved"
+    w.s.page_later()
+    w.scene.invalidate()
+    let _ = w.scene.step_with(w.s, mut w.shell, ui.OutlineText {}, app.draw)
+    assert w.frame("Saved").is_none()
+    // What a person does there, a screen reader's press for one, is shown at once.
+    let turn = w.s.page_turn
+    app.on(mut w.s, .Look { dark: true }, mut c)
+    assert w.s.page_turn > turn
+    w.s.notice = "Copied"
+    w.s.page_later()
+    w.s.sighted(true)
+    w.scene.invalidate()
+    let _ = w.scene.step_with(w.s, mut w.shell, ui.OutlineText {}, app.draw)
+    assert w.frame("Copied").is_some()
+}
+
 test "sky: on a phone whose ground goes under the bars it lies round the rings from the first picture on, before anybody touched the screen" {
     let s = watched(START)
     s.w = 390.0; s.h = 751.0; s.tall = 751.0

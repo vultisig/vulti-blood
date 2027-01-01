@@ -93,6 +93,9 @@ const PACES: (f32, f32) = (0.26179939, -0.15707963)
 
 /// Something happened that a page may show.
 pub fn App.page_anew(mut s: App) { s.page_turn += 1 }
+/// The same of what nobody did: a clock, a job that is done, a word from another device. While nobody can see the locked window its page stays as it is, and is
+/// built anew when it comes in sight (`sighted`). With a vault open it is built as ever.
+fn App.page_later(mut s: App) { if s.sight || s.open.there() { s.page_anew() } }
 
 /// A part of the home that only what happens can change: while nothing but the sky moves it is put there as it was, neither built nor laid out nor measured anew.
 /// What `body` shows has to follow from the state alone, never from the clock (`orbit`, `sky`, `wave.progress`).
@@ -203,7 +206,7 @@ fn draw_sky(s: App, mut v: ui.View<Msg>, c: app.look.Ink, width: f32, height: f3
 fn Orbit.lively(o: Orbit) -> bool { o.left > 0.0 }
 
 /// Whether anybody can see the window: not minimised, covered whole or behind a lock (`app.host.Now.Hidden`). The rings go on from where they stood.
-fn App.sighted(mut s: App, seen: bool) { s.sight = seen; if !seen { s.orbit.last = 0 } }
+fn App.sighted(mut s: App, seen: bool) { s.sight = seen; if seen { s.page_anew() } else { s.orbit.last = 0 } }
 
 /// The app is in front again: opening it is what set the rings turning the first time too.
 fn App.shown_again(mut s: App) { app.system.look_at_switches(mut s); if s.focus_scene() == .Home { s.orbit.left = SETTLE; s.orbit.last = 0 } }

@@ -67,7 +67,7 @@ fn App.unread_said(s: App) -> str { s.t(if s.main_unread == .No { app.places.UNR
 fn App.drop_check(mut s: App) needs { app.device.Keys } { if std.mem.replace(mut s.let_key, false) && !s.open.there() { app.device.Keys.let_go() } }
 
 pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
-    s.page_anew()
+    s.page_later()
     s.now = app.device.Now.seconds()
     let waits: Vec<Do> = []
     s.copied_all = false

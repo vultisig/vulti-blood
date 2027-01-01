@@ -1159,9 +1159,10 @@ const COPIED_FOR: i64 = 2
 const SECRET_FOR: u64 = 60000
 
 pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
-    s.page_anew()
     // What nobody did does not count as being there.
-    if !(msg is .Now { .. } || msg is .Tick || msg is .LookIdle || msg is .Rang || msg is .Size { .. } || msg is .CopiedOver { .. } || msg is .Sys { .. }) { s.touched_at = s.now; s.untouched = 0.0 }
+    let alone = msg is .Now { .. } || msg is .Tick || msg is .LookIdle || msg is .Rang || msg is .CopiedOver { .. } || msg is .Sharing { msg: .Meet }
+    if alone { s.page_later() } else { s.page_anew() }
+    if !(alone || msg is .Size { .. } || msg is .Sys { .. }) { s.touched_at = s.now; s.untouched = 0.0 }
     // Work (including Inbox and Lock) changes the page by itself, and whatever message comes next is the first to see it.
     let before = if s.wave.known { s.wave.last } else { s.focus_scene() }
     let action = orbit_action(msg)
