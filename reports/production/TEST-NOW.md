@@ -11,6 +11,11 @@ takes 142 s there, against 4 s in 26.9**, because the key's picture goes by a pu
 build is the new candidate, with a further wiping of the watch's memory in it. What was being built for 4455 is still listed below as it comes, marked
 so, and is not walked at length. **4448 stays the build to try**; where a row says 4455, that package has the fault above. Use devices of one build together.
 
+**The new candidate will be 4459** (the landing session, 1 January, 09:57 UTC): 4458, which mends that (some 5 s in RELEASE builds), and a mend for a save that a phone can
+cut off when the app is left. In TEST builds (Windows TEST, `mac.sh`, `iphone.sh`) making a vault on two networks **still takes minutes** from 4458 on, known: put both
+devices on one network for it. To try on both phones with 4459: open a large vault, Save and at once home, twenty times; then the same with the app swiped away: every
+login is there.
+
 Made for 4455 and not in the table, for who wants them: Windows, [run 53114239392](https://github.com/vultisig/vulti-blood/actions/runs/53114239392), to 15 January, nothing run of these files yet: x64 setup.exe
 `e5d97bf6958a0683df518390afa9480fe04f59af5c571b9285f434666cb0c5e6`, .msi `9fcb96010a46055a6c9fa57c9b5746002f8d1e2bc61f6705c9d5daed7a870b69`; arm64 setup.exe
 `c69ee0b41505b115979667e95e93f8819272c67546a32bf3f9db8d376d077c38`, .msi `cbcb74504ee11f862862c5163f5879c84dce6b3b4112b28673b70ca8a36462af`. The release build
