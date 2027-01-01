@@ -378,6 +378,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                 ui.android.cancel(mut d.view.inner.window)
                 dismiss_paste(mut d.front)
                 still_hidden(mut d.front.s)
+                eye_rest(mut d.front.s)
                 app.auto.left(mut d.front.s)
                 if app.build_kind.LOOKS { app.phone.looks_from_now() }
                 d.layout_pending = true
@@ -385,13 +386,14 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                 d.reader.forget()
                 d.front.visible(false)
             }
-            app.phone.COVERED => { stop_pinch(mut d.front.s); ui.android.cancel(mut d.view.inner.window); dismiss_paste(mut d.front); d.reader.forget(); d.layout_pending = true; d.unseen = true; d.front.covered() }
+            app.phone.COVERED => { stop_pinch(mut d.front.s); ui.android.cancel(mut d.view.inner.window); dismiss_paste(mut d.front); d.reader.forget(); d.layout_pending = true; d.unseen = true; eye_rest(mut d.front.s); d.front.covered() }
             app.phone.SHOWN => {
                 app.auto.back(mut d.front.s)
                 d.front.lit = false
                 d.front.returns(app.phone.since_start_ms())
                 d.front.visible(true)
                 d.front.s.shown_again()
+                eye_wake(mut d.front.s)
                 d.front.s.refresh_phone_dates()
             }
             app.phone.NEWS => if !app.auto.look(mut d.front.s) { app.phone.looked(0) } else { d.front.looks = true }
@@ -507,7 +509,8 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     if ev.kind == ui.engine.EV_TICK {
         let camera = d.front.s.items.eye.camera
         let slot = d.view.inner.window.surface(app.host.CAMERA_SLOT)
-        app.phone.place(mut d.front.eye, camera, slot)
+        let free: Option<[app.phone.Free; 6]> = if camera_full(d.front.s, d.front.h) { .Some(camera_over(d.view.inner.window)) } else { .None }
+        app.phone.place(mut d.front.eye, camera, slot, free)
     }
     if d.front.presence == .Visible && (d.front.finger.is_some() || d.front.back.is_some() || d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.rang || app.dates.wants(d.front.s.words.book)) { r = r | ui.android.REQ_WANTS_FRAME }
     // Answers ring. What does not is looked at now and then, and nothing else wakes a phone on which nothing moves.
@@ -808,6 +811,7 @@ fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
 
 /// The app inside the bars, the cutout and the keyboard; its colour behind them.
 fn picture_of(f: Front, mut v: ui.View<Msg>) {
+    if camera_full(f.s, f.h) { paint_camera(f, mut v); return }
     let c = app.look.ink(f.s.dark)
     let pad = ui.Insets { left: f.edge.left, top: f.edge.top, right: f.edge.right, bottom: f.edge.bottom }
     v.stack("phone", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.surface), pad }) }) { mut v =>
