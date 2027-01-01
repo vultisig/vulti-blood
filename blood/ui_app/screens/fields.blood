@@ -53,8 +53,8 @@ fn typed_heard(at: u64, secure: bool, move e: ui.InputEvent) -> ui.Reply<Msg> {
 /// `hint`: what stands in a form's field while it is empty (`prompt:`); `wand`: Generate password after the eye.
 fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sign: str, h: f32, lines: bool, hidden: bool, wand: bool, c: app.look.Ink) {
     let t = s.typed[at]
-    let masks = hidden || s.visible_item_input(at)
-    if lines && masks && !t.is_held() { if t.cell is .Some(cell) { key_lines(s, mut v, at, prompt, hint, cell, c); return } }
+    let masks = hidden || s.visible_item_input(at) || s.words.os.phone() && s.secure_now(at)
+    if lines && masks && !t.is_held() { if t.cell is .Some(cell) { key_lines(s, mut v, at, prompt, hint, cell, hidden, s.phone_form() && at == NOTES, h, c); return } }
     let page = h > 50.0 && h != LINE && !lines
     let focus = at == PASSWORD && masks && t.shown && !t.is_empty() && !t.is_held()
     let leading = focus || (s.phone_form() && (at == PASSWORD || at == NOTES))
@@ -180,12 +180,15 @@ fn key_hint(mut v: ui.View<Msg>, hint: str, c: app.look.Ink) {
     v.text_box("hint", hint, .Fixed { pt: 182.0 }, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_MONO), color: .Some(c.word) }))
     v.decorative()
 }
-fn key_lines(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, cell: ui.SecretText, c: app.look.Ink) {
+/// `hidden` false: notes, and what shows anyway. `leading`: with no name over it, which stands in it while it is empty. `h`: how high it is.
+fn key_lines(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, cell: ui.SecretText, hidden: bool, leading: bool, h: f32, c: app.look.Ink) {
     // Its name over it: a key is wider than what a label leaves.
     v.col("k$at", ui.Box { gap: 4.0, style: v.style(ui.Style { pad: KEY_PAD }) }) { mut v =>
-    app.look.say(mut v, "name", prompt, app.look.SMALL, ui.FACE_REGULAR, c.dim)
-    v.decorative()
-    v.stack("in", ui.Box { min_h: 47.5 }) { mut v =>
+    if !leading {
+        app.look.say(mut v, "name", prompt, app.look.SMALL, ui.FACE_REGULAR, c.dim)
+        v.decorative()
+    }
+    v.stack("in", ui.Box { min_h: if hidden { 47.5 } else { std.num.max(h - (if leading { 22.0 } else { 40.0 }), 47.5) } }) { mut v =>
     if s.typed[at].count() == 0 { key_hint(mut v, if hint.is_empty() { prompt } else { hint }, c) }
     v.scroll("t$at", ui.Box { h: .Hug, max_h: 12.0 * 16.0 }) { mut v =>
         let st = v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(c.word) })
