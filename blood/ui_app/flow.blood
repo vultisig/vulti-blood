@@ -543,6 +543,10 @@ pub fn App.end_slept(mut s: App, id: u8) -> bool {
     s.version_up()
     true
 }
+/// A link with this app at the other end, and it has no name (`WAYS`).
+fn Flow.is_plain(f: Flow) -> bool { f.turn == .Linked && f.ch.blood && f.ch.salt.is_empty() }
+/// Such a one with that device. `host`: this side was dialled.
+fn App.is_surplus(s: App, peer: u8, host: bool) -> bool { s.flow.is_plain() && s.flow.peer == peer && s.flow.ch.host == host }
 /// Two that connect to each other at once are through with it sooner.
 pub const SILENT: u64 = 5
 
