@@ -65,7 +65,9 @@ priv fn epoch(mut c: Conn, now: u64) {
 
 /// Something was lost: `ssthresh` for it. The caller sets the window.
 priv fn loss(mut c: Conn, now: u64) {
-    c.calm = if c.cwnd < c.lost_at + c.lost_at / 2 { std.num.min(2 * c.calm, MOST_CALM) } else { CALM }
+    c.quick = std.num.min(c.quick, c.srtt)
+    // Not as the window was tried wider, and the way was no longer: a packet that got lost, and no word on how much fits.
+    c.calm = if !relayed(c) && c.ssthresh != NEVER && c.srtt <= c.quick * 9 / 8 { 1 } else if c.cwnd < c.lost_at + c.lost_at / 2 { std.num.min(2 * c.calm, MOST_CALM) } else { CALM }
     c.calms = 0
     c.lost_at = c.cwnd
     c.start.end = c.max
@@ -107,7 +109,7 @@ priv fn grow(mut c: Conn, n: u64, most: u64, used: bool, now: u64) {
     }
     if used && left > 0 {
         avoid(mut c, left, now)
-        if relayed(c) { calms(mut c, now) }
+        calms(mut c, now)
     }
 }
 
@@ -120,6 +122,7 @@ priv fn widen(mut c: Conn, now: u64, slowly: bool) {
 
 /// By a relay a loss says that its 32 places for a device were full for a moment, and not that the way is. So once some round trips brought neither a loss nor a longer
 /// way the window grows by a quarter each, as at the end of the first doubling. If that loses something at much the same window, twice as many are waited for.
+/// Directly it is the same: the curve alone takes ten seconds at 90 ms there and back to make up for one packet in a thousand, and a way that is full is a longer one.
 priv fn calms(mut c: Conn, now: u64) {
     c.quick = std.num.min(c.quick, c.srtt)
     if !before(c.start.end, c.una) { return }

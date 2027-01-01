@@ -415,3 +415,41 @@ test "a way that is back after half a minute: what waited goes at once if somebo
         }
     }
 }
+
+/// How long 10 MB take, one way, directly.
+fn directly(f: tcp6.sim.Faults, seed: u64) -> (u64, u64) needs { std.sys.Random } fails { std.os.Errno } {
+    let o = tcp6.Options { widest: 8 << 20, offers: 4 << 20, stamps: true, begins: 55 }
+    let n = tcp6.sim.Net.new(f, seed, o, o)?
+    n.b.listen(80)
+    let id = n.a.connect(tcp6.sim.B, 80, n.now)
+    let began = n.now
+    let data = std.rand.stream_bytes(seed, 65536)
+    let (sent, got, size): (u64, u64, u64) = (0, 0, 10_000_000)
+    let there: Option<tcp6.Id> = .None
+    let into = std.bytes.Bytes.new()
+    while got < size && n.now < began + 60_000 {
+        n.step()
+        if there.is_none() { there = n.b.accept(80) }
+        while sent < size {
+            let took = n.a.write(id, data[0..std.num.min(65536, size - sent)])
+            sent += took
+            if took == 0 { break }
+        }
+        if there is .Some(t) { into.clear(); got += n.b.read(t, mut into, std.u64.MAX) }
+        if got < size && !n.advance() { break }
+    }
+    (n.now - began, n.counts().1)
+}
+
+test "one packet in a thousand gets lost on a direct way: a file is there in seconds, and a way that is full is not flooded for it" {
+    provide { std.sys.Random.Fixed } {
+        // 9.2 s in the middle and 11.2 at most before.
+        let all: Vec<u64> = []
+        for seed in 1..10u64 { all.push(directly(tcp6.sim.Faults { delay_ms: 45, queue: 1000, per_ms: 100, loss: 1 }, seed)?.0) }
+        all.sort()
+        assert all[4] <= 3000 && all[8] <= 5000
+        // 2 Mbyte a second with room for 30 packets: of 8700 no more than one in twenty-five is thrown away.
+        let (ms, lost) = directly(tcp6.sim.Faults { delay_ms: 45, queue: 30, per_ms: 2 }, 1)?
+        assert ms <= 6500 && lost <= 350
+    }
+}

@@ -269,7 +269,15 @@ pub fn name_of(c: app.link.Channel) -> str {
 pub fn sessions(c: app.link.Channel, mut all: Vec<(str, bool)>) { for x in c.many { for l in x.lanes { all.push((l.sid.clone(), false)) } } }
 
 /// When it is to be looked at again, by `Link.now`.
-pub fn due(c: app.link.Channel) -> u64 { for x in c.many { return x.link.due_at() }; std.u64.MAX }
+pub fn due(c: app.link.Channel) -> u64 needs { app.link.Link } {
+    for x in c.many {
+        let t = x.link.due_at()
+        // This side seeks a way too from then on (`wants`), and nothing else may happen before.
+        if !x.dials && x.bare != 0 && !x.link.is_over() && app.link.Link.now() < x.bare + BOTH_AFTER { t = std.num.min(t, x.bare + BOTH_AFTER) }
+        return t
+    }
+    std.u64.MAX
+}
 
 /// Which libraries are to be dialled for it: tailcat, iroh. The local network finds its devices by itself. Two connections of one library are no two ways: they go by the same
 /// socket and the same relay, and what stops the one stops the other. So the second has to be of another.

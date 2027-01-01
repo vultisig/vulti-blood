@@ -1,6 +1,6 @@
 # The ledger: how far each platform is
 
-Built by `checks/ledger/build.py` from main f267c59d (2027-01-01T07:32:37+00:00); do not edit. Released app: vultisig/vulti `3f6bfc16`. Every cell with a value has its file and commit in `ledger.tsv` and in the source lists below.
+Built by `checks/ledger/build.py` from main 01c40996 (2027-01-01T08:42:37+00:00); do not edit. Released app: vultisig/vulti `3f6bfc16`. Every cell with a value has its file and commit in `ledger.tsv` and in the source lists below.
 
 **Reading it.** *yes* needs a cited line that is still in the repository; *part* is some of the feature; *no* is a cited failure or difference; *no evidence* is neither. A test is cited, not rerun by this script. An emulator is not a device; a run of the Swift app over the Blood core is not a run of the Blood app. *Fully evidenced* is yes in all five.
 

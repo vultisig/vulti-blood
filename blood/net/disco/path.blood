@@ -29,6 +29,8 @@ struct Known {
     called: bool,
     /// Its packets may come from here.
     source: bool,
+    /// When a ping from here was last answered with one (`Path.back`).
+    back: Option<u64>,
 }
 
 @derive(Copy)
@@ -170,7 +172,17 @@ pub fn Path.ping(mut p: Path, tx: [u8; 12], from: End, now: u64) -> bool {
         return true
     }
     if p.known.len() >= MAX_KNOWN { prune(mut p, now) }
-    if p.known.len() < MAX_KNOWN { p.known.push(Known { end: from, pinged: .None, heard: .Some(now), heard_tx: tx, called: false, source: true }) }
+    if p.known.len() < MAX_KNOWN { p.known.push(Known { end: from, pinged: .None, heard: .Some(now), heard_tx: tx, called: false, source: true, back: .None }) }
+    true
+}
+
+/// After `ping`: whether to ping it there at once, and not at the next turn, up to five seconds later. Its router lets ours in since it sent this, and may have
+/// turned the last one away. Once in five seconds.
+pub fn Path.back(mut p: Path, to: End, now: u64) -> bool {
+    if p.direct(now) is .Some(_) { return false }
+    let .Some(i) = index(p, to) else { return false }
+    if p.known[i].back is .Some(at) { if at + PING_EVERY > now { return false } }
+    p.known[i].back = .Some(now)
     true
 }
 
@@ -203,7 +215,7 @@ pub fn Path.called(mut p: Path, ends: Vec<End>, now: u64) -> Todo {
         // Go does not try these either: they need the name of an interface.
         if is_v6(e) && e.ip[0] == 0xfe && e.ip[1] & 0xc0 == 0x80 { continue }
         if index(p, e) is .Some(i) { p.known[i].called = true } else if p.known.len() < MAX_KNOWN {
-            p.known.push(Known { end: e, pinged: .None, heard: .None, heard_tx: [0; 12], called: true, source: false })
+            p.known.push(Known { end: e, pinged: .None, heard: .None, heard_tx: [0; 12], called: true, source: false, back: .None })
         }
     }
     for k in mut p.known { k.pinged = .None }

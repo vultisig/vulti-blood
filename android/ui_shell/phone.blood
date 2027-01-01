@@ -12,7 +12,7 @@ shareable extern service Java {
 
 /// A relay's certificates are judged as on the other systems but Apple's; and this phone tells its addresses of IPv6 too, which nobody else finds out here.
 /// No state, and called on threads of its own.
-pub layer Trust: libtailcat.Trust needs { Java } {
+pub layer Trust: libtailcat.Trust needs { Java, std.os.Libc } {
     fn who() -> libtailcat.Who { .System }
     fn trusts(_chain: Vec<Vec<u8>>, _host: str) -> bool { false }
     fn ends() -> Vec<u8> {
@@ -20,6 +20,7 @@ pub layer Trust: libtailcat.Trust needs { Java } {
         let n = Java.ends(mut b)
         libtailcat.listed_ends(b[..std.num.min(n, b.len())])
     }
+    fn widen(fd: std.os.Fd) { let _ = libtailcat.widened(fd) }
 }
 
 // Phone.java has the same numbers.
