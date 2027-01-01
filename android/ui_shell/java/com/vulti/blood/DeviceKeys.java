@@ -146,9 +146,12 @@ final class DeviceKeys {
     static synchronized byte[] agree(byte[] peer, boolean slot) throws Exception {
         String alias = slot ? SLOT : QUICK;
         KeyStore ks = store();
+        Key key = ks.getKey(alias, null);
+        // Android has deleted it already.
+        if (key == null) return new byte[0];
         try {
             KeyAgreement a = KeyAgreement.getInstance("ECDH", STORE);
-            a.init(ks.getKey(alias, null));
+            a.init(key);
             a.doPhase(point(peer), true);
             return a.generateSecret();
         } catch (UserNotAuthenticatedException e) {
