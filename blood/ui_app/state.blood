@@ -1475,7 +1475,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             }
             s.menu_at = app.MenuPlace { x, y, which, at }
         }
-        .UploadPhoto => { s.menu = 0; if s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding && s.asks.is_empty() { s.ask(.Run, .Photos { most: 1 }, .Way { wanted: .Photo }) } }
+        .UploadPhoto => { s.menu = 0; if s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding && s.no_panel() { s.ask(.Run, .Photos { most: 1 }, .Way { wanted: .Photo }) } }
 
         // Not over a form whose Save waits for another: it would go with the form.
         .Add => { s.menu = 0; if s.form_taken() { return }; if s.open.there() { s.close_form(); s.sheet = .Login { id: "" } } else { add_locked(mut s) } }

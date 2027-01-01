@@ -22,6 +22,19 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.vb-picture_key]
 opt-level = 3
+# These six spend their minutes in their own crate's code too: 7 minutes of tests became 3 on one machine, the same tests.
+[profile.dev.package.vb-sjson]
+opt-level = 3
+[profile.dev.package.vb-merge]
+opt-level = 3
+[profile.dev.package.vb-list-model]
+opt-level = 3
+[profile.dev.package.vb-health]
+opt-level = 3
+[profile.dev.package.vb-vaults]
+opt-level = 3
+[profile.dev.package.vb-password-import]
+opt-level = 3
 
 # Each test program links vulti-core whole: with full debug info about 200 MB each, 24 GB for the workspace. A panic names its file and line
 # without any; a backtrace's lines need only the line tables, and those are kept for this workspace's own crates. In a dependency a
