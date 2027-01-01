@@ -4,28 +4,18 @@ The owner, 31 December: "get all platforms ready to test as fast as possible". O
 session. **Test builds, for made-up vaults only**: no cryptographer has reviewed this; nothing here is signed with
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
-## 4455 is no longer the candidate. Try 4448
+## Being built: THE CANDIDATE, 26.46 (4459), main c7a6a9aa5d69c1ad82d31eb0cb82cdfd24f65e8f
 
-4455 (main a02a426ee1c920cc1ce2e1af293601a82beca6e7) has one fault too many to go to people: **making a vault on two devices that are not on one network
-takes 142 s there, against 4 s in 26.9**, because the key's picture goes by a public relay (the coordinating session). The mend lands next, and that
-build is the new candidate, with a further wiping of the watch's memory in it. What was being built for 4455 is still listed below as it comes, marked
-so, and is not walked at length. **4448 stays the build to try**; where a row says 4455, that package has the fault above. Use devices of one build together.
+Begun 1 January 2027, 10:20 UTC, every platform. **Not green yet**: fast gate 1096 of 1096 on Linux; the slow gate, arm64, Windows and twenty busy onlooker runs
+are running. Toolkit cffac068, the compiler as before. Its packages come into the table below one by one; **until a row says 4459, take its 4448**, and use devices of
+one build together.
 
-**The new candidate will be 4459** (the landing session, 1 January, 09:57 UTC): 4458, which mends that (some 5 s in RELEASE builds), and a mend for a save that a phone can
-cut off when the app is left. In TEST builds (Windows TEST, `mac.sh`, `iphone.sh`) making a vault on two networks **still takes minutes** from 4458 on, known: put both
-devices on one network for it. To try on both phones with 4459: open a large vault, Save and at once home, twenty times; then the same with the app swiped away: every
-login is there.
+To try with 4459, the most wanted first, with test vaults: 1. Both phones: a large vault, a login saved and at once the home screen, twenty times; the same with the app
+swiped away right after Save; start again: every login is there. 2. In RELEASE builds: make a vault on two devices on different networks: some 5 s. **In TEST builds
+of 4459 (Windows TEST, `mac.sh`, `iphone.sh`) that still takes minutes**, known, mended there in 4460: put both on one network for it. 3. Lock the laptop, wait a minute, ask for
+a code with the phone open; then with both locked.
 
-Made for 4455 and not in the table, for who wants them: Windows, [run 53114239392](https://github.com/vultisig/vulti-blood/actions/runs/53114239392), to 15 January, nothing run of these files yet: x64 setup.exe
-`e5d97bf6958a0683df518390afa9480fe04f59af5c571b9285f434666cb0c5e6`, .msi `9fcb96010a46055a6c9fa57c9b5746002f8d1e2bc61f6705c9d5daed7a870b69`; arm64 setup.exe
-`c69ee0b41505b115979667e95e93f8819272c67546a32bf3f9db8d376d077c38`, .msi `cbcb74504ee11f862862c5163f5879c84dce6b3b4112b28673b70ca8a36462af`. The release build
-of the same run: check 0, neither of the two parts below in it.
-
-Linux 4455, all six in the Linux session's chat (x64 .deb and .rpm the same bytes on two machines; check 0 of 54; every script of 4448's row green on x64; a code asked
-for while both devices are locked shows on the other within 0.1 s): amd64.deb `2c0ff0845800d2c5d639aa07c07637ac944027bc6a1cd19d83de941e73a7382c`, x86_64.rpm
-`9a8228421cd3bfd29c5e0d5b8531b371222364a66a6093db2e14904ef933ff17`, x86_64.AppImage `b8d710f275dcdc69b5523dff92a0c567673d86b2b3f7498a65b9159806f89d87`, arm64.deb
-`555e7fe06bf8d10f211c336b67885f052de85606f10438341e06d66ee6ef062a`, aarch64.rpm `57554a71355f90d884c99e7e97a03f4dad80aa2ac07610cba79e081f9fcffe48`, aarch64.AppImage
-`54eb13788a044000e0b9631aae9898660b9bc6acb14286e57ac447c0f35adfbf`.
+4455 (a02a426e) was the candidate for an hour and is dropped: a vault on two networks took 142 s in it, against 4 s in 26.9. Rows that say 4455 have that fault.
 
 **Two parts of the link between devices wait for a cryptographer** (iroh's direct way, `reports/net/iroh/path-nonce.md`; one link over every way,
 `reports/net/ways.md`; decisions 95 and 96). They are **off in release builds**, and a release build with one of them on is refused. They are **on in test
@@ -36,7 +26,7 @@ and that people would not get, and their link can behave differently from the ca
 
 Every platform is there since 1 January 2027, 06:45 UTC, but the Mac and the iPhone, which their agents build. Test packages, not the candidate: fast
 gate 1060 of 1060 on Linux; the slow parts were not run on 4448 itself, but were green on 4447 before it and on 4450 after it, which holds all of it
-(the coordinating session). The faults below name the build that mends them, for who still has an older one. The next round is from the new candidate.
+(the coordinating session). The faults below name the build that mends them, for who still has an older one. The next round is the one above.
 `release/green` stands at 4424. Compiler 565f42c7, toolkit 7877893d. The Mac and the iPhone get 4448; 4447 if Xcode does not build that.
 
 | Platform | File | Install | Try first | Stands |
