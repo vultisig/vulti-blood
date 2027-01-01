@@ -1318,3 +1318,22 @@ simulator, iPhone-like build, test vault; once each.
   Kind, Name, Number, Issuer, Notes, Network name give theirs, Password only its name.
 - **An Unlock ending at "failed":** not seen, but these openings are with the key and show no code, so they say nothing of that fault.
 - Not run: (b) here, as agreed; (e), (f), (g); an iPhone.
+
+**89, for 27.4: 7f71e6846 in the simulator (iPhone, iOS 27.2, the phone's own names, test vault), 1 January, 23:16 to 23:50.** All four are good. One serious thing found beside them, in 27.3 as well: see "the key's file" below.
+- **(a)** A PDF's page with its picture, scrolled to the end, 20 s in Settings and back: the same place to the pixel by eye, 2 of 2. The app's log of the page not looked at beyond that; a photo's page not tried.
+- **(b)** VoiceOver's list of an ID's form: "Kind", "passport", "Name", "test lamp", "Number", "n123", "Issuer or country", ... Each name once, each value once.
+- **(c)** 40 of 40 heard exactly once, none lost, none twice. A counter in my own copy counts what the app hears. A file's form: Save 20 times, 10 as the keyboard came, 10 as it went, 5 to 445 ms after it began, held 90, 160 or 240 ms; the button moved up to 156 points under the finger.
+  A login's form: Save 10 times as the keyboard came. Settings' Done 10 times, gone to from the focused search, so that the keyboard went meanwhile (Done stands on a page without a field). The finger was given to the app's view by a script, not by a hand on glass.
+- **(d)** Container checked to be the simulator's, all copied with checksums, then the folder MOVED.
+  - The right key leads to "The vault on this device is incomplete", "Choose backup". The backup of this same vault (21:06) goes on to "Restore backup", into the second place, with the old key, a new key, two saved copies, the check of one, and a backup.
+  - The restored vault has the five files that were there at 21:06; the login (21:17) and the photo (21:10) came later and are rightly not in it.
+  - The first vault's parts in the group: no byte changed by all this (only the shared `help-done.json`, and `active-vault` is new).
+  - The folder put back (23 of 23 files the same, also just before opening; `second-vault` laid beside them): switched by the shield, the first vault opens with its old key, all 5 rows, the login with its note, all 6 files. After opening one file in `slots` differs, as opening writes.
+  - With the folder gone "How Vulti works" shows again once. Small.
+  - In the green vault the switch Passwords / Files stays red, everything else is green. Small.
+- **The key's file: "Keep Both" destroys the other vault's key. Please look at this before 27.4, perhaps before anyone makes a second vault.** Every picture key is called `Picture.png`. Saving the second vault's key into the folder that holds the first one's, iOS asks Replace / Keep Both / Stop. I pressed **Keep Both**: the old file was overwritten all the same, 2 of 2 (once by place, once by the button's name).
+  iOS's own log shows its Files service doing the copy; the app only hands over its copy in tmp. The app then says "That copy could not be checked. Save it again in another place.", which is right about the new key and too late for the old one. For a vault of one device and a key that was the only way in (here I had a copy).
+  Seen only in the simulator; whether a real iPhone does the same is not known, but "Replace" would do it anywhere.
+  The app can avoid the question: a name that differs for each key, without telling what it is (`broken.sh` rightly forbids a telling name; `filer.blood` and `recovery_file` know the name `Picture.png`). A backup's name has only the day, so a second one on the same day meets the same question. I changed nothing.
+
+**88, 27.3 b0ad50d98:** built for the phone from a clean checkout and signed offline, not installed: 27.3 (5403), the three entitlements and all names the same as the earlier signed build, 29.4 MB, program 8f88939297cc. It waits for the owner's word in my session. On the phone now: 26.46 (4462).
