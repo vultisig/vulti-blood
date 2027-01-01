@@ -109,6 +109,8 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     s.hand_out()
     s.gather()
     s.hear()
+    // What a job just brought to say to the other devices, a code that is asked for first of all, goes now: the sessions were looked at before it, and the next turn may be long.
+    if s.has_word() && !s.saving() && !s.own.wait && !s.locks_next() { s.pass_codes() }
     for f in move std.mem.replace(mut s.left, []) {
         let was = std.mem.replace(mut s.flow, move f)
         s.hang_up(if s.flow.turn == .Linked { "bye" } else { "cancelled" })
@@ -160,11 +162,14 @@ pub fn App.has_todo(s: App) -> bool { !s.todo.is_empty() && (!s.own.wait || (s.o
 
 /// Whether something may come that rings no bell, or the next turn has work: the loop looks often then. Jobs ring (`serve`).
 /// While hiding or preparing a drag, also check for a completed job if its wake-up was missed.
-pub fn App.polls(s: App) -> bool { s.vault_due() || s.lock_due() || (s.hiding && s.is_running("hide")) || (s.sharing.key_drag.held && s.is_running("sharing")) || s.late_since != 0 || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.polls(s: App) -> bool { s.has_word() || s.vault_due() || s.lock_due() || (s.hiding && s.is_running("hide")) || (s.sharing.key_drag.held && s.is_running("sharing")) || s.late_since != 0 || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+
+/// Something for the other devices waits for the next look at the sessions, which takes all of it whether one is open or not.
+pub fn App.has_word(s: App) -> bool { !s.items.split.out.is_empty() || s.items.asks.out.any({ o => o.way == 0 }) }
 
 /// The next turn has work that waits for nobody, and rings no bell: it comes at once, and not with the next tick. What waits for a job, the keys or a save is not
 /// that: it would be asked for again and again, and a job rings.
-pub fn App.goes_on(s: App) -> bool { !s.saving() && !s.own.wait && !s.halfway() && (s.landed || s.more || s.heeding || !s.todo.is_empty()) }
+pub fn App.goes_on(s: App) -> bool { !s.saving() && !s.own.wait && !s.halfway() && (s.landed || s.more || s.has_word() || s.heeding || !s.todo.is_empty()) }
 /// So many turns may come at once one after another; then one waits for its tick, whatever it is that does not end.
 pub const AT_ONCE: u64 = 500
 
@@ -173,7 +178,7 @@ pub const AT_ONCE: u64 = 500
 pub fn App.looks(s: App) -> bool { s.waits() || app.auto.leaves(s) || thumbs_due(s) || app.system.box_waits(s) || app.dates.wants(s.words.book) }
 
 /// Whether something may come without a key pressed.
-pub fn App.waits(s: App) -> bool { s.vault_due() || s.lock_due() || s.first_backup_due() || s.late_since != 0 || (s.own.wait && s.own.again_at != 0) || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.waits(s: App) -> bool { s.has_word() || s.vault_due() || s.lock_due() || s.first_backup_due() || s.late_since != 0 || (s.own.wait && s.own.again_at != 0) || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 fn App.uses_due(s: App) -> bool { s.open.there() && !s.saving() && (s.own_uses.of != s.open.unlocked || s.own_uses.seen != s.open.version) }
 
