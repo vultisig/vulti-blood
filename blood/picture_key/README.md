@@ -14,12 +14,12 @@ dependency; the merge can check nothing changed with `git hash-object`:
 
 | File | Git blob (as in commit 39642ca) |
 |---|---|
-| `base/rng.blood` | `a9c5b2f2364499cfd3b37b79e1e8f7aacfd70841` |
+| `base/rng.blood` | `fb91df98eb749ad12e78bdd3778ae03057b05401` |
 | `base/libm.blood` | `ba3eda76e8cf93fa504e2e4e1d1e98d4cb985567` |
-| `base/image.blood` | `0be1042903d6a678ba010fd94b6482a95c4a77cb` |
-| `base/fft.blood` | `40912278279432afc07a69aad4ba7deccc1dd554` |
+| `base/image.blood` | `8371776ead9738d4b8d29b95f44fdd633d3551f7` |
+| `base/fft.blood` | `38de999757808f33d4ffe0a1adb8f511e2afc3ee` |
 | `base/conv.blood` | `4ad57a52691a545409350d73995aa027fdb19ad3` |
-| `base/par.blood` | `40965931cb87016019b88e156b86d94bc502963b` |
+| `base/par.blood` | `2786b23926c3810ca628059a58e07f331bb0a8a9` |
 
 They are the hardened base (`blood/picture/HARDENING.md`), as is the Rust
 this is compared with (3f6bfc16).
@@ -31,7 +31,7 @@ tries (`gallery.blood` only because `attack.blood` uses its `total_cmp`):
 
 | File | Git blob (as in commit f0544a3) |
 |---|---|
-| `gallery/attack.blood` | `5cf309e599a82dc6cbfa92eb6ec424aaabd56c14` |
+| `gallery/attack.blood` | `897da17e594c4527b488bbcd69aee2714ccf84f0` |
 | `gallery/gallery.blood` | `e432822f4595dbfb7b4d7c20c0f1219f4a99d20c` |
 | `gallery/libmf.blood` | `89ccf8993948b8e2b02854f3cd884e21247171e9` |
 

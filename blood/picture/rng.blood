@@ -12,6 +12,14 @@ pub fn Rng.new(seed: u64) -> Rng {
     Rng { state: seed ^ 0x9E37_79B9_7F4A_7C15 }
 }
 
+/// The generator of `seed` after `n` numbers: each adds the same to the state.
+@overflow(wrap)
+pub fn Rng.after(seed: u64, n: u64) -> Rng {
+    let r = Rng.new(seed)
+    r.state = r.state + n * 0x9E37_79B9_7F4A_7C15
+    r
+}
+
 @overflow(wrap)
 pub fn Rng.next(mut r: Rng) -> u64 {
     r.state = r.state + 0x9E37_79B9_7F4A_7C15
