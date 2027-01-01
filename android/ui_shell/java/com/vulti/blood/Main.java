@@ -26,6 +26,8 @@ public final class Main extends Activity {
         // A build that takes the released app's place shows nothing of a vault in a screenshot or among the recent apps, as that one's MainActivity.
         if (!Phone.pictured(this))
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        // The app switcher's picture would stay when the vault is locked. Screenshots are not touched by it.
+        if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
         getWindow().setDecorFitsSystemWindows(false);
         getWindow().setStatusBarColor(0);
         getWindow().setNavigationBarColor(0);
