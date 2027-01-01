@@ -98,6 +98,7 @@ jobs:
       - { name: The times of the app's files, if: "!cancelled()", run: 'checks/windows/runner.sh $P times' }
       - { name: The helpers' door, if: "!cancelled()", run: 'checks/windows/runner.sh $P door' }
       - { name: The accounts of one PC, if: "!cancelled()", run: 'checks/windows/runner.sh $P accounts' }
+      - { name: Two accounts many times, if: "!cancelled() && contains(inputs.only, 'many')", run: 'checks/windows/runner.sh $P many' }   # by hand alone
       - { name: "Pictures, codes in photos, PDF", if: "!cancelled()", run: 'checks/windows/runner.sh $P pictures' }
       - { name: A page of the web, if: "!cancelled()", run: 'checks/windows/runner.sh $P web' }
       - { name: The app's own tests, if: "!cancelled()", run: 'checks/windows/runner.sh $P tests' }
