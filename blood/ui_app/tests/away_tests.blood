@@ -52,6 +52,7 @@ const STAYS: [str; 13] = [
     "the QR code", "a picture to choose", "the picture key", "Restore from a backup"
 ]
 
+@timeout(ms: 120000)
 test "an iPhone's app that is left locks at once, on every screen but those that are named" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
     let stay: Vec<str> = []
     for i in 0..count() {

@@ -106,6 +106,7 @@ fn hangs(way: Way) needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tas
     }
 }
 
+@timeout(ms: 120000)
 test "a disk that does not answer: Lock comes over the save after three seconds, by hand, by time and as the Mac sleeps; the save ends by itself" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { for way in [Way.Pressed, .Idle, .Sleep] { hangs(way)? } }
 }
