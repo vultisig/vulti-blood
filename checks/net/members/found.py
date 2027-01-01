@@ -298,6 +298,14 @@ def own(devs, g):
     global V, owners
     h = Ours("H", places[len(owners) + 1]); was = (V, owners); V, owners = "blood test own", "oo"; g.start(), h.start(); g.first(); h.scan(g.shows_setup()); g.made(), h.made(); time.sleep(1); g.lock(), h.lock(); h.close(); g.close(); V, owners = was
     print("     the guest has a vault of its own", flush=True); found(devs, g)
+def idle(devs, g):
+    """All of the owner's devices are off, and nobody touches the guest: what its dialling costs, minute by minute, for MINUTES (10) from its last use on."""
+    shared_once(devs, g); [d.start() for d in devs[1:]]; [d.until("kept=1", 70) for d in devs[1:]]; time.sleep(2); [d.close() for d in devs]; g.close(); time.sleep(1); g.start(); time.sleep(.2)
+    def sent(): f = [l.split() for l in g.place.run("cat", "/proc/net/dev").splitlines() if "eth0" in l][0]; return int(f[1]), int(f[2]), int(f[9]), int(f[10]), sum("road: dial" in l for l in g.text()) if guest == "o" else 0
+    was = sent(); all_ = was; end = time.time()
+    for m in range(int(env.get("MINUTES", "10"))):
+        end += 60; time.sleep(end - time.time()); now = sent(); d = [b - a for a, b in zip(was, now)]; print(f"     minute {m + 1}: {d[3]} packets and {d[2]} bytes out, {d[1]} and {d[0]} in, {d[4]} dials ended", flush=True); was = now
+    d = [b - a for a, b in zip(all_, was)]; print(f"     in all: {d[2] + d[0]} bytes, {d[3] + d[1]} packets, {d[4]} dials ended", flush=True)
 def scans(devs, g):
     """The code of A is scanned N times, each by a device that has nothing: how long until it is taken, and whether it ever is not."""
     a, b = devs[0], devs[1]; opens(a, b, "first"); a.login("cedar.example", "Cedar-1!word"); time.sleep(1); [d.close() for d in devs[1:]]; a.shares("cedar.example"); at = g.place
@@ -311,7 +319,7 @@ def cold(devs, g):
     a, b, c = devs; shared_once(devs, g); a.close(); b.start(), c.start(); t = opens(b, c, "second"); say("B and C open, A never met since: they do not know the guest", since(b, with_guest(b), t, 20) is None)
     t = a.start()
     for d in (b, c): told(f"A is back, locked: {d.name} knows the guest", since(d, "members=1", t, 75)); told(f"and the guest is with {d.name}", since(d, with_guest(d), t, 90))
-def is_gone(g): return not (json.loads(ms[0].read_text()) if (ms := list((g.dir / "store").rglob("membership.json"))) else None) if guest in AGENTS else g.is_("gone=1" if guest == "r" else r"^(?!.*ship=)")
+def is_gone(g): return not (g.dir / "store/member.json").exists() if guest in AGENTS else g.is_("gone=1" if guest == "r" else r"^(?!.*ship=)")
 def codes(devs, g):
     """A is closed and B alone is open: the guest asks for a code, and saves a login."""
     a, *rest = devs; b = rest[0]; opens(a, b, "first"); a.login("cedar.example", "Cedar-1!word"); a.coded("cedar.example"); time.sleep(1); [d.close() for d in rest]; a.shares("cedar.example"); g.start(); g.join(a.share()); a.yes(); g.joined(); a.shared()
