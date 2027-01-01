@@ -102,12 +102,10 @@ wasm	U	nobody	reports/production/TEST-NOW.md	**Not run: Safari, a phone, pairing
 wasm	I	nobody	-	-	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): does not apply.
 wasm	S	red	reports/web/demo.md	The browser stores that key unsealed beside it	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): experiment as the honest end.
 wasm	T	red	reports/web/demo.md	| Touch ID, Secure Enclave | STAND-IN: the check always says yes; keys as above |	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): experiment as the honest end.
-wasm	C	nobody	-	-	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): wasm32 run queued with core.
 wasm	M	nobody	reports/web/demo.md	**Release build 4438** (main `7c86390a6`	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): 28 checks, 66 kills, 0 lost.
 wasm	H	device	reports/production/TEST-NOW.md	**Not run: Safari, a phone, pairing on this module.	A person opens app.html on a real computer, a phone, and Safari; make vault, reload, unlock, backup and restore
 wasm	D	run	-	-	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): from nothing in 8 minutes.
 wasm	E	run	reports/web/demo.md	twice with empty caches the same bytes	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): two clones, one archive.
-wasm	V	nobody	reports/web/demo.md	**Release build 4438** (main `7c86390a6`	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): wasm32 run queued with core.
 mac	L	run	-	-	Thin words: ui-text is in pinned toolkit 7877893d (move-0.0.27/toolkit.md), never pictured. Mac agent: render.md 5k/5l and pictures beside Swift app on 4439.
 chrome,edge,firefox	P	red	reports/speed-of-work/extension-and-web.md	The zip is 8 % larger than the released one (98,846 bytes, 91,151)	speed: no difference beside released 26.9 on Linux (40 rounds; two rows not run in Firefox); red by size only, if the zip counts
 wasm	P	red	reports/speed-of-work/extension-and-web.md	| Imported | 4,430 | 4,116 |	Judged on vulti-wip/wasm-rows 5516136c3 (not on main): 3.3 s stand-still, being mended.
@@ -136,3 +134,5 @@ windows	U	run	reports/windows/moves.md	**26 good, 0 bad.**	beside 26.9 on real W
 windows	S	run	reports/windows/moves.md	## Pictures and cards leave nothing in memory	picture wipe mended, card reader 0 left on x64/arm64 (run 53039163490). Not run on Windows: clipboard after paste; dumps and decoy not re-reported.
 android	C	green	reports/production/android-app.md	| Cases, and arguments damaged on purpose among them | 3,560,884; 706,095 |	android-arm64 library on 0.0.27, main 8e79fa732: 3,560,884 cases, 0 wrong, 0 traps, 6/6 broken copies caught; qemu, threads left out.
 android	V	green	reports/production/android-app.md	| Cases, and arguments damaged on purpose among them | 3,560,884; 706,095 |	core re-proved on 0.0.27 for android-arm64 (qemu); app scripts on the pin 61/61 (4443). No phone.
+wasm	C	red	reports/fork/move-0.0.27/core.md	**wasm32, 24 parts, two seeds, main 286eda071 by the pin**	3,560,884 cases, 2 wrong (hidden_picture_hide): the host's powf in Node; 0 wrong with glibc's. A browser uses its own powf.
+wasm	V	green	reports/fork/move-0.0.27/core.md	**wasm32, 24 parts, two seeds, main 286eda071 by the pin**	re-proved on the pin for wasm32: 24 parts x 2 seeds, 9/9 broken copies caught; the 2 wrong are the host's powf.
