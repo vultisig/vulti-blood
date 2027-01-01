@@ -81,7 +81,8 @@ export VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood VULTI_HOST_N
 sh release/build.sh windows-x64 /root/windows-x64 && sh release/build.sh windows-arm64 /root/windows-arm64
 ```
 
-- **Version**: `VERSION.BUILD` (26.46.46) in the installer, in Windows' list of programs and in the program's version resource (26.46.46.0); the
+- **Version**: every build is called `YY.BUILD` (26.64) and nothing else (decision 103); `release/version` has it, and the whole number the systems count by (4464),
+  which no file's name and no screen holds (`release/check.py`). On Windows: `VERSION.BUILD` (26.64.4464) in the program's version resource; the
   app reads it from that resource, and from `app.build_kind` when no installer stamped it.
 - **Names**: `VULTI_APP_NAME` (the folder in `%LOCALAPPDATA%`, the shortcuts, the helpers' way to the app), `VULTI_BUNDLE_ID` (the uninstall key
   and `Local\<id>`, the mutex of the one running app, which the installer looks for) and `VULTI_HOST_NAME`. `installer.nsi` holds no name.
