@@ -7,7 +7,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(root / "checks"))
 import brand, look
 POPUP = "blood/ext/browser/popup.html"
-READ = ["checks/brand.py", "release/look.py", "release/names.py", "release/lib.sh", brand.INK, brand.TONES, POPUP, *brand.FILES, *("release/gold/" + f for f in look.TWINS)]
+READ = ["checks/brand.py", "release/look.py", "release/names.py", "release/released.py", "release/released-names", "release/lib.sh", brand.INK, brand.TONES, POPUP, *brand.FILES, *("release/gold/" + f for f in look.TWINS)]
 
 
 def swap(f, a, b): t = f.read_text(); assert t.count(a), (f, a); f.write_text(t.replace(a, b))
