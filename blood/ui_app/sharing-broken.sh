@@ -208,8 +208,11 @@ ended: nobody notes who was a member~app/saves.blood~s/^        app.auto.note_en
 ended: a locked device does not note it~app/core/auto.blood~s/if all.is_empty() { k.drop(app.ended.FIELD) } else { .* }$/()/~a member that was away as it was removed is told
 ended: what was noted while locked is lost at the unlock~app/core/auto.blood~s/^        for e in app.ended.beside(k) { had.push(e.clone()) }$//~a member that was away as it was removed is told
 ended: it is not laid beside the vault~app/core/beside.blood~s/"tcs_at", app.ended.FIELD\]/"tcs_at"]/~a member that was away as it was removed is told
-ended: whoever has the identity is told, by any id~app/core/auto.blood~s/app.pair.same(e.identity, r.pin) \&\& e.id == (m.maybe("member") ?? "")/app.pair.same(e.identity, r.pin)/~a member that was away as it was removed is told
-ended: the handshake refuses it~app/core/auto.blood~s/^    for e in ended(s) { all.push(e.identity.clone()) }$//~a member that was away as it was removed is told
+ended: whoever has the identity is told, by any id~app/core/auto.blood~s/if !its_open \&\& e.1.id == (m.maybe("member") ?? "") \&\& /if !its_open \&\& /~a member that was away as it was removed is told
+ended: another id is answered as the open vault would~app/core/auto.blood~s/^        if was { over(mut r); return }$//~a member of before is told whatever is open here
+ended: told by the vault that is open alone~app/core/auto.blood~s/^    if mains(s) is .Some(o) {$/    if (!s.open.there() || opened(s)) \&\& mains(s) is .Some(o) {/~a member of before is told whatever is open here
+ended: the other vault says none of it~app/core/auto.blood~s/s.sharing.auto.main_ended = ended_beside() }$/() }/~a member of before is told whatever is open here
+ended: the handshake refuses it~app/core/auto.blood~s/^    for e in ended(s) { all.push(e.1.identity.clone()) }$//~a member that was away as it was removed is told
 ended: a word for another id ends it~app/core/auto.blood~s/m.t() == "share_left" \&\& (m.maybe("member") ?? "") == r.member/m.t() == "share_left"/~a member that was away as it was removed is told
 ended: kept though it said that it is gone~app/core/auto.blood~s/s.sharing.auto.answered.push(r.member.clone()); over/over/~a member that was away as it was removed is told
 ended: kept for ever~app/core/ended.blood~s/now < e.at.saturating_add(KEEPS)/true/~who was a member: for ninety days

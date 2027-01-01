@@ -53,7 +53,7 @@ Each has a test that fails without it.
 
 The guest is removed on B while A is off and has not heard of it. It then meets A alone, and later A with C: it got nothing that was changed since. Runs: our app 3, our bot 3, 26.9's app 1, 26.9's bot 1. For a bot this is looked at on its disk, with a change before the removal that must arrive there. Walks did 15 removals under cuts, without a fault.
 
-A guest that was away is not told that it was removed: it keeps what it had. That is the next work.
+A guest that was away is told when it comes, by any of the owner's devices that runs this version, locked or open, within ninety days: each of them keeps the id of the last eight that were removed and the key that each proves itself by, no name and nothing else. The guest then deletes what was shared and says so, and is a stranger from then on. Seen once each with our app, our bot, 26.9's app and 26.9's bot as the guest, all told by C while it was locked. An owner's device on 26.9 tells nobody, as before. Nobody can make a guest delete anything: one with a changed app keeps what it has, so the question before a removal still says to change the passwords.
 
 ## What an idle guest costs
 

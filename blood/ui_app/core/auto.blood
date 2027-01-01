@@ -218,6 +218,8 @@ pub struct Auto {
     book_of: u64 = 0
     /// The same of who this device is in the main vault.
     main: Option<Own> = .None
+    /// And of those of before (`ended`).
+    main_ended: Vec<app.ended.Ended> = []
     keys: Vec<Vec<u8>> = []
     keys_of: u64 = 0
     /// What `keep_shares` last laid beside the vault, and for which opening of it.
@@ -257,8 +259,8 @@ fn opened(s: app.App) -> bool { s.open.there() && !s.open.stored.decoy }
 /// meanwhile, and a file that is read at every turn has another time of its last reading than what no session of the vault reads.
 fn book(mut s: app.App) -> app.addresses.Book needs { app.device.Disk } {
     if opened(s) { return app.addresses.of_vault(s.open.stored) }
-    if !s.open.there() { s.sharing.auto.book_of = 0; s.sharing.auto.main = .None; return app.addresses.beside() }
-    if s.sharing.auto.book_of != s.open.unlocked { s.sharing.auto.book_of = s.open.unlocked; s.sharing.auto.book = app.addresses.beside(); s.sharing.auto.main = main_own() }
+    if !s.open.there() { s.sharing.auto.book_of = 0; s.sharing.auto.main = .None; s.sharing.auto.main_ended = []; return app.addresses.beside() }
+    if s.sharing.auto.book_of != s.open.unlocked { s.sharing.auto.book_of = s.open.unlocked; s.sharing.auto.book = app.addresses.beside(); s.sharing.auto.main = main_own(); s.sharing.auto.main_ended = ended_beside() }
     app.addresses.Book { tcs: s.sharing.auto.book.tcs.clone(), at: s.sharing.auto.book.at.clone() }
 }
 
@@ -331,17 +333,25 @@ fn who_may(s: app.App, o: Own) -> std.bytes.Bytes needs { app.device.Disk } {
     for r in o.roster { if r.0 != o.me { all.push(r.1.clone()) } }
     for m in members(s) { all.push(m.identity.clone()) }
     // To be told that they are none any more, and for nothing else (`said_hello`).
-    for e in ended(s) { all.push(e.identity.clone()) }
+    for e in ended(s) { all.push(e.1.identity.clone()) }
     // The main vault's devices may come as well.
     if s.open.there() && !opened(s) { if mains(s) is .Some(w) { for r in w.roster { if r.0 != w.me { all.push(r.1.clone()) } } } }
     app.pair.allowed(.Some(all))
 }
 
-/// Those of before, by the vault that is open, or as they are kept beside the locked one.
-fn ended(s: app.App) -> Vec<app.ended.Ended> needs { app.device.Disk } {
-    let all = if s.open.there() { app.ended.in_vault(s.open.stored) } else if app.beside.kept() is .Some(k) { app.ended.beside(k) } else { [] }
-    app.ended.noted(unanswered(s, all), [], [], s.now)
+/// Those of before, each with the mark of the vault it was a member of: of the main one, whatever is open here, as `mains` has it, and of the one that is open.
+fn ended(s: app.App) -> Vec<(str, app.ended.Ended)> needs { app.device.Disk } {
+    let out: Vec<(str, app.ended.Ended)> = []
+    if mains(s) is .Some(o) {
+        let all = if opened(s) { app.ended.in_vault(s.open.stored) } else if s.open.there() { [x.clone() for x in s.sharing.auto.main_ended] } else { ended_beside() }
+        before(s, mut out, o, all)
+    }
+    if s.open.there() && !opened(s) { if own(s) is .Some(o) { before(s, mut out, o, app.ended.in_vault(s.open.stored)) } }
+    out
 }
+/// One that is a device of that vault by now is none of them.
+fn before(s: app.App, mut out: Vec<(str, app.ended.Ended)>, o: Own, all: [app.ended.Ended]) { for e in app.ended.noted(unanswered(s, all), [], [], s.now) { if id_of(o, e.identity) == 0 { out.push((o.mark.clone(), e.clone())) } } }
+fn ended_beside() -> Vec<app.ended.Ended> needs { app.device.Disk } { if app.beside.kept() is .Some(k) { app.ended.beside(k) } else { [] } }
 fn unanswered(s: app.App, all: [app.ended.Ended]) -> Vec<app.ended.Ended> {
     let out: Vec<app.ended.Ended> = []
     for e in all { if !s.sharing.auto.answered.contains(e.id) { out.push(e.clone()) } }
@@ -937,6 +947,15 @@ fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
     let id = id_of(o, r.pin)
     let its = app.beside.number(m, "device")
     let its_open = m.yes("unlocked")
+    // It was a member, and was away as that ended: by this very id it is told, and hears nothing at all to any other word.
+    if id == 0 && member_by(s, r.pin).is_none() {
+        let was = false
+        for e in ended(s) { if app.pair.same(e.1.identity, r.pin) {
+            was = true
+            if !its_open && e.1.id == (m.maybe("member") ?? "") && e.0 == (m.maybe("mark") ?? "") { r.member = e.1.id.clone(); gone(mut s, mut r)?; return }
+        } }
+        if was { over(mut r); return }
+    }
     if (m.maybe("mark") ?? "") != o.mark { none(mut r); return }
     if id == 0 { if member_by(s, r.pin) is .Some(x) {
         // Locked, it has to say who it is, and is told nothing if it does not.
@@ -947,8 +966,6 @@ fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
         r.until = s.now + STEP_IN
         return
     } }
-    // It was one, by this very id, and was away as that ended.
-    if id == 0 && !its_open { for e in ended(s) { if app.pair.same(e.identity, r.pin) && e.id == (m.maybe("member") ?? "") { r.member = e.id.clone(); gone(mut s, mut r)?; return } } }
     if !s.open.there() && (its_open || id == 0 || its != id.to_u64()) { none(mut r); return }
     if id == 0 || its != id.to_u64() { over(mut r); return }
     r.peer = id
@@ -1751,6 +1768,7 @@ fn answer_came(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Di
         let new = false
         if m.raw("members") is .Some(v) { if v.len() > 1 && v[0] == '[' && k.raw("members") != .Some(v.clone()) {
             let all = app.ended.noted(unanswered(s, app.ended.beside(k)), app.ended.kept(k.raws("members")), app.ended.kept(m.raws("members")), s.now)
+            s.sharing.auto.main_ended = [x.clone() for x in all]
             if all.is_empty() { k.drop(app.ended.FIELD) } else { k.set(app.ended.FIELD, std.bytes.of_str(app.ended.text(all))) }
         } }
         for f in ["members", "codeLogins"] { if m.raw(f) is .Some(v) { if v.len() > 1 && v[0] == '[' && k.raw(f) != .Some(v.clone()) { k.set(f, v); new = true } } }

@@ -346,6 +346,46 @@ test "a member that was away as it was removed is told when it comes: by whoever
     } catch { e => why(e) } }
 }
 
+test "a member of before is told whatever is open here: the same words, until it says that it is gone" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        t.pass(4)
+        let mine = mark(t.a)
+        remove_all(mut t.a)
+        t.pass(6)
+        assert noted(t.a) == 1
+        let other: Vec<u8> = [if x == '0' { '1' } else { '0' } for x in std.bytes.of_str(mine)]
+        // Who she says she is, and what she hears: open, locked, with the other vault open, and locked again.
+        let said: Vec<str> = []
+        for turn in 0..4 {
+            if turn == 1 || turn == 3 { app.adding_tests.lock(mut t.a, t.wire) }
+            if turn == 2 {
+                if t.b.w.s.open.there() { app.adding_tests.lock(mut t.b, t.wire) }
+                assert app.adding_tests.unlock_as("some other name", mut t.a, mut t.b, t.wire) == "unlocked unlocked" && t.a.w.s.open.stored.decoy
+                t.pass(4)
+                assert app.ended.in_vault(t.a.w.s.open.stored).is_empty()
+            }
+            let line = ""
+            for x in [("a1a1", mine.clone()), ("b2b2", mine.clone()), ("", mine.clone()), ("a1a1", std.text.from_utf8_lossy(other))] { line.push("${hears_as(mut t, mut e, "Mac A", x.0, x.1)}/") }
+            said.push(line)
+        }
+        for x in said { assert x == said[0] && x.starts_with("share_removed /") && !x[1..x.len()].contains("share_removed") }
+        app.adding_tests.lock(mut t.b, t.wire)
+        assert app.adding_tests.unlock_as("some other name", mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.pass(4)
+        // She says that it is gone: a stranger from then on, here as well.
+        assert hears_as(mut t, mut e, "Mac A", "a1a1", mine) == "share_removed " && e.send(left("a1a1"), t.wire)
+        t.pass(2)
+        assert hears_as(mut t, mut e, "Mac A", "a1a1", mine) == "refused"
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
 fn who(n: u8) -> (str, Vec<u8>) { ("m$n", Vec.filled(app.adding.WHOLE, n)) }
 test "who was a member: for ninety days, eight at the most, and not one that is a member again; its old id ends no new membership" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
