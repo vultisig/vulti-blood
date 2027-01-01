@@ -8,6 +8,11 @@ const NAME: str = "blood test one"
 const REACH: u8 = 1
 const PAIRED: u8 = 2
 const APP_: u8 = 4
+/// Android's alone: the link is being looked for, and why none can be.
+const SEEKS: u8 = 8
+const NOT_ALLOWED: u8 = 16
+const OFF: u8 = 32
+const NONE: u8 = 64
 
 /// What it is told not to do.
 struct Wrist {
@@ -426,6 +431,78 @@ test "the watch opens a one-device vault by its name; silent or away, the code; 
     } catch { e => app.devices_tests.told(e) } }
 }
 
+test "an Android phone: its own words, why no watch can be reached ends the adding, and an unlock waits 2.5 s for a link that is being made" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Android
+        // Until Android lets the app see them, a watch may be paired.
+        state(mut t, PAIRED | APP_ | NOT_ALLOWED)
+        do(mut t, .AddDevice)
+        let x = seen(mut t.a)
+        assert has(x, "AXButton Watch") && !x.contains("Apple") && !app.system.watch_turned(t.a)
+        for (bits, why) in [(NOT_ALLOWED, "Allow Nearby devices for Vulti in Android's Settings"), (OFF, "Turn on Bluetooth"), (NONE, "No watch is paired with this phone")] {
+            state(mut t, PAIRED | APP_ | SEEKS)
+            do(mut t, .AddDevice)
+            watch(mut t, .Add)
+            go(mut t, mut w, 2)?
+            let y = seen(mut t.a)
+            assert app.system.watch_turned(t.a) && has(y, "AXHeading Open Vulti on your watch") && has(y, "AXStaticText Install it there first if you haven't. It goes on by itself")
+            state(mut t, PAIRED | APP_ | bits)
+            go(mut t, mut w, 2)?
+            assert seen(mut t.a).contains(why) && !app.system.watch_turned(t.a) && kept(t).is_empty()
+            do(mut t, .Done)
+            go(mut t, mut w, 2)?
+            assert t.a.screen == .Unlocked
+        }
+        assert w.offers == 0
+        state(mut t, REACH | PAIRED | APP_)
+        w.slow = true
+        do(mut t, .AddDevice)
+        watch(mut t, .Add)
+        go(mut t, mut w, 4)?
+        let q = seen(mut t.a)
+        assert has(q, "AXHeading Answer on your watch") && !q.contains("Wrist Detection")
+        do(mut t, .Done)
+        go(mut t, mut w, 3)?
+        w.slow = false
+        helped(mut t, mut w)?
+        assert t.a.system.watch.any
+        locked(mut t, mut w)?
+        // The link is being made: it is waited for, and asked as soon as it is there.
+        state(mut t, PAIRED | APP_ | SEEKS)
+        let asked = w.asked("cosign_unlock")
+        unlock(mut t)
+        go(mut t, mut w, 2, 1000)?
+        assert t.a.screen == (app.Screen.Working { title: "Asking Ada's Watch" }) && w.asked("cosign_unlock") == asked
+        state(mut t, REACH | PAIRED | APP_)
+        go(mut t, mut w, 6, 100)?
+        assert w.asked("cosign_unlock") == asked + 1
+        go(mut t, mut w, 6, 400)?
+        assert t.a.open.there()
+        locked(mut t, mut w)?
+        // It does not come: the code after 2.5 s, not before.
+        state(mut t, PAIRED | APP_ | SEEKS)
+        unlock(mut t)
+        go(mut t, mut w, 1)?
+        go(mut t, mut w, 2, 1200)?
+        assert t.a.screen == (app.Screen.Working { title: "Asking Ada's Watch" })
+        go(mut t, mut w, 2, 100)?
+        assert t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "", code: true } }) && w.asked("cosign_unlock") == asked + 1 && t.a.system.wrist.linking == 0
+        // Cancelled while it is waited for: a link that comes later asks nothing.
+        do(mut t, .Done)
+        unlock(mut t)
+        go(mut t, mut w, 1, 300)?
+        do(mut t, .Done)
+        state(mut t, REACH | PAIRED | APP_)
+        go(mut t, mut w, 4, 1000)?
+        assert t.a.screen == .Locked && w.asked("cosign_unlock") == asked + 1 && !t.a.open.there()
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
 /// The same pair, and A's vault as a new one is: its picture alone, and no code (decision 83).
 fn pictured() -> app.two_tests.Two needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let t = app.two_tests.Two { code: "", a: app.App.new(app.words.Words.english()), b: app.App.new(app.words.Words.english()), da: app.two_tests.files(), db: app.two_tests.files(), wire: app.two_tests.files(), ka: app.two_tests.key_of(1)?, kb: app.two_tests.key_of(2)? }
@@ -824,8 +901,13 @@ test "setup with a watch: offered once one is paired; nothing is saved before th
         state(mut t, PAIRED | APP_)
         let y = seen(mut t.a)
         assert y.contains(row) && !y.contains("Soon")
-        // No other system has the row.
+        // An Android phone says it in other words; no computer has the row.
         t.a.words.os = .Android
+        assert seen(mut t.a).contains(row) && !seen(mut t.a).contains("Needs a paired watch")
+        state(mut t, APP_ | NONE)
+        assert seen(mut t.a).contains("$row. Needs a paired watch") && !seen(mut t.a).contains("Soon")
+        state(mut t, PAIRED | APP_)
+        t.a.words.os = .Mac
         assert !seen(mut t.a).contains("a watch and a QR code")
         do(mut t, .PreviewSetup { devices: 4 })
         assert t.a.setup_choice == 3

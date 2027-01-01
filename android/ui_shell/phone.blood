@@ -72,6 +72,7 @@ const BELL: i32 = 54
 const PERMITS: i32 = 55
 const HOLD: i32 = 56
 const LOOKS: i32 = 57
+const WATCH: i32 = 60
 
 /// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front; it is again.
 pub const RANG: i32 = 1
@@ -90,6 +91,8 @@ pub const FIND: i32 = 10
 pub const COVERED: i32 = 11
 /// Android lets the app look for news while it is out of sight: in a build with VB_LOOKS alone.
 pub const NEWS: i32 = 12
+/// Something of the watch is there (`wrist_next`).
+pub const WRIST: i32 = 40
 
 /// SECRET, some of it: the caller wipes it. None: no.
 fn asked(what: i32, a: [u8], b: [u8]) -> Option<Vec<u8>> needs { Java } {
@@ -166,6 +169,18 @@ pub fn keep_links(l: (Vec<u8>, str)) needs { Java } { let b = big4(l.0.len()); b
 pub fn cards_are(request: [u8], b: [u8]) needs { Java } { let _ = asked(CARDS_ARE, request, b) }
 /// What a host says of its apps. Empty: it has no such file. None: no answer.
 pub fn site_file(host: str) -> Option<Vec<u8>> needs { Java } { asked(FILE, std.bytes.of_str(host), []) }
+/// The watch (Wrist.java). `on`: look for its app, or let it go. `adds`: one is being added, and Android asks for "Nearby devices" if it has to. None: no Bluetooth.
+pub fn wrist_turn(on: bool, adds: bool) -> bool needs { Java } { asked(WATCH, [1, if on { 1 } else { 0 }, if adds { 1 } else { 0 }], []).is_some() }
+pub fn wrist_say(message: [u8]) needs { Java } { let _ = asked(WATCH, [2], message) }
+pub fn wrist_advertise(token: [u8]) needs { Java } { let _ = asked(WATCH, [3], token) }
+pub fn wrist_wait(ms: u64) needs { Java } { let _ = asked(WATCH, [4], big(ms)) }
+/// What came of it, one at a time: its number (core/watch_host.blood) and its bytes.
+pub fn wrist_next() -> Option<(i32, Vec<u8>)> needs { Java } {
+    let .Some(b) = asked(WATCH, [5], []) else { return .None }
+    if b.is_empty() { return .None }
+    .Some((b[0].to_i32(), b[1..].to_vec()))
+}
+
 /// `n` to `blood_phone_call` (RUN) on a thread that may wait, and its answer to the sheet's view as `DONE`.
 pub fn beside(n: u64, ticket: u64) -> bool needs { Java } { asked(BESIDE, big(n), big(ticket)).is_some() }
 /// The sheet is over, and this is its answer. SECRET.

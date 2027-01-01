@@ -7,6 +7,11 @@
   <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
   <!-- The permission alone would say that the app needs a camera at the back. -->
   <uses-feature android:name="android.hardware.camera" android:required="false"/>
+  <!-- A watch that helps to unlock (Wrist.java): the link to its app, and the token of the nearby check. Asked when somebody adds a watch. -->
+  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+  <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE"/>
+  <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
+  <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
   <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>

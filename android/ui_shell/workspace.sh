@@ -40,7 +40,7 @@ cp "$here/paste.blood" "$to/app/screens/"
 { echo 'namespace app'
   sed -n '/^@derive.*pub enum Win /p; /^const LEAST_[WH]: /p; /^fn main_window_kind(/,/^}/p; /^fn words()/,/^}/p; /^fn menus(/,/^}/p' "$to/app/main.blood"
 } > "$to/app/tests/desktop_main_tests.blood"
-cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/sheet_host.blood" "$here/reader.blood" "$here/press.blood" "$to/app/"; cp "$here/phone.blood" "$here/tests_road.blood" "$here/this_os.blood" "$here/sheet.blood" "$here/sheet_scale.blood" "$here/passkeys.blood" "$to/app/core/"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
+cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/watch_out.blood" "$here/sheet_host.blood" "$here/reader.blood" "$here/press.blood" "$to/app/"; cp "$here/phone.blood" "$here/tests_road.blood" "$here/this_os.blood" "$here/sheet.blood" "$here/sheet_scale.blood" "$here/passkeys.blood" "$to/app/core/"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 mkdir -p "$to/app/android" "$to/app/mac"
 cp "$ui/ui_host_abi.h" "$ui/ui_host_abi_gen.h" "$ui/ui_clips.h" "$ui/ui_icons.h" "$to/app/"; cp "$ui/mac/ui_types.h" "$to/app/mac/"
 cp "$ui/android/AndroidApp.h" "$to/app/android/"; cp -R "$ui/android/host" "$to/app/android/"

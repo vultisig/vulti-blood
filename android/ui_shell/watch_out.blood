@@ -1,0 +1,55 @@
+// The phone's side of its watch (blood/ui_app/core/watch_host.blood) to Android: what it wants done, and when the link is looked for, for Wrist.java.
+//
+// An iPhone is told how its watch stands. Here the app opens the link, and only while it is for something: a watch is being added and it is its turn, or
+// the vault in front has one that helps (`wanted`, Controller.kt). Nothing of Bluetooth is touched for a vault that has none.
+namespace app
+
+/// What Wrist.java has for the app, all of it.
+fn wrist_heard(mut d: Droid) needs { app.phone.Java, app.device.Disk, app.device.Keys, key_shares.Vc } {
+    loop {
+        let .Some(x) = app.phone.wrist_next() else { break }
+        if is_watch(x.0) { d.front.s.system.watch.heard(x.0, x.1, d.front.presence == .Visible, app.phone.since_start_ms()) }
+        // A share of a secret may be in it, sealed.
+        x.1.zeroize()
+    }
+    wrist_round(mut d, false)
+}
+
+/// The watch's round. One that is a co-signer no more leaves the page that lists them, and the linked devices hear of it.
+fn wrist_round(mut d: Droid, worked: bool) needs { app.phone.Java, app.device.Disk, app.device.Keys, key_shares.Vc } {
+    let (visible, now) = (d.front.presence == .Visible, app.phone.since_start_ms())
+    // Whether the vault has a co-signer is read without a link too: it is what opens one.
+    if visible && worked && d.front.s.system.watch.look_at == 0 { d.front.s.system.watch.look_soon(now) }
+    if d.front.s.system.watch.settle(visible, worked, d.front.s.route.other, now, d.front.s.now) {
+        d.front.s.system.cosign.of = 0
+        d.front.s.system.cosign.say = true
+        d.front.said = true
+    }
+    if d.front.s.system.watch.calls() { d.front.said = true }
+}
+
+/// After each event: the link as it is wanted now, and what the engine wants done.
+fn wrist_out(mut d: Droid) needs { app.phone.Java, app.device.Disk, app.device.Keys, key_shares.Vc } {
+    let (visible, adds) = (d.front.presence == .Visible, app.system.watch_turned(d.front.s))
+    let want = (visible && (adds || d.front.s.system.watch.any), adds)
+    if d.front.wrist != .Some(want) && (visible || d.front.wrist.is_some()) {
+        // In front again: the files may say another thing, and a watch may have been paired.
+        if d.front.wrist.is_none() { d.front.s.system.watch.again() }
+        d.front.wrist = .Some(want)
+        let _ = app.phone.wrist_turn(want.0, want.1)
+    }
+    for x in d.front.s.system.watch.wants() {
+        match x {
+            .Say { bytes } => app.phone.wrist_say(bytes)
+            .Advertise { token } => app.phone.wrist_advertise(token)
+            // The app uses no ultra-wideband on Android, as the released one: the nearby check goes by Bluetooth's strength.
+            .Range { ask, .. } => {
+                let none: Vec<u8> = []
+                for i in 0..4u32 { none.push(((ask >> (8 * i)) & 255).to_u8()) }
+                d.front.s.system.watch.heard(WATCH_RANGED, none, visible, app.phone.since_start_ms())
+                d.front.said = true
+            }
+            .Wait { ms } => app.phone.wrist_wait(ms)
+        }
+    }
+}

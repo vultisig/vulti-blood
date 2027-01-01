@@ -1,0 +1,151 @@
+#!/bin/sh
+# wrist.sh      The link to the watch (Wrist.java) on the JVM, over pipes in the place of Bluetooth: what is asked when, the messages, and how it ends.
+# No radio and no Android: the watch app itself is the emulators' (README).
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+if [ "${1:-}" = --broken ]; then
+    n=0
+    while IFS= read -r f; do
+        if said=$(WRIST_EDIT=$f "$0" 2>&1); then echo "NOT SEEN: $f" >&2; exit 1; fi
+        case $said in *"WristTest.main("*) n=$((n + 1)) ;; *) echo "$said" >&2; exit 1 ;; esac
+    done <<'F'
+s/ask = adds && !asked/ask = !asked/
+s/ask = adds && !asked/ask = adds/
+s/if (!asking) bits |=/bits |=/
+s/|| major == BluetoothClass.Device.Major.UNCATEGORIZED/|| major == 1024/
+s/n < 1 || n > MOST/n < 1/
+s/in.readFully(m);/in.read(m);/
+s/putInt(message.length)/putInt(message.length + 4)/
+s/if (waits != mine) return;//
+s/if (ends) drop();/if (ends) { }/
+s/try { v.stopAdvertising(mine); }/try { }/
+s/if (b.length == 16) w.advertise/w.advertise/
+s/        if (was) state();//
+F
+    echo "wrist: $n faults, all seen"; exit 0
+fi
+src=$here/../java/com/vulti/blood
+d=$(mktemp -d "${1:-${TMPDIR:-/tmp}}/wrist.XXXXXXXX"); trap 'rm -rf "$d"' EXIT
+mkdir -p "$d/s/com/vulti/blood"; cp "$src/Wrist.java" "$d/s/com/vulti/blood/"
+python3 - "$d/s" <<'P'
+import os, sys
+def put(name, body):
+    pack, cls = name.rsplit('.', 1); f = os.path.join(sys.argv[1], *pack.split('.')); os.makedirs(f, exist_ok=True)
+    open(os.path.join(f, cls + '.java'), 'w').write('package %s;\n%s' % (pack, body))
+B = 'android.bluetooth.'
+put('android.Manifest', 'public class Manifest { public static class permission { public static final String BLUETOOTH_CONNECT = "connect", BLUETOOTH_ADVERTISE = "advertise"; } }')
+put('android.annotation.SuppressLint', 'public @interface SuppressLint { String[] value(); }')
+put('android.os.Build', 'public class Build { public static String MODEL = "Model"; }')
+put('android.os.Looper', 'public class Looper { public static Looper getMainLooper() { return null; } }')
+put('android.os.Handler', '''public class Handler { public Handler(Looper l) {}
+    static final java.util.concurrent.ScheduledExecutorService one = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r); t.setDaemon(true); return t; });
+    public boolean post(Runnable r) { one.execute(r); return true; }
+    public boolean postDelayed(Runnable r, long ms) { one.schedule(r, ms, java.util.concurrent.TimeUnit.MILLISECONDS); return true; } }''')
+put('android.os.ParcelUuid', 'public class ParcelUuid { public final java.util.UUID id; public ParcelUuid(java.util.UUID u) { id = u; } }')
+put('android.provider.Settings', 'public class Settings { public static class Global { public static final String DEVICE_NAME = "n"; public static String getString(Object o, String n) { return "Pixel"; } } }')
+put('android.content.pm.ApplicationInfo', 'public class ApplicationInfo { public static final int FLAG_DEBUGGABLE = 2; public int flags; }')
+put('android.content.pm.PackageManager', 'public class PackageManager { public static final int PERMISSION_GRANTED = 0; public static final String FEATURE_BLUETOOTH = "b"; public boolean there = true; public boolean hasSystemFeature(String s) { return there; } }')
+put('android.content.SharedPreferences', '''public class SharedPreferences { public String last;
+    public String getString(String k, String d) { return last == null ? d : last; }
+    public SharedPreferences edit() { return this; } public SharedPreferences putString(String k, String v) { last = v; return this; } public void apply() {} }''')
+put('android.content.Context', '''public class Context { public static final int MODE_PRIVATE = 0;
+    public final android.bluetooth.BluetoothManager m = new android.bluetooth.BluetoothManager(); public final android.content.pm.PackageManager p = new android.content.pm.PackageManager();
+    public final SharedPreferences prefs = new SharedPreferences(); public final java.util.Set<String> given = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    public <T> T getSystemService(Class<T> c) { return c.cast(m); } public android.content.pm.PackageManager getPackageManager() { return p; }
+    public int checkSelfPermission(String s) { return given.contains(s) ? 0 : -1; } public Object getContentResolver() { return null; }
+    public SharedPreferences getSharedPreferences(String n, int i) { return prefs; } public android.content.pm.ApplicationInfo getApplicationInfo() { return new android.content.pm.ApplicationInfo(); } }''')
+put(B + 'BluetoothManager', 'public class BluetoothManager { public final BluetoothAdapter a = new BluetoothAdapter(); public BluetoothAdapter getAdapter() { return a; } }')
+put(B + 'BluetoothAdapter', '''public class BluetoothAdapter { public volatile boolean on = true; public final java.util.Set<BluetoothDevice> bonded = new java.util.LinkedHashSet<>();
+    public final android.bluetooth.le.BluetoothLeAdvertiser v = new android.bluetooth.le.BluetoothLeAdvertiser();
+    public boolean isEnabled() { return on; } public java.util.Set<BluetoothDevice> getBondedDevices() { return bonded; } public android.bluetooth.le.BluetoothLeAdvertiser getBluetoothLeAdvertiser() { return v; } }''')
+put(B + 'BluetoothClass', '''public class BluetoothClass { final int m; public BluetoothClass(int m) { this.m = m; } public int getMajorDeviceClass() { return m; }
+    public static class Device { public static class Major { public static final int WEARABLE = 1792, UNCATEGORIZED = 7936; } } }''')
+put(B + 'BluetoothDevice', '''public class BluetoothDevice { final String at; final int major; public volatile boolean answers; public final java.util.concurrent.atomic.AtomicInteger tried = new java.util.concurrent.atomic.AtomicInteger();
+    public volatile BluetoothSocket last; public volatile java.util.UUID service;
+    public BluetoothDevice(String a, int m) { at = a; major = m; } public String getAddress() { return at; } public BluetoothClass getBluetoothClass() { return new BluetoothClass(major); }
+    public BluetoothSocket createRfcommSocketToServiceRecord(java.util.UUID u) throws java.io.IOException { service = u; return new BluetoothSocket(this); } }''')
+put(B + 'BluetoothSocket', '''import java.io.*;
+public class BluetoothSocket implements Closeable { final BluetoothDevice d; public volatile boolean closed;
+    public final PipedOutputStream watch = new PipedOutputStream(); final PipedInputStream in; public final ByteArrayOutputStream out = new ByteArrayOutputStream();
+    BluetoothSocket(BluetoothDevice d) { this.d = d; try { in = new PipedInputStream(watch, 1 << 17); } catch (IOException e) { throw new Error(e); } }
+    public void connect() throws IOException { d.tried.incrementAndGet(); if (!d.answers) throw new IOException(); d.last = this; }
+    public InputStream getInputStream() { return in; } public OutputStream getOutputStream() throws IOException { if (closed) throw new IOException(); return out; }
+    public void close() throws IOException { closed = true; watch.close(); } }''')
+L = B + 'le.'
+put(L + 'AdvertiseCallback', 'public abstract class AdvertiseCallback {}')
+put(L + 'AdvertiseData', '''public class AdvertiseData { public android.os.ParcelUuid u; public static class Builder { final AdvertiseData d = new AdvertiseData();
+    public Builder addServiceUuid(android.os.ParcelUuid u) { d.u = u; return this; } public Builder setIncludeDeviceName(boolean b) { if (b) throw new Error(); return this; } public AdvertiseData build() { return d; } } }''')
+put(L + 'AdvertiseSettings', '''public class AdvertiseSettings { public static final int ADVERTISE_MODE_LOW_LATENCY = 2, ADVERTISE_TX_POWER_MEDIUM = 2; public static class Builder {
+    public Builder setAdvertiseMode(int i) { return this; } public Builder setTxPowerLevel(int i) { return this; } public Builder setConnectable(boolean b) { if (b) throw new Error(); return this; } public AdvertiseSettings build() { return null; } } }''')
+put(L + 'BluetoothLeAdvertiser', '''public class BluetoothLeAdvertiser { public final java.util.List<String> log = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+    public void startAdvertising(AdvertiseSettings s, AdvertiseData d, AdvertiseCallback c) { log.add("start " + d.u.id); } public void stopAdvertising(AdvertiseCallback c) { log.add("stop"); } }''')
+put('com.vulti.blood.Phone', 'class Phone { static final int WRIST = 40; static final java.util.concurrent.atomic.AtomicInteger told = new java.util.concurrent.atomic.AtomicInteger(); static void tell(int n) { if (n != WRIST) throw new Error(); told.incrementAndGet(); } }')
+put('com.vulti.blood.Main', 'class Main { int asked; boolean can = true; synchronized boolean askNearby() { asked++; return can; } }')
+put('com.vulti.blood.WristTest', '''import android.bluetooth.*;
+import java.nio.ByteBuffer;
+import java.util.*;
+public class WristTest {
+    static final android.content.Context c = new android.content.Context();
+    static final Main m = new Main();
+    static int checks;
+    static void is(boolean b, String what) { checks++; if (!b) throw new AssertionError(what); }
+    static void turn(boolean on, boolean adds) { Wrist.ask(c, m, new byte[] {1, (byte) (on ? 1 : 0), (byte) (adds ? 1 : 0)}, new byte[0]); }
+    static byte[] next() { return Wrist.ask(c, m, new byte[] {5}, new byte[0]); }
+    static byte[] event(int ms) throws Exception { for (int i = 0; i <= ms; i += 5) { byte[] e = next(); if (e != null) return e; Thread.sleep(5); } return null; }
+    /** The next state with these bits. */
+    static void state(int bits, String why) throws Exception { int seen = -1; for (int i = 0; i < 20; i++) { byte[] e = event(1500); if (e == null) break; is(e[0] == 20, why + ": event " + e[0]); seen = e[1]; if (seen == bits) { is(new String(e, 2, e.length - 2).equals("Pixel"), "name"); return; } } throw new AssertionError(why + ": " + seen + " for " + bits); }
+    static byte[] frame(byte[] b) { return ByteBuffer.allocate(4 + b.length).putInt(b.length).put(b).array(); }
+    static void until(java.util.function.BooleanSupplier b, String why) throws Exception { for (int i = 0; i < 600 && !b.getAsBoolean(); i++) Thread.sleep(5); is(b.getAsBoolean(), why); }
+    public static void main(String[] a) throws Exception {
+        Thread.currentThread().setUncaughtExceptionHandler((t, e) -> { e.printStackTrace(); System.exit(1); });
+        BluetoothDevice watch = new BluetoothDevice("01", 1792), ear = new BluetoothDevice("02", 1024);
+        c.m.a.bonded.add(ear);
+        // In front for the first time: nothing is asked and nothing is tried.
+        turn(false, false); state(2 | 4 | 16, "not allowed yet");
+        turn(true, false); Thread.sleep(50);
+        is(m.asked == 0 && ear.tried.get() == 0, "no question without an add");
+        turn(false, false);
+        while (event(100) != null) { }
+        // A watch is added: Android asks, once; nothing is called trouble while it does.
+        turn(true, true); turn(true, true); until(() -> m.asked == 1, "asked");
+        byte[] e = event(1000); is((e[1] & 112) == 0, "no trouble while asked");
+        turn(true, true); Thread.sleep(50); is(m.asked == 1, "asked once");
+        Wrist.answered(); state(2 | 4 | 16, "a no"); turn(true, true); Thread.sleep(50); is(m.asked == 1, "a no is an answer");
+        c.given.add("connect"); c.given.add("advertise");
+        turn(true, true); state(4 | 64, "none paired");
+        is(ear.tried.get() == 0, "a headset is no watch");
+        c.m.a.on = false; turn(true, true); state(4 | 32, "off");
+        c.m.a.on = true; c.m.a.bonded.add(watch); turn(true, true); state(2 | 4, "paired, looked for and not there");
+        watch.answers = true; state(1 | 2 | 4, "the link"); BluetoothSocket s = watch.last;
+        is(watch.service.toString().equals("6f0b6c0e-3d0a-4f39-9a55-7c1f6a2f9e41"), "service"); is("01".equals(c.prefs.last), "the last one is kept");
+        // Messages, whole, in their order, also in pieces.
+        byte[] big = new byte[60000]; new Random(1).nextBytes(big);
+        s.watch.write(frame(new byte[] {1, 2, 3})); byte[] f = frame(big); s.watch.write(f, 0, 7); s.watch.flush(); Thread.sleep(20); s.watch.write(f, 7, f.length - 7); s.watch.flush();
+        e = event(1500); is(Arrays.equals(e, new byte[] {21, 1, 2, 3}), "first"); e = event(3000); is(e[0] == 21 && Arrays.equals(Arrays.copyOfRange(e, 1, e.length), big), "largest");
+        byte[] mine = {9, 8, 7}; Wrist.ask(c, m, new byte[] {2}, mine); e = event(1500); is(Arrays.equals(e, new byte[] {22, 1}), "sent"); is(Arrays.equals(s.out.toByteArray(), frame(mine)), "as it was given");
+        Wrist.ask(c, m, new byte[] {2}, new byte[60001]); is(Arrays.equals(event(1500), new byte[] {22, 0}), "too long");
+        // A time; a later one takes its place.
+        long t = System.nanoTime(); Wrist.ask(c, m, new byte[] {4}, ByteBuffer.allocate(8).putLong(40).array()); Wrist.ask(c, m, new byte[] {4}, ByteBuffer.allocate(8).putLong(120).array());
+        e = event(1500); is(Arrays.equals(e, new byte[] {24}) && System.nanoTime() - t > 115_000_000L && event(200) == null, "one time");
+        // The token goes out and off again.
+        Wrist.ask(c, m, new byte[] {3}, new byte[15]); is(c.m.a.v.log.isEmpty(), "no half token");
+        byte[] token = new byte[16]; for (int i = 0; i < 16; i++) token[i] = (byte) i;
+        Wrist.ask(c, m, new byte[] {3}, token); is(c.m.a.v.log.equals(List.of("start 00010203-0405-0607-0809-0a0b0c0d0e0f")), "token");
+        until(() -> c.m.a.v.log.size() == 2, "off again");
+        // A length that is none of ours ends the link; the watch is looked for again.
+        watch.answers = false; s.watch.write(new byte[] {0x7f, 0, 0, 0}); s.watch.flush(); state(2 | 4, "ended"); is(s.closed, "closed");
+        Wrist.ask(c, m, new byte[] {2}, mine); is(Arrays.equals(event(1500), new byte[] {22, 0}), "nothing to send over");
+        watch.answers = true; state(1 | 2 | 4, "again"); s = watch.last;
+        // Let go: the socket is closed, and nothing is tried any more.
+        turn(false, false); state(2 | 4, "let go"); is(s.closed, "closed with the app"); int n = watch.tried.get(); Thread.sleep(1300); is(watch.tried.get() == n, "quiet"); is(m.asked == 1, "never asked again");
+        is(event(50) == null, "nothing left");
+        System.out.println("wrist: " + checks + " checks, 0 wrong");
+        System.exit(0);
+    }
+}''')
+P
+# WRIST_EDIT: a copy with a fault; `wrist.sh --broken`: each of these must be seen.
+[ -z "${WRIST_EDIT:-}" ] || { cp "$d/s/com/vulti/blood/Wrist.java" "$d/was"; sed -i.was "$WRIST_EDIT" "$d/s/com/vulti/blood/Wrist.java"; rm "$d/s/com/vulti/blood/Wrist.java.was"; ! cmp -s "$d/was" "$d/s/com/vulti/blood/Wrist.java" || { echo "the fault is not in it" >&2; exit 3; }; }
+find "$d/s" -name '*.java' > "$d/all"; mkdir "$d/c"
+javac -nowarn -encoding UTF-8 -d "$d/c" @"$d/all"
+java -ea -cp "$d/c" com.vulti.blood.WristTest
