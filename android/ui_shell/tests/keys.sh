@@ -101,6 +101,9 @@ public class T {
         new File(c.dir, "slot-key").delete(); chip = false;
         ok(DeviceKeys.begin(c, true, fresh)[0] == DeviceKeys.READY && makes == n + 1 && asKotlin("vulti-quick", false) && new File(c.dir, "slot-key").isFile(), "a vault of an earlier build, which had none: it is made, by the TEE where there is no StrongBox");
         chip = true; n = makes;
+        new File(c.dir, "slot-key").delete(); has.remove("vulti-quick"); DeviceKeys.quietly(c);
+        ok(makes == ++n && new File(c.dir, "slot-key").isFile(), "a phone that got its lock while the app ran: the slot key is made then, and noted then");
+        new File(c.dir, "slot-key").delete(); new File(c.dir, "slot-key").mkdir(); ok(DeviceKeys.begin(c, true, fresh)[0] == DeviceKeys.READY, "the note cannot be written: the app begins all the same");
         // In the released app's place.
         Place.there = true; new File(c.dir, "slot-key").delete(); has.remove("vulti-quick");
         ok(lost(DeviceKeys.begin(c, true, fresh)).equals("quick key\n") && makes == n, "the released app's vault without its slot key: it is named, and nothing is made");

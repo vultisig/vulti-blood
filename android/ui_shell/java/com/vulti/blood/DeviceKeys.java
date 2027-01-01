@@ -81,7 +81,8 @@ final class DeviceKeys {
         try {
             PublicKey point = had != null ? had.getCertificate().getPublicKey() : make(IDENTITY);
             byte[] quick = quietly(QUICK);
-            if (quietly(SLOT).length != 0 && !released && !slots.isFile()) Files.write(slots.toPath(), new byte[0]);
+            quietly(SLOT);
+            noted(c);
             ByteArrayOutputStream out = new Wiped(1 + 1 + 65 + 32 + 65);
             out.write(READY);
             out.write((software(ks) ? 1 : 0) + (released ? 2 : 0));
@@ -111,7 +112,12 @@ final class DeviceKeys {
     }
 
     /** The quick key's point, made if there is none, and the slot key with it; nothing where that cannot be. */
-    static byte[] quietly() { quietly(SLOT); return quietly(QUICK); }
+    static byte[] quietly(Context c) { quietly(SLOT); noted(c); return quietly(QUICK); }
+    /** That this phone has a slot key, for {@link #begin}. A full disk: at the next start. */
+    private static synchronized void noted(Context c) {
+        File file = new File(Place.files(c), SLOT_FILE);
+        try { if (!Place.released(c) && !file.isFile() && store().getCertificate(SLOT) != null) Files.write(file.toPath(), new byte[0]); } catch (Exception e) { }
+    }
     private static synchronized byte[] quietly(String alias) {
         try {
             KeyStore ks = store();

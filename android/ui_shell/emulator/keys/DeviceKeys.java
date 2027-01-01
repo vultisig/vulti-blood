@@ -42,7 +42,7 @@ final class DeviceKeys {
     /** The network's identity, in the open too. */
     static byte[] network(Context c) throws Exception { File f = new File(c.getNoBackupFilesDir(), "test-network"); return f.isFile() ? Files.readAllBytes(f.toPath()) : new byte[0]; }
     static void network(Context c, byte[] plain) throws Exception { Files.write(new File(c.getNoBackupFilesDir(), "test-network").toPath(), plain); }
-    static byte[] quietly() { return points == null ? new byte[0] : Arrays.copyOf(points, 65); }
+    static byte[] quietly(Context c) { return points == null ? new byte[0] : Arrays.copyOf(points, 65); }
     /** One key for both: the vault was made elsewhere, by one. */
     static byte[] agree(byte[] b, boolean slot) throws Exception {
         KeyAgreement a = KeyAgreement.getInstance("ECDH");
