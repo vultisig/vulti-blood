@@ -48,7 +48,16 @@ nothing else; the check stands between them and the relay. On each network one s
 In the end both hold all 29 logins, each with what was last saved. The silent one comes back by itself, but takes two minutes to notice. That part of the app is the same on every system.
 
 Found while the check was made, and true of any system: a password changed on a slow network and locked four seconds later was not on the other device yet; it came with the next unlock.
-Not tried: two PCs, a network that changes under the app, a real sleep, ARM.
+
+**Again with 4463** ([run 53138582786](https://github.com/vultisig/vulti-blood/actions/runs/53138582786), x64): 12 good, 0 bad. The silent one takes **24 s** in all now, not 131; the rest 10 to 15 s, 64 kbit/s 36 s.
+
+**The network card off for some seconds and on again, both apps open** (4463, [run 53158543921](https://github.com/vultisig/vulti-blood/actions/runs/53158543921), x64, step `gone`): both rest, under 2 % of a processor each, and what
+each saves afterwards is at the other in 0.6 s; with tailcat alone and with iroh beside it. 14 good, 0 bad. The relay is on the same PC, so its way never broke: what is shown is that the app bears the card's going.
+
+**Every UDP socket of both shut from outside** (the same run): both rest and the saves arrive in 0.5 s, by the relay. The app keeps the dead sockets: Windows calls nobody for them. Nothing is known in Windows that does this to
+an app by itself. Under Wine, where the system calls a shut socket ready for ever, 4458 worked on and on (55 to 82 % of a processor) and 4463 rests and has new sockets.
+
+Not tried: two PCs, another network under the app, a real sleep, ARM.
 
 ## The session ends, or the window is closed, right after Save
 
