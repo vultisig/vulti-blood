@@ -4,7 +4,7 @@ Queue entry 189, 2027-01-01. "Vulti Upgrade Test" (`org.vulti.blood.upgrade`), m
 2d8bdfc34, 26.46 (4465). Both are development-signed test builds, not release builds.
 
 **Result: nothing was lost in what was compared, in either direction, and no vault failed to open.** Logins were compared field by field through the CSV exports; the rest by eye or by bytes, as
-said below. Steps (a) to (g) are done. (h), the cleaning up, waits for the owner's word. Not covered: see the end.
+said below. All steps are done. Not covered: see the end.
 
 | Step | What was done | Result |
 | --- | --- | --- |
@@ -18,12 +18,15 @@ said below. Steps (a) to (g) are done. (h), the cleaning up, waits for the owner
 | (f) Blood once more | vault 1 opened | 23 of 23 identical. Vault 2 was not opened in this last round |
 | (g) killed on purpose | `back released`, then `kill -9` at 0.24, 0.51, 1.00, 2.00, 4.00 s after the Touch ID answer, one after another without putting back between | 26.9 then opens vault 1: 20 of 20 as in `before-1.csv`, and the locked save. Files and notes all listed |
 | (g) `back released` again | 26.9 opens vault 1 | yes; its CSV was not taken again |
-| (h) cleaning up | | not done yet |
+| (h) cleaning up | on the owner's word: Delete vault in 26.9 for each, `in_place.py wipe`, the app, CSVs, backups, keys | Deleting vault 1 left vault 2, which still opened. Nothing of the test is left in the folders looked at; the ids and profiles in the Apple account stay |
 
 Checked in Blood in (e), vault 1: card (its CVV and full number not uncovered), ID with two photos, two Wi-Fi entries, seed phrase, API key, a pasted SSH key (public half equal), labels, text-message
 second factor, alternate site, password history, shared and decoy marks, a formatted note, the note saved while locked. Three files of 700 KB, 26 KB and 12 KB exported and equal in every byte; the
 fourth, 31 bytes, read on the screen. One-time codes of three kinds (8 digits, 60 s, SHA-256; SHA-512; a code alone) equal to a separate calculation. In 26.9 in (f): card, ID and both photos, and the
 list of files and notes.
+
+Password history, asked for by the owner: one login had one old password before the update, and two after its password was changed in Blood. The folders as Blood left them were then opened in 26.9:
+it lists both, in the right order, equal in every character to the passwords in the earlier exports. (The CSV does not hold the history.)
 
 ## The kills
 
@@ -69,6 +72,8 @@ In "started to opened" the other 11 slots were written again with the same bytes
 7. A vault's colour: no setting for it found on the pages of Blood that were opened. Blood's window title is "Vulti Blood" in this build.
 8. At Blood's home page with the front vault changed, the lines under Unlock move, and "Needs your key" is at times cut off at the window's lower edge.
 9. An open "CSV saved" window in 26.9 refuses a quit ("User cancelled"); the snapshot `backonold` was therefore taken of a running app, is not used here, and was taken again as `backonold2`.
+
+10. After Delete vault for both, 26.9 leaves ten files in `homes/0/slots` and a `no-vault` mark. Not looked into: it may be meant so.
 
 ## Not covered
 
