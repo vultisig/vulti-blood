@@ -2,7 +2,7 @@
 """The watch app in the Blood apps' red, logo and screen (the owner: "use a red logo for the blood apps, not gold, with red UI style").
 
     red.py put ROOT APP RES     the red launcher icon of ROOT/android/ui_shell into RES, a resource folder that the build lays over the app's own; and
-                                in APP, the build's own copy of the released app, its six colours: the only file of it that is another
+                                in APP, the build's own copy of the released app, its six colours and the version's text, in one file
     red.py look FILE.apk        no gold left in the package and the red there, or it ends with 1
 
 The six are the Blood app's dark ones (blood/ui_app/screens/look.blood). The shield on the watch's first screen takes the first or the fourth."""
@@ -26,7 +26,10 @@ if sys.argv[1] == "put":
         if s.count(a) != 1: no(f"{name} is not where it was in the released app")
         s = s.replace(a, f"private val {name} = Color(0xFF{now:06X})\n")
     if s.count("Color(0x") != len(COLOURS): no("the screen has a colour more")
-    (app / SCREEN).write_text(s)
+    # The version as every Blood app says it, without the whole number that the system counts by (decision 103).
+    a, b = '"${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE % 1_000_000_000})"', "BuildConfig.VERSION_NAME"
+    if s.count(a) != 1: no("the version is not said where it was")
+    (app / SCREEN).write_text(s.replace(a, b))
 else:
     z = zipfile.ZipFile(sys.argv[2]); at = lambda c: (0xFF000000 | c).to_bytes(4, "little")       # in compiled resources and in dex alike
     res = b"".join(z.read(n) for n in z.namelist() if n.startswith("res/") and n.endswith(".xml")); dex = b"".join(z.read(n) for n in z.namelist() if n.endswith(".dex"))
