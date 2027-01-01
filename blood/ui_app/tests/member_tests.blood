@@ -592,11 +592,12 @@ test "what waits for the owner goes to another device behind the login it is of,
 /// The login that `seal` makes, as an open device has it.
 fn own(o: app.setup_screens_tests.One, site: str) -> Vec<u8> needs { key_shares.Vc, std.sys.Random } { try { app.session.sealed(o.w.s.open.unlocked, o.w.s.open.stored.vault, app.core_tests.login(site, "eve", "Test-1!from eve", "", T0 + 50)?)? } catch { app.call.Fault { .. } => [] } }
 /// What a locked device or a member may say of that login: a change, its deletion, the same login with another password, and an agent's new password.
-fn save_of(o: app.setup_screens_tests.One, kind: str, site: str) -> Vec<u8> needs { key_shares.Vc, std.sys.Random } {
-    if kind == "change" { return sealed_change(o, site, T0 + 60) }
+fn save_of(o: app.setup_screens_tests.One, kind: str, site: str) -> Vec<u8> needs { key_shares.Vc, std.sys.Random } { save_at(o, kind, site, T0 + 60) }
+fn save_at(o: app.setup_screens_tests.One, kind: str, site: str, at: u64) -> Vec<u8> needs { key_shares.Vc, std.sys.Random } {
+    if kind == "change" { return sealed_change(o, site, at) }
     try {
-        let e = app.core_tests.login(site, "eve", "Test-2!by eve", "", T0 + 60)?
-        if kind == "delete" { e.edit_of = .Some("eve"); e.retired_at = T0 + 60; e.changes = [] }
+        let e = app.core_tests.login(site, "eve", "Test-2!by eve", "", at)?
+        if kind == "delete" { e.edit_of = .Some("eve"); e.retired_at = at; e.changes = [] }
         if kind == "agent" { e.agent_change = true }
         let f = app.shares.entries_frame([e])
         app.call.bytes(8192, |mut out| mac.opening.vb_mac_vault_seal_entry(o.w.s.open.stored.vault, f.view_of()[4..], mut out))?
@@ -772,6 +773,9 @@ test "a member deletes a login that this device has not heard of, and an agent h
         // Not for ever for one that never comes, nor for one that is in the Trash already.
         let never = save_of(t.a, "delete", "never.example")
         assert one_waits(mut t.a, never, t.a.now) && one_waits(mut t.a, never, t.a.now + 1 - app.share.ONE_COMES) && !one_waits(mut t.a, never, t.a.now - app.share.ONE_COMES)
+        // By when it was made: another device that had it later has no more of it then.
+        for at in [T0 + 60 - app.share.ONE_COMES, T0 + 120 - app.share.ONE_COMES + 86400] { says_saves(mut t, mut e, save_at(t.a, "delete", "old$at.example", at)) }
+        assert app.auto_tests.waiting(t.a) == 1
         says_saves(mut t, mut e, seal(t.a, "gone.example", "eve"))
         assert app.auto_tests.there(t.a, "gone.example")
         for x in t.a.w.s.open.contents.entries { if x.host == "gone.example" { let y = x.clone(); y.retired_at = t.a.now; t.a.w.s.change_one(y, .Nothing) } }

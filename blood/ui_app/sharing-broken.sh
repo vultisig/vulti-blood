@@ -203,7 +203,8 @@ member: those that wait hold up what is behind them~app/core/inbox.blood~s/if !l
 member: the vault is written though nothing was taken~app/core/auto.blood~s/^                if nothing \&\& record.is_none() .*$//~changes that wait for their logins
 member: a deletion whose login is not here is dropped~app/core/share.blood~s/^    if says.of_one \&\& .*$//~a member deletes a login that this device has not heard of
 member: a deletion waits though its login is here~app/core/share.blood~s/^    !s.open.would_wait(.*$/    true/~a member deletes a login that this device has not heard of
-member: a deletion waits for ever~app/core/share.blood~s/^    if s.now >= came.saturating_add(ONE_COMES) .*$//~a member deletes a login that this device has not heard of
+member: a deletion waits for ever~app/core/share.blood~s/^    if s.now >= at.saturating_add(ONE_COMES) .*$//~a member deletes a login that this device has not heard of
+member: a deletion waits from when it came here~app/core/share.blood~s/if says.at > 0 { says.at } else { came })? {/came)? {/~a member deletes a login that this device has not heard of
 member: a deletion waits for a login in the Trash~app/core/share.blood~s/^    for e in s.open.contents.entries { if e.id == id { return false } }$//~a member deletes a login that this device has not heard of
 member: any number may wait~app/core/share.blood~s/hers >= HELD_MOST/false/~changes that wait for their logins
 member: carried as the vault's own~app/core/auto.blood~s/, item, member: id.clone(), notes:/, item, notes:/~a member at a locked device
