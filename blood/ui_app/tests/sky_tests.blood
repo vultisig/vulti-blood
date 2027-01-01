@@ -389,6 +389,35 @@ test "a locked window that nobody can see builds nothing anew for what comes by 
     assert w.frame("Copied").is_some()
 }
 
+/// The next picture, and whether the name of what was found is in it.
+fn looks(mut w: app.walk.Walk) -> bool {
+    w.scene.invalidate()
+    let _ = w.scene.step_with(w.s, mut w.shell, ui.OutlineText {}, app.draw)
+    w.tree().any({ n => n.text.contains("ada@elm") })
+}
+
+test "what Get found leaves the page in the turn that wipes it, also where nobody can see the window, and is not in the first picture that is seen again" {
+    let s = watched(START)
+    s.has_main = true
+    s.vaults = app.device.VaultInfo { active: 1 }
+    let w = app.walk.Walk.new(move s, "")
+    w.resize(390.0, 844.0)
+    assert !looks(mut w)
+    w.s.got = .Some([app.quick.Found { site: "elm.example", username: "ada@elm.example", password: "TEST-only-1" }])
+    w.s.asked = "elm.example"
+    w.s.page_anew()
+    assert looks(mut w)
+    w.s.sighted(false)
+    w.s.page_later()
+    assert looks(mut w)
+    // As a tick does it that nobody sees.
+    w.s.page_later()
+    w.s.drop_found()
+    assert !looks(mut w) && w.frame("Unlock").is_some()
+    w.s.sighted(true)
+    assert !looks(mut w) && w.frame("Unlock").is_some()
+}
+
 test "sky: on a phone whose ground goes under the bars it lies round the rings from the first picture on, before anybody touched the screen" {
     let s = watched(START)
     s.w = 390.0; s.h = 751.0; s.tall = 751.0
