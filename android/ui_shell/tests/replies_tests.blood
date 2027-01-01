@@ -153,3 +153,17 @@ test "a picker, a camera for one photo, its shutter and a licence's picture are 
     assert photo_asked(.Photos { most: 1, shutter: 49 }).0 == 0 && photo_asked(.Photos { most: 20, camera: true }).0 == 0
     assert photo_asked(.Read { image: [7], barcodes: true }) == (6, 3200) && photo_asked(.Read { image: [7], barcodes: false }).0 == 0
 }
+
+test "a key's copy that was read back comes with its document, and with the earlier ones that are gone" {
+    let b: Vec<u8> = [16]
+    let at = "files/root:a/Picture.png"
+    b.push_bytes(big4(at.len()))
+    b.push_bytes(std.bytes.of_str(at))
+    let .CheckedSave { path, picture, gone } = move answered(b) else { assert false; return }
+    assert path == at && picture && gone.is_empty()
+    b.push_bytes(std.bytes.of_str("cloud/77\nfiles/two"))
+    let .CheckedSave { gone: two, .. } = move answered(b) else { assert false; return }
+    assert two == ["cloud/77", "files/two"]
+    b[0] = 6
+    assert answered(b) is .Saved { .. }
+}

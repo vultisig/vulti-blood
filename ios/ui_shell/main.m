@@ -3,6 +3,7 @@
 #import "BloodView.h"
 #import "WatchSeam.h"
 #import "BloodApp.h"
+#import <QuartzCore/QuartzCore.h>
 #include <stdlib.h>
 void ui_metal_begin_early(void);     // pkg/ui/mac/ui_abi.h
 #ifdef VB_DRIVE
@@ -10,11 +11,20 @@ void vb_drive(BloodView *view);     // drive.m: works the app by a script, in th
 #endif
 
 // entry.blood's numbers for BloodView.post; the watch's, from 20, are WatchSeam.m's.
-enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12, FindList = 13, PhotoLeft = 14, PhotoRight = 15, Look = 25 };
+enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12, FindList = 13, PhotoLeft = 14, PhotoRight = 15, Look = 25, Away = 26, Covers = 27 };
 
-#if !TARGET_OS_SIMULATOR
-static NSString *const Name = @"Vulti Blood";
-#endif
+// Since when the app is out of sight, by the clock that runs while the phone sleeps and that no date changes; 0: it is not. And whether iOS said meanwhile that the phone was
+// being locked: some ten seconds after it was, and never on a phone without a passcode.
+static uint64_t leftAt;
+static BOOL phoneLocked, timeIsUp;
+// Blood asks these before it takes anything at all while the app is out of sight (`asks_first`, entry.blood), whoever woke it: how long it has been, in milliseconds; and 1, the
+// phone is or was locked, 2, iOS stops the app after this turn.
+uint64_t vulti_ios_gone(void) { return leftAt ? (clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - leftAt) / NSEC_PER_MSEC : 0; }
+uint32_t vulti_ios_phone(void) { return (phoneLocked || !UIApplication.sharedApplication.protectedDataAvailable ? 1 : 0) | (timeIsUp ? 2 : 0); }
+static NSData *howLong(void) {
+    struct __attribute__((packed)) { uint64_t gone; uint8_t phone; } said = { vulti_ios_gone(), (uint8_t)vulti_ios_phone() };
+    return [NSData dataWithBytes:&said length:sizeof said];
+}
 
 // The preview is above Metal. Place the two scanner controls above it too,
 // and keep their actions in Blood so every scan flow uses the same cleanup.
@@ -69,6 +79,61 @@ static NSString *const Name = @"Vulti Blood";
 }
 @end
 
+// Every sheet of the system's that the app puts up goes through here (photos_ios.blood). UIKit says that one is there in the completion, and nothing before: on iOS 27 a first
+// sheet took two seconds and more, without a parent and with nothing presented. One that UIKit refuses is never heard of again: it counts as on its way for a minute.
+static NSMutableArray<UIViewController *> *coming;
+static const char Asked, Came, Back, Ended;
+// Quick Look was closed: nothing else would wake the app, and the decrypted copy would lie there until somebody touches the screen.
+@interface LookEnded : NSObject
+@property(nonatomic, weak) BloodView *view;
+@end
+@implementation LookEnded
+- (void)previewControllerDidDismiss:(id)sheet { (void)sheet; [self.view wake]; }
+@end
+@interface UIViewController (LookEnded)
+- (void)setDelegate:(id)to;
+@end
+static uint64_t upMs(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / NSEC_PER_MSEC; }
+void vulti_ios_show(void *on, void *what) {
+    UIViewController *page = (__bridge UIViewController *)on, *sheet = (__bridge UIViewController *)what;
+    if (!coming) coming = [NSMutableArray new];
+    [coming addObject:sheet];
+    objc_setAssociatedObject(sheet, &Asked, @(upMs()), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    Class look = NSClassFromString(@"QLPreviewController");
+    if (look && [sheet isKindOfClass:look] && [page.view isKindOfClass:BloodView.class]) {
+        LookEnded *ended = [LookEnded new];
+        ended.view = (BloodView *)page.view;
+        objc_setAssociatedObject(sheet, &Ended, ended, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [sheet setDelegate:ended];
+    }
+    [page presentViewController:sheet animated:YES completion:^{
+        [coming removeObjectIdenticalTo:sheet];
+        objc_setAssociatedObject(sheet, &Came, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        // Taken back while it was on its way: a lock, or the app's end of it.
+        if (objc_getAssociatedObject(sheet, &Back)) [sheet.presentingViewController dismissViewControllerAnimated:NO completion:nil];
+    }];
+}
+bool vulti_ios_came(void *what) { return objc_getAssociatedObject((__bridge UIViewController *)what, &Came) != nil; }
+// Whether a sheet can come up over the page now: it is in a window, nothing of ours is on its way (`presentedViewController` does not know that yet), and what is over it, an
+// alert too, is going. Nothing else was ever refused (simulator, iOS 27.2).
+bool vulti_ios_free(void *on) {
+    UIViewController *page = (__bridge UIViewController *)on;
+    for (UIViewController *sheet in [coming copy]) {
+        NSNumber *asked = objc_getAssociatedObject(sheet, &Asked);
+        if (upMs() - asked.unsignedLongLongValue > 60000) [coming removeObjectIdenticalTo:sheet];
+    }
+    return !coming.count && page.view.window && (!page.presentedViewController || page.presentedViewController.isBeingDismissed);
+}
+// Nothing of it is to be seen from now on. One that is still coming up has no parent, and is taken away all the same; should UIKit bring it up after that, it goes in
+// the completion, and it is hidden.
+void vulti_ios_put_away(void *what) {
+    UIViewController *sheet = (__bridge UIViewController *)what, *under = sheet.presentingViewController;
+    if (vulti_ios_came(what) && !under) return;
+    objc_setAssociatedObject(sheet, &Back, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    sheet.view.hidden = YES;
+    [(under ?: sheet) dismissViewControllerAnimated:NO completion:^{ [coming removeObjectIdenticalTo:sheet]; }];
+}
+
 #if !TARGET_OS_SIMULATOR
 #import "../../mac/ui-shell/keys/TestGroup.h"
 static NSString *VBReadyFolder(NSString *home) {
@@ -116,12 +181,13 @@ static NSString *VBReadyFolder(NSString *home) {
 #if TARGET_OS_SIMULATOR
     NSString *home = [NSHomeDirectory() stringByAppendingString:@"/Library/Application Support/Vulti Blood Screens/test"];
 #else
-    // This folder predates the multi-vault layout. Changing it hides existing device slots.
-    NSString *home = [NSString stringWithFormat:@"%@/Library/Application Support/%@", NSHomeDirectory(), Name];
+    // The folder's name is release/names.py's, by way of Info.plist. Under another the device's slots would not be found; without one nothing is opened.
+    NSString *name = NSBundle.mainBundle.infoDictionary[@"VultiFolder"];
+    NSString *home = [NSString stringWithFormat:@"%@/Library/Application Support/%@", NSHomeDirectory(), name];
 #endif
     NSString *mode = @"";
 #if !TARGET_OS_SIMULATOR
-    NSString *dest = VBReadyFolder(home);
+    NSString *dest = name.length ? VBReadyFolder(home) : nil;
     if (!dest) {
         self.view = [UIView new];
         UIContentUnavailableConfiguration *no = UIContentUnavailableConfiguration.emptyConfiguration;
@@ -260,10 +326,12 @@ static NSString *VBReadyFolder(NSString *home) {
 @property(nonatomic, strong) UIWindow *window;
 @end
 
+static UIColor *rgb(uint32_t c) { return [UIColor colorWithRed:(c >> 16 & 255) / 255.0 green:(c >> 8 & 255) / 255.0 blue:(c & 255) / 255.0 alpha:1]; }
+
 @implementation Scene {
     UIWindow *_cover;
+    NSUInteger _turns;      // how often the app became active, or was no longer
     UIBackgroundTaskIdentifier _task;
-    uint64_t _left;
 }
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
     (void)session; (void)options;
@@ -272,39 +340,71 @@ static NSString *VBReadyFolder(NSString *home) {
     self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
     self.window.rootViewController = page;
     [self.window makeKeyAndVisible];
+    __weak Scene *me = self;
+    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationProtectedDataWillBecomeUnavailable object:nil queue:nil usingBlock:^(NSNotification *n) {
+        (void)n;
+        BloodView *view = ((Page *)me.window.rootViewController).blood;
+        phoneLocked = YES;
+        // In front too: the phone is locked over an app before that is told that it was left.
+        if (view.handle) [view post:Away bytes:howLong()];
+    }];
     [page receiveSetup:options.URLContexts];
 #ifdef VB_DRIVE
     if (getenv("VB_SCRIPT")) vb_drive(page.blood);
 #endif
 }
 
-// The picture that iOS keeps for the app switcher is taken after this: a plain window lies over everything, sheets too (AppCover,
-// VultiPhoneApp.swift). And the vault locks, with a little of the background's time so that `bye` goes out (lockInBackground).
-- (void)sceneDidEnterBackground:(UIScene *)scene {
-#ifdef VB_CAPTURE_allowed
-    // release/capture: these builds may be captured, the app switcher's picture too. The vault locks all the same.
-    BOOL bare = YES;
-#else
+// A plain window lies over everything, sheets too (AppCover, VultiPhoneApp.swift), from the moment in which the app is no longer active until it is active again. In every build:
+// release/capture is about the pictures that a person takes, never about those that iOS keeps. Going up only as the app goes to the background was too late: as the phone's lock
+// screen slid away, iOS showed the page of before for a moment (simulator, 3 of 3). Under it a form, its keyboard and a sheet on its way stay as they are.
+- (void)cover {
     BOOL bare = NO;
-#endif
 #ifdef VB_DRIVE
     // The broken copy, for the check of what iOS keeps (run.sh, NO_COVER=1): without the cover the kept picture must show the app.
-    bare = bare || getenv("VB_NO_COVER") != NULL;
+    bare = getenv("VB_NO_COVER") != NULL;
 #endif
-    if (!_cover && !bare) {
-        UIWindow *w = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
-        w.windowLevel = UIWindowLevelAlert + 1;
-        w.rootViewController = [UIViewController new];
-        w.rootViewController.view.backgroundColor = UIColor.systemBackgroundColor;
-        w.hidden = NO;
-        [w layoutIfNeeded];
-        _cover = w;
-    }
+    if (_cover || bare) return;
+    UIWindow *w = [[UIWindow alloc] initWithWindowScene:self.window.windowScene];
+    w.windowLevel = UIWindowLevelAlert + 1;
+    w.rootViewController = [UIViewController new];
+    // The app's own ground (`surface`, look.blood), for either look: iOS takes its picture in both.
+    w.rootViewController.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) { return rgb(t.userInterfaceStyle == UIUserInterfaceStyleDark ? 0x120809 : 0xFEF5F6); }];
+    w.hidden = NO;
+    [w layoutIfNeeded];
+    _cover = w;
+    [CATransaction flush];
+}
+- (void)uncover {
+    if (!_cover) return;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    _cover.hidden = YES;
+    _cover = nil;
+    [CATransaction commit];
+    [CATransaction flush];
+}
+// A notice, Control Centre, a check of the face or a sheet of the system's comes through here too: what is uncovered of a secret is covered, and nothing else ends.
+- (void)sceneWillResignActive:(UIScene *)scene {
+    (void)scene;
+    _turns++;
+    BloodView *view = ((Page *)self.window.rootViewController).blood;
+    if (!view.handle || !vulti_ios_shows(view.handle)) return;
+    [self cover];
+    [view post:Covers bytes:nil];
+}
+
+// An open vault stays open (decision 104): all of the background's time is taken, to hear that the phone is being locked. Then, and with what is under way without a vault, a
+// little of it goes to the lock, so that `bye` goes out (lockInBackground).
+- (void)sceneDidEnterBackground:(UIScene *)scene {
+    (void)scene;
+    _turns++;
+    [self cover];
     if (!((Page *)self.window.rootViewController).blood) return;
-    _left = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
+    leftAt = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
+    phoneLocked = NO;
     [self endTask];
     __weak Scene *me = self;
-    _task = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"lock" expirationHandler:^{ [me endTask]; }];
+    _task = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"lock" expirationHandler:^{ timeIsUp = YES; [((Page *)me.window.rootViewController).blood wake]; timeIsUp = NO; [me endTask]; }];
     BloodView *view = ((Page *)self.window.rootViewController).blood;
     view.away = YES;
     vulti_ios_left(view.handle);
@@ -331,7 +431,6 @@ static NSString *VBReadyFolder(NSString *home) {
     _task = UIBackgroundTaskInvalid;
 }
 
-// The app's own picture first, the locked one, and then the cover goes: nothing of before is seen for a frame.
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)contexts {
     [(Page *)self.window.rootViewController receiveSetup:contexts];
 }
@@ -339,19 +438,36 @@ static NSString *VBReadyFolder(NSString *home) {
     Page *page = (Page *)self.window.rootViewController;
     // The shared folder was not there: the same from the beginning, with the link that waits.
     if (!page.blood) { Page *again = [Page new]; [again takeSetup:page]; self.window.rootViewController = page = again; }
+    // The phone was locked over the app, and iOS never said that the app was out of sight: it is in front again all the same.
+    if (phoneLocked && !leftAt && page.blood.handle) {
+        NSData *said = howLong();
+        phoneLocked = NO;
+        [page.blood post:Foreground bytes:said];
+        page.blood.away = YES;      // the view draws at once as it comes back from that
+        page.blood.away = NO;
+        [page.blood layoutIfNeeded];
+    }
+    // By now it is settled whether the vault is open, and drawn. But as the phone is locked iOS says for 12 ms that the app is active again, and keeps what is on the screen then:
+    // the cover goes a tenth of a second later, and only if nothing was said since.
+    NSUInteger turn = ++_turns;
+    __weak Scene *me = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+        Scene *s = me;
+        if (s && s->_turns == turn && scene.activationState == UISceneActivationStateForegroundActive) [s uncover];
+    });
     [page deliverSetup];
 }
 - (void)sceneWillEnterForeground:(UIScene *)scene {
     (void)scene;
     BloodView *view = ((Page *)self.window.rootViewController).blood;
-    // How long it was away: this clock runs while the phone sleeps, and no date changes it. The app starts with this call too, and has not been away then.
-    uint64_t gone = _left ? (clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - _left) / NSEC_PER_MSEC : 0;
-    _left = 0;
-    [view post:Foreground bytes:[NSData dataWithBytes:&gone length:sizeof gone]];
+    // The app starts with this call too, and has not been away then.
+    NSData *said = howLong();
+    leftAt = 0;
+    phoneLocked = NO;
+    [view post:Foreground bytes:said];
+    // The frame with what there is now, the lock screen or the page: the cover stays over it until the app is active (`sceneDidBecomeActive`).
     view.away = NO;
     [view layoutIfNeeded];
-    _cover.hidden = YES;
-    _cover = nil;
 }
 @end
 
@@ -404,6 +520,7 @@ static void lookNow(BGTask *task) {
     lookNext();
     NSMutableArray<BGTask *> *open = [NSMutableArray arrayWithObject:task];
     BloodView *view = lookView();
+    [view wake];
     NSString *not = !view.handle ? @"not in memory" : !view.away ? @"in front" : !UIApplication.sharedApplication.protectedDataAvailable ? @"phone locked" : nil;
     if (!not) { [view post:Look bytes:nil]; if (vulti_ios_looked(view.handle) != -1) not = @"no use"; }
     if (not) { lookOver(open, not, YES); return; }

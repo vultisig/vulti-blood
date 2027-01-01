@@ -7,7 +7,8 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); . "$here/compiler.sh"      # `walk.sh --compiler`: which Blood it wants
 from=$(cd "${1:?assembled iOS workspace}" && pwd); to=${2:?a new folder}; shift 2; [ $# -gt 0 ] || { echo "walk: no script" >&2; exit 2; }
 case "$to" in /*) ;; *) echo "walk: a whole path for the folder" >&2; exit 2 ;; esac
-# A folder in a container's Library: of that alone is made what iOS makes, and the app has to do the rest, as on a phone that never had it.
+# A folder in a container's Library: of that alone is made what iOS makes, and the app has to do the rest, as on a phone that never had it. The scripted keys make their
+# folder before the vault is looked for, so this passes without `first_start` too: tests/clean_start_tests.blood and the simulator are what show that.
 case "$to" in */Library/Application\ Support/*) [ ! -e "${to%%/Library/*}" ] || { echo "walk: not a new folder" >&2; exit 2; }; mkdir -p "${to%%/Library/*}/Library" ;; *) mkdir "$to" ;; esac
 d=$(mktemp -d "${TMPDIR:-/tmp}/ios-walk.XXXXXXXX"); trap 'rm -rf "$d"' EXIT
 export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0

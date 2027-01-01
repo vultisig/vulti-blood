@@ -1,0 +1,28 @@
+// Whether a sheet that UIKit was asked to show is on its way, is up, or has gone. On iOS 27 UIKit says nothing for a while after it was asked: no parent, nothing presented,
+// two seconds and more for the first one in an app. So nobody here concludes that it was refused: what can be known is asked before (`presenter`), and after that it is on its
+// way until UIKit's completion says it is there (`vulti_ios_show`, main.m). This is the one place that decides; what a person did is said by the sheet's own delegate.
+namespace ui_shell.show
+
+/// A sheet that neither came nor was heard of for so long is given up, lest it hold its place for ever. What comes up after that is taken away (main.m).
+pub const NEVER_MS: u64 = 60000
+/// What was up and has no parent any more, and its delegate said nothing. Files and the share sheet take themselves down before they are done: a large file is copied
+/// still, a mail is being written.
+pub const FILES_MS: u64 = 60000
+pub const SHARE_MS: u64 = 600000
+pub const PHOTOS_MS: u64 = 1000
+/// Between two looks no more than this counts: an app that was stopped meanwhile saw nothing.
+const LOOK_MS: u64 = 250
+
+@derive(Copy, Eq, Show) pub enum Sight { Coming, There, Never, Gone }
+/// `seen`: it was up once. `waited`: how long it has had no parent since, or since it was asked for; `at`: the last look.
+@derive(Copy) pub struct Shown { seen: bool = false, waited: u64 = 0, at: u64 = 0 }
+
+/// `up`: it has a parent; `came`: UIKit said that it is there, or was. `now` in milliseconds, `most`: how long one that went is waited for.
+pub fn Shown.look(mut s: Shown, up: bool, came: bool, now: u64, most: u64) -> Sight {
+    if s.at != 0 && now > s.at { s.waited += std.num.min(now - s.at, LOOK_MS) }
+    s.at = now
+    if (up || came) && !s.seen { s.seen = true; s.waited = 0 }
+    if up { s.waited = 0; return .There }
+    if s.waited < (if s.seen { most } else { NEVER_MS }) { return .Coming }
+    if s.seen { .Gone } else { .Never }
+}

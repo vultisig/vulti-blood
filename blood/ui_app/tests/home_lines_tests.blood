@@ -1,0 +1,68 @@
+/// The locked home of a device with two vaults: nothing on it moves when the other one comes to the front.
+namespace app
+
+struct AtFront { one: bool, watch: bool, read: bool }
+
+fn two_vaults(os: app.os.Os, f: AtFront, long: bool) -> App {
+    let s = App.new(app.words.Words.english())
+    s.words.os = os
+    if long {
+        for t in ["Needs one of your other devices", "Unlock with your watch"] { s.words.one.insert(t.clone(), "Benötigt eines deiner anderen Geräte, das entsperrt und in der Nähe ist") }
+        s.words.one.insert("Unlock", "Entsperren")
+        s.words.one.insert("Get", "Abrufen")
+    }
+    s.screen = .Locked
+    s.has_main = true
+    s.main_one = f.one
+    s.system.cosign.helped = f.watch
+    s.vaults = app.device.VaultInfo { active: if f.one { 1 } else { 2 }, other: if f.one { 2 } else { 1 } }
+    s.system.about.version = "26.46 (4440)"
+    if f.read { s.system.help.main_help = true; s.system.help.paired = [.Unlocking, .WhileLocked, .HowItWorks] }
+    s
+}
+
+/// Where Get, Unlock, Scan and the version are.
+fn lines_of(mut w: app.walk.Walk) -> Vec<ui.Rect> {
+    let out: Vec<ui.Rect> = []
+    for text in ["Get", "Unlock", "Scan"] { out.push(app.layout.place(w, w.s.t(text)) ?? ui.Rect.zero()) }
+    out.push(app.layout.place(w, "Version 26.46 (4440)") ?? ui.Rect.zero())
+    out
+}
+
+test "with two vaults the home's lines keep their places, whichever is in front, whatever its words, and where its help was read" {
+    for (os, w, h) in [(app.os.Os.Mac, 460.0f32, 600.0f32), (.Mac, 640.0, 760.0), (.Linux, 460.0, 600.0), (.Windows, 460.0, 600.0), (.Ios, 390.0, 750.0), (.Ios, 320.0, 548.0), (.Ios, 195.0, 375.0), (.Android, 360.0, 720.0), (.Android, 211.0, 400.0)] {
+        for long in [false, true] {
+            let first: Vec<ui.Rect> = []
+            for f in [AtFront { one: true, watch: false, read: false }, AtFront { one: false, watch: false, read: false }, AtFront { one: true, watch: true, read: false }, AtFront { one: false, watch: false, read: true }] {
+                let k = app.walk.Walk.new(two_vaults(os, f, long), "")
+                app.layout.size(mut k, w, h)
+                let all = lines_of(mut k)
+                for r in all { assert r.w > 0.0 && r.h > 0.0 }
+                if first.is_empty() { first = all.clone() }
+                for i in 0..all.len() { assert all[i].y == first[i].y }
+                // The last line is in sight where the page is not one that scrolls.
+                if w >= 320.0 { assert all[3].y + all[3].h <= h }
+            }
+        }
+    }
+}
+
+test "the vault that comes to the front in a window that stays takes that window's size" {
+    for (wide, high) in [(460.0f32, 600.0f32), (640.0, 760.0), (1400.0, 900.0)] {
+        let before = two_vaults(.Mac, AtFront { one: false, watch: false, read: false }, false)
+        before.w = wide
+        before.tall = high
+        before.fit_height()
+        before.frontmost = false
+        let route = VaultRoute {}
+        before.leave_window(mut route)
+        let s = two_vaults(.Mac, AtFront { one: true, watch: false, read: false }, false)
+        s.take_window(route)
+        assert s.w == wide && s.tall == high && s.h == high && !s.frontmost
+    }
+    // The first one has none to take.
+    let s = two_vaults(.Mac, AtFront { one: true, watch: false, read: false }, false)
+    let (w, h) = (s.w, s.h)
+    s.take_window(VaultRoute {})
+    assert s.w == w && s.h == h && s.frontmost
+}

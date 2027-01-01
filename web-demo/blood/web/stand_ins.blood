@@ -48,6 +48,9 @@ pub layer OneByOne(waiting: std.sync.Shared<std.sync.Mutex<Queue>>): app.Worker 
     }
 }
 
+/// What the app says its version is. build.sh writes that of release/version in its place.
+const VERSION: str = "wasm"
+
 /// The system: panels, settings, the Trash. What is saved the page hands to the visitor, and what is to be chosen the visitor chooses there.
 pub layer Desktop(table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, panel: std.sync.Shared<std.sync.Mutex<Panel>>, files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host.Host needs { page.Page } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
@@ -105,7 +108,7 @@ pub layer Desktop(table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, panel:
             .Time { at } => .Text { text: spoken(2, at, 0) }
             .Size { bytes } => .Text { text: spoken(4, bytes.to_i64(), 0) }
             .Number { n, .. } => .Text { text: spoken(5, n, 0) }
-            .Version => .Text { text: "wasm" }
+            .Version => .Text { text: VERSION }
             .Device => .Text { text: "This device" }
             .Person => .Text { text: "Demo" }
             .Flag { key } => if kept(files, "set/$key") == "1" { .Yes } else { .No }

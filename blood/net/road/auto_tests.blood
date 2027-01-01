@@ -326,6 +326,10 @@ test "a device of this vault, where iroh stays by its relay: tailcat has its sta
     a.dials[0].later = .Some(21_500)
     a.hastens()
     assert a.dials[0].later == .Some(500) && a.dials[1].later.is_none()
+    // Another person's has it whoever waits.
+    a.dials[0] = Dialled { id: 2, address: "", busy: true, state: 1, race: Race { both: true }, later: .Some(21_500), other: true }
+    a.hastens()
+    assert a.dials[0].later == .Some(21_500)
 }
 
 test "tailcat's start by the clock: it is given in full to a dial nobody waits for, after one that iroh alone reached it is not, and who begins to wait ends it" {
@@ -333,16 +337,18 @@ test "tailcat's start by the clock: it is given in full to a dial nobody waits f
         // Nobody listens there, and tailcat does not know it for ten seconds.
         let nobody = tcaddr.encode(tcaddr.Address { server: [9; 32], disco: [9; 32], psk: [7; 32], regions: [tcaddr.Region { id: 900, code: "t", nodes: [tcaddr.Node { host: "127.0.0.1", derp_port: 1 }] }], region_id: 0 })
         let both = tcaddr.join(nobody, "vnMadeUp")
-        for how in [0u64, 1, 2] {
+        // 3: another person's, and somebody waits from the beginning; 4: this vault's own, and somebody does.
+        for how in [0u64, 1, 2, 3, 4] {
             match move try Road.open(Options { name: "Test", tailcat: true, iroh: true, local: false }) {
                 .Err(_) => assert false,
                 .Ok(r) => {
                     for _ in 0..200u64 { if r.all.with_mutex({ mut s => s.far.node != 0 }) { break }; std.sys.Clock.sleep(std.time.nanos(5_000_000)) }
                     if how == 1 { r.all.with_mutex({ mut s => s.auto.unreached = [2u8] }) }
-                    r.auto(false, true, 1, false, [(2u8, both.clone())])
+                    if how == 3 { r.known(["vnAnother", both.clone()], 1) } else if how == 4 { r.known(["vnAnother", both.clone()], 2) }
+                    r.auto(false, true, 1, how > 2, [(2u8, both.clone())])
                     let (began, took) = (ms(), 0u64)
                     for _ in 0..500u64 {
-                        if r.met().is_some() { took = ms() - began; break }
+                        if r.met().is_some() { took = ms() - began + 1; break }
                         if how == 2 && ms() > began + 300 { r.auto(false, true, 1, true, [(2u8, both.clone())]) }
                         std.sys.Clock.sleep(std.time.nanos(10_000_000))
                     }
@@ -351,7 +357,7 @@ test "tailcat's start by the clock: it is given in full to a dial nobody waits f
                     if how == 0 { for _ in 0..600u64 { if r.all.with_mutex({ mut s => s.auto.unreached.contains(2) }) { missed = true; break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) } }
                     r.close()
                     assert missed
-                    assert took > 0 && if how == 0 { took >= TAILCAT_START && took < TAILCAT_START + 1000 } else if how == 1 { took < 500 } else { took >= 300 && took < 1000 }
+                    assert took > 0 && if how == 0 || how == 3 { took >= TAILCAT_START && took < TAILCAT_START + 1000 } else if how != 2 { took < 500 } else { took >= 300 && took < 1000 }
                 }
             }
         }
@@ -382,6 +388,25 @@ layer Lame: road.second.Second needs { std.sys.Clock } {
 fn begun_long_ago(r: Road) needs { std.sys.Clock } {
     for _ in 0..300u64 { if r.all.with_mutex({ mut s => !s.auto.changed }) { break }; std.sys.Clock.sleep(std.time.nanos(1_000_000)) }
     r.all.with_mutex({ mut s => { s.auto.early = 0; s.auto.starts = [] } })
+}
+
+test "the network is back: one more way to who has a link is looked for at once, whatever its pauses had grown to, and not what is under way" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Lame, nearby.Nobody } {
+        match move try Road.open(Options { name: "Test", local: false, tailcat: false, iroh: true }) {
+            .Err(_) => assert false,
+            .Ok(r) => {
+                let (due, busy, ends) = r.all.with_mutex({ mut s => {
+                    s.auto.more = [More { id: 2, address: "vnMadeUp", goes: [Go { far: true, busy: false, ends: 5, due: 99_000_000_000 }, Go { far: false, busy: true, ends: 4, due: 7 }] }]
+                    back_again(mut s, 5000)
+                    let m = s.auto.more[0].clone()
+                    s.auto.more = []
+                    (m.goes[0].due, m.goes[1].due, m.goes[0].ends + m.goes[1].ends)
+                } })
+                r.close()
+                assert due == 5000 && busy == 7 && ends == 0
+            }
+        }
+    }
 }
 
 test "just after the network is back a device whose session ends is dialled at once, and then as at a beginning" {

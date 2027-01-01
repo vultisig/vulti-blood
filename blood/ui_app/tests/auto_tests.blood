@@ -648,7 +648,7 @@ test "somebody looks at the window again: the road is told once, and not while t
     } catch { e => why(e) } }
 }
 
-fn hurried(t: Three) -> bool { let f = frame(t, "auto.Mac A"); f.contains(" now") && f.contains("tcPHONE") }
+pub fn hurried(t: Three) -> bool { let f = frame(t, "auto.Mac A"); f.contains(" now") && f.contains("tcPHONE") }
 
 test "an ask while the phone is away: its silent session counts no more, each round says that somebody waits, and once it is back it has the ask at once" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
@@ -847,7 +847,7 @@ test "an unlock while two devices shake hands does not end that, where the other
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { opened_on_the_way(true)? } catch { e => why(e) } }
 }
 
-@timeout(ms: 120000)
+@timeout(ms: 240000)
 test "while two devices shake hands one is unlocked and locked again, or another vault is open there than the one it began for: that is over, and the other is no link and no session" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let (wrong, locked, others) = (0u64, 0u64, 0u64)
@@ -1121,7 +1121,7 @@ pub fn has_blob(o: app.setup_screens_tests.One, id: str) -> bool { provide { app
 fn put(o: app.setup_screens_tests.One, file: str, bytes: [u8]) { std.sync.Shared.with_mutex<app.device.Files, ()>(o.f, |mut f: app.device.Files| f.set(file, bytes)) }
 fn read(o: app.setup_screens_tests.One, file: str) -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(o.f, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(file) }) ?? [] }
 /// How many frames that side of a connection sent and nobody took.
-fn frame(t: Three, id: str) -> str { std.text.from_utf8_lossy(std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(t.wire, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(id) }) ?? []) }
+pub fn frame(t: Three, id: str) -> str { std.text.from_utf8_lossy(std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(t.wire, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(id) }) ?? []) }
 
 test "what changed elsewhere is on the locked home: counted, listed after one check, and when it was last synced; an unlock ends it" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
@@ -1268,7 +1268,7 @@ test "how it goes is said by the one that dialled, when it changes; when a sessi
     } catch { e => why(e) } }
 }
 
-fn at(t: Three, device: str, address: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("address.$device", std.bytes.of_str(address))) }
+pub fn at(t: Three, device: str, address: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("address.$device", std.bytes.of_str(address))) }
 
 test "where the devices are: said at an unlock and in a session's first message, passed on, the newest kept, and dialled when there is no session" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {

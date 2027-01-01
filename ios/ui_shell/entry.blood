@@ -7,7 +7,7 @@ namespace app
 
 /// What a person sees and does.
 /// `said`: a message came, and a round of work follows it. `sized`: the room is another.
-struct Front { s: App, feedback: bool = false, background: PhoneBackground = .Visible, touched: u64 = 0, said: bool = false, sized: bool = false, edge: ui.Insets = ui.Insets {}, w: f32 = 0.0, h: f32 = 0.0 }
+struct Front { s: App, feedback: bool = false, background: PhoneBackground = .Visible, touched: i64 = 0, gone_said: u64 = 0, phone_said: u32 = 0, said: bool = false, sized: bool = false, edge: ui.Insets = ui.Insets {}, w: f32 = 0.0, h: f32 = 0.0 }
 struct Phone { pinch: PinchStream = PinchStream {}, hold: RowHold = RowHold {}, press: Option<Press> = .None, label_clock: LabelClock = LabelClock {}, scan_clock: ScanClock = ScanClock {}, selection: Selection = Selection {}, display: DisplayLease = DisplayLease {}, front: Front, view: ui.ios.Surface<Msg>, kept: u64 }
 /// What the layers hold from one event to the next.
 struct Kept {
@@ -71,7 +71,7 @@ fn hand(move a: Hand) needs { std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys
     let desk = std.sync.Shared.new<app.patient.Desk>(app.patient.Desk.new())
     match move std.sys.Thread.spawn(Drive { routes: routes.share(), desk: desk.share(), late: late.share() }, std.sys.Thread.Options { name: .Some("vulti-disk") }, { move d => drive(move d) }) {
         .Ok(disk) => {
-            provide { key_shares.System, ui_shell.times.Times.Plain, app.places.Mounted(routes), app.device.Guarded(keys), app.host.Quiet } {
+            provide { key_shares.System, ui_shell.times.Times.Plain, app.places.Mounted(routes), app.device.Guarded(keys), app.host.Beside } {
                 jobs.with({ j => answers.with({ a => desk.with({ d => phone_jobs(d, j, a, bell, late) }) }) })
             }
             desk.with({ d => d.close() })
@@ -152,6 +152,9 @@ fn words(inside: str, person: str) -> app.words.Words needs { std.sys.Fs } {
     }
     app.words.Words.read(language, json) ?? app.words.Words.english()
 }
+
+/// The keychain store that a phone's AutoFill sheet has too (enclave.py gives it); none: a simulator's build.
+fn lookups_store() -> Option<ui_shell.keychain.Store> { .None }
 
 /// Simulator scripts and headless walks retain the disk fixtures.
 /// Unavailable system services on a live phone must never report success.
@@ -239,6 +242,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
         }
         if move PhoneActions.format(ask) is .Some(answer) { return move answer }
         if ask is .Version { return if version.is_empty() { .No } else { .Text { text: version.clone() } } }
+        if move PhoneActions.lookups(root, ask) is .Some(said) { return move said }
         if media.is_some() && !scripted { return app.host.stored(root, ask) }
         provide { app.host.Desk(root.clone(), table) } { app.host.Host.now(ask) }
     }
@@ -400,7 +404,7 @@ layer PlainBar: BarMaterial {
 @export("blood_ios_event")
 pub fn phone_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 {
     provide { std.Unsafe, ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
-        let flags = provide { PhoneBar, LiveActions, LiveSheets } { event_drawing(h, kind, mods, a, b, now, still, text) }
+        let flags = provide { PhoneBar, LiveActions, LiveSheets, OutsideC } { provide { Outdoors } { event_drawing(h, kind, mods, a, b, now, still, text) } }
         if kind != END { provide { WatchKit } { watch_out(h, kind == ui.ios.EV_EXTERNAL && is_watch(a)) } }
         if kind != END { provide { std.sys.Threads.Live, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, ui_shell.notice.Sys, libtailcat.Interfaces } { network_due(h, kind == ui.ios.EV_EXTERNAL && a == FOREGROUND) } }
         phone_display(h, false)
@@ -408,10 +412,18 @@ pub fn phone_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still
     }
 }
 fn event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { std.sys.Net, std.sys.Stdio, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
-    provide { PlainBar, WalkActions, WalkSheets } { event_drawing(h, kind, mods, a, b, now, still, text) }
+    let said = if h == 0 { (0u64, 0u32) } else { std.hot.with_box_mut<Phone, (u64, u32)>(h, |mut d: Phone| -> (u64, u32) { (d.front.gone_said, d.front.phone_said) }) }
+    provide { PlainBar, WalkActions, WalkSheets, Scripted(said) } { event_drawing(h, kind, mods, a, b, now, still, text) }
 }
 
-fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { std.sys.Net, std.sys.Stdio, BarMaterial, PhoneSheets, PhoneActions, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+/// Whoever wakes the app out of sight, a word from a watch or from another device, a look of iOS's, a frame: whether the vault has to be locked by now is asked before that is
+/// taken, here, where all of it comes through.
+fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { Outside, std.sys.Net, std.sys.Stdio, BarMaterial, PhoneSheets, PhoneActions, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+    if asks_first(h, kind, a) { let _ = one_event(h, ui.ios.EV_EXTERNAL, 0, AWAY, 0, now, still, how_long(Outside.gone(), Outside.phone())) }
+    one_event(h, kind, mods, a, b, now, still, text)
+}
+
+fn one_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { std.sys.Net, std.sys.Stdio, BarMaterial, PhoneSheets, PhoneActions, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
     let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now }
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
     std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
@@ -643,10 +655,12 @@ fn phone_pinch(mut d: Phone, kind: i32, data: [u8]) {
 
 fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, bell: Option<ui_shell.bell.Bell>, notices: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>) -> u32 needs { BarMaterial, ui.WindowHost, app.notices.Notices, std.os.Libc, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
+    // Only a tick in which nothing else came leaves the home's still parts as they are (`kept`).
+    if ev.kind != ui.engine.EV_TICK { d.front.s.page_anew() }
     if ev.kind == END { d.selection.clear(); app.system.wrist_ends(mut d.front.s); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
     phone_motion(mut d.view.window, still)
     d.front.s.still = still
-    if phone_person(d.front.background, ev) { d.front.touched = ev.t_ns / 1000000 }
+    if phone_person(d.front.background, ev) { d.front.touched = ms_of(ev) }
     if ev.kind == ui.ios.EV_EXTERNAL && ev.a == FIND_LIST {
         phone_find(mut d, text)
     } else if ev.kind == ui.ios.EV_EXTERNAL && (ev.a == PHOTO_LEFT || ev.a == PHOTO_RIGHT) {
@@ -683,7 +697,12 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
                 }
             }
             LOOK => { let _ = app.auto.look(mut d.front.s) }
+            COVERS => d.front.s.cover_secrets()
+            // Now, and not in the next frame: whatever woke the app comes after it.
+            AWAY => if d.front.stays_away(ev, text) { queue_lock(notices); d.front.s.heed(); d.front.said = true }
             FOREGROUND => {
+                // First of all, before a picture, a link or a word from another device.
+                d.front.comes_back(ev, text)
                 d.front.s.refresh_phone_dates()
                 d.front.s.shown_again()
                 d.front.s.system.about.site_hidden = false
@@ -691,9 +710,6 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
                 if d.front.s.screen == .Scanning && d.front.s.items.scans.waits.is_some() { d.front.s.rest() }
                 eye_of_scan(mut d.front.s)
                 app.auto.back(mut d.front.s)
-                if d.front.background.advance(d.front.s.in_flow(), true) { d.front.s.left_page(); queue_lock(notices) }
-                // Nothing of the app ran while iOS had it stopped. The next frame, the first that is seen, has the vault locked.
-                if d.front.s.check_away(away_ms(text)) { d.front.said = true }
             }
             DARK | LIGHT | TRANSPARENCY => {
                 if phone_theme(mut d.view, d.front.s.dark, ev.a) {
@@ -718,8 +734,11 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
         // A wake schedules a frame only. Idle paired devices also need a network turn.
         if bell is .Some(b) { if b.take_signal() { d.front.s.rang = true } }
         else if d.front.background == .Visible && d.front.s.has_main { d.front.s.rang = true }
+        let shown = d.front.s.version
         d.front.s.heed()
-        if d.front.background == .Visible && !d.front.s.locks_next() { d.front.s.check_idle((ev.t_ns / 1000000).saturating_sub(d.front.touched)) }
+        if d.front.background == .Visible && !d.front.s.locks_next() { d.front.s.check_idle(d.front.untouched(ev)) }
+        // What Get found may have gone, with no message: this very frame is without it.
+        if d.front.s.version != shown { d.front.said = true }
         if move d.selection.take() is .Some(b) { say_to(mut d, .Image { bytes: move b }); d.front.said = true }
         let visible = d.front.background == .Visible
         if !visible { d.front.s.system.browsers.settings_ask = 0 }
@@ -792,6 +811,7 @@ fn pictures(mut s: App, h: u64) needs { ui.WindowHost } {
 
 fn sized(mut d: Phone) {
     let e = d.front.edge
+    d.front.s.on_screen(d.front.w, d.front.h, e.left, e.top)
     let info = ui.WindowInfo { w: d.front.w - e.left - e.right, h: d.front.h - e.top - e.bottom, scale: 1.0, focused: true }
     say_to(mut d, .Size { info })
 }
@@ -973,6 +993,10 @@ const PHOTO_RIGHT: i32 = 15
 const FOREGROUND: i32 = 5
 /// iOS lets the app look for news while it is out of sight: in a build with VB_LOOKS alone.
 const LOOK: i32 = 25
+/// At every wake out of sight: how long the app has been, in eight bytes, and one more: whether the phone is locked, or was. FOREGROUND has the same.
+const AWAY: i32 = 26
+/// The app is no longer active, and covered (main.m): a notice, Control Centre, a check of the face, or on its way out of sight.
+const COVERS: i32 = 27
 /// STAND-INS for the photo picker and for Files, for scripts: a picture is chosen, or the file of that name that the app has saved.
 const PICTURE: i32 = 3
 const CHOSEN: i32 = 4
@@ -981,8 +1005,10 @@ fn chosen(folder: str, what: i32, name: [u8]) -> Option<Vec<u8>> needs { std.sys
     let file = saved_name(name) ?? return .None
     app.device.given_whole("$folder/saved/$file", 1 << 27)
 }
-/// The app went to the background: the vault locks, unless a pair, a share or a sync is under way, which goes on in the time iOS gives
-/// (`lockInBackground`, VultiPhoneApp.swift; `midFlow`, AppModel.swift). From main.m, before `wake`. `bye` is the lock's own first step.
+/// The app went to the background. An open vault stays open for a quarter of an hour (decision 104, `stays_away`), and with it the page;
+/// but a sheet of the system's that stands on a decrypted copy goes, and the copy with it: a preview, a file on its way to Files or to another app. With no vault open, and once the phone is locked: as it was, at once, unless a pair, a share or a sync is under
+/// way, which goes on in the time iOS gives (`lockInBackground`, VultiPhoneApp.swift; `midFlow`, AppModel.swift). From main.m, before `wake`. `bye` is the lock's own
+/// first step.
 @export("vulti_ios_left") pub fn phone_left(h: u64) {
     left(h)
     if h == 0 { return }
@@ -991,29 +1017,96 @@ fn chosen(folder: str, what: i32, name: [u8]) -> Option<Vec<u8>> needs { std.sys
         std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
             if k.media is .Some(q) {
                 stop_phone_scan(h, q)
-                app.phone_media.stop_downloads(q, 0, true)
+                let open = std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool { d.front.background == .Away })
+                if open && !app.phone_media.on_copy(q) { return }
+                if !open { app.phone_media.stop_downloads(q, 0, true) }
                 app.phone_media.stop_sheet(q, 0, true)
                 clear_temporary()
             }
         })
     } }
 }
-@derive(Copy, Eq) enum PhoneBackground { Visible, Waiting, Handled }
+/// `Away`: out of sight with the vault open, for a quarter of an hour at the most. `Waiting`: it locks, or its page goes, once what is under way is over, unless the app comes back
+/// before that. `Locking`: the phone was locked: the same, but coming back saves nothing. `Handled`: that is done.
+@derive(Copy, Eq, Show) enum PhoneBackground { Visible, Away, Waiting, Locking, Handled }
 
-fn PhoneBackground.leave(mut state: PhoneBackground, busy: bool) -> bool {
-    if state == .Handled { return false }
-    state = .Waiting
+fn PhoneBackground.leave(mut state: PhoneBackground, busy: bool, open: bool) -> bool {
+    if state == .Visible { state = if open { .Away } else { .Waiting } }
+    state.advance(busy, false)
+}
+
+/// The phone itself is locked, whether the app was in front then or not. True: it is done now.
+fn PhoneBackground.phone_locks(mut state: PhoneBackground, busy: bool) -> bool {
+    if state != .Handled { state = .Locking }
     state.advance(busy, false)
 }
 
 fn PhoneBackground.advance(mut state: PhoneBackground, busy: bool, returning: bool) -> bool {
-    let due = state == .Waiting && !busy
+    let due = (state == .Waiting && !busy) || (state == .Locking && (!busy || returning))
     if returning { state = .Visible } else if due { state = .Handled }
     due
 }
 
+fn ms_of(ev: ui.engine.HostEvent) -> i64 { (ev.t_ns / 1000000).to_i64() }
+/// For how long nobody has touched it.
+fn Front.untouched(f: Front, ev: ui.engine.HostEvent) -> u64 { std.num.max(ms_of(ev) - f.touched, 0).to_u64() }
+
+/// Out of sight, and awake. The first time, right after it was left, what is shown goes off the page (`left_open`). True: it has to be locked, now.
+fn Front.stays_away(mut f: Front, ev: ui.engine.HostEvent, said: [u8]) -> bool {
+    if f.background == .Handled { return false }
+    if was_locked(said) {
+        // What is under way with another device has the time that iOS gives, and no more.
+        let due = f.background.phone_locks(f.s.in_flow() && !time_is_up(said))
+        if due { f.s.left_page() }
+        return due
+    }
+    if f.background == .Visible { return false }
+    if f.background == .Away && !f.s.is_left { f.s.left_open(f.untouched(ev)); f.said = true }
+    // Whatever is under way: nothing keeps it open for longer.
+    let late = f.s.check_away(away_ms(said))
+    if late { f.background = .Handled }
+    late
+}
+
+/// In front again. iOS may have let nothing of the app run since it was left: the next frame, the first that is seen, has the vault locked if it was too long, or if the phone was
+/// locked meanwhile.
+fn Front.comes_back(mut f: Front, ev: ui.engine.HostEvent, said: [u8]) {
+    if was_locked(said) && f.background != .Handled { f.background = .Locking }
+    let (gone, idle) = (away_ms(said), f.s.left_idle)
+    let stayed = f.background == .Away
+    let due = f.background.advance(f.s.in_flow(), true)
+    if due {
+        f.said = true
+        f.s.left_page()
+        if f.s.open.there() || f.s.is_running("open") || f.s.running.any({ r => r.opens }) { if !f.s.todo.any({ d => d is .Lock }) { f.s.todo.push(.Lock) } } else if f.s.screen == .Locked { f.s.end_found() }
+    }
+    if f.s.came_back(gone) { f.said = true; return }
+    // The view's clock stands still while the phone sleeps: nobody has touched it for the time away and the time before.
+    if stayed { f.touched = ms_of(ev) - std.num.min(gone.saturating_add(idle), 1 << 40).to_i64() }
+}
+
+/// What main.m says of the time out of sight: how long, and whether the phone is locked (1) or the app's time is up (2).
+service Outside { fn gone() -> u64; fn phone() -> u32 }
+extern service OutsideC { fn gone() -> u64 = "vulti_ios_gone"; fn phone() -> u32 = "vulti_ios_phone" }
+layer Outdoors: Outside needs { OutsideC } { fn gone() -> u64 { OutsideC.gone() } fn phone() -> u32 { OutsideC.phone() } }
+/// The same of a script (phone_walk.blood).
+layer Scripted(said: (u64, u32)): Outside { fn gone() -> u64 { said.0 } fn phone() -> u32 { said.1 } }
+
+/// As main.m's `howLong`.
+fn how_long(gone: u64, phone: u32) -> std.bytes.Bytes { let b = std.bytes.Bytes.with_capacity(9); b.push_u64_le(gone); b.push_byte((phone & 255).to_u8()); b }
+
+/// Whether the app is out of sight with something to lock, and this is none of the two events that say for how long.
+fn asks_first(h: u64, kind: u32, a: i32) -> bool {
+    if h == 0 || kind == END || (kind == ui.ios.EV_EXTERNAL && (a == AWAY || a == FOREGROUND)) { return false }
+    std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool { d.front.background != .Visible && d.front.background != .Handled })
+}
+
 /// How long the app was out of sight, in milliseconds, as main.m says it with FOREGROUND: sleep counted, whatever the date. What is not said was long.
-fn away_ms(said: [u8]) -> u64 { if said.len() == 8 { std.bytes.load_u64_le(said, 0) } else { ~0u64 } }
+fn away_ms(said: [u8]) -> u64 { if said.len() == 9 { std.bytes.load_u64_le(said, 0) } else { ~0u64 } }
+/// Whether the phone was locked since. What is not said was.
+fn was_locked(said: [u8]) -> bool { said.len() != 9 || said[8] & 1 != 0 }
+/// Whether iOS stops the app after this turn.
+fn time_is_up(said: [u8]) -> bool { said.len() != 9 || said[8] & 2 != 0 }
 
 /// A person's doing, of all that iOS sends: it alone begins the idle time anew.
 fn phone_person(at: PhoneBackground, ev: ui.engine.HostEvent) -> bool {
@@ -1042,9 +1135,20 @@ fn left(h: u64) {
         d.front.s.system.browsers.settings_ask = 0
         d.front.s.items.scans.suspend(d.front.s.screen == .Scanning)
         app.auto.left(mut d.front.s)
-        if d.front.background.leave(d.front.s.in_flow()) { d.front.s.left_page(); d.kept } else { 0 }
+        if d.front.background.leave(d.front.s.in_flow(), d.front.s.open.there()) { d.front.s.left_page(); d.kept } else { 0 }
     })
     if at != 0 { std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| queue_lock(k.told)) }
+}
+
+/// Whether anything of a vault is on the screen, or typed in a field, so that the app is covered while it is not active. A locked home with nothing on it is not: each check of the
+/// face would make it blink.
+@export("vulti_ios_shows") pub fn phone_shows(h: u64) -> bool {
+    if h == 0 { return false }
+    std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool {
+        // While it is being opened the check of the face is this app's own, over a page that shows nothing.
+        if !d.front.s.open.there() && (d.front.s.is_running("open") || d.front.s.running.any({ r => r.opens })) { return false }
+        d.front.s.idle_counts() || d.front.s.screen != .Locked || d.front.s.sheet != .None
+    })
 }
 
 /// What a look for news (`LOOK`) came to: -1, it goes on; else `app.auto.look_said`, 0 where none was begun. For main.m's line of the measurement.
@@ -1053,12 +1157,13 @@ fn left(h: u64) {
     std.hot.with_box_mut<Phone, i32>(h, |mut d: Phone| -> i32 { if app.auto.looking(d.front.s) { -1 } else { app.auto.look_said(d.front.s).cast_signed() } })
 }
 
-/// Whether something is under way that the background must not end: main.m keeps iOS's time for it, and looks again. With the vault locked too, what was
+/// Whether something is under way that the background must not end: main.m keeps iOS's time for it, and looks again. With the vault open all of that time is taken: in it iOS
+/// says that the phone is being locked. With the vault locked too, what was
 /// just saved goes out (`app.auto.leaves`, 20 seconds at the most).
 @export("vulti_ios_busy") pub fn phone_busy(h: u64) -> bool { busy(h) }
 fn busy(h: u64) -> bool {
     if h == 0 { return false }
-    std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool { d.front.s.in_flow() || app.auto.closes(d.front.s) || app.auto.leaves(d.front.s) })
+    std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool { d.front.background == .Away || d.front.s.in_flow() || app.auto.closes(d.front.s) || app.auto.leaves(d.front.s) })
 }
 
 fn ended(move k: Kept) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {

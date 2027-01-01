@@ -38,6 +38,8 @@ pub struct Flow {
     bare: str = ""
     /// When a frame last came and went, and how many had: the link's `ping` and its end.
     heard: Mark = Mark {}
+    /// How much had come by it when a person last asked something (`App.mark_asked`); none: nothing was asked since it began.
+    came_then: Option<u64> = .None
     /// How much had come by the link when this device woke last; none: it has not slept since the link began.
     before: Option<u64> = .None
     spoke: Mark = Mark {}
@@ -498,7 +500,19 @@ pub fn App.linked_to(s: App, id: u8) -> bool {
     false
 }
 
-fn Flow.is_silent(f: Flow, id: u8, since: u64) -> bool { f.turn == .Linked && f.peer == id && f.heard.at != 0 && f.heard.at <= since }
+fn Flow.is_silent(f: Flow, id: u8, since: u64) -> bool { f.turn == .Linked && f.peer == id && f.heard.is_silent(f.came_then, since) }
+/// Nothing came after `since`. The clock is of whole seconds, and on a network at home the answer is there in the same one: what had come as it was asked tells the two apart.
+pub fn Mark.is_silent(m: Mark, asked: Option<u64>, since: u64) -> bool { m.at != 0 && (m.at < since || m.at == since && asked == .Some(m.count)) }
+/// Said before an ask goes out: what comes by a session after that is a sign that it goes.
+fn App.mark_asked(mut s: App) {
+    let at = s.items.split.owed_since(s.now)
+    if at == s.sharing.auto.owed_at { return }
+    s.sharing.auto.owed_at = at
+    if at == 0 { return }
+    s.flow.came_then = .Some(s.flow.ch.got)
+    for l in mut s.sharing.links { l.came_then = .Some(l.ch.got) }
+    for r in mut s.sharing.auto.runs { r.came_then = .Some(r.ch.got) }
+}
 /// There is a link with that device, and nothing has come by it after `since`.
 pub fn App.has_silent(s: App, id: u8, since: u64) -> bool { s.flow.is_silent(id, since) || s.sharing.links.any({ l => l.is_silent(id, since) }) }
 /// Ends it. False: something has come, or there is none.
@@ -1024,6 +1038,8 @@ fn App.fingerprints(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
     if !s.flow.ch.sketches || !s.open.there() { return }
     // A change of this device's own goes first, in this same turn (`tell_flow`): a sketch before it would be answered with the whole of it once more.
     if s.flow.told != s.log_version() { return }
+    // By it the other side takes this one to have all of that: said only of what the disk has.
+    if s.refused || s.is_running("write") || s.came.is_some() || s.todo.any({ d => if d is .Sharing { work } { work is .Again { .. } } else { false } }) { return }
     let mine = s.my_fingerprint()?
     if s.flow.sketches.told != mine { s.tell_fingerprint()? }
     let through = std.mem.replace(mut s.flow.sketches.through, false)
@@ -1039,6 +1055,12 @@ fn App.fingerprints(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
 pub fn App.tell(mut s: App) needs { app.link.Link } {
     s.tell_flow()
     s.each_link() { mut s => s.tell_flow() }
+}
+
+/// The same before the disk has it, for this vault's own devices alone.
+fn App.tell_own(mut s: App) needs { app.link.Link } {
+    if s.is_own_device() { s.tell_flow() }
+    s.each_link() { mut s => if s.is_own_device() { s.tell_flow() } }
 }
 
 fn App.tell_flow(mut s: App) needs { app.link.Link } {

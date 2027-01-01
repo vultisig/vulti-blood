@@ -14,6 +14,9 @@
 namespace app.beside
 
 pub const ROSTER: str = "main/roster.json"
+/// The vault's file once more, and in the roster's file by what it is known (`VAULT_SUM`): so one that was damaged is told, and put back (`mend_main`).
+pub const COPY: str = "main/vault.copy"
+const VAULT_SUM: str = "vault_sum"
 pub const LOG: str = "main/main.log"
 pub const INBOX_LOG: str = "main/inbox.log"
 pub const PACKAGE: str = "main/device.bin"
@@ -51,6 +54,44 @@ fn put(m: app.link.In) needs { app.device.Disk } { let _ = app.device.Disk.write
 pub fn change(f: |mut app.link.In| -> bool) needs { app.device.Disk } {
     app.device.Disk.alone(ROSTER) { if kept() is .Some(m) { let x = m; if f(mut x) { put(x) } } }
 }
+
+fn sum_of(vault: [u8]) -> str { std.enc.hex_str(std.crypto.sha256(vault)) }
+fn reads(vault: [u8]) -> bool { let v = try { app.stored.vault_from(vault)? } catch { app.call.Fault { .. } => return false }; app.call.end(v); true }
+/// These are the bytes that the vault's file had here at a start of the app, by the roster's file.
+pub fn was_main(vault: [u8]) -> bool needs { app.device.Disk } { let m = kept() ?? return false; m.maybe(VAULT_SUM) == .Some(sum_of(vault)) }
+/// The vault's file is another than it was at a start, and no save of this app made it so: what is sealed for it now might open nowhere.
+pub fn in_doubt(vault: [u8]) -> bool needs { app.device.Disk } fails { app.call.Fault } {
+    if kept_surely()? is .Some(m) { if m.maybe(VAULT_SUM) is .Some(sum) { return sum != sum_of(vault) } }
+    match app.device.Disk.checked_read(COPY) { .Some(c) => another(c, vault), .None => true }
+}
+/// The copy reads as a vault, and is not this one.
+fn another(copy: Option<Vec<u8>>, vault: [u8]) -> bool { match copy { .Some(c) => !std.bytes.eq(c, vault) && reads(c), .None => false } }
+
+/// At each start, before anybody unlocks. The first time the copy and its sum are made. Later a file that reads as no vault any more is put back from the copy; one that
+/// reads is never written over, whatever the sum says: the next unlock settles it (`Stored.set_main`). What cannot be read is left as it is.
+pub fn mend_main() needs { app.device.Disk } {
+    let .Some(there) = app.device.Disk.checked_read(app.stored.MAIN) else { return }
+    let had: Result<Option<app.link.In>, app.call.Fault> = try kept_surely()
+    // Of a vault that was deleted.
+    if there.is_none() { if had is .Ok(.None) && app.device.Disk.checked_read(COPY) is .Some(.Some(_)) { app.device.Disk.remove(COPY) }; return }
+    let (.Some(now), .Ok(.Some(m))) = (there, move had) else { return }
+    let sum = m.maybe(VAULT_SUM) ?? ""
+    let copy = app.device.Disk.checked_read(COPY) ?? return
+    // The roster was written without the sum, and the two differ: which of them is the vault's is known at the next unlock (`note_seen`).
+    if sum.is_empty() && another(copy, now) { return }
+    if sum.is_empty() || sum == sum_of(now) {
+        if sum.is_empty() && !reads(now) { return }
+        if copy != .Some(now.clone()) && !app.places.put(COPY, now) { return }
+        if sum.is_empty() && is_still(now) { change() { mut x => x.set(VAULT_SUM, std.bytes.of_str("\"${sum_of(now)}\"")); true } }
+        return
+    }
+    if reads(now) { return }
+    let .Some(c) = copy else { return }
+    if sum_of(c) != sum || !reads(c) { return }
+    // As a deletion is, and looked at once more: another program may have deleted the vault meanwhile, or taken in another.
+    app.device.Disk.alone(app.stored.WRITING) { if is_still(now) { let _ = app.places.put(app.stored.MAIN, c) } }
+}
+fn is_still(now: [u8]) -> bool needs { app.device.Disk } { app.device.Disk.checked_read(app.stored.MAIN) is .Some(.Some(b)) && std.bytes.eq(b, now) }
 
 /// This is the vault `main/vault.bin` names.
 pub fn is_main(s: app.stored.Stored) -> bool needs { app.device.Disk } {
@@ -110,6 +151,9 @@ pub fn note_seen(s: app.stored.Stored, now: u64, tags: Option<(Vec<str>, u64)> =
         if had is .Ok(.Some(old)) {
             for k in ["have", "from", "members", "codeLogins", "cosigners", "cosign_parts", "cosign_codes", "cosign_used"] { if old.raw(k) is .Some(v) { m.set(k, v) } }
         }
+        // The vault is open, and its file is this one's (`is_main`): the sum is of what was opened. A copy that is another is made again at the next start.
+        let sum = try { sum_of(app.stored.blob_of_vault(s.vault)?) } catch { app.call.Fault { .. } => "" }
+        if !sum.is_empty() { m.set(VAULT_SUM, std.bytes.of_str("\"$sum\"")) }
         if tags is .Some(t) { m.set("have", app.link.texts_json(t.0)); m.set_num("from", t.1) }
         if known { put(m) }
     }
@@ -121,7 +165,7 @@ pub fn note_seen(s: app.stored.Stored, now: u64, tags: Option<(Vec<str>, u64)> =
 
 /// The files of a main vault that is not it any more (`clearSyncFiles`).
 pub fn clear() needs { app.device.Disk } {
-    for f in ["main/help-done.json", ROSTER, LOG, INBOX_LOG, PACKAGE, PACKAGE_OF, NEWS, app.stored.PICTURE_ONLY, app.inbox.PEERS, app.relay.FILE, app.relay.TOLD, app.relay.OWN_USES, app.boxes.FILE, app.lockbox.BOX] { app.device.Disk.remove(f) }
+    for f in [COPY, "main/help-done.json", ROSTER, LOG, INBOX_LOG, PACKAGE, PACKAGE_OF, NEWS, app.stored.PICTURE_ONLY, app.inbox.PEERS, app.relay.FILE, app.relay.TOLD, app.relay.OWN_USES, app.boxes.FILE, app.lockbox.BOX] { app.device.Disk.remove(f) }
     for f in app.places.LATER { app.device.Disk.remove(f) }
 }
 

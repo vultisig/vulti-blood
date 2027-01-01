@@ -3,7 +3,7 @@
 What no runner can show: a TPM, Windows Hello, a camera, Wi-Fi, a person's eyes. Windows 11, x64, with a TPM 2.0 (`tpm.msc` says so) and a Hello PIN. **Test vaults alone.** The program keeps to
 its own folder, `%LOCALAPPDATA%\Vulti Blood Screens`, and its own two keys; the released app beside it is not touched.
 
-Where the files come from: `checks/windows/runner-build.sh OUT` on Linux (`reports/windows/tools.md`); `setup-0.0.2.exe`, `vulti.exe` and `keys-port.exe` from `OUT`. Nothing is signed: SmartScreen
+Where the files come from: `checks/windows/runner-build.sh OUT` on Linux (`reports/windows/tools.md`); `setup-next.exe`, `vulti.exe` and `keys-port.exe` from `OUT`. Nothing is signed: SmartScreen
 will warn (note its words), then "More info", "Run anyway".
 
 Write beside each step: as said, or what was there instead. Send no picture that shows a recovery code or a key.

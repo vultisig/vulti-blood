@@ -103,7 +103,7 @@ layer Other(e: std.sync.Shared<std.sync.Mutex<Export>>): app.host.Host {
     }
     fn leave(_ticket: u64) { }
     fn end(move _a: ui_shell.jobs.Answer) { }
-    fn now(ask: app.host.Now) -> app.host.Said {
+    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Boot { return app.host.standing() }
         if !(ask is .Exchange) { return .No }
         let t = std.sync.Shared.with_mutex<Export, str>(e, |mut x: Export| std.mem.replace(mut x.token, ""))
         if t.is_empty() { .No } else { .Text { text: t } }
