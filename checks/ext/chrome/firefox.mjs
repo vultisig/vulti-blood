@@ -126,5 +126,8 @@ export async function firefox(bin, dir, add, home, on, show) {
     "Input.dispatchKeyEvent": async (p, t) => { if (p.type === "rawKeyDown") await inside(t, { what: "enter" }); },
   };
   const cdp = { send: async (name, p = {}, t) => { if (!on_[name]) throw new Error(`${name}: not in firefox.mjs`); return (await on_[name](p, t)) ?? {}; }, close: () => m.s.destroy() };
-  return { cdp, base: await call("base", { id: on }), end: () => { try { m.s.destroy(); } catch {} try { proc.kill(); } catch {} } };
+  // Another add-on beside it, or a newer copy of one that is there: its address.
+  const more = async (folder, id) => { await m.send("Addon:Install", { path: folder, temporary: true }); return call("base", { id }); };
+  const script = async (text, ...args) => (await m.send("WebDriver:ExecuteAsyncScript", { script: `const done = arguments[arguments.length - 1]; (async (...args) => { ${text} })(...[...arguments].slice(0, -1)).then((v) => done({ v }), (e) => done({ e: String(e) }));`, args, sandbox: null })).value;
+  return { cdp, base: await call("base", { id: on }), add: more, script, end: () => { try { m.s.destroy(); } catch {} try { proc.kill(); } catch {} } };
 }
