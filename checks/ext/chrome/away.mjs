@@ -89,6 +89,20 @@ async function away(b, server, app) {
       check(gone && t, "a worker that was stopped while it waited, and started by the page: the code is filled in", [gone, t && t - from]);
     }
   }
+  // Several logins: the app keeps what it would send for a minute from the Get, and the list here lasts a minute from the last pick. An ask goes with each pick all the same.
+  const more = { host, username: "away-two", password: "Away-pass-2", secret: TOTP_SECRET, code: "elsewhere" };
+  app.reset([{ host, username: "away-user", password: "Away-pass-1", secret: TOTP_SECRET, code: "elsewhere" }, more]); app.device.answer = "silent"; app.locked = true; await app.sync();
+  const list = async () => { const q = await openPopup(b); await q.click("get"); if (!(await q.waitFor("vis('list-page')", 15000))) throw new Error("no list: " + await says(q)); return q; };
+  const pick = async (q, name) => { await q.clickRow("logins", name); await q.waitFor("txt('account-filled')", 15000); await sleep(300); return says(q); };
+  const given = async (q, what) => { const s = await says(q); if (!s.startsWith("Asked.")) return check(false, what, s); await person("Share"); check(await shows(q, 4000) && await filled(2000), what, await says(q)); };
+  const page = async () => { await b.newTab(); await b.site.goto(at); await b.site.eval(boxes); await sleep(200); };
+  await page(); p = await list(); n = app.queries; await pick(p, "away-user"); await given(p, "two logins, one picked at once: its code is asked for, and comes"); check(app.queries === n, "with no second Get", app.queries - n);
+  await page(); p = await list(); const got = Date.now(); await sleep(45000); await pick(p, "away-user"); await person("Decline"); await p.waitFor("/Declined/.test(txt('account-status'))"); await p.click("account-back"); await sleep(got + 63000 - Date.now());
+  await b.site.eval("document.querySelectorAll('input').forEach((e) => (e.value = ''))"); await pick(p, "away-two"); await given(p, "the other one picked 63 s after the Get: its code is asked for, and comes"); await p.close();
+  // The app is out of reach at the pick: nothing was asked, and the popup does not speak of the other device.
+  await page(); p = await list(); await sleep(3500); reach(false); const no = await pick(p, "away-two"); reach(true); check(no && !/other device/.test(no), "the app is not there at the pick: the popup does not say that the other device was asked", no); await p.close();
+  app.reset([{ host, username: "away-user", password: "Away-pass-1", secret: TOTP_SECRET, code: "elsewhere" }]); app.device.answer = "silent"; app.locked = true; await app.sync();
+
   // The vault is unlocked while the popup waits for the other device: the code is this device's to give then, and comes by itself.
   await b.newTab(); await b.site.goto(at); await b.site.eval(boxes); p = await get(); await sleep(700);
   from = Date.now(); app.locked = false; await app.turn;

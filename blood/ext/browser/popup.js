@@ -123,7 +123,7 @@ function savedText(reply) {
 
 // background.js API: a worker started before the files changed answers with
 // another number (or none), so the extension reloads and starts the new one.
-const API = 15;
+const API = 16;
 
 async function init() {
   const state = await send({ type: "state" });
@@ -497,7 +497,9 @@ function showAccount(reply) {
   // Fill alone has no code to give while that waits on the other device: then the button is a new Get, which asks for it again.
   fillOrGet(!!reply.codeElsewhere && !reply.totp);
   if (reply.totp) showCode(reply.totp);
-  else if (reply.codeElsewhere) showCodeElsewhere();
+  // Only when the other device was really asked.
+  else if (reply.codeAsked) showCodeElsewhere();
+  else if (reply.codeError) askStatus(say(reply.codeError), true);
   // Asked of the other devices: the popup follows the ask while it is open.
   if (reply.codeAsked) {
     askOwn = true;

@@ -44,6 +44,8 @@ sub('let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, ""
                         let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, k.identity.text)""")
 sub('provide { app.net_identity.Paper(folder.clone()) }', 'provide { ui_shell.keychain.Items.Live }')
 sub('app.net_identity.test_store()', 'phone_store()')
+# The limit on lookups counts for the app and its AutoFill sheet together.
+sub('fn lookups_store() -> Option<ui_shell.keychain.Store> { .None }', 'fn lookups_store() -> Option<ui_shell.keychain.Store> { .Some(phone_shared()) }')
 # The native host resolves the entitled app group before opening any vault.
 sub('let scripted = line.len() == 6 && line[5] == "script"', '''let scripted = false
     if line.len() != 6 || !line[5].starts_with("/") { return 0 }''')

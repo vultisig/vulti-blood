@@ -35,8 +35,8 @@ require_line() {
 # What each name has to be: the record of the installed app (release/installed) for a build that goes over it, and not what the tree says today; for any other
 # build, release/names.py.
 if [ "${REPLACES_RELEASED:-}" != yes ] && { [ "${VB_KIND:-test}" = release ] || [ "${VB_OVER_INSTALLED:-}" = yes ]; }; then
-    must() { sed -n "s/^$1=//p" "$here/../../release/installed"; }; installed=yes
-else must() { python3 "$here/../../release/names.py" --say "$1"; }; installed=; fi
+    must() { sed -n "s/^$1=//p" "$here/../../release/installed"; }
+else must() { python3 "$here/../../release/names.py" --say "$1"; }; fi
 team=$(python3 "$here/../../release/names.py" --say TEAM)
 for k in PHONE_ID PHONE_GROUP PHONE_SHARED PHONE_KEYS NAME ID SAFARI SHARED; do
     v=$(must $k); [ -n "$v" ] || { echo "No $k to hold the build against" >&2; exit 1; }
@@ -45,6 +45,7 @@ done
 require_line "$own" "pub const TEAM: str = \"$team\"" 'team'
 require_line "$entry" "ui_shell.keychain.Store { service: \"$(must PHONE_KEYS)\" }" 'device key service'
 require_line "$entry" "ui_shell.keychain.Store { service: \"$(must PHONE_SHARED)\", group: \"$team.$(must PHONE_SHARED)\" }" 'shared key service'
+require_line "$entry" 'fn lookups_store() -> Option<ui_shell.keychain.Store> { .Some(phone_shared()) }' 'count of lookups'
 require_line "$here/main.m" 'NSString *name = NSBundle.mainBundle.infoDictionary[@"VultiFolder"];' 'folder'
 require_line "$here/main.m" 'NSString *home = [NSString stringWithFormat:@"%@/Library/Application Support/%@", NSHomeDirectory(), name];' 'storage path'
 # The keys of the earlier experiments are carried over in the installed app alone; every other one takes the group that its Info.plist names, and copies nothing.

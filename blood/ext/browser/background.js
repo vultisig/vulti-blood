@@ -33,9 +33,10 @@ const NATIVE_HOST = "com.vulti.host";
 // other. Brave and Chrome read an unpacked popup from disk on every open but
 // keep this worker until the extension reloads; the popup reloads it when
 // the numbers differ (popup.js API).
-const API = 15;
+const API = 16;
 const PENDING_TTL_MS = 5 * 60 * 1000; // a captured login waiting to be saved
 const HELD_TTL_MS = 60 * 1000; // several logins: a minute from the last pick
+const JUST_GOT_MS = 3 * 1000; // an app that sends no ask so soon after a Get would send none after another
 // English text the popup translates and shows (popup.js: say; scripts/i18n.py finds it here).
 const shown = (text) => text;
 const HTTPS_ONLY = shown("Vulti only works on https pages");
@@ -1079,7 +1080,8 @@ async function continueSteps(tab, host, credential, first) {
   if (stepWatch.get(tab.id) === token) stepWatch.delete(tab.id);
 }
 
-async function fill(tab, host, credential) {
+// `got`: when the app was asked for it.
+async function fill(tab, host, credential, got = Date.now()) {
   // The tab may have navigated while the app was asking for approval.
   const now = await chrome.tabs.get(tab.id);
   if (hostOf(now.url) !== host) return { ok: false, error: shown("The page changed; nothing was filled") };
@@ -1097,32 +1099,52 @@ async function fill(tab, host, credential) {
     username: credential.username, hasCode: !!credential.totp || credential.codeElsewhere === true || credential.ownerCode === true,
     ownerCode: credential.ownerCode === true,
     // The code waits on another device: the popup says so when opened again, and gets it here if the vault unlocks.
-    elsewhere: !credential.totp && credential.codeElsewhere === true } });
+    // Set below, once the ask has gone.
+    elsewhere: false } });
   // A login got here is used, as a Copy from Get is: it moves up the site's
   // list (Recent) at the vault's next unlock. Not waited for, unless its
   // code needs two devices: then the app asks the vault's other devices to
   // send the code back and names the ask ("codeId"), and the code is
   // filled into this page when it comes (docs/SPEC.md 6.23).
   const elsewhere = !credential.totp && credential.codeElsewhere === true;
-  const used = aboutRow(tab, { type: "used", host, username: credential.username }, credential.mark).catch(() => null);
-  let codeAsked = false;
+  const used = (c) => aboutRow(tab, { type: "used", host, username: c.username }, c.mark).catch(() => null);
+  const first = used(credential);
+  let codeAsked = false, codeError = "", here = null;
   if (elsewhere) {
-    const reply = await used;
-    if (reply?.ok && typeof reply.codeId === "string" && reply.codeId) {
+    let reply = await first;
+    // The app no longer holds what it would send: it keeps that for a minute from the Get, or till the next one, and here the minute begins
+    // anew with each pick. So it is got anew (the app asks the person, as for any Get), and then the ask goes.
+    if (reply?.ok && !reply.codeId && Date.now() - got > JUST_GOT_MS) {
+      const found = await query(tab), same = (c) => c.username === credential.username && (c.mark || "") === (credential.mark || "");
+      const again = found.ok && found.host === host ? found.credentials.find(same) : null;
+      if (again) {
+        if (found.credentials.length > 1) await setHeld({ tabId: tab.id, host, credentials: found.credentials, at: Date.now(), used: Date.now() });
+        reply = await used(again);
+        // The vault was unlocked meanwhile: this device gives the code.
+        if (again.totp) here = again.totp;
+      } else reply = { ok: false, error: found.error };
+    }
+    if (here) {
+      const r = await fillFrames(tab, [host, "", "", String(here.code), true, true]).catch(() => null);
+      if (!r?.moved && r?.filledCode) result.result = { ...result.result, filledCode: true };
+    } else if (!(reply?.ok && typeof reply.codeId === "string" && reply.codeId)) codeError = (reply?.error !== "gone" && String(reply?.error || "")) || shown("That took too long. Press Get again.");
+    else {
       const ask = { id: reply.codeId, host, username: credential.username, at: Date.now(), filled: false, own: true };
       await chrome.storage.session.set({ [askKey(tab.id)]: ask });
       codeAsked = true;
+      const last = (await chrome.storage.session.get(lastKey(tab.id)))[lastKey(tab.id)];
+      if (last) await chrome.storage.session.set({ [lastKey(tab.id)]: { ...last, elsewhere: true } });
       awaitOwnCode(tab, ask);
     }
   }
   // The popup shows the login too (username, password, code), whatever the page took.
   return {
     ok: true, filledUser: false, filledPassword: false, filledCode: false, ...result?.result,
-    username: credential.username, password: credential.password, totp: credential.totp || null,
+    username: credential.username, password: credential.password, totp: credential.totp || here,
     ...marked({}, credential.mark),
-    codeElsewhere: elsewhere,
-    // Asked of the other devices: Send code there fills it here.
-    codeAsked,
+    codeElsewhere: elsewhere && !here,
+    // Asked of the other devices: Send code there fills it here. Else why not.
+    codeAsked, ...(codeError ? { codeError } : {}),
     // A login shared with this device whose code its owner keeps: the popup can ask for it (docs/SPEC.md 6.30).
     ownerCode: credential.ownerCode === true,
   };
@@ -1456,15 +1478,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       // The code's seconds count from the lookup.
       const left = credential.totp ? credential.totp.remaining - Math.floor((Date.now() - mine.at) / 1000) : 0;
       if (!credential.totp || left > 0) {
-        return fill(tab, mine.host, credential.totp ? { ...credential, totp: { ...credential.totp, remaining: left } } : credential);
+        return fill(tab, mine.host, credential.totp ? { ...credential, totp: { ...credential.totp, remaining: left } } : credential, mine.at);
       }
       // Run out, and the app gave the code after it: that one, for what is left of it.
       const period = credential.totp.period > 0 ? credential.totp.period : 30;
       if (typeof credential.totp.next === "string" && left > 3 - period) {
-        return fill(tab, mine.host, { ...credential, totp: { code: credential.totp.next, remaining: left + period, period } });
+        return fill(tab, mine.host, { ...credential, totp: { code: credential.totp.next, remaining: left + period, period } }, mine.at);
       }
       // Run out while the user picked: not put in the page; the popup says so.
-      const result = await fill(tab, mine.host, { ...credential, totp: null });
+      const result = await fill(tab, mine.host, { ...credential, totp: null, codeElsewhere: false }, mine.at);
       return { ...result, totp: { code: credential.totp.code, remaining: 0 } };
     }
     if (msg.type === "code-ask") {
