@@ -155,6 +155,42 @@ test "a login that a member saves while it has a session with an open device of 
     } catch { e => why(e) } }
 }
 
+/// The member keeps these addresses of the owner's devices.
+fn put(o: app.setup_screens_tests.One, b: app.addresses.Book) { provide { app.device.Memory(o.f) } { let x = app.member.ship() ?? app.member.none(); x.book = app.addresses.Book { tcs: b.tcs.clone() }; let _ = x.save() } }
+
+// Three devices for minutes of theirs, as above.
+@timeout(ms: 120000)
+test "an owner's device of whom the member has no address, as one that took another's place: the others are met anew for it, once" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        let s = state(t.a); s.all = true
+        assert set(mut t.a, s)
+        share(mut t, true)
+        t.a.w.send(.Done)
+        t.c.w.send(.Done)
+        t.rounds(2)
+        // Where both are is known.
+        let all = app.addresses.Book { tcs: [(1u8, "tcMadeUpOne"), (2u8, "tcMadeUpTwo")] }
+        put(t.c, all)
+        t.c.w.s.todo.push(.Sharing { work: .Unsynced })
+        t.meet("Mac A", "Phone C")
+        t.pass(6)
+        assert app.auto_tests.steps(t.c) == "kept " && (t.c.w.s.sharing.ship ?? app.member.none()).unplaced() == ""
+        // A Get took a package that has another key for the second.
+        put(t.c, app.addresses.Book { tcs: [(1u8, "tcMadeUpOne")] })
+        let got: Vec<app.quick.Found> = []
+        provide { app.device.Memory(t.c.f), app.host.Quiet } { t.c.w.s.got_it("elm.example", .Some(move got), false) }
+        t.pass(2)
+        assert app.auto_tests.steps(t.c) == ""
+        // It is not to be had from the first either: no third session for it.
+        t.meet("Mac A", "Phone C")
+        t.pass(8)
+        assert app.auto_tests.steps(t.c) == "kept "
+        t.end()
+    } catch { e => why(e) } }
+}
+
 // Three devices for minutes of theirs, as above.
 @timeout(ms: 120000)
 test "a member in automatic sync: what changes comes sealed, Get opens it, its saves go; the end reaches it" {

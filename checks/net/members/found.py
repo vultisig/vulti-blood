@@ -53,13 +53,19 @@ def network():
     for _ in range(100):
         if (k / "real.json").exists() and (k / "real.json").stat().st_size: break
         time.sleep(.1); assert peer.poll() is None, (k / "peer.log").read_text()
-    time.sleep(.2); r = json.loads((k / "real.json").read_text()); q = lambda *a: sh("openssl", *a, cwd=k)
+    # Another of tailcat's relays, for a device that is somewhere else since.
+    second = start(far.into([TOOLS / "tailcat-peer", "serve", "-file", k / "other.json"]), stdin=subprocess.PIPE, stdout=open(k / "other.log", "w"), stderr=subprocess.STDOUT, env={**env, "VN_RELAY_IP": "198.51.100.252", "VN_RELAY_PORT": "9443"})
+    for _ in range(100):
+        if (k / "other.json").exists() and (k / "other.json").stat().st_size: break
+        time.sleep(.1); assert second.poll() is None, (k / "other.log").read_text()
+    time.sleep(.2); r = json.loads((k / "real.json").read_text()); r2 = json.loads((k / "other.json").read_text()); q = lambda *a: sh("openssl", *a, cwd=k)
     (x / "region.json").write_text(json.dumps({"RegionID": 900, "RegionCode": "test", "RegionName": "Test", "Nodes": [{"Name": "900a", "RegionID": 900, "HostName": RELAY, "IPv4": RELAY, "IPv6": "none", "STUNPort": r.get("stun_port", -1), "DERPPort": r["derp_tls_port"]}]}))
+    (x / "other.json").write_text(json.dumps({"RegionID": 901, "RegionCode": "other", "RegionName": "Other", "Nodes": [{"Name": "901a", "RegionID": 901, "HostName": "198.51.100.252", "IPv4": "198.51.100.252", "IPv6": "none", "STUNPort": r2.get("stun_port", -1), "DERPPort": r2["derp_tls_port"]}]}))
     (k / "hosts").write_text("127.0.0.1 localhost\n" + "".join(f"198.51.100.{251 + i} {h} {h}.\n" for i, h in enumerate(HOSTS)))
     q("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", "2", "-subj", "/CN=a root of this test", "-addext", "basicConstraints=critical,CA:TRUE", "-keyout", "ca.key", "-out", "ca.pem")
     q("req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-subj", "/CN=relay", "-keyout", "key.pem", "-out", "csr")
     (k / "ext").write_text("subjectAltName=" + ",".join("DNS:" + h for h in HOSTS) + "\nextendedKeyUsage=serverAuth\n"); q("x509", "-req", "-in", "csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-days", "2", "-extfile", "ext", "-out", "cert.pem")
-    (k / "roots").write_text(pathlib.Path("/etc/ssl/certs/ca-certificates.crt").read_text() + (k / "ca.pem").read_text() + r["derp_tls_cert"])
+    (k / "roots").write_text(pathlib.Path("/etc/ssl/certs/ca-certificates.crt").read_text() + (k / "ca.pem").read_text() + r["derp_tls_cert"] + r2["derp_tls_cert"])
     for a, b in (("hosts", "/etc/hosts"), ("roots", "/etc/ssl/certs/ca-certificates.crt")): sh("mount", "--bind", k / a, b)
     if "i" in LIBS:
         h = HOSTS[0]; (k / "relay.toml").write_text(f'enable_relay = true\nhttp_bind_addr = "198.51.100.251:80"\nenable_metrics = false\nenable_quic_addr_discovery = false\nrelay_urls = ["https://{h}./"]\n[tls]\nhttps_bind_addr = "198.51.100.251:443"\nhostname = "relay"\ncert_mode = "Manual"\nmanual_cert_path = "{k}/cert.pem"\nmanual_key_path = "{k}/key.pem"\nprod_tls = false\n')
@@ -86,10 +92,11 @@ class Device:
     def is_(s, pattern): a = s.states(); return bool(a and re.search(pattern, a[-1][1]))
     def last(s): a = s.states(); return a[-1][1] if a else "nothing"
 class Ours(Device):
+    area = "region.json"
     def start(s):
         s.runs += 1; s.log = new / f"{s.name}{s.runs}.log"; s.script = new / f"{s.name}{s.runs}.script"; s.script.write_text("wait\tlocked\t9\n"); s.n = 1; (new / s.name).mkdir(exist_ok=True)
         s.p = start(s.place.into([APP, "walk", new / s.name, s.script]), stdout=open(s.log, "wb"), stderr=subprocess.STDOUT, env={**clean, "VULTI_NET": env.get("LOCAL", "l") + LIBS, "VULTI_KIND": "_vulti._tcp", "VULTI_PORT": "47823", "VULTI_NAME": s.name, "VULTI_XFER": str(x),
-            "VULTI_LINK": str(x / "link"), "VULTI_AREA": str(x / "region.json"), "VULTI_ROOTS": "/etc/ssl/certs/ca-certificates.crt", "VULTI_THREADS": "1", "VULTI_STAMPS": "1", "VULTI_WINDOW": "1", "VULTI_FOLLOW": "1"}); return time.time()
+            "VULTI_LINK": str(x / "link"), "VULTI_AREA": str(x / s.area), "VULTI_ROOTS": "/etc/ssl/certs/ca-certificates.crt", "VULTI_THREADS": "1", "VULTI_STAMPS": "1", "VULTI_WINDOW": "1", "VULTI_FOLLOW": "1"}); return time.time()
     def done(s): return [l for l in s.text() if re.match(r"(ok  |FAIL) .*@\d+$", l)]
     def do(s, *lines, secs=60, may=False):
         """Each line is done before this goes on."""
@@ -137,7 +144,7 @@ class Ours(Device):
     def has(s, host, word): return s.do(f"seen\t{host}\t{word}\t0.01", may=True)[0].startswith("ok")
     def gets(s, host, word):
         s.do("press\tClear", may=True); s.do(f"type\t#0\t{host}", "press\tGet", "rest\t0.3"); return s.do(f"gotpassword\tada\t{word}", may=True)[0].startswith("ok")
-    def saves(s, host, word): s.do("press\tClear", may=True); s.do("press\tAdd", "press\tLogin", f"type\tSite\t{host}", "type\tUsername\tada", f"type\tPassword\t{word}", "press\tSave", "rest\t0.2"); return time.time()
+    def saves(s, host, word): s.do("press\tClear", may=True); s.do("press\tAdd", "press\tLogin"); s.do("press\tShared by A", may=True); s.do(f"type\tSite\t{host}", "type\tUsername\tada", f"type\tPassword\t{word}", "press\tSave", "rest\t0.2"); return time.time()
     def remove(s):
         """The row says how many seconds ago it was there: it is another text a second later."""
         t = (s.do("nav\tsettings", "rest\t0.3"), s.tree())[1]; s.do("press\t" + re.findall(r"Sharing, [^\n/]*", t)[0].strip(), "rest\t0.3")
@@ -145,6 +152,10 @@ class Ours(Device):
             t = s.tree(); row = re.findall(r"AXButton (Guest, [^\n]*)", t)
             if row and s.do("press\t" + row[0].strip(), may=True)[0].startswith("ok"): break
         s.do("press\tRemove", "press\tRemove", "rest\t0.3", "nav\tback"); return time.time()
+    def adds(s):
+        """Add device: the code for the other device, then the one for the new device."""
+        s.do("nav\tsettings", "rest\t0.5", f"press\t{V}", "rest\t0.5", "press\tAdd device", "wait\tshowqr\t20", "rest\t0.7"); return s.code("add1")
+    def adds_new(s): s.do("shown\tNow scan with the new device\t60", "rest\t0.5", secs=70); return s.code("add2")
     def coded(s, host):
         (x / "code.json").write_text(json.dumps({"type": "add-code", "host": host, "username": "ada", "text": f"otpauth://totp/{host}:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer={host}"})); s.do(f"browser\t{x}/code.json", "rest\t0.3")
     def asks(s, host): s.do("press\tClear", may=True); s.do(f"type\t#0\t{host}", "press\tGet", "rest\t0.3", "press\tAsk for code"); return time.time()
@@ -270,6 +281,23 @@ def found(devs, g):
     told("the guest's save is in the vault on B", soon(lambda: b.has("elm.example", "Elm-1!word"), 75, t))
     time.sleep(1); b.shares("elm.example") if False else None; t = b.change("cedar.example", "Cedar-2!new")
     if guest != "a": told("a change on B is with the guest", soon(lambda: g.gets("cedar.example", "Cedar-2!new"), 75, t))
+def moved(devs, g):
+    """B listens at another relay since, which A has heard and the guest has not. Then A is there, first locked and then open, and at last B alone."""
+    a, b, *rest = devs; shared_once(devs, g); b.start(); b.until("kept=1", 70); g.close(); b.close(); b.area = "other.json"; b.start(); since(a, "session=2", time.time(), 30); time.sleep(1); a.lock(); time.sleep(2)
+    t = g.start(); s1 = g.saves("elm.example", "Elm-1!word"); told("B is at another relay, and A, locked, knows where: the guest's save is with A", since(a, "carried=[1-9]", s1, 75))
+    told("and with B", since(b, "carried=[1-9]", s1, 75) if not b.is_("carried=[1-9]") else 0); a.close(); b.close(); g.close()
+    b.start(); g.start(); s2 = g.saves("fir.example", "Fir-1!word"); told("B alone, the guest started again: its save is with B", since(b, "carried=2", s2, 75))
+def replaced(devs, g):
+    """C is lost after the share and another device takes its place. The guest meets A, looks something up, and then the new C alone is there."""
+    a, b, c = devs; shared_once(devs, g); new_c = Ours("D", places[len(owners) + 1]); kind["D"] = "o"; b.start(); b.until("kept=1", 70); a.close(); a.start(); opens(a, b, "second"); b.do("nav\tback", may=True)
+    code = a.adds(); b.do("nav\tback", may=True); b.do("press\tLock", "wait\tlocked\t9", "press\tScan", "wait\tscanning\t20"); b.scan(code); new_c.start(); new_c.scan(a.adds_new()); [d.do("wait\tunlocked\t90", secs=100) for d in (a, b, new_c)]; print("     a new device is in the place of C", flush=True)
+    t = time.time(); told("the guest is with A", since(a, with_guest(a), t, 75)); told("the guest is with the new device, before it has looked anything up", since(new_c, with_guest(new_c), t, 20)); ok = knows(g, "cedar.example", "Cedar-1!word"); t = time.time(); say("it looks a login up", ok)
+    told("after that it is with the new device", since(new_c, with_guest(new_c), t, 90)); [d.close() for d in (a, b)]; new_c.lock(); t = g.saves("elm.example", "Elm-1!word"); told("the new device alone, locked: the guest's save is with it", since(new_c, "carried=[1-9]", t, 75))
+def own(devs, g):
+    """The guest has a vault of its own, on two devices, made before; then as `found`."""
+    global V, owners
+    h = Ours("H", places[len(owners) + 1]); was = (V, owners); V, owners = "blood test own", "oo"; g.start(), h.start(); g.first(); h.scan(g.shows_setup()); g.made(), h.made(); time.sleep(1); g.lock(), h.lock(); h.close(); g.close(); V, owners = was
+    print("     the guest has a vault of its own", flush=True); found(devs, g)
 def scans(devs, g):
     """The code of A is scanned N times, each by a device that has nothing: how long until it is taken, and whether it ever is not."""
     a, b = devs[0], devs[1]; opens(a, b, "first"); a.login("cedar.example", "Cedar-1!word"); time.sleep(1); [d.close() for d in devs[1:]]; a.shares("cedar.example"); at = g.place

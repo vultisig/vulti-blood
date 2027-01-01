@@ -184,6 +184,8 @@ pub struct Auto {
     held_open: bool = false
     /// A login was saved here while it is locked: whoever takes it is dialled at once, and not with the next round.
     saved: bool = false
+    /// `Ship.unplaced`, as it was when the owner's devices were last asked for it: once for each answer.
+    unplaced: str = ""
     /// Somebody looks at the window again: said to the road once.
     front: bool = false
     /// When the vault was opened here, 0 while it is locked.
@@ -435,6 +437,12 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     if !paused && now_open { keep_lists(mut s); read_boxes(mut s) }
     let theirs = s.sharing.ship.is_some()
     let mine = !paused && s.has_main && own(s).is_some()
+    // Where an owner's device is, the others say as a session begins. So they are met anew, if one is there.
+    let unplaced = if s.sharing.ship is .Some(x) { x.unplaced() } else { "" }
+    if unplaced != s.sharing.auto.unplaced {
+        s.sharing.auto.unplaced = unplaced.clone()
+        if !unplaced.is_empty() { s.sharing.auto.saved = true }
+    }
     // What a member saves for the owner goes with a session's first word alone ("A member"): one that stands does not have it, and may stand for hours. It is ended, and the
     // device met anew at once.
     if !paused && s.sharing.auto.saved && theirs { for r in mut s.sharing.auto.runs { if r.step == .Kept && r.role == .Shared { app.link.Link.done(r.ch.sid, .Some(0)); r.dialled = 0; bye(mut r) } } }
