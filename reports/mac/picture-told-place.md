@@ -44,6 +44,9 @@ Most memory at once, picture 1: 348 MB before, 368 after. How a system gives and
 | `mac/differential/run.sh 1 emergency` | 0 wrong, 23 of 23 broken copies caught |
 | `mac/blood-ffi/residue.sh` | nothing left behind, on both back ends |
 
+That the wiping is kept rests on "never inline", which is a property of a compiler: shown for 0.0.22 on Linux x86-64 alone. On the pin and on
+arm64 `tests/given_back.rs` has still to run. On the Mac, Windows and Android: not shown.
+
 Not run: the 3,000 pairs asked for, these checks on the pin's compiler, arm64, the slow vectors, a phone.
 
 The pairs: `VB_TOLD_FROM=<number> VB_TOLD_PAIRS=<count> cargo test --release -p vb-picture_key --test told -- --nocapture`. Any number of
