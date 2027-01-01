@@ -1084,16 +1084,17 @@ first after about 40 s.
 
 **83, before the mend: C is wider than I wrote (2027-01-01).** 4463, simulator, iPhone Air, iOS 27.2, the phone's own folder,
 group and keychain. Not seen on a real phone; 4462 on the owner's phone has the same lines.
-- **A finger gives the same as the script.** Every press by a tap: 1 of 1 failed.
+- **Not the script's doing.** Opening, with every press by a tap, fails as it does by script. Save to Files itself was not
+  pressed by a finger; it goes through the same function.
 - **"Open with your key" fails as well** (the same line, `documents_ios.blood:86`): "not read" stands on the page before the
   Files window is up. By script 1 of 1, by finger 1 of 1. So a vault with a picture key can't be opened with the
-  picture out of Files. With the line out: 7 of 7 opened.
+  picture out of Files. With the line out: 8 of 8 opened.
 - **Photos fail** (`photos_ios.blood:107`; "Upload a picture" for a new key): the photo gets its tick, the window stays, the
   app gets nothing. With the line out the photo arrives. 1 of 1 each way.
 - **Previews fail, and by two places.** A PDF in the vault, Open: a white page "No file to preview" with no button to leave.
   Line 32 alone out of `preview_ios.blood`: the same page. `preview_done`, line 48, asks for the parent too, at once,
   and ends the sheet. With 32 out and 48 answering "not closed" the PDF shows, with its close button. So the mend has
   to hold for `preview_done` also.
-- **Not tried:** the camera (`photos_ios.blood:81`, no camera in a simulator) and the share sheet (`activity_ios.blood:87` reads the
-  parent too).
+- **Not tried:** the camera (`photos_ios.blood:81`, no camera in a simulator) and the share sheet (`activity_ios.blood:87` returns
+  whether there is a parent, right after `present`; by reading it should fail the same way).
 - All of it in scratch copies; no mend in the repository. The tests of 82 and 83 are ready to run on your branch.
