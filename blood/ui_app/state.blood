@@ -613,7 +613,7 @@ fn no_list() -> ui.VList { ui.VList.from(1, 0, [], [], 100.0, 0.0) }
 
 pub fn App.new(move words: app.words.Words) -> App {
     let s = App { words: move words, open: app.session.Open.none(), alone: app.keys.Alone.none(), flow: Flow.new(), list: no_list() }
-    for at in 0..TYPED { s.typed.push(if at == NOTES { app.typed.Typed.new() } else { app.typed.Typed.secret(s.secrets) }) }
+    for at in 0..TYPED { s.typed.push(if at == NOTES && !s.words.os.phone() { app.typed.Typed.new() } else { app.typed.Typed.secret(s.secrets) }) }
     s.clip = .Some(s.secrets.text())
     // What is selected in a revealed value may be copied, as by its button (decision 43).
     s.secrets.let_copy(SECRET_FOR)
@@ -1156,7 +1156,9 @@ pub fn App.field_id(s: App, at: u64) -> ui.Id {
     let page = (if s.sheet_page().is_some() { s.base().child("pages").child("panel") } else { s.base() }).child("page").child("mid").child("fields")
     // In a form a field lies in a box: "main", or for the fields named here another.
     let f = if s.sheet == .None { page.child("t$at") } else { s.base().child("sheet").child("in").child("mid").child("panel").child(s.rows_key()).child(s.box_of(at)).child("s").child("rows").child("t$at") }
-    if at < TYPED && s.secure_now(at) { f.child("in") } else { f }
+    if at >= TYPED || !s.secure_now(at) { return f }
+    // One of several lines scrolls in a box of its own (`key_lines`).
+    if s.sheet != .None && (at == NOTES || s.many_lines(at)) { s.base().child("sheet").child("in").child("mid").child("panel").child(s.rows_key()).child(s.box_of(at)).child("s").child("rows").child("k$at").child("in").child("t$at").child("in") } else { f.child("in") }
 }
 
 /// On iPhone the network name and visible card fields need a real editor to ask UIKit
@@ -1168,9 +1170,11 @@ fn App.visible_item_input(s: App, at: u64) -> bool {
     card_at("issuer") == .Some(at) || card_at("cardholder") == .Some(at) || card_at("expiry") == .Some(at)
 }
 
-/// Whether the field is drawn using a secure text cell.
+/// Whether the field is drawn using a secure text cell. On a phone every one is, a plain one and one of several lines too: only the toolkit's own fields ask the system for
+/// its keyboard (`Surface.typing`), and for a row that takes keys itself none comes.
 pub fn App.secure_now(s: App, at: u64) -> bool {
     if s.typed[at].cell.is_none() || s.typed[at].is_held() { return false }
+    if s.words.os.phone() { return true }
     if at < ITEM || s.visible_item_input(at) { return true }
     let .Item { kind, .. } = s.sheet else { return true }
     let kinds = item.KINDS
