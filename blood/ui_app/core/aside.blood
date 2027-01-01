@@ -42,14 +42,18 @@ pub fn take(mut s: app.App, delta: [u8]) -> Vec<u8> needs { app.device.Disk } fa
     let (rest, apart) = parted(s.open.unlocked, delta)?
     if apart.is_empty() { return rest }
     hold(mut s, apart)
-    if !s.open.stored.decoy {
-        let m = app.link.In {}
-        m.set("records", app.link.texts_json([std.enc.hex_str(b) for b in apart]))
-        m.set("retired", std.bytes.of_str("{}"))
-        let _ = app.beside.take_records(m.whole())
-        s.sharing.aside.file = app.device.Disk.read(app.beside.INBOX_LOG)
-    }
+    if !s.open.stored.decoy { s.sharing.aside.file = lay(apart) }
     rest
+}
+/// Into the file. The file then; none: there is none. What the disk did not take is not said to be here, so the other device sends it again.
+fn lay(apart: [Vec<u8>]) -> Option<Vec<u8>> needs { app.device.Disk } {
+    let m = app.link.In {}
+    m.set("records", app.link.texts_json([std.enc.hex_str(b) for b in apart]))
+    m.set("retired", std.bytes.of_str("{}"))
+    let _ = app.beside.take_records(m.whole())
+    let b = app.device.Disk.read(app.beside.INBOX_LOG)
+    app.places.even()
+    b
 }
 fn hold(mut s: app.App, apart: [Vec<u8>]) {
     mine(mut s)
@@ -80,7 +84,7 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, key_shares
         if !std.mem.replace(mut s.sharing.aside.looked, true) { if app.beside.left_apart(s.open)? is .Some(x) { s.sharing.aside.file = .Some(x.0.clone()); hold(mut s, x.1) } }
         if s.sharing.aside.records.is_empty() {
             // The vault has them on the disk.
-            if !s.refused && !s.open.behind { if std.mem.replace(mut s.sharing.aside.file, .None) is .Some(b) { app.beside.drop_inbox_log(b) } }
+            if !s.refused && !s.open.behind { if std.mem.replace(mut s.sharing.aside.file, .None) is .Some(b) { app.beside.drop_inbox_log(b); app.places.even() } }
             return
         }
         if s.sharing.aside.tried == s.open.version { return }

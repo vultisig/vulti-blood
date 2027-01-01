@@ -328,7 +328,10 @@ aside: not at the unlock~app/core/beside.blood~s/let (rest, apart) = app.aside.p
 aside: the file goes with the first save~app/core/beside.blood~s/if apart.is_empty() { .Some(b) } else { .None }$/.Some(b)/~a change that comes from another device before its login
 aside: what the file has is not looked at again~app/core/aside.blood~s/if !std.mem.replace(mut s.sharing.aside.looked, true) {/if false {/~a change that comes from another device before its login
 aside: one that is over stays~app/core/aside.blood~s/^        if over.contains(id) { continue }$//~a change whose login comes later
-aside: the file stays for good~app/core/aside.blood~s/ { app.beside.drop_inbox_log(b) }/ { let _ = b }/~a change that comes from another device before its login
+aside: the time of its reading stays~app/core/beside.blood~/^    \/\/ Read whether it counts or not: each/,/^}/s/^    app.places.even()$//~what waits beside the vault for its login is read
+aside: one session reads it and the other does not~app/core/beside.blood~/^pub fn left_apart/,/^}/s/^    let .Some(b) = app.device.Disk.read(INBOX_LOG) else { return .None }$/    if !is_main(o.stored) { return .None }; let .Some(b) = app.device.Disk.read(INBOX_LOG) else { return .None }/~what waits beside the vault for its login is read
+aside: the time of its own reading stays~app/core/aside.blood~/^fn lay/,/^}/s/^    app.places.even()$//~what waits beside the vault for its login is read
+aside: the file stays for good~app/core/aside.blood~s/ { app.beside.drop_inbox_log(b); app.places.even() }/ { let _ = b }/~a change that comes from another device before its login
 aside: they join at once~app/core/aside.blood~s/if waits.contains(id) { go.push/if true { go.push/~a change that comes from another device before its login
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi

@@ -403,9 +403,10 @@ test "an open device that came to another: it takes that one for its guest by it
 }
 
 /// Her change of the login that `seal` makes.
-fn sealed_change(o: app.setup_screens_tests.One, site: str, at: u64) -> Vec<u8> needs { key_shares.Vc, std.sys.Random } {
+fn sealed_change(o: app.setup_screens_tests.One, site: str, at: u64) -> Vec<u8> needs { key_shares.Vc, std.sys.Random } { change_to(o, site, "Test-2!changed by eve", at) }
+fn change_to(o: app.setup_screens_tests.One, site: str, password: str, at: u64) -> Vec<u8> needs { key_shares.Vc, std.sys.Random } {
     try {
-        let e = app.core_tests.login(site, "eve", "Test-2!changed by eve", "", at)?
+        let e = app.core_tests.login(site, "eve", password, "", at)?
         e.edit_of = .Some("eve")
         e.changes = ["password"]
         let f = app.shares.entries_frame([e])
@@ -559,21 +560,10 @@ fn all_of(o: app.setup_screens_tests.One) -> str {
     std.text.join(all, ", ")
 }
 fn print_of(mut o: app.setup_screens_tests.One) -> Vec<u8> { try { o.w.s.my_fingerprint()? } catch { app.call.Fault { .. } => [] } }
-/// The record of what waits for `host`, as it is in the log.
-fn waiting_record(o: app.setup_screens_tests.One, host: str) -> Vec<u8> {
-    let id = ""
-    for p in o.w.s.open.contents.pending { if p.host == host { id = p.record.clone() } }
-    try {
-        let most = app.auto.ids_of(app.summary_of(o.w.s.open.stored.log)?)
-        most.records.retain { x => x != id }
-        for p in app.parts_for(o.w.s.open.stored.log, most.whole())? { for x in app.link.read(p)?.texts("records") { return std.enc.hex_decode_vec(x)? } }
-        []
-    } catch { _ => [] }
-}
-
-test "a change whose login comes later: after a lock, a session that ended between the two, a deletion and another device's answer, both devices hold the same" {
+@timeout(ms: 120000)
+test "a change whose login comes later: after a lock, a session that ended between the two, a full disk, a deletion, another device's answer and a second change, both devices hold the same and nothing is left beside" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        for how in ["lock", "deleted", "answered"] {
+        for how in ["lock", "deleted", "answered", "full", "twice", "same", "again"] {
             let k = app.core_tests.soft_of(9)?
             let t = app.auto_tests.Three.new(2, false)?
             let e = app.share_host_tests.eve(move k)
@@ -581,26 +571,34 @@ test "a change whose login comes later: after a lock, a session that ended betwe
             assert join(mut t.a, e, false)
             t.pass(2)
             says_saves(mut t, mut e, seal(t.a, "new.example", "eve"))
-            says_saves(mut t, mut e, sealed_change(t.a, "new.example", T0 + 60))
-            assert waits_for(t.a, "new.example") == 1 && !app.auto_tests.there(t.b, "new.example")
-            let record = waiting_record(t.a, "new.example")
-            assert !record.is_empty() && brings(mut t.b, record)
+            // The device that has the login need not have it wait: what says nothing new is over there at once.
+            let record = if how == "same" { change_to(t.a, "new.example", "Test-1!from eve", T0 + 60) } else { sealed_change(t.a, "new.example", T0 + 60) }
+            says_saves(mut t, mut e, record)
+            let n: u64 = if how == "same" { 0 } else { 1 }
+            assert waits_for(t.a, "new.example") == n && !app.auto_tests.there(t.b, "new.example") && !record.is_empty()
+            if how == "full" { assert provide { app.screens_tests.Full(t.b.f) } { try { app.auto.took_records(mut t.b.w.s, part(record))?; true } catch { app.call.Fault { .. } => false } } } else { assert brings(mut t.b, record) }
+            if how == "twice" {
+                let more = change_to(t.a, "new.example", "Test-3!by eve", T0 + 70)
+                says_saves(mut t, mut e, more)
+                assert waits_for(t.a, "new.example") == 2 && brings(mut t.b, more)
+            }
             t.pass(3)
             // It lies on the disk, whatever becomes of this app.
-            assert !app.auto_tests.there(t.b, "new.example") && t.b.w.s.sharing.aside.records.len() == 1 && lies_there(t.b)
-            if how == "lock" {
+            assert !app.auto_tests.there(t.b, "new.example") && t.b.w.s.sharing.aside.records.len() == (if how == "twice" { 2u64 } else { 1 }) && lies_there(t.b) == (how != "full")
+            if how == "lock" || how == "full" {
                 app.adding_tests.lock(mut t.a, t.wire)
                 app.adding_tests.lock(mut t.b, t.wire)
                 assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
             } else {
-                if how == "deleted" { app.auto_tests.delete_there(mut t.a, "new.example") } else { assert provide { app.device.Memory(t.a.f) } { try { t.a.w.s.open.settle(waiting(t.a), .Reject, t.a.now)?; t.a.w.s.fill(); true } catch { app.call.Fault { .. } => false } } }
+                if how == "deleted" || how == "again" { app.auto_tests.delete_there(mut t.a, "new.example") } else if how == "answered" { assert provide { app.device.Memory(t.a.f) } { try { t.a.w.s.open.settle(waiting(t.a), .Reject, t.a.now)?; t.a.w.s.fill(); true } catch { app.call.Fault { .. } => false } } }
                 t.pass(3)
+                if how == "again" { long(mut t.a, "new.example", "eve", 0); t.pass(4) }
                 t.meet("Phone B", "Mac A")
             }
             t.pass(10)
             let (x, y) = (all_of(t.a), all_of(t.b))
             if x != y || print_of(mut t.a) != print_of(mut t.b) || !t.b.w.s.sharing.aside.records.is_empty() || lies_there(t.b) { std.sys.Stdio.eprintln("$how: a [$x], b [$y], ${t.b.w.s.sharing.aside.records.len()} beside"); assert false }
-            if how == "lock" { assert x == "new.example Test-1, new.example waits" } else { assert !x.contains("waits") }
+            if how == "lock" || how == "full" { assert x == "new.example Test-1, new.example waits" } else if how == "twice" { assert x == "new.example Test-1, new.example waits, new.example waits" } else if how == "same" { assert x == "new.example Test-1" } else if how != "again" { assert !x.contains("waits") }
             e.end()
             t.end()
         }

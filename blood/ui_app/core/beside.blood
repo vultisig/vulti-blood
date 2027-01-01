@@ -294,8 +294,10 @@ pub fn merge_inbox_log(s: app.stored.Stored, unlocked: u64) -> Option<Vec<u8>> n
 
 /// What was left in that file, and the file as it is.
 pub fn left_apart(o: app.session.Open) -> Option<(Vec<u8>, Vec<Vec<u8>>)> needs { app.device.Disk } fails { app.call.Fault } {
-    if !is_main(o.stored) { return .None }
+    // Read whether it counts or not: each session reads it once.
     let .Some(b) = app.device.Disk.read(INBOX_LOG) else { return .None }
+    app.places.even()
+    if !is_main(o.stored) { return .None }
     let came = log_of(b)
     if came == 0 { return .None }
     defer app.call.end(came)
