@@ -2,7 +2,7 @@
 namespace app.throttle_tests
 
 /// A keychain and a clock of a test's own.
-struct Bench { fails: str = "", items: std.Map<str, str>, boot: f64 = 0.0, checks: u64 = 0 }
+struct Bench { fails: str = "", items: std.Map<str, str>, boot: f64 = 1.0, checks: u64 = 0 }
 
 layer Mine(b: std.sync.Shared<std.sync.Mutex<Bench>>): app.host.Host {
     fn start(move job: ui_shell.jobs.Job) -> u64 { let j = move job; app.host.spent(move j); 0 }
@@ -140,4 +140,86 @@ test "throttle: the sixth miss in a row is refused, and the person is not asked"
             s.close()
         } }
     }
+}
+
+/// An iPhone's host, as ios/ui_shell/entry.blood asks: first this, then what lies in the folder. `sheet`: the keychain item, which its AutoFill sheet has too.
+struct OnIt { boot: f64 = 1000.0, sheet: Option<str> = .None, out: bool = false, full: bool = false, shares: bool = true }
+layer Hand(p: std.sync.Shared<std.sync.Mutex<OnIt>>): app.phone_lookups.Phone {
+    fn boot() -> u64 { std.sync.Shared.with_mutex<OnIt, u64>(p, |mut x: OnIt| -> u64 { (x.boot * 1000000000.0).to_u64() }) }
+    fn shared() -> bool { std.sync.Shared.with_mutex<OnIt, bool>(p, |mut x: OnIt| -> bool { x.shares }) }
+    fn item(_account: str) -> app.host.Said { std.sync.Shared.with_mutex<OnIt, app.host.Said>(p, |mut x: OnIt| -> app.host.Said { if x.out { return .Failed }; if x.sheet is .Some(t) { .Text { text: t.clone() } } else { .No } }) }
+    fn keep(_account: str, text: str) -> app.host.Said { std.sync.Shared.with_mutex<OnIt, app.host.Said>(p, |mut x: OnIt| -> app.host.Said { if x.out || x.full { return .Failed }; x.sheet = .Some(text.clone()); .Yes }) }
+}
+layer PhoneHost(root: str): app.host.Host needs { app.phone_lookups.Phone, std.sys.Fs, std.os.Libc } {
+    fn start(move job: ui_shell.jobs.Job) -> u64 { let j = move job; app.host.spent(move j); 0 }
+    fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
+    fn leave(_ticket: u64) { }
+    fn end(move _a: ui_shell.jobs.Answer) { }
+    fn now(ask: app.host.Now) -> app.host.Said { if move app.phone_lookups.answer(root, ask) is .Some(said) { return move said }; app.host.stored(root, ask) }
+}
+fn set_to(p: std.sync.Shared<std.sync.Mutex<OnIt>>, f: |mut OnIt| -> ()) { std.sync.Shared.with_mutex<OnIt, ()>(p, |mut x: OnIt| { f(mut x) }) }
+fn item_of(p: std.sync.Shared<std.sync.Mutex<OnIt>>) -> str { std.sync.Shared.with_mutex<OnIt, str>(p, |mut x: OnIt| -> str { if x.sheet is .Some(t) { t.clone() } else { "" } }) }
+
+test "throttle: an iPhone gives lookups back by time, in the app's keychain and in a simulator's folder; without a clock or a keychain it refuses, and no longer than that" {
+    provide { std.sys.Host, std.os.Libc } { for shares in [true, false] {
+        let dir = std.r#test.TempDir.with_prefix("lookups")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let root = dir.join("app")?.clone()
+        let p = std.sync.Shared.new_mutex<OnIt>(OnIt { shares })
+        defer std.sync.Shared.release_mutex<OnIt>(move p)
+        provide { Hand(p) } { provide { PhoneHost(root) } {
+            for _ in 0..30 { assert app.throttle.check() == 0; app.throttle.record(true) }
+            assert app.throttle.check() == 120
+            set_to(p) { mut x => x.boot += 120.0 }
+            assert app.throttle.check() == 0
+            for _ in 0..5 { app.throttle.record(false) }
+            assert app.throttle.check() == 600
+            set_to(p) { mut x => x.boot += 600.0 }
+            assert app.throttle.check() == 0
+            assert item_of(p).is_empty() != shares && (try { std.sys.Fs.exists("$root/items/get.throttle")? } catch { _ => false }) != shares
+            set_to(p) { mut x => x.boot = 0.0 }
+            assert app.throttle.check() == 60
+            set_to(p) { mut x => { x.boot = 9000.0; x.out = shares } }
+            assert app.throttle.check() == (if shares { 60u64 } else { 0 })
+            set_to(p) { mut x => x.out = false }
+            assert app.throttle.check() == 0
+        } }
+    } }
+}
+
+test "throttle: the count that an iPhone's app had in its folder goes to the keychain once, the lower of the two; who was refused for good gets lookups back from then on" {
+    provide { std.sys.Host, std.os.Libc } {
+        // What it had; what the sheet had; then how long to wait, and how many misses are left once it may.
+        for (old, sheet, wait) in [
+            ("{\"misses\":5,\"finds\":0,\"at\":0}", Option<str>.None, 120u64), ("{\"misses\":0,\"finds\":12,\"at\":0}", .None, 600)
+            ("{\"misses\":3,\"finds\":30,\"at\":0}", .Some("{\"misses\":0,\"finds\":30,\"at\":500000}"), 600), ("{\"misses\":0,\"finds\":30,\"at\":0}", .Some("{\"misses\":5,\"finds\":30,\"at\":500000}"), 600)
+            ("no state", .None, 0), ("", .Some("{\"misses\":0,\"finds\":30,\"at\":500000}"), 600)
+        ] {
+            let dir = std.r#test.TempDir.with_prefix("lookups")?
+            defer std.r#test.TempDir.close_quiet(move dir)
+            let root = dir.join("app")?.clone()
+            std.sys.Fs.make_dir_all("$root/items")?
+            std.sys.Fs.write("$root/items/get.throttle", std.bytes.of_str(old))?
+            let p = std.sync.Shared.new_mutex<OnIt>(OnIt { boot: 500000.0, sheet: sheet.clone() })
+            defer std.sync.Shared.release_mutex<OnIt>(move p)
+            provide { Hand(p) } { provide { PhoneHost(root) } {
+                // A keychain that takes nothing: the file stays, and with it what it says.
+                set_to(p) { mut x => x.full = true }
+                assert app.throttle.check() == 60 && std.sys.Fs.exists("$root/items/get.throttle")?
+                set_to(p) { mut x => x.full = false }
+                assert app.throttle.check() == wait && !std.sys.Fs.exists("$root/items/get.throttle")?
+                set_to(p) { mut x => x.boot += wait.to_f64() }
+                assert app.throttle.check() == 0
+                app.throttle.record(false)
+                app.throttle.record(true)
+                set_to(p) { mut x => x.boot += 4000.0 }
+                assert app.throttle.check() == 0 && app.throttle.read(item_of(p)) is .Some(s) && s.misses == 5.0 && s.finds == 30.0
+            } }
+        }
+    }
+}
+
+test "throttle: a clock that says No, or nothing that is a number, is no clock" {
+    for said in [app.host.Said.No, .Yes, .Failed, .Text { text: "" }, .Text { text: "soon" }, .Text { text: "0" }] { assert app.throttle.time_of(said).is_none() }
+    assert app.throttle.time_of(.Text { text: "2500000000" }) == .Some(2.5)
 }

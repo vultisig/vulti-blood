@@ -1,0 +1,45 @@
+// The two things that the limit on lookups (core/throttle.blood) asks of an iPhone: the clock, and where its count lies. The count is the keychain item that
+// this app shares with its AutoFill sheet, as the released app's (GetThrottle.swift). Before, this app's own lay in a file in its folder: that one is joined
+// to the keychain's once, the lower of both, and goes. ios/ui_shell/links.blood has the phone's own calls.
+namespace app.phone_lookups
+
+pub service Phone {
+    /// Nanoseconds since the phone started, sleep counted; 0: it did not say.
+    fn boot() -> u64
+    /// Whether this build has a keychain that it shares with the sheet. The simulator's has none: its count stays in the file.
+    fn shared() -> bool
+    /// The item's text; No: there is none; Failed: the keychain did not say.
+    fn item(account: str) -> app.host.Said
+    /// Yes, or Failed.
+    fn keep(account: str, text: str) -> app.host.Said
+}
+
+/// None: it is asked of something else, or lies where all else does (`app.host.stored`).
+pub fn answer(root: str, ask: app.host.Now) -> Option<app.host.Said> needs { Phone, std.sys.Fs, std.os.Libc } {
+    match ask {
+        .Boot => { let n = Phone.boot(); .Some(if n == 0 { .Failed } else { .Text { text: "$n" } }) }
+        .Item { account } => {
+            if account != app.throttle.ACCOUNT || !Phone.shared() { return .None }
+            let kept = Phone.item(account)
+            if kept is .Failed { return .Some(.Failed) }
+            let at = file(root)
+            if !(try { std.sys.Fs.exists(at)? } catch { _ => true }) { return .Some(move kept) }
+            let old = try { std.sys.Fs.read_text(at)? } catch { _ => return .Some(.Failed) }
+            let now = Phone.boot()
+            if now == 0 { return .Some(.Failed) }
+            .Some(if app.throttle.lower(old, kept.text(), now.to_f64() / 1000000000.0) is .Some(s) { .Text { text: s.json() } } else { move kept })
+        }
+        .SetItem { account, text } => {
+            if account != app.throttle.ACCOUNT || !Phone.shared() { return .None }
+            let done = Phone.keep(account, text)
+            // It is in the keychain now, with what the file had. One that cannot be taken away is emptied: it would be joined again each time, and time would give nothing back.
+            if !(done is .Failed) {
+                let at = file(root)
+                if (try { std.sys.Fs.exists(at)? } catch { _ => false }) && !(try { std.os.unlink(at)?; true } catch { _ => false }) { let _ = try std.sys.Fs.write(at, []) }
+            }
+            .Some(move done)
+        }
+        _ => .None
+    }
+}
+fn file(root: str) -> str { "$root/items/${app.throttle.ACCOUNT}" }

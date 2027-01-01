@@ -7,7 +7,7 @@ layer Says(asked: std.sync.Shared<std.sync.Mutex<Vec<str>>>, dumb: bool): app.ho
     fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
     fn leave(_ticket: u64) { }
     fn end(move _a: ui_shell.jobs.Answer) { }
-    fn now(ask: app.host.Now) -> app.host.Said {
+    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Boot { return app.host.standing() }
         let t = match ask { .Day { at } => "Tag $at", .DayAndTime { at } => "Tag und Zeit $at", .Ago { at, now } => "vor ${now - at} s", _ => "" }
         if t.is_empty() { return .No }
         std.sync.Shared.with_mutex<Vec<str>, ()>(asked, |mut a: Vec<str>| a.push(t.clone()))
