@@ -4,15 +4,15 @@ The owner, 31 December: "get all platforms ready to test as fast as possible". O
 session. **Test builds, for made-up vaults only**: no cryptographer has reviewed this; nothing here is signed with
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
-## Being built: THE CANDIDATE, 26.46 (4459), main c7a6a9aa5d69c1ad82d31eb0cb82cdfd24f65e8f
+## Being built: THE CANDIDATE, 26.46 (4461), main 60070f3f431f96921c96a2bbc3fcf5fb4f2cbdcb
 
-Begun 1 January 2027, 10:20 UTC, every platform. **Not green yet**: fast gate 1096 of 1096 on Linux; the slow gate, arm64, Windows and twenty busy onlooker runs
-are running. Toolkit cffac068, the compiler as before. Its packages come into the table below one by one; **until a row says 4459, take its 4448**, and use devices of
-one build together.
+Begun 1 January 2027, 11:00 UTC, every platform, in place of 4459 (c7a6a9aa), from which it differs in how the link between devices starts: files and logins come at once
+to one's own devices where a relay is slow, and adding a third device is quicker. **Not green yet**: its slow runs have begun. Toolkit cffac068, the compiler as before. Its
+packages come into the table below one by one; **until a row says 4461 or 4459, take its 4448**, and use devices of one build together.
 
-To try with 4459, the most wanted first, with test vaults: 1. Both phones: a large vault, a login saved and at once the home screen, twenty times; the same with the app
+To try with 4461 (or 4459), the most wanted first, with test vaults: 1. Both phones: a large vault, a login saved and at once the home screen, twenty times; the same with the app
 swiped away right after Save; start again: every login is there. 2. In RELEASE builds: make a vault on two devices on different networks: some 5 s. **In TEST builds
-of 4459 (Windows TEST, `mac.sh`, `iphone.sh`) that still takes minutes**, known, mended there in 4460: put both on one network for it. 3. Lock the laptop, wait a minute, ask for
+(Windows TEST, `mac.sh`, `iphone.sh`) that still takes minutes**, known, to be mended there in 4462: put both on one network for it. 3. Lock the laptop, wait a minute, ask for
 a code with the phone open; then with both locked.
 
 4455 (a02a426e) was the candidate for an hour and is dropped: a vault on two networks took 142 s in it, against 4 s in 26.9. Rows that say 4455 have that fault.
