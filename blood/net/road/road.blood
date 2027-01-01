@@ -149,6 +149,8 @@ struct Session {
     by: str,
     /// `Pipe.acked`, as of this thread's last turn; there is one just before `ring_at` rings.
     acked: Option<u64>,
+    /// `Pipe.came`, as of then.
+    came: Option<u64>,
     looked: u64,
     /// How often a direct way was asked for, and when it is again.
     sought: u64,
@@ -575,6 +577,9 @@ pub fn Road.stands_by(r: Road) -> bool { r.all.with_mutex({ mut s => s.o.stands_
 /// What of this side's the other one has got by that session's connection, in bytes since it began; none where nobody can say.
 pub fn Road.acked(r: Road, sid: str) -> Option<u64> { r.all.with_mutex({ mut s => { let n: Option<u64> = .None; for x in s.sessions { if x.sid == sid { n = x.acked } }; n } }) }
 
+/// How many bytes that session's connection has brought since it began, those of a frame that is still on its way too; none where nobody can say.
+pub fn Road.came(r: Road, sid: str) -> Option<u64> { r.all.with_mutex({ mut s => { let n: Option<u64> = .None; for x in s.sessions { if x.sid == sid { n = x.came } }; n } }) }
+
 /// The other end of that session is one of ours, by what it said inside it: its connection may take more at a time.
 pub fn Road.ours(r: Road, sid: str) needs { std.sys.Clock } { r.all.with_mutex({ mut s => { for x in s.sessions { if x.sid == sid { for h in s.held { if h.id == x.id { h.pipe.ours(s.net) } } } } } }) }
 
@@ -662,7 +667,7 @@ fn settle(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
 fn session(id: u64, sid: str, host: bool, now: u64) -> Session {
     Session {
         id, sid: sid.clone(), host, waits: host, hello: [], address: "", began: now, spots: [], dial_at: 0, vn: "", far_at: 0, race: Race {}, refusal: [],
-        joined: false, way: "", by: "", acked: .None, looked: 0, sought: 0, seek_at: 0, got: std.VecDeque.new<Vec<u8>>(), taken: 0, over: false,
+        joined: false, way: "", by: "", acked: .None, came: .None, looked: 0, sought: 0, seek_at: 0, got: std.VecDeque.new<Vec<u8>>(), taken: 0, over: false,
         auto: false, instance: [], device: 0, first_by: 0, given: true, said: 0, again: 0, near: .None, seen: false, doubt: 0, lost: false,
     }
 }
@@ -1160,6 +1165,7 @@ fn turn(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
         for x in mut s.sessions {
             if x.id != h.id { continue }
             x.acked = h.pipe.acked(s.net)
+            x.came = h.pipe.came()
             let had = x.got.len()
             // What the caller does not take is left with the sender.
             h.pipe.step(mut x.got, MOST_GOT)
