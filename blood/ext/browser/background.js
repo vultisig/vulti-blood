@@ -33,7 +33,7 @@ const NATIVE_HOST = "com.vulti.host";
 // other. Brave and Chrome read an unpacked popup from disk on every open but
 // keep this worker until the extension reloads; the popup reloads it when
 // the numbers differ (popup.js API).
-const API = 16;
+const API = 17;
 const PENDING_TTL_MS = 5 * 60 * 1000; // a captured login waiting to be saved
 const HELD_TTL_MS = 60 * 1000; // several logins: a minute from the last pick
 // English text the popup translates and shows (popup.js: say; scripts/i18n.py finds it here).
@@ -122,7 +122,9 @@ function native(message) {
       if (chrome.runtime.lastError || !reply) {
         resolve({ ok: false, error: chrome.runtime.lastError?.message || shown("Vulti app did not answer") });
       } else {
-        resolve(sound(reply));
+        const said = sound(reply);
+        if (message.type === "status" && said.ok) heldBy(said).then(() => resolve(said), () => resolve(said));
+        else resolve(said);
       }
     });
   });
@@ -201,7 +203,37 @@ async function activeTab() {
 // browser stops an idle worker after about 30 s, and a variable with it.
 const HELD_KEY = "held";
 const getHeld = async () => (await chrome.storage.session.get(HELD_KEY))[HELD_KEY] || null;
-const setHeld = (held) => (held ? chrome.storage.session.set({ [HELD_KEY]: held }) : chrome.storage.session.remove(HELD_KEY));
+// One change after the other, each of what is there then: a pick must not write back a list that the app's word has just ended.
+let heldTurn = Promise.resolve();
+const changeHeld = (f) => (heldTurn = heldTurn.then(async () => {
+  const held = await getHeld(), next = f(held) || null;
+  if (next === held) return;
+  await (next ? chrome.storage.session.set({ [HELD_KEY]: next }) : chrome.storage.session.remove(HELD_KEY));
+  if (next) watchHeld();
+}).catch(() => {}));
+const setHeld = (held) => changeHeld(() => held);
+// The list goes when its minute is over, whoever picks or not. A browser stops a worker that did nothing for 30 s, and a timer with it: so it is looked at
+// each 20 s, which is something done. One that was stopped all the same looks as it starts.
+let heldTimer = null;
+async function watchHeld() {
+  clearTimeout(heldTimer);
+  const held = await getHeld().catch(() => null);
+  if (!held) return;
+  const left = HELD_TTL_MS - (Date.now() - held.used);
+  if (!(left > 0) || left > HELD_TTL_MS) return changeHeld((now) => (now && now.used !== held.used ? now : null));
+  clearTimeout(heldTimer);
+  heldTimer = setTimeout(watchHeld, Math.min(left + 50, 20 * 1000));
+}
+watchHeld();
+// What a status of the app says of it: another vault is in front, or this one was open at the Get and is locked now. Then that there was a list is all that
+// is left, for the rest of its minute: a login picked from it is got anew.
+const heldBy = (status) => changeHeld((held) => {
+  if (!held) return held;
+  const front = vaultsOf(status).find((v) => v.active)?.mark, mark = held.credentials?.[0]?.mark;
+  if (front && mark && front !== mark) return null;
+  if (status.locked !== true || held.open !== true) return held;
+  return { tabId: held.tabId, host: held.host, credentials: [], at: held.at, used: held.used, anew: true };
+});
 
 const pendingKey = (tabId) => `pending:${tabId}`;
 // The username sent on an identifier-first sign-in's first step.
@@ -1089,7 +1121,7 @@ async function askElsewhere(tab, host, credential, listed = false) {
   if (listed && reply?.ok && !reply.codeId) {
     const found = await query(tab), same = (c) => c.username === credential.username && (c.mark || "") === (credential.mark || "");
     const again = found.ok && found.host === host ? found.credentials.find(same) : null;
-    if (again && found.credentials.length > 1) await setHeld({ tabId: tab.id, host, credentials: found.credentials, at: Date.now(), used: Date.now() });
+    if (again && found.credentials.length > 1) await setHeld({ tabId: tab.id, host, credentials: found.credentials, at: Date.now(), used: Date.now(), open: !!again.totp });
     reply = again ? await used(again) : { ok: false, error: found.error };
     if (again?.totp) return { codeAsked: false, totp: again.totp };
   }
@@ -1398,7 +1430,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const creds = found.credentials;
         const credential = creds[msg.index]?.username === msg.username ? creds[msg.index] : creds.find((c) => c.username === msg.username);
         if (!credential) return { ok: false, error: shown("This login is no longer saved for this site.") };
-        if (creds.length > 1) await setHeld({ tabId: tab.id, host: found.host, credentials: creds, at: Date.now(), used: Date.now() });
+        if (creds.length > 1) await setHeld({ tabId: tab.id, host: found.host, credentials: creds, at: Date.now(), used: Date.now(), open: msg.locked !== true });
         return { count: 1, ...(await fill(tab, found.host, credential)) };
       }
       await setHeld(null);
@@ -1408,7 +1440,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (found.credentials.length === 1) {
         return { count: 1, ...(await fill(tab, found.host, found.credentials[0])) };
       }
-      await setHeld({ tabId: tab.id, host: found.host, credentials: found.credentials, at: Date.now(), used: Date.now() });
+      await setHeld({ tabId: tab.id, host: found.host, credentials: found.credentials, at: Date.now(), used: Date.now(), open: msg.locked !== true });
       return {
         ok: true, count: found.credentials.length, usernames: found.credentials.map((c) => c.username),
         // In the vault's Recent when the app last built its quick store (most recent first).
@@ -1471,11 +1503,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       if (!credential) {
         await setHeld(null);
-        return { ok: false, error: shown("That took too long. Press Get again.") };
+        if (!mine?.anew || mine.tabId !== tab?.id || Date.now() - mine.used >= HELD_TTL_MS || typeof msg.username !== "string") return { ok: false, error: shown("That took too long. Press Get again.") };
+        // The vault was locked since: this login is got anew (the app asks the person, as for any Get).
+        const found = await query(tab);
+        if (!found.ok) return found;
+        const creds = found.credentials, again = creds[msg.index]?.username === msg.username ? creds[msg.index] : creds.find((c) => c.username === msg.username);
+        if (!again) return { ok: false, error: shown("The list changed. Press Get again.") };
+        if (creds.length > 1) await setHeld({ tabId: tab.id, host: found.host, credentials: creds, at: Date.now(), used: Date.now(), open: msg.locked !== true });
+        return fill(tab, found.host, again);
       }
       // Picked from a list another vault served, and that vault is no longer in front: nothing of it is filled.
       if (await rowGone(tab, credential.mark)) return { ok: false, error: "gone" };
-      await setHeld({ ...mine, used: Date.now() });
+      // As it is now: what the app said just before may have ended it.
+      await changeHeld((now) => (now?.credentials?.length ? { ...now, used: Date.now() } : now));
       // The code's seconds count from the lookup.
       const left = credential.totp ? credential.totp.remaining - Math.floor((Date.now() - mine.at) / 1000) : 0;
       if (!credential.totp || left > 0) {
@@ -1838,12 +1878,15 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   agentTabs.delete(tabId);
   agentUsers.delete(tabId);
   chrome.storage.session.remove([pendingKey(tabId), filledKey(tabId), lastKey(tabId), askKey(tabId), identKey(tabId)]);
+  getHeld().then((held) => { if (held?.tabId === tabId) setHeld(null); });
 });
 
 // The tab left the site (another site, not another page of it): the popup
 // opens on Get again.
 chrome.tabs.onUpdated.addListener(async (tabId, change) => {
   if (!change.url) return;
+  const held = await getHeld();
+  if (held?.tabId === tabId && hostOf(change.url) !== held.host && (await sameSite(hostOf(change.url), held.host)) !== true) await setHeld(null);
   const last = (await chrome.storage.session.get(lastKey(tabId)))[lastKey(tabId)];
   if (last && (await sameSite(hostOf(change.url), last.host)) === false) chrome.storage.session.remove(lastKey(tabId));
 });

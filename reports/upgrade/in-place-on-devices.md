@@ -1,6 +1,6 @@
 # The update in place, rehearsed: Mac, then iPhone, then Pixel (decision 102)
 
-2027-01-01. What is shown, what each device has to show, and the way back. Test vaults in an app of its own, "Vulti Upgrade Test", `org.vulti.blood.upgrade`; `org.vulti.app` is not touched. **On no Mac and no iPhone has any of it been tried.** Android's part: branches `android-slot-key`, `android-takes-over`.
+2027-01-01. What is shown, what each device has to show, and the way back. Test vaults in an app of its own, "Vulti Upgrade Test", `org.vulti.blood.upgrade`; `org.vulti.app` is not touched. **The Mac is done but for its last round and the cleaning up: nothing was lost in what was compared, there and back, and after five kills (`in-place-mac.md`, with what it does not cover). No iPhone and no Pixel yet.** Android's part: branches `android-slot-key`, `android-takes-over`.
 
 ## Shown on Linux, with the real 26.6, 26.7 and 26.9 (`checks/upgrade`: `first_start.py`, `spoil.py`, `names_test.py`, `phone_names_test.py`)
 

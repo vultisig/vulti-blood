@@ -302,6 +302,7 @@ fn loaded(slot: u64, blob: [u8], plain: [u8], name: str, log: bool) -> Stored fa
         let it = r.members()
         while it.next(r) is .Some(m) { if m.name.own() is .Some(id) { if m.value.as_u64() is .Some(at) { s.recent.insert(id, at) } } }
     }
+    // Every field that is put into `others` has to be named here: `reads_back` refuses each save of a slot with one that is not read again.
     for k in ["addrs", "tcs", "tcs_at", "backup", "alone", "prev", "held_from"] {
         if d.root().get(k) is .Some(v) { s.others.push((k.clone(), std.text.from_utf8_slice(v.raw()) ?? "null")) }
     }
@@ -549,7 +550,27 @@ fn Stored.sealed_in(keys: Stored, s: Stored, slot: u64, log: [u8]) -> std.bytes.
     let all = b.view_of()
     let sealed = app.call.checked(all.len() + 4 * ((log.len() + 2) / 3) + 8192, |mut out| mac.slots.vb_mac_vault_slot_seal_log(slot, all[..cut], log, all[cut..], mut out))?
     if sealed.len() < 5 || std.bytes.load_u32_le(sealed.view_of(), 1).to_u64() != sealed.len() - 5 { fail bad() }
+    keys.reads_back(s, slot, body(sealed), share, vault, log)?
     sealed
+}
+
+/// What is to be a slot's file is opened and read once more before anything is written, as the next unlock would, and has to say what it was made of. If not, nothing is
+/// written: the file that is there stays, and the save is refused as by a full disk. For every slot and every save alike. `keys`, `s`: as for `sealed_in`.
+fn Stored.reads_back(keys: Stored, s: Stored, slot: u64, file: [u8], share: [u8], vault: [u8], log: [u8]) fails { app.call.Fault } {
+    let back = try { let plain = opened_of(slot, file)?; defer plain.zeroize(); loaded(slot, file, plain, s.name, true)? } catch { e => if e.tag == app.call.MALFORMED || e.tag == app.call.OTHER { fail unwritten() } else { fail e } }
+    defer back.end_keeping_slot()
+    let its = app.call.bytes(4096, |mut out| mac.key.vb_mac_key_share_to_bytes(back.share, mut out))?
+    defer its.zeroize()
+    let same = std.bytes.eq(its, share) && std.bytes.eq(blob_of_vault(back.vault)?, vault)
+    if same { same = std.bytes.eq(app.call.bytes(log.len() + 64, |mut out| mac.log.vb_mac_vault_log_to_bytes(back.log, mut out))?, log) }
+    // What is not checked yet is written for the share's own epoch alone, and not of a decoy.
+    let now = if s.decoy { Option<u32>.None } else { Option<u32>.Some(keys.epoch()?) }
+    for (wrote, reads) in [(keys.key_unchecked, back.key_unchecked), (keys.spare_unchecked, back.spare_unchecked)] { if reads != (if wrote == now { wrote } else { .None }) { same = false } }
+    // A name of nobody is not read.
+    if same { same = back.roster == keys.roster && back.names == [n.clone() for n in keys.names if n.0 > 0] }
+    if same { same = back.recent.len() == s.recent.len(); s.recent.for_each { (id: str, at: u64) -> () => if back.recent.lookup(id) != .Some(at) { same = false } } }
+    if same { for o in keys.others { if !back.others.any({ x => x.0 == o.0 && x.1 == o.1 }) { same = false } } }
+    if !same { fail unwritten() }
 }
 
 /// The slot's file in the core's answer, which has five bytes before it: tens of megabytes, not copied for them.
