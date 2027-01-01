@@ -71,6 +71,8 @@ final class Wrist {
     private BluetoothSocket socket, trying;
     private long waits;
     private byte[] said;
+    /** The app that is told: its number in Blood, 0 for none. This link outlives it: Back ends the app and not the process. */
+    private long owner;
     /** What is on the air: the nearby check's token, and the call; one of each. */
     private final AdvertiseCallback[] air = new AdvertiseCallback[2];
     /** The watch is called until then: it is looked for without the pauses. */
@@ -94,7 +96,9 @@ final class Wrist {
         if (w == null || a.length == 0) return null;
         switch (a[0]) {
             // Look for the watch app or let it go; whether a watch is being added: then Android's question is asked, once.
-            case TURN: w.turn(a[1] == 1, a[2] == 1, m); if (a[3] == 1) w.forget(); return new byte[0];
+            case TURN:
+                if (!w.meant(ByteBuffer.wrap(b).getLong(), a[4] == 1)) return new byte[0];
+                w.turn(a[1] == 1, a[2] == 1, m); if (a[3] == 1) w.forget(); return new byte[0];
             case SAY: w.say(b.clone()); return new byte[0];
             case ADVERTISE: if (b.length == 16) { ByteBuffer t = ByteBuffer.wrap(b); w.advertise(0, new UUID(t.getLong(), t.getLong()), NEAR_MS); } return new byte[0];
             case WAIT: w.later(ByteBuffer.wrap(b).getLong()); return new byte[0];
@@ -103,6 +107,27 @@ final class Wrist {
             case NEXT: synchronized (w) { return w.events.poll(); }
             default: return null;
         }
+    }
+
+    /** Whether this is for the app that is there. A new one has heard nothing yet, and nothing of the one before is for it; that one may end later than it begins. */
+    private boolean meant(long who, boolean ends) {
+        if (ends) {
+            synchronized (this) { if (owner != who) return false; owner = 0; }
+            return true;
+        }
+        synchronized (this) {
+            if (owner == who) return true;
+            owner = who;
+            on = false;
+            run++;
+            waits++;
+            said = null;
+            adding = asked = asking = false;
+            vain = 0;
+        }
+        drop();
+        synchronized (this) { events.clear(); }
+        return true;
     }
 
     private void put(int what, byte[] bytes) {

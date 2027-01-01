@@ -26,6 +26,10 @@ s/if (on \&\& socket != null) return;//
 s/if (called()) return 250;//
 s/Math.min(2 \* vain++, 20)/0/
 s/if (adds != adding || want) { vain = 0; notifyAll(); }//
+s/            said = null;$//
+s/if (owner != who) return false; owner = 0;/owner = 0;/
+s/if (owner != who) return false; owner = 0;/if (owner != who) return false;/
+s/synchronized (this) { events.clear(); }//
 s/events.removeIf(e -> e\[0\] == HEARD);//
 s/if (!d.getAddress().equals(prefs().getString(LAST, null))) prefs/prefs/
 s/if (a\[3\] == 1) w.forget();//
@@ -101,7 +105,9 @@ public class WristTest {
     static int checks;
     static void is(boolean b, String what) { checks++; if (!b) throw new AssertionError(what); }
     static void turn(boolean on, boolean adds) { turn(on, adds, false); }
-    static void turn(boolean on, boolean adds, boolean none) { Wrist.ask(c, m, new byte[] {1, (byte) (on ? 1 : 0), (byte) (adds ? 1 : 0), (byte) (none ? 1 : 0)}, new byte[0]); }
+    static long who = 7;
+    static void turn(boolean on, boolean adds, boolean none) { turn(who, on, adds, none, false); }
+    static void turn(long who, boolean on, boolean adds, boolean none, boolean ends) { Wrist.ask(c, m, new byte[] {1, (byte) (on ? 1 : 0), (byte) (adds ? 1 : 0), (byte) (none ? 1 : 0), (byte) (ends ? 1 : 0)}, ByteBuffer.allocate(8).putLong(who).array()); }
     static void call(boolean on) { Wrist.ask(c, m, new byte[] {6, (byte) (on ? 1 : 0)}, new byte[0]); }
     static byte[] next() { return Wrist.ask(c, m, new byte[] {5}, new byte[0]); }
     static byte[] event(int ms) throws Exception { for (int i = 0; i <= ms; i += 5) { byte[] e = next(); if (e != null) return e; Thread.sleep(5); } return null; }
@@ -169,6 +175,17 @@ public class WristTest {
         // A message that nobody took, and a check that is on: both end with the link.
         while (event(100) != null) { } air.clear(); Wrist.ask(c, m, new byte[] {3}, token); s.watch.write(frame(new byte[] {5})); s.watch.flush(); Thread.sleep(1300);
         turn(false, false); is(air.size() == 2 && air.get(1).equals("stop"), "the near check ends with it"); state(2 | 4, "let go"); is(s.closed, "closed with the app"); int n = watch.tried.get(); Thread.sleep(1300); is(watch.tried.get() == n, "quiet"); is(m.asked == 1, "never asked again");
+        // Closed with Back and opened again in one process, under the same number too: the new app hears how it stands, though it is as before, and its link is looked for.
+        for (long next : new long[] {7, 8}) {
+            turn(who, false, false, false, true); while (event(100) != null) { }
+            who = next; turn(false, false); state(2 | 4, "opened again"); turn(true, false); state(1 | 2 | 4, "a link for the new app");
+        }
+        // A new one begins before the old one ends: it has its own link, nothing of the old one's, and keeps it.
+        s = watch.last; s.watch.write(frame(new byte[] {6})); s.watch.flush(); Thread.sleep(200);
+        Wrist.ask(c, m, new byte[] {2}, mine); Wrist.ask(c, m, new byte[] {4}, ByteBuffer.allocate(8).putLong(1).array()); Thread.sleep(200);     // and what it did not take yet
+        who = 9; turn(true, false); is(s.closed, "the old one's link"); while (true) { e = event(1500); is(e != null && e[0] == 20, "only how it stands"); if ((e[1] & 1) == 1) break; }
+        s = watch.last; turn(8, false, false, false, true); is(!s.closed && event(200) == null, "the old one ends later"); turn(false, false); is(s.closed, "its own");
+        while (event(100) != null) { }
         is(event(50) == null, "nothing left"); is("01".equals(c.prefs.last), "still its watch"); turn(false, false, true); is(c.prefs.last == null, "the vault has none: forgotten"); int k = c.prefs.writes; turn(false, false, true); is(c.prefs.writes == k, "once");
         System.out.println("wrist: " + checks + " checks, 0 wrong");
         System.exit(0);

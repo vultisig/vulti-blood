@@ -28,7 +28,7 @@ fn wrist_round(mut d: Droid, worked: bool) needs { app.phone.Java, app.device.Di
 }
 
 /// After each event: the link as it is wanted now, and what the engine wants done.
-fn wrist_out(mut d: Droid) needs { app.phone.Java, app.device.Disk, app.device.Keys, key_shares.Vc } {
+fn wrist_out(mut d: Droid, h: u64) needs { app.phone.Java, app.device.Disk, app.device.Keys, key_shares.Vc } {
     let (visible, adds) = (d.front.presence == .Visible, app.system.watch_turned(d.front.s))
     // None: the files were read, and say so. Before that it is not known.
     let none = d.front.s.system.watch.looked != 0 && !d.front.s.system.watch.any && !adds
@@ -37,7 +37,7 @@ fn wrist_out(mut d: Droid) needs { app.phone.Java, app.device.Disk, app.device.K
         // In front again: the files may say another thing, and a watch may have been paired.
         if d.front.wrist.is_none() { d.front.s.system.watch.again() }
         d.front.wrist = .Some(want)
-        let _ = app.phone.wrist_turn(want.0, want.1, want.2)
+        let _ = app.phone.wrist_turn(h, want.0, want.1, want.2)
     }
     // On the air only while somebody waits here, with the app in front.
     let calls = want.0 && d.front.s.system.watch.called()

@@ -791,8 +791,9 @@ fn draw_watch_add(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { let (t
 fn draw_watch_choice(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     app.page(s, mut v, 28.0) { mut v =>
         app.look.badged(mut v, "plus", s.t("Add device"), s.t("A watch helps you unlock and get 2FA codes while it's near. It never gets your passwords."), c)
-        // In no build for people, so in no list of words.
-        if s.words.os == .Android && !app.build_kind.RELEASE { app.look.warning(mut v, "test", "TEST BUILD. Test vaults only.", c) }
+        // As the watch's own pages (wear/release.sh). Gone only from a release that the owner calls reviewed (VULTI_REVIEWED), so in no list of words.
+        let says = if !app.build_kind.RELEASE { "TEST BUILD. Test vaults only." } else if !app.build_kind.SAID.is_empty() { "An experiment. Test vaults only." } else { "" }
+        if s.words.os == .Android && !says.is_empty() { app.look.warning(mut v, "test", says, c) }
         v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
             app.look.button(mut v, "watch", s.t(if s.words.os == .Android { "Watch" } else { "Apple Watch" }), .Primary, true, c, .System { msg: .Watch { msg: .Add } }, "applewatch")
             app.look.button(mut v, "phone", s.t("Phone or computer"), .Secondary, true, c, .System { msg: .Watch { msg: .Phone } }, "laptopcomputer.and.iphone")

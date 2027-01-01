@@ -23,11 +23,12 @@ The phone: the Blood app built for `android-x64`. The watch: 26.9's own Wear app
 ## By tests
 
 - `blood/ui_app`, the watch's: 27 of 27. New: Android's words and why no watch can be reached; an unlock that waits for a link; the call (once for an ask, 20 s at most, ended by the link, Cancel and leaving); an ask that is held for a tap, and a no; a vault of two devices, where whoever answers first opens it; a watch that leaves a locked vault; the decoy beside the vault on each of these ways: the same screens, asks and moments, and a decoy made to differ is seen.
-- `android/ui_shell/tests/wrist.sh`: 61 checks of the Java link, 0 wrong; 20 faults put in on purpose, all seen.
+- `android/ui_shell/tests/wrist.sh`: 83 checks of the Java link, 0 wrong; 26 faults put in on purpose, all seen. Among them: the app closed with Back and opened again in one process, and a new one that begins before the old one ends.
 - The other Android tests that read the changed files pass on the merged head.
 
-## Two faults that the runs found, mended with a test each
+## Three faults that the runs found, mended with a test each
 
+- Closed with Back and opened again, the app never looked for the watch until its process was gone (found by the watch session at the emulators, 3 of 3): the link outlives the app and took the new one for the old one, which had been told how things stand. Now it belongs to one app at a time. The other statics of the Java side were read for the same: none holds back what a new app has to hear. By the tests; not yet run again on an emulator.
 - The adding ended at once with "Allow Nearby devices…", before anybody was asked: it went by how things stood before.
 - A watch that left while the vault was locked: the locked page went on saying "Unlock with your watch" (in the shared code; the iPhone's loop can call the same function, `cosigners_changed`).
 

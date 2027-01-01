@@ -179,7 +179,8 @@ pub fn cards_are(request: [u8], b: [u8]) needs { Java } { let _ = asked(CARDS_AR
 pub fn site_file(host: str) -> Option<Vec<u8>> needs { Java } { asked(FILE, std.bytes.of_str(host), []) }
 /// The watch (Wrist.java). `on`: look for its app, or let it go. `adds`: one is being added, and Android asks for "Nearby devices" if it has to. None: no Bluetooth.
 /// `none`: the vault has no watch, and nothing of one is kept.
-pub fn wrist_turn(on: bool, adds: bool, none: bool) -> bool needs { Java } { asked(WATCH, [1, if on { 1 } else { 0 }, if adds { 1 } else { 0 }, if none { 1 } else { 0 }], []).is_some() }
+/// `who`: the app's own number; `ends`: it is over, and only its own link goes with it.
+pub fn wrist_turn(who: u64, on: bool, adds: bool, none: bool, ends: bool = false) -> bool needs { Java } { asked(WATCH, [1, if on { 1 } else { 0 }, if adds { 1 } else { 0 }, if none { 1 } else { 0 }, if ends { 1 } else { 0 }], big(who)).is_some() }
 pub fn wrist_say(message: [u8]) needs { Java } { let _ = asked(WATCH, [2], message) }
 pub fn wrist_advertise(token: [u8]) needs { Java } { let _ = asked(WATCH, [3], token) }
 pub fn wrist_wait(ms: u64) needs { Java } { let _ = asked(WATCH, [4], big(ms)) }

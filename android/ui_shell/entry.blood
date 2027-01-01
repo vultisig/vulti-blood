@@ -360,7 +360,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     d.front.s.now = app.device.Now.seconds()
     // Only a tick in which nothing else came leaves the home's still parts as they are (`kept`).
     if ev.kind != ui.engine.EV_TICK { d.front.s.page_anew() }
-    if ev.kind == END { let _ = app.phone.wrist_turn(false, false, false); app.system.wrist_ends(mut d.front.s); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
+    if ev.kind == END { let _ = app.phone.wrist_turn(h, false, false, false, true); app.system.wrist_ends(mut d.front.s); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
     let previous = phone_feedback(d.front.s, d.front.presence)
     let closing_paste = d.front.paste.is_some()
     // The Scan button must request a read during this event.
@@ -522,7 +522,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         d.reader.stale = d.reader.on
         if d.front.presence == .Visible { d.layout_pending = false; d.moves = false; d.unseen = false }
     }
-    wrist_out(mut d)
+    wrist_out(mut d, h)
     let r = d.view.requests(if d.front.had is .Some(x) { x.typing } else { typing_now(d) }, false)
     d.view.copied(h)
     if ev.kind == ui.engine.EV_TICK {
