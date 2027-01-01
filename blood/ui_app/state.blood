@@ -1729,16 +1729,23 @@ pub fn App.left_open(mut s: App, idle: u64) {
     s.is_left = true
     // Not from what came from another device: any app that brings this one up for a moment makes the devices talk.
     s.left_idle = std.num.min(idle, (s.now - std.num.min(s.opened_at, s.now)) * 1000)
-    s.reveal = ""
-    s.unfit = ""
-    if s.seen is .Some(cell) { cell.clear() }
+    s.cover_secrets()
     if s.clip is .Some(cell) { cell.clear() }
-    for t in mut s.typed { t.shown = false }
     for i in [NAME, AGAIN, PHRASE, PHRASE_AGAIN] { s.typed[i].wipe() }
     if s.items.eye.to != .Nothing { eye_close(mut s); s.forget_image() }
     // A file that is being looked at stays up, and its picture with it: it lies in this app's memory alone, as the vault does.
     if s.sheet != (Sheet.Items { sheet: .FilePreview }) { pictures_away(mut s); s.forget_pictures = true }
     s.forget_drawn = true
+    s.version += 1
+    s.page_anew()
+}
+
+/// A phone's app is no longer active: what is uncovered of a secret is covered. The page, a form and what is typed stay.
+pub fn App.cover_secrets(mut s: App) {
+    s.reveal = ""
+    s.unfit = ""
+    if s.seen is .Some(cell) { cell.clear() }
+    for t in mut s.typed { t.shown = false }
     s.version += 1
     s.page_anew()
 }

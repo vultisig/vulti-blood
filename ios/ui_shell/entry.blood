@@ -697,6 +697,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
                 }
             }
             LOOK => { let _ = app.auto.look(mut d.front.s) }
+            COVERS => d.front.s.cover_secrets()
             // Now, and not in the next frame: whatever woke the app comes after it.
             AWAY => if d.front.stays_away(ev, text) { queue_lock(notices); d.front.s.heed(); d.front.said = true }
             FOREGROUND => {
@@ -994,6 +995,8 @@ const FOREGROUND: i32 = 5
 const LOOK: i32 = 25
 /// At every wake out of sight: how long the app has been, in eight bytes, and one more: whether the phone is locked, or was. FOREGROUND has the same.
 const AWAY: i32 = 26
+/// The app is no longer active, and covered (main.m): a notice, Control Centre, a check of the face, or on its way out of sight.
+const COVERS: i32 = 27
 /// STAND-INS for the photo picker and for Files, for scripts: a picture is chosen, or the file of that name that the app has saved.
 const PICTURE: i32 = 3
 const CHOSEN: i32 = 4
@@ -1135,6 +1138,17 @@ fn left(h: u64) {
         if d.front.background.leave(d.front.s.in_flow(), d.front.s.open.there()) { d.front.s.left_page(); d.kept } else { 0 }
     })
     if at != 0 { std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| queue_lock(k.told)) }
+}
+
+/// Whether anything of a vault is on the screen, or typed in a field, so that the app is covered while it is not active. A locked home with nothing on it is not: each check of the
+/// face would make it blink.
+@export("vulti_ios_shows") pub fn phone_shows(h: u64) -> bool {
+    if h == 0 { return false }
+    std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool {
+        // While it is being opened the check of the face is this app's own, over a page that shows nothing.
+        if !d.front.s.open.there() && (d.front.s.is_running("open") || d.front.s.running.any({ r => r.opens })) { return false }
+        d.front.s.idle_counts() || d.front.s.screen != .Locked || d.front.s.sheet != .None
+    })
 }
 
 /// What a look for news (`LOOK`) came to: -1, it goes on; else `app.auto.look_said`, 0 where none was begun. For main.m's line of the measurement.

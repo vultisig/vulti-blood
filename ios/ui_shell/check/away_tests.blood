@@ -20,7 +20,7 @@ test "a person alone begins the idle time anew: no frame, no notice of iOS, no l
         assert !phone_person(.Away, ev(k, 0, 0)) && !phone_person(.Waiting, ev(k, 0, 0)) && !phone_person(.Handled, ev(k, 0, 0))
     }
     for k in [ui.engine.EV_TICK, ui.engine.EV_RESIZE, ui.engine.EV_BLUR, ui.engine.EV_FOCUS, ui.ios.EV_EDGES] { assert !phone_person(.Visible, ev(k, 1, 0)) }
-    for a in [FOREGROUND, DARK, LIGHT, TRANSPARENCY, LOOK, AWAY, 8, 20] { assert !phone_person(.Visible, ev(ui.ios.EV_EXTERNAL, a, 0)) }
+    for a in [FOREGROUND, DARK, LIGHT, TRANSPARENCY, LOOK, AWAY, COVERS, 8, 20] { assert !phone_person(.Visible, ev(ui.ios.EV_EXTERNAL, a, 0)) }
     for a in [PINCH_BEGIN, PINCH_MOVE, PINCH_END, FIND_LIST, PHOTO_LEFT, PHOTO_RIGHT, 6, 7] { assert phone_person(.Visible, ev(ui.ios.EV_EXTERNAL, a, 0)) }
     assert phone_person(.Visible, ev(ui.engine.EV_SCROLL, 3, 0)) && !phone_person(.Visible, ev(ui.engine.EV_SCROLL, 0, 0)) && !phone_person(.Visible, ev(ui.engine.EV_SCROLL, 3, ui.engine.WHEEL_MOMENTUM_MASK))
 }

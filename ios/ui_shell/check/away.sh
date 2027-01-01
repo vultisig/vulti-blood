@@ -15,7 +15,7 @@ echo 'Workspace { members: ["pkg/color", "pkg/gpu", "pkg/motion", "pkg/abi", "pk
 echo 'Package { name: "app", caps: [], deps: [Dep { name: "ui", allow_ffi: true }, Dep { name: "ui.tokens" }] }' >"$d/app/package.blood"
 {
     echo 'namespace app'
-    sed -n '/enum PhoneBackground /p; /^fn PhoneBackground\./,/^}/p; /^fn away_ms(/p; /^fn was_locked(/p; /^fn time_is_up(/p; /^fn how_long(/p; /^fn phone_person(/,/^}/p; /^const \(DARK\|LIGHT\|FOREGROUND\|TRANSPARENCY\|LOOK\|AWAY\|FIND_LIST\|PHOTO_LEFT\|PHOTO_RIGHT\): i32 /p' "$e"
+    sed -n '/enum PhoneBackground /p; /^fn PhoneBackground\./,/^}/p; /^fn away_ms(/p; /^fn was_locked(/p; /^fn time_is_up(/p; /^fn how_long(/p; /^fn phone_person(/,/^}/p; /^const \(DARK\|LIGHT\|FOREGROUND\|TRANSPARENCY\|LOOK\|AWAY\|COVERS\|FIND_LIST\|PHOTO_LEFT\|PHOTO_RIGHT\): i32 /p' "$e"
 } >"$d/app/away.blood"
 # What the entry does with them.
 has() { grep -qF -- "$1" "$2" || { echo "away: not there: $1"; exit 1; }; }
@@ -33,6 +33,8 @@ has 'if asks_first(h, kind, a) { let _ = one_event(h, ui.ios.EV_EXTERNAL, 0, AWA
 n=$(grep -c ' one_event(h' "$e"); [ "$n" = 3 ] || { echo "away: $n lines with one_event, not 3"; exit 1; }
 m=$here/../main.m
 # The cover for the picture that iOS keeps hangs on no switch of a build.
+[ "$(sed -n '/^- (void)sceneWillResignActive:/,/^}/p' "$m" | grep -c '\[self cover\]')" = 1 ] && [ "$(sed -n '/^- (void)sceneDidBecomeActive:/,/^}/p' "$m" | grep -c '\[self uncover\]')" = 1 ] && [ "$(grep -c '\[self uncover\]' "$m")" = 1 ] ||
+    { echo 'away: the cover goes up as the app is no longer active, and down only as it is again'; exit 1; }
 ! grep -q 'VB_CAPTURE' "$m" || { echo 'away: the cover hangs on release/capture'; exit 1; }
 has '[view post:Foreground bytes:said];' "$m"
 has 'leftAt = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);' "$m"

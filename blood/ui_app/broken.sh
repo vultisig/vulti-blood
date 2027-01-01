@@ -266,7 +266,7 @@ get: nothing looks whether a locked device is touched~app/state.blood~s/^       
 get: what is found stays at sleep and at the lock screen~app/work.blood~s/{ s.end_found(); s.leave_unlock(); return }/{ s.leave_unlock(); return }/~what Get found on a locked
 left: an open phone never counts the time before in which nobody touched it~app/state.blood~s/^    s.left_idle = std.num.min(idle.*/    s.left_idle = 0/~how long a vault was left
 left: what comes from another device begins the quarter of an hour anew~app/state.blood~s/^    s.left_idle = std.num.min(idle, (s.now - std.num.min(s.opened_at, /    s.left_idle = std.num.min(idle, (s.now - std.num.min(std.num.max(s.synced_at, s.opened_at), /~how long a vault was left
-left: what was uncovered stays on a phone that is left~app/state.blood~s/^    for t in mut s.typed { t.shown = false }/    s.reveal = "x"/~a phone that is left
+left: what was uncovered stays on a phone that is left~app/state.blood~s/^    s.cover_secrets()$/    s.reveal = "x"/~a phone that is left
 left: the vault's name stays in its field on a phone that is left~app/state.blood~s/^    for i in .NAME, AGAIN, PHRASE, PHRASE_AGAIN. .*//~a phone that is left
 left: a phone that is left locks only without the time before~app/state.blood~s/gone.saturating_add(if s.is_left { s.left_idle } else { 0 })/gone/~how long a vault was left
 left: a phone that comes back goes on as one that is left~app/state.blood~s/^    if std.mem.replace(mut s.is_left, false) .*//~how long a vault was left

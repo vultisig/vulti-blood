@@ -3,6 +3,7 @@
 #import "BloodView.h"
 #import "WatchSeam.h"
 #import "BloodApp.h"
+#import <QuartzCore/QuartzCore.h>
 #include <stdlib.h>
 void ui_metal_begin_early(void);     // pkg/ui/mac/ui_abi.h
 #ifdef VB_DRIVE
@@ -10,7 +11,7 @@ void vb_drive(BloodView *view);     // drive.m: works the app by a script, in th
 #endif
 
 // entry.blood's numbers for BloodView.post; the watch's, from 20, are WatchSeam.m's.
-enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12, FindList = 13, PhotoLeft = 14, PhotoRight = 15, Look = 25, Away = 26 };
+enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12, FindList = 13, PhotoLeft = 14, PhotoRight = 15, Look = 25, Away = 26, Covers = 27 };
 
 // Since when the app is out of sight, by the clock that runs while the phone sleeps and that no date changes; 0: it is not. And whether iOS said meanwhile that the phone was
 // being locked: some ten seconds after it was, and never on a phone without a passcode.
@@ -350,25 +351,48 @@ static NSString *VBReadyFolder(NSString *home) {
 #endif
 }
 
-// The picture that iOS keeps for the app switcher is taken after this: a plain window lies over everything, sheets too (AppCover,
-// VultiPhoneApp.swift). An open vault stays open (decision 104): all of the background's time is taken, to hear that the phone is being locked. Then, and with what is under way
-// without a vault, a little of it goes to the lock, so that `bye` goes out (lockInBackground).
-- (void)sceneDidEnterBackground:(UIScene *)scene {
-    // In every build: release/capture is about the pictures that a person takes, never about the one that iOS keeps.
+// A plain window lies over everything, sheets too (AppCover, VultiPhoneApp.swift), from the moment in which the app is no longer active until it is active again. In every build:
+// release/capture is about the pictures that a person takes, never about those that iOS keeps. Going up only as the app goes to the background was too late: as the phone's lock
+// screen slid away, iOS showed the page of before for a moment (simulator, 3 of 3). Under it a form, its keyboard and a sheet on its way stay as they are.
+- (void)cover {
     BOOL bare = NO;
 #ifdef VB_DRIVE
     // The broken copy, for the check of what iOS keeps (run.sh, NO_COVER=1): without the cover the kept picture must show the app.
     bare = getenv("VB_NO_COVER") != NULL;
 #endif
-    if (!_cover && !bare) {
-        UIWindow *w = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
-        w.windowLevel = UIWindowLevelAlert + 1;
-        w.rootViewController = [UIViewController new];
-        w.rootViewController.view.backgroundColor = UIColor.systemBackgroundColor;
-        w.hidden = NO;
-        [w layoutIfNeeded];
-        _cover = w;
-    }
+    if (_cover || bare) return;
+    UIWindow *w = [[UIWindow alloc] initWithWindowScene:self.window.windowScene];
+    w.windowLevel = UIWindowLevelAlert + 1;
+    w.rootViewController = [UIViewController new];
+    w.rootViewController.view.backgroundColor = UIColor.systemBackgroundColor;
+    w.hidden = NO;
+    [w layoutIfNeeded];
+    _cover = w;
+    [CATransaction flush];
+}
+- (void)uncover {
+    if (!_cover) return;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    _cover.hidden = YES;
+    _cover = nil;
+    [CATransaction commit];
+    [CATransaction flush];
+}
+// A notice, Control Centre, a check of the face or a sheet of the system's comes through here too: what is uncovered of a secret is covered, and nothing else ends.
+- (void)sceneWillResignActive:(UIScene *)scene {
+    (void)scene;
+    BloodView *view = ((Page *)self.window.rootViewController).blood;
+    if (!view.handle || !vulti_ios_shows(view.handle)) return;
+    [self cover];
+    [view post:Covers bytes:nil];
+}
+
+// An open vault stays open (decision 104): all of the background's time is taken, to hear that the phone is being locked. Then, and with what is under way without a vault, a
+// little of it goes to the lock, so that `bye` goes out (lockInBackground).
+- (void)sceneDidEnterBackground:(UIScene *)scene {
+    (void)scene;
+    [self cover];
     if (!((Page *)self.window.rootViewController).blood) return;
     leftAt = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
     phoneLocked = NO;
@@ -401,7 +425,6 @@ static NSString *VBReadyFolder(NSString *home) {
     _task = UIBackgroundTaskInvalid;
 }
 
-// The app's own picture first, the locked one, and then the cover goes: nothing of before is seen for a frame.
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)contexts {
     [(Page *)self.window.rootViewController receiveSetup:contexts];
 }
@@ -410,7 +433,16 @@ static NSString *VBReadyFolder(NSString *home) {
     // The shared folder was not there: the same from the beginning, with the link that waits.
     if (!page.blood) { Page *again = [Page new]; [again takeSetup:page]; self.window.rootViewController = page = again; }
     // The phone was locked over the app, and iOS never said that the app was out of sight: it is in front again all the same.
-    if (phoneLocked && !leftAt && page.blood.handle) { NSData *said = howLong(); phoneLocked = NO; [page.blood post:Foreground bytes:said]; }
+    if (phoneLocked && !leftAt && page.blood.handle) {
+        NSData *said = howLong();
+        phoneLocked = NO;
+        [page.blood post:Foreground bytes:said];
+        page.blood.away = YES;      // the view draws at once as it comes back from that
+        page.blood.away = NO;
+        [page.blood layoutIfNeeded];
+    }
+    // By now it is settled whether the vault is open, and drawn.
+    [self uncover];
     [page deliverSetup];
 }
 - (void)sceneWillEnterForeground:(UIScene *)scene {
@@ -421,10 +453,9 @@ static NSString *VBReadyFolder(NSString *home) {
     leftAt = 0;
     phoneLocked = NO;
     [view post:Foreground bytes:said];
+    // The frame with what there is now, the lock screen or the page: the cover stays over it until the app is active (`sceneDidBecomeActive`).
     view.away = NO;
     [view layoutIfNeeded];
-    _cover.hidden = YES;
-    _cover = nil;
 }
 @end
 
