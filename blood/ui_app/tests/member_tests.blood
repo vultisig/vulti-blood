@@ -273,6 +273,7 @@ fn hears_as(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: 
 }
 fn left(id: str) -> app.link.Out { let m = app.link.message("share_left"); m.text("member", id); m }
 
+@timeout(ms: 120000)
 test "a member that was away as it was removed is told when it comes: by whoever ended it, by who heard of it open or locked, and after a lock; and once it says that it is gone, no more" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let k = app.core_tests.soft_of(9)?
@@ -337,6 +338,7 @@ test "a member that was away as it was removed is told when it comes: by whoever
     } catch { e => why(e) } }
 }
 
+@timeout(ms: 120000)
 test "a member of before is told whatever is open here: the same words, until it says that it is gone" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let k = app.core_tests.soft_of(9)?
@@ -764,6 +766,7 @@ fn says_saves(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, save
     t.pass(6)
 }
 
+@timeout(ms: 120000)
 test "what waits for the owner goes to another device behind the login it is of, in one delta and in many: her own, and one of the owner's" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let k = app.core_tests.soft_of(9)?
@@ -823,6 +826,7 @@ fn part(record: [u8]) -> Vec<u8> { std.bytes.of_str("{\"records\":[\"${std.enc.h
 fn brings(mut o: app.setup_screens_tests.One, record: [u8]) -> bool needs { key_shares.Vc } { provide { app.device.Memory(o.f) } { try { app.auto.took_records(mut o.w.s, part(record))?; true } catch { app.call.Fault { .. } => false } } }
 fn lies_there(o: app.setup_screens_tests.One) -> bool { provide { app.device.Memory(o.f) } { app.device.Disk.read(app.beside.INBOX_LOG).is_some() } }
 
+@timeout(ms: 120000)
 test "a change that comes from another device before its login waits beside the vault, and then for the owner: in a session, over a link, and to a locked device that is opened" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.auto_tests.Three.new(2, false)?
@@ -952,6 +956,7 @@ test "more changes than are looked at at once wait for a login that comes later:
     } catch { e => why(e) } }
 }
 
+@timeout(ms: 120000)
 test "a member deletes a login that this device has not heard of, and an agent has a new password for one: each waits for the login, and then asks" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let k = app.core_tests.soft_of(9)?
@@ -992,6 +997,7 @@ test "a member deletes a login that this device has not heard of, and an agent h
     } catch { e => why(e) } }
 }
 
+@timeout(ms: 120000)
 test "a deletion or an agent's password that has nothing to change is over at once, also of a login that the owner made: it asks neither then nor later" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let k = app.core_tests.soft_of(9)?
@@ -1039,6 +1045,7 @@ fn after_each(o: app.setup_screens_tests.One, was: [u8], parts: [Vec<u8>], host:
     all
 }
 
+@timeout(ms: 120000)
 test "a locked device sends the smallest first as an open one does, and what may wait for the owner behind the login it is of" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         for waits in [false, true] {
@@ -1071,4 +1078,55 @@ test "a locked device sends the smallest first as an open one does, and what may
             t.end()
         }
     } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "what a locked device took of a login that was changed elsewhere goes on behind nothing that is retired for it: the login is never gone, and what waits for it waits" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        while t.a.now < T0 + 90 { t.pass(1) }
+        says_saves(mut t, mut e, seal(t.a, "new.example", "eve"))
+        says_saves(mut t, mut e, sealed_change(t.a, "new.example", T0 + 60))
+        t.meet("Phone B", "Mac A")
+        t.pass(8)
+        assert waits_for(t.b, "new.example") == 1
+        let (was, had) = held(t.b)
+        // Something that it knows itself goes first.
+        long(mut t.a, "pine.example", "ada", 0)
+        t.pass(5)
+        // A hears of it while it is locked.
+        app.adding_tests.lock(mut t.a, t.wire)
+        for x in t.b.w.s.open.contents.entries { if x.host == "new.example" { let y = x.clone(); y.password = "Test-3!by the owner"; t.b.w.s.change_one(y, .Nothing) } }
+        t.pass(3)
+        long(mut t.b, "long.example", "ada", 20000)
+        t.pass(4)
+        for p in try { app.parts_for(t.b.w.s.open.stored.log, had)? } catch { app.call.Fault { .. } => [] } { assert provide { app.device.Memory(t.a.f) } { app.beside.take_records(p) > 0 } }
+        let parts = locked_parts(t.a, had)
+        assert parts.len() > 1
+        let all = after_each(t.b, was, parts, "new.example")
+        for got in all { assert got == "Test-1, 1" || got == "Test-3, 1" }
+        assert all[all.len() - 1] == "Test-3, 1"
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "what waits for the owner has its tag however old it is, behind the newest, and once" {
+    let now: u64 = T0 + 90 * 86400
+    for n in [3u64, 600] {
+        let c = app.session.Contents {}
+        for i in 0..n { c.entries.push(vault.entry.Entry { id: "id$i", updated_at: now - i }) }
+        let (one, two) = (app.session.Pending { record: "r1", host: "", username: "", saved_at: 5 }, app.session.Pending { record: "r2", host: "", username: "", saved_at: now - 1 })
+        c.pending = [move one, move two]
+        let (tags, from) = app.beside.have(c, now)
+        assert tags[0] == app.beside.tag_of("id0", now) && tags[tags.len() - 1] == app.beside.tag_of_record("r1")
+        for r in ["r1", "r2"] { let k: u64 = 0; for x in tags { if x == app.beside.tag_of_record(r) { k += 1 } }; assert k == 1 }
+        // All that is newer than `from` is among the first 512.
+        let first = tags[0..std.num.min(tags.len(), 512)].to_vec()
+        for e in c.entries { if e.updated_at > from { assert first.contains(app.beside.tag_of(e.id, e.updated_at)) } }
+    }
 }
