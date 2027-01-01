@@ -29,6 +29,8 @@ MORE = {
     "textformat.size": "M9,5h12v3h-4.5v12h-3V8H9zM3,10h8v2.6H8.3V20H5.7v-7.4H3z",
     # The system asks for a password here as often as for a finger.
     "touchid": "M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12V5l-9,-4zM10,17l-4,-4 1.41,-1.41L10,14.17l6.59,-6.59L18,9l-8,8z",
+    # The kinds button. Without it the name takes the shape of Sort, which stands beside it.
+    "line.3.horizontal.decrease.circle": "M10,18h4v-2h-4v2zM3,6v2h18V6H3zM6,13h12v-2H6v2z",
     "1.circle": ring(12, 12, 10) + ring(12, 12, 8.2) + ONE, "2.circle": ring(12, 12, 10) + ring(12, 12, 8.2) + TWO,
 }
 
