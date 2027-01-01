@@ -67,7 +67,29 @@ fn rules() -> u8 {
     let .Some(no) = l.post_again(9, 10, 5002) else { return 8 }
     let _ = l.poll(5002)
     l.give(no, .Some([1u8; 11].to_vec()), 5002)
-    if l.is_over() { 0 } else { 9 }
+    if !l.is_over() { return 9 }
+    behind()
+}
+
+/// Somebody has nothing to say and asks whether the other is there, whose answer stands behind a long message.
+fn behind() -> u8 {
+    let id: [u8; 16] = [1; 16]
+    // It was told of our question, and the message comes: 3 s of it. Then nothing more comes, and it is late after all.
+    let l = ways.open(id, [5], ways.Rules { standing: false }, 1000)
+    if !l.join(1, .Relay, id, [5], 1000) { return 10 }
+    l.moved(1, 100, 1000)
+    let _ = l.poll(1000)
+    l.moved(1, 160, 1300)
+    for t in 1..30u64 { l.comes(1, t * 16_000, 1300 + t * 100); let _ = l.poll(1300 + t * 100); if l.is_late(1) { return 11 } }
+    let _ = l.poll(7000)
+    if !l.is_late(1) { return 12 }
+    // It comes as well, but nothing says that our question has arrived.
+    let m = ways.open(id, [5], ways.Rules { standing: false }, 1000)
+    if !m.join(1, .Relay, id, [5], 1000) { return 13 }
+    m.moved(1, 100, 1000)
+    let _ = m.poll(1001)
+    for t in 1..30u64 { m.comes(1, t * 16_000, 1300 + t * 100); let _ = m.poll(1300 + t * 100) }
+    if m.is_late(1) { 0 } else { 14 }
 }
 
 fn first(link: [u8; 16]) -> Vec<u8> { ways.write(ways.Head { word: .Message, link, no: 1, got: 0 }, [1, 2, 3]) }
