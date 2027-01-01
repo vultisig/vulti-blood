@@ -54,6 +54,8 @@ the new device is believed before all has gone~app/core/adding.blood~s/^    if a
 the vault goes before the last part~app/core/adding.blood~s/^    if a.part_at == a.parts.len() {$/    if a.part_at + 1 == a.parts.len() {/~a new device gets a long log in packed parts
 a saved login waits for the record of uses~app/flow.blood~s/^    if out.len() == 1 \&\& out\[0\].len() > SMALL .*$//~a login that is saved goes in a delta of its own
 one vault of a device sends a record fewer than its other~app/work.blood~/^fn App.uses_to_share(/a\    if s.open.stored.decoy { return [] }~a login that is added, changed, used and deleted
+what an answer hid is asked for after two seconds~app/flow.blood~s/(!through \&\& s.now </(s.now </~an answer that ends with another fingerprint
+it is asked again for every fingerprint~app/flow.blood~s/^        if std.mem.replace(mut s.flow.sketches.answers, false) { \(.*\) }$/        \1/~an answer that ends with another fingerprint
 what is retired goes before what takes its place~app/flow.blood~s/let last = i + 1 == all.len()/let last = i == 0/~a change of a few records goes
 an unlock ends a handshake~app/core/auto.blood~s/^        if goes_through(us, r) {.*$//~an unlock while two devices
 a device that the vault has no more goes through an unlock~app/core/auto.blood~s/ \&\& (r.peer == 0 || id_of(o, r.pin) == r.peer)$//; s/^    if r.open { if own(s) is .Some(now) .*$//~an unlock while two devices

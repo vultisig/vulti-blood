@@ -474,6 +474,44 @@ test "a login that is saved goes in a delta of its own, before what is long; and
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
+test "an answer that ends with another fingerprint is asked again at once, once for each pair; one that ends with the same is not, and a fingerprint by itself waits" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = two()?
+        t.add()
+        t.lock()
+        t.show()
+        scan(mut t.b, t.a.shown_code())
+        t.both(12)
+        in_step(mut t)?
+        for _ in hear(mut t) { }
+        let log = t.a.open.stored.log
+        let same = app.call.plain(32, |mut out| mac.log.vb_mac_vault_log_fingerprint(log, mut out))?
+        let other = Vec.filled<u8>(32, 7)
+        let third = Vec.filled<u8>(32, 9)
+        // No clock moves. Whether an answer goes before it, the fingerprint, and the sketches that A sends then.
+        for x in [(true, same.clone(), 0u64), (true, other.clone(), 1), (true, other.clone(), 0), (false, third.clone(), 0), (true, third.clone(), 1)] {
+            t.a.flow.sketches.moved = t.a.now
+            provide { app.link.Wire(t.wire, "Mac B") } {
+                if x.0 {
+                    let d = app.link.message("delta")
+                    d.log("delta", b"{\"records\":[],\"retired\":{}}")
+                    d.num("n", 0)
+                    t.b.flow.ch.send(move d)?
+                }
+                let m = app.link.message("fp")
+                m.bytes("fp", x.1)
+                t.b.flow.ch.send(move m)?
+            }
+            for _ in 0..3 { turn(mut t.a, t.da, t.ka, t.wire, "Mac A") }
+            let n: u64 = 0
+            for y in hear(mut t) { if y.0 == "sketch" { n += 1 } }
+            if n != x.2 { std.sys.Stdio.eprintln("answer ${x.0}, ${x.1[0]}: $n") }
+            assert n == x.2
+        }
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
 /// As every released version does since 26.6: a sketch in place of a summary, which would name every record and does not fit a frame in a vault of ten thousand logins.
 test "over the link of an unlock with a released device a sketch goes, and is answered, in place of a summary" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
