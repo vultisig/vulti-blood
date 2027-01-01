@@ -658,7 +658,7 @@
   "verification/cic/decoy_state/evidence/decoy_state_held.spec.lock": "d6e8c1c0e3b64ec0769d2144b12188468bc97207dec9149e9f9a814eb564e65d",
   "verification/cic/decoy_state/held.proof": "043ca126f554f7bf73e6b91344712e97b1bef06d686bf37afc6c585c3c82fef5",
   "verification/cic/decoy_state/run.sh": "274fe35d99e4576bfa807ba158962889869e6fccd7d0fc6118bed410bf3053a0",
-  "verification/cic/decoy_state/sources.sha256": "0c31ef319b6817bf1e49ee10c42a8e4223cc4f4979faab691e5ea1b7a4f10aab",
+  "verification/cic/decoy_state/sources.sha256": "5b50c02cb107aea09060054bc0b973a9f55a8ba35bedadaad0075a59d0528df4",
   "verification/cic/decoy_state/stage.py": "178d7c4928321149ba0be3b530db473baa56a2f3dcc336f5efa685c90d0e3266",
   "verification/cic/derp/stage.py": "d36ee006957f799f9a981732b4876c0c9edbbee50ca4acd32701f82f527d967d",
   "verification/cic/evidence/access.bproof": "4f097118b0f9db2cbfd4d08e26e12733fae2b6084fffa66e6a83b3ca00915bb3",
