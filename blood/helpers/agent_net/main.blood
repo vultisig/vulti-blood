@@ -117,7 +117,7 @@ fn open_road(dir: str, name: str) -> (road.Road, i32) needs { std.sys.Net, std.s
     let o = options(dir, name, rings)
     // The comparison with the original (told.blood), which has neither library there.
     let told = false
-    if std.sys.Env.var_non_empty("VB_AGENTNET_PEERS") is .Some(f) { told = true; o.kind = f; o.tailcat = false; o.iroh = false }
+    if trial(.Peers) is .Some(f) { told = true; o.kind = f; o.tailcat = false; o.iroh = false }
     let way = try {
         if told { provide { FromFile, road.Bell.Pipe, iroh_app.Iroh } { road.Road.open_ringing(move o)? } } else { provide { here.Here, road.Bell.Pipe, iroh_app.Iroh } { road.Road.open_ringing(move o)? } }
     } catch { _ => fail bad("no network") }

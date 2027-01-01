@@ -1,4 +1,4 @@
-// STAND-IN for the local network, for harness-agent-net alone, whose two programs are to find the same hosts: the file that VB_AGENTNET_PEERS names, a line each,
+// STAND-IN for the local network, for harness-agent-net alone, whose two programs are to find the same hosts: the file that `trial(.Peers)` names, a line each,
 // `<instance> <address> <port> <1|0>`, 1 for one of automatic sync. Without that variable it is never used.
 namespace agent_net
 

@@ -13,4 +13,6 @@ find "$to/blood/net" "$to/blood/xchacha" "$to/blood/mlkem" -name '*.blood' -exec
 git -C "$BLOOD_SRC" archive "$(sed -n 's/^BLOOD_UI=//p' "$top/release/pins" | head -1)" pkg/cbor | tar -xf - -C "$to"
 sed -i.was 's/name: "cbor", source: .Blood/name: "cbor"/' "$to/blood/net/tcaddr/package.blood"; rm -f "$to/blood/net/tcaddr/package.lock"
 find "$to/blood" -name '*.was' -exec rm {} +
+# The switches of a test build. Without the word the program knows none of them: build.sh and build-linux.sh look at that.
+[ "${VB_AGENT_TRIAL:-}" != 1 ] || cp "$top/harness-agent-net/trial.blood" "$to/blood/helpers/agent_net/trial.blood"
 echo 'Workspace { members: ["blood/xchacha", "blood/mlkem", "blood/net/*", "blood/net/iroh/*", "blood/helpers/agent", "blood/helpers/agent_net", "pkg/cbor"] }' > "$to/workspace.blood"

@@ -22,9 +22,11 @@ C
   sh "$here/harness-agent-net/stage.sh" "$1.ws"
   (cd "$1.ws" && blood build agent_net.main --release --emit staticlib -o "$1.a")
   cc -Wl,--gc-sections -o "$1" "$1.c" "$1.a" "$lib" -lpthread -ldl -lm -lgcc_s
+  [ "${VB_AGENT_TRIAL:-}" = 1 ] || ! grep -q VB_AGENTNET_ "$1" || { echo "$1 has the switches of a test build" >&2; exit 1; }
   exit
 fi
 sh "$here/harness-agent-net/stage.sh" "$1.ws"
 mkdir -p "$1.ws/blood/helpers/agent_net/native"
 cp "$lib" "$1.ws/blood/helpers/agent_net/native/libvb_agent_net.a"
 cd "$1.ws" && blood build blood/helpers/agent_net --release -o "$1"
+[ "${VB_AGENT_TRIAL:-}" = 1 ] || ! grep -q VB_AGENTNET_ "$1" || { echo "$1 has the switches of a test build" >&2; exit 1; }

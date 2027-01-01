@@ -33,15 +33,27 @@ fn core_error(o: Oops) -> bool {
 
 /// As the owner's device and the command line are told it (Engine.describe).
 fn Oops.told(o: Oops) -> str {
+    // Another program's own word may be in it, of a host that has proved nothing yet, and it goes to a terminal.
+    let b = std.bytes.Bytes.new()
+    // Control characters of one byte, and those of two that begin with 0xc2: blanks.
+    let w: [u8] = o.why
+    let k: u64 = 0
+    while k < w.len() {
+        if w[k] == 0xc2 && k + 1 < w.len() && w[k + 1] < 0xa0 { b.push_byte(' '); k += 2; continue }
+        b.push_byte(if w[k] < ' ' || w[k] == 0x7f { ' ' } else { w[k] })
+        k += 1
+    }
+    let clean = cut(std.text.from_utf8_lossy(b), WORD_MOST)
     match o.kind {
         "UnknownDevice" => "unknown device",
         "HandshakeFailed" => "handshake failed",
         "StaleShare" => "Keys out of step: a device missed the last key change. Unlock with your other devices.",
         "eof" => "connection closed",
-        "io" | "unreached" => "network: ${o.why}",
-        _ => o.why.clone(),
+        "io" | "unreached" => "network: $clean",
+        _ => clean,
     }
 }
+const WORD_MOST: u64 = 200
 
 /// Fields one after the other, each its length (u32, big-endian) and its bytes.
 pub fn put(mut out: std.bytes.Bytes, s: [u8]) {

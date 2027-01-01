@@ -63,9 +63,9 @@ fn options(dir: str, name: str, to: i32) -> road.Options needs { std.os.Libc, st
     road.Options {
         name: name.clone(), port: 0, identity: kept_key(dir, TAILCAT), iroh: true, iroh_key: kept_key(dir, IROH), bell: to, proxy, no_proxy,
         // For tests: a relay of one's own (checks/net/members).
-        area: if std.sys.Env.var_non_empty("VB_AGENTNET_AREA") is .Some(f) { if read_file(f) is .Some(b) { std.text.from_utf8_lossy(b) } else { "" } } else { "" },
-        roots: std.sys.Env.var_non_empty("VB_AGENTNET_ROOTS") ?? "",
-        kind: std.sys.Env.var_non_empty("VB_AGENTNET_KIND") ?? "_vulti._tcp",
+        area: if trial(.Area) is .Some(f) { if read_file(f) is .Some(b) { std.text.from_utf8_lossy(b) } else { "" } } else { "" },
+        roots: trial(.Roots) ?? "",
+        kind: trial(.Kind) ?? "_vulti._tcp",
     }
 }
 

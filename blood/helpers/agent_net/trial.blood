@@ -1,0 +1,6 @@
+// What a test may set from outside, by the environment: a relay of its own, the certificates that count for it, another service name, and a file in the place of the local
+// network. As a build that is given to somebody has it: nothing, and the names are not in the program. `stage.sh` with VB_AGENT_TRIAL=1 puts ../../../harness-agent-net/trial.blood here.
+namespace agent_net
+
+enum Trial { Area, Roots, Kind, Peers }
+fn trial(_what: Trial) -> Option<str> needs { std.sys.Env } { .None }
