@@ -201,5 +201,6 @@
     "other": "{0} contraseñas guardadas en este teléfono aún no se han sincronizado. Abre Vulti en tus otros dispositivos para sincronizarlas."
   },
   "{0}'s saves waiting for review ({1})": "Guardado por {0}, pendiente de revisión ({1})",
-  "{0}, in use": "{0}, en uso"
+  "{0}, in use": "{0}, en uso",
+  "On the watch, press Stop.": "En el reloj, pulsa «Dejar»."
 }

@@ -131,6 +131,7 @@ pub fn cosigner_rows(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     }
 }
 
+/// It opens nothing any more; its share stays on it until somebody stops it there, for nothing tells it (reports/production/after-testing.md).
 pub fn cosigner_question(s: app.App, id: u8) -> Option<app.AskBox> {
     let .Some(r) = cosigner(s, id) else { return .None }
     let one = s.open.stored.one_device()
@@ -138,5 +139,5 @@ pub fn cosigner_question(s: app.App, id: u8) -> Option<app.AskBox> {
         else if one { "Your code and spare key stop working too. You make new ones now." }
         else if s.open.stored.roster.len() == 2 { "Your emergency key stops working too. You make a new one now, with both devices." }
         else { "Your emergency key stops working too. You make a new one now, with all three devices." }
-    .Some(app.AskBox { title: s.words.with("Remove {0}?", [r.name.clone()]), text: s.t(why), go: "Remove", on: true, msg: .System { msg: .RemoveCosigner { id } } })
+    .Some(app.AskBox { title: s.words.with("Remove {0}?", [r.name.clone()]), text: "${s.t(why)} ${s.t("On the watch, press Stop.")}", go: "Remove", on: true, msg: .System { msg: .RemoveCosigner { id } } })
 }

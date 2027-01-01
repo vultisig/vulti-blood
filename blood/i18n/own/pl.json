@@ -204,5 +204,6 @@
     "many": "{0} haseł zapisanych na tym telefonie nie zostało jeszcze zsynchronizowanych. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować."
   },
   "{0}'s saves waiting for review ({1})": "Zapisane przez {0}, czeka na sprawdzenie ({1})",
-  "{0}, in use": "{0}, zajęty"
+  "{0}, in use": "{0}, zajęty",
+  "On the watch, press Stop.": "Na zegarku naciśnij „Przestań”."
 }

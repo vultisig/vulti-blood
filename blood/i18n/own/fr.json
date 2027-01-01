@@ -201,5 +201,6 @@
     "other": "{0} mots de passe enregistrés sur ce téléphone ne sont pas encore synchronisés. Ouvrez Vulti sur vos autres appareils pour les synchroniser."
   },
   "{0}'s saves waiting for review ({1})": "Enregistré par {0}, en attente de vérification ({1})",
-  "{0}, in use": "{0}, déjà utilisée"
+  "{0}, in use": "{0}, déjà utilisée",
+  "On the watch, press Stop.": "Sur la montre, touchez « Arrêter »."
 }

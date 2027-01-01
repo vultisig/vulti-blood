@@ -201,5 +201,6 @@
     "other": "{0} senhas salvas neste celular ainda não foram sincronizadas. Abra o Vulti nos seus outros dispositivos para sincronizar."
   },
   "{0}'s saves waiting for review ({1})": "Salvo por {0}, aguardando revisão ({1})",
-  "{0}, in use": "{0}, em uso"
+  "{0}, in use": "{0}, em uso",
+  "On the watch, press Stop.": "No relógio, toque em “Parar”."
 }
