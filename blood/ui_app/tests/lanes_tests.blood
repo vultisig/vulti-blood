@@ -71,7 +71,6 @@ test "the way in use is cut: what is changed then and after goes by the other, a
     } catch { e => why(e) } }
 }
 
-<<<<<<< HEAD
 test "what the first connection still brings from before both knew of ways comes before all that a quicker one brings; if it ends or stands still before that, the link begins anew" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = linked(true, true)?
@@ -133,7 +132,9 @@ test "said before both knew of ways, and slower than what the next connection br
         for _ in 0..30u64 { if !app.auto_tests.there(t.b, "fir.example") { tick(mut t, 1) } }
         assert app.auto_tests.there(t.b, "elm.example") && app.auto_tests.there(t.b, "fir.example") && lanes(t.b) == 2
         t.end()
-=======
+    } catch { e => why(e) } }
+}
+
 test "an ask that is acknowledged in the same second: the session is not doubted for it, and nobody is dialled while the other person thinks; one that is not acknowledged is" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         for locked in [true, false] { for hears in [true, false] {
@@ -154,7 +155,6 @@ test "an ask that is acknowledged in the same second: the session is not doubted
             if hears { assert dialled == 0 } else { assert dialled > 0 }
             t.end()
         } }
->>>>>>> ask-second
     } catch { e => why(e) } }
 }
 
