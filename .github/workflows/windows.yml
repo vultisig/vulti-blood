@@ -15,9 +15,17 @@ concurrency:
   cancel-in-progress: true
 jobs:
   probe:
-    runs-on: windows-2025
-    timeout-minutes: 4
+    strategy: { matrix: { os: [windows-2025, windows-11-arm] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
-      - run: powershell -NoProfile -ExecutionPolicy Bypass -File checks/windows/p/p.ps1
+      - shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File checks/windows/p/p.ps1
+          Copy-Item -Recurse checks/windows/p C:\p
+          $w = 'Vb1x' + (Get-Random) + 'y'; net user vulti-a $w /add | Out-Null
+          $c = New-Object Management.Automation.PSCredential('.\vulti-a', (ConvertTo-SecureString $w -AsPlainText -Force))
+          Start-Process powershell -Credential $c -WorkingDirectory C:\Users\Public -Wait -RedirectStandardOutput C:\p\said.txt -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File C:\p\p.ps1 plain'
+          Get-Content C:\p\said.txt
