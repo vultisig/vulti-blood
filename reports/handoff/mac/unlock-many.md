@@ -4,9 +4,6 @@
 
 ```
 built 334 functions, 14124420 bytes, sha256 a173723735820a7b
-/Users/dev/Dev/Vulti/test-now-mac/px177/target/unlock-phone/unlock: 1 file pushed, 0 skipped. 90.2 MB/s (7412904 bytes in 0.078s)
-/Users/dev/Dev/Vulti/test-now-mac/px177/target/unlock-phone/all.sh: 1 file pushed, 0 skipped. 15.5 MB/s (869 bytes in 0.000s)
-2 files pushed, 0 skipped. 38.1 MB/s (7413773 bytes in 0.186s)
 Pixel 10a, Android 17
 8 cores:  4 1950000 3 2600000 1 3105000 
  1 threads   1000 logins: all     377 ms = log    2 + key   3 + first reconcile     372 (of it the opening about 363); a reconcile again 8
