@@ -300,7 +300,7 @@ fn switch_face(mut v: ui.View<Msg>, on: bool, c: app.look.Ink, live: bool = true
 
 /// A switch, in a form: its row is pressed as a whole; 36 by 16 at the right, as the Mac's small one.
 fn toggle(s: App, mut v: ui.View<Msg>, key: str, label: str, on: bool, move msg: Msg, live: bool = true, fixed: bool = false, full: bool = false) {
-    let c = app.look.ink(s.dark)
+    let c = app.look.ink(s.dark, s.vaults.active)
     let wrap = s.words.os.phone() && !fixed
     let row = if wrap { ui.Box { min_h: SWITCH_ROW } } else { ui.Box { h: .Fixed { pt: SWITCH_ROW } } }
     v.stack(key, row) { mut v =>

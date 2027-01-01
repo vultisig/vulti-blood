@@ -14,7 +14,8 @@ for x in "$name" "$id" "$host"; do case $x in ''|*[\"\\\$\`]*) vb_die "'$x' cann
 if vb_reviewed; then about=$name; else about="$name: an experiment, for test vaults alone"; fi
 SOURCE_DATE_EPOCH=$(vb_epoch); export SOURCE_DATE_EPOCH TZ=UTC LC_ALL=C
 if [ -n "${STAGE:-}" ]; then mkdir -p "$STAGE"; [ -z "$(ls -A "$STAGE")" ] || vb_die "STAGE $STAGE is not empty"; w=$(cd "$STAGE" && pwd); else w=$(mktemp -d); trap 'rm -rf -- "$w"' EXIT; fi
-cp "$exe" "$w/vulti.exe"; python3 "$here/resources.py" "$w/vulti.exe" "$here/vulti.ico" "$name" "$v"; cp "$sym" "$w/symbols.otf"; cp "$here/vulti.ico" "$w/vulti.ico"; cp "${HELPERS:?the folder of windows/ui_shell/helpers.sh}"/vulti-{native-host,mcp}.exe "$w/"; cp "${LICENSE:?the text of the licence}" "$w/LICENSE.txt"
+ico=$(python3 "$vb_root/release/look.py" file windows/pkg/vulti.ico)
+cp "$exe" "$w/vulti.exe"; python3 "$here/resources.py" "$w/vulti.exe" "$ico" "$name" "$v"; cp "$sym" "$w/symbols.otf"; cp "$ico" "$w/vulti.ico"; cp "${HELPERS:?the folder of windows/ui_shell/helpers.sh}"/vulti-{native-host,mcp}.exe "$w/"; cp "${LICENSE:?the text of the licence}" "$w/LICENSE.txt"
 python3 -B "$here/../../linux/ui_shell/symbols.py" "$here/../../android/ui_shell/res/drawable" "$w/symbols.otf" --check windows
 # The extension that a test build carries has the experiment's key, name and host (mac/ui-shell/extension/own.py). A release build's comes from the
 # browsers' stores (release/extensions.py) and is not in the installer.

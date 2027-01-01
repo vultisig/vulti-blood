@@ -101,11 +101,11 @@ test "orbit store stages creation and cancellation, reopens each vault and pins 
                 let codes: Vec<u64> = []
                 for (n,name,host) in [("0","first orbit test","one.example"),("1","other orbit test","two.example")] {
                     if n == "1" {
-                        assert app.device.Disk.vaults(.Begin { colour: 1 }).is_none()
+                        assert app.device.Disk.vaults(.Begin { colour: app.places.FIRST }).is_none()
                         assert app.device.Disk.vaults(.Begin { colour: 2 }) == .Some(app.device.VaultInfo { active: 2, pending: true })
                         assert !app.stored.has_main()
                         assert app.device.Disk.vaults(.Switch).is_none() && app.device.Disk.vaults(.Finish).is_none()
-                        assert app.device.Disk.vaults(.Cancel) == .Some(app.device.VaultInfo { active: 1 })
+                        assert app.device.Disk.vaults(.Cancel) == .Some(app.device.VaultInfo { active: app.places.FIRST })
                         assert app.stored.has_main()
                         assert app.device.Disk.vaults(.Begin { colour: 4 }) == .Some(app.device.VaultInfo { active: 4, pending: true })
                         assert !app.stored.has_main()
@@ -130,7 +130,7 @@ test "orbit store stages creation and cancellation, reopens each vault and pins 
                 defer app.call.end(violet)
                 let panel = app.places.select_home("",group) ?? { assert false; return }
                 assert panel.suffix == "" && !there("$group/active-vault")
-                assert app.device.Disk.vaults(.Finish) == .Some(app.device.VaultInfo { active: 4, other: 1 })
+                assert app.device.Disk.vaults(.Finish) == .Some(app.device.VaultInfo { active: 4, other: app.places.FIRST })
                 assert app.device.Disk.vaults(.Begin { colour: 6 }).is_none()
                 for i in [1u64,0u64,1u64,0u64] {
                     let h = app.places.select_home(own,group) ?? { assert false; return }
@@ -179,7 +179,7 @@ test "orbit store pins checked slot operations across a native session change an
                 assert app.device.Disk.checked_read("main/active-vault").is_none()
                 assert app.device.Disk.checked_remove("second-vault/slots/one").is_none()
             }
-            assert next.route(.Cancel) == .Some(app.device.VaultInfo { active: 1 })
+            assert next.route(.Cancel) == .Some(app.device.VaultInfo { active: app.places.FIRST })
             assert next.active.suffix.is_empty() && !there("$group/active-vault")
             provide { app.places.Mounted(old) } {
                 assert app.device.Disk.checked_read("slots/one") == .Some(.Some([1u8]))

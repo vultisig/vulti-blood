@@ -107,7 +107,7 @@ pub fn draw_colour(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         app.look.guide(mut v, s.t("Pick a colour for this vault"), "", c)
         let across: u64 = if s.narrow() { 2 } else { 4 }
         v.col("colours", ui.Box { w: .Hug, gap: 14.0 }) { mut v => for r in 0..8 / across { v.row_ix(r, ui.Box { w: .Hug, gap: 14.0 }) { mut v => for i in 0..across {
-            let n = (r * across + i + 1).to_u8()
+            let n = app.sketch.vault_at(r * across + i)
             let name = s.t(app.sketch.vault_name(n))
             let taken = n == s.vaults.other
             v.stack("c$n", ui.Box.fixed(56.0, 68.0)) { mut v =>

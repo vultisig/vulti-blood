@@ -127,7 +127,10 @@ cat > "$app/Info.plist" <<P
 <key>UIWindowSceneSessionRoleApplication</key><array><dict><key>UISceneConfigurationName</key><string>one</string><key>UISceneDelegateClassName</key><string>Scene</string></dict></array></dict></dict>
 </dict></plist>
 P
-xcrun --sdk "$sdk" actool "$root/mac/ui-shell/AppIcon.icon" --compile "$app" --platform "$sdk" --minimum-deployment-target 17.4 --target-device iphone --app-icon AppIcon --output-partial-info-plist "$o/icons.plist"
+# Under the released name its own gold icon, a catalogue (release/look.py).
+picture=$root/mac/ui-shell/AppIcon.icon
+[ "$(python3 "$root/release/look.py" --say)" != gold ] || picture=$root/release/gold/ios/ui_shell/Assets.xcassets
+xcrun --sdk "$sdk" actool "$picture" --compile "$app" --platform "$sdk" --minimum-deployment-target 17.4 --target-device iphone --app-icon AppIcon --output-partial-info-plist "$o/icons.plist"
 [ -z "$looks" ] || python3 "$root/ios/lab/looks.py" "$app/Info.plist" "$id" || exit 1
 /usr/libexec/PlistBuddy -c "Merge '$o/icons.plist'" "$app/Info.plist"
 plutil -lint "$app/Info.plist" >/dev/null

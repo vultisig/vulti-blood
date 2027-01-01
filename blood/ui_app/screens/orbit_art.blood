@@ -5,7 +5,10 @@ pub fn vault_name(index: u8) -> str {
     match index-1 { 0 => "Red", 1 => "Teal", 2 => "Blue", 3 => "Violet", 4 => "Magenta", 5 => "Gold", 6 => "Green", _ => "Grey" }
 }
 
+/// The eight as they stand side by side: the released app's gold is first under its name (Homes.swift:164), and red has gold's place.
+pub fn vault_at(at: u64) -> u8 { let n = at.to_u8() + 1; if app.look.GOLD && n == 1 { 6 } else if app.look.GOLD && n == 6 { 1 } else { n } }
 pub fn vault_colour(index: u8, dark: bool) -> ui.Color {
+    if app.look.GOLD { return app.look.worn(dark, index).primary }
     let (light, night) = match index-1 {
         0 => (0xB3122Au32, 0xFF4A55u32)
         1 => (0x206967u32, 0x69D8D4u32)

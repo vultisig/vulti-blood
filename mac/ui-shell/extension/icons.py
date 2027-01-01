@@ -2,11 +2,11 @@
 """The browser extension's icons: the red Vulti Blood shield, drawn from the Mac app's icon (../AppIcon.icon: the shield's path, the red from top to bottom).
 
   icons.py make          writes blood/ext/browser/icons/icon-{16,32,48,128}.png
-  icons.py check FOLDER  fails unless each .png under FOLDER is red: the mean of its opaque points has r > 150, g < 110, b < 120. FOLDER: an extension, or a bundle with one
+  icons.py check FOLDER  fails unless each .png under FOLDER is red (gold in a build under the released name): the mean of its opaque points has r > 150, g < 110, b < 120. FOLDER: an extension, or a bundle with one
   icons.py same          fails unless the files are what `make` draws
 
 A shield by itself, its keyhole light, since a toolbar's icon is 16 points wide. Python alone: no picture library, and the same bytes everywhere."""
-import json, math, re, struct, sys, zlib
+import json, math, re, struct, subprocess, sys, zlib
 from pathlib import Path
 
 here = Path(__file__).resolve().parent; icon = here.parent / "AppIcon.icon"; to = here.parents[2] / "blood/ext/browser/icons"
@@ -91,12 +91,14 @@ def points(b):
     return (w, h), out
 
 def check(folder):
+    # Under the released name the icons are the released app's gold ones (release/look.py).
+    look = subprocess.run([sys.executable, "-B", str(here.parents[2] / "release/look.py"), "--say"], capture_output=True, text=True, check=True).stdout.strip()
     all, bad = sorted(Path(folder).rglob("*.png")), []
     for f in all:
         try: p = [x for x in points(f.read_bytes())[1] if x[3] > 250]
         except (ValueError, TypeError, zlib.error) as e: bad.append(f"{f.name}: {e}"); continue
         r, g, b = (sum(x[k] for x in p) / max(1, len(p)) for k in range(3))
-        if not (r > 150 and g < 110 and b < 120): bad.append(f"{f.name} is not red: its mean is {r:.0f} {g:.0f} {b:.0f}")
+        if not (r > 150 and g < 110 and b < 120 if look == "red" else r > 150 and 120 < g < r - 20 and b < g - 20): bad.append(f"{f.name} is not {look}: its mean is {r:.0f} {g:.0f} {b:.0f}")
     if len(all) < 4: bad.append(f"{len(all)} icons, and four are wanted")
     if bad: sys.exit("icons: " + "; ".join(bad))
 

@@ -132,7 +132,9 @@ test "both vaults as the disk has them: colours, marks, and which is in front; a
             std.sys.Fs.write("$group/homes/$n/vault.bin", std.bytes.of_str("vault $n"))?
         }
         let (a, b) = (app.auto.mark_of(b"vault 0"), app.auto.mark_of(b"vault 1"))
-        for (front, mine, theirs, one, two) in [("0", "", "", "red", "teal"), ("1", "", "", "teal", "red"), ("0", "gold", "blue", "gold", "blue"), ("1", "gold", "pink", "gold", "red"), ("0", "pink", "", "red", "teal")] {
+        // The first vault's colour while nobody chose one: red, and gold under the released name.
+        let red = if app.look.GOLD { "gold" } else { "red" }
+        for (front, mine, theirs, one, two) in [("0", "", "", red.clone(), "teal"), ("1", "", "", "teal", red.clone()), ("0", "gold", "blue", "gold", "blue"), ("1", "violet", "pink", "violet", red.clone()), ("0", "pink", "", red.clone(), "teal")] {
             std.sys.Fs.write("$group/front", std.bytes.of_str(front))?
             let other = if front == "0" { "1" } else { "0" }
             for (n, c) in [(front.clone(), mine.clone()), (other.clone(), theirs.clone())] {

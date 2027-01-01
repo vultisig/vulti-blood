@@ -84,6 +84,8 @@ cp "$exe" "$c/MacOS/$bin"; chmod 755 "$c/MacOS/$bin"
 python3 "$here/../../checks/notices/parts.py" put mac "$c/Resources/Notices"
 [ -z "$extension" ] || python3 "$here/extension/own.py" make "$extension" "$c/Resources/BrowserExtension"
 iconkey=
+# Under the released name the released app's gold one, which is a picture and no .icon (release/look.py).
+if [ "$screens" = 1 ] && [ -z "$icon" ] && [ "$(python3 "$here/../../release/look.py" --say)" = gold ]; then icon=$(python3 "$here/../../release/look.py" file mac/ui-shell/LabRed.icns); fi
 if [ "$screens" = 1 ] && [ -z "$icon" ] && [ -d "$here/AppIcon.icon" ] && [ "$(uname -s)" = Darwin ]; then
     xcrun actool "$here/AppIcon.icon" --compile "$c/Resources" --app-icon AppIcon --target-device mac --minimum-deployment-target 15.0 --platform macosx --output-partial-info-plist "$lists/icon.plist" --include-all-app-icons
     iconkey="<key>CFBundleIconFile</key><string>AppIcon</string><key>CFBundleIconName</key><string>AppIcon</string>"

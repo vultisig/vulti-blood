@@ -13,6 +13,8 @@ import base64, hashlib, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.dont_write_bytecode = True; sys.path.insert(0, str(ROOT / "release"))
+import look
 SOURCE = ROOT / "blood/ext/browser"
 # From the one place that knows them; a release build takes them from the environment, as the app beside it does (release/names.py).
 if os.environ.get("VB_KIND") == "release":
@@ -62,6 +64,7 @@ def make(src, to):
     # The add-on's id for Firefox is put in by the app when it installs the copy.
     (to / "manifest.json").write_text(json.dumps(m, indent=2, ensure_ascii=False) + "\n")
     (to / "background.js").write_text(js.replace(REAL_LINE, OUR_LINE))
+    look.extension(to)
 
 
 def said(folder, version=None):

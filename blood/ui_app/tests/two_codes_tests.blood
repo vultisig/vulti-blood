@@ -23,7 +23,7 @@ fn both_known(friend: [u8], strange: str) needs { std.tasks.Tasks, app.device.Di
         assert app.device.Disk.write(app.beside.ROSTER, m.whole())
         made.end()
     }
-    assert app.device.Disk.vaults(.Finish) is .Some(_) && app.device.Disk.vaults(.Status) == .Some(app.device.VaultInfo { active: 4, other: 1 })
+    assert app.device.Disk.vaults(.Finish) is .Some(_) && app.device.Disk.vaults(.Status) == .Some(app.device.VaultInfo { active: 4, other: app.places.FIRST })
 }
 
 test "a code of the vault that is not in front brings that one to the front and goes on there; the name says which, then the roster; none is brought for a stranger's" {
@@ -54,7 +54,7 @@ test "a code of the vault that is not in front brings that one to the front and 
                         let s = app.App.new(app.words.Words.english())
                         s.load()
                         for _ in 0..4 { app.work(mut s) }
-                        assert s.screen == .Locked && s.vaults == (app.device.VaultInfo { active: 4, other: 1 })
+                        assert s.screen == .Locked && s.vaults == (app.device.VaultInfo { active: 4, other: app.places.FIRST })
                         s.screen = .Scanning
                         s.answer_code(host.qr)?
                         assert (s.picker.request == .Switch) == at_once && (s.screen is .Working { .. }) != at_once
