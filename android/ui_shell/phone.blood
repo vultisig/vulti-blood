@@ -73,6 +73,7 @@ const PERMITS: i32 = 55
 const HOLD: i32 = 56
 const LOOKS: i32 = 57
 const GUARD: i32 = 62
+const INHERIT: i32 = 63
 
 /// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front; it is again.
 pub const RANG: i32 = 1
@@ -316,7 +317,11 @@ pub fn network() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service:
 
 /// Java's folder for the app's files (Place.java): `no_backup`, or in a build that takes the released app's place that app's `no_backup/vulti`, whose store is read
 /// by its own names. The vault in front is told once; only `Lent.vaults` changes it, when nothing of the one before runs.
-pub fn front(folder: str) -> app.released.Place needs { std.sys.Fs } { app.released.here(folder, folder.ends_with("/no_backup/vulti")) }
+pub fn front(folder: str) -> app.released.Place needs { std.sys.Fs, std.os.Libc, Java } {
+    let at = app.released.here(folder, folder.ends_with("/no_backup/vulti"))
+    if at.released && at.home.is_some() { if asked(INHERIT, [], []) is .Some(b) { app.inherit.take(at.root, parts(b), Java.boot()) } }
+    at
+}
 pub fn placed(at: std.sync.Shared<std.sync.Mutex<app.released.Place>>) -> app.released.Place { std.sync.Shared.with_mutex<app.released.Place, app.released.Place>(at, |mut p: app.released.Place| -> app.released.Place { p.clone() }) }
 fn turned(at: std.sync.Shared<std.sync.Mutex<app.released.Place>>, action: app.device.VaultAction) -> Option<app.device.VaultInfo> needs { std.sys.Fs, std.os.Libc } {
     std.sync.Shared.with_mutex<app.released.Place, Option<app.device.VaultInfo>>(at, |mut p: app.released.Place| -> Option<app.device.VaultInfo> { if p.released { p.turn(action) } else { .None } })
