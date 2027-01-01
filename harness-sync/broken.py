@@ -142,7 +142,7 @@ FAULTS = {
     'join-retired': ('reconcile.blood', ' && e.retired_at == 0 && !e.password.is_empty()\n', ' && !e.password.is_empty()\n', 'reconcile_and_resolve'),
     'join-empty-passwords': ('reconcile.blood', ' && e.retired_at == 0 && !e.password.is_empty()\n', ' && e.retired_at == 0\n', 'reconcile_and_resolve'),
     'index-not-made-anew': ('reconcile.blood', '    w.by_login = Places {}\n    for i in 0..w.live.len()', '    for i in 0..0u64', 'reconcile_and_resolve'),
-    'index-has-files-in-fold': ('reconcile.blood', '{ i => w.live[i].item.is_none() && w.live[i].file.is_none() }', '{ i => w.live[i].item.is_none() }', 'reconcile_and_resolve'),
+    # A file among the copies of a login, and a login retired twice, are no random log's: reconcile_tests.blood has a case for each, seen to fail on its fault.
     'ids-not-kept-for-saves': ('reconcile.blood', '    w.asked = !w.proposals.is_empty()\n', '', 'reconcile_and_resolve'),
     'join-deletes-by-newest': ('reconcile.blood', '        let at = later(0, e.updated_at)\n', '        let at = later(0, newest)\n', 'reconcile_and_resolve'),
     'join-not-filled-in': ('reconcile.blood', '    fill_in(mut one, logins)\n', '', 'reconcile_and_resolve'),

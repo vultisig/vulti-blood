@@ -166,6 +166,53 @@ test "one reading folds an early copy away and joins two logins of another site"
     }
 }
 
+test "a file with the site, the name and the password of a login is no copy of it" {
+    provide { Plain, Same(7) } {
+        // Beside an early copy, which would fold into it; and beside a login, which would join it.
+        for early in [true, false] {
+            let o = t_open()?
+            let t = t_new()
+            if early {
+                t_locked(o, mut t, t_login("x", "pw", 20))
+                let _ = t_read(mut o, mut t, 21)
+            } else {
+                t_save(o, mut t, t_login("login", "pw", 20))
+            }
+            let f = t_login("file", "pw", 10)
+            f.file = .Some(sync.vault.entry.FileRef { label: "", name: "a.txt", mime: "text/plain", size: 1, blob: "b1", key: "k", folder: "" })
+            t_save(o, mut t, f)
+            let got = t_read(mut o, mut t, 30)
+            o.release()
+            assert t.ok && got.entries.len() == 2 && got.deleted.is_empty() && got.pending.is_empty() && got.blobs == ["b1"]
+        }
+    }
+}
+
+test "a login that is retired already is not retired again" {
+    provide { Plain, Same(7) } {
+        let o = t_open()?
+        let t = t_new()
+        t_save(o, mut t, t_login("a", "pw", 10))
+        let r = t_login("x", "none", 20)
+        r.edit_of = .Some("al")
+        r.keeps_password = true
+        r.retired_at = 20
+        t_locked(o, mut t, r)
+        let held = t_read(mut o, mut t, 21)
+        t.must(held.pending.len() == 1 && held.pending[0].retire)
+        // Retired on another device meanwhile.
+        let e = t_login("a", "pw", 10)
+        e.updated_at = 22
+        e.retired_at = 22
+        t_save(o, mut t, e)
+        if t.ok { t.must(t_resolve(mut o, mut t, held.pending[0].record, .Update { entry_id: "a" }, 40).is_none()) }
+        let got = t_read(mut o, mut t, 50)
+        o.release()
+        assert t.ok && got.entries.len() == 1 && got.pending.is_empty()
+        assert got.entries[0].retired_at == 22 && got.entries[0].updated_at == 22
+    }
+}
+
 test "what a log no longer has is not remembered" {
     provide { Plain, Same(7) } {
         let o = t_open()?
