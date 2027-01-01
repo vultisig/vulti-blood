@@ -634,27 +634,24 @@ pub fn in_order(s: App, parts: [Vec<u8>]) -> Vec<Vec<u8>> fails { app.call.Fault
     let all = parts.to_vec()
     let few = all.len() == 1
     if all.is_empty() || few && all[0].len() <= SMALL { return all }
-    if !s.open.shows_all()? { return all }
-    if s.open.contents.pending.is_empty() { return if few { small_first(all[0]) } else { all } }
-    // The records themselves, as they stand in the parts: what one would be sent that has all but them.
-    let most = app.auto.ids_of(summary_of(s.open.stored.log)?)
-    let waits: Vec<str> = [x.record.clone() for x in s.open.contents.pending]
-    most.records.retain { x => !waits.contains(x) }
-    let those: std.Set<str> = std.Set.new()
-    for p in parts_for(s.open.stored.log, most.whole())? { for x in app.link.read(p)?.raws("records") { those.insert(x.clone()) } }
+    let read = s.open.shows_all()?
+    if read && s.open.contents.pending.is_empty() { return if few { small_first(all[0]) } else { all } }
+    if few && !read { return all }
     let last: Vec<str> = []
     for p in mut all {
-        let m = app.link.read(p)?
-        let (stay, go): (Vec<str>, Vec<str>) = ([], [])
-        for x in m.raws("records") { if those.contains(x) { go.push(x.clone()) } else { stay.push(x.clone()) } }
-        if go.is_empty() { continue }
+        let (rest, waits) = app.aside.parted(s.open.unlocked, p)?
+        if waits.is_empty() { continue }
         if few { return all }
-        m.set("records", std.bytes.of_str("[${std.text.join(stay, ",")}]"))
-        p = m.whole()
-        for x in go { last.push(x.clone()) }
+        p = rest
+        for b in waits { last.push(std.enc.hex_str(b)) }
     }
     if few { return small_first(all[0]) }
-    if !last.is_empty() { all.push(std.bytes.of_str("{\"records\":[${std.text.join(last, ",")}],\"retired\":{}}")) }
+    if !last.is_empty() {
+        let m = app.link.In {}
+        m.set("records", app.link.texts_json(last))
+        m.set("retired", std.bytes.of_str("{}"))
+        all.push(m.whole())
+    }
     all
 }
 
