@@ -99,6 +99,7 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         free_ground(s, mut v, "under")
         app.system.taken_line(s, mut v, c)
         if !s.notice.is_empty() { app.look.hint(mut v, "notice", s.notice, c) }
+        if s.unstored { app.look.hint(mut v, "unstored", s.t(UNSTORED), c) }
         // `ShareLines` has its place also with nothing in it.
         v.col("shares", ui.Box { align: .Center }) { mut v => app.system.share_lines(s, mut v, c) }
         v.col("foot", ui.Box { gap: 12.0, align: .Center }) { mut v =>

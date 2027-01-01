@@ -21,8 +21,6 @@ pub enum Job {
     Quick { work: app.quick.Work }
     /// The same files written again as they are, of the decoy.
     Again
-    /// The vault is closed, and the disk never took what Get reads: what is there goes.
-    Gone
     /// The times alone, after a round that was given up.
     Even
     /// A change of the open vault, which is lent (saves.blood). SECRET.
@@ -73,8 +71,8 @@ pub enum Answer {
     /// Its key and the name go back: a backup may bring the vault here (group C).
     NoVault { key: u64, name: str }
     Done
-    /// The disk did not take what Get reads.
-    Unmade
+    /// The disk did not take what Get reads. `told`: not even as it was.
+    Unmade { told: bool }
     /// `read`: `contents` and its `index` are what the vault holds now. SECRET.
     Saved { of: u64, read: bool, contents: app.session.Contents, frames: Frames, index: u64, kept: app.session.Kept, fault: Option<app.call.Fault>, then: Then }
     /// `lost`: that change was refused once more, and is gone with the vault.
@@ -127,7 +125,7 @@ pub service Worker {
 }
 
 /// The name `is_running` asks by.
-pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again | .Gone => "quick", .Even => "even", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } | .EnterOn { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
+pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again => "quick", .Even => "even", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } | .EnterOn { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
 
 /// The first half of a change that the person made: files are sealed before their entries are saved, imported codes placed, a backup's records merged.
 /// Every other job of the open vault reads, or writes what is made anew at the next unlock.
@@ -312,7 +310,7 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
         if !late { s.out -= 1 }
         if s.saving() && !answer.beside() { s.late.push((id, move answer)); continue }
         let (wanted, opening) = (false, false)
-        for r in s.running { if r.id == id { wanted = true; opening = r.what == "open"; if r.what == "quick" && answer is .Refused { .. } | .Done | .Unmade { s.quick_part = Turns {} }; if r.what == "quick" && answer is .Rebuilt { .. } | .Done { s.quick_unmade = 0 } } }
+        for r in s.running { if r.id == id { wanted = true; opening = r.what == "open"; if r.what == "quick" && answer is .Refused { .. } | .Done | .Unmade { .. } { s.quick_part = Turns {} }; if r.what == "quick" && answer is .Rebuilt { .. } | .Done { s.get_has_it() } } }
         s.running.retain { r => r.id != id }
         if wanted && s.left_note_picture(id, answer) { wanted = false; app.items.undo(answer) }
         else if s.dropped.contains(id) { s.dropped.retain { d => d != id }; app.items.undo(answer) }
@@ -321,6 +319,7 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
             if answer.kept() && !s.open.there() && s.screen == .Locked && !s.running.any({ r => r.span == .Run }) { app.device.Keys.let_go() }
             // A turn of Get's store that ended just before Lock, and no other comes.
             if answer is .QuickPart { .. } { let _ = s.start(.App, .Again) }
+            if answer is .Unmade { told } { if !s.open.there() { s.get_lacks_it(told) } }
             drop_answer(move answer)
             continue
         }
@@ -343,7 +342,7 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .Declined => { s.stop(); s.rest() }
         .NoVault { key, name } => { let picture = s.scanned.is_empty(); s.stop(); s.offer_restore(move name, key, picture) }
         .Done => (),
-        .Unmade => if s.open.there() { s.quick_unmade = s.now },
+        .Unmade { told } => s.get_lacks_it(told),
         .Closed { lost } => if lost { s.error = s.t(UNSAVED_LOCK) }
         .QuickPart { done, total } => s.quick_goes_on(done, total),
         .Rebuilt { list, of } => { s.quick_part = Turns {}; s.quick_had = of.clone(); app.system.keep_list(s, list); s.ask(.App, move list, .System { wanted: .Nothing }) }
@@ -367,7 +366,7 @@ fn drop_answer(move a: Answer) {
         .Entered { open, then, .. } | .Opening { open, then, .. } => { let o = move open; o.end(); then.end() }
         .NoVault { key, name } => { let n = move name; std.text.zeroize(mut n); app.call.end(key) }
         .Rebuilt { list, .. } => app.host.spent(move list),
-        .Done | .Unmade | .QuickPart { .. } | .Closed { .. } | .Declined | .Kept { .. } | .OwnKeys { .. } => (),
+        .Done | .Unmade { .. } | .QuickPart { .. } | .Closed { .. } | .Declined | .Kept { .. } | .OwnKeys { .. } => (),
         .Saved { contents, frames, index, .. } => { let (c, x) = (move contents, move frames); c.wipe(); x.wipe(); app.call.end(index) }
         .Got { found, .. } => if move found is .Some(all) { let x = move all; app.quick.wipe(mut x) }
         .Refused { .. } => (),
@@ -425,35 +424,32 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
             .Closed { lost }
         }
         // What `.Quick` does when nothing changed.
-        .Again => { app.stored.agent_again(); let good = app.stored.stores_again(); app.places.even(); if good { .Done } else { .Unmade } }
-        .Gone => { app.stored.stores_gone(); app.places.even(); .Done }
+        .Again => { app.stored.agent_again(); let good = app.stored.stores_again(); app.places.even(); if good { .Done } else { .Unmade { told: true } } }
         .Even => { app.places.even(); .Done }
         .Quick { work } => try {
             let w = move work
             defer w.wipe()
             w.agent = true
-            let had = w.had.clone()
-            let of = try { app.quick.rebuild(w)? } catch { e => {
+            let m = try { app.quick.rebuild(w)? } catch { e => {
                 // Not finished: its answers are in the memo, and nothing is written.
                 if e.tag == app.quick.PART && !app.quick.gone(w.unlocked) { let (done, total) = app.quick.known(w)?; return .QuickPart { done, total } }
                 // By a Lock or by a no: what the decoy's session does in its place, or the order in which the files were made tells the two apart.
-                app.stored.agent_again(); let _ = app.stored.stores_again(); app.places.even()
+                app.stored.agent_again(); let good = app.stored.stores_again(); app.places.even()
+                if !good && app.quick.gone(w.unlocked) { return .Unmade { told: true } }
                 fail e
             } }
             // All of `app.places.AFTER` once, as the decoy's session: also if Lock comes before the list has its own turn.
-            let good = if of == had { app.stored.stores_again() } else { app.stored.list_again(); !of.is_empty() }
             app.places.even()
-            if !good { return .Unmade }
+            if !m.whole || m.told { return .Unmade { told: m.told } }
             // And the system's list of passkeys and codes (UnlockedDevice.swift:793), for the window's thread to ask.
             let all: Vec<vault.entry.Entry> = []
             defer app.session.wipe_entries(mut all)
             let i = mac.wire.In.new(w.entries)
             for _ in 0..i.count(8) ?? 0 { all.push(i.entry() ?? { break }) }
-            .Rebuilt { list: app.fill.listing(all), of }
+            .Rebuilt { list: app.fill.listing(all), of: m.of.clone() }
         } catch { app.call.Fault { tag, why } =>
             // Android closes the device key as the phone locks: the next Unlock makes the store.
-            // Where the disk took it not, it is tried again (`App.quick_due`). Nothing is said of it in either session.
-            if why == "not written" { .Unmade } else if tag == 7 && app.this_os.OS == .Android { .Done } else { fail app.call.Fault { tag, why } }
+            if tag == 7 && app.this_os.OS == .Android { .Done } else { fail app.call.Fault { tag, why } }
         }
         .Seal { share, spare, passphrase, name, decoy } => {
             let p = move passphrase

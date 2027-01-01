@@ -434,6 +434,14 @@ pub struct App {
     quick_of: u64 = 0
     /// When the disk last did not take it; 0: it has it.
     quick_unmade: u64 = 0
+    /// How often it has not, one after another.
+    quick_tries: u64 = 0
+    /// The last time not even as it was: the locked home says so.
+    quick_told: bool = false
+    /// When the vault was closed; from when on the locked home has that line, 0: not at all; and whether it has it.
+    closed_at: u64 = 0
+    unstored_at: u64 = 0
+    unstored: bool = false
     /// What it was made of (`app.quick.made_of`).
     quick_had: Vec<u8> = []
     /// Since when it is being made.
@@ -722,7 +730,10 @@ pub fn App.close(mut s: App) {
     // Between two turns of Get's store: what the decoy's session has written by now. A turn that is out does it itself.
     if s.quick_part.total != 0 && !s.is_running("quick") { let _ = s.start(.App, .Again) }
     s.quick_part = Turns {}
-    if std.mem.replace(mut s.quick_unmade, 0) != 0 { let _ = s.start(.App, .Gone) }
+    s.closed_at = s.now
+    let told = s.quick_told
+    s.get_has_it()
+    if told { s.get_lacks_it(true) }
     s.quick_most = QUICK_FIRST
     s.own_uses = app.uses.Mine {}
     s.used_before = std.Map.new()

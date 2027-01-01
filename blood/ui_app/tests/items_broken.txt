@@ -50,11 +50,13 @@ codes: any login may be chosen~app/screens/import_codes.blood~/ids.contains(id) 
 codes: a login is shown that nobody chose~app/screens/import_codes.blood~s/let to = s.chosen(i) ?? ""$/let to = s.chosen(i) ?? (if ids.is_empty() { "" } else { ids[0].clone() })/~import codes: what stands under a code
 codes: one that another code goes to is offered~app/screens/import_codes.blood~s/if s.items.codes.plan\[n\] is .Attach { id: x } { if x == id { return false } }/let _ = n/~import codes: what stands under a code
 a refused save speaks the program's words~app/work.blood~/"not written" => return/d~a save that is refused says so in the form
-a store for Get that was not written is told~app/jobs.blood~s/if why == "not written" { .Unmade } else if/if/~a disk that takes nothing: opening
-what Get reads is not tried again~app/work.blood~s/ || (s.quick_unmade != 0 \&\& s.now >= s.quick_unmade + UNMADE_RESTS)//~what Get reads is tried again
-what Get reads is tried without a rest~app/work.blood~s/const UNMADE_RESTS: u64 = 5/const UNMADE_RESTS: u64 = 0/~what Get reads is tried again
-an old store for Get stays after Lock~app/state.blood~s/ { let _ = s.start(.App, .Gone) }$/ { }/~what the disk never took
-one session alone takes the stores away~app/jobs.blood~s/if good { .Done } else { .Unmade } }$/.Done }/~what the disk never took
+what Get reads is not tried again~app/work.blood~s/ || (s.quick_unmade != 0 \&\& s.now >= s.quick_unmade + unmade_rest(s.quick_tries))//~what Get reads is tried again
+what Get reads is tried without a rest~app/work.blood~s/if tries < 2 { 5 }/if tries < 2 { 0 }/~a disk that refuses what Get reads: the same files
+one session alone says that nothing was stored~app/jobs.blood~s/if good { .Done } else { .Unmade { told: true } } }$/.Done }/~a disk that refuses what Get reads: the same files
+Get's store: nothing is tried after a refusal~app/core/quick.blood~s/^    m.lay(MEMO, kept)$/    if m.whole { m.lay(MEMO, kept) }/~a disk that refuses what Get reads: the same files
+Get's store: a refused one is not written again as it was~app/core/quick.blood~s/^    if !app.stored.same_again(file) { m.told = true }$/    m.told = true/~a store for Get that has grown
+the line that nothing was stored comes at once~app/work.blood~s/const UNSTORED_AFTER: u64 = 2/const UNSTORED_AFTER: u64 = 0/~a disk that refuses what Get reads: the same files
+the line that nothing was stored stays after the next unlock~app/work.blood~s/^    if s.open.there() || !s.has_main { s.unstored_at = 0 }$//~a disk that refuses what Get reads: the same files
 codes: a late answer is taken~app/screens/import_codes.blood~s/if turn != s.items.codes.turn || /if /~import codes: Cancel and Lock
 codes: a refusal stays busy~app/screens/import_codes.blood~/^fn codes_read/,/^}/s/    s.items.codes.busy = false//~import codes: a file that is none
 codes: Cancel keeps the codes~app/groups/items.blood~s/    s.items.codes.wipe()$//~import codes: Cancel and Lock
