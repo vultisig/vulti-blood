@@ -129,4 +129,7 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
    - **`LinkedReceiver`:** exported behind a permission that only the system's parts hold, and doing nothing but starting the scan again: fine from here; the security session looks at it with the rest. It reads nothing from the intent, and a hundred calls in a row cost no more than one (a test). 12 stays true for the scan's own receiver.
    - **Still on the emulator:** the code ask through the notice on Android itself; the permission refused. And "TEST BUILD. Test vaults only." on the clock page and on "Be a co-signer", which the Wear session puts in.
 
+21. **Before you push `wear-wake`** (the security session: no reason against a public branch). Look through the patch, the commits' texts and any log or picture for Bluetooth addresses, serial numbers, the given names of a phone or a watch, pins, and anything about a vault; none of it goes up, and no sentence on how the released app behaves.
+   - **`LinkedReceiver`** is sound, if it: compares the action and takes no other; reads no extra and does not act on which device connected; starts the scan only while a share is held and does nothing else; has a pace (a headset that drops in and out must not start it each second); and stands alone with its permission, the scan's own receiver staying unexported.
+
 ## Done
