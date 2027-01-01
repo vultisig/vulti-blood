@@ -11,7 +11,7 @@ Its packages are built and walked, and **are handed out, all at once, when its s
 alarm: the test's script opened the released device at one unlucky moment each time.) **Take 4448 everywhere, the extension too**, and use devices of one build together. **The Mac and the iPhone alone are the exception**: their agents build and try the
 build that their queues name, the pair alike, with the extension that the Mac app lays in Downloads itself.
 
-**Mended in it, and in every build from 4456 or earlier to 4462:** an unlock with the other device that hung when a code was read from a picture as the Scan page opened by
+**Mended in it; builds up to 4462 have these two faults:** an unlock with the other device that hung when a code was read from a picture as the Scan page opened by
 itself (the web app, 5 of 78 runs at 4459; the installed Linux app never, 100 of 100); and on an iPhone, the app that used a whole processor core after the system had taken its
 network connections back. **Files of 4455, 4459, 4461 and 4462 that somebody has already: leave them uninstalled.** Somebody who has one installed stays on it until 4463 is there; never
 remove an app to go back: its vaults go with it.
@@ -21,8 +21,8 @@ Get, may ask nobody for its code: Back, Get again, pick. Android: a keyboard hid
 full-screen. And "Known faults and open points" below, where no build is named that mends them.
 
 To try with 4463, when it is handed out, the most wanted first, with test vaults: 1. Both phones: a large vault, a login saved and at once the home screen, twenty times; the same with the app
-swiped away right after Save; start again: every login is there. 2. In RELEASE builds: make a vault on two devices on different networks: some 5 s. **In TEST builds
-(Windows TEST, `mac.sh`, `iphone.sh`) that still takes minutes**, known, to be mended there in 4462: put both on one network for it. 3. Lock the laptop, wait a minute, ask for
+swiped away right after Save; start again: every login is there. 2. In RELEASE builds: make a vault on two devices on different networks: some 5 s, in TEST builds
+(Windows TEST, `mac.sh`, `iphone.sh`) too since 4462. 3. Lock the laptop, wait a minute, ask for
 a code with the phone open; then with both locked.
 
 4455 (a02a426e) was the candidate for an hour and is dropped: a vault on two networks took 142 s in it, against 4 s in 26.9. Rows that say 4455 have that fault.
