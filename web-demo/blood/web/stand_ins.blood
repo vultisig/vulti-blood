@@ -48,6 +48,9 @@ pub layer OneByOne(waiting: std.sync.Shared<std.sync.Mutex<Queue>>): app.Worker 
     }
 }
 
+/// What the app says its version is. build.sh writes that of release/version in its place.
+const VERSION: str = "wasm"
+
 /// The system: panels, settings, the Trash. What is saved the page hands to the visitor, and what is to be chosen the visitor chooses there.
 pub layer Desktop(table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, panel: std.sync.Shared<std.sync.Mutex<Panel>>, files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host.Host needs { page.Page } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
@@ -105,7 +108,7 @@ pub layer Desktop(table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, panel:
             .Time { at } => .Text { text: spoken(2, at, 0) }
             .Size { bytes } => .Text { text: spoken(4, bytes.to_i64(), 0) }
             .Number { n, .. } => .Text { text: spoken(5, n, 0) }
-            .Version => .Text { text: "wasm" }
+            .Version => .Text { text: VERSION }
             .Device => .Text { text: "This device" }
             .Person => .Text { text: "Demo" }
             .Flag { key } => if kept(files, "set/$key") == "1" { .Yes } else { .No }
@@ -233,7 +236,9 @@ fn answered(panel: std.sync.Shared<std.sync.Mutex<Panel>>, move job: ui_shell.jo
             let b = move bytes
             std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.hand(name, b, SAVED))
             b.zeroize()
-            .Saved { path: name.clone() }
+            // A browser says nothing of what becomes of a download, and nothing was read back: a key counts as saved as it does on Linux and Windows. After
+            // two copies the app has the person open one of them, and reads that.
+            if ui_shell.jobs.recovery_file(name) { .CheckedSave { path: name.clone(), picture: name == "Picture.png" } } else { .Saved { path: name.clone() } }
         }
         .ToPhotos { name: _, bytes } => { let b = move bytes; b.zeroize(); .Failed }
         // The folder of automatic backup is the page's shelf.
