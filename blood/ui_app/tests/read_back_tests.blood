@@ -36,5 +36,27 @@ test "what would not be read again is not written: no slot changes, the save is 
         w.s.end_app()
     }
 }
+test "a slot with a field that this app does not know, of another version: it opens, it is saved, and is there after" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100), app.Inline(b.waiting) } {
+        let (w, code) = app.saves_tests.vault()?
+        w.s.end_app()
+        let f = app.stored.find("blood test one")?
+        let at = app.stored.file_of(f.slot)?
+        let plain = app.stored.opened_of(f.slot, app.device.Disk.read(at) ?? [])?
+        let more = std.bytes.Bytes.new()
+        more.push_str("{\"of_a_later_one\":{\"a\":[1,\"b\"]},")
+        more.push_bytes(plain[1..])
+        let sealed = app.call.checked(more.len() + 8192, |mut out| mac.slots.vb_mac_vault_slot_seal(f.slot, more, mut out))?
+        assert app.device.Disk.write(at, app.stored.body(sealed))
+        if f.vault is .Some(v) { let x = v; x.end() }
+        let o = app.saves_tests.again("blood test one", code)?
+        assert o.contents.entries.len() == 2
+        o.save_all([app.core_tests.login("fir.example", "ada", "Test-1!fir", "", T0 + 600)?], T0 + 600)?
+        assert !refused(o.stored) && o.contents.entries.len() == 3
+        o.end()
+    }
+}
 fn refused(s: app.stored.Stored) -> bool needs { app.device.Disk, key_shares.Vc } { try { s.save()?; false } catch { _ => true } }
 fn slots() -> Vec<Vec<u8>> needs { app.device.Disk } { let out: Vec<Vec<u8>> = []; for f in app.device.Disk.names("slots") { out.push(app.device.Disk.read("slots/$f") ?? []) }; out }
