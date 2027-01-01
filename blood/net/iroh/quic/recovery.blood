@@ -259,6 +259,9 @@ priv fn learn_patience(mut r: Recovery, i: u64, now: std.time.Instant) {
 priv fn find_losses(mut r: Recovery, i: u64, now: std.time.Instant) -> bool {
     let found = detect_lost(mut r.spaces[i], r.patience.packets, loss_delay(r.rtt, r.patience.eighths), r.sampled_at, now, mut r.resend)
     let .Some(sent_at) = found.latest else { return false }
+    // VULTI, after RFC 9002 section 7.4: an Initial packet from before the first that was answered came while the peer wasn't there yet, as by a relay that it had
+    // yet to come back to. That says nothing of the room on the way, and would have the window grow by one packet each round trip from its first size on.
+    if i == 0 && r.spaces[0].first_acked is .Some(first) && found.top < first { return false }
     let before = r.window.clone()
     let shrunk = shrink_window(mut r.window, sent_at, now)
     if shrunk {
