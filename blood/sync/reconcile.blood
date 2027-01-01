@@ -133,6 +133,13 @@ fn Places.push(mut p: Places, move k: Login, i: u64) {
     p.lists.push([i])
 }
 
+/// The places of list `n` that `count`, in their order; none where there is but one in all.
+fn Places.several(p: Places, n: u64, count: |u64| -> bool) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if p.lists[n].len() > 1 { for i in p.lists[n] { if count(i) { out.push(i) } } }
+    out
+}
+
 /// The locked saves for one login.
 struct Group { key: Login, saves: Vec<Version> }
 
@@ -156,6 +163,8 @@ struct Work {
     /// The live entries, taken out of `winners`, and those saves became.
     live: Vec<sync.vault.entry.Entry> = [],
     by_login: Places = Places {},
+    /// Whether `by_id` is kept: only locked saves ask for it.
+    asked: bool = false,
     by_id: std.BTreeMap<str, u64> = std.BTreeMap.new(),
     groups: Vec<Group> = [],
     /// Labels to set: the entry and the label.
@@ -177,7 +186,8 @@ fn blank() -> Version { Version { record: "", entry: sync.vault.entry.Entry {} }
 /// Read every record: the winners, the proposals, what to retire, and each
 /// entry's losing versions.
 fn scan(mut u: sync.vault.UnlockedVault, log: VaultLog, mut w: Work) {
-    let live: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    // How many were opened: each is in the session's cache then, under a name of its own.
+    let opens: u64 = 0
     let at: std.BTreeMap<str, u64> = std.BTreeMap.new()
     // All at their size at once: an entry takes over a kilobyte before its texts, so of 10,000 a list that
     // grows takes twenty megabytes where eleven do, and leaves as many behind on its way.
@@ -187,11 +197,11 @@ fn scan(mut u: sync.vault.UnlockedVault, log: VaultLog, mut w: Work) {
     let proposals: Vec<Version> = []
     log.records.for_each { record, blob =>
         // Every name is the hash of what it names (`mend`).
-        live.insert(record.clone(), true)
         let sealed = blob.sealed() ?? []
         let opened = try u.open_record_cached(sealed)
         match move opened {
             .Ok(x) => {
+                opens = opens + 1
                 let (entry, authenticated) = move x
                 let v = Version { record: record.clone(), entry: move entry }
                 if !authenticated {
@@ -236,6 +246,10 @@ fn scan(mut u: sync.vault.UnlockedVault, log: VaultLog, mut w: Work) {
         w.winners.push(std.mem.replace(mut found[i], blank()))
         w.rivals.push(std.mem.replace(mut rivals[i], []))
     }
+    // As a rule the cache holds these and no others.
+    if opens == u.remembered() { return }
+    let live: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    log.records.for_each { record, _ => live.insert(record.clone(), true) }
     u.trim_opened(live)
 }
 
@@ -306,6 +320,7 @@ fn reconcile_with(mut u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic
     bare_markers(u, vault, mut log, mut w)?
     w.out.dropped = w.invalid
     w.live = Vec.with_capacity(w.winners.len() + w.proposals.len())
+    w.asked = !w.proposals.is_empty()
     for i in 0..w.winners.len() {
         if w.winners[i].entry.deleted {
             w.out.deleted.insert(w.winners[i].entry.id.clone(), w.winners[i].entry.updated_at)
@@ -331,9 +346,11 @@ fn reconcile_with(mut u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic
     fold_early_logins(u, vault, mut log, mut w)?
     join_same_logins(u, vault, mut log, mut w)?
     // A waiting save names only entries that are still there.
-    let there: std.BTreeSet<str> = std.BTreeSet.new()
-    for e in w.live { let _ = there.insert(e.id.clone()) }
-    for p in mut w.out.pending { p.matches.retain { id => there.contains(id) } }
+    if !w.out.pending.is_empty() {
+        let there: std.BTreeSet<str> = std.BTreeSet.new()
+        for e in w.live { let _ = there.insert(e.id.clone()) }
+        for p in mut w.out.pending { p.matches.retain { id => there.contains(id) } }
+    }
     log.retire_all(vault, u, w.drop)?
     finish(mut w)
     std.mem.replace(mut w.out, Reconciled {})
@@ -341,7 +358,7 @@ fn reconcile_with(mut u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic
 
 fn Work.put_live(mut w: Work, move e: sync.vault.entry.Entry) needs { sync.vault.sites.Psl } {
     if login_key(e) is .Some(k) { w.by_login.push(k, w.live.len()) }
-    w.by_id.insert(e.id.clone(), w.live.len())
+    if w.asked { w.by_id.insert(e.id.clone(), w.live.len()) }
     w.live.push(move e)
 }
 
@@ -715,17 +732,15 @@ fn hold(mut w: Work, matches: [u64], mut saves: Vec<Version>) {
 fn fold_early_logins(u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic, mut log: VaultLog, mut w: Work)
     needs { sync.vault.sites.Psl, sync.vault.shares.Vc } fails { Error }
 {
-    let by_key = Places {}
-    for i in 0..w.live.len() {
-        if w.live[i].item.is_some() || w.live[i].file.is_some() { continue }
-        if login_key(w.live[i]) is .Some(k) { by_key.push(k, i) }
+    // In the order of the logins. What has changed in `live` since it was put there, a label, is no part of its login.
+    let several: Vec<(str, Vec<u64>)> = []
+    w.by_login.at.for_each { k, n =>
+        let ids = w.by_login.several(n) { i => w.live[i].item.is_none() && w.live[i].file.is_none() }
+        if ids.len() > 1 { several.push((accepted_login_id(k), ids)) }
     }
-    // In the order of the logins.
-    let several: Vec<(str, u64)> = []
-    by_key.at.for_each { k, n => if by_key.lists[n].len() > 1 { several.push((accepted_login_id(k), n)) } }
     let stay: Vec<bool> = Vec.filled(w.live.len(), true)
     for s in several {
-        let ids = by_key.lists[s.1]
+        let ids = s.1
         // The copy a released version sees, if there is one; else this
         // version's own.
         let early: Option<u64> = .None
@@ -779,7 +794,10 @@ fn fold_early_logins(u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic,
         w.out.deleted.insert(tombstone.id, tombstone.updated_at)
         stay[c] = false
     }
-    if stay.contains(false) { w.keep_live { i => stay[i] } }
+    if !stay.contains(false) { return }
+    w.keep_live { i => stay[i] }
+    w.by_login = Places {}
+    for i in 0..w.live.len() { if login_key(w.live[i]) is .Some(k) { w.by_login.push(k, i) } }
 }
 
 /// What of `copy` its login `to` does not hold, by the names of the fields.
@@ -812,17 +830,14 @@ fn Work.keep_live(mut w: Work, stay: |u64| -> bool) {
 fn join_same_logins(u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic, mut log: VaultLog, mut w: Work)
     needs { sync.vault.sites.Psl, sync.vault.shares.Vc } fails { Error }
 {
-    let by_key = Places {}
-    for i in 0..w.live.len() {
-        let e = w.live[i]
-        if e.item.is_some() || e.file.is_some() || e.retired_at != 0 || e.password.is_empty() { continue }
-        if login_key(e) is .Some(k) { by_key.push(k, i) }
-    }
     // In the order of the logins, then of the passwords.
     let same: Vec<Vec<u64>> = []
-    by_key.at.for_each { _, n =>
-        if by_key.lists[n].len() > 1 {
-            let at = by_key.lists[n].clone()
+    w.by_login.at.for_each { _, n =>
+        let at = w.by_login.several(n) { i =>
+            let e = w.live[i]
+            e.item.is_none() && e.file.is_none() && e.retired_at == 0 && !e.password.is_empty()
+        }
+        if at.len() > 1 {
             at.sort_by { (a: u64, b: u64) -> std.Ordering =>
                 match std.text.cmp(w.live[a].password, w.live[b].password) { .Equal => a.cmp(b), o => o }
             }

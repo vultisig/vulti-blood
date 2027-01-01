@@ -145,6 +145,46 @@ test "an early copy folds into its login as a change that waits" {
     }
 }
 
+test "one reading folds an early copy away and joins two logins of another site" {
+    provide { Plain, Same(7) } {
+        let o = t_open()?
+        let t = t_new()
+        t_locked(o, mut t, t_login("x", "new", 20))
+        let _ = t_read(mut o, mut t, 21)
+        t_save(o, mut t, t_login("login", "old", 10))
+        // Behind the copy in the order of the ids: each has another place once that is gone.
+        for id in ["zz1", "zz2"] {
+            let e = t_login(id, "pw", 11)
+            e.host = "shop.com"
+            t_save(o, mut t, e)
+        }
+        let got = t_read(mut o, mut t, 30)
+        o.release()
+        assert t.ok && got.entries.len() == 2
+        assert got.entries[0].id == "login" && got.entries[0].password == "old" && got.entries[1].id == "zz1" && got.entries[1].password == "pw"
+        assert got.deleted.get_cloned("zz2") == Option.Some(12u64)
+    }
+}
+
+test "what a log no longer has is not remembered" {
+    provide { Plain, Same(7) } {
+        let o = t_open()?
+        let t = t_new()
+        t_save(o, mut t, t_login("a", "one", 10))
+        t_save(o, mut t, t_login("b", "pw", 11))
+        let _ = t_read(mut o, mut t, 20)
+        t_save(o, mut t, t_login("a", "two", 30))
+        let _ = t_read(mut o, mut t, 40)
+        let had = o.session.remembered()
+        // One that no session can open is in the log, and not remembered.
+        let _ = t.log.add("junk")
+        let got = t_read(mut o, mut t, 50)
+        let kept = o.session.remembered()
+        o.release()
+        assert t.ok && got.entries.len() == 2 && had == 3 && kept == 2
+    }
+}
+
 test "nothing is newer than the end of time" {
     provide { Plain, Same(7) } {
         let o = t_open()?

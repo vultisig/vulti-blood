@@ -264,17 +264,22 @@ fn open_some_(h: u64, log: u64, most: u64, mut out: [u8]) -> i32 needs { std.tas
 
 /// The most the answer of a reconcile of `log` takes. Opens what was not opened yet.
 fn room_for(mut u: vault.UnlockedVault, log: sync.VaultLog) -> u64 needs { std.tasks.Tasks } {
-    let _ = open_ahead(mut u, log, log.records.len())
     let c = Counted {}
-    log.records.for_each { id, blob =>
+    // As a rule all were opened but what has just come.
+    let shut: Vec<str> = []
+    log.records.for_each { id, _ => if u.known(id) is .Some(i) { c.add(u.known_entry(i), u.known_authenticated(i)) } else { shut.push(id.clone()) } }
+    if shut.len() > 1 { let _ = open_ahead(mut u, log, log.records.len()) }
+    for id in shut {
         if u.known(id) is .Some(i) {
             c.add(u.known_entry(i), u.known_authenticated(i))
-        } else if blob.sealed() is .Some(sealed) {
-            let opened = try u.open_record_cached(sealed)
-            if move opened is .Ok(x) {
-                let (entry, authenticated) = move x
-                c.add(entry, authenticated)
-                mac.wire.wipe(mut entry)
+        } else if log.records.get_view(id) is .Some(blob) {
+            if blob.sealed() is .Some(sealed) {
+                let opened = try u.open_record_cached(sealed)
+                if move opened is .Ok(x) {
+                    let (entry, authenticated) = move x
+                    c.add(entry, authenticated)
+                    mac.wire.wipe(mut entry)
+                }
             }
         }
     }
