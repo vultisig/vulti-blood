@@ -319,7 +319,7 @@ test "4 MB through a relay that keeps 32 packets: what is sent again is not what
         // Sent again beside what is new and all at once it was thrown away again, until a timeout: 2.8 to 12.5 s.
         for d in [20u64, 35, 50, 80, 100] {
             let (ms, lost) = by_relay(d, 1)?
-            assert lost > 0 && ms <= 1000 + 30 * d
+            assert (lost > 0 || d >= 80) && ms <= 600 + 20 * d
         }
     }
 }

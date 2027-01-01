@@ -250,6 +250,7 @@ priv fn progress(mut c: Conn, l: Limits, s: Segment, now: u64) {
             // may be: messages of a few kB would else hold the window for a longer one after them, which then takes a round trip more.
             let used = if c.cwnd < c.ssthresh { c.cwnd < FREE_WINDOW * c.mss || c.flown * 2 >= c.cwnd } else { c.flown + c.mss > c.wide }
             grow(mut c, n, most, used, now)
+            if relayed(c) { c.cwnd = std.num.min(c.cwnd, relay_widest(c)) }
         }
     }
     if c.nxt == c.una {
