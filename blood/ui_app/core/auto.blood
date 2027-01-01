@@ -104,8 +104,6 @@ pub struct Run {
     asks: Vec<app.relay.Ask> = []
     held_seq: u64 = 0
     took: u64 = 0
-    /// Something of it waits still, and is not taken: then it is not named as taken, so that the other side keeps it all.
-    unsettled: bool = false
     /// What the last answer held, and what went beside it.
     sent: Vec<u8> = []
     /// More than a package holds: none is tried again until it changes.
@@ -194,6 +192,8 @@ pub struct Auto {
     /// The records of a member's changes that wait here for the login they are of (`Taking.later`), and the vault's version they were last tried against.
     later: Vec<str> = []
     later_at: u64 = 0
+    /// The inbox is gone through in parts, and this is not its first: those found waiting in the parts before are passed over.
+    later_on: bool = false
     touched: u64 = 0
     shipped: bool = false
     /// `Ship.unplaced`, as it was when the owner's devices were last asked for it: once for each answer.
@@ -484,6 +484,7 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
         s.sharing.auto.held_open = now_open
         s.sharing.auto.opened_at = if now_open { s.now } else { 0 }
         s.sharing.auto.later = []
+        s.sharing.auto.later_on = false
         s.sharing.auto.held = .None
         s.sharing.auto.round += 1
         s.sharing.auto.listed_at = 0
@@ -493,8 +494,7 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     }
     if !paused && s.has_main && !s.sharing.auto.named { s.sharing.auto.named = true; app.relay.note_name(app.link.Link.name()) }
     if !paused && now_open { keep_lists(mut s); read_boxes(mut s) }
-    if !paused && now_open && !s.sharing.auto.later.is_empty() && s.sharing.auto.later_at != s.open.version && !s.saving() {
-        s.sharing.auto.later_at = s.open.version
+    if !paused && now_open && !s.sharing.auto.later.is_empty() && s.sharing.auto.later_at != s.open.version && !s.sharing.auto.later_on && !s.saving() {
         s.todo.push(.Sharing { work: .Take })
     }
     let theirs = s.sharing.ship.is_some()
@@ -1171,7 +1171,6 @@ fn keep_lists(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.Work
 fn take_saves(mut s: app.App, mut r: Run, m: app.link.In, then: After) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let mark = app.inbox.mark_of(app.stored.blob_of_vault(s.open.stored.vault)?)
     r.after = then
-    r.unsettled = false
     let theirs = app.share.Taking {}
     let own: Vec<app.shares.From> = []
     let n: u64 = 0
@@ -1180,6 +1179,7 @@ fn take_saves(mut s: app.App, mut r: Run, m: app.link.In, then: After) needs { a
         n += 1
         if c.member.is_empty() { app.session.add(s.open.stored.log, c.item[8..])?; own.push(app.shares.From { record: app.beside.record_id(c.item[8..]), member: app.shares.OWN.clone() }) } else { theirs.saves.push(c.item[8..].to_vec()); theirs.whose.push(c.member.clone()) }
     }
+    theirs.logged = !own.is_empty()
     app.shares.note_from(mut s.open, own)
     if n > 0 { r.taking = .Some(move theirs); s.synced_at = s.now }
 }
@@ -1201,8 +1201,10 @@ fn taken(mut s: app.App, mut r: Run) -> bool needs { std.tasks.Tasks, app.device
                 // First: if they can't be kept, nothing of it is taken.
                 let kept = try { x.keep_later(mut s, if x.member.is_empty() { r.name } else { x.name })? } catch { app.call.Fault { .. } => false }
                 if !kept { x.end(); fail app.stored.unwritten() }
-                r.unsettled = x.member.is_empty() && !x.later.is_empty()
+                // All of it waits: the vault is as it was, and is not written for it.
+                let nothing = x.nothing()
                 let record = x.finish(mut s)?
+                if nothing && record.is_none() { return taken(mut s, mut r)? }
                 s.sharing.auto.last_n += 1
                 r.wait = s.sharing.auto.last_n
                 app.share.keep(mut s, record, .Sharing { then: .Auto { n: r.wait } })
@@ -1219,8 +1221,6 @@ fn taken(mut s: app.App, mut r: Run) -> bool needs { std.tasks.Tasks, app.device
     }
     true
 }
-/// What this device kept is in the vault and on the disk. Where nothing waits any more, a locked device that brought some of it hears that now it was taken.
-pub fn settled(mut s: app.App) { if s.sharing.auto.later.is_empty() { for r in mut s.sharing.auto.runs { r.unsettled = false } } }
 /// They are on the disk, or not (`app.sharing.saved`).
 pub fn saved(mut s: app.App, n: u64, good: bool) { for r in mut s.sharing.auto.runs { if r.wait == n { r.wait = 0; r.refused = !good } } }
 
@@ -1475,7 +1475,7 @@ fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.devic
 
     let news: Option<(u64, Vec<app.inbox.Row>)> = if r.ask.seen > 0 { .Some(news_for(s.open.contents, r.ask)) } else { .None }
     r.kept_n = s.sharing.kept_n
-    let beside = "${r.took} ${r.unsettled} ${s.sharing.kept_members}${s.sharing.code_logins}"
+    let beside = "${r.took} ${s.sharing.kept_members}${s.sharing.code_logins}"
     let plans = app.relay.plans(s.open.contents, r.asks)
     if !plans.is_empty() { beside.push(app.relay.sum_of(plans)) }
     if news is .Some(n) { beside.push(" ${n.0}"); for x in n.1 { beside.push("\u{1}${x.kind}\u{0}${x.site ?? ""}\u{0}${x.username}\u{0}${x.at}\u{0}${x.by}") } }
@@ -1514,7 +1514,7 @@ fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.devic
     if same || sealed.is_some() { r.sent = h }
     let m = app.link.message("device_same")
     let head = m.b.len()
-    if r.took > 0 { m.num("took", if r.unsettled { r.took - 1 } else { r.took }) }
+    if r.took > 0 { m.num("took", r.took) }
     // The vault's members, so that it lets them in while it is locked; and the shared logins with a code.
     m.raw("members", std.bytes.of_str(s.sharing.kept_members))
     m.raw("codeLogins", std.bytes.of_str(s.sharing.code_logins))
@@ -1538,7 +1538,7 @@ fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.devic
         p.bytes("package", x)
         if r.ch.takes(p.b.len() + m.b.len()) { p.b.push_bytes(m.b.view_of()[head..]); m = p } else {
             // Together they are more than a frame, and a released device reads no pieces: the package goes first, by itself.
-            if r.took > 0 { p.num("took", if r.unsettled { r.took - 1 } else { r.took }) }
+            if r.took > 0 { p.num("took", r.took) }
             r.ch.send(move p)?
         }
     }

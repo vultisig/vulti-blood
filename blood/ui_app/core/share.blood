@@ -264,6 +264,8 @@ pub struct Taking {
     /// Changes of a login that this device has not heard of yet, by their places in `saves`: nobody could be asked about them here, and they would come in as new logins.
     /// They are not taken. Whoever took them in keeps them as carried (`keep_later`), till the login is here; then they ask as always.
     later: Vec<u64> = []
+    /// Saves of the vault's own devices came with them and are in the log already.
+    logged: bool = false
     /// So many of them were looked at, by a reading of so many records.
     looked: u64 = 0
     read_of: u64 = 0
@@ -405,25 +407,33 @@ pub fn Taking.finish(mut t: Taking, mut s: app.App) -> Option<vault.entry.Entry>
     if next == state { .None } else { .Some(app.shares.record(next, s.now)?) }
 }
 
-/// The changes that wait for their login, kept as a locked device keeps a member's save: on the disk, whose they are beside them, and passed on. False: one could not be
-/// written, and then nothing of all that came may be said to be taken. `from`: the device they came by.
+/// Whether the vault stays as it is, for all that was looked at.
+pub fn Taking.nothing(t: Taking) -> bool { t.good.is_empty() && t.held.is_empty() && t.maybe.is_empty() && t.key.is_none() && !t.logged }
+
+/// The changes that wait for their login, kept as a locked device keeps a member's save: on the disk, whose they are beside them, and passed on. False: one is not there
+/// then, and nothing of all that came may be said to be taken. `from`: the device they came by. Of one member's that come from itself no more wait than `HELD_MOST`.
 pub fn Taking.keep_later(t: Taking, mut s: app.App, from: str) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     if t.later.is_empty() { return true }
     let held: Vec<str> = []
-    for c in app.inbox.carried() { held.push(c.hash.clone()) }
+    let hers: u64 = 0
+    for c in app.inbox.carried() { held.push(c.hash.clone()); if c.member == t.member { hers += 1 } }
     let mark = app.inbox.mark_of(app.stored.blob_of_vault(s.open.stored.vault)?)
     for i in t.later {
         let item = mark.clone()
         for b in t.saves[i] { item.push(b) }
-        let c = app.inbox.Carried { name: "", hash: app.inbox.hash_of(item), item, member: if i < t.whose.len() { t.whose[i].clone() } else { t.member.clone() } }
-        if app.inbox.keep_copy(c, from, app.device.Keys.public(), held, s.now) == .Failed { return false }
+        let c = app.inbox.Carried { name: "", hash: app.inbox.hash_of(item), item, member: if i < t.whose.len() { t.whose[i].clone() } else { t.member.clone() }, waits: true }
+        if !held.contains(c.hash) {
+            if !t.member.is_empty() && hers >= HELD_MOST { return false }
+            hers += 1
+        }
+        if !app.inbox.keep_waiting(c, from, app.device.Keys.public(), held, s.now) { return false }
         t.wait(mut s, i)
     }
     s.todo.push(.Sharing { work: .Unsynced })
     true
 }
 /// It is known here for one that waits: tried again after the next change of the vault, and not before.
-pub fn Taking.wait(t: Taking, mut s: app.App, i: u64) { let r = app.beside.record_id(t.saves[i]); if !s.sharing.auto.later.contains(r) { s.sharing.auto.later.push(r) }; s.sharing.auto.later_at = s.open.version }
+pub fn Taking.wait(t: Taking, mut s: app.App, i: u64) { let r = app.beside.record_id(t.saves[i]); if s.sharing.auto.later.is_empty() { s.sharing.auto.later_at = s.open.version }; if !s.sharing.auto.later.contains(r) { s.sharing.auto.later.push(r) } }
 
 /// What is in the log goes to the disk, with that change if there is one.
 pub fn keep(mut s: app.App, record: Option<vault.entry.Entry>, move then: app.Then) { if record is .Some(e) { s.change_one(e.twin(), move then) } else { s.change([], move then) } }

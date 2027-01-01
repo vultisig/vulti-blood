@@ -183,7 +183,7 @@ owner: a lock does not end it~app/groups/sharing.blood~s/^    if s.sharing.share
 share: up to date with what it does not have~app/core/shares.blood~s/^        t.for_member(m.id)$//~a member: its line
 share: what was reckoned stays after a lock~app/groups/sharing.blood~s/auto: move auto, news: s.sharing.news }/auto: move auto, news: s.sharing.news, given: std.mem.replace(mut s.sharing.given, .None) }/~the switch on an entry
 share: nothing on the row~app/screens/list.blood~s/^    if s.is_shared(e.id) { said.push.*$//~the switch on an entry
-saves: what was taken goes before it is on the disk~app/groups/sharing.blood~s/^        .Taken { taken } => { if good { taken.gone(); app.auto.settled(mut s);/        .Taken { taken } => { taken.gone(); if good {/~a refused save at an unlock
+saves: what was taken goes before it is on the disk~app/groups/sharing.blood~s/^        .Taken { taken } => { if good { taken.gone();/        .Taken { taken } => { taken.gone(); if good {/~a refused save at an unlock
 saves: a refused import is done~app/groups/sharing.blood~s/^            if !good { return }$//~an import that the disk refuses
 member: the vault's own messages go to it~app/core/auto.blood~s/for r in mut s.sharing.auto.runs { if r.step == .Kept \&\& !elsewhere(r) { try/for r in mut s.sharing.auto.runs { if r.step == .Kept { try/~a member at an open device
 member: it is heard as a device of the vault~app/core/auto.blood~s/^    if r.role == .Member { member_says(mut s, mut r, m)?; return }$//~a member at an open device
@@ -196,8 +196,10 @@ member: a save is marked over what the owner said~app/mac/sharing.blood~s/.Some(
 member: its change of a login not here yet is a new login~app/core/share.blood~s/if says.edit \&\& !t.ids.any/if false \&\& !t.ids.any/~a member changes a login of its own that this device
 member: what waits for its login is not kept~app/core/auto.blood~s/let kept = try { x.keep_later(.*$/let kept = true/~a member changes a login of its own that this device
 member: it is not tried again when the login comes~app/core/auto.blood~s/^        s.todo.push(.Sharing { work: .Take })$//~a member changes a login of its own that this device
-member: a locked device is told that all of it was taken~app/core/auto.blood~s/r.unsettled = x.member.is_empty() \&\& !x.later.is_empty()/r.unsettled = false/~a member changes a login of its own that this device
-member: a locked device is not told once it is~app/core/auto.blood~s/for r in mut s.sharing.auto.runs { r.unsettled = false }//~a member changes a login of its own that this device
+member: what waits goes when others call it settled~app/core/inbox.blood~s/ \&\& !c.waits { gone.push/ { gone.push/~a member changes a login of its own that this device
+member: those that wait hold up what is behind them~app/core/inbox.blood~s/if !later.is_empty() \&\& later.contains(.*$//~changes that wait for their logins
+member: the vault is written though nothing was taken~app/core/auto.blood~s/^                if nothing \&\& record.is_none() .*$//~changes that wait for their logins
+member: any number may wait~app/core/share.blood~s/hers >= HELD_MOST/false/~changes that wait for their logins
 member: carried as the vault's own~app/core/auto.blood~s/, item, member: id.clone(), notes:/, item, notes:/~a member at a locked device
 member: any key, locked~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.id == id }/~a member at a locked device
 member: any key, open~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.id == id }/~a member with another key

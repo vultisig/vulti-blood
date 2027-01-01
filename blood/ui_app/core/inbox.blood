@@ -229,11 +229,12 @@ pub fn into_log(o: app.session.Open) -> Taken needs { app.device.Disk } fails { 
 
 /// The members' saves that wait here, without the vault's mark: into `saves`, and what they are called into `t`.
 const MEMBERS_AT_ONCE: u64 = 16
-pub fn of_members(o: app.session.Open, mut t: Taken, mut saves: Vec<Vec<u8>>, mut came: Vec<u64>) needs { app.device.Disk } fails { app.call.Fault } {
+pub fn of_members(o: app.session.Open, mut t: Taken, mut saves: Vec<Vec<u8>>, mut came: Vec<u64>, later: Vec<str>) needs { app.device.Disk } fails { app.call.Fault } {
     for n in items(app.stored.blob_of_vault(o.stored.vault)?) {
         if is_members(n) != .Some(true) { continue }
         if saves.len() == MEMBERS_AT_ONCE { t.more = true; return }
         let .Some(b) = app.device.Disk.read("$FOLDER/$n.bin") else { continue }
+        if !later.is_empty() && later.contains(app.beside.record_id(b[8..])) { continue }
         saves.push(b[8..].to_vec())
         let at = app.device.Disk.changed("$FOLDER/$n.bin")
         // Not known: no later than it can be.
@@ -490,7 +491,7 @@ const NOTE_MOST: u64 = 4096
 pub const ROOM: u64 = (1 << 20) / 3
 
 /// A save as it goes to another device: `item` as it is stored, and what lies beside it.
-pub struct Carried { name: str, hash: str, item: Vec<u8>, blob: str = "", member: str = "", id: str = "", notes: str = "{}" }
+pub struct Carried { name: str, hash: str, item: Vec<u8>, blob: str = "", member: str = "", id: str = "", notes: str = "{}", waits: bool = false }
 
 fn field_of(m: Option<app.link.In>, k: str) -> str { if m is .Some(x) { x.maybe(k) ?? "" } else { "" } }
 fn json_at(file: str) -> Option<app.link.In> needs { app.device.Disk } { json_of(app.device.Disk.read(file)?) }
@@ -515,7 +516,7 @@ pub fn carried() -> Vec<Carried> needs { app.device.Disk } {
         let m: Option<app.link.In> = if said is .Some(x) { json_of(x) } else { .None }
         let (blob, member, id) = (field_of(m, "blob"), field_of(m, "member"), field_of(m, "id"))
         let notes = if json_at("${i.at}.notes") is .Some(n) { notes_json(clean_notes(n)) } else { "{}" }
-        out.push(Carried { name: i.name(), hash: hash_of(b), item: b, blob: if app.blobs.is_id(blob) { blob } else { "" }, member: if is_member_id(member) { member } else { "" }, id: if is_hash(id) { id } else { "" }, notes })
+        out.push(Carried { name: i.name(), hash: hash_of(b), item: b, blob: if app.blobs.is_id(blob) { blob } else { "" }, member: if is_member_id(member) { member } else { "" }, id: if is_hash(id) { id } else { "" }, notes, waits: if m is .Some(x) { x.yes("waits") } else { false } })
     }
     out
 }
@@ -588,9 +589,23 @@ pub fn drop_done() -> u64 needs { app.device.Disk } {
     let known = done_list()
     if known.is_empty() { return 0 }
     let gone: Vec<str> = []
-    for c in carried() { if known.contains(c.hash) { gone.push(c.name.clone()) } }
+    for c in carried() { if known.contains(c.hash) && !c.waits { gone.push(c.name.clone()) } }
     drop(gone)
     gone.len()
+}
+
+/// A member's change that waits for its login (`app.share.Taking.later`): this device alone may have it from now on, since whoever brought it is told that it was taken. So what
+/// the others call settled does not end it. True: it is here, or it was settled before this.
+pub fn keep_waiting(c: Carried, from: str, own: [u8], held: Vec<str>, now: u64) -> bool needs { app.device.Disk, key_shares.Vc } {
+    for x in carried() {
+        if x.hash != c.hash { continue }
+        if x.waits { return true }
+        let .Some(b) = app.device.Disk.read("$FOLDER/${x.name}.meta") else { return false }
+        let t = std.text.from_utf8_slice(b) ?? ""
+        return t.starts_with("{") && app.device.Disk.write("$FOLDER/${x.name}.meta", std.bytes.of_str("{\"waits\":true,${t[1..]}"))
+    }
+    if app.device.Disk.checked_read(DONE).is_none() { return false }
+    done_list().contains(c.hash) || keep_copy(c, from, own, held, now) == .Kept
 }
 
 /// The quick keys of the vault's other devices, the newest last, eight at most (`rememberPeerKeys`).
@@ -630,6 +645,7 @@ pub fn keep_copy(c: Carried, from: str, own: [u8], held: Vec<str>, now: u64) -> 
     if member.is_empty() && app.blobs.is_id(c.blob) { meta.push(",\"blob\":\"${c.blob}\"") }
     if !member.is_empty() { meta.push(",\"member\":\"$member\"") }
     if !id.is_empty() { meta.push(",\"id\":\"$id\"") }
+    if c.waits { meta.push(",\"waits\":true") }
     // What is said of it first, whose it is above all, and the save only after that. If either is not written, both are taken back; the note stays as long as
     // the save may be there.
     if !app.device.Disk.write("$at.meta", std.bytes.of_str("{$meta}")) || !app.device.Disk.write("$at.bin", c.item) {
