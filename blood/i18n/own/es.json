@@ -21,6 +21,7 @@
   "Choose manifest.json in {0} in Downloads.": "Elige manifest.json en {0}, en Descargas.",
   "Choose manifest.json in {0}.": "Elige manifest.json en {0}.",
   "Choose one backup.": "Elige una copia de seguridad.",
+  "Another file is there already, and it was not replaced. Save this one under another name.": "Ya hay otro archivo ahí y no se ha reemplazado. Guarda este con otro nombre.",
   "Choose or drop one of the copies you saved": "Elige o suelta una de las copias que guardaste",
   "Choose the file": "Elegir el archivo",
   "Choose the file here, then delete it.": "Elige el archivo aquí y luego elimínalo.",

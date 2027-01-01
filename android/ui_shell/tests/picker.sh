@@ -80,11 +80,11 @@ class Phone {
     static int writes;
     static void write(Object u, byte[] b) { assert b[0] == 7; writes++; }
     // Whether a key's copy counts is key-copies.sh's.
-    static final String KEY_PICTURE = "Picture.png";
+    static boolean taken(Uri u, byte[] b) { return false; }
     static byte[] keyKept(Uri u, byte[] b) { return said(SAVED, "", new byte[0]); }
     static void tell(int code) {}
 JAVA
-sed -n '/^    static final byte NO =/p; /^    static final int RANG =/p; /^    private static final byte YES =/p; /^    static void end(Main /p; /^    private static void wipe(/p; /^    private static byte\[\] bytes(/p; /^    private static final HashMap<Long, byte\[\]> came/,/^    private interface Work /p; /^    private interface Then /,/^    private static void pick(long /{ /^    private static void pick(long /!p; }' "$src" >>Phone.java
+sed -n '/^    private static final java.util.regex.Pattern KEY =/p; /^    static final byte NO =/p; /^    static final int RANG =/p; /^    private static final byte YES =/p; /^    static void end(Main /p; /^    private static void wipe(/p; /^    private static byte\[\] bytes(/p; /^    private static final HashMap<Long, byte\[\]> came/,/^    private interface Work /p; /^    private interface Then /,/^    private static void pick(long /{ /^    private static void pick(long /!p; }' "$src" >>Phone.java
 sed -n '/^    private static Intent imageDocuments(/,/^    private static byte.* photoBatch(/{ /^    private static byte.* photoBatch(/!p; }' "$src" >> Phone.java
 echo '    static void save(long n, byte[] b) { byte[] a = {}; switch (SAVE) {' >>Phone.java
 sed -n '/^            case SAVE: {/,/^            }/p' "$src" >>Phone.java

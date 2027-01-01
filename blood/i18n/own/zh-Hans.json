@@ -21,6 +21,7 @@
   "Choose manifest.json in {0} in Downloads.": "选择“下载”中 {0} 里的 manifest.json。",
   "Choose manifest.json in {0}.": "选择 {0} 里的 manifest.json。",
   "Choose one backup.": "请选取一个备份。",
+  "Another file is there already, and it was not replaced. Save this one under another name.": "那里已有另一个文件，未被替换。请用其他名称保存。",
   "Choose or drop one of the copies you saved": "选取或拖入你存储的一份副本",
   "Choose the file": "选择文件",
   "Choose the file here, then delete it.": "在这里选择文件，然后将其删除。",

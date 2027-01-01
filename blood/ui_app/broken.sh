@@ -451,8 +451,13 @@ a new identity is made unasked~app/own_keys.blood~s/begin(!make \&\& app.device_
 a keychain that refuses the new key is not told~app/own_keys.blood~s/if make { s.own.trouble = KEY_UNWRITTEN.clone() }/if make { s.own.trouble = "" }/~a lost key is said
 a key the others do not know is not told~app/own_keys.blood~s/^    if pinned.is_empty() || std.bytes.eq(own, pinned) { .Same }/    if true { .Same }/~this device
 an image without a key is not said~app/images.blood~s/^const NO_KEY: str = .*/const NO_KEY: str = ""/~an image without a key
-a key's file that is not saved is not told~app/groups/sharing.blood~s/if a is .Failed { "Not saved" } else { "" }/""/~the key's file is made
-the key's file has a telling name~app/work.blood~s/name: "Picture.png"/name: "Emergency key.png"/~the key's file is made
+a key's file that is not saved is not told~app/groups/sharing.blood~s/if a is .Failed { "Not saved" } else if/if/~the key's file is made
+the key's file has a telling name~app/work.blood~s/"${s.key_name(true)?}.png"/"Emergency key.png"/~the key's file is made
+the key's name: one for every key~app/screens/key_pictures.blood~s/^        no = "${10000 + .*/        no = "0000"/~each key's files have a name
+the key's name: another for each copy~app/screens/key_pictures.blood~s/^    if no.is_empty() {$/    if true {/~each key's files have a name
+the key's name: the next key keeps it~app/state.blood~s/^    s.picture_no = ""$//~each key's files have a name
+the key's name: the code's stays after the page~app/state.blood~s/^    s.code_no = ""$//~each key's files have a name
+the key's name: another file there is not told~app/groups/sharing.blood~s/ else if a is .Taken { app.TAKEN }//~each key's files have a name
 what is no picture is not told~app/images.blood~s/s.picture_error = "That file isn't a picture"/s.picture_error = ""/~a picture of one
 the backup's page stays after a backup~app/state.blood~s/^    s.screen = if s.came_from == .New { .SecondDevice } else { .Unlocked }$//~an image without a key
 Lock does not end a rebuild~app/core/quick.blood~s/if gone(unlocked) {/if false {/~Lock ends a rebuild

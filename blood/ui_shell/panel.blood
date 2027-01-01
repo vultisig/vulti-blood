@@ -226,14 +226,15 @@ fn read(box: u64) needs { Kit, ui_shell.cf.Sys } {
 
 /// What became of a file to save.
 @derive(Copy, Eq, Show)
-pub enum Saved { Saved, Cancelled, Failed }
+pub enum Saved { Saved, Cancelled, Failed, Taken }
 
 /// `fileExporter`: asks where, and writes `bytes` there, whole or not at all. The path is given for what follows ("Backup
 /// saved as …", "Move CSV to Trash"). Nothing is written anywhere else.
-pub fn export(name: str, bytes: [u8]) -> (Saved, str) needs { Panels, std.os.Libc } {
+/// A key's file is never written over another file, though the person said "Replace" to the panel: that may be the last copy of a key.
+pub fn export(name: str, bytes: [u8]) -> (Saved, str) needs { Panels, std.sys.Fs, std.os.Libc } {
     let at = try { Panels.save(name, Ask {})? } catch { NoPanel { .. } => return (.Failed, "") }
     match at {
-        .Some(path) => if (try std.os.save_atomic(path, bytes)) is .Ok(_) { (.Saved, path.clone()) } else { (.Failed, path.clone()) }
+        .Some(path) => if ui_shell.jobs.recovery_file(name) && ui_shell.jobs.taken(path, bytes) { (.Taken, path.clone()) } else if (try std.os.save_atomic(path, bytes)) is .Ok(_) { (.Saved, path.clone()) } else { (.Failed, path.clone()) }
         .None => (.Cancelled, "")
     }
 }

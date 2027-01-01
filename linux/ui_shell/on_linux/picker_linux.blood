@@ -6,8 +6,9 @@ fn wanted(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) -> bool {
     desk.with_mutex({ mut d => !d.closing && !d.left.contains(n) })
 }
 
-fn save_chosen(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, path: str, bytes: [u8]) -> ui_shell.jobs.Answer needs { std.sys.Fs, std.os.Libc } {
+fn save_chosen(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, path: str, bytes: [u8], name: str = "") -> ui_shell.jobs.Answer needs { std.sys.Fs, std.os.Libc } {
     if !wanted(desk, n) { return .Cancelled }
+    if ui_shell.jobs.recovery_file(name) && ui_shell.jobs.taken(path, bytes) { return .Taken }
     if try { std.os.save_atomic(path, bytes)?; true } catch { _ => false } { .Saved { path: path.clone() } } else { .Failed }
 }
 

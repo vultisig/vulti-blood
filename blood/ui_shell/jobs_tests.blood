@@ -67,7 +67,7 @@ layer Rows.One(ok: bool): ui_shell.exchange.Rows { fn bought(token: [u8]) -> Opt
 
 fn word(a: Answer) -> str {
     match a {
-        .Yes => "yes", .No => "no", .Unknown => "unknown", .Cancelled => "cancelled", .Failed => "failed", .TooLarge { path } => "too large $path", .Saved { path } => "saved $path", .CheckedSave { .. } => "checked"
+        .Yes => "yes", .No => "no", .Unknown => "unknown", .Cancelled => "cancelled", .Failed => "failed", .Taken => "taken", .TooLarge { path } => "too large $path", .Saved { path } => "saved $path", .CheckedSave { .. } => "checked"
         .File { path, bytes } => "file $path ${bytes.len()}", .Folder { path, bookmark } => "folder $path ${bookmark.len()}", .Text { text } => "text $text", .Bytes { bytes } => "bytes ${bytes.len()}"
         .Pixels { pixels } => "pixels ${pixels.width}", .Read { read } => "read ${read.lines.len()}", .Photos { photos } => "photos ${photos.files.len()} ${photos.missed}", .Allowed { grant: _ } => "allowed", .Camera { camera: _ } => "camera"
     }
@@ -84,6 +84,18 @@ test "each job gives its own answer" {
         let at = "${dir.path()}/f"
         let log = std.hot.box_new<Vec<str>>([])
         assert said(at, true, log, .Save { name: "f", bytes: b"12345" }) == "saved $at"
+        // A key's file, which is read back, and is never written over another one; any other file is, for the person said so to the panel.
+        let key = "${dir.path()}/Picture 4821.png"
+        for (first, want) in [("", "checked"), ("key", "checked"), ("old", "taken"), ("a longer one", "taken")] {
+            std.sys.Fs.write(key, std.bytes.of_str(first))?
+            assert said(key, true, log, .Save { name: "Picture 4821.png", bytes: b"key" }) == want
+            assert std.sys.Fs.read_text(key)? == if want == "taken" { first } else { "key" }
+        }
+        std.sys.Fs.remove(key)?
+        assert said(key, true, log, .Save { name: "Picture 4821.png", bytes: b"key" }) == "checked"
+        // By what it is, whatever the person called it.
+        std.sys.Fs.write(key, b"old")?
+        assert said(key, true, log, .Save { name: "Emergency code 0001.png", bytes: b"key" }) == "taken" && said(key, true, log, .Save { name: "f", bytes: b"key" }) == "saved $key"
         assert said(at, true, log, .Open { ask: ui_shell.panel.Ask {}, most: 5 }) == "file $at 5"
         assert said(at, true, log, .Open { ask: ui_shell.panel.Ask {}, most: 4 }) == "too large $at"
         assert said("", true, log, .Open { ask: ui_shell.panel.Ask {}, most: 4 }) == "cancelled"

@@ -327,6 +327,7 @@ fn export_done(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.lin
     let stored = std.mem.replace(mut x.stored, app.stored.Stored.empty())
     if x.unlocked != 0 {
         s.code = code
+        s.code_no = ""
         s.screen = .Working { title: s.t("Unlocking") }
         s.keep_check()
         let _ = s.start(.Run, .Enter { stored: move stored, unlocked: std.mem.replace(mut x.unlocked, 0), now: s.now, then: .Shown })
@@ -334,6 +335,7 @@ fn export_done(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.lin
     }
     s.system.keys.locked = .Some(move stored)
     s.code = code
+    s.code_no = ""
     show_key(mut s)
 }
 /// The key's screens, over the open vault or, where that was left locked, by themselves.

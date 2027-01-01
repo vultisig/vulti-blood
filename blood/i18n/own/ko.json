@@ -21,6 +21,7 @@
   "Choose manifest.json in {0} in Downloads.": "다운로드의 {0}에서 manifest.json을 선택하세요.",
   "Choose manifest.json in {0}.": "{0}에서 manifest.json을 선택하세요.",
   "Choose one backup.": "백업을 하나 선택하세요.",
+  "Another file is there already, and it was not replaced. Save this one under another name.": "그곳에 이미 다른 파일이 있어 바꾸지 않았습니다. 이 파일을 다른 이름으로 저장하세요.",
   "Choose or drop one of the copies you saved": "저장한 사본 중 하나를 선택하거나 놓으세요",
   "Choose the file": "파일 선택",
   "Choose the file here, then delete it.": "여기에서 파일을 선택한 뒤 삭제하세요.",

@@ -295,7 +295,7 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
             let b = move bytes
             defer b.zeroize()
             match move linux_shell.portal.save(at, "", "Vulti", name, || -> bool { wanted(desk, n) }) {
-                .Paths { all } => save_chosen(desk, n, all[0], b)
+                .Paths { all } => save_chosen(desk, n, all[0], b, name)
                 .Cancelled => .Cancelled
                 .Nobody => .Failed
             }

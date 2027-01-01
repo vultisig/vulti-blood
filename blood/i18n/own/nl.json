@@ -21,6 +21,7 @@
   "Choose manifest.json in {0} in Downloads.": "Kies manifest.json in {0} in Downloads.",
   "Choose manifest.json in {0}.": "Kies manifest.json in {0}.",
   "Choose one backup.": "Kies één reservekopie.",
+  "Another file is there already, and it was not replaced. Save this one under another name.": "Daar staat al een ander bestand. Het is niet vervangen. Bewaar dit onder een andere naam.",
   "Choose or drop one of the copies you saved": "Kies een van de kopieën die je hebt bewaard, of zet die hier neer",
   "Choose the file": "Bestand kiezen",
   "Choose the file here, then delete it.": "Kies het bestand hier en verwijder het daarna.",
