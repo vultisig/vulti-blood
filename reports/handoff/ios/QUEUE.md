@@ -1185,3 +1185,30 @@ keychain, nothing made by hand.
 - The screen stood still for 2.75 s once, about 2 s after the first preview was closed. Not again in two more.
 
 **69 (2027-01-01).** `time-1.md`. Nothing takes as long as 0.4 s; the longest is reading the picture key.
+
+**83, the second mend (2027-01-01): good.** `vulti-wip/sheets-2`, unchanged, run at 0082f45f3 (only `check/sheets.sh` differs
+from a1917a22d). Simulator, iPhone Air, iOS 27.2, the phone's own folder, group and keychain; once each unless said. `sheets.sh`
+is for Linux and was left out; `shown.sh` 3, `photos.sh` 5 and 5, `documents.sh` 3 and 3, green.
+- Clean install, permissions page left at once, Save to Files as the first sheet: saved, the staged file gone after it. 1 of 1
+  (5 of 5 failed before). "Check your key" with the picture from Files: read. Opened with the key picture 9 of 9.
+- **(a)** Lock 0.5 s after the call, Photos as the first sheet, no parent yet: it never came in the 8 s after, a film at 5 pictures
+  a second shows the locked page alone, and the next Files window came up. With a log-only probe in the build. A first Files
+  window in that state I did not reach.
+- **(b)** The app shares text alone, never a file, so Mail and Messages can't be tried with one. By the share button inside the
+  preview, to Files: a PDF, the same bytes. A share code to Files: whole.
+- **(c)** One file is 16 MB at most, so the 50 MB were a backup: 56,105,504 bytes, same SHA-256 as the staged one, which went after.
+- **(d)** Keep Both: "That copy could not be checked. Save it again in another place.", Next off. A second folder: Next on, the
+  two files the same.
+- **(e)** Preview closed: its copy gone about half a second after the tap, 2 of 2, nobody touching the screen.
+- Also: pressed twice, one window; cancelled, nothing said; a photo picked and kept; a 14 MB file exported, same bytes.
+- Not tried: a save while another sheet of UIKit's is up (on this build), the camera, a real phone.
+
+**84 (2027-01-01): good, but for iCloud Drive.** Same build. The shared file and the large save: 83 (b) and (c). The device's Lock
+right after Open on a preview: nothing over the locked page, its copy gone 1.4 s after it was written. iCloud Drive: the simulator
+has no account, not tried.
+
+**New: no keyboard for some fields on the iPhone (2027-01-01).** The field takes the caret, no keyboard comes, nothing can be typed.
+Seen with real taps: a login's Notes on 4463, sheets-2 and away-104; an ID's Kind and Name on sheets-2. A login's Username and the
+secure note page do get it. By the code: `typed_field` (`blood/ui_app/screens/fields.blood`) makes an editor only when `secure`
+is true, else it draws a row with a painted caret; iOS raises the keyboard only for an active editor (`Surface.typing`). The line
+is of 26 December (49025237f), so 4462 should have it; not run. No mend made.
