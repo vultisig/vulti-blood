@@ -6,7 +6,7 @@ stands between them and the relay and makes it so (PEER: checks/net/tailcat-peer
   hole    once, in the middle of the unlock, all connections go silent for good; new ones work
   away    the relay is away while both try to unlock: neither opens, and both are as they were
 Two only when they are named, the direct way open, by tailcat alone and then beside iroh:
-  shut    while both are open every UDP socket of both is shut from here, as a system does that takes them back: neither works on and on for it, each has new ones, and what is saved after it arrives
+  shut    while both are open every UDP socket of both is shut from here, as a system does that takes them back: neither works on and on for it, each has new ones (but on a real Windows: see gone()), and what is saved after it arrives
   card    while both are open the network card is turned off and on. Windows alone, and as an administrator
 On each: one shows a code, the other scans it, both open, each saves a login and each has to get the other's, and its changed password. In the end both hold every login with what was last saved.
 Before that a vault is made on two new devices, twice, the relay at 64 kbit/s: by the relay alone, whose time is told, and with the direct way open, which has to take no more than MADE (20) s:
@@ -206,7 +206,10 @@ def gone(what, ways, k):
     (x / f"{go}2").write_text(""); at_once = share(both, 2); after = share(both, 6); there = [names(r) for r in both]; now = [len(ours(x)) for x in there]; told = lambda x: "/".join(f"{100 * y:.1f}" for y in x)
     print(f"      {name}: of a processor, in %: before {told(before)}, the first 2 s {told(at_once)}, then {told(after)}; sockets {had} before, {now} after: {there}", flush=True)
     check(max(after) < 0.1, f"{name}: neither works on and on for it"); check(now == had, f"{name}: each has as many sockets for the network as before")
-    if what == "shut": check(not any(set(ours(a)) & set(ours(b)) for a, b in zip(was, there)), f"{name}: and they are new ones")
+    new = [not set(ours(a)) & set(ours(b)) for a, b in zip(was, there)]
+    # Real Windows wakes nobody for a socket that was shut, so an app learns of it only when it sends there; nothing on Windows does that to an app by itself. Linux, and so Wine, calls it ready for ever.
+    if what == "shut" and os.name == "nt": print(f"      {name}: new ones: {new}", flush=True)
+    elif what == "shut": check(all(new), f"{name}: and they are new ones")
     (x / f"{go}3").write_text(""); t = time.time()
     while time.time() - t < 120 and not all(has(r, "y") for r in both) and all(r.poll() is None for r in both): time.sleep(0.05)
     t = time.time() - t; ok = end(f"{name}: what each saves after it the other gets, in {t:.1f} s", p, q, most=150)
