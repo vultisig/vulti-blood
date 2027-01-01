@@ -850,6 +850,42 @@ test "another has just come to the relay: one that answers is kept, one that doe
     }
 }
 
+test "much was said before the relay is asked, over a narrow line: its answer may take as long as that, if it is heard meanwhile; if it is not, no longer than ever" {
+    provide { std.sys.Random.Live } {
+        for (said, hears, stays) in [(40_000u64, true, true), (40_000, false, false), (0, true, false)] {
+            let h = hub(0)
+            let (s, c) = two(mut h, PSK)?
+            defer s.close()
+            defer c.close()
+            let echo: Vec<tcp6.Id> = []
+            run(mut h, mut s, mut c, 6_000, mut echo)?
+            h.now += 30_000
+            s.poll(h.now, wall(h.now), mut h.wires[0].up)
+            let went: u64 = 0
+            while went < said { tailcat.put(mut s, c.public_key(), [0u8; 1000], mut h.wires[0].up); went += 1000 }
+            s.doubt(h.now, mut h.wires[0].up)
+            h.wires[0].up.clear()
+            h.now += 1_000
+            if hears {
+                deliver(mut h, c.public_key(), s.public_key(), [0])
+                let d = std.mem.replace(mut h.wires[0].down, std.bytes.Bytes.new())
+                s.receive(d, h.now, wall(h.now), mut h.wires[0].up)
+            }
+            h.now += 500
+            s.poll(h.now, wall(h.now), mut h.wires[0].up)
+            assert (s.state() is .Up) == stays
+            if !stays { continue }
+            // 5 s for the 40 KB, and its 1.5.
+            h.now += 4_900
+            s.poll(h.now, wall(h.now), mut h.wires[0].up)
+            assert s.state() is .Up
+            h.now += 200
+            s.poll(h.now, wall(h.now), mut h.wires[0].up)
+            assert s.state() is .RelaySilent
+        }
+    }
+}
+
 /// The server hears this one's first word, and what it says to it goes nowhere.
 fn knock(mut h: Hub, mut s: tailcat.Node, who: [u8; 32]) needs { std.sys.Random } {
     deliver(mut h, who, s.public_key(), hello(who))
