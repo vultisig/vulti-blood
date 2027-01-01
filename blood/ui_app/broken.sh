@@ -258,6 +258,7 @@ keyboard: a phone's plain fields take their keys themselves~app/state.blood~s/^ 
 partial: the right key on a vault without its slots is told to open the matching vault~app/screens/restore.blood~s/^        if s.partial \&\& !s.open.there() .*//~a vault whose file is here and
 partial: its own backup is taken for an update of it~app/screens/restore.blood~s/^    let same = !s.partial \&\& /    let same = /~a vault whose file is here and
 partial: a vault that is whole is told from one without slots by nothing~app/core/stored.blood~s/{ all.is_empty() } else { false }) }$/{ true } else { false }) }/~a vault whose file is here and
+left: a page loses the room of its picture, and its place~app/screens/pictures.blood~s/^    s.items.pictures.rooms = rooms$//~pictures: a phone's file page that is left
 first start: the system's folder is made over a vault whose folder went~app/core/places.blood~s/^    if !group.is_empty() { for all in .*//~an iPhone whose own folder has gone
 first start: a new phone is left without the system's folder~app/core/places.blood~s/^    let _ = try std.sys.Fs.make_dir_all(over)$//~an iPhone that never had it
 first start: the system's folder is made though its Library has gone~app/core/places.blood~s/ || !app.device.is_folder(own\[.*\]) { return }/ { return }/~an iPhone whose own folder has gone

@@ -50,25 +50,26 @@ fn typed_heard(at: u64, secure: bool, move e: ui.InputEvent) -> ui.Reply<Msg> {
     }
 }
 
-/// On a phone a field that shows what is in it is the secure editor too (`App.secure_now`), which tells a screen reader its name alone. So what is in it is said beside it, as
-/// a text of its own, before the field. Never of one that hides what is in it. Without room: where the field has no name over it or beside it that could say it.
-fn told_to_readers(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hidden: bool) {
+/// On a phone a field that shows what is in it is the secure editor too (`App.secure_now`), which tells a screen reader its name alone. So what is in it is said right after it,
+/// as a text of its own. Never of one that hides what is in it.
+fn told_to_readers(s: App, mut v: ui.View<Msg>, at: u64, hidden: bool) {
     if hidden || s.typed[at].is_empty() || !s.words.os.phone() || !s.secure_now(at) { return }
     v.stack("told$at", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 } }) { mut v =>
         v.describe_role(.Label)
         let x = s.typed[at].text()
-        let said = "$prompt, $x"
-        v.describe_name(said)
+        v.describe_name(x)
         std.text.zeroize(mut x)
-        std.text.zeroize(mut said)
     }
 }
 
 /// `hint`: what stands in a form's field while it is empty (`prompt:`); `wand`: Generate password after the eye.
 fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sign: str, h: f32, lines: bool, hidden: bool, wand: bool, c: app.look.Ink) {
+    field_itself(s, mut v, at, prompt, hint, sign, h, lines, hidden, wand, c)
+    told_to_readers(s, mut v, at, hidden)
+}
+fn field_itself(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sign: str, h: f32, lines: bool, hidden: bool, wand: bool, c: app.look.Ink) {
     let t = s.typed[at]
     let masks = hidden || s.visible_item_input(at) || s.words.os.phone() && s.secure_now(at)
-    told_to_readers(s, mut v, at, prompt, hidden)
     if lines && masks && !t.is_held() { if t.cell is .Some(cell) { key_lines(s, mut v, at, prompt, hint, cell, hidden, s.phone_form() && at == NOTES, h, c); return } }
     let page = h > 50.0 && h != LINE && !lines
     let focus = at == PASSWORD && masks && t.shown && !t.is_empty() && !t.is_held()
