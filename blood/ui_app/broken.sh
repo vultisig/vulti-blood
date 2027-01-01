@@ -55,6 +55,7 @@ the vault goes before the last part~app/core/adding.blood~s/^    if a.part_at ==
 a saved login waits for the record of uses~app/flow.blood~s/^    if out.len() == 1 \&\& out\[0\].len() > SMALL .*$//~a login that is saved goes in a delta of its own
 one vault of a device sends a record fewer than its other~app/work.blood~/^fn App.uses_to_share(/a\    if s.open.stored.decoy { return [] }~a login that is added, changed, used and deleted
 what an answer hid is asked for after two seconds~app/flow.blood~s/(!through \&\& s.now </(s.now </~an answer that ends with another fingerprint
+it asks before it has answered~app/flow.blood~s/s.flow.sketches.sent = !s.flow.sketches.heard;/s.flow.sketches.sent = false;/~an answer that ends with another fingerprint
 what is on its way counts as hidden~app/flow.blood~s/^            s.flow.sketches.through = !s.flow.sketches.next$/            s.flow.sketches.through = true/~an answer that ends with another fingerprint
 it is asked again for every fingerprint~app/flow.blood~s/asked == 0 \&\& (answered || s.flow.sketches.next) {/asked == 0 {/~an answer that ends with another fingerprint
 the answer to one before counts for the last~app/flow.blood~s/s.flow.sketches.asked == 0 \&\& (answered/(answered/~an answer that ends with another fingerprint
