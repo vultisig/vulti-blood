@@ -106,7 +106,16 @@ test "a save done ahead, a few entries at a time, is the save that is done at on
                 assert all.len() == (if how == "ahead" { 3 } else { 35 })
                 let a = app.run_save(move open, move all, notes, now, move then)
                 match move a {
-                    .Saved { contents, frames, index, fault, .. } => { let (c, x) = (move contents, move frames); assert fault.is_none() && c.entries.len() == 36; c.wipe(); x.wipe(); app.call.end(index) }
+                    .Shown { open, of, contents, frames, index, ready, now, then, .. } => {
+                        let (c, x) = (move contents, move frames)
+                        assert c.entries.len() == 36
+                        c.wipe()
+                        x.wipe()
+                        app.call.end(index)
+                        let on_disk = app.run_write(move open, of, move ready, now, then)
+                        assert on_disk is .Saved { fault: .None, .. }
+                        app.drop_answer(move on_disk)
+                    }
                     x => { app.drop_answer(move x); assert false }
                 }
                 o.end()

@@ -13,8 +13,9 @@ echo "blood: $(command -v blood), $(blood --version)" >&2   # the caller's, else
 export BLOOD_LLVM_BIN="${BLOOD_LLVM_BIN:-$(ls -d /opt/homebrew/share/android-commandlinetools/ndk/*/toolchains/llvm/prebuilt/*/bin | tail -1)}"
 export ZIG_GLOBAL_CACHE_DIR="$out/zig" ZIG_LOCAL_CACHE_DIR="$out/zig"
 echo 'int vb_agentnet_main(void); int main(void) { int r = vb_agentnet_main(); return r ? r - 1 : 134; }' > "$out/main.c"
+sh "$here/harness-agent-net/stage.sh" "$out/ws"
 for t in x64:x86_64 arm64:aarch64; do
-  (cd "$here/blood/helpers" && blood build agent_net.main --release --emit staticlib --target "linux-${t%%:*}" -o "$out/${t%%:*}.a")
+  (cd "$out/ws" && blood build agent_net.main --release --emit staticlib --target "linux-${t%%:*}" -o "$out/${t%%:*}.a")
   zig cc -target "${t##*:}-linux-gnu.2.28" -s -Wl,--gc-sections -o "$out/vulti-agent-linux-${t%%:*}" "$out/main.c" "$out/${t%%:*}.a" \
     "$rust/${t##*:}-unknown-linux-gnu/release/libvb_agent_net.a" -lpthread -ldl -lm -lunwind
   rm "$out/${t%%:*}.a"

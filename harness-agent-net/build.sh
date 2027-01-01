@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds vulti-agent in Blood: build.sh <out file> [<libvb_agent_net.a>]
 # Without a library it takes the one of this repository's release build. Blood
-# links only what lies in the package, so the library is copied there.
+# links only what lies in the package, so the library is copied there. The package and the
+# network under it are built in a workspace of their own, <out file>.ws (stage.sh).
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd)
 lib=${2:-$here/target/release/libvb_agent_net.a}
@@ -18,10 +19,12 @@ extern char **__blood_argv;
 int vb_agentnet_main(void);
 int main(int n, char **a) { __blood_argc = n; __blood_argv = a; int r = vb_agentnet_main(); return r ? r - 1 : 134; }
 C
-  (cd "$here/blood/helpers" && blood build agent_net.main --release --emit staticlib -o "$1.a")
+  sh "$here/harness-agent-net/stage.sh" "$1.ws"
+  (cd "$1.ws" && blood build agent_net.main --release --emit staticlib -o "$1.a")
   cc -Wl,--gc-sections -o "$1" "$1.c" "$1.a" "$lib" -lpthread -ldl -lm -lgcc_s
   exit
 fi
-mkdir -p "$here/blood/helpers/agent_net/native"
-cp "$lib" "$here/blood/helpers/agent_net/native/libvb_agent_net.a"
-cd "$here/blood/helpers" && blood build agent_net --release -o "$1"
+sh "$here/harness-agent-net/stage.sh" "$1.ws"
+mkdir -p "$1.ws/blood/helpers/agent_net/native"
+cp "$lib" "$1.ws/blood/helpers/agent_net/native/libvb_agent_net.a"
+cd "$1.ws" && blood build blood/helpers/agent_net --release -o "$1"

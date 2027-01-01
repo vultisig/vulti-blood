@@ -229,12 +229,16 @@ pub fn into_log(o: app.session.Open) -> Taken needs { app.device.Disk } fails { 
 
 /// The members' saves that wait here, without the vault's mark: into `saves`, and what they are called into `t`.
 const MEMBERS_AT_ONCE: u64 = 16
-pub fn of_members(o: app.session.Open, mut t: Taken, mut saves: Vec<Vec<u8>>) needs { app.device.Disk } fails { app.call.Fault } {
+pub fn of_members(o: app.session.Open, mut t: Taken, mut saves: Vec<Vec<u8>>, mut came: Vec<u64>, later: Vec<str>) needs { app.device.Disk } fails { app.call.Fault } {
     for n in items(app.stored.blob_of_vault(o.stored.vault)?) {
         if is_members(n) != .Some(true) { continue }
         if saves.len() == MEMBERS_AT_ONCE { t.more = true; return }
         let .Some(b) = app.device.Disk.read("$FOLDER/$n.bin") else { continue }
+        if !later.is_empty() && later.contains(app.beside.record_id(b[8..])) { continue }
         saves.push(b[8..].to_vec())
+        let at = app.device.Disk.changed("$FOLDER/$n.bin")
+        // Not known: no later than it can be.
+        came.push(if at == 0 { std.u64.MAX } else { at })
         t.hashes.push(hash_of(b))
         t.names.push(n.clone())
     }
@@ -581,14 +585,28 @@ pub fn done(hashes: [str]) needs { app.device.Disk } {
 /// These saves are in the vault: gone here, with what lies beside them.
 pub fn drop(names: [str]) needs { app.device.Disk } { for n in names { for end in ["bin", "note", "meta", "notes"] { app.device.Disk.remove("$FOLDER/$n.$end") } } }
 /// The saves that are known to be in the vault go (`dropDone`). How many.
-pub fn drop_done() -> u64 needs { app.device.Disk } {
+pub fn drop_done() -> u64 needs { app.device.Disk } { let log: Option<std.Set<str>> = .None; drop_done_by(mut log) }
+/// `log`: the records of this device's copy of the log, for as long as it is the same (30 ms to read with 10,000 logins).
+pub fn drop_done_by(mut log: Option<std.Set<str>>) -> u64 needs { app.device.Disk } {
     let known = done_list()
     if known.is_empty() { return 0 }
     let gone: Vec<str> = []
-    for c in carried() { if known.contains(c.hash) { gone.push(c.name.clone()) } }
+    // A member's may be on that list because another device has it, where it waits: it goes once its record is in the vault's log.
+    for c in carried() {
+        if !known.contains(c.hash) { continue }
+        if !c.member.is_empty() {
+            if log.is_none() { log = .Some(app.beside.records()) }
+            if log is .Some(all) { if !all.contains(app.beside.record_id(c.item[8..])) { continue } }
+        }
+        gone.push(c.name.clone())
+    }
     drop(gone)
     gone.len()
 }
+
+/// A member's change that waits for its login (`app.share.Taking.later`). The vault has not taken it, or it would not wait: so it is kept whatever the list of those that are
+/// settled says, since a device that was told that another had it put it there. True: it is here.
+pub fn keep_waiting(c: Carried, from: str, own: [u8], held: Vec<str>, now: u64) -> bool needs { app.device.Disk, key_shares.Vc } { held.contains(c.hash) || put_copy(c, from, own, held, [], now) == .Kept }
 
 /// The quick keys of the vault's other devices, the newest last, eight at most (`rememberPeerKeys`).
 pub fn remember_keys(keys: Vec<Vec<u8>>, own: [u8]) needs { app.device.Disk } {
@@ -612,13 +630,15 @@ pub fn remember_keys(keys: Vec<Vec<u8>>, own: [u8]) needs { app.device.Disk } {
 
 /// A copy of another locked device's save, or of a member's (`tryKeepCopy`). `held`: the hashes of what is here. `from`: that
 /// device's name, for a save without a note for this device. `notes`: its notes for the vault's devices.
-pub fn keep_copy(c: Carried, from: str, own: [u8], held: Vec<str>, now: u64) -> Kept needs { app.device.Disk, key_shares.Vc } {
+pub fn keep_copy(c: Carried, from: str, own: [u8], held: Vec<str>, now: u64) -> Kept needs { app.device.Disk, key_shares.Vc } { put_copy(c, from, own, held, done_list(), now) }
+/// `done`: those that are settled.
+fn put_copy(c: Carried, from: str, own: [u8], held: Vec<str>, done: Vec<str>, now: u64) -> Kept needs { app.device.Disk, key_shares.Vc } {
     let .Some(main) = app.device.Disk.read(app.stored.MAIN) else { return .Skipped }
     if c.item.len() <= 8 || c.item[0..8] != mark_of(main) || c.item.len() - 8 > SAVE_MOST { return .Skipped }
     let hash = hash_of(c.item)
     if held.contains(hash) { return .Skipped }
     if app.device.Disk.checked_read(DONE).is_none() { return .Failed }
-    if done_list().contains(hash) { return .Skipped }
+    if done.contains(hash) { return .Skipped }
     let name = try { new_name()? } catch { app.call.Fault { .. } => return .Failed }
     let at = "$FOLDER/$name"
     let member = if is_member_id(c.member) { c.member.clone() } else { "" }

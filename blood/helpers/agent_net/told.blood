@@ -1,0 +1,49 @@
+// STAND-IN for the local network, for harness-agent-net alone, whose two programs are to find the same hosts: the file that VB_AGENTNET_PEERS names, a line each,
+// `<instance> <address> <port> <1|0>`, 1 for one of automatic sync. Without that variable it is never used.
+namespace agent_net
+
+struct Told { file: str, had: Vec<nearby.Found>, events: Vec<nearby.Event>, read: u64 }
+const TOLD: std.hot.BoxKey<std.sync.Shared<std.sync.Mutex<Told>>> = std.hot.box_key<std.sync.Shared<std.sync.Mutex<Told>>>()
+
+layer FromFile: nearby.Nearby needs { std.os.Libc, std.sys.Clock } {
+    fn announce(_name: str, _kind: str, _port: u16, _txt: [u8]) -> u64 { 0 }
+    /// `file`: the program gives its name in the place of the kind.
+    fn look(file: str) -> u64 {
+        let t = Told { file: file.clone(), had: [], events: [], read: 0 }
+        match move std.hot.try_box_new_shared<std.sync.Shared<std.sync.Mutex<Told>>>(std.sync.Shared.new_mutex<Told>(t)) { .Ok(b) => b, .Err(x) => { (move x).release_mutex(); 0 } }
+    }
+    fn next(h: u64) -> Option<nearby.Event> {
+        let .Claimed { value: got } = std.hot.try_box_lease<std.sync.Shared<std.sync.Mutex<Told>>>(h, TOLD) else { return .None }
+        let (lease, t) = move got
+        let now = std.sys.Clock.now() / 1_000_000
+        let out = t.with_mutex({ mut x =>
+            if x.events.is_empty() && now >= x.read + 100 { x.read = now; x.look_again() }
+            if x.events.is_empty() { return Option<nearby.Event>.None }
+            let first = x.events[0].clone()
+            let _ = try x.events.remove(0)
+            .Some(first)
+        })
+        std.hot.box_restore(move lease, move t)
+        out
+    }
+    fn end(h: u64) {
+        let .Claimed { value: got } = std.hot.try_box_lease<std.sync.Shared<std.sync.Mutex<Told>>>(h, TOLD) else { return }
+        let (lease, t) = move got
+        std.hot.box_retire(move lease)
+        (move t).release_mutex()
+    }
+}
+
+fn Told.look_again(mut t: Told) needs { std.os.Libc } {
+    let all: Vec<nearby.Found> = []
+    if read_file(t.file) is .Some(b) { for line in std.text.lines(std.text.from_utf8_lossy(b)) {
+        let f = std.text.split(line, " ")
+        if f.len() != 4 { continue }
+        let port = std.text.parse_u64(f[2]) ?? continue
+        let at = std.sys.SocketAddr.parse_ip(f[1], port.to_u16()) ?? continue
+        all.push(nearby.Found { instance: std.bytes.of_str(f[0]), txt: if f[3] == "1" { b"\x06auto=1".to_vec() } else { [] }, at: [at] })
+    } }
+    for h in t.had { if !all.any({ a => a.instance == h.instance }) { t.events.push(.Lost { instance: h.instance.clone() }) } }
+    for a in all { if !t.had.contains(a) { t.events.push(.Found { it: a.clone() }) } }
+    t.had = move all
+}
