@@ -872,6 +872,7 @@ fn App.sheet_page(s: App) -> Option<f32> {
     .Some(match s.path[s.path.len() - 1] {
         .Sharing { page: .Backup } => 492.0
         .Sharing { page: .Rename } => 533.0
+        .Sharing { page: .Colour } => 400.0
         .Items { page: .Activity } => 480.0
         _ => 612.0
     })

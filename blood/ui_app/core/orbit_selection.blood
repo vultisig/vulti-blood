@@ -58,7 +58,6 @@ fn Home.complete(h: Home) -> bool needs { std.sys.Fs } {
 const COLOURS: [str; 8] = ["red","teal","blue","violet","magenta","gold","green","grey"]
 fn Home.colour(h: Home) -> u8 needs { std.sys.Fs } {
     let fallback: u8 = if h.second() { 2 } else { 1 }
-    if h.suffix.is_empty() { return fallback }
     let path = "${h.group}${h.suffix}/home.json"
     let text = try {
         let st = std.sys.Fs.lstat(path)?
@@ -67,6 +66,13 @@ fn Home.colour(h: Home) -> u8 needs { std.sys.Fs } {
     } catch { _ => return fallback }
     for i in 0..8 { if text.contains("\"${COLOURS[i]}\"") { return i.to_u8()+1 } }
     fallback
+}
+
+/// The person's choice for the vault in front, on this device alone (`Homes.setColour`). Two vaults never have the same.
+fn Home.paint(h: Home, colour: u8) -> bool needs { std.sys.Fs, std.os.Libc } {
+    if colour < 1 || colour > 8 || !h.complete() { return false }
+    if h.across() is .Some(change) { if change.after.colour() == colour { return false } }
+    try { std.os.save_atomic("${h.group}${h.suffix}/home.json", std.bytes.of_str("{\"v\":1,\"colour\":\"${COLOURS[colour.to_u64() - 1]}\"}"))?; true } catch { _ => false }
 }
 
 /// Set up a sibling without publishing it. A cancelled setup may reuse only
@@ -110,6 +116,7 @@ pub fn Mount.route(mut m: Mount, action: app.device.VaultAction) -> Option<app.d
     if m.active.own.is_empty() || m.active.group.is_empty() || !m.active.live() { return .None }
     match action {
         .Status => ()
+        .Colour { colour } => if m.previous.is_some() || !m.active.paint(colour) { return .None }
         .Begin { colour } => {
             if m.previous.is_some() { return .None }
             let next = m.active.prepare(colour)?

@@ -37,6 +37,17 @@ pub fn settings_devices(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             app.look.say(mut v, "value", app.look.fit(mut v, s.open.stored.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.column() - 150.0), app.look.BODY, ui.FACE_REGULAR, c.dim)
             say_button(s, mut v, "edit", "Edit", .Link, true, c, .Sharing { msg: .Page { page: .Rename } })
         }
+        // This vault's colour on this device: the app wears it (VaultViews.swift 1936).
+        if s.vaults.active != 0 {
+            row_rule(mut v, "rc", c)
+            v.row("colour", ui.Box { h: .Fixed { pt: 36.0 }, gap: 10.0, align: .Center }) { mut v =>
+                app.look.say(mut v, "label", s.t("Colour"), app.look.BODY, ui.FACE_REGULAR, c.word)
+                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+                v.rect("dot", ui.Box { style: v.style(ui.Style { bg: .Some(app.sketch.vault_colour(s.vaults.active, s.dark)), radius: 8.0 }), w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 16.0 } })
+                v.decorative()
+                say_button(s, mut v, "change", "Change", .Link, true, c, .Sharing { msg: .Page { page: .Colour } })
+            }
+        }
         for d in s.device_rows() {
             let when = if d.this { s.t("This device") } else if d.synced_at is .Some(at) { s.words.with("Synced {0}", [app.devices.ago(s.words, at, s.now)]) } else { s.t("Not synced yet") }
             row_rule(mut v, "r${d.id}", c)
@@ -87,6 +98,39 @@ pub fn draw_rename(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             say_button(s, mut v, "go", "Rename", .Primary, ready && !s.sharing.busy, c, .Sharing { msg: .Rename })
             say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Up)
         }
+    }, s.page_high())
+}
+
+/// The eight as round swatches, the other vault's greyed (`ColourPicker`, HomeViews.swift 338). One is worn as soon as it is pressed.
+pub fn draw_colour(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    scroll_middle(mut v, "page", 22.0, 24.0, { mut v =>
+        app.look.guide(mut v, s.t("Pick a colour for this vault"), "", c)
+        let across: u64 = if s.narrow() { 2 } else { 4 }
+        v.col("colours", ui.Box { w: .Hug, gap: 14.0 }) { mut v => for r in 0..8 / across { v.row_ix(r, ui.Box { w: .Hug, gap: 14.0 }) { mut v => for i in 0..across {
+            let n = (r * across + i + 1).to_u8()
+            let name = s.t(app.sketch.vault_name(n))
+            let taken = n == s.vaults.other
+            v.stack("c$n", ui.Box.fixed(56.0, 68.0)) { mut v =>
+                if !taken {
+                    app.look.press(mut v, "do", name, ui.Style { radius: 12.0 }, .Sharing { msg: .Colour { colour: n } })
+                    if n == s.vaults.active { v.describe(ui.SELECTABLE | ui.SELECTED, "") }
+                }
+                v.col("face", ui.Box { w: .Fill, h: .Fill, gap: 4.0, align: .Center }) { mut v =>
+                    if !taken { v.decorative() }
+                    let tint = app.sketch.vault_colour(n, s.dark)
+                    let ring = v.style(ui.Style { radius: 24.0, border_w: if n == s.vaults.active { 2.5 } else { 0.0 }, border: .Some(c.text), opacity: if taken { 0.3 } else { 1.0 }, pad: ui.Insets.all(4.0) })
+                    v.stack("ring", ui.Box { style: ring, w: .Fixed { pt: 48.0 }, h: .Fixed { pt: 48.0 } }) { mut v => v.rect("dot", ui.Box { style: v.style(ui.Style { bg: .Some(tint), radius: 20.0 }), w: .Fill, h: .Fill }) }
+                    if taken {
+                        // A reader is told of it on the words: Android's leaves a box without an action out.
+                        app.look.say(mut v, "t", s.t("In use"), app.look.SMALL, ui.FACE_REGULAR, c.soft)
+                        v.describe(ui.DISABLED, "")
+                        v.describe_role(.Button)
+                        v.describe_name(s.words.with("{0}, in use", [name]))
+                    }
+                }
+            }
+        } } } }
+        say_button(s, mut v, "done", "Done", .Get, true, c, .Up)
     }, s.page_high())
 }
 
