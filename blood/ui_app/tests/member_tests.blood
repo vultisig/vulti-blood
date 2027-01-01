@@ -279,29 +279,65 @@ test "a device whose main vault is not open goes on as the guest" {
         let all: Vec<str> = []
         for other in [0u64, 1, 2] {
             let k = app.core_tests.soft_of(1)?
-            let t = app.auto_tests.Three.new(3, true)?
-            let mine = std.enc.hex_str(app.inbox.mark_of(provide { app.device.Memory(t.b.f) } { app.device.Disk.read(app.stored.MAIN) ?? [] }))
+            let entry = app.core_tests.login("elm.example", "ada", "Test-1!elm", "", T0 + 10)?
+            let t = app.auto_tests.Three.new(3, false)?
             let e = app.share_host_tests.eve(move k)
-            provide { app.device.Memory(t.b.f), app.device.Guarded(t.b.k) } { app.lockbox.ensure() }
+            provide { app.device.Memory(t.b.f), app.device.Guarded(t.b.k) } {
+                app.lockbox.ensure()
+                let went = try { entry.file = .Some(app.blobs.seal(Vec.filled<u8>(700000, 42), "note.bin", "application/octet-stream")?); t.b.w.s.open.save(entry, T0 + 20)?; true } catch { app.call.Fault { .. } => false }
+                assert went
+            }
+            let file = if entry.file is .Some(f) { f.blob.clone() } else { "" }
+            t.b.w.s.fill()
+            t.pass(7)
+            let mine = mark(t.b)
+            let box = provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } { app.lockbox.ensure(); app.device.Disk.read(app.lockbox.BOX) ?? [] }
+            app.adding_tests.lock(mut t.a, t.wire)
+            app.adding_tests.lock(mut t.b, t.wire)
+            t.pass(3)
             // It was open before, each time.
             assert app.refresh_tests.unlock_as("some other name", mut t.b, mut t.c, true, t.wire) == "unlocked unlocked" && t.b.w.s.open.there()
+            if other == 2 {
+                let it = t.b.w.s.open.stored.roster.filter({ r => r.0 == 2 })
+                t.b.w.s.open.stored.roster = [(7u8, it[0].1.clone())]
+                t.b.w.s.open.stored.device = 7
+            }
             t.pass(2)
             if other == 0 { app.adding_tests.lock(mut t.b, t.wire) }
-
-            if other == 2 { t.b.w.s.open.stored.roster.retain { r => r.0 == 2 } }
+            provide { app.link.Wire(t.wire, "Phone C") } { app.auto.end_all(mut t.c.w.s) }
             t.pass(2)
-            let came = come_as(mut t, mut e, "Phone B", "", mine, 1, true, true)
-            let at_once = told(mut e, t.wire)
-            t.pass(1)
-            let then = told(mut e, t.wire)
-            let old = come_as(mut t, mut e, "Phone B", "", mine, 1, true, false)
-            all.push("$came $at_once| $then| $old ${app.auto_tests.steps(t.b)}")
+            let out = "${come_as(mut t, mut e, "Phone B", "", mine, 1, true, true)} ${told(mut e, t.wire)}| ${app.auto_tests.steps(t.b)}"
+            let have = app.link.message("blob_have")
+            have.raw("ids", app.link.texts_json(["${file[0..file.len() - 2]}${if file.ends_with("00") { "11" } else { "00" }}"]))
+            let want = app.link.message("blob_want")
+            want.raw("ids", app.link.texts_json([file.clone()]))
+            let a = app.link.message("activity")
+            a.num("device", 3)
+            a.num("seq", T0 + 500)
+            a.bytes("box", box)
+            let went = e.send(move have, t.wire) && e.send(move want, t.wire) && e.send(move a, t.wire)
+            out.push("$went ")
+            let before = 0u64
+            for n in 0..44u64 {
+                t.pass(1)
+                let now = told(mut e, t.wire)
+                let frames = 0u64
+                for r in t.b.w.s.sharing.auto.runs { frames += r.ch.sent }
+                // A ping is a frame and no message.
+                if !now.is_empty() || frames != before { out.push("| $n: $now$frames") }
+                before = frames
+            }
+            out.push("| ${app.auto_tests.steps(t.b)}")
+            // Where it is not turned to, as ever.
+            out.push("${come_as(mut t, mut e, "Phone B", "", mine, 1, true, false)} ${app.auto_tests.steps(t.b)}")
+            all.push(move out)
             e.end()
             t.end()
         }
         if all[0] != all[1] || all[0] != all[2] { for a in all { std.sys.Stdio.eprintln(a) } }
-        assert all[0].contains("true sync_hello ") && all[0].contains("device_hello ") && all[0].contains(" kept ")
-        assert all[0] == all[1] && all[0] == all[2]
+        for w in ["true sync_hello ", "device_hello ", "blob_have ", "blob_want ", "blob ", "activity_have ", "| 2"] { if !all[0].contains(w) { std.sys.Stdio.eprintln("no $w: ${all[0]}"); assert false } }
+        assert all[0] == all[1]
+        assert all[0] == all[2]
     } catch { e => why(e) } }
 }
 

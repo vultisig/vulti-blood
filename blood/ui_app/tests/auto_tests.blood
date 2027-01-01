@@ -738,7 +738,7 @@ test "this device woke, with the higher number: it goes on at once, and does not
         t.meet("Mac A", "Phone B")
         // No clock moves.
         t.rounds(9)
-        assert frame(t, "keep.Phone B").contains("conn2 ") && frame(t, "keep.Mac A").contains("conn2 ") && kept_ones(t.a) != "" && kept_ones(t.a) == kept_ones(t.b)
+        assert frame(t, "keep.Phone B").contains("conn2 ") && frame(t, "keep.Mac A").contains("conn2 ") && kept_ones(t.a) == "conn2 " && kept_ones(t.b) == "conn2 "
         t.end()
     } catch { e => why(e) } }
 }

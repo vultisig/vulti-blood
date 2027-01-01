@@ -196,6 +196,8 @@ pub struct Auto {
     /// The addresses beside the main vault, as this open decoy (`book_of`) found them.
     book: app.addresses.Book = app.addresses.Book {}
     book_of: u64 = 0
+    /// The same of who this device is in the main vault.
+    main: Option<Own> = .None
     /// What `keep_shares` last laid beside the vault, and for which opening of it.
     laid: str = ""
     last_seq: u64 = 0
@@ -233,8 +235,8 @@ fn opened(s: app.App) -> bool { s.open.there() && !s.open.stored.decoy }
 /// meanwhile, and a file that is read at every turn has another time of its last reading than what no session of the vault reads.
 fn book(mut s: app.App) -> app.addresses.Book needs { app.device.Disk } {
     if opened(s) { return app.addresses.of_vault(s.open.stored) }
-    if !s.open.there() { s.sharing.auto.book_of = 0; return app.addresses.beside() }
-    if s.sharing.auto.book_of != s.open.unlocked { s.sharing.auto.book_of = s.open.unlocked; s.sharing.auto.book = app.addresses.beside() }
+    if !s.open.there() { s.sharing.auto.book_of = 0; s.sharing.auto.main = .None; return app.addresses.beside() }
+    if s.sharing.auto.book_of != s.open.unlocked { s.sharing.auto.book_of = s.open.unlocked; s.sharing.auto.book = app.addresses.beside(); s.sharing.auto.main = main_own() }
     app.addresses.Book { tcs: s.sharing.auto.book.tcs.clone(), at: s.sharing.auto.book.at.clone() }
 }
 
@@ -262,6 +264,12 @@ fn own(s: app.App) -> Option<Own> needs { app.device.Disk } {
     }
     main_own()
 }
+/// Who this device is in the main vault, by which all goes that a session with its devices says: as it is open, as it lies beside it, or as `book` read it.
+fn mains(s: app.App) -> Option<Own> needs { app.device.Disk } {
+    if opened(s) { return own(s) }
+    if s.open.there() && s.sharing.auto.book_of == s.open.unlocked { if s.sharing.auto.main is .Some(o) { return .Some(Own { me: o.me, mark: o.mark.clone(), roster: o.roster.clone() }) }; return .None }
+    main_own()
+}
 fn main_own() -> Option<Own> needs { app.device.Disk } {
     let .Some(b) = app.device.Disk.read(app.stored.MAIN) else { return .None }
     let .Some(m) = app.beside.kept() else { return .None }
@@ -278,7 +286,7 @@ fn who_may(s: app.App, o: Own) -> std.bytes.Bytes needs { app.device.Disk } {
     let all: Vec<Vec<u8>> = []
     for r in o.roster { if r.0 != o.me { all.push(r.1.clone()) } }
     for m in members(s) { all.push(m.identity.clone()) }
-    // The devices it goes to by itself may come too.
+    // The main vault's devices may come as well.
     if s.open.there() && !opened(s) { if main_own() is .Some(w) { for r in w.roster { if r.0 != w.me { all.push(r.1.clone()) } } } }
     app.pair.allowed(.Some(all))
 }
@@ -458,7 +466,7 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     let dial: Vec<(u8, str)> = []
     if there {
         if mine { let b = book(mut s)
-        let me = if own(s) is .Some(o) { o.me } else { 0 }
+        let me = if mains(s) is .Some(o) { o.me } else { 0 }
         for t in b.tcs { if t.0 != me && !stands(s, t.0) { dial.push((t.0, t.1.clone())) } } }
         // The owner's devices, where they said they are.
         if s.sharing.ship is .Some(x) { for t in x.book.tcs { if !meets(s, x, t.0) { dial.push((OWNERS + t.0, t.1.clone())) } } }
@@ -471,7 +479,7 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
         for t in b.tcs { if s.items.scans.wants(t.0, s.now) { dial.push((t.0, t.1.clone())) } }
     }
     // A scan is told of alike, and only those are dialled then that have not heard.
-    let waits = asks || there && (if own(s) is .Some(o) { waits_undelivered(s, o) } else { false })
+    let waits = asks || there && (if mains(s) is .Some(o) { waits_undelivered(s, o) } else { false })
     app.link.Link.auto(there && mine, there || asks, s.sharing.auto.round, hurries(mut s) || waits || woke, dial)
     while app.link.Link.met() is .Some(m) {
         // One that comes while a code is on the screen is let go: it is in no list of sessions.
@@ -571,7 +579,7 @@ fn offer(mut r: Run, now: bool) needs { app.device.Keys, app.link.Link, key_shar
 fn may_have(s: app.App, r: Run) -> bool needs { app.device.Disk } {
     if r.role == .Member { return member_by(s, r.pin).is_some() }
     if r.role == .Shared { return if s.sharing.ship is .Some(x) { x.device(r.pin) != 0 } else { false } }
-    if own(s) is .Some(o) { id_of(o, r.pin) != 0 } else { false }
+    if mains(s) is .Some(o) { id_of(o, r.pin) != 0 } else { false }
 }
 
 fn one(mut s: app.App, move given: Run) -> Run needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
@@ -1706,7 +1714,7 @@ fn send_inbox(s: app.App, mut r: Run, always: bool) -> bool needs { app.device.D
 // ------------------------------------------------- the activity of the locked
 
 fn boxes_of(s: app.App) -> Vec<app.boxes.Box> needs { app.device.Disk } {
-    let .Some(o) = own(s) else { return [] }
+    let .Some(o) = mains(s) else { return [] }
     if opened(s) { app.boxes.held_open(o.me) } else { app.boxes.held(o.me, s.now) }
 }
 
@@ -1743,7 +1751,7 @@ fn send_boxes(s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, a
 
 /// Kept, to pass on; an open vault reads it too.
 fn box_came(mut s: app.App, m: app.link.In) needs { app.device.Disk } {
-    let .Some(o) = own(s) else { return }
+    let .Some(o) = mains(s) else { return }
     let id = app.beside.number(m, "device")
     let box = try { m.bytes("box")? } catch { app.call.Fault { .. } => return }
     if id == 0 || id > 255 || !m.has("seq") { return }
@@ -1901,7 +1909,7 @@ fn roster_run(r: Run, o: Own) -> bool {
     r.step == .Kept && !elsewhere(r) && r.peer != 0 && id_of(o, r.pin) == r.peer
 }
 fn offer_files(s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
-    let .Some(o) = (if opened(s) { own(s) } else { main_own() }) else { return }
+    let .Some(o) = mains(s) else { return }
     if !roster_run(r, o) { return }
     let here = app.device.Disk.names("blobs")
     let names = known_files(s, o)
@@ -1918,7 +1926,7 @@ fn offer_files(s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } 
     r.offered = move have
 }
 fn inventory(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
-    let .Some(o) = (if opened(s) { own(s) } else { main_own() }) else { return }
+    let .Some(o) = mains(s) else { return }
     if !roster_run(r, o) { return }
     let ids = m.texts("ids")
     if ids.len() > 4096 { return }
