@@ -15,6 +15,9 @@ pub service Disk {
     fn vaults(_action: VaultAction) -> Option<VaultInfo> { .None }
     /// `read` in the vault that is not in front. None where there is none, or no such file.
     fn read_other(_name: str) -> Option<Vec<u8>> { .None }
+    /// In the other place, if what lies there is this same vault, byte for byte (`app.places.Home.twin`): what a file holds, as `checked_read`, and the files of a folder.
+    fn twin(_name: str) -> Option<Option<Vec<u8>>> { .None }
+    fn twin_names(_folder: str) -> Vec<str> { [] }
     fn read(name: str) -> Option<Vec<u8>>;
     /// Outer None is an I/O failure. Only a confirmed missing file is Some(None): not one whose whole folder has gone away (`stands`).
     fn checked_read(name: str) -> Option<Option<Vec<u8>>>;
