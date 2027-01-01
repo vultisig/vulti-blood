@@ -37,7 +37,7 @@ iPhone always has the release names, and `ios/ui_shell/check-device.sh` refuses 
 | browsers' host | `com.vulti.blood.host` | `com.vulti.blood.screens.host` |
 | Android package | `org.vulti.blood` (the Pixel's) | the manifest says `com.vulti.blood`; the script renames it at packaging. To Android another package is another app: its data folder and Keystore aliases (`vulti-identity`, `vulti-identity-pq`, `vulti-quick-tee`) belong to the package; also on it: the AutoFill and passkey services' component names, the reminder's action string, Play's listing and signing key (the owner's), the watch app's id |
 
-**Version: 26.46, build 4421, the owner's word (decision 84).** One above the 26.45 (4420) on the owner's devices; a
+**Version: YY.BUILD, one number that rises with every build: 26.64 and up (decision 103).** What follows is how it was before: 26.46, build 4421 (decision 84). One above the 26.45 (4420) on the owner's devices; a
 system takes a package as an update only when its build number is higher, and Android, TestFlight and the stores
 refuse a lower one. `release/version` on main still says build 46 until branch `vulti-wip/names-on-main` (6189eb04)
 lands through session A: it sets 4421, records the installed 4420 in `release/installed`, and the release gate is red
@@ -61,7 +61,7 @@ extensions and group) and `org.vulti.blood.watch` for development, in the owner'
 | Safari extension | `org.vulti.blood.safari` | `…screens.safari` | `org.vulti.app.safari` |
 | Browsers' host | `com.vulti.blood.host` | `com.vulti.blood.screens.host` | `com.vulti.host` |
 | Android package | `org.vulti.blood` | `com.vulti.blood` (the manifest's own, unrenamed) | `org.vulti.app` |
-| Version | 26.46 (46), as the owner set it | the same | above the released 26.9 (9) |
+| Version | YY.BUILD, 26.64 and up (decision 103) | the same | above the released 26.9 (9) |
 
 Without the switch, `release/lib.sh` refuses the names of column (3) and `release/check.py` has the released host and
 upgrade code as marks. Sets (1) and (2) never touch the released app's data: other ids, folders, groups and package.

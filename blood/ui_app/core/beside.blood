@@ -251,6 +251,16 @@ pub fn held() -> Option<Held> needs { app.device.Disk } {
     .Some(move h)
 }
 
+/// Every record of that copy, those that are over too.
+pub fn records() -> std.Set<str> needs { app.device.Disk } {
+    let out: std.Set<str> = std.Set.new()
+    let .Some(h) = held() else { return out }
+    defer h.end()
+    let m = try { app.link.read(summary_of(h.log)?)? } catch { app.call.Fault { .. } => return out }
+    for k in ["records", "retired"] { for t in m.texts(k) { let _ = out.insert(t.clone()) } }
+    out
+}
+
 /// A part of the vault's log from another device, while this one is locked (`takeRecords`): what is new here is kept for
 /// the next unlock. How many records were new.
 pub fn take_records(delta: [u8]) -> u64 needs { app.device.Disk } {
@@ -278,13 +288,31 @@ pub fn take_records(delta: [u8]) -> u64 needs { app.device.Disk } {
 /// At the unlock of the main vault, before it is read first, and later when more came: the records that came while it was
 /// locked join its log (`mergeInboxLog`). The file as it was merged, for `drop_inbox_log` once the vault is saved; none when
 /// there is nothing, or it did not join: then it stays for the next time. One that is no log holds nothing, and goes.
-pub fn merge_inbox_log(s: app.stored.Stored) -> Option<Vec<u8>> needs { app.device.Disk } {
+/// Changes of logins are left in it (`app.aside`): the log may not have the login yet.
+pub fn merge_inbox_log(s: app.stored.Stored, unlocked: u64) -> Option<Vec<u8>> needs { app.device.Disk } {
     if !is_main(s) { return .None }
     let .Some(b) = app.device.Disk.read(INBOX_LOG) else { return .None }
     let came = log_of(b)
     if came == 0 { app.device.Disk.remove(INBOX_LOG); return .None }
     defer app.call.end(came)
-    try { let _ = apply(s.log, s.vault, delta_of(came, summary_of(s.log)?)?)?; .Some(b) } catch { app.call.Fault { .. } => .None }
+    try {
+        let (rest, apart) = app.aside.parted(unlocked, delta_of(came, summary_of(s.log)?)?)?
+        let _ = apply(s.log, s.vault, rest)?
+        if apart.is_empty() { .Some(b) } else { .None }
+    } catch { app.call.Fault { .. } => .None }
+}
+
+/// What was left in that file, and the file as it is.
+pub fn left_apart(o: app.session.Open) -> Option<(Vec<u8>, Vec<Vec<u8>>)> needs { app.device.Disk } fails { app.call.Fault } {
+    // Read whether it counts or not: each session reads it once.
+    let .Some(b) = app.device.Disk.read(INBOX_LOG) else { return .None }
+    app.places.even()
+    if !is_main(o.stored) { return .None }
+    let came = log_of(b)
+    if came == 0 { return .None }
+    defer app.call.end(came)
+    let (_rest, apart) = app.aside.parted(o.unlocked, delta_of(came, summary_of(o.stored.log)?)?)?
+    if apart.is_empty() { .None } else { .Some((b, apart)) }
 }
 
 /// The vault has them, and is saved. A file that changed since stays: what the vault has of it is passed over next time.
