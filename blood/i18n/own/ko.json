@@ -13,6 +13,7 @@
   "Blue": "파란색",
   "Both": "둘 다",
   "Browser extension": "브라우저 확장 프로그램",
+  "Change": "변경",
   "Check a copy": "사본 확인",
   "Check your key": "키 확인",
   "Checks it's you before anything opens or fills.": "열거나 채우기 전에 본인인지 확인합니다.",
@@ -28,6 +29,7 @@
   "Click Load unpacked, choose {0} in Downloads. Keep it there.": "“압축해제된 확장 프로그램 로드”를 클릭하고 다운로드의 {0}을(를) 선택하세요. 그대로 두세요.",
   "Click Load unpacked, choose {0}.": "“압축해제된 확장 프로그램 로드”를 클릭하고 {0}을(를) 선택하세요.",
   "Closing…": "닫는 중…",
+  "Colour": "색상",
   "Copy Address": "주소 복사",
   "Copy Address, Open {0}": "주소 복사 후 {0} 열기",
   "Could not read this vault.": "이 보관함을 읽을 수 없습니다.",
@@ -59,6 +61,7 @@
   "In Settings, AutoFill, click your browser.": "설정의 자동 완성에서 브라우저를 클릭하세요.",
   "In a login field, pick {0}.": "로그인 입력란에서 {0}을(를) 선택하세요.",
   "In the original vault, choose Add device, then Scan backup QR.": "원래 보관함에서 ‘기기 추가’를 선택한 다음 ‘백업 QR 스캔’을 선택하세요.",
+  "In use": "사용 중",
   "It lies in the folder “{0}”, where another version of Vulti kept it. Nothing was changed. Put that version back to open it.": "다른 버전의 Vulti가 보관하던 폴더 ‘{0}’에 있습니다. 변경된 내용은 없습니다. 열려면 그 버전으로 되돌리세요.",
   "It offers to save a new login.": "새 로그인을 저장할지 물어봅니다.",
   "It was sent, but the owner has not shown it since. Remove it, and this device no longer has it.": "보냈지만 그 후 소유자가 표시하지 않았습니다. 제거하면 이 기기에 더 이상 남지 않습니다.",
@@ -192,5 +195,6 @@
   "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them.": {
     "other": "이 휴대전화에 저장한 암호 {0}개가 아직 동기화되지 않았습니다. 동기화하려면 다른 기기에서 Vulti를 여세요."
   },
-  "{0}'s saves waiting for review ({1})": "{0}의 저장, 검토 대기 중({1})"
+  "{0}'s saves waiting for review ({1})": "{0}의 저장, 검토 대기 중({1})",
+  "{0}, in use": "{0}, 사용 중"
 }

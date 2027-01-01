@@ -212,6 +212,17 @@ pub struct VaultRoute {
     /// The window opened over another vault than the one before it: the system's list of passkeys and codes is still that one's.
     came: bool = false
     next: IncomingBackup = IncomingBackup {}
+    /// The window stays as it is when another vault comes to the front, and the toolkit tells its size only when that changes: how wide and high it is, and whether it has the keys.
+    size: Option<(f32, f32, bool)> = .None
+}
+/// What the vault that goes leaves the next one of the window they share.
+fn App.leave_window(s: App, mut r: VaultRoute) { r.size = .Some((s.w, s.tall, s.frontmost)) }
+fn App.take_window(mut s: App, r: VaultRoute) {
+    let .Some((w, h, front)) = r.size else { return }
+    s.w = w
+    s.tall = h
+    s.frontmost = front
+    s.fit_height()
 }
 
 fn App.clear_backup(mut s: App) {

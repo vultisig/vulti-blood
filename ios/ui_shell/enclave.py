@@ -31,13 +31,12 @@ for state, auth in [('keys','mine'),('k.keys','k.drawn')]:
 for fn in ['hand','drive','opened']:
     i=s.index('needs { ',s.index('fn '+fn+'('))+8
     s=s[:i]+services+', '+s[i:]
-for fn in ['event','closed','event_drawing']:
+for fn in ['event','closed','event_drawing','one_event']:
     i=s.index('needs { ',s.index('fn '+fn+'('))+8
-    s=s[:i]+'std.Unsafe, '+(services+', ' if fn == 'event_drawing' else '')+s[i:]
+    s=s[:i]+'std.Unsafe, '+(services+', ' if fn in ('event_drawing','one_event') else '')+s[i:]
 # Since 0.0.27 a function gives out a layer over Apple's calls only if it was handed those: the frame is handed them by its two callers.
-for bar in ['PhoneBar, LiveActions, LiveSheets', 'PlainBar, WalkActions, WalkSheets']:
-    sub('provide { '+bar+' } { event_drawing(h, kind, mods, a, b, now, still, text) }',
-        'provide { '+services+' } { provide { '+bar+' } { event_drawing(h, kind, mods, a, b, now, still, text) } }')
+sub('provide { PhoneBar, LiveActions, LiveSheets, OutsideC } {', 'provide { '+services+', PhoneBar, LiveActions, LiveSheets, OutsideC } {')
+sub('provide { PlainBar, WalkActions, WalkSheets, Scripted(said) } {', 'provide { '+services+', PlainBar, WalkActions, WalkSheets, Scripted(said) } {')
 sub('let h = opened(begun, previous, wake, resume)', 'let h = provide { ui_shell.times.Sys, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.keychain.Sec, ui_keys.Swift } { opened(begun, previous, wake, resume) }')
 sub('provide { ui.WindowHost, std.sys.Host','provide { std.Unsafe, ui.WindowHost, std.sys.Host')
 sub('let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")', """provide { ui_shell.keychain.Sec } { k.identity = phone_identity() }

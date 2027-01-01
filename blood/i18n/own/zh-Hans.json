@@ -13,6 +13,7 @@
   "Blue": "蓝色",
   "Both": "两者",
   "Browser extension": "浏览器扩展",
+  "Change": "更改",
   "Check a copy": "检查一份副本",
   "Check your key": "检查你的密钥",
   "Checks it's you before anything opens or fills.": "在打开或填充任何内容之前确认是你本人。",
@@ -28,6 +29,7 @@
   "Click Load unpacked, choose {0} in Downloads. Keep it there.": "点按“加载已解压的扩展程序”，选择“下载”中的 {0}。请将它留在那里。",
   "Click Load unpacked, choose {0}.": "点按“加载已解压的扩展程序”，选择 {0}。",
   "Closing…": "正在关闭…",
+  "Colour": "颜色",
   "Copy Address": "拷贝地址",
   "Copy Address, Open {0}": "拷贝地址并打开 {0}",
   "Could not read this vault.": "无法读取此保险库。",
@@ -59,6 +61,7 @@
   "In Settings, AutoFill, click your browser.": "在“设置”的“自动填充”中点按你的浏览器。",
   "In a login field, pick {0}.": "在登录栏中选择 {0}。",
   "In the original vault, choose Add device, then Scan backup QR.": "在原保险库中选择“添加设备”，然后选择“扫描备份二维码”。",
+  "In use": "已使用",
   "It lies in the folder “{0}”, where another version of Vulti kept it. Nothing was changed. Put that version back to open it.": "它位于文件夹“{0}”中，由另一个版本的 Vulti 保存在那里。未作任何更改。请恢复该版本以打开它。",
   "It offers to save a new login.": "它会提示保存新的登录信息。",
   "It was sent, but the owner has not shown it since. Remove it, and this device no longer has it.": "已发送，但所有者此后一直没有显示它。移除后，此设备将不再保留它。",
@@ -192,5 +195,6 @@
   "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them.": {
     "other": "此手机上保存的 {0} 个密码尚未同步。请在你的其他设备上打开 Vulti 以同步。"
   },
-  "{0}'s saves waiting for review ({1})": "{0} 保存的内容，等待查看（{1}）"
+  "{0}'s saves waiting for review ({1})": "{0} 保存的内容，等待查看（{1}）",
+  "{0}, in use": "{0}，已使用"
 }

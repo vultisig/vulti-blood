@@ -91,7 +91,8 @@ pub enum Answer {
     TooLarge { path: str }
     Saved { path: str }
     /// A recovery export whose destination matched the exact bytes written.
-    CheckedSave { path: str, picture: bool }
+    /// `gone`: of the copies of this picture that were saved before, those that are not there any more, or are something else now (Android).
+    CheckedSave { path: str, picture: bool, gone: Vec<str> = [] }
     File { path: str, bytes: Vec<u8> }
     Folder { path: str, bookmark: Vec<u8> }
     Text { text: str }

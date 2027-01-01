@@ -82,6 +82,8 @@ struct Auto {
     /// which is another number for each device, for the other may do the same.
     back: u64 = 0,
     lag: u64 = 0,
+    /// When that was last.
+    backed: u64 = 0,
     /// Until then a session was lost or the network came back a short while ago: no more than `AGAIN_SOON` between two dials.
     quick: u64 = 0,
     /// `auto` said something else than before.
