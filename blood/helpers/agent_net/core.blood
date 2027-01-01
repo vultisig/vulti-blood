@@ -206,8 +206,9 @@ fn Hub.settled(mut h: Hub) needs { Vulti, Ways, std.os.Libc } {
             defer Fields.wipe(move f)
             // The key's window passed: it waits for the next Get.
             if f.len() > 1 {
+                let was = h.unplaced()
                 h.store.accept(p, w.sealed, f.get(1), h.key)?
-                h.ask_where()
+                h.ask_where(was)
                 h.drop_waiting(w.sealed)
             }
         } catch { Oops { .. } => h.drop_waiting(w.sealed) }

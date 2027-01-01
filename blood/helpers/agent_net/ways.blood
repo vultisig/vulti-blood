@@ -16,6 +16,8 @@ pub service Ways {
     fn next(sid: str, n: u64) -> Option<Vec<u8>>;
     fn over(sid: str) -> bool;
     fn not_found(sid: str) -> bool;
+    /// Why the host of a code does not take it, if it said so; "".
+    fn refused(sid: str) -> str;
     /// The sessions in use, each turn: the others are hung up once what was sent has gone.
     fn keep(all: [str]);
     /// What rings when there is something to look at; -1: nothing does.
@@ -33,6 +35,7 @@ pub layer Road(way: road.Road, hears: i32, dir: str): Ways needs { Vulti, std.sy
     fn next(sid: str, n: u64) -> Option<Vec<u8>> { way.next(sid, false, n) }
     fn over(sid: str) -> bool { way.over(sid) }
     fn not_found(sid: str) -> bool { way.not_found(sid) }
+    fn refused(sid: str) -> str { way.refused(sid) }
     fn keep(all: [str]) { let t: Vec<(str, bool)> = []; for s in all { t.push((s.clone(), false)) }; way.keep(t); keep_keys(way, dir) }
     fn bell() -> i32 { hears }
     fn quiet() { let room: [u8; 256] = [0; 256]; loop { match try std.os.Libc.read(hears, mut room) { .Ok(n) => if n <= 0 { return }, .Err(e) => if e.code != std.os.EINTR { return } } } }
@@ -76,6 +79,7 @@ layer Alone: Ways {
     fn next(_sid: str, _n: u64) -> Option<Vec<u8>> { .None }
     fn over(_sid: str) -> bool { true }
     fn not_found(_sid: str) -> bool { true }
+    fn refused(_sid: str) -> str { "" }
     fn keep(_all: [str]) {}
     fn bell() -> i32 { -1 }
     fn quiet() {}

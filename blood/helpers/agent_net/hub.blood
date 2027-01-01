@@ -97,13 +97,18 @@ fn Hub.see_again(mut h: Hub) needs { std.sys.Clock } { h.hurry = true; h.used = 
 /// A line came from the agent's client (`mcp`).
 pub fn Hub.asked(mut h: Hub) needs { std.sys.Clock } { let now = now_ms(); if now - h.used >= USED_AGAIN_MS { h.hurry = true }; h.used = now }
 
-/// A package is in use now that names a device of the owner's whose address is not known, as one that took another's place. The others say where each is as a session
-/// begins, and never later: so those that are open begin again. (The app's: core/auto.blood, `unplaced`.)
-fn Hub.ask_where(mut h: Hub) needs { std.os.Libc } {
-    let m = h.store.member() ?? return
-    let all = true
-    for (k, _) in m.roster { if k >= 1 && k <= 3 && m.tc(k) == "" { all = false } }
-    if !all { for c in mut h.conns { if c.phase == .Open { c.guest.finished = true; c.guest.anew = true } } }
+/// The owner's devices whose address is not known, by number and key.
+fn Hub.unplaced(h: Hub) -> str needs { std.os.Libc } {
+    let m = h.store.member() ?? return ""
+    let t = ""
+    for (k, v) in m.roster { if k >= 1 && k <= 3 && m.tc(k) == "" { t.push("$k ${b64(v)} ") } }
+    t
+}
+/// A package is in use now that names a device whose address is not known, and was not among those before (`was`), as one that took another's place. The others say where each
+/// is as a session begins, and never later: so those that are open begin again. (The app's: core/auto.blood, `unplaced`.)
+fn Hub.ask_where(mut h: Hub, was: str) needs { std.os.Libc } {
+    let now = h.unplaced()
+    if now != "" && now != was { for c in mut h.conns { if c.phase == .Open { c.guest.finished = true; c.guest.anew = true } } }
 }
 
 /// How often, now: 0, not often.
@@ -151,9 +156,13 @@ pub fn Hub.stop(mut h: Hub) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } {
     h.browsing = false
     for c in mut h.conns {
         if c.phase == .Open { try { c.send(message("bye"))? } catch { Oops { .. } => {} } }
+        // Not for its rest: what is begun anew at once (a save that is to go) finds the same host again.
+        Ways.done(c.sid, .Some(0))
         c.close()
     }
     h.conns = []
+    // Hung up now, and not at the end of the next turn, which may sleep for long: a new one to the same device would be let go for the sake of this.
+    h.keep()
 }
 
 pub fn Hub.close(mut h: Hub) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } {

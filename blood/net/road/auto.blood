@@ -453,6 +453,8 @@ fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
         if h.due > now || h.next_at > now || h.next >= h.at.len() { continue }
         // One address after the other; the first that answers cuts the rest.
         if h.busy && h.next == 0 { continue }
+        // There is a session with it still, and this one would be let go (`knock_on`). Its end says when the host is looked at again (`parted`).
+        if h.next == 0 && s.sessions.any({ x => x.auto && !x.over && x.instance == h.instance }) { s.auto.seen[i].due = now + RETRY; continue }
         s.auto.seen[i].busy = true
         s.auto.seen[i].next = h.next + 1
         s.auto.seen[i].next_at = now + NEXT_ADDRESS

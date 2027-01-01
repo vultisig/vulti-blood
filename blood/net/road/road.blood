@@ -565,6 +565,15 @@ pub fn Road.not_found(r: Road, sid: str) -> bool {
     })
 }
 
+/// What a host said of a guest's `hello` that it does not take, if that is the end of it ("handshake failed": the code is used up; "too busy"): another host may still have the
+/// code, so the search goes on, and the caller says whether it waits for that. "": nothing was said, or only that it is not the host.
+pub fn Road.refused(r: Road, sid: str) -> str {
+    r.all.with_mutex({ mut s =>
+        for x in s.sessions { if x.sid == sid && !x.joined && x.refusal.len() > 0 { let t = reason(x.refusal); return if t == "unknown session" { "" } else { t } } }
+        ""
+    })
+}
+
 /// What is wrong at the relay, in English and for a log or a line of small print: one that is not trusted, speaks no TLS 1.3, or hangs up.
 /// "": nothing, or only that there is no network. While a code waits or is dialled. No address and no key is in it. The bell rings for it.
 pub fn Road.trouble(r: Road) -> str { r.all.with_mutex({ mut s => if s.dial_trouble.is_empty() { s.trouble.clone() } else { s.dial_trouble.clone() } }) }
@@ -895,7 +904,10 @@ fn doubts(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
     for x in mut s.sessions {
         let .Some(at) = x.near else { continue }
         if x.over || !x.joined { continue }
-        if s.found.any({ f => f.at.any({ a => a.with_port(0) == at.with_port(0) }) }) { x.seen = true; x.doubt = 0 } else if x.seen {
+        if s.found.any({ f => f.at.any({ a => a.with_port(0) == at.with_port(0) }) }) { x.seen = true; x.doubt = 0 } else if s.looking == 0 {
+            // Nobody looks at the network any more: that says nothing of the host.
+            x.seen = false
+        } else if x.seen {
             x.seen = false
             x.doubt = now + PROBE
             ask.push((x.id, at))

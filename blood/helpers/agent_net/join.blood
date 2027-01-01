@@ -194,7 +194,7 @@ fn Hub.open_share_host(mut h: Hub, qr: str, sid: [u8], tc: str, mut all: Vec<Con
             h.still_waiting()
             Ways.keep([name.clone()])
             let got = try { c.next()? } catch { Oops { kind, why } => {
-                if kind == "eof" && Ways.not_found(name) { fail Oops { kind: "unreached", why: "no hub found" } }
+                if kind == "eof" && Ways.not_found(name) { fail bad("no hub found") }
                 fail Oops { kind, why }
             } }
             if move got is .Some(m) {
@@ -206,7 +206,9 @@ fn Hub.open_share_host(mut h: Hub, qr: str, sid: [u8], tc: str, mut all: Vec<Con
                 }
                 continue
             }
-            if now_ms() >= c.until { fail Oops { kind: "unreached", why: "no hub found" } }
+            let no = Ways.refused(name)
+            if no != "" { fail Oops { kind: "remote", why: no } }
+            if now_ms() >= c.until { fail bad("no hub found") }
             let _ = wait_all(-1, 100)
         }
     } catch { Oops { kind, why } => {
