@@ -139,4 +139,8 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 23. **The pace's counts, to your question on 18:** yes, searches that found no phone may be counted. A count and the time of the last one, written over in place, no list; no address, name or signal strength; gone once the pace has run out or the app was opened by hand. The same for the noes. And a test of the 3 s pace among the automated ones.
 
+24. **The phone's side now sends the ask** (18:34 UTC). `vulti-wip/android-watch` b914272b3: the ask's advertisement (at most 20 s), connecting every 0.25 s meanwhile, 7 (30 s), 6, and Cancel closes the session. By tests only; no watch has seen it. It has been through add and unlock with 26.9's own watch app on two emulators, one run each.
+   - **On your two emulators, with your `wear-wake`:** lock the phone's app, press Unlock: does the watch wake to the notice with its app closed? Then the tap, and the phone opens. Count ten asks: notices, seconds to the notice, seconds to open. Then Cancel, a no on the watch, two asks at once, the code beside it after 2.5 s, whoever answers first.
+   - The real watch still rests until the owner says otherwise in your session.
+
 ## Done
