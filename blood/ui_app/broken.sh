@@ -640,6 +640,15 @@ the vault's file unread: said to be again at the first start~app/core/stored.blo
 the vault's file unread: it is not noted~app/core/stored.blood~s/let _ = app\.device\.Disk\.write(UNREAD_BEFORE, \[\]); \.Once/.Once/~the main vault's file at the starts
 the vault's file unread: a start that reads it forgets nothing~app/core/stored.blood~s/{ if !(before is \.Some(\.None)) { app\.device\.Disk\.remove(UNREAD_BEFORE) }; return \.No }/{ return .No }/~the main vault's file at the starts
 the vault's file unread: this run's own note counts~app/core/stored.blood~s/if noted { \.Once } else { \.Again }/.Again/~the main vault's file at the starts
+main file: a damaged one is not put back~app/core/beside.blood~s/^    if reads(now) { return }$/    return/~reads as no vault is put back
+main file: one that reads is written over~app/core/beside.blood~s/^    if reads(now) { return }$//~reads and is not what it was
+main file: a copy that nothing speaks for is put back~app/core/beside.blood~s/if sum_of(c) == sum \&\& reads(c) {/if reads(c) {/~reads as no vault is put back
+main file: the app's start does not look~app/work.blood~s/^    app.beside.mend_main()$//~reads as no vault is put back
+main file: a save for one that is not what it was~app/core/inbox.blood~s/^    if base == "main" \&\& app.beside.in_doubt(main)? .*//~reads and is not what it was
+main file: the unlock takes its own vault for another~app/core/stored.blood~s/ \&\& !app.beside.was_main(blob)$//~reads and is not what it was
+main file: another vault's sum stays for ever~app/core/beside.blood~s/if sum_of(b) == t { m.set(/if true { m.set(/~reads and is not what it was
+main file: the copy stays for another vault~app/core/beside.blood~s/for f in \[COPY, /for f in [/~the copy goes with the vault
+main file: the copy is made at each start~app/core/beside.blood~s/if copy != .Some(now.clone()) \&\& /if /~has a copy from the first start on
 the vault's file unread: no way out at the second start~app/own_keys.blood~s/\&\& s\.main_unread == \.Again \&\&/\&\& false \&\&/~the vault's file cannot be read
 the vault's file unread: the page at the first start~app/own_keys.blood~s/s\.main_unread == \.Again \&\&/s.main_unread != .No \&\&/~the vault's file cannot be read
 backup: a file that could not be read is laid on the folder~app/screens/backup.blood~s/s\.sharing\.auto_unread = read\.unread > 0/s.sharing.auto_unread = false/~the page: a backup, a restore of it, a file that is none, an

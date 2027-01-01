@@ -18,6 +18,7 @@ fn App.said(s: App, e: app.call.Fault) -> str {
         x if x == app.places.UNREAD_SAID => return s.t(app.places.UNREAD_SAID)
         x if x == app.stored.TAKEN => return s.t(app.stored.TAKEN)
         x if x == app.stored.MAIN_UNREAD => return s.t(app.stored.MAIN_UNREAD)
+        x if x == app.stored.MAIN_DOUBT => return s.t(app.stored.MAIN_DOUBT)
         "unknown device" => return s.t("Not one of your devices")
         // The disk took it not: no room, or it cannot be written (`stored.unwritten`).
         "not written" => return s.t("Not saved")
@@ -38,6 +39,7 @@ fn App.said(s: App, e: app.call.Fault) -> str {
 /// At launch.
 pub fn App.load(mut s: App) needs { app.device.Disk } {
     s.vaults = app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}
+    app.beside.mend_main()
     s.look_at_main()
     if s.unread { s.error = s.unread_said() }
     s.main_one = app.stored.main_one_device()

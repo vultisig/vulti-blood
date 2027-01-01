@@ -31,6 +31,7 @@
   "Copy Address": "Adresse kopieren",
   "Copy Address, Open {0}": "Adresse kopieren, {0} öffnen",
   "Could not read this vault.": "Dieser Tresor konnte nicht gelesen werden.",
+  "Could not save while locked. Unlock your vault once.": "Speichern war gesperrt nicht möglich. Entsperre deinen Tresor einmal.",
   "Could not save the new key. Keep both pictures.": "Der neue Schlüssel konnte nicht gesichert werden. Behalte beide Bilder.",
   "Could not select this vault. Try again.": "Dieser Tresor konnte nicht gewählt werden. Versuche es erneut.",
   "Developer mode": "Entwicklermodus",

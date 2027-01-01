@@ -31,6 +31,7 @@
   "Copy Address": "アドレスをコピー",
   "Copy Address, Open {0}": "アドレスをコピーして{0}を開く",
   "Could not read this vault.": "この保管庫を読み取れませんでした。",
+  "Could not save while locked. Unlock your vault once.": "ロック中は保存できませんでした。保管庫を一度ロック解除してください。",
   "Could not save the new key. Keep both pictures.": "新しいキーを保存できませんでした。両方の画像を残しておいてください。",
   "Could not select this vault. Try again.": "この保管庫を選択できませんでした。もう一度お試しください。",
   "Developer mode": "デベロッパー モード",

@@ -594,6 +594,8 @@ pub fn has_no_vault() -> bool needs { app.device.Disk } {
 
 /// Said where `MAIN` cannot be read, with the ways to the vault that there are all the same.
 pub const MAIN_UNREAD: str = "This vault's file on this device can't be read. Nothing was changed. Close Vulti and open it again. If this stays, your vault still opens on your other devices, and a backup with its key opens on a new one."
+/// Said where a save is refused while locked, for `MAIN` is not what it was (`app.beside.in_doubt`).
+pub const MAIN_DOUBT: str = "Could not save while locked. Unlock your vault once."
 /// The note that `MAIN` could not be read at a start of the app. Empty, and gone with the first start that reads it.
 const UNREAD_BEFORE: str = "main/unread"
 /// Whether the main vault's file can be read, there or not. `Once`: this is the first start at which it cannot, or nobody can tell. `Again`: nor could it be
@@ -650,7 +652,8 @@ pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fau
     let blob = blob_of_vault(s.vault)?
     // Another vault than before: what lay beside that one was its own (`setMain`). Where it cannot be read nobody knows which it is: refused, and nothing is cleared.
     let .Some(was) = app.device.Disk.checked_read(MAIN) else { fail app.call.Fault { tag: app.call.OTHER, why: MAIN_UNREAD } }
-    let new = was != .Some(blob.clone())
+    // The same vault, whose file was damaged or lost: what lies beside it is its own still.
+    let new = was != .Some(blob.clone()) && !app.beside.was_main(blob)
     if new {
         for n in app.device.Disk.names(app.inbox.FOLDER) { if n.ends_with(".note") || n.ends_with(".notes") { app.device.Disk.remove("${app.inbox.FOLDER}/$n") } }
         app.beside.clear()
@@ -744,7 +747,7 @@ fn all_held() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } 
     let before = names_or(mut listed, "slots")
     // What needs no name and shows a vault first: a disk that fails half way has less of it left.
     for n in before { app.device.Disk.remove("slots/$n") }
-    for f in [MAIN, ROSTER] { app.device.Disk.remove(f) }
+    for f in [MAIN, app.beside.COPY, ROSTER] { app.device.Disk.remove(f) }
     app.quick.erase()
     app.beside.clear()
     for f in ["quick-decoy.bin", app.fill.CODES_OUT, app.inbox.DONE] { app.device.Disk.remove(f) }
@@ -780,7 +783,7 @@ pub fn Stored.remove(s: Stored) -> bool needs { app.device.Disk, key_shares.Vc }
 fn Stored.remove_held(s: Stored) -> bool needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let main = s.is_main()?
     if main {
-        for f in [MAIN, ROSTER] {
+        for f in [MAIN, app.beside.COPY, ROSTER] {
             if app.device.Disk.checked_remove(f).is_none() { fail unwritten() }
         }
         app.beside.clear()
