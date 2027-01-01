@@ -231,7 +231,7 @@ layer Days: app.host.Host needs { ui_shell.words.Words } {
     fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
     fn leave(_ticket: u64) { }
     fn end(move _a: ui_shell.jobs.Answer) { }
-    fn now(ask: app.host.Now) -> app.host.Said {
+    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Boot { return app.host.standing() }
         match ask {
             .Day { at } => .Text { text: "day ${at / 86400}" }, .Time { at } => .Text { text: "${at / 3600 % 24} h" }, .DayAndTime { at } => .Text { text: "day ${at / 86400}, ${at / 3600 % 24} h" }
             .When { at, now } => match ui_shell.words.when(at, now) { .Today => .Text { text: "today" }, .Yesterday => .Text { text: "yesterday" }, .Earlier => .No }
@@ -401,6 +401,9 @@ test "in the decoy what was used is written into the decoy, and the vault it hid
             for e in w.s.open.contents.entries { if e.host == "decoy.example" { id = e.id.clone() } }
             assert !id.is_empty()
             w.send(.Open { id: id.clone() })
+            w.settle()
+            // It goes to the disk with the Lock.
+            w.send(.Lock)
             w.settle()
             w.s.close()
 

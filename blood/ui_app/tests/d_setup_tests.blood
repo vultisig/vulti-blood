@@ -44,7 +44,7 @@ layer Bundle: app.host.Host {
     fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
     fn leave(_ticket: u64) { }
     fn end(move _a: ui_shell.jobs.Answer) { }
-    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Tongue { .Text { text: "/Applications/Vulti Blood.app/Contents/Resources\nen-AU" } } else { .No } }
+    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Boot { return app.host.standing() }; if ask is .Tongue { .Text { text: "/Applications/Vulti Blood.app/Contents/Resources\nen-AU" } } else { .No } }
 }
 
 layer Mounted: app.host.Host {
@@ -52,7 +52,7 @@ layer Mounted: app.host.Host {
     fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
     fn leave(_ticket: u64) { }
     fn end(move _a: ui_shell.jobs.Answer) { }
-    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Tongue { .Text { text: "/tmp/.mount_vulti-gjkEGP/opt/vulti-blood/share/vulti-blood\nen-AU" } } else { .No } }
+    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Boot { return app.host.standing() }; if ask is .Tongue { .Text { text: "/tmp/.mount_vulti-gjkEGP/opt/vulti-blood/share/vulti-blood\nen-AU" } } else { .No } }
 }
 
 test "the helper of this copy, by where its resources are: a Mac's bundle, a folder of Linux; elsewhere its bare name" {

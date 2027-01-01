@@ -569,6 +569,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 77. **4463 on the iPhone** (on the owner's yes, over 4462). Your finding is in it, and your measurement on Apple's kernel is what it was waiting for. (a) The start, the vault, the link. (b) The phone away for some minutes, screen off, app left in front; back: one code at the first try, and the processor at rest over two minutes. Again with the app in the background, and once with the Wi-Fi off in between. (c) The same on the phone that showed the 97 %, for as long as it did then. Whoever presses Share presses Done after it: the next ask still waits unseen behind a code (being mended).
 
+79. **Two network tests on macOS again.** `auto`, "a session whose address Bonjour takes back": by networking's reading the test's fault (a listener with queue 0, which macOS takes for the longest); `vulti-wip/road-mac-test` 2ad2a7f16 uses 1. Run it on the Mac and say green or red. The ordering mend for "incomplete message" is `vulti-wip/ways-order`; its `lanes` tests on the Mac too, once they are on main. (78 is kept for the in-place rehearsal.)
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

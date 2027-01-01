@@ -35,6 +35,7 @@ require_line "$own" 'pub const PHONE_GROUP: str = "group.org.vulti.blood.shared"
 require_line "$own" 'pub const PHONE_SHARED: str = "org.vulti.blood.shared"' 'shared service'
 require_line "$entry" 'ui_shell.keychain.Store { service: "org.vulti.blood" }' 'device key service'
 require_line "$entry" 'ui_shell.keychain.Store { service: "org.vulti.blood.shared", group: "243DQ8379V.org.vulti.blood.shared" }' 'shared key service'
+require_line "$entry" 'fn lookups_store() -> Option<ui_shell.keychain.Store> { .Some(phone_shared()) }' 'count of lookups'
 require_line "$here/main.m" 'static NSString *const Name = @"Vulti Blood";' 'folder'
 require_line "$here/main.m" 'NSString *home = [NSString stringWithFormat:@"%@/Library/Application Support/%@", NSHomeDirectory(), Name];' 'storage path'
 require_line "$here/../../mac/ui-shell/keys/TestGroup.h" 'NSString *identifier = @"org.vulti.blood", *service = @"org.vulti.blood";' 'migration service'

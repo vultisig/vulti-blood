@@ -160,6 +160,15 @@ fn arranged(mut t: app.auto_tests.Three, m: key_shares.sjson.Val, member: bool, 
     t.c.now = now
     t.rounds(1)
     provide { app.device.Memory(t.a.f) } { t.a.w.s.open.save(e, now)? }
+    // More logins of the site, each with a code of two devices.
+    if m.get("more") is .Some(more) { if more.is_array() {
+        let it = more.elems()
+        while it.next(more) is .Some(x) {
+            let o = app.core_tests.login(text(m, "host"), text(x, "username"), text(x, "password"), "", now)?
+            o.totp = .Some(vault.entry.Totp { secret: text(x, "secret"), issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false })
+            provide { app.device.Memory(t.a.f) } { t.a.w.s.open.save(o, now)? }
+        }
+    } }
     t.a.w.s.fill()
     if member {
         let s = app.joined_tests.state(t.a)
@@ -211,6 +220,14 @@ fn two(m: key_shares.sjson.Val, d: std.sync.Shared<std.sync.Mutex<app.doors.Tabl
                 app.adding_tests.lock(mut t.b, t.wire)
                 let _ = app.adding_tests.unlock(mut t.a, mut t.b, t.wire)
                 say(if t.b.w.s.open.there() { "done" } else { "still locked" })
+                continue
+            }
+            if what == "lock" {
+                // Both, and they find each other again, as after the arranging.
+                if t.a.w.s.open.there() { app.adding_tests.lock(mut t.a, t.wire) }
+                if t.b.w.s.open.there() { app.adding_tests.lock(mut t.b, t.wire) }
+                t.meet("Mac A", "Phone B")
+                say(if t.b.w.s.open.there() { "still open" } else { "done" })
                 continue
             }
             // The owner's device comes in reach, as the network has it when somebody opens it.

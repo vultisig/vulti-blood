@@ -563,10 +563,10 @@ fn Engine.ask_where(mut e: Engine) needs { std.sys.Clock, std.sys.Random, std.sy
     let more = e.asked_at != 0 && !e.asked_more && t.ns >= e.asked_at + ASK_MORE_NS
     let anew = e.asks.is_empty_linear() && (e.asked_at == 0 || t.ns >= e.asked_at + ASK_NS)
     if (!more && !anew) || !e.lacks_way() { return }
+    e.asked_more = !anew
     let hosts = e.askable()
     if hosts.is_empty() { return }
     if anew { e.asked_at = t.ns; e.answered.clear() }
-    e.asked_more = !anew
     let (from, to) = if anew { (0u64, ASK_FIRST) } else { (ASK_FIRST, ASK_MOST) }
     for n in from..std.num.min<u64>(to, hosts.len()) {
         for six in [false, true] {

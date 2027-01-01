@@ -40,7 +40,7 @@ layer Web(n: std.sync.Shared<std.sync.Mutex<Net>>): app.host.Host {
     }
     fn leave(ticket: u64) { n.with_mutex { mut x => x.out.retain { o => o.0 != ticket } } }
     fn end(move _a: ui_shell.jobs.Answer) { }
-    fn now(ask: app.host.Now) -> app.host.Said {
+    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Boot { return app.host.standing() }
         match ask {
             .Flag { key } => if key == "breachCheck" && n.with_mutex(|mut x: Net| -> bool { x.on }) { .Yes } else { .No }
             .SetFlag { key, on } => { if key == "breachCheck" { n.with_mutex { mut x => x.on = on } }; .Yes }
