@@ -1158,15 +1158,7 @@ pub fn App.field_id(s: App, at: u64) -> ui.Id {
     let f = if s.sheet == .None { page.child("t$at") } else { s.base().child("sheet").child("in").child("mid").child("panel").child(s.rows_key()).child(s.box_of(at)).child("s").child("rows").child("t$at") }
     if at >= TYPED || !s.secure_now(at) { return f }
     // One of several lines scrolls in a box of its own (`key_lines`).
-    if s.sheet != .None && s.many_lines(at) { s.base().child("sheet").child("in").child("mid").child("panel").child(s.rows_key()).child(s.box_of(at)).child("s").child("rows").child("k$at").child("in").child("t$at").child("in") } else { f.child("in") }
-}
-
-/// Whether it is a field of several lines: the notes, a key.
-fn App.many_lines(s: App, at: u64) -> bool {
-    if at == NOTES { return true }
-    let .Item { kind, .. } = s.sheet else { return false }
-    let kinds = item.KINDS
-    at >= ITEM && (if item.kind(kinds, kind) is .Some(k) { at - ITEM < k.fields.len() && k.fields[at - ITEM].multiline } else { false })
+    if s.sheet != .None && (at == NOTES || s.many_lines(at)) { s.base().child("sheet").child("in").child("mid").child("panel").child(s.rows_key()).child(s.box_of(at)).child("s").child("rows").child("k$at").child("in").child("t$at").child("in") } else { f.child("in") }
 }
 
 /// On iPhone the network name and visible card fields need a real editor to ask UIKit
