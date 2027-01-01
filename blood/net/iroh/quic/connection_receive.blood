@@ -78,7 +78,7 @@ priv fn read_batch(mut c: Connection, mut batch: Batch, at: std.time.Instant, is
         if !good && is_here { check_stateless_reset(mut c, datagram_bytes(batch, d)) }
         if begun is .Some(id) && !good {
             // Somebody else's, or damaged: the path was never there, and its number is still to be used.
-            if turn_to(mut c, 0) { c.ways.others.retain { w => w.way.id != id } }
+            leave_unopened(mut c, id)
         }
         note_way(mut c)
     }

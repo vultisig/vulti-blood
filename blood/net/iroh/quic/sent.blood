@@ -133,6 +133,8 @@ priv struct SentPackets {
     pub largest_sent: Option<u64> = .None
     /// The largest number the peer has acknowledged, but for `elsewhere`.
     pub largest_acked: Option<u64> = .None
+    /// The smallest number in the first ACK there was.
+    pub first_acked: Option<u64> = .None
     /// The last packets above `largest_acked` that went to another address. They may have overtaken those
     /// before them just because their way was shorter, so an ACK for one doesn't make those lost.
     priv elsewhere: Vec<u64> = []
@@ -220,6 +222,8 @@ priv fn take_ack(mut s: SentPackets, payload: [u8], largest: u64, ranges: AckRan
         result.any = true
     }
     let eliciting = false
+    let is_first = s.first_acked is .None
+    let first: Option<u64> = .None
     let largest_at: Option<std.time.Instant> = .None
     // Every packet here in a range is new, since they are taken out. So this takes no longer than there are
     // ranges and new packets, but for moving those that stay, of which `detect_lost` leaves no more below the
@@ -243,6 +247,7 @@ priv fn take_ack(mut s: SentPackets, payload: [u8], largest: u64, ranges: AckRan
             if p.kind is .Eliciting { s.large.carried = std.num.max<u64>(s.large.carried, p.bytes.to_u64()) }
             if !(p.kind is .Passive) && !(since is .Some(at) && p.sent_at <= at) { result.bytes += p.bytes.to_u64() }
             if p.number == largest { largest_at = .Some(p.sent_at) }
+            if is_first { first = .Some(p.number) }
         }
         result.any = true
         move_up(mut s, end, settled, gone)
@@ -251,6 +256,7 @@ priv fn take_ack(mut s: SentPackets, payload: [u8], largest: u64, ranges: AckRan
     }
     move_up(mut s, 0, settled, gone)
     drop_packets(mut s, gone)
+    if is_first { s.first_acked = first }
     if eliciting { result.rtt_from = largest_at }
     result
 }
@@ -321,6 +327,8 @@ priv fn packets_below(s: SentPackets, number: u64, count: u64) -> u64 {
 priv struct NewlyLost {
     /// When the last of them was sent, not counting those that weren't in flight.
     pub latest: Option<std.time.Instant> = .None
+    /// Its number.
+    pub top: u64 = 0
     /// The longest time between two ack-eliciting ones such that everything sent in between was lost
     /// too (RFC 9002 section 7.6.2).
     pub span: std.time.Duration = std.time.Duration { ns: 0 }
@@ -374,7 +382,7 @@ priv fn detect_lost(mut s: SentPackets, threshold: u64, delay: std.time.Duration
         large_lost(mut s.large, p.number, p.bytes.to_u64())
         result.count += 1
         s.lost.push(LostPacket { number: p.number, bytes: p.bytes.to_u64(), sent_at: p.sent_at, lost_at: now })
-        if result.latest is .None { result.latest = .Some(p.sent_at) }
+        if result.latest is .None { result.latest = .Some(p.sent_at); result.top = p.number }
     }
     // Packets are lost in order of number, but for the way this walk goes.
     let end = s.lost.len()

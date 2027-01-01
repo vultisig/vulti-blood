@@ -143,7 +143,7 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
     fn keep(all: [(str, bool)]) {
         way.keep(all)
         // What is wrong at the relay goes to the log alone, once, as in the Swift app (Tailcat.swift:886). It names no address and no key.
-        if news(logged, way.trouble()) is .Some(t) { std.sys.Stdio.eprintln("[vulti] relay: $t") }
+        if news(logged, way.trouble()) is .Some(t) { std.sys.Stdio.eprintln("[vulti] relay: $t$NOT_FOR_PEOPLE") }
         // What failed, by its step and the system's number: in a test build alone.
         if !app.build_kind.RELEASE { for n in way.notes() { std.sys.Stdio.eprintln("[vulti] road: $n") } }
         // It could not be kept: the address is another at the next start, and nothing is said of it, as in the Swift app.
@@ -151,6 +151,9 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
         if way.iroh_key() is .Some(k) { let t = k; let _ = app.net_identity.keep_iroh(store, held, t); std.text.zeroize(mut t) }
     }
 }
+
+/// Said behind the word above by a build that has what a cryptographer has yet to read: release/check.py looks for it in what was built.
+const NOT_FOR_PEOPLE: str = if app.build_kind.IROH_DIRECT { " (iroh may go directly: a test build)" } else { "" }
 
 /// The one or the other, said when the program runs: `Real` with a `way`, `Shelf` without one. With two layers in two `provide`s the compiler makes every
 /// function that has a `Link` below it twice, the window and all it calls too.

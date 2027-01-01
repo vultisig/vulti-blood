@@ -261,6 +261,14 @@ priv fn begin_way(mut c: Connection, id: u32, address: std.sys.SocketAddr, is_ou
     true
 }
 
+/// Takes back what `begin_way` did for a datagram that did not open. The IDs that the peer gave for the path stay for the one that does: they are said once.
+priv fn leave_unopened(mut c: Connection, id: u32) {
+    if !turn_to(mut c, id) { return }
+    let ids = std.mem.replace(mut c.peer_ids, PeerIds { active: [] })
+    if !ids.active.is_empty() || !ids.retiring.is_empty() { c.ways.spare.push((id, ids)) }
+    if turn_to(mut c, 0) { c.ways.others.retain { w => w.way.id != id } }
+}
+
 /// Asks whether the peer is there, and how large a datagram gets through (RFC 9000 section 8.2).
 priv fn ask_new_way(mut c: Connection) {
     c.validation = .Some(Validation { before_due: false, ..begin_validation(c, c.path.address) })

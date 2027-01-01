@@ -103,7 +103,8 @@ priv fn next_frame(payload: [u8], mut at: u64, kind: PacketKind) -> Option<Frame
     let frame_type = type_.value
     if frame_type > 0x1e && frame_type >> 1 != 0x18 && !is_path_frame(frame_type) { fail FrameError { error: .FrameEncodingError, frame_type } }
     // A type must be as short as it can be (RFC 9000 section 12.4).
-    if type_.len != varint_field_len(frame_type) || !may_carry(kind, frame_type) { fail FrameError { error: .ProtocolViolation, frame_type } }
+    // VULTI: nothing about paths before the handshake is done. Here and not in `may_carry`, which is upstream's to the byte and has a proof.
+    if type_.len != varint_field_len(frame_type) || !may_carry(kind, frame_type) || (kind is .ZeroRtt && is_path_frame(frame_type)) { fail FrameError { error: .ProtocolViolation, frame_type } }
     let end = at + type_.len
     let frame = parse_frame_body(payload, mut end, frame_type) catch { error => fail FrameError { error, frame_type } }
     at = end
@@ -123,8 +124,7 @@ priv fn may_carry(kind: PacketKind, frame_type: u64) -> bool {
         }
         .ZeroRtt => match frame_type {
             0x02 | 0x03 | 0x06 | 0x07 | 0x19 | 0x1b | 0x1e => false
-            // VULTI: nothing about paths before the handshake is done.
-            _ => !is_path_frame(frame_type)
+            _ => true
         }
     }
 }
