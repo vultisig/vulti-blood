@@ -33,9 +33,9 @@ Most memory at once, picture 1: 348 MB before, 368 after. How a system gives and
 
 | What | Result |
 |---|---|
-| `tests/told.rs`: 18 pairs, both readers on the same damaged pictures | the same strength 18 times; 205 pictures read both ways, no answer differs; 3 hidden whole by the Rust too, the same bytes |
+| `tests/told.rs`: 18 pairs, both readers on the same damaged pictures | the same strength 18 times; 205 pictures read both ways, and no answer that is strong enough differs; 3 hidden whole by the Rust too, the same bytes |
 | the other tests of harness-picture, -picture_gallery and -picture_key, but the slow vectors | all pass |
-| broken copies written for these changes | 15 of 15 caught (told and given 6, drawing and paper 4, in place 5) |
+| broken copies for these changes | 17 of 17 caught: 13 new, 4 whose line had changed |
 | `mac/differential/run.sh 1 emergency` | 0 wrong, 23 of 23 broken copies caught |
 | `mac/blood-ffi/residue.sh` | nothing left behind, on both back ends |
 
