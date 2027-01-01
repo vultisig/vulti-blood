@@ -559,6 +559,10 @@ b) Save two changes one right after the other: both are there. One line each.
 c) The same with a login edited, then only a swipe to the home screen. d) Press Save while another device's change is just coming in: the press is taken.
 KNOWN up to 4447, mend in 4448: a LOCKED device's ask for a 2FA code comes about 20 s late or not at all. Do not hunt for it, and unlock before you ask.
 
+**74. THE ASK AND A SLEEPING PHONE (2027-01-01 03:20 UTC, app-sync session), on 4448 or newer on BOTH, test vaults; not on 4447.** The Mac's app locked and at rest for a minute, the browser's extension asks for a 2FA code. Three cases, five times each on Wi-Fi, then on mobile data if the owner allows it:
+a) the iPhone in front with its list open; b) the iPhone's app in front, the phone locked, unlocked again after 30 s; c) another app in front on the iPhone, Vulti Blood opened after 30 s. Write down after how many seconds the card comes, counted from the moment the phone's app is in front, or "not";
+then Share, and after how long the code is in the page. In b) and c) the vault may ask for Face ID first: count from there. Which way the link went (local, direct, relay) as the app shows it.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
