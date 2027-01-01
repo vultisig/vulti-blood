@@ -49,7 +49,7 @@ def locked():
         b = next((x for x in ("OK", "Cancel", "Discard", "Done") if d.there(x, None, .2)), None); d.tap(b) if b else d.key("Escape"); time.sleep(.5)
     unlock(); time.sleep(1.5); told = said(); print("      an unlock with no room says:", told[:2]); d.tap("OK") if d.there("OK", None, .3) else None; ok("M", "an unlock with no room opens the vault", says("Lock", 3) and row("amber.example"), names()); got = password("amber.example"); ok("M", "and its logins can be read", got == KEEP["amber.example"]); home(); whole("used with no room")
 def alike():
-    """What is said on a full disk, step by step, in the vault and in its decoy: the same, or it tells one from the other."""
+    """What is said on a full disk, step by step, in the vault and in its decoy: the same."""
     for s in KEEP: d.tap(row(s)); d.tap("Show in decoy"); time.sleep(.6); home()
     lock(); heard = []
     for who in (None, "some other name"):

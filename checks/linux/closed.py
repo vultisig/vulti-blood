@@ -20,4 +20,19 @@ def enter(relay):
     open(T + "/cert", "wb").write(leaf + pem); open(T + "/key", "wb").write(key.private_bytes(ser.Encoding.PEM, ser.PrivateFormat.PKCS8, ser.NoEncryption()))
     roots = "/etc/ssl/certs/ca-certificates.crt"; open(T + "/roots", "wb").write(open(roots, "rb").read() + pem); open(T + "/hosts", "w").write("127.0.0.1 localhost\n" + "".join(f"127.0.0.1 {n}\n" for n in names))
     for a, b in (("roots", roots), ("hosts", "/etc/hosts")): sp.run(["mount", "--bind", f"{T}/{a}", b], check=True)
+    worse(os.environ.get("VULTI_NET", ""))
     return sp.Popen([os.path.abspath(relay), T + "/cert", T + "/key"], stderr=sp.DEVNULL)
+def worse(how):
+    """VULTI_NET, words with commas between: loss10 (of every hundred packets ten are lost, each way), rate300 (300 kbit a second for all of it), holes (every 40 seconds
+    nothing at all goes for 8). Packets as small as on a real network."""
+    import threading, time; do = lambda *a: sp.run(a, check=True)
+    if not how: return
+    do("ip", "link", "set", "lo", "mtu", "1400"); print(f"      a bad network: {how}", flush=True)
+    for w in how.split(","):
+        if w.startswith("loss"): do("iptables", "-A", "INPUT", "-i", "lo", "-m", "statistic", "--mode", "random", "--probability", str(int(w[4:]) / 100), "-j", "DROP")
+        elif w.startswith("rate"): do("tc", "qdisc", "add", "dev", "lo", "root", "tbf", "rate", w[4:] + "kbit", "burst", "8kb", "latency", "600ms")
+        elif w == "holes":
+            def holes():
+                while True: time.sleep(32); do("iptables", "-I", "INPUT", "1", "-i", "lo", "-j", "DROP"); time.sleep(8); do("iptables", "-D", "INPUT", "1")
+            threading.Thread(target=holes, daemon=True).start()
+        else: sys.exit(f"closed: no such network: {w}")
