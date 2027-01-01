@@ -8,7 +8,7 @@ layer Deaf(hung: bool): app.host.Host {
     fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
     fn leave(_ticket: u64) { }
     fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
-    fn now(_ask: app.host.Now) -> app.host.Said { .No }
+    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Boot { return app.host.standing() }; .No }
 }
 /// The threads: what the app makes by itself is never done, where `hung`.
 layer Left(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, hung: bool): app.Worker needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {

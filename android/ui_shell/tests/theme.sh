@@ -38,6 +38,8 @@ sed -n '/^    static final int RANG =/p; /^    static void appearance(/,/^    }/
 for activity in Main FillActivity; do
     echo "} class $activity extends Activity {" >> Theme.java
     sed -n '/^    static boolean dark(/p; /^    @Override public void onConfigurationChanged(/,/^    }/p' "$src/$activity.java" >> Theme.java
+    # The camera's picture under the bars: the field and the method that the callback above calls.
+    [ "$activity" != Main ] || sed -n '/^    private boolean overPicture;/p; /^    void overPicture(/,/^    }/p' "$src/Main.java" >> Theme.java
 done
 night=$(sed -n 's/^pub const NIGHT: i32 = //p' "$here/../phone.blood")
 day=$(sed -n 's/^pub const DAY: i32 = //p' "$here/../phone.blood")
@@ -56,6 +58,25 @@ class Theme {
             c.uiMode = 16;
             a.onConfigurationChanged(c);
             assert a.view.event == $day && a.view.icons;
+        }
+        // While the camera's picture lies under the bars their signs stay white, whatever the system's look becomes; after it they are the app's own.
+        Main m = new Main();
+        m.id = 1;
+        m.view = new BloodView();
+        Configuration c = new Configuration();
+        for (int last : new int[] {16, 32}) {
+            c.uiMode = 16;
+            m.onConfigurationChanged(c);
+            assert m.view.icons;
+            m.overPicture(true);
+            assert !m.view.icons;
+            for (int look : new int[] {32, 16, last}) {
+                c.uiMode = look;
+                m.onConfigurationChanged(c);
+                assert !m.view.icons && m.view.event == (look == 32 ? $night : $day);
+            }
+            m.overPicture(false);
+            assert m.view.icons == (last == 16);
         }
     }
 }

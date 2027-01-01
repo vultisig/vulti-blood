@@ -24,8 +24,6 @@ mkdir -p "$w" "$o"; "$here/workspace.sh" "$w"; ui=$w/pkg/ui
 own() { sed -n "s/^pub const $1: str = \"\(.*\)\"$/\1/p" "$w/app/core/own_name.blood"; }
 name=$(own NAME) id=$(own PHONE_ID); [ -n "$id" ] || id=$(own ID)
 case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
-# main.m spells the folder on a phone alone: the simulator's is a trial build, with a trial name.
-[ "$kind" = sim ] || grep -q "Name = @\"$name\"" "$here/main.m" || die "main.m has another name than own_name.blood"
 app="$out/$name.app"
 if [ "$sdk" = iphoneos ]; then sh "$here/check-device.sh" "$w"; fi
 (cd "$w" && blood build app --target "$blood" --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
@@ -100,7 +98,9 @@ cat > "$app/Info.plist" <<P
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>$id</string>
 <key>CFBundleName</key><string>$name</string>
-<key>CFBundleDisplayName</key><string>Vulti Blood</string>
+<key>CFBundleDisplayName</key><string>$name</string>
+<key>VultiFolder</key><string>$name</string>
+<key>VultiAppGroup</key><string>$(own PHONE_GROUP)</string>
 <key>VultiCapture</key><string>$capture</string>
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleURLName</key><string>$id.otpauth</string><key>CFBundleURLSchemes</key><array><string>otpauth</string></array></dict></array>
 <key>NSFaceIDUsageDescription</key><string>Confirm your identity to unlock your test vault and approve protected actions.</string>
@@ -112,8 +112,8 @@ cat > "$app/Info.plist" <<P
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 <key>CFBundleShortVersionString</key><string>$VB_VERSION</string>
 <key>CFBundleVersion</key><string>$VB_BUILD</string>
-<key>NSLocalNetworkUsageDescription</key><string>Find other Vulti Blood devices on this Wi-Fi network for pairing and vault sync.</string>
-<key>NSBonjourServices</key><array><string>_vulti._tcp</string><string>_vulti-check._tcp</string></array>
+<key>NSLocalNetworkUsageDescription</key><string>Find other $name devices on this Wi-Fi network for pairing and vault sync.</string>
+<key>NSBonjourServices</key><array><string>$(own SERVICE)</string><string>_vulti-check._tcp</string></array>
 <key>CFBundleSupportedPlatforms</key><array><string>$platform</string></array>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>es</string><string>fr</string><string>it</string><string>ja</string><string>ko</string><string>nl</string><string>pl</string><string>pt-BR</string><string>zh-Hans</string></array>

@@ -100,7 +100,7 @@ layer Has(which: [u64]): app.host.Host {
     fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
     fn leave(_ticket: u64) { }
     fn end(move _a: ui_shell.jobs.Answer) { }
-    fn now(ask: app.host.Now) -> app.host.Said {
+    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Boot { return app.host.standing() }
         match ask {
             .Permits => .Text { text: "network person fill codes extension browsers" }
             .Has { app } => { for i in which { if ui_shell.open.BROWSERS[i].id == app { return .Yes } }; .No }

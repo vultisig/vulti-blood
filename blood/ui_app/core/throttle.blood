@@ -85,12 +85,28 @@ pub fn State.log(mut s: State) -> bool {
 
 fn least(a: f64, b: f64) -> f64 { if b < a { b } else { a } }
 
+/// Of two counts of the same device the lower of each allowance, as of `now`. `old` is from a time without a clock: nothing is given back for that time, and from
+/// now on it is, as for any other. None: `old` is no state.
+pub fn lower(old: str, kept: str, now: f64) -> Option<State> {
+    let a = read(old)?
+    let s = State.of(read(kept), now)
+    s.misses = least(s.misses, if a.misses > 0.0 { a.misses } else { 0.0 })
+    s.finds = least(s.finds, if a.finds > 0.0 { a.finds } else { 0.0 })
+    .Some(s)
+}
+
+/// Seconds. None: no clock, or one that stands at nothing. Anything but a number is no answer: taken for 0, time would never pass, and nothing ever come back.
+fn time_of(clock: app.host.Said) -> Option<f64> {
+    if !(clock is .Text { .. }) { return .None }
+    let n = try { std.num.parse_u64(clock.text())? } catch { _ => return .None }
+    if n == 0 { .None } else { .Some(n.to_f64() / 1000000000.0) }
+}
+
 /// None: the clock or the keychain did not answer.
 fn current() -> Option<State> needs { app.host.Host } {
-    let clock = app.host.Host.now(.Boot)
+    let now = time_of(app.host.Host.now(.Boot))?
     let kept = app.host.Host.now(.Item { account: ACCOUNT })
-    if clock is .Failed || kept is .Failed { return .None }
-    let now = (std.num.parse_u64(clock.text()) ?? 0).to_f64() / 1000000000.0
+    if kept is .Failed { return .None }
     .Some(State.of(read(kept.text()), now))
 }
 

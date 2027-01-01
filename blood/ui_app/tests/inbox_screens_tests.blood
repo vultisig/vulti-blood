@@ -22,7 +22,7 @@ layer Bell(b: std.sync.Shared<std.sync.Mutex<Bells>>): app.host.Host {
     }
     fn leave(_ticket: u64) { }
     fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
-    fn now(ask: app.host.Now) -> app.host.Said {
+    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Boot { return app.host.standing() }
         if ask is .Remind { oldest, now, body } {
             let t = if oldest is .Some(o) { "$o $now $body" } else { "none" }
             std.sync.Shared.with_mutex<Bells, ()>(b, |mut x: Bells| x.set.push(t.clone()))

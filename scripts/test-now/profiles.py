@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """The provisioning profiles that are on this Mac already, and which of them the test build can be made with. For mac.sh. Reads; registers and downloads nothing.
 
-  profiles.py TEAM ID OUT [--app FILE] [--autofill FILE] [--sign SHA1] [FILE or FOLDER ...]
+  profiles.py TEAM ID OUT [--app FILE] [--autofill FILE] [--sign SHA1] [--group GROUP] [FILE or FOLDER ...]
 
 Said, for installed.txt: every macOS profile of TEAM for ID or ID.autofill, and why one does not fit. Into the folder OUT: app.provisionprofile and
 autofill.provisionprofile, those chosen, and sign, the certificate's SHA-1 that all of them allow. What is missing is not there, and is said in the last lines.
---app, --autofill: this one and no other; exit 1 when it does not fit. A profile fits when it is for that very identifier (a team's wildcard cannot carry AutoFill), allows AutoFill
+--group: the app and keychain group, where it is not TEAM.ID.shared (release/names.py --say SHARED). --app, --autofill: this one and no other; exit 1 when it does not fit. A profile fits when it is for that very identifier (a team's wildcard cannot carry AutoFill), allows AutoFill
 and the keychain group, has not run out, names this Mac, and names a certificate whose key is here. No device's number and no person's name is written."""
 import argparse, base64, datetime, hashlib, plistlib, re, shutil, subprocess, sys
 from pathlib import Path
 
 p = argparse.ArgumentParser(); p.add_argument("team"); p.add_argument("id"); p.add_argument("out", type=Path)
-p.add_argument("--app"); p.add_argument("--autofill"); p.add_argument("--sign"); p.add_argument("places", nargs="*")
+p.add_argument("--app"); p.add_argument("--autofill"); p.add_argument("--sign"); p.add_argument("--group"); p.add_argument("places", nargs="*")
 a = p.parse_args()
 AUTOFILL = "com.apple.developer.authentication-services.autofill-credential-provider"
-group = f"{a.team}.{a.id}.shared"
+group = a.group or f"{a.team}.{a.id}.shared"
 
 def run(*args, text=True, **k): return subprocess.run(args, capture_output=True, text=text, **k).stdout
 def sha1(b): return hashlib.sha1(b).hexdigest().upper()

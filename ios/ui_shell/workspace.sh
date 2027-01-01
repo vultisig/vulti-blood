@@ -65,7 +65,7 @@ symbols = re.search(r"symbols: \[(.*?)\]", had, re.S).group(1)
 open(sys.argv[1], "w").write(mine.replace("@DEPS@", deps).replace("@SYMBOLS@", symbols))
 P
 # PDFKit returns UIImage here. AppKit's proposed-rectangle selector is NSImage only.
-cp "$here/media_ios.blood" "$here/photos_ios.blood" "$here/activity_ios.blood" "$here/preview_ios.blood" "$here/documents_ios.blood" "$here/camera_ios.blood" "$here/scan_layer_ios.blood" "$here/reminder_ios.blood" "$here/allow_ios.blood" "$here/folder_ios.blood" "$here/pages_ios.blood" "$to/shell/ui_shell/"
+cp "$here/media_ios.blood" "$here/photos_ios.blood" "$here/activity_ios.blood" "$here/preview_ios.blood" "$here/documents_ios.blood" "$here/camera_ios.blood" "$here/scan_layer_ios.blood" "$here/reminder_ios.blood" "$here/allow_ios.blood" "$here/folder_ios.blood" "$here/pages_ios.blood" "$here/shown.blood" "$to/shell/ui_shell/"
 python3 - "$to/shell/ui_shell" <<'PYMEDIA'
 from pathlib import Path
 import sys
@@ -133,8 +133,8 @@ selectors = [
     "initWithActivityItems:applicationActivities:", "initWithActivityItemsConfiguration:",
     "initWithItemProviders:", "popoverPresentationController", "setSourceView:",
     "setSourceRect:", "setCompletionWithItemsHandler:",
-    "windows", "rootViewController", "viewIfLoaded", "away", "presentedViewController",
-    "presentingViewController", "presentViewController:animated:completion:",
+    "windows", "rootViewController", "viewIfLoaded", "away",
+    "presentingViewController", "vulti_ios_show", "vulti_ios_came", "vulti_ios_free", "vulti_ios_put_away",
     "dismissViewControllerAnimated:completion:", "setModalInPresentation:", "length"
 ]
 manifest = (folder / "package.blood").read_text()

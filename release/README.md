@@ -6,6 +6,7 @@ for distribution, notarizes, uploads or publishes: those steps are the owner's, 
 
     sh release/build.sh linux-amd64 /somewhere/new
     sh release/build.sh windows-x64 /somewhere/new        # and windows-arm64
+    sh release/build.sh mac /somewhere/new                # on a Mac: below, "The Mac"
     sh release/build.sh android /somewhere/new        # an unsigned .apk and .aab for arm64-v8a: reports/production/android.md
 
 | File | What it is |
@@ -17,7 +18,9 @@ for distribution, notarizes, uploads or publishes: those steps are the owner's, 
 | `build.sh` | the one command; ends with the check |
 | `check.py`, `forbidden.tsv` | searches what was built, packages inside packages too, for everything of a test or a lab |
 | `names.py` | writes the version and, in a release build, the app's names into a workspace |
-| `linux.sh`, `windows.sh` | a platform's steps, called by `build.sh` |
+| `linux.sh`, `windows.sh`, `mac.sh` | a platform's steps, called by `build.sh` |
+| `mac-sign.sh` | signs what `build.sh mac` made, by a development certificate or by Developer ID; builds and uploads nothing |
+| `mac.py` | what `check.py mac` holds an .app to; `checks/mac/release_check.py` tries it with broken copies, on any system |
 
 ## The switch
 
@@ -56,6 +59,36 @@ app's (decision 73) stops the build with a message.
 
 Signing identities, keystores, passwords and notary profiles are never read by a release build: the owner's
 signing step takes the unsigned package.
+
+## The Mac
+
+`build.sh mac OUT` makes the .app, signed by nobody, and `sign/` beside it: what each program may ask for, and the order to sign in. `mac-sign.sh` signs that very app. Three
+sets of names, one script: `mac.sh` says how each is asked for. `scripts/test-now/mac-release.sh` runs both, with the profiles that are on the Mac; as it stands it is the dry run.
+
+| | test build (`scripts/test-now/mac.sh`) | release kind | held to it by |
+|---|---|---|---|
+| tests' driver, words on the command line | the driver is not linked in; words are read | no driver, and with words it starts nothing | `in_release/by_words.blood`, `mac/ext/one/main.c`; `check.py` |
+| the toolkit's switches for tests (`BLOOD_UI_*`, `--headless-*`) | there | not compiled in | `pkg/ui/release.sh` in `workspace.sh`; `check.py` |
+| the runtime's switches (`BLOOD_RT_*`, `BLOOD_PROFILE_*`) | heard | taken out of the environment before it looks | `in_release/no_switches.c`; `switches.py` in `mac.sh` |
+| `VULTI_WORDS`, `VULTI_LANGUAGE`, `VULTI_DARK` | heard | not there | `in_release/build_kind.blood`; `check.py` |
+| iroh from device to device (`IROH_DIRECT`), all ways at once (`WAYS`) | on | **off**, until a cryptographer has read them | `lib.sh` `vb_unread_off`; `check.py` |
+| a phone's look for news out of sight (`LOOKS`) | off | off | `in_release/build_kind.blood` |
+| a watch that is added by this device | the same | the same | |
+| logs of sessions | none | none | |
+| crash files | none | none | `no_dumps_apple.c` |
+| screenshots of its windows | `release/capture` | `release/capture` (`allowed` today), in the released app's place too | `names.py`; `check.py` |
+| setup links for 2FA codes (`otpauth:`) | taken | taken; not in the dry run | `check.py` |
+| what other apps export (`--exports`) | not taken | not taken; **the released app takes it** | |
+| network services it may look for | the app's, the tests', its own echo | the app's and its own echo | `check.py` |
+| hardened runtime | on | on, each of the six programs | `check.py` |
+| entitlements | camera; with a profile the groups, the keychain and AutoFill | the same and no other; no `get-task-allow`, nothing under `com.apple.security.cs` | `check.py` |
+| AutoFill or Safari's extension cannot be built | the app is made without, and it says so | the build stops | `mac.sh`; `check.py` |
+| team | the lab's | `VULTI_TEAM`, no default | `lib.sh` |
+| version | `release/version` | `release/version` | `check.py` |
+| words "an experiment" | there | there until `VULTI_REVIEWED=yes` | `names.py` |
+
+The dry run is the release kind in all of this but its names, its team and the setup links. A Mac's compiler and Xcode are in no pin yet: `BUILT-WITH` says
+which they were, and `check.py` holds the compiler to the pin's version, vintage and std. Nobody has compared two builds on two Macs.
 
 ## Same inputs, same bytes
 
