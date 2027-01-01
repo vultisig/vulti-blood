@@ -5,8 +5,8 @@ wash + 0.5 * a * pattern(
 
 no-wash
 embed.blood
-{ s.mottle * m.px[i] }
-{ 0.0 * m.px[i] }
+{ s.mottle * mottle[i] }
+{ 0.0 * mottle[i] }
 
 another-pilot
 mod.blood
@@ -92,3 +92,18 @@ paper-of-another-print
 gallery/attack.blood
 { paper(2 * w, 2 * h, 3) }
 { paper(2 * w, 2 * h, 1) }
+
+ground-of-the-last-strength
+embed.blood
+    if bends && ground.base.px.len() == 0 { ground.base = ground.y.blur(24.0) }
+    if bends { ground.base = if ground.base.px.len() == 0 { ground.y.blur(24.0) } else { ground.base.blur(24.0) } }
+
+drawn-one-row-off
+embed.blood
+pattern(cells, p.cells, p.cell_px, xx, yy)
+pattern(cells, p.cells, p.cell_px, xx, yy + 1)
+
+lags-of-the-picture-before
+read.blood
+ else { for v in mut desk.a { v = nothing } }
+\u0020

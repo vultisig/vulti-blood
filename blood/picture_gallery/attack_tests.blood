@@ -31,8 +31,10 @@ test "quantize twice is quantize once" {
 
 test "the halftones are ink or paper, and as dark" {
     let g = ramp(64, 64)
-    let f = halftone_fs(g)
-    let c = provide { picture.Libmf } { halftone_cluster(g, 4) }
+    let f = g.clone()
+    halftone_fs(mut f)
+    let c = g.clone()
+    provide { picture.Libmf } { halftone_cluster(mut c, 4) }
     for v in f.px { assert v == 0.0 || v == 1.0 }
     for v in c.px { assert v == 0.0 || v == 1.0 }
     assert (mean(f) - mean(g)).abs() < 0.02 && (mean(c) - mean(g)).abs() < 0.04

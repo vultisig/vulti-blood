@@ -16,6 +16,13 @@ const T: [f32; 64] = [
 
 /// JPEG at quality `q` (luminance only, 8x8 DCT, the standard table).
 pub fn jpeg(g: picture.image.Gray, q: u32) -> picture.image.Gray needs { std.tasks.Tasks, picture.Libmf } {
+    let out = g.clone()
+    jpeg_in(mut out, q)
+    out
+}
+
+/// [`jpeg`] in the picture's own place.
+fn jpeg_in(mut g: picture.image.Gray, q: u32) needs { std.tasks.Tasks, picture.Libmf } {
     let qf = std.num.clamp(q, 1, 100).to_f32()
     let scale = if qf < 50.0 { 5000.0 / qf } else { 200.0 - 2.0 * qf }
     let qt: [f32; 64] = [0.0; 64]
@@ -27,27 +34,26 @@ pub fn jpeg(g: picture.image.Gray, q: u32) -> picture.image.Gray needs { std.tas
             c[x][u] = a * picture.Libmf.cosf(((2 * x + 1) * u).to_f32() * std.f32.PI / 16.0)
         }
     }
-    let out = g.clone()
     // A row of blocks at a time, on threads.
-    let bands = g.w * 8
-    if out.px.len() == 0 { return out }
-    picture.par.rows_of(mut out.px, bands) { (i: u64, mut band: [f32]) -> () =>
+    let w = g.w
+    if g.px.len() == 0 { return }
+    picture.par.rows_of(mut g.px, w * 8) { (_: u64, mut band: [f32]) -> () =>
         let bx: u64 = 0
-        while bx < g.w {
-            block(g, bx, 8 * i, c, qt, mut band)
+        while bx < w {
+            block(w, bx, c, qt, mut band)
             bx = bx + 8
         }
     }
-    out
 }
 
-/// One 8x8 block of `g` at `(bx, by)`, there and back, into `band`, the rows from `by` on. Each sum
+/// One 8x8 block of `band`, rows of `w`, at `bx`: there and back. Each sum
 /// starts at -0.0, as Rust's `sum`.
-fn block(g: picture.image.Gray, bx: u64, by: u64, c: [[f32; 8]; 8], qt: [f32; 64], mut band: [f32]) {
+fn block(w: u64, bx: u64, c: [[f32; 8]; 8], qt: [f32; 64], mut band: [f32]) {
+    let h = band.len() / w
     let b: [[f32; 8]; 8] = [[0.0; 8]; 8]
     for y in 0..8u64 {
         for x in 0..8u64 {
-            b[y][x] = g.get(std.num.min(bx + x, g.w - 1), std.num.min(by + y, g.h - 1)) * 255.0 - 128.0
+            b[y][x] = band[std.num.min(y, h - 1) * w + std.num.min(bx + x, w - 1)] * 255.0 - 128.0
         }
     }
     // rows, then columns
@@ -75,11 +81,11 @@ fn block(g: picture.image.Gray, bx: u64, by: u64, c: [[f32; 8]; 8], qt: [f32; 64
             t[y][u] = s
         }
     }
-    for y in 0..std.num.min(8u64, g.h - by) {
-        for x in 0..std.num.min(8u64, g.w - bx) {
+    for y in 0..std.num.min(8u64, h) {
+        for x in 0..std.num.min(8u64, w - bx) {
             let s: f32 = -0.0
             for u in 0..8 { s = s + c[x][u] * t[y][u] }
-            band[y * g.w + bx + x] = (s + 128.0).round().clamp(0.0, 255.0) / 255.0
+            band[y * w + bx + x] = (s + 128.0).round().clamp(0.0, 255.0) / 255.0
         }
     }
 }
@@ -89,25 +95,32 @@ fn gauss(u1: f32, u2: f32) -> f32 needs { picture.Libmf } {
 }
 
 pub fn noise(g: picture.image.Gray, sigma: f32, seed: u64) -> picture.image.Gray needs { std.tasks.Tasks, picture.Libmf } {
-    let out = picture.image.Gray.new(g.w, g.h, 0.0)
-    if out.px.len() == 0 { return out }
+    let out = g.clone()
+    noise_in(mut out, sigma, seed)
+    out
+}
+
+/// [`noise`] in the picture's own place.
+fn noise_in(mut g: picture.image.Gray, sigma: f32, seed: u64) needs { std.tasks.Tasks, picture.Libmf } {
+    if g.px.len() == 0 { return }
     let w = g.w
-    let from = g.px.view_of()
-    picture.par.rows_of(mut out.px, w) { (y: u64, mut row: [f32]) -> () =>
+    picture.par.rows_of(mut g.px, w) { (y: u64, mut row: [f32]) -> () =>
         // Two numbers a pixel: where the generator is when this row begins.
         let rng = picture.Rng.after(seed, 2 * y * w)
         for x in 0..row.len() {
             let u1 = rng.f().max(1e-7)
             let u2 = rng.f()
-            row[x] = from[y * w + x] + sigma * gauss(u1, u2)
+            row[x] = row[x] + sigma * gauss(u1, u2)
         }
     }
-    out
 }
 
 pub fn quantize(g: picture.image.Gray) -> picture.image.Gray {
-    g.map { v => (v.clamp(0.0, 1.0) * 255.0).round() / 255.0 }
+    g.map { v => level(v) }
 }
+
+/// The nearest of 256 levels.
+fn level(v: f32) -> f32 { (v.clamp(0.0, 1.0) * 255.0).round() / 255.0 }
 
 /// Resized so the long side is `long`.
 pub fn shrink(g: picture.image.Gray, long: u64) -> picture.image.Gray needs { picture.Work } {
@@ -142,18 +155,18 @@ pub fn screenshot(g: picture.image.Gray) -> picture.image.Gray needs { picture.W
     quantize(out)
 }
 
-/// Error-diffusion halftone (an inkjet): 0 ink, 1 paper.
-fn halftone_fs(g: picture.image.Gray) -> picture.image.Gray {
-    let a = g.px.clone()
+/// Error-diffusion halftone (an inkjet): 0 ink, 1 paper. In the picture's own
+/// place: what is done is not read again.
+fn halftone_fs(mut g: picture.image.Gray) {
     let w = g.w
     let h = g.h
-    let out = picture.image.Gray.new(w, h, 0.0)
+    let a = g.px.view_of_mut()
     for y in 0..h {
         for x in 0..w {
             let i = y * w + x
             let v: f32 = if a[i] >= 0.5 { 1.0 } else { 0.0 }
             let e = a[i] - v
-            out.px[i] = v
+            a[i] = v
             if x + 1 < w { a[i + 1] = a[i + 1] + e * 7.0 / 16.0 }
             if y + 1 < h {
                 if x > 0 { a[i + w - 1] = a[i + w - 1] + e * 3.0 / 16.0 }
@@ -162,11 +175,11 @@ fn halftone_fs(g: picture.image.Gray) -> picture.image.Gray {
             }
         }
     }
-    out
 }
 
-/// Clustered-dot halftone in `k x k` cells (a laser printer).
-fn halftone_cluster(g: picture.image.Gray, k: u64) -> picture.image.Gray needs { picture.Libmf } {
+/// Clustered-dot halftone in `k x k` cells (a laser printer), in the picture's
+/// own place.
+fn halftone_cluster(mut g: picture.image.Gray, k: u64) needs { picture.Libmf } {
     let c = (k.to_f32() - 1.0) / 2.0
     let order: Vec<(f32, u64)> = Vec.with_capacity(k * k)
     for i in 0..k * k {
@@ -177,14 +190,12 @@ fn halftone_cluster(g: picture.image.Gray, k: u64) -> picture.image.Gray needs {
     order.sort_by { a, b => picture.gallery.total_cmp(a.0, b.0) }
     let thr: Vec<f32> = std.Vec.filled(k * k, 0.0)
     for rank in 0..k * k { thr[order[rank].1] = 1.0 - (rank.to_f32() + 0.5) / (k * k).to_f32() }
-    let out = picture.image.Gray.new(g.w, g.h, 0.0)
     for y in 0..g.h {
         for x in 0..g.w {
             let t = thr[(y % k) * k + x % k]
-            out.px[y * g.w + x] = if g.get(x, y) > t { 1.0 } else { 0.0 }
+            g.px[y * g.w + x] = if g.px[y * g.w + x] > t { 1.0 } else { 0.0 }
         }
     }
-    out
 }
 
 @derive(Copy, Eq, Show)
@@ -264,7 +275,8 @@ fn print_photo_on(
     made: picture.image.Gray,
 ) -> picture.image.Gray needs { picture.Draw } {
     let (span, tilt) = held(asked_span, asked_tilt)
-    let printed = print(g, printer, seed, made)
+    let room: Vec<f32> = Vec.new()
+    let printed = print(g, printer, seed, made, mut room)
 
     // camera
     let long = std.num.max(printed.w, printed.h).to_f64()
@@ -285,7 +297,8 @@ fn print_photo_on(
     let t2: [[f64; 3]; 3] = [[1.0, 0.0, fw.to_f64() / 2.0], [0.0, 1.0, fh.to_f64() / 2.0], [0.0, 0.0, 1.0]]
     let m = mul(t2, mul(ro, mul(pk, mul(sc, t1))))
     let mi = inv(m)
-    let src = printed.blur((0.5 / s.to_f32()).max(0.0))
+    printed.blur_in((0.5 / s.to_f32()).max(0.0), mut room)
+    let src: picture.image.Gray = printed
     let cam = picture.image.Gray.new(fw, fh, 0.0)
     if cam.px.len() == 0 { return jpeg(cam, 85) }
     picture.par.rows_of(mut cam.px, fw) { (y: u64, mut row: [f32]) -> () =>
@@ -304,39 +317,54 @@ fn print_photo_on(
             row[x] = v * light
         }
     }
-    jpeg(quantize(noise(cam.blur(1.0), 0.01, seed ^ 0x55)), 85)
+    cam.blur_in(1.0, mut room)
+    noise_in(mut cam, 0.01, seed ^ 0x55)
+    cam.map_in { v => level(v) }
+    jpeg_in(mut cam, 85)
+    cam
 }
 
-/// The print itself: ink on paper, at twice the picture's resolution. (Its
-/// own function so that each full-size step is gone when the next is made
-/// or it returns, to keep the peak down: the Rust's `drop`s.)
+/// The print itself: ink on paper, at twice the picture's resolution. Each
+/// step is in the place of the one before (the Rust makes a new picture for
+/// each, and drops the last).
 fn print(
-    g: picture.image.Gray, printer: Printer, seed: u64, made: picture.image.Gray,
+    g: picture.image.Gray, printer: Printer, seed: u64, made: picture.image.Gray, mut room: Vec<f32>,
 ) -> picture.image.Gray needs { picture.Draw } {
-    let ink = dots(g, printer).map({ v => 0.06 + 0.86 * v }).blur(0.8)
-    if made.w == ink.w && made.h == ink.h { return ink.zip(made) { a, b => a + b } }
-    ink.zip(paper(ink.w, ink.h, seed)) { a, b => a + b }
+    let ink = dots(g, printer)
+    ink.map_in { v => 0.06 + 0.86 * v }
+    ink.blur_in(0.8, mut room)
+    if made.w == ink.w && made.h == ink.h { ink.zip_in(made) { a, b => a + b } } else {
+        ink.zip_in(paper_by(ink.w, ink.h, seed, mut room)) { a, b => a + b }
+    }
+    ink
 }
 
 /// The grain of a paper: no picture changes it.
 pub fn paper(w: u64, h: u64, seed: u64) -> picture.image.Gray needs { picture.Draw } {
-    noise(picture.image.Gray.new(w, h, 0.0), 0.02, seed).blur(1.5)
+    let room: Vec<f32> = Vec.new()
+    paper_by(w, h, seed, mut room)
+}
+
+fn paper_by(w: u64, h: u64, seed: u64, mut room: Vec<f32>) -> picture.image.Gray needs { picture.Draw } {
+    let out = picture.image.Gray.new(w, h, 0.0)
+    noise_in(mut out, 0.02, seed)
+    out.blur_in(1.5, mut room)
+    out
 }
 
 fn dots(g: picture.image.Gray, printer: Printer) -> picture.image.Gray needs { picture.Draw } {
     let large = g.resize(std.u64.saturating_mul(g.w, 2), std.u64.saturating_mul(g.h, 2))
-    let toned = picture.image.Gray.new(large.w, large.h, 0.0)
-    if toned.px.len() > 0 {
-        let from = large.px.view_of()
+    if large.px.len() > 0 {
         let w = large.w
-        picture.par.rows_of(mut toned.px, w) { (y: u64, mut row: [f32]) -> () =>
-            for x in 0..row.len() { row[x] = 0.05 + 0.85 * picture.Libmf.powf(from[y * w + x].clamp(0.0, 1.0), 1.15) }
+        picture.par.rows_of(mut large.px, w) { (_: u64, mut row: [f32]) -> () =>
+            for v in mut row { v = 0.05 + 0.85 * picture.Libmf.powf(v.clamp(0.0, 1.0), 1.15) }
         }
     }
     match printer {
-        .Inkjet => halftone_fs(toned),
-        .Laser => halftone_cluster(toned, 4),
+        .Inkjet => halftone_fs(mut large),
+        .Laser => halftone_cluster(mut large, 4),
     }
+    large
 }
 
 /// One damage of [`suite`]. (The Rust boxes closures; a Blood closure is

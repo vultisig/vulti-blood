@@ -16,8 +16,8 @@ dependency; the merge can check nothing changed with `git hash-object`:
 |---|---|
 | `base/rng.blood` | `fb91df98eb749ad12e78bdd3778ae03057b05401` |
 | `base/libm.blood` | `ba3eda76e8cf93fa504e2e4e1d1e98d4cb985567` |
-| `base/image.blood` | `8371776ead9738d4b8d29b95f44fdd633d3551f7` |
-| `base/fft.blood` | `38de999757808f33d4ffe0a1adb8f511e2afc3ee` |
+| `base/image.blood` | `f147c4605dce4823eff6c4f59f39f8506de9286b` |
+| `base/fft.blood` | `f8bfc9baca1de72636dbd23d112f3da81141ab8b` |
 | `base/conv.blood` | `4ad57a52691a545409350d73995aa027fdb19ad3` |
 | `base/par.blood` | `2786b23926c3810ca628059a58e07f331bb0a8a9` |
 
@@ -31,7 +31,7 @@ tries (`gallery.blood` only because `attack.blood` uses its `total_cmp`):
 
 | File | Git blob (as in commit f0544a3) |
 |---|---|
-| `gallery/attack.blood` | `18a73d48f00d90f921b8bc968637e36220ea34fc` |
+| `gallery/attack.blood` | `5bfb50278cfa7c481ebb5d97b92cca9741eab185` |
 | `gallery/gallery.blood` | `e432822f4595dbfb7b4d7c20c0f1219f4a99d20c` |
 | `gallery/libmf.blood` | `89ccf8993948b8e2b02854f3cd884e21247171e9` |
 

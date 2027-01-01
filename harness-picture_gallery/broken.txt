@@ -15,13 +15,13 @@ tilt.clamp(-3.0, 3.0)
 
 laser-is-inkjet
 attack.blood
-        .Laser => halftone_cluster(toned, 4),
-        .Laser => halftone_fs(toned),
+        .Laser => halftone_cluster(mut large, 4),
+        .Laser => halftone_fs(mut large),
 
 paper-smooth
 attack.blood
-    ink.zip(paper) { a, b => a + b }
-    ink.zip(paper) { a, b => a + 0.0 * b }
+        ink.zip_in(paper_by(ink.w, ink.h, seed, mut room)) { a, b => a + b }
+        ink.zip_in(paper_by(ink.w, ink.h, seed, mut room)) { a, _ => a }
 
 a-diffused-share-lost
 attack.blood
@@ -55,5 +55,20 @@ picture.Rng.after(seed ^ 0xabc, y * fw + 1)
 
 jpeg-band-of-another-row
 attack.blood
-block(g, bx, 8 * i, c, qt, mut band)
-block(g, bx, 8 * (i / 2), c, qt, mut band)
+band[std.num.min(y, h - 1) * w + std.num.min(bx + x, w - 1)]
+band[std.num.min(y / 2, h - 1) * w + std.num.min(bx + x, w - 1)]
+
+blur-onto-what-was-there
+base/image.blood
+            let top = y - r\n            zero(mut run[n * gw..(n + 1) * gw])
+            let top = y - r
+
+blur-room-not-cleared
+base/image.blood
+            zero(mut run[n * gw..(n + 1) * gw])\n            blur_row(
+            blur_row(
+
+halftone-half-told
+attack.blood
+            a[i] = v
+            a[i] = e

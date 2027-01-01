@@ -141,6 +141,21 @@ pub fn fft2_part(
     row: u64 -> bool from {},
     col: u64 -> bool from {},
 ) needs { picture.Work } {
+    let room: Vec<C> = Vec.new()
+    fft2_part_in(mut a, w, h, inverse, row, col, mut room)
+}
+
+/// [`fft2_part`] with `room` for the array turned, made as large as is wanted:
+/// it can be lent again.
+pub fn fft2_part_in(
+    mut a: [C],
+    w: u64,
+    h: u64,
+    inverse: bool,
+    row: u64 -> bool from {},
+    col: u64 -> bool from {},
+    mut room: Vec<C>,
+) needs { picture.Work } {
     if !ready(a.len(), w, h) { return }
     // Asked here, not on the threads: a callback run by the tasks may not
     // hold another callback (`worker_violation`).
@@ -156,10 +171,10 @@ pub fn fft2_part(
     // Columns as the rows of the transpose, a block at a time each way.
     let b: u64 = 16
     let ph = Plan.new(h)
-    let t: Vec<C> = std.Vec.filled(w * h, C.new(0.0, 0.0))
-    let per_h = picture.par.run_len(t.len(), h)
+    if room.len() < w * h { room = std.Vec.filled(w * h, C.new(0.0, 0.0)) }
+    let per_h = picture.par.run_len(w * h, h)
     let from: [C] = a
-    picture.par.runs(mut t, h, per_h) { (i: u64, mut run: [C]) -> () =>
+    picture.par.runs(mut room[0..w * h], h, per_h) { (i: u64, mut run: [C]) -> () =>
         let cols = run.len() / h
         let y0: u64 = 0
         while y0 < h {
@@ -169,11 +184,11 @@ pub fn fft2_part(
             y0 = y0 + b
         }
     }
-    picture.par.runs(mut t, h, per_h) { (i: u64, mut run: [C]) -> () =>
+    picture.par.runs(mut room[0..w * h], h, per_h) { (i: u64, mut run: [C]) -> () =>
         for n in 0..run.len() / h { if cols_out[i * per_h + n] { ph.run(mut run[n * h..(n + 1) * h], inverse) } }
     }
     // The array may be longer than `w x h`: only that much comes back.
-    let turned = t.view_of()
+    let turned = room.view_of()
     let per_a = picture.par.run_len(w * h, w)
     picture.par.runs(mut a[0..w * h], w, per_a) { (i: u64, mut run: [C]) -> () =>
         let x0: u64 = 0

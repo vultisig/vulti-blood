@@ -7,6 +7,7 @@ use vb_kit::Rng;
 use vb_picture_key::api::{Blood, Case, Direct, Seam};
 use vb_picture_key::compare::{either_zero, Tally};
 use vb_picture_key::gen::{self, Kind};
+use vb_picture_key::picture::hidden::{self, image::Gray, BOOST, DEFAULT};
 
 fn env(name: &str, default: u64) -> u64 {
     std::env::var(name).map_or(default, |s| s.parse().expect(name))
@@ -48,6 +49,23 @@ fn hiding_agrees() {
         let (w, h) = (r.range(200, 900) as usize, r.range(200, 900) as usize);
         let c = gen::hide_case(kind, w, h, i);
         check(&blood, &mut t, &format!("{kind:?} {w}x{h}"), &c);
+    }
+    println!("{}", t.report());
+    t.assert_clean();
+}
+
+/// The lattices of pictures as large as the app's, which are looked for twice:
+/// in the whole, shrunk, and in the middle as it is. The second search works
+/// where the first one did.
+#[test]
+fn lattices_agree_on_large_pictures() {
+    let Some(blood) = Blood::load_or_skip() else { return };
+    let mut t = Tally::default();
+    for (i, (w, h)) in [(2048, 1536), (1536, 2048), (2048, 700), (1100, 1100)].into_iter().enumerate() {
+        let px = gen::picture(Kind::Photo, w, h, i as u64);
+        let marked = hidden::embed(&px, w, h, &gen::key(i as u64), &DEFAULT, &BOOST[4]);
+        let g = Gray::from_rgba(&marked, w, h);
+        check(&blood, &mut t, &format!("{w}x{h}"), &Case::new("lattices", vec![gen::image(&g)], vec![32]));
     }
     println!("{}", t.report());
     t.assert_clean();

@@ -127,7 +127,7 @@ fn a_told_reader_chooses_as_the_free_one() {
         assert!(blood.lib.take_trap().is_none(), "{i}: trapped");
         let out: Vec<u32> = out
             .bytes()
-            .unwrap_or_else(|| panic!("{i}: {name} refused"))
+            .unwrap_or_else(|| panic!("{i}: {name} refused, or another print on the paper kept"))
             .chunks_exact(4)
             .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
             .collect();

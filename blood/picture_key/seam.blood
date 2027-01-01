@@ -700,6 +700,8 @@ pub fn vb_picture_key_told(rgba: [u8], w: u64, h: u64, key_: [u8], mut out: [u8]
                     if !a && !b { break }
                     let i = suite.len() - 1 - m
                     let d = suite[i].1.apply(g)
+                    // The paper that `hide` keeps gives the same print.
+                    if n == 0 && m == 0 && suite[i].1.apply_on(g, picture.attack.far_paper(sw, sh)).px != d.px { return NONE }
                     log.push_u32_le(n)
                     log.push_u32_le(i.to_u32())
                     if a {

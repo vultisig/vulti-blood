@@ -147,7 +147,18 @@ fn row_at(top: i64, j: u64, h: i64) -> u64 { std.num.clamp(top + j.to_i64(), 0, 
 /// Separable Gaussian blur, edges extended. Past `MAX_SIGMA`, infinity
 /// too, it is the blur at `MAX_SIGMA`.
 pub fn Gray.blur(g: Gray, sigma: f32) -> Gray needs { picture.Work } {
-    if sigma < 0.3 || g.px.len() == 0 { return g.clone() }
+    let out = g.clone()
+    let room: Vec<f32> = Vec.new()
+    out.blur_in(sigma, mut room)
+    out
+}
+
+/// [`Gray.blur`] in its own place. `room` is for half-done rows, made as
+/// large as is wanted, and can be lent again. (The Rust makes new pictures at
+/// each step. What is large goes back to the system when it is done with, and
+/// to have it anew, page by page, took a third of a `hide`.)
+pub fn Gray.blur_in(mut g: Gray, sigma: f32, mut room: Vec<f32>) needs { picture.Work } {
+    if sigma < 0.3 || g.px.len() == 0 { return }
     // Not `min`, which would make a number of a NaN.
     let s = if sigma > MAX_SIGMA { MAX_SIGMA } else { sigma }
     let r = std.f32.ceil(3.0 * s).to_i64()
@@ -158,23 +169,25 @@ pub fn Gray.blur(g: Gray, sigma: f32) -> Gray needs { picture.Work } {
     let sum = sum_of(k)
     for v in mut k { v = v / sum }
     let h = g.h.to_i64()
-    let px = g.px.view_of()
     let taps = k.view_of()
-    let tmp: Vec<f32> = std.Vec.filled(px.len(), 0.0)
     let gw = g.w
-    let per = picture.par.run_len(px.len(), gw)
-    picture.par.runs(mut tmp, gw, per) { (i: u64, mut run: [f32]) -> () =>
+    let all = g.px.len()
+    if room.len() < all { room = std.Vec.filled(all, 0.0) }
+    let per = picture.par.run_len(all, gw)
+    let px = g.px.view_of()
+    picture.par.runs(mut room[0..all], gw, per) { (i: u64, mut run: [f32]) -> () =>
         let wide: Vec<f32> = std.Vec.filled(gw + 2 * r.to_u64(), 0.0)
         for n in 0..run.len() / gw {
+            zero(mut run[n * gw..(n + 1) * gw])
             blur_row(mut run[n * gw..(n + 1) * gw], px[(i * per + n) * gw..(i * per + n + 1) * gw], taps, r.to_u64(), mut wide)
         }
     }
-    let mid = tmp.view_of()
-    let out: Vec<f32> = std.Vec.filled(px.len(), 0.0)
-    picture.par.runs(mut out, gw, per) { (i: u64, mut run: [f32]) -> () =>
+    let mid = room.view_of()
+    picture.par.runs(mut g.px, gw, per) { (i: u64, mut run: [f32]) -> () =>
         for n in 0..run.len() / gw {
             let y = (i * per + n).to_i64()
             let top = y - r
+            zero(mut run[n * gw..(n + 1) * gw])
             let fours = taps.len() / 4 * 4
             let j0: u64 = 0
             while j0 < fours {
@@ -188,8 +201,9 @@ pub fn Gray.blur(g: Gray, sigma: f32) -> Gray needs { picture.Work } {
             }
         }
     }
-    Gray { w: g.w, h: g.h, px: move out }
 }
+
+fn zero(mut xs: [f32]) { for x in mut xs { x = 0.0 } }
 
 /// The two pixels of `n` a point is between, and how far it is from the first: as `sample_clamped` has them.
 @derive(Copy) struct Between { a: u32, b: u32, f: f32 }
@@ -304,6 +318,16 @@ pub fn Gray.zip(g: Gray, o: Gray, f: (f32, f32) -> f32) -> Gray {
     Gray { w: g.w, h: g.h, px: move px }
 }
 
+/// [`Gray.map`] in its own place.
+@inline
+pub fn Gray.map_in(mut g: Gray, f: f32 -> f32) { for v in mut g.px { v = f(v) } }
+
+/// [`Gray.zip`] in the first one's place, for two of a size.
+@inline
+pub fn Gray.zip_in(mut g: Gray, o: Gray, f: (f32, f32) -> f32) {
+    for i in 0..std.num.min(g.px.len(), o.px.len()) { g.px[i] = f(g.px[i], o.px[i]) }
+}
+
 /// The `w x h` pixels from `(x0, y0)`; where they reach past the picture's
 /// edge, only the part inside it (so a smaller picture, down to an empty
 /// one).
@@ -327,14 +351,22 @@ pub fn Gray.crop(g: Gray, x0: u64, y0: u64, w: u64, h: u64) -> Gray {
 /// where it would be NaN. ([`Gray.from_rgba`] makes only numbers; a `Gray`
 /// made another way may hold anything.)
 pub fn Gray.whiten(g: Gray, sigma: f32, smooth: f32) -> Gray needs { picture.Work } {
-    let low = g.blur(sigma)
-    let fine = g.zip(low) { a, b => a - b }
-    let r = fine.blur(smooth)
-    let sq = r.map { v => v * v }
-    let e = sq.blur(3.0 * std.f32.max(sigma, 1.0))
+    let room: Vec<f32> = Vec.new()
+    g.whiten_by(sigma, smooth, mut room)
+}
+
+/// [`Gray.whiten`], with the room of [`Gray.blur_in`].
+pub fn Gray.whiten_by(g: Gray, sigma: f32, smooth: f32, mut room: Vec<f32>) -> Gray needs { picture.Work } {
+    let r = g.clone()
+    r.blur_in(sigma, mut room)
+    r.zip_in(g) { low, v => v - low }
+    r.blur_in(smooth, mut room)
+    let e = r.map { v => v * v }
+    e.blur_in(3.0 * std.f32.max(sigma, 1.0), mut room)
     let floor: f32 = 0.8 / 255.0
-    r.zip(e) { v, e =>
+    r.zip_in(e) { v, e =>
         let q = std.f32.clamp(v / std.f32.max(e.sqrt(), floor), -3.0, 3.0)
         if q != q { 0.0 } else { q }
     }
+    r
 }

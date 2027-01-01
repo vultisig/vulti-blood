@@ -152,14 +152,15 @@ pub fn reduce(p: V, q: V) -> Lattice {
 /// crop at full resolution (for small cells).
 pub fn lattices(y: picture.image.Gray, n: u64) -> Vec<Lattice> needs { picture.Work } {
     let long = std.num.max(y.w, y.h)
-    if long <= COARSE { return find_lattice(y, n) }
+    let desk = Desk.new()
+    if long <= COARSE { return find_lattice(y, n, mut desk) }
     let out: Vec<Lattice> = Vec.new()
     let f = COARSE.to_f32() / long.to_f32()
     let small = y.resize(picture.hidden.scaled(y.w, f), picture.hidden.scaled(y.h, f))
     defer picture.hidden.wipe(mut small.px)
     let fx = y.w.to_f32() / small.w.to_f32()
     let fy = y.h.to_f32() / small.h.to_f32()
-    for l in find_lattice(small, n) {
+    for l in find_lattice(small, n, mut desk) {
         out.push(Lattice {
             a: V { x: l.a.x * fx, y: l.a.y * fy },
             b: V { x: l.b.x * fx, y: l.b.y * fy },
@@ -169,7 +170,7 @@ pub fn lattices(y: picture.image.Gray, n: u64) -> Vec<Lattice> needs { picture.W
     let ch = std.num.min(y.h, COARSE)
     let middle = y.crop((y.w - cw) / 2, (y.h - ch) / 2, cw, ch)
     defer picture.hidden.wipe(mut middle.px)
-    for l in find_lattice(middle, n) { out.push(l) }
+    for l in find_lattice(middle, n, mut desk) { out.push(l) }
     out
 }
 
@@ -200,31 +201,42 @@ fn next_power_of_two(n: u64) -> u64 {
 
 /// `.None`: the image is too small to hold the tile twice.
 pub fn autocorrelation(g: picture.image.Gray, n: u64) -> Option<Lags> needs { picture.Work } {
+    let desk = Desk.new()
+    autocorrelation_on(g, n, mut desk)
+}
+
+/// The large arrays of an autocorrelation, for the next one to use again.
+struct Desk { a: Vec<picture.fft.C>, turned: Vec<picture.fft.C>, room: Vec<f32> }
+
+fn Desk.new() -> Desk { Desk { a: Vec.new(), turned: Vec.new(), room: Vec.new() } }
+
+fn autocorrelation_on(g: picture.image.Gray, n: u64, mut desk: Desk) -> Option<Lags> needs { picture.Work } {
     let rmin = std.f32.max(1.2 * n.to_f32(), 12.0)
     let rmax = 0.45 * std.num.min(g.w, g.h).to_f32()
     if rmax < rmin * 1.2 { return .None }
     let l = std.f32.ceil(rmax).to_i64() + 3
-    let r = g.whiten(1.5, 0.0)
+    let r = g.whiten_by(1.5, 0.0, mut desk.room)
     defer picture.hidden.wipe(mut r.px)
     let mean = sum_of(r.px) / r.px.len().to_f32()
     let pw = next_power_of_two(2 * g.w)
     let ph = next_power_of_two(2 * g.h)
-    let a: Vec<picture.fft.C> = std.Vec.filled(pw * ph, picture.fft.C.new(0.0, 0.0))
+    let nothing = picture.fft.C.new(0.0, 0.0)
+    if desk.a.len() != pw * ph { desk.a = std.Vec.filled(pw * ph, nothing) } else { for v in mut desk.a { v = nothing } }
     for y in 0..g.h {
-        for x in 0..g.w { a[y * pw + x] = picture.fft.C.new(r.px[y * g.w + x] - mean, 0.0) }
+        for x in 0..g.w { desk.a[y * pw + x] = picture.fft.C.new(r.px[y * g.w + x] - mean, 0.0) }
     }
     // The rows below the picture are padding; only lags out to `l` are read.
-    picture.fft.fft2_part(mut a, pw, ph, false, { y => y < g.h }, { (_: u64) -> bool => true })
-    for v in mut a { v = picture.fft.C.new(v.norm2(), 0.0) }
+    picture.fft.fft2_part_in(mut desk.a, pw, ph, false, { y => y < g.h }, { (_: u64) -> bool => true }, mut desk.turned)
+    for v in mut desk.a { v = picture.fft.C.new(v.norm2(), 0.0) }
     let lu = l.to_u64()
-    picture.fft.fft2_part(mut a, pw, ph, true, { (_: u64) -> bool => true }, { x => x <= lu || x >= pw - lu })
-    let ac0 = std.f32.max(a[0].re, 1e-12)
+    picture.fft.fft2_part_in(mut desk.a, pw, ph, true, { (_: u64) -> bool => true }, { x => x <= lu || x >= pw - lu }, mut desk.turned)
+    let ac0 = std.f32.max(desk.a[0].re, 1e-12)
     let side = (2 * l + 1).to_u64()
     let lag = picture.image.Gray.new(side, side, 0.0)
     for dy in -l..=l {
         for dx in -l..=l {
             let i = std.i64.rem_floor(dy, ph.to_i64()).to_u64() * pw + std.i64.rem_floor(dx, pw.to_i64()).to_u64()
-            lag.px[(dy + l).to_u64() * side + (dx + l).to_u64()] = a[i].re / ac0
+            lag.px[(dy + l).to_u64() * side + (dx + l).to_u64()] = desk.a[i].re / ac0
         }
     }
     let hp = lag.blur(1.0).zip(lag.blur(8.0)) { a, b => a - b }
@@ -300,8 +312,8 @@ fn is_same(o: Lattice, c: Lattice) -> bool {
 }
 
 /// The tile's repetition in `g`'s autocorrelation: the best few lattices.
-fn find_lattice(g: picture.image.Gray, n: u64) -> Vec<Lattice> needs { picture.Work } {
-    let .Some(lags) = autocorrelation(g, n) else { return [] }
+fn find_lattice(g: picture.image.Gray, n: u64, mut desk: Desk) -> Vec<Lattice> needs { picture.Work } {
+    let .Some(lags) = autocorrelation_on(g, n, mut desk) else { return [] }
     let peaks = peaks_of(lags)
     let cands: Vec<Scored> = Vec.new()
     for i in 0..peaks.len() {

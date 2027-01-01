@@ -87,6 +87,11 @@ value (`g.blur(2.0)`).
 - **Transcendental functions** go through `picture.Libm`, never
   `std.f32.exp`, `std.f64.cos` and so on: Blood's own round differently.
   Another one needs its line in libm.blood and in package.blood's `ffi`.
+- **In place**: `blur_in`, `whiten_by`, `map_in`, `zip_in` and `fft2_part_in`
+  work in the picture's own place or in room the caller lends, where the Rust
+  makes a new array at each step. Same numbers. A large array goes back to
+  the system when it is done with, and to have another, page by page, was a
+  third of a `hide`.
 - **No operators on `C`**: `a.add(b)`, `a.sub(b)`, `a.mul(b)`.
 - **Callbacks run on threads** (`rows`, `map`) may read what they capture
   but may not capture another callback (`worker_violation`). So `fft2_part`
