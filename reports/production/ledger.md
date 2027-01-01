@@ -4,7 +4,7 @@ Built by `checks/ledger/production.py` from main a7a3516d (2027-01-01T00:08:01+0
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. **run**: a check exists and has not been run or reported there. **device**: needs a device (which and what: below). **nobody**: no check or no owner of one (who should: below). **as released**: the released app has it alike and decision 55 keeps it. Column **E** is the owner's: shown, not counted. The extensions rewritten in Blood are a plan and no condition: left out. 
 
-**23 green, 0 as released, 23 red, 44 run, 40 device, 26 nobody.**
+**23 green, 0 as released, 24 red, 44 run, 40 device, 25 nobody.**
 
 ## Where we stand on the six steps (decision 77)
 
@@ -14,7 +14,7 @@ Built by `checks/ledger/production.py` from main a7a3516d (2027-01-01T00:08:01+0
 | 2. Pins to Blood 0.0.27 (compiler suite, core re-proof) | C, V | 10 | 1 | 13 |
 | 3. Upgrade and mixed-fleet runs committed | U, I | 0 | 4 | 20 |
 | 4. Release check green per platform | T | 7 | 1 | 4 |
-| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, V | 23 | 19 | 102 |
+| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, V | 23 | 20 | 101 |
 | 6. Upgrade in place | I, H | 0 | 4 | 20 |
 
 **Current step: 2. Pins to Blood 0.0.27 (compiler suite, core re-proof)** (the first whose cells are not all green).
@@ -33,7 +33,7 @@ Built by `checks/ledger/production.py` from main a7a3516d (2027-01-01T00:08:01+0
 | Android | 🔴 | device | 🔴 | 🔴 heap | 🟢 | run | device | run | nobody | device | device | run | 🟢 | run | 7 / 0 of 196 |
 | Wear | device | device | 🔴 | nobody heap | 🟢 | 🔴 | 🔴 | 🟢 | nobody | device | device | run | run | run | 0 / 0 of 10 |
 | Windows | nobody | nobody | 🔴 | 🔴 heap | 🟢 | 🟢 | 🔴 | device | run | device | device | run | 🟢 | 🟢 | 2 / 0 of 204 |
-| Linux | 🔴 | run | 🔴 | nobody heap | 🟢 | 🟢 | 🔴 | device | run | device | device | run | 🟢 | 🟢 | 10 / 0 of 203 |
+| Linux | 🔴 | run | 🔴 | 🔴 heap | 🟢 | 🟢 | 🔴 | device | run | device | device | run | 🟢 | 🟢 | 10 / 0 of 203 |
 | Safari ext. | device | device | device | nobody heap | device | nobody | nobody | 🟢 | device | device | device | device | device | run | 0 / 0 of 30 |
 | Chrome ext. | run | nobody | nobody | nobody heap | 🟢 | 🟢 | 🔴 | 🟢 | nobody | device | device | run | 🟢 | 🟢 | 7 / 0 of 29 |
 | Edge ext. | run | nobody | nobody | nobody heap | 🟢 | 🟢 | 🔴 | 🟢 | nobody | device | device | run | 🟢 | 🟢 |  |
@@ -182,10 +182,10 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - 🔴 Android: Clipboard mended and read by secure, red until the toolkit pin lands; picture wipe (callers.patch) waits for the same pin. (`reports/production/TEST-NOW.md` cff098ac)
 - nobody Wear: Core memory search clean (arm64); no search of watch disk, logcat or dumps of the built app. Wear session (emulator).
 - 🔴 Windows: Picture wipe and card reader mended on vulti-wip/pictures-wiped 87d2585aa, not on main; its Windows run 53037458544 has no result. (`reports/review-2026-12-30/secure.md` 4d36532d)
+- 🔴 Linux: A press, on Lock too, can be lost on a busy computer. Picture callers.patch unapplied (waits for the toolkit pin). (`reports/production/TEST-NOW.md` fab57b1c)
 - nobody Safari ext.: No search of Safari extension storage, logs or socket traffic for secrets on current code; no check. Secure session
 - nobody Chrome ext., Edge ext., Firefox ext.: No search of extension storage, memory, clipboard or console against released 26.9; no check. Secure session
 - 🔴 Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): experiment as the honest end. (`reports/web/demo.md` 96b04d94)
-- nobody Linux: not judged
 
 ### T: No stand-in or test door
 
@@ -316,7 +316,3 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 ### K: Stack searched with a stack of its own
 
 - nobody Mac, iPhone, Apple Watch, Android, Wear, Windows, Linux, Safari ext., Chrome ext., Edge ext., Firefox ext., Wasm app: not judged
-
-## Citations not on main (not counted)
-
-- linux S: `reports/production/TEST-NOW.md`
