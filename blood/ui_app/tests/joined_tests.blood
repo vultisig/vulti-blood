@@ -155,6 +155,38 @@ test "a login that a member saves while it has a session with an open device of 
     } catch { e => why(e) } }
 }
 
+/// How often it dials both of the owner's devices at that moment, in ms; 0: not often.
+fn look(mut w: app.walk.Walk, now: u64, front: bool) -> u64 { w.s.now = now; let (ids, ms) = app.auto.seeks_owners(mut w.s, front); if ids == [101u8, 102] { ms } else { assert ids.is_empty() && ms == 0; 0 } }
+
+// Three devices for minutes of theirs, as above.
+@timeout(ms: 120000)
+test "a member dials the owner's devices when it matters: at once at each use, then every 3 s for a minute, every 10 s till the tenth, and no more; while an ask waits every 3 s" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        let s = state(t.a); s.all = true
+        assert set(mut t.a, s)
+        share(mut t, true)
+        t.c.w.send(.Done)
+        t.rounds(2)
+        put(t.c, app.addresses.Book { tcs: [(1u8, "tcMadeUpOne"), (2u8, "tcMadeUpTwo")] })
+        t.c.w.s.sharing.ship = ship(t.c)
+        let at = t.c.w.s.now + 5000
+        assert look(mut t.c.w, at, false) == 0 && look(mut t.c.w, at, true) == 3000 && look(mut t.c.w, at + 59, false) == 3000
+        assert look(mut t.c.w, at + 60, false) == 10_000 && look(mut t.c.w, at + 599, false) == 10_000 && look(mut t.c.w, at + 600, false) == 0
+        // Touched after an hour: at once. Touched on and on: not again and again.
+        let _ = app.auto.hurries(mut t.c.w.s)
+        t.c.w.s.touched_at = at + 3600
+        assert look(mut t.c.w, at + 3600, false) == 3000 && app.auto.hurries(mut t.c.w.s)
+        for k in 1..70u64 { t.c.w.s.touched_at = at + 3600 + k * 10; let ms = look(mut t.c.w, at + 3600 + k * 10, false); assert ms == (if k < 6 { 3000u64 } else if k < 60 { 10_000 } else { 0 }) && !app.auto.hurries(mut t.c.w.s) }
+        // An ask waits for two minutes.
+        t.c.w.s.now = at + 9000
+        let _ = t.c.w.s.items.asks.ask_owner("elm.example", "x", "", at + 9000)
+        assert look(mut t.c.w, at + 9000, false) == 3000 && look(mut t.c.w, at + 9119, false) == 3000
+        t.end()
+    } catch { e => why(e) } }
+}
+
 /// The member keeps these addresses of the owner's devices.
 fn put(o: app.setup_screens_tests.One, b: app.addresses.Book) { provide { app.device.Memory(o.f) } { let x = app.member.ship() ?? app.member.none(); x.book = app.addresses.Book { tcs: b.tcs.clone() }; let _ = x.save() } }
 

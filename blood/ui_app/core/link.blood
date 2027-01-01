@@ -28,6 +28,8 @@ pub service Link {
     /// relay). `round`: another number after a lock or an unlock: it is found under a new name from then on. `hurry`: a
     /// person waits: dial at once.
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]);
+    /// Those of `dial` that are dialled again so many milliseconds after each end, all each round.
+    fn often(_ids: [u8], _ms: u64) {}
     /// The local network may be used from now on. A way that has it since it began takes no notice.
     fn near() {}
     /// The computer slept and runs again (`Road.woke`), and the app came to the front (`Road.front`).
@@ -130,6 +132,7 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
     fn way(sid: str) -> str { way.way(sid) }
     // Port 47824 (Road.auto).
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) { way.auto(host, guest, round, hurry, dial) }
+    fn often(ids: [u8], ms: u64) { way.often(ids, ms) }
     fn near() { way.near() }
     fn woke() { way.woke() }
     fn slept() -> u64 { way.slept() }
@@ -185,6 +188,7 @@ pub layer Either(way: Option<road.Road>, held: app.net_identity.Held, store: ui_
     fn not_found(sid: str) -> bool { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.not_found(sid) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.not_found(sid) } } }
     fn way(sid: str) -> str { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.way(sid) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.way(sid) } } }
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.auto(host, guest, round, hurry, dial) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.auto(host, guest, round, hurry, dial) } } }
+    fn often(ids: [u8], ms: u64) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.often(ids, ms) } } }
     // The tests' driver, which alone has a folder here, says with its letters which ways there are: `i` or `tr` is without the local network to the end, or
     // two on one machine would never use the relay (blood/ui_app/main.blood, VULTI_NET).
     fn near() { if !root.is_empty() { return }; if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.near() } } }
