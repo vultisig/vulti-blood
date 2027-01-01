@@ -599,6 +599,14 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     (d) the old build started once in an empty container, so that it says its false message, then AutoFill opened once; this build over it: the welcome
     must come. If not, `ls -A` of the group, please;
     (e) `sh ios/ui_shell/check/sheets.sh WORKSPACE`, which needs a Mac: a new test in it, "a question of the system's that nobody answered gives way".
+    **The second mend of 83 (shell, 16:15 UTC): `vulti-wip/sheets-2` a1917a22d8df20d13c163ba8fb488e7432c83ecd**, in place of the one second above. No short limit: refused is only what can be known
+    before the call, then a sheet is on its way until the completion (`vulti_ios_show`, `vulti_ios_free`, `vulti_ios_put_away` in main.m). Please, beside 83 again:
+    (a) taken back before it is there, half a second after the call, by a lock: no window over the locked page, and the next sheet comes up;
+    (b) a file shared by Mail or Messages where the simulator has one: what arrives is the file byte for byte, though the share sheet goes before the mail is done;
+    (c) Save to Files of 50 MB: whole;
+    (d) "Keep Both" on the key page: "That copy could not be checked. Save it again in another place.", and Next stays off; a second folder: Next is on;
+    (e) a preview closed and nobody touching the screen: how long its decrypted copy stays (it should be gone within a second).
+    `check/sheets.sh` runs on Linux alone now: leave it out.
 
 ## Done
 
