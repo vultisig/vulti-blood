@@ -21,6 +21,25 @@ Without login-first a save at 1,000 logins is 515 by tailcat's relay and 295 by 
 Of the 165: 50 is the way over. Each device takes some 54: 13 to read the vault again, 37 to write its files, the rest the window. It grows with the vault: some 375 on each device at
 10,000, 135 to read and 230 to write. Of the reading a seventh is the hash by which each record is looked up though the log has it as the record's name; left as it is, for it is 1 ms at 1,000.
 
+### Since then, 2027-01-01
+
+"Shown first" shows a change, here and there, before the disk has it. "Told first" (`vulti-wip/told-first` 3ac7d01a7, which has the sketch of a log in it too, not landed) tells the other open
+device as soon as the change is in the log, before it is read here. By the relay, ten of each, one after another in one run for each build.
+
+| | shown first, tailcat | told first | shown first, iroh | told first |
+|---|---|---|---|---|
+| saved, 1,000 logins | 100 / 106 | 79 / 88 | 104 / 113 | 76 / 79 |
+| changed, 1,000 | 92 / 96 | 74 / 80 | 95 / 98 | 71 / 74 |
+| saved, 10,000 | 416 / 481 | 288 / 371 | 516 / 647 (6) | 240 / 253 |
+| changed, 10,000 | 395 / 459 | 227 / 305 | 462 / 576 (6) | 229 / 260 |
+| changed, 10,000, in the own list | 159 / 204 | 162 / 217 | 207 / 248 (6) | 165 / 219 |
+
+(6) A noisy run: one of eight earlier had 442 and 414. 50 of each is the way over. Of the rest at 10,000, on the second device, some 160 is one reading of the vault, 120 of that in the core.
+
+What two logs of 10,000 that are alike cost when a session begins with one side locked: 34 to 35 KB each way, before 906.
+
+Everything cut off for 30, 36 or 45 s with a save or an ask meanwhile, 1,000 logins: from its being back to there, told first, by iroh at most 1,581 (12), by tailcat at most 3,979 (48). All came.
+
 ## Opened: from the list being there to in step with the other device, 1,000 logins
 
 | changes behind | before, relay, tailcat | now | before, iroh | now | now, direct, tailcat |
