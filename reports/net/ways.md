@@ -1,6 +1,6 @@
 # One link over every way: the design
 
-Decision 96, agreed by the coordinator with three conditions, which are worked in below. Step (a) is built, `blood/net/ways`, and of step (b) the app's part has begun; both are on branches (`vulti-wip/relay-speed`, `vulti-wip/ways-app`) and not on main. An experiment, and no cryptographer has read it.
+Decision 96, agreed by the coordinator with three conditions, which are worked in below. Steps (a) and (b) are built: `blood/net/ways`, and `blood/ui_app/core/lanes.blood` in the app. On in test builds, off in release builds (`build_kind.WAYS`), where the build stops if it is on. An experiment, and no cryptographer has read it.
 
 **Today.** The road races tailcat, iroh and the local network and keeps the first that connects until it ends. The app holds one session for each device; a second one of the same device is closed, or
 takes the first one's place, in the released app as in ours (`UnlockedDevice.attachLink` closes the old link). So **the released app does not bear two**, and gets exactly today's link. Both pass over
@@ -57,6 +57,26 @@ where every way says it, none, and the longest 1.3 s. So tailcat, iroh and the l
 dial of 0.2 to 1.7 s and not a measurement. All of this is a model; the rig comes with step (b), and there a removal, a share and a merge by name.
 
 **Not solved by it:** a released app on the other side stays on the way that won. There the road could prefer tailcat for a moment when both are about to connect; that is a wait for everyone, so I would not.
+
+## Step (b), as it stands on 2027-01-01
+
+Two whole apps, both libraries on, seconds until what was saved after the change is on the other device. "Before" is build 4443 with both on, three travels on the rig; the first column of "now" is the first
+head (7d15d8e0) on the same rig, the second a later one on one machine.
+
+| | before | now, rig | now, one machine |
+|---|---|---|---|
+| the relays cut for 30 s | 34 to 52 | 0.3 | 0.05 to 0.1, with the direct ways whole |
+| another address | 15 to 17 | 1.4 to 5.1 | |
+| UDP blocked | 0.5 to 1.0 | 1.3 to 3.0 | 0.51 to 0.64 |
+| no network for 30 s, from its return | 13 to 35 | 4.4 to 34.8 | 0.7 to 1.7, by relays alone |
+
+390 of 390 came on the rig, none twice. What the traces showed, each mended since: one side asked for a link that the other had ended (34.8 s); after an address had changed both ways were one library's, by one
+socket, and blocked UDP stopped both; a message is kept for 30 s, and a way that came just after that joined a link which then had to end. The link's line in a test build says each change (`[vulti] link:`).
+
+What goes is sealed by each way's own session, as before; new inside it are `ways` (that this side knows them, and eight random bytes), `way_join` (which link a session joins) and the head of a frame
+(`blood/net/ways/frame.blood`). A released app passes over `ways`: 26.6, 26.7, 26.8 and 26.9 were run against it, 0 wrong.
+
+Not done: a phone (it keeps no second way at rest, and its cost is not measured); the share with another person's device over two ways on a real network; files sent by the faster library; the relay for the pair.
 
 # Wherever they are: decision 97
 

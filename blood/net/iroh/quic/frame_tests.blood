@@ -382,6 +382,25 @@ test "generated ACK frames round-trip, and no truncation of one parses" {
     }
 }
 
+test "VULTI: nothing about paths before the handshake is done" {
+    let seen: u64 = 0
+    for t in 0x1f..70_000u64 {
+        if !is_path_frame(t) { continue }
+        seen += 1
+        let payload = std.bytes.Bytes.new()
+        encode_varint(t, mut payload)?
+        payload.push_bytes([1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+        let all: [PacketKind; 3] = [.Initial, .Handshake, .ZeroRtt]
+        for kind in all {
+            let at: u64 = 0
+            assert (try next_frame(payload, mut at, kind)) == .Err(FrameError { error: .ProtocolViolation, frame_type: t })
+        }
+        let at: u64 = 0
+        assert !((try next_frame(payload, mut at, .OneRtt)) == .Err(FrameError { error: .ProtocolViolation, frame_type: t }))
+    }
+    assert seen > 0
+}
+
 test "random payloads never trap, and what they parse to stays inside them" {
     verify.property(seed: 192, trials: 6000) { mut t =>
         let payload = std.bytes.Bytes.new()

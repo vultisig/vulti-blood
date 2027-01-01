@@ -1,6 +1,7 @@
 #!/bin/sh
 # The harnesses that are not in the root workspace (Cargo.toml, exclude), each with a workspace and a lock of its own: one command for all.
 #   scripts/check-others.sh [--changed <base commit>] [name ...]        names as in harness-<name>; none: all of them
+# A name may be a slice, name@k/n: the k-th of n parts of its long tests' cases (k from 0), where the harness knows VSH_SPLIT (checks/ci/others-shards.txt).
 # For each: harness-<name>/build-blood.sh (its Blood library, and the check that its copies of other modules are still those), then
 # cargo test --release --locked --no-fail-fast in it. One target folder for all (CARGO_TARGET_DIR, else target/others): 1.2 GB.
 # All 24 one after another: 137 minutes on 4 cores (reports/speed-of-work); the slowest are shares 25, unlock 17, cosign 16 minutes.
@@ -14,7 +15,7 @@ cd "$(dirname "$0")/.."; root=$(pwd)
 base=; [ "${1:-}" != --changed ] || { base=${2:?--changed <base commit>}; shift 2; }
 . scripts/reference.sh
 compiler_is_pinned others || exit 2; export VB_GATE=1; unset VB_BLOOD
-unset BLOOD_SRC BLOOD_DB BLOOD_JOBS
+unset BLOOD_SRC BLOOD_DB BLOOD_JOBS VSH_SPLIT
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target/others}"
 all=$(grep '^exclude' Cargo.toml | grep -oE 'harness-[a-z0-9_-]+' | sed 's/^harness-//' | grep -vx ct | tr '\n' ' ')
 [ $# -gt 0 ] || set -- $all
@@ -49,7 +50,9 @@ vectors/acvp/fetch.sh > /dev/null; vectors/wycheproof/fetch.sh > /dev/null
 log=$(mktemp); trap 'rm -f "$log" "$log.rc"' EXIT
 bad=; n=0; table="| harness | verdict | passed | failed | ignored | seconds |\n|---|---|---|---|---|---|\n"
 for x in "$@"; do
-    h=harness-$x; [ -d "$h" ] || { echo "others: no $h" >&2; exit 2; }
+    h=harness-${x%%@*}; [ -d "$h" ] || { echo "others: no $h" >&2; exit 2; }
+    unset VSH_SPLIT
+    case $x in *@*) grep -rq VSH_SPLIT "$h/tests" || { echo "others: $h knows no slices ($x)" >&2; exit 2; }; export VSH_SPLIT="${x#*@}" ;; esac
     n=$((n + 1)); ok=1; from=$(date +%s); : > "$log.this"
     echo "others: $x"
     (cd "$h" && reference_for_cargo) || exit 2

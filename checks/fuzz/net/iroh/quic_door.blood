@@ -21,7 +21,8 @@ pub fn fuzz_frames(d: [u8]) -> i32 {
         if f is .Stream { offset, data, .. } { if offset + data.len > MAX_VARINT || data.at + data.len > p.len() { return 11 } }
         if f is .Crypto { offset, data } { if offset + data.len > MAX_VARINT || data.at + data.len > p.len() { return 12 } }
         // Written anew; an ACK's ranges by their own writer, a run of padding as many bytes.
-        if f is .Ack { largest, ranges, .. } {
+        let acked: Option<(u64, AckRanges)> = if f is .Ack { largest, ranges, .. } { .Some((largest, ranges)) } else if f is .PathAck { largest, ranges, .. } { .Some((largest, ranges)) } else { .None }
+        if acked is .Some((largest, ranges)) {
             let r = ranges
             let last = largest + 1
             let count: u64 = 0
@@ -69,9 +70,9 @@ pub fn fuzz_packets(d: [u8]) -> i32 {
 
 /// Whoever sits at the other end holds the keys, and says with them what it likes: `payload` as the next packet of `c`, to its peer.
 priv fn forged(mut c: Connection, s: u64, payload: [u8], mut batch: Batch, to: std.sys.SocketAddr, gap: u64) -> bool {
-    if payload.is_empty() || payload.len() > 1150 { return false }
+    if payload.is_empty() || payload.len() > 1150 || (c.ways.agreed && c.peer_ids.active.is_empty()) { return false }
     let space: Space = if s == 0 { .Initial } else if s == 1 { .Handshake } else { .Application }
-    let h = PacketHeader { kind: sending_kind(space), dcid: current_id(c.peer_ids), scid: c.local_id, number: c.recovery.spaces[s].next_number, number_len: 4, key_phase: s == 2 && sealing_phase(c.updates) }
+    let h = PacketHeader { kind: sending_kind(space), dcid: current_id(c.peer_ids), scid: c.local_id, number: c.recovery.spaces[s].next_number, number_len: 4, key_phase: s == 2 && sealing_phase(c.updates), path: if s == 2 { c.way.id } else { 0 } }
     let .Some(keys) = c.keys[s] else { return false }
     let w = PacketWriter {}
     let ok = try {
@@ -79,7 +80,22 @@ priv fn forged(mut c: Connection, s: u64, payload: [u8], mut batch: Batch, to: s
         protect_packets(mut w, mut batch, h.kind, keys.seal_header)?
         true
     } catch { _ => false }
-    if ok { c.recovery.spaces[s].next_number += 1 + gap; c.sealed[s] += 1 }
+    if ok {
+        // Noted as sent, or the liar would take what acknowledges it for a lie, and end what it began.
+        if s == 2 && c.ways.agreed { packet_built(mut c.recovery, .Application, .Elsewhere, payload.len() + 30, [], true); datagrams_sent(mut c.recovery, c.recovery.unsent.len(), c.clock); c.recovery.spaces[s].next_number += gap } else { c.recovery.spaces[s].next_number += 1 + gap }
+        c.sealed[s] += 1
+    }
+    ok
+}
+
+/// `forged`; with several paths its first byte says by which path and from where, and the frames follow.
+priv fn on_way(mut c: Connection, s: u64, b: [u8], mut batch: Batch, base: u16, gap: u64, ways: bool) -> bool {
+    if !ways || s != 2 || b.is_empty() { return forged(mut c, s, b, mut batch, std.sys.SocketAddr.localhost(base), gap) }
+    let ids = way_ids(c)
+    let id = ids[(b[0] >> 4).to_u64() % ids.len()]
+    if !turn_to(mut c, id) { return false }
+    let ok = forged(mut c, s, b[1..], mut batch, std.sys.SocketAddr.localhost(base + (b[0] & 3).to_u16()), gap)
+    let _ = turn_to(mut c, 0)
     ok
 }
 
@@ -90,18 +106,33 @@ const HERE: u16 = 5003
 const THERE: u16 = 4433
 const PATTERN: u64 = 251
 
-pub linear struct Two { priv c: Connection, priv e: Endpoint, priv kept: Vec<(bool, Vec<u8>)>, priv ms: u64, priv honest: bool, priv sent: u64, priv got: u64, priv up: bool, priv begun: bool }
+pub linear struct Two { priv c: Connection, priv e: Endpoint, priv kept: Vec<(bool, Vec<u8>)>, priv ms: u64, priv honest: bool, priv sent: u64, priv got: u64, priv up: bool, priv begun: bool, priv ways: bool, priv alarms: Vec<Tally>, priv strays: u64 }
 
-pub fn Two.new() -> Two fails { BadClientConfig, BadServerConfig } {
-    let limits = Limits { stream_window: 20_000, connection_window: 50_000, bidi_streams: 8, uni_streams: 4, send_buffer: 20_000, max_window: 60_000, message_buffer: 5000 }
+/// Of a side and one of its paths: the next number, which never falls while it is there; and once it is gone it never comes back.
+priv struct Tally { server: bool, who: u64, path: u32, next: u64, gone: bool }
+const ROADS: u16 = 4
+/// What goes to addresses that are nobody's here, in datagrams a second and at once. Twice what one side may, for there are two.
+const STRAYS_AT_ONCE: u64 = 700
+const STRAYS_A_SECOND: u64 = 130
+
+pub fn Two.new() -> Two fails { BadClientConfig, BadServerConfig } { new_two(false)? }
+/// The same with several paths and addresses.
+pub fn Two.with_ways() -> Two fails { BadClientConfig, BadServerConfig } { new_two(true)? }
+
+priv fn new_two(ways: bool) -> Two fails { BadClientConfig, BadServerConfig } {
+    let limits = Limits { paths: if ways { 7 } else { 0 }, nat_addresses: if ways { 32 } else { 0 }, asks_address: ways, stream_window: 20_000, connection_window: 50_000, bidi_streams: 8, uni_streams: 4, send_buffer: 20_000, max_window: 60_000, message_buffer: 5000 }
     let e = Endpoint.new(ServerConfig { identities: [bquic.tls.raw_identity([0x51; 32])], alpn: ["echo"], raw_keys: true, limits, max_connections: 5, max_handshakes: 3 }, [5; 32])?
     errdefer e.wipe()
     e.add_random(Vec.filled(4096, 9u8).view_of())
     let config = ClientConfig { server_name: .Ip4 { addr: 0 }, roots: tls.TrustStore.new(), alpn: ["echo"], limits }
     let c = Connection.client(move config, std.sys.SocketAddr.localhost(THERE), [3; 32], moment(0), std.time.Timestamp { ns: 0 }, .None,
         .Some(bquic.tls.RawClient.new([0x52u8; 32], std.crypto.ed25519_public([0x51u8; 32]), [3u8; 64])))?
-    Two { c, e, kept: [], ms: 0, honest: true, sent: 0, got: 0, up: false, begun: false }
+    c.allow_reach(true, true)
+    Two { c, e, kept: [], ms: 0, honest: true, sent: 0, got: 0, up: false, begun: false, ways, alarms: [], strays: 0 }
 }
+
+/// Road `n` between the two: the port that the other sees.
+priv fn road_of(a: std.sys.SocketAddr, base: u16) -> Option<u16> { if a.ip() == std.sys.SocketAddr.localhost(1).ip() && a.port() >= base && a.port() < base + ROADS { .Some(a.port() - base) } else { .None } }
 
 pub fn Two.wipe(move t: Two) {
     let Two { c, e, .. } = t
@@ -120,7 +151,8 @@ priv fn Two.talk(mut t: Two, rounds: u64) -> bool {
             for i in 0..out.items.len() {
                 let b = datagram_bytes(out, i)
                 if t.kept.len() < 200 { t.kept.push((true, b.to_vec())) }
-                moved.push(b, std.sys.SocketAddr.localhost(HERE))
+                let road: Option<u16> = if t.ways { road_of(out.items[i].peer, THERE) } else { .Some(0) }
+                if road is .Some(n) { moved.push(b, std.sys.SocketAddr.localhost(HERE + n)) } else { t.strays += 1 }
             }
             t.c.sent(mut out, out.items.len(), now)
             t.e.receive(mut moved, now)
@@ -134,7 +166,8 @@ priv fn Two.talk(mut t: Two, rounds: u64) -> bool {
                 let d = out.items[i]
                 let b = datagram_bytes(out, i)
                 if t.kept.len() < 200 { t.kept.push((false, b.to_vec())) }
-                if d.peer == std.sys.SocketAddr.localhost(HERE) { moved.push(b, std.sys.SocketAddr.localhost(THERE)) }
+                if t.ways { if road_of(d.peer, HERE) is .Some(n) { moved.push(b, std.sys.SocketAddr.localhost(THERE + n)) } else { t.strays += 1 } }
+                else if d.peer == std.sys.SocketAddr.localhost(HERE) { moved.push(b, std.sys.SocketAddr.localhost(THERE)) }
             }
             t.e.sent(mut out, out.items.len(), now)
             t.c.receive(mut moved, now)
@@ -178,11 +211,11 @@ pub fn Two.step(mut t: Two, kind: u8, b: [u8]) -> i32 {
             // With the highest bit, 150 of them with every other number left out.
             let many: u64 = if kind & 128 != 0 { 150 } else { 1 }
             if !server {
-                for _ in 0..many { if forged(mut t.c, s, b, mut one, std.sys.SocketAddr.localhost(HERE), many / 150) { t.e.receive(mut one, now) } }
+                for _ in 0..many { if on_way(mut t.c, s, b, mut one, HERE, many / 150, t.ways) { t.e.receive(mut one, now) } }
             } else {
                 let i: u64 = 0
                 if !t.e.slots.is_empty() && !t.e.slots[i].connection.is_empty() {
-                    for _ in 0..many { if t.e.slots[i].connection.is_empty() { break }; if forged(mut t.e.slots[i].connection[0], s, b, mut one, std.sys.SocketAddr.localhost(THERE), many / 150) { t.c.receive(mut one, now) } }
+                    for _ in 0..many { if t.e.slots[i].connection.is_empty() { break }; if on_way(mut t.e.slots[i].connection[0], s, b, mut one, THERE, many / 150, t.ways) { t.c.receive(mut one, now) } }
                 }
             }
         }
@@ -197,10 +230,11 @@ pub fn Two.step(mut t: Two, kind: u8, b: [u8]) -> i32 {
             } }
         }
         10 => { let id: Option<ConnId> = first(t.e); if id is .Some(id) { let _ = t.e.with(id) { mut c => { let s: Option<Stream> = try c.open(if server { .Uni } else { .Bidi }); if s is .Some(s) { let _ = c.write(s, b) ?? 0; if b.len() % 2 == 0 { c.finish(s) } } } } } }
+        11 if t.ways => t.drive(b)
         11 => { let _: Option<bool> = try t.c.send_message(b) }
         12 => if server { t.c.update_keys() } else { t.c.ping() }
         13 => { let s = Stream { id: if b.is_empty() { 1 } else { b[0].to_u64() % 12 } }; t.honest = false; if server { t.c.stop(s, 7) } else if b.len() > 3 { t.c.reset(s, 9) } else { t.c.finish(s) } }
-        14 => { t.ms += 1 + b.len() * 5 }
+        14 => { t.ms += 1 + std.num.min<u64>(b.len(), 1000) * 5; if t.ms > 20_000 { t.honest = false } }
         _ => { t.ms += 1000 * (1 + b.len()); if t.ms > 20_000 { t.honest = false } }
     }
     // Before the two talk on: what one packet made grow is still there.
@@ -211,7 +245,73 @@ pub fn Two.step(mut t: Two, kind: u8, b: [u8]) -> i32 {
     if t.c.deadline() is .Some(at) && at <= now { t.c.expire(now); if t.c.deadline() is .Some(at) && at <= now { return 20 } }
     if t.e.deadline() is .Some(at) && at <= now { t.e.expire(now); if t.e.deadline() is .Some(at) && at <= now { return 21 } }
     if !t.talk(40) { return 22 }
+    if t.ways {
+        if !count_ways(mut t.alarms, false, 0, t.c) { return 29 }
+        for i in 0..t.e.slots.len() { if !t.e.slots[i].connection.is_empty() { if !count_ways(mut t.alarms, true, t.e.slots[i].serial, t.e.slots[i].connection[0]) { return 29 } } }
+    }
     t.look()
+}
+
+/// What the app's node does with several paths.
+priv fn Two.drive(mut t: Two, b: [u8]) {
+    if b.len() < 2 { return }
+    let now = moment(t.ms)
+    let (n, server) = (b[1], b[0] & 128 != 0)
+    let places: Vec<std.sys.SocketAddr> = []
+    for x in b[1..] { if places.len() < 40 { places.push(if x < 128 { std.sys.SocketAddr.localhost((if server { THERE } else { HERE }) + (x % 4).to_u16()) } else { std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_octets([x, 1, 2, 3]), 80 + x.to_u16()) }) } }
+    match b[0] & 7 {
+        0 => { let _ = t.c.open_way(std.sys.SocketAddr.localhost(THERE + (n % 5).to_u16()), n & 16 != 0, std.time.millis((n >> 5).to_i64() * 3000), now) }
+        1 | 2 | 3 => {
+            let which = b[0] & 7
+            let path = (n % 16).to_u32()
+            if !server { change(mut t.c, which, path, n, places, now) } else if first(t.e) is .Some(id) { let _ = t.e.with(id) { mut c => change(mut c, which, path, n, places, now) } }
+        }
+        4 => { let _ = t.c.reach_out(now) }
+        5 => t.c.way_changed(now)
+        6 => if first(t.e) is .Some(id) { let _ = t.e.with(id) { mut c => c.way_changed(now) } }
+        _ => if server { t.c.update_keys() } else if first(t.e) is .Some(id) { let _ = t.e.with(id) { mut c => c.update_keys() } }
+    }
+}
+
+priv fn change(mut c: Connection, which: u8, path: u32, n: u8, places: [std.sys.SocketAddr], now: std.time.Instant) {
+    if which == 1 { let _ = c.close_way(path, now) } else if which == 2 { c.set_way(path, n & 16 != 0, std.time.millis((n >> 5).to_i64() * 3000)) } else { c.allow_reach(n & 31 != 31, true); c.set_addresses(places) }
+}
+
+/// Of every path the next number.
+priv fn count_ways(mut all: Vec<Tally>, server: bool, who: u64, c: Connection) -> bool {
+    let open = way_ids(c)
+    for id in open {
+        let next = if id == c.way.id { c.recovery.spaces[2].next_number } else {
+            let found: u64 = 0
+            for w in c.ways.others { if w.way.id == id { found = w.recovery.spaces[2].next_number } }
+            found
+        }
+        let known = false
+        for x in mut all { if x.server == server && x.who == who && x.path == id {
+            known = true
+            if x.gone || next < x.next { return false }
+            x.next = next
+        } }
+        if !known { all.push(Tally { server, who, path: id, next, gone: false }) }
+    }
+    for x in mut all { if x.server == server && x.who == who && !open.contains(x.path) { x.gone = true } }
+    true
+}
+
+priv fn check_ways(mut w: Watch, c: Connection) {
+    if c.way.id != 0 { blame(mut w, "a") }
+    if c.ways.others.len() > MOST_WAYS || c.ways.spare.len() > 40 || c.ways.own.len() > 60 || c.ways.left.len() > 300 { blame(mut w, "b") }
+    if c.ways.numbers.others.len() > MOST_GAPS + 16 || c.ways.left_by_peer.others.len() > MOST_GAPS + 16 { blame(mut w, "c") }
+    if c.ways.fresh.len() > 100 || c.ways.stale.len() > 300 { blame(mut w, "d") }
+    if c.reach.theirs.len() > 32 || c.reach.open.len() > 32 || c.reach.answers.len() > MOST_STRAY_ANSWERS || c.reach.asked.len() > MOST_STRAY_ASKED || c.reach.own.len() > 300 { blame(mut w, "e") }
+    if c.challenges.len() > MAX_CHALLENGES || c.peer_ids.active.len() > ACTIVE_ID_LIMIT + 1 { blame(mut w, "f") }
+    for x in c.ways.others {
+        if x.challenges.len() > MAX_CHALLENGES || x.answers.len() > 300 || x.peer_ids.active.len() > ACTIVE_ID_LIMIT + 1 || x.peer_ids.retiring.len() > MAX_RETIRING { blame(mut w, "g") }
+        if x.seen.ranges.len() > MAX_RECEIVED_RANGES { blame(mut w, "h") }
+        let sent = x.recovery.spaces[2]
+        let most = 200 + x.recovery.window.size / 25
+        if queue_len(sent.packets) > most || sent.packets.items.len() > 2 * most || sent.frames.items.len() > 10 * most { blame(mut w, "i") }
+    }
 }
 
 priv fn first(e: Endpoint) -> Option<ConnId> { let all = e.open_connections(); if all.is_empty() { .None } else { .Some(all[0]) } }
@@ -220,6 +320,11 @@ priv fn Two.sizes(t: Two) -> i32 {
     let w = Watch {}
     check_sizes(mut w, t.c)
     for i in 0..t.e.slots.len() { if !t.e.slots[i].connection.is_empty() { check_sizes(mut w, t.e.slots[i].connection[0]) } }
+    if t.ways {
+        if t.strays > STRAYS_AT_ONCE + STRAYS_A_SECOND * t.ms / 1000 { return 28 }
+        check_ways(mut w, t.c)
+        for i in 0..t.e.slots.len() { if !t.e.slots[i].connection.is_empty() { check_ways(mut w, t.e.slots[i].connection[0]) } }
+    }
     if t.e.connection_count() > 5 { return 27 }
     if !w.faults.is_empty() { return 30 + fault_number(w.faults[0]) }
     1
@@ -230,7 +335,8 @@ priv fn Two.look(mut t: Two) -> i32 {
     let n: u64 = 0
     while t.c.event() is .Some(e) { if e is .Closed(_) { closed = true }; n += 1; if n > 10_000 { return 23 } }
     let buffer = std.bytes.Bytes.new()
-    while t.e.event() is .Some((_, e)) { if e is .Closed(_) { closed = true }; n += 1; if n > 10_000 { return 24 } }
+    // The app's node says so of its own devices, once it knows who it is.
+    while t.e.event() is .Some((id, e)) { if e is .Closed(_) { closed = true }; if e is .Connected { let _ = t.e.with(id) { mut c => c.allow_reach(true, true) } }; n += 1; if n > 10_000 { return 24 } }
     if t.c.connected && !t.up { t.up = true }
     // Data comes whole and in order while nobody with the keys lies; and then nobody else can end the connection.
     if t.honest && t.up && closed { return 25 }

@@ -186,6 +186,15 @@ layer Held(common: u64): Kept needs { std.sys.Clock, std.sys.Net, std.sys.Fs, Tr
     }
 }
 
+/// This machine's own addresses as another device may hear of them, 16 bytes each, IPv4 in IPv6: the same that tailcat tells. For iroh.
+pub fn own_addresses() -> Vec<u8> needs { std.sys.Net, std.sys.Fs, Trust } {
+    let all = Trust.ends()
+    if all.len() > 0 { return all }
+    let places = if std.os.target() is .Linux { from_proc(std.sys.Fs.read_text("/proc/net/if_inet6") catch { _ => "" }) } else { [] }
+    for p in by_std() { places.push(p.clone()) }
+    chosen(places)
+}
+
 /// Who says whether a relay's certificates are to be trusted.
 @derive(Copy, Eq)
 pub enum Who {
@@ -446,6 +455,19 @@ pub fn Net.is_direct(_n: Net, conn: u64) -> bool needs { std.sys.Clock } {
         let direct = false
         for i in s.items { if i.serial == c.serial { for n in s.node { direct = n.is_direct(i.ends.1.0) } } }
         direct
+    })
+    c.done()
+    r
+}
+
+/// How many bytes of what this side wrote the other device has acknowledged, since the connection began: it only rises. What stands still while something is on its
+/// way tells a dead way from a slow one.
+pub fn Net.acked(_n: Net, conn: u64) -> u64 needs { std.sys.Clock } {
+    let c = begin(conn, 0, [.Conn]) catch { _ => return 0 }
+    let r = c.p.with_mutex({ mut s =>
+        let all = 0u64
+        for i in s.items { if i.serial == c.serial { if i.conn is .Some(id) { for n in s.node { all = n.acked(id) } } } }
+        all
     })
     c.done()
     r

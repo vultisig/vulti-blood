@@ -183,7 +183,7 @@ priv fn acknowledged(mut c: Conn, l: Limits, s: Segment, len: u64, now: u64, mut
         c.window_ack = s.ack
     }
     if s.ack != c.una {
-        progress(mut c, l, s.ack, now)
+        progress(mut c, l, s, now)
     } else if !c.sacks && c.max != c.una && len == 0 && s.flags & FIN == 0 && same && c.window > 0 {
         repeated(mut c, now)
     }
@@ -195,21 +195,26 @@ priv fn acknowledged(mut c: Conn, l: Limits, s: Segment, len: u64, now: u64, mut
 }
 
 /// New data acknowledged: RFC 5681 section 3.1, RFC 6582 section 3.2.
-priv fn progress(mut c: Conn, l: Limits, ack: u32, now: u64) {
+priv fn progress(mut c: Conn, l: Limits, s: Segment, now: u64) {
+    let ack = s.ack
     let n = past(ack, c.una)
     if n > c.out.len {
         // What is beyond the data is the FIN.
         c.fin_acked = true
         let all = c.out.len
+        c.acked = c.acked + all
         ring_drop(mut c.out, all)
     } else {
+        c.acked = c.acked + n
         ring_drop(mut c.out, n)
     }
     c.una = ack
     trimmed(mut c)
     if before(c.nxt, ack) { c.nxt = ack }
+    c.looked = false
     let late = c.tries > 0
     c.tries = 0
+    if late && early(mut c, s, now) { late = false }
     c.since = now
     c.probes = 0
     c.probe_at = NEVER
@@ -225,6 +230,7 @@ priv fn progress(mut c: Conn, l: Limits, ack: u32, now: u64) {
     if c.recovering {
         if !before(ack, c.recover) {
             c.recovering = false
+            c.look_at = NEVER
             c.dups = 0
             c.cwnd = if c.sacks { c.ssthresh } else { std.num.min(c.ssthresh, std.num.max(past(c.max, c.una), c.mss) + c.mss) }
             epoch(mut c, now)
@@ -246,6 +252,7 @@ priv fn progress(mut c: Conn, l: Limits, ack: u32, now: u64) {
             // may be: messages of a few kB would else hold the window for a longer one after them, which then takes a round trip more.
             let used = if c.cwnd < c.ssthresh { c.cwnd < FREE_WINDOW * c.mss || c.flown * 2 >= c.cwnd } else { c.flown + c.mss > c.wide }
             grow(mut c, n, most, used, now)
+            if relayed(c) { c.cwnd = std.num.min(c.cwnd, relay_widest(c)) }
         }
     }
     if c.nxt == c.una {

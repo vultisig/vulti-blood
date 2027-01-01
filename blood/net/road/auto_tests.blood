@@ -311,6 +311,21 @@ fn begun_long_ago(r: Road) needs { std.sys.Clock } {
     r.all.with_mutex({ mut s => { s.auto.early = 0; s.auto.starts = [] } })
 }
 
+test "just after the network is back a device whose session ends is dialled at once, and then as at a beginning" {
+    let a = Auto { early: 120_000, quick: 120_000, back: 10_000, lag: 40 }
+    let d = Dialled { id: 2, address: "vnMadeUp", busy: false, state: 0, race: Race {} }
+    a.failed(2, 200)
+    assert a.hurried(d) == 240
+    // From then on every two seconds, for two minutes and not only four times.
+    for at in [500u64, 12_000, 24_000, 36_000, 48_000, 110_000] { a.failed(2, at); assert a.hurried(d) == at + 2000 && a.soon(2, at) }
+    a.failed(2, 119_000)
+    assert a.hurried(d) == std.u64.MAX
+    // Lost, and no word yet of the network.
+    let lost = Auto { early: 120_000, quick: 120_000 }
+    lost.failed(2, 100)
+    assert lost.hurried(d) == 1100
+}
+
 test "a device that could not be reached as this one was opened is dialled again after 1, 2, 4 and 8 s, for two that open at once miss one another; then by the minute alone" {
     let a = Auto { early: 100_000 }
     let d = Dialled { id: 2, address: "vnMadeUp", busy: false, state: 0, race: Race {} }
@@ -630,5 +645,41 @@ test "a listening socket is given up for what one that is over says, and for not
     }
     for code in [std.os.EINVAL, std.os.EBADF, std.os.ENOTSOCK, std.os.ENOTCONN, std.os.EPIPE] {
         assert after(std.sys.io_of(code, "").kind) == .Dead
+    }
+}
+
+/// A road whose round began long ago, with a session of its own that ends now.
+fn breaks(said: u8, taken: u64, stood: u64) -> (u64, u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second, nearby.Nearby } {
+    match move try Road.open(Options { name: "Test", local: false, tailcat: false, iroh: true }) {
+        .Err(_) => (0, 0),
+        .Ok(r) => {
+            let got = r.all.with_mutex({ mut s =>
+                let now = 1_000_000_000u64
+                s.auto.early = 5
+                s.auto.dials = [Dialled { id: 2, address: "vnMadeUp", busy: false, state: 0, race: Race {} }]
+                let x = session(9, "auto-x", false, now - stood)
+                x.device = 2
+                x.auto = true
+                x.said = said
+                x.taken = taken
+                s.sessions = [x]
+                parted(mut s, 0, now)
+                let next = s.auto.hurried(s.auto.dials[0])
+                s.sessions = []
+                s.auto.dials = []
+                (if next == std.u64.MAX { 999 } else { next - now }, s.auto.early)
+            })
+            r.close()
+            got
+        }
+    }
+}
+
+test "a session that stood and broke with no goodbye: its device is dialled at once and as at a beginning; one that said goodbye, or was only a try, by the minute" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Lame, nearby.Nobody } {
+        assert breaks(0, 3, 60_000) == (0, 1_000_120_000)
+        assert breaks(1, 3, 60_000) == (999, 5)
+        assert breaks(0, 0, 60_000) == (999, 5)
+        assert breaks(0, 3, 5000) == (999, 5)
     }
 }

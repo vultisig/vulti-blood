@@ -288,6 +288,7 @@ fn begin_road(mut k: Kept) needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.
     // iOS tells of another network; the road alone reads it, and it stays until the app ends.
     o.changes = ui_shell.notice.hears(ui_shell.notice.NETWORK)
     app.with_iroh(mut o, k.identity)
+    o.stands_by = false
     provide { AskApple } {
         match move (try open_road(move o)) {
             .Ok(w) => k.way.push_linear(move w),

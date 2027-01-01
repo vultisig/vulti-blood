@@ -7,6 +7,30 @@ namespace road.second
 pub const QR: u8 = 0
 pub const SYNC: u8 = 1
 
+/// How a connection is doing, as it was seen a moment ago.
+@derive(Copy)
+pub struct Way {
+    /// Which way its data takes now: directly, or by a relay. Neither: there is none that is known to work.
+    pub direct: bool = false
+    pub relay: bool = false
+    /// There and back on that way: as it is lately, and the least that was seen.
+    pub rtt_us: u64 = 0
+    pub least_rtt_us: u64 = 0
+    /// Bytes a second, from what was acknowledged while more was waiting. 0: not known yet.
+    pub rate: u64 = 0
+    /// Bytes that were written and are not acknowledged.
+    pub waiting: u64 = 0
+    /// Packets, and those of them that were taken for lost.
+    pub sent: u64 = 0
+    pub lost: u64 = 0
+    /// How long ago the other side was last heard.
+    pub heard_ms: u64 = 0
+    /// How often the way has changed.
+    pub serial: u64 = 0
+    /// Bytes that the other side has acknowledged since the connection began. It only rises.
+    pub acked: u64 = 0
+}
+
 /// Calls may come from any thread. Only `dial`, `accept`, `read` and `write` wait.
 pub shareable service Second {
     /// Whether this build has it.
@@ -28,11 +52,19 @@ pub shareable service Second {
     fn known(_b: u64, _node: u64, _addresses: [str], _ours: u64) {}
     /// Relays, two at the most and all of them each time, at which it stays reachable beside its own: where a device of the vault may still look for it.
     fn also_at(_b: u64, _node: u64, _relays: [str]) {}
+    /// The relays that it is connected to this moment: after `also_at`, whether another can find it there.
+    fn stays_at(_b: u64, _node: u64) -> Vec<str> { [] }
+    /// A path by this relay too, on a connection that we dialled. False: it can't be asked for, as in a build with one path alone.
+    fn also_by(_b: u64, _conn: u64, _relay: str) -> bool { false }
+    /// The relay that the data of this connection goes by, "" if directly.
+    fn relay_of(_b: u64, _conn: u64) -> str { "" }
     /// A person waits for the device with this address: said before a `dial` of it, which then looks for it wherever it may be.
     fn waited(_b: u64, _node: u64, _address: str) {}
     /// Of its relays that answered: which, the ms there and back as last measured, and how many ms ago that was. It measures when it starts, when the
     /// network changes and every five minutes.
     fn times(_b: u64, _node: u64) -> Vec<(str, u64, u64)> { [] }
+    /// How often the network came back, as it saw it: nothing could be reached for some seconds, and now it can. `watch` rings then too.
+    fn back(_b: u64, _node: u64) -> u64 { 0 }
     /// The network may be another.
     fn changed(b: u64, node: u64);
     /// 0: nobody, `limit` ms are over, or `stop` was cancelled.
@@ -46,6 +78,10 @@ pub shareable service Second {
     /// Nothing more to write; what was written goes out.
     fn finish(b: u64, conn: u64);
     fn is_direct(b: u64, conn: u64) -> bool;
+    /// `.None`: there is no such connection, it is over, or this build does not say.
+    fn state(_b: u64, _conn: u64) -> Option<Way> { .None }
+    /// Rings when the way of a connection changes, when one ends, and while bytes are acknowledged, some 50 times a second at the most. For all connections of `b`.
+    fn watch(_b: u64, move w: std.sys.Waker) { w.release() }
     /// What `dial` is stopped by.
     fn stopper(b: u64) -> u64;
     fn cancel(b: u64, stop: u64);

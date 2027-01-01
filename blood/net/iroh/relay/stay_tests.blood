@@ -173,11 +173,12 @@ test "another network: the delay is over at once and starts anew, and a dial tha
 }
 
 test "while a connection waits for the relay it is dialled every few seconds, else as iroh does" {
-    for (wanted, most, least) in [(true, 4_000i64, 12u64), (false, 32_000, 5)] {
+    for (wanted, soon, most, least, all) in [(true, false, 2_000i64, 30u64, 70u64), (true, true, 500, 120, 260), (false, false, 32_000, 5, 20)] {
         let s = up_at(0)
         let data = pinged(mut s, 0)
         s.pong(data, at(1))
         s.wanted = wanted
+        s.soon = soon
         s.lost(at(10))
         // Every dial fails at once, for a minute.
         let (dials, longest) = (0u64, 0i64)
@@ -190,6 +191,6 @@ test "while a connection waits for the relay it is dialled every few seconds, el
             dials += 1
             s.lost(t)
         }
-        assert longest <= most && dials >= least && dials < 45
+        assert longest <= most && dials >= least && dials < all
     }
 }

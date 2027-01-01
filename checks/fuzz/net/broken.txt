@@ -40,3 +40,8 @@ irohpage|blood/net/iroh_page/lane.blood|s/l.sessions\[i\].waits \&\& l.sessions\
 irohpage|blood/net/iroh_page/lane.blood|s/ || l.now >= d.since + ANSWER { l.node.leave/ { l.node.leave/
 irohpage|blood/net/iroh_page/lane.blood|s/    if c != 0 { l.node.leave(c, !l.sessions\[i\].joined, l.now) }//
 irohpage|blood/net/iroh_page/lane.blood|s/l.sessions\[i\].conn = d.conn/l.sessions[i].conn = 1/
+# Several paths and addresses: everybody may be asked for ever; numbers begin again when another path is taken; more addresses than were agreed on; a status is read as its opposite.
+quicways|blood/net/bquic/reach.blood|s/    c.reach.questions -= 1//
+quicways|blood/net/bquic/ways.blood|s/        c.ways.others\[i\].due = due/&; c.recovery.spaces[2].next_number = 0/
+quicways|blood/net/bquic/reach.blood|s/if c.reach.theirs.len() < c.reach.our_most \&\& may_be_asked/if may_be_asked/
+quicframes|blood/net/bquic/path_frame.blood|s/backup: frame_type == PATH_STATUS_BACKUP/backup: frame_type != PATH_STATUS_BACKUP/

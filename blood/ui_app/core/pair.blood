@@ -34,7 +34,7 @@ pub fn Side.next(mut s: Side, hears: bool, waits: bool) -> Option<app.link.In> n
     }
 }
 
-pub fn Side.open(s: Side) -> bool { s.ch.session != 0 }
+pub fn Side.open(s: Side) -> bool { s.ch.stands() }
 
 pub fn Side.end(mut s: Side) {
     s.ch.end()

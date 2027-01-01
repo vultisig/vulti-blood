@@ -1,6 +1,18 @@
 /// VULTI: which of several connections a datagram is for, where one relay carries them all and an address can't tell. Not from bquic.
 namespace bquic
 
+/// Whether a datagram with a short header names a connection that this endpoint has. For what comes from anywhere: the rest of it needn't be looked at.
+pub fn Endpoint.expects(e: Endpoint, datagram: [u8]) -> bool {
+    datagram.len > 1 + LOCAL_ID_LEN && datagram[0] & 0x80 == 0 && e.routes.get_cloned(connection_id(datagram[1..1 + LOCAL_ID_LEN])) is .Some(_)
+}
+
+/// As `expects`, for what comes from an address of the network: only a connection that may look for a direct way takes anything from there.
+pub fn Endpoint.expects_direct(e: Endpoint, datagram: [u8]) -> bool {
+    if !e.expects(datagram) { return false }
+    let .Some(i) = e.routes.get_cloned(connection_id(datagram[1..1 + LOCAL_ID_LEN])) else { return false }
+    i < e.slots.len_linear() && !e.slots[i].connection.is_empty() && e.slots[i].connection[0].reach.on
+}
+
 /// Whether the datagram's first packet names this connection as where it goes. For a client's connection, beside an `Endpoint` that
 /// takes the rest. Says nothing of who sent it.
 pub fn Connection.is_for(c: Connection, datagram: [u8]) -> bool {
@@ -8,5 +20,9 @@ pub fn Connection.is_for(c: Connection, datagram: [u8]) -> bool {
     let ours = c.local_id.view_of()
     let at: u64 = if datagram[0] & 0x80 == 0 { 1 } else { 6 }
     if at == 6 && (datagram.len < 6 || datagram[5].to_u64() != ours.len) { return false }
-    datagram.len >= at + ours.len && std.bytes.eq(datagram[at..at + ours.len], ours)
+    if datagram.len < at + ours.len { return false }
+    if std.bytes.eq(datagram[at..at + ours.len], ours) { return true }
+    // Those of other paths are as long, and only in short headers.
+    if at == 1 { for o in c.ways.own { if std.bytes.eq(datagram[1..1 + ours.len], o.id.view_of()) { return true } } }
+    false
 }
