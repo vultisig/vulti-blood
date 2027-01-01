@@ -128,7 +128,7 @@ try {
     Tap '^Show$'; Tap '^Wi-Fi \(1\)$'; Start-Sleep -Milliseconds 700; if (-not (& $net) -or (& $row2) -or (& $row)) { Bad 'with Wi-Fi alone the list is not the network alone' }
     Tap '^Show$'; Tap '^2FA \(0\)$'; Start-Sleep -Milliseconds 700; if ((& $net) -or (& $row2) -or (& $row)) { Bad 'with 2FA alone something without a code is in the list' }
     Tap '^Show$'; Tap '^Passwords \(2\)$'; Start-Sleep -Milliseconds 700; if ((& $net) -or -not (& $row2) -or -not (& $row)) { Bad 'with passwords alone the list is not the two logins' }; Ok 'one kind alone: Wi-Fi, 2FA with none, passwords'
-    Tap '^Show$'; Tap '^All \(3\)$'; if (-not (There 'rig net')) { Bad 'with all kinds the network is not in the list' }; Ok 'and all kinds again\'
+    Tap '^Show$'; Tap '^All \(3\)$'; if (-not (There 'rig net')) { Bad 'with all kinds the network is not in the list' }; Ok 'and all kinds again'
     Tap '^Files$'; Start-Sleep -Milliseconds 700; if (& $row2) { Bad 'a login is among the files' }; Tap '^Passwords$'; if (-not (There 'reed')) { Bad 'back from the files the logins are gone' }; Ok 'Passwords or Files'
     # A copied password: on the clipboard, with Windows' marks that keep it out of its history and of other devices, and gone after a minute.
     $x = @(All | Where-Object { $_.name -like '*lamp.example*' -and $_.on } | ForEach-Object { $k = $null; if ($_.e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$k)) { $k } }); if (-not $x.Count) { Bad 'the row of the login cannot be pressed' }; $x[0].Invoke(); Start-Sleep -Seconds 1
