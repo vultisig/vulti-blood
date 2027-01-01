@@ -938,7 +938,8 @@ fn App.answer_sketch(mut s: App, theirs: [u8]) needs { app.link.Link } fails { a
         s.flow.ch.send(move d)?
     }
     let first = !std.mem.replace(mut s.flow.sketches.heard, true)
-    if n > 0 { s.flow.sketches.moved = s.now; s.flow.sketches.sent = true }
+    // What was waited for already, behind the answer to this side's own, is this.
+    if n > 0 { s.flow.sketches.moved = s.now; s.flow.sketches.sent = !(first && s.flow.sketches.next) }
     // It had all: nothing follows, and what it said last counts everything.
     else if first {
         s.flow.sketches.sent = false
