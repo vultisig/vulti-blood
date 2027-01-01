@@ -68,10 +68,10 @@ In all 126 dials in 16 minutes. Before this work it was 25 KB a minute all along
 
 ## Our bot beside the original
 
-`harness-agent-net/scripts/suite.sh` runs both against the same scripted owner. 33 of 45 scenarios are the same line for line, all of saving, asking, codes, files and removal among them. The others:
+`harness-agent-net/scripts/suite.sh` runs both against the same scripted owner. 32 of 45 scenarios are the same line for line, all of saving, asking, codes, files and removal among them. The others:
 
 - Seven joins that fail or meet odd hosts. The app's road looks longer for the host of a code and says so in fewer words ("no hub found" where the original has "Connection refused" or "hub did not answer").
-- Two where ours makes one or two connections more in which nothing is said.
+- Two or three where ours makes one or two connections more in which nothing is said; which ones changes from run to run.
 - "one of several hosts": it asks all at once, the original one after the other.
 - Two with damaged files and keys, where the original ends with an exception of Java's and ours says what is damaged, or goes on.
 
