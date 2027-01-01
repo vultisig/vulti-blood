@@ -69,6 +69,18 @@ is in `reports/production/release.md`, with what is not reproducible and why.
 account, and the same files as `….msi` (`windows/pkg/msi.py`, by `wixl`, also for one account), both UNSIGNED, with the app, its two helpers, the font, the words and the licence. On Linux, with the tools of
 `windows/pkg/toolchain/get.sh` (each download in `pins`), `makensis`, and `blood` on the path with `BLOOD_SRC` and `BLOOD_STD_STORE`.
 
+On a machine with nothing on it but Ubuntu 24.04 (x86-64, as root, 15 GB, about an hour), in this order; `windows.yml`'s job `clean` runs these very lines:
+
+```sh
+apt-get update && apt-get install -y git curl ca-certificates unzip xz-utils python3 python3-venv nsis wixl msitools faketime libllvm20 clang-18 lld-18
+git clone https://github.com/vultisig/vulti-blood vulti-blood && cd vulti-blood && git checkout "${COMMIT:-main}"
+export WIN=/opt/win && windows/pkg/toolchain/get.sh
+export PATH=$WIN/fork:$PATH BLOOD_SRC=$WIN/src-ui BLOOD_STD_STORE=$WIN/fork/std-store
+# The names of reports/production/release-steps.md, 0.5, from the owner's file; these are the ones proposed there, with a GUID of your own.
+export VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood VULTI_HOST_NAME=com.vulti.blood.host VULTI_CHROME_ID=- VULTI_EDGE_ID=- VULTI_WINDOWS_UPGRADE_CODE=a3a0d8a5-5a3e-4b0c-9d0e-3c6e0c1b7f52
+sh release/build.sh windows-x64 /root/windows-x64 && sh release/build.sh windows-arm64 /root/windows-arm64
+```
+
 - **Version**: `VERSION.BUILD` (26.46.46) in the installer, in Windows' list of programs and in the program's version resource (26.46.46.0); the
   app reads it from that resource, and from `app.build_kind` when no installer stamped it.
 - **Names**: `VULTI_APP_NAME` (the folder in `%LOCALAPPDATA%`, the shortcuts, the helpers' way to the app), `VULTI_BUNDLE_ID` (the uninstall key

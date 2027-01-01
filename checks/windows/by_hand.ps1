@@ -107,6 +107,19 @@ try {
     Choice; $first = $script:choice; Press 'Back'; Choice -turn; if ($script:choice -eq $first) { Bad "pressed, the switch is still $first" }; $chosen = $script:choice; Ok 'a choice in Settings can be changed'; Start-Sleep -Seconds 2
     [void]$script:p.CloseMainWindow(); if (-not $script:p.WaitForExit(15000)) { '      (it goes on after its window is closed: ended here)'; $script:p.Kill(); $script:p.WaitForExit() }
     Start-App; Ok 'it starts again'; if (Welcomed) { Bad 'the welcome is there again' }; Into; for ($i = 0; $i -lt 20 -and -not (& $row); $i++) { Start-Sleep -Milliseconds 300 }; if (-not (& $row)) { Bad 'the login is gone after a new start' }; Ok 'the login is there after a new start'
+    # A second copy brings the first to the front and ends.
+    $q = Start-Process -FilePath $exe -PassThru; if (-not $q.WaitForExit(15000)) { $q.Kill(); Bad 'a second copy goes on beside the first' }; Start-Sleep -Seconds 1; $n = @(Get-Process vulti -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }).Count; if ($n -ne 1 -or $script:p.HasExited) { Bad "after a second start $n run" }
+    if (-not $arm -and [U]::GetForegroundWindow() -ne $script:p.MainWindowHandle) { Bad 'a second start does not bring the first to the front' }; Ok 'a second copy ends, and the first is in front'
+    # A copied password: on the clipboard, with Windows' marks that keep it out of its history and of other devices, and gone after a minute.
+    $x = @(All | Where-Object { $_.name -like '*lamp.example*' -and $_.on } | ForEach-Object { $k = $null; if ($_.e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$k)) { $k } }); if (-not $x.Count) { Bad 'the row of the login cannot be pressed' }; $x[0].Invoke(); Start-Sleep -Seconds 1
+    Press 'Copy password'; $d = [System.Windows.Forms.Clipboard]::GetDataObject(); $f = @($d.GetFormats()); $same = [System.Windows.Forms.Clipboard]::GetText() -eq 'Test-1!amber lamp'; if (-not $same) { Bad 'the copied password is not on the clipboard' }
+    foreach ($w in 'ExcludeClipboardContentFromMonitorProcessing', 'CanIncludeInClipboardHistory', 'CanUploadToCloudClipboard') { if ($f -notcontains $w) { Bad "the clipboard has not the mark $w; it has $($f -join ', ')" } }; Ok 'a copied password is marked: not for the history, nor for other devices'
+    Start-Sleep -Seconds 50; $still = [System.Windows.Forms.Clipboard]::GetText() -eq 'Test-1!amber lamp'; Start-Sleep -Seconds 14; if (-not $still -or [System.Windows.Forms.Clipboard]::GetText()) { Bad "after 50 s it is $(if ($still) { 'there' } else { 'gone' }), after 64 s $(if ([System.Windows.Forms.Clipboard]::GetText()) { 'there' } else { 'gone' })" }; Ok 'after a minute the password is gone from the clipboard'; Press 'Back'
+    # The released app's keys. GitHub's ARM machine passes none on.
+    if (-not $arm) { $type = { param($k) Front; [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds 900 }
+        & $type '^n'; if (-not (Find 'Password' 'Edit' 5)) { Bad 'Ctrl+N opens no new login' }; Press 'Cancel'; & $type '^,'; if (-not (Find 'Decoy' 'Button' 5)) { Bad 'Ctrl+comma opens no Settings' }; Press 'Done'
+        & $type '^f'; & $type 'lamp'; $e = Find 'Search' 'Edit' 5; if (-not $e -or $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ne 'lamp') { Bad 'Ctrl+F does not go to the search' }
+        & $type '^l'; if (-not (Find 'Unlock' 'Button' 10)) { Bad 'Ctrl+L does not lock' }; Ok 'Ctrl+N, Ctrl+comma, Ctrl+F and Ctrl+L'; Into }
     Choice; if ($script:choice -ne $chosen) { Bad "after a new start the choice is $script:choice, not $chosen" }; Ok 'the choice is kept after a new start'
     $script:p.Kill(); "$script:good good, 0 bad"
 } catch { Bad "$_ $($_.InvocationInfo.PositionMessage)" }

@@ -1,0 +1,8 @@
+# What cases_app.sh leaves out of the app's tests, beside what the compiler names anew: a test by its file and name, or a part of the app or of a test's own file, with every test that uses it.
+# They lie in a folder of the Mac's with two roots, which the Windows app has not
+app.places.Two
+app.released.Store
+app.full_disk_tests.Hangs
+# They ask the system for what Windows has not by that name
+ui_shell.shared.owner_at
+app.jobs_tests.rang
