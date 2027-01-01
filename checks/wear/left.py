@@ -7,8 +7,8 @@ the files, every log buffer and the reports for any 8 bytes in a row of a secret
 Nothing secret is printed: names, lengths and places only. --broken: a secret is put into a log, a file and a dump by hand first; each must be found.
 Ends with 1 when something is found (with --broken: when something is not).
 
-`dump NAME` keeps the running app's memory in WORK. `take` takes the needles from the running app and keeps them there (only an app without wear/kept.patch
-has them as text: put one over the other, `install -r`, it reads the same store); `look` uses kept ones. `memory NAME...` counts them in the dumps."""
+`dump NAME` keeps the running app's memory in WORK. `take` takes the needles from a build made without wear/kept.patch and keeps
+them there (`install -r` puts one over the other: they read the same store); `look` uses kept ones. `memory NAME...` counts them in the dumps."""
 import base64, json, os, re, subprocess, sys, time      # and numpy
 serial, pkg, work, what, *more = sys.argv[1:]
 adb = [os.environ.get("ADB", "adb"), "-s", serial]; os.makedirs(work, exist_ok=True)
