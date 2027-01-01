@@ -70,6 +70,8 @@ test "toolbar placement reserves Mac window buttons only on desktop" {
 // The archived Swift pictures use amber. Match the red Swift palette
 // and keep the iPhone's dark grouped rows distinct from the Mac's.
 test "toolbar uses the red palette and the target system's dark row colors" {
+    // Under the released name it is another (tones_tests.blood).
+    if app.look.GOLD { return }
     let light = app.look.ink(false)
     let dark = app.look.ink(true)
     let day = app.look.encoded_rgb(light.surface)

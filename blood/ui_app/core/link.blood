@@ -538,14 +538,15 @@ pub fn clean(name: str) -> str {
 /// neither, then the rest in its order, and the pieces of files last. `queues`: only on a session that stays; a run that hands a vault over ends right behind its
 /// last message, and keeps nothing back. `file`: the one that is being sent, as it lies on the disk, sealed: read once.
 /// `raw`: it reads raw sealed frames; `packs`: and packed summaries and deltas in them.
-pub struct Channel { sid: str = "", host: bool = false, session: u64 = 0, sent: u64 = 0, got: u64 = 0, assembling: Vec<u8> = [], expected: u64 = 0, pieces: bool = false, sketches: bool = false, raw: bool = false, packs: bool = false, queues: bool = false, waits: Vec<Out> = [], files: Vec<Out> = [], file: Option<(str, Vec<u8>)> = .None, salt: Vec<u8> = [], many: Vec<app.lanes.Many> = [], early: Vec<Vec<u8>> = [] }
+/// `blood`: the other end is this app, not a released one, which does not say `p` in a `hello` or a `finish`.
+pub struct Channel { sid: str = "", host: bool = false, blood: bool = false, session: u64 = 0, sent: u64 = 0, got: u64 = 0, assembling: Vec<u8> = [], expected: u64 = 0, pieces: bool = false, sketches: bool = false, raw: bool = false, packs: bool = false, queues: bool = false, waits: Vec<Out> = [], files: Vec<Out> = [], file: Option<(str, Vec<u8>)> = .None, salt: Vec<u8> = [], many: Vec<app.lanes.Many> = [], early: Vec<Vec<u8>> = [] }
 
 pub fn Channel.there(c: Channel) -> bool { !c.sid.is_empty() }
 /// Both sides have shown who they are, and what is said is sealed: by one session, or by those of several ways.
 pub fn Channel.stands(c: Channel) -> bool { c.session != 0 || !c.many.is_empty() }
 pub fn Channel.end(mut c: Channel) { for m in mut c.many { m.end() }; for e in mut c.early { e.zeroize() }; app.call.end(c.session); c.assembling.zeroize(); for o in mut c.waits { o.wipe() }; for o in mut c.files { o.wipe() }; c = Channel {} }
 
-pub fn Channel.heard(mut c: Channel, m: In) { c.sketches = one(m, "sketch"); c.raw = one(m, "raw"); c.packs = c.raw && one(m, "pack"); if one(m, "p") { c.pieces = true } }
+pub fn Channel.heard(mut c: Channel, m: In) { c.sketches = one(m, "sketch"); c.raw = one(m, "raw"); c.packs = c.raw && one(m, "pack"); c.blood = one(m, "p"); if c.blood { c.pieces = true } }
 fn one(m: In, k: str) -> bool { m.has(k) && (try { m.num(k)? == 1 } catch { app.call.Fault { .. } => false }) }
 
 /// A frame as it is: `offer`, `hello`, `finish` and `error` alone.

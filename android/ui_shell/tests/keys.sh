@@ -6,7 +6,11 @@ here=$(cd "$(dirname "$0")" && pwd) d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 a=$d/android/security/keystore; mkdir -p "$a" "$d/android/content" "$d/com/vulti/blood"
 cp "$here/../java/com/vulti/blood/DeviceKeys.java" "$d/com/vulti/blood/"
-printf 'package android.content; public class Context { public java.io.File dir; public java.io.File getNoBackupFilesDir() { return dir; } }' > "$d/android/content/Context.java"
+cp "$here/../java/com/vulti/blood/Place.java" "$d/com/vulti/blood/"; mkdir -p "$d/android/content/pm" "$d/android/os"
+printf 'package android.os; public class Bundle { public String said; public String getString(String k) { return k.equals("com.vulti.blood.released") ? said : null; } }' > "$d/android/os/Bundle.java"
+printf 'package android.content.pm; public class ApplicationInfo { public android.os.Bundle metaData; }' > "$d/android/content/pm/ApplicationInfo.java"
+printf 'package android.content.pm; public class PackageManager { public static final int GET_META_DATA = 128; public static class NameNotFoundException extends Exception {} public static String said; public ApplicationInfo getApplicationInfo(String p, int f) throws NameNotFoundException { ApplicationInfo i = new ApplicationInfo(); i.metaData = new android.os.Bundle(); i.metaData.said = said; return i; } }' > "$d/android/content/pm/PackageManager.java"
+printf 'package android.content; public class Context { public java.io.File dir; public java.io.File getNoBackupFilesDir() { return dir; } public String getPackageName() { return "x"; } public android.content.pm.PackageManager getPackageManager() { return new android.content.pm.PackageManager(); } }' > "$d/android/content/Context.java"
 printf 'package android.security.keystore; public class KeyInfo implements java.security.spec.KeySpec { public int getSecurityLevel() { return 1; } }' > "$a/KeyInfo.java"
 for e in KeyPermanentlyInvalidatedException UserNotAuthenticatedException; do printf 'package android.security.keystore; public class %s extends java.security.InvalidKeyException {}' $e > "$a/$e.java"; done
 cat > "$a/KeyProperties.java" <<'J'
@@ -19,14 +23,14 @@ J
 cat > "$a/KeyGenParameterSpec.java" <<'J'
 package android.security.keystore;
 public class KeyGenParameterSpec implements java.security.spec.AlgorithmParameterSpec {
-    public String alias; public int purposes, bits; public boolean asks, strong; public String modes = "", pads = "";
+    public String alias; public int purposes, bits, seconds, by; public boolean asks, strong; public String modes = "", pads = "";
     public static class Builder {
         KeyGenParameterSpec s = new KeyGenParameterSpec();
         public Builder(String alias, int purposes) { s.alias = alias; s.purposes = purposes; }
         public Builder setAlgorithmParameterSpec(java.security.spec.AlgorithmParameterSpec p) { return this; }
         public Builder setIsStrongBoxBacked(boolean b) { s.strong = b; return this; }
         public Builder setUserAuthenticationRequired(boolean b) { s.asks = b; return this; }
-        public Builder setUserAuthenticationParameters(int a, int b) { return this; }
+        public Builder setUserAuthenticationParameters(int a, int b) { s.seconds = a; s.by = b; return this; }
         public Builder setDigests(String... d) { return this; }
         public Builder setKeySize(int n) { s.bits = n; return this; }
         public Builder setBlockModes(String... m) { s.modes = String.join(",", m); return this; }
@@ -37,7 +41,7 @@ public class KeyGenParameterSpec implements java.security.spec.AlgorithmParamete
 J
 cat > "$d/com/vulti/blood/T.java" <<'J'
 package com.vulti.blood;
-import java.io.*; import java.security.*; import java.util.*; import javax.crypto.*; import javax.crypto.spec.SecretKeySpec;
+import java.io.*; import java.nio.file.Files; import java.security.*; import java.util.*; import javax.crypto.*; import javax.crypto.spec.SecretKeySpec;
 import android.security.keystore.KeyGenParameterSpec;
 public class T {
     static final Set<String> has = new TreeSet<>(); static int makes; static boolean silent;
@@ -59,7 +63,11 @@ public class T {
         public Enumeration<String> engineAliases() { return Collections.enumeration(has); } public boolean engineContainsAlias(String a) { return has.contains(a); } public int engineSize() { return has.size(); }
         public boolean engineIsKeyEntry(String a) { return true; } public boolean engineIsCertificateEntry(String a) { return false; } public String engineGetCertificateAlias(java.security.cert.Certificate c) { return null; }
     }
-    static String made(java.security.spec.AlgorithmParameterSpec p) { String a = ((KeyGenParameterSpec) p).alias; has.add(a); makes++; return a; }
+    /** How each key was made. `chip`: the phone has a StrongBox. */
+    static final Map<String, KeyGenParameterSpec> how = new TreeMap<>(); static boolean chip = true;
+    static void made(java.security.spec.AlgorithmParameterSpec p) { KeyGenParameterSpec s = (KeyGenParameterSpec) p; if (s.strong && !chip) throw new ProviderException("no StrongBox"); how.put(s.alias, s); has.add(s.alias); makes++; }
+    /** As `DeviceKey` in the released app's Keys.kt makes its two. */
+    static boolean asKotlin(String alias, boolean strong) { KeyGenParameterSpec s = how.get(alias); return s != null && s.purposes == 64 && s.asks && s.seconds == 15 && s.by == (15 | 32768) && s.strong == strong; }
     public static class Gen extends KeyGeneratorSpi {
         java.security.spec.AlgorithmParameterSpec p;
         protected void engineInit(SecureRandom r) {} protected void engineInit(int n, SecureRandom r) {} protected void engineInit(java.security.spec.AlgorithmParameterSpec p, SecureRandom r) { this.p = p; }
@@ -77,6 +85,8 @@ public class T {
     public static class Wraps extends SecretKeyFactorySpi {
         protected SecretKey engineGenerateSecret(java.security.spec.KeySpec k) { return wrap; } protected java.security.spec.KeySpec engineGetKeySpec(SecretKey k, Class<?> c) { return new android.security.keystore.KeyInfo(); } protected SecretKey engineTranslateKey(SecretKey k) { return k; }
     }
+    /** As the manifest says it from here on. */
+    static void place(String said) { android.content.pm.PackageManager.said = said; Place.released = null; }
     static void ok(boolean b, String what) { if (!b) throw new AssertionError(what); System.out.println("PASS " + what); }
     static String lost(byte[] b) { return b[0] == DeviceKeys.LOST ? new String(b, 1, b.length - 1) : "ready"; }
     public static void main(String[] args) throws Exception {
@@ -89,6 +99,37 @@ public class T {
         ok(DeviceKeys.begin(c, true, fresh)[0] == DeviceKeys.READY && makes == n, "a vault and its keys: they are found");
         has.remove("vulti-quick-tee");
         ok(lost(DeviceKeys.begin(c, true, fresh)).equals("quick key\n") && makes == n && !has.contains("vulti-quick-tee"), "the phone's lock was taken away, and the quick key with it: it is named, and no other is made");
+        // The slot key: a vault's slot is found by it.
+        ok(asKotlin("vulti-quick", true) && asKotlin("vulti-quick-tee", false), "the slot key is the StrongBox's, the quick key is not, and both ask for the person");
+        has.add("vulti-quick-tee"); has.remove("vulti-quick");
+        ok(lost(DeviceKeys.begin(c, true, fresh)).equals("quick key\n") && makes == n, "a slot key that was here is gone: it is named, and no other is made");
+        new File(c.dir, "slot-key").delete(); chip = false;
+        ok(DeviceKeys.begin(c, true, fresh)[0] == DeviceKeys.READY && makes == n + 1 && asKotlin("vulti-quick", false) && new File(c.dir, "slot-key").isFile(), "a vault of an earlier build, which had none: it is made, by the TEE where there is no StrongBox");
+        chip = true; n = makes;
+        new File(c.dir, "slot-key").delete(); has.remove("vulti-quick"); DeviceKeys.quietly(c);
+        ok(makes == ++n && new File(c.dir, "slot-key").isFile(), "a phone that got its lock while the app ran: the slot key is made then, and noted then");
+        // The phone's lock was taken away and set again while the app runs: both keys are gone for good, and another beside the vault would be taken for them at the next start.
+        File slots = new File(c.dir, "slots"); slots.mkdir();
+        for (String gone : new String[] {"vulti-quick", "vulti-quick-tee"}) {
+            new File(slots, "a").createNewFile(); has.add("vulti-quick"); has.add("vulti-quick-tee"); has.remove(gone); DeviceKeys.quietly(c);
+            ok(makes == n && !has.contains(gone) && lost(DeviceKeys.begin(c, true, fresh)).equals("quick key\n"), gone + " went while the app ran: none is made beside the vault, and the next start names it");
+            new File(slots, "a").delete(); DeviceKeys.quietly(c);
+            ok(makes == ++n && has.contains(gone), "without a vault it is made, as on a phone that got its lock just now");
+        }
+        slots.delete(); slots.createNewFile(); has.remove("vulti-quick"); DeviceKeys.quietly(c); ok(makes == n && !has.contains("vulti-quick"), "a folder that cannot be looked into may hold a vault"); slots.delete(); has.add("vulti-quick");
+        new File(c.dir, "slot-key").delete(); new File(c.dir, "slot-key").mkdir(); ok(DeviceKeys.begin(c, true, fresh)[0] == DeviceKeys.READY, "the note cannot be written: the app begins all the same");
+        // In the released app's place.
+        place("yes");
+        File own = new File(c.dir, "vulti"); ok(!own.exists() && Place.files(c).equals(own) && own.isDirectory(), "the released app's folder, made where there is none yet");
+        Files.copy(new File(c.dir, "identity-pq.bin").toPath(), new File(own, "identity-pq.bin").toPath());
+        new File(c.dir, "slot-key").delete(); has.remove("vulti-quick");
+        ok(lost(DeviceKeys.begin(c, true, fresh)).equals("quick key\n") && makes == n, "the released app's vault without its slot key: it is named, and nothing is made");
+        has.add("vulti-quick"); has.remove("vulti-quick-tee");
+        byte[] b = DeviceKeys.begin(c, true, fresh);
+        ok(b[0] == DeviceKeys.READY && (b[1] & 2) != 0 && makes == n + 1 && asKotlin("vulti-quick-tee", false) && own.list().length == 1 && !new File(c.dir, "slot-key").exists(), "the released app's vault without a quick key: it is made, as there, and nothing else is written");
+        n = makes; File home = new File(own, "homes/1/slots"); home.mkdirs(); new File(home, "a").createNewFile(); has.remove("vulti-quick"); has.remove("vulti-quick-tee"); DeviceKeys.quietly(c);
+        ok(makes == n + 1 && !has.contains("vulti-quick") && has.contains("vulti-quick-tee"), "the released app's vault, in either home, and both keys gone: the quick key alone is made again, as there");
+        place(null); n = makes; has.add("vulti-quick");
         silent = true;
         boolean threw = false; try { DeviceKeys.begin(c, true, fresh); } catch (Exception e) { threw = true; }
         ok(threw && makes == n && !DeviceKeys.any(), "a keystore that does not answer: an error, never a missing key");

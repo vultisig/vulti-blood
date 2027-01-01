@@ -19,7 +19,7 @@ pub shareable service Decoder {
 
 // Only stateless system calls cross the thread boundary. All Foundation
 // objects, pixel contexts, Vision requests and the pool stay on that thread.
-pub layer AppleDecoder: Decoder needs { objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.listed.Kit, ui_shell.wait.Dispatch, objc.BlockSys } {
+pub layer AppleDecoder: Decoder needs { std.sys.Fs, objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.listed.Kit, ui_shell.wait.Dispatch, objc.BlockSys } {
     fn run(move job: Job) -> Answer {
         provide { objc.DarwinAutoreleasePool, objc.DarwinBlockRuntime } {
             if job is .Write { .. } || job is .Where { .. } {

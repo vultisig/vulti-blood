@@ -48,6 +48,10 @@ pub fn may_start(id: Option<str>) -> bool { if id is .Some(i) { i == ID } else {
 /// in the bundle (core/extension.blood). None here: the experiment is in no store. A release build has VULTI_CHROME_ID and VULTI_EDGE_ID.
 pub const STORE_IDS: str = ""
 
+/// What the app looks like: "red", Vulti Blood's own; "gold", the released app's, where it stands in that app's place under its name. Written in by
+/// release/names.py with the name (REPLACES_RELEASED=yes), and never by hand. Screens: screens/tones.blood; icons and the extension: release/look.py.
+pub const LOOK: str = "red"
+
 /// The one identity whose windows may be pictured: the isolated Mac restore rehearsal's. A release build has none (release/names.py).
 pub const PICTURED: str = "org.vulti.blood.restoremac"
 

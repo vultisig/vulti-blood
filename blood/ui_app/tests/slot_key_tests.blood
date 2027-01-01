@@ -1,0 +1,173 @@
+/// A device with a key of its own for the names of its slots, as the released app for Android has (Keys.kt, `SlotKey`): the slots by that one, all else by the
+/// quick key. And slots that an earlier build of this app made by the quick key: they open still, and stay where they are. Without a screen.
+namespace app.slot_key_tests
+
+const T0: u64 = 1766700000
+const NAME: str = "blood test one"
+const OTHER: str = "some other name"
+
+/// How often each key answered.
+struct Asked { slot: u64 = 0, quick: u64 = 0 }
+
+/// `had`: the slots may be by the quick key too, as on a phone where this app was before it knew the other.
+layer Both(slots: view app.device.Soft, quick: view app.device.Soft, had: bool, n: std.sync.Shared<std.sync.Mutex<Asked>>): app.device.Keys {
+    fn person(_reason: str) -> bool { true }
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool { n.with_mutex { mut x => x.quick += 1 }; provide { app.device.Software(quick) } { app.device.Keys.ecdh(peer, mut out) } }
+    fn slot_ecdh(peer: [u8], mut out: [u8]) -> Option<bool> { n.with_mutex { mut x => x.slot += 1 }; .Some(provide { app.device.Software(slots) } { app.device.Keys.ecdh(peer, mut out) }) }
+    fn slots_by_quick() -> bool { had }
+    fn identity() -> Vec<u8> { quick.identity.clone() }
+    fn public() -> Vec<u8> { quick.public.clone() }
+    fn identity_key() -> Vec<u8> { provide { app.device.Software(quick) } { app.device.Keys.identity_key() } }
+    fn sign(message: [u8]) -> Vec<u8> { provide { app.device.Software(quick) } { app.device.Keys.sign(message) } }
+    fn seed() -> Vec<u8> { quick.seed.clone() }
+    fn enclave() -> bool { false }
+    fn ssh_make() -> Vec<u8> { [] }
+    fn ssh_sign(_blob: [u8], _message: [u8]) -> Vec<u8> { [] }
+    fn ssh_drop(_blob: [u8]) -> bool { false }
+}
+
+fn went(r: Result<(), app.call.Fault>) needs { std.sys.Stdio } { if r is .Err(e) { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } }
+/// Whether that name opens the vault itself, and by this key of the code; None: nothing of that name.
+fn opens(name: str, key: u64, now: u64) -> Option<bool> needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let g = app.stored.find(name)?
+    let .Some(v) = move g.vault else { app.call.end(g.slot); app.call.end(g.decoy_slot); return .None }
+    let (u, share) = app.keys.unlock_with(v, key)?
+    app.call.end(share)
+    let o = app.keys.enter(move v, u, now)?
+    defer o.end()
+    o.save(app.core_tests.login("teal.example", "eve", "Test-5!teal", "", now)?, now + 1)?
+    .Some(!o.stored.decoy)
+}
+
+@timeout(ms: 90000)
+test "slot key: a vault's slot and its decoy's are found by it, and by the quick key alone they are not" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { by_its_own()? }) }
+}
+fn by_its_own() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let (a, b) = (app.core_tests.soft_of(1)?, app.core_tests.soft_of(2)?)
+    let d = app.decoy_slot_tests.files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    let n = std.sync.Shared.new_mutex<Asked>(Asked {})
+    defer std.sync.Shared.release_mutex<Asked>(move n)
+    provide { app.device.Memory(d) } {
+        let key: u64 = 0
+        provide { Both(a, b, false, n) } {
+            key = app.decoy_slot_tests.made()?.0
+            n.with_mutex { mut x => assert x.slot == 2; x.slot = 0; x.quick = 0 }
+            assert opens(NAME, key, T0 + 10)? == .Some(true) && opens(OTHER, key, T0 + 20)? == .Some(false)
+            n.with_mutex { mut x => assert x.slot == 4 && x.quick == 0 }
+        }
+        defer app.call.end(key)
+        // The quick key finds neither.
+        provide { app.device.Software(b) } { assert opens(NAME, key, T0 + 30)?.is_none() }
+        // One who has the slot key alone does: nothing else went into the name.
+        provide { app.device.Software(a) } { assert opens(NAME, key, T0 + 40)? == .Some(true) && opens(OTHER, key, T0 + 50)? == .Some(false) }
+    }
+}
+
+@timeout(ms: 90000)
+test "slot key: slots by the quick key open still, stay where they are, and the keys are asked as often whatever a name opens" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { from_before()? }) }
+}
+fn from_before() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let (a, b) = (app.core_tests.soft_of(1)?, app.core_tests.soft_of(2)?)
+    let d = app.decoy_slot_tests.files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    let n = std.sync.Shared.new_mutex<Asked>(Asked {})
+    defer std.sync.Shared.release_mutex<Asked>(move n)
+    provide { app.device.Memory(d) } {
+        let key: u64 = 0
+        provide { app.device.Software(b) } { key = app.decoy_slot_tests.made()?.0 }
+        defer app.call.end(key)
+        let was = app.device.Disk.names("slots")
+        // A store that the released app made has none of them: they are not looked for.
+        provide { Both(a, b, false, n) } { assert opens(NAME, key, T0 + 10)?.is_none() }
+        provide { Both(a, b, true, n) } {
+            for (name, at) in [(NAME, 20u64), (OTHER, 30u64), (NAME, 40u64)] {
+                n.with_mutex { mut x => x.slot = 0; x.quick = 0 }
+                assert opens(name, key, T0 + at)? == .Some(name == NAME)
+                n.with_mutex { mut x => assert x.slot == 2 && x.quick == 2 }
+            }
+            let now = app.device.Disk.names("slots")
+            was.sort(); now.sort()
+            assert was == now
+            // The vault under another name goes to a slot of the slot key, and its old name opens the decoy from then on.
+            let s = app.decoy_slot_tests.found(NAME)?
+            defer s.end()
+            let to = app.devices.free_slot(s, "a third name")?
+            defer app.call.end(to)
+            // Its own name is no other vault.
+            let same = app.devices.free_slot(s, NAME)?
+            defer app.call.end(same)
+            assert app.devices.same_slot(same, s.slot)?
+            app.devices.move_to(s, to)?
+            assert opens("a third name", key, T0 + 50)? == .Some(true) && opens(NAME, key, T0 + 60)? == .Some(false)
+        }
+        provide { app.device.Software(a) } { assert opens("a third name", key, T0 + 70)? == .Some(true) }
+    }
+}
+
+/// Its files can be read and its folders give no list.
+layer Unlisted(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Disk {
+    fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Memory(d) } { app.device.Disk.write(name, bytes) } }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(d) } { app.device.Disk.checked_read(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(d) } { app.device.Disk.read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } }
+    fn remove(name: str) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } }
+    fn names(_folder: str) -> Vec<str> { [] }
+    fn checked_names(_folder: str) -> Option<Vec<str>> { .None }
+    fn changed(_name: str) -> u64 { 0 }
+}
+
+/// What a find of this name takes: answers of each key, and slots read whole.
+fn costs(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, n: std.sync.Shared<std.sync.Mutex<Asked>>, name: str) -> (bool, u64, u64, u64) needs { app.device.Keys, std.sys.Stdio } fails { app.call.Fault } {
+    let read = std.sync.Shared.new_mutex<Vec<str>>([])
+    defer std.sync.Shared.release_mutex<Vec<str>>(move read)
+    n.with_mutex { mut x => x.slot = 0; x.quick = 0 }
+    let decoy = provide { app.decoy_slot_tests.Told(d, "", read) } { let v = app.decoy_slot_tests.found(name)?; defer v.end(); v.decoy }
+    let there = provide { app.device.Memory(d) } { app.device.Disk.names("slots") }
+    let whole: u64 = 0
+    for r in read.with_mutex({ mut v => v.clone() }) { for t in there { if r == "slots/$t" { whole += 1 } } }
+    let (slot, quick) = n.with_mutex({ mut x => (x.slot, x.quick) })
+    (decoy, slot, quick, whole)
+}
+
+@timeout(ms: 90000)
+test "slot key: a find asks the keys and reads the slots as often for the vault's name as for another, whichever key each slot is by" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { for mix in 0..4u64 { went(try { mixed(mix & 1 != 0, mix & 2 != 0)? }) } }
+}
+fn mixed(vault_new: bool, decoy_new: bool) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random, std.sys.Stdio } fails { app.call.Fault } {
+    let (a, b) = (app.core_tests.soft_of(1)?, app.core_tests.soft_of(2)?)
+    let d = app.decoy_slot_tests.files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    let n = std.sync.Shared.new_mutex<Asked>(Asked {})
+    defer std.sync.Shared.release_mutex<Asked>(move n)
+    let name = NAME.clone()
+    provide { app.device.Memory(d) } {
+        let (key, decoy) = (0u64, "")
+        provide { app.device.Software(b) } { let m = app.decoy_slot_tests.made()?; key = m.0; decoy = m.1.clone() }
+        defer app.call.end(key)
+        provide { Both(a, b, true, n) } {
+            if vault_new {
+                name = "a third name"
+                let s = app.decoy_slot_tests.found(NAME)?
+                defer s.end()
+                let to = app.devices.free_slot(s, name)?
+                defer app.call.end(to)
+                app.devices.move_to(s, to)?
+            }
+            if decoy_new {
+                // Gone, and made anew by the vault's next saves.
+                app.device.Disk.remove(decoy)
+                for i in 0..2u64 { assert opens(name, key, T0 + 100 + i * 10)? == .Some(true) }
+            }
+            // Each by the key that it should be.
+            provide { app.device.Software(if vault_new { a } else { b }) } { let s = app.decoy_slot_tests.found(name)?; defer s.end(); assert !s.decoy }
+            provide { app.device.Software(if decoy_new { a } else { b }) } { let s = app.decoy_slot_tests.found("no vault's name")?; defer s.end(); assert s.decoy }
+            let (own, other) = (costs(d, n, name)?, costs(d, n, "no vault's name")?)
+            if own != (false, 2, 2, 1) || other != (true, 2, 2, 1) { std.sys.Stdio.eprintln("$vault_new $decoy_new: ${own} ${other}"); assert false }
+        }
+        // A folder that gives no list is none without a vault.
+        provide { Unlisted(d), Both(a, b, true, n) } { assert app.decoy_slot_tests.why(try { let s = app.decoy_slot_tests.found("no vault's name")?; s.end() }) == app.places.UNREAD_SAID }
+    }
+}

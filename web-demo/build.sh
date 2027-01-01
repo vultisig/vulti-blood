@@ -6,10 +6,13 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 W=${1:?the workspace folder}; how=${2:---release}
-if [ ! -d "$W/app" ] || [ -z "${KEEP:-}" ]; then VB_FOR=web "$here/../blood/ui_app/workspace.sh" "$W"; git -C "$here" log -1 --format=%H -- ../blood/ui_app | cut -c1-9 > "$W/app-commit"; fi
+if [ ! -d "$W/app" ] || [ -z "${KEEP:-}" ]; then VB_FOR=web "$here/../blood/ui_app/workspace.sh" "$W"; git -C "$here" rev-parse HEAD | cut -c1-9 > "$W/app-commit"; fi
 rm -rf "$W/page" "$W/app/web"
 cp -R "$here/blood/page" "$W/page"
 cp -R "$here/blood/web" "$W/app/web"
+# The version that the other apps show, from the one place for it.
+version=$(sed -n 's/^VERSION=//p' "$here/../release/version"); : "${version:?release/version names none}"; export version
+sed -i "s/^const VERSION: str = \"wasm\"$/const VERSION: str = \"$version\"/" "$W/app/web/stand_ins.blood"
 # Draw watch status with the same Blood paths as the standalone watch.
 mkdir -p "$W/watch/layout" "$W/watch/view"
 cp "$here"/../watch/layout/*.blood "$W/watch/layout/"
@@ -57,10 +60,11 @@ blood build app.web --target wasm32-unknown-unknown --emit cdylib "$@" -o "$W/de
 blood build app.web --target wasm32-unknown-unknown --emit cdylib "$@" --symbols -o "$W/named.wasm"
 python3 "$here/../checks/notices/parts.py" linked wasm "$W/named.wasm"; rm "$W/named.wasm"
 python3 - "$W/demo.wasm" "$how" <<'P'
-import re, sys
+import os, re, sys
 b = open(sys.argv[1], "rb").read()
 found = sorted(set(re.findall(rb"BLOOD_(?:RT|PROFILE|UI)_[A-Z_]+|getenv|environ_(?:sizes_)?get", b)))
 if found and sys.argv[2] != "--dev": sys.exit(f"demo.wasm asks for an environment: {found}")
+if os.environ["version"].encode() not in b: sys.exit("demo.wasm does not name the version of release/version")
 P
 # The small module that hides a key in a picture (blood/hide): the port's own files beside it, built for speed.
 rm -rf "$W/hiding"; mkdir -p "$W/hiding/hide"; cp "$here"/blood/hide/*.blood "$W/hiding/hide/"

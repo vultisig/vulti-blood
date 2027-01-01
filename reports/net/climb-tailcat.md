@@ -115,3 +115,23 @@ before iroh. Below: whole apps, the switches as in a release build unless it say
 
 1.5 s instead of 1 won nothing. With tailcat's relay dead, or its packets vanishing at one side: a scan went on by iroh 5 of 5, some 2 to 4 s later; own devices 9 of 9 as before; another person's device is met 1 s later, once.
 Over the public relays (the traveller, release kind, 3 rounds): a login 0.09 s, a code 0.07, 3 MB 0.83, all direct; with UDP blocked at one side 0.13, 0.08, 1.64, by tailcat's relay.
+
+## A line so narrow that an answer waits for seconds (1 January 2027)
+
+Two whole apps in the test kind, by tailcat's relay alone, 64 kbit/s and 200 ms (`checks/windows/bad_net.py`, `crawl`): an unlock, three logins changed, and the last one saved 8 s before that side locks.
+
+| | before | after |
+|---|---|---|
+| rounds in which the last login came | 3 of 6 | 12 of 12 |
+| a green round, all of it | 28 to 35 s | 21 to 26 s |
+| of what was sent, twice | 272 of 1,622 KB | 0 of 1,608 KB |
+
+When a connection of ours comes to the relay the others ask it whether it is still there, and gave it 1.5 s (a trace: asked 0.86 s after the unlock, given up at 2.36; in another, 47 KB said by then and 13 of them still in the line). The answer stood behind
+what had been said before the question, so a connection that worked was made anew, and all that had stood in it went again. Now the relay has as much longer as what was said before takes at 64 kbit/s, 8 s at most, and only if something
+came from it since it was asked. Where nothing comes it is 1.5 s as before, which is what finds a dead connection after an outage: 45 s away by the relay, 144 of 144 came, median 1.8 s, the longest 3.6 and then 2.8.
+
+With a release build's switches two devices alone never met it (12 of 12 rounds, none given up): there no second way is dialled. But a third device of the vault that is off is dialled again and again, and each dial comes to the relay.
+The same rounds with such a one, release switches: before, 33 connections given up and 3 of 10 rounds without the last login; after, 1, and 12 of 12, 22 to 31 s (a good one before: 30 to 34).
+
+Tried and left out: a way counted as late by what it took of late (branch `slow-line`) halved what went twice, and without the above nothing was won in the rounds; with it, it adds nothing. And a window that stops growing once half a second
+of its own stands in the line (branch `full-line`, not pushed): 7 of 8 rounds, no quicker.

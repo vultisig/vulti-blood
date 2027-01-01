@@ -8,12 +8,14 @@
   `primary` of blood/ui_app/screens/look.blood. What says no stays the system's red, with its own sign.
 It stops when the watch app has another image than the icon or the gold is anywhere else, so that a new one is looked at and not shipped.
 """
-import re, struct, sys
+import re, struct, subprocess, sys
 from pathlib import Path
 
 if len(sys.argv) not in (2, 3): sys.exit(__doc__)
 root, watch = Path(sys.argv[2] if len(sys.argv) == 3 else Path(__file__).resolve().parents[1]), Path(sys.argv[1]) / "apple/Watch"
 die = lambda s: sys.exit(f"brand-watch: {s}")
+# Under the released name the watch app keeps the released app's gold and icon (release/look.py).
+if subprocess.run([sys.executable, "-B", str(root / "release/look.py"), "--say"], capture_output=True, text=True, check=True).stdout.strip() == "gold": print("brand-watch: the released app's gold stays"); sys.exit(0)
 GOLD = "private let gold = Color(red: 0xE9 / 255, green: 0xC0 / 255, blue: 0x88 / 255)"
 look = (root / "blood/ui_app/screens/look.blood").read_text()
 all_ = [m for m in re.findall(r"primary: rgb\(0x([0-9A-F]{6})\), on_primary: rgb\(0x([0-9A-F]{6})\)", look)]

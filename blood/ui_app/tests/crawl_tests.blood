@@ -52,7 +52,7 @@ fn of_sheet(x: app.Sheet) -> str {
             // Linux and Windows only. desktop_tests reaches it outside the Mac crawl.
             .TakePhoto => "sheet take photo", .FilePreview => "sheet file preview"
         }
-        .Sharing { sheet } => match sheet { .AskRemove { .. } => "sheet stop sharing", .AskCsv => "sheet CSV", .AskLeave => "sheet leave", .AskDropSent { .. } => "sheet remove what was sent", .CsvSaved => "sheet CSV saved", .Import => "sheet import", .Inbox => "sheet inbox" }
+        .Sharing { sheet } => match sheet { .AskRemove { .. } => "sheet stop sharing", .AskCsv => "sheet CSV", .AskAdd => "sheet add device", .AskLeave => "sheet leave", .AskDropSent { .. } => "sheet remove what was sent", .CsvSaved => "sheet CSV saved", .Import => "sheet import", .Inbox => "sheet inbox" }
         .System { sheet } => match sheet { .AgentAccess => "sheet agent access", .AgentSite => "sheet agent site", .BotAsk => "sheet bot ask", .Steps { .. } => "sheet browser steps", .AskCosigner { .. } => "sheet co-signer" }
     }
 }

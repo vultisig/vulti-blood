@@ -219,6 +219,6 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationCornerStyle) { UIButtonConfigura
 @interface UIButton : UIView @property(copy) NSString *accessibilityLabel; + (instancetype)buttonWithConfiguration:(UIButtonConfiguration *)c primaryAction:(UIAction *)a; @end
 @interface UIOpenURLContext : NSObject @property(readonly) NSURL *URL; @end
 @interface UISceneConnectionOptions : NSObject @property(readonly) NSSet<UIOpenURLContext *> *URLContexts; @end
-@interface UIContentUnavailableConfiguration : NSObject + (instancetype)emptyConfiguration; @property(copy) NSString *text; @end
+@interface UIContentUnavailableConfiguration : NSObject + (instancetype)emptyConfiguration; @property(copy) NSString *text, *secondaryText; @end
 @interface UIViewController (Main) @property(copy) id contentUnavailableConfiguration; @end
 extern NSNotificationName const UIAccessibilityReduceTransparencyStatusDidChangeNotification;

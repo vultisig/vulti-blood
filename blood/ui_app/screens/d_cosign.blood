@@ -114,6 +114,13 @@ fn cosigner_line(s: app.App, r: app.cosigners.Row) -> str {
     if r.left_out { s.t("Left out by a key change") } else if r.helped != 0 { s.words.with("Helped {0}", [app.devices.ago(s.words, r.helped, s.now)]) } else { s.t("Not used yet") }
 }
 
+/// Before a press that changes the vault's keys: its watch is left out by every such change. "" where it has none, or none that still helps; `removing`: the
+/// one that the change is about.
+pub fn watch_line(s: app.App, removing: u8 = 0) -> str {
+    for r in s.system.cosign.rows { if !r.left_out && r.id != removing { return s.t("Your watch stops opening this vault. Add it again on its phone afterwards.") } }
+    ""
+}
+
 /// Under the vault's devices.
 pub fn cosigner_rows(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     for r in s.system.cosign.rows {

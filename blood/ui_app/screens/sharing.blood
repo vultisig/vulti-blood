@@ -104,7 +104,7 @@ fn two_lines_or_one(mut v: ui.View<Msg>, one: str, two: str, room: f32, ink: ui.
 /// The switch itself, as a form's (`toggle`): pressed on the whole row. Its label is only heard: the row says it. One that cannot be turned is
 /// drawn paler, and a press does nothing.
 fn share_switch(s: App, mut v: ui.View<Msg>, said: str, on: bool, live: bool, move msg: Msg, first: bool = false) {
-    let c = app.look.ink(s.dark)
+    let c = app.look.ink(s.dark, s.vaults.active)
     v.stack("switch", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         if !live { v.describe(ui.DISABLED, "") }
         app.look.press(mut v, "on", said, ui.Style { radius: 6.0 }, if live { move msg } else { .Tick })

@@ -275,7 +275,7 @@ fn card_face(s: App,mut v: ui.View<Msg>,id: str,title: str,network: str,holder: 
             if under && !number.is_empty() { card_show(s,mut v,show,btn,draft,visible,ink) }
         }
     }
-    if card_detail_key(s.unfit) || (copy_issuer && s.unfit == "issuer") { app.look.hint(mut v,"unfit",s.t(UNFIT),app.look.ink(s.dark)) }
+    if card_detail_key(s.unfit) || (copy_issuer && s.unfit == "issuer") { app.look.hint(mut v,"unfit",s.t(UNFIT),app.look.ink(s.dark, s.vaults.active)) }
 }
 
 fn App.draft_value(s: App,key: str) -> str {

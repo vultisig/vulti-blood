@@ -55,10 +55,15 @@ fn Home.complete(h: Home) -> bool needs { std.sys.Fs } {
     h.live() && regular("$g/vault.bin") && (h.own.is_empty() || inode("$a/slots") != 0)
 }
 
+/// The first vault's while nobody chose one: red, and under the released name that app's gold, which it does not always write down (Homes.swift:414).
+pub const FIRST: u8 = if app.own_name.LOOK == "gold" { 6 } else { 1 }
 const COLOURS: [str; 8] = ["red","teal","blue","violet","magenta","gold","green","grey"]
 fn Home.colour(h: Home) -> u8 needs { std.sys.Fs } {
-    let fallback: u8 = if h.second() { 2 } else { 1 }
-    let path = "${h.group}${h.suffix}/home.json"
+    colour_in("${h.group}${h.suffix}/home.json", h.second())
+}
+/// The colour that this `home.json` names; where it names none, the first vault's or the second's.
+pub fn colour_in(path: str, second: bool) -> u8 needs { std.sys.Fs } {
+    let fallback: u8 = if second { 2 } else { FIRST }
     let text = try {
         let st = std.sys.Fs.lstat(path)?
         if !(st.kind is .File) || st.len > 2048 { return fallback }
@@ -72,7 +77,12 @@ fn Home.colour(h: Home) -> u8 needs { std.sys.Fs } {
 fn Home.paint(h: Home, colour: u8) -> bool needs { std.sys.Fs, std.os.Libc } {
     if colour < 1 || colour > 8 || !h.complete() { return false }
     if h.across() is .Some(change) { if change.after.colour() == colour { return false } }
-    try { std.os.save_atomic("${h.group}${h.suffix}/home.json", std.bytes.of_str("{\"v\":1,\"colour\":\"${COLOURS[colour.to_u64() - 1]}\"}"))?; true } catch { _ => false }
+    paint_in("${h.group}${h.suffix}/home.json", colour)
+}
+/// The colour into this `home.json`, as the released apps write it.
+pub fn paint_in(path: str, colour: u8) -> bool needs { std.sys.Fs, std.os.Libc } {
+    if colour < 1 || colour > 8 { return false }
+    try { std.os.save_atomic(path, std.bytes.of_str("{\"v\":1,\"colour\":\"${COLOURS[colour.to_u64() - 1]}\"}"))?; true } catch { _ => false }
 }
 
 /// Set up a sibling without publishing it. A cancelled setup may reuse only
@@ -159,6 +169,14 @@ pub layer Mounted(routes: std.sync.Shared<std.sync.Mutex<Mount>>): app.device.Di
     fn checked_read(name: str) -> Option<Option<Vec<u8>>> {
         let (a, g) = snapshot(routes).roots(name)?
         provide { Two(a, g) } { app.device.Disk.checked_read(name) }
+    }
+    fn twin(name: str) -> Option<Option<Vec<u8>>> {
+        let (a, g) = snapshot(routes).twin()?
+        provide { Two(a, g) } { app.device.Disk.checked_read(name) }
+    }
+    fn twin_names(folder: str) -> Vec<str> {
+        let (a, g) = snapshot(routes).twin() ?? return []
+        provide { Two(a, g) } { app.device.Disk.names(folder) }
     }
     fn checked_remove(name: str) -> Option<bool> {
         let (a, g) = snapshot(routes).roots(name)?

@@ -91,7 +91,37 @@ test "the list asks for a backup; Back up saves one, and it asks no more" {
         t.turn(100)
         let x = seen(mut t.w)
         assert t.w.s.error.is_empty() && !x.contains("No backup yet") && !has(x, "AXButton Back up")
-        assert get(t.f, "files/Vulti backup 2025-12-25.vultibackup").is_some()
+        assert get(t.f, "files/${last_backup(t)}").is_some()
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+/// The backup that was saved last, by the name it has.
+fn last_backup(t: Stage) -> str { std.text.from_utf8_lossy(get(t.f, "clerk/Vulti backup.vultibackup") ?? []) }
+
+test "each backup has a name of its own, by the day here; it counts once it was read back and is that file, and is written over no other" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = stage()?
+        // Here it is the next day already.
+        put(t.f, "panel/day", "20448")
+        for (what, why) in [("panel/unread", app.UNCHECKED), ("panel/taken", app.TAKEN)] {
+            put(t.f, what, "")
+            assert t.w.press("Back up") == ""
+            t.turn(100)
+            // No backup, and the line that asks for one stays.
+            assert t.w.s.error == why && app.backup.kept(t.w.s.open.stored).mark is .None && !t.w.s.sharing.busy && t.w.press("OK") == ""
+            assert has(seen(mut t.w), "AXButton Back up") && t.w.s.sharing.said.is_empty()
+            drop(t.f, what)
+        }
+        let names: Vec<str> = []
+        for _ in 0..3 {
+            t.w.s.todo.push(.Sharing { work: .Backup })
+            t.turn(100)
+            let n = last_backup(t)
+            assert t.w.s.error.is_empty() && app.backup.kept(t.w.s.open.stored).mark is .Some(_) && !names.contains(n) && get(t.f, "files/$n").is_some()
+            assert n.starts_with("Vulti backup 2025-12-26 ") && n.len() == "Vulti backup 2025-12-26 0000.vultibackup".len() && ui_shell.jobs.recovery_file(n)
+            names.push(n)
+        }
         t.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
@@ -120,8 +150,8 @@ test "the page: a backup, a restore of it, a file that is none, and the folder t
         assert has(seen(mut t.w), "AXButton Restore from backup… (disabled)")
         t.turn(100)
         let u = seen(mut t.w)
-        assert has(u, "AXStaticText Backup saved as Vulti backup 2025-12-25.vultibackup.") && has(u, "AXStaticText Last backup 25 Dec 2025")
-        put(t.f, "panel/any", "Vulti backup 2025-12-25.vultibackup")
+        assert has(u, "AXStaticText Backup saved as ${last_backup(t)}.") && has(u, "AXStaticText Last backup 25 Dec 2025")
+        put(t.f, "panel/any", last_backup(t))
         assert t.w.press("Restore from backup…") == ""
         t.turn(101)
         assert has(seen(mut t.w), "AXStaticText Backup of 25 Dec 2025, 22:01: nothing was missing. This backup has no files.")

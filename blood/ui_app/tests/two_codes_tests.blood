@@ -23,7 +23,7 @@ fn both_known(friend: [u8], strange: str) needs { std.tasks.Tasks, app.device.Di
         assert app.device.Disk.write(app.beside.ROSTER, m.whole())
         made.end()
     }
-    assert app.device.Disk.vaults(.Finish) is .Some(_) && app.device.Disk.vaults(.Status) == .Some(app.device.VaultInfo { active: 4, other: 1 })
+    assert app.device.Disk.vaults(.Finish) is .Some(_) && app.device.Disk.vaults(.Status) == .Some(app.device.VaultInfo { active: 4, other: app.places.FIRST })
 }
 
 test "a code of the vault that is not in front brings that one to the front and goes on there; the name says which, then the roster; none is brought for a stranger's" {
@@ -32,13 +32,13 @@ test "a code of the vault that is not in front brings that one to the front and 
         let friend = provide { app.device.Software(other) } { app.device.Keys.identity() }
         // Whose roster does not know the device; the name in the code; the vault in front by its colour at the end (4: the second); whether it goes there before the person is asked; the device it finds.
         for (strange, name, front, at_once, peer) in [
-            ("", ONE, 1u8, false, 2u8), ("", TWO, 4, false, 2),
+            ("", ONE, app.places.FIRST, false, 2u8), ("", TWO, 4, false, 2),
             // No vault's name: a decoy, of the one in front, for both know the device.
             ("", "a name of none", 4, false, 0),
             // Only the other one knows it: there at once, and asked there alone.
-            (TWO, ONE, 1, true, 2), (TWO, "a name of none", 1, true, 0),
+            (TWO, ONE, app.places.FIRST, true, 2), (TWO, "a name of none", app.places.FIRST, true, 0),
             // The name goes before the roster.
-            (ONE, ONE, 1, false, 0), (ONE, TWO, 4, false, 2)
+            (ONE, ONE, app.places.FIRST, false, 0), (ONE, TWO, 4, false, 2)
         ] {
             let b = app.items_tests.bench()?
             defer b.end()
@@ -54,7 +54,7 @@ test "a code of the vault that is not in front brings that one to the front and 
                         let s = app.App.new(app.words.Words.english())
                         s.load()
                         for _ in 0..4 { app.work(mut s) }
-                        assert s.screen == .Locked && s.vaults == (app.device.VaultInfo { active: 4, other: 1 })
+                        assert s.screen == .Locked && s.vaults == (app.device.VaultInfo { active: 4, other: app.places.FIRST })
                         s.screen = .Scanning
                         s.answer_code(host.qr)?
                         assert (s.picker.request == .Switch) == at_once && (s.screen is .Working { .. }) != at_once

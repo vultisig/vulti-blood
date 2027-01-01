@@ -30,7 +30,9 @@ fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
 
 /// Common.swift:286 to 303, but for `soft`, `dim` and `note`: the released app's greys are from 3.7 to 6.8 on their grounds in the light theme, and the owner
 /// found them hard to read (2026-12-31). Here none is under 4.5 on any ground, nor under 7 on a page or in a box (`tests/readable_tests.blood`).
-pub fn ink(dark: bool) -> Ink {
+/// Vulti Blood's own, red. Under the released name it is the released app's (tones.blood), by the colour of the vault in front.
+pub fn ink(dark: bool, vault: u8 = 0) -> Ink {
+    if GOLD { return worn(dark, vault) }
     if dark {
         Ink {
             primary: rgb(0xFF4A55), on_primary: rgb(0x26000A), container: rgb(0x7A1020), on_container: rgb(0xFFDAD9)

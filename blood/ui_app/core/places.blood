@@ -428,6 +428,14 @@ pub layer Selected(move home: Home): app.device.Disk needs { std.sys.Fs, std.os.
         let (a, g) = home.roots(name)?
         provide { Two(a, g) } { app.device.Disk.checked_read(name) }
     }
+    fn twin(name: str) -> Option<Option<Vec<u8>>> {
+        let (a, g) = home.twin()?
+        provide { Two(a, g) } { app.device.Disk.checked_read(name) }
+    }
+    fn twin_names(folder: str) -> Vec<str> {
+        let (a, g) = home.twin() ?? return []
+        provide { Two(a, g) } { app.device.Disk.names(folder) }
+    }
     fn checked_remove(name: str) -> Option<bool> {
         let (a, g) = home.roots(name)?
         provide { Two(a, g) } { app.device.Disk.checked_remove(name) }
@@ -519,6 +527,20 @@ fn Home.other_suffix(h: Home) -> str needs { std.sys.Fs } {
     for i in 0..all.len() { if all[i] == h.suffix { at = i } }
     for k in 1..all.len() { let s = all[(at + k) % all.len()].clone(); if s.is_empty() || !absent("${h.group}$s") { return s } }
     if !homes { SECOND.clone() } else if h.suffix == "/homes/0" { "/homes/1" } else { "/homes/0" }
+}
+
+/// The two folders of the other place, if its vault is this one: a backup was restored beside a vault whose own folder went (`app.App.partial`). That place need not be whole;
+/// it is only read.
+fn Home.twin(h: Home) -> Option<(str, str)> needs { std.sys.Fs } {
+    if h.own.is_empty() || h.group.is_empty() || !h.live() { return .None }
+    let s = h.other_suffix()
+    if s == h.suffix { return .None }
+    let (a, g) = ("${h.own}$s", "${h.group}$s")
+    for leaf in ["removing", "new"] { if !absent("$a/$leaf") || !absent("$g/$leaf") { return .None } }
+    if !regular("$g/vault.bin") { return .None }
+    let mine = app.device.given_whole("${h.group}${h.suffix}/vault.bin", 65536)?
+    if mine.is_empty() || app.device.given_whole("$g/vault.bin", 65536)? != mine { return .None }
+    .Some((a, g))
 }
 
 pub fn Home.has_other(h: Home) -> bool needs { std.sys.Fs } {
