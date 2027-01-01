@@ -11,6 +11,8 @@
 #   asks      the release program: two devices by iroh's relay alone, open and locked in turn, ask each other for a code (checks/net/iroh/app/gate.sh; needs root, and
 #             fetches the relay once by its SHA-256). Where it cannot run it is NOT RUN, never green; named, that is an error
 #   iphone    the iPhone's own entry
+#   fresh     the Linux package, built, and started by an account that has nothing yet: a vault made, started again, opened (checks/linux/fresh.sh; root and a
+#             desktop's tools). Where it cannot run it is NOT RUN, never green; named, that is an error
 #   notices   each app's program, compiled for its system, held to the licence notices, both ways (checks/notices/linked.sh; clang-18; 7 minutes)
 #   core      the root workspace's tests but vb-picture_key's (scripts/check.sh --but-picture-key)
 #   vectors   vb-picture_key's, with those a plain `cargo test` leaves out for their minutes (scripts/check.sh --picture-key). core and vectors together are
@@ -24,7 +26,7 @@
 # they could not be run.
 set -u
 here=$(cd "$(dirname "$0")" && pwd); ws=${1:?the workspace}; shift
-all="tests devices gate walk asks iphone notices core vectors others"; named=$*; parts=${named:-$all}
+all="tests devices gate walk asks iphone fresh notices core vectors others"; named=$*; parts=${named:-$all}
 for p in $parts; do case " $all " in *" $p "*) ;; *) echo "slow: no part '$p' (there are: $all)" >&2; exit 2 ;; esac; done
 want() { case " $parts " in *" $1 "*) return 0 ;; esac; return 1; }
 at=$(git -C "$here" rev-parse HEAD)$([ -z "$(git -C "$here" status --porcelain --untracked-files=no)" ] || echo '+changes')
@@ -135,6 +137,15 @@ iphone() {
     echo "made and opened again; no UIKit, no Keychain"
 }
 if want iphone; then begin; rm -rf "$ws.iphone" "$ws.iphone.walk"; look "the iPhone's entry" iphone || :; rm -rf "$ws.iphone" "$ws.iphone.walk"; ended iphone; fi
+if want fresh; then begin; ran=yes
+    sh "$here/../../checks/linux/fresh.sh" "$ws.fresh" > "$ws.fresh.said" 2>&1; r=$?
+    case $r in
+        0) echo "slow: fresh: $(tail -1 "$ws.fresh.said")" ;;
+        3) ran=; echo "slow: $(tail -1 "$ws.fresh.said")"; [ -z "$named" ] || before=2 ;;
+        *) echo "FAILED    fresh:"; grep '^FAIL' "$ws.fresh.said" || tail -14 "$ws.fresh.said"; end=1 ;;
+    esac
+    rm -rf "$ws.fresh"
+if [ -n "$ran" ]; then ended fresh; else end=$before; echo "slow: part fresh: NOT RUN at $at"; fi; fi
 # Every part that is linked has its notice in that app, and no app gives notice of what is not in it.
 if want notices; then begin; rm -rf "$ws.notices"; look "the licence notices" "$here/../../checks/notices/linked.sh" "$ws.notices" || :; rm -rf "$ws.notices"; ended notices; fi
 # The core beside the app: the root workspace's tests against the Blood modules, with the ones a plain `cargo test` leaves out (the hide vectors:
