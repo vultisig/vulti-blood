@@ -18,7 +18,8 @@ pub service Check {
 
 struct Open { check: u64, uses: u64, over: bool }
 /// SECRET: the seed, and a key where this Mac has no Secure Enclave. `wipe` it at the app's end.
-pub struct All { ready: Option<Whole> = .None, quick: Option<ui_keys.Key> = .None, vault: u64 = 0, open: Vec<Open> = [] }
+/// `makes`: no vault was here when the keys were looked for, and a quick key that could not be made then is made as it is first wanted (`quick_now`).
+pub struct All { ready: Option<Whole> = .None, quick: Option<ui_keys.Key> = .None, vault: u64 = 0, open: Vec<Open> = [], makes: bool = false }
 struct Whole { key: ui_keys.Key, seed: std.bytes.Bytes, public: Vec<u8>, identity: Vec<u8> }
 fn Whole.wipe(mut w: Whole) { w.key.wipe(); w.seed.zeroize() }
 
@@ -55,7 +56,7 @@ fn copy_of(k: Option<ui_keys.Key>) -> Option<ui_keys.Key> { match k { .Some(x) =
 /// lies in `own` alone is used there.
 pub layer Real(all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<std.sync.Mutex<u64>>, move own: ui_shell.keychain.Store, move shared: ui_shell.keychain.Store): app.device.Keys needs { Check, ui_keys.Keys, ui_shell.keychain.Items } {
     fn begin(vault_here: bool) -> app.device.Loaded {
-        if std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { a.ready.is_some() }) { return .Ready }
+        if std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { a.makes = !vault_here; a.ready.is_some() }) { return .Ready }
         let (whole, said): (Option<Whole>, app.device.Loaded) = match move ui_keys.identity(own, vault_here) {
             .Ready { key, seed } => match move whole_of(move key, move seed) {
                 .Some(w) => (.Some(w), .Ready)
@@ -101,7 +102,7 @@ pub layer Real(all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<
     fn let_go() { end_one(all, std.sync.Shared.with_mutex<All, u64>(all, |mut a: All| -> u64 { std.mem.replace(mut a.vault, 0) })) }
 
     fn ecdh(peer: [u8], mut out: [u8]) -> bool {
-        let .Some(k) = std.sync.Shared.with_mutex<All, Option<ui_keys.Key>>(all, |mut a: All| -> Option<ui_keys.Key> { copy_of(a.quick) }) else { return false }
+        let .Some(k) = quick_now(all, own, shared) else { return false }
         defer k.wipe()
         let b = std.bytes.Bytes.with_capacity(32)
         defer b.zeroize()
@@ -112,7 +113,7 @@ pub layer Real(all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<
         ok && std.slice.copy_bytes(mut out, b.view_of()) == 32
     }
     fn public() -> Vec<u8> {
-        let .Some(k) = std.sync.Shared.with_mutex<All, Option<ui_keys.Key>>(all, |mut a: All| -> Option<ui_keys.Key> { copy_of(a.quick) }) else { return [] }
+        let .Some(k) = quick_now(all, own, shared) else { return [] }
         defer k.wipe()
         let b = std.bytes.Bytes.new()
         if k.public(mut b) { b.view_of().to_vec() } else { [] }
@@ -163,6 +164,15 @@ fn elsewhere(own: ui_shell.keychain.Store, shared: ui_shell.keychain.Store) -> b
 /// The quick key where it is, and with `make` a new one in the shared store where neither has one: never beside a vault, whatever the keychain says a moment later. In the app's own it is used as it lies there: nothing is written, copied or taken away.
 fn quick_of(own: ui_shell.keychain.Store, shared: ui_shell.keychain.Store, make: bool) -> Option<ui_keys.Key> needs { ui_keys.Keys, ui_shell.keychain.Items } {
     if elsewhere(own, shared) { ui_keys.quick(own, false) } else { ui_keys.quick(shared, make) }
+}
+
+/// The quick key. A phone without a passcode may refuse to make one; its owner sets one while the app runs, and a vault can be made at once: it is made here then, by one
+/// thread, and never where a vault was.
+fn quick_now(all: std.sync.Shared<std.sync.Mutex<All>>, own: ui_shell.keychain.Store, shared: ui_shell.keychain.Store) -> Option<ui_keys.Key> needs { ui_keys.Keys, ui_shell.keychain.Items } {
+    std.sync.Shared.with_mutex<All, Option<ui_keys.Key>>(all, |mut a: All| -> Option<ui_keys.Key> {
+        if a.quick.is_none() && a.makes && a.ready.is_some() { a.quick = quick_of(own, shared, true) }
+        copy_of(a.quick)
+    })
 }
 
 /// `errSecDecode`

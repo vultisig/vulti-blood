@@ -466,6 +466,8 @@ a backup: another file there is not told~app/groups/sharing.blood~s/why: app.TAK
 a backup: one name for those of a day~app/core/backup.blood~s/^    "${10000 + .*/    "0000"/~each backup has a name of its own
 a backup: the day of Greenwich~app/core/backup.blood~s/{ n \* 86400 } else { now }/{ now } else { now }/~each backup has a name of its own
 a restore: its hour is that of Greenwich~app/screens/backup.blood~s/^    let date = "$MOMENT.*/    let date = s.moment(r.created_at)/~the page: a backup, a restore of it
+late passcode: the quick key waits for a new start~app/core/device_keys.blood~s/^        if a.quick.is_none() \&\& a.makes .*$//~a phone that gets its passcode
+late passcode: one is made beside a vault~app/core/device_keys.blood~s/a.makes = !vault_here; /a.makes = true; /~a phone that gets its passcode
 a file out: no figures on an iPhone~app/core/backup.blood~s/^    if os != .Ios { return name.clone() }$/    if true { return name.clone() }/~when a backup is asked for
 a file out: an entry's file goes without them~app/screens/files.blood~s/try { name_for(s, name, mut b)? } catch.*/name.clone()/~a file that leaves an iPhone
 a file out: the list of passwords goes without them~app/groups/sharing.blood~s/let name = app.name_for(s, app.backup.csv_name(s.now), mut b)?/let name = app.backup.csv_name(s.now)/~the CSV: asked first
