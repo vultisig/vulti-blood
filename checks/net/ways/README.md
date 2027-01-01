@@ -1,6 +1,6 @@
 # One link over every way, tried
 
-`broken.py SCRATCH`: `blood/net/ways` whole, which must pass, and 17 copies broken on purpose, which must each be caught; about two minutes. The program itself: `blood build ways.tool.main`, then
+`broken.py SCRATCH`: `blood/net/ways` whole, which must pass, and 18 copies broken on purpose, which must each be caught; about two minutes. The program itself: `blood build ways.tool.main`, then
 
     ways same                      each rule by its own small case
     ways fuzz SEED WORLDS          hostile words

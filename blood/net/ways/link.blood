@@ -52,6 +52,8 @@ priv struct Way {
     usual: u64,
     /// When the lower part last said that bytes were taken, and since when something is waited for (NEVER: nothing is).
     moved: u64,
+    /// How long it was of late between two such words while something was waited for: a narrow line is not a dead one. ms
+    gap: u64,
     tells: bool,
     total: u64,
     waits: u64,
@@ -129,7 +131,7 @@ pub fn open(id: [u8; 16], peer: [u8], rules: Rules, now: u64) -> Link {
 pub fn Link.join(mut l: Link, way: u32, kind: Kind, id: [u8; 16], peer: [u8], now: u64) -> bool {
     if l.over || id != l.id || !std.bytes.eq(peer, l.peer) || at(l, way).is_some() || l.ways.len() >= 8 { return false }
     l.ways.push(Way {
-        name: way, kind, upto: 0, usual: 0, moved: now, tells: false, total: 0, waits: NEVER, rate: SLOW, timed: .None, asked: .None, ask_at: now, answers: 0,
+        name: way, kind, upto: 0, usual: 0, moved: now, gap: 0, tells: false, total: 0, waits: NEVER, rate: SLOW, timed: .None, asked: .None, ask_at: now, answers: 0,
         late: NEVER, owes: false, quicker: NEVER, came: 0, came_at: now,
     })
     l.alone = NEVER
@@ -332,6 +334,10 @@ pub fn Link.moved(mut l: Link, way: u32, total: u64, now: u64) {
     l.ways[i].tells = true
     if total <= l.ways[i].total { return }
     l.ways[i].total = total
+    if l.ways[i].waits != NEVER {
+        let gap = now - std.num.max(l.ways[i].waits, l.ways[i].moved)
+        l.ways[i].gap = std.num.max(gap, (l.ways[i].gap * 7 + gap) / 8)
+    }
     l.ways[i].moved = now
     // It has our bytes and we have its word for it, so it goes both ways, and was slow and not dead. It has to show itself again before it is taken for the better.
     if l.ways[i].late != NEVER { l.ways[i].late = NEVER; l.ways[i].answers = 0 }
@@ -356,7 +362,7 @@ priv fn pause(l: Link, i: u64) -> u64 { if l.using == .Some(l.ways[i].name) { l.
 priv fn patience(l: Link, i: u64) -> u64 {
     let w = l.ways[i]
     let usual = if w.usual == 0 { UNKNOWN } else { w.usual }
-    let n = std.num.clamp(4 * usual, l.rules.least_ms, l.rules.most_ms)
+    let n = std.num.max(std.num.clamp(4 * usual, l.rules.least_ms, l.rules.most_ms), std.num.min(2 * w.gap, BEHIND))
     let bytes: u64 = 0
     for k in l.out { if k.no <= w.upto { bytes += k.len } }
     if !w.tells { return n + bytes * 1000 / w.rate }
