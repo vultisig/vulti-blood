@@ -670,8 +670,8 @@ test "a session whose address Bonjour takes back: kept while somebody is there, 
                                 r.close()
                                 assert !sid.is_empty() && !early && !hiccup
                             } else {
-                                // Nobody answers there: a listener whose queue is full, which is silent to the next.
-                                let full = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions { backlog: 0 }) catch { _ => { r.close(); std.sys.Net.close_quiet(move at); assert false; return } }
+                                // Nobody answers there: a listener whose queue is full, which is silent to the next. Not 0: macOS takes that for its longest.
+                                let full = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions { backlog: 1 }) catch { _ => { r.close(); std.sys.Net.close_quiet(move at); assert false; return } }
                                 let mute = std.sys.Net.local_port(full) catch { _ => 0 }
                                 let queue = Vec.new_linear<road.pipe.Pipe>()
                                 for _ in 0..3u64 { if move road.pipe.Pipe.dial(std.sys.SocketAddr.localhost(mute)) is .Ok(p) { queue.push_linear(move p) } }
