@@ -582,6 +582,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     (h) Delete vault in the app for both, the app taken off the phone, `in_place.py wipe`, the CSVs, backups and keys.
     Report `reports/upgrade/in-place-iphone.md`: a line for each, `told`'s names and counts, no content. Anything lost or a vault that does not open: stop there, keep the phone as it is and the snaps, write at once. Needs the owner: each Face ID, the phone unlocked while folders are fetched, AutoFill switched on for the scratch app.
 
+81. **The names from Info.plist, before they land** (BEFORE 80; it holds build 4467). `vulti-wip/in-place-names-2` at 11db9c069 or later changes how the iPhone's app finds its folder, group and key service: read from Info.plist, the values meant to be the same as now. No Xcode has compiled it. (a) Build it as `org.vulti.blood` for the simulator and for the phone, the app and its extensions; write what does not compile. (b) In the built bundles: the ids, group, keychain group and service of the app and each extension beside those of the installed build: the same, letter for letter. (c) In the simulator: main's build, a test vault with a save made while locked and Get filled; the branch's build over it: the vault is offered, opens, all there, Get and AutoFill too; main's build over it again, the same. (d) On the phone only on the owner's yes, over the installed build, after (a) to (c) are good: with an Enclave key, which the simulator can't show. If it offers "Add vault" in place of the vault: touch nothing, put the former build back over it, write.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
