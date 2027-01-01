@@ -211,7 +211,7 @@ class Walk:
                     y.must(f"open\t{l.host}", "press\tDelete", "press\tDelete\t5"); l.gone = True; y.must(f"gone\t{l.host}\t30")
             finally: l.busy = False
         elif what == "file":
-            s.n += 1; kb = int(min(BIG, 20 * 2 ** (r.random() ** 1.6 * 9.7))); f = s.x / f"f{s.n}{w}.bin"; f.write_bytes(os.urandom(min(kb * 1000, 16777216))); y.must(f"give\t{f}", "expect\tAdd file\t20", "press\tSave\t20"); s.files.append([f, False, False])
+            s.n += 1; kb = int(min(BIG, 20 * 2 ** (r.random() ** 1.6 * 9.7))); f = s.x / f"f{s.n}{w}.bin"; f.write_bytes(os.urandom(min(kb * 1000, 16777216))); y.must(f"give\t{f}", "shown\tAdd file\t20", "press\tSave\t20"); s.files.append([f, False, False])
             if not y.do(f"isfile\t{f.name}\t60", 90)[0]: fault(f"{s.tag}: {w}: {f.name}: Save was pressed and after 60 s it is not there: {y.state()} {y.do('tree')[1][:700]}"); y.must("press\tSave\t3", f"isfile\t{f.name}\t60")
             say(w, "file", f.name, kb, "KB")
         elif what == "unfile":
