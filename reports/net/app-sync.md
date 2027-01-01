@@ -68,6 +68,22 @@ An app takes about 40 asks in seven minutes and then says "Too many tries. Wait 
 
 [three-devices.md](three-devices.md).
 
+## The released 26.9 on both sides, tailcat by the relay, the same 100 ms
+
+| | 26.9 | now |
+|---|---|---|
+| saved, 1,000 logins | 319 / 350 (10) | 165 / 180 (10) |
+| changed | 326 / 375 (10) | 158 / 181 (10) |
+| deleted | 325 / 367 (10) | 158 / 175 (10) |
+| opened, one change behind | 5,024 / 5,039 (10) | 315 / 328 (5) |
+| the app up 8 s before it is opened | 1 / 3 (10) | 0 (6, iroh) |
+| a file of 1 MB | 3,216 / 3,723 (10) | 672 / 984 (10) |
+| a file of 10 MB | 16,512 / 20,232 (10) | 1,754 / 4,306 (20) |
+| a new device, 10,000 logins | 58,489 / 61,817 (3) | 7,360 / 7,398 (3) |
+
+Not quite alike: 26.9 is its engine alone, on a JVM, without a window, and its store is in memory, so no files are written, which favours it; some 155 of its 319 are its own saving. 69 of its logins
+are entries of other kinds with 11 small files. Its clock starts as the engine is told and ends when the other's open vault has it; for an opening, when the vault is open. Same machine.
+
 ## Not measured
 
-The released app beside this in the same table; phones; loss; more than one relay; a crossing other than 100 ms.
+Phones; loss; more than one relay; a crossing other than 100 ms.
