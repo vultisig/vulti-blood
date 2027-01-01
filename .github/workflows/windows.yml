@@ -100,6 +100,7 @@ jobs:
       - { name: The accounts of one PC, if: "!cancelled()", run: 'checks/windows/runner.sh $P accounts' }
       - { name: "Pictures, codes in photos, PDF", if: "!cancelled()", run: 'checks/windows/runner.sh $P pictures' }
       - { name: A page of the web, if: "!cancelled()", run: 'checks/windows/runner.sh $P web' }
+      - { name: The app's own tests, if: "!cancelled()", run: 'checks/windows/runner.sh $P tests' }
       - { name: The app's scripts, if: "!cancelled()", run: 'checks/windows/runner.sh $P walk' }
       - { name: The MSI, if: "!cancelled()", run: 'checks/windows/runner.sh $P msi' }
       - { name: The installer, if: "!cancelled()", run: 'checks/windows/runner.sh $P installer' }

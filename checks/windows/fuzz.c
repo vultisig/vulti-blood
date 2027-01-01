@@ -32,8 +32,8 @@ static void begin(void) {
 int LLVMFuzzerTestOneInput(const uint8_t *b, size_t n) {
     static bool on; if (!on) { on = true; begin(); } struct sockaddr_un a; address((uint8_t *)g_path, strlen(g_path), &a);
     SOCKET s = socket(AF_UNIX, SOCK_STREAM, 0); if (s == INVALID_SOCKET) return 0; if (connect(s, (struct sockaddr *)&a, sizeof a)) { closesocket(s); return 0; }
-    DWORD wait = 20; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (char *)&wait, sizeof wait); char r[MOST + 4];
-    for (size_t i = 0; i < n;) { uint8_t h = b[i++]; size_t k = h & 63; k = k > n - i ? n - i : k; if (k && send(s, (const char *)b + i, (int)k, 0) <= 0) break; i += k; if (h >> 6 == 1) recv(s, r, sizeof r, 0); if (h >> 6 == 3 && (h & 1)) break; }
+    char r[MOST + 4];
+    for (size_t i = 0; i < n;) { uint8_t h = b[i++]; size_t k = h & 63; k = k > n - i ? n - i : k; if (k && send(s, (const char *)b + i, (int)k, 0) <= 0) break; i += k; if (h >> 6 == 1) { fd_set q; FD_ZERO(&q); FD_SET(s, &q); struct timeval t = { 0, 2000 }; if (select(0, &q, NULL, NULL, &t) > 0) recv(s, r, sizeof r, 0); }   // SO_RCVTIMEO is half a second at least if (h >> 6 == 3 && (h & 1)) break; }
     shutdown(s, SD_SEND); closesocket(s); return 0;
 }
 #else

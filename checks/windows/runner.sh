@@ -1,6 +1,6 @@
 #!/bin/bash
 # runner.sh PROGRAMS STEP      on a real Windows, in Git Bash: one of the checks of reports/windows/needs-windows.md. PROGRAMS: runner-build.sh's folder.
-#   keys | port | times | door | accounts | pictures | web | walk | installer | msi | hand | browsers | fill | anew | never | killed | quit | looks | fuzz | toolkit | fault | window     what each says is in its lines
+#   keys | port | times | door | accounts | pictures | web | walk | installer | msi | hand | browsers | fill | anew | never | killed | quit | looks | tests | fuzz | toolkit | fault | window     what each says is in its lines
 #   rust                       builds the released app's crates here (mac/differential), for the two below
 #   cases                      the core's cases, 24 groups, two seeds, answered by the Rust of this machine. They are piped, never written to a file.
 #   speed                      the app's calls, Blood beside the Rust
@@ -52,6 +52,7 @@ never) bash "$here/never.sh" "$p" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say 
 toolkit) (cd "$t" && timeout 300 "$p/smoke.exe") > "$t/said" 2>&1; r=$?; cut -c1-700 "$t/said"; say "toolkit: exit $r; $(grep -cE -- '-> ok' "$t/said") ok, $(grep -E -- '-> FAILED' "$t/said" | sed 's/:.*//' | paste -sd' ')"; exit $r ;;
 killed) export PYTHONUTF8=1; python "$here/killed.py" "$p" 2>&1 | tr -d '\r' | tee "$t/said"; r=${PIPESTATUS[0]}; say "killed in the middle of a save: $(grep '^ok   a save here' "$t/said" | cut -c6-); $(grep '^ok   both sides' "$t/said" | cut -c6-); $(tail -1 "$t/said")"
     python "$here/killed.py" "$p" --torn --parts=1 > "$t/torn" 2>&1; c=$?; say "killed, and the slots cut short after it: $(grep -c '^FAIL ended at' "$t/torn") seen"; grep -q '^FAIL ended at' "$t/torn" && [ $c != 0 ] || { tail -20 "$t/torn"; r=1; }; exit $r ;;
+tests) export PYTHONUTF8=1; python "$here/cases_run.py" "$p" 2>&1 | tr -d '\r' | tee "$t/said"; r=${PIPESTATUS[0]}; say "the app's own tests: $(tail -1 "$t/said")"; exit $r ;;
 looks) bash "$here/looks.sh" "$p" "$p/pictures" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say "pictures of four pages: $(tail -1 "$t/said")"; exit $r ;;
 quit) bash "$here/quit.sh" "$p" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say "the session ends after Save: $(grep -E "^(ok|FAIL)" "$t/said" | cut -c6- | paste -sd";"); $(tail -1 "$t/said")"; exit $r ;;
 fuzz) [ "${RUNNER_ARCH:-X64}" = X64 ] || { echo "libFuzzer is not there for Windows on ARM"; exit 0; }; bash "$here/fuzz.sh" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say "fuzzed: $(grep -E '^(ok|FAIL)' "$t/said" | cut -c6- | paste -sd';'); $(tail -1 "$t/said")"; exit $r ;;
