@@ -64,16 +64,11 @@ In "started to opened" the other 11 slots were written again with the same bytes
 +                if p.name != ".com.apple.containermanagerd.metadata.plist": (shutil.copytree(p, now / p.name, symlinks=True) if p.is_dir() else shutil.copy2(p, now / p.name))
 ```
 
-2. 26.9 keeps only the first letter of a secret key that is typed by hand (pasting is whole). Blood keeps it all.
-3. 26.9's import drops the query of a login's address ("?next=..."): one of the 20. So it was lost before the update, not by it.
-4. The device's name: Blood writes the part after the "@" alone, 26.9 writes its own again.
-5. Blood asks for the Documents folder at an export; 26.9 was not seen to. "Have a code? Use it" in Blood opens the camera at once.
-6. 26.9's search does not find a card by its brand, though the title shows it. Not tried in Blood.
-7. A vault's colour: no setting for it found on the pages of Blood that were opened. Blood's window title is "Vulti Blood" in this build.
-8. At Blood's home page with the front vault changed, the lines under Unlock move, and "Needs your key" is at times cut off at the window's lower edge.
-9. An open "CSV saved" window in 26.9 refuses a quit ("User cancelled"); the snapshot `backonold` was therefore taken of a running app, is not used here, and was taken again as `backonold2`.
-
-10. After Delete vault for both, 26.9 leaves ten files in `homes/0/slots` and a `no-vault` mark. Not looked into: it may be meant so.
+2. The device's name: Blood writes the part after the "@" alone, 26.9 writes its own again.
+3. Blood asks for the Documents folder at an export. "Have a code? Use it" in Blood opens the camera at once.
+4. A vault's colour: no setting for it found on the pages of Blood that were opened. Blood's window title is "Vulti Blood" in this build.
+5. At Blood's home page with the front vault changed, the lines under Unlock move, and "Needs your key" is at times cut off at the window's lower edge.
+6. A snapshot wants the app closed: one (`backonold`) was taken of a running app, is not used here, and was taken again as `backonold2`.
 
 ## Not covered
 
