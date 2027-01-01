@@ -1297,3 +1297,16 @@ simulator, iPhone-like build, test vault; once each.
   app's ground light and dark. What was typed is gone with the lock. 1 of 1.
 - **(k) opening with the key and Face ID, dark:** no blink of the cover on film. 1 of 1. **Dark, lock with the notice:** the dark cover, then the locked home, no page. 1 of 1.
 - Not run yet: (d), (i).
+
+**88, 27.3 at b4f62f2e8 in the simulator (2027-01-01): everything asked is good.** iPhone-like build, capture allowed, test vault, once each unless said.
+- **85 (c), on film:** 2 of 2, one with the lock's notice and an uncovered password, one without the notice: the plain pink cover, no readable page. With the notice the vault was locked.
+- **Open, lock, open again in the same run** with the key, the vault's name and Face ID, by hand: opens.
+- **62 s in another app:** a file's page as it was, no unlock.
+- **85 (d), a file's windows, 20 s in another app:** the preview and the save window are gone on return, the file's page open, the copy in tmp gone while away. **The share
+  window, phone locked with the notice, on film:** the pink cover, then the locked home; nothing of the file, tmp empty.
+- **85 (i), in another form:** Control Centre pulled over the save window as it opened: the window is still there after. Notification Centre pulled all the way down over it closes it,
+  the page stays; most likely iOS counts that as leaving the app (not read from a log). A banner coming down was not tried.
+- **86, 87, a sample by the script:** keyboard up in an ID's Name, Number, Issuer, Wi-Fi's Network name and Notes, a login's Notes; an ID's Issuer changed, saved, shown. Text for VoiceOver:
+  Kind, Name, Number, Issuer, Notes, Network name give theirs, Password only its name.
+- **An Unlock ending at "failed":** not seen, but these openings are with the key and show no code, so they say nothing of that fault.
+- Not run: (b) here, as agreed; (e), (f), (g); an iPhone.
