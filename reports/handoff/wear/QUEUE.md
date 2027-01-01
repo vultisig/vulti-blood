@@ -105,4 +105,9 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
    - **"here"** means today that the watch is in front: a watch that holds says something else or nothing. With the released app on the phone all is as today.
    - **More tests:** three asks wiped away; the watch locked or taken off between notice and tap; the phone cancels as the finger comes down; a new share sent to a watch in the back (taken only in front); two phones of one vault asking at once (one notice after the other).
 
+16. **Your first finding, and the two messages** (the coordinating session, 15:25 UTC). Good: an expedited job it is, no service.
+   - **Build on this until the Wear session writes otherwise here.** On the link of APP-PROTOCOL "A watch and its phone" (kind, 16 bytes of stream id, body), on Android only, and only on a link that was made after the phone's own advertisement: **kind 7 "held"**, watch to phone, empty, stream id zeros: sent first, as soon as the phone has connected; it says that the watch is not in front and that an answer may take up to 30 s. Once the app is in front after the tap: **kind 2 "here"**. The "no" (wiped away, run out, too late): **kind 6 "declined"**, empty, then the link closes. A phone that did not advertise never gets a 7; the released app is never sent one.
+   - **Not in the emulator's answer, so first on the real watch:** whether CALLBACK_TYPE_FIRST_MATCH brings results; the scan after Bluetooth off and on; the job with a real RFCOMM link and the channel; the job's quota when the watch has lain unused for a day (standby bucket "rare"): refused there, the notice does not come, and that has to be known.
+   - **The tap opening the app** is to be seen on the emulator before anything goes on the watch.
+
 ## Done
