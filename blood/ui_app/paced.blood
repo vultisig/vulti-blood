@@ -27,6 +27,8 @@ fn Paced.turn(mut p: Paced, mut w: app.walk.Walk, until: u64) needs { std.os.Lib
     p.at_once = if on { p.at_once + 1 } else { 0 }
     if to > now && !on {
         p.bell.wait_for(std.num.min(to - now, 1000).to_i32())
+        // A program that was stopped hears of it from its phone as it goes on; the walk is the phone here.
+        if beat() > now + 3000 { app.link.Link.woke() }
     }
     let rang = p.bell.take_signal()
     now = beat()
