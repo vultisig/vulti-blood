@@ -48,7 +48,7 @@ def less():
     ok(150, "the file goes there", until(B, "no file", lambda: (B.get("doc"), B.says("None found", 2))[1])); B.get("Shed"); ok(150, "and the note stays", B.has("Shed plan"))
     sharing("tester@bert-pc", "Logins, "); A.pick("birch.example"); time.sleep(.5); A.home(); ok(144, "one login no more shared: it goes there", until(B, "no login", lambda: (B.get("birch"), B.says("None found", 2))[1])); B.get("cedar"); ok(144, "and the other stays", B.has("cedar.example"))
 def remove():
-    A.home(); A.tap("Settings"); A.pick("Sharing"); A.pick("tester@bert-pc"); time.sleep(.6); r = [x for x in A.names() if "emove" in x or "top sharing" in x]; A.tap(r[-1]); ok(151, "it says what stays there", A.has("Anything they copied or saved stays"))
+    A.home(); A.tap("Settings"); A.pick("Sharing"); A.pick("tester@bert-pc"); time.sleep(.6); r = [x for x in A.names() if "emove" in x or "top sharing" in x]; A.tap(r[-1]); ok(151, "it says what stays there", A.has("What they copied or saved stays"))
     if A.there("Remove", "push button", .5): A.tap("Remove", role="push button")
     time.sleep(2); A.home(); t = time.time(); gone = False
     while time.time() - t < 100 and not gone: time.sleep(12); B.get("cedar"); gone = B.says("None found", 1.5)

@@ -1,7 +1,7 @@
 """A desktop of its own for one test, and a person in front of it: Xvfb with openbox, or Sway without a screen; two buses; GNOME Keyring's daemon; stand-ins
 for polkit's authority (its answer is set by the test, and what was asked is counted) and for logind. The person sees by tesseract, and clicks and types as one
 does. Test vaults alone."""
-import os, subprocess as sp, time, tempfile, shutil, re, json, sys, select
+import socket, fcntl, os, subprocess as sp, time, tempfile, shutil, re, json, sys, select
 from urllib.parse import quote
 import dbus
 from PIL import Image, ImageChops, ImageOps
@@ -65,10 +65,22 @@ class Desk:
     def asked(s): return len([c for c in s.polkit.GetCalls() if c[1] == "CheckAuthorization"])
 
     def x11(s):
-        # The server picks a number that is free: two desktops may start at once.
-        r, w = os.pipe(); s.start("Xvfb", "-displayfd", str(w), "-screen", "0", f"{s.size[0]}x{s.size[1]}x24", "-nolisten", "tcp", pass_fds=(w,)); os.close(w); n = b""
-        while not n.endswith(b"\n"): n += os.read(r, 16) or sys.exit("no Xvfb")
-        os.close(r); s.env["DISPLAY"] = ":" + n.decode().strip()
+        # A number that no other check has, in whichever network it runs: a server of another network does not see that one is taken, and both would be one screen.
+        for n in range(100, 400):
+            f = open(f"/tmp/vulti-screen-{n}", "w")
+            try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError: f.close(); continue
+            # Ours now. What a server that was killed left behind goes; one that runs is somebody else's.
+            at = f"/tmp/.X11-unix/X{n}"
+            if not os.path.exists(f"/tmp/.X{n}-lock"):
+                try: q = socket.socket(socket.AF_UNIX); q.connect(at); q.close()
+                except OSError:
+                    if os.path.exists(at): os.remove(at)
+                    break
+            f.close()
+        else: sys.exit("no free screen")
+        s.screen = f; n = str(n).encode(); x = s.start("Xvfb", ":" + n.decode(), "-screen", "0", f"{s.size[0]}x{s.size[1]}x24", "-nolisten", "tcp"); s.wait(lambda: os.path.exists("/tmp/.X11-unix/X" + n.decode()) or x.poll() is not None and sys.exit("no Xvfb"), "Xvfb")
+        s.env["DISPLAY"] = ":" + n.decode().strip()
         os.makedirs(s.T + "/config/openbox", exist_ok=True); s.start("openbox"); time.sleep(0.5)
     def wayland(s):
         s.env.update(WLR_BACKENDS="headless", WLR_LIBINPUT_NO_DEVICES="1", WLR_RENDERER="pixman", GDK_BACKEND="wayland")
