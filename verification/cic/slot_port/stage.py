@@ -147,7 +147,9 @@ priv struct WorkerSpec {}
         'if written == 0 { ret == 0 } else if settled == 0 { ret == 0 } else { ret == 1 }',
         'if written != 0 && settled == 0 { !ret } else { ret }')
     sequence('VaultOps','static func keep(', 'if changed || decoyChanged || existing == nil { try store.save(decoy) }')
-    sequence('session','fn Open.keep(', 'let r = o.ready(now)', 'o.write(move r, now)?', 'fn Open.ready(', 'ready = o.mirrored(now)?', 'fn Open.write(', 'o.round(std.mem.replace(mut x.decoy.new, .None), x, now)?', 'fn Open.round(', 'o.stored.saved_with(move decoy)?', 'fn Open.keep_decoy(', 'let m = o.mirrored(now)?', 'app.stored.write_all([move d])?', 'fn Open.mirrored(', 'if changed { .Some(d.sealed()?) } else { .None }')
+    # A save is two halves: ready seals the companion and writes no slot, write makes the one round.
+    # keep does both; the app's save job shows the contents between them (saves.blood).
+    sequence('session','fn Open.keep(', 'let r = o.ready(now)', 'o.write(move r, now)?', 'fn Open.ready(', 'ready = o.mirrored(now)?', 'o.made_ready(', 'fn Open.made_ready(', 'decoy: move decoy', 'fn Open.write(', 'let _ = o.told(mut x.decoy)', 'try { o.round(std.mem.replace(mut x.decoy.new, .None), x, now)? } catch { e => { o.untold(); fail e } }', 'if x.failed is .Some(e) { fail e.clone() }', 'fn Open.round(', 'app.beside.note_seen(', 'o.stored.saved_with(move decoy)?', 'o.stored.on_disk = .None', 'fail e', 'o.stored.on_disk = std.mem.replace(mut own.on_disk, .None)', 'app.blobs.remove(g)', 'fn Open.keep_decoy(', 'let m = o.mirrored(now)?', 'app.stored.write_all([move d])?', 'fn Open.mirrored(', 'if changed { .Some(d.sealed()?) } else { .None }')
     sequence('stored','fn Stored.saved_with(', 'if move decoy is .Some(d) { all.push(move d) }','app.device.Disk.alone(WRITING)', 'write_held(all)?','pub fn write_all(', 'app.device.Disk.alone(WRITING) { done = try write_held(new) }')
     # The companion object and prepared bytes are at the same epoch before
     # a second writer changes the slot between projection and installation.
