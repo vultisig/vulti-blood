@@ -464,26 +464,15 @@ fn draw_code_for(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink) {
 
 /// The home screen's faint grid, a square every 40 points, the same on both sides.
 fn lattice(s: App, mut v: ui.View<Msg>, c: app.look.Ink, width: f32, height: f32) {
-    let ink = v.style(ui.Style { bg: .Some(app.look.mixed(c.surface, c.primary, if s.dark { 0.06 } else { 0.08 })) })
-    // A line of 0.75 that a whole number of points falls in the middle of fills the point round it.
+    let fill = app.look.mixed(c.surface, c.primary, if s.dark { 0.06 } else { 0.08 })
+    // A line of 0.75 that a whole number of points falls in the middle of fills the point round it. All of them are one part of the page: every pass of a picture goes
+    // over the parts, and these were a third of the home's.
     v.stack("grid", ui.Box.fill()) { mut v =>
-        v.row("down", ui.Box.fill()) { mut v =>
-            v.spacer("from", .Fixed { pt: std.num.max(width / 2.0 % 40.0 - 0.5, 0.0) }, .Fill)
-            for x in 0..(width / 40.0).to_u64() + 1 {
-                v.rect("x$x", ui.Box { style: ink, w: .Fixed { pt: 1.0 }, h: .Fill })
-                v.decorative()
-                v.spacer("g$x", .Fixed { pt: 39.0 }, .Fill)
-            }
-        }
-        v.col("across", ui.Box.fill()) { mut v =>
-            v.spacer("from", .Fill, .Fixed { pt: std.num.max(height / 2.0 % 40.0 - 0.5, 0.0) })
-            for y in 0..(height / 40.0).to_u64() + 1 {
-                v.rect("y$y", ui.Box { style: ink, h: .Fixed { pt: 1.0 } })
-                v.decorative()
-                v.spacer("g$y", .Fill, .Fixed { pt: 39.0 })
-            }
-        }
+        let (x, y) = (std.num.max(width / 2.0 % 40.0 - 0.5, 0.0), std.num.max(height / 2.0 % 40.0 - 0.5, 0.0))
+        for i in 0..(width / 40.0).to_u64() + 1 { let _ = v.paint_rect(ui.PaintRect { at: ui.Rect { x: x + 40.0 * i.to_f32(), y: 0.0, w: 1.0, h: height }, fill }) }
+        for i in 0..(height / 40.0).to_u64() + 1 { let _ = v.paint_rect(ui.PaintRect { at: ui.Rect { x: 0.0, y: y + 40.0 * i.to_f32(), w: width, h: 1.0 }, fill }) }
     }
+    v.decorative()
 }
 
 /// Each setup: its devices, its pictures, what is said of it and its line (`SetupChoice`).

@@ -354,3 +354,20 @@ test "sky: what is kept while only the sky moves is the page that would be built
         }
     }
 }
+
+test "sky: on a phone whose ground goes under the bars it lies round the rings from the first picture on, before anybody touched the screen" {
+    let s = watched(START)
+    s.w = 390.0; s.h = 751.0; s.tall = 751.0
+    s.on_screen(390.0, 844.0, 0.0, 59.0)
+    let now = START
+    // The badges out in the page: their places are found for the ground that is drawn.
+    for _ in 0..60 { on(mut s, mut now, 1.0); if s.sky.scattered() == 1.0 { break } }
+    let room = s.sky_room(390.0, 844.0)
+    let (x, y, _) = s.shield()
+    assert room.x == x && room.y == y + 59.0
+    assert s.sky.scattered() == 1.0 && s.sky.spots_for != 0
+    let kept = s.sky.spots(room)
+    s.sky.spots_for = 0
+    let found = s.sky.spots(room)
+    for i in 0u64..7u64 { assert kept[i] == found[i] }
+}

@@ -135,6 +135,10 @@ fn sky_touch(e: ui.DragEvent, k: f32) -> Option<Msg> {
 
 fn about(x: f32, half: f32, y: f32, h: f32) -> ui.Rect { ui.Rect { x: x - half, y, w: 2.0 * half, h } }
 
+/// A phone whose ground goes under the bars says how large the screen is, and where the page begins on it, as soon as it knows: not with the first touch, or the sky
+/// stands too high until then, beside the rings and through the words.
+pub fn App.on_screen(mut s: App, w: f32, h: f32, left: f32, top: f32) { s.screen_w = w; s.screen_h = h; s.wave.left = left; s.wave.top = top; s.page_anew() }
+
 /// The page as the sky needs it, in the points of its ground, which is `width` by `height`.
 fn App.sky_room(s: App, width: f32, height: f32) -> app.sky.Room {
     let (x, y, k) = s.shield()
@@ -437,8 +441,9 @@ fn App.advance_motion(mut s: App, now: u64) {
         let took = frame_time(s.orbit.last, now).to_f32() / 1000000000.0
         s.untouched = std.num.min(s.untouched + took, REST)
         s.orbit.step(now)
-        s.sky.full = s.sky_room(s.w, s.tall).clear.is_empty()
-        if !s.by_processor { s.sky.step(now, took, s.plain_angles(), PACES) }
+        let room = if s.screen_w > 0.0 { s.sky_room(s.screen_w, s.screen_h) } else { s.sky_room(s.w, s.tall) }
+        s.sky.full = room.clear.is_empty()
+        if !s.by_processor { s.sky.step(now, took, s.plain_angles(), PACES); s.sky.find_spots(room) }
         s.picker.advance(now)
     }
     if s.intro_moves() {

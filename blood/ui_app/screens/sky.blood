@@ -27,6 +27,10 @@ pub struct Sky {
     /// How far each badge has to go to stand in line, taken when that begins, and which time it is.
     way: [f32; 7] = [0.0; 7]
     way_of: u64 = 0
+    /// Where the badges drift while they are out in the page, and for which page and time that was worked out (`find_spots`).
+    spot_x: [f32; 7] = [0.0; 7]
+    spot_y: [f32; 7] = [0.0; 7]
+    spots_for: u64 = 0
     /// Where the free ground was tapped last, in the window's points, and when; how many taps there were.
     tap_x: [f32; 6] = [0.0; 6]
     tap_y: [f32; 6] = [0.0; 6]
@@ -353,9 +357,13 @@ pub struct Room { w: f32, h: f32, x: f32, y: f32, k: f32, words: Vec<ui.Rect>, c
 
 /// How bright anything may be here: nearly nothing within 12 points of words, and all of it from 28 on.
 fn Room.free(m: Room, x: f32, y: f32) -> f32 {
-    let far = 28.0f32
-    for r in m.words { far = std.num.min(far, std.f32.hypot(std.num.max(std.num.max(r.x - x, x - r.x - r.w), 0.0), std.num.max(std.num.max(r.y - y, y - r.y - r.h), 0.0))) }
-    0.07 + 0.93 * soft((far - 12.0) / 16.0)
+    let far = 784.0f32
+    // By squares, with one root at the end: this is asked some hundred times for a picture.
+    for r in m.words {
+        let (a, b) = (std.num.max(std.num.max(r.x - x, x - r.x - r.w), 0.0), std.num.max(std.num.max(r.y - y, y - r.y - r.h), 0.0))
+        far = std.num.min(far, a * a + b * b)
+    }
+    if far >= 784.0 { 1.0 } else { 0.07 + 0.93 * soft((std.f32.sqrt(far) - 12.0) / 16.0) }
 }
 
 const RIPPLE: f32 = 1.4
@@ -501,10 +509,26 @@ fn Sky.tail(s: Sky, mut out: Vec<Ink>, m: Room, c: (u64, f32, f32)) {
     }
 }
 
+/// Once for each time that they scatter, and when the page changes.
+pub fn Sky.find_spots(mut s: Sky, m: Room) {
+    let .Some(a) = s.now() else { return }
+    if a.act != .Scatter || s.spots_for == m.mark(a.n) { return }
+    let all = s.spots(m)
+    for i in 0u64..7u64 { s.spot_x[i] = all[i].0; s.spot_y[i] = all[i].1 }
+    s.spots_for = m.mark(a.n)
+}
+fn Room.mark(m: Room, n: u64) -> u64 {
+    let out = n + 1
+    for x in [m.w, m.h, m.x, m.y, m.k] { out = mixed_up(out, 35, x.to_bits().to_u64()) }
+    for r in m.words { out = mixed_up(out, 36, (r.y + r.w).to_bits().to_u64()) }
+    out | 1
+}
+
 /// Where the badges drift while they are out in the page: the same for as long as they are.
 pub fn Sky.spots(s: Sky, m: Room) -> [(f32, f32); 7] {
     let spots: [(f32, f32); 7] = [(0.0, 0.0); 7]
     let .Some(a) = s.now() else { return spots }
+    if s.spots_for == m.mark(a.n) { for i in 0u64..7u64 { spots[i] = (s.spot_x[i], s.spot_y[i]) }; return spots }
     for i in 0u64..7u64 {
         let best = -1.0f32
         // Of some places the one that is farthest from the words, the shield and the others.

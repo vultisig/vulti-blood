@@ -508,6 +508,9 @@ pub struct App {
     wave: Wave = Wave {}
     orbit: Orbit = Orbit {}
     sky: app.sky.Sky = app.sky.Sky {}
+    /// A phone's whole screen, where the home's ground reaches under the system's bars (`on_screen`). 0: the ground is as large as the page.
+    screen_w: f32 = 0.0
+    screen_h: f32 = 0.0
     /// Goes on with everything that may change a page: all that happens but the clock of what moves by itself (`kept`).
     page_turn: u64 = 0
     /// For how many seconds the home has moved since the window was last touched or changed (`rests`).

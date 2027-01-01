@@ -793,6 +793,7 @@ fn pictures(mut s: App, h: u64) needs { ui.WindowHost } {
 
 fn sized(mut d: Phone) {
     let e = d.front.edge
+    d.front.s.on_screen(d.front.w, d.front.h, e.left, e.top)
     let info = ui.WindowInfo { w: d.front.w - e.left - e.right, h: d.front.h - e.top - e.bottom, scale: 1.0, focused: true }
     say_to(mut d, .Size { info })
 }
