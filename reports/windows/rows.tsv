@@ -1,4 +1,4 @@
-# Run 53091129501, both processors, commit 55e7796c4, 1 January 2027. Made by checks/windows/rows.py; do not edit.
+# Tests: run 53091129501, commit 55e7796c4; by_hand.ps1: run 53113245554, commit e3931e3fc; both processors, 1 January 2027. Made by checks/windows/rows.py; do not edit.
 row	feature	tests	x64	arm64	in a window or by programs	of the tests, by the ledger
 1	\"How Vulti works\" sheet on the first start	app.d_help_tests	13 of 13	13 of 13	-	-
 2	Choose how many devices the vault gets: one, two or three (three recommended)	app.screens_tests	21 of 21	21 of 21	the app's scripts (walk.sh)	Recommended choice asserted; others pressed in setup_screens and no_vault tests
@@ -43,9 +43,9 @@ row	feature	tests	x64	arm64	in a window or by programs	of the tests, by the ledg
 43	Leave a shared vault from the locked home	app.with_me_tests	2 of 2	2 of 2	-	both with_me tests fail: \"Clear\" lies over the Get field
 44	The list, in letter sections, with a letter grid from 40 rows	app.screens_tests	21 of 21	21 of 21	by_hand.ps1: the installed app's own window, from the EXE and from the MSI	-
 45	Search	app.screens_tests	21 of 21	21 of 21	the app's scripts (walk.sh)	-
-46	Passwords or Files	list_model	-	-	-	model; the switch is only pressed in d_rowmenu and a11y tests
-47	Sort by name, newest, recently changed, label, user name, or retired	list_model	-	-	the app's scripts (walk.sh)	model; on screen only Username and Recently changed
-48	Show only one kind: passwords, files, 2FA, cards, IDs, Wi-Fi, notes, secrets	list_model	-	-	-	model: passwords, files; 2FA in ways_tests; cards..secrets menu not pressed
+46	Passwords or Files	list_model	-	-	by_hand.ps1: both, and back	model; the switch is only pressed in d_rowmenu and a11y tests
+47	Sort by name, newest, recently changed, label, user name, or retired	list_model	-	-	by_hand.ps1: by label and by name; the others by the app's scripts	model; on screen only Username and Recently changed
+48	Show only one kind: passwords, files, 2FA, cards, IDs, Wi-Fi, notes, secrets	list_model	-	-	by_hand.ps1: Wi-Fi, 2FA, passwords, all; the other kinds are not pressed	model: passwords, files; 2FA in ways_tests; cards..secrets menu not pressed
 50	Recently used at the top	app.list_keys_tests	5 of 5	5 of 5	-	Recent mark; order of the group in list_model_tests
 51	Several accounts of one site under one row	app.site_page_tests	1 of 1	1 of 1	-	site page opened under a letter, rows asserted; with the list test in screens_tests
 52	Groups by label or user name that fold; Show more	app.screens_tests	21 of 21	21 of 21	-	a group folds; Show more in screens_tests long list
@@ -61,7 +61,7 @@ row	feature	tests	x64	arm64	in a window or by programs	of the tests, by the ledg
 62	Retire a login, and restore it	app.items_tests	22 of 22	22 of 22	the app's scripts (walk.sh)	Retire and Restore pressed, both asserted
 63	Notes on a login	app.items_tests	22 of 22	22 of 22	the app's scripts (walk.sh)	again.txt compares the notes after reopening
 64	Other addresses of the same login	app.whole_tests	11 of 11	11 of 11	-	addresses kept through the form; typing one and Get by it not tested
-65	Label, from the list or \"Your own\"	list_model	-	-	-	grouping by label only; choosing or typing a label not tested
+65	Label, from the list or \"Your own\"	list_model	-	-	by_hand.ps1: one of the list's; "Your own" is not pressed	grouping by label only; choosing or typing a label not tested
 66	Quick access on or off for one login	app.quick_sites_tests	6 of 6	6 of 6	-	only the store's count without it; the switch and Get not tested
 67	Password history	app.items_tests	22 of 22	22 of 22	-	each past password copied and revealed
 68	When and where it was used	app.uses_tests	11 of 11	11 of 11	-	-
@@ -69,8 +69,8 @@ row	feature	tests	x64	arm64	in a window or by programs	of the tests, by the ledg
 70	Other two-factor way (text message, email, app, key) and where it goes	app.factor_tests	2 of 2	2 of 2	-	-
 71	Two devices changed one login: Update, Keep both or Discard	app.held_tests	3 of 3	3 of 3	-	Discard in held_tests:76
 72	Generate a password	app.whole_tests	11 of 11	11 of 11	the app's scripts (walk.sh)	Generate on the form
-73	Choose words (2 to 5), numbers and special characters	genpass	-	-	-	core only; the form's controls are not pressed
-74	Strength of a password	genpass	-	-	-	core only; the form's strength line not asserted
+73	Choose words (2 to 5), numbers and special characters	genpass	-	-	by_hand.ps1	core only; the form's controls are not pressed
+74	Strength of a password	genpass	-	-	by_hand.ps1: the time to guess, which changes with each choice	core only; the form's strength line not asserted
 75	See and copy a login's code, with its countdown	app.items_tests	22 of 22	22 of 22	the app's scripts (walk.sh)	Copy at both ends of the half minute; drawing in rest_tests
 76	Add a code with the camera or a picture of the QR	app.scan_tests	8 of 8	8 of 8	-	picture read into the form; camera stubbed (camera_tests)
 77	Add a code by typing the setup key	-	-	-	the app's scripts (walk.sh)	items.txt types a setup key and saves; code not compared
@@ -102,8 +102,8 @@ row	feature	tests	x64	arm64	in a window or by programs	of the tests, by the ledg
 106	Look through pictures: arrows, Left and Right, Esc	app.pictures_tests	10 of 10	10 of 10	-	-
 107	New note, saved as you type; an empty one goes	app.d_note_tests	13 of 13	13 of 13	the app's scripts (walk.sh)	toolkit's rich editor; d_note_tests; no system menu
 108	Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table	app.d_note_tests	13 of 13	13 of 13	-	toolkit's rich editor; d_note_tests; no system menu
-109	Tick a box and open a link in a note	-	-	-	-	toolkit's rich editor; d_note_tests; no system menu
-110	Pictures inside a note	-	-	-	-	toolkit's rich editor; d_note_tests; no system menu
+109	Tick a box and open a link in a note	app.d_note_tests	13 of 13	13 of 13	-	toolkit's rich editor; d_note_tests; no system menu
+110	Pictures inside a note	app.d_note_tests	13 of 13	13 of 13	-	toolkit's rich editor; d_note_tests; no system menu
 111	A note's menu: move, show in decoy, shared, delete	app.d_note_tests	13 of 13	13 of 13	-	Move to and Delete; decoy in decoy_tests; shared not checked
 112	Make, rename and delete a folder	app.items_tests	22 of 22	22 of 22	-	-
 113	Go in and out of folders	app.items_tests	22 of 22	22 of 22	-	Back to Files; two levels by path
@@ -189,7 +189,7 @@ row	feature	tests	x64	arm64	in a window or by programs	of the tests, by the ledg
 211	Check passwords against known breaches	app.d_breach_tests	1 of 1	1 of 1	web.sh	Replies stubbed; Try again not pressed
 212	Last 100 events of this vault	actlog.activity	-	-	the app's scripts (walk.sh)	page lines in items_tests; decoy count in decoy_tests
 213	Settings page	app.d_settings_tests	16 of 17	16 of 17	by_hand.ps1: the installed app's own window, from the EXE and from the MSI	Lists many sections, not all
-214	On trial: \"Use iroh as well as tailcat\", with counts of each	-	-	-	-	-
+214	On trial: \"Use iroh as well as tailcat\", with counts of each	-	-	-	not in Settings since decision 97, which by_hand.ps1 looks at	-
 215	Help topics, and (?) buttons that go after \"Got it\"	app.d_help_tests	13 of 13	13 of 13	-	-
 216	Vulti Help window (Command-?)	app.d_settings_tests	16 of 17	16 of 17	-	Command-? in the menu bar test
 217	Docs, Privacy, Terms and Version	app.d_settings_tests	16 of 17	16 of 17	-	Version label in the Settings size test
