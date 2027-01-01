@@ -16,8 +16,8 @@ dependency; the merge can check nothing changed with `git hash-object`:
 |---|---|
 | `base/rng.blood` | `fb91df98eb749ad12e78bdd3778ae03057b05401` |
 | `base/libm.blood` | `ba3eda76e8cf93fa504e2e4e1d1e98d4cb985567` |
-| `base/image.blood` | `f147c4605dce4823eff6c4f59f39f8506de9286b` |
-| `base/fft.blood` | `f8bfc9baca1de72636dbd23d112f3da81141ab8b` |
+| `base/image.blood` | `d52c56dbb0e00f2331fc68b8f249a2f0e8b28187` |
+| `base/fft.blood` | `d3e8a8bac01499261dc040915c9d09541df9110c` |
 | `base/conv.blood` | `4ad57a52691a545409350d73995aa027fdb19ad3` |
 | `base/par.blood` | `2786b23926c3810ca628059a58e07f331bb0a8a9` |
 
@@ -31,7 +31,7 @@ tries (`gallery.blood` only because `attack.blood` uses its `total_cmp`):
 
 | File | Git blob (as in commit f0544a3) |
 |---|---|
-| `gallery/attack.blood` | `5bfb50278cfa7c481ebb5d97b92cca9741eab185` |
+| `gallery/attack.blood` | `219ea5e729c1af67325700f3a4e392edd2d44d28` |
 | `gallery/gallery.blood` | `e432822f4595dbfb7b4d7c20c0f1219f4a99d20c` |
 | `gallery/libmf.blood` | `89ccf8993948b8e2b02854f3cd884e21247171e9` |
 
@@ -76,9 +76,11 @@ of `blood/picture/README.md`.
 `Reading` are the key or give it away, and the module wipes its own.
 `Reading` is a linear struct: whoever is given one must `wipe` it. The
 caller wipes the key it gives `hide`, the key `find` gives it, and both
-pictures. Left behind: copies on stacks, which Blood cannot wipe
-(`harness-picture_key/tests/wipe.rs` counts both), and pixels of a marked
-picture in the base's working planes.
+pictures. The large arrays that worked on a marked picture, which is the key
+too, are wiped before they are given back (`tests/given_back.rs`; the Rust
+leaves them). Left behind: copies on stacks, which Blood cannot wipe
+(`harness-picture_key/tests/wipe.rs` counts both), and rows of a marked
+picture in small arrays of the blur and the transforms.
 
 A key that `find` gives is what the picture says, checked for errors with an
 unkeyed 32-bit check that anyone can make pass. It proves nothing until the

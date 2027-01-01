@@ -149,6 +149,7 @@ fn row_at(top: i64, j: u64, h: i64) -> u64 { std.num.clamp(top + j.to_i64(), 0, 
 pub fn Gray.blur(g: Gray, sigma: f32) -> Gray needs { picture.Work } {
     let out = g.clone()
     let room: Vec<f32> = Vec.new()
+    defer wiped(mut room)
     out.blur_in(sigma, mut room)
     out
 }
@@ -172,7 +173,10 @@ pub fn Gray.blur_in(mut g: Gray, sigma: f32, mut room: Vec<f32>) needs { picture
     let taps = k.view_of()
     let gw = g.w
     let all = g.px.len()
-    if room.len() < all { room = std.Vec.filled(all, 0.0) }
+    if room.len() < all {
+        wiped(mut room)
+        room = std.Vec.filled(all, 0.0)
+    }
     let per = picture.par.run_len(all, gw)
     let px = g.px.view_of()
     picture.par.runs(mut room[0..all], gw, per) { (i: u64, mut run: [f32]) -> () =>
@@ -205,6 +209,14 @@ pub fn Gray.blur_in(mut g: Gray, sigma: f32, mut room: Vec<f32>) needs { picture
 
 fn zero(mut xs: [f32]) { for x in mut xs { x = 0.0 } }
 
+/// Zeros in place of what a large array held, on threads: a picture with a key
+/// in it is the key, and what worked on it goes back to the system. (The Rust
+/// leaves it.) Never inline, so that the compiler cannot leave it out.
+@inline(never)
+pub fn wiped(mut xs: [f32]) needs { std.tasks.Tasks } {
+    picture.par.rows_of(mut xs, 1 << 16) { (_: u64, mut part: [f32]) -> () => zero(mut part) }
+}
+
 /// The two pixels of `n` a point is between, and how far it is from the first: as `sample_clamped` has them.
 @derive(Copy) struct Between { a: u32, b: u32, f: f32 }
 
@@ -223,6 +235,7 @@ pub fn Gray.resize(g: Gray, nw: u64, nh: u64) -> Gray needs { picture.Work } {
     let fy = g.h.to_f32() / nh.to_f32()
     let f = std.f32.max(fx, fy)
     let src = if f > 1.0 { g.blur(0.5 * f) } else { g.clone() }
+    defer wiped(mut src.px)
     // `sample_clamped`, what it works out for a column once and for a row once.
     let at: Vec<Between> = Vec.with_capacity(nw)
     for x in 0..nw { at.push(between((x.to_f32() + 0.5) * fx - 0.5, src.w)) }
@@ -352,6 +365,7 @@ pub fn Gray.crop(g: Gray, x0: u64, y0: u64, w: u64, h: u64) -> Gray {
 /// made another way may hold anything.)
 pub fn Gray.whiten(g: Gray, sigma: f32, smooth: f32) -> Gray needs { picture.Work } {
     let room: Vec<f32> = Vec.new()
+    defer wiped(mut room)
     g.whiten_by(sigma, smooth, mut room)
 }
 
@@ -362,6 +376,7 @@ pub fn Gray.whiten_by(g: Gray, sigma: f32, smooth: f32, mut room: Vec<f32>) -> G
     r.zip_in(g) { low, v => v - low }
     r.blur_in(smooth, mut room)
     let e = r.map { v => v * v }
+    defer wiped(mut e.px)
     e.blur_in(3.0 * std.f32.max(sigma, 1.0), mut room)
     let floor: f32 = 0.8 / 255.0
     r.zip_in(e) { v, e =>

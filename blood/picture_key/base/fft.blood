@@ -142,7 +142,14 @@ pub fn fft2_part(
     col: u64 -> bool from {},
 ) needs { picture.Work } {
     let room: Vec<C> = Vec.new()
+    defer wiped(mut room)
     fft2_part_in(mut a, w, h, inverse, row, col, mut room)
+}
+
+/// [`picture.image.wiped`] for these.
+@inline(never)
+pub fn wiped(mut xs: [C]) needs { std.tasks.Tasks } {
+    picture.par.rows_of(mut xs, 1 << 15) { (_: u64, mut part: [C]) -> () => for x in mut part { x = C.new(0.0, 0.0) } }
 }
 
 /// [`fft2_part`] with `room` for the array turned, made as large as is wanted:
@@ -171,7 +178,10 @@ pub fn fft2_part_in(
     // Columns as the rows of the transpose, a block at a time each way.
     let b: u64 = 16
     let ph = Plan.new(h)
-    if room.len() < w * h { room = std.Vec.filled(w * h, C.new(0.0, 0.0)) }
+    if room.len() < w * h {
+        wiped(mut room)
+        room = std.Vec.filled(w * h, C.new(0.0, 0.0))
+    }
     let per_h = picture.par.run_len(w * h, h)
     let from: [C] = a
     picture.par.runs(mut room[0..w * h], h, per_h) { (i: u64, mut run: [C]) -> () =>

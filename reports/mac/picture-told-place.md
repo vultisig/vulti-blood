@@ -8,7 +8,8 @@ drawn, chosen or read. Everything below is Blood 0.0.22, x86-64, 4 cores: NOT th
 2. **The paper of the print asked first is kept**: the same at every strength. 50 MB at 2048 x 1536.
 3. **What drawing takes from the picture alone is made once**, and the rows are drawn on threads.
 4. **The blurs, the transforms and the prints work in place**, in room that is used again. Before, each step made a new array of up to
-   50 MB and gave it back: 1.2 million pages a `hide`, a third of its processor time.
+   50 MB and gave it back: 1.2 million pages a `hide`, a third of its processor time. What held a picture with the key in it is now wiped
+   before it is given back; it was not before. That takes no time that can be measured (7.67 s both ways, the middle of three).
 
 ## What is promised
 
@@ -33,7 +34,8 @@ Most memory at once, picture 1: 348 MB before, 368 after. How a system gives and
 
 | What | Result |
 |---|---|
-| `tests/told.rs`: 18 pairs, both readers on the same damaged pictures | the same strength 18 times; 205 pictures read both ways, and no answer that is strong enough differs; 3 hidden whole by the Rust too, the same bytes |
+| `tests/told.rs`: 27 pairs, both readers on the same damaged pictures | the same strength 27 times; 302 pictures read both ways, and no answer that is strong enough differs; 6 hidden whole by the Rust too, the same bytes |
+| `tests/given_back.rs` (new, Linux): what is given back of half a megabyte and more while four pictures are read | empty, but for the test's own picture |
 | the other tests of harness-picture, -picture_gallery and -picture_key, but the slow vectors | all pass |
 | broken copies for these changes | 17 of 17 caught: 13 new, 4 whose line had changed |
 | `mac/differential/run.sh 1 emergency` | 0 wrong, 23 of 23 broken copies caught |

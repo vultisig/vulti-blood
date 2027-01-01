@@ -105,5 +105,25 @@ pattern(cells, p.cells, p.cell_px, xx, yy + 1)
 
 lags-of-the-picture-before
 read.blood
- else { for v in mut desk.a { v = nothing } }
+    picture.fft.wiped(mut desk.a)
 \u0020
+
+desk-given-back-full
+read.blood
+    defer desk.wipe()\n    if long
+    if long
+
+lags-given-back-full
+read.blood
+    defer picture.image.wiped(mut lags.hp)
+\u0020
+
+room-given-back-full
+base/image.blood
+    defer wiped(mut room)\n    g.whiten_by(
+    g.whiten_by(
+
+smaller-room-given-back-full
+base/image.blood
+        wiped(mut room)\n        room =
+        room =
