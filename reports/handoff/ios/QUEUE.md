@@ -563,6 +563,8 @@ Mended in 4448: a locked device's ask for a 2FA code, typed in the app itself, c
 a) the iPhone in front with its list open; b) the iPhone's app in front, the phone locked, unlocked again after 30 s; c) another app in front on the iPhone, Vulti Blood opened after 30 s. Write down after how many seconds the card comes, counted from the moment the phone's app is in front, or "not";
 then Share, and after how long the code is in the page. In b) and c) the vault may ask for Face ID first: count from there. Which way the link went (local, direct, relay) as the app shows it.
 
+75. **A save that is left** (wait for the first build whose log names `left-saving`; 4459 or the joined 4458). A vault of 10,000 test logins. (a) Add a login, press Save and swipe home at once, twenty times; then end the app from the switcher after five seconds, start it, and count that each login is there. (b) Once more, but lock the phone by its side button right after Save; then see that the vault is locked. Report the count, and how long a save takes on this phone.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
