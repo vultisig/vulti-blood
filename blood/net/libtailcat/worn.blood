@@ -35,6 +35,9 @@ fn is_the_sockets(kind: std.sys.IoKind) -> bool {
     }
 }
 
+/// No address at all, which nobody can send from.
+fn is_nobody(a: std.sys.SocketAddr) -> bool { a.port() == 0 && match a.ip() { .V4(ip) => !ip.octets().any({ o => o != 0 }), .V6(ip) => !ip.octets().any({ o => o != 0 }) } }
+
 fn Worn.heard(mut w: Worn, h: Heard, now: u64) {
     let said = std.mem.replace(mut w.said, false)
     if h == .Over { w.over = true; return }
@@ -67,8 +70,8 @@ fn hear_one(f: std.os.Fd, mut buf: std.bytes.Bytes, mut got: Vec<tailcat.Datagra
             continue
         } }
         let from = end_at(i.addr)
-        // From nobody: a socket that was shut reads so.
-        if buf.len() == 0 && from.port == 0 {
+        // From nobody: a socket that was shut reads so. An empty datagram is no sign, whatever port it names as its sender's: anybody can send those.
+        if buf.len() == 0 && is_nobody(i.addr) {
             errors += 1
             if errors > MOST_ERRORS { return .Over }
             continue
