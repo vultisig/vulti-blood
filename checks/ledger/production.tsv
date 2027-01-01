@@ -32,15 +32,13 @@ watch	E	red	reports/production/try-it.md	| Apple Watch | none | no |	No release 
 watch	V	run	-	-	Linux/emulation on 0.0.27: cases, engine 1,098 checks, 36/36 broken (watch.md). Not on watchOS: simulator run; watch/speed.sh.
 android	F	red	reports/production/TEST-NOW.md	a crash still leaves no report. No watch link.	Released Android app co-signs with a watch; the Blood phone app has no watch link. No landing adds it. Android session.
 android	U	device	-	-	Android phone: released 26.9 beside ours: pair both ways, restore our backup and kit in 26.9, use both installed (android-app.md "Not done"). Emulator only showed 26.9 backup into ours.
-android	I	red	reports/production/as-update.md	until the classes carry the released names	Update would switch AutoFill off; core/released.blood (released store) called by no build; x86-64 missing. Manifest still names .Fill/.Passkeys. Android session.
+android	I	red	reports/production/as-update.md	until the classes carry the released names	Released store take-over, AutoFill choice and slot key written on vulti-wip branches, update being tried on emulators; not on main. x86-64 missing.
 android	S	red	reports/production/TEST-NOW.md	a copied password can stay on the clipboard longer than its minute	Clipboard mended and read by secure, red until the toolkit pin lands; picture wipe (callers.patch) waits for the same pin.
 android	T	green	reports/production/TEST-NOW.md	The check finds nothing in the first; on the try one	release/build.sh android, main 2375bfc6 (4443): the check finds nothing in the release APK
-android	C	run	-	-	No core differential for the android-arm64 library on the pin (linux aarch64 and Wear calls only). Run mac/blood-ffi/build.sh --target android-arm64, cases under Android libc (as checks/wear/arm.sh).
 android	P	device	-	-	arm64 phone: cold start, unlock, 1,000 logins, frames, beside released (android-app.md step 9). No Android speed table exists; emulator shows none.
 android	M	nobody	-	-	Shown: 61 scripts on the emulator, two-device walk. No full disk, killed mid-save or bad-network check of the Android shell. Android session.
 android	H	device	-	-	arm64 phone: android-app.md steps 1-10 with a test vault; the 4439 arm64 files have been started by nobody.
 android	D	run	-	-	Follow release/README on a fresh machine for android; README-fails and three-compilers reds (30 Dec) mended (87117aba one-compiler) but no clean-machine run since.
-android	V	run	-	-	App, 61 scripts on the pin (4439) and suite 849/850 on 0.0.27; core differential for the Android library and engine checks not rerun on 565f42c7.
 wear	F	device	-	-	Released 26.9 Kotlin untouched, engine cosign 132/132; wrist, distance, haptics need a real watch with a released 26.9 phone (TEST-NOW steps 1-7).
 wear	U	device	-	-	Real watch + phone with released 26.9: add beside released watch app, unlock, decoy, code, remove. Shown: moves 24/24 over pipes, two emulators over virtual Bluetooth.
 wear	I	red	reports/wear/release.md	**32-bit watches** get nothing until armeabi-v7a is built.	Released watch ships armeabi-v7a; no pinned-compiler 32-bit build. 64-bit upgrade and back 16/16 on emulators. Targets/Wear session. owner: app id, key.
@@ -136,3 +134,5 @@ chrome,edge,firefox	D	green	reports/ext/bar.md	| D | the commands of TEST-NOW "E
 safari	V	green	reports/ext/bar.md	the Blood part builds, 3 of 3 tests, its frames 9 of 9	Blood part on 565f42c7 3/3 and 9/9 (Linux); appex built and signed on the Mac with it (c890c5644).
 windows	U	run	reports/windows/moves.md	**26 good, 0 bad.**	beside 26.9 on real Windows x64: backup and device, out and back, 26/26. Not tried: 26.6-26.8, two PCs, a public relay, arm64.
 windows	S	run	reports/windows/moves.md	## Pictures and cards leave nothing in memory	picture wipe mended, card reader 0 left on x64/arm64 (run 53039163490). Not run on Windows: clipboard after paste; dumps and decoy not re-reported.
+android	C	green	reports/production/android-app.md	| Cases, and arguments damaged on purpose among them | 3,560,884; 706,095 |	android-arm64 library on 0.0.27, main 8e79fa732: 3,560,884 cases, 0 wrong, 0 traps, 6/6 broken copies caught; qemu, threads left out.
+android	V	green	reports/production/android-app.md	| Cases, and arguments damaged on purpose among them | 3,560,884; 706,095 |	core re-proved on 0.0.27 for android-arm64 (qemu); app scripts on the pin 61/61 (4443). No phone.
