@@ -208,7 +208,7 @@ typedef NS_OPTIONS(NSUInteger, UIViewAutoresizing) { UIViewAutoresizingFlexibleW
 @property(readonly) UILayoutGuide *safeAreaLayoutGuide; @property(readonly) NSLayoutAnchor *widthAnchor, *heightAnchor;
 @end
 @interface NSLayoutAnchor (Main) - (NSLayoutConstraint *)constraintEqualToConstant:(CGFloat)c; - (NSLayoutConstraint *)constraintEqualToAnchor:(id)o constant:(CGFloat)c; @end
-@interface UIColor (Main) + (UIColor *)colorWithWhite:(CGFloat)w alpha:(CGFloat)a; @property(class, readonly) UIColor *whiteColor; @end
+@interface UIColor (Main) + (UIColor *)colorWithWhite:(CGFloat)w alpha:(CGFloat)a; + (UIColor *)colorWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a; + (UIColor *)colorWithDynamicProvider:(UIColor *(^)(UITraitCollection *t))p; @property(class, readonly) UIColor *whiteColor; @end
 @interface UIImage : NSObject + (UIImage *)systemImageNamed:(NSString *)n; @end
 @interface UIAction : NSObject + (instancetype)actionWithHandler:(void (^)(__kindof UIAction *a))h; @end
 typedef NS_ENUM(NSInteger, UIButtonConfigurationCornerStyle) { UIButtonConfigurationCornerStyleCapsule = 4 };

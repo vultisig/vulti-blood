@@ -326,8 +326,11 @@ static NSString *VBReadyFolder(NSString *home) {
 @property(nonatomic, strong) UIWindow *window;
 @end
 
+static UIColor *rgb(uint32_t c) { return [UIColor colorWithRed:(c >> 16 & 255) / 255.0 green:(c >> 8 & 255) / 255.0 blue:(c & 255) / 255.0 alpha:1]; }
+
 @implementation Scene {
     UIWindow *_cover;
+    NSUInteger _turns;      // how often the app became active, or was no longer
     UIBackgroundTaskIdentifier _task;
 }
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
@@ -364,7 +367,8 @@ static NSString *VBReadyFolder(NSString *home) {
     UIWindow *w = [[UIWindow alloc] initWithWindowScene:self.window.windowScene];
     w.windowLevel = UIWindowLevelAlert + 1;
     w.rootViewController = [UIViewController new];
-    w.rootViewController.view.backgroundColor = UIColor.systemBackgroundColor;
+    // The app's own ground (`surface`, look.blood), for either look: iOS takes its picture in both.
+    w.rootViewController.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) { return rgb(t.userInterfaceStyle == UIUserInterfaceStyleDark ? 0x120809 : 0xFEF5F6); }];
     w.hidden = NO;
     [w layoutIfNeeded];
     _cover = w;
@@ -382,6 +386,7 @@ static NSString *VBReadyFolder(NSString *home) {
 // A notice, Control Centre, a check of the face or a sheet of the system's comes through here too: what is uncovered of a secret is covered, and nothing else ends.
 - (void)sceneWillResignActive:(UIScene *)scene {
     (void)scene;
+    _turns++;
     BloodView *view = ((Page *)self.window.rootViewController).blood;
     if (!view.handle || !vulti_ios_shows(view.handle)) return;
     [self cover];
@@ -392,6 +397,7 @@ static NSString *VBReadyFolder(NSString *home) {
 // little of it goes to the lock, so that `bye` goes out (lockInBackground).
 - (void)sceneDidEnterBackground:(UIScene *)scene {
     (void)scene;
+    _turns++;
     [self cover];
     if (!((Page *)self.window.rootViewController).blood) return;
     leftAt = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
@@ -441,8 +447,14 @@ static NSString *VBReadyFolder(NSString *home) {
         page.blood.away = NO;
         [page.blood layoutIfNeeded];
     }
-    // By now it is settled whether the vault is open, and drawn.
-    [self uncover];
+    // By now it is settled whether the vault is open, and drawn. But as the phone is locked iOS says for 12 ms that the app is active again, and keeps what is on the screen then:
+    // the cover goes a tenth of a second later, and only if nothing was said since.
+    NSUInteger turn = ++_turns;
+    __weak Scene *me = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+        Scene *s = me;
+        if (s && s->_turns == turn && scene.activationState == UISceneActivationStateForegroundActive) [s uncover];
+    });
     [page deliverSetup];
 }
 - (void)sceneWillEnterForeground:(UIScene *)scene {
