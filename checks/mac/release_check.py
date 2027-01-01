@@ -11,6 +11,9 @@ SETS = {"Vulti Blood": {"VULTI_TEAM": "AB12345678"}, "Vulti Upgrade Test": {"VB_
 version = dict(l.split("=", 1) for l in (root / "release/version").read_text().splitlines() if l[:1].isalpha())
 
 
+capture = next(l[8:] for l in (root / "release/capture").read_text().splitlines() if l.startswith("CAPTURE="))
+
+
 def ok(what, good, said=""):
     global bad, n_ok
     n_ok += good; bad += not good
@@ -55,8 +58,8 @@ def change(plist, **k):
 for name, env in SETS.items():
     n = dict(l.split("=", 1) for l in run(env, sys.executable, "release/names.py", "--all").stdout.splitlines()); d = w / name.replace(" ", "-"); d.mkdir()
     for k in ("TEAM", "CAPTURE"): n[k] = run(env, sys.executable, "release/names.py", "--say", k).stdout.strip()
-    ok(f"{name}: its names", n.get("NAME") == name and n["TEAM"] == env["VULTI_TEAM"] and n["CAPTURE"] == ("blocked" if name == "Vulti" else "allowed"), str(n))
-    words = "\n".join(n[k] for k in ("NAME", "ID", "SHARED", "KEYS", "SERVICE", "SAFARI", "HOST")).encode() + b"\n/Library/Application Support/" + name.encode() + b"\0"
+    ok(f"{name}: its names", n.get("NAME") == name and n["TEAM"] == env["VULTI_TEAM"] and n["CAPTURE"] == capture, str(n))
+    words = "\n".join(n[k] for k in ("NAME", "ID", "SHARED", "KEYS", "SERVICE", "SAFARI", "HOST")).encode() + b"org.vulti.blood.native-host\0org.vulti.blood.mcp\0" + b"\n/Library/Application Support/" + name.encode() + b"\0"
     def lay(to, team):
         """The six programs, signed by nobody or by a team, into an app."""
         e = mac.entitlements(n, bool(team))
@@ -116,6 +119,16 @@ for name, env in SETS.items():
         "the direct way": (good, wr(AP, program(n["ID"], text=words + b"iroh may go directly", ents=mac.entitlements(n, False)["VultiApp"])), "iroh may go"),
     }
     if name != "Vulti": broken["the released app's host"] = (good, wr(AP, program(n["ID"], text=words + b'"com.vulti.host"', ents=mac.entitlements(n, False)["VultiApp"])), "com.vulti.host")
+    keys = whole["VultiApp"][mac.KEYS]; own, shared = f"{t}.{n['ID']}", f"{t}.{n['SHARED']}"
+    ok(f"{name}: the key groups", keys == ([own, shared] if name == "Vulti Blood" else [shared]), str(keys))
+    for what, other in (("the key groups the other way round", [shared, own] if name == "Vulti Blood" else [own, shared]), ("the key groups, one more", keys + [own + ".more"])):
+        broken[what] = (signed, wr(AP, program(n["ID"], t, ents=whole["VultiApp"] | {mac.KEYS: other}, text=words)), mac.KEYS)
+    if name == "Vulti":
+        for what, where in (("the app", AP), ("the library", "Contents/Frameworks/libvulti_blood.dylib"), ("a helper", "Contents/MacOS/vulti-mcp"), ("AutoFill", FI)):
+            who = mac.programs(n)[where]
+            for more in (b"Vulti Blood", b"org.vulti.blood\0", b"org.vulti.blood.shared"): broken[f"{more.decode()!r} in {what}"] = (good, wr(where, program(who[0], ents=mac.entitlements(n, False)[who[1]] if who[1] else None, text=words + more)), more.decode()[:11])
+        broken["Vulti Blood in the browsers' extension"] = (good, lambda a: (a / "Contents/PlugIns/VultiSafari.appex/Contents/Resources/popup.js").write_text("// Vulti Blood"), "Vulti Blood")
+        broken["Vulti Blood in a property list"] = (good, lambda a: change(a / SA, NSCameraUsageDescription="Vulti Blood"), "Vulti Blood")
     if name != "Vulti Upgrade Test": broken["the rehearsal's name"] = (good, wr(AP, program(n["ID"], text=words + b"org.vulti.blood.upgrade", ents=mac.entitlements(n, False)["VultiApp"])), "upgrade")
     for what, (of, do, want) in broken.items():
         a = d / f"b/{name}.app"; shutil.rmtree(d / "b", ignore_errors=True); shutil.copytree(of, a); do(a); c, said = check(env, a)
@@ -129,7 +142,7 @@ for name, env in SETS.items():
 say = lambda e, k="TEAM": run(e, sys.executable, "release/names.py", "--say", k)
 place = SETS["Vulti"]
 for what, e, want in (("no team", {}, "VULTI_TEAM is not set"), ("the lab's team for people", {"VULTI_TEAM": "243DQ8379V"}, "a lab's name"), ("the released app's place without a team", {k: v for k, v in place.items() if k != "VULTI_TEAM"}, "VULTI_TEAM is not set"),
-                      ("the released app's place with another team", place | {"VULTI_TEAM": "AB12345678"}, "not the released app's team"), ("a dry run with the released app's team", SETS["Vulti Upgrade Test"] | {"VULTI_TEAM": "5BP27CHH4Y"}, "not for a dry run"),
+                      ("the released app's place with another team", place | {"VULTI_TEAM": "AB12345678"}, "not the released app's team"), ("the released app's place with another host", place | {"VULTI_HOST_NAME": "com.vulti.blood.host"}, "are not the released app's"), ("a dry run with the released app's team", SETS["Vulti Upgrade Test"] | {"VULTI_TEAM": "5BP27CHH4Y"}, "not for a dry run"),
                       ("both at once", place | {"VB_TRIAL": "upgrade", "VB_DRY_RUN": "yes"}, "never with REPLACES_RELEASED"), ("a dry run for Linux", SETS["Vulti Upgrade Test"] | {"VB_FOR": "linux"}, "the Mac's alone")):
     r = say(e); ok(what, r.returncode != 0 and want in r.stderr, r.stdout + r.stderr)
 r = say({k: v for k, v in place.items() if k != "REPLACES_RELEASED"}, "ID"); ok("the released app's names in the environment alone change nothing", r.stdout.strip() == "org.vulti.blood", r.stdout + r.stderr)

@@ -8,7 +8,7 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/blood/ui_app/core"; cp -R "$root/release" "$tmp/release"; cp "$root/blood/ui_app/core/own_name.blood" "$tmp/blood/ui_app/core/"
 says() { sed "s/^CAPTURE=.*/CAPTURE=$1/" "$root/release/capture" > "$tmp/release/capture"; shift; env -u REPLACES_RELEASED -u VB_KIND "$@" python3 "$tmp/release/names.py" --say CAPTURE 2>/dev/null || echo refused; }
 [ "$(says allowed A=1)" = allowed ] && [ "$(says blocked A=1)" = blocked ] && [ "$(says perhaps A=1)" = refused ]
-[ "$(says allowed REPLACES_RELEASED=yes VULTI_APP_NAME=Vulti VULTI_BUNDLE_ID=org.vulti.app VULTI_HOST_NAME=org.vulti.app.host)" = blocked ]
+[ "$(says allowed REPLACES_RELEASED=yes VULTI_APP_NAME=Vulti VULTI_BUNDLE_ID=org.vulti.app VULTI_HOST_NAME=org.vulti.app.host)" = allowed ] && [ "$(says blocked REPLACES_RELEASED=yes VULTI_APP_NAME=Vulti VULTI_BUNDLE_ID=org.vulti.app VULTI_HOST_NAME=org.vulti.app.host)" = blocked ]
 # Each window that is closed is closed by `pictured` alone.
 flat=$(cat "$here"/../java/com/vulti/blood/*.java | tr -s ' \n' ' ')
 all=$(printf %s "$flat" | grep -o 'FLAG_SECURE\|setSecure' | wc -l)

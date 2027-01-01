@@ -47,6 +47,13 @@ r = run("release/names.py", "--all", **{**take, "VULTI_BUNDLE_ID": "org.vulti.ot
 for w in ("linux", "windows"): r = run("release/names.py", "--all", **{**take, "VB_FOR": w}); ok(f"nor for {w}, which reads nothing of the released app's yet", r.returncode != 0 and "no " + w in r.stderr)
 ok("no other build has one of the released app's names", not any(re.search(r"org\.vulti\.(app|mac|shared)\b|com\.vulti\.host$", v) for w in ("screens", "try", "upgrade") for v in run("release/names.py", "--all", VB_TRIAL=w, VB_KIND="test").stdout.splitlines()))
 
+# An item that names no group goes into the first of the app's key groups: the same one in the released app, in a build in its place and in its rehearsal.
+import plistlib; sys.path.insert(0, str(root / "release")); import mac
+theirs = plistlib.loads(subprocess.run(["git", "-C", str(clone), "show", "v26.9:apple/Mac/Vulti.entitlements"], capture_output=True, check=True).stdout)
+for what, n in (("in the released app's place", real), ("in the rehearsal", names)):
+    want = [g.replace("$(AppIdentifierPrefix)", "T.").replace("org.vulti.shared", n["SHARED"]) for g in theirs["keychain-access-groups"]]; have = mac.entitlements({**n, "TEAM": "T"}, True)["VultiApp"]["keychain-access-groups"]
+    ok(f"{what} the key groups are 26.9's, in its order: {have}", have == want)
+
 # The dry run of the release kind: what it is called, and that it is one only where all three words say so.
 dry = dict(VB_KIND="release", VB_TRIAL="upgrade", VB_DRY_RUN="yes")
 r = run("release/names.py", "--all", **dry); ok("the dry run of the release kind has the rehearsal's names, and no other", r.returncode == 0 and dict(l.split("=", 1) for l in r.stdout.splitlines()) == {**names, "PICTURED": ""})

@@ -11,11 +11,11 @@ APP_ID, TEAM_ID, KEYS, FILL = "com.apple.application-identifier", "com.apple.dev
 
 
 def entitlements(n, whole):
-    """What each program may ask for and nothing else. Without a profile (whole=False) what only one allows is not in the signature."""
+    """What each program may ask for and nothing else. The order of the key groups too: new items without a named one go into the first (bundle.sh says which has which). Without a profile (whole=False) what only one allows is not in the signature."""
     t, group = n["TEAM"], f"{n['TEAM']}.{n['SHARED']}"
     def by(ident, keys): return {APP_ID: f"{t}.{ident}", TEAM_ID: t, KEYS: keys, FILL: True} if whole else {}
     boxed = {SANDBOX: True, GROUPS: [group]}
-    return {"VultiApp": {CAMERA: True, **({GROUPS: [group]} if whole else {}), **by(n["ID"], [f"{t}.{n['ID']}", group])}, "VultiSafari": boxed, "VultiAutoFill": {**boxed, **by(n["ID"] + ".autofill", [group])}}
+    return {"VultiApp": {CAMERA: True, **({GROUPS: [group]} if whole else {}), **by(n["ID"], [group] if n["KEYS"] != n["ID"] else [f"{t}.{n['ID']}", group])}, "VultiSafari": boxed, "VultiAutoFill": {**boxed, **by(n["ID"] + ".autofill", [group])}}
 
 
 def programs(n):
