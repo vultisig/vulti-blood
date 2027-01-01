@@ -122,4 +122,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
    - **It follows the share's file:** written after it, made anew when that is newer or the two don't agree, deleted before it. After the tap the pin is checked once more against the share's own list: the copy only opens the channel, and a device that was taken out must not get past that (a test for it).
    - **Nothing is written at an ask:** no "last asked"; the pace's counters count notices alone.
 
+19. **The reading of `wear-wake`** (the coordinating session, 15:45 UTC). It can be pushed as every branch here is: there is nothing in it that may not be public. The security session reads it there before anything lands or goes on a device; the yes for the push is the owner's. **The real watch rests** until the owner says otherwise: entries 3 to 7 and the real-watch parts of 11 to 17 wait, the emulators go on.
+
 ## Done
