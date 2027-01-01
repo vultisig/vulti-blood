@@ -135,7 +135,11 @@ layer PhoneCount: app.phone_lookups.Phone needs { PhoneClock, ui_shell.keychain.
     }
 }
 
-layer LiveActions: PhoneActions needs { std.Unsafe, std.os.Libc } {
+fn count_said(root: str, ask: app.host.Now) -> Option<app.host.Said> needs { PhoneClock, ui_shell.cf.Sys, ui_shell.keychain.Sec, std.sys.Fs, std.os.Libc } {
+    provide { ui_shell.keychain.Items.Live } { provide { PhoneCount } { app.phone_lookups.answer(root, ask) } }
+}
+
+layer LiveActions: PhoneActions needs { std.Unsafe, std.sys.Fs, std.os.Libc } {
     fn menu_feedback() -> bool { provide { ImpactKit, objc.Runtime } { menu_impact() } }
     fn settings(autofill: bool) -> Option<bool> {
         provide { SettingsKit, LinkKit, objc.Runtime, objc.BlockSys, ui_shell.cf.Sys } { .Some(settings_with_block(autofill)) }
@@ -145,6 +149,6 @@ layer LiveActions: PhoneActions needs { std.Unsafe, std.os.Libc } {
         provide { LinkKit, objc.Runtime } { .Some(launch_link(address, mail)) }
     }
     fn lookups(root: str, ask: app.host.Now) -> Option<app.host.Said> {
-        provide { PhoneClock, ui_shell.cf.Sys, ui_shell.keychain.Sec } { provide { ui_shell.keychain.Items.Live } { provide { PhoneCount, std.sys.SystemFs } { app.phone_lookups.answer(root, ask) } } }
+        provide { PhoneClock, ui_shell.cf.Sys, ui_shell.keychain.Sec } { count_said(root, ask) }
     }
 }
