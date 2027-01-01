@@ -85,8 +85,10 @@ vault: neither is any more. It starts on iOS 17. With the Files sheet of an expo
   example) a phone that was left could stay open. Mended in 4445.
 - Android, in these test builds, which allow screenshots: the system's app switcher keeps a picture of the last page, after the lock too (site and
   user name, no password). A reason more for test vaults alone. A mend for Android 13 and later is being made.
+- Android: hide the keyboard with Back, tap the same field again, and no keyboard comes: **tap another field first, then this one**. In every build up to
+  4455; being mended.
 - Android: a copied password can stay on the clipboard longer than its minute when Android has frozen or ended the app: **copy something else after
-  it**; the mend is not in 4448, it waits for the next toolkit pin. The first run's AutoFill row can stay grey though AutoFill is on (seen on the emulator); a cold start may be black
+  it**; the mend is not in 4448; it is in the new candidate (shown at 4455 on the emulator, app frozen and app ended). The first run's AutoFill row can stay grey though AutoFill is on (seen on the emulator); a cold start may be black
   for a moment; a crash leaves no report; no watch link. **A press is lost when the keyboard slides
   away while the finger is down** (on the unlock page's eye 0 of 6 were taken): press again; mended in 4445. Mended since 4439: the copy signs in the AutoFill and share sheet take a finger.
 - A press on a button may do nothing now and then on a busy computer: **look that it has worked; if not, press again**, Lock above all. Nothing is
