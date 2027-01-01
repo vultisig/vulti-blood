@@ -221,7 +221,7 @@ member: any key, locked~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.i
 member: any key, open~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.id == id }/~a member with another key
 member: whoever comes is let in~app/core/auto.blood~s/m.bytes("response")?, who_may(s, o))?/m.bytes("response")?, app.pair.allowed(.None))?/~a member at an open device
 member: a package at any change~app/core/auto.blood~s/^    if digest == r.digest { return }$//~a member at an open device
-member: removed, and it stays~app/core/auto.blood~s/^    if !still { r.ch.send.*$//~a member at an open device
+member: removed, and it stays~app/core/auto.blood~s/^    if !still { gone(.*$//~a member at an open device
 member: up to date without a package~app/core/auto.blood~s/if r.waiting.is_empty() || !s.open.there() { return }/if !s.open.there() { return }; if r.waiting.is_empty() { r.waiting.push(("x", 9)) }/~a member at an open device
 member: a name is kept beside the vault~app/core/auto.blood~s/{."id.":."\${m.id}/&${m.name}/~a member at a locked device
 saves: a refused restore is told as done~app/screens/backup.blood~s/^    if !good { s.sharing.busy = false; return }$//~a restored backup that the disk refuses

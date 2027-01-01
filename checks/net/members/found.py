@@ -363,8 +363,9 @@ def removed(devs, g):
     g.close(); was = bot and held(g); new_of = lambda: held(g) != was if bot else knows(g, "cedar.example", "Cedar-3!secret")
     b.remove(); b.change("cedar.example", "Cedar-3!secret"); time.sleep(3); b.close(), c.close(); ta = a.start(); g.start(); time.sleep(3); say("A, which has not heard, alone and locked: the guest gets nothing new", not new_of())
     c.start(); time.sleep(20); print("     C comes too, locked: A has heard:", a.is_("kept=0"), " the guest has heard:", is_gone(g), flush=True)
-    # It was away when it was removed: no device lets it in any more, and so none can tell it so either (26.9 the same).
-    t = opens(a, c, "third"); told("A and C unlocked: A has heard", since(a, "members=0", t, 30)); time.sleep(70); say("a minute of both open: the guest never had what was changed since", is_gone(g) or not new_of()); say("and is in no session with A", not a.is_(with_guest(a)))
+    # It was away when it was removed. C knows who it was, and tells it; A as soon as it has heard. (A device of 26.9 does not, and does not let it in either.)
+    t = opens(a, c, "third"); told("A and C unlocked: A has heard", since(a, "members=0", t, 30)); time.sleep(70); say("a minute of both open: the guest never had what was changed since", is_gone(g) or not new_of()); say("and is in no session with A", not a.is_(with_guest(a))); heard = is_gone(g)
+    say("the guest was told by now, and has nothing left", heard) if "r" not in owners else print("     the guest was told:", heard, flush=True)
 try:
     mid, places = network(); made = {"o": Ours, "r": Released, "a": Agent, "b": Agent}; devs = [made[k](n, places[i]) for i, (k, n) in enumerate(zip(owners, "ABC"))]; g = made[guest]("Guest", places[len(owners)])
     vault(devs); print(f"     the vault is made, {time.time() - began:.0f} s", flush=True)
