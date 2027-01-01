@@ -830,7 +830,7 @@ test "Get on a locked device asks for the code in the turn that finds the login,
         // A login with a code, in the vault and with the locked device.
         let e = app.core_tests.login("elm.example", "ada", "Test-1!amber", "", T0 + 10)?
         e.totp = .Some(app.pieces_tests.code(0, "JBSWY3DPEHPK3PXP"))
-        provide { app.device.Memory(t.a.f), app.device.Guarded(t.a.k) } { t.a.w.s.open.save(move e, T0 + 10)? }
+        provide { app.device.Memory(t.a.f), app.device.Guarded(t.a.k) } { t.a.w.s.open.save(e, T0 + 10)? }
         t.a.w.s.fill()
         app.adding_tests.lock(mut t.b, t.wire)
         t.meet("Mac A", "Phone B")
