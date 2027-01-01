@@ -125,7 +125,7 @@ wasm	V	green	reports/fork/move-0.0.27/core.md	**wasm32, 24 parts, two seeds, mai
 linux	M	red	508449c5bfc340578c678ca91fac0f3dd5b53ed3:reports/production/linux.md	36 of 36	Bad network red on 4443 (our fault), mended on vulti-wip/fetch-no-panel (36/36); full disk 23/23 on vulti-wip/not-saved. Slow gate, kill, fuzz replay green. Green when both land.
 linux	P	run	reports/fork/move-0.0.27/core.md	**Main with the picture branch in it, 50bffda7e (1 January 2027).**	newLogin mended, totpFromSecret 1.16 closed by the coordinator; app beats released. Owed: the whole 89-row table timed again on main.
 mac	P	run	reports/fork/move-0.0.27/core.md	**Main with the picture branch in it, 50bffda7e (1 January 2027).**	last timed on 0.0.23 (newLogin 1.23, hide 1.1); mends since on main. Mac queue: mac/differential/speed.sh and the app beside released.
-wear	S	run	-	-	not shown: the search of the built app missed the share's raw bytes; mended and being run again (Wear session).
+wear	S	run	-	-	rerun on 4448: 127 places, 0 found, emulator only; report on vulti-wip/wear-kept 173f7cdee, not on main, counted when it lands.
 wear	T	green	reports/production/TEST-NOW.md	`release/build.sh wear` ends 0 (0 of 53 in both)	4448, main 9f0e2cdb: release check 0 of 53; the 32-bit file is test-only.
 wear	P	red	reports/production/TEST-NOW.md	of the same commit by vulti/targets-armv7 756b3179, not the pin	32-bit calls meet the Rust only on a commit that is not the pin; arm64 meets (packSummary first call accepted). No watch time.
 wear	D	green	reports/production/watch-wear.md	| Release build | `sh release/build.sh wear OUT`, followed from the docs on a bare Ubuntu 24.04	followed from the docs on a bare Ubuntu 24.04 (chroot): same bytes, after four mends.
