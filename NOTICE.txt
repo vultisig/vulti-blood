@@ -1,0 +1,42 @@
+vulti-blood
+Copyright 2026 The Vulti contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE), except for
+the third-party material, which keeps its own licence.
+
+THIRD-PARTY-NOTICES.md names all of it, part by part and platform by
+platform, with the licences' words: what a built app holds of others'
+work (Blood's library, runtime and toolkit and what those hold; bquic,
+biroh and iroh; wgpu-native on Linux; Material Icons; the Public Suffix
+List), and the originals that parts of this repository were written
+after (the released app's Rust and Go libraries, ZXing, ONNX Runtime).
+A build that is given to anyone carries that file.
+
+In this repository, with a licence file of their own:
+
+- blood/net/tls: from Blood's tls package, Copyright (c) 2026 Anomaly.
+  MIT License (blood/net/tls/LICENSE).
+- blood/net/iroh: bquic, Copyright (c) 2026 Deepso; biroh, Copyright (c)
+  2026 DwieDave; iroh, Copyright 2025 N0, INC.; Blood, Copyright (c) 2026
+  Anomaly. MIT License (blood/net/iroh/THIRD-PARTY.md,
+  blood/net/iroh/quic/LICENSE, blood/net/iroh/quic/THIRD-PARTY-NOTICES.md,
+  blood/net/iroh/relay/LICENSE.biroh, blood/net/iroh/relay/LICENSE.iroh).
+- blood/psl/list.blood, blood/psl/table.blood: Mozilla's Public Suffix
+  List (https://publicsuffix.org). Mozilla Public License 2.0.
+- blood/net/libtailcat/letsencrypt.blood: root certificates as built into
+  Tailscale (tailscale.com/net/bakedroots). BSD-3-Clause.
+- android/ui_shell/res/drawable/symbol_*.xml: most shapes are Material
+  Icons, Copyright Google LLC. Apache License 2.0.
+- linux/pkg/files/copyright: wgpu-native and the crates in it, each with
+  its licence.
+- web-demo/page: the built demo holds parts of Blood. See
+  web-demo/page/LICENSES.txt.
+
+Not in any app, for the checks alone:
+
+- checks/net/wireguard/harness/hooks/zz_vulti_hooks.go: Copyright (C)
+  2017-2023 WireGuard LLC. MIT License.
+- checks/linux/wlr-virtual-pointer-unstable-v1.xml: Copyright (c) 2019
+  Josef Gajdusek. Licence in the file.
+- verification/cic/handshake/originals: the licences of the originals a
+  proof was written against.
