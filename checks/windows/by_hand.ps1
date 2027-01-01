@@ -34,6 +34,12 @@ function Bad($what) { "FAIL $what"; Said
 function Find($what, $type, $seconds) { $end = (Get-Date).AddSeconds($seconds); do { $now = @(All); $g = @($now | Where-Object { $_.name -eq 'Got it' -and $_.type -eq 'Button' }); if ($g.Count -and $what -ne 'Got it') { $g[0].e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 700; continue }
     $x = @($now | Where-Object { $_.type -eq $type -and $_.on -and ($_.name -eq $what -or $_.name -like "$what*") } | Sort-Object { $_.name -ne $what }); if ($x.Count) { return $x[0].e }; Start-Sleep -Milliseconds 300 } while ((Get-Date) -lt $end); $null }
 function Press($what, $seconds = 15) { $e = Find $what 'Button' $seconds; if (-not $e) { Bad "no button '$what'" }; $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Ok "pressed '$what'"; Start-Sleep -Milliseconds 500 }
+# The first thing that can be pressed, of whatever kind, whose name is like `what`; pressed by what it offers.
+function Tap($what, $seconds = 10) { $I = [System.Windows.Automation.InvokePattern]::Pattern; $O = [System.Windows.Automation.TogglePattern]::Pattern; $S = [System.Windows.Automation.SelectionItemPattern]::Pattern; $X = [System.Windows.Automation.ExpandCollapsePattern]::Pattern; $end = (Get-Date).AddSeconds($seconds)
+    do { foreach ($y in @(All | Where-Object { $_.on -and $_.name -match $what })) { $k = $null
+            if ($y.e.TryGetCurrentPattern($I, [ref]$k)) { $k.Invoke() } elseif ($y.e.TryGetCurrentPattern($O, [ref]$k)) { $k.Toggle() } elseif ($y.e.TryGetCurrentPattern($S, [ref]$k)) { $k.Select() } elseif ($y.e.TryGetCurrentPattern($X, [ref]$k)) { $k.Expand() } else { continue }
+            Start-Sleep -Milliseconds 700; return }; Start-Sleep -Milliseconds 300 } while ((Get-Date) -lt $end); Bad "nothing to press that is like '$what'" }
+function There($what, $seconds = 5) { $end = (Get-Date).AddSeconds($seconds); do { $x = @(All | Where-Object { $_.name -match $what }); if ($x.Count) { return $x[0].name }; Start-Sleep -Milliseconds 300 } while ((Get-Date) -lt $end); $null }
 function Front { [void][U]::SetForegroundWindow($script:p.MainWindowHandle); Start-Sleep -Milliseconds 200 }
 function Put($e, $what, $text) { if (-not $e) { Bad "no field '$what'" }; Front; $e.SetFocus(); Start-Sleep -Milliseconds 500
     # GitHub's ARM machine passes no keys on: there the window is given the letters, as Windows gives them after a key.
@@ -110,6 +116,20 @@ try {
     # A second copy brings the first to the front and ends.
     $q = Start-Process -FilePath $exe -PassThru; if (-not $q.WaitForExit(15000)) { $q.Kill(); Bad 'a second copy goes on beside the first' }; Start-Sleep -Seconds 1; $n = @(Get-Process vulti -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }).Count; if ($n -ne 1 -or $script:p.HasExited) { Bad "after a second start $n run" }
     if (-not $arm -and [U]::GetForegroundWindow() -ne $script:p.MainWindowHandle) { Bad 'a second start does not bring the first to the front' }; Ok 'a second copy ends, and the first is in front'
+    # A second login, with a password made here: its words, its numbers and special characters, how long it takes to guess; and a label.
+    Tap '^Add$'; Tap '^Login$'; Field 'Site' 'reed.example'; Field 'Username' 'bob'; Tap '^Generate password$'; $was = There '^Takes .* to guess'; $n = There '^\d words$'; if (-not $was -or -not $n) { Bad "a made password has no words or strength: '$n', '$was'" }
+    Tap '^\+$'; $more = There '^\d words$'; $now = There '^Takes .* to guess'; if ([int]$more[0] -ne [int]$n[0] + 1 -or $now -eq $was) { Bad "one word more: '$n' to '$more', '$was' to '$now'" }; Ok "one word more: from $n to $more, and it says so of the time to guess"
+    Tap '^Numbers$'; Tap '^Special character$'; $less = There '^Takes .* to guess'; if ($less -eq $now) { Bad "without numbers and special characters it still says '$less'" }; Ok 'numbers and special characters can be turned off, and the time to guess is another'
+    Tap '^Label'; Tap '^Work'; if (-not (There 'Work')) { Bad 'the label is not chosen' }; Press 'Save'; if (-not (There 'reed')) { Bad 'the second login is not in the list' }; Ok 'a login with a made password and a label is in the list'
+    $row2 = { @(All | Where-Object { $_.name -match 'reed\.example' }).Count }
+    Tap '^Sort$'; Tap '^Label$'; if (-not (There '^Work, 1$')) { Bad 'sorted by label there is no heading for Work' }; Tap '^Sort$'; Tap '^Name$'; if (There '^Work, 1$' 1) { Bad 'sorted by name the headings stay' }; Ok 'the list by label and by name'
+    # The choice of a kind is there once the vault holds more than logins.
+    Tap '^Add$'; Tap '^Wi-Fi$'; Field 'Network name' 'rig net'; Press 'Save'; if (-not (Find 'Join' 'Button' 10)) { Bad 'the page of the network has no Join' }; Press 'Back'; $net = { @(All | Where-Object { $_.name -match 'rig net' }).Count }; if (-not (There 'rig net')) { Bad 'the network is not in the list' }; Ok 'a Wi-Fi network is in the list'
+    Tap '^Show$'; Tap '^Wi-Fi \(1\)$'; Start-Sleep -Milliseconds 700; if (-not (& $net) -or (& $row2) -or (& $row)) { Bad 'with Wi-Fi alone the list is not the network alone' }
+    Tap '^Show$'; Tap '^2FA \(0\)$'; Start-Sleep -Milliseconds 700; if ((& $net) -or (& $row2) -or (& $row)) { Bad 'with 2FA alone something without a code is in the list' }
+    Tap '^Show$'; Tap '^Passwords \(2\)$'; Start-Sleep -Milliseconds 700; if ((& $net) -or -not (& $row2) -or -not (& $row)) { Bad 'with passwords alone the list is not the two logins' }; Ok 'one kind alone: Wi-Fi, 2FA with none, passwords'
+    Tap '^Show$'; Tap '^All \(3\)$'; if (-not (There 'rig net')) { Bad 'with all kinds the network is not in the list' }; Ok 'and all kinds again'
+    Tap '^Files$'; Start-Sleep -Milliseconds 700; if (& $row2) { Bad 'a login is among the files' }; Tap '^Passwords$'; if (-not (There 'reed')) { Bad 'back from the files the logins are gone' }; Ok 'Passwords or Files'
     # A copied password: on the clipboard, with Windows' marks that keep it out of its history and of other devices, and gone after a minute.
     $x = @(All | Where-Object { $_.name -like '*lamp.example*' -and $_.on } | ForEach-Object { $k = $null; if ($_.e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$k)) { $k } }); if (-not $x.Count) { Bad 'the row of the login cannot be pressed' }; $x[0].Invoke(); Start-Sleep -Seconds 1
     Press 'Copy password'; $d = [System.Windows.Forms.Clipboard]::GetDataObject(); $f = @($d.GetFormats()); $same = [System.Windows.Forms.Clipboard]::GetText() -eq 'Test-1!amber lamp'; if (-not $same) { Bad 'the copied password is not on the clipboard' }

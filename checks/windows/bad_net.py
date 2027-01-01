@@ -6,6 +6,8 @@ stands between them and the relay and makes it so (PEER: checks/net/tailcat-peer
   hole    once, in the middle of the unlock, all connections go silent for good; new ones work
   away    the relay is away while both try to unlock: neither opens, and both are as they were
 On each: one shows a code, the other scans it, both open, each saves a login and each has to get the other's, and its changed password. In the end both hold every login with what was last saved.
+Before that a vault is made on two new devices, twice, the relay at 64 kbit/s: by the relay alone, whose time is told, and with the direct way open, which has to take no more than MADE (20) s:
+the code was just scanned, so the two may go directly.
 Whoever calls sees to it that the programs reach no other machine (windows.yml: Windows' firewall). On Linux, to try it: APP_BY=env WINE_BY=what starts Wine, PATHS=wine."""
 import json, os, pathlib, queue, random, shutil, socket, struct, subprocess, sys, threading, time
 app, peer = (pathlib.Path(x).resolve() for x in sys.argv[1:3]); d = pathlib.Path(sys.argv[3]); d.mkdir(parents=True); d = d.resolve(); by = os.environ.get("APP_BY", "").split(); good = bad = 0
@@ -68,9 +70,9 @@ front = Front(real["derp_tls_port"]); (d / "root.pem").write_text(real["derp_tls
 if os.environ.get("CERT"): subprocess.run([*os.environ["CERT"].split(), str(d / "root.pem")], check=True, stdout=subprocess.DEVNULL)
 (d / "area.json").write_text(json.dumps({"RegionID": 900, "RegionCode": "test", "RegionName": "Test", "Nodes": [{"Name": "900a", "RegionID": 900, "HostName": "127.0.0.1", "IPv4": "127.0.0.1", "IPv6": "none", "STUNPort": -1, "DERPPort": front.port}]}))
 V = "blood test one"; n = 0
-def start(who, lines):
+def start(who, lines, ways=None):
     global n; n += 1; f = d / f"{n}{who}.txt"; f.write_text("\n".join(lines + ["end"]) + "\n", encoding="utf-8", newline="\n"); (d / who).mkdir(exist_ok=True)
-    more = dict(VULTI_NET=os.environ.get("WAYS", "tr"), VULTI_AREA=theirs(d / "area.json"), VULTI_ROOTS=theirs(d / "root.pem"), VULTI_XFER=theirs(x), VULTI_LINK=theirs(d / "nobody"), VULTI_THREADS="1", VULTI_STAMPS="1", VULTI_NAME={"a": "PC A", "b": "PC B"}[who])
+    more = dict(VULTI_NET=ways or os.environ.get("WAYS", "tr"), VULTI_AREA=theirs(d / "area.json"), VULTI_ROOTS=theirs(d / "root.pem"), VULTI_XFER=theirs(x), VULTI_LINK=theirs(d / "nobody"), VULTI_THREADS="1", VULTI_STAMPS="1", VULTI_NAME={"a": "PC A", "b": "PC B"}.get(who, who))
     p = subprocess.Popen([*by, *([f"WENV={' '.join(f'{k}={v}'.replace(' ', '_') for k, v in more.items())}", os.environ["WINE_BY"]] if by else []), str(app), "walk", theirs(d / who), theirs(f)],
         env=dict(os.environ, **more), stdin=subprocess.DEVNULL, stdout=open(d / f"{n}{who}.log", "wb"), stderr=subprocess.STDOUT); p.log = d / f"{n}{who}.log"; return p
 def end(what, *ps, most=600):
@@ -84,6 +86,19 @@ def add(host, word): return ["nav\tadd", f"type\t#0\t{host}", "type\t#1\tada", f
 def edit(host, word): return [f"openentry\t{host}", "press\tEdit", f"type\t#2\t{word}", "press\tSave", "sleep\t0.5"]
 ALONE = ["wait\tlocked\t8", "drop\tpicture.png", "wait\temergencyopen\t20", f"type\tVault name\t{V}", "press\tOpen", "wait\tunlocked\t10"]
 have = {"shared.example": "first word"}
+def make(ways, most):
+    """A vault on two new devices; how long from the code to both pages that tell its key."""
+    front.net, front.on = NET["crawl"], True; code, name = f"made{ways}.png", f"blood test made {ways}"; saved = ["press\tSaved on my other device", "wait\tunlocked\t10", "press\tLock", "wait\tlocked\t10"]
+    p = start("host" + ways, ["wait\tlocked\t8", "press\tAdd vault", "press\tThis computer, a phone", "press\tContinue", f"type\tVault name\t{name}", f"type\tVault name again\t{name}", "press\tCreate vault", "wait\tshowqr\t10", f"savekey\t{code}", "wait\temergencyformtrue\t400"] + saved + ["waitfile\tgone\t400"], ways)
+    q = start("guest" + ways, ["wait\tlocked\t8", f"waitfile\t{code}\t60", f"drop\t{code}", "wait\temergencyformtrue\t400"] + saved, ways)
+    while not (x / code).exists() and p.poll() is None and q.poll() is None: time.sleep(0.02)
+    # The maker's app stays, locked: what it still has to send goes out. One that is ended at once leaves the other without it.
+    t = time.time()
+    while q.poll() is None and p.poll() is None and time.time() - t < 600: time.sleep(0.05)
+    took = time.time() - t; (x / "gone").write_text(""); ok = end(f"a vault is made on two new devices, {'by the relay alone' if 'r' in ways else 'the direct way open'}, the relay at 64 kbit/s", p, q, most=60); (x / "gone").unlink()
+    print(f"      made ({ways}): {took:.0f} s from the code to the end of both", flush=True)
+    if most and ok: check(took <= most, f"made in {took:.0f} s, and may take {most}")
+    front.end(); front.net = NET["good"]; time.sleep(1)
 def round_(net, k):
     """One unlock on that network, and what each saves on it."""
     h, o = ("a", "b") if k % 2 else ("b", "a"); most = NET[net][4]; code = f"r{k}.png"; dark = net == "away"; front.net = NET[net]; front.n = front.resets = 0; front.on = True
@@ -111,6 +126,7 @@ def round_(net, k):
         for r in (p, q): print(f"---- {r.log.name}\n" + r.log.read_text(encoding="utf-8", errors="replace")[-2500:])
     front.end(); time.sleep(1)
 try:
+    if "MADE" not in os.environ or os.environ["MADE"] != "0": make("tr", 0); make("t", int(os.environ.get("MADE", "20")))
     (d / "a").mkdir(); create = (pathlib.Path(__file__).resolve().parents[2] / "blood/ui_app/scripts/create.txt").read_text(encoding="utf-8").splitlines()
     subprocess.run([*by, *([f"WENV=A=1", os.environ["WINE_BY"]] if by else []), str(app), "plain", theirs(d / "a/42-totp.png")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     made = start("a", [l for l in create if l != "end"]); made.wait()
