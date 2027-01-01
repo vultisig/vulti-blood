@@ -156,6 +156,29 @@ try:
                 T.add("a", "press\tShare\t3"); T.began("a", "a code: Share to there" + said); T.look("b", "coded\t9", "a code: Share to there" + said, s); T.add("a", "press\tDone\t12"); s += float(os.environ.get("EACH", "9.5"))
         for w in "ab": T.at(w, s + 1)
         T.result(pair(ns, env, (a, b), T.l, part), N)
+    elif part == "ask":
+        # A locked device asks for a code, as a person does; the other is open at its list and at rest. REST=5: seconds. FROM=lock: it was open before and was locked, AFTER=2,5: so many seconds after the unlock, in turn; else it began locked.
+        after = [float(x) for x in os.environ.get("AFTER", "2").split(",")]
+        rest = float(os.environ.get("REST", "5")); lock = os.environ.get("FROM", "") == "lock"; M = "ada@mail.example · 2FA"; got, there = [], []
+        k = a / "kit" / "code.json"; k.write_text(json.dumps({"type": "add-code", "host": "www.amber.example", "username": "ada@mail.example", "text": "otpauth://totp/amber.example:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=amber.example"}))
+        pa = walk(ns, env, "a", a, "set-a", OPEN + "\n".join(form("www.amber.example", "Test-1!amber") + ["type\t#1\tada@mail.example", "press\tSave\t2", "rest\t1", "browser\t/x/code.json", "rest\t8", "lock", "wait\tlocked\t9", "rest\t1", "end"]) + "\n")
+        pb = walk(ns, env, "b", b, "set-b", OPEN + "seen\twww.amber.example\tTest-1!amber\t15\nrest\t6\nlock\nwait\tlocked\t9\nrest\t1\nend\n"); pa.wait(90); pb.wait(90)
+        for i in range(N):
+            d = new / f"k{i}"; d.mkdir(); [shutil.copytree(h, d / h.name) for h in (a, b)]
+            pa = walk(ns, env, "a", d / "a", f"k{i}-a", OPEN + f"shown\t{M}\t{rest + 75 + max(after)}\npress\tShare\t3\nrest\t20\nend\n")
+            pb = walk(ns, env, "b", d / "b", f"k{i}-b", (OPEN + f"rest\t{after[i % len(after)]}\nlock\n" if lock else "") + f"wait\tlocked\t8\nrest\t{rest + (0 if lock else 3)}\ntype\tSite, App or File\twww.amber.example\npress\tGet\t3\nrest\t75\nend\n")
+            z = time.time() + rest + 80 + max(after)
+            while time.time() < z:
+                r = rows(f"k{i}-a"); q = rows(f"k{i}-b")
+                if any(x[1] == "shown" for x in r) or pb.poll() is not None: break
+                time.sleep(.2)
+            time.sleep(1); q = rows(f"k{i}-b"); r = rows(f"k{i}-a"); p = [x for x in q if x[1] == "press"]; c = [x for x in r if x[1] == "shown" and x[0]]
+            if not (p and p[-1][0]): print("     the script:", [x[3] for x in q][-4:], flush=True)
+            got.append(c[0][2] - int(p[-1][3].split("from=")[1].split()[0]) if c and p and p[-1][0] and "from=" in p[-1][3] else None)
+            for x in (pa, pb):
+                if x.poll() is None: os.killpg(x.pid, signal.SIGTERM); x.wait()
+            shutil.rmtree(d); print(f"     {i}{f', locked {after[i % len(after)]:g} s after the unlock' if lock else ''}: {got[-1]}", flush=True)
+        say(f"{way} a locked device asks, {'locked just before' if lock else 'begun locked'}, at rest for {rest:g} s: to the card on the other", got, N)
     elif part == "first":
         got = []; x = new / "x"; x.mkdir(); shutil.copy(a / "kit" / "picture.png", x)
         for i in range(N):
