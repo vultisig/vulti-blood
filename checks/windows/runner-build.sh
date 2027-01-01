@@ -34,7 +34,7 @@ if [ -n "${WORDS:-}" ]; then
     python3 "$root/blood/i18n/pack.py" "$WORDS" "$out/words.pack"
 fi
 # This build, which is also what a person is given to try, and one that says it is the next: what an update does.
-v=$(sed -n 's/^VERSION=//p' "$root/release/version"); for x in "setup $v" "setup-next ${v%.*}.$((${v##*.} + 1))"; do set -- $x; MSI=$out/$1.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/$1.exe" $2 > /dev/null; done
+v=$(sed -n 's/^VERSION=//p' "$root/release/version"); for x in "setup $v" "setup-next ${v%.*}.$((${v##*.} + 1))" "setup-was 26.46.4463"; do set -- $x; MSI=$out/$1.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/$1.exe" $2 > /dev/null; done
 # The release build of the same commit, as `release/build.sh` makes it, with the names of reports/production/try-it.md: what by_hand.ps1 installs and uses. VULTI_SRC: a clone with v26.9.
 (export VB_KIND=release VB_REHEARSAL=1 VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood VULTI_HOST_NAME=com.vulti.blood.host VULTI_CHROME_ID=- VULTI_EDGE_ID=- VULTI_WINDOWS_UPGRADE_CODE=a3a0d8a5-5a3e-4b0c-9d0e-3c6e0c1b7f52
  sh "$root/release/windows.sh" "$ARCH" "$t/release" > "$t/release.log" 2>&1 || { tail -30 "$t/release.log"; exit 1; }

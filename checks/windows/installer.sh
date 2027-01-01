@@ -27,7 +27,8 @@ BESIDE=; if [ ! -e "$L/Vulti" ] && [ ! -e "$L/Programs/Vulti" ]; then BESIDE=1
 beside() { [ -n "$BESIDE" ] || return 0
     ok "$1: the released app's files are as they were" test "$(theirs | while read -r f; do [ "$(cat "$f" 2>/dev/null)" = "released $f" ] && echo y; done | wc -l | tr -d ' ')" = 5
     ok "$1: and what it told the browsers" test "$(for b in 'Google\Chrome' 'Microsoft\Edge' Mozilla; do wine reg query "HKCU\\Software\\$b\\NativeMessagingHosts\\com.vulti.host" /ve; done | grep -c 'REG_SZ *released')" = 3; }
-ok "a silent install ends well" wine "$old" /S
+ok "26.46.4463 goes on" wine "$(dirname "$old")/setup-was.exe" /S; ok "and is in the list" test "$(reg DisplayVersion)" = 26.46.4463
+ok "a silent install over it ends well" wine "$old" /S
 beside "installed"
 for f in vulti.exe vulti-native-host.exe vulti-mcp.exe symbols.otf vulti.ico LICENSE.txt uninstall.exe; do ok "$f is there" test -s "$D/$f"; done
 tables "$old" "install"
