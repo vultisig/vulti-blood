@@ -9,6 +9,8 @@ priv fn played(rows: str) -> (u64, u64) fails { std.Malformed, std.Overflow } {
     let c = conn(.App, .Synced, [0; 16], 1, 2, 0, now)
     c.mss = 1000
     c.cwnd = 10_000
+    // The curve alone: no round trip is as short as it has to be for `calms`, which gVisor has not.
+    c.quick = 0
     let exits: u64 = 0
     let n: u64 = 0
     for row in rows.split("; ") {

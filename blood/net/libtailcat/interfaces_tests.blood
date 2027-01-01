@@ -81,3 +81,13 @@ test "a list that a program got in its own way: the same choice, and one that is
     let one = flat([four("eth0", 10, 0, 0, 7)])
     assert listed_ends(one).len() == 16 && listed_ends(one[..one.len() - 1]).is_empty()
 }
+
+test "a socket for direct ways has more room than the system gives by itself" {
+    provide { std.sys.Host, std.os.Libc } {
+        let fd = std.sys.bind_udp(std.sys.SocketAddr.unspecified(0))?
+        let before = std.os.get_option(fd, std.os.SOL_SOCKET, std.os.SO_RCVBUF) catch { _ => 0 }
+        let after = widened(fd)
+        std.sys.Net.close_quiet(move fd)
+        assert before > 0 && after > before
+    }
+}

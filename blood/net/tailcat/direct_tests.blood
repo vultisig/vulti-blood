@@ -21,6 +21,8 @@ struct Air {
     asked: u64 = 0,
     /// Datagrams the first side sent to the other, let through or not.
     tried: u64 = 0,
+    /// The same of both, and of what the test's own hand sent.
+    flown: u64 = 0,
     carried: u64 = 0,
 }
 
@@ -51,6 +53,7 @@ fn blow(mut w: Air, first: bool, mut from: tailcat.Node, mut to: tailcat.Node, m
             continue
         }
         if first { w.tried = w.tried + 1 }
+        w.flown += 1
         if w.blocked { continue }
         if first { w.a.holes.push(d.to) } else { w.b.holes.push(d.to) }
         if w.lan && d.to == theirs.own {
@@ -74,8 +77,14 @@ fn go(mut h: tailcat.node_tests.Hub, mut w: Air, mut s: tailcat.Node, mut c: tai
     }
 }
 
-/// Both told of their sockets.
+/// Both told of their sockets, and that everyone may go directly.
 fn start(mut h: tailcat.node_tests.Hub, w: Air, mut s: tailcat.Node, mut c: tailcat.Node) needs { std.sys.Random } {
+    s.anyone()
+    c.anyone()
+    start_named(mut h, w, mut s, mut c)
+}
+/// Directly goes who is named alone.
+fn start_named(mut h: tailcat.node_tests.Hub, w: Air, mut s: tailcat.Node, mut c: tailcat.Node) needs { std.sys.Random } {
     s.local([w.a.own], [w.stun], h.now, mut h.wires[0].up)
     c.local([w.b.own], [w.stun], h.now, mut h.wires[1].up)
 }
@@ -126,7 +135,7 @@ test "through two routers: STUN, the call through the relay, and the data goes d
     }
 }
 
-test "a ping that is asked for finds the way without waiting for the next try" {
+test "both call at one moment: the way is found though the first pings meet closed routers, and a ping that is asked for takes it" {
     provide { std.sys.Random.Live } {
         let h = tailcat.node_tests.hub(0)
         let w = air()
@@ -134,9 +143,8 @@ test "a ping that is asked for finds the way without waiting for the next try" {
         defer s.close()
         defer c.close()
         start(mut h, w, mut s, mut c)
-        // Both call at the same moment, so the first pings meet closed routers.
         go(mut h, mut w, mut s, mut c, 200)?
-        assert c.direct() is .None
+        assert c.direct() == .Some(w.a.seen) && s.direct() == .Some(w.b.seen)
         for _ in 0..3u64 {
             c.disco_ping(mut h.wires[1].up)
             go(mut h, mut w, mut s, mut c, 50)?
@@ -329,5 +337,110 @@ test "the peer hears of new addresses, though nothing goes between the two" {
         c.disco_ping(mut h.wires[1].up)
         go(mut h, mut w, mut s, mut c, 100)?
         assert w.asked == asked + 1 && w.tried == tried + 2
+    }
+}
+
+/// A connection that stays, and its two ends.
+fn open(mut h: tailcat.node_tests.Hub, mut w: Air, mut s: tailcat.Node, mut c: tailcat.Node) -> (tcp6.Id, tcp6.Id) needs { std.sys.Random } fails { std.Malformed, std.NotFound } {
+    let x = c.connect(tailcat.SYNC_PORT, h.now) ?? fail std.NotFound {}
+    let y: Option<tcp6.Id> = .None
+    for _ in 0..40u64 { if y is .None { go(mut h, mut w, mut s, mut c, 5)?; y = s.accept(tailcat.SYNC_PORT) } }
+    (x, y ?? fail std.NotFound {})
+}
+
+test "who is not named goes by the relay, and the two that name each other go directly at once" {
+    provide { std.sys.Random.Live } {
+        for server_first in [true, false] {
+            let h = tailcat.node_tests.hub(0)
+            let w = air()
+            let (s, c) = tailcat.node_tests.two(mut h, PSK)?
+            defer s.close()
+            defer c.close()
+            start_named(mut h, w, mut s, mut c)
+            go(mut h, mut w, mut s, mut c, 500)?
+            let (x, y) = open(mut h, mut w, mut s, mut c)?
+            assert send(mut h, mut w, mut s, mut c)? == 0
+            go(mut h, mut w, mut s, mut c, 30_000)?
+            c.disco_ping(mut h.wires[1].up)
+            go(mut h, mut w, mut s, mut c, 50)?
+            // Two: the ping by the relay that was just asked for, and its answer.
+            assert w.flown == 0 && h.about_ways == 2 && s.direct() is .None && c.direct() is .None
+            // One of the two: it says where it is, and nothing goes there, nor is anything said back.
+            if server_first { s.kin(y, true, h.now, mut h.wires[0].up) } else { c.kin(x, true, h.now, mut h.wires[1].up) }
+            go(mut h, mut w, mut s, mut c, 1_000)?
+            assert w.flown == 0 && h.about_ways == 3 && send(mut h, mut w, mut s, mut c)? == 0
+            // The other one too: it knows already where that one is.
+            if server_first { c.kin(x, true, h.now, mut h.wires[1].up) } else { s.kin(y, true, h.now, mut h.wires[0].up) }
+            go(mut h, mut w, mut s, mut c, 100)?
+            assert s.direct() is .Some(_) && c.direct() is .Some(_) && send(mut h, mut w, mut s, mut c)? > 200_000
+            // No longer: by the relay from here on, and no word more about ways. (The last of them was under way.)
+            s.kin(y, false, h.now, mut h.wires[0].up)
+            c.kin(x, false, h.now, mut h.wires[1].up)
+            go(mut h, mut w, mut s, mut c, 20)?
+            let (flown, said) = (w.flown, h.about_ways)
+            assert send(mut h, mut w, mut s, mut c)? == 0
+            go(mut h, mut w, mut s, mut c, 30_000)?
+            assert w.flown == flown && h.about_ways == said && s.direct() is .None
+        }
+    }
+}
+
+test "a name holds as long as a connection does" {
+    provide { std.sys.Random.Live } {
+        let h = tailcat.node_tests.hub(0)
+        let w = air()
+        let (s, c) = tailcat.node_tests.two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        start_named(mut h, w, mut s, mut c)
+        go(mut h, mut w, mut s, mut c, 500)?
+        let (x, y) = open(mut h, mut w, mut s, mut c)?
+        s.kin(y, true, h.now, mut h.wires[0].up)
+        c.kin(x, true, h.now, mut h.wires[1].up)
+        go(mut h, mut w, mut s, mut c, 100)?
+        assert c.direct() is .Some(_)
+        c.release(x)
+        s.release(y)
+        go(mut h, mut w, mut s, mut c, 30_000)?
+        let (flown, said) = (w.flown, h.about_ways)
+        assert c.direct() is .None && s.direct() is .None && send(mut h, mut w, mut s, mut c)? == 0
+        go(mut h, mut w, mut s, mut c, 30_000)?
+        assert w.flown == flown && h.about_ways == said
+    }
+}
+
+test "a first word from somebody new, and what it says of ways" {
+    provide { std.sys.Random.Live } {
+        let h = tailcat.node_tests.hub(0)
+        let w = air()
+        let s = tailcat.Node.server([0x11; 32], PSK, "relay.example", h.now)?
+        defer s.close()
+        let _ = tailcat.node_tests.enter(mut h, mut s)
+        for _ in 0..3u64 { tailcat.node_tests.pump(mut h, 0, mut s)? }
+        s.local([w.a.own], [w.stun], h.now, mut h.wires[0].up)
+        for d in s.outgoing() { s.datagram(w.stun, answer(d.data, w.a.seen), h.now, tailcat.node_tests.wall(h.now), mut h.wires[0].up) }
+        assert tailcat.own_ends(s) == [w.a.seen, w.a.own]
+        let me = std.crypto.x25519_public([0x44u8; 32])
+        let mine: [u8; 32] = [0x45; 32]
+        let key = disco.shared(mine, s.disco_key()) ?? [0u8; 32]
+        h.wires.push(tailcat.node_tests.Wire { up: std.bytes.Bytes.new(), down: std.bytes.Bytes.new(), joined: true, key: me })
+        let hello: Vec<u8> = tailcat.MEOW.to_vec()
+        hello.push(1)
+        hello.push_bytes(me)
+        hello.push_bytes(std.crypto.x25519_public(mine))
+        let to = s.public_key()
+        tailcat.node_tests.deliver(mut h, me, to, hello)
+        tailcat.node_tests.pump(mut h, 0, mut s)?
+        // It is answered.
+        assert h.carried == 1 && h.about_ways == 0
+        tailcat.node_tests.deliver(mut h, me, to, disco.seal(key, std.crypto.x25519_public(mine), [1; 24], disco.Message.CallMeMaybe { ends: [w.b.seen, w.b.own] }))
+        tailcat.node_tests.pump(mut h, 0, mut s)?
+        s.datagram(w.b.seen, disco.seal(key, std.crypto.x25519_public(mine), [2; 24], disco.Message.Ping { tx: [3; 12], node: me }), h.now, tailcat.node_tests.wall(h.now), mut h.wires[0].up)
+        for _ in 0..2_000u64 {
+            h.now += 20
+            tailcat.node_tests.pump(mut h, 0, mut s)?
+            for d in s.outgoing() { assert d.to == w.stun }
+        }
+        assert h.about_ways == 0
     }
 }

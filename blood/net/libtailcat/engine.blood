@@ -31,6 +31,8 @@ pub service Kept {
     fn file() -> str
     /// No direct paths: everything through the relay.
     fn relay_only() -> bool
+    /// Direct paths for every peer (`tailcat.Node.anyone`).
+    fn anyone() -> bool
     /// HTTPS_PROXY and NO_PROXY, or what the program gave for them. SECRET: the first can have a password in it.
     fn proxy() -> (str, str)
     /// Asks the system to tell when the network changes: a descriptor in the low half, readable then, and what else it takes to end it in the
@@ -39,6 +41,8 @@ pub service Kept {
     /// Whether something came; takes it out, and never waits.
     fn heard(at: i64) -> bool
     fn hears_no_more(at: i64)
+    /// This one has just come to its relay: the others of its kind ask theirs whether it is still there (`tailcat.Node.doubt`).
+    fn joined()
     /// This machine's addresses that the other device hears, 16 bytes each (`chosen`). None if nobody tells: then std is asked, which has IPv4 alone, and
     /// the relay tells the one of IPv6 that it sees, by STUN.
     fn ends() -> Vec<u8>
@@ -59,6 +63,7 @@ const JUDGE_MS: u64 = 8_000
 
 /// Until a relay's TCP connection stands. After it the node counts (10 s to be let in).
 const DIAL_MS: u64 = 5_000
+const TRIES_MS: [u64; 1] = [1_500]
 const PIECE: u64 = 65_536
 /// Of that in one record of TLS: the relay reads none of it before all is there, and a connection that begins, or was idle, carries some 14 KB in one time there
 /// and back. Go's client writes as much at a time.
@@ -115,6 +120,8 @@ pub linear struct State {
     look: bool,
     /// The program slept: no socket of before is believed.
     slept: bool,
+    /// Another of this program's has just come to its relay.
+    doubt: bool,
 }
 
 pub fn millis() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
@@ -125,7 +132,7 @@ pub fn peer(move n: tailcat.Node, area: tcaddr.Region, address: str) -> std.sync
     node.push_linear(n)
     std.sync.Shared.new_mutex<State>(State {
         common: 0,        node, tx: std.bytes.Bytes.new(), area: area.clone(), started: false, closed: false, inside: 0, items: [], serial: 0,
-        flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>(), wakers: [], thread: 0, address: address.clone(), trouble: "", asked: false, look: false, slept: false,
+        flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>(), wakers: [], thread: 0, address: address.clone(), trouble: "", asked: false, look: false, slept: false, doubt: false,
     })
 }
 
@@ -500,6 +507,7 @@ pub fn serve(p: std.sync.Shared<std.sync.Mutex<State>>) needs { Judge, Kept, std
         (s.area.clone(), s.closed)
     })
     if shut || area.nodes.len() == 0 { return }
+    if Kept.anyone() { p.with_mutex({ mut s => s.node[0].anyone() }) }
     let air = Air { fd: open_air(mut poller, false), fd6: open_air(mut poller, true), port6: 0, size4: 0, size6: 0, left: [], port: 0, looked: 0, ends: [], servers: [], hears: listen_to_system(mut poller), told: false, told_at: 0, by_app: false }
     defer close_air(move air, mut poller)
     let k: u64 = 0
@@ -1095,9 +1103,20 @@ fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n
 }
 
 fn connected(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, a: std.sys.SocketAddr, mut air: Air) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, Kept } {
+    let until = millis() + DIAL_MS
+    // The system asks again after 1, 3 and 7 s. If the network comes back in between, the next one is long in coming: so it is begun anew meanwhile.
+    for most in TRIES_MS {
+        let end = millis() + most
+        if move connected_in(p, mut poller, a, mut air, end) is .Some(fd) { return .Some(fd) }
+        // It was refused, which is an answer.
+        if is_closed(p) || millis() < end { return .None }
+    }
+    connected_in(p, mut poller, a, mut air, until)
+}
+
+fn connected_in(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, a: std.sys.SocketAddr, mut air: Air, until: u64) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, Kept } {
     let started = std.sys.Net.connect_start(a) catch { _ => return .None }
     let (fd, wait) = match move started { .Connected { fd } => (fd, false), .InProgress { fd } => (fd, true) }
-    let until = millis() + DIAL_MS
     let ok = try {
         std.sys.Poll.register_fd(mut poller, fd.borrow(), std.sys.Token { raw: 1 }, if wait { std.sys.Interest.of(.Writable) } else { std.sys.Interest.of(.Readable) })?
         let done = !wait
@@ -1155,6 +1174,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
         let ready = l.cover.ready()
         // The node looks at how much waits to know when to hold back, so it is taken only as it can go out.
         let take = ready && tx.len() == 0 && l.wire.len() == 0
+        let came = false
         let (next, stop) = p.with_mutex({ mut s =>
             if s.closed {
                 // What was written goes out if the network takes it at once.
@@ -1168,6 +1188,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
                 (Option<u64>.None, true)
             } else {
                 said_look(mut s, mut air)
+                if std.mem.replace(mut s.doubt, false) { s.node[0].doubt(now, mut s.tx) }
                 // Before anything of what it was to say first has gone out.
                 if ready && !l.met {
                     l.met = true
@@ -1180,12 +1201,14 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
                 wake(mut s.flags)
                 let st = s.node[0].state()
                 if s.node[0].let_in() && !(st is .Failed | .RelaySilent) {
+                    came = !up
                     up = true
                     if !s.trouble.is_empty() { s.trouble = "" }
                 }
                 (s.node[0].next(), st is .Failed | .RelaySilent)
             }
         })
+        if came { Kept.joined() }
         plain.clear()
         if !flush_air(p, mut poller, mut air) { fail Lost {} }
         if stop {
