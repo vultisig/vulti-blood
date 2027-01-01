@@ -33,6 +33,7 @@ s/synchronized (this) { events.clear(); }//
 s/if (who != 0 \&\& who != owner) return;//
 s/ || prefs().getBoolean(ONCE_ASKED, false)) return;/) return;/
 s/if (m.askNearby()) noted();/if (m.askNearby()) { }/
+s/vain = let ? 3 : 0;/vain = 0;/
 s/events.removeIf(e -> e\[0\] == HEARD);//
 s/if (!d.getAddress().equals(prefs().getString(LAST, null))) prefs/prefs/
 s/if (a\[3\] == 1) w.forget();//
@@ -195,6 +196,10 @@ public class WristTest {
         // A message of the old one that is still on its way: the new one is not told that it arrived.
         turn(true, false); while (true) { e = event(1500); if (e[0] == 20 && (e[1] & 1) == 1) break; } s = watch.last; s.slow = true; Wrist.ask(c, m, new byte[] {2}, mine); Thread.sleep(150);
         turn(9, false, false, false, true); who = 10; turn(false, false); while ((e = event(900)) != null) is(e[0] == 20, "nothing of the old one's sending: " + e[0]);
+        // The watch waits for another phone: the link is let go, and not looked for again until somebody asks here.
+        watch.answers = true; turn(true, false); while (true) { e = event(1500); if (e[0] == 20 && (e[1] & 1) == 1) break; } s = watch.last;
+        Wrist.ask(c, m, new byte[] {8}, new byte[0]); state(2 | 4, "let go for another"); is(s.closed, "closed"); before = watch.tried.get(); Thread.sleep(1400); is(watch.tried.get() == before, "left to the other");
+        call(true); state(1 | 2 | 4, "an ask here has it at once"); turn(false, false); while (event(150) != null) { }
         // A phone that did not add the watch: asked once for as long as the vault has one, whatever it says, in a later app too; not while it is allowed.
         int q = m.asked; once(); Thread.sleep(50); is(m.asked == q, "allowed: no question");
         c.given.clear(); c.prefs.once = false; once(); once(); until(() -> m.asked == q + 1, "asked once"); turn(false, false); Thread.sleep(50);
