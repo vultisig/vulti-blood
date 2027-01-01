@@ -21,6 +21,8 @@ sh "$root/blood/ui_secure/pictures/callers.sh"; for x in activation browser-path
  [ $ARCH = arm64 ] || (cd "$t/ws" && env -u BLOOD_CC -u BLOOD_CPU blood test app -k Windows -k Win32 > "$t/tests.log" 2>&1 && grep picked= "$t/tests.log") || { grep -v '^warning' "$t/tests.log" | tail -30; exit 1; }
  cd "$t/ws" && blood build app.main --target "windows-$ARCH" -o "$out/vulti.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; }
  bash "$here/keys/build.sh" "$t/ws" "$out/keys-port.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; })
+# Trial: the same program from another commit (OLD), to be timed in turns with this one on one machine.
+[ -z "${OLD:-}" ] || (git -C "$root" fetch -q --depth 1 origin "$OLD" && git -C "$root" worktree add -q "$t/old" FETCH_HEAD && export BLOOD_CC=$t/old/windows/pkg/toolchain/cc.sh && "$t/old/windows/ui_shell/workspace.sh" "$t/wsold" > "$t/old.log" 2>&1 && bash "$t/old/checks/windows/keys/build.sh" "$t/wsold" "$out/keys-port-old.exe" >> "$t/old.log" 2>&1 || { tail -30 "$t/old.log"; exit 1; })
 # The helpers: the installer's, and the same that go where a test's variables say.
 ("$root/windows/ui_shell/helpers.sh" "$out/helpers"; IN_THE_APP=false "$root/windows/ui_shell/helpers.sh" "$out/test-helpers")
 [ $ARCH = arm64 ] || for x in vulti.exe helpers/vulti-native-host.exe helpers/vulti-mcp.exe; do n=$("$W/mingw/bin/llvm-objdump" -d --no-show-raw-insn "$out/$x" | awk '$2 ~ /^vzero(all|upper)$/ || /[yz]mm[0-9]/ || ($2 ~ /^v[a-z]/ && /xmm[0-9]/) { n++ } NF > 1 { all++ } END { print (all > 1000 ? n + 0 : "unread") }'); [ "$n" = 0 ] || [ "$BLOOD_CPU" = x86-64-v3 ] || { echo "$x needs AVX: $n places"; exit 1; }; done

@@ -55,7 +55,7 @@ jobs:
           for i in 1 2 3 4; do git fetch -q --depth 1 --filter=blob:none origin fd40ba83ed9e228facafff53b1f6b2c90b1c0f21 && break; sleep 15; done   # v26.9: release/pins
       - name: The programs
         run: PATH=/opt/win/py/bin:$PATH checks/windows/runner-build.sh "$RUNNER_TEMP/out"   # the installer reads the font: fontTools
-        env: { LICENSE: "${{ github.workspace }}/LICENSE", SYMBOLS: /opt/win/symbols.otf, VULTI_SRC: /tmp/vulti, ONLY: "${{ inputs.only }}" }
+        env: { LICENSE: "${{ github.workspace }}/LICENSE", SYMBOLS: /opt/win/symbols.otf, VULTI_SRC: /tmp/vulti, ONLY: "${{ inputs.only }}", OLD: "ff4adbfda020d51a2527497587ba982bf0034d41" }
       # A relay of Tailscale's own code for the step `wide`, which runs on the other machine's loopback alone: tailcat v0.8.0, by its commit.
       - name: A relay for the direct ways
         if: "inputs.only == '' || contains(inputs.only, 'wide')"
