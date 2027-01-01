@@ -1057,7 +1057,7 @@ fn left(h: u64) {
 @export("vulti_ios_busy") pub fn phone_busy(h: u64) -> bool { busy(h) }
 fn busy(h: u64) -> bool {
     if h == 0 { return false }
-    std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool { d.front.s.in_flow() || app.auto.leaves(d.front.s) })
+    std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool { d.front.s.in_flow() || app.auto.closes(d.front.s) || app.auto.leaves(d.front.s) })
 }
 
 fn ended(move k: Kept) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
