@@ -127,7 +127,7 @@
          "seen" => .Some((p.until(mut w, z, |mut w| app.walk.has_login(w.s, x, y)), ""))
          "gone" => .Some((p.until(mut w, y, |mut w| !w.s.open.contents.entries.any({ e => e.host == x && !e.deleted })), ""))
          "count" => { let n = std.num.parse_u64(x) ?? 0; let ok = p.until(mut w, y, |mut w| w.s.open.contents.entries.len() == n); .Some((ok, "${w.s.open.contents.entries.len()} entries")) }
-@@ -119,6 +149,116 @@
+@@ -119,6 +149,125 @@
          "coded" => { let all = w.s.items.split.wanted.len(); .Some((all > 0 && p.until(mut w, x, |mut w| { let n = w.s.items.split.wanted.len(); n > 0 && w.s.items.split.wanted[n - 1].came.is_some() }), "$all")) }
          "give" => { w.send(.Items { msg: .Dropped { paths: [x] } }); p.did(mut w); .Some((true, "")) }
          "whole" => { let n = std.num.parse_u64(y) ?? 0; let most = beat() + ((std.num.parse_f64(z) ?? 1.0) * 1000.0).to_u64(); let ok = whole_file(w.s, x, n); while !ok && beat() < most { p.turn(mut w, most); ok = whole_file(w.s, x, n) }; .Some((ok, "")) }
@@ -192,6 +192,13 @@
 +        }
 +        // savecode PATH: the code that is on the screen, as text.
 +        "savecode" => { let c = w.s.shown_code(); .Some((!c.is_empty() && (try { std.sys.Fs.write(x, std.bytes.of_str(c))?; true } catch { _ => false }), "")) }
++        // The links that stand, a word each: with which device, and whether that one dialled.
++        "links" => {
++            let out = ""
++            if s_on(w.s.flow) { out.push("${w.s.flow.peer}:${w.s.flow.ch.host} ") }
++            for l in w.s.sharing.links { if s_on(l) { out.push("${l.peer}:${l.ch.host} ") } }
++            .Some((true, out))
++        }
 +        // How the sharing record has it, each mark with its time: for a login by its site, by its id.
 +        "marks" => { let id = ""; for e in w.s.open.contents.entries { if e.host == x { id = e.id.clone() } }; .Some((true, "$id ${app.shares.state(w.s.open).base}")) }
 +        "askremove" => {
@@ -244,3 +251,5 @@
          _ => .None
      }
  }
++
++fn s_on(f: Flow) -> bool { f.peer != 0 && f.turn == .Linked }
