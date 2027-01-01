@@ -736,3 +736,49 @@ test "more changes than are looked at at once wait for a login that comes later:
         t.end()
     } catch { e => why(e) } }
 }
+
+test "a member deletes a login that this device has not heard of, and an agent has a new password for one: each waits for the login, and then asks" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        while t.a.now < T0 + 90 { t.pass(1) }
+        let kinds = ["delete", "agent"]
+        // Open: kept, and the vault is not written for it. One whose login is here asks at once.
+        comes(mut t, own(t.a, "here.example"))
+        for x in kinds { says_saves(mut t, mut e, save_of(t.a, x, "$x.example")) }
+        says_saves(mut t, mut e, save_of(t.a, "delete", "here.example"))
+        assert app.auto_tests.waiting(t.a) == 2 && waits_for(t.a, "here.example") == 1 && t.a.w.s.open.contents.pending.len() == 1
+        for x in kinds { comes(mut t, own(t.a, "$x.example")) }
+        t.pass(4)
+        for x in kinds { assert password(t.a, "$x.example") == "Test-1!from eve" && waits_for(t.a, "$x.example") == 1 }
+        assert app.auto_tests.waiting(t.a) == 0
+        // By way of this device, locked, and through an unlock.
+        let mine = mark(t.a)
+        let save = save_of(t.a, "delete", "late.example")
+        app.adding_tests.lock(mut t.a, t.wire)
+        assert come(mut t, mut e, "Mac A", "a1a1", mine) && e.send(app.share_host_tests.hello("Eve's phone", e.public, "a1a1", mine, "", 0, [save]), t.wire)
+        t.pass(3)
+        assert app.auto_tests.waiting(t.a) == 1
+        if t.b.w.s.open.there() { app.adding_tests.lock(mut t.b, t.wire) }
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.pass(6)
+        assert app.auto_tests.waiting(t.a) == 1 && waits_for(t.a, "late.example") == 0
+        comes(mut t, own(t.a, "late.example"))
+        t.pass(4)
+        assert app.auto_tests.waiting(t.a) == 0 && waits_for(t.a, "late.example") == 1 && password(t.a, "late.example") == "Test-1!from eve"
+        // Not for ever for one that never comes, nor for one that is in the Trash already.
+        let never = save_of(t.a, "delete", "never.example")
+        assert one_waits(mut t.a, never, t.a.now) && one_waits(mut t.a, never, t.a.now + 1 - app.share.ONE_COMES) && !one_waits(mut t.a, never, t.a.now - app.share.ONE_COMES)
+        says_saves(mut t, mut e, seal(t.a, "gone.example", "eve"))
+        assert app.auto_tests.there(t.a, "gone.example")
+        for x in t.a.w.s.open.contents.entries { if x.host == "gone.example" { let y = x.clone(); y.retired_at = t.a.now; t.a.w.s.change_one(y, .Nothing) } }
+        t.pass(4)
+        assert !one_waits(mut t.a, save_of(t.a, "delete", "gone.example"), t.a.now)
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+fn one_waits(mut o: app.setup_screens_tests.One, save: [u8], came: u64) -> bool needs { std.tasks.Tasks, key_shares.Vc } { o.w.s.now = o.now; try { app.share.waits_for_one(o.w.s, save, came)? } catch { app.call.Fault { .. } => { assert false; false } } }
