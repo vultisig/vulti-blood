@@ -999,7 +999,19 @@ const CHOSEN: i32 = 4
 fn chosen(folder: str, what: i32, name: [u8]) -> Option<Vec<u8>> needs { std.sys.Fs, std.tasks.Tasks, key_shares.Vc, picture.Libm, picture.Libmf } {
     if what == PICTURE { return app.device.png_of(try { app.keys.gallery(1, 512)? } catch { _ => return .None }) }
     let file = saved_name(name) ?? return .None
-    app.device.given_whole("$folder/saved/$file", 1 << 27)
+    app.device.given_whole("$folder/saved/${saved_as(folder, file)}", 1 << 27)
+}
+/// A script cannot know the figures in the name of a key's file ("Picture 4821.png"): by the name without them it means the last one that was saved. Any other name is itself.
+fn saved_as(folder: str, name: str) -> str needs { std.sys.Fs } {
+    let what = ui_shell.jobs.key_file(name) ?? return name.clone()
+    if (try { std.sys.Fs.exists("$folder/saved/$name")? } catch { _ => false }) { return name.clone() }
+    let (last, at) = (name.clone(), 0i64)
+    for e in (try { std.sys.Fs.list("$folder/saved")? } catch { _ => return last }) {
+        if ui_shell.jobs.key_file(e.name) != .Some(what) { continue }
+        let when = try { std.sys.Fs.stat("$folder/saved/${e.name}")?.modified.ns } catch { _ => continue }
+        if when >= at { last = e.name.clone(); at = when }
+    }
+    last
 }
 /// The app went to the background. An open vault stays open for a quarter of an hour (decision 104, `stays_away`), and with it the page;
 /// but a sheet of the system's that stands on a decrypted copy goes, and the copy with it: a preview, a file on its way to Files or to another app. With no vault open, and once the phone is locked: as it was, at once, unless a pair, a share or a sync is under
