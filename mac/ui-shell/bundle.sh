@@ -63,7 +63,7 @@ fi
 [ -n "$out" ] || die "--out is needed"
 # The experiment's identity only (reports/handoff/mac/APP-IDENTITY.md).
 case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "id $id is not the experiment's" ;; esac
-case "$name" in "Vulti Blood"|"Vulti Blood "*) ;; *) die "the name must begin with Vulti Blood" ;; esac
+case "$name" in "Vulti Blood"|"Vulti Blood "*|"Vulti Upgrade Test") ;; *) die "the name must begin with Vulti Blood" ;; esac
 case "$name$version$build$team" in *[!A-Za-z0-9.\ ]*) die "a name, version or team has a character that is not allowed" ;; esac
 [ "$team" != 5BP27CHH4Y ] || die "that is the real app's team"
 elsewhere() { case "$1/" in /Applications/*|"${HOME:-/nowhere}/Applications/"*) die "not in an Applications folder" ;; esac; }
@@ -146,7 +146,7 @@ cat > "$c/Info.plist" <<P
     <key>CFBundleVersion</key><string>$build</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
-    <key>NSBonjourServices</key><array><string>_vulti._tcp</string><string>_vbuitest._tcp</string><string>_vulti-check._tcp</string></array>
+    <key>NSBonjourServices</key><array><string>$("$here/own-name.sh" SERVICE)</string><string>_vbuitest._tcp</string><string>_vulti-check._tcp</string></array>
     <key>NSCameraUsageDescription</key><string>Scan a pairing code or take a photo to add to Files.</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSLocalNetworkUsageDescription</key><string>Vulti Blood talks to your phones on this network.</string>

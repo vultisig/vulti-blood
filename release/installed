@@ -10,6 +10,8 @@ INSTALLED_BUILD=4427
 NAME=Vulti Blood
 ID=org.vulti.blood
 SHARED=org.vulti.blood.shared
+# The Mac's key service: its id, as in every build so far (keys_mac.blood took it from ID until it had a name of its own).
+KEYS=org.vulti.blood
 SAFARI=org.vulti.blood.safari
 ACCOUNTS=/Users/Shared/Vulti Blood
 HOST=com.vulti.blood.host

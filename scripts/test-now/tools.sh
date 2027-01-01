@@ -35,6 +35,10 @@ blood --version
 export VULTI=${VULTI:-$W/vulti}; [ -d "$VULTI" ] || git clone -q https://github.com/vultisig/vulti "$VULTI"
 # The words, and the extensions' reasons for Face ID, are read out of the commit, so that a checkout which something else has changed does no harm.
 rm -rf "$W/words"; mkdir "$W/words"; git -C "$VULTI" archive v26.9 i18n/words apple | tar -xf - -C "$W/words"; export VULTI="$W/words" VULTI_WORDS="$W/words/i18n/words"
-# The names of the app that is installed (org.vulti.blood): this is a test build all the same.
-export VB_KIND=test VB_OVER_INSTALLED=yes; unset VB_TRIAL VB_RELEASE REPLACES_RELEASED VB_APP_PATCHES
+# The names of the app that is installed (org.vulti.blood): this is a test build all the same. UPGRADE_TEST=yes: those of the rehearsal of the update from the
+# released app (decision 102), "Vulti Upgrade Test", org.vulti.blood.upgrade: no installed app's.
+export VB_KIND=test; unset VB_TRIAL VB_OVER_INSTALLED VB_RELEASE REPLACES_RELEASED VB_APP_PATCHES
+if [ "${UPGRADE_TEST:-}" = yes ]; then export VB_TRIAL=upgrade; else export VB_OVER_INSTALLED=yes; fi
+say() { python3 "$root/release/names.py" --say "$1"; }
+NAME=$(say NAME) ID=$(say ID)
 . "$root/release/version"; out=$W/$(git -C "$root" rev-parse --short=9 HEAD)-$(date +%H%M%S); mkdir "$out"
