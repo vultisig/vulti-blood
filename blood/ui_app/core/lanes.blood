@@ -258,6 +258,12 @@ fn carry(mut c: app.link.Channel, way: u32, m: [u8]) -> bool needs { app.link.Li
     true
 }
 
+/// The link's name, the same at both ends; "" where there is none, or none of its ways goes.
+pub fn name_of(c: app.link.Channel) -> str {
+    for x in c.many { if x.lanes.any({ l => !x.link.is_late(l.name) }) { return app.ssh.hex(x.id) } }
+    ""
+}
+
 /// The sessions of this channel, for the road to keep.
 pub fn sessions(c: app.link.Channel, mut all: Vec<(str, bool)>) { for x in c.many { for l in x.lanes { all.push((l.sid.clone(), false)) } } }
 

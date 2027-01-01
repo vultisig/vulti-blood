@@ -392,3 +392,26 @@ test "by a relay a loss at a small window does not hold back what comes later, a
         }
     }
 }
+
+test "a way that is back after half a minute: what waited goes at once if somebody says so, and else when a timer that doubled is up" {
+    provide { std.sys.Random.Fixed } {
+        for told in [true, false] {
+            let o = tcp6.Options { widest: 8 << 20, offers: 4 << 20, stamps: true, begins: 55 }
+            let n = tcp6.sim.Net.new(tcp6.sim.Faults { delay_ms: 50 }, 1, o, o)?
+            n.b.listen(1)
+            let x = n.a.connect(tcp6.sim.B, 1, n.now)
+            n.run(1000)
+            let y = n.b.accept(1) ?? return
+            n.faults.loss = 1000
+            let _ = n.a.write(x, b"said while there was no network")
+            n.run(30_000)
+            n.faults.loss = 0
+            let began = n.now
+            if told { n.a.hurry(tcp6.sim.B, n.now) }
+            let into = std.bytes.Bytes.new()
+            while n.b.read(y, mut into, 100) == 0 { n.step(); if !n.advance() { break } }
+            assert into.len() == 31
+            if told { assert n.now - began <= 100 } else { assert n.now - began > 3000 }
+        }
+    }
+}

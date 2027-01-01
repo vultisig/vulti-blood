@@ -403,6 +403,16 @@ pub fn Stack.write(mut s: Stack, id: Id, data: [u8]) -> u64 {
 /// `Options.begins` for the connections with `peer` from now on: how much goes at once may hang on the way there.
 pub fn Stack.begins(mut s: Stack, peer: [u8; 16], n: u64) { for i in 0..s.conns.len() { if s.live[i] && s.conns[i].peer == peer { s.conns[i].begins = std.num.clamp(n, 1, 64) } } }
 
+/// Something came from that device after a silence: what waits for its timeout, which doubled all the while, goes again now and not when that is up.
+pub fn Stack.hurry(mut s: Stack, peer: [u8; 16], now_ms: u64) {
+    for i in 0..s.conns.len() {
+        if !s.live[i] || s.conns[i].peer != peer || s.conns[i].tries == 0 || s.conns[i].resend_at == NEVER { continue }
+        s.conns[i].rto = estimate(s.conns[i].srtt, s.conns[i].rttvar)
+        s.conns[i].resend_at = std.num.min(s.conns[i].resend_at, now_ms)
+        s.dues[i] = due(s.conns[i])
+    }
+}
+
 /// The other side is known to be one of ours, whose sender widens what is under way only as it is used: it may be offered all there is.
 pub fn Stack.ours(mut s: Stack, id: Id) { if find(s, id) is .Some(i) { s.conns[i].ours = true } }
 

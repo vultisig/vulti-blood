@@ -718,6 +718,21 @@ pub fn ways(mut s: app.App) needs { app.device.Disk, app.link.Link } {
         for r in s.sharing.auto.runs { if r.step == .Kept && !elsewhere(r) { more_for(mut more, b, r.peer, r.ch) } }
     }
     app.link.Link.more(more)
+    doubled(mut s)
+}
+
+/// Both devices dialled at one moment, and each took the other's session and its own for a link: then there are two with one device, and all goes twice. Both sides know both by
+/// name, so they end the same one: the lesser, once both stand.
+fn doubled(mut s: app.App) needs { app.link.Link } {
+    let all = [(s.flow.peer, app.lanes.name_of(s.flow.ch))].to_vec()
+    for l in s.sharing.links { all.push((l.peer, app.lanes.name_of(l.ch))) }
+    for a in all { for b in all {
+        if a.0 == 0 || a.0 != b.0 || a.1.is_empty() || b.1.is_empty() || !(a.1 < b.1) { continue }
+        if app.lanes.name_of(s.flow.ch) == a.1 { s.hang_up("bye") }
+        s.each_link() { mut s => if app.lanes.name_of(s.flow.ch) == a.1 { s.hang_up("bye") } }
+        s.version_up()
+        return
+    } }
 }
 fn more_for(mut all: Vec<(u8, str, bool, bool)>, b: app.addresses.Book, id: u8, c: app.link.Channel) needs { app.link.Link } {
     let (tailcat, iroh) = app.lanes.wants(c)
