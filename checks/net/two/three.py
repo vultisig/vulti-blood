@@ -5,6 +5,8 @@ WAY: tr by tailcat's relay, t with direct ways. CROSSING=100: ms there and back.
   both   two write at the same moment, N times each: two new logins; one login, its password here and its notes there; its password on both; deleted here and changed there
   away   the third is away for 100 changes on the two others and returns, N times
   leave  two save at the same moment and one of them is killed within it, N times; it comes back
+  quits  one presses Save and leaves the app at once, while the other's changes come in, N times; it is started again. OUT=quit or lock; SAME=1: both in one turn
+         of the window; BUSY: how many changes the other makes
 HASTY=1: `away` does not wait for a form to end, so that a run must be found at fault.
 Faults first, then the times: what, how many of how many, ms median and worst."""
 import collections, ctypes, json, os, pathlib, random, shutil, signal, statistics, subprocess, sys, time
@@ -203,6 +205,23 @@ def leave():
         if shown and not there: fault(f"{name}: {x} showed its save, was killed {at} ms after the press, and it is nowhere")
         kept[f"killed: {'shown' if shown else 'not shown yet'}, {'there' if there else 'not there'}"] += 1
     for k, v in kept.items(): print(f"{way} {logins} {k}\t{v} of {N}")
+def quits():
+    """One presses Save and leaves the app while the other's changes come in; it is started again. Is it there? OUT: quit, lock. SAME=1: both in one turn of the window."""
+    kept = collections.Counter(); waited = 0; took = []; out = os.environ.get("OUT", "quit"); same = os.environ.get("SAME") == "1"
+    for n in range(N):
+        name = f"quits{n}"; h = {w: new / name / w for w in "ab"}; [shutil.copytree(homes[w], h[w]) for w in "ab"]; shutil.rmtree(new / "x", ignore_errors=True)
+        T = Table({**OPEN, "a": OPEN["a"][:OPEN["a"].index("rest\t1") + 1]}); T.add("a", "addmany\t60\tw"); T.at("a", 3 * slow)
+        for i in range(int(os.environ.get("BUSY", "24"))): T.add("a", *edit(f"w{i}.example", f"type\t#2\tTest-w{i}!new"), "press\tSave\t9", *shut(f"w{i}.example", f"Test-w{i}!new"))
+        T.add("a", "nav\tback", "shown\tShow code\t30", "press\tShow code", *code("o3"), "seen\tw23.example\tTest-w23!new\t9", "rest\t10", f"dump\t{new}/{name}-a.tsv")
+        T.at("b", 3 * slow); T.add("b", *new_login("q.example", f"Test-q{n}!b")); T.at("b", 3 * slow + .4 + rnd.random()); T.add("b", *([f"leave\t{out}\tSave"] if same else ["press\tSave\t9", f"leave\t{out}"]))
+        ps = {w: walk(w, h[w], f"{name}-{w}", T.l[w]) for w in "ab"}; ps["b"].wait(300); left = rows(f"{name}-b")[-1 if out == "quit" else -2]
+        x = left[2].split(); waited += int(x[2]) > 0; took.append(left[1] - int(left[2].split("from=")[1].split()[0]))
+        q = walk("b", h["b"], f"{name}-b2", ["wait\tlocked\t8", *scan("o3"), "seen\tw23.example\tTest-w23!new\t30", "rest\t8", f"dump\t{new}/{name}-b.tsv"]); q.wait(300); ps["a"].wait(300)
+        for w in ("a", "b", "b2"):
+            if bad(f"{name}-{w}"): fault(f"{name}: {w}: {bad(f'{name}-{w}')[:3]}")
+        E, P = judge(name, "ab"); there = [e["word"] for e in live(E, "q.example")] == [f"Test-q{n}!b"]; kept["there" if there else "LOST"] += 1
+        if not there: fault(f"{name}: a Save was pressed, the app ended, and it is nowhere")
+    print(f"{way} {logins} Save, then {out}{' in the same turn' if same else ''}: {dict(kept)} of {N}; a change waited its turn in {waited}"); say("from there to the vault being closed", took)
 try:
     ns, env = net(); homes = vaults(); globals()[part]()
 finally: stop()
