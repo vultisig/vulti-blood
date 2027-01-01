@@ -67,6 +67,9 @@ try:
     once("app.reset([]);\n      await b.site.goto", "app.reset([]);\n      await app.sync();\n      await b.site.goto")
     # With two seconds left or less the extension fills the next code, which the real app sends with the one before it and fakeapp.mjs does not: right too.
     once("totp(TOTP_SECRET, { digits, at: Date.now() - 30000 })];", "totp(TOTP_SECRET, { digits, at: Date.now() - 30000 }), totp(TOTP_SECRET, { digits, at: Date.now() + 30000 })];")
+    # A period can end between the fill and this look, half a second later: then the code of the moment before was the right one (s148).
+    once('"Get fills the 2FA code the reset asks for", true, (await t.seen("code")).includes(code6()), said);', '"Get fills the 2FA code the reset asks for", true, [-30000, 0, 30000].some((d) => filledCodes.includes(totp(TOTP_SECRET, { at: Date.now() + d }))), { ...said, filledCodes });')
+    once('const said = await vultiGet(b, { code: true });\n        await sleep(500);', 'if (process.env.VB_TURN) await sleep((30000 - Date.now() % 30000 - Number(process.env.VB_TURN) + 30000) % 30000);\n        const said = await vultiGet(b, { code: true });\n        await sleep(500);\n        const filledCodes = await t.seen("code");')
     # The page can be gone before the test has looked at the box. Nobody types on this walk, and the site signs in only with a right code: then it was filled.
     once("v.expect.code, w.filledCode, detail);", 'v.expect.code, w.filledCode || (v.expect.code && ["totp-ac", "totp-name", "totp-verify", "totp8", "split6", "remember"].includes(v.twofa) && w.events.includes("signed-in")), detail);')
     # An agent has its answer from the person before it opens a page.
