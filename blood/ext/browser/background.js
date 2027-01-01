@@ -122,10 +122,21 @@ function native(message) {
       if (chrome.runtime.lastError || !reply) {
         resolve({ ok: false, error: chrome.runtime.lastError?.message || shown("Vulti app did not answer") });
       } else {
-        resolve(reply);
+        resolve(sound(reply));
       }
     });
   });
+}
+
+// What the app answered, in the shape that the rest here goes by: words are words, a list is a list of objects.
+function sound(reply) {
+  if (typeof reply !== "object" || Array.isArray(reply)) return { ok: false, error: shown("Vulti app did not answer") };
+  if ("error" in reply && typeof reply.error !== "string") reply.error = "";
+  for (const k of ["credentials", "logins", "cards", "homes"]) if (k in reply) reply[k] = Array.isArray(reply[k]) ? reply[k].filter((x) => x && typeof x === "object" && !Array.isArray(x)) : [];
+  for (const x of reply.cards || []) for (const k of Object.keys(x)) if (typeof x[k] !== "string") delete x[k];
+  for (const x of [reply, ...(reply.credentials || []), ...(reply.logins || [])]) if ("totp" in x && typeof x.totp?.code !== "string") delete x.totp;
+  if (reply.state === "given" && typeof reply.code !== "string") reply.state = "ended";
+  return reply;
 }
 
 // An answer that may be a while: the app holds it back until there is something new, HOLD seconds at most, so nobody

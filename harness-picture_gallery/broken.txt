@@ -42,3 +42,18 @@ quantized-to-254
 attack.blood
 (v.clamp(0.0, 1.0) * 255.0).round() / 255.0
 (v.clamp(0.0, 1.0) * 254.0).round() / 254.0
+
+noise-row-from-another-place
+attack.blood
+picture.Rng.after(seed, 2 * y * w)
+picture.Rng.after(seed, y * w)
+
+table-row-from-another-place
+attack.blood
+picture.Rng.after(seed ^ 0xabc, y * fw)
+picture.Rng.after(seed ^ 0xabc, y * fw + 1)
+
+jpeg-band-of-another-row
+attack.blood
+block(g, bx, 8 * i, c, qt, mut band)
+block(g, bx, 8 * (i / 2), c, qt, mut band)
