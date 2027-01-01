@@ -565,6 +565,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 75. **A save that is left** (4459 or later). A vault of 10,000 test logins. (a) Add a login, press Save and swipe home at once, twenty times; then end the app from the switcher after five seconds, start it, and count that each login is there. (b) Once more, but lock the phone by its side button right after Save; then see that the vault is locked. Report the count, and how long a save takes on this phone.
 
+76. **The processor report of 31 December** (4422: 90 s of processor time in 92 s on one background thread). (a) From the report, with the symbols of that build if they are still there: the function at the top and its callers, in our names; no other content. (b) On 4462, a test vault, the phone off the cable if you can measure so, else on it: the app's processor share over two minutes each, at the locked home page, at the open list at rest, with the Scan page up, with the other device off (the app goes on looking for it), and for two minutes after a sync. Say which are above 10 % and on which thread. (c) The three crashes of 29 and 30 December: the function each ended in, and whether 4462 still has it. Put (a) and (b) before the rest of the queue but after 65 and 74.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
