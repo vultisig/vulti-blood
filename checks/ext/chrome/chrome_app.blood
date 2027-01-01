@@ -222,6 +222,14 @@ fn two(m: key_shares.sjson.Val, d: std.sync.Shared<std.sync.Mutex<app.doors.Tabl
                 say(if t.b.w.s.open.there() { "done" } else { "still locked" })
                 continue
             }
+            if what == "lock" {
+                // Both, and they find each other again, as after the arranging.
+                if t.a.w.s.open.there() { app.adding_tests.lock(mut t.a, t.wire) }
+                if t.b.w.s.open.there() { app.adding_tests.lock(mut t.b, t.wire) }
+                t.meet("Mac A", "Phone B")
+                say(if t.b.w.s.open.there() { "still open" } else { "done" })
+                continue
+            }
             // The owner's device comes in reach, as the network has it when somebody opens it.
             if member { t.meet("Mac A", "Phone C") }
             answer = text(doc.root(), "what")

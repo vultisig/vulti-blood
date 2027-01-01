@@ -57,7 +57,7 @@ async function away(b, server, app) {
   await p.close();
 
   // The answer is told, not asked for: from the other device's press to the page's box. No popup is open; the worker alone waits.
-  const boxes = `(() => { document.body.innerHTML = '<form><input name=user autocomplete=username><input type=password name=pass><input name=otp autocomplete=one-time-code maxlength=6></form>'; window.__in = 0; addEventListener("input", (e) => { if (e.target.name === "otp" && e.target.value) window.__in = Date.now(); }, true) })()`;
+  const boxes = `(() => { document.body.innerHTML = '<form onsubmit="return false"><input name=user autocomplete=username><input type=password name=pass><input name=otp autocomplete=one-time-code maxlength=6></form>'; window.__in = 0; addEventListener("input", (e) => { if (e.target.name === "otp" && e.target.value) window.__in = Date.now(); }, true) })()`;
   const filled = async (ms = 5000) => { const end = Date.now() + ms; let t; while (!(t = await b.site.eval("window.__in")) && Date.now() < end) await sleep(20); return t; };
   const polls = () => app.log.filter((m) => m.type === "code-ask-status").length;
   const wait = async () => { await b.newTab(); await b.site.goto(at); await b.site.eval(boxes); await sleep(300); const q = await get(); await q.close(); };
@@ -99,6 +99,18 @@ async function away(b, server, app) {
   await page(); p = await list(); n = app.queries; await pick(p, "away-user"); await given(p, "two logins, one picked at once: its code is asked for, and comes"); check(app.queries === n, "with no second Get", app.queries - n);
   await page(); p = await list(); const got = Date.now(); await sleep(45000); await pick(p, "away-user"); await person("Decline"); await p.waitFor("/Declined/.test(txt('account-status'))"); await p.click("account-back"); await sleep(got + 63000 - Date.now());
   await b.site.eval("document.querySelectorAll('input').forEach((e) => (e.value = ''))"); await pick(p, "away-two"); await given(p, "the other one picked 63 s after the Get: its code is asked for, and comes"); await p.close();
+  // The vault is locked, or unlocked, between the Get and the pick: the code is there, by this device or by the other one.
+  const fresh = async () => { app.reset([{ host, username: "away-user", password: "Away-pass-1", secret: TOTP_SECRET, code: "elsewhere" }, more]); app.device.answer = "silent"; app.locked = true; await app.sync(); };
+  const comes = async (q, what) => { let s = await says(q); for (let i = 0; i < 300 && !s.startsWith("Asked.") && !(await filled(50)); i++) { await sleep(50); s = await says(q); } if (s.startsWith("Asked.")) return given(q, `${what} (asked of the other device)`); check(/^\| \d{3} \d{3}$|\| \d{3} \d{3}$/.test(s) && await filled(1500), `${what} (given by this one)`, s); };
+  for (const wait of [300, 4000, 58000]) {
+    await fresh(); app.locked = false; await app.turn; await page(); p = await list(); await sleep(1000); if (await app.app.ask({ do: "lock" }) !== "done") throw new Error("lock"); await sleep(wait);
+    await pick(p, "away-two"); await comes(p, `Get with the vault open, locked, picked ${wait / 1000} s later: the code is there`); await p.close();
+  }
+  for (const wait of [300, 4000]) {
+    await fresh(); await page(); p = await list(); await sleep(700); app.locked = false; await app.turn; await sleep(wait);
+    await pick(p, "away-two"); await comes(p, `Get with the vault locked, unlocked, picked ${wait / 1000} s later: the code is there`); await p.close();
+  }
+  await fresh();
   // The app is out of reach at the pick: nothing was asked, and the popup does not speak of the other device.
   await page(); p = await list(); await sleep(3500); reach(false); const no = await pick(p, "away-two"); reach(true); check(no && !/other device/.test(no), "the app is not there at the pick: the popup does not say that the other device was asked", no); await p.close();
   app.reset([{ host, username: "away-user", password: "Away-pass-1", secret: TOTP_SECRET, code: "elsewhere" }]); app.device.answer = "silent"; app.locked = true; await app.sync();
