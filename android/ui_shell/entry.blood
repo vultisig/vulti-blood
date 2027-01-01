@@ -418,7 +418,8 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             // Out of sight no frame comes, and a pair, a share or a sync goes on: its work is done here.
             if d.front.presence != .Visible { d.front.s.rang = false; d.front.idles(app.phone.since_start_ms()); d.front.advance() }
             // Nor does a frame come to let go of a closed vault's pictures.
-            if d.front.presence != .Visible && d.front.s.forget_drawn { let at = d.front.s.now; say_to(mut d, .Now { at }) }
+            // The words of earlier frames go as a frame is drawn, and no glass is there for one: it is drawn for that alone.
+            if d.front.presence != .Visible && d.front.s.forget_drawn { let at = d.front.s.now; say_to(mut d, .Now { at }); d.view.frame_with(d.front, h, picture_of) }
             app.phone.guard(mut d.front.guard, d.front.looks_next(app.phone.since_start_ms()))
             if d.front.presence != .Visible { for id in app.pictures_gone(mut d.front.s) { let _ = ui.WindowHost.release_image(h, id.raw.to_u64()) } }
         }
