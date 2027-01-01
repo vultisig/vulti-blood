@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """far.py PLACE UI TOOLS NEW_FOLDER PART WAY [N]: two whole apps, a test build with test vaults, each behind a home router of its own, over relays of our own (decisions 97 and 98).
 PLACE   here   three network namespaces on this machine with ../two/wire.c between them (TOOLS/wire; CROSSING=ms there and back, 100): the driver's rehearsal
-        rig1   the rented machines a and b, relays on c; run ON c, as root, holding /srv/rig.lock          rig2   d and e, relays on f; run on c, holding /srv/rig2.lock
+        rig1   the rented machines a and b, relays on c, and d as the far third place; run ON c, as root, holding /srv/rig.lock, and /srv/rig2.lock where d is used
 TOOLS   a folder with iroh-relay and tailcat-peer (and wire)        UI   the app with the waiting walk (build.sh)
 WAY     t tailcat (direct where it can), tr tailcat by its relay alone, i iroh, ti both          PUBLIC=1: the relays that people get, for a few saves and codes and nothing else
 PART    vault    two devices of one vault with LOGINS (1000) logins, made over this very network by both libraries; kept in NEW_FOLDER/vault for the others
@@ -44,7 +44,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "relays":   # relays FOLDER IP TOOLS: ir
 
 place, ui, tools, new, part, way = sys.argv[1], *(pathlib.Path(x).absolute() for x in sys.argv[2:5]), *sys.argv[5:7]
 N = int(sys.argv[7]) if len(sys.argv) > 7 else 10; LOGINS = int(os.environ.get("LOGINS", 1000)); FIRST = int(os.environ.get("FIRST", 0)); PUBLIC = os.environ.get("PUBLIC") == "1"; kids = []
-assert place in ("here", "rig1", "rig2") and os.geteuid() == 0
+assert place in ("here", "rig1") and os.geteuid() == 0
 assert not PUBLIC or (part in ("vault", "save", "code") and N <= 10 and LOGINS <= 10), "over the public relays: a few saves and codes, and no more"
 held = []
 if place != "here":
@@ -54,7 +54,7 @@ if place != "here":
     wait = lambda: not os.environ.get("AHEAD") and (new.parent / "ahead").exists()
     while True:
         while wait(): time.sleep(2)
-        probe = open("/srv/rig.lock" if part in ("travel", "away") or place == "rig1" else "/srv/rig2.lock", "a"); fcntl.flock(probe, fcntl.LOCK_EX)
+        probe = open("/srv/rig.lock", "a"); fcntl.flock(probe, fcntl.LOCK_EX)
         if not wait(): held.append(probe); break
         probe.close()
     for l in ["/srv/rig2.lock"] if part in ("travel", "away") else []: held.append(open(l, "a")); fcntl.flock(held[-1], fcntl.LOCK_EX)
@@ -94,14 +94,14 @@ def world():
         a, b, r = (Machine(n, pid=p.pid) for n, p in zip("abr", ns)); a.pub, b.pub, r.pub = "198.51.100.2", "198.51.100.66", "198.51.100.130"; a.eth = b.eth = r.eth = "wire0"
         for m in (a, b, r): m.sh("ip link set lo up")
     else:
-        x, y, z = ("a", "b", "c") if place == "rig1" else ("d", "e", "f"); a, b, r = Machine("a", ssh=x), Machine("b", ssh=y), Machine("r", ssh=z)
-        if z == "c": r.ssh = None; r.pid = os.getpid(); r.dir = f"/srv/trav/{new.name}"
+        a, b, r = Machine("a", ssh="a"), Machine("b", ssh="b"), Machine("r", ssh="c")
+        r.ssh = None; r.pid = os.getpid(); r.dir = f"/srv/trav/{new.name}"
         for m in (a, b, r): m.pub = m.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip(); m.eth = "eth0"
     M = {"a": a, "b": b}; c = None
     if part in ("travel", "away"):
         # A third machine, far from both: the first of the other set. Here it is a home of its own beside b's.
         if place == "here": c = Machine("c", pid=b.pid); c.pub = b.pub
-        else: c = Machine("c", ssh="d" if place == "rig1" else "a"); c.pub = c.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip()
+        else: c = Machine("c", ssh="d"); c.pub = c.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip()
         c.eth = b.eth
     third = [c] if c else []
     for m in (a, b, r, *third): m.sh(f"rm -rf {m.dir}.old; mkdir -p {m.dir}"); m.clock()
@@ -110,9 +110,8 @@ def world():
             if m.sh(f"sha256sum {m.dir}/ui 2>/dev/null | cut -c1-64").strip() != subprocess.run(["sha256sum", str(ui)], capture_output=True, text=True).stdout[:64]: m.write(f"{m.dir}/ui", ui.read_bytes()); m.sh(f"chmod 755 {m.dir}/ui")
     else:
         for m in (a, b, *third): shutil.copy(ui, f"{m.dir}/ui")
-    if place == "rig2": r.sh(f"mkdir -p {r.dir}/tools"); [r.write(f"{r.dir}/tools/{t}", (tools / t).read_bytes()) for t in ("iroh-relay", "tailcat-peer") if not r.sh(f"test -s {r.dir}/tools/{t} && echo y", must=False)]; r.sh(f"chmod 755 {r.dir}/tools/*")
     if not PUBLIC:
-        t = f"{r.dir}/tools" if place == "rig2" else str(tools); r.sh(f"rm -rf {r.dir}/net; mkdir {r.dir}/net")
+        t = str(tools); r.sh(f"rm -rf {r.dir}/net; mkdir {r.dir}/net")
         r.run = start(r.argv(f"echo $$ > {r.dir}/relays.pid; exec python3 -I {r.dir}/far.py relays {r.dir}/net {r.pub} {t}"), new / "relays.log")
         for _ in range(200):
             if r.sh(f"cat {r.dir}/net/up 2>/dev/null", must=False): break
