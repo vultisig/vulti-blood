@@ -42,6 +42,20 @@ The last line has to say nothing but sockets. The copy is as private as the vaul
 3. Unlock with the other device beside it. The number of entries as written down; five logins, a card, a file, a 2FA code by eye.
 4. Save one made-up login; see it come to the other device; delete it there; see it go here.
 
+## Before and after, without an export in the clear
+
+No CSV of a vault in use: it would lie on the disk with every password in it. Instead, the same list twice, once in 26.9 just before and once in Blood just after, and a phone on 26.9 beside both as the witness:
+
+1. The number of entries: of all, and of each kind (logins, cards, notes, files, passkeys). The same number on the phone.
+2. The health page's figures: how many weak, reused, old. They are made from every password, so one that is damaged or missing moves them. Both apps count by the same rules.
+3. The devices and the vaults by name, and who shares.
+4. Ten entries by eye, chosen before and the same after: the oldest, the newest, the longest note, one with letters beyond English, a card, one with a 2FA code (the code equal to the phone's at the same moment), one with password history, a file opened, a passkey used.
+5. An encrypted backup made in 26.9 before, and one in Blood after, each opened once elsewhere with the key: the same numbers in both. They are also the way back of last resort.
+6. The folders: names and sizes of both, `find . -type f -exec shasum -a 256 {} +`, before and after. Nothing that was there may be gone. Hashes of sealed files change at a save; that they changed says nothing.
+7. One made-up login saved on each side comes to the other, and its deletion too. Then 1 again.
+
+Any difference in 1 to 5: save nothing more, take no second try, go to "Back".
+
 ## Back
 
 **First way, for anything that is wrong but where the vault still opens: the app alone.** Quit Blood, its login item too; put 26.9 from the copy back under its name; start it; unlock. It reads what Blood wrote, and has what was saved meanwhile. Seen on a Mac under scratch names with one team and one certificate, and on Linux with 26.7 and 26.9. The files that Blood added (`had-vault` and locks) lie there unused.
