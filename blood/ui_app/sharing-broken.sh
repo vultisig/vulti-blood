@@ -353,6 +353,7 @@ aside: one session reads it and the other does not~app/core/beside.blood~/^pub f
 aside: the time of its own reading stays~app/core/aside.blood~/^fn lay/,/^}/s/^    app.places.even()$//~what waits beside the vault for its login is read
 aside: the file goes with more in it than were looked at~app/core/aside.blood~s/{ s.sharing.aside.more = true; break }/{ break }/~more changes than are looked at at once
 aside: the file stays for good~app/core/aside.blood~s/ { app.beside.drop_inbox_log(b); app.places.even() }/ { let _ = b }/~a change that comes from another device before its login
+aside: the file goes though the disk refused~app/core/aside.blood~s/if !s.refused \&\& !s.open.behind {/if true {/~what waits beside the vault for its login stays
 aside: they join at once~app/core/aside.blood~s/if waits.contains(id) { go.push/if true { go.push/~a change that comes from another device before its login
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
