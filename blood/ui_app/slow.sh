@@ -12,8 +12,9 @@
 #             fetches the relay once by its SHA-256). Where it cannot run it is NOT RUN, never green; named, that is an error
 #   iphone    the iPhone's own entry
 #   notices   each app's program, compiled for its system, held to the licence notices, both ways (checks/notices/linked.sh; clang-18; 7 minutes)
-#   core      the root workspace's tests (scripts/check.sh)
-#   vectors   the tests those leave out for their minutes (scripts/check.sh --slow-only: the hide vectors, 23 minutes)
+#   core      the root workspace's tests but vb-picture_key's (scripts/check.sh --but-picture-key)
+#   vectors   vb-picture_key's, with those a plain `cargo test` leaves out for their minutes (scripts/check.sh --picture-key). core and vectors together are
+#             scripts/check.sh --slow: neither is the core's tests alone
 #   others    the 24 harnesses outside the root workspace (scripts/check-others.sh): only where named, or with VB_SLOW_BASE
 # Each part ends in a line "slow: part <name>: green|FAILED at <the commit>", and the run in one line that names them all: a part that is not
 # in that line as green is not green, whatever else is.
@@ -141,12 +142,12 @@ if want notices; then begin; rm -rf "$ws.notices"; look "the licence notices" "$
 # files changed since can reach (scripts/changed.py; what it cannot place runs everything); without it, everything: 32 + 23 minutes on 4 cores.
 # From an empty target folder, which goes afterwards (5 GB at its largest).
 if want core; then begin
-look "the core (scripts/check.sh)" env -u BLOOD_JOBS CARGO_TARGET_DIR="$ws.eye.rust" \
-    "$here/../../scripts/check.sh" ${VB_SLOW_BASE:+--changed "$VB_SLOW_BASE"} || :
+look "the core (scripts/check.sh --but-picture-key)" env -u BLOOD_JOBS CARGO_TARGET_DIR="$ws.eye.rust" \
+    "$here/../../scripts/check.sh" --but-picture-key ${VB_SLOW_BASE:+--changed "$VB_SLOW_BASE"} || :
 ended core; fi
 if want vectors; then begin
-look "the core's slow tests (scripts/check.sh --slow-only)" env -u BLOOD_JOBS CARGO_TARGET_DIR="$ws.eye.rust" \
-    "$here/../../scripts/check.sh" --slow-only ${VB_SLOW_BASE:+--changed "$VB_SLOW_BASE"} || :
+look "the core's picture key (scripts/check.sh --picture-key)" env -u BLOOD_JOBS CARGO_TARGET_DIR="$ws.eye.rust" \
+    "$here/../../scripts/check.sh" --picture-key ${VB_SLOW_BASE:+--changed "$VB_SLOW_BASE"} || :
 ended vectors; fi
 rm -rf "$ws.eye.rust"
 # The 24 harnesses outside the root workspace (scripts/check-others.sh): those the files changed since VB_SLOW_BASE can reach. All of them

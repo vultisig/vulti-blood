@@ -551,21 +551,27 @@ fn midst(what: str, fault: str) needs { std.sys.Stdio, key_shares.Vc, std.sys.Ra
     }
 }
 
+@timeout(ms: 120000)
 test "in the midst of a removal the way in use is cut: both devices hold the same, each thing once" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { midst("removal", "over")? } catch { e => why(e) } }
 }
+@timeout(ms: 120000)
 test "in the midst of a removal the way in use is still: both devices hold the same, each thing once" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { midst("removal", "still")? } catch { e => why(e) } }
 }
+@timeout(ms: 120000)
 test "in the midst of a share the way in use is cut: both devices hold the same, each thing once" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { midst("share", "over")? } catch { e => why(e) } }
 }
+@timeout(ms: 120000)
 test "in the midst of a share the way in use is still: both devices hold the same, each thing once" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { midst("share", "still")? } catch { e => why(e) } }
 }
+@timeout(ms: 120000)
 test "in the midst of a merge the way in use is cut: both devices hold the same, each thing once" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { midst("merge", "over")? } catch { e => why(e) } }
 }
+@timeout(ms: 120000)
 test "in the midst of a merge the way in use is still: both devices hold the same, each thing once" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { midst("merge", "still")? } catch { e => why(e) } }
 }

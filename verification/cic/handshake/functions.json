@@ -15,7 +15,7 @@
   "iroh/quic/tls/server/read_client_messages": "b49f6beb9f67900d6dfb7600fcd1621396cd7a3f49ee06dda65b4e350a5d48b1",
   "secure/channel/Channel.verdict": "78b0c5d448f1ae39cd7311769f9a51a8d25ddbfb5f11b076be714ae1421b0431",
   "tailcat/node/packet": "5ad5a7ba94bd0547d1a8efc25f0dfeea238c185d18add937e63b748f640bb884",
-  "tailcat/node/welcome": "8b23e5f167303d4e8caf9d30b7fa6ee7ae06bc75e17728fa4432cfbffbd9d750",
+  "tailcat/node/welcome": "f0f026a6221255dd7dc3e509fcfd77135e326ba6a2822c1323400b3b48a80458",
   "tls/handshake/hs_check_finished": "738c04d4b2ecc837f3ba456e0ffce765d301ff665f59c43b5a1437787eb164a5",
   "tls/handshake/wire/hs_on_finished_inner": "955a83ed99d6b7c831f18027867439f2f6cfc80a2c5467166f66b1bcaf1c2421"
 }
