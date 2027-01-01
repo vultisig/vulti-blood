@@ -96,3 +96,20 @@ test "empty datagrams from port 0 of a real address, which anybody can send, end
         std.sys.Net.close_quiet(move one)
     }
 }
+
+test "a server that is at its relay again is counted, and whoever watches is woken" {
+    provide { std.sys.Host, std.sys.Threads.Live, Trust.System } {
+        let n = Net.new(Options {}) catch { _ => { assert false; return } }
+        let poller = std.sys.Poll.open() catch { _ => { n.close(); assert false; return } }
+        if move (try poller.waker(std.sys.WAKE_TOKEN)) is .Ok(w) { n.watch(move w) }
+        let events: Vec<std.sys.PollEvent> = []
+        let quiet = (try std.sys.Poll.wait(mut poller, mut events, .Some(20_000_000))) is .Ok(0)
+        let before = n.back()
+        provide { Held(n.n) } { Kept.returned() }
+        let woken = (try std.sys.Poll.wait(mut poller, mut events, .Some(1_000_000_000))) is .Ok(1)
+        let after_ = n.back()
+        n.close()
+        let _ = try std.sys.Poll.close(mut poller)
+        assert quiet && woken && before == 0 && after_ == 1
+    }
+}
