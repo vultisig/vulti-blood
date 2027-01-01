@@ -12,10 +12,6 @@ void vb_drive(BloodView *view);     // drive.m: works the app by a script, in th
 // entry.blood's numbers for BloodView.post; the watch's, from 20, are WatchSeam.m's.
 enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12, FindList = 13, PhotoLeft = 14, PhotoRight = 15, Look = 25 };
 
-#if !TARGET_OS_SIMULATOR
-static NSString *const Name = @"Vulti Blood";
-#endif
-
 // The preview is above Metal. Place the two scanner controls above it too,
 // and keep their actions in Blood so every scan flow uses the same cleanup.
 #import <objc/runtime.h>
@@ -69,6 +65,61 @@ static NSString *const Name = @"Vulti Blood";
 }
 @end
 
+// Every sheet of the system's that the app puts up goes through here (photos_ios.blood). UIKit says that one is there in the completion, and nothing before: on iOS 27 a first
+// sheet took two seconds and more, without a parent and with nothing presented. One that UIKit refuses is never heard of again: it counts as on its way for a minute.
+static NSMutableArray<UIViewController *> *coming;
+static const char Asked, Came, Back, Ended;
+// Quick Look was closed: nothing else would wake the app, and the decrypted copy would lie there until somebody touches the screen.
+@interface LookEnded : NSObject
+@property(nonatomic, weak) BloodView *view;
+@end
+@implementation LookEnded
+- (void)previewControllerDidDismiss:(id)sheet { (void)sheet; [self.view wake]; }
+@end
+@interface UIViewController (LookEnded)
+- (void)setDelegate:(id)to;
+@end
+static uint64_t upMs(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / NSEC_PER_MSEC; }
+void vulti_ios_show(void *on, void *what) {
+    UIViewController *page = (__bridge UIViewController *)on, *sheet = (__bridge UIViewController *)what;
+    if (!coming) coming = [NSMutableArray new];
+    [coming addObject:sheet];
+    objc_setAssociatedObject(sheet, &Asked, @(upMs()), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    Class look = NSClassFromString(@"QLPreviewController");
+    if (look && [sheet isKindOfClass:look] && [page.view isKindOfClass:BloodView.class]) {
+        LookEnded *ended = [LookEnded new];
+        ended.view = (BloodView *)page.view;
+        objc_setAssociatedObject(sheet, &Ended, ended, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [sheet setDelegate:ended];
+    }
+    [page presentViewController:sheet animated:YES completion:^{
+        [coming removeObjectIdenticalTo:sheet];
+        objc_setAssociatedObject(sheet, &Came, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        // Taken back while it was on its way: a lock, or the app's end of it.
+        if (objc_getAssociatedObject(sheet, &Back)) [sheet.presentingViewController dismissViewControllerAnimated:NO completion:nil];
+    }];
+}
+bool vulti_ios_came(void *what) { return objc_getAssociatedObject((__bridge UIViewController *)what, &Came) != nil; }
+// Whether a sheet can come up over the page now: it is in a window, nothing of ours is on its way (`presentedViewController` does not know that yet), and what is over it, an
+// alert too, is going. Nothing else was ever refused (simulator, iOS 27.2).
+bool vulti_ios_free(void *on) {
+    UIViewController *page = (__bridge UIViewController *)on;
+    for (UIViewController *sheet in [coming copy]) {
+        NSNumber *asked = objc_getAssociatedObject(sheet, &Asked);
+        if (upMs() - asked.unsignedLongLongValue > 60000) [coming removeObjectIdenticalTo:sheet];
+    }
+    return !coming.count && page.view.window && (!page.presentedViewController || page.presentedViewController.isBeingDismissed);
+}
+// Nothing of it is to be seen from now on. One that is still coming up has no parent, and is taken away all the same; should UIKit bring it up after that, it goes in
+// the completion, and it is hidden.
+void vulti_ios_put_away(void *what) {
+    UIViewController *sheet = (__bridge UIViewController *)what, *under = sheet.presentingViewController;
+    if (vulti_ios_came(what) && !under) return;
+    objc_setAssociatedObject(sheet, &Back, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    sheet.view.hidden = YES;
+    [(under ?: sheet) dismissViewControllerAnimated:NO completion:^{ [coming removeObjectIdenticalTo:sheet]; }];
+}
+
 #if !TARGET_OS_SIMULATOR
 #import "../../mac/ui-shell/keys/TestGroup.h"
 static NSString *VBReadyFolder(NSString *home) {
@@ -116,12 +167,13 @@ static NSString *VBReadyFolder(NSString *home) {
 #if TARGET_OS_SIMULATOR
     NSString *home = [NSHomeDirectory() stringByAppendingString:@"/Library/Application Support/Vulti Blood Screens/test"];
 #else
-    // This folder predates the multi-vault layout. Changing it hides existing device slots.
-    NSString *home = [NSString stringWithFormat:@"%@/Library/Application Support/%@", NSHomeDirectory(), Name];
+    // The folder's name is release/names.py's, by way of Info.plist. Under another the device's slots would not be found; without one nothing is opened.
+    NSString *name = NSBundle.mainBundle.infoDictionary[@"VultiFolder"];
+    NSString *home = [NSString stringWithFormat:@"%@/Library/Application Support/%@", NSHomeDirectory(), name];
 #endif
     NSString *mode = @"";
 #if !TARGET_OS_SIMULATOR
-    NSString *dest = VBReadyFolder(home);
+    NSString *dest = name.length ? VBReadyFolder(home) : nil;
     if (!dest) {
         self.view = [UIView new];
         UIContentUnavailableConfiguration *no = UIContentUnavailableConfiguration.emptyConfiguration;
@@ -137,9 +189,9 @@ static NSString *VBReadyFolder(NSString *home) {
 #endif
     BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
     NSDictionary *info = NSBundle.mainBundle.infoDictionary;
-    NSString *begun = [NSString stringWithFormat:@"%@\n%@\n%@\n%@\n%@ (%@)%@", home, NSBundle.mainBundle.resourcePath,
+    NSString *begun = [NSString stringWithFormat:@"%@\n%@\n%@\n%@\n%@%@", home, NSBundle.mainBundle.resourcePath,
                        NSLocale.preferredLanguages.firstObject ?: @"en", dark ? @"dark" : @"light",
-                       info[@"CFBundleShortVersionString"] ?: @"?", info[@"CFBundleVersion"] ?: @"?", mode];
+                       info[@"CFBundleShortVersionString"] ?: @"?", mode];
     BloodView *view = [[BloodView alloc] initWithState:[begun dataUsingEncoding:NSUTF8StringEncoding]];
     _blood = view;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(transparencyChanged:)

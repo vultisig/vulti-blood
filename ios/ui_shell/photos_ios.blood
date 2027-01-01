@@ -16,9 +16,13 @@ extern service PhotoKit {
     @objc("viewIfLoaded") fn loaded(c: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
     @objc("isKindOfClass:") fn kind(v: ui_shell.cf.Ref, cls: objc.ObjcClass) -> bool
     @objc("away") fn away(v: ui_shell.cf.Ref) -> bool
-    @objc("presentedViewController") fn child(c: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
     @objc("presentingViewController") fn parent(c: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
-    @objc("presentViewController:animated:completion:") fn present(c: ui_shell.cf.Ref, p: ui_shell.cf.Ref, animated: bool, done: Option<ui_shell.cf.Ref>)
+    /// main.m's: puts a sheet up and remembers that it is on its way; whether UIKit said that it is there; whether one can come up over the page now; and away with it, also if it only
+    /// comes up later.
+    fn show(page: ui_shell.cf.Ref, sheet: ui_shell.cf.Ref) = "vulti_ios_show"
+    fn came(sheet: ui_shell.cf.Ref) -> bool = "vulti_ios_came"
+    fn free(page: ui_shell.cf.Ref) -> bool = "vulti_ios_free"
+    fn put_away(sheet: ui_shell.cf.Ref) = "vulti_ios_put_away"
     @objc("dismissViewControllerAnimated:completion:") fn dismiss(c: ui_shell.cf.Ref, animated: bool, done: Option<ui_shell.cf.Ref>)
     @objc("setModalInPresentation:") fn modal(p: ui_shell.cf.Ref, yes: bool)
     @objc("cancel") fn cancel(task: ui_shell.cf.Ref)
@@ -29,6 +33,7 @@ shareable extern service PhotoSize {
     @objc("length") fn length(data: ui_shell.cf.Ref) -> u64
 }
 
+/// The page that a sheet can come up over now. None: there is one over it, or one on its way or going.
 fn presenter() -> Option<ui_shell.cf.Ref> needs { PhotoKit, Kit, objc.Runtime } {
     let .Some(app) = objc.Runtime.get_class(c"UIApplication") else { return .None }
     let .Some(view) = objc.Runtime.get_class(c"BloodView") else { return .None }
@@ -36,7 +41,7 @@ fn presenter() -> Option<ui_shell.cf.Ref> needs { PhotoKit, Kit, objc.Runtime } 
     for i in 0..Kit.count(windows) {
         let .Some(c) = PhotoKit.controller(Kit.at(windows, i)) else { continue }
         let .Some(v) = PhotoKit.loaded(c) else { continue }
-        if PhotoKit.kind(v, view) && !PhotoKit.away(v) && PhotoKit.child(c).is_none() { return .Some(c) }
+        if PhotoKit.kind(v, view) && !PhotoKit.away(v) && PhotoKit.free(c) { return .Some(c) }
     }
     .None
 }
@@ -51,6 +56,7 @@ struct PhonePick {
     pending: u64 = 0
     task: Option<ui_shell.cf.Ref> = .None
     out: Photos = Photos { files: [], missed: 0 }
+    shown: Shown = Shown {}
 }
 struct PhotoData { ready: bool = false, bytes: Vec<u8> = [] }
 
@@ -77,8 +83,7 @@ fn still_begin() -> u64 needs { PhotoKit, ui_shell.camera.Av, DocumentKit, Kit, 
     PhotoKit.full(p, 0)
     PhotoKit.modal(p, true)
     PhotoKit.source(p, 1)
-    PhotoKit.present(parent, p, true, .None)
-    if PhotoKit.parent(p).is_none() { phone_drop_delegate(box); return 0 }
+    PhotoKit.show(parent, p)
     std.hot.box_new<PhonePick>(PhonePick { delegate_box: box, most: 1, camera: true })
 }
 
@@ -103,8 +108,7 @@ fn phone_begin(most: u64) -> u64 needs { PhotoKit, Kit, objc.Runtime, objc.Class
     std.hot.with_box_mut<Pick, ()>(box) { mut k => k.delegate = .Some(delegate) }
     Kit.hear(p, .Some(delegate))
     PhotoKit.modal(p, true)
-    PhotoKit.present(parent, p, true, .None)
-    if PhotoKit.parent(p).is_none() { phone_drop_delegate(box); return 0 }
+    PhotoKit.show(parent, p)
     std.hot.box_new<PhonePick>(PhonePick { delegate_box: box, most })
 }
 
@@ -112,7 +116,7 @@ fn phone_drop_delegate(box: u64) needs { PhotoKit, Kit, ui_shell.cf.Sys } {
     let .Some(k) = std.hot.try_box_into_inner<Pick>(box) else { return }
     if k.picker is .Some(p) {
         Kit.hear(p, .None)
-        if k.up && PhotoKit.parent(p).is_some() { PhotoKit.dismiss(p, false, .None) }
+        if k.up { PhotoKit.put_away(p) }
     }
     for held in [k.picker, k.chosen, k.delegate] { if held is .Some(r) { ui_shell.cf.claim(r).drop() } }
     PhotoKit.release(k.done)
@@ -194,11 +198,15 @@ fn load_still(mut state: PhonePick, info: ui_shell.cf.Ref) -> u64 needs { PhotoS
     load_one(mut state, writer.lend(), PHOTO_LIMIT)
 }
 
-fn poll_phone(mut state: PhonePick) -> Option<Photos> needs { PhotoSize, PhotoKit, Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } {
+fn poll_phone(mut state: PhonePick, now: u64) -> Option<Photos> needs { PhotoSize, PhotoKit, Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } {
     let box = state.delegate_box
     let (up, done, picker, chosen) = std.hot.with_box<Pick, (bool, ui_shell.wait.Semaphore, Option<ui_shell.cf.Ref>, Option<ui_shell.cf.Ref>)>(box) { p => (p.up, p.done, p.picker, p.chosen) }
     if up {
-        if !done.came() { return .None }
+        if !done.came() {
+            let .Some(p) = picker else { return .Some(Photos { files: [], missed: 1 }) }
+            // It never came: as a picture that could not be had. It went without a word: none was picked.
+            return match state.shown.look(PhotoKit.parent(p).is_some(), PhotoKit.came(p), now, PHOTOS_MS) { .Coming | .There => .None, .Never => .Some(Photos { files: [], missed: 1 }), .Gone => .Some(Photos { files: [], missed: 0 }) }
+        }
         std.hot.with_box_mut<Pick, ()>(box) { mut p => p.up = false }
         if picker is .Some(p) { Kit.hear(p, .None); PhotoKit.dismiss(p, true, .None) }
         if chosen is .Some(all) {
@@ -240,12 +248,12 @@ pub fn phone_open(most: u64, camera: bool) -> u64 needs { std.Unsafe, std.os.Lib
     provide { PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { phone_begin(most) }
 }
 /// Since 0.0.27 a function gives out a layer over the system's calls only if it was handed those.
-fn poll_with_block(mut state: PhonePick) -> Option<Photos> needs { PhotoSize, PhotoKit, Kit, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch } {
-    provide { objc.DarwinBlockRuntime } { poll_phone(mut state) }
+fn poll_with_block(mut state: PhonePick, now: u64) -> Option<Photos> needs { PhotoSize, PhotoKit, Kit, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch } {
+    provide { objc.DarwinBlockRuntime } { poll_phone(mut state, now) }
 }
-pub fn phone_next(handle: u64) -> Option<Photos> needs { std.Unsafe, std.os.Libc } {
+pub fn phone_next(handle: u64, now: u64) -> Option<Photos> needs { std.Unsafe, std.os.Libc } {
     std.hot.with_box_mut<PhonePick, Option<Photos>>(handle, |mut state: PhonePick| -> Option<Photos> {
-        provide { PhotoSize, PhotoKit, Kit, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { poll_with_block(mut state) }
+        provide { PhotoSize, PhotoKit, Kit, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { poll_with_block(mut state, now) }
     })
 }
 pub fn phone_end(handle: u64) needs { std.Unsafe, std.os.Libc } {

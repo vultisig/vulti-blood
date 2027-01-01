@@ -91,6 +91,49 @@ test "no camera is left running: by Cancel, Escape, Lock, a closed window, and o
     }
 }
 
+test "a phone that hides the app takes its camera, and the page has it again: the sheet stays, and nothing seen before does" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.send(.Add)
+        // Out of sight before the camera has come: the question for it may be what lies there. It is left alone.
+        w.send(.Items { msg: .Scan { what: .Setup } })
+        app.eye_rest(mut w.s)
+        app.eye_wake(mut w.s)
+        let turn = w.s.items.eye.turn
+        camera(table)
+        for _ in 0..3 { app.work(mut w.s) }
+        assert told(table) == "camera, camera view" && w.s.items.eye.turn == turn && w.s.items.eye.camera.is_some()
+        w.s.items.eye.last = "JBSWY3DPEHPK3PXP"
+        app.eye_rest(mut w.s)
+        app.eye_rest(mut w.s)
+        for _ in 0..3 { app.work(mut w.s) }
+        assert told(table) == "camera view out, camera stop" && w.s.items.eye.camera.is_none() && w.s.items.eye.last.is_empty() && w.s.items.eye.sheet() == .Some(.Setup)
+        camera(table)
+        app.eye_wake(mut w.s)
+        app.eye_wake(mut w.s)
+        for _ in 0..3 { app.work(mut w.s) }
+        assert told(table) == "camera, camera view" && w.s.items.eye.camera.is_some()
+        held(table, LINK)
+        for _ in 0..3 { app.work(mut w.s) }
+        assert w.s.totp.is_some()
+        // Closed while it was away: none comes.
+        w.send(.Items { msg: .Scan { what: .Setup } })
+        camera(table)
+        for _ in 0..3 { app.work(mut w.s) }
+        app.eye_rest(mut w.s)
+        w.send(.Cancel)
+        let _ = told(table)
+        app.eye_wake(mut w.s)
+        for _ in 0..3 { app.work(mut w.s) }
+        assert !told(table).contains("camera,") && w.s.items.eye.camera.is_none()
+        w.s.close()
+    }
+}
+
 /// The answer of the question that was asked first.
 fn camera_late(mut w: app.walk.Walk) needs { app.host.Host } {
     app.camera_came(mut w.s, 0, .Camera { camera: ui_shell.camera.no_camera() })

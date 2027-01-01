@@ -401,17 +401,20 @@ pub fn finish(desk: std.sync.Shared<std.sync.Mutex<Desk>>) needs { Java } { let 
 // Cache a position only after its camera opens, and include the camera
 // ticket so a new preview at the same coordinates is positioned again.
 @derive(Copy, Eq)
-pub struct PreviewSlot { ticket: u64, rect: ui.Rect, radius: f32, clip: ui.Rect, alpha: f32 }
+pub struct PreviewSlot { ticket: u64, rect: ui.Rect, radius: f32, clip: ui.Rect, alpha: f32, free: Option<[Free; 6]> = .None }
+/// A control of Blood's that the picture over the whole screen leaves free (camera_full.blood).
+@derive(Copy, Eq)
+pub struct Free { rect: ui.Rect = ui.Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }, radius: f32 = 0.0 }
 
-fn preview_slot(camera: Option<ui_shell.camera.Running>, slot: Option<ui.engine.SurfacePlacement>) -> Option<PreviewSlot> {
+pub fn preview_slot(camera: Option<ui_shell.camera.Running>, slot: Option<ui.engine.SurfacePlacement>, free: Option<[Free; 6]> = .None) -> Option<PreviewSlot> {
     let .Some(c) = camera else { return .None }
     let .Some(p) = slot else { return .None }
     let ticket = c.number()
     if ticket == 0 || !p.visible || p.leaving { return .None }
-    .Some(PreviewSlot { ticket, rect: p.rect, radius: p.radii.tl, clip: p.clip, alpha: p.alpha })
+    .Some(PreviewSlot { ticket, rect: p.rect, radius: p.radii.tl, clip: p.clip, alpha: p.alpha, free })
 }
 
-fn placement(old: Option<PreviewSlot>, next: Option<PreviewSlot>) -> Vec<u8> {
+pub fn placement(old: Option<PreviewSlot>, next: Option<PreviewSlot>) -> Vec<u8> {
     if old == next { return [] }
     let owner = next ?? (old ?? { return [] })
     let a = big(owner.ticket)
@@ -427,11 +430,17 @@ fn placement(old: Option<PreviewSlot>, next: Option<PreviewSlot>) -> Vec<u8> {
     for x in [r.x, r.y, r.w, r.h, owner.radius, left, top, right, bottom, owner.alpha] {
         a.push_bytes(big4(x.to_bits().to_u64()))
     }
+    // Over the whole screen: then the controls follow.
+    if next.is_some() && owner.free is .Some(free) {
+        for f in free {
+            for x in [f.rect.x, f.rect.y, f.rect.w, f.rect.h, f.radius] { a.push_bytes(big4(x.to_bits().to_u64())) }
+        }
+    }
     move a
 }
 
-pub fn place(mut old: Option<PreviewSlot>, camera: Option<ui_shell.camera.Running>, slot: Option<ui.engine.SurfacePlacement>) needs { Java } {
-    let next = preview_slot(camera, slot)
+pub fn place(mut old: Option<PreviewSlot>, camera: Option<ui_shell.camera.Running>, slot: Option<ui.engine.SurfacePlacement>, free: Option<[Free; 6]> = .None) needs { Java } {
+    let next = preview_slot(camera, slot, free)
     let a = placement(old, next)
     if !a.is_empty() && asked(PLACE, a, []).is_some() { old = next }
 }

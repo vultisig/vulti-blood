@@ -32,7 +32,7 @@ green=; red=; end=0
 begin() { before=$end; end=0; }                 # a part begins: what it does to $end is its own
 ended() { if [ $end = 0 ]; then green="$green $1"; v=green; else red="$red $1"; v=FAILED; fi; echo "slow: part $1: $v at $at"; [ $before = 0 ] || end=$before; }
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-unset VB_OVER_INSTALLED VB_KIND VB_FOR REPLACES_RELEASED VB_TRIAL
+unset VB_OVER_INSTALLED VB_KIND VB_FOR REPLACES_RELEASED VB_TRIAL VB_DRY_RUN
 # The app's workspace and its compiler: for the parts that are of the app.
 if want tests || want devices || want gate || want walk || want asks; then
 if [ -z "${VB_MADE:-}" ]; then
@@ -131,8 +131,8 @@ rm -rf "$ws.eye" "$ws.eye.devices" "$ws.eye.walk"
 ios=$here/../../ios/ui_shell
 iphone() {
     ( unset BLOOD_JOBS BLOOD_DB
-      sh "$ios/check/types.sh" "$ws.iphone" && sh "$ios/check/walk.sh" "$ws.iphone" "$ws.iphone.walk" "$ios/scripts/first.txt" "$ios/scripts/again.txt" ) || return 1
-    echo "made and opened again; no UIKit, no Keychain"
+      sh "$ios/check/types.sh" "$ws.iphone" && sh "$ios/check/walk.sh" "$ws.iphone" "$ws.iphone.walk/Library/Application Support/Vulti Blood" "$ios/scripts/first.txt" "$ios/scripts/again.txt" ) || return 1
+    echo "made on a phone that had nothing of it, and opened again; no UIKit, no Keychain"
 }
 if want iphone; then begin; rm -rf "$ws.iphone" "$ws.iphone.walk"; look "the iPhone's entry" iphone || :; rm -rf "$ws.iphone" "$ws.iphone.walk"; ended iphone; fi
 # Every part that is linked has its notice in that app, and no app gives notice of what is not in it.

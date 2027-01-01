@@ -405,6 +405,51 @@ test "a save that this disk does not let go is taken to the owner's inbox once, 
         t.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
+test "a card, a package or a save that is gone from the folder, or is somebody else's now, costs nobody anything that lasts" {
+    provide { std.sys.Host, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = taken()?
+        let (card, package, inbox) = ("people/502.json", "shares/502/${t.mark()}.bin", "inbox/${t.mark()}")
+        // The card: somebody else's is nobody's, and its account writes it again when its app is next looked at.
+        let was = t.file(card) ?? []
+        for stranger in [false, true] {
+            assert !was.is_empty() && gone(t, card) && (!stranger || t.put(EVE, card, was))
+            provide { app.device.Memory(t.a.f), ui_shell.shared.Folder.As(t.root.clone(), ADA, t.mac) } { provide { app.accounts.Beside } { assert app.accounts.cards().is_empty() } }
+            if stranger { assert gone(t, card) }
+            app.system.came_to_front(mut t.b.w.s)
+            t.bob(8)
+            provide { app.device.Memory(t.a.f), ui_shell.shared.Folder.As(t.root.clone(), ADA, t.mac) } { provide { app.accounts.Beside } { assert app.accounts.cards().len() == 1 } }
+        }
+        // The package: what was taken of it stays, and the owner's next change brings it again.
+        let sealed = t.file(package) ?? []
+        for (stranger, host) in [(false, "fir.example"), (true, "ash.example")] {
+            if stranger { t.add(login("ash.example", "dot"), 9) }
+            assert !sealed.is_empty() && gone(t, package) && (!stranger || t.put(EVE, package, sealed))
+            assert t.get("elm.example", 9) == "ann*;" && t.b.w.s.sharing.ship.is_some()
+            if stranger { assert gone(t, package) }
+            let id = t.id_of(host)
+            t.give(id, true, 10)
+            t.ada(10)
+            assert t.there(package) && t.get(host, 11) == if stranger { "dot*;" } else { "ben*;" }
+        }
+        // Any change does, of what is not shared too.
+        assert gone(t, package)
+        t.add(login("own.example", "ada"), 11)
+        t.ada(11)
+        assert t.there(package)
+        // The save: it is the saver's until a package has it, and Get finds it meanwhile.
+        let _ = t.b.w.s.start(.App, .Keep { turn: 0, edit: false, save: app.locked.Save { e: login("oak.example", "cat"), reason: "Add oak.example", now: T0 + 12, shared: true } })
+        t.bob(12)
+        let there = t.list(inbox)
+        assert there.len() == 2
+        for f in there { assert gone(t, "$inbox/$f") }
+        t.front(13)
+        assert t.a.w.s.error.is_empty() && t.id_of("oak.example").is_empty()
+        provide { app.device.Memory(t.b.f) } { assert app.member.queued().is_empty() && app.member.sent().len() == 1 && app.member.mine().len() == 1 }
+        assert t.get("oak.example", 14).contains("cat")
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+fn gone(t: Two, path: str) -> bool needs { std.sys.Fs } { (try std.sys.Fs.remove("${t.root}/$path")) is .Ok(_) && !t.there(path) }
 fn copies(t: Two, inbox: str) -> u64 needs { std.sys.Fs, std.sys.FsSys, std.os.Libc, std.sys.Random } { let n: u64 = 0; for f in t.list(inbox) { if f.ends_with(".bin") { n += 1 } }; n }
 /// Saved by Bob for the owner, and his to keep: its files without their endings; "" if it was refused.
 fn kept_for(t: Two, host: str) -> str needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random } {

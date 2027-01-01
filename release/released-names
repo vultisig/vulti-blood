@@ -1,0 +1,18 @@
+# The names by which the RELEASED app (vultisig/vulti, tag v26.9) finds its own vault and keys on Apple's systems. A record, not a setting: for a build that
+# takes its place (REPLACES_RELEASED=yes, the owner's alone) and for the rehearsal of it under a scratch id (VB_TRIAL=upgrade). Each line was read where its
+# second field says; release/released.py --check CLONE reads them there again, and is red at a difference and at a name of the released app that no line has.
+#   KEY <tab> file at the tag <tab> what stands around it, the name as (.*) <tab> the name
+# The Mac's are not even: its group and key services kept the names from before its id changed (MacShared.swift).
+TAG	v26.9
+NAME	apple/Shared/Core/Storage.swift	base\.appendingPathComponent\("(.*)", isDirectory: true\)	Vulti
+ID	apple/Mac/BrowserService.swift	static let safariIdentifier = "(.*)\.safari"	org.vulti.app
+SHARED	apple/Shared/Core/MacShared.swift	static let keychainService = "(.*)"	org.vulti.shared
+KEYS	apple/Shared/Core/MacShared.swift	static let appService = "(.*)"	org.vulti.mac
+SAFARI	apple/Mac/BrowserService.swift	static let safariIdentifier = "(.*)"	org.vulti.app.safari
+ACCOUNTS	apple/Shared/Core/SharedFolder.swift	static let defaultRoot = URL\(fileURLWithPath: "(.*)", isDirectory: true\)	/Users/Shared/Vulti
+HOST	apple/Mac/BrowserService.swift	static let hostName = "(.*)"	com.vulti.host
+SERVICE	apple/Shared/Core/Wire.swift	static let serviceType = "(.*)"	_vulti._tcp
+PHONE_ID	apple/Watch/Info.plist	<key>WKCompanionAppBundleIdentifier</key>\s*<string>(.*)</string>	org.vulti.app
+PHONE_GROUP	apple/Shared/Core/SharedContainer.swift	static let appGroup = "(.*)"	group.org.vulti.app.shared
+PHONE_SHARED	apple/Shared/Core/SharedContainer.swift	static let keychainService = "(.*)"	org.vulti.app.shared
+PHONE_KEYS	apple/Shared/Core/SharedContainer.swift	static let appService = "(.*)"	org.vulti.app

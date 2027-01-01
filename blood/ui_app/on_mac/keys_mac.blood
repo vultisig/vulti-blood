@@ -3,7 +3,7 @@
 namespace app.keys_mac
 
 /// `KeychainStore(service: MacShared.appService)`: the identity, the SSH keys, the network's identity, an agent's access.
-pub fn own() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: app.own_name.ID.clone() } }
+pub fn own() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: app.own_name.KEYS.clone() } }
 /// For the quick key and the limit on lookups; `own` in a build without the group (VultiMacApp.swift:212).
 pub fn shared() -> ui_shell.keychain.Store needs { ui_shell.app.Mac, ui_shell.cf.Sys } { let s = app.host_mac.shared(); if s.group.is_empty() { own() } else { s } }
 

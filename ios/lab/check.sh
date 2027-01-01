@@ -11,9 +11,11 @@ b=$d/v/bindings/blood; mkdir -p "$b/VultiBloodWatch.xcframework"; cp "$root/mac/
 python3 "$root/watch/internal-wrapper-local.py" "$b/vulti_ffi.swift" >/dev/null; python3 "$root/watch/words-watch-local.py" "$d/v" --apply >/dev/null
 python3 "$root/checks/notices/parts.py" put watch "$b/words" >/dev/null
 echo '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict/></plist>' > "$b/VultiBloodWatch.xcframework/Info.plist"
-export VB_PROJECT_ONLY=1 VULTI="$vulti" USER="${USER:-check}" LOGNAME="${LOGNAME:-check}"
+# The project with the installed app's names; they are in no test build but on purpose (release/names.py).
+export VB_KIND=test VB_OVER_INSTALLED=yes VB_PROJECT_ONLY=1 VULTI="$vulti" USER="${USER:-check}" LOGNAME="${LOGNAME:-check}"
 sh "$here/project.sh" "$d/without" >/dev/null; VULTI_WATCH=$d/v sh "$here/project.sh" "$d/with" >/dev/null
 VB_APP_ID=org.example.one VB_TEAM=TEAM123456 VULTI_WATCH=$d/v sh "$here/project.sh" "$d/other" >/dev/null
+VB_OVER_INSTALLED= VB_TRIAL=upgrade VULTI_WATCH=$d/v sh "$here/project.sh" "$d/upgrade" >/dev/null
 if VB_APP_ID=org.vulti.app VULTI_WATCH=$d/v sh "$here/project.sh" "$d/theirs" >/dev/null 2>&1; then echo "check: the released app's id was taken" >&2; exit 1; fi
 if VULTI_WATCH=$vulti sh "$here/project.sh" "$d/raw" >/dev/null 2>&1; then echo "check: a checkout without the Blood core was taken" >&2; exit 1; fi
 python3 - "$d" <<'P'
@@ -35,10 +37,10 @@ def at(which): return Project(d / which / "xcode/VultiBlood.xcodeproj/project.pb
 p = at("without"); app = p.named("PBXNativeTarget", "VultiBlood")
 ok("the app's target", app); ok("WatchSeam.m is compiled", any("WatchSeam.m" in f for f in p.files(app))); ok("no watch without one", not p.named("PBXNativeTarget", "VultiWatch"))
 ok("three frameworks", all(f"-framework {f}" in p.t for f in ("WatchConnectivity", "CoreBluetooth", "NearbyInteraction")))
-for which, id_, team in (("with", "org.vulti.blood", "243DQ8379V"), ("other", "org.example.one", "TEAM123456")):
+for which, id_, team in (("with", "org.vulti.blood", "243DQ8379V"), ("other", "org.example.one", "TEAM123456"), ("upgrade", "org.vulti.blood.upgrade", "243DQ8379V")):
     p = at(which); app, w = p.named("PBXNativeTarget", "VultiBlood"), p.named("PBXNativeTarget", "VultiWatch")
     ok(f"{which}: the watch's target", w)
-    if which == "with": ok("the app has the id that the watch follows", all(f"PRODUCT_BUNDLE_IDENTIFIER = {id_};" in s and f"DEVELOPMENT_TEAM = {team};" in s for s in p.settings(app)))
+    if which != "other": ok("the app has the id that the watch follows", all(f"PRODUCT_BUNDLE_IDENTIFIER = {id_};" in s and f"DEVELOPMENT_TEAM = {team};" in s for s in p.settings(app)))
     if not w: continue
     ok(f"{which}: a watch app", 'productType = "com.apple.product-type.application"' in p.o[w] and all("SDKROOT = watchos" in s for s in p.settings(w)))
     ok(f"{which}: its id", all(f"PRODUCT_BUNDLE_IDENTIFIER = {id_}.watch;" in s for s in p.settings(w)))

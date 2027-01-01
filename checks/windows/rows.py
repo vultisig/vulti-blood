@@ -7,10 +7,12 @@ def went(p): return {l.split()[1]: (int(l.split()[2]), int(l.split()[3])) for l 
 def namespace(path):
     t = (root / path).read_text(encoding="utf-8") if path.endswith("_tests.blood") and (root / path).exists() else ""; m = re.search(r"^namespace (\S+)", t, re.M); return m[1] if m else ""
 # Rows of which the ledger's list names no test that runs there: these do (looked for in them by the row's own words).
-MORE = {"11": "own_keys", "23": "jobs", "28": "locked", "29": "locked", "34": "locked", "171": "locked", "37": "with_me", "43": "with_me", "153": "with_me", "107": "d_note", "108": "d_note", "59": "items", "61": "items", "63": "items", "168": "adding"}
+MORE = {"11": "own_keys", "23": "jobs", "28": "locked", "29": "locked", "34": "locked", "171": "locked", "37": "with_me", "43": "with_me", "153": "with_me", "107": "d_note", "108": "d_note", "59": "items", "61": "items", "63": "items", "168": "adding", "109": "d_note", "110": "d_note"}
 x, a = went(sys.argv[1]), went(sys.argv[2]); mac = {r["feature"]: r for r in rows if r["platform"] == "mac"}
 WINDOW = {**{n: "by_hand.ps1: the installed app's own window, from the EXE and from the MSI" for n in "3 4 15 17 22 24 44 58 59 125 126 127 128 133 213".split()}, "60": "killed.py: saved 171 times and ended in each", "13": "bad_net.py", "14": "bad_net.py, from a picture of the code", "8": "bad_net.py, from a picture of the code",
     "165": "bad_net.py: tailcat by a relay on the same PC", "166": "bad_net.py", "183": "fill.sh, browsers.sh: Chrome and Edge", "193": "door.sh", "198": "agent.mjs", "149": "accounts.sh: two accounts", "211": "web.sh", "101": "pictures.sh: a PDF's page", "221": "-", "WIN-3": "pictures.sh: the reader alone",
+    "46": "by_hand.ps1: both, and back", "47": "by_hand.ps1: by label and by name; the others by the app's scripts", "48": "by_hand.ps1: Wi-Fi, 2FA, passwords, all; the other kinds are not pressed",
+    "65": "by_hand.ps1: one of the list's; \"Your own\" is not pressed", "73": "by_hand.ps1", "74": "by_hand.ps1: the time to guess, which changes with each choice", "214": "not in Settings since decision 97, which by_hand.ps1 looks at",
     "26": "by_hand.ps1: the second ends, the first comes to the front", "32": "by_hand.ps1: after a minute it is gone; the end of the app is not looked at",
     "WIN-4": "by_hand.ps1, x64: Ctrl+N, Ctrl+F, Ctrl+L and Ctrl+comma; the menu bar is not looked at", "WIN-7": "by_hand.ps1: the marks that keep it out of the history and the cloud",
     "WIN-6": "by_hand.ps1: what Windows says of the window; pictures are allowed in this build"}

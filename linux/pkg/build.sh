@@ -4,7 +4,7 @@
 # APP: the program (linux/ui_shell). HELPERS: the folder of vulti-mcp and vulti-native-host (linux/ui_shell/helpers.sh). RESOURCES: words/, optional words.pack, symbols.otf, version, extension/ (mac/ui-shell/extension/own.py; its comments may be out: mac/ext/browser/slim.mjs).
 # WGPU: libwgpu_native.so, stripped here. Needs dpkg-dev, rpm, patchelf, fakeroot. An experiment for test vaults: names of its own, beside the released app.
 # The staged font check needs fontTools, as does font generation.
-# Version and build number: release/version. The words "an experiment, for test vaults" stay until the owner says VULTI_REVIEWED=yes in a release build
+# The version is release/version's YY.BUILD alone (decision 103): it rises with every build, so the .deb has no revision, and the .rpm, which must have a release, has 1. The words "an experiment, for test vaults" stay until the owner says VULTI_REVIEWED=yes in a release build
 # (release/lib.sh). Every file in both packages has the commit's time, so that the same inputs give the same bytes. ARCH: amd64 (default: this machine's) or arm64, which
 # also needs SYSROOT, the folder that arm64.sh makes: what the package depends on is read there.
 set -eu
@@ -14,7 +14,7 @@ vb_root=$here/../..; . "$vb_root/release/lib.sh"
 own() { sed -n "s/^pub const $1: str = \"\([a-z-]*\)\"\$/\1/p" "$here/../ui_shell/on_linux/host_linux.blood"; }
 name=$(own ENTRY) entry=$(own DESKTOP); [ -n "$name" ] && [ -n "$entry" ] || vb_die "host_linux.blood is not as expected"
 for w in "StartupWMClass=$entry" "Icon=$entry" "Exec=/opt/$name/bin/$name %u"; do grep -qxF "$w" "$here/files/$entry.desktop" || vb_die "$entry.desktop does not say $w"; done
-version=$VB_VERSION build=$VB_BUILD arch=${ARCH:-$(dpkg --print-architecture)}
+version=$VB_VERSION arch=${ARCH:-$(dpkg --print-architecture)}
 case $arch in amd64) rpmarch=x86_64 strip=strip ;; arm64) rpmarch=aarch64 strip=aarch64-linux-gnu-strip ;; *) vb_die "ARCH is $arch: amd64 or arm64" ;; esac
 if [ "$arch" = arm64 ]; then : "${SYSROOT:?the folder that arm64.sh makes}"; DEB_HOST_ARCH=arm64; export DEB_HOST_ARCH; else SYSROOT=; fi
 SOURCE_DATE_EPOCH=$(vb_epoch); export SOURCE_DATE_EPOCH TZ=UTC LC_ALL=C
@@ -81,7 +81,7 @@ needs=$(printf '%s\n' "$fields" | sed -n 's/^shlibs:Depends=//p')
 install -d "$r/DEBIAN"; kb=$(find "$r" -type f ! -path "$r/DEBIAN/*" -printf '%s\n' | awk '{ n += int(($1 + 1023) / 1024) } END { print n }')
 cat > "$r/DEBIAN/control" <<C
 Package: $name
-Version: $version-$build
+Version: $version
 Architecture: $arch
 Maintainer: vulti-admin <32980929+vulti-admin@users.noreply.github.com>
 Installed-Size: $kb
@@ -98,12 +98,12 @@ find "$r/DEBIAN" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 fakeroot dpkg-deb --root-owner-group -Zxz -b "$r" "$t/plain.deb" > /dev/null
 # xz's filter for x86 code, which dpkg-deb has no switch for and every dpkg reads, makes the package a sixteenth smaller. The order of the three parts is the format's.
 case $arch in amd64) bcj=--x86 ;; arm64) bcj= ;; esac
-(mkdir "$t/deb"; cd "$t/deb"; ar x "$t/plain.deb"; xz -dc data.tar.xz | xz ${bcj:+"$bcj"} --lzma2=preset=9e,dict=16MiB --check=crc64 -c > d; mv d data.tar.xz; rm -f "$out/${name}_$version-${build}_$arch.deb"; ar rcD "$out/${name}_$version-${build}_$arch.deb" debian-binary control.tar.xz data.tar.xz)
+(mkdir "$t/deb"; cd "$t/deb"; ar x "$t/plain.deb"; xz -dc data.tar.xz | xz ${bcj:+"$bcj"} --lzma2=preset=9e,dict=16MiB --check=crc64 -c > d; mv d data.tar.xz; rm -f "$out/${name}_${version}_$arch.deb"; ar rcD "$out/${name}_${version}_$arch.deb" debian-binary control.tar.xz data.tar.xz)
 rm -rf "$r/DEBIAN"
 cat > "$t/$name.spec" <<S
 Name: $name
 Version: $version
-Release: $build
+Release: 1
 Summary: $says
 License: Apache-2.0
 URL: https://github.com/vultisig/vulti-blood
@@ -139,5 +139,5 @@ S
 # Only the staged files are packaged. Keep RPM's scratch database and
 # temporary scripts in the same private build directory.
 mkdir -p "$t/rpmdb"
-rpmbuild -bb --quiet --target "$rpmarch" --define "_buildhost localhost" --define "use_source_date_epoch_as_buildtime 1" --define "clamp_mtime_to_source_date_epoch 1" --define "_binary_filedigest_algorithm 8" --define "_dbpath $t/rpmdb" --define "_tmppath $t" --define "_topdir $t/rpm" --define "_rpmdir $out" --define "_rpmfilename %{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm" --buildroot "$r" "$t/$name.spec"
+rpmbuild -bb --quiet --target "$rpmarch" --define "_buildhost localhost" --define "use_source_date_epoch_as_buildtime 1" --define "clamp_mtime_to_source_date_epoch 1" --define "_binary_filedigest_algorithm 8" --define "_dbpath $t/rpmdb" --define "_tmppath $t" --define "_topdir $t/rpm" --define "_rpmdir $out" --define "_rpmfilename %{NAME}-%{VERSION}.%{ARCH}.rpm" --buildroot "$r" "$t/$name.spec"
 ls -l "$out"

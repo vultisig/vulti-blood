@@ -123,7 +123,7 @@ function savedText(reply) {
 
 // background.js API: a worker started before the files changed answers with
 // another number (or none), so the extension reloads and starts the new one.
-const API = 15;
+const API = 17;
 
 async function init() {
   const state = await send({ type: "state" });
@@ -300,7 +300,10 @@ async function askOwner() {
 // now, so the popup gets it (the app's user check, as for any Get), shows
 // it and puts it in the page's code box.
 let lockWatch = 0;
+// Whether the vault is locked, as it was last heard; null: nobody said. It goes with a Get: what came from an open vault is not kept past its lock.
+let vaultLocked = null;
 async function watchLock(was) {
+  vaultLocked = typeof was === "boolean" ? was : null;
   const mine = ++lockWatch;
   // Not while the popup is being opened: a second helper beside the first made that slower. What changes meanwhile is told at once then.
   await new Promise((r) => setTimeout(r, 500));
@@ -317,7 +320,7 @@ async function watchLock(was) {
       if (mine !== lockWatch) return;
       continue;
     }
-    was = reply.locked;
+    was = vaultLocked = reply.locked;
     if (!was) unlocked();
   }
 }
@@ -361,10 +364,12 @@ async function renewCode() {
   if (!login || typeof login.username !== "string") return gone(tr("Expired."));
   $("code").classList.add("renewing");
   $("code-left").textContent = "";
-  const reply = await send({ type: "code-again", username: login.username, index: login.index }).catch(() => null);
+  const reply = await send({ type: "code-again", username: login.username, index: login.index, ask: true }).catch(() => null);
   // Another login, another code or the page left meanwhile.
   if (mine !== renewing || current !== login || $("code").hidden || !$("code").classList.contains("renewing")) return;
   $("code").classList.remove("renewing");
+  if (reply?.codeAsked) { showCodeElsewhere(); followAsk(); fillOrGet(true); return codeButtons(); }
+  if (reply?.codeError) return gone(say(reply.codeError));
   if (!reply?.ok || !reply.totp || !(reply.totp.remaining > 0)) return gone(tr("Expired."));
   showCode(reply.totp);
 }
@@ -457,6 +462,13 @@ $("account-fill").addEventListener("click", async () => {
   if (reply.filledCode) hideCode();
 });
 
+function followAsk() {
+  askOwn = true;
+  asking = true;
+  askStatus(tr("Asked. Press Share in Vulti on your other device."));
+  pollAsk(true);
+}
+
 // The button under a login: Fill puts in the page again what is here, Get asks the app anew. `missing`: its code is not here.
 function fillOrGet(missing) {
   const fill = !!held && !missing;
@@ -497,14 +509,11 @@ function showAccount(reply) {
   // Fill alone has no code to give while that waits on the other device: then the button is a new Get, which asks for it again.
   fillOrGet(!!reply.codeElsewhere && !reply.totp);
   if (reply.totp) showCode(reply.totp);
-  else if (reply.codeElsewhere) showCodeElsewhere();
+  // Only when the other device was really asked.
+  else if (reply.codeAsked) showCodeElsewhere();
+  else if (reply.codeError) askStatus(say(reply.codeError), true);
   // Asked of the other devices: the popup follows the ask while it is open.
-  if (reply.codeAsked) {
-    askOwn = true;
-    asking = true;
-    askStatus(tr("Asked. Press Share in Vulti on your other device."));
-    pollAsk(true);
-  }
+  if (reply.codeAsked) followAsk();
   if (current) {
     if (reply.mark) current.mark = reply.mark;
     current.hasCode = !!reply.totp || !!reply.codeElsewhere || !!reply.ownerCode;
@@ -562,14 +571,14 @@ async function openAccount(name, index) {
   $("account-busy").hidden = false;
   // Both: the place in the list picks it, the username checks it (and is
   // what a background worker started before this popup changed looks for).
-  showAccount(await send({ type: "fill-choice", index, username: name }));
+  showAccount(await send({ type: "fill-choice", index, username: name, locked: vaultLocked }));
 }
 
 $("get").addEventListener("click", async () => {
   show($("status"), "");
   hideCode();
   busy(true);
-  const reply = await send({ type: "fill" });
+  const reply = await send({ type: "fill", locked: vaultLocked });
   busy(false);
   if (!reply.ok) {
     show($("status"), say(reply.error), true);
@@ -853,7 +862,7 @@ async function getAgain(button) {
   hideCode();
   show($("account-status"), "");
   busy(true, button);
-  const reply = await send({ type: "fill", username: current.username, index: current.index });
+  const reply = await send({ type: "fill", username: current.username, index: current.index, locked: vaultLocked });
   busy(false, button);
   showAccount(reply);
 }

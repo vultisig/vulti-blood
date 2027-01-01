@@ -1,0 +1,56 @@
+namespace app
+
+fn clear_of(a: ui.Rect, b: ui.Rect) -> bool { a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y }
+
+test "what lies over the picture is free of the bars and of each other, large enough for a finger, and told to Android as it is drawn" {
+    let wrong = ""
+    for door in 0..8 {
+        for (w, h) in [(411.0f32, 914.0f32), (360.0, 640.0), (914.0, 411.0), (206.0, 457.0)] {
+            for note in ["", "That's a sign-in code for another app, and not one for a login that is kept here."] {
+                let f = at_camera(door, w, h, EDGES_OF)
+                f.s.items.scan_note = note.clone()
+                let scene = drawn(f, w, h)
+                let free = camera_over(scene)
+                for i in 0..OVER {
+                    let r = free[i].rect
+                    if r.w <= 0.0 { continue }
+                    if r.x < 16.0 || r.y < EDGES_OF.top || r.x + r.w > w - 15.9 || r.y + r.h > h - EDGES_OF.bottom { wrong = "${wrong}door $door at $w by $h: $i is at ${r.x} ${r.y} ${r.w} ${r.h}\n" }
+                    assert r.w >= 48.0 && r.h >= 48.0 && free[i].radius >= 24.0 && free[i].radius <= r.h / 2.0
+                    for j in 0..i { if free[j].rect.w > 0.0 { if !clear_of(free[j].rect, r) { wrong = "${wrong}door $door at $w by $h: $j and $i\n" } } }
+                }
+                // The way out and the title always; a picture to choose, or the shutter, but where a key is checked.
+                assert free[0].rect.w == 48.0 && ((free[1].rect.w > 0.0) == !scanner(f.s).title.is_empty())
+                assert (free[3].rect.w == 72.0) == (door >= 5) && (free[4].rect.w == 48.0) == (door != 1 && door < 5) && (free[5].rect.w > 0.0) == (door == 0)
+            }
+        }
+    }
+    assert wrong == ""
+}
+
+test "without a camera, and under a question, the page of before says so" {
+    for door in 0..8 {
+        let f = at_camera(door, 411.0, 914.0, EDGES_OF)
+        for how in 0..3 {
+            f.s.items.eye.no = if how == 0 { .NotAllowed } else if how == 1 { .NotFound } else { .None }
+            f.s.error = if how == 2 { "Something went wrong" } else { "" }
+            let scene = drawn(f, 411.0, 914.0)
+            assert !camera_full(f.s, f.h) && scene.rect_of(ui.key("viewfinder")).is_none() && scene.surface(app.host.CAMERA_SLOT).is_none()
+        }
+    }
+}
+
+test "the places go to Android behind the picture's own, and a picture in a frame has none" {
+    let .Some(c) = ui_shell.camera.Running.numbered(7) else { assert false; return }
+    let f = at_camera(0, 411.0, 914.0, EDGES_OF)
+    let scene = drawn(f, 411.0, 914.0)
+    let slot = scene.surface(app.host.CAMERA_SLOT)
+    let free = camera_over(scene)
+    let framed = app.phone.placement(.None, app.phone.preview_slot(.Some(c), slot))
+    let whole = app.phone.placement(.None, app.phone.preview_slot(.Some(c), slot, .Some(free)))
+    assert framed.len() == 48 && whole.len() == 48 + 6 * 20
+    for i in 0..48 { assert framed[i] == whole[i] }
+    free[2] = app.phone.Free {}
+    assert app.phone.placement(app.phone.preview_slot(.Some(c), slot, .Some(camera_over(scene))), app.phone.preview_slot(.Some(c), slot, .Some(free))).len() == 168
+    // Out of sight: nowhere.
+    assert app.phone.placement(app.phone.preview_slot(.Some(c), slot, .Some(free)), .None).len() == 48
+}

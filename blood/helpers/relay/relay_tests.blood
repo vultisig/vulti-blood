@@ -71,3 +71,30 @@ test "frames" {
         std.os.close_quiet(move b)
     }
 }
+
+/// An app that refuses so many tries, as at a full queue, and then answers; `found` and `starts`: whether the helper finds it, and can start it.
+struct Busy { refuses: u64, tries: u64, found: bool, starts: bool }
+layer Played(b: std.sync.Shared<std.sync.Mutex<Busy>>): Outside needs { std.os.Libc } {
+    fn connect() -> Option<std.os.Fd> {
+        let yes = b.with_mutex { mut b => b.tries += 1; b.tries > b.refuses }
+        if !yes { return .None }
+        try { let (x, y) = std.os.unix_pair()?; std.os.close_quiet(move y); .Some(move x) } catch { std.os.Errno { .. } => .None }
+    }
+    fn app() -> Option<str> { if (b.with_mutex { mut b => b.found }) { .Some("/A/Vulti.app") } else { .None } }
+    fn launch(_app: str) -> bool { b.with_mutex { mut b => b.starts } }
+}
+test "an app that runs and refuses for a moment is reached, also by a helper that cannot start it; one that is not there is given up within seconds" {
+    provide { std.sys.Host, std.os.Libc } {
+        for (found, starts, refuses, there) in [(true, true, 3u64, true), (false, true, 3, true), (true, false, 3, true), (false, false, 1000000, false), (true, false, 1000000, false)] {
+            let b = std.sync.Shared.new_mutex<Busy>(Busy { refuses, tries: 0, found, starts })
+            defer std.sync.Shared.release_mutex<Busy>(move b)
+            let began = std.sys.Clock.now()
+            provide { Played(b), Plain } {
+                let got = reach(true)
+                assert got.is_some() == there
+                if move got is .Some(s) { std.os.close_quiet(move s) }
+            }
+            assert std.sys.Clock.now() - began < 5000000000
+        }
+    }
+}

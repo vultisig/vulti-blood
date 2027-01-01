@@ -6,7 +6,7 @@
 /// opens a path to every address that answered: see `ways`.
 ///
 /// Such packets go to other addresses than their path's, with a connection ID and a number of that path. They aren't in flight there, and no
-/// more goes to an address than questions of 1200 bytes, `TRIES` at most in a round, and one answer to each that came.
+/// more goes to an address than questions, `TRIES` at most in a round, and one answer to each that came.
 namespace bquic
 
 /// How often one address is asked in a round: MAX_NAT_PROBE_ATTEMPTS.
@@ -17,7 +17,7 @@ priv const MOST_TRY_NS: i64 = 2_000_000_000
 /// The most answers that wait to be sent, and questions of ours that are remembered.
 priv const MOST_STRAY_ANSWERS: u64 = 16
 priv const MOST_STRAY_ASKED: u64 = 512
-/// Not of noq: a peer names whom we ask, and one short frame of it makes us send 1200 bytes to each. So no more than so many questions at once, and
+/// Not of noq: a peer names whom we ask, and one short frame of it makes us send to each. So no more than so many questions at once, and
 /// so many more a second. An honest round with all 32 addresses is 288 in nine seconds.
 priv const MOST_QUESTIONS: u64 = 300
 priv const QUESTION_NS: i64 = 16_666_667
@@ -328,9 +328,7 @@ priv fn build_strays(mut c: Connection, mut batch: Batch, most: u64) fails { Une
             write_stray_question(mut c, to)?
         }
         let h = next_header(c, .Application)?
-        let room = packet_room(c.work.writer, batch, h, 0, BASE_DATAGRAM)?
-        // These bytes are PADDING frames.
-        c.work.frames.resize(room, 0)
+        // Not filled up, as there: only the address is asked, and a path opened to it is asked with 1200 bytes.
         let start = batch.bytes.len()
         {
             let .Some(keys) = c.keys[2] else { return }

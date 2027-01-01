@@ -122,3 +122,100 @@ test "Show QR of a network that Get found: its sheet, that closes, and goes with
         w.s.drop_found()
     }
 }
+
+/// Get finds ada's login, on the screen.
+fn finds(mut w: app.walk.Walk) -> bool needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let _ = w.type_into("Site, App or File", "teal.example")
+    down(mut w)
+    up(mut w, 0.0)
+    w.settle()
+    w.draw()
+    users(w.s) == "ada "
+}
+fn none(s: app.App) -> bool { s.got.is_none() && s.fields[app.GET].value.is_empty() && s.asked.is_empty() && s.reveal.is_empty() && s.screen == .Locked }
+
+test "what Get found on a locked device goes by itself: after the time of an idle vault, and at once at a Lock, which sleep, the lock screen, another account and an iPhone's being left are; on every system" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+        let w = home()?
+        for os in [app.os.Os.Mac, .Ios, .Android, .Windows, .Linux] {
+            w.s.words.os = os
+            w.settle()
+            // With nothing found nothing wakes for it.
+            assert !w.s.idle_counts()
+            w.send(.LookIdle)
+            assert !w.s.look_idle
+            assert finds(mut w) && w.s.idle_counts()
+            w.send(.LookIdle)
+            assert w.s.look_idle
+            w.s.check_idle(app.autolock.AFTER)
+            assert users(w.s) == "ada " && w.s.fields[app.GET].value == "teal.example"
+            w.s.check_idle(app.autolock.AFTER + 1)
+            assert none(w.s) && !w.s.idle_counts() && w.s.todo.is_empty()
+            assert finds(mut w)
+            w.s.lock()
+            assert none(w.s)
+            // Away for too long, as a phone that let nothing run says it.
+            assert finds(mut w) && w.s.check_away(app.autolock.AFTER + 1) && none(w.s)
+            // An answer that comes after that is for nobody.
+            let _ = w.type_into("Site, App or File", "teal.example")
+            w.s.look_up(false)
+            w.s.lock()
+            w.settle()
+            assert none(w.s)
+        }
+        w.s.end_app()
+    }
+}
+
+test "what was typed into a form over the locked home stays when what Get found goes" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+        let w = home()?
+        w.settle()
+        assert finds(mut w)
+        w.s.sheet = .Login { id: "" }
+        w.s.fields[app.SITE].set("new.example")
+        w.s.check_idle(app.autolock.AFTER + 1)
+        assert w.s.got.is_none() && w.s.sheet == (app.Sheet.Login { id: "" }) && w.s.fields[app.SITE].value == "new.example"
+        w.s.lock()
+        assert w.s.sheet == (app.Sheet.Login { id: "" }) && w.s.fields[app.SITE].value == "new.example"
+        w.s.end_app()
+    }
+}
+
+/// One more picture, as the window makes it: what is kept of the page is taken as it was.
+fn pictured(mut w: app.walk.Walk) -> str { w.scene.invalidate(); let _ = w.scene.step_with(w.s, mut w.shell, ui.OutlineText {}, app.draw); std.text.join([n.text.clone() for n in w.tree()], "|") }
+
+test "what Get found is off the picture as it goes, in a window that is seen and in one that is not, whose first picture after it is seen again has nothing of it" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+        let w = home()?
+        w.settle()
+        for still in [false, true] { for (seen, by) in [(true, 0u8), (true, 1), (false, 0), (false, 1), (false, 2)] {
+            // The window that closes ends the app here: it comes last.
+            if by == 2 && !still { continue }
+            w.s.still = still
+            w.s.window = true
+            w.s.sighted(true)
+            assert finds(mut w) && pictured(mut w).contains("ada")
+            w.s.sighted(seen)
+            let version = w.s.version
+            if by == 0 { w.s.check_idle(app.autolock.AFTER + 1) } else if by == 1 { w.s.lock() } else { w.send(.MainClosed) }
+            // By this the window's loop knows that it has to draw.
+            assert w.s.version > version && none(w.s)
+            if by == 2 { w.s.window = true }
+            if seen { assert !pictured(mut w).contains("ada") } else {
+                // Unseen it may draw or not; what it drew is without it all the same.
+                if by == 1 { assert !pictured(mut w).contains("ada") }
+                w.s.sighted(true)
+                let first = pictured(mut w)
+                assert !first.contains("ada") && !first.contains("teal.example") && first.contains("Unlock")
+            }
+        } }
+        w.s.end_app()
+    }
+}

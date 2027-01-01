@@ -59,6 +59,7 @@ public final class Main extends Activity {
     @Override public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
         Phone.appearance(findViewById(1), FillActivity.dark(this));
+        if (overPicture) { overPicture = false; overPicture(true); }
     }
 
     // Runs after Android and the focused view have declined the shortcut.
@@ -104,6 +105,15 @@ public final class Main extends Activity {
     void awake(boolean on) {
         if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    private boolean overPicture;
+    /** The camera's picture lies under Android's bars, or no more: their signs are white meanwhile, and the app's own after. */
+    void overPicture(boolean on) {
+        if (on == overPicture) return;
+        overPicture = on;
+        BloodView v = findViewById(1);
+        if (v != null) v.setDarkStatusBarIcons(!on && !FillActivity.dark(this));
     }
 
     boolean cameraVisible() { return shown && leave == null && !isFinishing() && !isDestroyed(); }

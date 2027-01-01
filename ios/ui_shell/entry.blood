@@ -20,7 +20,7 @@ struct Kept {
     media: Option<app.phone_media.Queue> = .None
     scripted: bool = false
     folder: str
-    /// "26.6 (1)", out of the bundle; empty: not said.
+    /// "26.64", out of the bundle; empty: not said.
     version: str
     keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>
     table: std.sync.Shared<std.sync.Mutex<app.host.Table>>
@@ -71,7 +71,7 @@ fn hand(move a: Hand) needs { std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys
     let desk = std.sync.Shared.new<app.patient.Desk>(app.patient.Desk.new())
     match move std.sys.Thread.spawn(Drive { routes: routes.share(), desk: desk.share(), late: late.share() }, std.sys.Thread.Options { name: .Some("vulti-disk") }, { move d => drive(move d) }) {
         .Ok(disk) => {
-            provide { key_shares.System, ui_shell.times.Times.Plain, app.places.Mounted(routes), app.device.Guarded(keys), app.host.Quiet } {
+            provide { key_shares.System, ui_shell.times.Times.Plain, app.places.Mounted(routes), app.device.Guarded(keys), app.host.Beside } {
                 jobs.with({ j => answers.with({ a => desk.with({ d => phone_jobs(d, j, a, bell, late) }) }) })
             }
             desk.with({ d => d.close() })
@@ -152,6 +152,9 @@ fn words(inside: str, person: str) -> app.words.Words needs { std.sys.Fs } {
     }
     app.words.Words.read(language, json) ?? app.words.Words.english()
 }
+
+/// The keychain store that a phone's AutoFill sheet has too (enclave.py gives it); none: a simulator's build.
+fn lookups_store() -> Option<ui_shell.keychain.Store> { .None }
 
 /// Simulator scripts and headless walks retain the disk fixtures.
 /// Unavailable system services on a live phone must never report success.
@@ -239,6 +242,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
         }
         if move PhoneActions.format(ask) is .Some(answer) { return move answer }
         if ask is .Version { return if version.is_empty() { .No } else { .Text { text: version.clone() } } }
+        if move PhoneActions.lookups(root, ask) is .Some(said) { return move said }
         if media.is_some() && !scripted { return app.host.stored(root, ask) }
         provide { app.host.Desk(root.clone(), table) } { app.host.Host.now(ask) }
     }
@@ -316,6 +320,7 @@ fn opened(begun: [u8], previous: u64 = 0, wake: Option<ui_shell.bell.Bell> = .No
     let scripted = line.len() == 6 && line[5] == "script"
     if (!scripted && line.len() != 4 && line.len() != 5) || !line[0].starts_with("/") { return 0 }
     let folder: str = line[0].clone()
+    app.places.first_start(folder, if line.len() == 6 && line[5].starts_with("/") { line[5] } else { "" })
     let group = app.places.select_home(folder,"$folder/main") ?? return 0
     let routes = std.sync.Shared.new_mutex<app.places.Mount>(resume.clone() ?? app.places.Mount { active: group.clone() })
     defer std.sync.Shared.release_mutex<app.places.Mount>(move routes)
@@ -642,6 +647,8 @@ fn phone_pinch(mut d: Phone, kind: i32, data: [u8]) {
 
 fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, bell: Option<ui_shell.bell.Bell>, notices: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>) -> u32 needs { BarMaterial, ui.WindowHost, app.notices.Notices, std.os.Libc, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
+    // Only a tick in which nothing else came leaves the home's still parts as they are (`kept`).
+    if ev.kind != ui.engine.EV_TICK { d.front.s.page_anew() }
     if ev.kind == END { d.selection.clear(); app.system.wrist_ends(mut d.front.s); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
     phone_motion(mut d.view.window, still)
     d.front.s.still = still
@@ -717,8 +724,11 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
         // A wake schedules a frame only. Idle paired devices also need a network turn.
         if bell is .Some(b) { if b.take_signal() { d.front.s.rang = true } }
         else if d.front.background == .Visible && d.front.s.has_main { d.front.s.rang = true }
+        let shown = d.front.s.version
         d.front.s.heed()
         if d.front.background == .Visible && !d.front.s.locks_next() { d.front.s.check_idle((ev.t_ns / 1000000).saturating_sub(d.front.touched)) }
+        // What Get found may have gone, with no message: this very frame is without it.
+        if d.front.s.version != shown { d.front.said = true }
         if move d.selection.take() is .Some(b) { say_to(mut d, .Image { bytes: move b }); d.front.said = true }
         let visible = d.front.background == .Visible
         if !visible { d.front.s.system.browsers.settings_ask = 0 }
@@ -791,6 +801,7 @@ fn pictures(mut s: App, h: u64) needs { ui.WindowHost } {
 
 fn sized(mut d: Phone) {
     let e = d.front.edge
+    d.front.s.on_screen(d.front.w, d.front.h, e.left, e.top)
     let info = ui.WindowInfo { w: d.front.w - e.left - e.right, h: d.front.h - e.top - e.bottom, scale: 1.0, focused: true }
     say_to(mut d, .Size { info })
 }

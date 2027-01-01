@@ -54,14 +54,20 @@ pub fn ink(dark: bool) -> Ink {
 
 /// A colour of the system's that lets its ground through, as it looks on this one. The system mixes the two as they are written for a Mac's
 /// screen (Display P3); a colour with an alpha is mixed by its light here, which is paler in the light theme.
-pub fn mixed(ground: ui.Color, ink: ui.Color, a: f32) -> ui.Color {
+pub fn mixed(ground: ui.Color, ink: ui.Color, a: f32) -> ui.Color { Mix.of(ground, ink).at(a) }
+/// Two colours that are mixed often, as they are written: half of the work is done once.
+@derive(Copy) pub struct Mix { g: (f32, f32, f32), i: (f32, f32, f32), a: f32 }
+pub fn Mix.of(ground: ui.Color, ink: ui.Color) -> Mix {
     let (g, i) = (p3(ground), p3(ink))
-    let (r, q, b) = (between(g.0, i.0, a), between(g.1, i.1, a), between(g.2, i.2, a))
-    ui.Color { r: whole(1.2249401 * r - 0.2249404 * q), g: whole(1.0420571 * q - 0.0420569 * r), b: whole(1.0982735 * b - 0.0196376 * r - 0.0786361 * q), a: ground.a }
+    Mix { g: (coded(g.0), coded(g.1), coded(g.2)), i: (coded(i.0), coded(i.1), coded(i.2)), a: ground.a }
+}
+pub fn Mix.at(x: Mix, a: f32) -> ui.Color {
+    let (r, q, b) = (between(x.g.0, x.i.0, a), between(x.g.1, x.i.1, a), between(x.g.2, x.i.2, a))
+    ui.Color { r: whole(1.2249401 * r - 0.2249404 * q), g: whole(1.0420571 * q - 0.0420569 * r), b: whole(1.0982735 * b - 0.0196376 * r - 0.0786361 * q), a: x.a }
 }
 /// The light of a colour in Display P3's three.
 fn p3(c: ui.Color) -> (f32, f32, f32) { (0.8224621 * c.r + 0.177538 * c.g, 0.0331941 * c.r + 0.9668058 * c.g, 0.0170827 * c.r + 0.0723974 * c.g + 0.9105199 * c.b) }
-fn between(x: f32, y: f32, a: f32) -> f32 { let m = coded(x) * (1.0 - a) + coded(y) * a; if m <= 0.04045 { m / 12.92 } else { std.f32.pow((m + 0.055) / 1.055, 2.4) } }
+fn between(x: f32, y: f32, a: f32) -> f32 { let m = x * (1.0 - a) + y * a; if m <= 0.04045 { m / 12.92 } else { std.f32.pow((m + 0.055) / 1.055, 2.4) } }
 fn coded(x: f32) -> f32 { let v = whole(x); if v <= 0.0031308 { v * 12.92 } else { 1.055 * std.f32.pow(v, 1.0 / 2.4) - 0.055 } }
 fn whole(x: f32) -> f32 { std.num.min(std.num.max(x, 0.0), 1.0) }
 /// `.primary` and `.secondary` at the strengths the system has them in.

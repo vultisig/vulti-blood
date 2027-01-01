@@ -97,7 +97,7 @@ beside: what others keep there is lost~app/core/beside.blood~s/"members", "codeL
 beside: an older count that was passed on counts~app/core/beside.blood~s/ || (!direct \&\& at <= had) { return false }/ { return false }/~the roster beside the vault
 beside: a list for another time of this device~app/core/beside.blood~s/if number(m, "seen") != seen || seen == 0 || /if /~the roster beside the vault
 beside: its own locked saves are not noted~app/core/inbox.blood~s/if base == "main" { app.beside.note_mine(mine) }//~the roster beside the vault
-beside: records wait for ever~app/core/keys.blood~s/let came = app.beside.merge_inbox_log(o.stored)/let came = Option<Vec<u8>>.None/~records that come while
+beside: records wait for ever~app/core/keys.blood~s/let came = app.beside.merge_inbox_log(o.stored, o.unlocked)/let came = Option<Vec<u8>>.None/~records that come while
 beside: records that came meanwhile are dropped~app/core/beside.blood~s/if std.bytes.eq(b, merged) {/if b.len() > 0 {/~records that come while
 beside: the old vault's files stay~app/core/stored.blood~s/^        app.beside.clear()$//~another vault becomes
 beside: the decoy is written there~app/core/beside.blood~s/^    if s.decoy { return false }$/    if s.decoy { return true }/~another vault becomes
@@ -189,7 +189,19 @@ member: the vault's own messages go to it~app/core/auto.blood~s/for r in mut s.s
 member: it is heard as a device of the vault~app/core/auto.blood~s/^    if r.role == .Member { member_says(mut s, mut r, m)?; return }$//~a member at an open device
 member: its saves are looked at before the vault is read again~app/core/share.blood~s/^    if s\.open\.shows_all()? { return true }$/    if s.open.there() { return true }/~a member's save for a site and user that came into
 member: its saves are not looked at~app/core/auto.blood~s/if c.member.is_empty() { app.session.add(s.open.stored.log, c.item\[8..\])?; .*$/app.session.add(s.open.stored.log, c.item[8..])?/~a member at a locked device
-member: at an unlock its saves wait on~app/groups/sharing.blood~s/^            app.inbox.of_members(s.open, mut t, mut theirs.saves)?$//~a member at a locked device
+member: at an unlock its saves wait on~app/groups/sharing.blood~s/^            app.inbox.of_members(s.open, mut t, mut theirs.saves, mut theirs.came, s.sharing.auto.later)?$//~a member at a locked device
+member: a save counts from when it was taken in~app/core/share.blood~s/t.ids.push((id, says.at))/t.ids.push((id, s.now))/~an owner ends the share of a login that a member had saved
+member: a save's own clock is believed~app/core/shares.blood~s/at: if at > came { 0 } else { at }/at: at/~an owner ends the share of a login that a member had saved
+member: a save is marked over what the owner said~app/mac/sharing.blood~s/.Some(o) => m.at > o.at, .None => true }$/.Some(_) => true, .None => true }/~a member with a choice of its own
+member: its change of a login not here yet is a new login~app/core/share.blood~s/^                if says.edit {$/                if false {/~a member changes a login of its own that this device
+member: a change that comes with its login is not asked about~app/core/share.blood~s/if new.contains(x.1) { t.later/if new.contains(x.1) \&\& !t.ids.any({ y => y.0 == x.1 }) { t.later/~a member changes a login of its own that this device
+member: what waits for its login is not kept~app/core/auto.blood~s/let kept = try { x.keep_later(.*$/let kept = true/~a member changes a login of its own that this device
+member: it is not tried again when the login comes~app/core/auto.blood~s/^        s.todo.push(.Sharing { work: .Take })$//~a member changes a login of its own that this device
+member: what waits goes when others call it settled~app/core/inbox.blood~s/if !all.contains(app.beside.record_id(c.item.*$//~a member changes a login of its own that this device
+member: what another device has is not kept here~app/core/inbox.blood~s/put_copy(c, from, own, held, \[\], now)/put_copy(c, from, own, held, done_list(), now)/~a member changes a login of its own that this device
+member: those that wait hold up what is behind them~app/core/inbox.blood~s/if !later.is_empty() \&\& later.contains(.*$//~changes that wait for their logins
+member: the vault is written though nothing was taken~app/core/auto.blood~s/^                if nothing \&\& record.is_none() .*$//~changes that wait for their logins
+member: any number may wait~app/core/share.blood~s/hers >= HELD_MOST/false/~changes that wait for their logins
 member: carried as the vault's own~app/core/auto.blood~s/, item, member: id.clone(), notes:/, item, notes:/~a member at a locked device
 member: any key, locked~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.id == id }/~a member at a locked device
 member: any key, open~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.id == id }/~a member with another key
@@ -290,7 +302,10 @@ round: with no chance an order that tells~app/core/stored.blood~s/catch { _ => {
 round: what changed is waited for by itself~app/core/stored.blood~s/if !app.device.again(f, body(n.bytes)) { good = false }/if !app.device.again(f, body(n.bytes)) || !app.device.Disk.settled("slots") { good = false }/~a save writes every slot once
 round: the last wait is forgotten~app/core/stored.blood~s/^    if !app.device.Disk.settled("slots") { good = false }$//~with no random order
 round: two at once~app/core/stored.blood~s/app.device.Disk.alone(WRITING) { done = try write_held(new) }/done = try write_held(new)/~two saves at once
-round: the box is newer than the slots~app/core/session.blood~/^    let _ = o.told(mut m)$/{h;d}; /^    try { o.write(/{p;x}~after any unlock
+round: what would not be read again is written~app/core/stored.blood~s/^    keys.reads_back(s, slot, .*$//~what would not be read again
+round: what is not checked yet of an older epoch stops every save~app/core/stored.blood~s/(if wrote == now { wrote } else { .None })/wrote/~what would not be read again
+round: it is read again, and nobody looks at what it says~app/core/stored.blood~s/^    if !same { fail unwritten() }$//~what would not be read again
+round: the box is newer than the slots~app/core/session.blood~/^    let _ = o.told(mut x.decoy)$/{h;d}; /^    try { o.round(/{p;x}~after any unlock
 soon: a slot keeps the rights it had~app/core/device.blood~s/bytes, name.starts_with("slots\/"))/bytes, false)/~a file that lies elsewhere too
 round: a new vault and its decoy apart~app/core/keys.blood~s/let _ = a.stored.saved_with(.Some(d.sealed()?))?/a.stored.save()?; d.save()?/~a new vault and its decoy
 setup: what comes before the roster is refused~app/core/pair.blood~s/^        if !waits || .*$/        return .Some(move m)/~a host that passes on
@@ -301,10 +316,10 @@ scan: export asks once it is locked~app/screens/d_export.blood~s/^    s.ask_to_s
 scan: Add device asks once it is locked~app/screens/adding.blood~s/^    s.ask_to_scan("add")$//~Export and Add device say it
 scan: the page comes over a picture that is read~app/screens/scan_asks.blood~s/ || s.is_reading() || s.in_flow()/ || s.in_flow()/~two devices, both locked, with a session
 scan: an ask before its code ends at once~app/screens/scan_asks.blood~s/^    if !s.items.scans.ahead.is_empty() .*$//~Export and Add device say it
-round: the decoy has one of its own~app/core/session.blood~s/^    try { o.write(std.mem.replace(mut m.new, .None), now)? }/    if move std.mem.replace(mut m.new, .None) is .Some(d) { app.stored.write_all([move d])? }; try { o.write(.None, now)? }/~a save writes every slot once
+round: the decoy has one of its own~app/core/session.blood~s/^    try { o.round(std.mem.replace(mut x.decoy.new, .None), x, now)? }/    if move std.mem.replace(mut x.decoy.new, .None) is .Some(d) { app.stored.write_all([move d])? }; try { o.round(.None, x, now)? }/~a save writes every slot once
 round: only what changed is written~app/core/stored.blood~s/if !own { if app.device.Disk.read(f)/if false { if app.device.Disk.read(f)/~a save writes every slot once
 round: the use of a new login has one of its own~app/saves.blood~s/if then is .Form { id, .. } { s.use_now(id);/if then is .Form { id, .. } { for e in s.uses_to_share("") { all.push(e.clone()) } }; if false { let id = \"\";/~a new login is one round
-lock: it writes though nothing is new~app/jobs.blood~s/if !o.stored.recent_is_kept() {/if true {/~a new login is one round
+lock: it writes though nothing is new~app/jobs.blood~s/if o.owes || !o.stored.recent_is_kept() {/if true {/~with nothing new a Lock writes no slot
 lock: what a disk refused is not tried again~app/core/stored.blood~s/let .Some(d) = s.on_disk else { return false }/let .Some(d) = s.on_disk else { return true }/~a new login is one round
 soon: a file's rights are lost~app/core/device.blood~s/if mode != 384 { std.os.fchmod/if false { std.os.fchmod/~a file that lies elsewhere too
 last session: the files after a round are left as they were~app/core/stored.blood~s/^    after()$//~leave the files beside the slots alike
@@ -319,7 +334,30 @@ last session: an unlock writes the main vault's file anew~app/core/places.blood~
 last session: a refused save counts as told~app/core/session.blood~s/^fn Open.untold(mut o: Open) .*/fn Open.untold(mut _o: Open) { }/~takes nothing from the decoy
 last session: the roster keeps its own time~app/core/places.blood~s/"main.roster.json", "main.done.json", "main.alone.bin", "passkeys.json"/"main\/done.json", "main\/done.json", "main\/alone.bin", "passkeys.json"/~have one time
 soon: a name that was left stops it~app/core/device.blood~s/if code != std.os.EEXIST { fail/if true { fail/~a file that lies elsewhere too
+shown first: the other device waits for this disk~app/saves.blood~s/^        s.tell_own()$//~a change is shown here
+shown first: it is said to be here before the disk has it~app/flow.blood~s/^    if s.refused || s.is_running("write") || s.came.is_some() || s.todo.any({ d =>.*$//~a device shows what came
+shown first: the window writes for the agent~app/screens/d_ssh.blood~s/^    let _ = s.start(.App, .Agent { .*$/    let _ = app.ssh.keep(s.open)/~the window's own thread writes nothing
+shown first: a use is a whole save~app/saves.blood~s/^    if then is .Used {$/    if false {/~the window's own thread writes nothing
+shown first: Get's store is made anew for each use~app/saves.blood~s/^    if s.quick_of == before .*$//~the window's own thread writes nothing
+shown first: what is owed is not written at Lock~app/jobs.blood~s/if o.owes || !o/if !o/~what the log has and the disk has not
+shown first: Get's store does not wait for the agent's list~app/work.blood~s/^    if s.system.ssh.of != s.open.version { return }$//~Get's store waits for the agent's list
+shown first: a use moves one on without the other~app/saves.blood~s/^    if s.quick_of == before \&\& s.system.ssh.of == before {/    if s.quick_of == before {/~Get's store waits for the agent's list
 round: what an earlier session left is a round of its own~app/work.blood~/^    \/\/ What an earlier session left/,+1s/s.uses_to_share("")/[]/~a session makes the same saves
+waits: it goes by its size as the others~app/flow.blood~s/^    if s.open.contents.pending.is_empty() { return if few/    if true { return if few/~what waits for the owner goes to another device behind
+waits: of many parts it stays in its own~app/flow.blood~s/^        if go.is_empty() { continue }$/        if go.is_empty() || !few { continue }/~what waits for the owner goes to another device behind
+aside: not in a session~app/core/auto.blood~s/app.aside.take(mut s, delta)?)? == 0/delta)? == 0/~a change that comes from another device before its login
+aside: not over a link~app/flow.blood~s/let rest = app.aside.take(mut s, d)?$/let rest = d.clone()/~a change that comes from another device before its login
+aside: not at the unlock~app/core/beside.blood~s/let (rest, apart) = app.aside.parted(unlocked, \(delta_of.*\))?$/let (rest, apart): (Vec<u8>, Vec<Vec<u8>>) = (\1, [])/~a change that comes from another device before its login
+aside: the file goes with the first save~app/core/beside.blood~s/if apart.is_empty() { .Some(b) } else { .None }$/.Some(b)/~a change that comes from another device before its login
+aside: what the file has is not looked at again~app/core/aside.blood~s/if !std.mem.replace(mut s.sharing.aside.looked, true) {/if false {/~a change that comes from another device before its login
+aside: one that is over stays~app/core/aside.blood~s/^        if over.contains(id) { continue }$//~a change whose login comes later
+aside: the time of its reading stays~app/core/beside.blood~/^    \/\/ Read whether it counts or not: each/,/^}/s/^    app.places.even()$//~what waits beside the vault for its login is read
+aside: one session reads it and the other does not~app/core/beside.blood~/^pub fn left_apart/,/^}/s/^    let .Some(b) = app.device.Disk.read(INBOX_LOG) else { return .None }$/    if !is_main(o.stored) { return .None }; let .Some(b) = app.device.Disk.read(INBOX_LOG) else { return .None }/~what waits beside the vault for its login is read
+aside: the time of its own reading stays~app/core/aside.blood~/^fn lay/,/^}/s/^    app.places.even()$//~what waits beside the vault for its login is read
+aside: the file goes with more in it than were looked at~app/core/aside.blood~s/{ s.sharing.aside.more = true; break }/{ break }/~more changes than are looked at at once
+aside: the file stays for good~app/core/aside.blood~s/ { app.beside.drop_inbox_log(b); app.places.even() }/ { let _ = b }/~a change that comes from another device before its login
+aside: the file goes though the disk refused~app/core/aside.blood~s/if !s.refused \&\& !s.open.behind {/if true {/~what waits beside the vault for its login stays
+aside: they join at once~app/core/aside.blood~s/if waits.contains(id) { go.push/if true { go.push/~a change that comes from another device before its login
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

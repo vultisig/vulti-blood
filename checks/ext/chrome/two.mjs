@@ -49,6 +49,15 @@ async function twoVaults(b, server, app) {
   check((await front()) === "first", "no change while AutoFill asks the person");
   await app.app.ask({ do: "asking", on: false });
   await p.close();
+  // A list of several logins goes when the app brings the other vault to the front by itself, as soon as the extension hears of it.
+  await app.twins([one, { host, username: "first-two", password: "First-vault-2" }], [two]); await b.newTab(); await b.site.goto(at);
+  p = await open(); await p.click("get"); await p.waitFor("vis('list-page')", 8000); await sleep(700);
+  const kept = () => b.harness.eval("chrome.storage.session.get('held').then((x) => x.held?.credentials?.length || 0)"), had = await kept();
+  const there = (await p.eval("chrome.runtime.sendMessage({ type: 'state' }).then((s) => s.vaults.find((v) => !v.active)?.mark)"));
+  await b.harness.eval(`new Promise((r) => chrome.runtime.sendNativeMessage(${JSON.stringify(process.env.VB_HOST)}, { type: "front", t: "front", mark: ${JSON.stringify(there)} }, r))`);
+  for (let i = 0; i < 60 && await kept(); i++) await sleep(50);
+  check(had === 2 && (await front()) === "second" && (await kept()) === 0, "several logins of the first vault, the second comes to the front in the app: the list is gone", [had, await front(), await kept()]);
+  await p.close();
   const wrong = results.filter((r) => !r).length;
   console.log(`${results.length - wrong} of ${results.length} checks with two vaults`);
   return wrong;

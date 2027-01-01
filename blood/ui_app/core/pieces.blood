@@ -14,7 +14,7 @@ namespace app.pieces
 
 /// `keepFor`, `backWait`, `backFor`, `holdFor`, `maxPerGet`, `maxFixed`
 pub const KEEP_FOR: u64 = 600
-const BACK_WAIT: u64 = 120
+pub const BACK_WAIT: u64 = 120
 const BACK_FOR: u64 = 60
 const HOLD_FOR: u64 = 60
 const MOST_PER_GET: u64 = 3
@@ -206,17 +206,12 @@ pub fn Model.post(mut m: Model, id: str, host: str, username: str, t: vault.entr
     true
 }
 
-/// A Get in this app: one login's half at once; several logins' wait until one is opened.
+/// A Get in this app: one login's half at once; one of several goes when it is opened (`picked`), from the list itself, which has it for as long as it is shown.
 pub fn Model.found(mut m: Model, all: [app.quick.Found], w: Who, now: u64) needs { key_shares.Vc } {
     m.let_go()
     if all.len() == 1 {
         if all[0].totp is .Some(t) { let _ = m.post(app.ssh.uuid(), all[0].site, all[0].username, t, now, false, true, [], w, now) }
-        return
     }
-    let halves: Vec<Piece> = []
-    // Halves alone: a whole code's copy would be dropped by `hold` as it is.
-    for f in all { if f.totp is .Some(t) { if t.piece != 0 { halves.push(Piece { host: f.site.clone(), username: vault.text.own(f.username), totp: t.twin(), at: now }) } } }
-    m.hold("", move halves, now)
 }
 /// The same of a browser's Get on `host`: its own login is told by `used`.
 pub fn Model.hold(mut m: Model, host: str, move all: Vec<Piece>, now: u64) {
@@ -224,22 +219,17 @@ pub fn Model.hold(mut m: Model, host: str, move all: Vec<Piece>, now: u64) {
     all.retain { p => p.totp.piece != 0 }
     if !all.is_empty() { m.held = .Some(Held { host: host.clone(), all: move all, at: now }) }
 }
-fn Model.of_held(m: Model, host: str, username: str, picked: bool, now: u64) -> Option<Piece> {
+fn Model.of_held(m: Model, host: str, username: str, now: u64) -> Option<Piece> {
     let .Some(h) = m.held else { return .None }
-    if now >= h.at + HOLD_FOR || (!picked && h.host != host) { return .None }
-    for p in h.all { if p.username == username && (!picked || p.host == host) { return .Some(p.twin()) } }
+    if now >= h.at + HOLD_FOR || h.host != host { return .None }
+    for p in h.all { if p.username == username { return .Some(p.twin()) } }
     .None
 }
-/// One of several was opened from the list.
-pub fn Model.picked(mut m: Model, site: str, username: str, w: Who, now: u64) needs { key_shares.Vc } {
-    let .Some(p) = m.of_held(site, username, true, now) else { return }
-    let x = p
-    let _ = m.post(app.ssh.uuid(), x.host, x.username, x.totp, now, false, true, [], w, now)
-    x.wipe()
-}
+/// One of several was opened from the list, however long after the Get.
+pub fn Model.picked(mut m: Model, f: app.quick.Found, w: Who, now: u64) needs { key_shares.Vc } { if f.totp is .Some(t) { let _ = m.post(app.ssh.uuid(), f.site, f.username, t, now, false, true, [], w, now) } }
 /// The browser filled `username` on `host`: its half goes, and the code is wanted back. Its id; "": there was none.
 pub fn Model.used(mut m: Model, host: str, username: str, w: Who, now: u64) -> str needs { key_shares.Vc } {
-    let .Some(p) = m.of_held(host, username, false, now) else { return "" }
+    let .Some(p) = m.of_held(host, username, now) else { return "" }
     let x = p
     defer x.wipe()
     let id = app.ssh.uuid()
