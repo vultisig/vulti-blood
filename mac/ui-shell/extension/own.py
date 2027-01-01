@@ -20,6 +20,8 @@ if os.environ.get("VB_KIND") == "release":
 else:
     HOST, NAME = [subprocess.run(["sh", str(ROOT / "mac/ui-shell/own-name.sh"), n], capture_output=True, text=True, check=True).stdout.strip() for n in ("HOST", "NAME")]
 KEY = (Path(__file__).parent / "key.pub").read_text().strip()
+# The app's own number (decision 103), which the browser's page of extensions shows, and not the 26.9 that blood/ext/browser came from.
+VERSION = re.search(r"(?m)^VERSION=(\S+)$", (ROOT / "release/version").read_text())[1]
 # The real app's, at 3f6bfc16: BrowserService.swift 13 to 25, extension/manifest.json and background.js.
 REAL_HOST = "com.vulti.host"
 REAL_IDS = ["lpoabbcehnneneflmhfkmfahdhieedgm", "cdjidhmjomifpbpcpkfaafcplpjeffge", "vulti@vulti.app"]
@@ -55,16 +57,16 @@ def make(src, to):
     js = (to / "background.js").read_text()
     if js.count(REAL_LINE) != 1 or js.count(REAL_HOST) != 1:
         die("background.js does not name its host where this expects it: look at it, and mend this script")
-    m["key"], m["name"] = KEY, NAME
+    m["key"], m["name"], m["version"] = KEY, NAME, VERSION
     m.setdefault("action", {})["default_title"] = NAME
     # The add-on's id for Firefox is put in by the app when it installs the copy.
     (to / "manifest.json").write_text(json.dumps(m, indent=2, ensure_ascii=False) + "\n")
     (to / "background.js").write_text(js.replace(REAL_LINE, OUR_LINE))
 
 
-def said(folder):
-    """The version of the extension in a folder, and the number of what its worker and popup say to each other."""
-    return "{}, API {}".format(json.loads((folder / "manifest.json").read_text()).get("version"), "/".join(re.findall(r"\bconst API\s*=\s*(\d+)", (folder / "background.js").read_text())) or "none")
+def said(folder, version=None):
+    """The version of the extension in a folder (or the one it should have), and the number of what its worker and popup say to each other."""
+    return "{}, API {}".format(version or json.loads((folder / "manifest.json").read_text()).get("version"), "/".join(re.findall(r"\bconst API\s*=\s*(\d+)", (folder / "background.js").read_text())) or "none")
 
 
 def check(bundle):
@@ -91,7 +93,7 @@ def check(bundle):
         elif id_of(KEY) in REAL_IDS:
             wrong.append("the experiment's key is the real app's")
         # The blanks are out of the copy in Safari's extension (mac/ext/browser/slim.mjs).
-        theirs, ours = said(ext), said(SOURCE)
+        theirs, ours = said(ext), said(SOURCE, VERSION)
         if theirs != ours:
             wrong.append(f"{ext.relative_to(bundle)} is another version ({theirs}) than blood/ext/browser ({ours})")
         red = subprocess.run([sys.executable, "-B", str(Path(__file__).with_name("icons.py")), "check", str(ext)], capture_output=True, text=True)

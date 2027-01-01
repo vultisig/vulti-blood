@@ -714,10 +714,13 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 
+const UNCHECKED: str = "That copy could not be checked. Save it again in another place."
 /// The picture of a vault on one device was saved once more. Where it went the app can't see: the page asks for two places.
-/// `path`: the file; a phone gives its name alone, or none, and then each save counts.
-pub fn App.copy_saved(mut s: App, path: str) {
+/// `path`: the file; Android gives its name alone, or none, and then each save counts. `checked`: it was read back, and is this picture.
+pub fn App.copy_saved(mut s: App, path: str, checked: bool = true) {
     if s.step != .Picture || s.screen != .EmergencyPicture || s.picture.is_none() { return }
+    // Apple's Files may name the folder, or a file that it did not write: what could not be read back as this picture is no copy.
+    if !checked && s.words.os.apple() { s.picture_error = UNCHECKED; s.version += 1; return }
     if path.contains("/") || path.contains("\\") {
         if s.kept_at.contains(path) { s.picture_error = "The first copy is there already. Save the second one in another place."; s.version += 1; return }
         s.kept_at.push(path.clone())

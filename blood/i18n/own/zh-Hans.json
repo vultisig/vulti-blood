@@ -127,6 +127,7 @@
   "The SSH key was not deleted from this device.": "SSH 密钥未从此设备删除。",
   "The agent wants to use {0} on {1}. Its password would go there, and if the login moves there, your own Get and AutoFill go there too. Allow it only if you know that the new site belongs to the same service.": "代理想在 {1} 上使用 {0}。密码会发送到那里；如果登录信息移到那里，你自己的“获取”和自动填充也会用于那里。只有在你确定新网站属于同一服务时才允许。",
   "The backup wasn't written: a file couldn't be read. Vulti will try again.": "备份未写入：有一个文件无法读取。Vulti 会再次尝试。",
+  "That copy could not be checked. Save it again in another place.": "无法检查此副本。请将其重新存储在其他地方。",
   "The first copy is there already. Save the second one in another place.": "第一份副本已在那里。请将第二份存储在其他地方。",
   "The key this device opens it with is missing. Nothing was changed. If you installed another version of Vulti over this one, put the one before back: it may still open it.": "缺少此设备用来打开它的密钥。未作任何更改。如果你在此版本之上安装了其他版本的 Vulti，请恢复之前的版本：它可能仍能打开保险库。",
   "The keychain did not delete the SSH key from this Mac.": "钥匙串未从此 Mac 删除 SSH 密钥。",

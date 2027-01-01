@@ -32,7 +32,7 @@ unset UI_TREE EMULATOR TEST_KEYS TEST_BROWSER APP_ID ABI     # UI_REV is build.s
 sh "$vb_root/android/ui_shell/workspace.sh" "$w/ws" > "$w/workspace.log" 2>&1 || { tail -20 "$w/workspace.log" >&2; exit 1; }
 (cd "$w/ws" && blood build app --emit cdylib --target android-arm64 -o libapp.so) > "$w/blood.log" 2>&1 || { tail -30 "$w/blood.log" >&2; exit 1; }
 python3 "$vb_root/android/ui_shell/tests/native-library.py" "$w/ws/libapp.so" > "$w/native.log" 2>&1 || { cat "$w/native.log" >&2; exit 1; }
-slug=$(printf %s "$name" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//'); base=$slug-android-$VB_VERSION-$VB_BUILD-arm64-v8a-unsigned
+slug=$(printf %s "$name" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//'); base=$slug-android-$VB_VERSION-arm64-v8a-unsigned
 WORDS=$w/words/i18n/words sh "$vb_root/android/ui_shell/apk.sh" "$w/ws/libapp.so" "$w/pkg/$base.apk" "$w/pkg/$base.aab" > "$w/apk.log" 2>&1 || { tail -20 "$w/apk.log" >&2; exit 1; }
 # What Play will make of the bundle: bundletool must be able to cut an APK from it.
 java -jar "$VB_BUNDLETOOL" build-apks --bundle="$w/pkg/$base.aab" --output="$w/universal.apks" --mode=universal --aapt2="$ANDROID_HOME/build-tools/$VB_PIN_ANDROID_BUILD_TOOLS/aapt2" > "$w/build-apks.log" 2>&1 || { cat "$w/build-apks.log" >&2; exit 1; }

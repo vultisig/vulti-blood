@@ -1171,7 +1171,7 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
         // No key and no picture of one stays in the app for it.
         .KeySaved => {
             s.picture_error = if a is .Failed { "Not saved" } else { "" }
-            if a is .CheckedSave { path, .. } { s.copy_saved(path) } else if a is .Saved { path } { s.copy_saved(path) }
+            if a is .CheckedSave { path, .. } { s.copy_saved(path) } else if a is .Saved { path } { s.copy_saved(path, false) }
             app.host.wipe(move a)
         }
         .KeyInPhotos => {

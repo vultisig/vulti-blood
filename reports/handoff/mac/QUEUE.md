@@ -1699,6 +1699,10 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 191. **What the Mac's app costs when nobody looks** (to 174 (3)'s 4.8 % and 0.7 %; after 189, on the build that is installed). Locked, 60 s after the start, window minimised: the processor's share over 30 s, once with the other devices' apps closed and once with them open. Then the window in full sight, locked, 30 s. Where it is over 1 % minimised or over 10 % in sight, a `sample` of the process for 5 s. Say for each: minimised, covered or in sight, for certain.
 
+192. **The owner's yes for 189, and its turn.** On 2027-01-01, after 14:07 UTC, the owner answered "Yes" in the cloud session to: start the Mac upgrade rehearsal, including registering the test app in their Apple account. It covers 189 (a) to (h) and, in (a), the ids `org.vulti.blood.upgrade`, `.autofill`, `.safari` and their group, for development, team 243DQ8379V; nothing else: not the install of 4463 (187), not the iPhone's or the Pixel's rehearsal, not anything of `org.vulti.app`. Your own rules on whose word you take stay as they are. 189 comes before the other open entries. Take `vulti-wip/in-place-names-2` at 2d8bdfc34 or later. Begin with what needs no person ((a), (b), the build of (d)), then call the owner once for the Touch IDs of (c) to (h) together.
+
+**Note, 2027-01-01, the version (decision 103, the owner's word):** a build is called 26.XX and by nothing else, in what you write and say to the owner. What these entries call 4464 is 26.64, 4465 is 26.65, and so on. Builds up to 4463 say "26.46" in the app; that was our fault and ends with 26.64.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
