@@ -95,6 +95,7 @@ jobs:
       - { name: Start anew over a file that another program holds, if: "!cancelled()", run: 'checks/windows/runner.sh $P anew' }
       - { name: A disk that never answers, if: "!cancelled()", run: 'checks/windows/runner.sh $P never' }
       - { name: Killed in the middle of a save, if: "!cancelled()", run: 'checks/windows/runner.sh $P killed' }
+      - { name: The session ends after Save, if: "!cancelled()", run: 'checks/windows/runner.sh $P quit' }
       - { name: The C that reads what comes from outside is fuzzed, if: "!cancelled()", run: 'checks/windows/runner.sh $P fuzz' }
       - { name: A fault leaves no dump, if: "!cancelled()", run: 'checks/windows/runner.sh $P fault' }
       - { name: The toolkit's own test, if: "!cancelled()", run: 'checks/windows/runner.sh $P toolkit' }
