@@ -116,4 +116,10 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
    - **Then on the real watch,** with the owner's yes for the install: the first-match scan and the delay (ten asks), on the wrist and off it with the app closed, Bluetooth off and on, a restart without opening the app, how the notice looks, then the night for the battery.
    - **The new lines' translations** come with the landing: list them in your report, in English.
 
+18. **The pins kept beside the share** (the security session, before it reads the code; write it so, or say where it is so already).
+   - **A second sealed file,** not in the clear: the same keystore key (works only while the watch is unlocked), its own name in the additional data, in the same no-backup folder, by the code that is there. No new key and no new format.
+   - **In it only:** the owners' public keys, the phone's name for the notice, the co-signer's own id. Not the vault's public key, its mark, the pieces or how many codes there are.
+   - **It follows the share's file:** written after it, made anew when that is newer or the two don't agree, deleted before it. After the tap the pin is checked once more against the share's own list: the copy only opens the channel, and a device that was taken out must not get past that (a test for it).
+   - **Nothing is written at an ask:** no "last asked"; the pace's counters count notices alone.
+
 ## Done
