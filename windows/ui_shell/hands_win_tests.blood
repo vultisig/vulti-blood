@@ -71,6 +71,8 @@ test "Windows panel workers preserve file limits and the multi-photo missed coun
         std.sys.Fs.write(path, [1, 2, 3])?
         assert read_selected(desk, 4, path.clone(), 2, false, .None) is .TooLarge { .. }
         assert read_selected(desk, 4, absent.clone(), 2, false, .None) is .Failed
+        let was = std.sys.Fs.read(path)?
+        assert read_selected(desk, 4, path.clone(), NEVER_OVER, false, .Some(b"another key".to_vec())) is .Taken && std.sys.Fs.read(path)? == was
         let .File { bytes, .. } = move read_selected(desk, 4, path.clone(), 3, false, .None) else { assert false; return }
         let b = move bytes
         assert b.len() == 3

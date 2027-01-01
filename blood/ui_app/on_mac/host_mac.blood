@@ -127,6 +127,7 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
             .DayAndTime { at } => told(ui_shell.words.Words.date(at, .DayTime))
             .Time { at } => told(ui_shell.words.Words.date(at, .Time))
             .When { at, now } => match ui_shell.words.when(at, now) { .Today => told("today"), .Yesterday => told("yesterday"), .Earlier => .No }
+            .Calendar { at } => told("${ui_shell.words.day_number(at)}")
             .Size { bytes } => told(ui_shell.words.Words.bytes(bytes))
             .Number { n, language } => told(ui_shell.words.Words.number(n, language))
             .Device => told(ui_shell.words.device())

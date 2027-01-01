@@ -605,6 +605,53 @@ pub fn drop_done_by(mut log: Option<std.Set<str>>) -> u64 needs { app.device.Dis
     gone.len()
 }
 
+/// What was saved while locked beside a vault that had lost what opens it waits in that place, sealed to this same vault, and nobody would look there: once its backup is restored
+/// into the second place, those saves are copied here. They stay there too. One that came already, or is in the vault, is passed over. How many came.
+pub fn from_twin() -> u64 needs { app.device.Disk } {
+    let all = app.device.Disk.twin_names(FOLDER)
+    if all.is_empty() { return 0 }
+    let .Some(main) = app.device.Disk.read(app.stored.MAIN) else { return 0 }
+    if app.device.Disk.checked_read(DONE).is_none() { return 0 }
+    let mark = mark_of(main)
+    let held = done_list()
+    for n in items(main) { if app.device.Disk.read("$FOLDER/$n.bin") is .Some(b) { held.push(hash_of(b)) } }
+    let came: u64 = 0
+    for f in all {
+        if !f.ends_with(".bin") { continue }
+        let n = f[0..f.len() - 4].clone()
+        let .Some(.Some(b)) = app.device.Disk.twin("$FOLDER/$f") else { continue }
+        if b.len() <= 8 || b[0..8] != mark || b.len() - 8 > SAVE_MOST { continue }
+        let hash = hash_of(b)
+        if held.contains(hash) || app.device.Disk.checked_read("$FOLDER/$f") != .Some(.None) { continue }
+        // Whose it is stands beside it: where that cannot be read, it is not taken for the vault's own.
+        let .Some(meta) = app.device.Disk.twin("$FOLDER/$n.meta") else { continue }
+        if !file_came(meta) { continue }
+        let good = true
+        for end in ["meta", "notes", "note"] {
+            let what = if end == "meta" { meta.clone() } else { app.device.Disk.twin("$FOLDER/$n.$end") ?? .None }
+            if what is .Some(x) { if !app.device.Disk.write("$FOLDER/$n.$end", x) && end == "meta" { good = false; break } }
+        }
+        if !good || !app.device.Disk.write("$FOLDER/$f", b) {
+            if app.device.Disk.checked_remove("$FOLDER/$f").is_some() { drop([n]) }
+            continue
+        }
+        held.push(hash)
+        came += 1
+    }
+    came
+}
+/// The file that a save is about, if it lies there still. False: it does, and did not come.
+fn file_came(meta: Option<Vec<u8>>) -> bool needs { app.device.Disk } {
+    let .Some(m) = meta else { return true }
+    let blob = field_of(json_of(m), "blob")
+    if !app.blobs.is_id(blob) || app.device.Disk.read("blobs/$blob").is_some() { return true }
+    match app.device.Disk.twin("blobs/$blob") {
+        .Some(.Some(data)) => app.device.Disk.write("blobs/$blob", data)
+        .Some(.None) => true
+        .None => false
+    }
+}
+
 /// A member's change that waits for its login (`app.share.Taking.later`). The vault has not taken it, or it would not wait: so it is kept whatever the list of those that are
 /// settled says, since a device that was told that another had it put it there. True: it is here.
 pub fn keep_waiting(c: Carried, from: str, own: [u8], held: Vec<str>, now: u64) -> bool needs { app.device.Disk, key_shares.Vc } { held.contains(c.hash) || put_copy(c, from, own, held, [], now) == .Kept }

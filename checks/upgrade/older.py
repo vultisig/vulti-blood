@@ -48,7 +48,7 @@ for v, decoy in [(v, d) for v in versions for d in (False, True)]:
     if lost:
         check("Backup saved as" not in t, f"{v}: no backup is saved that nobody can open")
         # The first key's picture has its name in both places where the walk saves one: the new key's two copies would be one file, which the app refuses.
-        for p in (f / "store").glob("saved*/Picture.png"):
+        for p in (f / "store").glob("saved*/Picture*.png"):
             p.unlink()
         t = run(f, ["wait\tlocked\t8", "press\tUnlock", "wait\tkeyopen\t3", "drop\tnewpicture.png", "wait\temergencyopen\t30", f"type\tVault name\t{NAME}", "press\tOpen", "wait\tkeepbackup\t20", "press\tMake a new key"]
                 # After a new key the page says so, and what of the old picture; then Done.

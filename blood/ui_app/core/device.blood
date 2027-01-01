@@ -15,6 +15,9 @@ pub service Disk {
     fn vaults(_action: VaultAction) -> Option<VaultInfo> { .None }
     /// `read` in the vault that is not in front. None where there is none, or no such file.
     fn read_other(_name: str) -> Option<Vec<u8>> { .None }
+    /// In the other place, if what lies there is this same vault, byte for byte (`app.places.Home.twin`): what a file holds, as `checked_read`, and the files of a folder.
+    fn twin(_name: str) -> Option<Option<Vec<u8>>> { .None }
+    fn twin_names(_folder: str) -> Vec<str> { [] }
     fn read(name: str) -> Option<Vec<u8>>;
     /// Outer None is an I/O failure. Only a confirmed missing file is Some(None): not one whose whole folder has gone away (`stands`).
     fn checked_read(name: str) -> Option<Option<Vec<u8>>>;
@@ -149,6 +152,11 @@ pub service Keys {
     fn person(reason: str) -> bool;
     /// The x-coordinate of the quick key times `peer` (X9.63), after `person`.
     fn ecdh(peer: [u8], mut out: [u8]) -> bool;
+    /// The same by a key that is for finding the vaults' slots alone. None: this device has none, and the quick key finds them. Android has one, as the released
+    /// app there (Keys.kt, `SlotKey`).
+    fn slot_ecdh(_peer: [u8], mut _out: [u8]) -> Option<bool> { .None }
+    /// Whether slots by the quick key may be here too: this app made them before it had the other.
+    fn slots_by_quick() -> bool { false }
     /// `ownIdentity`: this device's identity, 2,017 bytes; not secret.
     fn identity() -> Vec<u8>;
     /// The quick key's public point (X9.63).
@@ -395,10 +403,15 @@ pub layer Memory(files: std.sync.Shared<std.sync.Mutex<Files>>): Disk {
 /// `mute`: as a real key that refuses, its identity signs nothing.
 /// `strict`: as real keys (core/device_keys.blood), none works but under a check, a job's own or the open vault's.
 /// `holds`: with a vault open it answers nothing until that is locked, and then no more: a Lock always comes while Get's store is being made (onlooker.py).
-pub struct Soft { strict: bool = false, mute: bool = false, holds: bool = false, mine: bool = false, kept: bool = false, key: quick.SoftwareDeviceKey, public: Vec<u8>, identity: Vec<u8>, ec: Vec<u8>, seed: Vec<u8>, yes: bool, ssh: Vec<(Vec<u8>, Vec<u8>)> = [], ssh_made: u64 = 0 }
+pub struct Soft { strict: bool = false, mute: bool = false, holds: bool = false, mine: bool = false, asked: Vec<u64> = [], kept: bool = false, key: quick.SoftwareDeviceKey, public: Vec<u8>, identity: Vec<u8>, ec: Vec<u8>, seed: Vec<u8>, yes: bool, ssh: Vec<(Vec<u8>, Vec<u8>)> = [], ssh_made: u64 = 0 }
 
 /// From 32 bytes of each: the quick key, the identity's P-256 key and its ML-DSA seed.
 fn Soft.may(s: Soft) -> bool { !s.strict || s.mine || s.kept }
+/// `asked`: the threads whose own check holds, as with the real keys (`device_keys.Real`): what another job's end says is nothing to it. `mine` is that of the one that asks now.
+pub fn Soft.may_by(mut s: Soft, by: u64) -> bool { s.mine = s.asked.contains(by); s.may() }
+pub fn Soft.person(mut s: Soft, by: u64) -> bool { s.done(by); if s.yes { s.asked.push(by) }; s.yes }
+pub fn Soft.done(mut s: Soft, by: u64) { s.asked.retain { x => x != by } }
+pub fn Soft.keep(mut s: Soft, by: u64) { if s.asked.contains(by) { s.kept = true; s.done(by) } }
 
 pub fn Soft.of(quick_key: [u8; 32], ec: [u8], seed: [u8]) -> Soft fails { app.call.Fault } {
     let k = try { quick.SoftwareDeviceKey.from_bytes(quick_key)? } catch { _ => { fail app.call.Fault { tag: app.call.BROKEN, why: "key" } } }
@@ -477,14 +490,14 @@ pub layer Software(soft: view Soft): Keys {
 
 /// The same behind a lock: the app's threads ask it at once.
 pub layer Guarded(soft: std.sync.Shared<std.sync.Mutex<Soft>>): Keys {
-    fn person(_reason: str) -> bool { std.sync.Shared.with_mutex<Soft, bool>(soft, |mut s: Soft| -> bool { s.mine = s.yes; s.yes }) }
-    fn done() { std.sync.Shared.with_mutex<Soft, ()>(soft, |mut s: Soft| { s.mine = false }) }
-    fn keep() { std.sync.Shared.with_mutex<Soft, ()>(soft, |mut s: Soft| { if s.mine { s.kept = true; s.mine = false } }) }
+    fn person(_reason: str) -> bool { std.sync.Shared.with_mutex<Soft, bool>(soft, |mut s: Soft| -> bool { s.person(std.perf.thread_id()) }) }
+    fn done() { std.sync.Shared.with_mutex<Soft, ()>(soft, |mut s: Soft| s.done(std.perf.thread_id())) }
+    fn keep() { std.sync.Shared.with_mutex<Soft, ()>(soft, |mut s: Soft| s.keep(std.perf.thread_id())) }
     fn let_go() { std.sync.Shared.with_mutex<Soft, ()>(soft, |mut s: Soft| { s.kept = false }) }
     fn ecdh(peer: [u8], mut out: [u8]) -> bool {
-        while std.sync.Shared.with_mutex<Soft, bool>(soft, |mut s: Soft| -> bool { s.holds && s.kept && !s.mine }) { }
+        while std.sync.Shared.with_mutex<Soft, bool>(soft, |mut s: Soft| -> bool { s.holds && s.kept && !s.asked.contains(std.perf.thread_id()) }) { }
         // The answer comes out as a value: 32 bytes, wiped here.
-        let x = std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { if s.may() { s.shared_with(peer) } else { [] } })
+        let x = std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { if s.may_by(std.perf.thread_id()) { s.shared_with(peer) } else { [] } })
         defer x.zeroize()
         if x.len() != 32 || out.len() < 32 { return false }
         std.slice.copy_bytes(mut out, x) == 32
@@ -496,7 +509,7 @@ pub layer Guarded(soft: std.sync.Shared<std.sync.Mutex<Soft>>): Keys {
     fn seed() -> Vec<u8> { std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { s.seed.clone() }) }
     fn enclave() -> bool { false }
     fn ssh_make() -> Vec<u8> { std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { s.new_ssh() }) }
-    fn ssh_sign(blob: [u8], message: [u8]) -> Vec<u8> { std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { if s.may() { s.sign_ssh(blob, message) } else { [] } }) }
+    fn ssh_sign(blob: [u8], message: [u8]) -> Vec<u8> { std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { if s.may_by(std.perf.thread_id()) { s.sign_ssh(blob, message) } else { [] } }) }
     fn ssh_drop(blob: [u8]) -> bool { std.sync.Shared.with_mutex<Soft, bool>(soft, |mut s: Soft| -> bool { s.drop_ssh(blob) }) }
 }
 

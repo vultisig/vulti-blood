@@ -374,3 +374,34 @@ test "a keychain that opens while it is asked makes no quick key where a vault i
         } }
     } }
 }
+
+/// On a thread of its own: uses the key without a check, and ends as a job does.
+fn another_job(move k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>) {
+    provide { app.device.Guarded(k) } {
+        let out = std.Vec.zeroed_u8(32)
+        assert !app.device.Keys.ecdh(app.device.Keys.public(), mut out)
+        app.device.Keys.done()
+    }
+    std.sync.Shared.release_mutex<app.device.Soft>(move k)
+}
+test "the stand-in for the device's keys: the end of one job takes no check from another, and no job goes by another's" {
+    provide { std.sys.Host, std.sys.Threads.Live } { try {
+        let soft = app.core_tests.soft_of(1)?
+        soft.strict = true
+        let k = std.sync.Shared.new_mutex<app.device.Soft>(move soft)
+        defer std.sync.Shared.release_mutex<app.device.Soft>(move k)
+        provide { app.device.Guarded(k) } {
+            let out = std.Vec.zeroed_u8(32)
+            let peer = app.device.Keys.public()
+            assert !app.device.Keys.ecdh(peer, mut out) && app.device.Keys.person("open")
+            match move std.sys.Thread.spawn(k.share(), std.sys.Thread.Options {}, { move k => another_job(move k) }) { .Ok(t) => std.sys.Thread.join(move t), .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; another_job(move arg); assert false } }
+            assert app.device.Keys.ecdh(peer, mut out)
+            app.device.Keys.keep()
+            app.device.Keys.done()
+            // The open vault's: every job goes by it, until it is let go.
+            assert app.device.Keys.ecdh(peer, mut out)
+            app.device.Keys.let_go()
+            assert !app.device.Keys.ecdh(peer, mut out)
+        }
+    } catch { e => { let _: app.call.Fault = e; assert false } } }
+}

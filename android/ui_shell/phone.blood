@@ -73,6 +73,7 @@ const PERMITS: i32 = 55
 const HOLD: i32 = 56
 const LOOKS: i32 = 57
 const GUARD: i32 = 62
+const INHERIT: i32 = 63
 
 /// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front; it is again.
 pub const RANG: i32 = 1
@@ -199,7 +200,7 @@ pub fn since_start_ms() -> u64 needs { Java } { Java.boot() / 1000000 }
 
 /// SECRET: the seed. `wipe` it at the end. `kept`: the vault is open, by a check that was given for it. `refused`: the person was asked again since, and said
 /// no. `again`: this job has asked, and the key has not answered since. `why`: what they are asked then ("Update quick access").
-pub struct Held { ready: bool = false, soft: bool = false, point: Vec<u8> = [], identity: Vec<u8> = [], quick: Vec<u8> = [], seed: Vec<u8> = [], kept: bool = false, refused: bool = false, again: bool = false, why: str = "" }
+pub struct Held { ready: bool = false, soft: bool = false, released: bool = false, point: Vec<u8> = [], identity: Vec<u8> = [], quick: Vec<u8> = [], seed: Vec<u8> = [], kept: bool = false, refused: bool = false, again: bool = false, why: str = "" }
 pub fn Held.wipe(mut h: Held) { h.seed.zeroize() }
 
 fn held<R>(h: std.sync.Shared<std.sync.Mutex<Held>>, f: |mut Held| -> R) -> R { std.sync.Shared.with_mutex<Held, R>(h, f) }
@@ -227,7 +228,8 @@ pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Sh
         held(all, |mut h: Held| {
             if h.ready { return }
             h.ready = true
-            h.soft = b[1] != 0
+            h.soft = b[1] & 1 != 0
+            h.released = b[1] & 2 != 0
             h.point = b[2..67].to_vec()
             h.seed = b[67..99].to_vec()
             h.quick = b[99..].to_vec()
@@ -247,23 +249,10 @@ pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Sh
     // The quick key's point too: the phone's lock may be removed and set again before the next one, and the key is another then.
     fn let_go() { held(all, |mut h: Held| { h.kept = false; h.refused = false; h.quick = [] }) }
 
-    fn ecdh(peer: [u8], mut out: [u8]) -> bool {
-        if !std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { m }) && !held(all, |mut h: Held| -> bool { h.kept }) { return false }
-        let .Some(first) = asked(AGREE, peer, []) else { return false }
-        let x = move first
-        defer x.zeroize()
-        if x.len() == 1 && waits {
-            let (kept, why) = held(all, |mut h: Held| -> (bool, str) { (h.kept && !h.refused && !std.mem.replace(mut h.again, true), h.why.clone()) })
-            if !kept { return false }
-            if asked(PERSON, std.bytes.of_str(why), []).is_none() { held(all, |mut h: Held| { h.refused = true }); return false }
-            x = asked(AGREE, peer, []) ?? { return false }
-        }
-        // The phone's lock was removed, and the key went with it: the next one is another.
-        if x.is_empty() { held(all, |mut h: Held| { h.quick = [] }) }
-        // It answers: when it stops again, its 15 seconds were too few for all the sites, and the person may be asked once more.
-        if waits && x.len() == 32 { held(all, |mut h: Held| { h.again = false }) }
-        x.len() == 32 && out.len() >= 32 && std.slice.copy_bytes(mut out, x) == 32
-    }
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool { agreed(all, mine, waits, peer, [], mut out) }
+    fn slot_ecdh(peer: [u8], mut out: [u8]) -> Option<bool> { .Some(agreed(all, mine, waits, peer, [1], mut out)) }
+    // The released app never found a slot by its quick key; builds of this app before 2027 knew no other.
+    fn slots_by_quick() -> bool { held(all, |mut h: Held| -> bool { !h.released }) }
     /// A phone that had no lock when the app began may have one now.
     fn public() -> Vec<u8> {
         let had = held(all, |mut h: Held| -> Vec<u8> { h.quick.clone() })
@@ -281,6 +270,25 @@ pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Sh
     fn ssh_make() -> Vec<u8> { [] }
     fn ssh_sign(_blob: [u8], _message: [u8]) -> Vec<u8> { [] }
     fn ssh_drop(_blob: [u8]) -> bool { true }
+}
+
+/// The quick key's answer, or the slot key's where `slot` is a byte.
+fn agreed(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Shared<std.sync.Mutex<bool>>, waits: bool, peer: [u8], slot: [u8], mut out: [u8]) -> bool needs { Java } {
+    if !std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { m }) && !held(all, |mut h: Held| -> bool { h.kept }) { return false }
+    let .Some(first) = asked(AGREE, peer, slot) else { return false }
+    let x = move first
+    defer x.zeroize()
+    if x.len() == 1 && waits {
+        let (kept, why) = held(all, |mut h: Held| -> (bool, str) { (h.kept && !h.refused && !std.mem.replace(mut h.again, true), h.why.clone()) })
+        if !kept { return false }
+        if asked(PERSON, std.bytes.of_str(why), []).is_none() { held(all, |mut h: Held| { h.refused = true }); return false }
+        x = asked(AGREE, peer, slot) ?? { return false }
+    }
+    // The phone's lock was removed, and the key went with it: the next one is another.
+    if x.is_empty() { held(all, |mut h: Held| { h.quick = [] }) }
+    // It answers: when it stops again, its 15 seconds were too few for all the sites, and the person may be asked once more.
+    if waits && x.len() == 32 { held(all, |mut h: Held| { h.again = false }) }
+    x.len() == 32 && out.len() >= 32 && std.slice.copy_bytes(mut out, x) == 32
 }
 
 /// The network's two identities (app.net_identity), tailcat's and iroh's, each sealed by a key of the keystore of its own that asks nobody: DeviceKeys.java,
@@ -307,22 +315,35 @@ pub fn network() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service:
 
 // ------------------------------------------------------------- files
 
-/// The app's folder (`app.device.Folder`), and the files that another app lent: `/lent/<number>/<name>`, which Phone.java holds in memory.
-pub layer Lent(move root: str): app.device.Disk needs { Java, std.sys.Fs, std.os.Libc } {
-    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_read(name) } }
-    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_remove(name) } }
-    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Folder(root.clone()) } { app.device.Disk.read(name) } }
-    fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Folder(root.clone()) } { app.device.Disk.write(name, bytes) } }
-    fn soon(name: str, bytes: [u8]) -> Option<bool> { provide { app.device.Folder(root.clone()) } { app.device.Disk.soon(name, bytes) } }
-    fn settled(folder: str) -> bool { provide { app.device.Folder(root.clone()) } { app.device.Disk.settled(folder) } }
-    fn remove(name: str) { provide { app.device.Folder(root.clone()) } { app.device.Disk.remove(name) } }
-    fn names(folder: str) -> Vec<str> { provide { app.device.Folder(root.clone()) } { app.device.Disk.names(folder) } }
-    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_names(folder) } }
-    fn changed(name: str) -> u64 { provide { app.device.Folder(root.clone()) } { app.device.Disk.changed(name) } }
-    fn alone(name: str, f: || -> ()) { provide { app.device.Folder(root.clone()) } { app.device.Disk.alone(name) { f() } } }
-    fn set_aside(to: str) -> Option<str> { provide { app.device.Folder(root.clone()) } { app.device.Disk.set_aside(to) } }
+/// Java's folder for the app's files (Place.java): `no_backup`, or in a build that takes the released app's place that app's `no_backup/vulti`, whose store is read
+/// by its own names. The vault in front is told once; only `Lent.vaults` changes it, when nothing of the one before runs.
+pub fn front(folder: str) -> app.released.Place needs { std.sys.Fs, std.os.Libc, Java } {
+    let at = app.released.here(folder, folder.ends_with("/no_backup/vulti"))
+    if at.released && at.home.is_some() { if asked(INHERIT, [], []) is .Some(b) { app.inherit.take(at.root, parts(b), Java.boot()) } }
+    at
+}
+pub fn placed(at: std.sync.Shared<std.sync.Mutex<app.released.Place>>) -> app.released.Place { std.sync.Shared.with_mutex<app.released.Place, app.released.Place>(at, |mut p: app.released.Place| -> app.released.Place { p.clone() }) }
+fn turned(at: std.sync.Shared<std.sync.Mutex<app.released.Place>>, action: app.device.VaultAction) -> Option<app.device.VaultInfo> needs { std.sys.Fs, std.os.Libc } {
+    std.sync.Shared.with_mutex<app.released.Place, Option<app.device.VaultInfo>>(at, |mut p: app.released.Place| -> Option<app.device.VaultInfo> { if p.released { p.turn(action) } else { .None } })
+}
+/// The app's files (`app.released.At`), and the files that another app lent: `/lent/<number>/<name>`, which Phone.java holds in memory.
+pub layer Lent(at: std.sync.Shared<std.sync.Mutex<app.released.Place>>): app.device.Disk needs { Java, std.sys.Fs, std.os.Libc } {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.released.At(placed(at)) } { app.device.Disk.checked_read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.released.At(placed(at)) } { app.device.Disk.checked_remove(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.released.At(placed(at)) } { app.device.Disk.read(name) } }
+    fn write(name: str, bytes: [u8]) -> bool { provide { app.released.At(placed(at)) } { app.device.Disk.write(name, bytes) } }
+    fn soon(name: str, bytes: [u8]) -> Option<bool> { provide { app.released.At(placed(at)) } { app.device.Disk.soon(name, bytes) } }
+    fn settled(folder: str) -> bool { provide { app.released.At(placed(at)) } { app.device.Disk.settled(folder) } }
+    fn remove(name: str) { provide { app.released.At(placed(at)) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.released.At(placed(at)) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.released.At(placed(at)) } { app.device.Disk.checked_names(folder) } }
+    fn changed(name: str) -> u64 { provide { app.released.At(placed(at)) } { app.device.Disk.changed(name) } }
+    fn alone(name: str, f: || -> ()) { provide { app.released.At(placed(at)) } { app.device.Disk.alone(name) { f() } } }
+    fn set_aside(to: str) -> Option<str> { provide { app.released.At(placed(at)) } { app.device.Disk.set_aside(to) } }
+    fn vaults(action: app.device.VaultAction) -> Option<app.device.VaultInfo> { turned(at, action) }
+    fn read_other(name: str) -> Option<Vec<u8>> { provide { app.released.At(placed(at)) } { app.device.Disk.read_other(name) } }
     fn updated() -> bool { asked(UPDATED, [], []).is_some() }
-    fn one_time(names: [str]) { provide { app.device.Folder(root.clone()) } { app.device.Disk.one_time(names) } }
+    fn one_time(names: [str]) { provide { app.released.At(placed(at)) } { app.device.Disk.one_time(names) } }
     fn given(path: str) -> app.device.Given {
         let .Some(n) = lent(path) else { return .Nothing }
         let .Some(b) = asked(LENT, big(n), []) else { return .Nothing }
@@ -436,7 +457,7 @@ pub fn place(mut old: Option<PreviewSlot>, camera: Option<ui_shell.camera.Runnin
 }
 
 /// The app and AutoFill use the same on-disk preferences and OS services.
-pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): app.host.Host needs { Java, std.sys.Fs, std.os.Libc } {
+pub layer Handset(at: std.sync.Shared<std.sync.Mutex<app.released.Place>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>): app.host.Host needs { Java, std.sys.Fs, std.os.Libc } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         let codes = job is .Code { .. }
         let opens = job is .Camera
@@ -444,7 +465,7 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
             let ticket = camera.number()
             std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.stop_scan(ticket))
         }
-        let n = started(move job, root)
+        let n = started(move job, at)
         if opens { std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.scan(n)) }
         if codes && n != 0 { std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.codes.push(n)) }
         n
@@ -479,6 +500,7 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
             .DayAndTime { at } => told(WHEN, moment(2, at, 0), [])
             .Time { at } => told(WHEN, moment(3, at, 0), [])
             .When { at, now } => told(WHEN, moment(4, at, now), [])
+            .Calendar { at } => told(WHEN, moment(5, at, 0), [])
             .Size { bytes } => told(SIZE, big(bytes), [])
             .Number { n, language } => told(NUMBER, big(whole(n)), std.bytes.of_str(language))
             .Device => told(NAME, [], [])
@@ -501,9 +523,9 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
             .Version => told(VERSION, [], [])
             .Boot => .Text { text: "${Java.boot()}" }
             .Finder { .. } | .SiteIn { .. } | .OpenAtLogin { .. } | .InstallExtension | .ExtensionOut { .. } | .PhonePhoto | .Phone { .. } | .Has { .. } => .No
-            .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } => app.host.stored(root, ask)
+            .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } => app.host.stored(placed(at).root, ask)
             // Still clean up any temporary preview left by an older build.
-            .LookGone => yes(app.looks.clear(root))
+            .LookGone => yes(app.looks.clear(placed(at).root))
             .Permits => told(PERMITS, [], [])
             .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Joins | .Hidden | .ByProcessor | .Tongue => .No
         }
@@ -524,7 +546,7 @@ fn begin(what: u8, move a: Vec<u8>, move b: Vec<u8>) -> u64 needs { Java } {
     (len4(n, 0) << 32) | len4(n, 4)
 }
 
-fn started(move job: ui_shell.jobs.Job, root: str) -> u64 needs { Java, std.sys.Fs, std.os.Libc } {
+fn started(move job: ui_shell.jobs.Job, at: std.sync.Shared<std.sync.Mutex<app.released.Place>>) -> u64 needs { Java, std.sys.Fs, std.os.Libc } {
     match move job {
         .Open { ask, most } => begin(1, big(most), std.bytes.of_str(match ask.kind { .Image => "image/*", _ => "" }))
         .Save { name, bytes } => begin(2, std.bytes.of_str(name), move bytes)
@@ -571,10 +593,10 @@ fn started(move job: ui_shell.jobs.Job, root: str) -> u64 needs { Java, std.sys.
             // Which passkeys Android's sheet may show; what has a code is of no use to it.
             let all: Vec<app.fill.Key> = []
             for k in passkeys { all.push(app.fill.Key { rp_id: k.site.clone(), credential_id: k.id.clone(), user_handle: k.handle.clone(), user_name: k.user.clone() }) }
-            provide { app.device.Folder(root.clone()) } { app.fill.list_these(all) }
+            provide { app.released.At(placed(at)) } { app.fill.list_these(all) }
             0
         }
-        .ListClear => { provide { app.device.Folder(root.clone()) } { app.device.Disk.remove(app.fill.LIST) }; 0 }
+        .ListClear => { provide { app.released.At(placed(at)) } { app.device.Disk.remove(app.fill.LIST) }; 0 }
         x => { app.host.spent(move x); 0 }
     }
 }
@@ -664,7 +686,8 @@ fn answered(b: [u8]) -> ui_shell.jobs.Answer {
         5 => .TooLarge { path: name }
         6 => .Saved { path: name }
         // Read back, and what was written: the document by its provider and that one's name for it; then the earlier copies that are gone, a line each.
-        16 => .CheckedSave { path: name, picture: true, gone: lines_of(b[at..]) }
+        16 => .CheckedSave { path: name, picture: !name.ends_with(ui_shell.jobs.BACKUP), gone: lines_of(b[at..]) }
+        17 => .Taken
         7 => .File { path: name, bytes: b[at..].to_vec() }
         8 => .Folder { path: name, bookmark: b[at..].to_vec() }
         9 => .Text { text: name }

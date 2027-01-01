@@ -929,8 +929,9 @@ pub fn ways(mut s: app.App) needs { app.device.Disk, app.link.Link } {
 }
 
 /// Both devices dialled at one moment, and each took the other's session and its own for a link: then there are two with one device, and all goes twice. Both sides know both by
-/// name, so they end the same one: the lesser, once both stand.
+/// name, so they end the same one: the lesser, once both stand. Where no link has a name (`WAYS`), by who dialled.
 fn doubled(mut s: app.App) needs { app.link.Link } {
+    if dialled_twice(mut s) { return }
     let all = [(s.flow.peer, app.lanes.name_of(s.flow.ch))].to_vec()
     for l in s.sharing.links { all.push((l.peer, app.lanes.name_of(l.ch))) }
     for a in all { for b in all {
@@ -940,6 +941,22 @@ fn doubled(mut s: app.App) needs { app.link.Link } {
         s.version_up()
         return
     } }
+}
+/// The one that the device with the lower number dialled stays, as where the other waits for it (`.Finish`): both ends see the same in whatever order the two came up. Not with a
+/// released device: that one keeps the newest itself (`attachLink`), and both would be ended.
+fn dialled_twice(mut s: app.App) -> bool needs { app.link.Link } {
+    let all: Vec<(u8, bool)> = []
+    if s.flow.is_plain() { all.push((s.flow.peer, s.flow.ch.host)) }
+    for l in s.sharing.links { if l.is_plain() { all.push((l.peer, l.ch.host)) } }
+    for a in all {
+        if a.0 == 0 || !a.1 || !all.contains((a.0, false)) { continue }
+        let (peer, host) = (a.0, s.open.stored.device < a.0)
+        if s.is_surplus(peer, host) { s.hang_up("bye") }
+        s.each_link() { mut s => if s.is_surplus(peer, host) { s.hang_up("bye") } }
+        s.version_up()
+        return true
+    }
+    false
 }
 fn more_for(mut all: Vec<(u8, str, bool, bool)>, b: app.addresses.Book, id: u8, c: app.link.Channel) needs { app.link.Link } {
     let (tailcat, iroh) = app.lanes.wants(c)

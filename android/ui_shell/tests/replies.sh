@@ -54,11 +54,13 @@ sed -n '1,/^pub fn numbered(/p' "$shell/wait.blood" > wait.blood
 } > asked.blood
 cat > jobs.blood <<'BLOOD'
 namespace ui_shell.jobs
+pub const BACKUP: str = ".vultibackup"
 pub enum Answer {
     Yes
     No
     Cancelled
     Failed
+    Taken
     TooLarge { path: str }
     Saved { path: str }
     CheckedSave { path: str, picture: bool, gone: Vec<str> = [] }

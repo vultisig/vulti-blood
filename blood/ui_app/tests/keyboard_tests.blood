@@ -90,7 +90,7 @@ test "on Android every field of every form and of every screen asks for the keyb
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { let (bad, tapped) = looked(.Android)?; assert bad == ""; assert tapped > 75 }
 }
 
-test "on a phone a screen reader is told what is in a plain field of a form, and of a secret one its name alone" {
+test "on a phone a screen reader is told what is in a plain field of a form, right after its name and once, and of a secret one its name alone" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         for os in [app.os.Os.Ios, .Android] {
             let b = app.items_tests.bench()?
@@ -105,8 +105,8 @@ test "on a phone a screen reader is told what is in a plain field of a form, and
                     for name in plain { assert w.type_into(name, "made up é 1") == "" }
                     if !secret.is_empty() { assert w.type_into(secret, "never said 2") == "" }
                     let t = app.items_tests.seen(mut w)
-                    for name in plain { assert t.contains("$name, made up é 1") }
-                    assert !t.contains("never said") && (secret.is_empty() || !t.contains("$secret, "))
+                    for name in plain { assert t.contains("AXTextField $name\nAXStaticText made up é 1\n") && t.split("$name").len() == 2 }
+                    assert !t.contains("never said") && (secret.is_empty() || !t.contains("$secret\nAXStaticText"))
                     w.send(.Cancel)
                 }
                 w.s.end_app()

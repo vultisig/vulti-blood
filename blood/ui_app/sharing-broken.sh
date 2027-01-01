@@ -310,7 +310,7 @@ keypic: no end is an end~app/core/picture_link.blood~s/ || !(whole || is_false(m
 keypic: left before all have it~app/screens/key_pictures.blood~s/^pub fn App.key_waits(s: App) -> bool { .*$/pub fn App.key_waits(_s: App) -> bool { false }/~the screens while a picture
 keypic: an earlier picture takes a later one's place~app/core/picture_link.blood~s/ || n <= l.shown { return false }/ { return false }/~the screens while a picture
 keypic: the code's words stay in their fields~app/screens/key_pictures.blood~s/^                    s.typed\[PHRASE\].wipe()$//~the screens while a picture
-keypic: a JPEG is called a PNG~app/screens/key_pictures.blood~s/else { "Picture.jpg" }/else { "Picture.png" }/~the screens while a picture
+keypic: a JPEG is called a PNG~app/screens/key_pictures.blood~s/else { ".jpg" }/else { ".png" }/~the screens while a picture
 keypic: the check of the other device is not kept~app/screens/key_pictures.blood~s/^    s.key_is_kept()?$/    s.stop()/~the screens while a picture
 keypic: the device it came to can change it~app/screens/key_pictures.blood~s/if s.on_shared_key() { s.sharing.pics.live.makes() != 0 }/if s.on_shared_key() { true }/~the screens while a picture
 keypic: the choice stays when the host is gone~app/screens/key_pictures.blood~s/if !made \&\& s.screen == .EmergencyPicture/if made \&\& s.screen == .EmergencyPicture/~the host is gone before

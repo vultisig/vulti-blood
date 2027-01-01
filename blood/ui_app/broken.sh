@@ -58,6 +58,11 @@ a session is named whoever it is with~app/core/auto.blood~s/if roster.any({ r =>
 two that opened by a code stay on one way~app/flow.blood~/^    s\.more_ways()?$/d~two that opened by a code
 a way that brings a long message is taken for dead~app/core/lanes.blood~/Link\.came(/d~a long message on a slow way
 of two links with one device both stay~app/core/auto.blood~s/^    doubled(mut s)$//~both devices dial at one moment
+of two links without a name both stay~app/core/auto.blood~s/^    if dialled_twice(mut s) { return }$//~both devices dial at one moment and no link
+of two links without a name the one that the higher number dialled stays~app/core/auto.blood~s/s.open.stored.device < a.0)$/s.open.stored.device > a.0)/~of two links without a name the one
+of two links without a name each side keeps what it dialled~app/core/auto.blood~s/(a.0, s.open.stored.device < a.0)$/(a.0, true)/~both devices dial at one moment and no link
+of two links with a released device one is ended here as well~app/core/link.blood~s/c.blood = one(m, "p"); if c.blood {/c.blood = true; if one(m, "p") {/~a released device says no p
+of two links with a released device the wrong one may be ended~app/flow.blood~s/ \&\& f.ch.blood \&\& / \&\& /~both dial at one moment and the other is a released
 a new login's use does not go with it~app/core/uses.blood~s/^    if !coming.is_empty() { live.insert(coming.clone()) }$//~a login that was used here
 a device from before gets packed parts~app/core/adding.blood~s/^    a.packed = m.yes(.*$/    a.packed = true/~a new device gets a long log in packed parts
 the new device is believed before all has gone~app/core/adding.blood~s/^    if a.packed \&\& !a.parts.is_empty() { fail .*$//~pairing blocks reject
@@ -196,6 +201,7 @@ systems: Linux's sheet of browsers is System Settings'~app/screens/d_help.blood~
 systems: Passwords' export on Windows~app/screens/d_help.blood~s/if w.os.apple() { \[(w.with("In Passwords/if true { [(w.with("In Passwords/~every help sheet
 English whatever the person speaks~app/main.blood~s/app.words.pick(if end < t.len() { t\[end + 1..\].clone() } else { "" })/"en"/~the words come from the bundle
 traditional Chinese taken for simplified~app/core/words.blood~s/ \&\& place != "TW" \&\& place != "HK" \&\& place != "MO"//~the first of the person's languages
+released: a vault takes the other one's colour~app/core/released.blood~s/if p.colour(p.other()?) == colour || /if /~a released store with two vaults
 a test run on the released app's network~app/core/way_out.blood~s/^pub const TESTS: str = .*/pub const TESTS: str = "_vulti._tcp"/~a program over a test folder
 a test run on the real app's port~app/core/way_out.blood~s/parse_u16(port ?? "") ?? 0/parse_u16(port ?? "") ?? 47823/~a program over a test folder
 a living app's socket is taken~shell/ui_shell/door.blood~s/if (try std.sys.Fs.lock(fd, .ExclusiveNonBlocking)) is .Ok(_) {/if true {/~a socket that another process
@@ -266,6 +272,14 @@ throttle: a restart refills~app/core/throttle.blood~s/^    if now >= s.at {$/   
 throttle: a lookup is not counted~app/work.blood~s/^    app.throttle.record(.*$//~the sixth miss
 throttle: each refusal is recorded~app/core/throttle.blood~s/{ return false } }$/{ () } }/~a refusal is recorded
 keyboard: a phone's plain fields take their keys themselves~app/state.blood~s/^    if s.words.os.phone() { return true }$//~on an iPhone every field
+partial: the right key on a vault without its slots is told to open the matching vault~app/screens/restore.blood~s/^        if s.partial \&\& !s.open.there() .*//~a vault whose file is here and
+partial: its own backup is taken for an update of it~app/screens/restore.blood~s/^    let same = !s.partial \&\& /    let same = /~a vault whose file is here and
+twin: saves of another vault are taken for this one's~app/core/places.blood~s/ || app.device.given_whole("$g\/vault.bin", 65536)? != mine {/ {/~what was saved beside a vault that had lost
+twin: what is in the vault comes once more~app/core/inbox.blood~s/^    let held = done_list()$/    let held: Vec<str> = []/~what was saved beside a vault that had lost
+twin: a member's save comes as the vault's own~app/core/inbox.blood~s/let what = if end == "meta" { meta.clone() } else/let what: Option<Vec<u8>> = if end == "meta" { .None } else/~what was saved beside a vault that had lost
+twin: nobody looks for them~app/groups/sharing.blood~s/^            if app.inbox.from_twin() > 0 .*$//~what was saved beside a vault that had lost
+partial: a vault that is whole is told from one without slots by nothing~app/core/stored.blood~s/{ all.is_empty() } else { false }) }$/{ true } else { false }) }/~a vault whose file is here and
+left: a page loses the room of its picture, and its place~app/screens/pictures.blood~s/^    s.items.pictures.rooms = rooms$//~pictures: a phone's file page that is left
 first start: the system's folder is made over a vault whose folder went~app/core/places.blood~s/^    if !group.is_empty() { for all in .*//~an iPhone whose own folder has gone
 first start: a new phone is left without the system's folder~app/core/places.blood~s/^    let _ = try std.sys.Fs.make_dir_all(over)$//~an iPhone that never had it
 first start: the system's folder is made though its Library has gone~app/core/places.blood~s/ || !app.device.is_folder(own\[.*\]) { return }/ { return }/~an iPhone whose own folder has gone
@@ -419,6 +433,8 @@ places: a lock that holds nobody~app/core/places.blood~s/let _ = try std.sys.Fs.
 places: a slot's time shows~app/core/places.blood~s/{ all.push(\"slots\/$n\") }/{ if n != \"b\" { all.push(\"slots\/$n\") } }/~the slots, their folder
 places: the store's time shows~app/core/places.blood~s/^    for n in BESIDE { all.push(n.clone()) }$//~the slots, their folder
 places: the folder's time shows~app/core/places.blood~s/^    all.push(\"slots\")$//~the slots, their folder
+device keys: in the stand-in the end of a job takes every check~app/core/device.blood~s/{ s.asked.retain { x => x != by } }/{ s.asked = [] }/~the stand-in for the device's keys
+device keys: in the stand-in a job goes by another's check~app/core/device.blood~s/{ s.mine = s.asked.contains(by);/{ s.mine = !s.asked.is_empty();/~the stand-in for the device's keys
 device keys: a lost identity is made anew~app/core/device_keys.blood~s/ui_keys.identity(own, vault_here)/ui_keys.identity(own, false)/~an identity that is lost
 device keys: no quick key where the identity is lost~app/core/device_keys.blood~s/if said is .Lost { .. } { put_quick.*$//~an identity that is lost
 device keys: one is made though the keychain cannot be read~app/core/device_keys.blood~s/if said is .Lost { .. } { put_quick/if true { put_quick/~an identity that is lost
@@ -454,8 +470,17 @@ a new identity is made unasked~app/own_keys.blood~s/begin(!make \&\& app.device_
 a keychain that refuses the new key is not told~app/own_keys.blood~s/if make { s.own.trouble = KEY_UNWRITTEN.clone() }/if make { s.own.trouble = "" }/~a lost key is said
 a key the others do not know is not told~app/own_keys.blood~s/^    if pinned.is_empty() || std.bytes.eq(own, pinned) { .Same }/    if true { .Same }/~this device
 an image without a key is not said~app/images.blood~s/^const NO_KEY: str = .*/const NO_KEY: str = ""/~an image without a key
-a key's file that is not saved is not told~app/groups/sharing.blood~s/if a is .Failed { "Not saved" } else { "" }/""/~the key's file is made
-the key's file has a telling name~app/work.blood~s/name: "Picture.png"/name: "Emergency key.png"/~the key's file is made
+a key's file that is not saved is not told~app/groups/sharing.blood~s/if a is .Failed { "Not saved" } else if/if/~the key's file is made
+the key's file has a telling name~app/work.blood~s/"${s.key_name(true)?}.png"/"Emergency key.png"/~the key's file is made
+a backup: one that nobody could read back counts~app/groups/sharing.blood~s/^            .Saved { .. } => fail app.call.Fault { tag: app.call.OTHER, why: app.UNCHECKED }$/            .Saved { path } => s.backup_saved(path, mark, more)?/~each backup has a name of its own
+a backup: another file there is not told~app/groups/sharing.blood~s/why: app.TAKEN }$/why: app.UNCHECKED }/~each backup has a name of its own
+a backup: one name for those of a day~app/core/backup.blood~s/^    "${10000 + .*/    "0000"/~each backup has a name of its own
+a backup: the day of Greenwich~app/core/backup.blood~s/{ n \* 86400 } else { now }/{ now } else { now }/~each backup has a name of its own
+the key's name: one for every key~app/screens/key_pictures.blood~s/^        no = app.backup.figures()?$/        no = "0000"/~each key's files have a name
+the key's name: another for each copy~app/screens/key_pictures.blood~s/^    if no.is_empty() {$/    if true {/~each key's files have a name
+the key's name: the next key keeps it~app/state.blood~s/^    s.picture_no = ""$//~each key's files have a name
+the key's name: the code's stays after the page~app/state.blood~s/^    s.code_no = ""$//~each key's files have a name
+the key's name: another file there is not told~app/groups/sharing.blood~s/ else if a is .Taken { app.TAKEN }//~each key's files have a name
 what is no picture is not told~app/images.blood~s/s.picture_error = "That file isn't a picture"/s.picture_error = ""/~a picture of one
 the backup's page stays after a backup~app/state.blood~s/^    s.screen = if s.came_from == .New { .SecondDevice } else { .Unlocked }$//~an image without a key
 Lock does not end a rebuild~app/core/quick.blood~s/if gone(unlocked) {/if false {/~Lock ends a rebuild

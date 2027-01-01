@@ -24,6 +24,8 @@ class Main {
         Context getLocales() { return this; }
         String toLanguageTags() { return tags; }
     }
+    /** Place.java, where it is not the released app's place. */
+    static class Place { static java.io.File files(Main m) { return m.getNoBackupFilesDir(); } }
     Context config = new Context();
     Context getResources() { return config; }
     java.io.File getNoBackupFilesDir() { return new java.io.File("/sample"); }

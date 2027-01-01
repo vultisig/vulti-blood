@@ -88,7 +88,17 @@ pub layer Clerk(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.h
                 std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str {
                     if f.get("panel/broken").is_some() { return "failed" }
                     if f.get("panel/closed").is_some() { return "closed" }
+                    if ui_shell.jobs.recovery_file(name) {
+                        if f.get("files/$name") is .Some(had) { if !std.bytes.eq(had, b) { return "taken" } }
+                        // A walk cannot know the figures in the name: it asks for the last one by the name without them (`open_in`).
+                        f.set("clerk/${match ui_shell.jobs.key_file(name) { .Some(picture) => if picture { "Picture.png" } else { "Emergency code.png" }, .None => "Vulti backup.vultibackup" }}", std.bytes.of_str(name))
+                    }
+                    // With `panel/taken` another file of that name lies there; with `panel/unread` nobody may read back what was written. `panel/given`: how it is read later,
+                    // where it is not as it was written.
+                    if f.get("panel/taken").is_some() { return "taken" }
+                    if f.get("panel/given") is .Some(other) { f.set("givenfiles/$name", if other.is_empty() { b } else { other }) }
                     f.set("files/$name", b)
+                    if f.get("panel/unread").is_some() { return "unread files/$name" }
                     "saved files/$name"
                 })
             }
@@ -125,7 +135,9 @@ pub layer Clerk(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.h
             let (what, rest) = (t[0..at].clone(), t[std.num.min(at + 1, t.len())..].clone())
             .Some(match what {
                 "yes" => .Yes, "no" => .No, "closed" => .Cancelled, "large" => .TooLarge { path: "" }
-                "saved" => if ui_shell.jobs.recovery_file(last(rest)) { .CheckedSave { path: rest, picture: last(rest) == "Picture.png" } } else { .Saved { path: rest } }
+                "saved" => if ui_shell.jobs.recovery_file(last(rest)) { .CheckedSave { picture: ui_shell.jobs.key_file(last(rest)) == .Some(true), path: rest } } else { .Saved { path: rest } }
+                "taken" => .Taken
+                "unread" => .Saved { path: rest }
                 "text" => .Text { text: rest }
                 "folder" => .Folder { path: rest.clone(), bookmark: std.bytes.of_str(rest) }
                 "file" => .File { path: rest.clone(), bytes: f.get(rest) ?? [] }
@@ -135,7 +147,11 @@ pub layer Clerk(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.h
     }
     fn leave(ticket: u64) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { let _ = f.take("clerk/$ticket") }) }
     fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
-    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Boot { return app.host.standing() }; .No }
+    fn now(ask: app.host.Now) -> app.host.Said {
+        if ask is .Boot { return app.host.standing() }
+        if ask is .Calendar { .. } { return std.sync.Shared.with_mutex<app.device.Files, app.host.Said>(files, |mut f: app.device.Files| -> app.host.Said { if f.get("panel/day") is .Some(b) { .Text { text: std.text.from_utf8_lossy(b) } } else { .No } }) }
+        .No
+    }
 }
 /// The same for another stand-in: a file out of the panel, and one into it.
 pub fn choose_in(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, kind: str, most: u64) -> Chosen {
@@ -157,6 +173,7 @@ pub fn save_in(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: s
 fn open_in(mut f: app.device.Files, kind: str, most: u64) -> str {
     let .Some(n) = f.get("panel/$kind") else { return "closed" }
     let name = std.text.from_utf8_lossy(n)
+    if f.get("files/$name").is_none() { if f.get("clerk/$name") is .Some(last) { name = std.text.from_utf8_lossy(last) } }
     let .Some(b) = f.get("files/$name") else { return "failed" }
     if b.len() > most { "large" } else { "file files/$name" }
 }

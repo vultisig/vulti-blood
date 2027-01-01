@@ -231,12 +231,23 @@ fn App.key_was_checked(mut s: App, hint: str) needs { app.device.Disk, key_share
     if s.screen != .SecondDevice && s.screen != .RestoreOffer { s.screen = .Finished { title: s.t("Emergency key checked"), hint: hint.clone() } }
 }
 
-/// What "Save to Files" writes of a picture that came: as it came. `pictureFileName`: a JPEG, or an older app's PNG.
+/// The name of the key's file without its ending, the same for each copy of one key and another for the next. The figures are the system's random, of nothing that the key, the
+/// vault or this device has. Without them it is not saved: under one name for all a system's "Keep Both" can put it over another key.
+fn App.key_name(mut s: App, picture: bool) -> str needs { key_shares.Vc } fails { app.call.Fault } {
+    let no = if picture { s.picture_no.clone() } else { s.code_no.clone() }
+    if no.is_empty() {
+        no = app.backup.figures()?
+        if picture { s.picture_no = no.clone() } else { s.code_no = no.clone() }
+    }
+    "${if picture { ui_shell.jobs.KEY_PICTURE } else { ui_shell.jobs.KEY_CODE }} $no"
+}
+
+/// What "Save to Files" writes of a picture that came: as it came, and the ending of its name. `pictureFileName`: a JPEG, or an older app's PNG.
 fn App.key_file(s: App) -> Option<(str, Vec<u8>)> {
     let p = s.sharing.pics
     if !s.on_shared_key() || p.from.is_empty() { return .None }
     let png = p.file.len() > 8 && std.bytes.eq(p.file[0..4], [0x89, 'P', 'N', 'G'])
-    .Some((if png { "Picture.png" } else { "Picture.jpg" }, p.file.clone()))
+    .Some((if png { ".png" } else { ".jpg" }, p.file.clone()))
 }
 
 // ----------------------------------------------------------------------------- on the screen

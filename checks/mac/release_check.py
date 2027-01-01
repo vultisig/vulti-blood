@@ -75,6 +75,12 @@ for name, env in SETS.items():
     r = run(env, "sh", "mac/ui-shell/bundle.sh", *lab, "--entitlements", d / "sign/VultiApp.entitlements", "--out", d / "out"); ok(f"{name}: bundle.sh", r.returncode == 0, r.stdout + r.stderr)
     for x in ("VultiSafari", "VultiAutoFill"): (d / f"sign/{x}.entitlements").write_bytes(plistlib.dumps(mac.entitlements(n, True)[x]))
     good = d / f"out/{name}.app"
+    # The icons that Xcode's compiler makes on a Mac: the red ones; the gold, of the build in the released app's place and of its dry run, is a picture, and bundle.sh has laid it.
+    for x in ("", "PlugIns/VultiSafari.appex/Contents/", "PlugIns/VultiAutoFill.appex/Contents/"):
+        at = good / "Contents" / x / "Resources/AppIcon.icns"; at.parent.mkdir(parents=True, exist_ok=True)
+        if name == "Vulti Blood": shutil.copyfile(root / "mac/ui-shell/LabRed.icns", at)
+        elif x: shutil.copyfile(root / "release/gold/mac/ui-shell/LabRed.icns", at)
+    ok(f"{name}: bundle.sh lays the gold icon itself", name == "Vulti Blood" or (good / "Contents/Resources/AppIcon.icns").is_file())
     c, said = check(env, good, d / "sign"); ok(f"{name}: as it is built, with the entitlements beside it (bundle.sh's own for the app)", c == 0, said)
     # As release/mac-sign.sh leaves it.
     signed = d / f"signed/{name}.app"; shutil.copytree(good, signed); lay(signed, n["TEAM"])
@@ -115,6 +121,8 @@ for name, env in SETS.items():
         "open transport": (good, lambda a: change(a / SA, NSAppTransportSecurity={"NSAllowsArbitraryLoads": True}), "NSAppTransportSecurity"),
         "no notices": (good, lambda a: shutil.rmtree(a / "Contents/Resources/Notices"), "THIRD-PARTY-NOTICES.md"),
         "the tests' driver": (good, wr(AP, program(n["ID"], text=words + b"walk FOLDER SCRIPT", ents=mac.entitlements(n, False)["VultiApp"])), "walk FOLDER"),
+        "the other look's icon": (signed, lambda a: shutil.copyfile(root / ("release/gold" if name == "Vulti Blood" else "") / "mac/ui-shell/LabRed.icns", a / "Contents/Resources/AppIcon.icns"), "set's, not"),
+        "no icon for AutoFill": (good, lambda a: (a / "Contents/PlugIns/VultiAutoFill.appex/Contents/Resources/AppIcon.icns").unlink(), "icons found"),
         "the builder's name": (good, wr(AP, program(n["ID"], text=words + b"/Users/somebody/src/a.c", ents=mac.entitlements(n, False)["VultiApp"])), "person's folder"),
         "the direct way": (good, wr(AP, program(n["ID"], text=words + b"iroh may go directly", ents=mac.entitlements(n, False)["VultiApp"])), "iroh may go"),
     }

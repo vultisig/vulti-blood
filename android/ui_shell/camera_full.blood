@@ -62,7 +62,7 @@ fn over_word(mut v: ui.View<Msg>, key: str, text: str, on: bool, room: f32, move
 
 fn paint_camera(f: Front, mut v: ui.View<Msg>) {
     let s = f.s
-    let c = app.look.ink(s.dark)
+    let c = app.look.ink(s.dark, s.vaults.active)
     let p = scanner(s)
     let white = ui.Color.from_rgb(0xFFFFFF, 1.0)
     // Free of the cut-out, the bars and the round corners.

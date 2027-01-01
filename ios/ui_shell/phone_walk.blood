@@ -38,7 +38,7 @@ fn half(id: u64) -> i32 { let x = id & 0xFFFFFFFF; if x < 0x80000000 { x.to_i32(
 pub fn Rig.type(mut r: Rig, text: str) needs { std.sys.Net, std.sys.Poll, std.sys.Stdio, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } { for i in 0..text.len() { let _ = r.send(ui.engine.EV_COMMIT, 0, 0, 0, [text.byte(i)]); let _ = r.tick() } }
 
 /// A line of a script; drive.m has the same words in the simulator. False: there is no such thing, or it did not come.
-///   press NAME, type TEXT, until NAME (two minutes at most), wait MS, picture (one is chosen), choose FILE (one that the app saved), leave (the app goes to the background), asleep MS (still there, and woken that long after), phonelocks (the phone is locked meanwhile), timeisup (that, and iOS stops the app), heard MS (the watch wakes it that long after), unlocked MS (back from a locked phone)
+///   press NAME, type TEXT, until NAME (two minutes at most), wait MS, picture (one is chosen), choose FILE (one that the app saved), leave (the app goes to the background), asleep MS (still there, and woken that long after), phonelocks (the phone is locked meanwhile), timeisup (that, and iOS stops the app), heard MS (the watch wakes it that long after), isopen (the vault is), unlocked MS (back from a locked phone)
 ///   back MS (it comes to the front, that long after), alone MS (nobody touches it), run on|off (another device is waited for): these three only without a screen
 ///   time ROW / LINE / NAME (how long from LINE until NAME)
 ///   shot NAME (nothing here: the simulator's picture), out NAME (as leave: in the simulator the app goes to the background and comes back)
@@ -79,6 +79,8 @@ pub fn Rig.go(mut r: Rig, line: str) -> bool needs { std.sys.Net, std.sys.Poll, 
         "asleep" => { r.outside(std.num.parse_u64(rest) ?? 0, 0); let _ = r.tick(); true }
         "phonelocks" => { r.outside(0, 1); let _ = r.tick(); true }
         "timeisup" => { r.outside(0, 3); let _ = r.tick(); !r.is_open() }
+        // The vault is open, whatever page is on.
+        "isopen" => r.is_open()
         // A word from the watch wakes it: the vault is locked before that is taken, and before any frame.
         "heard" => { r.outside(std.num.parse_u64(rest) ?? 0, 0); let _ = r.send(ui.ios.EV_EXTERNAL, 0, 21, 0, []); !r.is_open() }
         // As main.m says it on the return; and the same where the phone was locked.

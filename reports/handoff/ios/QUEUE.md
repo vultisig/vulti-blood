@@ -658,6 +658,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     from iOS, and EACH file opens its own vault afterwards; (b) one key saved twice: the same name both times; into another folder both count and "Next" comes on; into the same folder with Keep Both, and with Replace:
     what the page says; (c) the emergency code the same way; (d) a key's picture dragged out (iPad): the name of its copies; (e) an old "Picture.png" of an earlier build still opens its vault.
 
+91. **27.4 waits for the backups' names; the shell session makes them** (20:55 UTC; its head about 21:45, 27.4's hash about 22:05, HASH TO COME here). Each backup saved by hand gets figures of its own and the device's date, and counts only when it was read back. In the simulator then, on 27.4 itself: two vaults' backups of one day into one folder: two files, each opens its vault; the same with Keep Both and Replace pressed where iOS asks; a backup that can't be read back: nothing speaks of deleting old ones. And 90 (a) once more on that hash, 85 (c) once, the keyboard in three fields.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
@@ -1342,3 +1344,14 @@ simulator, iPhone-like build, test vault; once each.
   The app can avoid the question: a name that differs for each key, without telling what it is (`broken.sh` rightly forbids a telling name; `filer.blood` and `recovery_file` know the name `Picture.png`). A backup's name has only the day, so a second one on the same day meets the same question. I changed nothing.
 
 **88, 27.3 b0ad50d98:** built for the phone from a clean checkout and signed offline, not installed: 27.3 (5403), the three entitlements and all names the same as the earlier signed build, 29.4 MB, program 8f88939297cc. It waits for the owner's word in my session. On the phone now: 26.46 (4462).
+
+**90, c09fc1d78 in the simulator (iPhone, iOS 27.2, test vaults), 2 January, 00:34 to 00:50.** The keys are mended: (a), (b), (e) good, (c) good as far as it goes, (d) does not exist on iOS. **Backups still have the same fault, see below.**
+- **(a)** Three keys saved into one folder in Files: the first vault's "Picture 5272.png", the second vault's "Picture 9259.png", the second vault's next one "Picture 3992.png". No question from iOS, nothing overwritten, the same checksums after each save.
+  From a fresh start 5272 opens the first vault (all 5 rows), 9259 opened the second until its next key replaced it, 3992 opens the second.
+- **(b)** One key has one name each time. Same folder, Keep Both: "That copy could not be checked. Save it again in another place."; Replace: "The first copy is there already. Save the second one in another place."; in both the file is whole and "Next" stays off. Another folder: both count, "Next" comes on.
+- **(c)** Only the saving: a real code needs a vault of two devices or more, so my own copy put a made-up code on the real page. "Emergency code 7345.png", the same name again for the same code; Keep Both and Replace leave the file whole, and the page says nothing after either. The next code: "Emergency code 4751.png", no question, both files there. That a saved code opens its vault was not tried.
+- **(d)** Nothing to try: the app is for iPhone only (device family 1), and neither it nor the toolkit's iOS part has a way to drag something out.
+- **(e)** A "Picture.png" of an earlier build opens its vault.
+- **Backups: the same fault, and silent.** Both vaults call theirs "Vulti backup 2027-01-01.vultibackup" (`core/backup.blood`, `file_name`). The first vault's saved into the folder with the second vault's, Keep Both, once: the second vault's backup was overwritten (checksum 879ce1d033d5 before, ff0ee53945c2 after, one file).
+  The app took it as saved and went on to "New key checked", whose text also says to delete the old backups. Two backups of one vault on one day meet the same question; there it costs only the older one.
+  Smaller: the day in the name is UTC's, here 2 January had begun.
