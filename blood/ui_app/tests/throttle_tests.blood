@@ -223,3 +223,7 @@ test "throttle: a clock that says No, or nothing that is a number, is no clock" 
     for said in [app.host.Said.No, .Yes, .Failed, .Text { text: "" }, .Text { text: "soon" }, .Text { text: "0" }] { assert app.throttle.time_of(said).is_none() }
     assert app.throttle.time_of(.Text { text: "2500000000" }) == .Some(2.5)
 }
+
+test "throttle: asked on a job's thread, which has nothing of the system, it refuses" {
+    provide { app.host.Beside } { assert app.throttle.check() == 60 && !app.throttle.should_log_refusal() }
+}

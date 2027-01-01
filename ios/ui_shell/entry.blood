@@ -71,7 +71,7 @@ fn hand(move a: Hand) needs { std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys
     let desk = std.sync.Shared.new<app.patient.Desk>(app.patient.Desk.new())
     match move std.sys.Thread.spawn(Drive { routes: routes.share(), desk: desk.share(), late: late.share() }, std.sys.Thread.Options { name: .Some("vulti-disk") }, { move d => drive(move d) }) {
         .Ok(disk) => {
-            provide { key_shares.System, ui_shell.times.Times.Plain, app.places.Mounted(routes), app.device.Guarded(keys), app.host.Quiet } {
+            provide { key_shares.System, ui_shell.times.Times.Plain, app.places.Mounted(routes), app.device.Guarded(keys), app.host.Beside } {
                 jobs.with({ j => answers.with({ a => desk.with({ d => phone_jobs(d, j, a, bell, late) }) }) })
             }
             desk.with({ d => d.close() })
