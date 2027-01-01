@@ -128,10 +128,12 @@ typedef NSString *NSAttributedStringKey;
 @interface NSThread : NSObject @property(class, readonly) BOOL isMainThread; @end
 typedef NSString *NSNotificationName, *NSRunLoopMode;
 extern NSRunLoopMode const NSRunLoopCommonModes;
+@class NSOperationQueue;
 @interface NSNotification : NSObject @property(readonly) NSDictionary *userInfo; @end
 @interface NSNotificationCenter : NSObject
 @property(class, readonly) NSNotificationCenter *defaultCenter;
 - (void)addObserver:(id)o selector:(SEL)s name:(NSNotificationName)n object:(id)x;
+- (id<NSObject>)addObserverForName:(NSNotificationName)n object:(id)x queue:(NSOperationQueue *)q usingBlock:(void (^)(NSNotification *n))b;
 @end
 @interface NSRunLoop : NSObject @property(class, readonly) NSRunLoop *mainRunLoop; @end
 @interface NSLocale : NSObject @property(class, readonly) NSArray<NSString *> *preferredLanguages; @end

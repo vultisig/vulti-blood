@@ -188,7 +188,8 @@ typedef NSString *UIFontTextStyle; extern UIFontTextStyle const UIFontTextStyleB
 @property(nonatomic, strong) UIWindow *window;
 @end
 typedef NSUInteger UIBackgroundTaskIdentifier; extern const UIBackgroundTaskIdentifier UIBackgroundTaskInvalid;
-@interface UIApplication : UIResponder @property(class, readonly) UIApplication *sharedApplication; @property(getter=isIdleTimerDisabled) BOOL idleTimerDisabled;
+extern NSNotificationName const UIApplicationProtectedDataWillBecomeUnavailable;
+@interface UIApplication : UIResponder @property(readonly, getter=isProtectedDataAvailable) BOOL protectedDataAvailable; @property(class, readonly) UIApplication *sharedApplication; @property(getter=isIdleTimerDisabled) BOOL idleTimerDisabled;
 - (UIBackgroundTaskIdentifier)beginBackgroundTaskWithName:(NSString *)n expirationHandler:(void (^)(void))h; - (void)endBackgroundTask:(UIBackgroundTaskIdentifier)t;
 @end
 typedef NS_ENUM(NSInteger, UISceneActivationState) { UISceneActivationStateForegroundActive = 0 };
