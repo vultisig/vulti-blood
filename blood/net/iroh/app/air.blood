@@ -82,6 +82,11 @@ fn is_made_up(a: std.sys.SocketAddr) -> bool {
     std.bytes.eq(ip.octets()[..6], [0xfdu8, 0x15, 0x70, 0x7a, 0x51, 0x0b])
 }
 
+/// 0.0.0.0 or ::.
+fn is_nowhere(a: std.sys.SocketAddr) -> bool {
+    match a.ip() { .V4(ip) => !ip.octets().any({ b => b != 0 }), .V6(ip) => !ip.octets().any({ b => b != 0 }) }
+}
+
 fn Engine.open_air(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, libtailcat.Trust } {
     e.air.push_linear(Air { fds: Vec.new_linear<std.os.Fd>(), six: [], ports: [], marks: [], cuts: [], left: [], ends: [], looked: 0, weighed: 0, ready: false })
     for six in [false, true] {
@@ -187,8 +192,8 @@ fn Engine.hear_air(mut e: Engine) needs { std.sys.Net, std.sys.Clock } {
                 if is_over(kind) || kind is .Invalid || wrong > MOST_WRONG { e.air[0].over.push(mark); break }
                 continue
             } }
-            // From nowhere and with nothing in it: a socket that was shut, and no empty datagram, which anybody may send.
-            if buf.len() == 0 && got.addr.port() == 0 { wrong += 1; if wrong > MOST_WRONG { e.air[0].over.push(mark); break }; continue }
+            // From nowhere and with nothing in it: a socket that was shut. One that has a sender is a datagram, though it be empty and its port 0: anybody may send those.
+            if buf.len() == 0 && got.addr.port() == 0 && is_nowhere(got.addr) { wrong += 1; if wrong > MOST_WRONG { e.air[0].over.push(mark); break }; continue }
             wrong = 0
             e.spoke(mark)
             if k + 1 == MOST_HEARD { e.air[0].ready = true }
