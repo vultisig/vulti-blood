@@ -143,7 +143,7 @@ test "a phone that is left for a quarter of an hour or less is as it was, on eve
     assert std.text.join(bad, "; ") == ""
 } }
 
-test "how long a vault was left is the time away and the time before in which nobody touched it; what was opened or came from another device since begins it anew" {
+test "how long a vault was left is the time away and the time before in which nobody touched it; what was opened since begins it anew, and what came from another device does not" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         let b = app.items_tests.bench()?
         defer b.end()
@@ -151,7 +151,7 @@ test "how long a vault was left is the time away and the time before in which no
             let w = app.walk.Walk.new(app.a11y_tests.full(0)?, "")
             w.settle()
             w.s.opened_at = w.s.now - 5000
-            w.s.synced_at = 0
+            w.s.synced_at = w.s.now
             // Touched at 0, left after ten minutes, back six later.
             w.s.left_open(600000)
             assert w.s.left_idle == 600000 && w.s.check_away(360000) && w.s.todo.any({ d => d is .Lock })
@@ -166,6 +166,29 @@ test "how long a vault was left is the time away and the time before in which no
             // A clock that cannot be read was too long.
             w.s.left_open(0)
             assert w.s.came_back(~0u64)
+            w.s.end_app()
+        }
+    }
+}
+
+test "the check with which the vault was opened is there after a return, for what the vault itself needs; whoever asks for the person asks again; and the app's own copy of a secret is gone" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Phone A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let w = app.walk.Walk.new(app.a11y_tests.full(0)?, "")
+            w.settle()
+            assert app.device.Keys.person("open")
+            app.device.Keys.keep()
+            assert std.sync.Shared.with_mutex<app.device.Soft, bool>(b.keys, { mut k => k.kept })
+            w.s.left_open(0)
+            w.settle()
+            assert !w.s.came_back(60000)
+            w.settle()
+            assert std.sync.Shared.with_mutex<app.device.Soft, bool>(b.keys, { mut k => k.kept }) && w.s.open.there()
+            std.sync.Shared.with_mutex<app.device.Soft, ()>(b.keys, |mut k: app.device.Soft| k.yes = false)
+            assert !app.device.Keys.person("Get a login")
+            if w.s.clip is .Some(cell) { assert cell.is_empty() }
             w.s.end_app()
         }
     }

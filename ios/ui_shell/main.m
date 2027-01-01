@@ -10,11 +10,25 @@ void vb_drive(BloodView *view);     // drive.m: works the app by a script, in th
 #endif
 
 // entry.blood's numbers for BloodView.post; the watch's, from 20, are WatchSeam.m's.
-enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12, FindList = 13, PhotoLeft = 14, PhotoRight = 15, Look = 25 };
+enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12, FindList = 13, PhotoLeft = 14, PhotoRight = 15, Look = 25, Away = 26 };
 
 #if !TARGET_OS_SIMULATOR
 static NSString *const Name = @"Vulti Blood";
 #endif
+
+// Since when the app is out of sight, by the clock that runs while the phone sleeps and that no date changes; 0: it is not. And whether iOS said meanwhile that the phone was
+// being locked: some ten seconds after it was, and never on a phone without a passcode.
+static uint64_t leftAt;
+static BOOL phoneLocked;
+static NSData *howLong(void) {
+    struct __attribute__((packed)) { uint64_t gone; uint8_t locked; } said = { leftAt ? (clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - leftAt) / NSEC_PER_MSEC : 0, phoneLocked || !UIApplication.sharedApplication.protectedDataAvailable };
+    return [NSData dataWithBytes:&said length:sizeof said];
+}
+// Every wake goes through here. Out of sight it is asked first whether the vault has to be locked by now: before a word from another device, or a job's answer.
+static void stir(BloodView *view) {
+    // `post` wakes it too. By our own note and not the view's: that may say already that it is in sight, before it was asked.
+    if (view.handle && leftAt) [view post:Away bytes:howLong()]; else [view wake];
+}
 
 // The preview is above Metal. Place the two scanner controls above it too,
 // and keep their actions in Blood so every scan flow uses the same cleanup.
@@ -292,7 +306,7 @@ static NSString *VBReadyFolder(NSString *home) {
     if (fd < 0) return;
     __weak Page *page = self;
     _bell = dispatch_source_create(DISPATCH_SOURCE_TYPE_READ, (uintptr_t)fd, 0, dispatch_get_main_queue());
-    dispatch_source_set_event_handler(_bell, ^{ [page.blood wake]; });
+    dispatch_source_set_event_handler(_bell, ^{ stir(page.blood); });
     dispatch_resume(_bell);
 }
 
@@ -318,7 +332,6 @@ static NSString *VBReadyFolder(NSString *home) {
 @implementation Scene {
     UIWindow *_cover;
     UIBackgroundTaskIdentifier _task;
-    uint64_t _left;
 }
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
     (void)session; (void)options;
@@ -327,6 +340,14 @@ static NSString *VBReadyFolder(NSString *home) {
     self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
     self.window.rootViewController = page;
     [self.window makeKeyAndVisible];
+    __weak Scene *me = self;
+    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationProtectedDataWillBecomeUnavailable object:nil queue:nil usingBlock:^(NSNotification *n) {
+        (void)n;
+        BloodView *view = ((Page *)me.window.rootViewController).blood;
+        phoneLocked = YES;
+        // In front too: the phone is locked over an app before that is told that it was left.
+        if (view.handle) [view post:Away bytes:howLong()];
+    }];
     [page receiveSetup:options.URLContexts];
 #ifdef VB_DRIVE
     if (getenv("VB_SCRIPT")) vb_drive(page.blood);
@@ -334,7 +355,8 @@ static NSString *VBReadyFolder(NSString *home) {
 }
 
 // The picture that iOS keeps for the app switcher is taken after this: a plain window lies over everything, sheets too (AppCover,
-// VultiPhoneApp.swift). And the vault locks, with a little of the background's time so that `bye` goes out (lockInBackground).
+// VultiPhoneApp.swift). An open vault stays open (decision 104): all of the background's time is taken, to hear that the phone is being locked. Then, and with what is under way
+// without a vault, a little of it goes to the lock, so that `bye` goes out (lockInBackground).
 - (void)sceneDidEnterBackground:(UIScene *)scene {
 #ifdef VB_CAPTURE_allowed
     // release/capture: these builds may be captured, the app switcher's picture too. The vault locks all the same.
@@ -356,14 +378,15 @@ static NSString *VBReadyFolder(NSString *home) {
         _cover = w;
     }
     if (!((Page *)self.window.rootViewController).blood) return;
-    _left = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
+    leftAt = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
+    phoneLocked = NO;
     [self endTask];
     __weak Scene *me = self;
-    _task = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"lock" expirationHandler:^{ [me endTask]; }];
+    _task = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"lock" expirationHandler:^{ stir(((Page *)me.window.rootViewController).blood); [me endTask]; }];
     BloodView *view = ((Page *)self.window.rootViewController).blood;
     view.away = YES;
     vulti_ios_left(view.handle);
-    [view wake];
+    stir(view);
     [self endWhenNotSharing];
 }
 
@@ -375,7 +398,7 @@ static NSString *VBReadyFolder(NSString *home) {
         Scene *s = me;
         if (!s || s->_task == UIBackgroundTaskInvalid) return;
         BloodView *view = ((Page *)s.window.rootViewController).blood;
-        [view wake];
+        stir(view);
         if (vulti_ios_busy(view.handle)) [s endWhenNotSharing]; else [s endTask];
     });
 }
@@ -399,10 +422,11 @@ static NSString *VBReadyFolder(NSString *home) {
 - (void)sceneWillEnterForeground:(UIScene *)scene {
     (void)scene;
     BloodView *view = ((Page *)self.window.rootViewController).blood;
-    // How long it was away: this clock runs while the phone sleeps, and no date changes it. The app starts with this call too, and has not been away then.
-    uint64_t gone = _left ? (clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - _left) / NSEC_PER_MSEC : 0;
-    _left = 0;
-    [view post:Foreground bytes:[NSData dataWithBytes:&gone length:sizeof gone]];
+    // The app starts with this call too, and has not been away then.
+    NSData *said = howLong();
+    leftAt = 0;
+    phoneLocked = NO;
+    [view post:Foreground bytes:said];
     view.away = NO;
     [view layoutIfNeeded];
     _cover.hidden = YES;
@@ -449,7 +473,7 @@ static void lookOn(NSMutableArray<BGTask *> *open) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         if (!open.count) return;
         BloodView *view = lookView();
-        [view wake];
+        stir(view);
         int32_t said = view.handle ? vulti_ios_looked(view.handle) : 0;
         if (said == -1) { lookOn(open); return; }
         lookOver(open, [NSString stringWithFormat:@"looked %d s, %d there, %@", said >> 16, (said >> 8) & 255, said & 1 ? @"news" : @"nothing"], YES);
@@ -459,6 +483,7 @@ static void lookNow(BGTask *task) {
     lookNext();
     NSMutableArray<BGTask *> *open = [NSMutableArray arrayWithObject:task];
     BloodView *view = lookView();
+    stir(view);
     NSString *not = !view.handle ? @"not in memory" : !view.away ? @"in front" : !UIApplication.sharedApplication.protectedDataAvailable ? @"phone locked" : nil;
     if (!not) { [view post:Look bytes:nil]; if (vulti_ios_looked(view.handle) != -1) not = @"no use"; }
     if (not) { lookOver(open, not, YES); return; }

@@ -67,6 +67,9 @@ pub fn share_sheet(q: Queue, move job: ui_shell.jobs.Job) -> u64 needs { app.Pho
     ticket
 }
 
+/// A sheet is up, or on its way, that stands on a decrypted copy.
+pub fn on_copy(q: Queue) -> bool { q.inbox.with_mutex({ mut box => if box.sheet is .Some(p) { p.kind == .Preview || p.kind == .Save || p.kind == .Activity } else { false } }) }
+
 pub fn stop_sheet(q: Queue, ticket: u64 = 0, cancelled: bool = false) needs { app.PhoneSheets } {
     let cleanup = false
     let current = q.inbox.with_mutex(|mut box: Inbox| -> Option<Presented> {

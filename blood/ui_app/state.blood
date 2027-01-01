@@ -1686,19 +1686,13 @@ pub fn App.check_idle(mut s: App, idle: u64) {
     s.look_idle = false
     if !s.open.there() { if s.shows_found() && app.autolock.due(idle, false, false) { s.end_found() }; return }
     if s.system.grant.is_some() { return }
-    let run = s.other_flow()
-    let since = s.unused_for(idle)
-    let waits = app.system.waits_for_person(s)
-    if app.autolock.due(since, app.system.wrist_on(s) && !waits, app.system.asked(s) || waits || run) { s.todo.push(.Lock) }
-}
-
-/// For how long an open vault has been of no use to anybody, where nobody has touched anything for `idle` milliseconds.
-fn App.unused_for(mut s: App, idle: u64) -> u64 {
     // Neither a watch nor another device that never answers keeps the vault open for ever: it is waited for as an ask is, from its last message on.
     let run = s.other_flow()
     let steps = if run { s.run_steps() } else { 0 }
     if steps != s.steps_seen { s.steps_seen = steps; s.steps_at = s.now }
-    std.num.min(idle, (s.now - std.num.min(std.num.max(std.num.max(s.synced_at, s.opened_at), if run { s.steps_at } else { 0 }), s.now)) * 1000)
+    let since = std.num.min(idle, (s.now - std.num.min(std.num.max(std.num.max(s.synced_at, s.opened_at), if run { s.steps_at } else { 0 }), s.now)) * 1000)
+    let waits = app.system.waits_for_person(s)
+    if app.autolock.due(since, app.system.wrist_on(s) && !waits, app.system.asked(s) || waits || run) { s.todo.push(.Lock) }
 }
 
 /// How far the runs with other devices are: the messages of each. One that stands still is waiting.
@@ -1733,10 +1727,12 @@ pub fn App.left_page(mut s: App) {
 pub fn App.left_open(mut s: App, idle: u64) {
     if !s.open.there() { return }
     s.is_left = true
-    s.left_idle = s.unused_for(idle)
+    // Not from what came from another device: any app that brings this one up for a moment makes the devices talk.
+    s.left_idle = std.num.min(idle, (s.now - std.num.min(s.opened_at, s.now)) * 1000)
     s.reveal = ""
     s.unfit = ""
     if s.seen is .Some(cell) { cell.clear() }
+    if s.clip is .Some(cell) { cell.clear() }
     for t in mut s.typed { t.shown = false }
     for i in [NAME, AGAIN, PHRASE, PHRASE_AGAIN] { s.typed[i].wipe() }
     if s.items.eye.to != .Nothing { eye_close(mut s); s.forget_image() }

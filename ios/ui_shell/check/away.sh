@@ -15,17 +15,25 @@ echo 'Workspace { members: ["pkg/color", "pkg/gpu", "pkg/motion", "pkg/abi", "pk
 echo 'Package { name: "app", caps: [], deps: [Dep { name: "ui", allow_ffi: true }, Dep { name: "ui.tokens" }] }' >"$d/app/package.blood"
 {
     echo 'namespace app'
-    sed -n '/enum PhoneBackground /p; /^fn PhoneBackground\./,/^}/p; /^fn away_ms(/p; /^fn phone_person(/,/^}/p; /^const \(DARK\|LIGHT\|FOREGROUND\|TRANSPARENCY\|LOOK\|FIND_LIST\|PHOTO_LEFT\|PHOTO_RIGHT\): i32 /p' "$e"
+    sed -n '/enum PhoneBackground /p; /^fn PhoneBackground\./,/^}/p; /^fn away_ms(/p; /^fn was_locked(/p; /^fn phone_person(/,/^}/p; /^const \(DARK\|LIGHT\|FOREGROUND\|TRANSPARENCY\|LOOK\|AWAY\|FIND_LIST\|PHOTO_LEFT\|PHOTO_RIGHT\): i32 /p' "$e"
 } >"$d/app/away.blood"
 # What the entry does with them.
 has() { grep -qF -- "$1" "$2" || { echo "away: not there: $1"; exit 1; }; }
-has 'if d.front.background.advance(d.front.s.in_flow(), true) { d.front.s.left_page(); queue_lock(notices) }' "$e"
-has 'if d.front.s.check_away(away_ms(text)) { d.front.said = true }' "$e"
-has 'if d.front.background.leave(d.front.s.in_flow()) { d.front.s.left_page(); d.kept } else { 0 }' "$e"
-has 'if phone_person(d.front.background, ev) { d.front.touched = ev.t_ns / 1000000 }' "$e"
-has 'd.front.s.check_idle((ev.t_ns / 1000000).saturating_sub(d.front.touched))' "$e"
-has '[view post:Foreground bytes:[NSData dataWithBytes:&gone length:sizeof gone]];' "$here/../main.m"
-has '_left = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);' "$here/../main.m"
-has 'if (!page) [timer invalidate]; else if (view.handle && !view.away) [view wake];' "$here/../main.m"
+has 'AWAY => d.front.stays_away(ev, text, notices)' "$e"
+has 'd.front.comes_back(ev, text, notices)' "$e"
+has 'if f.s.check_away(away_ms(said)) { f.background = .Handled; queue_lock(notices); f.said = true }' "$e"
+has 'if f.s.came_back(gone) { f.said = true; return }' "$e"
+has 'if f.background == .Away && !f.s.is_left { f.s.left_open(f.untouched(ev)); f.said = true }' "$e"
+has 'if d.front.background.leave(d.front.s.in_flow(), d.front.s.open.there()) { d.front.s.left_page(); d.kept } else { 0 }' "$e"
+has 'if phone_person(d.front.background, ev) { d.front.touched = ms_of(ev) }' "$e"
+has 'd.front.s.check_idle(d.front.untouched(ev))' "$e"
+m=$here/../main.m
+has '[view post:Foreground bytes:said];' "$m"
+has 'if (view.handle && leftAt) [view post:Away bytes:howLong()]; else [view wake];' "$m"
+has 'leftAt = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);' "$m"
+has 'UIApplicationProtectedDataWillBecomeUnavailable' "$m"
+has 'if (!page) [timer invalidate]; else if (view.handle && !view.away) [view wake];' "$m"
+# Nothing wakes the view out of sight past `stir`: these three are it, the timer that is silent then, and the end of Quick Look.
+n=$(grep -c '\[\(self\.\)\?view wake\]' "$m"); [ "$n" = 3 ] || { echo "away: $n wakes in main.m, not 3"; exit 1; }
 cd "$d"
 blood test app

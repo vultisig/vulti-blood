@@ -261,7 +261,8 @@ throttle: the count in the folder is joined again and again~app/core/phone_looku
 get: what is found stays on a locked device that nobody touches~app/state.blood~s/^    if !s.open.there() { if s.shows_found() .*/    if !s.open.there() { return }/~what Get found on a locked
 get: nothing looks whether a locked device is touched~app/state.blood~s/^        .LookIdle => s.look_idle = .*/        .LookIdle => s.look_idle = s.open.there(),/~what Get found on a locked
 get: what is found stays at sleep and at the lock screen~app/work.blood~s/{ s.end_found(); s.leave_unlock(); return }/{ s.leave_unlock(); return }/~what Get found on a locked
-left: an open phone never counts the time before in which nobody touched it~app/state.blood~s/^    s.left_idle = s.unused_for(idle)/    s.left_idle = 0/~how long a vault was left
+left: an open phone never counts the time before in which nobody touched it~app/state.blood~s/^    s.left_idle = std.num.min(idle.*/    s.left_idle = 0/~how long a vault was left
+left: what comes from another device begins the quarter of an hour anew~app/state.blood~s/^    s.left_idle = std.num.min(idle, (s.now - std.num.min(s.opened_at, /    s.left_idle = std.num.min(idle, (s.now - std.num.min(std.num.max(s.synced_at, s.opened_at), /~how long a vault was left
 left: what was uncovered stays on a phone that is left~app/state.blood~s/^    for t in mut s.typed { t.shown = false }/    s.reveal = "x"/~a phone that is left
 left: the vault's name stays in its field on a phone that is left~app/state.blood~s/^    for i in .NAME, AGAIN, PHRASE, PHRASE_AGAIN. .*//~a phone that is left
 left: a phone that is left locks only without the time before~app/state.blood~s/gone.saturating_add(if s.is_left { s.left_idle } else { 0 })/gone/~how long a vault was left

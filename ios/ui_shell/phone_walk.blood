@@ -38,7 +38,7 @@ fn half(id: u64) -> i32 { let x = id & 0xFFFFFFFF; if x < 0x80000000 { x.to_i32(
 pub fn Rig.type(mut r: Rig, text: str) needs { std.sys.Net, std.sys.Poll, std.sys.Stdio, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } { for i in 0..text.len() { let _ = r.send(ui.engine.EV_COMMIT, 0, 0, 0, [text.byte(i)]); let _ = r.tick() } }
 
 /// A line of a script; drive.m has the same words in the simulator. False: there is no such thing, or it did not come.
-///   press NAME, type TEXT, until NAME (two minutes at most), wait MS, picture (one is chosen), choose FILE (one that the app saved), leave (the app goes to the background)
+///   press NAME, type TEXT, until NAME (two minutes at most), wait MS, picture (one is chosen), choose FILE (one that the app saved), leave (the app goes to the background), asleep MS (still there, and woken that long after), phonelocks (the phone is locked meanwhile), unlocked MS (back from that)
 ///   back MS (it comes to the front, that long after), alone MS (nobody touches it), run on|off (another device is waited for): these three only without a screen
 ///   time ROW / LINE / NAME (how long from LINE until NAME)
 ///   shot NAME (nothing here: the simulator's picture), out NAME (as leave: in the simulator the app goes to the background and comes back)
@@ -74,16 +74,13 @@ pub fn Rig.go(mut r: Rig, line: str) -> bool needs { std.sys.Net, std.sys.Poll, 
         "tree" => true
         "shot" => true
         "out" => { app.left(r.h); true }
-        "leave" => { app.left(r.h); true }
+        "leave" => { app.left(r.h); let _ = r.send(ui.ios.EV_EXTERNAL, 0, 26, 0, away(0, false)); true }
+        // Out of sight still, and iOS wakes it that long after it was left; the same with the phone locked meanwhile; and back from that.
+        "asleep" => { let _ = r.send(ui.ios.EV_EXTERNAL, 0, 26, 0, away(std.num.parse_u64(rest) ?? 0, false)); true }
+        "phonelocks" => { let _ = r.send(ui.ios.EV_EXTERNAL, 0, 26, 0, away(0, true)); true }
+        "unlocked" => { let _ = r.send(ui.ios.EV_EXTERNAL, 0, 5, 0, away(std.num.parse_u64(rest) ?? 0, true)); true }
         // As main.m says it: so many milliseconds had gone by while iOS had the app stopped.
-        "back" => {
-            let gone = std.bytes.Bytes.with_capacity(8)
-            let ms = std.num.parse_u64(rest) ?? 0
-            gone.push_u32_le((ms & 0xFFFFFFFF).to_u32())
-            gone.push_u32_le((ms >> 32).to_u32())
-            let _ = r.send(ui.ios.EV_EXTERNAL, 0, 5, 0, gone)
-            true
-        }
+        "back" => { r.since(std.num.parse_u64(rest) ?? 0); let _ = r.send(ui.ios.EV_EXTERNAL, 0, 5, 0, away(std.num.parse_u64(rest) ?? 0, false)); true }
         // Nobody touches it for so long.
         "alone" => { let ms = std.num.parse_u64(rest) ?? 0; r.at += ms * 1000000; r.since(ms); true }
         // Another device is waited for, as on a page with a code; and no more.
@@ -94,6 +91,14 @@ pub fn Rig.go(mut r: Rig, line: str) -> bool needs { std.sys.Net, std.sys.Poll, 
     }
     for _ in 0..3 { let _ = r.tick() }
     ok
+}
+/// As main.m says it: so many milliseconds had gone by since the app was left, and whether the phone was locked.
+fn away(ms: u64, locked: bool) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(9)
+    b.push_u32_le((ms & 0xFFFFFFFF).to_u32())
+    b.push_u32_le((ms >> 32).to_u32())
+    b.push_byte(if locked { 1 } else { 0 })
+    b
 }
 /// What the vault's name holds, and what kind of field the keyboard is for. For the tests.
 pub fn Rig.typed(r: Rig) -> str { std.hot.with_box_mut<app.Phone, str>(r.h, |mut d: app.Phone| -> str { d.front.s.typed[app.NAME].text() }) }
