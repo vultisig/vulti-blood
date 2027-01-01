@@ -174,23 +174,25 @@ pub enum Wanted {
     Way { wanted: Seeking }
 }
 
-pub struct Asked { n: u64, span: Span, ticket: u64, job: Option<ui_shell.jobs.Job>, wanted: Option<Wanted> }
+/// `quiet`: it is read from the network, and puts nothing before the person.
+pub struct Asked { n: u64, span: Span, ticket: u64, job: Option<ui_shell.jobs.Job>, wanted: Option<Wanted>, quiet: bool = false }
 
 /// Asks the system for something that waits (a panel, Photos, a picture's words). The answer
 /// comes to the group's `heard` in a later turn, unless Cancel (`.Run`) or Lock (`.Vault`) came
 /// before it. May be called from `on`.
 pub fn App.ask(mut s: App, span: Span, move job: ui_shell.jobs.Job, move wanted: Wanted) { let _ = s.ask_one(span, move job, move wanted) }
 
-/// Nothing is asked but the camera, which is no window of the system's over ours.
+/// Nothing is asked but the camera, which is no window of the system's over ours, and what is read from the network, which may take as long as it likes.
 pub fn App.no_panel(s: App) -> bool {
-    for a in s.asks { if a.wanted is .Some(w) { if w is .Items { wanted } { if wanted is .Camera { .. } { continue } } }; return false }
+    for a in s.asks { if a.quiet { continue }; if a.wanted is .Some(w) { if w is .Items { wanted } { if wanted is .Camera { .. } { continue } } }; return false }
     true
 }
 
 /// The same; its number, for `unask`.
 pub fn App.ask_one(mut s: App, span: Span, move job: ui_shell.jobs.Job, move wanted: Wanted) -> u64 {
     s.last_ask += 1
-    s.asks.push(Asked { n: s.last_ask, span, ticket: 0, job: .Some(move job), wanted: .Some(move wanted) })
+    let quiet = job is .Fetch { .. } | .BreachRange { .. }
+    s.asks.push(Asked { n: s.last_ask, span, ticket: 0, job: .Some(move job), wanted: .Some(move wanted), quiet })
     s.last_ask
 }
 
@@ -321,7 +323,7 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
         if !late { s.out -= 1 }
         if s.saving() && !answer.beside() { s.late.push((id, move answer)); continue }
         let (wanted, opening) = (false, false)
-        for r in s.running { if r.id == id { wanted = true; opening = r.what == "open"; if r.what == "quick" && answer is .Refused { .. } { s.quick_part = Turns {} } } }
+        for r in s.running { if r.id == id { wanted = true; opening = r.what == "open"; if r.what == "quick" && answer is .Refused { .. } | .Done { s.quick_part = Turns {} } } }
         s.running.retain { r => r.id != id }
         if wanted && s.left_note_picture(id, answer) { wanted = false; app.items.undo(answer) }
         else if s.dropped.contains(id) { s.dropped.retain { d => d != id }; app.items.undo(answer) }
@@ -458,7 +460,8 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
             .Rebuilt { list: app.fill.listing(all), of }
         } catch { app.call.Fault { tag, why } =>
             // Android closes the device key as the phone locks: the next Unlock makes the store.
-            if tag == 7 && app.this_os.OS == .Android { .Done } else { fail app.call.Fault { tag, why } }
+            // Where the disk took it not, the next Unlock makes it. Nothing is said of it in either session.
+            if (tag == 7 && app.this_os.OS == .Android) || why == "not written" { .Done } else { fail app.call.Fault { tag, why } }
         }
         .Seal { share, spare, passphrase, name, decoy } => {
             let p = move passphrase

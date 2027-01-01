@@ -52,3 +52,8 @@ damage-far-stronger
 gallery/attack.blood
         .Jpeg60 => jpeg(g, 60),
         .Jpeg60 => jpeg(g, 1),
+
+folds-by-another-order
+read.blood
+locate(folds[i], layout.pilot
+locate(folds[i / 2], layout.pilot
