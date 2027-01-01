@@ -750,6 +750,24 @@ test "what waits for the owner goes to another device behind the login it is of,
     } catch { e => why(e) } }
 }
 
+test "a change that was not read here yet: the small of it goes first, but where a member's or a locked device's save is among it, all in one" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        let (_, had) = held(t.a)
+        for host in ["big.example", "small.example"] {
+            let e = app.core_tests.login(host, "ada", "Test-1!amber", if host == "big.example" { std.text.repeat("ab ", 7000) } else { "" }, T0 + 20)?
+            app.session.add(t.a.w.s.open.stored.log, app.session.sealed(t.a.w.s.open.unlocked, t.a.w.s.open.stored.vault, e)?)?
+        }
+        assert !t.a.w.s.open.shows_all()?
+        let parts = app.in_order(t.a.w.s, app.parts_for(t.a.w.s.open.stored.log, had)?)?
+        assert parts.len() == 2 && parts[0].len() < 16384 && parts[1].len() > 16384
+        app.session.add(t.a.w.s.open.stored.log, sealed_change(t.a, "small.example", T0 + 60))?
+        assert app.in_order(t.a.w.s, app.parts_for(t.a.w.s.open.stored.log, had)?)?.len() == 1
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
 /// The login that `seal` makes, as an open device has it.
 fn own(o: app.setup_screens_tests.One, site: str) -> Vec<u8> needs { key_shares.Vc, std.sys.Random } { try { app.session.sealed(o.w.s.open.unlocked, o.w.s.open.stored.vault, app.core_tests.login(site, "eve", "Test-1!from eve", "", T0 + 50)?)? } catch { app.call.Fault { .. } => [] } }
 /// What a locked device or a member may say of that login: a change, its deletion, the same login with another password, and an agent's new password.

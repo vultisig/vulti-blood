@@ -332,6 +332,8 @@ last session: a refused save counts as told~app/core/session.blood~s/^fn Open.un
 last session: the roster keeps its own time~app/core/places.blood~s/"main.roster.json", "main.done.json", "main.alone.bin", "passkeys.json"/"main\/done.json", "main\/done.json", "main\/alone.bin", "passkeys.json"/~have one time
 soon: a name that was left stops it~app/core/device.blood~s/if code != std.os.EEXIST { fail/if true { fail/~a file that lies elsewhere too
 shown first: the other device waits for this disk~app/saves.blood~s/^    if s.open.there() \&\& s.open.unlocked == o.unlocked { s.tell_unread() }$//~a change is shown here
+told first: the small waits for the large~app/flow.blood~s/^        return if each.len() > 1 \&\& .*$/        return all/~a change that was not read here yet
+told first: a save goes before its login~app/flow.blood~s/return if each.len() > 1 \&\& app.aside.*is_empty() { each }/return if each.len() > 1 { each }/~a change that was not read here yet
 told first: many parts go before their order is known~app/flow.blood~s/^        if s.tells_unread \&\& parts.len() > 1 {.*$//~a change of many parts goes once it was read
 told first: many parts wait for the disk~app/saves.blood~s/^        s.tell_read()$//~a change of many parts goes once it was read
 told first: the other device waits until it is read here~app/saves.blood~s/^    o.stops = s.own_linked()$//~has a change before it is read here

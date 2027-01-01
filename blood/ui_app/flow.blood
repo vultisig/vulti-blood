@@ -636,7 +636,12 @@ pub fn in_order(s: App, parts: [Vec<u8>]) -> Vec<Vec<u8>> fails { app.call.Fault
     let all = parts.to_vec()
     let few = all.len() == 1
     if all.is_empty() || few && all[0].len() <= SMALL { return all }
-    if !s.open.shows_all()? { return all }
+    if !s.open.shows_all()? {
+        if !few { return all }
+        // Not read here yet. Where none of the few is a save of a locked device or a member, nothing of them waits for the owner.
+        let each = small_first(all[0])
+        return if each.len() > 1 && app.aside.parted(s.open.unlocked, all[0])?.1.is_empty() { each } else { all }
+    }
     if s.open.contents.pending.is_empty() { return if few { small_first(all[0]) } else { all } }
     // The records themselves, as they stand in the parts: what one would be sent that has all but them.
     let most = app.auto.ids_of(summary_of(s.open.stored.log)?)
