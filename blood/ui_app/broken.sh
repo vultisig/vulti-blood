@@ -249,7 +249,7 @@ Firefox gets Chrome's manifest~app/core/extension.blood~s/if name == "key" || na
 another extension may talk to the helper~app/core/extension.blood~s/o.push_byte('a' + h\[i\] \/ 16)/o.push_byte('b' + h[i] \/ 17)/~the extension's two copies
 the switch says on when macOS refused~app/screens/d_ssh.blood~s/on }).yes() { return }/on }).yes() { }/~the menu bar has Vulti
 an error is not said~app/screens/d_help.blood~s/^    draw_error(s, mut v, c)$//~what went wrong is one alert
-throttle: the person is asked first~app/work.blood~s/^    if wait > 0 {$/    if wait > 0 \&\& !app.device.Keys.person("") {/~the sixth miss
+throttle: the person is asked first~app/work.blood~s/^fn App.look_up(\(.*\)needs { /fn App.look_up(\1needs { app.device.Keys, /; s/^    if wait > 0 {$/    if wait > 0 \&\& !app.device.Keys.person("") {/~the sixth miss
 throttle: a find gives the misses back~app/core/throttle.blood~s/^    if found { s.finds =/    if found { s.misses = MISS_CAP }; if found { s.finds =/~five misses
 throttle: a restart refills~app/core/throttle.blood~s/^    if now >= s.at {$/    if now < s.at { return State { at: now } }; if now >= s.at {/~five misses
 throttle: a lookup is not counted~app/work.blood~s/^    app.throttle.record(.*$//~the sixth miss
