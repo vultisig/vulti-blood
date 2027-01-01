@@ -48,6 +48,15 @@ Everything cut off for a while, a save 3 s before it is back, told first, 1,000 
 
 The 30,034 and the 35,368 are one each; the next are 4,004 and 4,710. 121 more by the relay after 45 s: median 3,101, 118 at most 4,302, and 28,316, 29,651 and 32,788. In those three the device that did not dial kept its
 connection of before to the relay: what came by it arrived, what it answered waited for TCP's next try, which after 45 s is up to 33 s off. By iroh, saves and asks: at most 1,581 (12).
+
+With `vulti-wip/relay-back-26` 440d7d43f (a listener asks its relay as well, and dials at once when it is back), beside landing-26-67 8bb4eb7a0, on which it stands:
+
+| away for | relay, without | with | direct, without | with |
+|---|---|---|---|---|
+| 30 s | 3,063 / 3,919 (36) | 871 / 1,331 (36) | 3,053 / 3,982 (24) | 708 / 1,186 (24) |
+| 36 s | 2,140 / 3,558 (36) | 1,674 / 2,265 (36) | 2,788 / 3,820 (24) | 1,750 / 2,218 (24) |
+| 45 s | above | 1,720 / 2,447 (108) | 3,247 / 4,005 (24) | 1,715 / 2,259 (24) |
+
 `WHAT=save CUT=30,36,45 [NARROW=50] ... cut N`.
 
 ## Opened: from the list being there to in step with the other device, 1,000 logins
