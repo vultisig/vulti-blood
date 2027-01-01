@@ -53,6 +53,11 @@ fn Homes.info(h: Homes) -> app.device.VaultInfo needs { app.device.Disk } {
 fn Homes.turn(mut h: Homes, action: app.device.VaultAction) -> Option<app.device.VaultInfo> needs { app.device.Disk } {
     match action {
         .Status => ()
+        .Colour { colour } => {
+            if h.pending || colour < 1 || colour > 8 || !h.there(h.second) || (h.there(!h.second) && colour == h.colours[1 - h.ix()]) { return .None }
+            h.colours[h.ix()] = colour
+            h.version += 1
+        }
         .Begin { colour } => {
             h.version += 1
             if h.pending || colour < 1 || colour > 8 || colour == h.colours[h.ix()] || !h.there(h.second) || h.there(!h.second) { return .None }

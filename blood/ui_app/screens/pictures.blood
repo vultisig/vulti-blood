@@ -136,6 +136,10 @@ pub fn pictures_gone(mut s: App) -> Vec<ui.ImageId> {
     move std.mem.replace(mut s.items.pictures.gone, [])
 }
 
+/// A phone's app is left with its vault open, and comes back to it: the pages' pictures are let go of, and asked for anew.
+pub fn pictures_away(mut s: App) { forget_pictures(mut s.items.pictures) }
+pub fn pictures_back(mut s: App) { want_pictures(mut s) }
+
 fn forget_pictures(mut p: Pictures) {
     p.zoom = PreviewZoom {}
     for x in p.have { p.gone.push(x.id) }

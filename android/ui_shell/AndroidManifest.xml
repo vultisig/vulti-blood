@@ -48,10 +48,12 @@
       <intent-filter><action android:name="android.service.autofill.AutofillService"/></intent-filter>
       <meta-data android:name="android.autofill" android:resource="@xml/autofill"/>
     </service>
-    <!-- For some seconds after the app was left, with the vault locked: what was just saved goes out. -->
+    <!-- For some seconds after the app was left: what was just saved goes out. -->
     <service android:name=".Leaving" android:exported="false"/>
     <!-- A copied password leaves the clipboard after its minute also when the app is gone by then (toolkit, vulti/ui-android-clip). -->
     <receiver android:name="org.bloodlang.ui.ClipboardExpiry" android:exported="false"/>
+    <!-- A vault left open locks with the phone, or after a quarter of an hour. -->
+    <receiver android:name=".Guard" android:exported="false"/>
     <receiver android:name=".Reminder" android:exported="false">
       <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
         <action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter>

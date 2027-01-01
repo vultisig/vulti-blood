@@ -1,0 +1,93 @@
+/// Settings, This vault, Colour: a vault's colour on this device.
+namespace app.places_tests
+
+fn mark(own: str, group: str) -> app.device.VaultInfo needs { std.sys.Fs, std.os.Libc, std.sys.Clock } {
+    let h = app.places.select_home(own, group) ?? { return app.device.VaultInfo {} }
+    let m = app.places.Mount { active: h }
+    m.route(.Status) ?? app.device.VaultInfo {}
+}
+
+test "a vault's colour is kept beside it, for one alone, for two and for the released app's; never the other's" {
+    provide { std.sys.Host, std.os.Libc } {
+        // (The place of the one in front, that of the other.)
+        for (one, next) in [("", ""), ("", "/second-vault"), ("/homes/0", "/homes/1"), ("/homes/1", "/homes/0")] {
+            two() { own, group =>
+                for t in [one.clone(), next.clone()] {
+                    std.sys.Fs.make_dir_all("$own$t/slots")?
+                    std.sys.Fs.make_dir_all("$group$t")?
+                    std.sys.Fs.write("$group$t/vault.bin", b"v")?
+                }
+                if one.starts_with("/homes/") { std.sys.Fs.write("$group/front", std.bytes.of_str(one[7..].clone()))? }
+                let before = mark(own, group)
+                assert before.active != 0 && (before.other != 0) == (one != next)
+                let m = app.places.Mount { active: app.places.select_home(own, group) ?? { assert false; return } }
+                assert m.route(.Colour { colour: 0 }).is_none() && m.route(.Colour { colour: 9 }).is_none()
+                if before.other != 0 { assert m.route(.Colour { colour: before.other }).is_none() }
+                assert mark(own, group) == before
+                for c in [5u8, 8, 6] {
+                    let now = m.route(.Colour { colour: c }) ?? { assert false; return }
+                    assert now.active == c && now.other == before.other && mark(own, group) == now
+                }
+                assert std.sys.Fs.read("$group$one/home.json")? == b"{\"v\":1,\"colour\":\"gold\"}".to_vec()
+                assert std.sys.Fs.read("$group$one/vault.bin")? == b"v".to_vec()
+                // What a vault at the root leaves when it goes is no place for a vault.
+                if next == "/second-vault" {
+                    m.route(.Switch)
+                    std.sys.Fs.remove("$group/vault.bin")?
+                    let h = app.places.select_home(own, group) ?? { assert false; return }
+                    assert h.suffix == next && !h.has_other()
+                }
+            }?
+        }
+    }
+}
+
+test "Settings, Devices: Colour shows the eight, a press writes one and the app wears it, the other vault's cannot be pressed" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
+        two() { own, group =>
+            for t in ["", "/second-vault"] {
+                std.sys.Fs.make_dir_all("$own$t/slots")?
+                std.sys.Fs.make_dir_all("$group$t")?
+                std.sys.Fs.write("$group$t/vault.bin", b"v")?
+            }
+            let routes = std.sync.Shared.new_mutex<app.places.Mount>(app.places.Mount { active: app.places.select_home(own, group) ?? { assert false; return } })
+            defer std.sync.Shared.release_mutex<app.places.Mount>(move routes)
+            let b = app.items_tests.bench()?
+            defer b.end()
+            let w = provide { app.device.Memory(b.files), app.device.Guarded(b.keys) } { app.walk.Walk.new(app.a11y_tests.full(0)?, "") }
+            provide { app.places.Mounted(routes) } {
+                w.s.vaults = app.device.Disk.vaults(.Status) ?? { assert false; return }
+                assert w.s.vaults == (app.device.VaultInfo { active: 1, other: 2 })
+                w.s.path = [.Settings, .Sharing { page: .Colour }]
+                w.draw()
+                assert w.press("Teal") != ""
+                assert w.press("Gold") == ""
+                w.s.paint_vault()
+                assert w.s.vaults == (app.device.VaultInfo { active: 6, other: 2 }) && app.device.Disk.vaults(.Status) == .Some(w.s.vaults)
+                assert w.s.error.is_empty() && w.s.path.len() == 2
+                assert w.press("Done") == "" && w.s.path.len() == 1
+                // Asked without the page, nothing happens.
+                w.send(.Sharing { msg: .Colour { colour: 3 } })
+                w.s.paint_vault()
+                assert w.s.vaults.active == 6
+            }
+            w.s.close()
+        }?
+    } }
+}
+
+test "another vault can have any colour but the one that the vault here has, whichever that is" {
+    for active in 1..9u64 {
+        let here = active.to_u8()
+        let s = app.App.new(app.words.Words.english())
+        s.screen = .Locked
+        s.has_main = true
+        s.vaults = app.device.VaultInfo { active: here }
+        let w = app.walk.Walk.new(move s, "")
+        assert w.press("Add another vault") == "" && w.press("Add vault") == ""
+        assert w.s.picker.colour != here
+        for n in 1..9u64 { let c = n.to_u8(); let name = app.sketch.vault_name(c); assert (w.press(name) == "") == (c != here) && (c == here || w.s.picker.colour == c) }
+        w.send(.OrbitVault { choice: .Tint { colour: here } })
+        assert w.s.picker.colour != here
+    }
+}

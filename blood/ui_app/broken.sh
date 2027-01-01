@@ -254,6 +254,7 @@ throttle: a find gives the misses back~app/core/throttle.blood~s/^    if found {
 throttle: a restart refills~app/core/throttle.blood~s/^    if now >= s.at {$/    if now < s.at { return State { at: now } }; if now >= s.at {/~five misses
 throttle: a lookup is not counted~app/work.blood~s/^    app.throttle.record(.*$//~the sixth miss
 throttle: each refusal is recorded~app/core/throttle.blood~s/{ return false } }$/{ () } }/~a refusal is recorded
+keyboard: a phone's plain fields take their keys themselves~app/state.blood~s/^    if s.words.os.phone() { return true }$//~on an iPhone every field
 first start: the system's folder is made over a vault whose folder went~app/core/places.blood~s/^    if !group.is_empty() { for all in .*//~an iPhone whose own folder has gone
 first start: a new phone is left without the system's folder~app/core/places.blood~s/^    let _ = try std.sys.Fs.make_dir_all(over)$//~an iPhone that never had it
 first start: the system's folder is made though its Library has gone~app/core/places.blood~s/ || !app.device.is_folder(own\[.*\]) { return }/ { return }/~an iPhone whose own folder has gone
@@ -264,10 +265,19 @@ throttle: the count in the folder is joined again and again~app/core/phone_looku
 get: what is found stays on a locked device that nobody touches~app/state.blood~s/^    if !s.open.there() { if s.shows_found() .*/    if !s.open.there() { return }/~what Get found on a locked
 get: nothing looks whether a locked device is touched~app/state.blood~s/^        .LookIdle => s.look_idle = .*/        .LookIdle => s.look_idle = s.open.there(),/~what Get found on a locked
 get: what is found stays at sleep and at the lock screen~app/work.blood~s/{ s.end_found(); s.leave_unlock(); return }/{ s.leave_unlock(); return }/~what Get found on a locked
+left: an open phone never counts the time before in which nobody touched it~app/state.blood~s/^    s.left_idle = std.num.min(idle.*/    s.left_idle = 0/~how long a vault was left
+left: what comes from another device begins the quarter of an hour anew~app/state.blood~s/^    s.left_idle = std.num.min(idle, (s.now - std.num.min(s.opened_at, /    s.left_idle = std.num.min(idle, (s.now - std.num.min(std.num.max(s.synced_at, s.opened_at), /~how long a vault was left
+left: what was uncovered stays on a phone that is left~app/state.blood~s/^    s.cover_secrets()$/    s.reveal = "x"/~a phone that is left
+left: the vault's name stays in its field on a phone that is left~app/state.blood~s/^    for i in .NAME, AGAIN, PHRASE, PHRASE_AGAIN. .*//~a phone that is left
+left: a phone that is left locks only without the time before~app/state.blood~s/gone.saturating_add(if s.is_left { s.left_idle } else { 0 })/gone/~how long a vault was left
+left: a phone that comes back goes on as one that is left~app/state.blood~s/^    if std.mem.replace(mut s.is_left, false) .*//~how long a vault was left
 get: a form goes with what was found~app/state.blood~s/^    empty(mut s.fields\[GET\])$/&; s.close_form()/~what was typed into a form over
 get: nobody is told that what was found is gone~app/state.blood~/^pub fn App.end_found/,/^}/s/^    s.version += 1$//~what Get found is off the picture
 get: a window that closes over a locked vault keeps what was found~app/state.blood~s/{ s.todo.push(.Lock) } else { s.end_found() }/{ s.todo.push(.Lock) }/~what Get found is off the picture
-copies: a key that could not be read back counts as saved~app/screens/way_in.blood~s/^    if !checked \&\& s.words.os.apple() .*//~a copy of the key that could not
+copies: a key that could not be read back counts as saved~app/screens/way_in.blood~s/^    if !checked \&\& (s.words.os.apple() .*//~a copy of the key that could not
+first start: the system's folder is made over a vault whose folder went~app/core/places.blood~s/^    if !group.is_empty() { for all in .*//~an iPhone whose own folder has gone
+first start: a new phone is left without the system's folder~app/core/places.blood~s/^    let _ = try std.sys.Fs.make_dir_all(over)$//~an iPhone that never had it
+first start: the system's folder is made though its Library has gone~app/core/places.blood~s/ || !app.device.is_folder(own\[.*\]) { return }/ { return }/~an iPhone whose own folder has gone
 throttle: what is no state is taken as none left~app/core/throttle.blood~s/number(d, "at")? }/number(d, "at") ?? 0.0 }/~what the AutoFill
 bots: a person's device asks as a bot does~app/screens/d_bots.blood~s/if !all.members\[k\].agent { return .None }//~a bot asks: declined
 bots: what is always available is asked for too~app/screens/d_bots.blood~s/all.members\[k\].ask \&\& !open.contains(e.id)/all.members[k].ask/~a bot asks: the person
@@ -404,8 +414,8 @@ device keys: one is made though the keychain cannot be read~app/core/device_keys
 device keys: the quick key is in the app's own store~app/core/device_keys.blood~s/ui_keys.quick(shared, make) }/ui_keys.quick(own, make) }/~a new device makes its keys
 device keys: the quick key in the app's own store is not looked for~app/core/device_keys.blood~s/^    (own.service != .*/    false/~the quick key that lies in the app
 device keys: the app's own goes before the shared store's~app/core/device_keys.blood~s/ \&\& ui_keys.quick_absent(shared) \&\& !ui_keys.quick_absent(own)$/ \&\& !ui_keys.quick_absent(own)/~the quick key that lies in the app
-device keys: the app's own is taken where the shared store cannot be read~app/core/device_keys.blood~s/ \&\& ui_keys.quick_absent(shared) \&\& !ui_keys/ \&\& !(ui_keys.quick(shared, false) is .Some(_)) \&\& !ui_keys/~no quick key is made, and none
-device keys: one is made beside an own store that cannot be read~app/core/device_keys.blood~s/{ ui_keys.quick(own, false) } else/{ ui_keys.quick(own, false) ?? ui_keys.quick(shared, make) } else/~no quick key is made, and none
+device keys: the app's own is taken where the shared store cannot be read~app/core/device_keys.blood~s/ \&\& ui_keys.quick_absent(shared) \&\& !ui_keys/ \&\& !(ui_keys.quick(shared, false) is .Some(_)) \&\& !ui_keys/; s/^\(fn elsewhere.* needs { \)/\1ui_keys.Keys, /~no quick key is made, and none
+device keys: one is made beside an own store that cannot be read~app/core/device_keys.blood~s/{ ui_keys.quick(own, false) } else/{ match move ui_keys.quick(own, false) { .Some(k) => .Some(move k), .None => ui_keys.quick(shared, make) } } else/~no quick key is made, and none
 device keys: one is made beside a vault once the keychain opens~app/core/device_keys.blood~s/quick_of(own, shared, !vault_here)/quick_of(own, shared, true)/~a keychain that opens while it is asked
 device keys: it is told as lost by the shared store alone~app/core/device_keys.blood~s/ui_keys.quick_absent(shared) \&\& !elsewhere(own, shared)$/ui_keys.quick_absent(shared)/~the quick key that lies in the app
 device keys: a key works under no check~app/core/device_keys.blood~s/^        if n == 0 { return false }$//~a key works under the check
@@ -649,12 +659,18 @@ the vault's file unread: a start that reads it forgets nothing~app/core/stored.b
 the vault's file unread: this run's own note counts~app/core/stored.blood~s/if noted { \.Once } else { \.Again }/.Again/~the main vault's file at the starts
 main file: a damaged one is not put back~app/core/beside.blood~s/^    if reads(now) { return }$/    return/~reads as no vault is put back
 main file: one that reads is written over~app/core/beside.blood~s/^    if reads(now) { return }$//~reads and is not what it was
-main file: a copy that nothing speaks for is put back~app/core/beside.blood~s/if sum_of(c) == sum \&\& reads(c) {/if reads(c) {/~reads as no vault is put back
+main file: a copy that nothing speaks for is put back~app/core/beside.blood~s/if sum_of(c) != sum || !reads(c) { return }/if !reads(c) { return }/~reads as no vault is put back
+main file: put back over what another program did~app/core/beside.blood~s/{ if is_still(now) { let _ = app.places.put/{ if true { let _ = app.places.put/~another program deletes the vault
+main file: a sum of what is gone~app/core/beside.blood~s/if sum.is_empty() \&\& is_still(now) {/if sum.is_empty() {/~another program deletes the vault
+main file: the copy of a deleted vault stays~app/core/beside.blood~s/^    if there.is_none() { if .*/    if there.is_none() { return }/~another program deletes the vault
 main file: the app's start does not look~app/work.blood~s/^    app.beside.mend_main()$//~reads as no vault is put back
 main file: a save for one that is not what it was~app/core/inbox.blood~s/^    if base == "main" \&\& app.beside.in_doubt(main)? .*//~reads and is not what it was
 main file: the unlock takes its own vault for another~app/core/stored.blood~s/ \&\& !app.beside.was_main(blob)$//~reads and is not what it was
-main file: another vault's sum stays for ever~app/core/beside.blood~s/if sum_of(b) == t { m.set(/if true { m.set(/~reads and is not what it was
+main file: another vault's sum stays for ever~app/core/beside.blood~s/^        if !sum.is_empty() { m.set(VAULT_SUM.*$/        if !sum.is_empty() { if had is .Ok(.Some(o)) { if o.raw(VAULT_SUM) is .Some(v) { m.set(VAULT_SUM, v) } } }/~reads and is not what it was
 main file: the copy stays for another vault~app/core/beside.blood~s/for f in \[COPY, /for f in [/~the copy goes with the vault
+main file: no sum, and the file is taken as it is~app/core/beside.blood~s/^    if sum.is_empty() \&\& another(copy, now) { return }$//~is taken for neither
+main file: no sum, and it is saved for~app/core/beside.blood~s/{ .Some(c) => another(c, vault), .None => true }/{ _ => false }/~is taken for neither
+main file: the unlock says nothing of the file~app/core/beside.blood~s/^        if !sum.is_empty() { m.set(VAULT_SUM.*$/        let _ = sum/~is taken for neither
 main file: the copy is made at each start~app/core/beside.blood~s/if copy != .Some(now.clone()) \&\& /if /~has a copy from the first start on
 the vault's file unread: no way out at the second start~app/own_keys.blood~s/\&\& s\.main_unread == \.Again \&\&/\&\& false \&\&/~the vault's file cannot be read
 the vault's file unread: the page at the first start~app/own_keys.blood~s/s\.main_unread == \.Again \&\&/s.main_unread != .No \&\&/~the vault's file cannot be read

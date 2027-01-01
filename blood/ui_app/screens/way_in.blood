@@ -75,6 +75,24 @@ fn App.home_box(s: App) -> ui.Box {
     }
 }
 
+/// With two vaults here the line under Unlock has one height, whatever it says of the one in front and also where its help was read, so that nothing moves when the other comes
+/// to the front. Nothing with one vault.
+fn App.needs_high(s: App, mut v: ui.View<Msg>) -> f32 {
+    if s.vaults.other == 0 { return 0.0 }
+    let side = app.system.help_side(s)
+    let room = s.w - 36.0 - side
+    let lines: f32 = 1.0
+    for t in [NEEDS_KEY, NEEDS_OTHER, NEEDS_WATCH] {
+        let wide = v.measure_text(s.t(t), app.look.font(app.look.CALLOUT, ui.FACE_REGULAR))
+        // A word that goes to the next line leaves room behind it: one line more than the letters fill.
+        if wide > room { lines = std.num.max(lines, std.f32.ceil(wide / std.num.max(room, 1.0)) + 1.0) }
+    }
+    std.num.max(side, lines * app.look.line_of(app.look.CALLOUT))
+}
+const NEEDS_KEY: str = "Needs your key"
+const NEEDS_OTHER: str = "Needs one of your other devices"
+const NEEDS_WATCH: str = "Unlock with your watch"
+
 /// Whether two buttons of a word have room side by side: 120 each, 12 between them, 16 at each side.
 fn App.two_words(s: App) -> bool { s.w >= 284.0 }
 
@@ -105,6 +123,7 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if !s.notice.is_empty() { app.look.hint(mut v, "notice", s.notice, c) }
         // `ShareLines` has its place also with nothing in it.
         v.col("shares", ui.Box { align: .Center }) { mut v => app.system.share_lines(s, mut v, c) }
+        let needs = s.needs_high(mut v)
         v.col("foot", ui.Box { gap: 12.0, align: .Center }) { mut v =>
             if s.two_words() { v.row("words", ui.Box { w: .Hug, gap: 12.0 }) { mut v => home_words(s, mut v, c) } } else { v.col("words", ui.Box { w: .Hug, align: .Center }) { mut v => home_words(s, mut v, c) } }
             if s.route.enabled && s.route.other && (s.vaults.active == 0 || !s.has_main) {
@@ -113,9 +132,9 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if s.unread { app.look.hint(mut v, "unread", s.unread_said(), c) }
             if !gets && !s.unread { app.look.button(mut v, "add", s.t("Add vault"), .Primary, true, c, .AskCreate, "plus") }
             if app.system.has_help(s, .Unlocking) {
-                if gets && !s.only_shared() { app.system.hint_help(s, mut v, "needs", s.t(if app.system.watch_opens(s) { "Unlock with your watch" } else if s.main_one { "Needs your key" } else { "Needs one of your other devices" }), .Unlocking, c) }
+                if gets && !s.only_shared() { app.system.hint_help(s, mut v, "needs", s.t(if app.system.watch_opens(s) { NEEDS_WATCH } else if s.main_one { NEEDS_KEY } else { NEEDS_OTHER }), .Unlocking, c, app.look.CALLOUT, 4.0, needs) }
                 else { app.system.help_button(s, mut v, .Unlocking, c) }
-            }
+            } else if needs > 0.0 { v.spacer("needs", .Fixed { pt: 1.0 }, .Fixed { pt: needs }) }
         }
         // Tiny at the foot, 6 over the window's end (RootView.swift:933). It scrolls with the rest, and so lies over nothing.
         v.col("versionline", ui.Box { align: .Center, pad: ui.Insets { left: 0.0, top: 1.0, right: 0.0, bottom: 0.0 } }) { mut v =>
@@ -206,7 +225,7 @@ fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let clear = s.get_clear()
     let help = if phone { s.detail_touch() } else { 32.0 }
     let gap: f32 = if s.words.os == .Android { 6.0 } else { 10.0 }
-    let guide = !active && app.system.has_help(s, .WhileLocked)
+    let guide = !active && (s.vaults.other != 0 || app.system.has_help(s, .WhileLocked))
     // A narrow phone or a longer Get translation can crowd out the
     // editor. Keep its focus path and put Help below the two actions.
     let wide = if phone { get_width(s, mut v) } else { 0.0 }
@@ -716,11 +735,13 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 const UNCHECKED: str = "That copy could not be checked. Save it again in another place."
 /// The picture of a vault on one device was saved once more. Where it went the app can't see: the page asks for two places.
-/// `path`: the file; Android gives its name alone, or none, and then each save counts. `checked`: it was read back, and is this picture.
+/// `path`: the file, or on Android the document by its provider's own name for it; the other systems may give none, and then each save counts. `checked`: it was read back,
+/// and is this picture.
 pub fn App.copy_saved(mut s: App, path: str, checked: bool = true) {
     if s.step != .Picture || s.screen != .EmergencyPicture || s.picture.is_none() { return }
-    // Apple's Files may name the folder, or a file that it did not write: what could not be read back as this picture is no copy.
-    if !checked && s.words.os.apple() { s.picture_error = UNCHECKED; s.version += 1; return }
+    // Apple's Files may name the folder, or a file that it did not write, and an app that keeps files on Android may let nobody read them: what could not be read back as
+    // this picture is no copy.
+    if !checked && (s.words.os.apple() || s.words.os == .Android) { s.picture_error = UNCHECKED; s.version += 1; return }
     if path.contains("/") || path.contains("\\") {
         if s.kept_at.contains(path) { s.picture_error = "The first copy is there already. Save the second one in another place."; s.version += 1; return }
         s.kept_at.push(path.clone())
@@ -728,6 +749,13 @@ pub fn App.copy_saved(mut s: App, path: str, checked: bool = true) {
     if s.pictures_kept < 255 { s.pictures_kept += 1 }
     s.picture_error = ""
     s.version += 1
+}
+
+/// Copies that were counted and are not there any more: deleted, or written over by something else.
+fn App.copies_gone(mut s: App, gone: [str]) {
+    let had = s.kept_at.len()
+    s.kept_at.retain { at => !gone.any({ x => x == at }) }
+    s.pictures_kept -= std.num.min((had - s.kept_at.len()).to_u8(), s.pictures_kept)
 }
 
 /// From the top, and in the middle on Android (`CenteredPage`).
