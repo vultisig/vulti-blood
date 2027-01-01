@@ -32,7 +32,11 @@ sum() { sha256sum < "$1" | cut -c1-64; }
   echo "back end ${BLOOD_RELEASE_CC:-not named} ${BLOOD_LIBLLVM:-}${BLOOD_LIBLLVM:+, sha256 $(sum "$BLOOD_LIBLLVM")}"
   echo "NDK $VB_PIN_ANDROID_NDK_VERSION"; cat "$w/c-compilers"
   echo "source $(git -C "$vb_root" rev-parse HEAD), library sha256 $(sum "$w/core/libvulti_blood.a")"; } > "$w/core/built-with"
+# Its pages say TEST BUILD unless it is one to be given out: the release kind, and no rehearsal. Whatever the environment says.
+said=test; if vb_release && [ -z "${VB_REHEARSAL:-}" ]; then said=release; fi
+unset WEAR_RELEASE; [ "$said" = test ] || { WEAR_RELEASE=yes; export WEAR_RELEASE; }
 code=0; sh "$vb_root/wear/release.sh" --app "$w/app" --pin "$w/pin" --core "arm64-v8a=$w/core" --id "$id" --label "$label" --version "$VB_VERSION" --code "$VB_BUILD" -o "$w/out" || code=$?
 # 3: built and looked at, but it says NOT FOR PEOPLE. The packages are kept to be looked at; the command still ends red.
 case $code in 0|3) cp "$w/out/watch-unsigned.apk" "$out/"; cp "$w/out/watch-unsigned.aab" "$out/"; cp "$w/out/mapping.txt" "$out/watch-mapping.txt" ;; *) exit "$code" ;; esac
+python3 "$vb_root/wear/said.py" "$said" "$out/watch-unsigned.apk" "$out/watch-unsigned.aab" || vb_die "the Wear app does not say what it is (wear/said.py)"
 [ "$code" = 0 ] || { echo "release: the Wear app is built but NOT FOR PEOPLE (wear/release.sh said why)" >&2; exit 3; }

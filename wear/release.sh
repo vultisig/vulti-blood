@@ -124,5 +124,7 @@ lines += Path(f"{w}/built-with").read_text().splitlines()
 Path(f"{out}/built.txt").write_text("\n".join(lines) + "\n"); print("\n".join(lines))
 P
 python3 "$here/red.py" look "$out/watch-unsigned.apk" || no "gold in the package"
+said=test; [ "${WEAR_RELEASE:-}" != yes ] || said=release
+python3 "$here/said.py" $said "$out/watch-unsigned.apk" "$out/watch-unsigned.aab" || no "what it says it is"
 if [ "${WEAR_FOR_EMULATOR:-}" = yes ]; then echo "release: NOT FOR PEOPLE: debuggable, for an emulator (WEAR_FOR_EMULATOR)" >&2; people=no; fi
 [ $people = yes ] || { echo "release: NOT FOR PEOPLE, as said above" >&2; exit 3; }
