@@ -128,10 +128,15 @@ Two whole apps in the test kind, by tailcat's relay alone, 64 kbit/s and 200 ms 
 
 When a connection of ours comes to the relay the others ask it whether it is still there, and gave it 1.5 s (a trace: asked 0.86 s after the unlock, given up at 2.36; in another, 47 KB said by then and 13 of them still in the line). The answer stood behind
 what had been said before the question, so a connection that worked was made anew, and all that had stood in it went again. Now the relay has as much longer as what was said before takes at 64 kbit/s, 8 s at most, and only if something
-came from it since it was asked. Where nothing comes it is 1.5 s as before, which is what finds a dead connection after an outage: 45 s away by the relay, 144 of 144 came, median 1.8 s, the longest 3.6 and then 2.8.
+came from it since it was asked. Where nothing comes it is 1.5 s as before, which is what finds a dead connection after an outage: 45 s away by the relay, with and without this at the same time on one machine, 108 each, all came: median 1.9 s both, over 3 s 2 and 3, the longest 3.7 and 4.4.
 
 With a release build's switches two devices alone never met it (12 of 12 rounds, none given up): there no second way is dialled. But a third device of the vault that is off is dialled again and again, and each dial comes to the relay.
 The same rounds with such a one, release switches: before, 33 connections given up and 3 of 10 rounds without the last login; after, 1, and 12 of 12, 22 to 31 s (a good one before: 30 to 34).
 
 Tried and left out: a way counted as late by what it took of late (branch `slow-line`) halved what went twice, and without the above nothing was won in the rounds; with it, it adds nothing. And a window that stops growing once half a second
 of its own stands in the line (branch `full-line`, not pushed): 7 of 8 rounds, no quicker.
+
+## Files behind saves on such a line (1 January 2027)
+
+Release switches, 64 kbit/s, two devices, a file of 200 KB each way. Alone: whole after 32 to 35 s, 289 to 303 KB from each to the relay. Right behind ten saves on each side: 79 and 80 s, 586 to 666 KB. The network carries that once:
+of it 490 to 630 KB are changes that the sync says for twenty logins, partly two times. Nothing to be had from TCP or the relay here; passed on to the sync.
