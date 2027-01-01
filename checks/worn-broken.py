@@ -65,5 +65,8 @@ for want in ("red", "gold"):
     # A picture that is not the tree's, as Xcode's compiler makes them, is looked at point by point.
     more = lambda w: {**laid("linux", want), "apps/24/vultiblood.png": again(worn.source("linux/pkg/files/icons/vultiblood-24.png", w))}
     ok(f"{want}: another drawing in its colour is taken, and one in the other is not", not said("linux", want, more(want)) and bool(said("linux", want, more(worn.other(want)))))
+for want in ("red", "gold"):
+    sign = lambda w: {**laid("windows", want), "Icon/vulti.ico": worn.source("windows/pkg/vulti.ico", w)}
+    ok(f"windows, {want}: the sign in an MSI for Windows' list of programs is looked at", not said("windows", want, sign(want)) and bool(said("windows", want, sign(worn.other(want)))) and bool(said("windows", want, {**sign(want), "Icon/vulti.ico": b""})))
 ok("a picture that is none is told", bool(said("ext", "red", {**laid("ext", "red"), "icons/icon-16.png": b"no picture"})))
 print(f"worn-broken: {n} single icons changed, {bad} not as they should be"); sys.exit(bad > 0)
