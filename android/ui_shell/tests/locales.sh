@@ -26,7 +26,8 @@ class Main {
     }
     Context config = new Context();
     Context getResources() { return config; }
-    java.io.File getNoBackupFilesDir() { return new java.io.File("/sample"); }
+    /** As Place.java says it of an app in its own place. */
+    static class Place { static java.io.File files(Main m) { return new java.io.File("/sample"); } }
     byte[] initial;
 JAVA
 sed -n '/^    private static String tongues(/p' "$j/Phone.java" >>Main.java
