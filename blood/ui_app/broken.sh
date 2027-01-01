@@ -408,8 +408,8 @@ places: a lock that holds nobody~app/core/places.blood~s/let _ = try std.sys.Fs.
 places: a slot's time shows~app/core/places.blood~s/{ all.push(\"slots\/$n\") }/{ if n != \"b\" { all.push(\"slots\/$n\") } }/~the slots, their folder
 places: the store's time shows~app/core/places.blood~s/^    for n in BESIDE { all.push(n.clone()) }$//~the slots, their folder
 places: the folder's time shows~app/core/places.blood~s/^    all.push(\"slots\")$//~the slots, their folder
-device keys: in the stand-in the end of a job takes every check~app/core/device.blood~s/{ s.mine.retain { x => x != by } }/{ s.mine = [] }/~the stand-in for the device's keys
-device keys: in the stand-in a job goes by another's check~app/core/device.blood~s/ || s.mine.contains(by) }/ || !s.mine.is_empty() }/~the stand-in for the device's keys
+device keys: in the stand-in the end of a job takes every check~app/core/device.blood~s/{ s.asked.retain { x => x != by } }/{ s.asked = [] }/~the stand-in for the device's keys
+device keys: in the stand-in a job goes by another's check~app/core/device.blood~s/{ s.mine = s.asked.contains(by);/{ s.mine = !s.asked.is_empty();/~the stand-in for the device's keys
 device keys: a lost identity is made anew~app/core/device_keys.blood~s/ui_keys.identity(own, vault_here)/ui_keys.identity(own, false)/~an identity that is lost
 device keys: no quick key where the identity is lost~app/core/device_keys.blood~s/if said is .Lost { .. } { put_quick.*$//~an identity that is lost
 device keys: one is made though the keychain cannot be read~app/core/device_keys.blood~s/if said is .Lost { .. } { put_quick/if true { put_quick/~an identity that is lost
