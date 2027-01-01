@@ -360,6 +360,48 @@ test "a vault on two devices opened with its key: the new device alone scans, an
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
+test "a new device gets a long log in packed parts, one behind the other; one that does not read them gets blocks, and both have all of it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for reads in [true, false] {
+            let wire = files()
+            defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+            let (a, b, d) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(4, "Phone D")?)
+            a.create("This computer, a phone", wire)
+            b.scan(a.w.s.shown_code(), wire)
+            for _ in 0..8 { a.turn(wire); b.turn(wire) }
+            let key = app.stored.copy_share(a.w.s.setup_key)?
+            assert a.w.press("Saved on my other device") == ""
+            a.turn(wire)
+            let notes = std.text.repeat("many words ", 900)
+            let all: Vec<vault.entry.Entry> = []
+            for i in 0..90u64 { all.push(app.core_tests.login("site$i.example", "ada", "Test-$i!x", notes, T0 + i)?) }
+            provide { app.device.Memory(a.f) } { a.w.s.open.save_all(all, T0 + 99)? }
+            a.w.s.fill()
+            lock(mut b, wire)
+            a.w.s.key_share = key
+            a.w.s.by_key = true
+            a.w.send(.AddDevice)
+            a.turn(wire)
+            d.scan(a.w.s.shown_code(), wire)
+            let (blocks, parts) = (false, 0u64)
+            for _ in 0..40 {
+                if !reads { for x in mut a.w.s.sharing.adding.sides { x.ch.packs = false } }
+                a.turn(wire)
+                d.turn(wire)
+                blocks = blocks || d.w.s.sharing.adding.blocks
+                parts = std.num.max(parts, d.w.s.sharing.adding.parts.len())
+            }
+            if blocks == reads || d.kind() != "unlocked" { std.sys.Stdio.eprintln("reads $reads, blocks $blocks, parts $parts, ${a.kind()} ${d.kind()} ${d.w.s.error}") }
+            assert blocks != reads && a.kind() == "unlocked" && d.kind() == "unlocked" && d.w.s.open.contents.entries.len() == 90
+            let (x, y) = (a.w.s.open.stored.log, d.w.s.open.stored.log)
+            assert app.call.plain(32, |mut out| mac.log.vb_mac_vault_log_fingerprint(x, mut out))? == app.call.plain(32, |mut out| mac.log.vb_mac_vault_log_fingerprint(y, mut out))?
+            a.end()
+            b.end()
+            d.end()
+        }
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
 /// `o`, the other device, with an app from before the signing root (0.1.6 to 0.1.12): its dealing has none.
 fn old_turn(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
     provide { app.device.Memory(o.f), app.device.Guarded(o.k), app.link.Wire(wire, o.name.clone()) } {
@@ -607,7 +649,7 @@ test "backup first: only join the matching vault and wait for approval before re
 
 test "a record part that does not go in: an ordinary Add device leaves it out, one that restores a backup stops" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        for strict in [false, true] {
+        for strict in [false, true] { for packed in [true, false] {
             let wire = files()
             defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
             let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
@@ -623,12 +665,22 @@ test "a record part that does not go in: an ordinary Add device leaves it out, o
             a.w.s.sharing.adding.recovering = strict
             c.scan(a.w.s.shown_code(), wire)
             let spoilt = false
+            // Whole and packed: the vault comes right behind the last part, and both in one turn. So the line is full until there is one part more at the host, which is none.
+            if packed { std.sync.Shared.with_mutex<app.device.Files, ()>(wire, |mut f: app.device.Files| f.set("full.Mac A", [1])) }
             for _ in 0..16 {
+                if !packed { for x in mut a.w.s.sharing.adding.sides { x.ch.packs = false } }
                 a.turn(wire)
+                if packed && !spoilt && a.w.s.sharing.adding.packed && !a.w.s.sharing.adding.parts.is_empty() {
+                    assert a.w.s.sharing.adding.part_at == 0
+                    a.w.s.sharing.adding.parts.push(b"{no delta".to_vec())
+                    std.sync.Shared.with_mutex<app.device.Files, ()>(wire, |mut f: app.device.Files| { let _ = f.take("full.Mac A") })
+                    spoilt = true
+                    a.turn(wire)
+                }
                 b.turn(wire)
                 // All records are here, and what follows them is not: one more, which is none.
                 let n = c.w.s.sharing.adding.parts.len()
-                if !spoilt && n > 0 && c.w.s.sharing.adding.received == .Some((n, n)) { c.w.s.sharing.adding.parts.push([1, 2, 3]); spoilt = true }
+                if !packed && !spoilt && n > 0 && c.w.s.sharing.adding.received == .Some((n, n)) { c.w.s.sharing.adding.parts.push([1, 2, 3]); spoilt = true }
                 c.turn(wire)
             }
             assert spoilt
@@ -637,6 +689,6 @@ test "a record part that does not go in: an ordinary Add device leaves it out, o
             a.end()
             b.end()
             c.end()
-        }
+        } }
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }

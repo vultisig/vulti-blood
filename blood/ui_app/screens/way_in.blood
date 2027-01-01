@@ -24,7 +24,7 @@ fn page(s: App, mut v: ui.View<Msg>, gap: f32, body: |mut ui.View<Msg>| -> ()) {
 fn say_button(s: App, mut v: ui.View<Msg>, key: str, en: str, face: app.look.Face, on: bool, c: app.look.Ink, move msg: Msg) {
     if s.words.os.phone() && (face == .Pale || face == .Filled) {
         let ios = s.words.os == .Ios
-        let (pt, pad, high) = sheet_letters(ios, s.phone_action_pt)
+        let (pt, pad, high) = sheet_letters(ios)
         let wide = sheet_one(s.sheet_wide(), v.measure_text(s.t(en), app.look.font(pt, ui.FACE_SEMIBOLD)) + pad)
         app.look.sheet_action(mut v, key, s.t(en), face == .Filled, on, c, move msg, wide, high, pt, ios)
         return
@@ -864,8 +864,8 @@ fn check_ways(s: App, mut v: ui.View<Msg>, picture: bool, c: app.look.Ink) {
         let room = std.num.max(48.0, s.w - 48.0)
         let (sign, _) = app.look.sign_box("qrcode.viewfinder", 15.0, 1u8)
         let scan = v.measure_text(s.t("Scan"), app.look.font(15.0, ui.FACE_MEDIUM)) + sign + app.look.LABEL_GAP
-        let fits_scan = s.phone_action_pt == 15.0 && scan <= app.look.WIDE && room >= app.look.WIDE
-        let fits_image = s.phone_action_pt == 15.0 && image <= room
+        let fits_scan = scan <= app.look.WIDE && room >= app.look.WIDE
+        let fits_image = image <= room
         if !fits_scan || !fits_image {
             // Preserve either original icon action when it still fits.
             let width = std.num.min(room, std.num.max(320.0, image))
@@ -891,10 +891,10 @@ fn check_scan_action(s: App, mut v: ui.View<Msg>, on: bool, c: app.look.Ink, fit
 }
 
 /// `ChoosePictureButton` (EmergencyViews.swift:429): a word with its sign, and the arrow of a menu. Here it opens the panel at once.
-/// `room`: on a phone, words that need more, or larger text, wrap and stand alone.
+/// `room`: on a phone, words that need more wrap and stand alone.
 fn choose_image(s: App, mut v: ui.View<Msg>, en: str, on: bool, c: app.look.Ink, room: f32 = 0.0) {
     let words = v.measure_text(s.t(en), app.look.font(app.look.BODY, ui.FACE_REGULAR))
-    if s.words.os.phone() && room > 0.0 && (s.phone_action_pt != 15.0 || words + 41.0 > room) { scan_action(s, mut v, c, "choose", en, on, .Sharing { msg: .ChooseImage }); return }
+    if s.words.os.phone() && room > 0.0 && words + 41.0 > room { scan_action(s, mut v, c, "choose", en, on, .Sharing { msg: .ChooseImage }); return }
     let height: f32 = if s.words.os == .Ios { 44.0 } else if s.words.os == .Android { 48.0 } else { 16.0 }
     v.stack("choose", ui.Box.fixed(words + 41.0, height)) { mut v =>
         if on { app.look.press(mut v, "do", s.t(en), ui.Style {}, .Sharing { msg: .ChooseImage }) }
@@ -917,7 +917,7 @@ fn upload_word(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let (sign, _) = app.look.sign_box("square.and.arrow.up", app.look.BODY, 0u8)
     let width = words + sign + 5.0
     let room = std.num.max(48.0, s.w - 48.0)
-    if s.words.os.phone() && (s.phone_action_pt != 15.0 || width > room) {
+    if s.words.os.phone() && width > room {
         v.col("upload", ui.Box { w: .Fixed { pt: std.num.min(320.0, room) } }) { mut v =>
             scan_action(s, mut v, c, "do", "Upload a picture", true, .Menu { which: MENU_UPLOAD })
             menu_hears(s, mut v, MENU_UPLOAD, false, 0, false)
@@ -934,10 +934,9 @@ fn upload_word(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 fn key_open_actions(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let room = std.num.max(48.0, s.w - 48.0)
-    let scaled = s.phone_action_pt != 15.0
     let phone = s.words.os.phone()
     let image = "Choose your key"
-    if phone && (scaled || v.measure_text(s.t(image), app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 41.0 > room) {
+    if phone && v.measure_text(s.t(image), app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 41.0 > room {
         v.col("picture", ui.Box { w: .Fixed { pt: std.num.min(320.0, room) } }) { mut v =>
             scan_action(s, mut v, c, "choose", image, !s.is_reading(), .Sharing { msg: .ChooseImage })
         }
@@ -947,12 +946,12 @@ fn key_open_actions(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         say_button(s, mut v, "owner", "Use an original device", .Quiet, !s.is_reading(), c, .BackupAction { action: .Owner })
     }
     let lost = "Have a code? Use it"
-    if phone && (scaled || width < app.look.WIDE || v.measure_text(s.t("Cancel"), app.look.font(15.0, ui.FACE_MEDIUM)) > width) {
+    if phone && (width < app.look.WIDE || v.measure_text(s.t("Cancel"), app.look.font(15.0, ui.FACE_MEDIUM)) > width) {
         v.col("back", ui.Box { w: .Fixed { pt: width } }) { mut v => scan_action(s, mut v, c, "cancel", "Cancel", true, .Done) }
     } else { say_button(s, mut v, "cancel", "Cancel", .Secondary, true, c, .Done) }
     // Always, also for a vault that has no code: a line that went away would tell the vault from its decoy.
     if !s.incoming.file.is_empty() { return }
-    if phone && (s.words.os == .Android || scaled || width < app.look.WIDE || v.measure_text(s.t(lost), app.look.font(app.look.BODY, ui.FACE_MEDIUM)) > width) {
+    if phone && (s.words.os == .Android || width < app.look.WIDE || v.measure_text(s.t(lost), app.look.font(app.look.BODY, ui.FACE_MEDIUM)) > width) {
         v.col("recovery", ui.Box { w: .Fixed { pt: width } }) { mut v => scan_action(s, mut v, c, "lost", lost, true, .Scan) }
     } else { say_button(s, mut v, "lost", lost, .Quiet, true, c, .Scan) }
 }
@@ -967,7 +966,7 @@ fn phone_scan_controls(s: App, mut v: ui.View<Msg>, c: app.look.Ink, paste: bool
 }
 
 fn scan_action(s: App, mut v: ui.View<Msg>, c: app.look.Ink, key: str, name: str, enabled: bool, move m: Msg) {
-    phone_camera_action(mut v, key, s.t(name), enabled, s.words.os == .Ios, s.phone_action_pt, c.primary, if key == "other" { .Some(c.quiet) } else { .None }, move m)
+    phone_camera_action(mut v, key, s.t(name), enabled, s.words.os == .Ios, c.primary, if key == "other" { .Some(c.quiet) } else { .None }, move m)
 }
 
 fn scanning_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {

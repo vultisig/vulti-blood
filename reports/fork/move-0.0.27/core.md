@@ -16,6 +16,8 @@ Nothing here ships; no cryptographer has reviewed it. Files named below are in `
 
 **On main's head of 31 December, 0cd6dad7** (after the changes of `wire.blood`, `splitQr` and quick), by the pin, x86-64: 7,121,768 cases, 0 wrong, 0 traps; residue, threads (5 of 5 caught), the freed-block search and the search for pieces (`freed/pieces.sh`) clean on both back ends (`core/on-main-pin.txt`). arm64 of this commit: running.
 
+**A fault of the scripts, and main again from a clean folder (1 January 2027).** From 039b37613 (on main since 87117aba0, 31 December 18:22 UTC) `build.sh` could not start from the copy that `run.sh` makes, and the libraries of a run before, where there were any, stayed and were compared; the lines for each part were green, the last line was red. One result came from such libraries, my own of the picture branch at e38b01106; it was never given out. No other session had one. Now `build.sh` writes beside each library what it was made of, and every script that is given one asks (`build.sh --is-fresh`) and stops when it is missing, of other sources, or by another compiler; `mac/blood-ffi/fresh-check.sh` proves it, 17 of 17 broken copies caught (`vulti-wip/fresh-library` 61e005591). Main 286eda071 by the pin, both libraries built in the run: 7,121,768 cases, 0 wrong, 0 traps; residue, threads, freed blocks and pieces clean (`core/on-main-pin.txt`).
+
 ## What is not green
 
 1. **`harness-quick`, `tests/wipes.rs` fails on 0.0.27** (`quick.txt`). After `rebuild` of the large set one whole 32-byte copy of a name's slot key is on the dead stack; the test allows that for the device key only. With stock 0.0.22 on this machine the test passes (0 pieces); with 0.0.27 it fails on both back ends. Nothing on the heap. **A mend by the core session exists:** `vulti-wip/quick-rebuild-cover` 129b8387. With it, on the pin, x86-64: 40 of 40 runs pass on each back end, no piece of the key found. Not run on arm64: the test starts a child process, which the emulator cannot.
@@ -191,6 +193,8 @@ What is left without a cause: the two picture rows and KeyShare.fromBytes, whose
 | siteLabels | 0.27 | 0.27 | 1.04 | 0.96 (0.96 to 1.00) |
 | KeyShare.fromBytes | 169.18 | 169.56 | 1.01 | 1.00 (0.96 to 1.03): equal within noise |
 | planPasswordImport, 1,000 rows | 3,328.80 | 3,238.61 | 1.00 | 0.99 (0.96 to 1.05): equal within noise |
+
+**newLogin again, with `vulti-wip/new-login-again` 85e3dac51 taken in, closed by the coordinator.** 7 runs in turns, but on another processor (Xeon 2.10 GHz, model 207), where the Rust's newLogin takes 1.60 µs and not 0.91, for a reason I do not know: "bank.com" 0.93 to 0.70 µs, 0.44 of the Rust; "www.bank.com" 1.00 to 0.84, 0.45; "https://www.bank.com/login" 1.05 to 1.00, 0.53. On the first processor the same quarter less would make about 0.97 for "bank.com": reckoned, not measured. siteLabels and planPasswordImport lost nothing (`core/speed-runs-branch/new-login-again.txt`).
 
 All rows: `core/speed-picture-branch.md`. The same picture bytes come out as before for the same input and chance; most memory 310 MB (309 before); a 60-times-a-second thread beside it missed no turn.
 

@@ -39,6 +39,7 @@ row none | `blood/pkg_ocr`: | ^ocr_
 row none | the two networks themselves | -
 row linux | `libwgpu_native.so`, beside | -
 row linux | `linux/ui_shell/dbus`: | ^dbus_
+row linux | `linux/ui_shell/shell/agreed.blood` | ^linux_shell_linux_shell\.agreed\.
 row windows | the installer's own program | -
 row windows | the browser extension's folder | -
 row android wear linux windows | the symbols: | -
