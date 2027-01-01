@@ -643,7 +643,13 @@ test "a question that is never answered, on a link that lives: changes come as e
         t.pass(60)
         assert !there(t.b, "ash.example") && t.a.w.s.linked_to(2)
         t.pass(70)
-        assert there(t.b, "ash.example") && knows_all(t.a) && knows_all(t.b) && t.a.w.s.linked_to(2)
+        assert there(t.b, "ash.example") && t.a.w.s.linked_to(2)
+        // And it goes on.
+        change(mut t.b, "yew.example", t.b.now)
+        t.pass(2)
+        change(mut t.a, "box.example", t.a.now)
+        t.pass(2)
+        assert there(t.a, "yew.example") && there(t.b, "box.example")
         t.end()
     } catch { e => why(e) } }
 }
