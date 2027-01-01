@@ -24,7 +24,7 @@ case $platform in
         mkdir -p "$out/work/src"
         git -C "$vb_root" archive HEAD:blood/ext browser | tar -xf - -C "$out/work/src"
         VB_NAME=$(vb_name NAME) VB_HOST=$(vb_name HOST) \
-            VB_GECKO=$(sed -n 's/^pub const FIREFOX_ID: str = "\(.*\)"$/\1/p' "$vb_root/blood/ui_app/core/extension.blood") VB_EXT_VERSION=$VB_VERSION.$VB_BUILD SOURCE_DATE_EPOCH=$(vb_epoch) \
+            VB_GECKO=$(sed -n 's/^pub const FIREFOX_ID: str = "\(.*\)"$/\1/p' "$vb_root/blood/ui_app/core/extension.blood") VB_EXT_VERSION=$VB_VERSION SOURCE_DATE_EPOCH=$(vb_epoch) \
             python3 -I "$here/extensions.py" "$out/work/src/browser" "$out"; kind=ext ;;
     wear) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; notfor=0; sh "$here/wear.sh" "$out" || notfor=$?; [ "$notfor" = 0 ] || [ "$notfor" = 3 ] || exit "$notfor"; kind=wear
         . "$here/tools.sh"; vb_android ;;   # as for android: the check reads the bundle's manifest back with the pinned bundletool
@@ -35,7 +35,7 @@ out=$(cd "$out" && pwd)
 if [ -n "$named" ]; then for f in "$out"/*; do [ -f "$f" ] && mv "$f" "$(dirname "$f")/REHEARSAL-$(basename "$f")"; done; fi
 vb_built_with "$out/work/c-compilers" > "$out/BUILT-WITH"
 (cd "$out" && find . -maxdepth 1 -type f ! -name SHA256SUMS | LC_ALL=C sort | xargs sha256sum > SHA256SUMS)
-echo "release: $platform at $(git -C "$vb_root" rev-parse HEAD), version $VB_VERSION build $VB_BUILD"; cat "$out/SHA256SUMS"
+echo "release: $platform at $(git -C "$vb_root" rev-parse HEAD), $VB_VERSION"; cat "$out/SHA256SUMS"
 # The gate: nothing of a test in what was built.
 found=0; python3 "$here/check.py" "$kind" $(find "$out" -maxdepth 1 -type f ! -name SHA256SUMS ! -name BUILT-WITH) "$out/BUILT-WITH" || found=$?
 [ "${notfor:-0}" = 0 ] || found=1

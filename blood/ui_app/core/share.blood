@@ -324,6 +324,9 @@ pub fn Taking.step(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, k
     if t.entries_of != s.open.version { t.entries.zeroize(); t.entries = app.shares.entries_frame(s.open.contents.entries); t.entries_of = s.open.version }
     let save = t.saves[t.looked].clone()
     t.looked += 1
+    let came = if t.looked <= t.came.len() { std.num.min(t.came[t.looked - 1], s.now) } else { s.now }
+    let says = app.shares.says(s.open, save, came)?
+    if says.of_one && waits_for_one(s, save, if says.at > 0 { says.at } else { came })? { t.later.push(t.looked - 1); return t.done() }
     let theirs = app.shares.state(s.open)
     if !t.member.is_empty() { theirs.for_member(t.member) }
     let f = app.shares.state_frame(theirs)
@@ -336,7 +339,6 @@ pub fn Taking.step(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, k
             let there = false
             for e in s.open.contents.entries { if e.id == id && !e.deleted { there = true } }
             if !there {
-                let says = app.shares.says(s.open, save, if t.looked <= t.came.len() { std.num.min(t.came[t.looked - 1], s.now) } else { s.now })?
                 if says.edit {
                     if s.sharing.auto.later.contains(app.beside.record_id(save)) { t.later.push(t.looked - 1) } else { t.unsure.push((t.looked - 1, id, says.at)) }
                     return t.done()
@@ -354,6 +356,20 @@ pub fn Taking.step(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, k
     t.done()
 }
 fn Taking.done(t: Taking) -> bool { t.looked >= t.saves.len() && t.maybe.is_empty() && t.unsure.is_empty() }
+
+/// Whether the login that such a save is for is not here: the vault would drop it then. Not for ever: one that is not known by then was deleted for good. `at`: when it was
+/// made, so that it is over on each device at the same time, and none of them has it from another once more.
+fn waits_for_one(s: app.App, save: [u8], at: u64) -> bool needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
+    if s.now >= at.saturating_add(ONE_COMES) { return false }
+    let record = app.beside.record_id(save)
+    if s.sharing.auto.later.contains(record) { return true }
+    let i = mac.wire.In.new(app.call.answer(256, |mut out| mac.grants.vb_mac_unlocked_vault_accepted_id_of(s.open.unlocked, save, mut out))?)
+    let id = i.text() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "accepted" } }
+    // It is here, or in the Trash already.
+    for e in s.open.contents.entries { if e.id == id { return false } }
+    !s.open.would_wait([save.to_vec()], s.now)?.contains(record)
+}
+const ONE_COMES: u64 = 30 * 86400
 
 /// Changes of logins that are not here. Those that the vault would make new logins of wait, also where the login itself came with them: another device of the owner's may have it
 /// already, and the owner has seen it there as it was. Where it was deleted since they go in as ever.
