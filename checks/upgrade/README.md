@@ -27,6 +27,7 @@ Report: `reports/upgrade/report.md`. Test vaults only; nothing here reaches anot
 
 The programs that run against a released device, in a network of this machine alone (`T`: the folder of libtailcat.so and tailcat-peer):
 
+    checks/upgrade/no_folder.py APPLE_UI FOLDERS NEW      # the iPhone's first start by which of its two places are there: the vault, welcome, or neither (FOLDERS: run.sh folders)
     GO_LIB=$T checks/net/libtailcat/live.sh $T/libtailcat.so $T/libtailcat.so $T/tailcat-peer NEW with python3 $PWD/checks/upgrade/TOOL ...
         move.py  VULTI_UI W v26.9 NEW/run               # a vault moves across and back: backup with the kit, Add device, files
         large.py VULTI_UI W v26.9 NEW/run 10000 [released]
