@@ -14,7 +14,7 @@ rm -rf "${stage:?}/net_fuzz"; mkdir "$stage/net_fuzz"; rm "$stage"/blood/net/bon
 as() { sed -E "s/^namespace .*/namespace net_fuzz.$1/; s/dbus\.wire\./net_fuzz.wire./g; s/key_shares\.sjson\./net_fuzz.sjson./g; s/^sjson\./net_fuzz.sjson./" > "$stage/net_fuzz/$1.blood"; }
 part() { awk -v from="$2" 'index($0, from) == 1 { on = 1 } on { print } on && (/^}/ || /^[^ ].*}$/) { exit }' "$root/$1"; }
 { cat "$root/blood/net/libtailcat/proxy.blood"; part blood/net/libtailcat/text.blood "fn digit("; } | as proxy; as wire < "$root/linux/ui_shell/dbus/wire.blood"; as sjson < "$root/blood/sjson/sjson.blood"
-{ echo "namespace x"; echo "const MAX_FRAME: u64 = 1 << 20"; part blood/net/road/pipe.blood "struct Tcp {"; part blood/net/road/pipe.blood "fn frames("; } | as frames
+{ echo "namespace x"; echo "const MAX_FRAME: u64 = 1 << 20"; grep "^pub const RAW: u8" "$root/blood/net/road/way.blood"; part blood/net/road/way.blood "pub fn frame("; part blood/net/road/pipe.blood "struct Tcp {"; part blood/net/road/pipe.blood "fn frames("; } | sed "s/road\.way\.frame(/frame(/" | as frames
 { echo "namespace x"; echo "pub struct Bad {}"; echo "fn bad(_s: str) -> Bad { Bad {} }"; L=blood/ui_app/core/link.blood; part $L "pub struct In"; part $L "pub fn read("; part $L "pub fn In.whole"; } | sed 's/app.call.Fault/Bad/' | as hello
 { echo "namespace x"; part blood/net/iroh/app/app.blood "pub fn parse("; } | as irohaddress
 # iroh's packages lie a folder deeper: beside the others, without their tests, and QUIC with a door for the fuzzer.
