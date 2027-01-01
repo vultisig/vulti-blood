@@ -66,4 +66,14 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 10. **"Why didn't the Pixel open the app on the watch?"** (the owner's words; the coordinating session, 15:10 UTC.) Today the watch app hears nothing while it is closed, in the released app too. It is to become: the phone asks, the watch buzzes and shows something to tap, the tap opens the app, and only then it answers, on the wrist, unlocked and near as now. It never answers by itself: that would take away the one thing a person does on the watch. The Wear session designs it after the phone's side; the battery on your watch decides between the ways. Nothing for you yet.
 
+11. **The watch is told of the phone's ask: agreed, with these points** (the coordinating session, 15:20 UTC; it replaces "Nothing for you yet" in 10). The security session reads this design too; what it changes stands here after it.
+   - **The split as you propose:** you write the watch's side, `wear/wake.patch` beside `kept.patch`, on a branch of your own, `vulti-wip/wear-wake`; the Wear session puts the advertising into the phone's Bluetooth part. Nobody has begun the watch's side. Main only by the landing session.
+   - **The UUID is fixed for now**, yours as written. One made from the pair's secret would be a new use of a key: that goes on the cryptographer's list and does not hold this up. It is for test builds until the security session has said that it may be released so.
+   - **Against wearing a person down:** one notice at a time; none within 60 s of the last; after three that brought no link from the own phone, silence for an hour, doubling to a day; a real link sets it back. The same notice whatever is asked and whichever vault: "Your phone is asking. Open?" with no name, vault, site or count. Nothing on the locked watch, off the wrist or with no share held.
+   - **The tap does nothing but open the app.** No button in the notice that allows anything.
+   - **The phone** advertises only on an ask that a person made on it, at most 20 s, ended by the link, by Cancel and by leaving.
+   - **Battery:** the scan at rest measured on your watch, a night with and a night without, same settings; up to 1 % a day is fine, above that we look for another way. First the cheap look: `dumpsys batterystats` after two hours.
+   - **Permissions:** the notice is asked for after the join, in its own step with one line why; refused, all is as today. Start after a restart of the watch: only if the scan does not survive it; say which.
+   - **Tests:** the app closed, killed by the system, after a restart, in doze, on the charger, Bluetooth off and on, a stranger's advertisement (another phone or the Mac), the released 26.9 on the phone (no notice, all as before), the watch taken out of the vault (the scan ends).
+
 ## Done
