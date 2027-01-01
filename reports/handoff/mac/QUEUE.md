@@ -1682,6 +1682,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 187. **4463 on the Mac and the Pixel** (each on the owner's yes, over 4462, the Pixel with the key you made). It is 4462 and two mends: the sockets a system takes back, and a code's picture that was dropped while the Scan page opened. (a) The start, the vault, the link to the other two. (b) The Mac asleep for some minutes, awake: processor at rest under 10 %, one code at the first try. (c) The Pixel the same: screen off for some minutes, back, one code. Then 186 (c) on this build.
 
+188. **A save that is left at once, on the Pixel** (4463; the emulator here has failed twice, so the phone is the first to show it; as iPhone 75). A test vault, ten rounds: change a login's note to the round's number, press Save, and within a second leave: three times Home, three times the app swiped away from the recents, two times the screen off, two times `adb shell am force-stop org.vulti.blood` about 0.3 s after Save. Each time start again, unlock, read the note. Say per round whether the change is there, and the vault whole. Force-stop may lose the last change; it must not lose more.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
