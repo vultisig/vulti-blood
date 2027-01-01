@@ -1739,6 +1739,7 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
    - The one in the released app's place is built only on the owner's own word in the Mac agent's session, to the commit and the team by name; the script's head says what it then wants. `reports/upgrade/mac-over-26.9.md` in full before it is put in place.
    - **The commit is `ee5491ba40f36bfd90a2defa3da9d510f6eb194b`, 27.1** (17:20 UTC). Against `96537cd93` it changes the version and its rule, two lists of names, one pin of a file and reports: the app's program is the same but for the number.
      The practice build of `96537cd93` therefore need not be made again for the short way.
+   - **HOLD, 17:25 UTC: the practice build and its short way go on. `REPLACES_RELEASED=yes` NOT with `ee5491ba4` or anything before it**: two small mends for that kind alone come first, in which keychain places the app looks and writes. About 19:00 UTC the hash stands here, called 27.2; that is the one to be approved.
    - The mend of a damaged file: read by core and secure, both yes; its suite 1,149 of 1,149. The release kind: read by secure, yes. The run beside 26.9 goes on; **wait for its line here**, and for the tests', before anything is put in a released app's place.
    - Before that also, read only: `codesign -d --entitlements -` of the installed app shows `com.apple.application-identifier` with its team and id. If it does not: stop and say so.
    - Its tests on Linux began at 17:10 and go on beside this; a red one is written here at once.
