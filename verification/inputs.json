@@ -1021,7 +1021,7 @@
   "verification/cic/slot_port/history.proof": "90c0026aa432ac10f1a3b914d39208e5f187b8fdd3a7944845a9ba8b79bcd67c",
   "verification/cic/slot_port/run.sh": "c6ae5c07e468e9d35d7df14b6588212f6030034276ca7b3fbe53236ba65e896f",
   "verification/cic/slot_port/sources.sha256": "21a8160268e1091d0e6159b3ea11f0c9e926be1bee132b8370771f9a9520a03d",
-  "verification/cic/slot_port/stage.py": "feb77a8f2cd29b1ae5c84ee341697e385c25c9c9f04ed11a70d9c989005edfbf",
+  "verification/cic/slot_port/stage.py": "4eed7a1ea672cf8828a4158e80f3e01e56c4fc94b89d46d30e05e7d2571c3f3c",
   "verification/cic/stage.py": "64bc42710e34d442229ba66281fcd17103056010c55f4cb7a82c14a7f0c630f0",
   "verification/cic/state/evidence/backup.bproof": "f2b1bc7098321260162ad541faad05f92c921d40472725c2b9178392175a908e",
   "verification/cic/state/evidence/backup.log": "400dcea569572dca1a5321295c77cffc092f96859798b8968216192160085320",
