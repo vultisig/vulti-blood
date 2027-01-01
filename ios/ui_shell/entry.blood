@@ -8,7 +8,7 @@ namespace app
 /// What a person sees and does.
 /// `said`: a message came, and a round of work follows it. `sized`: the room is another.
 struct Front { s: App, feedback: bool = false, background: PhoneBackground = .Visible, touched: i64 = 0, gone_said: u64 = 0, phone_said: u32 = 0, said: bool = false, sized: bool = false, edge: ui.Insets = ui.Insets {}, w: f32 = 0.0, h: f32 = 0.0 }
-struct Phone { pinch: PinchStream = PinchStream {}, hold: RowHold = RowHold {}, press: Option<Press> = .None, label_clock: LabelClock = LabelClock {}, scan_clock: ScanClock = ScanClock {}, selection: Selection = Selection {}, display: DisplayLease = DisplayLease {}, front: Front, view: ui.ios.Surface<Msg>, kept: u64 }
+struct Phone { pinch: PinchStream = PinchStream {}, hold: RowHold = RowHold {}, label_clock: LabelClock = LabelClock {}, scan_clock: ScanClock = ScanClock {}, selection: Selection = Selection {}, display: DisplayLease = DisplayLease {}, front: Front, view: ui.ios.Surface<Msg>, kept: u64 }
 /// What the layers hold from one event to the next.
 struct Kept {
     routes: std.sync.Shared<std.sync.Mutex<app.places.Mount>>
@@ -548,18 +548,14 @@ fn phone_input(mut d: Phone, ev: ui.engine.HostEvent, text: [u8]) {
             d.front.s.position_menu(ev.a.to_f32() / 16.0 - d.front.edge.left, ev.b.to_f32() / 16.0 - d.front.edge.top)
         }
         d.hold = RowHold {}
-        d.press = Press.of(d.view.window, ev)
         if !d.front.sized && row_available(d.front, true) && d.view.window.pick(.Control, ev.a.to_f32() / 16.0, ev.b.to_f32() / 16.0) is .Some(hit) {
             d.hold.begin(true, ev.a, ev.b, ev.t_ns, hit.target.owner.key, hit.target.owner.gen)
         }
     } else if ev.kind != ui.engine.EV_TICK && ev.kind != ui.engine.EV_UP { d.hold.cancel() }
     if ev.kind != ui.engine.EV_UP || !d.hold.up() {
-        let told = if ev.kind == ui.engine.EV_UP && d.press is .Some(p) { p.let_go(d.view.window, ev) } else { ev }
-        ui.ios.route_text_with(mut d.view.window, mut d.front, told, text, picture_of, heard)
-        // Pressed as VoiceOver presses it: the finger's own press is over with it.
-        if told.kind != ev.kind { ui.ios.cancel(mut d.view.window) }
+        // The keyboard moves the page under a finger: the toolkit keeps the press with the control on which it began.
+        ui.ios.route_text_with(mut d.view.window, mut d.front, ev, text, picture_of, heard)
     }
-    if ev.kind == ui.engine.EV_UP || ev.kind == ui.engine.EV_BLUR || ev.kind == ui.engine.EV_RESIZE || ev.kind == ui.engine.EV_SCROLL { d.press = .None }
     if ev.kind == ui.engine.EV_TICK && d.hold.pending.is_some() {
         if d.hold.due(row_available(d.front, true), ev.t_ns) is .Some(at) { row_held(mut d, at, ev.t_ns) }
     }

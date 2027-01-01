@@ -125,7 +125,7 @@ pub fn plain(move a: ui_shell.jobs.Answer) {
         .Photos { photos } => { let p = move photos; for f in mut p.files { f.zeroize() } }
         .Read { read } => { let r = move read; r.wipe() }
         .Allowed { .. } | .Camera { .. } => ()
-        .Yes | .No | .Unknown | .Cancelled | .Failed | .TooLarge { .. } | .Saved { .. } | .CheckedSave { .. } | .Folder { .. } | .Text { .. } => ()
+        .Yes | .No | .Unknown | .Cancelled | .Failed | .Taken | .TooLarge { .. } | .Saved { .. } | .CheckedSave { .. } | .Folder { .. } | .Text { .. } => ()
     }
 }
 

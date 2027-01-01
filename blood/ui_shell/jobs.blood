@@ -93,6 +93,8 @@ pub enum Answer {
     /// A recovery export whose destination matched the exact bytes written.
     /// `gone`: of the copies of this picture that were saved before, those that are not there any more, or are something else now (Android).
     CheckedSave { path: str, picture: bool, gone: Vec<str> = [] }
+    /// A key's file, and another file of that name was there, which was not written over.
+    Taken
     File { path: str, bytes: Vec<u8> }
     Folder { path: str, bookmark: Vec<u8> }
     Text { text: str }
@@ -108,13 +110,37 @@ pub enum Answer {
 
 /// Verify only the two recovery exports, on the file worker. A provider may
 /// allow writing without reading: a plain Saved. One that was read and is other than what was written is no copy: Failed.
-pub fn recovery_file(name: str) -> bool { name == "Emergency code.png" || name == "Picture.png" }
+pub fn recovery_file(name: str) -> bool { key_file(name).is_some() }
+/// What the files of a key are called, each with four figures of its own ("Picture 4821.png"): under one name for all of them "Keep Both" of a system's panel, or a "Replace",
+/// puts a new key over the only copy of an old one. And as they were called before. True: its picture; false: its code. None: no file of a key.
+pub fn key_file(name: str) -> Option<bool> {
+    let bare = if name.ends_with(".png") || name.ends_with(".jpg") { name[..name.len() - 4].clone() } else { return .None }
+    for (what, picture) in [(KEY_PICTURE, true), (KEY_CODE, false)] {
+        if bare == what { return .Some(picture) }
+        if !bare.starts_with("$what ") || bare.len() != what.len() + 5 { continue }
+        let figures: [u8] = bare[what.len() + 1..]
+        let good = true
+        for c in figures { if c < '0' || c > '9' { good = false } }
+        if good { return .Some(picture) }
+    }
+    .None
+}
+pub const KEY_PICTURE: str = "Picture"
+pub const KEY_CODE: str = "Emergency code"
+/// Before a key's file is written to `path`: whether something else is there. An empty file is nothing, since a panel may make one; what cannot be read is something.
+pub fn taken(path: str, bytes: [u8]) -> bool needs { std.sys.Fs } {
+    let there = try { std.sys.Fs.stat(path)? } catch { std.sys.IoError { kind: .NotFound, .. } => return false, _ => return true }
+    if there.kind is .File && there.len == 0 { return false }
+    let had = try { std.sys.Fs.read_regular_bounded(path, bytes.len())? } catch { _ => return true }
+    defer had.zeroize()
+    !std.bytes.eq(had.view_of(), bytes)
+}
 pub fn saved(name: str, path: str, bytes: [u8]) -> Answer needs { std.sys.Fs } {
     if !recovery_file(name) || bytes.is_empty() || bytes.len() > 32 * 1024 * 1024 { return .Saved { path: path.clone() } }
     let copy = try { std.sys.Fs.read_regular_bounded(path,bytes.len())? } catch { _ => return .Saved { path: path.clone() } }
     defer copy.zeroize()
     if !std.bytes.eq(copy.view_of(),bytes) { return .Failed }
-    .CheckedSave { path: path.clone(), picture: name == "Picture.png" }
+    .CheckedSave { path: path.clone(), picture: key_file(name) == .Some(true) }
 }
 
 /// What is asked of a person by macOS itself, besides the panels.
@@ -150,7 +176,7 @@ fn done(move job: Job, gone: ui_shell.wait.Semaphore, bell: Option<ui_shell.bell
         .Save { name, bytes } => {
             defer bytes.zeroize()
             let (how, path) = ui_shell.panel.export(name, bytes)
-            match how { .Saved => saved(name,path,bytes), .Cancelled => .Cancelled, .Failed => .Failed }
+            match how { .Saved => saved(name,path,bytes), .Cancelled => .Cancelled, .Failed => .Failed, .Taken => .Taken }
         }
         .ToPhotos { name: _, bytes } => { let b = move bytes; b.zeroize(); .Failed }
         .Trash { path } => yes(ui_shell.kept.Files.trash(path))

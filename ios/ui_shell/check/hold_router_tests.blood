@@ -30,7 +30,7 @@ struct Front {
     /// A bar that stands on the keyboard, as a page's Done does; `under`: a button that the keyboard covers.
     bar: bool = false, under: bool = false, dones: u64 = 0
 }
-struct Phone { hold: RowHold = RowHold {}, press: Option<Press> = .None, view: ui.ios.Surface<Msg>, front: Front = Front {} }
+struct Phone { hold: RowHold = RowHold {}, view: ui.ios.Surface<Msg>, front: Front = Front {} }
 fn picture_of(f: Front, mut v: ui.View<Msg>) {
     // A scene fits its root to the whole surface. Put the button in a
     // fixed-height row inside the list, as in the phone application.

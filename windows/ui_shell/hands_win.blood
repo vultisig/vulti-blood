@@ -192,10 +192,14 @@ pub fn done(move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer needs { ui_shel
 /// Keep file system waits off the window thread after the native picker returns.
 const PHOTO_MOST: u64 = 1 << 27
 
+/// A save's `most`: a key's file, which is not written over another.
+pub const NEVER_OVER: u64 = 1
+
 fn read_selected(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, move path: str, most: u64, photos: bool, move bytes: Option<Vec<u8>>) -> ui_shell.jobs.Answer needs { std.sys.Fs, std.os.Libc } {
     if move bytes is .Some(b) {
         let payload = move b
         defer payload.zeroize()
+        if most == NEVER_OVER && ui_shell.jobs.taken(path, payload) { return .Taken }
         return if (try app.win.save_atomic(path, payload)) is .Ok(_) { .Saved { path } } else { .Failed }
     }
     if photos {

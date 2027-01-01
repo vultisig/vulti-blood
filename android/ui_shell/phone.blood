@@ -686,6 +686,7 @@ fn answered(b: [u8]) -> ui_shell.jobs.Answer {
         6 => .Saved { path: name }
         // Read back, and what was written: the document by its provider and that one's name for it; then the earlier copies that are gone, a line each.
         16 => .CheckedSave { path: name, picture: true, gone: lines_of(b[at..]) }
+        17 => .Taken
         7 => .File { path: name, bytes: b[at..].to_vec() }
         8 => .Folder { path: name, bookmark: b[at..].to_vec() }
         9 => .Text { text: name }

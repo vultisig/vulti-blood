@@ -566,6 +566,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
     match d {
         // AutoFill may have taken a package meanwhile.
         .Unsynced => {
+            if app.inbox.from_twin() > 0 && s.open.there() { s.todo.push(.Sharing { work: .Take }) }
             s.count_unsynced()
             s.sharing.ship = app.member.ship()
             s.sharing.updated = app.member.updated()
@@ -574,7 +575,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
             return
         }
         .Leave => { app.leave_sharing(mut s); return }
-        .KeyFile { n } => { app.make_key_file(mut s, n); return }
+        .KeyFile { n } => { app.make_key_file(mut s, n)?; return }
         .SaveTo => { let _ = app.host.Host.now(.Keep { key: "saveTo.shared", value: if s.sharing.to_shared { 1 } else { 0 } }); return }
         .WithMe => { if s.open.there() { let _ = s.start(.Vault, .Sharing { job: .WithMe { reason: s.t("Show shared sites"), words: s.words.clone() } }) }; return }
         .Again { synced } => { if s.open.there() { s.change([], .Sharing { then: .Again { synced: synced.clone() } }) }; return }
@@ -1198,7 +1199,7 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
         }
         // No key and no picture of one stays in the app for it.
         .KeySaved => {
-            s.picture_error = if a is .Failed { "Not saved" } else { "" }
+            s.picture_error = if a is .Failed { "Not saved" } else if a is .Taken { app.TAKEN } else { "" }
             if a is .CheckedSave { path, gone, .. } { s.copies_gone(gone); s.copy_saved(path) } else if a is .Saved { path } { s.copy_saved(path, false) }
             app.host.wipe(move a)
         }

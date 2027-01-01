@@ -88,6 +88,11 @@ pub layer Clerk(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.h
                 std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str {
                     if f.get("panel/broken").is_some() { return "failed" }
                     if f.get("panel/closed").is_some() { return "closed" }
+                    if ui_shell.jobs.key_file(name) is .Some(picture) {
+                        if f.get("files/$name") is .Some(had) { if !std.bytes.eq(had, b) { return "taken" } }
+                        // A walk cannot know the figures in the name: it asks for the last one by the name without them (`open_in`).
+                        f.set("clerk/${if picture { "Picture" } else { "Emergency code" }}.png", std.bytes.of_str(name))
+                    }
                     f.set("files/$name", b)
                     "saved files/$name"
                 })
@@ -125,7 +130,8 @@ pub layer Clerk(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.h
             let (what, rest) = (t[0..at].clone(), t[std.num.min(at + 1, t.len())..].clone())
             .Some(match what {
                 "yes" => .Yes, "no" => .No, "closed" => .Cancelled, "large" => .TooLarge { path: "" }
-                "saved" => if ui_shell.jobs.recovery_file(last(rest)) { .CheckedSave { path: rest, picture: last(rest) == "Picture.png" } } else { .Saved { path: rest } }
+                "saved" => if ui_shell.jobs.key_file(last(rest)) is .Some(picture) { .CheckedSave { path: rest, picture } } else { .Saved { path: rest } }
+                "taken" => .Taken
                 "text" => .Text { text: rest }
                 "folder" => .Folder { path: rest.clone(), bookmark: std.bytes.of_str(rest) }
                 "file" => .File { path: rest.clone(), bytes: f.get(rest) ?? [] }
@@ -157,6 +163,7 @@ pub fn save_in(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: s
 fn open_in(mut f: app.device.Files, kind: str, most: u64) -> str {
     let .Some(n) = f.get("panel/$kind") else { return "closed" }
     let name = std.text.from_utf8_lossy(n)
+    if f.get("files/$name").is_none() { if f.get("clerk/$name") is .Some(last) { name = std.text.from_utf8_lossy(last) } }
     let .Some(b) = f.get("files/$name") else { return "failed" }
     if b.len() > most { "large" } else { "file files/$name" }
 }

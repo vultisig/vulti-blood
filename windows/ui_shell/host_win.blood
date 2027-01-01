@@ -122,7 +122,7 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
         match move job {
             .Open { ask, most } => shown(panels, Win32.panel(match ask.kind { .Any | .Codes => 0, .Folder => 1, .Image => IMAGE_PANEL, .Csv => 3 }, std.bytes.of_str(ask.message), std.bytes.of_str(ask.button), [], std.bytes.of_str(ask.folder), bell), ask.kind == .Folder, most, .None)
             .Folder { ask } => shown(panels, Win32.panel(1, std.bytes.of_str(ask.message), std.bytes.of_str(ask.button), [], std.bytes.of_str(ask.folder), bell), true, 0, .None)
-            .Save { name, bytes } => shown(panels, Win32.panel(SAVE_PANEL, [], [], std.bytes.of_str(name), [], bell), false, 0, .Some(move bytes))
+            .Save { name, bytes } => shown(panels, Win32.panel(SAVE_PANEL, [], [], std.bytes.of_str(name), [], bell), false, if ui_shell.jobs.recovery_file(name) { app.hands_win.NEVER_OVER } else { 0 }, .Some(move bytes))
             .Photos { most } => shown(panels, Win32.panel(photo_panel(most), [], [], [], [], bell), false, most, .None, true)
             j => if app.hands_win.is_ours(j) { app.hands_win.start(line, desk, move j) } else { put_by(table, no_handler(move j)) }
         }

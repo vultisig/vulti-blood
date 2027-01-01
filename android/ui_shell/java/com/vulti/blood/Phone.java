@@ -68,7 +68,7 @@ final class Phone {
     private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19, PHOTO_CAMERA = 20, SHUTTER = 21, GALLERY = 22, ALLOW = 23;
     // What an answer begins with. phone.blood: `answered`.
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13, BYTES = 10;
-    private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15, CHECKED = 16;
+    private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15, CHECKED = 16, TAKEN = 17;
     /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
     static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9, FIND = 10, COVERED = 11, NEWS = 12, LOCKED = 41;
 
@@ -646,8 +646,11 @@ final class Phone {
                 String name = text(a), kind = java.net.URLConnection.guessContentTypeFromName(name);
                 send(n, new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(kind == null ? "application/octet-stream" : kind).putExtra(Intent.EXTRA_TITLE, name), b, i -> {
                     if (i == null || i.getData() == null) return said(CANCELLED);
+                    boolean key = KEY.matcher(name).matches();
+                    // Android's page lets a file that is there be chosen: another key may lie in it.
+                    if (key && taken(i.getData(), b)) return said(TAKEN);
                     write(i.getData(), b);
-                    if (KEY_PICTURE.equals(name)) return keyKept(i.getData(), b);
+                    if (key && name.startsWith("Picture")) return keyKept(i.getData(), b);
                     return said(SAVED, called(i.getData()), new byte[0]);
                 });
                 break;
@@ -1029,8 +1032,8 @@ final class Phone {
         try (OutputStream out = app.getContentResolver().openOutputStream(u, "wt")) { if (out == null) throw new IOException(); out.write(b); }
     }
 
-    /** The picture of an emergency key, by the name Blood gives it (`recovery_file`). */
-    private static final String KEY_PICTURE = "Picture.png";
+    /** The files of a key, by the names Blood gives them (`ui_shell.jobs.key_file`). */
+    private static final java.util.regex.Pattern KEY = java.util.regex.Pattern.compile("(Picture|Emergency code)( [0-9]{4})?\\.(png|jpg)");
     /** Where its copies went in this run of the app, each by `known`. */
     private static final java.util.LinkedHashMap<String, Uri> keys = new java.util.LinkedHashMap<>();
 
@@ -1065,6 +1068,19 @@ final class Phone {
             return java.security.MessageDigest.isEqual(read, b);
         } catch (IOException | RuntimeException e) { return false; }
         finally { wipe(read); }
+    }
+
+    /** Whether something else than `b` is in the document already. A new one is empty; one that nobody may read is taken for a new one, for the provider has just made it. */
+    private static boolean taken(Uri u, byte[] b) {
+        byte[] had = null;
+        try (InputStream in = app.getContentResolver().openInputStream(u)) {
+            if (in == null) return false;
+            had = new byte[b.length + 1];
+            int n = 0;
+            for (int k; n < had.length && (k = in.read(had, n, had.length - n)) > 0; ) n += k;
+            return n != 0 && (n != b.length || !java.security.MessageDigest.isEqual(Arrays.copyOf(had, n), b));
+        } catch (IOException | RuntimeException e) { return false; }
+        finally { wipe(had); }
     }
 
     /** Into the shared Pictures folder; no permission is needed for it from Android 10. Nothing stays of one that did not get there whole. */

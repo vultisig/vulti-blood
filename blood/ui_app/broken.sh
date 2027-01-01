@@ -261,6 +261,14 @@ throttle: a restart refills~app/core/throttle.blood~s/^    if now >= s.at {$/   
 throttle: a lookup is not counted~app/work.blood~s/^    app.throttle.record(.*$//~the sixth miss
 throttle: each refusal is recorded~app/core/throttle.blood~s/{ return false } }$/{ () } }/~a refusal is recorded
 keyboard: a phone's plain fields take their keys themselves~app/state.blood~s/^    if s.words.os.phone() { return true }$//~on an iPhone every field
+partial: the right key on a vault without its slots is told to open the matching vault~app/screens/restore.blood~s/^        if s.partial \&\& !s.open.there() .*//~a vault whose file is here and
+partial: its own backup is taken for an update of it~app/screens/restore.blood~s/^    let same = !s.partial \&\& /    let same = /~a vault whose file is here and
+twin: saves of another vault are taken for this one's~app/core/places.blood~s/ || app.device.given_whole("$g\/vault.bin", 65536)? != mine {/ {/~what was saved beside a vault that had lost
+twin: what is in the vault comes once more~app/core/inbox.blood~s/^    let held = done_list()$/    let held: Vec<str> = []/~what was saved beside a vault that had lost
+twin: a member's save comes as the vault's own~app/core/inbox.blood~s/let what = if end == "meta" { meta.clone() } else/let what: Option<Vec<u8>> = if end == "meta" { .None } else/~what was saved beside a vault that had lost
+twin: nobody looks for them~app/groups/sharing.blood~s/^            if app.inbox.from_twin() > 0 .*$//~what was saved beside a vault that had lost
+partial: a vault that is whole is told from one without slots by nothing~app/core/stored.blood~s/{ all.is_empty() } else { false }) }$/{ true } else { false }) }/~a vault whose file is here and
+left: a page loses the room of its picture, and its place~app/screens/pictures.blood~s/^    s.items.pictures.rooms = rooms$//~pictures: a phone's file page that is left
 first start: the system's folder is made over a vault whose folder went~app/core/places.blood~s/^    if !group.is_empty() { for all in .*//~an iPhone whose own folder has gone
 first start: a new phone is left without the system's folder~app/core/places.blood~s/^    let _ = try std.sys.Fs.make_dir_all(over)$//~an iPhone that never had it
 first start: the system's folder is made though its Library has gone~app/core/places.blood~s/ || !app.device.is_folder(own\[.*\]) { return }/ { return }/~an iPhone whose own folder has gone
@@ -451,8 +459,13 @@ a new identity is made unasked~app/own_keys.blood~s/begin(!make \&\& app.device_
 a keychain that refuses the new key is not told~app/own_keys.blood~s/if make { s.own.trouble = KEY_UNWRITTEN.clone() }/if make { s.own.trouble = "" }/~a lost key is said
 a key the others do not know is not told~app/own_keys.blood~s/^    if pinned.is_empty() || std.bytes.eq(own, pinned) { .Same }/    if true { .Same }/~this device
 an image without a key is not said~app/images.blood~s/^const NO_KEY: str = .*/const NO_KEY: str = ""/~an image without a key
-a key's file that is not saved is not told~app/groups/sharing.blood~s/if a is .Failed { "Not saved" } else { "" }/""/~the key's file is made
-the key's file has a telling name~app/work.blood~s/name: "Picture.png"/name: "Emergency key.png"/~the key's file is made
+a key's file that is not saved is not told~app/groups/sharing.blood~s/if a is .Failed { "Not saved" } else if/if/~the key's file is made
+the key's file has a telling name~app/work.blood~s/"${s.key_name(true)?}.png"/"Emergency key.png"/~the key's file is made
+the key's name: one for every key~app/screens/key_pictures.blood~s/^        no = "${10000 + .*/        no = "0000"/~each key's files have a name
+the key's name: another for each copy~app/screens/key_pictures.blood~s/^    if no.is_empty() {$/    if true {/~each key's files have a name
+the key's name: the next key keeps it~app/state.blood~s/^    s.picture_no = ""$//~each key's files have a name
+the key's name: the code's stays after the page~app/state.blood~s/^    s.code_no = ""$//~each key's files have a name
+the key's name: another file there is not told~app/groups/sharing.blood~s/ else if a is .Taken { app.TAKEN }//~each key's files have a name
 what is no picture is not told~app/images.blood~s/s.picture_error = "That file isn't a picture"/s.picture_error = ""/~a picture of one
 the backup's page stays after a backup~app/state.blood~s/^    s.screen = if s.came_from == .New { .SecondDevice } else { .Unlocked }$//~an image without a key
 Lock does not end a rebuild~app/core/quick.blood~s/if gone(unlocked) {/if false {/~Lock ends a rebuild

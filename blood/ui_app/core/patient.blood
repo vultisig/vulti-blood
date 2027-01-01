@@ -162,6 +162,8 @@ pub layer Asked(d: view Desk, l: view std.sync.Shared<std.sync.Mutex<Late>>): ap
     // At the start, before there is a vault to save.
     fn strays() -> Vec<str> { app.device.Disk.strays() }
     fn read_other(name: str) -> Option<Vec<u8>> { app.device.Disk.read_other(name) }
+    fn twin(name: str) -> Option<Option<Vec<u8>>> { app.device.Disk.twin(name) }
+    fn twin_names(folder: str) -> Vec<str> { app.device.Disk.twin_names(folder) }
     fn updated() -> bool { app.device.Disk.updated() }
     fn set_aside(to: str) -> Option<str> { app.device.Disk.set_aside(to) }
     fn others(a: app.accounts.Ask) -> app.accounts.Told { app.device.Disk.others(a) }

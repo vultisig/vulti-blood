@@ -59,6 +59,7 @@ pub enum Answer {
     No
     Cancelled
     Failed
+    Taken
     TooLarge { path: str }
     Saved { path: str }
     CheckedSave { path: str, picture: bool, gone: Vec<str> = [] }

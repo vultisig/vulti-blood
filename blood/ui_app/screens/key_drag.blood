@@ -50,12 +50,13 @@ fn key_dragged(mut s: App, held: bool, far: bool) {
 }
 
 /// The turn's work: the file is made on a job's thread.
-fn make_key_file(mut s: App, n: u32) {
+fn make_key_file(mut s: App, n: u32) needs { key_shares.Vc } fails { app.call.Fault } {
     if !s.sharing.key_drag.held || n != s.sharing.key_drag.n || !s.key_there() { return }
-    let job: app.sharing.Job = if s.screen == .EmergencyKey { .KeyFile { n, name: "Emergency code", code: s.code.clone(), picture: .None } }
+    let name = s.key_name(s.screen != .EmergencyKey)?
+    let job: app.sharing.Job = if s.screen == .EmergencyKey { .KeyFile { n, name, code: s.code.clone(), picture: .None } }
         // One that another device made goes out as it came.
-        else if s.key_file() is .Some(f) { key_file_made(mut s, n, "Picture", f.1); return }
-        else { .KeyFile { n, name: "Picture", code: "", picture: s.picture.clone() } }
+        else if s.key_file() is .Some(f) { key_file_made(mut s, n, name, f.1); return }
+        else { .KeyFile { n, name, code: "", picture: s.picture.clone() } }
     let _ = s.start(.Run, .Sharing { job })
 }
 

@@ -191,7 +191,9 @@ static NSString *VBReadyFolder(NSString *home) {
     if (!dest) {
         self.view = [UIView new];
         UIContentUnavailableConfiguration *no = UIContentUnavailableConfiguration.emptyConfiguration;
-        no.text = @"Vault unavailable. Unlock and try again.";
+        // One page for every reason, and the app knows of no vault here: it says what holds for each of them, and claims nothing about what is on the disk.
+        no.text = @"Vault unavailable";
+        no.secondaryText = @"Unlock and try again. If this stays, open your vault on another device, or restore its backup on a new one.";
         self.contentUnavailableConfiguration = no;
         self.view.backgroundColor = UIColor.systemBackgroundColor;
         return;

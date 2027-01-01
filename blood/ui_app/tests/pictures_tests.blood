@@ -241,6 +241,36 @@ test "pictures: a Mac file page shows an image or a PDF first page, 280 high at 
     }
 }
 
+test "pictures: a phone's file page that is left and brought back keeps the room of its picture, also twice; the picture itself went meanwhile, and comes again" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Phone A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.s.words.os = .Ios
+        w.resize(390.0, 600.0)
+        let g = Glass {}
+        pixels(30, 40)
+        app.files_tests.lay("a plan.png", [1, 2, 3])
+        w.send(.Items { msg: .PickFile })
+        w.settle()
+        w.send(.Items { msg: .Go })
+        g.turn(mut w)
+        let tall: fn(mut app.walk.Walk) -> f32 = { mut w => let _ = seen(mut w); app.items_tests.frame(w, ["over", w.s.page_key(), "head", "rows", "peek"]).h }
+        let before = tall(mut w)
+        assert before > 250.0 && !g.held.is_empty()
+        for _ in 0..2 {
+            w.s.left_open(0)
+            for id in app.pictures_gone(mut w.s) { g.held.retain { x => x != id } }
+            assert g.held.is_empty() && w.s.items.pictures.have.is_empty() && tall(mut w) == before
+        }
+        assert !w.s.came_back(1000)
+        g.turn(mut w)
+        assert !g.held.is_empty() && tall(mut w) == before
+        w.s.close()
+        assert w.s.items.pictures.rooms.is_empty()
+    }
+}
+
 fn files(s: app.App) -> u64 { let n: u64 = 0; for e in s.open.contents.entries { if e.file.is_some() && !e.deleted { n += 1 } }; n }
 fn px(w: u64, h: u64) -> Vec<u8> { let v: Vec<u8> = []; for y in 0..h { for x in 0..w { v.push(x.to_u8()); v.push(y.to_u8()); v.push(0); v.push(0) } }; v }
 

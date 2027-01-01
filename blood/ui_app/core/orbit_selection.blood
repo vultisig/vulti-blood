@@ -170,6 +170,14 @@ pub layer Mounted(routes: std.sync.Shared<std.sync.Mutex<Mount>>): app.device.Di
         let (a, g) = snapshot(routes).roots(name)?
         provide { Two(a, g) } { app.device.Disk.checked_read(name) }
     }
+    fn twin(name: str) -> Option<Option<Vec<u8>>> {
+        let (a, g) = snapshot(routes).twin()?
+        provide { Two(a, g) } { app.device.Disk.checked_read(name) }
+    }
+    fn twin_names(folder: str) -> Vec<str> {
+        let (a, g) = snapshot(routes).twin() ?? return []
+        provide { Two(a, g) } { app.device.Disk.names(folder) }
+    }
     fn checked_remove(name: str) -> Option<bool> {
         let (a, g) = snapshot(routes).roots(name)?
         provide { Two(a, g) } { app.device.Disk.checked_remove(name) }

@@ -112,13 +112,13 @@ fn file_peek(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, c: app.look.In
         }
         return
     }
-    let .Some(p) = s.picture(.Peek, f.blob) else { return }
+    let p = s.picture(.Peek, f.blob) ?? (s.picture_room(.Peek, f.blob) ?? return)
     // FileViews.swift:232 and 267-271: 280 high at most; a page has an edge.
     let size = fitted(p, s.room(0.0), 280.0)
     let edge = app.b.peek_of(f.name, f.mime) == .Pdf
     peek_box(s, mut v, f, size.h, c) { mut v =>
         let st = v.style(ui.Style { radius: 8.0, border_w: if edge { 1.0 } else { 0.0 }, border: .Some(c.line) })
-        v.image_styled("image", size, p.id, st)
+        if p.id.is_none() { v.rect("image", ui.Box { style: st, w: .Fixed { pt: size.w }, h: .Fixed { pt: size.h } }) } else { v.image_styled("image", size, p.id, st) }
         v.decorative()
     }
 }
