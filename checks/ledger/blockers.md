@@ -11,8 +11,8 @@ Reds first; then the open cells that need work of ours. Details and sources per 
 | Wear | 32-bit build off the pin (upgrade, core, speed) | a real watch; clean build |
 | Windows | released store not taken over; picture wipe patch unapplied; core speed | a PC with TPM and Hello; features and walks |
 | Linux | photo of a code; released store taken over by no build; secrets; core speed | a real desktop; look; walks |
-| Safari ext. | none shown | a Mac for almost everything |
-| Chrome, Edge, Firefox ext. | features not all | a person in real browsers; no checks for secrets, speed, look, store form |
+| Safari ext. | none shown | a Mac for almost everything (steps in `reports/ext/bar.md`) |
+| Chrome, Edge, Firefox ext. | download 8 % larger | mends on `vulti-wip/ext-bar` to land; nobody has used a screen reader; stores not run (owner) |
 | Wasm app | features; a key lies unsealed in the profile, clipboard; Touch ID stand-in | no checks for upgrade, core, speed, look, testing; a real phone |
 
 Green for the extensions under C and V means "does not apply": the zips hold no Blood code.
