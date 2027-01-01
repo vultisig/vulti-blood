@@ -6,7 +6,7 @@
 - **Of:** Flag projections written by hand in `stage.py` for both sides. From the sources: `may_run` (cut from `patient.blood`) and the newer-share comparison (from `Storage.swift` and `stored.blood`, with scalars substituted). Two Swift and seven Blood files are pinned by SHA-256; substrings must occur in order.
 - **Shows:** For four pairs the two projections return the same value on all flags. For ten pairs they differ exactly on the stated flags; the README lists those ten differences.
 - **Assumes:** That each projection says what its program does. The history theorem assumes that both sequences obey the same one-step rule (the two rules are the same text) on the same inputs from the same start, with the same vault; that is its conclusion for one step.
-- **Does not show:** That Swift and Blood saves give the same slot contents or epochs, that writers are kept apart, crash behaviour, or whether any listed difference can be reached.
+- **Does not show:** That Swift and Blood saves give the same slot contents or epochs, that writers are kept apart, crash behaviour, or whether any listed difference can be reached. Blood refuses an image that does not read back as what it was made of (`Stored.reads_back`); Swift has no such step, and no pair here compares it.
 <!-- scope:end -->
 
 [Staging](stage.py) reads Vulti Swift Storage and VaultOps at

@@ -21,6 +21,15 @@ test "what would not be read again is not written: no slot changes, the save is 
             w.s.open.stored.roster.truncate(m)
         }
         assert !refused(w.s.open.stored) && slots() != was
+        // What is not checked yet goes too; of an older epoch it is left out, and that is no reason to refuse.
+        let epoch = w.s.open.stored.epoch()?
+        for e in [epoch, epoch + 1] {
+            w.s.open.stored.key_unchecked = .Some(e)
+            w.s.open.stored.spare_unchecked = .Some(e)
+            assert !refused(w.s.open.stored)
+        }
+        w.s.open.stored.key_unchecked = .None
+        w.s.open.stored.spare_unchecked = .None
         let o = app.saves_tests.again("blood test one", code)?
         assert o.contents.entries.len() == 2
         o.end()

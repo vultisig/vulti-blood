@@ -291,6 +291,7 @@ round: what changed is waited for by itself~app/core/stored.blood~s/if !app.devi
 round: the last wait is forgotten~app/core/stored.blood~s/^    if !app.device.Disk.settled("slots") { good = false }$//~with no random order
 round: two at once~app/core/stored.blood~s/app.device.Disk.alone(WRITING) { done = try write_held(new) }/done = try write_held(new)/~two saves at once
 round: what would not be read again is written~app/core/stored.blood~s/^    keys.reads_back(s, slot, .*$//~what would not be read again
+round: what is not checked yet of an older epoch stops every save~app/core/stored.blood~s/(if wrote == now { wrote } else { .None })/wrote/~what would not be read again
 round: it is read again, and nobody looks at what it says~app/core/stored.blood~s/^    if !same { fail unwritten() }$//~what would not be read again
 round: the box is newer than the slots~app/core/session.blood~/^    let _ = o.told(mut x.decoy)$/{h;d}; /^    try { o.round(/{p;x}~after any unlock
 soon: a slot keeps the rights it had~app/core/device.blood~s/bytes, name.starts_with("slots\/"))/bytes, false)/~a file that lies elsewhere too
