@@ -1,4 +1,4 @@
-# Sourced by mac.sh and iphone.sh: a Mac's tools for a TEST build under the installed app's own names, in $W (default ~/vulti-test-now).
+# Sourced by mac.sh, iphone.sh and mac-release.sh (TOOLS_ONLY=yes: the compiler, the toolkit's clone and vulti's, and no names): a Mac's tools for a TEST build under the installed app's own names, in $W (default ~/vulti-test-now).
 # What is there already stays, so a second run is short. The first takes the compiler from source: about 10 minutes, 8 GB of memory, 10 GB of disk.
 #   W           the folder                         BLOOD_SRC   a clone of vultisig/blood, if one is there (else it is cloned)
 #   VULTI       a clone of vultisig/vulti (else it is cloned): only read, at v26.9
@@ -33,17 +33,17 @@ fi
 export PATH="$W/blood/fork:$PATH" BLOOD_STD_STORE="$W/blood/fork/std" BLOOD_CACHE_DIR="$W/blood/cache/app"
 blood --version
 export VULTI=${VULTI:-$W/vulti}; [ -d "$VULTI" ] || git clone -q https://github.com/vultisig/vulti "$VULTI"
+[ "${TOOLS_ONLY:-}" != yes ] || return 0
 # The words, and the extensions' reasons for Face ID, are read out of the commit, so that a checkout which something else has changed does no harm.
 rm -rf "$W/words"; mkdir "$W/words"; git -C "$VULTI" archive v26.9 i18n/words apple | tar -xf - -C "$W/words"; export VULTI="$W/words" VULTI_WORDS="$W/words/i18n/words"
 # The names of the app that is installed (org.vulti.blood): this is a test build all the same. UPGRADE_TEST=yes: those of the rehearsal of the update from the
 # released app (decision 102), "Vulti Upgrade Test", org.vulti.blood.upgrade: no installed app's.
 export VB_KIND=test; unset VB_TRIAL VB_DRY_RUN VB_OVER_INSTALLED VB_RELEASE REPLACES_RELEASED VB_APP_PATCHES
-# UPGRADE_TEST=release: the same names, and a release build in all else but release/capture: what would take the released app's place, tried (queue 198).
 case ${UPGRADE_TEST:-} in
     yes) export VB_TRIAL=upgrade ;;
-    release) export VB_TRIAL=upgrade VB_KIND=release VB_DRY_RUN=yes ;;
+    release) die "UPGRADE_TEST=release is scripts/test-now/mac-release.sh" ;;
     '') export VB_OVER_INSTALLED=yes ;;
-    *) die "UPGRADE_TEST is $UPGRADE_TEST: yes, release, or not set" ;;
+    *) die "UPGRADE_TEST is $UPGRADE_TEST: yes, or not set" ;;
 esac
 say() { python3 "$root/release/names.py" --say "$1"; }
 NAME=$(say NAME) ID=$(say ID)

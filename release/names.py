@@ -15,7 +15,7 @@ The release names are the constants of blood/ui_app/core/own_name.blood, and now
             With REPLACES_RELEASED=yes (decision 74, the owner's alone): NAME, ID, HOST from VULTI_APP_NAME, VULTI_BUNDLE_ID, VULTI_HOST_NAME, and what the
             released app's vault and keys are found by from release/released-names: on a Mac they are not made of its id.
   dry run   VB_KIND=release VB_TRIAL=upgrade VB_DRY_RUN=yes: a release build with the names of the rehearsal of the update, to try what would take the released app's
-            place where it can touch nothing of it. The lab's team, no store, release/capture as it stands.
+            place where it can touch nothing of it. VULTI_TEAM, without it the lab's; no store; release/capture as it stands. For a Mac (release/mac.sh).
   trial     every other build, on every platform, the iPhone included. Derived from the release names, so that a test can never touch an
             installed app's folder or keys: "<NAME> Screens", "<ID>.screens" and what is made of the id (the phone's id, groups and key
             service too), "….screens.host". TEAM and PICTURED stay.
@@ -59,7 +59,10 @@ def names(platform=None, only=None):
         # The dry run of the build that takes the released app's place (queue 198): a release build in all but the names, the team and release/capture, for the rehearsal alone.
         if os.environ["VB_DRY_RUN"] != "yes" or not release or os.environ.get("VB_TRIAL") != "upgrade" or os.environ.get("REPLACES_RELEASED"):
             sys.exit("names: VB_DRY_RUN=yes goes with VB_KIND=release and VB_TRIAL=upgrade, and never with REPLACES_RELEASED")
-        n.update({k: v for k, v in released.rehearsed().items() if k in n}, PICTURED="", STORE_IDS=""); return n
+        if os.environ.get("VB_FOR", "macos") != "macos": sys.exit(f"names: VB_DRY_RUN=yes: the dry run is the Mac's alone, not {os.environ['VB_FOR']}'s")
+        n.update({k: v for k, v in released.rehearsed().items() if k in n}, PICTURED="", STORE_IDS="")
+        if os.environ.get("VULTI_TEAM"): n["TEAM"] = env("VULTI_TEAM", "the Apple team")
+        return n
     if not release and os.environ.get("VB_OVER_INSTALLED") != "yes":
         word = os.environ.get("VB_TRIAL") or "screens"
         if word not in TRIALS: sys.exit(f"names: VB_TRIAL={word} is no trial set ({' or '.join(TRIALS)})")

@@ -2,10 +2,10 @@
 """release/check.py PLATFORM PATH...    is a built package fit to be a release?
 
 Every file of every PATH is searched, packages inside packages too (zip, apk, aab, jar, deb, rpm, tar, gz, xz, an NSIS
-installer's LZMA, and zlib streams of 1 KiB or more), for each needle of release/forbidden.tsv that is for PLATFORM, as ASCII and as UTF-16LE.
+installer's LZMA, a Mac's disk image, and zlib streams of 1 KiB or more), for each needle of release/forbidden.tsv that is for PLATFORM, as ASCII and as UTF-16LE.
 Then what only the package's own form can say: an Android manifest that can be debugged or is a test's, a version that
 is not release/version's or an application id that is a test build's (an APK through aapt2 of ANDROID_HOME, a bundle through VB_BUNDLETOOL), an Apple
-bundle with get-task-allow, a watch app's own names, slices, files and notices (watchos.py; PLATFORM watch, PATH its .app or what holds it).
+bundle with get-task-allow, a Mac app's names, groups, programs, signatures and entitlements (mac.py), a watch app's own names, slices, files and notices (watchos.py; PLATFORM watch, PATH its .app or what holds it).
 
 Exit 0: none found. 1: something found, each printed with the file it is in. 2: it could not look.
 --must-find N: the other way round, for the check of this check: exit 0 only if at least N different needles ARE found
@@ -14,6 +14,7 @@ import gzip, io, lzma, os, re, subprocess, sys, tarfile, tempfile, zipfile, zlib
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
+DRY = os.environ.get("VB_DRY_RUN") == "yes"       # the Mac's dry run of the build in the released app's place (release/mac.sh)
 NSIS = b"\xef\xbe\xad\xdeNullsoftInst"
 
 
@@ -24,7 +25,8 @@ def needles(platform):
         where, needle, what, at, only = (l.split("\t") + ["", "", ""])[:5]
         if where == "reviewed" and os.environ.get("VULTI_REVIEWED") != "yes": continue
         if where == "separate" and os.environ.get("REPLACES_RELEASED") == "yes": continue
-        if where not in ("all", "reviewed", "separate") and platform not in where.split(","): continue
+        if DRY and (where == "scratch" or needle == os.environ.get("VULTI_TEAM")): continue      # the dry run's own names, and the team it was told
+        if where not in ("all", "reviewed", "separate", "scratch") and platform not in where.split(","): continue
         b = needle.encode().decode("unicode_escape").encode("latin-1")
         out.append((needle, what, [b, b.decode("utf-8", "replace").encode("utf-16-le")], set(only.split(":")[0].replace(" ", "").split(",")) - {""}))
     return out
@@ -35,7 +37,7 @@ def version():
     return v["VERSION"], v["BUILD"]
 
 
-CARRIED = {"mac": ("NAME", "ID", "SHARED", "HOST"), "ios": ("NAME", "PHONE_ID", "PHONE_KEYS", "PHONE_SHARED", "PHONE_GROUP"), "android": ("ID",), "windows": ("ID", "HOST"), "gate": ("NAME", "ID", "SHARED", "HOST")}
+CARRIED = {"mac": ("NAME", "ID", "SHARED", "KEYS", "SERVICE", "SAFARI", "HOST"), "ios": ("NAME", "PHONE_ID", "PHONE_KEYS", "PHONE_SHARED", "PHONE_GROUP"), "android": ("ID",), "windows": ("ID", "HOST"), "gate": ("NAME", "ID", "SHARED", "HOST")}
 
 
 class Look:
@@ -207,7 +209,10 @@ class Look:
         said = dict(l.split("=", 1) for l in p.read_text().splitlines() if "=" in l)
         v, n = version()
         if not said.get("version", "").startswith(f"{v} build={n} kind=release"): self.faults.append(f"{p}: it is of {said.get('version')}, not release/version's release build")
-        if "blood" in said:
+        if "blood" in said and said.get("host", "").startswith("Darwin"):
+            # release/pins has neither a compiler's sum nor an LLVM for a Mac yet: version and vintage, and the std below.
+            if not said["blood"].startswith(f"blood {pins['BLOOD']} ") or f"store vintage #{pins['BLOOD_VINTAGE']}" not in said["blood"]: self.faults.append(f"{p}: the compiler is not of the pin's version and vintage ({said['blood'][:80]})")
+        elif "blood" in said:
             if pins["BLOOD_COMPILER_SHA256"] not in said["blood"]: self.faults.append(f"{p}: the compiler is not the pinned one ({said['blood'][:60]})")
             if pins["LIBLLVM_SHA256"] not in said.get("libllvm", ""): self.faults.append(f"{p}: libLLVM is not the pinned one ({said.get('libllvm', '')[:80]})")
             if said.get("release_cc") != "libllvm": self.faults.append(f"{p}: BLOOD_RELEASE_CC was {said.get('release_cc')}")
@@ -231,12 +236,30 @@ class Look:
                 if f.is_file() and not f.is_symlink(): self.data(str(f), f.read_bytes())
             for plist in sorted(p.rglob("Info.plist")): self.plist(plist)
             if self.platform == "watch": self.watch(p)
+            if self.platform == "mac": import mac; self.faults += mac.faults(p, self.named_now(), version())
         elif p.is_file():
-            b = p.read_bytes(); self.data(str(p), b)
+            b = p.read_bytes()
+            if b[-512:-508] == b"koly":
+                import mac
+                try: bad, rest = mac.image(b, self.apps)
+                except Exception as e: self.faults.append(f"{p}: could not be opened as a disk image ({type(e).__name__}: {e})")
+                else:
+                    self.faults += [f"{p}: {x}" for x in bad]; self.data(f"{p}!(what is not the app's files)", rest)
+                    if self.apps and not bad: self.noticed.add(str(p))
+            else: self.data(str(p), b)
             if p.suffix == ".deb": self.deb(p)
             if p.suffix == ".msi": self.msi(p)
             if self.platform == "windows" and b[:2] == b"MZ" and NSIS not in b and not p.name.startswith("vulti-"): self.version_resource(str(p), b)
         else: self.faults.append(f"{p}: is not there")
+
+    def named_now(self):
+        """The names this build has to have, from release/names.py."""
+        n = {}
+        for key in ("NAME", "ID", "SHARED", "SERVICE", "SAFARI", "TEAM", "CAPTURE"):
+            r = subprocess.run([sys.executable, str(here / "names.py"), "--say", key], capture_output=True, text=True, env=dict(os.environ, VB_KIND="release"))
+            if r.returncode: self.faults.append(f"names.py --say {key}: {r.stderr.strip()[:160]}")
+            n[key] = r.stdout.strip()
+        return n
 
     def watch(self, p):
         import watchos
@@ -281,6 +304,8 @@ def main(a):
     if len(a) < 2: print(__doc__, file=sys.stderr); return 2
     look = Look(a[0])
     if not look.needles: print("check: no needles", file=sys.stderr); return 2
+    look.apps = [Path(p) for p in a[1:] if p.endswith(".app") and Path(p).is_dir()]
+    if DRY: print("check: THE DRY RUN UNDER A SCRATCH NAME (VB_DRY_RUN=yes), for nobody but whoever tries it" + (f"; its own team {os.environ['VULTI_TEAM']} is not counted" if os.environ.get("VULTI_TEAM") else ""))
     for p in a[1:]: look.path(p)
     # A release build carries exactly the release names (blood/ui_app/core/own_name.blood; release/names.py): the app's id and the browsers' host must
     # be in what was built for a platform whose app has them compiled in. The trial names derived from them are marks (…screens…).

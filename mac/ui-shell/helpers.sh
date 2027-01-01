@@ -9,7 +9,8 @@ here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); folder="Vu
 while [ $# -gt 0 ]; do
     case "$1" in --folder) folder=${2:?}; shift 2 ;; --*) echo "helpers: unknown option $1" >&2; exit 1 ;; *) out=$1; shift ;; esac
 done
-case "$folder" in "Vulti Blood"|"Vulti Blood "*|"Vulti Upgrade Test") ;; *) echo "helpers: the folder must begin with Vulti Blood" >&2; exit 1 ;; esac
+if [ "${VB_KIND:-test}" = release ]; then [ "$folder" = "$("$here/own-name.sh" NAME)" ] || { echo "helpers: a release build's folder is $("$here/own-name.sh" NAME)" >&2; exit 1; }
+else case "$folder" in "Vulti Blood"|"Vulti Blood "*|"Vulti Upgrade Test") ;; *) echo "helpers: the folder must begin with Vulti Blood" >&2; exit 1 ;; esac; fi
 case "$folder" in *[!A-Za-z0-9\ ]*) echo "helpers: only letters, digits and spaces" >&2; exit 1 ;; esac
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 "$root/scripts/compiler.sh" helpers

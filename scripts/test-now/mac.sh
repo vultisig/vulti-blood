@@ -8,11 +8,12 @@
 #   SIGN       the certificate's SHA-1; without it the valid "Apple Development" one of the team that the profile names
 #   UPGRADE_TEST=yes   "Vulti Upgrade Test" (org.vulti.blood.upgrade) instead: the rehearsal of the update from the released app, over a 26.9 of that name
 #              (checks/upgrade/scratch.py; reports/upgrade/in-place-on-devices.md). It claims no setup links for 2FA codes.
-#              UPGRADE_TEST=release: the same as a release build, every switch as in one, but that its window may be captured (release/capture).
+#              UPGRADE_TEST=release: the same as a release build: mac-release.sh is started in this one's place.
 # What it needs besides: Xcode; see tools.sh for W, BLOOD_SRC, VULTI.
 set -eu
+[ "${UPGRADE_TEST:-}" != release ] || exec sh "$(dirname "$0")/mac-release.sh"
 . "$(dirname "$0")/tools.sh"
-old="/Applications/$NAME.app" links=--links; [ -z "${UPGRADE_TEST:-}" ] || links=
+old="/Applications/$NAME.app" links=--links; [ "${UPGRADE_TEST:-}" != yes ] || links=
 # Which app macOS gives a setup link for a 2FA code to: only asked, no link is opened and nothing is set.
 ask_codes='ObjC.import("AppKit"); var u = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString("otpauth://totp/x")); u.isNil() ? "none" : ObjC.unwrap(u.path)'
 { echo "== what is installed now, before anything is changed ($(date -u +%Y-%m-%dT%H:%MZ))"

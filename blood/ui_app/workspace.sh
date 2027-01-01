@@ -173,6 +173,8 @@ for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
 # from the environment. Every platform's workspace begins here, so every platform has it. The version, from release/version, in both kinds.
 if vb_release; then
     cp "$here"/in_release/*.blood "$to/app/core/"
+    # The toolkit's C and Objective-C without the switches of its tests. Linux and Windows say it to their C compiler (release/linux.sh, windows/pkg/toolchain/cc.sh).
+    case ${VB_FOR:-$(uname -s)} in macos|Darwin) sh "$to/pkg/ui/release.sh" set "$to/pkg/ui" ;; esac
     # Nothing that the runtime or the toolkit would take from the environment. The phones have a package file of their own, and put it in there.
     cp "$here/in_release/no_switches.c" "$to/app/"
     case ${VB_FOR:-$(uname -s)} in ios|android) ;; *)
