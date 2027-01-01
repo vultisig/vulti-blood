@@ -212,6 +212,8 @@ pub struct Auto {
     book_of: u64 = 0
     /// The same of who this device is in the main vault.
     main: Option<Own> = .None
+    keys: Vec<Vec<u8>> = []
+    keys_of: u64 = 0
     /// What `keep_shares` last laid beside the vault, and for which opening of it.
     laid: str = ""
     last_seq: u64 = 0
@@ -791,8 +793,53 @@ fn joined(mut s: app.App, mut r: Run, asked: Option<Vec<u8>>) -> bool needs { ap
     true
 }
 
+/// The sessions with this vault's own devices, by the key that each has proved and by the list as it is now: the same whichever vault is open, and whether one is.
+fn kin(mut s: app.App) -> Vec<str> needs { app.device.Disk } {
+    let all: Vec<(Vec<u8>, str)> = []
+    if s.flow.turn == .Linked { of_channel(mut all, s.flow.ch) }
+    for l in s.sharing.links { of_channel(mut all, l.ch) }
+    for r in s.sharing.auto.runs { of_channel(mut all, r.ch) }
+    let out = by_code(s)
+    // Without another session nothing is read.
+    if all.is_empty() { return out }
+    let roster = listed(mut s)
+    for x in all { if roster.any({ r => app.pair.same(r, x.0) }) { out.push(x.1.clone()) } }
+    out
+}
+/// The keys of the main vault's devices, from where `book` has their addresses, and read as seldom.
+fn listed(mut s: app.App) -> Vec<Vec<u8>> needs { app.device.Disk } {
+    if opened(s) { let all: Vec<Vec<u8>> = []; for r in s.open.stored.roster { all.push(r.1.clone()) }; return all }
+    if s.open.there() && s.sharing.auto.keys_of == s.open.unlocked { return s.sharing.auto.keys.clone() }
+    let all: Vec<Vec<u8>> = []
+    if main_own() is .Some(o) { for r in o.roster { all.push(r.1.clone()) } }
+    s.sharing.auto.keys_of = if s.open.there() { s.open.unlocked } else { 0 }
+    s.sharing.auto.keys = all.clone()
+    all
+}
+/// Those that a code began with which a vault is made, a device is added or another one opens: whoever holds the two scanned one from the other, and each has proved since that it has the
+/// key it showed. None of them is in the list yet, or what goes by them is how it comes to be. Not a share's, which is with another person.
+fn by_code(s: app.App) -> Vec<str> {
+    let out: Vec<str> = []
+    for x in s.sharing.setup.sides { stood(mut out, x.1.ch) }
+    for r in s.sharing.left { for x in r.sides { stood(mut out, x.1.ch) } }
+    for x in s.sharing.adding.sides { stood(mut out, x.ch) }
+    for r in s.sharing.finishing { for x in r.sides { stood(mut out, x.ch) } }
+    // Not one whose key has changed, before the person has said yes to it.
+    if !s.flow.changed && (s.flow.turn is .Partial | .Request | .Theirs | .Entering) { stood(mut out, s.flow.ch) }
+    out
+}
+fn stood(mut out: Vec<str>, c: app.link.Channel) { if c.session != 0 { out.push(c.sid.clone()) } }
+fn of_channel(mut all: Vec<(Vec<u8>, str)>, c: app.link.Channel) {
+    if !c.stands() { return }
+    let pin = c.peer() catch { app.call.Fault { .. } => return }
+    if c.many.is_empty() { all.push((pin.clone(), c.sid.clone())) }
+    for m in c.many { for l in m.lanes { all.push((pin.clone(), l.sid.clone())) } }
+}
+
 /// After each round: when the next one has to come for the links' own sake, and which devices are to be dialled once more beside the connection there is.
 pub fn ways(mut s: app.App) needs { app.device.Disk, app.link.Link } {
+    let own_ones = kin(mut s)
+    app.link.Link.kin(own_ones)
     app.lanes.reread(mut s.flow.ch)
     for l in mut s.sharing.links { app.lanes.reread(mut l.ch) }
     for r in mut s.sharing.auto.runs { app.lanes.reread(mut r.ch) }

@@ -178,3 +178,13 @@ test "a change of network, and an address the system refuses" {
     p.failed(a)
     assert p.route(1005) == (Option<disco.End>.None, true)
 }
+
+test "a ping from where ours went in vain is answered with one of ours, once in five seconds" {
+    let p = disco.Path.new()
+    let a = disco.v4(192, 0, 2, 1, 1)
+    assert !p.back(a, 1000)
+    go(mut p, p.called([a], 1000), 1, 1000)
+    assert p.ping([2; 12], a, 1010) && p.back(a, 1010) && !p.back(a, 6000) && p.back(a, 6010)
+    p.pinged([3; 12], a, 6010)
+    assert p.pong([3; 12], a, 6020) && !p.back(a, 11_500)
+}
