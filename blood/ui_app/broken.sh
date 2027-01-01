@@ -51,6 +51,7 @@ what waits goes to a device that is removed~app/flow.blood~s/^    if s.flow.ch.h
 a link over several ways keeps what was for a device that is removed~app/core/link.blood~s/ || c.many.any({ x => x.link.waits() }) }/ }/~what a link keeps for the next way
 a device that is removed joins again~app/core/auto.blood~s/let done = id != 0 \&\& s.flow.peer == id \&\& app/let done = app/~a way that comes from a device
 a link seeks its next way from a place of its own~app/core/auto.blood~s/let seekers = book(mut s)/let seekers = if s.open.there() { app.addresses.of_vault(s.open.stored) } else { app.addresses.beside() }/~a link seeks its next way
+a way that brings a long message is taken for dead~app/core/lanes.blood~/Link\.came(/d~a long message on a slow way
 of two links with one device both stay~app/core/auto.blood~s/^    doubled(mut s)$//~both devices dial at one moment
 a new login's use does not go with it~app/core/uses.blood~s/^    if !coming.is_empty() { live.insert(coming.clone()) }$//~a login that was used here
 a device from before gets packed parts~app/core/adding.blood~s/^    a.packed = m.yes(.*$/    a.packed = true/~a new device gets a long log in packed parts
