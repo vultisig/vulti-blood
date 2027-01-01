@@ -2,7 +2,7 @@
 
 2027-01-01. What is shown, what each device has to show, and the way back. Test vaults in an app of its own, "Vulti Upgrade Test", `org.vulti.blood.upgrade`; `org.vulti.app` is not touched. **On no Mac and no iPhone has any of it been tried.** Android's part: branches `android-slot-key`, `android-takes-over`.
 
-## Shown on Linux, with the real 26.6, 26.7 and 26.9 (`checks/upgrade`: `first_start.py`, `spoil.py`, `names_test.py`)
+## Shown on Linux, with the real 26.6, 26.7 and 26.9 (`checks/upgrade`: `first_start.py`, `spoil.py`, `names_test.py`, `phone_names_test.py`)
 
 Software keys; Apple's folders laid out by us from the released engine's bytes, and the released desktop app's own store. No Swift ran.
 
@@ -13,6 +13,8 @@ Software keys; Apple's folders laid out by us from the released engine's bytes, 
 | One login saved; then 99 more | the same; the released version shows every value of before and all 100 |
 | All of it, one vault and two, from 26.6, 26.7 and 26.9 | 135 of 135 checks with Apple's names, 105 of 105 with the desktop's |
 | Killed 12 times at a moment by lot; a disk with no byte left; one byte of the slot changed | the released version shows all after each kill and after the full disk; the damaged slot stays shut in both and nothing is written; with the folder's copy put back both open it: 18 of 18 |
+| Another device of the vault on the released 26.9, beside one of ours whose folder is damaged (its slots cut, emptied, gone, changed by a bit or mixed up; five other files the same way) | every entry there is byte for byte as before, open and after a lock; a login saved on a device with damaged slots still arrives; with the good folder back ours opens |
+| A folder of ours put back that is older than what the others have; two logins saved with it alone; then they meet | both devices have all of it, from before and after: nothing is undone and nothing is hidden |
 | The names | read from v26.9's sources by a check (`release/released.py`), the scratch 26.9 and the scratch Blood made by one rule; 8 broken copies seen |
 
 ## Which devices can be lost (the released 26.9, run: 19 of 19)
