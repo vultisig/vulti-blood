@@ -165,6 +165,9 @@ test "both devices dial at one moment: of the two links that come of it one is l
         put(t, "met.Phone B", "conn1 guest\nconn2 host\n")
         // Each has let the other's session in before it heard that its own was let in.
         t.rounds(1)
+        // Somebody waits on both, so neither gives way to the other.
+        for r in mut t.a.w.s.sharing.auto.runs { r.urgent = true }
+        for r in mut t.b.w.s.sharing.auto.runs { r.urgent = true }
         put(t, "still.conn1", "")
         t.rounds(1)
         drop(t, "still.conn1")
