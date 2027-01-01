@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Android's AutoFill, as the app's Autofill.kt answers it: one row, "Vulti: Get northbank.example", which opens {@link FillActivity}. What is in the
  * vault is looked at there, after the person's check, and never here. What was typed into a form goes to the app's own form to be saved.
  */
-public final class Fill extends AutofillService {
+public class Fill extends AutofillService {
     private static final AtomicInteger codes = new AtomicInteger(1);
 
     @Override public void onFillRequest(FillRequest r, CancellationSignal stop, FillCallback back) {

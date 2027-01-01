@@ -153,6 +153,7 @@ pub fn turn(mut c: app.link.Channel) needs { app.link.Link } {
         let name = c.many[0].lanes[i].name
         c.many[0].link.goes(name, kind_of(app.link.Link.way(c.many[0].lanes[i].sid)), now)
         if app.link.Link.acked(c.many[0].lanes[i].sid) is .Some(n) { c.many[0].link.moved(name, n, now) }
+        if app.link.Link.came(c.many[0].lanes[i].sid) is .Some(n) { c.many[0].link.comes(name, n, now) }
         for _ in 0..MOST {
             if c.many[0].link.full() { break }
             let (sid, host, at) = (c.many[0].lanes[i].sid.clone(), c.many[0].lanes[i].host, c.many[0].lanes[i].got)

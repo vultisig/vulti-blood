@@ -474,6 +474,107 @@ test "a login that is saved goes in a delta of its own, before what is long; and
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
+test "an answer that ends with another fingerprint is asked again at once, once for each pair; one that ends with the same is not, and a fingerprint by itself waits" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = two()?
+        t.add()
+        t.lock()
+        t.show()
+        scan(mut t.b, t.a.shown_code())
+        t.both(12)
+        in_step(mut t)?
+        for _ in hear(mut t) { }
+        let log = t.a.open.stored.log
+        let same = app.call.plain(32, |mut out| mac.log.vb_mac_vault_log_fingerprint(log, mut out))?
+        let other = Vec.filled<u8>(32, 7)
+        let third = Vec.filled<u8>(32, 9)
+        // No clock moves. Whether an answer goes before it, the fingerprint, and the sketches that A sends then.
+        for x in [(true, same.clone(), 0u64), (true, other.clone(), 1), (true, other.clone(), 0), (false, third.clone(), 0), (true, third.clone(), 1)] {
+            t.a.flow.sketches.moved = t.a.now
+            provide { app.link.Wire(t.wire, "Mac B") } {
+                if x.0 {
+                    let d = app.link.message("delta")
+                    d.log("delta", b"{\"records\":[],\"retired\":{}}")
+                    d.num("n", 0)
+                    t.b.flow.ch.send(move d)?
+                }
+                let m = app.link.message("fp")
+                m.bytes("fp", x.1)
+                t.b.flow.ch.send(move m)?
+            }
+            for _ in 0..3 { turn(mut t.a, t.da, t.ka, t.wire, "Mac A") }
+            let n: u64 = 0
+            for y in hear(mut t) { if y.0 == "sketch" { n += 1 } }
+            if n != x.2 { std.sys.Stdio.eprintln("answer ${x.0}, ${x.1[0]}: $n") }
+            assert n == x.2
+        }
+        // Two of A's sketches are on their way: the answer to the first says nothing of the second.
+        provide { app.link.Wire(t.wire, "Mac B") } { for _ in 0..2 { t.b.flow.ch.send(app.link.message("changed"))? } }
+        for _ in 0..3 { turn(mut t.a, t.da, t.ka, t.wire, "Mac A") }
+        let asked: u64 = 0
+        for y in hear(mut t) { if y.0 == "sketch" { asked += 1 } }
+        // With the last one from above.
+        asked += 1
+        assert asked == t.a.flow.sketches.asked && asked == 3
+        for i in 0..asked {
+            t.a.flow.sketches.moved = t.a.now
+            provide { app.link.Wire(t.wire, "Mac B") } {
+                let d = app.link.message("delta")
+                d.log("delta", b"{\"records\":[],\"retired\":{}}")
+                d.num("n", 0)
+                t.b.flow.ch.send(move d)?
+                let m = app.link.message("fp")
+                m.bytes("fp", Vec.filled<u8>(32, 21))
+                t.b.flow.ch.send(move m)?
+            }
+            for _ in 0..3 { turn(mut t.a, t.da, t.ka, t.wire, "Mac A") }
+            let n: u64 = 0
+            for y in hear(mut t) { if y.0 == "sketch" { n += 1 } }
+            assert n == (if i + 1 == asked { 1u64 } else { 0u64 })
+        }
+        // Something of A's goes after its sketch: the answer's fingerprint is without it, so that is no reason; the next one has it, and is.
+        provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } { t.a.open.save_all([app.core_tests.login("new.example", "ada", "from-A 1!", "", T0 + 9)?], T0 + 9)?; t.a.fill() }
+        for _ in 0..3 { turn(mut t.a, t.da, t.ka, t.wire, "Mac A") }
+        let went = false
+        for y in hear(mut t) { if y.0 == "delta" { went = true }; assert y.0 != "sketch" }
+        assert went
+        for x in [(true, 0u64), (false, 1)] {
+            provide { app.link.Wire(t.wire, "Mac B") } {
+                if x.0 { let d = app.link.message("delta"); d.log("delta", b"{\"records\":[],\"retired\":{}}"); d.num("n", 0); t.b.flow.ch.send(move d)? }
+                let m = app.link.message("fp")
+                m.bytes("fp", if x.0 { Vec.filled<u8>(32, 11) } else { Vec.filled<u8>(32, 12) })
+                t.b.flow.ch.send(move m)?
+            }
+            for _ in 0..3 { turn(mut t.a, t.da, t.ka, t.wire, "Mac A") }
+            let n: u64 = 0
+            for y in hear(mut t) { if y.0 == "sketch" { n += 1 } }
+            if n != x.1 { std.sys.Stdio.eprintln("something went, answer ${x.0}: $n") }
+            assert n == x.1
+        }
+        // As at the beginning of a link: the other's sketch was not answered yet, and the two differ by what that will bring.
+        t.a.flow.sketches = app.Sketches {}
+        provide { app.link.Wire(t.wire, "Mac B") } { t.b.flow.ch.send(app.link.message("changed"))? }
+        for _ in 0..3 { turn(mut t.a, t.da, t.ka, t.wire, "Mac A") }
+        for _ in hear(mut t) { }
+        let b_log = t.b.open.stored.log
+        // The answer to A's; B's own sketch, which lacks a login; and B's fingerprint after that.
+        for k in 0..3u64 {
+            t.a.flow.sketches.moved = t.a.now
+            provide { app.link.Wire(t.wire, "Mac B") } {
+                if k == 0 { let d = app.link.message("delta"); d.log("delta", b"{\"records\":[],\"retired\":{}}"); d.num("n", 0); t.b.flow.ch.send(move d)? }
+                let m = app.link.message(if k == 1 { "sketch" } else { "fp" })
+                if k == 1 { m.bytes("sketch", app.call.plain(4096, |mut out| mac.log.vb_mac_vault_log_sketch(b_log, mut out))?) } else { m.bytes("fp", Vec.filled<u8>(32, if k == 0 { 31 } else { 32 })) }
+                t.b.flow.ch.send(move m)?
+            }
+            for _ in 0..3 { turn(mut t.a, t.da, t.ka, t.wire, "Mac A") }
+            let n: u64 = 0
+            for y in hear(mut t) { if y.0 == "sketch" { n += 1 } }
+            if n != (if k == 2 { 1u64 } else { 0u64 }) { std.sys.Stdio.eprintln("the other's sketch, $k: $n"); assert false }
+        }
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
 /// As every released version does since 26.6: a sketch in place of a summary, which would name every record and does not fit a frame in a vault of ten thousand logins.
 test "over the link of an unlock with a released device a sketch goes, and is answered, in place of a summary" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {

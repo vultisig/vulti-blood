@@ -588,6 +588,10 @@ pub struct App {
     /// Changes came over a link and are in the log, and not in the list yet (`App.poll`): who shows as synced with. And when that was last done in a long one.
     came: Option<(u8, str)> = .None
     came_shown: u64 = 0
+    /// What was read last is all that the log had, when a use was put into it.
+    used_alone: bool = false
+    /// The logins before a "Keep both" that is being saved.
+    both_had: std.BTreeSet<str> = std.BTreeSet.new()
     frames: app.Frames = app.Frames {}
     /// When the vault was last read again (`catch_up`).
     behind_at: u64 = 0
@@ -878,8 +882,8 @@ fn App.height_of(s: App, l: app.listing.Line) -> f32 {
         _ => ROW
     }
 }
-/// The same with the line between it and the next of its box.
-fn App.high_at(s: App, i: u64) -> f32 { s.height_of(s.lines[i]) + if is_row(s.lines[i]) && i + 1 < s.lines.len() && is_row(s.lines[i + 1]) { 1.0 } else { 0.0 } }
+/// The same with the line between it and the one over it in its box.
+fn App.high_at(s: App, i: u64) -> f32 { s.height_of(s.lines[i]) + if i > 0 && is_row(s.lines[i]) && is_row(s.lines[i - 1]) { 1.0 } else { 0.0 } }
 fn is_row(l: app.listing.Line) -> bool { match l { .Entry { .. } | .Site { .. } | .More { .. } => true, _ => false } }
 
 /// Between the bar and the foot.
@@ -954,7 +958,10 @@ fn App.use_now(mut s: App, id: str) {
     let before = s.open.stored.recent.lookup(id) ?? 0
     for u in s.open.contents.last_used { if u.0 == id { before = std.num.max(before, u.1) } }
     if s.used_before.lookup(id).is_none() || before + 60 < s.now { s.used_before.insert(id.clone(), before); s.used_said = .None }
+    let (version, known) = (s.open.version, s.open.stored.recent.contains(id))
     s.open.note_used(id, s.now)
+    // Get says which logins were used at all, and not when.
+    if known { s.only_used(version) }
 }
 
 /// "Added 2 Dec 2026 · Last used today 14:05" (`Dates.addedAndUsed`, EntryList.swift:516).
@@ -1468,7 +1475,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             }
             s.menu_at = app.MenuPlace { x, y, which, at }
         }
-        .UploadPhoto => { s.menu = 0; if s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding && s.asks.is_empty() { s.ask(.Run, .Photos { most: 1 }, .Way { wanted: .Photo }) } }
+        .UploadPhoto => { s.menu = 0; if s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding && s.no_panel() { s.ask(.Run, .Photos { most: 1 }, .Way { wanted: .Photo }) } }
 
         // Not over a form whose Save waits for another: it would go with the form.
         .Add => { s.menu = 0; if s.form_taken() { return }; if s.open.there() { s.close_form(); s.sheet = .Login { id: "" } } else { add_locked(mut s) } }

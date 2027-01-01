@@ -51,6 +51,8 @@ what waits goes to a device that is removed~app/flow.blood~s/^    if s.flow.ch.h
 a link over several ways keeps what was for a device that is removed~app/core/link.blood~s/ || c.many.any({ x => x.link.waits() }) }/ }/~what a link keeps for the next way
 a device that is removed joins again~app/core/auto.blood~s/let done = id != 0 \&\& s.flow.peer == id \&\& app/let done = app/~a way that comes from a device
 a link seeks its next way from a place of its own~app/core/auto.blood~s/let seekers = book(mut s)/let seekers = if s.open.there() { app.addresses.of_vault(s.open.stored) } else { app.addresses.beside() }/~a link seeks its next way
+two that opened by a code stay on one way~app/flow.blood~/^    s\.more_ways()?$/d~two that opened by a code
+a way that brings a long message is taken for dead~app/core/lanes.blood~/Link\.came(/d~a long message on a slow way
 of two links with one device both stay~app/core/auto.blood~s/^    doubled(mut s)$//~both devices dial at one moment
 a new login's use does not go with it~app/core/uses.blood~s/^    if !coming.is_empty() { live.insert(coming.clone()) }$//~a login that was used here
 a device from before gets packed parts~app/core/adding.blood~s/^    a.packed = m.yes(.*$/    a.packed = true/~a new device gets a long log in packed parts
@@ -58,6 +60,11 @@ the new device is believed before all has gone~app/core/adding.blood~s/^    if a
 the vault goes before the last part~app/core/adding.blood~s/^    if a.part_at == a.parts.len() {$/    if a.part_at + 1 == a.parts.len() {/~a new device gets a long log in packed parts
 a saved login waits for the record of uses~app/flow.blood~s/^    if out.len() == 1 \&\& out\[0\].len() > SMALL .*$//~a login that is saved goes in a delta of its own
 one vault of a device sends a record fewer than its other~app/work.blood~/^fn App.uses_to_share(/a\    if s.open.stored.decoy { return [] }~a login that is added, changed, used and deleted
+what an answer hid is asked for after two seconds~app/flow.blood~s/(!through \&\& s.now </(s.now </~an answer that ends with another fingerprint
+it asks before it has answered~app/flow.blood~s/s.flow.sketches.sent = !s.flow.sketches.heard;/s.flow.sketches.sent = false;/~an answer that ends with another fingerprint
+what is on its way counts as hidden~app/flow.blood~s/^            s.flow.sketches.through = !s.flow.sketches.next$/            s.flow.sketches.through = true/~an answer that ends with another fingerprint
+it is asked again for every fingerprint~app/flow.blood~s/asked == 0 \&\& (answered || s.flow.sketches.next) {/asked == 0 {/~an answer that ends with another fingerprint
+the answer to one before counts for the last~app/flow.blood~s/s.flow.sketches.asked == 0 \&\& (answered/(answered/~an answer that ends with another fingerprint
 what is retired goes before what takes its place~app/flow.blood~s/let last = i + 1 == all.len()/let last = i == 0/~a change of a few records goes
 an unlock ends a handshake~app/core/auto.blood~s/^        if goes_through(us, r) {.*$//~an unlock while two devices
 a device that the vault has no more goes through an unlock~app/core/auto.blood~s/ \&\& (r.peer == 0 || id_of(o, r.pin) == r.peer)$//; s/^    if r.open { if own(s) is .Some(now) .*$//~an unlock while two devices
@@ -163,7 +170,6 @@ hung disk: the times wait behind the call that is out~app/saves.blood~s/^\(    i
 hung disk: what the app notes of a sync is told as the person's~app/groups/sharing.blood~s/s.change(\[e.twin()\], .Told { n: 0 })/s.change([e.twin()], .Nothing)/~a round that is given up
 full disk: what is lost at Lock is not told~app/jobs.blood~s/catch { _ => lost = unsaved }/catch { _ => () }/~a disk that refuses: the vault locks
 full disk: the app's own saves are told of~app/saves.blood~s/| .Sharing { then: .Again { .. } } => false, _ => true }/| .Sharing { then: .Again { .. } } => true, _ => true }/~a save that the disk refused, and room again
-full disk: a refused save begins again at once~app/saves.blood~s/^    if fault.is_some() { s.own_uses.seen = s.open.version }$//~a disk that refuses: a save is not
 full disk: another save begins while a Lock waits~app/work.blood~s/if d is .Lock { return s.open.there() }/let _ = d/~while a Lock waits for a save
 full disk: Lock waits for ever in its turn~app/work.blood~s/ \&\& !(todo is .Lock \&\& s.lock_late())//~a disk that does not answer
 full disk: the vault goes on loan twice~app/work.blood~s/^    if !s.saving() {$/    if true {/~a disk that does not answer
@@ -300,7 +306,7 @@ codes out: a piece is added without the lock~app/core/fill.blood~s/^    app.devi
 helpers: told before the disk has the change~app/screens/d_work.blood~/^fn tell(/s/if telling_at(s, n) is .Some(i) { .* } else { give(s, n, move reply) }/give(s, n, move reply)/~a helper's change is saved beside
 helpers: a refused save is told as saved~app/screens/d_work.blood~/^pub fn saved(/,/^}/s/^    if fault is .Some(e) {$/    if fault is .Some(e) \&\& n == 0 {/~a helper's change is saved beside
 helpers: a second ask does not wait for the first one's change~app/screens/d_work.blood~s/^    while !s.saving() {$/    while true {/; s/^    if s.saving() { return }$//~a helper's change is saved beside
-helpers: a save that Lock overtakes is never told~app/saves.blood~s/if then is .Told { n } { app.system.saved(mut s, n, fault) }; x.wipe()/x.wipe()/~a helper's change is saved beside
+helpers: a save that Lock overtakes is never told~app/saves.blood~s/if then is .Told { n } { app.system.saved(mut s, n, fault) }; return }/return }/~a helper's change is saved beside
 helpers: no turn comes for what waited~app/screens/d_work.blood~s/s.system.turned != s.open.version || //~a helper's change is saved beside
 helpers: a refused save is told to the person too~app/saves.blood~s/if !(then is .Told { .. } || then is .TakenIn { .. }) { fail f.clone() }/fail f.clone()/~a helper's change is saved beside
 bots: of two accesses that are over only one is ended~app/screens/d_bots.blood~s/among(ids, r.members\[i\].grants\[j\].id)/r.members[i].grants[j].id == ids[0]/~the person ticks and allows
@@ -434,7 +440,7 @@ an opening has the numbers of the last~app/work.blood~/^    s.open.version += s.
 what was opened is not written~app/work.blood~s/then: .First { came } })$/then: .First { came } }); s.jobs.clear(); s.running.clear()/~a vault is shown before it is written
 the link reads before the vault is open~app/flow.blood~s/^    if s.flow.turn == .Entering { return false }$/    if s.flow.turn == .Entering { fail app.call.Fault { tag: app.call.OTHER, why: "early" } }/~a second device: added
 the column is wider than the Mac's~app/state.blood~s/^pub const COLUMN: f32 = 704.0$/pub const COLUMN: f32 = 740.0/~the grouped column
-no line between two rows~app/state.blood~s/is_row(s.lines\[i + 1\]) { 1.0 } else { 0.0 } }$/is_row(s.lines[i + 1]) { 0.0 } else { 0.0 } }/~the grouped column
+no line between two rows~app/state.blood~s/^\(fn App.high_at.*\){ 1.0 } else/\1{ 0.0 } else/~the grouped column
 a heading stands too high~app/screens/list.blood~s/s.list_pad(), top: 30.0,/s.list_pad(), top: 10.0,/~the grouped column
 what the list begins with is kept from the last frame~app/screens/list.blood~s/^    if at.first == 0 { v.col("lines"/    if false { v.col("lines"/~while an agent has access
 the real app does not read the relay map~app/core/way_out.blood~s/reads_map: true/reads_map: false/~the app's network

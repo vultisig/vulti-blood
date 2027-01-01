@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * out of a list without keys. Only what the person picks opens {@link PasskeyActivity}. The names and shapes below are those of AndroidX's
  * `credentials` 1.6.0, which Android's own sheet and the browsers read; the library itself is not needed for them.
  */
-public final class Passkeys extends CredentialProviderService {
+public class Passkeys extends CredentialProviderService {
     static final String TYPE = "androidx.credentials.TYPE_PUBLIC_KEY_CREDENTIAL", ASKS = "androidx.credentials.BUNDLE_KEY_REQUEST_JSON", HASH = "androidx.credentials.BUNDLE_KEY_CLIENT_DATA_HASH";
     private static final String ENTRY = "androidx.credentials.provider.credentialEntry.SLICE_HINT_", NEW = "androidx.credentials.provider.createEntry.SLICE_HINT_";
     private static final AtomicInteger codes = new AtomicInteger(1);

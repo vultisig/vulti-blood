@@ -45,6 +45,11 @@ fi
 [ "$#" = 2 ] || [ "$#" = 3 ] || { echo "usage: apk.sh LIBAPP.so OUT.apk [OUT.aab]" >&2; exit 2; }
 so=$(realpath "$1"); mkdir -p "$(dirname "$2")"; out=$(realpath "$(dirname "$2")")/$(basename "$2"); aab=
 if [ -n "${3:-}" ]; then mkdir -p "$(dirname "$3")"; aab=$(realpath "$(dirname "$3")")/$(basename "$3"); : "${VB_BUNDLETOOL:?the jar of bundletool, for the bundle}"; fi
+# The released app finds a vault's slots by a key of their own (Keys.kt, SlotKey), which this app does not have: over it, it would keep the files and open no
+# vault. REHEARSE_UPDATE=1, in a test build alone: to try the update with test vaults.
+if vb_replaces && { vb_release || [ "${REHEARSE_UPDATE:-}" != 1 ]; }; then
+    vb_die "REPLACES_RELEASED=yes: no Android app for that yet: the vault slots of the released app are not read yet"
+fi
 . "$here/toolkit.sh"
 bt=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -n 1) pf=$(ls -d "$ANDROID_HOME"/platforms/android-3* | tail -n 1); w=$out.build abi=${ABI:-arm64-v8a}
 SOURCE_DATE_EPOCH=$(vb_epoch); export SOURCE_DATE_EPOCH
@@ -69,6 +74,15 @@ fi
 if [ "${VB_LOOKS:-}" = 1 ]; then
     vb_release && vb_die "VB_LOOKS is for a measurement: a release build has it once it is decided"
     src="$(printf '%s\n' $src | grep -v /Looks.java) $here/looks/Looks.java"
+fi
+# Android keeps a person's choices by a component's name: who fills passwords, who keeps passkeys, where the icon lies. A build that takes the released app's
+# place (decision 74) has those three under the released names, or the update would switch AutoFill off. The manifest below declares them.
+if vb_replaces; then
+    mkdir -p "$w/held/com/vulti/app"
+    for c in VultiAutofillService:Fill VultiCredentialService:Passkeys; do
+        printf 'package com.vulti.app;\npublic final class %s extends com.vulti.blood.%s {}\n' "${c%:*}" "${c#*:}" > "$w/held/com/vulti/app/${c%:*}.java"
+        src="$src $w/held/com/vulti/app/${c%:*}.java"
+    done
 fi
 stage_android_java "$w"
 javac -nowarn -encoding UTF-8 -source 17 -target 17 -cp "$pf/android.jar" -d "$w/c" $src $(find "$w/$android_java" -name '*.java' | LC_ALL=C sort)
@@ -105,6 +119,17 @@ if os.environ.get('VB_KIND') == 'release' and os.environ.get('REPLACES_RELEASED'
     links = [f for f in doc.iter('intent-filter') if any(d.get('{' + android + '}host') == 'vulti.org' for d in f.iter('data'))]
     if len(links) != 1: sys.exit('the manifest has %d filters of vulti.org, not the one this script knows' % len(links))
     links[0].set('{' + android + '}autoVerify', 'true')
+if os.environ.get('REPLACES_RELEASED') == 'yes':
+    at, app = '{' + android + '}name', doc.find('application')
+    for was, held in (('.Fill', 'VultiAutofillService'), ('.Passkeys', 'VultiCredentialService')):
+        found = [n for n in app.findall('service') if n.get(at) == was]
+        if len(found) != 1: sys.exit('the manifest has %d services %s, not the one this script knows' % (len(found), was))
+        found[0].set(at, 'com.vulti.app.' + held)
+    icon = [(a, f) for a in app.findall('activity') for f in a.findall('intent-filter') if any(c.get(at) == 'android.intent.category.LAUNCHER' for c in f.iter('category'))]
+    if len(icon) != 1 or icon[0][0].get(at) != '.Main': sys.exit('the manifest has another icon than the one this script knows')
+    icon[0][0].remove(icon[0][1])
+    alias = ET.SubElement(app, 'activity-alias', {at: 'com.vulti.app.MainActivity', '{' + android + '}targetActivity': 'com.vulti.blood.Main', '{' + android + '}exported': 'true'})
+    alias.append(icon[0][1])
 # Whether the screens may be pictured: Phone.pictured reads it.
 ET.SubElement(doc.find('application'), 'meta-data', {'{' + android + '}name': 'com.vulti.blood.capture', '{' + android + '}value': capture})
 if os.environ.get('VB_LOOKS') == '1':

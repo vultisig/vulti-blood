@@ -1,0 +1,131 @@
+"""bad_net.py APP PEER NEW [NETWORK ...]     two devices of one test vault, both this app on one Windows PC, that reach each other by a relay alone, and the relay by a bad network: this program
+stands between them and the relay and makes it so (PEER: checks/net/tailcat-peer, on 127.0.0.1). A lost piece of TCP is to an app a stall, so stalls stand for loss.
+  far     300 ms there and back        slow   1 Mbit/s and 100 ms        crawl   64 kbit/s and 200 ms
+  lossy   60 ms, and 3 of 100 pieces stall for 0.2 to 0.9 s, with all behind them
+  cut     every connection is reset after 4 to 9 s, again and again
+  hole    once, in the middle of the unlock, all connections go silent for good; new ones work
+  away    the relay is away while both try to unlock: neither opens, and both are as they were
+On each: one shows a code, the other scans it, both open, each saves a login and each has to get the other's, and its changed password. In the end both hold every login with what was last saved.
+Whoever calls sees to it that the programs reach no other machine (windows.yml: Windows' firewall). On Linux, to try it: APP_BY=env WINE_BY=what starts Wine, PATHS=wine."""
+import json, os, pathlib, queue, random, shutil, socket, struct, subprocess, sys, threading, time
+app, peer = (pathlib.Path(x).resolve() for x in sys.argv[1:3]); d = pathlib.Path(sys.argv[3]); d.mkdir(parents=True); d = d.resolve(); by = os.environ.get("APP_BY", "").split(); good = bad = 0
+theirs = (lambda p: "Z:" + str(p)) if os.environ.get("PATHS") == "wine" else str
+#          one way s, bytes/s, stalls, cut, seconds that an unlock and the exchange may take
+NET = dict(good=(0, 0, 0, 0, 60), far=(0.075, 0, 0, 0, 90), slow=(0.025, 125_000, 0, 0, 90), crawl=(0.05, 8_000, 0, 0, 240), lossy=(0.015, 0, 0.03, 0, 150), cut=(0.005, 0, 0, 1, 240), hole=(0.005, 0, 0, 0, 180), away=(0, 0, 0, 0, 60))
+which = sys.argv[4:] or [k for k in NET if k != "good"]; random.seed(7)
+def check(ok, what):
+    global good, bad
+    good, bad = good + bool(ok), bad + (not ok); print("ok  " if ok else "FAIL", what, flush=True)
+
+class Front:
+    """A port that is the relay's, badly."""
+    def __init__(self, port):
+        self.to, self.net, self.on, self.ways, self.n, self.resets = port, NET["good"], True, [], 0, 0
+        self.l = socket.create_server(("127.0.0.1", 0), backlog=64); self.port = self.l.getsockname()[1]; threading.Thread(target=self.serve, daemon=True).start()
+    def serve(self):
+        while True:
+            a = self.l.accept()[0]
+            if not self.on: self.reset(a); continue
+            try: b = socket.create_connection(("127.0.0.1", self.to))
+            except OSError: a.close(); continue
+            self.n += 1; silent = threading.Event(); self.ways.append((a, b, silent))
+            for s in (a, b): s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1); s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 32768)
+            for x, y in ((a, b), (b, a)): threading.Thread(target=self.carry, args=(x, y, silent, self.net), daemon=True).start()
+            if self.net[3]: threading.Timer(random.uniform(4, 9), self.reset, (a, b)).start()
+    def reset(self, *all_):
+        self.resets += 1
+        for s in all_:
+            try: s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("hh" if os.name == "nt" else "ii", 1, 0)); s.close()
+            except OSError: pass
+    def carry(self, a, b, silent, net):
+        delay, rate, stall = net[:3]; q = queue.Queue(maxsize=200)
+        def out():
+            free = 0
+            while True:
+                due, x = q.get()
+                if stall and random.random() < stall: due = max(due, time.monotonic()) + random.uniform(0.2, 0.9)
+                time.sleep(max(0, max(due, free) - time.monotonic()))
+                if rate: free = time.monotonic() + len(x) / rate
+                if silent.is_set(): continue
+                try: b.sendall(x) if x else b.shutdown(socket.SHUT_WR)
+                except OSError: return
+                if not x: return
+        threading.Thread(target=out, daemon=True).start()
+        while True:
+            try: x = a.recv(1400)
+            except OSError: x = b""
+            q.put((time.monotonic() + delay, x))
+            if not x: return
+    def silence(self): [w[2].set() for w in self.ways]
+    def end(self): self.reset(*(s for w in self.ways for s in w[:2])); self.ways = []
+
+relay = subprocess.Popen([str(peer), "serve", "-file", str(d / "real.json")], stdin=subprocess.PIPE, stdout=open(d / "relay.txt", "w"), stderr=subprocess.STDOUT)
+for _ in range(200):
+    try: real = json.loads((d / "real.json").read_text()); break
+    except (OSError, ValueError): time.sleep(0.1)
+else: sys.exit("FAIL no relay: " + (d / "relay.txt").read_text(errors="replace")[-800:])
+front = Front(real["derp_tls_port"]); (d / "root.pem").write_text(real["derp_tls_cert"]); x = d / "x"; x.mkdir()
+if os.environ.get("CERT"): subprocess.run([*os.environ["CERT"].split(), str(d / "root.pem")], check=True, stdout=subprocess.DEVNULL)
+(d / "area.json").write_text(json.dumps({"RegionID": 900, "RegionCode": "test", "RegionName": "Test", "Nodes": [{"Name": "900a", "RegionID": 900, "HostName": "127.0.0.1", "IPv4": "127.0.0.1", "IPv6": "none", "STUNPort": -1, "DERPPort": front.port}]}))
+V = "blood test one"; n = 0
+def start(who, lines):
+    global n; n += 1; f = d / f"{n}{who}.txt"; f.write_text("\n".join(lines + ["end"]) + "\n", encoding="utf-8", newline="\n"); (d / who).mkdir(exist_ok=True)
+    more = dict(VULTI_NET=os.environ.get("WAYS", "tr"), VULTI_AREA=theirs(d / "area.json"), VULTI_ROOTS=theirs(d / "root.pem"), VULTI_XFER=theirs(x), VULTI_LINK=theirs(d / "nobody"), VULTI_THREADS="1", VULTI_STAMPS="1", VULTI_NAME={"a": "PC A", "b": "PC B"}[who])
+    p = subprocess.Popen([*by, *([f"WENV={' '.join(f'{k}={v}'.replace(' ', '_') for k, v in more.items())}", os.environ["WINE_BY"]] if by else []), str(app), "walk", theirs(d / who), theirs(f)],
+        env=dict(os.environ, **more), stdin=subprocess.DEVNULL, stdout=open(d / f"{n}{who}.log", "wb"), stderr=subprocess.STDOUT); p.log = d / f"{n}{who}.log"; return p
+def end(what, *ps, most=600):
+    wrong = []; until = time.time() + most
+    for p in ps:
+        try: p.wait(max(1, until - time.time()))
+        except subprocess.TimeoutExpired: p.kill(); wrong.append(f"{p.log.name}: it did not end")
+        t = p.log.read_text(encoding="utf-8", errors="replace"); wrong += [f"{p.log.name}: {l[:220]}" for l in t.splitlines() if l.startswith("FAIL") or "trap" in l]; wrong += [] if "ok   end" in t else [f"{p.log.name}: no end: {t[-400:]}"]
+    check(not wrong, what + "".join("\n       " + w for w in wrong[:8])); return not wrong
+def add(host, word): return ["nav\tadd", f"type\t#0\t{host}", "type\t#1\tada", f"type\t#2\t{word}", "press\tSave"]
+def edit(host, word): return [f"openentry\t{host}", "press\tEdit", f"type\t#2\t{word}", "press\tSave", "sleep\t0.5"]
+ALONE = ["wait\tlocked\t8", "drop\tpicture.png", "wait\temergencyopen\t20", f"type\tVault name\t{V}", "press\tOpen", "wait\tunlocked\t10"]
+have = {"shared.example": "first word"}
+def round_(net, k):
+    """One unlock on that network, and what each saves on it."""
+    h, o = ("a", "b") if k % 2 else ("b", "a"); most = NET[net][4]; code = f"r{k}.png"; dark = net == "away"; front.net = NET[net]; front.n = front.resets = 0; front.on = True
+    new = {w: f"{w}{k}.example" for w in "ab"}; word = {w: f"{w}{k} {random.getrandbits(40):x}" for w in "ab"}; changed = f"changed {k}"
+    def both(w, other, edits):
+        # Who changes waits for the other's word that it came; a lock before that ends the session, and the change goes with the next unlock.
+        got, done = [f"waitentry\tgot{k}.example\tthanks\t{most}"], [f"waitentry\tdone{k}.example\tsaid\t{most}", "sleep\t1", f"compare\tshared.example\tada\t{changed}\t"]
+        return add(new[w], word[w]) + [f"waitentry\t{new[other]}\t{word[other]}\t{most}"] + (edit("shared.example", changed) + add(f"done{k}.example", "said") + got if edits else done + add(f"got{k}.example", "thanks") + ["sleep\t8"])
+    lock = ["lock", "wait\tlocked\t10"]
+    one = ["wait\tlocked\t20", "press\tUnlock", "wait\tnamefalse\t10", f"type\tVault name\t{V}", "press\tUnlock", "wait\thosting\t20", f"savekey\t{code}"]; two = ["wait\tlocked\t20", f"waitfile\t{code}\t60", f"drop\t{code}"]
+    if dark:
+        # Each is told the code's picture first; then the relay is gone. Neither may open.
+        one += ["sleep\t45", "state", "tree", "press\tCancel", "wait\tlocked\t10"]; two = two[:2] + ["sleep\t3"] + two[2:] + ["sleep\t40", "state", "tree"]
+    else: one += [f"wait\tunlocked\t{most}"] + both(h, o, True) + lock; two += [f"wait\tunlocked\t{most}"] + both(o, h, False) + lock
+    t = time.time(); p, q = start(h, one), start(o, two)
+    if net in ("hole", "away"):
+        while not (x / code).exists() and p.poll() is None: time.sleep(0.02)
+        if dark: front.on = False; front.end()
+        else: time.sleep(0.4); front.silence()
+    ok = end(f"{net}: " + ("neither opens, and nothing is said to be wrong with the vault" if dark else f"both open, each has what the other saved, and the change"), p, q, most=4 * most + 60)
+    if dark: said = [r.log.read_text(encoding="utf-8", errors="replace") for r in (p, q)]; check(not any("screen unlocked" in s for s in said), "away: " + "; ".join(l[5:200].strip() for s in said for l in s.splitlines() if l.startswith("ok   state")))
+    elif ok: have.update({new[w]: word[w] for w in "ab"}); have["shared.example"] = changed; have[f"done{k}.example"] = "said"; have[f"got{k}.example"] = "thanks"
+    print(f"      {net}: {time.time() - t:.0f} s in all, {front.n} connections to the relay, {front.resets} reset", flush=True)
+    if not ok:
+        for r in (p, q): print(f"---- {r.log.name}\n" + r.log.read_text(encoding="utf-8", errors="replace")[-2500:])
+    front.end(); time.sleep(1)
+try:
+    (d / "a").mkdir(); create = (pathlib.Path(__file__).resolve().parents[2] / "blood/ui_app/scripts/create.txt").read_text(encoding="utf-8").splitlines()
+    subprocess.run([*by, *([f"WENV=A=1", os.environ["WINE_BY"]] if by else []), str(app), "plain", theirs(d / "a/42-totp.png")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    made = start("a", [l for l in create if l != "end"]); made.wait()
+    for f in [*(d / "a").glob("*.png"), *x.glob("*.png")]: f.parent == x or shutil.copy(f, x)
+    if end("a vault with one login", start("a", ALONE + add("shared.example", "first word") + ["waitentries\t1\t8", "sleep\t1", "press\tLock", "wait\tlocked\t5"])) and \
+       end("its second device, by the relay", start("a", ALONE + ["waitquick\t10", "sleep\t0.6", "press\tAdd device", "wait\tshowqr\t10", "savekey\tadd.png", "wait\temergencyformtrue\t60", "sleep\t1", "state"]),
+           start("b", ["wait\tlocked\t8", "waitfile\tadd.png\t60", "drop\tadd.png", "wait\temergencyformtrue,unlocked,finished,failed\t90", "sleep\t1", "state"])):
+        for k, net in enumerate(which): round_(net, k)
+        front.net, front.on = NET["good"], True; k = len(which); round_("good", k)
+        last = [f"compare\t{h}\tada\t{w}\t" for h, w in have.items()]
+        p = start("a", ["wait\tlocked\t20", "press\tUnlock", "wait\tnamefalse\t10", f"type\tVault name\t{V}", "press\tUnlock", "wait\thosting\t20", "savekey\tlast.png", "wait\tunlocked\t60", "sleep\t3", f"waitentries\t{len(have)}\t30"] + last + ["lock", "wait\tlocked\t10"])
+        q = start("b", ["wait\tlocked\t20", "waitfile\tlast.png\t60", "drop\tlast.png", "wait\tunlocked\t60", "sleep\t3", f"waitentries\t{len(have)}\t30"] + last + ["lock", "wait\tlocked\t10"]); end(f"at the end both hold all {len(have)} logins, each with what was last saved", p, q)
+finally:
+    relay.stdin.close()
+    try: relay.wait(10)
+    except subprocess.TimeoutExpired: relay.kill(); relay.wait()
+    if "KEEP" not in os.environ: shutil.rmtree(d, ignore_errors=True)
+print(f"{good} good, {bad} bad"); sys.exit(bad > 0)
