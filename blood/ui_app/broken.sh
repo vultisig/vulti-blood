@@ -255,6 +255,7 @@ throttle: a find gives the misses back~app/core/throttle.blood~s/^    if found {
 throttle: a restart refills~app/core/throttle.blood~s/^    if now >= s.at {$/    if now < s.at { return State { at: now } }; if now >= s.at {/~five misses
 throttle: a lookup is not counted~app/work.blood~s/^    app.throttle.record(.*$//~the sixth miss
 throttle: each refusal is recorded~app/core/throttle.blood~s/{ return false } }$/{ () } }/~a refusal is recorded
+copies: a key that could not be read back counts as saved~app/screens/way_in.blood~s/^    if !checked \&\& s.words.os.apple() .*//~a copy of the key that could not
 first start: the system's folder is made over a vault whose folder went~app/core/places.blood~s/^    if !group.is_empty() { for all in .*//~an iPhone whose own folder has gone
 first start: a new phone is left without the system's folder~app/core/places.blood~s/^    let _ = try std.sys.Fs.make_dir_all(over)$//~an iPhone that never had it
 first start: the system's folder is made though its Library has gone~app/core/places.blood~s/ || !app.device.is_folder(own\[.*\]) { return }/ { return }/~an iPhone whose own folder has gone

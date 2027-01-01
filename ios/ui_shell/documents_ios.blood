@@ -82,7 +82,7 @@ fn document_present(parent: ui_shell.cf.Ref, move picker: ui_shell.cf.Own, most:
     std.hot.with_box_mut<Pick, ()>(box) { mut k => k.delegate = .Some(delegate) }
     Kit.hear(p, .Some(delegate))
     PhotoKit.modal(p, true)
-    PhotoKit.present(parent, p, true, .None)
+    PhotoKit.show(parent, p)
     std.hot.box_new<Document>(Document { delegate_box: box, most, saving, folder, source: source.clone() })
 }
 
@@ -206,9 +206,9 @@ fn document_poll(mut state: Document, now: u64) -> Option<ui_shell.jobs.Answer> 
     }
     let (done, chosen, picker) = std.hot.with_box<Pick, (ui_shell.wait.Semaphore, Option<ui_shell.cf.Ref>, Option<ui_shell.cf.Ref>)>(state.delegate_box) { p => (p.done, p.chosen, p.picker) }
     if !done.came() {
-        // Nobody answered: it is up, or it never came, or went without a word.
+        // Nobody answered: it is on its way or up, never came, or went without a word long ago. Until then the staged file stays.
         let .Some(p) = picker else { return .Some(.Failed) }
-        return match state.shown.look(PhotoKit.parent(p).is_some(), now) { .Undecided | .There => .None, .Refused => .Some(.Failed), .Gone => .Some(.Cancelled) }
+        return match state.shown.look(PhotoKit.parent(p).is_some(), PhotoKit.came(p), now, FILES_MS) { .Coming | .There => .None, .Never => .Some(.Failed), .Gone => .Some(.Cancelled) }
     }
     let .Some(all) = chosen else { return .Some(.Cancelled) }
     if Kit.count(all) != 1 { return .Some(.Failed) }
@@ -239,7 +239,7 @@ pub fn document_next(h: u64, now: u64) -> Option<ui_shell.jobs.Answer> needs { s
 }
 pub fn document_end(h: u64) needs { std.Unsafe, std.os.Libc } {
     let .Some(state) = move std.hot.try_box_into_inner<Document>(h) else { return }
-    provide { PhotoKit, Kit, objc.Runtime, ui_shell.cf.Sys } {
+    provide { PhotoKit, Kit, ui_shell.cf.Sys } {
         if state.progress is .Some(c) {
             if state.slot != 0 {
                 if move document_take(state.slot, true) is .Some(a) { discard_document(move a) }

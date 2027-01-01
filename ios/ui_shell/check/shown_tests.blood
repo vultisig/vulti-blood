@@ -1,38 +1,39 @@
 /// The rule of shown.blood with a UIKit that answers late, never, or takes the sheet away.
 namespace ui_shell.show
 
-/// Looked at every 8 ms: what was concluded, and when first something was.
-fn watched(up: fn(u64) -> bool, ms: u64) -> (Sight, u64) {
+/// Looked at every 16 ms: what was concluded first, and when; `Coming` or `There` at the end if nothing was. A parent from `from` to `till`, the completion at `came`.
+fn watched(from: u64, till: u64, came: u64, most: u64, ms: u64) -> (Sight, u64) {
     let s = Shown {}
-    let last = Sight.Undecided
+    let last = Sight.Coming
     let t: u64 = 0
-    while t <= ms { last = s.look(up(t), 5000 + t); if last == .Refused || last == .Gone { return (last, t) }; t += 8 }
+    while t <= ms { last = s.look(t >= from && t < till, t >= came, 5000 + t, most); if last == .Never || last == .Gone { return (last, t) }; t += 16 }
     (last, t)
 }
+const NOT: u64 = 1 << 40
 
-test "a sheet that has no parent in its first turns is not given up; one that UIKit refuses is, after a second; one that was up and went is gone after one" {
-    assert watched({ t => t > 0 }, 5000).0 == .There && watched({ t => t >= 900 }, 5000).0 == .There
-    let (refused, at) = watched({ _t => false }, 5000)
-    assert refused == .Refused && at >= 1000 && at < 1100
-    let (gone, then) = watched({ t => t >= 200 && t < 2000 }, 9000)
-    assert gone == .Gone && then >= 3000 && then < 3100
-    // While another sheet slides away it may have none for a moment.
-    assert watched({ t => t < 400 || t > 700 }, 3000).0 == .There
+test "a sheet is on its way for as long as it takes: 0.3, 2.5 and 10 seconds; one that never comes is given up after a minute" {
+    for after in [300u64, 2500, 10000] { for most in [0u64, PHOTOS_MS, FILES_MS] { assert watched(after, NOT, after + 1000, most, 90000).0 == .There } }
+    let (never, at) = watched(NOT, NOT, NOT, 0, 90000)
+    assert never == .Never && at >= NEVER_MS && at < NEVER_MS + 100
 }
 
-test "few looks say nothing, however long ago the first was: an app that was stopped meanwhile" {
-    let s = Shown {}
-    assert s.look(false, 1000) == .Undecided
-    for i in 0..4u64 { assert s.look(false, 90000 + i) == .Undecided }
-    assert s.look(false, 90005) == .Refused
+test "what takes itself down before its delegate speaks is waited for: a large file a minute, a mail ten, photos a second, a preview not at all" {
+    for most in [FILES_MS, SHARE_MS, PHOTOS_MS] {
+        let (gone, at) = watched(500, 3000, 1500, most, 900000)
+        assert gone == .Gone && at + 20 >= 3000 + most && at < 3100 + most
+    }
+    let (closed, at) = watched(2500, 9000, 3500, 0, 90000)
+    assert closed == .Gone && at >= 9000 && at < 9020
+    // It was there and went between two looks: UIKit's word is enough.
+    let (word, then) = watched(NOT, NOT, 2500, 0, 90000)
+    assert word == .Gone && then == 2512
 }
 
-test "a preview ends when it was up and is no more, and when it never came; not before it came" {
+test "time in which the app was stopped does not count, nor does a date that is put back" {
     let s = Shown {}
-    for i in 0..20u64 { assert !s.closed(false, i * 8) }
-    assert !s.closed(true, 200) && !s.closed(true, 9000) && s.closed(false, 9008)
-    let never = Shown {}
-    let t: u64 = 0
-    while !never.closed(false, t) { t += 8; assert t < 1100 }
-    assert t >= 1000
+    assert s.look(false, false, 1000, 0) == .Coming && s.look(false, false, 900000, 0) == .Coming && s.look(false, false, 5000, 0) == .Coming
+    assert s.waited == LOOK_MS
+    let t: u64 = 5000
+    while s.look(false, false, t, 0) == .Coming { t += 100; assert t < 70000 }
+    assert t > 60000
 }

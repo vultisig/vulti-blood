@@ -8,8 +8,9 @@ export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0
 mkdir "$d/shown"
 cp "$here/../shown.blood" "$here/shown_tests.blood" "$d/shown/"
 echo 'Package { name: "ui_shell", src: ".", caps: [] }' > "$d/shown/package.blood"
-# `parent` itself only in the three that hand it to the rule, and to put a sheet away.
-n=$(grep -n 'PhotoKit.parent(' "$here"/../*.blood | grep -v '\.look(\|\.closed(\|fn put_away' || true)
+# `parent` itself only where it is handed to the rule, and nothing is put up past main.m's `vulti_ios_show`.
+n=$(grep -n 'PhotoKit.parent(' "$here"/../*.blood | grep -v '\.look(' || true)
+n=$n$(grep -n '"presentViewController' "$here"/../*.blood || true)
 [ -z "$n" ] || { echo "shown: these ask for a sheet's parent past the rule:"; echo "$n"; exit 1; }
 cd "$d/shown"
 blood test

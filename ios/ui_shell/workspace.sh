@@ -133,8 +133,8 @@ selectors = [
     "initWithActivityItems:applicationActivities:", "initWithActivityItemsConfiguration:",
     "initWithItemProviders:", "popoverPresentationController", "setSourceView:",
     "setSourceRect:", "setCompletionWithItemsHandler:",
-    "windows", "rootViewController", "viewIfLoaded", "away", "presentedViewController", "isEqual:",
-    "presentingViewController", "presentViewController:animated:completion:",
+    "windows", "rootViewController", "viewIfLoaded", "away",
+    "presentingViewController", "vulti_ios_show", "vulti_ios_came", "vulti_ios_free", "vulti_ios_put_away",
     "dismissViewControllerAnimated:completion:", "setModalInPresentation:", "length"
 ]
 manifest = (folder / "package.blood").read_text()
