@@ -18,6 +18,7 @@ ROWS = [
     ("release/wasm.sh", [], ["vulti-blood-wasm-$VB_VERSION.zip"], [{}], True),
     ("release/extensions.py", [r"^slug = .*$"], ["{slug}-chrome-{version}.zip", "{slug}-edge-{version}.zip", "{slug}-firefox-{version}.xpi", "{slug}-try-{version}.zip"], [{}], True),
     ("release/wear.sh", [], ["watch-unsigned.apk", "watch-unsigned.aab", "watch-mapping.txt"], [{}], False),
+    ("release/mac-sign.sh", [r"^image=.*$"], ["$image-local.dmg", "$image.dmg"], [{}], True),
     ("scripts/test-now/mac.sh", [], ["Vulti-Blood-$VERSION-local.dmg"], [{}], True),
 ]
 # What makes a package for somebody else, under the name it is handed, or builds none that goes out.
