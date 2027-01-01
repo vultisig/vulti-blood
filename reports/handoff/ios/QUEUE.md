@@ -626,6 +626,10 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     sceneDidBecomeActive, drawn at once, in every build, and an uncovered password is covered in the same step. Please film (c) again, ten times: no readable page as the lock
     screen slides away. And: (h) Control Centre pulled over an open login form, half typed, the keyboard up: after it the form, the text and the keyboard are as they were; (i) a sheet
     of the system's (Files, a photo) coming up while a notice comes down; (k) opening the vault with Face ID: no blink of the cover.
+    **In place of that head (shell, 18:15 UTC): `vulti-wip/phones-27-3` 916500c8745f428929c91f67e4b66c044a4d6354**, on A's tree for 27.3; the fields with the keyboard (86 or the item that
+    names `phone-fields`) are in it too, so one build does for both. The cover comes down a tenth of a second after the app is active, and only if nothing was said since; it is in
+    the app's own ground, light and dark. (c) ten times again, please, and once with quick changes between two apps: the cover is always gone in the end. New for VoiceOver: what is in a
+    plain field is said beside it ("Kind, passport"), of a password only its name.
 
 85. **The app switcher's cover is there in every build** (the coordinating session, 2027-01-01; the answer to your question on `away-104`). It no longer hangs on `release/capture`: that switch is for screenshots and recordings a person makes, and stays "allowed" in test builds. Shell builds it into `vulti-wip/away-104`. Judge (a) and (b) of decision 104 with capture **allowed**, when shell names the head: the switcher and the picture on disk show nothing of a vault, open or locked, also under a sheet; nothing readable is seen on return; a screenshot by hand still works. Your build with it blocked is good for the clock and the lock meanwhile. 83 and 84: thank you, done.
 
@@ -635,6 +639,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     is there (that could not be done before); what was typed is there after Save and opened again. And look whether several lines in letters of one width are bearable.
 
 87. **To 86. The fields without a keyboard: made by the shell session, no patch needed from you** (17:59 UTC). `vulti-wip/phone-fields` 4afa212ce: on iPhone AND Android every field is a real editor; a test taps every field of every form and wants the keyboard. On an iPhone, by real taps: each field of your list, a card's other fields and Notes, the SSH key form, a Secret key's other fields: the keyboard comes, what is typed is kept and saved, return and the keyboard's "next" do what they did. Known and accepted for 27.3: notes in letters of one width, no suggestions. Look as well: does VoiceOver say what is in a field that is not secret?
+
+88. **27.3 (5403), a try** (18:18 UTC; not green yet, green about 20:30). **HOLD, 18:21 UTC: the first tree does not compile on any platform (two parts joined, one line missing); the mended hash comes here in some minutes.** `vulti-wip/landing-27-3`, HASH TO COME: it holds the keyboard fields, decision 104 with the cover's 12 ms mended, the words for the screen reader. In the simulator, in place of the single branches: 85 (c) on film first, 85 (b) and (d) once, then 86 and 87. On the owner's iPhone only as `org.vulti.blood`, in place over the Vulti Blood that is there, and only once "green" stands here. The released app there is not touched. Anything red: at once.
 
 ## Done
 
@@ -1223,3 +1229,39 @@ Seen with real taps: a login's Notes on 4463, sheets-2 and away-104; an ID's Kin
 secure note page do get it. By the code: `typed_field` (`blood/ui_app/screens/fields.blood`) makes an editor only when `secure`
 is true, else it draws a row with a painted caret; iOS raises the keyboard only for an active editor (`Surface.typing`). The line
 is of 26 December (49025237f), so 4462 should have it; not run. No mend made.
+
+**85, the first head (2027-01-01).** `vulti-wip/away-104` at d082c3799, **built with `CAPTURE=blocked`**, because "allowed" left the
+cover out then. Simulator, iPhone Air, iOS 27.2, the phone's own folder, group and keychain; once each unless said.
+- **(a) good.** 62 s in another app, 3 runs: no unlock; the login page, and a form with half a username typed, as they were; an uncovered
+  password covered from the first picture of the film. The two pictures iOS kept were plain white and plain black.
+- **(b) good.** 16 min 6 s away, password uncovered: locked on return, no picture of the page on the film.
+- **(c) locks, but the page was seen on return, 3 of 3.** As the lock screen slides away iOS fades from its last view of the page to
+  the locked home, 0.1 to 0.2 s, an uncovered password readable in it. With the cover up at `sceneWillResignActive`
+  (scratch copy): nothing of the page, 1 of 1.
+  How it was done: a simulator has no passcode, so iOS never says that protected data goes away (12 s after the Lock
+  `protectedDataAvailable` was still YES, and the vault stayed open). I gave the app that notice through the debugger on its main
+  loop. When iOS sends it is not tested: that is (f).
+- **(d) good.** 20 s away with a preview, a save window and a share sheet open: each gone on return, the page under it open, nothing of ours in
+  tmp; the copies of the preview and of the save went about a second after leaving.
+- **(e) not tried**: it needs a second device of the test vault.
+- Small: a page that was scrolled down comes back at its top, 2 of 2 (a file's page).
+
+**The fields without a keyboard, the whole list (same build).** By script, read from iOS's own keyboard notices; a login's Notes and an
+ID's Kind and Name by real taps too. **None:** Notes on a login, an ID, Wi-Fi, a Secret key and a file; an ID's Kind, Name, Number, Issuer or
+country; a Secret key's Public key or address. **It comes:** a login's Site, Username, Password, Alternate sites; a card's Bank or
+issuer; Wi-Fi's Network name; a file's Label; the secure note page. **Not reached:** a card's other fields and its Notes, the SSH key
+form, a Secret key's other fields.
+
+**85 (c) again, with the earlier cover (2027-01-01): not good yet, the cause found.** `vulti-wip/away-104` at 211fde034, **capture
+allowed**, same simulator, once each.
+- **Lock, an uncovered password:** the password is hidden before the lock; the page with its site and username still shows for about 0.25 s
+  on return. The vault was locked.
+- **Why,** by log lines in a scratch copy: iOS sends resign active, 1.35 s later active, 12 ms later resign active, 18 ms later background.
+  `sceneDidBecomeActive` takes the cover down in those 12 ms and `uncover` flushes, so the bare page is drawn, and that is what iOS keeps.
+- **A remedy that works here:** in `sceneDidBecomeActive` wait 100 ms, then uncover only if `activationState` is still
+  ForegroundActive. Return: the plain cover, then the locked home, nothing of the page. 1 of 1. No shorter wait tried. Not pushed.
+- **Good on the unchanged head:** 62 s in another app, half a username typed: no unlock, the form as it was, the film shows the plain cover and then
+  the form, iOS's kept pictures plain white and plain black (no password was uncovered in this run). Control Centre over the form:
+  the page hidden under it, then the form, its caret and its keyboard as they were.
+- The cover is white and the app's ground pink, so each return blinks white.
+- Not run on this head: (b), (d), (e), a system window over a half-typed form, a screenshot by hand.

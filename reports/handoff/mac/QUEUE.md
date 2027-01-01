@@ -1753,9 +1753,13 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
    - **17:57 UTC: the WHOLE gate is green on 27.1's program** (GitHub, 17 of 17 and arm64; 1,154 of 1,154 app tests); 160 rounds of kills to the end, 0 wrong: where a kill hit the save itself, only that login was missing. The onlooker 0 of 15,702. 27.2 itself: 1,154 of 1,154 at the release session, without the key part (its 11 tests are green by themselves); the joined fast gate is late by some minutes.
      After a hard end the app may say once "Your last change may not be saved. Check it.": that is right so.
    - **Do not press "Add device" when the vault was opened with the emergency key:** it is for when the other devices are lost. To add or replace one, unlock with a phone first. A question before that press comes in 27.3.
+   - **18:03 UTC: 27.2's own fast gate: 1,156 of 1,157. The one red is the one named at 17:37, a test's old heading, not the app. No STOP. Ordinary use and real changes are fine from our side**, after one made-up login has gone each way. The gate runs once more with that test mended, about 18:30. Still not: adding or replacing a device. The kills were run on 27.1's program.
    - The mend of a damaged file: read by core and secure, both yes; its suite 1,149 of 1,149. The release kind: read by secure, yes. The run beside 26.9 goes on; **wait for its line here**, and for the tests', before anything is put in a released app's place.
    - Before that also, read only: `codesign -d --entitlements -` of the installed app shows `com.apple.application-identifier` with its team and id. If it does not: stop and say so.
    - Its tests on Linux began at 17:10 and go on beside this; a red one is written here at once.
+
+200. **27.3 (5403), a try, for the Pixel** (18:18 UTC; not green yet, green about 20:30). **HOLD, 18:21 UTC: the first tree does not compile on any platform (two parts joined, one line missing); the mended hash comes here in some minutes.** `vulti-wip/landing-27-3`, HASH TO COME. Build the Android app (`org.vulti.blood`) now; on the Pixel in place over the Vulti Blood that is there once "green" stands here. Then: every field of every form brings the keyboard; under 15 minutes in another app the page is as it was, over 15 it is locked, the phone's own lock locks at once; the other things of the phone as before. The released app on it is not touched.
+     **On the owner's Mac** the same commit follows 27.2, when it is green and on the owner's word in your session: it holds the mend for a damaged file and the end of the 30-second waits. Built as 27.2 was (199), a fresh copy of both folders first, over 27.2; not by way of 26.9.
 
 ## Done
 
