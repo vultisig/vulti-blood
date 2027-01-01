@@ -42,7 +42,7 @@ Two devices save at the same moment and one of them is killed 0 to 900 ms after 
 
 ## Seen on the way
 
-When a device shows a code to let another back in, a third that rests on its open list locks itself and opens its camera. That is the rule of "Opening the camera on the other devices"; with three devices it means that letting one in locks another. A device on any other page stays open.
+When a device shows a code to let another back in, a third that rests on its open list locks itself and opens its camera. That is the rule of "Opening the camera on the other devices"; with three devices it means that letting one in locks another. A device on any other page stays open. It is the released rule and it stays: decided by the coordinating session on 31 December.
 
 ## Not run
 
