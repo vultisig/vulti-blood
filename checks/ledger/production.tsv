@@ -6,7 +6,6 @@ mac	I	device	-	-	device, owner present: it touches the released app on the owner
 mac	S	run	reports/crash/apple-mend.md	**Mended in source, not built or run on Apple**	Mac queue 178. Dumps mended in source (561e2d6cd, de5b19829), Delete-vault copy 484cc674: neither run on a Mac; stacks not searched. Run the list in reports/crash/apple-mend.md.
 mac	T	run	-	-	Mac queue 178 (Mac offline since 31 Dec 20:35). release/gate.sh IR 0 of 46 (release/green, Linux). No built Mac app of current main swept: check.py and switches.py on a Mac; release/build.sh mac not on main.
 mac	C	run	-	-	Mac queue 178 (Mac offline since 31 Dec 20:35). Core 0 wrong on Linux x86-64/arm64 by the pin; nothing run on an Apple system on 0.0.27. Mac agent: mac/differential/run.sh on the Mac.
-mac	P	red	reports/handoff/mac/speed-mac-6.md	| `newLogin` (1.6 µs) | 1.23, 1.23, 1.24, 1.23, 1.24 | 1.22 tonight |	Mac, 0.0.23: newLogin 1.23, hide about 1.1 of Rust; Linux 0.0.27 still 7 rows over (core.md). No later mend or Mac run.
 mac	M	run	-	-	Mac queue 178 (Mac offline since 31 Dec 20:35). Gate, walks, fuzz are Linux (slow gate whole on 666d275e). Mac agent: 2-3 real devices, checks/net/two, large-vault.sh; full disk/kill on a Mac has no script.
 mac	H	device	reports/production/TEST-NOW.md	**Runs now:** `libvulti_blood.dylib`	Owner's Mac runs 4427 (0.0.27), owner earlier "all works"; no counts. Install 4439, do TEST-NOW "Mac, Check first" and write each result.
 mac	D	run	-	-	Mac queue 178 (Mac offline since 31 Dec 20:35). README/compiler reds mended (31140ce9 scripts/check.sh, 13a8dcf8; Linux only). No app build from a clean Mac: scripts/test-now/mac.sh on a fresh machine or user.
@@ -55,7 +54,6 @@ windows	F	nobody	-	-	No row-by-row feature walk: reports/ledger.md has 2 of 204 
 windows	I	red	reports/production/windows.md	The released store taken over in place (decision 74): not begun here.	Store take-over missing; not owed now: decision 77 puts upgrade in place last.
 windows	T	green	reports/production/windows.md	`release/check.py` finds 0 of 53 marks. The same bytes here and on GitHub	Release build x64 and arm64 on 0.0.27; identity sealed by DPAPI. Plain-file red mended. TEST packages keep stand-in keys by design.
 windows	C	green	reports/production/windows.md	| The core's cases against the Rust: 3,560,991 each | 0 wrong | 0 wrong |	Real Windows x64 and arm64, pin 565f42c7.
-windows	P	red	reports/production/windows.md	Slower on x64: `newLogin` 1.73 (a microsecond), the list by date 1.38	Core rows still over the Rust (x64, arm64), no mend landed. App start, size beat released. Core session.
 windows	M	run	-	-	Windows session: workflow with walk (520/520 at 4436) and a kill running on 4440 (run 53036535968). Then fuzz, two PCs, bad network, kill mid-save.
 windows	H	device	-	-	Windows 11 PC with TPM and Hello: release build makes a vault, camera, Wi-Fi, graphics card, SmartScreen (needs-windows.md).
 windows	D	run	-	-	Follow release/README + windows/pkg/toolchain/get.sh on a fresh machine; workflow builds from pins but the docs have not been followed clean.
@@ -66,7 +64,6 @@ linux	I	red	reports/upgrade/report.md	`core/released.blood` is called by no buil
 linux	S	red	reports/production/TEST-NOW.md	A press on a button may do nothing now and then on a busy computer	A press, on Lock too, can be lost on a busy computer. Picture callers.patch unapplied (waits for the toolkit pin).
 linux	T	green	reports/production/release.md	the same of main 7c86390a (26.46, 4438) on the same two machines	x86-64 release build 0 of 52, 0 faults, switches write 0 bytes. arm64 package of 4438: TEST-NOW says check 0.
 linux	C	green	reports/fork/move-0.0.27/core.md	arm64 under qemu the same count, 0 wrong, 0 traps	Pin 565f42c7: 7.1M cases x86-64 and arm64, 0 wrong; slow gate core 348/0 and 24 harnesses 285/0.
-linux	P	red	reports/fork/move-0.0.27/core.md	| newLogin | 0.87 | 1.50 | 1.72 (1.70 to 1.75) | open |	Core rows over the Rust, no mend. Start-screen CPU red mended; app beats released on start, get, save, size. Core session.
 linux	H	device	-	-	A real Linux PC with GNOME/KDE, graphics driver, camera, polkit, keyring; arm64 machine; a Fedora. (Decision 60 makes cloud machines the target: owner may waive.)
 linux	D	run	-	-	Follow release/README on a fresh machine; same bytes on two set-up machines shown. Symbol-font and pin reds mended (87117aba).
 linux	E	green	reports/production/release.md	the same of main 7c86390a (26.46, 4438) on the same two machines	x64 one command, same bytes, check 0, release/pins, release-steps.md L. arm64 built once, not compared. owner: package signing.
@@ -136,3 +133,6 @@ android	V	green	reports/production/android-app.md	| Cases, and arguments damaged
 wasm	C	red	reports/fork/move-0.0.27/core.md	**wasm32, 24 parts, two seeds, main 286eda071 by the pin**	3,560,884 cases, 2 wrong (hidden_picture_hide): the host's powf in Node; 0 wrong with glibc's. A browser uses its own powf.
 wasm	V	green	reports/fork/move-0.0.27/core.md	**wasm32, 24 parts, two seeds, main 286eda071 by the pin**	re-proved on the pin for wasm32: 24 parts x 2 seeds, 9/9 broken copies caught; the 2 wrong are the host's powf.
 linux	M	red	508449c5bfc340578c678ca91fac0f3dd5b53ed3:reports/production/linux.md	36 of 36	Bad network red on 4443 (our fault), mended on vulti-wip/fetch-no-panel (36/36); full disk 23/23 on vulti-wip/not-saved. Slow gate, kill, fuzz replay green. Green when both land.
+linux	P	run	reports/fork/move-0.0.27/core.md	**Main with the picture branch in it, 50bffda7e (1 January 2027).**	newLogin mended, totpFromSecret 1.16 closed by the coordinator; app beats released. Owed: the whole 89-row table timed again on main.
+windows	P	run	reports/fork/move-0.0.27/core.md	**Main with the picture branch in it, 50bffda7e (1 January 2027).**	picture-speed and newLogin mend on main, not timed on Windows since (last: newLogin 1.73, view 1.38). Owed: the table on the runner.
+mac	P	run	reports/fork/move-0.0.27/core.md	**Main with the picture branch in it, 50bffda7e (1 January 2027).**	last timed on 0.0.23 (newLogin 1.23, hide 1.1); mends since on main. Mac queue: mac/differential/speed.sh and the app beside released.
