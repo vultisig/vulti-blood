@@ -50,13 +50,18 @@ def link(where, c):
 links = link("ProgramMenuFolder", "cmenu") + link("DesktopFolder", "cdesk")
 # What the app told the browsers goes with it ("-": the key, when the part goes).
 parts.append("cmark"); mark = f'<Component Id="cmark" Guid="{of("mark")}"><RegistryValue Root="HKCU" Key={q(mine)} Name="Msi" Type="integer" Value="1" KeyPath="yes"/>' + "".join(f'<RegistryValue Root="HKCU" Key={q(h + chr(92) + "NativeMessagingHosts" + chr(92) + host)} Name="-" Type="string" Value=""/>' for h in HOSTS) + "</Component>"
+# Windows lists the number from the inside. Where a person's is another, it is written over that, after Windows has written its own.
+product = of(f"product {version} {arch}"); last = ""
+if number != version:
+    parts.append("clist"); last = '<WriteRegistryValues Sequence="6150"/>'
+    mark += f'<Component Id="clist" Guid="{of("list")}"><RegistryValue Root="HKCU" Key={q("Software" + chr(92) + "Microsoft" + chr(92) + "Windows" + chr(92) + "CurrentVersion" + chr(92) + "Uninstall" + chr(92) + product)} Name="DisplayVersion" Type="string" Value={q(version)} KeyPath="yes"/></Component>'
 wxs = f'''<?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-<Product Id="{of(f"product {version} {arch}")}" Name={q(name)} Language="1033" Version="{number}" Manufacturer="The Vulti contributors" UpgradeCode="{{{str(code).upper()}}}">
+<Product Id="{product}" Name={q(name)} Language="1033" Version="{number}" Manufacturer="The Vulti contributors" UpgradeCode="{{{str(code).upper()}}}">
 <Package Id="{of(f"package {version} {arch}")}" Description={q(name)} Manufacturer="The Vulti contributors" InstallerVersion="{500 if arch == "arm64" else 200}" Compressed="yes" InstallScope="perUser"/>
 <MajorUpgrade DowngradeErrorMessage={q(f"A newer {name} is installed.")}/>
 <!-- An update puts the new version on before the old one goes: what both have, the word to the browsers among it, then stays. -->
-<InstallExecuteSequence><InstallExecute Sequence="6500"/><RemoveExistingProducts Sequence="6550"/></InstallExecuteSequence>
+<InstallExecuteSequence>{last}<InstallExecute Sequence="6500"/><RemoveExistingProducts Sequence="6550"/></InstallExecuteSequence>
 <Media Id="1" Cabinet="vulti.cab" EmbedCab="yes"/>
 <Icon Id="vulti.ico" SourceFile={q(str(stage / "vulti.ico"))}/>
 <Property Id="ARPPRODUCTICON" Value="vulti.ico"/><Property Id="ARPNOMODIFY" Value="1"/><Property Id="ARPNOREPAIR" Value="1"/>
