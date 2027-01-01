@@ -36,6 +36,10 @@ try in it: two devices, one open, unlock the other: the list is in step within h
 with a paired watch and no vault offers "This device, a watch and a QR code", without a watch the row says "Soon". **That last one with test
 vaults only**: a look for secrets left in memory is still owed on it.
 
+**On main since:** 4445, `5c888fe572fb355ea2a56960910b4982aa758c64` (fast gate green on Linux, the slow parts not run). The web page is being made from it;
+no other package is. To try when a device has it: the iPhone's idle lock and the lock after leaving the app (their limits changed: a phone left
+for a quarter of an hour is locked, whatever was under way); taps on Android with the keyboard up; a large file on its way while a code is shown.
+
 **New in 4442 and 4443, for the Mac and the iPhone:**
 open a login, Edit, tap in a field; while the keyboard still comes up tap Done at the top, and in a page whose button stands on
 the keyboard tap that one, ten times each: every tap is taken once, none twice. Finger on Done, move it well away, let go: nothing is pressed. Scroll
