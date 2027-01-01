@@ -13,6 +13,7 @@
   "Blue": "青",
   "Both": "両方",
   "Browser extension": "ブラウザ拡張機能",
+  "Change": "変更",
   "Check a copy": "コピーを確認",
   "Check your key": "キーを確認",
   "Checks it's you before anything opens or fills.": "開いたり入力したりする前に、本人であることを確認します。",
@@ -28,6 +29,7 @@
   "Click Load unpacked, choose {0} in Downloads. Keep it there.": "「パッケージ化されていない拡張機能を読み込む」をクリックし、「ダウンロード」の{0}を選びます。そこに残しておきます。",
   "Click Load unpacked, choose {0}.": "「パッケージ化されていない拡張機能を読み込む」をクリックし、{0}を選びます。",
   "Closing…": "閉じています…",
+  "Colour": "色",
   "Copy Address": "アドレスをコピー",
   "Copy Address, Open {0}": "アドレスをコピーして{0}を開く",
   "Could not read this vault.": "この保管庫を読み取れませんでした。",
@@ -59,6 +61,7 @@
   "In Settings, AutoFill, click your browser.": "設定の自動入力で、お使いのブラウザをクリックします。",
   "In a login field, pick {0}.": "ログイン欄で{0}を選びます。",
   "In the original vault, choose Add device, then Scan backup QR.": "元の保管庫で「デバイスを追加」、続いて「バックアップのQRをスキャン」を選んでください。",
+  "In use": "使用中",
   "It lies in the folder “{0}”, where another version of Vulti kept it. Nothing was changed. Put that version back to open it.": "別のバージョンのVultiが保存していたフォルダ「{0}」にあります。何も変更されていません。開くには、そのバージョンに戻してください。",
   "It offers to save a new login.": "新しいログインの保存を提案します。",
   "It was sent, but the owner has not shown it since. Remove it, and this device no longer has it.": "送信済みですが、その後所有者から表示されていません。削除すると、このデバイスには残りません。",
@@ -192,5 +195,6 @@
   "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them.": {
     "other": "このスマートフォンに保存した{0}件のパスワードが、まだ同期されていません。同期するには、ほかのデバイスでVultiを開いてください。"
   },
-  "{0}'s saves waiting for review ({1})": "{0}の保存、確認待ち（{1}）"
+  "{0}'s saves waiting for review ({1})": "{0}の保存、確認待ち（{1}）",
+  "{0}, in use": "{0}、使用中"
 }
