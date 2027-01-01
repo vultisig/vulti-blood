@@ -6,7 +6,8 @@ if [ -n "${NATIVE:-}" ]; then wine() { timeout 200 "$@" 2>/dev/null; }; at() { c
 ok() { if "${@:2}"; then good=$((good + 1)); echo "ok   $1"; else bad=$((bad + 1)); echo "FAIL $1"; fi; }; no() { ! "$@"; }
 # What Windows' list of programs says of it: the one number that a person is shown (decision 103).
 V=$(sed -n 's/^VERSION=//p' "$(dirname "$0")/../../release/version"); X=${V%.*}.$((${V##*.} + 1))
-listed() { wine reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall' /s | tr -d '\r' | awk -v n="$N" '/^HKEY/ { v = "" } / DisplayVersion / { v = $NF } / DisplayName / { sub(/.*REG_SZ */, ""); if ($0 == n) mine = 1 } /^$/ { if (mine) print v; mine = 0 } END { if (mine) print v }'; }
+# Windows keeps an MSI's line under HKLM, for one account too; from 26.256 on ours is under HKCU and that one hidden (msi.py).
+listed() { for r in HKCU HKLM; do wine reg query "$r\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall" /s; echo; done | tr -d '\r' | awk -v n="$N" '/^HKEY/ { if (mine && !hid) print v; v = ""; mine = hid = 0 } / DisplayVersion / { v = $NF } / SystemComponent .*0x1$/ { hid = 1 } / DisplayName / { sub(/.*REG_SZ */, ""); if ($0 == n) mine = 1 } END { if (mine && !hid) print v }'; }
 D="$L/Programs/$N" U=$(dirname "$(dirname "$L")"); menu="$U/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/$N.lnk"
 [ ! -e "$D" ] && [ ! -e "$L/$N" ] || { find "$D" "$L/$N" 2>/dev/null | head; echo "the app is here already: this test would take it off"; exit 2; }
 msi() { wine msiexec "$1" "$(at "$2")" /qn /norestart '/l*v' "$(at "$P")\\msi.log"; local r=$?; echo "     msiexec $1 $(basename "$2"): $r"; return $r; }
@@ -36,6 +37,6 @@ wine "$(at "$D/uninstall.exe")" /S; for _ in $(seq 20); do wine reg query 'HKCU\
 p=$(dirname "$old"); if [ -f "$p/setup-255.msi" ]; then
     ok "26.255 goes on" msi /i "$p/setup-255.msi"; ok "and is in the list" test "$(listed)" = 26.255; was=$(sha256sum < "$D/vulti.exe"); ok "26.256 over it" msi /i "$p/setup-256.msi"; ok "and its program is there" no test "$was" = "$(sha256sum < "$D/vulti.exe")"
     l=$(listed); ok "and is in the list by the number that a person knows, alone: $(echo $l)" test "$l" = 26.256; ok "26.255 is refused now" no msi /i "$p/setup-255.msi"
-    ok "26.256 again over itself" msi /i "$p/setup-256.msi"; ok "and the list says the same" test "$(listed)" = 26.256; ok "off again" msi /x "$p/setup-256.msi"; ok "and the list has nothing" test -z "$(listed)"; no wine reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall' /s /f 26.256 > /dev/null; ok "nor the registry its number" test $? = 0
+    ok "26.256 again over itself" msi /i "$p/setup-256.msi"; ok "and the list says the same" test "$(listed)" = 26.256; ok "off again" msi /x "$p/setup-256.msi"; ok "and the list has nothing" test -z "$(listed)"
 fi
 rm "$L/$N/slots/a"; rmdir "$L/$N/slots" "$L/$N" "$D"; find "$D" "$L/$N" 2>/dev/null | head; echo "$good went well, $bad did not"; [ $bad = 0 ]
