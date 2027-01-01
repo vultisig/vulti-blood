@@ -171,7 +171,7 @@ fn App.logged(mut s: App, move open: app.session.Open, now: u64, move then: Then
         return
     }
     o.stops = false
-    if s.open.there() && s.open.unlocked == o.unlocked { s.tell_own() }
+    if s.open.there() && s.open.unlocked == o.unlocked { s.tell_unread() }
     let _ = s.start(.App, .Read { open: move o, now, then: move then })
     s.hand_out()
 }
@@ -196,6 +196,7 @@ fn App.shown(mut s: App, move open: app.session.Open, of: u64, read: bool, move 
         s.fill()
         // The copies for the health report and for Get are the next turns'.
         s.copied_all = true
+        s.tell_read()
     } else {
         x.wipe()
         s.old.contents.push(move c)

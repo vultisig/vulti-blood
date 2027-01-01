@@ -526,7 +526,7 @@ light and dark, and the camera page's Done and Other buttons, whose ground is kn
 FIRST the phone's link log and crash logs for the prompt that closed, as asked of the owner at 10:06 UTC; only then install, over whatever is there. 61 to 64 hold word for word
 with this commit. New to look at: the times to linked and of ten asks, with the Mac's agent (Mac queue 176). Known: a share's page may stay "Sending" now and then (2 in 25).
 **READ FIRST (2026-12-31 15:57 UTC): 4436, main `b7af1c731076fc04cfacdfae297b89f819e94c04`, fast gate 981 of 981, takes the place of 4435 in this item, if 4435 is not installed yet. If it is, leave it. All else in the item holds.**
-**READ THIS BEFORE THE LINE ABOVE (2027-01-01 10:20 UTC): 4459, main `c7a6a9aa5d69c1ad82d31eb0cb82cdfd24f65e8f`, the release candidate, fast gate 1096 of 1096, its slow parts running, takes the place of 4435 to 4458 in this item (4448, 9f0e2cdb81b63dcdef94c84a945e1481b256c9d7, is the fallback). It needs the toolkit of release/pins, cffac068afbd51520e9d6074653882e5aad1a80c. Both devices of a pair get the same build. Known: in a TEST build, which is what mac.sh and iphone.sh make, a vault made by two devices that are not on one network takes two to three minutes at the picture; make it on one Wi-Fi. 4460 mends that; release builds do not have it. New to see too: one change behind, seconds from Open to all of it there. New to see: seconds from both opened to linked; the Mac asleep five minutes, then awake: seconds to linked and to a code; Wi-Fi off and on at one side: the same. Send every line of the build that begins with `notices:` or `privacy:`. Apple's compiler has not seen five of its parts (the iPhone's text size, the search for news, no crash file, the taps while the keyboard moves, the notices with the privacy manifest): if it does not build, send the errors whole and install 4439, `516df56c1c7eabb722a6b4b56b8f8d3720c2a9a1`, meanwhile, whichever is installed. The phone's log is still read first. New to look at besides: the home page. Files: 1 MB and 10 MB from one to the other, seconds from Save to open there, and a code asked for while the 10 MB is on its way. On the phone: with the keyboard up in a login's page, press Done (and Cancel) while the keyboard still slides, ten times: each press is taken, and once. A phone that is left finishes sending: save a login on the iPhone, leave the app at once, do not touch the phone: is it on the Mac within 20 s? Once more with the side button pressed right after saving (seconds only, then). KNOWN: mended in 4443: Lock on "Back up your vault", and the iPhone's Done while the keyboard moves. Any OTHER button that moves under a press can still miss it: press again, and write down which and when.**
+**READ THIS BEFORE THE LINE ABOVE (2027-01-01 12:30 UTC): 4463, main `6714d332f4c3498a94b899d9a16e721f0994e317`, fast gate 1096 of 1096, takes the place of 4435 to 4462 in this item, whatever TEST-NOW.md says for the other platforms (4448, 9f0e2cdb81b63dcdef94c84a945e1481b256c9d7, is the fallback). It needs the toolkit of release/pins, cffac068afbd51520e9d6074653882e5aad1a80c. Both devices of a pair get the same build. Known in it: the image of a code that is dropped on a locked window in the very second when another device begins to show its own is lost, and the other waits; show the code again. A mend comes with the next build; do not wait for it. The iPhone's false stop at `ASOneTimeCodeCredentialIdentity` is mended on main at c8b99fb43 (ios/ext/build.sh alone: the iOS agent's change, and a stop when nm says nothing); lay that one file over 4462. New to see too: one change behind, seconds from Open to all of it there. New to see: seconds from both opened to linked; the Mac asleep five minutes, then awake: seconds to linked and to a code; Wi-Fi off and on at one side: the same. Send every line of the build that begins with `notices:` or `privacy:`. Apple's compiler has not seen five of its parts (the iPhone's text size, the search for news, no crash file, the taps while the keyboard moves, the notices with the privacy manifest): if it does not build, send the errors whole and install 4439, `516df56c1c7eabb722a6b4b56b8f8d3720c2a9a1`, meanwhile, whichever is installed. The phone's log is still read first. New to look at besides: the home page. Files: 1 MB and 10 MB from one to the other, seconds from Save to open there, and a code asked for while the 10 MB is on its way. On the phone: with the keyboard up in a login's page, press Done (and Cancel) while the keyboard still slides, ten times: each press is taken, and once. A phone that is left finishes sending: save a login on the iPhone, leave the app at once, do not touch the phone: is it on the Mac within 20 s? Once more with the side button pressed right after saving (seconds only, then). KNOWN: mended in 4443: Lock on "Back up your vault", and the iPhone's Done while the keyboard moves. Any OTHER button that moves under a press can still miss it: press again, and write down which and when.**
 
 **66. TEXT SIZE ON THE IPHONE, IN THE SIMULATOR (2026-12-31 19:10 UTC). Needs neither the owner nor the phone.** Branch `vulti-wip/ios-text-size` 362478072acfbac0f26175a86ff68834a80687c7, or main once it is there. Build
 ios/ui_shell with Xcode for the simulator; take pictures of the list, a login and Settings at `xcrun simctl ui booted content_size` extra-small, large, extra-extra-extra-large and
@@ -564,6 +564,32 @@ a) the iPhone in front with its list open; b) the iPhone's app in front, the pho
 then Share, and after how long the code is in the page. In b) and c) the vault may ask for Face ID first: count from there. Which way the link went (local, direct, relay) as the app shows it.
 
 75. **A save that is left** (4459 or later). A vault of 10,000 test logins. (a) Add a login, press Save and swipe home at once, twenty times; then end the app from the switcher after five seconds, start it, and count that each login is there. (b) Once more, but lock the phone by its side button right after Save; then see that the vault is locked. Report the count, and how long a save takes on this phone.
+
+76. **The processor report of 31 December** (4422: 90 s of processor time in 92 s on one background thread). (a) From the report, with the symbols of that build if they are still there: the function at the top and its callers, in our names; no other content. (b) On 4462, a test vault, the phone off the cable if you can measure so, else on it: the app's processor share over two minutes each, at the locked home page, at the open list at rest, with the Scan page up, with the other device off (the app goes on looking for it), and for two minutes after a sync. Say which are above 10 % and on which thread. (c) The three crashes of 29 and 30 December: the function each ended in, and whether 4462 still has it. Put (a) and (b) before the rest of the queue but after 65 and 74.
+
+77. **4463 on the iPhone** (on the owner's yes, over 4462). Your finding is in it, and your measurement on Apple's kernel is what it was waiting for. (a) The start, the vault, the link. (b) The phone away for some minutes, screen off, app left in front; back: one code at the first try, and the processor at rest over two minutes. Again with the app in the background, and once with the Wi-Fi off in between. (c) The same on the phone that showed the 97 %, for as long as it did then. Whoever presses Share presses Done after it: the next ask still waits unseen behind a code (being mended).
+
+79. **Two network tests on macOS again.** `auto`, "a session whose address Bonjour takes back": by networking's reading the test's fault (a listener with queue 0, which macOS takes for the longest); `vulti-wip/road-mac-test` 2ad2a7f16 uses 1. Run it on the Mac and say green or red. The ordering mend for "incomplete message" is `vulti-wip/ways-order`; its `lanes` tests on the Mac too, once they are on main. (78 is kept for the in-place rehearsal.)
+
+80. **HOLD: not before the mend for an iPhone without `Library/Application Support` (shell session) is in its branch.** **The update in place, rehearsed on the iPhone** (decision 102; after the Mac's 189 is whole, and on the owner's yes: it registers ids and puts a second app on the phone). `reports/upgrade/in-place-on-devices.md` is the plan. "Vulti Upgrade Test", `org.vulti.blood.upgrade`, test vaults alone. **Never `org.vulti.app` nor `org.vulti.blood`**, their containers or keychain items. Branch `vulti-wip/in-place-names-2` at 11db9c069 or later, or main once it is in. `V`: a clone of vultisig/vulti with its tags, only read. No Xcode has compiled these names yet: Linux alone holds them (`checks/upgrade/phone_names_test.py`, which runs on a Mac too).
+    (a) *Ids.* For the team 243DQ8379V, for development: `org.vulti.blood.upgrade`, `.autofill`, `.share`, `.watch`, the group `group.org.vulti.blood.upgrade.shared`. 26.9 also asks for associated domains and hotspot settings on the app. If automatic signing does not make the profiles, write what is missing and stop.
+    (b) *26.9.* The `~/vut` of 189 (b), made by `scratch.py`, has the iPhone's too: in `apple`, `xcodebuild -project Vulti.xcodeproj -scheme VultiPhone -destination generic/platform=iOS -configuration Release -derivedDataPath build -allowProvisioningUpdates build`. Before installing: no name of the released app in a program, an Info.plist or an entitlement, as in 189 (b). Make a second one for the way back: `scratch.py V ~/vut2 --number 1000009`, built the same way.
+    (c) *The vault.* 26.9 installed by `devicectl`. Two devices: this iPhone and the scratch 26.9 on the Mac, with the emergency key kept. The made-up data of 189 (c), a second vault, a save while locked. CSV of each vault, a backup of each. Close the app, leave the phone unlocked. `python3 checks/upgrade/in_place.py --phone DEVICE snap released`: it fetches both folders twice and has to find them the same. **If `devicectl` does not give or take these folders, write its words and stop:** then there is no copy to go back to, and the rehearsal needs another way first.
+    (d) *Blood.* `UPGRADE_TEST=yes sh scripts/test-now/iphone.sh DEVICE`; `codesign -d --entitlements -` of the app and both extensions beside 26.9's: the same two keychain groups and the same app group. Installed over it. Started, ten seconds, closed without unlocking: `snap started`, `told released started`: 0 slots. Is the vault offered (Unlock), or a new one (Add vault)? The second: stop, `snap`, write.
+    (e) Unlocked by Face ID alone, without the picture key? Then CSV and eye, both vaults. `snap opened`: 1 slot. Get, AutoFill in Safari, the share sheet, a passkey, a code. A login saved here comes to the Mac's 26.9 and one saved there comes here: the seconds of each.
+    (f) *Back.* The 26.9 with the number 1000009 over it; if iOS refuses it, write its words. Both vaults open, CSV and eye, with what Blood saved. A save here. Blood once more: all there.
+    (g) *On purpose.* `in_place.py --phone DEVICE back released`; Blood started and ended by `devicectl device process terminate` (its own process number) at 0.2, 0.5, 1, 2 and 4 s of an unlock; then 26.9: all as before. `back released` once more.
+    (g2) *Which page at the first start.* After (c) 26.9 has made `Library/Application Support/Vulti Upgrade Test`, so Blood has to offer the vault. Two more starts of Blood on a phone from which the app was deleted before: with nothing there, a new one has to say welcome, and a vault can be made; over a 26.9 that was started and never had a vault, the same. "Vault unavailable" or "a vault that Vulti can't open" in either: write it, with the folders that are there.
+    (h) Delete vault in the app for both, the app taken off the phone, `in_place.py wipe`, the CSVs, backups and keys.
+    Report `reports/upgrade/in-place-iphone.md`: a line for each, `told`'s names and counts, no content. Anything lost or a vault that does not open: stop there, keep the phone as it is and the snaps, write at once. Needs the owner: each Face ID, the phone unlocked while folders are fetched, AutoFill switched on for the scratch app.
+
+81. **The names from Info.plist, before they land** (BEFORE 80; it holds build 4467). `vulti-wip/in-place-names-2` at 11db9c069 or later changes how the iPhone's app finds its folder, group and key service: read from Info.plist, the values meant to be the same as now. No Xcode has compiled it. (a) Build it as `org.vulti.blood` for the simulator and for the phone, the app and its extensions; write what does not compile. (b) In the built bundles: the ids, group, keychain group and service of the app and each extension beside those of the installed build: the same, letter for letter. (c) In the simulator: main's build, a test vault with a save made while locked and Get filled; the branch's build over it: the vault is offered, opens, all there, Get and AutoFill too; main's build over it again, the same. (d) On the phone only on the owner's yes, over the installed build, after (a) to (c) are good: with an Enclave key, which the simulator can't show. If it offers "Add vault" in place of the vault: touch nothing, put the former build back over it, write.
+
+**Note, 2027-01-01, the version (decision 103, the owner's word):** a build is called 26.XX and by nothing else, in what you write and say to the owner. What these entries call 4464 is 26.64, 4465 is 26.65, and so on. Builds up to 4463 say "26.46" in the app; that was our fault and ends with 26.64.
+
+82. **The clean start, your finding** (read in the code here: it fits, and the cause is as the relay put it: both folders must be missing). Thank you, a new iPhone could not have begun. The shell session mends it: the system's folder alone is made at the start, never ours, and something left in the group or the keychain with our folder gone must not become "no vault". When its branch is named here or in `TEST-NOW.md`: a clean container with the phone's own path, the welcome, a vault, a restart, opened; then the vault's group kept and our folder taken away, and what the first page says. 80 waits for it. 81 (c) goes on with the folder made by hand.
+
+83. **Your C and B** (read: C fits the code). The shell session mends them with the clean start: a sheet is not judged in the turn in which it is shown, the file stays until it is decided, and a refused one frees the slot; in documents, photos, previews and the share sheet. When its branch is named here: 82's clean start, then Save to Files with a finger and with the script, a photo picked, a photo saved, a preview, a share; the permissions page left within a second and then a save. On the phone, when 4463 or a later one is installed on the owner's yes: one Save to Files of a made-up file with a finger, as that was never seen failing there. 81 (a) to (c): very good, thank you; the branch may land.
 
 ## Done
 
@@ -1003,3 +1029,72 @@ kept. c890c5644 is `vulti-wip/landing-6`: not on main when I built it, and I hav
 - **Before:** 26.46 (4422) from f90621f26. **Now:** 26.46 (4422) from c890c5644; launched; the same process after 14 s.
 - Not run: any test suite on this commit, and a walk through the app. What the screen shows: not yet told by the owner.
 - Watch: no real watch is visible to this Mac.
+
+**79 (2027-01-01).** The mended test (2ad2a7f16) on 4463, on the Mac: `auto` 27 of 27 green; the one that was red, alone,
+green twice more. The `lanes` tests of `vulti-wip/ways-order`: not run, they wait for main.
+
+**81 (a) to (c) (2027-01-01): good.** Branch at 2d8bdfc34 (26.65, it calls itself 26.46 (4465)) beside main 6714d332f (4463).
+- **(a)** App, AutoFill and Share compile for the simulator and the phone, 0 errors. The same 4 enum warnings in
+  `metal_mac.m` and one metadata notice in both builds.
+- **(b)** Beside the signed 4462: entitlements of the app and both extensions the same, names in the programs the same.
+  Info.plist differs in the build number and the two new keys alone (`VultiAppGroup = group.org.vulti.blood.shared`,
+  `VultiFolder = Vulti Blood`). `test-update.py`: the profile verified, 16 incompatible updates rejected.
+- **(c)** Simulator, iPhone Air, iOS 27.2. Files of the folder and the group hashed before and after each install: no
+  install changed any.
+
+  | | 4463 | branch over it | 4463 over it again |
+  |---|---|---|---|
+  | vault offered (Unlock) | yes | yes | yes |
+  | opens with picture and name | yes | yes | yes |
+  | logins in it | 1 | 2: the one saved while locked on 4463 joined | 3: the one saved while locked on the branch joined |
+  | Get while locked | filled | filled, the old and the joined one | filled |
+  | AutoFill in Safari | not tried | filled, user and password | not tried |
+
+  After Get the branch had taken `items/get.throttle` away. `throttle_tests.blood` expects the old file to go; I did
+  not trace it further. 4463 ran on without it.
+- **What this build was.** The ordinary simulator build never uses the phone's names, so (c) ran patched copies, both
+  patched alike, in my scratch folder only: the phone's own folder, group and keychain branches in `main.m`, entitlements
+  put in by hand, `Library/Application Support/Vulti Blood` made by hand (82), and one line out of
+  `documents_ios.blood` (C below). The key is a software key: nothing here speaks for the Enclave. Passwords were not
+  compared letter by letter: the filled one had the right length (11).
+- **(d)** Not done: needs the owner's yes.
+
+**Two more findings from the same runs. Neither seen on a real phone; no mend made.**
+- **C. "Save to Files" can't save (simulator, iOS 27.2, 4463).** Files opens, but the app takes the staged `Picture.png` away
+  about 20 ms after writing it; Save in Files then does nothing, and after Cancel the page says "Not saved". Seen twice.
+  Without `if PhotoKit.parent(p).is_none() { phone_drop_delegate(box); return 0 }` (`documents_ios.blood:86`) it
+  saved 3 of 3 (picture, second copy, backup). My reading: right after `present` the parent is still empty there.
+  The same test stands in `photos_ios.blood:81` and `:107` and `preview_ios.blood:32`; those not tried. In the failing
+  runs the button was pressed by the drive script, not by a finger. A new vault can't be finished where this happens.
+- **B. A suspicion, not proven.** After leaving the permissions page within a second, "Save to Files" said "Not saved" at
+  once and staged no file. Perhaps the unanswered AutoFill question still held the one sheet slot. After a restart of
+  the app it went further. Seen once.
+
+**76 (2026-12-31 to 2027-01-01).**
+- **(b), in part.** 4462 on the phone, locked page at rest: 16 to 17 % of a core. The socket that stays readable, on the
+  Mac: 4462 went from 6.9 to 202.5 %; with the fix 8.3 to 9.4 % and 9.1 to 9.2 %. The other states: not measured.
+- **(c)** The crashes of 29 and 30 December end in one SwiftUI assertion; the app has had no SwiftUI since 4422. One
+  silent restart of 31 December stays unexplained.
+
+**The link on 4462 (phone and Mac).** One Wi-Fi: 3 of 3, in 1, 2 and 9 s. Phone off Wi-Fi, over the relay: 2 of 2, the
+first after about 40 s.
+
+**77.** 4463 is built and signed for the phone (program SHA-256
+`89624cf888001a399b325e67262d78cef0c3907f9602a5e8e09a95b69e2e2485`), checked beside 4462, not installed. The phone has 4462.
+
+**83, before the mend: C is wider than I wrote (2027-01-01).** 4463, simulator, iPhone Air, iOS 27.2, the phone's own folder,
+group and keychain. Not seen on a real phone; 4462 on the owner's phone has the same lines.
+- **Not the script's doing.** Opening, with every press by a tap, fails as it does by script. Save to Files itself was not
+  pressed by a finger; it goes through the same function.
+- **"Open with your key" fails as well** (the same line, `documents_ios.blood:86`): "not read" stands on the page before the
+  Files window is up. By script 1 of 1, by finger 1 of 1. So a vault with a picture key can't be opened with the
+  picture out of Files. With the line out: 8 of 8 opened.
+- **Photos fail** (`photos_ios.blood:107`; "Upload a picture" for a new key): the photo gets its tick, the window stays, the
+  app gets nothing. With the line out the photo arrives. 1 of 1 each way.
+- **Previews fail, and by two places.** A PDF in the vault, Open: a white page "No file to preview" with no button to leave.
+  Line 32 alone out of `preview_ios.blood`: the same page. `preview_done`, line 48, asks for the parent too, at once,
+  and ends the sheet. With 32 out and 48 answering "not closed" the PDF shows, with its close button. So the mend has
+  to hold for `preview_done` also.
+- **Not tried:** the camera (`photos_ios.blood:81`, no camera in a simulator) and the share sheet (`activity_ios.blood:87` returns
+  whether there is a parent, right after `present`; by reading it should fail the same way).
+- All of it in scratch copies; no mend in the repository. The tests of 82 and 83 are ready to run on your branch.

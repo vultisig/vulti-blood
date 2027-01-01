@@ -468,6 +468,8 @@ pub struct App {
     flat: u64 = app.listing.FLAT_FIRST
     folded: Vec<str> = []
     shown: app.listing.Shown = app.listing.Shown {}
+    /// A change is told of that was not read here yet (`tell_unread`).
+    tells_unread: bool = false
     lines: Vec<app.listing.Line> = []
     list: ui.VList
     version: u64 = 0

@@ -28,8 +28,19 @@ layer Told: libtailcat.Trust needs { std.sys.Clock, std.sys.Fs } {
     }
 }
 
+/// STAND-IN for a system that has taken the sockets back (gone.py): while there is a file `gone` in its folder, a read of UDP that would find nothing says ENOTCONN.
+layer Gone: std.sys.Net needs { std.sys.Net, std.sys.Fs } {
+    fn recv_from(fd: std.os.Fd, mut into: std.bytes.Bytes, max: u64) -> std.sys.DatagramInfo fails { std.sys.IoError } {
+        try { std.sys.Net.recv_from(fd, mut into, max)? } catch { std.sys.IoError { kind, path } => {
+            if kind is .WouldBlock && (std.sys.Fs.read_text("gone") catch { _ => "" }) != "" { fail std.sys.IoError { kind: .Other { code: std.os.ENOTCONN }, path } }
+            fail std.sys.IoError { kind, path }
+        } }
+    }
+    ..
+}
+
 pub fn main() -> u8 {
-    provide { std.sys.Host, std.sys.Threads.Live, std.os.Libc, Told } {
+    provide { std.sys.Host, std.sys.Threads.Live, std.os.Libc, Told, Gone } {
         let a = std.os.args()
         if a.len() != 2 { return 2 }
         let relays: Vec<str> = []

@@ -132,6 +132,38 @@ test "the other open device has a change before it is read here; cut off then, i
     } catch { e => why(e) } }
 }
 
+test "a change of many parts goes once it was read here, for their order is known then, and not once the disk has it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked()?
+        let all: Vec<vault.entry.Entry> = []
+        for i in 0..4u64 { let e = login("long$i.example", "Test-1!long", t.a.now); e.notes = std.text.repeat("ab ", 170000); all.push(move e) }
+        let (q, r) = (Queues.new(), Queues.new())
+        let said = t.a.w.s.flow.ch.sent
+        t.a.w.s.change(move all, .Nothing)
+        unread(mut t.a, q, t.wire, 2)
+        assert t.a.w.s.saving() && !there(t.a, "long0.example") && t.a.w.s.flow.ch.sent == said
+        // Read, and not written.
+        reads(mut t.a, q, r, t.wire)
+        assert t.a.w.s.saving() && there(t.a, "long0.example") && t.a.w.s.flow.ch.sent > said
+        for _ in 0..4u64 { t.b.turn(t.wire) }
+        for i in 0..4u64 { assert there(t.b, "long$i.example") }
+        goes_on(mut t.a, r, t.wire, false)
+        t.pass(5)
+        assert same(t) && t.a.w.s.linked_to(2)
+        q.end()
+        r.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+/// What waited to be read is; its second half waits in `r`.
+fn reads(mut o: app.setup_screens_tests.One, q: Queues, r: Queues, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    provide { app.filer.Clerk(o.f), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } {
+        provide { Slow(q.held, r.held) } { for _ in 0..2u64 { app.work(mut o.w.s) } }
+    }
+}
+
 test "what comes and brings nothing new is neither read nor written; what was asked for, and what a refused disk lacks, is" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = linked()?

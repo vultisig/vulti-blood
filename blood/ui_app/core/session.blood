@@ -300,6 +300,33 @@ pub fn Open.only_waits(o: Open, log: [u8], save: [u8], now: u64) -> Option<Vec<u
     .Some(app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(copy, mut out))?)
 }
 const STILL_AFTER: u64 = 3
+/// The records that would wait for the person with those saves in the log. Tried on a copy, one reading for all.
+pub fn Open.would_wait(o: Open, saves: [Vec<u8>], now: u64) -> Vec<str> needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
+    let log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(o.stored.log, mut out))?
+    let copy = app.call.made(|mut out| mac.log.vb_mac_vault_log_from_bytes(log, mut out))?
+    defer app.call.end(copy)
+    for save in saves { add(copy, save)? }
+    let (b, waits) = o.looked(copy, now)?
+    b.zeroize()
+    waits
+}
+/// The logins that the vault would have with those saves and does not show now, by their ids. Tried on a copy, one reading for all.
+pub fn Open.become_new(o: Open, saves: [Vec<u8>], now: u64) -> Vec<str> needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
+    let log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(o.stored.log, mut out))?
+    let copy = app.call.made(|mut out| mac.log.vb_mac_vault_log_from_bytes(log, mut out))?
+    defer app.call.end(copy)
+    for save in saves { add(copy, save)? }
+    let (b, _) = o.looked(copy, now)?
+    defer b.zeroize()
+    let i = mac.wire.In.new(b)
+    let all = i.entries() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "entries" } }
+    defer wipe_entries(mut all)
+    let had: std.BTreeSet<str> = std.BTreeSet.new()
+    for e in o.contents.entries { if !e.deleted { let _ = had.insert(e.id.clone()) } }
+    let out: Vec<str> = []
+    for e in all { if !e.deleted && !had.contains(e.id) { out.push(e.id.clone()) } }
+    out
+}
 /// What a log says, for `only_waits`: the frame of its entries (SECRET), and the records that wait, sorted.
 fn Open.looked(o: Open, log: u64, now: u64) -> (std.bytes.Bytes, Vec<str>) needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
     let c = Contents {}
