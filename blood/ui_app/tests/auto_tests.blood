@@ -1059,6 +1059,9 @@ test "three devices, and one of them answers: nobody waits any more, though the 
         assert steps(t.a) == "kept "
         assert t.a.w.s.items.split.post("id-1", "elm.example", "ada", app.pieces_tests.code(1, "AAAA"), t.a.now, false, false, [], app.pieces.Who { me: 1, others: [2, 3] }, t.a.now)
         t.pass(3)
+        // And says something after that, its ping at the latest.
+        let asked = t.a.now - 3
+        for _ in 0..app.PING_AFTER { if !t.a.w.s.sharing.auto.runs.any({ r => r.heard.at > asked }) { t.pass(1) } }
         // Phone B has it. It shows the code, and is gone.
         assert t.b.w.s.items.split.seen.len() == 1 && !frame(t, "auto.Mac A").contains(" now")
         acks(mut t, "id-1", 2)
