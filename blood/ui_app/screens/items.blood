@@ -356,7 +356,11 @@ fn wifi_code(it: vault.entry.Item) -> Option<app.qr.Code> {
 }
 
 fn wifi_stamp(s: App, mut v: ui.View<Msg>, q: app.qr.Code, side: f32, c: app.look.Ink) {
-    let u = side / (q.n + 8).to_f32()
+    // A whole number of pixels for each square, in the middle of the same card.
+    let all = (q.n + 8).to_f32()
+    let k = if s.scale > 0.0 { std.f32.floor(side * s.scale / all + 0.01) } else { 0.0 }
+    let u = if k >= 1.0 { k / s.scale } else { side / all }
+    let off = if k >= 1.0 { std.f32.floor((side * s.scale - all * k) * 0.5 + 0.01) / s.scale } else { 0.0 }
     let style = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0xFFFFFF,1.0)), radius: 18.0, border_w: 1.0, border: .Some(c.primary.with_alpha(0.22)) })
     v.stack("stamp", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, style }) { mut v =>
         let ink = ui.Color.from_rgb(0x1F1810,1.0)
@@ -366,7 +370,7 @@ fn wifi_stamp(s: App, mut v: ui.View<Msg>, q: app.qr.Code, side: f32, c: app.loo
                 if !q.at(x,y) { x += 1; continue }
                 let start = x
                 while x < q.n && q.at(x,y) { x += 1 }
-                let at = ui.Rect { x: (start+4).to_f32()*u, y: (y+4).to_f32()*u, w: (x-start).to_f32()*u, h: u }
+                let at = ui.Rect { x: off + (start+4).to_f32()*u, y: off + (y+4).to_f32()*u, w: (x-start).to_f32()*u, h: u }
                 let _ = v.paint_rect(ui.PaintRect { at, fill: ink })
             }
         }

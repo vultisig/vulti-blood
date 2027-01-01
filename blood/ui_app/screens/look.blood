@@ -493,18 +493,46 @@ pub fn ring<Msg>(mut v: ui.View<Msg>, left: u32, period: u32, now: u64, said: st
     v.describe_role(.Label)
 }
 
+/// How wide a square of a code of `n` is, and the white round it. A square is a whole number of the screen's pixels: of squares that are now two and now three
+/// wide a picture is not read. The next whole number over `side` where that fits into `most`, else the largest that does; four squares of white, 18 at the least; 18 alone on a page that is white itself.
+pub fn squares(n: u64, side: f32, most: f32, scale: f32, on_white: bool = false) -> (f32, f32) {
+    let as_is = (side / n.to_f32(), 18.0f32)
+    if !(scale > 0.0) || n == 0 { return as_is }
+    let k = std.f32.ceil(side * scale / n.to_f32() - 0.01)
+    while k >= 1.0 {
+        let edge = std.f32.ceil(std.num.max(18.0 * scale, if on_white { 0.0 } else { 4.0 * k }) - 0.01)
+        if k * n.to_f32() + 2.0 * edge <= (std.num.max(most, side) + 36.0) * scale + 0.01 { return (k / scale, edge / scale) }
+        k -= 1.0
+    }
+    as_is
+}
+/// How high the code of `text` is without the 18 round it, as `code` draws it.
+pub fn code_size(text: str, side: f32, most: f32, scale: f32) -> f32 {
+    let link = pairing.qr_link(text)
+    defer std.text.zeroize(mut link)
+    let made = app.qr.encode(link)
+    let .Some(q) = move made else { return side }
+    defer q.wipe()
+    let (u, edge) = squares(q.n, side, most, scale)
+    u * q.n.to_f32() + 2.0 * edge - 36.0
+}
+
 /// A code, dark on a white card in both looks: a rectangle for each run of
 /// modules. (The Swift draws round dots with the shield in the middle.)
-pub fn code<Msg>(mut v: ui.View<Msg>, text: str, said: str, side: f32, c: Ink) {
+/// `most`: how wide it may be where the page has room; `scale`: the window's, 0 where it is not known (`code_size`).
+pub fn code<Msg>(mut v: ui.View<Msg>, text: str, said: str, side: f32, most: f32, scale: f32, c: Ink, on_white: bool = false) {
     let link = pairing.qr_link(text)
     defer std.text.zeroize(mut link)
     let made = app.qr.encode(link)
     let .Some(q) = move made else { return }
     defer q.wipe()
-    let card = v.style(ui.Style { bg: .Some(rgb(0xFFFFFF)), radius: 20.0, border_w: 1.0, border: .Some(c.primary.with_alpha(0.35)), pad: ui.Insets.all(18.0) })
-    v.col("code", ui.Box { style: card, w: .Fixed { pt: side + 36.0 }, h: .Fixed { pt: side + 36.0 } }) { mut v =>
+    let (u, edge) = squares(q.n, side, most, scale, on_white)
+    let wide = u * q.n.to_f32() + 2.0 * edge
+    // A card in the middle begins on a whole pixel or on half of one. There an edge would be rounded now up and now down: a quarter further on none is.
+    let on = if scale > 0.0 { 0.25 / scale } else { 0.0 }
+    let card = v.style(ui.Style { bg: .Some(rgb(0xFFFFFF)), radius: 20.0, border_w: 1.0, border: .Some(c.primary.with_alpha(0.35)), pad: ui.Insets { left: edge + on, top: edge + on, right: edge - on, bottom: edge - on } })
+    v.col("code", ui.Box { style: card, w: .Fixed { pt: wide }, h: .Fixed { pt: wide } }) { mut v =>
         let dark = v.style(ui.Style { bg: .Some(rgb(0x1F1810)) })
-        let u = side / q.n.to_f32()
         for y in 0..q.n {
             v.row_ix(y, ui.Box { h: .Fixed { pt: u } }) { mut v =>
                 v.decorative()

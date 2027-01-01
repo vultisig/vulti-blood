@@ -1,0 +1,40 @@
+/// The codes on the screen: each square a whole number of pixels, whatever the code's length, the window and its scale.
+namespace app.code_squares_tests
+
+fn whole(x: f32) -> bool { let d = x - std.f32.floor(x + 0.5); d < 0.02 && d > -0.02 }
+
+test "a code's squares are whole pixels at every length and scale: as large as today where there is room, and never over it" {
+    let n: u64 = 21
+    while n <= 177 {
+        for scale in [1.0f32, 1.25, 1.5, 1.75, 2.0, 3.0] { for side in [160.0f32, 232.0, 280.0, 572.0] { for most in [100.0f32, 280.0, 356.0, 600.0] {
+            let (u, edge) = app.look.squares(n, side, most, scale)
+            let wide = u * n.to_f32() + 2.0 * edge
+            let room = std.num.max(most, side) + 36.0
+            assert wide <= room + 0.1 && edge >= 17.99
+            // Only where not even one pixel fits is it as it was.
+            if n.to_f32() + 2.0 * std.num.max(18.0 * scale, 4.0) > room * scale { assert u == side / n.to_f32(); continue }
+            assert whole(u * scale) && whole(edge * scale) && u * scale >= 0.99 && edge >= 3.99 * u
+            // No square more would fit, or it is the next over today's.
+            let k = u * scale + 1.0
+            assert k * n.to_f32() + 2.0 * std.num.max(18.0 * scale, 4.0 * k) > room * scale - 2.0 || u * n.to_f32() >= side - 0.1
+            // Never more than one pixel a square over today's.
+            assert (u * n.to_f32() - side) * scale <= n.to_f32() + 0.1
+        } } }
+        assert app.look.squares(n, 280.0, 600.0, 0.0) == (280.0 / n.to_f32(), 18.0)
+        n += 4
+    }
+}
+
+/// Where the edges of the dark runs lie, in pixels, of what a page has drawn.
+test "the share code's page gives its code whole pixels where there is room, and a phone's as before" {
+    for (os, scale) in [(app.os.Os.Linux, 1.0f32), (app.os.Os.Windows, 1.25), (app.os.Os.Mac, 2.0), (app.os.Os.Ios, 3.0)] {
+        let s = app.App.new(app.words.Words.english())
+        s.words.os = os
+        let c = ui.Cmds.new<app.Msg>()
+        app.on(mut s, .Size { info: ui.WindowInfo { w: 640.0, h: 760.0, scale, focused: true } }, mut c)
+        assert s.scale == if os == .Ios { 0.0 } else { scale }
+        // 117 squares, as a code with both of a device's addresses has.
+        let (u, _) = app.look.squares(117, s.share_side(), s.share_room(), s.scale)
+        assert if os == .Ios { u == 280.0 / 117.0 } else { whole(u * scale) && u * 117.0 >= 280.0 }
+    }
+}

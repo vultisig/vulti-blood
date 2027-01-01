@@ -87,7 +87,8 @@ test "the key's code fills the window on a click, and goes on a click or Escape,
         w.draw()
         let side = std.num.min(640.0, std.num.min(size.0, size.1) - 24.0)
         let r = w.scene.rect_of(ui.key("root").child("big").child("page").child("code")) ?? ui.Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
-        assert small.w > 0.0 && (r.w - (side - 32.0)).abs() < 1.0 && (r.x + r.w / 2.0 - size.0 / 2.0).abs() < 1.0 && (r.y + r.h / 2.0 - size.1 / 2.0).abs() < 1.0
+        // A whole number of pixels for each of its 29 squares at the most.
+        assert small.w > 0.0 && r.w - (side - 32.0) < 1.0 && (side - 32.0) - r.w < 30.0 && (r.x + r.w / 2.0 - size.0 / 2.0).abs() < 1.0 && (r.y + r.h / 2.0 - size.1 / 2.0).abs() < 1.0
         // Nothing else is told meanwhile.
         assert !app.screens_tests.seen(mut w).contains("Save to Files")
         w.scene.input_with(mut w.s, .Key { key: .Escape }, app.draw, app.walk.on)

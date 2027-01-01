@@ -9,7 +9,7 @@ pub fn draw_share_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         // This device's address is on its way.
         if qr.is_empty() { ui.kit.spinner(mut v, "busy", 32.0, c.primary); say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done); return }
         app.look.guide(mut v, s.t("Scan with their device"), s.t("Only the first time. After that it updates on its own while both have Vulti open"), c)
-        app.look.code(mut v, qr, s.t("Vulti code"), s.share_side(), c)
+        app.look.code(mut v, qr, s.t("Vulti code"), s.share_side(), s.share_room(), s.scale, c)
         v.row("as", ui.Box { w: .Hug, gap: 20.0, align: .Center }) { mut v =>
             signed(s, mut v, "copy", "Copy code", if s.copied == "share/code" { "checkmark" } else { "doc.on.doc" }, true, c, .Sharing { msg: .CopyShare })
             // Linux and Windows have no such menu here.
@@ -20,12 +20,15 @@ pub fn draw_share_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 /// As `code_side`, with the row under it and a line more.
-fn App.share_side(s: App) -> f32 { std.num.max(std.num.min(280.0, std.num.min(s.w - 84.0, s.h - 380.0)), 160.0) }
+fn App.share_side(s: App) -> f32 { std.num.max(std.num.min(280.0, s.share_room()), 160.0) }
+fn App.share_room(s: App) -> f32 { std.num.min(s.w - 84.0, s.h - 380.0) }
 
 /// Where "Send code…" is, for the system's menu: a draw is not told where a row lies, so it is reckoned from the page's own
 /// measures. The row is as far under the middle of the window as the code is half high (tests/with_me_tests.blood holds it to the row).
 fn App.send_spot(s: App) -> ui_shell.show.Spot {
-    let y = s.h * 0.5 + s.share_side() * 0.5
+    let qr = s.sharing.share.code()
+    defer std.text.zeroize(mut qr)
+    let y = s.h * 0.5 + app.look.code_size(qr, s.share_side(), s.share_room(), s.scale) * 0.5
     ui_shell.show.Spot { x: (s.w * 0.5 + 10.0).to_f64(), y: (y - 13.0).to_f64(), w: 110.0, h: 26.0 }
 }
 /// "Send code…" (`ShareLink`, RootView.swift 257): the code as text to the system's share menu, whose job wipes it.

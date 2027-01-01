@@ -669,7 +669,7 @@ fn draw_big(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             v.key(.Escape, ui.Mods {}, .Big { on: false })
             if s.screen == .EmergencyPicture { key_picture(s, mut v, side - 32.0, side - 32.0, c) }
             // `code` has a card of its own, 18 round it.
-            else { app.look.code(mut v, s.code, s.t("Vulti code"), std.num.max(side - 68.0, 100.0), c) }
+            else { let on = std.num.max(side - 68.0, 100.0); app.look.code(mut v, s.code, s.t("Vulti code"), on, on, s.scale, c, true) }
             v.on_click(.Big { on: false })
             v.no_tab_stop()
         }
@@ -685,7 +685,7 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         intro_art(s,mut v,c)
         app.look.guide(mut v, s.t(if s.step == .Code { "Your QR code" } else { "Your emergency code" }), "", c)
         if made && !s.system.keys.line.is_empty() { app.look.hint(mut v, "line", s.system.keys.line, c) }
-        app.look.code(mut v, s.code, s.t("Vulti code"), 280.0, c)
+        app.look.code(mut v, s.code, s.t("Vulti code"), 280.0, std.num.min(s.w - 84.0, s.h - 420.0), s.scale, c)
         // A tap gesture in the Swift: for the mouse and a screen reader, and no stop of Tab.
         v.on_click(.Big { on: true })
         key_drags(s, mut v)

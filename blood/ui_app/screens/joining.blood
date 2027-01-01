@@ -53,11 +53,12 @@ fn App.setup_join(s: App) -> app.joining.Join {
 }
 
 /// `side` of the code: 280 as the Swift's page, less on a window with no room for it.
-fn App.code_side(s: App) -> f32 { std.num.max(std.num.min(280.0, std.num.min(s.w - 84.0, s.h - 330.0)), 160.0) }
+fn App.code_side(s: App) -> f32 { std.num.max(std.num.min(280.0, s.code_room()), 160.0) }
+fn App.code_room(s: App) -> f32 { std.num.min(s.w - 84.0, s.h - 330.0) }
 
 /// The code, or a spinner while this device's address is on its way, and after the code was answered.
 fn code_or_wait(s: App, mut v: ui.View<Msg>, qr: str, c: app.look.Ink) {
-    if !qr.is_empty() { app.look.code(mut v, qr, s.t("Vulti code"), s.code_side(), c) } else { ui.kit.spinner(mut v, "busy", 32.0, c.primary) }
+    if !qr.is_empty() { app.look.code(mut v, qr, s.t("Vulti code"), s.code_side(), s.code_room(), s.scale, c) } else { ui.kit.spinner(mut v, "busy", 32.0, c.primary) }
 }
 
 /// `.setupQR` and `.showQR` of a setup: `slot` 0 on two devices.
