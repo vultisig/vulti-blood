@@ -6,6 +6,8 @@ here=$(cd "$(dirname "$0")" && pwd) d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 a=$d/android/security/keystore; mkdir -p "$a" "$d/android/content" "$d/com/vulti/blood"
 cp "$here/../java/com/vulti/blood/DeviceKeys.java" "$d/com/vulti/blood/"
+# The network's files lie beside the store, whoever's place the app has.
+printf 'package com.vulti.blood; class Place { static boolean released(android.content.Context c) { return false; } static java.io.File files(android.content.Context c) { throw new AssertionError(); } }' > "$d/com/vulti/blood/Place.java"
 printf 'package android.content; public class Context { public java.io.File dir; public java.io.File getNoBackupFilesDir() { return dir; } }' > "$d/android/content/Context.java"
 printf 'package android.security.keystore; public class KeyInfo implements java.security.spec.KeySpec { public int getSecurityLevel() { return 1; } }' > "$a/KeyInfo.java"
 for e in KeyPermanentlyInvalidatedException UserNotAuthenticatedException; do printf 'package android.security.keystore; public class %s extends java.security.InvalidKeyException {}' $e > "$a/$e.java"; done
