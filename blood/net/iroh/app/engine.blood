@@ -110,6 +110,8 @@ linear struct Dial {
     /// The peers, beside `peer`, by whose relays it has a path too (`also_by`).
     places: Vec<u64> = []
     direct: bool = false
+    /// The app has said that it is a device of the vault (`kin`).
+    kin: bool = false
     pace: Pace = Pace {}
 }
 
@@ -129,6 +131,8 @@ linear struct Guest {
     /// The peers, beside `peer`, by whose relays it has a path too (`also_by`).
     places: Vec<u64> = []
     direct: bool = false
+    /// The app has said that it is a device of the vault (`kin`).
+    kin: bool = false
     pace: Pace = Pace {}
 }
 
@@ -267,7 +271,7 @@ fn Engine.turn(mut e: Engine, owner: iroh_stream.EndpointOwner) -> bool needs { 
             .Idle => break,
             .Refresh { network, retired } => {
                 if network { e.look_again() }
-                if retired { e.sweep(); e.stay_at(); e.go_by() }
+                if retired { e.sweep(); e.stay_at(); e.go_by(); e.take_kin() }
             },
             .Dial { id, peer } => e.dial(id, peer),
         }

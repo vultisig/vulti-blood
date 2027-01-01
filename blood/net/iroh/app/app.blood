@@ -23,7 +23,7 @@ pub const PATHS: u32 = 7
 /// `known`: the keys of the vault's own devices, and `also`: more relays to be reached at, which the calls tell it.
 ///
 /// `states`: of the node's connections, once somebody has asked for one.
-struct Told { address: str = "", known: Vec<[u8; 32]> = [], also: Vec<str> = [], times: Vec<RelayTime> = [], asked: bool = false, states: Vec<Seen> = [], waited: Vec<[u8; 32]> = [], own: Vec<[u8; 32]> = [], back: u64 = 0, by: Vec<(iroh_node.Ticket, str)> = [], up: Vec<str> = [] }
+struct Told { address: str = "", known: Vec<[u8; 32]> = [], also: Vec<str> = [], times: Vec<RelayTime> = [], asked: bool = false, states: Vec<Seen> = [], waited: Vec<[u8; 32]> = [], own: Vec<[u8; 32]> = [], back: u64 = 0, by: Vec<(iroh_node.Ticket, str)> = [], kin: Vec<(iroh_node.Ticket, bool)> = [], up: Vec<str> = [] }
 
 /// `heard`: when, of which `heard_ms` says how long ago.
 struct Seen { id: iroh_node.Ticket, state: road.second.Way, heard: u64, relay: str }
@@ -300,6 +300,25 @@ pub fn also_by(b: u64, conn: u64, relay: str) -> bool needs { std.sys.Clock } {
     let .Some(n) = node else { return false }
     hub.nudge(n)
     true
+}
+
+/// The app's own session on this connection has proved that the other side is a device of this vault, or it is one no longer: until then, or the connection's
+/// end, it is as one of `ours` in what concerns a direct way, and only this connection. A device that `known` names as ours stays so, whatever is said here.
+/// Each side says so for itself: neither hears an address of the other before the other has. It never waits, and comes too while much is on its way.
+pub fn kin(b: u64, conn: u64, yes: bool) needs { std.sys.Clock } {
+    let .Some((r, _)) = parts(b) else { return }
+    let .Some(id) = iroh_node.app_stream(r, conn) else { return }
+    let .Some(got) = claim(b) else { return }
+    let (lease, a) = move got
+    let node: Option<iroh_node.Node> = .None
+    for k in a.nodes { if k.node == id.node() {
+        // The last word counts.
+        k.told.with_mutex({ mut t => t.kin.retain { x => x.0 != id }; t.kin.push((id, yes)) })
+        node = .Some(k.node)
+    } }
+    let hub = a.hub
+    std.hot.box_restore(move lease, move a)
+    if node is .Some(n) { hub.nudge(n) }
 }
 
 /// The relays that the node is connected to this moment.
