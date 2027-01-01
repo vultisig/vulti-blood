@@ -623,6 +623,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     `UIApplicationProtectedDataWillBecomeUnavailable`, and whether the app's time in the background lasts until then; (g) **does iOS bring that notice late to an app that it had
     stopped?** The app left, a minute waited, the phone locked for ten seconds, back: if the vault is open, it does not. That gap is known; the owner is told once it is measured.
 
+85. **The app switcher's cover is there in every build** (the coordinating session, 2027-01-01; the answer to your question on `away-104`). It no longer hangs on `release/capture`: that switch is for screenshots and recordings a person makes, and stays "allowed" in test builds. Shell builds it into `vulti-wip/away-104`. Judge (a) and (b) of decision 104 with capture **allowed**, when shell names the head: the switcher and the picture on disk show nothing of a vault, open or locked, also under a sheet; nothing readable is seen on return; a screenshot by hand still works. Your build with it blocked is good for the clock and the lock meanwhile. 83 and 84: thank you, done.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
