@@ -123,3 +123,9 @@ take. The travels again with this: not run yet. In one of the slow ones nobody d
 
 Only in test builds. The first data after the relays were back waited 11.4 to 12.2 s in 14 of 20 rounds: the relay had dropped it, an answer to something older had made that path's round trip look like seconds, so its own next probe was as far off, and the
 direct path, open by then, knew nothing of it. What a path that no longer carries has no answer to now goes again by the one that does, after 0.5 s or three round trips: 30 of 30 under 2.0 s. Without the direct way 25 of 25 within 0.5 s, before and after.
+
+### A relay for the pair (decision 97), what the library has for it
+
+Only in test builds, and nothing calls it yet. Two devices whose home relay is far may have one that is near to both. The one that was dialled stays there too (`also_at`, and `stays_at` says when it is), and the dialler opens a second path by it in the
+same connection (`also_by`): no second handshake, and nothing to carry over. Each side sends by the nearer one, by a fifth and 20 ms at least, and a direct way before both. On one machine (`app.py pair`, one relay 80 ms farther there and back): both change
+over, 1 MB each way; the near relay cut: on by the far one with nothing lost; back: used again; the far one, by which it began, cut: the link stays; a released app at the other end: nothing changes. Not run: two machines, the app.

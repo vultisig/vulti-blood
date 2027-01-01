@@ -13,8 +13,9 @@ pub const RELAYS: [str; 4] = [
 /// `paths`: how many paths beside the first a connection may have, as iroh 1.7.0 with its 8 in all. 0: one path, by the relay, and the other
 /// side isn't told of any others. It stays 0 in what is released until a cryptographer has read reports/net/iroh/path-nonce.md (decision 95).
 ///
-/// `tells_all`: for tests, everyone who dials hears our addresses, and not the vault's devices alone.
-pub struct Options { pub relays: Vec<str>, pub roots: str = "", pub paths: u32 = 0, pub tells_all: bool = false }
+/// `tells_all`: for tests, a direct way is looked for with everyone, and not with the vault's own devices alone. `local_too`: for tests on one machine, on
+/// 127.0.0.1 too. No app sets either.
+pub struct Options { pub relays: Vec<str>, pub roots: str = "", pub paths: u32 = 0, pub tells_all: bool = false, pub local_too: bool = false }
 pub const PATHS: u32 = 7
 
 /// What a node's thread tells the calls.
@@ -22,10 +23,10 @@ pub const PATHS: u32 = 7
 /// `known`: the keys of the vault's own devices, and `also`: more relays to be reached at, which the calls tell it.
 ///
 /// `states`: of the node's connections, once somebody has asked for one.
-struct Told { address: str = "", known: Vec<[u8; 32]> = [], also: Vec<str> = [], times: Vec<RelayTime> = [], asked: bool = false, states: Vec<Seen> = [], waited: Vec<[u8; 32]> = [], own: Vec<[u8; 32]> = [], back: u64 = 0 }
+struct Told { address: str = "", known: Vec<[u8; 32]> = [], also: Vec<str> = [], times: Vec<RelayTime> = [], asked: bool = false, states: Vec<Seen> = [], waited: Vec<[u8; 32]> = [], own: Vec<[u8; 32]> = [], back: u64 = 0, by: Vec<(iroh_node.Ticket, str)> = [], up: Vec<str> = [] }
 
 /// `heard`: when, of which `heard_ms` says how long ago.
-struct Seen { id: iroh_node.Ticket, state: road.second.Way, heard: u64 }
+struct Seen { id: iroh_node.Ticket, state: road.second.Way, heard: u64, relay: str }
 
 /// Whoever wants to know when a way changes or bytes were acknowledged.
 linear struct Bells { all: Vec<std.sys.Waker> }
@@ -168,7 +169,7 @@ pub fn address(b: u64, h: u64) -> str needs { std.sys.Clock } {
 
 /// The addresses of the vault's own devices, all of them each time. What strangers do keeps none of them out. What is no address is passed over.
 /// The first `ours` are; the others are another person's.
-pub fn known(b: u64, h: u64, addresses: [str], ours: u64 = std.u64.MAX) needs { std.sys.Clock } {
+pub fn known(b: u64, h: u64, addresses: [str], ours: u64) needs { std.sys.Clock } {
     let keys: Vec<[u8; 32]> = []
     let own: Vec<[u8; 32]> = []
     for i in 0..addresses.len {
@@ -262,6 +263,53 @@ pub fn state(b: u64, conn: u64) -> Option<road.second.Way> needs { std.sys.Clock
     }) } }
     std.hot.box_restore(move lease, move a)
     found
+}
+
+/// The relay that the data of this connection goes by: "" if it goes directly, or there is none that is known to work, or no such connection.
+pub fn relay_of(b: u64, conn: u64) -> str needs { std.sys.Clock } {
+    let .Some((r, _)) = parts(b) else { return "" }
+    let .Some(id) = iroh_node.app_stream(r, conn) else { return "" }
+    let .Some(got) = claim(b) else { return "" }
+    let (lease, a) = move got
+    let found = ""
+    for k in a.nodes { if k.node == id.node() { found = k.told.with_mutex({ mut t =>
+        t.asked = true
+        let one = ""
+        for x in t.states { if x.id == id { one = x.relay.clone() } }
+        one
+    }) } }
+    std.hot.box_restore(move lease, move a)
+    found
+}
+
+/// A path by this relay too, on a connection that we dialled and by which both can have several: the other must be at that relay (`also_at`). Each side then
+/// sends by the faster one. False: it can't be asked for. That it was does not say that it worked: `relay_of`.
+pub fn also_by(b: u64, conn: u64, relay: str) -> bool needs { std.sys.Clock } {
+    let url = iroh_relay.RelayUrl.parse(relay) catch { _ => return false }
+    if !url.tls && !url.is_local() { return false }
+    let .Some((r, _)) = parts(b) else { return false }
+    let .Some(id) = iroh_node.app_stream(r, conn) else { return false }
+    let .Some(got) = claim(b) else { return false }
+    let (lease, a) = move got
+    let node: Option<iroh_node.Node> = .None
+    for k in a.nodes { if k.node == id.node() && k.told.with_mutex({ mut t =>
+        if t.by.len() >= MOST_KNOWN { false } else { t.by.push((id, url.text())); true }
+    }) { node = .Some(k.node) } }
+    let hub = a.hub
+    std.hot.box_restore(move lease, move a)
+    let .Some(n) = node else { return false }
+    hub.nudge(n)
+    true
+}
+
+/// The relays that the node is connected to this moment.
+pub fn stays_at(b: u64, h: u64) -> Vec<str> needs { std.sys.Clock } {
+    let .Some(got) = claim(b) else { return [] }
+    let (lease, a) = move got
+    let all: Vec<str> = []
+    for k in a.nodes { if k.h == h { all = k.told.with_mutex({ mut t => t.up.clone() }) } }
+    std.hot.box_restore(move lease, move a)
+    all
 }
 
 /// How often the network came back: the node's own relay was away for some seconds and is there again. Whoever could not be reached is worth a dial then.

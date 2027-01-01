@@ -56,7 +56,7 @@ fn Engine.tell_states(mut e: Engine) needs { std.sys.Clock } {
         e.dials[i].pace = p
         if new { e.untold = true }
         if other { urgent = true }
-        if p.id is .Some(id) { all.push(Seen { id, state: p.state, heard: p.heard }) }
+        if p.id is .Some(id) { all.push(Seen { id, state: p.state, heard: p.heard, relay: e.used_relay(e.dials[i].conn.way_stats()) }) }
     }
     for i in 0..e.guests.len_linear() {
         if e.guests[i].pace.id is .None || e.guests[i].over { continue }
@@ -66,7 +66,7 @@ fn Engine.tell_states(mut e: Engine) needs { std.sys.Clock } {
         e.guests[i].pace = p
         if new { e.untold = true }
         if other { urgent = true }
-        if p.id is .Some(id) { all.push(Seen { id, state: p.state, heard: p.heard }) }
+        if p.id is .Some(id) { all.push(Seen { id, state: p.state, heard: p.heard, relay: e.used_relay(c.way_stats()) }) }
     }
     let n = all.len()
     // One that has ended is news too.

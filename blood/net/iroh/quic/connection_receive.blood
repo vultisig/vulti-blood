@@ -47,7 +47,7 @@ priv fn read_batch(mut c: Connection, mut batch: Batch, at: std.time.Instant, is
     let reader = std.mem.replace(mut c.work.reader, PacketReader {})
     reader.packets.clear()
     // A client may only move once the handshake is confirmed (RFC 9000 section 9).
-    let may_move = (is_server(c) || c.reach.agreed) && c.confirmed
+    let may_move = (is_server(c) || (c.reach.agreed && c.reach.on)) && c.confirmed
     for d in 0..batch.items.len() {
         if may_move || c.ways.agreed || batch.items[d].peer == c.path.address { find_packets(mut reader, batch, d, LOCAL_ID_LEN) }
     }
@@ -150,7 +150,7 @@ priv fn read_packet(mut c: Connection, mut reader: PacketReader, mut batch: Batc
     }
     if !(c.phase is .Open) || !is_new_number(c.seen[s], number) { return true }
     // VULTI: what only looks for a way through routers says nothing about this path, and isn't acknowledged at once.
-    if c.is_stray && c.reach.agreed && is_probing(c.work.payload) && !(c.validation is .Some(v) && v.before == batch.items[d].peer) {
+    if c.is_stray && c.reach.agreed && c.reach.on && is_probing(c.work.payload) && !(c.validation is .Some(v) && v.before == batch.items[d].peer) {
         take_stray(mut c, batch.items[d].peer)
         record_received(mut c.seen[s], number, false, at)
         return true

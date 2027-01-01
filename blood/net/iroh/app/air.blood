@@ -15,6 +15,8 @@ const RELAY_IDLE_MS: i64 = 30_000
 /// A better way must be better by so much, and IPv6 has so much in its favour (`path_selector`).
 const BETTER_NS: i64 = 5_000_000
 const V6_NS: i64 = 3_000_000
+/// So much nearer at least is the relay that another is left for, there and back: as road.ways' choice has it.
+const NEARER_NS: i64 = 20_000_000
 /// How often our own addresses are looked at while there is a connection.
 const LOOK_NS: u64 = 5_000_000_000
 /// How often the ways are compared.
@@ -126,7 +128,7 @@ fn Engine.hear_air(mut e: Engine) needs { std.sys.Net, std.sys.Clock } {
             if bytes[0] & 0x80 != 0 && !asked { continue }
             let mine = false
             for i in 0..e.dials.len_linear() {
-                if mine || !e.dials[i].conn.is_for(bytes) { continue }
+                if mine || !e.dials[i].conn.may_reach() || !e.dials[i].conn.is_for(bytes) { continue }
                 mine = true
                 // What follows one another for one connection is given to it together, and is acknowledged so.
                 if whose != i && !run.items.is_empty() { e.dials[whose].conn.receive(mut run, t); run = bquic.Batch.new() }
@@ -140,7 +142,7 @@ fn Engine.hear_air(mut e: Engine) needs { std.sys.Net, std.sys.Clock } {
                 one.push(bytes, got.addr)
                 e.asks[i].conn.receive(mut one, t)
             }
-            if !mine && e.endpoint.expects(bytes) { host.push(bytes, got.addr) }
+            if !mine && e.endpoint.expects_direct(bytes) { host.push(bytes, got.addr) }
         }
     }
     if !run.items.is_empty() { e.dials[whose].conn.receive(mut run, t) }
@@ -227,8 +229,12 @@ fn Engine.look_at_air(mut e: Engine) needs { std.sys.Net, std.sys.Clock, std.sys
     e.air[0].ends = ends
 }
 
-/// Whether the one who began connection `i` with us may hear where we are: a device of the vault. Whoever we dial may, for we know whom that is.
-fn Engine.may_hear(e: Engine, i: u64) -> bool { e.o.tells_all || e.known().contains(e.peers[e.guests[i].peer].id) }
+/// Whether a direct way may be looked for with this device, which has proved its key: with the vault's own alone. Another person's device, though `known`,
+/// never hears where this one is and never has it send anywhere (the secrets session's reading, for decision 95).
+fn Engine.may_meet(e: Engine, id: [u8; 32]) -> bool { e.o.tells_all || e.is_ours(id) }
+
+/// Ends the direct paths of a connection that may have none any more.
+fn leave_direct(mut c: bquic.Connection, t: std.time.Instant) { for x in c.way_stats() { if !is_made_up(x.address) { let _ = c.close_way(x.path, t) } } }
 
 /// Looks after the ways of every connection.
 fn Engine.mind_ways(mut e: Engine) needs { std.sys.Net, std.sys.Clock, std.sys.Fs, libtailcat.Trust } {
@@ -240,6 +246,9 @@ fn Engine.mind_ways(mut e: Engine) needs { std.sys.Net, std.sys.Clock, std.sys.F
     let ends = e.air[0].ends.clone()
     for i in 0..e.dials.len_linear() {
         if !e.dials[i].up || e.dials[i].over || !e.dials[i].conn.knows_reach() { continue }
+        let may = e.may_meet(e.peers[e.dials[i].peer].id)
+        e.dials[i].conn.allow_reach(may, e.o.local_too)
+        if !may { leave_direct(mut e.dials[i].conn, t) }
         e.dials[i].conn.set_addresses(ends)
         let theirs = e.dials[i].conn.their_addresses()
         let ways = e.dials[i].conn.way_stats()
@@ -252,23 +261,30 @@ fn Engine.mind_ways(mut e: Engine) needs { std.sys.Net, std.sys.Clock, std.sys.F
         if pick is .Some(p) { settle(mut e.dials[i].conn, ways, p, t) }
         leave_dead(mut e.dials[i].conn, ways, t)
         let direct = goes_direct(e.dials[i].conn.way_stats())
+        e.dials[i].places = places_of(e.dials[i].conn.way_stats(), e.dials[i].peer)
         if direct != e.dials[i].direct { e.dials[i].direct = direct; e.dials[i].routes.tell_direct(direct) }
     }
     for i in 0..e.guests.len_linear() {
         if e.guests[i].over || !e.guests[i].open { continue }
-        let tells = e.may_hear(i)
+        let (may, local) = (e.may_meet(e.guests[i].key), e.o.local_too)
         let way = std.mem.replace(mut e.guests[i].way, Way {})
         let direct = false
+        let first = e.guests[i].peer
+        let places = e.guests[i].places.clone()
         let _ = e.endpoint.with(e.guests[i].id) { mut c =>
             if c.knows_reach() {
-                if tells { c.set_addresses(ends) }
+                c.allow_reach(may, local)
+                if !may { leave_direct(mut c, t) }
+                c.set_addresses(ends)
                 let ways = c.way_stats()
                 if way.pick(ways) is .Some(p) { settle(mut c, ways, p, t) }
                 leave_dead(mut c, ways, t)
                 direct = goes_direct(c.way_stats())
+                places = places_of(c.way_stats(), first)
             }
         }
         e.guests[i].way = way
+        e.guests[i].places = places
         if direct != e.guests[i].direct { e.guests[i].direct = direct; e.guests[i].routes.tell_direct(direct) }
     }
 }
@@ -287,7 +303,7 @@ fn Way.is_due(w: Way, ours: Vec<std.sys.SocketAddr>, theirs: Vec<std.sys.SocketA
     t >= w.tried_at + pause
 }
 
-/// The path to take from now on, if there is reason to say so: a direct one before the relay's, of those the fastest, and no change for little.
+/// The path to take from now on, if there is reason to say so: a direct one before the relays', of those the fastest, and no change for little.
 fn Way.pick(mut w: Way, ways: Vec<bquic.WayStats>) -> Option<u32> {
     let best: Option<(u32, i64)> = .None
     let held: Option<i64> = .None
@@ -300,13 +316,61 @@ fn Way.pick(mut w: Way, ways: Vec<bquic.WayStats>) -> Option<u32> {
     let to = w.chosen
     match best {
         .Some((path, cost)) => if !(held is .Some(h) && cost + BETTER_NS > h) { to = path }
-        // None that works: the relay's, which is path 0 while it is there.
-        .None => for x in ways { if x.is_open && is_made_up(x.address) { to = x.path } }
+        .None => if w.pick_relay(ways) is .Some(path) { to = path }
     }
     if w.settled && to == w.chosen && !ways.any({ x => x.is_open && x.backup == (x.path == to) }) { return .None }
     w.settled = true
     w.chosen = to
     .Some(to)
+}
+
+/// None that goes directly works: the relay's, and of two (`also_by`) the nearer, if it is so by a fifth and `NEARER_NS`. The least round trip counts, for that
+/// of the one in use has what waits in it. One that answers comes before one that doesn't.
+fn Way.pick_relay(w: Way, ways: Vec<bquic.WayStats>) -> Option<u32> {
+    let best: Option<bquic.WayStats> = .None
+    let held: Option<bquic.WayStats> = .None
+    for x in ways {
+        if !x.is_open || !is_made_up(x.address) { continue }
+        if x.path == w.chosen { held = .Some(x) }
+        let better = if best is .Some(b) { if (x.unanswered > 1) != (b.unanswered > 1) { b.unanswered > 1 } else { x.least_rtt.ns < b.least_rtt.ns } } else { true }
+        if better { best = .Some(x) }
+    }
+    let .Some(b) = best else { return .None }
+    if held is .Some(h) && (h.unanswered <= 1 || b.unanswered > 1) && b.least_rtt.ns + std.num.max<i64>(NEARER_NS, h.least_rtt.ns / 5) > h.least_rtt.ns { return .Some(h.path) }
+    .Some(b.path)
+}
+
+/// The peers by whose relays this connection has paths, but for the one it began with.
+fn places_of(ways: Vec<bquic.WayStats>, first: u64) -> Vec<u64> {
+    let all: Vec<u64> = []
+    for x in ways { if is_made_up(x.address) && place_of(x.address) != first && !all.contains(place_of(x.address)) { all.push(place_of(x.address)) } }
+    all
+}
+
+/// The relay of the path in use.
+fn Engine.used_relay(e: Engine, ways: Vec<bquic.WayStats>) -> str {
+    for x in ways {
+        if !x.is_used || !is_made_up(x.address) || place_of(x.address) >= e.peers.len() { continue }
+        if e.relay_at(e.peers[place_of(x.address)].relay) is .Some(r) { return e.relays[r].url.text() }
+    }
+    ""
+}
+
+/// Begins the paths that `also_by` asks for. As a backup until both ends have measured it.
+fn Engine.go_by(mut e: Engine) needs { std.sys.Clock, std.sys.Random } {
+    let all = e.told.with_mutex({ mut t => std.mem.replace(mut t.by, []) })
+    for (id, text) in all {
+        let url = iroh_relay.RelayUrl.parse(text) catch { _ => continue }
+        for i in 0..e.dials.len_linear() {
+            if e.dials[i].ticket != id || !e.dials[i].up || e.dials[i].over || !e.dials[i].conn.knows_ways() { continue }
+            let first = e.dials[i].peer
+            let relay = e.relay_for(url)
+            if e.goes_by(first, e.dials[i].places, relay) || e.dials[i].places.len() >= MOST_ALSO { continue }
+            let to = e.peers[first].id
+            let place = e.place_for(relay, to)
+            if e.dials[i].conn.open_way(made_up(place), true, std.time.millis(RELAY_IDLE_MS), now()) is .Some(_) { e.dials[i].places.push(place) }
+        }
+    }
 }
 
 /// Not of iroh, which waits until a path was silent for 15 seconds: gives up the direct ones where nothing was answered three times over, while another
@@ -383,8 +447,8 @@ fn Engine.ask_where(mut e: Engine) needs { std.sys.Clock, std.sys.Random, std.sy
 
 /// Whether some connection could have a direct way and has none.
 fn Engine.lacks_way(e: Engine) -> bool {
-    for i in 0..e.dials.len_linear() { if !e.dials[i].over && !e.dials[i].direct { return true } }
-    for i in 0..e.guests.len_linear() { if e.guests[i].open && !e.guests[i].over && !e.guests[i].direct { return true } }
+    for i in 0..e.dials.len_linear() { if !e.dials[i].over && !e.dials[i].direct && e.dials[i].conn.may_reach() { return true } }
+    for i in 0..e.guests.len_linear() { if e.guests[i].open && !e.guests[i].over && !e.guests[i].direct && e.may_meet(e.guests[i].key) { return true } }
     false
 }
 

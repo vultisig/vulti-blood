@@ -49,6 +49,12 @@ that changes the keys every second: 14 changes in 15 seconds with two paths open
 
 **Not done:** nobody who is a cryptographer has read it. A key's limits were never reached in a run. rustls refuses nothing here that ours would have to: its two calls take any path and number.
 
+## Who hears of addresses
+
+Beside the nonce, and for the same reader. A direct way is looked for with the vault's own devices alone. The other side has proved its key by then; the key counts, and not the sender that the relay names. Anybody else, another person's device among them,
+hears no address of this one, has nothing sent to an address that it names, and gets no answer where it writes to our socket directly. No question goes to this machine itself or to an address that stands for a relay. In `reach.blood` (`allow_reach`,
+`may_be_asked`) and `air.blood` (`may_meet`); tests `who is not allowed to look for a direct way hears no address`, `what may be asked`, and `app.py meets` with whole nodes, the released one too, and a relay that lies about the sender. Broken copies of each are seen.
+
 ## The questions
 
 1. Is it right to take this over as it stands, under these conditions? The draft is not an RFC yet; the released app has it on.

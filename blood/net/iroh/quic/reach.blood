@@ -35,6 +35,10 @@ priv struct OwnAddress { pub address: std.sys.SocketAddr, pub sequence: u64, pub
 priv struct Stray { pub to: std.sys.SocketAddr, pub data: [u8; 8] }
 
 priv struct Reach {
+    /// Whoever drives this has said that it may: see `allow_reach`. Until then the peer hears no address of ours, and nothing goes to one that it names.
+    priv on: bool = false
+    /// For tests on one machine: see `may_be_asked`.
+    priv local: bool = false
     /// Both sides know of it. The most addresses that the peer tries, and that we do.
     pub agreed: bool = false
     priv their_most: u64 = 0
@@ -76,6 +80,26 @@ priv fn agree_to_reach(mut c: Connection, p: bquic.tls.TransportParameters) {
     c.reach.our_most = c.streams.limits.nat_addresses
 }
 
+/// Whether this connection may look for a direct way: to be said once it is known who the peer is, for it then hears where we are, and has us send to where
+/// it says. What it named before is as if it had not been said, but for a server's own addresses. `local`: for tests on one machine.
+pub fn Connection.allow_reach(mut c: Connection, on: bool, local: bool = false) {
+    c.reach.local = local
+    if c.reach.on == on { return }
+    if !on {
+        c.set_addresses([])
+        for t in mut c.reach.theirs { t.left = 0; t.due = false }
+        if is_server(c) { c.reach.theirs.clear() }
+        c.reach.asked.clear()
+        c.reach.answers.clear()
+        c.reach.open.clear()
+        c.reach.again_at = .None
+    }
+    c.reach.on = on
+}
+
+/// Whether `allow_reach` said yes.
+pub fn Connection.may_reach(c: Connection) -> bool { c.reach.on }
+
 /// IPv4 as it is, where it was written as IPv6 (::ffff:a.b.c.d).
 priv fn plain(a: std.sys.SocketAddr) -> std.sys.SocketAddr {
     let .V6(ip) = a.ip() else { return a }
@@ -87,7 +111,7 @@ priv fn plain(a: std.sys.SocketAddr) -> std.sys.SocketAddr {
 
 /// Says at which addresses this side may be reached now. A server's are told to the client at once, a client's with its next round.
 pub fn Connection.set_addresses(mut c: Connection, addresses: [std.sys.SocketAddr]) {
-    if !c.reach.agreed { return }
+    if !c.reach.agreed || !c.reach.on { return }
     for a in mut c.reach.own {
         let known = a.address
         if !addresses.any({ x => plain(x) == known }) && !a.gone { a.gone = true; a.due = true }
@@ -120,7 +144,7 @@ pub fn Connection.knows_reach(c: Connection) -> bool { c.reach.agreed }
 /// Begins a round, and forgets the one before. False: only a client may, and only if it has addresses of its own to name.
 pub fn Connection.reach_out(mut c: Connection, now: std.time.Instant) -> bool {
     advance_clock(mut c, now)
-    if is_server(c) || !c.reach.agreed || !c.confirmed || !(c.phase is .Open) || c.reach.own.is_empty() { return false }
+    if is_server(c) || !c.reach.agreed || !c.reach.on || !c.confirmed || !(c.phase is .Open) || c.reach.own.is_empty() { return false }
     c.reach.round += 1
     c.reach.attempt = 0
     c.reach.asked.clear()
@@ -194,12 +218,14 @@ priv fn take_reach_frame(mut c: Connection, frame: Frame) fails { TransportError
             let address = plain(address)
             for t in mut c.reach.theirs { if t.sequence == sequence { if t.address != address { t.address = address; t.left = 0; t.due = false }; return } }
             // As there, more than we said we would try are left out without a word.
-            if c.reach.theirs.len() < c.reach.our_most && may_be_asked(address) { c.reach.theirs.push(Candidate { address, sequence }) }
+            if c.reach.theirs.len() < c.reach.our_most && may_be_asked(address, c.reach.local) { c.reach.theirs.push(Candidate { address, sequence }) }
         }
         .RemoveAddress(sequence) if !is_server(c) => c.reach.theirs.retain { t => t.sequence != sequence }
         .ReachOut { round, address } if is_server(c) => {
+            // Somebody of whom we don't know who it is, or who may not: passed over, without a word.
+            if !c.reach.on { return }
             let address = plain(address)
-            if round < c.reach.round || !may_be_asked(address) { return }
+            if round < c.reach.round || !may_be_asked(address, c.reach.local) { return }
             if round > c.reach.round {
                 c.reach.round = round
                 c.reach.attempt = 0
@@ -217,13 +243,17 @@ priv fn take_reach_frame(mut c: Connection, frame: Frame) fails { TransportError
     }
 }
 
-/// Whether a question may go there: not to everybody at once, nor nowhere.
-priv fn may_be_asked(a: std.sys.SocketAddr) -> bool {
+/// What stands for a relay and a key, and is no address of any network: fd15:707a:510b::/48, as iroh has it.
+priv const MADE_UP: [u8; 6] = [0xfd, 0x15, 0x70, 0x7a, 0x51, 0x0b]
+
+/// Whether a question may go there: not to everybody at once, nor nowhere, nor to this machine itself (but for tests, `local`), nor by a relay.
+priv fn may_be_asked(a: std.sys.SocketAddr, local: bool) -> bool {
     if a.port() == 0 { return false }
     match a.ip() {
         // 224.0.0.0 and above are for groups and broadcast; 0.x.x.x is nobody.
-        .V4(ip) => ip.octets()[0] != 0 && ip.octets()[0] < 224
-        .V6(ip) => ip.octets()[0] != 0xff && ip.octets().any({ b => b != 0 })
+        .V4(ip) => ip.octets()[0] != 0 && ip.octets()[0] < 224 && (local || ip.octets()[0] != 127)
+        // :: and ::1 have nothing in their first 15 bytes.
+        .V6(ip) => ip.octets()[0] != 0xff && !std.bytes.eq(ip.octets()[..6], MADE_UP) && (ip.octets()[..15].any({ b => b != 0 }) || (local && ip.octets()[15] == 1))
     }
 }
 
@@ -254,7 +284,7 @@ priv fn take_stray_answer(mut c: Connection, from: std.sys.SocketAddr, data: [u8
 
 /// Opens paths to where the peer answered, as far as it allows for more. As there they are backups, until whoever drives this decides.
 priv fn open_reached(mut c: Connection) {
-    if c.reach.open.is_empty() || is_server(c) { return }
+    if !c.reach.on || c.reach.open.is_empty() || is_server(c) { return }
     let (idle, now) = (c.reach_idle, c.clock)
     let wait: Vec<std.sys.SocketAddr> = []
     let all = std.mem.replace(mut c.reach.open, [])
@@ -272,7 +302,7 @@ priv fn is_known_way(c: Connection, address: std.sys.SocketAddr) -> bool {
     false
 }
 
-priv fn has_strays(c: Connection) -> bool { c.reach.agreed && (!c.reach.answers.is_empty() || c.reach.theirs.any({ t => t.due })) }
+priv fn has_strays(c: Connection) -> bool { c.reach.on && c.reach.agreed && (!c.reach.answers.is_empty() || c.reach.theirs.any({ t => t.due })) }
 
 /// Builds the questions and answers for other addresses, up to `most`, each in a datagram of its own, with the ID and a number of the path
 /// at hand, which has to be one where the peer was seen.
