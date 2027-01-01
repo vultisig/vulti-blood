@@ -325,6 +325,7 @@ get: its store is made again for nothing~app/core/quick.blood~s/if now == w.had 
 get: what changed is not in its store~app/core/quick.blood~s/if now == w.had \&\& there(STORE) \&\& there(DECOY)/if !w.had.is_empty()/~a new login is one round
 scan: export asks once it is locked~app/screens/d_export.blood~s/^    s.ask_to_scan("export")$//~Export and Add device say it
 scan: Add device asks once it is locked~app/screens/adding.blood~s/^    s.ask_to_scan("add")$//~Export and Add device say it
+scan: the page comes over a picture that is read~app/screens/scan_asks.blood~s/ || s.is_reading() || s.in_flow()/ || s.in_flow()/~two devices, both locked, with a session
 scan: an ask before its code ends at once~app/screens/scan_asks.blood~s/^    if !s.items.scans.ahead.is_empty() .*$//~Export and Add device say it
 round: the decoy has one of its own~app/core/session.blood~s/^    try { o.round(std.mem.replace(mut x.decoy.new, .None), x, now)? }/    if move std.mem.replace(mut x.decoy.new, .None) is .Some(d) { app.stored.write_all([move d])? }; try { o.round(.None, x, now)? }/~a save writes every slot once
 round: only what changed is written~app/core/stored.blood~s/if !own { if app.device.Disk.read(f)/if false { if app.device.Disk.read(f)/~a save writes every slot once
