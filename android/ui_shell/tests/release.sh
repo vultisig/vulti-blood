@@ -56,6 +56,21 @@ if grep -q application-debuggable "$d/badging"; then echo "release.sh: the relea
 java -jar "$VB_BUNDLETOOL" build-apks --bundle="$d/one/a.aab" --output="$d/u.apks" --mode=universal --aapt2="$bt/aapt2" > "$d/log" 2>&1 || { cat "$d/log" >&2; exit 1; }
 unzip -q "$d/u.apks" universal.apk -d "$d"; unzip -Z1 "$d/universal.apk" | grep -qxF lib/arm64-v8a/libapp.so
 ANDROID_HOME=$ANDROID_HOME python3 "$root/release/check.py" android "$d/one/a.apk" "$d/one/a.aab" > "$d/check" 2>&1 || { cat "$d/check" >&2; exit 1; }
+# A build that takes the released app's place (decision 74) carries the component names that Android keeps a person's choices by: AutoFill and passkeys on
+# or off, and the icon on the home screen. Each is in the code, and the app's own are not declared beside them. Any other build has none of them.
+takes() { "$bt/aapt2" dump xmltree --file AndroidManifest.xml "$1" | sed -n 's/^ *A: [^ ]*:name(0x01010003)="\([^"]*\)".*/\1/p'; }
+held="com.vulti.app.VultiAutofillService com.vulti.app.VultiCredentialService com.vulti.app.MainActivity"
+for c in $held; do if takes "$d/one/a.apk" | grep -qxF "$c"; then echo "release.sh: $c is in a build that replaces nothing" >&2; exit 1; fi; done
+VULTI_BUNDLE_ID=org.vulti.app VULTI_HOST_NAME=org.vulti.app.host VULTI_ANDROID_ID=org.vulti.app VULTI_APP_NAME=Vulti REPLACES_RELEASED=yes release "$d/libapp.so" "$d/over/a.apk" "$d/over/a.aab" || { cat "$d/log" >&2; exit 1; }
+takes "$d/over/a.apk" > "$d/names"
+for c in $held; do grep -qxF "$c" "$d/names" || { echo "release.sh: an update would forget the choice kept by $c" >&2; exit 1; }; done
+for c in Fill Passkeys; do if grep -qxF "com.vulti.blood.$c" "$d/names"; then echo "release.sh: two of $c are declared" >&2; exit 1; fi; done
+[ "$(grep -c LAUNCHER "$d/names")" = "$(takes "$d/one/a.apk" | grep -c LAUNCHER)" ]
+# aapt2 does not complete the name that an alias points at, and Android refuses a package whose alias points at nothing.
+to=$("$bt/aapt2" dump xmltree --file AndroidManifest.xml "$d/over/a.apk" | sed -n 's/^ *A: [^ ]*:targetActivity([^)]*)="\([^"]*\)".*/\1/p')
+grep -qxF "$to" "$d/names" || { echo "release.sh: the icon points at ${to:-nothing}, which is no activity here" >&2; exit 1; }
+unzip -p "$d/over/a.apk" classes.dex > "$d/dex"
+for c in VultiAutofillService VultiCredentialService; do grep -a -q -F "Lcom/vulti/app/$c;" "$d/dex" || { echo "release.sh: $c is declared and not there" >&2; exit 1; }; done
 # A test build beside it: signed with the key made here, to be debugged, under the lab's id; the check says so.
 unset VULTI_ANDROID_ID VULTI_APP_NAME
 sh "$here/apk.sh" "$d/libapp.so" "$d/test/a.apk" "$d/test/a.aab" > "$d/log" 2>&1 || { cat "$d/log" >&2; exit 1; }
