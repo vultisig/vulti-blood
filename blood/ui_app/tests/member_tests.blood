@@ -320,9 +320,31 @@ fn sketch_of(o: app.setup_screens_tests.One, how: u64) -> (Vec<u8>, Vec<u8>) nee
     } catch { app.call.Fault { .. } => ([], []) } }
 }
 
+/// What `o` has in its log beside the vault and `ids` does not list, each record as a delta of its own.
+fn lacking(o: app.setup_screens_tests.One, ids: [u8]) -> Vec<Vec<u8>> needs { key_shares.Vc } {
+    provide { app.device.Memory(o.f) } { try {
+        let .Some(x) = app.beside.held() else { return [] }
+        let h = move x
+        defer h.end()
+        let (mine, theirs) = (app.link.read(app.beside.summary_of(h.log)?)?.texts("records"), app.link.read(ids)?.texts("records"))
+        let out: Vec<Vec<u8>> = []
+        for one in mine {
+            if theirs.contains(one) { continue }
+            let t = "{\"records\":["
+            let first = true
+            for x in mine { if x != one { t.push("${if first { "" } else { "," }}\"$x\""); first = false } }
+            t.push("],\"retired\":[]}")
+            out.push(app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_delta_for(h.log, std.bytes.of_str(t), mut out))?)
+        }
+        out
+    } catch { app.call.Fault { .. } => [] } }
+}
+fn log_reads(o: app.setup_screens_tests.One) -> u64 { std.sync.Shared.with_mutex<app.device.Files, u64>(o.f, |mut f: app.device.Files| -> u64 { f.reads() }) }
+
 @timeout(ms: 240000)
 test "what a log holds is said as a sketch: with the same log nothing more, else what it lacks, and where the sketch hid something all the ids once" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let read: Vec<u64> = []
         let all: Vec<str> = []
         for other in [0u64, 1, 2] {
             let k = app.core_tests.soft_of(1)?
@@ -330,6 +352,8 @@ test "what a log holds is said as a sketch: with the same log nothing more, else
             let e = app.share_host_tests.eve(move k)
             app.auto_tests.change(mut t.b, "elm.example", T0 + 10)
             app.auto_tests.change(mut t.b, "fir.example", T0 + 11)
+            app.auto_tests.change(mut t.a, "oak.example", T0 + 12)
+            app.auto_tests.change(mut t.a, "yew.example", T0 + 13)
             t.pass(7)
             let mine = mark(t.b)
             unopened(mut t, other)
@@ -358,15 +382,33 @@ test "what a log holds is said as a sketch: with the same log nothing more, else
                 out.push(app.auto_tests.steps(t.b))
                 t.pass(3)
             }
-            all.push(move out)
             // Once for all the sessions of an opening, as the addresses.
-            let reads = std.sync.Shared.with_mutex<app.device.Files, u64>(t.b.f, |mut f: app.device.Files| -> u64 { f.reads() })
+            let reads = log_reads(t.b)
             if other > 0 { if reads != 1 { std.sys.Stdio.eprintln("read $reads times") }; assert reads == 1 }
+            // Two records come, some seconds apart; then another session.
+            let new = lacking(t.a, sketches[0].1)
+            assert new.len() >= 2
+            std.sync.Shared.with_mutex<app.device.Files, ()>(t.b.f, |mut f: app.device.Files| f.count(app.beside.LOG))
+            for turn in [0u64, 1] {
+                out.push("\ntakes $turn: ${come_full(mut t, mut e, "Phone B", "", mine, 1, true, true, true)} ")
+                for n in 0..14u64 {
+                    if turn == 0 && (n == 1 || n == 7) {
+                        let m = app.link.message("records")
+                        m.log("delta", new[if n == 1 { 0 } else { 1 }])
+                        let _ = e.send(move m, t.wire)
+                    }
+                    for w in told(mut e, t.wire).split(", ") { if w.starts_with("log_sketch ") { out.push("$n: log_sketch, ") } else if !w.is_empty() { out.push("$n: $w, ") } }
+                    t.pass(1)
+                }
+            }
+            read.push(log_reads(t.b))
+            all.push(move out)
             e.end()
             t.end()
         }
+        if read[1] != read[2] { std.sys.Stdio.eprintln("read ${read[1]} and ${read[2]} times") }
         let parts = all[0].split("\n")
-        let good = parts.len() == 4 && !parts[1].contains("log_summary") && !parts[1].contains("records ") && parts[2].contains("1: records ") && !parts[3].contains(" 1: records") && parts[3].split("log_summary").len() == 2 && parts[3].contains("51: records, ")
+        let good = parts.len() == 6 && parts[4].contains("2: log_more ") && parts[4].contains("8: log_more ") && parts[4].contains("2: log_fp ") && read[1] == read[2] && !parts[1].contains("log_summary") && !parts[1].contains("records ") && parts[2].contains("1: records ") && !parts[3].contains(" 1: records") && parts[3].split("log_summary").len() == 2 && parts[3].contains("51: records, ")
         if !good || all[0] != all[1] || all[0] != all[2] { for a in all { std.sys.Stdio.eprintln(a) } }
         assert good
         for p in parts[1..] { assert p.contains("log_sketch, ") }

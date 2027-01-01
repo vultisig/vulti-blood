@@ -85,8 +85,11 @@ whose activity is here is said by another number~app/core/auto.blood~s/^    let 
 another device's activity is kept by another list~app/core/auto.blood~/^fn box_came/,/^}/s/= mains(s) else/= own(s) else/~a device whose main vault is not open
 whose files are offered is said by another list~app/core/auto.blood~/^fn offer_files/,/^}/s/= mains(s) else/= own(s) else/~a device whose main vault is not open
 the log that sessions go by is another one~app/core/auto.blood~/^fn log_here(/,/^}/s/if opened(s) {/if s.open.there() {/~what a log holds is said as a sketch
-the log beside the vault is read for each session~app/core/auto.blood~s/ || s.sharing.auto.copy == 0 { copy_goes/ || true { copy_goes/~what a log holds is said as a sketch
+the log beside the vault is read for each session~app/core/auto.blood~s/^    if s.sharing.auto.copy_of != s.open.unlocked { copy_goes/    if true { copy_goes/~what a log holds is said as a sketch
 the log's fingerprint is another one's~app/core/auto.blood~/^fn log_fp(/,/^}/s/if !opened(s) {/if !s.open.there() {/~what a log holds is said as a sketch
+where there is no log beside the vault it is looked for again and again~app/core/auto.blood~s/^    if s.sharing.auto.copy_of != s.open.unlocked { copy_goes/    if s.sharing.auto.copy_of != s.open.unlocked || s.sharing.auto.copy == 0 { copy_goes/~where there is no log beside the vault
+what came is said at once by another rule~app/core/auto.blood~s/^            if r.ch.held { r.looked_at = 0 }$/            if r.ch.held \&\& !s.open.there() { r.looked_at = 0 }/~what a log holds is said as a sketch
+the fingerprint of an open log is an old one~app/core/auto.blood~s/ \&\& x.1 == at { return x.2.clone() }/ { return x.2.clone() }/~an open device takes records from a locked one
 a locked device says later what it has now~app/core/auto.blood~s/^            if r.ch.held { r.looked_at = 0 }$//~an open device has records that a locked one lacks
 what a sketch hid never comes out~app/core/auto.blood~s/^    if r.listed_for.contains(both) { return }$/    if r.held_seq < u64.MAX { return }/~what a log holds is said as a sketch
 all the ids go again and again~app/core/auto.blood~s/^    r.listed_for.push(move both)$//~what a log holds is said as a sketch

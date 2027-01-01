@@ -194,7 +194,7 @@ pub struct Auto {
     /// That log itself, one of the core's objects, and for which opening it was read: only while a vault is open that is not the main one (`log_here`).
     copy: u64 = 0
     copy_of: u64 = 0
-    open_fp: Option<(u64, Vec<u8>)> = .None
+    open_fp: Option<(u64, u64, Vec<u8>)> = .None
     held_open: bool = false
     /// Somebody looks at the window again: said to the road once.
     front: bool = false
@@ -435,7 +435,7 @@ pub fn connected(s: app.App) -> Vec<(str, str)> needs { app.link.Link } {
 pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, app.host.Host, app.Worker, key_shares.Vc } {
     if std.mem.replace(mut s.sharing.auto.front, false) { app.link.Link.front() }
     // A lock ends it, and the next opening reads its own.
-    if s.sharing.auto.copy != 0 && (!s.open.there() || s.sharing.auto.copy_of != s.open.unlocked) { copy_goes(mut s) }
+    if s.sharing.auto.copy_of != 0 && (!s.open.there() || s.sharing.auto.copy_of != s.open.unlocked) { copy_goes(mut s) }
     let slept = app.link.Link.slept()
     let woke = slept != s.sharing.auto.slept
     if woke {
@@ -1029,7 +1029,7 @@ fn Ids.since(i: Ids, old: Ids) -> Option<Ids> {
 fn log_here(mut s: app.App) -> (u64, bool) needs { app.device.Disk } {
     if opened(s) { return (s.open.stored.log, false) }
     if !s.open.there() { return (app.beside.log_held(), true) }
-    if s.sharing.auto.copy_of != s.open.unlocked || s.sharing.auto.copy == 0 { copy_goes(mut s); s.sharing.auto.copy = app.beside.log_held(); s.sharing.auto.copy_of = s.open.unlocked }
+    if s.sharing.auto.copy_of != s.open.unlocked { copy_goes(mut s); s.sharing.auto.copy = app.beside.log_held(); s.sharing.auto.copy_of = s.open.unlocked }
     (s.sharing.auto.copy, false)
 }
 fn ended(log: u64, ends: bool) { if ends { app.call.end(log) } }
@@ -1049,9 +1049,11 @@ fn summary(mut s: app.App) -> Option<Vec<u8>> needs { app.device.Disk } {
 /// Its fingerprint; "" where there is none.
 fn log_fp(mut s: app.App) -> Vec<u8> needs { app.device.Disk } {
     if !opened(s) { return if summary(mut s).is_some() { s.sharing.auto.held_fp.clone() } else { [] } }
-    if s.sharing.auto.open_fp is .Some(x) { if x.0 == s.open.version { return x.1.clone() } }
+    // By the log itself: records are in it before the vault has another version.
+    let (of, at) = (s.open.unlocked, s.log_version())
+    if s.sharing.auto.open_fp is .Some(x) { if x.0 == of && x.1 == at { return x.2.clone() } }
     let f = try { fingerprint(s.open.stored.log)? } catch { app.call.Fault { .. } => return [] }
-    s.sharing.auto.open_fp = .Some((s.open.version, f.clone()))
+    s.sharing.auto.open_fp = .Some((of, at, f.clone()))
     f
 }
 fn fingerprint(log: u64) -> Vec<u8> fails { app.call.Fault } { app.call.plain(32, |mut out| mac.log.vb_mac_vault_log_fingerprint(log, mut out))? }
@@ -1110,7 +1112,8 @@ fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link, 
     let now = ids_of(b)
     let new: Option<Ids> = if r.said is .Some(was) { now.since(was) } else { .None }
     if new is .Some(n) { if n.records.is_empty() && n.retired.is_empty() && r.said is .Some(was) { if was.records.len() == now.records.len() && was.retired.len() == now.retired.len() { return } } }
-    if r.reads_more && new is .Some(n) {
+    // Who reads a sketch reads this too, whether or not it has a log to tell of.
+    if (r.reads_more || r.ch.held) && new is .Some(n) {
         if !(n.records.is_empty() && n.retired.is_empty()) {
             let m = app.link.message("log_more")
             m.bytes("summary", n.whole())

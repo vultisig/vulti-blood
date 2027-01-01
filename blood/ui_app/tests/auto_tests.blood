@@ -160,6 +160,42 @@ test "an open device has records that a locked one lacks: they go by the sketch,
     } catch { e => why(e) } }
 }
 
+test "an open device takes records from a locked one: its fingerprint is that of the log with them, each time it says it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        // B's change is in its log, and A has not seen it.
+        change(mut t.b, "elm.example", T0 + 10)
+        t.rounds(2)
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.meet("Phone B", "Mac A")
+        let said: Vec<str> = []
+        for _ in 0..16u64 {
+            t.pass(1)
+            for r in t.a.w.s.sharing.auto.runs { if r.step == .Kept && !r.fp_said.is_empty() { let h = std.enc.hex_str(r.fp_said); if said.is_empty() || said[said.len() - 1] != h { said.push(h) } } }
+        }
+        let same = t.a.w.s.sharing.auto.runs.any({ r => !r.fp_said.is_empty() && r.fp_said == r.fp_theirs })
+        if said.len() > 2 || !same { std.sys.Stdio.eprintln("said ${said.len()} fingerprints, same $same") }
+        assert there(t.a, "elm.example") && same && said.len() <= 2
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "where there is no log beside the vault it is looked for once in an opening" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(3, true)?
+        assert app.refresh_tests.unlock_as("some other name", mut t.b, mut t.c, true, t.wire) == "unlocked unlocked"
+        provide { app.link.Wire(t.wire, "Phone C") } { app.auto.end_all(mut t.c.w.s) }
+        t.b.w.s.sharing.auto.held = .None
+        std.sync.Shared.with_mutex<app.device.Files, ()>(t.b.f, |mut f: app.device.Files| { let _ = f.take(app.beside.LOG); f.count(app.beside.LOG) })
+        t.meet("Mac A", "Phone B")
+        t.pass(30)
+        let reads = std.sync.Shared.with_mutex<app.device.Files, u64>(t.b.f, |mut f: app.device.Files| -> u64 { f.reads() })
+        if reads != 1 { std.sys.Stdio.eprintln("read $reads times, ${steps(t.b)}") }
+        assert reads == 1 && steps(t.b) == "kept "
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "an open device and a locked one that stay connected: what is saved and changed meanwhile goes too, and the lock ends it" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(2, false)?
