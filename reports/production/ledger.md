@@ -1,6 +1,6 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main e36f1cbd (2027-01-01T01:34:07+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main 933a57d8 (2027-01-01T01:34:49+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. **run**: a check exists and has not been run or reported there. **device**: needs a device (which and what: below). **nobody**: no check or no owner of one (who should: below). **as released**: the released app has it alike and decision 55 keeps it. Column **E** is the owner's: shown, not counted. The extensions rewritten in Blood are a plan and no condition: left out. 
 
@@ -55,8 +55,8 @@ Reds first; then the open cells that need work of ours. Details and sources per 
 | Wear | 32-bit build off the pin (upgrade, core, speed) | a real watch; clean build |
 | Windows | released store not taken over; picture wipe patch unapplied; core speed | a PC with TPM and Hello; features and walks |
 | Linux | photo of a code; released store taken over by no build; secrets; core speed | a real desktop; look; walks |
-| Safari ext. | none shown | a Mac for almost everything |
-| Chrome, Edge, Firefox ext. | features not all | a person in real browsers; no checks for secrets, speed, look, store form |
+| Safari ext. | none shown | a Mac for almost everything (steps in `reports/ext/bar.md`) |
+| Chrome, Edge, Firefox ext. | download 8 % larger | mends on `vulti-wip/ext-bar` to land; nobody has used a screen reader; stores not run (owner) |
 | Wasm app | features; a key lies unsealed in the profile, clipboard; Touch ID stand-in | no checks for upgrade, core, speed, look, testing; a real phone |
 
 Green for the extensions under C and V means "does not apply": the zips hold no Blood code.
