@@ -253,6 +253,8 @@ The x64 program, closed network, test vaults, X11 where nothing else is said: `v
 
 **Killed in the middle of a save:** `checks/linux/killed.py`, new. A save of one login is 109 steps on the disk here (32 writes, 38 syncs, 32 renames, 7 deletes). The app was killed with SIGKILL at each of them once: before a rename, a sync or a delete, and in the middle of a write. 109 of 109: the vault opened, the two other logins were as before, the edited one was whole, 56 times with its old password and 53 times with the new, and no half file was left. In 24 of them the next start said "Could not save the vault"; in 10 of those 24 the new password was there all the same. `--torn` cuts the slots short after a kill, and the check then fails as it should. A process that is killed, not a computer that loses its power: what the disk's own cache does is not tried.
 
+**The slow tests:** `blood/ui_app/slow.sh` at `2375bfc61` on this Linux machine, from nothing: tests 18 of 18, devices, gate and walk green. Two and three devices; the onlooker with 9,260 values, and 5,690 beside other work, 0 of them tell the vault from its decoy; 520 lines of the walk, 0 wrong. Not run here: asks, iphone, notices, core, vectors, others.
+
 **What a screen reader gets:** `checks/linux/a11y.py`, the toolkit's adapter read by libatspi and by D-Bus, with both sanitizers, on the pin's Linux files: 40 of 40, and 11 broken copies of it seen. Orca itself has not spoken.
 
 Not run: a window on Fedora, a real computer, a graphics card. On arm64 the program was only started, under qemu.
