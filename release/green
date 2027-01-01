@@ -10,5 +10,5 @@ a02a426ee1c920cc1ce2e1af293601a82beca6e7 2027-01-01T11:00:51Z
 # The core       in the slow gate's run: 348 passed, 0 failed, 24 ignored
 # Windows        the full workflow, x64 and arm64: run 53114239392 at the commit itself. Its jobs "beside" (two devices on a bad network) and "clean" were not run
 # NOT in it      a Mac, a phone, Windows Hello, two real devices, a person. No cryptographer and no accessibility reviewer has seen it.
-# Known in it    a vault made by two devices over the public relays takes 142 s where it has a picture (test builds). Mended after it, in main.
+# Known in it    a vault made by two devices over the public relays takes 142 s where it has a picture. Release builds: 4.7 s since 4458; test builds: 4462.
 # The candidate  is build 4461, 60070f3f4: its slow gate and its Windows run are not through.
