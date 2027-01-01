@@ -166,6 +166,8 @@ pub fn have(c: app.session.Contents, now: u64) -> (Vec<str>, u64) {
     for p in c.pending { if p.saved_at > since { all.push((p.saved_at, tag_of_record(p.record))) } }
     std.slice.sort_by(mut all, |a, b| b.0.cmp(a.0))
     let out: Vec<str> = []
+    // What waits for the owner has its tag however old it is (`unsure`).
+    for p in c.pending { if p.saved_at <= since || all.len() > TAGS_MOST { out.push(tag_of_record(p.record)) } }
     if all.len() <= TAGS_MOST { for t in all { out.push(t.1.clone()) }; return (out, since) }
     // Too many: back to the oldest kept, and nothing at that very second is claimed.
     let from = all[TAGS_MOST - 1].0
@@ -249,6 +251,25 @@ pub fn held() -> Option<Held> needs { app.device.Disk } {
     defer app.call.end(came)
     if came != 0 { try { let _ = apply(h.log, h.vault, delta_of(came, summary_of(h.log)?)?)? } catch { app.call.Fault { .. } => () } }
     .Some(move h)
+}
+
+/// Of what this locked device sends, the records that may wait for the owner: those that waited as the vault was open last (`have`), and those that came since, of which
+/// nothing is known here. Only where more than one piece may go.
+pub fn unsure(parts: [Vec<u8>]) -> Vec<Vec<u8>> needs { app.device.Disk } fails { app.call.Fault } {
+    let out: Vec<Vec<u8>> = []
+    if parts.is_empty() || parts.len() == 1 && parts[0].len() <= app.SMALL { return out }
+    let tags: std.Set<str> = std.Set.new()
+    if kept() is .Some(m) { for t in m.texts("have") { tags.insert(t.clone()) } }
+    let came: std.Set<str> = std.Set.new()
+    let log = log_in(INBOX_LOG)
+    defer app.call.end(log)
+    if log != 0 { for t in app.link.read(summary_of(log)?)?.texts("records") { came.insert(t.clone()) } }
+    for p in parts { for t in app.link.read(p)?.texts("records") {
+        let b = try { std.enc.hex_decode_vec(t)? } catch { std.Malformed { .. } => continue }
+        let id = record_id(b)
+        if came.contains(id) || tags.contains(tag_of_record(id)) { out.push(b) }
+    } }
+    out
 }
 
 /// Every record of that copy, those that are over too.

@@ -337,9 +337,12 @@ last session: a refused save counts as told~app/core/session.blood~s/^fn Open.un
 last session: the roster keeps its own time~app/core/places.blood~s/"main.roster.json", "main.done.json", "main.alone.bin", "passkeys.json"/"main\/done.json", "main\/done.json", "main\/alone.bin", "passkeys.json"/~have one time
 soon: a name that was left stops it~app/core/device.blood~s/if code != std.os.EEXIST { fail/if true { fail/~a file that lies elsewhere too
 round: what an earlier session left is a round of its own~app/work.blood~/^    \/\/ What an earlier session left/,+1s/s.uses_to_share("")/[]/~a session makes the same saves
-waits: it goes by its size as the others~app/flow.blood~s/^    if read \&\& s.open.contents.pending.is_empty() { return if few/    if true { return if few/~what waits for the owner goes to another device behind
-waits: of many parts it stays in its own~app/flow.blood~s/^        if waits.is_empty() { continue }$/        if waits.is_empty() || !few { continue }/~what waits for the owner goes to another device behind
-waits: in no order while the log is not read~app/flow.blood~s/^    if few \&\& !read { return all }$/    if !read { return all }/~what waits for the owner goes to another device behind
+waits: it goes by its size as the others~app/flow.blood~s/^    put_last(parts, last)?$/    put_last(parts, [])?/~what waits for the owner goes to another device behind
+waits: of many parts it stays in its own~app/flow.blood~s/^        if go.is_empty() { continue }$/        if go.is_empty() || !few { continue }/~what waits for the owner goes to another device behind
+waits: in no order while the log is not read~app/flow.blood~s/^    if !read \&\& parts.len() > 1 \&\& .*$/    if !read { return parts.to_vec() }/~what waits for the owner goes to another device behind
+waits: a locked device sends all in one~app/core/auto.blood~s/^    app.put_last(parts, app.beside.unsure(parts)?)?$/    parts/~a locked device sends the smallest first
+waits: a locked device does not know what waited~app/core/beside.blood~s/came.contains(id) || tags.contains(tag_of_record(id))/came.contains(id)/~a locked device sends the smallest first
+waits: a locked device does not know what came since~app/core/beside.blood~s/came.contains(id) || tags.contains(tag_of_record(id))/tags.contains(tag_of_record(id))/~a locked device sends the smallest first
 aside: not in a session~app/core/auto.blood~s/app.aside.take(mut s, delta)?)? == 0/delta)? == 0/~a change that comes from another device before its login
 aside: not over a link~app/flow.blood~s/let rest = app.aside.take(mut s, d)?$/let rest = d.clone()/~a change that comes from another device before its login
 aside: not at the unlock~app/core/beside.blood~s/let (rest, apart) = app.aside.parted(unlocked, \(delta_of.*\))?$/let (rest, apart): (Vec<u8>, Vec<Vec<u8>>) = (\1, [])/~a change that comes from another device before its login

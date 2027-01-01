@@ -1103,15 +1103,20 @@ fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link }
     r.said = .Some(now)
 }
 
+/// The same from beside the locked vault.
+fn held_parts(theirs: [u8]) -> Vec<Vec<u8>> needs { app.device.Disk } fails { app.call.Fault } {
+    let there = app.beside.held()
+    let .Some(x) = move there else { return [] }
+    let h = move x
+    defer h.end()
+    let parts = app.parts_for(h.log, theirs)?
+    app.put_last(parts, app.beside.unsure(parts)?)?
+}
+
 /// What the other side lacks, a part for each frame; nothing when it lacks nothing.
 fn send_parts(s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     let theirs = r.theirs.whole()
-    let parts: Vec<Vec<u8>> = []
-    if opened(s) { parts = app.in_order(s, app.parts_for(s.open.stored.log, theirs)?)? }
-    else {
-        let there = app.beside.held()
-        if move there is .Some(x) { let h = move x; defer h.end(); parts = app.parts_for(h.log, theirs)? }
-    }
+    let parts = if opened(s) { app.in_order(s, app.parts_for(s.open.stored.log, theirs)?)? } else { held_parts(theirs)? }
     for p in parts {
         if is_empty(p) { continue }
         let m = app.link.message("records")

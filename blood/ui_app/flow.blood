@@ -628,32 +628,42 @@ fn listed(move b: std.bytes.Bytes) -> Vec<Vec<u8>> fails { app.call.Fault } {
     out
 }
 
-/// The order in which the open vault's log sends them: what waits for the owner behind the login it is of. With few records, of which one waits or is not looked at yet, all go
-/// in one delta; else each of the few goes alone.
+/// The order in which the open vault's log sends them: what waits for the owner behind the login it is of, and of a few the smallest first.
 pub fn in_order(s: App, parts: [Vec<u8>]) -> Vec<Vec<u8>> fails { app.call.Fault } {
+    if parts.is_empty() || parts.len() == 1 && parts[0].len() <= SMALL { return parts.to_vec() }
+    let read = s.open.shows_all()?
+    if read && s.open.contents.pending.is_empty() { return put_last(parts, [])? }
+    // So many are opened for it only as they are read: more than these in a log that is not read is a first sync that still comes in, and each takes 0.4 ms here.
+    if !read && parts.len() > 1 && app.session.log_size(s.open.stored.log)? > s.open.contents.log_of + UNREAD_MOST { return parts.to_vec() }
+    let last: Vec<Vec<u8>> = []
+    for p in parts { for b in app.aside.parted(s.open.unlocked, p)?.1 { last.push(b.clone()) } }
+    put_last(parts, last)?
+}
+/// The same of the log of a locked device, which opens none of it: `last` are those that it cannot answer for.
+pub fn put_last(parts: [Vec<u8>], last: [Vec<u8>]) -> Vec<Vec<u8>> fails { app.call.Fault } {
     let all = parts.to_vec()
     let few = all.len() == 1
-    if all.is_empty() || few && all[0].len() <= SMALL { return all }
-    let read = s.open.shows_all()?
-    if read && s.open.contents.pending.is_empty() { return if few { small_first(all[0]) } else { all } }
-    if few && !read { return all }
-    // So many are opened for it only as they are read: more than these in a log that is not read is a first sync that still comes in, and each takes 0.4 ms here.
-    if !read && app.session.log_size(s.open.stored.log)? > s.open.contents.log_of + UNREAD_MOST { return all }
-    let last: Vec<str> = []
+    if last.is_empty() { return if few && all[0].len() > SMALL { small_first(all[0]) } else { all } }
+    let late: std.Set<str> = std.Set.new()
+    for b in last { late.insert(std.enc.hex_str(b)) }
+    let end: Vec<str> = []
     for p in mut all {
-        let (rest, waits) = app.aside.parted(s.open.unlocked, p)?
-        if waits.is_empty() { continue }
-        if few { return all }
-        p = rest
-        for b in waits { last.push(std.enc.hex_str(b)) }
+        let m = app.link.read(p)?
+        let (stay, go): (Vec<str>, Vec<str>) = ([], [])
+        for x in m.texts("records") { if late.contains(x) { go.push(x.clone()) } else { stay.push(x.clone()) } }
+        if go.is_empty() { continue }
+        // Nothing goes before them.
+        if few && stay.is_empty() { return all }
+        m.set("records", app.link.texts_json(stay))
+        p = m.whole()
+        for x in go { end.push(x.clone()) }
     }
-    if few { return small_first(all[0]) }
-    if !last.is_empty() {
-        let m = app.link.In {}
-        m.set("records", app.link.texts_json(last))
-        m.set("retired", std.bytes.of_str("{}"))
-        all.push(m.whole())
-    }
+    if end.is_empty() { return all }
+    if few && all[0].len() > SMALL { all = small_first(all[0]) }
+    let m = app.link.In {}
+    m.set("records", app.link.texts_json(end))
+    m.set("retired", std.bytes.of_str("{}"))
+    all.push(m.whole())
     all
 }
 
