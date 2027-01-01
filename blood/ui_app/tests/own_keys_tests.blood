@@ -113,7 +113,8 @@ test "a lost key is said over every screen; the new one is made only when asked 
         assert has(seen(mut w), "AXStaticText ${app.KEY_UNWRITTEN}") && app.os_names.on_each(mut w).is_empty() && w.press("Make a new key") == ""
         w.settle()
         let u = seen(mut w)
-        assert chain.with_mutex { mut c => c.asked.clone() } == [true, false, false]
+        // Once there is one, that a vault is here is said again.
+        assert chain.with_mutex { mut c => c.asked.clone() } == [true, false, false, true]
         assert has(u, "AXStaticText ${app.KEY_CHANGED}") && !has(u, "AXButton Make a new key") && !w.s.own.lost
         w.s.end_app()
     }

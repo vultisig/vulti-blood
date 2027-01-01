@@ -62,7 +62,11 @@ fn run_keys(make: bool, aside: str) -> Answer needs { app.device.Disk, app.devic
     }
     // What it told of is not here, and the person knows.
     if !aside.is_empty() { app.device.Disk.remove(app.places.HAD) }
-    let found = app.device.Keys.begin(!make && app.device_keys.vault_here())
+    let told = !make && app.device_keys.vault_here()
+    let found = app.device.Keys.begin(told)
+    // Beside a vault, here or in this device's other place, no quick key is made later in this run either, though one may just have been asked for: the keys are there, and this
+    // says so much alone.
+    if !told && found == .Ready && (app.device_keys.vault_here() || (app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}).other != 0) { let _ = app.device.Keys.begin(true) }
     // For a vault that an earlier build saved.
     if found == .Ready && !app.stored.has_no_vault() { app.places.mark_had() }
     let known: Known = if found == .Ready { compare(app.device.Keys.identity(), pinned()) } else { .Same }
