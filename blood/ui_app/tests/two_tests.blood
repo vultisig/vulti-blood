@@ -508,6 +508,25 @@ test "an answer that ends with another fingerprint is asked again at once, once 
             if n != x.2 { std.sys.Stdio.eprintln("answer ${x.0}, ${x.1[0]}: $n") }
             assert n == x.2
         }
+        // Something of A's goes after its sketch: the answer's fingerprint is without it, so that is no reason; the next one has it, and is.
+        provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } { t.a.open.save_all([app.core_tests.login("new.example", "ada", "from-A 1!", "", T0 + 9)?], T0 + 9)?; t.a.fill() }
+        for _ in 0..3 { turn(mut t.a, t.da, t.ka, t.wire, "Mac A") }
+        let went = false
+        for y in hear(mut t) { if y.0 == "delta" { went = true }; assert y.0 != "sketch" }
+        assert went
+        for x in [(true, 0u64), (false, 1)] {
+            provide { app.link.Wire(t.wire, "Mac B") } {
+                if x.0 { let d = app.link.message("delta"); d.log("delta", b"{\"records\":[],\"retired\":{}}"); d.num("n", 0); t.b.flow.ch.send(move d)? }
+                let m = app.link.message("fp")
+                m.bytes("fp", if x.0 { Vec.filled<u8>(32, 11) } else { Vec.filled<u8>(32, 12) })
+                t.b.flow.ch.send(move m)?
+            }
+            for _ in 0..3 { turn(mut t.a, t.da, t.ka, t.wire, "Mac A") }
+            let n: u64 = 0
+            for y in hear(mut t) { if y.0 == "sketch" { n += 1 } }
+            if n != x.1 { std.sys.Stdio.eprintln("something went, answer ${x.0}: $n") }
+            assert n == x.1
+        }
         t.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
