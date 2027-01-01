@@ -6,7 +6,8 @@
 const { serve, app, pw, fs } = require('./few.cjs'), path = require('path'), [, , WHAT, PAGE, DIR, FROM = 0, TO = 29] = process.argv, L = 'laptop'
 // The pictures to hide in: the app's own six for every fifth, else drawn here by a fixed seed. Sizes from the least a key fits in to what a camera gives.
 const SIZES = [[256, 256], [300, 300], [480, 320], [640, 480], [800, 600], [1024, 768], [1200, 1600], [1920, 1080], [3000, 2000], [4000, 3000]], KINDS = ['photo', 'flat', 'gradient', 'grey', 'stripes', 'dark']
-const plan = n => n % 5 === 4 ? { gallery: n / 5 | 0 } : { kind: KINDS[n % 6], size: SIZES[n % 10], type: n % 2 ? 'image/jpeg' : 'image/png' }
+// The drawn ones are counted by themselves, so that every size comes, and every kind as PNG and as JPEG.
+const plan = n => { if (n % 5 === 4) return { gallery: n / 5 | 0 }; const m = n - (n / 5 | 0); return { kind: KINDS[m % 6], size: SIZES[m % 10], type: (m / 6 | 0) % 2 ? 'image/jpeg' : 'image/png' } }
 const draw = ([kind, [w, h], type, seed]) => {
   const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w; c.height = h; let s = seed * 7919 + 1; const r = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648
   if (kind === 'flat') { x.fillStyle = '#c9d4e8'; x.fillRect(0, 0, w, h); for (let i = 0; i < 6; i++) { x.fillStyle = `rgb(${r() * 255 | 0},${r() * 255 | 0},${r() * 255 | 0})`; x.fillRect(r() * w, r() * h, r() * w / 2, r() * h / 2) } }
@@ -21,7 +22,7 @@ const draw = ([kind, [w, h], type, seed]) => {
   return c.toDataURL(type, .88).split(',')[1]
 }
 ;(async () => {
-  const s = await serve(PAGE, 'index.html'), kind = process.env.BROWSER || 'chromium', b = await pw[kind].launch({ executablePath: process.env.BROWSER_PATH || undefined, channel: process.env.CHANNEL || undefined }); let good = 0, bad = 0; console.log(kind, b.version())
+  const s = await serve(PAGE, 'index.html'), kind = process.env.BROWSER || 'chromium', b = await pw[kind].launch({ executablePath: process.env.BROWSER_PATH || undefined, channel: process.env.CHANNEL || undefined }); let good = 0, bad = 0, no = 0; console.log(kind, b.version())
   const todo = WHAT === 'make' ? Array.from({ length: +TO - +FROM + 1 }, (_, i) => String(+FROM + i).padStart(2, '0')) : fs.readdirSync(DIR).filter(n => fs.existsSync(path.join(DIR, n, 'picture.png'))).sort()
   for (const n of todo) {
     const D = path.join(DIR, n), at = f => path.join(D, f), c = await b.newContext({ viewport: { width: 1280, height: 860 }, acceptDownloads: true, reducedMotion: 'reduce', serviceWorkers: 'block' }), p = await c.newPage(), a = app(p); let what = ''
@@ -38,7 +39,7 @@ const draw = ([kind, [w, h], type, seed]) => {
         if (q.kind) { const data = await p.evaluate(draw, [q.kind, q.size, q.type, +n]); await a.act(L, 'Upload a picture'); await p.waitForTimeout(500); if (!await p.locator('#laptop .chooser').count()) await a.act(L, 'Files').catch(() => a.act(L, 'Choose')); await give('', { name: 'mine.' + q.type.slice(6), mimeType: q.type, buffer: Buffer.from(data, 'base64') }) }
         else { const all = await p.evaluate(() => demo.all.laptop.tree().nodes.filter(n => / picture \d+$/.test(n.text)).map(n => n.text)); await a.act(L, all[q.gallery % all.length]) }
         await Promise.race([a.until(L, 'Save to Files', 400000), p.waitForFunction(() => /too |can't|cannot|another/i.test(demo.all.laptop.tree().nodes.filter(n => n.role === 6 || n.role === 2).map(n => n.text).join(' ')), null, { timeout: 400000 })]).catch(() => {})
-        if (!(await a.text(L)).includes('Save to Files')) { fs.writeFileSync(at('refused.txt'), await a.text(L)); fs.rmSync(at('name.txt')); good++; console.log(n, what, '| REFUSED by the app:', (await a.text(L)).slice(0, 260)); continue }
+        if (!(await a.text(L)).includes('Save to Files')) { fs.writeFileSync(at('refused.txt'), await a.text(L)); fs.rmSync(at('name.txt')); no++; console.log(n, what, '| REFUSED by the app:', (await a.text(L)).slice(0, 260)); continue }
         await key('picture.png'); await down('Save a backup…', 'first.vultibackup'); await here('unlocked|seconddevice'); if ((await a.text(L)).startsWith('seconddevice')) await a.act(L, 'Not now'); await here('unlocked')
         await a.login(`host${n}.example`); await a.until(L, `host${n}.example`); await a.act(L, 'Settings', 'Backup and export'); await down('Save encrypted backup', 'backup.vultibackup'); fs.rmSync(at('first.vultibackup'))
         fs.writeFileSync(at('entries.tsv'), `host${n}.example\tada\tMade-up 1!\t\n`); good++; console.log(n, what, '| made,', fs.statSync(at('picture.png')).size, 'bytes')
@@ -50,5 +51,5 @@ const draw = ([kind, [w, h], type, seed]) => {
     } catch (e) { bad++; console.log(n, what, '| FAIL', e.message.slice(0, 500)) }
     await c.close()
   }
-  await b.close(); s.close(); console.log(good, 'good,', bad, 'bad'); process.exit(bad ? 1 : 0)
+  await b.close(); s.close(); console.log(good, 'good,', no, 'refused by the app,', bad, 'bad'); process.exit(bad ? 1 : 0)
 })()
