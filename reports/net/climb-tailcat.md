@@ -82,3 +82,18 @@ One machine, on four cores and on one: the stream's time 0.47 to 0.93, processor
 ## One machine, after round 1
 
 15 rounds, ours to ours: by relay 100 KB 0.48 to 0.55, 1 MB 0.41 to 0.52, 16 MB 0.46 to 0.49; direct 100 KB 0.48 to 0.50, 1 MB 0.91 to 1.00, 16 MB 1.10 to 1.31. 16 MB that ours sends to Go, direct: 1.58.
+
+## Everything away for a while, by tailcat's relay alone (1 January 2027)
+
+Two whole apps, 100 ms there and back, 12 pairs at once on four cores; a login saved 3 s before the line is back; from its being back to the login on the other device.
+
+| away | | median | worst |
+|---|---|---|---|
+| 45 s, before | 94 | 3.2 s | 31.9 and 33.1 s, the next 4.4 |
+| 45 s, after | 180 | 1.8 s | 2.8 s |
+| 170 s, after | 20 | | 6.3 s |
+
+The listener's connection to its relay was the one of before the cut. It was asked whether it is still there only when another connection of the same program came to the relay, that is when this side dialled; in the long runs its
+last dial had ended a second before the line was back. Sync speed saw the same from outside, in the system's own counters: what the listener said stood in the queue until TCP's next try, 33 s after the one before. Now a dial that cannot
+come to the relay has the listener ask as well, so the dead connection is given up while the line is still away; once the listener is at the relay again everybody without a session is dialled at once; and who says hello twice makes it ask,
+with five seconds for the answer and, where none came, pauses from a minute to half an hour.
