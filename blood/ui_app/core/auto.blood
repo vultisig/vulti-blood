@@ -184,6 +184,11 @@ pub struct Auto {
     held_open: bool = false
     /// A login was saved here while it is locked: whoever takes it is dialled at once, and not with the next round.
     saved: bool = false
+    /// When a person last used what is shared with this device (`seeks_owners`), and whether that was just now.
+    used_at: u64 = 0
+    used: bool = false
+    touched: u64 = 0
+    shipped: bool = false
     /// `Ship.unplaced`, as it was when the owner's devices were last asked for it: once for each answer.
     unplaced: str = ""
     /// Somebody looks at the window again: said to the road once.
@@ -246,6 +251,27 @@ fn say_known(mut s: app.App) needs { app.device.Disk, app.link.Link } {
     if s.sharing.ship is .Some(x) { for t in x.book.tcs { all.push(t.1.clone()) } }
     app.link.Link.known(all, ours)
 }
+
+/// A member is looked for by nobody: all hangs on its own dialling, and a device of the owner's that is opened tells it nothing. So it dials when it matters: each use of this app
+/// by a person (`used`) has all of them dialled at once, and then every 3 s for a minute and every 10 s till the tenth; an ask that waits, every 3 s as long as it does. Idle
+/// beyond that it is each minute, as ever, for a phone's sake and the relays'.
+const SEEK: [(u64, u64); 2] = [(60, 3000), (600, 10_000)]
+fn seeks_owners(mut s: app.App, front: bool) -> (Vec<u8>, u64) {
+    let .Some(x) = s.sharing.ship else { s.sharing.auto.shipped = false; return ([], 0) }
+    if front || s.sharing.auto.saved || s.items.asks.hurry || !s.sharing.auto.shipped { s.sharing.auto.used_at = s.now }
+    s.sharing.auto.shipped = true
+    // The window is touched again after a while. (Not each touch: who works in a vault of their own would have them dialled for hours.)
+    if s.touched_at >= s.sharing.auto.used_at + SEEK[0].0 && s.now < s.touched_at + SEEK[0].0 && s.touched_at >= s.sharing.auto.touched + SEEK[0].0 { s.sharing.auto.used = true; s.sharing.auto.used_at = s.touched_at }
+    s.sharing.auto.touched = std.num.max(s.sharing.auto.touched, s.touched_at)
+    let ms: u64 = 0
+    if s.items.asks.any_since(0, s.now) { ms = SEEK[0].1 } else { for k in SEEK { if ms == 0 && s.now < s.sharing.auto.used_at + k.0 { ms = k.1 } } }
+    let all: Vec<u8> = []
+    if ms != 0 { for t in x.book.tcs { all.push(OWNERS + t.0) } }
+    (all, ms)
+}
+/// A person uses what is shared with this device: who shares it is looked for now.
+pub fn used(mut s: app.App) { if s.sharing.ship.is_some() && s.now >= s.sharing.auto.used_at + USED_AGAIN { s.sharing.auto.used = true }; s.sharing.auto.used_at = s.now }
+const USED_AGAIN: u64 = 3
 
 /// A run by a code comes first.
 fn busy(s: app.App) -> bool {
@@ -408,7 +434,8 @@ pub fn connected(s: app.App) -> Vec<(str, str)> needs { app.link.Link } {
 }
 
 pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, app.host.Host, app.Worker, key_shares.Vc } {
-    if std.mem.replace(mut s.sharing.auto.front, false) { app.link.Link.front() }
+    let front = std.mem.replace(mut s.sharing.auto.front, false)
+    if front { app.link.Link.front() }
     let had = s.sharing.auto.synced_at
     let now_open = opened(s)
     // A save given up at Lock can still be waiting to open the roster. Do not open it again on
@@ -468,6 +495,8 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     }
     // A scan is told of alike, and only those are dialled then that have not heard.
     let waits = asks || there && (if own(s) is .Some(o) { waits_undelivered(s, o) } else { false })
+    let (often, ms) = seeks_owners(mut s, front)
+    app.link.Link.often(often, ms)
     app.link.Link.auto(there && mine, there || asks, s.sharing.auto.round, hurries(mut s) || waits, dial)
     while app.link.Link.met() is .Some(m) {
         // One that comes while a code is on the screen is let go: it is in no list of sessions.
@@ -499,8 +528,8 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
 }
 
 /// Half a code, or an ask for one, or one to scan, or what was saved while locked, waits to go, or the app was left: the others are dialled at once.
-pub fn in_hurry(s: app.App) -> bool { s.items.split.hurry || s.items.scans.hurry || s.sharing.auto.leave.hurry || s.sharing.auto.saved || s.items.asks.hurry }
-fn hurries(mut s: app.App) -> bool { let k = std.mem.replace(mut s.sharing.auto.saved, false); let a = std.mem.replace(mut s.items.split.hurry, false); let b = std.mem.replace(mut s.items.scans.hurry, false); let l = std.mem.replace(mut s.sharing.auto.leave.hurry, false); std.mem.replace(mut s.items.asks.hurry, false) || a || b || l || k }
+pub fn in_hurry(s: app.App) -> bool { s.items.split.hurry || s.items.scans.hurry || s.sharing.auto.leave.hurry || s.sharing.auto.saved || s.sharing.auto.used || s.items.asks.hurry }
+fn hurries(mut s: app.App) -> bool { let u = std.mem.replace(mut s.sharing.auto.used, false); let k = std.mem.replace(mut s.sharing.auto.saved, false); let a = std.mem.replace(mut s.items.split.hurry, false); let b = std.mem.replace(mut s.items.scans.hurry, false); let l = std.mem.replace(mut s.sharing.auto.leave.hurry, false); std.mem.replace(mut s.items.asks.hurry, false) || a || b || l || k || u }
 
 /// Another device of this vault is still to hear of the code that is on the screen here, or that it is gone.
 fn tells_of_scan(s: app.App) -> bool needs { app.device.Disk } {

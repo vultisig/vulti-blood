@@ -60,6 +60,9 @@ struct Auto {
     /// round's first dial. Else it would wait for the next round, a minute at the most, and it is then that it is most likely there.
     heard: Vec<u8> = [],
     fresh: Vec<u8> = [],
+    /// Those who are dialled again a few seconds after each end, for as long as the caller says so: they do not look for this device themselves, and all hangs on its dialling.
+    often: Vec<u8> = [],
+    often_ms: u64 = 0,
     /// When the round's first dial was due: the local network goes before it.
     opens: u64 = 0,
     early: u64 = 0,
@@ -173,6 +176,19 @@ pub fn Road.done(r: Road, sid: str, again: Option<u64>) {
             x.said = if again is .Some(_) { 2 } else { 1 }
             x.again = std.num.min(again ?? 0, 86_400) * 1000
         }
+        s.rouse()
+    })
+}
+
+/// Devices of `auto` that are dialled again so many milliseconds after each dial or session of theirs has ended, all of them each time; none: as the others.
+pub fn Road.often(r: Road, ids: [u8], ms: u64) {
+    r.all.with_mutex({ mut s =>
+        if s.auto.often == ids.to_vec() && s.auto.often_ms == ms { return }
+        // Sooner than it was: who waits by the longer one comes at once.
+        if ms < s.auto.often_ms { s.auto.often = [] }
+        s.auto.often_ms = ms
+        for id in ids { if !s.auto.often.contains(id) && !s.auto.fresh.contains(id) { s.auto.fresh.push(id) } }
+        s.auto.often = ids.to_vec()
         s.rouse()
     })
 }
@@ -337,7 +353,7 @@ fn Auto.hurried(a: Auto, d: Dialled) -> u64 {
 
 /// When the beginning of the round has it dialled again. `u64.MAX`: not any more, or it was not dialled yet.
 fn Auto.start(a: Auto, id: u8) -> u64 {
-    for r in a.starts { if r.id == id && r.ends <= START.len() && r.until < a.early { return r.until } }
+    for r in a.starts { if r.id == id && (a.often.contains(id) || r.ends <= START.len() && r.until < a.early) { return r.until } }
     std.u64.MAX
 }
 /// Whether what became of the last dial is no word on the device yet, for the next one comes in seconds.
@@ -360,6 +376,12 @@ fn Auto.failed(mut a: Auto, id: u8, now: u64) {
         for r in mut a.starts { if r.id == id { known = true; r.ends = r.ends + 1; r.until = now + START[std.num.min(r.ends, START.len()) - 1] } }
         if !known { a.starts.push(Rest { id, ends: 1, until: now + START[0] }) }
     } else { a.starts.retain { r => r.id != id } }
+    if a.often.contains(id) {
+        let due = now + a.often_ms
+        for r in a.starts { if r.id == id && r.until > now { due = std.num.min(due, r.until) } }
+        a.starts.retain { r => r.id != id }
+        a.starts.push(Rest { id, ends: 1, until: due })
+    }
     a.rest(id, now)
 }
 

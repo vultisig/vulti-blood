@@ -712,3 +712,16 @@ test "a device that becomes known in the middle of a round is dialled at once, a
         }
     }
 }
+
+test "who is dialled often is so that long after each end, for as long as that is said; the others as ever" {
+    let a = Auto { early: 60_000, often: [101u8], often_ms: 3000 }
+    for at in [500u64, 20_000, 70_000, 4_000_000] { a.failed(101, at); assert next_due(a, 101) <= at + 3000 && next_due(a, 101) > at }
+    a.often_ms = 10_000
+    a.failed(101, 5_000_000)
+    assert next_due(a, 101) == 5_010_000
+    a.failed(2, 70_000)
+    assert next_due(a, 2) == std.u64.MAX
+    a.often = []
+    assert next_due(a, 101) == std.u64.MAX
+}
+fn next_due(a: Auto, id: u8) -> u64 { a.hurried(Dialled { id, address: "vnMadeUp", busy: false, state: 0, race: Race {} }) }
