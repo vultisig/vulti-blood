@@ -72,6 +72,28 @@ test "an iPhone's app that is left locks at once, on every screen but those that
     assert std.text.join(stay, "; ") == ""
 } }
 
+test "the page that asks for the code of a vault with a watch goes at once as an iPhone's app is left, and with it what the code was for; on Android by the time" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        for page in [app.Screen.System { screen: .CodeOpen { hint: "Making new keys needs it", code: true } }, .KeyOpen] {
+            for at_once in [true, false] {
+                let b = app.items_tests.bench()?
+                defer b.end()
+                provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Phone A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+                    let w = app.walk.Walk.new(app.a11y_tests.full(0)?, "")
+                    w.settle()
+                    w.s.close()
+                    w.s.has_main = true
+                    w.s.screen = page.clone()
+                    w.s.system.wrist.after = .Device
+                    if at_once { w.s.left_page() } else { assert w.s.check_away(app.autolock.AFTER + 1) }
+                    assert w.s.screen == .Locked && w.s.system.wrist.after == .Nothing
+                    w.s.end_app()
+                }
+            }
+        }
+    }
+}
+
 test "all the screens are looked at" { assert count() == 124 }
 @timeout(ms: 120000)
 test "left for longer than the lock's time and brought back, part 1 of 8: every screen is locked" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert std.text.join(part(0)?, "; ") == "" } }
