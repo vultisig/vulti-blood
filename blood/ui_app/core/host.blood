@@ -70,7 +70,7 @@ pub enum Now {
     /// What the first run asks the person to allow (screens/d_first.blood), in its order: Text, of "network person fill passkeys extension" those that this
     /// layer answers `Job.Allow` for, "codes" where the settings of filling in have a second place, for codes, "asks" where the system has a question of its own for filling in, and "passwords" where that is without passkeys; empty: none, the welcome alone. No: no first run.
     Permits
-    /// "26.6 (1)", out of the bundle.
+    /// "26.64", out of the bundle.
     Version
     /// Text: the folder of the bundle's resources, and under it the person's languages, best first, a line for each. No: outside a bundle.
     Tongue

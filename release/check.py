@@ -45,7 +45,7 @@ class Look:
             for key in CARRIED[platform]:
                 r = subprocess.run([sys.executable, str(here / "names.py"), "--say", key], capture_output=True, text=True, env=dict(os.environ, VB_KIND="release"))
                 if not r.returncode: self.wanted.append(r.stdout.strip())
-        self.noticed, self.tops = set(), []; self.platform, self.needles, self.found, self.named, self.files, self.bytes, self.faults = platform, needles(platform), {}, {}, 0, 0, []
+        self.noticed, self.tops, self.says = set(), [], []; self.platform, self.needles, self.found, self.named, self.files, self.bytes, self.faults = platform, needles(platform), {}, {}, 0, 0, []
 
     def data(self, name, b, depth=0):
         """Returns the needles in `b`. One that a package holds only because a file inside it does is told once, for that file."""
@@ -54,6 +54,7 @@ class Look:
             if v.encode() in b or v.encode("utf-16-le") in b: self.names_seen.add(v)
         last = re.split(r"[/!]", name)[-1]
         if last == "THIRD-PARTY-NOTICES.md" and len(b) > 1000: self.noticed.add(name.split("!")[0])
+        if name.endswith("/share/vulti-blood/version"): self.says.append((name, b.decode("utf-8", "replace").strip()))
         here = {needle for needle, what, forms, only in self.needles if any(f in b for f in forms)}
         inside = self.open(name, b, depth) if depth <= 6 else set()
         for needle, what, forms, only in self.needles:
@@ -127,8 +128,8 @@ class Look:
         self.version_resource(name, b[:at])
 
     def version_resource(self, name, b):
-        """A Windows program's fixed file version is release/version's VERSION.BUILD."""
-        v, n = version(); want = [int(x) for x in f"{v}.{n}".split(".")] + [0]
+        """A Windows program's fixed file version is release/version's VERSION, and then noughts: 26.64.0.0."""
+        v, _ = version(); want = ([int(x) for x in v.split(".")] + [0, 0])[:4]
         # The last one: windows/pkg/resources.py lays the app's own behind the one Blood's linker made, which stays in the file unused.
         at = b.rfind("VS_VERSION_INFO".encode("utf-16-le") + b"\0\0\0\0\xbd\x04\xef\xfe")
         if at < 0: self.faults.append(f"{name}: no version resource"); return
@@ -158,8 +159,8 @@ class Look:
         self.cpio(name + "!payload", r.stdout, depth + 1, data)
         q = subprocess.run(["rpm", "-qp", "--qf", "%{VERSION} %{RELEASE}\n", "--scripts", "/dev/stdin"], input=b, capture_output=True)
         data(name + "!header", q.stdout, depth + 1)
-        v, n = version(); first = q.stdout.decode().splitlines()[:1]
-        if first != [f"{v} {n}"]: self.faults.append(f"{name}: version {first} is not release/version's {v} {n}")
+        v, _ = version(); first = q.stdout.decode().splitlines()[:1]
+        if first != [f"{v} 1"]: self.faults.append(f"{name}: version {first} is not release/version's {v}, release 1")
 
     def archive(self, name, z):
         names = z.namelist(); v, n = version()
@@ -184,7 +185,7 @@ class Look:
         if "manifest.json" in names:
             import json
             j = json.loads(z.read("manifest.json"))
-            if j.get("version") != f"{v}.{n}": self.faults.append(f"{name}: extension version {j.get('version')} is not {v}.{n}")
+            if j.get("version") != v: self.faults.append(f"{name}: extension version {j.get('version')} is not {v}")
 
     def capture(self, name, said):
         """Whether the phone may picture the screens, as release/capture says for this build."""
@@ -247,15 +248,17 @@ class Look:
             self.faults += watchos.faults(p, r.stdout.strip(), {f.name: f.read_bytes() for f in Path(d).iterdir()}, version())
 
     def deb(self, p):
-        v, n = version()
+        v, _ = version()
         said = subprocess.run(["dpkg-deb", "-f", str(p), "Version"], capture_output=True, text=True).stdout.strip()
-        if said != f"{v}-{n}": self.faults.append(f"{p}: version {said} is not release/version's {v}-{n}")
+        if said != v: self.faults.append(f"{p}: version {said} is not release/version's {v}")
 
     def msi(self, p):
         import tempfile
-        v, n = version()
+        sys.path.insert(0, str(here.parent / "windows/pkg"))
+        from msi_version import inside
+        v = inside(version()[0])
         said = [l.split("\t")[1].strip() for l in subprocess.run(["msiinfo", "export", str(p), "Property"], capture_output=True, text=True).stdout.splitlines() if l.startswith("ProductVersion\t")]
-        if said != [f"{v}.{n}"]: self.faults.append(f"{p}: version {said} is not release/version's {v}.{n}")
+        if said != [v]: self.faults.append(f"{p}: version {said} is not release/version's {v}")
         with tempfile.TemporaryDirectory() as t:
             r = subprocess.run(["msiextract", "-C", t, str(p)], capture_output=True)
             held = sorted(f for f in Path(t).rglob("*") if f.is_file())
@@ -291,6 +294,14 @@ def main(a):
             if a[0] == "android" and asked and asked != said.stdout.strip():
                 print(f"check: THE PACKAGE WAS ASKED FOR AS {asked}, NOT THE INSTALLED APP'S {said.stdout.strip()}: to Android it is another app, with no vault and no keys of that one"); continue
             if said.stdout.strip() not in look.names_seen: look.faults.append(f"the release name {key} = {said.stdout.strip()} is in nothing that was built")
+    # A build is called YY.BUILD and nothing else (decision 103): the number the systems count by stands in no file's name, nor in what the Linux app says of itself.
+    if not must and a[0] != "gate":
+        v, n = version()
+        for p in a[1:]:
+            for f in [Path(p), *(sorted(Path(p).rglob("*")) if Path(p).is_dir() else [])]:
+                if re.search(rf"(?<![0-9A-Za-z]){n}(?![0-9A-Za-z])", f.name): look.faults.append(f"{f}: its name holds {n}, which is for the systems; people call it {v}")
+    for name, said in look.says:
+        if said != version()[0]: look.faults.append(f"{name}: the app would say {said!r}, not {version()[0]}")
     # Every package carries the notices of what it is made from. A lone program or a folder of work is no package.
     if not must and a[0] != "gate":
         for p in a[1:]:

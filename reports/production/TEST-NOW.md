@@ -4,23 +4,26 @@ The owner, 31 December: "get all platforms ready to test as fast as possible". O
 session. **Test builds, for made-up vaults only**: no cryptographer has reviewed this; nothing here is signed with
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
-## Being built: THE CANDIDATE, 26.46 (4463), main 6714d332f4c3498a94b899d9a16e721f0994e317
+## 26.46 (4463), main 6714d332f4c3498a94b899d9a16e721f0994e317
 
-Begun 1 January 2027, 12:30 UTC, every platform, in place of 4459, 4461 and 4462. **Not green yet**: its slow runs have begun. Toolkit cffac068, the compiler as before.
-Its packages are built and walked, and **are handed out, all at once, when its slow runs are green and the walks are whole**. (The 9 s of a login saved while locked were a false
-alarm: the test's script opened the released device at one unlucky moment each time.) The web page alone is out already. **Take 4448 everywhere else, the extension too**, and use devices of one build together. **The Mac and the iPhone alone are the exception**: their agents build and try the
+**4463 is for testing; the candidate is 26.64.**
+
+**How a build is called:** from 26.64 on by one number, YY.BUILD, which rises with every build (decision 103): 26.64, 26.65 and so on, in the app, in the files' names and here.
+Every build before it said 26.46, and is told apart by the number behind it: 4448, 4463. 26.64 is the one after 4463.
+
+Begun 1 January 2027, 12:30 UTC, every platform, in place of 4459, 4461 and 4462. Toolkit cffac068, the compiler as before. Packages for everybody come with the candidate. The web page alone is out already. **Take 4448 everywhere else, the extension too**, and use devices of one build together. **The Mac and the iPhone alone are the exception**: their agents build and try the
 build that their queues name, the pair alike, with the extension that the Mac app lays in Downloads itself.
 
 **Mended in it; builds up to 4462 have these two faults:** an unlock with the other device that hung when a code was read from a picture as the Scan page opened by
 itself (the web app, 5 of 78 runs at 4459; the installed Linux app never, 100 of 100); and on an iPhone, the app that used a whole processor core after the system had taken its
-network connections back. **Files of 4455, 4459, 4461 and 4462 that somebody has already: leave them uninstalled.** Somebody who has one installed stays on it until 4463 is there; never
+network connections back. **Files of 4455, 4459, 4461 and 4462 that somebody has already: leave them uninstalled.** Somebody who has one installed stays on it until the candidate is there; never
 remove an app to go back: its vaults go with it.
 
 **Known in 4463:** after you have shared a code press Done, or the next ask waits unseen. A login picked from the browser's list after the computer has locked, or a minute after
 Get, may ask nobody for its code: Back, Get again, pick. Android: a keyboard hidden with Back does not come back at the same field (tap another first); the camera is not
 full-screen. And "Known faults and open points" below, where no build is named that mends them.
 
-To try with 4463, when it is handed out, the most wanted first, with test vaults: 1. Both phones: a large vault, a login saved and at once the home screen, twenty times; the same with the app
+To try with 4463 and later, the most wanted first, with test vaults: 1. Both phones: a large vault, a login saved and at once the home screen, twenty times; the same with the app
 swiped away right after Save; start again: every login is there. 2. In RELEASE builds: make a vault on two devices on different networks: some 5 s, in TEST builds
 (Windows TEST, `mac.sh`, `iphone.sh`) too since 4462. 3. Lock the laptop, wait a minute, ask for
 a code with the phone open; then with both locked.

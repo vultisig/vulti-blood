@@ -33,7 +33,7 @@ before="NOT READ, no DEVICE was given. Before installing: xcrun devicectl device
 cat <<X
 
 commit   $(git -C "$root" rev-parse HEAD)
-version  $VERSION ($BUILD)
+version  $VERSION
 app      $app
 program  $(shasum -a 256 "$app/VultiBlood" | cut -c1-64)
 inside   $(cd "$app" && ls -d PlugIns/*.appex Watch/*.app 2> /dev/null | tr '\n' ' ')
