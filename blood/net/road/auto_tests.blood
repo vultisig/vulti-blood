@@ -317,13 +317,33 @@ test "just after the network is back a device whose session ends is dialled at o
     a.failed(2, 200)
     assert a.hurried(d) == 240
     // From then on every two seconds, for two minutes and not only four times.
-    for at in [500u64, 12_000, 24_000, 36_000, 48_000, 110_000] { a.failed(2, at); assert a.hurried(d) == at + 2000 && a.soon(2, at) }
+    for at in [500u64, 12_000, 24_000, 36_000, 48_000, 110_000] { a.dialled(2); a.failed(2, at); assert a.hurried(d) == at + 2000 && a.soon(2, at) }
+    a.dialled(2)
     a.failed(2, 119_000)
     assert a.hurried(d) == std.u64.MAX
     // Lost, and no word yet of the network.
     let lost = Auto { early: 120_000, quick: 120_000 }
     lost.failed(2, 100)
     assert lost.hurried(d) == 1100
+}
+
+test "a link over two ways ends with two sessions: its device is dialled when one of them alone would have had it" {
+    let d = Dialled { id: 2, address: "vnMadeUp", busy: false, state: 0, race: Race {} }
+    // The first of the two said that the link is lost, and the other ends in the same turn or the next.
+    let a = Auto { early: 120_000, quick: 120_000 }
+    a.at_once(2, 100)
+    a.failed(2, 100)
+    a.failed(2, 130)
+    assert a.hurried(d) == 100
+    // After that dial it is as ever, and two ends of what came of it are one again.
+    a.dialled(2)
+    a.failed(2, 900)
+    a.failed(2, 901)
+    assert a.hurried(d) == 1900
+    a.dialled(2)
+    a.failed(2, 2500)
+    a.failed(2, 2500)
+    assert a.hurried(d) == 4500
 }
 
 test "a device that could not be reached as this one was opened is dialled again after 1, 2, 4 and 8 s, for two that open at once miss one another; then by the minute alone" {
