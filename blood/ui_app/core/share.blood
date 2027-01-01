@@ -257,6 +257,8 @@ pub struct Taking {
     /// Its device's new key, if it made one.
     key: Option<Vec<u8>> = .None
     saves: Vec<Vec<u8>> = []
+    /// When each came to this device, where that was before now.
+    came: Vec<u64> = []
     /// So many of them were looked at, by a reading of so many records.
     looked: u64 = 0
     read_of: u64 = 0
@@ -267,7 +269,8 @@ pub struct Taking {
     held: Vec<Vec<u8>> = []
     log: Vec<u8> = []
     log_of: u64 = 0
-    ids: Vec<str> = []
+    /// Those that are new, and when they were saved.
+    ids: Vec<(str, u64)> = []
     /// The records of those that were let in and are for a login that is there: they wait, and it is known whose they are.
     asks: Vec<str> = []
     entries: std.bytes.Bytes = std.bytes.Bytes.new()
@@ -323,7 +326,7 @@ pub fn Taking.step(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, k
             let id = i.text() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "accepted" } }
             let there = false
             for e in s.open.contents.entries { if e.id == id && !e.deleted { there = true } }
-            if !there { t.ids.push(id) }
+            if !there { t.ids.push((id, app.shares.saved_at(s.open, save, if t.looked <= t.came.len() { std.num.min(t.came[t.looked - 1], s.now) } else { s.now })?)) }
         } else { t.asks.push(app.beside.record_id(save)) }
         t.good.push(save)
     } else {
@@ -366,7 +369,7 @@ pub fn Taking.finish(mut t: Taking, mut s: app.App) -> Option<vault.entry.Entry>
     if !t.held.is_empty() && t.log_of != app.session.log_size(s.open.stored.log)? { t.maybe = std.mem.replace(mut t.held, []); while !t.tried(s)? { } }
     let state = app.shares.state(s.open)
     for g in t.good { app.session.add(s.open.stored.log, g)? }
-    let next = if t.ids.is_empty() { state.clone() } else { app.shares.accepted(state, t.member, t.ids)? }
+    let next = if t.ids.is_empty() { state.clone() } else { app.shares.joined(state, t.member, t.ids) }
     if t.key is .Some(k) { if next.place(t.member) is .Some(i) { next.members[i].key = k.clone() } }
     let said: Vec<app.shares.Done> = []
     if !t.good.is_empty() { said.push(app.shares.Done { kind: "saves_taken", name: t.name.clone(), count: t.good.len() }) }

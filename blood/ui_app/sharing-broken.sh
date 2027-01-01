@@ -189,7 +189,10 @@ member: the vault's own messages go to it~app/core/auto.blood~s/for r in mut s.s
 member: it is heard as a device of the vault~app/core/auto.blood~s/^    if r.role == .Member { member_says(mut s, mut r, m)?; return }$//~a member at an open device
 member: its saves are looked at before the vault is read again~app/core/share.blood~s/^    if s\.open\.shows_all()? { return true }$/    if s.open.there() { return true }/~a member's save for a site and user that came into
 member: its saves are not looked at~app/core/auto.blood~s/if c.member.is_empty() { app.session.add(s.open.stored.log, c.item\[8..\])?; .*$/app.session.add(s.open.stored.log, c.item[8..])?/~a member at a locked device
-member: at an unlock its saves wait on~app/groups/sharing.blood~s/^            app.inbox.of_members(s.open, mut t, mut theirs.saves)?$//~a member at a locked device
+member: at an unlock its saves wait on~app/groups/sharing.blood~s/^            app.inbox.of_members(s.open, mut t, mut theirs.saves, mut theirs.came)?$//~a member at a locked device
+member: a save counts from when it was taken in~app/core/share.blood~s/app.shares.saved_at(s.open, save, .*$/s.now)) }/~an owner ends the share of a login that a member had saved
+member: a save's own clock is believed~app/core/shares.blood~s/if at > came { 0 } else { at }/let _ = came; at/~an owner ends the share of a login that a member had saved
+member: a save is marked over what the owner said~app/mac/sharing.blood~s/.Some(o) => m.at > o.at, .None => true }$/.Some(_) => true, .None => true }/~a member with a choice of its own
 member: carried as the vault's own~app/core/auto.blood~s/, item, member: id.clone(), notes:/, item, notes:/~a member at a locked device
 member: any key, locked~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.id == id }/~a member at a locked device
 member: any key, open~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.id == id }/~a member with another key

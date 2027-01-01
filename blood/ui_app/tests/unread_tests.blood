@@ -206,8 +206,8 @@ test "a save whose note cannot be read waits: it is nobody's own till then, and 
                 let n = copied(o, "elm.example", member)?
                 provide { app.decoy_slot_tests.Mute(d, "main/inbox/$n.meta") } {
                     assert app.inbox.into_log(o)?.names.is_empty()
-                    let (t, saves): (app.inbox.Taken, Vec<Vec<u8>>) = (app.inbox.Taken {}, [])
-                    app.inbox.of_members(o, mut t, mut saves)?
+                    let (t, saves, came): (app.inbox.Taken, Vec<Vec<u8>>, Vec<u64>) = (app.inbox.Taken {}, [], [])
+                    app.inbox.of_members(o, mut t, mut saves, mut came)?
                     assert t.names.is_empty() && saves.is_empty()
                     assert app.inbox.carried().is_empty()
                 }
