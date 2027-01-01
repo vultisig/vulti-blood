@@ -195,6 +195,8 @@ echo "${VB_FOR:-$(uname -s)}" > "$to/for"
 echo "${VB_OVER_INSTALLED:-no}" > "$to/over-installed"
 # Which trial set a test build was made as (VB_TRIAL: screens, or try for a build a person installs beside the installed app; release/names.py).
 echo "${VB_TRIAL:-screens}" > "$to/trial"
+# Whether this release build is the dry run under the rehearsal's names (VB_DRY_RUN=yes; release/names.py).
+echo "${VB_DRY_RUN:-no}" > "$to/dry-run"
 # One small sort in the place of std's, which is made anew for each of the app's 125 calls: half a megabyte.
 python3 "$here/tidy.py" "$to/app"
 if grep -q 'fn dispatch_enqueue<' "$to/pkg/ui/step.blood"; then

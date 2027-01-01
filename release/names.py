@@ -14,6 +14,8 @@ The release names are the constants of blood/ui_app/core/own_name.blood, and now
             the tree's names. TEAM from VULTI_TEAM, STORE_IDS from VULTI_CHROME_ID and VULTI_EDGE_ID (or "-"): no default.
             With REPLACES_RELEASED=yes (decision 74, the owner's alone): NAME, ID, HOST from VULTI_APP_NAME, VULTI_BUNDLE_ID, VULTI_HOST_NAME, and what the
             released app's vault and keys are found by from release/released-names: on a Mac they are not made of its id.
+  dry run   VB_KIND=release VB_TRIAL=upgrade VB_DRY_RUN=yes: a release build with the names of the rehearsal of the update, to try what would take the released app's
+            place where it can touch nothing of it. The lab's team, no store, release/capture as it stands.
   trial     every other build, on every platform, the iPhone included. Derived from the release names, so that a test can never touch an
             installed app's folder or keys: "<NAME> Screens", "<ID>.screens" and what is made of the id (the phone's id, groups and key
             service too), "….screens.host". TEAM and PICTURED stay.
@@ -53,6 +55,11 @@ def names(platform=None, only=None):
         if k not in n: sys.exit(f"names: own_name.blood does not say {k}")
     n["CAPTURE"] = capture()
     release = os.environ.get("VB_KIND", "test") == "release"
+    if os.environ.get("VB_DRY_RUN", "no") != "no":
+        # The dry run of the build that takes the released app's place (queue 198): a release build in all but the names, the team and release/capture, for the rehearsal alone.
+        if os.environ["VB_DRY_RUN"] != "yes" or not release or os.environ.get("VB_TRIAL") != "upgrade" or os.environ.get("REPLACES_RELEASED"):
+            sys.exit("names: VB_DRY_RUN=yes goes with VB_KIND=release and VB_TRIAL=upgrade, and never with REPLACES_RELEASED")
+        n.update({k: v for k, v in released.rehearsed().items() if k in n}, PICTURED="", STORE_IDS=""); return n
     if not release and os.environ.get("VB_OVER_INSTALLED") != "yes":
         word = os.environ.get("VB_TRIAL") or "screens"
         if word not in TRIALS: sys.exit(f"names: VB_TRIAL={word} is no trial set ({' or '.join(TRIALS)})")
@@ -126,7 +133,7 @@ def check(ws):
         print(f"names: {ws} cannot be read: {e}"); return 2
     if kind not in ("test", "release"): print(f"names: {ws}/kind says {kind!r}"); return 2
     real = dict(re.findall(LINE, TREE.read_text()))
-    saved = {k: os.environ.pop(k, None) for k in ("VB_KIND", "VB_OVER_INSTALLED", "VB_FOR", "REPLACES_RELEASED", "VB_TRIAL")}
+    saved = {k: os.environ.pop(k, None) for k in ("VB_KIND", "VB_OVER_INSTALLED", "VB_FOR", "REPLACES_RELEASED", "VB_TRIAL", "VB_DRY_RUN")}
     # The trial set the workspace was made as (the file `trial`; one made before there were two has none and is "screens"), whatever is set now.
     word = (ws / "trial").read_text().strip() if (ws / "trial").is_file() else "screens"
     if word not in TRIALS: print(f"names: {ws}/trial says {word!r}"); return 2
@@ -153,13 +160,15 @@ def check(ws):
         sets = [v for n in [real, *every.values()] for v in windows_keys(n).values()]
         if len(set(sets)) != len(sets): bad.append("two of the name sets (release, trials) share a key in Windows' store")
         if w.count('Names { device: "$id device key v1", identity: "$id identity key v1"') != 1 or "{ Names.of(app.own_name.ID, folder) }" not in w: bad.append("keys_win.blood does not make its keys' names of the app's id")
+    # A dry run is one only where it was made as one and is asked about as one; anywhere else its names are a trial's in a release build, and red.
+    dry = kind == "release" and word == "upgrade" and (ws / "dry-run").is_file() and (ws / "dry-run").read_text().strip() == "yes" and saved["VB_DRY_RUN"] == "yes"
     over_it = kind == "test" and over and saved["VB_OVER_INSTALLED"] == "yes"
     for k, v in got.items():
         if k in SAME:
-            if v != (trial if kind == "test" and not over_it else real)[k]: bad.append(f"{k} is {v}")
+            if v != (trial if dry or kind == "test" and not over_it else real)[k]: bad.append(f"{k} is {v}")
             continue
-        if kind == "test" and not over_it:
-            if v == real[k]: bad.append(f"a test build has the real {k} = {v}" + (" (made with VB_OVER_INSTALLED=yes; the check was not)" if over else ""))
+        if dry or kind == "test" and not over_it:
+            if v == real[k]: bad.append(f"a {'dry run' if dry else 'test build'} has the real {k} = {v}" + (" (made with VB_OVER_INSTALLED=yes; the check was not)" if over else ""))
             elif v != trial[k]: bad.append(f"a test build's {k} = {v} is not the derived {trial[k]}")
         elif any(v == e[k] for e in every.values()): bad.append(f"a build over the installed app has the trial {k} = {v}" if over_it else f"a release build has the trial {k} = {v}")
         elif over_it and v != real[k]: bad.append(f"a build over the installed app has {k} = {v}, not its {real[k]}")
@@ -167,6 +176,7 @@ def check(ws):
     if said != [capture()]: bad.append(f"CAPTURE is {said}, and release/capture says {capture()!r} for this build")
     for b in bad: print(f"names: {ws}: {b}")
     if over_it and not bad: print(f"names: {ws}: A TEST BUILD UNDER THE INSTALLED APP'S NAMES (VB_OVER_INSTALLED=yes): IT GOES OVER THAT APP'S VAULT AND KEYS")
+    if dry and not bad: print(f"names: {ws}: A DRY RUN OF THE RELEASE KIND UNDER THE REHEARSAL'S NAMES: FOR MADE-UP VAULTS ALONE")
     return 1 if bad else 0
 
 

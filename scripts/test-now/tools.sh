@@ -37,8 +37,14 @@ export VULTI=${VULTI:-$W/vulti}; [ -d "$VULTI" ] || git clone -q https://github.
 rm -rf "$W/words"; mkdir "$W/words"; git -C "$VULTI" archive v26.9 i18n/words apple | tar -xf - -C "$W/words"; export VULTI="$W/words" VULTI_WORDS="$W/words/i18n/words"
 # The names of the app that is installed (org.vulti.blood): this is a test build all the same. UPGRADE_TEST=yes: those of the rehearsal of the update from the
 # released app (decision 102), "Vulti Upgrade Test", org.vulti.blood.upgrade: no installed app's.
-export VB_KIND=test; unset VB_TRIAL VB_OVER_INSTALLED VB_RELEASE REPLACES_RELEASED VB_APP_PATCHES
-if [ "${UPGRADE_TEST:-}" = yes ]; then export VB_TRIAL=upgrade; else export VB_OVER_INSTALLED=yes; fi
+export VB_KIND=test; unset VB_TRIAL VB_DRY_RUN VB_OVER_INSTALLED VB_RELEASE REPLACES_RELEASED VB_APP_PATCHES
+# UPGRADE_TEST=release: the same names, and a release build in all else but release/capture: what would take the released app's place, tried (queue 198).
+case ${UPGRADE_TEST:-} in
+    yes) export VB_TRIAL=upgrade ;;
+    release) export VB_TRIAL=upgrade VB_KIND=release VB_DRY_RUN=yes ;;
+    '') export VB_OVER_INSTALLED=yes ;;
+    *) die "UPGRADE_TEST is $UPGRADE_TEST: yes, release, or not set" ;;
+esac
 say() { python3 "$root/release/names.py" --say "$1"; }
 NAME=$(say NAME) ID=$(say ID)
 . "$root/release/version"; out=$W/$(git -C "$root" rev-parse --short=9 HEAD)-$(date +%H%M%S); mkdir "$out"

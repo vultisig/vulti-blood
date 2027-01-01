@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "blood/ext/browser"
 # From the one place that knows them; a release build takes them from the environment, as the app beside it does (release/names.py).
-if os.environ.get("VB_KIND") == "release":
+if os.environ.get("VB_KIND") == "release" and os.environ.get("VB_DRY_RUN") != "yes":
     HOST, NAME = [os.environ.get(n) or sys.exit(f"extension: {n} is not set: release/README.md") for n in ("VULTI_HOST_NAME", "VULTI_APP_NAME")]
 else:
     HOST, NAME = [subprocess.run(["sh", str(ROOT / "mac/ui-shell/own-name.sh"), n], capture_output=True, text=True, check=True).stdout.strip() for n in ("HOST", "NAME")]

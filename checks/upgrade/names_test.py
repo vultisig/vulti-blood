@@ -47,6 +47,21 @@ r = run("release/names.py", "--all", **{**take, "VULTI_BUNDLE_ID": "org.vulti.ot
 for w in ("linux", "windows"): r = run("release/names.py", "--all", **{**take, "VB_FOR": w}); ok(f"nor for {w}, which reads nothing of the released app's yet", r.returncode != 0 and "no " + w in r.stderr)
 ok("no other build has one of the released app's names", not any(re.search(r"org\.vulti\.(app|mac|shared)\b|com\.vulti\.host$", v) for w in ("screens", "try", "upgrade") for v in run("release/names.py", "--all", VB_TRIAL=w, VB_KIND="test").stdout.splitlines()))
 
+# The dry run of the release kind: what it is called, and that it is one only where all three words say so.
+dry = dict(VB_KIND="release", VB_TRIAL="upgrade", VB_DRY_RUN="yes")
+r = run("release/names.py", "--all", **dry); ok("the dry run of the release kind has the rehearsal's names, and no other", r.returncode == 0 and dict(l.split("=", 1) for l in r.stdout.splitlines()) == {**names, "PICTURED": ""})
+for what, e in (("a test build", {**dry, "VB_KIND": "test"}), ("another trial", {**dry, "VB_TRIAL": "screens"}), ("the released app's place", {**take, **dry})): r = run("release/names.py", "--say", "ID", **e); ok(f"there is none for {what}", r.returncode != 0 and "VB_DRY_RUN" in r.stderr)
+r = run("release/names.py", "--say", "ID", VB_KIND="release", VB_TRIAL="upgrade"); ok("a release build without the word keeps its own name", r.stdout.strip() == "org.vulti.blood")
+def made(kind, e, said):
+    """A workspace as blood/ui_app/workspace.sh leaves it, as far as --check reads it, and what --check says of it with `said` set."""
+    w = Path(tempfile.mkdtemp(dir=tmp)); (w / "app/core").mkdir(parents=True); shutil.copy(root / "blood/ui_app/core/own_name.blood", w / "app/core")
+    a = run("release/names.py", w / "app", **{**e, **({"VULTI_TEAM": "AAAAAAAAAA", "VULTI_CHROME_ID": "-", "VULTI_EDGE_ID": "-"} if kind == "release" else {})}); assert not a.returncode, a.stderr
+    for f, t in (("kind", kind), ("over-installed", "no"), ("trial", e.get("VB_TRIAL", "screens")), ("dry-run", e.get("VB_DRY_RUN", "no"))): (w / f).write_text(t + "\n")
+    return run("release/names.py", "--check", w, **said)
+r = made("release", dry, dry); ok(f"its workspace is told as one: {r.stdout.strip()[-90:]}", r.returncode == 0 and "DRY RUN" in r.stdout)
+r = made("release", dry, {"VB_KIND": "release"}); ok("and is red where nobody asks for one", r.returncode == 1 and "trial" in r.stdout)
+r = made("release", {"VB_KIND": "release"}, dry); ok("a release build is none", r.returncode == 0 and "DRY RUN" not in r.stdout)
+
 print("broken copies")
 for what, change, script in (
         ("the record: the Mac's key service made of its id", ("release/released-names", "\torg.vulti.mac", "\torg.vulti.app"), "check"),
