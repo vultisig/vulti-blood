@@ -71,6 +71,70 @@ test "the way in use is cut: what is changed then and after goes by the other, a
     } catch { e => why(e) } }
 }
 
+test "what the first connection still brings from before both knew of ways comes before all that a quicker one brings; if it ends or stands still before that, the link begins anew" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked(true, true)?
+        // Each has heard the other's first word by it long since.
+        for m in t.b.w.s.flow.ch.many { assert !m.plain }
+        // As if that were still under way, and what is changed comes by the second.
+        for m in mut t.b.w.s.flow.ch.many { m.plain = true }
+        put(t, "still.conn1", "")
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 100)
+        tick(mut t, 3)
+        assert !app.auto_tests.there(t.b, "elm.example") && in_use(t.a) == "conn2"
+        drop(t, "still.conn1")
+        for _ in 0..400u64 { if !app.auto_tests.there(t.b, "elm.example") { tick(mut t, 1) } }
+        assert app.auto_tests.there(t.b, "elm.example") && t.b.w.s.flow.on()
+        for m in t.b.w.s.flow.ch.many { assert !m.plain }
+        // It ends: nobody would send again what it had not brought.
+        for m in mut t.b.w.s.flow.ch.many { m.plain = true }
+        put(t, "over.conn1", "")
+        tick(mut t, 2)
+        assert lanes(t.b) == 0
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// A tenth of a second in which something came by the first connection, and no whole frame.
+fn crawl(mut t: app.auto_tests.Three, mut came: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    came += 1000
+    put(t, "came.conn1", "$came")
+    put(t, "acked.conn1", "$came")
+    tick(mut t, 1)
+}
+
+test "said before both knew of ways, and slower than what the next connection brings: it is there first all the same, and nothing ends" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        put(t, "clock", "1000000")
+        for x in [("ways.Mac A", "aaaaaaaa"), ("ways.Phone B", "bbbbbbbb"), ("by.conn1", "iroh"), ("way.conn1", "relay"), ("by.conn2", "near"), ("way.conn2", "local")] { put(t, x.0, x.1) }
+        t.meet("Mac A", "Phone B")
+        // A has not heard yet that B knows ways, and B has of A.
+        for _ in 0..200u64 { if t.a.w.s.flow.ch.session == 0 { t.rounds(1) } }
+        put(t, "still.conn1.Mac A", "")
+        tick(mut t, 3)
+        assert lanes(t.a) == 0 && lanes(t.b) == 1
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 100)
+        put(t, "still.conn1.Phone B", "")
+        tick(mut t, 2)
+        drop(t, "still.conn1.Mac A")
+        tick(mut t, 2)
+        assert lanes(t.a) == 1
+        // The first goes on all the while: slow, and not dead.
+        let came = 0u64
+        t.meet("Mac A", "Phone B")
+        for _ in 0..100u64 { if in_use(t.a) != "conn2" || lanes(t.b) != 2 { crawl(mut t, mut came) } }
+        assert lanes(t.a) == 2 && lanes(t.b) == 2 && in_use(t.a) == "conn2"
+        app.auto_tests.change(mut t.a, "fir.example", T0 + 110)
+        for _ in 0..3u64 { crawl(mut t, mut came) }
+        assert !app.auto_tests.there(t.b, "elm.example") && !app.auto_tests.there(t.b, "fir.example")
+        drop(t, "still.conn1.Phone B")
+        for _ in 0..30u64 { if !app.auto_tests.there(t.b, "fir.example") { tick(mut t, 1) } }
+        assert app.auto_tests.there(t.b, "elm.example") && app.auto_tests.there(t.b, "fir.example") && lanes(t.b) == 2
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "the way in use stands still, and says nothing of it: within a second the other has it, and what comes late by the first does nothing" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = linked(true, true)?

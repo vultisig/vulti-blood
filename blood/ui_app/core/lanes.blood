@@ -9,12 +9,15 @@ pub struct Lane { name: u32, sid: str, host: bool, session: u64, sent: u64 = 0, 
 /// A file's piece, which is read again when it has to go by another way: the file, where in it, and which piece.
 pub struct Source { token: u64, id: str, at: u64, seq: u64 }
 
-/// `peer`: who is at the other end of each. `dials`: this side seeks the others.
-pub struct Many { id: [u8; 16], peer: Vec<u8>, link: ways.Link, lanes: Vec<Lane> = [], named: u32 = 0, dials: bool = false, bare: u64 = 0, sources: Vec<Source> = [], tokens: u64 = 0, hand: Vec<u8> = [], wanted: Vec<(u64, u64)> = [], told: str = "", told_at: u64 = 0, told_sent: u64 = 0 }
+/// `peer`: who is at the other end of each. `dials`: this side seeks the others. `plain`: the first connection may still bring what was said
+/// before the other side had heard that this one knows ways: that comes before all that the link brings, and is in nobody's count.
+pub struct Many { id: [u8; 16], peer: Vec<u8>, link: ways.Link, lanes: Vec<Lane> = [], named: u32 = 0, dials: bool = false, bare: u64 = 0, sources: Vec<Source> = [], tokens: u64 = 0, hand: Vec<u8> = [], wanted: Vec<(u64, u64)> = [], told: str = "", told_at: u64 = 0, told_sent: u64 = 0, plain: bool = true }
 
 const VERSION: u64 = 1
 /// Frames of one lane in one turn, so that a long log holds nothing up.
 const MOST: u64 = 16
+/// Of the first connection's from before, so many lie here at once; the rest waits in the road.
+const MOST_EARLY: u64 = 64
 /// The side that did not dial seeks a way too once there was none that goes for so long, ms.
 const BOTH_AFTER: u64 = 3000
 
@@ -141,7 +144,8 @@ pub fn reread(mut c: app.link.Channel) needs { app.device.Disk, app.link.Link } 
 /// The next message, in order and once.
 pub fn take(mut c: app.link.Channel) -> Option<Vec<u8>> {
     if !c.early.is_empty() { return .Some(c.early.remove(0) ?? return .None) }
-    if c.many.is_empty() { .None } else { c.many[0].link.take() }
+    // Another way may be quicker than the first, and its frames here before the last of those.
+    if c.many.is_empty() || c.many[0].plain { .None } else { c.many[0].link.take() }
 }
 pub fn over(c: app.link.Channel) -> bool { c.many.any({ x => x.link.is_over() }) }
 
@@ -155,7 +159,8 @@ pub fn turn(mut c: app.link.Channel) needs { app.link.Link } {
         if app.link.Link.acked(c.many[0].lanes[i].sid) is .Some(n) { c.many[0].link.moved(name, n, now) }
         if app.link.Link.came(c.many[0].lanes[i].sid) is .Some(n) { c.many[0].link.comes(name, n, now) }
         for _ in 0..MOST {
-            if c.many[0].link.full() { break }
+            // What came by another way waits for the first one's last, which has to be read then.
+            if (if name == 1 && c.many[0].plain { c.early.len() >= MOST_EARLY } else { c.many[0].link.full() }) { break }
             let (sid, host, at) = (c.many[0].lanes[i].sid.clone(), c.many[0].lanes[i].host, c.many[0].lanes[i].got)
             let f = app.link.Link.next(sid, host, at)
             if f.is_none() {
@@ -170,6 +175,8 @@ pub fn turn(mut c: app.link.Channel) needs { app.link.Link } {
         }
     }
     for n in gone { away(mut c, n, now) }
+    // It stands still, and what came after it would wait for ever.
+    if c.many[0].plain && c.many[0].link.is_late(1) { c.many[0].link.end() }
     act(mut c)
     if surplus(c.many[0]) is .Some(n) { away(mut c, n, now); act(mut c) }
     tell(mut c, now)
@@ -204,9 +211,9 @@ fn came(mut c: app.link.Channel, i: u64, frame: [u8], now: u64) -> bool fails { 
         plain = app.call.bytes(64 + sealed.len(), |mut out| mac.pairing.vb_mac_secure_session_open(session, sealed, mut out))?
     }
     defer plain.zeroize()
-    if plain.len() > 0 && plain[0] == ways.VERSION { c.many[0].lanes[i].spoke = true; return c.many[0].link.receive(name, plain, now) }
+    if plain.len() > 0 && plain[0] == ways.VERSION { c.many[0].lanes[i].spoke = true; if name == 1 { c.many[0].plain = false }; return c.many[0].link.receive(name, plain, now) }
     // The first connection's, from before the other side had heard that this one knows ways.
-    if name != 1 || c.early.len() >= 256 { return false }
+    if name != 1 || !c.many[0].plain { return false }
     c.early.push(plain.clone())
     true
 }
@@ -214,6 +221,8 @@ fn came(mut c: app.link.Channel, i: u64, frame: [u8], now: u64) -> bool fails { 
 /// That one is over. The road hangs up what is in no list of sessions any more, once what was sent has gone.
 fn away(mut c: app.link.Channel, name: u32, now: u64) {
     c.many[0].link.gone(name, now)
+    // What it had not brought yet is lost, and nobody would send it again.
+    if name == 1 && c.many[0].plain { c.many[0].link.end() }
     // It joined, and was hung up without a word, while no other goes: over there this link has ended. To go on asking would only keep a new one from beginning.
     let refused = name > 1 && c.many[0].lanes.any({ l => l.name == name && !l.spoke })
     if refused && !c.many[0].lanes.any({ l => l.name != name && !c.many[0].link.is_late(l.name) }) { c.many[0].link.end() }
