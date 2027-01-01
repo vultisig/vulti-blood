@@ -764,7 +764,7 @@
   "verification/cic/gf256/run.sh": "3194fdaef83d5801ac8295725ec775bbc01f6027059489868a462309443a79cd",
   "verification/cic/gf256/specs/gf_spec.blood": "38ce38377406c365dffe506915f59ed69e3dd52a30f0d5d74231cb0cc59db603",
   "verification/cic/gf256/stage.py": "bbedd1037e8e6aa7bc0bc5c21ce0c577dd8653d1801c3a12526a65a1eca103bd",
-  "verification/cic/handshake/functions.json": "a976c504400ab4dc47e14109dbc83b4127634b39fa89781bef2171b4873ffdbd",
+  "verification/cic/handshake/functions.json": "c63e6506381a846f981cb49a241337c2c2eb241a5f397cdf0fde3eff0e0dfbc9",
   "verification/cic/handshake/handshake.bproof": "38f16840d2f85712e34b4e10fa777e60bd17961a326efc28655d5e907de93fab",
   "verification/cic/handshake/handshake.log": "37cbce14a299963fe2a3b17be3f61f450e5d8cc83bd24777a50b977efb958e12",
   "verification/cic/handshake/handshake.proof": "4c40c5c1f59a06f4240e6e52429a1ba9cc8cb65695a5efe9a2ae81b4a0c9aa07",
