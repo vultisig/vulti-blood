@@ -54,9 +54,7 @@ wear	D	run	-	-	Build by release/build.sh wear on a fresh machine from the docs; 
 wear	E	run	-	-	release/build.sh wear ends 0 (4438); same bytes twice only on 0.0.25. Run twice on the pin; release-steps.md still has no Wear steps (Wear/release session).
 wear	V	run	-	-	Cases, residue, ct on 0.0.27 (0dda65b3, same library bytes). 26.9 engine tests were on 0.0.25: rerun checks/wear/engine.sh on 565f42c7.
 windows	F	nobody	-	-	No row-by-row feature walk: reports/ledger.md has 2 of 204 built-with-evidence, rest part. Windows session on the runner. Extension comes from stores (owner).
-windows	U	nobody	-	-	No released<->Blood move or sync run on Windows (engine runs are Linux). Windows session: checks/upgrade move.py on the runner beside the 26.9 installer it builds. Side by side files: 15 checks.
 windows	I	red	reports/production/windows.md	The released store taken over in place (decision 74): not begun here.	Store take-over missing; not owed now: decision 77 puts upgrade in place last.
-windows	S	red	reports/review-2026-12-30/secure.md	a picture with the emergency key in it is encoded without a wipe	Picture wipe and card reader mended on vulti-wip/pictures-wiped 87d2585aa, not on main; its Windows run 53037458544 has no result.
 windows	T	green	reports/production/windows.md	`release/check.py` finds 0 of 53 marks. The same bytes here and on GitHub	Release build x64 and arm64 on 0.0.27; identity sealed by DPAPI. Plain-file red mended. TEST packages keep stand-in keys by design.
 windows	C	green	reports/production/windows.md	| The core's cases against the Rust: 3,560,991 each | 0 wrong | 0 wrong |	Real Windows x64 and arm64, pin 565f42c7.
 windows	P	red	reports/production/windows.md	Slower on x64: `newLogin` 1.73 (a microsecond), the list by date 1.38	Core rows still over the Rust (x64, arm64), no mend landed. App start, size beat released. Core session.
@@ -136,3 +134,5 @@ chrome,edge,firefox	M	run	reports/ext/bar.md	| M | `faults`	app faults, no netwo
 chrome,edge,firefox	S	run	reports/ext/bar.md	| S | `secrets`	as released in storage, files, consoles, memory; clipboard not looked at (released line); on ext-bar.
 chrome,edge,firefox	D	green	reports/ext/bar.md	| D | the commands of TEST-NOW "Extensions" in an empty home	documented commands in an empty home from a new clone of 2375bfc6: the release session's own bytes (same machine).
 safari	V	green	reports/ext/bar.md	the Blood part builds, 3 of 3 tests, its frames 9 of 9	Blood part on 565f42c7 3/3 and 9/9 (Linux); appex built and signed on the Mac with it (c890c5644).
+windows	U	run	reports/windows/moves.md	**26 good, 0 bad.**	beside 26.9 on real Windows x64: backup and device, out and back, 26/26. Not tried: 26.6-26.8, two PCs, a public relay, arm64.
+windows	S	run	reports/windows/moves.md	## Pictures and cards leave nothing in memory	picture wipe mended, card reader 0 left on x64/arm64 (run 53039163490). Not run on Windows: clipboard after paste; dumps and decoy not re-reported.

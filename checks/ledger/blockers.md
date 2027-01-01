@@ -9,7 +9,7 @@ Reds first; then the open cells that need work of ours. Details and sources per 
 | Apple Watch | watch app with the new core not built | app build, simulator pairing, a real watch; secrets and test-door checks not run on a built app |
 | Android | no watch link; in-place upgrade; clipboard kept by a frozen app, pictures' wipe | a phone; look; walks; clean build |
 | Wear | 32-bit build off the pin (upgrade, core, speed) | a real watch; clean build |
-| Windows | released store not taken over; picture wipe patch unapplied; core speed | a PC with TPM and Hello; features and walks |
+| Windows | released store not taken over (not owed now, decision 77); core speed | a PC with TPM and Hello; features and walks |
 | Linux | photo of a code; released store taken over by no build; secrets; core speed | a real desktop; look; walks |
 | Safari ext. | none shown | a Mac for almost everything (steps in `reports/ext/bar.md`) |
 | Chrome, Edge, Firefox ext. | download 8 % larger | mends on `vulti-wip/ext-bar` to land; nobody has used a screen reader; stores not run (owner) |
