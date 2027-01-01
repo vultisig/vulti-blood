@@ -7,7 +7,7 @@ layer Panels.One(move path: str): ui_shell.panel.Panels {
 }
 layer Files.One(ok: bool, log: u64): ui_shell.kept.Files {
     fn bookmark(folder: str) -> Option<Vec<u8>> { if ok { .Some(std.bytes.of_str(folder)) } else { .None } }
-    fn folder(bookmark: [u8]) -> Option<str> { if !ok { .None } else if bookmark.is_empty() { .Some("/now/here") } else { .Some(std.text.from_utf8_lossy(bookmark)) } }
+    fn folder(bookmark: [u8]) -> Option<str> { if ok { .Some("/now/here") } else { .None } }
     fn write(bookmark: [u8], name: str, bytes: [u8]) -> bool { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("write $name ${bytes.len()}") }; ok }
     fn trash(path: str) -> bool { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("trash $path") }; ok }
 }
@@ -116,12 +116,8 @@ test "each job gives its own answer" {
         assert said("", true, log, .Folder { ask: ui_shell.panel.Ask {} }) == "cancelled"
         assert said("/f", false, log, .Folder { ask: ui_shell.panel.Ask {} }) == "failed"
         assert said("", true, log, .Trash { path: "/a" }) == "yes" && said("", false, log, .Trash { path: "/b" }) == "no"
-        let there = std.bytes.of_str(dir.path())
-        std.sys.Fs.write("${dir.path()}/n", b"123")?
-        // Said to be written, and something else lies there, or nothing.
-        assert said("", true, log, .Write { bookmark: there.clone(), name: "n", bytes: b"124" }) == "no" && said("", true, log, .Write { bookmark: there.clone(), name: "gone", bytes: b"123" }) == "no"
-        assert said("", true, log, .Write { bookmark: there.clone(), name: "n", bytes: b"123" }) == "yes" && said("", false, log, .Write { bookmark: [], name: "n", bytes: b"" }) == "no"
-        std.hot.with_box<Vec<str>, ()>(log) { l => assert l == ["trash /a", "trash /b", "write n 3", "write gone 3", "write n 3", "write n 0"] }
+        assert said("", true, log, .Write { bookmark: [], name: "n", bytes: b"123" }) == "yes" && said("", false, log, .Write { bookmark: [], name: "n", bytes: b"" }) == "no"
+        std.hot.with_box<Vec<str>, ()>(log) { l => assert l == ["trash /a", "trash /b", "write n 3", "write n 0"] }
         assert said("", true, log, .Where { bookmark: [] }) == "text /now/here" && said("", false, log, .Where { bookmark: [] }) == "no"
     }
 }

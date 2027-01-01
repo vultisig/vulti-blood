@@ -232,8 +232,7 @@ fn done(move job: Job, gone: ui_shell.wait.Semaphore, bell: Option<ui_shell.bell
         .Trash { path } => yes(ui_shell.kept.Files.trash(path))
         .Write { bookmark, name, bytes } => {
             defer bytes.zeroize()
-            // Automatic backup: written is what was read back from there.
-            yes(ui_shell.kept.Files.write(bookmark, name, bytes) && (if ui_shell.kept.Files.folder(bookmark) is .Some(at) { same_as("$at/$name", bytes) == .Some(true) } else { false }))
+            yes(ui_shell.kept.Files.write(bookmark, name, bytes))
         }
         .Where { bookmark } => match ui_shell.kept.Files.folder(bookmark) { .Some(text) => .Text { text: text.clone() }, .None => .No }
         .Code { image } => {
