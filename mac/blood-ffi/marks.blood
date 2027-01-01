@@ -1,0 +1,103 @@
+// The sharing record as the app in Blood writes it: each part that changed is
+// timed by itself. Beside the port (sharing.blood), which it leaves as it is.
+//
+// A part's time is the clock's, or one more than the time it had. So a change
+// is later than what its device had seen of that part, whatever the clocks;
+// and the parts that nobody touched keep their times. The record's form and
+// how two of them are joined are the port's.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.sharing
+
+/// [`vb_mac_shared_entry`], each part timed by itself. `now`: the clock, in
+/// seconds; `updated_at` in the state as there. For the app in Blood alone: no
+/// C name.
+pub fn shared_entry_now(state: [u8], now: u64, mut out: [u8]) -> i32 {
+    let .Some(s) = state_whole(state) else { return NONE }
+    let read = Note.read(s.base)
+    let note = move read ?? Note {}
+    // Not below any time in it, as there.
+    let at = std.num.max(std.num.max(s.updated_at, now), std.u64.saturating_add(note.latest(), 1))
+    note.change_each(s, now)
+    out_record(SHARED_ENTRY_ID.clone(), note.json(), s.created_at, at, mut out)
+}
+
+/// When a part that was last changed at `was` is changed `now`.
+fn next(now: u64, was: u64) -> u64 { std.num.max(now, std.u64.saturating_add(was, 1)) }
+
+/// `set_marks`, each mark timed by itself.
+fn set_each(mut marks: std.BTreeMap<str, Mark>, want: [str], now: u64) {
+    let wanted = set_of(want)
+    let off: Vec<str> = []
+    marks.for_each { k, m => if m.on && !wanted.contains(k) { off.push(k.clone()) } }
+    for k in move off { turn(mut marks, k, false, now) }
+    for i in 0..want.len() { if !is_on(marks, want[i]) { turn(mut marks, want[i], true, now) } }
+}
+
+fn turn(mut marks: std.BTreeMap<str, Mark>, key: str, on: bool, now: u64) {
+    let at = match marks.get_cloned(key) { .Some(m) => next(now, m.at), .None => now }
+    marks.insert(key.clone(), Mark { on, at })
+}
+
+/// `Own.change`.
+fn Own.change_each(mut o: Own, m: Member, now: u64) {
+    if m.own != o.on {
+        o.on = m.own
+        o.on_at = next(now, o.on_at)
+    }
+    if m.own_all != o.all {
+        o.all = m.own_all
+        o.all_at = next(now, o.all_at)
+    }
+    set_each(mut o.marks, m.own_ids, now)
+    set_each(mut o.kinds, m.own_kinds, now)
+}
+
+/// `Ask.change`.
+fn Ask.change_each(mut a: Ask, m: Member, now: u64) {
+    if m.ask != a.on {
+        a.on = m.ask
+        a.on_at = next(now, a.on_at)
+    }
+    set_each(mut a.open, m.open_ids, now)
+    for i in 0..m.grants.len() { a.take_grant(m.grants[i]) }
+    a.end_grants(now)
+}
+
+/// `Note.change`.
+fn Note.change_each(mut n: Note, state: State, now: u64) {
+    if state.all != n.all {
+        n.all = state.all
+        n.all_at = next(now, n.all_at)
+    }
+    if state.codes == n.codes_off {
+        n.codes_off = !state.codes
+        n.codes_at = next(now, n.codes_at)
+    }
+    set_each(mut n.marks, state.ids, now)
+    n.ids = state.ids.clone()
+    set_each(mut n.kinds, state.kinds, now)
+    for i in 0..n.members.len() {
+        let id = n.members[i].m.id.clone()
+        // As late as what goes is enough: a tie goes to gone (`settle`).
+        if state.place(id).is_none() { n.gone.insert(id.clone(), std.num.max(std.num.max(now, n.members[i].at), n.gone.get_cloned(id) ?? 0)) }
+    }
+    let members: Vec<Kept> = Vec.with_capacity(state.members.len())
+    for i in 0..state.members.len() {
+        let id = state.members[i].id.clone()
+        // One that was gone is there again only if it came later than it went.
+        let new = Kept { m: bare(state.members[i]), at: match n.gone.get_cloned(id) { .Some(went) => next(now, went), .None => now } }
+        if n.place(id) is .Some(k) {
+            new.own = n.members[k].own.clone()
+            new.ask = n.members[k].ask.clone()
+            new.m.agent = new.m.agent || n.members[k].m.agent
+            let same = n.members[k].m.key == new.m.key && n.members[k].m.name == new.m.name
+            new.at = if same { n.members[k].at } else { next(new.at, n.members[k].at) }
+        }
+        new.own.change_each(state.members[i], now)
+        new.ask.change_each(state.members[i], now)
+        members.push(move new)
+    }
+    n.members = members
+    n.settle()
+}
