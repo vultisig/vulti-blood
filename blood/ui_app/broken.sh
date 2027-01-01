@@ -117,10 +117,10 @@ layout: Save scrolls out of view~app/screens/entry.blood~s/h: if height > 0.0 { 
 layout: what is over the list is not counted~app/state.blood~s/ + s.over_list() + if s.shows_health()/ + if s.shows_health()/~the pill
 idle: the vault never locks by itself~app/core/autolock.blood~s/!flow \&\& idle > .*$/false }/~the idle lock
 idle: an ask holds it open for ever~app/core/autolock.blood~s/if ask { AFTER + ASK }/if ask { idle }/~the idle lock
-idle: a grant does not hold it off~app/state.blood~s/ || s.system.grant.is_some() { return }$/ { return }/~the idle lock
+idle: a grant does not hold it off~app/state.blood~s/^    if s.system.grant.is_some() { return }$//~the idle lock
 idle: the tick counts as somebody~app/state.blood~s/msg is .Tick || //~the idle lock
 a full disk holds the vault open~app/jobs.blood~s/try { o.stored.save()? } catch { _ => lost = unsaved }/o.stored.save()?/~a disk that refuses: the vault locks
-closing the window leaves it open~app/state.blood~s/if s.open.there() { s.todo.push(.Lock) }$//~the window closes
+closing the window leaves it open~app/state.blood~s/if s.open.there() { s.todo.push(.Lock) } else { s.end_found() }$/s.end_found()/~the window closes
 closing the window ends the agent~app/state.blood~s/if !app.system.stays(s) { c.forget_copied(); c.quit() }/c.forget_copied(); c.quit()/~the window closes
 the Mac sleeps before it is locked~app/work.blood~s/^                s\.lock()$/                s.todo.push(.Lock)/;s/^                s\.all_gone()$//~the Mac sleeps
 the Mac sleeps while a job has the keys~app/work.blood~s/^                s\.all_gone()$//~the Mac sleeps
@@ -672,7 +672,7 @@ refused: a share does not save first~app/core/share.blood~s/\.Saved => if s\.ref
 refused: it is not noted~app/saves.blood~s/^    s\.refused = fault\.is_some()$//~what the disk refused is given to nobody
 many logins: a part has no end~app/core/session.blood~s/ - from >= o\.opens_for { return false }/ - from >= 86400000000000 { return false }/~opened in parts
 many logins: the reading comes after the first part~app/core/session.blood~s/ - from >= o\.opens_for { return false }/ - from >= o.opens_for { return true }/~opened in parts
-many logins: a Lock between two parts is not heeded~app/work.blood~s/^    if !s\.open\.there() { s\.leave_unlock(); return }$/    if !s.open.there() { return }/~while a large vault opens
+many logins: a Lock between two parts is not heeded~app/work.blood~s/^    if !s\.open\.there() { s\.end_found(); s\.leave_unlock(); return }$/    if !s.open.there() { return }/~while a large vault opens
 many logins: a page with a new key is not locked after~app/work.blood~s/s\.locks_after = s\.is_running("open"); return/return/~a new key's page
 many logins: the list shows before that Lock~app/work.blood~s/^fn App\.cover_due(mut s: App) { if s\.lock_due()/fn App.cover_due(mut s: App) { if false/~a new key's page
 many logins: a second Lock takes the page away~app/work.blood~s/^            if !(s\.locks_after \&\& s\.open\.there() \&\& s\.after_page()) {$/            if true {/~a new key's page

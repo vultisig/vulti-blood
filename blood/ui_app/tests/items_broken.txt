@@ -119,7 +119,7 @@ codes: the code goes to every device~app/core/pieces.blood~s/for x in go { m.sen
 codes: a second answer counts~app/core/pieces.blood~s/        if b.value.is_some() { return .None }//~Show code there
 codes: any CVV is taken~app/core/pieces.blood~s/ || v.char_count() > MOST_FIXED//~a card's CVV
 codes: a Deny undoes a code~app/core/pieces.blood~s/        if w.came.is_some() { return .None }//~a field that waits
-codes: all of a site's halves go at once~app/core/pieces.blood~s/ || (!picked \&\& h.host != host)//~a field that waits
+codes: all of a site's halves go at once~app/core/pieces.blood~s/ || h.host != host { return .None }/ { return .None }/~a field that waits
 codes: shown here alone~app/screens/split_codes.blood~s/^    s.items.split.show_there.*//~two devices, both locked
 codes: Share fills nothing there~app/screens/split_codes.blood~s/    let gave = s.items.asked.back \&\& .*/    let gave = false/~an ask for a login
 codes: a second tap closes the code~app/screens/split_codes.blood~s/fn CodeAsk.stays(a: CodeAsk, now: u64) -> bool { .*/fn CodeAsk.stays(a: CodeAsk, now: u64) -> bool { false }/~a second tap where Share
