@@ -55,7 +55,7 @@ final class Wrist {
     private static final int WAITING = 512;
     /** `NearCheck.LIMIT_MS` and half a second. */
     private static final long NEAR_MS = 2_700;
-    private static final String LAST = "last";
+    private static final String LAST = "last", ONCE_ASKED = "asked";
     static final int ASKED = 3;     // of Main.requestPermissions
 
     private static final Handler main = new Handler(Looper.getMainLooper());
@@ -90,7 +90,7 @@ final class Wrist {
 
     // ------------------------------------------------------------------ Blood asks
 
-    static final byte TURN = 1, SAY = 2, ADVERTISE = 3, WAIT = 4, NEXT = 5, CALL = 6;
+    static final byte TURN = 1, SAY = 2, ADVERTISE = 3, WAIT = 4, NEXT = 5, CALL = 6, ONCE = 7;
     static byte[] ask(Context c, Main m, byte[] a, byte[] b) {
         Wrist w = of(c);
         if (w == null || a.length == 0) return null;
@@ -103,6 +103,8 @@ final class Wrist {
             case ADVERTISE: if (b.length == 16) { ByteBuffer t = ByteBuffer.wrap(b); w.advertise(0, new UUID(t.getLong(), t.getLong()), NEAR_MS); } return new byte[0];
             case WAIT: w.later(ByteBuffer.wrap(b).getLong()); return new byte[0];
             // Somebody asks on this phone: the watch is called for 20 s, or no more.
+            // The vault has a watch that another phone added: this one asks for it once, ever.
+            case ONCE: w.once(m); return new byte[0];
             case CALL: w.call(a[1] == 1); return new byte[0];
             case NEXT: synchronized (w) { return w.events.poll(); }
             default: return null;
@@ -192,15 +194,16 @@ final class Wrist {
             now[0] = (byte) bits;
             if (Arrays.equals(now, said)) return;
             said = now;
+            // Under the lock: two threads come here, and the later word must be the last one in the queue too. Else the app takes a link that is up for none.
+            put(STATE, now);
         }
-        put(STATE, now);
     }
 
     private void turn(boolean want, boolean adds, Main m) {
         boolean ask, ends = false;
         int mine = 0;
         synchronized (this) {
-            if (!adds) asked = asking = false;
+            if (!adds && adding) asked = asking = false;
             ask = adds && !asked && !asking && m != null && (!allowed() || !may(Manifest.permission.BLUETOOTH_ADVERTISE));
             if (ask) { asked = true; asking = true; }
             // A new adding hears how it stands, though it is as before.
@@ -214,11 +217,17 @@ final class Wrist {
                 ends = !want;
             }
         }
-        if (ask) main.post(() -> { if (!m.askNearby()) answered(); });
+        if (ask) question(m);
         if (ends) drop();
         else if (mine != 0) { int r = mine; new Thread(() -> seek(r), "vulti-bluetooth").start(); }
         state();
     }
+    private void noted() { if (!prefs().getBoolean(ONCE_ASKED, false)) prefs().edit().putBoolean(ONCE_ASKED, true).apply(); }
+    private void once(Main m) {
+        synchronized (this) { if (m == null || asking || allowed() || prefs().getBoolean(ONCE_ASKED, false)) return; asking = true; }
+        question(m);
+    }
+    private void question(Main m) { main.post(() -> { if (m.askNearby()) noted(); else answered(); }); }
     /** What the person said to Android's question, whatever it is: the add goes on, or says why it cannot. */
     static void answered() {
         Wrist w;
@@ -235,7 +244,7 @@ final class Wrist {
     private static void close(Closeable c) { if (c != null) try { c.close(); } catch (IOException e) { /* gone is gone */ } }
 
     /** The vault has no watch any more: nothing of it stays. */
-    private void forget() { if (prefs().contains(LAST)) prefs().edit().remove(LAST).apply(); }
+    private void forget() { if (prefs().contains(LAST) || prefs().contains(ONCE_ASKED)) prefs().edit().clear().apply(); }
 
     private void drop() {
         BluetoothSocket a, b;

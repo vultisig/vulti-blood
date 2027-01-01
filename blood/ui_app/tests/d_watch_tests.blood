@@ -523,6 +523,8 @@ test "an Android phone calls a closed watch app: once for an ask, 20 s at most; 
         t.a.words.os = .Android
         let code = app.Screen.System { screen: .CodeOpen { hint: "", code: true } }
         let asks = app.Screen.Working { title: "Asking Ada's Watch" }
+        // Held for a tap: the code stands beside it.
+        let beside = "AXHeading Answer on your watch"
         helped(mut t, mut w)?
         assert !t.a.system.watch.called()
         locked(mut t, mut w)?
@@ -549,9 +551,11 @@ test "an Android phone calls a closed watch app: once for an ask, 20 s at most; 
         state(mut t, REACH | PAIRED | APP_)
         kind(mut t, 7)
         go(mut t, mut w, 4, 100)?
-        assert t.a.screen == asks && w.asked("cosign_unlock") == n + 1 && !t.a.system.watch.called()
+        let held = seen(mut t.a)
+        assert t.a.screen == code && has(held, beside) && has(held, "AXStaticText Or scan your code") && has(held, "AXButton Scan code") && !has(held, "AXButton Try again")
+        assert w.asked("cosign_unlock") == n + 1 && !t.a.system.watch.called() && t.a.flow.stored.vault != 0
         go(mut t, mut w, 9, 3000)?
-        assert t.a.screen == asks
+        assert has(seen(mut t.a), beside)
         // Said again and again, it is no longer than 30 s from the ask: this comes outside a session.
         for _ in 0..20 { kind(mut t, 7); go(mut t, mut w, 1, 400)? }
         assert t.a.screen == code && t.a.flow.stored.vault == 0
@@ -561,7 +565,7 @@ test "an Android phone calls a closed watch app: once for an ask, 20 s at most; 
         state(mut t, REACH | PAIRED | APP_)
         kind(mut t, 7)
         go(mut t, mut w, 4, 100)?
-        assert t.a.screen == asks
+        assert has(seen(mut t.a), beside)
         // A no. The same ask calls nobody again, also when the link goes.
         kind(mut t, 6)
         go(mut t, mut w, 2)?
@@ -590,7 +594,19 @@ test "an Android phone calls a closed watch app: once for an ask, 20 s at most; 
         state(mut t, REACH | PAIRED | APP_)
         kind(mut t, 7)
         go(mut t, mut w, 4, 100)?
-        assert t.a.screen == asks && w.session != 0
+        assert has(seen(mut t.a), beside) && w.session != 0
+        // The code is taken instead: its question is gone from the watch, and nothing of the vault is kept.
+        do(mut t, .Scan)
+        go(mut t, mut w, 2)?
+        assert t.a.screen == .Scanning && w.session == 0 && t.a.flow.stored.vault == 0 && !t.a.system.wrist.both
+        do(mut t, .Done)
+        state(mut t, PAIRED | APP_)
+        unlock(mut t)
+        go(mut t, mut w, 1)?
+        state(mut t, REACH | PAIRED | APP_)
+        kind(mut t, 7)
+        go(mut t, mut w, 4, 100)?
+        assert has(seen(mut t.a), beside) && w.session != 0
         do(mut t, .Done)
         go(mut t, mut w, 2)?
         assert t.a.screen == .Locked && w.session == 0 && t.a.flow.stored.vault == 0 && !t.a.system.watch.called()
@@ -718,6 +734,7 @@ test "a vault of two devices: this one's code shows while the watch is called, a
             } else {
                 // The other device scans: what the watch says later opens nothing twice.
                 assert t.a.system.wrist.both && t.a.screen == .Hosting
+                assert has(seen(mut t.a), "AXStaticText Answer on your watch")
                 app.two_tests.scan(mut t.b, t.a.flow.qr)
                 go(mut t, mut w, 10)?
                 assert t.a.open.there() && !t.a.system.wrist.both
@@ -726,8 +743,23 @@ test "a vault of two devices: this one's code shows while the watch is called, a
                 assert t.a.open.there() && t.a.screen == .Unlocked
             }
             do(mut t, .Lock)
+            if t.b.open.there() { app.two_tests.do(mut t.b, .Lock) }
             go(mut t, mut w, 4)?
         }
+        // At once in reach and held: the code stands beside it from then on. A no is said there, and the code stays.
+        w.mute = true
+        unlock(mut t)
+        go(mut t, mut w, 1)?
+        assert t.a.screen == (app.Screen.Working { title: "Asking Ada's Watch" })
+        kind(mut t, 7)
+        go(mut t, mut w, 2)?
+        assert t.a.screen == .Hosting && has(seen(mut t.a), "AXStaticText Answer on your watch") && !t.a.flow.qr.is_empty()
+        kind(mut t, 6)
+        go(mut t, mut w, 2)?
+        assert t.a.screen == .Hosting && has(seen(mut t.a), "AXStaticText Declined on your watch")
+        app.two_tests.scan(mut t.b, t.a.flow.qr)
+        go(mut t, mut w, 10)?
+        assert t.a.open.there() && !t.a.system.wrist.declined && app.system.watch_beside(t.a) == ""
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }

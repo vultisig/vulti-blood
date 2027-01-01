@@ -50,6 +50,8 @@ pub enum News {
     Unlocked { unlocked: u64, id: u8, name: str, near: str }
     /// It did not answer in time, refused, or its answer opened nothing: the QR comes next.
     NoUnlock
+    /// A watch holds the ask for its wearer's tap: up to `HELD`, so what else opens the vault is shown beside it.
+    Held
     /// Before `NoUnlock`: the wearer of a watch that held the ask said no to it, or let it run out there.
     Refused
     /// SECRET, the caller's to wipe: the whole code in the core's frame (`mac.wire.In.totp`). Not a `Totp`: a short text lies in its value, and one
@@ -260,6 +262,7 @@ pub fn Phone.heard(mut p: Phone, m: [u8], now: u64) needs { Own, key_shares.Vc }
         6 => if p.held { p.held = false; if !p.unlocking.is_empty() { p.news.push(.Refused) }; p.no_unlock(); if !p.coding.is_empty() { p.no_code() } } else { p.news.push(.Declined) }
         // Nothing but more time, once for an ask: this comes outside a session, so anybody on the link could say it, and again and again.
         7 => {
+            if !p.held && !p.unlocking.is_empty() { p.news.push(.Held) }
             p.held = true
             if !p.unlocking.is_empty() { p.unlocking[0].until = p.unlocking[0].asked + HELD }
             if !p.coding.is_empty() { p.coding[0].until = p.coding[0].asked + HELD }
