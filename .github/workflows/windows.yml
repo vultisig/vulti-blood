@@ -197,3 +197,71 @@ jobs:
           set -o pipefail
           for w in shut card; do MADE=0 CERT="certutil -f -addstore Root" PYTHONUTF8=1 python checks/windows/bad_net.py programs/vulti.exe /d/moves/peer.exe "$(cygpath -m "$RUNNER_TEMP/$w")" $w | tr -d '\r' | tee "$RUNNER_TEMP/$w.said" || r=1
             echo "$w: $(tail -1 "$RUNNER_TEMP/$w.said"); $(grep 'of a processor' "$RUNNER_TEMP/$w.said" | sed 's/^ *//' | paste -sd';')" | tee -a "$GITHUB_STEP_SUMMARY"; done; exit ${r:-0}
+  # A vault that an older build made, opened by this one. The older build is 26.46.4448, built again from its own commit, and has to have the sums that were noted of it then. By hand alone: only: real.
+  old:
+    if: "contains(inputs.only, 'real')"
+    strategy: { fail-fast: false, matrix: { arch: [x64, arm64] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env: { WIN: /opt/win, ARCH: "${{ matrix.arch }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false, ref: 9f0e2cdb81b63dcdef94c84a945e1481b256c9d7 }
+      - run: sudo mkdir -p /opt/win && sudo chown "$USER" /opt/win && sudo apt-get install -qq -y nsis wixl msitools faketime libllvm20 clang-18 lld-18 > /dev/null
+      - id: tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: |
+            /opt/win/seed
+            /opt/win/mingw
+            /opt/win/sdk
+            /opt/win/fork
+          key: windows-tools-${{ hashFiles('windows/pkg/toolchain/get.sh', 'release/pins') }}
+      - name: Tools
+        run: windows/pkg/toolchain/get.sh
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        if: steps.tools.outputs.cache-hit != 'true'
+        with:
+          path: |
+            /opt/win/seed
+            /opt/win/mingw
+            /opt/win/sdk
+            /opt/win/fork
+          key: windows-tools-${{ hashFiles('windows/pkg/toolchain/get.sh', 'release/pins') }}
+      - name: The font of symbols
+        run: |
+          python3 -m venv /opt/win/py
+          printf '%s\n' 'fonttools==4.61.1 --hash=sha256:10d88e55330e092940584774ee5e8a6971b01fc2f4d3466a1d6c158230880796' 'skia-pathops==0.9.0 --hash=sha256:6a844c95984b60bc4c24de5a4c6eac51a040403e2f0ca42330695f9b1352e6ed' > /tmp/r.txt
+          /opt/win/py/bin/pip install -q --require-hashes --only-binary :all: -r /tmp/r.txt
+          PATH=/opt/win/py/bin:$PATH python windows/ui_shell/symbols.py android/ui_shell/res/drawable /opt/win/symbols.otf
+      - name: The released app's words
+        run: |
+          git init -q /tmp/vulti && cd /tmp/vulti && git remote add origin https://github.com/vultisig/vulti
+          for i in 1 2 3 4; do git fetch -q --depth 1 --filter=blob:none origin fd40ba83ed9e228facafff53b1f6b2c90b1c0f21 && break; sleep 15; done   # v26.9: release/pins
+      - name: The programs
+        run: PATH=/opt/win/py/bin:$PATH checks/windows/runner-build.sh "$RUNNER_TEMP/out"   # the installer reads the font: fontTools
+        env: { LICENSE: "${{ github.workspace }}/LICENSE", SYMBOLS: /opt/win/symbols.otf, VULTI_SRC: /tmp/vulti, ONLY: installer }
+      - name: What people have of it
+        run: |
+          o=$RUNNER_TEMP/out/old; mkdir "$o"; cp "$RUNNER_TEMP"/out/setup-0.0.1.* checks/windows/by_hand.ps1 "$o/"; VB_KIND=test python3 release/names.py --say CAPTURE > "$o/CAPTURE"
+          case $ARCH in x64) a=3081766d08ae03410067c94eeb3bc4aeadf98266d4f84e98da9c6b37702186ef b=b1a2e90334b22ee5c35b31f00455d4e83f9965f3ae62136f378a8c7d2fbef585 ;; *) a=fd52c3d0a3550328da8bc0e161beca38176a97175aec38b6a4fd7cc127d02bd1 b=01f77b01688e2326c28df75b439c5bed4802f9e2849a485c09334e241100117b ;; esac
+          cd "$o"; printf '%s  %s\n' $a setup-0.0.1.exe $b setup-0.0.1.msi > sums; sha256sum setup-0.0.1.*; sha256sum -c sums
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with: { name: "old-${{ matrix.arch }}", path: "${{ runner.temp }}/out/old", retention-days: 1, if-no-files-found: error }
+  real:
+    needs: [build, old]
+    if: "!cancelled() && contains(inputs.only, 'real')"
+    strategy: { fail-fast: false, matrix: { include: [{ os: windows-2025, arch: x64 }, { os: windows-11-arm, arch: arm64 }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    steps:
+      - run: git config --global core.autocrlf false && git config --global core.longpaths true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
+        with: { name: "programs-${{ matrix.arch }}", path: programs }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
+        with: { name: "old-${{ matrix.arch }}", path: old }
+      - run: checks/windows/runner.sh programs real
+        env: { OLD: old }
