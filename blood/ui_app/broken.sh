@@ -255,6 +255,9 @@ throttle: a find gives the misses back~app/core/throttle.blood~s/^    if found {
 throttle: a restart refills~app/core/throttle.blood~s/^    if now >= s.at {$/    if now < s.at { return State { at: now } }; if now >= s.at {/~five misses
 throttle: a lookup is not counted~app/work.blood~s/^    app.throttle.record(.*$//~the sixth miss
 throttle: each refusal is recorded~app/core/throttle.blood~s/{ return false } }$/{ () } }/~a refusal is recorded
+first start: the system's folder is made over a vault whose folder went~app/core/places.blood~s/^    if !group.is_empty() { for all in .*//~an iPhone whose own folder has gone
+first start: a new phone is left without the system's folder~app/core/places.blood~s/^    let _ = try std.sys.Fs.make_dir_all(over)$//~an iPhone that never had it
+first start: the system's folder is made though its Library has gone~app/core/places.blood~s/ || !app.device.is_folder(own\[.*\]) { return }/ { return }/~an iPhone whose own folder has gone
 throttle: what is no state is taken as none left~app/core/throttle.blood~s/number(d, "at")? }/number(d, "at") ?? 0.0 }/~what the AutoFill
 bots: a person's device asks as a bot does~app/screens/d_bots.blood~s/if !all.members\[k\].agent { return .None }//~a bot asks: declined
 bots: what is always available is asked for too~app/screens/d_bots.blood~s/all.members\[k\].ask \&\& !open.contains(e.id)/all.members[k].ask/~a bot asks: the person
