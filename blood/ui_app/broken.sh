@@ -401,7 +401,13 @@ places: the folder's time shows~app/core/places.blood~s/^    all.push(\"slots\")
 device keys: a lost identity is made anew~app/core/device_keys.blood~s/ui_keys.identity(own, vault_here)/ui_keys.identity(own, false)/~an identity that is lost
 device keys: no quick key where the identity is lost~app/core/device_keys.blood~s/if said is .Lost { .. } { put_quick.*$//~an identity that is lost
 device keys: one is made though the keychain cannot be read~app/core/device_keys.blood~s/if said is .Lost { .. } { put_quick/if true { put_quick/~an identity that is lost
-device keys: the quick key is in the app's own store~app/core/device_keys.blood~s/ui_keys.quick(shared, true)/ui_keys.quick(own, true)/~a new device makes its keys
+device keys: the quick key is in the app's own store~app/core/device_keys.blood~s/ui_keys.quick(shared, make) }/ui_keys.quick(own, make) }/~a new device makes its keys
+device keys: the quick key in the app's own store is not looked for~app/core/device_keys.blood~s/^    (own.service != .*/    false/~the quick key that lies in the app
+device keys: the app's own goes before the shared store's~app/core/device_keys.blood~s/ \&\& ui_keys.quick_absent(shared) \&\& !ui_keys.quick_absent(own)$/ \&\& !ui_keys.quick_absent(own)/~the quick key that lies in the app
+device keys: the app's own is taken where the shared store cannot be read~app/core/device_keys.blood~s/ \&\& ui_keys.quick_absent(shared) \&\& !ui_keys/ \&\& !(ui_keys.quick(shared, false) is .Some(_)) \&\& !ui_keys/~no quick key is made, and none
+device keys: one is made beside an own store that cannot be read~app/core/device_keys.blood~s/{ ui_keys.quick(own, false) } else/{ ui_keys.quick(own, false) ?? ui_keys.quick(shared, make) } else/~no quick key is made, and none
+device keys: one is made beside a vault once the keychain opens~app/core/device_keys.blood~s/quick_of(own, shared, !vault_here)/quick_of(own, shared, true)/~a keychain that opens while it is asked
+device keys: it is told as lost by the shared store alone~app/core/device_keys.blood~s/ui_keys.quick_absent(shared) \&\& !elsewhere(own, shared)$/ui_keys.quick_absent(shared)/~the quick key that lies in the app
 device keys: a key works under no check~app/core/device_keys.blood~s/^        if n == 0 { return false }$//~a key works under the check
 device keys: a check stays open after its job~app/core/device_keys.blood~s/^    fn done() {.*$/    fn done() { }/~a key works under the check
 device keys: a lock leaves the vault's check open~app/core/device_keys.blood~s/^    fn let_go() {.*$/    fn let_go() { }/~a key works under the check

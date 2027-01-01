@@ -3,12 +3,13 @@
 namespace app.device_keys_tests
 
 struct Item { service: str, account: str, value: Vec<u8> }
-struct Desk { items: Vec<Item> = [], refused: str = "", yes: bool = true, last: u64 = 0, asked: Vec<str> = [], made: u64 = 0, ops: u64 = 0, meanwhile: Vec<u64> = [] }
+struct Desk { items: Vec<Item> = [], refused: str = "", yes: bool = true, last: u64 = 0, asked: Vec<str> = [], made: u64 = 0, ops: u64 = 0, opens_after: u64 = 0, meanwhile: Vec<u64> = [] }
 
 layer Items(d: std.sync.Shared<std.sync.Mutex<Desk>>): ui_shell.keychain.Items {
     fn copy(q: ui_shell.keychain.Query, mut into: std.bytes.Bytes) -> i32 {
         let (status, b) = std.sync.Shared.with_mutex<Desk, (i32, Vec<u8>)>(d, |mut d: Desk| -> (i32, Vec<u8>) {
-            if d.refused == q.account || d.refused == "*" { return (ui_shell.keychain.LOCKED, []) }
+            if d.opens_after > 0 { d.opens_after -= 1; if d.opens_after == 0 { d.refused = "" } }
+            if d.refused == q.account || d.refused == "*" || d.refused == "${q.service}/*" || d.refused == "${q.service}/${q.account}" { return (ui_shell.keychain.LOCKED, []) }
             if q.data_protection { for i in d.items { if i.service == q.service && i.account == q.account { return (0, i.value.clone()) } } }
             (ui_shell.keychain.NOT_FOUND, [])
         })
@@ -302,4 +303,74 @@ test "whether a vault is here, as the Swift app says it: the note of a deleted o
         assert app.device.Disk.read("no-vault").is_none() && app.device_keys.vault_here() && app.device.Disk.read(app.places.HAD) == .Some([])
         s.close()
     }
+}
+
+/// The quick key's bytes in the store `name`: `n` of them each.
+fn lay(d: std.sync.Shared<std.sync.Mutex<Desk>>, name: str, n: u8) { let b: [u8; 32] = [n; 32]; std.sync.Shared.with_mutex<Desk, ()>(d, |mut d: Desk| d.items.push(Item { service: name.clone(), account: "quickkey.software", value: b.to_vec() })) }
+fn whole(d: std.sync.Shared<std.sync.Mutex<Desk>>) -> str { std.sync.Shared.with_mutex<Desk, str>(d, |mut d: Desk| -> str { std.text.join([ "${i.service}/${i.account} ${std.enc.hex_str(i.value)}" for i in d.items ], "\n") }) }
+
+test "the quick key that lies in the app's own store alone is used there, and nothing of it is written, copied or taken away; the shared store's goes before it" {
+    for (own, group) in [(true, false), (true, true), (false, true)] { for vault in [true, false] {
+        let b = bench()
+        defer b.end()
+        provide { Items(b.desk), Kit(b.desk), Touch(b.desk) } { provide { app.device_keys.Real(b.all, b.mine, store("app"), store("group")) } {
+            assert app.device.Keys.begin(false) == .Ready
+            drop_item(b.desk, "quickkey.software")
+            if own { lay(b.desk, "app", 77) }
+            if group { lay(b.desk, "group", 88) }
+            let was = whole(b.desk)
+            for _ in 0..2 {
+                b.again()
+                assert app.device.Keys.begin(vault) == .Ready && app.device.Keys.public() == whole_point(if group { 88 } else { 77 })
+                assert app.device.Keys.person("Unlock") && works()
+                app.device.Keys.done()
+                assert whole(b.desk) == was
+            }
+        } }
+    } }
+}
+
+test "no quick key is made, and none is told as lost, before both stores have said that they have none" {
+    for vault in [true, false] {
+        let b = bench()
+        defer b.end()
+        provide { Items(b.desk), Kit(b.desk), Touch(b.desk) } { provide { app.device_keys.Real(b.all, b.mine, store("app"), store("group")) } {
+            assert app.device.Keys.begin(false) == .Ready
+            drop_item(b.desk, "quickkey.software")
+            lay(b.desk, "app", 77)
+            // The shared one cannot be read: what lies in the other is not taken for its.
+            set(b.desk, "group/*", true)
+            let was = whole(b.desk)
+            b.again()
+            assert app.device.Keys.begin(vault) == .Ready && app.device.Keys.public().is_empty() && whole(b.desk) == was
+            // The shared one says that it has none, and the app's own cannot be read for the quick key.
+            for shut in ["quickkey.software", "quickkey.enclave"] {
+                std.sync.Shared.with_mutex<Desk, ()>(b.desk, |mut d: Desk| { d.refused = "app/$shut" })
+                b.again()
+                assert app.device.Keys.begin(vault) == .Ready && whole(b.desk) == was
+            }
+            // Neither has one.
+            set(b.desk, "", true)
+            drop_item(b.desk, "quickkey.software")
+            b.again()
+            if vault { assert app.device.Keys.begin(true) == .Lost { missing: [app.device.QUICK_LOST] } && !whole(b.desk).contains("quickkey") }
+            else { assert app.device.Keys.begin(false) == .Ready && kept(b.desk) == WHOLE }
+        } }
+    }
+}
+
+test "a keychain that opens while it is asked makes no quick key where a vault is" {
+    for after in 1..16u64 { for shut in ["app/*", "group/*", "*"] {
+        let b = bench()
+        defer b.end()
+        provide { Items(b.desk), Kit(b.desk), Touch(b.desk) } { provide { app.device_keys.Real(b.all, b.mine, store("app"), store("group")) } {
+            assert app.device.Keys.begin(false) == .Ready
+            drop_item(b.desk, "quickkey.software")
+            let was = whole(b.desk)
+            std.sync.Shared.with_mutex<Desk, ()>(b.desk, |mut d: Desk| { d.refused = shut.clone(); d.opens_after = after })
+            b.again()
+            let _ = app.device.Keys.begin(true)
+            assert whole(b.desk) == was
+        } }
+    } }
 }
