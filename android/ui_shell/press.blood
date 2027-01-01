@@ -1,0 +1,40 @@
+// A finger and the control it went down on, while the page moves under it. As the iPhone's (ios/ui_shell/hold.blood).
+namespace app
+
+// The control a finger went down on, and where it lay then. The keyboard moves the page under the finger: the press stays with that control, and is let go
+// there. The frame on the glass is the one that was touched, so a finger that comes down while a new layout waits for its frame presses what it was put on.
+@derive(Copy) struct Press { key: u64, generation: u64, a: i32, b: i32, at: ui.Rect }
+
+/// A finger that did not go further than this did not leave its control (Android's own touch slop is about as much).
+const STAYS: i32 = 160
+fn Press.of<M>(w: ui.Scene<M>, ev: ui.engine.HostEvent) -> Option<Press> {
+    let hit = w.pick(.Control, ev.a.to_f32() / 16.0, ev.b.to_f32() / 16.0)?
+    let at = w.rect_of(ui.Id { bits: hit.target.owner.key })?
+    .Some(Press { key: hit.target.owner.key, generation: hit.target.owner.gen, a: ev.a, b: ev.b, at })
+}
+fn Press.is_on<M>(p: Press, w: ui.Scene<M>, a: i32, b: i32) -> bool {
+    w.pick(.Control, a.to_f32() / 16.0, b.to_f32() / 16.0) is .Some(hit) && hit.target.owner.key == p.key && hit.target.owner.gen == p.generation
+}
+/// What the toolkit is told in place of this Up. The same, unless the control has moved since the finger came down.
+fn Press.let_go<M>(p: Press, w: ui.Scene<M>, up: ui.engine.HostEvent) -> ui.engine.HostEvent {
+    let id = ui.Id { bits: p.key }
+    let .Some(now) = w.rect_of(id) else { return up }
+    if now == p.at { return up }
+    // As far from the control's corner as the finger is from where that was.
+    let (a, b) = (up.a + ((now.x - p.at.x) * 16.0).to_i32(), up.b + ((now.y - p.at.y) * 16.0).to_i32())
+    if p.is_on(w, a, b) { return ui.engine.HostEvent { a, b, ..up } }
+    // It lies under the keyboard now, or is smaller: pressed all the same, by a finger that has not gone elsewhere.
+    let near = std.num.max(up.a - p.a, p.a - up.a) <= STAYS && std.num.max(up.b - p.b, p.b - up.b) <= STAYS
+    if near && w.pressed() == id && w.control(id) is .Some(c) && c.target.owner.gen == p.generation {
+        return ui.engine.HostEvent { kind: ui.engine.EV_A11Y_ACTION, mods: ui.engine.A11Y_ACT_PRESS, a: p.key.to_u32().to_i32(), b: (p.key >> 32u64).to_u32().to_i32(), ..up }
+    }
+    up
+}
+
+/// The finger's part of an event: what the toolkit is to be told, and which control is held after it.
+fn Press.follow<M>(mut held: Option<Press>, w: ui.Scene<M>, ev: ui.engine.HostEvent) -> ui.engine.HostEvent {
+    if ev.kind == ui.engine.EV_DOWN { held = Press.of(w, ev); return ev }
+    if ev.kind == ui.engine.EV_UP { return if std.mem.replace(mut held, .None) is .Some(p) { p.let_go(w, ev) } else { ev } }
+    if ev.kind == ui.engine.EV_MOVE || ev.kind == ui.engine.EV_SCROLL || ev.kind == ui.engine.EV_BLUR || ev.kind == ui.android.EV_PINCH { held = .None }
+    ev
+}

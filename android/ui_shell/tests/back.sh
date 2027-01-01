@@ -107,7 +107,7 @@ BLOOD
 sed -n '/^fn App.phone_hold(/,/^}/p; /^fn App.row_menu_blocked(/,/^}/p; /^fn App.dismiss_menu(/,/^}/p' "$ws/app/screens/d_rowmenu.blood" >>app/back.blood
 sed -n '/^fn App.using_get(/,/^}/p; /^fn App.end_get(/,/^}/p; /^fn App.end_search(/,/^}/p' "$ws/app/screens/motion.blood" >>app/back.blood
 sed -n '/^fn App.up(/,/^}/p' "$ws/app/state.blood" >>app/back.blood
-sed -n '/^fn phone_edges</,/^}/p; /^@derive(Copy, Eq) enum PhoneBack /p; /^fn App.phone_back(/,/^}/p; /^fn row_action(/,/^}/p; /^fn phone_menu_event(/,/^}/p; /^fn phone_shortcut_ready(/,/^}/p; /^fn phone_find(/,/^}/p; /^fn heard(/,/^}/p' "$ws/app/main.blood" >>app/back.blood
+sed -n '/^fn phone_edges(/,/^}/p; /^@derive(Copy, Eq) enum PhoneBack /p; /^fn App.phone_back(/,/^}/p; /^fn row_action(/,/^}/p; /^fn phone_menu_event(/,/^}/p; /^fn phone_shortcut_ready(/,/^}/p; /^fn phone_find(/,/^}/p; /^fn heard(/,/^}/p' "$ws/app/main.blood" >>app/back.blood
 sed -n '/^fn App.files_in_front(/,/^}/p; /^fn App.phone_folder_back(/,/^}/p' "$ws/app/screens/folders.blood" >>app/back.blood
 sed -n '/^fn App.row_accessible(/,/^}/p; /^fn App.center_search(/,/^}/p' "$ws/app/screens/list.blood" >>app/back.blood
 cat >app/first.blood <<'BLOOD'
@@ -405,20 +405,18 @@ test "Back restores the opening row only while the list is uncovered" {
     }
 }
 
-test "keyboard animation uses the greater bottom inset and cancels touches only on reflow" {
-    let s = ui.Scene<Msg> {}
+test "keyboard animation uses the greater bottom inset and moves the page only on reflow" {
     let edge = ui.android.Insets.zero()
     let data: [u8; 64] = [0u8; 64]
     std.bytes.store_u32_le_slice(mut data, 28u64, 384u32)
-    assert phone_edges(mut s, mut edge, data) && edge.bottom == 24.0
+    assert phone_edges(mut edge, data) && edge.bottom == 24.0
     for h in [16u32, 32u32, 320u32, 320u32, 100u32, 0u32] {
         std.bytes.store_u32_le_slice(mut data, 60u64, h * 16)
         let height = std.num.max(24.0, h.to_f32())
         let reflow = height != edge.bottom
-        assert phone_edges(mut s, mut edge, data) == reflow
+        assert phone_edges(mut edge, data) == reflow
         assert edge.bottom == height
     }
-    assert s.cancelled == 5
 }
 BLOOD
 blood test app
