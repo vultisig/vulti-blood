@@ -109,7 +109,7 @@ test "a place: the app's own folder as it is; of a released store the vault in f
             put("$d/homes/moved", "")?
             let p = app.released.here(d, true)
             // One vault: no other, and nothing to turn to.
-            assert p.home == .Some("homes/0") && p.turn(.Status) == .Some(app.device.VaultInfo {}) && p.turn(.Switch).is_none() && app.places.absent("$d/front")
+            assert p.home == .Some("homes/0") && p.turn(.Status) == .Some(app.device.VaultInfo {}) && p.turn(.Colour { colour: 3 }).is_none() && p.turn(.Switch).is_none() && app.places.absent("$d/front")
             put("$d/homes/1/slots/b", "y")?; put("$d/homes/1/main.vault", "second")?; put("$d/homes/1/home.json", "{\"v\":1,\"colour\":\"gold\"}")?
             assert p.turn(.Status) == .Some(app.device.VaultInfo { active: 2, other: 6 })
             provide { app.released.At(p.clone()) } { assert app.device.Disk.read("main/vault.bin") == .Some(b"first".to_vec()) && app.device.Disk.read_other("main/vault.bin") == .Some(b"second".to_vec()) && app.device.Disk.vaults(.Status) == p.turn(.Status) }
@@ -121,6 +121,10 @@ test "a place: the app's own folder as it is; of a released store the vault in f
             assert std.sys.Fs.read("$d/homes/0/main.vault")? == b"first again".to_vec() && app.released.here(d, true).home == .Some("homes/1")
             // No second one is begun here, and one that the released app begins or takes away is none yet, or none any more.
             assert p.turn(.Begin { colour: 3 }).is_none()
+            // Its own colour is chosen here as there, in that app's bytes: never the other's, and the other's file stays as it is.
+            assert p.turn(.Colour { colour: 2 }).is_none() && p.turn(.Colour { colour: 9 }).is_none() && p.turn(.Status) == .Some(app.device.VaultInfo { active: 6, other: 2 })
+            assert p.turn(.Colour { colour: 3 }) == .Some(app.device.VaultInfo { active: 3, other: 2 }) && std.sys.Fs.read("$d/homes/1/home.json")? == b"{\"v\":1,\"colour\":\"blue\"}".to_vec()
+            assert std.sys.Fs.read("$d/homes/0/home.json")? == b"{\"v\":1,\"colour\":\"teal\"}".to_vec()
             put("$d/homes/0/removing", "ab")?; put("$d/homes/removing", "0 ab")?
             assert p.turn(.Switch).is_none() && p.turn(.Status) == .Some(app.device.VaultInfo {}) && app.places.text("$d/front") == "1"
         }?
