@@ -213,7 +213,7 @@ fn sees(mut s: app.App, t: str) -> bool {
 pub fn scene(n: u8, mut s: app.App, person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     let bot = app.core_tests.soft_of(3)?
     share(mut s, bot)?
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     match n { 1 => given(mut s, bot, person)?, 2 => refused(mut s, bot, person)?, 3 => changes(mut s, bot, person)?, _ => pages(mut s, bot)? }
 }
 fn run(n: u8) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { app.d_work_tests.play(.Bot { n })? }
@@ -322,7 +322,7 @@ fn given(mut s: app.App, bot: app.device.Soft, person: std.sync.Shared<std.sync.
     assert ended(s) == 2
     s.now += 60
     s.system.bots.of = 0
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     assert s.saving()
     app.d_work_tests.saves(mut s)?
     assert ended(s) == 4
@@ -381,7 +381,7 @@ fn refused(mut s: app.App, bot: app.device.Soft, person: std.sync.Shared<std.syn
     assert sheet_up(s)
     // Sharing changed while the person was at the check: what it no longer has ask first is not given.
     press_only(mut s, .Allow)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     let .Some(j) = move app.d_work_tests.job(mut s) else { assert false; return }
     app.system.set_always(mut s, "bot", bob, true)?
     app.d_work_tests.saves(mut s)?
@@ -391,7 +391,7 @@ fn refused(mut s: app.App, bot: app.device.Soft, person: std.sync.Shared<std.syn
     // And one that is a bot no more gets nothing.
     comes(mut s, way, "f", [bank.clone()])?
     press_only(mut s, .Allow)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     let .Some(j) = move app.d_work_tests.job(mut s) else { assert false; return }
     let r = app.shares.state(s.open)
     r.members.retain { m => m.id != "bot" }
@@ -404,7 +404,7 @@ fn refused(mut s: app.App, bot: app.device.Soft, person: std.sync.Shared<std.syn
     comes(mut s, way, "g", [bank.clone()])?
     assert sheet_up(s)
     press_only(mut s, .Allow)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     let .Some(j) = move app.d_work_tests.job(mut s) else { assert false; return }
     let _ = messages(mut s, way)
     s.close()

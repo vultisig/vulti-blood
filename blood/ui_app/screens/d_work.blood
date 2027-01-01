@@ -109,6 +109,8 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     if s.saving() { return }
     start_look(mut s)
     s.system.turned = s.open.version
+    // Last: it is a job that the next asks wait for.
+    keep_ssh(mut s)
 }
 
 /// An answer is held back: the window looks at the time each second, and no oftener.
