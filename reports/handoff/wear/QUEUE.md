@@ -1,0 +1,60 @@
+# Queue for the watch agent ("Android WearOs", on the Mac)
+
+Written by the Wear session in the cloud, which cannot message the Mac. `git pull` main while nothing of yours runs, do the entries not yet under "Done" in order, and write under "Done" (number, what ran, counts) in the same push as your report. Entries are only ever added at the end.
+
+**The watch:** Galaxy Watch9, SM-L340, Android 17 (SDK 37), 438 x 438 at density 340, `armeabi-v7a` and `armeabi` alone, kernel `armv8l`; paired with the owner's Pixel 10a.
+
+**Rules.** Test vaults only, new, named TEST, nothing of worth in them: the 32-bit core is by a compiler that is not the pin, and no cryptographer has read any of it. Our ids only: `org.vulti.blood` (and `org.vulti.blood.pair`, entry 4). `org.vulti.app` on the watch is never installed over, cleared, stopped or removed. On the phone the released Vulti is used as a person uses it, with a new test vault beside what is there; no vault of the owner's is opened, changed or named in a report. Each install, on either device, on the owner's yes for that one. Nothing secret in a report, a picture or a log that you commit. What you find wrong in the released app goes to the coordinating session by the relay, not into this repository.
+
+## What is known of building on macOS
+
+Not run by us: read out of the scripts, and what you have shown. Say where it is wrong.
+
+- `release/build.sh wear` is for Linux: it holds the compiler, libLLVM and the NDK by the sums of Linux files. On the Mac it is the two steps below.
+- **The 32-bit target is only in vultisig/blood `vulti/targets-armv7`, 756b31799a9c3616898ff731d8482fce194cce8a**, as you built it. Its `blood --version` says what the pin says, so `VB_BLOOD=0.0.27` and a word in `built-with` have to tell them apart.
+- `BLOOD_CC` unset (the C of the core is by the NDK's clang), `BLOOD_RELEASE_CC=libllvm` with a libLLVM 20.1: another back end gives other machine code, and our counts are of 20.1.2. Write into `built-with` which one you have.
+- NDK 29.0.14206865, platform 36, build tools 36.0.0, JDK 17, python3. The NDK's folder is `darwin-x86_64` on an Apple chip too; the scripts take whatever stands there.
+- Google's aapt2 for macOS is in `wear/verification-metadata.xml` since 32546b893. Another file that Gradle calls unknown: send its name and SHA-256, add nothing on your own.
+- repo.maven.apache.org may answer 429 (too many requests): wait and start again, what came is kept.
+- **The key.** An APK of ours from the cloud does not go over yours, nor yours over ours: another signature. So all builds for this watch come from your Mac with the one throwaway key you have; keep it. To change the key is to remove the app, and with it the watch's share.
+
+```sh
+# V: vultisig/vulti at 3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8 (the bindings).  A: the same repository at v26.9, fd40ba83ed9e228facafff53b1f6b2c90b1c0f21, clean.
+# The armv7 compiler first on PATH, BLOOD_STD_STORE and BLOOD_SRC its own; ANDROID_HOME, ANDROID_NDK_HOME, JAVA_HOME set.
+unset BLOOD_CC; export VB_BLOOD=0.0.27 BLOOD_TOOLCHAIN_AUTO=0
+mac/blood-ffi/build.sh --with android/core --target android-armv7 -o OUT/core32
+{ echo "TEST BUILD, compiler not the pin"; blood --version; echo "vultisig/blood 756b31799, back end: <which libLLVM>"; echo "source $(git rev-parse HEAD)"; } > OUT/core32/built-with
+eval "$(grep -E '^(VERSION|BUILD)=' release/version)"
+wear/release.sh --app A --pin V --core armeabi-v7a=OUT/core32 --id org.vulti.blood --label "Vulti Blood" --version $VERSION --code $BUILD -o OUT/app32
+"$ANDROID_HOME"/build-tools/36.0.0/apksigner sign --ks YOUR.jks --out vulti-blood-wear-$VERSION-32bit-TEST.apk OUT/app32/watch-unsigned.apk
+adb -s WATCH install -r vulti-blood-wear-$VERSION-32bit-TEST.apk
+```
+
+From the same source and libLLVM 20.1.2 on Linux, the 64-bit core built twice is the same to the byte; whether the 32-bit one from macOS is ours too is worth one line: the SHA-256 of `lib/armeabi-v7a/libvulti_ffi.so` in our 26.64 trial begins `85ebe0b01dd8215f`.
+
+## Android 17, by Google's pages (read 2027-01-01), for an app that targets 36 as ours does
+
+Nothing found that touches it. Reading a closed Bluetooth socket gives -1 in place of an exception only for apps that target 37; so does the rule that loaded libraries are read-only, and the local-network permission. 16 KiB pages are a matter of 64-bit libraries. New for every app: the system offers by itself to pair again when a pairing is lost; say so if a question of that kind comes up. Not tried by us: our emulators are Android 13. ([all apps](https://developer.android.com/about/versions/17/behavior-changes-all), [target 37](https://developer.android.com/about/versions/17/behavior-changes-17), [Wear OS 7](https://developer.android.com/training/wearables/versions/7/changes))
+
+## Entries
+
+1. **The three "AdrenoVK-0" lines at the first frame.** Not known to us: our emulators have no such chip. The app draws by Android's own Compose and has no shader of ours, so I take them for the driver's; **not shown.** To tell: (a) clear the log, open Samsung's own Settings on the watch, `adb logcat -d | grep AdrenoVK`: the same lines there, and it is not us. (b) `adb shell setprop debug.hwui.renderer skiagl`, `am force-stop org.vulti.blood`, open it: the lines should be gone; then `setprop debug.hwui.renderer ""`. (c) A picture of the first screen both ways (`adb exec-out screencap -p`): is anything missing? Wanted there: the shield, one line of words, the version, and "•••" at the bottom once it helps a vault.
+2. **Install and look.** Wear OS version, whether the released Vulti is there too (then close it: of two watch apps the one on the screen answers). A screen lock has to be set. Allow Nearby devices. A picture of each screen that comes up: is a word cut, a button under the round rim, at 438 pixels? Ours were seen at 384 alone.
+3. **Join and sign**, with the released 26.9 on the Pixel and a new test vault. Watch on the wrist, its app in front. In the phone app add the watch, press yes on the watch. Then, each with its time from the press on the phone to the open vault (a film of both screens is the surest; the watch's own lines are `adb logcat -v time -s Vulti`: "watch link: connected", "near: token at N dBm"):
+   three unlocks; one that opens the decoy; a one-time code; three unlocks after the watch was locked and unlocked again; one with the watch off the wrist, one with it locked, one from another room (**each of these three has to give nothing**); the watch's app closed and opened, then an unlock; the phone restarted, then an unlock. For each: opened or not, seconds, what the watch said. The app's crash lines: `adb logcat -d -b crash`.
+4. **The time without a person** (optional, a second test app on the phone: ask the owner for it). `checks/wear/pair.sh A LIBRARY WORK arm64-v8a` with 26.9's own Rust library for the Pixel makes `org.vulti.blood.pair`, a phone without screens over the released engine with a vault of its own; it writes "answered, near by ble after N ms" to the log under `pair`. Close the released Vulti first.
+5. **The speed of the core's calls**, five minutes, no app touched: the recorded calls of 26.9's tests, played to the released Rust library and to ours by turns. The record: branch `vulti-wip/wear-record`, `checks/wear/record/cosign.rec.xz`, SHA-256 `8c04fd27654971572346d302e0ddabb9afdad5d67fe83cba91fe00edffbe9977`; unpacked with `xz -dk` `b71b17bb369333c05c21d57dd7502ed92f0b62ee80f57f7113dfd605d50f2aa6`, 28 MB, made-up data. The Rust library is not committed anywhere: `scripts/build-android.sh` in A makes it.
+
+   ```sh
+   checks/wear/play.sh build armeabi-v7a OUT/play V
+   APP=A wear/lib.sh V OUT/core32 OUT/blood/libvulti_ffi.so armeabi-v7a wear/calls.txt
+   checks/wear/on-watch.sh armeabi-v7a OUT/play A/bindings/android/jniLibs/armeabi-v7a/libvulti_ffi.so OUT/blood/libvulti_ffi.so cosign.rec
+   ```
+   Wanted: 0 answers other than the Rust's, and the table. The watch on its charger, and say how warm it got. `packSummary`'s first call costs more than the Rust; that is known.
+6. **Battery and pauses.** The app asks for a garbage collection one second after it has read what it keeps. After an unlock: `adb logcat -d | grep "Explicit concurrent"`: how many lines of ours, the pauses, the whole time. For the battery: `dumpsys batterystats --reset`, ten minutes with the app in front, `dumpsys batterystats org.vulti.blood`.
+7. **The clock after a doze.** Known, and the same in the released app: the watch goes back to its clock and then answers nothing until the app is opened. A person's words on how that felt, please.
+8. **The watch added from Vulti Blood on the Pixel.** Being written; no build yet. The build and the hour will stand here.
+
+At the end of a day's tests: remove the watch in the phone's test vault, or "•••" and Stop on the watch; then the vault.
+
+## Done
