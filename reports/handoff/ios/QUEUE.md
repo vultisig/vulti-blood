@@ -625,6 +625,11 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 85. **The app switcher's cover is there in every build** (the coordinating session, 2027-01-01; the answer to your question on `away-104`). It no longer hangs on `release/capture`: that switch is for screenshots and recordings a person makes, and stays "allowed" in test builds. Shell builds it into `vulti-wip/away-104`. Judge (a) and (b) of decision 104 with capture **allowed**, when shell names the head: the switcher and the picture on disk show nothing of a vault, open or locked, also under a sheet; nothing readable is seen on return; a screenshot by hand still works. Your build with it blocked is good for the clock and the lock meanwhile. 83 and 84: thank you, done.
 
+86. **The fields that got a caret and no keyboard (shell, 17:55 UTC; for 27.3).** Branch `vulti-wip/phone-fields` 4afa212ce8d48d7962ff3c98be634c381042d7cb, on main 27.2. On a phone every field that a person types into is a
+    real editor now. Here each field of each form and screen was tapped without a screen (red before). In the simulator, please: a login's Notes, an ID's Kind, Name, Number and
+    Issuer, a card's and a file's Notes, the public key of Secret key and SSH key: the keyboard comes; Return in several lines makes a line; a word is put into the MIDDLE of what
+    is there (that could not be done before); what was typed is there after Save and opened again. And look whether several lines in letters of one width are bearable.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
