@@ -1,7 +1,8 @@
-# by_hand.ps1 VULTI.EXE FOLDER [release]     an installed app as a person uses it: by its window alone, through what a screen reader is told (UI Automation) and the
+# by_hand.ps1 VULTI.EXE FOLDER [release|again]     an installed app as a person uses it: by its window alone, through what a screen reader is told (UI Automation) and the
 # keyboard. A new vault with made-up names, its key saved twice and its backup to FOLDER, a login, the lock, the way back in, a new start. Says ok or FAIL a line; at the
 # first FAIL what the window then says. For a machine whose account has no such app and no vault of its own, and for the test build with VULTI_TEST_KEYS=1:
 # a release build makes no vault on a PC without Windows Hello. `release`: that it says so, and has made none.
+# `again`: the vault and the key in FOLDER are there already, made so by an older build (runner.sh real): it opens, all is there, and it can be written to.
 param([string]$exe, [string]$folder, [string]$kind = '')
 $ErrorActionPreference = 'Stop'; $script:good = 0
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
@@ -67,6 +68,16 @@ function Into { Press 'Unlock'; Press 'Choose your key'; File "$folder\picture.p
 New-Item -ItemType Directory -Force $folder | Out-Null
 try {
     Start-App; Ok 'it starts and shows a window'; Pictured 'at the start'
+    if ($kind -eq 'again') {
+        if (Welcomed) { Bad 'the app knows nothing of the vault that is here' }; Ok 'no welcome: it knows the vault'; $n = { param($x) for ($i = 0; $i -lt 20; $i++) { if (@(All | Where-Object { $_.name -match $x }).Count) { return $true }; Start-Sleep -Milliseconds 300 }; $false }
+        Into; if (-not (& $n 'lamp')) { Bad 'the login of the older build is not there' }; Ok 'the login of the older build is there'
+        $x = @(All | Where-Object { $_.name -like '*lamp.example*' -and $_.on } | ForEach-Object { $k = $null; if ($_.e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$k)) { $k } }); if (-not $x.Count) { Bad 'the row of the login cannot be pressed' }; $x[0].Invoke(); Start-Sleep -Seconds 1
+        if (-not (& $n 'ada@mail\.example')) { Bad 'its name is not as it was' }; Press 'Copy password'; if ([System.Windows.Forms.Clipboard]::GetText() -ne 'Test-1!amber lamp') { Bad 'its password is not as it was' }; Ok 'its name and its password are as they were'; Press 'Back'
+        Choice; if ($script:choice -ne 'Off') { Bad "the choice in Settings, on in a new vault and turned off in the older build, is $script:choice" }; Ok 'the choice in Settings is as the older build left it'; Press 'Back'; Press 'Done'
+        Tap '^Add$'; Tap '^Login$'; Field 'Site' 'reed.example'; Field 'Username' 'bob'; Field 'Password' 'Test-2!reed'; Press 'Save'; if (-not (& $n 'reed')) { Bad 'a new login is not in the list' }; Ok 'a login is added'
+        Start-Sleep -Seconds 3; Press 'Lock'; if (-not (Find 'Unlock' 'Button' 15)) { Bad 'it does not lock' }; [void]$script:p.CloseMainWindow(); if (-not $script:p.WaitForExit(15000)) { $script:p.Kill(); $script:p.WaitForExit() }
+        Start-App; Into; if (-not (& $n 'lamp') -or -not (& $n 'reed')) { Bad 'after a new start not both logins are there' }; Ok 'after a new start both logins are there'; $script:p.Kill(); "$script:good good, 0 bad"; exit 0
+    }
     # A first start: the welcome, once (screens/d_first.blood), then the row of the browsers' extension where a browser is that it fits, and what the page behind them tells.
     if (-not (Find 'Continue' 'Button' 15) -or -not (Welcomed)) { Bad 'a first start has no welcome' }; Press 'Continue'
     # A release build has no extension beside it (windows/pkg/installer.sh: it comes from the browsers' stores), so there is nothing to show the steps of.
