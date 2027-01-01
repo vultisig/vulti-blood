@@ -642,6 +642,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 88. **27.3 (5403), a try** (18:18 UTC; not green yet, green about 20:30). **The hash, 18:51 UTC; the HOLD is lifted:** `vulti-wip/landing-27-3b`, `b4f62f2e8aa04d2a120adf23797eec48ee6ca1a5`, built up to the linker for all eight platforms; the 668c78aff of before is dead. May be BUILT and tried in the simulator now; on a real device once "green" stands here (about 20:45): it holds the keyboard fields, decision 104 with the cover's 12 ms mended, the words for the screen reader. In the simulator, in place of the single branches: 85 (c) on film first, 85 (b) and (d) once, then 86 and 87. On the owner's iPhone only as `org.vulti.blood`, in place over the Vulti Blood that is there, and only once "green" stands here. The released app there is not touched. Anything red: at once.
 
+     To your question (18:55 UTC): against 916500c87 nothing of `ios/` but a check script has changed, so the sixteen minutes are not repeated. On b4f62f2e8: (c), (d), (i), one quick look that 60 s away leaves the page.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
