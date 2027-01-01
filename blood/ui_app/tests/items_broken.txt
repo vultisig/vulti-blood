@@ -28,7 +28,7 @@ items: a reader is told the network's code~app/screens/items.blood~s/v.describe_
 files: too long is taken~app/screens/files.blood~s/most: blob.MAX_FILE/most: blob.MAX_FILE + 1/~files: one byte over
 files: nothing is said of one too long~app/screens/files.blood~s/        .TooLarge { .. } => fail .*/        .TooLarge { .. } => (),/~files: one byte over
 files: Cancel keeps the picked file~app/groups/items.blood~s/^    s.items.draft = \[\]$//;s/^    s.items.draft.zeroize()$//~files: one byte over
-files: a deleted file's blob stays~app/core/session.blood~/for g in o.contents.gone_blobs/d~files: an edit changes the label
+files: a deleted file's blob stays~app/core/session.blood~/for g in r.gone_blobs/d~files: an edit changes the label
 files: an edit loses the key~app/screens/files.blood~s/    e.file = .Some(g)/    g.key = ""; e.file = .Some(g)/~files: an edit changes the label
 files: the question names no file~app/screens/entry.blood~s/ else if e.file is .Some(f) { f.label.clone() }//~files: an edit changes the label
 files: what was read stays after Back~app/state.blood~s/{ leave_file(mut s); s.reveal/{ s.reveal/~files: added from the panel

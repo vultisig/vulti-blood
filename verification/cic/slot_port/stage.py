@@ -147,7 +147,7 @@ priv struct WorkerSpec {}
         'if written == 0 { ret == 0 } else if settled == 0 { ret == 0 } else { ret == 1 }',
         'if written != 0 && settled == 0 { !ret } else { ret }')
     sequence('VaultOps','static func keep(', 'if changed || decoyChanged || existing == nil { try store.save(decoy) }')
-    sequence('session','fn Open.keep(', 'ready = o.mirrored(now)?', 'o.write(std.mem.replace(mut m.new, .None), now)?', 'fn Open.write(', 'o.stored.saved_with(move decoy)?', 'fn Open.keep_decoy(', 'let m = o.mirrored(now)?', 'app.stored.write_all([move d])?', 'fn Open.mirrored(', 'if changed { .Some(d.sealed()?) } else { .None }')
+    sequence('session','fn Open.keep(', 'let r = o.ready(now)', 'o.write(move r, now)?', 'fn Open.ready(', 'ready = o.mirrored(now)?', 'fn Open.write(', 'o.round(std.mem.replace(mut x.decoy.new, .None), x, now)?', 'fn Open.round(', 'o.stored.saved_with(move decoy)?', 'fn Open.keep_decoy(', 'let m = o.mirrored(now)?', 'app.stored.write_all([move d])?', 'fn Open.mirrored(', 'if changed { .Some(d.sealed()?) } else { .None }')
     sequence('stored','fn Stored.saved_with(', 'if move decoy is .Some(d) { all.push(move d) }','app.device.Disk.alone(WRITING)', 'write_held(all)?','pub fn write_all(', 'app.device.Disk.alone(WRITING) { done = try write_held(new) }')
     # The companion object and prepared bytes are at the same epoch before
     # a second writer changes the slot between projection and installation.
