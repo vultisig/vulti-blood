@@ -232,8 +232,9 @@ linear struct State {
     port: u16,
     /// The last time a code waited.
     waited: u64,
-    /// The last time anything moved.
+    /// The last time anything moved, and how often the thread has looked.
     moved: u64,
+    turns: u64 = 0,
     /// The last `keep`, and whether it is still to be carried out.
     wanted: Vec<(str, bool)>,
     changed: bool,
@@ -968,6 +969,8 @@ fn note(mut x: Session, found: [nearby.Found], now: u64) {
 
 // ---- the thread
 
+const MOST_IDLE: u64 = 64
+
 fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second, nearby.Nearby, Bell } {
     let server = Vec.new_linear<std.sys.Thread<()>>()
     let other = Vec.new_linear<std.sys.Thread<()>>()
@@ -977,6 +980,8 @@ fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, st
     for p in mut polls { if move (try p.waker(std.sys.WAKE_TOKEN)) is .Ok(w) { all.with_mutex({ mut s => s.wake.push_linear(move w) }) } }
     let far = all.with_mutex({ mut s => s.far.b })
     if far != 0 { for p in mut polls { if move (try p.waker(std.sys.WAKE_TOKEN)) is .Ok(w) { road.second.Second.watch(far, move w) } } }
+    // How often in a row it was woken at once, and nothing had moved.
+    let (idle, moved) = (0u64, 0u64)
     loop {
         let now = ms()
         let fds: Vec<(i32, bool, bool)> = []
@@ -1038,6 +1043,11 @@ fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, st
         let (from, wall) = (ms(), wall_ms())
         for p in mut polls { wait(mut p, fds, most) }
         if polls.is_empty() { std.sys.Clock.sleep(std.time.nanos(20_000_000)) }
+        // A descriptor that is ready for ever, as one that the system took back is, must not keep the thread from resting.
+        let at = all.with_mutex({ mut s => { s.turns += 1; s.moved } })
+        idle = if at != moved || ms() > from + 4 { 0 } else { idle + 1 }
+        moved = at
+        if idle > MOST_IDLE { std.sys.Clock.sleep(std.time.nanos(4_000_000)) }
         // Whoever stood still was asleep, whether or not the system says so.
         if stood_still(ms().saturating_sub(from), wall_ms() - wall, most) { all.with_mutex({ mut s => s.woke = true }) }
     }

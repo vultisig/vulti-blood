@@ -39,16 +39,17 @@ test "opening and saving: the page is drawn before any job; one save for each, t
             // Its use goes into the vault, and Get's store is looked at once, after that.
             w.settle()
             assert since(said) == "save quick"
-            // Again within the hour: no save. The store's job runs, for the order in which the files lie on the disk (`app.places.AFTER`).
+            // Again within the hour: no save, and Get's store would be the same: nothing is written.
             w.s.path = []
             w.send(.Open { id: one.clone() })
             w.settle()
-            assert since(said) == "quick"
-            // An hour later: its use again.
+            assert since(said).is_empty()
+            // An hour later: its use again, for the other devices, and nothing on the disk.
             w.s.path = []
-            w.s.open.note_used(one, T0 + 100 + 7200)
+            w.s.now = T0 + 100 + 7200
+            w.s.use_now(one)
             w.settle()
-            assert since(said) == "save quick"
+            assert since(said) == "save"
             // The copy that the save made for the store went with its job.
             assert w.s.frames.quick.is_empty()
             // And what the vault held before it is wiped. In the decoy no job for the store follows a save: the loop comes again for this alone.

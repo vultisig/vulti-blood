@@ -1678,6 +1678,8 @@ Mac and Pixel, or Mac and iPhone, the same test vault, both open. Save a login o
 it goes by mobile data; (3) Wi-Fi on again; (4) the phone in flight mode for a minute, then back; (5) the Mac's Wi-Fi off and on. Nobody opens a page or presses anything to help. Wanted: 1 s, and 5 s after a change
 of network. Then lock both, ask for a code in the browser on the Mac ten times, a minute apart: each ask is on the phone when it is opened. Report seconds per step and what the page of devices says it runs over.
 
+186. **The 40 seconds after the phone's Wi-Fi went** (4462, 1 January, 15:46 local). (a) The Mac's filtered log lines from 15:45:30 to 15:47:20, put as a file into `reports/handoff/mac/logs/186.txt`: every line of the link, with each network address, name of a device, network or site, login name and code taken out first (this repository is public; write `addr1`, `addr2` for addresses that are the same). (b) The same from the iPhone if its build has any lines of the link; else only its network in that minute: mobile data with IPv4, or IPv6 alone? (c) Then five rounds: both linked on Wi-Fi, the Mac locked, the phone's Wi-Fi off, wait 2 s, ask from Brave; and five the other way, Wi-Fi on again. For each: the second the card is on the phone, the second the code is in Brave, by which way. Press Done after each code.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
@@ -2735,6 +2737,21 @@ known to the Mac session.** The number is still 26.46 (4422): tell builds apart 
   - Correction: my "relinks in about 3 s" was read from "Last synced"; the Inbox said "Not connected." in those runs too.
   - Not known: whether the owner read "Not connected." or "Disconnected, time". The second is another line: a session that ended.
 - **156, first look (read only):** macOS's saved settings have two entries for `org.vulti.blood`: one set and allowed, one never set and not allowed. I did not find out which program the second is. The installed app does reach a private IPv4 address: a connection that it dialled itself stood while the Mac was locked. The page in System Settings was not opened.
+
+- **163, 165, 166, 176 (install and first link round), 177 and 179 (the phone), 1 January 2027, +04.**
+  163/165/166: 4427 never went away: one process from 31 December 13:22:01 until it was replaced, no crash report after 30 December, `browser.sock`
+  took a connection. The later asks of 31 December made no request in the app: one code_piece in the log. Two ways a pick asks nobody: a login picked more
+  than 60 s after the Get, and a login picked from a list of before the lock.
+  176: 4462 (888a43cea, with link logging that is on no pushed branch) is on the Mac since 15:40:49, on the owner's word; 4427 is kept. Before it: 115 of 115
+  tests in eight groups (auto, link, two, pieces, inbox screens, tries, asks, browser), two copies linked, three asks of three. No full suite run. With
+  the iPhone's 4462 and the Mac locked: three asks from Brave, three codes, 1, 2 and 9 s with the owner's hand. The phone's Wi-Fi off: two asks, two codes, over
+  relay; the first ask was on the phone in time by the owner's word, and why its code took long is open. A shown code stays until Done, and the next ask waits unseen behind it.
+  Open: "Malformed message: incomplete message" on a direct session, 15:47:11.
+  The Pixel (10a, Android 17): 4420 (signed by "Vulti Blood Preview", c3b89e54) removed on the owner's word, 4462 built here with `android/ui_shell` as a test build and
+  installed 15:49:53; it starts and draws; `org.vulti.app` and AutoFill as before. `native-library.py` was not run (no readelf here). The owner joined it to the vault.
+  177, 179: `unlock-many.md`, phone and Mac.
+  178 (T): `check.py mac` on the built 4462, a test build: exit 1, 15 of 54 needles found, 0 other faults, as a test build has them; no release build was swept, and
+  `switches.py` was not run. 174 (3), window not on the screen: 4.8 and 0.7 % of a core, 30 s each, footprint 249 MB; the seen half is still to run.
 
 ## Needs the owner
 

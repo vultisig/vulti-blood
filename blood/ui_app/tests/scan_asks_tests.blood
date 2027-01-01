@@ -117,6 +117,16 @@ test "two devices, both locked, with a session: Unlock on one opens Scan on the 
         t.b.w.send(.Done)
         t.pass(3)
         assert t.b.w.s.screen == .Locked && t.a.w.s.screen == .Hosting
+        // A picture with a code was dropped there, and is being read: what is in it is not lost to the page that would come.
+        t.a.w.send(.Done)
+        t.pass(2)
+        t.b.w.s.looked = [1, 2, 3]
+        unlock(mut t)
+        t.pass(3)
+        assert t.a.w.s.screen == .Hosting && t.b.w.s.screen == .Locked && t.b.w.s.looked == [1, 2, 3]
+        t.b.w.s.forget_image()
+        t.pass(1)
+        assert t.b.w.s.screen == .Scanning
         t.end()
     } catch { e => app.auto_tests.why(e) } }
 }
