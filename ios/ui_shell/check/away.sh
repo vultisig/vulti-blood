@@ -33,8 +33,12 @@ has 'if asks_first(h, kind, a) { let _ = one_event(h, ui.ios.EV_EXTERNAL, 0, AWA
 n=$(grep -c ' one_event(h' "$e"); [ "$n" = 3 ] || { echo "away: $n lines with one_event, not 3"; exit 1; }
 m=$here/../main.m
 # The cover for the picture that iOS keeps hangs on no switch of a build.
-[ "$(sed -n '/^- (void)sceneWillResignActive:/,/^}/p' "$m" | grep -c '\[self cover\]')" = 1 ] && [ "$(sed -n '/^- (void)sceneDidBecomeActive:/,/^}/p' "$m" | grep -c '\[self uncover\]')" = 1 ] && [ "$(grep -c '\[self uncover\]' "$m")" = 1 ] ||
+[ "$(sed -n '/^- (void)sceneWillResignActive:/,/^}/p' "$m" | grep -c '\[self cover\]')" = 1 ] && [ "$(sed -n '/^- (void)sceneDidBecomeActive:/,/^}/p' "$m" | grep -c '\[s uncover\]')" = 1 ] && [ "$(grep -c ' uncover\]' "$m")" = 1 ] ||
     { echo 'away: the cover goes up as the app is no longer active, and down only as it is again'; exit 1; }
+# Down only if nothing was said since: each of the three counts.
+[ "$(grep -c '_turns++;\|++_turns;' "$m")" = 3 ] && grep -q 's->_turns == turn && scene.activationState == UISceneActivationStateForegroundActive' "$m" || { echo 'away: an app that is active for a moment uncovers itself'; exit 1; }
+# Its colours are the app's.
+for c in 0x120809 0xFEF5F6; do grep -q "surface: rgb($c)" "$here/../../../blood/ui_app/screens/look.blood" && grep -q "$c" "$m" || { echo "away: the cover is not in the app's ground, $c"; exit 1; }; done
 ! grep -q 'VB_CAPTURE' "$m" || { echo 'away: the cover hangs on release/capture'; exit 1; }
 has '[view post:Foreground bytes:said];' "$m"
 has 'leftAt = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);' "$m"
