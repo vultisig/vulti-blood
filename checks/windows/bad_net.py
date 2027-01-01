@@ -144,15 +144,23 @@ def sockets(p):
             os.close(h)
         return out
     import ctypes; from ctypes import wintypes as W
-    K, S = ctypes.WinDLL("kernel32"), ctypes.WinDLL("ws2_32"); me = W.HANDLE(-1); out = []
-    K.DuplicateHandle.argtypes = [W.HANDLE, W.HANDLE, W.HANDLE, ctypes.POINTER(W.HANDLE), W.DWORD, W.BOOL, W.DWORD]; K.CloseHandle.argtypes = [W.HANDLE]; S.getsockopt.argtypes = [W.HANDLE, ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p]
+    K, S = ctypes.WinDLL("kernel32", use_last_error=True), ctypes.WinDLL("ws2_32"); out = []; told = {}
+    K.DuplicateHandle.argtypes = [W.HANDLE, W.HANDLE, W.HANDLE, ctypes.POINTER(W.HANDLE), W.DWORD, W.BOOL, W.DWORD]; S.getsockopt.argtypes = [W.HANDLE, ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p]
+    def ask(h, said):
+        kind, size = ctypes.c_int(0), ctypes.c_int(4); r = S.getsockopt(h, 0xffff, 0x1008, ctypes.byref(kind), ctypes.byref(size)); said.append(kind.value if r == 0 else -S.WSAGetLastError())
     for v in range(4, 16384, 4):
         h = W.HANDLE()
-        if not K.DuplicateHandle(W.HANDLE(int(p._handle)), W.HANDLE(v), me, ctypes.byref(h), 0, False, 2): continue
-        kind, size = ctypes.c_int(0), ctypes.c_int(4)
-        if S.getsockopt(h, 0xffff, 0x1008, ctypes.byref(kind), ctypes.byref(size)) == 0 and kind.value == 2: out.append(h)
-        else: K.CloseHandle(h)
+        if not K.DuplicateHandle(W.HANDLE(int(p._handle)), W.HANDLE(v), W.HANDLE(-1), ctypes.byref(h), 0, False, 2): e = f"not copied, {ctypes.get_last_error()}"; told[e] = told.get(e, 0) + 1; continue
+        # A pipe that somebody reads answers only when that read is over: such a question is left alone.
+        said = []; t = threading.Thread(target=ask, args=(h, said), daemon=True); t.start(); t.join(0.3); e = said[0] if said else "no answer"; told[e] = told.get(e, 0) + 1
+        if e == 2: out.append(h)
+        elif said: ctypes.WinDLL("kernel32").CloseHandle(h)
+    if not out: print(f"      no UDP socket found in {p.pid}: {told}; Windows' own list has {listed(p.pid)}", flush=True)
     return out
+def listed(pid):
+    """How many UDP sockets Windows says a process has."""
+    r = subprocess.run(["netstat", "-ano", "-p", "udp"], capture_output=True, text=True).stdout + subprocess.run(["netstat", "-ano", "-p", "udpv6"], capture_output=True, text=True).stdout
+    return sum(l.split()[-1:] == [str(pid)] for l in r.splitlines())
 def shut(p):
     all_ = sockets(p); said = []
     for s in all_:
@@ -188,7 +196,7 @@ def gone(what, ways, k):
     (x / f"{go}1").write_text("")
     if what == "shut": said = [shut(r) for r in both]; check(all(x and not any(x) for x in said), f"{name}: each of them is shut: {said}")
     else:
-        r = subprocess.run(["powershell", "-NoProfile", "-c", "$c = @(Get-NetAdapter -Physical | ? Status -eq Up); if (!$c) { exit 3 }; $c | Disable-NetAdapter -Confirm:$false -ErrorAction Stop; Start-Sleep 4; $off = @($c | Get-NetAdapter | ? Status -eq Up).Count; $c | Enable-NetAdapter -Confirm:$false -ErrorAction Stop; \"$($c.Count) off, $off of them still up\"; for ($i = 0; $i -lt 60; $i++) { if (Get-NetRoute -DestinationPrefix 0.0.0.0/0 -ErrorAction SilentlyContinue) { \"a way out after $i s\"; break }; Start-Sleep 1 }"], capture_output=True, text=True)
+        r = subprocess.run(["powershell", "-NoProfile", "-c", "$c = @(Get-NetAdapter -Physical | ? Status -eq Up); if (!$c) { exit 3 }; $c | Disable-NetAdapter -Confirm:$false -ErrorAction Stop; Start-Sleep 4; $off = @(Get-NetAdapter -Name $c.Name | ? Status -eq Up).Count; $c | Enable-NetAdapter -Confirm:$false -ErrorAction Stop; \"$($c.Count) off, $off of them still up\"; for ($i = 0; $i -lt 60; $i++) { if (Get-NetRoute -DestinationPrefix 0.0.0.0/0 -ErrorAction SilentlyContinue) { \"a way out after $i s\"; break }; Start-Sleep 1 }"], capture_output=True, text=True)
         check(r.returncode == 0 and " 0 of them still up" in r.stdout and "a way out" in r.stdout, f"{name}: the card was off and is on: {' '.join((r.stdout + r.stderr).split())[:300]}")
     (x / f"{go}2").write_text(""); at_once = share(both, 2); after = share(both, 6); now = [count(r) for r in both]; told = lambda x: "/".join(f"{100 * y:.1f}" for y in x)
     print(f"      {name}: of a processor, in %: before {told(before)}, the first 2 s {told(at_once)}, then {told(after)}; sockets {had} before, {now} after", flush=True)
