@@ -22,6 +22,25 @@ At the end e had all of it and no more at most 0.2 s after the owner's devices w
 
 How soon, with nothing cut, two owner devices, one or two tries of each: a login given, changed or ended is so for e within 0.5 s; a login that e saves is in the open vault after 0.45 s.
 
+## Everything shared, and files
+
+The program of 27.3 (b4f62f2e8), the same walks with `ALL=1`: each owner device also turns "Logins", "Files" and "Everything" on and off, and shares single files. Twelve walks, six with two owner devices and six with three, 27 minutes, 211 cuts, 12 removals: 0 faults.
+
+- While all logins are shared, e finds also those of before; once they are not, none of them. 25 times logins were turned on or off for all, 45 times files (a turn of "Everything" counts as both).
+- e found a file only if it was shared at some time, and every file that it had was what was saved, byte for byte: 136 files saved, 50 times one was given by itself and 14 times taken back.
+- At the end e had all that is shared and no more, and no other file lay on its disk.
+- e changed 94 logins, its own among them. Each change waited for the owner, once.
+
+## The agent in e's place
+
+Our vulti-agent (311bf151f) with the same program, steered over MCP: `agent.py`. Every login is ask-first for it. Twelve walks, 29 minutes, 213 cuts, 12 removals: 0 faults in 487 looks at all it is told.
+
+- It was told of a login only while that was shared, and had its password only after an owner device had pressed Allow: 57 times allowed, 15 declined.
+- An allowed login that the owner changed came by itself with the new password. A share that ended took the permission with it, once the agent had heard of the end. Ended and given again before it heard, the permission goes on.
+- Its 151 saves are in the vault once each, its 39 changes wait for the owner. Removed, it says so and tells no login any more.
+
+Before these runs the agent's script had faults of its own, and the model twice did not allow for what is right: an owner device that is behind gives what it has; and the permission above.
+
 ## Whether the walks find a fault
 
 - A copy in which an owner device goes on sharing with a removed e: found in 3 of 3 walks where e was connected. Where e was off or cut off at the removal, that copy was quiet: it takes a removal with e connected to see it.
@@ -29,6 +48,8 @@ How soon, with nothing cut, two owner devices, one or two tries of each: a login
 - A copy in which what e saved is not shared with it: found in 3 of 3 walks.
 - A copy in which a locked owner device says that it took a save of e's and drops one in three: not found in 3 walks. e keeps what it saved until the vault has shown it, and brings it again.
 
+- A copy that never holds a login back from an agent: found at once. A copy that gives files although they are not shared: found, in 2 of 2 walks.
+
 ## Not covered
 
-An agent in e's place, e with a vault of its own, two other persons, files and other kinds shared, everything shared at once, a member with a choice of its own, the owner's answer to a change that waits, phones, real relays, a released app on either side. e changes only logins that the owner made.
+e with a vault of its own, two other persons, notes, cards and the other kinds, a member with a choice of its own, an agent that is given codes, the owner's answer to a change that waits, phones, real relays, a released app on either side. In the first table e changes only logins that the owner made; since then also its own.
