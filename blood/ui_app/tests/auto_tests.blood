@@ -622,6 +622,32 @@ test "on a slow line a device asks once what it lacks, and not again before it w
     } catch { e => why(e) } }
 }
 
+test "a question that is never answered, on a link that lives: changes come as ever, both ways, and what was asked for is asked for again two minutes later" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        t.meet("Phone B", "Mac A")
+        t.pass(6)
+        // B has asked, and A never says anything to it.
+        t.b.w.s.flow.sketches.asked = 1
+        t.b.w.s.flow.sketches.asked_at = t.b.now
+        for (i, host) in [("a", "elm.example"), ("b", "fir.example"), ("a", "oak.example")] {
+            if i == "a" { change(mut t.a, host, t.a.now) } else { change(mut t.b, host, t.b.now) }
+            t.pass(2)
+            assert there(t.a, host) && there(t.b, host)
+        }
+        // One that A believes to be there already comes by a question alone.
+        t.b.w.s.flow.sketches.asked = 1
+        t.b.w.s.flow.sketches.asked_at = t.b.now
+        change(mut t.a, "ash.example", t.a.now)
+        t.a.w.s.flow.has = try { .Some(app.summary_of(t.a.w.s.open.stored.log)?) } catch { app.call.Fault { .. } => .None }
+        t.pass(60)
+        assert !there(t.b, "ash.example") && t.a.w.s.linked_to(2)
+        t.pass(70)
+        assert there(t.b, "ash.example") && knows_all(t.a) && knows_all(t.b) && t.a.w.s.linked_to(2)
+        t.end()
+    } catch { e => why(e) } }
+}
+
 /// The sketch of its own log, as the other side would say it.
 fn asks(o: app.setup_screens_tests.One) -> app.link.In needs { key_shares.Vc } {
     try {
