@@ -28,6 +28,8 @@ const JOIN_FOR: u64 = 10_000
 const RELAY_FOR: u64 = 120_000
 /// A relay that is asked whether it is still there has so long to answer, and is asked with these bytes.
 const ANSWERS_IN: u64 = 1_500
+/// Something was said to it, and for so long nothing at all came: it is asked. (By itself it is silent for a minute.)
+const UNHEARD: u64 = 3_000
 /// A connection to the relay that is no older is not asked because somebody knocks twice.
 const FRESH: u64 = 5_000
 const KNOCK_ANSWERS_IN: u64 = 5_000
@@ -159,6 +161,8 @@ pub linear struct Node {
     for_knock: bool,
     /// When it was asked, and what may have stood in such a narrow line then: bytes, as of `stands_at`.
     asked_at: u64,
+    /// The first that was said to it since it was last heard.
+    unheard: Option<u64>,
     stands: u64,
     stands_at: u64,
     /// No knock has it asked before then, and how long the last such pause was.
@@ -245,7 +249,7 @@ fn make(private: [u8; 32], psk: [u8; 32], relay_host: str, server: bool, o: tcp6
     }
     Node {
         relay, private: kept(private), psk: kept(psk), public, disco: disco_public(private), server, peers: Vec.new_linear<Peer>(), stack,
-        state: State.Joining, hello_at: 0, began: now, relay_heard: now, doubted: .None, for_knock: false, asked_at: 0, stands: 0, stands_at: now, knocks_at: 0, knocks_rest: 0, clock: now, resume: if server { .Up } else { .Calling }, failures: 0, again_at: 0, joined_at: now, let_in: false, answered: .None, answers: 0, place: 0, ping: [], pongs: 0, own: Own {}, out: [], out_bytes: 0, welcome: [], anyone: false,
+        state: State.Joining, hello_at: 0, began: now, relay_heard: now, doubted: .None, for_knock: false, asked_at: 0, unheard: .None, stands: 0, stands_at: now, knocks_at: 0, knocks_rest: 0, clock: now, resume: if server { .Up } else { .Calling }, failures: 0, again_at: 0, joined_at: now, let_in: false, answered: .None, answers: 0, place: 0, ping: [], pongs: 0, own: Own {}, out: [], out_bytes: 0, welcome: [], anyone: false,
     }
 }
 
@@ -427,6 +431,7 @@ pub fn Node.rejoin(mut n: Node, relay_host: str, now: u64, mut tx: std.bytes.Byt
     tx.clear()
     n.relay.start(mut tx)
     n.doubted = .None
+    n.unheard = .None
     n.stands = 0
     n.state = .Rejoining
     n.let_in = false
@@ -473,7 +478,7 @@ pub fn Node.start(mut n: Node, mut tx: std.bytes.Bytes) { n.relay.start(mut tx) 
 pub fn Node.receive(mut n: Node, data: [u8], now: u64, wall: std.time.Timestamp, mut tx: std.bytes.Bytes) needs { std.sys.Random } {
     if n.state is .Failed | .RelaySilent { return }
     n.clock = now
-    if data.len() > 0 { n.relay_heard = now }
+    if data.len() > 0 { n.relay_heard = now; n.unheard = .None }
     let events: Vec<derp.Event> = []
     try { n.relay.receive(data, mut tx, mut events)? } catch { e => {
         // Whichever it was, the connection is over.
@@ -881,6 +886,7 @@ fn put(mut n: Node, to: [u8; 32], d: [u8], mut tx: std.bytes.Bytes) needs { std.
     // While it is away, what only the relay could bring is lost, as in Go.
     if !(n.state is .Up | .Calling) || tx.len() + d.len() > MAX_WAITING { return }
     stood(mut n, d.len(), n.clock)
+    if n.unheard.is_none() { n.unheard = .Some(n.clock) }
     try { n.relay.send(to, d, mut tx)? } catch { derp.Error.NotReady | derp.Error.TooLong => {}, e => {
         let _: derp.Error = e
         broke(mut n, .Failed)
@@ -892,6 +898,21 @@ fn stood(mut n: Node, more: u64, now: u64) {
     if n.doubted.is_some() && more > 0 { return }
     n.stands = n.stands.saturating_sub(now.saturating_sub(n.stands_at) * NARROW) + more
     n.stands_at = now
+}
+
+/// When it is asked because nothing at all came since we said something: whether it is there still is found out now, and not when somebody waits. Somebody who only says hello
+/// can have us say something too: so with the patience and the pauses of `knocked_again`, and with the time that a narrow line takes.
+fn wonders_at(n: Node) -> Option<u64> {
+    let .Some(t) = n.unheard else { return .None }
+    if !n.let_in || n.doubted.is_some() || !(n.state is .Up | .Calling) { return .None }
+    .Some(std.num.max(t + UNHEARD, std.num.max(n.joined_at + FRESH, n.knocks_at)))
+}
+fn wonder(mut n: Node, now: u64, mut tx: std.bytes.Bytes) {
+    let .Some(t) = wonders_at(n) else { return }
+    if now < t { return }
+    n.unheard = .None
+    n.doubt(now, mut tx)
+    if n.doubted.is_some() { n.doubted = .Some(now + KNOCK_ANSWERS_IN + std.num.min(n.stands / NARROW, BEHIND_MOST)); n.for_knock = true }
 }
 
 /// Until when a relay that was asked may take after all: something came from it since, so it may be there behind a narrow line and what stands in it. None: no longer than it had.
@@ -920,7 +941,7 @@ pub fn Node.usable(n: Node) -> bool { going(n, n.clock) }
 pub fn Node.next(n: Node) -> Option<u64> {
     let at = std.u64.MAX
     if !(n.state is .Failed | .NoAnswer | .RelaySilent) { at = if n.state is .Calling { n.hello_at } else { relay_limit(n) } }
-    if n.doubted is .Some(t) { if n.let_in { at = std.num.min(at, t) } }
+    if n.doubted is .Some(t) { if n.let_in { at = std.num.min(at, t) } } else if wonders_at(n) is .Some(t) { at = std.num.min(at, t) }
     if going(n, n.clock) {
         if n.stack.next() is .Some(t) { at = std.num.min(at, t) }
         if n.own.on {
@@ -937,6 +958,7 @@ pub fn Node.next(n: Node) -> Option<u64> {
 pub fn Node.poll(mut n: Node, now: u64, wall: std.time.Timestamp, mut tx: std.bytes.Bytes) needs { std.sys.Random } {
     n.clock = now
     if !(n.state is .Failed | .NoAnswer | .RelaySilent) && now >= relay_limit(n) { broke(mut n, .RelaySilent) }
+    wonder(mut n, now, mut tx)
     if n.doubted is .Some(t) {
         if !n.let_in { n.doubted = .None } else if now >= t && behind(n, now) is .Some(u) { n.doubted = .Some(u) } else if now >= t {
             n.doubted = .None

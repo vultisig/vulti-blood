@@ -920,6 +920,10 @@ test "somebody knocks a second time: the relay is asked whether it hears us, and
             knock(mut h, mut s, who)
             h.now += rest
             s.poll(h.now, wall(h.now), mut h.wires[0].up)
+            // What it is asked for our own word that nobody heard, it answers.
+            relay(mut h, 0)?
+            let d = std.mem.replace(mut h.wires[0].down, std.bytes.Bytes.new())
+            s.receive(d, h.now, wall(h.now), mut h.wires[0].up)
             assert s.state() is .Up
         }
         // And its second: what we say goes nowhere.
@@ -931,6 +935,41 @@ test "somebody knocks a second time: the relay is asked whether it hears us, and
         h.now += 100
         s.poll(h.now, wall(h.now), mut h.wires[0].up)
         assert s.state() is .RelaySilent
+    }
+}
+
+test "we say something and nothing comes for three seconds: the relay is asked, and joined anew if it does not answer in five more; one that answers is kept, and while it is heard nobody asks" {
+    provide { std.sys.Random.Live } {
+        for (answers, heard) in [(true, false), (false, false), (false, true)] {
+            let h = hub(0)
+            let (s, c) = two(mut h, PSK)?
+            defer s.close()
+            defer c.close()
+            let echo: Vec<tcp6.Id> = []
+            run(mut h, mut s, mut c, 6_000, mut echo)?
+            s.poll(h.now, wall(h.now), mut h.wires[0].up)
+            tailcat.put(mut s, nth(9), [0u8; 100], mut h.wires[0].up)
+            h.wires[0].up.clear()
+            h.now += 2_900
+            s.poll(h.now, wall(h.now), mut h.wires[0].up)
+            assert h.wires[0].up.len() == 0
+            if heard {
+                deliver(mut h, c.public_key(), s.public_key(), [0])
+                let d = std.mem.replace(mut h.wires[0].down, std.bytes.Bytes.new())
+                s.receive(d, h.now, wall(h.now), mut h.wires[0].up)
+            }
+            h.now += 100
+            s.poll(h.now, wall(h.now), mut h.wires[0].up)
+            assert (h.wires[0].up.len() == 0) == heard
+            if answers { relay(mut h, 0)?; let d = std.mem.replace(mut h.wires[0].down, std.bytes.Bytes.new()); s.receive(d, h.now, wall(h.now), mut h.wires[0].up) }
+            h.wires[0].up.clear()
+            h.now += 4_900
+            s.poll(h.now, wall(h.now), mut h.wires[0].up)
+            assert s.state() is .Up
+            h.now += 200
+            s.poll(h.now, wall(h.now), mut h.wires[0].up)
+            assert (s.state() is .Up) == (answers || heard)
+        }
     }
 }
 
