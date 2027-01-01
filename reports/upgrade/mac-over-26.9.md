@@ -47,7 +47,7 @@ The last line has to say nothing but sockets. The copy is as private as the vaul
 No CSV of a vault in use: it would lie on the disk with every password in it. Instead, the same list twice, once in 26.9 just before and once in Blood just after, and a phone on 26.9 beside both as the witness:
 
 1. The number of entries: of all, and of each kind (logins, cards, notes, files, passkeys). The same number on the phone.
-2. The health page's figures: how many weak, reused, old. They are made from every password, so one that is damaged or missing moves them. Both apps count by the same rules.
+2. The health page's figures: how many weak, reused, old. They are made from every password, so one that is damaged or missing moves them. Not wholly by the same rules: ours also flags a password that holds the login's own site or user name, so Blood's figure may be a little higher, never lower. The letters' "All" counts rows, and a site with several logins is one row, in both apps.
 3. The devices and the vaults by name, and who shares.
 4. Ten entries by eye, chosen before and the same after: the oldest, the newest, the longest note, one with letters beyond English, a card, one with a 2FA code (the code equal to the phone's at the same moment), one with password history, a file opened, a passkey used.
 5. An encrypted backup made in 26.9 before, and one in Blood after, each opened once elsewhere with the key: the same numbers in both. They are also the way back of last resort.
