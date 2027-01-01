@@ -22,6 +22,17 @@ fn lies() -> bool needs { app.device.Disk } { for f in BESIDE { if app.device.Di
 fn saves() -> str needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } {
     try { let _ = app.inbox.add(app.core_tests.login("late.example", "ada", "Test-1!late lamp", "", T0 + 60)?, app.device.Keys.public(), T0 + 60)?; "" } catch { e => e.why.clone() }
 }
+/// That disk, and how often something was written.
+layer Counted(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, n: std.sync.Shared<std.sync.Mutex<u64>>): app.device.Disk {
+    fn write(name: str, bytes: [u8]) -> bool { n.with_mutex { mut x => x += 1 }; provide { app.device.Memory(d) } { app.device.Disk.write(name, bytes) } }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(d) } { app.device.Disk.checked_read(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(d) } { app.device.Disk.read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } }
+    fn remove(name: str) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(d) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(d) } { app.device.Disk.checked_names(folder) } }
+    fn changed(_name: str) -> u64 { 0 }
+}
 /// Another vault's file, which reads.
 fn of_another() -> Vec<u8> needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let (n, k) = (files(), app.core_tests.soft_of(2)?)
@@ -42,9 +53,10 @@ test "the vault's file has a copy from the first start on; a start that finds al
             assert app.device.Disk.read(app.beside.COPY).is_none() && saves() == ""
             app.beside.mend_main()
             assert main_now().is_some() && app.device.Disk.read(app.beside.COPY) == main_now() && saves() == ""
-            let was = all(d)
-            app.beside.mend_main()
-            assert all(d) == was
+            let n = std.sync.Shared.new_mutex<u64>(0)
+            defer std.sync.Shared.release_mutex<u64>(move n)
+            provide { Counted(d, n) } { app.beside.mend_main() }
+            assert n.with_mutex({ mut x => x }) == 0
             // A save of the vault notes the roster anew, and it still speaks for the file.
             o.save(app.core_tests.login("elm.example", "ada", "Test-1!elm", "", T0 + 40)?, T0 + 40)?
             app.beside.note_main(o.stored, o.stored.sealed()?.log, T0 + 41)
