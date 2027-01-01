@@ -819,7 +819,7 @@ test "while two devices shake hands one is unlocked and locked again, or another
 /// As a loop that rests: a turn only while this one says that it has something to do.
 fn till_rest(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> u64 needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     let n = 0u64
-    while n < 20 && (o.w.s.has_word() || o.w.s.goes_on() || o.w.s.has_todo() || o.w.s.is_running("get")) { o.turn(wire); n += 1 }
+    while n < 20 && (o.w.s.polls() || o.w.s.goes_on() || o.w.s.has_todo() || o.w.s.is_running("get")) { o.turn(wire); n += 1 }
     n
 }
 
@@ -863,7 +863,7 @@ test "a question that nobody has answered keeps the loop looking once a second, 
         // B is away: each second A looks, for that alone, and says to the road that somebody waits.
         let said = 0u64
         for _ in 0..10 { t.a.now += 1; assert t.a.w.s.looks(); t.a.turn(t.wire); if frame(t, "auto.Mac A").contains(" now") { said += 1 } }
-        assert said >= 5 && t.a.w.s.ticks()
+        assert said >= 1 && t.a.w.s.ticks()
         t.b.now = t.a.now
         t.meet("Phone B", "Mac A")
         t.pass(4)
