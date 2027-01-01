@@ -552,6 +552,16 @@ test "an Android phone calls a closed watch app: once for an ask, 20 s at most; 
         assert t.a.screen == asks && w.asked("cosign_unlock") == n + 1 && !t.a.system.watch.called()
         go(mut t, mut w, 9, 3000)?
         assert t.a.screen == asks
+        // Said again and again, it is no longer than 30 s from the ask: this comes outside a session.
+        for _ in 0..20 { kind(mut t, 7); go(mut t, mut w, 1, 400)? }
+        assert t.a.screen == code && t.a.flow.stored.vault == 0
+        state(mut t, PAIRED | APP_)
+        watch(mut t, .Again)
+        go(mut t, mut w, 4, 1000)?
+        state(mut t, REACH | PAIRED | APP_)
+        kind(mut t, 7)
+        go(mut t, mut w, 4, 100)?
+        assert t.a.screen == asks
         // A no. The same ask calls nobody again, also when the link goes.
         kind(mut t, 6)
         go(mut t, mut w, 2)?
@@ -622,6 +632,52 @@ test "an Android phone calls a closed watch app: once for an ask, 20 s at most; 
         assert !t.a.system.watch.called()
         go(mut t, mut w, 3, 2000)?
         assert !t.a.system.watch.called() && w.asked("cosign_code") == 1
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+/// An unlock with `name` on the ways that a closed watch app brings, and what there was to see, by round: the screen, whether it is called, what it was asked.
+fn traced(mut t: app.two_tests.Two, mut w: Wrist, name: str, way: u8) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let asked = w.asked("cosign_unlock")
+    let all = ""
+    w.mute = way != 1
+    state(mut t, PAIRED | APP_)
+    do(mut t, .AskUnlock)
+    t.a.typed[app.NAME].set(name)
+    do(mut t, .Submit)
+    for i in 0..44u64 {
+        // The watch comes after 4 s, holds it, and says no after 30 s more, or nothing; or nobody comes.
+        if way != 3 && i == 8 { state(mut t, REACH | PAIRED | APP_); kind(mut t, 7) }
+        if way == 0 && i == 30 { kind(mut t, 6) }
+        go(mut t, mut w, 1, 500)?
+        // A session takes its steps within one and the same moment.
+        if i >= 8 { go(mut t, mut w, 3, 0)? }
+        let one = if t.a.open.there() { "open" } else { seen(mut t.a) }
+        all = "$all\n$i ${t.a.system.watch.called()} ${w.asked("cosign_unlock") - asked} ${t.a.flow.stored.vault != 0} ${app.system.wrist_on(t.a)} $one"
+    }
+    if t.a.open.there() { do(mut t, .Lock) } else { do(mut t, .Done) }
+    go(mut t, mut w, 4)?
+    assert t.a.screen == .Locked && t.a.flow.stored.vault == 0
+    all
+}
+test "the decoy on the ways of a closed watch app: the same screens, asks and moments as the vault, when it answers, says no, is silent or never comes" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Android
+        helped(mut t, mut w)?
+        locked(mut t, mut w)?
+        // "software key" comes with the first opening, and stays for both.
+        let _ = traced(mut t, mut w, NAME, 1)?
+        for way in [0u8, 1, 2, 3] {
+            let real = traced(mut t, mut w, NAME, way)?
+            let decoy = traced(mut t, mut w, "some other name", way)?
+            assert real == decoy
+            // It is what it is meant to be: called, asked where somebody came, open where it answered.
+            assert real.contains(" true 0 true ") && (way == 3) == !real.contains(" 1 true ") && (way == 1) == real.contains(" open")
+        }
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }

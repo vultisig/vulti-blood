@@ -80,10 +80,11 @@ struct Offer { sid: str, half: u64, who: Vec<u8>, purpose: u8, until: u64, home:
 
 struct Helping { stream: Vec<u8>, id: u8, pin: Vec<u8>, name: str, left: bool = false }
 
-struct Unlocking { until: u64, share: u64, vault: u64, epoch: u32, mark: str, ask: str = "", id: u8 = 0, name: str = "", public: Vec<u8> = [], mine: Vec<u8> = [], challenge: Vec<u8> = [] }
+/// `asked`: when. However often a watch says that it holds the ask, it ends by `HELD` from then.
+struct Unlocking { until: u64, asked: u64, share: u64, vault: u64, epoch: u32, mark: str, ask: str = "", id: u8 = 0, name: str = "", public: Vec<u8> = [], mine: Vec<u8> = [], challenge: Vec<u8> = [] }
 fn Unlocking.wipe(mut u: Unlocking) { u.mine.zeroize() }
 /// `mine`: this device's piece, framed too.
-struct Coding { until: u64, ask: str, mine: Vec<u8>, id: u8, name: str }
+struct Coding { until: u64, asked: u64, ask: str, mine: Vec<u8>, id: u8, name: str }
 
 /// What a new co-signer is told of the vault, and by whom it is made.
 pub struct Vault {
@@ -255,11 +256,11 @@ pub fn Phone.heard(mut p: Phone, m: [u8], now: u64) needs { Own, key_shares.Vc }
         2 => { p.held = false; p.reached(now) },
         // "Cancel" on "Be a co-signer"; of one that held an ask: its wearer wiped it away, or let it run out.
         6 => if p.held { p.held = false; p.no_unlock(); if !p.coding.is_empty() { p.no_code() } } else { p.news.push(.Declined) }
-        // Nothing but more time: what it answers is as of one in front.
+        // Nothing but more time, once for an ask: this comes outside a session, so anybody on the link could say it, and again and again.
         7 => {
             p.held = true
-            if !p.unlocking.is_empty() { p.unlocking[0].until = std.num.max(p.unlocking[0].until, now + HELD) }
-            if !p.coding.is_empty() { p.coding[0].until = std.num.max(p.coding[0].until, now + HELD) }
+            if !p.unlocking.is_empty() { p.unlocking[0].until = p.unlocking[0].asked + HELD }
+            if !p.coding.is_empty() { p.coding[0].until = p.coding[0].asked + HELD }
         },
         3 => {
             if p.stream(id).is_some() || p.streams.len() >= MOST_STREAMS { return }
@@ -629,7 +630,7 @@ fn Phone.patience(p: Phone) -> u64 { if p.held { HELD } else { WAIT } }
 /// the same way; they stay until then. `mark`: the real vault's, whichever of them it is.
 pub fn Phone.unlock(mut p: Phone, share: u64, vault: u64, epoch: u32, mark: str, now: u64) needs { Own, key_shares.Vc } {
     if !p.unlocking.is_empty() { return }
-    p.unlocking.push(Unlocking { until: now + p.patience(), share, vault, epoch, mark: mark.clone() })
+    p.unlocking.push(Unlocking { until: now + p.patience(), asked: now, share, vault, epoch, mark: mark.clone() })
     if p.can_unlock(epoch).is_none() || !p.here { p.no_unlock(); return }
     p.connect(now)
     p.ask_unlock(now)
@@ -752,7 +753,7 @@ pub fn Phone.code(mut p: Phone, entry: str, mine: vault.entry.Totp, now: u64) ne
     if !p.coding.is_empty() { return }
     if p.helping.is_empty() { p.news.push(.NoCode); return }
     let ask = uuid()
-    p.coding.push(Coding { until: now + p.patience(), ask: ask.clone(), mine: framed_totp(mine), id: p.helping[0].id, name: p.helping[0].name.clone() })
+    p.coding.push(Coding { until: now + p.patience(), asked: now, ask: ask.clone(), mine: framed_totp(mine), id: p.helping[0].id, name: p.helping[0].name.clone() })
     let o = app.link.message("cosign_code")
     o.text("id", ask)
     o.text("entry", entry)
