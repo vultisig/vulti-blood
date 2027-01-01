@@ -12,7 +12,7 @@ mkdir -p "$w/bin"; real=$(command -v wasm-ld-18 || command -v wasm-ld)
 case $real in "$w"/bin/*) echo "wasm: the linker is this script's own" >&2; exit 2 ;; esac
 for n in wasm-ld wasm-ld-18; do printf '#!/bin/sh\nexec %s "$@" --allow-undefined\n' "$real" > "$w/bin/$n"; chmod +x "$w/bin/$n"; done
 core() { # folder, build.sh's arguments
-    d=$1; shift; for x in "$root"/mac/blood-ffi/for-tests/*/; do set -- "$@" --with "$x"; done; "$root/mac/blood-ffi/build.sh" "$@" -o "$d" > "$d.log" 2>&1 || { tail -4 "$d.log"; return 1; }
+    d=$1; shift; rm -f "$d/core.wasm"; for x in "$root"/mac/blood-ffi/for-tests/*/; do set -- "$@" --with "$x"; done; "$root/mac/blood-ffi/build.sh" "$@" -o "$d" > "$d.log" 2>&1 || { tail -4 "$d.log"; return 1; }
     (cd "$d/src/vulti_mac" && PATH="$w/bin:$PATH" blood build vulti_mac --release --target wasm32-unknown-unknown --emit cdylib -o "$d/core.wasm") >> "$d.log" 2>&1 || { tail -4 "$d.log"; return 1; }
 }
 if [ -n "${BROKEN:-}" ]; then
@@ -27,7 +27,8 @@ if [ -n "${BROKEN:-}" ]; then
         done < "$w/$p.list"; rm -f "$w/$p.cases"
     done; echo "$caught of $n caught"; [ "$caught" = "$n" ] || bad=1
 else
-    [ -e "$w/core/core.wasm" ] || core "$w/core"
+    # One that lies here from before serves again only if it is of the sources and the compiler of now.
+    { [ -s "$w/core/core.wasm" ] && "$root/mac/blood-ffi/build.sh" --is-fresh "$w/core"; } || core "$w/core"
     [ $# -gt 0 ] || set -- slice entries files items folders imports key codes ssh sessions emergency cosign pictures opening pairing slots passkeys quick sharing list hold log reconcile activity
     k=0; for p in "$@"; do k=$((k + 1))
         ("$gen" "${SEED:-1}" 1 "$p" 2> /dev/null | node "$here/cases.mjs" "$w/core/core.wasm" "$w/core/vb_mac.h" > "$w/$p.said" 2>&1 || echo FAILED >> "$w/$p.said") &

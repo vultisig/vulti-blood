@@ -256,7 +256,7 @@ test "a window with a bell does not look for what rings: the helpers' door; with
     s.system.front = 0
 }
 
-test "the idle lock: after 15 minutes, 25 while somebody is asked, and not in the middle of a run or of a grant's time" {
+test "the idle lock: after 15 minutes, 25 while somebody is asked or a run stands still, and not in a grant's time" {
     assert !app.autolock.due(900000, false, false) && app.autolock.due(900001, false, false)
     assert !app.autolock.due(1500000, false, true) && app.autolock.due(1500001, false, true)
     assert !app.autolock.due(99999999, true, false) && !app.autolock.due(99999999, true, true) && !app.autolock.due(0, false, false)
@@ -274,9 +274,19 @@ test "the idle lock: after 15 minutes, 25 while somebody is asked, and not in th
             assert !locks(mut s, 5000000)
             s.synced_at = s.now - 901
             assert locks(mut s, 5000000)
+            // A run with another device: from its last message on, as long as an ask.
             s.flow.turn = .Partial
             assert !locks(mut s, 5000000)
+            s.now += 1500
+            assert !locks(mut s, 5000000)
+            s.flow.ch.got += 1
+            assert !locks(mut s, 5000000)
+            s.now += 1500
+            assert !locks(mut s, 5000000)
+            s.now += 1
+            assert locks(mut s, 5000000) && !locks(mut s, 1500000)
             s.flow.turn = .None
+            s.synced_at = s.now - 901
             // An agent's access holds it off until it ends.
             s.system.grant = .Some(app.system.Grant { count: 1, until_ms: (s.now + 60) * 1000 })
             assert !locks(mut s, 5000000)

@@ -155,6 +155,14 @@ void dispatch_resume(id o);
 typedef uint64_t dispatch_time_t;
 #define DISPATCH_TIME_NOW 0ull
 #define NSEC_PER_SEC 1000000000ull
+#define NSEC_PER_MSEC 1000000ull
+typedef enum { CLOCK_MONOTONIC_RAW = 4 } clockid_t;
+uint64_t clock_gettime_nsec_np(clockid_t c);
+@interface NSTimer : NSObject
++ (NSTimer *)scheduledTimerWithTimeInterval:(NSTimeInterval)s repeats:(BOOL)r block:(void (^)(NSTimer *timer))b;
+- (void)invalidate;
+@property NSTimeInterval tolerance;
+@end
 dispatch_time_t dispatch_time(dispatch_time_t t, int64_t d);
 void dispatch_async(dispatch_queue_t q, void (^b)(void));
 void dispatch_after(dispatch_time_t t, dispatch_queue_t q, void (^b)(void));

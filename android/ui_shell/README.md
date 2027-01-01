@@ -121,10 +121,10 @@ letter of `aéb`. One press of physical forward Delete should leave
 end of the text must leave it unchanged. Repeat while the keyboard
 is composing a letter and check that Android keeps control of the edit.
 
-On Android the AutoFill row in Settings uses separate text sizes for the
-title and instruction. Its button and the adjacent Help button each keep
-at least 48 dp of height. The Docs, Privacy, Terms and topic links also
-wrap at the phone's text size. Offline, Try again and Open in browser
+The phone's text size scales the app's whole window (`text-size.patch`);
+no screen has sizes of its own for it. On Android the AutoFill row in
+Settings and the adjacent Help button each keep at least 48 dp of
+height. The Docs, Privacy, Terms and topic links also wrap. Offline, Try again and Open in browser
 stay within the page margins. On a test device, switch text sizes while
 pressing a row and check that the old press is cancelled. In the new
 layout each row should open its own destination. The headless cases are
@@ -133,8 +133,7 @@ in `blood/ui_app/tests/settings_text_tests.blood`.
 Inside Docs, Privacy and Terms, a link has a single name and destination
 even when its caption wraps. Its target is at least 48 dp in both
 directions. Table headings move above their values when two columns
-would leave less than 48 dp for a link. Body text, notes, introductions
-and update dates use separate points on the Android text-size curve.
+would leave less than 48 dp for a link.
 Check adjacent links on a phone in split view, including long unbroken
 words. On an assembled Android workspace `$W` with synthetic data, run
 `(cd "$W" && blood test app -k "Android Docs")` for the Android cases in
@@ -195,8 +194,7 @@ a UTF-16 mark the viewer expects UTF-8. Only the leading mark is skipped.
 A page of UTF-16 uses up to 10,922 source units so its UTF-8 rendering
 fits the same cap. Page offsets count original file bytes, and a CRLF
 or a surrogate pair moves together to the next page when necessary.
-Android supplies separate font sizes for the document and its
-Done button. The button keeps a touch target at least 48 dp high.
+The Done button keeps a touch target at least 48 dp high.
 Each turn clears the old field before requesting the same file
 from the worker. No temporary file or extra text cache is needed.
 Images and individual PDF pages use the in-memory decoder with a 2048
@@ -271,8 +269,8 @@ uses the same toolkit edit path as keyboard paste. Public item fields
 and plain notes drawn by the shared form use their normal typing action
 after a fresh focus check. Held and masked custom values are excluded.
 The Android shell discards the offer when focus, field generation,
-keyboard mode, text size or lock state changes. The button follows
-Android's text size and stays within the space above the keyboard.
+keyboard mode, window size or lock state changes. The button stays
+within the space above the keyboard.
 If a translation needs an ellipsis, TalkBack keeps the full action name.
 
 On the Scan screen, Paste reads text once when the user activates the
@@ -368,7 +366,7 @@ a tap already in progress. With an assembled Android workspace `$W`, run
 nonlinear scaling, minimum row heights and malformed curves. On a phone,
 change the system font size while picking a synthetic login or sharing
 a link. Verify long translated actions fit and a held row does not fire
-after the change. Main vault screens still use their shared sizes.
+after the change. The app itself scales as a whole.
 
 Files, scanner and over-app actions that must wrap use a Blood text box
 with a click handler, an explicit accessible name and a button or menu
@@ -380,8 +378,7 @@ the Android settings request and reply. If the system cannot open app
 settings, the scanner shows an error. Dismiss it to retry without
 starting a new scan.
 
-The scanner uses the system action font size. On a narrow screen the
-permission notice grows with its text and the form controls stack. Check
+On a narrow screen the scanner's permission notice grows with its text and the form controls stack. Check
 the camera in split view with large text and a long translation. Deny
 permission, confirm Open Camera Settings is fully visible after scrolling,
 then close and reopen the scanner. A tap from the earlier opening must
@@ -391,20 +388,18 @@ still responds. The shared scene tests in
 form geometry with synthetic labels.
 
 On Android, paired sheet actions and standalone Done and Cancel controls
-share the Files button sizing. They use the system text scale, fit a
-200 dp sheet and keep a 48–60 dp hit area. Enter follows the existing
-enabled state. A font change cancels an in-progress press on a sheet.
+share the Files button sizing. They fit a 200 dp sheet and are 48 dp
+high. Enter follows the existing enabled state.
 
-In Files, Edit, Open, Export and Delete use Android-scaled controls.
-The Add menu keeps File, Choose from Photos and Take Photo in the same
+In Files, the Add menu keeps File, Choose from Photos and Take Photo in the same
 order while a picker or conversion is pending. Their labels still wrap
 and their disabled rows reserve the same space.
 Pending file operations leave the public labels visible and disable the
 actions. A long translated label can wrap, while Edit, Save and Cancel
 retain their full accessible names if they need an ellipsis. The preview
 also stops accepting taps during an export. Delete still opens the
-existing confirmation. Folder Create, Rename and Move to use the same
-font scaling and 48 dp minimum. A stale destination tap cannot close a
+existing confirmation. Folder Create, Rename and Move to have the same
+48 dp minimum. A stale destination tap cannot close a
 reopened picker. A pending save, a removed destination and the current
 folder all block the move. The row menu still moves directly. Run
 `sh android/ui_shell/tests/file-actions.sh ASSEMBLED_ANDROID [scratch-parent]`

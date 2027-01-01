@@ -2,7 +2,7 @@
 # What an unlock with 1,000 and 10,000 logins takes in the core alone (speed/unlock.c), by the number of threads. Test data alone, made where it runs.
 #   mac/differential/unlock.sh phone    on the Android phone that adb has: arm64, no app. Needs ANDROID_NDK_HOME. Nothing is installed, and its folder goes at the end.
 #   mac/differential/unlock.sh here     on this machine
-# CORE: a folder of mac/blood-ffi/build.sh for it, if there is one already. Keep the phone awake, cool and not charging fast: a hot one is slower.
+# CORE: a folder of mac/blood-ffi/build.sh for it, if there is one already; one of other sources or by another compiler is refused. Keep the phone awake, cool and not charging fast: a hot one is slower.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); where=${1:-here}; t=$root/target/unlock-$where; mkdir -p "$t"; core=${CORE:-$t/core}
 case $where in
@@ -10,7 +10,9 @@ case $where in
     here) cc=cc more="-lm -ldl -lpthread" target= ;;
     *) echo "unlock: phone or here" >&2; exit 2 ;;
 esac
-[ -s "$core/libvulti_blood.a" ] || "$root/mac/blood-ffi/build.sh" $target -o "$core" | tail -1
+b=$root/mac/blood-ffi/build.sh
+[ -n "${CORE:-}" ] || "$b" --is-fresh "$core" || "$b" $target -o "$core" | tail -1
+"$b" --is-fresh "$core"
 "$cc" -O2 -Wall -Wextra -I"$core" "$here/speed/unlock.c" "$core/libvulti_blood.a" -o "$t/unlock" $more
 cat > "$t/all.sh" <<'L'
 set -e

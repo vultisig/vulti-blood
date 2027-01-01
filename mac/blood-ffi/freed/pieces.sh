@@ -3,7 +3,7 @@
 #   mac/blood-ffi/freed/pieces.sh <folder of build.sh -o> <new folder>
 # run.sh looks for the whole beginning of a secret, with Blood's cache of blocks off; this looks for each piece, with the cache on, as in the app.
 set -eu
-here=$(cd "$(dirname "$0")" && pwd); lib=$(cd "$1" && pwd); mkdir "$2"; w=$(cd "$2" && pwd)
+here=$(cd "$(dirname "$0")" && pwd); lib=$(cd "$1" && pwd); "$here/../build.sh" --is-fresh "$lib"; mkdir "$2"; w=$(cd "$2" && pwd)
 cc=$(for c in clang-23 clang-19 clang-18 clang; do command -v $c && break; done)
 "$cc" -std=c2x -O2 -shared -fPIC "$here/freed.c" -o "$w/freed.so" -ldl
 "$cc" -std=c2x -g -O1 -no-pie -Wl,-z,now -I"$lib" "$here/pieces.c" "$lib/libvulti_blood.a" -o "$w/pieces" -lm -lpthread -ldl
