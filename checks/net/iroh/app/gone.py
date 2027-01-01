@@ -49,6 +49,15 @@ for who in ("dialler", "other", "both"):
     back = direct(a, b, c, d, 8); time.sleep(1); p = [share(x, 2) for x in some]; ok(f"{n}: the thread rests, {max(p) * 100:.0f} % of a processor", max(p) < 0.1, p)
     ok(f"{n}: new sockets, and directly again", back is not None and [len(sockets(x.p.pid, socket.SOCK_DGRAM)) for x in some] == k and a.direct(c) and b.direct(d), back); ok(f"{n}: and all goes through", through(a, b, c, d)); a.close(); b.close()
 a, b, c, d = pair(r); direct(a, b, c, d, 5); time.sleep(1); shut(a, socket.SOCK_DGRAM); p = share(a, 1.5); ok(f"UDP shut while nobody says anything: the thread rests, {p * 100:.0f} %", p < 0.1, p); ok("  and there is a new one", len(sockets(a.p.pid, socket.SOCK_DGRAM)) == 1); ok("  and all goes through", through(a, b, c, d)); a.close(); b.close()
+a, b, c, d = pair(r); direct(a, b, c, d, 5); ports = lambda: sorted(x.getsockname()[1] for x in sockets(a.p.pid, socket.SOCK_DGRAM)); mine = ports(); raw = socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_UDP)
+def empty(port, sender): raw.sendto(struct.pack("!HHHH", sender, port, 8, 0), ("127.0.0.1", port))
+for sender in (0, 999):
+    for n, rest in ((17, 0), (120, 0), (200, 0.004)):
+        for _ in range(n):
+            for m in mine: empty(m, sender)
+            time.sleep(rest)
+        time.sleep(0.5); ok(f"{n} empty datagrams from port {sender} of somebody, {rest * 1000:.0f} ms apart: the socket stays", ports() == mine and a.direct(c), (ports(), mine))
+a.close(); b.close()
 a, b, c, d = pair(r); direct(a, b, c, d, 5); k = shut(a, socket.SOCK_STREAM); t = time.time(); ok(f"the relay's TCP shut ({k}): all goes through", k > 0 and through(a, b, c, d)); p = share(a, 2); ok(f"  and the thread rests, {p * 100:.0f} %", p < 0.1, p); a.close(); b.close()
 os.makedirs("away", exist_ok=True); gone = "away/gone"; a, b, c, d = pair(r, cwd="away"); direct(a, b, c, d, 5); f = open(gone, "w"); f.write("yes"); f.close(); k = shut(a, socket.SOCK_DGRAM); time.sleep(0.2); p = share(a, 6)
 ok(f"reads say ENOTCONN for 6 s, of new sockets too: the thread rests, {p * 100:.0f} %", p < 0.1, p); ok("  and all goes through by the relay", through(a, b, c, d) and not a.direct(c)); os.remove(gone); t = direct(a, b, c, d, 12)
