@@ -25,7 +25,7 @@ pub service Ways {
 
 /// `dir`: the agent's folder, for the keys that the road makes.
 pub layer Road(way: road.Road, hears: i32, dir: str): Ways needs { Vulti, std.sys.Net, std.sys.Clock, std.os.Libc } {
-    fn look(on: bool, round: u64, hurry: bool, dial: [(u8, str)], often: [u8], ms: u64) { way.often(often, ms); way.auto(false, on, round, hurry, dial) }
+    fn look(on: bool, round: u64, hurry: bool, dial: [(u8, str)], often: [u8], ms: u64) { way.often(often[0..if ms != 0 { often.len() } else { 0 }], ms); way.single(often[0..if ms != SEEK[0].1 { often.len() } else { 0 }]); way.auto(false, on, round, hurry, dial) }
     fn met() -> Option<(str, u8)> { if way.met() is .Some(m) { .Some((m.0.clone(), m.2)) } else { .None } }
     fn done(sid: str, again: Option<u64>) { way.done(sid, again) }
     fn dial(sid: str, address: str) { way.dial(sid, address) }

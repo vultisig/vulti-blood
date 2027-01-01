@@ -188,6 +188,13 @@ test "a member dials the owner's devices when it matters: at once at each use, t
         t.rounds(2)
         put(t.c, app.addresses.Book { tcs: [(1u8, "tcMadeUpOne"), (2u8, "tcMadeUpTwo")] })
         t.c.w.s.sharing.ship = ship(t.c)
+        // By both libraries in the first minute, and then by one at a time, also once it is each minute.
+        for (ago, said) in [(30u64, ""), (120, "101 102 "), (700, "101 102 ")] {
+            t.c.w.s.sharing.auto.used_at = t.c.now - ago
+            t.c.turn(t.wire)
+            let heard = std.sync.Shared.with_mutex<app.device.Files, Vec<u8>>(t.wire, |mut f: app.device.Files| -> Vec<u8> { f.get("single.Phone C") ?? [] })
+            assert std.text.from_utf8_lossy(heard) == said
+        }
         let at = t.c.w.s.now + 5000
         assert look(mut t.c.w, at, false) == 0 && look(mut t.c.w, at, true) == 3000 && look(mut t.c.w, at + 59, false) == 3000
         assert look(mut t.c.w, at + 60, false) == 10_000 && look(mut t.c.w, at + 599, false) == 10_000 && look(mut t.c.w, at + 600, false) == 0

@@ -131,7 +131,7 @@ fn Hub.look(mut h: Hub) needs { Ways, std.os.Libc, std.sys.Clock } {
         let known = false
         for (k, _) in m.roster { if k == id { known = true } }
         if !known || id < 1 || id > 3 { continue }
-        if ms != 0 { often.push(id.to_u8()) }
+        often.push(id.to_u8())
         let there = false
         for c in h.conns { if c.phase == .Open && c.guest.owner == id { there = true } }
         if !there { dial.push((id.to_u8(), tc.clone())) }

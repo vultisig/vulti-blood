@@ -183,6 +183,8 @@ pub struct Auto {
     on: bool = false
     /// What it holds of the log while it is locked, as last read; read again when that changed.
     held: Option<Vec<u8>> = .None
+    /// The same as a set, for `app.inbox.drop_done_by`.
+    records: Option<std.Set<str>> = .None
     held_open: bool = false
     /// A login was saved here while it is locked: whoever takes it is dialled at once, and not with the next round.
     saved: bool = false
@@ -270,6 +272,7 @@ fn say_known(mut s: app.App) needs { app.device.Disk, app.link.Link } {
 /// by a person (`used`) has all of them dialled at once, and then every 3 s for a minute and every 10 s till the tenth; an ask that waits, every 3 s as long as it does. Idle
 /// beyond that it is each minute, as ever, for a phone's sake and the relays'.
 const SEEK: [(u64, u64); 2] = [(60, 3000), (600, 10_000)]
+/// Whom, and how often: 0, each minute.
 fn seeks_owners(mut s: app.App, front: bool) -> (Vec<u8>, u64) {
     let .Some(x) = s.sharing.ship else { s.sharing.auto.shipped = false; return ([], 0) }
     if front || s.sharing.auto.saved || s.items.asks.hurry || !s.sharing.auto.shipped { s.sharing.auto.used_at = s.now }
@@ -280,7 +283,7 @@ fn seeks_owners(mut s: app.App, front: bool) -> (Vec<u8>, u64) {
     let ms: u64 = 0
     if s.items.asks.any_since(0, s.now) { ms = SEEK[0].1 } else { for k in SEEK { if ms == 0 && s.now < s.sharing.auto.used_at + k.0 { ms = k.1 } } }
     let all: Vec<u8> = []
-    if ms != 0 { for t in x.book.tcs { all.push(OWNERS + t.0) } }
+    for t in x.book.tcs { all.push(OWNERS + t.0) }
     (all, ms)
 }
 /// A person uses what is shared with this device: who shares it is looked for now.
@@ -487,7 +490,7 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
         s.sharing.auto.opened_at = if now_open { s.now } else { 0 }
         s.sharing.auto.later = []
         s.sharing.auto.later_on = false
-        s.sharing.auto.held = .None
+        s.sharing.auto.held = .None; s.sharing.auto.records = .None
         s.sharing.auto.round += 1
         s.sharing.auto.listed_at = 0
         s.sharing.auto.listed = ""
@@ -533,7 +536,10 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     // A scan is told of alike, and only those are dialled then that have not heard.
     let waits = asks || there && (if mains(s) is .Some(o) { waits_undelivered(s, o) } else { false })
     let (often, ms) = seeks_owners(mut s, front)
-    app.link.Link.often(often, ms)
+    let none: Vec<u8> = []
+    app.link.Link.often(if ms != 0 { often } else { none }, ms)
+    // Past the first minute, and with no ask that waits, by one library at a time.
+    app.link.Link.single(if ms != SEEK[0].1 { often } else { none })
     app.link.Link.auto(there && mine, there || asks, s.sharing.auto.round, hurries(mut s) || waits || woke, dial)
     while app.link.Link.met() is .Some(m) {
         // One that comes while a code is on the screen is let go: it is in no list of sessions.
@@ -1045,7 +1051,7 @@ fn kept(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, ap
         if s.now >= r.looked_at + POLL { r.looked_at = s.now; announce_boxes(s, mut r)? }
     } else if s.now >= r.looked_at + POLL {
         r.looked_at = s.now
-        if app.inbox.drop_done() > 0 { s.todo.push(.Sharing { work: .Unsynced }) }
+        if app.inbox.drop_done_by(mut s.sharing.auto.records) > 0 { s.todo.push(.Sharing { work: .Unsynced }) }
         if r.both_locked || r.role == .LockedHost { let _ = send_inbox(s, mut r, false)? } else if r.answered && r.batch.is_none() { send_more(s, mut r)? }
         announce(mut s, mut r)?
         announce_boxes(s, mut r)?
@@ -1160,7 +1166,7 @@ fn is_empty(delta: [u8]) -> bool {
 /// Records from another device: into the open vault, or beside it for the next unlock.
 fn took_records(mut s: app.App, delta: [u8]) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     if is_empty(delta) { return }
-    if !opened(s) { if app.beside.take_records(delta) > 0 { s.sharing.auto.held = .None }; return }
+    if !opened(s) { if app.beside.take_records(delta) > 0 { s.sharing.auto.held = .None; s.sharing.auto.records = .None }; return }
     if app.beside.apply(s.open.stored.log, s.open.stored.vault, delta)? == 0 { return }
     s.synced_at = s.now
     app.sharing.again(mut s, .None)
@@ -1623,7 +1629,7 @@ pub fn news_for(c: app.session.Contents, a: app.relay.Ask) -> (u64, Vec<app.inbo
 // --------------------------------------------------------- locked, the guest
 
 fn device_hello(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
-    let _ = app.inbox.drop_done()
+    let _ = app.inbox.drop_done_by(mut s.sharing.auto.records)
     let own = app.device.Keys.public()
     let all = app.inbox.one_message(app.inbox.carried())
     let done = app.inbox.done_list()
@@ -1762,7 +1768,7 @@ fn copies(mut s: app.App, mut r: Run, m: app.link.In) -> Vec<str> needs { app.de
     for d in m.texts("done") { if done.len() < 4096 { done.push(lower(d)) } }
     for d in done { r.known_done.insert(d.clone()) }
     app.inbox.done(done)
-    let touched = app.inbox.drop_done() > 0 || came
+    let touched = app.inbox.drop_done_by(mut s.sharing.auto.records) > 0 || came
     let held: Vec<str> = []
     for c in app.inbox.carried() { held.push(c.hash.clone()) }
     let from = app.link.clean(m.maybe("name") ?? "")
