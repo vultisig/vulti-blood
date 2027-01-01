@@ -8,7 +8,7 @@ Not in it: a real screen's beat, a phone, a real network, loss. "Before" is main
 
 | | before, relay, tailcat | now | before, iroh | now | now, direct, tailcat |
 |---|---|---|---|---|---|
-| saved, 100 logins | 517 / 590 | - | 321 / 468 | 117 / 131 (10) (1) | - |
+| saved, 100 logins | 517 / 590 | 104 / 109 (10) | 321 / 468 | 101 / 110 (10) | - |
 | saved, 1,000 | 874 / 1,028 | 165 / 180 (10) | 485 / 567 | 165 / 174 (10) | 185 / 195 (10) |
 | changed, 1,000 | 723 | 158 / 181 (10) | 393 | 160 / 180 (10) | 167 / 184 (10) |
 | deleted, 1,000 | 387 | 158 / 175 (10) | 377 | 156 / 180 (10) | 169 / 184 (10) |
@@ -16,7 +16,7 @@ Not in it: a real screen's beat, a phone, a real network, loss. "Before" is main
 | both save at once, 1,000 | - | 178 / 186 (20) | - | 177 / 210 (20) | - |
 | 20 saved in a row, the first press to the last there | - | 1,570 / 1,601 (2) | - | 1,707 / 1,736 (2) | - |
 
-(1) login-first alone, before the other two were on it. Without login-first a save at 1,000 logins is 515 by tailcat's relay and 295 by iroh; a change and a deletion hardly move.
+Without login-first a save at 1,000 logins is 515 by tailcat's relay and 295 by iroh; a change and a deletion hardly move.
 
 Of the 165: 50 is the way over. Each device takes some 54: 13 to read the vault again, 37 to write its files, the rest the window. It grows with the vault: some 375 on each device at
 10,000, 135 to read and 230 to write. Of the reading a seventh is the hash by which each record is looked up though the log has it as the record's name; left as it is, for it is 1 ms at 1,000.
@@ -43,11 +43,11 @@ Open pressed 8 s after the name was typed: 0 (6, iroh), for the change came whil
 
 | | before, relay, tailcat | now | before, iroh | now | now, direct, tailcat |
 |---|---|---|---|---|---|
-| 1 MB | 2,596 / 4,639 | 2,155 / 2,321 (10) (3) | 3,997 / 5,814 | 410 / 926 (10) | 661 / 698 (10) |
-| 10 MB | 8,837 (4) | 4,685 / 8,836 (10) (3) | - | 626 / 1,682 (10) | 1,130 / 1,230 (10) |
+| 1 MB | 2,596 / 4,639 | 672 / 984 (10) | 3,997 / 5,814 | 410 / 926 (10) | 661 / 698 (10) |
+| 10 MB | 8,837 (4) | 1,754 / 4,306 (20) (3) | - | 626 / 1,682 (10) | 1,130 / 1,230 (10) |
 | 16 MB | - | - | - | 740 / 1,723 (8) | 1,387 / 1,664 (10) |
 
-(3) code-beside-file before relay-speed was under it. With head-start 036349c84 and the three branches: 1 MB 701 / 790 (10), 10 MB 1,524 / 1,748 (30); a code beside 16 MB is then 372 / 1,649 (30),
+(3) With head-start 036349c84 under the same branches: 1 MB 701 / 790 (10), 10 MB 1,524 / 1,748 (30); a code beside 16 MB is then 372 / 1,649 (30),
 so that head waits until both are good. With it a new device has 10,000 logins after 5,736 / 6,635 (3) by tailcat's relay.
 The bare link carries 23 MB/s here by one plain TCP connection. 10 MB by iroh is 16 MB/s, direct by tailcat 9. The goal of 90 % is not reached.
 
