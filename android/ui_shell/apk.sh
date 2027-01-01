@@ -93,6 +93,11 @@ if [ -n "${WORDS:-}" ]; then
     python3 "$here/locales.py" "$WORDS" "$w"
     resources=$w/localized; mv "$w/assets" "$w/stage/assets"
 fi
+# The launcher's icon under the released name (release/look.py).
+if [ "$(python3 "$vb_root/release/look.py" --say)" = gold ]; then
+    [ "$resources" != "$here" ] || { resources=$w/gold; mkdir "$resources"; cp -R "$here/res" "$here/AndroidManifest.xml" "$resources/"; }
+    for p in background foreground monochrome; do cp "$(python3 "$vb_root/release/look.py" file "android/ui_shell/res/drawable/ic_launcher_$p.xml")" "$resources/res/drawable/"; done
+fi
 # What the app is made from and under which licences, in every package (checks/notices/check.sh keeps the two files true to the tree).
 python3 "$here/../../checks/notices/parts.py" put android "$w/stage/assets"
 # The manifest as this package has it: the name people see, on the app and on all of it that another app shows (the share sheet, AutoFill, passkeys).

@@ -199,5 +199,9 @@
     "other": "{0} senhas salvas neste celular ainda não foram sincronizadas. Abra o Vulti nos seus outros dispositivos para sincronizar."
   },
   "{0}'s saves waiting for review ({1})": "Salvo por {0}, aguardando revisão ({1})",
-  "{0}, in use": "{0}, em uso"
+  "{0}, in use": "{0}, em uso",
+  "Add device?": "Adicionar dispositivo?",
+  "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "Seus outros dois dispositivos não poderão mais abrir este cofre. Para mantê-los, desbloqueie antes com um deles.",
+  "Add anyway": "Adicionar mesmo assim",
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "Seu relógio não abrirá mais este cofre. Depois, adicione-o novamente no celular dele."
 }

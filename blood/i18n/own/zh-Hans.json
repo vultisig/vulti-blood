@@ -196,5 +196,9 @@
     "other": "此手机上保存的 {0} 个密码尚未同步。请在你的其他设备上打开 Vulti 以同步。"
   },
   "{0}'s saves waiting for review ({1})": "{0} 保存的内容，等待查看（{1}）",
-  "{0}, in use": "{0}，已使用"
+  "{0}, in use": "{0}，已使用",
+  "Add device?": "要添加设备吗？",
+  "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "你的另外两台设备将无法再打开此保险库。若要保留它们，请先与其中一台一起解锁。",
+  "Add anyway": "仍然添加",
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "你的手表将无法再打开此保险库。之后请在与它配对的手机上重新添加。"
 }

@@ -13,6 +13,8 @@ changes (scripts/build-extension.sh there). The same inputs give the same bytes:
 import json, os, re, sys, zipfile
 from pathlib import Path
 
+sys.dont_write_bytecode = True; sys.path.insert(0, str(Path(__file__).resolve().parent))
+import look
 src, out = Path(sys.argv[1]), Path(sys.argv[2])
 root = Path(__file__).resolve().parents[1]
 name, host, gecko = os.environ["VB_NAME"], os.environ["VB_HOST"], os.environ["VB_GECKO"]
@@ -24,7 +26,7 @@ files += sorted(f"_locales/{d.name}/messages.json" for d in (src / "_locales").i
 if any(p.is_symlink() for p in src.rglob("*")): sys.exit("extensions: there is a link in the extension")
 js = (src / "background.js").read_text()
 import subprocess
-if subprocess.run([sys.executable, "-I", "-B", str(root / "mac/ui-shell/extension/icons.py"), "check", str(src)]).returncode: sys.exit("extensions: an icon is not the red one")
+if subprocess.run([sys.executable, "-I", "-B", str(root / "mac/ui-shell/extension/icons.py"), "check", str(src)], env={k: v for k, v in os.environ.items() if k != "REPLACES_RELEASED"}).returncode: sys.exit("extensions: an icon of the source is not the red one")
 if js.count(REAL_LINE) != 1 or js.count(REAL_HOST) != 1: sys.exit("extensions: background.js does not name its host where this expects it")
 m = json.loads((src / "manifest.json").read_text())
 assert m["manifest_version"] == 3 and m["background"] == {"service_worker": "background.js"}, "the manifest is not as expected"
@@ -36,6 +38,8 @@ def made(manifest):
     for n in ("LICENSE", "NOTICE", "THIRD-PARTY-NOTICES.md"): got[n] = (root / n).read_bytes()
     got["manifest.json"] = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode()
     got["background.js"] = js.replace(REAL_LINE, f'const NATIVE_HOST = "{host}";').encode()
+    for n in ("popup.html", "background.js"): got[n] = look.dressed(n, got[n].decode()).encode()
+    for n in (16, 32, 48, 128): got[f"icons/icon-{n}.png"] = look.file(f"blood/ext/browser/icons/icon-{n}.png").read_bytes()
     return got
 
 def pack(path, got):

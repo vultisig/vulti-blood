@@ -395,7 +395,7 @@ fn draw_help_page(s: app.App, mut v: ui.View<app.Msg>, p: Paper, c: app.look.Ink
 /// Help > Vulti Help, in its window.
 pub fn draw_help_window(s: app.App, mut v: ui.View<app.Msg>) {
     let w = s.system.about.wide
-    let c = app.look.ink(s.dark)
+    let c = app.look.ink(s.dark, s.vaults.active)
     let n = s.system.about.over.len()
     let p: Paper = if n == 0 { .Docs } else { s.system.about.over[n - 1].clone() }
     v.col("root", ui.Box { style: v.style(ui.Style { bg: .Some(c.surface), color: .Some(c.text) }), w: .Fill, h: .Fill }) { mut v =>
