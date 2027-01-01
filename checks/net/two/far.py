@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """far.py PLACE UI TOOLS NEW_FOLDER PART WAY [N]: two whole apps, a test build with test vaults, each behind a home router of its own, over relays of our own (decisions 97 and 98).
 PLACE   here   three network namespaces on this machine with ../two/wire.c between them (TOOLS/wire; CROSSING=ms there and back, 100): the driver's rehearsal
-        rig1   the rented machines a and b, relays on c, and d as the far third place; run ON c, as root, holding /srv/rig.lock, and /srv/rig2.lock where d is used
+        rig1   the rented machines a and b, relays on c, and d as the far third place; run ON c, as root, holding /srv/rig.lock, and /srv/rig2.lock where d is used (THIRD=a: the third device beside a, without d)
 TOOLS   a folder with iroh-relay and tailcat-peer (and wire)        UI   the app with the waiting walk (build.sh)
 WAY     t tailcat (direct where it can), tr tailcat by its relay alone, i iroh, ti both          PUBLIC=1: the relays that people get, for a few saves and codes and nothing else
 PART    people, released     every step that people take, once, PUBLIC=1: our app, and the released app's engine (Released.kt)
@@ -103,7 +103,9 @@ def world():
     if part in ("travel", "away", "people", "apart", "released", "member", "relmember", "agent", "relagent", "memberfile"):
         # A third machine, far from both: the first of the other set. Here it is a home of its own beside b's.
         if place == "here": c = Machine("c", pid=b.pid); c.pub = b.pub
-        else: c = Machine("c", ssh="d"); c.pub = c.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip()
+        else:
+            # THIRD=a: with only three machines, a home of its own beside a's: far from b and from the member, but the way between a and it is inside one machine.
+            t = os.environ.get("THIRD", "d"); c = Machine("c", ssh=t); c.dir += "-third" if t != "d" else ""; c.pub = c.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip()
         c.eth = b.eth
     third = [c] if c else []
     for m in (a, b, r, *third): m.sh(f"rm -rf {m.dir}.old; mkdir -p {m.dir}"); m.clock()
@@ -203,7 +205,7 @@ class Script:
             x = R[i] if len(R) > i else None; g[k] = None if not x or not x[0] else (int(x[3].split("from=")[1].split()[0]) - s.m.off if "from=" in x[3] else x[2])
         return g
 def say(what, v, **more):
-    g = sorted(x for x in v if x is not None); d = dict(place=place, way=way, public=PUBLIC, logins=LOGINS, build=ui.name, noudp=bool(os.environ.get("NOUDP")), disk="memory", asks=True, rmem=int(os.environ.get("RMEM") or 8388608), what=what, n=len(v), came=len(g), median=round(statistics.median(g)) if g else None, worst=round(g[-1]) if g else None, all=[None if x is None else round(x) for x in v], sure=round(a.sure + b.sure, 1), at=time.strftime("%FT%TZ", time.gmtime()), **more)
+    g = sorted(x for x in v if x is not None); d = dict(place=place, way=way, public=PUBLIC, logins=LOGINS, build=ui.name, third=os.environ.get("THIRD", "d"), noudp=bool(os.environ.get("NOUDP")), disk="memory", asks=True, rmem=int(os.environ.get("RMEM") or 8388608), what=what, n=len(v), came=len(g), median=round(statistics.median(g)) if g else None, worst=round(g[-1]) if g else None, all=[None if x is None else round(x) for x in v], sure=round(a.sure + b.sure, 1), at=time.strftime("%FT%TZ", time.gmtime()), **more)
     with open(new / "results.jsonl", "a") as f: f.write(json.dumps(d) + "\n")
     print(f"{way:3} {what}: {len(g)} of {len(v)}, median {d['median']} ms, worst {d['worst']} ms   {d['all']}", flush=True)
 def both(sa, sb, name, ha=None, hb=None, most=600):
