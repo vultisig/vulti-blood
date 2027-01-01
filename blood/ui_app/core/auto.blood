@@ -1141,7 +1141,7 @@ fn sketch_came(mut s: app.App, mut r: Run, theirs: [u8]) needs { app.device.Disk
 fn same_log(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     if !r.ch.held || r.fp_said.is_empty() { return }
     // Of the open main vault only what the disk has is told of so, as on a link (`fingerprints`).
-    if opened(s) && (s.refused || s.is_running("write")) { return }
+    if opened(s) && (s.refused || s.saving()) { return }
     let mine = log_fp(mut s)
     if mine.is_empty() { return }
     if r.fp_said != mine {

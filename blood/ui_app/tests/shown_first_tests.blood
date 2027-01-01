@@ -157,6 +157,31 @@ test "what comes and brings nothing new is neither read nor written; what was as
     } catch { e => why(e) } }
 }
 
+test "a disk that refuses: a locked device of the person's is not told that the log moved, and is once a save is good" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        t.meet("Phone B", "Mac A")
+        t.pass(12)
+        let was = fp_said(t.a)
+        assert !was.is_empty()
+        let q = Queues.new()
+        t.a.w.s.change_one(login("fir.example", "Test-1!fir", t.a.now), .Nothing)
+        slow(mut t.a, q, t.wire, 2)
+        assert t.a.w.s.saving() && fp_said(t.a) == was
+        goes_on(mut t.a, q, t.wire, true)
+        assert t.a.w.s.refused && !t.a.w.s.saving()
+        for _ in 0..12u64 { t.a.now += 1; t.a.turn(t.wire); assert fp_said(t.a) == was }
+        t.a.w.s.change_one(login("oak.example", "Test-1!oak", t.a.now), .Nothing)
+        t.pass(12)
+        assert !t.a.w.s.refused && !fp_said(t.a).is_empty() && fp_said(t.a) != was
+        q.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+fn fp_said(o: app.setup_screens_tests.One) -> Vec<u8> { for r in o.w.s.sharing.auto.runs { if !r.fp_said.is_empty() { return r.fp_said.clone() } }; [] }
+
 test "a device shows what came before its disk has it, and says that it has it only after; a disk that refuses it says nothing" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = linked()?
