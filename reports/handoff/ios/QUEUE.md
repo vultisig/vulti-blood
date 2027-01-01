@@ -645,6 +645,12 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
      To your question (18:55 UTC): against 916500c87 nothing of `ios/` but a check script has changed, so the sixteen minutes are not repeated. On b4f62f2e8: (c), (d), (i), one quick look that 60 s away leaves the page.
      **18:58 UTC: one red, not understood yet; so still NOT green.** A network test: right after a start an Unlock ended at "failed" before its code was shown. Once; no vault touched. `relay-back` is suspected and goes out if it is that, and then the hash changes. Trying goes on in the simulator; nothing on a real device.
 
+89. **Three small ones for 27.4 (shell, 19:40 UTC).** Branch `vulti-wip/phone-places` 7f71e6846bc025f247df02bfc734487b48aebb25, on A's 27-3b with `incomplete-vault` under it. Simulator, test vault:
+    (a) a file's page with a picture, scrolled down, left for another app and back: it is where it was; (b) VoiceOver's list of an ID's form: "Kind", then what is in it, the name once;
+    (c) the app's own part of a tap while the keyboard slides is gone, the toolkit has it: Done and Save pressed as the keyboard comes and goes, twenty times, each heard once;
+    (d) `Library/Application Support/Vulti Blood` taken away, the group kept: the right key leads to "The vault on this device is incomplete"; its button takes a backup of this same
+    vault into the second place; then the folder put back: the first vault opens as before, file for file.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
