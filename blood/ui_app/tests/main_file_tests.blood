@@ -191,8 +191,9 @@ test "where the roster was written without the sum, a file that is not as its co
                 // Nobody knows while the copy cannot be read.
                 provide { app.decoy_slot_tests.Mute(d, app.beside.COPY) } { assert saves() == app.stored.MAIN_DOUBT }
                 o.stored.set_main()?
-                assert main_now() == .Some(good.clone()) && saves() == "" && (!copy || lies())
+                assert main_now() == .Some(good.clone()) && (!copy || lies())
                 app.beside.note_main(o.stored, o.stored.sealed()?.log, T0 + 41)
+                assert saves() == "" && app.beside.was_main(good)
                 app.beside.mend_main()
                 assert app.device.Disk.read(app.beside.COPY) == .Some(good.clone()) && app.beside.was_main(good) && saves() == ""
             }
@@ -264,7 +265,8 @@ test "another program deletes the vault, or takes in another, while the file is 
             let other = of_another()?
             let n = std.sync.Shared.new_mutex<u64>(0)
             defer std.sync.Shared.release_mutex<u64>(move n)
-            // The first start.
+            // The first start, before anything was noted of the file.
+            app.beside.change() { mut m => m.drop("vault_sum"); true }
             assert app.device.Disk.write(app.stored.MAIN, other)
             provide { Since(d, good, n) } { app.beside.mend_main() }
             assert !app.beside.was_main(good) && !app.beside.was_main(other) && main_now() == .Some(other.clone())

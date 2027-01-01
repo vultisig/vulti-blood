@@ -649,11 +649,11 @@ main file: the copy of a deleted vault stays~app/core/beside.blood~s/^    if the
 main file: the app's start does not look~app/work.blood~s/^    app.beside.mend_main()$//~reads as no vault is put back
 main file: a save for one that is not what it was~app/core/inbox.blood~s/^    if base == "main" \&\& app.beside.in_doubt(main)? .*//~reads and is not what it was
 main file: the unlock takes its own vault for another~app/core/stored.blood~s/ \&\& !app.beside.was_main(blob)$//~reads and is not what it was
-main file: another vault's sum stays for ever~app/core/beside.blood~s/if sum_of(b) == t { m.set(/if true { m.set(/~reads and is not what it was
+main file: another vault's sum stays for ever~app/core/beside.blood~s/^        if !sum.is_empty() { m.set(VAULT_SUM.*$/        if !sum.is_empty() { if had is .Ok(.Some(o)) { if o.raw(VAULT_SUM) is .Some(v) { m.set(VAULT_SUM, v) } } }/~reads and is not what it was
 main file: the copy stays for another vault~app/core/beside.blood~s/for f in \[COPY, /for f in [/~the copy goes with the vault
 main file: no sum, and the file is taken as it is~app/core/beside.blood~s/^    if sum.is_empty() \&\& another(copy, now) { return }$//~is taken for neither
 main file: no sum, and it is saved for~app/core/beside.blood~s/{ .Some(c) => another(c, vault), .None => true }/{ _ => false }/~is taken for neither
-main file: the unlock leaves another copy~app/core/stored.blood~s/ else { app.beside.settle(copy, blob) }$//~is taken for neither
+main file: the unlock says nothing of the file~app/core/beside.blood~s/^        if !sum.is_empty() { m.set(VAULT_SUM.*$/        let _ = sum/~is taken for neither
 main file: the copy is made at each start~app/core/beside.blood~s/if copy != .Some(now.clone()) \&\& /if /~has a copy from the first start on
 the vault's file unread: no way out at the second start~app/own_keys.blood~s/\&\& s\.main_unread == \.Again \&\&/\&\& false \&\&/~the vault's file cannot be read
 the vault's file unread: the page at the first start~app/own_keys.blood~s/s\.main_unread == \.Again \&\&/s.main_unread != .No \&\&/~the vault's file cannot be read
