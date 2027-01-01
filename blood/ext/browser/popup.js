@@ -301,6 +301,9 @@ async function askOwner() {
 let lockWatch = 0;
 async function watchLock(was) {
   const mine = ++lockWatch;
+  // Not while the popup is being opened: a second helper beside the first made that slower. What changes meanwhile is told at once then.
+  await new Promise((r) => setTimeout(r, 500));
+  if (mine !== lockWatch) return;
   while (typeof was === "boolean") {
     const from = Date.now();
     const reply = await send({ type: "locked?", locked: was, front: shownMark }).catch(() => null);
