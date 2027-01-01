@@ -126,9 +126,9 @@ Two whole apps in the test kind, by tailcat's relay alone, 64 kbit/s and 200 ms 
 | a green round, all of it | 28 to 35 s | 21 to 26 s |
 | of what was sent, twice | 272 of 1,622 KB | 0 of 1,608 KB |
 
-When a connection of ours comes to the relay the others ask it whether it is still there, and gave it 1.5 s (a trace: asked 0.86 s after the unlock, given up at 2.36, with 47 KB said and 13 standing in the line). The answer stood behind
+When a connection of ours comes to the relay the others ask it whether it is still there, and gave it 1.5 s (a trace: asked 0.86 s after the unlock, given up at 2.36; in another, 47 KB said by then and 13 of them still in the line). The answer stood behind
 what had been said before the question, so a connection that worked was made anew, and all that had stood in it went again. Now the relay has as much longer as what was said before takes at 64 kbit/s, 8 s at most, and only if something
-came from it since it was asked. Where nothing comes it is 1.5 s as before, which is what finds a dead connection after an outage: 45 s away by the relay, 72 of 72 came, median 1.8 s, the longest 3.6.
+came from it since it was asked. Where nothing comes it is 1.5 s as before, which is what finds a dead connection after an outage: 45 s away by the relay, 144 of 144 came, median 1.8 s, the longest 3.6 and then 2.8.
 
 Tried and left out: a way counted as late by what it took of late (branch `slow-line`) halved what went twice, and without the above nothing was won in the rounds; with it, it adds nothing. And a window that stops growing once half a second
 of its own stands in the line (branch `full-line`, not pushed): 7 of 8 rounds, no quicker.
