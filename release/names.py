@@ -2,7 +2,7 @@
 """release/names.py    every name an installed app is found by, for the kind of build this is. THE one function for it.
 
   names.py APP-FOLDER     writes them into a workspace's app/core/own_name.blood, and app/core/build_version.blood from release/version
-  names.py --say KEY      prints one (NAME ID SHARED KEYS SERVICE SAFARI ACCOUNTS HOST TEAM PHONE_ID PHONE_GROUP PHONE_SHARED PHONE_KEYS STORE_IDS PICTURED CAPTURE
+  names.py --say KEY      prints one (NAME ID SHARED KEYS SERVICE SAFARI ACCOUNTS HOST TEAM PHONE_ID PHONE_GROUP PHONE_SHARED PHONE_KEYS STORE_IDS PICTURED CAPTURE LOOK
                           WINDOWS_DEVICE_KEY WINDOWS_IDENTITY_KEY)
   names.py --all          prints all of them, KEY=value
   names.py --installed    holds the tree's names against release/installed, the record of the installed app's: exit 1 when one differs
@@ -48,12 +48,17 @@ def capture():
     return said[0]
 
 
+def look():
+    """What the app looks like: the released app's gold where the build takes its place under its name, and in the dry run of that build; Vulti Blood's red in every other."""
+    return "gold" if os.environ.get("VB_KIND", "test") == "release" and "yes" in (os.environ.get("REPLACES_RELEASED"), os.environ.get("VB_DRY_RUN")) else "red"
+
+
 def names(platform=None, only=None):
     """`only`: the one name asked for; what it does not need of the environment is then not asked."""
     n = dict(re.findall(LINE, TREE.read_text()))
     for k in SIX:
         if k not in n: sys.exit(f"names: own_name.blood does not say {k}")
-    n["CAPTURE"] = capture()
+    n["CAPTURE"] = capture(); n["LOOK"] = look()
     release = os.environ.get("VB_KIND", "test") == "release"
     if os.environ.get("VB_DRY_RUN", "no") != "no":
         # The dry run of the build that takes the released app's place (queue 198): a release build in all but the names, the team and release/capture, for the rehearsal alone.
@@ -177,6 +182,8 @@ def check(ws):
         elif over_it and v != real[k]: bad.append(f"a build over the installed app has {k} = {v}, not its {real[k]}")
     said = re.findall(r'(?m)^pub const CAPTURE: str = "(.*)"$', t)
     if said != [capture()]: bad.append(f"CAPTURE is {said}, and release/capture says {capture()!r} for this build")
+    said = re.findall(r'(?m)^pub const LOOK: str = "(.*)"$', t)
+    if said != [look()]: bad.append(f"LOOK is {said}, and this build's is {look()!r}")
     for b in bad: print(f"names: {ws}: {b}")
     if over_it and not bad: print(f"names: {ws}: A TEST BUILD UNDER THE INSTALLED APP'S NAMES (VB_OVER_INSTALLED=yes): IT GOES OVER THAT APP'S VAULT AND KEYS")
     if dry and not bad: print(f"names: {ws}: A DRY RUN OF THE RELEASE KIND UNDER THE REHEARSAL'S NAMES: FOR MADE-UP VAULTS ALONE")

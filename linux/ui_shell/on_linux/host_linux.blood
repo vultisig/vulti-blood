@@ -74,6 +74,7 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, web: std.sync.Sh
             .Ago { .. } | .Number { .. } => .No
             .Day { at: t } => { let date = local_moment(t) ?? return .No; .Text { text: local_day(date, at.english, false) } }
             .DayAndTime { at: t } => { let date = local_moment(t) ?? return .No; .Text { text: local_day(date, at.english, true) } }
+            .Calendar { at: t } => .Text { text: "${(t + offset(t)) / 86400}" }
             .Time { at: t } => { let date = local_moment(t) ?? return .No; .Text { text: hour_minute(date) } }
             .When { at: t, now } => {
                 let then = local_moment(t) ?? return .No
@@ -295,7 +296,7 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
             let b = move bytes
             defer b.zeroize()
             match move linux_shell.portal.save(at, "", "Vulti", name, || -> bool { wanted(desk, n) }) {
-                .Paths { all } => save_chosen(desk, n, all[0], b)
+                .Paths { all } => save_chosen(desk, n, all[0], b, name)
                 .Cancelled => .Cancelled
                 .Nobody => .Failed
             }

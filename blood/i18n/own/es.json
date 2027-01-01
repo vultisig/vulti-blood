@@ -21,6 +21,7 @@
   "Choose manifest.json in {0} in Downloads.": "Elige manifest.json en {0}, en Descargas.",
   "Choose manifest.json in {0}.": "Elige manifest.json en {0}.",
   "Choose one backup.": "Elige una copia de seguridad.",
+  "Another file is there already, and it was not replaced. Save this one under another name.": "Ya hay otro archivo ahí y no se ha reemplazado. Guarda este con otro nombre.",
   "Choose or drop one of the copies you saved": "Elige o suelta una de las copias que guardaste",
   "Choose the file": "Elegir el archivo",
   "Choose the file here, then delete it.": "Elige el archivo aquí y luego elimínalo.",
@@ -85,6 +86,9 @@
   "One key, two copies. Either works with one device. Only the QR needs a passphrase.": "Una llave, dos copias. Cualquiera funciona con un dispositivo. Solo el QR necesita una frase de contraseña.",
   "Open AutoFill Settings": "Abrir ajustes de Autorrelleno",
   "Open Vulti on this iPhone for a moment to ask again. Then press Share on your other device and type the code here.": "Abre Vulti un momento en este iPhone para volver a pedirlo. Después, pulsa Compartir en tu otro dispositivo y escribe el código aquí.",
+  "The vault on this device is incomplete": "La bóveda de este dispositivo está incompleta",
+  "Restore it from a backup. What is here stays as it is.": "Restáurala desde una copia de seguridad. Lo que hay aquí queda como está.",
+  "Open it on another device, or restore its backup on a new one.": "Ábrela en otro dispositivo o restaura su copia de seguridad en uno nuevo.",
   "Open the matching vault to restore this backup.": "Abre la bóveda correspondiente para restaurar esta copia de seguridad.",
   "Pair this device": "Emparejar este dispositivo",
   "Pairing replaces the original vault’s emergency key.": "El emparejamiento sustituye la llave de emergencia de la bóveda original.",
@@ -199,5 +203,9 @@
     "other": "{0} contraseñas guardadas en este teléfono aún no se han sincronizado. Abre Vulti en tus otros dispositivos para sincronizarlas."
   },
   "{0}'s saves waiting for review ({1})": "Guardado por {0}, pendiente de revisión ({1})",
-  "{0}, in use": "{0}, en uso"
+  "{0}, in use": "{0}, en uso",
+  "Add device?": "¿Añadir dispositivo?",
+  "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "Tus otros dos dispositivos ya no podrán abrir esta bóveda. Para conservarlos, desbloquea antes con uno de ellos.",
+  "Add anyway": "Añadir de todos modos",
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "Tu reloj dejará de abrir esta bóveda. Vuelve a añadirlo después en su teléfono."
 }

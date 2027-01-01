@@ -11,7 +11,9 @@ layer NoPhone: Java {
 
 test "Android's disk: a file that is there, one that is not, and one taken away are told apart, as a save of the vault needs" {
     provide { std.sys.Host, std.os.Libc, NoPhone } {
-        provide { Lent("disk-fixture") } {
+        let at = std.sync.Shared.new_mutex<app.released.Place>(front("disk-fixture"))
+        defer std.sync.Shared.release_mutex<app.released.Place>(move at)
+        provide { Lent(at) } {
             assert app.device.Disk.checked_read("slots/a") == .Some(.None)
             assert app.device.Disk.write("slots/a", [1u8, 2])
             assert app.device.Disk.checked_read("slots/a") == .Some(.Some([1u8, 2].to_vec()))
@@ -49,6 +51,26 @@ test "Android's disk: the list of passkeys, which the main vault's session write
             assert made("passkeys.json").1 != was
             app.fill.list_these([])
             assert made("passkeys.json") == (0, 0)
+        }
+    }
+}
+
+test "Android's slots: a new one, one that is there and one that cannot be read are told apart, in the app's own folder and in the released app's" {
+    provide { std.sys.Host, std.os.Libc, NoPhone } {
+        for root in ["slot-fixture/no_backup", "slot-fixture/no_backup/vulti"] {
+            let at = std.sync.Shared.new_mutex<app.released.Place>(front(root))
+            defer std.sync.Shared.release_mutex<app.released.Place>(move at)
+            try { std.sys.Fs.make_dir_all("$root/slots")? } catch { _ => { assert false; return } }
+            assert placed(at).released == root.ends_with("vulti")
+            provide { Lent(at) } {
+                assert app.device.Disk.checked_read("slots/a") is .Some(.None)
+                assert app.device.Disk.write("slots/a", b"record") && app.device.Disk.checked_read("slots/a") == .Some(.Some(b"record".to_vec()))
+                assert app.device.Disk.checked_read("slots/a/invalid").is_none()
+                assert app.device.Disk.checked_names("blobs") == .Some([]) && app.device.Disk.checked_names("slots") == .Some(["a"]) && app.device.Disk.checked_names("slots/a").is_none()
+                // The vault's public half, by the name that each has for it.
+                assert app.device.Disk.write("main/vault.bin", b"v") && (try { std.sys.Fs.exists(if root.ends_with("vulti") { "$root/main.vault" } else { "$root/main/vault.bin" })? } catch { _ => false })
+                assert app.device.Disk.checked_remove("slots/a") == .Some(true) && app.device.Disk.checked_remove("slots/a") == .Some(false)
+            }
         }
     }
 }

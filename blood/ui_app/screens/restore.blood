@@ -11,6 +11,8 @@ fn App.offer_restore(mut s: App, move name: str, key: u64, picture: bool) {
         s.let_go(key)
         let n = move name
         std.text.zeroize(mut n)
+        // The right key and the right name may have been given: that is not what is wrong here.
+        if s.partial && !s.open.there() { s.stop(); s.screen = .RestoreOffer; return }
         s.fail(s.t("Open the matching vault to restore this backup."))
         return
     }
@@ -261,7 +263,8 @@ fn App.receive_backup(mut s: App, move a: ui_shell.jobs.Answer) needs { app.devi
         return
     }
     let .Some(current) = app.device.Disk.checked_read(app.stored.MAIN) else { file.zeroize(); s.error = s.t("Could not read this vault."); return }
-    let same = if current is .Some(raw) { app.backup.belongs(id, raw) } else { false }
+    // Of a vault that nothing here opens it is no update: it goes into a place of its own.
+    let same = !s.partial && (if current is .Some(raw) { app.backup.belongs(id, raw) } else { false })
     if current.is_none() && (s.open.there() || s.has_main) { file.zeroize(); s.error = s.t("Could not read this vault."); return }
     s.clear_backup()
     s.stop()
@@ -296,7 +299,7 @@ fn App.backup_action(mut s: App, action: BackupAction) {
         }
         return
     }
-    if action is .Pick { s.pick_backup([]); return }
+    if action is .Pick { if s.partial && s.screen == .RestoreOffer && s.incoming.file.is_empty() { s.screen = .Locked }; s.pick_backup([]); return }
     if action is .Switch {
         if s.route.enabled && s.route.other && s.screen == .Locked && !s.open.there() && !s.saving() && s.sheet == .None && !app.system.asks_open(s) {
             s.clear_backup()
@@ -326,7 +329,20 @@ fn App.backup_action(mut s: App, action: BackupAction) {
     }
 }
 
+/// The vault here has lost a part. Its backup goes into the second place of this device, if that is free, and what is here is left as it is.
+fn draw_partial(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let (room, picked) = (s.route.enabled && !s.route.other, !s.incoming.file.is_empty())
+    page(s, mut v, 20.0) { mut v =>
+        app.look.badged(mut v, "externaldrive.badge.timemachine", s.t("The vault on this device is incomplete"), s.t(if room { "Restore it from a backup. What is here stays as it is." } else { "Open it on another device, or restore its backup on a new one." }), c)
+        let ready = !s.saving() && !s.sharing.busy && !s.unsaved
+        if room && picked { say_button(s, mut v, "restore", "Restore backup", .Primary, ready, c, .BackupAction { action: .Separate }) }
+        else if room { say_button(s, mut v, "choose", "Choose backup", .Primary, ready, c, .BackupAction { action: .Pick }) }
+        say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
+    }
+}
+
 fn draw_backup_import(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.partial && !s.open.there() { draw_partial(s, mut v, c); return }
     page(s, mut v, 20.0) { mut v =>
         let ready = !s.saving() && !s.sharing.busy
         if s.incoming.same {

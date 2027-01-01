@@ -236,9 +236,9 @@ fn answered(panel: std.sync.Shared<std.sync.Mutex<Panel>>, move job: ui_shell.jo
             let b = move bytes
             std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.hand(name, b, SAVED))
             b.zeroize()
-            // A browser says nothing of what becomes of a download, and nothing was read back: a key counts as saved as it does on Linux and Windows. After
+            // A browser says nothing of what becomes of a download, and nothing was read back: a key and a backup count as saved. After
             // two copies the app has the person open one of them, and reads that.
-            if ui_shell.jobs.recovery_file(name) { .CheckedSave { path: name.clone(), picture: name == "Picture.png" } } else { .Saved { path: name.clone() } }
+            if ui_shell.jobs.recovery_file(name) { .CheckedSave { path: name.clone(), picture: ui_shell.jobs.key_file(name) == .Some(true) } } else { .Saved { path: name.clone() } }
         }
         .ToPhotos { name: _, bytes } => { let b = move bytes; b.zeroize(); .Failed }
         // The folder of automatic backup is the page's shelf.
@@ -287,13 +287,13 @@ fn answered(panel: std.sync.Shared<std.sync.Mutex<Panel>>, move job: ui_shell.jo
 pub layer Touched(soft: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, waiting: std.sync.Shared<std.sync.Mutex<Queue>>): app.device.Keys {
     fn person(_reason: str) -> bool {
         std.sync.Shared.with_mutex<Queue, ()>(waiting, |mut q: Queue| q.touched += 1)
-        std.sync.Shared.with_mutex<app.device.Soft, bool>(soft, |mut s: app.device.Soft| -> bool { s.mine = s.yes; s.yes })
+        std.sync.Shared.with_mutex<app.device.Soft, bool>(soft, |mut s: app.device.Soft| -> bool { s.person(0) })
     }
-    fn done() { std.sync.Shared.with_mutex<app.device.Soft, ()>(soft, |mut s: app.device.Soft| { s.mine = false }) }
-    fn keep() { std.sync.Shared.with_mutex<app.device.Soft, ()>(soft, |mut s: app.device.Soft| { if s.mine { s.kept = true; s.mine = false } }) }
+    fn done() { std.sync.Shared.with_mutex<app.device.Soft, ()>(soft, |mut s: app.device.Soft| { s.done(0) }) }
+    fn keep() { std.sync.Shared.with_mutex<app.device.Soft, ()>(soft, |mut s: app.device.Soft| { s.keep(0) }) }
     fn let_go() { std.sync.Shared.with_mutex<app.device.Soft, ()>(soft, |mut s: app.device.Soft| { s.kept = false }) }
     fn ecdh(peer: [u8], mut out: [u8]) -> bool {
-        let x = std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(soft, |mut s: app.device.Soft| -> Vec<u8> { if s.may() { s.shared_with(peer) } else { [] } })
+        let x = std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(soft, |mut s: app.device.Soft| -> Vec<u8> { if s.may_by(0) { s.shared_with(peer) } else { [] } })
         defer x.zeroize()
         if x.len() != 32 || out.len() < 32 { return false }
         std.slice.copy_bytes(mut out, x) == 32
@@ -305,7 +305,7 @@ pub layer Touched(soft: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, waitin
     fn seed() -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(soft, |mut s: app.device.Soft| -> Vec<u8> { s.seed.clone() }) }
     fn enclave() -> bool { false }
     fn ssh_make() -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(soft, |mut s: app.device.Soft| -> Vec<u8> { s.new_ssh() }) }
-    fn ssh_sign(blob: [u8], message: [u8]) -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(soft, |mut s: app.device.Soft| -> Vec<u8> { if s.may() { s.sign_ssh(blob, message) } else { [] } }) }
+    fn ssh_sign(blob: [u8], message: [u8]) -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(soft, |mut s: app.device.Soft| -> Vec<u8> { if s.may_by(0) { s.sign_ssh(blob, message) } else { [] } }) }
     fn ssh_drop(blob: [u8]) -> bool { std.sync.Shared.with_mutex<app.device.Soft, bool>(soft, |mut s: app.device.Soft| -> bool { s.drop_ssh(blob) }) }
 }
 

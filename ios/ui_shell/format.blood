@@ -17,6 +17,7 @@ fn phone_format(ask: app.host.Now) -> Option<app.host.Said> needs { ui_shell.wor
             .Yesterday => formatted_phone("yesterday")
             .Earlier => .No
         })
+        .Calendar { at } => .Some(formatted_phone("${ui_shell.words.day_number(at)}"))
         .Size { bytes } => .Some(formatted_phone(ui_shell.words.Words.bytes(bytes)))
         .Number { n, language } => .Some(formatted_phone(ui_shell.words.Words.number(n, language)))
         _ => .None
@@ -25,7 +26,7 @@ fn phone_format(ask: app.host.Now) -> Option<app.host.Said> needs { ui_shell.wor
 
 fn system_format(ask: app.host.Now) -> Option<app.host.Said> needs { std.Unsafe, std.os.Libc } {
     match ask {
-        .Ago { .. } | .Day { .. } | .DayAndTime { .. } | .Time { .. } | .When { .. } | .Size { .. } | .Number { .. } => {
+        .Ago { .. } | .Day { .. } | .DayAndTime { .. } | .Time { .. } | .When { .. } | .Calendar { .. } | .Size { .. } | .Number { .. } => {
             provide { objc.Runtime, ui_shell.cf.Sys, ui_shell.words.Cf } { foundation_format(ask) }
         }
         _ => .None

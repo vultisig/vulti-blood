@@ -21,6 +21,7 @@
   "Choose manifest.json in {0} in Downloads.": "Wybierz manifest.json w {0} w folderze Pobrane.",
   "Choose manifest.json in {0}.": "Wybierz manifest.json w {0}.",
   "Choose one backup.": "Wybierz jedną kopię zapasową.",
+  "Another file is there already, and it was not replaced. Save this one under another name.": "Jest tam już inny plik i nie został zastąpiony. Zapisz ten pod inną nazwą.",
   "Choose or drop one of the copies you saved": "Wybierz lub upuść jedną z zapisanych kopii",
   "Choose the file": "Wybierz plik",
   "Choose the file here, then delete it.": "Wybierz plik tutaj, a potem go usuń.",
@@ -85,6 +86,9 @@
   "One key, two copies. Either works with one device. Only the QR needs a passphrase.": "Jeden klucz, dwie kopie. Każda działa z jednym urządzeniem. Tylko kod QR wymaga frazy zabezpieczającej.",
   "Open AutoFill Settings": "Otwórz ustawienia autouzupełniania",
   "Open Vulti on this iPhone for a moment to ask again. Then press Share on your other device and type the code here.": "Otwórz na chwilę Vulti na tym iPhonie, aby poprosić ponownie. Potem na drugim urządzeniu naciśnij Udostępnij i wpisz kod tutaj.",
+  "The vault on this device is incomplete": "Sejf na tym urządzeniu jest niekompletny",
+  "Restore it from a backup. What is here stays as it is.": "Przywróć go z kopii zapasowej. To, co tu jest, pozostanie bez zmian.",
+  "Open it on another device, or restore its backup on a new one.": "Otwórz go na innym urządzeniu albo przywróć jego kopię zapasową na nowym.",
   "Open the matching vault to restore this backup.": "Otwórz odpowiedni sejf, aby przywrócić tę kopię zapasową.",
   "Pair this device": "Sparuj to urządzenie",
   "Pairing replaces the original vault’s emergency key.": "Sparowanie zastępuje klucz awaryjny pierwotnego sejfu.",
@@ -202,5 +206,9 @@
     "many": "{0} haseł zapisanych na tym telefonie nie zostało jeszcze zsynchronizowanych. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować."
   },
   "{0}'s saves waiting for review ({1})": "Zapisane przez {0}, czeka na sprawdzenie ({1})",
-  "{0}, in use": "{0}, zajęty"
+  "{0}, in use": "{0}, zajęty",
+  "Add device?": "Dodać urządzenie?",
+  "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "Twoje dwa pozostałe urządzenia nie będą już mogły otworzyć tego sejfu. Aby je zachować, najpierw odblokuj z jednym z nich.",
+  "Add anyway": "Dodaj mimo to",
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "Zegarek przestanie otwierać ten sejf. Potem dodaj go ponownie na jego telefonie."
 }

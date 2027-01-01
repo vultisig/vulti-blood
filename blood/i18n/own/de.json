@@ -21,6 +21,7 @@
   "Choose manifest.json in {0} in Downloads.": "Wähle manifest.json in „{0}“ in „Downloads“.",
   "Choose manifest.json in {0}.": "Wähle manifest.json in „{0}“.",
   "Choose one backup.": "Wähle ein Backup.",
+  "Another file is there already, and it was not replaced. Save this one under another name.": "Dort liegt schon eine andere Datei, und sie wurde nicht ersetzt. Sichere diese unter einem anderen Namen.",
   "Choose or drop one of the copies you saved": "Wähle eine der gesicherten Kopien oder lege sie hier ab",
   "Choose the file": "Datei wählen",
   "Choose the file here, then delete it.": "Wähle die Datei hier und lösche sie danach.",
@@ -85,6 +86,9 @@
   "One key, two copies. Either works with one device. Only the QR needs a passphrase.": "Ein Schlüssel, zwei Kopien. Jede funktioniert mit einem Gerät. Nur der QR-Code braucht eine Passphrase.",
   "Open AutoFill Settings": "Autofill-Einstellungen öffnen",
   "Open Vulti on this iPhone for a moment to ask again. Then press Share on your other device and type the code here.": "Öffne Vulti kurz auf diesem iPhone, um erneut zu fragen. Tippe dann auf deinem anderen Gerät auf „Teilen“ und gib den Code hier ein.",
+  "The vault on this device is incomplete": "Der Tresor auf diesem Gerät ist unvollständig",
+  "Restore it from a backup. What is here stays as it is.": "Stelle ihn aus einem Backup wieder her. Was hier liegt, bleibt, wie es ist.",
+  "Open it on another device, or restore its backup on a new one.": "Öffne ihn auf einem anderen Gerät, oder stelle sein Backup auf einem neuen wieder her.",
   "Open the matching vault to restore this backup.": "Öffne den zugehörigen Tresor, um dieses Backup wiederherzustellen.",
   "Pair this device": "Dieses Gerät koppeln",
   "Pairing replaces the original vault’s emergency key.": "Das Koppeln ersetzt den Notfallschlüssel des ursprünglichen Tresors.",
@@ -199,5 +203,9 @@
     "other": "{0} auf diesem Smartphone gesicherte Passwörter sind noch nicht synchronisiert. Öffne Vulti auf deinen anderen Geräten, um sie zu synchronisieren."
   },
   "{0}'s saves waiting for review ({1})": "Von {0} gesichert, wartet auf Prüfung ({1})",
-  "{0}, in use": "{0}, vergeben"
+  "{0}, in use": "{0}, vergeben",
+  "Add device?": "Gerät hinzufügen?",
+  "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "Deine beiden anderen Geräte können diesen Tresor dann nicht mehr öffnen. Um sie zu behalten, entsperre zuerst mit einem davon.",
+  "Add anyway": "Trotzdem hinzufügen",
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "Deine Uhr öffnet diesen Tresor dann nicht mehr. Füge sie danach auf ihrem Smartphone erneut hinzu."
 }

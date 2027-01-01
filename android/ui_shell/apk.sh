@@ -93,16 +93,21 @@ if [ -n "${WORDS:-}" ]; then
     python3 "$here/locales.py" "$WORDS" "$w"
     resources=$w/localized; mv "$w/assets" "$w/stage/assets"
 fi
+# The launcher's icon under the released name (release/look.py).
+if [ "$(python3 "$vb_root/release/look.py" --say)" = gold ]; then
+    [ "$resources" != "$here" ] || { resources=$w/gold; mkdir "$resources"; cp -R "$here/res" "$here/AndroidManifest.xml" "$resources/"; }
+    for p in background foreground monochrome; do cp "$(python3 "$vb_root/release/look.py" file "android/ui_shell/res/drawable/ic_launcher_$p.xml")" "$resources/res/drawable/"; done
+fi
 # What the app is made from and under which licences, in every package (checks/notices/check.sh keeps the two files true to the tree).
 python3 "$here/../../checks/notices/parts.py" put android "$w/stage/assets"
 # The manifest as this package has it: the name people see, on the app and on all of it that another app shows (the share sheet, AutoFill, passkeys).
 # The preview's name distinguishes it there. A test build keeps the tree's unless VULTI_APP_NAME is set.
 manifest=$w/AndroidManifest.xml
 capture=$(python3 "$vb_root/release/names.py" --say CAPTURE) || exit 64
-python3 - "$resources/AndroidManifest.xml" "$manifest" "$label" "$capture" <<'PYTHON'
+python3 - "$resources/AndroidManifest.xml" "$manifest" "$label" "$capture" "$(python3 "$vb_root/release/look.py" --say)" <<'PYTHON'
 import sys
 import xml.etree.ElementTree as ET
-source, path, name, capture = sys.argv[1:]
+source, path, name, capture, look = sys.argv[1:]
 android = 'http://schemas.android.com/apk/res/android'
 ET.register_namespace('android', android)
 doc = ET.parse(source)
@@ -120,6 +125,8 @@ if os.environ.get('VB_KIND') == 'release' and os.environ.get('REPLACES_RELEASED'
     if len(links) != 1: sys.exit('the manifest has %d filters of vulti.org, not the one this script knows' % len(links))
     links[0].set('{' + android + '}autoVerify', 'true')
 if os.environ.get('REPLACES_RELEASED') == 'yes':
+    # Its store and its keys are that app's: Place.java reads it.
+    ET.SubElement(doc.find('application'), 'meta-data', {'{' + android + '}name': 'com.vulti.blood.released', '{' + android + '}value': 'yes'})
     at, app = '{' + android + '}name', doc.find('application')
     for was, held in (('.Fill', 'VultiAutofillService'), ('.Passkeys', 'VultiCredentialService')):
         found = [n for n in app.findall('service') if n.get(at) == was]
@@ -132,6 +139,8 @@ if os.environ.get('REPLACES_RELEASED') == 'yes':
     alias.append(icon[0][1])
 # Whether the screens may be pictured: Phone.pictured reads it.
 ET.SubElement(doc.find('application'), 'meta-data', {'{' + android + '}name': 'com.vulti.blood.capture', '{' + android + '}value': capture})
+# What the app looks like: Phone.gold reads it.
+ET.SubElement(doc.find('application'), 'meta-data', {'{' + android + '}name': 'com.vulti.blood.look', '{' + android + '}value': look})
 if os.environ.get('VB_LOOKS') == '1':
     job = ET.SubElement(doc.find('application'), 'service')
     for k, v in (('name', '.Looks'), ('exported', 'false'), ('permission', 'android.permission.BIND_JOB_SERVICE')): job.set('{' + android + '}' + k, v)

@@ -32,7 +32,7 @@ pub layer Together(common: std.sync.Shared<std.sync.Mutex<Common>>, mine: u32): 
 
 /// STAND-IN for the two homes of a device (`app.places.Mount`: folders and a marker): which of them is in use, what colour each has, and whether the one in
 /// use is only being set up. The rules are Mount's; the files of the second lie under "two/" in the same memory.
-pub struct Homes { second: bool = false, colours: [u8; 2] = [1, 2], pending: bool = false, names: Vec<str> = [], version: u64 = 0 }
+pub struct Homes { second: bool = false, colours: [u8; 2] = [app.places.FIRST, 2], pending: bool = false, names: Vec<str> = [], version: u64 = 0 }
 
 fn Homes.ix(h: Homes) -> u64 { if h.second { 1 } else { 0 } }
 

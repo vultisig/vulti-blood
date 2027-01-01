@@ -39,7 +39,7 @@ pub fn run(move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer needs { std.sys.
             let .Some(dir) = move folder(bookmark) else { return .No }
             let path = std.path.join_in(std.path.host_flavor(), dir, name)
             // The Windows workspace substitutes its existing native atomic save.
-            if try { std.os.save_atomic(path, data)?; true } catch { _ => false } { .Yes } else { .No }
+            if try { std.os.save_atomic(path, data)?; true } catch { _ => false } && ui_shell.jobs.same_as(path, data) == .Some(true) { .Yes } else { .No }
         }
         j => { app.host.spent(move j); .Failed }
     }

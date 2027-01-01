@@ -54,7 +54,7 @@ fn native_bar(s: App, mut v: ui.View<Msg>, phone: bool, edge: ui.Insets) -> bool
                 if phone && s.dock_glass() {
                     b.dock = .Some(apple_glass.Dock {
                         top: y + s.h - s.search_high(), height: s.search_high(), side: PHONE_SEARCH_SIDE
-                        dark: s.dark, rgb: app.look.dock_srgb(app.look.ink(s.dark))
+                        dark: s.dark, rgb: app.look.dock_srgb(app.look.ink(s.dark, s.vaults.active))
                     })
                 }
                 bar = .Some(b)
@@ -67,7 +67,7 @@ fn native_bar(s: App, mut v: ui.View<Msg>, phone: bool, edge: ui.Insets) -> bool
     }
     let tint = Option<apple_glass.Tint>.None
     if phone && bar.is_some() {
-        tint = .Some(apple_glass.Tint { dark: s.dark, rgb: app.look.encoded_rgb(app.look.ink(s.dark).surface) })
+        tint = .Some(apple_glass.Tint { dark: s.dark, rgb: app.look.encoded_rgb(app.look.ink(s.dark, s.vaults.active).surface) })
     }
     provide { apple_glass.Kit, objc.Runtime } { apple_glass.sync(phone, bar, tint) }
 }

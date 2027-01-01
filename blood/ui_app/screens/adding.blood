@@ -84,7 +84,10 @@ fn draw_replace_key(s: App, mut v: ui.View<Msg>, name: str, code: bool, c: app.l
 /// until the new device has saved; else it closes first, since its open copy has the share
 /// and roster from before.
 fn App.add_device(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let anyway = std.mem.replace(mut s.sharing.add_anyway, false)
     if !s.can_add_device() { return }
+    // Opened with its key, three devices: the two that are not here lose the vault with this. Asked before anything changes, whichever way led here.
+    if !anyway && s.key_share != 0 && s.open.stored.roster.len() == 3 { s.sheet = .Sharing { sheet: .AskAdd }; return }
     s.had_code = !s.open.stored.no_code()
     if s.key_share != 0 { s.add_with_key(app.stored.copy_share(s.key_share)?); return }
     let name = vault.text.own(s.open.stored.name)
@@ -119,6 +122,10 @@ fn App.add_with_key_go_on(mut s: App, key: u64) needs { app.device.Disk, app.dev
     s.stop()
     s.sharing.adding = move a
     s.add_screen()
+}
+
+fn ask_add(s: App) -> AskBox {
+    AskBox { title: s.t("Add device?"), text: s.t("Your other two devices can no longer open this vault. To keep them, unlock with one of them first."), go: "Add anyway", on: true, msg: .Sharing { msg: .AddAnyway } }
 }
 
 /// The vault of a name as its slot has it, in objects of its own.

@@ -30,6 +30,8 @@ pub struct Pictures {
     none: Vec<str> = []
     /// The window's copies that nobody looks at any more.
     gone: Vec<ui.ImageId> = []
+    /// How large those were that went as a phone's app was left: a page keeps their room, and with it the place to which it was scrolled, until they are there again.
+    rooms: Vec<(str, f32, f32)> = []
 }
 
 fn picture_key(k: View, blob: str) -> str { "${k.name()}/$blob" }
@@ -37,6 +39,13 @@ fn picture_key(k: View, blob: str) -> str { "${k.name()}/$blob" }
 fn App.picture(s: App, k: View, blob: str) -> Option<Shown> {
     let key = picture_key(k, blob)
     for p in s.items.pictures.have { if p.key == key { return .Some(p.clone()) } }
+    .None
+}
+
+/// Its room, while it is away: no picture, and as large as it was.
+fn App.picture_room(s: App, k: View, blob: str) -> Option<Shown> {
+    let key = picture_key(k, blob)
+    for p in s.items.pictures.rooms { if p.0 == key { return .Some(Shown { key, id: ui.ImageId.none(), w: p.1, h: p.2 }) } }
     .None
 }
 
@@ -137,7 +146,13 @@ pub fn pictures_gone(mut s: App) -> Vec<ui.ImageId> {
 }
 
 /// A phone's app is left with its vault open, and comes back to it: the pages' pictures are let go of, and asked for anew.
-pub fn pictures_away(mut s: App) { forget_pictures(mut s.items.pictures) }
+pub fn pictures_away(mut s: App) {
+    let rooms = [(p.key.clone(), p.w, p.h) for p in s.items.pictures.have]
+    // Left again before they were back.
+    if rooms.is_empty() { rooms = std.mem.replace(mut s.items.pictures.rooms, []) }
+    forget_pictures(mut s.items.pictures)
+    s.items.pictures.rooms = rooms
+}
 pub fn pictures_back(mut s: App) { want_pictures(mut s) }
 
 fn forget_pictures(mut p: Pictures) {
@@ -150,6 +165,7 @@ fn forget_pictures(mut p: Pictures) {
     p.asked.clear()
     p.arrived.clear()
     p.none.clear()
+    p.rooms.clear()
 }
 
 /// After a page was opened, or the vault changed: the pictures it shows.

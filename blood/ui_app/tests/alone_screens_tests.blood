@@ -95,14 +95,13 @@ test "the first backup is tried with the picture, sealed and as it lies on the d
         w.s.end_proof()
         w.s.proof = picture
         // The path as the panel gives it, and how a given path is read here.
-        let there = "files/${app.backup.file_name(T0 + 100)}"
-        std.sync.Shared.with_mutex<app.device.Files, ()>(b.files, |mut f: app.device.Files| f.set("given$there", b"no backup"))
+        std.sync.Shared.with_mutex<app.device.Files, ()>(b.files, |mut f: app.device.Files| f.set("panel/given", b"no backup"))
         assert w.press("Save a backup…") == ""
         w.settle()
         assert w.s.error == app.NOT_PROVEN && w.s.screen == .KeepBackup && w.s.open.stored.owes_backup() && !w.s.sharing.busy && w.s.proof != 0
         // As it was sealed.
         w.s.error = ""
-        std.sync.Shared.with_mutex<app.device.Files, ()>(b.files, |mut f: app.device.Files| { let whole = f.get(there) ?? []; f.set("given$there", whole) })
+        std.sync.Shared.with_mutex<app.device.Files, ()>(b.files, |mut f: app.device.Files| f.set("panel/given", []))
         assert w.press("Save a backup…") == ""
         w.settle()
         assert w.s.error.is_empty() && w.s.screen == .SecondDevice && !w.s.open.stored.owes_backup() && w.s.proof == 0

@@ -112,9 +112,7 @@ fn compare_export(source: str, intent: ui_shell.cf.Ref, error: u64) -> ui_shell.
     let u = DocumentURL.url(intent) ?? return unconfirmed
     let target = ui_shell.cf.url_path(u) ?? return unconfirmed
     if target == source { return unconfirmed }
-    let data = try { std.sys.Fs.read_regular_bounded(source,32 * 1024 * 1024)? } catch { _ => return unconfirmed }
-    defer data.zeroize()
-    let check = ui_shell.jobs.saved(name,target,data.view_of())
+    let check = ui_shell.jobs.checked(name,target,ui_shell.jobs.same_files(target,source))
     if check is .CheckedSave { .. } || check is .Failed { move check } else { unconfirmed }
 }
 
