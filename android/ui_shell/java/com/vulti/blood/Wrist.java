@@ -130,11 +130,13 @@ final class Wrist {
         return true;
     }
 
-    private void put(int what, byte[] bytes) {
+    private void put(int what, byte[] bytes) { put(what, bytes, 0); }
+    /** `who`: for that app alone, or 0. What was under way as another one began is not for that. */
+    private void put(int what, byte[] bytes, long who) {
         byte[] e = new byte[1 + bytes.length];
         e[0] = (byte) what;
         System.arraycopy(bytes, 0, e, 1, bytes.length);
-        synchronized (this) { events.add(e); }
+        synchronized (this) { if (who != 0 && who != owner) return; events.add(e); }
         Phone.tell(Phone.WRIST);
     }
 
@@ -288,8 +290,8 @@ final class Wrist {
                 if (n < 1 || n > MOST) break;
                 byte[] m = new byte[n];
                 in.readFully(m);
-                synchronized (this) { if (socket != s || events.size() > WAITING) break; }
-                put(HEARD, m);
+                // Looked at and put down under one lock: nothing of a link that was let go comes after it.
+                synchronized (this) { if (socket != s || events.size() > WAITING) break; put(HEARD, m); }
             }
         } catch (IOException | RuntimeException e) { /* it ended */ }
         boolean was;
@@ -301,14 +303,15 @@ final class Wrist {
     /** One at a time: Blood gives the next one after the answer to this. */
     private void say(byte[] message) {
         BluetoothSocket s;
-        synchronized (this) { s = socket; }
+        long who;
+        synchronized (this) { s = socket; who = owner; }
         if (s == null || message.length == 0 || message.length > MOST) { put(SENT, new byte[] {0}); return; }
         new Thread(() -> {
             byte[] all = ByteBuffer.allocate(4 + message.length).putInt(message.length).put(message).array();
             boolean ok;
             try { s.getOutputStream().write(all); s.getOutputStream().flush(); ok = true; }
             catch (IOException | RuntimeException e) { ok = false; close(s); }     // the reader sees the end and tells the rest
-            put(SENT, new byte[] {(byte) (ok ? 1 : 0)});
+            put(SENT, new byte[] {(byte) (ok ? 1 : 0)}, who);
         }, "vulti-bluetooth-send").start();
     }
 

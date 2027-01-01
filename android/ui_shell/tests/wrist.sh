@@ -30,6 +30,7 @@ s/            said = null;$//
 s/if (owner != who) return false; owner = 0;/owner = 0;/
 s/if (owner != who) return false; owner = 0;/if (owner != who) return false;/
 s/synchronized (this) { events.clear(); }//
+s/if (who != 0 \&\& who != owner) return;//
 s/events.removeIf(e -> e\[0\] == HEARD);//
 s/if (!d.getAddress().equals(prefs().getString(LAST, null))) prefs/prefs/
 s/if (a\[3\] == 1) w.forget();//
@@ -81,7 +82,8 @@ put(B + 'BluetoothDevice', '''public class BluetoothDevice { final String at; fi
     public BluetoothSocket createRfcommSocketToServiceRecord(java.util.UUID u) throws java.io.IOException { service = u; return new BluetoothSocket(this); } }''')
 put(B + 'BluetoothSocket', '''import java.io.*;
 public class BluetoothSocket implements Closeable { final BluetoothDevice d; public volatile boolean closed;
-    public final PipedOutputStream watch = new PipedOutputStream(); final PipedInputStream in; public final ByteArrayOutputStream out = new ByteArrayOutputStream();
+    public final PipedOutputStream watch = new PipedOutputStream(); final PipedInputStream in; public volatile boolean slow;
+    public final ByteArrayOutputStream out = new ByteArrayOutputStream() { @Override public void write(byte[] b) { if (slow) try { Thread.sleep(600); } catch (InterruptedException e) { } write(b, 0, b.length); } };
     BluetoothSocket(BluetoothDevice d) { this.d = d; try { in = new PipedInputStream(watch, 1 << 17); } catch (IOException e) { throw new Error(e); } }
     public void connect() throws IOException { d.tried.incrementAndGet(); if (!d.answers) throw new IOException(); d.last = this; }
     public InputStream getInputStream() { return in; } public OutputStream getOutputStream() throws IOException { if (closed) throw new IOException(); return out; }
@@ -186,6 +188,9 @@ public class WristTest {
         who = 9; turn(true, false); is(s.closed, "the old one's link"); while (true) { e = event(1500); is(e != null && e[0] == 20, "only how it stands"); if ((e[1] & 1) == 1) break; }
         s = watch.last; turn(8, false, false, false, true); is(!s.closed && event(200) == null, "the old one ends later"); turn(false, false); is(s.closed, "its own");
         while (event(100) != null) { }
+        // A message of the old one that is still on its way: the new one is not told that it arrived.
+        turn(true, false); while (true) { e = event(1500); if (e[0] == 20 && (e[1] & 1) == 1) break; } s = watch.last; s.slow = true; Wrist.ask(c, m, new byte[] {2}, mine); Thread.sleep(150);
+        turn(9, false, false, false, true); who = 10; turn(false, false); while ((e = event(900)) != null) is(e[0] == 20, "nothing of the old one's sending: " + e[0]);
         is(event(50) == null, "nothing left"); is("01".equals(c.prefs.last), "still its watch"); turn(false, false, true); is(c.prefs.last == null, "the vault has none: forgotten"); int k = c.prefs.writes; turn(false, false, true); is(c.prefs.writes == k, "once");
         System.out.println("wrist: " + checks + " checks, 0 wrong");
         System.exit(0);
