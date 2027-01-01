@@ -20,27 +20,23 @@ test "phone label input fits above the keyboard and keeps both edge taps" {
             let scene = ui.Scene.open<Msg>(96, width, 620.0)
             scene.prefer(.Instant)
             let sh = ui.FakeShell {}
-            for title in [app.look.BODY, 26.0] {
-                s.system.settings_text.title = title
-                scene.invalidate()
-                let _ = scene.step_with(s, mut sh, ui.OutlineText {}, alert_field_frame)
-                let panel = ui.key("room").child("sheet").child("in").child("mid").child("panel")
-                let field = panel.child("words").child("f$WORD")
-                let hit = scene.rect_of(field) ?? ui.Rect.zero()
-                if !os.phone() { assert hit.h == 24.0; continue }
-                let card = scene.rect_of(panel) ?? ui.Rect.zero()
-                if card.h <= s.h { assert card.y >= 0.0 && std.f32.abs(card.y * 2.0 + card.h - s.h) <= 2.0 }
-                assert hit.h >= s.detail_touch() && hit.w >= s.detail_touch()
-                assert hit.x >= 0.0 && hit.x + hit.w <= width && hit.y >= 0.0 && hit.y + hit.h <= s.h
-                let .Some(input) = scene.control(field) else { assert false; return }
-                assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(input)
-                assert scene.pick(.Control, hit.x + hit.w - 1.0, hit.y + hit.h - 1.0) == .Some(input)
-                let buttons = panel.child("buttons")
-                for key in ["go", "cancel"] {
-                    let box = scene.rect_of(buttons.child(key)) ?? ui.Rect.zero()
-                    assert box.h >= s.detail_touch() && box.y >= hit.y + hit.h
-                    if title == app.look.BODY && width == 320.0 { assert box.y + box.h <= s.h }
-                }
+            let _ = scene.step_with(s, mut sh, ui.OutlineText {}, alert_field_frame)
+            let panel = ui.key("room").child("sheet").child("in").child("mid").child("panel")
+            let field = panel.child("words").child("f$WORD")
+            let hit = scene.rect_of(field) ?? ui.Rect.zero()
+            if !os.phone() { assert hit.h == 24.0; continue }
+            let card = scene.rect_of(panel) ?? ui.Rect.zero()
+            if card.h <= s.h { assert card.y >= 0.0 && std.f32.abs(card.y * 2.0 + card.h - s.h) <= 2.0 }
+            assert hit.h >= s.detail_touch() && hit.w >= s.detail_touch()
+            assert hit.x >= 0.0 && hit.x + hit.w <= width && hit.y >= 0.0 && hit.y + hit.h <= s.h
+            let .Some(input) = scene.control(field) else { assert false; return }
+            assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(input)
+            assert scene.pick(.Control, hit.x + hit.w - 1.0, hit.y + hit.h - 1.0) == .Some(input)
+            let buttons = panel.child("buttons")
+            for key in ["go", "cancel"] {
+                let box = scene.rect_of(buttons.child(key)) ?? ui.Rect.zero()
+                assert box.h >= s.detail_touch() && box.y >= hit.y + hit.h
+                if width == 320.0 { assert box.y + box.h <= s.h }
             }
         }
     }
@@ -87,42 +83,37 @@ test "status strips leave the phone form and Inbox panel centered in the availab
     }
 }
 
-test "Android fitted sheet headings use the system body size and keep their full name" {
+test "fitted sheet headings keep their full name" {
     for os in [app.os.Os.Android, .Ios, .Mac, .Linux, .Windows] {
         for width in [200.0f32, 320.0] {
             let s = App.new(app.words.Words.english())
             s.words.os = os
             s.w = width
-            for pt in [app.look.BODY, 26.0, 46.0] {
-                s.system.settings_text.title = pt
-                for title in ["A", "Beispiel eines sehr langen übersetzten Titels über mehrere Wörter"] {
-                    let scene = ui.Scene.open<Msg>(64, width, 200.0)
-                    let shell = ui.FakeShell {}
-                    let _ = scene.step_with(s, mut shell, ui.OutlineText {}, { state, mut v =>
-                        v.col("room", ui.Box.fill()) { mut v =>
-                            sheet_top(state, mut v, title, width - 68.0, app.look.ink(false))
-                        }
-                    })
-                    let heading = ui.key("room").child("top").child("name")
-                    let box = scene.rect_of(heading) ?? ui.Rect.zero()
-                    let size = if os == .Android { std.num.min(pt, 35.0) } else { app.look.BODY }
-                    assert box.x >= 47.5 && box.x + box.w <= width - 19.0
-                    assert box.y >= 0.0 && box.y + box.h <= SHEET_TOP + 0.5
-                    assert std.f32.abs(box.h - app.look.line_of(size)) <= 1.0
-                    if os != .Android { continue }
-                    let nodes: Vec<ui.engine.A11yNode> = []
-                    let gone: Vec<u64> = []
-                    let bytes: Vec<u8> = []
-                    let _ = scene.a11y.pack_full(mut nodes, mut gone, mut bytes)
-                    let found = false
-                    for node in nodes {
-                        if node.id != heading.bits { continue }
-                        let label = std.text.from_utf8_slice(bytes[node.label_at.to_u64()..(node.label_at + node.label_len).to_u64()]) ?? ""
-                        assert node.role == 5 && label == title
-                        found = true
+            for title in ["A", "Beispiel eines sehr langen übersetzten Titels über mehrere Wörter"] {
+                let scene = ui.Scene.open<Msg>(64, width, 200.0)
+                let shell = ui.FakeShell {}
+                let _ = scene.step_with(s, mut shell, ui.OutlineText {}, { state, mut v =>
+                    v.col("room", ui.Box.fill()) { mut v =>
+                        sheet_top(state, mut v, title, width - 68.0, app.look.ink(false))
                     }
-                    assert found
+                })
+                let heading = ui.key("room").child("top").child("name")
+                let box = scene.rect_of(heading) ?? ui.Rect.zero()
+                assert box.x >= 47.5 && box.x + box.w <= width - 19.0
+                assert box.y >= 0.0 && box.y + box.h <= SHEET_TOP + 0.5
+                assert std.f32.abs(box.h - app.look.line_of(app.look.BODY)) <= 1.0
+                let nodes: Vec<ui.engine.A11yNode> = []
+                let gone: Vec<u64> = []
+                let bytes: Vec<u8> = []
+                let _ = scene.a11y.pack_full(mut nodes, mut gone, mut bytes)
+                let found = false
+                for node in nodes {
+                    if node.id != heading.bits { continue }
+                    let label = std.text.from_utf8_slice(bytes[node.label_at.to_u64()..(node.label_at + node.label_len).to_u64()]) ?? ""
+                    assert node.role == 5 && label == title
+                    found = true
                 }
+                assert found
             }
         }
     }

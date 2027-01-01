@@ -32,18 +32,15 @@ fn setting_text(mut v: ui.View<Msg>, title: str, detail: str, link: bool, c: app
 /// SwiftUI's `.caption` on a Mac.
 pub const CAPTION: f32 = 10.0
 
-/// A row that opens a page: its sign, its title with a line under it, a chevron.
-fn opens(mut v: ui.View<Msg>, key: str, sign: str, title: str, detail: str, c: app.look.Ink, move msg: Msg, title_pt: f32 = 0.0) {
-    // Only the Android Help links pass a scaled font. Other callers
-    // include a fixed-height row next to a switch.
-    let wrap = title_pt > 0.0 && detail.is_empty()
+/// A row that opens a page: its sign, its title with a line under it, a chevron. `wrap`: a title alone takes the lines it needs, on Android's 48 points.
+fn opens(mut v: ui.View<Msg>, key: str, sign: str, title: str, detail: str, c: app.look.Ink, move msg: Msg, wrap: bool = false) {
     v.stack(key, ui.Box { h: if wrap { .Hug } else { .Fixed { pt: if detail.is_empty() { 36.0 } else { TWO_LINES } } } }) { mut v =>
         app.look.press(mut v, "do", if detail.is_empty() { title.clone() } else { "$title, $detail" }, app.look.row_ground(c, 8.0), move msg)
         v.row("face", ui.Box { h: if wrap { .Hug } else { .Fill }, min_h: if wrap { 48.0 } else { 0.0 }, pad: ui.Insets.xy(0.0, if wrap { 10.0 } else { 0.0 }), align: .Center }) { mut v =>
             v.decorative()
             // Beside the first of two lines.
             if !sign.is_empty() { v.col("mark", ui.Box { w: .Hug, h: .Fixed { pt: if detail.is_empty() { 16.0 } else { 31.0 } } }) { mut v => v.row("in", ui.Box { w: .Hug, h: .Fixed { pt: 16.0 }, align: .Center }) { mut v => app.look.row_sign(mut v, sign, app.look.BODY, c.word) } } }
-            if wrap { app.look.wrap(mut v, "one", title, title_pt, c.word); v.decorative() }
+            if wrap { app.look.wrap(mut v, "one", title, app.look.BODY, c.word); v.decorative() }
             else {
                 if detail.is_empty() { app.look.say(mut v, "one", title, app.look.BODY, ui.FACE_REGULAR, c.word); v.decorative() } else { two_lines(mut v, title, detail, 460.0, c) }
                 v.spacer("rest", .Fill, .Fixed { pt: 1.0 })

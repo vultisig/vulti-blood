@@ -28,7 +28,8 @@ Package {
 BLOOD
 {
     echo 'namespace phone_motion_tests'
-    sed -n '/^fn phone_layout_blocks(/,/^}/p; /^fn phone_motion</,/^}/p; /^fn phone_edges</,/^}/p' "$ws/app/main.blood"
+    sed -n '/^fn phone_layout_blocks(/,/^}/p; /^fn phone_motion</,/^}/p; /^fn phone_edges(/,/^}/p' "$ws/app/main.blood"
+    sed '1,/^namespace app$/d' "$ws/app/press.blood"
     sed -n '/^@derive(Copy) struct Showing /p; /^fn sheet_route</,/^}/p' "$ws/app/sheet_host.blood"
 } > "$out/policy/policy.blood"
 cp "$here/motion_tests.blood" "$out/policy/"

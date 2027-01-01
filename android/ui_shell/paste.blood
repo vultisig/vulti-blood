@@ -125,13 +125,6 @@ fn paste_chosen(mut d: Droid, h: u64, now: u64) needs { ui.WindowHost } {
     put_pasted(mut d.view.inner.window, mut d.front, mut b[..got], d.view.typing() == ui.android.TYPING_SECRET, now)
 }
 
-fn phone_text_size(curve: [u8], current: f32, sp: f32) -> f32 {
-    if curve.len() != 404 { return current }
-    let pt = ui.android.scaled_size(curve, sp)
-    if !std.f32.is_finite(pt) || pt <= 0.0 { return current }
-    if std.f32.abs(pt - sp) < 0.001 { sp } else { pt }
-}
-
 @derive(Copy) struct PasteFrame { x: f32, y: f32, w: f32, h: f32 }
 
 /// In the area above the keyboard, keep a 48 dp target before allowing
@@ -181,8 +174,8 @@ fn draw_paste(f: Front, mut v: ui.View<Msg>, c: app.look.Ink) {
     let high = f.h - f.edge.top - f.edge.bottom
     if wide <= 0.0 || high <= 0.0 { return }
     let title = f.s.t("Paste")
-    let font = app.look.font_at(f.s.phone_action_pt, ui.FACE_SEMIBOLD, .Center)
-    let line = app.look.line_of(f.s.phone_action_pt)
+    let font = app.look.font_at(15.0, ui.FACE_SEMIBOLD, .Center)
+    let line = app.look.line_of(15.0)
     let r = paste_frame(wide, high, p.x - f.edge.left, p.y - f.edge.top, v.measure_text(title, font), line)
     let shown = app.look.fit(mut v, title, font, std.num.max(0.0, r.w - 16.0))
     // The button alone lies over the page: what covers all of it takes the held field from under the finger, and the offer goes at the next event.

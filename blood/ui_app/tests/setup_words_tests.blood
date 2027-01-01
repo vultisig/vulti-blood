@@ -3,7 +3,9 @@ namespace app
 test "phone setup buttons and pictures describe the phone first" {
     for os in [app.os.Os.Ios, app.os.Os.Android] {
         let choices = setups(os)
-        assert choices.len() == 3
+        // The watch is an iPhone's.
+        assert choices.len() == (if os == .Ios { 4u64 } else { 3 })
+        if os == .Ios { assert choices[3].0 == app.system.WITH_WATCH && choices[3].1[1] == "applewatch" && os.says(choices[3].2) == "This device, a watch and a QR code" }
         for c in choices { assert c.1[0] == "iphone" }
         assert choices[1].1[1] == "laptopcomputer" && choices[2].1[1] == "laptopcomputer" && choices[2].1[2] == "iphone"
         assert os.says(choices[0].2) == "This device and a picture key"

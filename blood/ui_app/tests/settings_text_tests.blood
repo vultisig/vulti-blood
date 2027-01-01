@@ -10,48 +10,37 @@ fn draw_settings_text(s: app.App, mut v: ui.View<app.Msg>) {
     }
 }
 
-test "Android Settings follows both scaled fonts without shrinking the press or crowding Help" {
+test "the AutoFill row keeps its two texts in the press and Help beside it" {
     for os in [app.os.Os.Android, .Ios, .Mac] {
         for width in [260.0f32, 320.0, 390.0] {
-            let normal_title = 0.0f32
-            let normal_detail = 0.0f32
-            for size in [SettingsText {}, SettingsText { title: 26.0, detail: 18.0 }, SettingsText { title: 7.0, detail: 6.0 }] {
-                let s = app.App.new(app.words.Words.english())
-                s.words.os = os
-                s.system.settings_text = size
-                s.w = width
-                // Two 20 pt page margins plus both section insets.
-                let room = width - (if os == .Ios { 80.0f32 } else { 60.0f32 })
-                let scene = ui.Scene.open<app.Msg>(128, room, 1400.0)
-                let sh = ui.FakeShell {}
-                let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_settings_text)
-                let bottom = 0.0f32
-                for label in ["long", "short"] {
-                    let row = ui.key("root").child(label).child("apps")
-                    let button = row.child("in").child("do")
-                    let hit = scene.rect_of(button) ?? ui.Rect.zero()
-                    let help = scene.rect_of(row.child("help").child("do")) ?? ui.Rect.zero()
-                    let text = row.child("in").child("face").child("said").child("text")
-                    let title = scene.rect_of(text.child("one")) ?? ui.Rect.zero()
-                    let detail = scene.rect_of(text.child("two")) ?? ui.Rect.zero()
-                    assert title.h > 0.0 && detail.h > 0.0 && title.y >= hit.y
-                    assert title.y + title.h <= detail.y && detail.y + detail.h <= hit.y + hit.h
-                    assert hit.y >= bottom && hit.x >= 0.0 && hit.w >= 48.0
-                    // On Apple's systems the row itself opens the guide.
-                    if os == .Android { assert hit.x + hit.w + 8.0 <= help.x && help.x + help.w <= room } else { assert help.w == 0.0 && hit.x + hit.w <= room }
-                    assert title.x + title.w <= hit.x + hit.w && detail.x + detail.w <= hit.x + hit.w
-                    if os == .Android { assert hit.h >= 48.0 && help.w == 48.0 }
-                    let control = scene.control(button) ?? { assert false; return }
-                    assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(control)
-                    assert scene.pick(.Control, hit.x + hit.w - 1.0, hit.y + hit.h - 1.0) == .Some(control)
-                    if label == "long" {
-                        if size == (SettingsText {}) { normal_title = title.h; normal_detail = detail.h }
-                        else if os != .Android { assert title.h == normal_title && detail.h == normal_detail }
-                        else if size.title > app.look.BODY { assert title.h > normal_title && detail.h > normal_detail }
-                        else { assert title.h < normal_title && detail.h < normal_detail }
-                    }
-                    bottom = hit.y + hit.h
-                }
+            let s = app.App.new(app.words.Words.english())
+            s.words.os = os
+            s.w = width
+            // Two 20 pt page margins plus both section insets.
+            let room = width - (if os == .Ios { 80.0f32 } else { 60.0f32 })
+            let scene = ui.Scene.open<app.Msg>(128, room, 1400.0)
+            let sh = ui.FakeShell {}
+            let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_settings_text)
+            let bottom = 0.0f32
+            for label in ["long", "short"] {
+                let row = ui.key("root").child(label).child("apps")
+                let button = row.child("in").child("do")
+                let hit = scene.rect_of(button) ?? ui.Rect.zero()
+                let help = scene.rect_of(row.child("help").child("do")) ?? ui.Rect.zero()
+                let text = row.child("in").child("face").child("said").child("text")
+                let title = scene.rect_of(text.child("one")) ?? ui.Rect.zero()
+                let detail = scene.rect_of(text.child("two")) ?? ui.Rect.zero()
+                assert title.h > 0.0 && detail.h > 0.0 && title.y >= hit.y
+                assert title.y + title.h <= detail.y && detail.y + detail.h <= hit.y + hit.h
+                assert hit.y >= bottom && hit.x >= 0.0 && hit.w >= 48.0
+                // On Apple's systems the row itself opens the guide.
+                if os == .Android { assert hit.x + hit.w + 8.0 <= help.x && help.x + help.w <= room } else { assert help.w == 0.0 && hit.x + hit.w <= room }
+                assert title.x + title.w <= hit.x + hit.w && detail.x + detail.w <= hit.x + hit.w
+                if os == .Android { assert hit.h >= 48.0 && help.w == 48.0 }
+                let control = scene.control(button) ?? { assert false; return }
+                assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(control)
+                assert scene.pick(.Control, hit.x + hit.w - 1.0, hit.y + hit.h - 1.0) == .Some(control)
+                bottom = hit.y + hit.h
             }
         }
     }
@@ -68,34 +57,31 @@ fn draw_settings_links(s: app.App, mut v: ui.View<app.Msg>) {
     }
 }
 
-test "Android About and topic links grow independently and keep neighboring targets distinct" {
+test "Android About and topic links wrap and keep neighboring targets distinct" {
     for os in [app.os.Os.Android, .Ios, .Mac] {
         for room in [200.0f32, 260.0, 330.0] {
-            for pt in [7.0f32, 13.0, 26.0] {
-                let s = app.App.new(app.words.Words.english())
-                s.words.os = os
-                s.system.settings_text.title = pt
-                let scene = ui.Scene.open<app.Msg>(128, room, 960.0)
-                let sh = ui.FakeShell {}
-                let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_settings_links)
-                let bottom = 0.0f32
-                for name in ["docs", "privacy", "terms", "topic", "other"] {
-                    let row = ui.key("root").child(name)
-                    let key = row.child("do")
-                    let hit = scene.rect_of(key) ?? ui.Rect.zero()
-                    let label = scene.rect_of(row.child("face").child("one")) ?? ui.Rect.zero()
-                    assert hit.x == 0.0 && hit.w == room && hit.y >= bottom
-                    assert label.h > 0.0 && label.y >= hit.y && label.y + label.h <= hit.y + hit.h
-                    if os == .Android && name != "other" {
-                        let arrow = scene.rect_of(row.child("face").child("go")) ?? ui.Rect.zero()
-                        assert hit.h >= 48.0 && label.x + label.w <= arrow.x && arrow.x + arrow.w <= room
-                        if name == "topic" && pt == 26.0 { assert hit.h > 64.0 }
-                    } else { assert hit.h == 36.0 }
-                    let control = scene.control(key) ?? { assert false; return }
-                    assert scene.pick(.Control, 1.0, hit.y + 1.0) == .Some(control)
-                    assert scene.pick(.Control, hit.w - 1.0, hit.y + hit.h - 1.0) == .Some(control)
-                    bottom = hit.y + hit.h
-                }
+            let s = app.App.new(app.words.Words.english())
+            s.words.os = os
+            let scene = ui.Scene.open<app.Msg>(128, room, 960.0)
+            let sh = ui.FakeShell {}
+            let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_settings_links)
+            let bottom = 0.0f32
+            for name in ["docs", "privacy", "terms", "topic", "other"] {
+                let row = ui.key("root").child(name)
+                let key = row.child("do")
+                let hit = scene.rect_of(key) ?? ui.Rect.zero()
+                let label = scene.rect_of(row.child("face").child("one")) ?? ui.Rect.zero()
+                assert hit.x == 0.0 && hit.w == room && hit.y >= bottom
+                assert label.h > 0.0 && label.y >= hit.y && label.y + label.h <= hit.y + hit.h
+                if os == .Android && name != "other" {
+                    let arrow = scene.rect_of(row.child("face").child("go")) ?? ui.Rect.zero()
+                    assert hit.h >= 48.0 && label.x + label.w <= arrow.x && arrow.x + arrow.w <= room
+                    if name == "topic" && room == 200.0 { assert hit.h > 64.0 }
+                } else { assert hit.h == 36.0 }
+                let control = scene.control(key) ?? { assert false; return }
+                assert scene.pick(.Control, 1.0, hit.y + 1.0) == .Some(control)
+                assert scene.pick(.Control, hit.w - 1.0, hit.y + hit.h - 1.0) == .Some(control)
+                bottom = hit.y + hit.h
             }
         }
     }
@@ -103,34 +89,29 @@ test "Android About and topic links grow independently and keep neighboring targ
 
 fn draw_help_recovery(s: app.App, mut v: ui.View<app.Msg>) {
     v.col("none", ui.Box { gap: 16.0, align: .Center, pad: ui.Insets.all(24.0) }) { mut v =>
-        android_help_recovery(mut v, s.w - 40.0, s.phone_action_pt, s.system.settings_text.title, "Noch einmal versuchen", "Diese Seite im Browser öffnen", false, app.look.ink(false))
+        android_help_recovery(mut v, s.w - 40.0, "Noch einmal versuchen", "Diese Seite im Browser öffnen", false, app.look.ink(false))
     }
 }
 
 test "Android Help offline actions wrap inside the padded page" {
     for width in [260.0f32, 320.0, 390.0] {
-        for action in [8.0f32, 15.0, 28.0] {
-            let s = app.App.new(app.words.Words.english())
-            s.words.os = .Android
-            s.w = width
-            s.phone_action_pt = action
-            s.system.settings_text.title = if action > 15.0 { 26.0 } else if action < 15.0 { 7.0 } else { 13.0 }
-            let room = width - 40.0
-            let scene = ui.Scene.open<app.Msg>(96, room, 840.0)
-            let sh = ui.FakeShell {}
-            let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_help_recovery)
-            let bottom = 24.0f32
-            for name in ["again", "site"] {
-                let key = ui.key("none").child("actions").child(name)
-                let hit = scene.rect_of(key) ?? ui.Rect.zero()
-                assert hit.x >= 24.0 && hit.x + hit.w <= room - 24.0 && hit.w <= app.look.WIDE
-                assert hit.y >= bottom && hit.h >= 48.0 && hit.w >= 48.0
-                if action == 28.0 && width == 260.0 { assert hit.h > 60.0 }
-                let control = scene.control(key) ?? { assert false; return }
-                assert scene.pick(.Control, hit.x + 2.0, hit.y + hit.h / 2.0) == .Some(control)
-                assert scene.pick(.Control, hit.x + hit.w - 2.0, hit.y + hit.h / 2.0) == .Some(control)
-                bottom = hit.y + hit.h + 16.0
-            }
+        let s = app.App.new(app.words.Words.english())
+        s.words.os = .Android
+        s.w = width
+        let room = width - 40.0
+        let scene = ui.Scene.open<app.Msg>(96, room, 840.0)
+        let sh = ui.FakeShell {}
+        let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_help_recovery)
+        let bottom = 24.0f32
+        for name in ["again", "site"] {
+            let key = ui.key("none").child("actions").child(name)
+            let hit = scene.rect_of(key) ?? ui.Rect.zero()
+            assert hit.x >= 24.0 && hit.x + hit.w <= room - 24.0 && hit.w <= app.look.WIDE
+            assert hit.y >= bottom && hit.h >= 48.0 && hit.w >= 48.0
+            let control = scene.control(key) ?? { assert false; return }
+            assert scene.pick(.Control, hit.x + 2.0, hit.y + hit.h / 2.0) == .Some(control)
+            assert scene.pick(.Control, hit.x + hit.w - 2.0, hit.y + hit.h / 2.0) == .Some(control)
+            bottom = hit.y + hit.h + 16.0
         }
     }
 }

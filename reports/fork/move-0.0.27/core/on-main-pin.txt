@@ -7,3 +7,13 @@ threads.sh: as expected; caught pairing, 2 rows: 13 wrong 0 wrong
 5 of 5 caught
 freed/run.sh: 36 programs on each back end, 0 places free a secret
 freed/pieces.sh: own and clang, no piece of a secret in a block that is given back
+
+Again from a clean folder, 31 December 2026 to 1 January 2027, because a build that failed could leave old libraries to be compared (since 039b37613): main 286eda071 with the scripts of
+vulti-wip/fresh-library deea03d75, which refuse them; no library source differs from main's. Both libraries were built in this run:
+own: built 339 functions, 14231722 bytes, sha256 0867c8c212e9096d; clang: built 339 functions, 14385698 bytes, sha256 fe539ff659a4e0c8
+
+differential, 24 parts, 2 seeds, both back ends: 96 runs, 7,121,768 cases, 0 traps, 0 wrong
+residue.sh: nothing left behind
+threads.sh: as expected
+freed/run.sh: 36 programs on each back end, 0 places free a secret
+freed/pieces.sh: own and clang, no piece of a secret in a block that is given back

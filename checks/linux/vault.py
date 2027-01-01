@@ -97,7 +97,7 @@ def never(d, a):
     d.mine.EmitSignal("org.freedesktop.login1.Session", "Lock", "", []); told = d.there("Could not save the vault", None, 25); took = time.time() - t; ok("never: it gives up and says so", bool(told) and took < 20, (took, seen(d))); print(f"      after {took:.0f} s")
     d.tap("OK"); ok("never: and the vault is locked", says(d, "Unlock") and "Lock" not in [n for _, n in seen(d)], seen(d))
     t = time.time(); d.close_window(); r = a.wait(25); ok("never: and the app still ends", time.time() - t < 20, r); print("      with", r); os.remove(d.T + "/away"); time.sleep(6)
-    a = d.app(APP); ok("never: the next start says that it was not saved", says(d, "Could not save the vault"), seen(d)); time.sleep(1); d.tap("OK"); unlock(d); ok("never: and the vault opens, as it was", says(d, f"amber.example, {USER}"), seen(d))
+    a = d.app(APP); ok("never: the next start says that it may not be saved", says(d, "Your last change may not be saved. Check it."), seen(d)); time.sleep(1); d.tap("OK"); unlock(d); ok("never: and the vault opens, as it was", says(d, f"amber.example, {USER}"), seen(d))
 def backup(d, a):
     to = d.T + "/two.backup"; unlock(d); r = saved(d, to); ok("backup: it says which file it is", r, seen(d))
     b = open(to, "rb").read(); ok("backup: this account's alone, and nothing in it to read", os.stat(to).st_mode & 0o777 == 0o600 and not any(w.encode() in b for w in (NAME, USER, PASS, "amber")), oct(os.stat(to).st_mode))

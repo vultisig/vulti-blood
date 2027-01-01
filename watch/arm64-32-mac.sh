@@ -3,7 +3,7 @@
 #
 #   watch/arm64-32-mac.sh <folder for the work> [sdk|core ...]        both, unless one is named
 #
-# sdk needs Xcode alone. core needs the compiler of vulti/targets-watch (42ce8dda) first in PATH, as `blood`, with BLOOD_STD_STORE at its own store.
+# sdk needs Xcode alone. core needs the compiler of vulti/targets-watch (826127a6) first in PATH, as `blood`, with BLOOD_STD_STORE at its own store.
 # Every answer is a line that begins with "=". Send the whole output: a step that fails is an answer too.
 set -u
 here=$(cd "$(dirname "$0")" && pwd); root=$(dirname "$here"); mkdir -p "$1"; w=$(cd "$1" && pwd); shift; [ $# -gt 0 ] || set -- sdk core
@@ -21,13 +21,21 @@ sdk)
     # One at a time: a name that watchOS has not says "none" and loses no other.
     # The headers that this SDK has; one that it has not is said and left out (watchOS has no sys/random.h).
     : > "$w/head.h"
-    for h in dirent.h dlfcn.h errno.h pthread.h setjmp.h signal.h stddef.h stdint.h stdio.h time.h unistd.h sys/mman.h sys/random.h sys/resource.h sys/stat.h sys/sysctl.h sys/types.h sys/ucontext.h os/os_sync_wait_on_address.h; do
+    for h in dirent.h dlfcn.h sys/time.h sys/event.h errno.h pthread.h setjmp.h signal.h stddef.h stdint.h stdio.h time.h unistd.h sys/mman.h sys/random.h sys/resource.h sys/stat.h sys/sysctl.h sys/types.h sys/ucontext.h os/os_sync_wait_on_address.h; do
         echo "#include <$h>" > "$w/one.c"
         if xcrun --sdk watchos clang -target $T -fsyntax-only "$w/one.c" > "$w/one.txt" 2>&1; then echo "#include <$h>" >> "$w/head.h"; else echo "= no header $h: $(grep -m1 error "$w/one.txt" | sed 's/.*error: //')"; fi
     done
     echo '#define AT(t, f) offsetof(t, f)' >> "$w/head.h"
     cat > "$w/ask" <<'C'
 void_p sizeof(void *)
+rlim_t sizeof(rlim_t)
+rlimit.rlim_max AT(struct rlimit, rlim_max)
+timeval sizeof(struct timeval)
+timeval.tv_usec AT(struct timeval, tv_usec)
+suseconds_t sizeof(suseconds_t)
+kevent64_s sizeof(struct kevent64_s)
+kevent64_s.data AT(struct kevent64_s, data)
+kevent64_s.ext AT(struct kevent64_s, ext)
 size_t sizeof(size_t)
 long sizeof(long)
 off_t sizeof(off_t)
@@ -93,6 +101,10 @@ mprotect mprotect(p, n, PROT_NONE)
 madvise madvise(p, n, MADV_FREE)
 getentropy getentropy(p, n)
 clock_gettime clock_gettime(CLOCK_MONOTONIC, p)
+nanosleep nanosleep(p, p)
+usleep usleep(1)
+kevent64 kevent64(3, p, 1, p, 1, 0, p)
+getrlimit getrlimit(RLIMIT_STACK, p)
 clock_gettime_nsec_np v = clock_gettime_nsec_np(CLOCK_MONOTONIC)
 write write(2, p, n)
 pthread_key_create pthread_key_create(p, 0)
@@ -129,7 +141,7 @@ C
 core)
     echo "== 4. The library of the watch's calls alone"
     echo "= $(command -v blood), $(blood --version), $(shasum -a 256 "$(command -v blood)" | cut -c1-16)"
-    rm -rf "$w/only"; python3 "$root/checks/watch/only.py" "$w/only" || exit 1
+    rm -rf "${w:?}/only"; python3 "$root/checks/watch/only.py" "$w/only" || exit 1
     for t in watchos-arm64_32 watchos-arm64; do
         # build.sh ends with an error after it has made this library: the C header still has every function.
         VB_BLOOD=0.0.27 "$root/mac/blood-ffi/build.sh" --target $t --with "$w/only" -o "$w/$t" > "$w/$t.log" 2>&1; a=$w/$t/libvulti_blood.a

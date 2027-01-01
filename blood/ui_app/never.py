@@ -5,7 +5,7 @@
 
 A login's user name is changed and saved, and the system's rename of one of the save's files does not return (a library in the program, made here). Lock is
 pressed over it. The vault must be gone some ten seconds later, with the rename still out, and the program must end when it is told to. Then a new start says
-once that the vault was not saved, and the half-made file is gone. Prints counts, never what lies in memory. Ends with 1 if any of it is not so.
+once that the last change may not be saved, and the half-made file is gone. Prints counts, never what lies in memory. Ends with 1 if any of it is not so.
 Made after the Mac's report of 2026-12-28 (system-mac-12.md): there the vault stayed open for as long as the program ran."""
 import os, shutil, signal, subprocess, sys, time
 from pathlib import Path
@@ -58,7 +58,7 @@ for n, where in enumerate(("roster.json", "main.log", "/slots/")):
     for start in (1, 2):
         (at / "n.txt").write_text("sleep\t1\nstate\nend\n")
         said = subprocess.run([app, "walk", at, at / "n.txt"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode(errors="replace")
-        if ("Could not save the vault" in said) != (start == 1): wrong(f"start {start}: " + ("nothing is said" if start == 1 else "it is said again")); print(said[-600:])
+        if ("Your last change may not be saved" in said) != (start == 1): wrong(f"start {start}: " + ("nothing is said" if start == 1 else "it is said again")); print(said[-600:])
         if list(at.rglob("*.blood-tmp-*")): wrong(f"start {start}: the half-made file is still there")
     (at / "o.txt").write_text(OPEN + "end\n")
     g["well"](where + ", opened again", subprocess.run([app, "walk", at, at / "o.txt"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout)

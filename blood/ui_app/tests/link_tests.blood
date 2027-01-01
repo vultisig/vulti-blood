@@ -135,6 +135,10 @@ test "a link says every 20 s that it is there, and is lost after 50 s in which n
         for _ in 0..1 { app.adding_tests.lock(mut a, wire); app.adding_tests.lock(mut b, wire) }
         assert app.adding_tests.unlock(mut a, mut b, wire) == "unlocked unlocked"
         for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        // A sketch hides a record 1 time in some thousands, by design, and a second one goes after two quiet seconds (`fingerprints`): it is over before the counting.
+        a.w.s.flow.sketches.moved = 0
+        b.w.s.flow.sketches.moved = 0
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
         let sent = a.w.s.flow.ch.sent
         a.now = T0 + 19
         a.turn(wire)
@@ -497,4 +501,20 @@ test "what the other side reads is what its hello or finish says, each by itself
         all.push("${if c.sketches { "s" } else { "-" }}${if c.raw { "r" } else { "-" }}${if c.packs { "k" } else { "-" }}${if c.pieces { "p" } else { "-" }}")
     }
     assert all == ["----", "s---", "sr--", "----", "srk-", "---p"]
+}
+
+test "a change of a few records goes as a delta for each, the smallest first, and what is retired behind them; one record, or many, as they are" {
+    let long = std.text.repeat("ab", 20000)
+    let two = std.bytes.of_str("{\"records\":[\"$long\",\"cdcd\"],\"retired\":{\"x\":\"y\"},\"batches\":{\"b\":1}}")
+    let parts = app.small_first(two)
+    assert parts.len() == 2
+    assert std.text.from_utf8_lossy(parts[0]) == "{\"records\":[\"cdcd\"],\"retired\":{}}"
+    assert std.text.from_utf8_lossy(parts[1]) == "{\"records\":[\"$long\"],\"retired\":{\"x\":\"y\"},\"batches\":{\"b\":1}}"
+    let one = std.bytes.of_str("{\"records\":[\"$long\"],\"retired\":{}}")
+    assert app.small_first(one) == [one.clone()]
+    let many = "\"cd\""
+    for _ in 0..16 { many.push(",\"cd\"") }
+    let all = std.bytes.of_str("{\"records\":[$many],\"retired\":{}}")
+    assert app.small_first(all) == [all.clone()]
+    assert app.small_first(b"no json") == [std.bytes.of_str("no json")]
 }
