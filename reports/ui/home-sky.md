@@ -134,13 +134,17 @@ Found on the owner's iPhone Air (4462): 14 to 22 % of a core for the locked home
 
 "After" has the layout kept as the real windows have it; the measuring program's own text path does not by itself.
 
-**The same pictures:** the browser's build of before and of after on one clock that is stepped by hand, ten moments in 50 seconds, phone and laptop: no pixel differs, without a vault (dark, light); with two
-vaults (light) none did before the grid became one part, and that was not looked at again. A test compares the kept page with one built anew, part by part.
+**The same pictures:** the browser's build of before and of after on one clock that is stepped by hand, ten moments in 50 seconds, phone and laptop: no pixel differs, without a vault (dark, light) nor
+with one (light). A test compares the kept page with one built anew, part by part.
 
 **A fault beside it, mended:** on the iPhone the sky lay as much too high as the status bar is high until the screen was touched for the first time: beside the rings, and through words.
 
 **For the phones' clock** (`vulti-wip/steady-clock`, wants the toolkit's `REQ_STEADY`, not in a pin yet): while only the steady rings move the iPhone woke the app with every beat of its display, up to
 120 a second, for 30 pictures. With it the display's clock goes at 30 then, and Android sleeps in between.
+
+**A window that nobody can see** (minimised, covered whole): the sky asks for no picture there, on Linux for one look every half second. What still wakes a locked app is another device: once a second while a
+session with it is open, ten times while one is being opened. Such a turn now leaves the page as it was; it is built anew when the window comes in sight, or when somebody does something in it. With a vault
+open the page is built as ever. That look once a second also counted as somebody being there, so that Linux's home never rested after its ten minutes with a session open: no more.
 
 **Not measured:** a phone, a Mac, Android.
 
