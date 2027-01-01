@@ -29,7 +29,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "relays":   # relays FOLDER IP TOOLS: ir
     open("ext", "w").write("subjectAltName=" + ",".join("DNS:" + h for h in HOSTS) + "\nextendedKeyUsage=serverAuth\n")
     q("x509", "-req", "-in", "csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-days", "2", "-extfile", "ext", "-out", "cert.pem")
     # One iroh relay: of four just as far away a device takes another home at each start, and two that both moved while apart do not meet (reports/net/ways.md).
-    open("relay.toml", "w").write(f'enable_relay = true\nhttp_bind_addr = "{ip}:{IROH + 10}"\nenable_metrics = false\nenable_quic_addr_discovery = false\nrelay_urls = ["https://{HOSTS[0]}./"]\n[tls]\nhttps_bind_addr = "{ip}:{IROH}"\nhostname = "relay"\ncert_mode = "Manual"\nmanual_cert_path = "{d}/cert.pem"\nmanual_key_path = "{d}/key.pem"\nprod_tls = false\n')
+    open("relay.toml", "w").write(f'enable_relay = true\nhttp_bind_addr = "{ip}:{IROH + 10}"\nenable_metrics = false\nenable_quic_addr_discovery = true\nrelay_urls = ["https://{HOSTS[0]}./"]\n[tls]\nhttps_bind_addr = "{ip}:{IROH}"\nquic_bind_addr = "{ip}:7842"\nhostname = "relay"\ncert_mode = "Manual"\nmanual_cert_path = "{d}/cert.pem"\nmanual_key_path = "{d}/key.pem"\nprod_tls = false\n')
     ps.append(subprocess.Popen([str(tools / "iroh-relay"), "--config-path", "relay.toml"], stdout=open("iroh.log", "w"), stderr=subprocess.STDOUT))
     ps.append(subprocess.Popen([str(tools / "tailcat-peer"), "serve", "-file", "real.json"], stdin=subprocess.PIPE, stdout=open("tailcat.log", "w"), stderr=subprocess.STDOUT, env={**os.environ, "VN_RELAY_IP": ip, "VN_RIG": "1", "VN_RELAY_PORT": str(TAIL), "VN_STUN_PORT": str(TAIL - 1)}))
     while not (os.path.exists("real.json") and os.path.getsize("real.json")): time.sleep(.05)
@@ -129,7 +129,7 @@ def home(m, k):
 sysctl -qw net.ipv4.ip_forward=1; ip netns add {n}; ip link add {n}o type veth peer name in0 netns {n}; ip addr add 10.78.{k}.1/24 dev {n}o; ip link set {n}o up
 nft 'table ip {n} {{ chain post {{ type nat hook postrouting priority 100; ip saddr 10.78.{k}.0/24 oifname != "{n}o" masquerade; }}; chain in {{ type filter hook input priority -10; iifname "{e}" udp dport 32768-65535 ct state new drop; }}; }}'
 ip netns exec {n} bash -ec 'ip link set lo up; ip addr add 10.78.{k}.2/24 dev in0; ip link set in0 up; ip route add default via 10.78.{k}.1
-nft "table ip names {{ chain o {{ type nat hook output priority -100; ip daddr 198.18.0.1 tcp dport 443 dnat to {r.pub}:{IROH}; }}; }}"
+nft "table ip names {{ chain o {{ type nat hook output priority -100; ip daddr 198.18.0.1 tcp dport 443 dnat to {r.pub}:{IROH}; ip daddr 198.18.0.1 udp dport 7842 dnat to {r.pub}:7842; }}; }}"
 nft "table inet bad {{ chain o {{ type filter hook output priority 0; }}; chain i {{ type filter hook input priority 0; }}; }}"'
 mkdir -p /etc/netns/{n}; grep ^nameserver /run/systemd/resolve/resolv.conf > /etc/netns/{n}/resolv.conf 2>/dev/null || :""")
     m.write(f"/etc/netns/{n}/hosts", hosts)
@@ -194,7 +194,7 @@ class Script:
             x = R[i] if len(R) > i else None; g[k] = None if not x or not x[0] else (int(x[3].split("from=")[1].split()[0]) - s.m.off if "from=" in x[3] else x[2])
         return g
 def say(what, v, **more):
-    g = sorted(x for x in v if x is not None); d = dict(place=place, way=way, public=PUBLIC, logins=LOGINS, build=ui.name, disk="memory", what=what, n=len(v), came=len(g), median=round(statistics.median(g)) if g else None, worst=round(g[-1]) if g else None, all=[None if x is None else round(x) for x in v], sure=round(a.sure + b.sure, 1), at=time.strftime("%FT%TZ", time.gmtime()), **more)
+    g = sorted(x for x in v if x is not None); d = dict(place=place, way=way, public=PUBLIC, logins=LOGINS, build=ui.name, disk="memory", asks=True, what=what, n=len(v), came=len(g), median=round(statistics.median(g)) if g else None, worst=round(g[-1]) if g else None, all=[None if x is None else round(x) for x in v], sure=round(a.sure + b.sure, 1), at=time.strftime("%FT%TZ", time.gmtime()), **more)
     with open(new / "results.jsonl", "a") as f: f.write(json.dumps(d) + "\n")
     print(f"{way:3} {what}: {len(g)} of {len(v)}, median {d['median']} ms, worst {d['worst']} ms   {d['all']}", flush=True)
 def both(sa, sb, name, ha=None, hb=None, most=600):
@@ -299,6 +299,8 @@ def files():
 
 # ---- the traveller. Seconds from the first save: what happens to the mover, and until when.
 STEPS = [(0, "at home"), (20, "another address"), (50, "UDP blocked"), (80, "UDP again"), (110, "the relay cut"), (140, "the relay again"), (170, "no network for 30 s"), (200, "the network again"), (230, "home again"), (260, "")]
+# STEPS=udp: UDP blocked while nothing else has changed yet, and again at the other address.
+if os.environ.get("STEPS") == "udp": STEPS = [(0, "at home"), (20, "UDP blocked at home"), (50, "UDP again at home"), (80, "another address, after UDP"), (110, "UDP blocked there"), (140, "UDP again there"), (170, "home again from there"), (200, "")]
 def travel():
     for i in range(FIRST, FIRST + N):
         fresh(); mover = os.environ.get("MOVER") or "ab"[i % 2]; m = M[mover]; T = now() + BASE * 1000; S = {w: Script(x) for w, x in M.items()}; saver, other = ("a", "b") if (i // 2) % 2 == 0 else ("b", "a"); n = STEPS[-1][0] // 2; name = f"travel{i}"
@@ -310,7 +312,8 @@ def travel():
         trace(True); ps = both(S["a"], S["b"], name); marks = []
         for s, what in STEPS[1:-1]:
             time.sleep(max(0, (T + s * 1000 - now()) / 1000)); marks.append((s, now() - T))
-            {"another address": lambda: move(m, 3), "UDP blocked": lambda: udp(m, False), "UDP again": lambda: udp(m, True), "the relay cut": lambda: relay(m, False), "the relay again": lambda: relay(m, True), "no network for 30 s": lambda: gone(m, False), "the network again": lambda: gone(m, True), "home again": lambda: move(m, 2)}[what]()
+            do = {"another address": lambda: move(m, 3), "UDP blocked": lambda: udp(m, False), "UDP again": lambda: udp(m, True), "the relay cut": lambda: relay(m, False), "the relay again": lambda: relay(m, True), "no network for 30 s": lambda: gone(m, False), "the network again": lambda: gone(m, True), "home again": lambda: move(m, 2)}
+            next(f for k, f in do.items() if what.startswith(k))()
         p, q = ps if saver == "a" else ps[::-1]; end(q, 230); time.sleep(3); p.m.sh(f"kill -TERM $(cat {p.pidfile})", must=False)
         g = {}; x = finish(*ps, S["a"], S["b"], name); trace(False); every = [y["all"] is not None for y in x]; [g.update(y) for y in x]; P = [g[f"p{k}"] for k in range(n)]; Q = [g[f"s{k}"] for k in range(n)]; lost = sum(q is None for q in Q)
         keep(name, [None if x is None or y is None else y - x for x, y in zip(P, Q)], float(os.environ.get("KEEP", 45000)), start=T, moves=marks, mover=mover, saver=saver)
