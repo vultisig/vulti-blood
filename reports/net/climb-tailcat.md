@@ -90,7 +90,7 @@ Two whole apps, 100 ms there and back, 12 pairs at once on four cores; a login s
 | away | | median | worst |
 |---|---|---|---|
 | 45 s, before | 94 | 3.2 s | 31.9 and 33.1 s, the next 4.4 |
-| 45 s, after | 180 | 1.8 s | 2.8 s |
+| 45 s, after | 252, the last 72 with all of it | 1.8 s | 2.8 s |
 | 170 s, after | 20 | | 6.3 s |
 
 The listener's connection to its relay was the one of before the cut. It was asked whether it is still there only when another connection of the same program came to the relay, that is when this side dialled; in the long runs its
