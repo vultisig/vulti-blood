@@ -1201,3 +1201,15 @@ The owner: "why did you stop incrementing build numbers / YY.BUILD / so it shoul
 - One number: 26.64 is the next build, 26.65 the one after. Apps, packages, guides, queues and reports name a build by it alone. The year stays 26 until the owner says otherwise.
 - It had stood at 26.46 from build 4421 to 4463. 26.64 is what was called 4464: the count goes on where the builds are, so nothing is numbered twice.
 - The systems need a whole number that is never lower than the installed one (4462): 4400 + XX, made from the same number, shown to nobody. The gate is red when the two differ.
+
+## 104. A phone that is left locks after 15 minutes, not at once (2027-01-01)
+
+The owner: "for the mobile apps, respect the 15min autolock, stop the app from locking if i switch away from it for less than 15mins"
+
+- iPhone and Android: switching to another app, or home, keeps the vault open. Back within 15 minutes: the page as it was left, no unlock. After 15 minutes it is locked before
+  anything of it is drawn. The time counts sleep and does not hang on the date. This replaces "the vault itself locks at once" under 97 and row 44.
+- The coordinator's, which the owner may turn: the phone's own screen lock counts as being left, so 15 minutes too; the picture that the system keeps for its list of apps shows
+  nothing of a vault; Lock, a restart of the phone and the system ending the app lock as before; where the system lets the app run or wakes it, it locks and wipes at the 15
+  minutes and not only on the return. Where the system has stopped the app, what was open stays in its memory until it runs again: a cost of the decision, for the cryptographer's list.
+- Files and saves under way go on as far as the system lets them, and by themselves on the return, without an unlock.
+- The pages that fill in another app (AutoFill, share) stay as they are. The Mac, Windows and Linux stay as they are.
