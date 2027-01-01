@@ -318,10 +318,9 @@ pub fn hide(rgba: [u8], w: u64, h: u64, key: [u8; 16]) -> Option<Hidden> needs {
     let f = SIDE.to_f32() / std.num.max(std.num.max(w, h), 1).to_f32()
     let (sw, sh) = (scaled(w, f), scaled(h, f))
     if !can_hold(w, h) || !is_whole(rgba, w, h) { return .None }
-    let paper = picture.attack.far_paper(sw, sh)
     climb(
         rgba, w, h, key, suite.len(),
-        { n, g => suite[n].1.apply_on(g, paper) },
+        { n, g => suite[n].1.apply(g) },
         { n, d => picture.read.read_told(d, DEFAULT, picture.read.tile_after(suite[n].1, sw, sh)) },
         { out, ow, oh =>
             let .Some(k) = find(out, ow, oh) else { return false }
