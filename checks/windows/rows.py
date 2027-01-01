@@ -11,6 +11,8 @@ MORE = {"11": "own_keys", "23": "jobs", "28": "locked", "29": "locked", "34": "l
 x, a = went(sys.argv[1]), went(sys.argv[2]); mac = {r["feature"]: r for r in rows if r["platform"] == "mac"}
 WINDOW = {**{n: "by_hand.ps1: the installed app's own window, from the EXE and from the MSI" for n in "3 4 15 17 22 24 44 58 59 125 126 127 128 133 213".split()}, "60": "killed.py: saved 171 times and ended in each", "13": "bad_net.py", "14": "bad_net.py, from a picture of the code", "8": "bad_net.py, from a picture of the code",
     "165": "bad_net.py: tailcat by a relay on the same PC", "166": "bad_net.py", "183": "fill.sh, browsers.sh: Chrome and Edge", "193": "door.sh", "198": "agent.mjs", "149": "accounts.sh: two accounts", "211": "web.sh", "101": "pictures.sh: a PDF's page", "221": "-", "WIN-3": "pictures.sh: the reader alone",
+    "26": "by_hand.ps1: the second ends, the first comes to the front", "32": "by_hand.ps1: after a minute it is gone; the end of the app is not looked at",
+    "WIN-4": "by_hand.ps1, x64: Ctrl+N, Ctrl+F, Ctrl+L and Ctrl+comma; the menu bar is not looked at", "WIN-7": "by_hand.ps1: the marks that keep it out of the history and the cloud",
     "WIN-6": "by_hand.ps1: what Windows says of the window; pictures are allowed in this build"}
 out, n = ["row\tfeature\ttests\tx64\tarm64\tin a window or by programs\tof the tests, by the ledger"], dict(well=0, other=0)
 for r in rows:

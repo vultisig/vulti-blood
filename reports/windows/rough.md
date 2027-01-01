@@ -1,20 +1,36 @@
 # The Windows app, handled roughly, on a real Windows
 
-1 January 2027. Build 4446 with the checks named here, on GitHub's own machines: Windows Server 2025 (x64) and Windows 11 (ARM). No machine of a person's, no TPM, no Windows Hello,
-no graphics card. Test vaults and made-up words alone. Nothing here says the app is ready: that is the ledger's to say.
+1 January 2027. On GitHub's own machines: Windows Server 2025 (x64) and Windows 11 (ARM). No machine of a person's, no TPM, no Windows Hello, no graphics card. Test vaults and made-up
+words alone. Nothing here says the app is ready: that is the ledger's to say.
+
+**The whole of `windows.yml` in one run, both processors, every step green: [run 53091129501](https://github.com/vultisig/vulti-blood/actions/runs/53091129501)**, build 4448 with the checks named here (commit 55e7796c4). The two apps beside each other
+and the bad network, same commit, x64: [run 53091131137](https://github.com/vultisig/vulti-blood/actions/runs/53091131137), green. Where a run is not named below, it is the first of these.
+
+## The app's own tests
+
+`checks/windows/cases_app.sh`: the tests that `blood test` runs on Linux, made a program, since the test runner has no Windows. **1,056 ran: 1,049 went well on x64 and the same 1,049 on ARM.** The other 7 are for
+another system, each with its reason in `cases_known.txt`, and the check is red should one of them go well. 65 more ask for what the test runner alone may have and are left out, by name in `cases_left.txt`.
+What they play for the system (a folder, a clock, the keys) is played here too. Row by row, with what the app's own window did besides: `rows.tsv`, 165 of the ledger's 204 Windows rows have tests that all went well on
+both; of the other 39 the table says what there is, and for some that is nothing.
+
+## By hand, in the installed app's own window
+
+`checks/windows/by_hand.ps1`, from the EXE and from the MSI: **82 of 82 each on x64, 73 of 73 each on ARM**, and the release build, which takes no test's words, 13 of 13 each. New in it: a second copy of the app ends and the first
+comes to the front; a copied password carries the marks that keep it out of Windows' history and its cloud, and is gone after a minute; Ctrl+N, Ctrl+comma, Ctrl+F and Ctrl+L (x64 alone: the ARM machine passes no keys
+from a program). The menu bar was not looked at.
 
 ## Killed in the middle of a save
 
-`checks/windows/killed.py` with `kill.c`, [run 53072497812](https://github.com/vultisig/vulti-blood/actions/runs/53072497812). A login of three is changed and saved, and Windows ends the app
-(TerminateProcess) at one of the save's steps on the disk; the next start must open the vault, show the two other logins as they were, and the changed one whole. **Once at each step: 171 of 171 on
-x64, 171 of 171 on ARM.** The steps: 48 files made, 24 writes (ended after half of the bytes), 24 syncs, 24 renames, 51 times set. The login was as before 47 times (x64) and 50 times (ARM), as it
-was to be 124 and 121 times. No half file is left once five seconds have passed. Control: the slots cut short after the kill, and the check is red, on both.
+`checks/windows/killed.py` with `kill.c`. A login of three is changed and saved, and Windows ends the app (TerminateProcess) at one of the save's steps on the disk; the next start must open the vault,
+show the two other logins as they were, and the changed one whole. **Once at each step: 192 of 192 on x64, 171 of 171 on ARM.** The steps (x64): 51 files made, 27 writes (ended after half of the bytes), 27 syncs, 27
+renames, 60 times set; the number is not the same each time. The login was as before 54 times (x64) and 50 (ARM), as it was to be 138 and 121 times. 33 and 36 times the next start said that the last change
+may not be saved. No half file is left once five seconds have passed. Control: the slots cut short after the kill, and the check is red, on both ([run 53072497812](https://github.com/vultisig/vulti-blood/actions/runs/53072497812), build 4446: 171 of 171 on both).
 
 Not tried: a PC that loses its power. What the disk's own cache then loses is not seen by ending a program.
 
 ## Two devices on a bad network
 
-`checks/windows/bad_net.py`, [run 53072500098](https://github.com/vultisig/vulti-blood/actions/runs/53072500098), x64: **12 good, 0 bad.** Two of this app with one vault, on one PC, by a relay on that PC and by
+`checks/windows/bad_net.py`, [run 53091131137](https://github.com/vultisig/vulti-blood/actions/runs/53091131137), x64: **12 good, 0 bad.** Two of this app with one vault, on one PC, by a relay on that PC and by
 nothing else; the check stands between them and the relay. On each network one shows a code, the other scans it, both open, each saves a login, one changes a password, and each must have the other's.
 
 | Network | Unlock and exchange, in all | Connections to the relay (reset by the check) |
@@ -22,33 +38,40 @@ nothing else; the check stands between them and the relay. On each network one s
 | 300 ms there and back | 12 s | 8 |
 | 1 Mbit/s, 100 ms | 12 s | 8 |
 | 64 kbit/s, 200 ms | 28 s | 9 |
-| 3 of 100 pieces stall up to 0.9 s | 21 s | 8 |
-| every connection reset after 4 to 9 s | 11 s | 9 (6) |
+| 3 of 100 pieces stall up to 0.9 s | 14 s (21 s in another run) | 8 |
+| every connection reset after 4 to 9 s | 11 s | 9 (7) |
 | all connections silent for good, once, during the unlock | **131 s** | 14 |
 | the relay away | neither opens; "Other device not found" on the one that scans | 4 |
-| good, afterwards | 10 s | 9 |
+| good, afterwards | 11 s | 7 |
 
 In the end both hold all 29 logins, each with what was last saved. The silent one comes back by itself, but takes two minutes to notice. That part of the app is the same on every system.
 
 Found while the check was made, and true of any system: a password changed on a slow network and locked four seconds later was not on the other device yet; it came with the next unlock.
 Not tried: two PCs, a network that changes under the app, a real sleep, ARM.
 
-## The session ends right after Save
+## The session ends, or the window is closed, right after Save
 
-`checks/windows/quit.sh`, runs [53072660335](https://github.com/vultisig/vulti-blood/actions/runs/53072660335) (4446) and [53072713940](https://github.com/vultisig/vulti-blood/actions/runs/53072713940) (with `quit-saves`, which is on main since).
-In the app's own window Save is pressed and in the same breath Windows' word comes that the session ends; when the app lets Windows go on, it is ended. The login was there at the next start each
-time: 1, 1,000 and 10,000 logins, x64 and ARM, both builds. Windows waited 0.2 to 1.5 s. With a disk that does not answer it waited 1.5 s before and 4.0 s now (Windows gives five), and the vault opened
-afterwards, without that login. Each is one run.
+`checks/windows/quit.sh`, 13 of 13 on both. In the app's own window Save is pressed and in the same breath Windows' word comes that the session ends; when the app lets Windows go on, it is ended. Or the window is
+closed in that breath. The login was there at the next start each time.
+
+| | 1 login | 1,000 | 10,000 |
+|---|---|---|---|
+| the session ends: Windows waited (x64, ARM) | 0.2, 0.3 s | 0.4, 0.4 s | 1.1, 1.6 s |
+| the window closed: the program was gone after | 0.3, 0.3 s | 0.5, 0.5 s | 2.1, 1.7 s |
+
+With a disk that does not answer Windows waited 4.0 s (it gives five), and the vault opened afterwards, without that login. Each is one time in this run.
 
 ## Fuzzed
 
-`checks/windows/fuzz.sh`, [run 53078948853](https://github.com/vultisig/vulti-blood/actions/runs/53078948853), x64, the machine's own LLVM 20.1.8 with libFuzzer and AddressSanitizer, 240 s each: the C that only Windows has and that reads from outside.
+`checks/windows/fuzz.sh`, x64, the machine's own LLVM 20.1.8 with libFuzzer and AddressSanitizer, 120 s each: the C that only Windows has and that reads from outside.
 
 | Reader | Inputs | Found |
 |---|---|---|
-| a picture, over Windows' decoders | 96,306 | nothing |
-| a page of a PDF, over Windows' reader | 17,311 | nothing |
-| the helpers' socket, frames in pieces | 719 (its waits were too long; mended since) | nothing |
+| a picture, over Windows' decoders | 84,086 | nothing |
+| a page of a PDF, over Windows' reader | 8,423 | nothing |
+| the helpers' socket, frames in pieces | 1,188 | nothing |
+
+Of earlier runs of the picture's and the PDF's, 96,306 and 17,311 ([53078948853](https://github.com/vultisig/vulti-blood/actions/runs/53078948853)), nothing either. That is little beside what Linux does.
 
 Two copies with a guard taken out, the frame's longest length and the end of a stream, were both found. Windows' own decoders are not built for this, so no coverage comes from inside them. What
 all systems share is fuzzed on Linux (`reports/fuzz/status.md`). libFuzzer does not exist for Windows on ARM.
