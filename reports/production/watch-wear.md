@@ -95,8 +95,6 @@ A store that writes in place is caught (13 of 40). The texts of a refusal differ
 
 **The package's twin, in the two emulators** (`hard/emulators.sh`): no room in the shares' folder as the app sees it: refused with "No space left on device", the phone told no, the share from before untouched, added again with room. Killed 12 times in the second half of a join (a join takes more than a minute there): 3 before its share was saved, 9 after, no share lost or cut short, the app started each time, and a vault was added after. Presses: 1,239 in one run, which the emulator's own system screen ended by crashing; a second run was stopped by hand after an hour, its presses not counted, that screen having crashed 339 times (Google's services are switched off there). Our app: no crash in either. In both the presses found "…" and Stop, so the help ended, as it should.
 
-**As the released app does, with either library:** after a damaged message the watch waits up to a minute for its share and passes over a new question; the phone asks again when the watch app comes to the front. Stop ends the help for every vault at once.
-
 **Not done:** a whole disk with no room (it ends the emulator's Bluetooth before the app saves anything); the power going while it saves; two watches; a real one.
 
 ## Constant time (`checks/wear/ct/run.sh`)

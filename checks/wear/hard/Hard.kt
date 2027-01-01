@@ -172,7 +172,7 @@ private fun fields(w: Watch, seed: Long, n: Int) {
     val p = Phone(LocalNet(), w, 0); val state = p.s.slot.state!!; val both = byteArrayOf(state.deviceId.toByte(), p.setup.qrKey.deviceId().toByte()).also { it.sort() }
     val streams = LinkedBlockingQueue<FrameConnection>(); w.link.onStream = { streams.put(it) }
     fun session(purpose: SessionPurpose, allowed: List<ByteArray>?): CosignSession {
-        val i = SessionInitiator(purpose, p.m.identity); // The watch app takes no second question while it ends the first (CosignWatch.join): asked again then, as a phone does.
+        val i = SessionInitiator(purpose, p.m.identity); // Asked again where the first went by, as a phone does.
         val c = (0 until 10).firstNotNullOfOrNull { w.link.offer(i.qr(), "Phone"); streams.poll(3, TimeUnit.SECONDS) } ?: error("no stream"); c.setReadTimeout(15_000); val hello = c.receive()
         val f = i.finish(hello.bytes("response"), allowed); c.sendFinish(hello, f.finishMessage); c.setReadTimeout(0)
         val events = LinkedBlockingQueue<Any>(); return CosignSession(Channel(c, f.session, events).also { it.startReader() }, events)
@@ -263,12 +263,12 @@ private fun badly(w: Watch, n: Int, all: Boolean = false, bad: (Int) -> (() -> S
         w.way = { _, m -> listOf(m) }
         // The question may have been lost: the phone asks again when the watch app comes to the front.
         if (a == null) { w.ask("here"); a = q.poll(20, TimeUnit.SECONDS) }
-        // The answer to it was lost instead: the released phone waits until its user presses Cancel.
-        if (a == null) { count("the phone waits until Cancel"); p.m.engine.cancel(); a = q.poll(20, TimeUnit.SECONDS) }
+        // Still nothing: cancelled, as its user would.
+        if (a == null) { count("cancelled"); p.m.engine.cancel(); a = q.poll(20, TimeUnit.SECONDS) }
         val added = a is Outcome.WatchAdded; count(if (added) "added" else "added only when asked again")
         if (added && !w.helps.contains(p.account)) count("LOST: the phone has it, the watch does not")
-        // (A watch that waits for a share takes no other question for a minute: CosignJoin, "cosign_enroll", 60_000. The phone's is asked again when the watch app comes to the front.)
-        if (!added) { val again = p.add(); val b = again.poll(62, TimeUnit.SECONDS) ?: run { count("the watch takes it after a minute"); w.ask("here"); again.poll(60, TimeUnit.SECONDS) }; if (b !is Outcome.WatchAdded) { count("NOT ADDED on a whole link after ${what()}: $b"); println("$i ${what()}: $a, then $b"); p.off(); continue } }
+        // (Asked again when the watch app comes to the front.)
+        if (!added) { val again = p.add(); val b = again.poll(62, TimeUnit.SECONDS) ?: run { count("added when the watch app came to the front"); w.ask("here"); again.poll(60, TimeUnit.SECONDS) }; if (b !is Outcome.WatchAdded) { count("NOT ADDED on a whole link after ${what()}: $b"); println("$i ${what()}: $a, then $b"); p.off(); continue } }
         if (p.opens()) count("opens") else { count("DOES NOT OPEN after ${what()}") }
         println("$i ${what()}: ${if (added) "added" else a}"); p.off(); w.cut()
     }
