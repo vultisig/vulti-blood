@@ -1215,3 +1215,9 @@ The owner: "for the mobile apps, respect the 15min autolock, stop the app from l
 - The pages that fill in another app (AutoFill, share) stay as they are. The Mac, Windows and Linux stay as they are.
 - The phone's own lock (2027-01-01, the owner, asked whether Vulti Blood should lock right away when the phone itself locks: "Lock with the phone"): when the phone locks, the
   vault locks at once, in front or in the back. The 15 minutes are for changing between apps and for a screen that is off while the phone is not yet locked.
+
+## 105. A Wear OS watch shows the phone's ask; the tap is enough (2027-01-01)
+
+The owner, as the watch agent reports it: "make it automatic or send a notification". Then, here, on the security session's wish for a press after the tap: "no, it's fine, skip that extra step".
+
+- The phone asks, the watch buzzes and shows a notice, the tap opens the app, and it answers as when it is opened by hand (`reports/handoff/wear/QUEUE.md`, 11 to 13). Nothing is answered without the tap.

@@ -85,4 +85,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
    - **More tests:** a stranger's advertisement while the own phone asks nothing (the app opens, waits, answers nothing); the ask of a phone that was taken out; the notice tapped, then another ask than the first.
    - Fine for test builds so; for a release once it is built and read.
 
+13. **No extra press after the tap** (the owner, 2027-01-01, on 12's first point: "no, it's fine, skip that extra step"). The tap on the notice opens the app, and from there it is as when it is opened by hand: it answers its own phone, over the bonded link, near, on the wrist and unlocked. The rest of 12 stays. The app shows what it answered ("Unlocked Vulti on <phone>"), as today. If the own phone asks nothing within 30 s of the tap, it answers nothing until it is opened anew.
+
 ## Done
