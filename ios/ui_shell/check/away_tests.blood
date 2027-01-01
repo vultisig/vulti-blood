@@ -9,7 +9,8 @@ test "how long it was away is said in eight bytes, and in one whether the phone 
     b.push_u32_le(0)
     assert away_ms(b) == ~0u64 && was_locked(b)
     b.push_byte(0)
-    assert !was_locked(b) && away_ms(b) == 900001 && app.autolock.away(away_ms(b), false) && !app.autolock.away(away_ms(b), true)
+    assert !was_locked(b) && !time_is_up(b) && time_is_up([1]) && away_ms(b) == 900001 && app.autolock.away(away_ms(b), false) && !app.autolock.away(away_ms(b), true)
+    for x in [(0u64, 0u32, false, false), (900000, 1, true, false), (1 << 40, 2, false, true), (7, 3, true, true)] { let said = how_long(x.0, x.1); assert away_ms(said) == x.0 && was_locked(said) == x.2 && time_is_up(said) == x.3 }
     assert app.autolock.away(away_ms([]), true) && app.autolock.away(away_ms([1, 2, 3]), true)
 }
 

@@ -78,6 +78,35 @@ press Vault name
 type phone one
 press Open
 until amber.example, lamp
+# The phone is locked in the middle of a run: it has the time that iOS gives, and then the vault is locked all the same.
+run on
+leave
+phonelocks
+timeisup
+run off
+unlocked 2000
+until Unlock
+press Unlock
+until Choose your key
+choose Picture.png
+until Open
+press Vault name
+type phone one
+press Open
+until amber.example, lamp
+# A word from the watch wakes it after sixteen minutes: locked before that is taken.
+leave
+heard 960000
+unlocked 960000
+until Unlock
+press Unlock
+until Choose your key
+choose Picture.png
+until Open
+press Vault name
+type phone one
+press Open
+until amber.example, lamp
 # Nobody heard of it: said on the return.
 leave
 unlocked 2000
