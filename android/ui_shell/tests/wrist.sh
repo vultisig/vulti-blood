@@ -18,9 +18,13 @@ s/in.readFully(m);/in.read(m);/
 s/putInt(message.length)/putInt(message.length + 4)/
 s/if (waits != mine) return;//
 s/if (ends) drop();/if (ends) { }/
-s/try { v.stopAdvertising(mine); }/try { }/
-s/if (b.length == 16) w.advertise/w.advertise/
+s/try { v.stopAdvertising(was); }/try { }/
+s/if (b.length == 16) {/{/
 s/        if (was) state();//
+s/call(false);     \/\/ it is here//
+s/if (on \&\& socket != null) return;//
+s/called() ? 250 : //
+s/if (adds \&\& !adding) said = null;//
 F
     echo "wrist: $n faults, all seen"; exit 0
 fi
@@ -90,6 +94,7 @@ public class WristTest {
     static int checks;
     static void is(boolean b, String what) { checks++; if (!b) throw new AssertionError(what); }
     static void turn(boolean on, boolean adds) { Wrist.ask(c, m, new byte[] {1, (byte) (on ? 1 : 0), (byte) (adds ? 1 : 0)}, new byte[0]); }
+    static void call(boolean on) { Wrist.ask(c, m, new byte[] {6, (byte) (on ? 1 : 0)}, new byte[0]); }
     static byte[] next() { return Wrist.ask(c, m, new byte[] {5}, new byte[0]); }
     static byte[] event(int ms) throws Exception { for (int i = 0; i <= ms; i += 5) { byte[] e = next(); if (e != null) return e; Thread.sleep(5); } return null; }
     /** The next state with these bits. */
@@ -136,6 +141,15 @@ public class WristTest {
         watch.answers = false; s.watch.write(new byte[] {0x7f, 0, 0, 0}); s.watch.flush(); state(2 | 4, "ended"); is(s.closed, "closed");
         Wrist.ask(c, m, new byte[] {2}, mine); is(Arrays.equals(event(1500), new byte[] {22, 0}), "nothing to send over");
         watch.answers = true; state(1 | 2 | 4, "again"); s = watch.last;
+        // Another adding hears the same again.
+        while (event(100) != null) { } turn(true, true); is(event(300) == null, "said once"); turn(true, false); while (event(100) != null) { } turn(true, true); state(1 | 2 | 4, "another adding");
+        // Somebody asks, and the watch app is away: it is called, without the pauses, until its link is there; with a link, nobody is.
+        List<String> air = c.m.a.v.log; air.clear(); call(true); is(air.isEmpty(), "nobody is called over a link");
+        watch.answers = false; s.watch.close(); state(2 | 4, "away"); Thread.sleep(300);
+        call(true); is(air.equals(List.of("start 6f0b6c0e-3d0a-4f39-9a55-7c1f6a2f9e42")), "called");
+        int before = watch.tried.get(); Thread.sleep(1100); is(watch.tried.get() - before >= 3, "looked for at once, and often: " + (watch.tried.get() - before));
+        Wrist.ask(c, m, new byte[] {3}, token); is(air.size() == 2, "the near check beside it"); call(false); is(air.size() == 3 && air.get(2).equals("stop"), "no more"); call(false); is(air.size() == 3, "once");
+        until(() -> air.size() == 4, "the near check is over"); air.clear(); call(true); watch.answers = true; state(1 | 2 | 4, "it came"); until(() -> air.contains("stop"), "off the air with its link"); s = watch.last;
         // Let go: the socket is closed, and nothing is tried any more.
         turn(false, false); state(2 | 4, "let go"); is(s.closed, "closed with the app"); int n = watch.tried.get(); Thread.sleep(1300); is(watch.tried.get() == n, "quiet"); is(m.asked == 1, "never asked again");
         is(event(50) == null, "nothing left");

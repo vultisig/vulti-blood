@@ -46,6 +46,10 @@ final class Wrist {
     private static final int REACHABLE = 1, PAIRED = 2, INSTALLED = 4, CONNECTING = 8, NOT_ALLOWED = 16, OFF = 32, NONE = 64;
     /** Vulti's service on the watch, and the largest message of the link. */
     private static final UUID SERVICE = UUID.fromString("6f0b6c0e-3d0a-4f39-9a55-7c1f6a2f9e41");
+    /** "This phone asks": an advertisement that only wakes the watch app, when it is closed. Nothing of the vault or the phone is in it, and whoever hears it
+     *  is not listened to: the phone connects to its own paired watch, as always. */
+    private static final UUID CALLING = UUID.fromString("6f0b6c0e-3d0a-4f39-9a55-7c1f6a2f9e42");
+    private static final long CALL_MS = 20_000;
     private static final int MOST = 60_000;
     /** More than this unread is no watch of ours. */
     private static final int WAITING = 512;
@@ -67,8 +71,10 @@ final class Wrist {
     private BluetoothSocket socket, trying;
     private long waits;
     private byte[] said;
-    /** The nearby check's advertisement that is on the air. */
-    private AdvertiseCallback air;
+    /** What is on the air: the nearby check's token, and the call; one of each. */
+    private final AdvertiseCallback[] air = new AdvertiseCallback[2];
+    /** The watch is called until then: it is looked for without the pauses. */
+    private long calls;
 
     private Wrist(Context c) { app = c; manager = c.getSystemService(BluetoothManager.class); }
 
@@ -80,7 +86,7 @@ final class Wrist {
 
     // ------------------------------------------------------------------ Blood asks
 
-    static final byte TURN = 1, SAY = 2, ADVERTISE = 3, WAIT = 4, NEXT = 5;
+    static final byte TURN = 1, SAY = 2, ADVERTISE = 3, WAIT = 4, NEXT = 5, CALL = 6;
     static byte[] ask(Context c, Main m, byte[] a, byte[] b) {
         Wrist w = of(c);
         if (w == null || a.length == 0) return null;
@@ -88,8 +94,10 @@ final class Wrist {
             // Look for the watch app or let it go; whether a watch is being added: then Android's question is asked, once.
             case TURN: w.turn(a[1] == 1, a[2] == 1, m); return new byte[0];
             case SAY: w.say(b.clone()); return new byte[0];
-            case ADVERTISE: if (b.length == 16) w.advertise(b.clone()); return new byte[0];
+            case ADVERTISE: if (b.length == 16) { ByteBuffer t = ByteBuffer.wrap(b); w.advertise(0, new UUID(t.getLong(), t.getLong()), NEAR_MS); } return new byte[0];
             case WAIT: w.later(ByteBuffer.wrap(b).getLong()); return new byte[0];
+            // Somebody asks on this phone: the watch is called for 20 s, or no more.
+            case CALL: w.call(a[1] == 1); return new byte[0];
             case NEXT: synchronized (w) { return w.events.poll(); }
             default: return null;
         }
@@ -166,6 +174,8 @@ final class Wrist {
             if (!adds) asked = asking = false;
             ask = adds && !asked && !asking && m != null && (!allowed() || !may(Manifest.permission.BLUETOOTH_ADVERTISE));
             if (ask) { asked = true; asking = true; }
+            // A new adding hears how it stands, though it is as before.
+            if (adds && !adding) said = null;
             adding = adds;
             if (want != on) {
                 on = want;
@@ -199,6 +209,7 @@ final class Wrist {
         synchronized (this) { a = socket; b = trying; socket = null; trying = null; notifyAll(); }
         close(a);
         close(b);
+        call(false);
     }
 
     @SuppressLint("MissingPermission")
@@ -221,13 +232,14 @@ final class Wrist {
             synchronized (this) { first = !tried; if (!asking) tried = true; }
             if (first) state();
             // Quick while someone is opening the watch app, then easy on the battery.
-            pause(mine, System.nanoTime() - began < 60_000_000_000L ? 1_000 : 5_000);
+            pause(mine, called() ? 250 : System.nanoTime() - began < 60_000_000_000L ? 1_000 : 5_000);
         }
     }
 
     /** Reads `s` until it ends. Each message is its length, 4 bytes, big-endian, and its bytes. */
     private void serve(BluetoothSocket s, int mine) {
         synchronized (this) { if (!on || run != mine) { close(s); return; } socket = s; }
+        call(false);     // it is here
         state();
         try (DataInputStream in = new DataInputStream(s.getInputStream())) {
             while (true) {
@@ -261,25 +273,41 @@ final class Wrist {
 
     // ------------------------------------------------------------------ the radio
 
-    /** The token as the one service of an advertisement, no connection, for as long as the watch's check lasts. A later check's token takes its place. */
+    private synchronized boolean called() { return calls != 0 && System.nanoTime() - calls < 0; }
+    private void call(boolean on) {
+        synchronized (this) {
+            if (!on && calls == 0) return;
+            // Its link is there: nobody has to be woken.
+            if (on && socket != null) return;
+            calls = on ? System.nanoTime() + CALL_MS * 1_000_000 : 0;
+            notifyAll();
+        }
+        if (on) advertise(1, CALLING, CALL_MS); else quiet(1, null);
+    }
+
+    /** `id` as the one service of an advertisement, with no connection, no name and no data, for `ms`. A later one of its kind takes its place. */
     @SuppressLint("MissingPermission")
-    private void advertise(byte[] token) {
+    private void advertise(int kind, UUID id, long ms) {
         BluetoothAdapter a = adapter();
         BluetoothLeAdvertiser v = a == null || !may(Manifest.permission.BLUETOOTH_ADVERTISE) ? null : a.getBluetoothLeAdvertiser();
         if (v == null) return;
-        ByteBuffer b = ByteBuffer.wrap(token);
-        ParcelUuid service = new ParcelUuid(new UUID(b.getLong(), b.getLong()));
-        AdvertiseCallback mine = new AdvertiseCallback() {}, old;
-        synchronized (this) { old = air; air = mine; }
+        quiet(kind, null);
+        AdvertiseCallback mine = new AdvertiseCallback() {};
+        synchronized (this) { air[kind] = mine; }
         try {
-            if (old != null) v.stopAdvertising(old);
             v.startAdvertising(new AdvertiseSettings.Builder().setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
                     .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_MEDIUM).setConnectable(false).build(),
-                    new AdvertiseData.Builder().addServiceUuid(service).setIncludeDeviceName(false).build(), mine);
+                    new AdvertiseData.Builder().addServiceUuid(new ParcelUuid(id)).setIncludeDeviceName(false).build(), mine);
         } catch (RuntimeException e) { return; }
-        main.postDelayed(() -> {
-            synchronized (this) { if (air != mine) return; air = null; }
-            try { v.stopAdvertising(mine); } catch (RuntimeException e) { /* Bluetooth was turned off */ }
-        }, NEAR_MS);
+        main.postDelayed(() -> quiet(kind, mine), ms);
+    }
+    /** Off the air: `only` that one, or whichever it is. */
+    @SuppressLint("MissingPermission")
+    private void quiet(int kind, AdvertiseCallback only) {
+        AdvertiseCallback was;
+        synchronized (this) { was = air[kind]; if (was == null || only != null && was != only) return; air[kind] = null; }
+        BluetoothAdapter a = adapter();
+        BluetoothLeAdvertiser v = a == null ? null : a.getBluetoothLeAdvertiser();
+        if (v != null) try { v.stopAdvertising(was); } catch (RuntimeException e) { /* Bluetooth was turned off */ }
     }
 }

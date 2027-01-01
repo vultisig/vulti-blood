@@ -20,6 +20,8 @@ pub service Own {
 const OFFER_WAIT: u64 = 8000
 pub const WAIT: u64 = 3000
 const AGAIN: u64 = 1000
+/// A watch that took the ask with its app closed waits for its wearer's tap so long ("held").
+pub const HELD: u64 = 30000
 const HELLO_WAIT: u64 = 15000
 const STEP_WAIT: u64 = 60000
 const SAVED_WAIT: u64 = 30000
@@ -115,6 +117,8 @@ pub struct Phone {
     /// The offer of a new watch, until it is answered: said again whenever the watch app comes to the front.
     pending: str = ""
     connect_at: u64 = 0
+    /// The watch took the link without its app in front, and says so first: an answer takes as long as a tap does.
+    held: bool = false
     pieces: Vec<u8> = []
     unlocking: Vec<Unlocking> = [], coding: Vec<Coding> = [], adding: Vec<Adding> = []
 }
@@ -201,6 +205,7 @@ fn Phone.knows(p: Phone, pin: [u8]) -> bool { for k in p.known { if std.bytes.eq
 pub fn Phone.active(mut p: Phone, on: bool, now: u64) needs { Own, key_shares.Vc } {
     let was = p.here
     p.here = on
+    if !on { p.held = false }
     if on { p.reached(now); return }
     if !was { return }
     if !p.helping.is_empty() { p.end_help(now, false) }
@@ -247,8 +252,15 @@ pub fn Phone.heard(mut p: Phone, m: [u8], now: u64) needs { Own, key_shares.Vc }
     if m.len() < HEAD { return }
     let id = m[1..HEAD].to_vec()
     match m[0] {
-        2 => p.reached(now)
-        6 => p.news.push(.Declined)
+        2 => { p.held = false; p.reached(now) },
+        // "Cancel" on "Be a co-signer"; of one that held an ask: its wearer wiped it away, or let it run out.
+        6 => if p.held { p.held = false; p.no_unlock(); if !p.coding.is_empty() { p.no_code() } } else { p.news.push(.Declined) }
+        // Nothing but more time: what it answers is as of one in front.
+        7 => {
+            p.held = true
+            if !p.unlocking.is_empty() { p.unlocking[0].until = std.num.max(p.unlocking[0].until, now + HELD) }
+            if !p.coding.is_empty() { p.coding[0].until = std.num.max(p.coding[0].until, now + HELD) }
+        },
         3 => {
             if p.stream(id).is_some() || p.streams.len() >= MOST_STREAMS { return }
             // Answered, when a watch is being added: the offer is used up.
@@ -612,15 +624,18 @@ fn Phone.say(mut p: Phone, move o: app.link.Out) -> bool {
 /// Whether a live co-signer has a share of this epoch: only then is it worth asking.
 pub fn Phone.can_unlock(p: Phone, epoch: u32) -> Option<str> { for k in p.known { if k.epoch == epoch { return .Some(k.name.clone()) } }; .None }
 
+fn Phone.patience(p: Phone) -> u64 { if p.held { HELD } else { WAIT } }
 /// Unlock with the watch: `Unlocked` or `NoUnlock` within 3 s. `share`, `vault`: the core's objects of what is opened, the vault or its decoy, asked for
 /// the same way; they stay until then. `mark`: the real vault's, whichever of them it is.
 pub fn Phone.unlock(mut p: Phone, share: u64, vault: u64, epoch: u32, mark: str, now: u64) needs { Own, key_shares.Vc } {
     if !p.unlocking.is_empty() { return }
-    p.unlocking.push(Unlocking { until: now + WAIT, share, vault, epoch, mark: mark.clone() })
+    p.unlocking.push(Unlocking { until: now + p.patience(), share, vault, epoch, mark: mark.clone() })
     if p.can_unlock(epoch).is_none() || !p.here { p.no_unlock(); return }
     p.connect(now)
     p.ask_unlock(now)
 }
+/// The person let go of what was asked. A watch that holds it shows it to its wearer: the session ends, and that takes it away.
+pub fn Phone.let_go(mut p: Phone) { let asked = !p.unlocking.is_empty() || !p.coding.is_empty(); p.stop_unlock(); p.stop_code(); if p.held && asked { p.end_help(0, false) } }
 /// Cancel, or it is no longer wanted: no news of it.
 pub fn Phone.stop_unlock(mut p: Phone) { if move taken(mut p.unlocking) is .Some(it) { let x = it; x.wipe() } }
 fn Phone.no_unlock(mut p: Phone) { if !p.unlocking.is_empty() { p.stop_unlock(); p.news.push(.NoUnlock) } }
@@ -737,7 +752,7 @@ pub fn Phone.code(mut p: Phone, entry: str, mine: vault.entry.Totp, now: u64) ne
     if !p.coding.is_empty() { return }
     if p.helping.is_empty() { p.news.push(.NoCode); return }
     let ask = uuid()
-    p.coding.push(Coding { until: now + WAIT, ask: ask.clone(), mine: framed_totp(mine), id: p.helping[0].id, name: p.helping[0].name.clone() })
+    p.coding.push(Coding { until: now + p.patience(), ask: ask.clone(), mine: framed_totp(mine), id: p.helping[0].id, name: p.helping[0].name.clone() })
     let o = app.link.message("cosign_code")
     o.text("id", ask)
     o.text("entry", entry)

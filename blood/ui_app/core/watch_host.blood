@@ -59,6 +59,10 @@ struct Watch {
     news: Vec<app.wrist.News> = []
     /// How many times a session opened or ended.
     turns: u64 = 0, moved: bool = false
+    /// Android: somebody asked on this phone while the watch app was away, and it is called until then (WatchDo is the engine's; this is a state). 0: not.
+    call: u64 = 0
+    /// It came to that call, and its session is made until then.
+    came: u64 = 0
     /// When the screens have something to do, on this clock; 0: nothing.
     wake: u64 = 0
 }
@@ -116,6 +120,8 @@ fn Watch.stand(mut w: Watch, visible: bool, again: bool) needs { app.device.Disk
     if on == w.here && !again { return }
     // Coming to the front, the vault first: the session is for the one in front.
     if on && !w.here { w.look() }
+    // Once its link is there nobody has to be called: not again either when it goes.
+    if on && !w.here && w.call != 0 { w.call = 0; w.came = w.now + 8000; let at = w.came; w.at(at) }
     w.here = on
     let now = w.now
     provide { WatchOwn } { if !w.phone.is_empty() { w.phone[0].active(on, now) } }
@@ -206,6 +212,10 @@ fn Watch.left(mut w: Watch) -> bool needs { app.device.Disk } {
 
 /// Whether the screens have something to do now: news, or the time they waited for.
 pub fn Watch.calls(w: Watch) -> bool { w.moved || !w.news.is_empty() || (w.wake != 0 && w.now >= w.wake) }
+/// Whether the watch is being called.
+pub fn Watch.called(w: Watch) -> bool { w.call != 0 && w.now < w.call && !w.here }
+/// It came when it was called, and there is no session with it yet.
+pub fn Watch.coming(w: Watch) -> bool { w.here && w.now < w.came && !w.phone.is_empty() && w.phone[0].connected().is_none() }
 /// The screens want to be looked at again at that time.
 fn Watch.at(mut w: Watch, at: u64) { if w.wake == 0 || at < w.wake { w.wake = at } }
 /// The files say another thing, or may: they are read again.
