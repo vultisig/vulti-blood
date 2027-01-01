@@ -361,10 +361,12 @@ async function renewCode() {
   if (!login || typeof login.username !== "string") return gone(tr("Expired."));
   $("code").classList.add("renewing");
   $("code-left").textContent = "";
-  const reply = await send({ type: "code-again", username: login.username, index: login.index }).catch(() => null);
+  const reply = await send({ type: "code-again", username: login.username, index: login.index, ask: true }).catch(() => null);
   // Another login, another code or the page left meanwhile.
   if (mine !== renewing || current !== login || $("code").hidden || !$("code").classList.contains("renewing")) return;
   $("code").classList.remove("renewing");
+  if (reply?.codeAsked) { showCodeElsewhere(); followAsk(); fillOrGet(true); return codeButtons(); }
+  if (reply?.codeError) return gone(say(reply.codeError));
   if (!reply?.ok || !reply.totp || !(reply.totp.remaining > 0)) return gone(tr("Expired."));
   showCode(reply.totp);
 }
@@ -457,6 +459,13 @@ $("account-fill").addEventListener("click", async () => {
   if (reply.filledCode) hideCode();
 });
 
+function followAsk() {
+  askOwn = true;
+  asking = true;
+  askStatus(tr("Asked. Press Share in Vulti on your other device."));
+  pollAsk(true);
+}
+
 // The button under a login: Fill puts in the page again what is here, Get asks the app anew. `missing`: its code is not here.
 function fillOrGet(missing) {
   const fill = !!held && !missing;
@@ -501,12 +510,7 @@ function showAccount(reply) {
   else if (reply.codeAsked) showCodeElsewhere();
   else if (reply.codeError) askStatus(say(reply.codeError), true);
   // Asked of the other devices: the popup follows the ask while it is open.
-  if (reply.codeAsked) {
-    askOwn = true;
-    asking = true;
-    askStatus(tr("Asked. Press Share in Vulti on your other device."));
-    pollAsk(true);
-  }
+  if (reply.codeAsked) followAsk();
   if (current) {
     if (reply.mark) current.mark = reply.mark;
     current.hasCode = !!reply.totp || !!reply.codeElsewhere || !!reply.ownerCode;
