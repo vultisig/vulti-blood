@@ -108,7 +108,7 @@ pub fn Connection.writable(mut c: Connection, s: Stream) -> u64 fails { StreamSt
 
 /// Lets the send buffer grow if there is a reason to. A `Writable` that is owed is then due.
 priv fn make_room(mut c: Connection, i: u64) {
-    review_send_buffer(mut c.streams, i, c.recovery.window.size)
+    review_send_buffer(mut c.streams, i, carrying_window(c))
     if c.streams.slots[i].send.wants_room && send_room(c.streams.slots[i].send) > 0 { queue_writable(mut c.streams.slots[i], mut c.events) }
 }
 

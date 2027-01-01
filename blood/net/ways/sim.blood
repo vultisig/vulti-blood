@@ -22,6 +22,8 @@ priv struct Road {
 pub struct Count {
     worlds: u64 = 0, posted: u64 = 0, handed: u64 = 0, frames: u64 = 0, faults: u64 = 0, changes: u64 = 0, dropped: u64 = 0,
     lost: u64 = 0, doubled: u64 = 0, damaged: u64 = 0, refused: u64 = 0, ended: u64 = 0, kept: u64 = 0, late: u64 = 0,
+    /// Bytes given to the ways, in KB, and of those for a second time.
+    sent_kb: u64 = 0, twice_kb: u64 = 0,
     /// The longest between a message's post and its coming, ms, where only one thing was wrong at a time.
     worst: u64 = 0,
 }
@@ -145,6 +147,7 @@ priv fn world(mut r: std.rand.Rng, plan: Plan, mut c: Count) {
         now = std.num.max(now + 1, t)
     }
     c.changes += s[0].link.changes() + s[1].link.changes()
+    for x in s { let (all, twice) = x.link.cost(); c.sent_kb += all / 1000; c.twice_kb += twice / 1000 }
     if ended { c.ended += 1 } else {
         for k in 0..2 { c.lost += missing(s, k) }
     }

@@ -1,0 +1,151 @@
+/// VULTI: the frames for several paths in one connection (draft-ietf-quic-multipath-21 section 4) and for iroh's way through routers, as
+/// noq-proto 1.7.0 (`frame.rs`) has them. Not from bquic. Only 1-RTT packets carry them, and only if both sides offered it in the handshake.
+namespace bquic
+
+priv const PATH_ACK: u64 = 0x3e
+priv const PATH_ACK_ECN: u64 = 0x3f
+priv const PATH_ABANDON: u64 = 0x3e75
+priv const PATH_STATUS_BACKUP: u64 = 0x3e76
+priv const PATH_STATUS_AVAILABLE: u64 = 0x3e77
+priv const PATH_NEW_CONNECTION_ID: u64 = 0x3e78
+priv const PATH_RETIRE_CONNECTION_ID: u64 = 0x3e79
+priv const MAX_PATH_ID: u64 = 0x3e7a
+priv const PATHS_BLOCKED: u64 = 0x3e7b
+priv const PATH_CIDS_BLOCKED: u64 = 0x3e7c
+priv const ADD_ADDRESS_V4: u64 = 0x3d7f90
+priv const ADD_ADDRESS_V6: u64 = 0x3d7f91
+priv const REACH_OUT_V4: u64 = 0x3d7f92
+priv const REACH_OUT_V6: u64 = 0x3d7f93
+priv const REMOVE_ADDRESS: u64 = 0x3d7f94
+/// draft-seemann-quic-address-discovery section 5.
+priv const OBSERVED_V4: u64 = 0x9f81a6
+priv const OBSERVED_V6: u64 = 0x9f81a7
+
+@inline(always)
+priv fn is_path_frame(frame_type: u64) -> bool {
+    frame_type >> 1 == PATH_ACK >> 1 || (frame_type >= PATH_ABANDON && frame_type <= PATH_CIDS_BLOCKED) || (frame_type >= ADD_ADDRESS_V4 && frame_type <= REMOVE_ADDRESS)
+        || frame_type >> 1 == OBSERVED_V4 >> 1
+}
+
+/// Reads the rest of a frame for which `is_path_frame` is true.
+priv fn parse_path_frame(p: [u8], mut at: u64, frame_type: u64) -> Frame fails { TransportError } {
+    match frame_type {
+        PATH_ACK | PATH_ACK_ECN => {
+            let path = field_path(p, mut at)?
+            let .Ack { largest, delay, ranges, ecn } = parse_ack(p, mut at, frame_type == PATH_ACK_ECN)? else { fail .InternalError }
+            .PathAck { path, largest, delay, ranges, ecn }
+        }
+        PATH_ABANDON => {
+            let path = field_path(p, mut at)?
+            .PathAbandon { path, code: field(p, mut at)? }
+        }
+        PATH_STATUS_BACKUP | PATH_STATUS_AVAILABLE => {
+            let path = field_path(p, mut at)?
+            .PathStatus { path, sequence: field(p, mut at)?, backup: frame_type == PATH_STATUS_BACKUP }
+        }
+        PATH_NEW_CONNECTION_ID => {
+            let path = field_path(p, mut at)?
+            let .NewConnectionId { sequence, retire_prior_to, id, reset_token } = parse_new_connection_id(p, mut at)? else { fail .InternalError }
+            .PathNewConnectionId { path, sequence, retire_prior_to, id, reset_token }
+        }
+        PATH_RETIRE_CONNECTION_ID => {
+            let path = field_path(p, mut at)?
+            .PathRetireConnectionId { path, sequence: field(p, mut at)? }
+        }
+        MAX_PATH_ID => .MaxPathId { max: field_path(p, mut at)? }
+        PATHS_BLOCKED => .PathsBlocked { max: field_path(p, mut at)? }
+        PATH_CIDS_BLOCKED => {
+            let path = field_path(p, mut at)?
+            .PathIdsBlocked { path, next: field(p, mut at)? }
+        }
+        ADD_ADDRESS_V4 | ADD_ADDRESS_V6 => {
+            let sequence = field(p, mut at)?
+            .AddAddress { sequence, address: field_address(p, mut at, frame_type == ADD_ADDRESS_V6)? }
+        }
+        REACH_OUT_V4 | REACH_OUT_V6 => {
+            let round = field(p, mut at)?
+            .ReachOut { round, address: field_address(p, mut at, frame_type == REACH_OUT_V6)? }
+        }
+        REMOVE_ADDRESS => .RemoveAddress { sequence: field(p, mut at)? }
+        OBSERVED_V4 | OBSERVED_V6 => {
+            let sequence = field(p, mut at)?
+            .ObservedAddress { sequence, address: field_address(p, mut at, frame_type == OBSERVED_V6)? }
+        }
+        _ => fail .FrameEncodingError
+    }
+}
+
+/// A path's number is below 2^32.
+priv fn field_path(p: [u8], mut at: u64) -> u32 fails { TransportError } {
+    let path = field(p, mut at)?
+    if path > std.u32.MAX.to_u64() { fail .FrameEncodingError }
+    path.to_u32()
+}
+
+priv fn field_address(p: [u8], mut at: u64, is_v6: bool) -> std.sys.SocketAddr fails { TransportError } {
+    let len: u64 = if is_v6 { 16 } else { 4 }
+    let c = take_chunk(p, mut at, len + 2) ?? fail .FrameEncodingError
+    let port = std.bytes.load_u16_be(p, c.at + len)
+    if is_v6 {
+        let ip: [u8; 16] = [0; 16]
+        for i in 0..16 { ip[i] = p[c.at + i] }
+        return std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets(ip), port)
+    }
+    let ip: [u8; 4] = [0; 4]
+    for i in 0..4 { ip[i] = p[c.at + i] }
+    std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_octets(ip), port)
+}
+
+/// Appends one of these frames, but for `PathAck`: that is `write_path_ack`'s. A failure can leave part of it behind.
+priv fn write_path_frame(mut out: std.bytes.Bytes, frame: Frame) fails { Unencodable } {
+    match frame {
+        .PathAbandon { path, code } => put_typed(mut out, PATH_ABANDON, [path.to_u64(), code])?
+        .PathStatus { path, sequence, backup } => put_typed(mut out, if backup { PATH_STATUS_BACKUP } else { PATH_STATUS_AVAILABLE }, [path.to_u64(), sequence])?
+        .PathNewConnectionId { path, sequence, retire_prior_to, id, reset_token } => {
+            if retire_prior_to > sequence || id.len() == 0 { fail Unencodable {} }
+            put_typed(mut out, PATH_NEW_CONNECTION_ID, [path.to_u64(), sequence, retire_prior_to])?
+            out.push_byte(id.len().to_u8())
+            out.push_bytes(id.view_of())
+            out.push_bytes(reset_token)
+        }
+        .PathRetireConnectionId { path, sequence } => put_typed(mut out, PATH_RETIRE_CONNECTION_ID, [path.to_u64(), sequence])?
+        .MaxPathId(max) => put_typed(mut out, MAX_PATH_ID, [max.to_u64()])?
+        .PathsBlocked(max) => put_typed(mut out, PATHS_BLOCKED, [max.to_u64()])?
+        .PathIdsBlocked { path, next } => put_typed(mut out, PATH_CIDS_BLOCKED, [path.to_u64(), next])?
+        .AddAddress { sequence, address } => put_address(mut out, ADD_ADDRESS_V4, sequence, address)?
+        .RemoveAddress(sequence) => put_typed(mut out, REMOVE_ADDRESS, [sequence])?
+        .ObservedAddress { sequence, address } => put_address(mut out, OBSERVED_V4, sequence, address)?
+        .ReachOut { round, address } => put_address(mut out, REACH_OUT_V4, round, address)?
+        _ => fail Unencodable {}
+    }
+}
+
+/// `write_ack` for the packets of one path (draft section 4.1).
+priv fn write_path_ack(mut out: std.bytes.Bytes, path: u32, ranges: [AckRange], delay: u64) fails { Unencodable } {
+    let body = std.bytes.Bytes.new()
+    write_ack(mut body, ranges, delay, .None)?
+    put_typed(mut out, PATH_ACK, [path.to_u64()])?
+    // All of it but its type.
+    out.push_bytes(body.view_of()[1..])
+}
+
+priv fn put_typed(mut out: std.bytes.Bytes, frame_type: u64, fields: [u64]) fails { Unencodable } {
+    for f in fields { if f > MAX_VARINT { fail Unencodable {} } }
+    put_varint(mut out, frame_type)?
+    for f in fields { put_varint(mut out, f)? }
+}
+
+/// `v4_type` is the type for IPv4; that for IPv6 is one more.
+priv fn put_address(mut out: std.bytes.Bytes, v4_type: u64, number: u64, address: std.sys.SocketAddr) fails { Unencodable } {
+    match address.ip() {
+        .V4(ip) => {
+            put_typed(mut out, v4_type, [number])?
+            out.push_bytes(ip.octets())
+        }
+        .V6(ip) => {
+            put_typed(mut out, v4_type + 1, [number])?
+            out.push_bytes(ip.octets())
+        }
+    }
+    out.push_u16_be(address.port())
+}

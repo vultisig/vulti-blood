@@ -26,7 +26,7 @@ sed -i 's#path: "../../tls"#path: "../tls"#; s#path: "../../../mlkem"#path: "../
 for q in node stream link app page; do f=$stage/blood/net/iroh_$q/package.blood; rm -f "$stage/blood/net/iroh_$q"/*_tests.blood; sed -i 's#path: "../\.\./#path: "../#; /test_caps/d; /test_deps/d; s#path: "../\(node\|stream\|relay\|link\)"#path: "../iroh_\1"#; s#path: "../quic"#path: "../bquic"#' "$f"; done
 cp "$here/iroh/page_door.blood" "$stage/blood/net/iroh_page/door.blood"; cp "$here/iroh/engine_door.blood" "$stage/blood/net/iroh_app/door.blood"
 # Small buffers, so that a few KB fill them: nothing else of the node is changed.
-sed -i 's/limits: bquic.Limits { bidi_streams: \([01]\), uni_streams: 0 }/limits: bquic.Limits { bidi_streams: \1, uni_streams: 0, stream_window: 4000, connection_window: 8000, send_buffer: 2000, max_window: 0 }/' "$stage/blood/net/iroh_app/engine.blood"
+sed -i 's/uni_streams: 0, paths/uni_streams: 0, stream_window: 4000, connection_window: 8000, send_buffer: 2000, max_window: 0, paths/' "$stage/blood/net/iroh_app/engine.blood"
 [ "$(grep -c 'send_buffer: 2000' "$stage/blood/net/iroh_app/engine.blood")" = 2 ] || { echo "net/build: the node's limits are written otherwise now"; exit 1; }
 echo 'Workspace { members: ["blood/xchacha", "blood/mlkem", "blood/net/*", "net_fuzz"] }' > "$stage/workspace.blood"
 [ -z "${FZ_CBOR:-}" ] || { cp -r "$FZ_CBOR" "$stage/cbor"; rm -f "$stage/package.lock" "$stage/blood/net/tcaddr/package.lock"; sed -i 's#name: "cbor", source: .Blood#name: "cbor"#' "$stage/blood/net/tcaddr/package.blood"; sed -i 's#"net_fuzz"#"cbor", "net_fuzz"#' "$stage/workspace.blood"; }

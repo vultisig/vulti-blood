@@ -1,0 +1,304 @@
+// One link over every way there is to a device (reports/net/ways.md, decision 96): beside the connection that a session began with there can be more, each with a
+// handshake and a sealed session of its own, pinned as the first. What goes by which, and that nothing is lost, doubled or out of order, is `ways`'s; here
+// is what it leaves out: sealing, the road, and who may join. Only between two devices that have both said `ways`. The rest of the app sees one `Channel`.
+namespace app.lanes
+
+/// One connection. `name`: `ways`'s for it.
+pub struct Lane { name: u32, sid: str, host: bool, session: u64, sent: u64 = 0, got: u64 = 0, by: str = "", spoke: bool = false }
+
+/// A file's piece, which is read again when it has to go by another way: the file, where in it, and which piece.
+pub struct Source { token: u64, id: str, at: u64, seq: u64 }
+
+/// `peer`: who is at the other end of each. `dials`: this side seeks the others.
+pub struct Many { id: [u8; 16], peer: Vec<u8>, link: ways.Link, lanes: Vec<Lane> = [], named: u32 = 0, dials: bool = false, bare: u64 = 0, sources: Vec<Source> = [], tokens: u64 = 0, hand: Vec<u8> = [], wanted: Vec<(u64, u64)> = [], told: str = "", told_at: u64 = 0, told_sent: u64 = 0 }
+
+const VERSION: u64 = 1
+/// Frames of one lane in one turn, so that a long log holds nothing up.
+const MOST: u64 = 16
+/// The side that did not dial seeks a way too once there was none that goes for so long, ms.
+const BOTH_AFTER: u64 = 3000
+
+/// This side knows more than one way: said once, inside the session, as soon as it stands. A released device passes over it.
+pub fn offer(mut c: app.link.Channel) needs { app.link.Link } fails { app.call.Fault } {
+    // Whoever knows ways reads raw frames, and by several ways there are no others.
+    if !c.salt.is_empty() || c.session == 0 || !c.raw { return }
+    c.salt = app.link.Link.salt()
+    if c.salt.len() != 8 { c.salt = []; return }
+    let m = app.link.message("ways")
+    m.num("v", VERSION)
+    m.bytes("salt", c.salt)
+    c.send(move m)?
+}
+
+/// The other side does. From here on both number what they send.
+pub fn heard(mut c: app.link.Channel, m: app.link.In) needs { app.link.Link } fails { app.call.Fault } {
+    if !c.many.is_empty() || !c.raw || m.num("v")? != VERSION { return }
+    let theirs = m.bytes("salt")?
+    if theirs.len() != 8 { return }
+    offer(mut c)?
+    if c.salt.is_empty() { return }
+    let id: [u8; 16] = [0; 16]
+    let _ = std.slice.copy_bytes(mut id, (if c.host { theirs } else { c.salt }))
+    let second = if c.host { c.salt.clone() } else { theirs }
+    for i in 0..8u64 { id[8 + i] = second[i] }
+    let peer = c.peer()?
+    let x = Many { id, peer: peer.clone(), link: ways.open(id, peer, ways.Rules { standing: app.link.Link.stands_by() }, app.link.Link.now()), dials: !c.host }
+    let first = Lane { name: 0, sid: c.sid.clone(), host: c.host, session: c.session, sent: c.sent, got: c.got }
+    c.session = 0
+    if !x.add(move first) { fail app.call.Fault { tag: app.call.OTHER, why: "Connection closed" } }
+    c.many.push(move x)
+}
+
+fn kind_of(way: str) -> ways.Kind { if way == "local" { .Local } else if way == "direct" { .Direct } else { .Relay } }
+
+/// One way more, whose handshake proved this link's `peer`. False: it does not join, and its session has ended.
+fn Many.add(mut x: Many, move l: Lane) -> bool needs { app.link.Link } {
+    x.named += 1
+    let n = l
+    n.name = x.named
+    n.by = app.link.Link.by(n.sid)
+    if !x.link.join(n.name, kind_of(app.link.Link.way(n.sid)), x.id, x.peer, app.link.Link.now()) { app.call.end(n.session); return false }
+    app.link.Link.ours(n.sid)
+    x.lanes.push(move n)
+    true
+}
+
+/// `r`, whose handshake is done, becomes one more way of `c`'s link. `asked`: the link's name as the other side gave it; none: this side asks, and says it first.
+/// False: `c` is no link with that device, or has that way already; nothing was said.
+pub fn join(mut c: app.link.Channel, mut r: app.link.Channel, pin: [u8], asked: Option<Vec<u8>>) -> bool needs { app.link.Link } {
+    if c.many.is_empty() || !app.pair.same(c.many[0].peer, pin) || r.session == 0 { return false }
+    if asked is .Some(id) { if !std.bytes.eq(id, c.many[0].id) { return false } } else {
+        let by = app.link.Link.by(r.sid)
+        for l in c.many[0].lanes { if l.by == by && !c.many[0].link.is_late(l.name) { return false } }
+        let m = app.link.message("way_join")
+        m.bytes("link", c.many[0].id)
+        let said: Result<(), app.call.Fault> = try r.send(move m)
+        if said is .Err(_) { return false }
+    }
+    let l = Lane { name: 0, sid: r.sid.clone(), host: r.host, session: r.session, sent: r.sent, got: r.got }
+    r = app.link.Channel {}
+    let _ = c.many[0].add(move l)
+    turn(mut c)
+    true
+}
+
+/// A message for the other side, by whichever way. False: it cannot go, and the link is over.
+pub fn post(mut c: app.link.Channel, m: [u8]) -> bool needs { app.link.Link } {
+    let now = app.link.Link.now()
+    // What is short is kept until it is there. Of what is long, a first sync, only as much as fits beside it; the rest goes once, and if its way fails the link begins anew.
+    if c.many[0].link.post(m, now) is .None { if c.many[0].link.post_once(m, now) is .None { return false } }
+    act(mut c)
+    !over(c)
+}
+
+/// Whether a file's piece can go now; if not, in a later round.
+/// Only as much as its connection takes soon (`Link.room`), or what a person waits for would stand behind megabytes of it.
+pub fn room(c: app.link.Channel) -> bool needs { app.link.Link } {
+    for x in c.many {
+        if !x.link.takes(400_000, false) { return false }
+        for l in x.lanes { if x.link.way() == .Some(l.name) { return app.link.Link.room(l.sid, l.host) } }
+    }
+    true
+}
+/// A piece of a file, `m`: it is not kept here, but read again if it has to go by another way. False: as `post`.
+pub fn post_piece(mut c: app.link.Channel, id: str, at: u64, seq: u64, m: [u8]) -> bool needs { app.link.Link } {
+    let now = app.link.Link.now()
+    c.many[0].tokens += 1
+    let token = c.many[0].tokens
+    if c.many[0].link.post_again(token, m.len(), now) is .None { return false }
+    c.many[0].sources.push(Source { token, id: id.clone(), at, seq })
+    // The first time it is here already.
+    c.many[0].hand = m.to_vec()
+    act(mut c)
+    c.many[0].hand.zeroize()
+    c.many[0].hand = []
+    let left: Vec<Source> = []
+    for s in c.many[0].sources { if c.many[0].link.asks(s.token) { left.push(s.clone()) } }
+    c.many[0].sources = left
+    !over(c)
+}
+/// Reads again what a change of way asks for, each round.
+pub fn reread(mut c: app.link.Channel) needs { app.device.Disk, app.link.Link } {
+    if c.many.is_empty() { return }
+    while !c.many[0].wanted.is_empty() {
+        let (no, token) = c.many[0].wanted.remove(0) ?? return
+        let found: Option<Vec<u8>> = .None
+        for s in c.many[0].sources {
+            if s.token != token { continue }
+            let b = app.blobs.read(s.id) ?? []
+            if s.at < b.len() {
+                let o = app.auto.piece_of(s.id, s.at, s.seq, b)
+                let w = app.link.whole(move o)
+                found = .Some(w.view_of().to_vec())
+                w.zeroize()
+            }
+        }
+        c.many[0].link.give(no, move found, app.link.Link.now())
+        act(mut c)
+    }
+}
+
+/// The next message, in order and once.
+pub fn take(mut c: app.link.Channel) -> Option<Vec<u8>> {
+    if !c.early.is_empty() { return .Some(c.early.remove(0) ?? return .None) }
+    if c.many.is_empty() { .None } else { c.many[0].link.take() }
+}
+pub fn over(c: app.link.Channel) -> bool { c.many.any({ x => x.link.is_over() }) }
+
+/// Everything that came by any of them, and everything that is due.
+pub fn turn(mut c: app.link.Channel) needs { app.link.Link } {
+    let now = app.link.Link.now()
+    let gone: Vec<u32> = []
+    for i in 0..c.many[0].lanes.len() {
+        let name = c.many[0].lanes[i].name
+        c.many[0].link.goes(name, kind_of(app.link.Link.way(c.many[0].lanes[i].sid)), now)
+        if app.link.Link.acked(c.many[0].lanes[i].sid) is .Some(n) { c.many[0].link.moved(name, n, now) }
+        for _ in 0..MOST {
+            if c.many[0].link.full() { break }
+            let (sid, host, at) = (c.many[0].lanes[i].sid.clone(), c.many[0].lanes[i].host, c.many[0].lanes[i].got)
+            let f = app.link.Link.next(sid, host, at)
+            if f.is_none() {
+                if !app.link.Link.over(sid) { break }
+                f = app.link.Link.next(sid, host, at)
+            }
+            let .Some(frame) = move f else { gone.push(name); break }
+            c.many[0].lanes[i].got += 1
+            c.got += 1
+            // One lane's fault is that lane's alone.
+            if !(try { came(mut c, i, frame, now)? } catch { app.call.Fault { .. } => false }) { gone.push(name); break }
+        }
+    }
+    for n in gone { away(mut c, n, now) }
+    act(mut c)
+    if surplus(c.many[0]) is .Some(n) { away(mut c, n, now); act(mut c) }
+    tell(mut c, now)
+}
+
+/// Between two lines that say only how much was sent, ms.
+const TELLS: u64 = 10_000
+/// Says which ways there are, which is used and what it cost: at each change, and while something is sent every ten seconds.
+fn tell(mut c: app.link.Channel, now: u64) needs { app.link.Link } {
+    let x = c.many[0]
+    let best = x.link.way()
+    let t = ""
+    for l in x.lanes { t.push(" ${l.name}:${l.by}/${app.link.Link.way(l.sid)}${if best == .Some(l.name) { "*" } else { "" }}${if x.link.is_late(l.name) { " late" } else { "" }}") }
+    let (sent, twice) = x.link.cost()
+    if t == x.told && (sent == x.told_sent || now < x.told_at + TELLS) { return }
+    // The first bytes of the link's name, which both sides have: random, and no part of a key.
+    let id = app.ssh.hex(x.id[0..3])
+    app.link.Link.told("$id, ways${if t.is_empty() { " none" } else { t }}, changes ${x.link.changes()} (${x.link.why()}), sent $sent, twice $twice")
+    c.many[0].told = t
+    c.many[0].told_at = now
+    c.many[0].told_sent = sent
+}
+
+fn came(mut c: app.link.Channel, i: u64, frame: [u8], now: u64) -> bool fails { app.call.Fault } {
+    let (session, name) = (c.many[0].lanes[i].session, c.many[0].lanes[i].name)
+    let plain: Vec<u8> = []
+    if app.link.is_raw(frame) { plain = app.link.open_raw(session, frame)? } else {
+        let m = app.link.read(frame)?
+        if m.t() == "error" { return false }
+        if m.t() != "s" { return true }
+        let sealed = m.bytes("c")?
+        plain = app.call.bytes(64 + sealed.len(), |mut out| mac.pairing.vb_mac_secure_session_open(session, sealed, mut out))?
+    }
+    defer plain.zeroize()
+    if plain.len() > 0 && plain[0] == ways.VERSION { c.many[0].lanes[i].spoke = true; return c.many[0].link.receive(name, plain, now) }
+    // The first connection's, from before the other side had heard that this one knows ways.
+    if name != 1 || c.early.len() >= 256 { return false }
+    c.early.push(plain.clone())
+    true
+}
+
+/// That one is over. The road hangs up what is in no list of sessions any more, once what was sent has gone.
+fn away(mut c: app.link.Channel, name: u32, now: u64) {
+    c.many[0].link.gone(name, now)
+    // It joined, and was hung up without a word, while no other goes: over there this link has ended. To go on asking would only keep a new one from beginning.
+    let refused = name > 1 && c.many[0].lanes.any({ l => l.name == name && !l.spoke })
+    if refused && !c.many[0].lanes.any({ l => l.name != name && !c.many[0].link.is_late(l.name) }) { c.many[0].link.end() }
+    for l in c.many[0].lanes { if l.name == name { app.call.end(l.session) } }
+    c.many[0].lanes.retain { l => l.name != name }
+}
+
+/// What `ways` wants done, sealed in the order in which it goes.
+fn act(mut c: app.link.Channel) needs { app.link.Link } {
+    let now = app.link.Link.now()
+    let again = true
+    while again {
+        again = false
+        for a in move c.many[0].link.poll(now) {
+            match move a {
+                .Send { way, frame } => {
+                    let b = frame
+                    if !carry(mut c, way, b) { away(mut c, way, now); again = true }
+                    b.zeroize()
+                },
+                .Read { no, token } => if token == c.many[0].tokens && !c.many[0].hand.is_empty() {
+                    c.many[0].link.give(no, .Some(std.mem.replace(mut c.many[0].hand, [])), now)
+                    again = true
+                } else { c.many[0].wanted = [(no, token)] },
+                .Drop { way } => away(mut c, way, now),
+            }
+        }
+    }
+    let best = c.many[0].link.way()
+    for l in c.many[0].lanes { if best == .Some(l.name) { c.sid = l.sid.clone() } }
+    if c.many[0].lanes.is_empty() || !c.many[0].lanes.any({ l => !c.many[0].link.is_late(l.name) }) { if c.many[0].bare == 0 { c.many[0].bare = now } } else { c.many[0].bare = 0 }
+}
+
+fn carry(mut c: app.link.Channel, way: u32, m: [u8]) -> bool needs { app.link.Link } {
+    for l in mut c.many[0].lanes {
+        if l.name != way { continue }
+        let f = try { app.link.raw_frame(l.session, m)? } catch { app.call.Fault { .. } => return false }
+        if !app.link.Link.send(l.sid, l.host, l.sent, f.view_of()) { return false }
+        l.sent += 1
+        c.sent += 1
+        return true
+    }
+    true
+}
+
+/// The link's name, the same at both ends; "" where there is none, or none of its ways goes.
+pub fn name_of(c: app.link.Channel) -> str {
+    for x in c.many { if x.lanes.any({ l => !x.link.is_late(l.name) }) { return app.ssh.hex(x.id) } }
+    ""
+}
+
+/// The sessions of this channel, for the road to keep.
+pub fn sessions(c: app.link.Channel, mut all: Vec<(str, bool)>) { for x in c.many { for l in x.lanes { all.push((l.sid.clone(), false)) } } }
+
+/// When it is to be looked at again, by `Link.now`.
+pub fn due(c: app.link.Channel) -> u64 { for x in c.many { return x.link.due_at() }; std.u64.MAX }
+
+/// Which libraries are to be dialled for it: tailcat, iroh. The local network finds its devices by itself. Two connections of one library are no two ways: they go by the same
+/// socket and the same relay, and what stops the one stops the other. So the second has to be of another.
+pub fn wants(c: app.link.Channel) -> (bool, bool) needs { app.link.Link } {
+    for x in c.many {
+        if x.link.is_over() || !x.dials && (x.bare == 0 || app.link.Link.now() < x.bare + BOTH_AFTER) { return (false, false) }
+        let kinds: u64 = 0
+        for by in ["near", "tailcat", "iroh"] { if has(x, by) { kinds += 1 } }
+        if kinds >= (if app.link.Link.stands_by() { 2 } else { 1 }) { return (false, false) }
+        return (!has(x, "tailcat"), !has(x, "iroh"))
+    }
+    (false, false)
+}
+
+/// Of two connections of one library that both go the older, once it is not used: the newer may be the better and has to show it first. Who dials lets it go.
+fn surplus(x: Many) -> Option<u32> {
+    if !x.dials { return .None }
+    for a in x.lanes { for b in x.lanes {
+        if a.by == b.by && a.name < b.name && x.link.way() != .Some(a.name) && !x.link.is_late(b.name) { return .Some(a.name) }
+    } }
+    .None
+}
+
+fn has(x: Many, by: str) -> bool { x.lanes.any({ l => l.by == by && !x.link.is_late(l.name) }) }
+
+pub fn Many.end(mut x: Many) {
+    x.link.end()
+    for l in x.lanes { app.call.end(l.session) }
+    x.lanes = []
+    x.hand.zeroize()
+    x.sources = []
+    x.wanted = []
+}

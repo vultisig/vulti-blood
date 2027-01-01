@@ -3,7 +3,7 @@
 #   rig.sh lay                             the files from /srv/iroh-* here and to the two others; certificates of our own; the relay up
 #   rig.sh relay up|down
 # The first set of machines is a and b with the relay on c itself; SET=2: d and e with the relay on f, and a lock of its own.
-#   rig.sh run OUT ROUNDS PAIRS DIALLER SERVER WHAT ...    PAIRS dialler:server with commas (ours, before: the ours that libclimb0.so holds, rust, rustrelay), in turn, ROUNDS times: lines of JSON after OUT. DIALLER, SERVER: a, b or c. Under the rig's lock.
+#   rig.sh run OUT ROUNDS PAIRS DIALLER SERVER WHAT ...    PAIRS dialler:server with commas (ours, ways: the same with several paths in a connection, before: the ours that libclimb0.so holds, rust, rustrelay), in turn, ROUNDS times: lines of JSON after OUT. DIALLER, SERVER: a, b or c. Under the rig's lock.
 #   rig.sh nets                            on both a network of its own behind a router (address translation), where the faults are; with NET=1 `run` has its ends there
 #   rig.sh bad 'NETEM' [MTU]               what `tc netem` shall do in each direction of both ("" for nothing)
 #   rig.sh cases OUT ROUNDS PAIRS WHAT ... each of CASES (NAME=NETEM;...), with NET=1, d to e
@@ -36,7 +36,7 @@ relay) if [ "$2" = up ]; then start_relay; else stop_relay; fi ;;
 run)
     out=$2 rounds=$3 pairs=$4 d=$5 s=$6; shift 6
     exec 9> "$lock"; flock 9
-    lib() { case $1 in ours) echo libclimb.so ;; before) echo libclimb0.so ;; *) echo libvulti_net.so ;; esac; }
+    lib() { case $1 in ours | ways) echo libclimb.so ;; before) echo libclimb0.so ;; *) echo libvulti_net.so ;; esac; }
     in=; if [ -n "${NET:-}" ]; then
         # As a router at home does: what nobody asked for is dropped. Accepted, it would take the port that the one behind it is about to use.
         in="ip netns exec v"; for m in $two; do ssh "$m" "nft 'add chain ip homes in { type filter hook input priority -10; }; flush chain ip homes in; add rule ip homes in iifname eth0 udp dport 1024-65535 ct state new drop'"; done

@@ -1,0 +1,78 @@
+/// What `state` says of a connection, and when `watch` rings.
+namespace iroh_app
+
+const TELL_NS: u64 = 20_000_000
+/// The rate is taken over a round trip, and no less than this.
+const RATE_NS: u64 = 100_000_000
+
+/// Beside a connection: what was last told of it.
+@derive(Copy)
+struct Pace {
+    /// None before the app has it.
+    id: Option<iroh_node.Ticket> = .None
+    state: road.second.Way = road.second.Way {}
+    heard: u64 = 0
+    /// Where the rate is counted from; 0: from nowhere, for nothing was waiting.
+    since: u64 = 0
+    from: u64 = 0
+}
+
+/// What is there now. True: worth a ring, for the way is another or bytes have arrived. `at_once`: it is another way.
+fn Pace.look(mut p: Pace, c: bquic.Connection, t: u64) -> (bool, bool) {
+    let was = p.state
+    let now = c.progress()
+    let s = road.second.Way { serial: was.serial, rate: was.rate, sent: now.sent, lost: now.lost, waiting: now.waiting, acked: std.num.max<u64>(was.acked, now.acked) }
+    for w in c.way_stats() {
+        if !w.is_used { continue }
+        s.relay = is_made_up(w.address)
+        s.direct = !s.relay
+        s.rtt_us = w.rtt.ns.to_u64() / 1000
+        s.least_rtt_us = w.least_rtt.ns.to_u64() / 1000
+    }
+    let other = s.direct != was.direct || s.relay != was.relay
+    if other { s.serial += 1 }
+    // Only while there is always something to send does it say how fast the way is.
+    if now.waiting == 0 || other { p.since = 0 } else if p.since == 0 { p.since = t; p.from = s.acked } else if t >= p.since + std.num.max<u64>(RATE_NS, s.rtt_us * 1000) {
+        let fresh = (s.acked - p.from) * 1_000_000 / ((t - p.since) / 1000)
+        s.rate = if s.rate == 0 || other { fresh } else { s.rate / 2 + fresh / 2 }
+        p.since = t
+        p.from = s.acked
+    }
+    p.state = s
+    p.heard = now.heard_at.ns
+    (other || s.acked != was.acked || (s.waiting == 0) != (was.waiting == 0), other)
+}
+
+fn Engine.tell_states(mut e: Engine) needs { std.sys.Clock } {
+    let asked = e.told.with_mutex({ mut t => t.asked }) || e.bells.with_mutex({ mut b => b.all.len_linear() > 0 })
+    if !asked { return }
+    let t = now().ns
+    let all: Vec<Seen> = []
+    let urgent = false
+    for i in 0..e.dials.len_linear() {
+        if e.dials[i].pace.id is .None || e.dials[i].over { continue }
+        let p = e.dials[i].pace
+        let (new, other) = p.look(e.dials[i].conn, t)
+        e.dials[i].pace = p
+        if new { e.untold = true }
+        if other { urgent = true }
+        if p.id is .Some(id) { all.push(Seen { id, state: p.state, heard: p.heard, relay: e.used_relay(e.dials[i].conn.way_stats()) }) }
+    }
+    for i in 0..e.guests.len_linear() {
+        if e.guests[i].pace.id is .None || e.guests[i].over { continue }
+        let p = e.guests[i].pace
+        let .Some(c) = e.endpoint.connection(e.guests[i].id) else { continue }
+        let (new, other) = p.look(c, t)
+        e.guests[i].pace = p
+        if new { e.untold = true }
+        if other { urgent = true }
+        if p.id is .Some(id) { all.push(Seen { id, state: p.state, heard: p.heard, relay: e.used_relay(c.way_stats()) }) }
+    }
+    let n = all.len()
+    // One that has ended is news too.
+    if e.told.with_mutex({ mut x => x.states.len() }) > n { urgent = true }
+    if !urgent && t < e.told_at + TELL_NS { return }
+    e.told.with_mutex({ mut x => x.states = all })
+    if e.untold || urgent { e.told_at = t; e.untold = false; ring(e.bells) }
+}
+

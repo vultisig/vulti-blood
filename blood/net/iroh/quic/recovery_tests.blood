@@ -50,6 +50,26 @@ test "a packet is lost once one three later is acknowledged" {
     assert bytes_in_flight(r) == 100
 }
 
+test "VULTI: a first word that nobody was there to hear costs no room, and one that was lost later does" {
+    let r = Recovery { role: .Client }
+    send_at(mut r, .Initial, .Eliciting, 0)
+    send_at(mut r, .Initial, .Eliciting, 600)
+    ack_at(mut r, .Initial, only(1), 0, 680)?
+    assert numbers_of(r.resend) == [0] && bytes_in_flight(r) == 0
+    assert r.window.size >= INITIAL_WINDOW && r.window.threshold == std.u64.MAX
+    // What was sent after that was answered counts, and so does any other space.
+    send_at(mut r, .Initial, .Eliciting, 700)
+    send_at(mut r, .Initial, .Eliciting, 900)
+    ack_at(mut r, .Initial, only(3), 0, 980)?
+    assert numbers_of(r.resend) == [2] && r.window.size < INITIAL_WINDOW && r.window.threshold < INITIAL_WINDOW
+    let q = Recovery { role: .Client }
+    confirm_handshake(mut q, at_ms(0))
+    send_at(mut q, .Application, .Eliciting, 0)
+    send_at(mut q, .Application, .Eliciting, 600)
+    ack_at(mut q, .Application, only(1), 0, 680)?
+    assert q.window.threshold < INITIAL_WINDOW
+}
+
 test "a packet is lost once the time threshold passes, to the nanosecond" {
     let r = steady()?
     send_at(mut r, .Application, .Eliciting, 100)

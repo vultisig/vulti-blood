@@ -69,7 +69,7 @@ pub fn Endpoint.sent(mut e: Endpoint, mut batch: Batch, count: u64, now: std.tim
         }
         if find_connection(e, id) is .Some(i) {
             note_sent(mut e.slots[i].connection[0], gone, now)
-            while take_stale_datagram(mut e.slots[i].connection[0].recovery) is .Some(d) {
+            while take_stale(mut e.slots[i].connection[0]) is .Some(d) {
                 let _ = batch.items.try_remove(at + d)
                 e.runs[k].count -= 1
             }

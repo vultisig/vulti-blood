@@ -1,0 +1,7 @@
+/// Our packets beside the released iroh's: run.sh.
+Package {
+    name: "nonce"
+    entry: "nonce.main"
+    caps: [.Stdio, .Fs]
+    deps: [Dep { name: "bquic", source: .Path { path: "../../../../blood/net/iroh/quic" }, caps: [.Fs], allow_ffi: true }]
+}

@@ -1,0 +1,694 @@
+/// Two paths and more between a client and an `Endpoint`, in a network in memory. On the wire every packet is looked at by the network, which
+/// keeps its own list of what was sealed: no key, path and number may ever come twice.
+namespace bquic
+
+/// How datagrams fare between the client's address `n` and the server's.
+@derive(Copy)
+priv struct Road {
+    pub delay: u64 = 10
+    /// How many of a hundred are lost, and how much later than `delay` one may come.
+    pub loss: u64 = 0
+    pub jitter: u64 = 0
+    pub dead: bool = false
+    /// Where the server sees the client.
+    pub port: u16
+}
+
+priv struct Shot { at: u64, to_server: bool, road: u64, bytes: Vec<u8> }
+
+/// A packet that was sealed: by whom, in which generation of its keys, on which path and with which number.
+@derive(Copy, Eq)
+priv struct Sealed { by_server: bool, generation: u64, path: u32, number: u64 }
+
+priv linear struct Roads {
+    pub c: Connection
+    pub e: Endpoint
+    pub roads: Vec<Road> = [Road { port: 5000 }, Road { port: 5001 }, Road { port: 5002 }, Road { port: 5003 }]
+    pub air: Vec<Shot> = []
+    pub ms: u64 = 0
+    pub dice: u64
+    /// Counted by path, for each side: the packets that it sealed.
+    pub went: Vec<[u64; 2]> = []
+    pub sealed: std.Map<(bool, u64, u32, u64), bool> = std.Map.new()
+    pub largest: Vec<Sealed> = []
+    pub faults: Vec<str> = []
+    pub events: Vec<Event> = []
+    pub server_events: Vec<Event> = []
+    pub sent: [u64; 2] = [0, 0]
+    pub got: [u64; 2] = [0, 0]
+    pub want: u64 = 0
+    pub stream: Option<Stream> = .None
+    pub at_server: Option<Stream> = .None
+    pub id: Option<ConnId> = .None
+    /// The numbers aren't looked at, for tests that send a lot.
+    pub fast: bool = false
+}
+
+priv const NO_FAULTS: [str; 0] = []
+
+priv fn road_address(n: u64) -> std.sys.SocketAddr { std.sys.SocketAddr.localhost((4433 + n).to_u16()) }
+
+priv fn new_roads(client: u32, server: u32, seed: u64) -> Roads fails { BadServerConfig, BadClientConfig } {
+    let own = Endpoint.new(ServerConfig { identities: [bquic.tls.raw_identity([0x51; 32])], alpn: ["echo"], raw_keys: true, limits: Limits { paths: server } }, [5; 32])?
+    own.add_random(Vec.filled(4096, 9u8).view_of())
+    let config = ClientConfig { server_name: .Ip4 { addr: 0 }, roots: tls.TrustStore.new(), alpn: ["echo"], limits: Limits { paths: client } }
+    let made = try Connection.client(move config, road_address(0), [seed.to_u8(); 32], at_ms(0), std.time.Timestamp { ns: 0 }, .None,
+        .Some(bquic.tls.RawClient.new([0x52; 32], std.crypto.ed25519_public([0x51; 32]), [7; 64])))
+    match move made {
+        .Ok(c) => Roads { c, e: move own, dice: seed * 7919 + 1 }
+        .Err(bad) => { own.wipe(); fail bad }
+    }
+}
+
+priv fn end_roads(move p: Roads) {
+    let Roads { c, e, .. } = p
+    c.wipe()
+    e.wipe()
+}
+
+priv fn roll(mut p: Roads, n: u64) -> u64 {
+    p.dice = std.u64.wrapping_add(std.u64.wrapping_mul(p.dice, 6364136223846793005), 1442695040888963407)
+    (p.dice >> 33) % n
+}
+
+/// Notes what was sealed in a datagram of 1-RTT, with the sender's own keys.
+priv fn note_sealed(mut p: Roads, by_server: bool, datagram: [u8]) {
+    if datagram[0] & 0x80 != 0 { return }
+    let dcid = connection_id(datagram[1..9])
+    let path = (if by_server { way_of(p.c, dcid) } else { way_of(p.e.slots[0].connection[0], dcid) }) ?? {
+        // Of a path that the receiver has forgotten.
+        return
+    }
+    let side: u64 = if by_server { 1 } else { 0 }
+    while p.went.len() <= path.to_u64() { p.went.push([0, 0]) }
+    p.went[path.to_u64()][side] += 1
+    if p.fast { return }
+    let copy = datagram.to_vec()
+    let spans = [PacketSpan { start: 0, number_at: 9, end: copy.len() }]
+    let generation: u64 = 0
+    if by_server {
+        let .Some(keys) = p.e.slots[0].connection[0].keys[2] else { return }
+        unprotect_headers(keys.seal_header, mut copy, mut spans)
+        generation = p.e.slots[0].connection[0].updates.sealing
+    } else {
+        let .Some(keys) = p.c.keys[2] else { return }
+        unprotect_headers(keys.seal_header, mut copy, mut spans)
+        generation = p.c.updates.sealing
+    }
+    let .Some(len) = spans[0].number_len else { p.faults.push("a packet without a number"); return }
+    if (copy[0] & 0x04 != 0) != (generation & 1 == 1) { p.faults.push("a packet of another generation") }
+    let truncated: u64 = 0
+    for i in 0..len { truncated = (truncated << 8) | copy[9 + i].to_u64() }
+    let known: Option<u64> = .None
+    let place: Option<u64> = .None
+    for i in 0..p.largest.len() { if p.largest[i].by_server == by_server && p.largest[i].path == path { known = .Some(p.largest[i].number); place = .Some(i) } }
+    let number = decode_packet_number(truncated, len, known) ?? 0
+    if p.sealed.contains((by_server, generation, path, number)) { p.faults.push("sealed twice: server $by_server, generation $generation, path $path, number $number") }
+    p.sealed.insert((by_server, generation, path, number), true)
+    let top = Sealed { by_server, generation, path, number: std.num.max<u64>(number, known ?? 0) }
+    if place is .Some(i) { p.largest[i] = top } else { p.largest.push(top) }
+}
+
+priv fn shoot(mut p: Roads, to_server: bool, address: std.sys.SocketAddr, bytes: [u8]) {
+    note_sealed(mut p, !to_server, bytes)
+    for n in 0..p.roads.len() {
+        if to_server && address != road_address(n) { continue }
+        if !to_server && address != std.sys.SocketAddr.localhost(p.roads[n].port) { continue }
+        let r = p.roads[n]
+        if r.dead || roll(mut p, 100) < r.loss { return }
+        let late = if r.jitter > 0 { roll(mut p, r.jitter) } else { 0 }
+        p.air.push(Shot { at: p.ms + r.delay + late, to_server, road: n, bytes: bytes.to_vec() })
+        return
+    }
+}
+
+/// The byte of a stream at `at`.
+priv fn told_byte(at: u64) -> u8 { ((at * 31 + (at >> 8) * 7) & 255).to_u8() }
+
+priv fn push_stream(mut c: Connection, s: Stream, mut sent: u64, want: u64) {
+    while sent < want {
+        let piece: Vec<u8> = []
+        for i in 0..std.num.min<u64>(want - sent, 8192) { piece.push(told_byte(sent + i)) }
+        let n = c.write(s, piece) catch { _ => return }
+        sent += n
+        if n < piece.len() { return }
+    }
+}
+
+priv fn pull_stream(mut c: Connection, s: Stream, mut got: u64) -> bool {
+    loop {
+        let out = std.bytes.Bytes.new()
+        let _ = c.read(s, mut out, 65_536) catch { _ => return true }
+        if out.len() == 0 { return true }
+        for i in 0..out.len() { if out.view_of()[i] != told_byte(got + i) { return false } }
+        got += out.len()
+    }
+}
+
+/// One turn of everybody at `ms`.
+priv fn turn(mut p: Roads) {
+    let now = at_ms(p.ms)
+    let (to_server, to_client) = (Batch.new(), Batch.new())
+    let i: u64 = 0
+    while i < p.air.len() {
+        if p.air[i].at > p.ms { i += 1; continue }
+        let s = p.air.try_remove(i) ?? break
+        if s.to_server { to_server.push(s.bytes, std.sys.SocketAddr.localhost(p.roads[s.road].port)) } else { to_client.push(s.bytes, road_address(s.road)) }
+    }
+    if !to_server.items.is_empty() { p.e.receive(mut to_server, now) }
+    if !to_client.items.is_empty() { p.c.receive(mut to_client, now) }
+    if p.c.deadline() is .Some(at) && at <= now {
+        p.c.expire(now)
+        if p.c.deadline() is .Some(again) && again <= now { p.faults.push("the client's deadline is in the past") }
+    }
+    if p.e.deadline() is .Some(at) && at <= now {
+        p.e.expire(now)
+        if p.e.deadline() is .Some(again) && again <= now { p.faults.push("the server's deadline is in the past") }
+    }
+    if p.c.way.id != 0 { p.faults.push("the client left path ${p.c.way.id} at hand") }
+    while p.c.event() is .Some(e) { p.events.push(e) }
+    while p.e.event() is .Some((id, e)) {
+        if e is .Connected { p.id = .Some(id) }
+        if e is .Opened(s) { p.at_server = .Some(s) }
+        p.server_events.push(e)
+    }
+    if p.stream is .Some(s) {
+        push_stream(mut p.c, s, mut p.sent[0], p.want)
+        if !pull_stream(mut p.c, s, mut p.got[0]) { p.faults.push("wrong bytes at the client") }
+    }
+    if p.at_server is .Some(s) && p.id is .Some(id) {
+        let (sent, want, got) = (p.sent[1], p.want, p.got[1])
+        let right = true
+        let _ = p.e.with(id) { mut c =>
+            push_stream(mut c, s, mut sent, want)
+            right = pull_stream(mut c, s, mut got)
+        }
+        p.sent[1] = sent
+        p.got[1] = got
+        if !right { p.faults.push("wrong bytes at the server") }
+    }
+    let out = Batch.new()
+    while p.c.transmit(mut out, now) {
+        for d in 0..out.items.len() { shoot(mut p, true, out.items[d].peer, datagram_bytes(out, d)) }
+        p.c.sent(mut out, out.items.len(), now)
+    }
+    while p.e.transmit(mut out, now) {
+        for d in 0..out.items.len() { shoot(mut p, false, out.items[d].peer, datagram_bytes(out, d)) }
+        p.e.sent(mut out, out.items.len(), now)
+    }
+}
+
+/// Goes on until `ms`, from one thing that happens to the next.
+priv fn run_until(mut p: Roads, ms: u64) {
+    while p.ms < ms {
+        turn(mut p)
+        let next = p.ms + 1_000_000
+        for s in p.air { next = std.num.min<u64>(next, s.at) }
+        for d in [p.c.deadline(), p.e.deadline()] { if d is .Some(at) { next = std.num.min<u64>(next, (at.ns.saturating_sub(at_ms(0).ns) + 999_999) / 1_000_000) } }
+        p.ms = std.num.min<u64>(std.num.max<u64>(next, p.ms + 1), ms)
+    }
+    turn(mut p)
+}
+
+/// Goes on until all that `want` asks for has come both ways, and says how long that took. `.None`: it hadn't by `limit` ms later.
+priv fn run_transfer(mut p: Roads, limit: u64) -> Option<u64> {
+    let from = p.ms
+    while p.ms < from + limit {
+        run_until(mut p, p.ms + 10)
+        if p.got[0] == p.want && p.got[1] == p.want { return .Some(p.ms - from) }
+        if !p.faults.is_empty() { return .None }
+    }
+    .None
+}
+
+/// A pair that is connected, with a stream open. `client` and `server`: `Limits.paths` of each.
+priv fn connected_roads(client: u32, server: u32, seed: u64) -> Roads fails { BadServerConfig, BadClientConfig } {
+    let p = new_roads(client, server, seed)?
+    run_until(mut p, 500)
+    p.stream = (try p.c.open(.Bidi)).ok()
+    p
+}
+
+/// Opens a path over road `n`.
+priv fn open_road(mut p: Roads, n: u64, backup: bool = false, idle_ms: i64 = 0) -> Option<u32> { p.c.open_way(road_address(n), backup, std.time.millis(idle_ms), at_ms(p.ms)) }
+
+test "VULTI: with one side alone knowing of several paths there is one" {
+    for (client, server) in [(0u32, 0u32), (8, 0), (0, 8)] {
+        let p = connected_roads(client, server, 1)?
+        defer end_roads(move p)
+        assert p.c.connected && !p.c.knows_ways() && open_road(mut p, 1) is .None
+        p.want = 100_000
+        assert run_transfer(mut p, 5000) is .Some(_)
+        assert p.faults.is_empty() && p.went.len() == 1 && p.c.ways.own.is_empty()
+    }
+}
+
+test "VULTI: without paths nothing that is said of them is taken, and none but 0 begins on either side" {
+    for (client, server) in [(0u32, 0u32), (8, 0), (0, 8)] {
+        let p = connected_roads(client, server, 1)?
+        defer end_roads(move p)
+        let now = at_ms(p.ms)
+        for id in 0..40u32 { assert !begin_way(mut p.c, id, road_address(1), true) && p.c.way.id == 0 }
+        let id = p.id ?? return
+        let looked = false
+        let _ = p.e.with(id) { mut c =>
+            for way in 0..40u32 { assert !begin_way(mut c, way, road_address(1), false) && c.way.id == 0 }
+            let told: [Frame] = [.PathAbandon { path: 1, code: 0 }, .PathStatus { path: 0, sequence: 1, backup: true }, .MaxPathId(8), .PathsBlocked(1)]
+            for f in told { assert (try take_way_frame(mut c, b"", f, now)) == .Err(.ProtocolViolation) }
+            assert c.ways.others.is_empty() && c.ways.spare.is_empty() && c.ways.own.is_empty()
+            looked = true
+        }
+        assert looked
+        for f in [Frame.PathAbandon { path: 1, code: 0 }, Frame.MaxPathId(8)] { assert (try take_way_frame(mut p.c, b"", f, now)) == .Err(.ProtocolViolation) }
+    }
+}
+
+test "VULTI: a path whose first datagram is damaged on the way is opened by the next" {
+    for seed in 1..6 {
+        let p = connected_roads(8, 8, seed)?
+        defer end_roads(move p)
+        run_until(mut p, 700)
+        assert open_road(mut p, 1) == .Some(1)
+        run_until(mut p, p.ms + 1)
+        let damaged: u64 = 0
+        for s in mut p.air { if s.to_server && s.road == 1 { s.bytes[s.bytes.len() - 1] ^= 1; damaged += 1 } }
+        assert damaged > 0
+        run_until(mut p, p.ms + 5000)
+        assert p.events.contains(.WayOpened { path: 1 }) && p.server_events.contains(.WayOpened { path: 1 })
+        let id = p.id ?? return
+        p.c.set_way(0, true, std.time.millis(0))
+        let _ = p.e.with(id) { mut c => c.set_way(0, true, std.time.millis(0)) }
+        p.want = 100_000
+        assert run_transfer(mut p, 10_000) is .Some(_) && p.faults.is_empty()
+    }
+}
+
+test "VULTI: a second path is opened, answered, and carries once the first is a backup" {
+    let p = connected_roads(8, 8, 1)?
+    defer end_roads(move p)
+    assert p.c.knows_ways() && p.c.way_stats().len() == 1
+    p.roads[1].delay = 2
+    assert open_road(mut p, 1) == .Some(1)
+    run_until(mut p, 700)
+    assert p.events.contains(.WayOpened { path: 1 }) && p.server_events.contains(.WayOpened { path: 1 })
+    let id = p.id ?? return
+    p.c.set_way(0, true, std.time.millis(0))
+    let _ = p.e.with(id) { mut c => c.set_way(0, true, std.time.millis(0)) }
+    run_until(mut p, 800)
+    let before = p.went.clone()
+    p.want = 1_000_000
+    assert run_transfer(mut p, 10_000) is .Some(_)
+    assert p.faults.is_empty()
+    // Nearly all of it went by path 1, both ways.
+    for side in 0..2 { assert p.went[1][side] - before[1][side] > 650 && p.went[0][side] - before[0][side] < 20 }
+    let used = p.c.way_stats()
+    assert used.len() == 2 && !used[0].is_used && used[1].is_used && used[1].rtt.ns < used[0].rtt.ns
+}
+
+test "VULTI: what waits to be sent grows with the window of the path that carries it" {
+    let p = connected_roads(8, 8, 1)?
+    defer end_roads(move p)
+    p.fast = true
+    p.roads[1].delay = 50
+    assert open_road(mut p, 1) == .Some(1)
+    run_until(mut p, 900)
+    let id = p.id ?? return
+    p.c.set_way(0, true, std.time.millis(0))
+    let _ = p.e.with(id) { mut c => c.set_way(0, true, std.time.millis(0)) }
+    run_until(mut p, 1200)
+    p.want = 40_000_000
+    let most: u64 = 0
+    while p.got[1] < p.want && p.ms < 9000 {
+        run_until(mut p, p.ms + 10)
+        for s in p.c.streams.slots { most = std.num.max<u64>(most, s.send.size) }
+    }
+    assert p.faults.is_empty() && p.got[1] == p.want
+    // At 1 MiB for each 100 ms it would take 3.8 s.
+    assert most >= 4 << 20
+    assert p.ms < 1200 + 2500
+}
+
+test "VULTI: a path that dies in the middle of a transfer is left, and nothing is lost" {
+    for seed in 1..6 {
+        let p = connected_roads(8, 8, seed)?
+        defer end_roads(move p)
+        assert open_road(mut p, 1, false, 15_000) == .Some(1)
+        run_until(mut p, 700)
+        let id = p.id ?? return
+        p.c.set_way(0, true, std.time.millis(0))
+        let _ = p.e.with(id) { mut c => c.set_way(0, true, std.time.millis(0)); c.set_way(1, false, std.time.millis(15_000)) }
+        p.want = 3_000_000
+        run_until(mut p, 760 + seed * 7)
+        assert p.got[1] < p.want
+        p.roads[1].dead = true
+        let died = p.ms
+        let had = p.got[1]
+        // Data goes on by the other long before the path is given up.
+        while p.got[1] == had && p.ms < died + 5000 { run_until(mut p, p.ms + 10) }
+        assert p.ms < died + 1000
+        assert run_transfer(mut p, 20_000) is .Some(_)
+        run_until(mut p, died + 25_000)
+        assert p.faults.is_empty()
+        assert p.events.contains(.WayClosed { path: 1 }) && p.server_events.contains(.WayClosed { path: 1 })
+        assert p.c.way_stats().len() == 1 && p.e.slots[0].connection[0].way_stats().len() == 1
+        // Its number is gone for good, and the next can be opened.
+        assert open_road(mut p, 2) == .Some(2)
+        run_until(mut p, p.ms + 500)
+        assert p.events.contains(.WayOpened { path: 2 }) && p.faults.is_empty()
+    }
+}
+
+test "VULTI: no key, path and number comes twice, whatever is lost, opened, closed and renewed" {
+    for seed in 1..13 {
+        let p = connected_roads(8, 8, seed)?
+        defer end_roads(move p)
+        for n in 0..4 { p.roads[n].delay = 5 + n * 10; p.roads[n].loss = seed % 4 * 3; p.roads[n].jitter = seed % 3 * 15 }
+        p.want = 400_000
+        let id = p.id ?? return
+        let opened: Vec<u32> = []
+        for step in 0..60 {
+            run_until(mut p, p.ms + 20 + roll(mut p, 150))
+            match roll(mut p, 6) {
+                0 | 1 => if open_road(mut p, 1 + roll(mut p, 3), roll(mut p, 2) == 0, 3000) is .Some(path) {
+                    // Never one that there was.
+                    assert !opened.contains(path) && path != 0
+                    opened.push(path)
+                }
+                2 => if !opened.is_empty() { let k = roll(mut p, opened.len()); let _ = p.c.close_way(opened[k], at_ms(p.ms)) }
+                3 => p.c.update_keys()
+                4 => { let _ = p.e.with(id) { mut c => c.update_keys() } }
+                _ => {
+                    let n = roll(mut p, 4)
+                    p.roads[n].dead = n != 0 && roll(mut p, 3) == 0
+                }
+            }
+            if step % 15 == 14 { p.want += 200_000 }
+        }
+        for n in 0..4 { p.roads[n].dead = false; p.roads[n].loss = 0 }
+        let done = run_transfer(mut p, 120_000)
+        assert p.faults == NO_FAULTS
+        assert done is .Some(_)
+        assert opened.len() > 5 && p.c.updates.sealing > 2 && p.sealed.len() > 1000
+    }
+}
+
+test "VULTI: a path's number is never open twice, on either side, however long ago it was" {
+    let p = connected_roads(8, 8, 3)?
+    defer end_roads(move p)
+    for path in 1..30u32 {
+        assert open_road(mut p, 1 + (path % 3).to_u64()) == .Some(path)
+        // Not while it is open.
+        assert !begin_way(mut p.c, path, road_address(1), true)
+        run_until(mut p, p.ms + 200)
+        assert p.events.contains(.WayOpened { path })
+        assert !begin_way(mut p.e.slots[0].connection[0], path, road_address(1), false)
+        assert p.c.close_way(path, at_ms(p.ms))
+        // Nor just after, nor once it is forgotten, with fresh IDs for it as a peer could send them.
+        for wait in [0u64, 200, 5000] {
+            run_until(mut p, p.ms + wait)
+            for old in 0..path + 1 {
+                assert !begin_way(mut p.c, old, road_address(2), true) && !begin_way(mut p.e.slots[0].connection[0], old, road_address(2), false)
+            }
+        }
+        assert p.c.ways.others.is_empty() && p.e.slots[0].connection[0].ways.others.is_empty()
+    }
+    assert p.faults == NO_FAULTS
+    // What is remembered of them doesn't grow with their number.
+    assert p.c.ways.numbers.below == 30 && p.c.ways.numbers.others.is_empty()
+    assert p.e.slots[0].connection[0].ways.numbers.below == 30 && p.e.slots[0].connection[0].ways.numbers.others.is_empty()
+    // The peer has as many IDs of ours as at first, and the endpoint knows no more.
+    assert p.c.ways.own.len() == 16 && p.e.slots[0].connection[0].ways.own.len() == 16 && p.e.routes.len() == 18
+}
+
+test "VULTI: a peer that leaves gaps for ever is remembered up to a limit, and one that asks for questions gets so many" {
+    let p = reaching_roads(1)?
+    defer end_roads(move p)
+    let now = at_ms(p.ms)
+    let id = p.id ?? return
+    let asked: u64 = 0
+    let _ = p.e.with(id) { mut c =>
+        // Path 1 stays unused, so none of the others can be forgotten.
+        for path in 2..6000u32 { let _ = try take_way_frame(mut c, b"", .PathAbandon { path, code: 0 }, now) }
+        assert c.ways.numbers.others.len() <= MOST_GAPS + 16 && c.ways.left_by_peer.others.len() <= MOST_GAPS + 16
+        assert c.ways.most < 5000
+        for _ in 0..5000 { if may_ask(mut c) { asked += 1 } }
+        assert asked == MOST_QUESTIONS
+        c.clock = later(c.clock, std.time.millis(1010))
+        for _ in 0..5000 { if may_ask(mut c) { asked += 1 } }
+        assert asked == MOST_QUESTIONS + 60
+        c.clock = later(c.clock, std.time.millis(100_000))
+        for _ in 0..5000 { if may_ask(mut c) { asked += 1 } }
+        assert asked == 2 * MOST_QUESTIONS + 60
+    }
+    assert asked > 0
+}
+
+/// How long until all of `want` has gone both ways; `limit` if it doesn't.
+priv fn steps_until(mut p: Roads, limit: u64) -> u64 {
+    let from = p.ms
+    while p.ms < from + limit {
+        run_until(mut p, p.ms + 5)
+        if p.got[0] == p.want && p.got[1] == p.want { return p.ms - from }
+    }
+    limit
+}
+
+test "VULTI: a client that has moved goes on by the relay's path as soon as that is back" {
+    for back in [100u64, 300, 1000, 2000, 5000] {
+        for seed in 1..4 {
+            let p = reaching_roads(seed)?
+            defer end_roads(move p)
+            p.roads[0].delay = 45
+            p.roads[1].delay = 45
+            assert open_road(mut p, 1, false, 15_000) == .Some(1)
+            run_until(mut p, 1500)
+            let id = p.id ?? return
+            p.c.set_way(0, true, std.time.millis(30_000))
+            p.c.set_way(1, false, std.time.millis(15_000))
+            let _ = p.e.with(id) { mut c => c.set_way(0, true, std.time.millis(30_000)); c.set_way(1, false, std.time.millis(15_000)) }
+            for _ in 0..20 { p.want += 100; assert steps_until(mut p, 3000) < 400 }
+            // Another network: both ways are gone, the app says so, and the relay's comes back.
+            p.roads[0].dead = true
+            p.roads[1].dead = true
+            p.want += 100
+            run_until(mut p, p.ms + 30)
+            p.c.way_changed(at_ms(p.ms))
+            run_until(mut p, p.ms + back)
+            p.roads[0].dead = false
+            p.c.way_changed(at_ms(p.ms))
+            assert steps_until(mut p, 40_000) < 2000
+            for _ in 0..5 { p.want += 100; assert steps_until(mut p, 3000) < 400 }
+            assert p.faults.is_empty()
+        }
+    }
+}
+
+test "VULTI: what was on its way by a path that is silent goes on by one that is opened meanwhile" {
+    for seed in 1..6 {
+        let p = connected_roads(8, 8, seed)?
+        defer end_roads(move p)
+        run_until(mut p, 700)
+        p.roads[0].dead = true
+        p.want = 50_000
+        // Long enough for its probes to be seconds apart.
+        run_until(mut p, 4000)
+        assert p.got[1] < p.want
+        assert open_road(mut p, 1) == .Some(1)
+        // The first path never comes back, and isn't given up either.
+        assert steps_until(mut p, 20_000) < 1000
+        // Nor is anything lost when it does come back and falls silent once more.
+        p.roads[0].dead = false
+        run_until(mut p, p.ms + 8000)
+        p.roads[1].dead = true
+        p.want += 50_000
+        assert steps_until(mut p, 20_000) < 3000
+        assert p.faults.is_empty() && p.c.way_stats().len() == 2
+    }
+}
+
+test "VULTI: what a path dropped doesn't wait for that path's own probe, however long its round trip once seemed" {
+    for seed in 1..6 {
+        let p = connected_roads(8, 8, seed)?
+        defer end_roads(move p)
+        run_until(mut p, 700)
+        // The relay's, which carries nothing while there is another.
+        p.c.set_way(0, true, std.time.millis(0))
+        let id = p.id ?? return
+        let _ = p.e.with(id) { mut c => c.set_way(0, true, std.time.millis(0)) }
+        // An answer after seconds, as by a relay that was away.
+        p.roads[0].delay = 4000
+        p.want = 100
+        run_until(mut p, 12_000)
+        assert p.got[1] == p.want
+        assert p.c.way_stats()[0].rtt.ns > 500_000_000
+        p.roads[0].delay = 20
+        p.roads[0].dead = true
+        p.want = 50_000
+        run_until(mut p, 12_050)
+        p.roads[0].dead = false
+        assert open_road(mut p, 1) == .Some(1)
+        assert steps_until(mut p, 20_000) < 1000
+        assert p.faults.is_empty() && p.c.way_stats().len() == 2
+    }
+}
+
+test "VULTI: numbers that are used up stay so, in any order" {
+    let n = WayNumbers {}
+    let so_far: Vec<u32> = []
+    for path in [3u32, 1, 7, 2, 0, 5, 4, 9, 7] {
+        use_up(mut n, path)
+        so_far.push(path)
+        for other in 0..12u32 { assert is_used_up(n, other) == so_far.contains(other) }
+    }
+    assert n.below == 6
+}
+
+/// `Roads` whose sides know the way through routers.
+priv fn reaching_roads(seed: u64, may: bool = true) -> Roads fails { BadServerConfig, BadClientConfig } {
+    let own = Endpoint.new(ServerConfig { identities: [bquic.tls.raw_identity([0x51; 32])], alpn: ["echo"], raw_keys: true, limits: Limits { paths: 7, nat_addresses: 32 } }, [5; 32])?
+    own.add_random(Vec.filled(4096, 9u8).view_of())
+    let config = ClientConfig { server_name: .Ip4 { addr: 0 }, roots: tls.TrustStore.new(), alpn: ["echo"], limits: Limits { paths: 7, nat_addresses: 32 } }
+    let made = try Connection.client(move config, road_address(0), [seed.to_u8(); 32], at_ms(0), std.time.Timestamp { ns: 0 }, .None,
+        .Some(bquic.tls.RawClient.new([0x52; 32], std.crypto.ed25519_public([0x51; 32]), [7; 64])))
+    let p = match move made {
+        .Ok(c) => Roads { c, e: move own, dice: seed * 7919 + 1 }
+        .Err(bad) => { own.wipe(); fail bad }
+    }
+    run_until(mut p, 500)
+    p.stream = (try p.c.open(.Bidi)).ok()
+    if may {
+        p.c.allow_reach(true, true)
+        if p.id is .Some(id) { let _ = p.e.with(id) { mut c => c.allow_reach(true, true) } }
+    }
+    p
+}
+
+test "VULTI: who is not allowed to look for a direct way hears no address, and nothing goes to one that it names" {
+    for (here, there) in [(false, false), (true, false), (false, true)] {
+        let p = reaching_roads(3, false)?
+        defer end_roads(move p)
+        let id = p.id ?? return
+        p.c.allow_reach(here, true)
+        let _ = p.e.with(id) { mut c => c.allow_reach(there, true); c.set_addresses([road_address(1)]) }
+        p.c.set_addresses([std.sys.SocketAddr.localhost(5001)])
+        // A client that does all it can: its own engine is made to ask, whatever it was told.
+        let held = p.c.reach.on
+        p.c.reach.on = true
+        if !here { p.c.set_addresses([std.sys.SocketAddr.localhost(5001)]) }
+        assert p.c.reach_out(at_ms(p.ms))
+        let asked: u64 = 0
+        for _ in 0..3000 {
+            run_until(mut p, p.ms + 1)
+            for s in p.air { if !s.to_server && s.road != 0 { asked += 1 } }
+            if !there { assert p.e.slots[0].connection[0].reach.theirs.is_empty() && p.e.slots[0].connection[0].reach.asked.is_empty() && p.e.slots[0].connection[0].reach.own.is_empty() }
+        }
+        if !there { assert asked == 0 && p.c.their_addresses().is_empty() && p.server_events.contains(.WayOpened { path: 1 }) == false } else { assert p.c.their_addresses() == [road_address(1)] }
+        p.c.reach.on = held
+        // The connection itself goes on.
+        p.want = 50_000
+        assert run_transfer(mut p, 10_000) is .Some(_) && p.faults == NO_FAULTS
+    }
+}
+
+test "VULTI: a direct way that is no longer allowed is forgotten on both sides" {
+    let p = reaching_roads(4)?
+    defer end_roads(move p)
+    let id = p.id ?? return
+    let _ = p.e.with(id) { mut c => c.set_addresses([road_address(1)]) }
+    run_until(mut p, 700)
+    assert p.c.their_addresses() == [road_address(1)]
+    let _ = p.e.with(id) { mut c => c.allow_reach(false) }
+    p.c.allow_reach(false)
+    p.c.set_addresses([std.sys.SocketAddr.localhost(5001)])
+    assert !p.c.reach_out(at_ms(p.ms)) && p.c.reach.own.is_empty()
+    run_until(mut p, 2000)
+    // It was told that the address is no more.
+    assert p.c.their_addresses().is_empty() && p.faults == NO_FAULTS
+}
+
+test "VULTI: addresses are told, asked and answered, and a path is opened where that worked" {
+    for seed in 1..6 {
+        let p = reaching_roads(seed)?
+        defer end_roads(move p)
+        assert p.c.knows_reach()
+        let id = p.id ?? return
+        // The server says three, of which one is nobody's and one can't be reached.
+        p.roads[2].dead = true
+        for n in 0..4 { p.roads[n].loss = seed * 8 }
+        let _ = p.e.with(id) { mut c => c.set_addresses([road_address(1), road_address(2), std.sys.SocketAddr.localhost(9)]) }
+        run_until(mut p, 1500)
+        // In whatever order they came.
+        for a in [road_address(1), road_address(2), std.sys.SocketAddr.localhost(9)] { assert p.c.their_addresses().contains(a) }
+        assert p.c.their_addresses().len() == 3
+        // Nothing to name yet.
+        assert !p.c.reach_out(at_ms(p.ms))
+        p.c.set_addresses([std.sys.SocketAddr.localhost(5001), std.sys.SocketAddr.localhost(5002)])
+        assert p.c.reach_out(at_ms(p.ms))
+        run_until(mut p, 9000)
+        assert p.faults == NO_FAULTS
+        assert p.events.contains(.WayOpened { path: 1 }) && p.server_events.contains(.WayOpened { path: 1 })
+        let ways = p.c.way_stats()
+        assert ways.len() == 2 && ways[1].address == road_address(1) && ways[1].backup
+        // An address that is gone is taken back.
+        let _ = p.e.with(id) { mut c => c.set_addresses([road_address(2)]) }
+        run_until(mut p, 11_000)
+        assert p.c.their_addresses() == [road_address(2)] && p.e.slots[0].connection[0].reach.own.len() == 1
+        p.want = 300_000
+        assert run_transfer(mut p, 60_000) is .Some(_) && p.faults == NO_FAULTS
+    }
+}
+
+test "VULTI: an answer counts only from where the question went, and nobody is asked for ever" {
+    let p = reaching_roads(2)?
+    defer end_roads(move p)
+    let id = p.id ?? return
+    let _ = p.e.with(id) { mut c => c.set_addresses([road_address(1)]) }
+    run_until(mut p, 700)
+    p.c.set_addresses([std.sys.SocketAddr.localhost(5001)])
+    p.roads[1].dead = true
+    let before = p.went[0]
+    assert p.c.reach_out(at_ms(p.ms))
+    // The right words from elsewhere.
+    run_until(mut p, p.ms + 5)
+    assert p.c.reach.asked.len() > 0
+    let asked = p.c.reach.asked[0]
+    assert !take_stray_answer(mut p.c, road_address(3), asked.data) && !take_stray_answer(mut p.c, asked.to, b"notthese") && p.c.reach.open.is_empty()
+    run_until(mut p, p.ms + 30_000)
+    // Nine questions each, and what a quiet connection says.
+    assert p.c.reach.again_at is .None && p.e.slots[0].connection[0].reach.again_at is .None
+    assert p.went[0][0] - before[0] < 40 && p.went[0][1] - before[1] < 40 && p.c.way_stats().len() == 1
+    // Later answers to the last question still count.
+    let last = p.c.reach.asked[p.c.reach.asked.len() - 1]
+    assert take_stray_answer(mut p.c, last.to, last.data) && p.faults == NO_FAULTS
+}
+
+priv fn v4(ip: [u8; 4], port: u16) -> std.sys.SocketAddr { std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_octets(ip), port) }
+
+test "VULTI: what may be asked" {
+    for (ip, port, may) in [([127u8, 0, 0, 1], 5u16, false), ([127, 9, 9, 9], 5, false), ([192, 168, 1, 2], 5, true), ([192, 168, 1, 2], 0, false), ([0, 0, 0, 0], 5, false), ([224, 0, 0, 251], 5353, false), ([255, 255, 255, 255], 5, false)] {
+        assert may_be_asked(v4(ip, port), false) == may
+        // For tests this machine too, and nothing else.
+        assert may_be_asked(v4(ip, port), true) == (may || ip[0] == 127)
+    }
+    let here: [u8; 16] = [0; 16]
+    here[15] = 1
+    for o in [[0u8; 16], [0xff; 16], here, [0xfd, 0x15, 0x70, 0x7a, 0x51, 0x0b, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7]] {
+        let a = std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets(o), 5)
+        assert !may_be_asked(a, false) && may_be_asked(a, true) == (o == here)
+    }
+    for o in [[0xfdu8, 0x15, 0x70, 0x7a, 0x51, 0x0c, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7], [0x20, 1, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]] { assert may_be_asked(std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets(o), 5), false) }
+    // IPv4 written as IPv6 is the same address.
+    assert plain(std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 192, 0, 2, 1]), 7)) == v4([192, 0, 2, 1], 7)
+}
+
+test "VULTI: a quiet connection says one word every five seconds, with several paths too" {
+    let p = connected_roads(8, 8, 1)?
+    defer end_roads(move p)
+    assert open_road(mut p, 1) == .Some(1)
+    run_until(mut p, 2000)
+    let before = p.went.clone()
+    run_until(mut p, 102_000)
+    // On each path a PING from one side or both, and its answer, 20 times.
+    for path in 0..2 { for side in 0..2 { assert p.went[path][side] - before[path][side] <= 42 } }
+    assert p.faults == NO_FAULTS && p.c.way_stats().len() == 2
+}

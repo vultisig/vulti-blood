@@ -1,0 +1,36 @@
+/// For checks/net/iroh/nonce/run.sh alone, which puts it beside the package: the package's own sealing and opening, with keys as they are given.
+namespace bquic
+
+/// Key 0: AES-128, from a client's connection ID as RFC 9001 section 5.2 has it; 1: AES-256, 2: ChaCha20, both with an IV. Test keys only.
+priv fn given_key(suite: u64, key: [u8], iv: [u8]) -> PacketKey {
+    if suite == 0 {
+        let s = initial_secrets(key)
+        let k = derive_packet_key(s.client)
+        let InitialSecrets { client, server } = move s
+        client.wipe()
+        server.wipe()
+        return k
+    }
+    let b = PacketKeyBody { suite: if suite == 1 { .Aes256GcmSha384 } else { .ChaCha20Poly1305Sha256 }, aes: std.crypto.Wipe.wipe_blank(), chacha: [0; 32], iv: [0; 12] }
+    let _ = std.slice.copy_bytes(mut b.iv, iv)
+    if suite == 1 { let made = try b.aes.init_in_place(key); assert made.is_ok() } else { let _ = std.slice.copy_bytes(mut b.chacha, key) }
+    PacketKey { body: [b] }
+}
+
+pub fn door_seal(suite: u64, key: [u8], iv: [u8], path: u32, number: u64, header: [u8], payload: [u8]) -> Option<Vec<u8>> {
+    let k = given_key(suite, key, iv)
+    defer end_packet_key(move k)
+    let out = std.bytes.Bytes.new()
+    // In three pieces, as packets are written.
+    let (a, b) = (payload.len() / 3, payload.len() / 2)
+    let ok = (try seal_payload(k, path, number, header, payload[..a], payload[a..b], payload[b..], mut out)).is_ok()
+    if ok { .Some(out.view_of().to_vec()) } else { .None }
+}
+
+pub fn door_open(suite: u64, key: [u8], iv: [u8], path: u32, number: u64, header: [u8], sealed: [u8]) -> Option<Vec<u8>> {
+    let k = given_key(suite, key, iv)
+    defer end_packet_key(move k)
+    let out = std.bytes.Bytes.new()
+    let ok = (try open_payload(k, path, number, header, sealed, mut out)).is_ok()
+    if ok { .Some(out.view_of().to_vec()) } else { .None }
+}

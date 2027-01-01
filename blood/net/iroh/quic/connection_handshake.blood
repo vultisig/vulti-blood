@@ -210,6 +210,8 @@ priv fn accept_parameters(mut c: Connection) fails { TransportError } {
     if p.preferred_address is .Some(a) {
         add_peer_id(mut c.peer_ids, PeerId { sequence: 1, id: a.connection_id, reset_token: .Some(a.stateless_reset_token) }, 0)?
     }
+    agree_on_ways(mut c, p)?
+    agree_to_reach(mut c, p)
     // Local and remote are as the peer sees it (RFC 9000 section 18.2).
     let ours = c.recovery.role
     c.streams.first_limits[kind_of(ours, .Bidi)] = p.initial_max_stream_data_bidi_remote
@@ -236,6 +238,7 @@ priv fn confirm(mut c: Connection, now: std.time.Instant) {
     confirm_handshake(mut c.recovery, now)
     discard_keys(mut c, .Initial, now)
     discard_keys(mut c, .Handshake, now)
+    issue_ids(mut c)
 }
 
 /// Throws away the keys of `space`, with all that was sent or still had to be (RFC 9001 section 4.9).

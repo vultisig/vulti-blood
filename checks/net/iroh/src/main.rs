@@ -405,6 +405,57 @@ async fn take_up(how: &str) -> Any<()> {
     Ok(())
 }
 
+/// Packets as the released iroh seals them: rustls' own call, which noq-proto 1.7.0 makes (`crypto/rustls.rs`). A line for each: suite, key,
+/// IV, path, number, header, payload, sealed, all in hex. For AES-128 the key is a client's connection ID, and the keys are the client's
+/// first ones from it (RFC 9001, 5.2), for rustls takes none of 16 bytes; the IV is empty then.
+fn packet_key(suite: u8, k: &[u8], iv: &[u8]) -> Box<dyn rustls::quic::PacketKey> {
+    use rustls::crypto::ring::cipher_suite as cs;
+    let all = [cs::TLS13_AES_128_GCM_SHA256, cs::TLS13_AES_256_GCM_SHA384, cs::TLS13_CHACHA20_POLY1305_SHA256];
+    let rustls::SupportedCipherSuite::Tls13(s) = all[suite as usize] else { unreachable!() };
+    let quic = s.quic.unwrap();
+    if suite == 0 { return rustls::quic::Suite { suite: s, quic }.keys(k, rustls::Side::Client, rustls::quic::Version::V1).local.packet }
+    let (k, iv): ([u8; 32], [u8; 12]) = (k.try_into().unwrap(), iv.try_into().unwrap());
+    quic.packet_key(rustls::crypto::cipher::AeadKey::from(k), rustls::crypto::cipher::Iv::from(iv))
+}
+fn unhex(s: &str) -> Vec<u8> { (0..s.len() / 2).map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap()).collect() }
+fn seal(n: u64) -> Any<()> {
+    // Known numbers and not chance: the same cases each time.
+    let mut x = 0x9e37_79b9_7f4a_7c15u64;
+    let mut roll = || { x ^= x << 13; x ^= x >> 7; x ^= x << 17; x };
+    let paths = [0u32, 1, 2, 3, 7, 255, 256, 65_535, 1 << 24, 1 << 31, u32::MAX];
+    let numbers = [0u64, 1, 2, 255, 65_536, u32::MAX as u64, 1 << 32, (1 << 62) - 1];
+    for i in 0..n {
+        let suite = (i % 3) as u8;
+        let mut bytes = |n: usize| (0..n).map(|_| (roll() >> 24) as u8).collect::<Vec<u8>>();
+        let (k, iv) = if suite == 0 { (bytes(8 + (i % 13) as usize), vec![]) } else { (bytes(32), bytes(12)) };
+        let header = bytes(1 + (i % 40) as usize);
+        let payload = bytes(1 + (i * 7 % 1400) as usize);
+        let path = if i % 2 == 0 { paths[(i / 2) as usize % paths.len()] } else { roll() as u32 };
+        let number = if i % 4 < 2 { numbers[(i / 4) as usize % numbers.len()] } else { roll() >> 2 };
+        let mut b = payload.clone();
+        let tag = packet_key(suite, &k, &iv).encrypt_in_place_for_path(path, number, &header, &mut b)?;
+        b.extend_from_slice(tag.as_ref());
+        println!("{suite} {} {} {path} {number} {} {} {}", hex(&k), if iv.is_empty() { "-".into() } else { hex(&iv) }, hex(&header), hex(&payload), hex(&b));
+    }
+    Ok(())
+}
+/// Opens what the other side sealed, by the same lines on standard input.
+fn open() -> Any<()> {
+    let (mut good, mut bad) = (0, 0);
+    for l in std::io::stdin().lines() {
+        let l = l?;
+        let w: Vec<&str> = l.split(' ').collect();
+        if w.len() != 8 { continue }
+        let mut b = unhex(w[7]);
+        let k = packet_key(w[0].parse()?, &unhex(w[1]), &if w[2] == "-" { vec![] } else { unhex(w[2]) });
+        let is_right = k.decrypt_in_place_for_path(w[3].parse()?, w[4].parse()?, &unhex(w[5]), &mut b).is_ok_and(|p| hex(p) == w[6]);
+        if is_right { good += 1 } else { bad += 1 }
+    }
+    println!("opened by the released library's code: {good} of {}", good + bad);
+    if bad > 0 || good == 0 { return Err("not all opened".into()) }
+    Ok(())
+}
+
 async fn run() -> Any<()> {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let is_plain = a.last().is_some_and(|x| x == "plain");
@@ -413,6 +464,8 @@ async fn run() -> Any<()> {
         Some("serve") => serve(key(&a[1])?, a[2].parse()?, key(&a[3])?.public(), is_plain).await,
         Some("dial") => dial(key(&a[1])?, key(&a[2])?.public(), a[3].parse()?, is_plain).await,
         Some("export") => export(&a),
+        Some("seal") => seal(a[1].parse()?),
+        Some("open") => open(),
         Some("beat") => beat(key(&a[1])?, key(&a[2])?.public(), a[3].parse()?).await,
         Some("give-up") => give_up(&a[1], a[2].parse()?, &a[3]).await,
         Some("crowd") => crowd(&a[1], a[2].parse()?, &a[3]).await,

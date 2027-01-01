@@ -39,7 +39,7 @@ priv fn capped_probe(base: i64, count: u64, step: i64) -> std.time.Duration {
 
 /// When to send a PING if nothing else is sent or comes.
 priv fn beat_due(c: Connection) -> Option<std.time.Instant> {
-    if !c.is_iroh || !c.connected { return .None }
+    if !c.is_iroh || !c.connected || c.way.until is .Some(_) || (c.way.id != 0 && !c.path.validated) { return .None }
     .Some(later(c.beat_from, std.time.Duration { ns: BEAT_NS }))
 }
 
@@ -49,6 +49,15 @@ priv fn beat_due(c: Connection) -> Option<std.time.Instant> {
 pub fn Connection.way_changed(mut c: Connection, now: std.time.Instant) {
     if !c.is_iroh || !(c.phase is .Open) { return }
     advance_clock(mut c, now)
+    // Every path is asked: which of them are left nobody knows yet.
+    for id in way_ids(c) { if id != 0 && turn_to(mut c, id) { ask_way(mut c) } }
+    let _ = turn_to(mut c, 0)
+    ask_way(mut c)
+}
+
+/// The same for the path at hand.
+priv fn ask_way(mut c: Connection) {
+    if c.way.until is .Some(_) || (c.way.id != 0 && !c.path.validated) { return }
     c.recovery.pto_count = 0
     if c.confirmed { use_next_id(mut c.peer_ids) }
     for space in SPACES {

@@ -93,13 +93,13 @@ class Released:
         return time.time() - t, 0
 
 class Relay:
-    """The real iroh-relay. By HTTPS on `port` with `certs` (relay/certs.sh's folder)."""
+    """The real iroh-relay. By HTTPS on `port` with `certs` (relay/certs.sh's folder). `also`: another URL that logins may be for."""
     program = None
-    def __init__(self, port, certs="", delay=0):
+    def __init__(self, port, certs="", delay=0, also=""):
         self.port, self.url, self.p = port, f"https://localhost:{port}/" if certs else f"http://127.0.0.1:{port}/", None
         self.file = f"relay{port}.toml"
         with open(self.file, "w") as f:
-            f.write(f'enable_relay = true\nhttp_bind_addr = "127.0.0.1:{port + 2000 if certs else port}"\nenable_metrics = false\nenable_quic_addr_discovery = false\nrelay_urls = ["{self.url}"]\n')
+            f.write(f'enable_relay = true\nhttp_bind_addr = "127.0.0.1:{port + 2000 if certs else port}"\nenable_metrics = false\nenable_quic_addr_discovery = false\nrelay_urls = ["{self.url}"{also and f', "{also}"'}]\n')
             if certs: f.write(f'[tls]\nhttps_bind_addr = "127.0.0.1:{port}"\nhostname = "localhost"\ncert_mode = "Manual"\nmanual_cert_path = "{certs}/good.pem"\nmanual_key_path = "{certs}/good.key"\nprod_tls = false\n')
         self.args = [Relay.program, *([] if certs else ["--dev"]), "--config-path", self.file]
         self.up()

@@ -5,7 +5,7 @@ namespace iroh_app
 const CONNECT: std.os.Timespec = std.os.Timespec { sec: 1, nsec: 500_000_000 }
 
 /// An answer for the asker `mark`.
-linear struct Answer { mark: u64, fd: Vec<std.os.Fd>, trusted: bool }
+linear struct Answer { mark: u64, fd: Vec<std.os.Fd>, trusted: bool, places: Vec<std.sys.SocketAddr> = [] }
 
 linear struct Desk {
     answers: std.sync.Channel<Answer>
@@ -44,11 +44,12 @@ fn Desk.connect(mut d: Desk, mark: u64, host: str, port: u16) -> bool needs { st
     match move std.sys.Thread.spawn((mark, host.clone(), port, d.answers.sink(), d.wake.share()), std.sys.Thread.Options { name: .Some("iroh-dial") }, { move x =>
         let (m, name, p, to, w) = move x
         let fd: Vec<std.os.Fd> = Vec.new_linear()
-        for a in looked_up(name, p) {
+        let places = looked_up(name, p)
+        for a in places {
             if !fd.is_empty_linear() { break }
             match move try std.sys.Net.connect(a, .Some(CONNECT)) { .Ok(f) => fd.push_linear(move f), .Err(_) => {} }
         }
-        say(to, w, Answer { mark: m, fd: move fd, trusted: false })
+        say(to, w, Answer { mark: m, fd: move fd, trusted: false, places })
         to.release()
         w.release()
     }) {
