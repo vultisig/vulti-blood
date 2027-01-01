@@ -364,6 +364,8 @@ fn code_joined(mut s: App, move whole: vault.entry.Totp) needs { app.device.Disk
     login_done(mut s, p, me)
     if gave && others_ask(s) { std.text.zeroize(mut t.secret); next_ask(mut s); return }
     s.items.asked.sent = gave
+    // Answered: closing declines nothing any more, and has the moment of its own (`stays`).
+    s.items.asked.since = 0
     s.items.asked.code = .Some(move t)
     s.items.asked.fresh = true
     s.items.asked.timed = false
