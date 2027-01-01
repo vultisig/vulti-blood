@@ -37,4 +37,8 @@ p=$(dirname "$old"); if [ -f "$p/setup-255.msi" ]; then
     l=$(listed); ok "and is in the list by the number that a person knows, alone: $(echo $l)" test "$l" = 26.256; ok "26.255 is refused now" no msi /i "$p/setup-255.msi"
     ok "26.256 again over itself" msi /i "$p/setup-256.msi"; ok "and the list says the same" test "$(listed)" = 26.256; ok "off again" msi /x "$p/setup-256.msi"; ok "and the list has nothing" test -z "$(listed)"
 fi
+# Each older one that is beside it (runner-build.sh, when ONLY has "from"), straight to this one.
+for f in "$p"/from-*.msi; do [ -f "$f" ] || continue; x=$(basename "$f" .msi); x=${x#from-}
+    ok "$x goes on" msi /i "$f"; ok "and is in the list" test "$(listed)" = "$x"; ok "$V over $x" msi /i "$old"; ok "and the list has it alone" test "$(listed)" = "$V"; ok "$x is refused now" no msi /i "$f"
+    ok "the vault's folder is as it was" test "$(cat "$L/$N/slots/a")" = vault; ok "off again" msi /x "$old"; ok "and the list has nothing" test -z "$(listed)"; done
 rm "$L/$N/slots/a"; rmdir "$L/$N/slots" "$L/$N" "$D"; find "$D" "$L/$N" 2>/dev/null | head; echo "$good went well, $bad did not"; [ $bad = 0 ]
