@@ -58,8 +58,17 @@ test "the relay for the pair: not the nearest to one of them but the shortest wa
 
 test "what a device says of its relays: the five nearest, each once, in one order; and nothing that cannot be" {
     assert said(ways.nearest(far("iroh:c:30 iroh:a:10 iroh:b:10 tailcat:a:10 iroh:d:40 iroh:e:50 iroh:f:60")?)) == "iroh:a:10 tailcat:a:10 iroh:b:10 iroh:c:30 iroh:d:40 "
+    // No finer than 10 ms, and never nearer than it is.
+    assert said(ways.nearest(far("iroh:a:0 iroh:b:11 iroh:c:20")?)) == "iroh:a:10 iroh:b:20 iroh:c:20 "
     assert said(ways.nearest(far("iroh:a:30 iroh:a:10 iroh:a:20 iroh:b:9999")?)) == "iroh:a:10 "
     // A number that cannot be takes part in no sum.
     let wild = [ways.Far { library: "iroh", relay: "a", ms: std.u64.MAX }]
     assert chosen(ways.between(wild, wild, std.u64.MAX)) == ""
+}
+
+test "the times are said only where a better relay could come of it" {
+    let mine = far("iroh:a:80 iroh:b:200")?
+    assert ways.worth_saying(mine, 100) && !ways.worth_saying(mine, 99) && !ways.worth_saying(mine, 40) && !ways.worth_saying([], 1000)
+    // Where it is not worth it there is no relay to be found, whatever the other side had said.
+    assert chosen(ways.between(mine, far("iroh:a:0 iroh:b:0")?, 99)) == ""
 }

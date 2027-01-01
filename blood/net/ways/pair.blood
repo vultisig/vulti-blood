@@ -12,11 +12,15 @@ const LEAST: u64 = 20
 /// No relay on earth is farther, and none is nearer than that.
 const FARTHEST: u64 = 5000
 
+/// Times are told no finer than that, for what they say of where a device is.
+const COARSE: u64 = 10
+
 /// The nearest of `all`, as they are said to the other side: each once, in an order that the same times give again.
 pub fn nearest(all: [Far]) -> Vec<Far> {
     let out: Vec<Far> = []
-    for f in all {
-        if f.ms > FARTHEST || f.relay.is_empty() { continue }
+    for x in all {
+        if x.ms > FARTHEST || x.relay.is_empty() { continue }
+        let f = Far { library: x.library.clone(), relay: x.relay.clone(), ms: std.num.max((x.ms + COARSE - 1) / COARSE, 1) * COARSE }
         // Measured twice: the shorter counts.
         if out.any({ o => o.library == f.library && o.relay == f.relay && o.ms <= f.ms }) { continue }
         out.retain { o => o.library != f.library || o.relay != f.relay }
@@ -31,6 +35,10 @@ pub fn nearest(all: [Far]) -> Vec<Far> {
 }
 
 fn before(a: Far, b: Far) -> bool { if a.ms != b.ms { a.ms < b.ms } else if a.relay != b.relay { a.relay < b.relay } else { a.library < b.library } }
+
+/// Whether the other side has to hear of these at all: `now` is how long the way in use takes, by a relay. Any relay takes at least as long as it is from this device, so where
+/// even the nearest leaves nothing to win, nothing is told.
+pub fn worth_saying(mine: [Far], now: u64) -> bool { mine.any({ f => f.ms <= FARTHEST && f.ms + std.num.max(LEAST, now / 5) <= now }) }
 
 /// The relay by which these two are nearest, if it is worth a change: `now` is how long the way in use takes there and back, by a relay. The time is the sum of both.
 /// None where a direct way is used: the caller does not ask then.
