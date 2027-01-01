@@ -159,26 +159,34 @@ try:
     elif part == "ask":
         # A locked device asks for a code, as a person does; the other is open at its list and at rest. REST=5: seconds. FROM=lock: it was open before and was locked, AFTER=2,5: so many seconds after the unlock, in turn; else it began locked.
         after = [float(x) for x in os.environ.get("AFTER", "2").split(",")]
-        rest = float(os.environ.get("REST", "5")); lock = os.environ.get("FROM", "") == "lock"; M = "ada@mail.example · 2FA"; got, there = [], []
+        door = os.environ.get("BY", "") == "browser"; away = float(os.environ.get("AWAY", "0")); back = []; rest = float(os.environ.get("REST", "5")); lock = os.environ.get("FROM", "") == "lock"; M = "ada@mail.example · 2FA"; got, there = [], []
         k = a / "kit" / "code.json"; k.write_text(json.dumps({"type": "add-code", "host": "www.amber.example", "username": "ada@mail.example", "text": "otpauth://totp/amber.example:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=amber.example"}))
+        for h in (a, b):
+            for n, j in (("query", {"type": "query", "host": "www.amber.example"}), ("used", {"type": "used", "host": "www.amber.example", "username": "ada@mail.example"})): (h / "kit" / f"{n}.json").write_text(json.dumps(j))
         pa = walk(ns, env, "a", a, "set-a", OPEN + "\n".join(form("www.amber.example", "Test-1!amber") + ["type\t#1\tada@mail.example", "press\tSave\t2", "rest\t1", "browser\t/x/code.json", "rest\t8", "lock", "wait\tlocked\t9", "rest\t1", "end"]) + "\n")
         pb = walk(ns, env, "b", b, "set-b", OPEN + "seen\twww.amber.example\tTest-1!amber\t15\nrest\t6\nlock\nwait\tlocked\t9\nrest\t1\nend\n"); pa.wait(90); pb.wait(90)
         for i in range(N):
             d = new / f"k{i}"; d.mkdir(); [shutil.copytree(h, d / h.name) for h in (a, b)]
-            pa = walk(ns, env, "a", d / "a", f"k{i}-a", OPEN + f"shown\t{M}\t{rest + 75 + max(after)}\npress\tShare\t3\nrest\t20\nend\n")
-            pb = walk(ns, env, "b", d / "b", f"k{i}-b", (OPEN + f"rest\t{after[i % len(after)]}\nlock\n" if lock else "") + f"wait\tlocked\t8\nrest\t{rest + (0 if lock else 3)}\ntype\tSite, App or File\twww.amber.example\npress\tGet\t3\nrest\t75\nend\n")
-            z = time.time() + rest + 80 + max(after)
+            pa = walk(ns, env, "a", d / "a", f"k{i}-a", OPEN + f"shown\t{M}\t{rest + 75 + away + max(after)}\npress\tShare\t3\nrest\t20\nend\n")
+            pb = walk(ns, env, "b", d / "b", f"k{i}-b", (OPEN + f"rest\t{after[i % len(after)]}\nlock\n" if lock else "") + f"wait\tlocked\t8\nrest\t{rest + (0 if lock else 3)}\n" + ("browser\t/x/query.json\nbrowser\t/x/used.json\n" if door else "type\tSite, App or File\twww.amber.example\npress\tGet\t3\n") + ("coded\t75\n" if door else "") + f"rest\t{75 + away}\nend\n")
+            stopped = woke = 0; born = time.time(); z = time.time() + rest + 80 + away + max(after)
             while time.time() < z:
                 r = rows(f"k{i}-a"); q = rows(f"k{i}-b")
                 if any(x[1] == "shown" for x in r) or pb.poll() is not None: break
                 time.sleep(.2)
-            time.sleep(1); q = rows(f"k{i}-b"); r = rows(f"k{i}-a"); p = [x for x in q if x[1] == "press"]; c = [x for x in r if x[1] == "shown" and x[0]]
+                if away and not stopped and time.time() > born + rest: os.killpg(pa.pid, signal.SIGSTOP); stopped = time.time(); dead = subprocess.run(inside(ns[0], ["ss", "-K", "-tuna"]), capture_output=True, text=True) if os.environ.get("DEAD") else None
+                if away and stopped and time.time() > stopped + 3 + away and not woke: woke = now(); dead and subprocess.run(inside(ns[0], ["ss", "-K", "-tuna"]), capture_output=True); os.killpg(pa.pid, signal.SIGCONT)
+            time.sleep(3 if door else 1); q = rows(f"k{i}-b"); r = rows(f"k{i}-a"); p = [x for x in q if x[1] == "browser"][-1:] if door else [x for x in q if x[1] == "press"]; c = [x for x in r if x[1] == "shown" and x[0]]
             if not (p and p[-1][0]): print("     the script:", [x[3] for x in q][-4:], flush=True)
-            got.append(c[0][2] - int(p[-1][3].split("from=")[1].split()[0]) if c and p and p[-1][0] and "from=" in p[-1][3] else None)
+            got.append(c[0][2] - int(p[-1][3].split("from=")[1].split()[0]) if c and p and p[-1][0] and "from=" in p[-1][3] else c[0][2] - p[-1][2] if door and c and p else None)
+            if woke and c: print(f"     after it woke: {c[0][2] - woke}", flush=True)
+            if door:
+                t = [x for x in q if x[1] == "coded" and x[0]]; u = [x for x in r if x[1] == "press" and "from=" in x[3]]; back.append(t[0][2] - int(u[-1][3].split("from=")[1].split()[0]) if t and u else None)
             for x in (pa, pb):
                 if x.poll() is None: os.killpg(x.pid, signal.SIGTERM); x.wait()
             shutil.rmtree(d); print(f"     {i}{f', locked {after[i % len(after)]:g} s after the unlock' if lock else ''}: {got[-1]}", flush=True)
-        say(f"{way} a locked device asks, {'locked just before' if lock else 'begun locked'}, at rest for {rest:g} s: to the card on the other", got, N)
+        say(f"{way} a locked device asks, {'locked just before' if lock else 'begun locked'}, at rest for {rest:g} s{', by the browser' if door else ''}{f', the other away for {away:g} s more' if away else ''}: to the card on the other", got, N)
+        if door: say(f"{way} Share to the code at the browser", back, N)
     elif part == "first":
         got = []; x = new / "x"; x.mkdir(); shutil.copy(a / "kit" / "picture.png", x)
         for i in range(N):

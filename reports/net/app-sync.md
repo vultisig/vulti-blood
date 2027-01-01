@@ -64,6 +64,21 @@ The bare link carries 23 MB/s here by one plain TCP connection. 10 MB by iroh is
 Files that come faster than they go stood in front of every code before: 11 of 40 came within 9 s. With code-beside-file all came, 117 of 117 by the relay. The 1,045 is the second round on a line that had just begun.
 An app takes about 40 asks in seven minutes and then says "Too many tries. Wait a minute.": a run has to stay under that.
 
+### A device that was at rest, and one that slept
+
+From Get on a locked device to the card on the other, 100 logins, by the relay. At rest for 5 minutes: tailcat 719 / 871 (20), iroh 470 / 587 (20), with main 4448's ask-goes.
+
+The other device sleeps: its app is stopped from 3 s before the ask and its connections are cut, and its phone's word that it runs again is given as it goes on. From that moment to the card.
+"Before" is `vulti-wip/ways-app` 213d3c0e2 with main, "now" `vulti-wip/woken` 4ca88b5be on it, which is not landed; both built with one way at a time, as for people.
+
+| asleep for, after the ask | before, tailcat | now | before, iroh | now |
+|---|---|---|---|---|
+| 5 s | 1,664 / 1,680 (6) | 841 / 856 (6) | 380 / 406 (6) | 345 / 366 (6) |
+| 30 s | 223 / 264 (6) | 217 / 220 (6) | 664 / 782 (6) | 627 / 648 (6) |
+| 90 s | 2,660 / 2,752 (5) | 774 / 791 (5) | 2,707 / 2,757 (5) | 634 / 653 (5) |
+
+`AWAY=90 DEAD=1 REST=10 ... ask N`. A real phone's sleep is not measured.
+
 ## Three devices
 
 [three-devices.md](three-devices.md).
