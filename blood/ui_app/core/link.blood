@@ -545,6 +545,8 @@ pub fn Channel.send(mut c: Channel, move o: Out) needs { Link } fails { app.call
     if m.t == "blob" || m.t == "blob_none" { c.files.push(move m) } else { c.waits.push(move m) }
     c.flush()?
 }
+/// Whether the line has room for more of what nobody waits for; the bell rings when it has.
+pub fn Channel.room(c: Channel) -> bool needs { Link } { Link.room(c.sid, c.host) }
 /// Whether the pieces of files that were given to `send` are on their way: then there may be another.
 pub fn Channel.hungry(c: Channel) -> bool { c.files.is_empty() }
 /// What waits, as far as there is room; `next` does it in each turn.

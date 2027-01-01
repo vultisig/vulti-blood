@@ -439,8 +439,9 @@ static LRESULT CALLBACK lock_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_ENDSESSION && w) e = OTHER_ACCOUNT;
     if (e) {
         heard(e);
-        // Windows goes on when this returns, and gives a program two seconds before it sleeps: the vault locks first.
-        if (e == SLEEP || m == WM_ENDSESSION) WaitForSingleObject(g_dealt, 1500);
+        // Windows goes on when this returns, and gives a program two seconds before it sleeps and five at the end of a session: the vault locks first, and what
+        // was pressed Save on is written.
+        if (e == SLEEP || m == WM_ENDSESSION) WaitForSingleObject(g_dealt, m == WM_ENDSESSION ? 4000 : 1500);
     }
     if (m == SAID || (m == WM_TIMER && w == EACH_MINUTE)) { remind(h); return 0; }
     if (m == CLICKED) { int what = LOWORD(l); if (what == NIN_SELECT || what == NIN_KEYSELECT || what == NIN_BALLOONUSERCLICK) bring_window(); return 0; }

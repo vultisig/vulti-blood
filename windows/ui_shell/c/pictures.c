@@ -236,6 +236,22 @@ struct VpAccess { const VpAccessVtbl *lpVtbl; };
 #define IMG(T) __x_ABI_CWindows_CGraphics_CImaging_CI##T
 #define BUF(T) __x_ABI_CWindows_CStorage_CStreams_CI##T
 
+// Windows keeps no promise about what it frees: the copy of the page that it read is wiped before it is let go. MemoryBuffer.h is for C++ only, too.
+typedef struct VpBytes VpBytes;
+typedef struct { IUnknownVtbl unknown; HRESULT (STDMETHODCALLTYPE *GetBuffer)(VpBytes *, BYTE **, UINT32 *); } VpBytesVtbl;
+struct VpBytes { const VpBytesVtbl *lpVtbl; };
+static void wiped_bitmap(IMG(SoftwareBitmap) *bitmap) {
+    static const IID memory_id = { 0xfbc4dd2a,0x245b,0x11e4,{0xaf,0x98,0x68,0x94,0x23,0x26,0x0c,0xf8} }, bytes_id = { 0x5b0d3235,0x4dba,0x4d44,{0x86,0x5e,0x8f,0x1d,0x0e,0x4f,0xd0,0x4d} };
+    IMG(BitmapBuffer) *lock = NULL; __x_ABI_CWindows_CFoundation_CIMemoryBuffer *memory = NULL; __x_ABI_CWindows_CFoundation_CIMemoryBufferReference *held = NULL; VpBytes *bytes = NULL; BYTE *b = NULL; UINT32 n = 0;
+    if (bitmap && SUCCEEDED(bitmap->lpVtbl->LockBuffer(bitmap, BitmapBufferAccessMode_Write, &lock)) && lock
+        && SUCCEEDED(lock->lpVtbl->QueryInterface(lock, &memory_id, (void **)&memory)) && memory && SUCCEEDED(memory->lpVtbl->CreateReference(memory, &held)) && held
+        && SUCCEEDED(held->lpVtbl->QueryInterface(held, &bytes_id, (void **)&bytes)) && bytes && SUCCEEDED(bytes->lpVtbl->GetBuffer(bytes, &b, &n)) && b) SecureZeroMemory(b, n);
+    if (bytes) bytes->lpVtbl->unknown.Release((IUnknown *)bytes);
+    GO(held); GO(memory); GO(lock);
+}
+// A string of Windows' own that nobody else reads any more: `get_Text` lends the very one that the result holds.
+static void wiped_string(HSTRING s) { UINT32 n = 0; const wchar_t *w = WindowsGetStringRawBuffer(s, &n); if (s && n) SecureZeroMemory((void *)w, n * sizeof *w); WindowsDeleteString(s); }
+
 // One little-endian byte count and UTF-8 text for each line. No partial read.
 // Async work receives an owned SoftwareBitmap, never borrowed Blood memory.
 uint64_t vp_words(const uint8_t *gray, uint64_t n, uint32_t width, uint32_t height, uint32_t ms, uint32_t limit, uint8_t *out, uint64_t cap) {
@@ -284,8 +300,14 @@ uint64_t vp_words(const uint8_t *gray, uint64_t n, uint32_t width, uint32_t heig
                 if (bytes > 0) { memcpy(out + used, &bytes, 4); used += 4 + bytes; } else ok = false;
             }
         }
-        WindowsDeleteString(word); GO(line);
+        wiped_string(word);
+        // Each word of the line has a string of its own.
+        __FIVectorView_1_Windows__CMedia__COcr__COcrWord *words = NULL; UINT32 many = 0;
+        if (line && SUCCEEDED(line->lpVtbl->get_Words(line, &words)) && words && SUCCEEDED(words->lpVtbl->get_Size(words, &many)))
+            for (UINT32 k = 0; k < many; ++k) { OCR(OcrWord) *one = NULL; HSTRING t = NULL; if (SUCCEEDED(words->lpVtbl->GetAt(words, k, &one)) && one && SUCCEEDED(one->lpVtbl->get_Text(one, &t))) wiped_string(t); GO(one); }
+        GO(words); GO(line);
     }
+    wiped_bitmap(bitmap);
     GO(lines); GO(result); GO(work); GO(bitmap);
     if (access) access->lpVtbl->unknown.Release((IUnknown *)access);
     GO(buffer); GO(buffers); GO(images); GO(engine); GO(factory);

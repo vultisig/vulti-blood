@@ -607,6 +607,28 @@ fn listed(move b: std.bytes.Bytes) -> Vec<Vec<u8>> fails { app.call.Fault } {
     let n = i.count(4) ?? { fail no("parts") }
     let out: Vec<Vec<u8>> = []
     for _ in 0..n { out.push(i.bytes() ?? { fail no("parts") }) }
+    if out.len() == 1 && out[0].len() > SMALL { return small_first(out[0]) }
+    out
+}
+
+/// What fits the first packets of a connection that was quiet, packed: more waits a whole way there and back, or two.
+const SMALL: u64 = 16384
+/// A change of some records as a delta for each, the smallest first, for each delta stands by itself. A login that was saved is 4 KB, and with it goes this device's
+/// Recent, up to 60: the login was seen when both had come. What is retired goes with the last, behind what takes its place.
+fn small_first(whole: [u8]) -> Vec<Vec<u8>> {
+    let m = try { app.link.read(whole)? } catch { app.call.Fault { .. } => return [whole.to_vec()] }
+    let all = m.raws("records")
+    if all.len() < 2 || all.len() > 16 || !m.has("retired") { return [whole.to_vec()] }
+    std.slice.sort_by(mut all, |a, b| a.len().cmp(b.len()))
+    let out: Vec<Vec<u8>> = []
+    for i in 0..all.len() {
+        let one = app.link.In {}
+        one.set("records", std.bytes.of_str("[${all[i]}]"))
+        let last = i + 1 == all.len()
+        one.set("retired", if last { m.raw("retired") ?? [] } else { std.bytes.of_str("{}") })
+        if last { if m.raw("batches") is .Some(b) { one.set("batches", b) } }
+        out.push(one.whole())
+    }
     out
 }
 
@@ -972,7 +994,7 @@ fn App.push_change(mut s: App) needs { app.link.Link } fails { app.call.Fault } 
     if now != had {
         for p in parts_for(s.open.stored.log, had)? {
             let d = app.link.message("delta")
-            d.bytes("delta", p)
+            d.log("delta", p)
             s.flow.ch.send(move d)?
         }
         s.flow.sketches.moved = s.now
