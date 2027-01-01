@@ -30,6 +30,8 @@ object Released {
                 "setup-third" -> d.setupQrs.poll(90, TimeUnit.SECONDS)!!.second
                 // A member, with the lines of checks/net/members/Fleet.kt: sharing with another person by a code, and what that person's device does.
                 "mark" -> { val v = d.vault!!; v.setShared(v.contents.entries.first { it.host == a[1] }, true); "shared" }
+                "mark-file" -> { val v = d.vault!!; v.setShared(v.contents.entries.first { it.file?.label == a[1] }, true); "shared" }
+                "member-has-file" -> "${until(a[2].toInt()) { d.store.memberBlobs.values.any { it.size >= a[1].toInt() } }}"
                 "share" -> { d.auto.paused = true; d.qrs.clear(); d.asked.clear(); out = d.hostShare(); d.qrs.poll(30, TimeUnit.SECONDS)!! }
                 "yes" -> { val who = d.asked.poll(60, TimeUnit.SECONDS); d.engine.answerShare(true); "asked ${who != null}" }
                 "join" -> { d.auto.paused = true; out = d.shareScan(a[1]); "scanned" }

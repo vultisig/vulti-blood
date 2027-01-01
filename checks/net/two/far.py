@@ -9,6 +9,7 @@ PART    people, released     every step that people take, once, PUBLIC=1: our ap
         save     N logins saved on one and seen on the other, by turns               code    one locked, N codes asked for there, until the open one shows it
         open     BEHIND=1,100: a locked one is opened after so much was saved on the other, until it has it all
         file     KB=1000,10000: a file added on one until it opens on the other      beside  a code asked for one second after a 10 MB file began
+        apart    one is opened APART (20) seconds after the other, by turns: what it missed, a login, 3 MB, a code, each with its way
         after    a code asked for 1 s after one side was without a network for 30 s
         travel   a login each 2 s, and one side moves (MOVER=a|b; FIRST=the round's number, which says who saves): STEPS below       away    the mover's app ends, its folder goes to a third machine, goes on there, and comes home
 A line of JSON for each result (NEW_FOLDER/results.jsonl) and one to read. Times go from a press on one machine to the sight on the other, in the desk's clock; how sure that is, is said.
@@ -46,7 +47,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "relays":   # relays FOLDER IP TOOLS: ir
 place, ui, tools, new, part, way = sys.argv[1], *(pathlib.Path(x).absolute() for x in sys.argv[2:5]), *sys.argv[5:7]
 N = int(sys.argv[7]) if len(sys.argv) > 7 else 10; LOGINS = int(os.environ.get("LOGINS", 1000)); FIRST = int(os.environ.get("FIRST", 0)); PUBLIC = os.environ.get("PUBLIC") == "1"; kids = []
 assert place in ("here", "rig1") and os.geteuid() == 0
-assert not PUBLIC or (LOGINS <= 10 and (part in ("vault", "save", "code") and N <= 10 or part == "file" and N <= 3 and os.environ.get("KB") == "1000") or part in ("people", "released", "member", "relmember", "agent", "relagent", "memberfile")), "over the public relays: a few saves and codes, and no more"
+assert not PUBLIC or (LOGINS <= 10 and (part in ("vault", "save", "code") and N <= 10 or part == "file" and N <= 3 and os.environ.get("KB") == "1000") or part in ("people", "apart", "released", "member", "relmember", "agent", "relagent", "memberfile")), "over the public relays: a few saves and codes, and no more"
 held = []
 if place != "here":
     import fcntl
@@ -58,7 +59,7 @@ if place != "here":
         probe = open("/srv/rig.lock", "a"); fcntl.flock(probe, fcntl.LOCK_EX)
         if not wait(): held.append(probe); break
         probe.close()
-    for l in ["/srv/rig2.lock"] if part in ("travel", "away", "people", "released", "member", "relmember", "agent", "relagent", "memberfile") else []: held.append(open(l, "a")); fcntl.flock(held[-1], fcntl.LOCK_EX)
+    for l in ["/srv/rig2.lock"] if part in ("travel", "away", "people", "apart", "released", "member", "relmember", "agent", "relagent", "memberfile") else []: held.append(open(l, "a")); fcntl.flock(held[-1], fcntl.LOCK_EX)
 new.mkdir(parents=True, exist_ok=True)
 
 def start(argv, log=None, stdin=subprocess.DEVNULL, **k):
@@ -99,7 +100,7 @@ def world():
         r.ssh = None; r.pid = os.getpid(); r.dir = f"/srv/trav/{new.name}"
         for m in (a, b, r): m.pub = m.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip(); m.eth = "eth0"
     M = {"a": a, "b": b}; c = None
-    if part in ("travel", "away", "people", "released", "member", "relmember", "agent", "relagent", "memberfile"):
+    if part in ("travel", "away", "people", "apart", "released", "member", "relmember", "agent", "relagent", "memberfile"):
         # A third machine, far from both: the first of the other set. Here it is a home of its own beside b's.
         if place == "here": c = Machine("c", pid=b.pid); c.pub = b.pub
         else: c = Machine("c", ssh="d"); c.pub = c.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip()
@@ -531,7 +532,8 @@ def relmember():
     for x, w in ((B, "b"), (C, "c")): ok = x.ask("connected", "R", 120).startswith("true"); step(f"A is closed, B and C opened: the member is with {x.m.name.upper()}", t, x.at if ok else None, w)
     time.sleep(3); G.ask("save", "elm.example", "Elm-1!word"); t = G.at; ok = B.ask("has", "elm.example", "Elm-1!word", 75) == "true"; step("a save of the member's, to an owner's device", t, B.at if ok else None); time.sleep(2)
     B.ask("change", H, "Cedar-2!new"); t = B.at; ok = G.ask("gets", H, "Cedar-2!new", 75) == "true"; step("a change on B, until the member's Get has it", t, G.at if ok else None); time.sleep(2)
-    G.ask("member-asks", H); t = G.at; ok = B.ask("member-asked", 75) == "true"; step("a code asked by the member, until B shows the question", t, B.at if ok else None); whole_trace(False); unhome(r)
+    G.ask("member-asks", H); t = G.at; ok = B.ask("member-asked", 75) == "true"; step("a code asked by the member, until B shows the question", t, B.at if ok else None); time.sleep(4)
+    B.ask("file", "given", 3000000); time.sleep(3); B.ask("mark-file", "given"); t = B.at; ok = G.ask("member-has-file", 3000000, 600) == "true"; step("a file of 3 MB shared with a member who is there, from Shared until it is whole there", t, G.at if ok else None, "b"); whole_trace(False); unhome(r)
 
 def memberfile():
     """A file of 3 MB that an owner shares with a member who is there: until it lies whole on the member's device. The owner's other devices are closed."""
@@ -601,6 +603,19 @@ def relagent():
     if ok: B.ask("give", H); t = B.at; time.sleep(6); step("from the owner's Share until the agent has the code", t, G.got[1] if G.got and re.search(r"\b\d{6}\b", G.got[0]) else None)
     whole_trace(False); unhome(r)
 
+def apart():
+    """One is opened APART seconds (20) after the other, by turns: from its opening until a login saved while it was closed is there, then a save, 3 MB and a code, and which way each took."""
+    known(); wait = float(os.environ.get("APART", 20)) * 1000
+    for i in range(N):
+        fresh(); n = f"apart{i}"; late, first = "ba"[i % 2], "ab"[i % 2]; T = now() + 9000; S = {first: Script(M[first]), late: Script(M[late], ["wait\tlocked\t10"])}; F, L = S[first], S[late]; t = T + wait
+        F.at(T + 2000); F.add(*form("before.example", "Test-1!before"), "press\tSave\t3"); L.at(t); L.add(*OPEN[1:5]); L.note("open", "wait\tunlocked\t30"); L.note("has", "seen\tbefore.example\tTest-1!before\t60")
+        t += 20000; F.at(t - 1500); F.add(*form("s1.example", "Test-1!one")); F.at(t); F.note("s0", "press\tSave\t3"); L.at(t - 300); L.note("s1", "seen\ts1.example\tTest-1!one\t15")
+        M[first].sh(f"head -c 3000000 /dev/urandom > {M[first].dir}/run/apart.bin"); t += 20000; F.at(t - 1500); F.add(f"give\t{M[first].dir}/run/apart.bin"); F.at(t); F.note("f0", "press\tSave\t3"); L.at(t - 300); L.note("f1", "whole\tapart.bin\t3000000\t100"); F.at(t + 20000); F.add("nav\tback")
+        t += 110000 if os.environ.get("SLOW") else 30000; B, A = S["b"], S["a"]; B.at(t); B.add("lock", "wait\tlocked\t9"); B.at(t + 15000); B.note("c0", "rest\t0"); B.add("browser\t/x/query.json", "browser\t/x/used.json"); A.at(t + 14700); A.note("c1", f"shown\t{MARK}\t60"); A.add("press\tShare\t4", "sleep\t3", "press\tDone\t2"); [x.at(t + 25000) for x in S.values()]
+        whole_trace(True); g = {}; [g.update(x) for x in finish(*both(A, B, n), A, B, n)]; x = f"{late} opened {wait / 1000:.0f} s after {first}: "
+        if F.wrong or L.wrong: print("     wrong:", (F.wrong + L.wrong)[:6], flush=True)
+        step(x + "until what was saved before is there", g["open"], g["has"], late); step(x + "a login, saved to seen", g["s0"], g["s1"], late); step(x + "a file of 3 MB", g["f0"], g["f1"], late); step(x + "a code, asked to shown", g["c0"], g["c1"], "b"); whole_trace(False)
+
 def stop(*_):
     if 'M' in globals() and all(hasattr(m, 'ns') for m in M.values()): trace(False)
     for p in reversed(kids):
@@ -622,5 +637,5 @@ for x in (signal.SIGTERM, signal.SIGHUP): signal.signal(x, lambda *_: sys.exit(1
 try:
     world(); print(f"far: {place}, {way}; the clocks of a and b are {a.off:.1f} and {b.off:.1f} ms before the desk's, sure to {a.sure:.1f} and {b.sure:.1f} ms; load {os.getloadavg()[0]:.1f}; there and back a-b {trip(a, b.pub)}, a-relay {trip(a, r.pub)}, b-relay {trip(b, r.pub)} ms", flush=True)
     if part not in ("vault", "people", "released", "member", "relmember", "agent", "relagent", "memberfile") and not all(m.sh(f"test -d {m.dir}/vault && echo y", must=False) for m in (a, b)): make()
-    {"vault": make, "save": saves, "code": codes, "open": opened, "file": files, "beside": lambda: codes(True), "after": after, "people": people, "released": released, "member": member, "relmember": relmember, "memberfile": memberfile, "agent": agent, "relagent": relagent, "travel": travel, "away": away}[part]()
+    {"vault": make, "save": saves, "code": codes, "open": opened, "file": files, "beside": lambda: codes(True), "after": after, "people": people, "apart": apart, "released": released, "member": member, "relmember": relmember, "memberfile": memberfile, "agent": agent, "relagent": relagent, "travel": travel, "away": away}[part]()
 finally: stop()
