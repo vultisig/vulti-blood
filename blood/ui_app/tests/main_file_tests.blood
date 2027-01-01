@@ -33,6 +33,20 @@ layer Counted(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, n: std.sync.
     fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(d) } { app.device.Disk.checked_names(folder) } }
     fn changed(_name: str) -> u64 { 0 }
 }
+/// That disk, where another program changed the vault's file right after it was looked at the first time: then it was `was`.
+layer Since(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, was: Vec<u8>, n: std.sync.Shared<std.sync.Mutex<u64>>): app.device.Disk {
+    fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Memory(d) } { app.device.Disk.write(name, bytes) } }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> {
+        if name == app.stored.MAIN && n.with_mutex({ mut x => { x += 1; x == 1 } }) { return .Some(.Some(was.clone())) }
+        provide { app.device.Memory(d) } { app.device.Disk.checked_read(name) }
+    }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(d) } { app.device.Disk.read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } }
+    fn remove(name: str) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(d) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(d) } { app.device.Disk.checked_names(folder) } }
+    fn changed(_name: str) -> u64 { 0 }
+}
 /// Another vault's file, which reads.
 fn of_another() -> Vec<u8> needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let (n, k) = (files(), app.core_tests.soft_of(2)?)
@@ -155,6 +169,42 @@ test "a vault's file that reads and is not what it was: nothing is written over 
     } catch { e => app.beside_tests.why(e) } }
 }
 
+test "where the roster was written without the sum, a file that is not as its copy is taken for neither: nothing is saved for it until the next unlock, which says which it is" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let o = app.keep_tests.open(NAME)?
+            defer o.end()
+            app.beside.mend_main()
+            let good = main_now() ?? []
+            let other = of_another()?
+            // The file is another, or its copy is.
+            for copy in [false, true] {
+                lay()
+                app.beside.change() { mut m => m.drop("vault_sum"); true }
+                assert app.device.Disk.write(if copy { app.beside.COPY } else { app.stored.MAIN }, other)
+                let was = all(d)
+                app.beside.mend_main()
+                assert all(d) == was && saves() == app.stored.MAIN_DOUBT && all(d) == was
+                // Nobody knows while the copy cannot be read.
+                provide { app.decoy_slot_tests.Mute(d, app.beside.COPY) } { assert saves() == app.stored.MAIN_DOUBT }
+                o.stored.set_main()?
+                assert main_now() == .Some(good.clone()) && saves() == "" && (!copy || lies())
+                app.beside.note_main(o.stored, o.stored.sealed()?.log, T0 + 41)
+                app.beside.mend_main()
+                assert app.device.Disk.read(app.beside.COPY) == .Some(good.clone()) && app.beside.was_main(good) && saves() == ""
+            }
+            // A copy that reads as no vault says nothing: it is made again.
+            app.beside.change() { mut m => m.drop("vault_sum"); true }
+            assert app.device.Disk.write(app.beside.COPY, text("x")) && saves() == ""
+            app.beside.mend_main()
+            assert app.device.Disk.read(app.beside.COPY) == .Some(good.clone()) && app.beside.was_main(good)
+        }
+    } catch { e => app.beside_tests.why(e) } }
+}
+
 test "the copy goes with the vault: when another becomes the main one, and when it is deleted, from it or from the other" {
     provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { try {
         for way in [0u64, 1, 2] {
@@ -199,5 +249,42 @@ test "the vault's file is damaged where no start had made a copy: after the unlo
         assert app.auto_tests.there(t.a, "late.example") && app.auto_tests.there(t.a, "own.example") && app.auto_tests.there(t.b, "own.example")
         provide { app.device.Memory(t.a.f) } { app.beside.mend_main(); assert app.device.Disk.read(app.beside.COPY) == main_now() && main_now() != .Some(text("damaged")) }
         t.end()
+    } catch { e => app.beside_tests.why(e) } }
+}
+
+test "another program deletes the vault, or takes in another, while the file is looked at: nothing is put back over that, and no sum is noted of what is gone" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let o = app.keep_tests.open(NAME)?
+            defer o.end()
+            let good = main_now() ?? []
+            let other = of_another()?
+            let n = std.sync.Shared.new_mutex<u64>(0)
+            defer std.sync.Shared.release_mutex<u64>(move n)
+            // The first start.
+            assert app.device.Disk.write(app.stored.MAIN, other)
+            provide { Since(d, good, n) } { app.beside.mend_main() }
+            assert !app.beside.was_main(good) && !app.beside.was_main(other) && main_now() == .Some(other.clone())
+            assert app.device.Disk.write(app.stored.MAIN, good)
+            app.beside.mend_main()
+            assert app.beside.was_main(good)
+            // And where it did not read.
+            let since: Vec<Option<Vec<u8>>> = [.Some(other.clone()), .None]
+            for now in since {
+                match now { .Some(b) => { assert app.device.Disk.write(app.stored.MAIN, b) }, .None => app.device.Disk.remove(app.stored.MAIN) }
+                n.with_mutex { mut x => x = 0 }
+                provide { Since(d, text("x"), n) } { app.beside.mend_main() }
+                assert main_now() == now && n.with_mutex({ mut x => x }) == 2
+            }
+            // Deleted where nobody knew of the copy: it goes at the next start. With a roster there it stays.
+            app.beside.mend_main()
+            assert app.device.Disk.read(app.beside.COPY).is_some()
+            app.device.Disk.remove(app.beside.ROSTER)
+            app.beside.mend_main()
+            assert app.device.Disk.read(app.beside.COPY).is_none() && main_now().is_none()
+        }
     } catch { e => app.beside_tests.why(e) } }
 }
