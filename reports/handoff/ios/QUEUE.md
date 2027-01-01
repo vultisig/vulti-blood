@@ -1081,3 +1081,19 @@ first after about 40 s.
 
 **77.** 4463 is built and signed for the phone (program SHA-256
 `89624cf888001a399b325e67262d78cef0c3907f9602a5e8e09a95b69e2e2485`), checked beside 4462, not installed. The phone has 4462.
+
+**83, before the mend: C is wider than I wrote (2027-01-01).** 4463, simulator, iPhone Air, iOS 27.2, the phone's own folder,
+group and keychain. Not seen on a real phone; 4462 on the owner's phone has the same lines.
+- **A finger gives the same as the script.** Every press by a tap: 1 of 1 failed.
+- **"Open with your key" fails as well** (the same line, `documents_ios.blood:86`): "not read" stands on the page before the
+  Files window is up. By script 1 of 1, by finger 1 of 1. So a vault with a picture key can't be opened with the
+  picture out of Files. With the line out: 7 of 7 opened.
+- **Photos fail** (`photos_ios.blood:107`; "Upload a picture" for a new key): the photo gets its tick, the window stays, the
+  app gets nothing. With the line out the photo arrives. 1 of 1 each way.
+- **Previews fail, and by two places.** A PDF in the vault, Open: a white page "No file to preview" with no button to leave.
+  Line 32 alone out of `preview_ios.blood`: the same page. `preview_done`, line 48, asks for the parent too, at once,
+  and ends the sheet. With 32 out and 48 answering "not closed" the PDF shows, with its close button. So the mend has
+  to hold for `preview_done` also.
+- **Not tried:** the camera (`photos_ios.blood:81`, no camera in a simulator) and the share sheet (`activity_ios.blood:87` reads the
+  parent too).
+- All of it in scratch copies; no mend in the repository. The tests of 82 and 83 are ready to run on your branch.
