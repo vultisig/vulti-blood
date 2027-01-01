@@ -461,7 +461,11 @@ a key the others do not know is not told~app/own_keys.blood~s/^    if pinned.is_
 an image without a key is not said~app/images.blood~s/^const NO_KEY: str = .*/const NO_KEY: str = ""/~an image without a key
 a key's file that is not saved is not told~app/groups/sharing.blood~s/if a is .Failed { "Not saved" } else if/if/~the key's file is made
 the key's file has a telling name~app/work.blood~s/"${s.key_name(true)?}.png"/"Emergency key.png"/~the key's file is made
-the key's name: one for every key~app/screens/key_pictures.blood~s/^        no = "${10000 + .*/        no = "0000"/~each key's files have a name
+a backup: one that nobody could read back counts~app/groups/sharing.blood~s/^            .Saved { .. } => fail app.call.Fault { tag: app.call.OTHER, why: app.UNCHECKED }$/            .Saved { path } => s.backup_saved(path, mark, more)?/~each backup has a name of its own
+a backup: another file there is not told~app/groups/sharing.blood~s/why: app.TAKEN }$/why: app.UNCHECKED }/~each backup has a name of its own
+a backup: one name for those of a day~app/core/backup.blood~s/^    "${10000 + .*/    "0000"/~each backup has a name of its own
+a backup: the day of Greenwich~app/core/backup.blood~s/{ n \* 86400 } else { now }/{ now } else { now }/~each backup has a name of its own
+the key's name: one for every key~app/screens/key_pictures.blood~s/^        no = app.backup.figures()?$/        no = "0000"/~each key's files have a name
 the key's name: another for each copy~app/screens/key_pictures.blood~s/^    if no.is_empty() {$/    if true {/~each key's files have a name
 the key's name: the next key keeps it~app/state.blood~s/^    s.picture_no = ""$//~each key's files have a name
 the key's name: the code's stays after the page~app/state.blood~s/^    s.code_no = ""$//~each key's files have a name

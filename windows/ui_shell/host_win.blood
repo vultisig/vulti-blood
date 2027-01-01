@@ -169,6 +169,8 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
                 let (then, today) = (count(DAY_NUMBER, "", at), count(DAY_NUMBER, "", now))
                 if then < 0 || today < 0 { .No } else if then == today { .Text { text: "today" } } else if then + 1 == today { .Text { text: "yesterday" } } else { .No }
             }
+            // Windows counts from 1601.
+            .Calendar { at } => { let n = count(DAY_NUMBER, "", at); if n < 134774 { .No } else { .Text { text: "${n - 134774}" } } }
             .Size { bytes } => if bytes > 9223372036854775807 { .No } else { text_of(asked(BYTES, "", bytes.to_i64())) }
             .Number { n, language } => text_of(asked(NUMBER, language, n))
             .Device => text_of(asked(DEVICE, "", 0))

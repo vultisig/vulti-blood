@@ -38,7 +38,7 @@ extern service Kit {
 const REPLACING: u64 = 8
 const ATOMIC: u64 = 1
 
-pub layer Files.Live: Files needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime, objc.AutoreleasePool } {
+pub layer Files.Live: Files needs { std.sys.Fs, Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime, objc.AutoreleasePool } {
     fn bookmark(folder: str) -> Option<Vec<u8>> {
         let out: Option<Vec<u8>> = .None
         objc.with_autorelease_pool() { out = marked(folder) ?? .None }
@@ -88,7 +88,8 @@ fn found(bookmark: [u8]) -> Option<str> needs { Kit, ui_shell.cf.Sys } fails { u
     match resolved(bookmark)? { .Some(u) => ui_shell.cf.url_path(u), .None => .None }
 }
 
-fn written(bookmark: [u8], name: str, bytes: [u8]) -> bool needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } fails { ui_shell.cf.Refused } {
+/// Written is what was read back from there, while the folder is still open to the app.
+fn written(bookmark: [u8], name: str, bytes: [u8]) -> bool needs { std.sys.Fs, Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } fails { ui_shell.cf.Refused } {
     let .Some(dir) = resolved(bookmark)? else { return false }
     let .Some(ok) = ui_shell.wait.Semaphore.new() else { return false }
     let n = ui_shell.cf.text(name)?
@@ -104,8 +105,9 @@ fn written(bookmark: [u8], name: str, bytes: [u8]) -> bool needs { Kit, ui_shell
     let b = Kit.writer() { u => if Kit.put(data, u, ATOMIC, .None) { ok.signal() } }
     Kit.coordinate(c.lend(), at, REPLACING, .None, b)
     objc.once_block_release(move b)
+    let good = ok.came() && (if ui_shell.cf.url_path(at) is .Some(path) { ui_shell.jobs.same_as(path, bytes) == .Some(true) } else { false })
     if scoped { Kit.stop(dir) }
-    ok.came()
+    good
 }
 
 fn trashed(path: str) -> bool needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {

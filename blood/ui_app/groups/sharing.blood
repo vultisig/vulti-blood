@@ -1139,11 +1139,14 @@ fn panel(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) -> bool n
             else { s.sharing.said = s.words.with("Delete {0} when you are done with it.", [f.0]); fail unwritten() }
         }
         .BackupSaved { mark, more } => match move a {
-            .Saved { path } => {
+            // It was read back, and is this file: only then is it a backup, and an older one or an older key may go.
+            .CheckedSave { path, .. } => {
                 // The first backup is read back from where it went, where the system lets the app, and tried with the picture.
                 if s.proof != 0 { let _ = s.start(.Vault, .Sharing { job: .ReadBack { path, mark, more } }); return true }
                 s.backup_saved(path, mark, more)?
             }
+            .Saved { .. } => fail app.call.Fault { tag: app.call.OTHER, why: app.UNCHECKED }
+            .Taken => fail app.call.Fault { tag: app.call.OTHER, why: app.TAKEN }
             .Cancelled => { s.sharing.said = more.clone(); s.lay_out() }
             x => { app.host.wipe(move x); fail unwritten() }
         }

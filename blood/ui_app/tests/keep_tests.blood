@@ -150,7 +150,7 @@ test "when a backup is asked for, and what the slot keeps of it" {
             assert app.backup.kept(v) == app.backup.Kept {}
         }
         v.end()
-        assert app.backup.file_name(1764288000) == "Vulti backup 2025-11-28.vultibackup" && app.backup.csv_name(951782400) == "Vulti passwords 2000-02-29.csv"
+        assert provide { app.host.Quiet } { app.backup.file_name(1764288000)?.starts_with("Vulti backup 2025-11-28 ") } && provide { app.host.Quiet } { app.backup.csv_name(951782400) } == "Vulti passwords 2000-02-29.csv"
         let n = app.backup.auto_name()?
         assert n.len() == "Vulti backup 3fa9c1.vultibackup".len() && n != app.backup.auto_name()?
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }

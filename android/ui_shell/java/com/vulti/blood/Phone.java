@@ -597,6 +597,7 @@ final class Phone {
             case 1: return DateFormat.getDateInstance(DateFormat.MEDIUM).format(d);
             case 2: return DateUtils.formatDateTime(app, at * 1000, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH);
             case 3: return android.text.format.DateFormat.getTimeFormat(app).format(d);
+            case 5: return Long.toString(java.time.Instant.ofEpochSecond(at).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay());
             default:
                 java.time.ZoneId here = java.time.ZoneId.systemDefault();
                 java.time.LocalDate day = java.time.Instant.ofEpochSecond(at).atZone(here).toLocalDate(), today = java.time.Instant.ofEpochSecond(now).atZone(here).toLocalDate();
@@ -646,11 +647,12 @@ final class Phone {
                 String name = text(a), kind = java.net.URLConnection.guessContentTypeFromName(name);
                 send(n, new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(kind == null ? "application/octet-stream" : kind).putExtra(Intent.EXTRA_TITLE, name), b, i -> {
                     if (i == null || i.getData() == null) return said(CANCELLED);
-                    boolean key = KEY.matcher(name).matches();
-                    // Android's page lets a file that is there be chosen: another key may lie in it.
-                    if (key && taken(i.getData(), b)) return said(TAKEN);
+                    boolean only = ONLY.matcher(name).matches();
+                    // Android's page lets a file that is there be chosen: another key or backup may lie in it.
+                    if (only && taken(i.getData(), b)) return said(TAKEN);
                     write(i.getData(), b);
-                    if (key && name.startsWith("Picture")) return keyKept(i.getData(), b);
+                    if (only && name.startsWith("Picture")) return keyKept(i.getData(), b);
+                    if (only && same(i.getData(), b)) return said(CHECKED, called(i.getData()), new byte[0]);
                     return said(SAVED, called(i.getData()), new byte[0]);
                 });
                 break;
@@ -1032,8 +1034,8 @@ final class Phone {
         try (OutputStream out = app.getContentResolver().openOutputStream(u, "wt")) { if (out == null) throw new IOException(); out.write(b); }
     }
 
-    /** The files of a key, by the names Blood gives them (`ui_shell.jobs.key_file`). */
-    private static final java.util.regex.Pattern KEY = java.util.regex.Pattern.compile("(Picture|Emergency code)( [0-9]{4})?\\.(png|jpg)");
+    /** The files of a key and a backup, by the names Blood gives them (`ui_shell.jobs.recovery_file`). */
+    private static final java.util.regex.Pattern ONLY = java.util.regex.Pattern.compile("(Picture|Emergency code)( [0-9]{4})?\\.(png|jpg)|.*\\.vultibackup");
     /** Where its copies went in this run of the app, each by `known`. */
     private static final java.util.LinkedHashMap<String, Uri> keys = new java.util.LinkedHashMap<>();
 
@@ -1060,28 +1062,30 @@ final class Phone {
         return u.getAuthority() + "/" + id;
     }
 
+    /** In pieces, for a backup may be large; and no longer than 20 seconds and one for each megabyte. */
     private static boolean same(Uri u, byte[] b) {
-        byte[] read = null;
+        byte[] piece = new byte[1 << 16];
+        long until = System.nanoTime() + 20_000_000_000L + b.length * 1000L;
         try (InputStream in = app.getContentResolver().openInputStream(u)) {
             if (in == null) return false;
-            read = whole(in, b.length + 1, System.nanoTime() + 20_000_000_000L);
-            return java.security.MessageDigest.isEqual(read, b);
+            int n = 0;
+            for (int k; (k = in.read(piece)) >= 0; n += k) {
+                if (k == 0 || System.nanoTime() > until || k > b.length - n || !Arrays.equals(piece, 0, k, b, n, n + k)) return false;
+            }
+            return n == b.length;
         } catch (IOException | RuntimeException e) { return false; }
-        finally { wipe(read); }
+        finally { wipe(piece); }
     }
 
     /** Whether something else than `b` is in the document already. A new one is empty. One that nobody may read is a new one too, unless its provider
      * says that there is something in it. */
     private static boolean taken(Uri u, byte[] b) {
-        byte[] had = null;
+        int first;
         try (InputStream in = app.getContentResolver().openInputStream(u)) {
             if (in == null) return size(u) > 0;
-            had = new byte[b.length + 1];
-            int n = 0;
-            for (int k; n < had.length && (k = in.read(had, n, had.length - n)) > 0; ) n += k;
-            return n != 0 && (n != b.length || !java.security.MessageDigest.isEqual(Arrays.copyOf(had, n), b));
+            first = in.read();
         } catch (IOException | RuntimeException e) { return size(u) > 0; }
-        finally { wipe(had); }
+        return first >= 0 && !same(u, b);
     }
     /** As its provider says it; 0 where it says nothing. */
     private static long size(Uri u) {
@@ -1151,6 +1155,8 @@ final class Phone {
         boolean installing = false;
         try {
             write(part, b);
+            // The last one goes only for one that was read back.
+            if (!same(part, b)) throw new IOException();
             if (had != null) {
                 previous = DocumentsContract.renameDocument(r, had, keep);
                 if (previous == null || previous.equals(part)) throw new IOException();

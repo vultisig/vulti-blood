@@ -93,6 +93,18 @@ test "each job gives its own answer" {
         }
         std.sys.Fs.remove(key)?
         assert said(key, true, log, .Save { name: "Picture 4821.png", bytes: b"key" }) == "checked"
+        // A backup the same way, and over several pieces; one that is longer or shorter, or other in its last byte, is not it.
+        let big: Vec<u8> = []
+        for i in 0..(2 * PIECE + 7) { big.push((i % 251).to_u8()) }
+        let backup = "${dir.path()}/b.vultibackup"
+        assert said(backup, true, log, .Save { name: "Vulti backup 2026-01-01 0007.vultibackup", bytes: big.clone() }) == "checked"
+        std.os.save_atomic(key, big)?
+        assert same_as(backup, big) == .Some(true) && same_files(backup, key) == .Some(true) && taken(backup, big) == false
+        big[big.len() - 1] ^= 1
+        assert same_as(backup, big) == .Some(false) && taken(backup, big)
+        assert said(backup, true, log, .Save { name: "Vulti backup 2026-01-01 0008.vultibackup", bytes: big.clone() }) == "taken"
+        std.os.save_atomic(key, big)?
+        assert same_files(backup, key) == .Some(false) && same_as(key, big[..PIECE]) is .None && same_as("${dir.path()}/none", big) is .None && same_files(key, "${dir.path()}/none") is .None && same_as(dir.path(), big) is .None
         // By what it is, whatever the person called it.
         std.sys.Fs.write(key, b"old")?
         assert said(key, true, log, .Save { name: "Emergency code 0001.png", bytes: b"key" }) == "taken" && said(key, true, log, .Save { name: "f", bytes: b"key" }) == "saved $key"

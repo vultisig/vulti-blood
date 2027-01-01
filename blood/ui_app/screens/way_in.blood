@@ -735,7 +735,7 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 /// The chosen file is another one: an old key may be in it.
 pub const TAKEN: str = "Another file is there already, and it was not replaced. Save this one under another name."
-const UNCHECKED: str = "That copy could not be checked. Save it again in another place."
+pub const UNCHECKED: str = "That copy could not be checked. Save it again in another place."
 /// The picture of a vault on one device was saved once more. Where it went the app can't see: the page asks for two places.
 /// `path`: the file, or on Android the document by its provider's own name for it; the other systems may give none, and then each save counts. `checked`: it was read back,
 /// and is this picture.

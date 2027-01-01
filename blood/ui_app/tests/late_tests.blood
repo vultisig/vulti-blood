@@ -61,7 +61,7 @@ test "a restored backup that the disk refuses: the page says why and can be pres
         t.turn(100)
         assert t.w.press("Save encrypted backup…") == ""
         t.turn(100)
-        app.backup_tests.put(t.f, "panel/any", "Vulti backup 2025-12-25.vultibackup")
+        app.backup_tests.put(t.f, "panel/any", "Vulti backup.vultibackup")
         t.w.s.sharing.said = ""
         t.w.send(.Sharing { msg: .Restore })
         full(mut t)

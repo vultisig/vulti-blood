@@ -41,6 +41,8 @@ pub enum Now {
     Time { at: i64 }
     /// "today" or "yesterday" by the calendar here, or No: neither.
     When { at: i64, now: i64 }
+    /// Which day it is by the calendar here, as Text: days since 1970-01-01.
+    Calendar { at: i64 }
     /// What lies on the clipboard, for the Scan page's Paste: Text, else a picture as a file of one (Photo), else No. Both may be SECRET. Asked where `Os.desktop`.
     Pasted { window: u64 }
     /// The running camera's picture as it is now, as a file of one: Photo, or No. Asked where `Os.desktop`.
@@ -281,6 +283,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
             .Ago { at, now } => .Text { text: "${std.num.max(now - at, 0) / 60} min ago" }
             .Day { at } | .DayAndTime { at } => .Text { text: "day ${at / 86400}" }
             .When { at, now } => if at / 86400 == now / 86400 { .Text { text: "today" } } else if at / 86400 + 1 == now / 86400 { .Text { text: "yesterday" } } else { .No }
+            .Calendar { at } => .Text { text: "${at / 86400}" }
             .Size { bytes } => .Text { text: "$bytes bytes" }
             .Time { at } => .Text { text: "${at / 3600 % 24}:${if at / 60 % 60 < 10 { "0" } else { "" }}${at / 60 % 60}" }
             .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } => stored(root, ask)

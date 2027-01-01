@@ -500,6 +500,7 @@ pub layer Handset(at: std.sync.Shared<std.sync.Mutex<app.released.Place>>, desk:
             .DayAndTime { at } => told(WHEN, moment(2, at, 0), [])
             .Time { at } => told(WHEN, moment(3, at, 0), [])
             .When { at, now } => told(WHEN, moment(4, at, now), [])
+            .Calendar { at } => told(WHEN, moment(5, at, 0), [])
             .Size { bytes } => told(SIZE, big(bytes), [])
             .Number { n, language } => told(NUMBER, big(whole(n)), std.bytes.of_str(language))
             .Device => told(NAME, [], [])
@@ -685,7 +686,7 @@ fn answered(b: [u8]) -> ui_shell.jobs.Answer {
         5 => .TooLarge { path: name }
         6 => .Saved { path: name }
         // Read back, and what was written: the document by its provider and that one's name for it; then the earlier copies that are gone, a line each.
-        16 => .CheckedSave { path: name, picture: true, gone: lines_of(b[at..]) }
+        16 => .CheckedSave { path: name, picture: !name.ends_with(ui_shell.jobs.BACKUP), gone: lines_of(b[at..]) }
         17 => .Taken
         7 => .File { path: name, bytes: b[at..].to_vec() }
         8 => .Folder { path: name, bookmark: b[at..].to_vec() }
