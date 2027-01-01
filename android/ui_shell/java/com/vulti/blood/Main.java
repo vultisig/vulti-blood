@@ -36,7 +36,7 @@ public final class Main extends Activity {
         Phone.protectReader(view);
         view.setId(1);
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        view.setInitialSnapshot((getNoBackupFilesDir().getPath() + "\n" + getResources().getConfiguration().getLocales().toLanguageTags()
+        view.setInitialSnapshot((Place.files(this).getPath() + "\n" + getResources().getConfiguration().getLocales().toLanguageTags()
                 + "\n" + (dark ? "dark" : "light")).getBytes(StandardCharsets.UTF_8));
         view.setDarkStatusBarIcons(!dark);
         over = new android.widget.FrameLayout(this);

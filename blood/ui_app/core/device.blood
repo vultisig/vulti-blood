@@ -149,6 +149,11 @@ pub service Keys {
     fn person(reason: str) -> bool;
     /// The x-coordinate of the quick key times `peer` (X9.63), after `person`.
     fn ecdh(peer: [u8], mut out: [u8]) -> bool;
+    /// The same by a key that is for finding the vaults' slots alone. None: this device has none, and the quick key finds them. Android has one, as the released
+    /// app there (Keys.kt, `SlotKey`).
+    fn slot_ecdh(_peer: [u8], mut _out: [u8]) -> Option<bool> { .None }
+    /// Whether slots by the quick key may be here too: this app made them before it had the other.
+    fn slots_by_quick() -> bool { false }
     /// `ownIdentity`: this device's identity, 2,017 bytes; not secret.
     fn identity() -> Vec<u8>;
     /// The quick key's public point (X9.63).

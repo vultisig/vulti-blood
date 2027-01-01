@@ -190,7 +190,7 @@ pub fn since_start_ms() -> u64 needs { Java } { Java.boot() / 1000000 }
 
 /// SECRET: the seed. `wipe` it at the end. `kept`: the vault is open, by a check that was given for it. `refused`: the person was asked again since, and said
 /// no. `again`: this job has asked, and the key has not answered since. `why`: what they are asked then ("Update quick access").
-pub struct Held { ready: bool = false, soft: bool = false, point: Vec<u8> = [], identity: Vec<u8> = [], quick: Vec<u8> = [], seed: Vec<u8> = [], kept: bool = false, refused: bool = false, again: bool = false, why: str = "" }
+pub struct Held { ready: bool = false, soft: bool = false, released: bool = false, point: Vec<u8> = [], identity: Vec<u8> = [], quick: Vec<u8> = [], seed: Vec<u8> = [], kept: bool = false, refused: bool = false, again: bool = false, why: str = "" }
 pub fn Held.wipe(mut h: Held) { h.seed.zeroize() }
 
 fn held<R>(h: std.sync.Shared<std.sync.Mutex<Held>>, f: |mut Held| -> R) -> R { std.sync.Shared.with_mutex<Held, R>(h, f) }
@@ -218,7 +218,8 @@ pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Sh
         held(all, |mut h: Held| {
             if h.ready { return }
             h.ready = true
-            h.soft = b[1] != 0
+            h.soft = b[1] & 1 != 0
+            h.released = b[1] & 2 != 0
             h.point = b[2..67].to_vec()
             h.seed = b[67..99].to_vec()
             h.quick = b[99..].to_vec()
@@ -238,23 +239,10 @@ pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Sh
     // The quick key's point too: the phone's lock may be removed and set again before the next one, and the key is another then.
     fn let_go() { held(all, |mut h: Held| { h.kept = false; h.refused = false; h.quick = [] }) }
 
-    fn ecdh(peer: [u8], mut out: [u8]) -> bool {
-        if !std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { m }) && !held(all, |mut h: Held| -> bool { h.kept }) { return false }
-        let .Some(first) = asked(AGREE, peer, []) else { return false }
-        let x = move first
-        defer x.zeroize()
-        if x.len() == 1 && waits {
-            let (kept, why) = held(all, |mut h: Held| -> (bool, str) { (h.kept && !h.refused && !std.mem.replace(mut h.again, true), h.why.clone()) })
-            if !kept { return false }
-            if asked(PERSON, std.bytes.of_str(why), []).is_none() { held(all, |mut h: Held| { h.refused = true }); return false }
-            x = asked(AGREE, peer, []) ?? { return false }
-        }
-        // The phone's lock was removed, and the key went with it: the next one is another.
-        if x.is_empty() { held(all, |mut h: Held| { h.quick = [] }) }
-        // It answers: when it stops again, its 15 seconds were too few for all the sites, and the person may be asked once more.
-        if waits && x.len() == 32 { held(all, |mut h: Held| { h.again = false }) }
-        x.len() == 32 && out.len() >= 32 && std.slice.copy_bytes(mut out, x) == 32
-    }
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool { agreed(all, mine, waits, peer, [], mut out) }
+    fn slot_ecdh(peer: [u8], mut out: [u8]) -> Option<bool> { .Some(agreed(all, mine, waits, peer, [1], mut out)) }
+    // The released app never found a slot by its quick key; builds of this app before 2027 knew no other.
+    fn slots_by_quick() -> bool { held(all, |mut h: Held| -> bool { !h.released }) }
     /// A phone that had no lock when the app began may have one now.
     fn public() -> Vec<u8> {
         let had = held(all, |mut h: Held| -> Vec<u8> { h.quick.clone() })
@@ -272,6 +260,25 @@ pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Sh
     fn ssh_make() -> Vec<u8> { [] }
     fn ssh_sign(_blob: [u8], _message: [u8]) -> Vec<u8> { [] }
     fn ssh_drop(_blob: [u8]) -> bool { true }
+}
+
+/// The quick key's answer, or the slot key's where `slot` is a byte.
+fn agreed(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Shared<std.sync.Mutex<bool>>, waits: bool, peer: [u8], slot: [u8], mut out: [u8]) -> bool needs { Java } {
+    if !std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { m }) && !held(all, |mut h: Held| -> bool { h.kept }) { return false }
+    let .Some(first) = asked(AGREE, peer, slot) else { return false }
+    let x = move first
+    defer x.zeroize()
+    if x.len() == 1 && waits {
+        let (kept, why) = held(all, |mut h: Held| -> (bool, str) { (h.kept && !h.refused && !std.mem.replace(mut h.again, true), h.why.clone()) })
+        if !kept { return false }
+        if asked(PERSON, std.bytes.of_str(why), []).is_none() { held(all, |mut h: Held| { h.refused = true }); return false }
+        x = asked(AGREE, peer, slot) ?? { return false }
+    }
+    // The phone's lock was removed, and the key went with it: the next one is another.
+    if x.is_empty() { held(all, |mut h: Held| { h.quick = [] }) }
+    // It answers: when it stops again, its 15 seconds were too few for all the sites, and the person may be asked once more.
+    if waits && x.len() == 32 { held(all, |mut h: Held| { h.again = false }) }
+    x.len() == 32 && out.len() >= 32 && std.slice.copy_bytes(mut out, x) == 32
 }
 
 /// The network's two identities (app.net_identity), tailcat's and iroh's, each sealed by a key of the keystore of its own that asks nobody: DeviceKeys.java,

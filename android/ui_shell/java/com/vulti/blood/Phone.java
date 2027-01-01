@@ -140,7 +140,7 @@ final class Phone {
         try {
             switch (what) {
                 case KEYS: return DeviceKeys.begin(app, a[0] != 0, b);
-                case AGREE: return DeviceKeys.agree(a);
+                case AGREE: return DeviceKeys.agree(a, b != null && b.length != 0);
                 case SIGN: return DeviceKeys.sign(a);
                 case QUICK: return DeviceKeys.quietly();
                 case NETWORK: return DeviceKeys.network(app, a.length != 0);
@@ -377,7 +377,7 @@ final class Phone {
     static void forget(long n) { blood(FORGET, n, null); }
 
     private static synchronized void ready(Context c) { if (app == null) app = c.getApplicationContext(); load(); }
-    private static String folder(Context c) { return c.getNoBackupFilesDir().getPath(); }
+    private static String folder(Context c) { return Place.files(c).getPath(); }
     private static String tongues(Context c) { return c.getResources().getConfiguration().getLocales().toLanguageTags(); }
 
     private static byte[] frame(String... all) {
