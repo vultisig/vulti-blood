@@ -18,6 +18,8 @@ struct Hub {
     carried: u64,
     /// Packets to a key that is not here.
     lost: u64,
+    /// Packets about ways (disco) that the relay was given, whoever they were for.
+    about_ways: u64 = 0,
 }
 
 fn hub(loss: u64) -> Hub { Hub { now: 1_000_000, wires: [], loss, dice: std.rand.seeded(loss + 1), carried: 0, lost: 0 } }
@@ -69,6 +71,7 @@ fn relay(mut h: Hub, i: u64) fails { std.Malformed, std.NotFound } {
             frame(mut h.wires[i].down, 3, nonce, nacl.seal(shared, nonce, "{\"version\":2}"))
         } else if kind == 4 {
             h.carried = h.carried + 1
+            if disco.sender(body[32..]) is .Some(_) { h.about_ways += 1 }
             if h.dice.below(100) < h.loss { continue }
             let from = h.wires[i].key
             deliver(mut h, from, key, body[32..])

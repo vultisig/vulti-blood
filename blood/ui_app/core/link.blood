@@ -67,6 +67,8 @@ pub service Link {
     /// A clock of its own, ms, and when this side has something to do that no word from the others tells it: a round has to come then. `u64.MAX`: never.
     fn now() -> u64 { 0 }
     fn ring_at(_at: u64) {}
+    /// The sessions whose other end has proved that it is one of this vault's own devices, all each round: these may go directly.
+    fn kin(_all: [str]) {}
     /// The devices that have a session and need a way more beside it, all each round: device, address, and whether by tailcat and by iroh. What connects comes by `met`.
     fn more(_all: [(u8, str, bool, bool)]) {}
     /// The sessions still in use, after each round; true: its `hello` is waited for. Any other is hung up,
@@ -114,6 +116,7 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
     fn acked(sid: str) -> Option<u64> { way.acked(sid) }
     fn ours(sid: str) { way.ours(sid) }
     fn ring_at(at: u64) { way.ring_at(at) }
+    fn kin(all: [str]) { way.kin(all) }
     fn more(all: [(u8, str, bool, bool)]) { way.more(all) }
     fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { way.send(sid, host, n, frame) }
     fn room(sid: str, host: bool) -> bool { way.room(sid, host) }
@@ -167,6 +170,7 @@ pub layer Either(way: Option<road.Road>, held: app.net_identity.Held, store: ui_
     fn acked(sid: str) -> Option<u64> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.acked(sid) } } else { .None } }
     fn now() -> u64 { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.now() } } else { 0 } }
     fn ring_at(at: u64) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.ring_at(at) } } else {  } }
+    fn kin(all: [str]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.kin(all) } } else {  } }
     fn more(all: [(u8, str, bool, bool)]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.more(all) } } else {  } }
     fn name() -> str { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.name() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.name() } } }
     fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.send(sid, host, n, frame) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.send(sid, host, n, frame) } } }
@@ -224,6 +228,11 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
         if b is .Some(t) { .Some(std.num.parse_u64(std.text.from_utf8_lossy(t)) ?? 0) } else { .None }
     }
     fn now() -> u64 { std.num.parse_u64(std.text.from_utf8_lossy(std.sync.Shared.with_mutex<app.device.Files, Vec<u8>>(files, |mut f: app.device.Files| -> Vec<u8> { f.get("clock") ?? [] }))) ?? 0 }
+    fn kin(all: [str]) {
+        let t = ""
+        for x in all { t.push("$x ") }
+        std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("kin.$called", std.bytes.of_str(t)))
+    }
     fn more(all: [(u8, str, bool, bool)]) {
         let t = ""
         for m in all { t.push("${m.0}${if m.2 { " tailcat" } else { "" }}${if m.3 { " iroh" } else { "" }};") }

@@ -20,6 +20,8 @@ pub struct Options {
     pub roots: str = "",
     /// No direct paths: everything through the relay.
     pub relay_only: bool = false,
+    /// Direct paths for everyone who comes or is dialled, as in Go's library. Else for whom `Net.kin` names alone.
+    pub anyone: bool = false,
     /// The way to the relays, as HTTPS_PROXY and NO_PROXY have it: "http://proxy.example:3128", "" for none. The caller reads the environment
     /// or the system's settings. SECRET: it can have a password in it.
     pub proxy: str = "",
@@ -181,6 +183,12 @@ layer Held(common: u64): Kept needs { std.sys.Clock, std.sys.Net, std.sys.Fs, Tr
     fn relay_only() -> bool {
         let .Some(all) = shared_of(common, false) else { return false }
         let r = all.with_mutex({ mut c => c.options.relay_only })
+        let_go_of(move all)
+        r
+    }
+    fn anyone() -> bool {
+        let .Some(all) = shared_of(common, false) else { return false }
+        let r = all.with_mutex({ mut c => c.options.anyone })
         let_go_of(move all)
         r
     }
@@ -477,6 +485,18 @@ pub fn Net.acked(_n: Net, conn: u64) -> u64 needs { std.sys.Clock } {
 pub fn Net.ours(_n: Net, conn: u64) needs { std.sys.Clock } {
     let c = begin(conn, 0, [.Conn]) catch { _ => return }
     c.p.with_mutex({ mut s => { let ids: Vec<tcp6.Id> = []; for i in s.items { if i.serial == c.serial { if i.conn is .Some(id) { ids.push(id) } } }; if !s.closed { for id in ids { s.node[0].ours(id) } } } })
+    c.done()
+}
+
+/// The program knows by its own protocol who is at the other end of `conn`, and that it may be reached directly, or no longer: both sides have to say so.
+/// Until then, and with the last connection's end, all goes by the relay, neither is told where the other is, and nothing is sent to where it says it is.
+pub fn Net.kin(_n: Net, conn: u64, yes: bool) needs { std.sys.Clock, std.sys.Random } {
+    let c = begin(conn, 0, [.Conn]) catch { _ => return }
+    c.p.with_mutex({ mut s => {
+        let ids: Vec<tcp6.Id> = []
+        for i in s.items { if i.serial == c.serial { if i.conn is .Some(id) { ids.push(id) } } }
+        if !s.closed { for id in ids { s.node[0].kin(id, yes, millis(), mut s.tx) }; nudge(s) }
+    } })
     c.done()
 }
 

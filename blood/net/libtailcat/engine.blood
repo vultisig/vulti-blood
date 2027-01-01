@@ -31,6 +31,8 @@ pub service Kept {
     fn file() -> str
     /// No direct paths: everything through the relay.
     fn relay_only() -> bool
+    /// Direct paths for every peer (`tailcat.Node.anyone`).
+    fn anyone() -> bool
     /// HTTPS_PROXY and NO_PROXY, or what the program gave for them. SECRET: the first can have a password in it.
     fn proxy() -> (str, str)
     /// Asks the system to tell when the network changes: a descriptor in the low half, readable then, and what else it takes to end it in the
@@ -500,6 +502,7 @@ pub fn serve(p: std.sync.Shared<std.sync.Mutex<State>>) needs { Judge, Kept, std
         (s.area.clone(), s.closed)
     })
     if shut || area.nodes.len() == 0 { return }
+    if Kept.anyone() { p.with_mutex({ mut s => s.node[0].anyone() }) }
     let air = Air { fd: open_air(mut poller, false), fd6: open_air(mut poller, true), port6: 0, size4: 0, size6: 0, left: [], port: 0, looked: 0, ends: [], servers: [], hears: listen_to_system(mut poller), told: false, told_at: 0, by_app: false }
     defer close_air(move air, mut poller)
     let k: u64 = 0
