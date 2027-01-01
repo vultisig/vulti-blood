@@ -17,6 +17,10 @@ Report: `reports/upgrade/report.md`. Test vaults only; nothing here reaches anot
 
     checks/upgrade/installed.py OLDER_UI NEWER_UI DIR NEW [apple]   # an older build of ours made the vault, a newer one is installed over it; DIR: what move.py left in NEW/run
 
+    checks/upgrade/first_start.py APPLE_UI W/folders NEW W apple   # what an update writes into a released store, and when; the way back from each step; DESK_UI ... desk
+    checks/upgrade/spoil.py APPLE_UI W/folders NEW W apple         # the update broken on purpose: killed, a full disk, a damaged slot
+    checks/upgrade/scratch.py CLONE NEW [--number N]           # the released app as "Vulti Upgrade Test"; names_test.py CLONE; in_place.py, on a Mac
+
     checks/upgrade/older.py DESK_UI W/desk W NEW [versions]     # a vault whose only key is its picture (decision 81): a released version opens and saves it; then ours, and a backup of it on a new device
 
 `move.py`, `installed.py` and `older.py` walk both kinds of key pages: with a code and its passphrase, and with the picture alone (`alone` in move.py looks which a program has).

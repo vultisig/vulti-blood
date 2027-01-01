@@ -44,6 +44,7 @@ take = dict(REPLACES_RELEASED="yes", VB_KIND="release", VULTI_APP_NAME="Vulti", 
 real = dict(l.split("=", 1) for l in run("release/names.py", "--all", **take).stdout.splitlines())
 ok("a build in the released app's place looks for the Mac's own names", (real.get("SHARED"), real.get("KEYS"), real.get("PHONE_SHARED")) == ("org.vulti.shared", "org.vulti.mac", "org.vulti.app.shared"))
 r = run("release/names.py", "--all", **{**take, "VULTI_BUNDLE_ID": "org.vulti.other"}); ok("and under another id it is not made", r.returncode != 0 and "not the released app's" in r.stderr)
+for w in ("linux", "windows"): r = run("release/names.py", "--all", **{**take, "VB_FOR": w}); ok(f"nor for {w}, which reads nothing of the released app's yet", r.returncode != 0 and "no " + w in r.stderr)
 ok("no other build has one of the released app's names", not any(re.search(r"org\.vulti\.(app|mac|shared)\b|com\.vulti\.host$", v) for w in ("screens", "try", "upgrade") for v in run("release/names.py", "--all", VB_TRIAL=w, VB_KIND="test").stdout.splitlines()))
 
 print("broken copies")

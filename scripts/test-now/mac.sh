@@ -24,7 +24,7 @@ ask_codes='ObjC.import("AppKit"); var u = $.NSWorkspace.sharedWorkspace.URLForAp
   echo "== setup links for 2FA codes go to: $(osascript -l JavaScript -e "$ask_codes" 2>&1)"
 } > "$out/installed.txt"
 # The profiles that are here already, in the installed app and where Xcode keeps them: nothing is registered or downloaded.
-look() { python3 "$root/scripts/test-now/profiles.py" "$team" "$ID" "$out/profiles" ${PROFILE:+--app "$PROFILE"} ${AUTOFILL_PROFILE:+--autofill "$AUTOFILL_PROFILE"} ${SIGN:+--sign "$SIGN"} \
+look() { python3 "$root/scripts/test-now/profiles.py" "$team" "$ID" "$out/profiles" --group "$team.$(say SHARED)" ${PROFILE:+--app "$PROFILE"} ${AUTOFILL_PROFILE:+--autofill "$AUTOFILL_PROFILE"} ${SIGN:+--sign "$SIGN"} \
     "$old/Contents/embedded.provisionprofile" "$old/Contents/PlugIns/VultiAutoFill.appex/Contents/embedded.provisionprofile" "$old/Contents/PlugIns/"*.appex/Contents/embedded.provisionprofile \
     "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" "$HOME/Library/MobileDevice/Provisioning Profiles"; }
 look > "$out/profiles.txt" || { cat "$out/profiles.txt" >&2; die "a profile given by hand does not fit"; }

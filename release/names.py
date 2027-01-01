@@ -66,6 +66,8 @@ def names(platform=None, only=None):
     n["PICTURED"] = ""
     if not release: return n     # VB_OVER_INSTALLED=yes in a test build: the installed app's names, the lab's team, no store
     if os.environ.get("REPLACES_RELEASED") == "yes":
+        # Nothing there reads the released app's store, keys or settings yet; under its names a Windows app would write a new identity over the old one.
+        if os.environ.get("VB_FOR") in ("linux", "windows"): sys.exit(f"release: REPLACES_RELEASED=yes: no {os.environ['VB_FOR']} app for that yet: the released app's store and keys are not read there")
         name, ident, host = env("VULTI_APP_NAME", "the name people see"), env("VULTI_BUNDLE_ID", "the app's identifier"), env("VULTI_HOST_NAME", "the browsers' native messaging host")
         for v in (name, ident, host):
             if re.search(r'["\\$\n]', v): sys.exit(f"release: {v!r} cannot be a name")
