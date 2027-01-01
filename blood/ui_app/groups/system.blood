@@ -62,7 +62,6 @@ pub struct State {
     allowed: Permits = Permits {}
     /// The app has just started: its first turn looks whether this is a first run.
     starts: bool = false
-    settings_text: SettingsText = SettingsText {}
     /// Changes that helpers asked for, while they are saved (screens/d_work.blood).
     telling: Vec<Telling> = []
     /// The vault's version at the last whole turn: another since, and there is one more to come.

@@ -19,24 +19,15 @@ struct Tree { all: Vec<str> = ["Current", "Other"] }
 fn App.entry(s: App, id: str) -> Option<u64> { if s.active && id == "synthetic" { .Some(0) } else { .None } }
 fn folder_of(folder: str) -> Option<str> { if folder == "-" { .None } else { .Some(folder.clone()) } }
 fn Open.there(o: Open) -> bool { o.unlocked }
-@derive(Copy, Eq) enum Screen { List, Scanning, CheckScan, KeyOpen, EmergencyPicture, CheckKey { code: bool } }
-@derive(Copy, Eq) enum For { Nothing, Form { what: u8 }, Way, Shot }
-struct Eye { to: For = .Nothing }
-struct Rows { menu: Option<u64> = .None }
-struct Items { rows: Rows = Rows {}, here: str = "local", looking: bool = false, eye: Eye = Eye {}, tree: Tree = Tree {}, busy: bool = false, picking: bool = false, files: bool = true, raw: Vec<u8> = [], plain: Vec<u8> = [] }
+struct Items { here: str = "local", looking: bool = false, tree: Tree = Tree {}, busy: bool = false, picking: bool = false, files: bool = true, raw: Vec<u8> = [], plain: Vec<u8> = [] }
 @derive(Eq) enum Placement { Place { id: str, folder: str } }
 @derive(Eq) enum Task { Items { work: Placement } }
 fn App.close_form(mut s: App) { s.sheet = .None }
-struct Help { open: Option<u64> = .None }
-struct System { help: Help = Help {} }
 struct App {
-    system: System = System {}
-    error: str = ""
-    screen: Screen = .List
     todo: Vec<Task> = []
     sheet_no: u64 = 0, menu: u8 = 0, words: Words = Words {}, sheet: Sheet = .None, items: Items = Items {}, open: Open = Open {}
     active: bool = true, shared: bool = false, save: bool = false, keep: bool = false, actions: Vec<Msg> = []
-    phone_action_pt: f32 = 15.0, wide: f32 = 220.0
+    wide: f32 = 220.0
 }
 fn App.shared_file(s: App) -> Option<u64> { if s.shared { .Some(0) } else { .None } }
 fn App.file_page(s: App) -> Option<u64> { if s.active { .Some(0) } else { .None } }
@@ -47,44 +38,29 @@ fn App.sheet_wide(s: App) -> f32 { s.wide }
 fn App.t(_s: App, name: str) -> str { name.clone() }
 test "Android sheet controls stay in bounds and Enter only fires when enabled" {
     for width in [200.0f32, 260.0, 320.0, 600.0] {
-        for pt in [12.0f32, 15.0, 30.0, 35.0] {
-            let s = App { phone_action_pt: pt, wide: width, active: false, sheet: .Item }
-            assert phone_text_reflows(s)
-            for on in [true, false] {
-                let v = ui.View<Msg> {}
-                sheet_buttons(s, mut v, "Save this file with a longer name", on, app.look.Ink {}, .Save)
-                assert v.names == ["Cancel", "Save this file with a longer name"]
-                if width == 200.0 { assert v.labels[1] != v.names[1] }
-                assert v.widths.len() == 2 && v.widths[0] + v.widths[1] + 48.0 <= width
-                for w in v.widths { assert w >= 48.0 }
-                if on { assert v.actions == [Msg.Cancel, .Save] && v.shortcuts == [Msg.Save] && v.disabled == 0 }
-                else { assert v.actions == [Msg.Cancel] && v.shortcuts.is_empty() && v.disabled == 1 && v.buttons == 1 && v.grounds == 1 }
-                for h in v.heights { assert h >= 48.0 && h <= 60.0 }
-                for face in [app.look.Face.Filled, .Pale] {
-                    let a = ui.View<Msg> {}
-                    say_button(s, mut a, "back", "A long translated Done or Cancel", face, on, app.look.Ink {}, .Cancel)
-                    assert a.names == ["A long translated Done or Cancel"] && a.shortcuts.is_empty()
-                    assert a.widths.len() == 1 && a.widths[0] >= 48.0 && a.widths[0] + 40.0 <= width
-                    assert a.heights[0] >= 48.0 && a.heights[0] <= 60.0
-                    if on { assert a.actions == [Msg.Cancel] && a.disabled == 0 }
-                    else { assert a.actions.is_empty() && a.disabled == 1 }
-                }
+        let s = App { wide: width, active: false, sheet: .Item }
+        for on in [true, false] {
+            let v = ui.View<Msg> {}
+            sheet_buttons(s, mut v, "Save this file with a longer name", on, app.look.Ink {}, .Save)
+            assert v.names == ["Cancel", "Save this file with a longer name"]
+            if width == 200.0 { assert v.labels[1] != v.names[1] }
+            assert v.widths.len() == 2 && v.widths[0] + v.widths[1] + 48.0 <= width
+            for w in v.widths { assert w >= 48.0 }
+            if on { assert v.actions == [Msg.Cancel, .Save] && v.shortcuts == [Msg.Save] && v.disabled == 0 }
+            else { assert v.actions == [Msg.Cancel] && v.shortcuts.is_empty() && v.disabled == 1 && v.buttons == 1 && v.grounds == 1 }
+            for h in v.heights { assert h == 48.0 }
+            for face in [app.look.Face.Filled, .Pale] {
+                let a = ui.View<Msg> {}
+                say_button(s, mut a, "back", "A long translated Done or Cancel", face, on, app.look.Ink {}, .Cancel)
+                assert a.names == ["A long translated Done or Cancel"] && a.shortcuts.is_empty()
+                assert a.widths.len() == 1 && a.widths[0] >= 48.0 && a.widths[0] + 40.0 <= width
+                assert a.heights[0] == 48.0
+                if on { assert a.actions == [Msg.Cancel] && a.disabled == 0 }
+                else { assert a.actions.is_empty() && a.disabled == 1 }
             }
         }
     }
 }
-test "Font changes invalidate taps on an open file or a new file form" {
-    let s = App {}
-    assert phone_file_area(s)
-    s.active = false
-    assert !phone_file_area(s)
-    s.shared = true
-    assert phone_file_area(s)
-    s.shared = false
-    s.sheet = .Items { sheet: .File { id: 0 } }
-    assert phone_text_reflows(s)
-}
-
 test "Move rechecks the current sheet, source, destination and competing jobs" {
     let s = App {}
     assert phone_move_allowed(s, "synthetic", "Other", 0)
@@ -92,7 +68,6 @@ test "Move rechecks the current sheet, source, destination and competing jobs" {
     assert !phone_move_allowed(s, "synthetic", "Other", 1)
     s.sheet = .Items { sheet: .Move { id: "synthetic" } }
     s.sheet_no = 2
-    assert phone_text_reflows(s)
     assert phone_move_allowed(s, "synthetic", "Other", 2)
     assert !phone_move_allowed(s, "synthetic", "Other", 1)
     assert !phone_move_allowed(s, "synthetic", "Other", 0)
@@ -124,46 +99,9 @@ test "Move dispatch ignores stale taps and preserves direct menu moves" {
     assert direct.todo == [Task.Items { work: .Place { id: "synthetic", folder: "" } }]
 }
 
-test "Text changes retire touches on a visible Android menu" {
-    let s = App { active: false }
-    assert !phone_text_reflows(s)
-    s.menu = 1
-    assert phone_text_reflows(s)
-    s.menu = 0
-    s.items.rows.menu = .Some(1)
-    assert phone_text_reflows(s)
-    s.items.rows.menu = .None
-    assert !phone_text_reflows(s)
-}
-
-test "Text changes cancel gestures on errors, camera surfaces and file previews" {
-    let s = App { active: false }
-    assert !phone_text_reflows(s)
-    s.error = "synthetic"
-    assert phone_text_reflows(s)
-    s.error = ""
-    s.system.help.open = .Some(1)
-    assert phone_text_reflows(s)
-    s.system.help.open = .None
-    for target in [For.Way, .Form { what: 1 }, .Shot] {
-        s.items.eye.to = target
-        assert phone_text_reflows(s)
-    }
-    s.items.eye.to = .Nothing
-    for page in [Screen.Scanning, .CheckScan, .KeyOpen, .EmergencyPicture, .CheckKey { code: false }] {
-        s.screen = page
-        assert phone_text_reflows(s)
-    }
-    s.screen = .CheckKey { code: true }
-    assert !phone_text_reflows(s)
-    s.screen = .List
-    s.sheet = .Items { sheet: .FilePreview }
-    assert phone_text_reflows(s)
-}
-
 test "Android shared cards keep Save available without offering an unsupported preview" {
     for i in 0..4 {
-        let s = App { active: false, shared: true, phone_action_pt: 32.0 }
+        let s = App { active: false, shared: true }
         if i == 0 { s.items.here = "" }
         if i == 1 { s.items.busy = true }
         if i == 2 { s.items.looking = true }

@@ -447,7 +447,7 @@ fn draw_minutes(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
                 v.key(.Escape, ui.Mods {}, .System { msg: .PickMinutes { open: false } })
                 for (m, t) in TIMES {
                     let choice = app.Choice { name: s.t(t), sign: minutes_icon(m), ticked: s.system.minutes == m }
-                    app.symbol_menu_row(mut v, "for$m", choice, choice.name, 32.0, c, .System { msg: .Minutes { n: m } }, false, 0, 0, app.look.BODY)
+                    app.symbol_menu_row(mut v, "for$m", choice, choice.name, 32.0, c, .System { msg: .Minutes { n: m } }, false, 0, 0)
                 }
             }
         }

@@ -2,6 +2,9 @@
 totp_code|mac/mac.blood|s/if t.period == 0 { 30 }/if t.period == 0 { 31 }/
 totp_code|totp/totp.blood|s/mac\[offset\] & 0x7f/mac[offset] \& 0x3f/
 totp_join|mac/mac.blood|s/totp.Totp.join(a, b)/totp.Totp.join(a, a)/
+totp_from_secret|totp/totp.blood|s/if seen > 31 {/if seen == 254 {/
+totp_from_secret|totp/totp.blood|s/key.push((v \& 255).to_u8())/key.push((v \& 127).to_u8())/
+parse_otpauth|totp/totp.blood|s/^    out.push_bytes(bytes\[..i\])$//
 totp_from_secret|mac/mac.blood|s/totp.Totp.from_secret(s, i, a)/totp.Totp.from_secret(s, a, i)/
 totp_fixed_value|totp/totp.blood|s/secret: encode_secret(v), fixed: true/secret: encode_secret(value), fixed: true/
 parse_otpauth|mac/mac.blood|s/.CodeNotSupported => refused(OTHER/.CodeNotSupported => refused(MALFORMED/

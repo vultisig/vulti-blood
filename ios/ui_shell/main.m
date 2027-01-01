@@ -85,6 +85,7 @@ static NSString *VBReadyFolder(NSString *home) {
 
 @implementation Page {
     dispatch_source_t _bell;
+    NSTimer *_look;
     NSMutableData *_setup;
 }
 - (void)deliverSetup {
@@ -240,6 +241,17 @@ static NSString *VBReadyFolder(NSString *home) {
     dispatch_resume(_bell);
 }
 
+// At rest no frame comes: twice a minute one looks whether the vault has been left alone (`check_idle`, the released app's timer of AppModel.checkIdle).
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    __weak Page *page = self;
+    _look = [NSTimer scheduledTimerWithTimeInterval:30 repeats:YES block:^(NSTimer *timer) {
+        BloodView *view = page.blood;
+        if (!page) [timer invalidate]; else if (view.handle && !view.away) [view wake];
+    }];
+    _look.tolerance = 5;
+}
+
 - (BOOL)prefersHomeIndicatorAutoHidden { return YES; }
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskPortrait; }
 @end
@@ -251,6 +263,7 @@ static NSString *VBReadyFolder(NSString *home) {
 @implementation Scene {
     UIWindow *_cover;
     UIBackgroundTaskIdentifier _task;
+    uint64_t _left;
 }
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
     (void)session; (void)options;
@@ -288,6 +301,7 @@ static NSString *VBReadyFolder(NSString *home) {
         _cover = w;
     }
     if (!((Page *)self.window.rootViewController).blood) return;
+    _left = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
     [self endTask];
     __weak Scene *me = self;
     _task = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"lock" expirationHandler:^{ [me endTask]; }];
@@ -330,7 +344,10 @@ static NSString *VBReadyFolder(NSString *home) {
 - (void)sceneWillEnterForeground:(UIScene *)scene {
     (void)scene;
     BloodView *view = ((Page *)self.window.rootViewController).blood;
-    [view post:Foreground bytes:nil];
+    // How long it was away: this clock runs while the phone sleeps, and no date changes it. The app starts with this call too, and has not been away then.
+    uint64_t gone = _left ? (clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - _left) / NSEC_PER_MSEC : 0;
+    _left = 0;
+    [view post:Foreground bytes:[NSData dataWithBytes:&gone length:sizeof gone]];
     view.away = NO;
     [view layoutIfNeeded];
     _cover.hidden = YES;

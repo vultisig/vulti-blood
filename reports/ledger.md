@@ -1,6 +1,6 @@
 # The ledger: how far each platform is
 
-Built by `checks/ledger/build.py` from main 2890b11a (2027-01-01T00:08:46+00:00); do not edit. Released app: vultisig/vulti `3f6bfc16`. Every cell with a value has its file and commit in `ledger.tsv` and in the source lists below.
+Built by `checks/ledger/build.py` from main 0e7fcd62 (2027-01-01T02:56:54+00:00); do not edit. Released app: vultisig/vulti `3f6bfc16`. Every cell with a value has its file and commit in `ledger.tsv` and in the source lists below.
 
 **Reading it.** *yes* needs a cited line that is still in the repository; *part* is some of the feature; *no* is a cited failure or difference; *no evidence* is neither. A test is cited, not rerun by this script. An emulator is not a device; a run of the Swift app over the Blood core is not a run of the Blood app. *Fully evidenced* is yes in all five.
 
@@ -12,7 +12,7 @@ Built by `checks/ledger/build.py` from main 2890b11a (2027-01-01T00:08:46+00:00)
 
 | Platform | Rows in scope | Built | Tested on Linux | Run on a Mac / device | Looks right (see key) | Faster than the released app | Fully evidenced |
 |---|--:|--:|--:|--:|--:|--:|--:|
-| Mac app | 219 | 205 (+13) | 127 (+88) | 33 (+72) | 0 | 0 (+7) | 0 |
+| Mac app | 219 | 205 (+13) | 126 (+88) | 33 (+72) | 0 | 0 (+7) | 0 |
 | iOS app | 201 | 6 (+186) | 2 (+26) | 0 | 0 | 0 (+2) | 0 |
 | Android app | 196 | 7 (+176) | 3 (+24) | 0 | 0 | 0 | 0 |
 | Apple Watch app | 10 | 0 (+5) | 0 (+5) | 0 | 0 | 0 (+2) | 0 |
@@ -21,7 +21,7 @@ Built by `checks/ledger/build.py` from main 2890b11a (2027-01-01T00:08:46+00:00)
 | AutoFill | 20 | 3 (+9) | 2 (+10) | 0 | 0 | 0 | 0 |
 | Chrome extension | 29 | 7 (+3) | 0 (+11) | 0 (+7) | 0 | 0 | 0 |
 | Wasm app | 221 | 157 (+52) | 110 (+37) | 0 | 0 | 0 | 0 |
-| Linux desktop | 203 | 10 (+184) | 8 (+174) | 11 (+14) | 0 | 0 | 0 |
+| Linux desktop | 203 | 10 (+184) | 8 (+170) | 11 (+14) | 0 | 0 | 0 |
 | Windows desktop | 204 | 2 (+193) | 0 (+14) | 0 (+41) | 0 | 0 (+6) | 0 |
 
 The wasm app is held against the whole list (it is no released app).
@@ -184,7 +184,7 @@ The wasm app is held against the whole list (it is no released app).
 | LIN-4 | Menu bar (File, Vault, Help) with Ctrl+N, Ctrl+F, Ctrl+L and Ctrl+, shortcuts | no evidence | no evidence | no evidence | no evidence | no evidence |
 | LIN-5 | vulti-agent: a windowless sharing member with its own MCP tools, for an AI agent on a server | no evidence | no evidence | no evidence | no evidence | no evidence |
 | 211 | Check passwords against known breaches | no | part | no evidence | no evidence | no evidence |
-| 168 | A device left behind by a key change is told so | part | no evidence | no evidence | no evidence | no evidence |
+| 23 | Locks after 15 idle minutes (10 more while a question waits, not during a run) | part | no evidence | no evidence | no evidence | no evidence |
 
 ### Windows desktop
 
@@ -203,6 +203,10 @@ The wasm app is held against the whole list (it is no released app).
 
 ## Citations that no longer hold (not counted)
 
+- mac 23 linux: `blood/ui_app/tests/jobs_tests.blood`
+- linux 23 linux: `blood/ui_app/tests/jobs_tests.blood`
+- linux 1 linux: `checks/linux/vault.py`
+- linux 2 linux: `checks/linux/vault.py`
 - android 90 built: `android/ui_shell/tests/item_camera_tests.blood`
 - android 90 linux: `android/ui_shell/tests/item_camera_tests.blood`
 - android 92 built: `android/ui_shell/tests/licence_tests.blood`
@@ -211,6 +215,7 @@ The wasm app is held against the whole list (it is no released app).
 - android AND-9 built: `android/ui_shell/tests/photo_tests.blood`
 - android AND-9 linux: `android/ui_shell/tests/photo_tests.blood`
 - windows 101 linux: `windows/ui_shell/pdf_win_tests.blood`
+- linux 127 linux: `checks/linux/vault.py`
 
 ## Mac app: every row
 
@@ -238,16 +243,16 @@ The wasm app is held against the whole list (it is no released app).
 | 20 | Allow the camera, or open its settings when it was refused | yes [11] | part [11] | part [24] | no evidence | no evidence |
 | 21 | Show this vault's code again to link one more device while unlocked | yes [1] | yes [25] | no evidence | no evidence | no evidence |
 | 22 | Lock button | yes [26] | yes [27] | part [28] | no evidence | part [17] |
-| 23 | Locks after 15 idle minutes (10 more while a question waits, not during a run) | yes [1] | yes [29] | part [30] | no evidence | no evidence |
-| 24 | Locks when the Mac sleeps, the screen locks or the account switches | yes [1] | part [29] | no evidence | no evidence | no evidence |
-| 25 | Locks when the window closes, and quits unless the SSH agent is on | yes [1] | yes [29] | yes [30] | no evidence | no evidence |
+| 23 | Locks after 15 idle minutes (10 more while a question waits, not during a run) | yes [1] | no evidence | part [29] | no evidence | no evidence |
+| 24 | Locks when the Mac sleeps, the screen locks or the account switches | yes [1] | part [30] | no evidence | no evidence | no evidence |
+| 25 | Locks when the window closes, and quits unless the SSH agent is on | yes [1] | yes [30] | yes [29] | no evidence | no evidence |
 | 26 | A second copy of the app brings the first to the front and quits | yes [1] | no evidence | yes [3] | no evidence | no evidence |
 | 27 | Add device locks the open vault first, and the run goes on | yes [1] | yes [31] | part [32] | no evidence | no evidence |
 | 28 | Get: type a site, app or file, one device check, see the login | yes [1] | part [14] | part [33] | no [4] | no evidence |
 | 29 | Get finds nothing: "None found", Add, or "Try the full site" | yes [1] | part [14] | part [12] | no [4] | no evidence |
 | 30 | Hold Get for half a second: searches what the decoy vault shows | yes [1] | yes [34] | no evidence | no evidence | no evidence |
 | 31 | Reveal and copy from a found card | yes [1] | part [5] | no evidence | no [4] | no evidence |
-| 32 | A copied secret leaves the clipboard after 60 s, and at quit | yes [1] | part [29] | no evidence | no evidence | no evidence |
+| 32 | A copied secret leaves the clipboard after 60 s, and at quit | yes [1] | part [30] | no evidence | no evidence | no evidence |
 | 33 | Get slows down after many misses or many hits | yes [1] | yes [35] | no evidence | no evidence | no evidence |
 | 34 | Edit a login while locked | yes [1] | part [14] | no evidence | no evidence | no evidence |
 | 35 | Get a card, an ID, a Wi-Fi network or a secret key | yes [1] | part [34] | part [12] | no [4] | no evidence |
@@ -435,10 +440,10 @@ The wasm app is held against the whole list (it is no released app).
 | 217 | Docs, Privacy, Terms and Version | yes [1] | yes [114] | no evidence | no [4] | no evidence |
 | 218 | Error message in one alert | yes [1] | yes [2] | no evidence | no evidence | no evidence |
 | 219 | Eleven languages, light and dark | yes [77] | part [114] | part [129] | no [4] | no evidence |
-| 220 | Window at least 460 by 600; no "New" menu item | yes [1] | part [114] | yes [30] | no evidence | no evidence |
+| 220 | Window at least 460 by 600; no "New" menu item | yes [1] | part [114] | yes [29] | no evidence | no evidence |
 | 221 | Keys: Return for the main button, Esc for Cancel, note shortcuts | yes [1] | part [130] | part [131] | no evidence | no evidence |
 
-Sources: [1] `reports/ui/screens-plan.md` 262b0d49; [2] `blood/ui_app/tests/d_help_tests.blood` 262b0d49; [3] `reports/handoff/mac/ui/screens-mac-2.md` 262b0d49; [4] `reports/handoff/mac/ui/parity-mac.md` 812cfe94; [5] `blood/ui_app/tests/screens_tests.blood` 262b0d49; [6] `reports/handoff/mac/ui/screens-mac-3/walk-create.txt` 262b0d49; [7] `blood/ui_app/tests/camera_tests.blood` f6e53e71; [8] `blood/ui_app/walk.sh` 262b0d49; [9] `blood/ui_app/tests/setup_screens_tests.blood` 262b0d49; [10] `reports/handoff/mac/road-mac-3.md` 262b0d49; [11] `blood/ui_app/tests/camera_tests.blood` 262b0d49; [12] `reports/handoff/mac/road-mac.md` 262b0d49; [13] `blood/ui_app/tests/no_vault_tests.blood` 262b0d49; [14] `reports/review-2026-12-30/ui-app.md` d1963867; [15] `blood/ui_app/tests/list_keys_tests.blood` 262b0d49; [16] `blood/ui_app/pair.sh` 262b0d49; [17] `reports/handoff/mac/baseline-mac.md` 262b0d49; [18] `blood/ui_app/walk.sh` dbe1c86e; [19] `reports/handoff/mac/road-mac-2/key/one-prr/nk2-blood.log` 262b0d49; [20] `blood/ui_app/tests/late_tests.blood` 262b0d49; [21] `reports/handoff/mac/ui/screens-mac-3/walk-items.txt` 262b0d49; [22] `blood/ui_app/tests/scan_asks_tests.blood` 262b0d49; [23] `reports/handoff/mac/road-mac-2.md` 262b0d49; [24] `reports/handoff/mac/QUEUE.md` 262b0d49; [25] `blood/ui_app/tests/link_code_tests.blood` 262b0d49; [26] `blood/ui_app/saves.blood` 8e4ba34f; [27] `blood/ui_app/tests/full_disk_tests.blood` 8e4ba34f; [28] `reports/handoff/mac/ui/system-mac-12.md` 96535024; [29] `blood/ui_app/tests/jobs_tests.blood` 262b0d49; [30] `reports/handoff/mac/ui/screens-mac.md` 262b0d49; [31] `blood/ui_app/tests/checks_tests.blood` 262b0d49; [32] `reports/handoff/mac/road-mac/logs/blood-first-add-A-blood.log` 262b0d49; [33] `reports/handoff/mac/ui/screens-mac-3.md` 262b0d49; [34] `blood/ui_app/tests/get_held_tests.blood` 262b0d49; [35] `blood/ui_app/tests/throttle_tests.blood` 262b0d49; [36] `blood/ui_app/tests/pieces_tests.blood` 262b0d49; [37] `blood/ui_app/tests/locked_tests.blood` 262b0d49; [38] `blood/ui_app/tests/d_drops_tests.blood` 262b0d49; [39] `reports/handoff/mac/ui/system-mac-8.md` 262b0d49; [40] `blood/ui_app/tests/core_tests.blood` 262b0d49; [41] `blood/list_model/list_model_tests.blood` 262b0d49; [42] `blood/ui_app/tests/ways_tests.blood` 262b0d49; [43] `blood/ui_app/tests/site_page_tests.blood` 4862725c; [44] `reports/handoff/mac/ui/system-mac-11.md` 4095472e; [45] `blood/ui_app/tests/d_rowmenu_tests.blood` 262b0d49; [46] `blood/ui_app/tests/pills_tests.blood` 262b0d49; [47] `reports/handoff/mac/road-mac/logs/blood-first-unlock-A-blood.log` 262b0d49; [48] `reports/handoff/mac/ui/screens-mac-3/walk-login.txt` 262b0d49; [49] `reports/handoff/mac/baseline-mac-2.md` 54d987dc; [50] `reports/walks/README.md` fab79102; [51] `blood/ui_app/tests/full_disk_tests.blood` 1a4a286e; [52] `blood/ui_app/screens/list.blood` 262b0d49; [53] `blood/ui_app/tests/items_tests.blood` 5cc38fe8; [54] `blood/ui_app/walk.sh` 55191fde; [55] `blood/ui_app/tests/whole_tests.blood` 262b0d49; [56] `blood/ui_app/screens/menus.blood` fcccac0e; [57] `blood/ui_app/tests/quick_sites_tests.blood` 262b0d49; [58] `blood/ui_app/tests/uses_tests.blood` 262b0d49; [59] `blood/ui_app/tests/factor_tests.blood` 262b0d49; [60] `blood/ui_app/tests/held_tests.blood` 262b0d49; [61] `blood/genpass/genpass_tests.blood` 262b0d49; [62] `reports/handoff/mac/ui/render-mac-5.md` 262b0d49; [63] `blood/ui_app/tests/scan_tests.blood` 262b0d49; [64] `reports/ui/screens-b.md` c0194985; [65] `blood/ui_app/tests/asks_tests.blood` 262b0d49; [66] `blood/ui_app/tests/add_code_tests.blood` 262b0d49; [67] `blood/ui_app/tests/import_codes_tests.blood` 262b0d49; [68] `blood/ui_app/tests/d_fill_tests.blood` 262b0d49; [69] `blood/ui_app/tests/items_tests.blood` 262b0d49; [70] `reports/handoff/mac/ui/shell-mac-3.md` 262b0d49; [71] `reports/ui/screens-plan.md` 9585768a; [72] `blood/ui_app/tests/photos_tests.blood` 262b0d49; [73] `blood/ui_app/tests/files_tests.blood` 262b0d49; [74] `blood/ui_app/tests/pictures_tests.blood` 262b0d49; [75] `reports/ui/screens-plan.md` c0194985; [76] `reports/ui/screens-d.md` c0194985; [77] `reports/ui/screens-plan.md` ae4e32ef; [78] `blood/ui_app/tests/d_note_tests.blood` 262b0d49; [79] `reports/handoff/mac/ui/system-mac-10.md` cefa77b4; [80] `blood/ui_app/tests/backup_tests.blood` 262b0d49; [81] `reports/ui/screens-plan.md` b4cca77a; [82] `blood/ui_app/tests/exchange_tests.blood` b4cca77a; [83] `blood/ui_app/tests/keep_tests.blood` 262b0d49; [84] `blood/ui_app/tests/restore_tests.blood` 262b0d49; [85] `blood/ui_app/tests/d_export_tests.blood` 262b0d49; [86] `blood/ui_app/tests/images_tests.blood` 262b0d49; [87] `reports/handoff/mac/ui/system-mac-9.md` 9ea6db30; [88] `reports/ui/screens-plan.md` 101b3163; [89] `blood/ui_app/tests/key_drag_tests.blood` 101b3163; [90] `reports/handoff/mac/QUEUE.md` 89cfa48a; [91] `blood/ui_app/tests/key_pictures_tests.blood` 262b0d49; [92] `reports/handoff/mac/road-mac-2/pair/keepA.txt` 262b0d49; [93] `reports/handoff/mac/road-mac-4.md` 54d987dc; [94] `blood/ui_app/tests/d_export_tests.blood` 9fead544; [95] `blood/ui_app/tests/two_tests.blood` 262b0d49; [96] `blood/ui_app/tests/adding_tests.blood` 262b0d49; [97] `blood/ui_app/tests/decoy_tests.blood` 262b0d49; [98] `blood/ui_app/tests/activity_tests.blood` 262b0d49; [99] `blood/ui_app/tests/share_tests.blood` 262b0d49; [100] `blood/ui_app/tests/share_host_tests.blood` 262b0d49; [101] `blood/ui_app/tests/joined_tests.blood` 262b0d49; [102] `blood/ui_app/tests/d_accounts_tests.blood` 262b0d49; [103] `blood/ui_app/tests/share_host_tests.blood` 08f68d31; [104] `blood/ui_app/tests/devices_tests.blood` 262b0d49; [105] `blood/ui_app/tests/refresh_tests.blood` 262b0d49; [106] `blood/ui_app/tests/renaming_tests.blood` 262b0d49; [107] `blood/ui_app/tests/auto_tests.blood` 262b0d49; [108] `reports/handoff/mac/road-mac/logs/swift-first-sync-B-blood.log` 262b0d49; [109] `checks/net/road/app.sh` 262b0d49; [110] `blood/ui_app/tests/inbox_screens_tests.blood` 262b0d49; [111] `blood/ui_app/tests/d_cosign_tests.blood` 262b0d49; [112] `blood/ui_app/tests/d_ssh_tests.blood` 262b0d49; [113] `blood/ui_app/helpers-check.py` 262b0d49; [114] `blood/ui_app/tests/d_settings_tests.blood` 262b0d49; [115] `blood/ui_app/tests/d_work_tests.blood` 262b0d49; [116] `blood/ui_app/tests/d_ways_tests.blood` 262b0d49; [117] `blood/ui_app/tests/core_tests.blood` 82185b04; [118] `reports/ext/report.md` 8820301d; [119] `mac/ui-shell/extensions/fill/fill_test.c` 262b0d49; [120] `reports/ui/screens-d.md` a8b46671; [121] `blood/ui_app/tests/d_setup_tests.blood` a8b46671; [122] `blood/ui_app/tests/d_agent_tests.blood` 262b0d49; [123] `blood/helpers/agent/desk_tests.blood` 262b0d49; [124] `blood/ui_app/tests/d_bots_tests.blood` 262b0d49; [125] `blood/ui_app/tests/reach_tests.blood` 1447ea7a; [126] `blood/ui_app/tests/d_breach_tests.blood` 262b0d49; [127] `reports/ui/screens-plan.md` 1447ea7a; [128] `blood/actlog/activity_tests.blood` 262b0d49; [129] `reports/handoff/mac/i18n-mac.md` cefa77b4; [130] `blood/ui_app/tests/return_tests.blood` 262b0d49; [131] `reports/handoff/mac/ui/a11y-mac-4.md` 262b0d49
+Sources: [1] `reports/ui/screens-plan.md` 262b0d49; [2] `blood/ui_app/tests/d_help_tests.blood` 262b0d49; [3] `reports/handoff/mac/ui/screens-mac-2.md` 262b0d49; [4] `reports/handoff/mac/ui/parity-mac.md` 812cfe94; [5] `blood/ui_app/tests/screens_tests.blood` 262b0d49; [6] `reports/handoff/mac/ui/screens-mac-3/walk-create.txt` 262b0d49; [7] `blood/ui_app/tests/camera_tests.blood` f6e53e71; [8] `blood/ui_app/walk.sh` 262b0d49; [9] `blood/ui_app/tests/setup_screens_tests.blood` 262b0d49; [10] `reports/handoff/mac/road-mac-3.md` 262b0d49; [11] `blood/ui_app/tests/camera_tests.blood` 262b0d49; [12] `reports/handoff/mac/road-mac.md` 262b0d49; [13] `blood/ui_app/tests/no_vault_tests.blood` 262b0d49; [14] `reports/review-2026-12-30/ui-app.md` d1963867; [15] `blood/ui_app/tests/list_keys_tests.blood` 262b0d49; [16] `blood/ui_app/pair.sh` 262b0d49; [17] `reports/handoff/mac/baseline-mac.md` 262b0d49; [18] `blood/ui_app/walk.sh` dbe1c86e; [19] `reports/handoff/mac/road-mac-2/key/one-prr/nk2-blood.log` 262b0d49; [20] `blood/ui_app/tests/late_tests.blood` 262b0d49; [21] `reports/handoff/mac/ui/screens-mac-3/walk-items.txt` 262b0d49; [22] `blood/ui_app/tests/scan_asks_tests.blood` 262b0d49; [23] `reports/handoff/mac/road-mac-2.md` 262b0d49; [24] `reports/handoff/mac/QUEUE.md` 262b0d49; [25] `blood/ui_app/tests/link_code_tests.blood` 262b0d49; [26] `blood/ui_app/saves.blood` 8e4ba34f; [27] `blood/ui_app/tests/full_disk_tests.blood` 8e4ba34f; [28] `reports/handoff/mac/ui/system-mac-12.md` 96535024; [29] `reports/handoff/mac/ui/screens-mac.md` 262b0d49; [30] `blood/ui_app/tests/jobs_tests.blood` 262b0d49; [31] `blood/ui_app/tests/checks_tests.blood` 262b0d49; [32] `reports/handoff/mac/road-mac/logs/blood-first-add-A-blood.log` 262b0d49; [33] `reports/handoff/mac/ui/screens-mac-3.md` 262b0d49; [34] `blood/ui_app/tests/get_held_tests.blood` 262b0d49; [35] `blood/ui_app/tests/throttle_tests.blood` 262b0d49; [36] `blood/ui_app/tests/pieces_tests.blood` 262b0d49; [37] `blood/ui_app/tests/locked_tests.blood` 262b0d49; [38] `blood/ui_app/tests/d_drops_tests.blood` 262b0d49; [39] `reports/handoff/mac/ui/system-mac-8.md` 262b0d49; [40] `blood/ui_app/tests/core_tests.blood` 262b0d49; [41] `blood/list_model/list_model_tests.blood` 262b0d49; [42] `blood/ui_app/tests/ways_tests.blood` 262b0d49; [43] `blood/ui_app/tests/site_page_tests.blood` 4862725c; [44] `reports/handoff/mac/ui/system-mac-11.md` 4095472e; [45] `blood/ui_app/tests/d_rowmenu_tests.blood` 262b0d49; [46] `blood/ui_app/tests/pills_tests.blood` 262b0d49; [47] `reports/handoff/mac/road-mac/logs/blood-first-unlock-A-blood.log` 262b0d49; [48] `reports/handoff/mac/ui/screens-mac-3/walk-login.txt` 262b0d49; [49] `reports/handoff/mac/baseline-mac-2.md` 54d987dc; [50] `reports/walks/README.md` fab79102; [51] `blood/ui_app/tests/full_disk_tests.blood` 1a4a286e; [52] `blood/ui_app/screens/list.blood` 262b0d49; [53] `blood/ui_app/tests/items_tests.blood` 5cc38fe8; [54] `blood/ui_app/walk.sh` 55191fde; [55] `blood/ui_app/tests/whole_tests.blood` 262b0d49; [56] `blood/ui_app/screens/menus.blood` fcccac0e; [57] `blood/ui_app/tests/quick_sites_tests.blood` 262b0d49; [58] `blood/ui_app/tests/uses_tests.blood` 262b0d49; [59] `blood/ui_app/tests/factor_tests.blood` 262b0d49; [60] `blood/ui_app/tests/held_tests.blood` 262b0d49; [61] `blood/genpass/genpass_tests.blood` 262b0d49; [62] `reports/handoff/mac/ui/render-mac-5.md` 262b0d49; [63] `blood/ui_app/tests/scan_tests.blood` 262b0d49; [64] `reports/ui/screens-b.md` c0194985; [65] `blood/ui_app/tests/asks_tests.blood` 262b0d49; [66] `blood/ui_app/tests/add_code_tests.blood` 262b0d49; [67] `blood/ui_app/tests/import_codes_tests.blood` 262b0d49; [68] `blood/ui_app/tests/d_fill_tests.blood` 262b0d49; [69] `blood/ui_app/tests/items_tests.blood` 262b0d49; [70] `reports/handoff/mac/ui/shell-mac-3.md` 262b0d49; [71] `reports/ui/screens-plan.md` 9585768a; [72] `blood/ui_app/tests/photos_tests.blood` 262b0d49; [73] `blood/ui_app/tests/files_tests.blood` 262b0d49; [74] `blood/ui_app/tests/pictures_tests.blood` 262b0d49; [75] `reports/ui/screens-plan.md` c0194985; [76] `reports/ui/screens-d.md` c0194985; [77] `reports/ui/screens-plan.md` ae4e32ef; [78] `blood/ui_app/tests/d_note_tests.blood` 262b0d49; [79] `reports/handoff/mac/ui/system-mac-10.md` cefa77b4; [80] `blood/ui_app/tests/backup_tests.blood` 262b0d49; [81] `reports/ui/screens-plan.md` b4cca77a; [82] `blood/ui_app/tests/exchange_tests.blood` b4cca77a; [83] `blood/ui_app/tests/keep_tests.blood` 262b0d49; [84] `blood/ui_app/tests/restore_tests.blood` 262b0d49; [85] `blood/ui_app/tests/d_export_tests.blood` 262b0d49; [86] `blood/ui_app/tests/images_tests.blood` 262b0d49; [87] `reports/handoff/mac/ui/system-mac-9.md` 9ea6db30; [88] `reports/ui/screens-plan.md` 101b3163; [89] `blood/ui_app/tests/key_drag_tests.blood` 101b3163; [90] `reports/handoff/mac/QUEUE.md` 89cfa48a; [91] `blood/ui_app/tests/key_pictures_tests.blood` 262b0d49; [92] `reports/handoff/mac/road-mac-2/pair/keepA.txt` 262b0d49; [93] `reports/handoff/mac/road-mac-4.md` 54d987dc; [94] `blood/ui_app/tests/d_export_tests.blood` 9fead544; [95] `blood/ui_app/tests/two_tests.blood` 262b0d49; [96] `blood/ui_app/tests/adding_tests.blood` 262b0d49; [97] `blood/ui_app/tests/decoy_tests.blood` 262b0d49; [98] `blood/ui_app/tests/activity_tests.blood` 262b0d49; [99] `blood/ui_app/tests/share_tests.blood` 262b0d49; [100] `blood/ui_app/tests/share_host_tests.blood` 262b0d49; [101] `blood/ui_app/tests/joined_tests.blood` 262b0d49; [102] `blood/ui_app/tests/d_accounts_tests.blood` 262b0d49; [103] `blood/ui_app/tests/share_host_tests.blood` 08f68d31; [104] `blood/ui_app/tests/devices_tests.blood` 262b0d49; [105] `blood/ui_app/tests/refresh_tests.blood` 262b0d49; [106] `blood/ui_app/tests/renaming_tests.blood` 262b0d49; [107] `blood/ui_app/tests/auto_tests.blood` 262b0d49; [108] `reports/handoff/mac/road-mac/logs/swift-first-sync-B-blood.log` 262b0d49; [109] `checks/net/road/app.sh` 262b0d49; [110] `blood/ui_app/tests/inbox_screens_tests.blood` 262b0d49; [111] `blood/ui_app/tests/d_cosign_tests.blood` 262b0d49; [112] `blood/ui_app/tests/d_ssh_tests.blood` 262b0d49; [113] `blood/ui_app/helpers-check.py` 262b0d49; [114] `blood/ui_app/tests/d_settings_tests.blood` 262b0d49; [115] `blood/ui_app/tests/d_work_tests.blood` 262b0d49; [116] `blood/ui_app/tests/d_ways_tests.blood` 262b0d49; [117] `blood/ui_app/tests/core_tests.blood` 82185b04; [118] `reports/ext/report.md` 8820301d; [119] `mac/ui-shell/extensions/fill/fill_test.c` 262b0d49; [120] `reports/ui/screens-d.md` a8b46671; [121] `blood/ui_app/tests/d_setup_tests.blood` a8b46671; [122] `blood/ui_app/tests/d_agent_tests.blood` 262b0d49; [123] `blood/helpers/agent/desk_tests.blood` 262b0d49; [124] `blood/ui_app/tests/d_bots_tests.blood` 262b0d49; [125] `blood/ui_app/tests/reach_tests.blood` 1447ea7a; [126] `blood/ui_app/tests/d_breach_tests.blood` 262b0d49; [127] `reports/ui/screens-plan.md` 1447ea7a; [128] `blood/actlog/activity_tests.blood` 262b0d49; [129] `reports/handoff/mac/i18n-mac.md` cefa77b4; [130] `blood/ui_app/tests/return_tests.blood` 262b0d49; [131] `reports/handoff/mac/ui/a11y-mac-4.md` 262b0d49
 
 ## iOS app: every row
 
@@ -1217,10 +1222,10 @@ Sources: [1] `reports/web/demo.md` dc780b5b; [2] `reports/web/demo.md` 53726d64;
 
 | # | Feature | built | linux | mac | looks | faster |
 |---|---|---|---|---|---|---|
-| 1 | "How Vulti works" sheet on the first start | yes [1] | part [2] | yes [1] | no evidence | no evidence |
-| 2 | Choose how many devices the vault gets: one, two or three (three recommended) | part [3] | part [2] | part [3] | no evidence | no evidence |
-| 3 | Name the vault, typed twice, with a warning that the name can't be recovered | yes [1] | part [2] | yes [1] | no evidence | no evidence |
-| 4 | Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved | yes [1] | part [2] | yes [1] | no evidence | no evidence |
+| 1 | "How Vulti works" sheet on the first start | yes [1] | no evidence | yes [1] | no evidence | no evidence |
+| 2 | Choose how many devices the vault gets: one, two or three (three recommended) | part [2] | no evidence | part [2] | no evidence | no evidence |
+| 3 | Name the vault, typed twice, with a warning that the name can't be recovered | yes [1] | part [3] | yes [1] | no evidence | no evidence |
+| 4 | Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved | yes [1] | part [3] | yes [1] | no evidence | no evidence |
 | 5 | Make a two-device vault with an emergency key | part [4] | part [5] | no evidence | no evidence | no evidence |
 | 6 | Make a three-device vault | part [4] | part [5] | no evidence | no evidence | no evidence |
 | 7 | See each step of joining, with the device names | part [4] | part [5] | no evidence | no evidence | no evidence |
@@ -1232,154 +1237,154 @@ Sources: [1] `reports/web/demo.md` dc780b5b; [2] `reports/web/demo.md` 53726d64;
 | 13 | Unlock with another device: this Mac shows the code | part [4] | part [10] | no evidence | no evidence | no evidence |
 | 14 | Unlock with another device: this Mac scans the code | part [4] | part [10] | no evidence | no evidence | no evidence |
 | 15 | Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key | part [1] | part [11] | part [1] | no evidence | no evidence |
-| 17 | A code read from a picture or a dropped image instead of the camera | part [1] | part [2] | part [1] | no evidence | no evidence |
+| 17 | A code read from a picture or a dropped image instead of the camera | part [1] | part [3] | part [1] | no evidence | no evidence |
 | 18 | "Not a Vulti code" for any other code; a note for a passkey sign-in code | part [4] | part [12] | no evidence | no evidence | no evidence |
 | 19 | The camera opens by itself when another device shows a code to scan | part [4] | part [13] | no evidence | no evidence | no evidence |
 | 20 | Allow the camera, or open its settings when it was refused | no evidence | no evidence | no evidence | no evidence | no evidence |
 | 21 | Show this vault's code again to link one more device while unlocked | part [4] | part [14] | no evidence | no evidence | no evidence |
 | 22 | Lock button | yes [11] | yes [11] | yes [11] | no evidence | no evidence |
-| 23 | Locks after 15 idle minutes (10 more while a question waits, not during a run) | part [4] | part [15] | no evidence | no evidence | no evidence |
-| 24 | Locks when the Mac sleeps, the screen locks or the account switches | part [16] | part [11] | part [1] | no evidence | no evidence |
+| 23 | Locks after 15 idle minutes (10 more while a question waits, not during a run) | part [4] | no evidence | no evidence | no evidence | no evidence |
+| 24 | Locks when the Mac sleeps, the screen locks or the account switches | part [15] | part [11] | part [1] | no evidence | no evidence |
 | 25 | Locks when the window closes, and quits unless the SSH agent is on | part [1] | part [11] | part [1] | no evidence | no evidence |
-| 26 | A second copy of the app brings the first to the front and quits | yes [1] | yes [17] | yes [1] | no evidence | no evidence |
-| 27 | Add device locks the open vault first, and the run goes on | part [4] | part [18] | no evidence | no evidence | no evidence |
-| 28 | Get: type a site, app or file, one device check, see the login | part [19] | yes [11] | yes [1] | no evidence | no evidence |
-| 29 | Get finds nothing: "None found", Add, or "Try the full site" | part [4] | part [20] | no evidence | no evidence | no evidence |
-| 30 | Hold Get for half a second: searches what the decoy vault shows | part [4] | part [21] | no evidence | no evidence | no evidence |
+| 26 | A second copy of the app brings the first to the front and quits | yes [1] | yes [16] | yes [1] | no evidence | no evidence |
+| 27 | Add device locks the open vault first, and the run goes on | part [4] | part [17] | no evidence | no evidence | no evidence |
+| 28 | Get: type a site, app or file, one device check, see the login | part [18] | yes [11] | yes [1] | no evidence | no evidence |
+| 29 | Get finds nothing: "None found", Add, or "Try the full site" | part [4] | part [19] | no evidence | no evidence | no evidence |
+| 30 | Hold Get for half a second: searches what the decoy vault shows | part [4] | part [20] | no evidence | no evidence | no evidence |
 | 31 | Reveal and copy from a found card | yes [1] | part [11] | part [1] | no evidence | no evidence |
-| 32 | A copied secret leaves the clipboard after 60 s, and at quit | part [22] | yes [11] | yes [1] | no evidence | no evidence |
-| 33 | Get slows down after many misses or many hits | part [4] | part [23] | no evidence | no evidence | no evidence |
-| 34 | Edit a login while locked | part [4] | part [20] | no evidence | no evidence | no evidence |
-| 35 | Get a card, an ID, a Wi-Fi network or a secret key | part [4] | part [21] | no evidence | no evidence | no evidence |
-| 36 | Show a Wi-Fi network's QR code from a found card | part [4] | part [21] | no evidence | no evidence | no evidence |
-| 37 | A found file: "Unlock to open"; a file shared with me: Open, Save | part [4] | part [24] | no evidence | no evidence | no evidence |
-| 38 | See the one-time code of a found login, with its countdown | part [4] | part [25] | no evidence | no evidence | no evidence |
-| 39 | Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key | part [4] | part [20] | no evidence | no evidence | no evidence |
-| 40 | Drop files on the locked home to save them | part [4] | part [26] | no evidence | no evidence | no evidence |
-| 41 | Scan, Unlock and Add vault buttons; the version at the foot | part [4] | part [27] | no evidence | no evidence | no evidence |
-| 43 | Leave a shared vault from the locked home | part [4] | part [24] | no evidence | no evidence | no evidence |
-| 44 | The list, in letter sections, with a letter grid from 40 rows | part [4] | part [27] | no evidence | no evidence | no evidence |
-| 45 | Search | part [4] | part [27] | no evidence | no evidence | no evidence |
-| 46 | Passwords or Files | part [4] | part [28] | no evidence | no evidence | no evidence |
-| 47 | Sort by name, newest, recently changed, label, user name, or retired | part [4] | part [28] | no evidence | no evidence | no evidence |
-| 48 | Show only one kind: passwords, files, 2FA, cards, IDs, Wi-Fi, notes, secrets | part [4] | part [28] | no evidence | no evidence | no evidence |
+| 32 | A copied secret leaves the clipboard after 60 s, and at quit | part [21] | yes [11] | yes [1] | no evidence | no evidence |
+| 33 | Get slows down after many misses or many hits | part [4] | part [22] | no evidence | no evidence | no evidence |
+| 34 | Edit a login while locked | part [4] | part [19] | no evidence | no evidence | no evidence |
+| 35 | Get a card, an ID, a Wi-Fi network or a secret key | part [4] | part [20] | no evidence | no evidence | no evidence |
+| 36 | Show a Wi-Fi network's QR code from a found card | part [4] | part [20] | no evidence | no evidence | no evidence |
+| 37 | A found file: "Unlock to open"; a file shared with me: Open, Save | part [4] | part [23] | no evidence | no evidence | no evidence |
+| 38 | See the one-time code of a found login, with its countdown | part [4] | part [24] | no evidence | no evidence | no evidence |
+| 39 | Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key | part [4] | part [19] | no evidence | no evidence | no evidence |
+| 40 | Drop files on the locked home to save them | part [4] | part [25] | no evidence | no evidence | no evidence |
+| 41 | Scan, Unlock and Add vault buttons; the version at the foot | part [4] | part [26] | no evidence | no evidence | no evidence |
+| 43 | Leave a shared vault from the locked home | part [4] | part [23] | no evidence | no evidence | no evidence |
+| 44 | The list, in letter sections, with a letter grid from 40 rows | part [4] | part [26] | no evidence | no evidence | no evidence |
+| 45 | Search | part [4] | part [26] | no evidence | no evidence | no evidence |
+| 46 | Passwords or Files | part [4] | part [27] | no evidence | no evidence | no evidence |
+| 47 | Sort by name, newest, recently changed, label, user name, or retired | part [4] | part [27] | no evidence | no evidence | no evidence |
+| 48 | Show only one kind: passwords, files, 2FA, cards, IDs, Wi-Fi, notes, secrets | part [4] | part [27] | no evidence | no evidence | no evidence |
 | 50 | Recently used at the top | part [4] | part [9] | no evidence | no evidence | no evidence |
-| 51 | Several accounts of one site under one row | part [4] | part [29] | no evidence | no evidence | no evidence |
-| 52 | Groups by label or user name that fold; Show more | part [4] | part [27] | no evidence | no evidence | no evidence |
-| 53 | A row's menu: share, decoy, move | part [7] | part [30] | no evidence | no evidence | no evidence |
-| 54 | The pill: this vault, shared, decoy, and "with me" | part [4] | part [31] | no evidence | no evidence | no evidence |
-| 55 | The + menu | part [4] | part [27] | no evidence | no evidence | no evidence |
-| 56 | "Preparing Get and AutoFill" and "Syncing with your other device" lines | part [4] | part [32] | no evidence | no evidence | no evidence |
+| 51 | Several accounts of one site under one row | part [4] | part [28] | no evidence | no evidence | no evidence |
+| 52 | Groups by label or user name that fold; Show more | part [4] | part [26] | no evidence | no evidence | no evidence |
+| 53 | A row's menu: share, decoy, move | part [7] | part [29] | no evidence | no evidence | no evidence |
+| 54 | The pill: this vault, shared, decoy, and "with me" | part [4] | part [30] | no evidence | no evidence | no evidence |
+| 55 | The + menu | part [4] | part [26] | no evidence | no evidence | no evidence |
+| 56 | "Preparing Get and AutoFill" and "Syncing with your other device" lines | part [4] | part [31] | no evidence | no evidence | no evidence |
 | 57 | How the devices are linked (local, direct or relay), at the foot | part [4] | part [14] | no evidence | no evidence | no evidence |
 | 58 | Add a login | yes [11] | yes [11] | yes [11] | no evidence | no evidence |
-| 59 | See a login | part [1] | part [33] | part [1] | no evidence | no evidence |
+| 59 | See a login | part [1] | part [32] | part [1] | no evidence | no evidence |
 | 60 | Edit a login | yes [11] | yes [11] | yes [11] | no evidence | no evidence |
-| 61 | Delete a login | part [4] | part [34] | no evidence | no evidence | no evidence |
-| 62 | Retire a login, and restore it | part [4] | part [35] | no evidence | no evidence | no evidence |
-| 63 | Notes on a login | part [4] | part [36] | no evidence | no evidence | no evidence |
-| 64 | Other addresses of the same login | part [4] | part [37] | no evidence | no evidence | no evidence |
-| 65 | Label, from the list or "Your own" | part [4] | part [28] | no evidence | no evidence | no evidence |
-| 66 | Quick access on or off for one login | part [4] | part [38] | no evidence | no evidence | no evidence |
-| 67 | Password history | part [4] | part [35] | no evidence | no evidence | no evidence |
-| 68 | When and where it was used | part [4] | part [39] | no evidence | no evidence | no evidence |
+| 61 | Delete a login | part [4] | part [33] | no evidence | no evidence | no evidence |
+| 62 | Retire a login, and restore it | part [4] | part [34] | no evidence | no evidence | no evidence |
+| 63 | Notes on a login | part [4] | part [35] | no evidence | no evidence | no evidence |
+| 64 | Other addresses of the same login | part [4] | part [36] | no evidence | no evidence | no evidence |
+| 65 | Label, from the list or "Your own" | part [4] | part [27] | no evidence | no evidence | no evidence |
+| 66 | Quick access on or off for one login | part [4] | part [37] | no evidence | no evidence | no evidence |
+| 67 | Password history | part [4] | part [34] | no evidence | no evidence | no evidence |
+| 68 | When and where it was used | part [4] | part [38] | no evidence | no evidence | no evidence |
 | 69 | Open the site | yes [11] | yes [11] | yes [1] | no evidence | no evidence |
-| 70 | Other two-factor way (text message, email, app, key) and where it goes | part [4] | part [40] | no evidence | no evidence | no evidence |
-| 71 | Two devices changed one login: Update, Keep both or Discard | part [4] | part [41] | no evidence | no evidence | no evidence |
-| 72 | Generate a password | part [4] | part [37] | no evidence | no evidence | no evidence |
-| 73 | Choose words (2 to 5), numbers and special characters | part [4] | part [42] | no evidence | no evidence | no evidence |
-| 74 | Strength of a password | part [4] | part [42] | no evidence | no evidence | no evidence |
-| 75 | See and copy a login's code, with its countdown | part [4] | part [35] | no evidence | no evidence | no evidence |
-| 76 | Add a code with the camera or a picture of the QR | part [4] | part [43] | no evidence | no evidence | no evidence |
-| 77 | Add a code by typing the setup key | part [4] | part [34] | no evidence | no evidence | no evidence |
-| 78 | Remove a code | part [4] | part [35] | no evidence | no evidence | no evidence |
-| 79 | Keep the code split over two devices, or whole on one ("Code on one device") | part [4] | part [25] | no evidence | no evidence | no evidence |
-| 80 | Get a split code: the other device sends its half | part [4] | part [25] | no evidence | no evidence | no evidence |
-| 81 | See the code or the card's CVV here instead ("Show code") | part [4] | part [25] | no evidence | no evidence | no evidence |
-| 82 | Ask the vault's owner for a code (as a member) | part [4] | part [44] | no evidence | no evidence | no evidence |
-| 83 | Add a code from an otpauth link opened on the Mac | part [1] | part [17] | part [1] | no evidence | no evidence |
+| 70 | Other two-factor way (text message, email, app, key) and where it goes | part [4] | part [39] | no evidence | no evidence | no evidence |
+| 71 | Two devices changed one login: Update, Keep both or Discard | part [4] | part [40] | no evidence | no evidence | no evidence |
+| 72 | Generate a password | part [4] | part [36] | no evidence | no evidence | no evidence |
+| 73 | Choose words (2 to 5), numbers and special characters | part [4] | part [41] | no evidence | no evidence | no evidence |
+| 74 | Strength of a password | part [4] | part [41] | no evidence | no evidence | no evidence |
+| 75 | See and copy a login's code, with its countdown | part [4] | part [34] | no evidence | no evidence | no evidence |
+| 76 | Add a code with the camera or a picture of the QR | part [4] | part [42] | no evidence | no evidence | no evidence |
+| 77 | Add a code by typing the setup key | part [4] | part [33] | no evidence | no evidence | no evidence |
+| 78 | Remove a code | part [4] | part [34] | no evidence | no evidence | no evidence |
+| 79 | Keep the code split over two devices, or whole on one ("Code on one device") | part [4] | part [24] | no evidence | no evidence | no evidence |
+| 80 | Get a split code: the other device sends its half | part [4] | part [24] | no evidence | no evidence | no evidence |
+| 81 | See the code or the card's CVV here instead ("Show code") | part [4] | part [24] | no evidence | no evidence | no evidence |
+| 82 | Ask the vault's owner for a code (as a member) | part [4] | part [43] | no evidence | no evidence | no evidence |
+| 83 | Add a code from an otpauth link opened on the Mac | part [1] | part [16] | part [1] | no evidence | no evidence |
 | 84 | Import codes: Google Authenticator by camera or picture | part [4] | part [12] | no evidence | no evidence | no evidence |
-| 85 | Import codes from an Aegis, 2FAS or otpauth file | part [4] | part [45] | no evidence | no evidence | no evidence |
-| 88 | See that a login has a passkey, and remove it | part [4] | part [46] | no evidence | no evidence | no evidence |
-| 89 | Add and edit a card, with its network | part [4] | part [46] | no evidence | no evidence | no evidence |
-| 91 | Add an ID, with date pickers | part [4] | part [46] | no evidence | no evidence | no evidence |
-| 92 | Scan an ID from a picture | part [47] | part [43] | no evidence | no evidence | no evidence |
-| 93 | Add a Wi-Fi network, by hand or from its code | part [4] | part [43] | no evidence | no evidence | no evidence |
-| 94 | Show a Wi-Fi network's QR code | part [4] | part [46] | no evidence | no evidence | no evidence |
-| 95 | Add a private key or an API key | part [4] | part [46] | no evidence | no evidence | no evidence |
-| 96 | See, reveal and copy an item's fields | part [4] | part [46] | no evidence | no evidence | no evidence |
-| 97 | Delete an item | part [4] | part [48] | no evidence | no evidence | no evidence |
-| 98 | Up to four photos on an item | part [4] | part [48] | no evidence | no evidence | no evidence |
-| 99 | Add a file | part [4] | part [49] | no evidence | no evidence | no evidence |
-| 100 | A file over 16 MB is refused | part [4] | part [49] | no evidence | no evidence | no evidence |
-| 101 | Preview, open in Quick Look, and export a file | part [47] | part [49] | no evidence | no evidence | no evidence |
-| 102 | A file not on this Mac yet says so and is fetched from another device | part [4] | part [49] | no evidence | no evidence | no evidence |
-| 103 | Rename, edit or delete a file | part [4] | part [49] | no evidence | no evidence | no evidence |
-| 104 | Drop files on the list, a folder, or the Dock icon; "Open With" | part [4] | part [50] | no evidence | no evidence | no evidence |
-| 105 | Add pictures from a file, Photos, or an iPhone's camera | part [4] | part [51] | no evidence | no evidence | no evidence |
-| 106 | Look through pictures: arrows, Left and Right, Esc | part [4] | part [51] | no evidence | no evidence | no evidence |
-| 107 | New note, saved as you type; an empty one goes | part [4] | part [52] | no evidence | no evidence | no evidence |
-| 108 | Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table | part [4] | part [52] | no evidence | no evidence | no evidence |
-| 109 | Tick a box and open a link in a note | part [4] | part [52] | no evidence | no evidence | no evidence |
-| 110 | Pictures inside a note | part [4] | part [52] | no evidence | no evidence | no evidence |
-| 111 | A note's menu: move, show in decoy, shared, delete | part [4] | part [52] | no evidence | no evidence | no evidence |
-| 112 | Make, rename and delete a folder | part [4] | part [46] | no evidence | no evidence | no evidence |
-| 113 | Go in and out of folders | part [4] | part [46] | no evidence | no evidence | no evidence |
-| 114 | Move a file or folder, by menu or by dragging | part [4] | part [30] | no evidence | no evidence | no evidence |
-| 115 | Import passwords from a CSV file | part [4] | part [53] | no evidence | no evidence | no evidence |
-| 117 | Move the CSV to the Trash afterwards | part [54] | part [53] | no evidence | no evidence | no evidence |
-| 119 | Export everything as CSV | part [4] | part [53] | no evidence | no evidence | no evidence |
-| 120 | Save an encrypted backup | part [4] | part [55] | no evidence | no evidence | no evidence |
-| 121 | Restore from a backup into the open vault | part [4] | part [55] | no evidence | no evidence | no evidence |
-| 122 | Automatic backup to a folder (one-device vault): change folder, include files, stop | part [4] | part [53] | no evidence | no evidence | no evidence |
-| 123 | "No backup yet" banner, with Back up and "Not now" | part [4] | part [53] | no evidence | no evidence | no evidence |
-| 124 | Restore on a new device from a backup and the emergency key or another device | part [4] | part [56] | no evidence | no evidence | no evidence |
-| 125 | Choose the key's form: a picture, or a QR with a passphrase of 8 or more | part [1] | part [57] | part [1] | no evidence | no evidence |
-| 126 | Hide the key in a gallery picture or one of your own | part [1] | part [2] | part [1] | no evidence | no evidence |
-| 127 | Save the key image: file, drag out, or full screen | part [1] | part [2] | part [1] | no evidence | no evidence |
-| 128 | Check that the saved key works | part [4] | part [58] | no evidence | no evidence | no evidence |
+| 85 | Import codes from an Aegis, 2FAS or otpauth file | part [4] | part [44] | no evidence | no evidence | no evidence |
+| 88 | See that a login has a passkey, and remove it | part [4] | part [45] | no evidence | no evidence | no evidence |
+| 89 | Add and edit a card, with its network | part [4] | part [45] | no evidence | no evidence | no evidence |
+| 91 | Add an ID, with date pickers | part [4] | part [45] | no evidence | no evidence | no evidence |
+| 92 | Scan an ID from a picture | part [46] | part [42] | no evidence | no evidence | no evidence |
+| 93 | Add a Wi-Fi network, by hand or from its code | part [4] | part [42] | no evidence | no evidence | no evidence |
+| 94 | Show a Wi-Fi network's QR code | part [4] | part [45] | no evidence | no evidence | no evidence |
+| 95 | Add a private key or an API key | part [4] | part [45] | no evidence | no evidence | no evidence |
+| 96 | See, reveal and copy an item's fields | part [4] | part [45] | no evidence | no evidence | no evidence |
+| 97 | Delete an item | part [4] | part [47] | no evidence | no evidence | no evidence |
+| 98 | Up to four photos on an item | part [4] | part [47] | no evidence | no evidence | no evidence |
+| 99 | Add a file | part [4] | part [48] | no evidence | no evidence | no evidence |
+| 100 | A file over 16 MB is refused | part [4] | part [48] | no evidence | no evidence | no evidence |
+| 101 | Preview, open in Quick Look, and export a file | part [46] | part [48] | no evidence | no evidence | no evidence |
+| 102 | A file not on this Mac yet says so and is fetched from another device | part [4] | part [48] | no evidence | no evidence | no evidence |
+| 103 | Rename, edit or delete a file | part [4] | part [48] | no evidence | no evidence | no evidence |
+| 104 | Drop files on the list, a folder, or the Dock icon; "Open With" | part [4] | part [49] | no evidence | no evidence | no evidence |
+| 105 | Add pictures from a file, Photos, or an iPhone's camera | part [4] | part [50] | no evidence | no evidence | no evidence |
+| 106 | Look through pictures: arrows, Left and Right, Esc | part [4] | part [50] | no evidence | no evidence | no evidence |
+| 107 | New note, saved as you type; an empty one goes | part [4] | part [51] | no evidence | no evidence | no evidence |
+| 108 | Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table | part [4] | part [51] | no evidence | no evidence | no evidence |
+| 109 | Tick a box and open a link in a note | part [4] | part [51] | no evidence | no evidence | no evidence |
+| 110 | Pictures inside a note | part [4] | part [51] | no evidence | no evidence | no evidence |
+| 111 | A note's menu: move, show in decoy, shared, delete | part [4] | part [51] | no evidence | no evidence | no evidence |
+| 112 | Make, rename and delete a folder | part [4] | part [45] | no evidence | no evidence | no evidence |
+| 113 | Go in and out of folders | part [4] | part [45] | no evidence | no evidence | no evidence |
+| 114 | Move a file or folder, by menu or by dragging | part [4] | part [29] | no evidence | no evidence | no evidence |
+| 115 | Import passwords from a CSV file | part [4] | part [52] | no evidence | no evidence | no evidence |
+| 117 | Move the CSV to the Trash afterwards | part [53] | part [52] | no evidence | no evidence | no evidence |
+| 119 | Export everything as CSV | part [4] | part [52] | no evidence | no evidence | no evidence |
+| 120 | Save an encrypted backup | part [4] | part [54] | no evidence | no evidence | no evidence |
+| 121 | Restore from a backup into the open vault | part [4] | part [54] | no evidence | no evidence | no evidence |
+| 122 | Automatic backup to a folder (one-device vault): change folder, include files, stop | part [4] | part [52] | no evidence | no evidence | no evidence |
+| 123 | "No backup yet" banner, with Back up and "Not now" | part [4] | part [52] | no evidence | no evidence | no evidence |
+| 124 | Restore on a new device from a backup and the emergency key or another device | part [4] | part [55] | no evidence | no evidence | no evidence |
+| 125 | Choose the key's form: a picture, or a QR with a passphrase of 8 or more | part [1] | part [56] | part [1] | no evidence | no evidence |
+| 126 | Hide the key in a gallery picture or one of your own | part [1] | part [3] | part [1] | no evidence | no evidence |
+| 127 | Save the key image: file, drag out, or full screen | part [1] | no evidence | part [1] | no evidence | no evidence |
+| 128 | Check that the saved key works | part [4] | part [57] | no evidence | no evidence | no evidence |
 | 129 | "Saved on my other device", and "not saved" banner until checked | part [4] | part [5] | no evidence | no evidence | no evidence |
-| 130 | A new key picture goes to the other device | part [4] | part [58] | no evidence | no evidence | no evidence |
-| 131 | Make a new code and key (one-device vault); the old key stops working | part [4] | part [59] | no evidence | no evidence | no evidence |
-| 132 | Keep the backup and key: the last pages of a one-device setup | part [4] | part [60] | no evidence | no evidence | no evidence |
-| 133 | Open the vault with the emergency key: scan, choose or drop, then the vault's name | part [4] | part [59] | no evidence | no evidence | no evidence |
-| 134 | "Opened with your key": what to do next | part [4] | part [61] | no evidence | no evidence | no evidence |
-| 135 | Add a device after opening with the key | part [4] | part [62] | no evidence | no evidence | no evidence |
-| 136 | Replace a lost device with the emergency key | part [4] | part [62] | no evidence | no evidence | no evidence |
-| 137 | In the decoy, making an emergency key looks the same, but the key is for show | part [4] | part [57] | no evidence | no evidence | no evidence |
-| 138 | Show an entry in the decoy | part [4] | part [63] | no evidence | no evidence | no evidence |
-| 139 | Use retired logins as decoys (on by default) | part [4] | part [63] | no evidence | no evidence | no evidence |
+| 130 | A new key picture goes to the other device | part [4] | part [57] | no evidence | no evidence | no evidence |
+| 131 | Make a new code and key (one-device vault); the old key stops working | part [4] | part [58] | no evidence | no evidence | no evidence |
+| 132 | Keep the backup and key: the last pages of a one-device setup | part [4] | part [59] | no evidence | no evidence | no evidence |
+| 133 | Open the vault with the emergency key: scan, choose or drop, then the vault's name | part [4] | part [58] | no evidence | no evidence | no evidence |
+| 134 | "Opened with your key": what to do next | part [4] | part [60] | no evidence | no evidence | no evidence |
+| 135 | Add a device after opening with the key | part [4] | part [61] | no evidence | no evidence | no evidence |
+| 136 | Replace a lost device with the emergency key | part [4] | part [61] | no evidence | no evidence | no evidence |
+| 137 | In the decoy, making an emergency key looks the same, but the key is for show | part [4] | part [56] | no evidence | no evidence | no evidence |
+| 138 | Show an entry in the decoy | part [4] | part [62] | no evidence | no evidence | no evidence |
+| 139 | Use retired logins as decoys (on by default) | part [4] | part [62] | no evidence | no evidence | no evidence |
 | 140 | Any other valid name opens the decoy vault; it looks like a real one | part [7] | yes [11] | yes [1] | no evidence | no evidence |
-| 141 | What is done in the decoy goes in its own activity | part [4] | part [64] | no evidence | no evidence | no evidence |
-| 142 | Delete vault from the decoy deletes everything on this Mac | part [4] | part [65] | no evidence | no evidence | no evidence |
-| 143 | Choose what is shared: everything, or by kind | part [4] | part [66] | no evidence | no evidence | no evidence |
-| 144 | Share or stop sharing one entry | part [4] | part [66] | no evidence | no evidence | no evidence |
-| 145 | Show a share code (QR, Copy code, Send code) | part [4] | part [67] | no evidence | no evidence | no evidence |
-| 146 | "Share with ‹name›?" Share or Don't | part [4] | part [68] | no evidence | no evidence | no evidence |
-| 147 | Progress of a share, files after | part [4] | part [67] | no evidence | no evidence | no evidence |
-| 148 | Take shared logins by scanning someone's code | part [4] | part [68] | no evidence | no evidence | no evidence |
-| 149 | Share with another account on this Mac; "Use" or "Not now" there | no [47] | no evidence | no evidence | no evidence | no evidence |
-| 150 | What a member may see and change: one page per member | part [4] | part [66] | no evidence | no evidence | no evidence |
-| 151 | Remove a member | part [4] | part [66] | no evidence | no evidence | no evidence |
-| 152 | A member's edits and new logins come back to the owner | part [4] | part [69] | no evidence | no evidence | no evidence |
-| 153 | A member edits a shared note, or opens a shared file | part [4] | part [24] | no evidence | no evidence | no evidence |
-| 154 | The vault's devices, with last sync | part [4] | part [70] | no evidence | no evidence | no evidence |
-| 155 | Add a third device, or replace one | part [4] | part [62] | no evidence | no evidence | no evidence |
-| 156 | Join an existing vault as the new device | part [4] | part [62] | no evidence | no evidence | no evidence |
-| 158 | "SSH keys for two devices will stop working" question | part [4] | part [62] | no evidence | no evidence | no evidence |
-| 159 | Rename the vault | part [4] | part [71] | no evidence | no evidence | no evidence |
-| 161 | Where the key is stored | part [4] | part [70] | no evidence | no evidence | no evidence |
-| 162 | Delete the vault from this Mac, by typing DELETE | part [4] | part [65] | no evidence | no evidence | no evidence |
-| 163 | Devices sync by themselves when both are open on the same network | part [4] | part [72] | no evidence | no evidence | no evidence |
-| 164 | Locked devices sync too: Get finds what the other just saved | part [4] | part [72] | no evidence | no evidence | no evidence |
-| 165 | Sync away from home, over tailcat or iroh | part [4] | part [73] | no evidence | no evidence | no evidence |
-| 166 | After an unlock the link stays open and carries each change | part [4] | part [61] | no evidence | no evidence | no evidence |
-| 167 | Files follow the sync, with progress | part [4] | part [72] | no evidence | no evidence | no evidence |
+| 141 | What is done in the decoy goes in its own activity | part [4] | part [63] | no evidence | no evidence | no evidence |
+| 142 | Delete vault from the decoy deletes everything on this Mac | part [4] | part [64] | no evidence | no evidence | no evidence |
+| 143 | Choose what is shared: everything, or by kind | part [4] | part [65] | no evidence | no evidence | no evidence |
+| 144 | Share or stop sharing one entry | part [4] | part [65] | no evidence | no evidence | no evidence |
+| 145 | Show a share code (QR, Copy code, Send code) | part [4] | part [66] | no evidence | no evidence | no evidence |
+| 146 | "Share with ‹name›?" Share or Don't | part [4] | part [67] | no evidence | no evidence | no evidence |
+| 147 | Progress of a share, files after | part [4] | part [66] | no evidence | no evidence | no evidence |
+| 148 | Take shared logins by scanning someone's code | part [4] | part [67] | no evidence | no evidence | no evidence |
+| 149 | Share with another account on this Mac; "Use" or "Not now" there | no [46] | no evidence | no evidence | no evidence | no evidence |
+| 150 | What a member may see and change: one page per member | part [4] | part [65] | no evidence | no evidence | no evidence |
+| 151 | Remove a member | part [4] | part [65] | no evidence | no evidence | no evidence |
+| 152 | A member's edits and new logins come back to the owner | part [4] | part [68] | no evidence | no evidence | no evidence |
+| 153 | A member edits a shared note, or opens a shared file | part [4] | part [23] | no evidence | no evidence | no evidence |
+| 154 | The vault's devices, with last sync | part [4] | part [69] | no evidence | no evidence | no evidence |
+| 155 | Add a third device, or replace one | part [4] | part [61] | no evidence | no evidence | no evidence |
+| 156 | Join an existing vault as the new device | part [4] | part [61] | no evidence | no evidence | no evidence |
+| 158 | "SSH keys for two devices will stop working" question | part [4] | part [61] | no evidence | no evidence | no evidence |
+| 159 | Rename the vault | part [4] | part [70] | no evidence | no evidence | no evidence |
+| 161 | Where the key is stored | part [4] | part [69] | no evidence | no evidence | no evidence |
+| 162 | Delete the vault from this Mac, by typing DELETE | part [4] | part [64] | no evidence | no evidence | no evidence |
+| 163 | Devices sync by themselves when both are open on the same network | part [4] | part [71] | no evidence | no evidence | no evidence |
+| 164 | Locked devices sync too: Get finds what the other just saved | part [4] | part [71] | no evidence | no evidence | no evidence |
+| 165 | Sync away from home, over tailcat or iroh | part [4] | part [72] | no evidence | no evidence | no evidence |
+| 166 | After an unlock the link stays open and carries each change | part [4] | part [60] | no evidence | no evidence | no evidence |
+| 167 | Files follow the sync, with progress | part [4] | part [71] | no evidence | no evidence | no evidence |
 | 168 | A device left behind by a key change is told so | part [4] | no evidence | no evidence | no evidence | no evidence |
-| 169 | Inbox: what arrived, what waits, and the connections with their last try | part [4] | part [74] | no evidence | no evidence | no evidence |
-| 170 | Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old) | part [1] | part [75] | part [1] | no evidence | no evidence |
-| 171 | "Saved. Joins the vault at next unlock." and the row that waits | part [4] | part [20] | no evidence | no evidence | no evidence |
-| 179 | Paste an existing SSH key; copy the public key | part [4] | part [76] | no evidence | no evidence | no evidence |
-| 182 | Steps to add the extension, per browser | part [4] | part [77] | no evidence | no evidence | no evidence |
+| 169 | Inbox: what arrived, what waits, and the connections with their last try | part [4] | part [73] | no evidence | no evidence | no evidence |
+| 170 | Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old) | part [1] | part [74] | part [1] | no evidence | no evidence |
+| 171 | "Saved. Joins the vault at next unlock." and the row that waits | part [4] | part [19] | no evidence | no evidence | no evidence |
+| 179 | Paste an existing SSH key; copy the public key | part [4] | part [75] | no evidence | no evidence | no evidence |
+| 182 | Steps to add the extension, per browser | part [4] | part [76] | no evidence | no evidence | no evidence |
 | 183 | Fill a login from the popup or with Shift-Command-L | part [4] | no evidence | no evidence | no evidence | no evidence |
 | 184 | Search and copy in the popup | part [4] | no evidence | no evidence | no evidence | no evidence |
 | 185 | Add or edit a login in the popup | part [4] | no evidence | no evidence | no evidence | no evidence |
@@ -1389,39 +1394,39 @@ Sources: [1] `reports/web/demo.md` dc780b5b; [2] `reports/web/demo.md` 53726d64;
 | 189 | Fill a one-time code; ask the other device or the owner for it | part [4] | no evidence | no evidence | no evidence | no evidence |
 | 190 | Save a 2FA code from the page's QR or setup key | part [4] | no evidence | no evidence | no evidence | no evidence |
 | 191 | Fill on another address adds it to the login | part [4] | no evidence | no evidence | no evidence | no evidence |
-| 193 | Only Vulti's own signed helpers may talk to the app | yes [4] | part [78] | part [4] | no evidence | no evidence |
+| 193 | Only Vulti's own signed helpers may talk to the app | yes [4] | part [77] | part [4] | no evidence | no evidence |
 | 198 | Connect Claude Code, Codex or another agent by the bundled helper | part [4] | no evidence | no evidence | no evidence | no evidence |
-| 199 | Allow an agent: which logins, for how long | part [4] | part [79] | no evidence | no evidence | no evidence |
-| 200 | Banner while an agent has access; End | part [4] | part [79] | no evidence | no evidence | no evidence |
-| 201 | An agent changes a password: start, fill, commit or abort | part [4] | part [79] | no evidence | no evidence | no evidence |
-| 202 | An agent checks that a login still works | part [4] | part [79] | no evidence | no evidence | no evidence |
-| 203 | An agent sorts logins: label, site, user name, second factor, note, retire | part [4] | part [79] | no evidence | no evidence | no evidence |
-| 204 | An agent moves a secret out of notes, converts an entry, adds a secret | part [4] | part [79] | no evidence | no evidence | no evidence |
+| 199 | Allow an agent: which logins, for how long | part [4] | part [78] | no evidence | no evidence | no evidence |
+| 200 | Banner while an agent has access; End | part [4] | part [78] | no evidence | no evidence | no evidence |
+| 201 | An agent changes a password: start, fill, commit or abort | part [4] | part [78] | no evidence | no evidence | no evidence |
+| 202 | An agent checks that a login still works | part [4] | part [78] | no evidence | no evidence | no evidence |
+| 203 | An agent sorts logins: label, site, user name, second factor, note, retire | part [4] | part [78] | no evidence | no evidence | no evidence |
+| 204 | An agent moves a secret out of notes, converts an entry, adds a secret | part [4] | part [78] | no evidence | no evidence | no evidence |
 | 205 | An agent lists and settles pending saves | part [4] | no evidence | no evidence | no evidence | no evidence |
-| 206 | A bot asks for logins: allow for a day, week, month or year, or decline | part [4] | part [80] | no evidence | no evidence | no evidence |
-| 207 | Each bot's logins: ask first or always available; end access | part [4] | part [80] | no evidence | no evidence | no evidence |
-| 208 | Reused, weak and to-change passwords, with counts | part [4] | part [46] | no evidence | no evidence | no evidence |
+| 206 | A bot asks for logins: allow for a day, week, month or year, or decline | part [4] | part [79] | no evidence | no evidence | no evidence |
+| 207 | Each bot's logins: ask first or always available; end access | part [4] | part [79] | no evidence | no evidence | no evidence |
+| 208 | Reused, weak and to-change passwords, with counts | part [4] | part [45] | no evidence | no evidence | no evidence |
 | 209 | Not used in six months, with Retire | part [4] | no evidence | no evidence | no evidence | no evidence |
-| 210 | Change password on the site | part [4] | part [49] | no evidence | no evidence | no evidence |
-| 211 | Check passwords against known breaches | no [4] | part [81] | no evidence | no evidence | no evidence |
-| 212 | Last 100 events of this vault | part [4] | part [46] | no evidence | no evidence | no evidence |
-| 213 | Settings page | part [4] | part [77] | no evidence | no evidence | no evidence |
-| 214 | On trial: "Use iroh as well as tailcat", with counts of each | no [82] | no evidence | no evidence | no evidence | no evidence |
-| 215 | Help topics, and (?) buttons that go after "Got it" | part [7] | part [83] | no evidence | no evidence | no evidence |
-| 216 | Vulti Help window (Command-?) | part [4] | part [77] | no evidence | no evidence | no evidence |
-| 217 | Docs, Privacy, Terms and Version | part [4] | part [77] | no evidence | no evidence | no evidence |
-| 218 | Error message in one alert | part [4] | part [84] | no evidence | no evidence | no evidence |
-| 219 | Eleven languages, light and dark | part [4] | part [77] | no evidence | no evidence | no evidence |
-| 220 | Window at least 460 by 600; no "New" menu item | part [4] | part [77] | no evidence | no evidence | no evidence |
-| 221 | Keys: Return for the main button, Esc for Cancel, note shortcuts | part [4] | part [85] | no evidence | no evidence | no evidence |
+| 210 | Change password on the site | part [4] | part [48] | no evidence | no evidence | no evidence |
+| 211 | Check passwords against known breaches | no [4] | part [80] | no evidence | no evidence | no evidence |
+| 212 | Last 100 events of this vault | part [4] | part [45] | no evidence | no evidence | no evidence |
+| 213 | Settings page | part [4] | part [76] | no evidence | no evidence | no evidence |
+| 214 | On trial: "Use iroh as well as tailcat", with counts of each | no [81] | no evidence | no evidence | no evidence | no evidence |
+| 215 | Help topics, and (?) buttons that go after "Got it" | part [7] | part [82] | no evidence | no evidence | no evidence |
+| 216 | Vulti Help window (Command-?) | part [4] | part [76] | no evidence | no evidence | no evidence |
+| 217 | Docs, Privacy, Terms and Version | part [4] | part [76] | no evidence | no evidence | no evidence |
+| 218 | Error message in one alert | part [4] | part [83] | no evidence | no evidence | no evidence |
+| 219 | Eleven languages, light and dark | part [4] | part [76] | no evidence | no evidence | no evidence |
+| 220 | Window at least 460 by 600; no "New" menu item | part [4] | part [76] | no evidence | no evidence | no evidence |
+| 221 | Keys: Return for the main button, Esc for Cancel, note shortcuts | part [4] | part [84] | no evidence | no evidence | no evidence |
 | LIN-1 | Join on a Wi-Fi item: adds the network and connects (NetworkManager) | no evidence | no evidence | no evidence | no evidence | no evidence |
 | LIN-2 | Take Photo: the computer camera takes a picture for Files | no evidence | no evidence | no evidence | no evidence | no evidence |
 | LIN-3 | Scan can read a code picture pasted from the clipboard | no evidence | no evidence | no evidence | no evidence | no evidence |
 | LIN-4 | Menu bar (File, Vault, Help) with Ctrl+N, Ctrl+F, Ctrl+L and Ctrl+, shortcuts | no evidence | no evidence | no evidence | no evidence | no evidence |
 | LIN-5 | vulti-agent: a windowless sharing member with its own MCP tools, for an AI agent on a server | no evidence | no evidence | no evidence | no evidence | no evidence |
-| LIN-6 | Browser extension also registered for Flatpak Chromium browsers | part [86] | part [86] | no evidence | no evidence | no evidence |
+| LIN-6 | Browser extension also registered for Flatpak Chromium browsers | part [85] | part [85] | no evidence | no evidence | no evidence |
 
-Sources: [1] `reports/linux/rows.tsv` 69c74339; [2] `checks/linux/vault.py` d581a93b; [3] `reports/linux/rows.tsv` aff017a8; [4] `reports/linux/plan.md` ffa1acf8; [5] `blood/ui_app/tests/setup_screens_tests.blood` 262b0d49; [6] `blood/ui_app/tests/no_vault_tests.blood` 262b0d49; [7] `reports/review-2026-12-30/ui-app.md` d1963867; [8] `blood/ui_app/tests/own_keys_tests.blood` 262b0d49; [9] `blood/ui_app/tests/list_keys_tests.blood` 262b0d49; [10] `blood/ui_app/pair.sh` 262b0d49; [11] `checks/linux/vault.py` 093bff60; [12] `blood/ui_app/tests/camera_tests.blood` 262b0d49; [13] `blood/ui_app/tests/scan_asks_tests.blood` 262b0d49; [14] `blood/ui_app/tests/link_code_tests.blood` 262b0d49; [15] `blood/ui_app/tests/jobs_tests.blood` 262b0d49; [16] `linux/ui_shell/on_linux/watched.blood` da90feb3; [17] `checks/linux/once.py` 093bff60; [18] `blood/ui_app/tests/checks_tests.blood` 262b0d49; [19] `linux/ui_shell/on_linux/keys_linux.blood` 3827d2f1; [20] `blood/ui_app/tests/locked_tests.blood` 262b0d49; [21] `blood/ui_app/tests/get_held_tests.blood` 262b0d49; [22] `linux/ui_shell/on_linux/real_app.blood` da90feb3; [23] `blood/ui_app/tests/throttle_tests.blood` 262b0d49; [24] `blood/ui_app/tests/with_me_tests.blood` 262b0d49; [25] `blood/ui_app/tests/pieces_tests.blood` 262b0d49; [26] `checks/linux/host.py` 85b78c96; [27] `blood/ui_app/tests/screens_tests.blood` 262b0d49; [28] `blood/list_model/list_model_tests.blood` 262b0d49; [29] `blood/ui_app/tests/site_page_tests.blood` 4862725c; [30] `blood/ui_app/tests/d_rowmenu_tests.blood` 262b0d49; [31] `blood/ui_app/tests/pills_tests.blood` 262b0d49; [32] `blood/ui_app/tests/ways_tests.blood` 262b0d49; [33] `reports/walks/README.md` fab79102; [34] `blood/ui_app/walk.sh` 262b0d49; [35] `blood/ui_app/tests/items_tests.blood` 5cc38fe8; [36] `blood/ui_app/walk.sh` 55191fde; [37] `blood/ui_app/tests/whole_tests.blood` 262b0d49; [38] `blood/ui_app/tests/quick_sites_tests.blood` 262b0d49; [39] `blood/ui_app/tests/uses_tests.blood` 262b0d49; [40] `blood/ui_app/tests/factor_tests.blood` 262b0d49; [41] `blood/ui_app/tests/held_tests.blood` 262b0d49; [42] `blood/genpass/genpass_tests.blood` 262b0d49; [43] `blood/ui_app/tests/scan_tests.blood` 262b0d49; [44] `blood/ui_app/tests/asks_tests.blood` 262b0d49; [45] `blood/ui_app/tests/import_codes_tests.blood` 262b0d49; [46] `blood/ui_app/tests/items_tests.blood` 262b0d49; [47] `reports/linux/plan.md` cefe68c6; [48] `blood/ui_app/tests/photos_tests.blood` 262b0d49; [49] `blood/ui_app/tests/files_tests.blood` 262b0d49; [50] `blood/ui_app/tests/d_drops_tests.blood` 262b0d49; [51] `blood/ui_app/tests/pictures_tests.blood` 262b0d49; [52] `blood/ui_app/tests/d_note_tests.blood` 262b0d49; [53] `blood/ui_app/tests/backup_tests.blood` 262b0d49; [54] `linux/ui_shell/on_linux/trash_linux.blood` da90feb3; [55] `blood/ui_app/tests/keep_tests.blood` 262b0d49; [56] `blood/ui_app/tests/restore_tests.blood` 262b0d49; [57] `blood/ui_app/tests/d_export_tests.blood` 262b0d49; [58] `blood/ui_app/tests/key_pictures_tests.blood` 262b0d49; [59] `blood/ui_app/tests/d_export_tests.blood` 9fead544; [60] `blood/ui_app/tests/images_tests.blood` 262b0d49; [61] `blood/ui_app/tests/two_tests.blood` 262b0d49; [62] `blood/ui_app/tests/adding_tests.blood` 262b0d49; [63] `blood/ui_app/tests/decoy_tests.blood` 262b0d49; [64] `blood/ui_app/tests/activity_tests.blood` 262b0d49; [65] `blood/ui_app/tests/core_tests.blood` 262b0d49; [66] `blood/ui_app/tests/share_tests.blood` 262b0d49; [67] `blood/ui_app/tests/share_host_tests.blood` 262b0d49; [68] `blood/ui_app/tests/joined_tests.blood` 262b0d49; [69] `blood/ui_app/tests/share_host_tests.blood` 08f68d31; [70] `blood/ui_app/tests/devices_tests.blood` 262b0d49; [71] `blood/ui_app/tests/renaming_tests.blood` 262b0d49; [72] `blood/ui_app/tests/auto_tests.blood` 262b0d49; [73] `checks/net/road/app.sh` 262b0d49; [74] `blood/ui_app/tests/inbox_screens_tests.blood` 262b0d49; [75] `checks/linux/reminder.py` 84cc7888; [76] `blood/ui_app/tests/d_ssh_tests.blood` 262b0d49; [77] `blood/ui_app/tests/d_settings_tests.blood` 262b0d49; [78] `checks/linux/doors.py` 093bff60; [79] `blood/ui_app/tests/d_agent_tests.blood` 262b0d49; [80] `blood/ui_app/tests/d_bots_tests.blood` 262b0d49; [81] `blood/ui_app/tests/d_breach_tests.blood` 262b0d49; [82] `reports/review-2026-12-30/net.md` 6a1aaa6f; [83] `blood/ui_app/tests/os_names.blood` 248fcada; [84] `blood/ui_app/tests/d_help_tests.blood` 262b0d49; [85] `blood/ui_app/tests/return_tests.blood` 262b0d49; [86] `linux/ui_shell/on_linux/browsers_linux_tests.blood` 5ca91108
+Sources: [1] `reports/linux/rows.tsv` 69c74339; [2] `reports/linux/rows.tsv` aff017a8; [3] `checks/linux/vault.py` d581a93b; [4] `reports/linux/plan.md` ffa1acf8; [5] `blood/ui_app/tests/setup_screens_tests.blood` 262b0d49; [6] `blood/ui_app/tests/no_vault_tests.blood` 262b0d49; [7] `reports/review-2026-12-30/ui-app.md` d1963867; [8] `blood/ui_app/tests/own_keys_tests.blood` 262b0d49; [9] `blood/ui_app/tests/list_keys_tests.blood` 262b0d49; [10] `blood/ui_app/pair.sh` 262b0d49; [11] `checks/linux/vault.py` 093bff60; [12] `blood/ui_app/tests/camera_tests.blood` 262b0d49; [13] `blood/ui_app/tests/scan_asks_tests.blood` 262b0d49; [14] `blood/ui_app/tests/link_code_tests.blood` 262b0d49; [15] `linux/ui_shell/on_linux/watched.blood` da90feb3; [16] `checks/linux/once.py` 093bff60; [17] `blood/ui_app/tests/checks_tests.blood` 262b0d49; [18] `linux/ui_shell/on_linux/keys_linux.blood` 3827d2f1; [19] `blood/ui_app/tests/locked_tests.blood` 262b0d49; [20] `blood/ui_app/tests/get_held_tests.blood` 262b0d49; [21] `linux/ui_shell/on_linux/real_app.blood` da90feb3; [22] `blood/ui_app/tests/throttle_tests.blood` 262b0d49; [23] `blood/ui_app/tests/with_me_tests.blood` 262b0d49; [24] `blood/ui_app/tests/pieces_tests.blood` 262b0d49; [25] `checks/linux/host.py` 85b78c96; [26] `blood/ui_app/tests/screens_tests.blood` 262b0d49; [27] `blood/list_model/list_model_tests.blood` 262b0d49; [28] `blood/ui_app/tests/site_page_tests.blood` 4862725c; [29] `blood/ui_app/tests/d_rowmenu_tests.blood` 262b0d49; [30] `blood/ui_app/tests/pills_tests.blood` 262b0d49; [31] `blood/ui_app/tests/ways_tests.blood` 262b0d49; [32] `reports/walks/README.md` fab79102; [33] `blood/ui_app/walk.sh` 262b0d49; [34] `blood/ui_app/tests/items_tests.blood` 5cc38fe8; [35] `blood/ui_app/walk.sh` 55191fde; [36] `blood/ui_app/tests/whole_tests.blood` 262b0d49; [37] `blood/ui_app/tests/quick_sites_tests.blood` 262b0d49; [38] `blood/ui_app/tests/uses_tests.blood` 262b0d49; [39] `blood/ui_app/tests/factor_tests.blood` 262b0d49; [40] `blood/ui_app/tests/held_tests.blood` 262b0d49; [41] `blood/genpass/genpass_tests.blood` 262b0d49; [42] `blood/ui_app/tests/scan_tests.blood` 262b0d49; [43] `blood/ui_app/tests/asks_tests.blood` 262b0d49; [44] `blood/ui_app/tests/import_codes_tests.blood` 262b0d49; [45] `blood/ui_app/tests/items_tests.blood` 262b0d49; [46] `reports/linux/plan.md` cefe68c6; [47] `blood/ui_app/tests/photos_tests.blood` 262b0d49; [48] `blood/ui_app/tests/files_tests.blood` 262b0d49; [49] `blood/ui_app/tests/d_drops_tests.blood` 262b0d49; [50] `blood/ui_app/tests/pictures_tests.blood` 262b0d49; [51] `blood/ui_app/tests/d_note_tests.blood` 262b0d49; [52] `blood/ui_app/tests/backup_tests.blood` 262b0d49; [53] `linux/ui_shell/on_linux/trash_linux.blood` da90feb3; [54] `blood/ui_app/tests/keep_tests.blood` 262b0d49; [55] `blood/ui_app/tests/restore_tests.blood` 262b0d49; [56] `blood/ui_app/tests/d_export_tests.blood` 262b0d49; [57] `blood/ui_app/tests/key_pictures_tests.blood` 262b0d49; [58] `blood/ui_app/tests/d_export_tests.blood` 9fead544; [59] `blood/ui_app/tests/images_tests.blood` 262b0d49; [60] `blood/ui_app/tests/two_tests.blood` 262b0d49; [61] `blood/ui_app/tests/adding_tests.blood` 262b0d49; [62] `blood/ui_app/tests/decoy_tests.blood` 262b0d49; [63] `blood/ui_app/tests/activity_tests.blood` 262b0d49; [64] `blood/ui_app/tests/core_tests.blood` 262b0d49; [65] `blood/ui_app/tests/share_tests.blood` 262b0d49; [66] `blood/ui_app/tests/share_host_tests.blood` 262b0d49; [67] `blood/ui_app/tests/joined_tests.blood` 262b0d49; [68] `blood/ui_app/tests/share_host_tests.blood` 08f68d31; [69] `blood/ui_app/tests/devices_tests.blood` 262b0d49; [70] `blood/ui_app/tests/renaming_tests.blood` 262b0d49; [71] `blood/ui_app/tests/auto_tests.blood` 262b0d49; [72] `checks/net/road/app.sh` 262b0d49; [73] `blood/ui_app/tests/inbox_screens_tests.blood` 262b0d49; [74] `checks/linux/reminder.py` 84cc7888; [75] `blood/ui_app/tests/d_ssh_tests.blood` 262b0d49; [76] `blood/ui_app/tests/d_settings_tests.blood` 262b0d49; [77] `checks/linux/doors.py` 093bff60; [78] `blood/ui_app/tests/d_agent_tests.blood` 262b0d49; [79] `blood/ui_app/tests/d_bots_tests.blood` 262b0d49; [80] `blood/ui_app/tests/d_breach_tests.blood` 262b0d49; [81] `reports/review-2026-12-30/net.md` 6a1aaa6f; [82] `blood/ui_app/tests/os_names.blood` 248fcada; [83] `blood/ui_app/tests/d_help_tests.blood` 262b0d49; [84] `blood/ui_app/tests/return_tests.blood` 262b0d49; [85] `linux/ui_shell/on_linux/browsers_linux_tests.blood` 5ca91108
 
 ## Windows desktop: every row
 

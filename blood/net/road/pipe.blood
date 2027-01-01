@@ -87,6 +87,9 @@ pub fn Pipe.seek(p: Pipe, net: libtailcat.Net) needs { std.sys.Clock, std.sys.Ra
 
 /// What was given to `send` and has not left yet.
 pub fn Pipe.queued(p: Pipe) -> u64 { for w in p.cat { return w.queued() }; p.t.out.len() }
+/// `road.way.Way.full`, `Way.low`; a socket of this network takes what it can at once.
+pub fn Pipe.full(p: Pipe) -> bool { for w in p.cat { return w.full() }; p.t.out.len() >= road.way.MOST / 2 }
+pub fn Pipe.low(p: Pipe) -> bool { for w in p.cat { return w.low() }; p.t.out.len() < road.way.MOST / 4 }
 
 /// False when it is over, was ended, or the frame is too long.
 pub fn Pipe.send(mut p: Pipe, frame: [u8]) -> bool needs { std.sys.Net } {

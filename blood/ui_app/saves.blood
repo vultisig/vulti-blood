@@ -40,6 +40,8 @@ pub enum Then {
 
 /// What the locked home says when a change of the person's is not on the disk.
 const UNSAVED_LOCK: str = "Could not save the vault"
+/// What the start says after a program that ended in the middle of a save: that save may be there all the same.
+const UNSURE_START: str = "Your last change may not be saved. Check it."
 /// Whether it is a change that the person made, and not what the app does by itself.
 fn Then.by_person(t: Then) -> bool { match t { .Told { .. } | .First { .. } | .TakenIn { .. } | .Sharing { then: .Again { .. } } => false, _ => true } }
 
@@ -84,6 +86,25 @@ fn App.frame_for(mut s: App, report: bool) -> std.bytes.Bytes {
     s.copied_all = true
     app.backup.framed(s.open.contents.entries)
 }
+
+/// For a worker that is the window's own thread (a page has no other): a few milliseconds of what this job does anyway, and true; the job goes on
+/// from there. False: there is nothing to do ahead, `run` does the rest. Whoever waits for the job waits for all of it, as for one on a thread.
+/// Of a save with many entries: they are sealed a few at a time, from the last one on, so that none is moved; then what is new in the log is opened.
+pub fn ahead(move job: Job) -> (Job, bool) needs { std.tasks.Tasks, key_shares.Vc } {
+    match move job {
+        .Save { open, all, notes, now, then } => {
+            let (o, x) = (move open, move all)
+            let more = false
+            if !(then is .Held { .. }) && !(!x.is_empty() && o.stored.holds_out()) {
+                // What is refused here is refused again by `run`, which says so.
+                more = try { if x.len() > AHEAD { o.seal_last(mut x, AHEAD)?; true } else { !o.open_on()? } } catch { _ => false }
+            }
+            (.Save { open: move o, all: move x, notes, now, then: move then }, more)
+        }
+        j => (move j, false)
+    }
+}
+const AHEAD: u64 = 8
 
 /// On a job's thread.
 fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, notes: Vec<app.shares.Done>, now: u64, move then: Then) -> Answer needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } {
@@ -182,6 +203,48 @@ fn App.settle_on(mut s: App) needs { app.device.Disk, app.device.Keys, app.devic
         s.hand_out()
         s.gather()
         if s.saving() || s.job_halfway() { try { std.tasks.sleep(std.time.Duration { ns: 2000000 })? } catch { std.tasks.Cancelled { .. } => () } }
+    }
+}
+
+/// The Save of the form that is there was pressed: it waits for what is being saved, or is under way. Whatever else is saved is no reason to refuse a press.
+pub fn App.form_taken(s: App) -> bool {
+    for d in s.todo { if d is .SaveLogin || d is .SaveItem { return true } }
+    for r in s.running { if r.form == .Some(s.items.scan_turn) { return true } }
+    false
+}
+/// That form, also with the small sheet of its label or its one-time code over it.
+fn App.form(s: App) -> Sheet { if s.sheet == .AskLabel || s.sheet == .SetupKey { s.under.clone() } else { s.sheet.clone() } }
+
+/// What the person did to the vault, and is to be on the disk before a Lock or the end of the app: a Save that was pressed while something else was being saved
+/// waits on `todo` (`work`), and would go with what is dropped there.
+fn Do.gives(d: Do) -> bool {
+    match d {
+        .SaveLogin | .SaveItem | .Retire { .. } | .Relabel { .. } | .Decoy { .. } | .DecoyRetired { .. } | .Delete { .. } | .Settle { .. } => true,
+        .Items { work } => match work { .Move { .. } | .MoveFolder { .. } | .Place { .. } | .Retire { .. } | .Delete { .. } | .LinkTo { .. } => true, _ => false },
+        _ => false
+    }
+}
+fn App.gives(s: App) -> bool { for d in s.todo { if d.gives() { return true } }; false }
+
+/// All of that in its order, one save after the other; whether something is not in the vault for all that. A disk that has answered has its patience again for
+/// each, and all of them together have until the second `until`: a slow one may not keep the vault open for as long as there is something to write. What is left
+/// then, and at a disk that does not answer, stays on `todo`.
+fn App.write_waiting(mut s: App, until: u64) -> bool needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let failed = false
+    loop {
+        s.settle_on()
+        // (No vault is open while this device's keys are not found: what waits for them is no change of it.)
+        if s.saving() || s.job_halfway() || !s.open.there() || s.own.wait || !s.gives() { return failed || s.gives() }
+        let now = app.device.Now.seconds()
+        if now >= until { return true }
+        let (found, rest): (Vec<Do>, Vec<Do>) = ([], [])
+        for d in move std.mem.replace(mut s.todo, []) { if found.is_empty() && d.gives() { found.push(move d) } else { rest.push(move d) } }
+        s.todo = move rest
+        for d in move found {
+            let done: Result<(), app.call.Fault> = try one(mut s, move d)
+            if done is .Err(e) { s.trouble(e); failed = true }
+        }
+        s.patience = std.num.min(std.num.max(s.patience, LOOKS), (until - now) * 500)
     }
 }
 

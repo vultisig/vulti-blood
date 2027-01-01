@@ -581,8 +581,10 @@ pub fn fz_frames(d: [u8]) -> i32 {
         at = at + n
         if !net_fuzz.frames.frames(mut t, mut got, 4) { return 1 }
         while got.pop_front() is .Some(f) {
-            taken = taken + 4 + f.len()
-            if taken > at || f.len() > 1 << 20 { return 2 }
+            // A raw one has a byte before it that did not come over the wire.
+            let n = if !f.is_empty() && f[0] == net_fuzz.frames.RAW { f.len() - 1 } else { f.len() }
+            taken = taken + 4 + n
+            if taken > at || n > 1 << 20 { return 2 }
             let _ = hello(f)
         }
     }

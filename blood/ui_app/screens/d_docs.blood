@@ -249,18 +249,18 @@ fn draw_words(mut v: ui.View<app.Msg>, key: str, line: str, pt: f32, bold: bool,
     v.describe(0, app.help.plain(line))
 }
 
-fn draw_blocks(mut v: ui.View<app.Msg>, key: str, all: [app.help.Block], room: f32, window: bool, c: app.look.Ink, size: SettingsText = SettingsText {}) {
+fn draw_blocks(mut v: ui.View<app.Msg>, key: str, all: [app.help.Block], room: f32, window: bool, c: app.look.Ink) {
     v.col(key, ui.Box { w: .Fill, gap: 12.0 }) { mut v =>
         for i in 0..all.len() {
             match all[i] {
-                .Heading { text } => v.col_ix(i, ui.Box { pad: ui.Insets { left: 0.0, top: 8.0, right: 0.0, bottom: 0.0 } }) { mut v => words(mut v, "h", text, size.title, true, c.text, room, window, c); v.describe_heading() }
-                .Para { text } => v.col_ix(i, ui.Box {}) { mut v => words(mut v, "p", text, size.title, false, c.text, room, window, c) }
+                .Heading { text } => v.col_ix(i, ui.Box { pad: ui.Insets { left: 0.0, top: 8.0, right: 0.0, bottom: 0.0 } }) { mut v => words(mut v, "h", text, app.look.BODY, true, c.text, room, window, c); v.describe_heading() }
+                .Para { text } => v.col_ix(i, ui.Box {}) { mut v => words(mut v, "p", text, app.look.BODY, false, c.text, room, window, c) }
                 .List { items, numbered } => v.col_ix(i, ui.Box { gap: 8.0 }) { mut v =>
                     for n in 0..items.len() {
                         v.row_ix(n, ui.Box { gap: 8.0 }) { mut v =>
-                            v.text_box("n", if numbered { "${n + 1}." } else { "•" }, .Fixed { pt: 22.0 }, .Hug, v.style(ui.Style { font: app.look.font_at(size.title, ui.FACE_REGULAR, .Right), color: .Some(c.primary) }))
+                            v.text_box("n", if numbered { "${n + 1}." } else { "•" }, .Fixed { pt: 22.0 }, .Hug, v.style(ui.Style { font: app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Right), color: .Some(c.primary) }))
                             v.decorative()
-                            words(mut v, "t", items[n], size.title, false, c.text, room - 30.0, window, c)
+                            words(mut v, "t", items[n], app.look.BODY, false, c.text, room - 30.0, window, c)
                         }
                     }
                 }
@@ -270,22 +270,22 @@ fn draw_blocks(mut v: ui.View<app.Msg>, key: str, all: [app.help.Block], room: f
                         let card = v.style(ui.Style { bg: .Some(c.high), radius: 12.0, pad: ui.Insets.all(12.0) })
                         v.col_ix(n, ui.Box { style: card, gap: 4.0 }) { mut v =>
                             for x in 0..rows[n].len() {
-                                if x == 0 { words(mut v, "first", rows[n][0], size.callout, true, c.text, room - 24.0, window, c); continue }
+                                if x == 0 { words(mut v, "first", rows[n][0], app.look.CALLOUT, true, c.text, room - 24.0, window, c); continue }
                                 let name = if x < head.len() { head[x].clone() } else { "" }
-                                let side = std.num.min(v.measure_text(name, app.look.font(size.callout, ui.FACE_REGULAR)) + 12.0, (room - 24.0) / 2.0)
+                                let side = std.num.min(v.measure_text(name, app.look.font(app.look.CALLOUT, ui.FACE_REGULAR)) + 12.0, (room - 24.0) / 2.0)
                                 // On a narrow phone pane the title can take
                                 // more than the space left beside one touch target.
                                 let target = help_layout().target()
                                 if target > 0.0 && room - 24.0 - side < target {
                                     v.col_ix(x, ui.Box { w: .Fill }) { mut v =>
-                                        v.text_box("name", name, .Fill, .Hug, v.style(ui.Style { font: app.look.font(size.callout, ui.FACE_REGULAR), color: .Some(c.soft) }))
-                                        words(mut v, "value", rows[n][x], size.callout, false, c.text, room - 24.0, window, c)
+                                        v.text_box("name", name, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.CALLOUT, ui.FACE_REGULAR), color: .Some(c.soft) }))
+                                        words(mut v, "value", rows[n][x], app.look.CALLOUT, false, c.text, room - 24.0, window, c)
                                     }
                                     continue
                                 }
                                 v.row_ix(x, ui.Box { gap: 0.0 }) { mut v =>
-                                    v.text_box("name", name, .Fixed { pt: side }, .Hug, v.style(ui.Style { font: app.look.font(size.callout, ui.FACE_REGULAR), color: .Some(c.soft) }))
-                                    words(mut v, "value", rows[n][x], size.callout, false, c.text, room - 24.0 - side, window, c)
+                                    v.text_box("name", name, .Fixed { pt: side }, .Hug, v.style(ui.Style { font: app.look.font(app.look.CALLOUT, ui.FACE_REGULAR), color: .Some(c.soft) }))
+                                    words(mut v, "value", rows[n][x], app.look.CALLOUT, false, c.text, room - 24.0 - side, window, c)
                                 }
                             }
                         }
@@ -306,24 +306,23 @@ fn Paper.title(p: Paper, s: app.App) -> str {
 }
 
 fn paper_link(s: app.App, mut v: ui.View<app.Msg>, key: str, sign: str, title: str, c: app.look.Ink, move paper: Paper, window: bool) {
-    let pt = if s.words.os == .Android { s.system.settings_text.title } else { 0.0f32 }
-    app.opens(mut v, key, sign, title, "", c, .System { msg: .HelpTo { paper: move paper, window } }, pt)
+    app.opens(mut v, key, sign, title, "", c, .System { msg: .HelpTo { paper: move paper, window } }, s.words.os == .Android)
 }
 
 /// The failure column reserves 24 points on each side. Keep both
 /// controls inside it, even when a long translation takes several lines.
-fn android_help_recovery(mut v: ui.View<app.Msg>, room: f32, pt: f32, body: f32, retry: str, site: str, window: bool, c: app.look.Ink) {
+fn android_help_recovery(mut v: ui.View<app.Msg>, room: f32, retry: str, site: str, window: bool, c: app.look.Ink) {
     let wide = std.num.clamp(room - 48.0, 48.0, app.look.WIDE)
     v.col("actions", ui.Box { w: .Fixed { pt: wide }, gap: 16.0 }) { mut v =>
         let primary = ui.Style {
-            font: app.look.font_at(pt, ui.FACE_SEMIBOLD, .Center), color: .Some(c.on_primary)
+            font: app.look.font_at(15.0, ui.FACE_SEMIBOLD, .Center), color: .Some(c.on_primary)
             bg: .Some(c.primary), corners: .Capsule, press: app.look.press_of(true)
-            pad: ui.Insets.xy(8.0, std.num.max(12.0, (56.0 - app.look.line_of(pt)) / 2.0))
+            pad: ui.Insets.xy(8.0, std.num.max(12.0, (56.0 - app.look.line_of(15.0)) / 2.0))
         }
         let quiet = ui.Style {
-            font: app.look.font_at(body, ui.FACE_MEDIUM, .Center), color: .Some(c.primary)
+            font: app.look.font_at(app.look.BODY, ui.FACE_MEDIUM, .Center), color: .Some(c.primary)
             press: app.look.press_of(false)
-            pad: ui.Insets.xy(8.0, std.num.max(12.0, (48.0 - app.look.line_of(body)) / 2.0))
+            pad: ui.Insets.xy(8.0, std.num.max(12.0, (48.0 - app.look.line_of(app.look.BODY)) / 2.0))
         }
         app.look.wrapped_action(mut v, "again", retry, true, primary, .System { msg: .HelpAgain { window } })
         app.look.wrapped_action(mut v, "site", site, true, quiet, .System { msg: .HelpSite { window } })
@@ -336,10 +335,8 @@ fn draw_paper(s: app.App, mut v: ui.View<app.Msg>, p: Paper, room: f32, window: 
         v.col("none", ui.Box { gap: 16.0, align: .Center, pad: ui.Insets.all(24.0) }) { mut v =>
             if s.system.about.failed {
                 app.look.symbol(mut v, "sign", "wifi.exclamationmark", 40.0, c.soft)
-                let android = s.words.os == .Android
-                let body = if android { s.system.settings_text.title } else { app.look.BODY }
-                app.look.middle(mut v, "why", s.t("Couldn't load. Check the connection."), body, ui.FACE_REGULAR, c.text)
-                if android { android_help_recovery(mut v, room, s.phone_action_pt, body, s.t("Try again"), s.t("Open in browser"), window, c) }
+                app.look.middle(mut v, "why", s.t("Couldn't load. Check the connection."), app.look.BODY, ui.FACE_REGULAR, c.text)
+                if s.words.os == .Android { android_help_recovery(mut v, room, s.t("Try again"), s.t("Open in browser"), window, c) }
                 else {
                     app.look.button(mut v, "again", s.t("Try again"), .Primary, true, c, .System { msg: .HelpAgain { window } })
                     app.look.button(mut v, "site", s.t("Open in browser"), .Quiet, true, c, .System { msg: .HelpSite { window } })
@@ -348,11 +345,9 @@ fn draw_paper(s: app.App, mut v: ui.View<app.Msg>, p: Paper, room: f32, window: 
         }
         return
     }
-    let size = if s.words.os == .Android { s.system.settings_text } else { SettingsText {} }
-    let lead = if s.words.os == .Android { s.phone_action_pt } else { 15.0f32 }
     match p {
         .Docs => {
-            words(mut v, "intro", d.intro, size.callout, false, c.soft, room, window, c)
+            words(mut v, "intro", d.intro, app.look.CALLOUT, false, c.soft, room, window, c)
             let (i, group) = (0u64, "")
             while i < d.subjects.len() {
                 group = d.subjects[i].group.clone()
@@ -366,29 +361,29 @@ fn draw_paper(s: app.App, mut v: ui.View<app.Msg>, p: Paper, room: f32, window: 
             if x.id != id { continue }
             app.look.wrap(mut v, "title", x.title, 20.0, c.text)
             v.describe_heading()
-            words(mut v, "desc", x.desc, lead, false, c.soft, room, window, c)
+            words(mut v, "desc", x.desc, 15.0, false, c.soft, room, window, c)
             app.look.say(mut v, "how", s.t("How to use"), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
             v.describe_heading()
-            draw_blocks(mut v, "use", x.use_, room, window, c, size)
+            draw_blocks(mut v, "use", x.use_, room, window, c)
             draw_shot(s, mut v, x, room, window, c)
             app.do_row(s, mut v, "tech", if s.system.about.tech { "chevron.down" } else { "chevron.right" }, s.t("How it works"), app.look.BODY, c, .System { msg: .HelpTech })
-            if s.system.about.tech { draw_blocks(mut v, "works", x.tech, room, window, c, size) }
+            if s.system.about.tech { draw_blocks(mut v, "works", x.tech, room, window, c) }
         }
-        .Privacy => draw_leaf(mut v, d.privacy, room, window, c, size, lead)
-        .Terms => draw_leaf(mut v, d.terms, room, window, c, size, lead)
+        .Privacy => draw_leaf(mut v, d.privacy, room, window, c)
+        .Terms => draw_leaf(mut v, d.terms, room, window, c)
     }
 }
 
-fn draw_leaf(mut v: ui.View<app.Msg>, l: app.help.Leaf, room: f32, window: bool, c: app.look.Ink, size: SettingsText, lead: f32) {
-    for i in 0..l.intro.len() { words(mut v, "intro$i", l.intro[i], lead, false, c.text, room, window, c) }
+fn draw_leaf(mut v: ui.View<app.Msg>, l: app.help.Leaf, room: f32, window: bool, c: app.look.Ink) {
+    for i in 0..l.intro.len() { words(mut v, "intro$i", l.intro[i], 15.0, false, c.text, room, window, c) }
     if !l.updated.is_empty() {
-        if app.this_os.OS == .Android { app.look.wrap(mut v, "updated", l.updated, size.detail, c.soft) }
+        if app.this_os.OS == .Android { app.look.wrap(mut v, "updated", l.updated, app.look.SMALL, c.soft) }
         else { app.look.say(mut v, "updated", l.updated, app.look.SMALL, ui.FACE_REGULAR, c.soft) }
     }
     if !l.note.is_empty() {
-        v.col("note", ui.Box { style: v.style(ui.Style { bg: .Some(c.container.with_alpha(0.5)), radius: 12.0, pad: ui.Insets.all(12.0) }) }) { mut v => words(mut v, "t", l.note, size.callout, false, c.text, room - 24.0, window, c) }
+        v.col("note", ui.Box { style: v.style(ui.Style { bg: .Some(c.container.with_alpha(0.5)), radius: 12.0, pad: ui.Insets.all(12.0) }) }) { mut v => words(mut v, "t", l.note, app.look.CALLOUT, false, c.text, room - 24.0, window, c) }
     }
-    draw_blocks(mut v, "body", l.body, room, window, c, size)
+    draw_blocks(mut v, "body", l.body, room, window, c)
 }
 
 /// In Settings, over the list.
@@ -421,9 +416,8 @@ pub fn draw_help_window(s: app.App, mut v: ui.View<app.Msg>) {
 /// Keep the help and project links visible without opening another settings page.
 pub fn draw_about(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let names = [s.t("Docs"), s.t("Privacy"), s.t("Terms"), s.t("Source")]
-    let pt = if s.words.os == .Android { std.num.min(s.system.settings_text.title, 35.0) } else { app.look.BODY }
     let hit = if s.words.os == .Android { 48.0f32 } else { 44.0f32 }
-    let font = app.look.font_at(pt, ui.FACE_REGULAR, .Center)
+    let font = app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Center)
     let width: f32 = 0.0
     for label in names { width += std.num.max(hit, v.measure_text(label, font) + 16.0) }
     let per: u64 = if width <= s.column() { 4 } else { 2 }
@@ -438,7 +432,8 @@ pub fn draw_about(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
                         _ => .Source
                     }
                     let w = std.num.min(std.num.max(hit, v.measure_text(names[i], font) + 16.0), if per == 2 { s.column()*0.5 } else { s.column() })
-                    let st = v.style(ui.Style { font, color: .Some(c.primary), bg: .Some(ui.Color.clear()), radius: 8.0, pressed_bg: .Some(app.look.row_press(c)) })
+                    let st = v.style(ui.Style { font, color: .Some(c.primary), bg: .Some(ui.Color.clear()), radius: 8.0, pressed_bg: .Some(app.look.row_press(c)), pad: ui.Insets.xy(0.0, 4.0) })
+                    // The toolkit's own 8 at each side would leave the words not a hair: at a scale that rounds they broke in two.
                     let label = app.look.fit(mut v, names[i], font, std.num.max(1.0, w - 8.0))
                     v.button_box("link$i", label, .Fixed { pt: w }, .Fixed { pt: hit }, st, .System { msg: move msg })
                     v.describe_name(names[i])

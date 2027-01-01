@@ -1,9 +1,12 @@
 """in_turn.py VULTI_UI BASE GO_PEER|- NEW_FOLDER i|tr|tri [ROUNDS] [both]: two copies of ours by the relays alone (run as code_asked.py) open and lock in turn, and ask each other for a code. Each round the one shows
 a code and the other scans it, both are open; the first locks and asks; the other locks too, and the first asks again. The next round it is the other way round. Every ask has to come up once on the other one,
 by the relay and not by the local network (each connection that was opened is looked at), no more (`both`: when both are locked the other one asks at the same
-moment), and the sessions between the two may not throw each other out: how many connections each opened is counted, and more than MOST a round is a loop. The last line says ok or FAILED."""
+moment), and the sessions between the two may not throw each other out: how many connections each opened is counted, and more than MOST a round is a loop. The last line says ok or FAILED.
+`window`: both wait as the app's window does, asleep until something rings (blood/ui_app/paced.blood), as a person's do; without it they look again and again by themselves, and an ask that nothing wakes
+anybody for goes all the same (4441 to 4447). One ask a round then, at the moments of MOMENTS (seconds open before the lock, and from the lock to the ask), and it has to be up within 5 s. The ask is a
+person's, by Get on the locked screen: the browser's door, as this walk works it, goes on turning until the ask has gone. Each is waited for much longer, so that one that is late does not put the two out of step."""
 import json, os, pathlib, shutil, subprocess, sys, time
-ui, base, go, new, mode = sys.argv[1:6]; rounds = int(sys.argv[6]) if len(sys.argv) > 6 else 6; both = "both" in sys.argv[7:]; bad = 0; MOST = 12
+ui, base, go, new, mode = sys.argv[1:6]; rounds = int(sys.argv[6]) if len(sys.argv) > 6 else 6; both = "both" in sys.argv[7:]; window = "window" in sys.argv[7:]; bad = 0; MOST = 12
 assert go != "-" or mode == "i"
 d = pathlib.Path(new).absolute(); shutil.rmtree(d, ignore_errors=True); d.mkdir(); x = d / "x"; x.mkdir()
 relay = slow = None
@@ -42,6 +45,8 @@ try:
     (x / "code.json").write_text(json.dumps({"type": "add-code", "host": "www.amber.example", "username": "ada@mail.example", "text": "otpauth://totp/amber.example:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=amber.example"}))
     (x / "query.json").write_text(json.dumps({"type": "query", "host": "www.amber.example"}))
     (x / "used.json").write_text(json.dumps({"type": "used", "host": "www.amber.example", "username": "ada@mail.example"}))
+    # How long each is open before the lock, and how long after it the ask comes, in seconds: a round each, over and over. MOMENTS=1:0,8:2 takes others.
+    moments = [tuple(float(x) for x in m.split(":")) for m in os.environ.get("MOMENTS", "3:0,3:1,3:4").split(",")]; long = int(60 + sum((90 if window else 36) + sum(moments[k % len(moments)]) for k in range(rounds)))
     asked = []; MARK = "ada@mail.example · 2FA"
     # A look every quarter of a second; what is up is set aside, so that a second time is seen as one.
     def looks(seconds): return "".join(f"sleep\t0.25\nexpectnot\t{MARK}\npress\tShare\npress\tDone\n" for _ in range(int(seconds * 4)))
@@ -50,9 +55,29 @@ try:
     one, two = ["wait\tlocked\t8\n"], ["wait\tlocked\t8\n"]
     for k in range(rounds):
         h, o = (one, two) if k % 2 == 0 else (two, one)
-        h.append(f"state\n" + shows(k) + ("sleep\t1\nbrowser\t/x/code.json\n" if k == 0 else "") + "sleep\t3\nlock\nwait\tlocked\t5\n" + (f"sleep\t{[0, 1, 4][k % 3]}\n" if k % 3 else "") + ask + "sleep\t14\nbrowser\t/x/used.json\n" + (looks(12) if both else "sleep\t12\n"))
-        o.append(f"state\nwaitfile\t/x/r{k}.png\t60\ndrop\t/x/r{k}.png\nwait\tunlocked\t40\n" + looks(13) + "lock\nwait\tlocked\t5\n" + (looks(1) + ask + looks(11) if both else looks(13)) + "sleep\t1\n")
-    a, b = start("a", "".join(one) + "end", 390), start("b", "".join(two) + "end", 390)
+        h.append(f"state\n" + shows(k) + ("sleep\t1\nbrowser\t/x/code.json\n" if k == 0 else "") + f"sleep\t{moments[k % len(moments)][0]}\nlock\nwait\tlocked\t5\n" + (f"sleep\t{moments[k % len(moments)][1]}\n" if moments[k % len(moments)][1] else "") + ask + "sleep\t14\nbrowser\t/x/used.json\n" + (looks(12) if both else "sleep\t12\n"))
+        o.append(f"state\nwaitfile\t/x/r{k}.png\t60\ndrop\t/x/r{k}.png\nwait\tunlocked\t40\n" + looks(10 + sum(moments[k % len(moments)])) + "lock\nwait\tlocked\t5\n" + (looks(1) + ask + looks(11) if both else looks(13)) + "sleep\t1\n")
+    if window:
+        env.update(VULTI_WINDOW="1", VULTI_THREADS="1"); one, two = ["wait\tlocked\t8\n"], ["wait\tlocked\t8\n"]; WITHIN = 5
+        for k in range(rounds):
+            (h, o), (is_open, hold) = ((one, two) if k % 2 == 0 else (two, one)), moments[k % len(moments)]
+            h.append(shows(k).replace("press\tUnlock\nwait\tnamefalse", "press\tUnlock\t5\nwait\tnamefalse").replace("wait\tunlocked\t40", "wait\tunlocked\t90") + ("rest\t1\nbrowser\t/x/code.json\nrest\t3\n" if k == 0 else "") + f"rest\t{is_open}\nlock\nwait\tlocked\t5\nrest\t{hold}\ntype\tSite, App or File\twww.amber.example\npress\tGet\t3\nrest\t45\n")
+            o.append(f"waitfile\t/x/r{k}.png\t60\ndrop\t/x/r{k}.png\nwait\tunlocked\t40\nshown\t{MARK}\t{is_open + hold + 34}\npress\tShare\t1\nsleep\t2.5\npress\tDone\t2\nrest\t1\nlock\nwait\tlocked\t5\nrest\t1\n")
+        ps = start("a", "".join(one) + "end", long), start("b", "".join(two) + "end", long)
+        for p in ps: p.wait()
+        A, B = (p.log.read_text(errors="replace").splitlines() for p in ps); at = lambda l: int(l.rsplit("@", 1)[1]) / 1000
+        used = sorted(at(L[i + 1]) for L in (A, B) for i, l in enumerate(L[:-1]) if l.startswith("ok   type") and L[i + 1].startswith("ok   press") and "from=" in L[i + 1]); up = [(at(l), l.startswith("ok")) for L in (A, B) for l in L if l[5:10] == "shown" and "@" in l]; asked = used
+        for k, t in enumerate(used):
+            to = used[k + 1] if k + 1 < len(used) else 1e18
+            came = [x - t for x, good in up if good and t - .05 <= x < to]
+            good = len(came) == 1 and came[0] < WITHIN; bad += not good; m = moments[k % len(moments)]
+            print(("ok   " if good else "BAD  ") + f"open {m[0]:g} s, asked {m[1]:g} s after the lock: " + (", ".join(f"{x:.1f} s" for x in came) or "NOT SHOWN"), flush=True)
+        for w, L in (("a", A), ("b", B)):
+            wrong = [l[:150] for l in L if "trap" in l or l.startswith("FAIL") and l[5:10] not in ("shown", "press")] + ([] if any(l.startswith("ok   end") for l in L) else ["did not come to its end"]); bad += len(wrong)
+            for l in wrong[:5]: print("BAD   " + w + ": " + l)
+        if len(used) != rounds: bad += 1; print(f"BAD  {len(used)} asks in {rounds} rounds")
+        print(f"in_turn: {'FAILED' if bad else 'ok'}, {mode}, window, {len(used)} asks in {rounds} rounds"); sys.exit(bad > 0)
+    a, b = start("a", "".join(one) + "end", long), start("b", "".join(two) + "end", long)
     for p in (a, b): p.wait()
     A, B = (p.log.read_text(errors="replace").splitlines() for p in (a, b))
     seen, dials, steps, near = [], [], [], 0

@@ -100,6 +100,7 @@ fn codes(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
 
 /// Whether a one-time code is on screen, which ticks. While none is, nothing is drawn that nobody asked for.
 fn App.ticks(s: App) -> bool {
+    if s.is_owed() { return true }
     // A line says so when it takes long (`preparing`).
     if s.is_running("quick") { return true }
     if !s.open.there() {
@@ -305,7 +306,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         if s.forget_pictures { s.forget_pictures = false; ui.forget_pictures() }
     }
     s.say_bye()
-    if s.open.there() { s.todo = [.Lock]; work(mut s) }
+    s.end_open()
     app.system.end_agents(mut s)
     app.system.end_ssh(mut s)
     app.system.close_front(mut s)

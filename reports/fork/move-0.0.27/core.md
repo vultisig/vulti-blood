@@ -14,7 +14,13 @@ Nothing here ships; no cryptographer has reviewed it. Files named below are in `
 
 **Limits of "nothing left behind".** `residue_*.c` opens `/proc/self/maps` on the stretch of stack that the call has just left, and can write over what it looks for (shown by the Wear session). So `residue.sh` here shows the heap; for the stack it can miss. The Wear session's search, with each call on a stack of its own (`checks/wear/residue.sh`), is the one to rely on for the stack; I did not run it.
 
-**On main's head of 31 December, 0cd6dad7** (after the changes of `wire.blood`, `splitQr` and quick), by the pin, x86-64: 7,121,768 cases, 0 wrong, 0 traps; residue, threads (5 of 5 caught), the freed-block search and the search for pieces (`freed/pieces.sh`) clean on both back ends (`core/on-main-pin.txt`). arm64 of this commit: running.
+**On main's head of 31 December, 0cd6dad7** (after the changes of `wire.blood`, `splitQr` and quick), by the pin, x86-64: 7,121,768 cases, 0 wrong, 0 traps; residue, threads (5 of 5 caught), the freed-block search and the search for pieces (`freed/pieces.sh`) clean on both back ends (`core/on-main-pin.txt`). arm64 of this commit was not finished (the machine was restarted); what ran, 26 runs, had 0 wrong. It runs on b32fcaf20 instead.
+
+**A fault of the scripts, and main again from a clean folder (1 January 2027).** From 039b37613 (on main since 87117aba0, 31 December 18:22 UTC) `build.sh` could not start from the copy that `run.sh` makes, and the libraries of a run before, where there were any, stayed and were compared; the lines for each part were green, the last line was red. One result came from such libraries, my own of the picture branch at e38b01106; it was never given out. No other session had one. Now `build.sh` writes beside each library what it was made of, and every script that is given one asks (`build.sh --is-fresh`) and stops when it is missing, of other sources, or by another compiler; `mac/blood-ffi/fresh-check.sh` proves it, 17 of 17 broken copies caught (`vulti-wip/fresh-library` 61e005591). Main 286eda071 by the pin, both libraries built in the run: 7,121,768 cases, 0 wrong, 0 traps; residue, threads, freed blocks and pieces clean (`core/on-main-pin.txt`).
+
+**wasm32, 24 parts, two seeds, main 286eda071 by the pin** (`core/wasm32-pin.txt`): 3,560,884 cases, 0 traps, 2 wrong, both the same case, `hidden_picture_hide` of `opening`; broken copies 9 of 9 caught. **The cause is the host's `powf`, not the core:** with glibc's functions given to the same file both seeds have 0 wrong. `hide` tries one strength after the other until its own test passes; Node's `powf` makes that picture need one try more, so 69 % of its bytes differ, by up to 61. The key is found in it all the same, with glibc's functions too.
+
+**`open-parts`, 7ee926048, by the pin, x86-64:** log and reconcile, two seeds, both back ends, 0 wrong; 77 of 77 broken copies caught; residue and `unlock-parts.sh` clean.
 
 ## What is not green
 
@@ -192,11 +198,15 @@ What is left without a cause: the two picture rows and KeyShare.fromBytes, whose
 | KeyShare.fromBytes | 169.18 | 169.56 | 1.01 | 1.00 (0.96 to 1.03): equal within noise |
 | planPasswordImport, 1,000 rows | 3,328.80 | 3,238.61 | 1.00 | 0.99 (0.96 to 1.05): equal within noise |
 
+**newLogin again, with `vulti-wip/new-login-again` 85e3dac51 taken in, closed by the coordinator.** 7 runs in turns, but on another processor (Xeon 2.10 GHz, model 207), where the Rust's newLogin takes 1.60 µs and not 0.91, for a reason I do not know: "bank.com" 0.93 to 0.70 µs, 0.44 of the Rust; "www.bank.com" 1.00 to 0.84, 0.45; "https://www.bank.com/login" 1.05 to 1.00, 0.53. On the first processor the same quarter less would make about 0.97 for "bank.com": reckoned, not measured. siteLabels and planPasswordImport lost nothing (`core/speed-runs-branch/new-login-again.txt`).
+
 All rows: `core/speed-picture-branch.md`. The same picture bytes come out as before for the same input and chance; most memory 310 MB (309 before); a 60-times-a-second thread beside it missed no turn.
 
 **The shorter clearing of the vector registers, measured on its own commit** (`vulti/scrub-vl` a0b4943b on the pin): 2 % faster over all rows; newLogin 1,246 to 1,216 ns, totpFromSecret 197 to 187, parseOtpauth 579 to 549, siteLabels 273 to 259. One row is slower without an overlap of runs (a device's part of a setup, 1.07; no cause found). newLogin stays over the Rust with it. It waits for the next move of the pin.
 
 **Proof of the branch**, 759b5c6c, x86-64, both back ends: 7,121,768 cases, 0 wrong, 0 traps; residue, threads, the freed-block search and the search for pieces clean; broken copies: imports 17, list 45, slice 16, picture 14, picture_gallery 12, all caught; picture_key 12 of 13. The 13th counts the cells of a picture's middle and not of the whole, which changes the order of the search and when its budget ends, but no key in any case: a test of the port's own catches it (27b3dc97).
+
+**Proof of its merged head**, 500221968 (with newLogin again and main 286eda071): 7,121,768 cases, 0 wrong, 0 traps; residue, threads, freed blocks and pieces clean on both back ends; imports' broken copies 22 of 22. b32fcaf20, which A takes, is that with main's build 4448 and the evidence: the same library sources (`build.sh --is-fresh`), the tests of picture, picture_gallery, picture_key, totp, sync and vault pass, `stagers.py` 89 runs and none stopped (5 bundles without their input not run), `check-evidence.py` green. arm64 of it: running.
 
 ## 5. Constant time
 

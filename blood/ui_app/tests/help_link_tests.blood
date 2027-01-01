@@ -178,40 +178,35 @@ fn check_table_links(side: f32) {
     }
 }
 
-struct PaperSample { room: f32, size: SettingsText, lead: f32 }
+struct PaperSample { room: f32 }
 
-fn draw_scaled_paper(s: PaperSample, mut v: ui.View<app.Msg>) {
+fn draw_small_paper(s: PaperSample, mut v: ui.View<app.Msg>) {
     let leaf = app.help.Leaf {
         title: "FAQ", intro: ["Intro"], updated: "Gestern", note: "Tipp"
         body: [.Heading { text: "FAQ" }, .Para { text: SINGLE_LINK }, .Para { text: "[A](#other)" }]
     }
     v.col("paper", ui.Box { w: .Fill, gap: 5.0 }) { mut v =>
-        draw_leaf(mut v, leaf, s.room, false, app.look.ink(false), s.size, s.lead)
+        draw_leaf(mut v, leaf, s.room, false, app.look.ink(false))
     }
 }
 
-test "Android Docs independently sizes intro, update, note and body without overflowing prose" {
+test "Android Docs keep intro, update, note and body apart without overflowing prose" {
     if app.this_os.OS != .Android { return }
     for room in [88.0f32, 196.0, 280.0] {
-        let normal: Vec<f32> = []
-        for large in [false, true] {
-            let size = if large { SettingsText { title: 26.0, callout: 23.0, detail: 18.0 } } else { SettingsText {} }
-            let s = PaperSample { room, size, lead: if large { 28.0 } else { 15.0 } }
-            let scene = ui.Scene.open<app.Msg>(128, room, 1700.0)
-            let shell = ui.FakeShell {}
-            let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw_scaled_paper)
-            let root = ui.key("paper")
-            let keys = [root.child("intro0"), root.child("updated"), root.child("note").child("t"), root.child("body").index(0).child("h"), root.child("body").index(1).child("p").index(0).child("t0")]
-            let bottom = 0.0f32
-            for i in 0..keys.len() {
-                let r = scene.rect_of(keys[i]) ?? ui.Rect.zero()
-                assert r.x >= 0.0 && r.w > 0.0 && r.x + r.w <= room + 0.01
-                assert r.y >= bottom && r.h > 0.0
-                if large { assert r.h > normal[i] } else { normal.push(r.h) }
-                bottom = r.y + r.h
-            }
-            let link = scene.rect_of(root.child("body").index(2).child("p").index(0).child("t0")) ?? ui.Rect.zero()
-            assert link.y >= bottom && link.h >= 48.0 && link.w >= 48.0
+        let s = PaperSample { room }
+        let scene = ui.Scene.open<app.Msg>(128, room, 1700.0)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw_small_paper)
+        let root = ui.key("paper")
+        let keys = [root.child("intro0"), root.child("updated"), root.child("note").child("t"), root.child("body").index(0).child("h"), root.child("body").index(1).child("p").index(0).child("t0")]
+        let bottom = 0.0f32
+        for i in 0..keys.len() {
+            let r = scene.rect_of(keys[i]) ?? ui.Rect.zero()
+            assert r.x >= 0.0 && r.w > 0.0 && r.x + r.w <= room + 0.01
+            assert r.y >= bottom && r.h > 0.0
+            bottom = r.y + r.h
         }
+        let link = scene.rect_of(root.child("body").index(2).child("p").index(0).child("t0")) ?? ui.Rect.zero()
+        assert link.y >= bottom && link.h >= 48.0 && link.w >= 48.0
     }
 }
