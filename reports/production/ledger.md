@@ -1,20 +1,20 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main 5910864e (2027-01-01T06:45:53+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main 7bf151da (2027-01-01T08:02:52+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. **run**: a check exists and has not been run or reported there. **device**: needs a device (which and what: below). **nobody**: no check or no owner of one (who should: below). **as released**: the released app has it alike and decision 55 keeps it. Column **E** is the owner's: shown, not counted. The extensions rewritten in Blood are a plan and no condition: left out. 
 
-**44 green, 3 as released, 23 red, 38 run, 40 device, 8 nobody.**
+**45 green, 3 as released, 23 red, 39 run, 39 device, 7 nobody.**
 
 ## Where we stand on the six steps (decision 77)
 
 | Step | Cells | 🟢 | 🔴 | open |
 |---|---|--:|--:|--:|
-| 1. Main green | gate | met at `658cd59e`; 1497 commits outside reports and checks since | | |
+| 1. Main green | gate | met at `658cd59e`; 1528 commits outside reports and checks since | | |
 | 2. Pins to Blood 0.0.27 (compiler suite, core re-proof) | C, V | 15 | 2 | 7 |
 | 3. Upgrade and mixed-fleet runs committed | U, I | 6 | 5 | 13 |
 | 4. Release check green per platform | T | 7 | 1 | 4 |
-| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, V | 41 | 19 | 81 |
+| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, V | 42 | 19 | 80 |
 | 6. Upgrade in place | I, H | 3 | 4 | 17 |
 
 **Current step: 2. Pins to Blood 0.0.27 (compiler suite, core re-proof)** (the first whose cells are not all green).
@@ -32,7 +32,7 @@ Built by `checks/ledger/production.py` from main 5910864e (2027-01-01T06:45:53+0
 | Apple Watch | 🔴 | run | run | run heap | run | run | run | 🟢 | run | device | device | run | 🔴 | run | 0 / 0 of 10 |
 | Android | 🔴 | device | 🔴 | 🔴 heap | 🟢 | 🟢 | device | run | nobody | device | device | run | 🟢 | 🟢 | 7 / 0 of 196 |
 | Wear | device | device | 🔴 | run heap | 🟢 | 🔴 | 🔴 | 🟢 | run | device | device | 🟢 | 🟢 | 🟢 | 0 / 0 of 10 |
-| Windows | nobody | run | 🔴 | run heap | 🟢 | 🟢 | run | device | run | device | device | run | 🟢 | 🟢 | 2 / 0 of 204 |
+| Windows | run | run | 🔴 | run heap | 🟢 | 🟢 | run | run | run | device | device | 🟢 | 🟢 | 🟢 | 2 / 0 of 204 |
 | Linux | 🔴 | 🔴 | 🔴 | 🔴 heap | 🟢 | 🟢 | run | device | 🔴 | device | device | run | 🟢 | 🟢 | 10 / 0 of 203 |
 | Safari ext. | device | device | device | nobody heap | device | nobody | nobody | 🟢 | device | device | device | device | device | 🟢 | 0 / 0 of 30 |
 | Chrome ext. | 🟢 | 🟢 | 🟢 | as released heap | 🟢 | 🟢 | 🔴 | 🟢 | 🟢 | device | device | 🟢 | 🟢 | 🟢 | 7 / 0 of 29 |
@@ -73,7 +73,7 @@ Green for the extensions under C and V means "does not apply": the zips hold no 
 
 | Proofs are of the present sources | ❔ | The verification session: 96 of 96 at main `9be290b0` with `vulti-wip/review-verification` `1e3bd96e` (95 by one full regeneration, 110 minutes, the decoy-guards one apart). Green only once `1e3bd96e` is on main. |
 | Pasted password leaves nothing | 🟢 wasm page, Linux; ❔ elsewhere | The secure session, `daa60c3b9`: page 6 of 15 before, 0 of 150 after a paste (published page of 31 December, 08:04 UTC); Linux freed blocks over 140 pastes 1 place before, 0 after; 600 of 600 after Lock clean; test red before, both broken copies caught. Not run: iPhone, Mac, Windows, arm64, a real phone. Android: emulator only, on an earlier build. |
-| The core compared with the real Rust on the pinned compiler (565f42c7b, Blood 0.0.27) | 🟢 x86-64 and arm64 (qemu); ❔ Apple systems | `reports/fork/move-0.0.27/core.md` (`f9f6830c2`): main `50bffda7e`, 7,121,768 cases on each, 24 parts, two seeds, both back ends, 0 wrong; 45 of 45 harnesses on main. wasm32: 2 wrong from the host's powf. Memory search on arm64 running. |
+| The core compared with the real Rust on the pinned compiler (565f42c7b, Blood 0.0.27) | 🟢 x86-64 and arm64 (qemu); ❔ Apple systems | `reports/fork/move-0.0.27/core.md` (`f9f6830c2`): main `50bffda7e`, 7,121,768 cases on each, 24 parts, two seeds, both back ends, 0 wrong; 45 of 45 harnesses on main. wasm32: 2 wrong from the host's powf. Memory search on arm64 under qemu (`7bf151dae`): 15 programs on both back ends, nothing left behind; emergency key 6 of 6 each. The reader beside moving memory is not proven on arm64 (qemu faults). |
 
 
 
@@ -123,6 +123,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - Firefox ext., accessibility: device; any computer, a reader over the popup with an app behind it
 - Wasm app, accessibility: device; VoiceOver with Safari; the member's row is told now
 - Wasm app, input: device; a phone's keyboard on the page; Chromium by script is green
+- Windows, L: device; what is handed over to be drawn is the Mac's in 562 (Linux) and 608 (Windows) of 744 views, the rest are the system's own rows and words; a picture of four pages beside the Mac's is owed
 - Mac, R: device; a build on a Mac: the notices are in the bundle; VoiceOver once
 - iPhone, R: device; a build on a Mac: manifest and notices in the app and its extensions; `nm -u` names no __getdirentries64; VoiceOver once
 - Linux, R: device; the reds of 30 December are mended (notices in every package, the Wayland protocols named, Android's reader tree); a screen reader once on each
@@ -138,7 +139,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - 🔴 Apple Watch: setup with a watch is in the iPhone app (1,024 tests); the watch app with this core is not built (W5a, Mac). (`reports/production/watch-apple.md` 06f05b19)
 - 🔴 Android: Released Android app co-signs with a watch; the Blood phone app has no watch link. No landing adds it. Android session. (`reports/production/TEST-NOW.md` 6890cae6)
 - device Wear: Released 26.9 Kotlin untouched, engine cosign 132/132; wrist, distance, haptics need a real watch with a released 26.9 phone (TEST-NOW steps 1-7).
-- nobody Windows: No row-by-row feature walk: reports/ledger.md has 2 of 204 built-with-evidence, rest part. Windows session on the runner. Extension comes from stores (owner).
+- run Windows: 204 rows: 165 tests all well, 12 with one test for another system, 27 without (15 have a window, script or program, 12 nothing); not a walk by hand. (`reports/windows/rough.md` bed7ce6d)
 - 🔴 Linux: Also a photo of a code is not read (TEST-NOW, 4438). No landing. Linux session. (`reports/production/TEST-NOW.md` 7498c475)
 - device Safari ext.: Owner's Mac: build app with VultiSafari.appex, turn on in Safari; popup Get, Save, Generate, card, code (ext/mac.md step 12; Mac QUEUE) (`reports/ext/try-it.md` 66a24c88)
 - 🟢 Chrome ext., Edge ext., Firefox ext.: 98/98 released unit checks, 174 sites in each, popup in 11 languages; files on main (17cc68eca) as measured. (`reports/ext/bar.md` e36f1cbd)
@@ -211,13 +212,13 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### P: Speed and size
 
-- run Mac: last timed on 0.0.23 (newLogin 1.23, hide 1.1); mends since on main. Mac queue: mac/differential/speed.sh and the app beside released. (`reports/fork/move-0.0.27/core.md` f9f6830c)
+- run Mac: last timed on 0.0.23 (newLogin 1.23, hide 1.1); mends since on main. Mac queue: mac/differential/speed.sh and the app beside released. (`reports/fork/move-0.0.27/core.md` 7bf151da)
 - run iPhone: iOS agent: ios/ui_shell/time.sh on vulti-wip/speed-rows 0342bd637; a phone needs a trial app id (owner:). (`reports/speed-of-work/iphone.md` e3c400a5)
 - run Apple Watch: 0 of 16 calls over the Rust on Linux, 0.0.27; no Mac or watch run (Mac queue). (`reports/production/watch-apple.md` 06f05b19)
 - device Android: arm64 phone: cold start, unlock, 1,000 logins, frames, beside released (android-app.md step 9). No Android speed table exists; emulator shows none.
 - 🔴 Wear: 32-bit calls meet the Rust only on a commit that is not the pin; arm64 meets (packSummary first call accepted). No watch time. (`reports/production/TEST-NOW.md` d7e68b0b)
-- run Windows: picture-speed and newLogin mend on main, not timed on Windows since (last: newLogin 1.73, view 1.38). Owed: the table on the runner. (`reports/fork/move-0.0.27/core.md` f9f6830c)
-- run Linux: newLogin mended, totpFromSecret 1.16 closed by the coordinator; app beats released. Owed: the whole 89-row table timed again on main. (`reports/fork/move-0.0.27/core.md` f9f6830c)
+- run Windows: table timed (run 53091129501): newLogin 0.94; above 1.00: view "mail" 1.35 (x64), VaultLog.fromBytes 1.36 (arm64). Table not yet in a file. (`reports/windows/rough.md` 26ee2e72)
+- run Linux: newLogin mended, totpFromSecret 1.16 closed by the coordinator; app beats released. Owed: the whole 89-row table timed again on main. (`reports/fork/move-0.0.27/core.md` 7bf151da)
 - nobody Safari ext.: No Safari timing or appex size beside released extension on current code; on a Mac. Speed-of-work + Mac agent
 - 🔴 Chrome ext., Edge ext., Firefox ext.: speed: no difference beside released 26.9 on Linux (40 rounds; two rows not run in Firefox); red by size only, if the zip counts (`reports/speed-of-work/extension-and-web.md` eee07f95)
 - 🔴 Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): 3.3 s stand-still, being mended. (`reports/speed-of-work/extension-and-web.md` eee07f95)
@@ -228,7 +229,8 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - device iPhone: the simulator is enough: first page, list, a login, Settings beside the Mac's (`reports/ui/ledger-ui.md` 31219f58)
 - 🟢 Apple Watch, Wear: the released app's screens; nothing of ours is drawn (for the coordinator: or "does not apply") (`reports/ui/ledger-ui.md` 31219f58)
 - run Android, Wasm app: four pages beside the Mac's: emulator; Chromium (`reports/ui/ledger-ui.md` 31219f58)
-- device Windows, Linux: what is handed over to be drawn is the Mac's in 562 (Linux) and 608 (Windows) of 744 views, the rest are the system's own rows and words; a picture of four pages beside the Mac's is owed (`reports/ui/ledger-ui.md` 31219f58)
+- run Windows: home, list, login, settings by eye beside Mac Blood pictures agree; not dark, other scales, languages. (`reports/windows/rough.md` d49b04da)
+- device Linux: what is handed over to be drawn is the Mac's in 562 (Linux) and 608 (Windows) of 744 views, the rest are the system's own rows and words; a picture of four pages beside the Mac's is owed (`reports/ui/ledger-ui.md` 31219f58)
 - 🟢 Safari ext., Chrome ext., Edge ext., Firefox ext.: the released popup in the app's colours; the colours checked against the app's (`reports/ui/ledger-ui.md` 31219f58)
 
 ### M: Massive testing
@@ -238,7 +240,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - run Apple Watch: 600 kills and link faults on each core, 0 wrong on Linux; entry W steps 3-4 not run. (`reports/production/watch-apple.md` 06f05b19)
 - nobody Android: Shown: 61 scripts on the emulator, two-device walk. No full disk, killed mid-save or bad-network check of the Android shell. Android session.
 - run Wear: 0 wrong in programs and two emulators; not run: a whole disk full, power loss, a real watch. (`reports/production/watch-wear.md` 3635e180)
-- run Windows: Windows session: workflow with walk (520/520 at 4436) and a kill running on 4440 (run 53036535968). Then fuzz, two PCs, bad network, kill mid-save.
+- run Windows: 4450: walk 520/520, kill at every save step 192/192, bad network 12/12, fuzz clean. Missing: two PCs, full disk not named, sleep/network change. (`reports/windows/rough.md` 26ee2e72)
 - 🔴 Linux: Bad network red on 4443 (our fault), mended on vulti-wip/fetch-no-panel (36/36); full disk 23/23 on vulti-wip/not-saved. Slow gate, kill, fuzz replay green. Green when both land. (`reports/production/linux.md` at `vulti-wip/linux-files` 508449c5)
 - device Safari ext.: Mac: the site walk has no Safari driver; by hand including app quit (ext/mac.md step 12). No walk, fuzz or kill run in Safari (`reports/ext/try-it.md` 66a24c88)
 - 🟢 Chrome ext., Edge ext., Firefox ext.: app faults, no network, full disk, odd answers (1,000/250/100 rounds): 0 errors, as released. (`reports/ext/bar.md` e36f1cbd)
@@ -277,7 +279,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - run Apple Watch: TEST-NOW W0-W4 ran on the Mac (W2 part failed, script mended since). Run W0-W5a whole from a clean checkout: iOS agent.
 - run Android: Follow release/README on a fresh machine for android; README-fails and three-compilers reds (30 Dec) mended (87117aba one-compiler) but no clean-machine run since.
 - 🟢 Wear: followed from the docs on a bare Ubuntu 24.04 (chroot): same bytes, after four mends. (`reports/production/watch-wear.md` 3635e180)
-- run Windows: Follow release/README + windows/pkg/toolchain/get.sh on a fresh machine; workflow builds from pins but the docs have not been followed clean.
+- 🟢 Windows: release/README lines in a bare Ubuntu container: EXE and MSI, x64 and arm64, check 0 (main 390129634, run 53107391392, as the Windows session reports; page names run 53078946748; unsigned, not installed). (`reports/windows/rough.md` d49b04da)
 - run Linux: Follow release/README on a fresh machine; same bytes on two set-up machines shown. Symbol-font and pin reds mended (87117aba).
 - device Safari ext.: Mac: follow ext/mac.md Build from a clean checkout; its steps still name 3f6bfc16 clone and were not run whole (`reports/ext/try-it.md` 66a24c88)
 - 🟢 Chrome ext., Edge ext., Firefox ext.: documented commands in an empty home from a new clone of 2375bfc6: the release session's own bytes (same machine). (`reports/ext/bar.md` e36f1cbd)

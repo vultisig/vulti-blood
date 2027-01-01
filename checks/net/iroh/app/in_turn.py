@@ -50,7 +50,7 @@ try:
     asked = []; MARK = "ada@mail.example · 2FA"
     # A look every quarter of a second; what is up is set aside, so that a second time is seen as one.
     def looks(seconds): return "".join(f"sleep\t0.25\nexpectnot\t{MARK}\npress\tShare\npress\tDone\n" for _ in range(int(seconds * 4)))
-    def shows(k): return f"press\tUnlock\nwait\tnamefalse\t5\ntype\tVault name\t{V}\npress\tUnlock\nwait\thosting\t10\nsavekey\t/x/r{k}.png\nwait\tunlocked\t40\n"
+    def shows(k): return f"press\tUnlock\nwait\tnamefalse\t5\ntype\tVault name\t{V}\npress\tUnlock\nwait\thosting\t10\nstate\nsavekey\t/x/r{k}.png\nwait\tunlocked\t40\n"
     ask = "browser\t/x/query.json\nbrowser\t/x/used.json\n"
     one, two = ["wait\tlocked\t8\n"], ["wait\tlocked\t8\n"]
     for k in range(rounds):
@@ -65,7 +65,8 @@ try:
             o.append(f"waitfile\t/x/r{k}.png\t60\ndrop\t/x/r{k}.png\nwait\tunlocked\t40\nshown\t{MARK}\t{is_open + hold + 34}\npress\tShare\t1\nsleep\t2.5\npress\tDone\t2\nrest\t1\nlock\nwait\tlocked\t5\nrest\t1\n")
         ps = start("a", "".join(one) + "end", long), start("b", "".join(two) + "end", long)
         for p in ps: p.wait()
-        A, B = (p.log.read_text(errors="replace").splitlines() for p in ps); at = lambda l: int(l.rsplit("@", 1)[1]) / 1000
+        # What the app says of its ways comes at any time, between two lines that belong together as well.
+        A, B = ([l for l in p.log.read_text(errors="replace").splitlines() if not l.startswith("[vulti]")] for p in ps); at = lambda l: int(l.rsplit("@", 1)[1]) / 1000
         used = sorted(at(L[i + 1]) for L in (A, B) for i, l in enumerate(L[:-1]) if l.startswith("ok   type") and L[i + 1].startswith("ok   press") and "from=" in L[i + 1]); up = [(at(l), l.startswith("ok")) for L in (A, B) for l in L if l[5:10] == "shown" and "@" in l]; asked = used
         for k, t in enumerate(used):
             to = used[k + 1] if k + 1 < len(used) else 1e18

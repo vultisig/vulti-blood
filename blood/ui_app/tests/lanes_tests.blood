@@ -238,6 +238,31 @@ test "a way that comes from a device that was taken out of the vault a moment ag
     } catch { e => why(e) } }
 }
 
+test "a long message on a slow way is no sign that the way is dead: as long as it goes on coming nobody begins anew" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for comes in [true, false] {
+            let t = linked(true, false)?
+            put(t, "acked.conn1", "100")
+            put(t, "came.conn1", "100")
+            tick(mut t, 2)
+            // What is said on it stands behind that message: nothing is whole for three seconds, though what this side said has arrived.
+            put(t, "still.conn1", "")
+            let late = false
+            for n in 0..30u64 {
+                put(t, "acked.conn1", "${200 + n}")
+                if comes { put(t, "came.conn1", "${16_000 * (n + 1)}") }
+                // Something is waited for, as with a code that is asked for.
+                if n == 0 { app.auto_tests.change(mut t.a, "behind.example", T0 + 20) }
+                if n == 1 { put(t, "acked.conn1", "500") }
+                tick(mut t, 1)
+                for m in t.a.w.s.flow.ch.many { if m.link.is_late(1) { late = true } }
+            }
+            assert late == !comes
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
 @timeout(ms: 120000)
 test "a link seeks its next way the same in every session" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
