@@ -9,7 +9,7 @@ cd "$tmp"
 echo 'Package { name: "app", src: ".", caps: [] }' > package.blood
 {
     echo 'namespace app'
-    sed -n '/^pub struct Desk /,/^fn frame_ticket(/{ /^fn frame_ticket(/!p; }; /^fn frame_ticket(/,/^}/p; /^fn ticket_reply(/,/^}/p; /^fn len4(/p; /^fn big(/p; /^fn big4(/p; /^fn reply_head(/,/^}/p; /^fn argb_over_white(/,/^}/p; /^fn pixel_reply(/,/^}/p; /^fn photo_reply(/,/^}/p; /^fn answered(/,/^}/p' "$here/../phone.blood"
+    sed -n '/^pub struct Desk /,/^fn frame_ticket(/{ /^fn frame_ticket(/!p; }; /^fn frame_ticket(/,/^}/p; /^fn ticket_reply(/,/^}/p; /^fn len4(/p; /^fn big(/p; /^fn big4(/p; /^fn lines_of(/p; /^fn reply_head(/,/^}/p; /^fn argb_over_white(/,/^}/p; /^fn pixel_reply(/,/^}/p; /^fn photo_reply(/,/^}/p; /^fn answered(/,/^}/p' "$here/../phone.blood"
     echo '@derive(Copy, Eq)'
     sed -n '/^pub struct PreviewSlot /,/^pub fn placement(/{ /^pub fn placement(/!p; }; /^pub fn placement(/,/^}/p' "$here/../phone.blood"
 } > decode.blood
@@ -61,6 +61,7 @@ pub enum Answer {
     Failed
     TooLarge { path: str }
     Saved { path: str }
+    CheckedSave { path: str, picture: bool, gone: Vec<str> = [] }
     File { path: str, bytes: Vec<u8> }
     Folder { path: str, bookmark: Vec<u8> }
     Text { text: str }

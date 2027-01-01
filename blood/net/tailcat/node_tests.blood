@@ -849,3 +849,110 @@ test "another has just come to the relay: one that answers is kept, one that doe
         assert s.state() is .RelaySilent && s.rejoin_at() is .Some(_)
     }
 }
+
+/// The server hears this one's first word, and what it says to it goes nowhere.
+fn knock(mut h: Hub, mut s: tailcat.Node, who: [u8; 32]) needs { std.sys.Random } {
+    deliver(mut h, who, s.public_key(), hello(who))
+    let d = std.mem.replace(mut h.wires[0].down, std.bytes.Bytes.new())
+    s.receive(d, h.now, wall(h.now), mut h.wires[0].up)
+    h.wires[0].up.clear()
+}
+
+test "somebody knocks a second time: the relay is asked whether it hears us, and joined anew if it does not in five seconds; not while it is just joined, and a first knock asks nothing" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 1_000, mut echo)?
+        // Just joined, and then another one's first.
+        for (who, rest) in [(c.public_key(), 5_100u64), (nth(7), 30_000)] {
+            knock(mut h, mut s, who)
+            h.now += rest
+            s.poll(h.now, wall(h.now), mut h.wires[0].up)
+            assert s.state() is .Up
+        }
+        // And its second: what we say goes nowhere.
+        knock(mut h, mut s, nth(7))
+        h.now += 4_900
+        knock(mut h, mut s, nth(7))
+        s.poll(h.now, wall(h.now), mut h.wires[0].up)
+        assert s.state() is .Up && s.next() == .Some(h.now + 100)
+        h.now += 100
+        s.poll(h.now, wall(h.now), mut h.wires[0].up)
+        assert s.state() is .RelaySilent
+    }
+}
+
+test "asked for a knock, and then another connection has reason to ask: no more patience than it always had" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 6_000, mut echo)?
+        knock(mut h, mut s, c.public_key())
+        h.now += 1_000
+        s.doubt(h.now, mut h.wires[0].up)
+        h.now += 1_500
+        s.poll(h.now, wall(h.now), mut h.wires[0].up)
+        assert s.state() is .RelaySilent
+    }
+}
+
+test "a slow relay, whose answer takes two seconds, and a client that says hello every second: the connection to it stays" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 6_000, mut echo)?
+        // What we say reaches the relay two seconds later.
+        let slow: Vec<(u64, Vec<u8>)> = []
+        for _ in 0..60u64 {
+            deliver(mut h, nth(7), s.public_key(), hello(nth(7)))
+            let d = std.mem.replace(mut h.wires[0].down, std.bytes.Bytes.new())
+            s.receive(d, h.now, wall(h.now), mut h.wires[0].up)
+            slow.push((h.now + 2_000, h.wires[0].up.view_of().to_vec()))
+            h.wires[0].up.clear()
+            h.now += 1_000
+            while !slow.is_empty() && slow[0].0 <= h.now {
+                let (_, b) = slow.remove(0)?
+                h.wires[0].up.push_bytes(b)
+                relay(mut h, 0)?
+            }
+            s.poll(h.now, wall(h.now), mut h.wires[0].up)
+            assert s.state() is .Up
+        }
+    }
+}
+
+test "a relay that answers no ping, and hellos for ten minutes: joined anew a few times for them and no more, and at once when another connection has reason to ask" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 6_000, mut echo)?
+        let (anew, asked) = (0u64, 0u64)
+        for i in 0..1200u64 {
+            if s.rejoin_at() is .Some(_) {
+                anew += 1
+                h.wires[0].joined = false
+                for _ in 0..200u64 { if s.rejoin_at().is_some() || !s.let_in() { h.now += 50; mend(mut h, 0, mut s)?; pump(mut h, 0, mut s)? } }
+                assert s.let_in()
+            }
+            // In the middle of the longest pause.
+            if i == 1100 { s.doubt(h.now, mut h.wires[0].up); asked = h.now }
+            knock(mut h, mut s, nth(7))
+            h.now += 500
+            s.poll(h.now, wall(h.now), mut h.wires[0].up)
+            if asked != 0 && h.now >= asked + 1_500 { assert s.state() is .RelaySilent; asked = 0; anew -= 1 }
+        }
+        assert anew >= 2 && anew <= 5
+    }
+}

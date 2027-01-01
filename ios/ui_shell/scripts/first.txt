@@ -57,6 +57,6 @@ type tpw-one-two
 press Save
 until amber.example, lamp
 tree
-# The app goes to the background (run.sh brings another app to the front, and ours back): the vault is locked.
+# The app goes to the background (run.sh brings another app to the front, and ours back): the vault is open and the page as it was (decision 104).
 out away
-until Unlock
+until amber.example, lamp

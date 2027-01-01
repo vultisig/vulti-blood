@@ -13,6 +13,7 @@
   "Blue": "Blu",
   "Both": "Entrambi",
   "Browser extension": "Estensione del browser",
+  "Change": "Cambia",
   "Check a copy": "Controlla una copia",
   "Check your key": "Controlla la tua chiave",
   "Checks it's you before anything opens or fills.": "Verifica che sia tu prima di aprire o compilare qualcosa.",
@@ -28,6 +29,7 @@
   "Click Load unpacked, choose {0} in Downloads. Keep it there.": "Fai clic su “Carica estensione non pacchettizzata”, scegli {0} in Download. Lasciala lì.",
   "Click Load unpacked, choose {0}.": "Fai clic su “Carica estensione non pacchettizzata”, scegli {0}.",
   "Closing…": "Chiusura…",
+  "Colour": "Colore",
   "Copy Address": "Copia indirizzo",
   "Copy Address, Open {0}": "Copia indirizzo, apri {0}",
   "Could not read this vault.": "Impossibile leggere questa cassaforte.",
@@ -59,6 +61,7 @@
   "In Settings, AutoFill, click your browser.": "In Impostazioni, Riempimento, fai clic sul tuo browser.",
   "In a login field, pick {0}.": "In un campo di accesso, scegli {0}.",
   "In the original vault, choose Add device, then Scan backup QR.": "Nella cassaforte originale scegli Aggiungi dispositivo, poi Scansiona QR del backup.",
+  "In use": "In uso",
   "It lies in the folder “{0}”, where another version of Vulti kept it. Nothing was changed. Put that version back to open it.": "Si trova nella cartella “{0}”, dove la teneva un’altra versione di Vulti. Non è cambiato nulla. Rimetti quella versione per aprirla.",
   "It offers to save a new login.": "Propone di salvare un nuovo accesso.",
   "It was sent, but the owner has not shown it since. Remove it, and this device no longer has it.": "È stato inviato, ma il proprietario non l'ha più mostrato. Se lo rimuovi, questo dispositivo non lo avrà più.",
@@ -195,5 +198,6 @@
     "one": "{0} password salvata su questo telefono non è ancora sincronizzata. Apri Vulti sugli altri tuoi dispositivi per sincronizzarla.",
     "other": "{0} password salvate su questo telefono non sono ancora sincronizzate. Apri Vulti sugli altri tuoi dispositivi per sincronizzarle."
   },
-  "{0}'s saves waiting for review ({1})": "Salvato da {0}, in attesa di verifica ({1})"
+  "{0}'s saves waiting for review ({1})": "Salvato da {0}, in attesa di verifica ({1})",
+  "{0}, in use": "{0}, in uso"
 }

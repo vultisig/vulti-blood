@@ -72,6 +72,7 @@ const BELL: i32 = 54
 const PERMITS: i32 = 55
 const HOLD: i32 = 56
 const LOOKS: i32 = 57
+const GUARD: i32 = 62
 
 /// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front; it is again.
 pub const RANG: i32 = 1
@@ -90,6 +91,8 @@ pub const FIND: i32 = 10
 pub const COVERED: i32 = 11
 /// Android lets the app look for news while it is out of sight: in a build with VB_LOOKS alone.
 pub const NEWS: i32 = 12
+/// The phone itself was locked (Guard.java).
+pub const LOCKED: i32 = 41
 
 /// SECRET, some of it: the caller wipes it. None: no.
 fn asked(what: i32, a: [u8], b: [u8]) -> Option<Vec<u8>> needs { Java } {
@@ -126,6 +129,11 @@ pub fn wake(mut woken: u64, now: u64, ms: u64) needs { Java } {
     let packet = big(ms)
     packet.push_bytes(big(due))
     if asked(WAKE, packet, []).is_some() { woken = due }
+}
+/// Android wakes the app at `at`, in its milliseconds since the start, though it may have stopped it; 0: no more. Asked for once for each.
+pub fn guard(mut set: u64, at: u64) needs { Java } {
+    if at == set { return }
+    if asked(GUARD, big(at), []).is_some() { set = at }
 }
 /// A superseded callback must not clear the current poll or advance work.
 pub fn woke(mut woken: u64, stamp: [u8]) -> bool {
@@ -578,7 +586,7 @@ const CODE_SIDE: u64 = 2400
 // its width, and a photo list with a miss count. Neither is UTF-8.
 fn reply_head(b: [u8]) -> Option<(str, u64)> {
     if b.is_empty() { return .None }
-    if b[0] < 5 || b[0] > 10 { return .Some(("", 0)) }
+    if (b[0] < 5 || b[0] > 10) && b[0] != 16 { return .Some(("", 0)) }
     if b[0] == 5 && b.len() == 1 { return .Some(("", 1)) }
     if b.len() < 5 { return .None }
     let at = 5 + len4(b, 1)
@@ -644,6 +652,8 @@ fn ticket_reply(b: [u8], ticket: u64) -> ui_shell.jobs.Answer {
     answered(b)
 }
 
+fn lines_of(b: [u8]) -> Vec<str> { let t = std.text.from_utf8_slice(b) ?? ""; if t.is_empty() { [] } else { [x.clone() for x in t.split("\n")] } }
+
 /// Phone.java's answer: a kind, and what that has.
 fn answered(b: [u8]) -> ui_shell.jobs.Answer {
     let .Some((name, at)) = reply_head(b) else { return .Failed }
@@ -653,6 +663,8 @@ fn answered(b: [u8]) -> ui_shell.jobs.Answer {
         3 => .Cancelled
         5 => .TooLarge { path: name }
         6 => .Saved { path: name }
+        // Read back, and what was written: the document by its provider and that one's name for it; then the earlier copies that are gone, a line each.
+        16 => .CheckedSave { path: name, picture: true, gone: lines_of(b[at..]) }
         7 => .File { path: name, bytes: b[at..].to_vec() }
         8 => .Folder { path: name, bookmark: b[at..].to_vec() }
         9 => .Text { text: name }

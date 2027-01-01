@@ -1,12 +1,12 @@
 """ways.py VULTI_UI TOOLS NEW_FOLDER DEVICES LOGINS [WALKS]: two or three whole apps with one vault, both libraries on, each steered by lot while the ways between them are cut, brought back and changed by lot.
-VULTI_UI: the app with driver.patch, both libraries on. TOOLS: a folder with wire6 (cc -O2 wire6.c), tailcat-peer (../../net/tailcat-peer) and iroh-relay (../../net/iroh/README.md). Needs root; nothing leaves the machine. Test vaults alone. SEED=1 STEPS=60 VAULTS=FOLDER NET=ti BIG=16000 (KB, the largest file) CALM=1: no cuts. REMOVE=1, three devices: then a fourth takes
-the third one's place while ways are cut, and nothing made after that may come to the third, not even sealed; PLANT=1 puts it there, and has to be found. LATEST=8: seconds that a change may take once a relay is whole again.
+VULTI_UI: the app with driver.patch, both libraries on. TOOLS: a folder with wire6 (cc -O2 wire6.c), tailcat-peer (../../net/tailcat-peer) and iroh-relay (../../net/iroh/README.md). Needs root; nothing leaves the machine. Test vaults alone. SEED=1 STEPS=60 VAULTS=FOLDER NET=ti BIG=16000 (KB, the largest file) CALM=1: no cuts. KILLS=12: killed so often, where a save is 26, and while it starts too. LONG=35,60: cuts of about so many seconds, most of them of everything. REMOVE=1, three devices: then a fourth takes
+the third one's place while ways are cut, and nothing made after that may come to the third, not even sealed; PLANT=1 puts it there, and has to be found. LATEST=8: seconds that a change may take once a relay is whole again. An app with the switches as a release build has them (../../net/members/off.patch) stays on one way until that is lost: LATEST=60.
 At the end all ways are back, all devices open, and each is held against a model of what was saved: every login once with its last password and those before in its history, every file byte for byte, what was deleted gone."""
 import collections, hashlib, json, mmap, os, pathlib, random, re, shutil, signal, subprocess, sys, threading, time
 if os.environ.get("INSIDE") != "1":
     os.environ["INSIDE"] = "1"; os.execvp("unshare", ["unshare", "-m", "--propagation", "private", sys.executable, "-I", *sys.argv])
 ui, tools, new, M, logins = os.path.abspath(sys.argv[1]), pathlib.Path(sys.argv[2]).absolute(), pathlib.Path(sys.argv[3]).absolute(), int(sys.argv[4]), int(sys.argv[5]); W = int(sys.argv[6]) if len(sys.argv) > 6 else 1
-D = "abc"[:M]; V = "blood test ways"; SEED = int(os.environ.get("SEED", "1")); STEPS = int(os.environ.get("STEPS", "60")); BIG = int(os.environ.get("BIG", "16000")); NET = os.environ.get("NET", "ti"); CALM = os.environ.get("CALM") == "1"
+D = "abc"[:M]; V = "blood test ways"; SEED = int(os.environ.get("SEED", "1")); STEPS = int(os.environ.get("STEPS", "60")); BIG = int(os.environ.get("BIG", "16000")); NET = os.environ.get("NET", "ti"); CALM = os.environ.get("CALM") == "1"; KILLS = float(os.environ.get("KILLS", ".8")); LONG = [float(x) for x in os.environ.get("LONG", "").split(",") if x]
 SEAT = {"a": 0, "b": 1, "c": 2, "d": 1}; SEATS = 3; WHO = {i: w for i, w in enumerate(D)}   # each device's place on the wire, how many there are, and whose ways are cut by lot
 HOSTS = [f"{n}.relay.n0.iroh.link" for n in ("use1-1", "usw1-1", "euc1-1", "aps1-1")]; kids = []; faults = []; new.mkdir(parents=True); t00 = time.time(); now = lambda: int(time.time() * 1000)
 def sh(*a, **k): return subprocess.run(a, check=True, capture_output=True, text=True, **k).stdout
@@ -184,7 +184,9 @@ class Walk:
     def act(s, w):
         y = s.d[w]; r = s.r; up = y.p is not None and y.p.poll() is None
         if not up:
-            if r.random() < .5: y.up(); s.did["start"] += 1
+            if r.random() < .5:
+                y.up(); s.did["start"] += 1
+                while KILLS > 1 and r.random() < .3: time.sleep(r.random() * 1.2); y.kill(); s.did["killed at a start"] += 1; y.up()
             else: time.sleep(r.random() * 3)
             return
         st = y.state()
@@ -194,9 +196,12 @@ class Walk:
             s.unlock(w); return
         if st["screen"] != "unlocked" or st["sheet"]: s.home_(y)
         y.do("esc")
-        what = r.choices(["save", "edit", "delete", "file", "unfile", "rest", "lock", "quit", "kill"], [26, 24, 8, 12, 4, 10, 2, 1.5, .8])[0]; say(w, what)
+        what = r.choices(["save", "edit", "delete", "file", "unfile", "rest", "lock", "quit", "kill"], [26, 24, 8, 12, 4, 10, 2, 1.5, KILLS])[0]; say(w, what)
         if what == "save":
-            s.n += 1; l = Login(f"n{s.n}{w}.example", f"Test-{s.n}!{w}"); y.must("nav\tadd", f"type\t#0\t{l.host}", "type\t#1\tzed", f"type\t#2\t{l.word}", "press\tSave\t20"); l.busy = True; s.logins.append(l); s.shown(y, l); l.busy = False
+            s.n += 1; l = Login(f"n{s.n}{w}.example", f"Test-{s.n}!{w}"); l.busy = True; s.logins.append(l); s.will(y, l, l.word)
+            try: y.must("nav\tadd", f"type\t#0\t{l.host}", "type\t#1\tzed", f"type\t#2\t{l.word}", "press\tSave\t20")
+            except No: s.logins.remove(l); raise
+            s.shown(y, l); l.busy = False
         elif what in ("edit", "delete"):
             with lock:
                 c = [l for l in s.logins if not l.gone and not l.busy]
@@ -206,21 +211,24 @@ class Walk:
                 if not y.do(f"seen\t{l.host}\t{l.word}\t{r.choice([0, 0, 2, 8])}")[0]: s.did["not there yet"] += 1; return
                 if not s.ready(y, l, what): s.did["not ready"] += 1; return
                 if what == "edit":
-                    s.n += 1; word = f"Test-{s.n}!{w}e"; s.will(l, word); y.must(f"open\t{l.host}", "press\tEdit", f"type\t#2\t{word}", "press\tSave\t20"); l.past.append(l.word); l.word = word; s.shown(y, l)
+                    s.n += 1; word = f"Test-{s.n}!{w}e"; s.will(y, l, word); y.must(f"open\t{l.host}", "press\tEdit", f"type\t#2\t{word}", "press\tSave\t20"); l.past.append(l.word); l.word = word; s.shown(y, l)
                 else:
                     y.must(f"open\t{l.host}", "press\tDelete", "press\tDelete\t5"); l.gone = True; y.must(f"gone\t{l.host}\t30")
             finally: l.busy = False
         elif what == "file":
-            s.n += 1; kb = int(min(BIG, 20 * 2 ** (r.random() ** 1.6 * 9.7))); f = s.x / f"f{s.n}{w}.bin"; f.write_bytes(os.urandom(min(kb * 1000, 16777216))); y.must(f"give\t{f}", "shown\tAdd file\t20", "press\tSave\t20"); s.files.append([f, False, False])
-            if not y.do(f"isfile\t{f.name}\t60", 90)[0]: fault(f"{s.tag}: {w}: {f.name}: Save was pressed and after 60 s it is not there: {y.state()} {y.do('tree')[1][:700]}"); y.must("press\tSave\t3", f"isfile\t{f.name}\t60")
-            say(w, "file", f.name, kb, "KB")
+            s.n += 1; kb = int(min(BIG, 20 * 2 ** (r.random() ** 1.6 * 9.7))); f = s.x / f"f{s.n}{w}.bin"; f.write_bytes(os.urandom(min(kb * 1000, 16777216))); x = [f, False, True]; s.files.append(x); s.files_will(y, f)
+            try: y.must(f"give\t{f}", "shown\tAdd file\t20", "press\tSave\t20")
+            except No: s.files.remove(x); raise
+            if not y.do(f"isfile\t{f.name}\t60", 90)[0] and not y.state()["open"]: s.files.remove(x); return   # locked meanwhile, as it showed another device's code: the form is gone
+            if not y.do(f"isfile\t{f.name}\t1")[0]: fault(f"{s.tag}: {w}: {f.name}: Save was pressed and after 60 s it is not there: {y.state()} {y.do('tree')[1][:700]}"); y.must("press\tSave\t3", f"isfile\t{f.name}\t60")
+            x[2] = False; say(w, "file", f.name, kb, "KB")
         elif what == "unfile":
             with lock:
                 c = [f for f in s.files if not f[1] and not f[2]]
                 if not c: return
                 f = r.choice(c); f[2] = True
             try:
-                if not y.do(f"isfile\t{f[0].name}\t{r.choice([0, 3])}")[0]: s.did["not there yet"] += 1; return
+                if not y.do(f"isfile\t{f[0].name}\t{r.choice([0, 3])}")[0] or not s.files_ready(y, f): s.did["not there yet"] += 1; return
                 y.must(f"openfile\t{f[0].name}", "press\tDelete", "press\tDelete\t5"); f[1] = True; y.must(f"nofile\t{f[0].name}\t30")
             finally: f[2] = False
         elif what == "rest": y.do(f"rest\t{r.random() * 8:.2f}")
@@ -233,7 +241,9 @@ class Walk:
         s.did[what] += 1
     # What a walk with another person in it adds (members.py).
     def ready(s, y, l, what): return True
-    def will(s, l, word): pass
+    def will(s, y, l, word): pass
+    def files_will(s, y, f): pass
+    def files_ready(s, y, f): return True
     def begin(s): pass
     def lives(s): return D
     def shown(s, y, l):
@@ -276,7 +286,7 @@ class Walk:
             s.last = s.last if s.calm == (not live) else t; s.calm = not live
             if len(live) < 3 and r.random() < .10:
                 i = r.choice(list(WHO)); w = WHO[i]; all_ = r.random() < .35; who = list(WHO) if all_ else [i]; name = "all" if all_ else w
-                kind = r.choices(["tailcat's relay", "iroh's relay", "both relays", "udp", "offline", "loss", "slow", "address", "pair"], [5, 5, 4, 5, 3, 3, 2, 4, 2])[0]; long = r.choice([.3, 1, 3, 8, 20, 45]) * (.5 + r.random())
+                kind = r.choices(["tailcat's relay", "iroh's relay", "both relays", "udp", "offline", "loss", "slow", "address", "pair"], [5, 5, 4, 5, 14 if LONG else 3, 3, 2, 4, 2])[0]; long = r.choice(LONG or [.3, 1, 3, 8, 20, 45]) * (.5 + r.random())
                 if kind == "address":
                     serial += 1; old = ip[w]; ip[w] = 32 * i + 3 + serial % 27; p = ns[i]; a = ["ip", "addr"]
                     try:
@@ -426,7 +436,8 @@ class Walk:
                 if back: d = (came - min(back)) / 1000; out["counted from a relay whole again"].append((d, there, k, w, o, t))
                 out[kind].append(((came - t) / 1000, there, k, w, o, t))
         for kind, x in out.items(): ALL[kind] += x
-        for kind, most in (("all whole", 5), ("one relay whole throughout", 8), ("counted from a relay whole again", float(os.environ.get("LATEST", "8")))):
+        late = float(os.environ.get("LATEST", "8"))
+        for kind, most in (("all whole", min(late, 5) if late <= 8 else late), ("one relay whole throughout", late), ("counted from a relay whole again", late)):
             for d, there, k, w, o, t in out.get(kind, []):
                 if d > most: fault(f"{s.tag}: {k} of {w} {'came to' if there else 'had not come to'} {o} after {d:.1f} s, {kind}; at {t}")
     def dump(s, y, n): y.must(f"dump\t{new}/{s.tag}-{y.w}-{n}.tsv")
