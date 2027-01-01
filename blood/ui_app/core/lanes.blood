@@ -286,7 +286,7 @@ pub fn wants(c: app.link.Channel) -> (bool, bool) needs { app.link.Link } {
         if x.link.is_over() || !x.dials && (x.bare == 0 || app.link.Link.now() < x.bare + BOTH_AFTER) { return (false, false) }
         let kinds: u64 = 0
         for by in ["near", "tailcat", "iroh"] { if has(x, by) { kinds += 1 } }
-        if kinds >= (if app.link.Link.stands_by() { 2 } else { 1 }) { return (false, false) }
+        if kinds >= (if app.link.Link.stands_by() || x.link.is_slow() { 2 } else { 1 }) { return (false, false) }
         return (!has(x, "tailcat"), !has(x, "iroh"))
     }
     (false, false)

@@ -107,6 +107,42 @@ fn behind() -> u8 {
         let _ = n.poll(9000)
         if !n.is_late(1) { return 22 }
     }
+    carries()
+}
+
+/// Two ways, and much to send: by the slow one no more than a second and a half of it, by the other the rest; and what is little goes where it went.
+fn carries() -> u8 {
+    let id: [u8; 16] = [1; 16]
+    for (slow, other) in [(5_000u64, 400_000u64), (5_000, 2_500), (400_000, 5_000)] {
+        let l = ways.open(id, [5], ways.Rules {}, 1000)
+        if !l.join(1, .Relay, id, [5], 1000) || !l.join(2, .Relay, id, [5], 1000) { return 23 }
+        l.moved(1, 0, 1000)
+        l.moved(2, 0, 1000)
+        let (given, done) = ([0u64, 0], [0u64, 0])
+        let (now, posted, most) = (1000u64, 0u64, 0u64)
+        let used: Vec<u32> = []
+        // Each message's end on its way, and its number: it is told of once all of it is there.
+        let ends: Vec<(u64, u64, u64)> = []
+        while now < 40_000 {
+            now += 100
+            if now == 2000 { for _ in 0..8 { if l.post([7u8; 100_000], now).is_some() { posted += 1 } } }
+            for a in l.poll(now) { if a is .Send { way, frame } {
+                let i = way.to_u64() - 1
+                given[i] += frame.len()
+                if ways.read(frame) is .Some(h) { if h.word is .Question { let _ = l.receive(way, words(.Answer, h.no, 0, []), now) } else if h.word is .Message { ends.push((i, given[i], h.no)); if !used.contains(way) { used.push(way) } } }
+            } }
+            for i in 0..2u64 { done[i] = std.num.min(given[i], done[i] + (if i == 0 { slow } else { other })); l.moved(i.to_u32() + 1, done[i], now) }
+            let got = 0u64
+            for e in ends { if done[e.0] >= e.1 { got = std.num.max(got, e.2) } }
+            if got > 0 { let _ = l.receive(1, words(.Heard, 0, got, []), now) }
+            most = std.num.max(most, done[0])
+        }
+        if posted != 8 { return 24 }
+        // The first is in use as it begins. It gives way to one that carries eighty times as much, and not to one that carries half.
+        if slow == 5_000 && other == 400_000 && (used != [1u32, 2] || most > 400_000) { return 25 }
+        if other == 2_500 && l.way() != .Some(1) { return 26 }
+        if slow == 400_000 && used != [1u32] { return 27 }
+    }
     0
 }
 

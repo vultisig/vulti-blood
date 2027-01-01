@@ -457,6 +457,9 @@ test "files of a locked device in the middle of it: the way in use is cut or sta
             let (n, seen_one) = (0u64, false)
             while n < 300 && !(all.all({ id => app.auto_tests.has_blob(t.a, id) })) {
                 n += 1
+                // What goes arrives, but by the one that stands still.
+                put(t, "acked.conn1", "${n * 2_000_000}")
+                if !seen_one { put(t, "acked.conn2", "${n * 2_000_000}") }
                 if n % 10 == 0 { t.pass(1) } else { tick(mut t, 1) }
                 // Some of it went, and none of it is there whole or not all.
                 if !seen_one && sent_kept(t.b) > 1_000_000 && !(all.all({ id => app.auto_tests.has_blob(t.a, id) })) { seen_one = true; put(t, if cut { "over.conn2" } else { "still.conn2" }, "") }
