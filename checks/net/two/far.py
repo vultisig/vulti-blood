@@ -291,7 +291,7 @@ def travel():
             {"another address": lambda: move(m, 3), "UDP blocked": lambda: udp(m, False), "UDP again": lambda: udp(m, True), "the relay cut": lambda: relay(m, False), "the relay again": lambda: relay(m, True), "no network for 30 s": lambda: gone(m, False), "the network again": lambda: gone(m, True), "home again": lambda: move(m, 2)}[what]()
         p, q = ps if saver == "a" else ps[::-1]; end(q, 230); time.sleep(3); p.m.sh(f"kill -TERM $(cat {p.pidfile})", must=False)
         g = {}; x = finish(*ps, S["a"], S["b"], name); trace(False); every = [y["all"] is not None for y in x]; [g.update(y) for y in x]; P = [g[f"p{k}"] for k in range(n)]; Q = [g[f"s{k}"] for k in range(n)]; lost = sum(q is None for q in Q)
-        keep(name, [None if x is None or y is None else y - x for x, y in zip(P, Q)], 45000, start=T, moves=marks, mover=mover, saver=saver)
+        keep(name, [None if x is None or y is None else y - x for x, y in zip(P, Q)], float(os.environ.get("KEEP", 45000)), start=T, moves=marks, mover=mover, saver=saver)
         print(f"     {way} round {i}: {mover} moves, {saver} saves: {n - lost} of {n} came, both have exactly {LOGINS + 1 + n}: {every}", flush=True)
         # How long after its form was filled in (the line's time) a Save could not be pressed, for a save before it was still under way.
         G = [x for x in rows(M[saver], f"{name}-{saver}") if x[3].startswith("ok   ")]; grey = [int(y[3].split("from=")[1].split()[0]) - M[saver].off - x[2] for x, y in zip(G, G[1:]) if "from=" in y[3]]
