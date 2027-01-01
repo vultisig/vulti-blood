@@ -51,7 +51,8 @@ fn All.over(mut a: All, n: u64) -> bool {
 
 fn copy_of(k: Option<ui_keys.Key>) -> Option<ui_keys.Key> { match k { .Some(x) => .Some(x.clone()), .None => .None } }
 
-/// `own`: the app's store. `shared`: the one it shares with AutoFill, for the quick key alone; `own` again in a build without the group.
+/// `own`: the app's store. `shared`: the one it shares with AutoFill, for the quick key alone; `own` again in a build without the group. A quick key that
+/// lies in `own` alone is used there.
 pub layer Real(all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<std.sync.Mutex<u64>>, move own: ui_shell.keychain.Store, move shared: ui_shell.keychain.Store): app.device.Keys needs { Check, ui_keys.Keys, ui_shell.keychain.Items } {
     fn begin(vault_here: bool) -> app.device.Loaded {
         if std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { a.ready.is_some() }) { return .Ready }
@@ -65,7 +66,7 @@ pub layer Real(all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<
             .Lost { missing } => (.None, .Lost { missing: move missing })
         }
         // By the quick key a vault's slot is found. Where a vault is and the key is not, none is made: the vault would be there and no name would find it.
-        if vault_here && !(said is .Unavailable { .. }) && gone(shared) {
+        if vault_here && !(said is .Unavailable { .. }) && gone(own, shared) {
             if move whole is .Some(w) { let x = w; x.wipe() }
             let missing: Vec<str> = if move said is .Lost { missing } { move missing } else { [] }
             missing.push(app.device.QUICK_LOST.clone())
@@ -74,11 +75,11 @@ pub layer Real(all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<
         if whole.is_none() {
             // The identity is told as lost, and none is made. The quick key goes its own way, as in the Swift app: loaded where it is, made where there is
             // none (AppModel.swift:1118-1122 asks for it whatever the identity's answer is). What cannot be read makes nothing at all.
-            if said is .Lost { .. } { put_quick(all, ui_keys.quick(shared, true)) }
+            if said is .Lost { .. } { put_quick(all, quick_of(own, shared)) }
             return said
         }
         // Loaded where it is; where there is none it is made, as the Swift app does (AppModel.swift:1122). A keychain that cannot be read gives none, and none is made.
-        put_quick(all, ui_keys.quick(shared, true))
+        put_quick(all, quick_of(own, shared))
         let late = std.sync.Shared.with_mutex<All, Option<Whole>>(all, |mut a: All| -> Option<Whole> { if a.ready.is_some() { return std.mem.replace(mut whole, .None) }; a.ready = std.mem.replace(mut whole, .None); .None })
         if move late is .Some(w) { let x = w; x.wipe() }
         .Ready
@@ -150,10 +151,18 @@ pub layer Real(all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<
     fn ssh_drop(blob: [u8]) -> bool { !(ui_keys.ssh_forget(own, blob) is .Refused { .. }) }
 }
 
-/// Whether the keychain answered that there is no quick key.
-fn gone(shared: ui_shell.keychain.Store) -> bool needs { ui_keys.Keys, ui_shell.keychain.Items } {
+/// Whether the keychain answered, for each store, that there is no quick key.
+fn gone(own: ui_shell.keychain.Store, shared: ui_shell.keychain.Store) -> bool needs { ui_keys.Keys, ui_shell.keychain.Items } {
     if ui_keys.quick(shared, false) is .Some(k) { let x = k; x.wipe(); return false }
-    ui_keys.quick_absent(shared)
+    ui_keys.quick_absent(shared) && !elsewhere(own, shared)
+}
+/// The shared store said that it has no quick key, and the app's own did not say so of itself. An app that could not write into the shared one goes on with the key where it was.
+fn elsewhere(own: ui_shell.keychain.Store, shared: ui_shell.keychain.Store) -> bool needs { ui_shell.keychain.Items } {
+    (own.service != shared.service || own.group != shared.group) && ui_keys.quick_absent(shared) && !ui_keys.quick_absent(own)
+}
+/// The quick key where it is, and made in the shared store where neither has one. In the app's own it is used as it lies there: nothing is written, copied or taken away.
+fn quick_of(own: ui_shell.keychain.Store, shared: ui_shell.keychain.Store) -> Option<ui_keys.Key> needs { ui_keys.Keys, ui_shell.keychain.Items } {
+    if elsewhere(own, shared) { ui_keys.quick(own, false) } else { ui_keys.quick(shared, true) }
 }
 
 /// `errSecDecode`
