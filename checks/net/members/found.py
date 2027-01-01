@@ -300,8 +300,8 @@ def ended(devs, g):
     a, b, c = devs; h, one, two = "elm.example", "Elm-1!word", "Elm-2!word"; shared_once(devs, g); b.start(); b.until("kept=1", 70); time.sleep(1); a.close()
     t = g.saves(h, one); told("a save of the guest's is with B, locked", since(b, "carried=[1-9]", t, 75)); b.close(); a.start(), c.start(); t = opens(a, c, "second"); told("and in the vault on A", soon(lambda: a.has(h, one), 75, t)); time.sleep(2)
     c.close(); a.shares(h); time.sleep(1); a.close(); c.start(), b.start(); t = opens(b, c, "third"); told("A ended its share. B takes in what it carried", soon(lambda: b.has(h, one), 30, t)); time.sleep(3)
-    a.start(); b.lock(); c.close(); opens(a, b, "fourth"); time.sleep(6); b.change(h, two); told("its password is changed on B, and A has that", soon(lambda: a.has(h, two), 30, time.time())); time.sleep(8); say("ended stays ended: the guest does not get it", not g.gets(h, two))
-    a.shares(h); told("shared again by the owner: the guest has it", soon(lambda: g.gets(h, two), 60, time.time()))
+    a.start(); b.lock(); c.close(); opens(a, b, "fourth"); time.sleep(6); b.change(h, two); told("its password is changed on B, and A has that", soon(lambda: a.has(h, two), 30, time.time())); time.sleep(8); has = g.lists if guest in AGENTS else lambda h: g.gets(h, two); say("ended stays ended: the guest does not get it", not has(h))
+    a.shares(h); told("shared again by the owner: the guest has it" + (", to ask for" if guest in AGENTS else ""), soon(lambda: has(h), 60, time.time()))
 def changed(devs, g):
     """The guest saves a login, which A takes in; then A is closed, and it changes that login. B and C, who do not have it yet, are open and hear of the change alone."""
     a, b, c = devs; h, one, two = "elm.example", "Elm-1!word", "Elm-2!word"; shared_once(devs, g); b.start(), c.start(); [d.until("kept=1", 70) for d in (b, c)]; time.sleep(1); b.close(), c.close()

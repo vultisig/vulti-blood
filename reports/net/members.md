@@ -46,7 +46,7 @@ Each has a test that fails without it.
 5. A device that had moved to another relay was not found where the guest met only locked ones. They say now where the devices are, as the protocol has it.
 6. A guest dials when it matters: at each use, when its window comes to the front, and while it waits for an answer.
 7. A share that the owner had ended came back when another device took in an older save of the guest's. Ended stays ended. Shared again, it is there in 0.4 s.
-8. A guest's change of a login that the device did not know yet came in as a new login, and the owner was not asked. It waits for the login now, and then asks.
+8. A guest's change of a login that the device did not know yet came in as a new login, and the owner was not asked. It waits for the login now, and then asks. So does a guest's deletion, and a bot's new password, whichever device hears of it first and in whatever order the parts of the vault's log come.
 9. Our bot had the local network from a file alone. It uses the app's own road now: local network, tailcat and iroh, with keys of its own. Without debug data its program is 7.9 MB, 6.6 without iroh; it was 4.4.
 
 ## Removed while away
