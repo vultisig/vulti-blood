@@ -719,38 +719,55 @@ test "a vault that was opened a moment ago: this device goes on at once and does
 /// How far a session is that neither side has said anything of itself in: "" when it has, or there is none.
 fn begun(o: app.setup_screens_tests.One) -> bool { o.w.s.sharing.auto.runs.any({ r => r.step is .Hello | .SyncHello | .Offer | .Finish | .Yield }) }
 
-test "an unlock while two devices shake hands does not end that: each says what it is when it comes to it, and they are linked with no other dial and no clock; a device that is in the list no more is let go" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        let (through, wrong) = (0u64, 0u64)
-        for hosts in [false, true] {
-            let t = Three.new(2, false)?
-            let all = t.b.w.s.open.stored.roster.clone()
-            for k in 1..9u64 { for gone in [false, true] {
-                t.pass(6)
-                // B is locked, dials or is dialled, and is opened after so many turns.
-                let kept = std.mem.replace(mut t.b.w.s.open, app.session.Open.none())
-                t.rounds(1)
-                if hosts { t.meet("Phone B", "Mac A") } else { t.meet("Mac A", "Phone B") }
-                t.rounds(k)
-                let under_way = begun(t.b)
-                if gone { kept.stored.roster.retain { r => r.0 != 1 } }
-                t.b.w.s.open = move kept
-                // No clock moves, and nobody meets anew.
-                t.rounds(8)
-                let linked = t.b.w.s.flow.on() && t.a.w.s.flow.on()
-                if under_way && !gone { through += 1 }
-                if linked != (under_way && !gone) { std.sys.Stdio.eprintln("hosts $hosts, after $k, gone $gone: under way $under_way, linked $linked"); wrong += 1 }
-                t.b.w.s.open.stored.roster = all.clone()
-                provide { app.link.Wire(t.wire, "Mac A") } { t.a.w.s.hang_up("bye"); app.auto.end_all(mut t.a.w.s) }
-                provide { app.link.Wire(t.wire, "Phone B") } { t.b.w.s.hang_up("bye"); app.auto.end_all(mut t.b.w.s) }
-                t.rounds(2)
-            } }
-            t.end()
+/// Each is opened after every number of turns in which the handshake is under way, and after the first in which it is not.
+fn opened_on_the_way(hosts: bool) needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let (through, wrong) = (0u64, 0u64)
+    let t = Three.new(2, false)?
+    let all = t.b.w.s.open.stored.roster.clone()
+    // Whoever dials waits at its last step for the other one: from the fifth turn on it is that step.
+    for k in 1..7u64 {
+        let over = false
+        for gone in [false, true] {
+            // More than the time after an unlock in which nobody holds back.
+            t.pass(6)
+            // B is locked, dials or is dialled, and is opened after so many turns.
+            let kept = std.mem.replace(mut t.b.w.s.open, app.session.Open.none())
+            t.rounds(1)
+            if hosts { t.meet("Phone B", "Mac A") } else { t.meet("Mac A", "Phone B") }
+            t.rounds(k)
+            let under_way = begun(t.b)
+            if gone { kept.stored.roster.retain { r => r.0 != 1 } }
+            t.b.w.s.open = move kept
+            // No clock moves, and nobody meets anew.
+            t.rounds(8)
+            let linked = t.b.w.s.flow.on() && t.a.w.s.flow.on()
+            if under_way && !gone { through += 1 }
+            if linked != (under_way && !gone) { std.sys.Stdio.eprintln("hosts $hosts, after $k, gone $gone: under way $under_way, linked $linked"); wrong += 1 }
+            t.b.w.s.open.stored.roster = all.clone()
+            provide { app.link.Wire(t.wire, "Mac A") } { t.a.w.s.hang_up("bye"); app.auto.end_all(mut t.a.w.s) }
+            provide { app.link.Wire(t.wire, "Phone B") } { t.b.w.s.hang_up("bye"); app.auto.end_all(mut t.b.w.s) }
+            t.rounds(2)
+            over = !under_way
         }
-        assert wrong == 0 && through >= 6
-    } catch { e => why(e) } }
+        if over { break }
+    }
+    t.end()
+    let least: u64 = if hosts { 2 } else { 6 }
+    if through < least { std.sys.Stdio.eprintln("hosts $hosts: $through") }
+    assert wrong == 0 && through >= least
 }
 
+@timeout(ms: 120000)
+test "an unlock while two devices shake hands does not end that: each says what it is when it comes to it, and they are linked with no other dial and no clock; a device that is in the list no more is let go" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { opened_on_the_way(false)? } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "an unlock while two devices shake hands does not end that, where the other dialled: the same" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { opened_on_the_way(true)? } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
 test "while two devices shake hands one is unlocked and locked again, or another vault is open there than the one it began for: that is over, and the other is no link and no session" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let (wrong, locked, others) = (0u64, 0u64, 0u64)
