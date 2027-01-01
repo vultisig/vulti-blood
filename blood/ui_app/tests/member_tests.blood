@@ -166,19 +166,19 @@ test "a member changes a login of its own that this device has not heard of: it 
         // Later than all that is saved here: what says a later time than now counts as of now, and of two such either may come last.
         while t.a.now < T0 + 90 { t.pass(1) }
         let mine = mark(t.a)
-        // With a login that is new it goes as ever, and the two that come together are one new login.
+        // A login that is new goes in as ever, and so does one that comes with a change of it: the change asks, since the owner may have seen the login elsewhere as it was.
         assert come(mut t, mut e, "Mac A", "a1a1", mine)
         assert e.send(app.share_host_tests.hello("Eve's phone", e.public, "a1a1", mine, "", 0, [sealed_change(t.a, "late.example", T0 + 60), seal(t.a, "new.example", "eve"), seal(t.a, "both.example", "eve"), sealed_change(t.a, "both.example", T0 + 60), sealed_change(t.a, "first.example", T0 + 60), seal(t.a, "first.example", "eve")]), t.wire)
         t.pass(8)
-        assert app.auto_tests.there(t.a, "new.example") && password(t.a, "both.example") == "Test-2!changed by eve" && password(t.a, "first.example") == "Test-2!changed by eve" && !app.auto_tests.there(t.a, "late.example")
-        assert app.auto_tests.waiting(t.a) == 1 && t.a.w.s.open.contents.pending.is_empty() && t.a.w.s.sharing.auto.later.len() == 1
+        assert app.auto_tests.there(t.a, "new.example") && password(t.a, "both.example") == "Test-1!from eve" && password(t.a, "first.example") == "Test-1!from eve" && !app.auto_tests.there(t.a, "late.example")
+        assert app.auto_tests.waiting(t.a) == 1 && t.a.w.s.open.contents.pending.len() == 2 && t.a.w.s.sharing.auto.later.len() == 1
         provide { app.device.Memory(t.a.f) } { assert app.inbox.carried()[0].member == "a1a1" }
         // It is not asked for again by every turn, and not at a change that does not bring the login.
         app.auto_tests.change(mut t.a, "oak.example", T0 + 61)
         t.pass(5)
         assert app.auto_tests.waiting(t.a) == 1 && !app.auto_tests.there(t.a, "late.example") && !t.a.w.s.saving()
         comes(mut t, seal(t.a, "late.example", "eve"))
-        assert app.auto_tests.waiting(t.a) == 0 && password(t.a, "late.example") == "Test-1!from eve" && t.a.w.s.open.contents.pending.len() == 1 && t.a.w.s.sharing.auto.later.is_empty()
+        assert app.auto_tests.waiting(t.a) == 0 && password(t.a, "late.example") == "Test-1!from eve" && t.a.w.s.open.contents.pending.len() == 3 && t.a.w.s.sharing.auto.later.is_empty()
 
         // By way of a locked device. It is told that this one has it, and so calls it settled; that does not end it here, when both are locked and hear of each other.
         app.adding_tests.lock(mut t.b, t.wire)
@@ -209,7 +209,7 @@ test "a member changes a login of its own that this device has not heard of: it 
         t.pass(12)
         assert app.auto_tests.waiting(t.a) == 1 && app.auto_tests.waiting(t.b) == 0 && !app.auto_tests.there(t.a, "then.example")
         comes(mut t, seal(t.a, "then.example", "eve"))
-        assert app.auto_tests.waiting(t.a) == 0 && password(t.a, "then.example") == "Test-1!from eve" && t.a.w.s.open.contents.pending.len() == 2
+        assert app.auto_tests.waiting(t.a) == 0 && password(t.a, "then.example") == "Test-1!from eve" && t.a.w.s.open.contents.pending.len() == 4
 
         e.end()
         t.end()

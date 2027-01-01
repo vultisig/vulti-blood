@@ -355,19 +355,13 @@ pub fn Taking.step(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, k
 }
 fn Taking.done(t: Taking) -> bool { t.looked >= t.saves.len() && t.maybe.is_empty() && t.unsure.is_empty() }
 
-/// Changes of logins that are not here. The login may have come with them, or have been deleted since: then they go in as ever. Those that the vault would make new logins of wait.
+/// Changes of logins that are not here. Those that the vault would make new logins of wait, also where the login itself came with them: another device of the owner's may have it
+/// already, and the owner has seen it there as it was. Where it was deleted since they go in as ever.
 fn Taking.sure(mut t: Taking, s: app.App) needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
     let all = std.mem.replace(mut t.unsure, [])
-    let saves: Vec<Vec<u8>> = []
-    for x in all { if !t.ids.any({ y => y.0 == x.1 }) { saves.push(t.saves[x.0].clone()) } }
-    let new = if saves.is_empty() { [] } else { s.open.become_new(saves, s.now)? }
-    let with: Vec<(str, u64)> = []
-    for x in all {
-        if !t.ids.any({ y => y.0 == x.1 }) && new.contains(x.1) { t.later.push(x.0); continue }
-        with.push((x.1.clone(), x.2))
-        t.good.push(t.saves[x.0].clone())
-    }
-    for x in with { t.ids.push(x.clone()) }
+    let saves: Vec<Vec<u8>> = [t.saves[x.0].clone() for x in all]
+    let new = s.open.become_new(saves, s.now)?
+    for x in all { if new.contains(x.1) { t.later.push(x.0) } else { t.ids.push((x.1.clone(), x.2)); t.good.push(t.saves[x.0].clone()) } }
     t.later.sort()
 }
 
