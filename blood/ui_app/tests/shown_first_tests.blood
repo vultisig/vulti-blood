@@ -438,3 +438,45 @@ test "with nothing new a Lock writes no slot" {
         w.s.end_app()
     }
 }
+
+/// The disk takes the one save that waited for it, and no more.
+fn takes_one(mut o: app.setup_screens_tests.One, q: Queues, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    provide { app.filer.Clerk(o.f), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } { provide { app.Inline(q.held) } { app.work(mut o.w.s) } }
+}
+
+test "what waits beside the vault for its login stays in its file until the disk has it in the vault: on a slow disk, on one that refuses, and with a login opened in between" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for used in [false, true] {
+            let t = linked()?
+            let q = Queues.new()
+            while t.b.now < T0 + 90 { t.pass(1) }
+            assert app.member_tests.brings(mut t.b, app.member_tests.save_of(t.b, "change", "late.example"))
+            t.pass(4)
+            assert app.member_tests.lies_there(t.b) && !t.b.w.s.saving()
+            assert app.member_tests.brings(mut t.b, app.member_tests.own(t.b, "late.example"))
+            // The login goes to the disk, and the change joins it in the vault.
+            slow(mut t.b, q, t.wire, 4)
+            assert t.b.w.s.saving() && app.member_tests.waits_for(t.b, "late.example") == 0
+            takes_one(mut t.b, q, t.wire)
+            if used { t.b.w.s.change([], .Used) }
+            slow(mut t.b, q, t.wire, 6)
+            // It asks here, and only the vault in memory has it.
+            assert t.b.w.s.saving() && app.member_tests.waits_for(t.b, "late.example") == 1 && app.member_tests.lies_there(t.b)
+            goes_on(mut t.b, q, t.wire, true)
+            slow(mut t.b, q, t.wire, 4)
+            assert t.b.w.s.refused && !t.b.w.s.saving() && app.member_tests.lies_there(t.b)
+            if used { t.b.w.s.change([], .Used); slow(mut t.b, q, t.wire, 4); assert app.member_tests.lies_there(t.b) }
+            // The next save has all of it.
+            t.b.w.s.change_one(login("oak.example", "Test-1!oak", t.b.now), .Nothing)
+            slow(mut t.b, q, t.wire, 4)
+            assert t.b.w.s.saving() && app.member_tests.lies_there(t.b)
+            goes_on(mut t.b, q, t.wire, false)
+            t.pass(6)
+            assert app.member_tests.waits_for(t.b, "late.example") == 1 && count(t.b, "late.example") == 1 && !app.member_tests.lies_there(t.b)
+            q.end()
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
