@@ -290,6 +290,8 @@ class Look:
             r = subprocess.run(["msiextract", "-C", t, str(p)], capture_output=True)
             held = sorted(f for f in Path(t).rglob("*") if f.is_file())
             if r.returncode or not held: self.faults.append(f"{p}: cannot be opened")
+            # The picture that Windows' list of programs shows lies beside the files, in a stream of its own.
+            self.worn.see(f"{p}!Icon/vulti.ico", subprocess.run(["msiinfo", "extract", str(p), "Icon.vulti.ico"], capture_output=True).stdout)
             for f in held: self.data(f"{p}!{f.name}", f.read_bytes())
 
     def plist(self, p):

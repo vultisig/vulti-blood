@@ -63,7 +63,7 @@ class Worn:
             elif last == "popup.html" and b"--accent" in b:
                 self.seen.append(name); said = self.accents(b.decode())
                 if said != self.popup: self.bad.append(f"{name}: the popup's accents are {said}, not the {self.want} {self.popup}")
-            elif b[:2] == b"MZ" and self.platform == "windows" and not last.startswith(("vulti-mcp", "vulti-native-host")):
+            elif b[:2] == b"MZ" and self.platform == "windows" and not last.startswith(("vulti-mcp", "vulti-native-host")) and not last.endswith(".dll"):
                 # Our two sets by their very pictures: an installer and the program have them as they are in the .ico.
                 has = {w: sum(p in b for p in self.ico[w] - self.ico[other(w)]) for w in ("red", "gold")}
                 self.seen.append(name)
