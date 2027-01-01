@@ -556,6 +556,8 @@ c) Auto-Lock of the phone on Never, the list open, 16 minutes untouched: locked 
 
 **73. SAVE, THEN GONE AT ONCE (2027-01-01 02:13 UTC, walks session), on 4447, test vault.** a) Add a login, press Save and at once leave the app and swipe it away; start again: it is there. Five times, and five times with the lock button.
 b) Save two changes one right after the other: both are there. One line each.
+c) The same with a login edited, then only a swipe to the home screen. d) Press Save while another device's change is just coming in: the press is taken.
+KNOWN up to 4447, mend in 4448: a LOCKED device's ask for a 2FA code comes about 20 s late or not at all. Do not hunt for it, and unlock before you ask.
 
 ## Done
 
