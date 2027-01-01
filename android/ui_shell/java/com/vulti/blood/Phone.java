@@ -1070,17 +1070,23 @@ final class Phone {
         finally { wipe(read); }
     }
 
-    /** Whether something else than `b` is in the document already. A new one is empty; one that nobody may read is taken for a new one, for the provider has just made it. */
+    /** Whether something else than `b` is in the document already. A new one is empty. One that nobody may read is a new one too, unless its provider
+     * says that there is something in it. */
     private static boolean taken(Uri u, byte[] b) {
         byte[] had = null;
         try (InputStream in = app.getContentResolver().openInputStream(u)) {
-            if (in == null) return false;
+            if (in == null) return size(u) > 0;
             had = new byte[b.length + 1];
             int n = 0;
             for (int k; n < had.length && (k = in.read(had, n, had.length - n)) > 0; ) n += k;
             return n != 0 && (n != b.length || !java.security.MessageDigest.isEqual(Arrays.copyOf(had, n), b));
-        } catch (IOException | RuntimeException e) { return false; }
+        } catch (IOException | RuntimeException e) { return size(u) > 0; }
         finally { wipe(had); }
+    }
+    /** As its provider says it; 0 where it says nothing. */
+    private static long size(Uri u) {
+        try (Cursor c = app.getContentResolver().query(u, new String[] {OpenableColumns.SIZE}, null, null, null)) { return c != null && c.moveToFirst() && !c.isNull(0) ? c.getLong(0) : 0; }
+        catch (RuntimeException e) { return 0; }
     }
 
     /** Into the shared Pictures folder; no permission is needed for it from Android 10. Nothing stays of one that did not get there whole. */
