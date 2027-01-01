@@ -4,20 +4,19 @@ The owner, 31 December: "get all platforms ready to test as fast as possible". O
 session. **Test builds, for made-up vaults only**: no cryptographer has reviewed this; nothing here is signed with
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
-## Being built: THE CANDIDATE, 26.46 (4461), main 60070f3f431f96921c96a2bbc3fcf5fb4f2cbdcb
+## Being built: THE CANDIDATE, 26.46 (4463), main 6714d332f4c3498a94b899d9a16e721f0994e317
 
-Begun 1 January 2027, 11:00 UTC, every platform, in place of 4459 (c7a6a9aa), from which it differs in how the link between devices starts: files and logins come at once
-to one's own devices where a relay is slow, and adding a third device is quicker. **Not green yet**: its slow runs have begun. Toolkit cffac068, the compiler as before. Its
-packages are built, and **go to nobody until two questions are answered** (the coordinating session): the unlock that hangs in the web app, below, and a login
-saved while locked that takes 9 s to a released device. 4462 (888a43ce) is 4461 with one mend for TEST builds: making a vault on two networks, 4.3 s there and not minutes.
-**Take 4448 everywhere, the extension too**, and use devices of one build together. **The Mac and the iPhone alone are the exception**: their agents build and try
-4462 on purpose, the pair alike, with the extension that the Mac app lays in Downloads itself. Known in 4462: the picture of a code that is dropped on a locked window in the very
-second when another device begins to show its own is lost, and the other waits: show the code again.
+Begun 1 January 2027, 12:30 UTC, every platform, in place of 4459, 4461 and 4462. **Not green yet**: its slow runs have begun. Toolkit cffac068, the compiler as before.
+Its packages are built and walked, and **go to nobody until the coordinating session says so**; one question is open: a login saved while locked that takes 9 s to a
+released device. **Take 4448 everywhere, the extension too**, and use devices of one build together. **The Mac and the iPhone alone are the exception**: their agents build and try the
+build that their queues name, the pair alike, with the extension that the Mac app lays in Downloads itself.
 
-**Found in 4459, and being looked into:** in the web app, unlocking a vault with the other device hung in 5 of 78 scripted runs (0 on 4455 and on 4448). The installed
-Linux app of 4461 did it 100 of 100 times without a hang, on one network; the other apps are not known. The web page stays at 4448 until it is. If an unlock with a second device hangs: note the time, the build and both devices.
+**Mended in it, and in every build from 4456 or earlier to 4462:** an unlock with the other device that hung when a code was read from a picture as the Scan page opened by
+itself (the web app, 5 of 78 runs at 4459; the installed Linux app never, 100 of 100); and on an iPhone, the app that used a whole processor core after the system had taken its
+network connections back. **Files of 4455, 4459, 4461 and 4462 that somebody has already: leave them uninstalled.** Somebody who has one installed stays on it until 4463 is there; never
+remove an app to go back: its vaults go with it.
 
-To try with 4461 (or 4459), the most wanted first, with test vaults: 1. Both phones: a large vault, a login saved and at once the home screen, twenty times; the same with the app
+To try with 4463, when it is handed out, the most wanted first, with test vaults: 1. Both phones: a large vault, a login saved and at once the home screen, twenty times; the same with the app
 swiped away right after Save; start again: every login is there. 2. In RELEASE builds: make a vault on two devices on different networks: some 5 s. **In TEST builds
 (Windows TEST, `mac.sh`, `iphone.sh`) that still takes minutes**, known, to be mended there in 4462: put both on one network for it. 3. Lock the laptop, wait a minute, ask for
 a code with the phone open; then with both locked.
