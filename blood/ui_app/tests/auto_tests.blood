@@ -1062,6 +1062,8 @@ test "three devices, and one of them answers: nobody waits any more, though the 
         // And says something after that, its ping at the latest.
         let asked = t.a.now - 3
         for _ in 0..app.PING_AFTER { if !t.a.w.s.sharing.auto.runs.any({ r => r.heard.at > asked }) { t.pass(1) } }
+        // The road is told of it in the turn after.
+        t.pass(1)
         // Phone B has it. It shows the code, and is gone.
         assert t.b.w.s.items.split.seen.len() == 1 && !frame(t, "auto.Mac A").contains(" now")
         acks(mut t, "id-1", 2)
