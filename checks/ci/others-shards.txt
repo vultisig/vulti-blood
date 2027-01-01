@@ -1,9 +1,12 @@
-# The 24 harnesses outside the root workspace in six lots of about the same length, for six machines at once (.github/workflows/gate.yml).
+# The 24 harnesses outside the root workspace in seven lots of about the same length, for seven machines at once (.github/workflows/gate.yml).
 # By the seconds measured one after another on 4 cores (reports/speed-of-work): 16 to 25 minutes each. checks/ci/shard.sh refuses the file
 # unless every harness of scripts/check-others.sh is in exactly one lot: a new harness must be put in one.
-1 shares
+# name@k/n is the k-th of n slices of its long tests' cases (k from 0), for a harness that knows VSH_SPLIT: all n must be here, each once. shares
+# alone was 36 to 50 minutes in the runs of 4443 to 4448, the longest job of each but one; its tests that are not sliced run in both lots.
+1 shares@0/2
 2 unlock p384
 3 cosign actlog
 4 sync frost vault3 sshroot
 5 mldsa vault pairing quick seal3
 6 seal emergency p256 pqid passkey keys siterules mlkem xchacha nonce-residue
+7 shares@1/2
