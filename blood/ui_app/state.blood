@@ -367,6 +367,9 @@ pub struct App {
     /// The first start that could not read it is some minutes ago (`app.stored.unread_since`).
     main_apart: bool = false
     has_main: bool = false
+    /// The vault's file is here and nothing with which this device could open it: the app's own folder went, where the two lie apart (an iPhone, a Mac). No key and no name
+    /// opens it here, and nothing may be written over it: with the folder back it opens.
+    partial: bool = false
     incoming: IncomingBackup = IncomingBackup {}
     wants_third: bool = false
     route: VaultRoute = VaultRoute {}

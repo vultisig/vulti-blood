@@ -592,6 +592,9 @@ pub fn has_no_vault() -> bool needs { app.device.Disk } {
     all.is_empty()
 }
 
+/// No slot is here, and no note that there is none on purpose. A folder that cannot be listed is not an empty one.
+pub fn nothing_opens_it() -> bool needs { app.device.Disk } { app.device.Disk.checked_read(NO_VAULT) is .Some(.None) && (if app.device.Disk.checked_names("slots") is .Some(all) { all.is_empty() } else { false }) }
+
 /// Said where `MAIN` cannot be read, with the ways to the vault that there are all the same.
 pub const MAIN_UNREAD: str = "This vault's file on this device can't be read. Nothing was changed. Close Vulti and open it again. If this stays, your vault still opens on your other devices, and a backup with its key opens on a new one."
 /// Said where a save is refused while locked, for `MAIN` is not what it was (`app.beside.in_doubt`).

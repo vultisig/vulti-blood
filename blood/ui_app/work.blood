@@ -55,12 +55,13 @@ pub fn App.load(mut s: App) needs { app.device.Disk } {
 fn App.look_at_main(mut s: App) needs { app.device.Disk } {
     let there = app.stored.main_there()
     s.has_main = there == .Some(true)
+    s.partial = s.has_main && app.stored.nothing_opens_it()
     let shut = app.device.Disk.read(app.places.UNREAD).is_some()
     s.main_unread = if shut { .No } else { app.stored.main_unread(there, mut s.main_noted) }
     s.unread = shut || s.main_unread != .No
 }
 /// The same later: one that cannot be read now is as it was.
-fn App.main_now(mut s: App) needs { app.device.Disk } { s.has_main = app.stored.main_there() ?? s.has_main }
+fn App.main_now(mut s: App) needs { app.device.Disk } { s.has_main = app.stored.main_there() ?? s.has_main; s.partial = s.partial && s.has_main && app.stored.nothing_opens_it() }
 fn App.unread_said(s: App) -> str { s.t(if s.main_unread == .No { app.places.UNREAD_SAID } else { app.stored.MAIN_UNREAD }) }
 
 /// Everything a turn left to do, and what has come from another device.
