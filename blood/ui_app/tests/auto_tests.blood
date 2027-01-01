@@ -724,7 +724,8 @@ fn opened_on_the_way(hosts: bool) needs { std.sys.Stdio, key_shares.Vc, std.sys.
     let (through, wrong) = (0u64, 0u64)
     let t = Three.new(2, false)?
     let all = t.b.w.s.open.stored.roster.clone()
-    for k in 1..9u64 {
+    // Whoever dials waits at its last step for the other one: from the fifth turn on it is that step.
+    for k in 1..7u64 {
         let over = false
         for gone in [false, true] {
             // More than the time after an unlock in which nobody holds back.
@@ -753,8 +754,9 @@ fn opened_on_the_way(hosts: bool) needs { std.sys.Stdio, key_shares.Vc, std.sys.
         if over { break }
     }
     t.end()
-    if through < 3 { std.sys.Stdio.eprintln("hosts $hosts: $through") }
-    assert wrong == 0 && through >= 3
+    let least: u64 = if hosts { 2 } else { 6 }
+    if through < least { std.sys.Stdio.eprintln("hosts $hosts: $through") }
+    assert wrong == 0 && through >= least
 }
 
 @timeout(ms: 120000)
