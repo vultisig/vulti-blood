@@ -6,7 +6,7 @@
 #   The command is run in the directory kept.sh is called in. Its inputs are all in the key, by content:
 #     the compiler (its bytes) and what it says of itself; the std store (BLOOD_STD_STORE, every file); every file of the workspace as it is assembled,
 #     the toolkit's with it (.blood/ left out: that is Blood's own); the command, word for word (target, flags, output); the directory it is run in,
-#     against the workspace; VB_KIND, VB_FOR, VB_TRIAL, BLOOD_CC, BLOOD_RELEASE_CC, BLOOD_LIBLLVM, BLOOD_JOBS; the libLLVM this system offers;
+#     against the workspace; VB_KIND, VB_FOR, VB_TRIAL, VB_DRY_RUN, BLOOD_CC, BLOOD_RELEASE_CC, BLOOD_LIBLLVM, BLOOD_JOBS; the libLLVM this system offers;
 #     this script.
 #   Only green is remembered, after the command has ended, in one line written whole or not at all; an entry that is not exactly that line counts as none.
 #   A remembered verdict says so, with the time it was compiled at, and never looks like a run: the caller shows the line.
@@ -23,7 +23,7 @@ key() {
     sha < "$(command -v blood)"; blood --version
     for a in "$@"; do printf 'arg %s\n' "$a"; done
     (cd "$ws" && pwd -P); pwd -P
-    for v in VB_KIND VB_FOR VB_TRIAL BLOOD_CC BLOOD_RELEASE_CC BLOOD_LIBLLVM BLOOD_JOBS BLOOD_STD_STORE; do eval "printf '%s=%s\n' $v \"\${$v-<unset>}\""; done
+    for v in VB_KIND VB_FOR VB_TRIAL VB_DRY_RUN BLOOD_CC BLOOD_RELEASE_CC BLOOD_LIBLLVM BLOOD_JOBS BLOOD_STD_STORE; do eval "printf '%s=%s\n' $v \"\${$v-<unset>}\""; done
     ls /usr/lib/llvm-*/lib/libLLVM*.so* /usr/lib/*/libLLVM*.so* /opt/homebrew/opt/llvm*/lib/libLLVM*.dylib 2> /dev/null || :
     sha < "$here/kept.sh"
     if [ -n "${BLOOD_STD_STORE:-}" ]; then (cd "$BLOOD_STD_STORE" && find . -type f | LC_ALL=C sort | while IFS= read -r f; do printf '%s ' "$f"; sha < "$f"; done); fi

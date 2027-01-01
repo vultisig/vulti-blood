@@ -125,7 +125,8 @@ pub layer Clerk(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.h
             let (what, rest) = (t[0..at].clone(), t[std.num.min(at + 1, t.len())..].clone())
             .Some(match what {
                 "yes" => .Yes, "no" => .No, "closed" => .Cancelled, "large" => .TooLarge { path: "" }
-                "saved" => .Saved { path: rest }, "text" => .Text { text: rest }
+                "saved" => if ui_shell.jobs.recovery_file(last(rest)) { .CheckedSave { path: rest, picture: last(rest) == "Picture.png" } } else { .Saved { path: rest } }
+                "text" => .Text { text: rest }
                 "folder" => .Folder { path: rest.clone(), bookmark: std.bytes.of_str(rest) }
                 "file" => .File { path: rest.clone(), bytes: f.get(rest) ?? [] }
                 _ => .Failed

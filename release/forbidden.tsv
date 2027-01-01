@@ -1,6 +1,6 @@
 # What a release build may not hold. release/check.py searches every file of a built package for each, as ASCII and as UTF-16.
 # where: all, or platforms by comma (mac ios watch android wear windows linux ext web gate); `reviewed`: all, but only once the owner has said
-# VULTI_REVIEWED=yes; `separate`: all, unless REPLACES_RELEASED=yes (decision 74). needle: the bytes, as text.
+# VULTI_REVIEWED=yes; `separate`: all, unless REPLACES_RELEASED=yes (decision 74); `scratch`: all, but in the dry run (VB_DRY_RUN=yes). needle: the bytes, as text.
 # From this session's reading of main 63c1edf; the secure session's list is merged in as it comes.
 # A fifth column, name-only: files (by their last name, commas) in which the name alone may stand, with the reason; such a hit is printed and not counted.
 # where	needle	what it is	defined at	name only in: reason
@@ -38,14 +38,19 @@ android,wear	Android Debug	the SDK's debug key (CN=Android Debug)	(signing)
 all	Vulti Blood Preview	the sideloaded preview's name	android/ui_shell/apk.sh
 all	Vulti Blood Screens	a lab's name	blood/ui_app/core/own_name.blood:9
 all	org.vulti.blood.screens	a lab's identifier	blood/ui_app/core/own_name.blood:10
-all	org.vulti.blood.lab	a lab's identifier	mac/ui-shell/keys/TestGroup.h:67
+all	org.vulti.blood.lab	a lab's identifier	mac/ui-shell/keys/TestGroup.h:83
 all	org.vulti.blood.restoremac	a lab's identifier that allows screenshots	blood/ui_app/core/own_name.blood:34
 all	org.vulti.blood.probe	the probe extension and its page	mac/ui-shell/extensions/build.sh:14
 all	com.vulti.blood.preview	a lab's identifier	android/ui_shell/apk.sh:18
 all	243DQ8379V	a personal team	mac/ui-shell/bundle.sh:32
 reviewed	an experiment	the lab's word for itself	windows/ui_shell/host_win.blood:167; linux/pkg/build.sh:42
 reviewed	test vault	the lab's word for what it opens	ios/ui_shell/build.sh:88; linux/pkg/build.sh:60
-all	get-task-allow	a program a debugger may attach to	(signing)
+all	get-task-allow	a program a debugger may attach to	(signing)	embedded.provisionprofile: Apple's list of what a development profile allows; what a program has is in its signature (mac.py)
+scratch	org.vulti.blood.upgrade	the identifier of the update's rehearsal (VB_TRIAL=upgrade)	release/released.py
+scratch	Vulti Upgrade Test	the name of the update's rehearsal	release/released.py
+mac	BLOOD_UI_TEST_PASTEBOARD	what a person copies led to another pasteboard	the toolkit's pkg/ui/release.sh
+mac	BLOOD_UI_HEADLESS_SCRIPT	the toolkit's scripted events	the toolkit's pkg/ui/release.sh
+mac	window FOLDER	the tests' driver, by its usage text	blood/ui_app/on_mac/real_app.blood (USAGE)
 separate	6f3b1d2e-5a41-4c8e-9b77-2f0e8d1c4a90	the released Windows app's upgrade code	(decision 73)
 separate	com.vulti.host"	the released app's browser host	mac/ui-shell/extension/own.py:18
 mac,ios,watch,android,wear,windows,linux,ext,web	BLOOD_UI_FRAMES	the toolkit's count of frames	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc; not the gate, whose IR folder holds the toolkit's C as text)
