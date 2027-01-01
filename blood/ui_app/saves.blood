@@ -185,6 +185,35 @@ fn App.settle_on(mut s: App) needs { app.device.Disk, app.device.Keys, app.devic
     }
 }
 
+/// What the person did to the vault, and is to be on the disk before a Lock or the end of the app: a Save that was pressed while something else was being saved
+/// waits on `todo` (`work`), and would go with what is dropped there.
+fn Do.gives(d: Do) -> bool {
+    match d {
+        .SaveLogin | .SaveItem | .Retire { .. } | .Relabel { .. } | .Decoy { .. } | .DecoyRetired { .. } | .Delete { .. } | .Settle { .. } => true,
+        .Items { work } => match work { .Move { .. } | .MoveFolder { .. } | .Place { .. } | .Retire { .. } | .Delete { .. } | .LinkTo { .. } => true, _ => false },
+        _ => false
+    }
+}
+fn App.gives(s: App) -> bool { for d in s.todo { if d.gives() { return true } }; false }
+
+/// All of that in its order, one save after the other; whether something is not in the vault for all that. A disk that has answered has its patience again for
+/// each; one that does not ends this, and what is left stays on `todo`.
+fn App.write_waiting(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let failed = false
+    loop {
+        s.settle_on()
+        if s.saving() || s.job_halfway() || !s.open.there() || !s.gives() { return failed || s.gives() }
+        let (found, rest): (Vec<Do>, Vec<Do>) = ([], [])
+        for d in move std.mem.replace(mut s.todo, []) { if found.is_empty() && d.gives() { found.push(move d) } else { rest.push(move d) } }
+        s.todo = move rest
+        for d in move found {
+            let done: Result<(), app.call.Fault> = try one(mut s, move d)
+            if done is .Err(e) { s.trouble(e); failed = true }
+        }
+        s.patience = std.num.max(s.patience, LOOKS)
+    }
+}
+
 /// Seconds after Lock that a save may still take, with the vault open behind the locked home: as long as the Mac is kept from sleeping for it (`LAST`).
 const LATEST: u64 = 10
 /// And seconds until the locked screens say that something is still being saved: a save that is only slow is nobody's trouble.
