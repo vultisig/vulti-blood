@@ -1221,3 +1221,5 @@ The owner: "for the mobile apps, respect the 15min autolock, stop the app from l
 The owner, as the watch agent reports it: "make it automatic or send a notification". Then, here, on the security session's wish for a press after the tap: "no, it's fine, skip that extra step".
 
 - The phone asks, the watch buzzes and shows a notice, the tap opens the app, and it answers as when it is opened by hand (`reports/handoff/wear/QUEUE.md`, 11 to 13). Nothing is answered without the tap.
+- Its words, the owner's: "{your phone} is asking for {thing}. Tap to approve". So the watch asks its own phone first, over their own channel, and shows the notice only for a true ask; the tap approves
+  that one ask (queue, 14).
