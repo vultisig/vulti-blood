@@ -1,7 +1,7 @@
 // The wasm module and its devices: events in, frames out. What the module asks of a system is given here, and nothing leaves
 // the page: random bytes are crypto.getRandomValues, the clock is Date, files and messages stay in the module's memory.
-import { link } from './link.js?v=956a43d1'
-import { advance, drawFrame, missing } from './draw.js?v=956a43d1'
+import { link } from './link.js?v=720b6323'
+import { advance, drawFrame, missing } from './draw.js?v=720b6323'
 
 const enc = new TextEncoder(), dec = new TextDecoder()
 const HELP = 200, FILL = 201

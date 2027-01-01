@@ -49,6 +49,13 @@ async function away(b, server, app) {
   check(await shows(p) && await button() === "Fill", "its answer is in the popup, and the button is Fill", [await says(p), await button()]);
   await p.close();
 
+  // Declined while no popup is open: the next one says so, once; the one that was closed while it waited has not told anybody.
+  await b.newTab(); await b.site.goto(at); await b.site.eval("document.body.innerHTML = '<p>Signed in</p>'");
+  p = await get(); await sleep(500); await p.close(); await sleep(500); await person("Decline"); await sleep(1500);
+  p = await openPopup(b); check(await p.waitFor("/Declined/.test(txt('account-status'))", 3000), "declined with the popup closed: the next popup says so", await says(p));
+  await sleep(300); await p.close(); p = await openPopup(b); await sleep(1500); check(!/Declined|Asked/.test(await says(p)), "and the one after it no more", await says(p));
+  await p.close();
+
   // The answer is told, not asked for: from the other device's press to the page's box. No popup is open; the worker alone waits.
   const boxes = `(() => { document.body.innerHTML = '<form><input name=user autocomplete=username><input type=password name=pass><input name=otp autocomplete=one-time-code maxlength=6></form>'; window.__in = 0; addEventListener("input", (e) => { if (e.target.name === "otp" && e.target.value) window.__in = Date.now(); }, true) })()`;
   const filled = async (ms = 5000) => { const end = Date.now() + ms; let t; while (!(t = await b.site.eval("window.__in")) && Date.now() < end) await sleep(20); return t; };

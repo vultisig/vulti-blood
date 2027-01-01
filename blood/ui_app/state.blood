@@ -878,8 +878,8 @@ fn App.height_of(s: App, l: app.listing.Line) -> f32 {
         _ => ROW
     }
 }
-/// The same with the line between it and the next of its box.
-fn App.high_at(s: App, i: u64) -> f32 { s.height_of(s.lines[i]) + if is_row(s.lines[i]) && i + 1 < s.lines.len() && is_row(s.lines[i + 1]) { 1.0 } else { 0.0 } }
+/// The same with the line between it and the one over it in its box.
+fn App.high_at(s: App, i: u64) -> f32 { s.height_of(s.lines[i]) + if i > 0 && is_row(s.lines[i]) && is_row(s.lines[i - 1]) { 1.0 } else { 0.0 } }
 fn is_row(l: app.listing.Line) -> bool { match l { .Entry { .. } | .Site { .. } | .More { .. } => true, _ => false } }
 
 /// Between the bar and the foot.

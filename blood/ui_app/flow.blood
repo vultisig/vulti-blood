@@ -924,7 +924,7 @@ fn App.send_summary(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
     let short = s.flow.ch.sketches
     let log = s.open.stored.log
     let b = if short { app.call.plain(16384, |mut out| mac.log.vb_mac_vault_log_sketch(log, mut out))? } else { app.call.bytes(16384, |mut out| mac.log.vb_mac_vault_log_summary(log, mut out))? }
-    if short { s.flow.sketches.told = fingerprint_in(b)? }
+    if short { s.flow.sketches.told = fingerprint_in(b)?; s.flow.sketches.asked += 1; s.flow.sketches.sent = !s.flow.sketches.heard; s.flow.sketches.next = false }
     s.flow.sync_until = s.now + 30
     let m = app.link.message(if short { "sketch" } else { "summary" })
     if s.is_own_device() { m.yes("files_v1") }
@@ -938,7 +938,10 @@ fn App.send_summary(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
 /// APP-PROTOCOL.md, "Sketches", which every released version since 26.6 speaks: in place of a summary, which names every record and in a vault of ten thousand
 /// logins is longer than a frame may be, about 14 bits for each. `theirs`, `told`: the fingerprint of the whole log that the other side said last, and this
 /// one. `mine`: this log's, at version `at`. `sent_for`: the two for which a sketch went a second time.
-struct Sketches { told: Vec<u8> = [], theirs: Vec<u8> = [], mine: Vec<u8> = [], at: Option<u64> = .None, sent_for: Vec<u8> = [], moved: u64 = 0 }
+/// `asked`: this side's sketches that were not answered yet, which is done in their order; what is said here is of the last. `answers`: an answer is coming. `sent`: something of this side's went after that sketch: the other side takes it behind the sketch, so the
+/// fingerprint of the answer is without it, and the one that follows, for its log changes then, is with it (`next`). So it is with what its own sketch will bring out,
+/// until that was answered (`heard`). `through`: a fingerprint is here that counts all.
+struct Sketches { told: Vec<u8> = [], theirs: Vec<u8> = [], mine: Vec<u8> = [], at: Option<u64> = .None, sent_for: Vec<u8> = [], moved: u64 = 0, asked: u64 = 0, answers: bool = false, heard: bool = false, sent: bool = false, next: bool = false, through: bool = false }
 
 fn fingerprint_in(sketch: [u8]) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(64, |mut out| mac.log.vb_mac_sketch_fingerprint(sketch, mut out))? }
 
@@ -954,7 +957,14 @@ fn App.answer_sketch(mut s: App, theirs: [u8]) needs { app.link.Link } fails { a
         if i == 0 { d.num("n", n) }
         s.flow.ch.send(move d)?
     }
-    if n > 0 { s.flow.sketches.moved = s.now }
+    let first = !std.mem.replace(mut s.flow.sketches.heard, true)
+    // What was waited for already, behind the answer to this side's own, is this.
+    if n > 0 { s.flow.sketches.moved = s.now; s.flow.sketches.sent = !(first && s.flow.sketches.next) }
+    // It had all: nothing follows, and what it said last counts everything.
+    else if first {
+        s.flow.sketches.sent = false
+        if std.mem.replace(mut s.flow.sketches.next, false) { s.flow.sketches.through = true }
+    }
     s.flow.has = .Some(summary_of(s.open.stored.log)?)
     s.tell_fingerprint()?
 }
@@ -974,15 +984,16 @@ fn App.my_fingerprint(mut s: App) -> Vec<u8> fails { app.call.Fault } {
     s.flow.sketches.mine.clone()
 }
 
-/// With nothing waiting: the other side is told of a log that changed; and when the two still differ and nothing moved for a second, one more sketch, under a new
-/// salt, finds what the last one hid. Once for each pair, so that two devices never go on for ever (`checkFingerprints`).
+/// With nothing waiting: the other side is told of a log that changed; and when the two still differ, one more sketch, under a new
+/// salt, finds what the last one hid: at once behind an answer, else when nothing moved for a second. Once for each pair, so that two devices never go on for ever (`checkFingerprints`).
 fn App.fingerprints(mut s: App) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if !s.flow.ch.sketches || !s.open.there() { return }
     // A change of this device's own goes first, in this same turn (`tell_flow`): a sketch before it would be answered with the whole of it once more.
     if s.flow.told != s.log_version() { return }
     let mine = s.my_fingerprint()?
     if s.flow.sketches.told != mine { s.tell_fingerprint()? }
-    if s.flow.sketches.theirs.is_empty() || s.flow.sketches.theirs == mine || s.now < s.flow.sketches.moved + 2 { return }
+    let through = std.mem.replace(mut s.flow.sketches.through, false)
+    if s.flow.sketches.theirs.is_empty() || s.flow.sketches.theirs == mine || (!through && s.now < s.flow.sketches.moved + 2) { return }
     let both = mine.clone()
     both.push_bytes(s.flow.sketches.theirs)
     if s.flow.sketches.sent_for == both { return }
@@ -1016,6 +1027,9 @@ fn App.push_change(mut s: App) needs { app.link.Link } fails { app.call.Fault } 
             s.flow.ch.send(move d)?
         }
         s.flow.sketches.moved = s.now
+        s.flow.sketches.sent = true
+        // The last fingerprint counts all no more.
+        s.flow.sketches.through = false
     }
     s.flow.has = .Some(move now)
 }
@@ -1039,6 +1053,12 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
     else if t == "blob_have" || t == "blob_want" || t == "blob" || t == "blob_none" { s.file_message(m)? }
     else if t == "fp" {
         s.flow.sketches.theirs = m.bytes("fp")?
+        let answered = std.mem.replace(mut s.flow.sketches.answers, false)
+        if answered { s.flow.sketches.asked = s.flow.sketches.asked.saturating_sub(1) }
+        if s.flow.sketches.asked == 0 && (answered || s.flow.sketches.next) {
+            s.flow.sketches.next = std.mem.replace(mut s.flow.sketches.sent, false)
+            s.flow.sketches.through = !s.flow.sketches.next
+        }
         // It stands behind the last part of an answer: some of what was counted may have been here already.
         if s.flow.fetch.counted { s.flow.fetch = app.fetching.Fetch {}; s.flow.sync_until = 0; s.version_up() }
     }
@@ -1068,6 +1088,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(s.open.stored.log, s.open.stored.vault, d, mut out))?
         if move std.mem.replace(mut s.flow.has, .None) is .Some(had) { s.flow.has = .Some(with_theirs(had, start, summary_of(s.open.stored.log)?)) }
         s.flow.sketches.moved = s.now
+        if m.has("n") { s.flow.sketches.answers = true }
         if m.has("n") && !s.flow.fetch.on() { s.flow.fetch = app.fetching.counted(m.num("n")?) }
         if s.flow.fetch.on() { if s.flow.fetch.counted { s.flow.fetch.part(d)? } else { s.flow.fetch.step(s.open.stored.log)? }; s.version_up() }
         if !s.flow.fetch.on() { s.flow.sync_until = 0 }
