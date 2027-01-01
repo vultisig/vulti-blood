@@ -293,6 +293,13 @@ def replaced(devs, g):
     code = a.adds(); b.do("nav\tback", may=True); b.do("press\tLock", "wait\tlocked\t9", "press\tScan", "wait\tscanning\t20"); b.scan(code); new_c.start(); new_c.scan(a.adds_new()); [d.do("wait\tunlocked\t90", secs=100) for d in (a, b, new_c)]; print("     a new device is in the place of C", flush=True)
     t = time.time(); told("the guest is with A", since(a, with_guest(a), t, 75)); print("     before it has looked anything up, with the new device:", since(new_c, with_guest(new_c), t, 20), "(what came is opened at the next look-up; 26.9 the same)", flush=True); ok = knows(g, "cedar.example", "Cedar-1!word"); t = time.time(); say("it looks a login up", ok)
     told("after that it is with the new device", since(new_c, with_guest(new_c), t, 90)); [d.close() for d in (a, b)]; new_c.lock(); t = g.saves("elm.example", "Elm-1!word"); told("the new device alone, locked: the guest's save is with it", since(new_c, "carried=[1-9]", t, 75))
+def ended(devs, g):
+    """A login that the guest saved is with A, open, and carried by B, locked. The share of it is ended on A; B, which has not heard, takes the save in at its unlock. Then they meet."""
+    a, b, c = devs; h, one, two = "elm.example", "Elm-1!word", "Elm-2!word"; shared_once(devs, g); b.start(); b.until("kept=1", 70); time.sleep(1); a.close()
+    t = g.saves(h, one); told("a save of the guest's is with B, locked", since(b, "carried=[1-9]", t, 75)); b.close(); a.start(), c.start(); t = opens(a, c, "second"); told("and in the vault on A", soon(lambda: a.has(h, one), 75, t)); time.sleep(2)
+    c.close(); a.shares(h); time.sleep(1); a.close(); c.start(), b.start(); t = opens(b, c, "third"); told("A ended its share. B takes in what it carried", soon(lambda: b.has(h, one), 30, t)); time.sleep(3)
+    a.start(); b.lock(); c.close(); opens(a, b, "fourth"); time.sleep(6); b.change(h, two); told("its password is changed on B, and A has that", soon(lambda: a.has(h, two), 30, time.time())); time.sleep(8); say("ended stays ended: the guest does not get it", not g.gets(h, two))
+    a.shares(h); told("shared again by the owner: the guest has it", soon(lambda: g.gets(h, two), 60, time.time()))
 def own(devs, g):
     """The guest has a vault of its own, on two devices, made before; then as `found`."""
     global V, owners
