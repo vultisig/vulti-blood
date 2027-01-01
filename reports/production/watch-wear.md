@@ -70,11 +70,22 @@ The search does not see Java's copies.
 
 ## What the built app leaves outside its memory (`checks/wear/left.py`)
 
-1 January 2027, 26.46 (4438), the emulator's twin of the package (debuggable, the same core library), on a rooted emulator of Wear OS 4. A test vault is made and helped, opened, its decoy opened, a code given. The program takes the share, its post-quantum part, the part key and the code pieces out of the running app's memory, as needles; ends the app by a frozen main thread's trace, a native fault and an exception; and looks for any 8 bytes in a row of a needle, raw, in hex, base64 or UTF-16, in every file under `/data` that is new or changed since before the vault was made, in the six log buffers, in the crash reports (tombstones, their memory words put back in order; dropbox; traces) and in what `dumpsys` says of it.
+1 January 2027, 26.46 (4448), the emulator's twin of the package (debuggable, the same core library), on a rooted emulator of Wear OS 4. A test vault is made and helped, opened, its decoy opened, codes given. Needles: the vault's share, its post-quantum part, the part key, the code pieces. The program ends the app by a frozen main thread's trace, a native fault and an exception, and looks for any 8 bytes in a row of a needle, in either byte order, or 16 letters of it in hex, base64 or UTF-16: in every file under `/data` that is new or changed since before the vault was made, in the six log buffers, in the crash reports (tombstones, their memory words put back in order; dropbox; traces) and in what `dumpsys` says of it.
 
-- **101 places, 7.3 MB: 0 found.** A secret put by hand into a log, a file of the app and a dump: all three seen.
-- Its own files: the sealed share (5,560 bytes), the sealed ML-DSA seed (60), the phone's name (`phones.xml`), two of Android's profiles. Its own log lines say "watch link: connected" or "ended" and the token's strength, no name and no secret.
-- **Not seen:** a fault in the middle of a call; a real watch; the picture that the system keeps of the last screen was not read (the screen shows a phone's name at most).
+- **127 places, 15.0 MB: 0 found.** With `wear/kept.patch` (below): **142 places, 17.5 MB: 0 found.** A secret put by hand into a log, a file of the app and a dump: all three seen.
+- **Correction:** the run on 4438 that stood here (101 places) did not look for the share's raw bytes, only for its text, hex and base64. This one does.
+- Its own files: the sealed share, the sealed ML-DSA seed (60 bytes), the phone's name (`phones.xml`), two of Android's profiles. Its own log lines say "watch link: connected" or "ended" and the token's strength, no name and no secret.
+- **Not seen:** a fault in the middle of a call; a real watch; the picture that the system keeps of the last screen was not read.
+
+## What the watch keeps, in bytes (`wear/kept.patch`, `checks/wear/kept`)
+
+The build lays a patch over its own copy of two Kotlin files. The share and the part key are read and written as bytes, wiped after use; the part key is read again from the sealed file when it is used; the two opened parts of a join and an answered partial are wiped. What the platform's cipher and the handles leave is collected a second after the last read (`Runtime.gc`): 0.1 to 1 s of a background thread in this slow emulator, the app paused for 0.3 to 9 ms; **not measured on a watch**.
+
+- **The stored bytes are the same:** 10 states of 0 to 40 code pieces, half written by the engine without the patch, half with it: each reads the other's and writes the same bytes, and the part key gives the same agreement. 4,000 damaged copies: read or refused alike. Versions 26.6 to 26.9 begin the state with the same fields (read in their sources).
+- 26.9's engine tests, part `cosign`: 132 of 132. `checks/wear/hard` with it: 800 damaged messages, 30 kills, 20 cuts, 0 wrong.
+- Two emulators: join, code, vault, decoy; then the app without the patch over it, and the one with it again: 15 of 15.
+- The running app's memory (610 MB) after a join, after an unlock and after the exchange of the two apps, searched for the share, its post-quantum part and the part key in text and bytes: **one place**, a number of the share in the core's own live object, which an open session needs.
+- **Left:** code pieces are text as before. A heap is as it is between a read and the collection.
 
 ## Treated badly (`checks/wear/hard`)
 
@@ -92,7 +103,7 @@ The released watch engine with the Blood library in a process of its own, as the
 
 A store that writes in place is caught (13 of 40). The texts of a refusal differ where a public share is no JSON ("the JSON does not read" for serde's own words): they go to the phone as a reason and are shown to nobody.
 
-**The package's twin, in the two emulators** (`hard/emulators.sh`): no room in the shares' folder as the app sees it: refused with "No space left on device", the phone told no, the share from before untouched, added again with room. Killed 12 times in the second half of a join (a join takes more than a minute there): 3 before its share was saved, 9 after, no share lost or cut short, the app started each time, and a vault was added after. Presses: 1,239 in one run, which the emulator's own system screen ended by crashing; a second run was stopped by hand after an hour, its presses not counted, that screen having crashed 339 times (Google's services are switched off there). Our app: no crash in either. In both the shares were gone afterwards and `phones.xml` was empty, which is what Stop on the watch leaves.
+**The package's twin, in the two emulators** (`hard/emulators.sh`): no room in the shares' folder as the app sees it: refused with "No space left on device", the phone told no, the share from before untouched, added again with room. Killed 12 times in the second half of a join (a join takes more than a minute there): 3 before its share was saved, 9 after, no share lost or cut short, the app started each time, and a vault was added after. Presses: 1,239 in one run, which the emulator's own system screen ended by crashing; a second run was stopped by hand after an hour, its presses not counted, that screen having crashed 339 times (Google's services are switched off there). Our app: no crash in either. In both the shares were gone afterwards. **That was Stop, shown on 4448's twin with a fresh vault:** touches in groups, each position written down and a picture after each group. In the first group one opens "Stop helping Test Phone?", in the third the 16th touch (259, 249) is on its stop button, and the share is gone; the same in a second run from a fresh vault.
 
 **Not done:** a whole disk with no room (it ends the emulator's Bluetooth before the app saves anything); the power going while it saves; two watches; a real one.
 
