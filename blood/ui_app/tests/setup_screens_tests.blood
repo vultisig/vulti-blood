@@ -24,7 +24,7 @@ fn One.end(move o: One) {
 }
 
 /// The check is long past: Android's keystore answers for 15 seconds after it, and then only once the person was asked again.
-pub fn late(k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>) { k.with_mutex { mut x => x.strict = true; x.kept = false; x.mine = false } }
+pub fn late(k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>) { k.with_mutex { mut x => x.strict = true; x.kept = false; x.mine = [] } }
 pub fn asked_again(k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>) { k.with_mutex { mut x => x.strict = false } }
 
 /// One round of work, jobs and all: those nobody waits for any more too, whose answer would never come otherwise.
