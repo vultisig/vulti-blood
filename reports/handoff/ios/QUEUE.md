@@ -626,6 +626,10 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     sceneDidBecomeActive, drawn at once, in every build, and an uncovered password is covered in the same step. Please film (c) again, ten times: no readable page as the lock
     screen slides away. And: (h) Control Centre pulled over an open login form, half typed, the keyboard up: after it the form, the text and the keyboard are as they were; (i) a sheet
     of the system's (Files, a photo) coming up while a notice comes down; (k) opening the vault with Face ID: no blink of the cover.
+    **In place of that head (shell, 18:15 UTC): `vulti-wip/phones-27-3` 916500c8745f428929c91f67e4b66c044a4d6354**, on A's tree for 27.3; the fields with the keyboard (86 or the item that
+    names `phone-fields`) are in it too, so one build does for both. The cover comes down a tenth of a second after the app is active, and only if nothing was said since; it is in
+    the app's own ground, light and dark. (c) ten times again, please, and once with quick changes between two apps: the cover is always gone in the end. New for VoiceOver: what is in a
+    plain field is said beside it ("Kind, passport"), of a password only its name.
 
 85. **The app switcher's cover is there in every build** (the coordinating session, 2027-01-01; the answer to your question on `away-104`). It no longer hangs on `release/capture`: that switch is for screenshots and recordings a person makes, and stays "allowed" in test builds. Shell builds it into `vulti-wip/away-104`. Judge (a) and (b) of decision 104 with capture **allowed**, when shell names the head: the switcher and the picture on disk show nothing of a vault, open or locked, also under a sheet; nothing readable is seen on return; a screenshot by hand still works. Your build with it blocked is good for the clock and the lock meanwhile. 83 and 84: thank you, done.
 
