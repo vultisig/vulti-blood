@@ -58,16 +58,16 @@ pub fn Sketch.vault_orbit(mut a: Sketch, c: app.look.Ink, dark: bool, round: Rou
         a.text(if unread > 99 { "99+" } else { "$unread" },left,top,13.0,b.on_primary,true,false)
     }
 }
-pub fn Sketch.another(mut a: Sketch, c: app.look.Ink, dark: bool, seconds: f32, progress: f32) {
+pub fn Sketch.another(mut a: Sketch, c: app.look.Ink, dark: bool, next: u8, seconds: f32, progress: f32) {
     let wave = 3.0*std.f32.sin(seconds*1.57079633)
     for i in 0..3 { a.track(140.0,116.0,73.0+i.to_f32()*16.0,c.primary.with_alpha(0.13)) }
     a.vault_mark(c,134.0,116.0+wave,1.0)
     let b = c
-    b.primary = vault_colour(2,dark)
+    b.primary = vault_colour(next,dark)
     let t = progress*progress*(3.0-2.0*progress)
     a.vault_mark(b,175.0+42.0*t,100.0-wave,0.59*t)
 }
-pub fn Sketch.palette_orbit(mut a: Sketch, c: app.look.Ink, dark: bool, pick: u8, progress: f32) {
+pub fn Sketch.palette_orbit(mut a: Sketch, c: app.look.Ink, dark: bool, taken: u8, pick: u8, progress: f32) {
     let t = progress*progress*(3.0-2.0*progress)
     for r in [82.0f32,113.0,139.0] { a.track(160.0,164.0,r,c.primary.with_alpha(0.15)) }
     a.vault_mark(c,160.0,164.0,1.0)
@@ -79,7 +79,7 @@ pub fn Sketch.palette_orbit(mut a: Sketch, c: app.look.Ink, dark: bool, pick: u8
         let tint = vault_colour(n,dark)
         let r = if n == pick { 21.0*scale } else { 18.0*scale }
         a.disc(x,y,r+3.0,c.raised)
-        if n == 1 {
+        if n == taken {
             a.disc(x,y,r,app.look.mixed(c.raised,tint,0.28))
             a.symbol("lock.fill",box(x-7.0,y-7.0,14.0,14.0),c.text)
             a.text("In use",x,y-32.0,12.0,c.soft,true,false)
