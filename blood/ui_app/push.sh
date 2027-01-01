@@ -40,6 +40,7 @@ out() {
 python3 "$here/names.py" || { echo "push: a text that names something of a Mac's has no row in core/os.blood" >&2; exit 1; }
 # Every disk that a program gives the core can say whether a file is there (a save asks); every symbol has a shape on the systems that lack Apple's.
 python3 "$here/disks.py" || { echo "push: a disk without checked_read or checked_remove" >&2; exit 1; }
+python3 "$here/fields.py" || { echo "push: a field of a slot that is written and not read would stop every save" >&2; exit 1; }
 python3 "$here/symbols.py" || { echo "push: a symbol without a shape" >&2; exit 1; }
 # Every script can be read by macOS's own sh: Linux' reads what that one does not (checks/sh32.py).
 python3 "$root/checks/sh32.py" || { echo "push: a script that the sh of a Mac cannot read" >&2; exit 1; }
