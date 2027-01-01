@@ -18,7 +18,7 @@ one() {   # one <name: why> <file> <edit> [kinds]
     n=${1%%:*}; d=$o/$n; mkdir -p "$d/jars" "$d/cores/blood"
     rm -f "$d/cores/blood/libblood.so"
     VB_ROOT=$root "$root/mac/blood-ffi/build.sh" --with "$root/android/core" --edit "$3" "$2" -o "$d/core" > "$d/log" 2>&1 &&
-        "$root/android/bindings/build.sh" "$w/pin" "$d/core" "$d/cores/blood/libblood.so" >> "$d/log" 2>&1 || { echo "NOT BUILT $1: $(tail -1 "$d/log")"; return; }
+        "$root/android/bindings/build.sh" "$w/pin" "$d/core" "$d/cores/blood/libblood.so" >> "$d/log" 2>&1 || { echo "NOT BUILT $1: $(tail -1 "$d/log")"; untried=1; return; }
     for x in "$w"/jars/*; do ln -sfn "$x" "$d/jars/"; done; for x in "$w"/cores/*; do [ "$(basename "$x")" = blood ] || ln -sfn "$x" "$d/cores/"; done
     ln -sfn "$w/clock.so" "$d/clock.so"; ln -sfn "$w/pin" "$d/pin"
     export HEAP=1500m NO_PICTURE=1
@@ -33,8 +33,10 @@ export HEAP=1500m NO_PICTURE=1
 "$here/run.sh" "$w" upgrade v26.9 1-3 25 > "$o/upgrade" 2>&1 || true; "$here/run.sh" "$w" logs v26.9,blood,v26.9 1-120 > "$o/logs" 2>&1 || true
 env -u NO_PICTURE "$here/run.sh" "$w" kinds v26.9,blood 1-1 > "$o/kinds" 2>&1 || true
 judge "$o" upgrade logs kinds || { echo "the core as it is does not pass ($said )"; grep -a ^WRONG "$o/upgrade" "$o/logs" "$o/kinds" | head -5; exit 1; }
-echo "as it is ($said )"
+echo "as it is ($said )"; untried=
 while IFS='|' read -r name file edit more; do
     [ $# -eq 0 ] || case " $* " in *" ${name%%:*} "*) ;; *) continue ;; esac
     one "$name" "$file" "$edit" "$more" < /dev/null
 done < "$o/list"
+# A mistake that could not be put in was not tried; one that is missed is for a person to judge (report.md).
+[ -z "$untried" ]
