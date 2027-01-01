@@ -1734,6 +1734,11 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
    - **THE SHORT WAY** (17:20 UTC, in place of steps 1 to 9 when the owner asks for it). Must run: **step 1** now (read only); **step 4 and 8, once, on the build that is meant** (its release kind under the scratch names; this kind has never run on a Mac): made-up vault, Blood over it, unlock with the key, a login saved, 26.9 back over it, all there: some twenty minutes, two or three Touch IDs. Then the page's "Before" and "The copy" in full, whatever else is left out. May be left out, if the owner takes it on themselves after hearing what each is: 2's second device, 5, 6, 7 and 9. What you can do now without a build of 26.67: step 1, and step 4 with `vulti-wip/release-dry-run`, so that a script that stops is found today.
    - **e, f.** The way back, and what a person has to switch on anew (the browser's extension too): `reports/upgrade/mac-over-26.9.md`. First read only, no change: are there profiles for the released app's three ids on this Mac, and which entitlements has the installed app? Names alone.
 
+199. **The Mac's release kind, from main** (the coordinating session, 2027-01-01; the owner wants it now). Main at `96537cd93` or later: 26.67, and the scripts `release/mac.sh`, `release/mac-sign.sh`, `scripts/test-now/mac-release.sh`.
+   - **The practice one first:** a clean checkout, `sh scripts/test-now/mac-release.sh`. "Vulti Upgrade Test", 243DQ8379V, nothing installed. It has to have AutoFill and Safari's part in it. Then 198's short way: a made-up vault in the scratch 26.9, this over it, unlock, save, back, all there. Once more: start the finished app with `--headless-render` and a scratch path: no file may come.
+   - The one in the released app's place is built only on the owner's own word in the Mac agent's session, to the commit and the team by name; the script's head says what it then wants. `reports/upgrade/mac-over-26.9.md` in full before it is put in place.
+   - Its tests on Linux began at 17:10 and go on beside this; a red one is written here at once.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
