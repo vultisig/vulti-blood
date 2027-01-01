@@ -16,6 +16,7 @@ echo 'Package { name: "app", src: "." }' >app/package.blood
     sed -n '/^pub const EV_TICK:/p' "$ws/pkg/ui/window/core.blood"
     sed -n '/^@derive.* enum Presence /p' "$ws/app/main.blood"
     sed -n '/^const \(SETTLE\|LIVELY\|STEADY_FRAME\|REST\):/p; /^pub fn frame_time(/,/^}/p; /^struct Orbit {/,/^}/p; /^fn Orbit.step(/,/^}/p; /^fn Orbit.lively(/p; /^fn App.motion_active(/p; /^fn App.motion_quick(/p; /^fn App.motion_due(/p; /^fn App.advance_motion(/,/^}/p' "$ws/app/screens/motion.blood"
+    echo 'const REQ_STEADY: u32 = 128u32'
     cat <<'BLOOD'
 struct Wave { live: bool = false, began: u64 = 0, back: bool = false, progress: f32 = 0.0, from: f32 = 0.0 }
 struct Play { running: bool = false, time: u64 = 0 }
@@ -55,7 +56,7 @@ BLOOD
     sed -n '/^            say_to(mut d, .Now { at })$/,/^        put_plain(mut d.front.s, h)/p' "$ws/app/main.blood" | sed '1,2d;$d'
     echo '    }'
     echo '    let r: u32 = 4u32'
-    sed -n '/^        app.phone.wake(mut d.front.woken, now_ms, ms)/,/^    let cue = phone_cue(/p' "$ws/app/main.blood" | sed '1,2d;$d;s/ui.android.REQ_WANTS_FRAME/REQ_WANTS_FRAME/g'
+    sed -n '/^        app.phone.wake(mut d.front.woken, now_ms, ms)/,/^    let cue = phone_cue(/p' "$ws/app/main.blood" | sed '1,2d;$d;s/ui.android.REQ_/REQ_/g'
     cat <<'BLOOD'
     r
 }
@@ -74,7 +75,8 @@ test "the steady rings are drawn on every fourth tick of a fast display, and go 
     let d = Droid {}
     d.front.s.home = true
     d.front.s.orbit.left = 0.0
-    for i in 0u64..1200u64 { assert event(mut d, Event { t_ns: 1000000000 + i * 8333333 }) == 5u32 }
+    // A slow clock is enough for them (`REQ_STEADY`).
+    for i in 0u64..1200u64 { assert event(mut d, Event { t_ns: 1000000000 + i * 8333333 }) == (4u32 | REQ_STEADY) }
     assert d.view.inner.window.count > 290 && d.view.inner.window.count < 310
 }
 
