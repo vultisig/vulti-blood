@@ -39,6 +39,9 @@ v=$(sed -n 's/^VERSION=//p' "$root/release/version"); for x in "setup $v" "setup
 (export VB_KIND=release VB_REHEARSAL=1 VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood VULTI_HOST_NAME=com.vulti.blood.host VULTI_CHROME_ID=- VULTI_EDGE_ID=- VULTI_WINDOWS_UPGRADE_CODE=a3a0d8a5-5a3e-4b0c-9d0e-3c6e0c1b7f52
  sh "$root/release/windows.sh" "$ARCH" "$t/release" > "$t/release.log" 2>&1 || { tail -30 "$t/release.log"; exit 1; }
  python3 "$root/release/check.py" windows "$t/release"/*-setup.exe "$t/release"/*.msi || true)   # said here; release/build.sh is where it stops
+# The same look at the test build, which has to find what the release build may not have: else the 0 above says nothing of the two ways a cryptographer has yet to read.
+for x in "$out/setup.exe" "$out/setup.msi"; do python3 "$root/release/check.py" windows "$x" > "$t/marks" 2>&1 || true; for m in "iroh may go directly" "all ways at once"; do if grep -q "$m" "$t/marks"; then echo "marks: $(basename "$x") has '$m'"; else echo "marks: FAIL $(basename "$x") has not '$m'"; exit 1; fi; done; tail -1 "$t/marks"; done
+(cd "$t/release" && sha256sum *-setup.exe *.msi && stat -c '%s %n' *-setup.exe *.msi)
 cp "$t/release"/*-setup.exe "$out/release-setup.exe"; cp "$t/release"/*.msi "$out/release-setup.msi"; rm -rf "$t/release"
 case " ${ONLY:-cases speed} " in *" cases "*|*" speed "*)
 # The core, its test, and what the speed table links: the library, the calls by name, the names of the C library that Windows' has not.

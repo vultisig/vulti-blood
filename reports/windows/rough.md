@@ -10,14 +10,15 @@ and the bad network, same commit, x64: [run 53091131137](https://github.com/vult
 
 `checks/windows/cases_app.sh`: the tests that `blood test` runs on Linux, made a program, since the test runner has no Windows. **1,056 ran: 1,049 went well on x64 and the same 1,049 on ARM.** The other 7 are for
 another system, each with its reason in `cases_known.txt`, and the check is red should one of them go well. 65 more ask for what the test runner alone may have and are left out, by name in `cases_left.txt`.
-What they play for the system (a folder, a clock, the keys) is played here too. Row by row, with what the app's own window did besides: `rows.tsv`, 165 of the ledger's 204 Windows rows have tests that all went well on
-both; of the other 39 the table says what there is, and for some that is nothing.
+What they play for the system (a folder, a clock, the keys) is played here too. Row by row, with what the app's own window did besides: `rows.tsv`, 167 of the ledger's 204 Windows rows have tests that all went well on
+both; of the other 37 the table says what there is. Four have nothing: joining a Wi-Fi, the camera, an agent that settles saves, and `vulti-agent`.
 
 ## By hand, in the installed app's own window
 
-`checks/windows/by_hand.ps1`, from the EXE and from the MSI: **82 of 82 each on x64, 73 of 73 each on ARM**, and the release build, which takes no test's words, 13 of 13 each. New in it: a second copy of the app ends and the first
+`checks/windows/by_hand.ps1`, from the EXE and from the MSI: **96 of 96 each on x64, 87 of 87 each on ARM** ([run 53113245554](https://github.com/vultisig/vulti-blood/actions/runs/53113245554)), and the release build, which takes no test's words, 13 of 13 each. New in it: a second copy of the app ends and the first
 comes to the front; a copied password carries the marks that keep it out of Windows' history and its cloud, and is gone after a minute; Ctrl+N, Ctrl+comma, Ctrl+F and Ctrl+L (x64 alone: the ARM machine passes no keys
-from a program). The menu bar was not looked at.
+from a program). Also: a made password, one word more, without numbers and special characters, and what it then says of the time to guess; a label; the list by label and by name, one kind alone and all;
+Passwords or Files. Not pressed: "Your own" label, and the kinds besides Wi-Fi, 2FA and passwords. The menu bar was not looked at.
 
 ## Killed in the middle of a save
 
