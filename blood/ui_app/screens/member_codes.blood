@@ -210,7 +210,7 @@ fn got_member_code(mut s: App, id: str, move got: MemberGot, open: bool) needs {
 fn close_member_ask(mut s: App) needs { app.device.Disk } {
     let m = s.items.member.clone()
     s.items.member.closes = false
-    if m.id.is_empty() || !m.closes || !taken_over(m.since, s.now) { return }
+    if m.id.is_empty() || !m.closes || !closes_now(m.since, s.now) { return }
     s.items.member = MemberAsk {}
     if m.phase == .OtherDevice { s.items.aside.push(m.id.clone()) }
     else {
@@ -243,7 +243,7 @@ pub fn draw_member_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             // By the ask: a press that began on another's button is not this one's.
             v.col("rest ${a.id}", ui.Box { gap: 16.0 }) { mut v => if phase == .OtherDevice {
                 app.look.wrap(mut v, "other", s.t("Approve on your other device too."), app.look.CALLOUT, c.text)
-                app.look.button(mut v, "done", s.t("Done"), .Secondary, taken_over(s.items.member.since, s.now), c, .Items { msg: .CloseMember })
+                app.look.button(mut v, "done", s.t("Done"), .Secondary, closes_now(s.items.member.since, s.now), c, .Items { msg: .CloseMember })
             } else {
                 if phase == .NoCode { app.look.wrap(mut v, "none", s.t("No code here for this login."), app.look.CALLOUT, c.soft) }
                 v.key(.Enter, ui.Mods {}, .Items { msg: .ShareMember })

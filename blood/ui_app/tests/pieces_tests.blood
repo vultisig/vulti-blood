@@ -746,7 +746,13 @@ test "a Lock leaves the ask that is up where it is, also while it is being share
             app.items.close(mut w.s)
             assert up(w) == "two" && w.s.items.asked.waits.len() == 1 && w.s.items.asked.waits[0].piece.id == "one"
         }
+        // The clock counts whole seconds: at the second of them it may be no more than one and a bit. Share and Show code are alive then, closing is not.
         later(mut w, 2)
+        w.scene.input_with(mut w.s, .Key { key: .Escape }, app.draw, app.walk.on)
+        app.work(mut w.s)
+        assert up(w) == "two" && answers(w.s) == "" && app.asks_soon(w.s)
+        later(mut w, 1)
+        assert !app.asks_soon(w.s)
         w.scene.input_with(mut w.s, .Key { key: .Escape }, app.draw, app.walk.on)
         app.work(mut w.s)
         assert up(w) == "one" && answers(w.s) == "two no"

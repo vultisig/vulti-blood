@@ -27,8 +27,11 @@ pub struct CodeWaits { piece: app.pieces.Piece, from: u8 }
 const TAKES_OVER: u64 = 2
 const WAIT_MOST: u64 = 32
 fn taken_over(since: u64, now: u64) -> bool { since == 0 || now >= since + TAKES_OVER }
+/// Closing declines, and who closes the code they have just shared may not have seen that another asks: two whole seconds at the least, which a clock of seconds
+/// has over at the third.
+fn closes_now(since: u64, now: u64) -> bool { since == 0 || now > since + TAKES_OVER }
 /// A dead button comes alive by itself.
-fn asks_soon(s: App) -> bool { (s.items.asked.piece.is_some() && !taken_over(s.items.asked.since, s.now)) || (!s.items.member.id.is_empty() && !taken_over(s.items.member.since, s.now)) }
+fn asks_soon(s: App) -> bool { (s.items.asked.piece.is_some() && !closes_now(s.items.asked.since, s.now)) || (!s.items.member.id.is_empty() && !closes_now(s.items.member.since, s.now)) }
 fn same_login(a: app.pieces.Piece, b: app.pieces.Piece) -> bool { a.host == b.host && a.username == b.username && a.totp.fixed == b.totp.fixed }
 /// So long the page stays after the code came up, in nanoseconds; and in whole seconds, should its end never be told.
 const STAYS_NS: i64 = 700000000
@@ -378,7 +381,7 @@ fn copy_ask(mut s: App, mut c: ui.Cmds<Msg>) {
 
 /// Done, Esc: a device whose field still waits hears that there is no code.
 fn close_code(mut s: App) needs { app.device.Disk } {
-    if !std.mem.replace(mut s.items.asked.closes, false) || s.items.asked.stays(s.now) || !taken_over(s.items.asked.since, s.now) { return }
+    if !std.mem.replace(mut s.items.asked.closes, false) || s.items.asked.stays(s.now) || !closes_now(s.items.asked.since, s.now) { return }
     let .Some(p) = s.piece_asked() else { return }
     defer p.wipe()
     if s.items.asked.back { s.items.split.deny(p.id, s.now) }
@@ -463,7 +466,7 @@ pub fn draw_code_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                     app.look.button(mut v, "share", s.t("Share"), .Primary, may, c, .Items { msg: .ShowCode })
                 } else {
                     if asks { app.look.button(mut v, "show", s.t(if p.totp.fixed { "Show CVV" } else { "Show code" }), .Primary, may, c, .Items { msg: .ShowCode }) }
-                    app.look.button(mut v, "done", s.t(if others_ask(s) { "Next" } else { "Done" }), .Secondary, !a.stays(s.now) && taken_over(a.since, s.now), c, .Items { msg: .CloseCode })
+                    app.look.button(mut v, "done", s.t(if others_ask(s) { "Next" } else { "Done" }), .Secondary, !a.stays(s.now) && closes_now(a.since, s.now), c, .Items { msg: .CloseCode })
                 }
             }
         }
