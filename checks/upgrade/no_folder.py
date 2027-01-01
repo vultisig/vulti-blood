@@ -41,6 +41,8 @@ def start(what, prepare, want):
 for layout in ("flat", "homes", "two"): start(f"{version}'s store, {layout}", less(layout=layout), "the vault")
 for layout in ("homes", "two"):
     start(f"the app's own folder gone, {layout}", less("Support/own", layout=layout), "not told"); start(f"all of Application Support gone, {layout}", less("Support", layout=layout), "not told"); start(f"the group's gone, {layout}", less("group", layout=layout), "not told")
+# A store from before there were homes has nothing in one place that tells of the other: the vault is offered, and no name opens it, as in the released app.
+start("the app's own folder gone, flat", less("Support/own", layout="flat"), "the vault"); start("all of Application Support gone, flat", less("Support", layout="flat"), "the vault")
 start("a new phone, without Application Support", lambda f: (f / "group").mkdir(), "welcome")
 start("a new phone, with it", lambda f: ((f / "group").mkdir(), (f / "Support").mkdir()), "welcome")
 start("an empty folder of ours beside a group with a vault", lambda f: (store(f), shutil.rmtree(f / "Support/own"), (f / "Support/own").mkdir()), "not told")
