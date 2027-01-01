@@ -197,6 +197,17 @@ test "a member changes a login of its own that this device has not heard of: it 
         assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
         t.pass(6)
         assert app.auto_tests.waiting(t.a) == 1 && !app.auto_tests.there(t.a, "then.example") && t.a.w.s.sharing.auto.later.len() == 1
+        // To and fro: each had called it settled, when the other one had it.
+        app.adding_tests.lock(mut t.a, t.wire)
+        t.meet("Phone B", "Mac A")
+        t.pass(12)
+        assert app.auto_tests.waiting(t.a) == 0 && app.auto_tests.waiting(t.b) == 1
+        app.adding_tests.lock(mut t.b, t.wire)
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(12)
+        assert app.auto_tests.waiting(t.a) == 1 && app.auto_tests.waiting(t.b) == 0 && !app.auto_tests.there(t.a, "then.example")
         comes(mut t, seal(t.a, "then.example", "eve"))
         assert app.auto_tests.waiting(t.a) == 0 && password(t.a, "then.example") == "Test-1!from eve" && t.a.w.s.open.contents.pending.len() == 2
 

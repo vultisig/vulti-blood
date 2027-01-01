@@ -439,7 +439,7 @@ pub fn Taking.keep_later(t: Taking, mut s: app.App, from: str) -> bool needs { a
     for i in t.later {
         let item = mark.clone()
         for b in t.saves[i] { item.push(b) }
-        let c = app.inbox.Carried { name: "", hash: app.inbox.hash_of(item), item, member: if i < t.whose.len() { t.whose[i].clone() } else { t.member.clone() }, waits: true }
+        let c = app.inbox.Carried { name: "", hash: app.inbox.hash_of(item), item, member: if i < t.whose.len() { t.whose[i].clone() } else { t.member.clone() } }
         if !held.contains(c.hash) {
             if !t.member.is_empty() && hers >= HELD_MOST { return false }
             hers += 1

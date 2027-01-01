@@ -92,6 +92,7 @@ class Device:
     def is_(s, pattern): a = s.states(); return bool(a and re.search(pattern, a[-1][1]))
     def last(s): a = s.states(); return a[-1][1] if a else "nothing"
 class Ours(Device):
+    dir = property(lambda s: new / s.name)
     area = "region.json"
     def start(s):
         s.runs += 1; s.log = new / f"{s.name}{s.runs}.log"; s.script = new / f"{s.name}{s.runs}.script"; s.script.write_text("wait\tlocked\t9\n"); s.n = 1; (new / s.name).mkdir(exist_ok=True)
@@ -307,6 +308,12 @@ def changed(devs, g):
     t = g.saves(h, one); told("a save of the guest's is in the vault on A", soon(lambda: a.has(h, one), 75, t)); time.sleep(4); a.close(); g.changes(h, one, two); time.sleep(1); b.start(), c.start(); t = opens(b, c, "second"); told("B and C are open, without A: the guest is with B", since(b, with_guest(b), t, 75)); time.sleep(6)
     say("B has not taken the change for a login of its own", not b.has(h, two)); print("     B says:", b.last()[:170], flush=True)
     b.lock(); c.close(); a.start(); opens(a, b, "third"); told("A is there: B has the login", soon(lambda: b.has(h, one) or b.has(h, two), 30, time.time())); time.sleep(8); say("as it was, for nobody has said yes to the change", b.has(h, one) and a.has(h, one)); print("     A says:", a.last()[:170], flush=True)
+def file(devs, g):
+    """A file of MB megabytes (3) is shared after the share: from the press until it lies whole on the guest's disk. Its name is the file's, so that each is told from what was there."""
+    a, *rest = devs; shared_once(devs, g); told("the guest is with A", since(a, with_guest(a), time.time(), 70)); at = g.dir / ("store/member/blobs" if guest in AGENTS else "member/blobs"); n = int(float(env.get("MB", "3")) * 1e6)
+    for k in range(int(env.get("N", "3"))):
+        was = set(at.iterdir()) if at.exists() else set(); f = new / f"given{k}.bin"; f.write_bytes(os.urandom(n)); a.do(f"give\t{f}", "press\tSave\t9", f"isfile\t{f.name}\t20", "nav\tback", may=True); a.do("press\tFiles", "rest\t0.3"); row = re.findall(rf"AXButton ({f.stem}[^\n]*)", a.tree()); a.do(f"press\t{row[0].strip() if row else f.name}", "rest\t0.3"); t = time.time(); a.do("press\tShared")
+        told(f"{n / 1e6:g} MB, shared on A: whole with the guest", soon(lambda: at.exists() and any(x.stat().st_size >= n for x in set(at.iterdir()) - was), 120, t)); a.do("nav\tback", may=True)
 def own(devs, g):
     """The guest has a vault of its own, on two devices, made before; then as `found`."""
     global V, owners
