@@ -381,7 +381,7 @@ round: what an earlier session left is a round of its own~app/work.blood~/^    \
 waits: it goes by its size as the others~app/flow.blood~s/^    put_last(parts, last)?$/    put_last(parts, [])?/~what waits for the owner goes to another device behind
 waits: of many parts it stays in its own~app/flow.blood~s/^        if go.is_empty() { continue }$/        if go.is_empty() || !few { continue }/~what waits for the owner goes to another device behind
 waits: in no order while the log is not read~app/flow.blood~s/^    if !read \&\& parts.len() > 1 \&\& .*$/    if !read { return parts.to_vec() }/~what waits for the owner goes to another device behind
-waits: a locked device sends all in one~app/core/auto.blood~s/^    app.put_last(parts, app.beside.unsure(parts)?)?$/    parts/~a locked device sends the smallest first
+waits: a locked device sends all in one~app/core/auto.blood~s/^    app.put_last(parts, app.beside.unsure(parts)?)?$/    parts.to_vec()/~a locked device sends the smallest first
 waits: a locked device does not know what waited~app/core/beside.blood~s/came.contains(id) || tags.contains(tag_of_record(id))/came.contains(id)/~a locked device sends the smallest first
 waits: what is retired goes before what takes its place~app/flow.blood~s/^        if few { for k in \["retired", "batches"\] .*$//~what a locked device took of a login that was changed elsewhere
 waits: the tags of what waits go before the newest~app/core/beside.blood~s/^    let out: Vec<str> = \[\]$/    let out: Vec<str> = [tag_of_record(p.record) for p in c.pending]/~what waits for the owner has its tag
