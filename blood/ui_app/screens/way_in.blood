@@ -467,12 +467,17 @@ fn lattice(s: App, mut v: ui.View<Msg>, c: app.look.Ink, width: f32, height: f32
 fn setups(os: app.os.Os) -> Vec<(u8, [str; 3], str, str)> {
     let here = if os.phone() { "iphone" } else { "laptopcomputer" }
     let other = if os.phone() { "laptopcomputer" } else { "iphone" }
-    [
+    let all: Vec<(u8, [str; 3], str, str)> = [
         (1, [here.clone(), "key.horizontal.fill", "externaldrive"], "This computer and a picture key", "Use the picture each time you open the vault"),
         (2, [here.clone(), other.clone(), "key.horizontal.fill"], "This computer, a phone and an emergency key", "Plus an emergency key, if a device is lost"),
         (3, [here, other, "iphone"], "This computer and two phones", "Recommended. Any two of them open the vault"),
     ]
+    if os == .Ios { all.push((app.system.WITH_WATCH, ["iphone", "applewatch", "qrcode"], "This device, a watch and a QR code", "Your watch opens the vault when it's near")) }
+    all
 }
+
+/// Whether `devices` can be chosen: one to three, or this iPhone with its watch.
+fn App.has_setup(s: App, devices: u8) -> bool { (devices >= 1 && devices <= 3) || (devices == app.system.WITH_WATCH && app.system.can_set_up_watch(s)) }
 
 fn App.choosing_setup(s: App) -> bool {
     s.devices == 0 && (s.screen is .VaultName { create: true } | .NoSuchVault)
@@ -481,7 +486,7 @@ fn App.choosing_setup(s: App) -> bool {
 fn setup_label(s: App, devices: u8, spoken: str) -> str {
     // Existing translations give the full configuration in the local language.
     if s.words.language != "en" { return s.t(spoken) }
-    match devices { 3 => "Three devices", 2 => "Two devices and a key", _ => "One device and a key" }
+    match devices { app.system.WITH_WATCH => "This phone and a watch", 3 => "Three devices", 2 => "Two devices and a key", _ => "One device and a key" }
 }
 
 fn setup_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
@@ -489,27 +494,31 @@ fn setup_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let width = std.num.clamp(s.w-48.0,180.0,326.0)
     let compact = s.h < 640.0
     v.col("setups", ui.Box { w: .Fixed { pt: width }, gap: 8.0, align: .Center }) { mut v =>
-        for i in 0..3 {
-            let (devices, _, spoken, line) = choices[2-i]
+        for i in [2u64, 1, 3, 0] {
+            // The fourth is an iPhone's alone.
+            if i >= choices.len() { continue }
+            let (devices, _, spoken, line) = choices[i]
+            if devices == app.system.WITH_WATCH && !app.system.lists_watch(s) { continue }
+            let soon = !s.has_setup(devices)
             let picked = s.setup_choice == devices
             let title = setup_label(s,devices,spoken)
-            let icon = match devices { 3 => "laptopcomputer.and.iphone", 2 => "key.horizontal.fill", _ => "key.fill" }
+            let icon = match devices { 3 => "laptopcomputer.and.iphone", 2 => "key.horizontal.fill", app.system.WITH_WATCH => "applewatch", _ => "key.fill" }
             let height: f32 = if s.words.language != "en" { 72.0 } else if compact { 44.0 } else { 48.0 }
             let st = ui.Style {
                 bg: .Some(c.raised), hover_bg: .Some(app.look.mixed(c.raised,c.primary,0.08)), radius: 15.0
                 border_w: if picked { 1.5 } else { 0.75 }, border: .Some(if picked { c.primary } else { app.look.mixed(c.surface, c.line, 0.53) })
             }
             v.stack("s$devices", ui.Box { h: .Fixed { pt: height } }) { mut v =>
-                app.look.press(mut v, "do", "${s.t(spoken)}. ${s.t(line)}", st, .PreviewSetup { devices })
-                v.describe(if picked { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+                app.look.press(mut v, "do", "${s.t(spoken)}. ${s.t(line)}${if soon { ". ${s.t("Soon")}" } else { "" }}", st, .PreviewSetup { devices })
+                v.describe(if soon { ui.DISABLED } else if picked { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
                 v.row("face",ui.Box { h: .Fill, pad: ui.Insets { left: 15.0, right: 14.0, top: 0.0, bottom: 0.0 }, gap: 10.0, align: .Center }) { mut v =>
                     v.decorative()
                     v.row("symbol",ui.Box { w: .Fixed { pt: 24.0 }, align: .Center, justify: .Center }) { mut v =>
                         app.look.symbol(mut v,"icon",icon,15.0,c.primary)
                     }
                     let pt: f32 = if s.words.os.phone() { if width < 300.0 { 11.5 } else { 12.0 } } else { 15.0 }
-                    v.text_box("title",title,.Fill,.Hug,v.style(ui.Style { font: app.look.font(pt,if picked { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }),color: .Some(c.text) }))
-                    if picked { app.look.symbol(mut v,"check","checkmark.circle.fill",15.0,c.primary) }
+                    v.text_box("title",title,.Fill,.Hug,v.style(ui.Style { font: app.look.font(pt,if picked { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }),color: .Some(if soon { c.quiet } else { c.text }) }))
+                    if soon { app.look.say(mut v, "soon", s.t("Soon"), app.look.SMALL, ui.FACE_REGULAR, c.quiet) } else if picked { app.look.symbol(mut v,"check","checkmark.circle.fill",15.0,c.primary) }
                     else { v.spacer("check",.Fixed { pt: 20.0 },.Fixed { pt: 1.0 }) }
                 }
             }
@@ -625,7 +634,8 @@ fn draw_name(s: App, mut v: ui.View<Msg>, create: bool, c: app.look.Ink) {
 fn draw_code_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     page(s, mut v, 28.0) { mut v =>
         if s.form_is_picture() { draw_picture_form(s, mut v, c); return }
-        intro_guide(s, mut v, s.t("Make an emergency code"), s.t("If you lose a device, it gets you back in"), c)
+        let watch = s.step == .Code
+        intro_guide(s, mut v, s.t(if watch { "Your QR code" } else { "Make an emergency code" }), s.t(if watch { "It opens the vault when your watch can't" } else { "If you lose a device, it gets you back in" }), c)
         v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v =>
             if s.offers_picture() { draw_forms(s, mut v, c) }
             secret(s, mut v, PHRASE, s.t("Passphrase"), "lock", 60.0, false, true, c)
@@ -642,7 +652,8 @@ fn draw_code_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
         v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
             say_button(s, mut v, "go", "Make code", .Primary, s.ready(), c, .Submit)
-            say_button(s, mut v, "other", "Saved on my other device", .Quiet, true, c, .SavedElsewhere)
+            if watch { say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done) }
+            else { say_button(s, mut v, "other", "Saved on my other device", .Quiet, true, c, .SavedElsewhere) }
         }
     }
 }
@@ -672,7 +683,7 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     page(s, mut v, 16.0) { mut v =>
         let made = s.step == .Made
         intro_art(s,mut v,c)
-        app.look.guide(mut v, s.t("Your emergency code"), "", c)
+        app.look.guide(mut v, s.t(if s.step == .Code { "Your QR code" } else { "Your emergency code" }), "", c)
         if made && !s.system.keys.line.is_empty() { app.look.hint(mut v, "line", s.system.keys.line, c) }
         app.look.code(mut v, s.code, s.t("Vulti code"), 280.0, c)
         // A tap gesture in the Swift: for the mouse and a screen reader, and no stop of Tab.
@@ -680,7 +691,7 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         key_drags(s, mut v)
         v.no_tab_stop()
         v.describe_help(s.t("Shows it full screen"))
-        app.look.warning(mut v, "warn", s.t("With its passphrase and one of your devices, this opens the vault. Keep it off your devices."), c)
+        app.look.warning(mut v, "warn", s.t(if s.step == .Code { "With its passphrase and this device, this opens the vault. Print it, or keep it on another screen. Not on this device." } else { "With its passphrase and one of your devices, this opens the vault. Keep it off your devices." }), c)
         if !s.picture_error.is_empty() { app.look.hint(mut v, "why", s.t(s.picture_error), c) }
         save_buttons(s, mut v, c)
         if made && s.sharing.pics.live.on {
@@ -708,10 +719,10 @@ pub fn App.copy_saved(mut s: App, path: str) {
 fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.scroll("in", ui.Box { h: .Fill }) { mut v => v.col("mid", ui.Box { min_h: if s.words.os == .Android { s.h } else { 0.0 }, gap: 14.0, align: .Center, justify: if s.words.os == .Android { .Center } else { .Start }, pad: ui.Insets { left: 24.0, top: s.title_bar() + 13.5, right: 24.0, bottom: 24.0 } }) { mut v =>
         let made = s.picture.is_some()
-        let more = s.on_shared_key()
-        let hint = if s.hiding { "" } else if !made { s.t("Choose a picture to hide it in") } else if !more { s.t("This picture opens your vault. Save it in two places, away from this device.") } else if s.sharing.pics.from.is_empty() { "" } else { s.words.with("Made on {0}", [s.called(s.sharing.pics.from)]) }
+        let (more, spare) = (s.on_shared_key(), s.step == .Spare)
+        let hint = if s.hiding { "" } else if !made { s.t("Choose a picture to hide it in") } else if spare { s.t("Your spare, for when the QR code is lost") } else if !more { s.t("This picture opens your vault. Save it in two places, away from this device.") } else if s.sharing.pics.from.is_empty() { "" } else { s.words.with("Made on {0}", [s.called(s.sharing.pics.from)]) }
         if !made && !s.hiding { intro_art(s,mut v,c) }
-        app.look.guide(mut v, s.t(if more { "Your emergency key" } else { "Your key" }), hint, c)
+        app.look.guide(mut v, s.t(if more { "Your emergency key" } else if spare { "Your picture key" } else { "Your key" }), hint, c)
         if s.step == .Made && !s.code.is_empty() && !s.hiding {
             say_button(s, mut v, "code", "Show QR code", .Quiet, true, c, .System { msg: .ShowCopy { picture: false } })
         }
@@ -724,6 +735,13 @@ fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if made {
             draw_key_art(s, mut v, c)
             if more { draw_shared_key(s, mut v, c); return }
+            if spare {
+                app.look.warning(mut v, "warn", s.t("With this device, this picture opens the vault, with no passphrase. Keep it off this device, somewhere other than the QR code."), c)
+                if !s.picture_error.is_empty() { app.look.hint(mut v, "why", s.t(s.picture_error), c) }
+                save_buttons(s, mut v, c)
+                say_button(s, mut v, "check", "Check key", .Primary, true, c, .ToCheck)
+                return
+            }
             app.look.warning(mut v, "warn", s.t("Without this picture nobody can open this vault, not even on this device."), c)
             if !s.picture_error.is_empty() { app.look.hint(mut v, "why", s.t(s.picture_error), c) }
             let enough = s.pictures_kept >= COPIES
@@ -756,10 +774,10 @@ fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 fn draw_check(s: App, mut v: ui.View<Msg>, code: bool, c: app.look.Ink) {
-    let new = s.step == .Made || s.step == .Setup
+    let new = s.step == .Made || s.step == .Setup || s.step == .Code || s.step == .CheckSpare
     let picture = s.checks_picture()
     page(s, mut v, 24.0) { mut v =>
-        intro_guide(s, mut v, s.t(if !new { "Check your key" } else if picture { "Check your emergency key" } else { "Check your emergency code" }), s.t(if !new { "Choose or drop one of the copies you saved" } else if code { "Enter its passphrase" } else if picture { "Choose or drop the picture you saved" } else { "Scan the QR you saved, or choose its image" }), c)
+        intro_guide(s, mut v, s.t(if s.step == .Code { "Check your QR code" } else if s.step == .CheckSpare { "Check your picture key" } else if !new { "Check your key" } else if picture { "Check your emergency key" } else { "Check your emergency code" }), s.t(if !new { "Choose or drop one of the copies you saved" } else if code { "Enter its passphrase" } else if picture { "Choose or drop the picture you saved" } else { "Scan the QR you saved, or choose its image" }), c)
         if s.is_reading() { ui.kit.spinner(mut v, "busy", 24.0, c.primary) }
         if !s.check_error.is_empty() { app.look.say(mut v, "why", s.check_error, app.look.CALLOUT, ui.FACE_MEDIUM, c.error) }
         if code {
@@ -865,7 +883,7 @@ fn check_buttons(s: App, mut v: ui.View<Msg>, picture: bool, c: app.look.Ink, fi
     if !picture { check_scan_action(s, mut v, on, c, fits_scan) }
     choose_image(s, mut v, "Choose image", on, c, room)
     // The key of a vault on one device has no code, and a picture can't be scanned.
-    if picture && s.step != .CheckPicture && s.step != .Copy { check_scan_action(s, mut v, on, c, fits_scan) }
+    if picture && s.step != .CheckPicture && s.step != .CheckSpare && s.step != .Copy { check_scan_action(s, mut v, on, c, fits_scan) }
 }
 fn check_scan_action(s: App, mut v: ui.View<Msg>, on: bool, c: app.look.Ink, fits: bool) {
     if fits { app.look.button(mut v, "scan", s.t("Scan"), .Secondary, on, c, .ScanCheck { on: true }, "qrcode.viewfinder") }
@@ -996,11 +1014,12 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             let writing = s.sharing.auto_on || s.sharing.auto_at.is_some()
             // Not off while something else is saved: what is pressed then waits for that (`work`).
             let on = !s.sharing.busy && !writing
-            intro_guide(s, mut v, s.t("Back up your vault"), s.t("If this device is lost, the backup and your picture bring the vault back."), c)
+            let watch = s.system.wrist.setup
+            intro_guide(s, mut v, s.t("Back up your vault"), s.t(if watch { "Your keys open the vault but hold none of it. If this device is lost, only a backup brings your passwords back." } else { "If this device is lost, the backup and your picture bring the vault back." }), c)
             if s.came_from == .Renewed { app.look.hint(mut v, "old", s.t(BOTH_PICTURES), c) }
             if s.came_from == .Restored { app.look.hint(mut v, "ssh", s.t("SSH keys that Vulti signs with are not in a backup. Make new ones."), c) }
-            app.look.warning(mut v, "warn", s.t("This backup and your picture open the vault. Never keep both in one place or one account."), c)
-            app.look.hint(mut v, "older", s.t("Restore it with this version of Vulti or a later one. Older versions can't."), c)
+            if !watch { app.look.warning(mut v, "warn", s.t("This backup and your picture open the vault. Never keep both in one place or one account."), c) }
+            if !watch { app.look.hint(mut v, "older", s.t("Restore it with this version of Vulti or a later one. Older versions can't."), c) }
             if s.sharing.auto_failed { app.look.say(mut v, "failed", s.auto_said(), app.look.CALLOUT, ui.FACE_MEDIUM, c.error) }
             // In a place of its own: what is under it stays where it is, also under a finger.
             v.col("wait", ui.Box { w: .Fixed { pt: 24.0 }, h: .Fixed { pt: 24.0 } }) { mut v => if !on { ui.kit.spinner(mut v, "busy", 24.0, c.primary) } }
@@ -1008,7 +1027,9 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
                 say_button(s, mut v, "auto", "Back up automatically…", .Primary, on, c, .Sharing { msg: .AutoFolder })
                 say_button(s, mut v, "one", "Save a backup…", .Quiet, on, c, .Sharing { msg: .Backup })
-                say_button(s, mut v, "lock", "Lock", .Quiet, true, c, .Lock)
+                // A vault that keeps its code owes none at once (decision 83 leaves a phone with a watch as it was).
+                if watch { say_button(s, mut v, "later", "Not now", .Quiet, on, c, .NotNow) }
+                else { say_button(s, mut v, "lock", "Lock", .Quiet, true, c, .Lock) }
             }
         },
         .SecondDevice => {

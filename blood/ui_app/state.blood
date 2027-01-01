@@ -63,6 +63,8 @@ pub fn Screen.kind(s: Screen) -> str {
     Setup
     /// An emergency key that was just exported (`app.system.Keys`).
     Made
+    /// A new vault with a watch: its code, then the code read back; and its spare picture, then that read back.
+    Code, Spare, CheckSpare
 }
 
 /// The places the new picture is saved in before the app goes on.
@@ -627,7 +629,7 @@ pub fn App.stop(mut s: App) {
     s.pictures_kept = 0
     s.kept_at = []
     // An open vault may owe its first backup still.
-    if !s.open.there() { s.end_proof() }
+    if !s.open.there() { s.end_proof(); app.system.setup_over(mut s) }
     s.drop_picture()
     s.hiding = false
     s.forget_image()
@@ -701,6 +703,7 @@ pub fn App.close(mut s: App) {
     s.frames.wipe()
     // The toolkit took the copy at the end of the turn it was asked in; what is on the clipboard has its minute.
     if s.clip is .Some(cell) { cell.clear() }
+    app.system.setup_over(mut s)
     s.stop()
     s.end_proof()
     s.came_from = .None
@@ -753,6 +756,7 @@ pub fn App.rest(mut s: App) { s.screen = if s.open.there() { .Unlocked } else { 
 /// The setup's page of the backup is done with (`backupStepDone`).
 pub fn App.backup_step_done(mut s: App) {
     if s.screen != .KeepBackup || s.open.stored.owes_backup() || s.open.stored.boxes_lost { return }
+    app.system.setup_over(mut s)
     s.screen = if s.came_from == .New { .SecondDevice } else { .Unlocked }
     // What is to be said of the old picture is said now that there is a new backup (`first_backup_turn`).
     if s.came_from != .Renewed { s.came_from = .None }
@@ -1265,7 +1269,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Scan => { let keep = s.step; if s.unread || s.incoming.pairing || keep != .None { return }; s.stop(); s.screen = .Scanning }
         .BackupAction { action } => s.backup_action(action),
         .PreviewSetup { devices } => {
-            if s.choosing_setup() && devices >= 1 && devices <= 3 && s.setup_choice != devices {
+            if s.choosing_setup() && s.has_setup(devices) && s.setup_choice != devices {
                 s.setup_choice = devices
                 // Pull the new symbols in without winding the orbit back.
                 s.lesson.seconds = 0.0
@@ -1273,7 +1277,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
         .Setup { devices } => if !s.incoming.reading {
             if s.incoming.file.is_empty() {
-                if s.choosing_setup() && devices == s.setup_choice && devices >= 1 && devices <= 3 { s.devices = devices }
+                if s.choosing_setup() && devices == s.setup_choice && s.has_setup(devices) { s.devices = devices }
             }
             else if s.choosing_setup() && !s.has_main && !s.open.there() && !s.sharing.busy && !s.saving() && devices >= 1 && devices <= 3 {
                 s.incoming.devices = devices
@@ -1281,7 +1285,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             }
         },
         .Submit => submit(mut s, mut c),
-        .Done => { app.system.wrist_done(mut s); s.picker.page = .None; s.wants_third = false; s.clear_backup(); s.stop(); empty(mut s.fields[GET]); s.rest() }
+        .Done => { app.system.wrist_done(mut s); s.picker.page = .None; s.wants_third = false; let next = app.system.setup_page_left(mut s); s.clear_backup(); s.stop(); empty(mut s.fields[GET]); s.rest(); if next is .Some(page) { s.screen = page.clone() } }
         .Get => get_pressed(mut s, false),
         .Pick { n } => { s.hide(); s.picked = .Some(n); s.todo.push(.Items { work: .CodePicked }) }
         .NotPicked => { s.hide(); s.picked = .None }
@@ -1293,14 +1297,15 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         // The check's camera, and back to the choice (`scanForCheck`, `leaveCheckScan`, EmergencyModel.swift:550 to 563).
         .ScanCheck { on } => if on { if s.screen == (Screen.CheckKey { code: false }) && !s.is_reading() { s.check_error = ""; s.screen = .CheckScan } }
             else if s.screen == .CheckScan { s.check_error = ""; s.screen = .CheckKey { code: false } },
-        .ToCheck => if s.step == .Picture && s.picture.is_some() {
+        .ToCheck => if s.step == .Spare { if s.screen == .EmergencyPicture && s.picture.is_some() { s.check_error = ""; s.step = .CheckSpare; s.screen = .CheckKey { code: false } } }
+        else if s.step == .Picture && s.picture.is_some() {
             // One copy is no copy: a lost picture is a lost vault.
             if s.pictures_kept >= COPIES { s.check_error = ""; s.step = .CheckPicture; s.screen = .CheckKey { code: false } }
         }
             else if s.key_ends_checked() && (s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some() && !s.key_waits()) || (s.screen is .Sharing { screen: .PictureMadeOn { .. } } && !s.sharing.pics.receiving)) { s.check_error = ""; s.screen = .CheckKey { code: false } },
         .SaveKey => if s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some()) { s.todo.push(.SaveKey) },
         .KeyToPhotos => if s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some()) { s.todo.push(.KeyToPhotos) },
-        .NotNow => { if s.screen == .KeepBackup && s.open.stored.boxes_lost { s.screen = .Unlocked } else if s.screen == .SecondDevice { s.wants_third = false; s.screen = .Unlocked } }
+        .NotNow => { if s.screen == .KeepBackup && s.open.stored.boxes_lost { s.screen = .Unlocked } else if s.screen == .KeepBackup && s.system.wrist.setup { s.backup_step_done() } else if s.screen == .SecondDevice { s.wants_third = false; s.screen = .Unlocked } }
         .Image { bytes } => {
             if s.screen == .CheckScan { s.screen = .CheckKey { code: false } }
             if s.screen is .Scanning || s.screen is .KeyOpen || s.screen is .CheckKey { .. } || s.screen == .EmergencyPicture || s.screen == .Locked {
@@ -1638,7 +1643,9 @@ pub fn App.check_idle(mut s: App, idle: u64) {
     s.look_idle = false
     if !s.open.there() || s.system.grant.is_some() { return }
     let since = std.num.min(idle, (s.now - std.num.min(std.num.max(s.synced_at, s.opened_at), s.now)) * 1000)
-    if app.autolock.due(since, s.in_flow(), app.system.asked(s)) { s.todo.push(.Lock) }
+    // A watch that never answers must not keep the vault open for ever: it is waited for as an ask is.
+    let waits = app.system.waits_for_person(s)
+    if app.autolock.due(since, s.other_flow() || (app.system.wrist_on(s) && !waits), app.system.asked(s) || waits) { s.todo.push(.Lock) }
 }
 
 /// A pair, a share or a sync that is not over: it ends by itself.
@@ -1660,7 +1667,9 @@ fn transfer_screen(screen: Screen) -> bool {
     }
 }
 
-fn App.in_flow(s: App) -> bool { (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || s.system.export.on() || app.system.wrist_on(s) || s.sharing.share.holds() || s.sharing.joining.on() }
+fn App.in_flow(s: App) -> bool { s.other_flow() || app.system.wrist_on(s) }
+/// The same without the watch.
+fn App.other_flow(s: App) -> bool { (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || s.system.export.on() || s.sharing.share.holds() || s.sharing.joining.on() }
 
 /// Nothing is revealed any more.
 pub fn App.hide(mut s: App) { leave_file(mut s); s.reveal = ""; s.unfit = ""; if s.seen is .Some(cell) { cell.clear() } }
@@ -1745,7 +1754,7 @@ fn submit(mut s: App, mut _c: ui.Cmds<Msg>) {
             else { s.screen = .Working { title: "" }; s.todo.push(.ShowCode) }
         }
         .NoSuchVault => { s.screen = .Working { title: s.t("Creating vault") }; s.todo.push(.Create) }
-        .EmergencyForm => if s.form_is_picture() { s.to_picture() } else if s.step == .Setup { s.todo.push(.MakeCode) },
+        .EmergencyForm => if s.form_is_picture() { s.to_picture() } else if s.step == .Setup || s.step == .Code { s.todo.push(.MakeCode) },
         .CheckKey { .. } => s.todo.push(.CheckCode),
         .EmergencyOpen { .. } => { s.screen = .Working { title: "" }; s.todo.push(.OpenVault) }
         _ => ()

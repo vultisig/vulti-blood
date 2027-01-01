@@ -7,6 +7,7 @@ then talk to each other. Called by drop-in.sh; changes text only and stops when 
 
 - The watch target alone takes bindings/blood/vulti_ffi.swift and bindings/blood/VultiBloodWatch.xcframework,
   in project.yml and in Vulti.xcodeproj. No file of apple/Watch changes but for its names.
+- Both apps have the version and the build of release/version.
 - org.vulti.app -> org.vulti.blood and the like (reports/handoff/mac/APP-IDENTITY.md), in all that the
   iPhone and watch apps are made of. It ends by looking for what is left.
 """
@@ -57,6 +58,12 @@ if not rust:
         p = once(p, f"\n\t\t\t\t{old[1]} /* {name} */,\n", f"\n\t\t\t\t{old[1]} /* {name} */,\n\t\t\t\t{new} /* {now.rsplit('/', 1)[1]} */,\n", f"the group of {name}")
     y = once(y, 'watchOS: "10.0"', f'watchOS: "{floor}"', "project.yml, the watch's floor")
     p = once(p, "WATCHOS_DEPLOYMENT_TARGET = 10.0;", f"WATCHOS_DEPLOYMENT_TARGET = {floor};", "the watch's floor", 2)
+
+# ---------------------------------------------------------------- the version: release/version, as every app of this repository
+said = dict(re.findall(r"(?m)^(VERSION|BUILD)=(\S+)$", (Path(__file__).resolve().parents[1] / "release/version").read_text()))
+for key, now in (("MARKETING_VERSION", said["VERSION"]), ("CURRENT_PROJECT_VERSION", said["BUILD"])):
+    y, a = re.subn(rf'(?m)^    {key}: "[0-9.]+"$', f'    {key}: "{now}"', y); p, b = re.subn(rf"(?m)^(\t+{key} = )[0-9.]+;$", rf"\g<1>{now};", p)
+    if (a, b) != (1, 2): die(f"{key} is in project.yml {a} times and in the Xcode project {b} times, not once and twice")
 
 # ---------------------------------------------------------------- names
 RENAME = [("org.vulti.app", "org.vulti.blood"), ("org.vulti.otpauth", "org.vulti.blood.otpauth")]

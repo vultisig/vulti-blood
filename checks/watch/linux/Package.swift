@@ -17,6 +17,8 @@ let package = Package(
         .target(name: "RustCore", dependencies: ["rust_ffiFFI"], swiftSettings: old),
         .target(name: "RustPhone", dependencies: ["RustCore", .product(name: "Crypto", package: "swift-crypto")], swiftSettings: old),
         .executableTarget(name: "WatchTalk", dependencies: ["CryptoKit", "Security", "Network", "os", "RustPhone", "vulti_ffiFFI"], swiftSettings: old),
+        .executableTarget(name: "LeakBlood", dependencies: ["CryptoKit", "Security", "Network", "os", "vulti_ffiFFI"], swiftSettings: old),   // the engine alone: LeakWatch.swift
+        .executableTarget(name: "LeakRust", dependencies: ["CryptoKit", "Security", "Network", "os", "rust_ffiFFI"], swiftSettings: old),
         .executableTarget(name: "SpeedBlood", dependencies: ["CryptoKit", "os", "vulti_ffiFFI"], swiftSettings: old),
         .executableTarget(name: "SpeedRust", dependencies: ["CryptoKit", "os", "rust_ffiFFI"], swiftSettings: old),
     ]
