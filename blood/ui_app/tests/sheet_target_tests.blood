@@ -56,7 +56,7 @@ test "iOS sheet actions stay inside the footer with long translations and disabl
     }
 }
 
-test "a phone's two sheet buttons share the footer at every width and text size, and keep a finger's height" {
+test "a phone's two sheet buttons share the footer at every width, and keep a finger's height" {
     for wide in [144.0f32, 176.0, 220.0, 280.0, 360.0, 520.0] {
         for want in [12.0f32, 35.0, 100.0, 380.0] {
             for other in [22.0f32, 310.0] {
@@ -66,10 +66,5 @@ test "a phone's two sheet buttons share the footer at every width and text size,
             }
         }
     }
-    for pt in [10.0f32, 15.0, 30.0, 35.0] {
-        let (_, _, high) = sheet_letters(false, pt)
-        assert high >= 48.0 && high <= 60.0 && high >= app.look.line_of(pt)
-    }
-    let (_, _, high) = sheet_letters(true, 30.0)
-    assert high == 44.0
+    assert sheet_letters(false).2 == 48.0 && sheet_letters(true).2 == 44.0
 }

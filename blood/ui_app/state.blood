@@ -335,9 +335,6 @@ pub struct App {
     /// Identity of draw_bar's root stack. Mobile hosts wrap it in safe-area
     /// stacks, which participate in every descendant's focus key.
     view_root: ui.Id = ui.key("root")
-    /// Android supplies the system scaling curve for this action size.
-    phone_action_pt: f32 = 15.0
-    preview_body_pt: f32 = app.look.BODY
     dark: bool = false
     now: u64 = 0
     w: f32 = 1000.0
