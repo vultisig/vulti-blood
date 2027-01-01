@@ -75,10 +75,10 @@ test "the roster, the log's copy and what came for the lock" {
             for n in [0i64, 1] {
                 let left = std.sync.Shared.new_mutex<i64>(n)
                 defer std.sync.Shared.release_mutex<i64>(move left)
-                provide { app.decoy_slot_tests.Once(d, app.beside.INBOX_LOG, left) } { let _ = app.beside.merge_inbox_log(o.stored) }
+                provide { app.decoy_slot_tests.Once(d, app.beside.INBOX_LOG, left) } { let _ = app.beside.merge_inbox_log(o.stored, o.unlocked) }
                 assert app.device.Disk.read(app.beside.INBOX_LOG) == came
             }
-            assert app.beside.merge_inbox_log(o.stored) == came
+            assert app.beside.merge_inbox_log(o.stored, o.unlocked) == came
         }
     }) }
 }

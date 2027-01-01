@@ -1097,7 +1097,7 @@ fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link }
 fn send_parts(s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     let theirs = r.theirs.whole()
     let parts: Vec<Vec<u8>> = []
-    if opened(s) { parts = app.parts_for(s.open.stored.log, theirs)? }
+    if opened(s) { parts = app.in_order(s, app.parts_for(s.open.stored.log, theirs)?)? }
     else {
         let there = app.beside.held()
         if move there is .Some(x) { let h = move x; defer h.end(); parts = app.parts_for(h.log, theirs)? }
@@ -1122,7 +1122,7 @@ fn is_empty(delta: [u8]) -> bool {
 fn took_records(mut s: app.App, delta: [u8]) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     if is_empty(delta) { return }
     if !opened(s) { if app.beside.take_records(delta) > 0 { s.sharing.auto.held = .None }; return }
-    if app.beside.apply(s.open.stored.log, s.open.stored.vault, delta)? == 0 { return }
+    if app.beside.apply(s.open.stored.log, s.open.stored.vault, app.aside.take(mut s, delta)?)? == 0 { return }
     s.synced_at = s.now
     app.sharing.again(mut s, .None)
 }

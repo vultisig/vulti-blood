@@ -1329,6 +1329,26 @@ fn accepted_id_of_(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
     }
 }
 
+/// 1 where the record in `sealed` is what a locked device or a member saved, else 0, and where it does not open. The session keeps it opened for the reading that comes
+/// next, as that would. For the app in Blood alone: no C name.
+pub fn is_save(h: u64, sealed: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    is_save_(h, sealed)
+}
+
+@inline(never)
+fn is_save_(h: u64, sealed: [u8]) -> i32 {
+    match move std.hot.try_with_box_mut<mac.session.Unlocked, Result<(vault.entry.Entry, bool), vault.Error>>(h, |mut u| try u.session.open_record_cached(sealed)) {
+        .None => mac.held.CLOSED,
+        .Some(.Err(_)) => 0,
+        .Some(.Ok(x)) => {
+            let (e, authored) = move x
+            mac.wire.wipe(mut e)
+            if authored { 0 } else { 1 }
+        },
+    }
+}
+
 /// `UnlockedVault.member_save_allowed`.
 @export("vb_mac_unlocked_vault_member_save_allowed")
 pub fn vb_mac_unlocked_vault_member_save_allowed(h: u64, sealed: [u8], entries: [u8], shared: [u8], mut out: [u8]) -> i32 {
