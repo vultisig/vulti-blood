@@ -16,11 +16,17 @@ def leaves(ns, body, parts):
     has = lambda t, names: any(re.search(rf"(?<![\w.]){re.escape(n)}\b", t) for n in names); mine = set(want)
     for _ in range(6): mine |= {n for n, t in parts if has(t, mine)}
     return has(body, mine)
+def parts_of(t): return [(m[1], t[m.start():(t.find("\n}", m.start()) + 1 or len(t))]) for m in re.finditer(r"^(?:pub )?(?:fn|layer) ([\w.]+)", t, re.M)]
+# A layer of the app's own files that stands on one of those is as they are.
+for f in (w / "app").rglob("*.blood") if any(not x.isdigit() for x in left) else []:
+    t = f.read_text(encoding="utf-8"); ns = re.search(r"^namespace (\S+)", t, re.M)
+    for _ in range(3):
+        for x in [x for x in left if ns and x.startswith(ns[1] + ".")]: left |= {f"{ns[1]}.{n}" for n, body in parts_of(t) if re.search(rf"(?<![\w.]){re.escape(x[len(ns[1]) + 1:])}\(", body) and "." not in n}
 calls, made = [], {}
 for f in sorted((w / "app").rglob("*.blood")):
     s = f.read_text(encoding="utf-8"); ns = re.search(r"^namespace (\S+)", s, re.M)
     if not ns or not HEAD.search(s) or only and ns[1] not in only: continue
-    out, at = "", 0; parts = [(m[1], s[m.start():(s.find("\n}", m.start()) + 1 or len(s))]) for m in re.finditer(r"^(?:pub )?(?:fn|layer) ([\w.]+)", s, re.M)]
+    out, at = "", 0; parts = parts_of(s)
     for m in HEAD.finditer(s):
         e = end(s, m.end()); slow = '@tag("slow")' in m[1]; k = len(calls); limit = re.search(r"ms: (\d+)", m[1])
         if str(k) in left or leaves(ns[1], s[m.end():e], parts): out += s[at:m.start()] + f"pub fn left_{k}() {{}}"; at = e + 1; calls.append((None, f"{ns[1]}: {m[2]}", slow, 0)); continue

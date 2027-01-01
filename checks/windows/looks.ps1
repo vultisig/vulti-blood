@@ -5,7 +5,7 @@ $text = Get-Content -Raw (Join-Path $PSScriptRoot 'by_hand.ps1'); $at = $text.In
 . ([scriptblock]::Create($text.Substring(0, $at))) $exe $folder
 Add-Type -AssemblyName System.Drawing
 Add-Type 'using System; using System.Runtime.InteropServices; public class P { [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; } [StructLayout(LayoutKind.Sequential)] public struct O { public int x, y; } [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out R r); [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r);
-    [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref O o); [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f); [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h); [DllImport("user32.dll")] static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr d, uint f);
+    [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref O o); [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f); [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h); [DllImport("user32.dll")] static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l); [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr d, uint f);
     public static void Size(IntPtr h, int w, int t) { SetProcessDPIAware(); R c, o; GetClientRect(h, out c); GetWindowRect(h, out o); SetWindowPos(h, IntPtr.Zero, 0, 0, w + (o.r - o.l) - c.r, t + (o.b - o.t) - c.b, 4); }
     public static int[] In(IntPtr h) { R c; GetClientRect(h, out c); O o = new O(); ClientToScreen(h, ref o); return new[] { o.x, o.y, c.r, c.b, (int)GetDpiForWindow(h) }; } }'
 function Start-App { $script:p = Start-Process -FilePath $exe -ArgumentList 'window', "`"$folder`"" -WorkingDirectory $folder -PassThru; for ($i = 0; $i -lt 100; $i++) { Start-Sleep -Milliseconds 200; if (Window) { return } }; Bad 'no window' }
@@ -15,6 +15,7 @@ function Picture($n) { Front; [System.Windows.Forms.Cursor]::Position = New-Obje
 try {
     Start-App; if (Find 'Continue' 'Button' 3) { Press 'Continue' }; if (Find 'Got it' 'Button' 1) { Press 'Got it' }; [P]::Size($script:p.MainWindowHandle, 900, 652); Picture 'home'
     Into; Start-Sleep -Seconds 2; Picture 'list'
+    [void][P]::PostMessageW($script:p.MainWindowHandle, 0x20A, [IntPtr](-40 * 65536), [IntPtr](400 * 65536 + 450)); Picture 'list-scrolled'; [void][P]::PostMessageW($script:p.MainWindowHandle, 0x20A, [IntPtr](400 * 65536), [IntPtr](400 * 65536 + 450)); Start-Sleep -Seconds 1
     $x = @(All | Where-Object { $_.name -like 'amber.example*' -and $_.on } | ForEach-Object { $q = $null; if ($_.e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$q)) { $q } }); if (-not $x.Count) { Bad 'no row amber.example' }; $x[0].Invoke(); Start-Sleep -Seconds 1; Picture 'login'
     Press 'Back'; Press 'Settings'; Picture 'settings'; $script:p.Kill(); "$script:good good, 0 bad"
 } catch { Bad "$_ $($_.InvocationInfo.PositionMessage)" }
