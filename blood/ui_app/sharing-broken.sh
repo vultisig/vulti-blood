@@ -219,6 +219,9 @@ mine: Search is not looked for in the names~app/screens/with_me.blood~s/ if q.is
 mine: Send code twice~app/screens/share.blood~s/if code.is_empty() || s.sharing.sending_code || /if code.is_empty() || /~Send code: the
 mine: a menu that did not come is not told~app/groups/sharing.blood~s/s.version += 1; if bad { fail app.call.Fault/s.version += 1; if false { fail app.call.Fault/~Send code: the
 mine: the menu is elsewhere~app/screens/share.blood~s/let y = s.h \* 0.5 + s.share_side() \* 0.5/let y = s.h * 0.5/~Send code: the
+left: a phone is not asked for its time while the disk has not all~app/core/leaving.blood~s/ \&\& (s.saving() || s.locks_next()) \&\& / \&\& s.locks_next() \&\& /~Save, and the app is left
+left: nor while the Lock waits~app/core/leaving.blood~s/ \&\& (s.saving() || s.locks_next()) \&\& / \&\& s.saving() \&\& /~Save, and the app is left
+left: it is asked for ever~app/core/leaving.blood~/^pub fn closes(/s/ \&\& s.now < s.sharing.auto.leave.since + LEAVE_MOST }$/ }/~Save, and the app is left
 leaving: it begins while the vault is open~app/core/leaving.blood~s/^    if s.open.there() { if l.away .*$//; s/pub fn leaves(s: app.App) -> bool { !s.open.there() \&\& /pub fn leaves(s: app.App) -> bool { /~it does not begin while
 leaving: Android's service for a vault that is open~app/core/leaving.blood~s/pub fn leaves(s: app.App) -> bool { !s.open.there() \&\& /pub fn leaves(s: app.App) -> bool { /~it does not begin while
 leaving: it begins while a job still has some of the vault~app/core/leaving.blood~s/ \&\& !s.old_waits() \&\& s.dropped.is_empty() \&\& s.none_out() }/ }/~left while the save
