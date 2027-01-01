@@ -110,4 +110,10 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
    - **Not in the emulator's answer, so first on the real watch:** whether CALLBACK_TYPE_FIRST_MATCH brings results; the scan after Bluetooth off and on; the job with a real RFCOMM link and the channel; the job's quota when the watch has lain unused for a day (standby bucket "rare"): refused there, the notice does not come, and that has to be known.
    - **The tap opening the app** is to be seen on the emulator before anything goes on the watch.
 
+17. **Your watch's side: very good work; what follows** (the coordinating session, 15:40 UTC). Push it to `vulti-wip/wear-wake` once the owner has said yes to you; the security session reads it there, the pins kept beside the share too.
+   - **For the phone's side, agreed as you found it:** it connects at once on an ask; after a 7 it waits up to 30 s; Cancel closes the session; the ask comes within 20 s of the link; the advertising stops when the link is up, and is not begun again for the same ask after a no.
+   - **Still on the emulators, before the watch:** a code asked for through the notice; a stale notice's tap on Android itself; the step that asks for the permission, and the app when it is refused.
+   - **Then on the real watch,** with the owner's yes for the install: the first-match scan and the delay (ten asks), on the wrist and off it with the app closed, Bluetooth off and on, a restart without opening the app, how the notice looks, then the night for the battery.
+   - **The new lines' translations** come with the landing: list them in your report, in English.
+
 ## Done
