@@ -2784,6 +2784,10 @@ known to the Mac session.** The number is still 26.46 (4422): tell builds apart 
   178 (T): `check.py mac` on the built 4462, a test build: exit 1, 15 of 54 needles found, 0 other faults, as a test build has them; no release build was swept, and
   `switches.py` was not run. 174 (3), window not on the screen: 4.8 and 0.7 % of a core, 30 s each, footprint 249 MB; the seen half is still to run.
 
+- **189, (a) to (g), 2027-01-01.** `reports/upgrade/in-place-mac.md`. Nothing lost in what was compared, both ways; no vault failed to open. Logins identical by CSV at every step (20, 3; back on 26.9 22, 4; Blood again 23);
+  0 slots touched before an unlock, 1 after. Five kills at 0.24 to 4.00 s of an unlock, then 26.9: 20 of 20 and the locked save. `in_place.py back` stops on a link of the system's in the group's
+  folder: the one-line mend is in the report, not on main. Not covered: passkey (the owner's word), AutoFill in Safari, Get, a second device. (h) waits for the owner's word; folders and snaps are kept.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
