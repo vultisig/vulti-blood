@@ -423,7 +423,7 @@
   "totp/totp.blood": "c1bbc44cfccd154cc4aaddff1e4bc83d53082065a7da349f886b81b1d27a4dd8",
   "ui_app/core/accounts.blood": "866807648a211a985b2d358a4e909fb139f5c91747269243b8e0c26e88fb642f",
   "ui_app/core/adding.blood": "5f7fd42cee82f12ea8a59eeb5846b361ebab11cd84ea21a85db1da6bcc5c0381",
-  "ui_app/core/auto.blood": "771553385383922a2fac114fbb59035f3c016e04876a1d5eb734adf491ea114f",
+  "ui_app/core/auto.blood": "e46ca01f7bc565c0d790f3dd3ff24767caa0bd12c807189054361bb79ca5fff7",
   "ui_app/core/autolock.blood": "54a61080330a03520e7a17a6058151490c4792e8ad84a107c672a20c9524a965",
   "ui_app/core/backup.blood": "aaf5a44feff961f0809e037565e0a7da60676687283bde84f4b6bad9df7fdb4c",
   "ui_app/core/beside.blood": "08a127c21747960c709d2938861726284864fc50807281b178b3aff16624c28f",
