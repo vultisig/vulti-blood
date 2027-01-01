@@ -42,10 +42,10 @@ def env(name, what):
 
 
 def capture():
-    """release/capture: whether the app's screens can be captured. A build that takes the released app's place does not read it: blocked."""
+    """release/capture: whether the app's screens can be captured. The one switch, for a build in the released app's place too."""
     said = re.findall(r"(?m)^CAPTURE=(.*)$", (root / "release/capture").read_text())
     if len(said) != 1 or said[0] not in ("allowed", "blocked"): sys.exit(f"names: release/capture says {said}, not allowed or blocked, once")
-    return "blocked" if os.environ.get("REPLACES_RELEASED") == "yes" else said[0]
+    return said[0]
 
 
 def names(platform=None, only=None):
@@ -83,7 +83,7 @@ def names(platform=None, only=None):
             if re.search(r'["\\$\n]', v): sys.exit(f"release: {v!r} cannot be a name")
         theirs = released.names()
         # Another id or folder than the released app's would find nothing of it, and begin as a new device.
-        if (name, ident) != (theirs["NAME"], theirs["ID"]): sys.exit(f"release: REPLACES_RELEASED=yes, and {name}, {ident} are not the released app's {theirs['NAME']}, {theirs['ID']}")
+        if (name, ident, host) != (theirs["NAME"], theirs["ID"], theirs["HOST"]): sys.exit(f"release: REPLACES_RELEASED=yes, and {name}, {ident}, {host} are not the released app's {theirs['NAME']}, {theirs['ID']}, {theirs['HOST']}")
         n.update({k: v for k, v in theirs.items() if k in n}, HOST=host)
     # A store gives an extension its id at the first upload (reports/production/release-steps.md, B): 32 letters a to p; "-" says: not in that store.
     stores = []

@@ -102,6 +102,9 @@ while read -r h; do cp "$h" "$c/MacOS/"; chmod 755 "$c/MacOS/$(basename "$h")"; 
 while read -r l; do mkdir -p "$c/Frameworks"; cp "$l" "$c/Frameworks/"; done < "$lists/libraries"
 while read -r p; do mkdir -p "$c/PlugIns"; cp -R "$p" "$c/PlugIns/"; done < "$lists/plugins"
 group=$team.$("$here/own-name.sh" SHARED)
+# New items without a named group go into the first. The released app has the one group (apple/Mac/Vulti.entitlements), so a build in its place has the one, and its rehearsal:
+# the two whose key service is not their id. Vulti Blood's own items lie in <team>.<id>.
+kgroups="<string>$group</string>"; [ "$("$here/own-name.sh" KEYS)" != "$id" ] || kgroups="<string>$team.$id</string>$kgroups"
 if [ $screens = 1 ]; then
     [ "$name" = "$("$here/own-name.sh" NAME)" ] && [ "$id" = "$("$here/own-name.sh" ID)" ] || die "--screens says the name and the id: give neither"
     # A helper made for another folder would talk to another app.
@@ -183,7 +186,7 @@ entitlements() { # PROFILE, or nothing
         echo "    <key>com.apple.security.application-groups</key><array><string>$group</string></array>"
         echo "    <key>com.apple.application-identifier</key><string>$team.$id</string>"
         echo "    <key>com.apple.developer.team-identifier</key><string>$team</string>"
-        echo "    <key>keychain-access-groups</key><array><string>$team.$id</string><string>$group</string></array>"
+        echo "    <key>keychain-access-groups</key><array>$kgroups</array>"
         echo '    <key>com.apple.developer.authentication-services.autofill-credential-provider</key><true/>'
     fi
     echo '</dict></plist>'
