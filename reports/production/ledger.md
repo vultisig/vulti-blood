@@ -1,6 +1,6 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main 39012963 (2027-01-01T07:31:15+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main 7bf151da (2027-01-01T08:02:52+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. **run**: a check exists and has not been run or reported there. **device**: needs a device (which and what: below). **nobody**: no check or no owner of one (who should: below). **as released**: the released app has it alike and decision 55 keeps it. Column **E** is the owner's: shown, not counted. The extensions rewritten in Blood are a plan and no condition: left out. 
 
@@ -10,7 +10,7 @@ Built by `checks/ledger/production.py` from main 39012963 (2027-01-01T07:31:15+0
 
 | Step | Cells | 🟢 | 🔴 | open |
 |---|---|--:|--:|--:|
-| 1. Main green | gate | met at `658cd59e`; 1510 commits outside reports and checks since | | |
+| 1. Main green | gate | met at `658cd59e`; 1528 commits outside reports and checks since | | |
 | 2. Pins to Blood 0.0.27 (compiler suite, core re-proof) | C, V | 15 | 2 | 7 |
 | 3. Upgrade and mixed-fleet runs committed | U, I | 6 | 5 | 13 |
 | 4. Release check green per platform | T | 7 | 1 | 4 |
@@ -73,7 +73,7 @@ Green for the extensions under C and V means "does not apply": the zips hold no 
 
 | Proofs are of the present sources | ❔ | The verification session: 96 of 96 at main `9be290b0` with `vulti-wip/review-verification` `1e3bd96e` (95 by one full regeneration, 110 minutes, the decoy-guards one apart). Green only once `1e3bd96e` is on main. |
 | Pasted password leaves nothing | 🟢 wasm page, Linux; ❔ elsewhere | The secure session, `daa60c3b9`: page 6 of 15 before, 0 of 150 after a paste (published page of 31 December, 08:04 UTC); Linux freed blocks over 140 pastes 1 place before, 0 after; 600 of 600 after Lock clean; test red before, both broken copies caught. Not run: iPhone, Mac, Windows, arm64, a real phone. Android: emulator only, on an earlier build. |
-| The core compared with the real Rust on the pinned compiler (565f42c7b, Blood 0.0.27) | 🟢 x86-64 and arm64 (qemu); ❔ Apple systems | `reports/fork/move-0.0.27/core.md` (`f9f6830c2`): main `50bffda7e`, 7,121,768 cases on each, 24 parts, two seeds, both back ends, 0 wrong; 45 of 45 harnesses on main. wasm32: 2 wrong from the host's powf. Memory search on arm64 running. |
+| The core compared with the real Rust on the pinned compiler (565f42c7b, Blood 0.0.27) | 🟢 x86-64 and arm64 (qemu); ❔ Apple systems | `reports/fork/move-0.0.27/core.md` (`f9f6830c2`): main `50bffda7e`, 7,121,768 cases on each, 24 parts, two seeds, both back ends, 0 wrong; 45 of 45 harnesses on main. wasm32: 2 wrong from the host's powf. Memory search on arm64 under qemu (`7bf151dae`): 15 programs on both back ends, nothing left behind; emergency key 6 of 6 each. The reader beside moving memory is not proven on arm64 (qemu faults). |
 
 
 
@@ -212,13 +212,13 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### P: Speed and size
 
-- run Mac: last timed on 0.0.23 (newLogin 1.23, hide 1.1); mends since on main. Mac queue: mac/differential/speed.sh and the app beside released. (`reports/fork/move-0.0.27/core.md` f9f6830c)
+- run Mac: last timed on 0.0.23 (newLogin 1.23, hide 1.1); mends since on main. Mac queue: mac/differential/speed.sh and the app beside released. (`reports/fork/move-0.0.27/core.md` 7bf151da)
 - run iPhone: iOS agent: ios/ui_shell/time.sh on vulti-wip/speed-rows 0342bd637; a phone needs a trial app id (owner:). (`reports/speed-of-work/iphone.md` e3c400a5)
 - run Apple Watch: 0 of 16 calls over the Rust on Linux, 0.0.27; no Mac or watch run (Mac queue). (`reports/production/watch-apple.md` 06f05b19)
 - device Android: arm64 phone: cold start, unlock, 1,000 logins, frames, beside released (android-app.md step 9). No Android speed table exists; emulator shows none.
 - 🔴 Wear: 32-bit calls meet the Rust only on a commit that is not the pin; arm64 meets (packSummary first call accepted). No watch time. (`reports/production/TEST-NOW.md` d7e68b0b)
 - run Windows: table timed (run 53091129501): newLogin 0.94; above 1.00: view "mail" 1.35 (x64), VaultLog.fromBytes 1.36 (arm64). Table not yet in a file. (`reports/windows/rough.md` 26ee2e72)
-- run Linux: newLogin mended, totpFromSecret 1.16 closed by the coordinator; app beats released. Owed: the whole 89-row table timed again on main. (`reports/fork/move-0.0.27/core.md` f9f6830c)
+- run Linux: newLogin mended, totpFromSecret 1.16 closed by the coordinator; app beats released. Owed: the whole 89-row table timed again on main. (`reports/fork/move-0.0.27/core.md` 7bf151da)
 - nobody Safari ext.: No Safari timing or appex size beside released extension on current code; on a Mac. Speed-of-work + Mac agent
 - 🔴 Chrome ext., Edge ext., Firefox ext.: speed: no difference beside released 26.9 on Linux (40 rounds; two rows not run in Firefox); red by size only, if the zip counts (`reports/speed-of-work/extension-and-web.md` eee07f95)
 - 🔴 Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): 3.3 s stand-still, being mended. (`reports/speed-of-work/extension-and-web.md` eee07f95)
@@ -279,7 +279,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - run Apple Watch: TEST-NOW W0-W4 ran on the Mac (W2 part failed, script mended since). Run W0-W5a whole from a clean checkout: iOS agent.
 - run Android: Follow release/README on a fresh machine for android; README-fails and three-compilers reds (30 Dec) mended (87117aba one-compiler) but no clean-machine run since.
 - 🟢 Wear: followed from the docs on a bare Ubuntu 24.04 (chroot): same bytes, after four mends. (`reports/production/watch-wear.md` 3635e180)
-- 🟢 Windows: release/README lines in a bare Ubuntu container: EXE and MSI, x64 and arm64, check 0 (run 53078946748, build 4446; rerun on 390129634 pending). (`reports/windows/rough.md` d49b04da)
+- 🟢 Windows: release/README lines in a bare Ubuntu container: EXE and MSI, x64 and arm64, check 0 (main 390129634, run 53107391392, as the Windows session reports; page names run 53078946748; unsigned, not installed). (`reports/windows/rough.md` d49b04da)
 - run Linux: Follow release/README on a fresh machine; same bytes on two set-up machines shown. Symbol-font and pin reds mended (87117aba).
 - device Safari ext.: Mac: follow ext/mac.md Build from a clean checkout; its steps still name 3f6bfc16 clone and were not run whole (`reports/ext/try-it.md` 66a24c88)
 - 🟢 Chrome ext., Edge ext., Firefox ext.: documented commands in an empty home from a new clone of 2375bfc6: the release session's own bytes (same machine). (`reports/ext/bar.md` e36f1cbd)
