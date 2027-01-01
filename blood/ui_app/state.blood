@@ -549,6 +549,9 @@ pub struct App {
     forget_pictures: bool = false
     /// And the texts of the frames before the lock screen, once the state has none of them (`on`).
     forget_drawn: bool = false
+    /// A phone's app is out of sight with the vault open (`left_open`), and how long nobody had touched it then, in milliseconds.
+    is_left: bool = false
+    left_idle: u64 = 0
     /// The check that was kept for the vault, or for a run that has ended, is to be let go of (`work`).
     let_key: bool = false
     /// macOS told that it sleeps, or the screen locks: it is let go in the turn after the lock screen was shown (`heed`).
@@ -724,6 +727,8 @@ pub fn App.close(mut s: App) {
     s.refused = false
     s.forget_pictures = true
     s.forget_drawn = true
+    s.is_left = false
+    s.left_idle = 0
     s.let_key = true
     for x in mut s.ways { x.wipe() }
     s.ways = []
@@ -1204,7 +1209,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     s.fit_list()
     s.count_openings()
     s.focus_changed(before, action, dismiss, c.tap_origin())
-    if s.forget_drawn && !s.open.there() { s.forget_drawn = false; c.forget_drawn() }
+    if s.forget_drawn && (!s.open.there() || s.is_left) { s.forget_drawn = false; c.forget_drawn() }
     tend_note(mut s, mut c)
     tend_code_ask(mut s, mut c)
     offer_held(mut s)
@@ -1681,13 +1686,19 @@ pub fn App.check_idle(mut s: App, idle: u64) {
     s.look_idle = false
     if !s.open.there() { if s.shows_found() && app.autolock.due(idle, false, false) { s.end_found() }; return }
     if s.system.grant.is_some() { return }
+    let run = s.other_flow()
+    let since = s.unused_for(idle)
+    let waits = app.system.waits_for_person(s)
+    if app.autolock.due(since, app.system.wrist_on(s) && !waits, app.system.asked(s) || waits || run) { s.todo.push(.Lock) }
+}
+
+/// For how long an open vault has been of no use to anybody, where nobody has touched anything for `idle` milliseconds.
+fn App.unused_for(mut s: App, idle: u64) -> u64 {
     // Neither a watch nor another device that never answers keeps the vault open for ever: it is waited for as an ask is, from its last message on.
     let run = s.other_flow()
     let steps = if run { s.run_steps() } else { 0 }
     if steps != s.steps_seen { s.steps_seen = steps; s.steps_at = s.now }
-    let since = std.num.min(idle, (s.now - std.num.min(std.num.max(std.num.max(s.synced_at, s.opened_at), if run { s.steps_at } else { 0 }), s.now)) * 1000)
-    let waits = app.system.waits_for_person(s)
-    if app.autolock.due(since, app.system.wrist_on(s) && !waits, app.system.asked(s) || waits || run) { s.todo.push(.Lock) }
+    std.num.min(idle, (s.now - std.num.min(std.num.max(std.num.max(s.synced_at, s.opened_at), if run { s.steps_at } else { 0 }), s.now)) * 1000)
 }
 
 /// How far the runs with other devices are: the messages of each. One that stands still is waiting.
@@ -1714,10 +1725,40 @@ pub fn App.left_page(mut s: App) {
     }
 }
 
+/// A phone's app is left with the vault open, for another app or for the home screen: it stays open for a quarter of an hour (decision 104), and the page as it is, with
+/// what was typed in a form. What was shown of a secret goes now: a field that was uncovered, the vault's name or a passphrase that was being typed, the camera and its
+/// last picture, and the toolkit's copies of pictures and of what was drawn before. The same whichever vault is open. `idle`: how long nobody had touched it, in
+/// milliseconds: that time and the time away are one. The host keeps what is left from the system's list of apps, and asks `check_away` at every wake and, before
+/// anything else, as the app comes back (`came_back`).
+pub fn App.left_open(mut s: App, idle: u64) {
+    if !s.open.there() { return }
+    s.is_left = true
+    s.left_idle = s.unused_for(idle)
+    s.reveal = ""
+    s.unfit = ""
+    if s.seen is .Some(cell) { cell.clear() }
+    for t in mut s.typed { t.shown = false }
+    for i in [NAME, AGAIN, PHRASE, PHRASE_AGAIN] { s.typed[i].wipe() }
+    if s.items.eye.to != .Nothing { eye_close(mut s); s.forget_image() }
+    // A file that is being looked at stays up, and its picture with it: it lies in this app's memory alone, as the vault does.
+    if s.sheet != (Sheet.Items { sheet: .FilePreview }) { pictures_away(mut s); s.forget_pictures = true }
+    s.forget_drawn = true
+    s.version += 1
+    s.page_anew()
+}
+
+/// Brought to the front again after `gone` milliseconds. True: it was too long, and the next turn locks, before anything is drawn. Else all is as it was left.
+pub fn App.came_back(mut s: App, gone: u64) -> bool {
+    let late = s.check_away(gone)
+    if std.mem.replace(mut s.is_left, false) && s.open.there() && !late { pictures_back(mut s); s.version += 1; s.page_anew() }
+    s.left_idle = 0
+    late
+}
+
 /// A phone's app has been out of sight for `gone` milliseconds. Leaving it in the middle of something with another device does not lock; staying away does.
 /// True: it was too long.
 pub fn App.check_away(mut s: App, gone: u64) -> bool {
-    if !app.autolock.away(gone, s.open.there() && app.system.asked(s)) { return false }
+    if !app.autolock.away(gone.saturating_add(if s.is_left { s.left_idle } else { 0 }), s.open.there() && app.system.asked(s)) { return false }
     if s.open.there() || s.is_running("open") || s.running.any({ r => r.opens }) { if !s.todo.any({ d => d is .Lock }) { s.todo.push(.Lock) } }
     else if s.screen == .Locked && !s.in_flow() { s.end_found() }
     else if !app.system.in_first_run(s) { app.system.wrist_done(mut s); s.stop(); s.rest() }
