@@ -123,7 +123,7 @@ auto: the other's saves are not carried~app/core/auto.blood~s/^    let want = co
 auto: a copy counts as this device's own~app/core/inbox.blood~s/if d.root().get("carried") is .Some(c) { c.as_bool() ?? false } else { false }/false/~two locked devices carry
 auto: the keys are not remembered~app/core/auto.blood~s/^    app.inbox.remember_keys(keys, own)$//~two locked devices carry
 auto: what is in the vault stays carried~app/core/auto.blood~s/^    app.inbox.done(done)$//~two locked devices carry
-auto: records are not passed between locked ones~app/core/auto.blood~s/if app.beside.take_records(delta) > 0 { s.sharing.auto.held = .None }/()/~two locked devices carry
+auto: records are not passed between locked ones~app/core/auto.blood~s/if app.beside.take_records(delta) > 0 { s.sharing.auto.held = .None; s.sharing.auto.records = .None }/()/~two locked devices carry
 auto: the news are not told~app/core/auto.blood~s/^        m.num("news", n.0)$//~what changed elsewhere
 auto: a file that is not what it says~app/core/auto.blood~s/if std.enc.hex_str(std.crypto.sha256(c.data)) != id { return .None }//~files: of a save
 auto: a gap in a file~app/core/auto.blood~s/, to, seq + 1); /, to, seq + 2); /~files: of a save
