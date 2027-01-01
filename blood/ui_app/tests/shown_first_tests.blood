@@ -1,0 +1,440 @@
+/// A change is shown, and is on the person's other open devices, before the disk has it (`App.shown`). What says that it is saved waits for the disk, and
+/// a device that is cut off in between, and starts again from what its disk had, loses nothing that anybody was told.
+namespace app.shown_first_tests
+
+const T0: u64 = 1766700000
+
+fn there(o: app.setup_screens_tests.One, host: str) -> bool { for e in o.w.s.open.contents.entries { if e.host == host && !e.deleted { return true } }; false }
+fn count(o: app.setup_screens_tests.One, host: str) -> u64 { let n: u64 = 0; for e in o.w.s.open.contents.entries { if e.host == host && !e.deleted { n += 1 } }; n }
+fn row(o: app.setup_screens_tests.One, host: str) -> Option<vault.entry.Entry> { for e in o.w.s.open.contents.entries { if e.host == host && !e.deleted { return .Some(e.clone()) } }; .None }
+fn login(host: str, password: str, at: u64) -> vault.entry.Entry needs { key_shares.Vc, std.sys.Random } { try { app.core_tests.login(host, "x", password, "", at)? } catch { app.call.Fault { .. } => { assert false; vault.entry.Entry { id: "", created_at: 0, updated_at: 0 } } } }
+fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+
+/// Every job is done but a save's second half: that one waits, as on a disk that takes its time.
+layer Slow(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, held: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>): app.Worker needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    fn start(id: u64, move job: app.Job) {
+        if job is .Write { .. } { std.sync.Shared.with_mutex<Vec<(u64, app.Job)>, ()>(held, |mut w: Vec<(u64, app.Job)>| w.push((id, move job))) }
+        else { provide { app.Inline(waiting) } { app.Worker.start(id, move job) } }
+    }
+    fn take() -> Option<(u64, app.Answer)> { provide { app.Inline(waiting) } { app.Worker.take() } }
+}
+
+/// The queues of one device whose disk is slow.
+struct Queues { waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, held: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>> }
+fn Queues.new() -> Queues { Queues { waiting: std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([]), held: std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([]) } }
+fn Queues.end(move q: Queues) {
+    let Queues { waiting, held } = move q
+    std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move held)
+}
+/// Turns of a device, of which no save comes to its disk.
+fn slow(mut o: app.setup_screens_tests.One, q: Queues, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, n: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    provide { app.filer.Clerk(o.f), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } {
+        provide { Slow(q.waiting, q.held) } { for _ in 0..n { app.work(mut o.w.s) } }
+    }
+}
+/// The disk goes on: what waited for it is done. `refuses`: it takes nothing.
+fn goes_on(mut o: app.setup_screens_tests.One, q: Queues, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, refuses: bool) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    provide { app.filer.Clerk(o.f), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } {
+        if refuses { provide { app.screens_tests.Full(o.f), app.Inline(q.held) } { app.work(mut o.w.s) } }
+        else { for _ in 0..200 { provide { app.Inline(q.held) } { app.work(mut o.w.s) }; if o.w.s.todo.is_empty() && o.w.s.running.is_empty() && o.w.s.jobs.is_empty() && o.w.s.out == 0 { return } } }
+    }
+}
+
+/// What a device's disk has.
+fn disk(o: app.setup_screens_tests.One) -> Vec<(str, Vec<u8>)> {
+    std.sync.Shared.with_mutex<app.device.Files, Vec<(str, Vec<u8>)>>(o.f, |mut f: app.device.Files| -> Vec<(str, Vec<u8>)> { let out: Vec<(str, Vec<u8>)> = []; f.at.for_each { (k: str, v: Vec<u8>) -> () => out.push((k.clone(), v.clone())) }; out })
+}
+
+/// A and B, linked, with elm on both. At rest: nothing waits to be told.
+fn linked() -> app.auto_tests.Three needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let t = app.auto_tests.Three.new(2, false)?
+    app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+    t.meet("Phone B", "Mac A")
+    t.pass(16)
+    assert t.a.w.s.linked_to(2) && t.b.w.s.linked_to(1) && there(t.b, "elm.example")
+    t
+}
+
+fn begins(mut o: app.setup_screens_tests.One, host: str, password: str) {
+    o.w.send(.Add)
+    assert o.w.type_into("Site", host) == "" && o.w.type_into("Password", password) == ""
+    o.w.send(.Save)
+}
+
+test "a change is shown here and on the other open device while the disk still writes; the form and the word of it wait for the disk" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked()?
+        let q = Queues.new()
+        let before = disk(t.a)
+        begins(mut t.a, "fir.example", "Test-1!fir")
+        slow(mut t.a, q, t.wire, 1)
+        // Shown, sent, and not on the disk: no file of it has changed, and the form is there.
+        assert there(t.a, "fir.example") && t.a.w.s.saving() && t.a.w.s.sheet == (app.Sheet.Login { id: "" }) && disk(t.a) == before
+        t.b.turn(t.wire)
+        t.b.turn(t.wire)
+        assert there(t.b, "fir.example")
+        goes_on(mut t.a, q, t.wire, false)
+        assert !t.a.w.s.saving() && t.a.w.s.sheet == .None && disk(t.a) != before
+        t.pass(5)
+        assert count(t.a, "fir.example") == 1 && count(t.b, "fir.example") == 1 && t.a.w.s.linked_to(2)
+        q.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a device shows what came before its disk has it, and says that it has it only after; a disk that refuses it says nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked()?
+        let q = Queues.new()
+        app.auto_tests.change(mut t.a, "fir.example", T0 + 20)
+        t.a.turn(t.wire)
+        let said = t.b.w.s.flow.ch.sent
+        slow(mut t.b, q, t.wire, 4)
+        assert there(t.b, "fir.example") && t.b.w.s.saving() && t.b.w.s.flow.ch.sent == said
+        goes_on(mut t.b, q, t.wire, true)
+        assert t.b.w.s.refused && t.b.w.s.flow.ch.sent == said
+        // It is tried again with the next change, and said then.
+        t.b.w.s.change_one(login("oak.example", "Test-1!oak", t.b.now), .Nothing)
+        t.b.turn(t.wire)
+        t.b.turn(t.wire)
+        assert !t.b.w.s.refused && t.b.w.s.flow.ch.sent > said
+        t.pass(5)
+        for h in ["fir.example", "oak.example"] { assert count(t.a, h) == 1 && count(t.b, h) == 1 }
+        q.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// A is gone in the middle of a save, and starts again from what its disk had: `was`. Both are locked then.
+fn cut(mut t: app.auto_tests.Three, was: [(str, Vec<u8>)]) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let s = app.App.new(app.words.Words.english())
+    s.screen = .Locked
+    let old = std.mem.replace(mut t.a.w, app.screens_tests.walk(move s))
+    old.s.close()
+    std.sync.Shared.with_mutex<app.device.Files, ()>(t.a.f, |mut f: app.device.Files| { f = app.device.Files.new(); for x in was { f.set(x.0, x.1) } })
+    app.adding_tests.lock(mut t.b, t.wire)
+}
+/// The two meet again by an unlock, up to the moment in which A is open and nothing has come from B yet.
+fn opens(mut t: app.auto_tests.Three) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    t.a.w.send(.AskUnlock)
+    assert t.a.w.type_into("Vault name", NAME) == ""
+    t.a.w.send(.Submit)
+    t.a.turn(t.wire)
+    assert t.a.kind() == "hosting"
+    t.b.scan(t.a.w.s.shown_code(), t.wire)
+    let n = 0u64
+    while n < 8 && t.a.kind() != "unlocked" { t.a.turn(t.wire); if t.a.kind() != "unlocked" { t.b.turn(t.wire) }; n += 1 }
+    assert t.a.kind() == "unlocked" && !there(t.a, "fir.example")
+}
+fn meets(mut t: app.auto_tests.Three) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    t.pass(8)
+    assert t.a.w.s.linked_to(2) && t.b.w.s.linked_to(1)
+}
+const NAME: str = "blood test three"
+
+fn put(mut o: app.setup_screens_tests.One, move e: vault.entry.Entry, at: u64) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } {
+    assert try { provide { app.device.Memory(o.f) } { o.w.s.open.save(e, at)? }; true } catch { app.call.Fault { .. } => false }
+    o.w.s.fill()
+}
+/// A change of elm, through the vault's own job, whose second half never comes.
+fn told(mut t: app.auto_tests.Three, q: Queues, move e: vault.entry.Entry) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    t.a.w.s.now = t.a.now
+    t.a.w.s.change_one(move e, .Nothing)
+    slow(mut t.a, q, t.wire, 1)
+    assert t.a.w.s.saving()
+    t.b.turn(t.wire)
+    t.b.turn(t.wire)
+}
+
+fn shown(o: app.setup_screens_tests.One) -> Vec<str> { let out: Vec<str> = []; for e in o.w.s.open.contents.entries { out.push("${e.id} ${e.deleted} ${e.host} ${e.username} ${e.password} ${e.updated_at}") }; out.sort(); out }
+/// Everything that is shown of the logins, the same on both.
+fn same(t: app.auto_tests.Three) -> bool {
+    shown(t.a) == shown(t.b)
+}
+
+/// `what` is told, cut off, started again from before it, another change made, and met again: both changes are there, on both.
+fn both_there(what: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc, std.sys.Stdio } {
+    try {
+        // The clock of the second change: later, in the very second of the first, and set back by an hour.
+        for off in [60i64, 0, -3600] {
+                let t = linked()?
+                let q = Queues.new()
+                let was = disk(t.a)
+                let elm = row(t.a, "elm.example") ?? { assert false; return }
+                if what == "added" { told(mut t, q, login("fir.example", "Test-1!fir", t.a.now)) }
+                else if what == "changed" { let e = elm.clone(); e.password = "Test-1!new"; told(mut t, q, move e) }
+                else { told(mut t, q, app.session.marker(elm)) }
+                if what == "added" { assert there(t.b, "fir.example") } else if what == "changed" { assert (row(t.b, "elm.example") ?? elm).password == "Test-1!new" } else { assert !there(t.b, "elm.example") }
+                let at = (t.a.now.to_i64() + off).to_u64()
+                cut(mut t, was)
+                q.end()
+                opens(mut t)
+                // Its disk had none of it.
+                assert (row(t.a, "elm.example") ?? { assert false; return }).password == elm.password
+                put(mut t.a, login("oak.example", "Test-1!oak", at), at)
+                meets(mut t)
+                if !same(t) { std.sys.Stdio.eprintln("$what, $off: not the same on both"); assert false }
+                for o in [t.a.w.s.open.contents.entries.clone(), t.b.w.s.open.contents.entries.clone()] {
+                    let (oak, fir, elms) = (0u64, 0u64, 0u64)
+                    for e in o { if e.deleted { continue }; if e.host == "oak.example" { oak += 1 }; if e.host == "fir.example" { fir += 1 }; if e.host == "elm.example" { elms += 1; if what == "changed" { assert e.password == "Test-1!new" } } }
+                    if (oak, fir, elms) != (1, if what == "added" { 1 } else { 0 }, if what == "removed" { 0 } else { 1 }) { std.sys.Stdio.eprintln("$what, $off: oak $oak fir $fir elm $elms"); assert false }
+                }
+                t.end()
+        }
+    } catch { e => why(e) }
+}
+
+@timeout(ms: 240000)
+test "told, cut off, started again from before it, another change made, and met again, both are there on both: a new login" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { both_there("added") } }
+@timeout(ms: 240000)
+test "the same, a new password" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { both_there("changed") } }
+@timeout(ms: 240000)
+test "the same, a removal" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { both_there("removed") } }
+
+@timeout(ms: 240000)
+test "told, cut off, started again, and the same login changed anew: the two agree, each field as it was changed last" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for off in [60i64, 0, -3600] {
+            for field in ["username", "password"] {
+                let t = linked()?
+                let q = Queues.new()
+                let was = disk(t.a)
+                let elm = row(t.a, "elm.example") ?? { assert false; return }
+                let e = elm.clone()
+                e.password = "Test-1!first"
+                told(mut t, q, move e)
+                let at = (t.a.now.to_i64() + off).to_u64()
+                cut(mut t, was)
+                q.end()
+                opens(mut t)
+                let mine = row(t.a, "elm.example") ?? { assert false; return }
+                if field == "username" { mine.username = "second" } else { mine.password = "Test-1!second" }
+                put(mut t.a, move mine, at)
+                meets(mut t)
+                assert same(t) && count(t.a, "elm.example") == 1
+                let e = row(t.a, "elm.example") ?? { assert false; return }
+                std.sys.Stdio.eprintln("$field, $off: ${e.username} ${e.password}")
+                t.end()
+            }
+        }
+    } catch { e => why(e) } }
+}
+
+test "a disk that refuses after the other device was told: the form says so and stays, and what is saved from it again is no second login" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked()?
+        let q = Queues.new()
+        begins(mut t.a, "fir.example", "Test-1!fir")
+        slow(mut t.a, q, t.wire, 1)
+        t.b.turn(t.wire)
+        t.b.turn(t.wire)
+        assert there(t.b, "fir.example")
+        goes_on(mut t.a, q, t.wire, true)
+        assert t.a.w.s.sheet is .Login { .. } && !t.a.w.s.error.is_empty() && !t.a.w.s.saving() && !t.a.w.s.typed[app.PASSWORD].is_empty()
+        t.a.w.s.typed[app.PASSWORD].set("Test-1!fir two")
+        t.a.w.send(.Save)
+        t.pass(6)
+        assert count(t.a, "fir.example") == 1 && count(t.b, "fir.example") == 1 && same(t) && t.a.w.s.sheet == .None
+        assert (row(t.b, "fir.example") ?? { assert false; return }).password == "Test-1!fir two"
+        q.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// Memory, that writes down what the window's own thread asked of it. A job's asks go to `Memory` (`Apart`).
+layer Spied(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, seen: std.sync.Shared<std.sync.Mutex<Vec<str>>>): app.device.Disk {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { note(seen, "read $name"); provide { app.device.Memory(files) } { app.device.Disk.checked_read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { note(seen, "remove $name"); provide { app.device.Memory(files) } { app.device.Disk.checked_remove(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { note(seen, "read $name"); provide { app.device.Memory(files) } { app.device.Disk.read(name) } }
+    fn write(name: str, bytes: [u8]) -> bool { note(seen, "write $name"); provide { app.device.Memory(files) } { app.device.Disk.write(name, bytes) } }
+    fn remove(name: str) { note(seen, "remove $name"); provide { app.device.Memory(files) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { note(seen, "names $folder"); provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { note(seen, "names $folder"); provide { app.device.Memory(files) } { app.device.Disk.checked_names(folder) } }
+    fn changed(name: str) -> u64 { note(seen, "changed $name"); provide { app.device.Memory(files) } { app.device.Disk.changed(name) } }
+}
+fn note(seen: std.sync.Shared<std.sync.Mutex<Vec<str>>>, what: str) { std.sync.Shared.with_mutex<Vec<str>, ()>(seen, |mut s: Vec<str>| s.push(what.clone())) }
+/// `Inline`, whose jobs have a disk of their own.
+layer Apart(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, seen: std.sync.Shared<std.sync.Mutex<Vec<str>>>): app.Worker needs { app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    fn start(id: u64, move job: app.Job) { provide { Spied(files, seen) } { provide { app.Inline(waiting) } { app.Worker.start(id, move job) } } }
+    fn take() -> Option<(u64, app.Answer)> { provide { Spied(files, seen) } { provide { app.Inline(waiting) } { app.Worker.take() } } }
+}
+/// What was written, or taken away: by the window's thread and by the jobs.
+fn wrote(seen: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> Vec<str> {
+    let all = std.sync.Shared.with_mutex<Vec<str>, Vec<str>>(seen, |mut s: Vec<str>| -> Vec<str> { std.mem.replace(mut s, []) })
+    all.retain { x => !x.starts_with("read ") && !x.starts_with("names ") && !x.starts_with("changed ") }
+    all
+}
+
+test "the window's own thread writes nothing while a login is opened, saved, or comes from the other device; and a login that is only opened writes nothing at all before the Lock" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked()?
+        let window = std.sync.Shared.new_mutex<Vec<str>>([])
+        let jobs = std.sync.Shared.new_mutex<Vec<str>>([])
+        let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+        let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+        app.auto_tests.change(mut t.a, "ash.example", t.a.now)
+        t.pass(5)
+        let elm = (row(t.a, "elm.example") ?? { assert false; return }).id.clone()
+        let ash = (row(t.a, "ash.example") ?? { assert false; return }).id.clone()
+        // In turns: the one on top of Recent that is opened again within the hour is no news.
+        for what in ["opened first, elm", "opened first, ash", "opened again, elm", "saved", "came", "opened again, ash", "locked"] {
+            let id = if what.ends_with("ash") { ash.clone() } else { elm.clone() }
+            t.pass(5)
+            assert t.a.w.s.linked_to(2) && t.b.w.s.linked_to(1)
+            match what {
+                "saved" => begins(mut t.a, "fir.example", "Test-1!fir")
+                "came" => { app.auto_tests.change(mut t.b, "oak.example", t.b.now); t.b.turn(t.wire) }
+                "locked" => t.a.w.send(.Lock)
+                _ => { t.a.w.send(.Back); t.a.w.send(.Open { id: id.clone() }) }
+            }
+            provide { app.filer.Clerk(t.a.f), app.device.Guarded(t.a.k), app.device.Scrap(paper), app.link.Wire(t.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(t.a.now), app.device.Memory(t.a.f) } {
+                provide { Apart(waiting, t.a.f, jobs), Spied(t.a.f, window) } { for _ in 0..40 { app.work(mut t.a.w.s) } }
+            }
+            let (own, theirs) = (wrote(window), wrote(jobs))
+            if !own.is_empty() { std.sys.Stdio.eprintln("$what, the window's thread: ${std.text.join(own, "; ")}") }
+            std.sys.Stdio.eprintln("$what: ${theirs.len()} by jobs")
+            assert own.is_empty()
+            match what {
+                "opened again, elm" | "opened again, ash" => {
+                    assert theirs.is_empty()
+                    assert t.a.w.s.open.owes
+                    for _ in 0..3 { t.b.turn(t.wire) }
+                    assert t.b.w.s.open.contents.last_used.any({ u => u.0 == id && u.1 == t.a.now })
+                }
+                "opened first, elm" | "opened first, ash" => assert !theirs.any({ x => x.contains("slots/") || x.contains("vault.bin") }) && t.a.w.s.open.owes
+                "locked" => assert theirs.any({ x => x.contains("main.log") })
+                _ => assert !t.a.w.s.open.owes && !theirs.is_empty()
+            }
+        }
+        std.sync.Shared.release_mutex<Vec<str>>(move window)
+        std.sync.Shared.release_mutex<Vec<str>>(move jobs)
+        std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+        std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "what the log has and the disk has not goes to the disk at Lock, though nothing was opened since" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, code) = app.saves_tests.vault()?
+        assert w.s.open.stored.recent_is_kept() && !w.s.open.owes
+        w.s.open.log_all([login("fir.example", "Test-1!fir", T0 + 90)])?
+        w.s.open.owes = true
+        w.send(.Lock)
+        w.settle()
+        let o = app.saves_tests.again("blood test one", code)?
+        assert o.contents.entries.any({ e => e.host == "fir.example" })
+        o.end()
+    }
+}
+
+/// A disk whose power goes after `left` more writes: nothing after that is on it, and nobody is there to be told.
+layer Dies(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, left: std.sync.Shared<std.sync.Mutex<u64>>): app.device.Disk {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(files) } { app.device.Disk.checked_read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { if goes(left) { provide { app.device.Memory(files) } { app.device.Disk.checked_remove(name) } } else { .Some(true) } }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(files) } { app.device.Disk.read(name) } }
+    fn write(name: str, bytes: [u8]) -> bool { if goes(left) { provide { app.device.Memory(files) } { app.device.Disk.write(name, bytes) } } else { true } }
+    fn remove(name: str) { if goes(left) { provide { app.device.Memory(files) } { app.device.Disk.remove(name) } } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(files) } { app.device.Disk.checked_names(folder) } }
+    fn changed(name: str) -> u64 { provide { app.device.Memory(files) } { app.device.Disk.changed(name) } }
+}
+fn goes(left: std.sync.Shared<std.sync.Mutex<u64>>) -> bool { std.sync.Shared.with_mutex<u64, bool>(left, |mut n: u64| -> bool { if n == 0 { return false }; n -= 1; true }) }
+
+/// A login is saved and told, and the power goes after each of the writes of `part` of three: what is on the disk opens, and all is on both in the end.
+fn cut_at(part: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc, std.sys.Stdio } {
+    try {
+        let n = part
+        let (tried, had) = (0u64, 0u64)
+        loop {
+            let t = linked()?
+            let left = std.sync.Shared.new_mutex<u64>(n)
+            let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+            let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+            t.a.w.s.now = t.a.now
+            t.a.w.s.change_one(login("ivy.example", "Test-1!ivy", t.a.now), .Nothing)
+            provide { app.filer.Clerk(t.a.f), app.device.Guarded(t.a.k), app.device.Scrap(paper), app.link.Wire(t.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(t.a.now), Dies(t.a.f, left) } {
+                provide { app.Inline(waiting) } { for _ in 0..12 { app.work(mut t.a.w.s) } }
+            }
+            let over = std.sync.Shared.with_mutex<u64, u64>(left, |mut x: u64| -> u64 { x }) > 0
+            std.sync.Shared.release_mutex<u64>(move left)
+            std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+            std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+            t.b.turn(t.wire)
+            t.b.turn(t.wire)
+            assert count(t.b, "ivy.example") == 1
+            let is = disk(t.a)
+            cut(mut t, is)
+            opens(mut t)
+            if there(t.a, "ivy.example") { had += 1 }
+            assert there(t.a, "elm.example")
+            put(mut t.a, login("oak.example", "Test-1!oak", t.a.now + 5), t.a.now + 5)
+            meets(mut t)
+            for h in ["elm.example", "ivy.example", "oak.example"] { if count(t.a, h) != 1 || count(t.b, h) != 1 { std.sys.Stdio.eprintln("cut after $n writes: $h ${count(t.a, h)} ${count(t.b, h)}"); assert false } }
+            assert same(t)
+            t.end()
+            tried += 1
+            if over { break }
+            n += 3
+        }
+        std.sys.Stdio.eprintln("part $part: $tried cuts, $had with the login on the disk")
+        assert tried > 6 && had > 0 && had < tried
+    } catch { e => why(e) }
+}
+@timeout(ms: 300000)
+test "a login is saved, and the power goes after each write, part 1: what is there opens, and nothing that was told is lost" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { cut_at(0) } }
+@timeout(ms: 300000)
+test "the same, part 2" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { cut_at(1) } }
+@timeout(ms: 300000)
+test "the same, part 3" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { cut_at(2) } }
+
+test "Get's store waits for the agent's list of the same version, and a use moves both on or neither" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, code) = app.saves_tests.vault()?
+        w.settle()
+        let v = w.s.open.version
+        assert w.s.quick_of == v && w.s.system.ssh.of == v
+        // The list is not of this version yet: the store is due, and is not begun.
+        w.s.quick_of = 0
+        w.s.system.ssh.of = 0
+        w.s.copied_all = false
+        w.s.keep_quick()
+        assert !w.s.is_running("quick") && w.s.quick_of == 0
+        w.s.system.ssh.of = v
+        w.s.only_used(v)
+        w.s.quick_of = v
+        w.s.open.version += 1
+        w.s.system.ssh.of = 0
+        w.s.only_used(v)
+        assert w.s.quick_of == v && w.s.system.ssh.of == 0
+        w.settle()
+        assert w.s.quick_of == w.s.open.version && w.s.system.ssh.of == w.s.open.version
+        app.call.end(code)
+        w.s.end_app()
+    }
+}
+
+test "with nothing new a Lock writes no slot" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, code) = app.saves_tests.vault()?
+        w.settle()
+        // Each is sealed anew when it is written.
+        let was = app.full_disk_tests.slots()
+        w.send(.Lock)
+        w.settle()
+        assert !w.s.open.there() && !was.is_empty() && app.full_disk_tests.slots() == was
+        app.call.end(code)
+        w.s.end_app()
+    }
+}

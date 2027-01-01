@@ -54,10 +54,10 @@ fn talks(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, pe
     s.has_main = true
     // Not while a helper waits for the person, nor while AutoFill does, nor in a flow: neither by a browser nor by a press here.
     let n = app.d_work_tests.lay(d, r#"{"type":"query","host":"shop.example"}"#)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     assert app.d_work_tests.said(d, n) == "-"
     let m = app.d_work_tests.lay(d, TO_OTHER)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     assert app.d_work_tests.said(d, m) == BUSY
     s.backup_action(.Switch)
     assert !s.system.switches && !s.route.switch
@@ -66,7 +66,7 @@ fn talks(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, pe
     b.with_mutex { mut x => x.held = true }
     assert app.d_work_tests.ask(mut s, d, TO_OTHER)? == BUSY
     s.backup_action(.Switch)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     assert !s.route.switch && !s.system.switches
     b.with_mutex { mut x => x.held = false }
     s.screen = .Scanning
@@ -74,15 +74,15 @@ fn talks(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, pe
     s.rest()
     // It is told how it will be; the doors are not shut before that is sent; and nothing else is done in the vault that goes.
     let f = app.d_work_tests.lay(d, TO_OTHER)
-    app.system.turn(mut s)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     assert !s.route.switch && app.system.waits(s)
     let late = app.d_work_tests.lay(d, r#"{"type":"query","host":"shop.example"}"#)
     let row = app.d_work_tests.lay(d, r#"{"type":"used","host":"shop.example","username":"ada","mark":"aaaa000000000001"}"#)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     assert app.d_work_tests.said(d, f) == r#"{"ok":true,"locked":true,"homes":[{"home":0,"colour":"gold","mark":"bbbb000000000002","active":true},{"home":1,"colour":"teal","mark":"aaaa000000000001","active":false}]}"#
     assert !s.route.switch && app.d_work_tests.said(d, late) == BUSY && app.d_work_tests.said(d, row) == GONE
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     assert s.route.switch && s.system.held.is_empty()
     // One vault: an older extension's request without a mark is done, and one with another vault's is not.
     s.route.switch = false

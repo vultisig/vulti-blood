@@ -70,6 +70,9 @@ priv struct Way {
     owes: bool,
     /// Quicker than the one in use since then.
     quicker: u64,
+    /// The bytes it has brought, by its lower part, and when the last of them came.
+    came: u64,
+    came_at: u64,
 }
 
 pub struct Link {
@@ -112,6 +115,8 @@ priv const ONCE: u64 = 67_108_864
 priv const UNKNOWN: u64 = 180
 priv const SLOW: u64 = 125_000
 priv const ENOUGH: u64 = 3
+/// So long a way that says nothing of ours may stay unjudged for what it carries, or for what it brings, ms.
+priv const BEHIND: u64 = 4000
 
 pub fn open(id: [u8; 16], peer: [u8], rules: Rules, now: u64) -> Link {
     Link {
@@ -125,7 +130,7 @@ pub fn Link.join(mut l: Link, way: u32, kind: Kind, id: [u8; 16], peer: [u8], no
     if l.over || id != l.id || !std.bytes.eq(peer, l.peer) || at(l, way).is_some() || l.ways.len() >= 8 { return false }
     l.ways.push(Way {
         name: way, kind, upto: 0, usual: 0, moved: now, tells: false, total: 0, waits: NEVER, rate: SLOW, timed: .None, asked: .None, ask_at: now, answers: 0,
-        late: NEVER, owes: false, quicker: NEVER,
+        late: NEVER, owes: false, quicker: NEVER, came: 0, came_at: now,
     })
     l.alone = NEVER
     if l.using.is_none() { use_(mut l, way, now, "first") }
@@ -325,7 +330,17 @@ priv fn timed(mut w: Way, ms: u64) {
 pub fn Link.moved(mut l: Link, way: u32, total: u64, now: u64) {
     let .Some(i) = at(l, way) else { return }
     l.ways[i].tells = true
-    if total > l.ways[i].total { l.ways[i].total = total; l.ways[i].moved = now }
+    if total <= l.ways[i].total { return }
+    l.ways[i].total = total
+    l.ways[i].moved = now
+    // It has our bytes and we have its word for it, so it goes both ways, and was slow and not dead. It has to show itself again before it is taken for the better.
+    if l.ways[i].late != NEVER { l.ways[i].late = NEVER; l.ways[i].answers = 0 }
+}
+
+/// How many bytes that way's lower part has brought since it began, where it can say: those of a message that is not whole yet too.
+pub fn Link.comes(mut l: Link, way: u32, total: u64, now: u64) {
+    let .Some(i) = at(l, way) else { return }
+    if total > l.ways[i].came { l.ways[i].came = total; l.ways[i].came_at = now }
 }
 
 // ---- what goes
@@ -342,10 +357,11 @@ priv fn patience(l: Link, i: u64) -> u64 {
     let w = l.ways[i]
     let usual = if w.usual == 0 { UNKNOWN } else { w.usual }
     let n = std.num.clamp(4 * usual, l.rules.least_ms, l.rules.most_ms)
-    if w.tells { return n }
     let bytes: u64 = 0
     for k in l.out { if k.no <= w.upto { bytes += k.len } }
-    n + bytes * 1000 / w.rate
+    if !w.tells { return n + bytes * 1000 / w.rate }
+    // Each part of it that arrives begins this anew. While there is no other way the first may take as long as all of it, for to begin it again by a new one is dearer.
+    if l.ways.any({ o => o.name != w.name && o.late == NEVER }) { n } else { n + std.num.min(bytes * 1000 / w.rate, BEHIND) }
 }
 
 /// When it is late, NEVER if nothing is waited for.
@@ -353,7 +369,11 @@ priv fn due(l: Link, i: u64) -> u64 {
     let since = l.ways[i].waits
     if l.ways[i].asked is .Some((_no, when)) { since = std.num.min(since, when) }
     if since == NEVER { return NEVER }
-    std.num.max(since, l.ways[i].moved) + patience(l, i)
+    // Bytes go on coming: the answer stands behind them, and no other way would bring it sooner. Where nothing says that what we asked has arrived that holds for some
+    // seconds alone: the other side may be heard and not hear.
+    let (moved, came, long) = (l.ways[i].moved, l.ways[i].came_at, patience(l, i))
+    let from = std.num.max(since, moved)
+    if came <= from { from + long } else if moved >= since { came + long } else { std.num.min(came, from + BEHIND) + long }
 }
 
 /// The best that is not late: by its kind first, then the quicker. One that has not shown itself yet comes after those that have.

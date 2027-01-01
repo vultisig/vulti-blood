@@ -83,6 +83,9 @@ pub fn Pipe.route(p: Pipe, net: libtailcat.Net) -> str needs { std.sys.Clock, ro
 /// `Way.acked`; none on the local network, whose own TCP is the system's.
 pub fn Pipe.acked(p: Pipe, net: libtailcat.Net) -> Option<u64> needs { std.sys.Clock, road.second.Second } { for w in p.cat { return w.acked(net) }; .None }
 
+/// `Way.came`; none on the local network, as with `acked`.
+pub fn Pipe.came(p: Pipe) -> Option<u64> { for w in p.cat { return .Some(w.came()) }; .None }
+
 pub fn Pipe.ours(p: Pipe, net: libtailcat.Net) needs { std.sys.Clock } { for w in p.cat { w.ours(net) } }
 
 /// What carries it: "near", "tailcat" or "iroh".
