@@ -324,3 +324,19 @@ New: `unlocks.py`, the unlock with a second device over and over, each asking in
 - Firefox and Flatpak browsers: the files are written and tested as files, no such browser has run.
 - Real polkit, logind, NetworkManager, portal, camera, graphics card, a PC without AVX.
 - The features row by row: 163 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 108 of them whole. Most of what is left needs another system's part, or a page not yet walked.
+
+## Build 26.64, not handed out, and two links with one device
+
+26.64 (`cf5775ce1`) was dropped before it was handed out. All six packages were built from it; the .deb and .rpm for x64 have the release session's sums. Same contents in all forms, brand and notices clean,
+a real `apt` and `rpm` upgrade from 26.46-4463 with a vault made by the older one, which opens afterwards with its login and password (`upgrade.py`, 8 of 8 each). The walks: all green but one line of
+`three.py`; `decoy.py` and `browser.py` were not finished on this build.
+
+The red line: two own devices that dial each other at one moment keep two links, for as long as both are open, and the foot of the list names the device twice. Not new: with three devices just after their vault
+is made, four runs beside each other, 4448 had it in 4 of 20, 4463 in 12 of 20, 26.64 in 6 of 20. A link has a name only in a test build, and by the name it was told which of the two ends.
+
+The mend (`vulti-wip/one-link-each`, `002902d32`, into 27.4): without names the link that the lower number dialled stays; with a released device at the other end nothing is ended here. Its release build: 0 of 24 by
+the first count; by `links_once.py`, which holds the list still for 8 s, 34 of 34, with 4463 beside it 6 of 10. An earlier form of that check, with a limit of 40 s and nine readings in each look, said no in 2 of 12 with the
+right list on the screen at its end; what it saw before was not kept, and the later form has not seen it. `pair.py` 34 of 34, `three.py` 15 of 15, `share.py` 36 of 36, `apart.py` 11 of 11, `unlocks.py` with 30.
+App suite on `002902d32`: 1,236 of 1,237; the red one, the heading of the list, is 27.2's own.
+
+Not run: a piece of a file under way on the link that ends; a 26.9 at the other end (the upgrade session runs that).
