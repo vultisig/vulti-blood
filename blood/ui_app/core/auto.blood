@@ -202,8 +202,6 @@ pub struct Auto {
     book_of: u64 = 0
     /// The same of who this device is in the main vault.
     main: Option<Own> = .None
-    keys: Vec<Vec<u8>> = []
-    keys_of: u64 = 0
     /// What `keep_shares` last laid beside the vault, and for which opening of it.
     laid: str = ""
     last_seq: u64 = 0
@@ -767,14 +765,11 @@ fn kin(mut s: app.App) -> Vec<str> needs { app.device.Disk } {
     for x in all { if roster.any({ r => app.pair.same(r, x.0) }) { out.push(x.1.clone()) } }
     out
 }
-/// The keys of the main vault's devices, from where `book` has their addresses, and read as seldom.
+/// The keys of the main vault's devices, by the one rule and the one reading there is (`mains`, `book`).
 fn listed(mut s: app.App) -> Vec<Vec<u8>> needs { app.device.Disk } {
-    if opened(s) { let all: Vec<Vec<u8>> = []; for r in s.open.stored.roster { all.push(r.1.clone()) }; return all }
-    if s.open.there() && s.sharing.auto.keys_of == s.open.unlocked { return s.sharing.auto.keys.clone() }
+    let _ = book(mut s)
     let all: Vec<Vec<u8>> = []
-    if main_own() is .Some(o) { for r in o.roster { all.push(r.1.clone()) } }
-    s.sharing.auto.keys_of = if s.open.there() { s.open.unlocked } else { 0 }
-    s.sharing.auto.keys = all.clone()
+    if mains(s) is .Some(o) { for r in o.roster { all.push(r.1.clone()) } }
     all
 }
 /// Those that a code began with which a vault is made, a device is added or another one opens: whoever holds the two scanned one from the other, and each has proved since that it has the
