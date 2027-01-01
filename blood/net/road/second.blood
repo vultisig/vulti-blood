@@ -50,8 +50,6 @@ pub shareable service Second {
     /// The addresses of the vault's own devices: their connections are taken whatever strangers do.
     /// The first `ours` are; the others are another person's devices.
     fn known(_b: u64, _node: u64, _addresses: [str], _ours: u64) {}
-    /// The other end of that connection has proved that it is one of this vault's own, or is no longer: as if its address stood among the first of `known`, for as long as the connection lasts.
-    fn kin(_b: u64, _conn: u64, _yes: bool) {}
     /// Relays, two at the most and all of them each time, at which it stays reachable beside its own: where a device of the vault may still look for it.
     fn also_at(_b: u64, _node: u64, _relays: [str]) {}
     /// The relays that it is connected to this moment: after `also_at`, whether another can find it there.
