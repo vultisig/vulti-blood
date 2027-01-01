@@ -1182,3 +1182,14 @@ The owner: "Once you're happy with performance you can tear down those servers u
 
 No session starts `gate.yml` or `windows.yml` on a branch without asking the landing session first, as long as a candidate is named and not yet green. The fast suite on
 one's own machine is enough until then. (GitHub gives some 20 machines at once and knows no order among runs.)
+
+## 102. The in-place upgrade is rehearsed under a scratch id first (2027-01-01, the coordinator's)
+
+The owner asked how close the in-place upgrade from the released app is to a test on the Mac, the iPhone and the Pixel,
+"one at time, rollback in case vault is corrupted". Until the owner says otherwise:
+
+- It is rehearsed in an app of its own, "Vulti Upgrade Test", `org.vulti.blood.upgrade`: released 26.9 from its tag under that
+  id, a test vault, Blood over it, compared, 26.9 over it again, compared. `org.vulti.app` is not touched.
+- Mac first, then iPhone, then Pixel, each only when the one before is whole.
+- The real app's turn comes after that and is the owner's word, one device at a time, with a backup and its key outside the device and
+  another device still on the released app.
