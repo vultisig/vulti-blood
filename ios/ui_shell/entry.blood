@@ -761,7 +761,9 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
     }
     let r = d.view.requests(d.view.typing(), false)
     // Clock labels need ticks only on a visible screen. Workers ring the bell.
-    if d.hold.pending.is_some() || d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.heeding || d.front.s.polls() || (bell is .None && (d.front.s.waits() || (d.front.background == .Visible && d.front.s.has_main))) || (d.front.background == .Visible && (d.front.s.ticks() || d.front.s.motion_active() || app.dates.wants(d.front.s.words.book))) { r = r | ui.ios.REQ_WANTS_FRAME }
+    if d.hold.pending.is_some() || d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.heeding || d.front.s.polls() || (bell is .None && (d.front.s.waits() || (d.front.background == .Visible && d.front.s.has_main))) || (d.front.background == .Visible && (d.front.s.ticks() || d.front.s.motion_quick() || app.dates.wants(d.front.s.words.book))) { r = r | ui.ios.REQ_WANTS_FRAME }
+    // Only the steady rings: thirty a second, and the display need not go faster for them.
+    else if d.front.background == .Visible && d.front.s.motion_active() { r = r | ui.ios.REQ_STEADY }
     if phone_wants_back(d.front) { r = r | ui.ios.REQ_BACK }
     r
 }
