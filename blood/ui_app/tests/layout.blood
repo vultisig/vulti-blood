@@ -74,7 +74,22 @@ pub fn wrong(w: app.walk.Walk) -> str {
         }
         all.push(Lies { text, r, under: scrolls })
     }
-    if all.is_empty() { "nothing is there" } else { "" }
+    if all.is_empty() { "nothing is there" } else { tight(w) }
+}
+
+/// A button whose words fit to a hair: at a scale that rounds they break in two. A button without room of its own has the toolkit's 8 at each side.
+fn tight(w: app.walk.Walk) -> str {
+    let d = w.scene.slab.v.decl
+    for i in 0..d.len() {
+        let st = d.styles[d.style[i].to_u64()]
+        // One as wide as its words is measured by the toolkit itself, and words that nobody sees may break.
+        if !(d.kind[i] is .Button) || !(d.w[i] is .Fixed) || d.text_len[i] == 0 || (st.color ?? ui.Color.from_rgb(0, 1.0)).a == 0.0 { continue }
+        let inside = ui.engine.button_text_rect(w.scene.slab.shown.presented[i], st.pad)
+        // As wide as `measure_text` says without a system's letters: what the screens reckon with here.
+        let words = d.font[i].effective_pt() * 0.6 * d.text_len[i].to_f32()
+        if std.f32.abs(inside.w - words) < 0.4 { return "no hair of room, ${inside.w} for ${words}: ${std.text.from_utf8_slice(d.bytes[d.text_at[i].to_u64()..(d.text_at[i] + d.text_len[i]).to_u64()]) ?? ""}" }
+    }
+    ""
 }
 
 /// At every window and zoom: "" or what is wrong and where.

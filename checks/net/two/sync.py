@@ -1,7 +1,8 @@
 """sync.py VULTI_UI TOOLS NEW_FOLDER WAY LOGINS PART [N]: how fast two real apps sync, from the press on one to the login on the other, over a crossing of its own on this machine.
 TOOLS: a folder with tailcat-peer, iroh-relay (../iroh/README.md) and wire (cc -O2 wire.c). Needs root. Nothing leaves the machine: three network namespaces (two devices, the relays) and
 between them `wire`, which keeps each packet back. CROSSING=100: ms there and back between the two, by the relay and direct alike. VAULTS=FOLDER keeps the made vaults for the next run.
-WAY: tr tailcat by its relay, t tailcat with direct ways, i iroh. PART: change (save, change, delete), many (20 in a row, both at once), open (BEHIND=1,100,1000), file (KB=1000,...), make (the vault alone).
+WAY: tr tailcat by its relay, t tailcat with direct ways, i iroh. PART: change (save, change, delete), many (20 in a row, both at once), open (BEHIND=1,100,1000; LATE=8: the name typed, and Open pressed so many seconds later), file (KB=1000,...), make (the vault alone), first (a new device reads the code of one with all the logins), code (a code asked for by the locked one: to shown, and
+from Share to there), beside (a login saved while a file goes). BESIDE=KB: with a file of that size begun half a second before, in `code` too.
 Both apps wait as the window waits (blood/ui_app/paced.blood). Not in it: the display's own beat and the graphics card. One clock for both. Test vaults alone, made here.
 Each line: what, how many of how many came, ms median and worst, all of them."""
 import ctypes, json, os, pathlib, shutil, signal, statistics, subprocess, sys, time
@@ -72,12 +73,12 @@ def vaults(ns, env):
     ra, rb = rows("make-a"), rows("make-b"); t = next(r[2] for r, q in zip(ra[1:], ra) if r[1] == "benchlogins"); print(f"     made: {logins} logins on one, all on the other {next(r[2] for r in rb if r[1] == 'count') - t} ms after they were saved there", flush=True)
     for h in (a, b): (h / "kit").mkdir(exist_ok=True); shutil.copy(x / "picture.png", h / "kit")
     (v / "done").write_text(""); return vaults(ns, env) if "VAULTS" in os.environ else (a, b)
-OPEN = f"wait\tlocked\t8\ndrop\t/x/picture.png\nwait\temergencyopen\t20\ntype\tVault name\t{V}\npress\tOpen\nwait\tunlocked\t30\n"
+OPEN = f"wait\tlocked\t8\ndrop\t/x/picture.png\nwait\temergencyopen\t20\ntype\tVault name\t{V}\n" + (f"rest\t{LATE}\n" if (LATE := os.environ.get("LATE", "")) else "") + "press\tOpen\nwait\tunlocked\t30\n"
 def say(what, v, n):
     g = sorted(x for x in v if x is not None); print(f"{what}\t{len(g)} of {n}\tmedian {statistics.median(g) if g else '-'}\tworst {g[-1] if g else '-'}\t{v}", flush=True)
 def pair(ns, env, homes, lines, name):
     t = {}; ps = [walk(ns, env, w, h, f"{name}-{w}", OPEN + "\n".join(lines[w]) + "\nend\n") for w, h in zip("ab", homes)]
-    for p, w in zip(ps, "ab"): p.wait(400); t[w] = rows(f"{name}-{w}")
+    for p, w in zip(ps, "ab"): p.wait(1500); t[w] = rows(f"{name}-{w}")
     return t
 class Table:
     """Two scripts that keep one timetable: `press` at a time, `sees` from before it."""
@@ -112,13 +113,18 @@ try:
     elif part == "many":
         T = Table(now() + int(base * 1000)); s = 0; k = max(1, N // 5)
         for r in range(k):
-            for i in range(20): T.add("a", *form(f"m{r}x{i}.example", "Test-many!1")) if i else (T.at("a", s), T.add("a", *form(f"m{r}x0.example", "Test-many!1"))); T.add("a", "press\tSave", "rest\t0.05")
-            T.at("b", s - .3); T.look("b", f"count\t{logins + 20 * (r + 1)}\t40", "20 in a row, the last there (from the first key)", s); T.look("a", f"count\t{logins + 20 * (r + 1)}\t40", "20 in a row, all here", s); s += 14 * slow
-        c = logins + 20 * k
+            T.at("a", s); T.add("a", *form(f"m{r}x0.example", "Test-many!1"))
+            for i in range(20):
+                if i: T.add("a", *form(f"m{r}x{i}.example", "Test-many!1"))
+                # Saved before the next is typed: the form stays while another save is on its way, and what is typed over it is lost.
+                T.add("a", "press\tSave\t5")
+                if not i: T.began("a", "20 in a row, from the first Save to the last there")
+                T.add("a", f"seen\tm{r}x{i}.example\tTest-many!1\t5")
+            T.at("b", s - .3); T.look("b", f"count\t{logins + 20 * (r + 1)}\t40", "20 in a row, from the first Save to the last there", s); s += 14 * slow
         for r in range(N):
-            for w in "ab": T.at(w, s); T.add(w, *form(f"{w}{r}both.example", f"Test-both!{w}")); T.at(w, s + 2 * slow); T.add(w, "press\tSave")
+            for w in "ab": T.at(w, s); T.add(w, *form(f"{w}{r}both.example", f"Test-both!{w}")); T.at(w, s + 2 * slow); T.add(w, "press\tSave\t5")
             s += 2 * slow
-            for w, o in ("ab", "ba"): T.look(w, f"seen\t{o}{r}both.example\tTest-both!{o}\t9", "both at once, the other's here", s)
+            for w, o in ("ab", "ba"): T.look(w, f"seen\t{o}{r}both.example\tTest-both!{o}\t9", "both at once, the other's here", s); T.add(w, f"seen\t{w}{r}both.example\tTest-both!{w}\t9")
             s += 2.5 * slow
         for w in "ab": T.at(w, s + 1)
         T.result(pair(ns, env, (a, b), T.l, "many"), N)
@@ -131,8 +137,35 @@ try:
                 while not any(r[1] == "count" for r in rows(f"o{more}-{i}-a")) and time.time() < z: time.sleep(.1)
                 time.sleep(1 + n / 2500)
                 pb = walk(ns, env, "b", d / "b", f"o{more}-{i}-b", OPEN + f"count\t{n}\t25\nend\n"); pb.wait(60); os.killpg(pa.pid, signal.SIGTERM); pa.wait(); r = rows(f"o{more}-{i}-b")
-                u, z = r[5], r[6] if len(r) > 6 else None; got.append(z[2] - u[2] if z and z[0] else None); shutil.rmtree(d)
+                k = [x[1] for x in r].index("count"); u, z = r[k - 1], r[k]; got.append(z[2] - u[2] if z and z[0] else None); shutil.rmtree(d)
             say(f"{way} {logins} opened, {more} behind: list there to in step", got, N)
+    elif part in ("code", "beside"):
+        T = Table(now() + int(base * 1000)); s = 0; beside = int(os.environ.get("BESIDE", "0")); M = "ada@mail.example · 2FA"
+        def file(i, s):
+            if beside: f = new / f"b{i}.bin"; f.write_bytes(os.urandom(min(beside * 1000, 1 << 24))); T.at("a", s - .9); T.add("a", f"give\t{f}", "press\tSave\t3")
+        said = f", beside a file of {beside} KB" if beside else ""
+        if part == "beside":
+            for i in range(N): file(i, s + 1); T.at("a", s + .9); T.add("a", *form(f"n{i}.example", f"Test-{i}!n")); T.at("a", s + 1.2); T.add("a", "press\tSave\t2"); T.began("a", "a login" + said); T.at("b", s + .5); T.look("b", f"seen\tn{i}.example\tTest-{i}!n\t15", "a login" + said, s); s += float(os.environ.get("EACH", "6"))
+        else:
+            for w in "ab":
+                k = new / w / "kit"
+                for n, j in (("code", {"type": "add-code", "host": "www.amber.example", "username": "ada@mail.example", "text": "otpauth://totp/amber.example:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=amber.example"}), ("query", {"type": "query", "host": "www.amber.example"}), ("used", {"type": "used", "host": "www.amber.example", "username": "ada@mail.example"})): (k / f"{n}.json").write_text(json.dumps(j))
+            T.at("a", s); T.add("a", *form("www.amber.example", "Test-1!amber"), "type\t#1\tada@mail.example", "press\tSave\t2", "rest\t1", "browser\t/x/code.json"); T.at("b", s + 5); T.add("b", "lock", "wait\tlocked\t5"); s += 9
+            for i in range(N):
+                file(i, s); T.at("b", s); T.add("b", "browser\t/x/query.json", "browser\t/x/used.json"); T.at("a", s - .05) if beside else T.at("a", s - .3); T.look("a", f"shown\t{M}\t9", "a code: asked to shown" + said, s)
+                T.add("a", "press\tShare\t3"); T.began("a", "a code: Share to there" + said); T.look("b", "coded\t9", "a code: Share to there" + said, s); T.add("a", "press\tDone\t12"); s += float(os.environ.get("EACH", "9.5"))
+        for w in "ab": T.at(w, s + 1)
+        T.result(pair(ns, env, (a, b), T.l, part), N)
+    elif part == "first":
+        got = []; x = new / "x"; x.mkdir(); shutil.copy(a / "kit" / "picture.png", x)
+        for i in range(N):
+            d = new / f"n{i}"; d.mkdir(); shutil.copytree(a, d / "a"); q = x / f"p{i}.png"
+            pa = walk(ns, env, "a", d / "a", f"n{i}-a", OPEN + f"nav\tsettings\nrest\t1\npress\t{V}\nrest\t1\npress\tAdd device\nwait\tshowqr\t20\nrest\t1\nsavekey\t/x/p{i}.png\nwait\temergencyformtrue,emergencypicture,unlocked,failed\t100\nstate\nrest\t5\nend\n", x=x)
+            pc = walk(ns, env, "b", d / "c", f"n{i}-c", f"wait\tlocked\t8\npress\tScan\nwaitfile\t/x/p{i}.png\t60\ndrop\t/x/p{i}.png\ncount\t{logins}\t90\nstate\nend\n", x=x)
+            pc.wait(150); os.killpg(pa.pid, signal.SIGTERM); pa.wait(); r = rows(f"n{i}-c"); k = [y[1] for y in r]
+            got.append(r[k.index("count")][2] - r[k.index("drop")][2] if "count" in k and r[k.index("count")][0] else None)
+            if not got[-1]: print("     wrong:", [y[3] for y in r][-3:], [y[3] for y in rows(f"n{i}-a")][-3:])
+        say(f"{way} {logins} a new device: its code read to all of it there", got, N)
     elif part == "file":
         for kb in KB:
             T = Table(now() + int(base * 1000)); s = 0; n = kb * 1000 if kb * 1000 <= 1 << 24 else 1 << 24; est = float(os.environ.get("EACH", 2.5 + n / 1.5e6))

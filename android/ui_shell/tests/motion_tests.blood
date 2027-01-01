@@ -33,80 +33,98 @@ fn heard(mut s: Model, move msg: Action, move cmds: ui.Cmds<Action>) -> ui.Cmds<
     cmds
 }
 
-test "only changed insets cancel a tap already down on the old layout" {
-    for changed in [false, true] {
-        let s = Model {}
-        let scene = ui.Scene.open<Action>(64, 192.0, 192.0)
-        let shell = ui.FakeShell {}
-        let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw)
-        assert scene.pick(.Control, 134.0, 114.0).is_some()
-        let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, mods: 0, a: 2144, b: 1824, t_ns: 100 }
-        ui.android.route_with(mut scene, mut s, down, draw, heard)
-        let edge = ui.android.Insets.zero()
-        let data: [u8; 64] = [0u8; 64]
-        if changed { std.bytes.store_u32_le_slice(mut data, 40u64, 1280u32) }
-        assert !phone_edges(mut scene, mut edge, [])
-        assert phone_edges(mut scene, mut edge, data) == changed
-        assert !phone_edges(mut scene, mut edge, data)
-        let up = ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 300, ..down }
-        ui.android.route_with(mut scene, mut s, up, draw, heard)
-        if changed { assert edge.right == 80.0 && s.taps == 0 }
-        else { assert edge.right == 0.0 && s.taps == 1 }
+struct Slide { taps: u64 = 0, others: u64 = 0, top: f32 = 120.0, there: bool = true, high: f32 = 40.0 }
+@derive(Copy) enum Slid { Tap, Other }
+fn draw_slide(s: Slide, mut v: ui.View<Slid>) {
+    v.col("root", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        let st = v.style(ui.Style {})
+        if s.top > 0.0 { v.spacer("top", .Fill, .Fixed { pt: s.top }) }
+        if s.there { v.button_box("tap", "Cancel", .Fill, .Fixed { pt: s.high }, st, .Tap) } else { v.button_box("other", "Unlock", .Fill, .Fixed { pt: s.high }, st, .Other) }
     }
 }
+fn heard_slide(mut s: Slide, move m: Slid, move c: ui.Cmds<Slid>) -> ui.Cmds<Slid> { match m { .Tap => s.taps += 1, .Other => s.others += 1 }; c }
 
-test "new presses wait for a visible layout and focus survives the redraw" {
-    for protect in [false, true] {
-        let s = Model {}
-        let scene = ui.Scene.open<Action>(64, 192.0, 192.0)
-        let shell = ui.FakeShell {}
-        let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw)
-        assert scene.pick(.Control, 134.0, 114.0).is_some()
-        let data: [u8; 64] = [0u8; 64]
-        std.bytes.store_u32_le_slice(mut data, 40u64, 1280u32)
-        let edge = ui.android.Insets.zero()
-        let changed = phone_edges(mut scene, mut edge, data)
-        assert changed && edge.right == 80.0
-        let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, mods: 0, a: 2144, b: 1824, t_ns: 100 }
-        let up = ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 110, ..down }
-        // The previous path only cancelled an existing press. Prove that
-        // this new gesture would activate a button beyond the safe area.
-        for ev in [down, up] {
-            if protect && phone_layout_blocks(true, changed, ev) { continue }
-            ui.android.route_text_with(mut scene, mut s, ev, [], draw, heard)
-        }
-        if !protect { assert s.taps == 1; continue }
-        assert s.taps == 0
-        let button = ui.key("root").child("tap")
-        let focus = ui.engine.HostEvent { kind: ui.engine.EV_A11Y_ACTION, mods: ui.engine.A11Y_ACT_FOCUS,
-            a: (button.bits & 0xffffffffu64).to_u32().to_i32(), b: (button.bits >> 32).to_u32().to_i32(), t_ns: 120 }
-        let press = ui.engine.HostEvent { mods: ui.engine.A11Y_ACT_PRESS, t_ns: 140, ..focus }
-        let menu = ui.engine.HostEvent { mods: ui.engine.A11Y_ACT_SHOW_MENU, ..press }
-        for event in [down, up, press, menu] {
-            assert phone_layout_blocks(false, false, event)
-            assert phone_layout_blocks(true, true, event)
-            assert !phone_layout_blocks(true, false, event)
-        }
-        assert !phone_layout_blocks(true, true, focus)
-        assert !phone_layout_blocks(true, true, ui.engine.HostEvent { kind: ui.engine.EV_KEY, a: 27, ..down })
-        ui.android.route_text_with(mut scene, mut s, focus, [], draw, heard)
-        s.width = 192.0 - edge.right
-        scene.invalidate()
-        let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw)
-        assert scene.focused() == button
-        assert scene.pick(.Control, 134.0, 114.0).is_none()
-        ui.android.route_text_with(mut scene, mut s, press, [], draw, heard)
-        assert s.taps == 1
-        for ev in [down, up] {
-            let inside = ui.engine.HostEvent { a: 960, t_ns: ev.t_ns + 100, ..ev }
-            ui.android.route_text_with(mut scene, mut s, inside, [], draw, heard)
-        }
-        assert s.taps == 2
+/// A finger down at 140, what happens to the page, and the finger up `by` further down.
+fn slid(change: |mut Slide| -> (), by: f32, scroll: bool = false) -> Slide {
+    let s = Slide {}
+    let scene = ui.Scene.open<Slid>(64, 192.0, 192.0)
+    scene.prefer(.Instant)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw_slide)
+    let held: Option<Press> = .None
+    let edge = ui.android.Insets.zero()
+    let data: [u8; 64] = [0u8; 64]
+    let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, mods: 0, a: 1536, b: 2240, t_ns: 100 }
+    ui.android.route_with(mut scene, mut s, Press.follow(mut held, scene, down), draw_slide, heard_slide)
+    for h in [320u32, 640u32] {
+        std.bytes.store_u32_le_slice(mut data, 60u64, h)
+        assert phone_edges(mut edge, data) && !phone_edges(mut edge, data)
     }
+    if scroll { ui.android.route_with(mut scene, mut s, Press.follow(mut held, scene, ui.engine.HostEvent { kind: ui.engine.EV_BLUR, t_ns: 150, ..down }), draw_slide, heard_slide) }
+    change(mut s)
+    scene.invalidate()
+    let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw_slide)
+    let up = ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 300, b: down.b + (by * 16.0).to_i32(), ..down }
+    ui.android.route_with(mut scene, mut s, Press.follow(mut held, scene, up), draw_slide, heard_slide)
+    s
 }
 
-test "sheet activations wait for the frame after a resize, text or inset change" {
-    for kind in [ui.android.EV_EDGES, ui.android.EV_TEXT_SCALE, ui.engine.EV_RESIZE] {
+test "while the keyboard slides a tap stays with the button it went down on, once, and a finger that goes elsewhere takes it back" {
+    assert !phone_edges(mut ui.android.Insets.zero(), [])
+    // Nothing moved; it moved up, away from under the finger; down; and nearly out of the window.
+    assert slid({ mut _s => () }, 0.0).taps == 1
+    assert slid({ mut s => s.top = 20.0 }, 0.0).taps == 1
+    assert slid({ mut s => s.top = 0.0 }, 3.0).taps == 1
+    assert slid({ mut s => s.top = 150.0 }, 0.0).taps == 1
+    assert slid({ mut s => s.high = 4.0 }, 0.0).taps == 1
+    // Another button in its place is not the one that was touched.
+    let s = slid({ mut s => s.there = false }, 0.0)
+    assert s.taps == 0 && s.others == 0
+    // The finger left it, and a scroll began.
+    assert slid({ mut s => s.top = 20.0 }, 60.0).taps == 0
+    assert slid({ mut s => s.top = 20.0 }, 0.0, true).taps == 0
+}
+
+test "after a new size presses wait for a visible layout and focus survives the redraw" {
+    let s = Model {}
+    let scene = ui.Scene.open<Action>(64, 192.0, 192.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw)
+    let button = ui.key("root").child("tap")
+    let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, mods: 0, a: 2144, b: 1824, t_ns: 100 }
+    let up = ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 110, ..down }
+    let focus = ui.engine.HostEvent { kind: ui.engine.EV_A11Y_ACTION, mods: ui.engine.A11Y_ACT_FOCUS,
+        a: (button.bits & 0xffffffffu64).to_u32().to_i32(), b: (button.bits >> 32).to_u32().to_i32(), t_ns: 120 }
+    let press = ui.engine.HostEvent { mods: ui.engine.A11Y_ACT_PRESS, t_ns: 140, ..focus }
+    let menu = ui.engine.HostEvent { mods: ui.engine.A11Y_ACT_SHOW_MENU, ..press }
+    for event in [down, up, press, menu] {
+        assert phone_layout_blocks(false, false, event)
+        assert phone_layout_blocks(true, true, event)
+        assert !phone_layout_blocks(true, false, event)
+    }
+    assert !phone_layout_blocks(true, true, focus)
+    assert !phone_layout_blocks(true, true, ui.engine.HostEvent { kind: ui.engine.EV_KEY, a: 27, ..down })
+    ui.android.route_text_with(mut scene, mut s, focus, [], draw, heard)
+    s.width = 112.0
+    scene.invalidate()
+    let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw)
+    assert scene.focused() == button && scene.pick(.Control, 134.0, 114.0).is_none()
+    ui.android.route_text_with(mut scene, mut s, press, [], draw, heard)
+    assert s.taps == 1
+}
+
+test "the sheet's edges move it and hold up no press" {
+    let scene = ui.Scene.open<Action>(64, 192.0, 192.0)
+    let look = Showing { w: 192.0, h: 192.0, said: false }
+    let data: [u8; 64] = [0u8; 64]
+    std.bytes.store_u32_le_slice(mut data, 40u64, 1280u32)
+    assert !sheet_route(mut scene, mut look, ui.engine.HostEvent { kind: ui.android.EV_EDGES, mods: 0, a: 0, b: 0, t_ns: 1 }, data, false)
+    assert look.moves && look.said && !look.layout_pending && look.edge.right == 80.0
+    for kind in [ui.engine.EV_DOWN, ui.engine.EV_UP] { assert sheet_route(mut scene, mut look, ui.engine.HostEvent { kind, mods: 0, a: 1, b: 1, t_ns: 2 }, [], false) }
+}
+
+test "sheet activations wait for the frame after a resize or text change" {
+    for kind in [ui.android.EV_TEXT_SCALE, ui.engine.EV_RESIZE] {
         let s = Model {}
         let scene = ui.Scene.open<Action>(64, 192.0, 192.0)
         let shell = ui.FakeShell {}
@@ -124,7 +142,6 @@ test "sheet activations wait for the frame after a resize, text or inset change"
         assert sheet_route(mut scene, mut look, change, data, kind == ui.android.EV_TEXT_SCALE) == (kind == ui.engine.EV_RESIZE)
         assert look.layout_pending && look.said
         if kind == ui.engine.EV_RESIZE { assert look.w == 112.0 && look.h == 192.0 }
-        if kind == ui.android.EV_EDGES { assert look.edge.right == 80.0 }
         let button = ui.key("root").child("tap")
         let focus = ui.engine.HostEvent { kind: ui.engine.EV_A11Y_ACTION, mods: ui.engine.A11Y_ACT_FOCUS,
             a: (button.bits & 0xffffffffu64).to_u32().to_i32(), b: (button.bits >> 32).to_u32().to_i32(), t_ns: 120 }

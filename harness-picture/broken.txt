@@ -30,8 +30,8 @@ std.f32.ceil(2.0 * s).to_i64()
 
 resize-half-a-pixel-off
 image.blood
-            let sx = (x.to_f32() + 0.5) * fx - 0.5
-            let sx = x.to_f32() * fx
+between((x.to_f32() + 0.5) * fx - 0.5, src.w)
+between(x.to_f32() * fx, src.w)
 
 shrunk-without-a-blur
 image.blood
@@ -52,3 +52,18 @@ crop-from-the-corner
 image.blood
         let s = (y0 + y) * g.w + x0
         let s = y * g.w + x0
+
+columns-of-the-first-run
+fft.blood
+from[y * w + i * per_h + n]
+from[y * w + n]
+
+columns-back-to-other-rows
+fft.blood
+turned[x * h + i * per_a + n]
+turned[x * h + n]
+
+rows-made-larger-from-the-first-run
+image.blood
+between(((i * per + n).to_f32()
+between((n.to_f32()

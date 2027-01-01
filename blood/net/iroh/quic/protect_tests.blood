@@ -18,7 +18,7 @@ priv fn check_packet(s: bquic.tls.TrafficSecret, number: u64, header: [u8], numb
     let third = payload.len() / 3
     let out = std.bytes.Bytes.new()
     out.push_bytes(header)
-    seal_payload(packet_key, number, header, payload[..third], payload[third..2 * third], payload[2 * third..], mut out)?
+    seal_payload(packet_key, 0, number, header, payload[..third], payload[third..2 * third], payload[2 * third..], mut out)?
     let spans = [PacketSpan { start: 0, number_at: header.len() - number_len, end: out.len() }]
     let len = out.len()
     protect_headers(header_key, mut out.slice_mut(0, len), spans)?
@@ -28,8 +28,36 @@ priv fn check_packet(s: bquic.tls.TrafficSecret, number: u64, header: [u8], numb
     assert spans[0].number_len == .Some(number_len)
     assert out.view_of()[..header.len()].eq(header)
     let plain = std.bytes.Bytes.new()
-    open_payload(packet_key, number, header, out.view_of()[header.len()..], mut plain)?
+    open_payload(packet_key, 0, number, header, out.view_of()[header.len()..], mut plain)?
     assert plain.view_of().eq(payload)
+}
+
+/// As it was before there were paths (RFC 9001 section 5.3): the packet number in the last eight bytes, and the first four as they are.
+priv fn nonce_before_paths(iv: [u8; 12], number: u64) -> [u8; 12] {
+    let nonce = iv
+    std.bytes.store_u64_be_slice(mut nonce, 4, std.bytes.load_u64_be(iv, 4) ^ number)
+    nonce
+}
+
+test "VULTI: on path 0 the nonce is what it was before there were paths, in 2,000,000 cases" {
+    let dice: u64 = 20270101
+    let next: [u64; 3] = [0, 0, 0]
+    let others: u64 = 0
+    for i in 0..2_000_000u64 {
+        for k in 0..3 {
+            dice = std.u64.wrapping_add(std.u64.wrapping_mul(dice, 6364136223846793005), 1442695040888963407)
+            next[k] = dice ^ (dice >> 31)
+        }
+        let iv: [u8; 12] = [0; 12]
+        std.bytes.store_u64_be_slice(mut iv, 4, next[0])
+        std.bytes.store_u32_be_slice(mut iv, 0, (next[1] & 0xffff_ffff).to_u32())
+        // Of every length up to the 62 bits that there are, with the ends among them.
+        let number = if i < 62 { 1 << i } else if i < 124 { (1 << (i - 61)) - 1 } else { (next[2] >> 2) >> (i % 62) }
+        assert packet_nonce(iv, 0, number) == nonce_before_paths(iv, number)
+        if packet_nonce(iv, 1, number) != nonce_before_paths(iv, number) { others += 1 }
+    }
+    // The comparison sees a path.
+    assert others == 2_000_000
 }
 
 test "RFC 9001 appendix A.2 client Initial" {
@@ -78,7 +106,7 @@ test "flipping any bit of a protected packet stops it opening and leaves output 
         defer end_header_key(move header_key)
         let wire = std.bytes.Bytes.new()
         wire.push_bytes(header)
-        seal_payload(packet_key, 0x0102, header, b"some stream data", b" in two", b"", mut wire)?
+        seal_payload(packet_key, 0, 0x0102, header, b"some stream data", b" in two", b"", mut wire)?
         let len = wire.len()
         protect_headers(header_key, mut wire.slice_mut(0, len), [PacketSpan { start: 0, number_at: 4, end: len }])?
 
@@ -96,7 +124,7 @@ test "flipping any bit of a protected packet stops it opening and leaves output 
             let body_at = 4 + (spans[0].number_len ?? fail NotFound {})
             let out = std.bytes.Bytes.new()
             out.push_byte(7)
-            let opened = try open_payload(packet_key, 0x0102, copy.view_of()[..body_at], copy.view_of()[body_at..], mut out)
+            let opened = try open_payload(packet_key, 0, 0x0102, copy.view_of()[..body_at], copy.view_of()[body_at..], mut out)
             assert opened.is_err() == flipped
             if flipped { assert out.view_of().eq(b"\x07") }
         }
@@ -115,14 +143,14 @@ test "a packet opens only under its own number and key phase" {
         defer end_packet_key(move next_key)
         for number in [0u64, 1, 0xffff_ffff, 0x1_0000_0000, MAX_VARINT] {
             let sealed = std.bytes.Bytes.new()
-            seal_payload(key, number, b"h", b"data", b"", b"", mut sealed)?
+            seal_payload(key, 0, number, b"h", b"data", b"", b"", mut sealed)?
             let out = std.bytes.Bytes.new()
             for bit in 0..62 {
-                assert (try open_payload(key, number ^ (1 << bit), b"h", sealed, mut out)).is_err()
+                assert (try open_payload(key, 0, number ^ (1 << bit), b"h", sealed, mut out)).is_err()
             }
-            assert (try open_payload(next_key, number, b"h", sealed, mut out)).is_err()
+            assert (try open_payload(next_key, 0, number, b"h", sealed, mut out)).is_err()
             assert out.is_empty()
-            open_payload(key, number, b"h", sealed, mut out)?
+            open_payload(key, 0, number, b"h", sealed, mut out)?
             assert out.view_of().eq(b"data")
         }
     }
@@ -135,12 +163,12 @@ test "truncated packets and impossible numbers are refused without a trap" {
         let key = derive_packet_key(s)
         defer end_packet_key(move key)
         let sealed = std.bytes.Bytes.new()
-        seal_payload(key, 5, b"h", b"data", b"", b"", mut sealed)?
+        seal_payload(key, 0, 5, b"h", b"data", b"", b"", mut sealed)?
         let out = std.bytes.Bytes.new()
-        for n in 0..sealed.len() { assert (try open_payload(key, 5, b"h", sealed.view_of()[..n], mut out)).is_err() }
+        for n in 0..sealed.len() { assert (try open_payload(key, 0, 5, b"h", sealed.view_of()[..n], mut out)).is_err() }
         for number in [MAX_VARINT + 1, std.u64.MAX] {
-            assert (try open_payload(key, number, b"h", sealed, mut out)).is_err()
-            assert (try seal_payload(key, number, b"h", b"data", b"", b"", mut out)) is .Err(.BadPacketNumber)
+            assert (try open_payload(key, 0, number, b"h", sealed, mut out)).is_err()
+            assert (try seal_payload(key, 0, number, b"h", b"data", b"", b"", mut out)) is .Err(.BadPacketNumber)
         }
         assert out.is_empty()
     }
@@ -155,10 +183,10 @@ test "how the payload is split doesn't change the packet" {
         let key = derive_packet_key(s)
         defer end_packet_key(move key)
         let whole = std.bytes.Bytes.new()
-        seal_payload(key, 9, b"h", data, b"", b"", mut whole)?
+        seal_payload(key, 0, 9, b"h", data, b"", b"", mut whole)?
         for (i, j) in [(0u64, 0u64), (0, 200), (1, 1), (15, 17), (16, 64), (63, 129), (200, 200)] {
             let split = std.bytes.Bytes.new()
-            seal_payload(key, 9, b"h", data[..i], data[i..j], data[j..], mut split)?
+            seal_payload(key, 0, 9, b"h", data[..i], data[i..j], data[j..], mut split)?
             assert split.view_of().eq(whole)
         }
     }
@@ -170,12 +198,12 @@ priv fn protect_once(packet_key: PacketKey, header_key: HeaderKey, data: [u8], m
     wire.clear()
     plain.clear()
     wire.push_bytes(header)
-    if (try seal_payload(packet_key, 1, header, data[..10], data[10..500], data[500..], mut wire)).is_err() { return false }
+    if (try seal_payload(packet_key, 0, 1, header, data[..10], data[10..500], data[500..], mut wire)).is_err() { return false }
     let len = wire.len()
     let spans = [PacketSpan { start: 0, number_at: 1, end: len }]
     if (try protect_headers(header_key, mut wire.slice_mut(0, len), spans)).is_err() { return false }
     unprotect_headers(header_key, mut wire.slice_mut(0, len), mut spans)
-    (try open_payload(packet_key, 1, header, wire.view_of()[2..], mut plain)).is_ok()
+    (try open_payload(packet_key, 0, 1, header, wire.view_of()[2..], mut plain)).is_ok()
 }
 
 test "sealing and opening don't allocate once warm" {
@@ -201,4 +229,48 @@ test "AEAD limits are the ones in RFC 9001 section 6.6" {
     assert integrity_limit(.Aes128GcmSha256) == 1 << 52
     assert integrity_limit(.Aes256GcmSha384) == 1 << 52
     assert integrity_limit(.ChaCha20Poly1305Sha256) == 1 << 36
+}
+
+// VULTI: rustls 0.23.48 (`test_multipath_aead_basic`), after picoquic's `multipath_aead_test`. The secret is as there, with 35 after 24.
+test "a packet of path 2, as rustls and picoquic seal it" {
+    let raw = std.enc.hex_decode_vec("000102030405060708090a0b0c0d0e0f101112131415161718231a1b1c1d1e1f")?
+    let s = bquic.tls.TrafficSecret.new(.Aes128GcmSha256, raw)?
+    defer s.wipe()
+    let key = derive_packet_key(s)
+    defer end_packet_key(move key)
+    let wire = std.enc.hex_decode_vec("7b8be8348819c98ffa595727253f00d2dce3ba8cb7fb0dcb0674cc64a6402bb9ae55d4a3f28d18a63ee4bb89f81f987ef0974f33fd822b72adeafe")?
+    let out = std.bytes.Bytes.new()
+    seal_payload(key, 2, 12345, b"This is a test", b"The quick brown fox jumps over the lazy dog", b"", b"", mut out)?
+    assert out.view_of().eq(wire)
+}
+
+test "VULTI: a path's number is part of the nonce, in four bytes of its own" {
+    let iv = b"\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c"
+    // Path 0 is RFC 9001: the first four bytes stay the IV's.
+    assert packet_nonce(iv, 0, 0) == iv
+    assert packet_nonce(iv, 0, MAX_VARINT)[..4].eq(iv[..4])
+    // No path and number give what another pair gives.
+    let seen: Vec<[u8; 12]> = []
+    for path in [0u32, 1, 2, 0xaead, 0xffff_ffff] { for number in [0u64, 1, 2, 0xaead, 0xffff_ffff, 0x1_0000_0000, MAX_VARINT] {
+        let n = packet_nonce(iv, path, number)
+        assert !seen.contains(n)
+        seen.push(n)
+    } }
+}
+
+test "VULTI: a packet of one path does not open on another" {
+    for suite in tls.SUITES {
+        let s = sample_secret(suite)?
+        defer s.wipe()
+        let key = derive_packet_key(s)
+        defer end_packet_key(move key)
+        for path in [0u32, 1, 2, 0xaead, 0xffff_ffff] {
+            let sealed = std.bytes.Bytes.new()
+            let plain = std.bytes.Bytes.new()
+            seal_payload(key, path, 7, b"h", b"data", b"", b"", mut sealed)?
+            open_payload(key, path, 7, b"h", sealed, mut plain)?
+            assert plain.view_of().eq(b"data")
+            for bit in 0..32u32 { assert (try open_payload(key, path ^ (1u32 << bit), 7, b"h", sealed, mut plain)).is_err() }
+        }
+    }
 }

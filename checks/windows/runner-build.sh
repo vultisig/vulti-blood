@@ -13,7 +13,7 @@ vb_root=$root; . "$root/release/lib.sh"
 # One compiler for the app, its helpers and the core, with its std and the toolkit: get.sh's.
 export BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=$VB_PIN_LIBLLVM VB_BLOOD=$VB_PIN_BLOOD PATH=$W/fork:$PATH BLOOD_STD_STORE=$W/fork/std-store BLOOD_SRC=$W/src-ui BLOOD_CACHE_DIR=$W/cache/fork UI_REV=$(git -C "$W/src-ui" rev-parse HEAD) ui=$W/src-ui/pkg/ui
 # What needs no Windows: our C beside a made-up one, and the installer's guards.
-for x in activation browser-path camera-preview extension session; do bash "$here/$x.sh"; done; python3 "$here/machines.py"
+sh "$root/blood/ui_secure/pictures/callers.sh"; for x in activation browser-path camera-preview extension session; do bash "$here/$x.sh"; done; python3 "$here/machines.py"
 # The app.
 ("$root/windows/ui_shell/workspace.sh" "$t/ws" > "$t/ws.log" 2>&1 || { tail -20 "$t/ws.log"; exit 1; }
  python3 "$root/release/names.py" --check "$t/ws" || exit 1
@@ -56,7 +56,17 @@ c -I"$t" -c "$here/reminder.c" -o "$t/r.o"; link "$t/r.o" -o "$out/reminder.exe"
 c -c "$here/fault.c" -o "$t/f.o"; link "$t/f.o" -o "$out/fault-control.exe"; c -DWITH -c "$here/fault.c" -o "$t/f.o"; link "$t/f.o" -o "$out/fault.exe"
 c -c "$here/begin.c" -o "$t/b.o"; link "$t/b.o" -o "$out/begin.exe" -lgdi32
 c -c "$here/rings.c" -o "$t/ri.o"; link "$t/ri.o" -o "$out/rings.exe" -lgdi32
+cp "$root/windows/ui_shell/c/pictures.c" "$t/"; for x in read read-control; do c -I"$t" $([ $x = read ] || echo -DLEAVES) -c "$here/read.c" -o "$t/re.o"; link "$t/re.o" -o "$out/$x.exe" -lgdi32 -lwindowscodecs -lwinhttp -lruntimeobject -lshcore -lpropsys; done
 c -c "$here/hold.c" -o "$t/ho.o"; link "$t/ho.o" -o "$out/hold.exe"
 c -c "$here/strike.c" -o "$t/k.o"; link "$t/k.o" -o "$out/strike.exe"
 c -c "$here/cng.c" -o "$t/k.o"; link "$t/k.o" -o "$out/cng.exe"; c -c "$here/caller.c" -o "$t/c.o"; link "$t/c.o" -o "$out/caller.exe" -lws2_32; c -c "$here/as.c" -o "$t/as.o"; link "$t/as.o" -o "$out/as.exe"; c -c "$here/signs.c" -o "$t/signs.o"; link "$t/signs.o" -o "$out/signs.exe" -lversion; c -c "$here/hang.c" -o "$t/h.o"; link "$t/h.o" -o "$out/hang.exe"
+# The released version's own engine and checks/upgrade's driver over it, for moves.py: JVM code, the same for every system. The compiler and the two libraries are tools of the check.
+case " ${ONLY:-} " in *" beside "*) (u=$root/checks/upgrade j=$out/moves; mkdir -p "$t/w/jars/shared" "$t/w/lib" "$t/w/v26.9" "$j"
+    get() { curl -fsSL --retry 6 --retry-delay 20 -o "$2" "$1"; echo "$3  $2" | sha256sum -c > /dev/null; }
+    get https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-compiler-2.4.21.zip "$t/kotlin.zip" 7cc140e76daf416a0424a5557f99afd7ca89ebd463ea1101261e3e01c33e75cd; unzip -q "$t/kotlin.zip" -d "$t"
+    get https://repo1.maven.org/maven2/net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar "$j/jna.jar" b3a9408e7c51e08ef0e3bfcc08f443f6ec0f6191ba8cd7c18d53d2b22e5bdbc0
+    get https://repo1.maven.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar "$j/zxing.jar" 8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82; cp "$j/zxing.jar" "$t/w/lib/zxing-core-3.5.3.jar"
+    export JAVA_HOME=${JAVA_HOME_17_X64:-$JAVA_HOME} JNA=$j/jna.jar; export PATH=$JAVA_HOME/bin:$t/kotlinc/bin:$PATH
+    git -C "$VULTI_SRC" archive fd40ba83ed9e228facafff53b1f6b2c90b1c0f21 android bindings desktop i18n | tar -x -C "$t/w/v26.9"
+    javac -d "$t/w/jars/shared" "$u/Side.java" "$u/Net.java"; sh "$u/jar.sh" engine "$t/w/v26.9" "$t/w/jars/v26.9.jar"; sh "$u/build.sh" "$t/w" v26.9; cp -r "$t"/w/jars/*.jar "$t/w/jars/shared" "$t/w/v26.9/i18n" "$j/") ;; esac
 ls -l "$out"; vb_built_with; "$W/mingw/bin/ld.lld" --version

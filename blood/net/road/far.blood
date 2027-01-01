@@ -12,6 +12,8 @@ struct Far {
     key: str = "", fresh: bool = false,
     vn: str = "", looked: u64 = 0, began: u64 = 0,
     /// SECRET: the addresses of the vault's own devices as they came, and whether the node is still to be told.
+    /// `Second.back`, as it was last.
+    back: u64 = 0,
     kin: Vec<str> = [], ours: u64 = 0, tell: bool = false,
     tailcat: road.second.Counts = road.second.Counts {}, iroh: road.second.Counts = road.second.Counts {},
 }

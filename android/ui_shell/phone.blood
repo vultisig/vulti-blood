@@ -758,6 +758,7 @@ pub fn open_road(folder: str, called: str, held: app.net_identity.Held, mut chan
     app.with_iroh(mut o, held)
     tests_road(folder, mut o)
     o.changes = changes.watch()
+    o.stands_by = false
     match move (try opened(move o)) { .Ok(r) => .Some(move r), .Err(_) => .None }
 }
-fn opened(move o: road.Options) -> road.Road needs { Java, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } fails { libtailcat.Bad } { provide { Nsd, Ring, iroh_app.Iroh } { road.Road.open_ringing(move o)? } }
+fn opened(move o: road.Options) -> road.Road needs { Java, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } fails { libtailcat.Bad } { if app.build_kind.IROH_DIRECT { provide { Nsd, Ring, iroh_app.IrohDirect } { road.Road.open_ringing(move o)? } } else { provide { Nsd, Ring, iroh_app.Iroh } { road.Road.open_ringing(move o)? } } }

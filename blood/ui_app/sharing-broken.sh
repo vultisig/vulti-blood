@@ -54,7 +54,7 @@ rename: what was saved meanwhile is lost~app/core/renaming.blood~s/^    r.stored
 rename: a copy of its own is another vault~app/core/devices.blood~s/^    app.stored.blob_of_vault(v.vault)? == app.stored.blob_of_vault(s.vault)?$/    false/~a rename cut short
 link: a code goes out before the address is known~app/core/pair.blood~s/let .Some(a) = app.link.Link.address() else { return "" }/let a = app.link.Link.address() ?? ""/~a code waits
 link: the address in a code is dropped~app/flow.blood~s/app.link.Link.dial(std.enc.hex_str(o.sid), route)/app.link.Link.dial(std.enc.hex_str(o.sid), "")/~a code waits
-link: a session that was left stays~app/flow.blood~s/^    if c.there() { all.push/    if true { all.push/; s/{ if c.there() { all.push((c.sid.clone(), c.host \&\& c.session == 0)) } }/{ all.push((c.sid.clone(), c.host \&\& c.session == 0)) }/~a code waits
+link: a session that was left stays~app/flow.blood~s/^    if c.there() { all.push/    if true { all.push/; s/{ if c.there() { all.push((c.sid.clone(), c.host \&\& !c.stands())) } }/{ all.push((c.sid.clone(), c.host \&\& !c.stands())) }/~a code waits
 link: nobody notices that it is over~app/core/link.blood~s/if !Link.over(c.sid) { return .None }/return .None/~a connection that is over
 link: no ping~app/flow.blood~s/PING_AFTER: u64 = 20/PING_AFTER: u64 = 2000/~a link says every
 link: a silent one stays~app/flow.blood~s/LOST_AFTER: u64 = 50/LOST_AFTER: u64 = 5000/~a link says every
@@ -126,7 +126,7 @@ auto: what is in the vault stays carried~app/core/auto.blood~s/^    app.inbox.do
 auto: records are not passed between locked ones~app/core/auto.blood~s/if app.beside.take_records(delta) > 0 { s.sharing.auto.held = .None }/()/~two locked devices carry
 auto: the news are not told~app/core/auto.blood~s/^        m.num("news", n.0)$//~what changed elsewhere
 auto: a file that is not what it says~app/core/auto.blood~s/if std.enc.hex_str(std.crypto.sha256(c.data)) != id { return .None }//~files: of a save
-auto: a gap in a file~app/core/auto.blood~s/, to, seq + 1) }/, to, seq + 2) }/~files: of a save
+auto: a gap in a file~app/core/auto.blood~s/, to, seq + 1); /, to, seq + 2); /~files: of a save
 auto: a member's save joins by itself~app/core/inbox.blood~s/if !member.is_empty() { meta.push/if false { meta.push/~a disk with no room
 auto: a copy that was not written counts as kept~app/core/inbox.blood~s/ || !app\.device\.Disk\.write("$at\.bin", c\.item) {/ { return .Failed }; let _ = app.device.Disk.write("$at.bin", c.item); if false {/~a disk with no room
 auto: what a device had is not asked~app/core/auto.blood~s/if !(if a.from > 0 { e.updated_at > a.from/if !(if false { e.updated_at > a.from/~a disk with no room

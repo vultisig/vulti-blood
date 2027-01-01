@@ -22,6 +22,18 @@ priv enum KeyChoice {
     Next
 }
 
+/// What decides which key a packet of one path needs. VULTI: apart from the rest, since each path counts its own packets.
+@derive(Copy)
+priv struct UpdateMarks {
+    /// The number of the first packet we sealed in generation `KeyUpdates.sealing`.
+    priv first_sealed: u64 = 0
+    /// The smallest and the largest number opened in generation `KeyUpdates.opening`, and the largest in any
+    /// before.
+    priv first_opened: Option<u64> = .None
+    priv last_opened: Option<u64> = .None
+    priv last_old: Option<u64> = .None
+}
+
 /// The 1-RTT keys that aren't in use, and what decides when they are.
 priv linear struct KeyUpdates {
     /// The secrets of `next_seal` and `next_open`, or of the keys that these were.
@@ -40,16 +52,11 @@ priv linear struct KeyUpdates {
     /// The generation of the last packet opened.
     priv packet: u64 = 0
 
-    /// The number of the first packet we sealed in generation `sealing`.
-    priv first_sealed: u64 = 0
-    /// When one of those was first acknowledged.
+    /// Those of the path at hand.
+    pub marks: UpdateMarks = UpdateMarks {}
+    /// When a packet sealed in generation `sealing` was first acknowledged.
     priv acked_at: Option<std.time.Instant> = .None
 
-    /// The smallest and the largest number opened in generation `opening`, and the largest in any
-    /// before.
-    priv first_opened: Option<u64> = .None
-    priv last_opened: Option<u64> = .None
-    priv last_old: Option<u64> = .None
     /// Whether we have acknowledged a packet of generation `opening`. Before that the peer may not start
     /// another update.
     priv is_answered: bool = false
@@ -137,7 +144,11 @@ priv fn sealing_phase(u: KeyUpdates) -> bool { u.sealing & 1 == 1 }
 /// all those of the current one can't belong to the next.
 priv fn choose_key(u: KeyUpdates, key_phase: bool, number: u64) -> KeyChoice {
     if key_phase == (u.opening & 1 == 1) { return .Current }
-    if u.last_opened is .Some(last) && number <= last { .Old } else { .Next }
+    if u.marks.last_opened is .Some(last) && number <= last { return .Old }
+    // VULTI: a path on which nothing came yet with the current key, while the old one is there: what comes is late. As noq-proto's
+    // `precedes_update`. With one path that can't be, as the current key began with a packet of it.
+    if u.marks.last_opened is .None && u.old_open is .Some(_) { return .Old }
+    .Next
 }
 
 /// Opens packet `i` with that key, as `open_packet` does.
@@ -162,18 +173,18 @@ priv fn open_with_choice(
 /// Records that packet `number` was opened with the old or the current key. A failure must close the
 /// connection: the peer used old keys after new ones (RFC 9001 section 6.4).
 priv fn packet_opened(mut u: KeyUpdates, choice: KeyChoice, number: u64) fails { TransportError } {
-    let first = u.first_opened ?? number
+    let first = u.marks.first_opened ?? number
     if choice is .Old {
         if number > first { fail .KeyUpdateError }
         u.packet = u.opening - 1
-        u.last_old = .Some(std.num.max<u64>(u.last_old ?? 0, number))
+        u.marks.last_old = .Some(std.num.max<u64>(u.marks.last_old ?? 0, number))
         return
     }
-    let is_late = u.last_old is .Some(old) && number < old
+    let is_late = u.marks.last_old is .Some(old) && number < old
     if is_late { fail .KeyUpdateError }
     u.packet = u.opening
-    u.first_opened = .Some(std.num.min<u64>(first, number))
-    u.last_opened = .Some(std.num.max<u64>(u.last_opened ?? 0, number))
+    u.marks.first_opened = .Some(std.num.min<u64>(first, number))
+    u.marks.last_opened = .Some(std.num.max<u64>(u.marks.last_opened ?? 0, number))
 }
 
 /// Moves on to the next keys because they opened packet `number`. If the peer started this update, we
@@ -191,9 +202,9 @@ priv fn follow_update(mut keys: SpaceKeys, mut u: KeyUpdates, number: u64, next_
     u.old_until = .Some(later(at, three_ptos))
     u.opening += 1
     u.packet = u.opening
-    if u.last_opened is .Some(last) { u.last_old = .Some(last) }
-    u.first_opened = .Some(number)
-    u.last_opened = .Some(number)
+    if u.marks.last_opened is .Some(last) { u.marks.last_old = .Some(last) }
+    u.marks.first_opened = .Some(number)
+    u.marks.last_opened = .Some(number)
     u.is_answered = false
     if is_peers { update_sealing(mut keys, mut u, next_number) }
 }
@@ -201,14 +212,14 @@ priv fn follow_update(mut keys: SpaceKeys, mut u: KeyUpdates, number: u64, next_
 /// Takes the largest number of a valid ACK frame in the last packet opened. A failure must close the
 /// connection: the peer has seen our new keys but goes on with the old ones (RFC 9001 section 6.2).
 priv fn ack_taken(mut u: KeyUpdates, largest: u64, at: std.time.Instant) fails { TransportError } {
-    if largest < u.first_sealed { return }
+    if largest < u.marks.first_sealed { return }
     if u.packet < u.sealing { fail .KeyUpdateError }
     if u.acked_at is .None { u.acked_at = .Some(at) }
 }
 
 /// Records that we send an ACK frame with this largest number.
 priv fn ack_written(mut u: KeyUpdates, largest: u64) {
-    if u.first_opened is .Some(first) && largest >= first { u.is_answered = true }
+    if u.marks.first_opened is .Some(first) && largest >= first { u.is_answered = true }
 }
 
 /// Whether we may start an update, once the handshake is confirmed. The peer must have acknowledged a
@@ -232,6 +243,6 @@ priv fn update_sealing(mut keys: SpaceKeys, mut u: KeyUpdates, next_number: u64)
     let old = std.mem.replace(mut keys.seal, move next)
     end_packet_key(move old)
     u.sealing += 1
-    u.first_sealed = next_number
+    u.marks.first_sealed = next_number
     u.acked_at = .None
 }

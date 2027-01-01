@@ -203,7 +203,7 @@ priv fn has_backlog(st: Streams, bytes: u64) -> bool {
 /// datagram of the usual size, or a slow connection would never send one.
 priv fn try_larger(mut c: Connection, mut batch: Batch) fails { Unencodable } {
     c.sizes.is_saving = false
-    if !c.confirmed || !c.sizes.is_busy || c.validation is .Some(_) || is_kept_small(c) { return }
+    if !c.carries || !c.confirmed || !c.sizes.is_busy || c.validation is .Some(_) || is_kept_small(c) { return }
     // What was lost goes first.
     if c.recovery.is_recovering { return }
     if !(c.sizes.wanted > c.recovery.window.datagram || has_stream_frames(c.streams) || has_message_to_send(c)) || !can_seal(c, 2, SEALS_KEPT_BACK) || send_allowance(c.recovery, .Application) == 0 { return }

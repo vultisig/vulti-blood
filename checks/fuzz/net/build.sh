@@ -14,7 +14,7 @@ rm -rf "${stage:?}/net_fuzz"; mkdir "$stage/net_fuzz"; rm "$stage"/blood/net/bon
 as() { sed -E "s/^namespace .*/namespace net_fuzz.$1/; s/dbus\.wire\./net_fuzz.wire./g; s/key_shares\.sjson\./net_fuzz.sjson./g; s/^sjson\./net_fuzz.sjson./" > "$stage/net_fuzz/$1.blood"; }
 part() { awk -v from="$2" 'index($0, from) == 1 { on = 1 } on { print } on && (/^}/ || /^[^ ].*}$/) { exit }' "$root/$1"; }
 { cat "$root/blood/net/libtailcat/proxy.blood"; part blood/net/libtailcat/text.blood "fn digit("; } | as proxy; as wire < "$root/linux/ui_shell/dbus/wire.blood"; as sjson < "$root/blood/sjson/sjson.blood"
-{ echo "namespace x"; echo "const MAX_FRAME: u64 = 1 << 20"; part blood/net/road/pipe.blood "struct Tcp {"; part blood/net/road/pipe.blood "fn frames("; } | as frames
+{ echo "namespace x"; echo "const MAX_FRAME: u64 = 1 << 20"; grep "^pub const RAW: u8" "$root/blood/net/road/way.blood"; part blood/net/road/way.blood "pub fn frame("; part blood/net/road/pipe.blood "struct Tcp {"; part blood/net/road/pipe.blood "fn frames("; } | sed "s/road\.way\.frame(/frame(/" | as frames
 { echo "namespace x"; echo "pub struct Bad {}"; echo "fn bad(_s: str) -> Bad { Bad {} }"; L=blood/ui_app/core/link.blood; part $L "pub struct In"; part $L "pub fn read("; part $L "pub fn In.whole"; } | sed 's/app.call.Fault/Bad/' | as hello
 { echo "namespace x"; part blood/net/iroh/app/app.blood "pub fn parse("; } | as irohaddress
 # iroh's packages lie a folder deeper: beside the others, without their tests, and QUIC with a door for the fuzzer.
@@ -26,7 +26,7 @@ sed -i 's#path: "../../tls"#path: "../tls"#; s#path: "../../../mlkem"#path: "../
 for q in node stream link app page; do f=$stage/blood/net/iroh_$q/package.blood; rm -f "$stage/blood/net/iroh_$q"/*_tests.blood; sed -i 's#path: "../\.\./#path: "../#; /test_caps/d; /test_deps/d; s#path: "../\(node\|stream\|relay\|link\)"#path: "../iroh_\1"#; s#path: "../quic"#path: "../bquic"#' "$f"; done
 cp "$here/iroh/page_door.blood" "$stage/blood/net/iroh_page/door.blood"; cp "$here/iroh/engine_door.blood" "$stage/blood/net/iroh_app/door.blood"
 # Small buffers, so that a few KB fill them: nothing else of the node is changed.
-sed -i 's/limits: bquic.Limits { bidi_streams: \([01]\), uni_streams: 0 }/limits: bquic.Limits { bidi_streams: \1, uni_streams: 0, stream_window: 4000, connection_window: 8000, send_buffer: 2000, max_window: 0 }/' "$stage/blood/net/iroh_app/engine.blood"
+sed -i 's/uni_streams: 0, paths/uni_streams: 0, stream_window: 4000, connection_window: 8000, send_buffer: 2000, max_window: 0, paths/' "$stage/blood/net/iroh_app/engine.blood"
 [ "$(grep -c 'send_buffer: 2000' "$stage/blood/net/iroh_app/engine.blood")" = 2 ] || { echo "net/build: the node's limits are written otherwise now"; exit 1; }
 echo 'Workspace { members: ["blood/xchacha", "blood/mlkem", "blood/net/*", "net_fuzz"] }' > "$stage/workspace.blood"
 [ -z "${FZ_CBOR:-}" ] || { cp -r "$FZ_CBOR" "$stage/cbor"; rm -f "$stage/package.lock" "$stage/blood/net/tcaddr/package.lock"; sed -i 's#name: "cbor", source: .Blood#name: "cbor"#' "$stage/blood/net/tcaddr/package.blood"; sed -i 's#"net_fuzz"#"cbor", "net_fuzz"#' "$stage/workspace.blood"; }

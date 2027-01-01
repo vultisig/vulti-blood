@@ -350,19 +350,44 @@ pub fn Stack.writable(s: Stack, id: Id) -> u64 {
     s.conns[i].wide_out - std.num.min(s.conns[i].out.len, s.conns[i].wide_out)
 }
 
+/// How much `write` would take now so that no more than `FEW`, or an eighth of what may be under way if that is more, stands here and has never been sent: what is written after
+/// it leaves that much sooner, and the line does not run dry meanwhile.
+pub fn Stack.near(s: Stack, id: Id) -> u64 {
+    let .Some(i) = find(s, id) else { return 0 }
+    let here = s.conns[i].out.len.saturating_sub(past(s.conns[i].nxt, s.conns[i].una))
+    std.num.min(s.writable(id), std.num.max(FEW, s.conns[i].cwnd / 8).saturating_sub(here))
+}
+const FEW: u64 = 32768
+
 /// What was written and the peer has not acknowledged, its FIN not counted.
 pub fn Stack.unsent(s: Stack, id: Id) -> u64 {
     let .Some(i) = find(s, id) else { return 0 }
     s.conns[i].out.len
 }
 
+/// Bytes that were written and that the peer has acknowledged, since the beginning: it only rises.
+pub fn Stack.acked(s: Stack, id: Id) -> u64 {
+    let .Some(i) = find(s, id) else { return 0 }
+    s.conns[i].acked
+}
+
+/// The caller has more than is taken.
+fn Stack.widen(mut s: Stack, id: Id) {
+    let .Some(i) = find(s, id) else { return }
+    // More than half of what is kept could be under way at once: it is this that holds the sender back, and not the network.
+    let c = s.conns[i].wide_out
+    if s.conns[i].phase is .Synced && std.num.min(s.conns[i].cwnd, s.conns[i].window) * 2 > c { s.conns[i].wide_out = wider(mut s, c, c * 2, s.l.widest) }
+}
+
+/// `write`, but no more than `near` of it: the room for what is under way grows as with `write`, though little stands here.
+pub fn Stack.write_near(mut s: Stack, id: Id, data: [u8]) -> u64 {
+    if data.len() > s.near(id) { s.widen(id) }
+    s.write(id, data[..std.num.min(data.len(), s.near(id))])
+}
+
 /// How much was taken: less than all when the buffer is full, 0 when there is nobody to send to.
 pub fn Stack.write(mut s: Stack, id: Id, data: [u8]) -> u64 {
-    if data.len() > s.writable(id) && find(s, id) is .Some(i) {
-        // More than half of what is kept could be under way at once: it is this that holds the sender back, and not the network.
-        let c = s.conns[i].wide_out
-        if s.conns[i].phase is .Synced && std.num.min(s.conns[i].cwnd, s.conns[i].window) * 2 > c { s.conns[i].wide_out = wider(mut s, c, c * 2, s.l.widest) }
-    }
+    if data.len() > s.writable(id) { s.widen(id) }
     let n = std.num.min(s.writable(id), data.len())
     if n == 0 { return 0 }
     let .Some(i) = find(s, id) else { return 0 }
@@ -377,6 +402,16 @@ pub fn Stack.write(mut s: Stack, id: Id, data: [u8]) -> u64 {
 
 /// `Options.begins` for the connections with `peer` from now on: how much goes at once may hang on the way there.
 pub fn Stack.begins(mut s: Stack, peer: [u8; 16], n: u64) { for i in 0..s.conns.len() { if s.live[i] && s.conns[i].peer == peer { s.conns[i].begins = std.num.clamp(n, 1, 64) } } }
+
+/// Something came from that device after a silence: what waits for its timeout, which doubled all the while, goes again now and not when that is up.
+pub fn Stack.hurry(mut s: Stack, peer: [u8; 16], now_ms: u64) {
+    for i in 0..s.conns.len() {
+        if !s.live[i] || s.conns[i].peer != peer || s.conns[i].tries == 0 || s.conns[i].resend_at == NEVER { continue }
+        s.conns[i].rto = estimate(s.conns[i].srtt, s.conns[i].rttvar)
+        s.conns[i].resend_at = std.num.min(s.conns[i].resend_at, now_ms)
+        s.dues[i] = due(s.conns[i])
+    }
+}
 
 /// The other side is known to be one of ours, whose sender widens what is under way only as it is used: it may be offered all there is.
 pub fn Stack.ours(mut s: Stack, id: Id) { if find(s, id) is .Some(i) { s.conns[i].ours = true } }

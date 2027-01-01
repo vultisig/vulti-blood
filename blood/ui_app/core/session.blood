@@ -385,12 +385,15 @@ fn Open.round(mut o: Open, move decoy: Option<app.stored.Sealed>, r: Ready, now:
 /// that a Lock or a Cancel need not wait for all of them. True: the reading is next. No number is shown.
 pub fn Open.open_on(o: Open) -> bool needs { std.tasks.Tasks } fails { app.call.Fault } {
     let from = std.perf.now_ns()
+    // In a browser one thread does all, the window's work too, and has no clock here: it comes back after each few, and a picture comes in between.
+    let alone = std.os.target() is .Wasm
     loop {
-        if app.call.flag(|mut out| mac.reconcile.vb_mac_unlocked_vault_open_some(o.unlocked, o.stored.log, OPENS_AT_ONCE, mut out))? != 1 { return true }
-        if std.perf.now_ns() - from >= o.opens_for { return false }
+        if app.call.flag(|mut out| mac.reconcile.vb_mac_unlocked_vault_open_some(o.unlocked, o.stored.log, if alone { OPENS_ALONE } else { OPENS_AT_ONCE }, mut out))? != 1 { return true }
+        if alone || std.perf.now_ns() - from >= o.opens_for { return false }
     }
 }
 const OPENS_AT_ONCE: u64 = 512
+const OPENS_ALONE: u64 = 9
 
 /// Room for the answer for each record of the log.
 const ROOM_EACH: u64 = 768
@@ -639,6 +642,18 @@ pub fn Open.synced_record(o: Open, id: u8, name: str, now: u64) -> Option<vault.
     let e = app.call.answer(1024, |mut out| mac.log.vb_mac_device_entry(b, mut out))?
     let i = mac.wire.In.new(e)
     .Some(i.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "device" } })
+}
+
+/// The last `n` of `all` into the log, wiped where they lie; what the vault then holds is not looked at (`save_all` or `keep`).
+pub fn Open.seal_last(o: Open, mut all: Vec<vault.entry.Entry>, n: u64) needs { key_shares.Vc } fails { app.call.Fault } {
+    for _ in 0..std.num.min(n, all.len()) {
+        let at = all.len() - 1
+        let record = sealed(o.unlocked, o.stored.vault, all[at])?
+        add(o.stored.log, record)?
+        wipe_entry(mut all[at])
+        // What `wipe` leaves (site, user name, ids) goes back zeroed too, as at the end of every list.
+        app.given_back.zeroed(|| all.truncate(at))
+    }
 }
 
 /// Many new entries at once (`VaultOps.saveAll`): sealed one by one, read and written once.

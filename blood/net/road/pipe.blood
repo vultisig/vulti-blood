@@ -80,6 +80,11 @@ pub fn Pipe.route(p: Pipe, net: libtailcat.Net) -> str needs { std.sys.Clock, ro
     "local"
 }
 
+/// `Way.acked`; none on the local network, whose own TCP is the system's.
+pub fn Pipe.acked(p: Pipe, net: libtailcat.Net) -> Option<u64> needs { std.sys.Clock, road.second.Second } { for w in p.cat { return w.acked(net) }; .None }
+
+pub fn Pipe.ours(p: Pipe, net: libtailcat.Net) needs { std.sys.Clock } { for w in p.cat { w.ours(net) } }
+
 /// What carries it: "near", "tailcat" or "iroh".
 pub fn Pipe.by(p: Pipe) -> str { for w in p.cat { return if w.is_iroh() { "iroh" } else { "tailcat" } }; "near" }
 
@@ -87,6 +92,9 @@ pub fn Pipe.seek(p: Pipe, net: libtailcat.Net) needs { std.sys.Clock, std.sys.Ra
 
 /// What was given to `send` and has not left yet.
 pub fn Pipe.queued(p: Pipe) -> u64 { for w in p.cat { return w.queued() }; p.t.out.len() }
+/// `road.way.Way.full`, `Way.low`; a socket of this network takes what it can at once.
+pub fn Pipe.full(p: Pipe) -> bool { for w in p.cat { return w.full() }; p.t.out.len() >= road.way.MOST / 2 }
+pub fn Pipe.low(p: Pipe) -> bool { for w in p.cat { return w.low() }; p.t.out.len() < road.way.MOST / 4 }
 
 /// False when it is over, was ended, or the frame is too long.
 pub fn Pipe.send(mut p: Pipe, frame: [u8]) -> bool needs { std.sys.Net } {
