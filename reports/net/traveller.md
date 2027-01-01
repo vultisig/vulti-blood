@@ -8,20 +8,22 @@ build, for a release build has no driver). Every table names its kind. **The fir
 
 ## As people have it: over the public relays
 
-Devices in two countries, each behind a router, the third device in another place. 4461 is tailcat-own at 4666baecd, three rounds, middle (worst), every step 3 of 3, and one round with UDP blocked on one
-side; 4462 is landing-57 at a1d2f86a3, one round in each kind. 26.9 is the released app's own engine, built from its tag and run without its window, one round. 1 January 2027. Seconds, and the way that the
-bytes took.
+Devices in two countries, each behind a router. **4463 is the candidate, main at 6714d332f**: two rounds, middle (worst), and one round with UDP blocked on one side; nothing failed. 4461 is tailcat-own at
+4666baecd, three rounds and one; 4462 is landing-57 at a1d2f86a3, one round in each kind. 26.9 is the released app's own engine, built from its tag and run without its window, one round. 1 January 2027.
+Seconds, and the way that the bytes took.
 
-| | **4461, the release's network** | the same, UDP blocked on one side | **4462, the release's network** | released 26.9 | 4462, test kind |
-|---|---|---|---|---|---|
-| a vault made on two devices, from the scan | 0.94 (0.96) tailcat, relay and direct | 1.06 | 1.05 | 2.0 direct and relay | 1.00 |
-| the picture that opens it, 7 MB, to the other device | 4.4 (4.6) tailcat's relay | 4.1 | 4.4 tailcat's relay | 3.9 direct | 4.3 tailcat's relay |
-| opened by a code, from the scan | 0.74 (0.79) tailcat's relay, and iroh's | 0.76 | 0.79 | 0.60 direct | 0.82 |
-| a login, saved to seen | 0.09 (0.09) direct | 0.13 | 0.09 direct | 0.08 direct | 0.11 direct |
-| a code, asked to shown | 0.07 (0.07) direct | 0.08 | 0.07 direct | 0.06 | 0.06 direct |
-| a file of 1 MB | 0.68 (0.76) direct | 0.90 | 0.67 direct | 0.84 direct | 0.64 direct |
-| a file of 3 MB | 0.83 (1.10) direct | 1.64 | 0.82 direct | 0.61 direct | 0.78 direct |
-| a third device added, from its scan | 0.76 (0.81) direct and relay | 0.92 | 0.78 | 1.9 direct and relay | 0.75 |
+| | **4463, the release's network** | the same, UDP blocked on one side | 4461, the release's network | the same, UDP blocked | 4462, the release's network | released 26.9 | 4462, test kind |
+|---|---|---|---|---|---|---|---|
+| a vault made on two devices, from the scan | **0.99 (1.04)** tailcat, relay and direct | 1.01 | 0.94 (0.96) | 1.06 | 1.05 | 2.0 direct and relay | 1.00 |
+| the picture that opens it, 7 MB, to the other device | **4.5 (4.7)** tailcat's relay | 4.2 | 4.4 (4.6) | 4.1 | 4.4 | 3.9 direct | 4.3 tailcat's relay |
+| opened by a code, from the scan | **0.79 (0.79)** tailcat's relay, and iroh's | 0.80 | 0.74 (0.79) | 0.76 | 0.79 | 0.60 direct | 0.82 |
+| a login, saved to seen | **0.10 (0.10)** direct | 0.10 | 0.09 (0.09) | 0.13 | 0.09 | 0.08 direct | 0.11 direct |
+| a code, asked to shown | **0.07 (0.07)** direct | 0.07 | 0.07 (0.07) | 0.08 | 0.07 | 0.06 | 0.06 direct |
+| a file of 1 MB | **0.64 (0.67)** direct | 0.78 | 0.68 (0.76) | 0.90 | 0.67 | 0.84 direct | 0.64 direct |
+| a file of 3 MB | **0.84 (0.87)** direct | 1.53 | 0.83 (1.10) | 1.64 | 0.82 | 0.61 direct | 0.78 direct |
+| a third device added, from its scan | **0.80 (0.83)** * | 1.01 * | 0.76 (0.81) | 0.92 | 0.78 | 1.9 direct and relay | 0.75 |
+
+\* With three machines left, 4463's third device ran beside the first on one machine, each in a home of its own; before it was in a third place. So it is in the member's table.
 
 Before them: 4458 (landing-52 34a8e2429, the release's network, three rounds) was the same within the spread: picture 4.7 (4.8), 3 MB 0.76 (0.83), code 0.08. 4455 in the test kind: picture **142**, third device 3.4.
 
@@ -38,25 +40,27 @@ Before them: 4458 (landing-52 34a8e2429, the release's network, three rounds) wa
 
 **One opened 20 s after the other**, a person's own two devices, once each way (b later | a later), the release's network.
 
-| | 4461, 4666baecd | 4458, 34a8e2429 |
-|---|---|---|
-| what it missed is there, from its opening | 1.0 \| 1.2 | 0.77 \| 1.2 |
-| a login, saved to seen | 0.08 \| 0.09 direct | 0.12 \| 0.11 iroh's relay |
-| a file of 3 MB | 0.88 \| 0.83 direct | **63 \| 48** iroh's relay |
-| a code, asked to shown | 0.07 \| 0.07 direct | not measured: it fell beside the file |
+| | **4463, 6714d332f** | 4461, 4666baecd | 4458, 34a8e2429 |
+|---|---|---|---|
+| what it missed is there, from its opening | 0.98 \| 1.2 | 1.0 \| 1.2 | 0.77 \| 1.2 |
+| a login, saved to seen | 0.08 \| 0.09 direct | 0.08 \| 0.09 direct | 0.12 \| 0.11 iroh's relay |
+| a file of 3 MB | 0.76 \| 0.86 direct | 0.88 \| 0.83 direct | **63 \| 48** iroh's relay |
+| a code, asked to shown | 0.07 \| 0.07 direct | 0.07 \| 0.07 direct | not measured: it fell beside the file |
 
 **A member**: a vault on three devices is shared once, by a code, from one of them; then that one is closed and the two others are opened. Four machines. Every build of ours with the release's network; middle
 (worst) where there are more runs than one.
 
-| | **member-relay f5ecd20a5**, 3 runs | tailcat-iroh-ask 0a418b2a5, once | 4462 a1d2f86a3, 2 runs | released 26.9, 3 runs |
-|---|---|---|---|---|
-| a login shared, from Share to there | 0.50 (0.53) | 0.50 | 0.47 (0.47) | 0.67 (0.68) |
-| **a file of 3 MB shared with a member who is there** | **1.49 (1.55)** tailcat's relay | 1.53 tailcat's relay | not run; **64** in members b6cae48ad, iroh's relay | 1.1 direct, once |
-| the sharer closed, the two others opened: the member is with them after | 0.80 (1.01), 3.8 (3.9) | 0.52, 3.6 | 0.82 (0.93), 3.7 (3.9) | 36 (36), 37 (37) |
-| a save of the member's in the vault on an owner's device | 0.26 (0.31) | 0.27 | 0.35 (0.38) | not within 75 |
-| a change on an owner's device, until the member has it | 0.17 (0.39) | 0.10 | 0.75 (0.76) | 0.13 (0.13) |
-| a code asked by the member, until the owner sees the question | 0.07 (0.07) | 0.08 | 0.05 (0.06) | 0.01 (0.02) |
+| | **4463, 6714d332f**, once | **member-relay f5ecd20a5**, 3 runs | tailcat-iroh-ask 0a418b2a5, once | 4462 a1d2f86a3, 2 runs | released 26.9, 3 runs |
+|---|---|---|---|---|---|
+| a login shared, from Share to there | 0.48 | 0.50 (0.53) | 0.50 | 0.47 (0.47) | 0.67 (0.68) |
+| **a file of 3 MB shared with a member who is there** | not run: about 64 expected, as in members b6cae48ad; mended after | **1.49 (1.55)** tailcat's relay | 1.53 tailcat's relay | not run; **64** in members b6cae48ad, iroh's relay | 1.1 direct, once |
+| the sharer closed, the two others opened: the member is with them after | 0.59, 3.7 | 0.80 (1.01), 3.8 (3.9) | 0.52, 3.6 | 0.82 (0.93), 3.7 (3.9) | 36 (36), 37 (37) |
+| a save of the member's in the vault on an owner's device | 0.33 | 0.26 (0.31) | 0.27 | 0.35 (0.38) | not within 75 |
+| a change on an owner's device, until the member has it | 0.79 | 0.17 (0.39) | 0.10 | 0.75 (0.76) | 0.13 (0.13) |
+| a code asked by the member, until the owner sees the question | 0.06 | 0.07 (0.07) | 0.08 | 0.05 (0.06) | 0.01 (0.02) |
 
+- **4463 does not hold the member's mend**, by choice: a large file to a member goes by iroh's relay at 50 KB a second in it, 3 MB in about a minute. It comes after the candidate (0a418b2a5), and a release that
+  people get must hold it.
 - The second of the two is found after nearly 4 s in each of these: the dial itself takes 0.45 s, but after it left as a locked one nothing is dialled to it for 4 s. Without the member's mend (4462) it is the same. In
   members-second d86b9c101, another tree, both were found after 1.2 s, one run.
 - The file goes from the owner's device that is 86 ms from the member, in ours and in 26.9. (From the one 12 ms away 26.9 took 0.47 s.)
