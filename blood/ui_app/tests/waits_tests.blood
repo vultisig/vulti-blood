@@ -1,0 +1,137 @@
+/// What the app does by itself puts no press off: every control of an open vault and of the locked home does the same while the list of relays, the system's list of
+/// passkeys and the folder of the backups have not answered, and while what Get reads is still being made. By crawl_tests' walk, once each way.
+namespace app.waits_tests
+
+/// The system: what shows nothing is never answered, where `hung`.
+layer Deaf(hung: bool): app.host.Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 { let waits = hung && job is .Fetch { .. } | .BreachRange { .. } | .List { .. } | .Where { .. } | .Write { .. }; let j = move job; app.host.spent(move j); if waits { 1 } else { 0 } }
+    fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
+    fn leave(_ticket: u64) { }
+    fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
+    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Boot { return app.host.standing() }; .No }
+}
+/// The threads: what the app makes by itself is never done, where `hung`.
+layer Left(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, hung: bool): app.Worker needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    fn start(id: u64, move job: app.Job) {
+        let out = hung && job is .Quick { .. } | .Again | .Even
+        // Kept behind the others, so that nothing of it is lost; `take` stops before it.
+        provide { app.Inline(waiting) } { app.Worker.start(if out { id | AWAY } else { id }, move job) }
+    }
+    fn take() -> Option<(u64, app.Answer)> {
+        for _ in 0..64 {
+            let first = std.sync.Shared.with_mutex<Vec<(u64, app.Job)>, u64>(waiting, |mut w: Vec<(u64, app.Job)>| -> u64 { for i in 0..w.len() { if w[i].0 & AWAY == 0 { if i != 0 { try { let x = w.remove(i)?; w.insert(0, move x)? } catch { _ => () } }; return 1 } }; 0 })
+            if first == 0 { return .None }
+            return provide { app.Inline(waiting) } { app.Worker.take() }
+        }
+        .None
+    }
+}
+const AWAY: u64 = 1 << 62
+/// What a page of the site has once it could not be fetched.
+const ANSWERED: [str; 2] = ["Try again", "Open in browser"]
+const FETCHED: [str; 3] = ["page docs ", "page privacy ", "page terms "]
+
+/// As `Walk.settle`, but what never comes is not waited for.
+fn settle(mut w: app.walk.Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let still: u64 = 0
+    for _ in 0..16 {
+        w.draw()
+        if w.s.todo.is_empty() && !w.s.first_backup_due() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
+        let was = [w.s.todo.len(), w.s.running.len(), w.s.last_job, w.s.asks.len(), w.s.last_ask, w.s.version]
+        app.work(mut w.s)
+        if was == [w.s.todo.len(), w.s.running.len(), w.s.last_job, w.s.asks.len(), w.s.last_ask, w.s.version] { still += 1; if still == 2 { return } } else { still = 0 }
+        w.send(.Now { at: w.s.now })
+    }
+}
+fn go(mut w: app.walk.Walk, at: (str, u64)) -> bool needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    w.draw()
+    let k: u64 = 0
+    for n in w.tree() {
+        if !app.crawl_tests.pressable(n) || app.crawl_tests.plain(n.text) != at.0 { continue }
+        if k == at.1 {
+            w.scene.input_with(mut w.s, .Reveal { id: ui.Id { bits: n.id } }, app.draw, app.walk.on)
+            w.draw()
+            w.scene.input_with(mut w.s, .Activate { id: ui.Id { bits: n.id } }, app.draw, app.walk.on)
+            settle(mut w)
+            return true
+        }
+        k += 1
+    }
+    false
+}
+
+/// Where the press led: the screen, its page, sheet and menu, its first heading, and what it says went wrong. Not what stands in it: a list's rows of one date have no order.
+fn place(w: app.walk.Walk) -> str {
+    let t = "${w.s.screen.kind()} ${if w.s.path.is_empty() { "" } else { app.crawl_tests.of_page(w.s.path[w.s.path.len() - 1]) }} ${app.crawl_tests.of_sheet(w.s.sheet)} menu ${w.s.menu} ${w.s.error}"
+    for n in w.tree() { if n.role == 5 || n.role == 10 { t.push(" > "); t.push(app.crawl_tests.plain(n.text)); break } }
+    one_site(t)
+}
+/// Two logins of one date have no order, and either is the first to be pressed.
+fn one_site(t: str) -> str { std.text.replace(std.text.replace(t, "weak.example", "a site"), "reuse.example", "a site") }
+
+fn crawl(os: app.os.Os, hung: bool) -> std.Map<str, str> needs { std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.sys.Random, std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.test.Asserts } fails { app.call.Fault } {
+    let queue: Vec<Vec<(str, u64)>> = [[]]
+    let tried: std.Map<str, bool> = std.Map.new()
+    let did: std.Map<str, str> = std.Map.new()
+    let at: u64 = 0
+    while at < queue.len() && at < 5000 {
+        let path = queue[at].clone()
+        at += 1
+        let b = app.items_tests.bench()?
+        defer b.end()
+    provide { Deaf(hung), app.device.Fixed(1766700100), Left(b.waiting, hung), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+            let s = app.crawl_tests.whole()?
+            s.words.os = os
+            s.window = true
+            let w = app.walk.Walk.new(move s, "")
+            w.settle()
+            if hung {
+                w.s.ask(.App, .Fetch { url: "https://relays.example/map", accept: "application/json", most: 1024 }, .Sharing { wanted: .RelayMap })
+                w.s.ask(.App, .List { passkeys: [], logins: [] }, .System { wanted: .Nothing })
+                w.s.ask(.App, .Where { bookmark: [1] }, .System { wanted: .Nothing })
+                w.s.open.version += 1
+                settle(mut w)
+                assert w.s.asks.len() >= 3
+            }
+            let ok = true
+            let from = ""
+            for p in path { if ok { w.draw(); from = app.crawl_tests.where_(w); ok = go(mut w, p) } }
+            w.draw()
+            let now = place(w)
+            if path.len() != 0 { let l = path[path.len() - 1]; did.insert("${one_site(from)}|${l.0}|${l.1}", if ok { now.clone() } else { "not there" }) }
+            let here = app.crawl_tests.where_(w)
+            if ok && path.len() < 7 {
+                let names: Vec<str> = []
+                for n in w.tree() { if app.crawl_tests.pressable(n) { names.push(app.crawl_tests.plain(n.text)) } }
+                for i in 0..names.len() {
+                    // A key into a picture of the gallery takes minutes in a test build: key_pictures_tests presses those.
+                    if names[i].contains(" picture ") { continue }
+                    if tried.contains("$here|${names[i]}") { continue }
+                    tried.insert("$here|${names[i]}", true)
+                    let k: u64 = 0
+                    for j in 0..i { if names[j] == names[i] { k += 1 } }
+                    let next = path.clone()
+                    next.push((names[i].clone(), k))
+                    queue.push(next)
+                }
+            }
+            w.s.close()
+        }
+    }
+    std.sys.Stdio.eprintln("$hung: $at paths")
+    did
+}
+
+fn same(os: app.os.Os) needs { std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.sys.Random, std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.test.Asserts } fails { app.call.Fault } {
+    let (free, held) = (crawl(os, false)?, crawl(os, true)?)
+    let wrong: Vec<str> = []
+    let n: u64 = 0
+    free.for_each { k, v => n += 1; let x = (try { held.get(k)?.clone() } catch { _ => "nothing leads here" }); if x != v && !ANSWERED.any({ b => k.contains("|$b|") }) && !(x == "nothing leads here" && FETCHED.any({ b => k.contains(b) })) { wrong.push("$k\n      answered: $v\n      waiting:  $x") } }
+    std.sys.Stdio.eprintln("$n presses, ${wrong.len()} differ"); for x in wrong { std.sys.Stdio.eprintln("  $x") }
+    assert n > 100 && wrong.is_empty()
+}
+
+@tag("slow") @timeout(ms: 1200000)
+test "no press waits for what the app does by itself: Linux" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { same(.Linux)? } }
+@tag("slow") @timeout(ms: 1200000)
+test "no press waits for what the app does by itself: iPhone" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { same(.Ios)? } }

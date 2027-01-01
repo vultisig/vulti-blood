@@ -75,6 +75,24 @@ fn App.home_box(s: App) -> ui.Box {
     }
 }
 
+/// With two vaults here the line under Unlock has one height, whatever it says of the one in front and also where its help was read, so that nothing moves when the other comes
+/// to the front. Nothing with one vault.
+fn App.needs_high(s: App, mut v: ui.View<Msg>) -> f32 {
+    if s.vaults.other == 0 { return 0.0 }
+    let side = app.system.help_side(s)
+    let room = s.w - 36.0 - side
+    let lines: f32 = 1.0
+    for t in [NEEDS_KEY, NEEDS_OTHER, NEEDS_WATCH] {
+        let wide = v.measure_text(s.t(t), app.look.font(app.look.CALLOUT, ui.FACE_REGULAR))
+        // A word that goes to the next line leaves room behind it: one line more than the letters fill.
+        if wide > room { lines = std.num.max(lines, std.f32.ceil(wide / std.num.max(room, 1.0)) + 1.0) }
+    }
+    std.num.max(side, lines * app.look.line_of(app.look.CALLOUT))
+}
+const NEEDS_KEY: str = "Needs your key"
+const NEEDS_OTHER: str = "Needs one of your other devices"
+const NEEDS_WATCH: str = "Unlock with your watch"
+
 /// Whether two buttons of a word have room side by side: 120 each, 12 between them, 16 at each side.
 fn App.two_words(s: App) -> bool { s.w >= 284.0 }
 
@@ -93,14 +111,19 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     // As high as the window under the lines that stand over every screen (`fit_height`), and where that is too little it scrolls. RootView.swift:752 to 940: 16 round it, 28 over the mark, 24 under the foot.
     v.scroll("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("mid", s.home_box()) { mut v =>
         brand(s, mut v, c)
-        free_ground(s, mut v, "top")
-        if gets { sync_files_line(s, mut v, c) }
+        kept(s, mut v, "above", c) { mut v =>
+            free_ground(s, mut v, "top")
+            if gets { sync_files_line(s, mut v, c) }
+        }
+        // A field is never kept: it has what is typed.
         if gets { v.col("block", ui.Box { gap: 12.0, align: .Center }) { mut v => get_field(s, mut v, c) } }
+        kept(s, mut v, "below", c) { mut v =>
         free_ground(s, mut v, "under")
         app.system.taken_line(s, mut v, c)
         if !s.notice.is_empty() { app.look.hint(mut v, "notice", s.notice, c) }
         // `ShareLines` has its place also with nothing in it.
         v.col("shares", ui.Box { align: .Center }) { mut v => app.system.share_lines(s, mut v, c) }
+        let needs = s.needs_high(mut v)
         v.col("foot", ui.Box { gap: 12.0, align: .Center }) { mut v =>
             if s.two_words() { v.row("words", ui.Box { w: .Hug, gap: 12.0 }) { mut v => home_words(s, mut v, c) } } else { v.col("words", ui.Box { w: .Hug, align: .Center }) { mut v => home_words(s, mut v, c) } }
             if s.route.enabled && s.route.other && (s.vaults.active == 0 || !s.has_main) {
@@ -109,14 +132,15 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if s.unread { app.look.hint(mut v, "unread", s.unread_said(), c) }
             if !gets && !s.unread { app.look.button(mut v, "add", s.t("Add vault"), .Primary, true, c, .AskCreate, "plus") }
             if app.system.has_help(s, .Unlocking) {
-                if gets && !s.only_shared() { app.system.hint_help(s, mut v, "needs", s.t(if app.system.watch_opens(s) { "Unlock with your watch" } else if s.main_one { "Needs your key" } else { "Needs one of your other devices" }), .Unlocking, c) }
+                if gets && !s.only_shared() { app.system.hint_help(s, mut v, "needs", s.t(if app.system.watch_opens(s) { NEEDS_WATCH } else if s.main_one { NEEDS_KEY } else { NEEDS_OTHER }), .Unlocking, c, app.look.CALLOUT, 4.0, needs) }
                 else { app.system.help_button(s, mut v, .Unlocking, c) }
-            }
+            } else if needs > 0.0 { v.spacer("needs", .Fixed { pt: 1.0 }, .Fixed { pt: needs }) }
         }
         // Tiny at the foot, 6 over the window's end (RootView.swift:933). It scrolls with the rest, and so lies over nothing.
         v.col("versionline", ui.Box { align: .Center, pad: ui.Insets { left: 0.0, top: 1.0, right: 0.0, bottom: 0.0 } }) { mut v =>
             app.look.say(mut v, "version", s.system.about.version, app.look.SMALL, ui.FACE_REGULAR, c.soft)
             v.describe_name(s.words.with("Version {0}", [s.system.about.version.clone()]))
+        }
         }
     } }
     if gets { inbox_corner(s, mut v, c) }
@@ -133,11 +157,27 @@ fn brand(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("brand", ui.Box { gap: 10.0, align: .Center }) { mut v =>
         if s.has_main && s.vaults.active != 0 { vault_orbit(s,mut v,c) }
         else {
-            let mark = app.sketch.Sketch.new(c, s.dark)
             let (_, _, k) = s.shield()
-            mark.welcome(c, s.orbit.seconds, .Some(s.round()))
+            let round = s.round()
             v.stack("shield", ui.Box.fixed(320.0 * k, 270.0 * k)) { mut v =>
-                v.stack("art", ui.Box { style: st, w: .Hug, h: .Hug }) { mut v => app.sketch.show(mut v, "mark", mark, 320.0, 270.0, 320.0 * k) }
+                v.stack("art", ui.Box { style: st, w: .Hug, h: .Hug }) { mut v =>
+                    kept(s, mut v, "rings", c) { mut v =>
+                        let a = app.sketch.Sketch.new(c, s.dark)
+                        a.welcome_rings(c)
+                        app.sketch.show(mut v, "rings", a, 320.0, 270.0, 320.0 * k)
+                    }
+                    let a = app.sketch.Sketch.new(c, s.dark)
+                    a.under(c, round, 160.0, 135.0, 1.0)
+                    app.sketch.show(mut v, "under", a, 320.0, 270.0, 320.0 * k)
+                    kept(s, mut v, "shield", c) { mut v =>
+                        let a = app.sketch.Sketch.new(c, s.dark)
+                        a.emblem(c, 160.0, 135.0, 1.0)
+                        app.sketch.show(mut v, "shield", a, 320.0, 270.0, 320.0 * k)
+                    }
+                    let b = app.sketch.Sketch.new(c, s.dark)
+                    b.welcome_badges(c, s.orbit.seconds, .Some(round))
+                    app.sketch.show(mut v, "badges", b, 320.0, 270.0, 320.0 * k)
+                }
                 v.decorative()
                 if s.sky_plays() {
                     v.rect("spin", ui.Box.fixed(320.0 * k, 270.0 * k))
@@ -146,6 +186,7 @@ fn brand(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 }
             }
         }
+        kept(s, mut v, "words", c) { mut v =>
         // Each letter by itself, 4 after it and less where the face draws two closer: the toolkit spaces letters on Android alone. A reader is told the word, which is not seen.
         v.stack("name", ui.Box { w: .Hug }) { mut v =>
             app.look.say(mut v, "t", "VULTI", 26.0, ui.FACE_BOLD, ui.Color.clear())
@@ -159,6 +200,7 @@ fn brand(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if s.vaults.other != 0 { app.look.hint(mut v, "switch", s.t("Tap the other shield or swipe to switch"), c) }
         else if app.system.has_help(s, .HowItWorks) {
             app.system.hint_help(s, mut v, "about", s.t("A private vault for passwords, files and 2FA codes"), .HowItWorks, c, app.look.SUB, 2.0)
+        }
         }
     }
 }
@@ -183,7 +225,7 @@ fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let clear = s.get_clear()
     let help = if phone { s.detail_touch() } else { 32.0 }
     let gap: f32 = if s.words.os == .Android { 6.0 } else { 10.0 }
-    let guide = !active && app.system.has_help(s, .WhileLocked)
+    let guide = !active && (s.vaults.other != 0 || app.system.has_help(s, .WhileLocked))
     // A narrow phone or a longer Get translation can crowd out the
     // editor. Keep its focus path and put Help below the two actions.
     let wide = if phone { get_width(s, mut v) } else { 0.0 }
@@ -441,26 +483,15 @@ fn draw_code_for(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink) {
 
 /// The home screen's faint grid, a square every 40 points, the same on both sides.
 fn lattice(s: App, mut v: ui.View<Msg>, c: app.look.Ink, width: f32, height: f32) {
-    let ink = v.style(ui.Style { bg: .Some(app.look.mixed(c.surface, c.primary, if s.dark { 0.06 } else { 0.08 })) })
-    // A line of 0.75 that a whole number of points falls in the middle of fills the point round it.
+    let fill = app.look.mixed(c.surface, c.primary, if s.dark { 0.06 } else { 0.08 })
+    // A line of 0.75 that a whole number of points falls in the middle of fills the point round it. All of them are one part of the page: every pass of a picture goes
+    // over the parts, and these were a third of the home's.
     v.stack("grid", ui.Box.fill()) { mut v =>
-        v.row("down", ui.Box.fill()) { mut v =>
-            v.spacer("from", .Fixed { pt: std.num.max(width / 2.0 % 40.0 - 0.5, 0.0) }, .Fill)
-            for x in 0..(width / 40.0).to_u64() + 1 {
-                v.rect("x$x", ui.Box { style: ink, w: .Fixed { pt: 1.0 }, h: .Fill })
-                v.decorative()
-                v.spacer("g$x", .Fixed { pt: 39.0 }, .Fill)
-            }
-        }
-        v.col("across", ui.Box.fill()) { mut v =>
-            v.spacer("from", .Fill, .Fixed { pt: std.num.max(height / 2.0 % 40.0 - 0.5, 0.0) })
-            for y in 0..(height / 40.0).to_u64() + 1 {
-                v.rect("y$y", ui.Box { style: ink, h: .Fixed { pt: 1.0 } })
-                v.decorative()
-                v.spacer("g$y", .Fill, .Fixed { pt: 39.0 })
-            }
-        }
+        let (x, y) = (std.num.max(width / 2.0 % 40.0 - 0.5, 0.0), std.num.max(height / 2.0 % 40.0 - 0.5, 0.0))
+        for i in 0..(width / 40.0).to_u64() + 1 { let _ = v.paint_rect(ui.PaintRect { at: ui.Rect { x: x + 40.0 * i.to_f32(), y: 0.0, w: 1.0, h: height }, fill }) }
+        for i in 0..(height / 40.0).to_u64() + 1 { let _ = v.paint_rect(ui.PaintRect { at: ui.Rect { x: 0.0, y: y + 40.0 * i.to_f32(), w: width, h: 1.0 }, fill }) }
     }
+    v.decorative()
 }
 
 /// Each setup: its devices, its pictures, what is said of it and its line (`SetupChoice`).
@@ -702,10 +733,13 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 
+const UNCHECKED: str = "That copy could not be checked. Save it again in another place."
 /// The picture of a vault on one device was saved once more. Where it went the app can't see: the page asks for two places.
-/// `path`: the file; a phone gives its name alone, or none, and then each save counts.
-pub fn App.copy_saved(mut s: App, path: str) {
+/// `path`: the file; Android gives its name alone, or none, and then each save counts. `checked`: it was read back, and is this picture.
+pub fn App.copy_saved(mut s: App, path: str, checked: bool = true) {
     if s.step != .Picture || s.screen != .EmergencyPicture || s.picture.is_none() { return }
+    // Apple's Files may name the folder, or a file that it did not write: what could not be read back as this picture is no copy.
+    if !checked && s.words.os.apple() { s.picture_error = UNCHECKED; s.version += 1; return }
     if path.contains("/") || path.contains("\\") {
         if s.kept_at.contains(path) { s.picture_error = "The first copy is there already. Save the second one in another place."; s.version += 1; return }
         s.kept_at.push(path.clone())

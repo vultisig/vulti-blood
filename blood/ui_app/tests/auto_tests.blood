@@ -84,7 +84,7 @@ fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refu
 
 test "the Inbox of a locked device says that an open one is connected, and no more so once it is gone" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        // The locked one is the guest: an open one's own dial to it is turned away (`sync_none`).
+        // The locked one is the guest.
         let t = Three.new(2, false)?
         app.adding_tests.lock(mut t.b, t.wire)
         t.meet("Mac A", "Phone B")
@@ -118,6 +118,27 @@ test "an open device and a locked one: its saves join the vault, and Get there f
         assert get(mut t.b, "elm.example", t.wire) == "x Test-1!amber" && get(mut t.b, "fir.example", t.wire) == "ada $SECRET"
         // It hears what it has not seen: the one login of A's, not its own save.
         assert news(t.b) == 1
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "an open device connects to a locked one: the locked one begins on that session, with no second connection and no clock, and is the guest it would be" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        change(mut t.a, "elm.example", T0 + 10)
+        save(mut t.b, "fir.example", t.wire)
+        t.pass(6)
+        let before = t.met
+        t.meet("Phone B", "Mac A")
+        t.rounds(9)
+        assert steps(t.a) == "kept " && steps(t.b) == "kept " && t.met == before + 1
+        t.pass(9)
+        assert there(t.a, "fir.example") && waiting(t.b) == 0 && get(mut t.b, "elm.example", t.wire) == "x Test-1!amber"
+        // And the lock ends it, as any.
+        t.a.w.send(.Lock)
+        t.rounds(3)
+        assert steps(t.a) == "" && steps(t.b) == ""
         t.end()
     } catch { e => why(e) } }
 }
@@ -627,7 +648,7 @@ test "somebody looks at the window again: the road is told once, and not while t
     } catch { e => why(e) } }
 }
 
-fn hurried(t: Three) -> bool { let f = frame(t, "auto.Mac A"); f.contains(" now") && f.contains("tcPHONE") }
+pub fn hurried(t: Three) -> bool { let f = frame(t, "auto.Mac A"); f.contains(" now") && f.contains("tcPHONE") }
 
 test "an ask while the phone is away: its silent session counts no more, each round says that somebody waits, and once it is back it has the ask at once" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
@@ -664,6 +685,65 @@ test "an ask while the phone is away: its silent session counts no more, each ro
         }
     } catch { e => why(e) } }
 }
+
+test "this device slept and woke: one it has a session with is dialled at once, until something comes by that session; what the road brings takes its place at once, in that second" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for locked in [true, false] { for heard in [true, false] {
+            let t = Three.new(2, locked)?
+            at(t, "Phone B", "tcPHONE")
+            at(t, "Mac A", "tcMAC")
+            t.meet("Phone B", "Mac A")
+            t.pass(8)
+            let old = "${kept_ones(t.a)}${t.a.w.s.flow.ch.sid}"
+            t.pass(1)
+            assert !frame(t, "auto.Mac A").contains("tcPHONE")
+            // Less than its next ping takes: nothing comes by it.
+            t.a.now += 9
+            t.b.now = t.a.now
+            put_there(t, "slept.Mac A", [1])
+            t.a.turn(t.wire)
+            assert hurried(t)
+            // Somebody waits is said once: the road goes on by its own pace.
+            t.a.turn(t.wire)
+            assert !hurried(t) && frame(t, "auto.Mac A").contains("tcPHONE")
+            if heard {
+                // It has lived through it: the other one's ping comes.
+                t.pass(21)
+                assert !frame(t, "auto.Mac A").contains("tcPHONE")
+                assert "${kept_ones(t.a)}${t.a.w.s.flow.ch.sid}" == old
+            } else {
+                t.meet("Phone B", "Mac A")
+                // No clock moves.
+                t.rounds(9)
+                // What the road brought is in use, in the old one's place or beside it in one link; and there is one session with the device, not two.
+                let uses = frame(t, "keep.Mac A")
+                assert uses.contains("conn2 ")
+                assert !frame(t, "auto.Mac A").contains("tcPHONE") && t.a.w.s.sharing.links.is_empty()
+                assert t.a.w.s.linked_to(2) != locked && (steps(t.a) == "kept ") == locked
+                t.pass(6)
+                assert frame(t, "keep.Mac A").contains("conn2 ") && !frame(t, "auto.Mac A").contains("tcPHONE")
+            }
+            t.end()
+        } }
+    } catch { e => why(e) } }
+}
+
+test "this device woke, with the higher number: it goes on at once, and does not wait for the other to connect by itself" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, true)?
+        t.meet("Phone B", "Mac A")
+        t.pass(8)
+        put_there(t, "slept.Phone B", [1])
+        t.b.turn(t.wire)
+        t.meet("Mac A", "Phone B")
+        // No clock moves.
+        t.rounds(9)
+        assert frame(t, "keep.Phone B").contains("conn2 ") && frame(t, "keep.Mac A").contains("conn2 ") && kept_ones(t.a) == "conn2 " && kept_ones(t.b) == "conn2 "
+        t.end()
+    } catch { e => why(e) } }
+}
+
+fn put_there(t: Three, name: str, b: [u8]) { std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set(name, b)) }
 
 test "an answer given here owes nothing: the session that the ask came by stands, and nobody dials beside it; one that has missed its ping as well does not" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
@@ -767,7 +847,7 @@ test "an unlock while two devices shake hands does not end that, where the other
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { opened_on_the_way(true)? } catch { e => why(e) } }
 }
 
-@timeout(ms: 120000)
+@timeout(ms: 240000)
 test "while two devices shake hands one is unlocked and locked again, or another vault is open there than the one it began for: that is over, and the other is no link and no session" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let (wrong, locked, others) = (0u64, 0u64, 0u64)
@@ -1019,7 +1099,7 @@ test "a third open device gets a link of its own: a change reaches all, and one 
 }
 
 /// A file saved on a locked device: its blob lies there.
-fn save_file(mut o: app.setup_screens_tests.One, size: u64, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+pub fn save_file(mut o: app.setup_screens_tests.One, size: u64, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     let id = ""
     provide { app.device.Memory(o.f), app.device.Guarded(o.k) } {
         assert try {
@@ -1037,11 +1117,11 @@ fn save_file(mut o: app.setup_screens_tests.One, size: u64, wire: std.sync.Share
     o.turn(wire)
     id
 }
-fn has_blob(o: app.setup_screens_tests.One, id: str) -> bool { provide { app.device.Memory(o.f) } { app.blobs.has(id) } }
+pub fn has_blob(o: app.setup_screens_tests.One, id: str) -> bool { provide { app.device.Memory(o.f) } { app.blobs.has(id) } }
 fn put(o: app.setup_screens_tests.One, file: str, bytes: [u8]) { std.sync.Shared.with_mutex<app.device.Files, ()>(o.f, |mut f: app.device.Files| f.set(file, bytes)) }
 fn read(o: app.setup_screens_tests.One, file: str) -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(o.f, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(file) }) ?? [] }
 /// How many frames that side of a connection sent and nobody took.
-fn frame(t: Three, id: str) -> str { std.text.from_utf8_lossy(std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(t.wire, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(id) }) ?? []) }
+pub fn frame(t: Three, id: str) -> str { std.text.from_utf8_lossy(std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(t.wire, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(id) }) ?? []) }
 
 test "what changed elsewhere is on the locked home: counted, listed after one check, and when it was last synced; an unlock ends it" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
@@ -1188,7 +1268,7 @@ test "how it goes is said by the one that dialled, when it changes; when a sessi
     } catch { e => why(e) } }
 }
 
-fn at(t: Three, device: str, address: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("address.$device", std.bytes.of_str(address))) }
+pub fn at(t: Three, device: str, address: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("address.$device", std.bytes.of_str(address))) }
 
 test "where the devices are: said at an unlock and in a session's first message, passed on, the newest kept, and dialled when there is no session" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {

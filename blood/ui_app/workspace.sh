@@ -26,7 +26,7 @@ if [ -z "${UI_REV:-}" ] && command -v blood >/dev/null 2>&1; then
             if [ "${VB_FOR:-}" = web ]; then PIN=d72370d7309c04b6323f345bdbed611d1b1b61e3; fi
             ;;
         # One toolkit for every platform (vulti/ui-0.0.27).
-        'blood 0.0.27 '*) PIN=7877893dc797fd17790989e0188a7ae305290cde ;;
+        'blood 0.0.27 '*) PIN=cffac068afbd51520e9d6074653882e5aad1a80c ;;
     esac
 fi
 : "${BLOOD_SRC:?a clone of vultisig/blood with the selected UI commit}"
@@ -147,7 +147,7 @@ for f in Path(sys.argv[1]).glob("*.blood"):
 P
 # The network (reports/net/for-the-app.md): packages of their own. `xchacha` is one of them, and the core uses that one: two of a
 # name in one workspace are refused.
-net="tls secure relaymap tcaddr nacl disco derp wireguard tcp6 tailcat libtailcat bonjour nearby nearby_apple here road"
+net="tls secure relaymap tcaddr nacl disco derp wireguard tcp6 tailcat libtailcat bonjour nearby nearby_apple here road ways"
 rm -rf "$to/blood"
 nets="blood/xchacha blood/mlkem blood/pkg_zxing $(for n in $net; do echo blood/net/$n; done) $(for n in relay link node stream quic app; do echo blood/net/iroh/$n; done)"
 committed $nets
@@ -173,6 +173,8 @@ for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
 # from the environment. Every platform's workspace begins here, so every platform has it. The version, from release/version, in both kinds.
 if vb_release; then
     cp "$here"/in_release/*.blood "$to/app/core/"
+    # The toolkit's C and Objective-C without the switches of its tests. Linux and Windows say it to their C compiler (release/linux.sh, windows/pkg/toolchain/cc.sh).
+    case ${VB_FOR:-$(uname -s)} in macos|Darwin) sh "$to/pkg/ui/release.sh" set "$to/pkg/ui" ;; esac
     # Nothing that the runtime or the toolkit would take from the environment. The phones have a package file of their own, and put it in there.
     cp "$here/in_release/no_switches.c" "$to/app/"
     case ${VB_FOR:-$(uname -s)} in ios|android) ;; *)
@@ -186,6 +188,7 @@ if [ "${VB_LOOKS:-}" = 1 ]; then
     sed -i.was 's/^pub const LOOKS: bool = false$/pub const LOOKS: bool = true/' "$to/app/core/build_kind.blood"; rm "$to/app/core/build_kind.blood.was"
     grep -q '^pub const LOOKS: bool = true$' "$to/app/core/build_kind.blood" || vb_die "build_kind.blood is not as expected"
 fi
+! vb_release || vb_unread_off "$to/app/core/build_kind.blood"
 python3 "$root/release/names.py" "$to/app"
 echo "$VB_KIND" > "$to/kind"
 # What it was made for: release/names.py --check holds the names in it against this and the kind.
@@ -194,6 +197,8 @@ echo "${VB_FOR:-$(uname -s)}" > "$to/for"
 echo "${VB_OVER_INSTALLED:-no}" > "$to/over-installed"
 # Which trial set a test build was made as (VB_TRIAL: screens, or try for a build a person installs beside the installed app; release/names.py).
 echo "${VB_TRIAL:-screens}" > "$to/trial"
+# Whether this release build is the dry run under the rehearsal's names (VB_DRY_RUN=yes; release/names.py).
+echo "${VB_DRY_RUN:-no}" > "$to/dry-run"
 # One small sort in the place of std's, which is made anew for each of the app's 125 calls: half a megabyte.
 python3 "$here/tidy.py" "$to/app"
 if grep -q 'fn dispatch_enqueue<' "$to/pkg/ui/step.blood"; then

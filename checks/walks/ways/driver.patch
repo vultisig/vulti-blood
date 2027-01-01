@@ -1,0 +1,229 @@
+--- a/main.blood
++++ b/main.blood
+@@ -42,6 +42,16 @@
+     app.words.Words.read(language, json) ?? app.words.Words.english()
+ }
+ 
++fn said(mut paced: Vec<Paced>, mut w: app.walk.Walk, raw: str) needs { std.os.Libc, std.sys.Fs, std.sys.Env, std.sys.Stdio, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Clock } {
++    let mine = false
++    if !w.done && !raw.is_empty() { for p in mut paced {
++        if p.line(mut w, raw) is .Some(x) { mine = true; if !x.0 { w.failed = true }; say("${if x.0 { "ok  " } else { "FAIL" }} ${raw.split("\t")[0]}  ${x.1}  @${std.sys.Clock.wall().ns / 1000000}") }
++    } }
++    if mine { return }
++    let done = w.run(raw)
++    if !done.is_empty() { say("${done.trim()}  @${std.sys.Clock.wall().ns / 1000000}") }
++}
++
+ /// `threads`: the jobs are run beside this, which waits for them.
+ fn walk(folder: str, scripts: [str], threads: bool, bell: Option<ui_shell.bell.Bell>) -> u8 needs { std.os.Libc, std.sys.Fs, std.sys.Env, std.sys.Stdio, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Clock } {
+     let bad = false
+@@ -62,13 +72,18 @@
+             let paced: Vec<Paced> = []
+             if bell is .Some(b) { if std.sys.Env.var("VULTI_WINDOW").is_some() { paced.push(Paced { bell: b, ticks_alone: std.sys.Env.var("VULTI_TICKS").is_some() }) } }
+             for raw in text.lines() {
+-                let mine = false
+-                if !w.done && !raw.is_empty() { for p in mut paced {
+-                    if p.line(mut w, raw) is .Some(x) { mine = true; if !x.0 { w.failed = true }; say("${if x.0 { "ok  " } else { "FAIL" }} ${raw.split("\t")[0]}  ${x.1}  @${std.sys.Clock.wall().ns / 1000000}") }
+-                } }
+-                if mine { continue }
+-                let done = w.run(raw)
+-                if !done.is_empty() { say("${done.trim()}  @${std.sys.Clock.wall().ns / 1000000}") }
++                // follow PATH: lines that another program writes there while this runs, each done as it comes; "#N" when it is.
++                if raw.starts_with("follow\t") {
++                    let path = raw["follow\t".len()..].clone()
++                    let n: u64 = 0
++                    while !w.done {
++                        let all = (try { std.sys.Fs.read_text(path)? } catch { _ => "" }).split("\n")
++                        if n + 1 < all.len() { let x = all[n].clone(); n += 1; said(mut paced, mut w, x); say("#$n") }
++                        else { for p in mut paced { let _ = p.until(mut w, "0.03", |mut _w| false) } }
++                    }
++                    continue
++                }
++                said(mut paced, mut w, raw)
+             }
+         } else { say(w.run(text)) }
+         w.s.end_app()
+--- a/paced.blood
++++ b/paced.blood
+@@ -10,13 +10,26 @@
+ // Any other line is the walk's own.
+ namespace app
+ 
+-struct Paced { bell: ui_shell.bell.Bell, ticks_alone: bool, due: u64 = 0, turns: u64 = 0, ticks: u64 = 0, at_once: u64 = 0, second: u64 = 0, idle: u64 = 0 }
++struct Paced { bell: ui_shell.bell.Bell, ticks_alone: bool, due: u64 = 0, turns: u64 = 0, ticks: u64 = 0, at_once: u64 = 0, second: u64 = 0, idle: u64 = 0, open: bool = false, of: u64 = 0, had: std.BTreeMap<str, str> = std.BTreeMap.new() }
++
++/// Says what came, changed or went, and whether the vault is open, each in the turn that shows it. VULTI_ARRIVALS alone. Test vaults alone.
++fn Paced.arrivals(mut p: Paced, w: app.walk.Walk) needs { std.sys.Stdio, std.sys.Clock } {
++    let o = w.s.open.there()
++    if o != p.open { p.open = o; say("@@ ${if o { "open" } else { "shut" }} ${here_ms()}"); if !o { p.had = std.BTreeMap.new(); p.of = 0 } }
++    if !o || p.of == w.s.open.version { return }
++    p.of = w.s.open.version
++    for e in w.s.open.contents.entries {
++        let (k, v) = (if e.file is .Some(f) { f.name.clone() } else { e.host.clone() }, if e.deleted { "gone" } else if e.file.is_some() { "file" } else { e.password.clone() })
++        if p.had.get_cloned(e.id) != .Some(v.clone()) { p.had.insert(e.id.clone(), v.clone()); say("@@ $k $v ${here_ms()}") }
++    }
++}
+ 
+ fn here_ms() -> u64 needs { std.sys.Clock } { (std.sys.Clock.wall().ns / 1000000).cast_unsigned() }
+ fn beat() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1000000 }
+ 
+ /// One wait and what follows it, as `window_in` has it. `until`: this script's own patience, by `beat`.
+-fn Paced.turn(mut p: Paced, mut w: app.walk.Walk, until: u64) needs { std.os.Libc, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
++fn Paced.turn(mut p: Paced, mut w: app.walk.Walk, until: u64) needs { std.sys.Stdio, std.os.Libc, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
++    p.arrivals(w)
+     let now = beat()
+     if w.s.polls() { if p.due == 0 { p.due = now + 100 } } else { p.due = 0 }
+     if w.s.ticks() { if p.second == 0 { p.second = now + 1000 } } else { p.second = 0 }
+@@ -47,12 +60,12 @@
+ }
+ 
+ /// What a message of the person's asked for is done in the turn that took it.
+-fn Paced.did(mut _p: Paced, mut w: app.walk.Walk) needs { std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
++fn Paced.did(mut _p: Paced, mut w: app.walk.Walk) needs { std.sys.Stdio, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+     if w.s.has_todo() || w.s.heeding { work(mut w.s); w.forget_drawn(); w.send(.Now { at: w.s.now }) }
+     w.draw()
+ }
+ 
+-fn Paced.until(mut p: Paced, mut w: app.walk.Walk, seconds: str, done: |mut app.walk.Walk| -> bool) -> bool needs { std.os.Libc, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
++fn Paced.until(mut p: Paced, mut w: app.walk.Walk, seconds: str, done: |mut app.walk.Walk| -> bool) -> bool needs { std.sys.Stdio, std.os.Libc, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+     let most = beat() + ((std.num.parse_f64(seconds) ?? 1.0) * 1000.0).to_u64()
+     loop {
+         if done(mut w) { return true }
+@@ -76,7 +89,7 @@
+ fn nth(a: [str], i: u64) -> str { if i < a.len() { a[i].clone() } else { "" } }
+ 
+ /// Whether it went well and what is said of it; None: no line of these.
+-fn Paced.line(mut p: Paced, mut w: app.walk.Walk, raw: str) -> Option<(bool, str)> needs { std.os.Libc, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
++fn Paced.line(mut p: Paced, mut w: app.walk.Walk, raw: str) -> Option<(bool, str)> needs { std.sys.Stdio, std.sys.Fs, std.os.Libc, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+     let a = raw.split("\t")
+     let (x, y, z) = (nth(a, 1), nth(a, 2), nth(a, 3))
+     match a[0] {
+@@ -103,11 +116,28 @@
+             let id = ""
+             for e in w.s.open.contents.entries { if e.host == x { id = e.id.clone() } }
+             if id.is_empty() { return .Some((false, "no such entry")) }
++            // Its form stays until the save is on the disk, and with a save before it that takes its turn: a person cannot leave it for another page before that.
++            if w.s.sheet != .None { return .Some((false, "a form is still open")) }
+             w.s.path = []
+             w.send(.Open { id })
+             p.did(mut w)
+             .Some((true, ""))
+         }
++        // leave HOW [PRESS]: out of the app as the window goes, `quit` or `lock`. PRESS: that is pressed in the same turn, as where both wait while a frame is drawn.
++        "leave" => {
++            let from = here_ms()
++            if !y.is_empty() {
++                let _ = p.until(mut w, "9", |mut w| if w.find(y) is .Some(n) { n.flags & ui.DISABLED == 0 } else { false })
++                from = here_ms()
++                let why = w.press(y)
++                if !why.is_empty() { return .Some((false, why)) }
++            }
++            let waits = w.s.todo.len()
++            if x == "lock" { w.send(.Lock); let ok = p.until(mut w, "30", |mut w| !w.s.open.there() && !w.s.saving()); return .Some((ok, "$waits waited from=$from")) }
++            w.s.say_bye(); w.s.end_open()
++            w.done = true
++            .Some((!w.s.open.there(), "$waits waited from=$from"))
++        }
+         "seen" => .Some((p.until(mut w, z, |mut w| app.walk.has_login(w.s, x, y)), ""))
+         "gone" => .Some((p.until(mut w, y, |mut w| !w.s.open.contents.entries.any({ e => e.host == x && !e.deleted })), ""))
+         "count" => { let n = std.num.parse_u64(x) ?? 0; let ok = p.until(mut w, y, |mut w| w.s.open.contents.entries.len() == n); .Some((ok, "${w.s.open.contents.entries.len()} entries")) }
+@@ -117,6 +147,99 @@
+         "coded" => { let all = w.s.items.split.wanted.len(); .Some((all > 0 && p.until(mut w, x, |mut w| { let n = w.s.items.split.wanted.len(); n > 0 && w.s.items.split.wanted[n - 1].came.is_some() }), "$all")) }
+         "give" => { w.send(.Items { msg: .Dropped { paths: [x] } }); p.did(mut w); .Some((true, "")) }
+         "whole" => { let n = std.num.parse_u64(y) ?? 0; let most = beat() + ((std.num.parse_f64(z) ?? 1.0) * 1000.0).to_u64(); let ok = whole_file(w.s, x, n); while !ok && beat() < most { p.turn(mut w, most); ok = whole_file(w.s, x, n) }; .Some((ok, "")) }
++        // All that the open vault says, a line each, sorted: for a judge that holds devices beside each other. Test vaults alone.
++        // The button that opens the code for another device, whatever it says now.
++        "linkbutton" => {
++            if w.s.items.asked.piece.is_some() { w.send(.Items { msg: .CloseCode }) }
++            w.send(.Escape)
++            w.s.path = []
++            p.did(mut w)
++            for n in w.tree() { if n.text.starts_with("Show QR") || n.text.starts_with("Linked to ") { let why = w.press(n.text); p.did(mut w); return .Some((why.is_empty(), why)) } }
++            .Some((false, "no such button"))
++        }
++        // Esc, as often as something lies over the page.
++        "esc" => { if w.s.items.asked.piece.is_some() { w.send(.Items { msg: .CloseCode }) } else { w.send(.Escape) }; p.did(mut w); .Some((true, "")) }
++        // What Get finds here of what another person shares with this device, locked or not: for each SITE, as `|` parts them. Test vaults alone.
++        "finds" => {
++            let out = ""
++            let _ = app.device.Keys.person("")
++            // As Get does after its check: a package that came is taken in first.
++            let _ = app.member.refresh()
++            for q in x.split("|") {
++                let all = try { app.quick.find(app.quick.query(q))? } catch { e => { app.device.Keys.done(); return .Some((false, "$q: ${e.why}")) } }
++                for f in all { if f.shared { out.push("$q,${f.username},${f.password},${if f.waits { "waits" } else { "theirs" }} ") } }
++                app.quick.wipe(mut all)
++            }
++            app.device.Keys.done()
++            .Some((true, out))
++        }
++        // shares HOST on|off: "Shared" on a login's page. all on|off: everything of its kind.
++        "shares" => {
++            let id = ""
++            for e in w.s.open.contents.entries { if e.host == x && !e.deleted { id = e.id.clone() } }
++            if id.is_empty() { return .Some((false, "no such login")) }
++            w.s.path = [.Settings, .Sharing { page: .Share }]
++            w.send(.Sharing { msg: .Give { member: "", give: .Entry { id, on: y == "on" } } })
++            p.did(mut w)
++            .Some((true, ""))
++        }
++        // What the open vault says of who has what: the members, then the logins that all of them get.
++        "gives" => {
++            let st = app.shares.state(w.s.open)
++            let out = "${st.all} "
++            for m in st.members { out.push("member:${m.id}:${m.name.replace(" ", "_")}:${m.own} ") }
++            for e in w.s.open.contents.entries { if !e.deleted && st.ids.contains(e.id) { out.push("${e.host} ") } }
++            .Some((true, out))
++        }
++        // How the sharing record has it, each mark with its time: for a login by its site, by its id.
++        "marks" => { let id = ""; for e in w.s.open.contents.entries { if e.host == x { id = e.id.clone() } }; .Some((true, "$id ${app.shares.state(w.s.open).base}")) }
++        "askremove" => {
++            let st = app.shares.state(w.s.open)
++            if st.members.is_empty() { return .Some((false, "nobody")) }
++            // From its own page, as a person gets there; then "Remove" in the question.
++            w.s.path = [.Settings, .Sharing { page: .Share }, .Sharing { page: .Member { id: st.members[0].id.clone() } }]
++            w.send(.Sharing { msg: .AskRemove { id: st.members[0].id.clone() } })
++            p.did(mut w)
++            .Some((true, ""))
++        }
++        // What waits on a member's device to be sent.
++        "queued" => .Some((true, "${app.member.queued().len()} ${if app.member.ship() is .Some(_) { "member" } else { "none" }}"))
++        "sharepage" => { w.s.path = [.Settings, .Sharing { page: .Share }]; w.send(.Now { at: w.s.now }); p.did(mut w); .Some((true, "")) }
++        "is" => .Some((true, "${w.s.screen.kind()} ${if w.s.open.there() { "open" } else { "shut" }} ${if w.s.saving() { "saving" } else { "still" }} ${w.s.open.contents.entries.len()} ${if w.s.sheet == .None { "nosheet" } else { "sheet" }} ${w.s.error}"))
++        "openfile" => {
++            let id = ""
++            for e in w.s.open.contents.entries { if e.file is .Some(f) { if f.name == x && !e.deleted { id = e.id.clone() } } }
++            if id.is_empty() { return .Some((false, "no such file")) }
++            if w.s.sheet != .None { return .Some((false, "a form is still open")) }
++            w.s.path = []
++            w.send(.Open { id })
++            p.did(mut w)
++            .Some((true, ""))
++        }
++        "nofile" => .Some((p.until(mut w, y, |mut w| !w.s.open.contents.entries.any({ e => !e.deleted && (if e.file is .Some(f) { f.name == x } else { false }) })), ""))
++        "isfile" => .Some((p.until(mut w, y, |mut w| w.s.open.contents.entries.any({ e => !e.deleted && (if e.file is .Some(f) { f.name == x } else { false }) })), ""))
++        "dump" => {
++            let all: Vec<str> = []
++            for e in w.s.open.contents.entries {
++                let t = "E\t${e.id}\t${e.host}\t${e.username}\t${e.password}\t${e.notes.replace("\n", " ")}\t${e.label}\t${e.deleted}\t${e.retired_at}\t${e.updated_at}\t"
++                for h in e.password_history { t.push(h.password); t.push(" ") }
++                all.push(t)
++            }
++            // A file: its name, its size, its folder, and the hash of what is in it; "-" where that is not on this device.
++            for e in w.s.open.contents.entries {
++                let .Some(f) = e.file else { continue }
++                if e.deleted { continue }
++                let has: Result<Vec<u8>, app.call.Fault> = try { if !app.blobs.has(f.blob) { fail app.blobs.not_here() }; app.blobs.open(f)? }
++                all.push("F\t${e.id}\t${f.name}\t${f.size}\t${f.folder}\t${match has { .Ok(b) => std.enc.hex_str(std.crypto.sha256(b)), .Err(_) => "-" }}")
++            }
++            // Files on the disk that no entry names.
++            for b in app.device.Disk.names("blobs") { if !w.s.open.contents.blobs.contains(b) { all.push("L\t${b.len()}\tleft over") } }
++            for q in w.s.open.contents.pending { all.push("P\t${q.record}\t${q.host}\t${q.username}\t${q.password}") }
++            all.sort()
++            let text = ""
++            for t in all { text.push(t); text.push("\n") }
++            .Some((try { std.sys.Fs.write(x, std.bytes.of_str(text))?; true } catch { _ => false }, "${all.len()} lines"))
++        }
+         _ => .None
+     }
+ }

@@ -1,0 +1,104 @@
+// What a locked device or a member saved, as another device's log still has it: there it waits for the owner. The parts of a log come in any order, and a session may end between
+// two, so it may be here before the login that it is for. It is not put into the log until it would wait here as well. Until then it lies in the file of what came while this
+// device was locked, which is looked at after each unlock. Where the other device has made an entry of it, or the owner said what becomes of it, the log says that it is over.
+namespace app.aside
+
+/// A part that comes over the wire has some 200. Of more, which only a locked device can have gathered, none is looked at: each takes 0.4 ms to open, though the reading that
+/// follows need not do it again.
+const MOST: u64 = 4096
+/// So many are looked at at once; the file has them all, and is read again when those are gone.
+const KEPT: u64 = 512
+
+/// `of`: the vault that is open. `tried`: its version as they were last looked at. `file`: what came while it was locked, as it lies there, if some of it is among them; `looked`: whether that was seen; `more`: it has more than are here.
+pub struct Aside { of: u64 = 0, records: Vec<Vec<u8>> = [], tried: u64 = 0, file: Option<Vec<u8>> = .None, looked: bool = false, more: bool = false }
+
+/// The delta without those, and they.
+pub fn parted(unlocked: u64, delta: [u8]) -> (Vec<u8>, Vec<Vec<u8>>) fails { app.call.Fault } {
+    let m = app.link.read(delta)?
+    let all = m.texts("records")
+    let apart: Vec<Vec<u8>> = []
+    if all.is_empty() || all.len() > MOST { return (delta.to_vec(), apart) }
+    let stay: Vec<str> = []
+    for t in all {
+        // What is no record is the log's to refuse.
+        let b = try { std.enc.hex_decode_vec(t)? } catch { std.Malformed { .. } => { stay.push(t.clone()); continue } }
+        if is_save(unlocked, b)? { apart.push(b) } else { stay.push(t.clone()) }
+    }
+    if apart.is_empty() { return (delta.to_vec(), apart) }
+    m.set("records", app.link.texts_json(stay))
+    (m.whole(), apart)
+}
+fn is_save(unlocked: u64, record: [u8]) -> bool fails { app.call.Fault } {
+    let tries: u64 = 0
+    loop {
+        let got = mac.grants.is_save(unlocked, record)
+        if got == mac.held.CLOSED { if mac.patient.again([unlocked], mut tries) { continue }; fail app.call.Fault { tag: app.call.BROKEN, why: "closed" } }
+        return got == 1
+    }
+}
+
+/// The open vault gets a part of another device's log. What may go in now.
+pub fn take(mut s: app.App, delta: [u8]) -> Vec<u8> needs { app.device.Disk } fails { app.call.Fault } {
+    let (rest, apart) = parted(s.open.unlocked, delta)?
+    if apart.is_empty() { return rest }
+    hold(mut s, apart)
+    if !s.open.stored.decoy { s.sharing.aside.file = lay(apart) }
+    rest
+}
+/// Into the file. The file then; none: there is none. What the disk did not take is not said to be here, so the other device sends it again.
+fn lay(apart: [Vec<u8>]) -> Option<Vec<u8>> needs { app.device.Disk } {
+    let m = app.link.In {}
+    m.set("records", app.link.texts_json([std.enc.hex_str(b) for b in apart]))
+    m.set("retired", std.bytes.of_str("{}"))
+    let _ = app.beside.take_records(m.whole())
+    let b = app.device.Disk.read(app.beside.INBOX_LOG)
+    app.places.even()
+    b
+}
+fn hold(mut s: app.App, apart: [Vec<u8>]) {
+    mine(mut s)
+    for b in apart {
+        if s.sharing.aside.records.any({ x => std.bytes.eq(x, b) }) { continue }
+        if s.sharing.aside.records.len() == KEPT { s.sharing.aside.more = true; break }
+        s.sharing.aside.records.push(b.clone())
+        s.sharing.aside.tried = 0
+    }
+}
+fn mine(mut s: app.App) { if s.sharing.aside.of != s.open.unlocked { s.sharing.aside = Aside { of: s.open.unlocked } } }
+
+/// Those that stay here, and those that would wait in the vault. What is over is in neither.
+fn sorted(o: app.session.Open, all: [Vec<u8>], now: u64) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
+    let over = app.auto.ids_of(app.summary_of(o.stored.log)?).retired
+    let waits = o.would_wait(all, now)?
+    let (stay, go): (Vec<Vec<u8>>, Vec<Vec<u8>>) = ([], [])
+    for b in all {
+        let id = app.beside.record_id(b)
+        if over.contains(id) { continue }
+        if waits.contains(id) { go.push(b.clone()) } else { stay.push(b.clone()) }
+    }
+    (stay, go)
+}
+
+/// Each round, where the vault has changed: those whose login is here by now join the log, and ask.
+pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } {
+    if !s.open.there() { s.sharing.aside = Aside {}; return }
+    mine(mut s)
+    if s.saving() { return }
+    try {
+        if !s.open.shows_all()? { return }
+        if !std.mem.replace(mut s.sharing.aside.looked, true) { if app.beside.left_apart(s.open)? is .Some(x) { s.sharing.aside.file = .Some(x.0.clone()); hold(mut s, x.1) } }
+        if s.sharing.aside.records.is_empty() {
+            if std.mem.replace(mut s.sharing.aside.more, false) { s.sharing.aside.looked = false; return }
+            // The vault has them on the disk.
+            if !s.refused && !s.open.behind { if std.mem.replace(mut s.sharing.aside.file, .None) is .Some(b) { app.beside.drop_inbox_log(b); app.places.even() } }
+            return
+        }
+        if s.sharing.aside.tried == s.open.version { return }
+        s.sharing.aside.tried = s.open.version
+        let (stay, go) = sorted(s.open, s.sharing.aside.records, s.now)?
+        let joins = !go.is_empty()
+        for b in go { app.session.add(s.open.stored.log, b)? }
+        s.sharing.aside.records = stay
+        if joins { app.sharing.again(mut s, .None) }
+    } catch { app.call.Fault { .. } => () }
+}

@@ -1,6 +1,7 @@
 // The calls of `iroh_app` as lines on standard input: `TAG CALL ...`, answered by `TAG ANSWER`. Every line has a thread of its own, as the
 // road has, so that calls can wait beside each other.
 //   iroh-check RELAYS ROOTS      relays with commas; a file with the only roots, or ""
+//   PATHS=7 in its environment: several paths in a connection, as `iroh_app.IrohDirect` has them, and its addresses told to everybody
 //   start KEYHEX|new    address NODE MS [NOT]    dial NODE ADDRESS KIND MS STOP    accept NODE KIND    stopper    cancel STOP    changed NODE
 //   write CONN N SEED CHUNK    read CONN N SEED    eof CONN    echo CONN    finish CONN    direct CONN    end HANDLE    close
 namespace iroh_check.main
@@ -27,13 +28,25 @@ layer Told: libtailcat.Trust needs { std.sys.Clock, std.sys.Fs } {
     }
 }
 
+/// STAND-IN for a system that has taken the sockets back (gone.py): while there is a file `gone` in its folder, a read of UDP that would find nothing says ENOTCONN.
+layer Gone: std.sys.Net needs { std.sys.Net, std.sys.Fs } {
+    fn recv_from(fd: std.os.Fd, mut into: std.bytes.Bytes, max: u64) -> std.sys.DatagramInfo fails { std.sys.IoError } {
+        try { std.sys.Net.recv_from(fd, mut into, max)? } catch { std.sys.IoError { kind, path } => {
+            if kind is .WouldBlock && (std.sys.Fs.read_text("gone") catch { _ => "" }) != "" { fail std.sys.IoError { kind: .Other { code: std.os.ENOTCONN }, path } }
+            fail std.sys.IoError { kind, path }
+        } }
+    }
+    ..
+}
+
 pub fn main() -> u8 {
-    provide { std.sys.Host, std.sys.Threads.Live, std.os.Libc, Told } {
+    provide { std.sys.Host, std.sys.Threads.Live, std.os.Libc, Told, Gone } {
         let a = std.os.args()
         if a.len() != 2 { return 2 }
         let relays: Vec<str> = []
         for r in a[0].split(",") { relays.push(r.clone()) }
-        let b = iroh_app.open(iroh_app.Options { relays, roots: a[1].clone() })
+        let paths = (std.num.parse_u64(std.sys.Env.var("PATHS") ?? "0") catch { _ => 0 }).to_u32()
+        let b = iroh_app.open(iroh_app.Options { relays, roots: a[1].clone(), paths, tells_all: paths > 0 && std.sys.Env.var("NO_DIRECT") is .None, local_too: true })
         let all: Vec<std.sys.Thread<()>> = Vec.new_linear()
         let buffer = std.bytes.Bytes.new()
         while next_line(mut buffer) is .Some(line) {
@@ -80,9 +93,19 @@ fn one(b: u64, w: [str]) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     if w[1] == "accept" { return "${iroh_app.accept(b, n, num(w[3]).to_u8())}" }
     if w[1] == "stopper" { return "${iroh_app.stopper(b)}" }
     if w[1] == "cancel" { iroh_app.cancel(b, n) }
-    if w[1] == "known" { iroh_app.known(b, n, w[3..]) }
+    if w[1] == "known" { iroh_app.known(b, n, w[3..], w.len() - 3) }
+    if w[1] == "friends" { iroh_app.known(b, n, w[3..], 0) }
+    if w[1] == "state" {
+        let .Some(s) = iroh_app.state(b, n) else { return "none" }
+        return "${if s.direct { "direct" } else if s.relay { "relay" } else { "-" }} ${s.rtt_us} ${s.least_rtt_us} ${s.rate} ${s.waiting} ${s.sent} ${s.lost} ${s.heard_ms} ${s.serial} ${s.acked}"
+    }
+    if w[1] == "watch" { return watched(b, num(w[2])) }
     if w[1] == "waited" { iroh_app.waited(b, n, w[3]) }
     if w[1] == "also" { iroh_app.also_at(b, n, w[3..]) }
+    if w[1] == "stays" { let text = ""; for x in iroh_app.stays_at(b, n) { text.push("$x ") }; return text }
+    if w[1] == "by" { return "${iroh_app.also_by(b, n, w[3])}" }
+    if w[1] == "relay" { return iroh_app.relay_of(b, n) }
+    if w[1] == "kin" { iroh_app.kin(b, n, w[3] == "yes") }
     if w[1] == "times" {
         let text = ""
         for x in iroh_app.times(b, n) { text.push("${x.relay},${x.took_ns / 1000},${(std.sys.Clock.now() - x.at) / 1_000_000} ") }
@@ -125,6 +148,22 @@ fn one(b: u64, w: [str]) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock
         }
     }
     "done ${ms() - began}"
+}
+
+/// `watch MS`: when the bell rang, in ms from the start.
+fn watched(b: u64, limit: u64) -> str needs { std.sys.Poll, std.sys.Clock } {
+    let p = std.sys.Poll.open() catch { _ => return "no poller" }
+    let w = p.waker(std.sys.WAKE_TOKEN) catch { _ => { std.sys.Poll.close(mut p) ?? (); return "no waker" } }
+    let began = ms()
+    iroh_app.watch(b, move w)
+    let text = ""
+    while ms() < began + limit {
+        let ready: Vec<std.sys.PollEvent> = []
+        let _ = try std.sys.Poll.wait(mut p, mut ready, .Some((began + limit - ms()) * 1_000_000))
+        if !ready.is_empty() { text.push("${ms() - began} ") }
+    }
+    std.sys.Poll.close(mut p) ?? ()
+    text
 }
 
 fn next_line(mut b: std.bytes.Bytes) -> Option<str> needs { std.sys.Stdio } {

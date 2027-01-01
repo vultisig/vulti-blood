@@ -14,7 +14,21 @@ concurrency:
   group: windows-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # The steps of release/README.md ("Windows"), word for word, on a machine that has nothing but Ubuntu. By hand alone: only: clean.
+  clean:
+    if: "inputs.only == 'clean'"
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04
+    timeout-minutes: 180
+    steps:
+      - run: |
+          cd /root; (apt-get update && apt-get install -y curl ca-certificates) > /dev/null 2>&1
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/release/README.md" | awk '/^## Windows/ { w = 1 } w && /^```sh/ { on = 1; next } on && /^```/ { exit } on' > steps.sh; grep -q 'build.sh windows-arm64' steps.sh; cat steps.sh; echo ----
+          env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin COMMIT="$GITHUB_SHA" bash -e steps.sh > said 2>&1 || { tail -60 said; exit 1; }
+          tail -40 said; cat windows-x64/SHA256SUMS windows-arm64/SHA256SUMS
+        shell: bash
   build:
+    if: "inputs.only != 'clean'"
     strategy: { fail-fast: false, matrix: { arch: [x64, arm64] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -22,7 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
-      - run: sudo mkdir -p /opt/win && sudo chown "$USER" /opt/win && sudo apt-get install -qq -y nsis wixl msitools faketime libllvm20 clang-18 > /dev/null
+      - run: sudo mkdir -p /opt/win && sudo chown "$USER" /opt/win && sudo apt-get install -qq -y nsis wixl msitools faketime libllvm20 clang-18 lld-18 > /dev/null
       - id: tools
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
@@ -61,16 +75,16 @@ jobs:
       # What a person installs and tries (reports/production/TEST-NOW.md): the test build alone, the very files that the steps below install, unsigned, with no vault.
       - name: The test build for a person
         run: |
-          d="$RUNNER_TEMP/try"; mkdir "$d"; for x in exe msi; do cp "$RUNNER_TEMP/out/setup-0.0.1.$x" "$d/Vulti-Blood-Screens-TEST-${ARCH}$([ $x = exe ] && echo -setup).$x"; done; cp checks/windows/try/* "$d/"
+          d="$RUNNER_TEMP/try"; mkdir "$d"; for x in exe msi; do cp "$RUNNER_TEMP/out/setup.$x" "$d/Vulti-Blood-Screens-TEST-${ARCH}$([ $x = exe ] && echo -setup).$x"; done; cp checks/windows/try/* "$d/"
           (cd "$d" && sha256sum Vulti-* | tee SHA256SUMS); { echo "Test build, $ARCH, commit $(git rev-parse HEAD):"; echo '```'; cat "$d/SHA256SUMS"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with: { name: "vulti-blood-TEST-windows-${{ matrix.arch }}", path: "${{ runner.temp }}/try", retention-days: 14, if-no-files-found: error }
   windows:
     needs: build
-    if: "!cancelled()"
+    if: "!cancelled() && inputs.only != 'clean'"
     strategy: { fail-fast: false, matrix: { include: [{ arch: x64, os: windows-2025, rust: "D:/rust" }, { arch: arm64, os: windows-11-arm, rust: "C:/rust" }] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
+    timeout-minutes: 180
     defaults: { run: { shell: bash } }
     env: { P: programs, RUST: "${{ matrix.rust }}", ONLY: "${{ inputs.only }}" }
     steps:
@@ -86,6 +100,7 @@ jobs:
       - { name: The accounts of one PC, if: "!cancelled()", run: 'checks/windows/runner.sh $P accounts' }
       - { name: "Pictures, codes in photos, PDF", if: "!cancelled()", run: 'checks/windows/runner.sh $P pictures' }
       - { name: A page of the web, if: "!cancelled()", run: 'checks/windows/runner.sh $P web' }
+      - { name: The app's own tests, if: "!cancelled()", run: 'checks/windows/runner.sh $P tests' }
       - { name: The app's scripts, if: "!cancelled()", run: 'checks/windows/runner.sh $P walk' }
       - { name: The MSI, if: "!cancelled()", run: 'checks/windows/runner.sh $P msi' }
       - { name: The installer, if: "!cancelled()", run: 'checks/windows/runner.sh $P installer' }
@@ -94,8 +109,12 @@ jobs:
       - { name: A login filled by the app itself, if: "!cancelled()", run: 'checks/windows/runner.sh $P fill' }
       - { name: Start anew over a file that another program holds, if: "!cancelled()", run: 'checks/windows/runner.sh $P anew' }
       - { name: A disk that never answers, if: "!cancelled()", run: 'checks/windows/runner.sh $P never' }
+      - { name: Killed in the middle of a save, if: "!cancelled()", run: 'checks/windows/runner.sh $P killed' }
+      - { name: The session ends after Save, if: "!cancelled()", run: 'checks/windows/runner.sh $P quit' }
+      - { name: The C that reads what comes from outside is fuzzed, if: "!cancelled()", run: 'checks/windows/runner.sh $P fuzz' }
       - { name: A fault leaves no dump, if: "!cancelled()", run: 'checks/windows/runner.sh $P fault' }
       - { name: The toolkit's own test, if: "!cancelled()", run: 'checks/windows/runner.sh $P toolkit' }
+      - { name: Pictures of four pages, if: "!cancelled()", run: 'checks/windows/runner.sh $P looks' }
       - { name: The window, if: "!cancelled()", run: 'checks/windows/runner.sh $P window' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         if: "!cancelled()"
@@ -143,4 +162,38 @@ jobs:
           curl -sS -m 20 -o /dev/null https://github.com && ! /d/moves/control.exe -sS -m 20 -o NUL https://github.com || { echo "FAIL the firewall's rule does not hold: nothing is started"; exit 2; }
           CERT="certutil -f -addstore Root" python checks/windows/moves.py programs/vulti.exe programs/moves /d/vulti/target/release/vulti_ffi.dll "$(cygpath -m "$RUNNER_TEMP/moves")" /d/moves/peer.exe /d/moves/link | tee "$RUNNER_TEMP/moved"; r=${PIPESTATUS[0]}
           echo "a vault moves, and is on both: $(tail -1 "$RUNNER_TEMP/moved")" | tee -a "$GITHUB_STEP_SUMMARY"; exit $r
+      # Two of this app, by the same relay, through a bad network; the same rules of the firewall hold.
+      - name: Two devices on a bad network
+        if: "!cancelled()"
+        run: |
+          set -o pipefail; CERT="certutil -f -addstore Root" PYTHONUTF8=1 python checks/windows/bad_net.py programs/vulti.exe /d/moves/peer.exe "$(cygpath -m "$RUNNER_TEMP/bad")" | tr -d '\r' | tee "$RUNNER_TEMP/badnet"; r=$?
+          echo "two devices on a bad network: $(tail -1 "$RUNNER_TEMP/badnet"); $(grep ' s in all' "$RUNNER_TEMP/badnet" | sed 's/^ *//' | paste -sd';')" | tee -a "$GITHUB_STEP_SUMMARY"; exit $r
       - { name: The two beside each other, run: 'bash checks/windows/beside.sh /d/released/vulti.msi programs | tee "$RUNNER_TEMP/said"; r=${PIPESTATUS[0]}; cat "$RUNNER_TEMP/said" >> "$GITHUB_STEP_SUMMARY"; exit $r' }
+  # Two of this app whose UDP sockets are shut under them, and then whose network card is turned off and on. By hand alone: only: gone. The same relay and the same rules of the firewall as in `beside`.
+  gone:
+    needs: build
+    if: "!cancelled() && contains(inputs.only, 'gone')"
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults: { run: { shell: bash } }
+    steps:
+      - run: git config --global core.autocrlf false && git config --global core.longpaths true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
+        with: { name: programs-x64, path: programs }
+      - name: The relay
+        run: |
+          git init -q /d/vulti && cd /d/vulti && git remote add origin https://github.com/vultisig/vulti
+          for i in 1 2 3 4; do git fetch -q --depth 1 origin fd40ba83ed9e228facafff53b1f6b2c90b1c0f21 && break; sleep 15; done
+          git checkout -q FETCH_HEAD && sh scripts/build-tailcat.sh host && cd - > /dev/null
+          T=/d/vulti/target/tailcat; mkdir -p /d/moves && cp /c/Windows/System32/curl.exe /d/moves/control.exe && cp -r checks/net/tailcat-peer $T/peer && cd $T/peer
+          sed -i 's/if i.Flags&net.FlagLoopback == 0 {/if false { \/\/ here the firewall sees to it/' main.go && grep -q 'if false {' main.go
+          CGO_ENABLED=0 go build -mod=readonly -tags "$(cat ../src/build-tags.txt)" -o /d/moves/peer.exe . && cd - > /dev/null
+          for x in "$(cygpath -w "$PWD/programs/vulti.exe")" 'D:\moves\peer.exe' 'D:\moves\control.exe'; do powershell -NoProfile -c "New-NetFirewallRule -DisplayName vulti-moves -Direction Outbound -Action Block -Program '$x' -ErrorAction Stop | Out-Null" || exit 2; done
+          curl -sS -m 20 -o /dev/null https://github.com && ! /d/moves/control.exe -sS -m 20 -o NUL https://github.com || { echo "FAIL the firewall's rule does not hold: nothing is started"; exit 2; }
+      - name: The sockets go, then the card
+        run: |
+          set -o pipefail
+          for w in shut card; do MADE=0 CERT="certutil -f -addstore Root" PYTHONUTF8=1 python checks/windows/bad_net.py programs/vulti.exe /d/moves/peer.exe "$(cygpath -m "$RUNNER_TEMP/$w")" $w | tr -d '\r' | tee "$RUNNER_TEMP/$w.said" || r=1
+            echo "$w: $(tail -1 "$RUNNER_TEMP/$w.said"); $(grep 'of a processor' "$RUNNER_TEMP/$w.said" | sed 's/^ *//' | paste -sd';')" | tee -a "$GITHUB_STEP_SUMMARY"; done; exit ${r:-0}

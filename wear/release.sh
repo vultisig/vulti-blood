@@ -43,13 +43,16 @@ for c in $cores; do
     if [ -s "$core/built-with" ]; then sed "s/^/core $abi: /" "$core/built-with" >> "$w/built-with"; else echo "release: NOT FOR PEOPLE: $core/built-with is missing: what built the core is not known" >&2; people=no; fi
     case $abi in arm64-v8a|armeabi-v7a) ;; *) no "$abi: arm64-v8a or armeabi-v7a" ;; esac
     APP=$app "$here/lib.sh" "$pin" "$core" "$w/lib/$abi/libvulti_ffi.so" "$abi" "$here/calls.txt" > "$w/lib-$abi.log" 2>&1 || { tail -5 "$w/lib-$abi.log"; no "the library for $abi"; }
-    mkdir -p "$w/app/bindings/android/jniLibs/$abi"; cp "$w/lib/$abi/libvulti_ffi.so" "$w/app/bindings/android/jniLibs/$abi/"; abis="$abis $abi"
+    # Stripped here, by the pinned NDK: Gradle strips only where it finds an NDK in the SDK's own folder, and packs the library as it is where not.
+    mkdir -p "$w/app/bindings/android/jniLibs/$abi"; cp "$w/lib/$abi/libvulti_ffi.so.build/stripped.so" "$w/app/bindings/android/jniLibs/$abi/libvulti_ffi.so"; abis="$abis $abi"
 done
 # Every library and plugin that Gradle takes, by SHA-256: one that is not in the list, or is another, stops the build.
 cp "$here/verification-metadata.xml" "$w/app/android/gradle/"
 # The notices the app carries, in its assets.
 python3 "$root/checks/notices/parts.py" put wear "$w/notices" || { echo "release: NOT FOR PEOPLE: the app does not carry its notices" >&2; people=no; }
 # The Blood apps' red for the released app's gold: the launcher icon and the screen (red.py). checks/brand.sh looks at the icon as it is staged.
+# What the watch keeps, as bytes that are wiped (kept.patch; checks/wear/kept: the stored bytes are the same).
+git -C "$w/app" apply "$here/kept.patch" || no "kept.patch does not go onto the released app"
 python3 "$here/red.py" put "$root" "$w/app" "$w/red" || no "the red"
 [ ! -f "$root/checks/brand.sh" ] || sh "$root/checks/brand.sh" "$w"/red/drawable/*.xml >&2 || no "the icon is not the red one"
 git -C "$w/app" diff > "$w/red.diff"
@@ -61,7 +64,17 @@ unset VULTI_UPLOAD_STORE_FILE VULTI_UPLOAD_STORE_PASSWORD VULTI_UPLOAD_KEY_ALIAS
 (cd "$w/app/android" && ./gradlew ${GRADLE_FLAGS:-} --console=plain --init-script "$here/release.gradle" :watch:packageRelease :watch:bundleRelease) > "$w/gradle.log" 2>&1 \
     || { sed -n '/went wrong/,/Try:/p' "$w/gradle.log" | head -20; no "Gradle: $w/gradle.log"; }
 b=$w/app/android/watch/build/outputs
-cp "$b/apk/release/watch-release-unsigned.apk" "$out/watch-unsigned.apk"; cp "$b/bundle/release/watch-release.aab" "$out/watch-unsigned.aab"; cp "$b/mapping/release/mapping.txt" "$out/"
+cp "$b/apk/release/watch-release-unsigned.apk" "$out/watch-unsigned.apk"
+# The bundle with its entries by name: Gradle takes a folder's files in the order the disk gives them, which is another on another machine.
+python3 - "$b/bundle/release/watch-release.aab" "$out/watch-unsigned.aab" <<'P'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as a, zipfile.ZipFile(sys.argv[2], "w", zipfile.ZIP_DEFLATED, compresslevel=9) as b:
+    if len(a.namelist()) != len(set(a.namelist())): sys.exit("release: the bundle has a name twice")
+    for n in sorted(a.namelist()):
+        i = zipfile.ZipInfo(n, (1981, 1, 1, 1, 1, 2)); i.compress_type = a.getinfo(n).compress_type; i.create_system = 3; i.external_attr = 0o100644 << 16
+        b.writestr(i, a.read(n))
+P
+cp "$b/mapping/release/mapping.txt" "$out/"
 git -C "$w/app" diff | cmp -s - "$w/red.diff" || no "the build changed a source file"
 # ---- what came out, looked at and not believed
 bt=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)

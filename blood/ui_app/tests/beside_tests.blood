@@ -95,7 +95,7 @@ test "records that come while it is locked: kept beside the vault, in it at the 
         assert q.contents.entries.len() == 3
         // One that cannot be read holds nothing, and goes; one that changed meanwhile stays.
         app.device.Disk.write(app.beside.INBOX_LOG, std.bytes.of_str("broken"))
-        assert app.beside.merge_inbox_log(q.stored).is_none() && app.device.Disk.read(app.beside.INBOX_LOG).is_none()
+        assert app.beside.merge_inbox_log(q.stored, q.unlocked).is_none() && app.device.Disk.read(app.beside.INBOX_LOG).is_none()
         app.device.Disk.write(app.beside.INBOX_LOG, [1, 2])
         app.beside.drop_inbox_log([1])
         assert app.device.Disk.read(app.beside.INBOX_LOG).is_some()

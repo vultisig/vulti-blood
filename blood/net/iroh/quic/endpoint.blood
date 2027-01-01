@@ -507,6 +507,13 @@ priv fn note_touch(mut e: Endpoint, i: u64) {
 /// Takes note of what changed about a connection. Call this after anything was done to it.
 priv fn heed(mut e: Endpoint, i: u64) {
     if e.slots[i].is_new && !e.slots[i].is_refused && e.slots[i].connection[0].connected { settle_connection(mut e, i) }
+    // VULTI: the IDs for other paths. One that is there already can only be by chance, and stays whose it was.
+    if !e.slots[i].connection[0].ways.fresh.is_empty() || !e.slots[i].connection[0].ways.stale.is_empty() {
+        let fresh = std.mem.replace(mut e.slots[i].connection[0].ways.fresh, [])
+        let stale = std.mem.replace(mut e.slots[i].connection[0].ways.stale, [])
+        for id in fresh { if e.routes.get_cloned(id) is .None { e.routes.insert(id, i) } }
+        for id in stale { if e.routes.get_cloned(id) == .Some(i) { let _ = e.routes.remove(id) } }
+    }
     set_timer(mut e.timers, i, e.slots[i].connection[0].deadline())
     note_events(mut e, i)
 }
@@ -559,6 +566,8 @@ priv fn remove_connection(mut e: Endpoint, i: u64) {
         .Ok(c) => {
             let _ = e.routes.remove(c.local_id)
             let _ = e.routes.remove(c.original_id)
+            for o in c.ways.own { let _ = e.routes.remove(o.id) }
+            for id in c.ways.stale { let _ = e.routes.remove(id) }
             c.wipe()
         }
         .Err(_) => return

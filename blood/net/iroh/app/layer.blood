@@ -1,4 +1,4 @@
-/// iroh as the road's second way.
+/// iroh as the road's second way, by its relays alone.
 namespace iroh_app
 
 pub layer Iroh: road.second.Second needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
@@ -6,10 +6,14 @@ pub layer Iroh: road.second.Second needs { std.sys.Net, std.sys.Poll, std.sys.Cl
     fn open() -> u64 { open(Options { relays: RELAYS.to_vec() }) }
     fn close(b: u64) { close(b) }
     fn key() -> [u8; 32] { new_key() }
-    fn start(b: u64, key: [u8], _relay_only: bool) -> u64 { start(b, key) }
+    fn start(b: u64, key: [u8], relay_only: bool) -> u64 { start(b, key, relay_only) }
     fn address(b: u64, node: u64) -> str { address(b, node) }
     fn known(b: u64, node: u64, addresses: [str], ours: u64) { known(b, node, addresses, ours) }
     fn also_at(b: u64, node: u64, relays: [str]) { also_at(b, node, relays) }
+    fn stays_at(b: u64, node: u64) -> Vec<str> { stays_at(b, node) }
+    fn also_by(b: u64, conn: u64, relay: str) -> bool { also_by(b, conn, relay) }
+    fn relay_of(b: u64, conn: u64) -> str { relay_of(b, conn) }
+    fn kin(b: u64, conn: u64, yes: bool) { kin(b, conn, yes) }
     fn waited(b: u64, node: u64, address: str) { waited(b, node, address) }
     fn times(b: u64, node: u64) -> Vec<(str, u64, u64)> {
         let t = std.sys.Clock.now()
@@ -17,6 +21,8 @@ pub layer Iroh: road.second.Second needs { std.sys.Net, std.sys.Poll, std.sys.Cl
         for x in times(b, node) { all.push((x.relay.clone(), x.took_ns / 1_000_000, t.saturating_sub(x.at) / 1_000_000)) }
         all
     }
+    fn back(b: u64, node: u64) -> u64 { back(b, node) }
+    fn watch(b: u64, move w: std.sys.Waker) { watch(b, move w) }
     fn changed(b: u64, node: u64) { changed(b, node) }
     fn dial(b: u64, node: u64, address: str, kind: u8, limit: u64, stop: u64) -> u64 { dial(b, node, address, kind, limit, stop) }
     fn accept(b: u64, node: u64, kind: u8) -> u64 { accept(b, node, kind) }
@@ -24,6 +30,47 @@ pub layer Iroh: road.second.Second needs { std.sys.Net, std.sys.Poll, std.sys.Cl
     fn write(b: u64, conn: u64, data: [u8]) -> bool { write(b, conn, data) }
     fn finish(b: u64, conn: u64) { finish(b, conn) }
     fn is_direct(b: u64, conn: u64) -> bool { is_direct(b, conn) }
+    fn state(b: u64, conn: u64) -> Option<road.second.Way> { state(b, conn) }
+    fn stopper(b: u64) -> u64 { stopper(b) }
+    fn cancel(b: u64, stop: u64) { cancel(b, stop) }
+    fn end(b: u64, h: u64) { end(b, h) }
+}
+
+/// The same, and directly from device to device where that works (reports/net/iroh/path-nonce.md: not in a release before somebody has read that). A layer of
+/// its own, for one with a parameter can't be had on the road's threads.
+namespace iroh_app
+
+pub layer IrohDirect: road.second.Second needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+    fn there() -> bool { true }
+    fn finds_direct() -> bool { true }
+    fn open() -> u64 { open(Options { relays: RELAYS.to_vec(), paths: PATHS }) }
+    fn close(b: u64) { close(b) }
+    fn key() -> [u8; 32] { new_key() }
+    fn start(b: u64, key: [u8], relay_only: bool) -> u64 { start(b, key, relay_only) }
+    fn address(b: u64, node: u64) -> str { address(b, node) }
+    fn known(b: u64, node: u64, addresses: [str], ours: u64) { known(b, node, addresses, ours) }
+    fn also_at(b: u64, node: u64, relays: [str]) { also_at(b, node, relays) }
+    fn stays_at(b: u64, node: u64) -> Vec<str> { stays_at(b, node) }
+    fn also_by(b: u64, conn: u64, relay: str) -> bool { also_by(b, conn, relay) }
+    fn relay_of(b: u64, conn: u64) -> str { relay_of(b, conn) }
+    fn kin(b: u64, conn: u64, yes: bool) { kin(b, conn, yes) }
+    fn waited(b: u64, node: u64, address: str) { waited(b, node, address) }
+    fn times(b: u64, node: u64) -> Vec<(str, u64, u64)> {
+        let t = std.sys.Clock.now()
+        let all: Vec<(str, u64, u64)> = []
+        for x in times(b, node) { all.push((x.relay.clone(), x.took_ns / 1_000_000, t.saturating_sub(x.at) / 1_000_000)) }
+        all
+    }
+    fn back(b: u64, node: u64) -> u64 { back(b, node) }
+    fn watch(b: u64, move w: std.sys.Waker) { watch(b, move w) }
+    fn changed(b: u64, node: u64) { changed(b, node) }
+    fn dial(b: u64, node: u64, address: str, kind: u8, limit: u64, stop: u64) -> u64 { dial(b, node, address, kind, limit, stop) }
+    fn accept(b: u64, node: u64, kind: u8) -> u64 { accept(b, node, kind) }
+    fn read(b: u64, conn: u64, mut into: [u8]) -> i64 { read(b, conn, mut into) }
+    fn write(b: u64, conn: u64, data: [u8]) -> bool { write(b, conn, data) }
+    fn finish(b: u64, conn: u64) { finish(b, conn) }
+    fn is_direct(b: u64, conn: u64) -> bool { is_direct(b, conn) }
+    fn state(b: u64, conn: u64) -> Option<road.second.Way> { state(b, conn) }
     fn stopper(b: u64) -> u64 { stopper(b) }
     fn cancel(b: u64, stop: u64) { cancel(b, stop) }
     fn end(b: u64, h: u64) { end(b, h) }

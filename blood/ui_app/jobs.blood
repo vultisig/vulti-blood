@@ -25,6 +25,10 @@ pub enum Job {
     Even
     /// A change of the open vault, which is lent (saves.blood). SECRET.
     Save { open: app.session.Open, all: Vec<vault.entry.Entry>, notes: Vec<app.shares.Done>, now: u64, then: Then }
+    /// Its second half, once the change is shown: the same vault, still lent, to the disk.
+    Write { open: app.session.Open, of: u64, ready: app.session.Ready, now: u64, then: Then }
+    /// What the SSH agent finds, after the main vault was opened or changed; none: the same file again, of the decoy (`app.system.keep_ssh`).
+    Agent { keeps: Option<app.ssh.Keeps> }
     /// Lock: the vault is this job's, to write and to end. `unsaved`: it has a change of the person's that the disk refused.
     Close { open: app.session.Open, unsaved: bool }
     /// The code's text of a key share, under a passphrase. `spare`: none in a vault on two devices.
@@ -71,8 +75,11 @@ pub enum Answer {
     /// Its key and the name go back: a backup may bring the vault here (group C).
     NoVault { key: u64, name: str }
     Done
-    /// `read`: `contents` and its `index` are what the vault holds now. SECRET.
-    Saved { of: u64, read: bool, contents: app.session.Contents, frames: Frames, index: u64, kept: app.session.Kept, fault: Option<app.call.Fault>, then: Then }
+    /// A change is in the log and nowhere else yet: `contents` and its `index`, if `read`, are what the vault holds now. The rest is for the disk. SECRET.
+    Shown { open: app.session.Open, of: u64, read: bool, contents: app.session.Contents, frames: Frames, index: u64, ready: app.session.Ready, now: u64, then: Then }
+    Saved { of: u64, read: bool, kept: app.session.Kept, fault: Option<app.call.Fault>, then: Then }
+    /// `kept`: false, it was not written.
+    Agent { kept: bool }
     /// `lost`: that change was refused once more, and is gone with the vault.
     Closed { lost: bool }
     /// Get's store is new; and so the list that the system shows is to be.
@@ -123,8 +130,13 @@ pub service Worker {
     fn stuck() -> bool { false }
 }
 
+/// The form whose Save this is, until the disk has it.
+fn Job.form(j: Job) -> Option<u64> {
+    let then = match j { .Save { then, .. } | .Write { then, .. } => then.clone(), _ => return .None }
+    if then is .Form { turn, .. } { .Some(turn) } else { .None }
+}
 /// The name `is_running` asks by.
-pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again => "quick", .Even => "even", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } | .EnterOn { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
+pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again => "quick", .Even => "even", .Save { .. } => "save", .Write { .. } => "write", .Agent { .. } => "agent", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } | .EnterOn { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
 
 /// The first half of a change that the person made: files are sealed before their entries are saved, imported codes placed, a backup's records merged.
 /// Every other job of the open vault reads, or writes what is made anew at the next unlock.
@@ -143,7 +155,7 @@ pub fn App.halfway(s: App) -> bool {
 /// Starts `job` after this turn. Its number.
 pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
     s.last_job += 1
-    s.running.push(Running { id: s.last_job, span, what: job.what(), keeps: span == .Vault && job.keeps(), opens: job.unlocks(), form: if job is .Save { then, .. } { if then is .Form { turn, .. } { .Some(turn) } else { .None } } else { .None } })
+    s.running.push(Running { id: s.last_job, span, what: job.what(), keeps: span == .Vault && job.keeps(), opens: job.unlocks(), form: job.form() })
     s.jobs.push((s.last_job, move job))
     s.last_job
 }
@@ -174,7 +186,7 @@ pub enum Wanted {
     Way { wanted: Seeking }
 }
 
-/// `quiet`: it is read from the network, and puts nothing before the person.
+/// `quiet`: it puts nothing before the person (`shows`).
 pub struct Asked { n: u64, span: Span, ticket: u64, job: Option<ui_shell.jobs.Job>, wanted: Option<Wanted>, quiet: bool = false }
 
 /// Asks the system for something that waits (a panel, Photos, a picture's words). The answer
@@ -182,7 +194,20 @@ pub struct Asked { n: u64, span: Span, ticket: u64, job: Option<ui_shell.jobs.Jo
 /// before it. May be called from `on`.
 pub fn App.ask(mut s: App, span: Span, move job: ui_shell.jobs.Job, move wanted: Wanted) { let _ = s.ask_one(span, move job, move wanted) }
 
-/// Nothing is asked but the camera, which is no window of the system's over ours, and what is read from the network, which may take as long as it likes.
+/// Whether the system puts something before the person for it, a panel or a question: one at a time, and what is pressed behind it is not taken. All else is
+/// work beside the window, which may take as long as it likes, and puts nothing off.
+fn shows(j: ui_shell.jobs.Job) -> bool {
+    match j {
+        .Open { .. } | .Folder { .. } | .Save { .. } | .Photos { .. } | .Look { .. } | .Share { .. } | .Join { .. } | .Touch { .. } | .AskToNotify | .AutofillSettings | .SafariSettings { .. } | .Camera => true
+        // The gallery's own question, the first time.
+        .ToPhotos { .. } => true
+        .Allow { ask, .. } => ask
+        .Trash { .. } | .Write { .. } | .Where { .. } | .Code { .. } | .Pixels { .. } | .Page { .. } | .Photo { .. } | .Read { .. } | .Png { .. } | .Jpeg { .. } | .CameraStop { .. } => false
+        .Fetch { .. } | .BreachRange { .. } | .Exchange { .. } | .SafariOn { .. } | .List { .. } | .ListAdd { .. } | .ListPick { .. } | .ListClear => false
+    }
+}
+
+/// Nothing is asked that shows, but the camera, which is no window of the system's over ours.
 pub fn App.no_panel(s: App) -> bool {
     for a in s.asks { if a.quiet { continue }; if a.wanted is .Some(w) { if w is .Items { wanted } { if wanted is .Camera { .. } { continue } } }; return false }
     true
@@ -191,7 +216,7 @@ pub fn App.no_panel(s: App) -> bool {
 /// The same; its number, for `unask`.
 pub fn App.ask_one(mut s: App, span: Span, move job: ui_shell.jobs.Job, move wanted: Wanted) -> u64 {
     s.last_ask += 1
-    let quiet = job is .Fetch { .. } | .BreachRange { .. }
+    let quiet = !shows(job)
     s.asks.push(Asked { n: s.last_ask, span, ticket: 0, job: .Some(move job), wanted: .Some(move wanted), quiet })
     s.last_ask
 }
@@ -354,10 +379,13 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .Declined => { s.stop(); s.rest() }
         .NoVault { key, name } => { let picture = s.scanned.is_empty(); s.stop(); s.offer_restore(move name, key, picture) }
         .Done => (),
+        // The list that is there stays.
+        .Agent { kept } => s.system.ssh.missed = if kept { 0 } else { s.now }
         .Closed { lost } => if lost { s.error = s.t(UNSAVED_LOCK) }
         .QuickPart { done, total } => s.quick_goes_on(done, total),
         .Rebuilt { list, of } => { s.quick_part = Turns {}; s.quick_had = of.clone(); app.system.keep_list(s, list); s.ask(.App, move list, .System { wanted: .Nothing }) }
-        .Saved { of, read, contents, frames, index, kept, fault, then } => s.saved(of, read, move contents, move frames, index, move kept, fault, then)?,
+        .Shown { open, of, read, contents, frames, index, ready, now, then } => s.shown(move open, of, read, move contents, move frames, index, move ready, now, then)?,
+        .Saved { of, read, kept, fault, then } => s.saved(of, read, move kept, fault, then)?,
         .Refused { fault } => if s.hiding { s.hiding = false; s.picture_error = s.said(fault) } else { fail fault },
         .Items { answer } => app.items.land(mut s, move answer)?,
         .Got { site, found, decoy } => s.got_it(site, move found, decoy),
@@ -377,8 +405,9 @@ fn drop_answer(move a: Answer) {
         .Entered { open, then, .. } | .Opening { open, then, .. } => { let o = move open; o.end(); then.end() }
         .NoVault { key, name } => { let n = move name; std.text.zeroize(mut n); app.call.end(key) }
         .Rebuilt { list, .. } => app.host.spent(move list),
-        .Done | .QuickPart { .. } | .Closed { .. } | .Declined | .Kept { .. } | .OwnKeys { .. } => (),
-        .Saved { contents, frames, index, .. } => { let (c, x) = (move contents, move frames); c.wipe(); x.wipe(); app.call.end(index) }
+        .Done | .Agent { .. } | .QuickPart { .. } | .Closed { .. } | .Declined | .Kept { .. } | .OwnKeys { .. } => (),
+        .Shown { open, contents, frames, index, ready, .. } => { let (o, c, x, r) = (move open, move contents, move frames, move ready); o.give_back(); c.wipe(); x.wipe(); r.wipe(); app.call.end(index) }
+        .Saved { .. } => (),
         .Got { found, .. } => if move found is .Some(all) { let x = move all; app.quick.wipe(mut x) }
         .Refused { .. } => (),
         .Items { answer } => app.items.drop_answer(move answer),
@@ -425,12 +454,14 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
         .EnterOn { open, came, now, then } => entered_on(move open, move came, now, move then)?
         .End { old } => { let o = move old; o.end(); .Done }
         .Save { open, all, notes, now, then } => run_save(move open, move all, notes, now, move then)
+        .Write { open, of, ready, now, then } => run_write(move open, of, move ready, now, move then)
+        .Agent { keeps } => .Agent { kept: if keeps is .Some(k) { k.write() } else { app.stored.root_again(); true } }
         .Close { open, unsaved } => {
             let o = move open
             let lost = false
             // Recent alone is not on the disk yet, if anything (`saveRecent`): changes are since they were made. After one that the disk refused it is
             // tried once more; a disk that refuses this too holds nothing open.
-            if !o.stored.recent_is_kept() { try { o.stored.save()? } catch { _ => lost = unsaved } }
+            if o.owes || !o.stored.recent_is_kept() { try { o.stored.save()? } catch { _ => lost = unsaved } }
             o.end()
             .Closed { lost }
         }

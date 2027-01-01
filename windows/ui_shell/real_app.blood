@@ -118,8 +118,8 @@ fn on_threads(folder: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Share
     let (first, second) = (std.sync.Shared.new_mutex<bool>(false), std.sync.Shared.new_mutex<bool>(false))
     let code: u8 = 0
     scope {
-        let one = fork { provide { app.host.Quiet, app.keys_win.Hello } { provide { app.keys_win.Real(names(folder), all, first) } { serve_with(jobs, answers, bell, late) } } }
-        let two = fork { provide { app.host.Quiet, app.keys_win.Hello } { provide { app.keys_win.Real(names(folder), all, second) } { serve_with(jobs, answers, bell, late) } } }
+        let one = fork { provide { app.host.Beside, app.keys_win.Hello } { provide { app.keys_win.Real(names(folder), all, first) } { serve_with(jobs, answers, bell, late) } } }
+        let two = fork { provide { app.host.Beside, app.keys_win.Hello } { provide { app.keys_win.Real(names(folder), all, second) } { serve_with(jobs, answers, bell, late) } } }
         // The native window takes FilesDropped and writes the clipboard.
         // Only the test path through beside() may poll drop.png or record copies.
         code = provide { app.Bounded(jobs, answers, late), app.device.Nowhere, app.device.Untouched } { watched(bell, folder) }

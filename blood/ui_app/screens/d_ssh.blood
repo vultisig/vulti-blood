@@ -48,6 +48,8 @@ pub struct Ssh {
     out: Vec<Vec<u8>> = []
     /// The version of the vault the agent's list is of, and that a device without a vault has none.
     of: u64 = 0
+    /// When that list could not be written: it is tried again with the next change, or after a minute.
+    missed: u64 = 0
     none: bool = false
     /// Whether two of the vault's devices can sign together; whether that needs a new emergency key first.
     can_two: bool = false
@@ -346,7 +348,6 @@ fn ssh_turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.host.H
         s.system.ssh.on = app.host.Host.now(.Flag { key: SETTING.clone() }).yes()
         ssh_door(s)
     }
-    keep_ssh(mut s)
     drop_old(mut s)
     let late: Vec<str> = []
     for w in s.system.ssh.waiting { if s.now >= w.at + ASK_FOR { late.push(w.id.clone()) } }
@@ -365,23 +366,23 @@ fn ssh_turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.host.H
 const KEY_STAYS: str = "The keychain did not delete the SSH key from this Mac."
 
 /// The agent's list and this device's share, whenever the main vault changed; and gone with it. Where the main vault's file cannot be read
-/// they stay, and it is asked again in the next turn.
+/// they stay, and it is asked again later.
 fn keep_ssh(mut s: app.App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
     if !s.open.there() {
         if s.has_main { s.system.ssh.none = false } else if !s.system.ssh.none && app.stored.no_main() { s.system.ssh.none = true; let _ = app.ssh.clear() }
         return
     }
-    if s.system.ssh.of == s.open.version { return }
+    let again = s.system.ssh.missed != 0 && s.now >= s.system.ssh.missed + 60
+    if (s.system.ssh.of == s.open.version && !again) || s.saving() { return }
     s.system.ssh.of = s.open.version
     let several = !s.open.stored.one_device() && !s.open.stored.decoy
     let root = app.ssh.has_root(s.open.stored.share)
     s.system.ssh.can_two = several && root
     s.system.ssh.needs_change = several && !root
-    // The decoy has nothing for the agent, and writes what the main vault would (`app.ssh.keep`).
-    if s.open.stored.decoy { if s.has_main { app.stored.root_again() }; return }
     if !s.has_main { return }
-    // Not written: tried again with the next change. The list that is there stays.
-    if !app.ssh.keep(s.open) { s.system.ssh.of = 0 }
+    // The decoy has nothing for the agent, and writes what the main vault would (`app.ssh.keep`). On a job's thread, and counted as a save: nothing else
+    // writes meanwhile, a Lock and a vault that is deleted wait for it.
+    let _ = s.start(.App, .Agent { keeps: if s.open.stored.decoy { .None } else { .Some(app.ssh.to_keep(s.open)) } })
 }
 
 fn ssh_door(s: app.App) { if s.system.front != 0 { std.hot.with_box<std.sync.Shared<std.sync.Mutex<app.doors.Table>>, ()>(s.system.front) { d => app.doors.ssh(d, if s.system.ssh.on { s.system.ssh.path } else { "" }) } } }

@@ -44,4 +44,4 @@ sh "$vb_root/web-demo/build.sh" "$w/ws" > "$w/build.log" 2>&1 || { tail -20 "$w/
 python3 "$vb_root/web-demo/stamp.py" --check > /dev/null
 # The page of the app alone, with the notices, a manifest and the worker that holds its files.
 python3 "$vb_root/web-demo/out.py" --host "$w/host" > "$w/files.txt"
-python3 "$here/zip.py" "$w/host" "$out/vulti-blood-wasm-$VB_VERSION.$VB_BUILD.zip"
+python3 "$here/zip.py" "$w/host" "$out/vulti-blood-wasm-$VB_VERSION.zip"

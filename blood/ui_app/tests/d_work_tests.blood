@@ -37,7 +37,7 @@ fn job(mut s: app.App) -> Option<app.system.Job> {
     let found: Option<app.system.Job> = .None
     for j in move all {
         let (_, k) = move j
-        if k is .Save { .. } { s.jobs.push((1 << 40, move k)); continue }
+        if k is .Save { .. } || k is .Write { .. } || k is .Agent { .. } { s.jobs.push((1 << 40, move k)); continue }
         if move k is .System { job } { found = .Some(move job) }
     }
     found
@@ -45,21 +45,40 @@ fn job(mut s: app.App) -> Option<app.system.Job> {
 
 /// The change that is being saved goes to the disk and lands, as the job's thread and the next turn do it.
 fn saves(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Pictures, app.device.Board, app.device.Panels, app.device.Now, app.link.Link, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    let rest: Vec<(u64, app.Job)> = []
-    let mine: Vec<app.Job> = []
-    for j in move std.mem.replace(mut s.jobs, []) { let (id, k) = move j; if k is .Save { .. } { mine.push(move k) } else { rest.push((id, move k)) } }
-    s.jobs = move rest
-    for k in move mine {
-        // One at a time, or the second would take back what the first did.
-        s.running.retain { r => r.what != "save" }
-        s.land(app.run(move k))?
+    // Each half of a save begins the next.
+    for _ in 0..3 {
+        let rest: Vec<(u64, app.Job)> = []
+        let mine: Vec<app.Job> = []
+        for j in move std.mem.replace(mut s.jobs, []) { let (id, k) = move j; if k is .Save { .. } || k is .Write { .. } || k is .Agent { .. } { mine.push(move k) } else { rest.push((id, move k)) } }
+        s.jobs = move rest
+        for k in move mine {
+            // One at a time, or the second would take back what the first did.
+            s.running.retain { r => r.what != k.what() }
+            // Its second half is handed out in the same moment, and is done on the disk that is there now.
+            let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+            defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+            provide { app.Inline(waiting) } {
+                s.land(app.run(move k))?
+                loop { let .Some(got) = move app.Worker.take() else { break }; let (_, a) = move got; s.running.retain { r => r.what != "write" }; s.land(move a)? }
+            }
+        }
     }
+}
+
+/// A turn, and the agent's list after it (`app.system.keep_ssh`), which is no matter of these tests.
+fn one_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } {
+    app.system.turn(mut s)
+    let rest: Vec<(u64, app.Job)> = []
+    let wrote = false
+    for j in move std.mem.replace(mut s.jobs, []) { let (id, k) = move j; if k is .Agent { .. } { wrote = true; if move k is .Agent { keeps } { if keeps is .Some(x) { let _ = x.write() } } } else { rest.push((id, move k)) } }
+    s.jobs = move rest
+    if wrote { s.running.retain { r => r.what != "agent" } }
 }
 
 /// Runs what waits, to its answer.
 fn go_on(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Pictures, app.device.Board, app.device.Panels, app.device.Now, app.link.Link, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     for _ in 0..12 {
-        app.system.turn(mut s)
+        app.d_work_tests.one_turn(mut s)
         if s.saving() { saves(mut s)?; continue }
         let .Some(j) = move job(mut s) else { return }
         app.system.land(mut s, move app.system.run(move j)?)?
@@ -197,7 +216,7 @@ fn writes(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, p
 /// The lock comes while the person is being asked, and before.
 fn locked(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     let save = lay(d, r#"{"type":"save","host":"new.example","username":"u","password":"p"}"#)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     let first = move job(mut s)
     s.close()
     s.rest()
@@ -220,8 +239,8 @@ fn one(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, pers
     let a = lay(d, r#"{"type":"query","host":"bank.com"}"#)
     let b = lay(d, r#"{"type":"query","host":"shop.example"}"#)
     let c = lay(d, r#"{"type":"status"}"#)
-    app.system.turn(mut s)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     let checks: u64 = 0
     for j in s.jobs { if j.1 is .System { .. } { checks += 1 } }
     assert checks == 1 && s.system.held.len() == 2 && said(d, a) == "-" && said(d, b) == "-"
@@ -257,7 +276,7 @@ fn told(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>) nee
     let a = lay(d, r#"{"type":"code-ask-status","id":"ask-1","wait":20}"#)
     let b = lay(d, r#"{"type":"code-ask-status","id":"ask-2","wait":5}"#)
     let none = lay(d, r#"{"type":"code-ask-status","id":"nobody","wait":20}"#)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     app.system.tell_told(mut s)
     assert said(d, at_once) == r#"{"ok":true,"state":"asking"}"# && said(d, a) == "-" && said(d, b) == "-" && said(d, none).contains("unknown ask") && app.system.holds_back(s)
     // The code comes: it is told in the same turn, and the other one goes on waiting.
@@ -278,7 +297,7 @@ fn told(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>) nee
     let other = lay(d, r#"{"type":"status","locked":true,"wait":20}"#)
     let c = lay(d, r#"{"type":"status","locked":false,"wait":20}"#)
     let front = lay(d, r#"{"type":"status","locked":false,"front":"other","wait":20}"#)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     app.system.tell_told(mut s)
     assert said(d, other) == r#"{"ok":true,"locked":false}"# && said(d, c) == "-" && said(d, front) == r#"{"ok":true,"locked":false}"#
     s.close()
@@ -288,21 +307,21 @@ fn told(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>) nee
     let first = lay(d, r#"{"type":"status","locked":true,"wait":4000000000}"#)
     for _ in 0..31 { let _ = lay(d, r#"{"type":"status","locked":true,"wait":20}"#) }
     let more = lay(d, r#"{"type":"status","locked":true,"wait":20}"#)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     assert said(d, more) == r#"{"ok":true,"locked":true}"# && said(d, first) == "-" && s.system.told.len() == 32
     s.now += 20
     app.system.tell_told(mut s)
     assert said(d, first) == r#"{"ok":true,"locked":true}"# && !app.system.holds_back(s)
     // The other vault comes to the front: nobody holds that up.
     let e = lay(d, r#"{"type":"status","locked":true,"wait":20}"#)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     s.system.switches = true
     app.system.tell_told(mut s)
     assert said(d, e) != "-" && !app.system.holds_back(s)
     s.system.switches = false
     // Nor does one hang when the window's end lets go of the doors: its helper would keep a place at the socket.
     let f = lay(d, r#"{"type":"status","locked":true,"wait":20}"#)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     assert said(d, f) == "-"
     app.system.close_front(mut s)
     assert said(d, f).contains("busy") && !app.system.holds_back(s) && app.system.open_front(mut s, d)
@@ -321,13 +340,13 @@ fn beside(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, f
     go_on(mut s)?
     assert !app.system.waits(s)
     let a = lay(d, r#"{"type":"save","host":"one.example","username":"u","password":"p 1"}"#)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     let .Some(j) = move job(mut s) else { assert false; return }
     app.system.land(mut s, move app.system.run(move j)?)?
     assert s.saving() && said(d, a) == "-" && password_of(s, "one.example", "u") == "-"
     // Another ask meanwhile: not looked at; a turn for it is due once the change has landed.
     let b = lay(d, r#"{"type":"status"}"#)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     assert said(d, b) == "-"
     saves(mut s)?
     assert said(d, a) == r#"{"ok":true,"locked":false}"# && password_of(s, "one.example", "u") == "p 1" && !s.saving() && app.system.waits(s)
@@ -336,7 +355,7 @@ fn beside(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, f
     // Two uses that each change a login, laid at once: neither takes back the other.
     let c = lay(d, r#"{"type":"used","host":"one.example","username":"u","on":"x.example"}"#)
     let e = lay(d, r#"{"type":"used","host":"bank.com","username":"ada","on":"y.example"}"#)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     assert said(d, c) == "-" && said(d, e) == "-"
     go_on(mut s)?
     assert said(d, c) == r#"{"ok":true,"added":true}"# && said(d, e) == r#"{"ok":true,"added":true}"#
@@ -345,18 +364,18 @@ fn beside(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, f
     assert sites == 2
     // The disk refuses: the browser is told, and the person is not.
     let f = lay(d, r#"{"type":"save","host":"two.example","username":"u","password":"p 2"}"#)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     let .Some(k) = move job(mut s) else { assert false; return }
     app.system.land(mut s, move app.system.run(move k)?)?
     provide { app.screens_tests.Full(files) } { saves(mut s)? }
     assert said(d, f).starts_with(r#"{"ok":false,"error":""#) && s.error.is_empty() && s.system.telling.is_empty()
     let g = lay(d, r#"{"type":"used","host":"bank.com","username":"bob","on":"z.example"}"#)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     provide { app.screens_tests.Full(files) } { saves(mut s)? }
     assert said(d, g) == r#"{"ok":true}"#
     // Locked while it is saved: the disk has it, and the browser is told.
     let h = lay(d, r#"{"type":"save","host":"three.example","username":"u","password":"p 3"}"#)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     let .Some(l) = move job(mut s) else { assert false; return }
     app.system.land(mut s, move app.system.run(move l)?)?
     s.close()

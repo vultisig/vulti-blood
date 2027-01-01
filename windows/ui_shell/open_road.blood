@@ -18,5 +18,6 @@ layer Rings: road.Bell needs { ui_shell.bell.Events, std.sys.Net } { fn ring(bel
 pub const HAS_IROH: bool = true
 
 pub fn open_road(move o: road.Options) -> road.Road needs { std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, ui_shell.bell.Events, libtailcat.Trust } fails { libtailcat.Bad } {
+    if app.build_kind.IROH_DIRECT { return provide { here.Here, Rings, iroh_app.IrohDirect } { road.Road.open_ringing(move o)? } }
     provide { here.Here, Rings, iroh_app.Iroh } { road.Road.open_ringing(move o)? }
 }

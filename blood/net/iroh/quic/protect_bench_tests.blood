@@ -19,7 +19,7 @@ priv fn seal_bench(mut b: std.perf.Bencher, suite: tls.CipherSuite) -> u64 fails
     let number: u64 = 0
     while b.step() {
         out.clear()
-        let sealed = try seal_payload(key, number, b"\x40\x01\x02\x03\x04", data[..20], data[20..700], data[700..], mut out)
+        let sealed = try seal_payload(key, 0, number, b"\x40\x01\x02\x03\x04", data[..20], data[20..700], data[700..], mut out)
         if sealed.is_err() { return 0 }
         number += 1
     }
@@ -33,12 +33,12 @@ priv fn open_bench(mut b: std.perf.Bencher, suite: tls.CipherSuite) -> u64 fails
     defer end_packet_key(move key)
     let data: [u8; 1200] = [3; 1200]
     let sealed = std.bytes.Bytes.new()
-    let made = try seal_payload(key, 1, b"\x40\x01\x02\x03\x04", data, b"", b"", mut sealed)
+    let made = try seal_payload(key, 0, 1, b"\x40\x01\x02\x03\x04", data, b"", b"", mut sealed)
     if made.is_err() { return 0 }
     let out = std.bytes.Bytes.with_capacity(BENCH_PAYLOAD)
     while b.step() {
         out.clear()
-        let opened = try open_payload(key, 1, b"\x40\x01\x02\x03\x04", sealed, mut out)
+        let opened = try open_payload(key, 0, 1, b"\x40\x01\x02\x03\x04", sealed, mut out)
         if opened.is_err() { return 0 }
     }
     out.len()

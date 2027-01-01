@@ -6,8 +6,14 @@ namespace climb
     for r in std.text.from_utf8_lossy(relays).split(",") { all.push(r.clone()) }
     iroh_app.open(iroh_app.Options { relays: all, roots: std.text.from_utf8_lossy(roots) })
 } }
+/// The same, with several paths in a connection.
+@export("climb_open_ways") pub fn open_ways(relays: [u8], roots: [u8]) -> u64 { provide { std.sys.Host } {
+    let all: Vec<str> = []
+    for r in std.text.from_utf8_lossy(relays).split(",") { all.push(r.clone()) }
+    iroh_app.open(iroh_app.Options { relays: all, roots: std.text.from_utf8_lossy(roots), paths: iroh_app.PATHS, tells_all: true })
+} }
 @export("climb_close") pub fn close(b: u64) { provide { std.sys.Host } { iroh_app.close(b) } }
-@export("climb_start") pub fn start(b: u64, key: [u8]) -> u64 { provide { std.sys.Host, std.sys.Threads.Live, std.os.Libc, libtailcat.Trust.System } { iroh_app.start(b, key) } }
+@export("climb_start") pub fn start(b: u64, key: [u8]) -> u64 { provide { std.sys.Host, std.sys.Threads.Live, std.os.Libc, libtailcat.Trust.Wide } { iroh_app.start(b, key) } }
 /// Its length in `out`; 0 while there is none.
 @export("climb_address") pub fn address(b: u64, h: u64, mut out: [u8]) -> u64 { provide { std.sys.Host } {
     let a = std.bytes.of_str(iroh_app.address(b, h))
@@ -20,4 +26,5 @@ namespace climb
 @export("climb_write") pub fn write(b: u64, c: u64, data: [u8]) -> bool { provide { std.sys.Host } { iroh_app.write(b, c, data) } }
 @export("climb_finish") pub fn finish(b: u64, c: u64) { provide { std.sys.Host } { iroh_app.finish(b, c) } }
 @export("climb_changed") pub fn changed(b: u64, h: u64) { provide { std.sys.Host } { iroh_app.changed(b, h) } }
+@export("climb_direct") pub fn direct(b: u64, c: u64) -> bool { provide { std.sys.Host } { iroh_app.is_direct(b, c) } }
 @export("climb_end") pub fn end(b: u64, h: u64) { provide { std.sys.Host } { iroh_app.end(b, h) } }

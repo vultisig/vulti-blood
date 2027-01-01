@@ -70,7 +70,7 @@ pub enum Now {
     /// What the first run asks the person to allow (screens/d_first.blood), in its order: Text, of "network person fill passkeys extension" those that this
     /// layer answers `Job.Allow` for, "codes" where the settings of filling in have a second place, for codes, "asks" where the system has a question of its own for filling in, and "passwords" where that is without passkeys; empty: none, the welcome alone. No: no first run.
     Permits
-    /// "26.6 (1)", out of the bundle.
+    /// "26.64", out of the bundle.
     Version
     /// Text: the folder of the bundle's resources, and under it the person's languages, best first, a line for each. No: outside a bundle.
     Tongue
@@ -131,13 +131,25 @@ pub fn plain(move a: ui_shell.jobs.Answer) {
 
 // ------------------------------------------------------------- the stand-ins
 
+/// The clock of a stand-in: it is there, and stands. A system's own host never says this: one that has no clock has to say Failed (core/throttle.blood).
+pub fn standing() -> Said { .Text { text: "1" } }
+
 /// STAND-IN for the tests that ask nothing of the system: all of it fails.
 pub layer Quiet: Host {
     fn start(move job: ui_shell.jobs.Job) -> u64 { let j = move job; spent(move j); 0 }
     fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
     fn leave(_ticket: u64) { }
     fn end(move a: ui_shell.jobs.Answer) { plain(move a) }
-    fn now(_ask: Now) -> Said { .No }
+    fn now(ask: Now) -> Said { if ask is .Boot { standing() } else { .No } }
+}
+
+/// What a job's thread has of the system: nothing, and no clock, so that a limit that is asked there by mistake refuses (core/throttle.blood).
+pub layer Beside: Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 { let j = move job; spent(move j); 0 }
+    fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
+    fn leave(_ticket: u64) { }
+    fn end(move a: ui_shell.jobs.Answer) { plain(move a) }
+    fn now(ask: Now) -> Said { if ask is .Boot { .Failed } else { .No } }
 }
 
 /// STAND-IN for a test that says what the person does: `say` holds the answers, in their
@@ -162,6 +174,7 @@ pub layer Told(table: std.sync.Shared<std.sync.Mutex<Table>>): Host {
     fn end(move a: ui_shell.jobs.Answer) { plain(move a) }
     /// Yes to everything, but that the breach check was turned on: it would ask for more than a test does.
     fn now(ask: Now) -> Said {
+        if ask is .Boot { return standing() }
         if ask is .Flag { key } { if key == "breachCheck" { return .No } }
         if ask is .CameraView { camera, .. } { let on = camera.is_some(); std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| t.asked.push(if on { "camera view" } else { "camera view out" })) }
         if ask is .CameraSees { on, .. } { return in_view(table, on) }
@@ -289,7 +302,11 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
             .Joins => if (try { std.sys.Fs.exists("$root/joins")? } catch { _ => false }) { .Yes } else { .No }
             .Hidden => if (try { std.sys.Fs.exists("$root/hidden")? } catch { _ => false }) { .Yes } else { .No }
             .ByProcessor => if (try { std.sys.Fs.exists("$root/by-processor")? } catch { _ => false }) { .Yes } else { .No }
-            .Boot => .Text { text: "${((std.num.parse_f64((try { std.sys.Fs.read_text("/proc/uptime")? } catch { _ => "" }).split(" ")[0]) ?? 0.0) * 1000000000.0).to_u64()}" }
+            // Linux's own. Elsewhere this layer is a stand-in alone, and its clock stands.
+            .Boot => if std.os.linux() {
+                let n = ((std.num.parse_f64((try { std.sys.Fs.read_text("/proc/uptime")? } catch { _ => "" }).split(" ")[0]) ?? 0.0) * 1000000000.0).to_u64()
+                if n == 0 { .Failed } else { .Text { text: "$n" } }
+            } else { standing() }
             .Number { n, .. } => .Text { text: "$n" }
             .Device => .Text { text: "This device" }
             .Person => .Text { text: "A person" }

@@ -13,8 +13,16 @@ Rig: two machines 91 ms apart there and back, the relay on a third, 12 and 86 ms
 | 6 | by relay, 100 KB from ours: 1.09 to 1.23 | 16 KB in one TLS record: the relay reads none before it has all, and a connection that begins carries 14 KB in one time there and back | 4 KB, as Go's client writes | 0.96 to 0.99 (10 rounds); 100 KB from Go to ours, down: 1.17, open |
 | 7 | rig, a stream from Go to ours: 1.3 to 2.8 | two causes. A window that opened by megabytes at once was answered with 2 MB at line rate, which were lost (a trace). And Go's sender fills whatever window it is offered: 6.3 MB into our 8, 1,400 packets lost, and on from a threshold of 458 packets (its own counters, read while it ran); into its own receiver's 4 MB it does not | the window opens with what comes; 4 MB offered, and 8 only to one that is known to be ours | see below |
 | 8 | a message after a rest, over 12 KB: as slow as Go's, 2 trips for 20 KB and 3 for 60 | TCP begins with 10 packets, and again after each silence, in Go's as in ours; counted in the simulator, then on the rig | 64 KB at once; near a relay 28 packets, for it holds 32 for a device; where packets were lost no more than went well | direct, 91 ms apart, 60 KB: 275 ms to 94, both ways, when ours sends. By relay 303 to 267: there the system's own TCP to the relay begins small as well |
+| 9 | in the app, by a relay 100 ms there and back: 10 MB up to 9 s, 1 MB 2.2 s | two causes. The first doubling ended for good when a round trip grew by an eighth, which a flight of our own does (app-sync's probe). And repairs went out in front and all at once: Go's relay keeps 32 packets for a device and throws away the oldest, so the repairs (a trace: 205 sent again, and the gap never closed) | slow start ends as in RFC 9406; by a relay more than 10 ms away 28 packets at once after a rest, 12 on the way, the rest at twice the window a round trip, repairs too; a repair not told of after 1.25 round trips goes once more | libtailcat alone, 10 MB: 60 of 60 under 3 s, before 4 to 18 s in half of them |
+| 10 | a way that became 1.8 s there and back at once: a save 15 to 19 s | the timeout took nothing for lost and began again from one packet | the first answer after a timeout says by its clock what it answers (RFC 3522, 4015): then the window is as it was and nothing goes twice. Only where both sides send their clocks | the simulator 17.1 to 0.9 s; the app 0.96 s, main 4.6 and 15.4 |
+| 11 | in the app, one direction of a standing connection: 11 to 15 s for each 10 MB | a loss at a window of 64 packets set where the doubling ends, and that stayed to the connection's end (a trace) | by a relay that is forgotten after a rest, and without one the window is tried wider by a quarter a round trip | 28 of 30 under 3 s, median 1.7 |
+| 12 | a code beside a 16 MB file: 372 ms in the middle, 1.6 s at worst | each file grew its window until the relay threw something away, and what came later waited behind that; and app-sync's `near` was not in that head | by a relay no more than 10 MB a second, and evenly | 91 ms in the middle, 17 of 18 at 132 or less; 10 MB 30 of 30 under 3 s, median 1.64, worst 2.97 |
 
 Open: a long stream from Go to ours. 11 rounds of 20 s: 0.99 before the clocks and 1.17 with them, that is alike; but Go's sender has more timeouts to ours than to its own (22 to 3, then 28 to 4), and its slowest runs are slower.
+
+The price of rounds 9 to 12: 100 KB by the relay takes 224 ms where round 8 had 208 (419 before the climb). On a way of 64 kbit a save takes 5.3 s against 5.2 over both directions, which is level. A relay that
+gives more than 10 MB a second is not used to the full. All by a forwarder or a wire on one machine: on the rig's three machines rounds 9 to 12 were not run by libtailcat alone. Stall test 719 of 720 in
+these rounds: one word of a Go client that ends 20 ms after it was missing once.
 
 What was tried and did not do what it was for: TCP timestamps (kept, as Go has them; Go's timeout falls to its floor of 200 ms all the same); that a window which stands still while a piece is missing holds a lossy
 stream back (mended, but the simulator shows no gain); and the first runs with loss, which lost whole bundles for one packet and said ours was up to 12 times slower.
@@ -74,3 +82,36 @@ One machine, on four cores and on one: the stream's time 0.47 to 0.93, processor
 ## One machine, after round 1
 
 15 rounds, ours to ours: by relay 100 KB 0.48 to 0.55, 1 MB 0.41 to 0.52, 16 MB 0.46 to 0.49; direct 100 KB 0.48 to 0.50, 1 MB 0.91 to 1.00, 16 MB 1.10 to 1.31. 16 MB that ours sends to Go, direct: 1.58.
+
+## Everything away for a while, by tailcat's relay alone (1 January 2027)
+
+Two whole apps, 100 ms there and back, 12 pairs at once on four cores; a login saved 3 s before the line is back; from its being back to the login on the other device.
+
+| away | | median | worst |
+|---|---|---|---|
+| 45 s, before | 94 | 3.2 s | 31.9 and 33.1 s, the next 4.4 |
+| 45 s, after | 252, the last 72 with all of it | 1.8 s | 2.8 s |
+| 170 s, after | 20 | | 6.3 s |
+
+The listener's connection to its relay was the one of before the cut. It was asked whether it is still there only when another connection of the same program came to the relay, that is when this side dialled; in the long runs its
+last dial had ended a second before the line was back. Sync speed saw the same from outside, in the system's own counters: what the listener said stood in the queue until TCP's next try, 33 s after the one before. Now a dial that cannot
+come to the relay has the listener ask as well, so the dead connection is given up while the line is still away; once the listener is at the relay again everybody without a session is dialled at once; and who says hello twice makes it ask,
+with five seconds for the answer and, where none came, pauses from a minute to half an hour.
+
+## Who goes first, where iroh's relay is slow (1 January 2027)
+
+Iroh's public relay lets about 50 KB a second through (measured by the traveller: 7.2 MB in 143 s), tailcat's some 15 to 19 Mbit/s (3 MB in 1.6 s). All that is said stays with whichever library connects first, so tailcat has a start
+before iroh. Below: whole apps, the switches as in a release build unless it says otherwise, iroh's relay held to 50 KB/s, 100 ms there and back; before is build 4458.
+
+| | before | after |
+|---|---|---|
+| a vault made by two, after a scan (tailcat has up to 3 s) | not within the 100 s waited, 2 of 2 | 14.8 to 18.2 s with the computing, 6 of 6 |
+| a file of 3 MB between a vault's own devices (1 s) | 0 of 3 within 9 s | 0.8 s, 3 of 3 |
+| a file of 1 MB, the second device opened 0 to 13 s after the first | 3 of 10 within 14 s | 0.6 to 0.7 s, 12 of 12 |
+| opened, until in step | 486 ms | 237 ms |
+| the same at 300 ms there and back | 1438 ms | 1666 ms: **slower** |
+| another person's device, test kind, 200 ms: a shared file of 1 MB | 22.7 s | 1.18 s |
+| a change to it | 1.58 s | 0.77 s |
+
+1.5 s instead of 1 won nothing. With tailcat's relay dead, or its packets vanishing at one side: a scan went on by iroh 5 of 5, some 2 to 4 s later; own devices 9 of 9 as before; another person's device is met 1 s later, once.
+Over the public relays (the traveller, release kind, 3 rounds): a login 0.09 s, a code 0.07, 3 MB 0.83, all direct; with UDP blocked at one side 0.13, 0.08, 1.64, by tailcat's relay.

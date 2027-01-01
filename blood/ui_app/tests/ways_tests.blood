@@ -48,6 +48,8 @@ test "a store that takes longer than a moment is told over the list, and no more
         let w = provide { app.Inline(b.waiting) } { app.items_tests.opened()? }
         provide { app.Inline(b.waiting) } { w.settle() }
         w.s.open.version += 1
+        // The agent's list is a job of its own before it.
+        w.s.system.ssh.of = w.s.open.version
         for _ in 0..3 { provide { app.locked_tests.Later(b.waiting) } { app.work(mut w.s) } }
         assert w.s.is_running("quick") && !seen(mut w).contains("Preparing")
         w.s.now = w.s.quick_at + 2

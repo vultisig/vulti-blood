@@ -18,18 +18,18 @@ pub service Outside {
     fn launch(app: str) -> bool
 }
 
-/// The app's socket; with `start`, the app is started when it does not answer. Without, it is tried for a second.
+/// The app's socket; with `start`, the app is started when it does not answer. Without, or when it is not to be found or cannot be started, it is tried for a
+/// second all the same: it may run, and have refused for a moment.
 pub fn reach(start: bool) -> Option<std.os.Fd> from {} needs { Outside, std.sys.Clock, Plain } {
     if move Outside.connect() is .Some(s) { return .Some(move s) }
-    if !start {
+    let started = if start { if Outside.app() is .Some(app) { Outside.launch(app) } else { false } } else { false }
+    if !started {
         for _ in 0..REFUSED {
             wait_a_moment(RETRY_US)
             if move Outside.connect() is .Some(s) { return .Some(move s) }
         }
         return .None
     }
-    let app = Outside.app()?
-    if !Outside.launch(app) { return .None }
     let began = std.sys.Clock.now()
     while std.sys.Clock.now() - began < START_WAIT_NS {
         wait_a_moment(RETRY_US)

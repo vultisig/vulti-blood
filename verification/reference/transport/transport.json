@@ -14,14 +14,14 @@
       "upstream": "aa859361620f0f1a8588cec0cfa7a1f345fb8f91ccb60b463cce285cdbda909c"
     },
     "iroh/quic/connection_send.blood": {
-      "local": "505bef04cd86f4dba3467ac1f1f328b214efc5d9b7b214bbaa9c18f6e5a53ea1",
+      "local": "7be3f1da8438a3c49a4062673e54ef7a5284a3765fa4cc0dd26562a75f9d90ec",
       "path": "pkg/bquic/connection_send.blood",
       "upstream": "78d824eb1fc3045c0efec03133391a9f1fd273e9fe2c6acec4c68d1db5ccb32c"
     },
     "iroh/quic/datagram_size.blood": {
-      "local": "ab10ffd9d45c04ce24a49301cd31a7d1acea931666119c3333ac97d94d6c5470",
+      "local": "d263a4118123d26c3eb885798235f20cace6bb853303e418217c83bf9a75d06d",
       "path": "pkg/bquic/datagram_size.blood",
-      "upstream": "ab10ffd9d45c04ce24a49301cd31a7d1acea931666119c3333ac97d94d6c5470"
+      "upstream": "d263a4118123d26c3eb885798235f20cace6bb853303e418217c83bf9a75d06d"
     },
     "iroh/quic/error.blood": {
       "local": "a1dd0b6860f730d31edda7d0e9a84fcefd17629a748dabca3978f7ddb191d36c",
@@ -29,9 +29,9 @@
       "upstream": "a1dd0b6860f730d31edda7d0e9a84fcefd17629a748dabca3978f7ddb191d36c"
     },
     "iroh/quic/frame.blood": {
-      "local": "9b56bba5fe7d08ea153fc1318c890785828ac9345a8ccbbb585c41b1b6de3d0a",
+      "local": "3c96dda2a4b920697ffb3d9188ede2a811ec799727099aadfc9650acc71f98aa",
       "path": "pkg/bquic/frame.blood",
-      "upstream": "9b56bba5fe7d08ea153fc1318c890785828ac9345a8ccbbb585c41b1b6de3d0a"
+      "upstream": "3c96dda2a4b920697ffb3d9188ede2a811ec799727099aadfc9650acc71f98aa"
     },
     "iroh/quic/messages.blood": {
       "local": "5216b855317b272e3474aa4e1a1926ef9f14e170ed8c55f7d5be295174c1c5dc",
@@ -39,9 +39,9 @@
       "upstream": "5216b855317b272e3474aa4e1a1926ef9f14e170ed8c55f7d5be295174c1c5dc"
     },
     "iroh/quic/packet.blood": {
-      "local": "eca6fced4000104ca22b7a1bf76be2bb4dc0e231eb9face54cfed82c93e06e35",
+      "local": "b523ae88b8517941f49b4740d478b9de9dcfac3af3daae94f1ac8e3a1269bc9d",
       "path": "pkg/bquic/packet.blood",
-      "upstream": "eca6fced4000104ca22b7a1bf76be2bb4dc0e231eb9face54cfed82c93e06e35"
+      "upstream": "b523ae88b8517941f49b4740d478b9de9dcfac3af3daae94f1ac8e3a1269bc9d"
     },
     "iroh/quic/packet_number.blood": {
       "local": "cbeacd1bf60f85311c07b1174cdeb704797041e47809786012ab9a3db77b170b",
@@ -59,9 +59,9 @@
       "upstream": "c5f7d587469d31b98b19d797dded5149d40a5b9510bb480edc7dc6875031eabe"
     },
     "iroh/quic/tls/transport_parameters.blood": {
-      "local": "34faa83d3536bcee6e1151f4be9226b5b8ba05ebd73ad87e4510880da3e79d8a",
+      "local": "c73b4143787f6aa08c0817775e2bef53a0c05b50a40d9edc48b85f4c95400562",
       "path": "pkg/bquic/tls/transport_parameters.blood",
-      "upstream": "34faa83d3536bcee6e1151f4be9226b5b8ba05ebd73ad87e4510880da3e79d8a"
+      "upstream": "c73b4143787f6aa08c0817775e2bef53a0c05b50a40d9edc48b85f4c95400562"
     },
     "iroh/quic/varint.blood": {
       "local": "b45a507ac8618c04d8a0f304b007762e039393041ce12cd7609c3dc3e091c2a9",
@@ -78,7 +78,7 @@
       "local": "4287a9a85b05e635fd5d23e139347a7d28f3e8f6af38e54851f2cd8ca1610ed5"
     },
     "tailcat/node.blood": {
-      "local": "ed7fc54ac1a3caf7a6356bf5cb3ee160929872ede0b5ffa4287b21aedd45f7c9"
+      "local": "ece266cc5e9136a43431886417d1e9506c5a6ac602d2972c54261183cf0af8e1"
     },
     "tcaddr/tcaddr.blood": {
       "local": "bd5b544fefc364ce08abe330d9365eb0ca5227f932cc9833e3d9728e35f05f15"

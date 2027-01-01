@@ -15,6 +15,8 @@ priv enum QueuedEvent {
     StreamsAvailable { dir: Dir }
     MessagesReadable
     MessagesWritable
+    WayOpened { path: u32 }
+    WayClosed { path: u32 }
     Closed
 }
 

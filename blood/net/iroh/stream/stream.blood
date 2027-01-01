@@ -314,6 +314,9 @@ fn Routes.retire(mut r: Routes) needs { std.sys.Clock } {
     r.cursor = 0
 }
 
+/// Says of all streams whether they go directly now, for `Pump.is_direct`.
+pub fn Routes.tell_direct(r: Routes, direct: bool) needs { std.sys.Clock } { for entry in r.entries { let _ = r.pump.path(entry.binding.id, direct) } }
+
 /// On a coalesced retirement notification, return the obsolete stream
 /// identifiers to the connection owner for transport-specific disposal.
 pub fn Routes.sweep(mut r: Routes) -> Vec<bquic.Stream> needs { std.sys.Clock } {

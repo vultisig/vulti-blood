@@ -9,17 +9,27 @@ const SYNC_PORT: u16 = 47824
 /// Of the local network before iroh, whose session would stay on the relay between two devices on one Wi-Fi. Tailcat has no such wait: its connection finds the direct way by
 /// itself, there too, and the local network takes a second to say who is there when both have just opened.
 const HEAD_START: u64 = 1000
+/// Of tailcat before iroh, in each dial of a device of this vault, where iroh stays by its relay: all that is said goes by that then, and a public one lets 50 KB a second through.
+/// None in the dial with which somebody's wait begins; those after it found nobody, and what stands then may stand for hours. None for a device that iroh alone reached the last
+/// time on this network; and it is over as soon as tailcat's dial has failed. With another person's device both stay by their relays and a session is begun for each save, so there
+/// tailcat has it whoever waits.
+const TAILCAT_START: u64 = 1000
 const ROUND: u64 = 60_000
 const SYNC_DIAL: u64 = 10_000
 const OFFER: u64 = 10_000
 const RETRY: u64 = 5000
 const RECHECK: u64 = 30_000
+/// A session that was there for so long was no try.
+const STOOD: u64 = 10_000
 /// While somebody waits a device is dialled again so long after a dial of it failed or its session ended; the last one from then on. With the dial itself it is there within 5 s
 /// of its coming back, and one that is off costs a few packets.
 const REDIAL: [u64; 2] = [2000, 3000]
 /// Two that are opened at once miss one another: each ends what the other began with it a moment before, or is not there yet. So a device whose first dial of a round came
 /// to nothing is dialled again so long after each end, in the first minute; then every minute, as ever: one that is off costs these and no more.
 const START: [u64; 4] = [1000, 2000, 4000, 8000]
+/// For so long after a session was lost, or the network was back, no device is left undialled for more than two seconds.
+const LOST: u64 = 120_000
+const AGAIN_SOON: u64 = 2000
 /// Sessions of this kind at once, and how long one waits for `met`.
 const MOST_SYNC: u64 = 32
 const UNMET: u64 = 10_000
@@ -27,11 +37,12 @@ const UNMET: u64 = 10_000
 /// An automatic-sync host of the local network. `due`: when it is connected to (again); `u64.MAX`: not before it appears anew.
 struct Seen { instance: Vec<u8>, at: Vec<std.sys.SocketAddr>, due: u64, busy: bool, next: u64, next_at: u64 }
 
-/// A device to be dialled. SECRET: its address. `state`: 0 nothing to say, 1 under way, 2 no answer.
-struct Dialled { id: u8, address: str, busy: bool, state: u8, race: Race, later: bool = false }
+/// A device to be dialled. SECRET: its address. `state`: 0 nothing to say, 1 under way, 2 no answer. `later`: when iroh is dialled for it too. `other`: another person's (`Road.known`).
+struct Dialled { id: u8, address: str, busy: bool, state: u8, race: Race, later: Option<u64> = .None, other: bool = false }
 
 /// A device that was dialled while somebody waits: how often that came to its end, and when it is dialled again. Kept beside `dials`, which it leaves with a session.
-struct Rest { id: u8, ends: u64, until: u64 }
+/// `dialled`: it has been since.
+struct Rest { id: u8, ends: u64, until: u64, dialled: bool = false }
 
 /// One way more to a device that has a session already, by one library: `far` iroh, else tailcat. `ends`: how often it came to nothing.
 struct Go { far: bool, busy: bool, ends: u64, due: u64 }
@@ -51,9 +62,21 @@ struct Auto {
     rests: Vec<Rest> = [],
     /// The same of this round's beginning, which lasts until `early`.
     starts: Vec<Rest> = [],
+    /// Those of whom this round has heard already, and of them those that are to be dialled at once: a device, or an address of one, that became known only after the
+    /// round's first dial. Else it would wait for the next round, a minute at the most, and it is then that it is most likely there.
+    heard: Vec<u8> = [],
+    fresh: Vec<u8> = [],
     /// When the round's first dial was due: the local network goes before it.
     opens: u64 = 0,
     early: u64 = 0,
+    /// Until then the network is just back: a session that ends for the first time was dead before, so its device is dialled at once and not after a second. After `lag`,
+    /// which is another number for each device, for the other may do the same.
+    back: u64 = 0,
+    lag: u64 = 0,
+    /// When that was last.
+    backed: u64 = 0,
+    /// Until then a session was lost or the network came back a short while ago: no more than `AGAIN_SOON` between two dials.
+    quick: u64 = 0,
     /// `auto` said something else than before.
     changed: bool = false,
     /// This device's names, the one in use last: it does not connect to itself.
@@ -65,8 +88,10 @@ struct Auto {
     dials: Vec<Dialled> = [],
     more: Vec<More> = [],
     next_round: u64 = 0,
-    /// Iroh is not dialled before.
+    /// Iroh is not dialled before: the local network's second at a round's beginning.
     far_from: u64 = 0,
+    /// The devices that iroh reached the last time and tailcat did not, on this network.
+    unreached: Vec<u8> = [],
 }
 
 /// A connection of this kind that is being made: to `instance`, or, empty, to device `id`, by tailcat or, `far`, by iroh.
@@ -92,14 +117,22 @@ pub fn Road.auto(r: Road, host: bool, guest: bool, round: u64, hurry: bool, dial
             for d in dial { s.auto.owed.push(d.0) }
             s.auto.rests = []
             for h in mut s.auto.seen { if !h.busy { h.due = 0 } }
+            s.auto.hastens()
         } else { s.auto.owed.retain { id => dial.any({ d => d.0 == id }) } }
         let old = std.mem.replace(mut s.auto.dials, [])
         for d in dial {
             let n = Dialled { id: d.0, address: std.text.concat(d.1, ""), busy: false, state: 0, race: Race {} }
-            for o in old { if o.id == d.0 { n.busy = o.busy; n.state = o.state; n.race = o.race; n.later = o.later } }
+            for o in old { if o.id == d.0 { n.busy = o.busy; n.state = o.state; n.race = o.race; n.later = o.later; n.other = o.other } }
             s.auto.dials.push(n)
         }
         if s.auto.changed || begins || s.auto.dials.any({ d => !d.busy && !old.any({ o => o.id == d.id && o.address == d.address }) }) { s.rouse() }
+        for d in dial {
+            let other = old.any({ o => o.id == d.0 && o.address != d.1 })
+            if s.auto.heard.contains(d.0) && !other { continue }
+            if !s.auto.heard.contains(d.0) { s.auto.heard.push(d.0) }
+            // A round that is about to begin dials them all.
+            if !s.auto.changed && !s.auto.fresh.contains(d.0) { s.auto.fresh.push(d.0) }
+        }
         // One that is left out now has a session, or is no device any more.
         for o in mut old { std.text.zeroize(mut o.address) }
     })
@@ -194,8 +227,13 @@ fn sync(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
         begin_round(mut s, now)
         s.auto.opens = s.auto.next_round
         s.auto.starts = []
+        s.auto.fresh = []
+        s.auto.heard = []
+        for d in s.auto.dials { s.auto.heard.push(d.id) }
         s.auto.early = now + ROUND
+        s.auto.quick = 0
     }
+    s.auto.begin_fresh(now)
     let shows = false
     for x in s.sessions { if x.waits { shows = true } }
     take_in(mut s, now, shows)
@@ -324,7 +362,13 @@ fn Auto.soon(a: Auto, id: u8, now: u64) -> bool {
 
 /// A dial of this device failed, or its session ended.
 fn Auto.failed(mut a: Auto, id: u8, now: u64) {
-    if now < a.early {
+    if now < a.quick {
+        // A link over several ways ends with a session for each of them: that is one end, and what it is to be dialled for has not been tried yet.
+        if a.starts.any({ r => r.id == id && !r.dialled }) { return }
+        let had = a.starts.any({ r => r.id == id && r.ends > 0 })
+        a.starts.retain { r => r.id != id }
+        a.starts.push(Rest { id, ends: 1, until: now + if had { AGAIN_SOON } else if now < a.back { a.lag } else { START[0] } })
+    } else if now < a.early {
         let known = false
         for r in mut a.starts { if r.id == id { known = true; r.ends = r.ends + 1; r.until = now + START[std.num.min(r.ends, START.len()) - 1] } }
         if !known { a.starts.push(Rest { id, ends: 1, until: now + START[0] }) }
@@ -332,10 +376,20 @@ fn Auto.failed(mut a: Auto, id: u8, now: u64) {
     a.rest(id, now)
 }
 
+fn Auto.dialled(mut a: Auto, id: u8) { for r in mut a.starts { if r.id == id { r.dialled = true } } }
+
 /// It is dialled as if the round began now.
 fn Auto.at_once(mut a: Auto, id: u8, now: u64) {
     a.starts.retain { r => r.id != id }
     a.starts.push(Rest { id, ends: 0, until: now })
+}
+
+/// Who became known since the last turn is dialled as if the round began for it now, and so again after 1, 2, 4 and 8 s: the one that said where it is may still have its code
+/// on the screen, and takes nobody then.
+fn Auto.begin_fresh(mut a: Auto, now: u64) {
+    if a.fresh.is_empty() { return }
+    for id in std.mem.replace(mut a.fresh, []) { a.at_once(id, std.num.max(now, a.opens)) }
+    a.early = std.num.max(a.early, now + ROUND)
 }
 
 /// It is not dialled at once again for one who waits.
@@ -416,7 +470,10 @@ fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
                 ways = ways + 1
                 s.knocks.push_linear(Knock { pipe: road.pipe.Pipe.over_tailcat(road.way.Way.call_within(s.net, a, SYNC_PORT, SYNC_DIAL, s.wakes())), instance: [], id, since: now, far: false })
             }
-            let later = now < s.auto.far_from && s.far.on && !s.far.failed && parts.iroh.is_some()
+            let other = s.another(s.auto.dials[i].address)
+            s.auto.dials[i].other = other
+            let from = if ways == 0 || waits && !other { s.auto.far_from } else { s.auto.iroh_from(id, now, !other && road.second.Second.finds_direct()) }
+            let later = now < from && s.far.on && !s.far.failed && parts.iroh.is_some()
             if later { ways = ways + 1 } else if s.far.node != 0 && parts.iroh is .Some(a) {
                 ways = ways + 1
                 if waits { road.second.Second.waited(s.far.b, s.far.node, a) }
@@ -431,16 +488,29 @@ fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
                 continue
             }
             under_way(mut s.auto.dials[i], mut s.news)
+            s.auto.dialled(id)
             s.auto.dials[i].race = Race { both: ways == 2 }
-            s.auto.dials[i].later = later
+            s.auto.dials[i].later = if later { .Some(from) } else { .None }
         }
     }
-    if now >= s.auto.far_from { for i in 0..s.auto.dials.len() { if s.auto.dials[i].later { far_too(mut s, i, now) } } }
+    for i in 0..s.auto.dials.len() { if s.auto.dials[i].later is .Some(t) { if now >= t { far_too(mut s, i, now) } } }
 }
 
-/// Iroh's part of a dial that began before `far_from`, unless tailcat has connected.
+/// Whether the device with this address is another person's, as the caller said (`Road.known`).
+fn State.another(s: State, address: str) -> bool { for i in s.far.ours..std.num.max(s.far.kin.len(), s.far.ours) { if s.far.kin[i] == address { return true } }; false }
+/// When iroh is dialled for this device, which tailcat is being dialled for and nobody waits for.
+fn Auto.iroh_from(a: Auto, id: u8, now: u64, direct: bool) -> u64 { if direct || a.unreached.contains(id) { a.far_from } else { std.num.max(a.far_from, now + TAILCAT_START) } }
+/// Somebody waits now: what is under way waits for tailcat no longer.
+fn Auto.hastens(mut a: Auto) { let from = a.far_from; for d in mut a.dials { if d.later is .Some(t) { if !d.other { d.later = .Some(std.num.min(t, from)) } } } }
+/// Tailcat's dial of it came to nothing: iroh's begins now, if it has not.
+fn Auto.failed_first(mut a: Auto, id: u8, now: u64) { for d in mut a.dials { if d.id == id && d.later.is_some() { d.later = .Some(now) } } }
+/// Iroh reached it, and tailcat did not: one that neither reaches is off, which says nothing of tailcat.
+fn Auto.missed(mut a: Auto, id: u8) { if !a.unreached.contains(id) { a.unreached.push(id) } }
+fn Auto.reached(mut a: Auto, id: u8) { a.unreached.retain { o => o != id } }
+
+/// Iroh's part of a dial that began with tailcat alone, unless tailcat has connected.
 fn far_too(mut s: State, i: u64, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
-    s.auto.dials[i].later = false
+    s.auto.dials[i].later = .None
     let (id, race) = (s.auto.dials[i].id, s.auto.dials[i].race)
     if !s.auto.dials[i].busy || race.won != 0 { return }
     let parts = tcaddr.split(s.auto.dials[i].address)
@@ -468,16 +538,18 @@ fn knock_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.C
         if !near && !k.more { for i in 0..s.auto.dials.len() {
             if s.auto.dials[i].id != k.id { continue }
             // Iroh was not dialled yet, and is not any more: no race to be counted.
-            if k.pipe.open && s.auto.dials[i].later && !k.far { s.auto.dials[i].later = false; s.auto.dials[i].race.both = false }
+            if k.pipe.open && s.auto.dials[i].later.is_some() && !k.far { s.auto.dials[i].later = .None; s.auto.dials[i].race.both = false }
             if k.pipe.open && s.auto.dials[i].race.won == 0 { s.auto.dials[i].race = begun_first(mut s, s.auto.dials[i].race, k.far, now) }
             beaten = s.auto.dials[i].race.beaten(k.far)
         } }
         if beaten {
-            let Knock { pipe, far, .. } = move k
-            s.graces.push_linear(Grace { pipe, far, until: now + RACE_GRACE })
+            let Knock { pipe, far, id, .. } = move k
+            s.graces.push_linear(Grace { pipe, far, until: now + RACE_GRACE, id })
         } else {
         let met = false
         if near { for x in s.sessions { if x.auto && !x.over && x.instance == k.instance { met = true } } }
+        // The link that it was to join has ended meanwhile: then it is a dial as any other.
+        if k.more && !s.auto.more.any({ m => m.id == k.id }) && s.auto.dials.any({ d => d.id == k.id }) { k.more = false }
         // One that is not to be dialled any more has got a session by another way.
         if !near && !(if k.more { s.auto.more.any({ m => m.id == k.id }) } else { s.auto.dials.any({ d => d.id == k.id }) }) { met = true }
         // The host's first word can come with its end: that is a session too.
@@ -487,6 +559,7 @@ fn knock_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.C
             if !met {
                 let way = if near { "this network" } else if k.far { "iroh" } else { "tailcat" }
                 let why = if near { k.pipe.why.clone() } else { k.pipe.said() }
+                if !near && !k.far { s.auto.failed_first(k.id, now) }
                 s.note("dial, $way: ${if why.is_empty() { "no answer" } else { why }}, ${now - k.since} ms")
             }
             let Knock { pipe, instance, id, more, far, .. } = move k
@@ -498,6 +571,8 @@ fn knock_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.C
             if !met && last { nobody(mut s, instance, id, now) }
         } else if there {
             s.note("dial, ${if near { "this network" } else if k.far { "iroh" } else { "tailcat" }}: open, ${now - k.since} ms")
+            if !near && !k.far { s.auto.reached(k.id) }
+            if !near && k.far && s.auto.dials.any({ d => d.id == k.id && d.race.fell }) { s.auto.missed(k.id) }
             let Knock { pipe, instance, id, at, more, far, .. } = move k
             if more { spent(mut s.auto, id, far, now) }
             for d in mut s.auto.dials { if !near && !more && d.id == id { d.state = 0 } }
@@ -546,8 +621,17 @@ fn parted(mut s: State, i: u64, now: u64) {
     // While that one said nothing it may be that the device was dialled anew: then that goes on.
     if x.device == 0 { return }
     for k in s.knocks { if k.instance.len() == 0 && k.id == x.device && !k.more { return } }
-    // One of the round before ends because this device was locked or opened, and held its device's place meanwhile (`stop_auto`): that is no try that failed.
-    if now < s.auto.early && x.began + ROUND < s.auto.early { s.auto.at_once(x.device, std.num.max(now, s.auto.opens)) } else { s.auto.failed(x.device, now) }
+    // Nobody said goodbye: the way is gone, and the device most likely not.
+    if x.said == 0 && x.taken > 0 && now >= x.began + STOOD && now >= s.auto.quick {
+        s.auto.starts.retain { r => r.id != x.device }
+        s.auto.quick = now + LOST
+        s.auto.early = std.num.max(s.auto.early, now + LOST)
+        s.auto.at_once(x.device, now)
+        // One of the round before ends because this device was locked or opened, and held its device's place meanwhile (`stop_auto`): that is no try that failed.
+        // (Not while the two minutes after a loss last: `early` is no round's then.)
+    } else if now >= s.auto.quick && now < s.auto.early && x.began + ROUND < s.auto.early {
+        s.auto.at_once(x.device, std.num.max(now, s.auto.opens))
+    } else { s.auto.failed(x.device, now) }
     // The caller looks whether it is dialled again soon.
     s.news = true
     for d in mut s.auto.dials { if d.id == x.device { d.busy = false } }
@@ -571,7 +655,7 @@ fn stop_auto(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.
     for m in mut s.auto.more { for g in mut m.goes { g.busy = false } }
     for d in mut s.auto.dials {
         d.busy = false
-        d.later = false
+        d.later = .None
         d.state = 0
     }
     // A device with a session of the round before is not dialled beside it.

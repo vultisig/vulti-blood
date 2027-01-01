@@ -7,9 +7,10 @@ WAY: tr by tailcat's relay, t with direct ways. CROSSING=100: ms there and back.
   leave  two save at the same moment and one of them is killed within it, N times; it comes back
   quits  one presses Save and leaves the app at once, while the other's changes come in, N times; it is started again. OUT=quit or lock; SAME=1: both in one turn
          of the window; BUSY: how many changes the other makes
+  files filesboth filesaway filesleave filesgone: the same with files of KB=20,90,1000 each (filesaway the first size alone, filesleave and filesgone the last)
 HASTY=1: `away` does not wait for a form to end, so that a run must be found at fault.
 Faults first, then the times: what, how many of how many, ms median and worst."""
-import collections, ctypes, json, os, pathlib, random, shutil, signal, statistics, subprocess, sys, time
+import collections, ctypes, hashlib, json, os, pathlib, random, shutil, signal, statistics, subprocess, sys, time
 HERE = pathlib.Path(__file__).resolve().parent; V = "blood test three"; D = "abc"; now = lambda: int(time.time() * 1000)
 if os.environ.get("INSIDE") != "1":
     os.environ["INSIDE"] = "1"; os.execvp("unshare", ["unshare", "-m", "--propagation", "private", sys.executable, "-I", *sys.argv])
@@ -212,7 +213,7 @@ def quits():
         name = f"quits{n}"; h = {w: new / name / w for w in "ab"}; [shutil.copytree(homes[w], h[w]) for w in "ab"]; shutil.rmtree(new / "x", ignore_errors=True)
         T = Table({**OPEN, "a": OPEN["a"][:OPEN["a"].index("rest\t1") + 1]}); T.add("a", "addmany\t60\tw"); T.at("a", 3 * slow)
         for i in range(int(os.environ.get("BUSY", "24"))): T.add("a", *edit(f"w{i}.example", f"type\t#2\tTest-w{i}!new"), "press\tSave\t9", *shut(f"w{i}.example", f"Test-w{i}!new"))
-        T.add("a", "nav\tback", "shown\tShow code\t30", "press\tShow code", *code("o3"), "seen\tw23.example\tTest-w23!new\t9", "rest\t10", f"dump\t{new}/{name}-a.tsv")
+        T.add("a", "nav\tback", "shown\tShow QR\t30", "press\tShow QR", *code("o3"), "seen\tw23.example\tTest-w23!new\t9", "rest\t10", f"dump\t{new}/{name}-a.tsv")
         T.at("b", 3 * slow); T.add("b", *new_login("q.example", f"Test-q{n}!b")); T.at("b", 3 * slow + .4 + rnd.random()); T.add("b", *([f"leave\t{out}\tSave"] if same else ["press\tSave\t9", f"leave\t{out}"]))
         ps = {w: walk(w, h[w], f"{name}-{w}", T.l[w]) for w in "ab"}; ps["b"].wait(300); left = rows(f"{name}-b")[-1 if out == "quit" else -2]
         x = left[2].split(); waited += int(x[2]) > 0; took.append(left[1] - int(left[2].split("from=")[1].split()[0]))
@@ -222,6 +223,100 @@ def quits():
         E, P = judge(name, "ab"); there = [e["word"] for e in live(E, "q.example")] == [f"Test-q{n}!b"]; kept["there" if there else "LOST"] += 1
         if not there: fault(f"{name}: a Save was pressed, the app ended, and it is nowhere")
     print(f"{way} {logins} Save, then {out}{' in the same turn' if same else ''}: {dict(kept)} of {N}; a change waited its turn in {waited}"); say("from there to the vault being closed", took)
+def made(name, kb):
+    f = new / "give" / name; f.parent.mkdir(exist_ok=True); f.write_bytes(os.urandom(min(kb * 1000, 16777216))); return f
+def give(f): return [f"give\t{f}"]
+SAVE = ["press\tSave\t9"]
+def whole(f, s=90): return f"whole\t{f.name}\t{f.stat().st_size}\t{s}"
+def files_of(name, w):
+    """What a vault says of its files: name to (size, folder, hash of what is in it or "-"), and what lies on the disk that nothing names."""
+    got, left = {}, 0
+    for l in (new / f"{name}-{w}.tsv").read_text().splitlines():
+        c = l.split("\t")
+        if c[0] == "F": got.setdefault(c[2], []).append(tuple(c[3:]))
+        if c[0] == "L": left += 1
+    return got, left
+def judge_files(name, fs, gone=(), who=D):
+    """Each of `fs` is on each of `who` once, byte for byte; none of `gone` is, nor lies on a disk."""
+    judge(name, who)
+    for w in who:
+        got, left = files_of(name, w)
+        for f in fs:
+            b = f.read_bytes(); want = [(str(len(b)), "", hashlib.sha256(b).hexdigest())]
+            if got.get(f.name) != want: fault(f"{name}: {w}: {f.name} of {len(b)} bytes: {[(x[0], x[1], x[2][:8]) for x in got.get(f.name, [])] or 'no entry'}")
+        for f in gone:
+            if f.name in got: fault(f"{name}: {w}: {f.name} was deleted and is there")
+        if left: fault(f"{name}: {w}: {left} files lie on the disk that nothing names")
+KB = [int(x) for x in os.environ.get("KB", "20,90,1000").split(",")]; each = lambda kb: (3 + kb / 400) * slow
+def files():
+    """N files of each size in turn, each from another device: how long until each of the two others has it whole."""
+    T = Table(); s = 0; fs = []
+    for kb in KB:
+        for i in range(N):
+            w = D[i % 3]; f = made(f"f{kb}-{i}.bin", kb); fs.append(f); T.at(w, s); T.add(w, *give(f)); s += .8 * slow
+            for o in D:
+                if o != w: T.at(o, s - .2)
+            T.at(w, s); T.did(w, f.name, *SAVE)
+            for o in D:
+                if o != w: T.look(o, f.name, f"a file of {kb} KB, whole on the others", whole(f))
+            s += each(kb)
+    r = finish(T, s + 3, "files", homes); judge_files("files", fs); T.times(r)
+def filesboth():
+    """Two add a file at the same moment, N times: each whole on the two others."""
+    T = Table(); s = 0; fs = []
+    for kb in KB:
+        for i in range(N):
+            x, y = (("a", "b"), ("b", "c"), ("c", "a"))[i % 3]; z = next(w for w in D if w not in (x, y)); F = {w: made(f"b{kb}-{i}{w}.bin", kb) for w in (x, y)}; fs += F.values()
+            for w in (x, y): T.at(w, s); T.add(w, *give(F[w]))
+            s += .8 * slow
+            for w in (x, y): T.at(w, s); T.did(w, F[w].name, *SAVE)
+            for w, all_ in ((x, [y]), (y, [x]), (z, [x, y])):
+                for o in all_: T.look(w, F[o].name, f"two files of {kb} KB at once, whole on the others", whole(F[o]))
+            s += each(2 * kb) + 1
+    r = finish(T, s + 3, "filesboth", homes); judge_files("filesboth", fs); T.times(r)
+def filesaway():
+    """The third is away while each of the two others adds ten files of KB; it returns, N times."""
+    got = []; kb = KB[0]
+    for n in range(N):
+        name = f"filesaway{n}"; h = {w: new / name / w for w in D}; [shutil.copytree(homes[w], h[w]) for w in D]; shutil.rmtree(new / "x", ignore_errors=True); fs = []
+        T = Table({**OPEN, "a": OPEN["a"][:OPEN["a"].index("rest\t1") + 1], "c": ["wait\tlocked\t8"]}); s = 1
+        for i in range(10):
+            for w in "ab": f = made(f"{name}-{w}{i}.bin", kb); fs.append(f); T.at(w, s); T.add(w, *give(f), *SAVE, f"isfile\t{f.name}\t9")
+            s += 1.5 * slow
+        s += each(kb * 5); stays(T, "b", s, s + 15 * slow); T.at("a", s + 1); T.add("a", "nav\tback", *again("o3")); T.add("c", *scan("o3"), *(whole(f) for f in fs))
+        r = finish(T, s + 30 * slow + each(20 * kb), name, h, ("c", s)); judge_files(name, fs)
+        c = r["c"]; un = next((x for i, x in enumerate(c) if i > 1 and x[2].startswith("ok   wait") and "unlocked" in x[2]), None); w = [x for x in c if " whole " in x[2]]
+        got.append(max(x[1] for x in w) - un[1] if un and len(w) == 20 and all(x[0] for x in w) else None)
+    say(f"away for 20 files of {kb} KB: the vault open to all of them whole", got)
+def filesleave():
+    """One adds a file and leaves the app at some moment after: the two others have the whole of it or learn it from each other, or when it is back. N times."""
+    kept = collections.Counter(); kb = KB[-1]
+    for n in range(N):
+        name = f"filesleave{n}"; h = {w: new / name / w for w in D}; [shutil.copytree(homes[w], h[w]) for w in D]; shutil.rmtree(new / "x", ignore_errors=True)
+        x = "bc"[n % 2]; y = "cb"[n % 2]; f = made(f"{name}.bin", kb); T = Table(); s = 1; stay = rnd.random() * kb / 700
+        T.at(x, s); T.add(x, *give(f)); T.at(x, s + .8 * slow); T.add(x, *SAVE, f"isfile\t{f.name}\t9", f"rest\t{stay:.2f}", "leave\tquit"); s += 1 + .8 * slow + each(kb)
+        for w in ("a", y): T.at(w, s + 4); T.add(w, f"dump\t{new}/{name}-{w}0.tsv")
+        s += 5; stays(T, y, s, s + 15 * slow); T.at("a", s + .5); T.add("a", *again("o3")); end = s + 20 * slow + each(kb)
+        for w in ("a", y): T.add(w, whole(f)); T.at(w, end); T.add(w, f"dump\t{new}/{name}-{w}.tsv")
+        ps = {w: walk(w, h[w], f"{name}-{w}", T.l[w]) for w in D}; ps[x].wait(300)
+        q = walk(x, h[x], f"{name}-{x}2", ["wait\tlocked\t8", *scan("o3"), f"at\t{T.t0 + int(end * 1000)}", f"dump\t{new}/{name}-{x}.tsv"])
+        for w, p in [*ps.items(), (x + "2", q)]:
+            p.wait(400)
+            if bad(f"{name}-{w}"): fault(f"{name}: {w}: {bad(f'{name}-{w}')[:3]}")
+        judge_files(name, [f]); had = {w: files_of(name, f"{w}0")[0].get(f.name) for w in ("a", y)}; n_ = sum(1 for v in had.values() if v and v[0][2] != "-")
+        if n_ == 1: fault(f"{name}: one of the two that stayed had the file whole and the other not, 4 s after")
+        kept[f"while it was away: {'the file whole on both' if n_ == 2 else 'its name alone' if any(had.values()) else 'not known'}"] += 1
+    for k, v in kept.items(): print(f"{way} {logins} {kb} KB, {k}\t{v} of {N}")
+def filesgone():
+    """A file is deleted on another device while the third still gets it, N times: gone from all, and from their disks."""
+    T = Table(); s = 0; fs = []; kb = KB[-1]
+    for i in range(N):
+        for w in D: T.at(w, s - .3)
+        x, y = (("a", "b"), ("b", "c"), ("c", "a"))[i % 3]; z = next(w for w in D if w not in (x, y)); f = made(f"g{i}.bin", kb); fs.append(f); T.at(x, s); T.add(x, *give(f)); s += .8 * slow
+        T.at(x, s); T.add(x, *SAVE); T.add(y, f"isfile\t{f.name}\t9", f"rest\t{rnd.random() * kb / 400:.2f}", f"openfile\t{f.name}", "press\tDelete"); T.did(y, f.name, "press\tDelete\t3")
+        for w in (x, z): T.add(w, f"isfile\t{f.name}\t9"); T.look(w, f.name, f"a file of {kb} KB deleted while it goes, gone on the others", f"nofile\t{f.name}\t20")
+        s += each(kb) + 4
+    r = finish(T, s + 3, "filesgone", homes); judge_files("filesgone", [], fs); T.times(r)
 try:
     ns, env = net(); homes = vaults(); globals()[part]()
 finally: stop()

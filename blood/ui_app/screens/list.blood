@@ -89,7 +89,7 @@ struct ListBar { lock: f32, title: f32, tools: f32, search: f32, compact: bool, 
 /// Collapse idle Search first, then the tools. Keep a live query editable.
 fn list_bar(s: App, mut v: ui.View<Msg>) -> ListBar {
     let lock = lock_width(s, mut v)
-    let title = v.measure_text(if s.iphone_list() { "Vulti" } else { "Vulti Blood" }, app.look.font(if s.iphone_list() { app.look.BODY } else { 15.0 }, ui.FACE_SEMIBOLD))
+    let title = v.measure_text(if s.iphone_list() { "Vulti" } else { app.own_name.NAME }, app.look.font(if s.iphone_list() { app.look.BODY } else { 15.0 }, ui.FACE_SEMIBOLD))
     measured_bar(s, lock, title)
 }
 
@@ -162,7 +162,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
             if s.finding && s.bottom_search() { return }
             if bar.alone { search_field(s, mut v, bar.search, c, native); return }
             if bar.title > 0.0 {
-                app.look.say(mut v, "name", if phone { "Vulti" } else { "Vulti Blood" }, if phone { app.look.BODY } else { 15.0 }, ui.FACE_SEMIBOLD, bar_ink(s, c))
+                app.look.say(mut v, "name", if phone { "Vulti" } else { app.own_name.NAME }, if phone { app.look.BODY } else { 15.0 }, ui.FACE_SEMIBOLD, bar_ink(s, c))
                 v.describe_heading()
             }
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
@@ -469,18 +469,21 @@ fn App.edge(s: App, i: u64) -> Edge { Edge { side: s.list_side(), boxed: true, f
 /// wheel is passed on by the row itself (blood/ui_proto/wheel_tests.blood).
 @inline
 fn pressed_row(mut v: ui.View<Msg>, i: u64, of_list: bool, said: str, help: str, h: f32, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> (), of: Option<RowOf> = .None, e: Edge = Edge {}, os: app.os.Os = app.this_os.OS) {
-    v.stack_ix(i, ui.Box { h: .Fixed { pt: h + if e.boxed && !e.last { 1.0 } else { 0.0 } }, pad: ui.Insets.xy(e.side, 0.0) }) { mut v =>
+    let over = if e.boxed && !e.first { 1.0f32 } else { 0.0 }
+    v.stack_ix(i, ui.Box { h: .Fixed { pt: h + over }, pad: ui.Insets.xy(e.side, 0.0) }) { mut v =>
         let (up, down): (f32, f32) = if e.boxed { (if e.first { list_radius() } else { 0.0 }, if e.last { list_radius() } else { 0.0 }) } else { (8.0, 8.0) }
         let round = ui.CornerRadii { tl: up, tr: up, br: down, bl: down }
         if e.boxed {
             v.rect("bg", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radii: .Some(round) }), w: .Fill, h: .Fill })
-            if !e.last { v.col("rule", ui.Box { h: .Fill, justify: .End, pad: ui.Insets.xy(if app.this_os.OS == .Ios { 20.0 } else { 10.0 }, 0.0) }) { mut v => v.rect("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } }) } }
+            // The line to the row over it: drawn after both boxes, which may meet inside a pixel.
+            if over > 0.0 { v.col("rule", ui.Box { h: .Fill, pad: ui.Insets.xy(if app.this_os.OS == .Ios { 20.0 } else { 10.0 }, 0.0) }) { mut v => v.rect("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } }) } }
         }
         app.look.press(mut v, list_press(os, of), said, ui.Style { corners: if e.boxed { .Squircle } else { .Rounded }, radii: .Some(round), ..app.look.row_ground(c) }, move msg)
         v.describe_help(help)
         if of_list { for (key, to) in KEYS { v.on_key(key, ui.Mods {}, .Row { from: i, to }) } }
         if of is .Some(x) { row_commands(mut v, os, x, 60.0, 160.0) }
-        v.row("face", ui.Box { h: if e.boxed { .Fixed { pt: h } } else { .Fill }, gap: 8.0, align: .Center, pad: ui.Insets.xy(if e.boxed && app.this_os.OS != .Ios { 10.0 } else { 20.0 }, 0.0) }) { mut v =>
+        let inset: f32 = if e.boxed && app.this_os.OS != .Ios { 10.0 } else { 20.0 }
+        v.row("face", ui.Box { h: .Fill, gap: 8.0, align: .Center, pad: ui.Insets { left: inset, top: over, right: inset, bottom: 0.0 } }) { mut v =>
             body(mut v)
             if e.boxed { app.look.go(mut v, c) }
         }

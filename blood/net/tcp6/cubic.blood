@@ -9,6 +9,12 @@ priv const LEAST_GROWN: u64 = 4
 priv const MOST_GROWN: u64 = 16
 priv const SAMPLES: u64 = 8
 priv const TRAIN: u64 = 2
+/// RFC 9406: so much slower, and for so many rounds, before a longer round trip is believed.
+priv const SLOWER: u64 = 4
+priv const SLOWER_ROUNDS: u64 = 5
+/// `Conn.calm` at first, and at most.
+priv const CALM: u64 = 2
+priv const MOST_CALM: u64 = 16
 /// Send times kept at once to measure round trips by.
 priv const CLOCKS: u64 = 32
 
@@ -37,10 +43,13 @@ priv struct Start {
     least: u64,
     samples: u64,
     clocks: Vec<Timed>,
+    /// Conservative slow start: the round trip that began it, NEVER outside of it, and its rounds that are over.
+    slower: u64,
+    rounds: u64,
 }
 
 priv fn cubic(now: u64) -> Cubic { Cubic { top: 0.0, last_top: 0.0, k: 0.0, since: now, first: 0.0, reno: 0.0, losses: 0 } }
-priv fn start(end: u32, now: u64) -> Start { Start { end, began: now, heard: now, last: NEVER, least: NEVER, samples: 0, clocks: [] } }
+priv fn start(end: u32, now: u64) -> Start { Start { end, began: now, heard: now, last: NEVER, least: NEVER, samples: 0, clocks: [], slower: NEVER, rounds: 0 } }
 
 priv fn segments(c: Conn) -> f64 { c.cwnd.to_f64() / c.mss.to_f64() }
 
@@ -56,6 +65,12 @@ priv fn epoch(mut c: Conn, now: u64) {
 
 /// Something was lost: `ssthresh` for it. The caller sets the window.
 priv fn loss(mut c: Conn, now: u64) {
+    c.quick = std.num.min(c.quick, c.srtt)
+    // Not as the window was tried wider, and the way was no longer: a packet that got lost, and no word on how much fits.
+    c.calm = if !relayed(c) && c.ssthresh != NEVER && c.srtt <= c.quick * 9 / 8 { 1 } else if c.cwnd < c.lost_at + c.lost_at / 2 { std.num.min(2 * c.calm, MOST_CALM) } else { CALM }
+    c.calms = 0
+    c.lost_at = c.cwnd
+    c.start.end = c.max
     let w = segments(c)
     c.cubic.losses = c.cubic.losses + 1
     c.cubic.since = now
@@ -73,12 +88,13 @@ priv fn loss(mut c: Conn, now: u64) {
 
 /// `n` bytes newly acknowledged outside of recovery, `most` of them to count in slow start. `used`: the window was.
 priv fn grow(mut c: Conn, n: u64, most: u64, used: bool, now: u64) {
+    if relayed(c) && c.cwnd >= relay_widest(c) { return }
     let left = n
     if c.cwnd < c.ssthresh {
         if c.ssthresh == NEVER { rising(mut c, now) }
         // Only a window that was used says that a wider one may do.
         if !used { return }
-        let to = c.cwnd + std.num.min(n, most)
+        let to = c.cwnd + std.num.min(n, most) / (if c.ssthresh == NEVER && c.start.slower != NEVER { SLOWER } else { 1 })
         if to < c.ssthresh {
             c.cwnd = to
             return
@@ -91,7 +107,28 @@ priv fn grow(mut c: Conn, n: u64, most: u64, used: bool, now: u64) {
         }
         epoch(mut c, now)
     }
-    if used && left > 0 { avoid(mut c, left, now) }
+    if used && left > 0 {
+        avoid(mut c, left, now)
+        calms(mut c, now)
+    }
+}
+
+/// The first doubling again, or its slower form.
+priv fn widen(mut c: Conn, now: u64, slowly: bool) {
+    c.ssthresh = NEVER
+    c.start = start(c.nxt, now)
+    if slowly { c.start.slower = 0 }
+}
+
+/// By a relay a loss says that its 32 places for a device were full for a moment, and not that the way is. So once some round trips brought neither a loss nor a longer
+/// way the window grows by a quarter each, as at the end of the first doubling. If that loses something at much the same window, twice as many are waited for.
+/// Directly it is the same: the curve alone takes ten seconds at 90 ms there and back to make up for one packet in a thousand, and a way that is full is a longer one.
+priv fn calms(mut c: Conn, now: u64) {
+    c.quick = std.num.min(c.quick, c.srtt)
+    if !before(c.start.end, c.una) { return }
+    c.start.end = c.nxt
+    c.calms += 1
+    if c.calms >= c.calm && c.srtt <= c.quick * 9 / 8 { c.calms = 0; widen(mut c, now, true) }
 }
 
 priv fn curve(c: Conn, t: f64) -> f64 { C * (t * t * t) + std.num.max(c.cubic.top, c.cubic.first) }
@@ -127,7 +164,9 @@ priv fn avoid(mut c: Conn, n: u64, now: u64) {
 /// Segments: more than any window holds, and small enough for every sum here.
 priv const WIDEST: f64 = 1_000_000.0
 
-/// HyStart: the first doubling ends when ACKs come for half a round trip on end, or when round trips grow longer.
+/// HyStart: the first doubling ends when ACKs come for half a round trip on end, or when round trips grow longer; but by the second it only grows slower for
+/// five rounds, and doubles again if they get shorter (RFC 9406). Its first form, gVisor's, ends at once: a flight of our own that comes 12 ms late then held a file
+/// by the relay at 64 KB a round trip to its end.
 priv fn rising(mut c: Conn, now: u64) {
     let rtt: u64 = NEVER
     let left: Vec<Timed> = []
@@ -143,6 +182,13 @@ priv fn rising(mut c: Conn, now: u64) {
         c.start.last = c.start.least
         c.start.least = NEVER
         c.start.samples = 0
+        if c.start.slower != NEVER {
+            c.start.rounds = c.start.rounds + 1
+            if c.start.rounds >= SLOWER_ROUNDS {
+                c.ssthresh = c.cwnd
+                return
+            }
+        }
     }
     let last = c.start.last
     if last != NEVER && now.saturating_sub(c.start.heard) < TRAIN {
@@ -151,7 +197,13 @@ priv fn rising(mut c: Conn, now: u64) {
     }
     c.start.least = std.num.min(c.start.least, rtt)
     c.start.samples = c.start.samples + 1
-    if last != NEVER && c.start.samples >= SAMPLES && (c.start.least - std.num.min(c.start.least, last)) * 8 >= std.num.clamp(last, 8 * LEAST_GROWN, 8 * MOST_GROWN) { c.ssthresh = c.cwnd }
+    if c.start.samples < SAMPLES { return }
+    if c.start.slower != NEVER {
+        if c.start.least < c.start.slower { c.start.slower = NEVER }
+    } else if last != NEVER && (c.start.least - std.num.min(c.start.least, last)) * 8 >= std.num.clamp(last, 8 * LEAST_GROWN, 8 * MOST_GROWN) {
+        c.start.slower = c.start.least
+        c.start.rounds = 0
+    }
 }
 
 /// A new segment goes out: its time, for one in so many that `CLOCKS` do for a window.

@@ -12,7 +12,7 @@ Every package comes from one command, on a clean checkout of the release commit,
 ## 0. Once, before any build
 
 1. **Decide the names**: `identifiers.md` (one page; proposals in its right column) and the version in
-   `release/version` (26.46, build 4421, decision 84; raise BUILD by one for every package you hand out, never lower it).
+   `release/version`: one number, YY.BUILD (26.64 and up, decision 103), which every build that lands raises by one; the whole number below it, for the systems, is made from it.
 2. **Register them** (step 1 of each platform below).
 3. **A cryptographer's sign-off**, on `for-the-cryptographer.md` (the coordinator prepares it). Until you set
    `VULTI_REVIEWED=yes` in the release environment, every package's texts keep "an experiment, for test vaults".
@@ -29,13 +29,18 @@ Every package comes from one command, on a clean checkout of the release commit,
        export VULTI_TEAM=<team id> VULTI_ANDROID_ID=org.vulti.blood
        export VULTI_CHROME_ID=<from step B2, or - > VULTI_EDGE_ID=<from step B2, or - > VULTI_WINDOWS_UPGRADE_CODE=<a GUID, made once: uuidgen>
 
+Screenshots: `release/capture` says `allowed` for every build named Vulti Blood (decision 90). For the store release, if you say so, one word in
+that one file: `blocked`; then build. A build in the released app's place is blocked without it.
+
 No key, password or profile is ever given to a build; signing takes the finished, unsigned package.
 The day the Blood apps take the released app's place: `as-update.md`, and `REPLACES_RELEASED=yes` with the released
 names in the lines above; never before you say so.
+(Android cannot yet: its build refuses, because the vaults of the released app would not be found; `as-update.md`.)
 
 For every store's network and data form: the hosts are in `store-rules.md` section 4; iroh's four relays
 (`use1-1`, `usw1-1`, `euc1-1`, `aps1-1` `.relay.n0.iroh.link`, HTTPS 443, run by n0) see addresses, the devices'
-public iroh keys and traffic sizes, never contents; iroh is off in every Blood app today.
+public iroh keys and traffic sizes, never contents; iroh is on in every Blood
+app, and the privacy text has to say so: `store-rules.md` section 4, "For the privacy text".
 
 ## B. Browser extensions (first: the apps need the ids)
 
@@ -92,7 +97,21 @@ your own (`keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg EC 
    credential-provider services; content rating as the released app's.
 4. `https://vulti.org/c` links: add the new app's certificate to the site's `assetlinks.json`, or they open the
    released app only.
-   Wear: no source of a Wear app is here; nothing to upload yet.
+
+## WO. Wear OS (Play: the bundle, in the phone app's listing; and the APK for a test on a watch)
+
+Have: the Android listing of A with its key. The watch app has **the phone app's application id and its key**: only so do the two share a
+listing. Its version code is made from the same `release/version`, plus 1,000,000,000.
+
+1. `sh release/build.sh wear OUT` → `watch-unsigned.aab`, `watch-unsigned.apk`, `watch-mapping.txt`, `SHA256SUMS`, `BUILT-WITH`; on a new
+   machine `checks/ci/tools.sh` first, then `. /opt/vt-gate/env.sh`. It is the released app's Kotlin (26.9) over the Blood core, arm64-v8a
+   only. What has been run and what has not: `watch-wear.md`; **no real watch has run it that we know of.**
+2. Sign: `jarsigner -keystore upload.jks OUT/watch-unsigned.aab upload`; for a watch in the hand
+   `apksigner sign --ks upload.jks --ks-key-alias upload --out watch.apk OUT/watch-unsigned.apk`, then `adb install -r watch.apk`.
+3. First on a watch of your own: the steps in `TEST-NOW.md`, "Wear OS".
+4. Play Console: under "Advanced settings", "Form factors", add Wear OS and accept its review; then the `.aab` in the **Wear OS** track, an internal
+   test first. Forms: as A's; permissions "Nearby devices" (connect, scan; scan never for location). Keep `watch-mapping.txt`: it reads R8's stack traces.
+5. A 32-bit watch (armeabi-v7a, which the released app serves) is offered nothing until a pinned compiler builds for it.
 
 ## M. Mac (download, as the released app: Developer ID, notarized .dmg)
 
@@ -126,7 +145,7 @@ registered: the app id (AutoFill Credential Provider, App Groups, Keychain Shari
 
 ## Not prepared by anyone yet
 
-Linux arm64; a Windows MSI (the released app has MSI and EXE); Android x86-64; Wear; the watch's arm64_32 slice;
+Linux arm64; a Windows MSI (the released app has MSI and EXE); Android x86-64; Wear OS for 32-bit watches; the watch's arm64_32 slice;
 the Safari extension outside the lab's probe; the privacy manifest and usage texts in the Apple builds, and
 `THIRD-PARTY-NOTICES.md` with `NOTICE` in every package (both are files on `vulti-wip/review-store`, not on main:
 the release builds carry them once it lands, and `checks/notices/check.sh` joins the release check then).

@@ -12,6 +12,8 @@ struct Far {
     key: str = "", fresh: bool = false,
     vn: str = "", looked: u64 = 0, began: u64 = 0,
     /// SECRET: the addresses of the vault's own devices as they came, and whether the node is still to be told.
+    /// `Second.back`, as it was last.
+    back: u64 = 0,
     kin: Vec<str> = [], ours: u64 = 0, tell: bool = false,
     tailcat: road.second.Counts = road.second.Counts {}, iroh: road.second.Counts = road.second.Counts {},
 }
@@ -30,8 +32,8 @@ fn Call.end(c: Call, net: libtailcat.Net) needs { std.sys.Net, std.sys.Poll, std
 struct Race { both: bool = false, won: u8 = 0, fell: bool = false }
 fn Race.beaten(r: Race, far: bool) -> bool { r.won != 0 && (r.won == 2) != far }
 
-/// The way that lost: it has this long to connect too, only to be counted. Nothing is sent on it.
-linear struct Grace { pipe: road.pipe.Pipe, far: bool, until: u64 }
+/// The way that lost: it has this long to connect too, only to be counted. Nothing is sent on it. `id`: the device of this vault, or 0.
+linear struct Grace { pipe: road.pipe.Pipe, far: bool, until: u64, id: u8 = 0 }
 
 /// This way is the first to connect.
 fn begun_first(mut s: State, r: Race, far: bool, _now: u64) -> Race {
@@ -58,8 +60,10 @@ fn end_graces(mut s: State, now: u64, cut: bool) needs { std.sys.Net, std.sys.Po
         let none = std.VecDeque.new<Vec<u8>>()
         g.pipe.step(mut none, 1)
         if !cut && !g.pipe.open && !g.pipe.over && now < g.until { s.graces.push_linear(move g) } else {
-            let Grace { pipe, far, .. } = move g
+            let Grace { pipe, far, id, .. } = move g
             if !cut {
+                // The next dial of it gives tailcat its start, or none.
+                if !far && id != 0 { if pipe.open { s.auto.reached(id) } else { s.auto.missed(id) } }
                 let c = if far { s.far.iroh } else { s.far.tailcat }
                 if pipe.open { c.also = c.also + 1 } else if pipe.over { c.failed = c.failed + 1 } else { c.late = c.late + 1 }
                 if far { s.far.iroh = c } else { s.far.tailcat = c }

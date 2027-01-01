@@ -48,18 +48,52 @@ a device from before raw frames gets them~app/core/link.blood~s/c.raw = one(m, "
 packed ones go to who reads none~app/core/link.blood~s/c.packs = c.raw \&\& one(m, "pack")/c.packs = c.raw/~what the other side reads
 a file goes before a change~app/core/link.blood~s/let first = try { Option<Out>.Some(if c.waits.is_empty() {/let first = try { Option<Out>.Some(if !c.files.is_empty() {/~two queues
 what waits goes to a device that is removed~app/flow.blood~s/^    if s.flow.ch.holds() \&\& .*$//~what waits for a device
+a link over several ways keeps what was for a device that is removed~app/core/link.blood~s/ || c.many.any({ x => x.link.waits() }) }/ }/~what a link keeps for the next way
+a device that is removed joins again~app/core/auto.blood~s/let done = id != 0 \&\& s.flow.peer == id \&\& app/let done = app/~a way that comes from a device
+a link seeks its next way from a place of its own~app/core/auto.blood~s/let seekers = book(mut s)/let seekers = if s.open.there() { app.addresses.of_vault(s.open.stored) } else { app.addresses.beside() }/~a link seeks its next way
+a session is named before its keys are proved~app/core/auto.blood~s/^    if !c.stands() { return }$//; s/let pin = c.peer() catch { app.call.Fault { .. } => return }/let pin = c.peer() catch { app.call.Fault { .. } => [] }/; s/if roster.any({ r => app.pair.same(r, x.0) })/if x.0.is_empty() || roster.any({ r => app.pair.same(r, x.0) })/~the network is told which sessions
+a session by a code is named before its keys are proved~app/core/auto.blood~s/{ if c.session != 0 { out.push/{ if c.there() { out.push/~two whose code was just scanned
+a share's session is named~app/core/auto.blood~s/^    for r in s.sharing.finishing { for x in r.sides { stood(mut out, x.ch) } }$/    stood(mut out, s.sharing.share.side.ch); stood(mut out, s.sharing.joining.side.ch)/~two whose code was just scanned
+a session is named whoever it is with~app/core/auto.blood~s/if roster.any({ r => app.pair.same(r, x.0) }) { out/if true { out/~the network is told which sessions
+two that opened by a code stay on one way~app/flow.blood~/^    s\.more_ways()?$/d~two that opened by a code
+a way that brings a long message is taken for dead~app/core/lanes.blood~/Link\.came(/d~a long message on a slow way
+of two links with one device both stay~app/core/auto.blood~s/^    doubled(mut s)$//~both devices dial at one moment
 a new login's use does not go with it~app/core/uses.blood~s/^    if !coming.is_empty() { live.insert(coming.clone()) }$//~a login that was used here
 a device from before gets packed parts~app/core/adding.blood~s/^    a.packed = m.yes(.*$/    a.packed = true/~a new device gets a long log in packed parts
 the new device is believed before all has gone~app/core/adding.blood~s/^    if a.packed \&\& !a.parts.is_empty() { fail .*$//~pairing blocks reject
 the vault goes before the last part~app/core/adding.blood~s/^    if a.part_at == a.parts.len() {$/    if a.part_at + 1 == a.parts.len() {/~a new device gets a long log in packed parts
-a saved login waits for the record of uses~app/flow.blood~s/^    if out.len() == 1 \&\& out\[0\].len() > SMALL .*$//~a login that is saved goes in a delta of its own
+a saved login waits for the record of uses~app/flow.blood~s/{ return if few { small_first(all\[0\]) } else { all } }$/{ return all }/~a login that is saved goes in a delta of its own
 one vault of a device sends a record fewer than its other~app/work.blood~/^fn App.uses_to_share(/a\    if s.open.stored.decoy { return [] }~a login that is added, changed, used and deleted
+what an answer hid is asked for after two seconds~app/flow.blood~s/(!through \&\& s.now </(s.now </~an answer that ends with another fingerprint
+it asks before it has answered~app/flow.blood~s/s.flow.sketches.sent = !s.flow.sketches.heard;/s.flow.sketches.sent = false;/~an answer that ends with another fingerprint
+what is on its way counts as hidden~app/flow.blood~s/^            s.flow.sketches.through = !s.flow.sketches.next$/            s.flow.sketches.through = true/~an answer that ends with another fingerprint
+it is asked again for every fingerprint~app/flow.blood~s/asked == 0 \&\& (answered || s.flow.sketches.next) {/asked == 0 {/~an answer that ends with another fingerprint
+the answer to one before counts for the last~app/flow.blood~s/s.flow.sketches.asked == 0 \&\& (answered/(answered/~an answer that ends with another fingerprint
 what is retired goes before what takes its place~app/flow.blood~s/let last = i + 1 == all.len()/let last = i == 0/~a change of a few records goes
 an unlock ends a handshake~app/core/auto.blood~s/^        if goes_through(us, r) {.*$//~an unlock while two devices
 a device that the vault has no more goes through an unlock~app/core/auto.blood~s/ \&\& (r.peer == 0 || id_of(o, r.pin) == r.peer)$//; s/^    if r.open { if own(s) is .Some(now) .*$//~an unlock while two devices
 a session begun for one vault goes on for another~app/core/auto.blood~s/if now.mark != o.mark || id_of(now, r.pin)/if id_of(now, r.pin)/~while two devices shake hands
 a lock leaves the handshake~app/core/auto.blood~s/^    let us = if !paused \&\& now_open \&\& .*$/    let us = own(s)/~while two devices shake hands
 the open vault's list is not asked before the first word~app/core/auto.blood~s/^    if r.open { if own(s) is .Some(now) .*$//~an unlock while two devices
+who woke believes the session of before~app/core/auto.blood~s/ \&\& !slept_through(r) {/ {/~this device slept and woke
+who woke believes the link of before~app/core/auto.blood~s/ \&\& !s.has_slept(id) {/ {/~this device slept and woke
+who woke waits for the road's own pace~app/core/auto.blood~s/ || waits || woke, dial)/ || waits, dial)/~this device slept and woke
+a session that lived through the sleep is replaced~app/core/auto.blood~s/ \&\& r.before == .Some(r.ch.got) }/ \&\& r.before is .Some(_) }/~this device slept and woke
+a link that lived through the sleep is replaced~app/flow.blood~s/ \&\& f.before == .Some(f.ch.got) }/ \&\& f.before is .Some(_) }/~this device slept and woke
+an open device is turned away by a locked one~app/core/auto.blood~s/^    h.yes("turn")$//~an open device connects to a locked one
+one that is not open begins where nobody said it may~app/core/auto.blood~s/ || !m.yes("turn") { return false }/ { return false }/~an open device at a locked one: where it says
+one that is not open begins with another device's number~app/core/auto.blood~s/id == 0 || app.beside.number(m, "device") != id.to_u64() ||/id == 0 ||/~an open device at a locked one: where it says
+one that is not open begins for another vault~app/core/auto.blood~s/ || (m.maybe("mark") ?? "") != o.mark { return false }/ { return false }/~an open device at a locked one: where it says
+one goes on as the guest by another rule~app/core/auto.blood~s/^    if opened(s) || !r.host ||/    if s.open.there() || !r.host ||/~a device whose main vault is not open
+a device of the main vault is not let in~app/core/auto.blood~s/^    if s.open.there() \&\& !opened(s) { if mains(s) is .*$//~a device whose main vault is not open
+who may still have a session is asked by another rule~app/core/auto.blood~s/^    if mains(s) is .Some(o) { id_of(o, r.pin) != 0 } else { false }$/    if own(s) is .Some(o) { id_of(o, r.pin) != 0 } else { false }/~a device whose main vault is not open
+whose activity is here is said by another number~app/core/auto.blood~s/^    let .Some(o) = mains(s) else { return \[\] }$/    let .Some(o) = own(s) else { return [] }/~a device whose main vault is not open
+another device's activity is kept by another list~app/core/auto.blood~/^fn box_came/,/^}/s/= mains(s) else/= own(s) else/~a device whose main vault is not open
+whose files are offered is said by another list~app/core/auto.blood~/^fn offer_files/,/^}/s/= mains(s) else/= own(s) else/~a device whose main vault is not open
+an open device takes an open one for its guest~app/core/auto.blood~s/opened(s) \&\& !m.yes("unlocked") \&\& r.peer != 0/opened(s) \&\& r.peer != 0/~an open device that came to another
+an open device takes another number for its guest's~app/core/auto.blood~s/ \&\& app.beside.number(m, "device") == r.peer.to_u64() \&\& / \&\& /; s/^    if id == 0 || its != id.to_u64() { over(mut r); return }$//~an open device that came to another
+an open device answers what is no guest's hello~app/core/auto.blood~s/if begins { said_hello(mut s, mut r, m)? } else { over(mut r) }/said_hello(mut s, mut r, m)?/~an open device that came to another
+who woke waits for the other's dial~app/core/auto.blood~s/^\(fn just_woke.*; \)at != 0 .*$/\1false }/~this device woke, with the higher number
 who opened the vault waits for the other's dial~app/core/auto.blood~s/at != 0 \&\& s.now <= at + JUST/false/~a vault that was opened a moment ago
 it never waits for the other's dial~app/core/auto.blood~s/at != 0 \&\& s.now <= at + JUST/at != 0/~a vault that was opened a moment ago
 a code asked for waits for somebody else's word~app/work.blood~s/^    if s.has_word() \&\& !s.saving() .*$//; s/s.has_word() || //g~Get on a locked device asks
@@ -83,10 +117,10 @@ layout: Save scrolls out of view~app/screens/entry.blood~s/h: if height > 0.0 { 
 layout: what is over the list is not counted~app/state.blood~s/ + s.over_list() + if s.shows_health()/ + if s.shows_health()/~the pill
 idle: the vault never locks by itself~app/core/autolock.blood~s/!flow \&\& idle > .*$/false }/~the idle lock
 idle: an ask holds it open for ever~app/core/autolock.blood~s/if ask { AFTER + ASK }/if ask { idle }/~the idle lock
-idle: a grant does not hold it off~app/state.blood~s/ || s.system.grant.is_some() { return }$/ { return }/~the idle lock
+idle: a grant does not hold it off~app/state.blood~s/^    if s.system.grant.is_some() { return }$//~the idle lock
 idle: the tick counts as somebody~app/state.blood~s/msg is .Tick || //~the idle lock
 a full disk holds the vault open~app/jobs.blood~s/try { o.stored.save()? } catch { _ => lost = unsaved }/o.stored.save()?/~a disk that refuses: the vault locks
-closing the window leaves it open~app/state.blood~s/if s.open.there() { s.todo.push(.Lock) }$//~the window closes
+closing the window leaves it open~app/state.blood~s/if s.open.there() { s.todo.push(.Lock) } else { s.end_found() }$/s.end_found()/~the window closes
 closing the window ends the agent~app/state.blood~s/if !app.system.stays(s) { c.forget_copied(); c.quit() }/c.forget_copied(); c.quit()/~the window closes
 the Mac sleeps before it is locked~app/work.blood~s/^                s\.lock()$/                s.todo.push(.Lock)/;s/^                s\.all_gone()$//~the Mac sleeps
 the Mac sleeps while a job has the keys~app/work.blood~s/^                s\.all_gone()$//~the Mac sleeps
@@ -135,7 +169,6 @@ hung disk: the times wait behind the call that is out~app/saves.blood~s/^\(    i
 hung disk: what the app notes of a sync is told as the person's~app/groups/sharing.blood~s/s.change(\[e.twin()\], .Told { n: 0 })/s.change([e.twin()], .Nothing)/~a round that is given up
 full disk: what is lost at Lock is not told~app/jobs.blood~s/catch { _ => lost = unsaved }/catch { _ => () }/~a disk that refuses: the vault locks
 full disk: the app's own saves are told of~app/saves.blood~s/| .Sharing { then: .Again { .. } } => false, _ => true }/| .Sharing { then: .Again { .. } } => true, _ => true }/~a save that the disk refused, and room again
-full disk: a refused save begins again at once~app/saves.blood~s/^    if fault.is_some() { s.own_uses.seen = s.open.version }$//~a disk that refuses: a save is not
 full disk: another save begins while a Lock waits~app/work.blood~s/if d is .Lock { return s.open.there() }/let _ = d/~while a Lock waits for a save
 full disk: Lock waits for ever in its turn~app/work.blood~s/ \&\& !(todo is .Lock \&\& s.lock_late())//~a disk that does not answer
 full disk: the vault goes on loan twice~app/work.blood~s/^    if !s.saving() {$/    if true {/~a disk that does not answer
@@ -216,11 +249,35 @@ Firefox gets Chrome's manifest~app/core/extension.blood~s/if name == "key" || na
 another extension may talk to the helper~app/core/extension.blood~s/o.push_byte('a' + h\[i\] \/ 16)/o.push_byte('b' + h[i] \/ 17)/~the extension's two copies
 the switch says on when macOS refused~app/screens/d_ssh.blood~s/on }).yes() { return }/on }).yes() { }/~the menu bar has Vulti
 an error is not said~app/screens/d_help.blood~s/^    draw_error(s, mut v, c)$//~what went wrong is one alert
-throttle: the person is asked first~app/work.blood~s/^    if wait > 0 {$/    if wait > 0 \&\& !app.device.Keys.person("") {/~the sixth miss
+throttle: the person is asked first~app/work.blood~s/^fn App.look_up(\(.*\)needs { /fn App.look_up(\1needs { app.device.Keys, /; s/^    if wait > 0 {$/    if wait > 0 \&\& !app.device.Keys.person("") {/~the sixth miss
 throttle: a find gives the misses back~app/core/throttle.blood~s/^    if found { s.finds =/    if found { s.misses = MISS_CAP }; if found { s.finds =/~five misses
 throttle: a restart refills~app/core/throttle.blood~s/^    if now >= s.at {$/    if now < s.at { return State { at: now } }; if now >= s.at {/~five misses
 throttle: a lookup is not counted~app/work.blood~s/^    app.throttle.record(.*$//~the sixth miss
 throttle: each refusal is recorded~app/core/throttle.blood~s/{ return false } }$/{ () } }/~a refusal is recorded
+keyboard: a phone's plain fields take their keys themselves~app/state.blood~s/^    if s.words.os.phone() { return true }$//~on an iPhone every field
+first start: the system's folder is made over a vault whose folder went~app/core/places.blood~s/^    if !group.is_empty() { for all in .*//~an iPhone whose own folder has gone
+first start: a new phone is left without the system's folder~app/core/places.blood~s/^    let _ = try std.sys.Fs.make_dir_all(over)$//~an iPhone that never had it
+first start: the system's folder is made though its Library has gone~app/core/places.blood~s/ || !app.device.is_folder(own\[.*\]) { return }/ { return }/~an iPhone whose own folder has gone
+throttle: a clock that says No is taken for the start of time~app/core/throttle.blood~s/^    if !(clock is .Text { .. }) { return .None }$/    if !(clock is .Text { .. }) { return .Some(0.0) }/~a clock that says No
+throttle: an iPhone has no clock~app/core/phone_lookups.blood~s/^        .Boot => .*/        .Boot => .Some(.Text { text: "1" })/~an iPhone gives lookups back
+throttle: the count in the folder is forgotten~app/core/throttle.blood~s/^    let a = read(old)?$/    let a = State { at: now }/~the count that an iPhone
+throttle: the count in the folder is joined again and again~app/core/phone_lookups.blood~s/!(try { std.os.unlink(at)?; true } catch { _ => false })/false/~the count that an iPhone
+get: what is found stays on a locked device that nobody touches~app/state.blood~s/^    if !s.open.there() { if s.shows_found() .*/    if !s.open.there() { return }/~what Get found on a locked
+get: nothing looks whether a locked device is touched~app/state.blood~s/^        .LookIdle => s.look_idle = .*/        .LookIdle => s.look_idle = s.open.there(),/~what Get found on a locked
+get: what is found stays at sleep and at the lock screen~app/work.blood~s/{ s.end_found(); s.leave_unlock(); return }/{ s.leave_unlock(); return }/~what Get found on a locked
+left: an open phone never counts the time before in which nobody touched it~app/state.blood~s/^    s.left_idle = std.num.min(idle.*/    s.left_idle = 0/~how long a vault was left
+left: what comes from another device begins the quarter of an hour anew~app/state.blood~s/^    s.left_idle = std.num.min(idle, (s.now - std.num.min(s.opened_at, /    s.left_idle = std.num.min(idle, (s.now - std.num.min(std.num.max(s.synced_at, s.opened_at), /~how long a vault was left
+left: what was uncovered stays on a phone that is left~app/state.blood~s/^    s.cover_secrets()$/    s.reveal = "x"/~a phone that is left
+left: the vault's name stays in its field on a phone that is left~app/state.blood~s/^    for i in .NAME, AGAIN, PHRASE, PHRASE_AGAIN. .*//~a phone that is left
+left: a phone that is left locks only without the time before~app/state.blood~s/gone.saturating_add(if s.is_left { s.left_idle } else { 0 })/gone/~how long a vault was left
+left: a phone that comes back goes on as one that is left~app/state.blood~s/^    if std.mem.replace(mut s.is_left, false) .*//~how long a vault was left
+get: a form goes with what was found~app/state.blood~s/^    empty(mut s.fields\[GET\])$/&; s.close_form()/~what was typed into a form over
+get: nobody is told that what was found is gone~app/state.blood~/^pub fn App.end_found/,/^}/s/^    s.version += 1$//~what Get found is off the picture
+get: a window that closes over a locked vault keeps what was found~app/state.blood~s/{ s.todo.push(.Lock) } else { s.end_found() }/{ s.todo.push(.Lock) }/~what Get found is off the picture
+copies: a key that could not be read back counts as saved~app/screens/way_in.blood~s/^    if !checked \&\& s.words.os.apple() .*//~a copy of the key that could not
+first start: the system's folder is made over a vault whose folder went~app/core/places.blood~s/^    if !group.is_empty() { for all in .*//~an iPhone whose own folder has gone
+first start: a new phone is left without the system's folder~app/core/places.blood~s/^    let _ = try std.sys.Fs.make_dir_all(over)$//~an iPhone that never had it
+first start: the system's folder is made though its Library has gone~app/core/places.blood~s/ || !app.device.is_folder(own\[.*\]) { return }/ { return }/~an iPhone whose own folder has gone
 throttle: what is no state is taken as none left~app/core/throttle.blood~s/number(d, "at")? }/number(d, "at") ?? 0.0 }/~what the AutoFill
 bots: a person's device asks as a bot does~app/screens/d_bots.blood~s/if !all.members\[k\].agent { return .None }//~a bot asks: declined
 bots: what is always available is asked for too~app/screens/d_bots.blood~s/all.members\[k\].ask \&\& !open.contains(e.id)/all.members[k].ask/~a bot asks: the person
@@ -272,7 +329,7 @@ codes out: a piece is added without the lock~app/core/fill.blood~s/^    app.devi
 helpers: told before the disk has the change~app/screens/d_work.blood~/^fn tell(/s/if telling_at(s, n) is .Some(i) { .* } else { give(s, n, move reply) }/give(s, n, move reply)/~a helper's change is saved beside
 helpers: a refused save is told as saved~app/screens/d_work.blood~/^pub fn saved(/,/^}/s/^    if fault is .Some(e) {$/    if fault is .Some(e) \&\& n == 0 {/~a helper's change is saved beside
 helpers: a second ask does not wait for the first one's change~app/screens/d_work.blood~s/^    while !s.saving() {$/    while true {/; s/^    if s.saving() { return }$//~a helper's change is saved beside
-helpers: a save that Lock overtakes is never told~app/saves.blood~s/if then is .Told { n } { app.system.saved(mut s, n, fault) }; x.wipe()/x.wipe()/~a helper's change is saved beside
+helpers: a save that Lock overtakes is never told~app/saves.blood~s/if then is .Told { n } { app.system.saved(mut s, n, fault) }; return }/return }/~a helper's change is saved beside
 helpers: no turn comes for what waited~app/screens/d_work.blood~s/s.system.turned != s.open.version || //~a helper's change is saved beside
 helpers: a refused save is told to the person too~app/saves.blood~s/if !(then is .Told { .. } || then is .TakenIn { .. }) { fail f.clone() }/fail f.clone()/~a helper's change is saved beside
 bots: of two accesses that are over only one is ended~app/screens/d_bots.blood~s/among(ids, r.members\[i\].grants\[j\].id)/r.members[i].grants[j].id == ids[0]/~the person ticks and allows
@@ -354,7 +411,13 @@ places: the folder's time shows~app/core/places.blood~s/^    all.push(\"slots\")
 device keys: a lost identity is made anew~app/core/device_keys.blood~s/ui_keys.identity(own, vault_here)/ui_keys.identity(own, false)/~an identity that is lost
 device keys: no quick key where the identity is lost~app/core/device_keys.blood~s/if said is .Lost { .. } { put_quick.*$//~an identity that is lost
 device keys: one is made though the keychain cannot be read~app/core/device_keys.blood~s/if said is .Lost { .. } { put_quick/if true { put_quick/~an identity that is lost
-device keys: the quick key is in the app's own store~app/core/device_keys.blood~s/ui_keys.quick(shared, true)/ui_keys.quick(own, true)/~a new device makes its keys
+device keys: the quick key is in the app's own store~app/core/device_keys.blood~s/ui_keys.quick(shared, make) }/ui_keys.quick(own, make) }/~a new device makes its keys
+device keys: the quick key in the app's own store is not looked for~app/core/device_keys.blood~s/^    (own.service != .*/    false/~the quick key that lies in the app
+device keys: the app's own goes before the shared store's~app/core/device_keys.blood~s/ \&\& ui_keys.quick_absent(shared) \&\& !ui_keys.quick_absent(own)$/ \&\& !ui_keys.quick_absent(own)/~the quick key that lies in the app
+device keys: the app's own is taken where the shared store cannot be read~app/core/device_keys.blood~s/ \&\& ui_keys.quick_absent(shared) \&\& !ui_keys/ \&\& !(ui_keys.quick(shared, false) is .Some(_)) \&\& !ui_keys/; s/^\(fn elsewhere.* needs { \)/\1ui_keys.Keys, /~no quick key is made, and none
+device keys: one is made beside an own store that cannot be read~app/core/device_keys.blood~s/{ ui_keys.quick(own, false) } else/{ match move ui_keys.quick(own, false) { .Some(k) => .Some(move k), .None => ui_keys.quick(shared, make) } } else/~no quick key is made, and none
+device keys: one is made beside a vault once the keychain opens~app/core/device_keys.blood~s/quick_of(own, shared, !vault_here)/quick_of(own, shared, true)/~a keychain that opens while it is asked
+device keys: it is told as lost by the shared store alone~app/core/device_keys.blood~s/ui_keys.quick_absent(shared) \&\& !elsewhere(own, shared)$/ui_keys.quick_absent(shared)/~the quick key that lies in the app
 device keys: a key works under no check~app/core/device_keys.blood~s/^        if n == 0 { return false }$//~a key works under the check
 device keys: a check stays open after its job~app/core/device_keys.blood~s/^    fn done() {.*$/    fn done() { }/~a key works under the check
 device keys: a lock leaves the vault's check open~app/core/device_keys.blood~s/^    fn let_go() {.*$/    fn let_go() { }/~a key works under the check
@@ -406,7 +469,7 @@ an opening has the numbers of the last~app/work.blood~/^    s.open.version += s.
 what was opened is not written~app/work.blood~s/then: .First { came } })$/then: .First { came } }); s.jobs.clear(); s.running.clear()/~a vault is shown before it is written
 the link reads before the vault is open~app/flow.blood~s/^    if s.flow.turn == .Entering { return false }$/    if s.flow.turn == .Entering { fail app.call.Fault { tag: app.call.OTHER, why: "early" } }/~a second device: added
 the column is wider than the Mac's~app/state.blood~s/^pub const COLUMN: f32 = 704.0$/pub const COLUMN: f32 = 740.0/~the grouped column
-no line between two rows~app/state.blood~s/is_row(s.lines\[i + 1\]) { 1.0 } else { 0.0 } }$/is_row(s.lines[i + 1]) { 0.0 } else { 0.0 } }/~the grouped column
+no line between two rows~app/state.blood~s/^\(fn App.high_at.*\){ 1.0 } else/\1{ 0.0 } else/~the grouped column
 a heading stands too high~app/screens/list.blood~s/s.list_pad(), top: 30.0,/s.list_pad(), top: 10.0,/~the grouped column
 what the list begins with is kept from the last frame~app/screens/list.blood~s/^    if at.first == 0 { v.col("lines"/    if false { v.col("lines"/~while an agent has access
 the real app does not read the relay map~app/core/way_out.blood~s/reads_map: true/reads_map: false/~the app's network
@@ -594,6 +657,21 @@ the vault's file unread: said to be again at the first start~app/core/stored.blo
 the vault's file unread: it is not noted~app/core/stored.blood~s/let _ = app\.device\.Disk\.write(UNREAD_BEFORE, \[\]); \.Once/.Once/~the main vault's file at the starts
 the vault's file unread: a start that reads it forgets nothing~app/core/stored.blood~s/{ if !(before is \.Some(\.None)) { app\.device\.Disk\.remove(UNREAD_BEFORE) }; return \.No }/{ return .No }/~the main vault's file at the starts
 the vault's file unread: this run's own note counts~app/core/stored.blood~s/if noted { \.Once } else { \.Again }/.Again/~the main vault's file at the starts
+main file: a damaged one is not put back~app/core/beside.blood~s/^    if reads(now) { return }$/    return/~reads as no vault is put back
+main file: one that reads is written over~app/core/beside.blood~s/^    if reads(now) { return }$//~reads and is not what it was
+main file: a copy that nothing speaks for is put back~app/core/beside.blood~s/if sum_of(c) != sum || !reads(c) { return }/if !reads(c) { return }/~reads as no vault is put back
+main file: put back over what another program did~app/core/beside.blood~s/{ if is_still(now) { let _ = app.places.put/{ if true { let _ = app.places.put/~another program deletes the vault
+main file: a sum of what is gone~app/core/beside.blood~s/if sum.is_empty() \&\& is_still(now) {/if sum.is_empty() {/~another program deletes the vault
+main file: the copy of a deleted vault stays~app/core/beside.blood~s/^    if there.is_none() { if .*/    if there.is_none() { return }/~another program deletes the vault
+main file: the app's start does not look~app/work.blood~s/^    app.beside.mend_main()$//~reads as no vault is put back
+main file: a save for one that is not what it was~app/core/inbox.blood~s/^    if base == "main" \&\& app.beside.in_doubt(main)? .*//~reads and is not what it was
+main file: the unlock takes its own vault for another~app/core/stored.blood~s/ \&\& !app.beside.was_main(blob)$//~reads and is not what it was
+main file: another vault's sum stays for ever~app/core/beside.blood~s/^        if !sum.is_empty() { m.set(VAULT_SUM.*$/        if !sum.is_empty() { if had is .Ok(.Some(o)) { if o.raw(VAULT_SUM) is .Some(v) { m.set(VAULT_SUM, v) } } }/~reads and is not what it was
+main file: the copy stays for another vault~app/core/beside.blood~s/for f in \[COPY, /for f in [/~the copy goes with the vault
+main file: no sum, and the file is taken as it is~app/core/beside.blood~s/^    if sum.is_empty() \&\& another(copy, now) { return }$//~is taken for neither
+main file: no sum, and it is saved for~app/core/beside.blood~s/{ .Some(c) => another(c, vault), .None => true }/{ _ => false }/~is taken for neither
+main file: the unlock says nothing of the file~app/core/beside.blood~s/^        if !sum.is_empty() { m.set(VAULT_SUM.*$/        let _ = sum/~is taken for neither
+main file: the copy is made at each start~app/core/beside.blood~s/if copy != .Some(now.clone()) \&\& /if /~has a copy from the first start on
 the vault's file unread: no way out at the second start~app/own_keys.blood~s/\&\& s\.main_unread == \.Again \&\&/\&\& false \&\&/~the vault's file cannot be read
 the vault's file unread: the page at the first start~app/own_keys.blood~s/s\.main_unread == \.Again \&\&/s.main_unread != .No \&\&/~the vault's file cannot be read
 backup: a file that could not be read is laid on the folder~app/screens/backup.blood~s/s\.sharing\.auto_unread = read\.unread > 0/s.sharing.auto_unread = false/~the page: a backup, a restore of it, a file that is none, an
@@ -626,7 +704,7 @@ refused: a share does not save first~app/core/share.blood~s/\.Saved => if s\.ref
 refused: it is not noted~app/saves.blood~s/^    s\.refused = fault\.is_some()$//~what the disk refused is given to nobody
 many logins: a part has no end~app/core/session.blood~s/ - from >= o\.opens_for { return false }/ - from >= 86400000000000 { return false }/~opened in parts
 many logins: the reading comes after the first part~app/core/session.blood~s/ - from >= o\.opens_for { return false }/ - from >= o.opens_for { return true }/~opened in parts
-many logins: a Lock between two parts is not heeded~app/work.blood~s/^    if !s\.open\.there() { s\.leave_unlock(); return }$/    if !s.open.there() { return }/~while a large vault opens
+many logins: a Lock between two parts is not heeded~app/work.blood~s/^    if !s\.open\.there() { s\.end_found(); s\.leave_unlock(); return }$/    if !s.open.there() { return }/~while a large vault opens
 many logins: a page with a new key is not locked after~app/work.blood~s/s\.locks_after = s\.is_running("open"); return/return/~a new key's page
 many logins: the list shows before that Lock~app/work.blood~s/^fn App\.cover_due(mut s: App) { if s\.lock_due()/fn App.cover_due(mut s: App) { if false/~a new key's page
 many logins: a second Lock takes the page away~app/work.blood~s/^            if !(s\.locks_after \&\& s\.open\.there() \&\& s\.after_page()) {$/            if true {/~a new key's page

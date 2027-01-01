@@ -113,7 +113,9 @@ A phone or a Mac filled from a backup has the slots and the mark, but not the ke
 
 ## Can the checks fail?
 
-27 mistakes put into the app, one at a time (`broken_app.py`): 27 of 27 seen by its tests. 11 put into the core on 27 December (`broken.sh`): 10 of 11 (`at-9ad025cc.md`). And every row above marked * was red before its mend.
+27 mistakes put into the app, one at a time (`broken_app.py`): 27 of 27 seen by its tests. 11 put into the core (`broken.sh`), on 1 January on a fresh core of b92114d21: 10 of 11, the same as on 27 December (`at-9ad025cc.md`); not seen is `tie`, which of two versions of one second is taken first. And every row above marked * was red before its mend.
+
+**The update in place on real devices:** `in-place-on-devices.md`.
 
 ## Open
 

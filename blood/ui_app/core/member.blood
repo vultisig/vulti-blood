@@ -73,6 +73,9 @@ pub fn Ship.save(s: Ship) -> bool needs { app.device.Disk } {
 }
 /// One of the owner's devices has that identity: which. 0: none.
 pub fn Ship.device(s: Ship, pin: [u8]) -> u8 { for r in s.roster { if app.pair.same(r.1, pin) { return r.0 } }; 0 }
+/// The owner's devices of whom nobody has said yet where they are, by number and key. One that took another's place is among them: its package is taken at a Get, after
+/// the session that it came by had said where all are, and what was known of that number is not its own (`accept_from`).
+pub fn Ship.unplaced(s: Ship) -> str { let t = ""; for r in s.roster { if s.book.of(r.0).is_none() { t.push("${r.0} ${std.enc.hex_str(std.crypto.sha256(r.1))} ") } }; t }
 /// A package of `version` and `seq` has newer content than this (`isOlder`).
 fn Ship.older(s: Ship, version: u64, seq: u64) -> bool { version > s.version || (version == s.version && seq > s.seq) }
 

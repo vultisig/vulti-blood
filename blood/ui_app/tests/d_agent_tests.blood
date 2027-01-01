@@ -11,7 +11,7 @@ fn tool(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, nam
     // The health report that each change asks for is not made here.
     s.running = []
     s.items.report_due = false
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     told(d, n)
 }
 
@@ -28,7 +28,7 @@ fn told(d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, n: u64) -> str {
 /// The site's page in a browser that has the extension.
 fn page(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, host: str) -> str needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } {
     let n = app.doors.lay(d, .Browser, true, std.bytes.Bytes.from_vec(std.bytes.of_str("{\"type\":\"agent-fill\",\"host\":\"$host\"}")))
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     let b = app.doors.answer_of(d, n) ?? { return "-" }
     std.text.from_utf8_lossy(b)
 }
@@ -38,10 +38,10 @@ fn press(mut s: app.App, move m: app.system.Msg) needs { app.device.Disk, app.de
     let c = ui.Cmds.new<app.Msg>()
     app.on(mut s, .System { msg: move m }, mut c)
     for t in move std.mem.replace(mut s.todo, []) { if move t is .System { work } { app.system.work(mut s, work)? } }
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
 }
 
-fn esc(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } { let c = ui.Cmds.new<app.Msg>(); app.on(mut s, .Escape, mut c); app.system.turn(mut s) }
+fn esc(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } { let c = ui.Cmds.new<app.Msg>(); app.on(mut s, .Escape, mut c); app.d_work_tests.one_turn(mut s) }
 
 fn id_of(s: app.App, user: str, host: str) -> str { for e in s.open.contents.entries { if e.username == user && e.host == host { return e.id.clone() } }; "" }
 fn password_of(s: app.App, id: str) -> str { if s.entry(id) is .Some(i) { s.open.contents.entries[i].password.clone() } else { "" } }
@@ -56,7 +56,7 @@ fn between(t: str, a: str, b: str) -> str {
 /// Access to `ids` for a day.
 fn allow(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, ids: Vec<str>) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     let n = lay(d, r#"{"id":1,"method":"tools/call","params":{"name":"vulti_request_access","arguments":{"reason":"a test"}}}"#)
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     assert s.sheet == (app.Sheet.System { sheet: .AgentAccess })
     s.now += 2
     press(mut s, .Minutes { n: 1440 })?
@@ -80,7 +80,7 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
             let h = lay(d, r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#)
             let l = lay(d, r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#)
             let q = lay(d, r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#)
-            app.system.turn(mut s)
+            app.d_work_tests.one_turn(mut s)
             assert told(d, h).contains("\"serverInfo\"") && told(d, q) == ""
             let t = told(d, l)
             let count: u64 = 0
@@ -91,7 +91,7 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
 
             // The sheet: every login that has a password, none ticked that is not at risk; Allow does nothing at once.
             let a = lay(d, r#"{"id":3,"method":"tools/call","params":{"name":"vulti_request_access","arguments":{"reason":"tidy up"}}}"#)
-            app.system.turn(mut s)
+            app.d_work_tests.one_turn(mut s)
             let w = app.walk.Walk.new(std.mem.replace(mut s, app.App.new(app.words.Words.english())), "")
             w.draw()
             let tree = ""
@@ -110,7 +110,7 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
             s.now += 30
             let c = ui.Cmds.new<app.Msg>()
             app.on(mut s, .Submit, mut c)
-            app.system.turn(mut s)
+            app.d_work_tests.one_turn(mut s)
             assert told(d, a) == "-" && s.system.grant.is_none()
             // A tick for a login that is not on the sheet is none.
             press(mut s, .Tick { what: .One { id: "00c0ffee" } })?
@@ -133,7 +133,7 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
             for k in 0..3 {
                 assert tool(mut s, d, "request_access", r#"{"reason":"x"}"#) == "-" && s.sheet != .None
                 s.now += 3
-                if k == 0 { esc(mut s) } else if k == 1 { assert !app.system.agent_waits(s); s.sheet = .None; assert app.system.agent_waits(s); app.system.turn(mut s); assert !app.system.agent_waits(s) } else { press(mut s, .Tick { what: .None })?; press(mut s, .Allow)?; assert s.system.asking.is_some(); esc(mut s) }
+                if k == 0 { esc(mut s) } else if k == 1 { assert !app.system.agent_waits(s); s.sheet = .None; assert app.system.agent_waits(s); app.d_work_tests.one_turn(mut s); assert !app.system.agent_waits(s) } else { press(mut s, .Tick { what: .None })?; press(mut s, .Allow)?; assert s.system.asking.is_some(); esc(mut s) }
                 assert s.system.asking.is_none() && s.sheet == .None
             }
             let t = tool(mut s, d, "request_access", r#"{"reason":"x"}"#)
@@ -169,14 +169,14 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
             assert page(mut s, d, "bank.com.evil.example") == r#"{"ok":true,"fill":null}"# && page(mut s, d, "shop.example") == r#"{"ok":true,"fill":null}"#
             // Not to a helper that no browser started, and that does not spend it.
             let x = app.doors.lay(d, .Browser, false, std.bytes.Bytes.from_vec(std.bytes.of_str(r#"{"type":"agent-fill","host":"bank.com"}"#)))
-            app.system.turn(mut s)
+            app.d_work_tests.one_turn(mut s)
             assert std.text.from_utf8_lossy(app.doors.answer_of(d, x) ?? std.bytes.Bytes.new()) == r#"{"ok":true,"fill":null}"#
             let f = page(mut s, d, "www.bank.com")
             assert f.contains("\"current\":\"$SECRET\"") && f.contains("\"new\":\"$new\"") && f.contains("\"form\":\"change\"")
             // Once.
             assert page(mut s, d, "bank.com") == r#"{"ok":true,"fill":null}"#
             let _ = app.doors.lay(d, .Browser, true, std.bytes.Bytes.from_vec(std.bytes.of_str("{\"type\":\"agent-filled\",\"rotation\":\"$rotation\",\"filled\":{\"username\":true,\"current_password\":true,\"new_password_fields\":2}}")))
-            app.system.turn(mut s)
+            app.d_work_tests.one_turn(mut s)
             let k = tool(mut s, d, "commit_rotation", "{\"rotation_id\":\"$rotation\"}")
             assert k.contains("committed") && !k.contains(new)
             assert password_of(s, ada) == new && s.open.contents.pending.is_empty() && s.entry(ada) is .Some(i) && s.open.contents.entries[i].password_history[0].password == SECRET && s.open.contents.entries[i].notes == "note"
@@ -209,7 +209,7 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
         5 => {
             // A lock while the sheet is up is a no; one while there is access pauses it.
             let n = lay(d, r#"{"id":1,"method":"tools/call","params":{"name":"vulti_request_access","arguments":{"reason":"x"}}}"#)
-            app.system.turn(mut s)
+            app.d_work_tests.one_turn(mut s)
             assert s.system.asking.is_some() && app.system.keeps_open(s)
             assert app.system.keeps_open(s)
             esc(mut s)
@@ -221,7 +221,7 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
             let m = lay(d, r#"{"id":1,"method":"tools/call","params":{"name":"vulti_request_access","arguments":{"reason":"more"}}}"#)
             s.running = []
             s.items.report_due = false
-            app.system.turn(mut s)
+            app.d_work_tests.one_turn(mut s)
             assert s.system.asking.is_some()
             allow_after_lock(mut s, d, m)
             assert held(s.system.desk) == 0
@@ -245,7 +245,7 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
             assert tool(mut s, d, "start_rotation", "{\"login_id\":\"$bob\"}").contains("rotation_id") && s.open.contents.pending.len() == 1
             // The access runs out by itself.
             s.now += 86401
-            app.system.turn(mut s)
+            app.d_work_tests.one_turn(mut s)
             assert s.system.grant.is_none() && tool(mut s, d, "list_logins", "{}").contains("No access yet")
         }
         7 => {
@@ -266,11 +266,11 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
             // While the health report is being made, the tools that show what is at risk wait; the others do not.
             s.running = [app.Running { id: 1, span: .Vault, what: "items" }]
             let a = lay(d, r#"{"id":1,"method":"tools/call","params":{"name":"vulti_list_logins","arguments":{}}}"#)
-            app.system.turn(mut s)
+            app.d_work_tests.one_turn(mut s)
             assert told(d, a) == "-"
             s.running = []
             s.items.report_due = false
-            app.system.turn(mut s)
+            app.d_work_tests.one_turn(mut s)
             assert told(d, a).contains("No access yet")
             // Another sheet is up: the question waits, and no text that is being typed goes.
             s.sheet = .Login { id: "" }
@@ -280,7 +280,7 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
             assert !app.system.agent_waits(s)
             s.sheet = .None
             assert app.system.agent_waits(s)
-            app.system.turn(mut s)
+            app.d_work_tests.one_turn(mut s)
             assert s.sheet == (app.Sheet.System { sheet: .AgentAccess })
             // One question at a time: another program's is refused.
             assert tool(mut s, d, "request_access", r#"{"reason":"y"}"#).contains("did not allow")
@@ -295,7 +295,7 @@ fn held(desk: u64) -> u64 { std.hot.with_box<agent.desk.Desk, u64>(desk) { x => 
 fn allow_after_lock(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, n: u64) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } {
     s.close()
     s.rest()
-    app.system.turn(mut s)
+    app.d_work_tests.one_turn(mut s)
     let t = told(d, n)
     assert t.contains("\"isError\":true") && s.system.asking.is_none() && s.sheet == .None
 }
@@ -404,7 +404,7 @@ layer Says(kept: std.sync.Shared<std.sync.Mutex<Number>>): app.host.Host {
     fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
     fn leave(_ticket: u64) { }
     fn end(move _a: ui_shell.jobs.Answer) { }
-    fn now(ask: app.host.Now) -> app.host.Said {
+    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Boot { return app.host.standing() }
         match ask {
             .Kept { key } => if key == "agentGrantMinutes" { .Text { text: "${kept.with_mutex { mut x => x.n }}" } } else { .No }
             .Keep { key, value } => { assert key == "agentGrantMinutes"; kept.with_mutex { mut x => x.n = value }; .Yes }

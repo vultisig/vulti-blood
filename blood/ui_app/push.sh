@@ -15,7 +15,7 @@ root=$(git -C "$here" rev-parse --show-toplevel)
 [ -z "$(git -C "$root" status --porcelain --untracked-files=no)" ] || { echo "push: commit or put aside what is changed first" >&2; exit 2; }
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 # No test, a Mac's above all, ever opens the installed app's folder or keychain: every workspace made here is held to the trial names.
-unset VB_OVER_INSTALLED VB_KIND VB_FOR REPLACES_RELEASED VB_TRIAL
+unset VB_OVER_INSTALLED VB_KIND VB_FOR REPLACES_RELEASED VB_TRIAL VB_DRY_RUN
 held() { python3 "$root/release/names.py" --check "$1" || { echo "push: $1 has not the names of a test build" >&2; exit 1; }; }
 export GIT_COMMITTER_NAME=vulti-admin GIT_COMMITTER_EMAIL=32980929+vulti-admin@users.noreply.github.com
 # The verdicts on what stays in memory hold for the machine code of this compiler and this LLVM: both are said.
@@ -25,13 +25,29 @@ echo "push: $(blood --version), SHA-256 $(sha256sum < "$(command -v blood)" | cu
 # The workspaces are made anew each time; what Blood has compiled of them before stays in stores of our own (db.sh says why), one for each workspace's path. They answer by the content of each source, and the program is the same, byte for byte, with them and without (VB_DB=off).
 db_app=$("$here/db.sh" push-app "$ws"); db_mac=$("$here/db.sh" push-mac "$ws.mac")
 tested= commit= short=
+# The one line that changes main. VB_HOLD=<folder>: this tree waits for a word from outside before it goes out. The word is of this tree alone, in the file with the
+# name of the commit it began with: "go", or anything else for no; asked before every try. On 2027-01-01 a word for the next tree let the one before it out.
+began=$(git -C "$root" rev-parse HEAD)
+out() {
+    if [ -n "${VB_HOLD:-}" ]; then
+        [ -s "$VB_HOLD/$began" ] || echo "push: held; the word goes into $VB_HOLD/$began"
+        until [ -s "$VB_HOLD/$began" ]; do sleep "${VB_HOLD_EACH:-5}"; done
+        [ "$(cat "$VB_HOLD/$began")" = go ] || { echo "push: the word for $began is no; nothing is pushed" >&2; exit 1; }
+    fi
+    git -C "$root" push -q origin HEAD:main
+}
 # No screen names another system's settings, keys or lock.
 python3 "$here/names.py" || { echo "push: a text that names something of a Mac's has no row in core/os.blood" >&2; exit 1; }
 # Every disk that a program gives the core can say whether a file is there (a save asks); every symbol has a shape on the systems that lack Apple's.
 python3 "$here/disks.py" || { echo "push: a disk without checked_read or checked_remove" >&2; exit 1; }
+python3 "$here/fields.py" || { echo "push: a field of a slot that is written and not read would stop every save" >&2; exit 1; }
 python3 "$here/symbols.py" || { echo "push: a symbol without a shape" >&2; exit 1; }
 # Every script can be read by macOS's own sh: Linux' reads what that one does not (checks/sh32.py).
 python3 "$root/checks/sh32.py" || { echo "push: a script that the sh of a Mac cannot read" >&2; exit 1; }
+# The file name of every package a release makes, without building one: one that release/check.py refuses stops here (release/file_names.py; under a second).
+python3 "$root/release/file_names.py" > "$ws.names" || { grep '^file_names' "$ws.names" >&2; echo "push: a release's package has a name that no release may have" >&2; exit 1; }
+# A tree that is held goes out by its own word alone.
+sh "$root/checks/push-hold.sh" || { echo "push: a held tree may go out by another's word" >&2; exit 1; }
 # One place names the compiler, and everything that builds Blood refuses another (scripts/compiler-check.sh; seconds).
 sh "$root/scripts/compiler-check.sh" || { echo "push: something builds with another compiler than release/pins'" >&2; exit 1; }
 # Every icon and the app's own mark are Vulti Blood's red shield (decision 90): under a second.
@@ -87,7 +103,7 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     if [ -n "$tested" ]; then
         # Nothing came that the program is built from: pushed at once, before main moves again.
         if ! git -C "$root" diff --name-only "$commit" HEAD | grep -qE '^(blood|mac/blood-ffi|mac/ui-shell/extensions/fill)/'; then
-            git -C "$root" push -q origin HEAD:main && { echo "push: pushed; what came since the test is not in the program"; exit 0; }
+            out && { echo "push: pushed; what came since the test is not in the program"; exit 0; }
             continue
         fi
     fi
@@ -99,7 +115,7 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     if [ "$now" = "$tested" ]; then
         # The same files as were tested: that test stands.
         commit=$(git -C "$root" rev-parse HEAD)
-        git -C "$root" push -q origin HEAD:main && { echo "push: pushed; the files are those that were tested"; exit 0; }
+        out && { echo "push: pushed; the files are those that were tested"; exit 0; }
         continue
     fi
     # What only a Mac links is compiled beside the tests, up to Apple's linker: nothing else here would notice a mistake in it.
@@ -137,7 +153,7 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     rm -rf "$ws.others" "$ws.mac" "$ws.steps" "$ws.fill" "$ws.next" "$ws.next.said"
     [ $good = 1 ] || exit 1
     tested=$now; commit=$(git -C "$root" rev-parse HEAD)
-    if git -C "$root" push -q origin HEAD:main; then
+    if out; then
         [ -n "$short" ] || { echo "push: pushed"; exit 0; }
         echo "push: pushed after the tests of what changed; now all of them, on what was pushed"
         (cd "$ws" && env ${db_app:+BLOOD_DB="$db_app"} blood test app --skip-tag slow --slowest 6 < /dev/null) && { echo "push: all green"; exit 0; }

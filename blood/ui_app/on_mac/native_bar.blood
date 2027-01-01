@@ -12,7 +12,7 @@ fn has_page_bar(last: Page) -> bool {
         },
         .Sharing { page } => match page {
             .Backup | .Share | .ShareKind { .. } | .Member { .. } => true,
-            .Rename => false,
+            .Rename | .Colour => false,
         },
         _ => true,
     }

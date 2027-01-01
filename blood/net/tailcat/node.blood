@@ -14,6 +14,8 @@ pub const QR_PORT: u16 = 47823
 pub const SYNC_PORT: u16 = 47824
 
 /// "meow", a type: 1 the hello, 2 the answer.
+/// A device that was not heard for so long and is now: the way is back.
+const SILENCE: u64 = 1000
 const MEOW: [u8; 4] = ['m', 'e', 'o', 'w']
 const HELLO_LEN: u64 = 69
 const HELLO_EVERY: u64 = 1000
@@ -24,6 +26,14 @@ const HELLO_FOR: u64 = 10_000
 /// at all (derp, Recv). A relay says something every minute.
 const JOIN_FOR: u64 = 10_000
 const RELAY_FOR: u64 = 120_000
+/// A relay that is asked whether it is still there has so long to answer, and is asked with these bytes.
+const ANSWERS_IN: u64 = 1_500
+/// A connection to the relay that is no older is not asked because somebody knocks twice.
+const FRESH: u64 = 5_000
+const KNOCK_ANSWERS_IN: u64 = 5_000
+const KNOCKS_REST: u64 = 60_000
+const KNOCKS_REST_MOST: u64 = 1_800_000
+const STILL: [u8; 8] = [0x76, 0x75, 0x6c, 0x74, 0x69, 0x3f, 0, 0]
 /// How long to wait before joining again: the failures in a row squared times this, up to the most, and that by half or by
 /// half more (Tailscale's util/backoff, with magicsock's limit).
 const BACK_OFF: u64 = 10
@@ -42,6 +52,9 @@ const SILENT_FOR: u64 = 300_000
 const MAX_WAITING: u64 = 262_144
 /// The same for datagrams the network did not take yet. Tailscale asks the system for 7 MB; a burst of ours is a TCP window.
 const MAX_OUTGOING: u64 = 2_097_152
+
+/// Of the places a peer names before it may go directly, so many are kept.
+const NAMED_MOST: u64 = 32
 
 /// STUN: again after so long without an answer, so often; what it told is fresh so long, and asked for again every 20 to 26 s.
 const STUN_AGAIN: u64 = 300
@@ -117,6 +130,10 @@ linear struct Peer {
     heard: u64,
     /// It has the pre-shared key: a packet of its came out of the tunnel.
     known: bool,
+    /// The program has said of a connection with it that it may go directly (`kin`).
+    kin: bool,
+    /// What it last said of where it is; nothing is done with it before `may`.
+    named: Vec<disco.End>,
 }
 
 pub linear struct Node {
@@ -134,6 +151,12 @@ pub linear struct Node {
     began: u64,
     /// When the relay last said anything.
     relay_heard: u64,
+    /// It was asked whether it is still there (`doubt`), and has to answer by then; whether it was asked for a second knock alone.
+    doubted: Option<u64>,
+    for_knock: bool,
+    /// No knock has it asked before then, and how long the last such pause was.
+    knocks_at: u64,
+    knocks_rest: u64,
     /// The last time anyone told.
     clock: u64,
     /// What to go on with once the relay lets us in.
@@ -156,6 +179,8 @@ pub linear struct Node {
     out_bytes: u64,
     /// Who may say hello to a server; anyone while there is none.
     welcome: Vec<[u8; 32]>,
+    /// Every peer may go directly, from its first word on, as in tailcat itself.
+    anyone: bool,
 }
 
 /// The address a key has inside: tailcat's prefix and the key's first ten
@@ -213,7 +238,7 @@ fn make(private: [u8; 32], psk: [u8; 32], relay_host: str, server: bool, o: tcp6
     }
     Node {
         relay, private: kept(private), psk: kept(psk), public, disco: disco_public(private), server, peers: Vec.new_linear<Peer>(), stack,
-        state: State.Joining, hello_at: 0, began: now, relay_heard: now, clock: now, resume: if server { .Up } else { .Calling }, failures: 0, again_at: 0, joined_at: now, let_in: false, answered: .None, answers: 0, place: 0, ping: [], pongs: 0, own: Own {}, out: [], out_bytes: 0, welcome: [],
+        state: State.Joining, hello_at: 0, began: now, relay_heard: now, doubted: .None, for_knock: false, knocks_at: 0, knocks_rest: 0, clock: now, resume: if server { .Up } else { .Calling }, failures: 0, again_at: 0, joined_at: now, let_in: false, answered: .None, answers: 0, place: 0, ping: [], pongs: 0, own: Own {}, out: [], out_bytes: 0, welcome: [], anyone: false,
     }
 }
 
@@ -227,7 +252,7 @@ pub fn Node.client(a: tcaddr.Address, private: [u8; 32], relay_host: str, now: u
             fail e
         },
     }
-    n.peers.push_linear(Peer { key: a.server, inner: inner_address(a.server), tunnel: t, disco: a.disco, path_key: path_key(private, a.disco), path: disco.Path.new(), call: false, heard: now, known: false })
+    n.peers.push_linear(Peer { key: a.server, inner: inner_address(a.server), tunnel: t, disco: a.disco, path_key: path_key(private, a.disco), path: disco.Path.new(), call: false, heard: now, known: false, kin: false, named: [] })
     n
 }
 
@@ -239,6 +264,37 @@ pub fn Node.server(private: [u8; 32], psk: [u8; 32], relay_host: str, now: u64) 
 
 /// The other end of that connection is one of ours: it is offered as much room as this side takes itself.
 pub fn Node.ours(mut n: Node, c: tcp6.Id) { n.stack.ours(c) }
+
+/// Direct paths are for whom the program names by a connection (`kin`), and everything else goes through the relay; after this they are for everyone.
+pub fn Node.anyone(mut n: Node) { n.anyone = true }
+
+/// The other end of that connection may be reached directly, or no longer. Only a connection inside the tunnel can say so, and its peer has the keys by then.
+pub fn Node.kin(mut n: Node, c: tcp6.Id, yes: bool, now: u64, mut tx: std.bytes.Bytes) needs { std.sys.Random } {
+    let .Some((inner, _)) = n.stack.peer(c) else { return }
+    let .Some(i) = by_inner(n, inner) else { return }
+    if n.peers[i].kin == yes { return }
+    if !yes { no_kin(mut n, i); return }
+    n.peers[i].kin = true
+    if !may(n, i) || !n.own.on { return }
+    // Both at once: where it said it is, and where this one is.
+    try_paths(mut n, i, disco.Todo { call: true }, now, mut tx)
+    try_named(mut n, i, now, mut tx)
+}
+
+fn try_named(mut n: Node, i: u64, now: u64, mut tx: std.bytes.Bytes) needs { std.sys.Random } {
+    let t = n.peers[i].path.called(std.mem.replace(mut n.peers[i].named, []), now)
+    try_paths(mut n, i, t, now, mut tx)
+}
+
+fn no_kin(mut n: Node, i: u64) {
+    n.peers[i].kin = false
+    if n.anyone { return }
+    n.peers[i].path = disco.Path.new()
+    n.peers[i].call = false
+}
+
+/// Whether anything is said to this peer of where this node is, or sent to where it says it is.
+fn may(n: Node, i: u64) -> bool { n.anyone || n.peers[i].known && n.peers[i].kin }
 
 /// Takes connections to `port` from now on; before, and after `unlisten`, they are refused.
 pub fn Node.listen(mut n: Node, port: u16) { n.stack.listen(port) }
@@ -321,6 +377,29 @@ pub fn Node.lost(mut n: Node, now: u64) needs { std.sys.Random } {
     broke(mut n, .Failed)
 }
 
+/// Somebody else has just come to that relay, so it can be reached, and this connection to it may be one from before the network was away: then nothing comes by it until
+/// the relay sends again what it sent meanwhile, or nothing goes until this system does, half a minute later after one of 45 seconds. It is asked, and joined anew if it does not answer:
+/// that alone says that it goes both ways.
+pub fn Node.doubt(mut n: Node, now: u64, mut tx: std.bytes.Bytes) {
+    if !n.let_in || !(n.state is .Up | .Calling) { return }
+    if n.doubted is .Some(t) {
+        // Asked for a knock already: the same answer, with less patience.
+        if n.for_knock { n.for_knock = false; n.doubted = .Some(std.num.min(t, now + ANSWERS_IN)) }
+        return
+    }
+    try { n.relay.ping(STILL, mut tx)? } catch { e => { let _: derp.Error = e; return } }
+    n.doubted = .Some(now + ANSWERS_IN)
+    n.for_knock = false
+}
+
+/// Somebody says hello again, so what we answered did not get there: our words may go no further than this system, while the relay's come. Anybody can say hello, and over a slow
+/// way twice without need: so the relay has more time to answer, and each time that it did not the next pause is twice as long.
+fn knocked_again(mut n: Node, now: u64, mut tx: std.bytes.Bytes) {
+    if now < n.joined_at + FRESH || now < n.knocks_at || n.doubted.is_some() { return }
+    n.doubt(now, mut tx)
+    if n.doubted.is_some() { n.doubted = .Some(now + KNOCK_ANSWERS_IN); n.for_knock = true }
+}
+
 /// After `Failed` or `RelaySilent`: when to open a new connection to the relay and call `rejoin`.
 pub fn Node.rejoin_at(n: Node) -> Option<u64> { if n.state is .Failed | .RelaySilent { .Some(n.again_at) } else { .None } }
 
@@ -338,6 +417,7 @@ pub fn Node.rejoin(mut n: Node, relay_host: str, now: u64, mut tx: std.bytes.Byt
     }
     tx.clear()
     n.relay.start(mut tx)
+    n.doubted = .None
     n.state = .Rejoining
     n.let_in = false
     n.clock = now
@@ -400,7 +480,8 @@ pub fn Node.receive(mut n: Node, data: [u8], now: u64, wall: std.time.Timestamp,
             },
             .Packet { from, data: d } => packet(mut n, from, d, now, wall, mut tx),
             // Of no use to a client: the server may come back within its 10 seconds.
-            .Gone { .. } | .Pong { .. } | .Health { .. } | .Restarting { .. } => {},
+            .Pong { data } => if data == STILL { n.doubted = .None; n.knocks_at = 0; n.knocks_rest = 0 },
+            .Gone { .. } | .Health { .. } | .Restarting { .. } => {},
         }
     }
     n.poll(now, wall, mut tx)
@@ -415,6 +496,7 @@ fn packet(mut n: Node, from: [u8; 32], d: [u8], now: u64, wall: std.time.Timesta
         if d.len() < HELLO_LEN || std.bytes.eq(d[37..69], [0u8; 32]) { return }
         if n.welcome.len() > 0 && !n.welcome.contains(from) { return }
         let known = by_key(n, from).is_some()
+        if known { knocked_again(mut n, now, mut tx) }
         if welcome(mut n, from, d[37..69], now) {
             put(mut n, from, [MEOW[0], MEOW[1], MEOW[2], MEOW[3], 2], mut tx)
             if !known && by_key(n, from) is .Some(i) { call(mut n, i, mut tx) }
@@ -449,6 +531,7 @@ fn inside(mut n: Node, i: u64, d: [u8], now: u64, wall: std.time.Timestamp, mut 
     for x in move out { carry(mut n, i, move x, now, mut tx) }
     for x in inner {
         n.peers[i].known = true
+        if now > n.peers[i].heard + SILENCE { n.stack.hurry(n.peers[i].inner, now) }
         n.peers[i].heard = now
         // From its own address to ours, and nothing else (AllowedIPs).
         if x.len() >= 40 && std.bytes.eq(x[8..24], n.peers[i].inner) { n.stack.receive(x, now) }
@@ -477,6 +560,7 @@ fn fling(mut n: Node, to: disco.End, move d: Vec<u8>) {
 
 /// The pings a path asks for, and the call through the relay: at once if what STUN told is fresh, else after asking again.
 fn try_paths(mut n: Node, i: u64, t: disco.Todo, now: u64, mut tx: std.bytes.Bytes) needs { std.sys.Random } {
+    if !may(n, i) { return }
     let me = n.public
     for e in t.pings {
         let .Some(id) = number() else { return }
@@ -500,6 +584,7 @@ fn number() -> Option<[u8; 12]> needs { std.sys.Random } {
 /// Tells a peer, through the relay, where this node may be reached.
 fn call(mut n: Node, i: u64, mut tx: std.bytes.Bytes) needs { std.sys.Random } {
     n.peers[i].call = false
+    if !may(n, i) { return }
     let ends = own_ends(n)
     if ends.len() > 0 { say_disco(mut n, i, disco.Message.CallMeMaybe { ends }, .None, mut tx) }
 }
@@ -622,6 +707,9 @@ fn look_around(mut n: Node, now: u64, mut tx: std.bytes.Bytes) needs { std.sys.R
         } else if n.own.tries < STUN_TRIES { stun_again(mut n, now) } else { stun_done(mut n, now, mut tx) }
     } }
     for i in 0..n.peers.len() {
+        // Its last connection is over: the next one is asked about anew.
+        if n.peers[i].kin && !n.stack.talks(n.peers[i].inner) { no_kin(mut n, i) }
+        if n.own.on && !n.peers[i].named.is_empty() && may(n, i) { try_named(mut n, i, now, mut tx) }
         let t = n.peers[i].path.poll(now)
         try_paths(mut n, i, t, now, mut tx)
     }
@@ -629,6 +717,7 @@ fn look_around(mut n: Node, now: u64, mut tx: std.bytes.Bytes) needs { std.sys.R
 
 /// A disco message, from an address or through the relay.
 fn disco_message(mut n: Node, i: u64, d: [u8], from: Option<disco.End>, now: u64, mut tx: std.bytes.Bytes) needs { std.sys.Random } {
+    if from is .Some(_) { if !may(n, i) { return } }
     let got: Option<disco.Message> = if n.peers[i].path_key is .Some(k) { k.with_bytes { b => opened(b, d) } } else { .None }
     match got {
         .Some(.Ping { tx: id, .. }) => {
@@ -636,6 +725,7 @@ fn disco_message(mut n: Node, i: u64, d: [u8], from: Option<disco.End>, now: u64
             // As Tailscale names a relay: 127.3.3.40, and the region's number for a port.
             let place = n.place
             say_disco(mut n, i, disco.Message.Pong { tx: id, from: from ?? disco.v4(127, 3, 3, 40, place) }, from, mut tx)
+            if from is .Some(e) { if n.peers[i].path.back(e, now) { try_paths(mut n, i, disco.Todo { pings: [e] }, now, mut tx) } }
         },
         .Some(.Pong { tx: id, .. }) => {
             if n.ping.contains(id) {
@@ -643,9 +733,12 @@ fn disco_message(mut n: Node, i: u64, d: [u8], from: Option<disco.End>, now: u64
                 n.pongs = n.pongs + 1
             }
             if from is .Some(e) { let _ = n.peers[i].path.pong(id, e, now) }
+            n.stack.hurry(n.peers[i].inner, now)
         },
         // Only the relay brings these.
-        .Some(.CallMeMaybe { ends }) => if from is .None && n.own.on {
+        .Some(.CallMeMaybe { ends }) => if from is .None && !may(n, i) {
+            n.peers[i].named = ends[..std.num.min(ends.len(), NAMED_MOST)].to_vec()
+        } else if from is .None && n.own.on {
             let t = n.peers[i].path.called(ends, now)
             try_paths(mut n, i, t, now, mut tx)
         },
@@ -733,7 +826,7 @@ fn welcome(mut n: Node, from: [u8; 32], theirs: [u8], now: u64) -> bool {
     let look: [u8; 32] = [0; 32]
     let _ = std.slice.copy_bytes(mut look, theirs)
     let k: Option<std.crypto.Secret<[u8; 32]>> = n.private.with_bytes { mine => path_key_of(mine, look) }
-    let p = Peer { key: from, inner: inner_address(from), tunnel: t, disco: look, path_key: k, path: disco.Path.new(), call: false, heard: now, known: false }
+    let p = Peer { key: from, inner: inner_address(from), tunnel: t, disco: look, path_key: k, path: disco.Path.new(), call: false, heard: now, known: false, kin: false, named: [] }
     if place is .Some(i) {
         forget(std.mem.replace(mut n.peers.items[i], move p))
     } else {
@@ -802,6 +895,7 @@ pub fn Node.usable(n: Node) -> bool { going(n, n.clock) }
 pub fn Node.next(n: Node) -> Option<u64> {
     let at = std.u64.MAX
     if !(n.state is .Failed | .NoAnswer | .RelaySilent) { at = if n.state is .Calling { n.hello_at } else { relay_limit(n) } }
+    if n.doubted is .Some(t) { if n.let_in { at = std.num.min(at, t) } }
     if going(n, n.clock) {
         if n.stack.next() is .Some(t) { at = std.num.min(at, t) }
         if n.own.on {
@@ -818,6 +912,16 @@ pub fn Node.next(n: Node) -> Option<u64> {
 pub fn Node.poll(mut n: Node, now: u64, wall: std.time.Timestamp, mut tx: std.bytes.Bytes) needs { std.sys.Random } {
     n.clock = now
     if !(n.state is .Failed | .NoAnswer | .RelaySilent) && now >= relay_limit(n) { broke(mut n, .RelaySilent) }
+    if n.doubted is .Some(t) {
+        if !n.let_in { n.doubted = .None } else if now >= t {
+            n.doubted = .None
+            if n.for_knock {
+                n.knocks_rest = std.num.clamp(n.knocks_rest * 2, KNOCKS_REST, KNOCKS_REST_MOST)
+                n.knocks_at = now + n.knocks_rest
+            }
+            broke(mut n, .RelaySilent)
+        }
+    }
     if n.state is .Calling && now >= n.hello_at {
         if now >= n.began + HELLO_FOR {
             n.state = .NoAnswer
@@ -870,6 +974,8 @@ pub fn Node.write_near(mut n: Node, c: tcp6.Id, data: [u8]) -> u64 { n.stack.wri
 /// How much `write` would take.
 pub fn Node.room(n: Node, c: tcp6.Id) -> u64 { n.stack.writable(c) }
 pub fn Node.read(mut n: Node, c: tcp6.Id, mut into: std.bytes.Bytes, max: u64) -> u64 { n.stack.read(c, mut into, max) }
+/// Bytes the other side has acknowledged on it, since it began.
+pub fn Node.acked(n: Node, c: tcp6.Id) -> u64 { n.stack.acked(c) }
 pub fn Node.unsent(n: Node, c: tcp6.Id) -> u64 { n.stack.unsent(c) }
 pub fn Node.close_write(mut n: Node, c: tcp6.Id) { n.stack.close_write(c) }
 pub fn Node.release(mut n: Node, c: tcp6.Id) { n.stack.release(c) }

@@ -1,6 +1,6 @@
 #!/bin/bash
 # runner.sh PROGRAMS STEP      on a real Windows, in Git Bash: one of the checks of reports/windows/needs-windows.md. PROGRAMS: runner-build.sh's folder.
-#   keys | port | times | door | accounts | pictures | web | walk | installer | msi | hand | browsers | fill | anew | never | toolkit | fault | window     what each says is in its lines
+#   keys | port | times | door | accounts | pictures | web | walk | installer | msi | hand | browsers | fill | anew | never | killed | quit | looks | tests | fuzz | toolkit | fault | window     what each says is in its lines
 #   rust                       builds the released app's crates here (mac/differential), for the two below
 #   cases                      the core's cases, 24 groups, two seeds, answered by the Rust of this machine. They are piped, never written to a file.
 #   speed                      the app's calls, Blood beside the Rust
@@ -23,8 +23,8 @@ pictures) bash "$here/pictures.sh" "$p/keys-port.exe" 2>&1 | tee "$t/said"; r=$?
 web) bash "$here/web.sh" "$p" 2>&1 | tee "$t/said"; r=$?; say "a page of the web: $(tail -1 "$t/said")"; exit $r ;;
 walk) bash "$root/blood/ui_app/walk.sh" "$p/vulti.exe" "$t/walk" > "$t/said" 2>&1; r=$?; cat "$t/said"; say "walk: $(head -1 "$t/said")"
     [ $r = 0 ] && grep -q ', 0 did not' "$t/said" || { grep -L '^ok ' "$t"/walk/log/*.txt | head -3 | xargs -r head -20; exit 1; } ;;
-installer) NATIVE=1 SIGNS="$p/signs.exe" bash "$here/installer.sh" "$p/setup-0.0.1.exe" "$p/setup-0.0.2.exe" | tee "$t/said"; r=$?; say "installer: $(tail -1 "$t/said")"; exit $r ;;
-msi) NATIVE=1 bash "$here/msi.sh" "$p/setup-0.0.1.msi" "$p/setup-0.0.2.msi" "$p/setup-0.0.2.exe" | tee "$t/said"; r=$?; say "the MSI: $(tail -1 "$t/said")"; exit $r ;;
+installer) NATIVE=1 SIGNS="$p/signs.exe" bash "$here/installer.sh" "$p/setup.exe" "$p/setup-next.exe" | tee "$t/said"; r=$?; say "installer: $(tail -1 "$t/said")"; exit $r ;;
+msi) NATIVE=1 bash "$here/msi.sh" "$p/setup.msi" "$p/setup-next.msi" "$p/setup-next.exe" | tee "$t/said"; r=$?; say "the MSI: $(tail -1 "$t/said")"; exit $r ;;
 hand) export MSYS2_ARG_CONV_EXCL='*'; export BROWSER; BROWSER=$(reg query 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe' /ve > /dev/null 2>&1 && echo Edge); bad=0; L=$(cygpath -u "${LOCALAPPDATA:?}")
     for n in "Vulti Blood" "Vulti Blood Screens"; do [ ! -e "$L/Programs/$n/vulti.exe" ] && [ ! -e "$L/$n" ] || { echo "$n or a vault of it is here already: this check would take it off"; exit 2; }
         # The app that a person starts looks for its other devices: from here it reaches nothing but this machine. No rule of the firewall's, no start.
@@ -43,13 +43,19 @@ hand) export MSYS2_ARG_CONV_EXCL='*'; export BROWSER; BROWSER=$(reg query 'HKLM\
     # What the app tells a person to give an agent, done, from the installed copy.
     agent() { node "$(cygpath -w "$here/agent.mjs")" "$(cygpath -w "$p/keys-port.exe")" "$(cygpath -w "$L/Programs/Vulti Blood Screens")" | tee "$t/agent" || bad=1; say "the text for an agent, followed: $(tail -1 "$t/agent")"; }
     hand "Vulti Blood" "$p/release-setup.exe" release heard || bad=1; hand "Vulti Blood" "$p/release-setup.msi" release || bad=1
-    export VULTI_TEST_KEYS=1; hand "Vulti Blood Screens" "$p/setup-0.0.1.exe" "" agent || bad=1; hand "Vulti Blood Screens" "$p/setup-0.0.1.msi" "" || bad=1
+    export VULTI_TEST_KEYS=1; hand "Vulti Blood Screens" "$p/setup.exe" "" agent || bad=1; hand "Vulti Blood Screens" "$p/setup.msi" "" || bad=1
     powershell -NoProfile -c "Remove-NetFirewallRule -DisplayName vulti-hand-test"; exit $bad ;;
 browsers) bash "$here/browsers.sh" "$p" | tee "$t/said"; r=$?; say "the browsers: $(tail -1 "$t/said")"; exit $r ;;
 fill) bash "$here/fill.sh" "$p" | tee "$t/said"; r=$?; say "a login filled by the app itself: $(tail -1 "$t/said")"; exit $r ;;
 anew) bash "$here/anew.sh" "$p" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say "Start anew while another program holds a file: $(tail -1 "$t/said")"; exit $r ;;
 never) bash "$here/never.sh" "$p" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say "a disk that never answers: $(tail -1 "$t/said")"; exit $r ;;
 toolkit) (cd "$t" && timeout 300 "$p/smoke.exe") > "$t/said" 2>&1; r=$?; cut -c1-700 "$t/said"; say "toolkit: exit $r; $(grep -cE -- '-> ok' "$t/said") ok, $(grep -E -- '-> FAILED' "$t/said" | sed 's/:.*//' | paste -sd' ')"; exit $r ;;
+killed) export PYTHONUTF8=1; python "$here/killed.py" "$p" 2>&1 | tr -d '\r' | tee "$t/said"; r=${PIPESTATUS[0]}; say "killed in the middle of a save: $(grep '^ok   a save here' "$t/said" | cut -c6-); $(grep '^ok   both sides' "$t/said" | cut -c6-); $(tail -1 "$t/said")"
+    python "$here/killed.py" "$p" --torn --parts=1 > "$t/torn" 2>&1; c=$?; say "killed, and the slots cut short after it: $(grep -c '^FAIL ended at' "$t/torn") seen"; grep -q '^FAIL ended at' "$t/torn" && [ $c != 0 ] || { tail -20 "$t/torn"; r=1; }; exit $r ;;
+tests) export PYTHONUTF8=1; python "$here/cases_run.py" "$p" 2>&1 | tr -d '\r' | tee "$t/said"; r=${PIPESTATUS[0]}; say "the app's own tests: $(tail -1 "$t/said")"; exit $r ;;
+looks) bash "$here/looks.sh" "$p" "$p/pictures" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say "pictures of four pages: $(tail -1 "$t/said")"; exit $r ;;
+quit) bash "$here/quit.sh" "$p" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say "the session ends after Save: $(grep -E "^(ok|FAIL)" "$t/said" | cut -c6- | paste -sd";"); $(tail -1 "$t/said")"; exit $r ;;
+fuzz) [ "${RUNNER_ARCH:-X64}" = X64 ] || { echo "libFuzzer is not there for Windows on ARM"; exit 0; }; bash "$here/fuzz.sh" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say "fuzzed: $(grep -E '^(ok|FAIL)' "$t/said" | cut -c6- | paste -sd';'); $(tail -1 "$t/said")"; exit $r ;;
 fault) bad=0; D=$(cygpath -u "$LOCALAPPDATA")/CrashDumps Q=$(cygpath -u "$ALLUSERSPROFILE")/Microsoft/Windows/WER U=$(cygpath -u "$LOCALAPPDATA")/Microsoft/Windows/WER; [ -d "$Q" ] || { echo "no folder of error reports at $Q"; exit 1; }; k='HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps'
     # This machine is told to keep a dump of every program that fails; the control shows that it does.
     MSYS2_ARG_CONV_EXCL='*' reg add "$k" /v DumpType /t REG_DWORD /d 2 /f > /dev/null; there() { find "$D" "$Q" "$U" -iname "*$1.exe*" 2>/dev/null | wc -l; }

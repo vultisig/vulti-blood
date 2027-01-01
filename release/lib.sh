@@ -23,10 +23,13 @@ vb_read() { # FILE PREFIX: NAME=value lines alone; nothing is run
         esac
     done < "$1"
 }
+# A Mac older than macOS 15 has shasum alone.
+command -v sha256sum > /dev/null 2>&1 || sha256sum() { shasum -a 256 "$@"; }
 vb_read "$vb_root/release/version" VB_
 vb_read "$vb_root/release/pins" VB_PIN_
-case $VB_VERSION in [1-9][0-9].[0-9]|[1-9][0-9].[1-9][0-9]) ;; *) vb_die "release/version: VERSION is $VB_VERSION, not year.release" ;; esac
+case $VB_VERSION in [1-9][0-9].[1-9]|[1-9][0-9].[1-9][0-9]|[1-9][0-9].[1-9][0-9][0-9]) ;; *) vb_die "release/version: VERSION is $VB_VERSION, not YY.BUILD" ;; esac
 case $VB_BUILD in ''|0*|*[!0-9]*) vb_die "release/version: BUILD is $VB_BUILD, not a whole number from 1" ;; esac
+[ "$VB_BUILD" = $((1000 * ${VB_VERSION%%.*} - 21600 + ${VB_VERSION#*.})) ] || vb_die "release/version: BUILD is $VB_BUILD, not 1000 * YY - 21600 + the second part of VERSION $VB_VERSION"
 VB_KIND=${VB_KIND:-test}
 case $VB_KIND in test|release) ;; *) vb_die "VB_KIND is $VB_KIND: test or release" ;; esac
 export VB_KIND VB_VERSION VB_BUILD
@@ -35,7 +38,16 @@ vb_release() { [ "$VB_KIND" = release ]; }
 # Names a release build may not carry: the labs' and the released app's.
 # REPLACES_RELEASED=yes, set by the owner alone (decision 74): this build takes the released app's place, so the released app's names are the ones
 # wanted and are let through. Without it they are refused (decision 73: separate apps). A lab's name is refused always.
+# What a cryptographer has yet to read is in no release build: the direct way (reports/net/iroh/path-nonce.md) and, where there is such a switch, all ways at once.
+vb_unread_off() { # THE RELEASE BUILD'S build_kind.blood
+    grep -q 'const IROH_DIRECT' "$1" || vb_die "$1 does not say whether iroh may go directly"
+    for vb_x in IROH_DIRECT WAYS; do
+        ! grep "const $vb_x\\b" "$1" | grep -qvx "pub const $vb_x: bool = false" || vb_die "$vb_x is on in a release build, and waits for a cryptographer (reports/net/iroh/path-nonce.md)"
+    done
+}
 vb_replaces() { [ "${REPLACES_RELEASED:-}" = yes ]; }
+# The Mac's dry run of that build: the same but for the names, the team and the setup links (release/names.py, VB_DRY_RUN=yes; release/mac.sh).
+vb_dry() { vb_release && [ "${VB_DRY_RUN:-}" = yes ]; }
 # VULTI_REVIEWED=yes, set by the owner alone, after a cryptographer's sign-off: the words "an experiment, for test vaults" leave a release build's
 # package texts. Without it they stay.
 vb_reviewed() { vb_release && [ "${VULTI_REVIEWED:-}" = yes ]; }
@@ -54,6 +66,13 @@ vb_id() { # NAME LAB-VALUE [what it is]
     eval "v=\${$1:-}"
     if vb_release; then
         [ -n "$v" ] || vb_die "$1 is not set${3:+ ($3)}. A release build takes every name from the environment: release/README.md"
+        # The dry run is signed for the Macs of whoever tries it: their own team, the lab's among them, and never the released app's.
+        if [ "$1" = VULTI_TEAM ] && vb_dry; then
+            [ "$v" != 5BP27CHH4Y ] || vb_die "VULTI_TEAM=$v is the released app's team: not for a dry run"
+            printf '%s\n' "$v"; return
+        fi
+        # With another team its key group and app group are others: it would find nothing of the released app, and begin as a new device.
+        if [ "$1" = VULTI_TEAM ] && vb_replaces && [ "$v" != 5BP27CHH4Y ]; then vb_die "REPLACES_RELEASED=yes, and VULTI_TEAM=$v is not the released app's team"; fi
         vb_lab "$v" && vb_die "$1=$v is a lab's name or the released app's; a release build has its own (decision 73), or says REPLACES_RELEASED=yes (decision 74)"
     else
         [ -n "$v" ] || v=$2
@@ -63,6 +82,8 @@ vb_id() { # NAME LAB-VALUE [what it is]
 # vb_name KEY: a name an installed app is found by (NAME ID SHARED SAFARI ACCOUNTS HOST TEAM PHONE_ID …), for this kind of build. The release names are
 # the constants of blood/ui_app/core/own_name.blood; a test build gets trial names derived from them. release/names.py is the one function; ask it.
 vb_name() { python3 "$vb_root/release/names.py" --say "$1" || exit 64; }
+# For every C and Objective-C compiler that a packaging script starts itself: what is a test's stands in `#ifndef VB_RELEASE`.
+vb_cflags() { ! vb_release || echo -DVB_RELEASE -DUI_RELEASE; }
 # The same commit, the same time in every file a package holds.
 vb_epoch() { git -C "$vb_root" log -1 --format=%ct "${VB_REV:-HEAD}"; }
 # A release build is of a commit, not of what lies in the folder.
@@ -135,6 +156,8 @@ vb_start_files() {
 vb_made_by() { echo "$2=$3 sha256=$(sha256sum < "$3" | cut -c1-64) $( ("$3" --version 2> /dev/null || true) | head -1)" >> "$1/c-compilers"; }
 vb_llvm() {
     vb_release || return 0
+    # release/pins' table has no row for a Mac yet: there Blood and the scripts take what they take for a test build, and BUILT-WITH says what that was (release/mac.sh).
+    [ "$(uname -s)" != Darwin ] || return 0
     [ -f "$VB_PIN_LIBLLVM" ] || vb_die "$VB_PIN_LIBLLVM is not there (release/pins: LIBLLVM, $VB_PIN_LIBLLVM_PACKAGE)"
     [ "$(sha256sum < "$VB_PIN_LIBLLVM" | cut -c1-64)" = "$VB_PIN_LIBLLVM_SHA256" ] || vb_die "$VB_PIN_LIBLLVM is not the pinned library's bytes (release/pins)"
     [ -x "$VB_PIN_COMPILER_CC" ] || vb_die "$VB_PIN_COMPILER_CC is not there (release/pins: COMPILER_CC)"

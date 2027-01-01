@@ -11,7 +11,7 @@ if [ -z "${UI_REV:-}" ] && [ -z "${UI_TREE:-}" ] && command -v blood >/dev/null 
     case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
         'blood 0.0.25 '*) PIN=b403ece40dcfcee0b938836bec3e6ff00eafc53d ;;
         # One toolkit for every platform (vulti/ui-0.0.27).
-        'blood 0.0.27 '*) PIN=7877893dc797fd17790989e0188a7ae305290cde ;;
+        'blood 0.0.27 '*) PIN=cffac068afbd51520e9d6074653882e5aad1a80c ;;
     esac
 fi
 here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../..
@@ -65,7 +65,7 @@ symbols = re.search(r"symbols: \[(.*?)\]", had, re.S).group(1)
 open(sys.argv[1], "w").write(mine.replace("@DEPS@", deps).replace("@SYMBOLS@", symbols))
 P
 # PDFKit returns UIImage here. AppKit's proposed-rectangle selector is NSImage only.
-cp "$here/media_ios.blood" "$here/photos_ios.blood" "$here/activity_ios.blood" "$here/preview_ios.blood" "$here/documents_ios.blood" "$here/camera_ios.blood" "$here/scan_layer_ios.blood" "$here/reminder_ios.blood" "$here/allow_ios.blood" "$here/folder_ios.blood" "$here/pages_ios.blood" "$to/shell/ui_shell/"
+cp "$here/media_ios.blood" "$here/photos_ios.blood" "$here/activity_ios.blood" "$here/preview_ios.blood" "$here/documents_ios.blood" "$here/camera_ios.blood" "$here/scan_layer_ios.blood" "$here/reminder_ios.blood" "$here/allow_ios.blood" "$here/folder_ios.blood" "$here/pages_ios.blood" "$here/shown.blood" "$to/shell/ui_shell/"
 python3 - "$to/shell/ui_shell" <<'PYMEDIA'
 from pathlib import Path
 import sys
@@ -133,8 +133,8 @@ selectors = [
     "initWithActivityItems:applicationActivities:", "initWithActivityItemsConfiguration:",
     "initWithItemProviders:", "popoverPresentationController", "setSourceView:",
     "setSourceRect:", "setCompletionWithItemsHandler:",
-    "windows", "rootViewController", "viewIfLoaded", "away", "presentedViewController",
-    "presentingViewController", "presentViewController:animated:completion:",
+    "windows", "rootViewController", "viewIfLoaded", "away",
+    "presentingViewController", "vulti_ios_show", "vulti_ios_came", "vulti_ios_free", "vulti_ios_put_away",
     "dismissViewControllerAnimated:completion:", "setModalInPresentation:", "length"
 ]
 manifest = (folder / "package.blood").read_text()

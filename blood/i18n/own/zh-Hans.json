@@ -13,6 +13,7 @@
   "Blue": "蓝色",
   "Both": "两者",
   "Browser extension": "浏览器扩展",
+  "Change": "更改",
   "Check a copy": "检查一份副本",
   "Check your key": "检查你的密钥",
   "Checks it's you before anything opens or fills.": "在打开或填充任何内容之前确认是你本人。",
@@ -28,9 +29,11 @@
   "Click Load unpacked, choose {0} in Downloads. Keep it there.": "点按“加载已解压的扩展程序”，选择“下载”中的 {0}。请将它留在那里。",
   "Click Load unpacked, choose {0}.": "点按“加载已解压的扩展程序”，选择 {0}。",
   "Closing…": "正在关闭…",
+  "Colour": "颜色",
   "Copy Address": "拷贝地址",
   "Copy Address, Open {0}": "拷贝地址并打开 {0}",
   "Could not read this vault.": "无法读取此保险库。",
+  "Could not save while locked. Unlock your vault once.": "锁定时无法保存。请解锁保险库一次。",
   "Could not save the new key. Keep both pictures.": "无法存储新密钥。请保留两张图片。",
   "Could not select this vault. Try again.": "无法选择此保险库。请重试。",
   "Developer mode": "开发者模式",
@@ -58,6 +61,7 @@
   "In Settings, AutoFill, click your browser.": "在“设置”的“自动填充”中点按你的浏览器。",
   "In a login field, pick {0}.": "在登录栏中选择 {0}。",
   "In the original vault, choose Add device, then Scan backup QR.": "在原保险库中选择“添加设备”，然后选择“扫描备份二维码”。",
+  "In use": "已使用",
   "It lies in the folder “{0}”, where another version of Vulti kept it. Nothing was changed. Put that version back to open it.": "它位于文件夹“{0}”中，由另一个版本的 Vulti 保存在那里。未作任何更改。请恢复该版本以打开它。",
   "It offers to save a new login.": "它会提示保存新的登录信息。",
   "It was sent, but the owner has not shown it since. Remove it, and this device no longer has it.": "已发送，但所有者此后一直没有显示它。移除后，此设备将不再保留它。",
@@ -127,10 +131,12 @@
   "The SSH key was not deleted from this device.": "SSH 密钥未从此设备删除。",
   "The agent wants to use {0} on {1}. Its password would go there, and if the login moves there, your own Get and AutoFill go there too. Allow it only if you know that the new site belongs to the same service.": "代理想在 {1} 上使用 {0}。密码会发送到那里；如果登录信息移到那里，你自己的“获取”和自动填充也会用于那里。只有在你确定新网站属于同一服务时才允许。",
   "The backup wasn't written: a file couldn't be read. Vulti will try again.": "备份未写入：有一个文件无法读取。Vulti 会再次尝试。",
+  "That copy could not be checked. Save it again in another place.": "无法检查此副本。请将其重新存储在其他地方。",
   "The first copy is there already. Save the second one in another place.": "第一份副本已在那里。请将第二份存储在其他地方。",
   "The key this device opens it with is missing. Nothing was changed. If you installed another version of Vulti over this one, put the one before back: it may still open it.": "缺少此设备用来打开它的密钥。未作任何更改。如果你在此版本之上安装了其他版本的 Vulti，请恢复之前的版本：它可能仍能打开保险库。",
   "The keychain did not delete the SSH key from this Mac.": "钥匙串未从此 Mac 删除 SSH 密钥。",
   "The old files could not all be moved out of the way. None was deleted. Try again.": "无法移走所有旧文件。未删除任何文件。请重试。",
+  "Their device deletes what you shared if it is connected now. If not, it may keep it. What they copied or saved stays, files too. Change those passwords.": "如果对方的设备现在已连接，它会删除你共享的内容；否则可能仍会保留。对方已拷贝或存储的内容（包括文件）也会保留。请更改这些密码。",
   "There is a vault on this device that Vulti can't open": "此设备上有一个 Vulti 无法打开的保险库",
   "These keys don’t match. For a paired vault, use an original device.": "这些密钥不匹配。对于已配对的保险库，请使用原设备。",
   "This backup and your picture open the vault. Never keep both in one place or one account.": "此备份和你的图片可打开保险库。切勿将两者放在同一个地方或同一个账户中。",
@@ -189,5 +195,6 @@
   "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them.": {
     "other": "此手机上保存的 {0} 个密码尚未同步。请在你的其他设备上打开 Vulti 以同步。"
   },
-  "{0}'s saves waiting for review ({1})": "{0} 保存的内容，等待查看（{1}）"
+  "{0}'s saves waiting for review ({1})": "{0} 保存的内容，等待查看（{1}）",
+  "{0}, in use": "{0}，已使用"
 }

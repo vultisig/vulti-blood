@@ -7,8 +7,8 @@ namespace app.system
 @derive(Eq) pub enum Paper { Docs, Subject { id: str }, Privacy, Terms }
 
 pub struct About {
-    /// "26.6 (1)", or "? (?)" outside a bundle.
-    version: str = "? (?)"
+    /// "26.64", or "?" outside a bundle.
+    version: str = "?"
     doc: Option<app.help.Doc> = .None
     failed: bool = false
     /// The file is asked for, and has not come.

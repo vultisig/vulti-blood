@@ -5,7 +5,7 @@ namespace app.device
 
 /// The app's folder. A name is `slots/<tag>`, `main/vault.bin` and the like.
 @derive(Copy, Eq) pub struct VaultInfo { active: u8 = 0, other: u8 = 0, pending: bool = false }
-@derive(Copy, Eq) pub enum VaultAction { Status, Begin { colour: u8 }, Finish, Cancel, Switch }
+@derive(Copy, Eq) pub enum VaultAction { Status, Begin { colour: u8 }, Finish, Cancel, Switch, Colour { colour: u8 } }
 /// A vault of this device, as the browser is told of one (`BrowserVault`): its number, its colour's name, the mark of its public bytes, and whether it is the one
 /// in front. Nothing in it is secret, and no name.
 pub struct Kept { home: u64, colour: str, mark: str, active: bool }

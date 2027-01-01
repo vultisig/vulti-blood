@@ -1,10 +1,10 @@
 ; The installer: one program for one account, no administrator, as the released app's (jpackage: perUserInstall, a Start-menu entry, a shortcut).
 ; Built on Linux by installer.sh. UNSIGNED: signing is the owner's. No name is written here: installer.sh hands over NAME, ID and HOST (in a test build
 ; the experiment's own, from blood/ui_app/core/own_name.blood, so that it stands beside the released app and touches nothing of it; in a release build
-; the environment's), ABOUT (what a file's properties say of it) and VERSION.
+; the environment's), ABOUT (what a file's properties say of it), VERSION and FOUR (the same in four places).
 Unicode true
-!ifndef NAME | ID | HOST | ABOUT | VERSION
-    !error "installer.sh hands over NAME, ID, HOST, ABOUT and VERSION"
+!ifndef NAME | ID | HOST | ABOUT | VERSION | FOUR
+    !error "installer.sh hands over NAME, ID, HOST, ABOUT, VERSION and FOUR"
 !endif
 !define KEEP "Software\Microsoft\Windows\CurrentVersion\Uninstall\${ID}"
 Name "${NAME}"
@@ -15,7 +15,7 @@ InstallDirRegKey HKCU "${KEEP}" "InstallLocation"
 SetCompressor /SOLID lzma
 Icon "${ICON}"
 UninstallIcon "${ICON}"
-VIProductVersion "${VERSION}.0"
+VIProductVersion "${FOUR}"
 VIAddVersionKey "ProductName" "${NAME}"
 VIAddVersionKey "FileDescription" "${ABOUT}"
 VIAddVersionKey "FileVersion" "${VERSION}"

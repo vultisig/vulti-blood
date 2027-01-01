@@ -74,7 +74,7 @@ export class FakeApp {
   wanted() {
     const w = this.away;
     // A shared login is saved for the site itself here.
-    if (w) return { do: "two", kind: w.code, host: w.code === "owner" ? w.host.split(".").slice(-2).join(".") : w.host, username: w.username, password: w.password, secret: w.secret };
+    if (w) return { do: "two", kind: w.code, host: w.code === "owner" ? w.host.split(".").slice(-2).join(".") : w.host, username: w.username, password: w.password, secret: w.secret, ...(this.logins.length > 1 && w.code === "elsewhere" ? { more: this.logins.filter((l) => l !== w).map((l) => ({ username: l.username, password: l.password, secret: l.secret })) } : {}) };
     const all = [...this.logins, ...(this.findable || []).map((l) => ({ ...l, host: l.site }))];
     const card = { holder: CARD.holder, number: CARD.number, expiry: CARD.expiry, cvv: CARD.cvv };
     return { do: "vault", locked: this.locked ?? LOCKED, card, logins: all.map((l) => ({ host: l.host, username: l.username, password: l.password, secret: l.code === "here" ? l.secret : "", digits: String(l.digits || 6), recent: !!l.recent, alone: this.locked ?? LOCKED })) };

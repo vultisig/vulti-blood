@@ -18,6 +18,7 @@ shown to have. Linux, no window. Test vaults alone.
 | `mixed/` | the released app beside this one: `run.sh` runs a released owner with a Blood member, a Blood owner with a released member, and one vault on both, and holds each step against the same step between released devices alone |
 | `walks.py` | many walks on all cores, the tally, and the shrinking of a fault to its shortest walk |
 | `broken.py`, `broken/` | copies of the app with one thing broken in each: the walks must notice them, on walks where the unbroken app is quiet |
+| `ways/` | `ways.py`: whole apps with both libraries, by lot, while the ways between them are cut by lot; `wire6.c`, the network it cuts; `locked.py`, files while a device is locked; `members.py`, the same walks with another person's device; `driver.patch`, what the app's own walk needs for it (`reports/walks/ways.md`) |
 | `memory.py`, `cycle.py` | the real program: its memory after Lock on random walks, and over many cycles of one vault |
 
 ```sh
