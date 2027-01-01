@@ -8,7 +8,7 @@
    parts.py table                         every row has one line and every line one row; the licences' words are there
    parts.py blood REPOSITORY COMMIT ...   every file that Blood's own notices name, of what an app takes from there, has a line
 Platforms: mac ios watch wasm android wear linux windows."""
-import re, subprocess, sys
+import os, re, subprocess, sys
 from pathlib import Path
 root = Path(__file__).resolve().parents[2]; ALL = "mac ios watch wasm android wear linux windows".split()
 # What an app takes from Blood's repository besides std and the runtime (blood/ui_app/workspace.sh).
@@ -61,6 +61,15 @@ def chapters(text):
     return out
 
 
+UNREAD = "This app is an experiment: unaudited. "
+
+
+def worded(text):
+    """The file as this build says it: without the word that nobody has read the app, once the owner has said VULTI_REVIEWED=yes for a release build (release/lib.sh, vb_reviewed)."""
+    if text.count(UNREAD) != 1: die(f"THIRD-PARTY-NOTICES.md does not say once: {UNREAD}")
+    return text.replace(UNREAD, "") if os.environ.get("VB_KIND") == "release" and os.environ.get("VULTI_REVIEWED") == "yes" else text
+
+
 def made(platform, text=None):
     """The notices for one platform: rows that are not its own are left out, a table without rows and the words of a licence without rows too."""
     text = (root / "THIRD-PARTY-NOTICES.md").read_text("utf-8") if text is None else text
@@ -81,7 +90,7 @@ def made(platform, text=None):
             mine = [l for l in t[2:] if platform in table.line(cells(l))[0]]; had += len(t) - 2; left += len(mine); kept += [cells(l)[-1] for l in mine]
             body += t[:2] + mine if mine else []
         if not had or left: out += ([head] if head else []) + body
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(out))
+    return worded(re.sub(r"\n{3,}", "\n\n", "\n".join(out)))
 
 
 def names(files):

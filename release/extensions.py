@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True; sys.path.insert(0, str(Path(__file__).resolve().parent))
 import look
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "checks/notices")); import parts
 src, out = Path(sys.argv[1]), Path(sys.argv[2])
 root = Path(__file__).resolve().parents[1]
 name, host, gecko = os.environ["VB_NAME"], os.environ["VB_HOST"], os.environ["VB_GECKO"]
@@ -36,6 +37,7 @@ def made(manifest):
     got = {f: (src / f).read_bytes() for f in files}
     # What the package is made from, and under which licences (decision 71; checks/notices/check.sh keeps them true).
     for n in ("LICENSE", "NOTICE", "THIRD-PARTY-NOTICES.md"): got[n] = (root / n).read_bytes()
+    got["THIRD-PARTY-NOTICES.md"] = parts.worded(got["THIRD-PARTY-NOTICES.md"].decode()).encode()
     got["manifest.json"] = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode()
     got["background.js"] = js.replace(REAL_LINE, f'const NATIVE_HOST = "{host}";').encode()
     for n in ("popup.html", "background.js"): got[n] = look.dressed(n, got[n].decode()).encode()
