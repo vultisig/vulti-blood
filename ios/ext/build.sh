@@ -29,7 +29,7 @@ done
 python3 "$vb_root/checks/notices/parts.py" linked ios "$lib/libvulti_fill.a" --part
 own() { sed -n "s/^pub const $1: str = \"\(.*\)\"$/\1/p" "$lib/ws/app/core/own_name.blood"; }
 name=$(own NAME) id=$(own PHONE_ID); [ -n "$id" ] || id=$(own ID)
-shared=$(own SHARED) team=243DQ8379V
+shared=$(own SHARED) team=$(own TEAM)
 case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
 cc() { xcrun -sdk $sdk clang -target $target -std=c23 -fobjc-arc -fapplication-extension -Oz -Wall -Wextra -Wno-unused-parameter "$@"; }
 head='<?xml version="1.0" encoding="UTF-8"?>
@@ -58,7 +58,7 @@ python3 "$vb_root/apple-store/privacy.py" write "$f"
 appex() { # program, class, last part of its id, folder in $VULTI/apple, reason for Face ID, extension point, attributes, more entitlements, more frameworks
     x=$out/PlugIns/$1.appex; mkdir "$x"
     { common "$1" "$id.$3" 'XPC!'
-      echo "<key>CFBundleDisplayName</key><string>Vulti Blood</string><key>CFBundleDevelopmentRegion</key><string>en</string>"
+      echo "<key>CFBundleDisplayName</key><string>$name</string><key>CFBundleDevelopmentRegion</key><string>en</string>"
       echo "<key>CFBundleLocalizations</key><array>$(for l in en de es fr it ja ko nl pl pt-BR zh-Hans; do printf '<string>%s</string>' $l; done)</array>"
       echo "<key>NSFaceIDUsageDescription</key><string>$5</string><key>VultiAppGroup</key><string>group.$shared</string><key>VultiSharedKeychainGroup</key><string>$team.$shared</string>"
       echo "<key>NSExtension</key><dict><key>NSExtensionPointIdentifier</key><string>$6</string><key>NSExtensionPrincipalClass</key><string>$2</string><key>NSExtensionAttributes</key><dict>$7</dict></dict></dict></plist>"

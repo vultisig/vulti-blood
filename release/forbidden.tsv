@@ -38,7 +38,7 @@ android,wear	Android Debug	the SDK's debug key (CN=Android Debug)	(signing)
 all	Vulti Blood Preview	the sideloaded preview's name	android/ui_shell/apk.sh
 all	Vulti Blood Screens	a lab's name	blood/ui_app/core/own_name.blood:9
 all	org.vulti.blood.screens	a lab's identifier	blood/ui_app/core/own_name.blood:10
-all	org.vulti.blood.lab	a lab's identifier	mac/ui-shell/keys/TestGroup.h:67
+all	org.vulti.blood.lab	a lab's identifier	mac/ui-shell/keys/TestGroup.h:83
 all	org.vulti.blood.restoremac	a lab's identifier that allows screenshots	blood/ui_app/core/own_name.blood:34
 all	org.vulti.blood.probe	the probe extension and its page	mac/ui-shell/extensions/build.sh:14
 all	com.vulti.blood.preview	a lab's identifier	android/ui_shell/apk.sh:18

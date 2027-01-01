@@ -17,6 +17,8 @@ Select the VultiBlood scheme. Device deployment requires development signing for
 
 Regenerate the project from the current checkout before building. The generator and Xcode check the app and extensions against the installed Vulti Blood identity. The project reads its version from `release/version`. No private naming patch is needed.
 
+`VB_TRIAL=upgrade` makes the rehearsal of the update from the released app instead: "Vulti Upgrade Test", `org.vulti.blood.upgrade`, with its own folder, groups and Keychain services (`reports/upgrade/in-place-on-devices.md`). `project.sh` writes each build's names into its copies of the files here by `release/names.py`; no name is written by hand twice. `checks/upgrade/phone_names_test.py` holds both on Linux.
+
 Keep the device folder at `Library/Application Support/Vulti Blood` and its Keychain service at `org.vulti.blood`. The simulator keeps its separate test folder. Signing checks alone cannot detect a different folder or service. A change to either requires an explicit migration.
 
 Run the update regression check against a generated project with `python3 ios/lab/test-update.py "$HOME/VultiLabBuild"`. It alters only temporary copies and never connects to a phone.
