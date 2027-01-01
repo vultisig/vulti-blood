@@ -126,6 +126,37 @@ test "a share whose last word is lost: the sharer says that it is not confirmed,
 }
 
 @timeout(ms: 120000)
+test "a login that a member saves while it has a session with an open device of the owner's goes at once: that session ends, and the next begins with it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        let s = state(t.a); s.all = true
+        assert set(mut t.a, s)
+        share(mut t, true)
+        t.a.w.send(.Done)
+        t.c.w.send(.Done)
+        t.rounds(2)
+        t.meet("Mac A", "Phone C")
+        t.pass(6)
+        assert app.auto_tests.steps(t.a) == "kept " && app.auto_tests.steps(t.c) == "kept "
+        assert kept(t.c, "pine.example", "x", "Test-1!mine")
+        // Nothing of it goes over the session there is.
+        t.pass(4)
+        assert !app.auto_tests.there(t.a, "pine.example") && app.auto_tests.steps(t.c) == "kept "
+        // As the form does when the login is kept.
+        app.kept_locked(mut t.c.w.s, 0, false, true, true)
+        assert app.auto.in_hurry(t.c.w.s)
+        t.pass(1)
+        assert !app.auto.in_hurry(t.c.w.s) && app.auto_tests.steps(t.c) == ""
+        t.meet("Mac A", "Phone C")
+        t.pass(6)
+        assert app.auto_tests.there(t.a, "pine.example") && app.auto_tests.steps(t.c) == "kept "
+        t.end()
+    } catch { e => why(e) } }
+}
+
+// Three devices for minutes of theirs, as above.
+@timeout(ms: 120000)
 test "a member in automatic sync: what changes comes sealed, Get opens it, its saves go; the end reaches it" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.auto_tests.Three.new(2, false)?

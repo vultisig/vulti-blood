@@ -435,6 +435,9 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     if !paused && now_open { keep_lists(mut s); read_boxes(mut s) }
     let theirs = s.sharing.ship.is_some()
     let mine = !paused && s.has_main && own(s).is_some()
+    // What a member saves for the owner goes with a session's first word alone ("A member"): one that stands does not have it, and may stand for hours. It is ended, and the
+    // device met anew at once.
+    if !paused && s.sharing.auto.saved && theirs { for r in mut s.sharing.auto.runs { if r.step == .Kept && r.role == .Shared { app.link.Link.done(r.ch.sid, .Some(0)); r.dialled = 0; bye(mut r) } } }
     if !paused { leave_begins(mut s, mine && !busy(s)) }
     let rests = s.sharing.auto.leave.rests
     let there = !paused && !rests && !busy(s) && (mine || theirs)
