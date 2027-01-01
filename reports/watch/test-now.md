@@ -4,7 +4,9 @@ The page to run is `../production/TEST-NOW.md` on main; this is where its watch 
 
 2026-12-31. For the iOS agent, from a clean checkout of the train's tree (071fb4fd0). `arm64_32`: every watch from Series 4 on runs it. `armv7k` is not
 built: those watches (to Series 3) stop at watchOS 8, below the released app's own floor. Development signing only; nothing is uploaded. Test vaults only.
-**On the Mac so far (31 December, the iOS agent):** W1 and W2, both mended since; the SDK says `timespec` is 8 bytes with `tv_nsec` at 4; W3 was building. No physical watch was seen. On Linux: the core's `arm64_32` code under emulation (`arm64-32.md`), the text steps of `drop-in.sh` on this tree, and
+**On the Mac so far (31 December, the iOS agent; `../handoff/ios/QUEUE.md`, 43):** no physical watch is seen; W2's facts are as wanted; W3 and W4 ran to their end, and
+Apple's linker took the core: `libvulti_blood.a` is `arm64_32`. **Next, with no watch and nothing asked of Apple's account: W4's red icon lines, then W5a.** W5 and W6 wait for
+the watch and the owner's yes. On Linux: the core's `arm64_32` code under emulation (`arm64-32.md`), the text steps of `drop-in.sh` on this tree, and
 the Swift wrapper compiled for a 32-bit target.
 
 Must be there: Xcode 27.2, Python 3.11, the team 243DQ8379V signed in to Xcode, a clone of vultisig/blood and one of vultisig/vulti; the iPhone by cable, the
@@ -34,12 +36,11 @@ cat $W/watch.txt; export WATCH=$(head -1 $W/watch.txt | cut -d' ' -f1)
 git fetch origin vulti-wip/watch-phone; mkdir -p $W/look/watch; git show FETCH_HEAD:watch/arm64-32-mac.sh > $W/look/watch/arm64-32-mac.sh
 sh $W/look/watch/arm64-32-mac.sh $W/look/out sdk 2>&1 | tee $W/sdk.txt
 
-# W3. The compiler for this target (once; not the app's compiler)
+# W3. The compiler for this target (once; not the app's compiler). One already built from 58cbbf01 (with the perl line) or 7db3d811
+#     does as well for this test: go on with W4. For the next build: git -C $BLOOD worktree remove --force ${W:?W0 first}/src; rm -rf ${W:?}/bin ${W:?}/std ${W:?}/cache ${W:?}/cache-seed ${V:?}, then W3 and W4
 curl -fL -o $W/seed.tgz https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-macos-arm64.tar.gz
 echo "cc95dee3f8a31e936fe7514a99278d6b0498cbb72079a117b37cb08515e1ce2a  $W/seed.tgz" | shasum -a 256 -c && tar xzf $W/seed.tgz -C $W/seed
-git -C $BLOOD fetch origin vulti/targets-watch && git -C $BLOOD worktree add --detach $W/src 58cbbf012b0a0aef59b2742ae223c4576ce0edb3
-perl -pi -e 's/\["-r", "-arch", "arm64"\]/["-r", "-arch", "arm64_32"]/' $W/src/compiler/drive_core/toolchain/link_apple.blood
-git -C $W/src diff --stat        # link_apple.blood, 1 line
+git -C $BLOOD fetch origin vulti/targets-watch && git -C $BLOOD worktree add --detach $W/src 826127a618393ef7feab27199bdf5f9004081d37
 unset BLOOD_STD_STORE BLOOD_DB BLOOD_CPU BLOOD_LTO BLOOD_CC BLOOD_RELEASE_CC BLOOD_LIBLLVM; export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 mkdir -p $W/bin; (cd $W/src && BLOOD_CACHE_DIR=$W/cache-seed $W/seed/blood build --release blood.drive.main -o $W/bin/blood)
 (cd $W/src && BLOOD_CACHE_DIR=$W/cache $W/bin/blood build --std-store $W/std)
@@ -50,13 +51,15 @@ git clone $VULTI $V && git -C $V checkout --detach fd40ba83ed9e228facafff53b1f6b
 lipo -info $T/target/watch/device/libvulti_blood.a        # arm64_32
 # The red icon and signs, not the released app's gold: a tree from before has it not in its drop-in.sh; done twice it does no harm
 git fetch origin vulti-wip/watch-phone; git show FETCH_HEAD:watch/brand-watch.py > $W/look/brand-watch.py; python3 $W/look/brand-watch.py $V $T
-git fetch origin vulti-wip/brand-check; mkdir -p $W/look/checks; for f in brand.py brand.sh; do git show FETCH_HEAD:checks/$f > $W/look/checks/$f; done
+git fetch origin main; mkdir -p $W/look/checks; for f in brand.py brand.sh; do git show FETCH_HEAD:checks/$f > $W/look/checks/$f; done
 sh $W/look/checks/brand.sh $V/apple/Watch/Assets.xcassets/AppIcon.appiconset/icon-1024.png        # "0 faults". A fault: STOP, the icon is gold
 
 # W5a. With no watch: does it compile and link? Unsigned, for no device. (With a watch, skip it)
 (cd $V/apple && xcodebuild -project Vulti.xcodeproj -scheme VultiWatch -configuration Release -destination generic/platform=watchOS -derivedDataPath $W/dd-unsigned \
    ARCHS=arm64_32 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build) 2>&1 | tee $W/build-unsigned.txt | tail -20
 lipo -info $W/dd-unsigned/Build/Products/Release-watchos/VultiWatch.app/VultiWatch        # arm64_32
+# What a release may not hold, and what a watch app must say. "0 found, 0 other faults"; else the whole output. The word is for the one slice
+VB_REHEARSAL=yes python3 $T/release/check.py watch $W/dd-unsigned/Build/Products/Release-watchos/VultiWatch.app
 
 # W5. Build and sign for development: org.vulti.blood.watch, companion org.vulti.blood
 # ONLY the scheme VultiWatch: VultiPhone in the same project makes an iPhone app under org.vulti.blood, which would replace the installed one
@@ -93,7 +96,8 @@ xcrun devicectl device process launch --device $WATCH org.vulti.blood.watch
 3. Choose it: the watch asks "Help … unlock?"; yes: "Added", then "Ready"; the iPhone says "… added".
 4. Lock, Unlock, the name, both apps in front: "Unlocked with … (UWB)" or "(Bluetooth)". Seconds from the tap to the list, three times.
 5. The same more than 3 m away: the code to scan comes after about 3 s, and the vault does not open.
-6. A login with a 2FA code, vault locked: Get shows the code, "from …"; compare it with another authenticator.
+6. A login with a 2FA code, vault locked: Get on the iPhone shows the code, "from …"; the same as another authenticator's at that moment? The watch itself shows no code, only "Code sent":
+   it gives its piece, and the iPhone makes the code by its own clock.
 7. Watch off the wrist, or its app closed: no answer.
 8. Quit the watch app, start it again: "Ready", and it still helps.
 9. On the watch, stop helping: it goes from the iPhone's list.
@@ -103,8 +107,10 @@ xcrun devicectl device process launch --device $WATCH org.vulti.blood.watch
 
 - Without the iPhone app of this tree, under `org.vulti.blood`, the watch app shows its first screen and nothing more. The iPhone app now on the owner's phone has no watch part.
   It may be replaced (decision 89, under decision 82's conditions). Until it is, W6 shows checks 1 and 10 alone. W0 to W6 install nothing on the phone.
-- W3's one-line change is needed: the compiler hands `arm64` to Apple's linker for this target too. Found by reading; the targets session has it.
-- The Blood core has never been linked by Apple's linker for `arm64_32`, nor run on a watch. If W2 says that `timespec` is not two 32-bit words, stop: clocks and waits would be wrong.
+- The core is a library for `arm64_32` on the Mac, but no app has been linked with it yet (W5a says), and it has never run on a watch.
+- Blood's own time of day is off by 179 years in what the Mac's present watch compiler makes (58cbbf01, 7db3d811); 826127a6 has it right. The watch app does
+  not use it: all its dates come from the Swift.
 - A processor fault in the core ends the app with no message of ours.
-- After new keys the watch is left out and has to be added again. "This device, a watch and a QR code" at setup is not there.
+- After new keys the watch is left out and has to be added again. "This device, a watch and a QR code" at setup is in the app from
+  `vulti-wip/watch-setup` on; tested on Linux with a stand-in for the watch, never on an iPhone.
 - The speed on a watch is not known. The released Vulti app and its watch app are other apps, and are not touched.

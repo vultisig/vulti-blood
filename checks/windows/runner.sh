@@ -17,7 +17,9 @@ port) bad=0; mkdir "$t/k"; for w in make again off; do echo "== $w"; "$p/keys-po
 times) bash "$here/times.sh" "$p" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say "the times of the app's files: $(tail -1 "$t/said")"; exit $r ;;
 door) bash "$here/door.sh" "$p" | tee "$t/said"; r=$?; say "the helpers' door: $(tail -1 "$t/said")"; exit $r ;;
 accounts) bash "$here/accounts.sh" "$p" | tee "$t/said"; r=$?; say "the accounts of one PC: $(tail -1 "$t/said")"; exit $r ;;
-pictures) bash "$here/pictures.sh" "$p/keys-port.exe" 2>&1 | tee "$t/said"; r=$?; say "pictures, codes in photos, PDF: $(tail -1 "$t/said")"; exit $r ;;
+pictures) bash "$here/pictures.sh" "$p/keys-port.exe" 2>&1 | tee "$t/said"; r=$?; say "pictures, codes in photos, PDF: $(tail -1 "$t/said")"
+    # The control wipes nothing: it has to leave some of the page. 3: no language pack here reads.
+    c=$("$p/read-control.exe" | tr -d '\r'; exit "${PIPESTATUS[0]}"); k=$?; a=$("$p/read.exe" | tr -d '\r'; exit "${PIPESTATUS[0]}"); q=$?; say "the reader of cards, wiping nothing: $c"; say "the reader of cards: $a"; case $q$k in 01) ;; 00) say "  the control left nothing either: here this proves nothing"; [ "${RUNNER_ARCH:-}" = ARM64 ] || r=1;; 33) ;; *) r=1;; esac; exit $r ;;
 web) bash "$here/web.sh" "$p" 2>&1 | tee "$t/said"; r=$?; say "a page of the web: $(tail -1 "$t/said")"; exit $r ;;
 walk) bash "$root/blood/ui_app/walk.sh" "$p/vulti.exe" "$t/walk" > "$t/said" 2>&1; r=$?; cat "$t/said"; say "walk: $(head -1 "$t/said")"
     [ $r = 0 ] && grep -q ', 0 did not' "$t/said" || { grep -L '^ok ' "$t"/walk/log/*.txt | head -3 | xargs -r head -20; exit 1; } ;;

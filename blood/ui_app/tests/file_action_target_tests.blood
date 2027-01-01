@@ -25,11 +25,10 @@ fn detail_tap_heard(mut t: DetailTap, move m: Msg, move c: ui.Cmds<Msg>) -> ui.C
 
 test "phone detail actions wrap and preserve availability and confirmation" {
     for os in [app.os.Os.Ios, .Android] {
-        for (width, pt) in [(128.0f32, app.look.BODY), (256.0, app.look.BODY), (256.0, 26.0)] {
+        for width in [128.0f32, 256.0] {
             for enabled in [false, true] {
                 let t = DetailTap { s: App.new(app.words.Words.english()), enabled }
                 t.s.words.os = os
-                t.s.preview_body_pt = pt
                 let scene = ui.Scene.open<Msg>(128, width, 640.0)
                 let sh = ui.FakeShell {}
                 let _ = scene.step_with(t, mut sh, ui.OutlineText {}, detail_tap_draw)

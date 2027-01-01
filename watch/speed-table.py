@@ -13,5 +13,5 @@ print("| Call | Rust, µs | Blood, µs | Blood / Rust |\n|---|--:|--:|--:|")
 over = 0
 for n, r in rows.items():
     a, b = sorted(r["rust"])[1], sorted(r["blood"])[1]; over += b > a
-    print(f"| {n} | {a:.2f} | {b:.2f} | {b / a:.2f} |")
+    print(f"| {n} | {a:.3f} | {b:.3f} | {b / a:.2f} |")
 print(f"\n{over} over 1.00 (the median of three runs' medians)")

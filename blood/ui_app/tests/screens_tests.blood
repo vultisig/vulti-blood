@@ -520,7 +520,7 @@ test "a save that is refused says so in the form, which keeps what was typed; a 
         w.send(.Save)
         assert w.s.todo.len() == 1
         provide { Full(files) } { provide { app.Inline(b.waiting) } { w.settle() } }
-        assert w.s.sheet is .Login { .. } && !w.s.error.is_empty() && seen(mut w).contains(w.s.error)
+        assert w.s.sheet is .Login { .. } && w.s.error == "Not saved" && seen(mut w).contains(w.s.error)
         assert w.s.fields[app.SITE].value == "new.example" && !w.s.typed[app.PASSWORD].is_empty()
         // Save again, refused again, and then taken: it is one login all the same, with what was typed last.
         w.send(.Save)

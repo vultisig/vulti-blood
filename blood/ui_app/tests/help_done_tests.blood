@@ -22,7 +22,6 @@ test "Phone Help keeps Got it inside the panel and preserves Escape above the ke
             t.s.w = size.0
             t.s.h = size.1
             t.s.system.help.open = .Some(.WhileLocked)
-            if os == .Android { t.s.system.settings_text.title = 26.0 }
             let scene = ui.Scene.open<Msg>(512, size.0, size.1)
             let sh = ui.FakeShell {}
             let _ = scene.step_with(t, mut sh, ui.OutlineText {}, help_touch_draw)

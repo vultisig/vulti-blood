@@ -56,3 +56,64 @@ test "opened in parts: nothing is there before the last, and then it is the vaul
         k.key.wipe()
     }; if went is .Err(e) { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } }
 }
+
+/// What the log says is there, read anew.
+fn held(name: str, key: u64) -> Vec<str> needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let o = app.decoy_slot_tests.shown(name, key, T0 + 50)?
+    let h = hosts(o)
+    o.end()
+    let out = [x[x.find(" ") ?? 0..].clone() for x in h]
+    out.sort()
+    out
+}
+
+@timeout(ms: 90000)
+test "a save done ahead, a few entries at a time, is the save that is done at once" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { let went: Result<(), app.call.Fault> = try {
+        let ends: Vec<Vec<str>> = []
+        for how in ["at once", "ahead"] {
+            let k = app.core_tests.soft_of(1)?
+            let d = app.decoy_slot_tests.files()
+            defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+            provide { app.device.Memory(d), app.device.Software(k) } {
+                let (key, _) = app.decoy_slot_tests.made()?
+                defer app.call.end(key)
+                let o = app.decoy_slot_tests.shown(NAME, key, T0 + 20)?
+                let all: Vec<vault.entry.Entry> = []
+                for i in 0..35 { all.push(app.core_tests.login("shop$i.example", "ada", "Test-1!amber $i", "", T0 + 21)?) }
+                // It owes its first backup: nothing is sealed ahead, and `run` says why.
+                let few: Vec<vault.entry.Entry> = [e.twin() for e in all]
+                let (owes, early) = app.ahead(.Save { open: o.lend(), all: move few, notes: [], now: T0 + 22, then: .Nothing })
+                assert !early
+                let .Save { open, all: kept_all, notes, now, then } = move owes else { assert false; return }
+                assert kept_all.len() == 35
+                let no = app.run_save(move open, move kept_all, notes, now, move then)
+                assert no is .Saved { fault: .Some(e), .. } && e.why == app.BACKUP_FIRST
+                app.drop_answer(move no)
+                o.stored.backed_up(app.backup.Mark { at: T0 + 21, newest: T0, count: 1 })?
+                let job = app.Job.Save { open: o.lend(), all: move all, notes: [], now: T0 + 22, then: .Nothing }
+                let turns: u64 = 0
+                while how == "ahead" {
+                    let (j, more) = app.ahead(move job)
+                    job = move j
+                    if !more { break }
+                    turns += 1
+                    assert turns < 20
+                }
+                // 35 by eight: four times, and three are left to the end.
+                assert turns == (if how == "ahead" { 4 } else { 0 })
+                let .Save { open, all, notes, now, then } = move job else { assert false; return }
+                assert all.len() == (if how == "ahead" { 3 } else { 35 })
+                let a = app.run_save(move open, move all, notes, now, move then)
+                match move a {
+                    .Saved { contents, frames, index, fault, .. } => { let (c, x) = (move contents, move frames); assert fault.is_none() && c.entries.len() == 36; c.wipe(); x.wipe(); app.call.end(index) }
+                    x => { app.drop_answer(move x); assert false }
+                }
+                o.end()
+                ends.push(held(NAME, key)?)
+            }
+            k.key.wipe()
+        }
+        assert ends[0].len() == 36 && ends[0] == ends[1]
+    }; if went is .Err(e) { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } }
+}

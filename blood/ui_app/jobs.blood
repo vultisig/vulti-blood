@@ -109,7 +109,8 @@ fn Entering.end(e: Entering) { match e { .Key { share } => app.call.end(share), 
 @derive(Copy, Eq) pub enum Span { Run, Vault, App }
 /// `keeps`: what comes of it goes into the vault, for the person: Lock waits for it as for a save, and says so where it cannot (`App.halfway`).
 /// `opens`: an unlock (`Job.unlocks`).
-pub struct Running { id: u64, span: Span, what: str, keeps: bool = false, opens: bool = false }
+/// `form`: the form whose Save it is, by its number (`scan_turn`).
+pub struct Running { id: u64, span: Span, what: str, keeps: bool = false, opens: bool = false, form: Option<u64> = .None }
 
 /// The thread, or threads, that run jobs.
 pub service Worker {
@@ -142,7 +143,7 @@ pub fn App.halfway(s: App) -> bool {
 /// Starts `job` after this turn. Its number.
 pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
     s.last_job += 1
-    s.running.push(Running { id: s.last_job, span, what: job.what(), keeps: span == .Vault && job.keeps(), opens: job.unlocks() })
+    s.running.push(Running { id: s.last_job, span, what: job.what(), keeps: span == .Vault && job.keeps(), opens: job.unlocks(), form: if job is .Save { then, .. } { if then is .Form { turn, .. } { .Some(turn) } else { .None } } else { .None } })
     s.jobs.push((s.last_job, move job))
     s.last_job
 }
@@ -263,8 +264,20 @@ pub fn App.let_go(mut s: App, h: u64) { if h == 0 { return }; if s.none_out() { 
 pub fn App.let_go_open(mut s: App, move o: app.session.Open) { let x = move o; if s.none_out() { x.end() } else { s.old.opens.push(move x) } }
 pub fn App.let_go_alone(mut s: App, move a: app.keys.Alone) { let x = move a; if s.none_out() { x.end() } else { s.old.alones.push(move x) } }
 
+/// The window is gone. The vault locks, once what the person pressed Save on is written; nothing else that waits is begun any more.
+pub fn App.end_open(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    if !s.open.there() { return }
+    s.patience = (LATEST - LOCK_WAITS) * 500
+    let _ = s.write_waiting(app.device.Now.seconds() + LATEST)
+    // A disk that has not answered by now has had the time that Lock gives it, too.
+    if s.saving() { s.lock_from = std.num.max(s.now, LOCK_WAITS + 1) - LOCK_WAITS }
+    s.todo = [.Lock]
+    work(mut s)
+}
+
 /// The app ends: what is still to be ended goes to the threads, which finish all they were given.
 pub fn App.end_app(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    s.end_open()
     s.settle()
     s.lock()
     s.settle()
@@ -308,7 +321,7 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
         if !late { s.out -= 1 }
         if s.saving() && !answer.beside() { s.late.push((id, move answer)); continue }
         let (wanted, opening) = (false, false)
-        for r in s.running { if r.id == id { wanted = true; opening = r.what == "open"; if r.what == "quick" && answer is .Refused { .. } { s.quick_part = Turns {} } } }
+        for r in s.running { if r.id == id { wanted = true; opening = r.what == "open"; if r.what == "quick" && answer is .Refused { .. } | .Done { s.quick_part = Turns {} } } }
         s.running.retain { r => r.id != id }
         if wanted && s.left_note_picture(id, answer) { wanted = false; app.items.undo(answer) }
         else if s.dropped.contains(id) { s.dropped.retain { d => d != id }; app.items.undo(answer) }
@@ -445,7 +458,8 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
             .Rebuilt { list: app.fill.listing(all), of }
         } catch { app.call.Fault { tag, why } =>
             // Android closes the device key as the phone locks: the next Unlock makes the store.
-            if tag == 7 && app.this_os.OS == .Android { .Done } else { fail app.call.Fault { tag, why } }
+            // Where the disk took it not, the next Unlock makes it. Nothing is said of it in either session.
+            if (tag == 7 && app.this_os.OS == .Android) || why == "not written" { .Done } else { fail app.call.Fault { tag, why } }
         }
         .Seal { share, spare, passphrase, name, decoy } => {
             let p = move passphrase

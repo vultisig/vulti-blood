@@ -139,6 +139,41 @@ test "the peer's MSS and window are kept to" {
     assert t.s.unsent(id(t)) == 5000
 }
 
+test "near: no more than so much stands here that was never sent, and what is under way does not count" {
+    let t = dialled(tcp6.Options {})?
+    assert t.s.near(id(t)) == 32768
+    assert write(mut t, 32768) == 32768 && t.s.near(id(t)) == 0 && t.s.writable(id(t)) > 0
+    // Some of it goes: as much may come after it.
+    let _ = said(mut t)
+    let more = t.s.near(id(t))
+    assert more > 0 && more < 32768
+    assert write(mut t, more) == more && t.s.near(id(t)) == 0
+    // And never more than there is room for.
+    let u = dialled(tcp6.Options { send_buffer: 4096 })?
+    assert u.s.near(id(u)) == 4096
+}
+
+test "write_near: little stands here, and the room for what is under way grows with the window all the same" {
+    let t = dialled(tcp6.Options { send_buffer: 32768, widest: 1 << 20 })?
+    let i = id(t)
+    let acked = 1u64
+    let most = 0u64
+    for _ in 0..12 {
+        let n = t.s.write_near(i, bytes(200_000))
+        assert n <= 200_000
+        // All that went is acknowledged.
+        for part in said(mut t).split(", ") {
+            let w = part.split(" ")
+            if w.len() == 4 { acked = std.num.max(acked, (std.num.parse_u64(w[1]) ?? 0) + (std.num.parse_u64(w[3]) ?? 0)) }
+        }
+        most = std.num.max(most, t.s.writable(i) + t.s.unsent(i))
+        t.now += 20
+        give(mut t, 1, acked, ACK, 60000, [])
+        assert t.s.near(i) <= 32768
+    }
+    assert most > 32768 && acked > 100_000
+}
+
 test "options in a SYN" {
     // Scale alone; MSS absent means 1220.
     let t = answered([3, 3, 7, 1])?
