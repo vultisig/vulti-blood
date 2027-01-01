@@ -240,6 +240,19 @@ fn book(mut s: app.App) -> app.addresses.Book needs { app.device.Disk } {
     app.addresses.Book { tcs: s.sharing.auto.book.tcs.clone(), at: s.sharing.auto.book.at.clone() }
 }
 
+/// Where this device and the others are, as `book` has it: in what goes to one of them.
+fn say_where(s: app.App, mut m: app.link.Out, to: u8) needs { app.device.Disk, app.link.Link } {
+    if s.open.there() && !opened(s) && s.sharing.auto.book_of == s.open.unlocked { s.sharing.auto.book.say(mut m, to) } else { app.addresses.say(s, mut m, to) }
+}
+/// The same of what one of them says. `book` has it until the next Lock, and the vault that is open only of a device of its own.
+fn heard_where(mut s: app.App, r: Run, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if s.open.there() && !opened(s) {
+        if mains(s) is .Some(o) { s.sharing.auto.book.heard(r.peer, m, o.me, o.roster, s.now) }
+        if !(if own(s) is .Some(o) { id_of(o, r.pin) == r.peer } else { false }) { return }
+    }
+    app.addresses.heard(mut s, r.peer, m)?
+}
+
 /// Whoever this device dials by itself, it also takes when strangers hold all the places there are for them.
 fn say_known(mut s: app.App) needs { app.device.Disk, app.link.Link } {
     let all: Vec<str> = []
@@ -686,7 +699,7 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
         .MemberHello => if m.t() == "share_hello" { member_hello(mut s, mut r, m)? }
         .DeviceHello => {
             if m.t() != "device_hello" { return }
-            if r.open || s.open.there() { serve(mut s, mut r, m)? } else { host_locked(mut s, mut r, m)? }
+            if opened(s) { serve(mut s, mut r, m)? } else { host_locked(mut s, mut r, m)? }
         }
         .First => {
             // Another vault is open there: nothing more, and nothing is shown of it.
@@ -710,8 +723,10 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
 /// A phone's AutoFill sheet, whose app sleeps, has no session: its first word is its half of a code (`takeScanOnly`). It is
 /// kept for the code alone, two minutes at most.
 fn asker(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
-    r.peer = if own(s) is .Some(o) { id_of(o, r.pin) } else { 0 }
-    if r.peer != 0 { let _ = app.heard_code(mut s, m, r.peer) }
+    let here = if own(s) is .Some(o) { id_of(o, r.pin) } else { 0 }
+    if here != 0 { let _ = app.heard_code(mut s, m, here) }
+    // It is kept for any device of the main vault.
+    r.peer = if here != 0 { here } else if mains(s) is .Some(o) { id_of(o, r.pin) } else { 0 }
     r.said_own = m.maybe("id") ?? ""
     if r.peer == 0 || !m.yes("back") || r.said_own.is_empty() || r.said_own.char_count() > 64 { over(mut r); return }
     r.step = .Asker
@@ -793,6 +808,17 @@ fn none(mut r: Run) needs { app.link.Link } { try { r.ch.send(app.link.message("
 fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if m.t() != "sync_hello" { return }
     if turned(mut s, mut r, m)? { return }
+    // Neither has the main vault open: the two exchange what they carry, whatever else is open here.
+    if s.open.there() && !opened(s) && !m.yes("unlocked") {
+        let id = said_id(s, r, m)
+        if id != 0 {
+            r.peer = id
+            heard_where(mut s, r, m)?
+            r.step = .DeviceHello
+            r.until = s.now + STEP_IN
+            return
+        }
+    }
     let .Some(o) = own(s) else { over(mut r); return }
     let id = id_of(o, r.pin)
     let its = app.beside.number(m, "device")
@@ -822,15 +848,22 @@ fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
     r.until = s.now + STEP_IN
 }
 
+/// The number of the main vault's device that says its `sync_hello` here, if its key, its number and its mark are all that vault's; else 0.
+fn said_id(s: app.App, r: Run, m: app.link.In) -> u8 needs { app.device.Disk } {
+    let .Some(o) = mains(s) else { return 0 }
+    let id = id_of(o, r.pin)
+    if id == 0 || app.beside.number(m, "device") != id.to_u64() || (m.maybe("mark") ?? "") != o.mark { return 0 }
+    id
+}
+
 /// A device of the main vault came to this one, and has it open; here it is not, and then this one alone has something to begin with. It had to connect there for it once more; the
 /// other one says that it hears it on this session as well: so this one goes on as the guest it would be there, and says no more than that. False: it is not so.
 fn turned(mut s: app.App, mut r: Run, m: app.link.In) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if opened(s) || !r.host || !m.yes("unlocked") || !m.yes("turn") { return false }
-    let .Some(o) = mains(s) else { return false }
-    let id = id_of(o, r.pin)
-    if id == 0 || app.beside.number(m, "device") != id.to_u64() || (m.maybe("mark") ?? "") != o.mark { return false }
+    let id = said_id(s, r, m)
+    if id == 0 { return false }
     r.peer = id
-    app.addresses.heard(mut s, id, m)?
+    heard_where(mut s, r, m)?
     // It would not come if it had a session with this one: ours has ended there, if nothing has come by it either.
     for x in mut s.sharing.auto.runs { if x.peer == id && x.step == .Kept && s.now >= x.heard.at + app.SILENT { x.before = .Some(x.ch.got) } }
     r.until = s.now
@@ -856,7 +889,7 @@ fn yielded(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys,
     h.text("member", "")
     // One that is not open may begin on this session, and need not connect here. Said by every device: it counts beside `unlocked` alone.
     h.yes("turn")
-    app.addresses.say(s, mut h, r.peer)
+    say_where(s, mut h, r.peer)
     r.ch.send(move h)?
     if r.open { r.step = .First; r.until = s.now + STEP_IN; return }
     device_hello(mut s, mut r)?
@@ -922,7 +955,7 @@ fn message(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, 
         "activity_have" => send_boxes(s, mut r, m)?
         "activity" => box_came(mut s, m)
         "inbox" => if r.role != .Serving {
-            if !r.both_locked { app.addresses.heard(mut s, r.peer, m)? }
+            if !r.both_locked { heard_where(mut s, r, m)? }
             r.both_locked = true
             take_inbox(mut s, mut r, m)?
         }
@@ -1569,7 +1602,7 @@ fn own_sum(k: app.link.In) -> str {
 
 /// The open device's answer: the saves it took are in the vault, and what Get needs waits here for the next Get.
 fn answer_came(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
-    app.addresses.heard(mut s, r.peer, m)?
+    heard_where(mut s, r, m)?
     // One that names an earlier batch was on its way before this one came there: the batch waits for its own.
     let late = m.has("took") && app.beside.number(m, "took") < r.batches
     let had = if late { Option<Vec<(str, str)>>.None } else { std.mem.replace(mut r.batch, .None) }
@@ -1702,7 +1735,7 @@ fn send_inbox(s: app.App, mut r: Run, always: bool) -> bool needs { app.device.D
     let m = app.link.message("inbox")
     app.inbox.fields(mut m, all, done, app.device.Keys.public())
     m.text("name", app.link.Link.name())
-    if always { app.addresses.say(s, mut m, r.peer) }
+    if always { say_where(s, mut m, r.peer) }
     if sum != r.said_own { own_ask(mut m, k); r.said_own = sum }
     if more { h.fields(mut m); r.said_asks = asks; r.said_rest = rest }
     for c in all { r.known.insert(c.hash.clone()) }
