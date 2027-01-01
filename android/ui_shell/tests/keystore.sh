@@ -9,3 +9,4 @@ trap 'rm -rf "$tmp"' EXIT
 cp "$here/keystore_tests.blood" "$tmp/app/tests/"
 cd "$tmp"
 blood test app -k "a refresh of many sites" --show-output < /dev/null
+blood test app -k "got its lock while the app ran" --show-output < /dev/null

@@ -130,6 +130,10 @@ public class T {
         n = makes; File home = new File(own, "homes/1/slots"); home.mkdirs(); new File(home, "a").createNewFile(); has.remove("vulti-quick"); has.remove("vulti-quick-tee"); DeviceKeys.quietly(c);
         ok(makes == n + 1 && !has.contains("vulti-quick") && has.contains("vulti-quick-tee"), "the released app's vault, in either home, and both keys gone: the quick key alone is made again, as there");
         place(null); n = makes; has.add("vulti-quick");
+        has.remove("vulti-quick"); has.remove("vulti-quick-tee"); byte[] peer = new byte[65]; peer[0] = 4;
+        boolean gone = true; try { for (boolean slot : new boolean[] {true, false, true}) gone &= DeviceKeys.agree(peer, slot).length == 0; } catch (Exception e) { gone = false; }
+        ok(gone && makes == n, "a key that Android has deleted with the phone's lock: gone, each time it is wanted, and not refused");
+        has.add("vulti-quick"); has.add("vulti-quick-tee");
         silent = true;
         boolean threw = false; try { DeviceKeys.begin(c, true, fresh); } catch (Exception e) { threw = true; }
         ok(threw && makes == n && !DeviceKeys.any(), "a keystore that does not answer: an error, never a missing key");
