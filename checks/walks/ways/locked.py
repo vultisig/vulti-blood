@@ -6,7 +6,7 @@ g["ns"], g["env"] = g["net"](); cut = g["cut"]; keep = vault(); KB = [int(x) for
 blobs = lambda y: set(os.listdir(y.home / "blobs")) if (y.home / "blobs").is_dir() else set()
 def sent(a, f):
     """Adds it; the name of its sealed file and the moment it was saved."""
-    had = blobs(a); a.must("esc", f"give\t{f}", "expect\tAdd file\t20", "press\tSave\t20", f"isfile\t{f.name}\t30"); t = time.time(); new_ = blobs(a) - had; assert len(new_) == 1, new_; return new_.pop(), t
+    had = blobs(a); a.must("esc", f"give\t{f}", "shown\tAdd file\t20", "press\tSave\t20", f"isfile\t{f.name}\t30"); t = time.time(); new_ = blobs(a) - had; assert len(new_) == 1, new_; return new_.pop(), t
 def arrives(y, b, t, most):
     while time.time() - t < most:
         p = y.home / "blobs" / b
