@@ -666,6 +666,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     new and restores; (d) with the phone's time zone a day ahead of UTC the name has the phone's day. On a real iPhone, when there is one: (a) and (c) into iCloud Drive. If nobody may read the file back there,
     the page says "That copy could not be checked. Save it again in another place." each time: say so, for then iCloud Drive could hold no backup.
 
+93. **Where may Vulti read a file back? (21:40 UTC; needs the owner's word, test vault alone, on the phone after "green".)** A backup and a key count only when they were read back. Save one of each into iCloud Drive, into "On My iPhone", and into every other place the phone offers: for each, does it count, how long does it take, what does the page say? Airplane mode once with iCloud Drive. The Pixel's agent the same with Google Drive and Downloads.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
