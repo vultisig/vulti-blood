@@ -9,7 +9,8 @@ router of its own, over relays of our own in a third place. Driver: `checks/net/
 - In 44 travels of four builds and six heads (5,630 logins) **nothing was lost and nothing came twice**. Nor in nine where the app was carried to another machine and home.
 - At rest a saved login is on the other device in 0.3 to 0.45 s in 4443, 0.23 s in the head for 4449, a code in 0.07 s, a 10 MB file in 1.5 s with both libraries on.
 - On the way: 4443 is silent for 14 to 52 s when the relay, the address or the network changes. The head for 4449 is not silent at a cut relay or blocked UDP, and for 1 to 3 s at a new address.
-- **Not good yet** in that head: 3 to 5.5 s after the network is back (both on; the cause is found, a mend is written), and by tailcat alone one 10 MB file in six takes 4 to 10 s, as in 4443 (4 of 24, 4 of 22).
+- **Not good yet** in that head: 3 to 5.5 s after the network is back (both on; the cause is found, a mend is written), and one 10 MB file in six by tailcat alone takes 4 to 10 s, as in 4443, and one in 30 with both on.
+  Both are mended or nearly in the head after it: see below.
 
 ## At rest
 
@@ -58,6 +59,24 @@ A login is saved every 2 s while one device moves. The table has the longest tha
 
 **Carried away** (4443, eight runs by all three ways): the app is shut, its folder goes to a machine in another country, goes on there, and comes home. Every login came. What was saved while it was shut
 was there when it opened, but for the one on its way in that moment: 1.1 to 4.2 s after the opening.
+
+## After 4449: tailcat-next e01d02a12
+
+A larger socket, a quicker rise after a loss, an old link let go at the first refusal. **Measured at the usual Linux limit** (net.core.rmem_max 212,992: a socket gets 425,984 bytes at most), and the app
+without root's right to go past it. The rented machines were set to 8 MB by hand; no build before this one asked for more than the default, so their rows do not depend on it.
+
+| | 213d3c0e2 | tailcat-next, usual limit | with 8 MB allowed |
+|---|---|---|---|
+| 10 MB, tailcat alone | 1.55 / 9.92 | 1.41 / 2.24, 1.26 / 1.36 | 1.22 / 1.29, 1.24 / 1.62 |
+| 10 MB, both on | 1.51 / 7.15 | 1.20 / 1.52, 1.24 / 1.51 | 1.27 / 1.37 |
+| 10 MB, iroh alone | 0.97 / 1.68 | 0.92 / 1.38 | – |
+| a login; a code, both on | 0.23 / 0.25; 0.07 / 0.11 | 0.22 / 0.25; 0.07 / 0.09 | – |
+| the network's return, both on | 4.3, 3.0, 5.5 | 2.7, 2.7 | – |
+| a code after the cut, the other one cut: both on; tailcat alone | 4.1, 3.8; 1.1, 1.5 | 1.5, 3.9; **11.2**, 1.1 | – |
+
+- The slow files were packets thrown away at the app's own socket after they had come: over eight files 960 by tailcat, 349 by iroh, 3,443 with both on in 213d; 400 to 1,000 still at the usual limit, none with 8 MB.
+- The 11.2 s: the locked one sat in a dial of 9.7 s that had begun just as the network came back, and refused the other's. Networking has the trace.
+- Tailcat is direct 0.28 s after a way begins, for it now waits for the app's own handshake; before, 0.06 s at most.
 
 ## What this does not say
 
