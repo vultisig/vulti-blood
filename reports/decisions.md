@@ -1215,6 +1215,7 @@ The owner: "for the mobile apps, respect the 15min autolock, stop the app from l
 - The pages that fill in another app (AutoFill, share) stay as they are. The Mac, Windows and Linux stay as they are.
 - The phone's own lock (2027-01-01, the owner, asked whether Vulti Blood should lock right away when the phone itself locks: "Lock with the phone"): when the phone locks, the
   vault locks at once, in front or in the back. The 15 minutes are for changing between apps and for a screen that is off while the phone is not yet locked.
+- An iPhone without a passcode never tells an app that it was locked: there the 15 minutes alone count (the coordinating session, 2027-01-01). The cover goes up as soon as the app stops being in front, in every build.
 
 ## 105. A Wear OS watch shows the phone's ask; the tap is enough (2027-01-01)
 
