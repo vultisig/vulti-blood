@@ -1759,6 +1759,7 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
    - Its tests on Linux began at 17:10 and go on beside this; a red one is written here at once.
 
 200. **27.3 (5403), a try, for the Pixel** (18:18 UTC; not green yet, green about 20:30). **HOLD, 18:21 UTC: the first tree does not compile on any platform (two parts joined, one line missing); the mended hash comes here in some minutes.** `vulti-wip/landing-27-3`, HASH TO COME. Build the Android app (`org.vulti.blood`) now; on the Pixel in place over the Vulti Blood that is there once "green" stands here. Then: every field of every form brings the keyboard; under 15 minutes in another app the page is as it was, over 15 it is locked, the phone's own lock locks at once; the other things of the phone as before. The released app on it is not touched.
+     **27.3 on the Pixel is `org.vulti.blood` ALONE, beside the released app. Not in the released app's place, on anybody's word:** it looks for a vault's slot by another key than the released app and would not open that vault. Taking its place on Android comes with 27.4, after its own runs on Android 12, 14 and 16.
      **On the owner's Mac** the same commit follows 27.2, when it is green and on the owner's word in your session: it holds the mend for a damaged file and the end of the 30-second waits. Built as 27.2 was (199), a fresh copy of both folders first, over 27.2; not by way of 26.9.
 
 ## Done

@@ -1265,3 +1265,29 @@ allowed**, same simulator, once each.
   the page hidden under it, then the form, its caret and its keyboard as they were.
 - The cover is white and the app's ground pink, so each return blinks white.
 - Not run on this head: (b), (d), (e), a system window over a half-typed form, a screenshot by hand.
+
+**86 and 87, the fields without a keyboard (2027-01-01): good, one thing lost for VoiceOver.** `vulti-wip/phone-fields` at 4afa212ce,
+simulator, iPhone-like build, test vault; once each.
+- **By real taps, keyboard up, typed, saved and shown again:** ID: Kind, Name, Number, Issuer, Notes. Card: Bank, Cardholder, Number, Expiry, CVV, PIN,
+  Notes. Secret key: Title, public, private, Passphrase, Notes. SSH key: private, public, Passphrase, Notes. (A hidden value was seen as dots of the right
+  number in the form; it was not uncovered after Save.)
+- **By the script (the accessibility press, not a finger), same result:** login's Notes; Wi-Fi's Network name, Password, Notes; a file's Notes (the press by
+  script, typing and Save by hand).
+- **Return:** a new line in an ID's Notes; in a one-line field it saves the form (ID's Number; login's Username does so without the change too). The keyboard
+  shows a return key, no "next": nothing of that kind to test. **In the middle:** "two " put into "one three", kept after Save.
+- **VoiceOver, by the values the app hands to iOS, VoiceOver itself not run:** an ID's Kind, Name, Number, Issuer and a login's Notes gave their
+  text before (away-104 211fde034) and give only their name now. Bank and Network name give none either; Bank gave none before, Network name
+  was not compared. Site and Username give theirs. Password gives none, as it should. Not worth holding 27.3 for.
+- **Letters of one width:** bearable. What is typed is smaller than the hint "Notes" it replaces, and the saved page shows the usual letters.
+- **Small:** "Passphrase" breaks as "Passphras / e" on the saved page of a Secret key and an SSH key.
+- **Not run:** API key page beyond opening it (keyboard up in Title), a shared note's page, an iPhone.
+
+**85 and 86 on `vulti-wip/phones-27-3` at 916500c87 (2027-01-01): good so far.** Simulator, iPhone-like build, capture allowed.
+- **(c), on film, 10 of 10 good:** each return shows the plain cover in the app's own pink, then what is there; no readable page while the lock screen goes.
+  1 with the lock's notice given by hand and the password uncovered (back at the locked home); 9 without the notice, the login's page open below.
+- **Quick changes between two apps:** 18 changes in 3 rounds, 0.02 to 0.6 s apart: the cover was gone 1.5 s after each round, the page as before. The pictures are from the
+  ends of the rounds, not of each change.
+- **(h) Control Centre** over a half-typed login, keyboard up: page hidden under it, then form, text, caret and keyboard as they were. 1 of 1.
+- **VoiceOver's text is back:** "Kind, passport", "Name, test lamp", "Number, n123", "Issuer or country, nowhere", "Notes, login note", "Bank or issuer, bank". The name alone comes
+  after it as the field itself, so it is there twice. Read from what the app hands to iOS; VoiceOver was not run.
+- Not run yet: (b), (d), (i), (k), dark.
