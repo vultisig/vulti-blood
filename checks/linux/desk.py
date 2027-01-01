@@ -109,6 +109,14 @@ class Desk:
         except dbus.DBusException: return None
         return r[-1] if r else None
     def tree(s):
+        """`tree_`, begun again where an element went while it was being read."""
+        for _ in range(20):
+            try: return s.tree_()
+            except dbus.DBusException as e:
+                if "not here" not in str(e): raise
+            time.sleep(.05)
+        return s.tree_()
+    def tree_(s):
         """Every element: (role, name, description, states, (x, y, width, height), actions, ref), as a reader walks them."""
         out = []
         def go(ref, deep):

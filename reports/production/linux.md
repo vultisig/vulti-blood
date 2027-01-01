@@ -308,6 +308,12 @@ With that, three checks at a time, each of as many: `vault.py` 39 on X11, on Way
 
 New: `unlocks.py`, the unlock with a second device over and over, each asking in turn: 100 of 100, median 0.2 s from the scan, longest 1.0 s. `apart.py`, a vault of two devices in two networks that meet at a relay alone: 11 of 11, made 1.3 s after the scan. It does not show what was slow in 4455: that build is as fast in it.
 
+## Build 4463, and a first start from nothing
+
+`6714d332f`, all six, built and not handed out; the same checks as at 4461, each of as many, none red, three at a time; `full.py` 23 of 23, `unlocks.py` 100 of 100, `pair.py` 34.
+
+`fresh.py`, new: an account that has nothing yet. No `~/.local/share`; a data folder that is named and lies three folders deep, not there; one beside the home's files, not there. Each time a new device's first page, a vault made, started again, opened: 15 of 15 on 4463's successor `9291e7109`, and on 4463 but for one stumble of the check itself, mended since. The 26.64 `.deb` in a clean Ubuntu, started twice by a new account: the same first page. `slow.sh`'s part `fresh` builds the package and runs it (`vulti-wip/fresh-start`); with the line away that makes the folder above the app's, it fails in all three.
+
 ## Owed
 
 - A running Fedora, with SELinux and its own desktop. Graphics by a computer's own driver.
