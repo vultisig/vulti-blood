@@ -76,7 +76,7 @@ sets of names, one script: `mac.sh` says how each is asked for. `scripts/test-no
 | a watch that is added by this device | the same | the same | |
 | logs of sessions | none | none | |
 | crash files | none | none | `no_dumps_apple.c` |
-| screenshots of its windows | `release/capture` | `release/capture`; in the released app's place **blocked** | `names.py`; `check.py` |
+| screenshots of its windows | `release/capture` | `release/capture` (`allowed` today), in the released app's place too | `names.py`; `check.py` |
 | setup links for 2FA codes (`otpauth:`) | taken | taken; not in the dry run | `check.py` |
 | what other apps export (`--exports`) | not taken | not taken; **the released app takes it** | |
 | network services it may look for | the app's, the tests', its own echo | the app's and its own echo | `check.py` |
@@ -87,7 +87,7 @@ sets of names, one script: `mac.sh` says how each is asked for. `scripts/test-no
 | version | `release/version` | `release/version` | `check.py` |
 | words "an experiment" | there | there until `VULTI_REVIEWED=yes` | `names.py` |
 
-The dry run is the release kind in all of this but its names, its team, the setup links and the screenshots. A Mac's compiler and Xcode are in no pin yet: `BUILT-WITH` says
+The dry run is the release kind in all of this but its names, its team and the setup links. A Mac's compiler and Xcode are in no pin yet: `BUILT-WITH` says
 which they were, and `check.py` holds the compiler to the pin's version, vintage and std. Nobody has compared two builds on two Macs.
 
 ## Same inputs, same bytes

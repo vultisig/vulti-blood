@@ -25,8 +25,9 @@ def needles(platform):
         where, needle, what, at, only = (l.split("\t") + ["", "", ""])[:5]
         if where == "reviewed" and os.environ.get("VULTI_REVIEWED") != "yes": continue
         if where == "separate" and os.environ.get("REPLACES_RELEASED") == "yes": continue
+        if where == "place" and os.environ.get("REPLACES_RELEASED") != "yes": continue
         if DRY and (where == "scratch" or needle == os.environ.get("VULTI_TEAM")): continue      # the dry run's own names, and the team it was told
-        if where not in ("all", "reviewed", "separate", "scratch") and platform not in where.split(","): continue
+        if where not in ("all", "reviewed", "separate", "scratch", "place") and platform not in where.split(","): continue
         b = needle.encode().decode("unicode_escape").encode("latin-1")
         out.append((needle, what, [b, b.decode("utf-8", "replace").encode("utf-16-le")], set(only.split(":")[0].replace(" ", "").split(",")) - {""}))
     return out
@@ -57,6 +58,8 @@ class Look:
         last = re.split(r"[/!]", name)[-1]
         if last == "THIRD-PARTY-NOTICES.md" and len(b) > 1000: self.noticed.add(name.split("!")[0])
         if name.endswith("/share/vulti-blood/version"): self.says.append((name, b.decode("utf-8", "replace").strip()))
+        # How the two helpers are signed and known to the app's sockets in every build (release/mac.py): no name that a person meets. A program keeps its texts with nothing between them.
+        if b"org.vulti.blood." in b and os.environ.get("REPLACES_RELEASED") == "yes": b = re.sub(rb"org\.vulti\.blood\.(?:mcp|native-host)", lambda m: bytes(len(m[0])), b)
         here = {needle for needle, what, forms, only in self.needles if any(f in b for f in forms)}
         inside = self.open(name, b, depth) if depth <= 6 else set()
         for needle, what, forms, only in self.needles:
@@ -255,7 +258,7 @@ class Look:
     def named_now(self):
         """The names this build has to have, from release/names.py."""
         n = {}
-        for key in ("NAME", "ID", "SHARED", "SERVICE", "SAFARI", "TEAM", "CAPTURE"):
+        for key in ("NAME", "ID", "SHARED", "SERVICE", "SAFARI", "TEAM", "CAPTURE", "KEYS"):
             r = subprocess.run([sys.executable, str(here / "names.py"), "--say", key], capture_output=True, text=True, env=dict(os.environ, VB_KIND="release"))
             if r.returncode: self.faults.append(f"names.py --say {key}: {r.stderr.strip()[:160]}")
             n[key] = r.stdout.strip()

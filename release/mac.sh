@@ -9,8 +9,7 @@
 # Three sets of names, one script (release/names.py):
 #   Vulti Blood                   VULTI_TEAM
 #   the dry run of the next       VB_TRIAL=upgrade VB_DRY_RUN=yes VULTI_TEAM: "Vulti Upgrade Test", org.vulti.blood.upgrade. Apart from names and team it differs in
-#                                 two things: it claims no setup links, which macOS would take from the app that has them, and its window may be captured
-#                                 (release/capture), so that it can be looked at
+#                                 one thing: it claims no setup links, which macOS would take from the app that has them
 #   in the released app's place   REPLACES_RELEASED=yes VULTI_TEAM and the released names, the owner's alone; without both it stops
 # What each switch is in this kind and in a test build: the table in release/README.md, "The Mac".
 set -eu
