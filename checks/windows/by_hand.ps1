@@ -124,7 +124,7 @@ try {
     $row2 = { @(All | Where-Object { $_.name -match 'reed\.example' }).Count }
     Tap '^Sort$'; Tap '^Label$'; if (-not (There '^Work, 1$')) { Bad 'sorted by label there is no heading for Work' }; Tap '^Sort$'; Tap '^Name$'; if (There '^Work, 1$' 1) { Bad 'sorted by name the headings stay' }; Ok 'the list by label and by name'
     # The choice of a kind is there once the vault holds more than logins.
-    Tap '^Add$'; Tap '^Wi-Fi$'; Field 'Network name' 'rig net'; Press 'Save'; $net = { @(All | Where-Object { $_.name -match 'rig net' }).Count }; if (-not (There 'rig net')) { Bad 'the network is not in the list' }; Ok 'a Wi-Fi network is in the list'
+    Tap '^Add$'; Tap '^Wi-Fi$'; Field 'Network name' 'rig net'; Press 'Save'; if (-not (Find 'Join' 'Button' 10)) { Bad 'the page of the network has no Join' }; Press 'Back'; $net = { @(All | Where-Object { $_.name -match 'rig net' }).Count }; if (-not (There 'rig net')) { Bad 'the network is not in the list' }; Ok 'a Wi-Fi network is in the list'
     Tap '^Show$'; Tap '^Wi-Fi \(1\)$'; Start-Sleep -Milliseconds 700; if (-not (& $net) -or (& $row2) -or (& $row)) { Bad 'with Wi-Fi alone the list is not the network alone' }
     Tap '^Show$'; Tap '^2FA \(0\)$'; Start-Sleep -Milliseconds 700; if ((& $net) -or (& $row2) -or (& $row)) { Bad 'with 2FA alone something without a code is in the list' }
     Tap '^Show$'; Tap '^Passwords \(2\)$'; Start-Sleep -Milliseconds 700; if ((& $net) -or -not (& $row2) -or -not (& $row)) { Bad 'with passwords alone the list is not the two logins' }; Ok 'one kind alone: Wi-Fi, 2FA with none, passwords'
