@@ -28,6 +28,7 @@ umask 077; D=~/vulti-before-$(date +%Y%m%d-%H%M); mkdir "$D"
 ditto ~/Library/Application\ Support/Vulti "$D/own"
 ditto ~/Library/Group\ Containers/<team>.org.vulti.shared "$D/group"     # macOS asks whether Terminal may: yes
 ditto /Applications/Vulti.app "$D/Vulti.app"
+[ ! -d /Users/Shared/Vulti ] || ditto /Users/Shared/Vulti "$D/accounts"     # what the accounts of this Mac share, if it is there
 defaults export org.vulti.app "$D/settings.plist"
 diff -rq ~/Library/Application\ Support/Vulti "$D/own"; diff -rq ~/Library/Group\ Containers/<team>.org.vulti.shared "$D/group"; codesign --verify --deep --strict "$D/Vulti.app"
 ```
@@ -45,7 +46,7 @@ The last line has to say nothing but sockets. The copy is as private as the vaul
 
 **First way, for anything that is wrong but where the vault still opens: the app alone.** Quit Blood, its login item too; put 26.9 from the copy back under its name; start it; unlock. It reads what Blood wrote, and has what was saved meanwhile. Seen on a Mac under scratch names with one team and one certificate, and on Linux with 26.7 and 26.9. The files that Blood added (`had-vault` and locks) lie there unused.
 
-**Second way, only if the vault does not open in either app: the folders too.** Close both apps. Move OWN aside; move what is in GROUP aside, and not GROUP itself, which is the system's; `ditto` both back from the copy; then 26.9. What was saved on this Mac since the copy is then only on the other devices, and comes back from them at the next meeting. For Blood such a return was run on Linux beside 26.9 and lost nothing; with 26.9 itself as the one that goes back it has not been run°.
+**Second way, only if the vault does not open in either app: the folders too.** Close both apps. Move OWN aside; move what is in GROUP aside, and not GROUP itself, which is the system's; `ditto` both back from the copy; then 26.9. (`/Users/Shared/Vulti` stays as it is: both apps read it, and other accounts of the Mac may have written there since. Its copy is for a folder that is gone or damaged.) What was saved on this Mac since the copy is then only on the other devices, and comes back from them at the next meeting. For Blood such a return was run on Linux beside 26.9 and lost nothing; with 26.9 itself as the one that goes back it has not been run°.
 
 **Third way: this Mac is lost to the vault.** The other two devices open it together and take the Mac as a new one. With only one left, the emergency key.
 

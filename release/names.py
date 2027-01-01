@@ -117,9 +117,9 @@ def installed():
     real = dict(re.findall(LINE, TREE.read_text())); real.update(windows_keys(real))
     was = rec.pop("INSTALLED_BUILD", ""); rec.pop("INSTALLED_VERSION", None)
     ver = dict(l.split("=", 1) for l in (root / "release/version").read_text().splitlines() if re.match(r"[A-Z]+=", l)); now = ver.get("BUILD", "")
-    yy = re.fullmatch(r"[1-9][0-9]\.([1-9][0-9]*)", ver.get("VERSION", ""))
-    if not yy or now != str(4400 + int(yy[1])):
-        return [f"release/version: VERSION {ver.get('VERSION')!r} is not YY.BUILD with BUILD {now!r} = 4400 + its second part: every build raises both"]
+    yy = re.fullmatch(r"([1-9][0-9])\.([1-9][0-9]{0,2})", ver.get("VERSION", ""))
+    if not yy or now != str(1000 * int(yy[1]) - 21600 + int(yy[2])):
+        return [f"release/version: VERSION {ver.get('VERSION')!r} is not YY.BUILD with BUILD {now!r} = 1000 * YY - 21600 + its second part: every build raises both"]
     if not (was.isdigit() and now.isdigit() and int(now) > int(was)):
         return [f"release/version's BUILD {now!r} is not above the installed app's {was!r} (release/installed): no device would take the package as an update"]
     bad = [f"{k} is {real.get(k)!r} in own_name.blood and {v!r} in the installed app (release/installed)" for k, v in rec.items() if real.get(k) != v]

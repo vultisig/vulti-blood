@@ -20,6 +20,7 @@ ROWS = [
     ("release/wear.sh", [], ["watch-unsigned.apk", "watch-unsigned.aab", "watch-mapping.txt"], [{}], False),
     ("release/mac-sign.sh", [r"^image=.*$"], ["$image-local.dmg", "$image.dmg"], [{}], True),
     ("scripts/test-now/mac.sh", [], ["Vulti-Blood-$VERSION-local.dmg"], [{}], True),
+    ("release/mac-sign.sh", [r"^image=.*$"], ["$image-local.dmg", "$image.dmg"], [{}], True),
 ]
 # What makes a package for somebody else, under the name it is handed, or builds none that goes out.
 NAMED_BY_OTHERS = {"release/build.sh", "release/gate.sh", "release/linux.sh", "release/lib.sh", "release/tools.sh", "release/zip.py", "release/check.py", "release/file_names.py",
