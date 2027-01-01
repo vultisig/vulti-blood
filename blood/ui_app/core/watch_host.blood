@@ -63,6 +63,8 @@ struct Watch {
     call: u64 = 0
     /// It came to that call, and its session is made until then.
     came: u64 = 0
+    /// Android: the watch holds the link for an ask, and this phone asks nothing: another one does, and gets it. The host closes it, once.
+    drops: bool = false
     /// When the screens have something to do, on this clock; 0: nothing.
     wake: u64 = 0
 }
