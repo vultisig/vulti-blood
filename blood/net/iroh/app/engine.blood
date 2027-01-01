@@ -65,8 +65,6 @@ linear struct Relay {
     gone: u64
     said: bool
     used: u64
-    /// The addresses of its name.
-    places: Vec<std.sys.SocketAddr> = []
     /// Since when it is away, and when the others were last asked because of that; 0: it is there, not yet.
     away: u64 = 0
     asked_others: u64 = 0
@@ -110,6 +108,8 @@ linear struct Dial {
     /// The peers, beside `peer`, by whose relays it has a path too (`also_by`).
     places: Vec<u64> = []
     direct: bool = false
+    /// The app has said that it is a device of the vault (`kin`).
+    kin: bool = false
     pace: Pace = Pace {}
 }
 
@@ -129,6 +129,8 @@ linear struct Guest {
     /// The peers, beside `peer`, by whose relays it has a path too (`also_by`).
     places: Vec<u64> = []
     direct: bool = false
+    /// The app has said that it is a device of the vault (`kin`).
+    kin: bool = false
     pace: Pace = Pace {}
 }
 
@@ -173,7 +175,15 @@ linear struct Engine {
     air: Vec<Air>
     seen_at: Vec<std.sys.SocketAddr> = []
     asks: Vec<Ask>
+    /// When the round of questions began, whether the rest was asked too, and for which of IPv4 (false) and IPv6 there was an answer.
     asked_at: u64 = 0
+    asked_more: bool = false
+    answered: Vec<bool> = []
+    /// Where the relays are, by name.
+    placed: Vec<(str, Vec<std.sys.SocketAddr>)> = []
+    ports: Vec<Port> = []
+    /// See `end_mute`.
+    rings: Vec<Ring> = []
 }
 
 /// fd15:707a:510b::, iroh's prefix for addresses that stand for a relay and a key, and the peer's place in `peers`.
@@ -267,12 +277,14 @@ fn Engine.turn(mut e: Engine, owner: iroh_stream.EndpointOwner) -> bool needs { 
             .Idle => break,
             .Refresh { network, retired } => {
                 if network { e.look_again() }
-                if retired { e.sweep(); e.stay_at(); e.go_by() }
+                if retired { e.sweep(); e.stay_at(); e.go_by(); e.take_kin() }
             },
             .Dial { id, peer } => e.dial(id, peer),
         }
     }
     if !e.node.live() { return false }
+    e.end_mute()
+    e.mend_air()
     e.take_answers()
     e.read_relays()
     e.hear_air()
@@ -532,13 +544,14 @@ fn Engine.take_answer(mut e: Engine, move a: Answer) needs { std.sys.Net, std.sy
             if !ok { e.broken(i) }
             return
         }
+        let name = e.relays[i].url.name()
+        e.place_name(name, places)
         if fd.is_empty_linear() || !e.join(i, fd[0]) {
             fd.drain_with { move f => std.sys.Net.close_quiet(move f) }
             e.broken(i)
             return
         }
         fd.drain_with { move f => e.relays[i].fd.push_linear(move f) }
-        e.relays[i].places = places
         return
     }
     for i in 0..e.pings.len_linear() {
@@ -551,6 +564,8 @@ fn Engine.take_answer(mut e: Engine, move a: Answer) needs { std.sys.Net, std.sy
             if !ok { e.end_ping(i, .Failed) }
             return
         }
+        let name = e.pings[i].url.name()
+        e.place_name(name, places)
         if fd.is_empty_linear() || !e.join_ping(i, fd[0]) {
             fd.drain_with { move f => std.sys.Net.close_quiet(move f) }
             e.end_ping(i, .Failed)
@@ -608,6 +623,8 @@ fn Engine.read_relays(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.
             if dry { break }
             if n == 7 { e.relays[i].ready = true }
             if got == 0 { e.broken(i); break }
+            let mark = e.relays[i].mark
+            e.spoke(mark)
             let events: Vec<iroh_relay.Event> = []
             let ok = true
             e.relays[i].link[0].receive(raw.view_of(), mut e.relays[i].wire, mut events) catch { _ => { ok = false } }
@@ -620,6 +637,38 @@ fn Engine.read_relays(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.
     // Backwards: the last takes the place of one that goes.
     let i = e.pings.len_linear()
     while i > 0 { i -= 1; if e.pings[i].mark == 0 { let p = e.pings.swap_remove(i) ?? break; close_ping(move p) } }
+}
+
+/// How often poll has called a socket ready since it last gave or took a byte, and since when that is counted.
+@derive(Copy)
+struct Ring { mark: u64, since: u64, times: u64 }
+/// So often within a second, and it is over, whatever the system says when it is asked: else the thread would turn for ever. On Linux a UDP socket that was shut is
+/// ready and has nothing; on iOS one that the system took back.
+const MOST_RINGS: u64 = 64
+const RINGS_NS: u64 = 1_000_000_000
+
+fn Engine.rang(mut e: Engine, mark: u64, t: u64) {
+    for r in mut e.rings {
+        if r.mark != mark { continue }
+        if t > r.since + RINGS_NS { r.since = t; r.times = 0 }
+        r.times += 1
+        return
+    }
+    e.rings.retain { r => t <= r.since + RINGS_NS }
+    e.rings.push(Ring { mark, since: t, times: 1 })
+}
+fn Engine.spoke(mut e: Engine, mark: u64) { e.rings.retain { r => r.mark != mark } }
+
+/// Ends the sockets that ring and never say anything.
+fn Engine.end_mute(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
+    if !e.rings.any({ r => r.times >= MOST_RINGS }) { return }
+    let t = now().ns
+    for r in std.mem.replace(mut e.rings, []) {
+        if r.times < MOST_RINGS { if t <= r.since + RINGS_NS { e.rings.push(r) }; continue }
+        if !e.air.is_empty_linear() && e.air[0].marks.contains(r.mark) { e.air[0].over.push(r.mark) }
+        for i in 0..e.relays.len_linear() { if e.relays[i].mark == r.mark { e.broken(i) } }
+        for i in 0..e.pings.len_linear() { if e.pings[i].mark == r.mark { e.end_ping(i, .Failed) } }
+    }
 }
 
 /// How much came, and whether there was nothing to be had. 0 bytes without that: the other side hung up.
@@ -775,6 +824,8 @@ fn Engine.pump_ping(mut e: Engine, i: u64) needs { std.sys.Net, std.sys.Poll, st
     let plain = std.bytes.Bytes.new()
     let (got, dry) = received(e.pings[i].fd, mut raw)
     if !dry && got == 0 { e.end_ping(i, .Failed); return }
+    let mark = e.pings[i].mark
+    if got > 0 { e.spoke(mark) }
     if e.pings[i].cover.is_empty_linear() { plain.push_bytes(raw.view_of()) } else if got > 0 {
         let ok = true
         e.pings[i].cover[0].receive(raw.view_of(), mut plain, mut e.pings[i].wire) catch { _ => { ok = false } }
@@ -830,7 +881,12 @@ fn Engine.look_again(mut e: Engine) needs { std.sys.Clock } {
     e.way_is_back(.None)
     e.seeker.begin_anew(t.ns)
     e.choose_at = t.ns
-    if !e.air.is_empty_linear() { e.air[0].looked = 0; e.air[0].weighed = 0; e.asked_at = 0; e.seen_at.clear() }
+    if e.air.is_empty_linear() { return }
+    e.air[0].looked = 0
+    e.air[0].weighed = 0
+    e.asked_at = 0
+    e.seen_at.clear()
+    for i in 0..e.dials.len_linear() { e.dials[i].way.tried_at = 0; e.dials[i].way.rounds = 0 }
 }
 
 /// Has the connections by this relay, or all, ask at once whether the other side is there. After some seconds without a way the next
@@ -1233,10 +1289,11 @@ fn Engine.flush(mut e: Engine, i: u64) needs { std.sys.Net, std.sys.Poll, std.sy
     for f in e.relays[i].fd {
         let .Some(n) = written(f, mut e.relays[i].wire) else { ok = false; break }
         gone += n
+        if n > 0 { e.spoke(mark) }
         let full = !e.relays[i].wire.is_empty()
         if full != waits {
             let interest = if full { std.sys.Interest.of(.Readable).with(.Writable) } else { std.sys.Interest.of(.Readable) }
-            let _ = try std.sys.Poll.modify_fd(mut e.poller, f.borrow(), std.sys.Token { raw: mark }, interest)
+            if (try std.sys.Poll.modify_fd(mut e.poller, f.borrow(), std.sys.Token { raw: mark }, interest)) is .Err(_) { ok = false; break }
             waits = full
         }
     }
@@ -1258,21 +1315,33 @@ fn Engine.wait(mut e: Engine, busy: bool) needs { std.sys.Poll, std.sys.Clock } 
         if e.relays[i].ready { at_once = true }
     }
     if !e.air.is_empty_linear() {
-        if e.air[0].ready { at_once = true }
+        if e.air[0].ready || !e.air[0].over.is_empty() { at_once = true }
+        for p in e.ports { if p.at != 0 { until = std.num.min<u64>(until, p.at) } }
         // While a dial has no direct way there is something to look for soon.
         let pause = LOOK_NS
-        for i in 0..e.dials.len_linear() { if !e.dials[i].direct { pause = 1_000_000_000 } }
+        for i in 0..e.dials.len_linear() {
+            if e.dials[i].direct { continue }
+            pause = std.num.min<u64>(pause, 1_000_000_000)
+            if e.dials[i].up && !e.dials[i].over && e.dials[i].conn.may_reach() && e.dials[i].way.has_news(e.air[0].ends, e.dials[i].conn.their_addresses()) { pause = WEIGH_NS }
+        }
         if !e.dials.is_empty_linear() || !e.guests.is_empty_linear() { until = std.num.min<u64>(until, e.air[0].weighed + pause) }
     }
     if e.endpoint.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) }
     for i in 0..e.dials.len_linear() { if e.dials[i].conn.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) } }
     for i in 0..e.asks.len_linear() { if e.asks[i].conn.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) } }
+    // Not once there is a way: then the others are not asked, and this moment would stay past.
+    if !e.asks.is_empty_linear() && !e.asked_more && e.lacks_way() { until = std.num.min<u64>(until, e.asked_at + ASK_MORE_NS) }
     for i in 0..e.guests.len_linear() { if !e.guests[i].open && !e.guests[i].over { until = std.num.min<u64>(until, e.guests[i].since + SILENT_NS + 1) } }
     if e.untold { until = std.num.min<u64>(until, e.told_at + TELL_NS) }
     if e.back_at != 0 && t < e.back_at + JUST_BACK_NS { for d in e.dials { if !d.up && !d.over && d.again < 2 { until = std.num.min<u64>(until, d.begun + (d.again + 1) * SAY_AGAIN_NS) } } }
     for d in e.dials { if !d.up && !d.over && !d.asks && !d.sought { until = std.num.min<u64>(until, d.begun + SEEK_NS) } }
     let ready: Vec<std.sys.PollEvent> = []
-    let _ = try std.sys.Poll.wait(mut e.poller, mut ready, .Some(if at_once { 0 } else { until.saturating_sub(t) }))
+    // It can't wait at all: then the thread does.
+    if (try std.sys.Poll.wait(mut e.poller, mut ready, .Some(if at_once { 0 } else { until.saturating_sub(t) }))) is .Err(_) { std.sys.Clock.sleep(std.time.millis(50)) }
+    let rang: Vec<u64> = []
+    for x in ready { if x.token != std.sys.WAKE_TOKEN && !rang.contains(x.token.raw) { rang.push(x.token.raw) } }
+    let woke = std.sys.Clock.now()
+    for m in rang { e.rang(m, woke) }
     for x in ready {
         if !e.air.is_empty_linear() && e.air[0].marks.contains(x.token.raw) { e.air[0].ready = true }
         for i in 0..e.relays.len_linear() { if e.relays[i].mark == x.token.raw && e.relays[i].mark != 0 { e.relays[i].ready = true } }

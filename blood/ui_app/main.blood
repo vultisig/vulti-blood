@@ -100,7 +100,7 @@ fn codes(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
 
 /// Whether a one-time code is on screen, which ticks. While none is, nothing is drawn that nobody asked for.
 fn App.ticks(s: App) -> bool {
-    if s.is_owed() { return true }
+    if s.is_owed() || asks_soon(s) { return true }
     // A line says so when it takes long (`preparing`).
     if s.is_running("quick") { return true }
     if !s.open.there() {
@@ -122,8 +122,8 @@ fn beside(folder: str, bell: Option<ui_shell.bell.Bell>) -> u8 needs { std.sys.T
 
     scope {
         // A job asks nothing of the system: that is the window's thread's (`App.ask`, `Host.now`).
-        let one = fork { provide { app.host.Quiet } { serve_with(jobs, answers, bell, late) } }
-        let two = fork { provide { app.host.Quiet } { serve_with(jobs, answers, bell, late) } }
+        let one = fork { provide { app.host.Beside } { serve_with(jobs, answers, bell, late) } }
+        let two = fork { provide { app.host.Beside } { serve_with(jobs, answers, bell, late) } }
         code = provide { app.Bounded(jobs, answers, late) } { watched(bell, folder) }
         end_now(late, code, folder)
         std.sync.Channel.close(jobs)
@@ -211,6 +211,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
     s.load()
     s.route.enabled = route.enabled
     s.route.other = route.other
+    s.take_window(route)
     if route.transition.action != .Status {
         s.arrive(std.mem.replace(mut route.transition, VaultTransition {}))
     }
@@ -255,7 +256,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         }
         if s.window && s.ticks() { sh.every("second", std.time.Duration { ns: 1000000000 }, .Tick) }
         if app.system.holds_back(s) { sh.every("told", std.time.Duration { ns: 1000000000 }, .Tick) }
-        if s.open.there() { sh.every("idle", std.time.Duration { ns: app.autolock.LOOK.to_i64() * 1000000000 }, .LookIdle) }
+        if s.idle_counts() { sh.every("idle", std.time.Duration { ns: app.autolock.LOOK.to_i64() * 1000000000 }, .LookIdle) }
         // STAND-IN: the link is looked at, not waited on.
         if bell is .Some(b) { sh.fd(b.fd(), .Rang) }
         if s.polls() || (bell is .None && s.waits()) { sh.every("link", std.time.Duration { ns: if s.running.is_empty() || bell.is_some() { 100000000 } else { 15000000 } }, .Tick) }
@@ -269,6 +270,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
             route.next = std.mem.replace(mut s.route.next, IncomingBackup {})
             route.transition = std.mem.replace(mut s.route.transition, VaultTransition {})
             route.switch = true
+            s.leave_window(mut route)
             break
         }
         // A host that opens no window would be asked again for ever.
@@ -277,16 +279,19 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         if app.device.Panels.dropped() is .Some(b) { let _ = r.send(mut s, .Main, .Image { bytes: b }, on) }
         // First of all: what comes after this rings again.
         if bell is .Some(b) { b.quiet() }
+        let shown = s.version
         s.heed()
         let seen = !app.host.Host.now(.Hidden).yes()
         // The next turn says again what it waits for.
         if seen != s.sight { s.sighted(seen); r.invalidate(.Main) }
         let plain = app.host.Host.now(.ByProcessor).yes()
-        if plain != s.by_processor { s.by_processor = plain; r.invalidate(.Main) }
+        if plain != s.by_processor { s.by_processor = plain; s.page_anew(); r.invalidate(.Main) }
         if s.look_idle {
             // Where the system cannot say, from the last message a person's doing sent.
             s.check_idle(ui.idle_ms() ?? (s.now - std.num.min(s.touched_at, s.now)) * 1000)
         }
+        // No message came of either, and the page may have changed (`end_found`).
+        if s.version != shown { r.invalidate(.Main) }
         if s.has_todo() || s.heeding || std.mem.replace(mut s.rang, false) { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.looks() { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.ticks() && app.device.Now.seconds() != s.now { let _ = r.send(mut s, .Main, .Now { at: app.device.Now.seconds() }, on) }
@@ -351,7 +356,7 @@ fn driven(a: [str]) -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.s
         let called = std.sys.Env.var("VULTI_NAME") ?? "This device"
         // By the network only when asked: the walks have the folder. VULTI_NET: letters as in checks/net/road, or "lt" for all there is.
         let ways = std.sys.Env.var("VULTI_NET")
-        provide { std.sys.Threads.Live, libtailcat.Trust.System, app.net_identity.Paper(folder.clone()) } {
+        provide { std.sys.Threads.Live, libtailcat.Trust.Wide, app.net_identity.Paper(folder.clone()) } {
             let store = app.net_identity.test_store()
             let held = if ways.is_some() { app.net_identity.read(store) } else { app.net_identity.Held {} }
             defer held.wipe()
@@ -388,8 +393,8 @@ fn go(walks: bool, folder: str, scripts: [str], given: u64, bell: Option<ui_shel
         let late = app.patient.late()
         let code: u8 = 0
         scope {
-            let one = fork { provide { app.host.Quiet } { serve_with(jobs, answers, bell, late) } }
-            let two = fork { provide { app.host.Quiet } { serve_with(jobs, answers, bell, late) } }
+            let one = fork { provide { app.host.Beside } { serve_with(jobs, answers, bell, late) } }
+            let two = fork { provide { app.host.Beside } { serve_with(jobs, answers, bell, late) } }
             code = provide { app.Bounded(jobs, answers, late) } { walk(folder, scripts, true, bell) }
             end_now(late, code, folder)
             std.sync.Channel.close(jobs)

@@ -65,6 +65,11 @@ for key, now in (("MARKETING_VERSION", said["VERSION"]), ("CURRENT_PROJECT_VERSI
     y, a = re.subn(rf'(?m)^    {key}: "[0-9.]+"$', f'    {key}: "{now}"', y); p, b = re.subn(rf"(?m)^(\t+{key} = )[0-9.]+;$", rf"\g<1>{now};", p)
     if (a, b) != (1, 2): die(f"{key} is in project.yml {a} times and in the Xcode project {b} times, not once and twice")
 
+# The watch says VERSION alone, as every Blood app (decision 103), and not the number that the system counts by.
+home = apple / "Watch/WatchHome.swift"
+WAS = r'''"\(i?["CFBundleShortVersionString"] as? String ?? "?") (\(i?["CFBundleVersion"] as? String ?? "?"))"'''
+home.write_text(once(home.read_text(), "return " + WAS, 'return i?["CFBundleShortVersionString"] as? String ?? "?"', "WatchHome.swift, the version"))
+
 # ---------------------------------------------------------------- names
 RENAME = [("org.vulti.app", "org.vulti.blood"), ("org.vulti.otpauth", "org.vulti.blood.otpauth")]
 

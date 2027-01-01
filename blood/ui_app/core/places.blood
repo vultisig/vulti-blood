@@ -262,6 +262,20 @@ pub fn unmoved(root: str, own: bool, names: [str]) -> bool needs { std.sys.Fs } 
     false
 }
 
+/// Beside `ALL`, what may lie at the root of the group: with any of it there somebody was here before.
+const OF_BEFORE: [str; 12] = ["homes", "front", "active-vault", "second-vault", "vault.bin", "slots", "main.log", "roster.json", "device.bin", "device.json", "ssh-root.bin", "inbox"]
+
+/// The first start of all on an iPhone. iOS gives an app its Library, and not always the "Application Support" in it: without that the app's own folder can lie
+/// nowhere (`app.device.stands`), and a new phone would be told that its vault cannot be opened. It is made where the Library is there and nothing of before lies in
+/// `group`; never the app's own folder. With something there the own folder has gone away, and that is what the app has to go on saying.
+pub fn first_start(own: str, group: str) needs { std.sys.Fs } {
+    let i = own.find("/Library/Application Support/") ?? return
+    let over = own[..own.rfind("/") ?? 0].clone()
+    if !absent(over) || !app.device.is_folder(own[..i + "/Library".len()]) { return }
+    if !group.is_empty() { for all in [ALL[..], OF_BEFORE[..]] { for leaf in all { if !absent("$group/$leaf") { return } } } }
+    let _ = try std.sys.Fs.make_dir_all(over)
+}
+
 /// Extensions see only the group. A partial move must never look like a new installation.
 pub fn select_home(own: str, group: str) -> Option<Home> needs { std.sys.Fs } {
     choose_home(own,group,"")
@@ -486,7 +500,8 @@ fn sibling(own: str, group: str, suffix: str) -> Option<Home> needs { std.sys.Fs
     if suffix.starts_with("/homes/") { return numbered(own, group, suffix[7..]) }
     let a = "$own$suffix"
     let g = "$group$suffix"
-    if inode(g) == 0 || (!regular("$g/vault.bin") && !(absent("$g/vault.bin") && regular("$g/home.json"))) { return .None }
+    // At the root a colour alone is what a vault that was removed left there, and no place that was made for one.
+    if inode(g) == 0 || (!regular("$g/vault.bin") && !(!suffix.is_empty() && absent("$g/vault.bin") && regular("$g/home.json"))) { return .None }
     for r in [a.clone(), g.clone()] {
         if own.is_empty() && r == a { continue }
         for n in ["removing", "new", "unopened"] { if !absent("$r/$n") { return .None } }

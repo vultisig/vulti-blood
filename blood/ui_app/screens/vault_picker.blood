@@ -7,6 +7,12 @@ fn vault_gesture(e: ui.DragEvent, tap: bool) -> Option<Msg> {
     .None
 }
 
+fn orbit_layer(s: App, mut v: ui.View<Msg>, c: app.look.Ink, key: str, layer: app.sketch.Layer, gap: f32, w: f32) {
+    let a = app.sketch.Sketch.new(c,s.dark)
+    a.vault_orbit(c,s.dark,if layer == .Badges { s.round() } else { app.sketch.Round.empty() },s.vaults.other,s.picker.progress,gap,s.picker.unread,layer)
+    app.sketch.show(mut v,key,a,320.0+gap*2.0,270.0,w)
+}
+
 fn vault_orbit(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let (_, _, k) = s.shield()
     let gap = 61.0+10.0/k
@@ -14,10 +20,12 @@ fn vault_orbit(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let h = 270.0*k
     let other = s.vaults.other
     v.stack("orbit",ui.Box.fixed(w,h)) { mut v =>
-        let a = app.sketch.Sketch.new(c,s.dark)
-        a.vault_orbit(c,s.dark,s.round(),other,s.picker.progress,gap,s.picker.unread)
         let st = drawn_mark(s,mut v)
-        v.stack("art",ui.Box { style: st, w: .Hug, h: .Hug }) { mut v => app.sketch.show(mut v,"mark",a,320.0+gap*2.0,270.0,w) }
+        v.stack("art",ui.Box { style: st, w: .Hug, h: .Hug }) { mut v =>
+            for (key, layer) in [("rings", app.sketch.Layer.Rings), ("badges", .Badges), ("shields", .Shields)] {
+                if layer == .Badges || s.picker.progress < 1.0 { orbit_layer(s,mut v,c,key,layer,gap,w) } else { kept(s,mut v,key,c) { mut v => orbit_layer(s,mut v,c,key,layer,gap,w) } }
+            }
+        }
         v.decorative()
         // The swipe to the other vault wins where there is one; a tap on a badge is a tap in both.
         if other != 0 {
@@ -57,7 +65,7 @@ fn draw_vault_picker(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     page(s,mut v,if s.h < 590.0 { 10.0 } else { 17.0 }) { mut v =>
         let art = app.sketch.Sketch.new(ink,s.dark)
         if start {
-            art.another(c,s.dark,s.orbit.seconds,s.picker.progress)
+            art.another(c,s.dark,s.picker.colour,s.orbit.seconds,s.picker.progress)
             app.sketch.show(mut v,"two",art,320.0,232.0,w)
             v.decorative()
             picker_heading(s,mut v,s.t("Add another vault"),25.0,c)
@@ -68,12 +76,13 @@ fn draw_vault_picker(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         } else {
             picker_heading(s,mut v,s.t("Pick a colour for this vault"),if w < 300.0 { 19.0 } else { 23.0 },c)
             v.describe_heading()
-            art.palette_orbit(ink,s.dark,s.picker.colour,s.picker.progress)
+            art.palette_orbit(ink,s.dark,s.vaults.active,s.picker.colour,s.picker.progress)
             let k = w/320.0
             v.stack("palette",ui.Box.fixed(w,320.0*k)) { mut v =>
                 app.sketch.show(mut v,"colours",art,320.0,320.0,w)
                 v.decorative()
-                for n in 1..8 {
+                for n in 0..8 {
+                    if n.to_u8()+1 == s.vaults.active { continue }
                     let angle = -1.57079633+n.to_f32()*0.78539816
                     let x = (160.0+113.0*std.f32.cos(angle))*k
                     let y = (164.0+113.0*std.f32.sin(angle))*k

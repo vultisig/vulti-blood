@@ -404,7 +404,7 @@ layer Says(kept: std.sync.Shared<std.sync.Mutex<Number>>): app.host.Host {
     fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
     fn leave(_ticket: u64) { }
     fn end(move _a: ui_shell.jobs.Answer) { }
-    fn now(ask: app.host.Now) -> app.host.Said {
+    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Boot { return app.host.standing() }
         match ask {
             .Kept { key } => if key == "agentGrantMinutes" { .Text { text: "${kept.with_mutex { mut x => x.n }}" } } else { .No }
             .Keep { key, value } => { assert key == "agentGrantMinutes"; kept.with_mutex { mut x => x.n = value }; .Yes }

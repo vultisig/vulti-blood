@@ -129,3 +129,30 @@ direct path, open by then, knew nothing of it. What a path that no longer carrie
 Only in test builds, and nothing calls it yet. Two devices whose home relay is far may have one that is near to both. The one that was dialled stays there too (`also_at`, and `stays_at` says when it is), and the dialler opens a second path by it in the
 same connection (`also_by`): no second handshake, and nothing to carry over. Each side sends by the nearer one, by a fifth and 20 ms at least, and a direct way before both. On one machine (`app.py pair`, one relay 80 ms farther there and back): both change
 over, 1 MB each way; the near relay cut: on by the far one with nothing lost; back: used again; the far one, by which it began, cut: the link stays; a released app at the other end: nothing changes. Not run: two machines, the app.
+
+### A device that is being added (`kin`)
+
+Only in test builds. A new device is in nobody's list, so its connection stayed with the relay, and a vault of 7 to 8 MB came by 50 KB a second. Once the app's own session has proved who is there, `kin` says it for that one connection, and what is on its way goes directly. On one machine, by a real
+relay that takes 50 KB a second of each client, 80 ms there and back (`app.py kin`): about 0.4 s from the word of both sides to the direct way when it is said 0.3 s into the transfer, and all 7 MB each way there 0.8 s after the word. Said later it takes longer, for each side's addresses go by the relay behind all
+that waits there: 1.3 s after 1 s, 4.3 s after 8 s of full load both ways. So it is to be said before the megabytes begin. Not run: two machines, two networks with routers between them, the app.
+
+### Where are we seen: two relays are asked
+
+Only in test builds. Behind a router a direct way needs the address that the router shows, and a relay says which it is. We asked the home relay alone, gave up after 5 s and asked again after a minute. On the rented machines a public relay answered 30 s after the question, six runs of six, and then to nobody: the picture of a
+new vault took 143 s. Now the home and the nearest other are asked at once, the rest of the map (five at most) after 1 s without an answer, the first answer counts, for IPv4 and IPv6 each, and a late one counts for 40 s. And an address that comes while the last look is less than 0.1 s old is no longer left lying for up to a second. Two
+devices behind a router each, on one machine (`nat.py`), from the dial to the direct way:
+
+| | before | now |
+|---|---|---|
+| all relays answer | 0.3 s | 0.2 s |
+| the home doesn't | not in 3 s | 0.3 s |
+| nor the next one | not run | 1.3 s |
+| none for 6 s | not in 10 s | 7.2 s |
+
+Not run: the rented machines and public relays with this.
+
+### Nobody lets them in: knocking ever more seldom
+
+Only in test builds. While there was no direct way each side asked every address of the other nine times in every 5 s, 1200 bytes each, for as long as the connection stood: some 4.3 KB/s, seen on the rented machines. Now it looks again after 5, 10, 20 and 40 s and then once a minute, and at once when either side has a new address, the network
+changes or a direct way is lost; the released iroh looks once when something is new and then once a minute. And the questions are as small as its own (64 bytes with their headers and not 1228); the path that is opened after an answer is still asked with 1200. Two devices behind a router each that lets nothing in (`nat.py`): in 70 s 72 packets of each side and not 250, 4.6 KB and not 307; then
+18 packets a minute. Let in again after 70 s: directly after 6 s here (1 s before); a minute at the worst.

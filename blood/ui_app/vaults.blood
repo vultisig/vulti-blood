@@ -18,6 +18,15 @@ pub struct VaultPicker {
     progress: f32 = 1.0
     unread: u64 = 0
     code: Carried = Carried {}
+    /// The colour that was pressed in Settings, until the next turn has written it; 0: none.
+    paint: u8 = 0
+}
+/// Settings, the vault's colour: kept on this device alone, and there at once.
+pub fn App.paint_vault(mut s: App) needs { app.device.Disk } {
+    let colour = std.mem.replace(mut s.picker.paint, 0u8)
+    if colour == 0 || !s.open.there() || colour == s.vaults.active { return }
+    if app.device.Disk.vaults(.Colour { colour }) is .Some(info) { s.vaults = info } else { s.error = s.t("Failed") }
+    s.version_up()
 }
 fn VaultPicker.advance(mut p: VaultPicker, now: u64) {
     if p.progress >= 1.0 { return }
@@ -31,6 +40,8 @@ fn App.choose_vault(mut s: App, choice: VaultChoice) {
         .Add => {
             if s.vaults.other != 0 || s.picker.page != .None { return }
             s.picker.page = .Another
+            // The first that the vault here does not have.
+            s.picker.colour = if s.vaults.active == 2 { 1 } else { 2 }
         }
         .Pick { scan } => {
             if s.picker.page != .Another { return }
@@ -38,7 +49,7 @@ fn App.choose_vault(mut s: App, choice: VaultChoice) {
             s.picker.page = .Palette
         }
         .Tint { colour } => {
-            if s.picker.page != .Palette || colour < 2 || colour > 8 { return }
+            if s.picker.page != .Palette || colour < 1 || colour > 8 || colour == s.vaults.active { return }
             s.picker.colour = colour
             return
         }

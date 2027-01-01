@@ -132,6 +132,13 @@ pub fn Way.acked(w: Way, net: libtailcat.Net) -> Option<u64> needs { std.sys.Clo
 /// The other side is one of ours (`Net.ours`).
 pub fn Way.ours(w: Way, net: libtailcat.Net) needs { std.sys.Clock } { let (conn, far) = w.stop.with_mutex({ mut s => (s.conn, s.far) }); if conn != 0 && far == 0 { net.ours(conn) } }
 
+/// The other side is one of this vault's own devices, or no longer (`Net.kin`). False: there is no connection yet that could be told. Iroh has a list of them beside.
+pub fn Way.kin(w: Way, net: libtailcat.Net, yes: bool) -> bool needs { std.sys.Clock, std.sys.Random, road.second.Second } {
+    let (conn, far) = w.stop.with_mutex({ mut s => (s.conn, s.far) })
+    if conn != 0 { if far == 0 { net.kin(conn, yes) } else { road.second.Second.kin(far, conn, yes) } }
+    conn != 0
+}
+
 /// How many bytes have come by it since it began. Never waits.
 pub fn Way.came(w: Way) -> u64 { w.stop.with_mutex({ mut s => s.came }) }
 

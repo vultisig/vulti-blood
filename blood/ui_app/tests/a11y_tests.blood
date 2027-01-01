@@ -12,7 +12,7 @@ const NAME: str = "blood test one"
 fn key_lines() -> str { let t = ""; for n in 0..40u64 { t.push("test key line $n of forty, no key at all\n") }; t }
 
 /// The screens, by name: whose they are and in which file.
-pub const SCREENS: [(str, str, str); 86] = [
+pub const SCREENS: [(str, str, str); 87] = [
     ("home", "A", "way_in"), ("home of a vault", "A", "way_in"), ("a missing key", "A", "own_keys"), ("a vault that nothing opens", "A", "own_keys"), ("a changed key, a login", "A", "own_keys"), ("Get, one login", "A", "way_in"), ("Get, one login, revealed", "A", "way_in"), ("Get, several", "A", "way_in"), ("Get, one card", "A", "way_in"), ("Get, one file", "A", "way_in")
     ("Choose your setup", "A", "way_in"), ("Add vault", "A", "way_in"), ("Add vault, typed", "A", "way_in"), ("Unlock vault", "A", "way_in"), ("no vault", "A", "way_in"), ("no vault, the name again", "A", "way_in"), ("working", "A", "way_in"), ("scanning", "A", "way_in"), ("Open with your key", "A", "way_in")
     ("a passphrase", "A", "way_in"), ("a passphrase, typed", "A", "way_in"), ("the QR code", "A", "way_in"), ("a picture to choose", "A", "way_in"), ("the picture key", "A", "way_in"), ("check the QR code", "A", "way_in"), ("the check's camera", "A", "way_in"), ("check the QR code's passphrase", "A", "way_in")
@@ -21,7 +21,7 @@ pub const SCREENS: [(str, str, str); 86] = [
     ("a login", "A", "entry"), ("a login, revealed", "A", "entry"), ("a site's logins", "A", "entry"), ("a login to edit", "A", "entry"), ("a login to edit, generated", "A", "entry"), ("a setup key", "A", "entry"), ("Delete a login", "A", "entry"), ("Delete vault", "D", "settings")
     ("a card", "B", "items"), ("a card to edit", "B", "items"), ("an ID to edit", "B", "items"), ("a key of several lines", "B", "items"), ("a key of several lines, revealed", "B", "items"), ("a key of several lines to edit", "B", "items"), ("a network's code", "B", "items")
     ("the files", "B", "folders"), ("a folder", "B", "folders"), ("a new folder", "B", "folders"), ("Move to", "B", "folders"), ("a file", "B", "files"), ("a file to edit", "B", "files"), ("Import codes", "B", "import_codes"), ("Remove a passkey", "B", "passkeys"), ("Password health", "B", "health"), ("Activity", "B", "activity")
-    ("Settings", "D", "settings"), ("Backup and export", "C", "backup"), ("Rename vault", "C", "devices"), ("Import passwords", "C", "backup"), ("Restore from a backup", "C", "restore")
+    ("Settings", "D", "settings"), ("Backup and export", "C", "backup"), ("Rename vault", "C", "devices"), ("This vault's colour", "C", "devices"), ("Import passwords", "C", "backup"), ("Restore from a backup", "C", "restore")
     ("a setup's code", "C", "joining"), ("joining", "C", "joining"), ("a new device's code", "C", "adding"), ("adding a device", "C", "adding"), ("SSH keys will stop", "C", "adding"), ("the Inbox, locked", "C", "inbox"), ("the Inbox", "C", "inbox")
     ("Sharing", "C", "sharing"), ("a kind to share", "C", "sharing"), ("a member", "C", "sharing"), ("Stop sharing", "C", "sharing")
     ("an agent asks for access", "D", "d_agent"), ("an agent asks for a site", "D", "d_agent")
@@ -183,6 +183,7 @@ pub fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, ap
             if name == "Stop sharing" { w.send(.Sharing { msg: .AskRemove { id: "a1" } }) }
         }
         "Rename vault" => { page(mut w, .Settings); w.send(.Sharing { msg: .Page { page: .Rename } }) }
+        "This vault's colour" => { w.s.vaults = app.device.VaultInfo { active: 2, other: 1 }; page(mut w, .Settings); w.send(.Sharing { msg: .Page { page: .Colour } }) }
         "Import passwords" => {
             w.s.sharing.plan = .Some(app.bring.Plan { source: "test.csv", path: "/tmp/test.csv", made: 0, count: 2, listed: [("one.example", "ada"), ("two.example", "bob")], duplicates: 1, repeated: 0, unusable: 0, no_passwords: false })
             w.s.sheet = .Sharing { sheet: .Import }

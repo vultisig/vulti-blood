@@ -13,6 +13,9 @@ linear struct Common {
     left: Vec<std.sys.Thread<()>>,
     /// The servers and clients, for `network_changed`; also some that are closed by now.
     peers: Vec<u64>,
+    /// How often a server came back to its relay, and who is woken then (`Net.watch`).
+    back: u64,
+    watch: Vec<std.sys.Waker>,
 }
 
 pub struct Options {
@@ -20,6 +23,8 @@ pub struct Options {
     pub roots: str = "",
     /// No direct paths: everything through the relay.
     pub relay_only: bool = false,
+    /// Direct paths for everyone who comes or is dialled, as in Go's library. Else for whom `Net.kin` names alone.
+    pub anyone: bool = false,
     /// The way to the relays, as HTTPS_PROXY and NO_PROXY have it: "http://proxy.example:3128", "" for none. The caller reads the environment
     /// or the system's settings. SECRET: it can have a password in it.
     pub proxy: str = "",
@@ -44,11 +49,11 @@ pub struct Net { n: u64 }
 const NET_KEY: std.hot.BoxKey<std.sync.Shared<std.sync.Mutex<Common>>> = std.hot.box_key<std.sync.Shared<std.sync.Mutex<Common>>>()
 
 pub fn Net.new(o: Options) -> Net fails { Bad } {
-    let all = std.sync.Shared.new_mutex<Common>(Common { roots: 0, reading: false, options: o.clone(), judging: 0, left: Vec.new_linear<std.sys.Thread<()>>(), peers: [] })
+    let all = std.sync.Shared.new_mutex<Common>(Common { roots: 0, reading: false, options: o.clone(), judging: 0, left: Vec.new_linear<std.sys.Thread<()>>(), peers: [], back: 0, watch: Vec.new_linear<std.sys.Waker>() })
     match std.hot.try_box_new_shared<std.sync.Shared<std.sync.Mutex<Common>>>(move all) {
         .Ok(n) => Net { n },
         .Err(back) => {
-            back.release_mutex_with({ move c => { let Common { left, .. } = move c; Vec.drain_with(move left) { move t => std.sys.Thread.join(move t) } } })
+            back.release_mutex_with({ move c => { let Common { left, watch, .. } = move c; Vec.drain_with(move watch) { move w => w.release() }; Vec.drain_with(move left) { move t => std.sys.Thread.join(move t) } } })
             fail failure("too many handles")
         },
     }
@@ -90,7 +95,8 @@ fn shared_of(n: u64, retire: bool) -> Option<std.sync.Shared<std.sync.Mutex<Comm
 fn let_go_of(move c: std.sync.Shared<std.sync.Mutex<Common>>) needs { std.sys.Clock } {
     // Runs for the last reference alone.
     c.release_mutex_with({ move x =>
-        let Common { roots, left, options, .. } = move x
+        let Common { roots, left, options, watch, .. } = move x
+        Vec.drain_with(move watch) { move w => w.release() }
         let Options { proxy: old, .. } = options
         std.text.zeroize(mut old)
         forget_roots(roots)
@@ -181,6 +187,18 @@ layer Held(common: u64): Kept needs { std.sys.Clock, std.sys.Net, std.sys.Fs, Tr
     fn relay_only() -> bool {
         let .Some(all) = shared_of(common, false) else { return false }
         let r = all.with_mutex({ mut c => c.options.relay_only })
+        let_go_of(move all)
+        r
+    }
+    fn joined() { tell_all(Net { n: common }, .Doubt) }
+    fn returned() {
+        let .Some(all) = shared_of(common, false) else { return }
+        all.with_mutex({ mut c => c.back += 1; for w in c.watch { w.wake() } })
+        let_go_of(move all)
+    }
+    fn anyone() -> bool {
+        let .Some(all) = shared_of(common, false) else { return false }
+        let r = all.with_mutex({ mut c => c.options.anyone })
         let_go_of(move all)
         r
     }
@@ -480,6 +498,18 @@ pub fn Net.ours(_n: Net, conn: u64) needs { std.sys.Clock } {
     c.done()
 }
 
+/// The program knows by its own protocol who is at the other end of `conn`, and that it may be reached directly, or no longer: both sides have to say so.
+/// Until then, and with the last connection's end, all goes by the relay, neither is told where the other is, and nothing is sent to where it says it is.
+pub fn Net.kin(_n: Net, conn: u64, yes: bool) needs { std.sys.Clock, std.sys.Random } {
+    let c = begin(conn, 0, [.Conn]) catch { _ => return }
+    c.p.with_mutex({ mut s => {
+        let ids: Vec<tcp6.Id> = []
+        for i in s.items { if i.serial == c.serial { if i.conn is .Some(id) { ids.push(id) } } }
+        if !s.closed { for id in ids { s.node[0].kin(id, yes, millis(), mut s.tx) }; nudge(s) }
+    } })
+    c.done()
+}
+
 /// Has a client look for a direct way now, and not only at its next turn, up to five seconds later: the disco ping of `route`, whose answer nobody waits for.
 /// Nothing on a server's connection: the one that dialed asks.
 pub fn Net.seek(_n: Net, conn: u64) needs { std.sys.Clock, std.sys.Random } {
@@ -490,19 +520,34 @@ pub fn Net.seek(_n: Net, conn: u64) needs { std.sys.Clock, std.sys.Random } {
 
 /// The system says that the network may have changed: every server and client of this Net looks at once, or within a second when it has just
 /// looked, and from then on only once a minute without a word. Cheap, and right to call for nothing. Without it they look every 5 seconds.
-pub fn Net.network_changed(n: Net) needs { std.sys.Clock } { tell_all(n, false) }
+pub fn Net.network_changed(n: Net) needs { std.sys.Clock } { tell_all(n, .Look) }
+
+/// How often a server of this Net came back to its relay after it had been there: the network was away, and others can be reached again. `watch` is woken then.
+pub fn Net.back(n: Net) -> u64 needs { std.sys.Clock } {
+    let .Some(all) = shared_of(n.n, false) else { return 0 }
+    let k = all.with_mutex({ mut c => c.back })
+    let_go_of(move all)
+    k
+}
+pub fn Net.watch(n: Net, move w: std.sys.Waker) needs { std.sys.Clock } {
+    let .Some(all) = shared_of(n.n, false) else { w.release(); return }
+    all.with_mutex({ mut c => c.watch.push_linear(move w) })
+    let_go_of(move all)
+}
 
 /// The program slept and runs again: every server and client has new sockets and joins its relay anew. Go's does so when its clock has jumped.
-pub fn Net.woke(n: Net) needs { std.sys.Clock } { tell_all(n, true) }
+pub fn Net.woke(n: Net) needs { std.sys.Clock } { tell_all(n, .Slept) }
 
-fn tell_all(n: Net, slept: bool) needs { std.sys.Clock } {
+@derive(Copy, Eq) enum Word { Look, Slept, Doubt }
+
+fn tell_all(n: Net, what: Word) needs { std.sys.Clock } {
     let .Some(all) = shared_of(n.n, false) else { return }
     let peers = all.with_mutex({ mut c => std.mem.replace(mut c.peers, []) })
     let there: Vec<u64> = []
     for h in peers {
         let c = begin(h, 0, [.Server, .Client]) catch { _ => continue }
         c.p.with_mutex({ mut s =>
-            if slept { s.slept = true } else { s.look = true }
+            match what { .Look => { s.look = true }, .Slept => { s.slept = true }, .Doubt => { s.doubt = true } }
             nudge(s)
         })
         c.done()

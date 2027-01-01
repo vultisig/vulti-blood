@@ -25,6 +25,20 @@ At the end of each walk every device was the same and as it was saved: each logi
 
 (1) One more was counted as 12.4 s: that login had been deleted before it could come. The check leaves such ones out since.
 
+## Files while a device is locked
+
+Two devices, 100 ms there and back, both libraries on, the same build; `checks/walks/ways/locked.py`. One device saves a file. The time is from then until the sealed file lies on the other device's disk; then that one is unlocked and the file is held against what was saved, byte for byte. Eight times each, 160 in all: 160 came, 160 whole. Seconds, median and worst:
+
+| | 20 KB | 1 MB | 8 MB | 16.8 MB, the largest allowed |
+|---|---|---|---|---|
+| The other one locked | 0.2, 0.2 | 0.7, 0.8 | 1.2, 1.2 | 1.4, 1.9 |
+| The other one not opened since its start | 0.2, 0.2 | 0.8, 0.9 | 1.2, 1.3 | 1.7, 2.2 |
+| The sender locks as soon as it is saved | 0.7, 2.3 | 1.2, 1.2 | 1.7, 2.1 | 2.0, 2.2 |
+| Both locked | 0.8, 0.9 | 1.4, 1.4 | 1.8, 1.9 | 2.1, 2.4 |
+| The other one locked, and iroh's relay and UDP cut 0.3 to 0.8 s after the save | 0.6, 0.7 | 2.6, 2.8 | 3.4, 6.4 | 4.2, 4.5 |
+
+After the unlock the file opened within 1.9 s at most. With both copies spoiled on the disk (`PLANT=1`) each row fails, 2 of 2.
+
 ## Found
 
 **After an unlock by a code the two devices do not switch.** Their session stays on the library that it began with, and no link over several ways is begun beside it while it stands. It finds another way inside that library, in 0.1 s. If the library has none left, a change waits until the session is given up.
@@ -40,8 +54,8 @@ The two late spells with three devices are this: 17.3 and 8.2 s. Nothing was los
 
 ## Not covered
 
-The local network, phones, real relays and real distances, a member of another person, a released app on the other side, a vault of more than some hundred logins, files over 8 MB in these twenty walks.
+The local network, phones, real relays and real distances, a released app on the other side, a vault of more than some hundred logins, files over 8 MB in these twenty walks.
 
 ## Tools
 
-On this machine only: iroh-relay 1.7.0 from static.crates.io (SHA-256 36c6094088fb626a7019c419a4fff6ee53d99aeab06146d3df173ec2c5e962aa), built with its own lock file; tailcat's relay as the repository pins it; `wire5.c`.
+On this machine only: iroh-relay 1.7.0 from static.crates.io (SHA-256 36c6094088fb626a7019c419a4fff6ee53d99aeab06146d3df173ec2c5e962aa), built with its own lock file; tailcat's relay as the repository pins it; `wire6.c`.

@@ -231,7 +231,7 @@ layer Days: app.host.Host needs { ui_shell.words.Words } {
     fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
     fn leave(_ticket: u64) { }
     fn end(move _a: ui_shell.jobs.Answer) { }
-    fn now(ask: app.host.Now) -> app.host.Said {
+    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Boot { return app.host.standing() }
         match ask {
             .Day { at } => .Text { text: "day ${at / 86400}" }, .Time { at } => .Text { text: "${at / 3600 % 24} h" }, .DayAndTime { at } => .Text { text: "day ${at / 86400}, ${at / 3600 % 24} h" }
             .When { at, now } => match ui_shell.words.when(at, now) { .Today => .Text { text: "today" }, .Yesterday => .Text { text: "yesterday" }, .Earlier => .No }
@@ -306,7 +306,7 @@ test "today and yesterday are days of the calendar where summer time begins and 
 /// What goes to another device for the change since `had`: how many records, each alone when they are long (`app.small_first`).
 fn goes(s: app.App, had: [u8]) -> str fails { app.call.Fault } {
     let out = ""
-    for p in app.parts_for(s.open.stored.log, had)? { let m = app.link.read(p)?; out.push("${m.raws("records").len()} ") }
+    for p in app.in_order(s, app.parts_for(s.open.stored.log, had)?)? { let m = app.link.read(p)?; out.push("${m.raws("records").len()} ") }
     out
 }
 

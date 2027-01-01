@@ -47,6 +47,10 @@ pub fn back(mut s: app.App) { let owes = s.sharing.auto.leave.owes; s.sharing.au
 /// So it is while a look goes on.
 pub fn leaves(s: app.App) -> bool { !s.open.there() && s.sharing.auto.leave.away && (s.sharing.auto.leave.until != 0 || (s.sharing.auto.leave.owes && s.now < s.sharing.auto.leave.since + LEAVE_MOST)) }
 
+/// The app was left and what was just saved is not on the disk yet, or the Lock waits for it: both need turns of ours, and a system that is not asked for its time stops the app
+/// in between. Also once the vault is closed over a save that takes its time.
+pub fn closes(s: app.App) -> bool { s.sharing.auto.leave.away && (s.saving() || s.locks_next()) && s.now < s.sharing.auto.leave.since + LEAVE_MOST }
+
 /// How long a look waits for somebody to answer.
 const LOOK_NOBODY: u64 = 8
 /// The system lets the app look for news. False: not now, and nothing was begun: it is in front, open, at something else, or alone in its vault.

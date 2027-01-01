@@ -508,6 +508,11 @@ pub struct App {
     wave: Wave = Wave {}
     orbit: Orbit = Orbit {}
     sky: app.sky.Sky = app.sky.Sky {}
+    /// A phone's whole screen, where the home's ground reaches under the system's bars (`on_screen`). 0: the ground is as large as the page.
+    screen_w: f32 = 0.0
+    screen_h: f32 = 0.0
+    /// Goes on with everything that may change a page: all that happens but the clock of what moves by itself (`kept`).
+    page_turn: u64 = 0
     /// For how many seconds the home has moved since the window was last touched or changed (`rests`).
     untouched: f32 = 0.0
     frontmost: bool = true
@@ -544,6 +549,9 @@ pub struct App {
     forget_pictures: bool = false
     /// And the texts of the frames before the lock screen, once the state has none of them (`on`).
     forget_drawn: bool = false
+    /// A phone's app is out of sight with the vault open (`left_open`), and how long nobody had touched it then, in milliseconds.
+    is_left: bool = false
+    left_idle: u64 = 0
     /// The check that was kept for the vault, or for a run that has ended, is to be let go of (`work`).
     let_key: bool = false
     /// macOS told that it sleeps, or the screen locks: it is let go in the turn after the lock screen was shown (`heed`).
@@ -608,7 +616,7 @@ fn no_list() -> ui.VList { ui.VList.from(1, 0, [], [], 100.0, 0.0) }
 
 pub fn App.new(move words: app.words.Words) -> App {
     let s = App { words: move words, open: app.session.Open.none(), alone: app.keys.Alone.none(), flow: Flow.new(), list: no_list() }
-    for at in 0..TYPED { s.typed.push(if at == NOTES { app.typed.Typed.new() } else { app.typed.Typed.secret(s.secrets) }) }
+    for at in 0..TYPED { s.typed.push(if at == NOTES && !s.words.os.phone() { app.typed.Typed.new() } else { app.typed.Typed.secret(s.secrets) }) }
     s.clip = .Some(s.secrets.text())
     // What is selected in a revealed value may be copied, as by its button (decision 43).
     s.secrets.let_copy(SECRET_FOR)
@@ -671,6 +679,24 @@ pub fn App.drop_found(mut s: App) {
     s.hide()
 }
 
+/// What a locked device shows of a secret: what Get found, and a code that was shared or is being read.
+fn App.shows_found(s: App) -> bool { !s.open.there() && (s.got.is_some() || s.items.asked.code.is_some()) }
+/// Whether it matters that nobody has touched anything: else nothing wakes for it.
+pub fn App.idle_counts(s: App) -> bool { s.open.there() || s.shows_found() }
+/// A locked device that is left: what Get found goes, wiped, and what was typed for it, as at a Lock. A form over the home stays as it is. So does an ask; its code
+/// goes, and with a code that its field has, the page.
+pub fn App.end_found(mut s: App) {
+    if s.open.there() { return }
+    empty(mut s.fields[GET])
+    s.drop_found()
+    if s.items.typing == .Some(PLAIN + GET) { s.items.typing = .None }
+    if s.sheet == (Sheet.Items { sheet: .WifiCode { id: "" } }) { s.close_form() }
+    if s.items.asked.code.is_some() { if s.items.asked.sent { next_ask(mut s) } else { s.items.asked.forget(s.now) } }
+    s.version += 1
+    // Off the picture too, also of a window that nobody can see: it must not be there for a moment when it is seen again. Whoever calls this from no message draws anew (`version`).
+    s.page_anew()
+}
+
 pub fn App.drop_picture(mut s: App) {
     let p = std.mem.replace(mut s.picture, .None)
     if move p is .Some(x) { let q = move x; q.rgba.zeroize() }
@@ -692,6 +718,7 @@ pub fn App.clear_fields(mut s: App) {
 
 /// The vault is closed: `Lock` and the end of the app.
 pub fn App.close(mut s: App) {
+    s.page_anew()
     s.wants_third = false
     s.clear_backup()
     s.locks_after = false
@@ -700,6 +727,8 @@ pub fn App.close(mut s: App) {
     s.refused = false
     s.forget_pictures = true
     s.forget_drawn = true
+    s.is_left = false
+    s.left_idle = 0
     s.let_key = true
     for x in mut s.ways { x.wipe() }
     s.ways = []
@@ -843,6 +872,7 @@ fn App.sheet_page(s: App) -> Option<f32> {
     .Some(match s.path[s.path.len() - 1] {
         .Sharing { page: .Backup } => 492.0
         .Sharing { page: .Rename } => 533.0
+        .Sharing { page: .Colour } => 400.0
         .Items { page: .Activity } => 480.0
         _ => 612.0
     })
@@ -1132,7 +1162,9 @@ pub fn App.field_id(s: App, at: u64) -> ui.Id {
     let page = (if s.sheet_page().is_some() { s.base().child("pages").child("panel") } else { s.base() }).child("page").child("mid").child("fields")
     // In a form a field lies in a box: "main", or for the fields named here another.
     let f = if s.sheet == .None { page.child("t$at") } else { s.base().child("sheet").child("in").child("mid").child("panel").child(s.rows_key()).child(s.box_of(at)).child("s").child("rows").child("t$at") }
-    if at < TYPED && s.secure_now(at) { f.child("in") } else { f }
+    if at >= TYPED || !s.secure_now(at) { return f }
+    // One of several lines scrolls in a box of its own (`key_lines`).
+    if s.sheet != .None && (at == NOTES || s.many_lines(at)) { s.base().child("sheet").child("in").child("mid").child("panel").child(s.rows_key()).child(s.box_of(at)).child("s").child("rows").child("k$at").child("in").child("t$at").child("in") } else { f.child("in") }
 }
 
 /// On iPhone the network name and visible card fields need a real editor to ask UIKit
@@ -1144,9 +1176,11 @@ fn App.visible_item_input(s: App, at: u64) -> bool {
     card_at("issuer") == .Some(at) || card_at("cardholder") == .Some(at) || card_at("expiry") == .Some(at)
 }
 
-/// Whether the field is drawn using a secure text cell.
+/// Whether the field is drawn using a secure text cell. On a phone every one is, a plain one and one of several lines too: only the toolkit's own fields ask the system for
+/// its keyboard (`Surface.typing`), and for a row that takes keys itself none comes.
 pub fn App.secure_now(s: App, at: u64) -> bool {
     if s.typed[at].cell.is_none() || s.typed[at].is_held() { return false }
+    if s.words.os.phone() { return true }
     if at < ITEM || s.visible_item_input(at) { return true }
     let .Item { kind, .. } = s.sheet else { return true }
     let kinds = item.KINDS
@@ -1161,7 +1195,9 @@ const SECRET_FOR: u64 = 60000
 
 pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     // What nobody did does not count as being there.
-    if !(msg is .Now { .. } || msg is .Tick || msg is .LookIdle || msg is .Rang || msg is .Size { .. } || msg is .CopiedOver { .. } || msg is .Sys { .. }) { s.touched_at = s.now; s.untouched = 0.0 }
+    let alone = msg is .Now { .. } || msg is .Tick || msg is .LookIdle || msg is .Rang || msg is .CopiedOver { .. } || msg is .Sharing { msg: .Meet }
+    if alone { s.page_later() } else { s.page_anew() }
+    if !(alone || msg is .Size { .. } || msg is .Sys { .. }) { s.touched_at = s.now; s.untouched = 0.0 }
     // Work (including Inbox and Lock) changes the page by itself, and whatever message comes next is the first to see it.
     let before = if s.wave.known { s.wave.last } else { s.focus_scene() }
     let action = orbit_action(msg)
@@ -1178,7 +1214,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     s.fit_list()
     s.count_openings()
     s.focus_changed(before, action, dismiss, c.tap_origin())
-    if s.forget_drawn && !s.open.there() { s.forget_drawn = false; c.forget_drawn() }
+    if s.forget_drawn && (!s.open.there() || s.is_left) { s.forget_drawn = false; c.forget_drawn() }
     tend_note(mut s, mut c)
     tend_code_ask(mut s, mut c)
     offer_held(mut s)
@@ -1572,12 +1608,12 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Sky { touch } => if s.home_moves() { let all = s.badges(); s.sky.touch(touch, c.now_ns(), all, s.vaults.other == 0) },
         .Tick => (),
         .Rang => s.rang = true,
-        .LookIdle => s.look_idle = s.open.there(),
+        .LookIdle => s.look_idle = s.idle_counts(),
         // The main window closes: it locks, and the app goes on only for the SSH agent (VultiMacApp.swift:42, 129).
         .MainClosed => {
             s.window = false
             eye_close(mut s)
-            if s.open.there() { s.todo.push(.Lock) }
+            if s.open.there() { s.todo.push(.Lock) } else { s.end_found() }
             if !app.system.stays(s) { c.forget_copied(); c.quit() }
         }
         // A copied secret goes with the app (`VultiMacApp.swift:132`).
@@ -1650,10 +1686,11 @@ fn App.untouched(s: App, at: u64, stored: str) -> bool {
 }
 
 /// Nobody has touched anything for `idle` milliseconds: locks when it is time (`AppModel.checkIdle`).
-/// An agent's grant holds it off until it ends; an ask only ten minutes more.
+/// An agent's grant holds it off until it ends; an ask only ten minutes more. On a locked device what Get found goes, after the same time.
 pub fn App.check_idle(mut s: App, idle: u64) {
     s.look_idle = false
-    if !s.open.there() || s.system.grant.is_some() { return }
+    if !s.open.there() { if s.shows_found() && app.autolock.due(idle, false, false) { s.end_found() }; return }
+    if s.system.grant.is_some() { return }
     // Neither a watch nor another device that never answers keeps the vault open for ever: it is waited for as an ask is, from its last message on.
     let run = s.other_flow()
     let steps = if run { s.run_steps() } else { 0 }
@@ -1687,12 +1724,52 @@ pub fn App.left_page(mut s: App) {
     }
 }
 
+/// A phone's app is left with the vault open, for another app or for the home screen: it stays open for a quarter of an hour (decision 104), and the page as it is, with
+/// what was typed in a form. What was shown of a secret goes now: a field that was uncovered, the vault's name or a passphrase that was being typed, the camera and its
+/// last picture, and the toolkit's copies of pictures and of what was drawn before. The same whichever vault is open. `idle`: how long nobody had touched it, in
+/// milliseconds: that time and the time away are one. The host keeps what is left from the system's list of apps, and asks `check_away` at every wake and, before
+/// anything else, as the app comes back (`came_back`).
+pub fn App.left_open(mut s: App, idle: u64) {
+    if !s.open.there() { return }
+    s.is_left = true
+    // Not from what came from another device: any app that brings this one up for a moment makes the devices talk.
+    s.left_idle = std.num.min(idle, (s.now - std.num.min(s.opened_at, s.now)) * 1000)
+    s.cover_secrets()
+    if s.clip is .Some(cell) { cell.clear() }
+    for i in [NAME, AGAIN, PHRASE, PHRASE_AGAIN] { s.typed[i].wipe() }
+    // Android's page has its camera again on the return (`eye_rest`).
+    if s.items.eye.to != .Nothing { if s.words.os == .Android { eye_rest(mut s) } else { eye_close(mut s) }; s.forget_image() }
+    // A file that is being looked at stays up, and its picture with it: it lies in this app's memory alone, as the vault does.
+    if s.sheet != (Sheet.Items { sheet: .FilePreview }) { pictures_away(mut s); s.forget_pictures = true }
+    s.forget_drawn = true
+    s.version += 1
+    s.page_anew()
+}
+
+/// A phone's app is no longer active: what is uncovered of a secret is covered. The page, a form and what is typed stay.
+pub fn App.cover_secrets(mut s: App) {
+    s.reveal = ""
+    s.unfit = ""
+    if s.seen is .Some(cell) { cell.clear() }
+    for t in mut s.typed { t.shown = false }
+    s.version += 1
+    s.page_anew()
+}
+
+/// Brought to the front again after `gone` milliseconds. True: it was too long, and the next turn locks, before anything is drawn. Else all is as it was left.
+pub fn App.came_back(mut s: App, gone: u64) -> bool {
+    let late = s.check_away(gone)
+    if std.mem.replace(mut s.is_left, false) && s.open.there() && !late { pictures_back(mut s); s.version += 1; s.page_anew() }
+    s.left_idle = 0
+    late
+}
+
 /// A phone's app has been out of sight for `gone` milliseconds. Leaving it in the middle of something with another device does not lock; staying away does.
 /// True: it was too long.
 pub fn App.check_away(mut s: App, gone: u64) -> bool {
-    if !app.autolock.away(gone, s.open.there() && app.system.asked(s)) { return false }
+    if !app.autolock.away(gone.saturating_add(if s.is_left { s.left_idle } else { 0 }), s.open.there() && app.system.asked(s)) { return false }
     if s.open.there() || s.is_running("open") || s.running.any({ r => r.opens }) { if !s.todo.any({ d => d is .Lock }) { s.todo.push(.Lock) } }
-    else if s.screen == .Locked && !s.in_flow() { s.drop_found() }
+    else if s.screen == .Locked && !s.in_flow() { s.end_found() }
     else if !app.system.in_first_run(s) { app.system.wrist_done(mut s); s.stop(); s.rest() }
     true
 }

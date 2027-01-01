@@ -12,7 +12,7 @@ shareable extern service Java {
 
 /// A relay's certificates are judged as on the other systems but Apple's; and this phone tells its addresses of IPv6 too, which nobody else finds out here.
 /// No state, and called on threads of its own.
-pub layer Trust: libtailcat.Trust needs { Java } {
+pub layer Trust: libtailcat.Trust needs { Java, std.os.Libc } {
     fn who() -> libtailcat.Who { .System }
     fn trusts(_chain: Vec<Vec<u8>>, _host: str) -> bool { false }
     fn ends() -> Vec<u8> {
@@ -20,6 +20,7 @@ pub layer Trust: libtailcat.Trust needs { Java } {
         let n = Java.ends(mut b)
         libtailcat.listed_ends(b[..std.num.min(n, b.len())])
     }
+    fn widen(fd: std.os.Fd) { let _ = libtailcat.widened(fd) }
 }
 
 // Phone.java has the same numbers.
@@ -71,6 +72,7 @@ const BELL: i32 = 54
 const PERMITS: i32 = 55
 const HOLD: i32 = 56
 const LOOKS: i32 = 57
+const GUARD: i32 = 62
 
 /// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front; it is again.
 pub const RANG: i32 = 1
@@ -89,6 +91,8 @@ pub const FIND: i32 = 10
 pub const COVERED: i32 = 11
 /// Android lets the app look for news while it is out of sight: in a build with VB_LOOKS alone.
 pub const NEWS: i32 = 12
+/// The phone itself was locked (Guard.java).
+pub const LOCKED: i32 = 41
 
 /// SECRET, some of it: the caller wipes it. None: no.
 fn asked(what: i32, a: [u8], b: [u8]) -> Option<Vec<u8>> needs { Java } {
@@ -125,6 +129,11 @@ pub fn wake(mut woken: u64, now: u64, ms: u64) needs { Java } {
     let packet = big(ms)
     packet.push_bytes(big(due))
     if asked(WAKE, packet, []).is_some() { woken = due }
+}
+/// Android wakes the app at `at`, in its milliseconds since the start, though it may have stopped it; 0: no more. Asked for once for each.
+pub fn guard(mut set: u64, at: u64) needs { Java } {
+    if at == set { return }
+    if asked(GUARD, big(at), []).is_some() { set = at }
 }
 /// A superseded callback must not clear the current poll or advance work.
 pub fn woke(mut woken: u64, stamp: [u8]) -> bool {
@@ -382,17 +391,20 @@ pub fn finish(desk: std.sync.Shared<std.sync.Mutex<Desk>>) needs { Java } { let 
 // Cache a position only after its camera opens, and include the camera
 // ticket so a new preview at the same coordinates is positioned again.
 @derive(Copy, Eq)
-pub struct PreviewSlot { ticket: u64, rect: ui.Rect, radius: f32, clip: ui.Rect, alpha: f32 }
+pub struct PreviewSlot { ticket: u64, rect: ui.Rect, radius: f32, clip: ui.Rect, alpha: f32, free: Option<[Free; 6]> = .None }
+/// A control of Blood's that the picture over the whole screen leaves free (camera_full.blood).
+@derive(Copy, Eq)
+pub struct Free { rect: ui.Rect = ui.Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }, radius: f32 = 0.0 }
 
-fn preview_slot(camera: Option<ui_shell.camera.Running>, slot: Option<ui.engine.SurfacePlacement>) -> Option<PreviewSlot> {
+pub fn preview_slot(camera: Option<ui_shell.camera.Running>, slot: Option<ui.engine.SurfacePlacement>, free: Option<[Free; 6]> = .None) -> Option<PreviewSlot> {
     let .Some(c) = camera else { return .None }
     let .Some(p) = slot else { return .None }
     let ticket = c.number()
     if ticket == 0 || !p.visible || p.leaving { return .None }
-    .Some(PreviewSlot { ticket, rect: p.rect, radius: p.radii.tl, clip: p.clip, alpha: p.alpha })
+    .Some(PreviewSlot { ticket, rect: p.rect, radius: p.radii.tl, clip: p.clip, alpha: p.alpha, free })
 }
 
-fn placement(old: Option<PreviewSlot>, next: Option<PreviewSlot>) -> Vec<u8> {
+pub fn placement(old: Option<PreviewSlot>, next: Option<PreviewSlot>) -> Vec<u8> {
     if old == next { return [] }
     let owner = next ?? (old ?? { return [] })
     let a = big(owner.ticket)
@@ -408,11 +420,17 @@ fn placement(old: Option<PreviewSlot>, next: Option<PreviewSlot>) -> Vec<u8> {
     for x in [r.x, r.y, r.w, r.h, owner.radius, left, top, right, bottom, owner.alpha] {
         a.push_bytes(big4(x.to_bits().to_u64()))
     }
+    // Over the whole screen: then the controls follow.
+    if next.is_some() && owner.free is .Some(free) {
+        for f in free {
+            for x in [f.rect.x, f.rect.y, f.rect.w, f.rect.h, f.radius] { a.push_bytes(big4(x.to_bits().to_u64())) }
+        }
+    }
     move a
 }
 
-pub fn place(mut old: Option<PreviewSlot>, camera: Option<ui_shell.camera.Running>, slot: Option<ui.engine.SurfacePlacement>) needs { Java } {
-    let next = preview_slot(camera, slot)
+pub fn place(mut old: Option<PreviewSlot>, camera: Option<ui_shell.camera.Running>, slot: Option<ui.engine.SurfacePlacement>, free: Option<[Free; 6]> = .None) needs { Java } {
+    let next = preview_slot(camera, slot, free)
     let a = placement(old, next)
     if !a.is_empty() && asked(PLACE, a, []).is_some() { old = next }
 }
@@ -568,7 +586,7 @@ const CODE_SIDE: u64 = 2400
 // its width, and a photo list with a miss count. Neither is UTF-8.
 fn reply_head(b: [u8]) -> Option<(str, u64)> {
     if b.is_empty() { return .None }
-    if b[0] < 5 || b[0] > 10 { return .Some(("", 0)) }
+    if (b[0] < 5 || b[0] > 10) && b[0] != 16 { return .Some(("", 0)) }
     if b[0] == 5 && b.len() == 1 { return .Some(("", 1)) }
     if b.len() < 5 { return .None }
     let at = 5 + len4(b, 1)
@@ -634,6 +652,8 @@ fn ticket_reply(b: [u8], ticket: u64) -> ui_shell.jobs.Answer {
     answered(b)
 }
 
+fn lines_of(b: [u8]) -> Vec<str> { let t = std.text.from_utf8_slice(b) ?? ""; if t.is_empty() { [] } else { [x.clone() for x in t.split("\n")] } }
+
 /// Phone.java's answer: a kind, and what that has.
 fn answered(b: [u8]) -> ui_shell.jobs.Answer {
     let .Some((name, at)) = reply_head(b) else { return .Failed }
@@ -643,6 +663,8 @@ fn answered(b: [u8]) -> ui_shell.jobs.Answer {
         3 => .Cancelled
         5 => .TooLarge { path: name }
         6 => .Saved { path: name }
+        // Read back, and what was written: the document by its provider and that one's name for it; then the earlier copies that are gone, a line each.
+        16 => .CheckedSave { path: name, picture: true, gone: lines_of(b[at..]) }
         7 => .File { path: name, bytes: b[at..].to_vec() }
         8 => .Folder { path: name, bookmark: b[at..].to_vec() }
         9 => .Text { text: name }

@@ -8,12 +8,26 @@ press Vault name
 type phone one
 press Open
 until amber.example, lamp
-# Left in the middle of something with another device, and back in time: it is as it was.
+# Left for almost a quarter of an hour: the page is as it was. Nobody touches it, and it is left again: the time goes on.
+press amber.example, lamp
+until Copy password
+leave
+asleep 840000
+back 850000
+until Copy password
+leave
+back 1000
+until Copy password
+# A touch, and it begins anew; also in the middle of something with another device.
+press Copy password
+until Copy password
 run on
 leave
-back 900000
-until amber.example, lamp
+back 850000
+until Copy password
 # Back too late: locked, whatever was under way.
+press Copy password
+until Copy password
 leave
 back 900001
 until Unlock
@@ -21,11 +35,97 @@ press Unlock
 until Choose your key
 choose Picture.png
 until Open
-# What was typed on a page goes with it.
+# What was typed on a page with no vault open goes with it, at once.
 press Vault name
 type phone one
 leave
 back 1000
+until Unlock
+press Unlock
+until Choose your key
+choose Picture.png
+until Open
+press Vault name
+type phone one
+press Open
+until amber.example, lamp
+# Woken too late, still out of sight: it is locked then, and not only on the return.
+leave
+asleep 900001
+until Unlock
+back 900002
+until Unlock
+press Unlock
+until Choose your key
+choose Picture.png
+until Open
+press Vault name
+type phone one
+press Open
+until amber.example, lamp
+# The phone itself is locked: at once, and however short it was.
+leave
+asleep 1000
+phonelocks
+until Unlock
+unlocked 2000
+until Unlock
+press Unlock
+until Choose your key
+choose Picture.png
+until Open
+press Vault name
+type phone one
+press Open
+until amber.example, lamp
+# The phone is locked in the middle of a run: it has the time that iOS gives, and then the vault is locked all the same.
+run on
+leave
+phonelocks
+timeisup
+run off
+unlocked 2000
+until Unlock
+press Unlock
+until Choose your key
+choose Picture.png
+until Open
+press Vault name
+type phone one
+press Open
+until amber.example, lamp
+# A word from the watch wakes it after sixteen minutes: locked before that is taken.
+leave
+heard 960000
+unlocked 960000
+until Unlock
+press Unlock
+until Choose your key
+choose Picture.png
+until Open
+press Vault name
+type phone one
+press Open
+until amber.example, lamp
+# Nobody heard of it: said on the return.
+leave
+unlocked 2000
+until Unlock
+press Unlock
+until Choose your key
+choose Picture.png
+until Open
+press Vault name
+type phone one
+press Open
+until amber.example, lamp
+# Nobody touched it for ten minutes, then it was left for five: that is a quarter of an hour, and a moment more is too long.
+alone 600000
+leave
+back 290000
+until amber.example, lamp
+leave
+back 15000
 until Unlock
 press Unlock
 until Choose your key

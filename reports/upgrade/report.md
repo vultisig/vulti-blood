@@ -115,6 +115,8 @@ A phone or a Mac filled from a backup has the slots and the mark, but not the ke
 
 27 mistakes put into the app, one at a time (`broken_app.py`): 27 of 27 seen by its tests. 11 put into the core (`broken.sh`), on 1 January on a fresh core of b92114d21: 10 of 11, the same as on 27 December (`at-9ad025cc.md`); not seen is `tie`, which of two versions of one second is taken first. And every row above marked * was red before its mend.
 
+**The update in place on real devices:** `in-place-on-devices.md`.
+
 ## Open
 
 1. **4436 (fb462cf0e), the whole set again, Linux:** `onlooker.py` 0 of 8,714 values, beside busy cores 0 of 5,312; `move.py` 27 of 27 with each of the four; `two.py` 72 of 72 with each of three; `codeless.py` 17 of 17 with each of the four; over 4420 9 of 9 and 24 of 24; released folders opened in place 180 of 180 and 49 of 49; `older.py` 56 of 56. `large.py`, 10,000 logins with 26.9, on cf7b0a157: 7 of 7. The earlier run on the move to Blood 0.0.27 is in this file's history. **Open there:** our page of a share can stay at "Sending"; its mend is with the walks session.

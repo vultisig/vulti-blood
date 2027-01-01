@@ -1,0 +1,115 @@
+namespace libtailcat
+
+test "a socket that the system took back: each read fails for ever, and it is over at once; an error that is a datagram's is not" {
+    assert is_the_sockets(.BrokenPipe) && is_the_sockets(.Other { code: std.os.ENOTCONN }) && is_the_sockets(.Other { code: std.os.EBADF }) && is_the_sockets(.Other { code: std.os.ENOTSOCK })
+    assert !is_the_sockets(.Other { code: std.os.ECONNREFUSED }) && !is_the_sockets(.WouldBlock) && !is_the_sockets(.TimedOut) && !is_the_sockets(.Denied)
+    let w = Worn {}
+    w.heard(.Over, 5)
+    assert w.over
+    w.closed(1000)
+    assert !w.over && w.anew == 1000 + ANEW_MS && !w.is_due(1000) && w.is_due(1000 + ANEW_MS)
+}
+
+test "a socket of which the poller says for ever that there is something, and there is nothing, is over within a second; one that is only woken beside is not, nor one that hears" {
+    let w = Worn {}
+    for i in 0..10_000u64 { w.heard(.Mute, i) }
+    assert !w.over
+    for i in 0..MOST_MUTE - 1 { w.said = true; w.heard(.Mute, 20_000 + i) }
+    assert !w.over
+    w.said = true
+    w.heard(.Well, 20_100)
+    for i in 0..MOST_MUTE - 1 { w.said = true; w.heard(.Mute, 20_200 + i) }
+    assert !w.over
+    w.said = true
+    w.heard(.Mute, 20_300)
+    assert w.over
+    // Seldom is no harm.
+    let slow = Worn {}
+    for i in 0..1000u64 { slow.said = true; slow.heard(.Mute, 1000 + i * 20) }
+    assert !slow.over
+    // What goes to somebody who has ended comes back as errors, some hundred a second.
+    let bad = Worn {}
+    for i in 0..3000u64 { bad.said = true; bad.heard(.Bad, 1000 + i * 2) }
+    assert !bad.over
+    for _ in 0..MOST_BAD { bad.said = true; bad.heard(.Bad, 9000) }
+    assert bad.over
+}
+
+test "a new socket after 250 ms, twice as long each time up to a minute, and 250 ms again once one has lived a minute" {
+    let (w, at) = (Worn {}, 1000u64)
+    for want in [250u64, 500, 1000, 2000, 4000, 8000, 16_000, 32_000, 60_000, 60_000] {
+        w.over = true
+        w.closed(at)
+        assert w.anew == at + want
+        at = w.anew
+        w.opened(true, at)
+        assert w.anew == 0
+        at += 100
+    }
+    w.closed(w.born + ANEW_MOST)
+    assert w.pause == 2 * ANEW_MS
+    // Not to be had is as good as gone.
+    w.opened(false, at)
+    assert w.anew == at + 500 && w.born == 0
+}
+
+test "the real reads: nothing there, a datagram, an empty one, and a socket that is not connected, which fails for ever and is given up at the first read" {
+    provide { std.sys.Host } {
+        let here = std.sys.SocketAddr.localhost(0)
+        let one = std.sys.bind_udp(here) catch { _ => { assert false; return } }
+        let other = std.sys.bind_udp(here) catch { _ => { std.sys.Net.close_quiet(move one); assert false; return } }
+        let _ = try std.sys.Net.set_nonblocking(one, true)
+        let to = std.sys.SocketAddr.localhost(std.sys.Net.local_port(one) catch { _ => 0 })
+        let (buf, got) = (std.bytes.Bytes.new(), Vec.new<tailcat.Datagram>())
+        let nothing = hear_one(one, mut buf, mut got, false)
+        let _ = try std.sys.Net.send_to(other, to, b"a word")
+        let _ = try std.sys.Net.send_to(other, to, b"")
+        // It is there a little later on some systems.
+        let word = hear_one(one, mut buf, mut got, false)
+        for _ in 0..200u64 { if got.len() < 2 { std.sys.Clock.sleep(std.time.nanos(5_000_000)); let _ = hear_one(one, mut buf, mut got, false); word = .Well } }
+        std.sys.Net.close_quiet(move one)
+        std.sys.Net.close_quiet(move other)
+        let door = std.sys.Net.listen(here, std.sys.ListenOptions {}) catch { _ => { assert false; return } }
+        let _ = try std.sys.Net.set_nonblocking(door, true)
+        let gone = hear_one(door, mut buf, mut got, false)
+        std.sys.Net.close_quiet(move door)
+        assert nothing == .Mute && word == .Well && got.len() == 2 && std.bytes.eq(got[0].data, b"a word") && gone == .Over
+    }
+}
+
+/// Reads for ever that an empty datagram came, from this address.
+layer Empty(from: std.sys.SocketAddr): std.sys.Net needs { std.sys.Net } {
+    fn recv_from(_fd: std.os.Fd, mut _into: std.bytes.Bytes, _max: u64) -> std.sys.DatagramInfo fails { std.sys.IoError } { std.sys.DatagramInfo { addr: from, len: 0 } }
+    ..
+}
+
+test "empty datagrams from port 0 of a real address, which anybody can send, end no socket; those from no address at all do" {
+    assert is_nobody(std.sys.SocketAddr.unspecified(0)) && is_nobody(std.sys.SocketAddr.unspecified_v6(0))
+    assert !is_nobody(std.sys.SocketAddr.localhost(0)) && !is_nobody(std.sys.SocketAddr.unspecified(7))
+    provide { std.sys.Host } {
+        let one = std.sys.bind_udp(std.sys.SocketAddr.localhost(0)) catch { _ => { assert false; return } }
+        for (from, want) in [(std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_octets([192, 0, 2, 1]), 0), Heard.Well), (std.sys.SocketAddr.unspecified(0), Heard.Over), (std.sys.SocketAddr.unspecified_v6(0), Heard.Over)] {
+            let (buf, got) = (std.bytes.Bytes.new(), Vec.new<tailcat.Datagram>())
+            let h = provide { Empty(from) } { hear_one(one, mut buf, mut got, false) }
+            assert h == want
+        }
+        std.sys.Net.close_quiet(move one)
+    }
+}
+
+test "a server that is at its relay again is counted, and whoever watches is woken" {
+    provide { std.sys.Host, std.sys.Threads.Live, Trust.System } {
+        let n = Net.new(Options {}) catch { _ => { assert false; return } }
+        let poller = std.sys.Poll.open() catch { _ => { n.close(); assert false; return } }
+        if move (try poller.waker(std.sys.WAKE_TOKEN)) is .Ok(w) { n.watch(move w) }
+        let events: Vec<std.sys.PollEvent> = []
+        let quiet = (try std.sys.Poll.wait(mut poller, mut events, .Some(20_000_000))) is .Ok(0)
+        let before = n.back()
+        provide { Held(n.n) } { Kept.returned() }
+        let woken = (try std.sys.Poll.wait(mut poller, mut events, .Some(1_000_000_000))) is .Ok(1)
+        let after_ = n.back()
+        n.close()
+        let _ = try std.sys.Poll.close(mut poller)
+        assert quiet && woken && before == 0 && after_ == 1
+    }
+}

@@ -244,7 +244,7 @@ pub fn enter_begun(move s: app.stored.Stored, unlocked: u64) -> (app.session.Ope
     o.stored.set_main()?
     o.stored.settle_boxes()
     // What the other devices sent while it was locked, before the first reading.
-    let came = app.beside.merge_inbox_log(o.stored) ?? []
+    let came = app.beside.merge_inbox_log(o.stored, o.unlocked) ?? []
     app.addresses.take_locked(mut o.stored)
     (move o, came)
 }
@@ -256,7 +256,7 @@ pub fn enter(move s: app.stored.Stored, unlocked: u64, now: u64) -> app.session.
     o.stored.set_main()?
     o.stored.settle_boxes()
     // What the other devices sent while it was locked, before the first reading.
-    let came = app.beside.merge_inbox_log(o.stored)
+    let came = app.beside.merge_inbox_log(o.stored, o.unlocked)
     app.addresses.take_locked(mut o.stored)
     o.reconcile(now)?
     if came is .Some(b) { app.beside.drop_inbox_log(b) }

@@ -71,6 +71,29 @@ test "the way in use is cut: what is changed then and after goes by the other, a
     } catch { e => why(e) } }
 }
 
+test "an ask that is acknowledged in the same second: the session is not doubted for it, and nobody is dialled while the other person thinks; one that is not acknowledged is" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for locked in [true, false] { for hears in [true, false] {
+            let t = app.auto_tests.Three.new(2, locked)?
+            for x in [("clock", "1000000"), ("ways.Mac A", "aaaaaaaa"), ("ways.Phone B", "bbbbbbbb"), ("by.conn1", "tailcat"), ("way.conn1", "relay")] { put(t, x.0, x.1) }
+            app.auto_tests.at(t, "Phone B", "tcPHONE")
+            app.auto_tests.at(t, "Mac A", "tcMAC")
+            t.meet("Phone B", "Mac A")
+            t.pass(12)
+            tick(mut t, 5)
+            // Something came in this very second, before the ask.
+            t.pass(1)
+            assert t.a.w.s.items.split.post("id-1", "elm.example", "ada", app.pieces_tests.code(1, "AAAA"), t.a.now, true, false, [], app.pieces.Who { me: 1, others: [2] }, t.a.now)
+            t.a.turn(t.wire)
+            if hears { tick(mut t, 3) }
+            let dialled = 0u64
+            for _ in 0..4u64 { t.a.now += 1; t.a.turn(t.wire); t.a.turn(t.wire); if app.auto_tests.frame(t, "auto.Mac A").contains("tcPHONE") { dialled += 1 } }
+            if hears { assert dialled == 0 } else { assert dialled > 0 }
+            t.end()
+        } }
+    } catch { e => why(e) } }
+}
+
 test "the way in use stands still, and says nothing of it: within a second the other has it, and what comes late by the first does nothing" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = linked(true, true)?
@@ -240,6 +263,18 @@ test "a way that comes from a device that was taken out of the vault a moment ag
 
 fn has(o: app.setup_screens_tests.One, site: str) -> bool { o.w.s.open.contents.entries.any({ e => e.host == site }) }
 
+test "nobody is heard any more: the side that did not dial is woken to seek as well, and not before" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked(true, false)?
+        put(t, "over.conn1", "")
+        tick(mut t, 1)
+        let (host, at) = (if t.a.w.s.flow.ch.many[0].dials { "b" } else { "a" }, std.num.parse_u64(read(t, "clock")) ?? 0)
+        let due = provide { app.link.Wire(t.wire, "x") } { app.lanes.due(if host == "a" { t.a.w.s.flow.ch } else { t.b.w.s.flow.ch }) }
+        assert due > at && due <= at + 3000
+        t.end()
+    } catch { e => why(e) } }
+}
+
 @timeout(ms: 120000)
 test "two that opened by a code have more than one way as well: the first is cut, and what is saved then goes by the other" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
@@ -299,6 +334,81 @@ test "a long message on a slow way is no sign that the way is dead: as long as i
             assert late == !comes
             t.end()
         }
+    } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "the network is told which sessions are with the vault's own devices: once that is proved, as long as the list has them, and the same in every session" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        t.meet("Mac A", "Phone B")
+        // What was said is not proved yet.
+        t.a.turn(t.wire)
+        assert read(t, "kin.Mac A") == ""
+        t.pass(9)
+        assert t.a.w.s.flow.on() && read(t, "kin.Mac A") == "conn1 " && read(t, "kin.Phone B") == "conn1 "
+        let id = t.a.w.s.flow.peer
+        t.a.w.s.open.stored.roster.retain { r => r.0 != id }
+        t.rounds(1)
+        assert read(t, "kin.Mac A") == ""
+        t.end()
+        for name in ["", "some other name"] {
+            let t = app.auto_tests.Three.made()?
+            app.adding_tests.lock(mut t.a, t.wire)
+            app.adding_tests.lock(mut t.b, t.wire)
+            app.adding_tests.lock(mut t.c, t.wire)
+            t.meet("Mac A", "Phone B")
+            t.pass(9)
+            assert app.auto_tests.steps(t.a) == "kept " && read(t, "kin.Mac A") == "conn1 " && read(t, "kin.Phone B") == "conn1 "
+            if !name.is_empty() { assert app.refresh_tests.unlock_as(name, mut t.a, mut t.c, true, t.wire) == "unlocked unlocked" }
+            let n = 1u64
+            while app.auto_tests.steps(t.a) != "kept " && n < 6 {
+                n += 1
+                t.meet("Phone B", "Mac A")
+                t.pass(9)
+            }
+            t.rounds(1)
+            assert app.auto_tests.steps(t.a) == "kept " && read(t, "kin.Mac A").contains("conn$n ")
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
+/// Until `done` or so many rounds: each session that a device named to its network, once.
+fn named(t: app.auto_tests.Three, mut all: Vec<str>) { for d in ["Mac A", "Phone B", "Phone C"] { for x in read(t, "kin.$d").split(" ") { if !x.is_empty() && !all.contains(x) { all.push(x.clone()) } } } }
+
+@timeout(ms: 120000)
+test "two whose code was just scanned, one from the other, are one person's: named to the network once each has proved its key, as a vault is made and as one opens the other; a share's are not" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three { a: app.setup_screens_tests.one(1, "Mac A")?, b: app.setup_screens_tests.one(2, "Phone B")?, c: app.setup_screens_tests.one(3, "Phone C")?, wire: app.setup_screens_tests.files() }
+        t.a.create("This computer, a phone", t.wire)
+        let sid = t.a.w.s.sharing.setup.sides[0].1.ch.sid.clone()
+        t.b.scan(t.a.w.s.shown_code(), t.wire)
+        // Scanned, and nothing proved yet.
+        assert read(t, "kin.Mac A") == "" && read(t, "kin.Phone B") == ""
+        let all: Vec<str> = []
+        for _ in 0..12 { t.a.turn(t.wire); t.b.turn(t.wire); named(t, mut all) }
+        assert all.contains(sid) && t.a.w.s.sharing.setup.on() == false
+        for o in [t.a.w.press("Saved on my other device"), t.b.w.press("Saved on my other device")] { assert o == "" }
+        t.rounds(2)
+        app.adding_tests.lock(mut t.a, t.wire)
+        app.adding_tests.lock(mut t.b, t.wire)
+        // One opens the other: named before both are open.
+        t.a.w.send(.AskUnlock)
+        assert t.a.w.type_into("Vault name", app.adding_tests.NAME) == ""
+        t.a.w.send(.Submit)
+        t.a.turn(t.wire)
+        let code = t.a.w.s.flow.ch.sid.clone()
+        t.b.scan(t.a.w.s.shown_code(), t.wire)
+        let before = false
+        for _ in 0..6 { t.a.turn(t.wire); t.b.turn(t.wire); if t.b.kind() != "unlocked" && read(t, "kin.Phone B").contains(code) { before = true } }
+        assert before && t.a.kind() == "unlocked" && t.b.kind() == "unlocked"
+        // Another person's device: shared with, and never named.
+        t.rounds(3)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        let (sid, seen) = app.joined_tests.share_seen(mut t)
+        assert !sid.is_empty() && !seen.contains(sid)
+        t.end()
     } catch { e => why(e) } }
 }
 

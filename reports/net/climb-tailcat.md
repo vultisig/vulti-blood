@@ -82,3 +82,36 @@ One machine, on four cores and on one: the stream's time 0.47 to 0.93, processor
 ## One machine, after round 1
 
 15 rounds, ours to ours: by relay 100 KB 0.48 to 0.55, 1 MB 0.41 to 0.52, 16 MB 0.46 to 0.49; direct 100 KB 0.48 to 0.50, 1 MB 0.91 to 1.00, 16 MB 1.10 to 1.31. 16 MB that ours sends to Go, direct: 1.58.
+
+## Everything away for a while, by tailcat's relay alone (1 January 2027)
+
+Two whole apps, 100 ms there and back, 12 pairs at once on four cores; a login saved 3 s before the line is back; from its being back to the login on the other device.
+
+| away | | median | worst |
+|---|---|---|---|
+| 45 s, before | 94 | 3.2 s | 31.9 and 33.1 s, the next 4.4 |
+| 45 s, after | 252, the last 72 with all of it | 1.8 s | 2.8 s |
+| 170 s, after | 20 | | 6.3 s |
+
+The listener's connection to its relay was the one of before the cut. It was asked whether it is still there only when another connection of the same program came to the relay, that is when this side dialled; in the long runs its
+last dial had ended a second before the line was back. Sync speed saw the same from outside, in the system's own counters: what the listener said stood in the queue until TCP's next try, 33 s after the one before. Now a dial that cannot
+come to the relay has the listener ask as well, so the dead connection is given up while the line is still away; once the listener is at the relay again everybody without a session is dialled at once; and who says hello twice makes it ask,
+with five seconds for the answer and, where none came, pauses from a minute to half an hour.
+
+## Who goes first, where iroh's relay is slow (1 January 2027)
+
+Iroh's public relay lets about 50 KB a second through (measured by the traveller: 7.2 MB in 143 s), tailcat's some 15 to 19 Mbit/s (3 MB in 1.6 s). All that is said stays with whichever library connects first, so tailcat has a start
+before iroh. Below: whole apps, the switches as in a release build unless it says otherwise, iroh's relay held to 50 KB/s, 100 ms there and back; before is build 4458.
+
+| | before | after |
+|---|---|---|
+| a vault made by two, after a scan (tailcat has up to 3 s) | not within the 100 s waited, 2 of 2 | 14.8 to 18.2 s with the computing, 6 of 6 |
+| a file of 3 MB between a vault's own devices (1 s) | 0 of 3 within 9 s | 0.8 s, 3 of 3 |
+| a file of 1 MB, the second device opened 0 to 13 s after the first | 3 of 10 within 14 s | 0.6 to 0.7 s, 12 of 12 |
+| opened, until in step | 486 ms | 237 ms |
+| the same at 300 ms there and back | 1438 ms | 1666 ms: **slower** |
+| another person's device, test kind, 200 ms: a shared file of 1 MB | 22.7 s | 1.18 s |
+| a change to it | 1.58 s | 0.77 s |
+
+1.5 s instead of 1 won nothing. With tailcat's relay dead, or its packets vanishing at one side: a scan went on by iroh 5 of 5, some 2 to 4 s later; own devices 9 of 9 as before; another person's device is met 1 s later, once.
+Over the public relays (the traveller, release kind, 3 rounds): a login 0.09 s, a code 0.07, 3 MB 0.83, all direct; with UDP blocked at one side 0.13, 0.08, 1.64, by tailcat's relay.

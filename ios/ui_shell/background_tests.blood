@@ -2,29 +2,53 @@ namespace app
 
 test "a background flow finishing without another lifecycle event locks once" {
     let state = PhoneBackground.Visible
-    assert !state.leave(true)
+    assert !state.leave(true, false)
     assert !state.advance(true, false)
     assert state.advance(false, false)
     assert !state.advance(false, false)
-    assert !state.leave(false)
+    assert !state.leave(false, false)
     assert !state.advance(false, true)
-    assert state.leave(false)
+    assert state.leave(false, false)
 }
 
 test "returning during pairing only cancels the pending deferral" {
     let state = PhoneBackground.Visible
-    assert !state.leave(true)
+    assert !state.leave(true, false)
     assert !state.advance(true, true)
     assert !state.advance(false, false)
     assert state == .Visible
-    assert state.leave(false)
+    assert state.leave(false, false)
     assert !state.advance(false, true)
 }
 
 test "returning after the last flow finished still requires the lock" {
     let state = PhoneBackground.Visible
-    assert !state.leave(true)
+    assert !state.leave(true, false)
     assert state.advance(false, true)
     assert state == .Visible
     assert !state.advance(false, false)
+}
+
+test "an open vault stays open as the app is left, whatever is under way, and coming back is nothing" {
+    for busy in [false, true] {
+        let state = PhoneBackground.Visible
+        assert !state.leave(busy, true) && state == .Away
+        assert !state.advance(busy, false) && state == .Away
+        assert !state.leave(busy, true) && state == .Away
+        assert !state.advance(busy, true) && state == .Visible
+    }
+}
+
+test "the phone is locked: at once, in front or behind; over what is under way once that is over, and at the latest as the app comes back" {
+    for start in [PhoneBackground.Visible, .Away, .Waiting] {
+        let state = start
+        assert state.phone_locks(false) && state == .Handled
+        assert !state.phone_locks(false) && !state.leave(false, true) && state == .Handled
+        assert !state.advance(false, true) && state == .Visible
+        let run = start
+        assert !run.phone_locks(true) && run == .Locking && !run.leave(true, true) && run == .Locking
+        let ended = run
+        assert ended.advance(false, false) && ended == .Handled
+        assert run.advance(true, true) && run == .Visible
+    }
 }

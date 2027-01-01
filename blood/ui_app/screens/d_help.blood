@@ -217,7 +217,7 @@ pub fn heard_help(mut s: app.App, m: app.link.In) -> bool needs { app.device.Dis
     true
 }
 
-fn help_side(s: app.App) -> f32 { match s.words.os { .Android => 48.0, .Ios => 44.0, _ => 32.0 } }
+pub fn help_side(s: app.App) -> f32 { match s.words.os { .Android => 48.0, .Ios => 44.0, _ => 32.0 } }
 
 /// The (?) that opens a sheet; nothing once its Got it was pressed.
 pub fn help_button(s: app.App, mut v: ui.View<app.Msg>, t: Topic, c: app.look.Ink, side: f32 = 0.0) {
@@ -226,14 +226,14 @@ pub fn help_button(s: app.App, mut v: ui.View<app.Msg>, t: Topic, c: app.look.In
 }
 
 /// A line of help in the middle of its screen with its (?) right after it.
-pub fn hint_help(s: app.App, mut v: ui.View<app.Msg>, key: str, text: str, t: Topic, c: app.look.Ink, pt: f32 = app.look.CALLOUT, gap: f32 = 4.0) {
+pub fn hint_help(s: app.App, mut v: ui.View<app.Msg>, key: str, text: str, t: Topic, c: app.look.Ink, pt: f32 = app.look.CALLOUT, gap: f32 = 4.0, high: f32 = 0.0) {
     // The home page has 16 points on each side. Reserve the gap and
     // button only while the hint still has a Help action.
     let room = if s.words.os.phone() {
         std.num.max(1.0, s.w - 32.0 - (if has_help(s, t) { help_side(s) + gap } else { 0.0 }))
     } else { std.num.max(s.w - 80.0, 120.0) }
     let wide = std.num.min(std.f32.ceil(v.measure_text(text, app.look.font(pt, ui.FACE_REGULAR)) * 2.0) / 2.0 + 0.5, room)
-    v.row(key, ui.Box { w: .Hug, gap, align: .Center }) { mut v =>
+    v.row(key, ui.Box { w: .Hug, min_h: high, gap, align: .Center }) { mut v =>
         v.text_box("t", text, .Fixed { pt: wide }, .Hug, v.style(ui.Style { font: app.look.font_at(pt, ui.FACE_REGULAR, .Center), color: .Some(c.soft) }))
         help_button(s, mut v, t, c)
     }

@@ -257,6 +257,17 @@ pub struct Taking {
     /// Its device's new key, if it made one.
     key: Option<Vec<u8>> = .None
     saves: Vec<Vec<u8>> = []
+    /// When each came to this device, where that was before now.
+    came: Vec<u64> = []
+    /// Whose each is, where not all are `member`'s.
+    whose: Vec<str> = []
+    /// Changes of a login that this device has not heard of yet, by their places in `saves`: nobody could be asked about them here, and they would come in as new logins.
+    /// They are not taken. Whoever took them in keeps them as carried (`keep_later`), till the login is here; then they ask as always.
+    later: Vec<u64> = []
+    /// Those of which that is still to be found out, with their logins' ids and times: for all at once, since it reads the whole vault.
+    unsure: Vec<(u64, str, u64)> = []
+    /// Saves of the vault's own devices came with them and are in the log already.
+    logged: bool = false
     /// So many of them were looked at, by a reading of so many records.
     looked: u64 = 0
     read_of: u64 = 0
@@ -267,7 +278,8 @@ pub struct Taking {
     held: Vec<Vec<u8>> = []
     log: Vec<u8> = []
     log_of: u64 = 0
-    ids: Vec<str> = []
+    /// Those that are new, and when they were saved.
+    ids: Vec<(str, u64)> = []
     /// The records of those that were let in and are for a login that is there: they wait, and it is known whose they are.
     asks: Vec<str> = []
     entries: std.bytes.Bytes = std.bytes.Bytes.new()
@@ -305,10 +317,10 @@ pub fn Taking.step(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, k
     // Read again since: all of them once more, against what is there now.
     if t.read_of != s.open.contents.log_of {
         t.looked = 0
-        t.good = []; t.ids = []; t.asks = []; t.maybe = []; t.held = []; t.log = []
+        t.good = []; t.ids = []; t.asks = []; t.maybe = []; t.held = []; t.log = []; t.later = []; t.unsure = []
         t.read_of = s.open.contents.log_of
     }
-    if t.looked >= t.saves.len() { return t.tried(s)? }
+    if t.looked >= t.saves.len() { if t.unsure.is_empty() { return t.tried(s)? }; t.sure(s)?; return t.maybe.is_empty() }
     if t.entries_of != s.open.version { t.entries.zeroize(); t.entries = app.shares.entries_frame(s.open.contents.entries); t.entries_of = s.open.version }
     let save = t.saves[t.looked].clone()
     t.looked += 1
@@ -323,7 +335,14 @@ pub fn Taking.step(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, k
             let id = i.text() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "accepted" } }
             let there = false
             for e in s.open.contents.entries { if e.id == id && !e.deleted { there = true } }
-            if !there { t.ids.push(id) }
+            if !there {
+                let says = app.shares.says(s.open, save, if t.looked <= t.came.len() { std.num.min(t.came[t.looked - 1], s.now) } else { s.now })?
+                if says.edit {
+                    if s.sharing.auto.later.contains(app.beside.record_id(save)) { t.later.push(t.looked - 1) } else { t.unsure.push((t.looked - 1, id, says.at)) }
+                    return t.done()
+                }
+                t.ids.push((id, says.at))
+            }
         } else { t.asks.push(app.beside.record_id(save)) }
         t.good.push(save)
     } else {
@@ -332,7 +351,18 @@ pub fn Taking.step(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, k
         let any = app.shares.state_frame(theirs)
         if t.maybe.len() < HELD_MOST && app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed(s.open.unlocked, save, t.entries, any, mut out))? == 1 { t.maybe.push(save) }
     }
-    t.looked >= t.saves.len() && t.maybe.is_empty()
+    t.done()
+}
+fn Taking.done(t: Taking) -> bool { t.looked >= t.saves.len() && t.maybe.is_empty() && t.unsure.is_empty() }
+
+/// Changes of logins that are not here. Those that the vault would make new logins of wait, also where the login itself came with them: another device of the owner's may have it
+/// already, and the owner has seen it there as it was. Where it was deleted since they go in as ever.
+fn Taking.sure(mut t: Taking, s: app.App) needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
+    let all = std.mem.replace(mut t.unsure, [])
+    let saves: Vec<Vec<u8>> = [t.saves[x.0].clone() for x in all]
+    let new = s.open.become_new(saves, s.now)?
+    for x in all { if new.contains(x.1) { t.later.push(x.0) } else { t.ids.push((x.1.clone(), x.2)); t.good.push(t.saves[x.0].clone()) } }
+    t.later.sort()
 }
 
 /// The next of those that may have to wait, tried on a copy of the log: held only if that is all it would do. What the vault would take of it by itself,
@@ -366,7 +396,7 @@ pub fn Taking.finish(mut t: Taking, mut s: app.App) -> Option<vault.entry.Entry>
     if !t.held.is_empty() && t.log_of != app.session.log_size(s.open.stored.log)? { t.maybe = std.mem.replace(mut t.held, []); while !t.tried(s)? { } }
     let state = app.shares.state(s.open)
     for g in t.good { app.session.add(s.open.stored.log, g)? }
-    let next = if t.ids.is_empty() { state.clone() } else { app.shares.accepted(state, t.member, t.ids)? }
+    let next = if t.ids.is_empty() { state.clone() } else { app.shares.joined(state, t.member, t.ids) }
     if t.key is .Some(k) { if next.place(t.member) is .Some(i) { next.members[i].key = k.clone() } }
     let said: Vec<app.shares.Done> = []
     if !t.good.is_empty() { said.push(app.shares.Done { kind: "saves_taken", name: t.name.clone(), count: t.good.len() }) }
@@ -388,6 +418,34 @@ pub fn Taking.finish(mut t: Taking, mut s: app.App) -> Option<vault.entry.Entry>
     if !said.is_empty() { let _ = app.shares.note_with(mut s.open, said, s.now) }
     if next == state { .None } else { .Some(app.shares.record(next, s.now)?) }
 }
+
+/// Whether the vault stays as it is, for all that was looked at.
+pub fn Taking.nothing(t: Taking) -> bool { t.good.is_empty() && t.held.is_empty() && t.maybe.is_empty() && t.key.is_none() && !t.logged }
+
+/// The changes that wait for their login, kept as a locked device keeps a member's save: on the disk, whose they are beside them, and passed on. False: one is not there
+/// then, and nothing of all that came may be said to be taken. `from`: the device they came by. Of one member's that come from itself no more wait than `HELD_MOST`.
+pub fn Taking.keep_later(t: Taking, mut s: app.App, from: str) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    if t.later.is_empty() { return true }
+    let held: Vec<str> = []
+    let hers: u64 = 0
+    for c in app.inbox.carried() { held.push(c.hash.clone()); if c.member == t.member { hers += 1 } }
+    let mark = app.inbox.mark_of(app.stored.blob_of_vault(s.open.stored.vault)?)
+    for i in t.later {
+        let item = mark.clone()
+        for b in t.saves[i] { item.push(b) }
+        let c = app.inbox.Carried { name: "", hash: app.inbox.hash_of(item), item, member: if i < t.whose.len() { t.whose[i].clone() } else { t.member.clone() } }
+        if !held.contains(c.hash) {
+            if !t.member.is_empty() && hers >= HELD_MOST { return false }
+            hers += 1
+        }
+        if !app.inbox.keep_waiting(c, from, app.device.Keys.public(), held, s.now) { return false }
+        t.wait(mut s, i)
+    }
+    s.todo.push(.Sharing { work: .Unsynced })
+    true
+}
+/// It is known here for one that waits: tried again after the next change of the vault, and not before.
+pub fn Taking.wait(t: Taking, mut s: app.App, i: u64) { let r = app.beside.record_id(t.saves[i]); if s.sharing.auto.later.is_empty() { s.sharing.auto.later_at = s.open.version }; if !s.sharing.auto.later.contains(r) { s.sharing.auto.later.push(r) } }
 
 /// What is in the log goes to the disk, with that change if there is one.
 pub fn keep(mut s: app.App, record: Option<vault.entry.Entry>, move then: app.Then) { if record is .Some(e) { s.change_one(e.twin(), move then) } else { s.change([], move then) } }

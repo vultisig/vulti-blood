@@ -13,6 +13,7 @@
   "Blue": "Blu",
   "Both": "Entrambi",
   "Browser extension": "Estensione del browser",
+  "Change": "Cambia",
   "Check a copy": "Controlla una copia",
   "Check your key": "Controlla la tua chiave",
   "Checks it's you before anything opens or fills.": "Verifica che sia tu prima di aprire o compilare qualcosa.",
@@ -28,9 +29,11 @@
   "Click Load unpacked, choose {0} in Downloads. Keep it there.": "Fai clic su “Carica estensione non pacchettizzata”, scegli {0} in Download. Lasciala lì.",
   "Click Load unpacked, choose {0}.": "Fai clic su “Carica estensione non pacchettizzata”, scegli {0}.",
   "Closing…": "Chiusura…",
+  "Colour": "Colore",
   "Copy Address": "Copia indirizzo",
   "Copy Address, Open {0}": "Copia indirizzo, apri {0}",
   "Could not read this vault.": "Impossibile leggere questa cassaforte.",
+  "Could not save while locked. Unlock your vault once.": "Impossibile salvare da bloccato. Sblocca la cassaforte una volta.",
   "Could not save the new key. Keep both pictures.": "Impossibile salvare la nuova chiave. Conserva entrambe le immagini.",
   "Could not select this vault. Try again.": "Impossibile selezionare questa cassaforte. Riprova.",
   "Developer mode": "Modalità sviluppatore",
@@ -58,6 +61,7 @@
   "In Settings, AutoFill, click your browser.": "In Impostazioni, Riempimento, fai clic sul tuo browser.",
   "In a login field, pick {0}.": "In un campo di accesso, scegli {0}.",
   "In the original vault, choose Add device, then Scan backup QR.": "Nella cassaforte originale scegli Aggiungi dispositivo, poi Scansiona QR del backup.",
+  "In use": "In uso",
   "It lies in the folder “{0}”, where another version of Vulti kept it. Nothing was changed. Put that version back to open it.": "Si trova nella cartella “{0}”, dove la teneva un’altra versione di Vulti. Non è cambiato nulla. Rimetti quella versione per aprirla.",
   "It offers to save a new login.": "Propone di salvare un nuovo accesso.",
   "It was sent, but the owner has not shown it since. Remove it, and this device no longer has it.": "È stato inviato, ma il proprietario non l'ha più mostrato. Se lo rimuovi, questo dispositivo non lo avrà più.",
@@ -127,6 +131,7 @@
   "The SSH key was not deleted from this device.": "La chiave SSH non è stata eliminata da questo dispositivo.",
   "The agent wants to use {0} on {1}. Its password would go there, and if the login moves there, your own Get and AutoFill go there too. Allow it only if you know that the new site belongs to the same service.": "L’agente vuole usare {0} su {1}. La password andrebbe lì e, se l’accesso viene spostato lì, ci andranno anche Ottieni e la compilazione automatica. Consentilo solo se sai che il nuovo sito appartiene allo stesso servizio.",
   "The backup wasn't written: a file couldn't be read. Vulti will try again.": "Il backup non è stato scritto: non è stato possibile leggere un file. Vulti riproverà.",
+  "That copy could not be checked. Save it again in another place.": "Non è stato possibile controllare questa copia. Salvala di nuovo in un altro posto.",
   "The first copy is there already. Save the second one in another place.": "Lì c’è già la prima copia. Salva la seconda in un altro posto.",
   "The key this device opens it with is missing. Nothing was changed. If you installed another version of Vulti over this one, put the one before back: it may still open it.": "Manca la chiave con cui questo dispositivo la apre. Non è cambiato nulla. Se hai installato un’altra versione di Vulti sopra questa, rimetti quella precedente: forse può ancora aprirla.",
   "The keychain did not delete the SSH key from this Mac.": "Il portachiavi non ha eliminato la chiave SSH da questo Mac.",
@@ -193,5 +198,6 @@
     "one": "{0} password salvata su questo telefono non è ancora sincronizzata. Apri Vulti sugli altri tuoi dispositivi per sincronizzarla.",
     "other": "{0} password salvate su questo telefono non sono ancora sincronizzate. Apri Vulti sugli altri tuoi dispositivi per sincronizzarle."
   },
-  "{0}'s saves waiting for review ({1})": "Salvato da {0}, in attesa di verifica ({1})"
+  "{0}'s saves waiting for review ({1})": "Salvato da {0}, in attesa di verifica ({1})",
+  "{0}, in use": "{0}, in uso"
 }

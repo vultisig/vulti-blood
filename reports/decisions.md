@@ -1177,3 +1177,58 @@ The owner: "Once you're happy with performance you can tear down those servers u
   `vulti-link-test`, made by us on 31 December. Never by tag, never by a list of everything, and nothing else in the account is touched.
 - When: the next networking head (larger socket, quicker recovery, switching after a code unlock), the relay for the pair, and members are measured on them. At the
   latest at the limit of decision 94.
+
+## 101. While a candidate is being tested, its runs have the machines (2027-01-01, the coordinator)
+
+No session starts `gate.yml` or `windows.yml` on a branch without asking the landing session first, as long as a candidate is named and not yet green. The fast suite on
+one's own machine is enough until then. (GitHub gives some 20 machines at once and knows no order among runs.)
+
+## 102. The in-place upgrade is rehearsed under a scratch id first (2027-01-01, the coordinator's)
+
+The owner asked how close the in-place upgrade from the released app is to a test on the Mac, the iPhone and the Pixel,
+"one at time, rollback in case vault is corrupted". Until the owner says otherwise:
+
+- It is rehearsed in an app of its own, "Vulti Upgrade Test", `org.vulti.blood.upgrade`: released 26.9 from its tag under that
+  id, a test vault, Blood over it, compared, 26.9 over it again, compared. `org.vulti.app` is not touched.
+- Mac first, then iPhone, then Pixel, each only when the one before is whole.
+- The real app's turn comes after that and is the owner's word, one device at a time, with a backup and its key outside the device and
+  another device still on the released app.
+
+## 103. The version is YY.BUILD and goes up with every build (2027-01-01)
+
+The owner: "why did you stop incrementing build numbers / YY.BUILD / so it should be 26.XX / that's it, stop messing this up"
+
+- One number: 26.64 is the next build, 26.65 the one after. Apps, packages, guides, queues and reports name a build by it alone. The year stays 26 until the owner says otherwise.
+- It had stood at 26.46 from build 4421 to 4463. 26.64 is what was called 4464: the count goes on where the builds are, so nothing is numbered twice.
+- The systems need a whole number that is never lower than the installed one (4462): 4400 + XX, made from the same number, shown to nobody. The gate is red when the two differ.
+
+## 104. A phone that is left locks after 15 minutes, not at once (2027-01-01)
+
+The owner: "for the mobile apps, respect the 15min autolock, stop the app from locking if i switch away from it for less than 15mins"
+
+- iPhone and Android: switching to another app, or home, keeps the vault open. Back within 15 minutes: the page as it was left, no unlock. After 15 minutes it is locked before
+  anything of it is drawn. The time counts sleep and does not hang on the date. This replaces "the vault itself locks at once" under 97 and row 44.
+- The coordinator's, which the owner may turn: the picture that the system keeps for its list of apps shows
+  nothing of a vault; Lock, a restart of the phone and the system ending the app lock as before; where the system lets the app run or wakes it, it locks and wipes at the 15
+  minutes and not only on the return. Where the system has stopped the app, what was open stays in its memory until it runs again: a cost of the decision, for the cryptographer's list.
+- Files and saves under way go on as far as the system lets them, and by themselves on the return, without an unlock.
+- The pages that fill in another app (AutoFill, share) stay as they are. The Mac, Windows and Linux stay as they are.
+- The phone's own lock (2027-01-01, the owner, asked whether Vulti Blood should lock right away when the phone itself locks: "Lock with the phone"): when the phone locks, the
+  vault locks at once, in front or in the back. The 15 minutes are for changing between apps and for a screen that is off while the phone is not yet locked.
+- An iPhone without a passcode never tells an app that it was locked: there the 15 minutes alone count (the coordinating session, 2027-01-01). The cover goes up as soon as the app stops being in front, in every build.
+
+## 105. A Wear OS watch shows the phone's ask; the tap is enough (2027-01-01)
+
+The owner, as the watch agent reports it: "make it automatic or send a notification". Then, here, on the security session's wish for a press after the tap: "no, it's fine, skip that extra step".
+
+- The phone asks, the watch buzzes and shows a notice, the tap opens the app, and it answers as when it is opened by hand (`reports/handoff/wear/QUEUE.md`, 11 to 13). Nothing is answered without the tap.
+- Its words, the owner's: "{your phone} is asking for {thing}. Tap to approve". So the watch asks its own phone first, over their own channel, and shows the notice only for a true ask; the tap approves
+  that one ask (queue, 14).
+
+## 106. The version is 27.1, and begins again at 1 each year (2027-01-01)
+
+The owner, as the Mac agent reports it: "it should be 27.1"; and here: "It's 2027". YY is the year. Each build after it: 27.2, 27.3. The number the systems count by goes on rising: 1000 * YY - 21600 + the second part, so 26.67 was 4467 and 27.1 is 5401; nobody is shown it.
+
+## 107. The owner's own build in the released app's place is called Vulti, and its screens can be captured (2027-01-01)
+
+"make sure app name is just Vulti (not Vulti Blood)". And, asked by the security session whether it should block screenshots and screen sharing as 26.9 does: "Allow screenshots". This is newer than decision 90's "stays as it was". For a store's build `release/capture` is set to blocked first, on the owner's word.

@@ -295,7 +295,7 @@ test "the idle lock: after 15 minutes, 25 while somebody is asked or a run stand
             // What nobody did is not somebody being there; a press is.
             let c = ui.Cmds.new<app.Msg>()
             s.touched_at = 7
-            for m in [app.Msg.Tick, .Now { at: s.now }, .LookIdle, .CopiedOver { n: 0 }] { app.on(mut s, m.clone(), mut c) }
+            for m in [app.Msg.Tick, .Now { at: s.now }, .LookIdle, .CopiedOver { n: 0 }, .Sharing { msg: .Meet }] { app.on(mut s, m.clone(), mut c) }
             assert s.touched_at == 7 && s.look_idle
             app.on(mut s, .Menu { which: 0 }, mut c)
             assert s.touched_at == s.now
