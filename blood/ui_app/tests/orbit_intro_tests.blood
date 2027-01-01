@@ -160,12 +160,11 @@ test "a copy of the key that could not be read back is none where it can be: Fil
         s.screen = .EmergencyPicture
         s.step = .Picture
         s.picture = .Some(app.keys.Pixels {})
-        let strict = os.apple() || os == .Android
         s.copy_saved("/files/Picture.png")
         s.copy_saved("/files", false)
-        assert (s.pictures_kept == 1) == strict && (s.picture_error == app.UNCHECKED) == strict
+        assert s.pictures_kept == 1 && s.picture_error == app.UNCHECKED
         s.copy_saved("/files/2/Picture.png")
-        assert s.pictures_kept >= 2 && s.picture_error.is_empty()
+        assert s.pictures_kept == 2 && s.picture_error.is_empty()
     }
 }
 

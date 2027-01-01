@@ -682,3 +682,22 @@ test "desktop search and Settings shortcuts retire the file preview before late 
         w.s.close()
     }
 }
+
+test "a file that leaves an iPhone has figures in its name, and elsewhere its own; another file there is told" {
+    provide { std.sys.Host, std.os.Libc, key_shares.Os, key_shares.System } {
+        for os in [app.os.Os.Ios, .Mac] {
+            let f = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+            defer std.sync.Shared.release_mutex<app.device.Files>(move f)
+            provide { app.filer.Clerk(f), app.device.Memory(f) } {
+                let s = app.App.new(app.words.Words.english())
+                s.words.os = os
+                app.save_out(mut s, "Contract.pdf", b"a contract".to_vec())?
+                for x in mut s.asks { if move std.mem.replace(mut x.job, .None) is .Some(j) { x.ticket = app.host.Host.start(move j) } }
+                let all = app.device.Disk.names("files")
+                assert all.len() == 1 && (all[0] == "Contract.pdf") == (os == .Mac)
+                if os == .Ios { assert all[0].starts_with("Contract ") && all[0].len() == "Contract 0000.pdf".len() && app.device.Disk.read("files/${all[0]}") == .Some(b"a contract".to_vec()) }
+                assert (try { app.file_out(mut s, .Taken)?; "" } catch { e => e.why.clone() }) == app.TAKEN
+            }
+        }
+    }
+}

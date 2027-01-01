@@ -96,6 +96,15 @@ test "the list asks for a backup; Back up saves one, and it asks no more" {
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
+/// A system four hours east.
+layer Abroad: app.host.Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 { app.host.spent(move job); 0 }
+    fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
+    fn leave(_ticket: u64) { }
+    fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
+    fn now(ask: app.host.Now) -> app.host.Said { if ask is .DayAndTime { .. } { .Text { text: "26 Dec, 02:01 here" } } else { .No } }
+}
+
 /// The backup that was saved last, by the name it has.
 fn last_backup(t: Stage) -> str { std.text.from_utf8_lossy(get(t.f, "clerk/Vulti backup.vultibackup") ?? []) }
 
@@ -155,6 +164,15 @@ test "the page: a backup, a restore of it, a file that is none, and the folder t
         assert t.w.press("Restore from backup…") == ""
         t.turn(101)
         assert has(seen(mut t.w), "AXStaticText Backup of 25 Dec 2025, 22:01: nothing was missing. This backup has no files.")
+        // The system's answer comes after that first draw, and the sentence takes it.
+        let book = app.dates.open()
+        t.w.s.words.book = book
+        assert seen(mut t.w).contains("Backup of 25 Dec 2025, 22:01:") && app.dates.wants(book)
+        assert provide { Abroad } { app.dates.tell(book, t.w.s.now) }
+        t.w.s.version += 1
+        assert seen(mut t.w).contains("Backup of 26 Dec, 02:01 here: nothing was missing.") && !seen(mut t.w).contains("22:01")
+        t.w.s.words.book = 0
+        app.dates.close(book)
         put(t.f, "files/other.txt", "no backup at all, but long enough to look at")
         put(t.f, "panel/any", "other.txt")
         assert t.w.press("Restore from backup…") == ""
@@ -233,6 +251,14 @@ test "the CSV: asked first, saved, then to the Trash or kept" {
         assert t.w.press("Move CSV to Trash") == ""
         t.turn(100)
         assert get(t.f, name).is_some() && t.w.s.error == "Failed" && t.w.s.sharing.said.starts_with("Delete Vulti passwords")
+        // On an iPhone with figures.
+        drop(t.f, "panel/broken")
+        t.w.s.error = ""
+        t.w.s.words.os = .Ios
+        t.w.s.todo.push(.Sharing { work: .Csv })
+        t.turn(100)
+        let .Some(out) = t.w.s.sharing.csv else { assert false; return }
+        assert out.0.starts_with("Vulti passwords 2025-12-25 ") && out.0.len() == "Vulti passwords 2025-12-25 0000.csv".len() && get(t.f, "files/${out.0}").is_some()
         t.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }

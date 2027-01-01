@@ -390,12 +390,16 @@ pub fn look_gone(mut s: App) needs { app.host.Host } {
 }
 
 /// Export's file is opened: where to is asked. Nothing else is opened until the panel is gone.
-fn save_out(mut s: App, move name: str, move data: Vec<u8>) { s.ask(.Vault, .Save { name, bytes: move data }, .Items { wanted: .Saved }) }
+fn save_out(mut s: App, move name: str, move data: Vec<u8>) needs { key_shares.Vc } fails { app.call.Fault } {
+    let b = move data
+    let called = try { app.backup.name_out(name, s.words.os)? } catch { e => { b.zeroize(); s.items.busy = false; fail e } }
+    s.ask(.Vault, .Save { name: called, bytes: move b }, .Items { wanted: .Saved })
+}
 
 /// It is saved, or the panel was closed, of which nothing is said; or it could not be written.
 fn file_out(mut s: App, move a: ui_shell.jobs.Answer) needs { app.host.Host } fails { app.call.Fault } {
     s.items.busy = false
-    match move a { .Saved { .. } | .CheckedSave { .. } | .Cancelled => (), x => { app.host.wipe(move x); fail failed() } }
+    match move a { .Saved { .. } | .CheckedSave { .. } | .Cancelled => (), .Taken => fail app.call.Fault { tag: app.call.OTHER, why: TAKEN }, x => { app.host.wipe(move x); fail failed() } }
 }
 
 /// The page was left: what was read of the file goes.

@@ -288,7 +288,7 @@ left: a phone that comes back goes on as one that is left~app/state.blood~s/^   
 get: a form goes with what was found~app/state.blood~s/^    empty(mut s.fields\[GET\])$/&; s.close_form()/~what was typed into a form over
 get: nobody is told that what was found is gone~app/state.blood~/^pub fn App.end_found/,/^}/s/^    s.version += 1$//~what Get found is off the picture
 get: a window that closes over a locked vault keeps what was found~app/state.blood~s/{ s.todo.push(.Lock) } else { s.end_found() }/{ s.todo.push(.Lock) }/~what Get found is off the picture
-copies: a key that could not be read back counts as saved~app/screens/way_in.blood~s/^    if !checked \&\& (s.words.os.apple() .*//~a copy of the key that could not
+copies: a key that could not be read back counts as saved~app/screens/way_in.blood~s/^    if !checked { s.picture_error = UNCHECKED; .*$//~a copy of the key that could not be read back
 first start: the system's folder is made over a vault whose folder went~app/core/places.blood~s/^    if !group.is_empty() { for all in .*//~an iPhone whose own folder has gone
 first start: a new phone is left without the system's folder~app/core/places.blood~s/^    let _ = try std.sys.Fs.make_dir_all(over)$//~an iPhone that never had it
 first start: the system's folder is made though its Library has gone~app/core/places.blood~s/ || !app.device.is_folder(own\[.*\]) { return }/ { return }/~an iPhone whose own folder has gone
@@ -465,6 +465,11 @@ a backup: one that nobody could read back counts~app/groups/sharing.blood~s/^   
 a backup: another file there is not told~app/groups/sharing.blood~s/why: app.TAKEN }$/why: app.UNCHECKED }/~each backup has a name of its own
 a backup: one name for those of a day~app/core/backup.blood~s/^    "${10000 + .*/    "0000"/~each backup has a name of its own
 a backup: the day of Greenwich~app/core/backup.blood~s/{ n \* 86400 } else { now }/{ now } else { now }/~each backup has a name of its own
+a restore: its hour is that of Greenwich~app/screens/backup.blood~s/^    let date = "$MOMENT.*/    let date = s.moment(r.created_at)/~the page: a backup, a restore of it
+a file out: no figures on an iPhone~app/core/backup.blood~s/^    if os != .Ios { return name.clone() }$/    if true { return name.clone() }/~when a backup is asked for
+a file out: an entry's file goes without them~app/screens/files.blood~s/try { app.backup.name_out(name, s.words.os)? } catch.*/name.clone()/~a file that leaves an iPhone
+a file out: the list of passwords goes without them~app/groups/sharing.blood~s/name: app.backup.name_out(app.backup.csv_name(s.now), s.words.os)?,/name: app.backup.csv_name(s.now),/~the CSV: asked first
+a key's page: nothing says that a copy is missing~app/screens/way_in.blood~s/^            if s.pictures_kept == 1 \&\& s.picture_error != FIRST_AGAIN .*$//~each key's files have a name
 the key's name: one for every key~app/screens/key_pictures.blood~s/^        no = app.backup.figures()?$/        no = "0000"/~each key's files have a name
 the key's name: another for each copy~app/screens/key_pictures.blood~s/^    if no.is_empty() {$/    if true {/~each key's files have a name
 the key's name: the next key keeps it~app/state.blood~s/^    s.picture_no = ""$//~each key's files have a name
