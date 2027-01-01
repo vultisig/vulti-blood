@@ -76,4 +76,13 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
    - **Permissions:** the notice is asked for after the join, in its own step with one line why; refused, all is as today. Start after a restart of the watch: only if the scan does not survive it; say which.
    - **Tests:** the app closed, killed by the system, after a restart, in doze, on the charger, Bluetooth off and on, a stranger's advertisement (another phone or the Mac), the released 26.9 on the phone (no notice, all as before), the watch taken out of the vault (the scan ends).
 
+12. **Changes to 11, after the security session's reading** (yes to the design, with one change; they go before 11 where the two differ).
+   - **One press more after the tap.** With the app in front the watch answers its own phone without a press, so the tap would be a yes to a notice that anybody near can cause. Therefore an app opened BY THE NOTICE waits for its own phone over the bonded link, then shows what that phone really asks ("Unlock Vulti on <phone>?" or "Send the code?") and answers after one press there. No press in 30 s, or the app left: nothing. Opened by hand all stays as today. The near check stays in both.
+   - **Words:** "Your phone may be asking. Open Vulti?" On this watch alone, gone after 20 s, nothing but the app's name on a covered screen.
+   - **The advertisement starts the notice and nothing else:** nothing of its content or its sender's address is read, kept or connected to. Android wants the scan's PendingIntent mutable: an explicit component, the receiver not exported, extras ignored.
+   - **The phone:** no device name, no service data, Android's changing address, as for the near check; on every ask of a person on a home that has a watch, begun before it is known which vault opens. Nothing heard for 5 s: the phone says "Open Vulti on your watch".
+   - **The silence after three** is set back by opening the app by hand too.
+   - **More tests:** a stranger's advertisement while the own phone asks nothing (the app opens, waits, answers nothing); the ask of a phone that was taken out; the notice tapped, then another ask than the first.
+   - Fine for test builds so; for a release once it is built and read.
+
 ## Done
