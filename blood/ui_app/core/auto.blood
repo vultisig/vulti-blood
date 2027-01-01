@@ -184,6 +184,10 @@ pub struct Auto {
     /// What it holds of the log while it is locked, as last read; read again when that changed.
     held: Option<Vec<u8>> = .None
     held_open: bool = false
+    /// A login was saved here while it is locked: whoever takes it is dialled at once, and not with the next round.
+    saved: bool = false
+    /// `Ship.unplaced`, as it was when the owner's devices were last asked for it: once for each answer.
+    unplaced: str = ""
     /// Somebody looks at the window again: said to the road once.
     front: bool = false
     /// When the vault was opened here, 0 while it is locked.
@@ -458,6 +462,15 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     if !paused && now_open { keep_lists(mut s); read_boxes(mut s) }
     let theirs = s.sharing.ship.is_some()
     let mine = !paused && s.has_main && own(s).is_some()
+    // Where an owner's device is, the others say as a session begins. So they are met anew, if one is there.
+    let unplaced = if s.sharing.ship is .Some(x) { x.unplaced() } else { "" }
+    if unplaced != s.sharing.auto.unplaced {
+        s.sharing.auto.unplaced = unplaced.clone()
+        if !unplaced.is_empty() { s.sharing.auto.saved = true }
+    }
+    // What a member saves for the owner goes with a session's first word alone ("A member"): one that stands does not have it, and may stand for hours. It is ended, and the
+    // device met anew at once.
+    if !paused && s.sharing.auto.saved && theirs { for r in mut s.sharing.auto.runs { if r.step == .Kept && r.role == .Shared { app.link.Link.done(r.ch.sid, .Some(0)); r.dialled = 0; bye(mut r) } } }
     if !paused { leave_begins(mut s, mine && !busy(s)) }
     let rests = s.sharing.auto.leave.rests
     let there = !paused && !rests && !busy(s) && (mine || theirs)
@@ -510,9 +523,9 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     if to != s.sharing.connected { s.sharing.connected = to; s.version += 1 }
 }
 
-/// Half a code, or an ask for one, or one to scan, waits to go, or the app was left: the others are dialled at once.
-pub fn in_hurry(s: app.App) -> bool { s.items.split.hurry || s.items.scans.hurry || s.sharing.auto.leave.hurry || s.items.asks.hurry }
-fn hurries(mut s: app.App) -> bool { let a = std.mem.replace(mut s.items.split.hurry, false); let b = std.mem.replace(mut s.items.scans.hurry, false); let l = std.mem.replace(mut s.sharing.auto.leave.hurry, false); std.mem.replace(mut s.items.asks.hurry, false) || a || b || l }
+/// Half a code, or an ask for one, or one to scan, or what was saved while locked, waits to go, or the app was left: the others are dialled at once.
+pub fn in_hurry(s: app.App) -> bool { s.items.split.hurry || s.items.scans.hurry || s.sharing.auto.leave.hurry || s.sharing.auto.saved || s.items.asks.hurry }
+fn hurries(mut s: app.App) -> bool { let k = std.mem.replace(mut s.sharing.auto.saved, false); let a = std.mem.replace(mut s.items.split.hurry, false); let b = std.mem.replace(mut s.items.scans.hurry, false); let l = std.mem.replace(mut s.sharing.auto.leave.hurry, false); std.mem.replace(mut s.items.asks.hurry, false) || a || b || l || k }
 
 /// Another device of this vault is still to hear of the code that is on the screen here, or that it is gone.
 fn tells_of_scan(s: app.App) -> bool needs { app.device.Disk } {
