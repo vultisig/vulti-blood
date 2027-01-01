@@ -258,6 +258,7 @@ throttle: a clock that says No is taken for the start of time~app/core/throttle.
 throttle: an iPhone has no clock~app/core/phone_lookups.blood~s/^        .Boot => .*/        .Boot => .Some(.Text { text: "1" })/~an iPhone gives lookups back
 throttle: the count in the folder is forgotten~app/core/throttle.blood~s/^    let a = read(old)?$/    let a = State { at: now }/~the count that an iPhone
 throttle: the count in the folder is joined again and again~app/core/phone_lookups.blood~s/!(try { std.os.unlink(at)?; true } catch { _ => false })/false/~the count that an iPhone
+copies: a key that could not be read back counts as saved~app/screens/way_in.blood~s/^    if !checked \&\& s.words.os.apple() .*//~a copy of the key that could not
 first start: the system's folder is made over a vault whose folder went~app/core/places.blood~s/^    if !group.is_empty() { for all in .*//~an iPhone whose own folder has gone
 first start: a new phone is left without the system's folder~app/core/places.blood~s/^    let _ = try std.sys.Fs.make_dir_all(over)$//~an iPhone that never had it
 first start: the system's folder is made though its Library has gone~app/core/places.blood~s/ || !app.device.is_folder(own\[.*\]) { return }/ { return }/~an iPhone whose own folder has gone

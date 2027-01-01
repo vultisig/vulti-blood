@@ -45,6 +45,9 @@ done
 require_line "$own" "pub const TEAM: str = \"$team\"" 'team'
 require_line "$entry" "ui_shell.keychain.Store { service: \"$(must PHONE_KEYS)\" }" 'device key service'
 require_line "$entry" "ui_shell.keychain.Store { service: \"$(must PHONE_SHARED)\", group: \"$team.$(must PHONE_SHARED)\" }" 'shared key service'
+# Without the group nothing can tell a new phone from one whose folder has gone: no start without it, and the first start looks there.
+require_line "$entry" 'if line.len() != 6 || !line[5].starts_with("/") { return 0 }' 'app group at the start'
+require_line "$entry" 'app.places.first_start(folder, if line.len() == 6 && line[5].starts_with("/") { line[5] } else { "" })' 'first start'
 require_line "$entry" 'fn lookups_store() -> Option<ui_shell.keychain.Store> { .Some(phone_shared()) }' 'count of lookups'
 require_line "$here/main.m" 'NSString *name = NSBundle.mainBundle.infoDictionary[@"VultiFolder"];' 'folder'
 require_line "$here/main.m" 'NSString *home = [NSString stringWithFormat:@"%@/Library/Application Support/%@", NSHomeDirectory(), name];' 'storage path'
