@@ -4,11 +4,21 @@ The owner, 31 December: "get all platforms ready to test as fast as possible". O
 session. **Test builds, for made-up vaults only**: no cryptographer has reviewed this; nothing here is signed with
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
+## Being built: THE CANDIDATE, 26.46 (4455), main a02a426ee1c920cc1ce2e1af293601a82beca6e7
+
+Begun 1 January 2027, 08:40 UTC, every platform, built anew for the new toolkit (cffac068; the compiler as before). **Not green yet**: fast gate 1082 of 1082 on
+Linux; the slow gate, arm64, the whole Windows workflow and twenty busy onlooker runs are running. Its packages come into the table below one by one.
+
+**Two parts of the link between devices wait for a cryptographer** (iroh's direct way, `reports/net/iroh/path-nonce.md`; one link over every way,
+`reports/net/ways.md`; decisions 95 and 96). They are **off in release builds**, and a release build with one of them on is refused. They are **on in test
+builds**: the Windows TEST packages, and what `mac.sh` and `iphone.sh` make. So from 4455 on those three have code in them that no cryptographer has read
+and that people would not get, and their link can behave differently from the candidate's. Made-up vaults only, there above all.
+
 ## The round: 26.46 (4448), main 9f0e2cdb81b63dcdef94c84a945e1481b256c9d7
 
 Every platform is there since 1 January 2027, 06:45 UTC, but the Mac and the iPhone, which their agents build. Test packages, not the candidate: fast
 gate 1060 of 1060 on Linux; the slow parts were not run on 4448 itself, but were green on 4447 before it and on 4450 after it, which holds all of it
-(the coordinating session). The faults below name the build that mends them, for who still has an older one. The next round waits for a later mend.
+(the coordinating session). The faults below name the build that mends them, for who still has an older one. The next round is the one above.
 `release/green` stands at 4424. Compiler 565f42c7, toolkit 7877893d. The Mac and the iPhone get 4448; 4447 if Xcode does not build that.
 
 | Platform | File | Install | Try first | Stands |
