@@ -340,3 +340,16 @@ right list on the screen at its end; what it saw before was not kept, and the la
 App suite on `002902d32`: 1,236 of 1,237; the red one, the heading of the list, is 27.2's own.
 
 With a 26.9 at the other end the upgrade session ran it: its long script 10 of 10, and rounds unlocked together, without a fault; in 102 rounds in all two links at once did not come up. The released Linux, Windows and Android app reserves the other device before it dials and before it lets one in, so it has one at most (by reading); the released Apple app may have two for a moment and closes the older, and for that one the unit test alone speaks. On 27.3 (`8a385fd66`): app suite 1,251 of 1,251. Not run: a piece of a file under way on the link that ends.
+
+## Build 27.4
+
+`94b68af13`, all six; the .deb and .rpm for x64 have the release session's sums. The two architectures differ in the compiled files alone. Brand and notices clean; .deb 15, .rpm 13 checks in clean systems.
+Upgrades with `upgrade.py`, a vault made by the older one and opened by 27.4: from 26.46-4448, 26.46-4463 and 27.3, by `apt` and by `rpm`, 8 of 8 each.
+
+Walks, three at a time: `vault.py` 39 on X11, on Wayland and in the AppImage; `share.py` 36; `pair.py` 34; `three.py` 15; `apart.py` 11; `more.py` 46; `decoy.py` 37; `fill.py` 33; `agent.py` 32; `kinds.py` 23;
+`first_run.py` 11; `killed.py` 28 of 28 steps; `full.py` 23 of 23; `unlocks.py` 100 unlocks; `browser.py`; `fresh.py` 15; `links_once.py` 20 of 20.
+
+`bot.py` was red in 3 of 7: "Always available" is ten turns of the wheel down a page, a turn is a second on a busy computer, and the check gave it 12 s in all. 27.3 did the same. The page itself moves by the same step at each
+turn. `desk.py` takes the turning out of that time now: 6 of 6, 22 each.
+
+Not run: arm64 in a window (it starts), a graphics card, a camera, a real computer.

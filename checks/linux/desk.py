@@ -138,15 +138,15 @@ class Desk:
             time.sleep(0.1)
     def tap(s, name, role=None, t=12):
         """Clicks with the pointer where the element of that name says it is."""
-        end = time.time() + t; was = None
-        while True:   # A person clicks what stands still.
+        end = time.time() + t; last = end + 60; was = None
+        while True:   # A person clicks what stands still. A turn of the wheel is a second on a busy computer, and takes none of the time: a minute of turning at most.
             n = s.there(name, role, max(0, end - time.time()))
             if not n: raise RuntimeError(f"no {name!r}: {[(x['role'], x['name']) for x in s.tree()]!r}")
             now = (n["box"], s.corner(), "sensitive" in n["states"])
             if now == was and now[1] and now[2]:
                 turn = s.away(n)
                 if not turn: break
-                s.wheel(*turn)
+                began = time.time(); s.wheel(*turn); was = None; end = min(last, end + time.time() - began + .4); time.sleep(.12); continue
             if time.time() > end: raise RuntimeError(f"{name!r} never stands still, or cannot be pressed: {now}")
             was = now; time.sleep(0.12)
         x, y, w, h = n["box"]; ox, oy = now[1]; s.click(x + ox + w // 2, y + oy + h // 2); return n
