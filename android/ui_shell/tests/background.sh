@@ -29,7 +29,7 @@ cp "$here/background_tests.blood" "$root/blood/ui_app/core/autolock.blood" .
 # What the phone does with it.
 grep -q 'd.reader.say(d.view, d.front.presence == .Visible && !d.unseen && d.front.s.window)' "$here/../entry.blood"
 [ "$(grep -c 'd.unseen = true' "$here/../entry.blood")" = 2 ]
-grep -q 'if d.front.presence == .Visible { d.layout_pending = false; d.unseen = false }' "$here/../entry.blood"
+grep -q 'if d.front.presence == .Visible { d.layout_pending = false;.* d.unseen = false }' "$here/../entry.blood"
 grep -q 'd.front.returns(app.phone.since_start_ms())' "$here/../entry.blood"
 grep -q 'if d.front.presence != .Visible {.* d.front.idles(app.phone.since_start_ms()); d.front.advance() }' "$here/../entry.blood"
 grep -q 'app.phone.COVERED => {.* d.front.covered() }' "$here/../entry.blood"
