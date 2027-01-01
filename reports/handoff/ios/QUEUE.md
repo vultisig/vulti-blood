@@ -584,6 +584,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 81. **The names from Info.plist, before they land** (BEFORE 80; it holds build 4467). `vulti-wip/in-place-names-2` at 11db9c069 or later changes how the iPhone's app finds its folder, group and key service: read from Info.plist, the values meant to be the same as now. No Xcode has compiled it. (a) Build it as `org.vulti.blood` for the simulator and for the phone, the app and its extensions; write what does not compile. (b) In the built bundles: the ids, group, keychain group and service of the app and each extension beside those of the installed build: the same, letter for letter. (c) In the simulator: main's build, a test vault with a save made while locked and Get filled; the branch's build over it: the vault is offered, opens, all there, Get and AutoFill too; main's build over it again, the same. (d) On the phone only on the owner's yes, over the installed build, after (a) to (c) are good: with an Enclave key, which the simulator can't show. If it offers "Add vault" in place of the vault: touch nothing, put the former build back over it, write.
 
+**Note, 2027-01-01, the version (decision 103, the owner's word):** a build is called 26.XX and by nothing else, in what you write and say to the owner. What these entries call 4464 is 26.64, 4465 is 26.65, and so on. Builds up to 4463 say "26.46" in the app; that was our fault and ends with 26.64.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

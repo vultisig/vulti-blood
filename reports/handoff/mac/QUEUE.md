@@ -1701,6 +1701,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 192. **The owner's yes for 189, and its turn.** On 2027-01-01, after 14:07 UTC, the owner answered "Yes" in the cloud session to: start the Mac upgrade rehearsal, including registering the test app in their Apple account. It covers 189 (a) to (h) and, in (a), the ids `org.vulti.blood.upgrade`, `.autofill`, `.safari` and their group, for development, team 243DQ8379V; nothing else: not the install of 4463 (187), not the iPhone's or the Pixel's rehearsal, not anything of `org.vulti.app`. Your own rules on whose word you take stay as they are. 189 comes before the other open entries. Take `vulti-wip/in-place-names-2` at 2d8bdfc34 or later. Begin with what needs no person ((a), (b), the build of (d)), then call the owner once for the Touch IDs of (c) to (h) together.
 
+**Note, 2027-01-01, the version (decision 103, the owner's word):** a build is called 26.XX and by nothing else, in what you write and say to the owner. What these entries call 4464 is 26.64, 4465 is 26.65, and so on. Builds up to 4463 say "26.46" in the app; that was our fault and ends with 26.64.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

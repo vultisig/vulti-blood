@@ -1193,3 +1193,11 @@ The owner asked how close the in-place upgrade from the released app is to a tes
 - Mac first, then iPhone, then Pixel, each only when the one before is whole.
 - The real app's turn comes after that and is the owner's word, one device at a time, with a backup and its key outside the device and
   another device still on the released app.
+
+## 103. The version is YY.BUILD and goes up with every build (2027-01-01)
+
+The owner: "why did you stop incrementing build numbers / YY.BUILD / so it should be 26.XX / that's it, stop messing this up"
+
+- One number: 26.64 is the next build, 26.65 the one after. Apps, packages, guides, queues and reports name a build by it alone. The year stays 26 until the owner says otherwise.
+- It had stood at 26.46 from build 4421 to 4463. 26.64 is what was called 4464: the count goes on where the builds are, so nothing is numbered twice.
+- The systems need a whole number that is never lower than the installed one (4462): 4400 + XX, made from the same number, shown to nobody. The gate is red when the two differ.
