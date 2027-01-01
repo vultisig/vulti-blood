@@ -4,7 +4,7 @@ Built by `checks/ledger/production.py` from main a7a3516d (2027-01-01T00:08:01+0
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. **run**: a check exists and has not been run or reported there. **device**: needs a device (which and what: below). **nobody**: no check or no owner of one (who should: below). **as released**: the released app has it alike and decision 55 keeps it. Column **E** is the owner's: shown, not counted. The extensions rewritten in Blood are a plan and no condition: left out. 
 
-**23 green, 0 as released, 24 red, 44 run, 40 device, 25 nobody.**
+**23 green, 0 as released, 25 red, 43 run, 40 device, 25 nobody.**
 
 ## Where we stand on the six steps (decision 77)
 
@@ -12,9 +12,9 @@ Built by `checks/ledger/production.py` from main a7a3516d (2027-01-01T00:08:01+0
 |---|---|--:|--:|--:|
 | 1. Main green | gate | met at `658cd59e`; 1241 commits outside reports and checks since | | |
 | 2. Pins to Blood 0.0.27 (compiler suite, core re-proof) | C, V | 10 | 1 | 13 |
-| 3. Upgrade and mixed-fleet runs committed | U, I | 0 | 4 | 20 |
+| 3. Upgrade and mixed-fleet runs committed | U, I | 0 | 5 | 19 |
 | 4. Release check green per platform | T | 7 | 1 | 4 |
-| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, V | 23 | 20 | 101 |
+| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, V | 23 | 21 | 100 |
 | 6. Upgrade in place | I, H | 0 | 4 | 20 |
 
 **Current step: 2. Pins to Blood 0.0.27 (compiler suite, core re-proof)** (the first whose cells are not all green).
@@ -33,7 +33,7 @@ Built by `checks/ledger/production.py` from main a7a3516d (2027-01-01T00:08:01+0
 | Android | 🔴 | device | 🔴 | 🔴 heap | 🟢 | run | device | run | nobody | device | device | run | 🟢 | run | 7 / 0 of 196 |
 | Wear | device | device | 🔴 | nobody heap | 🟢 | 🔴 | 🔴 | 🟢 | nobody | device | device | run | run | run | 0 / 0 of 10 |
 | Windows | nobody | nobody | 🔴 | 🔴 heap | 🟢 | 🟢 | 🔴 | device | run | device | device | run | 🟢 | 🟢 | 2 / 0 of 204 |
-| Linux | 🔴 | run | 🔴 | 🔴 heap | 🟢 | 🟢 | 🔴 | device | run | device | device | run | 🟢 | 🟢 | 10 / 0 of 203 |
+| Linux | 🔴 | 🔴 | 🔴 | 🔴 heap | 🟢 | 🟢 | 🔴 | device | run | device | device | run | 🟢 | 🟢 | 10 / 0 of 203 |
 | Safari ext. | device | device | device | nobody heap | device | nobody | nobody | 🟢 | device | device | device | device | device | run | 0 / 0 of 30 |
 | Chrome ext. | run | nobody | nobody | nobody heap | 🟢 | 🟢 | 🔴 | 🟢 | nobody | device | device | run | 🟢 | 🟢 | 7 / 0 of 29 |
 | Edge ext. | run | nobody | nobody | nobody heap | 🟢 | 🟢 | 🔴 | 🟢 | nobody | device | device | run | 🟢 | 🟢 |  |
@@ -154,7 +154,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - device Android: Android phone: released 26.9 beside ours: pair both ways, restore our backup and kit in 26.9, use both installed (android-app.md "Not done"). Emulator only showed 26.9 backup into ours.
 - device Wear: Real watch + phone with released 26.9: add beside released watch app, unlock, decoy, code, remove. Shown: moves 24/24 over pipes, two emulators over virtual Bluetooth.
 - nobody Windows: No released<->Blood move or sync run on Windows (engine runs are Linux). Windows session: checks/upgrade move.py on the runner beside the 26.9 installer it builds. Side by side files: 15 checks.
-- run Linux: Moves 27/27 x4, two vaults 72/72, large 7/7 on Linux (upgrade/report.md). Left: released and ours running together on one desktop; share page stays "Sending" ~1 in 60 (walks session).
+- 🔴 Linux: moves 27/27; beside released 24 of 25 (4443): X11 window class, no dock icon; mend on vulti/x11-window-class. Not run: one browser, one share, Wayland. (`reports/production/linux.md` at `vulti-wip/linux-files` bf453077)
 - device Safari ext.: Mac with released Vulti and its Safari extension beside ours: each fills for its own app; vault moves do not apply to the extension (`reports/ext/try-it.md` 66a24c88)
 - nobody Chrome ext.: Vault moves do not apply. Side by side with released extension in one Chromium claimed, never run; no check. Extensions session (`reports/ext/try-it.md` 66a24c88)
 - nobody Edge ext.: Vault moves do not apply. Side by side with released extension in one Edge claimed, never run; no check. Extensions session (`reports/ext/try-it.md` 66a24c88)
