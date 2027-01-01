@@ -40,13 +40,32 @@ In the last, either may win when both are pressed at the same moment; the three 
 
 Two devices save at the same moment and one of them is killed 0 to 900 ms after its press; it is started again and let in. 12 of 12: its save was there, 11 that it had shown and 1 that it had not yet. The save of the one that stayed was there 12 of 12, and all three were the same.
 
+## Files
+
+1 January 2027, the app of main with quit-saves (2d8ed6a49 and e09625d73). By the relay, 1,000 logins. At the end each file is compared byte for byte on all three, and no device may hold a file that nothing names.
+
+| What | How many | Median, ms | Worst, ms |
+|---|---|---|---|
+| A file of 20 KB, whole on each of the two others | 24 of 24 | 535 | 733 |
+| 90 KB | 24 of 24 | 513 | 721 |
+| 1,000 KB | 24 of 24 | 1,386 | 1,694 |
+| 16.8 MB, the largest allowed | 6 of 6 | 4,670 | 9,463 |
+| Two add a file of 20 KB at the same moment | 36 of 36 | 606 | 756 |
+| Two add a file of 1,000 KB at the same moment | 36 of 36 | 1,380 | 1,636 |
+| Back after 20 files of 100 KB: from open to all of them whole | 5 of 5 | 2,257 | 2,858 |
+| Deleted on another device while it still goes: gone on the two others | 24 of 24 | 251 | 286 |
+
+One adds a file and quits at a random moment within the time that it takes: 12 times with 3,000 KB, 10 times with 1,000 KB. While it was away the two others had either the whole file (18) or its name alone (4), never one of them the file and the other not. Once it was back all three had it whole, 22 of 22.
+
+No fault of the app was found. That the check can find one: with a copy of the app that never asks for about a third of the files it names each one that is missing, and with a copy that leaves deleted files on the disk it counts them. A first broken copy, in which one of two ways of asking was shut, passed: the files came by the other way.
+
 ## Seen on the way
 
-When a device shows a code to let another back in, a third that rests on its open list locks itself and opens its camera. That is the rule of "Opening the camera on the other devices"; with three devices it means that letting one in locks another. A device on any other page stays open.
+When a device shows a code to let another back in, a third that rests on its open list locks itself and opens its camera. That is the rule of "Opening the camera on the other devices"; with three devices it means that letting one in locks another. A device on any other page stays open. It is the released rule and it stays: decided by the coordinating session on 31 December.
 
 ## Not run
 
-Three with files; three at 10,000 logins; "both", "away" and "leave" by direct ways; a line that loses packets; real devices.
+Three at 10,000 logins; "both", "away", "leave" and the files by direct ways; files by iroh; a locked device while files come; a line that loses packets; real devices.
 
 ## Tools
 

@@ -49,6 +49,17 @@ packed ones go to who reads none~app/core/link.blood~s/c.packs = c.raw \&\& one(
 a file goes before a change~app/core/link.blood~s/let first = try { Option<Out>.Some(if c.waits.is_empty() {/let first = try { Option<Out>.Some(if !c.files.is_empty() {/~two queues
 what waits goes to a device that is removed~app/flow.blood~s/^    if s.flow.ch.holds() \&\& .*$//~what waits for a device
 a new login's use does not go with it~app/core/uses.blood~s/^    if !coming.is_empty() { live.insert(coming.clone()) }$//~a login that was used here
+a device from before gets packed parts~app/core/adding.blood~s/^    a.packed = m.yes(.*$/    a.packed = true/~a new device gets a long log in packed parts
+the new device is believed before all has gone~app/core/adding.blood~s/^    if a.packed \&\& !a.parts.is_empty() { fail .*$//~pairing blocks reject
+the vault goes before the last part~app/core/adding.blood~s/^    if a.part_at == a.parts.len() {$/    if a.part_at + 1 == a.parts.len() {/~a new device gets a long log in packed parts
+a saved login waits for the record of uses~app/flow.blood~s/^    if out.len() == 1 \&\& out\[0\].len() > SMALL .*$//~a login that is saved goes in a delta of its own
+one vault of a device sends a record fewer than its other~app/work.blood~/^fn App.uses_to_share(/a\    if s.open.stored.decoy { return [] }~a login that is added, changed, used and deleted
+what an answer hid is asked for after two seconds~app/flow.blood~s/(!through \&\& s.now </(s.now </~an answer that ends with another fingerprint
+it asks before it has answered~app/flow.blood~s/s.flow.sketches.sent = !s.flow.sketches.heard;/s.flow.sketches.sent = false;/~an answer that ends with another fingerprint
+what is on its way counts as hidden~app/flow.blood~s/^            s.flow.sketches.through = !s.flow.sketches.next$/            s.flow.sketches.through = true/~an answer that ends with another fingerprint
+it is asked again for every fingerprint~app/flow.blood~s/asked == 0 \&\& (answered || s.flow.sketches.next) {/asked == 0 {/~an answer that ends with another fingerprint
+the answer to one before counts for the last~app/flow.blood~s/s.flow.sketches.asked == 0 \&\& (answered/(answered/~an answer that ends with another fingerprint
+what is retired goes before what takes its place~app/flow.blood~s/let last = i + 1 == all.len()/let last = i == 0/~a change of a few records goes
 an unlock ends a handshake~app/core/auto.blood~s/^        if goes_through(us, r) {.*$//~an unlock while two devices
 a device that the vault has no more goes through an unlock~app/core/auto.blood~s/ \&\& (r.peer == 0 || id_of(o, r.pin) == r.peer)$//; s/^    if r.open { if own(s) is .Some(now) .*$//~an unlock while two devices
 a session begun for one vault goes on for another~app/core/auto.blood~s/if now.mark != o.mark || id_of(now, r.pin)/if id_of(now, r.pin)/~while two devices shake hands
@@ -56,6 +67,8 @@ a lock leaves the handshake~app/core/auto.blood~s/^    let us = if !paused \&\& 
 the open vault's list is not asked before the first word~app/core/auto.blood~s/^    if r.open { if own(s) is .Some(now) .*$//~an unlock while two devices
 who opened the vault waits for the other's dial~app/core/auto.blood~s/at != 0 \&\& s.now <= at + JUST/false/~a vault that was opened a moment ago
 it never waits for the other's dial~app/core/auto.blood~s/at != 0 \&\& s.now <= at + JUST/at != 0/~a vault that was opened a moment ago
+a code asked for waits for somebody else's word~app/work.blood~s/^    if s.has_word() \&\& !s.saving() .*$//; s/s.has_word() || //g~Get on a locked device asks
+a question that nobody has answered lets the loop rest~app/work.blood~s/ || s.is_owed()//~a question that nobody has answered
 a deleted login is news of its uses for ever~app/core/uses.blood~s/if live.contains(id) { own.push/if true { own.push/~a login that was used here
 the code tells its text~app/screens/joining.blood~s/app.look.code(mut v, qr, s.t("Vulti code"), s.code_side(), c)/app.look.code(mut v, qr, qr, s.code_side(), c)/~a code for another
 Get shows the password~app/screens/way_in.blood~s/f.password, true, c)/f.password, false, c)/~Get while locked
@@ -398,7 +411,7 @@ an opening has the numbers of the last~app/work.blood~/^    s.open.version += s.
 what was opened is not written~app/work.blood~s/then: .First { came } })$/then: .First { came } }); s.jobs.clear(); s.running.clear()/~a vault is shown before it is written
 the link reads before the vault is open~app/flow.blood~s/^    if s.flow.turn == .Entering { return false }$/    if s.flow.turn == .Entering { fail app.call.Fault { tag: app.call.OTHER, why: "early" } }/~a second device: added
 the column is wider than the Mac's~app/state.blood~s/^pub const COLUMN: f32 = 704.0$/pub const COLUMN: f32 = 740.0/~the grouped column
-no line between two rows~app/state.blood~s/is_row(s.lines\[i + 1\]) { 1.0 } else { 0.0 } }$/is_row(s.lines[i + 1]) { 0.0 } else { 0.0 } }/~the grouped column
+no line between two rows~app/state.blood~s/^\(fn App.high_at.*\){ 1.0 } else/\1{ 0.0 } else/~the grouped column
 a heading stands too high~app/screens/list.blood~s/s.list_pad(), top: 30.0,/s.list_pad(), top: 10.0,/~the grouped column
 what the list begins with is kept from the last frame~app/screens/list.blood~s/^    if at.first == 0 { v.col("lines"/    if false { v.col("lines"/~while an agent has access
 the real app does not read the relay map~app/core/way_out.blood~s/reads_map: true/reads_map: false/~the app's network

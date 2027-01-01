@@ -32,7 +32,7 @@ pub fn frame(data: [u8], w: u64, h: u64, stride: u64, range: Range, order: Order
         // Bound decompression by the negotiated dimensions. A camera
         // that sends another size must not change the preview stride.
         if data.len() > MAX_BYTES { return .None }
-        let im = try { image.jpeg_decode_with(data, image.Caps { max_pixels: w * h }, image.JpegOptions {})? } catch { _ => return .None }
+        let im = try { image.jpeg_decode_with_secret(data, image.Caps { max_pixels: w * h }, image.JpegOptions {})? } catch { _ => return .None }
         if im.w.to_u64() != w || im.h.to_u64() != h { im.pixels.zeroize(); return .None }
         return .Some(move im)
     }
@@ -102,5 +102,5 @@ pub fn scan(reader: zxing.Reader, data: [u8], w: u64, h: u64, stride: u64, range
 pub fn photo(data: [u8], w: u64, h: u64, stride: u64, range: Range, order: Order = .Yuyv) -> Option<Vec<u8>> {
     let f = frame(data, w, h, stride, range, order)?
     defer f.pixels.zeroize()
-    try { .Some(image.png_encode(f)?) } catch { _ => .None }
+    try { .Some(image.png_encode_secret(f)?) } catch { _ => .None }
 }

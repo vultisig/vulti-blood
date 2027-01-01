@@ -49,6 +49,10 @@ codes: two on one login~app/screens/import_codes.blood~s/if e.id == to { twice =
 codes: any login may be chosen~app/screens/import_codes.blood~/ids.contains(id) { return }/d~import codes: one nobody placed
 codes: a login is shown that nobody chose~app/screens/import_codes.blood~s/let to = s.chosen(i) ?? ""$/let to = s.chosen(i) ?? (if ids.is_empty() { "" } else { ids[0].clone() })/~import codes: what stands under a code
 codes: one that another code goes to is offered~app/screens/import_codes.blood~s/if s.items.codes.plan\[n\] is .Attach { id: x } { if x == id { return false } }/let _ = n/~import codes: what stands under a code
+a refused save speaks the program's words~app/work.blood~/"not written" => return/d~a save that is refused says so in the form
+a store for Get that was not written is told~app/jobs.blood~s/ || why == "not written" { .Done }/ { .Done }/~a disk that takes nothing: opening
+a slow network puts a picture off~app/jobs.blood~s/let quiet = job is .*/let quiet = false/~a slow network puts nothing off
+an open panel is none~app/jobs.blood~s/let quiet = job is .*/let quiet = true/~a slow network puts nothing off
 codes: a late answer is taken~app/screens/import_codes.blood~s/if turn != s.items.codes.turn || /if /~import codes: Cancel and Lock
 codes: a refusal stays busy~app/screens/import_codes.blood~/^fn codes_read/,/^}/s/    s.items.codes.busy = false//~import codes: a file that is none
 codes: Cancel keeps the codes~app/groups/items.blood~s/    s.items.codes.wipe()$//~import codes: Cancel and Lock
@@ -301,3 +305,12 @@ sent: the next meeting is not looked at~app/core/share.blood~s/if met_since(s, h
 sent: silence is waited out where nothing was said~app/core/share.blood~s/if h.all_went() \&\& s.now >= h.quiet + LAST/if h.whole \&\& h.all_went() \&\& s.now >= h.quiet + LAST/~not a word after the package
 sent: where to confirm is not said~app/screens/share.blood~s/else if p.whole { s.t/else if true { s.t/~not a word after the package
 sent: what is left behind is not ended~app/core/share.blood~s/{ let h = move x; h.fail_with("cancelled") }/{ let h = move x; h.step = .Off }/~Lock while it is not confirmed
+waits: a login's Save goes with the rest~app/saves.blood~s/        .SaveLogin | .SaveItem | /        .SaveItem | /~a Save that waits for another save is on the disk
+waits: what the person did in the list goes with the rest~app/saves.blood~s/ | .Retire { .. } | .Relabel/ | .Relabel/~a Save that waits for another save is on the disk
+waits: Lock looks at the save alone that is out~app/work.blood~s/let left = s.write_waiting(since + LATEST)/s.settle_on(); let left = false/~a Save that waits for another save is on the disk
+waits: what is lost is not said~app/work.blood~s/let cut = s.halfway() || left/let cut = s.halfway()/~a Save that waits when the vault locks
+waits: no end for a slow disk~app/saves.blood~s/^        if now >= until { return true }$//~a slow disk that answers each time
+waits: a save of the app's own refuses a press~app/state.blood~s/else { s.form_taken() } { return false }/else { s.saving() } { return false }/~Save pressed while the app saves something
+waits: a second press is a second save~app/saves.blood~s/^    for d in s.todo { if d is .SaveLogin || d is .SaveItem { return true } }$//~Save pressed while the app saves something
+waits: what Cancel took back is the next form's~app/state.blood~s/^    s.todo.retain { d => !(d is .SaveLogin .*$//~Save pressed while the app saves something
+waits: a sheet over the form loses the press~app/work.blood~s/let .Login { id } = s.form() else/let .Login { id } = s.sheet else/~Save pressed while the app saves something

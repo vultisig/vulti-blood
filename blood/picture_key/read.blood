@@ -550,6 +550,10 @@ pub struct Way {
     d: V
 }
 
+/// One fold of [`orientations`]: a way round, over the centre or the whole picture.
+@derive(Copy)
+struct Look { u: V, v: V, r: Range, cells: u64 }
+
 /// The cell size `lat` says, in pixels; `.None` for one that cannot be the
 /// tile's: cells under a pixel, or a tile longer than the picture (the
 /// least-squares fit of a few peaks can say so, or say what is not a
@@ -595,17 +599,23 @@ pub fn orientations(
     let ni = n.to_i64()
     let centre = Range { u0: -ni, u1: ni, v0: -ni, v1: ni }
     let cands: Vec<Way> = Vec.with_capacity(16)
+    let looks: Vec<Look> = Vec.with_capacity(16)
     for (u, v) in bases {
-        let m = Warp.Affine { o, u, v }
         let whole = range_of(o, u, v, res.w, res.h, 2)
         for r in [centre, whole] {
+            // All of it before the first fold: a budget that ends among them gives nothing either way.
             take(mut left, r.cells())?
-            let g = fold(res, m, r, n)
-            defer picture.hidden.wipe(mut g)
-            if locate(g, layout.pilot, n, .None) is .Some(f) {
-                cands.push(Way { cells: whole.cells(), z: f.z, u, v, d: f.d })
-            }
+            looks.push(Look { u, v, r, cells: whole.cells() })
         }
+    }
+    // Folded on threads, looked at in order.
+    let folds = picture.par.map(looks) { l => fold(res, Warp.Affine { o, u: l.u, v: l.v }, l.r, n) }
+    for i in 0..looks.len() {
+        let l = looks[i]
+        if locate(folds[i], layout.pilot, n, .None) is .Some(f) {
+            cands.push(Way { cells: l.cells, z: f.z, u: l.u, v: l.v, d: f.d })
+        }
+        picture.hidden.wipe(mut folds[i])
     }
     cands.sort_by { p, q => total_cmp(q.z, p.z) }
     let best: Vec<Way> = Vec.with_capacity(3)

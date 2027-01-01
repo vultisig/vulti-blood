@@ -303,6 +303,73 @@ test "today and yesterday are days of the calendar where summer time begins and 
     }
 }
 
+/// What goes to another device for the change since `had`: how many records, each alone when they are long (`app.small_first`).
+fn goes(s: app.App, had: [u8]) -> str fails { app.call.Fault } {
+    let out = ""
+    for p in app.parts_for(s.open.stored.log, had)? { let m = app.link.read(p)?; out.push("${m.raws("records").len()} ") }
+    out
+}
+
+test "a login that is added, changed, used and deleted is as many records to send in one vault of a device as in its other" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 9000) } {
+            let f = app.stored.find("blood test one")?
+            let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+            a.with_code = true
+            let code = app.keys.open_code(a.seal_code("amber lamp violet comb harbour")?, "amber lamp violet comb harbour")?
+            defer app.call.end(code)
+            let o = a.commit(T0)?
+            a.end()
+            o.save(app.core_tests.login("main.example", "ada", "Test-1!amber lamp", "", T0 + 5)?, T0 + 5)?
+            o.end()
+            let each: Vec<str> = []
+            for name in ["blood test one", "some other name"] {
+                let s = app.App.new(app.words.Words.english())
+                s.now = T0 + 9000
+                s.load()
+                s.open = app.core_tests.opens(name, code)?
+                s.fill()
+                s.screen = .Unlocked
+                let w = app.walk.Walk.new(move s, "")
+                w.settle()
+                let said = ""
+                let had = app.summary_of(w.s.open.stored.log)?
+                w.send(.Add)
+                assert w.type_into("Site", "saved.example") == "" && w.type_into("Password", "Test-1!saved") == ""
+                w.send(.Save)
+                w.settle()
+                said.push("added ${goes(w.s, had)?}")
+                let id = ""
+                for e in w.s.open.contents.entries { if e.host == "saved.example" { id = e.id.clone() } }
+                assert !id.is_empty()
+                w.s.path = []
+                w.send(.Open { id: id.clone() })
+                w.settle()
+                had = app.summary_of(w.s.open.stored.log)?
+                assert w.press("Edit") == "" && w.type_into("Password", "Test-1!changed") == ""
+                w.send(.Save)
+                w.settle()
+                said.push("changed ${goes(w.s, had)?}")
+                had = app.summary_of(w.s.open.stored.log)?
+                w.s.path = []
+                // Hours later: a use that counts.
+                provide { app.device.Fixed(T0 + 30000) } { w.send(.Open { id: id.clone() }); w.settle() }
+                said.push("used ${goes(w.s, had)?}")
+                had = app.summary_of(w.s.open.stored.log)?
+                assert w.press("Delete") == ""
+                w.settle()
+                said.push("deleted ${goes(w.s, had)?}")
+                each.push(said)
+                w.s.close()
+            }
+            if each[0] != each[1] { std.sys.Stdio.eprintln("${each[0]} | ${each[1]}") }
+            assert each[0] == each[1] && each[0].contains("added") && !each[0].contains("changed used") && !each[0].contains("used deleted")
+        }
+    }
+}
+
 test "in the decoy what was used is written into the decoy, and the vault it hides learns nothing of it" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         let b = app.items_tests.bench()?
