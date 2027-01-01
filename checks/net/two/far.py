@@ -46,7 +46,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "relays":   # relays FOLDER IP TOOLS: ir
 place, ui, tools, new, part, way = sys.argv[1], *(pathlib.Path(x).absolute() for x in sys.argv[2:5]), *sys.argv[5:7]
 N = int(sys.argv[7]) if len(sys.argv) > 7 else 10; LOGINS = int(os.environ.get("LOGINS", 1000)); FIRST = int(os.environ.get("FIRST", 0)); PUBLIC = os.environ.get("PUBLIC") == "1"; kids = []
 assert place in ("here", "rig1") and os.geteuid() == 0
-assert not PUBLIC or (LOGINS <= 10 and (part in ("vault", "save", "code") and N <= 10 or part == "file" and N <= 3 and os.environ.get("KB") == "1000") or part in ("people", "released", "member", "relmember", "agent", "relagent")), "over the public relays: a few saves and codes, and no more"
+assert not PUBLIC or (LOGINS <= 10 and (part in ("vault", "save", "code") and N <= 10 or part == "file" and N <= 3 and os.environ.get("KB") == "1000") or part in ("people", "released", "member", "relmember", "agent", "relagent", "memberfile")), "over the public relays: a few saves and codes, and no more"
 held = []
 if place != "here":
     import fcntl
@@ -58,7 +58,7 @@ if place != "here":
         probe = open("/srv/rig.lock", "a"); fcntl.flock(probe, fcntl.LOCK_EX)
         if not wait(): held.append(probe); break
         probe.close()
-    for l in ["/srv/rig2.lock"] if part in ("travel", "away", "people", "released", "member", "relmember", "agent", "relagent") else []: held.append(open(l, "a")); fcntl.flock(held[-1], fcntl.LOCK_EX)
+    for l in ["/srv/rig2.lock"] if part in ("travel", "away", "people", "released", "member", "relmember", "agent", "relagent", "memberfile") else []: held.append(open(l, "a")); fcntl.flock(held[-1], fcntl.LOCK_EX)
 new.mkdir(parents=True, exist_ok=True)
 
 def start(argv, log=None, stdin=subprocess.DEVNULL, **k):
@@ -99,7 +99,7 @@ def world():
         r.ssh = None; r.pid = os.getpid(); r.dir = f"/srv/trav/{new.name}"
         for m in (a, b, r): m.pub = m.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip(); m.eth = "eth0"
     M = {"a": a, "b": b}; c = None
-    if part in ("travel", "away", "people", "released", "member", "relmember", "agent", "relagent"):
+    if part in ("travel", "away", "people", "released", "member", "relmember", "agent", "relagent", "memberfile"):
         # A third machine, far from both: the first of the other set. Here it is a home of its own beside b's.
         if place == "here": c = Machine("c", pid=b.pid); c.pub = b.pub
         else: c = Machine("c", ssh="d"); c.pub = c.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip()
@@ -533,6 +533,20 @@ def relmember():
     B.ask("change", H, "Cedar-2!new"); t = B.at; ok = G.ask("gets", H, "Cedar-2!new", 75) == "true"; step("a change on B, until the member's Get has it", t, G.at if ok else None); time.sleep(2)
     G.ask("member-asks", H); t = G.at; ok = B.ask("member-asked", 75) == "true"; step("a code asked by the member, until B shows the question", t, B.at if ok else None); whole_trace(False); unhome(r)
 
+def memberfile():
+    """A file of 3 MB that an owner shares with a member who is there: until it lies whole on the member's device. The owner's other devices are closed."""
+    known(); whole_trace(True); r.ns = None; home(r, 4); PUBLIC or r.sh(f"cd {r.dir}; cp net/ca.pem net/root.pem net/area.json ."); r.sh(f"mkdir -p {r.dir}/x {r.dir}/run; cp {ui} {r.dir}/ui"); ms = {"A": a, "B": b, "C": c}; H = "cedar.example"
+    for k, m in (*ms.items(), ("Guest", r)): m.sh(f"rm -rf /dev/shm/trav-m{k} {m.dir}/x; mkdir -p {m.dir}/x {m.dir}/run")
+    A, B, C = D = [Follow(k, m) for k, m in ms.items()]; G = Follow("Guest", r); [d.start() for d in D]; made3(A, B, C); A.unlock(B, "first"); A.login(H, "Cedar-1!word"); [d.close() for d in (B, C)]
+    A.do(f"openentry\t{H}", "press\tShared", "rest\t0.5", "nav\tback"); G.start(); A.do("nav\tsettings", "rest\t0.5"); row = re.findall(r"Sharing, [^\n/]*", A.tree())[0].strip(); A.do(f"press\t{row}", "press\tShow share code", "rest\t4"); G.do(A.shows(G, "share")); A.do("wait\tshareask\t60", "press\tShare"); G.do("wait\tfinished,failed\t90", "press\tDone", secs=100); A.do("wait\tfinished,failed\t60"); A.do("press\tDone", "nav\tback", may=True); since(A, r" member=\w+:", 0, 90); time.sleep(8)
+    size = 3000000; a.sh(f"head -c {size} /dev/urandom > {a.dir}/x/given0.bin"); A.do(f"give\t{a.dir}/x/given0.bin", "press\tSave\t9", f"whole\tgiven0.bin\t{size}\t20", "nav\tback", "press\tFiles", "rest\t0.5"); row = re.findall(r"given0, BIN[^\n]*?MB", A.tree())[0]; blobs = pathlib.Path("/dev/shm/trav-mGuest/member/blobs"); had = set(blobs.iterdir()) if blobs.exists() else set()
+    A.do(f"press\t{row}", "rest\t0.5"); t = A.pressed(A.do("press\tShared\t5")[0]); got = None; e = time.time() + 600
+    while got is None and time.time() < e:
+        for f in (set(blobs.iterdir()) if blobs.exists() else set()) - had:
+            try: got = now() if f.stat().st_size >= size else None
+            except FileNotFoundError: pass
+        time.sleep(.01)
+    step("a file of 3 MB shared with a member who is there, from Shared until it is whole there", t, got, "a"); [d.close() for d in (A, G)]; whole_trace(False); unhome(r)
 class Bot:
     """An agent as another person's device: `vulti-agent`, ours or the released one (TOOLS/agent-ours, TOOLS/agent-26.9), on the desk's machine behind a router of its own. Its times are the desk's."""
     def __init__(s, which): s.which = which; s.n = 0; s.dir = f"{r.dir}/bot"; s.log = new / "bot.log"; r.sh(f"rm -rf {s.dir}")
@@ -607,6 +621,6 @@ def stop(*_):
 for x in (signal.SIGTERM, signal.SIGHUP): signal.signal(x, lambda *_: sys.exit(1))
 try:
     world(); print(f"far: {place}, {way}; the clocks of a and b are {a.off:.1f} and {b.off:.1f} ms before the desk's, sure to {a.sure:.1f} and {b.sure:.1f} ms; load {os.getloadavg()[0]:.1f}; there and back a-b {trip(a, b.pub)}, a-relay {trip(a, r.pub)}, b-relay {trip(b, r.pub)} ms", flush=True)
-    if part not in ("vault", "people", "released", "member", "relmember", "agent", "relagent") and not all(m.sh(f"test -d {m.dir}/vault && echo y", must=False) for m in (a, b)): make()
-    {"vault": make, "save": saves, "code": codes, "open": opened, "file": files, "beside": lambda: codes(True), "after": after, "people": people, "released": released, "member": member, "relmember": relmember, "agent": agent, "relagent": relagent, "travel": travel, "away": away}[part]()
+    if part not in ("vault", "people", "released", "member", "relmember", "agent", "relagent", "memberfile") and not all(m.sh(f"test -d {m.dir}/vault && echo y", must=False) for m in (a, b)): make()
+    {"vault": make, "save": saves, "code": codes, "open": opened, "file": files, "beside": lambda: codes(True), "after": after, "people": people, "released": released, "member": member, "relmember": relmember, "memberfile": memberfile, "agent": agent, "relagent": relagent, "travel": travel, "away": away}[part]()
 finally: stop()
