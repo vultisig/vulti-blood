@@ -1027,3 +1027,55 @@ kept. c890c5644 is `vulti-wip/landing-6`: not on main when I built it, and I hav
 - **Before:** 26.46 (4422) from f90621f26. **Now:** 26.46 (4422) from c890c5644; launched; the same process after 14 s.
 - Not run: any test suite on this commit, and a walk through the app. What the screen shows: not yet told by the owner.
 - Watch: no real watch is visible to this Mac.
+
+**79 (2027-01-01).** The mended test (2ad2a7f16) on 4463, on the Mac: `auto` 27 of 27 green; the one that was red, alone,
+green twice more. The `lanes` tests of `vulti-wip/ways-order`: not run, they wait for main.
+
+**81 (a) to (c) (2027-01-01): good.** Branch at 2d8bdfc34 (26.65, it calls itself 26.46 (4465)) beside main 6714d332f (4463).
+- **(a)** App, AutoFill and Share compile for the simulator and the phone, 0 errors. The same 4 enum warnings in
+  `metal_mac.m` and one metadata notice in both builds.
+- **(b)** Beside the signed 4462: entitlements of the app and both extensions the same, names in the programs the same.
+  Info.plist differs in the build number and the two new keys alone (`VultiAppGroup = group.org.vulti.blood.shared`,
+  `VultiFolder = Vulti Blood`). `test-update.py`: the profile verified, 16 incompatible updates rejected.
+- **(c)** Simulator, iPhone Air, iOS 27.2. Files of the folder and the group hashed before and after each install: no
+  install changed any.
+
+  | | 4463 | branch over it | 4463 over it again |
+  |---|---|---|---|
+  | vault offered (Unlock) | yes | yes | yes |
+  | opens with picture and name | yes | yes | yes |
+  | logins in it | 1 | 2: the one saved while locked on 4463 joined | 3: the one saved while locked on the branch joined |
+  | Get while locked | filled | filled, the old and the joined one | filled |
+  | AutoFill in Safari | not tried | filled, user and password | not tried |
+
+  After Get the branch had taken `items/get.throttle` away. `throttle_tests.blood` expects the old file to go; I did
+  not trace it further. 4463 ran on without it.
+- **What this build was.** The ordinary simulator build never uses the phone's names, so (c) ran patched copies, both
+  patched alike, in my scratch folder only: the phone's own folder, group and keychain branches in `main.m`, entitlements
+  put in by hand, `Library/Application Support/Vulti Blood` made by hand (82), and one line out of
+  `documents_ios.blood` (C below). The key is a software key: nothing here speaks for the Enclave. Passwords were not
+  compared letter by letter: the filled one had the right length (11).
+- **(d)** Not done: needs the owner's yes.
+
+**Two more findings from the same runs. Neither seen on a real phone; no mend made.**
+- **C. "Save to Files" can't save (simulator, iOS 27.2, 4463).** Files opens, but the app takes the staged `Picture.png` away
+  about 20 ms after writing it; Save in Files then does nothing, and after Cancel the page says "Not saved". Seen twice.
+  Without `if PhotoKit.parent(p).is_none() { phone_drop_delegate(box); return 0 }` (`documents_ios.blood:86`) it
+  saved 3 of 3 (picture, second copy, backup). My reading: right after `present` the parent is still empty there.
+  The same test stands in `photos_ios.blood:81` and `:107` and `preview_ios.blood:32`; those not tried. In the failing
+  runs the button was pressed by the drive script, not by a finger. A new vault can't be finished where this happens.
+- **B. A suspicion, not proven.** After leaving the permissions page within a second, "Save to Files" said "Not saved" at
+  once and staged no file. Perhaps the unanswered AutoFill question still held the one sheet slot. After a restart of
+  the app it went further. Seen once.
+
+**76 (2026-12-31 to 2027-01-01).**
+- **(b), in part.** 4462 on the phone, locked page at rest: 16 to 17 % of a core. The socket that stays readable, on the
+  Mac: 4462 went from 6.9 to 202.5 %; with the fix 8.3 to 9.4 % and 9.1 to 9.2 %. The other states: not measured.
+- **(c)** The crashes of 29 and 30 December end in one SwiftUI assertion; the app has had no SwiftUI since 4422. One
+  silent restart of 31 December stays unexplained.
+
+**The link on 4462 (phone and Mac).** One Wi-Fi: 3 of 3, in 1, 2 and 9 s. Phone off Wi-Fi, over the relay: 2 of 2, the
+first after about 40 s.
+
+**77.** 4463 is built and signed for the phone (program SHA-256
+`89624cf888001a399b325e67262d78cef0c3907f9602a5e8e09a95b69e2e2485`), checked beside 4462, not installed. The phone has 4462.
