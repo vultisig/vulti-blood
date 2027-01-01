@@ -720,7 +720,7 @@ test "a vault that was opened a moment ago: this device goes on at once and does
 fn begun(o: app.setup_screens_tests.One) -> bool { o.w.s.sharing.auto.runs.any({ r => r.step is .Hello | .SyncHello | .Offer | .Finish | .Yield }) }
 
 /// Each is opened after every number of turns in which the handshake is under way, and after the first in which it is not.
-fn opened_on_the_way(hosts: bool) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+fn opened_on_the_way(hosts: bool) needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
     let (through, wrong) = (0u64, 0u64)
     let t = Three.new(2, false)?
     let all = t.b.w.s.open.stored.roster.clone()
