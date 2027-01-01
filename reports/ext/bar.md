@@ -1,7 +1,7 @@
 # The browser extension against the bar: rows F, U, I, S, P, L, M, R, D of Chrome, Edge, Firefox; V of Safari
 
 1 January 2027, Linux x86-64 in the cloud, scripts and no person. Chromium 159.0.8154.112, Edge 159, Firefox 162.0.2. Made-up apps, sites and logins.
-"Released": `extension/` of vultisig/vulti v26.9 (`fd40ba83`). Ours: `vulti-wip/ext-bar`, one commit (1b5557dbc), not on main yet: what main has, and four mends (below).
+"Released": `extension/` of vultisig/vulti v26.9 (`fd40ba83`). Ours: `vulti-wip/ext-bar`, one commit (1b5557dbc), on main since 17cc68eca (4447): what main has, and four mends (below).
 The tool for most rows: `checks/ext/beside/run.mjs CLONE BROWSER [--firefox] PART...`, both extensions in the same browser with the same answers of an app of its own (`app.py`).
 The popups beside each other: `popup-beside.png`. **No store, no Mac, no real app of 26.9 and no person is in any of it.**
 

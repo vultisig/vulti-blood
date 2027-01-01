@@ -1,0 +1,53 @@
+/// The lines between the rows of a list, as a screen of one pixel for a point has them. The boxes of the list begin at half a point, where two parts that meet both
+/// claim the pixel: the later one has it.
+namespace app.rest_tests
+
+fn opaque_(q: ui.engine.QuadInst) -> bool { std.simd.f16x4.to_array(q.fill)[3].to_f32() > 0.99 }
+/// Whether it covers the middle of the pixel row `px`, as the shaders ask it (`quad_fs`), with what a graphics card's own reckoning may be off by.
+fn covers(r: [f32; 4], px: u64, off: f32) -> bool { let p = px.to_f32() + 0.5 + off - (r[1] + r[3] / 2.0); p <= r[3] / 2.0 && -p <= r[3] / 2.0 }
+
+/// How many lines there are, and how many of them no pixel shows. `off`: for the line, and the other way for all else: a card reckons for each part anew.
+/// `down`: with all of it that much lower, as a list stands that was scrolled or has something of half a point over it.
+fn lines_lost(sh: ui.Window, off: f32, down: f32) -> (u64, u64) {
+    let (all, lost) = (0u64, 0u64)
+    let quads = sh.core.fb.quads
+    for i in 0..quads.len() {
+        let r = std.simd.f32x4.to_array(quads[i].rect)
+        r[1] += down
+        if r[3] != 1.0 || r[2] < 200.0 || !opaque_(quads[i]) { continue }
+        all += 1
+        let at = r[1].to_u64()
+        let seen = false
+        for px in at..at + 2 {
+            if !covers(r, px, off) { continue }
+            let over = false
+            for k in i + 1..quads.len() {
+                let b = std.simd.f32x4.to_array(quads[k].rect)
+                b[1] += down
+                if opaque_(quads[k]) && b[0] <= r[0] && b[0] + b[2] >= r[0] + r[2] && covers(b, px, -off) { over = true }
+            }
+            if !over { seen = true }
+        }
+        if !seen { lost += 1 }
+    }
+    (all, lost)
+}
+
+test "at one pixel for a point each line between two rows of the list is seen" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        for more in [0u64, 20] {
+            let w = app.screens_tests.walk(app.screens_tests.full(more)?)
+            let sh = ui.Window.headless(.Light)
+            let at: u64 = 1000000000
+            for _ in 0..8 { frame(mut w, mut sh, mut at) }
+            for down in [0.0f32, 0.25, 0.5, 0.75] { for off in [-0.001f32, 0.0, 0.001] {
+                let (all, lost) = lines_lost(sh, off, down)
+                assert all > 1 && lost == 0
+            } }
+            w.s.close()
+        }
+    }
+}
