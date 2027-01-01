@@ -319,6 +319,51 @@ test "a restore that is left forgets the key, the name and the backup" {
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
+/// Everything that is kept, by name: what a run may not have changed.
+fn all_of(t: app.backup_tests.Stage) -> str {
+    std.sync.Shared.with_mutex<app.device.Files, str>(t.f, |mut f: app.device.Files| -> str {
+        let out: Vec<str> = []
+        f.at.for_each { (k: str, v: Vec<u8>) -> () => if !["given/", "clerk/", "files/", "panel/"].any({ x => k.starts_with(x) }) { out.push("$k ${v.len()} ${app.auto.mark_of(v)}") } }
+        std.text.join(out, "\n")
+    })
+}
+
+test "a vault whose file is here and whose slots are gone: the right key leads to a page that says so, and its backup goes into the second place; nothing that is here is touched" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for room in [true, false] {
+            let t = app.backup_tests.stage()?
+            t.w.s.route.enabled = true
+            t.w.s.route.other = !room
+            // Its own backup: of a vault that is whole it would be an update.
+            let own = provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { app.backup.make(t.w.s.open, true, T0 + 10)? }
+            t.w.send(.Lock)
+            t.turn(20)
+            assert !t.w.s.open.there()
+            let whole = provide { app.device.Memory(t.f) } { t.w.s.look_at_main(); (t.w.s.has_main, t.w.s.partial) }
+            assert whole == (true, false)
+            // As on an iPhone whose own folder went while the group stayed.
+            std.sync.Shared.with_mutex<app.device.Files, ()>(t.f, |mut f: app.device.Files| { for n in f.names("slots") { let _ = f.take("slots/$n") } })
+            provide { app.device.Memory(t.f) } { t.w.s.look_at_main() }
+            assert t.w.s.has_main && t.w.s.partial
+            let before = all_of(t)
+            t.w.s.offer_restore(NAME.clone(), 0, true)
+            let said = app.backup_tests.seen(mut t.w)
+            assert said.contains("The vault on this device is incomplete") && !said.contains("Open the matching vault") && said.contains("AXButton Cancel")
+            assert said.contains("AXButton Choose backup") == room && app.layout.everywhere(mut t.w) == ""
+            if room {
+                put(t, "files/x", own.data)
+                put(t, "panel/any", std.bytes.of_str("x"))
+                assert t.w.press("Choose backup") == ""
+                t.turn(101)
+                assert t.w.s.screen == .RestoreOffer && !t.w.s.incoming.same && t.w.press("Restore backup") == ""
+                assert t.w.s.route.switch && t.w.s.route.next.file == own.data
+            } else { assert t.w.press("Cancel") == "" && t.w.s.screen == .Locked }
+            assert all_of(t) == before
+            t.end()
+        }
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
 test "backup first: picker and drop reload setup, cancellation and a separate vault" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let had = lost(1, NAME, false)?

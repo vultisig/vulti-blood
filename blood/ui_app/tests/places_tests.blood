@@ -403,6 +403,28 @@ test "numbered homes use the Apple roster when the old device count is stale" {
     } }
 }
 
+test "a second place beside a vault whose own folder went: it is made, and of the first one's files none is another; where vaults lie in homes the app does not begin at all" {
+    provide { std.sys.Host, std.os.Libc } { provide { ui_shell.times.Times.Plain } {
+        two() { own, group =>
+            for at in [own.clone(), group.clone()] { std.sys.Fs.make_dir_all(at)? }
+            std.sys.Fs.write("$group/vault.bin", b"first")?
+            std.sys.Fs.write("$group/roster.json", b"{}")?
+            let first = app.places.select_home(own, group) ?? { assert false; return }
+            let second = first.other(true, "test") ?? { assert false; return }
+            assert second.suffix != first.suffix
+            provide { app.places.Selected(second.clone()) } { assert app.device.Disk.write("main/vault.bin", b"second") && app.device.Disk.write("slots/a", b"new") }
+            assert std.sys.Fs.read_text("$group/vault.bin")? == "first" && std.sys.Fs.read_text("$group/roster.json")? == "{}"
+            provide { app.places.Selected(first.clone()) } { assert app.device.Disk.read("slots/a").is_none() && app.stored.nothing_opens_it() }
+        }?
+        two() { own, group =>
+            std.sys.Fs.make_dir_all(own)?
+            std.sys.Fs.make_dir_all("$group/homes/0")?
+            std.sys.Fs.write("$group/homes/0/vault.bin", b"first")?
+            assert app.places.select_home(own, group).is_none()
+        }?
+    } }
+}
+
 test "switching vaults keeps the two stores separate and pins existing reads" {
     provide { std.sys.Host, std.os.Libc } { provide { ui_shell.times.Times.Plain } {
         for suffix in ["", "/homes/0"] {
