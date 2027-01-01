@@ -249,8 +249,22 @@ pub fn print_photo(
     rot_deg: f32,
     seed: u64,
 ) -> picture.image.Gray needs { picture.Draw } {
+    print_photo_on(g, printer, asked_span, asked_tilt, rot_deg, seed, picture.image.Gray.new(0, 0, 0.0))
+}
+
+/// [`print_photo`] on a paper made before: [`paper`] of twice the picture's
+/// size and `seed`, or an empty one, and it is made here.
+fn print_photo_on(
+    g: picture.image.Gray,
+    printer: Printer,
+    asked_span: f32,
+    asked_tilt: f32,
+    rot_deg: f32,
+    seed: u64,
+    made: picture.image.Gray,
+) -> picture.image.Gray needs { picture.Draw } {
     let (span, tilt) = held(asked_span, asked_tilt)
-    let printed = print(g, printer, seed)
+    let printed = print(g, printer, seed, made)
 
     // camera
     let long = std.num.max(printed.w, printed.h).to_f64()
@@ -296,10 +310,17 @@ pub fn print_photo(
 /// The print itself: ink on paper, at twice the picture's resolution. (Its
 /// own function so that each full-size step is gone when the next is made
 /// or it returns, to keep the peak down: the Rust's `drop`s.)
-fn print(g: picture.image.Gray, printer: Printer, seed: u64) -> picture.image.Gray needs { picture.Draw } {
+fn print(
+    g: picture.image.Gray, printer: Printer, seed: u64, made: picture.image.Gray,
+) -> picture.image.Gray needs { picture.Draw } {
     let ink = dots(g, printer).map({ v => 0.06 + 0.86 * v }).blur(0.8)
-    let paper = noise(picture.image.Gray.new(ink.w, ink.h, 0.0), 0.02, seed).blur(1.5)
-    ink.zip(paper) { a, b => a + b }
+    if made.w == ink.w && made.h == ink.h { return ink.zip(made) { a, b => a + b } }
+    ink.zip(paper(ink.w, ink.h, seed)) { a, b => a + b }
+}
+
+/// The grain of a paper: no picture changes it.
+pub fn paper(w: u64, h: u64, seed: u64) -> picture.image.Gray needs { picture.Draw } {
+    noise(picture.image.Gray.new(w, h, 0.0), 0.02, seed).blur(1.5)
 }
 
 fn dots(g: picture.image.Gray, printer: Printer) -> picture.image.Gray needs { picture.Draw } {
@@ -345,8 +366,22 @@ pub fn Damage.apply(d: Damage, g: picture.image.Gray) -> picture.image.Gray need
         .Shrunk => jpeg(shrink(g, 800), 70),
         .InkjetPrint => print_photo(g, .Inkjet, 1800.0, 0.2, 4.0, 1),
         .LaserPrint => print_photo(g, .Laser, 1800.0, 0.2, -3.0, 2),
-        .FarPrint => print_photo(g, .Inkjet, 1100.0, 0.3, 8.0, 3),
+        .FarPrint => far(g, picture.image.Gray.new(0, 0, 0.0)),
     }
+}
+
+fn far(g: picture.image.Gray, made: picture.image.Gray) -> picture.image.Gray needs { picture.Draw } {
+    print_photo_on(g, .Inkjet, 1100.0, 0.3, 8.0, 3, made)
+}
+
+/// The paper of `FarPrint` for a `w x h` picture. That damage is asked first
+/// at every strength, so `hide` keeps its paper (four times the picture, as
+/// f32); the other prints' are made when they are asked, mostly once.
+pub fn far_paper(w: u64, h: u64) -> picture.image.Gray needs { picture.Draw } { paper(2 * w, 2 * h, 3) }
+
+/// [`Damage.apply`], with the paper of [`far_paper`].
+pub fn Damage.apply_on(d: Damage, g: picture.image.Gray, made: picture.image.Gray) -> picture.image.Gray needs { picture.Draw } {
+    if d == .FarPrint { far(g, made) } else { d.apply(g) }
 }
 
 /// What every picture key must survive.

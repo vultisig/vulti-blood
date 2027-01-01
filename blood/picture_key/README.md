@@ -31,7 +31,7 @@ tries (`gallery.blood` only because `attack.blood` uses its `total_cmp`):
 
 | File | Git blob (as in commit f0544a3) |
 |---|---|
-| `gallery/attack.blood` | `897da17e594c4527b488bbcd69aee2714ccf84f0` |
+| `gallery/attack.blood` | `18a73d48f00d90f921b8bc968637e36220ea34fc` |
 | `gallery/gallery.blood` | `e432822f4595dbfb7b4d7c20c0f1219f4a99d20c` |
 | `gallery/libmf.blood` | `89ccf8993948b8e2b02854f3cd884e21247171e9` |
 

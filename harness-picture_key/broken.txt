@@ -87,3 +87,8 @@ given-without-a-key-in-it
 mod.blood
             std.slice.eq(k, key)
             !std.slice.eq(k, key)
+
+paper-of-another-print
+gallery/attack.blood
+{ paper(2 * w, 2 * h, 3) }
+{ paper(2 * w, 2 * h, 1) }
