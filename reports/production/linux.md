@@ -151,6 +151,12 @@ No file of the two packages has the same path. Folder, keyring attribute (`vulti
 
 **`otpauth:` links.** Both offer to open them, and where the person never chose, the desktop takes the first by file name. `vulti-blood.desktop` came before `vulti.desktop`, so installing this app took the links from the released one. The desktop's name for it (file, icon, window class) is therefore `vultiblood`, proposed for the owner to confirm; package, program and folders stay `vulti-blood`. `checks/linux/side.py`, 8 of 8, and red with the name of before. The released app offers no file types.
 
+**Both at the same time:** `checks/linux/together.py`, new: the released app 26.9 and this one on one desktop, in one home folder, with one keyring and one network, each with a vault of its own. On build 4443, X11: 24 of 25. Each has its own sockets, files and logins; a login saved in one leaves every file of the other as it was, byte for byte; Get finds its own alone; a password that the released app copies within our minute stays until its own is over; Lock in one is none in the other; either ends, and starts again, beside the other.
+
+The 25th is red, and a fault of ours: on X11 the window says it is `vulti-blood`, where its desktop file says `vultiblood`, so a dock or a task list cannot find its icon. On Wayland the name is right. Mended in the toolkit on `vulti/x11-window-class`, 25 of 25 with it; it comes with the next pin after its review.
+
+Not run: both with one browser, both in a share with each other, and the two on Wayland.
+
 ## Start and rest, beside the released app
 
 With Blood 0.0.25. `checks/linux/compare.py`: the released 26.9, built from source here at `3f6bfc16`, and our package, both unpacked. X11, a new home folder each start, drawn by software, medians of 5.
