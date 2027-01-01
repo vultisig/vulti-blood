@@ -43,6 +43,7 @@ int main(int c, char **v) {
     if (c != 6) return 2;
     unsigned long ab = atol(v[1]), dr = atol(v[2]); const char *ip[3] = {"198.51.100.2", "198.51.100.66", "198.51.100.130"}; int fd[3];
     for (int i = 0; i < 3; i++) { fd[i] = tun(v[3 + i], ip[i]); for (int k = 0; k < 3; k++) if (!(line[i][k].p = malloc(SLOTS * sizeof(struct pkt)))) die("memory"); }
+    unsigned long narrow = getenv("NARROW") ? atol(getenv("NARROW")) : 0; unsigned long long free_at[3] = {0};
     int t = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK); signal(SIGTERM, quit); signal(SIGINT, quit); signal(SIGUSR1, pull); puts("up"); fflush(stdout);
     while (!stop) {
         unsigned long long now = us(), next = now + 1000000; int any = 0;
@@ -51,7 +52,10 @@ int main(int c, char **v) {
             if (n < 20 || b[0] >> 4 != 4 || b[16] != 198 || b[17] != 51 || b[18] != 100) continue;
             int k = b[19] >= 128 ? 2 : b[19] >> 6; if (k == i) continue;
             struct q *q = &line[i][k]; if (q->tail - q->head == SLOTS) { dropped++; continue; }
-            struct pkt *p = &q->p[q->tail++ % SLOTS]; p->at = us() + (i == 2 || k == 2 ? dr : ab); p->n = n; memcpy(p->b, b, n);
+            struct pkt *p = &q->p[q->tail++ % SLOTS]; unsigned long long at = us();
+            /* NARROW=KB a second: what leaves the relays for one device goes no faster, packet after packet. */
+            if (narrow && i == 2) { if (free_at[k] < at) free_at[k] = at; free_at[k] += n * 1000ull / narrow; at = free_at[k]; }
+            p->at = at + (i == 2 || k == 2 ? dr : ab); p->n = n; memcpy(p->b, b, n);
         }
         now = us();
         for (int i = 0; i < 3; i++) for (int k = 0; k < 3; k++) { struct q *q = &line[i][k];

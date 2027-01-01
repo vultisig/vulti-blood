@@ -218,13 +218,28 @@ try:
     elif part == "idle":
         # What a new session with nothing new costs: each pair once to be in step, then again with nothing changed: all that goes through each device's wire, and with a TRACE build its messages.
         def through(k): return [int(x) for x in (lambda f: (f[1], f[9]))(next(l for l in sh(*inside(ns[k], ["cat", "/proc/net/dev"])).splitlines() if "wire0" in l).replace(":", " ").split())]
+        # CUT=1: the same after everything was away for a minute: one session more, and nobody has touched anything.
+        cut = os.environ.get("CUT", "") == "1"
         for states in ("locked locked", "open locked", "open open"):
             for turn in range(N + 1):
                 ps = []; was = [through(k) for k in (0, 1)]
-                for w, h, st in zip("ab", (a, b), states.split()): ps.append(walk(ns, env, w, h, f"{states.replace(' ', '-')}{turn}-{w}", (OPEN if st == "open" else "wait\tlocked\t8\n") + "rest\t40\nend\n"))
-                for p in ps: p.wait(120)
+                for w, h, st in zip("ab", (a, b), states.split()): ps.append(walk(ns, env, w, h, f"{states.replace(' ', '-')}{turn}-{w}", (OPEN if st == "open" else "wait\tlocked\t8\n") + f"rest\t{40 + (100 if cut else 0)}\nend\n"))
+                if cut: time.sleep(45); wire.send_signal(signal.SIGUSR1); time.sleep(60); was = [through(k) for k in (0, 1)]; print("     back at", now(), flush=True); wire.send_signal(signal.SIGUSR1)
+                for p in ps: p.wait(200)
                 time.sleep(1); got = [[y - x for x, y in zip(was[k], through(k))] for k in (0, 1)]
                 print(f"{way} {logins} {states}, {'first' if not turn else 'again, nothing new'}: bytes in/out a {got[0]} b {got[1]}", flush=True)
+    elif part == "member":
+        # B is another person's device, new, and gets one login of A's. Then A changes it N times: from Save to the package being on B.
+        x = new / "x"; x.mkdir(); shutil.copy(a / "kit" / "picture.png", x); m = new / "m"; m.mkdir(); word = lambda i: f"Cedar-{i}!word"; gap = float(os.environ.get("EACH", "6"))
+        own = OPEN + "\n".join(["nav\tadd", "type\t#0\tcedar.example", "type\t#1\tada", f"type\t#2\t{word(0)}", "press\tSave\t5", f"seen\tcedar.example\t{word(0)}\t9", "openentry\tcedar.example", "press\tShared", "rest\t0.3", "nav\tback", "nav\tsettings", "rest\t0.5", "press\tSharing, Off", "press\tShow share code", "rest\t2", "savekey\t/x/share.png", "wait\tshareask\t60", "press\tShare", "wait\tfinished,failed\t60", "press\tDone", "nav\tback"]) + "\n"
+        got_ = "wait\tlocked\t8\nwaitfile\t/x/share.png\t60\nrest\t0.3\ndrop\t/x/share.png\nwait\tfinished,failed\t60\npress\tDone\n"; t0 = now() + int((38 + logins / 500) * 1000)
+        for i in range(1, N + 1):
+            t = t0 + int(i * gap * 1000); own += f"at\t{t - 900}\nnav\tback\nopen\tcedar.example\npress\tEdit\ntype\t#2\t{word(i)}\nat\t{t}\npress\tSave\t5\nseen\tcedar.example\t{word(i)}\t4\n"; got_ += f"at\t{t - 300}\ngiven\t\t{gap - 1}\n"
+        pa = walk(ns, env, "a", a, "mem-a", own + "rest\t4\nend\n", x=x); pm = walk(ns, env, "b", m, "mem-m", got_ + "end\n", x=x); pa.wait(900); pm.wait(900)
+        pr = [int(r[3].split("from=")[1].split()[0]) for r in rows("mem-a") if r[1] == "press" and "from=" in r[3]][-N:]; here = [r for r in rows("mem-a") if r[1] == "seen"][-N:]; g = [r for r in rows("mem-m") if r[1] == "given"]
+        say(f"{way} {logins} a member: a change to the package there", [q[2] - p if q[0] else None for p, q in zip(pr, g)], N); say(f"{way} {logins} the change in the owner's own list", [q[2] - p if q[0] else None for p, q in zip(pr, here)], N)
+        bad = [r[3] for n in ("mem-a", "mem-m") for r in rows(n) if not r[0]]
+        if bad: print("     wrong:", len(bad), bad[:4])
     elif part == "first":
         got = []; x = new / "x"; x.mkdir(); shutil.copy(a / "kit" / "picture.png", x)
         for i in range(N):
