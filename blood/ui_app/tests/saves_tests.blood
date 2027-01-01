@@ -280,3 +280,84 @@ test "a vault is shown before it is written; a disk that refuses is told and the
         }
     }
 }
+
+/// A disk on which each save takes three seconds of this clock.
+layer Slow(clock: std.sync.Shared<std.sync.Mutex<Once>>): app.Worker needs { app.Worker } {
+    fn start(id: u64, move job: app.Job) {
+        if job is .Save { .. } { std.sync.Shared.with_mutex<Once, ()>(clock, |mut c: Once| { c.left += 3 }) }
+        app.Worker.start(id, move job)
+    }
+    fn take() -> Option<(u64, app.Answer)> { app.Worker.take() }
+}
+layer Runs(clock: std.sync.Shared<std.sync.Mutex<Once>>): app.device.Now { fn seconds() -> u64 { std.sync.Shared.with_mutex<Once, u64>(clock, |mut c: Once| -> u64 { c.left }) } }
+
+test "a slow disk that answers each time holds the vault open for ten seconds and no more, however much waits; Lock tells of what is left" {
+    for out in ["lock", "quit"] {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        let clock = std.sync.Shared.new_mutex<Once>(Once { left: T0 + 100 })
+        defer std.sync.Shared.release_mutex<Once>(move clock)
+        provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), Runs(clock) } {
+            let (w, share) = provide { app.Inline(b.waiting) } { vault()? }
+            let unlocked = w.s.open.unlocked
+            let ada = row(w.s, "amber.example") ?? { assert false; return }
+            for i in 0u64..21 { w.s.todo.push(.Retire { id: ada.id.clone(), on: i % 2 == 0 }) }
+            provide { app.locked_tests.Later(b.waiting) } { app.work(mut w.s) }
+            assert w.s.saving() && w.s.todo.len() == 20
+            let from = app.device.Now.seconds()
+            provide { app.Inline(b.waiting) } { provide { Slow(clock) } { if out == "lock" { w.s.lock() } else { w.s.end_open() } } }
+            // (At a quit no window is left to say it in.)
+            assert !w.s.open.there() && (out == "quit" || w.s.error == "Could not save the vault")
+            let took = app.device.Now.seconds() - from
+            // The one that was begun last goes to its end.
+            assert took >= 9 && took <= 12
+            provide { app.Inline(b.waiting) } { w.settle() }
+            assert mac.patient.state(unlocked) == .Gone
+            app.call.end(share)
+            provide { app.Inline(b.waiting) } { w.s.end_app() }
+        }
+    }
+}
+
+test "Save pressed while the app saves something by itself: it is taken and waits, a second press adds nothing, and Cancel takes it back" {
+    for how in ["waits", "twice", "label", "cancel", "item"] {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let (w, share) = provide { app.Inline(b.waiting) } { vault()? }
+            app.call.end(share)
+            let had = w.s.open.contents.entries.len()
+            if how == "item" { w.send(.AddItem { kind: item.CARD }); let _ = w.s.typed[app.ITEM].set("Test holder") }
+            else { w.send(.Add); assert w.type_into("Site", "taken.example") == "" && w.type_into("Password", "Test-1!taken") == "" }
+            // The app's own.
+            provide { app.locked_tests.Later(b.waiting) } { w.s.change([], .Told { n: 0 }); app.work(mut w.s) }
+            assert w.s.saving() && w.s.todo.is_empty()
+            assert w.press("Save") == ""
+            assert w.s.todo.len() == 1 && w.s.form_taken()
+            // Shown as taken: it cannot be pressed again.
+            assert !w.s.can_save()
+            if how == "twice" {
+                w.send(.Save)
+                provide { app.locked_tests.Later(b.waiting) } { app.work(mut w.s) }
+                w.send(.Save)
+                w.send(.Add)
+                assert w.s.todo.len() == 1 && w.s.sheet == (app.Sheet.Login { id: "" }) && w.s.fields[app.SITE].value == "taken.example"
+            }
+            if how == "label" { w.send(.OwnLabel); assert w.s.sheet == .AskLabel }
+            if how == "cancel" {
+                w.send(.Cancel)
+                assert w.s.todo.is_empty() && w.s.sheet == .None
+                w.send(.Add)
+                assert w.type_into("Site", "next.example") == ""
+            }
+            provide { app.Inline(b.waiting) } { w.settle() }
+            let n = w.s.open.contents.entries.len()
+            if how == "cancel" { assert n == had && w.s.sheet == (app.Sheet.Login { id: "" }) && w.s.can_save() }
+            else {
+                assert n == had + 1 && w.s.sheet == .None && w.s.error.is_empty()
+                if how != "item" { let e = row(w.s, "taken.example") ?? { assert false; return }; assert e.password == "Test-1!taken" }
+            }
+            provide { app.Inline(b.waiting) } { w.s.end_app() }
+        }
+    }
+}

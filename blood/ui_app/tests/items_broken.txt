@@ -303,5 +303,10 @@ sent: where to confirm is not said~app/screens/share.blood~s/else if p.whole { s
 sent: what is left behind is not ended~app/core/share.blood~s/{ let h = move x; h.fail_with("cancelled") }/{ let h = move x; h.step = .Off }/~Lock while it is not confirmed
 waits: a login's Save goes with the rest~app/saves.blood~s/        .SaveLogin | .SaveItem | /        .SaveItem | /~a Save that waits for another save is on the disk
 waits: what the person did in the list goes with the rest~app/saves.blood~s/ | .Retire { .. } | .Relabel/ | .Relabel/~a Save that waits for another save is on the disk
-waits: Lock looks at the save alone that is out~app/work.blood~s/let left = s.write_waiting()/s.settle_on(); let left = false/~a Save that waits for another save is on the disk
+waits: Lock looks at the save alone that is out~app/work.blood~s/let left = s.write_waiting(since + LATEST)/s.settle_on(); let left = false/~a Save that waits for another save is on the disk
 waits: what is lost is not said~app/work.blood~s/let cut = s.halfway() || left/let cut = s.halfway()/~a Save that waits when the vault locks
+waits: no end for a slow disk~app/saves.blood~s/^        if now >= until { return true }$//~a slow disk that answers each time
+waits: a save of the app's own refuses a press~app/state.blood~s/else { s.form_taken() } { return false }/else { s.saving() } { return false }/~Save pressed while the app saves something
+waits: a second press is a second save~app/saves.blood~s/^    for d in s.todo { if d is .SaveLogin || d is .SaveItem { return true } }$//~Save pressed while the app saves something
+waits: what Cancel took back is the next form's~app/state.blood~s/^    s.todo.retain { d => !(d is .SaveLogin .*$//~Save pressed while the app saves something
+waits: a sheet over the form loses the press~app/work.blood~s/let .Login { id } = s.form() else/let .Login { id } = s.sheet else/~Save pressed while the app saves something

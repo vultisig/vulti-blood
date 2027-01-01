@@ -346,7 +346,7 @@ pub fn App.lock(mut s: App) needs { app.device.Disk, app.device.Keys, app.device
     let since = if s.lock_from != 0 { s.lock_from } else { s.now }
     s.lock_from = 0
     // What the person pressed Save on goes first, whatever it waited for.
-    let left = s.write_waiting()
+    let left = s.write_waiting(since + LATEST)
     note_locks(mut s)
     s.settle_on()
     app.device.Keys.let_go()
@@ -691,7 +691,7 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
 
 /// What `EntryForm.save` makes of the fields.
 fn save_login(mut s: App) needs { app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
-    let .Login { id } = s.sheet else { return }
+    let .Login { id } = s.form() else { return }
     if !s.open.there() { keep_login(mut s)?; return }
     let site = s.fields[SITE].value.clone()
     let user = s.fields[USER].value.clone()
