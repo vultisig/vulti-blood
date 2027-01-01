@@ -96,7 +96,7 @@ pub fn Rig.go(mut r: Rig, line: str) -> bool needs { std.sys.Net, std.sys.Poll, 
     ok
 }
 /// What main.m would say when it is asked, out of sight.
-fn Rig.outside(r: Rig, gone: u64, phone: u32) { std.hot.with_box_mut<app.Phone, ()>(r.h, |mut d: app.Phone| { d.front.scripted = (gone, phone) }) }
+fn Rig.outside(r: Rig, gone: u64, phone: u32) { std.hot.with_box_mut<app.Phone, ()>(r.h, |mut d: app.Phone| { d.front.gone_said = gone; d.front.phone_said = phone }) }
 fn Rig.is_open(r: Rig) -> bool { std.hot.with_box_mut<app.Phone, bool>(r.h, |mut d: app.Phone| -> bool { d.front.s.open.there() }) }
 /// What the vault's name holds, and what kind of field the keyboard is for. For the tests.
 pub fn Rig.typed(r: Rig) -> str { std.hot.with_box_mut<app.Phone, str>(r.h, |mut d: app.Phone| -> str { d.front.s.typed[app.NAME].text() }) }
