@@ -146,3 +146,7 @@ last of it, or between the pieces of a long one: "incomplete message", and the s
 
 **IPv6 alone, with NAT64,** was read and not run (this machine has no IPv6). Iroh's relays are found by name, so the network's own DNS gives their address in its form. Tailcat's are dialled by the addresses in the relay map, IPv4 and then IPv6, as the Go program does: Tailscale's
 have both. A relay of one's own with an IPv4 address alone is reached there only where the system translates (Android, and iOS on mobile data); its name is not asked then. Directly the two meet only where both have IPv6, else by a relay.
+
+**An ask put a good session in doubt.** A session that says nothing for two seconds after an ask is doubted, and the device is dialled beside it. The clock there is of whole seconds, and on a network at home the acknowledgement is there within
+some ms: it counted as what came before the ask. So each ask that a person took longer than two seconds to answer cost a new session in place of the good one, with a whole first sync (some 486 KB sent in the lab, two vaults in step). Two apps
+on one local network, the other person thinking for 8 s: dials in that time in 5 of 6 asks before, in 0 of 6 now. Where a session has one way alone and nothing acknowledges the card (the switches as in a release build), one dial for such an ask stays.

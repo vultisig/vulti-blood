@@ -71,6 +71,7 @@ test "the way in use is cut: what is changed then and after goes by the other, a
     } catch { e => why(e) } }
 }
 
+<<<<<<< HEAD
 test "what the first connection still brings from before both knew of ways comes before all that a quicker one brings; if it ends or stands still before that, the link begins anew" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = linked(true, true)?
@@ -132,6 +133,28 @@ test "said before both knew of ways, and slower than what the next connection br
         for _ in 0..30u64 { if !app.auto_tests.there(t.b, "fir.example") { tick(mut t, 1) } }
         assert app.auto_tests.there(t.b, "elm.example") && app.auto_tests.there(t.b, "fir.example") && lanes(t.b) == 2
         t.end()
+=======
+test "an ask that is acknowledged in the same second: the session is not doubted for it, and nobody is dialled while the other person thinks; one that is not acknowledged is" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for locked in [true, false] { for hears in [true, false] {
+            let t = app.auto_tests.Three.new(2, locked)?
+            for x in [("clock", "1000000"), ("ways.Mac A", "aaaaaaaa"), ("ways.Phone B", "bbbbbbbb"), ("by.conn1", "tailcat"), ("way.conn1", "relay")] { put(t, x.0, x.1) }
+            app.auto_tests.at(t, "Phone B", "tcPHONE")
+            app.auto_tests.at(t, "Mac A", "tcMAC")
+            t.meet("Phone B", "Mac A")
+            t.pass(12)
+            tick(mut t, 5)
+            // Something came in this very second, before the ask.
+            t.pass(1)
+            assert t.a.w.s.items.split.post("id-1", "elm.example", "ada", app.pieces_tests.code(1, "AAAA"), t.a.now, true, false, [], app.pieces.Who { me: 1, others: [2] }, t.a.now)
+            t.a.turn(t.wire)
+            if hears { tick(mut t, 3) }
+            let dialled = 0u64
+            for _ in 0..4u64 { t.a.now += 1; t.a.turn(t.wire); t.a.turn(t.wire); if app.auto_tests.frame(t, "auto.Mac A").contains("tcPHONE") { dialled += 1 } }
+            if hears { assert dialled == 0 } else { assert dialled > 0 }
+            t.end()
+        } }
+>>>>>>> ask-second
     } catch { e => why(e) } }
 }
 
