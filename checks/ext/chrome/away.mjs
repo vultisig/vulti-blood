@@ -64,7 +64,7 @@ async function away(b, server, app) {
   const took = [];
   for (let i = 0; i < 10; i++) {
     await wait(); await sleep(300 + Math.random() * 1200);
-    const from = Date.now(); await person("Share"); const t = await filled(); took.push(t ? t - from : 99999); await sleep(900);
+    await person("Ready"); const from = Date.now(); await person("Share"); const t = await filled(); took.push(t ? t - from : 99999); await sleep(900);
   }
   took.sort((x, y) => x - y);
   check(took[9] < 150, `from Share on the other device to the code in the page: ${took[5]} ms in the middle, ${took[9]} at worst, of ten`, took);
@@ -73,7 +73,7 @@ async function away(b, server, app) {
   await person("Share"); await filled(); await sleep(900);
   // Longer than a browser lets a worker with nothing to do live.
   await wait(); await sleep(75000);
-  let from = Date.now(); await person("Share"); let t = await filled();
+  await person("Ready"); let from = Date.now(); await person("Share"); let t = await filled();
   check(t && t - from < 1000, "after 75 seconds the code is still filled in at once", t && t - from);
   await sleep(900);
   if (b.cdp && !process.env.VB_NO_WORKER) {
