@@ -780,6 +780,15 @@ test "what waits for the owner goes to another device behind the login it is of,
                 for i in 0..if big > 20000 { 4u64 } else { 1 } { long(mut t.a, "long$i-$big-$host", "ada", big); t.pass(4) }
                 let (parts, all) = on_the_way(t.a, was, had, host)
                 assert big == 20000 || parts > 2
+                // The same while the log has something that was not read yet, as from a third device.
+                if big > 20000 {
+                    let more = own(t.a, "third-$host")
+                    assert try { app.session.add(t.a.w.s.open.stored.log, more)?; !t.a.w.s.open.shows_all()? } catch { app.call.Fault { .. } => false }
+                    let (_n, unread) = on_the_way(t.a, was, had, host)
+                    let end = all.pop() ?? ""; for got in unread { all.push(got.clone()) }; all.push(end)
+                    t.a.w.s.change([], .Nothing)
+                    t.pass(3)
+                }
                 for got in all { assert got == "none, $before" || got == "${first[0..6]}, $before" || got == "${first[0..6]}, ${before + 1}" }
                 assert all[all.len() - 1] == "${first[0..6]}, ${before + 1}"
             }
@@ -970,19 +979,49 @@ test "a member deletes a login that this device has not heard of, and an agent h
         comes(mut t, own(t.a, "late.example"))
         t.pass(4)
         assert app.auto_tests.waiting(t.a) == 0 && waits_for(t.a, "late.example") == 1 && password(t.a, "late.example") == "Test-1!from eve"
-        // Not for ever for one that never comes, nor for one that is in the Trash already.
-        let never = save_of(t.a, "delete", "never.example")
-        assert one_waits(mut t.a, never, t.a.now) && one_waits(mut t.a, never, t.a.now + 1 - app.share.ONE_COMES) && !one_waits(mut t.a, never, t.a.now - app.share.ONE_COMES)
-        // By when it was made: another device that had it later has no more of it then.
+        // Not for ever for one that never comes, and by when it was made: another device that had it later has no more of it then.
         for at in [T0 + 60 - app.share.ONE_COMES, T0 + 120 - app.share.ONE_COMES + 86400] { says_saves(mut t, mut e, save_at(t.a, "delete", "old$at.example", at)) }
         assert app.auto_tests.waiting(t.a) == 1
-        says_saves(mut t, mut e, seal(t.a, "gone.example", "eve"))
-        assert app.auto_tests.there(t.a, "gone.example")
-        for x in t.a.w.s.open.contents.entries { if x.host == "gone.example" { let y = x.clone(); y.retired_at = t.a.now; t.a.w.s.change_one(y, .Nothing) } }
-        t.pass(4)
-        assert !one_waits(mut t.a, save_of(t.a, "delete", "gone.example"), t.a.now)
         e.end()
         t.end()
     } catch { e => why(e) } }
 }
-fn one_waits(mut o: app.setup_screens_tests.One, save: [u8], came: u64) -> bool needs { std.tasks.Tasks, key_shares.Vc } { o.w.s.now = o.now; try { app.share.waits_for_one(o.w.s, save, came)? } catch { app.call.Fault { .. } => { assert false; false } } }
+
+test "a deletion or an agent's password that has nothing to change is over at once, also of a login that the owner made: it asks neither then nor later" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        while t.a.now < T0 + 90 { t.pass(1) }
+        // By the owner's own hand, and from her.
+        for host in ["agent.example", "trash.example"] { long(mut t.a, host, "eve", 0); t.pass(4) }
+        says_saves(mut t, mut e, seal(t.a, "hers.example", "eve"))
+        for host in ["trash.example", "hers.example"] { trash(mut t.a, host, t.a.now); t.pass(4) }
+        says_saves(mut t, mut e, agents(t.a, "agent.example", "Test-1!amber"))
+        for host in ["trash.example", "hers.example"] { says_saves(mut t, mut e, save_of(t.a, "delete", host)) }
+        assert app.auto_tests.waiting(t.a) == 0 && t.a.w.s.open.contents.pending.is_empty()
+        // The password changes, and the two are brought back: none of it is asked now.
+        for x in t.a.w.s.open.contents.entries { if x.host == "agent.example" { let y = x.clone(); y.password = "Test-3!amber"; t.a.w.s.change_one(y, .Nothing) } }
+        t.pass(4)
+        for host in ["trash.example", "hers.example"] { trash(mut t.a, host, 0); t.pass(4) }
+        assert app.auto_tests.waiting(t.a) == 0 && t.a.w.s.open.contents.pending.is_empty()
+        // One that has something to change asks.
+        says_saves(mut t, mut e, agents(t.a, "agent.example", "Test-4!amber"))
+        says_saves(mut t, mut e, save_at(t.a, "delete", "trash.example", T0 + 80))
+        assert app.auto_tests.waiting(t.a) == 0 && waits_for(t.a, "agent.example") == 1 && waits_for(t.a, "trash.example") == 1
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+/// Into the Trash, or out of it: `at` 0.
+fn trash(mut o: app.setup_screens_tests.One, host: str, at: u64) { for x in o.w.s.open.contents.entries { if x.host == host { let y = x.clone(); y.retired_at = at; o.w.s.change_one(y, .Nothing); return } } }
+fn agents(o: app.setup_screens_tests.One, site: str, password: str) -> Vec<u8> needs { key_shares.Vc, std.sys.Random } {
+    try {
+        let e = app.core_tests.login(site, "eve", password, "", T0 + 60)?
+        e.agent_change = true
+        let f = app.shares.entries_frame([e])
+        app.call.bytes(8192, |mut out| mac.opening.vb_mac_vault_seal_entry(o.w.s.open.stored.vault, f.view_of()[4..], mut out))?
+    } catch { app.call.Fault { .. } => [] }
+}

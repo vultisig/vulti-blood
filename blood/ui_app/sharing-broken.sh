@@ -220,10 +220,10 @@ ended: any number~app/core/ended.blood~s/^    out.truncate(MOST)$//~who was a me
 ended: one that is a member again is among them~app/core/ended.blood~s/ \&\& !among(now_there, e.id, e.identity)//~who was a member: for ninety days
 ended: the member's app does not say that it is gone~app/core/auto.blood~s/if s.sharing.ship.is_none() \&\& !id.is_empty() {/if false {/~a member's own app that was away as it was removed
 member: a deletion whose login is not here is dropped~app/core/share.blood~s/^    if says.of_one \&\& .*$//~a member deletes a login that this device has not heard of
-member: a deletion waits though its login is here~app/core/share.blood~s/^    !s.open.would_wait(.*$/    true/~a member deletes a login that this device has not heard of
-member: a deletion waits for ever~app/core/share.blood~s/^    if s.now >= at.saturating_add(ONE_COMES) .*$//~a member deletes a login that this device has not heard of
-member: a deletion waits from when it came here~app/core/share.blood~s/if says.at > 0 { says.at } else { came })? {/came)? {/~a member deletes a login that this device has not heard of
-member: a deletion waits for a login in the Trash~app/core/share.blood~s/^    for e in s.open.contents.entries { if e.id == id { return false } }$//~a member deletes a login that this device has not heard of
+member: a deletion waits though its login is here~app/core/share.blood~s/ \&\& !is_here(s, save, t.entries)? { t.later/ { t.later/~a member deletes a login that this device has not heard of
+member: a deletion waits for ever~app/core/share.blood~s/if says.of_one \&\& s.now < .*saturating_add(ONE_COMES) \&\&/if says.of_one \&\&/~a member deletes a login that this device has not heard of
+member: a deletion waits from when it came here~app/core/share.blood~s/if says.at > 0 { says.at } else { came })/came)/~a member deletes a login that this device has not heard of
+member: its login is told by the save's id~app/core/share.blood~s/ \&\& !is_here(s, save, t.entries)? { t.later/ \&\& !s.open.contents.entries.any({ e => e.id == (app.call.answer(256, |mut out| mac.grants.vb_mac_unlocked_vault_accepted_id_of(s.open.unlocked, save, mut out))?.to_str() ?? "") }) { t.later/~a deletion or an agent's password
 member: carried as the vault's own~app/core/auto.blood~s/, item, member: id.clone(), notes:/, item, notes:/~a member at a locked device
 member: any key, locked~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.id == id }/~a member at a locked device
 member: any key, open~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.id == id }/~a member with another key
@@ -362,8 +362,9 @@ shown first: what is owed is not written at Lock~app/jobs.blood~s/if o.owes || !
 shown first: Get's store does not wait for the agent's list~app/work.blood~s/^    if s.system.ssh.of != s.open.version { return }$//~Get's store waits for the agent's list
 shown first: a use moves one on without the other~app/saves.blood~s/^    if s.quick_of == before \&\& s.system.ssh.of == before {/    if s.quick_of == before {/~Get's store waits for the agent's list
 round: what an earlier session left is a round of its own~app/work.blood~/^    \/\/ What an earlier session left/,+1s/s.uses_to_share("")/[]/~a session makes the same saves
-waits: it goes by its size as the others~app/flow.blood~s/^    if s.open.contents.pending.is_empty() { return if few/    if true { return if few/~what waits for the owner goes to another device behind
-waits: of many parts it stays in its own~app/flow.blood~s/^        if go.is_empty() { continue }$/        if go.is_empty() || !few { continue }/~what waits for the owner goes to another device behind
+waits: it goes by its size as the others~app/flow.blood~s/^    if read \&\& s.open.contents.pending.is_empty() { return if few/    if true { return if few/~what waits for the owner goes to another device behind
+waits: of many parts it stays in its own~app/flow.blood~s/^        if waits.is_empty() { continue }$/        if waits.is_empty() || !few { continue }/~what waits for the owner goes to another device behind
+waits: in no order while the log is not read~app/flow.blood~s/^    if few \&\& !read { return all }$/    if !read { return all }/~what waits for the owner goes to another device behind
 aside: not in a session~app/core/auto.blood~s/app.aside.take(mut s, delta)?)? == 0/delta)? == 0/~a change that comes from another device before its login
 aside: not over a link~app/flow.blood~s/let rest = app.aside.take(mut s, d)?$/let rest = d.clone()/~a change that comes from another device before its login
 aside: not at the unlock~app/core/beside.blood~s/let (rest, apart) = app.aside.parted(unlocked, \(delta_of.*\))?$/let (rest, apart): (Vec<u8>, Vec<Vec<u8>>) = (\1, [])/~a change that comes from another device before its login
