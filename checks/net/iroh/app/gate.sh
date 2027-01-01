@@ -11,7 +11,7 @@ here=$(cd "$(dirname "$0")" && pwd); ui=$(cd "$(dirname "$1")" && pwd)/$(basenam
 not() { echo "asks: NOT RUN: $*"; exit 3; }
 as=; [ "$(id -u)" = 0 ] || { as='sudo -n'; sudo -n true 2> /dev/null || not "it needs root"; }
 [ "$(uname -sm)" = "Linux x86_64" ] || not "the relay's program is for Linux x86-64"
-for t in python3 openssl ip unshare mount curl; do command -v $t > /dev/null || not "no $t here"; done
+for t in python3 openssl unshare mount curl; do command -v $t > /dev/null || not "no $t here"; done
 $as unshare -m -n true 2> /dev/null || not "no namespaces here"
 if [ -z "${IROH_RELAY:-}" ]; then
     d=${VT:-$HOME/.cache/vb-gate}/iroh-relay; mkdir -p "$d"; IROH_RELAY=$d/$SUM/iroh-relay
@@ -28,7 +28,7 @@ mkdir "$w/base"; "$ui" walk "$w/base" "$here/../../../../blood/ui_app/scripts/cr
 # The relays 150 ms away, each way: without that a new session often stands before the ask that comes right after a lock, and a copy of the app that does not send a
 # waiting code with a new session passed here, on GitHub (run 52953108067). With it that copy is red at every ask right after a lock.
 # As root its files are root's: they go back to whoever called.
-$as env DELAY="${DELAY:-150}" timeout 600 "$here/pair.sh" "$IROH_RELAY" python3 -I "$here/in_turn.py" "$ui" "$w/base" - "$w/run" i "${ROUNDS:-4}" > "$w/said.txt" 2>&1; r=$?
+$as env DELAY="${DELAY:-150}" timeout "${MOST:-600}" "$here/pair.sh" "$IROH_RELAY" python3 -I "$here/in_turn.py" "$ui" "$w/base" - "$w/run" i "${ROUNDS:-4}" ${HOW:-} > "$w/said.txt" 2>&1; r=$?
 [ -z "$as" ] || $as chown -R "$(id -u):$(id -g)" "$w"
 cat "$w/said.txt"
 [ $r = 0 ] && tail -1 "$w/said.txt" | grep -q '^in_turn: ok, ' && exit 0
