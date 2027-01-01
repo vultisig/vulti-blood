@@ -214,6 +214,11 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
     // A test puts "ways.<name>", eight bytes, there for a device that knows more than one way, "clock" with the ms, "by.<sid>" and "way.<sid>"; and reads "more.<name>".
     fn salt() -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Files, Vec<u8>>(files, |mut f: app.device.Files| -> Vec<u8> { f.get("ways.$called") ?? [] }) }
     fn by(sid: str) -> str { std.text.from_utf8_lossy(std.sync.Shared.with_mutex<app.device.Files, Vec<u8>>(files, |mut f: app.device.Files| -> Vec<u8> { f.get("by.$sid") ?? [] })) }
+    // And "acked.<sid>", for a road that says how much of what went has come: all do.
+    fn acked(sid: str) -> Option<u64> {
+        let b = std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get("acked.$sid") })
+        if b is .Some(t) { .Some(std.num.parse_u64(std.text.from_utf8_lossy(t)) ?? 0) } else { .None }
+    }
     fn now() -> u64 { std.num.parse_u64(std.text.from_utf8_lossy(std.sync.Shared.with_mutex<app.device.Files, Vec<u8>>(files, |mut f: app.device.Files| -> Vec<u8> { f.get("clock") ?? [] }))) ?? 0 }
     fn more(all: [(u8, str, bool, bool)]) {
         let t = ""

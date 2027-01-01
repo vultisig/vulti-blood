@@ -4,7 +4,7 @@
 namespace app.lanes
 
 /// One connection. `name`: `ways`'s for it.
-pub struct Lane { name: u32, sid: str, host: bool, session: u64, sent: u64 = 0, got: u64 = 0, by: str = "" }
+pub struct Lane { name: u32, sid: str, host: bool, session: u64, sent: u64 = 0, got: u64 = 0, by: str = "", spoke: bool = false }
 
 /// A file's piece, which is read again when it has to go by another way: the file, where in it, and which piece.
 pub struct Source { token: u64, id: str, at: u64, seq: u64 }
@@ -195,7 +195,7 @@ fn came(mut c: app.link.Channel, i: u64, frame: [u8], now: u64) -> bool fails { 
         plain = app.call.bytes(64 + sealed.len(), |mut out| mac.pairing.vb_mac_secure_session_open(session, sealed, mut out))?
     }
     defer plain.zeroize()
-    if plain.len() > 0 && plain[0] == ways.VERSION { return c.many[0].link.receive(name, plain, now) }
+    if plain.len() > 0 && plain[0] == ways.VERSION { c.many[0].lanes[i].spoke = true; return c.many[0].link.receive(name, plain, now) }
     // The first connection's, from before the other side had heard that this one knows ways.
     if name != 1 || c.early.len() >= 256 { return false }
     c.early.push(plain.clone())
@@ -205,6 +205,9 @@ fn came(mut c: app.link.Channel, i: u64, frame: [u8], now: u64) -> bool fails { 
 /// That one is over. The road hangs up what is in no list of sessions any more, once what was sent has gone.
 fn away(mut c: app.link.Channel, name: u32, now: u64) {
     c.many[0].link.gone(name, now)
+    // It joined, and was hung up without a word, while no other goes: over there this link has ended. To go on asking would only keep a new one from beginning.
+    let refused = name > 1 && c.many[0].lanes.any({ l => l.name == name && !l.spoke })
+    if refused && !c.many[0].lanes.any({ l => l.name != name && !c.many[0].link.is_late(l.name) }) { c.many[0].link.end() }
     for l in c.many[0].lanes { if l.name == name { app.call.end(l.session) } }
     c.many[0].lanes.retain { l => l.name != name }
 }
