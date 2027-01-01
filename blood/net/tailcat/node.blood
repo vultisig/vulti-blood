@@ -14,6 +14,8 @@ pub const QR_PORT: u16 = 47823
 pub const SYNC_PORT: u16 = 47824
 
 /// "meow", a type: 1 the hello, 2 the answer.
+/// A device that was not heard for so long and is now: the way is back.
+const SILENCE: u64 = 1000
 const MEOW: [u8; 4] = ['m', 'e', 'o', 'w']
 const HELLO_LEN: u64 = 69
 const HELLO_EVERY: u64 = 1000
@@ -449,6 +451,7 @@ fn inside(mut n: Node, i: u64, d: [u8], now: u64, wall: std.time.Timestamp, mut 
     for x in move out { carry(mut n, i, move x, now, mut tx) }
     for x in inner {
         n.peers[i].known = true
+        if now > n.peers[i].heard + SILENCE { n.stack.hurry(n.peers[i].inner, now) }
         n.peers[i].heard = now
         // From its own address to ours, and nothing else (AllowedIPs).
         if x.len() >= 40 && std.bytes.eq(x[8..24], n.peers[i].inner) { n.stack.receive(x, now) }
@@ -643,6 +646,7 @@ fn disco_message(mut n: Node, i: u64, d: [u8], from: Option<disco.End>, now: u64
                 n.pongs = n.pongs + 1
             }
             if from is .Some(e) { let _ = n.peers[i].path.pong(id, e, now) }
+            n.stack.hurry(n.peers[i].inner, now)
         },
         // Only the relay brings these.
         .Some(.CallMeMaybe { ends }) => if from is .None && n.own.on {
@@ -865,9 +869,13 @@ pub fn Node.ends(n: Node, c: tcp6.Id) -> Option<(([u8; 16], u16), ([u8; 16], u16
 
 pub fn Node.connection(n: Node, c: tcp6.Id) -> tcp6.State { n.stack.state(c) }
 pub fn Node.write(mut n: Node, c: tcp6.Id, data: [u8]) -> u64 { n.stack.write(c, data) }
+/// So much of it that what is written next does not wait long (`tcp6.Stack.near`).
+pub fn Node.write_near(mut n: Node, c: tcp6.Id, data: [u8]) -> u64 { n.stack.write_near(c, data) }
 /// How much `write` would take.
 pub fn Node.room(n: Node, c: tcp6.Id) -> u64 { n.stack.writable(c) }
 pub fn Node.read(mut n: Node, c: tcp6.Id, mut into: std.bytes.Bytes, max: u64) -> u64 { n.stack.read(c, mut into, max) }
+/// Bytes the other side has acknowledged on it, since it began.
+pub fn Node.acked(n: Node, c: tcp6.Id) -> u64 { n.stack.acked(c) }
 pub fn Node.unsent(n: Node, c: tcp6.Id) -> u64 { n.stack.unsent(c) }
 pub fn Node.close_write(mut n: Node, c: tcp6.Id) { n.stack.close_write(c) }
 pub fn Node.release(mut n: Node, c: tcp6.Id) { n.stack.release(c) }

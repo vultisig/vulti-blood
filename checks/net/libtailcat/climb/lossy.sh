@@ -3,7 +3,7 @@
 # (netem). Only UDP between the two is delayed and lost, not the way to the relay. Everything it made is taken away again. To be run in run.sh's folder there, under the lock.
 set -eu
 loss=$1 ms=$2; shift 2
-end() { set +e; ip netns del cx; ip netns del cy; nft delete table inet lossy; sysctl -qw net.ipv4.ip_forward=0; } 2>/dev/null
+end() { set +e; for n in cx cy; do ip netns pids $n | xargs -r kill; sleep 0.2; ip link del v$n; ip netns del $n; done; nft delete table inet lossy; sysctl -qw net.ipv4.ip_forward=0; } 2>/dev/null
 trap end EXIT; trap 'exit 1' TERM INT; end || true
 [ "$(sysctl -n net.ipv4.ip_forward)" = 0 ]
 i=1

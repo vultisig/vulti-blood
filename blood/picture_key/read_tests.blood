@@ -67,3 +67,23 @@ test "a budget is spent once" {
     assert if (try take(mut left, 4)) is .Err(_) { true } else { false }
     assert left == 3
 }
+
+// No answer shows it: the count only puts the grids of many cells last and ends the search sooner.
+test "a way round counts the cells of the whole picture, also where its middle says more" {
+    provide { std.tasks.PoolTasks, picture.Libm } {
+        let layout = picture.hidden.Layout.new(32)
+        let g = picture.image.Gray.new(480, 400, 0.0)
+        // The pilot in the middle alone, cells of 4 pixels.
+        for y in 72..328 {
+            for x in 112..368 {
+                let at = (y - 72) / 4 % 32 * 32 + (x - 112) / 4 % 32
+                g.px[y * 480 + x] = layout.pilot[at]
+            }
+        }
+        let left = WORK_LIMIT
+        let lat = Lattice { a: V { x: 128.0, y: 0.0 }, b: V { x: 0.0, y: 128.0 } }
+        let ways = orientations(g, layout, lat, mut left) catch { _ => { assert false; return } }
+        assert ways.len() > 0
+        for w in ways { assert w.cells == range_of(V { x: 240.0, y: 200.0 }, w.u, w.v, 480, 400, 2).cells() }
+    }
+}

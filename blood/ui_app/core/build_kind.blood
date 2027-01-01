@@ -5,6 +5,12 @@ namespace app.build_kind
 
 /// Whether this program is for people.
 pub const RELEASE: bool = false
+/// Whether iroh may go directly from device to device, as the released app's does (decision 95). Not for people before a cryptographer has read
+/// reports/net/iroh/path-nonce.md.
+pub const IROH_DIRECT: bool = true
+/// Whether a link goes over every way there is to a device of this person's (decision 96, reports/net/ways.md). False: nothing is said of ways and nothing
+/// answered to them, and a session has one connection, as in the released app.
+pub const WAYS: bool = true
 /// Whether a phone that is out of sight looks for news now and then (core/leaving.blood, `look`): VB_LOOKS=1 for a test build, and off in every other
 /// until its cost to the battery is measured (decision 97).
 pub const LOOKS: bool = false

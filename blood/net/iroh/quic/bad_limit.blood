@@ -62,6 +62,9 @@ priv fn own_parameters(limits: Limits, idle_timeout: std.time.Duration) -> bquic
         initial_max_streams_bidi: limits.bidi_streams,
         initial_max_streams_uni: limits.uni_streams,
         max_datagram_frame_size: message_frame_limit(limits.message_buffer),
+        address_reports: if limits.asks_address { .Some(1) } else { .None },
+        most_nat_addresses: std.num.min<u64>(limits.nat_addresses, 255),
+        initial_max_path_id: if limits.paths > 0 { .Some(limits.paths.to_u64()) } else { .None },
         initial_source_connection_id: connection_id(b""),
     }
 }

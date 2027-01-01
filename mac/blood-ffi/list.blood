@@ -836,6 +836,7 @@ struct View {
 
 /// Whether row `i` counts, retired or not: in a segment's own set (`only`) a
 /// retired login is listed by its kind like any other.
+@inline(always)
 fn Index.listed(ix: Index, i: u64, only: Option<Vec<bool>>) -> bool {
     if only is .Some(on) { i < on.len() && on[i] } else { ix.rows.rows[i].retired == 0 }
 }

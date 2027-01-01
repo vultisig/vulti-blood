@@ -320,12 +320,13 @@ priv fn with_node(d: [u8], hub: iroh_stream.Hub) -> i32 needs { std.sys.Poll, st
     let seed: [u8; 32] = [0x51; 32]
     let key = std.crypto.Secret.from_mut<[u8; 32]>(mut seed)
     let id = key.ed25519_public()
-    let made = listening(key)
+    let made = listening(key, 0)
     let .Some(endpoint) = move made else { owner.close(); wake.release(); std.sys.Poll.close(mut poller) ?? (); key.wipe(); return 44 }
     let e = Engine {
         node, pump: owner.pump(), key: move key, id, o: Options { relays: [] }, told: std.sync.Shared.new_mutex<Told>(Told {}), poller, desk: Desk.new(move wake), relays: Vec.new_linear<Relay>(),
         home: iroh_relay.Home.new(), pings: Vec.new_linear<Ping>(), roots: Vec.new_linear<(std.sync.Shared<tls.TrustStore>, u64)>(), endpoint: move endpoint,
         guests: Vec.new_linear<Guest>(), dials: Vec.new_linear<Dial>(), heard: bquic.Batch.new(), out: bquic.Batch.new(),
+        air: Vec.new_linear<Air>(), asks: Vec.new_linear<Ask>(), bells: std.sync.Shared.new_mutex<Bells>(Bells { all: Vec.new_linear<std.sys.Waker>() }),
     }
     let relay = 0u64
     if (try iroh_relay.RelayUrl.parse("https://r.example/")) is .Ok(u) { relay = e.relay_for(u) }

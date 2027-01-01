@@ -178,6 +178,8 @@ priv struct UncoveredHeader {
     pub spin: bool
     /// False except in a `OneRtt` packet (RFC 9001 section 6).
     pub key_phase: bool
+    /// VULTI: the path that `number` is of. The packet doesn't say: whoever has its connection ID sets it.
+    pub path: u32 = 0
 }
 
 /// Reads the packet number and flags of `p` once `datagram` has had header protection removed

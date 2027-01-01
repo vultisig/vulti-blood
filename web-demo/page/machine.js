@@ -1,7 +1,7 @@
 // The wasm module and its devices: events in, frames out. What the module asks of a system is given here, and nothing leaves
 // the page: random bytes are crypto.getRandomValues, the clock is Date, files and messages stay in the module's memory.
-import { link } from './link.js?v=a91e31e8'
-import { advance, drawFrame, missing } from './draw.js?v=a91e31e8'
+import { link } from './link.js?v=720b6323'
+import { advance, drawFrame, missing } from './draw.js?v=720b6323'
 
 const enc = new TextEncoder(), dec = new TextDecoder()
 const HELP = 200, FILL = 201
@@ -277,7 +277,14 @@ export async function start(module) {
       },
       kept(bytes) { const n = bytes.byteLength, p = block('file', n); mem().set(bytes, p); const ok = e.vd_kept(world, id, p, n); mem().fill(0, p, p + n); bytes.fill(0); step(); return !!ok },
       lock() { e.vd_lock(world, id); step() },
-      act(node, focus) { e.vd_act(world, id, node, 2); step(); e.vd_act(world, id, node, focus ? 1 : 0); step() },
+      /// The app puts a form's Save off while anything is saved, also by itself, and a press on it is then nobody's. One that was on when it was
+      /// pressed is waited for: it is on again a turn or a few later.
+      async act(node, focus) {
+        const off = () => !!(d.tree().nodes.find(n => n.id === node)?.flags & 8), was = off()
+        e.vd_act(world, id, node, 2); step()
+        for (let i = 0; !was && off() && i < 150; i++) { await new Promise(r => setTimeout(r, 20)); step() }
+        e.vd_act(world, id, node, focus ? 1 : 0); step()
+      },
       /// The screen's name, and what a screen reader is told of it.
       tree() {
         let n = e.vd_tree(world, id, block('tree', 1 << 16), 1 << 16)

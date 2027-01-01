@@ -33,7 +33,7 @@ const NATIVE_HOST = "com.vulti.host";
 // other. Brave and Chrome read an unpacked popup from disk on every open but
 // keep this worker until the extension reloads; the popup reloads it when
 // the numbers differ (popup.js API).
-const API = 14;
+const API = 15;
 const PENDING_TTL_MS = 5 * 60 * 1000; // a captured login waiting to be saved
 const HELD_TTL_MS = 60 * 1000; // several logins: a minute from the last pick
 // English text the popup translates and shows (popup.js: say; scripts/i18n.py finds it here).
@@ -122,10 +122,21 @@ function native(message) {
       if (chrome.runtime.lastError || !reply) {
         resolve({ ok: false, error: chrome.runtime.lastError?.message || shown("Vulti app did not answer") });
       } else {
-        resolve(reply);
+        resolve(sound(reply));
       }
     });
   });
+}
+
+// What the app answered, in the shape that the rest here goes by: words are words, a list is a list of objects.
+function sound(reply) {
+  if (typeof reply !== "object" || Array.isArray(reply)) return { ok: false, error: shown("Vulti app did not answer") };
+  if ("error" in reply && typeof reply.error !== "string") reply.error = "";
+  for (const k of ["credentials", "logins", "cards", "homes"]) if (k in reply) reply[k] = Array.isArray(reply[k]) ? reply[k].filter((x) => x && typeof x === "object" && !Array.isArray(x)) : [];
+  for (const x of reply.cards || []) for (const k of Object.keys(x)) if (typeof x[k] !== "string") delete x[k];
+  for (const x of [reply, ...(reply.credentials || []), ...(reply.logins || [])]) if ("totp" in x && typeof x.totp?.code !== "string") delete x.totp;
+  if (reply.state === "given" && typeof reply.code !== "string") reply.state = "ended";
+  return reply;
 }
 
 // An answer that may be a while: the app holds it back until there is something new, HOLD seconds at most, so nobody
@@ -1486,23 +1497,27 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       // Not answered: the ask goes on, and the popup asks again. `away`: why, for when it lasts.
       if (!reply.ok && !askOver(reply)) return { ok: true, state: "asking", away: String(reply.error || ""), username: ask.username, ...(ask.own ? { own: true } : {}) };
-      if (reply.error === "unknown ask") { await chrome.storage.session.remove(askKey(tab.id)); return { ok: true, state: "ended", username: ask.username, ...(ask.own ? { own: true } : {}) }; }
+      // The end of an ask (`over`) is kept until a popup says that it has shown it (code-ask-seen): the one that asked may be closed by now.
+      if (reply.error === "unknown ask") { return { ok: true, state: "ended", over: ask.id, username: ask.username, ...(ask.own ? { own: true } : {}) }; }
       // "gone": the ask was the other vault's. Said once: the ask is dropped here, so the popup,
       // which starts again on hearing it, is not told the same on every start.
       if (reply.error === "gone") await chrome.storage.session.remove(askKey(tab.id));
       if (!reply.ok) return reply;
       // This device's own ask: the worker fills it (awaitOwnCode); the popup only shows where it stands.
       if (ask.own) {
-        if (reply.state !== "asking" && reply.state !== "given") await chrome.storage.session.remove(askKey(tab.id));
-        return { ...reply, username: ask.username, own: true, filledCode: ask.filledCode === true };
+        return { ...reply, ...(reply.state !== "asking" && reply.state !== "given" ? { over: ask.id } : {}), username: ask.username, own: true, filledCode: ask.filledCode === true };
       }
       // Given: into the page once, the first time the popup sees it.
       if (reply.state === "given" && !ask.filled) {
         reply.filledCode = await fillAskedCode(tab, ask, reply.code).catch(() => false);
         await chrome.storage.session.set({ [askKey(tab.id)]: { ...ask, filled: true } });
       }
-      if (reply.state !== "asking" && reply.state !== "given") await chrome.storage.session.remove(askKey(tab.id));
-      return { ...reply, username: ask.username };
+      return { ...reply, ...(reply.state !== "asking" && reply.state !== "given" ? { over: ask.id } : {}), username: ask.username };
+    }
+    if (msg.type === "code-ask-seen") {
+      const key = tab && askKey(tab.id);
+      if (key && (await chrome.storage.session.get(key))[key]?.id === msg.id) await chrome.storage.session.remove(key);
+      return { ok: true };
     }
     if (msg.type === "save-pending") {
       const host = tabHost(tab);

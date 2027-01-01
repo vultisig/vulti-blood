@@ -581,8 +581,10 @@ pub fn fz_frames(d: [u8]) -> i32 {
         at = at + n
         if !net_fuzz.frames.frames(mut t, mut got, 4) { return 1 }
         while got.pop_front() is .Some(f) {
-            taken = taken + 4 + f.len()
-            if taken > at || f.len() > 1 << 20 { return 2 }
+            // A raw one has a byte before it that did not come over the wire.
+            let n = if !f.is_empty() && f[0] == net_fuzz.frames.RAW { f.len() - 1 } else { f.len() }
+            taken = taken + 4 + n
+            if taken > at || n > 1 << 20 { return 2 }
             let _ = hello(f)
         }
     }
@@ -740,6 +742,23 @@ pub fn fz_irohpage(d: [u8]) -> i32 { iroh_page.fuzz_page(d) }
 @export("fz_quic")
 pub fn fz_quic(d: [u8]) -> i32 {
     let t = try { bquic.Two.new()? } catch { _ => return 2 }
+    defer t.wipe()
+    if d.is_empty() { return 1 }
+    if d[0] & 1 == 0 { let r = t.step(0, []); if r != 1 { return r } }
+    let s = Steps { d, at: 1 }
+    let n: u64 = 0
+    while s.next() is .Some(x) && n < 100 {
+        n = n + 1
+        let r = t.step(x.kind, x.b)
+        if r != 1 { return r }
+    }
+    1
+}
+
+/// The same with several paths in the connection, and addresses that either names.
+@export("fz_quicways")
+pub fn fz_quicways(d: [u8]) -> i32 {
+    let t = try { bquic.Two.with_ways()? } catch { _ => return 2 }
     defer t.wipe()
     if d.is_empty() { return 1 }
     if d[0] & 1 == 0 { let r = t.step(0, []); if r != 1 { return r } }

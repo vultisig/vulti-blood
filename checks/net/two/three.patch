@@ -1,6 +1,6 @@
 --- a/paced.blood
 +++ b/paced.blood
-@@ -66,7 +66,7 @@
+@@ -65,7 +65,7 @@
  fn nth(a: [str], i: u64) -> str { if i < a.len() { a[i].clone() } else { "" } }
  
  /// Whether it went well and what is said of it; None: no line of these.
@@ -9,7 +9,7 @@
      let a = raw.split("\t")
      let (x, y, z) = (nth(a, 1), nth(a, 2), nth(a, 3))
      match a[0] {
-@@ -93,6 +93,8 @@
+@@ -92,11 +92,28 @@
              let id = ""
              for e in w.s.open.contents.entries { if e.host == x { id = e.id.clone() } }
              if id.is_empty() { return .Some((false, "no such entry")) }
@@ -18,11 +18,43 @@
              w.s.path = []
              w.send(.Open { id })
              p.did(mut w)
-@@ -105,6 +107,20 @@
+             .Some((true, ""))
+         }
++        // leave HOW [PRESS]: out of the app as the window goes, `quit` or `lock`. PRESS: that is pressed in the same turn, as where both wait while a frame is drawn.
++        "leave" => {
++            let from = here_ms()
++            if !y.is_empty() {
++                let _ = p.until(mut w, "9", |mut w| if w.find(y) is .Some(n) { n.flags & ui.DISABLED == 0 } else { false })
++                from = here_ms()
++                let why = w.press(y)
++                if !why.is_empty() { return .Some((false, why)) }
++            }
++            let waits = w.s.todo.len()
++            if x == "lock" { w.send(.Lock); let ok = p.until(mut w, "30", |mut w| !w.s.open.there() && !w.s.saving()); return .Some((ok, "$waits waited from=$from")) }
++            w.s.say_bye(); w.s.end_open()
++            w.done = true
++            .Some((!w.s.open.there(), "$waits waited from=$from"))
++        }
+         "seen" => .Some((p.until(mut w, z, |mut w| app.walk.has_login(w.s, x, y)), ""))
+         "gone" => .Some((p.until(mut w, y, |mut w| !w.s.open.contents.entries.any({ e => e.host == x && !e.deleted })), ""))
+         "count" => { let n = std.num.parse_u64(x) ?? 0; let ok = p.until(mut w, y, |mut w| w.s.open.contents.entries.len() == n); .Some((ok, "${w.s.open.contents.entries.len()} entries")) }
+@@ -104,6 +121,41 @@
          "wait" => .Some((p.until(mut w, y, |mut w| { for k in x.split(",") { if k == w.s.screen.kind() { return true } }; false }), w.s.screen.kind()))
          "give" => { w.send(.Items { msg: .Dropped { paths: [x] } }); p.did(mut w); .Some((true, "")) }
          "whole" => { let n = std.num.parse_u64(y) ?? 0; let most = beat() + ((std.num.parse_f64(z) ?? 1.0) * 1000.0).to_u64(); let ok = whole_file(w.s, x, n); while !ok && beat() < most { p.turn(mut w, most); ok = whole_file(w.s, x, n) }; .Some((ok, "")) }
 +        // All that the open vault says, a line each, sorted: for a judge that holds devices beside each other. Test vaults alone.
++        "openfile" => {
++            let id = ""
++            for e in w.s.open.contents.entries { if e.file is .Some(f) { if f.name == x && !e.deleted { id = e.id.clone() } } }
++            if id.is_empty() { return .Some((false, "no such file")) }
++            if w.s.sheet != .None { return .Some((false, "a form is still open")) }
++            w.s.path = []
++            w.send(.Open { id })
++            p.did(mut w)
++            .Some((true, ""))
++        }
++        "nofile" => .Some((p.until(mut w, y, |mut w| !w.s.open.contents.entries.any({ e => !e.deleted && (if e.file is .Some(f) { f.name == x } else { false }) })), ""))
++        "isfile" => .Some((p.until(mut w, y, |mut w| w.s.open.contents.entries.any({ e => !e.deleted && (if e.file is .Some(f) { f.name == x } else { false }) })), ""))
 +        "dump" => {
 +            let all: Vec<str> = []
 +            for e in w.s.open.contents.entries {
@@ -30,6 +62,15 @@
 +                for h in e.password_history { t.push(h.password); t.push(" ") }
 +                all.push(t)
 +            }
++            // A file: its name, its size, its folder, and the hash of what is in it; "-" where that is not on this device.
++            for e in w.s.open.contents.entries {
++                let .Some(f) = e.file else { continue }
++                if e.deleted { continue }
++                let has: Result<Vec<u8>, app.call.Fault> = try { if !app.blobs.has(f.blob) { fail app.blobs.not_here() }; app.blobs.open(f)? }
++                all.push("F\t${e.id}\t${f.name}\t${f.size}\t${f.folder}\t${match has { .Ok(b) => std.enc.hex_str(std.crypto.sha256(b)), .Err(_) => "-" }}")
++            }
++            // Files on the disk that no entry names.
++            for b in app.device.Disk.names("blobs") { if !w.s.open.contents.blobs.contains(b) { all.push("L\t${b.len()}\tleft over") } }
 +            for q in w.s.open.contents.pending { all.push("P\t${q.record}\t${q.host}\t${q.username}\t${q.password}") }
 +            all.sort()
 +            let text = ""

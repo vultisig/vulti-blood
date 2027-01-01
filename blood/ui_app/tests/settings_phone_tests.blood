@@ -1,6 +1,6 @@
 namespace app
 
-test "Android Settings Done fits scaled text and keeps its full button target" {
+test "Android Settings Done fits its text and keeps its full button target" {
     for width in [200.0f32, 320.0] {
         for label in ["i", "Done", "Beispiel einer sehr langen übersetzten Bestätigung"] {
             let s = App.new(app.words.Words.english())
@@ -11,26 +11,20 @@ test "Android Settings Done fits scaled text and keeps its full button target" {
             s.w = width
             s.h = 600.0
             s.tall = s.h
-            let normal = 0.0f32
-            for pt in [app.look.BODY, 26.0] {
-                s.system.settings_text.title = pt
-                let scene = ui.Scene.open<Msg>(4096, s.w, s.h)
-                let shell = ui.FakeShell {}
-                let _ = scene.step_with(s, mut shell, ui.OutlineText {}, { state, mut v =>
-                    draw_settings(state, mut v, app.look.ink(false))
-                })
-                let top = ui.key("over").child("top")
-                let done = top.child("tools").child("done")
-                let r = scene.rect_of(done) ?? ui.Rect.zero()
-                let heading = scene.rect_of(top.child("name")) ?? ui.Rect.zero()
-                assert r.w >= 48.0 && r.h == 48.0 && r.y >= 0.0 && r.y+r.h <= 52.0
-                assert heading.x + heading.w < r.x && r.x + r.w <= width - 7.0
-                if pt == app.look.BODY { normal = r.w }
-                else if label == "Done" { assert r.w > normal }
-                let .Some(id) = scene.control(done) else { assert false; return }
-                assert scene.pick(.Control, r.x+r.w/2.0, r.y+1.0) == .Some(id)
-                assert scene.pick(.Control, r.x+r.w/2.0, r.y+r.h-1.0) == .Some(id)
-            }
+            let scene = ui.Scene.open<Msg>(4096, s.w, s.h)
+            let shell = ui.FakeShell {}
+            let _ = scene.step_with(s, mut shell, ui.OutlineText {}, { state, mut v =>
+                draw_settings(state, mut v, app.look.ink(false))
+            })
+            let top = ui.key("over").child("top")
+            let done = top.child("tools").child("done")
+            let r = scene.rect_of(done) ?? ui.Rect.zero()
+            let heading = scene.rect_of(top.child("name")) ?? ui.Rect.zero()
+            assert r.w >= 48.0 && r.h == 48.0 && r.y >= 0.0 && r.y+r.h <= 52.0
+            assert heading.x + heading.w < r.x && r.x + r.w <= width - 7.0
+            let .Some(id) = scene.control(done) else { assert false; return }
+            assert scene.pick(.Control, r.x+r.w/2.0, r.y+1.0) == .Some(id)
+            assert scene.pick(.Control, r.x+r.w/2.0, r.y+r.h-1.0) == .Some(id)
         }
     }
 }

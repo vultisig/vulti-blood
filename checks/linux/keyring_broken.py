@@ -5,9 +5,9 @@ root = Path(__file__).resolve().parents[2]; W = Path(sys.argv[1]); here = Path(_
 A, K = "agreed.blood", "keyring.blood"
 BROKEN = [("the plain way is asked for first", K, "dbus.wire.text(linux_shell.agreed.NAME)", 'dbus.wire.text("plain")', "keyring"),
     ("any refusal is answered plainly", K, 'if e.name() != "org.freedesktop.DBus.Error.NotSupported" { b.close(); return .None }', "()", "plain"),
-    ("a key of 1 is taken", A, "if small || !less { return false }", "", "plain"),
+    ("a key of 1 is taken", A, "if high == 0 && y[0] < 2 { return false }", "", "plain"),
     ("a shared number loses its first zero", A, "std.crypto.hkdf_sha256_extract_into(salt, shared, mut prk)", "std.crypto.hkdf_sha256_extract_into(salt, if shared[0] == 0 { shared[1..] } else { shared[0..] }, mut prk)", "keyring"),
-    ("the padding is not looked at", A, "if !well { out.zeroize(); return .None }", "if !well { return .Some(move out) }", None),
+    ("the padding is not looked at", A, "if fill == 0 || fill > 16 || wrong != 0 { out.zeroize(); return .None }", "if fill > out.len() { return .Some(move out) }", None),
     ("the secret goes as it is", K, "if r.under { linux_shell.agreed.lock(r.key, iv, bytes) }", "if false { linux_shell.agreed.lock(r.key, iv, bytes) }", "keyring")]
 missed = 0
 for n, (what, f, a, b, part) in enumerate(BROKEN):

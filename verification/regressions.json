@@ -279,7 +279,7 @@
       0,
       "ok: check"
     ],
-    "sha256": "ffd7269884a8bbd68671c01760bb77064a71dc69f34c9440ea380d24e10787b7",
+    "sha256": "4609b4764541d578e4dca2c7d16ef93f4d6070aede04ccfdd6ff6a999794b353",
     "test": [
       0,
       "ok listed=0 picked=17 executed=17 passed=17 failed=0 skipped=0 refused=0"
@@ -290,7 +290,7 @@
       0,
       "ok: check"
     ],
-    "sha256": "69cf47ae35b84cc6825730a71ba61f2603c4dae7f6990a0c2fcdb7c7d4c6c711",
+    "sha256": "e08a70583b9b9be34a08a5e0fe4d4d2a4ecdd627af745088ed24eca7625ad338",
     "test": [
       0,
       "ok listed=0 picked=18 executed=18 passed=18 failed=0 skipped=0 refused=0"
@@ -301,10 +301,10 @@
       0,
       "ok: check"
     ],
-    "sha256": "0ee6b7711e11c2b47ccb1bafc48436459f09fc1e23a55394cf44bc1f6f98508c",
+    "sha256": "ad97692fe343e49de18ed2e05bcb0b96951bc0fa9bcc8874ed452d789d86126b",
     "test": [
       0,
-      "ok listed=0 picked=17 executed=17 passed=17 failed=0 skipped=0 refused=0"
+      "ok listed=0 picked=18 executed=18 passed=18 failed=0 skipped=0 refused=0"
     ]
   },
   "pkg_ocr": {
@@ -444,7 +444,7 @@
       0,
       "ok: check"
     ],
-    "sha256": "48c48836c8ede32256fb333b74f4dbd2efe7e68195d1bd96540acfd917ef630a",
+    "sha256": "de3206642d6db2b7b1989787a8bdf2e3ad76bbea1f2f66be0faf6859d4412d55",
     "test": [
       0,
       "ok listed=0 picked=12 executed=12 passed=12 failed=0 skipped=0 refused=0"
@@ -455,7 +455,7 @@
       0,
       "ok: check"
     ],
-    "sha256": "ed171ebff395a975d1969d57762a5e238128011d7bc753c294769048290e8e9d",
+    "sha256": "d1434556825ee70c423996758d38520f0eeb0088f94deeab3a5ea605c4da855a",
     "test": [
       0,
       "ok listed=0 picked=40 executed=40 passed=40 failed=0 skipped=0 refused=0"
@@ -488,7 +488,7 @@
       0,
       "ok: check"
     ],
-    "sha256": "f0406391a2606013df0991188e95d8f54dd32a95d593922d650149df28357a50",
+    "sha256": "a997bb65b01c20813b69ec152b42de69c148d05debc4601d60c2da457816162e",
     "test": [
       0,
       "ok listed=0 picked=9 executed=9 passed=9 failed=0 skipped=0 refused=0"

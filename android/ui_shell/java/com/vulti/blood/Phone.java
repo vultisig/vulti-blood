@@ -258,7 +258,13 @@ final class Phone {
         if (Build.VERSION.SDK_INT < 34) return true;
         android.credentials.CredentialManager c = app.getSystemService(android.credentials.CredentialManager.class);
         // Android 14 can throw here, over an entry of its own list that is empty. Then nothing is claimed: it is asked again at the next look.
-        try { return c != null && c.isEnabledCredentialProviderService(new android.content.ComponentName(app, Passkeys.class)); } catch (RuntimeException e) { return false; }
+        try { return c != null && c.isEnabledCredentialProviderService(passkeys()); } catch (RuntimeException e) { return false; }
+    }
+    /** The passkey service by the name this package declares: a build that takes the released app's place has the released name (apk.sh). */
+    private static android.content.ComponentName passkeys() {
+        for (android.content.pm.ResolveInfo r : app.getPackageManager().queryIntentServices(new Intent("android.service.credentials.CredentialProviderService").setPackage(app.getPackageName()), 0))
+            return new android.content.ComponentName(r.serviceInfo.packageName, r.serviceInfo.name);
+        return new android.content.ComponentName(app, Passkeys.class);
     }
     /** From Android 14 on the page where one choice is for passwords and passkeys: Android's question for AutoFill alone leaves passkeys off. */
     private static Intent fillPage() {

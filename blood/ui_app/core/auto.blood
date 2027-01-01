@@ -21,8 +21,8 @@ const OFFER_IN: u64 = 10
 const STEP_IN: u64 = 15
 const POLL: u64 = 5
 const YIELD: u64 = 3
-/// `pieceSize`, `wantLimit`, `maxBlobSize`
-const PIECE: u64 = 262144
+/// `wantLimit`, `maxBlobSize`; and a file's pieces, which may be of `pieceSize`, four times this, and are not: what a person waits for stands behind a whole one.
+const PIECE: u64 = 65536
 const WANT_MOST: u64 = 64
 const BLOB_MOST: u64 = (1 << 24) + 4096
 
@@ -486,6 +486,7 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
 }
 
 /// Half a code, or an ask for one, or one to scan, waits to go, or the app was left: the others are dialled at once.
+pub fn in_hurry(s: app.App) -> bool { s.items.split.hurry || s.items.scans.hurry || s.sharing.auto.leave.hurry || s.items.asks.hurry }
 fn hurries(mut s: app.App) -> bool { let a = std.mem.replace(mut s.items.split.hurry, false); let b = std.mem.replace(mut s.items.scans.hurry, false); let l = std.mem.replace(mut s.sharing.auto.leave.hurry, false); std.mem.replace(mut s.items.asks.hurry, false) || a || b || l }
 
 /// Another device of this vault is still to hear of the code that is on the screen here, or that it is gone.
@@ -641,12 +642,14 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
                 return
             }
             if r.peer == 0 { as_member(mut s, mut r)?; return }
+            if joined(mut s, mut r, .None) { return }
             if r.peer == 0 || stands(s, r.peer) { over(mut r); return }
             // Both may connect to each other at once: the one with the lower number does, the other only if that did not come. Not while a person waits, here or there.
             r.step = .Yield
             r.until = if o.me > r.peer && !r.urgent && !waited_for(s) && !just_opened(s) { s.now + YIELD } else { s.now }
         }
         .SyncHello => if m.t() == "code_piece" { asker(mut s, mut r, m)? }
+            else if m.t() == "way_join" { if !joined(mut s, mut r, .Some(m.bytes("link")?)) { over(mut r) } }
             else if m.t() == "scan_ask" || m.t() == "scan_ask_end" {
                 // From one of this vault's own devices alone, as over a session; then it is over (`takeScanOnly`).
                 r.peer = if own(s) is .Some(o) { id_of(o, r.pin) } else { 0 }
@@ -682,6 +685,63 @@ fn asker(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, ap
     r.until = s.now + 120
     // Answered before: the half came by another way first.
     if s.items.split.made_for(r.said_own, s.now) is .Some(b) { r.ch.send_whole(b)? }
+}
+
+/// The session is one more way of a link that is there with the same device (core/lanes.blood). True: it has gone over into that.
+/// Only as long as the other side is still what the link was opened for: that is asked anew here, for a link may stand for long without a way.
+fn joined(mut s: app.App, mut r: Run, asked: Option<Vec<u8>>) -> bool needs { app.device.Disk, app.link.Link } {
+    let id = if own(s) is .Some(o) { id_of(o, r.pin) } else { 0 }
+    let done = id != 0 && s.flow.peer == id && app.lanes.join(mut s.flow.ch, mut r.ch, r.pin, asked)
+    for i in 0..s.sharing.links.len() { if !done && id != 0 && s.sharing.links[i].peer == id { done = app.lanes.join(mut s.sharing.links[i].ch, mut r.ch, r.pin, asked) } }
+    for i in 0..s.sharing.auto.runs.len() { if !done && s.sharing.auto.runs[i].step == .Kept && may_have(s, s.sharing.auto.runs[i]) { done = app.lanes.join(mut s.sharing.auto.runs[i].ch, mut r.ch, r.pin, asked) } }
+    if !done { return false }
+    app.call.end(r.half)
+    r.half = 0
+    // Its connection goes on, so nobody is done with it.
+    r.linked = true
+    r.dialled = 0
+    r.step = .Over
+    true
+}
+
+/// After each round: when the next one has to come for the links' own sake, and which devices are to be dialled once more beside the connection there is.
+pub fn ways(mut s: app.App) needs { app.device.Disk, app.link.Link } {
+    app.lanes.reread(mut s.flow.ch)
+    for l in mut s.sharing.links { app.lanes.reread(mut l.ch) }
+    for r in mut s.sharing.auto.runs { app.lanes.reread(mut r.ch) }
+    let due = app.lanes.due(s.flow.ch)
+    for l in s.sharing.links { due = std.num.min(due, app.lanes.due(l.ch)) }
+    for r in s.sharing.auto.runs { due = std.num.min(due, app.lanes.due(r.ch)) }
+    app.link.Link.ring_at(due)
+    let more: Vec<(u8, str, bool, bool)> = []
+    if s.sharing.auto.on {
+        // From where all that is dialled here has it.
+        let seekers = book(mut s)
+        more_for(mut more, seekers, s.flow.peer, s.flow.ch)
+        for l in s.sharing.links { more_for(mut more, seekers, l.peer, l.ch) }
+        for r in s.sharing.auto.runs { if r.step == .Kept && !elsewhere(r) { more_for(mut more, seekers, r.peer, r.ch) } }
+    }
+    app.link.Link.more(more)
+    doubled(mut s)
+}
+
+/// Both devices dialled at one moment, and each took the other's session and its own for a link: then there are two with one device, and all goes twice. Both sides know both by
+/// name, so they end the same one: the lesser, once both stand.
+fn doubled(mut s: app.App) needs { app.link.Link } {
+    let all = [(s.flow.peer, app.lanes.name_of(s.flow.ch))].to_vec()
+    for l in s.sharing.links { all.push((l.peer, app.lanes.name_of(l.ch))) }
+    for a in all { for b in all {
+        if a.0 == 0 || a.0 != b.0 || a.1.is_empty() || b.1.is_empty() || !(a.1 < b.1) { continue }
+        if app.lanes.name_of(s.flow.ch) == a.1 { s.hang_up("bye") }
+        s.each_link() { mut s => if app.lanes.name_of(s.flow.ch) == a.1 { s.hang_up("bye") } }
+        s.version_up()
+        return
+    } }
+}
+fn more_for(mut all: Vec<(u8, str, bool, bool)>, b: app.addresses.Book, id: u8, c: app.link.Channel) needs { app.link.Link } {
+    let (tailcat, iroh) = app.lanes.wants(c)
+    if !tailcat && !iroh || id == 0 { return }
+    if b.of(id) is .Some(a) { all.push((id, a, tailcat, iroh)) }
 }
 
 /// The session becomes a link, which has its channel from here on.
@@ -758,6 +818,7 @@ fn keep_open(s: app.App, mut r: Run, role: Role) needs { app.link.Link } fails {
     r.role = role
     r.file_until = s.now + 30
     r.looked_at = s.now
+    app.lanes.offer(mut r.ch)?
     // What a person waits for goes before the package, the log and the boxes.
     for m in s.waiting_own(r.peer) { r.ch.send_whole(m)? }
 }
@@ -1726,6 +1787,7 @@ fn send_file(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link 
 /// The next piece of the first of `going`: its id, and how far it is. `may`: the other side may have it; else it is not
 /// there. True: that one is answered.
 pub fn send_piece(mut ch: app.link.Channel, mut going: Vec<(str, u64, u64)>, may: bool) -> bool needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    if !app.lanes.room(ch) { return false }
     let (id, at, seq) = going[0].clone()
     let had = std.mem.replace(mut ch.file, .None)
     let b: Vec<u8> = []
@@ -1738,17 +1800,22 @@ pub fn send_piece(mut ch: app.link.Channel, mut going: Vec<(str, u64, u64)>, may
         return true
     }
     let to = std.num.min(at + PIECE, b.len())
+    let m = piece_of(id, at, seq, b)
+    let last = to == b.len()
+    if last { let _ = try going.remove(0) } else { going[0] = (id.clone(), to, seq + 1); ch.file = .Some((id.clone(), move b)) }
+    ch.send_piece(id, at, seq, move m)?
+    last
+}
+/// The piece of file `b` that begins at `at`: the same each time.
+pub fn piece_of(id: str, at: u64, seq: u64, b: [u8]) -> app.link.Out {
+    let to = std.num.min(at + PIECE, b.len())
     let m = app.link.message("blob")
     m.text("id", id)
     m.num("size", b.len())
     m.num("seq", seq)
     m.raw("last", std.bytes.of_str(if to == b.len() { "true" } else { "false" }))
     m.big("data", b[at..to])
-    let last = to == b.len()
-    if last { let _ = try going.remove(0) } else { going[0] = (id, to, seq + 1) }
-    if !last { ch.file = .Some((going[0].0.clone(), move b)) }
-    ch.send(move m)?
-    last
+    m
 }
 
 fn file_came(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk } {

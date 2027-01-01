@@ -47,10 +47,14 @@ priv enum SealError {
 @derive(Copy, Eq, Show)
 priv struct OpenFailed {}
 
-/// The IV XORed with the packet number, right-aligned and big-endian (RFC 9001 section 5.3).
+/// The IV XORed with the path's number in 32 bits and the packet number in 64, big-endian (draft-ietf-quic-multipath-21 section 2.4). For
+/// path 0, which every connection begins with, that is RFC 9001 section 5.3.
+///
+/// VULTI: the path, after rustls 0.23.48 (`Nonce::for_path`), as the released iroh has it.
 @inline
-priv fn packet_nonce(iv: [u8; 12], number: u64) -> [u8; 12] {
+priv fn packet_nonce(iv: [u8; 12], path: u32, number: u64) -> [u8; 12] {
     let nonce = iv
+    std.bytes.store_u32_be_slice(mut nonce, 0, std.bytes.load_u32_be(iv, 0) ^ path)
     std.bytes.store_u64_be_slice(mut nonce, 4, std.bytes.load_u64_be(iv, 4) ^ number)
     nonce
 }
@@ -60,9 +64,10 @@ priv fn packet_nonce(iv: [u8; 12], number: u64) -> [u8; 12] {
 ///
 /// `header` is the whole header before header protection, packet number included. It is only
 /// authenticated: the caller writes it. `number` is the full packet number. Sealing two packets
-/// with the same number under one key breaks the encryption. On failure `out` is unchanged.
+/// with the same path and number under one key breaks the encryption. On failure `out` is unchanged.
 priv fn seal_payload(
     k: PacketKey,
+    path: u32,
     number: u64,
     header: [u8],
     a: [u8],
@@ -71,11 +76,12 @@ priv fn seal_payload(
     mut out: std.bytes.Bytes,
 ) fails { SealError } {
     if number > MAX_VARINT { fail .BadPacketNumber }
-    seal_with(k.body[0], number, header, a, b, c, mut out)?
+    seal_with(k.body[0], path, number, header, a, b, c, mut out)?
 }
 
 priv fn seal_with(
     body: PacketKeyBody,
+    path: u32,
     number: u64,
     header: [u8],
     a: [u8],
@@ -83,7 +89,7 @@ priv fn seal_with(
     c: [u8],
     mut out: std.bytes.Bytes,
 ) fails { SealError } {
-    let nonce = packet_nonce(body.iv, number)
+    let nonce = packet_nonce(body.iv, path, number)
     let sealed = if body.suite is .ChaCha20Poly1305Sha256 {
         (try std.crypto.chacha20_poly1305_seal_spans(body.chacha, nonce, header, a, b, c, mut out)).is_ok()
     } else {
@@ -100,23 +106,25 @@ priv fn seal_with(
 /// what it did before, and the failure doesn't say what was wrong.
 priv fn open_payload(
     k: PacketKey,
+    path: u32,
     number: u64,
     header: [u8],
     sealed: [u8],
     mut out: std.bytes.Bytes,
 ) fails { OpenFailed } {
     if number > MAX_VARINT { fail OpenFailed {} }
-    open_with(k.body[0], number, header, sealed, mut out)?
+    open_with(k.body[0], path, number, header, sealed, mut out)?
 }
 
 priv fn open_with(
     body: PacketKeyBody,
+    path: u32,
     number: u64,
     header: [u8],
     sealed: [u8],
     mut out: std.bytes.Bytes,
 ) fails { OpenFailed } {
-    let nonce = packet_nonce(body.iv, number)
+    let nonce = packet_nonce(body.iv, path, number)
     let opened = if body.suite is .ChaCha20Poly1305Sha256 {
         (try std.crypto.chacha20_poly1305_open(body.chacha, nonce, header, sealed, mut out)).is_ok()
     } else {

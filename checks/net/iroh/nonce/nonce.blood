@@ -1,0 +1,36 @@
+// Reads what the released library's code sealed (`vn-iroh seal`), seals the same and wants the same bytes, opens it, and wants it not to open for another path, number or
+// header. Then writes as many packets of its own on other paths, with other numbers, for `vn-iroh open`; what was counted goes to the error stream.
+namespace nonce
+
+fn raw(s: str) -> Vec<u8> { if s == "-" { [] } else { std.enc.hex_decode_vec(s) ?? [] } }
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let all = std.bytes.Bytes.new()
+        loop { let n = std.sys.Stdio.read_in(mut all) catch { _ => 0 }; if n == 0 { break } }
+        let (n, same, opened, shut, tried) = (0u64, 0u64, 0u64, 0u64, 0u64)
+        for l in std.text.from_utf8_lossy(all.view_of()).lines() {
+            let w = l.split(" ")
+            if w.len() != 8 { continue }
+            n += 1
+            let suite = std.num.parse_u64(w[0]) catch { _ => 9 }
+            let (key, iv, header, payload, sealed) = (raw(w[1]), raw(w[2]), raw(w[5]), raw(w[6]), raw(w[7]))
+            let path = (std.num.parse_u64(w[3]) catch { _ => 0 }).to_u32()
+            let number = std.num.parse_u64(w[4]) catch { _ => 0 }
+            if bquic.door_seal(suite, key, iv, path, number, header, payload) is .Some(ours) { if std.bytes.eq(ours, sealed) { same += 1 } }
+            if bquic.door_open(suite, key, iv, path, number, header, sealed) is .Some(p) { if std.bytes.eq(p, payload) { opened += 1 } }
+            let other = header.clone()
+            other[0] = other[0] ^ 1
+            tried += 4
+            if bquic.door_open(suite, key, iv, path ^ 1, number, header, sealed) is .None { shut += 1 }
+            if bquic.door_open(suite, key, iv, path ^ 0x8000_0000, number, header, sealed) is .None { shut += 1 }
+            if bquic.door_open(suite, key, iv, path, number ^ 1, header, sealed) is .None { shut += 1 }
+            if bquic.door_open(suite, key, iv, path, number, other, sealed) is .None { shut += 1 }
+            let (p2, n2) = (std.u32.wrapping_add(std.u32.wrapping_mul(path, 2_654_435_761), 1), number / 3)
+            let mine = bquic.door_seal(suite, key, iv, p2, n2, other, payload) ?? []
+            let _ = try std.sys.Stdio.write_out("${w[0]} ${w[1]} ${w[2]} $p2 $n2 ${std.enc.hex_str(other)} ${w[6]} ${std.enc.hex_str(mine)}\n")
+        }
+        std.sys.Stdio.eprintln("the same bytes: $same of $n; opened here: $opened of $n; not opened with another path, number or header: $shut of $tried")
+        if n > 0 && same == n && opened == n && shut == tried { 0 } else { 1 }
+    }
+}

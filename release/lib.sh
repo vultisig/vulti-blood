@@ -35,6 +35,13 @@ vb_release() { [ "$VB_KIND" = release ]; }
 # Names a release build may not carry: the labs' and the released app's.
 # REPLACES_RELEASED=yes, set by the owner alone (decision 74): this build takes the released app's place, so the released app's names are the ones
 # wanted and are let through. Without it they are refused (decision 73: separate apps). A lab's name is refused always.
+# What a cryptographer has yet to read is in no release build: the direct way (reports/net/iroh/path-nonce.md) and, where there is such a switch, all ways at once.
+vb_unread_off() { # THE RELEASE BUILD'S build_kind.blood
+    grep -q 'const IROH_DIRECT' "$1" || vb_die "$1 does not say whether iroh may go directly"
+    for vb_x in IROH_DIRECT WAYS; do
+        ! grep "const $vb_x\\b" "$1" | grep -qvx "pub const $vb_x: bool = false" || vb_die "$vb_x is on in a release build, and waits for a cryptographer (reports/net/iroh/path-nonce.md)"
+    done
+}
 vb_replaces() { [ "${REPLACES_RELEASED:-}" = yes ]; }
 # VULTI_REVIEWED=yes, set by the owner alone, after a cryptographer's sign-off: the words "an experiment, for test vaults" leave a release build's
 # package texts. Without it they stay.

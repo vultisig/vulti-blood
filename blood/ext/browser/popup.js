@@ -123,7 +123,7 @@ function savedText(reply) {
 
 // background.js API: a worker started before the files changed answers with
 // another number (or none), so the extension reloads and starts the new one.
-const API = 14;
+const API = 15;
 
 async function init() {
   const state = await send({ type: "state" });
@@ -264,6 +264,7 @@ async function pollAsk(next = false) {
     return;
   }
   asking = false;
+  if (reply.over) send({ type: "code-ask-seen", id: reply.over }).catch(() => {});
   if (reply.state === "given") {
     showCode({ code: reply.code, remaining: reply.remaining, next: reply.next, period: reply.period, asked: true });
     askStatus(reply.filledCode ? tr("Filled 2FA code") : "");
@@ -301,6 +302,9 @@ async function askOwner() {
 let lockWatch = 0;
 async function watchLock(was) {
   const mine = ++lockWatch;
+  // Not while the popup is being opened: a second helper beside the first made that slower. What changes meanwhile is told at once then.
+  await new Promise((r) => setTimeout(r, 500));
+  if (mine !== lockWatch) return;
   while (typeof was === "boolean") {
     const from = Date.now();
     const reply = await send({ type: "locked?", locked: was, front: shownMark }).catch(() => null);

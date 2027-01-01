@@ -37,6 +37,13 @@ pub layer OneByOne(waiting: std.sync.Shared<std.sync.Mutex<Queue>>): app.Worker 
             return if id == 0 { .None } else { .Some((id, app.Answer.Refused { fault: app.call.Fault { tag: app.call.OTHER, why: "" } })) }
         }
         let (id, job) = move n
+        // A long save a little in each turn, as the same job, and before any other: to the app it is a slow thread. In one go for who waits for it.
+        let waits = std.sync.Shared.with_mutex<Queue, bool>(waiting, |mut w: Queue| -> bool { w.shut >= LOOPS })
+        if !waits {
+            let (j, more) = app.ahead(move job)
+            job = move j
+            if more { std.sync.Shared.with_mutex<Queue, ()>(waiting, |mut w: Queue| { try { w.jobs.insert(0, (id, move job))? } catch { _ => () } }); return .None }
+        }
         .Some((id, app.run(move job)))
     }
 }

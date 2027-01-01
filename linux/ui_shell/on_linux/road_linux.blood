@@ -34,8 +34,18 @@ fn ends(move all: std.sync.Shared<std.sync.Mutex<app.keys_linux.All>>, move held
 }
 
 /// app.link.Real with what the keyring had, once that is known.
-pub layer Late(way: road.Road, held: std.sync.Shared<std.sync.Mutex<app.net_identity.Held>>, store: ui_shell.keychain.Store, logged: std.sync.Shared<std.sync.Mutex<str>>): app.link.Link needs { std.sys.Net, std.sys.Clock, std.sys.Stdio, ui_shell.keychain.Items } {
+pub layer Late(way: road.Road, held: std.sync.Shared<std.sync.Mutex<app.net_identity.Held>>, store: ui_shell.keychain.Store, logged: std.sync.Shared<std.sync.Mutex<str>>): app.link.Link needs { std.sys.Net, std.sys.Clock, std.sys.Stdio, std.sys.Random, ui_shell.keychain.Items } {
     fn name() -> str { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.name() } }
+    fn salt() -> Vec<u8> { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.salt() } }
+    fn stands_by() -> bool { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.stands_by() } }
+    fn told(text: str) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.told(text) } }
+    fn by(sid: str) -> str { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.by(sid) } }
+    fn acked(sid: str) -> Option<u64> { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.acked(sid) } }
+    fn ours(sid: str) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.ours(sid) } }
+    fn now() -> u64 { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.now() } }
+    fn ring_at(at: u64) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.ring_at(at) } }
+    fn more(all: [(u8, str, bool, bool)]) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.more(all) } }
+    fn room(sid: str, host: bool) -> bool { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.room(sid, host) } }
     fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.send(sid, host, n, frame) } }
     fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.next(sid, host, n) } }
     fn address() -> Option<str> { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.address() } }
