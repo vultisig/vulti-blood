@@ -1160,3 +1160,20 @@ The owner: "Yes but what about the app. Real sync between devices. I'm ok with h
 - Every speed of the link is told from the app from now on: two real apps on two machines, from a press on one to the picture on the other, beside the released app.
 - Memory may be spent where it is shown to buy time (56 said so of the pictures already): what the other device has, sealed changes ready to go, larger windows. Limits as
   they are where the system sets them: the AutoFill extension and the watches. No more of the open vault, and for no longer, than the app holds today; all of it gone at a lock.
+
+## 99. A member or an agent finds every device (2027-01-01)
+
+The owner: "Also make sure that device sharing a vault to a member or agent - they discover all other devices easily. Haven't checked this is a while. It works fine on legacy."
+
+- Shared once, by one device: from then on the member's device or the agent finds and is served by every other device of the vault by itself, open or locked as the
+  protocol allows, and each of them knows the guest. At least as sure and as fast as 26.9. Direct network addresses still go to the vault's own devices only (relay or
+  local network for a guest). Ledger: not green until it is shown with built apps, two and three devices, a member and the agent.
+
+## 100. The link test machines go when the speed is good enough (2027-01-01)
+
+The owner: "Once you're happy with performance you can tear down those servers u were hawing. But please be careful - I run other production servers in that account."
+
+- Only the coordinator deletes, one machine at a time, by its number, after reading that number's name and tag back from the provider: `vulti-link-test-*` and the tag
+  `vulti-link-test`, made by us on 31 December. Never by tag, never by a list of everything, and nothing else in the account is touched.
+- When: the next networking head (larger socket, quicker recovery, switching after a code unlock), the relay for the pair, and members are measured on them. At the
+  latest at the limit of decision 94.
