@@ -57,3 +57,18 @@ shown that released versions pass a filler over; on one piece alone it would hid
 When two devices dial each other at the same moment there are two links for a while, and with some thousand changes to bring the long answer sometimes goes over more than once: in 5 of 35 openings
 with 3,000 behind (two apps, 100 ms, tailcat's relay). It costs bytes and no data, and the whole took no longer. The cause is not looked for yet.
 - Wear OS: the watch answers only while its app is in front, and after a doze the clock is in front (seen on a Galaxy Watch9), as in the released app. To weigh: a notice on the watch when the phone asks, which opens the app. New to both apps; the watch session and the security session.
+
+## A device whose vault files are gone, and that has its identity still
+
+On an iPhone, and on a Mac, the vault's file and what opens it lie in two folders. With the second gone the app says that the vault is incomplete, and restores a backup into a second place.
+
+- To add that device again from another one is not offered. Tried with devices in one process, the same identity and an empty place: in a vault on three devices the other two take it in and all three open. In a
+  vault on two the one that is left refuses it, as the released design has it: a device of its list is not a new one.
+- **A question for the core and for a cryptographer:** may a device whose vault files are gone, with the same identity, be given a new share in place of its old one, and what happens to the old one?
+- A vault in the other place that is incomplete does not count as "another vault here" when the device's keys are looked for. If its quick key is gone as well, one may be made, and should the folder come
+  back, the vault is not found by it. It takes both losses; left as it is.
+
+## An iPhone's passcode that is set while the app runs
+
+The quick key asks for the person. Whether iOS refuses to make one on a phone without a passcode was not seen: a simulator has no Secure Enclave. The app makes it later in the same run if it was refused
+(27.5); a real iPhone without a passcode has to show both.
