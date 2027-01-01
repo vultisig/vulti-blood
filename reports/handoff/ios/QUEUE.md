@@ -658,6 +658,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     from iOS, and EACH file opens its own vault afterwards; (b) one key saved twice: the same name both times; into another folder both count and "Next" comes on; into the same folder with Keep Both, and with Replace:
     what the page says; (c) the emergency code the same way; (d) a key's picture dragged out (iPad): the name of its copies; (e) an old "Picture.png" of an earlier build still opens its vault.
 
+91. **27.4 waits for the backups' names; the shell session makes them** (20:55 UTC; its head about 21:45, 27.4's hash about 22:05, HASH TO COME here). Each backup saved by hand gets figures of its own and the device's date, and counts only when it was read back. In the simulator then, on 27.4 itself: two vaults' backups of one day into one folder: two files, each opens its vault; the same with Keep Both and Replace pressed where iOS asks; a backup that can't be read back: nothing speaks of deleting old ones. And 90 (a) once more on that hash, 85 (c) once, the keyboard in three fields.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
