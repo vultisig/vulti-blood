@@ -214,36 +214,88 @@ test "both devices dial at one moment: of the two links that come of it one is l
     } catch { e => why(e) } }
 }
 
-test "both devices dial at one moment and no link has a name, as in a release build: one is left, the same on both sides" {
+/// A and B, opened a moment ago or, `waits`, each with somebody who waits, have dialled each other, and no link has a name, as in a release build: two come of it. `other`:
+/// A dialled "conn1" and not "conn2". `released`: neither has said that it is this app.
+fn both_dialled(waits: bool, other: bool, released: bool) -> app.auto_tests.Three needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let t = app.auto_tests.Three.new(2, false)?
+    put(t, "clock", "1000000")
+    for c in ["conn1", "conn2"] { put(t, "by.$c", "tailcat"); put(t, "way.$c", "relay") }
+    let (a, b) = if other { ("guest", "host") } else { ("host", "guest") }
+    put(t, "met.Mac A", "conn1 $a\nconn2 $b\n")
+    put(t, "met.Phone B", "conn1 $b\nconn2 $a\n")
+    // Each has let the other's session in before it heard that its own was let in.
+    t.rounds(1)
+    for r in mut t.a.w.s.sharing.auto.runs { r.urgent = waits }
+    for r in mut t.b.w.s.sharing.auto.runs { r.urgent = waits }
+    if !waits {
+        t.a.w.s.sharing.auto.opened_at = t.a.now
+        t.b.w.s.sharing.auto.opened_at = t.b.now
+    }
+    // In the wire's order one of the two would be through before the other one begins.
+    if !other { put(t, "still.conn1", ""); t.rounds(1); drop(t, "still.conn1") }
+    if released { for _ in 0..4u64 {
+        for r in mut t.a.w.s.sharing.auto.runs { r.ch.blood = false }
+        for r in mut t.b.w.s.sharing.auto.runs { r.ch.blood = false }
+        t.rounds(1)
+    } }
+    t
+}
+
+test "both devices dial at one moment and no link has a name: one is left, the same on both sides in whatever order they came up, at no time none, and a save of then arrives" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        for waits in [true, false] {
-            let t = app.auto_tests.Three.new(2, false)?
-            put(t, "clock", "1000000")
-            for c in ["conn1", "conn2"] { put(t, "by.$c", "tailcat"); put(t, "way.$c", "relay") }
-            put(t, "met.Mac A", "conn1 host\nconn2 guest\n")
-            put(t, "met.Phone B", "conn1 guest\nconn2 host\n")
-            // Each has let the other's session in before it heard that its own was let in.
-            t.rounds(1)
-            // Neither gives way to the other: somebody waits on both, or both were opened a moment ago.
-            if waits {
-                for r in mut t.a.w.s.sharing.auto.runs { r.urgent = true }
-                for r in mut t.b.w.s.sharing.auto.runs { r.urgent = true }
-            } else {
-                t.a.w.s.sharing.auto.opened_at = t.a.now
-                t.b.w.s.sharing.auto.opened_at = t.b.now
+        for (waits, other) in [(true, false), (true, true), (false, false)] { for turn in 0..3u64 {
+            let t = both_dialled(waits, other, false)?
+            let (a, b) = (false, false)
+            for n in 0..30u64 {
+                if n == turn { app.auto_tests.change(mut t.b, "oak.example", T0 + 90); app.auto_tests.change(mut t.a, "ash.example", T0 + 90) }
+                t.rounds(1)
+                let (now_a, now_b) = (t.a.w.s.flow.on(), t.b.w.s.flow.on())
+                assert (now_a || !a) && (now_b || !b)
+                a = now_a
+                b = now_b
             }
-            put(t, "still.conn1", "")
-            t.rounds(1)
-            drop(t, "still.conn1")
-            t.rounds(8)
-            tick(mut t, 20)
-            assert t.a.w.s.sharing.links.is_empty() && t.b.w.s.sharing.links.is_empty()
-            assert lanes(t.a) == 0 && lanes(t.b) == 0 && in_use(t.a) == in_use(t.b)
+            assert a && b && t.a.w.s.sharing.links.is_empty() && t.b.w.s.sharing.links.is_empty()
             // A has the lower number: what it dialled.
-            assert in_use(t.a) == "conn2" && !t.a.w.s.flow.ch.host && t.b.w.s.flow.ch.host
+            let kept = if other { "conn1" } else { "conn2" }
+            assert in_use(t.a) == kept && in_use(t.b) == kept && !t.a.w.s.flow.ch.host && t.b.w.s.flow.ch.host
+            assert app.auto_tests.there(t.a, "oak.example") && app.auto_tests.there(t.b, "ash.example")
             app.auto_tests.change(mut t.b, "elm.example", T0 + 100)
             tick(mut t, 5)
             assert app.auto_tests.there(t.a, "elm.example")
+            t.end()
+        } }
+    } catch { e => why(e) } }
+}
+
+test "of two links without a name the one that the lower number dialled stays, whichever each side has in which place" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for other in [false, true] { for a_turned in [false, true] { for b_turned in [false, true] {
+            // Both stand on both sides, and only now each hears that the other end is this app.
+            let t = both_dialled(true, other, true)?
+            assert t.a.w.s.sharing.links.len() == 1 && t.b.w.s.sharing.links.len() == 1
+            known(mut t.a, a_turned)
+            known(mut t.b, b_turned)
+            tick(mut t, 10)
+            let kept = if other { "conn1" } else { "conn2" }
+            assert t.a.w.s.flow.on() && t.b.w.s.flow.on() && t.a.w.s.sharing.links.is_empty() && t.b.w.s.sharing.links.is_empty()
+            assert in_use(t.a) == kept && in_use(t.b) == kept
+            t.end()
+        } } }
+    } catch { e => why(e) } }
+}
+/// Its two links are with this app; `turned`: and change places.
+fn known(mut o: app.setup_screens_tests.One, turned: bool) {
+    o.w.s.flow.ch.blood = true
+    for l in mut o.w.s.sharing.links { l.ch.blood = true }
+    if turned { std.mem.swap(mut o.w.s.flow, mut o.w.s.sharing.links[0]) }
+}
+
+test "both dial at one moment and the other is a released device: no link is ended here, for that one keeps the newest itself" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for other in [false, true] {
+            let t = both_dialled(true, other, true)?
+            tick(mut t, 20)
+            assert t.a.w.s.flow.on() && t.a.w.s.sharing.links.len() == 1 && t.b.w.s.flow.on() && t.b.w.s.sharing.links.len() == 1
             t.end()
         }
     } catch { e => why(e) } }
@@ -629,4 +681,13 @@ test "in the midst of a merge the way in use is cut: both devices hold the same,
 @timeout(ms: 120000)
 test "in the midst of a merge the way in use is still: both devices hold the same, each thing once" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { midst("merge", "still")? } catch { e => why(e) } }
+}
+
+test "a released device says no p in its hello or its finish, and is told from this app by that" {
+    for (end, blood) in [("", false), (",\"p\":1", true)] {
+        let m = try { app.link.read(std.bytes.of_str("{\"t\":\"finish\",\"raw\":1,\"pack\":1,\"sketch\":1$end}"))? } catch { app.call.Fault { .. } => { assert false; return } }
+        let c = app.link.Channel {}
+        c.heard(m)
+        assert c.blood == blood && c.raw && c.pieces == blood
+    }
 }

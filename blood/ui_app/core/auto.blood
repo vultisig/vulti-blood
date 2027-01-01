@@ -848,11 +848,12 @@ fn doubled(mut s: app.App) needs { app.link.Link } {
         return
     } }
 }
-/// The one that the device with the lower number dialled stays, as where the other waits for it (`.Finish`).
+/// The one that the device with the lower number dialled stays, as where the other waits for it (`.Finish`): both ends see the same in whatever order the two came up. Not with a
+/// released device: that one keeps the newest itself (`attachLink`), and both would be ended.
 fn dialled_twice(mut s: app.App) -> bool needs { app.link.Link } {
     let all: Vec<(u8, bool)> = []
-    if s.flow.turn == .Linked && s.flow.ch.salt.is_empty() { all.push((s.flow.peer, s.flow.ch.host)) }
-    for l in s.sharing.links { if l.turn == .Linked && l.ch.salt.is_empty() { all.push((l.peer, l.ch.host)) } }
+    if s.flow.is_plain() { all.push((s.flow.peer, s.flow.ch.host)) }
+    for l in s.sharing.links { if l.is_plain() { all.push((l.peer, l.ch.host)) } }
     for a in all {
         if a.0 == 0 || !a.1 || !all.contains((a.0, false)) { continue }
         let (peer, host) = (a.0, s.open.stored.device < a.0)
