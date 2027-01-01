@@ -178,7 +178,7 @@ fn tell(mut c: app.link.Channel, now: u64) needs { app.link.Link } {
     if t == x.told && (sent == x.told_sent || now < x.told_at + TELLS) { return }
     // The first bytes of the link's name, which both sides have: random, and no part of a key.
     let id = app.ssh.hex(x.id[0..3])
-    app.link.Link.told("$id at $now ms, ways${if t.is_empty() { " none" } else { t }}, changes ${x.link.changes()}, sent $sent, twice $twice")
+    app.link.Link.told("$id, ways${if t.is_empty() { " none" } else { t }}, changes ${x.link.changes()} (${x.link.why()}), sent $sent, twice $twice")
     c.many[0].told = t
     c.many[0].told_at = now
     c.many[0].told_sent = sent

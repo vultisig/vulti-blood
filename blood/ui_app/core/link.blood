@@ -108,7 +108,7 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
     fn name() -> str { way.name() }
     fn salt() -> Vec<u8> { if !app.build_kind.WAYS { return [] }; try { std.sys.Random.bytes(8)? } catch { _ => [] } }
     fn stands_by() -> bool { way.stands_by() }
-    fn told(text: str) { if !app.build_kind.RELEASE { std.sys.Stdio.eprintln("[vulti] link: $text") } }
+    fn told(text: str) { if !app.build_kind.RELEASE { std.sys.Stdio.eprintln("[vulti] link: $text  @${std.sys.Clock.wall().ns / 1000000}") } }
     fn by(sid: str) -> str { way.by(sid) }
     fn now() -> u64 { way.now() }
     fn acked(sid: str) -> Option<u64> { way.acked(sid) }

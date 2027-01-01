@@ -93,8 +93,9 @@ pub struct Link {
     priv questions: u64,
     priv acts: Vec<Act>,
     priv over: bool,
-    /// Changes of the way in use, for the counts.
+    /// Changes of the way in use, for the counts, and why the last was.
     priv changes: u64,
+    priv why: str,
     /// Bytes of messages given to a way, and of those the ones that another had already.
     priv sent: u64,
     priv twice: u64,
@@ -115,7 +116,7 @@ priv const ENOUGH: u64 = 3
 pub fn open(id: [u8; 16], peer: [u8], rules: Rules, now: u64) -> Link {
     Link {
         id, peer: peer.to_vec(), rules, ways: [], using: .None, changed: now, alone: now, next: 1, out: [], held: 0, flying: 0, reading: .None, got: 0,
-        inn: std.VecDeque.new<Vec<u8>>(), waiting: 0, questions: 0, acts: [], over: false, changes: 0, sent: 0, twice: 0, most: 0,
+        inn: std.VecDeque.new<Vec<u8>>(), waiting: 0, questions: 0, acts: [], over: false, changes: 0, why: "first", sent: 0, twice: 0, most: 0,
     }
 }
 
@@ -127,7 +128,7 @@ pub fn Link.join(mut l: Link, way: u32, kind: Kind, id: [u8; 16], peer: [u8], no
         late: NEVER, owes: false, quicker: NEVER,
     })
     l.alone = NEVER
-    if l.using.is_none() { use_(mut l, way, now) }
+    if l.using.is_none() { use_(mut l, way, now, "first") }
     true
 }
 
@@ -138,7 +139,7 @@ pub fn Link.gone(mut l: Link, way: u32, now: u64) {
     if l.using != .Some(way) { if l.ways.len() == 0 { l.alone = now }; return }
     l.using = .None
     l.reading = .None
-    if best(l, now) is .Some(n) { use_(mut l, n, now) } else { l.alone = now }
+    if best(l, now) is .Some(n) { use_(mut l, n, now, "cut") } else { l.alone = now }
 }
 
 /// That way goes otherwise now: from the relay to a direct path, or back.
@@ -147,6 +148,8 @@ pub fn Link.goes(mut l: Link, way: u32, kind: Kind) { if at(l, way) is .Some(i) 
 pub fn Link.is_over(l: Link) -> bool { l.over }
 pub fn Link.way(l: Link) -> Option<u32> { l.using }
 pub fn Link.changes(l: Link) -> u64 { l.changes }
+/// Of the last change: first, cut, still, better, quicker.
+pub fn Link.why(l: Link) -> str { l.why.clone() }
 /// Bytes given to the ways, and how many of them for a second time.
 pub fn Link.cost(l: Link) -> (u64, u64) { (l.sent, l.twice) }
 /// Something is waited for by that way, too long already.
@@ -359,9 +362,10 @@ priv fn rank(w: Way) -> u64 {
     (if w.late != NEVER { 8u64 << 40 } else { 0 }) + (if w.answers < ENOUGH { 4u64 << 40 } else { 0 }) + (kind << 40) + std.num.min(if w.usual == 0 { UNKNOWN } else { w.usual }, 1 << 30)
 }
 
-priv fn use_(mut l: Link, way: u32, now: u64) {
+priv fn use_(mut l: Link, way: u32, now: u64, why: str) {
     if l.using == .Some(way) { return }
     if l.using.is_some() { l.changes += 1 }
+    l.why = why.clone()
     l.using = .Some(way)
     l.reading = .None
     l.changed = now
@@ -379,9 +383,9 @@ priv fn better(mut l: Link, now: u64) {
     for i in 0..l.ways.len() {
         if i == u || l.ways[i].late != NEVER || l.ways[i].answers < ENOUGH { continue }
         let (a, b) = (l.ways[i], l.ways[u])
-        if (rank_kind(a.kind)) < rank_kind(b.kind) { use_(mut l, a.name, now); return }
+        if (rank_kind(a.kind)) < rank_kind(b.kind) { use_(mut l, a.name, now, "better"); return }
         if a.kind == b.kind && a.usual > 0 && b.usual > a.usual + std.num.max(b.usual / 5, 10) {
-            if a.quicker == NEVER { l.ways[i].quicker = now } else if now >= a.quicker + 3000 { use_(mut l, a.name, now); return }
+            if a.quicker == NEVER { l.ways[i].quicker = now } else if now >= a.quicker + 3000 { use_(mut l, a.name, now, "quicker"); return }
         } else { l.ways[i].quicker = NEVER }
     }
 }
@@ -439,7 +443,7 @@ pub fn Link.poll(mut l: Link, now: u64) -> Vec<Act> {
         if l.ways[i].late == NEVER && now >= due(l, i) { l.ways[i].late = now; l.ways[i].answers = 0; if l.ways[i].asked.is_none() { l.ways[i].ask_at = now } }
     }
     if in_use(l) is .Some(u) {
-        if l.ways[u].late != NEVER { if best(l, now) is .Some(n) { if at(l, n) is .Some(i) { if l.ways[i].late == NEVER { use_(mut l, n, now) } } } }
+        if l.ways[u].late != NEVER { if best(l, now) is .Some(n) { if at(l, n) is .Some(i) { if l.ways[i].late == NEVER { use_(mut l, n, now, "still") } } } }
     }
     better(mut l, now)
     // A late one is given up when another goes; the last one stays for as long as the link may be without any.
