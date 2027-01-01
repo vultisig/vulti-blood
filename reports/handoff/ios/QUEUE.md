@@ -608,6 +608,11 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     (e) a preview closed and nobody touching the screen: how long its decrypted copy stays (it should be gone within a second).
     `check/sheets.sh` runs on Linux alone now: leave it out.
 
+941. **Three more looks at the sheets** (simulator; after 83 on `vulti-wip/sheets-2` a1917a22d is good; the landing does not wait for them). Test vault.
+   - A file sent by the share sheet, saved and compared byte for byte with the one that went in.
+   - A file of 50 MB saved to a folder in Files, and, where the simulator has an account for it, iCloud Drive: the copy whole, the staged one gone.
+   - Lock in the very turn a preview opens: nothing of the preview over the locked page, its copy gone from the disk.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
