@@ -4,7 +4,9 @@ on: { push: { branches: [vulti-wip/core-times] } }
 permissions: { contents: read }
 env: { VT: /opt/vt-gate, BLOOD_CACHE_DIR: /opt/vt-gate/cache, VB_DB: /opt/vt-gate/db }
 jobs:
-  core:
+  part:
+    name: ${{ matrix.part }}
+    strategy: { fail-fast: false, matrix: { part: [core, vectors] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -38,9 +40,8 @@ jobs:
             ~/.cargo/git
             ~/.cache/vulti-mirror.git
           key: gate-crates-${{ hashFiles('**/Cargo.lock') }}
-      - name: The core, every line with its time
+      - name: The part
         shell: bash
         run: |
-          . "$VT/env.sh"; . "$VT/core-env.sh"; grep -m1 'model name' /proc/cpuinfo; nproc
-          export VB_DB=off CARGO_TARGET_DIR="$RUNNER_TEMP/core"
-          scripts/check.sh 2>&1
+          . "$VT/env.sh"; . "$VT/core-env.sh"; grep -m1 'model name' /proc/cpuinfo
+          VB_DB=off blood/ui_app/slow.sh "$RUNNER_TEMP/ws" ${{ matrix.part }}
