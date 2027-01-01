@@ -11,8 +11,8 @@
 namespace app
 
 @derive(Copy, Eq) pub enum AskPhase { Waiting, Sending, OtherDevice, NoCode }
-/// The ask whose sheet is up; `id` "": none.
-pub struct MemberAsk { id: str = "", phase: AskPhase = .Waiting }
+/// The ask whose sheet is up; `id` "": none. `since`, `shares`, `closes`: as `CodeAsk`'s `since`, `shows` and `closes`.
+pub struct MemberAsk { id: str = "", phase: AskPhase = .Waiting, since: u64 = 0, shares: bool = false, closes: bool = false }
 
 fn hash_of(host: str, username: str) -> str {
     let b = std.bytes.Bytes.new()
@@ -122,11 +122,14 @@ fn asks_changed(mut s: App) {
     s.items.aside.retain { a => all.contains(a) }
     s.version += 1
     if all.contains(s.items.member.id) { return }
+    let over = !s.items.member.id.is_empty() || s.items.asked.piece.is_some()
     s.items.member = MemberAsk {}
     for id in all {
         // One set aside comes back with another device's half for it.
         if s.items.aside.contains(id) { if s.items.asks.ask(id) is .Some(p) { if p.theirs.is_none() { continue } } }
-        s.items.member = MemberAsk { id: id.clone() }
+        s.items.member = MemberAsk { id: id.clone(), since: if over { std.num.max(s.now, 1) } else { 0 } }
+        // A code that a field has by now is read here no longer.
+        if s.items.asked.sent && s.items.asked.code.is_some() { next_ask(mut s) }
         return
     }
 }
@@ -148,7 +151,7 @@ fn give_code(mut s: App, id: str, move t: vault.entry.Totp) -> bool needs { app.
 fn send_member_code(mut s: App) needs { app.device.Disk, app.host.Host } {
     let id = s.items.member.id.clone()
     let phase = s.items.member.phase
-    if id.is_empty() || (phase != .Waiting && phase != .NoCode) { return }
+    if !std.mem.replace(mut s.items.member.shares, false) || !taken_over(s.items.member.since, s.now) || id.is_empty() || (phase != .Waiting && phase != .NoCode) { return }
     let .Some(p) = s.items.asks.ask(id) else { return }
     let open = s.open.there()
     if !open { let wait = app.throttle.check(); if wait > 0 { s.error = app.throttle.said(s.words, wait); return } }
@@ -206,7 +209,7 @@ fn got_member_code(mut s: App, id: str, move got: MemberGot, open: bool) needs {
 /// Closed: declined, unless this device's half has gone, for then the other device answers.
 fn close_member_ask(mut s: App) needs { app.device.Disk } {
     let m = s.items.member.clone()
-    if m.id.is_empty() { return }
+    if m.id.is_empty() || !m.closes { return }
     s.items.member = MemberAsk {}
     if m.phase == .OtherDevice { s.items.aside.push(m.id.clone()) }
     else {
@@ -215,6 +218,7 @@ fn close_member_ask(mut s: App) needs { app.device.Disk } {
         halves_done(mut s, done)
     }
     asks_changed(mut s)
+    if !s.items.member.id.is_empty() { s.items.member.since = std.num.max(s.now, 1) }
 }
 
 pub fn draw_member_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
@@ -235,14 +239,15 @@ pub fn draw_member_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 v.describe_heading()
                 app.look.wrap(mut v, "login", if a.username.is_empty() { a.host.clone() } else { "${a.host} · ${a.username}" }, app.look.CALLOUT, c.primary)
             }
-            if phase == .OtherDevice {
+            // By the ask: a press that began on another's button is not this one's.
+            v.col("rest ${a.id}", ui.Box { gap: 16.0 }) { mut v => if phase == .OtherDevice {
                 app.look.wrap(mut v, "other", s.t("Approve on your other device too."), app.look.CALLOUT, c.text)
                 app.look.button(mut v, "done", s.t("Done"), .Secondary, true, c, .Items { msg: .CloseMember })
             } else {
                 if phase == .NoCode { app.look.wrap(mut v, "none", s.t("No code here for this login."), app.look.CALLOUT, c.soft) }
                 v.key(.Enter, ui.Mods {}, .Items { msg: .ShareMember })
-                app.look.button(mut v, "share", s.t("Share"), .Primary, phase != .Sending, c, .Items { msg: .ShareMember })
-            }
+                app.look.button(mut v, "share", s.t("Share"), .Primary, phase != .Sending && taken_over(s.items.member.since, s.now), c, .Items { msg: .ShareMember })
+            } }
         }
     }
 }
