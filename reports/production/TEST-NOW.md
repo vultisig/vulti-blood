@@ -16,6 +16,12 @@ Made for 4455 and not in the table, for who wants them: Windows, [run 5311423939
 `c69ee0b41505b115979667e95e93f8819272c67546a32bf3f9db8d376d077c38`, .msi `cbcb74504ee11f862862c5163f5879c84dce6b3b4112b28673b70ca8a36462af`. The release build
 of the same run: check 0, neither of the two parts below in it.
 
+Linux 4455, all six in the Linux session's chat (x64 .deb and .rpm the same bytes on two machines; check 0 of 54; every script of 4448's row green on x64; a code asked
+for while both devices are locked shows on the other within 0.1 s): amd64.deb `2c0ff0845800d2c5d639aa07c07637ac944027bc6a1cd19d83de941e73a7382c`, x86_64.rpm
+`9a8228421cd3bfd29c5e0d5b8531b371222364a66a6093db2e14904ef933ff17`, x86_64.AppImage `b8d710f275dcdc69b5523dff92a0c567673d86b2b3f7498a65b9159806f89d87`, arm64.deb
+`555e7fe06bf8d10f211c336b67885f052de85606f10438341e06d66ee6ef062a`, aarch64.rpm `57554a71355f90d884c99e7e97a03f4dad80aa2ac07610cba79e081f9fcffe48`, aarch64.AppImage
+`54eb13788a044000e0b9631aae9898660b9bc6acb14286e57ac447c0f35adfbf`.
+
 **Two parts of the link between devices wait for a cryptographer** (iroh's direct way, `reports/net/iroh/path-nonce.md`; one link over every way,
 `reports/net/ways.md`; decisions 95 and 96). They are **off in release builds**, and a release build with one of them on is refused. They are **on in test
 builds**: the Windows TEST packages, and what `mac.sh` and `iphone.sh` make. So from 4455 on those three have code in them that no cryptographer has read
@@ -84,8 +90,8 @@ vault: neither is any more. It starts on iOS 17. With the Files sheet of an expo
   for a moment; a crash leaves no report; no watch link. **A press is lost when the keyboard slides
   away while the finger is down** (on the unlock page's eye 0 of 6 were taken): press again; mended in 4445. Mended since 4439: the copy signs in the AutoFill and share sheet take a finger.
 - A press on a button may do nothing now and then on a busy computer: **look that it has worked; if not, press again**, Lock above all. Nothing is
-  lost. Mended in 4443 on "Back up your vault"; seen once more since, on Unlock, and not again in 1,092 starts made to find it. The mend for all
-  buttons comes with the next toolkit pin.
+  lost. Mended in 4443 on "Back up your vault". On Unlock right after the start it was seen again at 4455 with the new toolkit, once, and not in 385 more
+  starts: still open. If Unlock ever needs a second press: note the time and the build.
 - **A PICTURE of another device's code** (a screenshot, Choose image) from an ordinary, not high-resolution, screen is not read at some lengths of the
   code, and says "This picture doesn't open a vault". Use Copy code there. Being mended.
 - On a screen at 100 % (Windows at 100 %, a Mac on an ordinary monitor) the line between two rows of the list can be missing. Looks alone. Mended on
