@@ -613,6 +613,16 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
    - A file of 50 MB saved to a folder in Files, and, where the simulator has an account for it, iCloud Drive: the copy whole, the staged one gone.
    - Lock in the very turn a preview opens: nothing of the preview over the locked page, its copy gone from the disk.
 
+85. **Left and not locked (decision 104; shell, 16:50 UTC).** After 83. Branch `vulti-wip/away-104` d082c37999a96862cd5c2c0b771f25971cc864a7 (sheets-2 is under it). On Linux the whole
+    entry went through `scripts/first.txt` and `away.txt`, with said times; of iOS nothing was run. Simulator, test vault:
+    (a) a login's page open, a password uncovered, a form half typed: another app, back after a minute: no unlock, the page and the form as they were, the password covered; the
+    app switcher's picture shows nothing; (b) the same after sixteen minutes: no frame of the page before the lock screen (a film of the return); (c) Device, Lock, for five
+    seconds: locked on the return, also when the app was in front; (d) a save to Files, a share and a preview open as the app is left: gone on the return, no decrypted copy in
+    tmp, the page under it open; (e) a change on another device while it was away: here some seconds after the return, with no unlock.
+    Only a phone can say, on the owner's next build (26.67), with a passcode, a test vault and the log: (f) how long after the side button iOS says
+    `UIApplicationProtectedDataWillBecomeUnavailable`, and whether the app's time in the background lasts until then; (g) **does iOS bring that notice late to an app that it had
+    stopped?** The app left, a minute waited, the phone locked for ten seconds, back: if the vault is open, it does not. That gap is known; the owner is told once it is measured.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
