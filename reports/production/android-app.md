@@ -135,7 +135,7 @@ On the emulator (x86-64, Android 14) unless said; **nothing on a phone**.
 | A press was lost when the keyboard slid away while the finger was down | the kernel's own touch events on the unlock page's eye: 0 of 6 taken in 4443, 6 of 6 with the mend, 3 of 3 with the keyboard still; `tests/motion.sh` | `vulti-wip/android-taps` |
 | A copied password stayed on the clipboard when Android froze or ended the app | Android 14, the app: frozen gone after 103 to 111 s, ended after 112 s, before the mend still there. A small app with the same class on Android 12, 14 and 16: at home, ended, ended with the screen dark. A force stop leaves it until the next start | toolkit `vulti/ui-android-clip`, read by secure; waits for the new pin |
 | The release build is the same bytes from two clones | 4443, main 2375bfc61: the worktree here and a fresh clone from GitHub in another folder, each with an empty cache; `cmp` of the APK (`9268b926…`) and of the bundle (`6fd293d3…`) finds nothing. One machine, one day | shown |
-| Android and Wear scripts | 61, none red, on 4435, 4439, 4443 and on `android-taps` | |
+| Android and Wear scripts | none red: 59 on 4435, 61 on 4439, on 4443 and on `android-taps` | |
 
 ## Not done, or not shown
 
