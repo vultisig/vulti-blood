@@ -688,10 +688,12 @@ fn asker(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, ap
 }
 
 /// The session is one more way of a link that is there with the same device (core/lanes.blood). True: it has gone over into that.
-fn joined(mut s: app.App, mut r: Run, asked: Option<Vec<u8>>) -> bool needs { app.link.Link } {
-    let done = app.lanes.join(mut s.flow.ch, mut r.ch, r.pin, asked)
-    for i in 0..s.sharing.links.len() { if !done { done = app.lanes.join(mut s.sharing.links[i].ch, mut r.ch, r.pin, asked) } }
-    for i in 0..s.sharing.auto.runs.len() { if !done && s.sharing.auto.runs[i].step == .Kept { done = app.lanes.join(mut s.sharing.auto.runs[i].ch, mut r.ch, r.pin, asked) } }
+/// Only as long as the other side is still what the link was opened for: that is asked anew here, for a link may stand for long without a way.
+fn joined(mut s: app.App, mut r: Run, asked: Option<Vec<u8>>) -> bool needs { app.device.Disk, app.link.Link } {
+    let id = if own(s) is .Some(o) { id_of(o, r.pin) } else { 0 }
+    let done = id != 0 && s.flow.peer == id && app.lanes.join(mut s.flow.ch, mut r.ch, r.pin, asked)
+    for i in 0..s.sharing.links.len() { if !done && id != 0 && s.sharing.links[i].peer == id { done = app.lanes.join(mut s.sharing.links[i].ch, mut r.ch, r.pin, asked) } }
+    for i in 0..s.sharing.auto.runs.len() { if !done && s.sharing.auto.runs[i].step == .Kept && may_have(s, s.sharing.auto.runs[i]) { done = app.lanes.join(mut s.sharing.auto.runs[i].ch, mut r.ch, r.pin, asked) } }
     if !done { return false }
     app.call.end(r.half)
     r.half = 0
@@ -713,10 +715,11 @@ pub fn ways(mut s: app.App) needs { app.device.Disk, app.link.Link } {
     app.link.Link.ring_at(due)
     let more: Vec<(u8, str, bool, bool)> = []
     if s.sharing.auto.on {
-        let b = if s.open.there() { app.addresses.of_vault(s.open.stored) } else { app.addresses.beside() }
-        more_for(mut more, b, s.flow.peer, s.flow.ch)
-        for l in s.sharing.links { more_for(mut more, b, l.peer, l.ch) }
-        for r in s.sharing.auto.runs { if r.step == .Kept && !elsewhere(r) { more_for(mut more, b, r.peer, r.ch) } }
+        // From where all that is dialled here has it.
+        let seekers = book(mut s)
+        more_for(mut more, seekers, s.flow.peer, s.flow.ch)
+        for l in s.sharing.links { more_for(mut more, seekers, l.peer, l.ch) }
+        for r in s.sharing.auto.runs { if r.step == .Kept && !elsewhere(r) { more_for(mut more, seekers, r.peer, r.ch) } }
     }
     app.link.Link.more(more)
     doubled(mut s)

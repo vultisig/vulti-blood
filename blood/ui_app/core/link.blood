@@ -560,9 +560,12 @@ pub fn Channel.flush(mut c: Channel) needs { Link } fails { app.call.Fault } {
         if move first is .Some(m) { c.put(move m)? }
     }
 }
-pub fn Channel.holds(c: Channel) -> bool { !(c.waits.is_empty() && c.files.is_empty()) }
+/// Of several ways too what was given to them and is not acknowledged: it goes again by the next one.
+pub fn Channel.holds(c: Channel) -> bool { !(c.waits.is_empty() && c.files.is_empty()) || c.many.any({ x => x.link.waits() }) }
 /// What waits goes nowhere, and is wiped: whether the other side may have it was asked when it was said, and that one is no device of this vault any more.
+/// A link over several ways ends with it, for nothing of what it keeps can be taken out of its row.
 pub fn Channel.drop(mut c: Channel) {
+    for m in mut c.many { m.end() }
     for o in mut c.waits { o.wipe() }
     for o in mut c.files { o.wipe() }
     c.waits = []

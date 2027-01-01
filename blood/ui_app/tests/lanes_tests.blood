@@ -191,6 +191,94 @@ test "both devices dial at one moment: of the two links that come of it one is l
     } catch { e => why(e) } }
 }
 
+test "what a link keeps for the next way does not go to a device that was taken out of the vault meanwhile" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for gone in [false, true] {
+            let t = linked(true, false)?
+            // No way goes: it ended.
+            put(t, "over.conn1", "")
+            tick(mut t, 1)
+            app.auto_tests.change(mut t.a, "elm.example", T0 + 100)
+            tick(mut t, 2)
+            assert t.a.w.s.flow.ch.holds() && !app.auto_tests.there(t.b, "elm.example")
+            if gone { let id = t.a.w.s.flow.peer; t.a.w.s.open.stored.roster.retain { r => r.0 != id } }
+            tick(mut t, 15)
+            // Dropped at the next turn, and not only kept from going.
+            if gone { assert !t.a.w.s.flow.ch.holds() }
+            put(t, "by.conn2", "iroh")
+            put(t, "way.conn2", "relay")
+            t.meet("Mac A", "Phone B")
+            t.pass(9)
+            tick(mut t, 20)
+            assert app.auto_tests.there(t.b, "elm.example") == !gone
+            assert lanes(t.a) == if gone { 0 } else { 1 }
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
+test "a way that comes from a device that was taken out of the vault a moment ago does not join the link there still is" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for gone in [false, true] {
+            let t = linked(true, false)?
+            put(t, "over.conn1", "")
+            tick(mut t, 1)
+            put(t, "by.conn2", "iroh")
+            put(t, "way.conn2", "relay")
+            t.meet("Mac A", "Phone B")
+            // The handshake is through, and its first word is on the way here: whoever asked at the handshake alone asked too early.
+            t.rounds(2)
+            assert t.a.w.s.sharing.auto.runs.len() == 1 && lanes(t.a) == 0 && !t.a.w.s.flow.ch.holds()
+            if gone { let id = t.a.w.s.flow.peer; t.a.w.s.open.stored.roster.retain { r => r.0 != id } }
+            let most = 0u64
+            for _ in 0..8u64 { t.rounds(1); most = std.num.max(most, lanes(t.a)) }
+            assert most == if gone { 0 } else { 1 }
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "a link seeks its next way the same in every session" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let said: Vec<str> = []
+        for name in ["", "some other name"] {
+            let t = app.auto_tests.Three.made()?
+            for d in ["a", "b", "c"] { if d == "a" { app.adding_tests.lock(mut t.a, t.wire) } else if d == "b" { app.adding_tests.lock(mut t.b, t.wire) } else { app.adding_tests.lock(mut t.c, t.wire) } }
+            // The two have met before, and know where the other is.
+            put(t, "address.Phone B", "tcPHONE")
+            put(t, "address.Mac A", "tcMAC")
+            t.meet("Mac A", "Phone B")
+            t.pass(9)
+            put(t, "over.conn1", "")
+            t.pass(3)
+            put(t, "clock", "1000000")
+            put(t, "ways.Mac A", "aaaaaaaa")
+            put(t, "ways.Phone B", "bbbbbbbb")
+            if !name.is_empty() { assert app.refresh_tests.unlock_as(name, mut t.a, mut t.c, true, t.wire) == "unlocked unlocked" }
+            // What is open need not hold where the phone is; what lies beside the vault does. Nobody says it again.
+            drop(t, "address.Phone B")
+            if t.a.w.s.open.stored.decoy { t.a.w.s.open.stored.others.retain { o => o.0 != "tcs" && o.0 != "tcs_at" } }
+            // The Mac dials. At its own time after the opening one of the two gives way to the other: then they meet again.
+            let n = 1u64
+            while lanes_kept(t.a).0 == 0 && n < 6 {
+                n += 1
+                put(t, "by.conn$n", "tailcat")
+                put(t, "way.conn$n", "relay")
+                t.meet("Phone B", "Mac A")
+                t.pass(9)
+            }
+            tick(mut t, 5)
+            let first = "$n ${app.auto_tests.steps(t.a)}/${app.auto_tests.steps(t.b)}/${lanes_kept(t.a).0}/${lanes_kept(t.b).0}/${read(t, "more.Mac A")}"
+            put(t, "over.conn$n", "")
+            tick(mut t, 40)
+            said.push("${lanes_kept(t.a).0} $first ${read(t, "more.Mac A")}")
+            t.end()
+        }
+        assert said[0] == said[1] && said[0].contains("2 iroh;") && said[0].contains("2 tailcat iroh;")
+    } catch { e => why(e) } }
+}
+
 /// The same of a session that stays, with a device that is locked.
 fn lanes_kept(o: app.setup_screens_tests.One) -> (u64, str) { for r in o.w.s.sharing.auto.runs { for m in r.ch.many { return (m.lanes.len(), r.ch.sid.clone()) } }; (0, "") }
 

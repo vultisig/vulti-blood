@@ -169,6 +169,8 @@ pub fn Link.wants(l: Link) -> bool {
 }
 /// Bytes of messages that are kept, not sealed.
 pub fn Link.held(l: Link) -> u64 { l.held }
+/// Whether anything was said that the other side has not acknowledged: it would go again by the next way.
+pub fn Link.waits(l: Link) -> bool { !l.out.is_empty() || !l.acts.is_empty() }
 
 /// Whether a message of `n` bytes can be taken now; if not, later. `kept`: it is kept here.
 pub fn Link.takes(l: Link, n: u64, kept: bool) -> bool {
