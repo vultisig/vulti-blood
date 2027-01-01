@@ -2,7 +2,7 @@
 
 Linux, two whole apps on one machine of 4 cores, each in a network of its own, 100 ms there and back between them (50 each way), by the relay and direct alike; test vaults.
 `checks/net/two/sync.py` does it and its head says how; the apps wait as the window waits (`blood/ui_app/paced.blood`). Milliseconds, median / worst, then how many.
-Not in it: a real screen's beat, a phone, a real network, loss. "Before" is main on the morning of 2026-12-31. "Now" is landing-27 with code-beside-file, login-first and new-device-packed on it, one build for all rows but those with a number in brackets that says another; login-first is held and may not land.
+Not in it: a real screen's beat, a phone, a real network, loss. "Before" is main on the morning of 2026-12-31. "Now" is landing-27 with code-beside-file, login-first and new-device-packed on it, one build for all rows but those with a number in brackets that says another.
 
 ## A login: from the press on one device to the login in the other's list
 
