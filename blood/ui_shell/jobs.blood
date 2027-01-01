@@ -108,9 +108,10 @@ pub enum Answer {
     Camera { camera: ui_shell.camera.Running }
 }
 
-/// Verify only the two recovery exports, on the file worker. A provider may
+/// Verify a key's file and a backup, on the file worker: after those a page speaks of what may be thrown away. A provider may
 /// allow writing without reading: a plain Saved. One that was read and is other than what was written is no copy: Failed.
-pub fn recovery_file(name: str) -> bool { key_file(name).is_some() }
+pub fn recovery_file(name: str) -> bool { key_file(name).is_some() || name.ends_with(BACKUP) }
+pub const BACKUP: str = ".vultibackup"
 /// What the files of a key are called, each with four figures of its own ("Picture 4821.png"): under one name for all of them "Keep Both" of a system's panel, or a "Replace",
 /// puts a new key over the only copy of an old one. And as they were called before. True: its picture; false: its code. None: no file of a key.
 pub fn key_file(name: str) -> Option<bool> {
@@ -127,20 +128,69 @@ pub fn key_file(name: str) -> Option<bool> {
 }
 pub const KEY_PICTURE: str = "Picture"
 pub const KEY_CODE: str = "Emergency code"
-/// Before a key's file is written to `path`: whether something else is there. An empty file is nothing, since a panel may make one; what cannot be read is something.
+/// Before such a file is written to `path`: whether something else is there. An empty file is nothing, since a panel may make one; what cannot be read is something.
 pub fn taken(path: str, bytes: [u8]) -> bool needs { std.sys.Fs } {
     let there = try { std.sys.Fs.stat(path)? } catch { std.sys.IoError { kind: .NotFound, .. } => return false, _ => return true }
     if there.kind is .File && there.len == 0 { return false }
-    let had = try { std.sys.Fs.read_regular_bounded(path, bytes.len())? } catch { _ => return true }
-    defer had.zeroize()
-    !std.bytes.eq(had.view_of(), bytes)
+    same_as(path, bytes) != .Some(true)
+}
+/// In pieces: a backup has the vault's files in it, and a phone has no room for it twice.
+const PIECE: u64 = 1 << 20
+/// Whether the file at `path` is `bytes`. None: it cannot be read, or has more in it.
+pub fn same_as(path: str, bytes: [u8]) -> Option<bool> needs { std.sys.Fs } {
+    compared(path, bytes.len(), |at, piece| std.bytes.eq(piece, bytes[at..at + piece.len()]))
+}
+/// The same for two files.
+pub fn same_files(path: str, other: str) -> Option<bool> needs { std.sys.Fs } {
+    let fd = opened(other)?
+    defer std.sys.Fs.close_quiet(move fd)
+    let size = try { std.sys.Fs.size(fd)? } catch { _ => return .None }
+    let here = std.bytes.Bytes.with_capacity(PIECE)
+    defer here.zeroize()
+    let read = true
+    let same = compared(path, size, { at, piece =>
+        here.zeroize()
+        here.clear()
+        if !filled(fd, at, piece.len(), mut here) { read = false }
+        read && std.bytes.eq(here.view_of(), piece)
+    })
+    if read { same } else { .None }
+}
+fn opened(path: str) -> Option<std.os.Fd> needs { std.sys.Fs } {
+    try { if !(std.sys.Fs.stat(std.sys.Fs.resolve(path)?)?.kind is .File) { return .None }; .Some(std.sys.Fs.open(path, .Read)?) } catch { _ => .None }
+}
+fn filled(fd: std.os.Fd, at: u64, len: u64, mut into: std.bytes.Bytes) -> bool needs { std.sys.Fs } {
+    while into.len() < len {
+        let n = try { std.sys.Fs.read_at(fd, at + into.len(), len - into.len(), mut into)? } catch { _ => return false }
+        if n == 0 { return false }
+    }
+    true
+}
+fn compared(path: str, len: u64, is_it: |u64, [u8]| -> bool) -> Option<bool> needs { std.sys.Fs } {
+    let fd = opened(path)?
+    defer std.sys.Fs.close_quiet(move fd)
+    let size = try { std.sys.Fs.size(fd)? } catch { _ => return .None }
+    if size > len { return .None }
+    if size < len { return .Some(false) }
+    let b = std.bytes.Bytes.with_capacity(std.num.min(len, PIECE))
+    defer b.zeroize()
+    let at: u64 = 0
+    while at < len {
+        b.zeroize()
+        b.clear()
+        let n = std.num.min(PIECE, len - at)
+        if !filled(fd, at, n, mut b) { return .None }
+        if !is_it(at, b.view_of()) { return .Some(false) }
+        at += n
+    }
+    .Some(true)
 }
 pub fn saved(name: str, path: str, bytes: [u8]) -> Answer needs { std.sys.Fs } {
-    if !recovery_file(name) || bytes.is_empty() || bytes.len() > 32 * 1024 * 1024 { return .Saved { path: path.clone() } }
-    let copy = try { std.sys.Fs.read_regular_bounded(path,bytes.len())? } catch { _ => return .Saved { path: path.clone() } }
-    defer copy.zeroize()
-    if !std.bytes.eq(copy.view_of(),bytes) { return .Failed }
-    .CheckedSave { path: path.clone(), picture: key_file(name) == .Some(true) }
+    if !recovery_file(name) || bytes.is_empty() { return .Saved { path: path.clone() } }
+    checked(name, path, same_as(path, bytes))
+}
+pub fn checked(name: str, path: str, same: Option<bool>) -> Answer {
+    match same { .Some(true) => .CheckedSave { path: path.clone(), picture: key_file(name) == .Some(true) }, .Some(false) => .Failed, .None => .Saved { path: path.clone() } }
 }
 
 /// What is asked of a person by macOS itself, besides the panels.
@@ -182,7 +232,8 @@ fn done(move job: Job, gone: ui_shell.wait.Semaphore, bell: Option<ui_shell.bell
         .Trash { path } => yes(ui_shell.kept.Files.trash(path))
         .Write { bookmark, name, bytes } => {
             defer bytes.zeroize()
-            yes(ui_shell.kept.Files.write(bookmark, name, bytes))
+            // Automatic backup: written is what was read back from there.
+            yes(ui_shell.kept.Files.write(bookmark, name, bytes) && (if ui_shell.kept.Files.folder(bookmark) is .Some(at) { same_as("$at/$name", bytes) == .Some(true) } else { false }))
         }
         .Where { bookmark } => match ui_shell.kept.Files.folder(bookmark) { .Some(text) => .Text { text: text.clone() }, .None => .No }
         .Code { image } => {

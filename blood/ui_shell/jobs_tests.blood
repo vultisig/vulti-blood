@@ -7,7 +7,7 @@ layer Panels.One(move path: str): ui_shell.panel.Panels {
 }
 layer Files.One(ok: bool, log: u64): ui_shell.kept.Files {
     fn bookmark(folder: str) -> Option<Vec<u8>> { if ok { .Some(std.bytes.of_str(folder)) } else { .None } }
-    fn folder(bookmark: [u8]) -> Option<str> { if ok { .Some("/now/here") } else { .None } }
+    fn folder(bookmark: [u8]) -> Option<str> { if !ok { .None } else if bookmark.is_empty() { .Some("/now/here") } else { .Some(std.text.from_utf8_lossy(bookmark)) } }
     fn write(bookmark: [u8], name: str, bytes: [u8]) -> bool { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("write $name ${bytes.len()}") }; ok }
     fn trash(path: str) -> bool { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("trash $path") }; ok }
 }
@@ -93,6 +93,18 @@ test "each job gives its own answer" {
         }
         std.sys.Fs.remove(key)?
         assert said(key, true, log, .Save { name: "Picture 4821.png", bytes: b"key" }) == "checked"
+        // A backup the same way, and over several pieces; one that is longer or shorter, or other in its last byte, is not it.
+        let big: Vec<u8> = []
+        for i in 0..(2 * PIECE + 7) { big.push((i % 251).to_u8()) }
+        let backup = "${dir.path()}/b.vultibackup"
+        assert said(backup, true, log, .Save { name: "Vulti backup 2026-01-01 0007.vultibackup", bytes: big.clone() }) == "checked"
+        std.os.save_atomic(key, big)?
+        assert same_as(backup, big) == .Some(true) && same_files(backup, key) == .Some(true) && taken(backup, big) == false
+        big[big.len() - 1] ^= 1
+        assert same_as(backup, big) == .Some(false) && taken(backup, big)
+        assert said(backup, true, log, .Save { name: "Vulti backup 2026-01-01 0008.vultibackup", bytes: big.clone() }) == "taken"
+        std.os.save_atomic(key, big)?
+        assert same_files(backup, key) == .Some(false) && same_as(key, big[..PIECE]) is .None && same_as("${dir.path()}/none", big) is .None && same_files(key, "${dir.path()}/none") is .None && same_as(dir.path(), big) is .None
         // By what it is, whatever the person called it.
         std.sys.Fs.write(key, b"old")?
         assert said(key, true, log, .Save { name: "Emergency code 0001.png", bytes: b"key" }) == "taken" && said(key, true, log, .Save { name: "f", bytes: b"key" }) == "saved $key"
@@ -104,8 +116,12 @@ test "each job gives its own answer" {
         assert said("", true, log, .Folder { ask: ui_shell.panel.Ask {} }) == "cancelled"
         assert said("/f", false, log, .Folder { ask: ui_shell.panel.Ask {} }) == "failed"
         assert said("", true, log, .Trash { path: "/a" }) == "yes" && said("", false, log, .Trash { path: "/b" }) == "no"
-        assert said("", true, log, .Write { bookmark: [], name: "n", bytes: b"123" }) == "yes" && said("", false, log, .Write { bookmark: [], name: "n", bytes: b"" }) == "no"
-        std.hot.with_box<Vec<str>, ()>(log) { l => assert l == ["trash /a", "trash /b", "write n 3", "write n 0"] }
+        let there = std.bytes.of_str(dir.path())
+        std.sys.Fs.write("${dir.path()}/n", b"123")?
+        // Said to be written, and something else lies there, or nothing.
+        assert said("", true, log, .Write { bookmark: there.clone(), name: "n", bytes: b"124" }) == "no" && said("", true, log, .Write { bookmark: there.clone(), name: "gone", bytes: b"123" }) == "no"
+        assert said("", true, log, .Write { bookmark: there.clone(), name: "n", bytes: b"123" }) == "yes" && said("", false, log, .Write { bookmark: [], name: "n", bytes: b"" }) == "no"
+        std.hot.with_box<Vec<str>, ()>(log) { l => assert l == ["trash /a", "trash /b", "write n 3", "write gone 3", "write n 3", "write n 0"] }
         assert said("", true, log, .Where { bookmark: [] }) == "text /now/here" && said("", false, log, .Where { bookmark: [] }) == "no"
     }
 }

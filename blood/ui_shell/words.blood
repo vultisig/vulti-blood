@@ -109,7 +109,8 @@ pub fn when(at: i64, now: i64) -> When needs { Words } {
     let today = day_number(now)
     if then == today { .Today } else if then == today - 1 { .Yesterday } else { .Earlier }
 }
-fn day_number(at: i64) -> i64 needs { Words } {
+/// Days since 1970-01-01 by the calendar here.
+pub fn day_number(at: i64) -> i64 needs { Words } {
     let here = at + Words.offset(at)
     if here < 0 && here % 86400 != 0 { here / 86400 - 1 } else { here / 86400 }
 }

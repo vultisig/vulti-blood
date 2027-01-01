@@ -74,6 +74,7 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, web: std.sync.Sh
             .Ago { .. } | .Number { .. } => .No
             .Day { at: t } => { let date = local_moment(t) ?? return .No; .Text { text: local_day(date, at.english, false) } }
             .DayAndTime { at: t } => { let date = local_moment(t) ?? return .No; .Text { text: local_day(date, at.english, true) } }
+            .Calendar { at: t } => .Text { text: "${(t + offset(t)) / 86400}" }
             .Time { at: t } => { let date = local_moment(t) ?? return .No; .Text { text: hour_minute(date) } }
             .When { at: t, now } => {
                 let then = local_moment(t) ?? return .No

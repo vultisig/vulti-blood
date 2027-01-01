@@ -95,11 +95,12 @@ class Backup {
         assert d.version == 0;
         docs.put(u, new Doc(d.name, d.kind, bytes[0]));
     }
+    static boolean same(Uri u, byte[] b) { return !mode.equals("other"); }
 JAVA
 sed -n '/^    private static void replace(Uri tree,/,/^    }/p' "$src" >>Backup.java
 cat >>Backup.java <<'JAVA'
     public static void main(String[] args) throws Exception {
-        for (String how : List.of("new", "stable", "changed", "query", "create", "write", "park", "null", "throw", "rollback", "suffix", "dir", "duplicate")) {
+        for (String how : List.of("new", "stable", "changed", "query", "create", "write", "park", "null", "throw", "rollback", "suffix", "dir", "duplicate", "other")) {
             mode = how;
             docs.clear();
             if (!mode.equals("new")) add(new Doc(name, mode.equals("dir") ? "dir" : "file", 1));
@@ -114,7 +115,7 @@ cat >>Backup.java <<'JAVA'
             else assert docs.get(find(name)).version == (ok ? 2 : 1) : mode;
             if (ok) assert docs.size() == 3;
         }
-        System.out.println("Android document replacement passed 13 provider scenarios");
+        System.out.println("Android document replacement passed 14 provider scenarios");
     }
 }
 JAVA

@@ -29,7 +29,7 @@ class Copies {
     static byte[] bytes(String s) { return s.getBytes(StandardCharsets.UTF_8); }
     static void wipe(byte[] b) { if (b!=null) Arrays.fill(b,(byte)0); }
 JAVA
-sed -n '/^    private static final byte YES =/p; /^    private static byte\[\] said(byte what, String/,/^    }/p; /^    private static byte\[\] whole(InputStream/,/^    }/p; /^    private static final java.util.LinkedHashMap<String, Uri> keys/p; /^    private static byte\[\] keyKept(Uri/p; /^    private static synchronized byte\[\] keyKept(/,/^    }/p; /^    private static String known(/,/^    }/p; /^    private static boolean same(/,/^    }/p; /^    private static boolean taken(/,/^    }/p; /^    private static final java.util.regex.Pattern KEY =/p' "$src" >>Copies.java
+sed -n '/^    private static final byte YES =/p; /^    private static byte\[\] said(byte what, String/,/^    }/p; /^    private static byte\[\] whole(InputStream/,/^    }/p; /^    private static final java.util.LinkedHashMap<String, Uri> keys/p; /^    private static byte\[\] keyKept(Uri/p; /^    private static synchronized byte\[\] keyKept(/,/^    }/p; /^    private static String known(/,/^    }/p; /^    private static boolean same(/,/^    }/p; /^    private static boolean taken(/,/^    }/p; /^    private static final java.util.regex.Pattern ONLY =/p' "$src" >>Copies.java
 cat >>Copies.java <<'JAVA'
     static String save(Uri u, byte[] b, boolean writes) {
         if (writes) files.put(key(u), b.clone());
@@ -71,8 +71,8 @@ cat >>Copies.java <<'JAVA'
         for (byte[] had : new byte[][]{other, {1,2,3}, {1,2,3,4,5}, {1,2,3,5}}) { files.put(key(fresh), had); assert taken(fresh,key); }
         // Nobody may read it: what its provider says of its size.
         shut.add(key(fresh)); assert !taken(fresh,key); size=7; assert taken(fresh,key); size=0; shut.remove(key(fresh));
-        for (String n : new String[]{"Picture 4821.png","Picture.png","Picture 0000.jpg","Emergency code 4821.png","Emergency code.png"}) assert KEY.matcher(n).matches() : n;
-        for (String n : new String[]{"Picture 482.png","Picture 48210.png","My Picture 4821.png","Picture 4821.png.png"}) assert !KEY.matcher(n).matches() : n;
+        for (String n : new String[]{"Picture 4821.png","Picture.png","Picture 0000.jpg","Emergency code 4821.png","Emergency code.png","Vulti backup 2026-01-01 4821.vultibackup"}) assert ONLY.matcher(n).matches() : n;
+        for (String n : new String[]{"Picture 482.png","Picture 48210.png","My Picture 4821.png","Picture 4821.png.png","Vulti passwords 2026-01-01.csv"}) assert !ONLY.matcher(n).matches() : n;
         System.out.println("Copies of a key: the same file twice, written over, two in a folder, no read access, deleted and another key passed");
     }
 }

@@ -28,7 +28,7 @@ test "Linux closing a sheet during a portal dialog prevents a later save or phot
         let path = dir.join("selected.bin")?
         assert save_chosen(desk, 1, path, [1]) is .Saved { .. }
         assert save_chosen(desk, 1, path, [2], "Picture 4821.png") is .Taken && std.sys.Fs.read(path)? == [1]
-        assert save_chosen(desk, 1, path, [1], "Picture 4821.png") is .Saved { .. }
+        assert save_chosen(desk, 1, path, [1], "Picture 4821.png") is .CheckedSave { picture: true, .. }
         assert taken(desk, 2, true).is_none()
         assert save_chosen(desk, 2, path, [2]) is .Cancelled
         assert photo_files(desk, 2, [path.clone()], 1) is .Cancelled
