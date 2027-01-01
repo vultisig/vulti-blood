@@ -267,6 +267,22 @@ pub fn hide_with(
     damages: u64,
     damage: (u64, picture.image.Gray) -> picture.image.Gray,
 ) -> Option<Hidden> needs { picture.Work } {
+    climb(rgba, w, h, key, damages, damage, { _, d => picture.read.read_gray(d, DEFAULT) }, { _, _, _ => true })
+}
+
+/// [`hide_with`], with the caller's reader: `reads(i, picture)` for what
+/// damage `i` left, and `stands(rgba, w, h)`, asked last of a picture before
+/// it is given; if it does not, the next strength is tried.
+fn climb(
+    rgba: [u8],
+    w: u64,
+    h: u64,
+    key: [u8; 16],
+    damages: u64,
+    damage: (u64, picture.image.Gray) -> picture.image.Gray,
+    reads: (u64, picture.image.Gray) -> Option<picture.read.Reading>,
+    stands: ([u8], u64, u64) -> bool,
+) -> Option<Hidden> needs { picture.Work } {
     if !can_hold(w, h) || !is_whole(rgba, w, h) { return .None }
     let (src, sw, sh) = to_side(rgba, w, h)
     let p = DEFAULT
@@ -280,20 +296,36 @@ pub fn hide_with(
                 // the prints first
                 let d = damage(damages - 1 - n, g)
                 defer wipe(mut d.px)
-                ok = picture.read.snr_of(picture.read.read_gray(d, p), key) >= MARGIN
+                ok = picture.read.snr_of(reads(damages - 1 - n, d), key) >= MARGIN
                 if !ok { break }
             }
-            if ok { return .Some(Hidden { rgba: move out, width: sw, height: sh, step }) }
+            if ok && stands(out, sw, sh) { return .Some(Hidden { rgba: move out, width: sw, height: sh, step }) }
             out.zeroize()
         }
     }
     .None
 }
 
-/// [`hide_with`] against every damage a key must survive.
+/// [`hide_with`] against every damage a key must survive. The reader is told
+/// where each damage leaves the tile (told.blood), so that a strength too weak
+/// is given up sooner; the picture is then read once as it is given, by the
+/// reader that opens a vault ([`find`]), and never given when that finds
+/// another key or none.
 pub fn hide(rgba: [u8], w: u64, h: u64, key: [u8; 16]) -> Option<Hidden> needs { picture.Draw } {
     let suite = picture.attack.suite()
-    hide_with(rgba, w, h, key, suite.len()) { n, g => suite[n].1.apply(g) }
+    // As `to_side` makes it.
+    let f = SIDE.to_f32() / std.num.max(std.num.max(w, h), 1).to_f32()
+    let (sw, sh) = (scaled(w, f), scaled(h, f))
+    climb(
+        rgba, w, h, key, suite.len(),
+        { n, g => suite[n].1.apply(g) },
+        { n, d => picture.read.read_told(d, DEFAULT, picture.read.tile_after(suite[n].1, sw, sh)) },
+        { out, ow, oh =>
+            let .Some(k) = find(out, ow, oh) else { return false }
+            defer std.mem.volatile_zero(mut k)
+            std.slice.eq(k, key)
+        },
+    )
 }
 
 /// The key hidden in `rgba` (`w x h`), if any: a candidate, which only the

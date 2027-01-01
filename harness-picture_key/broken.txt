@@ -57,3 +57,33 @@ folds-by-another-order
 read.blood
 locate(folds[i], layout.pilot
 locate(folds[i / 2], layout.pilot
+
+told-nothing-is-near
+told.blood
+const NEAR: f32 = 0.2
+const NEAR: f32 = 0.0
+
+told-of-a-nearer-photo
+told.blood
+turned(1100.0 / long, 8.0)
+turned(1800.0 / long, 8.0)
+
+told-turned-the-other-way
+told.blood
+    [s * cs, s * sn, -s * sn, s * cs]
+    [s * cs, -s * sn, s * sn, s * cs]
+
+told-a-strength-too-high
+told.blood
+        k.tried[j].snr = x.snr
+        k.tried[j].snr = x.snr + 0.5
+
+told-another-way-round
+told.blood
+    let one: [f32; 4] = [1.0, 0.0, 0.0, 1.0]
+    let one: [f32; 4] = [-1.0, 0.0, 0.0, 1.0]
+
+given-without-a-key-in-it
+mod.blood
+            std.slice.eq(k, key)
+            !std.slice.eq(k, key)

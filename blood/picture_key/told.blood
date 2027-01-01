@@ -1,0 +1,241 @@
+// The reader for a picture whose tile's place is known, for
+// `picture.hidden.hide`: the same answer as `read_gray`, and a picture with
+// nothing to read given up sooner. Not of the Rust: beside the port.
+//
+// `read_gray` looks for the tile's repetition and tries each lattice it finds,
+// three ways round, until one gives the key. When none does it has tried them
+// all, and most are false. `hide` made the damage itself and knows where the
+// tile lies. So what lies there is tried first. If it gives no key, there is
+// none. If it does, the walk of `read_gray` is made over, every lattice in its
+// turn and out of the same budget, with what is known already not done twice:
+// the answer is then the one `read_gray` has, and never one where it has none.
+namespace picture.read
+
+/// How far off the tile's true edges a lattice may lie, in tiles. The widest
+/// that gave a key in the prints of `picture.attack.suite` is in
+/// reports/mac/picture-told-place.md.
+const NEAR: f32 = 0.2
+
+/// `p` and `q` in edges of `t`.
+fn in_edges(p: V, q: V, t: Lattice) -> [f32; 4] {
+    let det = t.a.x * t.b.y - t.a.y * t.b.x
+    [
+        (p.x * t.b.y - p.y * t.b.x) / det, (t.a.x * p.y - t.a.y * p.x) / det,
+        (q.x * t.b.y - q.y * t.b.x) / det, (t.a.x * q.y - t.a.y * q.x) / det,
+    ]
+}
+
+/// Whether `l` is the lattice `t`, its edges named the same way or not.
+fn is_near(l: Lattice, t: Lattice) -> bool {
+    let m = in_edges(l.a, l.b, t)
+    let n: [f32; 4] = [0.0; 4]
+    for i in 0..4 {
+        n[i] = std.f32.round(m[i])
+        // Said so that what is no number fails it.
+        if !((m[i] - n[i]).abs() <= NEAR) { return false }
+    }
+    (n[0] * n[3] - n[1] * n[2]).abs() == 1.0
+}
+
+/// Whether the way round `w` has a cell's edges as `t` has the tile's.
+fn is_round(w: Way, t: Lattice, n: u64) -> bool {
+    let m = in_edges(w.u, w.v, t)
+    let one: [f32; 4] = [1.0, 0.0, 0.0, 1.0]
+    for i in 0..4 { if !((m[i] * n.to_f32() - one[i]).abs() <= NEAR) { return false } }
+    true
+}
+
+/// What is known of a way round once it was tried, and the work it took.
+struct Tried { done: bool, work: u64, found: bool, key: [u8; 16], snr: f32 }
+
+/// What is known of a lattice once it was looked at.
+struct Known {
+    looked: bool
+    look: u64
+    cp: f32
+    ways: Vec<Way>
+    /// For each of `ways`.
+    tried: Vec<Tried>
+}
+
+/// [`read_gray`] of a picture whose tile has the edges `tile`, in pixels of `g`.
+pub fn read_told(
+    g: picture.image.Gray, p: picture.hidden.Params, tile: Lattice,
+) -> Option<Reading> needs { picture.Work } {
+    if !picture.hidden.can_show(g.w, g.h, p.cells) || g.px.len() != g.w * g.h { return .None }
+    let long = std.num.max(g.w, g.h)
+    let f: f32 = if long > WORK { WORK.to_f32() / long.to_f32() } else { 1.0 }
+    let y = if long > WORK {
+        g.resize(picture.hidden.scaled(g.w, f), picture.hidden.scaled(g.h, f))
+    } else {
+        g.clone()
+    }
+    defer picture.hidden.wipe(mut y.px)
+    let there = Lattice { a: V { x: tile.a.x * f, y: tile.a.y * f }, b: V { x: tile.b.x * f, y: tile.b.y * f } }
+    let layout = picture.hidden.Layout.new(p.cells)
+    let lats = lattices(y, p.cells)
+    let known: Vec<Known> = Vec.with_capacity(lats.len())
+    for _ in lats { known.push(Known { looked: false, look: 0, cp: 0.0, ways: Vec.new(), tried: Vec.new() }) }
+    defer forget(mut known)
+    try {
+        if !is_there(y, layout, lats, there, mut known)? { return .None }
+        let .Some((i, j)) = walk(y, layout, lats, mut known)? else { return .None }
+        .Some(Reading { key: known[i].tried[j].key, snr: known[i].tried[j].snr, cell_px: known[i].cp })
+    } catch { Spent {} => .None }
+}
+
+/// Whether a lattice that lies as `t` gives a key, the way round that `t` has.
+/// (Another way round, the pilot is not where it should be and the bits come
+/// out in another order.)
+fn is_there(
+    y: picture.image.Gray, layout: picture.hidden.Layout, lats: [Lattice], t: Lattice, mut known: [Known],
+) -> bool needs { picture.Work } fails { Spent } {
+    for i in 0..lats.len() {
+        if !is_near(lats[i], t) { continue }
+        let .Some(cp) = cell_of(lats[i], y, layout.n) else { continue }
+        let left = WORK_LIMIT
+        let res = look(y, layout, lats[i], cp, mut known[i], mut left)?
+        defer picture.hidden.wipe(mut res.px)
+        for j in 0..known[i].ways.len() {
+            if !is_round(known[i].ways[j], t, layout.n) { continue }
+            if attempt(res, layout, mut known[i], j, mut left)? { return true }
+        }
+    }
+    false
+}
+
+/// [`search`]: which lattice and which way round gives the key. Its order and
+/// its budget; what is known is not done again.
+fn walk(
+    y: picture.image.Gray, layout: picture.hidden.Layout, lats: [Lattice], mut known: [Known],
+) -> Option<(u64, u64)> needs { picture.Work } fails { Spent } {
+    let left = WORK_LIMIT
+    let later: Vec<u64> = Vec.new()
+    for i in 0..lats.len() {
+        let .Some(cp) = cell_of(lats[i], y, layout.n) else { continue }
+        let res = picture.image.Gray.new(0, 0, 0.0)
+        if known[i].looked { take(mut left, known[i].look)? } else {
+            res = look(y, layout, lats[i], cp, mut known[i], mut left)?
+        }
+        defer picture.hidden.wipe(mut res.px)
+        if known[i].ways.len() == 0 { continue }
+        if known[i].ways[0].z > Z {
+            if all_ways(y, layout, mut known[i], mut res, mut left)? is .Some(j) { return .Some((i, j)) }
+        } else {
+            later.push(i)
+        }
+    }
+    for many in [false, true] {
+        for i in later {
+            if (known[i].ways[0].cells > MANY) != many { continue }
+            take(mut left, residue_work(y, known[i].cp))?
+            let res = picture.image.Gray.new(0, 0, 0.0)
+            defer picture.hidden.wipe(mut res.px)
+            if all_ways(y, layout, mut known[i], mut res, mut left)? is .Some(j) { return .Some((i, j)) }
+        }
+    }
+    .None
+}
+
+/// What [`residue`] takes from the budget.
+fn residue_work(y: picture.image.Gray, cp: f32) -> u64 { y.px.len() * (std.f32.ceil(cp).to_u64() + 1) }
+
+/// The residue for a lattice, and its ways round noted.
+fn look(
+    y: picture.image.Gray, layout: picture.hidden.Layout, lat: Lattice, cp: f32, mut k: Known, mut left: u64,
+) -> picture.image.Gray needs { picture.Work } fails { Spent } {
+    let before = left
+    let res = residue(y, cp, mut left)?
+    k.ways = orientations(res, layout, lat, mut left)?
+    k.cp = cp
+    for _ in k.ways { k.tried.push(Tried { done: false, work: 0, found: false, key: [0; 16], snr: 0.0 }) }
+    k.look = before - left
+    k.looked = true
+    res
+}
+
+/// [`try_ways`] over what is known of a lattice: the way that gives the key.
+/// `res` is the residue, made if it is empty and wanted (the caller counts its
+/// work).
+fn all_ways(
+    y: picture.image.Gray, layout: picture.hidden.Layout, mut k: Known, mut res: picture.image.Gray,
+    mut left: u64,
+) -> Option<u64> needs { picture.Work } fails { Spent } {
+    for j in 0..k.ways.len() {
+        if k.tried[j].done {
+            take(mut left, k.tried[j].work)?
+            if k.tried[j].found { return .Some(j) }
+            continue
+        }
+        if res.px.len() == 0 {
+            let counted = WORK_LIMIT
+            res = residue(y, k.cp, mut counted)?
+        }
+        if attempt(res, layout, mut k, j, mut left)? { return .Some(j) }
+    }
+    .None
+}
+
+/// [`try_ways`] of one way round, and what came of it noted.
+fn attempt(
+    res: picture.image.Gray, layout: picture.hidden.Layout, mut k: Known, j: u64, mut left: u64,
+) -> bool needs { picture.Work } fails { Spent } {
+    let before = left
+    let r = try_ways(res, layout, k.cp, k.ways[j..j + 1], mut left)?
+    k.tried[j].work = before - left
+    k.tried[j].done = true
+    if move r is .Some(x) {
+        k.tried[j].found = true
+        k.tried[j].key = x.key
+        k.tried[j].snr = x.snr
+        Reading.wipe(move x)
+    }
+    k.tried[j].found
+}
+
+/// Wipes the keys.
+fn forget(mut known: [Known]) {
+    for i in 0..known.len() {
+        for j in 0..known[i].tried.len() { std.mem.volatile_zero(mut known[i].tried[j].key) }
+    }
+}
+
+/// Where a step of one pixel right, and one down, at the middle of a `w x h`
+/// picture comes to lie once damage `d` was done: right x, right y, down x,
+/// down y, in pixels. What each does is in gallery/attack.blood. (A print's
+/// lean changes it away from the middle, where the reader begins.)
+fn steps_after(d: picture.attack.Damage, w: u64, h: u64) -> [f32; 4] needs { picture.Libm } {
+    let long = std.num.max(w, h).to_f32()
+    match d {
+        .Quantize | .Jpeg60 => [1.0, 0.0, 0.0, 1.0],
+        .Screenshot => on_screen(w, h, 1.0),
+        .ScreenshotShared => on_screen(w, h, 0.75),
+        .Shrunk => [800.0 / long, 0.0, 0.0, 800.0 / long],
+        .InkjetPrint => turned(1800.0 / long, 4.0),
+        .LaserPrint => turned(1800.0 / long, -3.0),
+        .FarPrint => turned(1100.0 / long, 8.0),
+    }
+}
+
+/// On a screen 1170 wide, at most 1932 of it high, then shrunk by `by`.
+fn on_screen(w: u64, h: u64, by: f32) -> [f32; 4] {
+    let f = 1170.0 / w.to_f32()
+    let high = std.f32.clamp(std.f32.round(h.to_f32() * f), 1.0, 1932.0)
+    [f * by, 0.0, 0.0, high / h.to_f32() * by]
+}
+
+/// As large as `s`, turned by `deg`.
+fn turned(s: f32, deg: f32) -> [f32; 4] needs { picture.Libm } {
+    let t = deg.to_f64() * (std.f64.PI / 180.0)
+    let sn = picture.Libm.sin(t).to_f32()
+    let cs = picture.Libm.cos(t).to_f32()
+    [s * cs, s * sn, -s * sn, s * cs]
+}
+
+/// The edges of the tile that `hide` draws in a `w x h` picture, as damage `d`
+/// leaves them.
+pub fn tile_after(d: picture.attack.Damage, w: u64, h: u64) -> Lattice needs { picture.Libm } {
+    let side = picture.hidden.DEFAULT.cells.to_f32() * picture.hidden.DEFAULT.cell_px
+    let s = steps_after(d, w, h)
+    Lattice { a: V { x: side * s[0], y: side * s[1] }, b: V { x: side * s[2], y: side * s[3] } }
+}

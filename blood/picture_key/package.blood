@@ -14,7 +14,7 @@ Package {
             "vb_picture_key_orient", "vb_picture_key_grow", "vb_picture_key_soft", "vb_picture_key_decode",
             "vb_picture_key_fold", "vb_picture_key_locate", "vb_picture_key_equalize", "vb_picture_key_homog",
             "vb_picture_key_range", "vb_picture_key_math", "vb_picture_key_hide",
-            "vb_picture_key_embed_checked",
+            "vb_picture_key_embed_checked", "vb_picture_key_told",
         ]
     }
 }

@@ -220,4 +220,13 @@ int32_t vb_picture_key_embed_checked(const uint8_t *rgba, size_t rgba_len,
                                      uint64_t margin, uint8_t *out,
                                      size_t out_cap);
 
+/* How hide chooses with the free reader and with the one told where each
+ * damage leaves the tile, side by side (harness-picture_key/tests/told.rs).
+ * Blood only. Writes u32 the try the free one chose, u32 the told one
+ * (0xffffffff: none), then for each damage looked at u32 try, u32 damage, f32
+ * strength free, f32 told (all ones: not asked). */
+int32_t vb_picture_key_told(const uint8_t *rgba, size_t rgba_len, uint64_t w,
+                            uint64_t h, const uint8_t *key, size_t key_len,
+                            uint8_t *out, size_t out_cap);
+
 #endif

@@ -671,3 +671,60 @@ pub fn vb_picture_key_embed_checked(
     let _ = std.slice.copy_bytes(mut out[12..], px)
     (12 + px.len()).to_i32()
 }
+
+/// How `hide` chooses with the free reader and with the told one
+/// (told.blood), side by side on the same damaged pictures. Out: the try each
+/// chose (0 the first; 0xffffffff none), then for each damage looked at: the
+/// try, the damage, and the strength each read (f32 bits; all ones: not asked).
+@export("vb_picture_key_told")
+pub fn vb_picture_key_told(rgba: [u8], w: u64, h: u64, key_: [u8], mut out: [u8]) -> i32 {
+    let .Some(k) = key(key_) else { return NONE }
+    if !size_ok(w, h) || !picture.hidden.can_hold(w, h) || !picture.hidden.is_whole(rgba, w, h) { return NONE }
+    let none: u32 = 0xffff_ffff
+    let free = none
+    let told = none
+    let log: Vec<u8> = Vec.new()
+    provide { std.tasks.PoolTasks, picture.Libm, picture.Libmf } {
+        let (src, sw, sh) = picture.hidden.to_side(rgba, w, h)
+        let p = picture.hidden.DEFAULT
+        let suite = picture.attack.suite()
+        let n: u32 = 0
+        for scramble in 0..picture.hidden.SCRAMBLES {
+            for step in (if scramble == 0 { 2u64 } else { 5u64 })..picture.embed.BOOST.len() {
+                if free != none && told != none { break }
+                let made = picture.embed.embed_scrambled(src, sw, sh, k, p, picture.embed.BOOST[step], scramble)
+                let g = picture.image.Gray.from_rgba(made, sw, sh)
+                let a = free == none
+                let b = told == none
+                for m in 0..suite.len() {
+                    if !a && !b { break }
+                    let i = suite.len() - 1 - m
+                    let d = suite[i].1.apply(g)
+                    log.push_u32_le(n)
+                    log.push_u32_le(i.to_u32())
+                    if a {
+                        let snr = picture.read.snr_of(picture.read.read_gray(d, p), k)
+                        log.push_u32_le(snr.to_bits())
+                        a = snr >= picture.hidden.MARGIN
+                    } else { log.push_u32_le(none) }
+                    if b {
+                        let t = picture.read.tile_after(suite[i].1, sw, sh)
+                        let snr = picture.read.snr_of(picture.read.read_told(d, p, t), k)
+                        log.push_u32_le(snr.to_bits())
+                        b = snr >= picture.hidden.MARGIN
+                    } else { log.push_u32_le(none) }
+                }
+                if a { free = n }
+                if b {
+                    if picture.hidden.find(made, sw, sh) is .Some(f) { if std.slice.eq(f, k) { told = n } }
+                }
+                n = n + 1
+            }
+        }
+    }
+    let r: Vec<u8> = Vec.new()
+    r.push_u32_le(free)
+    r.push_u32_le(told)
+    for b in log { r.push(b) }
+    give(r, mut out)
+}

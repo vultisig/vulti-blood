@@ -47,6 +47,16 @@ of `blood/picture/README.md`.
 - **Two functions of read.rs are cut in two**, so that the seam can show
   what passes between the halves: `find_lattice` (`autocorrelation`,
   `peaks_of`), `decode` (`soft_bits`).
+- **`hide` tells its reader where the tile lies** (`told.blood`, not of the
+  Rust): it made the damage, so it knows. What lies there is tried first, and
+  with no key there the strength is given up; with one, the free reader's walk
+  is made over in its order and its budget, what is known not done twice. So a
+  strength is taken only if the free reader takes it, with the same number. It
+  could be refused where the free reader takes it, if the lattice that gives
+  the key lies more than 0.2 of a tile off: then the next, stronger one is
+  tried. `harness-picture_key/tests/told.rs` reads both ways and lists any.
+  The picture is read once more as it is given, by `find`; the Rust gives it
+  after the damages alone.
 - **The budget** is what is left of it, passed `mut`, and a step that would
   overspend fails with `Spent`; the Rust has a struct and an outer `None`.
 - **`V` is a struct** (`x`, `y`) where the Rust has `[f32; 2]`, and `Map` is
