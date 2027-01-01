@@ -17,7 +17,9 @@
 | Secrets | nothing found in the core's memory after the watch's calls; nothing unexplained in the instructions they run (both below, arm64, with what they do not see). The layer in C gives back no block and keeps no buffer unwiped (`checks/wear/wiped.sh`: 2,537 blocks over 1,653 calls; both broken copies caught). The Kotlin's own copies are as in the released app | Linux |
 | No test door | the library exports the 701 names of the app's Kotlin and nothing else (held against it at each build). The preview is another package | `wear/lib.sh` |
 | Look | the released screens in the Blood apps' red: launcher icon and the six colours (`wear/red.py`); a package with the released gold in it stops the build. Seen on the emulator: the icon as it starts, and its screens | [picture](watch-wear-red.png) |
-| Massive testing, real hardware | **none on hardware** | `../wear/watch-entry.md` |
+| Massive testing | fuzzed, cut, slow, without room, killed, pressed at random: 0 wrong, in programs and in two emulators | "Treated badly" below |
+| Real hardware | **none** | `../wear/watch-entry.md` |
+| Release build | `sh release/build.sh wear OUT`, followed from the docs on a bare Ubuntu 24.04: the same bytes there and here | "From a bare machine" below |
 | Store rules | the released app's own manifest and texts. Play wants arm64-v8a, there; a 32-bit watch gets nothing until armeabi-v7a is built | |
 
 ## On 0.0.27
@@ -32,6 +34,20 @@ The engine tests are x86-64, there with clang-18.
 | The recorded calls of 26.9 played to the arm64 library | 1,190, 0 wrong |
 
 **Correction.** Until today this page said four calls cost more than the Rust. `packSummary` was a fifth, on 0.0.25 too: 213,700 instructions a call against 18,400, and I had passed over it. The first call of a process that allocates in a certain way reads the environment for the runtime's settings, once, 0.4 million instructions; here that fell on `packSummary`. Its second call: 6,588 against 6,911.
+
+## Build 4438, counted whole (31 December, main 7c86390a, the pin 565f42c7)
+
+The core's sources for the watch are the same in 4440 and in the build below. 64-bit: 504,564 cases 0 wrong, 0 traps; 1,190 recorded calls 0; talk 3,360 checks each way 0; **26.9's engine tests 132 of 132 with both cores asked, 1,509 watch calls, 0 other answers** (`checks/wear/engine.sh`); moves 24 of 24, both ways; memory 15 of 15 programs on x86-64 and on arm64; wipes 2,537 blocks, both broken copies seen; pieces 0; constant time nothing unexplained; 0.467 of the Rust's instructions. 32-bit, by the fork's 756b3179 (no pin): 504,564 cases 0 wrong, talk 0, threads 3 of 3, memory of the watch's three programs clean.
+
+## From a bare machine
+
+1 January. A bare Ubuntu 24.04 (debootstrap, 200 MB) in a folder of its own, entered by `chroot`: no compiler, SDK, NDK, Gradle or cache in it; the same kernel and processor as this machine. Only what the docs name was put in: `git curl sudo python3 unzip ca-certificates`, JDK 17. Then `checks/ci/tools.sh` (`VB_NO_FETCH=1`, so the compiler was built: **the pin's bytes**, 15 minutes), `. /opt/vt-gate/env.sh`, the two names, `sh release/build.sh wear OUT`.
+
+**It failed four times, each now mended:** `release/wear.sh` never fetched the pinned SDK and NDK; `wear/verification-metadata.xml` had been written with a full cache and lacked 166 descriptions (`.module` files and three parents) that an empty one asks for; Gradle strips a library only where an NDK lies in the SDK's own folder, so the package was another there and the script's own check refused it (the library is stripped by the script now, and Gradle touches none); the bundle named the builder's folders and had its entries in the disk's order.
+
+**Now: exit 0, the release check 53 needles, 0 found. Twice there from empty caches, and once on the other system in another folder: the same bytes, all four files.** Commit 564d8542, build 4444: APK 4,134,655 bytes `bee29d7b…c729`, bundle 3,728,589 `450d6310…134f` (SHA-256, unsigned).
+
+Maven Central answered 429 (too many requests) for hours from this network: a build from nothing may have to be started again; what came is kept. The library of the watch in the package is 4438's to the byte (`90fc41fe…`).
 
 ## Memory (`checks/wear/residue.sh`)
 
@@ -51,6 +67,37 @@ The Mac's search (`mac/blood-ffi/residue_*.c`) for the parts the watch calls: ke
 **Pieces of 8 bytes in freed blocks** (`mac/blood-ffi/freed/pieces.sh`, x86-64): 0 places. A copy whose entries are not wiped: 5 places. The core before the mend gives 0 as well, as its fault showed in unoptimised builds only.
 
 The search does not see Java's copies.
+
+## What the built app leaves outside its memory (`checks/wear/left.py`)
+
+1 January 2027, 26.46 (4438), the emulator's twin of the package (debuggable, the same core library), on a rooted emulator of Wear OS 4. A test vault is made and helped, opened, its decoy opened, a code given. The program takes the share, its post-quantum part, the part key and the code pieces out of the running app's memory, as needles; ends the app by a frozen main thread's trace, a native fault and an exception; and looks for any 8 bytes in a row of a needle, raw, in hex, base64 or UTF-16, in every file under `/data` that is new or changed since before the vault was made, in the six log buffers, in the crash reports (tombstones, their memory words put back in order; dropbox; traces) and in what `dumpsys` says of it.
+
+- **101 places, 7.3 MB: 0 found.** A secret put by hand into a log, a file of the app and a dump: all three seen.
+- Its own files: the sealed share (5,560 bytes), the sealed ML-DSA seed (60), the phone's name in plain (`phones.xml`, as the released app), two of Android's profiles. Its own log lines say "watch link: connected" or "ended" and the token's strength, no name and no secret.
+- In the app's own memory the share is found, in Kotlin's text of its state: the released app's program, not the core's.
+- **Not seen:** a fault in the middle of a call (the system writes down the stack then, with either library); a real watch; the picture that the system keeps of the last screen was not read (the screen shows a phone's name at most).
+
+## Treated badly (`checks/wear/hard`)
+
+The released watch engine with the Blood library in a process of its own, as the watch app; the released phone with the Rust; the link's messages between them altered. The states are in files, written as `WatchSecrets.kt` does. The same questions to a watch with the Rust.
+
+| | Blood | The Rust |
+|---|---|---|
+| A whole session, one field of a message wrong (a bit, a length, a type, missing, doubled): 5,000 joins and 5,000 asks | 0 wrong, no end of the app or of a session | the same answer by its kind in 9,991; the 9 others turn on the run's own random keys, both ways |
+| One message of a join altered, lost, doubled, or a foreign one before it: 300 vaults | each added in the end and opens | the same |
+| The link cut at the 1st to the 60th message | 60 of 60 | 60 of 60 |
+| Each message up to 0.12 s late: 20 | 20 of 20 | 20 of 20 |
+| No room for the share, or for half of it: 20 of 60 | each refused, the first vault's share untouched, added with room | 4 of 12, the same |
+| Killed at any moment of a join | 200: a share there and whole, or none; where the phone was told yes, there; all opened after | 60, the same |
+| Killed while it saves again and again: 200 | the old state or the new one, whole, each time (15 times a file half written beside it) | 200, the same |
+
+A store that writes in place is caught (13 of 40). The texts of a refusal differ where a public share is no JSON ("the JSON does not read" for serde's own words): they go to the phone as a reason and are shown to nobody.
+
+**The package's twin, in the two emulators** (`hard/emulators.sh`): no room in the shares' folder as the app sees it: refused with "No space left on device", the phone told no, the share from before untouched, added again with room. Killed 12 times in the second half of a join (a join takes more than a minute there): 3 before its share was saved, 9 after, no share lost or cut short, the app started each time, and a vault was added after. Presses: 1,239 in one run, which the emulator's own system screen ended by crashing; a second run was stopped by hand after an hour, its presses not counted, that screen having crashed 339 times (Google's services are switched off there). Our app: no crash in either. In both the presses found "…" and Stop, so the help ended, as it should.
+
+**As the released app does, with either library:** after a damaged message the watch waits up to a minute for its share and passes over a new question; the phone asks again when the watch app comes to the front. Stop ends the help for every vault at once.
+
+**Not done:** a whole disk with no room (it ends the emulator's Bluetooth before the app saves anything); the power going while it saves; two watches; a real one.
 
 ## Constant time (`checks/wear/ct/run.sh`)
 
