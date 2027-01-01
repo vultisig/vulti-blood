@@ -114,3 +114,33 @@ iPhone, Android: checked. Looked at in the browser's build: phone and laptop, da
 none, some 50 seconds each, and without a vault five and a half minutes.
 
 **Not looked at:** a page with a vault in light, and nothing of it on a real Mac, Windows, Linux or phone. The Metal driver's memory and the energy are not measured.
+
+## 2027-01-01: what a picture costs
+
+Found on the owner's iPhone Air (4462): 14 to 22 % of a core for the locked home at rest. The whole page was built, laid out and measured for each picture of the rings.
+
+**In the app, all systems:**
+- **What stands still is kept** (`kept` in `screens/motion.blood`, the toolkit's `begin_memo`): the page's words and buttons, the grid, the rings, the shields. Kept only as long as nothing but
+  the clock of the sky moved: every message, every turn of work and every event of a phone that is no tick makes it anew (`App.page_turn`). The search field is never kept.
+- The grid is one part of the page, no more sixty. A sign's measures are read from their table without a copy of it, a stroke's colour is mixed once for a line of them, and the badges' places in the
+  page are found once.
+
+| Linux, release, without a window, 640 by 760, one vault | Before | After |
+|---|---|---|
+| Instructions for a picture, the first minute | 2.05 million | 0.89 million |
+| Processor of one core, 5 minutes, display of 60 / 120 | 0.73 / 1.23 % | 0.36 / 0.57 % |
+| The steady rings alone | 0.28 % | 0.17 % |
+| Peak memory | 13.7 MB | 13.6 MB |
+
+"After" has the layout kept as the real windows have it; the measuring program's own text path does not by itself.
+
+**The same pictures:** the browser's build of before and of after on one clock that is stepped by hand, ten moments in 50 seconds, phone and laptop: no pixel differs, without a vault (dark, light); with two
+vaults (light) none did before the grid became one part, and that was not looked at again. A test compares the kept page with one built anew, part by part.
+
+**A fault beside it, mended:** on the iPhone the sky lay as much too high as the status bar is high until the screen was touched for the first time: beside the rings, and through words.
+
+**For the phones' clock** (`vulti-wip/steady-clock`, wants the toolkit's `REQ_STEADY`, not in a pin yet): while only the steady rings move the iPhone woke the app with every beat of its display, up to
+120 a second, for 30 pictures. With it the display's clock goes at 30 then, and Android sleeps in between.
+
+**Not measured:** a phone, a Mac, Android.
+
