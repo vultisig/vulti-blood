@@ -66,6 +66,8 @@ vault: neither is any more. It starts on iOS 17. With the Files sheet of an expo
 - A press on a button may do nothing now and then on a busy computer: **look that it has worked; if not, press again**, Lock above all. Nothing is
   lost. Mended in 4443 on "Back up your vault"; seen once more since, on Unlock, and not again in 1,092 starts made to find it. The mend for all
   buttons comes with the next toolkit pin.
+- On a screen at 100 % (Windows at 100 %, a Mac on an ordinary monitor) the line between two rows of the list can be missing. Looks alone. Mended on
+  main in 4450 (e073d616), which is in no package of this round.
 - Windows: a link after a sleep or a change of Wi-Fi: mended in 4443, please try. Shown on real Windows: the app is told of both. Not shown: two
   devices that find each other again after it.
 - Linux: the AppImage cannot be used by an AI agent, and says so.
