@@ -121,7 +121,8 @@ def compare(ship, driver):
             raise ValueError(f"{path}: wrong entry points")
         if not wanted and b"walk FOLDER SCRIPT" in Path(path).read_bytes():
             raise ValueError("walk help in the program without the driver")
-    bad = a - b
+    # The program that ships has these besides (mac/ui-shell/no_dumps_apple.c): no crash file. The tests' one keeps its crash files.
+    bad = Counter({k: n for k, n in (a - b).items() if not k[0].startswith("vulti_no_dumps")})
     print(f"{sum(a.values())} functions without driver, {sum(b.values())} with driver, {sum(bad.values())} differ")
     if bad:
         raise ValueError("changed or missing: " + ", ".join(key[0] for key in list(bad)[:5]))

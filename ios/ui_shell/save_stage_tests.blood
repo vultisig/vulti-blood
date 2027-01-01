@@ -14,6 +14,13 @@ test "Files staging has one private source and never touches the chosen destinat
         assert std.sys.Fs.stat("$temp/vulti-save")?.mode & 0o777 == 0o700
         let next = stage(temp, "two.txt", [3]) ?? { assert false; return }
         assert !std.sys.Fs.exists(path)? && std.sys.Fs.read(next)? == [3u8]
+        // A preview lies beside it, and neither takes the other along.
+        std.sys.Fs.create_dir_mode("$temp/vulti-preview", 0o700)?
+        std.sys.Fs.write("$temp/vulti-preview/before.pdf", [7])?
+        let seen = look(temp, "seen.pdf", [4]) ?? { assert false; return }
+        assert seen == "$temp/vulti-look/vulti-preview/seen.pdf" && std.sys.Fs.exists(next)?
+        assert looked(temp) && looked(temp) && !std.sys.Fs.exists(seen)? && std.sys.Fs.exists(next)?
+        assert !std.sys.Fs.exists("$temp/vulti-preview")? && !std.sys.Fs.exists("$temp/vulti-look")?
         assert clear(temp) && clear(temp)
         assert !std.sys.Fs.exists(next)? && std.sys.Fs.read(target)? == [9u8]
     }

@@ -496,9 +496,9 @@ fn value(s: Sheet, mut v: ui.View<Tap>, room: f32, key: str, label: str, shown: 
     v.row(key, ui.Box { h: .Fixed { pt: s.sizes.value_height() }, align: .Center }) { mut v =>
         v.col("words", ui.Box { w: .Fill }) { mut v =>
             app.look.say(mut v, "l", label, s.sizes.small, ui.FACE_REGULAR, c.dim)
-            app.look.say(mut v, "v", app.look.fit(mut v, shown, app.look.font(s.sizes.body, ui.FACE_REGULAR), std.num.max(0.0, room - 72.0)), s.sizes.body, ui.FACE_REGULAR, c.word)
+            app.look.say(mut v, "v", app.look.fit(mut v, shown, app.look.font(s.sizes.body, ui.FACE_REGULAR), std.num.max(0.0, room - 80.0)), s.sizes.body, ui.FACE_REGULAR, c.word)
         }
-        app.look.copy(mut v, copy, false, c, move msg)
+        app.look.copy(mut v, copy, false, c, move msg, 48.0)
     }
 }
 

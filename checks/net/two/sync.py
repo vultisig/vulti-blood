@@ -1,0 +1,163 @@
+"""sync.py VULTI_UI TOOLS NEW_FOLDER WAY LOGINS PART [N]: how fast two real apps sync, from the press on one to the login on the other, over a crossing of its own on this machine.
+TOOLS: a folder with tailcat-peer, iroh-relay (../iroh/README.md) and wire (cc -O2 wire.c). Needs root. Nothing leaves the machine: three network namespaces (two devices, the relays) and
+between them `wire`, which keeps each packet back. CROSSING=100: ms there and back between the two, by the relay and direct alike. VAULTS=FOLDER keeps the made vaults for the next run.
+WAY: tr tailcat by its relay, t tailcat with direct ways, i iroh. PART: change (save, change, delete), many (20 in a row, both at once), open (BEHIND=1,100,1000), file (KB=1000,...), make (the vault alone), code (a code asked for by the locked one: to shown, and
+from Share to there), beside (a login saved while a file goes). BESIDE=KB: with a file of that size begun half a second before, in `code` too.
+Both apps wait as the window waits (blood/ui_app/paced.blood). Not in it: the display's own beat and the graphics card. One clock for both. Test vaults alone, made here.
+Each line: what, how many of how many came, ms median and worst, all of them."""
+import ctypes, json, os, pathlib, shutil, signal, statistics, subprocess, sys, time
+HERE = pathlib.Path(__file__).resolve().parent; V = "blood test one"; HOSTS = [f"{n}.relay.n0.iroh.link" for n in ("use1-1", "usw1-1", "euc1-1", "aps1-1")]
+now = lambda: int(time.time() * 1000)
+if os.environ.get("INSIDE") != "1":
+    os.environ["INSIDE"] = "1"; os.execvp("unshare", ["unshare", "-m", "--propagation", "private", sys.executable, "-I", *sys.argv])
+ui, tools, new, way, logins, part = os.path.abspath(sys.argv[1]), pathlib.Path(sys.argv[2]).absolute(), pathlib.Path(sys.argv[3]).absolute(), sys.argv[4], int(sys.argv[5]), sys.argv[6]
+N = int(sys.argv[7]) if len(sys.argv) > 7 and sys.argv[7].isdigit() else 10; KB = [int(x) for x in os.environ.get("KB", "1000,10000,16000").split(",")]; cross = float(os.environ.get("CROSSING", "100")); new.mkdir(parents=True)
+libc = ctypes.CDLL(None, use_errno=True); kids = []
+def sh(*a, **k): return subprocess.run(a, check=True, capture_output=True, text=True, **k).stdout
+def inside(p, c): return ["nsenter", "-t", str(p.pid), "-n", *c]
+def start(c, **k): p = subprocess.Popen(c, start_new_session=True, **k); kids.append(p); return p
+def stop():
+    for p in reversed(kids):
+        if p.poll() is None:
+            try: os.killpg(p.pid, signal.SIGTERM)
+            except ProcessLookupError: pass
+    for p in kids:
+        try: p.wait(3)
+        except subprocess.TimeoutExpired: os.killpg(p.pid, signal.SIGKILL); p.wait()
+def net():
+    """The places, the wire, tailcat's relay and iroh's four; what the apps' environment gets."""
+    ns = [start(["unshare", "-n", "sleep", "100000"]) for _ in "abr"]; time.sleep(.3)
+    log = open(new / "wire.log", "w"); w = start([str(tools / "wire"), str(int(cross * 500)), str(int(cross * 250)), *(f"/proc/{p.pid}/ns/net" for p in ns)], stdout=log)
+    while "up" not in (new / "wire.log").read_text(): time.sleep(.05); assert w.poll() is None, "the wire"
+    for p in ns: sh(*inside(p, ["ip", "link", "set", "lo", "up"]))
+    for i in range(4): sh(*inside(ns[2], ["ip", "addr", "add", f"198.51.100.{131 + i}/32", "dev", "wire0"]))
+    k = new / "net"; k.mkdir()
+    peer = start(inside(ns[2], [str(tools / "tailcat-peer"), "serve", "-file", str(k / "real.json")]), stdin=subprocess.PIPE, stdout=open(k / "peer.log", "w"), stderr=subprocess.STDOUT, env={**os.environ, "VN_RELAY_IP": "198.51.100.130", "VN_RELAY_PORT": "9443"})
+    for _ in range(100):
+        if (k / "real.json").exists() and (k / "real.json").stat().st_size: break
+        time.sleep(.1); assert peer.poll() is None, (k / "peer.log").read_text()
+    time.sleep(.2); r = json.loads((k / "real.json").read_text()); (k / "root.pem").write_text(r["derp_tls_cert"])
+    (k / "area.json").write_text(json.dumps({"RegionID": 900, "RegionCode": "test", "RegionName": "Test", "Nodes": [{"Name": "900a", "RegionID": 900, "HostName": "198.51.100.130", "IPv4": "198.51.100.130", "IPv6": "none", "STUNPort": r.get("stun_port", -1), "DERPPort": r["derp_tls_port"]}]}))
+    (k / "hosts").write_text("127.0.0.1 localhost\n" + "".join(f"198.51.100.{131 + i} {h} {h}.\n" for i, h in enumerate(HOSTS))); q = lambda *a: sh("openssl", *a, cwd=k)
+    q("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", "2", "-subj", "/CN=a root of this test", "-addext", "basicConstraints=critical,CA:TRUE", "-keyout", "ca.key", "-out", "ca.pem")
+    q("req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-subj", "/CN=relay", "-keyout", "key.pem", "-out", "csr")
+    (k / "ext").write_text("subjectAltName=" + ",".join("DNS:" + h for h in HOSTS) + "\nextendedKeyUsage=serverAuth\n"); q("x509", "-req", "-in", "csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-days", "2", "-extfile", "ext", "-out", "cert.pem")
+    (k / "roots").write_text(pathlib.Path("/etc/ssl/certs/ca-certificates.crt").read_text() + (k / "ca.pem").read_text())
+    for a, b in (("hosts", "/etc/hosts"), ("roots", "/etc/ssl/certs/ca-certificates.crt")): sh("mount", "--bind", str(k / a), b)
+    # One relay is up: of four just as far away a device would take another home at each start, and two that both moved while apart do not meet (reports/net/ways.md).
+    for i, h in list(enumerate(HOSTS))[:1]:
+        (k / f"relay{i}.toml").write_text(f'enable_relay = true\nhttp_bind_addr = "198.51.100.{131 + i}:80"\nenable_metrics = false\nenable_quic_addr_discovery = false\nrelay_urls = ["https://{h}./"]\n[tls]\nhttps_bind_addr = "198.51.100.{131 + i}:443"\nhostname = "relay"\ncert_mode = "Manual"\nmanual_cert_path = "{k}/cert.pem"\nmanual_key_path = "{k}/key.pem"\nprod_tls = false\n')
+        start(inside(ns[2], [str(tools / "iroh-relay"), "--config-path", str(k / f"relay{i}.toml")]), stdout=open(k / f"relay{i}.log", "w"), stderr=subprocess.STDOUT)
+    time.sleep(.6); assert all(p.poll() is None for p in kids), "a relay did not start"
+    env = {x: y for x, y in os.environ.items() if x.lower() not in ("ssl_cert_file", "ssl_cert_dir", "https_proxy", "http_proxy", "all_proxy", "no_proxy")}
+    return ns, {**env, "VULTI_AREA": str(k / "area.json"), "VULTI_ROOTS": str(k / "root.pem"), "VULTI_THREADS": "1", "VULTI_STAMPS": "1", "VULTI_WINDOW": "1"}
+def walk(ns, env, w, home, name, script, mode=way, **more):
+    (new / f"{name}.txt").write_text(script)
+    return start(inside(ns["ab".index(w)], [ui, "walk", str(home), str(new / f"{name}.txt")]), stdout=open(new / f"{name}.log", "wb"), stderr=subprocess.STDOUT,
+                 env={**env, **({"VULTI_NET": mode} if mode else {}), "VULTI_NAME": f"Mac {w.upper()}", "VULTI_XFER": str(more.get("x", home / "kit")), "VULTI_LINK": str(new / "link")})
+def rows(name): return [(l.startswith("ok"), l.split()[1] if len(l.split()) > 1 else "", int(l.rsplit("@", 1)[1]), l) for l in (new / f"{name}.log").read_text(errors="replace").splitlines() if l[:5] in ("ok   ", "FAIL ") and "  @" in l]
+def vaults(ns, env):
+    """Two devices of one vault with `logins` logins, made over this very network, by both libraries, so that each knows where the other is. Kept in VAULTS, if that is said."""
+    keep = pathlib.Path(os.environ["VAULTS"]).absolute() / str(logins) if "VAULTS" in os.environ else new / "vault"
+    if (keep / "done").exists():
+        for w in "ab": shutil.copytree(keep / w, new / w)
+        (new / "link").mkdir(exist_ok=True); return new / "a", new / "b"
+    v = keep; x = v / "x"; x.mkdir(parents=True); (new / "link").mkdir(); a, b = v / "a", v / "b"
+    A = f"wait\tlocked\t8\npress\tAdd vault\npress\tThis computer, a phone\npress\tContinue\ntype\tVault name\t{V}\ntype\tVault name again\t{V}\npress\tCreate vault\nwait\tshowqr\t15\nrest\t0.3\nsavekey\t/x/pic.png\nwait\temergencyformtrue\t60\nshown\tMake an emergency key\t5\npress\tMake key\nwait\tpicturemadeon,emergencypicture\t9\nshown\tMade on Mac B\t100\nshown\tCheck key\t20\nsavekey\t/x/picture.png\npress\tCheck key\ndrop\t/x/picture.png\nwait\tfinished\t30\nshown\tYour vault is ready\t5\npress\tDone\nwait\tunlocked\t5\nrest\t1\nbenchlogins\t{logins}\ncount\t{logins}\t60\nrest\t{8 + logins // 300}\nlock\nwait\tlocked\t9\nrest\t1\nend\n"
+    B = f"wait\tlocked\t8\nwaitfile\t/x/pic.png\t30\ndrop\t/x/pic.png\nwait\temergencyformtrue\t60\npress\tMake key\nwait\temergencypicture\t9\npress\tCoast picture 2\nshown\tWaiting for every device to get this picture\t100\nshown\tCheck key\t60\nshown\tChecked on Mac A\t60\npress\tDone\nwait\tunlocked\t5\ncount\t{logins}\t120\nrest\t5\nlock\nwait\tlocked\t9\nrest\t1\nend\n"
+    ps = [walk(ns, env, "a", a, "make-a", A, "ti", x=x), walk(ns, env, "b", b, "make-b", B, "ti", x=x)]
+    for p, n in zip(ps, ("make-a", "make-b")):
+        p.wait(280); bad = [r[3] for r in rows(n) if not r[0]]
+        if bad or p.returncode: raise SystemExit(f"sync: the vault was not made: {n}, exit {p.returncode}: {bad[:3]}")
+    # One was there first: the first sync, from the vault being ready on both to all of it on the second.
+    ra, rb = rows("make-a"), rows("make-b"); t = next(r[2] for r, q in zip(ra[1:], ra) if r[1] == "benchlogins"); print(f"     made: {logins} logins on one, all on the other {next(r[2] for r in rb if r[1] == 'count') - t} ms after they were saved there", flush=True)
+    for h in (a, b): (h / "kit").mkdir(exist_ok=True); shutil.copy(x / "picture.png", h / "kit")
+    (v / "done").write_text(""); return vaults(ns, env) if "VAULTS" in os.environ else (a, b)
+OPEN = f"wait\tlocked\t8\ndrop\t/x/picture.png\nwait\temergencyopen\t20\ntype\tVault name\t{V}\npress\tOpen\nwait\tunlocked\t30\n"
+def say(what, v, n):
+    g = sorted(x for x in v if x is not None); print(f"{what}\t{len(g)} of {n}\tmedian {statistics.median(g) if g else '-'}\tworst {g[-1] if g else '-'}\t{v}", flush=True)
+def pair(ns, env, homes, lines, name):
+    t = {}; ps = [walk(ns, env, w, h, f"{name}-{w}", OPEN + "\n".join(lines[w]) + "\nend\n") for w, h in zip("ab", homes)]
+    for p, w in zip(ps, "ab"): p.wait(1500); t[w] = rows(f"{name}-{w}")
+    return t
+class Table:
+    """Two scripts that keep one timetable: `press` at a time, `sees` from before it."""
+    def __init__(self, t0): self.t0 = t0; self.l = {"a": [], "b": []}; self.want = []; self.press = {}
+    def at(self, w, s): self.l[w].append(f"at\t{self.t0 + int(s * 1000)}")
+    def add(self, w, *x): self.l[w] += x
+    def began(self, w, what): self.press.setdefault(what, []).append((w, len(self.l[w]) - 1))
+    def look(self, w, line, what, s): self.l[w].append(line); self.want.append((w, len(self.l[w]) - 1, what, self.t0 + int(s * 1000)))
+    def result(self, r, n):
+        out = {}; skip = OPEN.count("\n"); seen = {}
+        # From the press itself, which may have waited for its button.
+        def start(what, t):
+            k = what.split(" (")[0]; i = seen.setdefault(what, 0); seen[what] += 1
+            if k not in self.press: return t
+            w, at = self.press[k][i]; x = r[w][skip + at] if len(r[w]) > skip + at else None
+            return int(x[3].split("from=")[1].split()[0]) if x and x[0] else None
+        for w, i, what, t in self.want: x = r[w][skip + i] if len(r[w]) > skip + i else None; t = start(what, t); out.setdefault(what, []).append(x[2] - t if x and x[0] and t else None)
+        for k, v in out.items(): say(f"{way} {logins} {k}", v, len(v))
+        bad = [x[3] for w in "ab" for x in r[w] if not x[0]]
+        if bad: print("     wrong:", len(bad), bad[:3])
+def form(host, word): return ["nav\tadd", f"type\t#0\t{host}", "type\t#1\tzed", f"type\t#2\t{word}"]
+try:
+    ns, env = net(); a, b = vaults(ns, env); base = 6 + logins / 1000 * 1.5; slow = 1 + logins / 5000
+    if part == "change":
+        T = Table(now() + int(base * 1000)); s = 0
+        for i in range(N):
+            w, o = ("ab", "ba")[i % 2]; h = f"s{i}.example"
+            for what, lines, look in (("save", form(h, f"Test-{i}!one"), f"seen\t{h}\tTest-{i}!one\t9"), ("change", [f"open\t{h}", "press\tEdit", f"type\t#2\tTest-{i}!two"], f"seen\t{h}\tTest-{i}!two\t9"), ("delete", [f"open\t{h}", "press\tDelete"], f"gone\t{h}\t9")):
+                T.at(w, s); T.add(w, *lines); s += .55 * slow; T.at(w, s); T.add(w, "press\tDelete\t2" if what == "delete" else "press\tSave\t2"); T.began(w, what); T.at(o, s - .2 * slow); T.look(o, look, what, s); T.look(w, look, what + " (here)", s); s += 1.05 * slow
+        for w in "ab": T.at(w, s + 1)
+        T.result(pair(ns, env, (a, b), T.l, "change"), N)
+    elif part == "many":
+        T = Table(now() + int(base * 1000)); s = 0; k = max(1, N // 5)
+        for r in range(k):
+            for i in range(20): T.add("a", *form(f"m{r}x{i}.example", "Test-many!1")) if i else (T.at("a", s), T.add("a", *form(f"m{r}x0.example", "Test-many!1"))); T.add("a", "press\tSave", "rest\t0.05")
+            T.at("b", s - .3); T.look("b", f"count\t{logins + 20 * (r + 1)}\t40", "20 in a row, the last there (from the first key)", s); T.look("a", f"count\t{logins + 20 * (r + 1)}\t40", "20 in a row, all here", s); s += 14 * slow
+        c = logins + 20 * k
+        for r in range(N):
+            for w in "ab": T.at(w, s); T.add(w, *form(f"{w}{r}both.example", f"Test-both!{w}")); T.at(w, s + 2 * slow); T.add(w, "press\tSave")
+            s += 2 * slow
+            for w, o in ("ab", "ba"): T.look(w, f"seen\t{o}{r}both.example\tTest-both!{o}\t9", "both at once, the other's here", s)
+            s += 2.5 * slow
+        for w in "ab": T.at(w, s + 1)
+        T.result(pair(ns, env, (a, b), T.l, "many"), N)
+    elif part == "open":
+        for more in [int(x) for x in os.environ.get("BEHIND", "1,100,1000").split(",")]:
+            got, front = [], []
+            for i in range(N):
+                d = new / f"o{more}-{i}"; d.mkdir(); [shutil.copytree(h, d / h.name) for h in (a, b)]; n = logins + more
+                pa = walk(ns, env, "a", d / "a", f"o{more}-{i}-a", OPEN + f"addmany\t{more}\tnew\ncount\t{n}\t20\nrest\t90\nend\n"); z = time.time() + 60
+                while not any(r[1] == "count" for r in rows(f"o{more}-{i}-a")) and time.time() < z: time.sleep(.1)
+                time.sleep(1 + n / 2500)
+                pb = walk(ns, env, "b", d / "b", f"o{more}-{i}-b", OPEN + f"count\t{n}\t25\nend\n"); pb.wait(60); os.killpg(pa.pid, signal.SIGTERM); pa.wait(); r = rows(f"o{more}-{i}-b")
+                u, z = r[5], r[6] if len(r) > 6 else None; got.append(z[2] - u[2] if z and z[0] else None); shutil.rmtree(d)
+            say(f"{way} {logins} opened, {more} behind: list there to in step", got, N)
+    elif part in ("code", "beside"):
+        T = Table(now() + int(base * 1000)); s = 0; beside = int(os.environ.get("BESIDE", "0")); M = "ada@mail.example · 2FA"
+        def file(i, s):
+            if beside: f = new / f"b{i}.bin"; f.write_bytes(os.urandom(min(beside * 1000, 1 << 24))); T.at("a", s - .9); T.add("a", f"give\t{f}", "press\tSave\t3")
+        said = f", beside a file of {beside} KB" if beside else ""
+        if part == "beside":
+            for i in range(N): file(i, s + 1); T.at("a", s + .9); T.add("a", *form(f"n{i}.example", f"Test-{i}!n")); T.at("a", s + 1.2); T.add("a", "press\tSave\t2"); T.began("a", "a login" + said); T.at("b", s + .5); T.look("b", f"seen\tn{i}.example\tTest-{i}!n\t15", "a login" + said, s); s += float(os.environ.get("EACH", "6"))
+        else:
+            for w in "ab":
+                k = new / w / "kit"
+                for n, j in (("code", {"type": "add-code", "host": "www.amber.example", "username": "ada@mail.example", "text": "otpauth://totp/amber.example:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=amber.example"}), ("query", {"type": "query", "host": "www.amber.example"}), ("used", {"type": "used", "host": "www.amber.example", "username": "ada@mail.example"})): (k / f"{n}.json").write_text(json.dumps(j))
+            T.at("a", s); T.add("a", *form("www.amber.example", "Test-1!amber"), "type\t#1\tada@mail.example", "press\tSave\t2", "rest\t1", "browser\t/x/code.json"); T.at("b", s + 5); T.add("b", "lock", "wait\tlocked\t5"); s += 9
+            for i in range(N):
+                file(i, s); T.at("b", s); T.add("b", "browser\t/x/query.json", "browser\t/x/used.json"); T.at("a", s - .05) if beside else T.at("a", s - .3); T.look("a", f"shown\t{M}\t9", "a code: asked to shown" + said, s)
+                T.add("a", "press\tShare\t3"); T.began("a", "a code: Share to there" + said); T.look("b", "coded\t9", "a code: Share to there" + said, s); T.add("a", "press\tDone\t12"); s += float(os.environ.get("EACH", "9.5"))
+        for w in "ab": T.at(w, s + 1)
+        T.result(pair(ns, env, (a, b), T.l, part), N)
+    elif part == "file":
+        for kb in KB:
+            T = Table(now() + int(base * 1000)); s = 0; n = kb * 1000 if kb * 1000 <= 1 << 24 else 1 << 24; est = float(os.environ.get("EACH", 2.5 + n / 1.5e6))
+            for i in range(N):
+                w, o = ("ab", "ba")[i % 2]; f = new / f"f{kb}-{i}.bin"; f.write_bytes(os.urandom(n)); T.at(w, s); T.add(w, f"give\t{f}", "press\tSave\t3"); T.began(w, f"file of {n} bytes: added here to open there"); T.at(o, s - .3); T.look(o, f"whole\t{f.name}\t{n}\t{est * 2}", f"file of {n} bytes: added here to open there", s); s += est
+            for w in "ab": T.at(w, s + 1)
+            T.result(pair(ns, env, (a, b), T.l, f"file{kb}"), N)
+finally:
+    stop()
+print("wire:", (new / "wire.log").read_text().splitlines()[-1])

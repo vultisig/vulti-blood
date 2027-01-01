@@ -256,7 +256,7 @@ test "a window with a bell does not look for what rings: the helpers' door; with
     s.system.front = 0
 }
 
-test "the idle lock: after 15 minutes, 25 while somebody is asked, and not in the middle of a run or of a grant's time" {
+test "the idle lock: after 15 minutes, 25 while somebody is asked or a run stands still, and not in a grant's time" {
     assert !app.autolock.due(900000, false, false) && app.autolock.due(900001, false, false)
     assert !app.autolock.due(1500000, false, true) && app.autolock.due(1500001, false, true)
     assert !app.autolock.due(99999999, true, false) && !app.autolock.due(99999999, true, true) && !app.autolock.due(0, false, false)
@@ -274,9 +274,19 @@ test "the idle lock: after 15 minutes, 25 while somebody is asked, and not in th
             assert !locks(mut s, 5000000)
             s.synced_at = s.now - 901
             assert locks(mut s, 5000000)
+            // A run with another device: from its last message on, as long as an ask.
             s.flow.turn = .Partial
             assert !locks(mut s, 5000000)
+            s.now += 1500
+            assert !locks(mut s, 5000000)
+            s.flow.ch.got += 1
+            assert !locks(mut s, 5000000)
+            s.now += 1500
+            assert !locks(mut s, 5000000)
+            s.now += 1
+            assert locks(mut s, 5000000) && !locks(mut s, 1500000)
             s.flow.turn = .None
+            s.synced_at = s.now - 901
             // An agent's access holds it off until it ends.
             s.system.grant = .Some(app.system.Grant { count: 1, until_ms: (s.now + 60) * 1000 })
             assert !locks(mut s, 5000000)
@@ -387,6 +397,29 @@ test "the Mac sleeps, its screen locks or another account comes: the vault is lo
             assert s.todo.is_empty()
             s.end_app()
         }
+    }
+}
+
+fn woken(wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> bool { std.sync.Shared.with_mutex<app.device.Files, bool>(wire, |mut f: app.device.Files| -> bool { f.take("woke.Mac A").is_some() }) }
+
+test "the computer slept and runs again: the vault stays locked, and the road is told; one that wakes alone locks nothing" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+        let s = app.screens_tests.full(0)?
+        let told = std.sync.Shared.new_mutex<Told>(Told { events: [.Woke] })
+        defer std.sync.Shared.release_mutex<Told>(move told)
+        let unlocked = s.open.unlocked
+        assert !woken(b.wire)
+        provide { Mac(told, unlocked) } { s.heed() }
+        assert woken(b.wire) && s.open.there() && !s.heeding
+        let night = std.sync.Shared.new_mutex<Told>(Told { events: [.Sleep, .Woke] })
+        defer std.sync.Shared.release_mutex<Told>(move night)
+        provide { Mac(night, unlocked) } { s.heed() }
+        assert !woken(b.wire) && !s.open.there()
+        provide { Mac(night, unlocked) } { s.heed() }
+        assert woken(b.wire) && !s.open.there() && s.screen == .Locked && !s.heeding
+        s.end_app()
     }
 }
 

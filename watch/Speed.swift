@@ -44,7 +44,7 @@ private func time(_ name: String, _ body: () throws -> Void) throws {
     _ = try run(1)
     let n = max(1, min(20_000, Int(20_000 / max(1, try run(3)))))
     let all = try (0..<21).map { _ in try run(n) }.sorted()
-    print("\(name)\t\(String(format: "%.2f", all[10]))\t\(String(format: "%.2f", all[0]))\t\(n)")
+    print("\(name)\t\(String(format: "%.4f", all[10]))\t\(String(format: "%.4f", all[0]))\t\(n)")
 }
 
 /// Prints `call <tab> median <tab> fastest <tab> calls a run`, in microseconds; the last line is `done`.

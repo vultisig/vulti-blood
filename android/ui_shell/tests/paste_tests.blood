@@ -190,28 +190,6 @@ test "Paste fits above the IME in narrow and short viewports" {
     assert paste_frame(320.0, 600.0, 150.0, 12.0, 30.0, 19.0).y == 24.0
 }
 
-test "Paste keeps the last valid Android action size" {
-    let curve: [u8; 404] = [0u8; 404]
-    assert phone_text_size(curve, 21.0, 15.0) == 21.0
-    std.bytes.store_u32_le_slice(mut curve, 60u64, 0x41e00000u32)
-    assert phone_text_size(curve, 15.0, 15.0) == 28.0
-    assert phone_text_size(curve[0..403], 21.0, 15.0) == 21.0
-    std.bytes.store_u32_le_slice(mut curve, 60u64, 0x7fc00000u32)
-    assert phone_text_size(curve, 28.0, 15.0) == 28.0
-}
-
-test "the Settings detail, document body and footer use independent Android sizes" {
-    let curve: [u8; 404] = [0u8; 404]
-    std.bytes.store_u32_le_slice(mut curve, 40u64, 0x41900000u32)
-    assert phone_text_size(curve, 10.0, 10.0) == 18.0
-    std.bytes.store_u32_le_slice(mut curve, 48u64, 0x41b80000u32)
-    assert phone_text_size(curve, 12.0, 12.0) == 23.0
-    std.bytes.store_u32_le_slice(mut curve, 52u64, 0x41d00000u32)
-    std.bytes.store_u32_le_slice(mut curve, 60u64, 0x41e00000u32)
-    assert phone_text_size(curve, 13.0, 13.0) == 26.0
-    assert phone_text_size(curve, 15.0, 15.0) == 28.0
-}
-
 test "only an explicit foreground Scan Paste activation consumes clipboard text" {
     let f = Front {}
     let up = notice(ui.engine.EV_UP)

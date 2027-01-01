@@ -7,6 +7,7 @@ struct Open { there_: bool = true }
 fn Open.there(o: Open) -> bool { o.there_ }
 struct Flow { turn: Turn = .None }
 fn Flow.on(f: Flow) -> bool { f.turn != .None }
+fn Flow.holds(f: Flow) -> bool { f.on() }
 struct Sharing { setup: Flow = Flow {}, adding: Flow = Flow {}, renaming: Flow = Flow {}, share: Flow = Flow {}, joining: Flow = Flow {} }
 struct Ssh { shown: Option<u64> = .None }
 struct Bots { shown: Vec<u64> = [] }
@@ -24,6 +25,9 @@ pub struct App {
     finish: bool = false
     held: bool = false
     look_idle: bool = false
+    steps_seen: u64 = 0
+    steps_at: u64 = 0
+    running: Vec<Run> = []
     now: u64 = 100000
     synced_at: u64 = 0
     opened_at: u64 = 0
@@ -32,9 +36,13 @@ pub struct App {
     stops: u64 = 0
     turns: u64 = 0
 }
+struct Run { opens: bool }
+fn App.is_running(s: App, _what: str) -> bool { false }
+fn App.run_steps(s: App) -> u64 { 1 }
 struct Front {
     s: App = App {}
     presence: Presence = .Visible
+    gone: u64 = 0
     touched: u64 = 0
     finger: Option<u64> = .None
     had: Option<u64> = .None
@@ -204,18 +212,61 @@ test "under the app's own picker leaving does not lock, and the idle timer does,
     assert f.s.drops == 1
 }
 
-test "a pair under a picker is not cut off, and an ask has its ten minutes more" {
-    let f = Front {}
+test "a pair under a picker is not cut off for a quarter of an hour, and an ask has its ten minutes more" {
+    let f = Front { touched: 5000 }
     f.covered()
     f.s.flow.turn = .Hello
-    woken(mut f, 2 * app.autolock.AFTER)
+    woken(mut f, 5000)
+    woken(mut f, 5000 + app.autolock.AFTER)
     assert f.s.locks == 0
-    f.s.flow.turn = .None
-    f.s.system.asking = .Some(1)
-    woken(mut f, app.autolock.AFTER + app.autolock.ASK)
-    assert f.s.locks == 0
-    woken(mut f, app.autolock.AFTER + app.autolock.ASK + 1)
+    woken(mut f, 5001 + app.autolock.AFTER)
     assert f.s.locks == 1
+    let g = Front { touched: 5000 }
+    g.covered()
+    g.s.system.asking = .Some(1)
+    woken(mut g, 5000)
+    woken(mut g, 5000 + app.autolock.AFTER + app.autolock.ASK)
+    assert g.s.locks == 0
+    woken(mut g, 5001 + app.autolock.AFTER + app.autolock.ASK)
+    assert g.s.locks == 1
+}
+
+test "left in the middle of something and nothing ran meanwhile: back too late it is locked before a frame, back in time it goes on" {
+    for late in [false, true] {
+        let f = Front {}
+        f.s.sharing.share.turn = .Hello
+        f.visible(false)
+        woken(mut f, 7000)
+        assert f.s.locks == 0
+        f.returns(7000 + app.autolock.AFTER + if late { 1 } else { 0 })
+        f.visible(true)
+        f.advance()
+        assert f.s.open.there() != late && f.s.locks == (if late { 1 } else { 0 })
+        // The next absence has a time of its own.
+        f.visible(false)
+        woken(mut f, 9000 + 2 * app.autolock.AFTER)
+        assert f.s.locks == (if late { 1 } else { 0 })
+    }
+}
+
+test "no vault open and away too long: a page with something on it goes, once; the first run stays" {
+    let f = Front {}
+    f.s.open.there_ = false
+    f.s.screen = .Setup
+    f.s.sharing.setup.turn = .Hello
+    f.visible(false)
+    woken(mut f, 1)
+    assert f.s.stops == 0
+    woken(mut f, 2 + app.autolock.AFTER)
+    assert f.s.stops == 1 && f.s.screen == .Locked
+    let g = Front {}
+    g.s.open.there_ = false
+    g.s.screen = .Setup
+    g.s.system.first = true
+    g.visible(false)
+    woken(mut g, 1)
+    woken(mut g, 2 + app.autolock.AFTER)
+    assert g.s.stops == 0 && g.s.screen == .Setup
 }
 
 test "back from the picker in time the vault is open, and a lock that waits is asked for once" {

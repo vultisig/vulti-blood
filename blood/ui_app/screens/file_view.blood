@@ -310,7 +310,7 @@ fn draw_file_preview(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let room = std.num.max(s.sheet_wide() - 40.0, 1.0)
         if s.items.preview.text is .Some(pair) {
             let st = v.style(ui.Style { color: .Some(c.text), bg: .Some(ui.Color.clear()), border_w: 0.0 })
-            v.secret_lines("text", title, pair.1, ui.SecretEditorSpec { width: room, font: app.look.font(s.preview_body_pt, ui.FACE_MONO), style: st, min_rows: 1u64, hug: true }, true)
+            v.secret_lines("text", title, pair.1, ui.SecretEditorSpec { width: room, font: app.look.font(app.look.BODY, ui.FACE_MONO), style: st, min_rows: 1u64, hug: true }, true)
             return
         }
         for image in s.items.pictures.have {
@@ -320,7 +320,7 @@ fn draw_file_preview(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             zoom_image(mut v, preview_zoom_key(p.key), size, image.id, p.zoom, title)
             return
         }
-        app.look.wrap(mut v, "status", s.t(if s.items.pictures.asked.contains(key) { "Working…" } else { "No preview. Use Export" }), s.preview_body_pt, c.dim)
+        app.look.wrap(mut v, "status", s.t(if s.items.pictures.asked.contains(key) { "Working…" } else { "No preview. Use Export" }), app.look.BODY, c.dim)
         if preview_retryable(s, key) {
             file_link_action(s, mut v, "retry", "Try again", true, c, .Items { msg: .PreviewRetry { key: key.clone() } })
         }

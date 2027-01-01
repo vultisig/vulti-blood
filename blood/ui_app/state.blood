@@ -63,6 +63,8 @@ pub fn Screen.kind(s: Screen) -> str {
     Setup
     /// An emergency key that was just exported (`app.system.Keys`).
     Made
+    /// A new vault with a watch: its code, then the code read back; and its spare picture, then that read back.
+    Code, Spare, CheckSpare
 }
 
 /// The places the new picture is saved in before the app goes on.
@@ -333,9 +335,6 @@ pub struct App {
     /// Identity of draw_bar's root stack. Mobile hosts wrap it in safe-area
     /// stacks, which participate in every descendant's focus key.
     view_root: ui.Id = ui.key("root")
-    /// Android supplies the system scaling curve for this action size.
-    phone_action_pt: f32 = 15.0
-    preview_body_pt: f32 = app.look.BODY
     dark: bool = false
     now: u64 = 0
     w: f32 = 1000.0
@@ -519,6 +518,9 @@ pub struct App {
     still: bool = false
     /// The window is to ask how long nobody has touched anything.
     look_idle: bool = false
+    /// How far the runs with other devices were when it was looked last, and since when they are.
+    steps_seen: u64 = 0
+    steps_at: u64 = 0
     /// A change of the person's was refused by the disk, and no save went well since.
     unsaved: bool = false
     /// The last save was refused, whoever's it was: what is shown is not on the disk, and nothing of it is given to anybody (`app.share.pack_from`).
@@ -581,6 +583,11 @@ pub struct App {
     copied_all: bool = false
     /// A save was shown in this turn.
     landed: bool = false
+    /// Something that came is still to be taken, which rang the bell already (`goes_on`).
+    more: bool = false
+    /// Changes came over a link and are in the log, and not in the list yet (`App.poll`): who shows as synced with. And when that was last done in a long one.
+    came: Option<(u8, str)> = .None
+    came_shown: u64 = 0
     frames: app.Frames = app.Frames {}
     /// When the vault was last read again (`catch_up`).
     behind_at: u64 = 0
@@ -622,7 +629,7 @@ pub fn App.stop(mut s: App) {
     s.pictures_kept = 0
     s.kept_at = []
     // An open vault may owe its first backup still.
-    if !s.open.there() { s.end_proof() }
+    if !s.open.there() { s.end_proof(); app.system.setup_over(mut s) }
     s.drop_picture()
     s.hiding = false
     s.forget_image()
@@ -696,6 +703,7 @@ pub fn App.close(mut s: App) {
     s.frames.wipe()
     // The toolkit took the copy at the end of the turn it was asked in; what is on the clipboard has its minute.
     if s.clip is .Some(cell) { cell.clear() }
+    app.system.setup_over(mut s)
     s.stop()
     s.end_proof()
     s.came_from = .None
@@ -748,6 +756,7 @@ pub fn App.rest(mut s: App) { s.screen = if s.open.there() { .Unlocked } else { 
 /// The setup's page of the backup is done with (`backupStepDone`).
 pub fn App.backup_step_done(mut s: App) {
     if s.screen != .KeepBackup || s.open.stored.owes_backup() || s.open.stored.boxes_lost { return }
+    app.system.setup_over(mut s)
     s.screen = if s.came_from == .New { .SecondDevice } else { .Unlocked }
     // What is to be said of the old picture is said now that there is a new backup (`first_backup_turn`).
     if s.came_from != .Renewed { s.came_from = .None }
@@ -1260,7 +1269,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Scan => { let keep = s.step; if s.unread || s.incoming.pairing || keep != .None { return }; s.stop(); s.screen = .Scanning }
         .BackupAction { action } => s.backup_action(action),
         .PreviewSetup { devices } => {
-            if s.choosing_setup() && devices >= 1 && devices <= 3 && s.setup_choice != devices {
+            if s.choosing_setup() && s.has_setup(devices) && s.setup_choice != devices {
                 s.setup_choice = devices
                 // Pull the new symbols in without winding the orbit back.
                 s.lesson.seconds = 0.0
@@ -1268,7 +1277,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
         .Setup { devices } => if !s.incoming.reading {
             if s.incoming.file.is_empty() {
-                if s.choosing_setup() && devices == s.setup_choice && devices >= 1 && devices <= 3 { s.devices = devices }
+                if s.choosing_setup() && devices == s.setup_choice && s.has_setup(devices) { s.devices = devices }
             }
             else if s.choosing_setup() && !s.has_main && !s.open.there() && !s.sharing.busy && !s.saving() && devices >= 1 && devices <= 3 {
                 s.incoming.devices = devices
@@ -1276,7 +1285,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             }
         },
         .Submit => submit(mut s, mut c),
-        .Done => { app.system.wrist_done(mut s); s.picker.page = .None; s.wants_third = false; s.clear_backup(); s.stop(); empty(mut s.fields[GET]); s.rest() }
+        .Done => { app.system.wrist_done(mut s); s.picker.page = .None; s.wants_third = false; let next = app.system.setup_page_left(mut s); s.clear_backup(); s.stop(); empty(mut s.fields[GET]); s.rest(); if next is .Some(page) { s.screen = page.clone() } }
         .Get => get_pressed(mut s, false),
         .Pick { n } => { s.hide(); s.picked = .Some(n); s.todo.push(.Items { work: .CodePicked }) }
         .NotPicked => { s.hide(); s.picked = .None }
@@ -1288,14 +1297,15 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         // The check's camera, and back to the choice (`scanForCheck`, `leaveCheckScan`, EmergencyModel.swift:550 to 563).
         .ScanCheck { on } => if on { if s.screen == (Screen.CheckKey { code: false }) && !s.is_reading() { s.check_error = ""; s.screen = .CheckScan } }
             else if s.screen == .CheckScan { s.check_error = ""; s.screen = .CheckKey { code: false } },
-        .ToCheck => if s.step == .Picture && s.picture.is_some() {
+        .ToCheck => if s.step == .Spare { if s.screen == .EmergencyPicture && s.picture.is_some() { s.check_error = ""; s.step = .CheckSpare; s.screen = .CheckKey { code: false } } }
+        else if s.step == .Picture && s.picture.is_some() {
             // One copy is no copy: a lost picture is a lost vault.
             if s.pictures_kept >= COPIES { s.check_error = ""; s.step = .CheckPicture; s.screen = .CheckKey { code: false } }
         }
             else if s.key_ends_checked() && (s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some() && !s.key_waits()) || (s.screen is .Sharing { screen: .PictureMadeOn { .. } } && !s.sharing.pics.receiving)) { s.check_error = ""; s.screen = .CheckKey { code: false } },
         .SaveKey => if s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some()) { s.todo.push(.SaveKey) },
         .KeyToPhotos => if s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some()) { s.todo.push(.KeyToPhotos) },
-        .NotNow => { if s.screen == .KeepBackup && s.open.stored.boxes_lost { s.screen = .Unlocked } else if s.screen == .SecondDevice { s.wants_third = false; s.screen = .Unlocked } }
+        .NotNow => { if s.screen == .KeepBackup && s.open.stored.boxes_lost { s.screen = .Unlocked } else if s.screen == .KeepBackup && s.system.wrist.setup { s.backup_step_done() } else if s.screen == .SecondDevice { s.wants_third = false; s.screen = .Unlocked } }
         .Image { bytes } => {
             if s.screen == .CheckScan { s.screen = .CheckKey { code: false } }
             if s.screen is .Scanning || s.screen is .KeyOpen || s.screen is .CheckKey { .. } || s.screen == .EmergencyPicture || s.screen == .Locked {
@@ -1580,6 +1590,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if info.focused && !s.frontmost && s.words.book != 0 && s.words.os.desktop() { s.refresh_dates() }
             // Back from the system's settings, on a computer: a phone is told so by its own host (`shown_again`).
             if info.focused && !s.frontmost && !s.words.os.phone() { app.system.look_at_switches(mut s) }
+            // A phone is told by its own host, which begins the network anew (`Road.woke`).
+            if info.focused && !s.frontmost && !s.words.os.phone() { s.sharing.auto.front = true; s.rang = true }
             s.frontmost = info.focused
             if info.w < 1.0 || info.h < 1.0 { return }
             let below = s.bottom_search()
@@ -1630,8 +1642,47 @@ fn App.untouched(s: App, at: u64, stored: str) -> bool {
 pub fn App.check_idle(mut s: App, idle: u64) {
     s.look_idle = false
     if !s.open.there() || s.system.grant.is_some() { return }
-    let since = std.num.min(idle, (s.now - std.num.min(std.num.max(s.synced_at, s.opened_at), s.now)) * 1000)
-    if app.autolock.due(since, s.in_flow(), app.system.asked(s)) { s.todo.push(.Lock) }
+    // Neither a watch nor another device that never answers keeps the vault open for ever: it is waited for as an ask is, from its last message on.
+    let run = s.other_flow()
+    let steps = if run { s.run_steps() } else { 0 }
+    if steps != s.steps_seen { s.steps_seen = steps; s.steps_at = s.now }
+    let since = std.num.min(idle, (s.now - std.num.min(std.num.max(std.num.max(s.synced_at, s.opened_at), if run { s.steps_at } else { 0 }), s.now)) * 1000)
+    let waits = app.system.waits_for_person(s)
+    if app.autolock.due(since, app.system.wrist_on(s) && !waits, app.system.asked(s) || waits || run) { s.todo.push(.Lock) }
+}
+
+/// How far the runs with other devices are: the messages of each. One that stands still is waiting.
+fn App.run_steps(s: App) -> u64 {
+    let of: fn(app.link.Channel) -> u64 = { c => 1 + c.sent + c.got }
+    let n: u64 = if s.flow.on() && s.flow.turn != .Linked { of(s.flow.ch) } else { 0 }
+    for x in s.sharing.setup.sides { n += of(x.1.ch) }
+    for x in s.sharing.adding.sides { n += of(x.ch) }
+    for x in s.sharing.renaming.sides { n += of(x.ch) }
+    for x in s.system.export.sides { n += of(x.ch) }
+    n + of(s.sharing.share.side.ch) + of(s.sharing.joining.side.ch)
+}
+
+/// An iPhone's app is left with no vault open: pages with something typed or read on them go back to the home (`AppModel.backgrounded`). A new vault's key stays: it is
+/// being kept elsewhere.
+pub fn App.left_page(mut s: App) {
+    if s.open.there() { return }
+    // What the code or the key was asked for goes too, as with Cancel.
+    let asks = if s.screen is .System { screen } { screen is .CodeOpen { .. } } else { false }
+    if asks { app.system.wrist_done(mut s); s.stop(); s.rest(); return }
+    match s.screen {
+        .Scanning | .KeyOpen | .EmergencyOpen { .. } | .Failed { .. } | .Finished { .. } | .VaultName { .. } | .NoSuchVault | .EmergencyForm | .CheckKey { .. } | .CheckScan => { app.system.wrist_done(mut s); s.stop(); s.rest() }
+        _ => ()
+    }
+}
+
+/// A phone's app has been out of sight for `gone` milliseconds. Leaving it in the middle of something with another device does not lock; staying away does.
+/// True: it was too long.
+pub fn App.check_away(mut s: App, gone: u64) -> bool {
+    if !app.autolock.away(gone, s.open.there() && app.system.asked(s)) { return false }
+    if s.open.there() || s.is_running("open") || s.running.any({ r => r.opens }) { if !s.todo.any({ d => d is .Lock }) { s.todo.push(.Lock) } }
+    else if s.screen == .Locked && !s.in_flow() { s.drop_found() }
+    else if !app.system.in_first_run(s) { app.system.wrist_done(mut s); s.stop(); s.rest() }
+    true
 }
 
 /// A pair, a share or a sync that is not over: it ends by itself.
@@ -1653,7 +1704,9 @@ fn transfer_screen(screen: Screen) -> bool {
     }
 }
 
-fn App.in_flow(s: App) -> bool { (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || s.system.export.on() || app.system.wrist_on(s) || s.sharing.share.on() || s.sharing.joining.on() }
+fn App.in_flow(s: App) -> bool { s.other_flow() || app.system.wrist_on(s) }
+/// The same without the watch.
+fn App.other_flow(s: App) -> bool { (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || s.system.export.on() || s.sharing.share.holds() || s.sharing.joining.on() }
 
 /// Nothing is revealed any more.
 pub fn App.hide(mut s: App) { leave_file(mut s); s.reveal = ""; s.unfit = ""; if s.seen is .Some(cell) { cell.clear() } }
@@ -1738,7 +1791,7 @@ fn submit(mut s: App, mut _c: ui.Cmds<Msg>) {
             else { s.screen = .Working { title: "" }; s.todo.push(.ShowCode) }
         }
         .NoSuchVault => { s.screen = .Working { title: s.t("Creating vault") }; s.todo.push(.Create) }
-        .EmergencyForm => if s.form_is_picture() { s.to_picture() } else if s.step == .Setup { s.todo.push(.MakeCode) },
+        .EmergencyForm => if s.form_is_picture() { s.to_picture() } else if s.step == .Setup || s.step == .Code { s.todo.push(.MakeCode) },
         .CheckKey { .. } => s.todo.push(.CheckCode),
         .EmergencyOpen { .. } => { s.screen = .Working { title: "" }; s.todo.push(.OpenVault) }
         _ => ()

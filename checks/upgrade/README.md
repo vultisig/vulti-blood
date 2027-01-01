@@ -32,6 +32,7 @@ The programs that run against a released device, in a network of this machine al
         codeless.py VULTI_UI W v26.9 NEW/run             # a vault with its picture alone beside a released version
         share.py GOT_UI W v26.9 NEW/run [case ...]       # another person takes a share by scanning, both ways; saves that wait; GOT_UI: a build with got.patch
         NEW=NEW W=W long.sh GOT_UI v26.9 [30]            # for every change of what goes over the link: so many logins saved, changed, deleted each way, a lock, again; 26.7 and 26.9; 2.5 or 6 minutes
+        share_many.py VULTI_UI W v26.9 NEW/run out|in|ours 200 [relay]   # the same share again and again: what the sharer's page came to, and how soon; 4 s each
 
 `VULTI_UI` is the app as `blood/ui_app/workspace.sh` makes it, `blood build app.main --release`. `APPLE_UI` is that with `apple.patch` on `app/main.blood` (patch -p0 in the
 workspace): the test driver's disk is `<folder>/own` and `<folder>/group`, found by `app.places.select_home`. `DESK_UI` with `desk.patch`: the released store under its own

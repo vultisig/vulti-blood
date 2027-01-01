@@ -191,7 +191,7 @@ rows: another row is carried while one is~app/screens/d_rowmenu.blood~s/if !s.it
 rows: a drag that never ended holds the next one~app/screens/d_rowmenu.blood~s/^                .Start | .Cancel => /                .Start => .None\n                .Cancel => /~a held file's row
 rows: a click on a file does nothing~app/screens/d_rowmenu.blood~s/^                .End => .*/                .End => .Some(Msg.Items { msg: .Row { msg: .End } })/~a file's row is opened by a click
 rows: a pull that comes back opens the file~app/screens/d_rowmenu.blood~s/if s.items.rows.carry.is_empty() .. !pulled(e) { msg.clone() }/if !pulled(e) { msg.clone() }/~a file's row is opened by a click
-opening: a use is a save after the save~app/saves.blood~s/for e in s.uses_to_share() { all.push(e.clone()) }//~opening and saving: the page is drawn
+opening: a use is a save after the save~app/saves.blood~s/for e in s.uses_to_share(id) { all.push(e.clone()) }//~opening and saving: the page is drawn
 reach: no Card in the + menu, which every test but this makes by a message~app/screens/menus.blood~s/if k.group != k.kind ||/if k.kind == item.CARD || k.group != k.kind ||/~every row of cards
 reach: no Secret key in the locked home's + menu~app/screens/menus.blood~s/add_kinds(s, mut out, \[\], \[item.NOTE, item.CARD\])/add_kinds(s, mut out, [], [item.NOTE, item.CARD, item.SECRET])/~every row of cards
 reach: an unused login has no Retire on the health page~app/screens/health.blood~/"retire", "Retire"/d~every row of cards
@@ -255,6 +255,8 @@ picture alone: a vault without a backup takes logins~app/saves.blood~s/^    let 
 picture alone: the proof outlives the lock~app/state.blood~/^    s.end_proof()$/d;/^    if !s.open.there() { s.end_proof() }$/d~the proof goes with the lock
 picture alone: no way for a code~app/screens/way_in.blood~s/^    if !s.incoming.file.is_empty() { return }$/    if s.incoming.file.is_empty() { return }/~offers the way of a code always
 picture alone: Later is no week~app/groups/sharing.blood~s/s.now - app.stored.ASK_AFTER + 7 \* 24 \* 3600/s.now - app.stored.ASK_AFTER/~asks for the picture after a month
+picture alone: a save moves the page~app/screens/way_in.blood~s/v.col("wait", ui.Box { w: .Fixed { pt: 24.0 }, h: .Fixed { pt: 24.0 } })/v.col("wait", ui.Box {})/~a page to back up stays where it is
+picture alone: a save puts the backup off~app/screens/way_in.blood~s/let on = !s.sharing.busy \&\& !writing$/let on = !s.sharing.busy \&\& !writing \&\& !s.saving()/~a page to back up stays where it is
 picture alone: lost boxes are not told~app/screens/way_in.blood~s/\.KeepBackup if s.open.stored.boxes_lost =>/.KeepBackup if false =>/~that its backups are lost
 picture alone: a restore asks for a code it does not need~app/screens/restore.blood~s/if one \&\& x.first_picture { s.restore_now/if false { s.restore_now/~a vault without a code restored from its backup
 picture alone: the first backup leaves the files out~app/screens/backup.blood~s/ || !read.blobs.is_empty() || read.missing > 0)$/)/~its code and its picture, by the screens
@@ -287,3 +289,15 @@ held: one goes though its place here cannot be told~app/core/member.blood~/\.min
 a save that waits, discarded: the other open device is told of it only with the next change~app/core/session.blood~s/return 2 \* now - n/return now/~a save that waits, settled on one of two
 log: how many there are is not asked again~app/core/session.blood~s/if now == was { return/if now >= was { return/~is asked while many records come in
 log: the last count is said where none stood still~app/core/session.blood~s/^    first$/    was/~ends with a number that is too low
+sent: the last word is waited for as long as any~app/core/share.blood~s/^const LAST: u64 = 10$/const LAST: u64 = 100/~after ten seconds the page says what is known
+sent: what is only sent is said to be shared~app/core/share.blood~s/if h.all_went() \&\& s.now >= h.quiet + LAST { unsure(/if h.all_went() \&\& s.now >= h.quiet + LAST { shared(/~after ten seconds the page says what is known
+sent: a part is taken for everything~app/core/share.blood~s/h.whole = n >= total/h.whole = true/~a member that is gone
+sent: a reason it gives is not heard~app/core/share.blood~s/if !h.whole || !h.all_went() || !app.link.is_closed(e) { fail e }/if !h.whole || !h.all_went() { fail e }/~a member that is gone
+sent: a file on its way is forgotten~app/core/share.blood~s/^    h.quiet = s.now$/    ()/~a member that is gone
+sent: who leaves the page undoes it there~app/core/share.blood~s/if h.step != .Unsure { h.side.fail_with(why) }/h.side.fail_with(why)/~a member that is gone
+sent: an older package is taken for this one~app/core/share.blood~s/ \&\& m.synced_version >= h.version$//~says at another meeting that it holds it
+sent: it goes on holding up the rest~app/core/share.blood~s/{ h.on() \&\& h.step != .Unsure }/{ h.on() }/~after ten seconds the page says what is known
+sent: the next meeting is not looked at~app/core/share.blood~s/if met_since(s, h) { shared(mut s, mut h); return }/()/~a share whose last word is lost
+sent: silence is waited out where nothing was said~app/core/share.blood~s/if h.all_went() \&\& s.now >= h.quiet + LAST/if h.whole \&\& h.all_went() \&\& s.now >= h.quiet + LAST/~not a word after the package
+sent: where to confirm is not said~app/screens/share.blood~s/else if p.whole { s.t/else if true { s.t/~not a word after the package
+sent: what is left behind is not ended~app/core/share.blood~s/{ let h = move x; h.fail_with("cancelled") }/{ let h = move x; h.step = .Off }/~Lock while it is not confirmed

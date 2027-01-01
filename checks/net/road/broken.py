@@ -40,7 +40,7 @@ COPIES = [
     (A, "if s.auto.host { came", "if true { came", "takes connections by tailcat without hosting", "sync_far"),
     (A, "if !s.o.tailcat || s.auto.dials[i].busy ||", "if !s.o.tailcat ||", "a second connection beside the first", "sync_far"),
     (A, "d.busy = false; d.state = 2; s.news = true", "d.busy = false; d.state = 0; s.news = true", "no answer, not told", "sync_far"),
-    (A, "now + if s.o.local { HEAD_START } else { 0 }", "now", "the local network without its start", "sync_both"),
+    (A, "if s.o.tailcat { now } else { s.auto.far_from }", "s.auto.far_from", "tailcat waits for the local network", "sync_both"),
     (A, "if shows || count(s)", "if count(s)", "let in while a code is on screen", "sync_both"),
     (A, "if x.first_by != 0 && now >= x.first_by ||", "if", "a host that says nothing for ever", "sync_both"),
     (R, "        if is_auto(f.instance) { continue }\n", "", "a scanned code sought at a host of automatic sync", "sync_near"),

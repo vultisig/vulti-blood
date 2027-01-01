@@ -52,7 +52,7 @@ pub const BACKUP_FIRST: str = "Back up your vault first."
 pub fn App.change(mut s: App, move all: Vec<vault.entry.Entry>, move then: Then) {
     let all = move all
     // An entry that is saved is used (`noteSaved`, AppModel.swift:2065): that is written with it, and not by a save of its own after it.
-    if then is .Form { id, .. } { s.use_now(id); for e in s.uses_to_share() { all.push(e.clone()) } }
+    if then is .Form { id, .. } { s.use_now(id); for e in s.uses_to_share(id) { all.push(e.clone()) } }
     // `.App`: it lands also when the screen has gone on.
     let _ = s.start(.App, .Save { open: s.open.lend(), all: move all, notes: [], now: s.now, then: move then })
 }
@@ -84,6 +84,25 @@ fn App.frame_for(mut s: App, report: bool) -> std.bytes.Bytes {
     s.copied_all = true
     app.backup.framed(s.open.contents.entries)
 }
+
+/// For a worker that is the window's own thread (a page has no other): a few milliseconds of what this job does anyway, and true; the job goes on
+/// from there. False: there is nothing to do ahead, `run` does the rest. Whoever waits for the job waits for all of it, as for one on a thread.
+/// Of a save with many entries: they are sealed a few at a time, from the last one on, so that none is moved; then what is new in the log is opened.
+pub fn ahead(move job: Job) -> (Job, bool) needs { std.tasks.Tasks, key_shares.Vc } {
+    match move job {
+        .Save { open, all, notes, now, then } => {
+            let (o, x) = (move open, move all)
+            let more = false
+            if !(then is .Held { .. }) && !(!x.is_empty() && o.stored.holds_out()) {
+                // What is refused here is refused again by `run`, which says so.
+                more = try { if x.len() > AHEAD { o.seal_last(mut x, AHEAD)?; true } else { !o.open_on()? } } catch { _ => false }
+            }
+            (.Save { open: move o, all: move x, notes, now, then: move then }, more)
+        }
+        j => (move j, false)
+    }
+}
+const AHEAD: u64 = 8
 
 /// On a job's thread.
 fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, notes: Vec<app.shares.Done>, now: u64, move then: Then) -> Answer needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } {

@@ -1,6 +1,6 @@
 namespace app
 
-@derive(Eq) enum Msg { Tap, Menu { of: RowOf } }
+@derive(Eq) enum Msg { Tap, Done, Menu { of: RowOf } }
 @derive(Copy, Eq) enum Background { Visible, Waiting }
 @derive(Copy, Eq) enum Screen { Unlocked, Locked }
 @derive(Copy, Eq) enum Sheet { None, Settings }
@@ -27,8 +27,10 @@ fn App.trouble_high(_s: App) -> f32 { 4.0 }
 struct Front {
     s: App = App {}, background: Background = .Visible, edge: ui.Insets = ui.Insets.all(1.0)
     sized: bool = false, taps: u64 = 0, menus: u64 = 0, swapped: bool = false, replaced: bool = false, plain: bool = false
+    /// A bar that stands on the keyboard, as a page's Done does; `under`: a button that the keyboard covers.
+    bar: bool = false, under: bool = false, dones: u64 = 0
 }
-struct Phone { hold: RowHold = RowHold {}, view: ui.ios.Surface<Msg>, front: Front = Front {} }
+struct Phone { hold: RowHold = RowHold {}, press: Option<Press> = .None, view: ui.ios.Surface<Msg>, front: Front = Front {} }
 fn picture_of(f: Front, mut v: ui.View<Msg>) {
     // A scene fits its root to the whole surface. Put the button in a
     // fixed-height row inside the list, as in the phone application.
@@ -39,11 +41,17 @@ fn picture_of(f: Front, mut v: ui.View<Msg>) {
             v.button_box(list_press(f.s.words.os, .Some(of.clone())), "Row", .Fill, .Fill, ui.StyleId.none(), .Tap)
             if !f.plain { v.on_action(ui.ACT_SHOW_MENU, .Menu { of }) }
         }
+        if f.bar {
+            v.spacer("rest", .Fill, .Fill)
+            v.stack("bar", ui.Box { w: .Fill, h: .Fixed(44.0) }) { mut v => v.button_box("done", "Done", .Fill, .Fill, ui.StyleId.none(), .Done) }
+            if !f.under { v.spacer("keyboard", .Fill, .Fixed { pt: f.edge.bottom }) }
+        }
     }
 }
 fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     match m {
         .Tap => f.taps = f.taps + 1,
+        .Done => f.dones = f.dones + 1,
         .Menu { of } => if f.s.row_owner(of) { f.menus = f.menus + 1; f.s.items.rows.menu = .Some(of.clone()) }
     }
     move c
@@ -122,7 +130,7 @@ test "VoiceOver uses the live row rather than the last tap and honors sheets" {
     }
 }
 
-test "a moved row cannot be tapped or held using the layout before the next frame" {
+test "a press stays with its control when the page moves under it, and the next finger presses what is there then" {
     provide { ui.WindowHost } {
         let d = fresh(false)
         let data = [0u8; 20]
@@ -130,22 +138,89 @@ test "a moved row cannot be tapped or held using the layout before the next fram
         assert phone_edges(mut d.view.window, mut d.front.edge, data)
         d.front.sized = true
         d.hold.cancel()
+        // The frame that shows it has not come: the row is still under the finger.
         step(mut d, wire(ui.engine.EV_UP, 11))
+        assert d.front.taps == 1
         step(mut d, wire(ui.engine.EV_DOWN, 12))
-        step(mut d, wire(ui.engine.EV_UP, 13))
-        assert d.front.taps == 0
-        step(mut d, wire(ui.engine.EV_DOWN, 14))
+        // No menu grows out of a row that is about to move.
         assert d.hold.pending.is_none()
         d.front.sized = false
         d.view.window.invalidate()
         d.view.frame_with(d.front, 0u64, picture_of)
+        step(mut d, wire(ui.engine.EV_UP, 13))
+        assert d.front.taps == 2 && d.front.menus == 0 && d.view.window.pressed().is_none()
+        // Nothing lies there any more.
+        step(mut d, wire(ui.engine.EV_DOWN, 14))
         step(mut d, wire(ui.engine.EV_UP, 15))
-        step(mut d, wire(ui.engine.EV_DOWN, 16))
-        step(mut d, wire(ui.engine.EV_UP, 17))
-        assert d.front.taps == 0 && d.front.menus == 0
-        step(mut d, ui.engine.HostEvent { b: 1600, ..wire(ui.engine.EV_DOWN, 18) })
-        step(mut d, ui.engine.HostEvent { b: 1600, ..wire(ui.engine.EV_UP, 19) })
-        assert d.front.taps == 1 && d.front.menus == 0
+        assert d.front.taps == 2
+        step(mut d, ui.engine.HostEvent { b: 1600, ..wire(ui.engine.EV_DOWN, 16) })
+        step(mut d, ui.engine.HostEvent { b: 1600, ..wire(ui.engine.EV_UP, 17) })
+        assert d.front.taps == 3 && d.front.menus == 0
+    }
+}
+
+const FRAME: u64 = 16666667
+/// The keyboard's height, `since` its start: 0.35 s, slow at both ends, 300 points.
+fn keys_at(since: u64, coming: bool) -> f32 {
+    let t = std.num.min((since.to_f64() / 350000000.0).to_f32(), 1.0)
+    let up = t * t * (3.0 - 2.0 * t) * 300.0
+    if coming { up } else { 300.0 - up }
+}
+/// What the phone's shell does for one frame of it.
+fn slides(mut d: Phone, since: u64, coming: bool) needs { ui.WindowHost } {
+    let data = [0u8; 20]
+    std.bytes.store_u32_le_slice(mut data, 16u64, (keys_at(since, coming) * 16.0).to_u32())
+    if phone_edges(mut d.view.window, mut d.front.edge, data) { d.hold.cancel(); d.front.sized = true }
+}
+fn drawn(mut d: Phone, now: u64) needs { ui.WindowHost } {
+    step(mut d, wire(ui.engine.EV_TICK, now))
+    if std.mem.replace(mut d.front.sized, false) { d.view.window.invalidate() }
+    d.view.frame_with(d.front, 0u64, picture_of)
+}
+/// A tap of 80 ms on the middle of Done, `at` after the keyboard began: where Done is on the glass then. How often it was heard. `goes`: the finger's way before it is let go.
+fn tapped(at: u64, coming: bool, under: bool, goes: i32) -> u64 needs { ui.WindowHost } {
+    let d = Phone { view: ui.ios.Surface.new<Msg>(128u64, .Light) }
+    d.view.window.prefer(.Instant)
+    d.front.edge = ui.Insets {}
+    d.front.bar = true
+    d.front.under = under
+    step(mut d, ui.engine.HostEvent { kind: ui.engine.EV_RESIZE, a: 6240, b: 12800, mods: 0, t_ns: 1 })
+    slides(mut d, 0, coming)
+    drawn(mut d, 2)
+    let id = ui.key("list").child("bar").child("done")
+    let start: u64 = 1000000000
+    let (down, up): (Option<ui.engine.HostEvent>, bool) = (.None, false)
+    for i in 0..40u64 {
+        let since = i * FRAME
+        // As on the phone: the edges first, then the finger, then the frame.
+        slides(mut d, since, coming)
+        if down.is_none() && since >= at {
+            let r = d.view.window.rect_of(id) ?? { return 99 }
+            let e = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, t_ns: start + since, a: ((r.x + r.w / 2.0) * 16.0).to_i32(), b: ((r.y + r.h / 2.0) * 16.0).to_i32(), mods: 0 }
+            step(mut d, e)
+            down = .Some(e)
+        } else if !up && since >= at + 80000000 && down is .Some(e) {
+            step(mut d, ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: start + since, b: e.b + goes, ..e })
+            up = true
+        }
+        drawn(mut d, start + since)
+    }
+    if !up || !d.view.window.pressed().is_none() || d.front.taps != 0 { return 99 }
+    d.front.dones
+}
+
+// `drift`: a finger is not a mouse, and moves some points (7 here) as it is let go.
+test "Done is pressed once by one tap, whenever the keyboard slides under it, coming and going" {
+    provide { ui.WindowHost } {
+        for coming in [true, false] { for under in [false, true] {
+            for at in [0u64, 100000000, 200000000, 350000000] { for drift in [0i32, 112] { assert tapped(at, coming, under, drift) == 1 } }
+        } }
+    }
+}
+
+test "a finger that goes elsewhere before it is let go presses nothing, keyboard or not" {
+    provide { ui.WindowHost } {
+        for coming in [true, false] { for at in [0u64, 100000000, 200000000, 350000000] { assert tapped(at, coming, false, 0 - 3200) == 0 } }
     }
 }
 

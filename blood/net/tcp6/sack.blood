@@ -30,11 +30,26 @@ priv fn join(mut list: Vec<Piece>, p: Piece, most: u64) -> bool {
     true
 }
 
-/// The option for an ACK: the piece that grew last first, then the others by how lately they did (RFC 2018 section 4).
-priv fn blocks(c: Conn) -> Vec<u8> {
+/// What every segment of a connection carries but a reset.
+priv fn carried(c: Conn, now: u64) -> Vec<u8> {
     let o: Vec<u8> = []
-    if !c.sacks || c.pieces.len() == 0 { return o }
-    let n = std.num.min(c.pieces.len(), BLOCKS)
+    if c.stamps { stamped(mut o, c, now) }
+    blocks(mut o, c)
+    o
+}
+
+/// This side's clock, in ms from a place that is another for each connection, and the peer's as it was heard last. Go's sender takes its measure of the way from the echo, once
+/// for each acknowledgement: without it that is so narrow that its timeout falls to 200 ms, and ends a repair which needs two times there and back.
+priv fn stamped(mut o: Vec<u8>, c: Conn, now: u64) {
+    o.push_bytes([1, 1, 8, 10])
+    o.push_u32_be((now & 0xffff_ffff).to_u32().wrapping_add(c.stamp_from))
+    o.push_u32_be(c.recent)
+}
+
+/// The option for an ACK: the piece that grew last first, then the others by how lately they did (RFC 2018 section 4).
+priv fn blocks(mut o: Vec<u8>, c: Conn) {
+    if !c.sacks || c.pieces.len() == 0 { return }
+    let n = std.num.min(c.pieces.len(), if c.stamps { BLOCKS - 1 } else { BLOCKS })
     o.push_bytes([1, 1, 5, (2 + 8 * n).to_u8()])
     let newer = std.u64.MAX
     for _ in 0..n {
@@ -44,7 +59,6 @@ priv fn blocks(c: Conn) -> Vec<u8> {
         o.push_u32_be(best.to)
         newer = best.when
     }
-    o
 }
 
 /// Takes in what the peer says it has. True if some of it is news.

@@ -11,6 +11,8 @@ pub const SYNC: u8 = 1
 pub shareable service Second {
     /// Whether this build has it.
     fn there() -> bool;
+    /// Whether its connections go over to a direct way by themselves: then it need not wait for the local network.
+    fn finds_direct() -> bool { false }
     /// All that the rest needs, 0 for none; `close` it last. Any call with one that is closed does nothing.
     fn open() -> u64;
     fn close(b: u64);
