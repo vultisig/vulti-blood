@@ -1137,3 +1137,47 @@ test "what waits for the owner has its tag however old it is, behind the newest,
         for e in c.entries { if e.updated_at > from { assert first.contains(app.beside.tag_of(e.id, e.updated_at)) } }
     }
 }
+
+fn turns(mut o: app.setup_screens_tests.One, host: str, on: bool) needs { std.tasks.Tasks, key_shares.Vc } {
+    let s = state(o)
+    let id = id_of(o, host)
+    s.ids.retain { x => x != id }
+    if on { s.ids.push(id) }
+    assert set(mut o, s)
+}
+fn is_given(o: app.setup_screens_tests.One, host: str) -> bool { state(o).ids.contains(id_of(o, host)) }
+
+@timeout(ms: 120000)
+test "a share is turned on two devices that do not hear of each other: what was done last counts on both, ended as well as begun" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for last in [false, true] {
+            let k = app.core_tests.soft_of(9)?
+            let t = app.auto_tests.Three.new(2, false)?
+            let e = app.share_host_tests.eve(move k)
+            for n in ["elm", "oak", "ash", "fir", "yew"] { app.auto_tests.change(mut t.a, "$n.example", T0 + 10) }
+            while t.a.now < T0 + 90 { t.pass(1) }
+            assert join(mut t.a, e, false)
+            turns(mut t.a, "elm.example", !last)
+            t.meet("Phone B", "Mac A")
+            t.pass(8)
+            assert t.a.w.s.linked_to(2) && id_of(t.b, "yew.example") != "" && is_given(t.b, "elm.example") == !last
+            provide { app.link.Wire(t.wire, "Mac A") } { t.a.w.s.hang_up("bye") }
+            t.rounds(2)
+            assert !t.a.w.s.linked_to(2) && !t.b.w.s.linked_to(1)
+            // Six within a second on A. Three seconds after that B turns it, and has heard of none of them.
+            for n in ["oak", "ash", "fir", "yew"] { turns(mut t.a, "$n.example", true) }
+            turns(mut t.a, "elm.example", last)
+            turns(mut t.a, "elm.example", !last)
+            t.pass(3)
+            assert is_given(t.b, "elm.example") == !last && !is_given(t.b, "oak.example")
+            turns(mut t.b, "elm.example", last)
+            t.meet("Phone B", "Mac A")
+            t.pass(8)
+            assert t.a.w.s.linked_to(2)
+            for got in [is_given(t.a, "elm.example"), is_given(t.b, "elm.example")] { assert got == last }
+            assert is_given(t.a, "oak.example") && is_given(t.b, "oak.example") && is_given(t.b, "yew.example")
+            e.end()
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
