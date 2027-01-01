@@ -18,6 +18,28 @@ pub layer Plain: libtailcat.Trust needs { app.ends_win.Adapters } {
 fn ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
 fn rest(n: u64) needs { std.sys.Clock } { std.sys.Clock.sleep(std.time.nanos(n * 1_000_000)) }
 
+/// 3,000 packets of 1,200 bytes at once to a socket that nobody reads meanwhile: how many are there afterwards.
+pub fn burst(wide: bool) -> u8 needs { std.sys.Stdio, std.sys.Net, std.os.Libc, std.sys.Clock } {
+    let to = std.sys.bind_udp(std.sys.SocketAddr.localhost(0)) catch { _ => { app.say("FAIL no socket"); return 1 } }
+    let from = std.sys.bind_udp(std.sys.SocketAddr.localhost(0)) catch { _ => { std.sys.Net.close_quiet(move to); app.say("FAIL no socket"); return 1 } }
+    if wide { let _ = libtailcat.widened(to) }
+    let kept = 0u64
+    let good = try {
+        std.sys.Net.set_nonblocking(to, true)?
+        let at = std.sys.SocketAddr.localhost(std.sys.Net.local_port(to)?)
+        let b: Vec<u8> = Vec.filled<u8>(1200, 7)
+        for _ in 0..3000 { let _ = std.sys.Net.send_to(from, at, b)? }
+        true
+    } catch { _ => false }
+    rest(500)
+    let into = std.bytes.Bytes.with_capacity(65536)
+    while (try std.sys.Net.recv_from(to, mut into, 65535)) is .Ok(_) { kept = kept + 1; into.clear() }
+    std.sys.Net.close_quiet(move to)
+    std.sys.Net.close_quiet(move from)
+    app.say("${if good { "ok  " } else { "FAIL" }} $kept of 3000 packets kept of a burst that nobody reads, ${if wide { "wide" } else { "plain" }}")
+    if good { 0 } else { 1 }
+}
+
 pub fn room() -> u8 needs { std.sys.Stdio, std.sys.Net, std.os.Libc } {
     let fd = std.sys.bind_udp(std.sys.SocketAddr.unspecified(0)) catch { _ => { app.say("FAIL no socket"); return 1 } }
     let before = std.os.get_option(fd, std.os.SOL_SOCKET, std.os.SO_RCVBUF) catch { _ => -1 }

@@ -8,6 +8,10 @@ def lost():
     if by: return 0
     t = subprocess.run(["netstat", "-s", "-p", "udp"], capture_output=True, text=True).stdout; m = re.search(r"Receive Errors\s*=\s*(\d+)", t); return int(m[1]) if m else sys.exit("FAIL netstat says: " + t)
 print(subprocess.run([*by, probe, "room"], capture_output=True, text=True).stdout.strip(), flush=True)
+for how in ("plain", "wide"):
+    was = lost(); said = subprocess.run([*by, probe, "burst", how], capture_output=True, text=True).stdout.strip(); gone = lost() - was; kept = int((re.search(r"(\d+) of 3000", said) or [0, 0])[1]); print(f"{said}; Windows counts {gone} thrown away", flush=True)
+    # What is lost has to be counted, or the count further down says nothing.
+    bad += not said.startswith("ok") or (not by and (3000 - kept > 0) != (gone > 0)) or (how == "wide" and kept < 3000)
 relay = subprocess.Popen([peer, "serve", "-file", str(d / "real.json")], stdin=subprocess.PIPE, stdout=open(d / "relay.txt", "w"), stderr=subprocess.STDOUT)
 try:
     for _ in range(200):

@@ -18,7 +18,7 @@ wide) # The two programs reach no other machine: Windows' firewall, and a contro
     cp /c/Windows/System32/curl.exe "$t/control.exe"; for x in "$p/keys-port.exe" "$p/peer.exe" "$t/control.exe"; do powershell -NoProfile -c "New-NetFirewallRule -DisplayName vulti-wide -Direction Outbound -Action Block -Program '$(cygpath -wl "$x")' -ErrorAction Stop | Out-Null" || exit 2; done
     curl -sS -m 20 -o /dev/null https://github.com && ! "$t/control.exe" -sS -m 20 -o NUL https://github.com || { say "FAIL the firewall's rule does not hold: nothing is started"; exit 2; }
     PYTHONUTF8=1 python "$(cygpath -m "$here/wide.py")" "$(cygpath -m "$p/keys-port.exe")" "$(cygpath -m "$p/peer.exe")" "$(cygpath -m "$t/wide")" 20 2>&1 | tr -d '\r' | tee "$t/said"; r=${PIPESTATUS[0]}
-    say "10 MB directly between two processes of this PC: $(grep "^ok   a UDP" "$t/said" | cut -c6-); $(grep "^plain:\|^wide:\|^the round" "$t/said" | paste -sd";")"
+    say "10 MB directly between two processes of this PC: $(grep "^ok   a UDP" "$t/said" | cut -c6-); $(grep "of 3000\|^plain:\|^wide:\|^the round" "$t/said" | paste -sd";")"
     powershell -NoProfile -c "Remove-NetFirewallRule -DisplayName vulti-wide"; exit $r ;;
 times) bash "$here/times.sh" "$p" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say "the times of the app's files: $(tail -1 "$t/said")"; exit $r ;;
 door) bash "$here/door.sh" "$p" | tee "$t/said"; r=$?; say "the helpers' door: $(tail -1 "$t/said")"; exit $r ;;
