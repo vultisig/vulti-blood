@@ -71,6 +71,25 @@ a device that the vault has no more goes through an unlock~app/core/auto.blood~s
 a session begun for one vault goes on for another~app/core/auto.blood~s/if now.mark != o.mark || id_of(now, r.pin)/if id_of(now, r.pin)/~while two devices shake hands
 a lock leaves the handshake~app/core/auto.blood~s/^    let us = if !paused \&\& now_open \&\& .*$/    let us = own(s)/~while two devices shake hands
 the open vault's list is not asked before the first word~app/core/auto.blood~s/^    if r.open { if own(s) is .Some(now) .*$//~an unlock while two devices
+who woke believes the session of before~app/core/auto.blood~s/ \&\& !slept_through(r) {/ {/~this device slept and woke
+who woke believes the link of before~app/core/auto.blood~s/ \&\& !s.has_slept(id) {/ {/~this device slept and woke
+who woke waits for the road's own pace~app/core/auto.blood~s/ || waits || woke, dial)/ || waits, dial)/~this device slept and woke
+a session that lived through the sleep is replaced~app/core/auto.blood~s/ \&\& r.before == .Some(r.ch.got) }/ \&\& r.before is .Some(_) }/~this device slept and woke
+a link that lived through the sleep is replaced~app/flow.blood~s/ \&\& f.before == .Some(f.ch.got) }/ \&\& f.before is .Some(_) }/~this device slept and woke
+an open device is turned away by a locked one~app/core/auto.blood~s/^    h.yes("turn")$//~an open device connects to a locked one
+one that is not open begins where nobody said it may~app/core/auto.blood~s/ || !m.yes("turn") { return false }/ { return false }/~an open device at a locked one: where it says
+one that is not open begins with another device's number~app/core/auto.blood~s/id == 0 || app.beside.number(m, "device") != id.to_u64() ||/id == 0 ||/~an open device at a locked one: where it says
+one that is not open begins for another vault~app/core/auto.blood~s/ || (m.maybe("mark") ?? "") != o.mark { return false }/ { return false }/~an open device at a locked one: where it says
+one goes on as the guest by another rule~app/core/auto.blood~s/^    if opened(s) || !r.host ||/    if s.open.there() || !r.host ||/~a device whose main vault is not open
+a device of the main vault is not let in~app/core/auto.blood~s/^    if s.open.there() \&\& !opened(s) { if mains(s) is .*$//~a device whose main vault is not open
+who may still have a session is asked by another rule~app/core/auto.blood~s/^    if mains(s) is .Some(o) { id_of(o, r.pin) != 0 } else { false }$/    if own(s) is .Some(o) { id_of(o, r.pin) != 0 } else { false }/~a device whose main vault is not open
+whose activity is here is said by another number~app/core/auto.blood~s/^    let .Some(o) = mains(s) else { return \[\] }$/    let .Some(o) = own(s) else { return [] }/~a device whose main vault is not open
+another device's activity is kept by another list~app/core/auto.blood~/^fn box_came/,/^}/s/= mains(s) else/= own(s) else/~a device whose main vault is not open
+whose files are offered is said by another list~app/core/auto.blood~/^fn offer_files/,/^}/s/= mains(s) else/= own(s) else/~a device whose main vault is not open
+an open device takes an open one for its guest~app/core/auto.blood~s/opened(s) \&\& !m.yes("unlocked") \&\& r.peer != 0/opened(s) \&\& r.peer != 0/~an open device that came to another
+an open device takes another number for its guest's~app/core/auto.blood~s/ \&\& app.beside.number(m, "device") == r.peer.to_u64() \&\& / \&\& /; s/^    if id == 0 || its != id.to_u64() { over(mut r); return }$//~an open device that came to another
+an open device answers what is no guest's hello~app/core/auto.blood~s/if begins { said_hello(mut s, mut r, m)? } else { over(mut r) }/said_hello(mut s, mut r, m)?/~an open device that came to another
+who woke waits for the other's dial~app/core/auto.blood~s/^\(fn just_woke.*; \)at != 0 .*$/\1false }/~this device woke, with the higher number
 who opened the vault waits for the other's dial~app/core/auto.blood~s/at != 0 \&\& s.now <= at + JUST/false/~a vault that was opened a moment ago
 it never waits for the other's dial~app/core/auto.blood~s/at != 0 \&\& s.now <= at + JUST/at != 0/~a vault that was opened a moment ago
 a code asked for waits for somebody else's word~app/work.blood~s/^    if s.has_word() \&\& !s.saving() .*$//; s/s.has_word() || //g~Get on a locked device asks

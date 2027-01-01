@@ -250,6 +250,8 @@ linear struct State {
     woken_at: u64 = 0,
     /// `Road.woke` was called.
     woke: bool,
+    /// How often it woke, for `Road.slept`.
+    slept: u64,
     closing: bool,
     /// Ends the thread's wait, for whoever changes something that it has to look at; none before the thread runs, which looks at everything first.
     wake: Vec<std.sys.Waker>,
@@ -279,7 +281,7 @@ pub fn Road.open_ringing(move o: Options) -> Road needs { std.sys.Net, std.sys.P
     let all = std.sync.Shared.new_mutex<State>(State {
         o, net, server: 0, listener: 0, token: 0, address: "", failed: false, want_server, calls: [], sync_calls: [], since: 0, far, graces: Vec.new_linear<Grace>(), auto: Auto {}, sync_tcp: Vec.new_linear<std.os.Fd>(), knocks: Vec.new_linear<Knock>(), probes: Vec.new_linear<Probe>(), asked: 0, late: false, identity, fresh: false, wanted_map: "", map: .None,
         last: 0, sessions: [], held: Vec.new_linear<Held>(), tries: Vec.new_linear<Try>(), doors: Vec.new_linear<Door>(), leaving: Vec.new_linear<Leaving>(), tcp: Vec.new_linear<std.os.Fd>(),
-        announced: 0, announce_at: 0, look_at: 0, looking: 0, found: [], port: 0, waited: 0, moved: 0, wanted: [], trouble: "", dial_trouble: "", heard: 0, changed: false, news: false, ring_at: std.u64.MAX, notes: [], woke: false, closing: false, wake: Vec.new_linear<std.sys.Waker>(),
+        announced: 0, announce_at: 0, look_at: 0, looking: 0, found: [], port: 0, waited: 0, moved: 0, wanted: [], trouble: "", dial_trouble: "", heard: 0, changed: false, news: false, ring_at: std.u64.MAX, notes: [], woke: false, slept: 0, closing: false, wake: Vec.new_linear<std.sys.Waker>(),
     })
     let runner = Vec.new_linear<std.sys.Thread<()>>()
     match move std.sys.Thread.spawn(all.share(), std.sys.Thread.Options { name: .Some("road") }, { move s => run(move s) }) {
@@ -334,6 +336,9 @@ fn State.note(mut s: State, move t: str) { if s.notes.len() < MOST_NOTES { s.not
 /// The program was asleep and runs again. An iPhone takes the sockets of an app that sleeps, and says nothing: so the local network is begun anew, the relays
 /// are asked whether they are there, and every device is dialled. The sessions stay; one whose socket is gone ends by itself.
 pub fn Road.woke(r: Road) { r.all.with_mutex({ mut s => { s.woke = true; s.rouse() } }) }
+
+/// How often that was, whoever said it. The sessions of before count for nothing until something comes by them: the caller has their devices dialled too.
+pub fn Road.slept(r: Road) -> u64 { r.all.with_mutex({ mut s => s.slept }) }
 
 /// Somebody looks at the app again: the devices that are not linked are dialled now, and not at the next minute. Not twice in five seconds.
 pub fn Road.front(r: Road) { r.all.with_mutex({ mut s => { s.front = true; s.rouse() } }) }
@@ -944,7 +949,7 @@ fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, st
         let (over, want, want_far, (b, node), until, news, bell) = all.with_mutex({ mut s =>
             if s.closing { (true, false, false, (0u64, 0u64), 0u64, false, -1i32) } else {
                 woke = std.mem.replace(mut s.woke, false) && s.wakes_now(now)
-                if woke { anew(mut s, now) }
+                if woke { anew(mut s, now); s.slept = s.slept + 1; s.news = true }
                 if s.far.node != 0 {
                     let n = road.second.Second.back(s.far.b, s.far.node)
                     is_back = n != s.far.back

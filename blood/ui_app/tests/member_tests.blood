@@ -7,7 +7,9 @@ const T0: u64 = 1766700000
 fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
 
 /// It comes to `host`: `sync_hello`, once the session is open. False: it was refused in the handshake.
-fn come(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+fn come(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { come_as(mut t, mut e, host, member, mark, 0, false, false) }
+/// The same as device `device` of the vault; `open`: its vault is open, and `turn`: it says that a locked one may begin.
+fn come_as(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str, device: u64, open: bool, turn: bool) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     t.met += 1
     let id = "eve${t.met}"
     std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| { f.set("met.$host", std.bytes.of_str("$id host\n")); f.set("met.sid.$id", []) })
@@ -32,8 +34,9 @@ fn come(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str,
     if !said || !e.finish(t.wire) { return false }
     let s = app.link.message("sync_hello")
     s.text("mark", mark)
-    s.num("device", 0)
-    s.raw("unlocked", std.bytes.of_str("false"))
+    s.num("device", device)
+    s.raw("unlocked", std.bytes.of_str(if open { "true" } else { "false" }))
+    if turn { s.yes("turn") }
     s.text("member", member)
     let went = e.send(move s, t.wire)
     t.pass(1)
@@ -219,6 +222,181 @@ test "a member with another key is told it is none; a bot's ask reaches the pers
         assert e.send(app.link.message("bye"), t.wire)
         t.pass(2)
         assert app.auto_tests.steps(t.a) == ""
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "an open device at a locked one: where it says that this one may begin, it does, and in no other case; what it says then is what it says as a guest" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let (k, l) = (app.core_tests.soft_of(1)?, app.core_tests.soft_of(9)?)
+        let t = app.auto_tests.Three.new(2, false)?
+        let mine = mark(t.a)
+        app.adding_tests.lock(mut t.b, t.wire)
+        // By the Mac's own keys: what it says here the app itself never says.
+        let e = app.share_host_tests.eve(move k)
+        let other = app.share_host_tests.eve(move l)
+        for x in [(1u64, true, false, "sync_none "), (2, true, true, "sync_none "), (0, true, true, "sync_none "), (1, false, true, "")] {
+            assert come_as(mut t, mut e, "Phone B", "", mine, x.0, x.1, x.2)
+            t.pass(1)
+            let (said, _q) = hears(mut e, t.wire)
+            // The last is a locked one's hello: this one is its host, and waits.
+            assert said == x.3
+            assert app.auto_tests.steps(t.b) != "kept "
+            t.pass(20)
+        }
+        // Another vault's mark, and a stranger's key.
+        assert come_as(mut t, mut e, "Phone B", "", "0011223344556677", 1, true, true)
+        let (none, _n) = hears(mut e, t.wire)
+        assert none == "sync_none "
+        let let_in = come_as(mut t, mut other, "Phone B", "", mine, 1, true, true)
+        let (strange, _s) = hears(mut other, t.wire)
+        assert !let_in || !strange.contains("sync_hello")
+        assert come_as(mut t, mut e, "Phone B", "", mine, 1, true, true)
+        t.pass(1)
+        let (said, _q) = hears(mut e, t.wire)
+        assert said.starts_with("sync_hello device_hello ") && app.auto_tests.steps(t.b) == "kept "
+        e.end()
+        other.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// All it was told till now: the names, and how long each was.
+fn told(mut e: app.share_host_tests.Eve, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> str needs { key_shares.Vc } {
+    let out = ""
+    loop {
+        let m = e.next(wire)
+        if m.has("error") { return "$out error" }
+        if m.t().is_empty() { return out }
+        out.push("${m.t()} ${m.whole().len()}, ")
+    }
+}
+
+@timeout(ms: 120000)
+test "a device whose main vault is not open goes on as the guest" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let all: Vec<str> = []
+        for other in [0u64, 1, 2] {
+            let k = app.core_tests.soft_of(1)?
+            let entry = app.core_tests.login("elm.example", "ada", "Test-1!elm", "", T0 + 10)?
+            let t = app.auto_tests.Three.new(3, false)?
+            let e = app.share_host_tests.eve(move k)
+            provide { app.device.Memory(t.b.f), app.device.Guarded(t.b.k) } {
+                app.lockbox.ensure()
+                let went = try { entry.file = .Some(app.blobs.seal(Vec.filled<u8>(700000, 42), "note.bin", "application/octet-stream")?); t.b.w.s.open.save(entry, T0 + 20)?; true } catch { app.call.Fault { .. } => false }
+                assert went
+            }
+            let file = if entry.file is .Some(f) { f.blob.clone() } else { "" }
+            t.b.w.s.fill()
+            t.pass(7)
+            let mine = mark(t.b)
+            let box = provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } { app.lockbox.ensure(); app.device.Disk.read(app.lockbox.BOX) ?? [] }
+            app.adding_tests.lock(mut t.a, t.wire)
+            app.adding_tests.lock(mut t.b, t.wire)
+            t.pass(3)
+            // It was open before, each time.
+            assert app.refresh_tests.unlock_as("some other name", mut t.b, mut t.c, true, t.wire) == "unlocked unlocked" && t.b.w.s.open.there()
+            if other == 2 {
+                let it = t.b.w.s.open.stored.roster.filter({ r => r.0 == 2 })
+                t.b.w.s.open.stored.roster = [(77u8, it[0].1.clone())]
+                t.b.w.s.open.stored.device = 77
+            }
+            t.pass(2)
+            if other == 0 { app.adding_tests.lock(mut t.b, t.wire) }
+            provide { app.link.Wire(t.wire, "Phone C") } { app.auto.end_all(mut t.c.w.s) }
+            t.pass(2)
+            let out = "${come_as(mut t, mut e, "Phone B", "", mine, 1, true, true)} ${told(mut e, t.wire)}| ${app.auto_tests.steps(t.b)}"
+            let have = app.link.message("blob_have")
+            have.raw("ids", app.link.texts_json(["${file[0..file.len() - 2]}${if file.ends_with("00") { "11" } else { "00" }}"]))
+            let want = app.link.message("blob_want")
+            want.raw("ids", app.link.texts_json([file.clone()]))
+            let a = app.link.message("activity")
+            a.num("device", 3)
+            a.num("seq", T0 + 500)
+            a.bytes("box", box)
+            // What it sends has to wait for a while.
+            std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("full.Phone B", []))
+            let went = e.send(move have, t.wire) && e.send(move want, t.wire) && e.send(move a, t.wire)
+            out.push("$went ")
+            let before = 0u64
+            for n in 0..44u64 {
+                if n == 3 { std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| { let _ = f.take("full.Phone B") }) }
+                t.pass(1)
+                let now = told(mut e, t.wire)
+                let frames = 0u64
+                for r in t.b.w.s.sharing.auto.runs { frames += r.ch.sent }
+                // A ping is a frame and no message.
+                if !now.is_empty() || frames != before { out.push("| $n: $now$frames") }
+                before = frames
+            }
+            out.push("| ${app.auto_tests.steps(t.b)}")
+            // Where it is not turned to, as ever.
+            out.push("${come_as(mut t, mut e, "Phone B", "", mine, 1, true, false)} ${app.auto_tests.steps(t.b)}")
+            all.push(move out)
+            e.end()
+            t.end()
+        }
+        if all[0] != all[1] || all[0] != all[2] { for a in all { std.sys.Stdio.eprintln(a) } }
+        for w in ["true sync_hello ", "device_hello ", "blob_have ", "blob_want ", "blob ", "activity_have ", "| 2"] { if !all[0].contains(w) { std.sys.Stdio.eprintln("no $w: ${all[0]}"); assert false } }
+        assert all[0] == all[1]
+        assert all[0] == all[2]
+    } catch { e => why(e) } }
+}
+
+/// A device that an open one comes to: its handshake as the host, and the first word of that guest. Then `say`.
+fn answers(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, guest: str, move say: app.link.Out) -> (str, str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { try { said_by(mut t, mut e, guest, move say)? } catch { app.call.Fault { why, .. } => ("refused: $why", "") } }
+fn said_by(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, guest: str, move say: app.link.Out) -> (str, str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    t.met += 1
+    let id = "eve${t.met}"
+    std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| { f.set("met.$guest", std.bytes.of_str("$id guest 2\n")); f.set("met.sid.$id", []) })
+    e.side.end()
+    e.side.ch = app.link.Channel { sid: id, host: true }
+    let half = provide { app.device.Guarded(e.k), app.link.Wire(t.wire, "Eve") } {
+        let (half, qr) = app.pair.initiator(app.auto.SYNC)?
+        let m = app.link.message("offer")
+        m.text("qr", qr)
+        e.side.ch.send_open(move m)?
+        half
+    }
+    t.pass(1)
+    let hello = e.next(t.wire)
+    provide { app.device.Guarded(e.k), app.link.Wire(t.wire, "Eve") } {
+        let (session, finish) = app.pair.let_answer(mut e.side.ch, half, hello.bytes("response")?, app.pair.allowed(.None))?
+        let f = app.link.message("finish")
+        f.bytes("finish", finish)
+        f.reads()
+        e.side.ch.heard(hello)
+        e.side.ch.send_open(move f)?
+        e.side.ch.session = session
+    }
+    t.pass(1)
+    let (first, _q) = hears(mut e, t.wire)
+    let _ = e.send(move say, t.wire)
+    t.pass(1)
+    let (then, _r) = hears(mut e, t.wire)
+    (first, then)
+}
+
+test "an open device that came to another: it takes that one for its guest by its own number, mark and a closed vault, and by nothing less" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(2)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let mine = mark(t.a)
+        app.adding_tests.lock(mut t.b, t.wire)
+        let e = app.share_host_tests.eve(move k)
+        for x in [(2u64, "false", mine.clone(), true), (2, "true", mine.clone(), false), (1, "false", mine.clone(), false), (0, "false", mine.clone(), false), (2, "false", "0011223344556677", false)] {
+            let m = app.link.message("sync_hello")
+            m.text("mark", x.2)
+            m.num("device", x.0)
+            m.raw("unlocked", std.bytes.of_str(x.1))
+            m.text("member", "")
+            m.yes("turn")
+            let (first, then) = answers(mut t, mut e, "Mac A", move m)
+            assert first == "sync_hello " && then == ""
+            assert (app.auto_tests.steps(t.a) != "") == x.3 && !t.a.w.s.flow.on() && t.a.w.s.sharing.links.is_empty()
+            t.pass(25)
+        }
         e.end()
         t.end()
     } catch { e => why(e) } }
