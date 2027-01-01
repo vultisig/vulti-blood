@@ -46,7 +46,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "relays":   # relays FOLDER IP TOOLS: ir
 place, ui, tools, new, part, way = sys.argv[1], *(pathlib.Path(x).absolute() for x in sys.argv[2:5]), *sys.argv[5:7]
 N = int(sys.argv[7]) if len(sys.argv) > 7 else 10; LOGINS = int(os.environ.get("LOGINS", 1000)); FIRST = int(os.environ.get("FIRST", 0)); PUBLIC = os.environ.get("PUBLIC") == "1"; kids = []
 assert place in ("here", "rig1") and os.geteuid() == 0
-assert not PUBLIC or (LOGINS <= 10 and (part in ("vault", "save", "code") and N <= 10 or part == "file" and N <= 3 and os.environ.get("KB") == "1000") or part in ("people", "released", "member", "relmember")), "over the public relays: a few saves and codes, and no more"
+assert not PUBLIC or (LOGINS <= 10 and (part in ("vault", "save", "code") and N <= 10 or part == "file" and N <= 3 and os.environ.get("KB") == "1000") or part in ("people", "released", "member", "relmember", "agent", "relagent")), "over the public relays: a few saves and codes, and no more"
 held = []
 if place != "here":
     import fcntl
@@ -58,7 +58,7 @@ if place != "here":
         probe = open("/srv/rig.lock", "a"); fcntl.flock(probe, fcntl.LOCK_EX)
         if not wait(): held.append(probe); break
         probe.close()
-    for l in ["/srv/rig2.lock"] if part in ("travel", "away", "people", "released", "member", "relmember") else []: held.append(open(l, "a")); fcntl.flock(held[-1], fcntl.LOCK_EX)
+    for l in ["/srv/rig2.lock"] if part in ("travel", "away", "people", "released", "member", "relmember", "agent", "relagent") else []: held.append(open(l, "a")); fcntl.flock(held[-1], fcntl.LOCK_EX)
 new.mkdir(parents=True, exist_ok=True)
 
 def start(argv, log=None, stdin=subprocess.DEVNULL, **k):
@@ -99,7 +99,7 @@ def world():
         r.ssh = None; r.pid = os.getpid(); r.dir = f"/srv/trav/{new.name}"
         for m in (a, b, r): m.pub = m.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip(); m.eth = "eth0"
     M = {"a": a, "b": b}; c = None
-    if part in ("travel", "away", "people", "released", "member", "relmember"):
+    if part in ("travel", "away", "people", "released", "member", "relmember", "agent", "relagent"):
         # A third machine, far from both: the first of the other set. Here it is a home of its own beside b's.
         if place == "here": c = Machine("c", pid=b.pid); c.pub = b.pub
         else: c = Machine("c", ssh="d"); c.pub = c.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip()
@@ -533,6 +533,60 @@ def relmember():
     B.ask("change", H, "Cedar-2!new"); t = B.at; ok = G.ask("gets", H, "Cedar-2!new", 75) == "true"; step("a change on B, until the member's Get has it", t, G.at if ok else None); time.sleep(2)
     G.ask("member-asks", H); t = G.at; ok = B.ask("member-asked", 75) == "true"; step("a code asked by the member, until B shows the question", t, B.at if ok else None); whole_trace(False); unhome(r)
 
+class Bot:
+    """An agent as another person's device: `vulti-agent`, ours or the released one (TOOLS/agent-ours, TOOLS/agent-26.9), on the desk's machine behind a router of its own. Its times are the desk's."""
+    def __init__(s, which): s.which = which; s.n = 0; s.dir = f"{r.dir}/bot"; s.log = new / "bot.log"; r.sh(f"rm -rf {s.dir}")
+    def argv(s, *a):
+        run = [str(tools / "agent-ours/vulti-agent")] if s.which == "ours" else [f"{r.dir}/released/jre/bin/java", "-Xmx300m", f"-Djna.library.path={tools}/agent-26.9", "-cp", ":".join(f"{tools}/agent-26.9/{x}" for x in ("agent.jar", "jna.jar", "jmdns.jar", "slf4j.jar", "res")), "com.vulti.desktop.agent.AgentMainKt"]
+        return ["ip", "netns", "exec", r.ns, "env", "-u", "JAVA_TOOL_OPTIONS", "LC_ALL=C.UTF-8", "SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt", *run, "--dir", s.dir, "--name", "Robot", *a]
+    def join(s, code): s.j = start(s.argv("join", code), new / "bot-join.log")
+    def joined(s):
+        ok = s.j.wait(120) == 0; t = now(); s.p = subprocess.Popen(s.argv("mcp"), stdin=subprocess.PIPE, stdout=open(s.log, "wb"), stderr=open(new / "bot.err", "wb"), start_new_session=True); kids.append(s.p)
+        s.ask("initialize", {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}); return t if ok else None
+    def ask(s, method, params, secs=90):
+        s.n += 1; i = s.n; s.p.stdin.write((json.dumps({"jsonrpc": "2.0", "id": i, "method": method, "params": params}) + "\n").encode()); s.p.stdin.flush(); e = time.time() + secs
+        while time.time() < e:
+            for l in s.log.read_text(errors="replace").splitlines():
+                try: x = json.loads(l)
+                except ValueError: continue
+                if x.get("id") == i: return x.get("result", x)
+            time.sleep(.01)
+        return {}
+    def tool(s, name, secs=90, **a): return " ".join(x.get("text", "") for x in s.ask("tools/call", {"name": name, "arguments": a}, secs).get("content", []))
+    def code(s, host): s.got = None; threading.Thread(target=lambda: setattr(s, "got", (s.tool("vulti_need_code", 90, site=host, username="ada", wait_seconds=50), now())), daemon=True).start(); return now()
+def agent():
+    """Our agent at a vault of ours on three devices, shared once from A; then A is closed, and B and C are opened."""
+    known(); whole_trace(True); r.ns = None; home(r, 4); ms = {"A": a, "B": b, "C": c}; H = "cedar.example"
+    for k, m in ms.items(): m.sh(f"rm -rf /dev/shm/trav-m{k} {m.dir}/x; mkdir -p {m.dir}/x {m.dir}/run")
+    A, B, C = D = [Follow(k, m) for k, m in ms.items()]; [d.start() for d in D]; G = Bot("ours"); made3(A, B, C); A.unlock(B, "first"); A.login(H, "Cedar-1!word"); coded(A, H); [d.close() for d in (B, C)]
+    A.do(f"openentry\t{H}", "press\tShared", "rest\t0.5", "nav\tback", "nav\tsettings", "rest\t0.5"); row = re.findall(r"Sharing, [^\n/]*", A.tree())[0].strip(); A.do(f"press\t{row}", "press\tShow share code", "rest\t4", f"savecode\t{a.dir}/x/share.txt"); G.join(a.sh(f"cat {a.dir}/x/share.txt").strip()); A.do("wait\tshareask\t60"); y = A.stamp(A.do("press\tShare")[0]); t = G.joined()
+    step("a login shared with an agent, from Share to there", y, t, "a", says=f"it lists it: {H in G.tool('vulti_list')}"); A.do("wait\tfinished,failed\t60"); A.do("press\tDone", "nav\tback", may=True); since(A, r" member=\w+:", y, 90); [d.start() for d in (B, C)]; [since(d, "kept=1", 0, 90) for d in (B, C)]; time.sleep(2); A.close(); t, u = B.unlock(C, "second")
+    for d, w in ((B, "b"), (C, "c")): step(f"A is closed, B and C opened: the agent is with {d.name}", u, x if (x := since(d, r" member=\w+:(given|open)", u, 120)) else None, w)
+    time.sleep(3); t = now(); G.tool("vulti_add", site="elm.example", username="ada", password="Elm-1!word"); x = B.do("seen\telm.example\tElm-1!word\t75", may=True); step("a save of the agent's, to an owner's device", t, B.stamp(x[0]) if x[0].startswith("ok") else None); time.sleep(2)
+    t = G.code(H); x = B.do("shown\tShare\t75", may=True); ok = x[0].startswith("ok"); step("a code asked by the agent, until B shows the question", t, B.stamp(x[0]) if ok else None)
+    if ok: t = B.pressed(B.do("press\tShare\t5")[0]); time.sleep(6); step("from the owner's Share until the agent has the code", t, G.got[1] if G.got and re.search(r"\b\d{6}\b", G.got[0]) else None)
+    [d.close() for d in (B, C)]; whole_trace(False); unhome(r)
+def made3(A, B, C):
+    A.do("press\tAdd vault", "press\tThis computer and two phones", "press\tContinue", f"type\tVault name\t{V}", f"type\tVault name again\t{V}", "press\tCreate vault"); A.do("wait\tshowqr,setup2\t30", "rest\t4"); B.do(A.shows(B, "two")); A.do("wait\tsetup3\t90", "rest\t3", secs=100); C.do(A.shows(C, "three"))
+    for d in (A, B, C):
+        if "emergency" in d.do("wait\tunlocked,emergencyformtrue\t120", secs=130)[-1]: d.do("press\tSaved on my other device", "wait\tunlocked\t20")
+    time.sleep(3); [d.do("lock", "wait\tlocked\t9") for d in (A, B, C)]; time.sleep(1)
+def coded(A, host): A.m.write(f"{A.m.dir}/x/code.json", json.dumps({"type": "add-code", "host": host, "username": "ada", "text": f"otpauth://totp/{host}:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer={host}"})); A.do("browser\t/x/code.json", "rest\t3")
+def relagent():
+    """The released agent at a vault of the released app's engine, the same steps."""
+    known(); kit = tools / "released"; r.ns = None; home(r, 4); H = "cedar.example"
+    for m in (a, b, c, r):
+        if "y" not in m.sh(f"test -s {m.dir}/released/released.jar && echo y", must=False): subprocess.run(m.argv(f"mkdir -p {m.dir}/released; tar -C {m.dir}/released -xzf -"), input=(kit / "kit.tgz").read_bytes(), check=True)
+    whole_trace(True); A, B, C = D = [Rel(m) for m in (a, b, c)]; G = Bot("26.9"); together(*[lambda x=x: (x.ask("auto"), x.ask("address")) for x in D]); time.sleep(3)
+    q = A.ask("setup", V, 3); B.ask("scan", q); q = A.ask("setup-third"); time.sleep(3); C.ask("scan", q); together(*[lambda x=x: x.ask("end", 120) for x in D]); [x.ask("lock") for x in D]; time.sleep(2)
+    def opens(x, y): q = x.ask("host", V); time.sleep(2); y.ask("scan", q); together(lambda: x.ask("end", 120), lambda: y.ask("end", 120)); return max(x.at, y.at)
+    opens(A, B); A.ask("add-code", H, "Cedar-1!word"); time.sleep(3); B.ask("lock"); B.ask("off"); C.ask("off"); A.ask("mark", H); q = A.ask("share"); time.sleep(1); G.join(q); A.ask("yes"); y = A.at; t = G.joined(); step("a login shared with an agent, from Share to there", y, t, "a", says=f"it lists it: {H in G.tool('vulti_list')}"); A.ask("shared"); A.ask("connected", "Robot", 90); B.ask("auto"); C.ask("auto"); time.sleep(20); A.ask("lock"); A.ask("off"); t = opens(B, C)
+    for x, w in ((B, "b"), (C, "c")): ok = x.ask("connected", "Robot", 120).startswith("true"); step(f"A is closed, B and C opened: the agent is with {x.m.name.upper()}", t, x.at if ok else None, w)
+    time.sleep(3); t = now(); G.tool("vulti_add", site="elm.example", username="ada", password="Elm-1!word"); ok = B.ask("has", "elm.example", "Elm-1!word", 75) == "true"; step("a save of the agent's, to an owner's device", t, B.at if ok else None); time.sleep(2)
+    t = G.code(H); ok = B.ask("member-asked", 75) == "true"; step("a code asked by the agent, until B shows the question", t, B.at if ok else None)
+    if ok: B.ask("give", H); t = B.at; time.sleep(6); step("from the owner's Share until the agent has the code", t, G.got[1] if G.got and re.search(r"\b\d{6}\b", G.got[0]) else None)
+    whole_trace(False); unhome(r)
+
 def stop(*_):
     if 'M' in globals() and all(hasattr(m, 'ns') for m in M.values()): trace(False)
     for p in reversed(kids):
@@ -553,6 +607,6 @@ def stop(*_):
 for x in (signal.SIGTERM, signal.SIGHUP): signal.signal(x, lambda *_: sys.exit(1))
 try:
     world(); print(f"far: {place}, {way}; the clocks of a and b are {a.off:.1f} and {b.off:.1f} ms before the desk's, sure to {a.sure:.1f} and {b.sure:.1f} ms; load {os.getloadavg()[0]:.1f}; there and back a-b {trip(a, b.pub)}, a-relay {trip(a, r.pub)}, b-relay {trip(b, r.pub)} ms", flush=True)
-    if part not in ("vault", "people", "released", "member", "relmember") and not all(m.sh(f"test -d {m.dir}/vault && echo y", must=False) for m in (a, b)): make()
-    {"vault": make, "save": saves, "code": codes, "open": opened, "file": files, "beside": lambda: codes(True), "after": after, "people": people, "released": released, "member": member, "relmember": relmember, "travel": travel, "away": away}[part]()
+    if part not in ("vault", "people", "released", "member", "relmember", "agent", "relagent") and not all(m.sh(f"test -d {m.dir}/vault && echo y", must=False) for m in (a, b)): make()
+    {"vault": make, "save": saves, "code": codes, "open": opened, "file": files, "beside": lambda: codes(True), "after": after, "people": people, "released": released, "member": member, "relmember": relmember, "agent": agent, "relagent": relagent, "travel": travel, "away": away}[part]()
 finally: stop()

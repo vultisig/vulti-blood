@@ -40,6 +40,7 @@ object Released {
                 "change" -> { val v = d.vault!!; val e = v.contents.entries.first { it.host == a[1] }; v.edit(e, e.host, e.username, a[2], e.notes, e.quick, e.totp); "changed" }
                 "member-asks" -> "${d.auto.askCode(a[1], "ada") != null}"
                 "member-asked" -> "${until(a[1].toInt()) { d.codeAsks.isNotEmpty() }}"
+                "give" -> "${d.auto.giveCodeOf(d.codeAsks.last().id, d.vault!!.contents.entries.first { it.host == a[1] }.totp!!) != null}"
                 "off" -> { d.auto.stop(); "off" }
                 // Add device: the first code for the vault's other device, the second for the new one.
                 "add-device" -> { d.addQrs.clear(); out = d.addDevice(a[1]); d.addQrs.poll(40, TimeUnit.SECONDS)!!.second }

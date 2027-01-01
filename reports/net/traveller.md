@@ -24,7 +24,9 @@ with UDP blocked on one side. 26.9 is the released app's own engine, built from 
 
 - With UDP blocked all goes by tailcat's relay.
 - **The public relays are not alike.** Iroh's lets 50 KB a second through, flat; tailcat's carried 7 MB in 4.6 s. So a large thing on iroh's relay takes minutes, and none of the tables over our own relay shows it.
-- networking's ways-size 01f1d5433, test kind, still sends the picture by iroh's relay: 145 and 143 s. With UDP blocked 4.7 s.
+- **In the test kind the picture still takes minutes**: ways-size 01f1d5433 145 and 143 s, iroh-kin-main 82e4ca99c 143 s (a third device there 1.5 s, direct). Seen in the packets of six runs: one device asks its
+  home relay, the European one, for its own outer address and gets no answer for exactly 30 s; no other relay is asked, so the other device knocks at its inner address alone and no direct way comes. The US relay
+  answers in 0.1 s, and 26.9 goes direct at this step. Why that relay is silent is not known; it may be this rig's place.
 
 **A member**: a vault on three devices is shared once, by a code, from one of them; then that one is closed and the two others are opened. Four machines, each step once.
 
@@ -36,7 +38,16 @@ with UDP blocked on one side. 26.9 is the released app's own engine, built from 
 | a change on an owner's device, until the member has it | 0.86 | 0.08 | 0.52 |
 | a code asked by the member, until the owner sees the question | 0.06 | 0.01 | 0.06 |
 
-Ours go by iroh's relay nearly throughout; no shared file was measured. No agent was run.
+Ours go by iroh's relay nearly throughout; no shared file was measured yet.
+
+**An agent** in the member's place, the same steps, one run each.
+
+| | our agent, members b6cae48ad, the owner's devices with the release's network | 26.9's agent at 26.9's engine |
+|---|---|---|
+| a login shared, from Share to there | 1.0 | 1.6 |
+| the sharer closed, the two others opened: the agent is with them after | 0.85, 0.72 | 36.0, 36.7 |
+| a save of the agent's in the vault on an owner's device | 0.27 | 1.6 |
+| a code asked by the agent, until the owner sees the question; and from Share until the agent has it | 0.04; 0.04 | 0.04; at once |
 
 ## All below: over relays of our own, test kind
 
