@@ -29,7 +29,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "relays":   # relays FOLDER IP TOOLS: ir
     open("ext", "w").write("subjectAltName=" + ",".join("DNS:" + h for h in HOSTS) + "\nextendedKeyUsage=serverAuth\n")
     q("x509", "-req", "-in", "csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-days", "2", "-extfile", "ext", "-out", "cert.pem")
     # One iroh relay: of four just as far away a device takes another home at each start, and two that both moved while apart do not meet (reports/net/ways.md).
-    open("relay.toml", "w").write(f'enable_relay = true\nhttp_bind_addr = "{ip}:{IROH + 10}"\nenable_metrics = false\nenable_quic_addr_discovery = true\nrelay_urls = ["https://{HOSTS[0]}./"]\n[tls]\nhttps_bind_addr = "{ip}:{IROH}"\nquic_bind_addr = "{ip}:7842"\nhostname = "relay"\ncert_mode = "Manual"\nmanual_cert_path = "{d}/cert.pem"\nmanual_key_path = "{d}/key.pem"\nprod_tls = false\n')
+    open("relay.toml", "w").write(f'enable_relay = true\nhttp_bind_addr = "{ip}:{IROH + 10}"\nenable_metrics = false\nenable_quic_addr_discovery = true\nrelay_urls = ["https://{HOSTS[0]}./"]\n[tls]\nhttps_bind_addr = "{ip}:{IROH}"\nquic_bind_addr = "{ip}:{IROH + 1}"\nhostname = "relay"\ncert_mode = "Manual"\nmanual_cert_path = "{d}/cert.pem"\nmanual_key_path = "{d}/key.pem"\nprod_tls = false\n')
     ps.append(subprocess.Popen([str(tools / "iroh-relay"), "--config-path", "relay.toml"], stdout=open("iroh.log", "w"), stderr=subprocess.STDOUT))
     ps.append(subprocess.Popen([str(tools / "tailcat-peer"), "serve", "-file", "real.json"], stdin=subprocess.PIPE, stdout=open("tailcat.log", "w"), stderr=subprocess.STDOUT, env={**os.environ, "VN_RELAY_IP": ip, "VN_RIG": "1", "VN_RELAY_PORT": str(TAIL), "VN_STUN_PORT": str(TAIL - 1)}))
     while not (os.path.exists("real.json") and os.path.getsize("real.json")): time.sleep(.05)
@@ -129,7 +129,7 @@ def home(m, k):
 sysctl -qw net.ipv4.ip_forward=1; ip netns add {n}; ip link add {n}o type veth peer name in0 netns {n}; ip addr add 10.78.{k}.1/24 dev {n}o; ip link set {n}o up
 nft 'table ip {n} {{ chain post {{ type nat hook postrouting priority 100; ip saddr 10.78.{k}.0/24 oifname != "{n}o" masquerade; }}; chain in {{ type filter hook input priority -10; iifname "{e}" udp dport 32768-65535 ct state new drop; }}; }}'
 ip netns exec {n} bash -ec 'ip link set lo up; ip addr add 10.78.{k}.2/24 dev in0; ip link set in0 up; ip route add default via 10.78.{k}.1
-nft "table ip names {{ chain o {{ type nat hook output priority -100; ip daddr 198.18.0.1 tcp dport 443 dnat to {r.pub}:{IROH}; ip daddr 198.18.0.1 udp dport 7842 dnat to {r.pub}:7842; }}; }}"
+nft "table ip names {{ chain o {{ type nat hook output priority -100; ip daddr 198.18.0.1 tcp dport 443 dnat to {r.pub}:{IROH}; ip daddr 198.18.0.1 udp dport 7842 dnat to {r.pub}:{IROH + 1}; }}; }}"
 nft "table inet bad {{ chain o {{ type filter hook output priority 0; }}; chain i {{ type filter hook input priority 0; }}; }}"'
 mkdir -p /etc/netns/{n}; grep ^nameserver /run/systemd/resolve/resolv.conf > /etc/netns/{n}/resolv.conf 2>/dev/null || :""")
     m.write(f"/etc/netns/{n}/hosts", hosts)
