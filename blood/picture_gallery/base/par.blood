@@ -49,6 +49,13 @@ pub fn rows<T: std.Portable>(mut data: [T], w: u64, f: (u64, mut [T]) -> () from
     std.tasks.par_for_chunks_mut(mut data[0..h * w], w, f)
 }
 
+/// `f(i, part)` for each `per` values of `data` (the last part may be
+/// shorter), as many at once as there are threads.
+pub fn rows_of<T: std.Portable>(mut data: [T], per: u64, f: (u64, mut [T]) -> () from {}) needs { std.tasks.Tasks } {
+    if per == 0 || data.len() == 0 { return }
+    std.tasks.par_for_chunks_mut(mut data, per, f)
+}
+
 /// `f` of each item, in order, the items shared out over a few threads.
 pub fn map<T, R>(items: [T], f: T -> R from {}) -> Vec<R> needs { std.tasks.Tasks } {
     std.tasks.par_map(items, f)

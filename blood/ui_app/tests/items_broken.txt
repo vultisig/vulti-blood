@@ -51,6 +51,8 @@ codes: a login is shown that nobody chose~app/screens/import_codes.blood~s/let t
 codes: one that another code goes to is offered~app/screens/import_codes.blood~s/if s.items.codes.plan\[n\] is .Attach { id: x } { if x == id { return false } }/let _ = n/~import codes: what stands under a code
 a refused save speaks the program's words~app/work.blood~/"not written" => return/d~a save that is refused says so in the form
 a store for Get that was not written is told~app/jobs.blood~s/ || why == "not written" { .Done }/ { .Done }/~a disk that takes nothing: opening
+a slow network puts a picture off~app/jobs.blood~s/let quiet = job is .*/let quiet = false/~a slow network puts nothing off
+an open panel is none~app/jobs.blood~s/let quiet = job is .*/let quiet = true/~a slow network puts nothing off
 codes: a late answer is taken~app/screens/import_codes.blood~s/if turn != s.items.codes.turn || /if /~import codes: Cancel and Lock
 codes: a refusal stays busy~app/screens/import_codes.blood~/^fn codes_read/,/^}/s/    s.items.codes.busy = false//~import codes: a file that is none
 codes: Cancel keeps the codes~app/groups/items.blood~s/    s.items.codes.wipe()$//~import codes: Cancel and Lock

@@ -486,6 +486,7 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
 }
 
 /// Half a code, or an ask for one, or one to scan, waits to go, or the app was left: the others are dialled at once.
+pub fn in_hurry(s: app.App) -> bool { s.items.split.hurry || s.items.scans.hurry || s.sharing.auto.leave.hurry || s.items.asks.hurry }
 fn hurries(mut s: app.App) -> bool { let a = std.mem.replace(mut s.items.split.hurry, false); let b = std.mem.replace(mut s.items.scans.hurry, false); let l = std.mem.replace(mut s.sharing.auto.leave.hurry, false); std.mem.replace(mut s.items.asks.hurry, false) || a || b || l }
 
 /// Another device of this vault is still to hear of the code that is on the screen here, or that it is gone.

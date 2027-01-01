@@ -816,6 +816,65 @@ test "while two devices shake hands one is unlocked and locked again, or another
     } catch { e => why(e) } }
 }
 
+/// As a loop that rests: a turn only while this one says that it has something to do.
+fn till_rest(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> u64 needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let n = 0u64
+    while n < 20 && (o.w.s.polls() || o.w.s.goes_on() || o.w.s.has_todo() || o.w.s.is_running("get")) { o.turn(wire); n += 1 }
+    n
+}
+
+@timeout(ms: 120000)
+test "Get on a locked device asks for the code in the turn that finds the login, however long ago the vault was locked: no clock moves, and nobody else says a word" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        // A login with a code, in the vault and with the locked device.
+        let e = app.core_tests.login("elm.example", "ada", "Test-1!amber", "", T0 + 10) catch { x => { t.end(); fail x } }
+        e.totp = .Some(app.pieces_tests.code(0, "JBSWY3DPEHPK3PXP"))
+        provide { app.device.Memory(t.a.f), app.device.Guarded(t.a.k) } { t.a.w.s.open.save(e, T0 + 10) catch { x => { t.end(); fail x } } }
+        t.a.w.s.fill()
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert steps(t.b) == "kept "
+        for k in [0u64, 1, 4, 30] {
+            let had = t.a.w.s.items.split.seen.len()
+            t.pass(k)
+            assert t.b.w.type_into("Site, App or File", "elm.example") == "" && t.b.w.press("Get") == ""
+            let n = till_rest(mut t.b, t.wire)
+            t.a.turn(t.wire)
+            if t.a.w.s.items.split.seen.len() != had + 1 { std.sys.Stdio.eprintln("after $k s, $n turns: ${t.a.w.s.items.split.seen.len()} of ${had + 1}, got ${t.b.w.s.got.is_some()}"); assert false }
+            t.b.w.send(.Done)
+            t.pass(2)
+        }
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a question that nobody has answered keeps the loop looking once a second, and the one who was away has it soon after it is back; then it rests" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, true)?
+        at(t, "Phone B", "tcPHONE")
+        at(t, "Mac A", "tcMAC")
+        t.meet("Phone B", "Mac A")
+        t.pass(8)
+        assert steps(t.a) == "kept " && !t.a.w.s.looks()
+        assert t.a.w.s.items.split.post("id-1", "elm.example", "ada", app.pieces_tests.code(1, "AAAA"), t.a.now, true, false, [], app.pieces.Who { me: 1, others: [2] }, t.a.now)
+        assert t.a.w.s.looks() && t.a.w.s.polls()
+        // B is away: each second A looks, for that alone, and says to the road that somebody waits.
+        let said = 0u64
+        for _ in 0..10 { t.a.now += 1; assert t.a.w.s.looks(); t.a.turn(t.wire); if frame(t, "auto.Mac A").contains(" now") { said += 1 } }
+        assert said >= 1 && t.a.w.s.ticks()
+        t.b.now = t.a.now
+        t.meet("Phone B", "Mac A")
+        t.pass(4)
+        assert t.b.w.s.items.split.seen.len() == 1
+        // Two minutes, and it is over.
+        t.pass(125)
+        assert !t.a.w.s.is_owed() && !t.a.w.s.has_word()
+        t.end()
+    } catch { e => why(e) } }
+}
+
 /// Device `d` has shown the code of that ask.
 fn acks(mut t: Three, id: str, d: u8) { let m = app.link.In {}; m.set("t", std.bytes.of_str("\"code_piece_ack\"")); m.set("id", std.bytes.of_str("\"$id\"")); m.set_num("device", d.to_u64()); t.a.w.s.items.split.acked(m) }
 

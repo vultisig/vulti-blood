@@ -1,0 +1,75 @@
+The library for wasm32-unknown-unknown against the Rust's answers: SEED=1 and SEED=2 checks/watch/wasm/run.sh, then BROKEN=1. vulti-blood 61e005591 (main 286eda071), pin 565f42c7b, Node 22.24.0, 1 January 2027.
+core.wasm, with the test exports: 446737259da1a4d6c482b8d0c882d94cdb60098af1ff43a1077d5045563fa0f0
+
+seed 1
+slice        261219 cases, 60956 damaged arguments, 0 traps, 0 wrong; memory 68 MiB, 64 of it the test's
+entries      120116 cases, 29731 damaged arguments, 0 traps, 0 wrong; memory 67 MiB, 64 of it the test's
+files        282500 cases, 69024 damaged arguments, 0 traps, 0 wrong; memory 98 MiB, 64 of it the test's
+items        226116 cases, 56141 damaged arguments, 0 traps, 0 wrong; memory 645 MiB, 64 of it the test's
+folders      70400 cases, 15237 damaged arguments, 0 traps, 0 wrong; memory 67 MiB, 64 of it the test's
+imports      124674 cases, 18347 damaged arguments, 0 traps, 0 wrong; memory 131 MiB, 64 of it the test's
+key          65525 cases, 1897 damaged arguments, 0 traps, 0 wrong; memory 67 MiB, 64 of it the test's
+codes        30104 cases, 7468 damaged arguments, 0 traps, 0 wrong; memory 99 MiB, 64 of it the test's
+ssh          71968 cases, 14293 damaged arguments, 0 traps, 0 wrong; memory 67 MiB, 64 of it the test's
+sessions     43956 cases, 5318 damaged arguments, 0 traps, 0 wrong; memory 67 MiB, 64 of it the test's
+emergency    58865 cases, 4618 damaged arguments, 0 traps, 0 wrong; memory 67 MiB, 64 of it the test's
+cosign       102646 cases, 10462 damaged arguments, 0 traps, 0 wrong; memory 67 MiB, 64 of it the test's
+pictures     1684 cases, 210 damaged arguments, 0 traps, 0 wrong; memory 451 MiB, 64 of it the test's
+opening      24837 cases, 3233 damaged arguments, 0 traps, 1 wrong; memory 371 MiB, 64 of it the test's
+pairing      42441 cases, 9790 damaged arguments, 0 traps, 0 wrong; memory 71 MiB, 64 of it the test's
+slots        25764 cases, 6027 damaged arguments, 0 traps, 0 wrong; memory 67 MiB, 64 of it the test's
+passkeys     6409 cases, 1540 damaged arguments, 0 traps, 0 wrong; memory 68 MiB, 64 of it the test's
+quick        40480 cases, 6427 damaged arguments, 0 traps, 0 wrong; memory 72 MiB, 64 of it the test's
+sharing      66971 cases, 16269 damaged arguments, 0 traps, 0 wrong; memory 82 MiB, 64 of it the test's
+list         25639 cases, 4859 damaged arguments, 0 traps, 0 wrong; memory 68 MiB, 64 of it the test's
+hold         6638 cases, 1116 damaged arguments, 0 traps, 0 wrong; memory 68 MiB, 64 of it the test's
+log          42414 cases, 7129 damaged arguments, 0 traps, 0 wrong; memory 75 MiB, 64 of it the test's
+reconcile    22977 cases, 396 damaged arguments, 0 traps, 0 wrong; memory 190 MiB, 64 of it the test's
+activity     16839 cases, 2750 damaged arguments, 0 traps, 0 wrong; memory 68 MiB, 64 of it the test's
+NOT as expected
+
+seed 2
+slice        261219 cases, 60975 damaged arguments, 0 traps, 0 wrong; memory 67 MiB, 64 of it the test's
+entries      120116 cases, 29729 damaged arguments, 0 traps, 0 wrong; memory 67 MiB, 64 of it the test's
+files        282500 cases, 69168 damaged arguments, 0 traps, 0 wrong; memory 98 MiB, 64 of it the test's
+items        226077 cases, 56139 damaged arguments, 0 traps, 0 wrong; memory 390 MiB, 64 of it the test's
+folders      70400 cases, 15255 damaged arguments, 0 traps, 0 wrong; memory 67 MiB, 64 of it the test's
+imports      124161 cases, 18268 damaged arguments, 0 traps, 0 wrong; memory 131 MiB, 64 of it the test's
+key          63952 cases, 1856 damaged arguments, 0 traps, 0 wrong; memory 67 MiB, 64 of it the test's
+codes        30141 cases, 7480 damaged arguments, 0 traps, 0 wrong; memory 99 MiB, 64 of it the test's
+ssh          71666 cases, 14256 damaged arguments, 0 traps, 0 wrong; memory 67 MiB, 64 of it the test's
+sessions     43610 cases, 5235 damaged arguments, 0 traps, 0 wrong; memory 67 MiB, 64 of it the test's
+emergency    61362 cases, 4621 damaged arguments, 0 traps, 0 wrong; memory 67 MiB, 64 of it the test's
+cosign       102943 cases, 10373 damaged arguments, 0 traps, 0 wrong; memory 67 MiB, 64 of it the test's
+pictures     1684 cases, 203 damaged arguments, 0 traps, 0 wrong; memory 362 MiB, 64 of it the test's
+opening      25318 cases, 3267 damaged arguments, 0 traps, 1 wrong; memory 371 MiB, 64 of it the test's
+pairing      41846 cases, 9652 damaged arguments, 0 traps, 0 wrong; memory 71 MiB, 64 of it the test's
+slots        25595 cases, 6004 damaged arguments, 0 traps, 0 wrong; memory 67 MiB, 64 of it the test's
+passkeys     6425 cases, 1536 damaged arguments, 0 traps, 0 wrong; memory 68 MiB, 64 of it the test's
+quick        40465 cases, 6431 damaged arguments, 0 traps, 0 wrong; memory 72 MiB, 64 of it the test's
+sharing      67184 cases, 16365 damaged arguments, 0 traps, 0 wrong; memory 82 MiB, 64 of it the test's
+list         25621 cases, 4872 damaged arguments, 0 traps, 0 wrong; memory 68 MiB, 64 of it the test's
+hold         5659 cases, 922 damaged arguments, 0 traps, 0 wrong; memory 68 MiB, 64 of it the test's
+log          42797 cases, 7123 damaged arguments, 0 traps, 0 wrong; memory 75 MiB, 64 of it the test's
+reconcile    22063 cases, 383 damaged arguments, 0 traps, 0 wrong; memory 190 MiB, 64 of it the test's
+activity     16898 cases, 2744 damaged arguments, 0 traps, 0 wrong; memory 68 MiB, 64 of it the test's
+NOT as expected
+
+broken copies
+caught  cosign_unlock: 2984 wrong
+caught  enroll_cosigner: 111 wrong
+caught  secure_session_open: 374 wrong
+caught  session_responder_complete: 108 wrong
+caught  split_qr: 871 wrong
+caught  key_share_epoch: 1197 wrong
+caught  key_share_from_bytes: 3848 wrong
+caught  pack_delta: 3064 wrong
+caught  unpack_sync: 591 wrong
+9 of 9 caught
+as expected
+
+The one wrong, hidden_picture_hide, with glibc's functions given to the same core.wasm in place of Node's (a Node add-on, not kept in the repository):
+seed 1: opening 24837 cases, 0 traps, 0 wrong
+seed 2: opening 25318 cases, 0 traps, 0 wrong
+Only powf from Node: 11594891 of 16777229 bytes differ (seed 1), by at most 61. Only sin and cos, or exp and expf, or cosf, logf and hypotf from Node: 0 differ.
+hide with Node's, emergency_key_from_picture with glibc's on that picture: the Rust's answers, both seeds.

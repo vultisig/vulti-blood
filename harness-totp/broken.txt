@@ -38,6 +38,21 @@ totp.blood
         if value == 255 {\n            key.zeroize()\n            return .None\n        }\n
         if value == 255 { continue }\n
 
+eight-letters-take-any-byte
+totp.blood
+if seen > 31 {
+if seen == 254 {
+
+eight-letters-lose-a-bit
+totp.blood
+key.push((v & 255).to_u8())
+key.push((v & 127).to_u8())
+
+percent-front-lost
+totp.blood
+    out.push_bytes(bytes[..i])\n
+\n
+
 encode-z-is-a-digit
 totp.blood
 (v + ONES * 102)

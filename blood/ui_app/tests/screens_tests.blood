@@ -501,6 +501,21 @@ layer Full(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device
     fn checked_names(_folder: str) -> Option<Vec<str>> { .Some(["x"]) }
 }
 
+test "a slow network puts nothing off: a picture is chosen while the list of relays is still asked for, and not while a panel is open" {
+    let s = app.App.new(app.words.Words.english())
+    s.screen = .KeyOpen
+    assert s.no_panel()
+    let c = ui.Cmds.new<app.Msg>()
+    s.ask(.App, .Fetch { url: "https://relays.example/map", accept: "application/json", most: 1024 }, .Sharing { wanted: .RelayMap })
+    s.ask(.Vault, .BreachRange { prefix: "00000" }, .System { wanted: .Nothing })
+    app.sharing.on(mut s, .ChooseImage, mut c)
+    assert s.no_panel() && s.todo.len() == 1
+    s.todo.clear()
+    s.ask(.App, .Folder { ask: ui_shell.panel.Ask { kind: .Folder } }, .Sharing { wanted: .Folder })
+    app.sharing.on(mut s, .ChooseImage, mut c)
+    assert !s.no_panel() && s.todo.is_empty()
+}
+
 test "a save that is refused says so in the form, which keeps what was typed; a row out of view is reached" {
     let b = app.items_tests.bench()?
     defer b.end()
