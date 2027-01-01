@@ -58,6 +58,9 @@ a session is named whoever it is with~app/core/auto.blood~s/if roster.any({ r =>
 two that opened by a code stay on one way~app/flow.blood~/^    s\.more_ways()?$/d~two that opened by a code
 a way that brings a long message is taken for dead~app/core/lanes.blood~/Link\.came(/d~a long message on a slow way
 of two links with one device both stay~app/core/auto.blood~s/^    doubled(mut s)$//~both devices dial at one moment
+of two links without a name both stay~app/core/auto.blood~s/^    if dialled_twice(mut s) { return }$//~both devices dial at one moment and no link
+of two links without a name the one that the higher number dialled stays~app/core/auto.blood~s/s.open.stored.device < a.0)$/s.open.stored.device > a.0)/~both devices dial at one moment and no link
+of two links without a name each side keeps what it dialled~app/core/auto.blood~s/(a.0, s.open.stored.device < a.0)$/(a.0, true)/~both devices dial at one moment and no link
 a new login's use does not go with it~app/core/uses.blood~s/^    if !coming.is_empty() { live.insert(coming.clone()) }$//~a login that was used here
 a device from before gets packed parts~app/core/adding.blood~s/^    a.packed = m.yes(.*$/    a.packed = true/~a new device gets a long log in packed parts
 the new device is believed before all has gone~app/core/adding.blood~s/^    if a.packed \&\& !a.parts.is_empty() { fail .*$//~pairing blocks reject

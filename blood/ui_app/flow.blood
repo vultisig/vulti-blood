@@ -529,6 +529,8 @@ pub fn App.end_slept(mut s: App, id: u8) -> bool {
     s.version_up()
     true
 }
+/// A link with that device which the wrong side dialled, and no link has a name. `host`: this side was dialled.
+fn App.is_surplus(s: App, peer: u8, host: bool) -> bool { s.flow.turn == .Linked && s.flow.peer == peer && s.flow.ch.host == host && s.flow.ch.salt.is_empty() }
 /// Two that connect to each other at once are through with it sooner.
 pub const SILENT: u64 = 5
 
