@@ -26,7 +26,7 @@ Before, the vault of a quit was closed after 0 to 4 ms: it did not wait for the 
 | Lock, and the lock by time | the same; 3 s for a disk that does not answer | whole app, unit test |
 | Sleep, screen lock, another account | the same | unit test; on the Linux app that it locks |
 | End of the session, shutdown: Linux | new: the app hears it, locks, saves and ends, after 10 s at most | Linux app |
-| End of the session: Windows | waits up to 4 s, was 1.5 s; Windows gives 5 | not run |
+| End of the session: Windows | waits up to 4 s, was 1.5 s; Windows gives 5 | on real Windows, x64 and arm64, by the Windows session (runs 53072660335 and 53072713940): one run each at 1, 1,000 and 10,000 logins, the login there every time, before and now. At 10,000 the app of before came to 1,501 ms, its limit; now 1,060 and 1,139 |
 | iPhone to the back | the way of the screen lock, in time that the app asks iOS for | read, not run |
 | Android to the back, or ended | the way of Lock, and of the app's end | read, not run |
 | Mac: sleep, quit, sign-out | the ways above; macOS waits up to 30 s for sleep | read, not run |

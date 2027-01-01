@@ -38,11 +38,23 @@
          "seen" => .Some((p.until(mut w, z, |mut w| app.walk.has_login(w.s, x, y)), ""))
          "gone" => .Some((p.until(mut w, y, |mut w| !w.s.open.contents.entries.any({ e => e.host == x && !e.deleted })), ""))
          "count" => { let n = std.num.parse_u64(x) ?? 0; let ok = p.until(mut w, y, |mut w| w.s.open.contents.entries.len() == n); .Some((ok, "${w.s.open.contents.entries.len()} entries")) }
-@@ -104,6 +121,20 @@
+@@ -104,6 +121,41 @@
          "wait" => .Some((p.until(mut w, y, |mut w| { for k in x.split(",") { if k == w.s.screen.kind() { return true } }; false }), w.s.screen.kind()))
          "give" => { w.send(.Items { msg: .Dropped { paths: [x] } }); p.did(mut w); .Some((true, "")) }
          "whole" => { let n = std.num.parse_u64(y) ?? 0; let most = beat() + ((std.num.parse_f64(z) ?? 1.0) * 1000.0).to_u64(); let ok = whole_file(w.s, x, n); while !ok && beat() < most { p.turn(mut w, most); ok = whole_file(w.s, x, n) }; .Some((ok, "")) }
 +        // All that the open vault says, a line each, sorted: for a judge that holds devices beside each other. Test vaults alone.
++        "openfile" => {
++            let id = ""
++            for e in w.s.open.contents.entries { if e.file is .Some(f) { if f.name == x && !e.deleted { id = e.id.clone() } } }
++            if id.is_empty() { return .Some((false, "no such file")) }
++            if w.s.sheet != .None { return .Some((false, "a form is still open")) }
++            w.s.path = []
++            w.send(.Open { id })
++            p.did(mut w)
++            .Some((true, ""))
++        }
++        "nofile" => .Some((p.until(mut w, y, |mut w| !w.s.open.contents.entries.any({ e => !e.deleted && (if e.file is .Some(f) { f.name == x } else { false }) })), ""))
++        "isfile" => .Some((p.until(mut w, y, |mut w| w.s.open.contents.entries.any({ e => !e.deleted && (if e.file is .Some(f) { f.name == x } else { false }) })), ""))
 +        "dump" => {
 +            let all: Vec<str> = []
 +            for e in w.s.open.contents.entries {
@@ -50,6 +62,15 @@
 +                for h in e.password_history { t.push(h.password); t.push(" ") }
 +                all.push(t)
 +            }
++            // A file: its name, its size, its folder, and the hash of what is in it; "-" where that is not on this device.
++            for e in w.s.open.contents.entries {
++                let .Some(f) = e.file else { continue }
++                if e.deleted { continue }
++                let has: Result<Vec<u8>, app.call.Fault> = try { if !app.blobs.has(f.blob) { fail app.blobs.not_here() }; app.blobs.open(f)? }
++                all.push("F\t${e.id}\t${f.name}\t${f.size}\t${f.folder}\t${match has { .Ok(b) => std.enc.hex_str(std.crypto.sha256(b)), .Err(_) => "-" }}")
++            }
++            // Files on the disk that no entry names.
++            for b in app.device.Disk.names("blobs") { if !w.s.open.contents.blobs.contains(b) { all.push("L\t${b.len()}\tleft over") } }
 +            for q in w.s.open.contents.pending { all.push("P\t${q.record}\t${q.host}\t${q.username}\t${q.password}") }
 +            all.sort()
 +            let text = ""
