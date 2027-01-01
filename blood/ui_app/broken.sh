@@ -385,9 +385,9 @@ the key's file has a telling name~app/work.blood~s/name: "Picture.png"/name: "Em
 what is no picture is not told~app/images.blood~s/s.picture_error = "That file isn't a picture"/s.picture_error = ""/~a picture of one
 the backup's page stays after a backup~app/state.blood~s/^    s.screen = if s.came_from == .New { .SecondDevice } else { .Unlocked }$//~an image without a key
 Lock does not end a rebuild~app/core/quick.blood~s/if gone(unlocked) {/if false {/~Lock ends a rebuild
-Get's store: a Lock over it writes nothing~app/jobs.blood~/the order in which the files were made tells/,+1s/^                app.stored.agent_again().*$//~a Lock while Get's store
+Get's store: a Lock over it writes nothing~app/jobs.blood~/the order in which the files were made tells/,+1s/^                app.stored.agent_again().*$/                let good = true/~a Lock while Get's store
 Get's store: its times are left~app/jobs.blood~/the order in which the files were made tells/,+1s/ app.places.even()$//~a Lock while Get's store
-Get's store: a new one leaves the list of passkeys before it~app/jobs.blood~s/ else { app.stored.list_again() }$//~a Lock while Get's store
+Get's store: a new one leaves the list of passkeys before it~app/core/quick.blood~s/^    app.stored.list_again()$//~a Lock while Get's store
 sent while locked: the package keeps its own time~app/core/brought.blood~/^pub fn store(/,/^}/s/^    app.places.even()$//~what another device sends
 sent while locked: the last one that was used keeps its own time~app/core/brought.blood~/^fn gone(/,/^}/s/^    app.places.even()$//~what another device sends
 sent while locked: the roster keeps its own time~app/core/beside.blood~/^fn put(m/s/; app.places.even() }$/ }/~what another device sends

@@ -77,6 +77,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     // It did not open after all.
     if s.locks_after && !s.open.there() && !s.is_running("open") { s.locks_after = false }
     if s.lock_due() && !s.locks_next() { s.todo.push(.Lock) }
+    s.unstored_turn()
     // The last program ended in the middle of a save. The person is told, once: the files go with it.
     if std.mem.replace(mut s.look_back, false) && app.device.Disk.half_made(s.now).any({ n => app.stored.of_a_save(n) }) { s.error = s.t(UNSURE_START) }
     // Before anything is drawn or shows itself, and not behind the keys, which may take a while.
@@ -164,7 +165,7 @@ pub fn App.has_todo(s: App) -> bool { !s.todo.is_empty() && (!s.own.wait || (s.o
 
 /// Whether something may come that rings no bell, or the next turn has work: the loop looks often then. Jobs ring (`serve`).
 /// While hiding or preparing a drag, also check for a completed job if its wake-up was missed.
-pub fn App.polls(s: App) -> bool { s.has_word() || s.vault_due() || s.lock_due() || (s.hiding && s.is_running("hide")) || (s.sharing.key_drag.held && s.is_running("sharing")) || s.late_since != 0 || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.polls(s: App) -> bool { s.has_word() || s.unstored_due() || s.vault_due() || s.lock_due() || (s.hiding && s.is_running("hide")) || (s.sharing.key_drag.held && s.is_running("sharing")) || s.late_since != 0 || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 /// Something for the other devices waits for the next look at the sessions, which takes all of it: what goes to all whether a session is open or not, and with one
 /// what goes over that alone (`pass_codes`, `pass_own`, `app.auto.turn`).
@@ -186,7 +187,7 @@ pub const AT_ONCE: u64 = 500
 pub fn App.looks(s: App) -> bool { s.waits() || s.is_owed() || app.auto.leaves(s) || thumbs_due(s) || app.system.box_waits(s) || app.dates.wants(s.words.book) }
 
 /// Whether something may come without a key pressed.
-pub fn App.waits(s: App) -> bool { s.has_word() || s.vault_due() || s.lock_due() || s.first_backup_due() || s.late_since != 0 || (s.own.wait && s.own.again_at != 0) || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.waits(s: App) -> bool { s.has_word() || s.unstored_due() || s.vault_due() || s.lock_due() || s.first_backup_due() || s.late_since != 0 || (s.own.wait && s.own.again_at != 0) || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.quick_unmade != 0 || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 fn App.uses_due(s: App) -> bool { s.open.there() && !s.saving() && (s.own_uses.of != s.open.unlocked || s.own_uses.seen != s.open.version) }
 
@@ -244,7 +245,26 @@ fn App.say_used(mut s: App) needs { app.host.Host } {
 }
 
 /// Not between a change and its save: that makes a version of its own, and the store would be made twice.
-fn App.quick_due(s: App) -> bool { s.open.there() && !s.saving() && !s.uses_due() && s.quick_of != s.open.version && !s.is_running("quick") }
+fn App.quick_due(s: App) -> bool { s.open.there() && !s.saving() && !s.uses_due() && (s.quick_of != s.open.version || (s.quick_unmade != 0 && s.now >= s.quick_unmade + unmade_rest(s.quick_tries))) && !s.is_running("quick") }
+/// What the disk did not take is tried again after so many seconds, as long as the vault is open.
+fn unmade_rest(tries: u64) -> u64 { if tries < 2 { 5 } else if tries == 2 { 10 } else if tries == 3 { 20 } else { 60 } }
+
+/// The disk has what Get reads.
+fn App.get_has_it(mut s: App) { s.quick_unmade = 0; s.quick_tries = 0; s.quick_told = false }
+/// It did not take it. After Lock the locked home says so, always as long after it, until the next unlock.
+fn App.get_lacks_it(mut s: App, told: bool) {
+    if s.open.there() { s.quick_unmade = s.now; s.quick_tries += 1; s.quick_told = told }
+    else if told && s.unstored_at == 0 { s.unstored_at = s.closed_at + UNSTORED_AFTER }
+}
+const UNSTORED_AFTER: u64 = 2
+pub const UNSTORED: str = "Not saved. Free some space, then unlock."
+/// The line is still to come, or to go.
+fn App.unstored_due(s: App) -> bool { (s.unstored_at != 0) != s.unstored || (s.unstored && s.open.there()) }
+fn App.unstored_turn(mut s: App) {
+    if s.open.there() || !s.has_main { s.unstored_at = 0 }
+    let on = s.unstored_at != 0 && s.now >= s.unstored_at
+    if on != s.unstored { s.unstored = on; s.version += 1 }
+}
 
 /// After a change of the main vault: what Get finds is written again, beside the
 /// window. One at a time: a change made meanwhile is taken by the next.

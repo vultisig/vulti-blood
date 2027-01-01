@@ -210,14 +210,23 @@ fn round(new: [Sealed]) -> bool needs { app.device.Disk, key_shares.Vc } {
 }
 
 /// The files that come after a round, in their order; and the two halves of them, for the making of Get's stores.
-fn after() needs { app.device.Disk } { for f in app.places.AFTER { same_again(f) } }
-pub fn root_again() needs { app.device.Disk } { same_again(app.places.AFTER[2]) }
-pub fn agent_again() needs { app.device.Disk } { for f in app.places.AFTER[..3] { same_again(f) } }
-pub fn stores_again() needs { app.device.Disk } { for f in app.places.AFTER[3..] { same_again(f) } }
+fn after() needs { app.device.Disk } { for f in app.places.AFTER { let _ = same_again(f) } }
+pub fn root_again() needs { app.device.Disk } { let _ = same_again(app.places.AFTER[2]) }
+pub fn agent_again() needs { app.device.Disk } { for f in app.places.AFTER[..3] { let _ = same_again(f) } }
+/// Whether the disk took those that Get reads.
+pub fn stores_again() -> bool needs { app.device.Disk } {
+    let good = true
+    for i in 3..app.places.AFTER.len() { if !same_again(app.places.AFTER[i]) && i < 6 { good = false } }
+    good
+}
 /// What comes after the stores, where these are made new.
-pub fn list_again() needs { app.device.Disk } { for f in app.places.AFTER[6..] { same_again(f) } }
-/// A new file with the same bytes, if there is one.
-fn same_again(file: str) needs { app.device.Disk } { app.device.Disk.alone(file) { if app.device.Disk.read(file) is .Some(b) { let _ = app.device.again(file, b) } } }
+pub fn list_again() needs { app.device.Disk } { for f in app.places.AFTER[6..] { let _ = same_again(f) } }
+/// A new file with the same bytes, if there is one. False: there is one, and the disk did not take it.
+pub fn same_again(file: str) -> bool needs { app.device.Disk } {
+    let good = true
+    app.device.Disk.alone(file) { if app.device.Disk.read(file) is .Some(b) { good = app.device.again(file, b) } }
+    good
+}
 
 // ---------------------------------------------------------------- reading
 

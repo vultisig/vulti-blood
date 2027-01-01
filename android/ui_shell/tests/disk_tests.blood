@@ -45,7 +45,7 @@ test "Android's disk: the list of passkeys, which the main vault's session write
             assert made("passkeys.json").1 != was
             // Another session's round writes it again, after the others.
             was = made("passkeys.json").1
-            app.stored.stores_again()
+            let _ = app.stored.stores_again()
             assert made("passkeys.json").1 != was
             app.fill.list_these([])
             assert made("passkeys.json") == (0, 0)

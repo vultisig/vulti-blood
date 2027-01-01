@@ -109,6 +109,166 @@ test "a disk that refuses what Get reads, and nothing else: a new password is sa
     }
 }
 
+/// A new password while the disk does not take what Get reads.
+fn changed(mut w: app.walk.Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.test.Asserts } {
+    w.send(.Open { id: id_of(w.s, "one.example") })
+    w.settle()
+    assert w.press("Edit") == "" && w.type_into("Password", "Test-2!amber lamp") == "" && w.press("Save") == ""
+    for _ in 0..12 { app.work(mut w.s); assert w.s.error.is_empty() }
+    w.settle()
+    assert w.s.sheet == .None && !w.s.unsaved && w.s.quick_unmade != 0
+}
+test "what Get reads is tried again while the vault is open: with room after some seconds Get has the new password, and nothing was said" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let f = app.stored.find(NAME)?
+            let a = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+            a.with_code = true
+            let code = app.keys.open_code(a.seal_code(PHRASE)?, PHRASE)?
+            defer app.call.end(code)
+            let o = a.commit(T0)?
+            a.end()
+            o.save_all([app.core_tests.login("one.example", "ada", "Test-1!amber lamp", "", T0 + 5)?], T0 + 7)?
+            o.end()
+            let w = window(NAME, code)?
+            provide { app.alone_key_tests.But(b.files, app.quick.STORE) } { provide { app.Inline(b.waiting) } { changed(mut w) } }
+            assert found("one.example")? == "Test-1!amber lamp"
+            // Not at once again.
+            for _ in 0..8 { app.work(mut w.s) }
+            assert found("one.example")? == "Test-1!amber lamp"
+            provide { app.device.Fixed(T0 + 111) } {
+                for _ in 0..12 { app.work(mut w.s); assert w.s.error.is_empty() }
+                w.settle()
+                assert w.s.quick_unmade == 0 && found("one.example")? == "Test-2!amber lamp"
+                w.send(.Lock)
+                w.settle()
+                assert found("one.example")? == "Test-2!amber lamp"
+            }
+            w.s.end_app()
+        }
+    }
+}
+
+/// A disk in memory that refuses one file, where it is more than `most` bytes, or all; and the names of what it took of `app.places.AFTER`, in their order.
+layer Refuses(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, not: str, most: u64, took: std.sync.Shared<std.sync.Mutex<str>>): app.device.Disk {
+    fn write(name: str, bytes: [u8]) -> bool {
+        if not == "all" || (name == not && bytes.len() > most) { return false }
+        let ok = provide { app.device.Memory(d) } { app.device.Disk.write(name, bytes) }
+        if app.places.AFTER.any({ f => f == name }) { took.with_mutex { mut t => t.push("$name ") } }
+        ok
+    }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(d) } { app.device.Disk.checked_read(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(d) } { app.device.Disk.read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } }
+    fn remove(name: str) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(d) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(d) } { app.device.Disk.checked_names(folder) } }
+    fn changed(_name: str) -> u64 { 0 }
+}
+
+/// A change, tries until half a minute after it, Lock, and the locked home turn by turn: what was written, when it was tried, and where the line stood.
+fn refused(mut w: app.walk.Walk, files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, not: str, most: u64) -> str needs { app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.test.Asserts } {
+    let took = std.sync.Shared.new_mutex<str>("")
+    defer std.sync.Shared.release_mutex<str>(move took)
+    let out = ""
+    provide { Refuses(files, not, most, took) } { provide { app.Inline(waiting) } {
+        // As after a change: the vault's are made anew.
+        w.s.open.version += 1
+        w.s.quick_had = []
+        for at in 0..32 {
+            let job = w.s.last_job
+            provide { app.device.Fixed(T0 + 200 + at) } { for _ in 0..3 { app.work(mut w.s) } }
+            if w.s.last_job != job { out.push("$at ") }
+            assert w.s.error.is_empty() && !w.s.unstored
+        }
+        out.push("| ${took.with_mutex { mut t => std.mem.replace(mut t, "") }}| ")
+        provide { app.device.Fixed(T0 + 232) } { w.send(.Lock) }
+        for at in 32..40 { for turn in 0..3 {
+            provide { app.device.Fixed(T0 + 200 + at) } { app.work(mut w.s) }
+            w.draw()
+            assert w.s.error.is_empty() && w.s.screen == .Locked
+            if w.tree().any({ n => n.text == app.UNSTORED }) { out.push("$at.$turn ") }
+        } }
+    } }
+    out
+}
+
+test "a disk that refuses what Get reads: the same files are written in the same order, at the same seconds, and the locked home says the same from the same turn on, in any session" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let f = app.stored.find(NAME)?
+            let a = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+            a.with_code = true
+            let code = app.keys.open_code(a.seal_code(PHRASE)?, PHRASE)?
+            defer app.call.end(code)
+            let o = a.commit(T0)?
+            a.end()
+            o.save_all([app.core_tests.login("one.example", "ada", "Test-1!amber lamp", "", T0 + 5)?], T0 + 7)?
+            o.end()
+            let all: Vec<str> = []
+            for name in [NAME, "some other name"] {
+                for not in ["", "all", app.places.AFTER[3], app.places.AFTER[4], app.places.AFTER[5]] {
+                    let w = window(name, code)?
+                    all.push("$not: ${refused(mut w, b.files, b.waiting, not, 0)}")
+                    // The next unlock takes the line away, and with room there is none.
+                    w.s.open = app.core_tests.opens(name, code)?
+                    w.s.fill()
+                    w.s.screen = .Unlocked
+                    for _ in 0..4 { app.work(mut w.s) }
+                    assert !w.s.unstored && w.s.quick_unmade == 0
+                    w.send(.Lock)
+                    provide { app.device.Fixed(T0 + 300) } { for _ in 0..4 { app.work(mut w.s) } }
+                    w.draw()
+                    assert !w.s.unstored && !w.tree().any({ n => n.text == app.UNSTORED })
+                    w.s.end_app()
+                }
+            }
+            for i in 0..5 { assert all[i] == all[i + 5] }
+            let first = all[0].clone()
+            assert first.starts_with(": 0 | ") && first.ends_with("| ")
+            for i in 1..5 { assert all[i].contains(": 0 5 15 | ") && all[i].contains("34.0 34.1 34.2 35.0") && !all[i].contains("33.") }
+        }
+    }
+}
+
+test "a store for Get that has grown and has no room, where the one before it has: it is tried again, and nothing is said" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let f = app.stored.find(NAME)?
+            let a = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+            a.with_code = true
+            let code = app.keys.open_code(a.seal_code(PHRASE)?, PHRASE)?
+            defer app.call.end(code)
+            let o = a.commit(T0)?
+            a.end()
+            o.save_all([app.core_tests.login("one.example", "ada", "Test-1!amber lamp", "", T0 + 5)?], T0 + 7)?
+            o.end()
+            let w = window(NAME, code)?
+            let most = (app.device.Disk.read(app.quick.STORE) ?? []).len()
+            let more: Vec<vault.entry.Entry> = []
+            for i in 0..24 { more.push(app.core_tests.login("more$i.example", "ada", "Test-1!amber lamp", "", T0 + 5)?) }
+            w.s.open.save_all(more, T0 + 101)?
+            let real = refused(mut w, b.files, b.waiting, app.quick.STORE, most)
+            assert found("more1.example")? == "0 found" && found("one.example")? == "Test-1!amber lamp"
+            w.s.end_app()
+            let d = window("some other name", code)?
+            let most2 = (app.device.Disk.read(app.quick.STORE) ?? []).len()
+            let decoy = refused(mut d, b.files, b.waiting, app.quick.STORE, most2)
+            d.s.end_app()
+            assert most > 0 && real.ends_with("| ") && decoy.ends_with("| ") && real.starts_with("0 5 15 | ") && decoy.starts_with("0 | ")
+            let n = window(NAME, code)?
+            assert found("more1.example")? == "Test-1!amber lamp"
+            n.s.end_app()
+        }
+    }
+}
+
 test "Show in decoy: on a page and in a row's menu, the decoy has it or not; a retired login is Settings' alone" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         let b = app.items_tests.bench()?
