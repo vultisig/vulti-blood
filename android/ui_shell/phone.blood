@@ -72,6 +72,7 @@ const BELL: i32 = 54
 const PERMITS: i32 = 55
 const HOLD: i32 = 56
 const LOOKS: i32 = 57
+const GUARD: i32 = 62
 
 /// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front; it is again.
 pub const RANG: i32 = 1
@@ -90,6 +91,8 @@ pub const FIND: i32 = 10
 pub const COVERED: i32 = 11
 /// Android lets the app look for news while it is out of sight: in a build with VB_LOOKS alone.
 pub const NEWS: i32 = 12
+/// The phone itself was locked (Guard.java).
+pub const LOCKED: i32 = 41
 
 /// SECRET, some of it: the caller wipes it. None: no.
 fn asked(what: i32, a: [u8], b: [u8]) -> Option<Vec<u8>> needs { Java } {
@@ -126,6 +129,11 @@ pub fn wake(mut woken: u64, now: u64, ms: u64) needs { Java } {
     let packet = big(ms)
     packet.push_bytes(big(due))
     if asked(WAKE, packet, []).is_some() { woken = due }
+}
+/// Android wakes the app at `at`, in its milliseconds since the start, though it may have stopped it; 0: no more. Asked for once for each.
+pub fn guard(mut set: u64, at: u64) needs { Java } {
+    if at == set { return }
+    if asked(GUARD, big(at), []).is_some() { set = at }
 }
 /// A superseded callback must not clear the current poll or advance work.
 pub fn woke(mut woken: u64, stamp: [u8]) -> bool {

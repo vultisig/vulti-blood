@@ -8,7 +8,9 @@ fn Open.there(o: Open) -> bool { o.there_ }
 struct Flow { turn: Turn = .None }
 fn Flow.on(f: Flow) -> bool { f.turn != .None }
 fn Flow.holds(f: Flow) -> bool { f.on() }
-struct Sharing { setup: Flow = Flow {}, adding: Flow = Flow {}, renaming: Flow = Flow {}, share: Flow = Flow {}, joining: Flow = Flow {} }
+struct Leave { owes: bool = false }
+struct Auto { leave: Leave = Leave {} }
+struct Sharing { auto: Auto = Auto {}, setup: Flow = Flow {}, adding: Flow = Flow {}, renaming: Flow = Flow {}, share: Flow = Flow {}, joining: Flow = Flow {} }
 struct Ssh { shown: Option<u64> = .None }
 struct Bots { shown: Vec<u64> = [] }
 struct Browsers { settings_ask: u64 = 0 }
@@ -35,6 +37,11 @@ pub struct App {
     drops: u64 = 0
     stops: u64 = 0
     turns: u64 = 0
+    is_left: bool = false
+    left_idle: u64 = 0
+    lefts: u64 = 0
+    backs: u64 = 0
+    version: u64 = 0
 }
 struct Run { opens: bool }
 fn App.is_running(s: App, _what: str) -> bool { false }
@@ -43,12 +50,18 @@ struct Front {
     s: App = App {}
     presence: Presence = .Visible
     gone: u64 = 0
+    shut: u64 = 0
+    clock: u64 = 0
+    guard: u64 = 0
     touched: u64 = 0
     finger: Option<u64> = .None
     had: Option<u64> = .None
     back: Option<u64> = .None
 }
 
+fn App.left_open(mut s: App, idle: u64) { s.lefts += 1; s.is_left = true; s.left_idle = std.num.min(idle, (s.now - std.num.min(s.opened_at, s.now)) * 1000) }
+fn App.page_anew(mut _s: App) {}
+fn pictures_back(mut s: App) { s.backs += 1 }
 fn App.end_found(mut s: App) { s.drops += 1 }
 fn App.shows_found(_s: App) -> bool { false }
 fn App.stop(mut s: App) { s.stops += 1 }
@@ -65,86 +78,205 @@ fn work(mut s: App) {
     }
     if s.held { return }
     for d in move std.mem.replace(mut s.todo, []) {
-        if d is .Lock { s.locks += 1; s.open.there_ = false; s.screen = .Locked }
+        if d is .Lock { s.locks += 1; s.open.there_ = false; s.is_left = false; s.left_idle = 0; s.screen = .Locked }
     }
 }
 
-test "background locks once and only once across duplicate notices" {
-    let f = Front {}
+/// Out of sight at `now`, as the event comes: the clock first, then the work.
+fn leave(mut f: Front, now: u64) { f.clock = now; f.visible(false); f.idles(now); f.advance() }
+/// Anything that wakes it there.
+fn wakes(mut f: Front, now: u64) { f.clock = now; f.woken_up() }
+/// In front again at `now`, before a frame: whether it had to lock.
+fn come(mut f: Front, now: u64) -> bool {
+    f.clock = now
+    let late = f.returns(now)
+    f.visible(true)
+    if late { f.advance() }
+    late
+}
+const MIN: u64 = 60000
+
+test "left for another app the vault stays open, covered once, and back in time it is as it was" {
+    let f = Front { touched: 1000 }
     f.s.system.browsers.settings_ask = 7
     f.visible(false)
     assert f.s.system.browsers.settings_ask == 0
-    f.s.system.browsers.settings_ask = 8
-    f.advance()
-    assert f.s.locks == 1 && f.s.turns == 1
-    assert f.s.system.browsers.settings_ask == 0
-    f.visible(false)
-    f.advance()
-    assert f.s.locks == 1 && f.s.drops == 0
-    f.visible(true)
-    f.visible(false)
-    f.advance()
-    assert f.s.drops == 1
+    leave(mut f, 2000)
+    leave(mut f, 3000)
+    assert f.s.open.there() && f.s.locks == 0 && f.s.lefts == 1 && f.presence == .Hidden
+    assert !come(mut f, 2000 + 14 * MIN) && f.s.open.there() && f.s.backs == 1 && f.s.drops == 0
+    // The next absence counts anew, with what nobody had touched before it.
+    f.touched = 20 * MIN
+    leave(mut f, 21 * MIN)
+    assert f.s.lefts == 2 && f.s.left_idle == MIN
 }
 
-test "a pair ending on a worker answer locks without another frame" {
+test "fourteen minutes and fifty-nine seconds it is open, and after fifteen minutes it locks: asleep, woken, or only on the return" {
+    for (gone, open) in [(15 * MIN - 1000, true), (15 * MIN, true), (15 * MIN + 1, false), (900 * MIN, false)] {
+        let f = Front { touched: 5000 }
+        leave(mut f, 5000)
+        assert come(mut f, 5000 + gone) == !open && f.s.open.there() == open && f.s.locks == (if open { 0 } else { 1 })
+        let g = Front { touched: 5000 }
+        leave(mut g, 5000)
+        g.idles(5000 + gone)
+        g.advance()
+        assert g.s.open.there() == open && g.s.locks == (if open { 0 } else { 1 })
+    }
+}
+
+test "the time before in which nobody touched it counts: ten minutes and five are fifteen" {
+    let f = Front { touched: 1000 }
+    leave(mut f, 1000 + 10 * MIN)
+    f.idles(1000 + 15 * MIN)
+    f.advance()
+    assert f.s.open.there()
+    f.idles(1001 + 15 * MIN)
+    f.advance()
+    assert !f.s.open.there() && f.s.locks == 1
+    // Another app that has ours in front for a moment begins nothing anew.
+    let g = Front { touched: 1000 }
+    leave(mut g, 1000 + 7 * MIN)
+    assert !come(mut g, 1000 + 8 * MIN)
+    leave(mut g, 1000 + 9 * MIN)
+    assert come(mut g, 1001 + 15 * MIN) && !g.s.open.there()
+}
+
+test "the phone is locked: the vault locks at once, in front, behind, under a picker, and once" {
+    for how in 0..4 {
+        let f = Front { touched: 1000 }
+        if how == 1 { leave(mut f, 1000) }
+        if how == 2 { f.covered(); f.idles(1000); f.advance() }
+        if how == 3 { f.shut = 1000; leave(mut f, 1000) }
+        f.shut = 2000
+        if how == 0 { f.advance() } else { wakes(mut f, 2000) }
+        assert !f.s.open.there() && f.s.locks == 1 && f.shut == 0 && f.s.lefts == (if how == 1 { 1 } else { 0 })
+        f.shut = 3000
+        f.advance()
+        assert f.s.locks == 1
+    }
+}
+
+test "the phone was locked meanwhile and nothing ran: on the return it locks before a frame; a run has twenty seconds more, and coming back does not save it" {
+    let f = Front { touched: 1000 }
+    leave(mut f, 1000)
+    f.shut = 1500
+    assert come(mut f, 5000) && !f.s.open.there() && f.s.locks == 1 && f.shut == 0
+    for back in [false, true] {
+        for done in [false, true] {
+            let g = Front { touched: 1000 }
+            g.s.sharing.share.turn = .Hello
+            leave(mut g, 1000)
+            g.shut = 2000
+            wakes(mut g, 2000)
+            assert g.s.open.there() && g.looks_next(2000) == 23000
+            if back { let _ = come(mut g, 5000) }
+            assert g.s.open.there()
+            if done { g.s.finish = true } else { g.clock = 22000 }
+            g.advance()
+            g.advance()
+            assert !g.s.open.there() && g.s.locks == 1
+        }
+    }
+    // An unlock by another device is under way. Nobody came back: it locks as it opens. The person unlocked the phone and is back at it: it stays.
+    for back in [false, true] {
+        let h = Front { touched: 1000 }
+        h.s.open.there_ = false
+        h.s.flow.turn = .Hello
+        leave(mut h, 1000)
+        h.shut = 2000
+        wakes(mut h, 40000)
+        assert h.shut != 0
+        if back { assert !come(mut h, 41000) && h.shut == 0 }
+        h.s.open.there_ = true
+        h.s.finish = true
+        h.advance()
+        h.advance()
+        assert h.s.open.there() == back
+    }
+}
+
+test "whatever wakes it after the quarter of an hour finds it locked, before it is taken" {
+    let f = Front { touched: 1000 }
+    leave(mut f, 1000)
+    wakes(mut f, 1000 + 15 * MIN)
+    assert f.s.open.there()
+    wakes(mut f, 1001 + 15 * MIN)
+    assert !f.s.open.there() && f.s.locks == 1
+}
+
+test "Android wakes the app in steps until the quarter of an hour is over, each with little room to be late; not for a closed vault, and not in front" {
+    let f = Front { touched: 1000 }
+    assert f.looks_next(1000) == 0
+    let gone = 1000 + 2 * MIN
+    leave(mut f, gone)
+    let over = 1000 + 15 * MIN + 1000
+    let now = gone
+    for at in [gone + MIN, gone + 5 * MIN, gone + 9 * MIN, gone + 12 * MIN, over - MIN, over] { if at > now { assert f.looks_next(now) == at; now = at } }
+    // Each as late as Android may make it, three quarters of its time: it is locked within a minute of the time all the same.
+    let late = gone
+    while f.s.open.there() && late < 60 * MIN { let at = f.looks_next(late); late = at + (at - late) * 3 / 4; wakes(mut f, late) }
+    assert late <= over + MIN && f.s.locks == 1 && f.looks_next(late) == 0
+    f = Front { touched: 1000 }
+    leave(mut f, gone)
+    // At that time it is due, so nothing more is asked for.
+    let at = f.looks_next(over - MIN)
+    f.idles(at)
+    f.advance()
+    assert !f.s.open.there() && f.looks_next(at) == 0
+    let g = Front {}
+    g.s.open.there_ = false
+    leave(mut g, 1000)
+    assert g.looks_next(1000) == 0
+    // One that an ask holds open is looked at again, always later than now.
+    let h = Front { touched: 1000 }
+    h.s.system.asking = .Some(1)
+    leave(mut h, 1000)
+    for now in [1000u64, 400 * MIN] { assert h.looks_next(now) > now }
+    assert h.looks_next(20 * MIN) == 1000 + 25 * MIN + 1000
+}
+
+test "what was just saved goes out in the first seconds, with the vault open, and only then" {
+    let f = Front { touched: 1000 }
+    f.s.sharing.auto.leave.owes = true
+    assert !f.sends_open(1000)
+    leave(mut f, 1000)
+    assert f.sends_open(1000) && f.sends_open(20999) && !f.sends_open(21000)
+    f.s.sharing.auto.leave.owes = false
+    assert !f.sends_open(1000)
+}
+
+test "a pair, a share and a prompt are not disturbed: covered as the last of them is over, without another frame" {
     let f = Front {}
     f.s.flow.turn = .Hello
-    f.visible(false)
-    f.advance()
-    assert f.s.locks == 0 && f.presence == .Deferred
+    leave(mut f, 1)
+    assert f.s.lefts == 0 && f.presence == .Deferred
     f.s.finish = true
     f.advance()
-    assert f.s.locks == 1 && f.presence == .Hidden
-    assert f.s.turns == 3
-}
-
-test "sharing and prompts defer until the final exception clears" {
-    let f = Front {}
-    f.s.sharing.share.turn = .Hello
-    f.visible(false)
-    f.advance()
-    assert f.s.locks == 0
-    f.s.system.asking = .Some(1)
-    f.s.sharing.share.turn = .None
-    f.advance()
-    assert f.s.locks == 0
-    f.s.system.ssh.shown = .Some(1)
-    f.s.system.asking = .None
-    f.advance()
-    assert f.s.locks == 0
-    f.s.system.bots.shown = [1]
-    f.s.system.ssh.shown = .None
-    f.advance()
-    assert f.s.locks == 0
-    f.s.finish = true
-    f.advance()
-    assert f.s.locks == 1
-}
-
-test "returning before the flow ends cancels the deferred lock" {
-    let f = Front {}
-    f.s.sharing.joining.turn = .Hello
-    f.visible(false)
-    f.advance()
-    f.visible(true)
-    f.s.finish = true
-    f.advance()
-    assert f.s.open.there() && f.s.locks == 0
-    f.visible(false)
-    f.advance()
-    assert f.s.locks == 1
-}
-
-test "a watch that is being added or asked is a flow too" {
-    let f = Front {}
-    f.s.system.watch = true
-    f.visible(false)
-    f.advance()
-    assert f.s.open.there() && f.s.locks == 0
-    f.s.system.watch = false
-    f.advance()
-    assert f.s.locks == 1
+    assert f.s.lefts == 1 && f.presence == .Hidden && f.s.locks == 0
+    let g = Front {}
+    g.s.sharing.share.turn = .Hello
+    leave(mut g, 1)
+    g.s.system.asking = .Some(1)
+    g.s.sharing.share.turn = .None
+    g.advance()
+    g.s.system.ssh.shown = .Some(1)
+    g.s.system.asking = .None
+    g.advance()
+    g.s.system.bots.shown = [1]
+    g.s.system.ssh.shown = .None
+    g.advance()
+    assert g.s.lefts == 0
+    g.s.finish = true
+    g.advance()
+    assert g.s.lefts == 1
+    // Back before it is over: nothing was covered.
+    let h = Front {}
+    h.s.sharing.joining.turn = .Hello
+    leave(mut h, 1)
+    h.visible(true)
+    h.s.finish = true
+    h.advance()
+    assert h.s.open.there() && h.s.lefts == 0
 }
 
 test "a queued lock survives return and is never duplicated" {
@@ -153,7 +285,7 @@ test "a queued lock survives return and is never duplicated" {
     f.s.todo.push(.Lock)
     f.visible(false)
     f.advance()
-    assert f.s.todo.len() == 1
+    assert f.s.todo.len() == 1 && f.s.lefts == 0
     f.visible(true)
     f.s.held = false
     f.advance()
@@ -239,7 +371,7 @@ test "left in the middle of something and nothing ran meanwhile: back too late i
         f.visible(false)
         woken(mut f, 7000)
         assert f.s.locks == 0
-        f.returns(7000 + app.autolock.AFTER + if late { 1 } else { 0 })
+        let _ = f.returns(7000 + app.autolock.AFTER + if late { 1 } else { 0 })
         f.visible(true)
         f.advance()
         assert f.s.open.there() != late && f.s.locks == (if late { 1 } else { 0 })
