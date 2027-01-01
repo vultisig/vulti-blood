@@ -24,6 +24,8 @@ struct pkt { unsigned long long at; unsigned short n; unsigned char b[1600]; };
 struct q { struct pkt *p; unsigned head, tail; } line[3][3];
 static unsigned long long dropped, passed; static volatile int stop;
 static void quit(int s) { (void)s; stop = 1; }
+/* SIGUSR1: the cable is pulled, and put back: what is sent meanwhile is lost. */
+static volatile int cut; static void pull(int s) { (void)s; cut = !cut; }
 static unsigned long long us(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000000ull + t.tv_nsec / 1000; }
 static void die(const char *w) { perror(w); exit(1); }
 static int tun(const char *ns, const char *ip) {
@@ -41,11 +43,11 @@ int main(int c, char **v) {
     if (c != 6) return 2;
     unsigned long ab = atol(v[1]), dr = atol(v[2]); const char *ip[3] = {"198.51.100.2", "198.51.100.66", "198.51.100.130"}; int fd[3];
     for (int i = 0; i < 3; i++) { fd[i] = tun(v[3 + i], ip[i]); for (int k = 0; k < 3; k++) if (!(line[i][k].p = malloc(SLOTS * sizeof(struct pkt)))) die("memory"); }
-    int t = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK); signal(SIGTERM, quit); signal(SIGINT, quit); puts("up"); fflush(stdout);
+    int t = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK); signal(SIGTERM, quit); signal(SIGINT, quit); signal(SIGUSR1, pull); puts("up"); fflush(stdout);
     while (!stop) {
         unsigned long long now = us(), next = now + 1000000; int any = 0;
         for (int i = 0; i < 3; i++) for (int j = 0; j < 256; j++) {
-            unsigned char b[1600]; int n = read(fd[i], b, sizeof b); if (n <= 0) break; any = 1;
+            unsigned char b[1600]; int n = read(fd[i], b, sizeof b); if (n <= 0) break; any = 1; if (cut) continue;
             if (n < 20 || b[0] >> 4 != 4 || b[16] != 198 || b[17] != 51 || b[18] != 100) continue;
             int k = b[19] >= 128 ? 2 : b[19] >> 6; if (k == i) continue;
             struct q *q = &line[i][k]; if (q->tail - q->head == SLOTS) { dropped++; continue; }

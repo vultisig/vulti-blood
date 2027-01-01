@@ -29,6 +29,7 @@ def net():
     ns = [start(["unshare", "-n", "sleep", "100000"]) for _ in "abr"]; time.sleep(.3)
     log = open(new / "wire.log", "w"); w = start([str(tools / "wire"), str(int(cross * 500)), str(int(cross * 250)), *(f"/proc/{p.pid}/ns/net" for p in ns)], stdout=log)
     while "up" not in (new / "wire.log").read_text(): time.sleep(.05); assert w.poll() is None, "the wire"
+    global wire; wire = w
     for p in ns: sh(*inside(p, ["ip", "link", "set", "lo", "up"]))
     for i in range(4): sh(*inside(ns[2], ["ip", "addr", "add", f"198.51.100.{131 + i}/32", "dev", "wire0"]))
     k = new / "net"; k.mkdir()
@@ -187,6 +188,43 @@ try:
             shutil.rmtree(d); print(f"     {i}{f', locked {after[i % len(after)]:g} s after the unlock' if lock else ''}: {got[-1]}", flush=True)
         say(f"{way} a locked device asks, {'locked just before' if lock else 'begun locked'}, at rest for {rest:g} s{', by the browser' if door else ''}{f', the other away for {away:g} s more' if away else ''}: to the card on the other", got, N)
         if door: say(f"{way} Share to the code at the browser", back, N)
+    elif part == "cut":
+        # Everything away for CUT=30,36,45 s, at once for all ways, after both were at rest; a save, or a locked device's ask for a code, 3 s before it is back. From its being back to the other device.
+        for what in ("save", "ask"):
+            M = "ada@mail.example · 2FA"
+            if what == "ask":
+                (a / "kit" / "code.json").write_text(json.dumps({"type": "add-code", "host": "www.amber.example", "username": "ada@mail.example", "text": "otpauth://totp/amber.example:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=amber.example"}))
+                pa = walk(ns, env, "a", a, "set-a", OPEN + "\n".join(form("www.amber.example", "Test-1!amber") + ["type\t#1\tada@mail.example", "press\tSave\t2", "rest\t1", "browser\t/x/code.json", "rest\t8", "lock", "wait\tlocked\t9", "rest\t1", "end"]) + "\n")
+                pb = walk(ns, env, "b", b, "set-b", OPEN + "seen\twww.amber.example\tTest-1!amber\t15\nrest\t6\nlock\nwait\tlocked\t9\nrest\t1\nend\n"); pa.wait(90); pb.wait(90)
+            for cut in [float(x) for x in os.environ.get("CUT", "30,36,45").split(",")]:
+                got = []
+                for i in range(N):
+                    d = new / f"{what}{cut:g}-{i}"; d.mkdir(); [shutil.copytree(h, d / h.name) for h in (a, b)]; n = f"{what}{cut:g}-{i}"
+                    t0 = now() + 7000; gone = t0 + int(float(os.environ.get("REST", "12")) * 1000); back = gone + int(cut * 1000); press = back - 3000
+                    if what == "save":
+                        pa = walk(ns, env, "a", d / "a", n + "-a", OPEN + "\n".join([f"at\t{press - 1000}", *form("cut.example", "Test-1!cut"), f"at\t{press}", "press\tSave\t2", "rest\t80", "end"]) + "\n"); pb = walk(ns, env, "b", d / "b", n + "-b", OPEN + f"seen\tcut.example\tTest-1!cut\t{cut + 100}\nend\n"); w, k = "b", "seen"
+                    else:
+                        pa = walk(ns, env, "a", d / "a", n + "-a", OPEN + f"shown\t{M}\t{cut + 100}\nend\n"); pb = walk(ns, env, "b", d / "b", n + "-b", f"wait\tlocked\t8\nat\t{press}\ntype\tSite, App or File\twww.amber.example\npress\tGet\t3\nrest\t80\nend\n"); w, k = "a", "shown"
+                    time.sleep(max(0, gone - now()) / 1000); wire.send_signal(signal.SIGUSR1); time.sleep(max(0, back - now()) / 1000); wire.send_signal(signal.SIGUSR1); up = now(); z = time.time() + 75; x = []
+                    while time.time() < z and not x: time.sleep(.1); x = [r for r in rows(f"{n}-{w}") if r[1] == k]
+                    got.append(x[0][2] - up if x and x[0][0] else None)
+                    for p in (pa, pb):
+                        if p.poll() is None: os.killpg(p.pid, signal.SIGTERM)
+                        p.wait()
+                    bad = [r[3] for u in "ab" for r in rows(f"{n}-{u}") if not r[0]]
+                    if bad: print("     wrong:", bad[:3], flush=True)
+                    shutil.rmtree(d)
+                say(f"{way} {logins} all away for {cut:g} s, a {what} meanwhile: from its being back to there", got, N)
+    elif part == "idle":
+        # What a new session with nothing new costs: each pair once to be in step, then again with nothing changed: all that goes through each device's wire, and with a TRACE build its messages.
+        def through(k): return [int(x) for x in (lambda f: (f[1], f[9]))(next(l for l in sh(*inside(ns[k], ["cat", "/proc/net/dev"])).splitlines() if "wire0" in l).replace(":", " ").split())]
+        for states in ("locked locked", "open locked", "open open"):
+            for turn in range(N + 1):
+                ps = []; was = [through(k) for k in (0, 1)]
+                for w, h, st in zip("ab", (a, b), states.split()): ps.append(walk(ns, env, w, h, f"{states.replace(' ', '-')}{turn}-{w}", (OPEN if st == "open" else "wait\tlocked\t8\n") + "rest\t40\nend\n"))
+                for p in ps: p.wait(120)
+                time.sleep(1); got = [[y - x for x, y in zip(was[k], through(k))] for k in (0, 1)]
+                print(f"{way} {logins} {states}, {'first' if not turn else 'again, nothing new'}: bytes in/out a {got[0]} b {got[1]}", flush=True)
     elif part == "first":
         got = []; x = new / "x"; x.mkdir(); shutil.copy(a / "kit" / "picture.png", x)
         for i in range(N):
