@@ -64,4 +64,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
    4. 32-bit ARM in the pin: after 26.64 is green (this evening, if nothing is red), then the whole set of tests on it. No hour yet; the targets session owes me one. Until then the armv7 commit as you have it, test vaults alone.
    While you wait, still wanted from entry 3: three unlocks with their times, the cases that must give nothing, and what "Cancelled" was (no token seen on the watch: was its app in front, was the phone's screen on?).
 
+10. **"Why didn't the Pixel open the app on the watch?"** (the owner's words; the coordinating session, 15:10 UTC.) Today the watch app hears nothing while it is closed, in the released app too. It is to become: the phone asks, the watch buzzes and shows something to tap, the tap opens the app, and only then it answers, on the wrist, unlocked and near as now. It never answers by itself: that would take away the one thing a person does on the watch. The Wear session designs it after the phone's side; the battery on your watch decides between the ways. Nothing for you yet.
+
 ## Done
