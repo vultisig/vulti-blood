@@ -28,6 +28,9 @@ pair gave the same picture, byte for byte.
 | before | 10.9 | 9.8 | 25.0 | 12.0 | 21.0 | 25.7 | 14.3 | 7.4 | 14.0 | 9.3 | 13.8 | 8.1 | 14.3 |
 | after | 7.3 | 7.5 | 7.4 | 8.9 | 10.5 | 9.8 | 10.8 | 6.1 | 5.6 | 7.1 | 6.6 | 6.2 | 7.8 |
 
+On the pin, by the re-proof session, x86-64, before the wiping was added: mean 17.5 and 9.1 s, two runs each, each of the 12 faster, the
+same bytes. Picture 1 by change, median of 5: 12.3 before, then 13.3, 12.9, 11.9, 8.1. So on that picture the gain is the fourth's.
+
 Most memory at once, picture 1: 348 MB before, 368 after. How a system gives and takes memory differs, so change 4 has to be timed on each.
 
 ## Run
@@ -37,11 +40,11 @@ Most memory at once, picture 1: 348 MB before, 368 after. How a system gives and
 | `tests/told.rs`: 27 pairs, both readers on the same damaged pictures | the same strength 27 times; 302 pictures read both ways, and no answer that is strong enough differs; 6 hidden whole by the Rust too, the same bytes |
 | `tests/given_back.rs` (new, Linux): what is given back of half a megabyte and more while four pictures are read | empty, but for the test's own picture |
 | the other tests of harness-picture, -picture_gallery and -picture_key, but the slow vectors | all pass |
-| broken copies for these changes | 17 of 17 caught: 13 new, 4 whose line had changed |
+| broken copies for these changes | 21 of 21 caught: 17 new, 4 whose line had changed |
 | `mac/differential/run.sh 1 emergency` | 0 wrong, 23 of 23 broken copies caught |
 | `mac/blood-ffi/residue.sh` | nothing left behind, on both back ends |
 
-Not run: the 3,000 pairs asked for, the pin's compiler, arm64, the slow vectors, a phone.
+Not run: the 3,000 pairs asked for, these checks on the pin's compiler, arm64, the slow vectors, a phone.
 
 The pairs: `VB_TOLD_FROM=<number> VB_TOLD_PAIRS=<count> cargo test --release -p vb-picture_key --test told -- --nocapture`. Any number of
 machines can take a share. Every disagreement is listed; a weaker strength fails it, and so does a stronger one past `VB_TOLD_STRONGER`.

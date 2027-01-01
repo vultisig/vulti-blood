@@ -100,7 +100,8 @@ now read on old devices. Of the 1,025 answers recorded before
 - **Copies on stacks** are not wiped (Blood cannot; wipe.rs counts them: 6 of
   the key after a hide and a read).
 - **Other files**: the working planes of blur, whiten, resize and the
-  transforms in the base are freed as they are. They hold the marked picture,
-  from which the key can be read, not the key itself.
+  transforms in the base hold the marked picture, from which the key can be
+  read, not the key itself. The large ones are wiped before they are freed
+  (tests/given_back.rs); the Rust frees them as they are.
 - **The caller** wipes the key it gives and is given, and its pictures. The
   bindings' `rgba` and `HiddenKey::to_bytes` are such copies.
