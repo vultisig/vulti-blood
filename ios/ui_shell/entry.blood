@@ -646,6 +646,8 @@ fn phone_pinch(mut d: Phone, kind: i32, data: [u8]) {
 
 fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, bell: Option<ui_shell.bell.Bell>, notices: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>) -> u32 needs { BarMaterial, ui.WindowHost, app.notices.Notices, std.os.Libc, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
+    // Only a tick in which nothing else came leaves the home's still parts as they are (`kept`).
+    if ev.kind != ui.engine.EV_TICK { d.front.s.page_anew() }
     if ev.kind == END { d.selection.clear(); app.system.wrist_ends(mut d.front.s); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
     phone_motion(mut d.view.window, still)
     d.front.s.still = still
@@ -795,6 +797,7 @@ fn pictures(mut s: App, h: u64) needs { ui.WindowHost } {
 
 fn sized(mut d: Phone) {
     let e = d.front.edge
+    d.front.s.on_screen(d.front.w, d.front.h, e.left, e.top)
     let info = ui.WindowInfo { w: d.front.w - e.left - e.right, h: d.front.h - e.top - e.bottom, scale: 1.0, focused: true }
     say_to(mut d, .Size { info })
 }

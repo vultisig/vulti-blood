@@ -282,7 +282,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         // The next turn says again what it waits for.
         if seen != s.sight { s.sighted(seen); r.invalidate(.Main) }
         let plain = app.host.Host.now(.ByProcessor).yes()
-        if plain != s.by_processor { s.by_processor = plain; r.invalidate(.Main) }
+        if plain != s.by_processor { s.by_processor = plain; s.page_anew(); r.invalidate(.Main) }
         if s.look_idle {
             // Where the system cannot say, from the last message a person's doing sent.
             s.check_idle(ui.idle_ms() ?? (s.now - std.num.min(s.touched_at, s.now)) * 1000)
