@@ -132,4 +132,9 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 21. **Before you push `wear-wake`** (the security session: no reason against a public branch). Look through the patch, the commits' texts and any log or picture for Bluetooth addresses, serial numbers, the given names of a phone or a watch, pins, and anything about a vault; none of it goes up, and no sentence on how the released app behaves.
    - **`LinkedReceiver`** is sound, if it: compares the action and takes no other; reads no extra and does not act on which device connected; starts the scan only while a share is held and does nothing else; has a pace (a headset that drops in and out must not start it each second); and stands alone with its permission, the scan's own receiver staying unexported.
 
+22. **The phone's side is up: `vulti-wip/android-watch` 270345e59** (16:00 UTC). It builds for arm64; its own tests pass (23 of the app's, 41 of the link's, 12 planted faults seen). Not run against any watch app yet: the Wear session does that now, with the released 26.9 watch app, two emulators.
+   - **You, on your two emulators:** build it; put the empty file `no_backup/local-only` into the phone app's folder first, or it asks the public relays (`emulator/walk.py` says how). Then Settings or Add device, "Watch"; Android asks for Nearby devices only there; "Open Vulti on your watch"; yes on the watch; lock, unlock; a code; remove, add again. Your watch app both with and without `wake.patch`.
+   - **Not in it yet:** the ask's advertisement and 7, 2 and 6. They come to the same branch after the first run stands. Link and near advertising are in `Wrist.java`; no piece is free to write.
+   - The real watch rests (19).
+
 ## Done
