@@ -277,6 +277,39 @@ test "a membership that cannot be read is not none: what comes for it waits" {
     }) }
 }
 
+/// A newer package comes as the one before it is being opened.
+layer Meanwhile(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Disk {
+    fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Memory(d) } { app.device.Disk.write(name, bytes) } }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(d) } { if name == app.stored.MAIN { assert app.member.store([7, 8, 9], 5, 10) }; app.device.Disk.checked_read(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(d) } { app.device.Disk.read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } }
+    fn remove(name: str) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(d) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(d) } { app.device.Disk.checked_names(folder) } }
+    fn changed(_name: str) -> u64 { 0 }
+}
+
+test "a newer package that comes while the one before it is opened is there for the next Get" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let s = app.member.none()
+            s.member = "m-1"
+            s.key = app.device.Keys.public()
+            s.seq = 3
+            assert s.save() && app.member.store([1, 2, 3], 4, 9)
+            provide { Meanwhile(d) } { let _ = app.member.refresh() }
+            let left = app.member.waits() ?? { assert false; return }
+            assert left.0 == [7, 8, 9] && left.1 == 5 && left.2 == 10
+            // And that one goes as it is opened.
+            let _ = app.member.refresh()
+            assert app.device.Disk.read(app.member.PENDING).is_none()
+        }
+    }) }
+}
+
 test "Get's store, the codes left for the app, the SSH keys' names and the devices that were asked about" {
     provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
         let k = app.core_tests.soft_of(1)?
