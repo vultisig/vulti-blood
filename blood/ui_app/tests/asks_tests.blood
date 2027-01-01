@@ -293,6 +293,44 @@ test "a member's session, at an open device and at a locked one: its ask is show
     } catch { e => app.auto_tests.why(e) } }
 }
 
+/// The ask is held, or the member has said no more than which vault it is of.
+@timeout(ms: 120000)
+test "a member's session with a locked device ends without a word on the member when a vault is opened there, whichever it is" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for name in [app.adding_tests.NAME, "some other name"] { for held in [true, false] {
+            let k = app.core_tests.soft_of(9)?
+            let t = app.auto_tests.Three.new(2, false)?
+            let e = app.share_host_tests.eve(move k)
+            app.pieces_tests.with_code(mut t.a, "elm.example", "ada", T0 + 10, false)
+            assert app.member_tests.join(mut t.a, e, false)
+            let s = app.member_tests.state(t.a)
+            s.ids = [app.member_tests.id_of(t.a, "elm.example")]
+            assert app.member_tests.set(mut t.a, s)
+            t.pass(2)
+            let mine = app.member_tests.mark(t.a)
+            t.meet("Mac A", "Phone B")
+            t.pass(9)
+            app.adding_tests.lock(mut t.a, t.wire)
+            app.adding_tests.lock(mut t.b, t.wire)
+            assert app.member_tests.come(mut t, mut e, "Phone B", "a1a1", mine)
+            if held { assert e.send(hello(e, mine, "ask-1", "elm.example"), t.wire) }
+            t.pass(2)
+            let (said, _q) = app.member_tests.hears(mut e, t.wire)
+            assert said == (if held { "share_held " } else { "" }) && app.auto_tests.steps(t.b).contains("kept") == held
+            // The person says yes, and the ask waits for another device's half.
+            if held { assert t.b.w.press("Share") == ""; t.b.turn(t.wire); assert t.b.w.press("Done") == ""; t.b.turn(t.wire) }
+            assert app.adding_tests.unlock_as(name, mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+            assert t.b.w.s.open.stored.decoy == (name != app.adding_tests.NAME)
+            if !held { let _ = e.send(hello(e, mine, "ask-1", "elm.example"), t.wire) }
+            t.pass(4)
+            let (last, _r) = app.member_tests.hears(mut e, t.wire)
+            assert last == (if held { "bye " } else { "" })
+            e.end()
+            t.end()
+        } }
+    } catch { e => app.auto_tests.why(e) } }
+}
+
 test "this device as the member: it asks its owner's device by name, open and locked, and the code comes to its Get; nothing else does" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.with_me_tests.shared()?
