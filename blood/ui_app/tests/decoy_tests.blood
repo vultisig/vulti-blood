@@ -23,6 +23,49 @@ fn window(name: str, code: u64) -> app.walk.Walk needs { app.device.Disk, app.de
 
 fn line(s: app.App) -> str { for x in app.row_choices(s) { if x.name.contains("decoy") { return if x.on { x.name.clone() } else { "${x.name} (disabled)" } } }; "" }
 
+/// What is said while the logins are opened one after another, and then at Lock, on a disk that takes nothing.
+fn told(mut w: app.walk.Walk) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let out = ""
+    for host in ["one.example", "two.example", "one.example"] {
+        w.send(.Open { id: id_of(w.s, host) })
+        for _ in 0..8 { app.work(mut w.s); if !w.s.error.is_empty() { out.push("$host: ${w.s.error}; "); w.s.error = "" } }
+        w.send(.Up)
+    }
+    w.send(.Lock)
+    for _ in 0..8 { app.work(mut w.s) }
+    out.push(w.s.error)
+    out
+}
+
+test "a disk that takes nothing: what the app says as logins are opened does not tell the vault from its decoy" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        let (real, decoy) = ("", "")
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let f = app.stored.find(NAME)?
+            let a = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+            a.with_code = true
+            let code = app.keys.open_code(a.seal_code(PHRASE)?, PHRASE)?
+            defer app.call.end(code)
+            let o = a.commit(T0)?
+            a.end()
+            o.save_all([app.core_tests.login("one.example", "ada", "Test-1!amber lamp", "", T0 + 5)?, app.core_tests.login("two.example", "bob", "Test-2!amber lamp", "", T0 + 5)?], T0 + 7)?
+            for i in 0..2 { if o.decoy_toggled(o.contents.entries[i].id, true)? is .Some(e) { o.save_all([move e], T0 + 8)? } }
+            o.end()
+            let w = window(NAME, code)?
+            assert w.s.open.contents.entries.len() == 2
+            provide { app.screens_tests.Full(b.files) } { provide { app.Inline(b.waiting) } { real = told(mut w) } }
+            w.s.end_app()
+            let d = window("some other name", code)?
+            assert d.s.open.stored.decoy && d.s.open.contents.entries.len() == 2
+            provide { app.screens_tests.Full(b.files) } { provide { app.Inline(b.waiting) } { decoy = told(mut d) } }
+            d.s.end_app()
+        }
+        assert real == decoy && real == ""
+    }
+}
+
 test "Show in decoy: on a page and in a row's menu, the decoy has it or not; a retired login is Settings' alone" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         let b = app.items_tests.bench()?

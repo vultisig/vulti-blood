@@ -19,6 +19,8 @@ fn App.said(s: App, e: app.call.Fault) -> str {
         x if x == app.stored.TAKEN => return s.t(app.stored.TAKEN)
         x if x == app.stored.MAIN_UNREAD => return s.t(app.stored.MAIN_UNREAD)
         "unknown device" => return s.t("Not one of your devices")
+        // The disk took it not: no room, or it cannot be written (`stored.unwritten`).
+        "not written" => return s.t("Not saved")
         "No host" => return s.t("Other device not found")
         "Connection closed" => return s.t("Connection lost")
         _ => ()
