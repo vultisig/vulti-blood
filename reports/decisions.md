@@ -1208,8 +1208,10 @@ The owner: "for the mobile apps, respect the 15min autolock, stop the app from l
 
 - iPhone and Android: switching to another app, or home, keeps the vault open. Back within 15 minutes: the page as it was left, no unlock. After 15 minutes it is locked before
   anything of it is drawn. The time counts sleep and does not hang on the date. This replaces "the vault itself locks at once" under 97 and row 44.
-- The coordinator's, which the owner may turn: the phone's own screen lock counts as being left, so 15 minutes too; the picture that the system keeps for its list of apps shows
+- The coordinator's, which the owner may turn: the picture that the system keeps for its list of apps shows
   nothing of a vault; Lock, a restart of the phone and the system ending the app lock as before; where the system lets the app run or wakes it, it locks and wipes at the 15
   minutes and not only on the return. Where the system has stopped the app, what was open stays in its memory until it runs again: a cost of the decision, for the cryptographer's list.
 - Files and saves under way go on as far as the system lets them, and by themselves on the return, without an unlock.
 - The pages that fill in another app (AutoFill, share) stay as they are. The Mac, Windows and Linux stay as they are.
+- The phone's own lock (2027-01-01, the owner, asked whether Vulti Blood should lock right away when the phone itself locks: "Lock with the phone"): when the phone locks, the
+  vault locks at once, in front or in the back. The 15 minutes are for changing between apps and for a screen that is off while the phone is not yet locked.
