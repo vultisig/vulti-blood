@@ -415,6 +415,18 @@ permission denial, rotation, the first frame, a double tap on the shutter,
 Back during capture, backgrounding, and returning to the scanner. Check
 the file form's orientation and that no photo appears in shared storage.
 
+The camera has one page for every door to it (`camera_full.blood`): the
+picture fills the whole screen, under the bars too, cropped and never
+stretched, and the title, the way out, the picture to choose, the shutter
+and the notes lie over it. Android's view of the picture is above all that
+Blood draws, so Blood tells it with the picture's place where the controls
+stand, and `Eye` leaves them free. The picture fades in with its first
+frame over the app's own ground, and out over the page that follows.
+Without a camera, and while something is asked over it, the earlier page
+with its words and buttons stands. Run
+`sh android/ui_shell/tests/camera-full.sh ASSEMBLED_ANDROID [scratch-parent]`
+for all eight doors at four window sizes.
+
 Run `sh android/ui_shell/tests/camera-life.sh [scratch-parent]` to verify
 that cancelled requests and permission results for a closed or replaced
 screen do not open the scanner. The JVM check also covers a single

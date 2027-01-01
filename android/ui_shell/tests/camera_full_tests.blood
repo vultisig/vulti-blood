@@ -1,0 +1,42 @@
+namespace app
+
+/// One at the camera: what it is for, and the page it stands on.
+fn at_camera(door: u64, w: f32, h: f32, edge: ui.android.Insets) -> Front {
+    let s = App.new(app.words.Words.english())
+    s.words.os = .Android
+    s.view_root = ui.key("phone").child("root")
+    s.w = w
+    s.h = h
+    match door {
+        0 => { s.screen = .Scanning; s.items.eye.to = .Way }
+        1 => { s.screen = .CheckScan; s.items.eye.to = .Way }
+        2 => { s.screen = .Unlocked; s.items.eye.to = .Form { what: .Setup } }
+        3 => { s.screen = .Unlocked; s.items.eye.to = .Form { what: .Wifi } }
+        4 => { s.screen = .Unlocked; s.items.eye.to = .Form { what: .Transfer } }
+        5 => { s.screen = .Unlocked; s.items.eye.to = .Form { what: .Card } }
+        6 => { s.screen = .Unlocked; s.items.eye.to = .Form { what: .Id } }
+        _ => { s.screen = .Unlocked; s.sheet = .Items { sheet: .TakePhoto }; s.items.eye.to = .Shot }
+    }
+    Front { s: move s, w, h, edge }
+}
+fn drawn(f: Front, w: f32, h: f32) -> ui.Scene<Msg> {
+    let scene = ui.Scene.open<Msg>(64, w, h)
+    let sh = ui.FakeShell {}
+    for _ in 0..3 { scene.invalidate(); let _ = scene.step_with(f, mut sh, ui.OutlineText {}, picture_of) }
+    move scene
+}
+const EDGES_OF: ui.android.Insets = ui.android.Insets { left: 0.0, top: 52.0, right: 0.0, bottom: 24.0 }
+
+test "the camera's picture fills the screen at every door to it, under the bars too" {
+    let wrong = ""
+    for door in 0..8 {
+        for (w, h) in [(411.0f32, 914.0f32), (360.0, 640.0), (914.0, 411.0), (206.0, 457.0)] {
+            let f = at_camera(door, w, h, EDGES_OF)
+            let scene = drawn(f, w, h)
+            let p = scene.surface(app.host.CAMERA_SLOT) ?? { wrong = "${wrong}door $door at $w by $h: no picture\n"; continue }
+            let r = p.rect
+            if !p.visible || p.radii.tl != 0.0 || r != (ui.Rect { x: 0.0, y: 0.0, w, h }) { wrong = "${wrong}door $door at $w by $h: ${r.x} ${r.y} ${r.w} ${r.h}\n" }
+        }
+    }
+    assert wrong == ""
+}
