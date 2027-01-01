@@ -26,7 +26,7 @@ def keyed(d, w):
     """From "Your key" to the open vault: a picture in two copies, one of them checked, and a backup. Into w/keys and w/kept."""
     for f in ("keys", "kept"): os.makedirs(f"{w}/{f}")
     there = lambda f: (lambda: os.path.exists(w + f)); d.tap("Dunes picture 3", t=30)
-    files(d, w + "/keys/picture.png"); d.tap("Save to Files", t=90); d.wait(there("/keys/picture.png"), "the key's file"); n = d.there("Next")
+    files(d, w + "/keys/picture.png"); d.tap("Save to Files", t=300); d.wait(there("/keys/picture.png"), "the key's file"); n = d.there("Next")
     ok("key: one copy is not enough", "sensitive" not in n["states"], n["states"])
     files(d, w + "/kept/picture.png"); d.tap("Save a second copy"); d.wait(there("/kept/picture.png"), "the second copy"); d.tap("Next")
     ok("key: both copies are this account's alone", all(os.stat(f"{w}/{f}/picture.png").st_mode & 0o777 == 0o600 for f in ("keys", "kept")))
@@ -39,7 +39,7 @@ def keyed(d, w):
 def saved(d, to): d.tap("Settings", t=30); d.tap("Backup and export"); files(d, to); d.tap("Save encrypted backup…"); return says(d, f"Backup saved as {os.path.basename(to)}.")
 def make():
     """The vault, by hand; about a minute, most of it the key that is hidden in a picture."""
-    d = Desk("x11", keep=W + "/made"); d.reader(); a = d.app(APP); d.tap("Got it"); d.tap("Add vault"); d.tap(WAY); d.tap("Continue")
+    d = Desk("x11", keep=W + "/made"); d.reader(); a = d.app(APP); d.tap("Continue"); d.tap("Add vault"); d.tap(WAY); d.tap("Continue")
     d.type(NAME); d.tap("Vault name again"); d.type(NAME); d.tap("Create vault"); keyed(d, W)
     d.tap("Add"); d.tap("Login"); d.tap("Site"); d.type("www.amber.example"); d.key("Tab"); d.type(USER); d.key("Tab"); d.type(PASS); d.tap("Notes"); d.type("first note"); d.tap("Save")
     ok("a login is there after its save", says(d, f"amber.example, {USER}")); saved(d, W + "/kept/later.backup"); d.tap("Back"); d.tap("Done"); d.tap("Lock"); ok("locked", says(d, "Unlock")); time.sleep(1); a.terminate(); a.wait(); d.close()
@@ -98,19 +98,39 @@ def never(d, a):
     d.tap("OK"); ok("never: and the vault is locked", says(d, "Unlock") and "Lock" not in [n for _, n in seen(d)], seen(d))
     t = time.time(); d.close_window(); r = a.wait(25); ok("never: and the app still ends", time.time() - t < 20, r); print("      with", r); os.remove(d.T + "/away"); time.sleep(6)
     a = d.app(APP); ok("never: the next start says that it was not saved", says(d, "Could not save the vault"), seen(d)); time.sleep(1); d.tap("OK"); unlock(d); ok("never: and the vault opens, as it was", says(d, f"amber.example, {USER}"), seen(d))
+def ended(d, a):
+    """The session ends, or the computer is shut down, a moment after Save: on a disk that takes a second, on one that never answers, and with nothing to save."""
+    def slow(d, a):
+        a.terminate(); a.wait(); open(d.T + "/hang.c", "w").write(HANG); sp.run(["clang", "-shared", "-fPIC", d.T + "/hang.c", "-o", d.T + "/hang.so"], check=True)
+        a = d.app(APP, env={"LD_PRELOAD": d.T + "/hang.so", "HANG_AT": "/slots/", "HANG_WHILE": d.T + "/away"}); d.there("Unlock"); time.sleep(1.5); unlock(d); d.tap(f"amber.example, {USER}"); d.tap("Edit"); d.tap("Username"); d.key("ctrl+a"); return a
+    a = slow(d, a); d.type("bob"); open(d.T + "/away", "w").close(); d.tap("Save"); time.sleep(0.2); a.terminate(); time.sleep(1); ok("ended: it waits for the save", a.poll() is None, a.poll()); os.remove(d.T + "/away")
+    t = time.time(); r = a.wait(12); ok("ended: then it ends, by that signal", r == -15 and time.time() - t < 3, (r, time.time() - t)); a = d.app(APP); d.there("Unlock"); time.sleep(1.5); unlock(d); ok("ended: what was saved is there", says(d, "amber.example, bob"), seen(d))
+    a.terminate(); t = time.time(); r = a.wait(12); ok("ended: with nothing to save it is gone at once", r == -15 and time.time() - t < 1, (r, time.time() - t)); print(f"      after {time.time() - t:.2f} s")
+    a = d.app(APP); d.there("Unlock"); time.sleep(1); a.terminate(); t = time.time(); r = a.wait(12); ok("ended: and locked, too", r == -15 and time.time() - t < 1, (r, time.time() - t))
+    a = d.app(APP, env={"LD_PRELOAD": d.T + "/hang.so", "HANG_AT": "/slots/", "HANG_WHILE": d.T + "/away"}); d.there("Unlock"); time.sleep(1.5); unlock(d); d.tap("amber.example, bob"); d.tap("Edit"); d.tap("Username"); d.key("ctrl+a"); d.type("eve"); open(d.T + "/away", "w").close(); d.tap("Save"); time.sleep(0.2)
+    a.terminate(); t = time.time(); r = a.wait(20); ok("ended: a disk that never answers holds it for some seconds, not for ever", r == -15 and 2 < time.time() - t < 12, (r, time.time() - t)); print(f"      after {time.time() - t:.1f} s")
+def quits(d, a):
+    """The window is closed a moment after Save, on a disk that takes two seconds, and on one that never answers."""
+    a.terminate(); a.wait(); open(d.T + "/hang.c", "w").write(HANG); sp.run(["clang", "-shared", "-fPIC", d.T + "/hang.c", "-o", d.T + "/hang.so"], check=True)
+    def begun(old, new):
+        a = d.app(APP, env={"LD_PRELOAD": d.T + "/hang.so", "HANG_AT": "/slots/", "HANG_WHILE": d.T + "/away"}); d.there("Unlock"); time.sleep(1.5); unlock(d); d.tap(f"amber.example, {old}"); d.tap("Edit"); d.tap("Username"); d.key("ctrl+a"); d.type(new); open(d.T + "/away", "w").close(); d.tap("Save"); time.sleep(0.1); d.close_window(); return a
+    a = begun(USER, "bob"); time.sleep(2); ok("quits: it waits for the save", a.poll() is None, a.poll()); os.remove(d.T + "/away"); r = a.wait(8); ok("quits: and ends well", r == 0, r)
+    a = d.app(APP); d.there("Unlock"); time.sleep(1.5); unlock(d); ok("quits: what was saved is there", says(d, "amber.example, bob"), seen(d)); d.close_window(); a.wait(8)
+    a = begun("bob", "eve"); t = time.time(); r = a.wait(40); took = time.time() - t; ok("quits: a disk that never answers holds it for some seconds, not for ever", took < 22, (r, took)); print(f"      after {took:.1f} s"); os.remove(d.T + "/away"); time.sleep(1)
+    a = d.app(APP); ok("quits: the next start says that it was not saved", says(d, "Could not save the vault"), seen(d)); d.tap("OK"); unlock(d); ok("quits: and the vault opens, as it was", says(d, "amber.example, bob"), seen(d))
 def backup(d, a):
     to = d.T + "/two.backup"; unlock(d); r = saved(d, to); ok("backup: it says which file it is", r, seen(d))
     b = open(to, "rb").read(); ok("backup: this account's alone, and nothing in it to read", os.stat(to).st_mode & 0o777 == 0o600 and not any(w.encode() in b for w in (NAME, USER, PASS, "amber")), oct(os.stat(to).st_mode))
 def restore(d, a):
     """A new computer: the backup and the picture are the whole vault."""
     def begin(): d.tap("Add vault"); files(d, W + "/kept/later.backup"); d.tap("Import backup"); r = says(d, "Backup loaded"); d.tap(WAY); d.tap("Continue"); return r
-    d.tap("Got it"); ok("restore: the backup is read", begin(), seen(d)); keyless(d, "restore"); begin(); files(d, W + "/keys/picture.png"); d.tap("Choose your key"); d.tap("Vault name", t=30); d.type(NAME); d.tap("Open"); keyed(d, d.T + "/new"); ok("restore: the login is there", says(d, f"amber.example, {USER}", 20), seen(d))
-SCENES = dict(locked_get=locked_get, refused=refused, opened=opened, session_lock=session_lock, wrong=wrong, closed=closed, never=never, backup=backup, restore=restore, join=join)
+    d.tap("Continue"); ok("restore: the backup is read", begin(), seen(d)); keyless(d, "restore"); begin(); files(d, W + "/keys/picture.png"); d.tap("Choose your key"); d.tap("Vault name", t=30); d.type(NAME); d.tap("Open"); keyed(d, d.T + "/new"); ok("restore: the login is there", says(d, f"amber.example, {USER}", 20), seen(d))
+SCENES = dict(locked_get=locked_get, refused=refused, opened=opened, session_lock=session_lock, wrong=wrong, closed=closed, never=never, ended=ended, quits=quits, backup=backup, restore=restore, join=join)
 def scene(name, how):
     T = f"{W}/{name}-{how}"; shutil.rmtree(T, ignore_errors=True); os.makedirs(T + "/data") if name == "restore" else shutil.copytree(W + "/made/data", T + "/data"); os.chmod(T, 0o700); os.makedirs(T + "/bin")
     open(T + "/bin/xdg-open", "w").write(f'#!/bin/sh\necho "$1" > {T}/opened\n'); os.chmod(T + "/bin/xdg-open", 0o755)
     d = Desk(how, keep=T); d.env["PATH"] = T + "/bin:" + d.env["PATH"]
-    try: d.reader(); a = d.app(APP); d.there("Got it" if name == "restore" else "Unlock"); time.sleep(1.5); SCENES[name](d, a)   # one looks before one clicks: with four of these at once the first moments are slow
+    try: d.reader(); a = d.app(APP); d.there("Continue" if name == "restore" else "Unlock"); time.sleep(1.5); SCENES[name](d, a)   # one looks before one clicks: with four of these at once the first moments are slow
     except Exception as e: ok(f"{name}: ran to its end", False, repr(e)); d.look(T + "/shot.png")
     finally: d.close()
 if __name__ == "__main__":

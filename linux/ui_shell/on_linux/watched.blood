@@ -4,7 +4,8 @@
 // Unlike a Mac, nothing holds the computer awake until the vault is locked: the released app does not hold it either (no inhibitor lock is taken).
 namespace app
 
-struct Heard { events: Vec<ui_shell.lock_on.Event> = [], over: bool = false }
+/// `ending`: the system ends the program; `heeded`: the window has asked again since, so the vault is locked and what waited is on the disk.
+struct Heard { events: Vec<ui_shell.lock_on.Event> = [], over: bool = false, ending: bool = false, heeded: bool = false }
 
 struct Ears { at: linux_shell.ask.Buses, which: linux_shell.ask.Which, look: linux_shell.portal.Appearance, heard: std.sync.Shared<std.sync.Mutex<Heard>>, bell: Option<ui_shell.bell.Bell>, own: str, shown: std.sync.Shared<std.sync.Mutex<app.remind_linux.Notices>> }
 
@@ -12,6 +13,32 @@ shareable extern service Look {
     priv fn set_look(bits: u64) -> u64 = "blood_linux_set_look"
     priv fn set_app_id(id: [u8]) -> u64 = "blood_linux_set_app_id"
     priv fn set_symbols(path: [u8]) -> u64 = "blood_linux_set_symbols"
+}
+
+struct Last { heard: std.sync.Shared<std.sync.Mutex<Heard>>, bell: Option<ui_shell.bell.Bell> }
+shareable extern service Ending {
+    priv fn hear() -> u64 = "vulti_linux_hear_ending"
+    priv fn came() -> u64 = "vulti_linux_ending"
+    priv fn end_by(which: u64) = "vulti_linux_end_by"
+}
+/// Hundredths of a second that the program stays after that. The desktops give a program from two seconds to ninety.
+const ENDS_AFTER: u64 = 1000
+
+/// The end of the session or of the computer: a lock like that of sleep, and then the end.
+fn wait_for_end(heard: std.sync.Shared<std.sync.Mutex<Heard>>, bell: Option<ui_shell.bell.Bell>) needs { Ending, std.os.Libc, std.sys.Clock } {
+    // Here and not before the thread: without one nobody would hear it, and it is to end the program as before.
+    if Ending.hear() == 0 { return }
+    let which = Ending.came()
+    if which == 0 { return }
+    std.sync.Shared.with_mutex<Heard, ()>(heard, |mut h: Heard| { h.events.push(.OtherAccount); h.ending = true })
+    ui_shell.bell.ring(bell)
+    for _ in 0..ENDS_AFTER {
+        if std.sync.Shared.with_mutex<Heard, bool>(heard, |mut h: Heard| -> bool { h.heeded || h.over }) { break }
+        std.sys.Clock.sleep(std.time.Duration { ns: 10000000 })
+    }
+    // The app ends by itself already: the thread that ends it has what is still to be written.
+    if std.sync.Shared.with_mutex<Heard, bool>(heard, |mut h: Heard| -> bool { h.over && !h.heeded }) { return }
+    Ending.end_by(which)
 }
 
 /// Until the app ends, or its bus does.
@@ -62,7 +89,7 @@ fn read_look(mut b: dbus.bus.Bus, previous: linux_shell.portal.Appearance) -> li
 
 layer Desktop(heard: std.sync.Shared<std.sync.Mutex<Heard>>): app.notices.Notices {
     fn next() -> Option<ui_shell.lock_on.Event> {
-        std.sync.Shared.with_mutex<Heard, Option<ui_shell.lock_on.Event>>(heard, |mut h: Heard| -> Option<ui_shell.lock_on.Event> { if h.events.is_empty() { .None } else { try { .Some(h.events.remove(0)?) } catch { _ => .None } } })
+        std.sync.Shared.with_mutex<Heard, Option<ui_shell.lock_on.Event>>(heard, |mut h: Heard| -> Option<ui_shell.lock_on.Event> { if h.events.is_empty() { h.heeded = h.ending; .None } else { try { .Some(h.events.remove(0)?) } catch { _ => .None } } })
     }
 }
 
@@ -81,6 +108,12 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str, live_web: bool = false
             match move std.sys.Thread.spawn(Ears { at: at.buses.clone(), which, look, heard: heard.share(), bell, own: own.clone(), shown: shown.share() }, std.sys.Thread.Options { name: .Some("vulti-ears") }, { move e => hear(move e) }) {
                 .Ok(t) => app.host_linux.on_its_own(move t)
                 .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Ears { heard, shown, .. } = move arg; std.sync.Shared.release_mutex<Heard>(move heard); std.sync.Shared.release_mutex<app.remind_linux.Notices>(move shown) }
+            }
+        }
+        provide { Ending } {
+            match move std.sys.Thread.spawn(Last { heard: heard.share(), bell }, std.sys.Thread.Options { name: .Some("vulti-end") }, { move e => let Last { heard: h, bell: b } = move e; wait_for_end(h, b); std.sync.Shared.release_mutex<Heard>(move h) }) {
+                .Ok(t) => app.host_linux.on_its_own(move t)
+                .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Last { heard: h, .. } = move arg; std.sync.Shared.release_mutex<Heard>(move h) }
             }
         }
         let desk = std.sync.Shared.new_mutex<app.host_linux.Desk>(app.host_linux.Desk {})
