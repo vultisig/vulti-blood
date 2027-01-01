@@ -767,7 +767,7 @@ fn doors(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
 }
 
 fn State.tries_by_tailcat(s: State, id: u64) -> bool { for t in s.tries { if t.id == id && t.spot == -1 { return true } }; false }
-/// Before iroh is dialled for a code, where it knows its relay alone.
+/// Before iroh is dialled for a code.
 const TAILCAT_FIRST: u64 = 3000
 
 /// The guest at `k`, which has no answer yet: what is to be tried now.
@@ -793,9 +793,9 @@ fn seek(mut s: State, k: u64, now: u64) needs { std.sys.Net, std.sys.Poll, std.s
         s.tries.push_linear(Try { id, pipe: road.pipe.Pipe.over_tailcat(road.way.Way.call(s.net, s.sessions[k].address, QR_PORT, s.wakes())), spot: -1, since: now, asked: 0 })
     }
     if s.sessions[k].far_at != 0 {
-        // Where it stays by its relay all that is said goes by that, and a public one lets 50 KB a second through: the picture of a new vault took 142 s. So tailcat has some seconds first,
-        // for as long as it is being dialled.
-        let first = !road.second.Second.finds_direct() && now < s.sessions[k].began + TAILCAT_FIRST && (s.sessions[k].dial_at != 0 || s.tries_by_tailcat(id))
+        // What is said after a scan stays with whichever connects first. Iroh's may stay by its relay, in a build where it looks for a direct way too, and a public one lets 50 KB a second
+        // through: the picture of a new vault took 142 s. So tailcat has some seconds first, for as long as it is being dialled.
+        let first = now < s.sessions[k].began + TAILCAT_FIRST && (s.sessions[k].dial_at != 0 || s.tries_by_tailcat(id))
         // Its node is there in a moment, or was not to be had.
         if first { } else if s.far.node != 0 {
             s.sessions[k].far_at = 0

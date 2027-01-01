@@ -287,7 +287,7 @@ test "a host of the local network that refuses, or takes the connection and says
     }
 }
 
-test "a code scanned: where iroh knows its relay alone tailcat has three seconds first, and iroh has it at once where there is no other" {
+test "a code scanned: tailcat has three seconds first, and iroh has it at once where there is no other" {
     provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Quick, Town } {
         let nobody = tcaddr.encode(tcaddr.Address { server: [9; 32], disco: [9; 32], psk: [7; 32], regions: [tcaddr.Region { id: 900, code: "t", nodes: [tcaddr.Node { host: "127.0.0.1", derp_port: 1 }] }], region_id: 0 })
         for both in [true, false] {
