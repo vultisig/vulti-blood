@@ -719,7 +719,6 @@ test "a vault that was opened a moment ago: this device goes on at once and does
 /// How far a session is that neither side has said anything of itself in: "" when it has, or there is none.
 fn begun(o: app.setup_screens_tests.One) -> bool { o.w.s.sharing.auto.runs.any({ r => r.step is .Hello | .SyncHello | .Offer | .Finish | .Yield }) }
 
-@timeout(ms: 120000)
 /// Each is opened after every number of turns in which the handshake is under way, and after the first in which it is not.
 fn opened_on_the_way(hosts: bool) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
     let (through, wrong) = (0u64, 0u64)
@@ -758,10 +757,12 @@ fn opened_on_the_way(hosts: bool) needs { key_shares.Vc, std.sys.Random, std.tas
     assert wrong == 0 && through >= 3
 }
 
+@timeout(ms: 120000)
 test "an unlock while two devices shake hands does not end that: each says what it is when it comes to it, and they are linked with no other dial and no clock; a device that is in the list no more is let go" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { opened_on_the_way(false)? } catch { e => why(e) } }
 }
 
+@timeout(ms: 120000)
 test "an unlock while two devices shake hands does not end that, where the other dialled: the same" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try { opened_on_the_way(true)? } catch { e => why(e) } }
 }
