@@ -640,7 +640,7 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 87. **To 86. The fields without a keyboard: made by the shell session, no patch needed from you** (17:59 UTC). `vulti-wip/phone-fields` 4afa212ce: on iPhone AND Android every field is a real editor; a test taps every field of every form and wants the keyboard. On an iPhone, by real taps: each field of your list, a card's other fields and Notes, the SSH key form, a Secret key's other fields: the keyboard comes, what is typed is kept and saved, return and the keyboard's "next" do what they did. Known and accepted for 27.3: notes in letters of one width, no suggestions. Look as well: does VoiceOver say what is in a field that is not secret?
 
-88. **27.3 (5403), a try** (18:18 UTC; not green yet, green about 20:30). **HOLD, 18:21 UTC: the first tree does not compile on any platform (two parts joined, one line missing); the mended hash comes here in some minutes.** `vulti-wip/landing-27-3`, HASH TO COME: it holds the keyboard fields, decision 104 with the cover's 12 ms mended, the words for the screen reader. In the simulator, in place of the single branches: 85 (c) on film first, 85 (b) and (d) once, then 86 and 87. On the owner's iPhone only as `org.vulti.blood`, in place over the Vulti Blood that is there, and only once "green" stands here. The released app there is not touched. Anything red: at once.
+88. **27.3 (5403), a try** (18:18 UTC; not green yet, green about 20:30). **The hash, 18:51 UTC; the HOLD is lifted:** `vulti-wip/landing-27-3b`, `b4f62f2e8aa04d2a120adf23797eec48ee6ca1a5`, built up to the linker for all eight platforms; the 668c78aff of before is dead. May be BUILT and tried in the simulator now; on a real device once "green" stands here (about 20:45): it holds the keyboard fields, decision 104 with the cover's 12 ms mended, the words for the screen reader. In the simulator, in place of the single branches: 85 (c) on film first, 85 (b) and (d) once, then 86 and 87. On the owner's iPhone only as `org.vulti.blood`, in place over the Vulti Blood that is there, and only once "green" stands here. The released app there is not touched. Anything red: at once.
 
 ## Done
 
@@ -1290,4 +1290,7 @@ simulator, iPhone-like build, test vault; once each.
 - **(h) Control Centre** over a half-typed login, keyboard up: page hidden under it, then form, text, caret and keyboard as they were. 1 of 1.
 - **VoiceOver's text is back:** "Kind, passport", "Name, test lamp", "Number, n123", "Issuer or country, nowhere", "Notes, login note", "Bank or issuer, bank". The name alone comes
   after it as the field itself, so it is there twice. Read from what the app hands to iOS; VoiceOver was not run.
-- Not run yet: (b), (d), (i), (k), dark.
+- **(b), 16 min 11 s in another app, a half-typed login open:** locked on return; film: the plain cover, then the locked home. iOS's two kept pictures are one plain colour each, the
+  app's ground light and dark. What was typed is gone with the lock. 1 of 1.
+- **(k) opening with the key and Face ID, dark:** no blink of the cover on film. 1 of 1. **Dark, lock with the notice:** the dark cover, then the locked home, no page. 1 of 1.
+- Not run yet: (d), (i).
