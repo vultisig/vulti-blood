@@ -184,6 +184,47 @@ test "a member that went comes back, on a device whose clock is an hour behind t
     assert state(both(again, back)).place(m.id).is_none() && state(both(back, again)).place(m.id).is_none()
 }
 
+test "a member taken out stays out, whatever time an older version gave it" {
+    // One login turned on by a clock a day ahead; then a name given by the export, unseen where the member is taken out.
+    let s = state(start()); press(mut s, "far", true)
+    let from = saved(s, T0 + 86400, true)
+    let m = member(1)
+    let s = state(from)
+    if s.place(m.id) is .Some(i) { s.members[i].name = "other" }
+    let b = saved(s, T0, false)
+    let s = state(from); s.drop(m.id)
+    let a = saved(s, T0 + 10, true)
+    assert state(both(a, b)).place(m.id).is_none() && state(both(b, a)).place(m.id).is_none()
+    // And is there again for who adds it having seen that.
+    let s = state(both(a, b)); s.members.push(m.clone())
+    let back = saved(s, T0 + 20, true)
+    assert state(both(back, b)).place(m.id).is_some() && state(both(b, back)).place(m.id).is_some()
+    assert state(both(back, a)).place(m.id).is_some() && state(both(a, back)).place(m.id).is_some()
+}
+
+test "what is chosen for a member that comes back holds against what it had, on a device whose clock is an hour behind too" {
+    let m = member(1)
+    for on in [true, false] {
+        let s = state(start())
+        if s.place(m.id) is .Some(i) { s.members[i].own = true; s.members[i].ask = true }
+        let e = saved(s, T0 - 20, true)
+        let s = state(e)
+        if s.place(m.id) is .Some(i) { s.members[i].own = false; s.members[i].ask = false }
+        let had = saved(s, T0 - 10, true)
+        let s = state(had); s.drop(m.id)
+        let gone = saved(s, T0, true)
+        let s = state(gone)
+        let k = m.clone(); k.own = on; k.ask = !on
+        s.members.push(k)
+        let back = saved(s, T0 - 3600, true)
+        for j in [both(back, had), both(had, back), both(both(had, gone), back), both(back, both(gone, had))] {
+            let now = state(j)
+            let i = now.place(m.id) ?? { assert false; 0 }
+            assert now.members[i].own == on && now.members[i].ask == !on
+        }
+    }
+}
+
 test "the record is never older than a time in it, and one that is no state is refused" {
     let d = Dice { x: 77 }
     let e = start()
