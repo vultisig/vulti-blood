@@ -455,7 +455,7 @@ a change: the form goes before the disk has it~app/work.blood~s/^    s.change_on
 a change: refused, the next try makes another login~app/saves.blood~s/if here { now_an_edit(mut s, id) }/()/~a save that is refused
 what needs a key does not wait for it~app/work.blood~s/if s.own.wait || (s.saving()/if (s.saving()/~a locked keychain is asked again
 a locked keychain is asked at every turn~app/own_keys.blood~s/s.own.again_at = s.now + 2;/s.own.again_at = 1;/~a locked keychain is asked again
-a new identity is made unasked~app/own_keys.blood~s/begin(!make \&\& app.device_keys.vault_here())/begin(false)/~a lost key is said
+a new identity is made unasked~app/own_keys.blood~s/let told = !make \&\& app.device_keys.vault_here()/let told = false/~a lost key is said
 a keychain that refuses the new key is not told~app/own_keys.blood~s/if make { s.own.trouble = KEY_UNWRITTEN.clone() }/if make { s.own.trouble = "" }/~a lost key is said
 a key the others do not know is not told~app/own_keys.blood~s/^    if pinned.is_empty() || std.bytes.eq(own, pinned) { .Same }/    if true { .Same }/~this device
 an image without a key is not said~app/images.blood~s/^const NO_KEY: str = .*/const NO_KEY: str = ""/~an image without a key
@@ -467,6 +467,8 @@ a backup: one name for those of a day~app/core/backup.blood~s/^    "${10000 + .*
 a backup: the day of Greenwich~app/core/backup.blood~s/{ n \* 86400 } else { now }/{ now } else { now }/~each backup has a name of its own
 a restore: its hour is that of Greenwich~app/screens/backup.blood~s/^    let date = "$MOMENT.*/    let date = s.moment(r.created_at)/~the page: a backup, a restore of it
 late passcode: the quick key waits for a new start~app/core/device_keys.blood~s/^        if a.quick.is_none() \&\& a.makes .*$//~a phone that gets its passcode
+late passcode: a new key beside the vault here opens the way for another~app/own_keys.blood~s/(app.device_keys.vault_here() || (app.device.Disk.vaults/((app.device.Disk.vaults/~a new key beside a vault, here or
+late passcode: a new key beside the other place's vault opens the way for another~app/own_keys.blood~s/ || (app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}).other != 0)/)/~a new key beside a vault, here or
 late passcode: one is made beside a vault~app/core/device_keys.blood~s/a.makes = !vault_here; /a.makes = true; /~a phone that gets its passcode
 a file out: no figures on an iPhone~app/core/backup.blood~s/^    if os != .Ios { return name.clone() }$/    if true { return name.clone() }/~when a backup is asked for
 a file out: an entry's file goes without them~app/screens/files.blood~s/try { name_for(s, name, mut b)? } catch.*/name.clone()/~a file that leaves an iPhone
