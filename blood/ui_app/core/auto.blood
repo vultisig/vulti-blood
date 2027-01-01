@@ -1520,7 +1520,7 @@ fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.devic
         let p = app.link.message("device_package")
         p.big("package", x)
         // As long as it is for a side that reads no raw frame, or where it does not fit one.
-        if r.ch.takes(p.b.len() + (x.len() + 2) / 3 * 4 + m.b.len()) { p.b.push_bytes(m.b.view_of()[head..]); m = p } else {
+        if r.ch.takes(p.b.len() + 16 + (x.len() + 2) / 3 * 4 + m.b.len()) { p.b.push_bytes(m.b.view_of()[head..]); m = p } else {
             // Together they are more than a frame, and a released device reads no pieces: the package goes first, by itself.
             if r.took > 0 { p.num("took", r.took) }
             r.ch.send(move p)?
