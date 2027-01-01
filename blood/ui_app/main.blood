@@ -211,6 +211,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
     s.load()
     s.route.enabled = route.enabled
     s.route.other = route.other
+    s.take_window(route)
     if route.transition.action != .Status {
         s.arrive(std.mem.replace(mut route.transition, VaultTransition {}))
     }
@@ -269,6 +270,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
             route.next = std.mem.replace(mut s.route.next, IncomingBackup {})
             route.transition = std.mem.replace(mut s.route.transition, VaultTransition {})
             route.switch = true
+            s.leave_window(mut route)
             break
         }
         // A host that opens no window would be asked again for ever.
