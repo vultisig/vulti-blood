@@ -159,6 +159,11 @@ test "the owner's sheet: Share sends the code and closes, closing declines; the 
         assert w.s.open.contents.activity.any({ e => e.kind == "code_given" && e.name == "Mia" && e.site == "elm.example" })
         let t = seen(mut w)
         assert t.contains("AXHeading Mia's agent asks for the 2FA code") && t.contains("oak.example · bob")
+        // It took the place of another: no press that was for that one answers it.
+        assert w.press("Share") == "disabled"
+        w.s.items.member.since -= 2
+        w.s.version += 1
+        w.draw()
         // That login is not here.
         assert w.press("Share") == ""
         w.settle()

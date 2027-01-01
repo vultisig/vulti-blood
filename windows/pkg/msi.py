@@ -7,6 +7,7 @@ the version and of each part come from it by name: the same stage gives the same
 import hashlib, os, subprocess, sys, tempfile, time, uuid
 from pathlib import Path
 from xml.sax.saxutils import quoteattr as q
+from msi_version import inside
 
 stage, out, name, ident, version, arch = sys.argv[1:]
 stage = Path(stage)
@@ -17,8 +18,8 @@ if not code:
     code = "9c0c64f4-6d2c-4c1e-9f6b-3b1f1c0f7a11"   # the experiment's
 code = uuid.UUID(code)
 of = lambda what: "{%s}" % str(uuid.uuid5(code, what)).upper()
-n = [int(x) for x in version.split(".")]
-if not 1 <= len(n) <= 3 or n[0] > 255 or any(x > 65535 for x in n) or len(n) > 1 and n[1] > 255: sys.exit(f"{version} is no version of an MSI")
+try: number = inside(version)   # 26.256 is 26.255.256 in here
+except ValueError as e: sys.exit(str(e))
 
 # The time that lies in an MSI is the commit's (SOURCE_DATE_EPOCH, as for the EXE); without it, now.
 when = os.environ.get("SOURCE_DATE_EPOCH")
@@ -49,16 +50,22 @@ def link(where, c):
 links = link("ProgramMenuFolder", "cmenu") + link("DesktopFolder", "cdesk")
 # What the app told the browsers goes with it ("-": the key, when the part goes).
 parts.append("cmark"); mark = f'<Component Id="cmark" Guid="{of("mark")}"><RegistryValue Root="HKCU" Key={q(mine)} Name="Msi" Type="integer" Value="1" KeyPath="yes"/>' + "".join(f'<RegistryValue Root="HKCU" Key={q(h + chr(92) + "NativeMessagingHosts" + chr(92) + host)} Name="-" Type="string" Value=""/>' for h in HOSTS) + "</Component>"
+# Windows lists the number from the inside, in a place that only an administrator may write. Where a person's is another, that line is hidden and the app has one of its own, as its EXE has.
+product = of(f"product {version} {arch}"); hidden = ""
+if number != version:
+    line = {"DisplayName": name, "DisplayVersion": version, "Publisher": "The Vulti contributors", "DisplayIcon": "[INSTALLDIR]vulti.ico", "InstallLocation": "[INSTALLDIR]", "UninstallString": f"MsiExec.exe /X{product}"}
+    parts.append("clist"); hidden = '<Property Id="ARPSYSTEMCOMPONENT" Value="1"/>'; at = f"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{ident}.msi"
+    mark += f'<Component Id="clist" Guid="{of("list")}">' + "".join(f'<RegistryValue Root="HKCU" Key={q(at)} Name="{k}" Type="string" Value={q(v)}{" KeyPath=" + chr(34) + "yes" + chr(34) if k == "DisplayVersion" else ""}/>' for k, v in line.items()) + "".join(f'<RegistryValue Root="HKCU" Key={q(at)} Name="{k}" Type="integer" Value="1"/>' for k in ("NoModify", "NoRepair")) + "</Component>"
 wxs = f'''<?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-<Product Id="{of(f"product {version} {arch}")}" Name={q(name)} Language="1033" Version="{version}" Manufacturer="The Vulti contributors" UpgradeCode="{{{str(code).upper()}}}">
+<Product Id="{product}" Name={q(name)} Language="1033" Version="{number}" Manufacturer="The Vulti contributors" UpgradeCode="{{{str(code).upper()}}}">
 <Package Id="{of(f"package {version} {arch}")}" Description={q(name)} Manufacturer="The Vulti contributors" InstallerVersion="{500 if arch == "arm64" else 200}" Compressed="yes" InstallScope="perUser"/>
 <MajorUpgrade DowngradeErrorMessage={q(f"A newer {name} is installed.")}/>
 <!-- An update puts the new version on before the old one goes: what both have, the word to the browsers among it, then stays. -->
 <InstallExecuteSequence><InstallExecute Sequence="6500"/><RemoveExistingProducts Sequence="6550"/></InstallExecuteSequence>
 <Media Id="1" Cabinet="vulti.cab" EmbedCab="yes"/>
 <Icon Id="vulti.ico" SourceFile={q(str(stage / "vulti.ico"))}/>
-<Property Id="ARPPRODUCTICON" Value="vulti.ico"/><Property Id="ARPNOMODIFY" Value="1"/><Property Id="ARPNOREPAIR" Value="1"/>
+<Property Id="ARPPRODUCTICON" Value="vulti.ico"/><Property Id="ARPNOMODIFY" Value="1"/><Property Id="ARPNOREPAIR" Value="1"/>{hidden}
 <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable"/><Property Id="REINSTALLMODE" Value="amus"/><!-- a: every file is laid anew. wixl says no file's version, and Windows would keep the old program, which has one -->
 <Property Id="BYEXE"><RegistrySearch Id="byexe" Root="HKCU" Key={q("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" + ident)} Name="UninstallString" Type="raw"/></Property>
 <Property Id="BUILD" Value="0"><RegistrySearch Id="build" Root="HKLM" Key="SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion" Name="CurrentBuildNumber" Type="raw"/></Property>

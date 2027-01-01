@@ -134,7 +134,7 @@ pub layer Clerk(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.h
     }
     fn leave(ticket: u64) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { let _ = f.take("clerk/$ticket") }) }
     fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
-    fn now(_ask: app.host.Now) -> app.host.Said { .No }
+    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Boot { return app.host.standing() }; .No }
 }
 /// The same for another stand-in: a file out of the panel, and one into it.
 pub fn choose_in(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, kind: str, most: u64) -> Chosen {

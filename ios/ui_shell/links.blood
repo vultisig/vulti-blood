@@ -6,6 +6,8 @@ service PhoneActions {
     fn settings(autofill: bool) -> Option<bool>
     fn format(ask: app.host.Now) -> Option<app.host.Said>
     fn request(address: str, mail: bool) -> Option<bool>
+    /// The clock and the count of the limit on lookups.
+    fn lookups(root: str, ask: app.host.Now) -> Option<app.host.Said>
 }
 
 layer WalkActions: PhoneActions {
@@ -13,6 +15,7 @@ layer WalkActions: PhoneActions {
     fn settings(_autofill: bool) -> Option<bool> { .None }
     fn format(_ask: app.host.Now) -> Option<app.host.Said> { .None }
     fn request(_address: str, _mail: bool) -> Option<bool> { .None }
+    fn lookups(_root: str, _ask: app.host.Now) -> Option<app.host.Said> { .None }
 }
 
 @derive(Copy)
@@ -109,7 +112,34 @@ fn settings_with_block(autofill: bool) -> bool needs { SettingsKit, LinkKit, obj
     provide { objc.DarwinBlockRuntime } { launch_settings(autofill) }
 }
 
-layer LiveActions: PhoneActions needs { std.Unsafe, std.os.Libc } {
+/// `CLOCK_MONOTONIC_RAW`, as the released app's `GetThrottle.bootClock`: it runs on while the phone sleeps, and no date changes it.
+const PHONE_CLOCK: i32 = 4
+extern service PhoneClock { priv fn nanoseconds(clock: i32) -> u64 = "clock_gettime_nsec_np" }
+/// What the app shares with its AutoFill sheet, by `lookups_store` (entry.blood).
+layer PhoneCount: app.phone_lookups.Phone needs { PhoneClock, ui_shell.keychain.Items } {
+    fn boot() -> u64 { PhoneClock.nanoseconds(PHONE_CLOCK) }
+    fn shared() -> bool { lookups_store().is_some() }
+    fn item(account: str) -> app.host.Said {
+        let .Some(s) = lookups_store() else { return .Failed }
+        let b = std.bytes.Bytes.with_capacity(1024)
+        defer b.zeroize()
+        match s.read(account, mut b) {
+            .Found => try { .Text { text: std.text.from_utf8_slice(b.view_of())?.clone() } } catch { _ => .Failed }
+            .Missing => .No
+            .Unavailable { .. } => .Failed
+        }
+    }
+    fn keep(account: str, text: str) -> app.host.Said {
+        let .Some(s) = lookups_store() else { return .Failed }
+        match s.set(account, std.bytes.of_str(text)) { .Refused { .. } => .Failed, .Kept | .LoginKeychain | .OldLeft { .. } => .Yes }
+    }
+}
+
+fn count_said(root: str, ask: app.host.Now) -> Option<app.host.Said> needs { PhoneClock, ui_shell.cf.Sys, ui_shell.keychain.Sec, std.sys.Fs, std.os.Libc } {
+    provide { ui_shell.keychain.Items.Live } { provide { PhoneCount } { app.phone_lookups.answer(root, ask) } }
+}
+
+layer LiveActions: PhoneActions needs { std.Unsafe, std.sys.Fs, std.os.Libc } {
     fn menu_feedback() -> bool { provide { ImpactKit, objc.Runtime } { menu_impact() } }
     fn settings(autofill: bool) -> Option<bool> {
         provide { SettingsKit, LinkKit, objc.Runtime, objc.BlockSys, ui_shell.cf.Sys } { .Some(settings_with_block(autofill)) }
@@ -117,5 +147,8 @@ layer LiveActions: PhoneActions needs { std.Unsafe, std.os.Libc } {
     fn format(ask: app.host.Now) -> Option<app.host.Said> { system_format(ask) }
     fn request(address: str, mail: bool) -> Option<bool> {
         provide { LinkKit, objc.Runtime } { .Some(launch_link(address, mail)) }
+    }
+    fn lookups(root: str, ask: app.host.Now) -> Option<app.host.Said> {
+        provide { PhoneClock, ui_shell.cf.Sys, ui_shell.keychain.Sec } { count_said(root, ask) }
     }
 }

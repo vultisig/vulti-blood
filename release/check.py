@@ -128,8 +128,8 @@ class Look:
         self.version_resource(name, b[:at])
 
     def version_resource(self, name, b):
-        """A Windows program's fixed file version is release/version's VERSION.BUILD."""
-        v, n = version(); want = [int(x) for x in f"{v}.{n}".split(".")] + [0]
+        """A Windows program's fixed file version is release/version's VERSION, and then noughts: 26.64.0.0."""
+        v, _ = version(); want = ([int(x) for x in v.split(".")] + [0, 0])[:4]
         # The last one: windows/pkg/resources.py lays the app's own behind the one Blood's linker made, which stays in the file unused.
         at = b.rfind("VS_VERSION_INFO".encode("utf-16-le") + b"\0\0\0\0\xbd\x04\xef\xfe")
         if at < 0: self.faults.append(f"{name}: no version resource"); return
@@ -254,9 +254,11 @@ class Look:
 
     def msi(self, p):
         import tempfile
-        v, n = version()
+        sys.path.insert(0, str(here.parent / "windows/pkg"))
+        from msi_version import inside
+        v = inside(version()[0])
         said = [l.split("\t")[1].strip() for l in subprocess.run(["msiinfo", "export", str(p), "Property"], capture_output=True, text=True).stdout.splitlines() if l.startswith("ProductVersion\t")]
-        if said != [f"{v}.{n}"]: self.faults.append(f"{p}: version {said} is not release/version's {v}.{n}")
+        if said != [v]: self.faults.append(f"{p}: version {said} is not release/version's {v}")
         with tempfile.TemporaryDirectory() as t:
             r = subprocess.run(["msiextract", "-C", t, str(p)], capture_output=True)
             held = sorted(f for f in Path(t).rglob("*") if f.is_file())
