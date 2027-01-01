@@ -3,8 +3,9 @@
 //
 // A part's time is the clock's, or one more than the time it had. So a change
 // is later than what its device had seen of that part, whatever the clocks;
-// and the parts that nobody touched keep their times. The record's form and
-// how two of them are joined are the port's.
+// and the parts that nobody touched keep their times. A member taken out gets
+// the record's own time, as in the port. The record's form and how two of them
+// are joined are the port's.
 //
 // EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
 namespace mac.sharing
@@ -18,7 +19,7 @@ pub fn shared_entry_now(state: [u8], now: u64, mut out: [u8]) -> i32 {
     let note = move read ?? Note {}
     // Not below any time in it, as there.
     let at = std.num.max(std.num.max(s.updated_at, now), std.u64.saturating_add(note.latest(), 1))
-    note.change_each(s, now)
+    note.change_each(s, now, at)
     out_record(SHARED_ENTRY_ID.clone(), note.json(), s.created_at, at, mut out)
 }
 
@@ -64,8 +65,8 @@ fn Ask.change_each(mut a: Ask, m: Member, now: u64) {
     a.end_grants(now)
 }
 
-/// `Note.change`.
-fn Note.change_each(mut n: Note, state: State, now: u64) {
+/// `Note.change`. `at`: the record's own time, later than all in it.
+fn Note.change_each(mut n: Note, state: State, now: u64, at: u64) {
     if state.all != n.all {
         n.all = state.all
         n.all_at = next(now, n.all_at)
@@ -79,8 +80,8 @@ fn Note.change_each(mut n: Note, state: State, now: u64) {
     set_each(mut n.kinds, state.kinds, now)
     for i in 0..n.members.len() {
         let id = n.members[i].m.id.clone()
-        // As late as what goes is enough: a tie goes to gone (`settle`).
-        if state.place(id).is_none() { n.gone.insert(id.clone(), std.num.max(std.num.max(now, n.members[i].at), n.gone.get_cloned(id) ?? 0)) }
+        // The one change that takes the record's own time: whoever adds it again has seen that.
+        if state.place(id).is_none() { n.gone.insert(id, at) }
     }
     let members: Vec<Kept> = Vec.with_capacity(state.members.len())
     for i in 0..state.members.len() {
@@ -94,8 +95,10 @@ fn Note.change_each(mut n: Note, state: State, now: u64) {
             let same = n.members[k].m.key == new.m.key && n.members[k].m.name == new.m.name
             new.at = if same { n.members[k].at } else { next(new.at, n.members[k].at) }
         }
-        new.own.change_each(state.members[i], now)
-        new.ask.change_each(state.members[i], now)
+        // For one that was not there, later than all it had before it went.
+        let from = if n.place(id).is_some() { now } else { new.at }
+        new.own.change_each(state.members[i], from)
+        new.ask.change_each(state.members[i], from)
         members.push(move new)
     }
     n.members = members
