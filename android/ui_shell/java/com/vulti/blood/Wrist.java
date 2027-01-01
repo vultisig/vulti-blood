@@ -75,6 +75,8 @@ final class Wrist {
     private final AdvertiseCallback[] air = new AdvertiseCallback[2];
     /** The watch is called until then: it is looked for without the pauses. */
     private long calls;
+    /** How often it was looked for in vain since somebody last did something: the pauses grow with it. Each try wakes the watch's Bluetooth. */
+    private int vain;
 
     private Wrist(Context c) { app = c; manager = c.getSystemService(BluetoothManager.class); }
 
@@ -176,6 +178,7 @@ final class Wrist {
             if (ask) { asked = true; asking = true; }
             // A new adding hears how it stands, though it is as before.
             if (adds && !adding) said = null;
+            if (adds != adding || want) { vain = 0; notifyAll(); }
             adding = adds;
             if (want != on) {
                 on = want;
@@ -217,6 +220,13 @@ final class Wrist {
         quiet(0, null);
     }
 
+    /** How long until the next try (ms). While somebody asks, at once; while a watch is added somebody is opening its app (26.9's times); else nobody waits
+     *  for it, and an ask tries anew: 1, 4, 16, 64 s, then every 5 minutes. */
+    private synchronized long rest(long since) {
+        if (called()) return 250;
+        if (adding) return since < 60_000_000_000L ? 1_000 : 5_000;
+        return Math.min(1_000L << Math.min(2 * vain++, 20), 300_000);
+    }
     @SuppressLint("MissingPermission")
     private void seek(int mine) {
         long began = System.nanoTime();
@@ -233,12 +243,12 @@ final class Wrist {
                 // Written when it is another one alone: the file's time would say when this phone last talked with its watch.
                 if (!d.getAddress().equals(prefs().getString(LAST, null))) prefs().edit().putString(LAST, d.getAddress()).apply();
                 serve(s, mine);
+                synchronized (this) { vain = 0; }
             }
             boolean first;
             synchronized (this) { first = !tried; if (!asking) tried = true; }
             if (first) state();
-            // Quick while someone is opening the watch app, then easy on the battery.
-            pause(mine, called() ? 250 : System.nanoTime() - began < 60_000_000_000L ? 1_000 : 5_000);
+            pause(mine, rest(System.nanoTime() - began));
         }
     }
 

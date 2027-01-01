@@ -251,7 +251,7 @@ fn helped(mut t: app.two_tests.Two, mut w: Wrist) needs { key_shares.Vc, std.sys
     do(mut t, .AddDevice)
     watch(mut t, .Add)
     go(mut t, mut w, 8)?
-    assert t.a.screen == (app.Screen.Finished { title: "Ada's Watch added", hint: "It helps you unlock while it's near and showing Vulti" })
+    assert t.a.screen == (app.Screen.Finished { title: "Ada's Watch added", hint: if t.a.words.os == .Android { "It helps you unlock while it's near" } else { "It helps you unlock while it's near and showing Vulti" } })
     do(mut t, .Done)
     go(mut t, mut w, 3)?
     assert t.a.screen == .Unlocked && w.session != 0
@@ -566,6 +566,7 @@ test "an Android phone calls a closed watch app: once for an ask, 20 s at most; 
         kind(mut t, 6)
         go(mut t, mut w, 2)?
         assert t.a.screen == code && t.a.flow.stored.vault == 0
+        assert has(seen(mut t.a), "AXHeading Declined on your watch") && has(seen(mut t.a), "AXStaticText Scan your code")
         state(mut t, PAIRED | APP_)
         go(mut t, mut w, 2)?
         assert !t.a.system.watch.called()
@@ -603,7 +604,7 @@ test "an Android phone calls a closed watch app: once for an ask, 20 s at most; 
         unlock(mut t)
         go(mut t, mut w, 1)?
         go(mut t, mut w, 12, 1600)?
-        assert t.a.screen == code && t.a.system.watch.called() && t.a.flow.stored.vault != 0
+        assert t.a.screen == code && t.a.system.watch.called() && t.a.flow.stored.vault != 0 && has(seen(mut t.a), "AXHeading Your watch didn't answer")
         go(mut t, mut w, 2, 1000)?
         assert t.a.screen == code && !t.a.system.watch.called() && t.a.flow.stored.vault == 0
         // A watch that comes now is asked nothing.

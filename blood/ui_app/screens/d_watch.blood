@@ -70,6 +70,8 @@ pub struct Wrist {
     /// Android: the code, or this device's for another one, is on the screen already, and the watch is still called: it is asked when it comes (`later`),
     /// beside the other device's (`both`).
     later: bool = false, both: bool = false
+    /// The last ask was refused on the watch: the page says so in place of "didn't answer".
+    declined: bool = false
     /// The piece the watch was called for; once for each that comes up.
     called_for: str = ""
     after: After = .Nothing
@@ -341,7 +343,7 @@ fn watch_added(mut s: app.App, move e: app.cosigners.Entry) needs { app.device.D
     keep_cosigner(mut s, e)
     s.stop()
     if s.system.wrist.setup { s.screen = .System { screen: .WatchSpare }; return }
-    s.screen = .Finished { title: s.words.with("{0} added", [e.name.clone()]), hint: s.t("It helps you unlock while it's near and showing Vulti") }
+    s.screen = .Finished { title: s.words.with("{0} added", [e.name.clone()]), hint: s.t(if s.words.os == .Android { "It helps you unlock while it's near" } else { "It helps you unlock while it's near and showing Vulti" }) }
 }
 /// `keepCosigner`
 fn keep_cosigner(mut s: app.App, e: app.cosigners.Entry) needs { app.device.Disk } {
@@ -389,6 +391,7 @@ pub fn call_watch(mut s: app.App) {
     s.system.watch.at(at)
 }
 fn watch_asked(mut s: app.App) -> bool needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    s.system.wrist.declined = false
     if s.system.watch.phone.is_empty() || (!s.system.watch.here && !s.system.watch.connecting && !s.system.watch.called()) { return false }
     let (epoch, now, mark) = (s.flow.stored.epoch()?, watch_now(s), s.system.watch.mark.clone())
     let .Some(who) = s.system.watch.phone[0].can_unlock(epoch) else { return false }
@@ -678,6 +681,7 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
             note_helped(mut s, id)
             s.screen = .System { screen: .WatchOpened { title: s.words.with("Unlocked with {0} ({1})", [name.clone(), if near == "uwb" { "UWB" } else { "Bluetooth" }]) } }
         }
+        .Refused => s.system.wrist.declined = s.system.wrist.asking
         .NoUnlock => {
             s.system.wrist.both = false
             if !s.system.wrist.asking { return }
@@ -811,7 +815,8 @@ fn draw_watch_scan(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
 fn draw_code_open(s: app.App, mut v: ui.View<app.Msg>, hint: str, code: bool, c: app.look.Ink) {
     let silent = hint.is_empty()
     app.page(s, mut v, 28.0) { mut v =>
-        if silent { app.look.badged(mut v, "applewatch", s.t("Your watch didn't answer"), if code { s.t("Open Vulti on your watch and hold it near, or scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
+        if silent && s.system.wrist.declined { app.look.badged(mut v, "applewatch", s.t("Declined on your watch"), if code { s.t("Scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
+        else if silent { app.look.badged(mut v, "applewatch", s.t("Your watch didn't answer"), if code { s.t("Open Vulti on your watch and hold it near, or scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
         else { app.look.badged(mut v, "qrcode", s.t("Scan your code"), s.t(hint), c) }
         v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
             if silent { app.say_button(s, mut v, "again", "Try again", .Primary, true, c, .System { msg: .Watch { msg: .Again } }) }

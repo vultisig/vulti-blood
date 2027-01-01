@@ -23,7 +23,9 @@ s/if (b.length == 16) {/{/
 s/        if (was) state();//
 s/call(false);     \/\/ it is here//
 s/if (on \&\& socket != null) return;//
-s/called() ? 250 : //
+s/if (called()) return 250;//
+s/Math.min(2 \* vain++, 20)/0/
+s/if (adds != adding || want) { vain = 0; notifyAll(); }//
 s/events.removeIf(e -> e\[0\] == HEARD);//
 s/if (!d.getAddress().equals(prefs().getString(LAST, null))) prefs/prefs/
 s/if (a\[3\] == 1) w.forget();//
@@ -157,6 +159,12 @@ public class WristTest {
         Wrist.ask(c, m, new byte[] {3}, token); is(air.size() == 2, "the near check beside it"); call(false); is(air.size() == 3 && air.get(2).equals("stop"), "no more"); call(false); is(air.size() == 3, "once");
         until(() -> air.size() == 4, "the near check is over"); air.clear(); call(true); watch.answers = true; state(1 | 2 | 4, "it came"); until(() -> air.contains("stop"), "off the air with its link"); s = watch.last;
         // Let go: the socket is closed, and nothing is tried any more.
+        // Nobody waits for it: the tries grow rare. In front again, or while a watch is added, they begin anew.
+        turn(true, false); while (event(100) != null) { } watch.answers = false; s.watch.close(); state(2 | 4, "away again"); before = watch.tried.get(); Thread.sleep(5600);
+        is(watch.tried.get() - before <= 3, "rare when nobody asks: " + (watch.tried.get() - before)); before = watch.tried.get();
+        turn(true, false); Thread.sleep(1300); is(watch.tried.get() - before == 2, "in front again: " + (watch.tried.get() - before)); before = watch.tried.get();
+        turn(true, true); Thread.sleep(3400); is(watch.tried.get() - before >= 3, "while one is added: " + (watch.tried.get() - before));
+        turn(true, false); watch.answers = true; while (true) { e = event(3000); is(e != null, "back"); if (e[0] == 20 && (e[1] & 1) == 1) break; } s = watch.last;
         is(c.prefs.writes == 1, "its address is written once for all its links: " + c.prefs.writes);
         // A message that nobody took, and a check that is on: both end with the link.
         while (event(100) != null) { } air.clear(); Wrist.ask(c, m, new byte[] {3}, token); s.watch.write(frame(new byte[] {5})); s.watch.flush(); Thread.sleep(1300);
