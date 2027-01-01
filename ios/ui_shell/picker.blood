@@ -37,6 +37,8 @@ service PhoneSheets {
     fn end(handle: u64)
 }
 
+fn sheet_ms() -> u64 needs { std.sys.Clock } { (std.sys.Clock.wall().ns / 1000000).to_u64() }
+
 layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc, std.sys.Fs, std.sys.Clock } {
     fn download(url: str, accept: str, most: u64) -> u64 { ui_shell.fetch.phone_download(url, accept, most) }
     fn response(handle: u64, cancel: bool) -> Option<ui_shell.jobs.Answer> { ui_shell.fetch.phone_download_answer(handle, cancel) }
@@ -70,17 +72,17 @@ layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc, std.sys.Fs, std.s
         if ui_shell.show.preview_folder() is .Some(temp) { let _ = app.save_stage.clear(temp) }
     }
     fn document(kind: ui_shell.panel.Kind, most: u64) -> u64 { ui_shell.show.document_open(kind, most) }
-    fn file(handle: u64) -> Option<ui_shell.jobs.Answer> { ui_shell.show.document_next(handle) }
+    fn file(handle: u64) -> Option<ui_shell.jobs.Answer> { ui_shell.show.document_next(handle, sheet_ms()) }
     fn stop_file(handle: u64) { ui_shell.show.document_end(handle) }
     fn temporary() -> Option<str> { ui_shell.show.preview_folder() }
     fn preview(path: str) -> u64 { ui_shell.show.preview_open(path) }
-    fn closed(handle: u64) -> bool { ui_shell.show.preview_done(handle) }
+    fn closed(handle: u64) -> bool { ui_shell.show.preview_done(handle, sheet_ms()) }
     fn finish(handle: u64) { ui_shell.show.preview_end(handle) }
     fn share(move what: ui_shell.show.Item, at: ui_shell.show.Spot) -> u64 { ui_shell.show.activity_open(move what, at) }
-    fn result(handle: u64) -> Option<ui_shell.show.Shared> { ui_shell.show.activity_next(handle) }
+    fn result(handle: u64) -> Option<ui_shell.show.Shared> { ui_shell.show.activity_next(handle, sheet_ms()) }
     fn dismiss(handle: u64) { ui_shell.show.activity_end(handle) }
     fn open(most: u64, camera: bool) -> u64 { ui_shell.show.phone_open(most, camera) }
-    fn next(handle: u64) -> Option<ui_shell.show.Photos> { ui_shell.show.phone_next(handle) }
+    fn next(handle: u64) -> Option<ui_shell.show.Photos> { ui_shell.show.phone_next(handle, sheet_ms()) }
     fn end(handle: u64) { ui_shell.show.phone_end(handle) }
 }
 

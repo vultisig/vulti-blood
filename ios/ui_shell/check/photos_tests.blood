@@ -29,22 +29,22 @@ test "photo collection counts empty and oversized results without exceeding its 
 
 test "only the first UIActivity completion reaches a waiting sheet" {
     let id = std.hot.box_new_shared<Activity>(Activity {})
-    assert activity_next(id).is_none()
+    assert activity_next(id, 0).is_none()
     activity_finish(id, false, false)
     activity_finish(id, true, false)
-    assert activity_next(id) is .Some(.Dismissed)
+    assert activity_next(id, 0) is .Some(.Dismissed)
     assert std.hot.try_box_into_inner<Activity>(id).is_some()
     let fresh = std.hot.box_new_shared<Activity>(Activity {})
     activity_finish(id, true, false)
-    assert activity_next(fresh).is_none()
+    assert activity_next(fresh, 0).is_none()
     activity_finish(fresh, true, false)
-    assert activity_next(fresh) is .Some(.Yes)
+    assert activity_next(fresh, 0) is .Some(.Yes)
     assert std.hot.try_box_into_inner<Activity>(fresh).is_some()
 }
 
 test "activity completion with an error cannot claim success" {
     let id = std.hot.box_new_shared<Activity>(Activity {})
     activity_finish(id, true, true)
-    assert activity_next(id) is .Some(.Failed)
+    assert activity_next(id, 0) is .Some(.Failed)
     assert std.hot.try_box_into_inner<Activity>(id).is_some()
 }
