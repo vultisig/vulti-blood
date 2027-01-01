@@ -133,7 +133,8 @@ registered: the app id (AutoFill Credential Provider, App Groups, Keychain Shari
 2. Archive, export and upload, one command:
    `xcodebuild -project OUT/xcode/VultiBlood.xcodeproj -scheme VultiBlood -configuration Release -destination generic/platform=iOS -archivePath OUT/VultiBlood.xcarchive -allowProvisioningUpdates archive && xcodebuild -exportArchive -archivePath OUT/VultiBlood.xcarchive -exportOptionsPlist release/owner/ExportOptions.plist -exportPath OUT/export -allowProvisioningUpdates`
    (`ExportOptions.plist`: method `app-store-connect`, destination `upload`; to come with step 1).
-3. Forms (`store-rules.md` "Apple"): privacy "Data not collected", no tracking; the privacy manifest and usage
+3. The privacy text online first: it must carry the line on iroh's relays (`store-rules.md` section 4, "For the privacy text").
+   Forms (`store-rules.md` "Apple"): privacy "Data not collected", no tracking; the privacy manifest and usage
    texts are files on `vulti-wip/review-store` (not wired into the build yet); export compliance from step 0.4;
    the AutoFill and passkey capability; age rating as the released app's; TestFlight before review.
 

@@ -7,9 +7,9 @@
 namespace ui_shell.lock_on
 
 @derive(Copy, Eq, Show)
-pub enum Event { Sleep, OtherAccount, ScreenLocked, Front }
+pub enum Event { Sleep, OtherAccount, ScreenLocked, Front, Woke }
 /// Whether the vault locks for it; `Front` is the time to look at the shared folder again.
-pub fn Event.locks(e: Event) -> bool { e != .Front }
+pub fn Event.locks(e: Event) -> bool { e != .Front && e != .Woke }
 
 /// What came, the oldest first. `held`: what macOS waits to hear before it sleeps, 0 for nothing. `root`: the connection to say it on.
 struct Heard { events: Vec<(Event, i64)>, given: i64, root: u32, bell: ui_shell.bell.Bell }
@@ -58,6 +58,8 @@ extern service Io {
 /// `kIOMessageCanSystemSleep`: may it, for nobody uses it? `kIOMessageSystemWillSleep`: it will.
 const MAY_IT: u32 = 0xE000_0270
 const IT_WILL: u32 = 0xE000_0280
+/// `kIOMessageSystemHasPoweredOn`: it slept and runs again. Nothing waits for an answer to it.
+const IT_DID_WAKE: u32 = 0xE000_0300
 
 pub linear struct Watch { priv observer: ui_shell.cf.Own, priv box: u64, priv root: u32, priv notifier: u32, priv port: u64, priv queue: ui_shell.wait.Queue }
 
@@ -112,6 +114,7 @@ pub fn on_sight(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _note: u64) {
 pub fn on_power(box: u64, _service: u32, what: u32, held: i64) {
     provide { Io, ui_shell.wait.Dispatch, std.os.Libc } {
         if what == IT_WILL { came(box, .Sleep, held) }
+        if what == IT_DID_WAKE { came(box, .Woke, 0) }
         if what == MAY_IT {
             let .Some(h) = taken(box) else { return }
             let root = h.root

@@ -41,4 +41,10 @@ pub fn Bell.take_signal(b: Bell) -> bool needs { std.os.Libc } {
     }
 }
 
+/// Until it rings, or for so many ms: for a program without a window (paced.blood of the app).
+pub fn Bell.wait_for(b: Bell, ms: i32) needs { std.os.Libc } {
+    let one = std.os.poll_batch(b.hears, std.os.POLLIN)
+    let _ = try std.os.Libc.poll(mut one, std.ffi.CNfds.from_u64(1), ms)
+}
+
 pub fn ring(b: Option<Bell>) needs { std.os.Libc } { if b is .Some(x) { x.ring() } }

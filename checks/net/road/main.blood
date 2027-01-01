@@ -18,7 +18,7 @@ fn pause() needs { std.sys.Clock } { std.sys.Clock.sleep(std.time.nanos(3_000_00
 fn text(path: str) -> str needs { std.sys.Fs } { std.sys.Fs.read_text(path) catch { _ => "" } }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, std.sys.Threads.Live, std.os.Libc, libtailcat.Trust.System } {
+    provide { std.sys.Host, std.sys.Threads.Live, std.os.Libc, libtailcat.Trust.Wide } {
         let a = std.os.args()
         if a.len() != 7 { return 2 }
         let o = road.Options {

@@ -3,13 +3,18 @@
 # (BLOOD_SRC, BLOOD_STD_STORE), and:  run.sh <clone of vultisig/vulti at 3f6bfc16> <a folder to make>
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(git -C "$here" rev-parse --show-toplevel)
-words=$(cd "$1/i18n/words" && pwd); mkdir -p "$2"; to=$(cd "$2" && pwd)
-# The app has the patch since 27 December. On a commit from before, it goes on a copy of what it changes.
-rm -rf "$to/patched"; mkdir -p "$to/patched"
-for f in blood/ui_app/core/words.blood blood/ui_app/main.blood mac/ui-shell/bundle.sh; do mkdir -p "$to/patched/$(dirname $f)"; cp "$root/$f" "$to/patched/$f"; done
-grep -q "fn packed(" "$to/patched/blood/ui_app/core/words.blood" || (cd "$to/patched" && patch -s -p1 < "$root/reports/i18n/app.patch")
+mkdir -p "$2/words"; to=$(cd "$2" && pwd); words=$to/words
+# The translators' texts and, after them, what the app says besides (blood/i18n/own), as pack.py joins them.
+python3 - "$1/i18n/words" "$root/blood/i18n/own" "$words" <<'P'
+import json, sys
+from pathlib import Path
+a, own, to = map(Path, sys.argv[1:])
+for f in a.glob("*.json"):
+    d, o = json.loads(f.read_text("utf-8")), own / f.name
+    for k, v in (json.loads(o.read_text("utf-8")) if o.is_file() else {}).items(): d.setdefault(k, v)
+    (to / f.name).write_text(json.dumps(d, ensure_ascii=False), "utf-8")
+P
 sh "$root/blood/ui_app/workspace.sh" "$to/ws" > "$to/workspace.said"
-cp "$to/patched/blood/ui_app/core/words.blood" "$to/ws/app/core/"; cp "$to/patched/blood/ui_app/main.blood" "$to/ws/app/"
 cp "$here/words_tests.blood" "$to/ws/app/tests/i18n_words_tests.blood"
 python3 "$root/blood/i18n/pack.py" "$words" "$to/words.pack"
 python3 "$here/fixtures.py" "$words" "$to/fix"

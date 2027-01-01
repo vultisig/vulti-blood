@@ -136,6 +136,25 @@ map, the roots of the system) is not in it.
 | 100 ms | 4610, 812 ms | 813, 813 ms |
 | 200 ms | 6211, 1614 ms | 1614, 1613 ms |
 
+## The released iroh
+
+`checks/net/iroh/app/released_time.py`: the released app's own `crates/vulti-net` (iroh 1.7.0), built offline from its lock file, its relay taken from the environment; by relay alone. The relay is the project's
+own release file, `iroh-relay-v1.7.0-x86_64-unknown-linux-musl.tar.gz` from GitHub, SHA-256 `5bae9cb4a5cc08a727d2dc8cb1572908daf1311db60daff863b60cb021f53704`: a test tool, nothing of it
+ships. Loopback, test keys. Medians, ms, of 7 (200 ms: 5). Ours beside it is tailcat, from above, on 0.0.27 where it was run there.
+
+| | 40 ms | 100 ms | 200 ms | ours, 100 ms |
+|---|---|---|---|---|
+| dial by a node that stands; and the host's first word | 85; 175 | 205; 424 | 405; 840 | 810; 1013 |
+| dial by a node just begun; and the host's first word | 213; 312 | 511; 755 | 1013; 1496 | the same as above |
+| 100 B and an answer | 82 | 204 | 405 | 203 |
+| 100 KB up, down | 369, 380 | 912, 928 | 1784, 1829 | 810, 810 |
+| 1 MB up, down | 454, 454 | 1101, 1105 | 2222, 2227 | 830, 830 |
+| dialled as it starts | 1086 | 1206 | 3405 | 813 |
+| dialled while off, back 4 s later, from its coming back | 2085 | 2204 | 2404 | not measured alike |
+
+**iroh's dial is two and a half times quicker to the first word**: an iroh node stays connected to its relay, and a tailcat client connects to the relay anew for each dial, Go's as ours. That is tailcat's
+way and not our port's. Ours is quicker in the rest.
+
 ## On the pinned 0.0.27
 
 2026-12-31, at 1273b01fe, the compiler (`f77f9ca7…`) and std store built by `checks/ci/tools.sh`, both as pinned.
@@ -155,7 +174,7 @@ Speed without a delay (16 MiB there and back on loopback) scatters by a factor o
 
 ## Not measured yet
 
-1, the road's whole start, and all of it on a Mac; anything against the released iroh; an address whose relay has
+1, the road's whole start, and all of it on a Mac; an address whose relay has
 changed; IPv6; a run between two devices.
 
 **For the owner, no change made:** a phone whose app wakes without being told of it (`woke`) stays out of reach for up to 2 minutes, as with Tailscale's own.

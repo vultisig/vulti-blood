@@ -52,7 +52,7 @@ pub fn App.end_pictures(mut s: App) {
 /// The screens of a key that other devices have too: a setup's of two devices, or an export's.
 fn App.on_shared_key(s: App) -> bool { s.step == .Setup || s.step == .Made }
 /// They end with a check. In a vault on three devices an export's do not, nor where another device is to check it.
-fn App.key_ends_checked(s: App) -> bool { s.step == .Setup || (s.step == .Made && s.system.keys.check) }
+fn App.key_ends_checked(s: App) -> bool { s.step == .Setup || s.step == .Code || (s.step == .Made && s.system.keys.check) }
 
 /// The key a picture may be made with here now: the setup's of one device, or that of the devices that are here; 0: none.
 fn App.picture_key(s: App) -> u64 { if s.on_shared_key() { s.sharing.pics.live.makes() } else { s.alone.picture } }
@@ -82,12 +82,12 @@ fn App.called(s: App, name: str) -> str { if name == app.setup.FALLBACK || name.
 pub fn App.key_waits(s: App) -> bool { s.on_shared_key() && s.sharing.pics.live.on && !s.sharing.pics.live.settled() }
 
 /// The key is on the check as a picture, not as a code.
-fn App.checks_picture(s: App) -> bool { if s.on_shared_key() { s.picture.is_some() || !s.sharing.pics.made_on.is_empty() } else { s.step == .CheckPicture || s.step == .Copy } }
+fn App.checks_picture(s: App) -> bool { if s.on_shared_key() { s.picture.is_some() || !s.sharing.pics.made_on.is_empty() } else { s.step == .CheckPicture || s.step == .CheckSpare || s.step == .Copy } }
 
 /// "Choose another picture" (`chooseAnotherPicture`): the same key, in another one.
 fn App.can_change_picture(s: App) -> bool {
     if s.screen != .EmergencyPicture || s.picture.is_none() { return false }
-    if s.on_shared_key() { s.sharing.pics.live.makes() != 0 } else { (s.step == .Picture || s.step == .Made) && s.picture_key() != 0 }
+    if s.on_shared_key() { s.sharing.pics.live.makes() != 0 } else { (s.step == .Picture || s.step == .Spare || s.step == .Made) && s.picture_key() != 0 }
 }
 
 /// The picture for the window. Its number is new, so that the one before is not taken for it.

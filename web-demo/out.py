@@ -43,10 +43,11 @@ w = (out / "worker.js").read_text(); a = "get('words.pack')"
 assert w.count(a) == 1
 (out / "worker.js").write_text(w.replace(a, "get('words.json').then(b => Uint8Array.from(atob(JSON.parse(new TextDecoder().decode(b))[0]), c => c.charCodeAt(0)).buffer)"))
 (out / "words.json").write_text(json.dumps([base64.b64encode((out / "words.pack").read_bytes()).decode()])); (out / "words.pack").unlink()
-for f in ("NOTICE", "THIRD-PARTY-NOTICES.md"): shutil.copyfile(here.parent / f, out / (f if "." in f else f + ".txt"))
+subprocess.run([sys.executable, str(here.parent / "checks/notices/parts.py"), "put", "wasm", str(out)], check=True, stdout=subprocess.DEVNULL)
+for f in ("NOTICE", "LICENSE"): (out / f).rename(out / (f + ".txt"))
 if own:
     # What a page asks for by its build it finds by its build; the page itself, the texts and the manifest's icons by their names.
-    plain = {"index.html", "link.html", "LICENSES.txt", "NOTICE.txt", "THIRD-PARTY-NOTICES.md"}
+    plain = {"index.html", "link.html", "LICENSES.txt", "LICENSE.txt", "NOTICE.txt", "THIRD-PARTY-NOTICES.md"}
     files = [f.name if f.name in plain else f.name + v for f in sorted(out.iterdir())] + ["icon.svg", "icon-192.png", "icon-512.png"]
     s = (here / "host/sw.js").read_text()
     # The worker is another when any file is.

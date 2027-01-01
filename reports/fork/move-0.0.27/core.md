@@ -16,6 +16,8 @@ Nothing here ships; no cryptographer has reviewed it. Files named below are in `
 
 **On main's head of 31 December, 0cd6dad7** (after the changes of `wire.blood`, `splitQr` and quick), by the pin, x86-64: 7,121,768 cases, 0 wrong, 0 traps; residue, threads (5 of 5 caught), the freed-block search and the search for pieces (`freed/pieces.sh`) clean on both back ends (`core/on-main-pin.txt`). arm64 of this commit: running.
 
+**A fault of the scripts, and main again from a clean folder (1 January 2027).** From 039b37613 (on main since 87117aba0, 31 December 18:22 UTC) `build.sh` could not start from the copy that `run.sh` makes, and the libraries of a run before, where there were any, stayed and were compared; the lines for each part were green, the last line was red. One result came from such libraries, my own of the picture branch at e38b01106; it was never given out. No other session had one. Now `build.sh` writes beside each library what it was made of, and every script that is given one asks (`build.sh --is-fresh`) and stops when it is missing, of other sources, or by another compiler; `mac/blood-ffi/fresh-check.sh` proves it, 17 of 17 broken copies caught (`vulti-wip/fresh-library` 61e005591). Main 286eda071 by the pin, both libraries built in the run: 7,121,768 cases, 0 wrong, 0 traps; residue, threads, freed blocks and pieces clean (`core/on-main-pin.txt`).
+
 ## What is not green
 
 1. **`harness-quick`, `tests/wipes.rs` fails on 0.0.27** (`quick.txt`). After `rebuild` of the large set one whole 32-byte copy of a name's slot key is on the dead stack; the test allows that for the device key only. With stock 0.0.22 on this machine the test passes (0 pieces); with 0.0.27 it fails on both back ends. Nothing on the heap. **A mend by the core session exists:** `vulti-wip/quick-rebuild-cover` 129b8387. With it, on the pin, x86-64: 40 of 40 runs pass on each back end, no piece of the key found. Not run on arm64: the test starts a child process, which the emulator cannot.
@@ -43,9 +45,9 @@ The arm64 library is cross-built by the fork (`--target aarch64-unknown-linux-gn
 
 ## 2. The harnesses
 
-**A gap, found 2026-12-31: the harnesses below are 23 of 45.** 45 harnesses compare a Blood library with the Rust. 23 have a workspace of their own, and these are the ones run on 0.0.27. The other 22 are in the root workspace, which follows `BLOOD_VERSION`, and that still says 0.0.22; nobody had run them on 0.0.27: behind, blob, code_import, csv, device, genpass, health, idscan, item, list_model, login_page, merge, password_import, picture, picture_gallery, picture_key, psl, share, sjson, totp, usage (`harness/`), vaults. They run now. What of these modules is in the app's library was compared all the same, by the differential (section 1). Not counted: harness-ct (section 5), harness-nonce-residue (the Rust alone), and 9 folders without tests of a Blood library (kit, sites, rules, helpers, import-rust, list-rust, agent-blood, agent-net, agent-tools).
+**All 45 harnesses that compare a Blood library with the Rust have passed on the pin, x86-64: 42 on main, 3 on the picture branch.** The 23 below have a workspace of their own (on main: `core/harnesses-main-pin.txt`). The other 22 are in the root workspace, which followed `BLOOD_VERSION` (0.0.22), so nobody had run them on 0.0.27 before 2026-12-31 (`core/harnesses-root-pin.txt`): behind, blob, code_import, csv, device, genpass, health, idscan, item, list_model, login_page, merge, password_import, psl, share, sjson, totp, usage (`harness/`) and vaults on main 0cd6dad7, 0 failed; picture, picture_gallery and picture_key on `vulti-wip/picture-speed`. On main 0cd6dad7 picture_gallery failed (`rem_euclid`, below); the mend is on main since 039b3761, and the three have not been run on main itself. Not counted: harness-ct (section 5), harness-nonce-residue (the Rust alone), and 9 folders without tests of a Blood library (kit, sites, rules, helpers, import-rust, list-rust, agent-blood, agent-net, agent-tools).
 
-**The first find there:** harness-picture_gallery fails on 0.0.27 (`math`, `vectors`): std's `f32.rem_euclid` gives 0 where a tiny negative number rounds up to the whole divisor; the Rust and 0.0.22 give the divisor. By reading, no picture changes. Mended on the picture branch by a function of the gallery's own.
+**The first find there:** harness-picture_gallery fails on 0.0.27 (`math`, `vectors`): std's `f32.rem_euclid` gives 0 where a tiny negative number rounds up to the whole divisor; the Rust and 0.0.22 give the divisor. By reading, no picture changes. Mended by a function of the gallery's own, on main since 039b3761.
 
 **Std's functions of numbers, by name:** all of `f32`, `f64`, the integers and `num` that differ between v0.0.22 (0d07ddcf8) and 565f42c7b were listed, and looked for in the ports and in `mac/blood-ffi`. Called there: `max`, `min`, `signum`, `trunc`, `rem_euclid`, `saturating_add`, `saturating_sub`, `saturating_mul`, `to_u16`, `wrapping_add`. Read side by side: `rem_euclid` alone gives other values; `max` and `min` may give another NaN of two NaNs.
 
@@ -178,6 +180,27 @@ Three causes, each tried on a scratch copy; nothing in a port or in the compiler
 4. **totpFromSecret and parseOtpauth, a profile each.** The setup key's letters are decoded one by one, and `percent_decode` pushes each byte alone also where there is no `%`. `core/totp-speed.patch` (an offer, not in the port) reads eight letters at a time and copies a text up to its first `%` in one piece, into the same blocks with the same wipes. In turns, beside the arm64 runs, medians in ns: parseOtpauth 679 to 583, with the 128-bit form 567 (the Rust: about 580); totpFromSecret 224 to 214, with it 204 (the Rust: about 180). The port's own 40 tests pass with it; the differential and the memory searches: not run on it. What totpFromSecret has left over the Rust is the way into the library and out (about 27 ns, a call that refuses at once) and the writing over 1 KiB of stack (6 ns).
 
 What is left without a cause: the two picture rows and KeyShare.fromBytes, whose ratios hardly differ between the compilers; VaultLog.deltaPartsFor (1.23 of 0.0.22), VaultLog.sketch and fingerprint, totpCode, one save's entryIndex; and why newLogin was 0.77 of the Rust on the core session's machine.
+
+### The branch `vulti-wip/picture-speed` (pictures and core-speed): two of 89 rows are over the Rust (2026-12-31)
+
+| Call | Rust µs | Blood µs | main / Rust | branch / Rust (runs) |
+|---|--:|--:|--:|--:|
+| newLogin | 0.91 | 1.18 | 1.72 | **1.30** (1.28 to 1.33): over |
+| totpFromSecret | 0.19 | 0.22 | 1.22 | **1.16** (1.10 to 1.16): over, by the safety work that the coordinator decided to keep |
+| parseOtpauth | 0.60 | 0.55 | 1.12 | 0.93 (0.90 to 0.93) |
+| HiddenPicture.hide | 14,936,728 | 10,219,491 | 1.09 | 0.70 (0.66 to 0.71) |
+| EmergencyKey.fromPicture | 820,447 | 704,129 | 1.05 | 0.85 (0.84 to 0.87) |
+| siteLabels | 0.27 | 0.27 | 1.04 | 0.96 (0.96 to 1.00) |
+| KeyShare.fromBytes | 169.18 | 169.56 | 1.01 | 1.00 (0.96 to 1.03): equal within noise |
+| planPasswordImport, 1,000 rows | 3,328.80 | 3,238.61 | 1.00 | 0.99 (0.96 to 1.05): equal within noise |
+
+**newLogin again, with `vulti-wip/new-login-again` 85e3dac51 taken in, closed by the coordinator.** 7 runs in turns, but on another processor (Xeon 2.10 GHz, model 207), where the Rust's newLogin takes 1.60 µs and not 0.91, for a reason I do not know: "bank.com" 0.93 to 0.70 µs, 0.44 of the Rust; "www.bank.com" 1.00 to 0.84, 0.45; "https://www.bank.com/login" 1.05 to 1.00, 0.53. On the first processor the same quarter less would make about 0.97 for "bank.com": reckoned, not measured. siteLabels and planPasswordImport lost nothing (`core/speed-runs-branch/new-login-again.txt`).
+
+All rows: `core/speed-picture-branch.md`. The same picture bytes come out as before for the same input and chance; most memory 310 MB (309 before); a 60-times-a-second thread beside it missed no turn.
+
+**The shorter clearing of the vector registers, measured on its own commit** (`vulti/scrub-vl` a0b4943b on the pin): 2 % faster over all rows; newLogin 1,246 to 1,216 ns, totpFromSecret 197 to 187, parseOtpauth 579 to 549, siteLabels 273 to 259. One row is slower without an overlap of runs (a device's part of a setup, 1.07; no cause found). newLogin stays over the Rust with it. It waits for the next move of the pin.
+
+**Proof of the branch**, 759b5c6c, x86-64, both back ends: 7,121,768 cases, 0 wrong, 0 traps; residue, threads, the freed-block search and the search for pieces clean; broken copies: imports 17, list 45, slice 16, picture 14, picture_gallery 12, all caught; picture_key 12 of 13. The 13th counts the cells of a picture's middle and not of the whole, which changes the order of the search and when its budget ends, but no key in any case: a test of the port's own catches it (27b3dc97).
 
 ## 5. Constant time
 

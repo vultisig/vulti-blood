@@ -38,3 +38,16 @@ round (`Open.only_waits`, vulti-wip/held-saves 84836d57d). One look, release bui
 Some five seconds after a new vault was made the page stands still for 1.6 to 2.2 s for each device in it, so about 4 s with two, while the app
 seals and reads its activity box (`app.lockbox.left`; profiled, reports/web/demo.md). Elsewhere that runs beside the window. Later: its two steps in
 two turns, which halves the longest stand-still. Whether the second step may be left out on the first run is the core session's to say.
+
+## A broken copy that no test catches: what was left out of a hello
+
+`sharing-broken.sh`, "frame: what was left out of a hello counts as said" (`core/auto.blood`, `device_hello`), had never been tried: the runner's `echo` lost
+a backslash of its line, so the copy did not build and counted as neither caught nor missed. With the runner mended (4442) it builds, and "more than a frame
+goes in parts" passes all the same. The app's own line is right by reading; the test does not hold it. Later: an assert that what was left out of a
+long hello comes after the first answer, not only in the end. Two other lines with the same trouble, and one that did not build for another reason, are caught.
+
+## The length of what is sent
+
+Records go over the link without filling up, as the released design has it and says (SPEC, known limits, no. 10): an onlooker sees lengths, never what is in them.
+With login-first (4446) a new login's length stands alone. Later, if the owner wants it: every delta filled up to steps of 256 bytes, once it is
+shown that released versions pass a filler over; on one piece alone it would hide little.

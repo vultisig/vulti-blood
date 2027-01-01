@@ -22,7 +22,15 @@ targets:
           test "$PRODUCT_BUNDLE_IDENTIFIER" = org.vulti.blood
           test "$DEVELOPMENT_TEAM" = 243DQ8379V
           python3 "$SRCROOT/../source/ios/lab/check-package.py" "$SRCROOT/.."
+    # After all else and before Xcode signs: the privacy manifest from what this program calls (apple-store/privacy.py).
+    postBuildScripts:
+      - name: Privacy manifest
+        basedOnDependencyAnalysis: false
+        script: python3 "$SRCROOT/../source/apple-store/privacy.py" write "$CODESIGNING_FOLDER_PATH"
     sources:
+      # Whose work is in it (checks/notices/parts.txt).
+      - path: notices
+        buildPhase: resources
       - path: words.pack
         buildPhase: resources
       - path: words
@@ -71,6 +79,10 @@ targets:
   VultiAutoFill:
     type: app-extension
     platform: iOS
+    postBuildScripts:
+      - name: Privacy manifest
+        basedOnDependencyAnalysis: false
+        script: python3 "$SRCROOT/../source/apple-store/privacy.py" write "$CODESIGNING_FOLDER_PATH"
     sources:
       - path: ../source/ios/ext/AutoFill.m
     dependencies:
@@ -97,6 +109,10 @@ targets:
   VultiShare:
     type: app-extension
     platform: iOS
+    postBuildScripts:
+      - name: Privacy manifest
+        basedOnDependencyAnalysis: false
+        script: python3 "$SRCROOT/../source/apple-store/privacy.py" write "$CODESIGNING_FOLDER_PATH"
     sources:
       - path: ../source/ios/ext/Share.m
     dependencies:

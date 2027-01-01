@@ -1,7 +1,18 @@
 // The way to other devices, in the place of core/open_road.blood: Blood's own Bonjour, and a bell that is Windows' event.
 namespace app
 
-layer Rings: road.Bell needs { ui_shell.bell.Events } { fn ring(bell: i32) { ui_shell.bell.rung(bell) } fn came(from: i32) -> bool { ui_shell.bell.came(from) } }
+/// Whether Windows said that the network is another (`app.ends_win.Word`), since the last asking. Never waits.
+pub fn network_came(from: i32) -> bool needs { std.sys.Net } {
+    // Lent: the number is whose it was when this is over.
+    let fd = std.os.from_raw(from)
+    let any = false
+    let room = std.bytes.Bytes.new()
+    while (std.sys.Net.readable(fd) ?? 0) > 0 && (std.sys.Net.recv_upto(fd, mut room, 64) ?? 0) > 0 { any = true }
+    let _ = std.os.into_raw(move fd)
+    any
+}
+
+layer Rings: road.Bell needs { ui_shell.bell.Events, std.sys.Net } { fn ring(bell: i32) { ui_shell.bell.rung(bell) } fn came(from: i32) -> bool { network_came(from) } }
 
 /// Whether this app has iroh, as the layer below says (`Iroh.isLinked`): without it an address of iroh's alone is of no use (core/addresses.blood).
 pub const HAS_IROH: bool = true

@@ -72,3 +72,4 @@ an ask to scan: a stranger's is taken~app/core/auto.blood~s/if r.peer != 0 { let
 the check's camera: Escape ends the run~app/screens/entry.blood~s/if s.screen == .CheckScan { .ScanCheck { on: false } } else { .Done }/.Done/~a key's check has the camera
 the check's camera: another code is taken for a device's~app/images.blood~s/^    if s.screen == .CheckScan { s.screen = .CheckKey { code: false } }$//~a key's check has the camera
 the check's camera: it does not run~app/screens/camera.blood~s/(s.screen == .Scanning || s.screen == .CheckScan)/s.screen == .Scanning/~a key's check has the camera
+two buttons of one name~app/screens/devices.blood~s/s.t("Show QR")/s.t("Settings")/~screens as a screen reader
