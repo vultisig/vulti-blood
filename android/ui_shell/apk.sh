@@ -104,10 +104,10 @@ python3 "$here/../../checks/notices/parts.py" put android "$w/stage/assets"
 # The preview's name distinguishes it there. A test build keeps the tree's unless VULTI_APP_NAME is set.
 manifest=$w/AndroidManifest.xml
 capture=$(python3 "$vb_root/release/names.py" --say CAPTURE) || exit 64
-python3 - "$resources/AndroidManifest.xml" "$manifest" "$label" "$capture" <<'PYTHON'
+python3 - "$resources/AndroidManifest.xml" "$manifest" "$label" "$capture" "$(python3 "$vb_root/release/look.py" --say)" <<'PYTHON'
 import sys
 import xml.etree.ElementTree as ET
-source, path, name, capture = sys.argv[1:]
+source, path, name, capture, look = sys.argv[1:]
 android = 'http://schemas.android.com/apk/res/android'
 ET.register_namespace('android', android)
 doc = ET.parse(source)
@@ -137,6 +137,8 @@ if os.environ.get('REPLACES_RELEASED') == 'yes':
     alias.append(icon[0][1])
 # Whether the screens may be pictured: Phone.pictured reads it.
 ET.SubElement(doc.find('application'), 'meta-data', {'{' + android + '}name': 'com.vulti.blood.capture', '{' + android + '}value': capture})
+# What the app looks like: Phone.gold reads it.
+ET.SubElement(doc.find('application'), 'meta-data', {'{' + android + '}name': 'com.vulti.blood.look', '{' + android + '}value': look})
 if os.environ.get('VB_LOOKS') == '1':
     job = ET.SubElement(doc.find('application'), 'service')
     for k, v in (('name', '.Looks'), ('exported', 'false'), ('permission', 'android.permission.BIND_JOB_SERVICE')): job.set('{' + android + '}' + k, v)

@@ -30,7 +30,8 @@ if [ "$sdk" = iphoneos ]; then sh "$here/check-device.sh" "$w"; fi
 python3 "$root/checks/notices/parts.py" linked ios "$o/libapp.a"
 looks=; [ "${VB_LOOKS:-}" != 1 ] || { extra="$extra -DVB_LOOKS" looks='-framework BackgroundTasks'; }
 capture=$(vb_name CAPTURE)      # release/capture: "allowed" leaves out main.m's cover in the app switcher
-cc() { xcrun -sdk "$sdk" clang -target "$target" "-DVB_CAPTURE_$capture=1" "$@"; }
+look=$(vb_name LOOK)            # "gold" under the released name: main.m's cover
+cc() { xcrun -sdk "$sdk" clang -target "$target" "-DVB_CAPTURE_$capture=1" "-DVB_LOOK_$look=1" "$@"; }
 if vb_release; then more="$more $w/app/no_switches.c"; fi
 for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" "$here/WatchSeam.m" "$root/mac/ui-shell/no_dumps_apple.c" $more; do
     cc -std=c23 -fobjc-arc -O2 -Wall -Wextra $extra -I"$o" -I"$ui/ios" -I"$ui/mac" -I"$ui" -c "$f" -o "$o/$(basename "${f%.*}").o"

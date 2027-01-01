@@ -326,6 +326,12 @@ static NSString *VBReadyFolder(NSString *home) {
 @property(nonatomic, strong) UIWindow *window;
 @end
 
+// `surface` of look.blood, and of the gold row of tones.blood under the released name (build.sh, release/names.py LOOK).
+#ifdef VB_LOOK_gold
+enum { GROUND_DARK = 0x120D08, GROUND_LIGHT = 0xFFF8F4 };
+#else
+enum { GROUND_DARK = 0x120809, GROUND_LIGHT = 0xFEF5F6 };
+#endif
 static UIColor *rgb(uint32_t c) { return [UIColor colorWithRed:(c >> 16 & 255) / 255.0 green:(c >> 8 & 255) / 255.0 blue:(c & 255) / 255.0 alpha:1]; }
 
 @implementation Scene {
@@ -367,8 +373,8 @@ static UIColor *rgb(uint32_t c) { return [UIColor colorWithRed:(c >> 16 & 255) /
     UIWindow *w = [[UIWindow alloc] initWithWindowScene:self.window.windowScene];
     w.windowLevel = UIWindowLevelAlert + 1;
     w.rootViewController = [UIViewController new];
-    // The app's own ground (`surface`, look.blood), for either look: iOS takes its picture in both.
-    w.rootViewController.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) { return rgb(t.userInterfaceStyle == UIUserInterfaceStyleDark ? 0x120809 : 0xFEF5F6); }];
+    // The app's own ground, light and dark: iOS takes its picture in both.
+    w.rootViewController.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) { return rgb(t.userInterfaceStyle == UIUserInterfaceStyleDark ? GROUND_DARK : GROUND_LIGHT); }];
     w.hidden = NO;
     [w layoutIfNeeded];
     _cover = w;
