@@ -25,8 +25,22 @@ object Released {
             val a = (readLine() ?: break).split("\t")
             try { say(when (a[0]) {
                 "address" -> Iroh.split(d.vaults.tailcat()!!.address(waitMs = 30_000) ?: "").let { "${it.first != null} ${until(20) { Iroh.split(d.vaults.tailcat()!!.address() ?: "").second != null }}" }
-                "setup" -> { d.setupQrs.clear(); out = d.async { d.biometrics(); it.hostSetup(d.vaults.locate(a[1]), 2) }; d.setupQrs.poll(40, TimeUnit.SECONDS)!!.second }
+                "setup" -> { d.setupQrs.clear(); out = d.async { d.biometrics(); it.hostSetup(d.vaults.locate(a[1]), if (a.size > 2) a[2].toInt() else 2) }; d.setupQrs.poll(40, TimeUnit.SECONDS)!!.second }
                 "host" -> { d.qrs.clear(); out = d.host(a[1]); d.qrs.poll(40, TimeUnit.SECONDS)!! }
+                "setup-third" -> d.setupQrs.poll(90, TimeUnit.SECONDS)!!.second
+                // A member, with the lines of checks/net/members/Fleet.kt: sharing with another person by a code, and what that person's device does.
+                "mark" -> { val v = d.vault!!; v.setShared(v.contents.entries.first { it.host == a[1] }, true); "shared" }
+                "share" -> { d.auto.paused = true; d.qrs.clear(); d.asked.clear(); out = d.hostShare(); d.qrs.poll(30, TimeUnit.SECONDS)!! }
+                "yes" -> { val who = d.asked.poll(60, TimeUnit.SECONDS); d.engine.answerShare(true); "asked ${who != null}" }
+                "join" -> { d.auto.paused = true; out = d.shareScan(a[1]); "scanned" }
+                "shared" -> { val o = out.poll(120, TimeUnit.SECONDS); d.auto.paused = false; d.auto.refresh(); "end ${o?.javaClass?.simpleName}" }
+                "connected" -> "${until(a[2].toInt()) { Connections.now().any { it.name == a[1] } }} ${Connections.now().map { it.name + ":" + it.way }}"
+                "save" -> { d.biometrics(); d.quick.saveLocked(a[1], "ada", a[2], null); d.auto.refresh(); "saved" }
+                "gets" -> "${until(a[3].toInt()) { d.biometrics(); d.quick.find(a[1]).any { it.password == a[2] } }}"
+                "change" -> { val v = d.vault!!; val e = v.contents.entries.first { it.host == a[1] }; v.edit(e, e.host, e.username, a[2], e.notes, e.quick, e.totp); "changed" }
+                "member-asks" -> "${d.auto.askCode(a[1], "ada") != null}"
+                "member-asked" -> "${until(a[1].toInt()) { d.codeAsks.isNotEmpty() }}"
+                "off" -> { d.auto.stop(); "off" }
                 // Add device: the first code for the vault's other device, the second for the new one.
                 "add-device" -> { d.addQrs.clear(); out = d.addDevice(a[1]); d.addQrs.poll(40, TimeUnit.SECONDS)!!.second }
                 "add-second" -> d.addQrs.poll(90, TimeUnit.SECONDS)!!.second
@@ -44,7 +58,7 @@ object Released {
                 "add" -> { d.vault!!.add(a[1], "zed", a[2], ""); "added" }
                 "has" -> "${until(a[3].toInt()) { d.entries().any { it.host == a[1] && it.password == a[2] } }}"
                 "count" -> "${d.entries().size}"
-                "add-code" -> { d.vault!!.add(a[1], "ada", "Test-1!code", "", totp = totpFromSecret("JBSWY3DPEHPK3PXP", "Test", "ada")); "added" }
+                "add-code" -> { d.vault!!.add(a[1], "ada", if (a.size > 2) a[2] else "Test-1!code", "", totp = totpFromSecret("JBSWY3DPEHPK3PXP", "Test", "ada")); "added" }
                 "file" -> { d.vault!!.addFile(a[1], a[1], "application/octet-stream", randomBytes(a[2].toInt()), ""); "added" }
                 "has-file" -> "${until(a[2].toInt()) { d.entries().firstOrNull { it.file?.label == a[1] }?.let { d.vault!!.hasFile(it) } == true }}"
                 // A Get on a locked device sends its half of the code; the open one shows it.

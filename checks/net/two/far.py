@@ -46,7 +46,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "relays":   # relays FOLDER IP TOOLS: ir
 place, ui, tools, new, part, way = sys.argv[1], *(pathlib.Path(x).absolute() for x in sys.argv[2:5]), *sys.argv[5:7]
 N = int(sys.argv[7]) if len(sys.argv) > 7 else 10; LOGINS = int(os.environ.get("LOGINS", 1000)); FIRST = int(os.environ.get("FIRST", 0)); PUBLIC = os.environ.get("PUBLIC") == "1"; kids = []
 assert place in ("here", "rig1") and os.geteuid() == 0
-assert not PUBLIC or (LOGINS <= 10 and (part in ("vault", "save", "code") and N <= 10 or part == "file" and N <= 3 and os.environ.get("KB") == "1000") or part in ("people", "released", "member")), "over the public relays: a few saves and codes, and no more"
+assert not PUBLIC or (LOGINS <= 10 and (part in ("vault", "save", "code") and N <= 10 or part == "file" and N <= 3 and os.environ.get("KB") == "1000") or part in ("people", "released", "member", "relmember")), "over the public relays: a few saves and codes, and no more"
 held = []
 if place != "here":
     import fcntl
@@ -58,7 +58,7 @@ if place != "here":
         probe = open("/srv/rig.lock", "a"); fcntl.flock(probe, fcntl.LOCK_EX)
         if not wait(): held.append(probe); break
         probe.close()
-    for l in ["/srv/rig2.lock"] if part in ("travel", "away", "people", "released", "member") else []: held.append(open(l, "a")); fcntl.flock(held[-1], fcntl.LOCK_EX)
+    for l in ["/srv/rig2.lock"] if part in ("travel", "away", "people", "released", "member", "relmember") else []: held.append(open(l, "a")); fcntl.flock(held[-1], fcntl.LOCK_EX)
 new.mkdir(parents=True, exist_ok=True)
 
 def start(argv, log=None, stdin=subprocess.DEVNULL, **k):
@@ -99,7 +99,7 @@ def world():
         r.ssh = None; r.pid = os.getpid(); r.dir = f"/srv/trav/{new.name}"
         for m in (a, b, r): m.pub = m.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip(); m.eth = "eth0"
     M = {"a": a, "b": b}; c = None
-    if part in ("travel", "away", "people", "released", "member"):
+    if part in ("travel", "away", "people", "released", "member", "relmember"):
         # A third machine, far from both: the first of the other set. Here it is a home of its own beside b's.
         if place == "here": c = Machine("c", pid=b.pid); c.pub = b.pub
         else: c = Machine("c", ssh="d"); c.pub = c.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip()
@@ -202,7 +202,7 @@ class Script:
             x = R[i] if len(R) > i else None; g[k] = None if not x or not x[0] else (int(x[3].split("from=")[1].split()[0]) - s.m.off if "from=" in x[3] else x[2])
         return g
 def say(what, v, **more):
-    g = sorted(x for x in v if x is not None); d = dict(place=place, way=way, public=PUBLIC, logins=LOGINS, build=ui.name, disk="memory", asks=True, rmem=int(os.environ.get("RMEM") or 8388608), what=what, n=len(v), came=len(g), median=round(statistics.median(g)) if g else None, worst=round(g[-1]) if g else None, all=[None if x is None else round(x) for x in v], sure=round(a.sure + b.sure, 1), at=time.strftime("%FT%TZ", time.gmtime()), **more)
+    g = sorted(x for x in v if x is not None); d = dict(place=place, way=way, public=PUBLIC, logins=LOGINS, build=ui.name, noudp=bool(os.environ.get("NOUDP")), disk="memory", asks=True, rmem=int(os.environ.get("RMEM") or 8388608), what=what, n=len(v), came=len(g), median=round(statistics.median(g)) if g else None, worst=round(g[-1]) if g else None, all=[None if x is None else round(x) for x in v], sure=round(a.sure + b.sure, 1), at=time.strftime("%FT%TZ", time.gmtime()), **more)
     with open(new / "results.jsonl", "a") as f: f.write(json.dumps(d) + "\n")
     print(f"{way:3} {what}: {len(g)} of {len(v)}, median {d['median']} ms, worst {d['worst']} ms   {d['all']}", flush=True)
 def both(sa, sb, name, ha=None, hb=None, most=600):
@@ -389,7 +389,7 @@ def whole_trace(on):
 def known():
     global RELAYS, PEERS
     import socket
-    RELAYS = {socket.gethostbyname(h) for h in HOSTS}; PEERS = {m.pub for m in (a, b, c)}
+    RELAYS = {socket.gethostbyname(h) for h in HOSTS}; PEERS = {m.pub for m in (a, b, c, r)}
 class Rel:
     """The released app's engine on a machine, asked line by line."""
     def __init__(s, m):
@@ -431,6 +431,7 @@ def people():
     # The locked one asks when the open one is at rest; the file before has come by then.
     B.add("rest\t3", "lock", "wait\tlocked\t9", "rest\t15"); B.note("c0", "rest\t0"); B.add("browser\t/x/query.json", "browser\t/x/used.json"); A.note("c1", f"shown\t{MARK}\t500"); A.add("press\tShare\t4", "sleep\t3", "press\tDone\t4")
     A.add("nav\tsettings", "press\tDevices and activity", "press\tAdd device", "wait\tshowqr\t30", "expect\tScan with your other device\t9", "savekey\t/x/other.png", "expect\tNow scan with the new device\t90", "savekey\t/x/new.png", "wait\tunlocked\t120", "rest\t3"); B.add("waitfile\t/x/other.png\t120", "drop\t/x/other.png", "wait\tunlocked\t180", "rest\t3"); C.add(*["waitfile\t/x/new.png\t115"] * 14); C.note("d0", "drop\t/x/new.png"); C.note("d1", "wait\tunlocked\t120"); C.add("rest\t2")
+    if os.environ.get("NOUDP"): udp(b, False)   # one of the two is where UDP does not go: only relays are left
     whole_trace(True); ps = [walk(m, f"{m.dir}/p{w}", f"people-{w}", S.text(), "ti", f"{m.dir}/x") for (w, m), S in zip(D.items(), (A, B, C))]
     def carry(name, to):
         for _ in range(14000):
@@ -517,6 +518,21 @@ def member():
     if ok: t = B.pressed(B.do("press\tShare\t5")[0]); q = G.do("shown\ts left\t30", may=True); print("     the member after Share:", q[0][:100], re.findall(r"\d+ s left", G.tree())[:1], flush=True)
     [d.close() for d in (B, C, G)]; whole_trace(False); unhome(r)
 
+def relmember():
+    """The same with the released app's engine on all four."""
+    known(); kit = tools / "released"; r.ns = None; home(r, 4)
+    for m in (a, b, c, r):
+        if "y" not in m.sh(f"test -s {m.dir}/released/released.jar && echo y", must=False): subprocess.run(m.argv(f"mkdir -p {m.dir}/released; tar -C {m.dir}/released -xzf -"), input=(kit / "kit.tgz").read_bytes(), check=True)
+    whole_trace(True); A, B, C, G = D = [Rel(m) for m in (a, b, c, r)]; together(*[lambda x=x: (x.ask("auto"), x.ask("address")) for x in D]); time.sleep(3); H = "cedar.example"
+    q = A.ask("setup", V, 3); B.ask("scan", q); t = B.at; q = A.ask("setup-third"); time.sleep(3); C.ask("scan", q); together(*[lambda x=x: x.ask("end", 120) for x in (A, B, C)]); step("a vault made on three devices, from the first scan to the last ready", t, max(A.at, B.at, C.at)); [x.ask("lock") for x in (A, B, C)]; time.sleep(2)
+    def opens(x, y): q = x.ask("host", V); time.sleep(2); y.ask("scan", q); t = y.at; together(lambda: x.ask("end", 120), lambda: y.ask("end", 120)); return max(x.at, y.at)
+    opens(A, B); A.ask("add-code", H, "Cedar-1!word"); time.sleep(3); B.ask("lock"); B.ask("off"); C.ask("off"); A.ask("mark", H); q = A.ask("share"); time.sleep(3); G.ask("join", q); A.ask("yes"); t = A.at; x = together(lambda: G.ask("shared"), lambda: A.ask("shared")); step("a login shared with another person, from Share to there", t, G.at, "a", says=x[0])
+    A.ask("connected", "R", 90) ; step("A alone: the member's device is connected to it", t, A.at, "a"); B.ask("auto"); C.ask("auto"); time.sleep(20); A.ask("lock"); A.ask("off"); t = opens(B, C)
+    for x, w in ((B, "b"), (C, "c")): ok = x.ask("connected", "R", 120).startswith("true"); step(f"A is closed, B and C opened: the member is with {x.m.name.upper()}", t, x.at if ok else None, w)
+    time.sleep(3); G.ask("save", "elm.example", "Elm-1!word"); t = G.at; ok = B.ask("has", "elm.example", "Elm-1!word", 75) == "true"; step("a save of the member's, to an owner's device", t, B.at if ok else None); time.sleep(2)
+    B.ask("change", H, "Cedar-2!new"); t = B.at; ok = G.ask("gets", H, "Cedar-2!new", 75) == "true"; step("a change on B, until the member's Get has it", t, G.at if ok else None); time.sleep(2)
+    G.ask("member-asks", H); t = G.at; ok = B.ask("member-asked", 75) == "true"; step("a code asked by the member, until B shows the question", t, B.at if ok else None); whole_trace(False); unhome(r)
+
 def stop(*_):
     if 'M' in globals() and all(hasattr(m, 'ns') for m in M.values()): trace(False)
     for p in reversed(kids):
@@ -537,6 +553,6 @@ def stop(*_):
 for x in (signal.SIGTERM, signal.SIGHUP): signal.signal(x, lambda *_: sys.exit(1))
 try:
     world(); print(f"far: {place}, {way}; the clocks of a and b are {a.off:.1f} and {b.off:.1f} ms before the desk's, sure to {a.sure:.1f} and {b.sure:.1f} ms; load {os.getloadavg()[0]:.1f}; there and back a-b {trip(a, b.pub)}, a-relay {trip(a, r.pub)}, b-relay {trip(b, r.pub)} ms", flush=True)
-    if part not in ("vault", "people", "released", "member") and not all(m.sh(f"test -d {m.dir}/vault && echo y", must=False) for m in (a, b)): make()
-    {"vault": make, "save": saves, "code": codes, "open": opened, "file": files, "beside": lambda: codes(True), "after": after, "people": people, "released": released, "member": member, "travel": travel, "away": away}[part]()
+    if part not in ("vault", "people", "released", "member", "relmember") and not all(m.sh(f"test -d {m.dir}/vault && echo y", must=False) for m in (a, b)): make()
+    {"vault": make, "save": saves, "code": codes, "open": opened, "file": files, "beside": lambda: codes(True), "after": after, "people": people, "released": released, "member": member, "relmember": relmember, "travel": travel, "away": away}[part]()
 finally: stop()
