@@ -150,3 +150,9 @@ devices behind a router each, on one machine (`nat.py`), from the dial to the di
 | none for 6 s | not in 10 s | 7.2 s |
 
 Not run: the rented machines and public relays with this.
+
+### Nobody lets them in: knocking ever more seldom
+
+Only in test builds. While there was no direct way each side asked every address of the other nine times in every 5 s, 1200 bytes each, for as long as the connection stood: some 4.3 KB/s, seen on the rented machines. Now it looks again after 5, 10, 20 and 40 s and then once a minute, and at once when either side has a new address, the network
+changes or a direct way is lost; the released iroh looks once when something is new and then once a minute. And the questions are as small as its own (64 bytes with their headers and not 1228); the path that is opened after an answer is still asked with 1200. Two devices behind a router each that lets nothing in (`nat.py`): in 70 s 72 packets of each side and not 250, 4.6 KB and not 307; then
+18 packets a minute. Let in again after 70 s: directly after 6 s here (1 s before); a minute at the worst.

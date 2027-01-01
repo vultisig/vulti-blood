@@ -50,8 +50,9 @@ const MOST_THROWN_BYTES: u64 = 65_000
 
 /// What a connection knows of its direct ways.
 struct Way {
-    /// When it last looked for one, and among which addresses of either side.
+    /// When it last looked for one, how often since there was last something new or a way, and among which addresses of either side.
     tried_at: u64 = 0
+    rounds: u64 = 0
     ours: Vec<std.sys.SocketAddr> = []
     theirs: Vec<std.sys.SocketAddr> = []
     /// The path in use, once there was a choice.
@@ -245,6 +246,7 @@ fn Engine.take_kin(mut e: Engine) {
             if e.dials[i].ticket != id || !e.dials[i].up || e.dials[i].over { continue }
             e.dials[i].kin = yes
             e.dials[i].way.tried_at = 0
+            e.dials[i].way.rounds = 0
             // For `ask_where`, which comes before `mind_ways`.
             e.dials[i].conn.allow_reach(yes || e.may_meet(e.peers[e.dials[i].peer].id), e.o.local_too)
         }
@@ -273,6 +275,7 @@ fn Engine.mind_ways(mut e: Engine) needs { std.sys.Net, std.sys.Clock, std.sys.F
         let theirs = e.dials[i].conn.their_addresses()
         let ways = e.dials[i].conn.way_stats()
         if e.dials[i].way.is_due(ends, theirs, ways, t.ns) && e.dials[i].conn.reach_out(t) {
+            e.dials[i].way.rounds = if e.dials[i].way.has_news(ends, theirs) { 1 } else { e.dials[i].way.rounds + 1 }
             e.dials[i].way.tried_at = t.ns
             e.dials[i].way.ours = ends.clone()
             e.dials[i].way.theirs = theirs.clone()
@@ -282,7 +285,7 @@ fn Engine.mind_ways(mut e: Engine) needs { std.sys.Net, std.sys.Clock, std.sys.F
         leave_dead(mut e.dials[i].conn, ways, t)
         let direct = goes_direct(e.dials[i].conn.way_stats())
         e.dials[i].places = places_of(e.dials[i].conn.way_stats(), e.dials[i].peer)
-        if direct != e.dials[i].direct { e.dials[i].direct = direct; e.dials[i].routes.tell_direct(direct) }
+        if direct != e.dials[i].direct { e.dials[i].way.rounds = 0; e.dials[i].direct = direct; e.dials[i].routes.tell_direct(direct) }
     }
     for i in 0..e.guests.len_linear() {
         if e.guests[i].over || !e.guests[i].open { continue }
@@ -309,8 +312,9 @@ fn Engine.mind_ways(mut e: Engine) needs { std.sys.Net, std.sys.Clock, std.sys.F
     }
 }
 
-/// Whether it is time to look for a way: at once when either side has an address that wasn't tried, every 5 seconds while there is none, and every
-/// minute while there is only a slow one.
+/// Whether it is time to look for a way: at once when either side has an address that wasn't tried; while there is none 5, 10, 20 and 40 seconds after the
+/// one before and then every minute; and every minute while there is only a slow one. iroh looks once when something is new and then every minute
+/// (UPGRADE_INTERVAL): each time is nine packets to every address, and a phone's radio wakes for them.
 fn Way.is_due(w: Way, ours: Vec<std.sys.SocketAddr>, theirs: Vec<std.sys.SocketAddr>, ways: Vec<bquic.WayStats>, t: u64) -> bool {
     if ours.is_empty() || theirs.is_empty() { return false }
     let best: Option<i64> = .None
@@ -318,9 +322,11 @@ fn Way.is_due(w: Way, ours: Vec<std.sys.SocketAddr>, theirs: Vec<std.sys.SocketA
     if w.tried_at == 0 { return true }
     // Though there is one: whoever has moved has a path that is still open and leads nowhere. Many new ones, one after the other, are one reason.
     if w.has_news(ours, theirs) && t > w.tried_at + WEIGH_NS { return true }
-    let pause = if best is .Some(rtt) { if rtt <= GOOD_NS { return false }; UPGRADE_NS } else { PUNCH_NS }
+    let pause = if best is .Some(rtt) { if rtt <= GOOD_NS { return false }; UPGRADE_NS } else { w.pause() }
     t >= w.tried_at + pause
 }
+
+fn Way.pause(w: Way) -> u64 { std.num.min<u64>(PUNCH_NS << std.num.min<u64>(w.rounds.saturating_sub(1), 5), UPGRADE_NS) }
 
 /// Whether either side has an address that wasn't tried.
 fn Way.has_news(w: Way, ours: Vec<std.sys.SocketAddr>, theirs: Vec<std.sys.SocketAddr>) -> bool {

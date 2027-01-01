@@ -41,4 +41,17 @@ run("all relays say where we are", (), 0, 0, 2)
 run("the home says nothing of it", (1,), 99, 0, 2)
 run("the first two say nothing of it: the third is asked", (1, 2), 99, 1, 3)
 run("none does for 6 s: the late answer counts", (1, 2, 3), 6, 6, 9)
+def knocks():
+    """No router lets the other's packets in: they are looked for ever more seldom, and with small packets."""
+    one = up(1); time.sleep(0.5); a, b = node("na"), node("nb"); of, at = a.address(), b.address(); sh("nft 'add chain ip f way { type filter hook forward priority 0; }; add rule ip f way meta l4proto udp drop'", "nm")
+    for r in ("nra", "nrb"): sh("nft 'add chain ip h way { type filter hook forward priority 0; }; add rule ip h way iifname lan udp dport != 7842 counter'", r)
+    def count(): return [int(v) for r in ("nra", "nrb") for v in sh("nft list chain ip h way", r).split("counter packets ")[1].split("\n")[0].split(" bytes ")]
+    a(f"known {a.node} {at}"); b(f"known {b.node} {of}"); tag = b.send(f"accept {b.node} 1"); t = time.time(); c = a.dial(at, 1); d = int(b.wait(tag).split(" ")[0]); seen = []
+    for s in (4, 30, 45, 70): time.sleep(max(0, t + s - time.time())); seen.append(count())
+    n = [(x[0], x[2]) for x in seen]; ok("nobody lets them in: both knock at once", c and d and min(n[0]) >= 9, n); ok("  and again within half a minute", min(n[1]) >= min(n[0]) + 9, n)
+    ok(f"  then ever more seldom: {n} packets after 4, 30, 45 and 70 s", max(n[3]) - max(n[2]) <= 2 and max(n[3]) <= 90, n); ok(f"  and small ones, {seen[3][1] // seen[3][0]} bytes", seen[3][1] / seen[3][0] < 100 and seen[3][3] / seen[3][2] < 100, seen)
+    sh("nft flush chain ip f way", "nm"); t = time.time()
+    while not (a.direct(c) and b.direct(d)) and time.time() - t < 65: time.sleep(0.05)
+    ok(f"let in again: directly after {time.time() - t:.0f} s", time.time() - t < 62); a.close(); b.close(); one.kill(); one.wait()
+knocks()
 print(f"{bad} bad"); sys.exit(bad)

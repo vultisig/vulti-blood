@@ -840,7 +840,12 @@ fn Engine.look_again(mut e: Engine) needs { std.sys.Clock } {
     e.way_is_back(.None)
     e.seeker.begin_anew(t.ns)
     e.choose_at = t.ns
-    if !e.air.is_empty_linear() { e.air[0].looked = 0; e.air[0].weighed = 0; e.asked_at = 0; e.seen_at.clear() }
+    if e.air.is_empty_linear() { return }
+    e.air[0].looked = 0
+    e.air[0].weighed = 0
+    e.asked_at = 0
+    e.seen_at.clear()
+    for i in 0..e.dials.len_linear() { e.dials[i].way.tried_at = 0; e.dials[i].way.rounds = 0 }
 }
 
 /// Has the connections by this relay, or all, ask at once whether the other side is there. After some seconds without a way the next
