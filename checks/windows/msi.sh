@@ -32,4 +32,10 @@ ok "the shortcuts are gone" no test -e "$menu"; ok "and the desktop's" no test -
 ok "nothing of it is in the registry" no wine reg query "$K"; ok "the vault's folder stays" test "$(cat "$L/$N/slots/a")" = vault
 ok "the EXE installs now" wine "$exe" /S; ok "and the MSI refuses beside it" no msi /i "$new"; ok "and has changed nothing here either" test -s "$D/uninstall.exe"
 wine "$(at "$D/uninstall.exe")" /S; for _ in $(seq 20); do wine reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\org.vulti.blood.screens' > /dev/null 2>&1 || break; sleep 1; done
+# Past 26.255, where Windows Installer's second place ends (windows/pkg/msi_version.py): with the two MSIs beside the others, which runner-build.sh makes when ONLY has "past".
+p=$(dirname "$old"); if [ -f "$p/setup-255.msi" ]; then
+    ok "26.255 goes on" msi /i "$p/setup-255.msi"; ok "and is in the list" test "$(listed)" = 26.255; was=$(sha256sum < "$D/vulti.exe"); ok "26.256 over it" msi /i "$p/setup-256.msi"; ok "and its program is there" no test "$was" = "$(sha256sum < "$D/vulti.exe")"
+    l=$(listed); ok "and is in the list by the number that a person knows, alone: $(echo $l)" test "$l" = 26.256; ok "26.255 is refused now" no msi /i "$p/setup-255.msi"
+    ok "26.256 again over itself" msi /i "$p/setup-256.msi"; ok "and the list says the same" test "$(listed)" = 26.256; ok "off again" msi /x "$p/setup-256.msi"; ok "and the list has nothing" test -z "$(listed)"; no wine reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall' /s /f 26.256 > /dev/null; ok "nor the registry its number" test $? = 0
+fi
 rm "$L/$N/slots/a"; rmdir "$L/$N/slots" "$L/$N" "$D"; find "$D" "$L/$N" 2>/dev/null | head; echo "$good went well, $bad did not"; [ $bad = 0 ]
