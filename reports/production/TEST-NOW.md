@@ -16,6 +16,7 @@ swiped away right after Save; start again: every login is there. 2. In RELEASE b
 a code with the phone open; then with both locked.
 
 4455 (a02a426e) was the candidate for an hour and is dropped: a vault on two networks took 142 s in it, against 4 s in 26.9. Rows that say 4455 have that fault.
+All its checks have since been green, so it is the newest build that has passed everything (`release/green`); the candidate has to do the same.
 
 **Two parts of the link between devices wait for a cryptographer** (iroh's direct way, `reports/net/iroh/path-nonce.md`; one link over every way,
 `reports/net/ways.md`; decisions 95 and 96). They are **off in release builds**, and a release build with one of them on is refused. They are **on in test
@@ -27,7 +28,7 @@ and that people would not get, and their link can behave differently from the ca
 Every platform is there since 1 January 2027, 06:45 UTC, but the Mac and the iPhone, which their agents build. Test packages, not the candidate: fast
 gate 1060 of 1060 on Linux; the slow parts were not run on 4448 itself, but were green on 4447 before it and on 4450 after it, which holds all of it
 (the coordinating session). The faults below name the build that mends them, for who still has an older one. The next round is the one above.
-`release/green` stands at 4424. Compiler 565f42c7, toolkit 7877893d. The Mac and the iPhone get 4459; 4448 if Xcode does not build that.
+`release/green` stands at 4455 (a02a426e) since 1 January, 11:00 UTC: the slow parts, arm64, Windows on both processors and twenty onlooker runs are green there. Compiler 565f42c7, toolkit 7877893d. The Mac and the iPhone get 4459; 4448 if Xcode does not build that.
 
 | Platform | File | Install | Try first | Stands |
 |---|---|---|---|---|
