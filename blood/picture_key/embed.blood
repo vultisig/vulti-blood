@@ -102,36 +102,66 @@ pub fn embed_scrambled(
     scramble: u64,
 ) -> Vec<u8> needs { picture.Work } {
     if !picture.hidden.is_whole(rgba, w, h) || scramble >= picture.hidden.SCRAMBLES { return Vec.new() }
+    let ground = Ground.new(rgba, w, h, p)
+    draw(rgba, mut ground, key, p, s, scramble)
+}
+
+/// What drawing needs of a picture whatever the key and the strength: made
+/// once for all the strengths `hide` tries. (The Rust makes it each time.)
+pub struct Ground {
+    /// The luminance.
+    y: picture.image.Gray
+    /// How much goes on around a pixel.
+    act: picture.image.Gray
+    /// `y` without its detail, and the wash: each made when a strength first
+    /// wants it, empty till then.
+    base: picture.image.Gray
+    mottle: picture.image.Gray
+}
+
+/// Of a whole `w x h` picture.
+pub fn Ground.new(rgba: [u8], w: u64, h: u64, p: picture.hidden.Params) -> Ground needs { picture.Work } {
+    let y = picture.image.Gray.from_rgba(rgba, w, h)
+    let detail = y.zip(y.blur(p.cell_px)) { a, b => a - b }
+    let sq = detail.map { v => v * v }
+    let act = sq.blur(1.5 * p.cell_px).map { v => v.sqrt() }
+    Ground { y: move y, act: move act, base: picture.image.Gray.new(0, 0, 0.0), mottle: picture.image.Gray.new(0, 0, 0.0) }
+}
+
+/// [`embed_scrambled`] on the picture `ground` was made of.
+pub fn draw(
+    rgba: [u8], mut ground: Ground, key: [u8; 16], p: picture.hidden.Params, s: Strength, scramble: u64,
+) -> Vec<u8> needs { picture.Work } {
+    let (w, h) = (ground.y.w, ground.y.h)
+    if !picture.hidden.is_whole(rgba, w, h) || scramble >= picture.hidden.SCRAMBLES { return Vec.new() }
     let layout = picture.hidden.Layout.new(p.cells)
     let coded = picture.hidden.coded_of(key, scramble)
     defer coded.zeroize()
     let tile = layout.tile(coded, p.pilot)
     defer picture.hidden.wipe(mut tile)
-    let y = picture.image.Gray.from_rgba(rgba, w, h)
-    let base: Option<picture.image.Gray> = if s.contrast > 0.0 { .Some(y.blur(24.0)) } else { .None }
-    let mottle: Option<picture.image.Gray> = if s.mottle > 0.0 {
+    let bends = s.contrast > 0.0
+    if bends && ground.base.px.len() == 0 { ground.base = ground.y.blur(24.0) }
+    let washed = s.mottle > 0.0
+    if washed && ground.mottle.px.len() == 0 {
         let a = picture.image.Gray.noise(w, h, 40.0, 11)
         let b = picture.image.Gray.noise(w, h, 12.0, 12)
-        .Some(a.zip(b) { a, b => 0.8 * a + 0.4 * b })
-    } else {
-        .None
+        ground.mottle = a.zip(b) { a, b => 0.8 * a + 0.4 * b }
     }
-    let detail = y.zip(y.blur(p.cell_px)) { a, b => a - b }
-    let sq = detail.map { v => v * v }
-    let act = sq.blur(1.5 * p.cell_px).map { v => v.sqrt() }
     let margin = s.floor
     let out = rgba.to_vec()
-    for yy in 0..h {
+    let (y, act, base, mottle) = (ground.y.px.view_of(), ground.act.px.view_of(), ground.base.px.view_of(), ground.mottle.px.view_of())
+    let cells = tile.view_of()
+    picture.par.rows_of(mut out, 4 * w) { (yy: u64, mut row: [u8]) -> () =>
         for xx in 0..w {
             let i = yy * w + xx
-            let lc: f32 = if base is .Some(b) { s.contrast * (y.px[i] - b.px[i]) } else { 0.0 }
-            let a = std.f32.min(s.floor + s.gain * act.px[i], s.ceil)
-            let wash: f32 = if mottle is .Some(m) { s.mottle * m.px[i] } else { 0.0 }
-            let d = lc + wash + a * pattern(tile, p.cells, p.cell_px, xx, yy)
+            let lc: f32 = if bends { s.contrast * (y[i] - base[i]) } else { 0.0 }
+            let a = std.f32.min(s.floor + s.gain * act[i], s.ceil)
+            let wash: f32 = if washed { s.mottle * mottle[i] } else { 0.0 }
+            let d = lc + wash + a * pattern(cells, p.cells, p.cell_px, xx, yy)
             let rgb: [f32; 3] = [0.0; 3]
             for c in 0..3 { rgb[c] = margin + (1.0 - 2.0 * margin) * rgba[4 * i + c].to_f32() / 255.0 }
             let v = shift_luma(rgb, d)
-            for c in 0..3 { out[4 * i + c] = std.f32.round(v[c] * 255.0).to_u8() }
+            for c in 0..3 { row[4 * xx + c] = std.f32.round(v[c] * 255.0).to_u8() }
         }
     }
     out

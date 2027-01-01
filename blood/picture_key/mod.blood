@@ -286,9 +286,10 @@ fn climb(
     if !can_hold(w, h) || !is_whole(rgba, w, h) { return .None }
     let (src, sw, sh) = to_side(rgba, w, h)
     let p = DEFAULT
+    let ground = picture.embed.Ground.new(src, sw, sh, p)
     for scramble in 0..SCRAMBLES {
         for step in (if scramble == 0 { 2 } else { STRONG })..picture.embed.BOOST.len() {
-            let out = picture.embed.embed_scrambled(src, sw, sh, key, p, picture.embed.BOOST[step], scramble)
+            let out = picture.embed.draw(src, mut ground, key, p, picture.embed.BOOST[step], scramble)
             let g = picture.image.Gray.from_rgba(out, sw, sh)
             defer wipe(mut g.px)
             let ok = true
