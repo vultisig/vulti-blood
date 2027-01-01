@@ -262,7 +262,7 @@ extension: put in place by its step alone~app/screens/d_help.blood~/InstallExten
 rest: a slow phone never finishes its rings~app/screens/motion.blood~s/now - last >= 1000000000 { 0 }/now - last >= 150000000 { 0 }/~comes to rest also where a frame takes longer
 rest: coming back turns the rings behind any page~app/screens/motion.blood~s/if s.focus_scene() == .Home { s.orbit.left/if true { s.orbit.left/~turns the orbit again, on Home alone
 picture alone: one copy is enough~app/state.blood~s/^pub const COPIES: u8 = 2$/pub const COPIES: u8 = 1/~is saved twice before the app goes on
-picture alone: a refused save counts as a copy~app/groups/sharing.blood~s/if a is .CheckedSave { path, .. } { s.copy_saved(path) } else if a is .Saved { path } { s.copy_saved(path) }/s.copy_saved("")/~the key's file is made by the system
+picture alone: a refused save counts as a copy~app/groups/sharing.blood~s/if a is .CheckedSave { path, .. } { s.copy_saved(path) } else if a is .Saved { path } { s.copy_saved(path, false) }/s.copy_saved("")/~the key's file is made by the system
 picture alone: a backup that it does not open is saved~app/screens/backup.blood~/^    let m = app.backup.seal(s.open, move read, files, s.now)?$/{n;d;}~the first backup is tried with the picture
 picture alone: the backup on the disk is not looked at~app/groups/sharing.blood~s/if !s.proves(b) { fail .* } }$/let _ = b.len() }/~the first backup is tried with the picture
 picture alone: a refused new key takes its picture away~app/screens/d_export.blood~/^fn not_renewed/,/^}/s/^    s.screen = .EmergencyPicture$/    s.fail("no")/~a new key that the disk refuses

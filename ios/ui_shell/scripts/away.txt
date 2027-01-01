@@ -12,8 +12,8 @@ until amber.example, lamp
 press amber.example, lamp
 until Copy password
 leave
-asleep 880000
-back 890000
+asleep 840000
+back 850000
 until Copy password
 leave
 back 1000
@@ -23,7 +23,7 @@ press Copy password
 until Copy password
 run on
 leave
-back 890000
+back 850000
 until Copy password
 # Back too late: locked, whatever was under way.
 press Copy password
