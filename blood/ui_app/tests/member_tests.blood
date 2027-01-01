@@ -909,14 +909,17 @@ fn on_the_way(o: app.setup_screens_tests.One, was: [u8], had: [u8], host: str) -
     let all: Vec<str> = []
     try {
         let parts = app.in_order(o.w.s, app.parts_for(o.w.s.open.stored.log, had)?)?
-        // By the records' ids it might be last by chance.
-        let end = app.link.read(parts[parts.len() - 1])?.texts("records")
-        let (there, new) = (app.link.read(had)?.texts("records"), 0u64)
-        for p in o.w.s.open.contents.pending { if !there.contains(p.record) { new += 1 } }
-        if end.len() != new { return (0, ["the last has ${end.len()} records"]) }
+        // The last has what waits, and nothing else.
+        let end: Vec<str> = []
+        for x in app.link.read(parts[parts.len() - 1])?.texts("records") { end.push(app.beside.record_id(std.enc.hex_decode_vec(x)?)) }
+        let (there, new): (Vec<str>, Vec<str>) = (app.link.read(had)?.texts("records"), [])
+        for p in o.w.s.open.contents.pending { if !there.contains(p.record) { new.push(p.record.clone()) } }
+        end.sort()
+        new.sort()
+        if end != new { return (0, ["the last has ${end.len()} records, and ${new.len()} wait"]) }
         for n in 0..parts.len() + 1 { all.push(shows_after(o, was, parts, n, host)?) }
         (parts.len(), all)
-    } catch { e => (0, ["${e.why}"]) }
+    } catch { app.call.Fault { why, .. } => (0, [why.clone()]), std.Malformed { .. } => (0, ["no record"]) }
 }
 fn waits_for(o: app.setup_screens_tests.One, host: str) -> u64 { let n: u64 = 0; for p in o.w.s.open.contents.pending { if p.host == host { n += 1 } }; n }
 /// She comes to Mac A with one save.
@@ -940,7 +943,10 @@ test "what waits for the owner goes to another device behind the login it is of,
             let (was, had) = held(t.a)
             let before = t.a.w.s.open.contents.pending.len()
             if host == "new.example" { says_saves(mut t, mut e, seal(t.a, host, "eve")) } else { long(mut t.a, host, "eve", 0); t.pass(4) }
-            says_saves(mut t, mut e, sealed_change(t.a, host, T0 + 60))
+            // The parts go by the records' ids, and those by lot: one with a low id, which is not the last by chance.
+            let save = sealed_change(t.a, host, T0 + 60)
+            while !save.is_empty() && !app.beside.record_id(save).starts_with("0") { save = sealed_change(t.a, host, T0 + 60) }
+            says_saves(mut t, mut e, save)
             let first = password(t.a, host)
             assert first.len() > 6 && first[0..6] != "Test-2" && waits_for(t.a, host) == 1
             // More than goes in one piece, and then more than one part holds.
