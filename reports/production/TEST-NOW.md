@@ -10,6 +10,9 @@ Begun 1 January 2027, 11:00 UTC, every platform, in place of 4459 (c7a6a9aa), fr
 to one's own devices where a relay is slow, and adding a third device is quicker. **Not green yet**: its slow runs have begun. Toolkit cffac068, the compiler as before. Its
 packages come into the table below one by one; **until a row says 4461 or 4459, take its 4448**, and use devices of one build together.
 
+**Found in 4459, and being looked into:** in the web app, unlocking a vault with the other device hung in 5 of 78 scripted runs (0 on 4455 and on 4448). Whether 4461 and the
+installed apps have it is not known. The web page stays at 4448 until it is. If an unlock with a second device hangs: note the time, the build and both devices.
+
 To try with 4461 (or 4459), the most wanted first, with test vaults: 1. Both phones: a large vault, a login saved and at once the home screen, twenty times; the same with the app
 swiped away right after Save; start again: every login is there. 2. In RELEASE builds: make a vault on two devices on different networks: some 5 s. **In TEST builds
 (Windows TEST, `mac.sh`, `iphone.sh`) that still takes minutes**, known, to be mended there in 4462: put both on one network for it. 3. Lock the laptop, wait a minute, ask for
