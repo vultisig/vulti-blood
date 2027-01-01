@@ -23,8 +23,8 @@ pictures) bash "$here/pictures.sh" "$p/keys-port.exe" 2>&1 | tee "$t/said"; r=$?
 web) bash "$here/web.sh" "$p" 2>&1 | tee "$t/said"; r=$?; say "a page of the web: $(tail -1 "$t/said")"; exit $r ;;
 walk) bash "$root/blood/ui_app/walk.sh" "$p/vulti.exe" "$t/walk" > "$t/said" 2>&1; r=$?; cat "$t/said"; say "walk: $(head -1 "$t/said")"
     [ $r = 0 ] && grep -q ', 0 did not' "$t/said" || { grep -L '^ok ' "$t"/walk/log/*.txt | head -3 | xargs -r head -20; exit 1; } ;;
-installer) NATIVE=1 SIGNS="$p/signs.exe" bash "$here/installer.sh" "$p/setup-0.0.1.exe" "$p/setup-0.0.2.exe" | tee "$t/said"; r=$?; say "installer: $(tail -1 "$t/said")"; exit $r ;;
-msi) NATIVE=1 bash "$here/msi.sh" "$p/setup-0.0.1.msi" "$p/setup-0.0.2.msi" "$p/setup-0.0.2.exe" | tee "$t/said"; r=$?; say "the MSI: $(tail -1 "$t/said")"; exit $r ;;
+installer) NATIVE=1 SIGNS="$p/signs.exe" bash "$here/installer.sh" "$p/setup.exe" "$p/setup-next.exe" | tee "$t/said"; r=$?; say "installer: $(tail -1 "$t/said")"; exit $r ;;
+msi) NATIVE=1 bash "$here/msi.sh" "$p/setup.msi" "$p/setup-next.msi" "$p/setup-next.exe" | tee "$t/said"; r=$?; say "the MSI: $(tail -1 "$t/said")"; exit $r ;;
 hand) export MSYS2_ARG_CONV_EXCL='*'; export BROWSER; BROWSER=$(reg query 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe' /ve > /dev/null 2>&1 && echo Edge); bad=0; L=$(cygpath -u "${LOCALAPPDATA:?}")
     for n in "Vulti Blood" "Vulti Blood Screens"; do [ ! -e "$L/Programs/$n/vulti.exe" ] && [ ! -e "$L/$n" ] || { echo "$n or a vault of it is here already: this check would take it off"; exit 2; }
         # The app that a person starts looks for its other devices: from here it reaches nothing but this machine. No rule of the firewall's, no start.
@@ -43,7 +43,7 @@ hand) export MSYS2_ARG_CONV_EXCL='*'; export BROWSER; BROWSER=$(reg query 'HKLM\
     # What the app tells a person to give an agent, done, from the installed copy.
     agent() { node "$(cygpath -w "$here/agent.mjs")" "$(cygpath -w "$p/keys-port.exe")" "$(cygpath -w "$L/Programs/Vulti Blood Screens")" | tee "$t/agent" || bad=1; say "the text for an agent, followed: $(tail -1 "$t/agent")"; }
     hand "Vulti Blood" "$p/release-setup.exe" release heard || bad=1; hand "Vulti Blood" "$p/release-setup.msi" release || bad=1
-    export VULTI_TEST_KEYS=1; hand "Vulti Blood Screens" "$p/setup-0.0.1.exe" "" agent || bad=1; hand "Vulti Blood Screens" "$p/setup-0.0.1.msi" "" || bad=1
+    export VULTI_TEST_KEYS=1; hand "Vulti Blood Screens" "$p/setup.exe" "" agent || bad=1; hand "Vulti Blood Screens" "$p/setup.msi" "" || bad=1
     powershell -NoProfile -c "Remove-NetFirewallRule -DisplayName vulti-hand-test"; exit $bad ;;
 browsers) bash "$here/browsers.sh" "$p" | tee "$t/said"; r=$?; say "the browsers: $(tail -1 "$t/said")"; exit $r ;;
 fill) bash "$here/fill.sh" "$p" | tee "$t/said"; r=$?; say "a login filled by the app itself: $(tail -1 "$t/said")"; exit $r ;;

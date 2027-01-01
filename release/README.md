@@ -65,8 +65,9 @@ is in `reports/production/release.md`, with what is not reproducible and why.
 
 ## Windows
 
-`build.sh windows-x64` and `windows-arm64` (`windows.sh`) make `<name>-<version>.<build>-windows-<arch>-setup.exe`: the NSIS installer for one
-account, and the same files as `….msi` (`windows/pkg/msi.py`, by `wixl`, also for one account), both UNSIGNED, with the app, its two helpers, the font, the words and the licence. On Linux, with the tools of
+`build.sh windows-x64` and `windows-arm64` (`windows.sh`) make `<name>-<version>-windows-<arch>-setup.exe`: the NSIS installer for one
+account, and the same files as `….msi` (`windows/pkg/msi.py`, by `wixl`, also for one account), both UNSIGNED, with the app, its two helpers, the font, the words and the licence. From 26.256 on the MSI says
+26.255.256 of itself, as Windows Installer takes no more than 255 in the second place (`windows/pkg/msi_version.py`); the files' names and the app stay 26.256. On Linux, with the tools of
 `windows/pkg/toolchain/get.sh` (each download in `pins`), `makensis`, and `blood` on the path with `BLOOD_SRC` and `BLOOD_STD_STORE`.
 
 On a machine with nothing on it but Ubuntu 24.04 (x86-64, as root, 15 GB, about an hour), in this order; `windows.yml`'s job `clean` runs these very lines:
@@ -82,8 +83,8 @@ sh release/build.sh windows-x64 /root/windows-x64 && sh release/build.sh windows
 ```
 
 - **Version**: every build is called `YY.BUILD` (26.64) and nothing else (decision 103); `release/version` has it, and the whole number the systems count by (4464),
-  which no file's name and no screen holds (`release/check.py`). On Windows: `VERSION.BUILD` (26.64.4464) in the program's version resource; the
-  app reads it from that resource, and from `app.build_kind` when no installer stamped it.
+  which no file's name and no screen holds (`release/check.py`). On Windows the program's version resource has four places, `VERSION`
+  and noughts (26.64.0.0), with the text `26.64`; the app reads it from that resource, and from `app.build_kind` when no installer stamped it.
 - **Names**: `VULTI_APP_NAME` (the folder in `%LOCALAPPDATA%`, the shortcuts, the helpers' way to the app), `VULTI_BUNDLE_ID` (the uninstall key
   and `Local\<id>`, the mutex of the one running app, which the installer looks for) and `VULTI_HOST_NAME`. `installer.nsi` holds no name.
 - **The switch**: `windows/ui_shell/in_release/kind_win.blood` over `kind_win.blood` (no `VULTI_TEST_KEYS`, no software keys, no "an experiment");
