@@ -120,6 +120,8 @@ if os.environ.get('VB_KIND') == 'release' and os.environ.get('REPLACES_RELEASED'
     if len(links) != 1: sys.exit('the manifest has %d filters of vulti.org, not the one this script knows' % len(links))
     links[0].set('{' + android + '}autoVerify', 'true')
 if os.environ.get('REPLACES_RELEASED') == 'yes':
+    # Its store and its keys are that app's: Place.java reads it.
+    ET.SubElement(doc.find('application'), 'meta-data', {'{' + android + '}name': 'com.vulti.blood.released', '{' + android + '}value': 'yes'})
     at, app = '{' + android + '}name', doc.find('application')
     for was, held in (('.Fill', 'VultiAutofillService'), ('.Passkeys', 'VultiCredentialService')):
         found = [n for n in app.findall('service') if n.get(at) == was]

@@ -11,7 +11,7 @@ import java.io.File;
  */
 final class Place {
     private Place() {}
-    private static Boolean released;
+    static Boolean released;
 
     static synchronized boolean released(Context c) {
         if (released == null) {
@@ -23,5 +23,12 @@ final class Place {
         return released;
     }
 
-    static File files(Context c) { File all = c.getNoBackupFilesDir(); return released(c) ? new File(all, "vulti") : all; }
+    /** Entry (phone.blood, `front`) knows the released app's folder by its name. */
+    static File files(Context c) {
+        File all = c.getNoBackupFilesDir();
+        if (!released(c)) return all;
+        File own = new File(all, "vulti");
+        own.mkdirs();
+        return own;
+    }
 }
