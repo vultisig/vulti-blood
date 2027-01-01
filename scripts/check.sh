@@ -51,7 +51,7 @@ clone=${VULTI_CLONE:-$(pwd)/../vulti}; [ -d "$clone" ] || clone=$mirror
 export VULTI_CLONE="$clone"
 if [ "$half" = only ]; then scripts/build-blood.sh picture_key; else scripts/build-blood.sh; fi
 # The last line says what ran, for a caller that shows one line.
-log=$(mktemp); trap 'rm -f "$log" "$log.rc"' EXIT
+log=$(mktemp); trap 'rm -f "$log" "$log".*' EXIT
 run() { { "$@"; echo $? > "$log.rc"; } 2>&1 | tee -a "$log"; [ "$(cat "$log.rc")" = 0 ]; }
 rc=0; ranslow=
 # With a list of packages from --changed, each half takes its own out of it; a half that none of them is in runs nothing and says so.
@@ -62,7 +62,15 @@ case "$half" in
         without=", and WITHOUT $P" ;;
 esac
 # shellcheck disable=SC2086
-if [ "$here" = none ]; then echo "check: no package of this half is reached by this change" | tee -a "$log"; else run cargo test $here "$@" || rc=1; fi
+# The picture key's alone: its ordinary tests and the slow ones each keep two cores of four busy, so the two run side by side, built before. Its tests
+# with a limit of time (half a second, 5 and 20) take a tenth of a second at most, beside the others too.
+if [ "$half" = only ] && [ "$here" != none ] && [ $# = 0 ] && cargo test $here --no-run; then
+    { r=0; cargo test $here || r=$?; echo $r > "$log.a"; } > "$log.one" 2>&1 & one=$!
+    { r=0; cargo test $here --test vectors -- --ignored --exact every_side_reproduces_the_slow_vectors || r=$?; echo $r > "$log.b"; } > "$log.two" 2>&1 & two=$!
+    wait $one || :; wait $two || :; cat "$log.one" "$log.two" | tee -a "$log"
+    [ "$(cat "$log.a")" = 0 ] && [ "$(cat "$log.b")" = 0 ] || rc=1
+    slow=; ranslow=1
+elif [ "$here" = none ]; then echo "check: no package of this half is reached by this change" | tee -a "$log"; else run cargo test $here "$@" || rc=1; fi
 if [ -n "$slow" ]; then
     case "$only " in " "|*" -p vb-picture_key "*)
         run cargo test -p vb-picture_key --test vectors -- --ignored --exact every_side_reproduces_the_slow_vectors || rc=1; ranslow=1 ;;
