@@ -172,12 +172,16 @@ def shut(p):
             except OSError: pass      # Linux says ENOTCONN of UDP, and does it
             s.close(); said.append(0)
     return said
-def count(p):
-    all_ = sockets(p)
-    for s in all_:
-        if os.name == "nt": import ctypes; ctypes.WinDLL("ws2_32").closesocket(s)
-        else: s.close()
-    return len(all_)
+def names(p):
+    """Where each of them listens: 0.0.0.0:50123 or [::]:50124."""
+    out = []
+    for s in sockets(p):
+        if os.name == "nt":
+            import ctypes; S = ctypes.WinDLL("ws2_32"); S.getsockname.argtypes = [ctypes.c_void_p] * 3; a, n = ctypes.create_string_buffer(128), ctypes.c_int(128); r = S.getsockname(s, a, ctypes.byref(n)); b = a.raw; port = int.from_bytes(b[2:4], "big")
+            out.append("?" if r else f"{socket.inet_ntoa(b[4:8])}:{port}" if b[0] == socket.AF_INET else f"[{socket.inet_ntop(socket.AF_INET6, b[8:24])}]:{port}"); S.closesocket(s)
+        else: a = s.getsockname(); out.append(f"{a[0]}:{a[1]}" if s.family == socket.AF_INET else f"[{a[0]}]:{a[1]}"); s.close()
+    return sorted(out)
+ours = lambda all_: [x for x in all_ if x.startswith(("0.0.0.0:", "[::]:"))]
 def used(p):
     """Seconds of a processor."""
     if os.name != "nt": f = open(f"/proc/{p.pid}/stat").read().rsplit(")", 1)[1].split(); return (int(f[11]) + int(f[12])) / os.sysconf("SC_CLK_TCK")
@@ -193,15 +197,16 @@ def gone(what, ways, k):
     def has(r, j): return f"{'b' if r is p else 'a'}{k}{j}.example" in "".join(l for l in r.log.read_text(encoding="utf-8", errors="replace").splitlines() if "waitentry" in l)
     t = time.time()
     while time.time() - t < 120 and not all(has(r, "x") for r in both) and all(r.poll() is None for r in both): time.sleep(0.1)
-    time.sleep(3); name = f"{what} ({ways})"; before = share(both, 4); had = [count(r) for r in both]; check(min(had) > 0, f"{name}: both are open, with {had} UDP sockets")
+    time.sleep(3); name = f"{what} ({ways})"; before = share(both, 4); was = [names(r) for r in both]; had = [len(ours(x)) for x in was]; check(min(had) > 0, f"{name}: both are open, with {had} UDP sockets for the network: {was}")
     (x / f"{go}1").write_text("")
     if what == "shut": said = [shut(r) for r in both]; check(all(x and not any(x) for x in said), f"{name}: each of them is shut: {said}")
     else:
         r = subprocess.run(["powershell", "-NoProfile", "-c", "$c = @(Get-NetAdapter -Physical | ? Status -eq Up); if (!$c) { exit 3 }; $c | Disable-NetAdapter -Confirm:$false -ErrorAction Stop; Start-Sleep 4; $off = @(Get-NetAdapter -Name $c.Name | ? Status -eq Up).Count; $c | Enable-NetAdapter -Confirm:$false -ErrorAction Stop; \"$($c.Count) off, $off of them still up\"; for ($i = 0; $i -lt 60; $i++) { if (Get-NetRoute -DestinationPrefix 0.0.0.0/0 -ErrorAction SilentlyContinue) { \"a way out after $i s\"; break }; Start-Sleep 1 }"], capture_output=True, text=True)
         check(r.returncode == 0 and " 0 of them still up" in r.stdout and "a way out" in r.stdout, f"{name}: the card was off and is on: {' '.join((r.stdout + r.stderr).split())[:300]}")
-    (x / f"{go}2").write_text(""); at_once = share(both, 2); after = share(both, 6); now = [count(r) for r in both]; told = lambda x: "/".join(f"{100 * y:.1f}" for y in x)
-    print(f"      {name}: of a processor, in %: before {told(before)}, the first 2 s {told(at_once)}, then {told(after)}; sockets {had} before, {now} after", flush=True)
-    check(max(after) < 0.1, f"{name}: neither works on and on for it"); check(now == had, f"{name}: each has as many sockets as before")
+    (x / f"{go}2").write_text(""); at_once = share(both, 2); after = share(both, 6); there = [names(r) for r in both]; now = [len(ours(x)) for x in there]; told = lambda x: "/".join(f"{100 * y:.1f}" for y in x)
+    print(f"      {name}: of a processor, in %: before {told(before)}, the first 2 s {told(at_once)}, then {told(after)}; sockets {had} before, {now} after: {there}", flush=True)
+    check(max(after) < 0.1, f"{name}: neither works on and on for it"); check(now == had, f"{name}: each has as many sockets for the network as before")
+    if what == "shut": check(not any(set(ours(a)) & set(ours(b)) for a, b in zip(was, there)), f"{name}: and they are new ones")
     (x / f"{go}3").write_text(""); t = time.time()
     while time.time() - t < 120 and not all(has(r, "y") for r in both) and all(r.poll() is None for r in both): time.sleep(0.05)
     t = time.time() - t; ok = end(f"{name}: what each saves after it the other gets, in {t:.1f} s", p, q, most=150)
