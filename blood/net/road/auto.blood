@@ -494,6 +494,8 @@ fn knock_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.C
         } else {
         let met = false
         if near { for x in s.sessions { if x.auto && !x.over && x.instance == k.instance { met = true } } }
+        // The link that it was to join has ended meanwhile: then it is a dial as any other.
+        if k.more && !s.auto.more.any({ m => m.id == k.id }) && s.auto.dials.any({ d => d.id == k.id }) { k.more = false }
         // One that is not to be dialled any more has got a session by another way.
         if !near && !(if k.more { s.auto.more.any({ m => m.id == k.id }) } else { s.auto.dials.any({ d => d.id == k.id }) }) { met = true }
         // The host's first word can come with its end: that is a session too.

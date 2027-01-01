@@ -438,7 +438,11 @@ priv fn pump(mut l: Link, now: u64) {
 pub fn Link.poll(mut l: Link, now: u64) -> Vec<Act> {
     if l.over { return [] }
     if l.alone != NEVER && now >= l.alone + l.rules.over_ms { l.end(); return [] }
-    for k in 0..l.out.len() { if l.out[k].body is .Bytes(_) && now >= l.out[k].at + l.rules.kept_ms { empty(mut l, k, .Gone) } }
+    for k in 0..l.out.len() { if l.out[k].body is .Bytes(_) && now >= l.out[k].at + l.rules.kept_ms {
+        empty(mut l, k, .Gone)
+        // Nothing goes, and what this one is to go on with is not there any more: a way that comes now is to begin a link anew and not to join this one, which would end then.
+        if !l.ways.any({ w => w.late == NEVER }) { l.end(); return [] }
+    } }
     for i in 0..l.ways.len() {
         if l.ways[i].late == NEVER && now >= due(l, i) { l.ways[i].late = now; l.ways[i].answers = 0; if l.ways[i].asked.is_none() { l.ways[i].ask_at = now } }
     }
