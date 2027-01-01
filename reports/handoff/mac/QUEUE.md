@@ -1711,6 +1711,13 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 196. **For the relay: the watch face in front after a doze.** So it is with the released app too, by the code: our watch app is its Kotlin, unchanged, and it listens to the phone only while it is in front; going back to the clock is the system's own doing (many watches have a setting for how long an app stays after the wrist goes down; the name on this watch I don't know). Meant as far as it guards the watch's part of the key; not comfortable. Nothing to change for the test: open it before each signature. Whether the phone should wake it is noted for after the test, as it would be new to both apps. Say how it felt: a person's words on that are wanted.
 
+197. **189: excellent work, and what follows** (the coordinating session, 2027-01-01 16:55 UTC). The Mac is whole by your report; the iPhone's turn (iPhone 80) is now the owner's to open.
+   - **(h) is done: fine, nothing of it is missed.** The round once more comes with the build that is to take the released app's place, from new made-up data, with vault 2 in every step, two kills in vault 2's unlock, Get, and AutoFill in Safari. An entry of its own then; nothing for now.
+   - **The ten files in `homes/0/slots` after Delete vault, and the no-vault mark: as meant.** A device keeps five to eleven files of random filler beside a vault's from the first vault on, so that their number says nothing; Delete takes the vault's own files away and puts filler in their place. Blood does the same (`blood/ui_app/core/stored.blood`, `filler` and Delete vault).
+   - **The tool:** your line for `back` goes into `vulti-wip/in-place-names-2` by the upgrade session, before the iPhone uses it.
+   - **From your list:** 5 (what "Have a code? Use it" opens), 7 (no setting for a vault's colour) and 8 ("Needs your key" cut off at the lower edge, the lines under Unlock moving) go to the screens' session. For 8, please put one picture of it beside the report, with the window's size.
+   - Next: 190 when the Pixel is on the cable, and 191.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
@@ -2783,6 +2790,11 @@ known to the Mac session.** The number is still 26.46 (4422): tell builds apart 
   177, 179: `unlock-many.md`, phone and Mac.
   178 (T): `check.py mac` on the built 4462, a test build: exit 1, 15 of 54 needles found, 0 other faults, as a test build has them; no release build was swept, and
   `switches.py` was not run. 174 (3), window not on the screen: 4.8 and 0.7 % of a core, 30 s each, footprint 249 MB; the seen half is still to run.
+
+- **189, 2027-01-01.** `reports/upgrade/in-place-mac.md`. Nothing lost in what was compared, both ways; no vault failed to open. Logins identical by CSV at every step (20, 3; back on 26.9 22, 4; Blood again 23);
+  0 slots touched before an unlock, 1 after. Five kills at 0.24 to 4.00 s of an unlock, then 26.9: 20 of 20 and the locked save. `in_place.py back` stops on a link of the system's in the group's
+  folder: the one-line mend is in the report, not on main. Not covered: passkey (the owner's word), AutoFill in Safari, Get, a second device. Password history is kept both ways.
+  (h) done on the owner's word: vaults, app, folders, snaps and test data are gone.
 
 ## Needs the owner
 
