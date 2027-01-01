@@ -204,6 +204,18 @@ member: those that wait hold up what is behind them~app/core/inbox.blood~s/if !l
 member: the vault is written though nothing was taken~app/core/auto.blood~s/^                if nothing \&\& record.is_none() .*$//~changes that wait for their logins
 member: any number may wait~app/core/share.blood~s/hers >= HELD_MOST/false/~changes that wait for their logins
 member: by both libraries though nobody waits~app/core/auto.blood~s/app.link.Link.single(if ms != SEEK\[0\].1 { often } else { none })/app.link.Link.single(none)/~a member dials the owner's devices when it matters
+ended: nobody notes who was a member~app/saves.blood~s/^        app.auto.note_ended(.*$//~a member that was away as it was removed is told
+ended: a locked device does not note it~app/core/auto.blood~s/if all.is_empty() { k.drop(app.ended.FIELD) } else { .* }$/()/~a member that was away as it was removed is told
+ended: what was noted while locked is lost at the unlock~app/core/auto.blood~s/^        for e in app.ended.beside(k) { had.push(e.clone()) }$//~a member that was away as it was removed is told
+ended: it is not laid beside the vault~app/core/beside.blood~s/"tcs_at", app.ended.FIELD\]/"tcs_at"]/~a member that was away as it was removed is told
+ended: whoever has the identity is told, by any id~app/core/auto.blood~s/app.pair.same(e.identity, r.pin) \&\& e.id == (m.maybe("member") ?? "")/app.pair.same(e.identity, r.pin)/~a member that was away as it was removed is told
+ended: the handshake refuses it~app/core/auto.blood~s/^    for e in ended(s) { all.push(e.identity.clone()) }$//~a member that was away as it was removed is told
+ended: a word for another id ends it~app/core/auto.blood~s/m.t() == "share_left" \&\& (m.maybe("member") ?? "") == r.member/m.t() == "share_left"/~a member that was away as it was removed is told
+ended: kept though it said that it is gone~app/core/auto.blood~s/s.sharing.auto.answered.push(r.member.clone()); over/over/~a member that was away as it was removed is told
+ended: kept for ever~app/core/ended.blood~s/now < e.at.saturating_add(KEEPS)/true/~who was a member: for ninety days
+ended: any number~app/core/ended.blood~s/^    out.truncate(MOST)$//~who was a member: for ninety days
+ended: one that is a member again is among them~app/core/ended.blood~s/ \&\& !among(now_there, e.id, e.identity)//~who was a member: for ninety days
+ended: the member's app does not say that it is gone~app/core/auto.blood~s/if s.sharing.ship.is_none() \&\& !id.is_empty() {/if false {/~a member's own app that was away as it was removed
 member: carried as the vault's own~app/core/auto.blood~s/, item, member: id.clone(), notes:/, item, notes:/~a member at a locked device
 member: any key, locked~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.id == id }/~a member at a locked device
 member: any key, open~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.id == id }/~a member with another key

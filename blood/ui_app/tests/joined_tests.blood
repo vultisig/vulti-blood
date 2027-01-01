@@ -177,6 +177,37 @@ fn look(mut w: app.walk.Walk, now: u64, front: bool) -> u64 { w.s.now = now; let
 
 // Three devices for minutes of theirs, as above.
 @timeout(ms: 120000)
+test "a member's own app that was away as it was removed: it comes, is told, has nothing left of it, says so, and the owner's devices keep nothing of who it was" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        let s = state(t.a); s.all = true
+        assert set(mut t.a, s)
+        share(mut t, true)
+        t.a.w.send(.Done)
+        t.c.w.send(.Done)
+        t.rounds(2)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        let id = state(t.a).members[0].id.clone()
+        // It saves something for them, and then hears nothing of them for a while.
+        assert ship(t.c).is_some() && found(t.c, "elm.example") != ""
+        app.member_tests.remove_all(mut t.a)
+        t.pass(6)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert app.member_tests.noted(t.a) == 1 && app.member_tests.noted(t.b) == 1 && ship(t.c).is_some()
+        // The one that heard of it from the other device tells it as well as the one that ended it.
+        t.meet("Phone B", "Phone C")
+        t.pass(6)
+        assert ship(t.c).is_none() && found(t.c, "elm.example") == "" && t.c.w.s.notice.contains(t.c.w.s.t(app.share.REMOVED))
+        assert t.b.w.s.sharing.auto.answered == [id.clone()] && t.a.w.s.sharing.auto.answered.is_empty() && app.auto_tests.steps(t.b) == ""
+        t.end()
+    } catch { e => why(e) } }
+}
+
+// Three devices for minutes of theirs, as above.
+@timeout(ms: 120000)
 test "a member dials the owner's devices when it matters: at once at each use, then every 3 s for a minute, every 10 s till the tenth, and no more; while an ask waits every 3 s" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.auto_tests.Three.new(2, false)?

@@ -776,7 +776,7 @@ pub fn Channel.turned(c: Channel, told: str) -> bool needs { Link } { if c.host 
 
 /// The messages of the protocol that this app knows, or has to refuse. One of another name comes from
 /// a newer app and is passed over (docs/APP-PROTOCOL.md); so is `ping`, which says only that it came.
-const KNOWN: [str; 101] = ["help_done", "error", "confirmed", "assigned", "roster", "relay", "peer", "peer_offer", "peer_response", "peer_finish", "dealing",
+const KNOWN: [str; 102] = ["help_done", "error", "confirmed", "assigned", "roster", "relay", "peer", "peer_offer", "peer_response", "peer_finish", "dealing",
     "dealings", "share", "ready", "vault", "log", "saved", "done", "restore_request", "restore_vault", "add_request", "add_ready", "add_commit", "rename_request", "rename_ready",
     "rename_commit", "renamed", "rename_done", "unlock_request", "partial", "denied", "summary", "sketch", "fp", "delta", "changed", "bye",
     "emergency_request", "emergency_ready", "emergency_deal", "emergency_commit", "cosign_request", "cosign_ready", "cosign_key", "cosign_part", "cosign_done", "cosign_end", "cosign_none", "hello", "finish",
@@ -787,7 +787,7 @@ const KNOWN: [str; 101] = ["help_done", "error", "confirmed", "assigned", "roste
     "sync_hello", "sync_none", "device_hello", "device_package", "device_same", "device_more", "device_done", "inbox"
     "log_summary", "log_more", "records", "activity_have", "activity", "blob_have", "blob_want", "blob", "blob_none", "share_hello"
     // Another person's device (core/share.blood).
-    "share_package", "share_denied", "share_removed", "share_progress", "share_done", "share_held"
+    "share_package", "share_denied", "share_removed", "share_progress", "share_done", "share_held", "share_left"
     "login_ask", "login_ask_end", "login_used"
     // Codes whose halves lie on two devices (core/pieces.blood).
     "code_piece", "code_piece_ack", "code_piece_code"

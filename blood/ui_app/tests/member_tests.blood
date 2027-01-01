@@ -8,8 +8,8 @@ fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refu
 
 /// It comes to `host`: `sync_hello`, once the session is open. False: it was refused in the handshake.
 fn come(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { come_as(mut t, mut e, host, member, mark, 0, false, false) }
-/// The same as device `device` of the vault; `open`: its vault is open, and `turn`: it says that a locked one may begin.
-fn come_as(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str, device: u64, open: bool, turn: bool) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+/// The handshake alone. False: it was refused.
+fn hand(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     t.met += 1
     let id = "eve${t.met}"
     std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| { f.set("met.$host", std.bytes.of_str("$id host\n")); f.set("met.sid.$id", []) })
@@ -32,6 +32,11 @@ fn come_as(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: s
     } catch { app.call.Fault { .. } => false } }
     t.pass(1)
     if !said || !e.finish(t.wire) { return false }
+    true
+}
+/// The same as device `device` of the vault; `open`: its vault is open, and `turn`: it says that a locked one may begin.
+fn come_as(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str, device: u64, open: bool, turn: bool) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    if !hand(mut t, mut e, host) { return false }
     let s = app.link.message("sync_hello")
     s.text("mark", mark)
     s.num("device", device)
@@ -128,7 +133,10 @@ test "a member at an open device: its saves join, it gets a package at each chan
         assert set(mut t.a, out)
         t.pass(3)
         let (last, _q) = hears(mut e, t.wire)
-        assert last == "share_removed " && app.auto_tests.steps(t.a) == ""
+        // Its own app says when its copy is gone: for that the session stays a moment, and for no other word.
+        assert last == "share_removed " && app.auto_tests.steps(t.a) == "on the way " && e.send(app.link.message("share_hello"), t.wire) && e.send(left("a1a1"), t.wire)
+        t.pass(2)
+        assert app.auto_tests.steps(t.a) == ""
         // And from then on it is refused before a word.
         assert !come(mut t, mut e, "Mac A", "a1a1", mine)
         e.end()
@@ -253,6 +261,127 @@ test "changes that wait for their logins: none behind them is held up, the vault
         t.pass(6)
         let (said, _q) = hears(mut e, t.wire)
         assert !said.contains("share_package") && app.auto_tests.waiting(t.a) == 20
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// Eve is a member no more: by this device, while she is away.
+pub fn remove_all(mut o: app.setup_screens_tests.One) needs { std.tasks.Tasks, key_shares.Vc } { let s = state(o); s.members = []; by_the_app(mut o, s) }
+/// As the pages do it, by the app's own save.
+fn by_the_app(mut o: app.setup_screens_tests.One, s: mac.sharing.State) { assert try { o.w.s.change_one(app.shares.record(s, o.now)?, .Nothing); true } catch { app.call.Fault { .. } => false } }
+/// The next save of that vault, of something else.
+fn saves_more(mut t: app.auto_tests.Three, site: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { app.auto_tests.change(mut t.a, site, t.a.now); t.a.w.s.change([], .Nothing); t.pass(4) }
+pub fn noted(o: app.setup_screens_tests.One) -> u64 { if o.w.s.open.there() { app.ended.in_vault(o.w.s.open.stored).len() } else { provide { app.device.Memory(o.f) } { if app.beside.kept() is .Some(k) { app.ended.beside(k).len() } else { 0 } } } }
+/// She comes, and says at once who she is, as her app does. What she hears.
+fn hears_as(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    if !come(mut t, mut e, host, member, mark) { return "refused" }
+    let _ = e.send(app.share_host_tests.hello("Eve's phone", e.public, member, mark, "", 0, [seal(t.a, "hers.example", "eve")]), t.wire)
+    t.pass(3)
+    hears(mut e, t.wire).0
+}
+fn left(id: str) -> app.link.Out { let m = app.link.message("share_left"); m.text("member", id); m }
+
+test "a member that was away as it was removed is told when it comes: by whoever ended it, by who heard of it open or locked, and after a lock; and once it says that it is gone, no more" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        t.pass(4)
+        let mine = mark(t.a)
+        // The other device is locked, and has her from the open one; then it hears that she is none any more.
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert kept(t.b, "members").contains("a1a1") && noted(t.a) == 0 && noted(t.b) == 0
+        remove_all(mut t.a)
+        t.pass(6)
+        assert noted(t.a) == 1 && state(t.a).members.is_empty()
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert !kept(t.b, "members").contains("a1a1") && noted(t.b) == 1
+        // Who she was: no name, and no key but the one she proves herself by.
+        assert !kept(t.b, app.ended.FIELD).contains("Eve") && !kept(t.b, app.ended.FIELD).contains(std.enc.base64_str(e.public, .Standard))
+
+        // By the one that ended it, and by the locked one: this word, and nothing of what the vault has. Her save goes nowhere.
+        for host in ["Mac A", "Phone B"] { assert hears_as(mut t, mut e, host, "a1a1", mine) == "share_removed " }
+        t.pass(4)
+        assert !app.auto_tests.there(t.a, "hers.example") && app.auto_tests.waiting(t.a) == 0 && app.auto_tests.waiting(t.b) == 0
+        // She has not said that it reached her: again, as often as she comes, and after that device was locked and opened.
+        assert hears_as(mut t, mut e, "Mac A", "a1a1", mine) == "share_removed "
+        app.adding_tests.lock(mut t.a, t.wire)
+        assert noted(t.a) == 1 && hears_as(mut t, mut e, "Mac A", "a1a1", mine) == "share_removed "
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.pass(6)
+        assert noted(t.a) == 1 && noted(t.b) == 1
+        for host in ["Mac A", "Phone B"] { assert hears_as(mut t, mut e, host, "a1a1", mine) == "share_removed " }
+
+        // Another id, another vault, and every other first word: as a stranger.
+        let other: Vec<u8> = [if x == '0' { '1' } else { '0' } for x in std.bytes.of_str(mine)]
+        for x in [("b2b2", mine.clone()), ("", mine.clone()), ("a1a1", std.text.from_utf8_lossy(other))] { let got = hears_as(mut t, mut e, "Mac A", x.0, x.1); assert got == "sync_none " || got == "" }
+        for name in ["code_piece", "scan_ask", "way_join", "share_left", "share_hello"] {
+            assert hand(mut t, mut e, "Mac A")
+            let m = app.link.message(name)
+            m.text("member", "a1a1")
+            m.bytes("link", [1, 2, 3])
+            let _ = e.send(move m, t.wire)
+            t.pass(3)
+            assert hears(mut e, t.wire).0 == "" && noted(t.a) == 1
+        }
+
+        // A word for another id is none. Hers ends it, here and with the next save on the disk; then she is a stranger.
+        assert hears_as(mut t, mut e, "Mac A", "a1a1", mine) == "share_removed " && e.send(left("b2b2"), t.wire)
+        t.pass(2)
+        saves_more(mut t, "ash.example")
+        assert noted(t.a) == 1
+        assert hears_as(mut t, mut e, "Mac A", "a1a1", mine) == "share_removed " && e.send(left("a1a1"), t.wire)
+        t.pass(2)
+        assert hears_as(mut t, mut e, "Mac A", "a1a1", mine) == "refused"
+        saves_more(mut t, "oak.example")
+        assert noted(t.a) == 0 && provide { app.device.Memory(t.a.f) } { if app.beside.kept() is .Some(x) { x.raw(app.ended.FIELD).is_none() } else { false } }
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+fn who(n: u8) -> (str, Vec<u8>) { ("m$n", Vec.filled(app.adding.WHOLE, n)) }
+test "who was a member: for ninety days, eight at the most, and not one that is a member again; its old id ends no new membership" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let one = app.ended.noted([], [who(1), who(2)], [who(2)], 1000)
+        assert one.len() == 1 && one[0].id == "m1" && one[0].at == 1000
+        // As it lies on the disk, and a clock that was ahead.
+        let back = app.ended.read(std.bytes.of_str(app.ended.text(one)))
+        assert back.len() == 1 && back[0].id == "m1" && back[0].identity == who(1).1 && back[0].at == 1000
+        assert app.ended.noted(back, [], [], 900)[0].at == 900
+        assert app.ended.noted(back, [], [], 1000 + 90 * 86400 - 1).len() == 1 && app.ended.noted(back, [], [], 1000 + 90 * 86400).is_empty()
+        // The ninth: the oldest goes.
+        let all: Vec<app.ended.Ended> = []
+        for n in 1..10u8 { all = app.ended.noted(all, [who(n)], [], 1000 + n.to_u64()) }
+        assert all.len() == 8 && !all.any({ x => x.id == "m1" }) && all.any({ x => x.id == "m9" })
+        // Shared with again, by another id: the same person's device is a member, and none of these.
+        assert app.ended.noted(one, [], [("new", who(1).1)], 2000).is_empty()
+        for bad in ["", "null", "{}", "[1]", "[{\"id\":\"m1\"}]", "[{\"id\":\"a b\",\"identity\":\"AAAA\",\"at\":1}]"] { assert app.ended.read(std.bytes.of_str(bad)).is_empty() }
+
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        t.pass(4)
+        let mine = mark(t.a)
+        remove_all(mut t.a)
+        t.pass(4)
+        assert noted(t.a) == 1
+        let s = state(t.a); s.members = [mac.sharing.Member { id: "c3c3", name: "Eve's phone", kind: "phone", key: e.public.clone(), identity: pin(e), added_at: T0 + 20, agent: false, ask: false }]
+        by_the_app(mut t.a, s)
+        t.pass(4)
+        assert noted(t.a) == 0
+        // With her new id she is served; with the old one she is told so, as a member who comes by another key is.
+        assert come(mut t, mut e, "Mac A", "c3c3", mine) && e.send(app.share_host_tests.hello("Eve's phone", e.public, "c3c3", mine, "", 0, []), t.wire)
+        t.pass(6)
+        assert hears(mut e, t.wire).0 == "share_package " && state(t.a).members.len() == 1
         e.end()
         t.end()
     } catch { e => why(e) } }

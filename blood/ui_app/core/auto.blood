@@ -35,6 +35,8 @@ const BLOB_MOST: u64 = (1 << 24) + 4096
     Kept
     /// An AutoFill sheet's alone: it brought half a code, and waits here for the code (`keepForBack`).
     Asker
+    /// The host's, to one that is no member any more: it was told so, and says that its copy is gone (`share_left`).
+    Told
     Over
 }
 
@@ -196,6 +198,8 @@ pub struct Auto {
     later_at: u64 = 0
     /// The inbox is gone through in parts, and this is not its first: those found waiting in the parts before are passed over.
     later_on: bool = false
+    /// Members of before (`app.ended`) who have said that their copy is gone: out of the lists with the next write of them.
+    answered: Vec<str> = []
     touched: u64 = 0
     shipped: bool = false
     /// `Ship.unplaced`, as it was when the owner's devices were last asked for it: once for each answer.
@@ -326,9 +330,38 @@ fn who_may(s: app.App, o: Own) -> std.bytes.Bytes needs { app.device.Disk } {
     let all: Vec<Vec<u8>> = []
     for r in o.roster { if r.0 != o.me { all.push(r.1.clone()) } }
     for m in members(s) { all.push(m.identity.clone()) }
+    // To be told that they are none any more, and for nothing else (`said_hello`).
+    for e in ended(s) { all.push(e.identity.clone()) }
     // The main vault's devices may come as well.
     if s.open.there() && !opened(s) { if mains(s) is .Some(w) { for r in w.roster { if r.0 != w.me { all.push(r.1.clone()) } } } }
     app.pair.allowed(.Some(all))
+}
+
+/// Those of before, by the vault that is open, or as they are kept beside the locked one.
+fn ended(s: app.App) -> Vec<app.ended.Ended> needs { app.device.Disk } {
+    let all = if s.open.there() { app.ended.in_vault(s.open.stored) } else if app.beside.kept() is .Some(k) { app.ended.beside(k) } else { [] }
+    app.ended.noted(unanswered(s, all), [], [], s.now)
+}
+fn unanswered(s: app.App, all: [app.ended.Ended]) -> Vec<app.ended.Ended> {
+    let out: Vec<app.ended.Ended> = []
+    for e in all { if !s.sharing.auto.answered.contains(e.id) { out.push(e.clone()) } }
+    out
+}
+/// The vault was read, and holds `c` now: who was a member before it and is none any more. At an unlock that is who was one when it was open last, and whom this device
+/// was told of while it was locked. `out`: the same vault, as it goes to the disk.
+pub fn note_ended(mut s: app.App, mut out: app.stored.Stored, c: app.session.Contents, first: bool) needs { app.device.Disk } {
+    let had = app.ended.in_vault(s.open.stored)
+    let was = app.ended.text(had)
+    let before = app.ended.members(s.open.contents)
+    // Read by either vault at its unlock, and counted for the one it is of.
+    if first { if app.beside.kept() is .Some(k) { if opened(s) {
+        for e in app.ended.beside(k) { had.push(e.clone()) }
+        for m in app.ended.kept(k.raws("members")) { before.push(m.clone()) }
+    } } }
+    let all = app.ended.noted(unanswered(s, had), before, app.ended.members(c), s.now)
+    if app.ended.text(all) == was { return }
+    app.ended.put(mut s.open.stored, all)
+    app.ended.put(mut out, all)
 }
 
 /// A member with a device of its own, public keys only (`KeptMember`).
@@ -763,6 +796,8 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
             r.step = .Over
         }
         .Kept => message(mut s, mut r, m)?
+        // Its first word may have been on its way with the other.
+        .Told => if m.t() == "share_left" && (m.maybe("member") ?? "") == r.member { s.sharing.auto.answered.push(r.member.clone()); over(mut r) }
         .Yield | .Asker | .Over => ()
     }
 }
@@ -912,6 +947,8 @@ fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
         r.until = s.now + STEP_IN
         return
     } }
+    // It was one, by this very id, and was away as that ended.
+    if id == 0 && !its_open { for e in ended(s) { if app.pair.same(e.identity, r.pin) && e.id == (m.maybe("member") ?? "") { r.member = e.id.clone(); gone(mut s, mut r)?; return } } }
     if !s.open.there() && (its_open || id == 0 || its != id.to_u64()) { none(mut r); return }
     if id == 0 || its != id.to_u64() { over(mut r); return }
     r.peer = id
@@ -1376,6 +1413,14 @@ fn send_codes(mut s: app.App) needs { app.link.Link } {
     }
 }
 
+/// Told that it is no member any more, and nothing else; its own app says when its copy is gone, and a released one only closes.
+fn gone(mut s: app.App, mut r: Run) needs { app.link.Link } fails { app.call.Fault } {
+    r.ch.send(app.link.message("share_removed"))?
+    r.step = .Told
+    r.until = s.now + LEAVES_IN
+}
+const LEAVES_IN: u64 = 10
+
 /// A new package whenever what it is given changed; and the end, once it is a member no more.
 fn serves_member(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
     // What the disk refused is neither given nor taken away yet: with the save that goes well.
@@ -1383,7 +1428,7 @@ fn serves_member(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device
     let state = app.shares.state(s.open)
     let k = state.place(r.member)
     let still = if k is .Some(i) { app.pair.same(state.members[i].identity, r.pin) && state.members[i].key == r.key } else { false }
-    if !still { r.ch.send(app.link.message("share_removed"))?; over(mut r); return }
+    if !still { gone(mut s, mut r)?; return }
     if r.packing != 0 || r.version == s.open.version { return }
     // What each is given is reckoned beside the window, for each version of the vault.
     let digest = if s.sharing.given is .Some(g) { if g.version != s.open.version { return }; "${g.digest(r.member)}:${g.ask(r.member)}" } else { return }
@@ -1474,7 +1519,13 @@ fn owner_says(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
         }
         "blob" | "blob_none" => if r.files.came(m) is .Some(f) { let _ = app.member.write_blob(f.0, f.1) }
         "blob_want" => { for id in m.texts("ids") { if r.going.len() < 4096 { r.going.push((id.clone(), 0, 0)) } } }
-        "share_removed" => { app.joined.ended(mut s); over(mut r) }
+        "share_removed" => {
+            let id = if s.sharing.ship is .Some(x) { x.member.clone() } else { "" }
+            app.joined.ended(mut s)
+            // Said once nothing is here any more: then the owner's device need not keep who this was.
+            if s.sharing.ship.is_none() && !id.is_empty() { let m = app.link.message("share_left"); m.text("member", id); r.ch.send(move m)? }
+            over(mut r)
+        }
         _ => ()
     }
 }
@@ -1698,6 +1749,10 @@ fn answer_came(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Di
     if m.t() == "device_package" && !app.brought.store(m.bytes("package")?) { fail app.stored.unwritten() }
     app.beside.change() { mut k =>
         let new = false
+        if m.raw("members") is .Some(v) { if v.len() > 1 && v[0] == '[' && k.raw("members") != .Some(v.clone()) {
+            let all = app.ended.noted(unanswered(s, app.ended.beside(k)), app.ended.kept(k.raws("members")), app.ended.kept(m.raws("members")), s.now)
+            if all.is_empty() { k.drop(app.ended.FIELD) } else { k.set(app.ended.FIELD, std.bytes.of_str(app.ended.text(all))) }
+        } }
         for f in ["members", "codeLogins"] { if m.raw(f) is .Some(v) { if v.len() > 1 && v[0] == '[' && k.raw(f) != .Some(v.clone()) { k.set(f, v); new = true } } }
         new
     }

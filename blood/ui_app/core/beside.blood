@@ -100,7 +100,7 @@ pub fn note_seen(s: app.stored.Stored, now: u64, tags: Option<(Vec<str>, u64)> =
     b.push_byte('}')
     m.set("roster", b.into_vec())
     // The vault's addresses. (Those learned while it was locked are in it since the unlock.)
-    for k in ["tcs", "tcs_at"] { for o in s.others { if o.0 == k && o.1 != "{}" { m.set(k, std.bytes.of_str(o.1)) } } }
+    for k in ["tcs", "tcs_at", app.ended.FIELD] { for o in s.others { if o.0 == k && o.1 != "{}" { m.set(k, std.bytes.of_str(o.1)) } } }
     m.set_num("seen", now)
     let known = false
     app.device.Disk.alone(ROSTER) {
