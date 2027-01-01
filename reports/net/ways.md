@@ -136,11 +136,12 @@ Two whole apps in the test kind by tailcat's relay alone, 64 kbit/s and 200 ms (
 another stood, and here an answer stands behind seconds of what was sent: it was taken for dead, a second was dialled, and all went again over the same line. Now a way may be as long without a word as twice the
 longest it was of late, up to 4 s (`gap`).
 
-| | before, 6 rounds | after, 6 rounds |
+| | before | after |
 |---|---|---|
-| an end that sent something twice | 5 of 12 | 3 of 11 |
-| of what was sent, twice | 272 of 1,422 KB | 75 of 1,181 KB |
-| rounds with the last login not there before the other locks, 8 s later | 3 | 3 |
+| ends counted (two a round) | 12 | 22 |
+| of them sent something twice | 4 | 4 |
+| of what was sent, twice | 272 of 1,622 KB | 153 of 2,334 KB |
+| rounds with the last login not there before the other locks, 8 s later | 3 of 6 | 4 of 15 |
 
 So it saves traffic and does not mend those rounds. In one of them, taken apart (a build that says each message's kind and length): the changing side said 145 KB, of them 45 KB for the second or third time, because each
 `fp` that comes while changes are under way is answered with the same changes again; and nine KB of the other side had not arrived after 8 s, with no word from the other end for seconds: they, or what
