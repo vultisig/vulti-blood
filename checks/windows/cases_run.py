@@ -18,6 +18,8 @@ with concurrent.futures.ThreadPoolExecutor(workers) as pool:
         if key in known: (back if ok else other).append(key); continue
         good += ok
         if not ok: bad.append(key); print(f"FAIL {key} ({code}, {took:.0f} s)\n" + "".join(f"       {l[:300]}\n" for l in said.strip().splitlines()[-12:]), flush=True)
+for f in sorted({r[1] for r in rows}):   # for rows.py
+    n = [f"{r[1]}: {r[4]}" for r in rows if r[1] == f]; print("file", f, len(n) - sum(k in bad or k in other for k in n), len(n), flush=True)
 gone = [k for k in known if k not in {f"{r[1]}: {r[4]}" for r in rows}]
 for k in back: print("FAIL it is among those for another system and it is well here:", k)
 for k in gone: print("FAIL there is no such test any more:", k)
