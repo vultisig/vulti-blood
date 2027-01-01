@@ -16,7 +16,8 @@ struct Front { s: App, held: bool = false, looks: bool = false, said: bool = fal
 @derive(Copy) struct Finger { a: i32, b: i32, since: u64, owner: Option<(u64, u64)> = .None }
 /// `ViewConfiguration.getLongPressTimeout`
 const HOLD_MS: u64 = 400
-struct Droid { front: Front, view: ui.android.Surface<Msg>, kept: u64, layout_pending: bool = false, moves: bool = false, press: Option<Press> = .None, reader: Reader = Reader {} }
+/// `unseen`: it was left, and no frame has come since it is back. What the last one had is told to no reader.
+struct Droid { front: Front, view: ui.android.Surface<Msg>, kept: u64, layout_pending: bool = false, unseen: bool = false, moves: bool = false, press: Option<Press> = .None, reader: Reader = Reader {} }
 /// What the layers hold from one event to the next.
 struct Kept {
     folder: str
@@ -187,7 +188,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
 
 @export("blood_android_reader")
 pub fn droid_reader(h: u64, mut out: [u8]) -> u64 {
-    if move std.hot.try_with_box_mut<Droid, Vec<u8>>(h, |mut d: Droid| -> Vec<u8> { d.reader.say(d.view, d.front.presence == .Visible && d.front.s.window) }) is .Some(tree) { return hand_over(move tree, mut out) }
+    if move std.hot.try_with_box_mut<Droid, Vec<u8>>(h, |mut d: Droid| -> Vec<u8> { d.reader.say(d.view, d.front.presence == .Visible && !d.unseen && d.front.s.window) }) is .Some(tree) { return hand_over(move tree, mut out) }
     if move std.hot.try_with_box_mut<Lying, Vec<u8>>(h, |mut d: Lying| -> Vec<u8> { d.reader.say(d.view, d.wake != .Finished) }) is .Some(tree) { return hand_over(move tree, mut out) }
     0
 }
@@ -378,10 +379,11 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                 app.auto.left(mut d.front.s)
                 if app.build_kind.LOOKS { app.phone.looks_from_now() }
                 d.layout_pending = true
+                d.unseen = true
                 d.reader.forget()
                 d.front.visible(false)
             }
-            app.phone.COVERED => { stop_pinch(mut d.front.s); ui.android.cancel(mut d.view.inner.window); dismiss_paste(mut d.front); d.reader.forget(); d.layout_pending = true; d.front.covered() }
+            app.phone.COVERED => { stop_pinch(mut d.front.s); ui.android.cancel(mut d.view.inner.window); dismiss_paste(mut d.front); d.reader.forget(); d.layout_pending = true; d.unseen = true; d.front.covered() }
             app.phone.SHOWN => {
                 app.auto.back(mut d.front.s)
                 d.front.lit = false
@@ -493,7 +495,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         pictures(mut d.front.s, h)
         d.view.frame_with(d.front, h, picture_of)
         d.reader.stale = d.reader.on
-        if d.front.presence == .Visible { d.layout_pending = false; d.moves = false }
+        if d.front.presence == .Visible { d.layout_pending = false; d.moves = false; d.unseen = false }
     }
     let r = d.view.requests(if d.front.had is .Some(x) { x.typing } else { typing_now(d) }, false)
     d.view.copied(h)
@@ -640,7 +642,7 @@ fn Front.finish_hiding(mut f: Front) -> bool {
     } else if f.s.screen == .Locked { f.s.drop_found() }
     // The first run sends the person to Android's settings, and is there when they come back. Nothing of theirs is on it.
     else if app.system.in_first_run(f.s) { }
-    else { f.s.stop(); f.s.rest() }
+    else { app.system.wrist_done(mut f.s); f.s.stop(); f.s.rest() }
     true
 }
 
