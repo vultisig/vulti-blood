@@ -18,16 +18,14 @@ until Copy password
 leave
 back 1000
 until Copy password
-# A touch, and it begins anew; also in the middle of something with another device.
+# A touch, and it begins anew; also in the middle of something with another device. No other end is there: the app may say by now that it is lost, over an open vault.
 press Copy password
 until Copy password
 run on
 leave
 back 850000
-until Copy password
+isopen
 # Back too late: locked, whatever was under way.
-press Copy password
-until Copy password
 leave
 back 900001
 until Unlock
