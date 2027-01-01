@@ -31,6 +31,8 @@ s/if (owner != who) return false; owner = 0;/owner = 0;/
 s/if (owner != who) return false; owner = 0;/if (owner != who) return false;/
 s/synchronized (this) { events.clear(); }//
 s/if (who != 0 \&\& who != owner) return;//
+s/ || prefs().getBoolean(ONCE_ASKED, false)) return;/) return;/
+s/if (m.askNearby()) noted();/if (m.askNearby()) { }/
 s/events.removeIf(e -> e\[0\] == HEARD);//
 s/if (!d.getAddress().equals(prefs().getString(LAST, null))) prefs/prefs/
 s/if (a\[3\] == 1) w.forget();//
@@ -60,10 +62,11 @@ put('android.os.ParcelUuid', 'public class ParcelUuid { public final java.util.U
 put('android.provider.Settings', 'public class Settings { public static class Global { public static final String DEVICE_NAME = "n"; public static String getString(Object o, String n) { return "Pixel"; } } }')
 put('android.content.pm.ApplicationInfo', 'public class ApplicationInfo { public static final int FLAG_DEBUGGABLE = 2; public int flags; }')
 put('android.content.pm.PackageManager', 'public class PackageManager { public static final int PERMISSION_GRANTED = 0; public static final String FEATURE_BLUETOOTH = "b"; public boolean there = true; public boolean hasSystemFeature(String s) { return there; } }')
-put('android.content.SharedPreferences', '''public class SharedPreferences { public String last;
+put('android.content.SharedPreferences', '''public class SharedPreferences { public String last; public volatile boolean once;
+    public boolean getBoolean(String k, boolean d) { return once; } public SharedPreferences putBoolean(String k, boolean b) { once = b; return this; } public SharedPreferences clear() { last = null; once = false; return this; }
     public String getString(String k, String d) { return last == null ? d : last; }
-    public int writes; public boolean contains(String k) { return last != null; } public SharedPreferences remove(String k) { last = null; return this; }
-    public SharedPreferences edit() { writes++; return this; } public SharedPreferences putString(String k, String v) { last = v; return this; } public void apply() {} }''')
+    public int writes, addresses; public boolean contains(String k) { return k.equals("asked") ? once : last != null; } public SharedPreferences remove(String k) { last = null; return this; }
+    public SharedPreferences edit() { writes++; return this; } public SharedPreferences putString(String k, String v) { last = v; addresses++; return this; } public void apply() {} }''')
 put('android.content.Context', '''public class Context { public static final int MODE_PRIVATE = 0;
     public final android.bluetooth.BluetoothManager m = new android.bluetooth.BluetoothManager(); public final android.content.pm.PackageManager p = new android.content.pm.PackageManager();
     public final SharedPreferences prefs = new SharedPreferences(); public final java.util.Set<String> given = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -110,6 +113,7 @@ public class WristTest {
     static long who = 7;
     static void turn(boolean on, boolean adds, boolean none) { turn(who, on, adds, none, false); }
     static void turn(long who, boolean on, boolean adds, boolean none, boolean ends) { Wrist.ask(c, m, new byte[] {1, (byte) (on ? 1 : 0), (byte) (adds ? 1 : 0), (byte) (none ? 1 : 0), (byte) (ends ? 1 : 0)}, ByteBuffer.allocate(8).putLong(who).array()); }
+    static void once() { Wrist.ask(c, m, new byte[] {7}, new byte[0]); }
     static void call(boolean on) { Wrist.ask(c, m, new byte[] {6, (byte) (on ? 1 : 0)}, new byte[0]); }
     static byte[] next() { return Wrist.ask(c, m, new byte[] {5}, new byte[0]); }
     static byte[] event(int ms) throws Exception { for (int i = 0; i <= ms; i += 5) { byte[] e = next(); if (e != null) return e; Thread.sleep(5); } return null; }
@@ -173,7 +177,7 @@ public class WristTest {
         turn(true, false); Thread.sleep(1300); is(watch.tried.get() - before == 2, "in front again: " + (watch.tried.get() - before)); before = watch.tried.get();
         turn(true, true); Thread.sleep(3400); is(watch.tried.get() - before >= 3, "while one is added: " + (watch.tried.get() - before));
         turn(true, false); watch.answers = true; while (true) { e = event(3000); is(e != null, "back"); if (e[0] == 20 && (e[1] & 1) == 1) break; } s = watch.last;
-        is(c.prefs.writes == 1, "its address is written once for all its links: " + c.prefs.writes);
+        is(c.prefs.addresses == 1, "its address is written once for all its links: " + c.prefs.addresses);
         // A message that nobody took, and a check that is on: both end with the link.
         while (event(100) != null) { } air.clear(); Wrist.ask(c, m, new byte[] {3}, token); s.watch.write(frame(new byte[] {5})); s.watch.flush(); Thread.sleep(1300);
         turn(false, false); is(air.size() == 2 && air.get(1).equals("stop"), "the near check ends with it"); state(2 | 4, "let go"); is(s.closed, "closed with the app"); int n = watch.tried.get(); Thread.sleep(1300); is(watch.tried.get() == n, "quiet"); is(m.asked == 1, "never asked again");
@@ -191,6 +195,12 @@ public class WristTest {
         // A message of the old one that is still on its way: the new one is not told that it arrived.
         turn(true, false); while (true) { e = event(1500); if (e[0] == 20 && (e[1] & 1) == 1) break; } s = watch.last; s.slow = true; Wrist.ask(c, m, new byte[] {2}, mine); Thread.sleep(150);
         turn(9, false, false, false, true); who = 10; turn(false, false); while ((e = event(900)) != null) is(e[0] == 20, "nothing of the old one's sending: " + e[0]);
+        // A phone that did not add the watch: asked once for as long as the vault has one, whatever it says, in a later app too; not while it is allowed.
+        int q = m.asked; once(); Thread.sleep(50); is(m.asked == q, "allowed: no question");
+        c.given.clear(); c.prefs.once = false; once(); once(); until(() -> m.asked == q + 1, "asked once"); turn(false, false); Thread.sleep(50);
+        Wrist.answered(); Thread.sleep(50); once(); who = 11; turn(false, false); once(); Thread.sleep(80); is(m.asked == q + 1, "a no is an answer: " + (m.asked - q));
+        m.can = false; c.prefs.once = false; once(); until(() -> m.asked == q + 2, "it could not be asked"); m.can = true; Thread.sleep(50); once(); until(() -> m.asked == q + 3, "then it is asked again");
+        Wrist.answered(); c.given.add("connect"); c.given.add("advertise"); while (event(150) != null) { }
         is(event(50) == null, "nothing left"); is("01".equals(c.prefs.last), "still its watch"); turn(false, false, true); is(c.prefs.last == null, "the vault has none: forgotten"); int k = c.prefs.writes; turn(false, false, true); is(c.prefs.writes == k, "once");
         System.out.println("wrist: " + checks + " checks, 0 wrong");
         System.exit(0);

@@ -172,11 +172,12 @@ fn wrist_stopped(mut s: app.App) {
     if !s.system.watch.phone.is_empty() { s.system.watch.phone[0].cancel(); s.system.watch.phone[0].let_go() }
     s.system.watch.call = 0
     s.system.wrist.linking = 0
-    s.system.wrist.both = false
+    s.system.wrist.declined = false
+    let both = std.mem.replace(mut s.system.wrist.both, false) && later_code(s)
     s.system.wrist.called_for = ""
     while move app.wrist.taken(mut s.system.wrist.adding) is .Some(a) { s.system.wrist.left.push(move a) }
     let later = std.mem.replace(mut s.system.wrist.later, false) && later_code(s)
-    if std.mem.replace(mut s.system.wrist.asking, false) || s.system.wrist.opened != 0 || later { let v = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty()); v.end() }
+    if std.mem.replace(mut s.system.wrist.asking, false) || s.system.wrist.opened != 0 || later || both { let v = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty()); v.end() }
     app.call.end(std.mem.replace(mut s.system.wrist.opened, 0))
     std.text.zeroize(mut s.system.wrist.name)
     s.system.wrist.name = ""
@@ -413,7 +414,7 @@ fn link_round(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link
     if s.system.watch.here {
         s.system.wrist.linking = 0
         s.version += 1
-        match (try s.flow.stored.epoch()) { .Ok(epoch) => { let mark = s.system.watch.mark.clone(); ask_link(mut s, epoch, mark, now) }, .Err(_) => watch_says(mut s, .NoUnlock) }
+        match (try s.flow.stored.epoch()) { .Ok(epoch) => { let mark = s.system.watch.mark.clone(); ask_link(mut s, epoch, mark, now); beside_held(mut s) }, .Err(_) => watch_says(mut s, .NoUnlock) }
     } else if (!s.system.watch.connecting && !s.system.watch.called()) || now >= s.system.wrist.linking {
         s.system.wrist.linking = 0
         s.version += 1
@@ -429,12 +430,26 @@ fn wait_later(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link
         s.screen = .System { screen: .CodeOpen { hint: "", code: !s.flow.stored.no_code() } }
     } else { watch_says(mut s, .NoUnlock) }
 }
+/// The watch waits for a tap, for up to 30 s: what opens the vault without it stands beside the ask, and whoever answers first opens it. The other one's ask
+/// is ended, with the piece that was for it.
+fn beside_held(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+    if !s.system.wrist.asking || s.system.watch.phone.is_empty() || !s.system.watch.phone[0].held { return }
+    s.system.wrist.asking = false
+    s.version += 1
+    if s.flow.stored.one_device() { s.system.wrist.both = true; s.screen = .System { screen: .CodeOpen { hint: "", code: !s.flow.stored.no_code() } }; return }
+    let went: Result<(), app.call.Fault> = try { s.offer(app.pair.UNLOCK)?; s.screen = .Hosting }
+    if went is .Err(e) { s.system.watch.phone[0].let_go(); watch_failed(mut s, e) } else { s.system.wrist.both = true }
+}
+/// The vault that a code would open is not kept any longer than somebody is asked for it.
+fn end_kept(mut s: app.App) { if s.flow.turn == .None && s.flow.stored.vault != 0 && !s.open.there() { let v = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty()); v.end() } }
 fn later_code(s: app.App) -> bool { if s.screen is .System { screen } { screen is .CodeOpen { .. } && s.flow.stored.vault != 0 && s.flow.turn == .None } else { false } }
 fn later_scan(s: app.App) -> bool { s.screen == .Hosting && s.flow.turn == .Hello && !s.open.there() }
 /// It may still come, as long as it is called and nothing else has begun.
-fn later_round(mut s: app.App) needs { app.device.Keys, key_shares.Vc } {
+fn later_round(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
     // The other device was first: the watch takes its question away.
-    if s.system.wrist.both && !later_scan(s) { s.system.wrist.both = false; s.system.watch.phone[0].let_go() }
+    if s.system.wrist.both && !later_scan(s) && !later_code(s) { s.system.wrist.both = false; s.system.watch.phone[0].let_go(); end_kept(mut s) }
+    // Said on the page that came after it, and on no later one.
+    if s.system.wrist.declined && !(s.screen is .Hosting | .System { .. }) { s.system.wrist.declined = false }
     if !s.system.wrist.later { return }
     let code = later_code(s)
     if s.system.watch.here && (code || later_scan(s)) {
@@ -445,11 +460,12 @@ fn later_round(mut s: app.App) needs { app.device.Keys, key_shares.Vc } {
         let (mark, now) = (s.system.watch.mark.clone(), watch_now(s))
         s.version += 1
         ask_link(mut s, epoch, mark, now)
+        beside_held(mut s)
     } else if !s.system.watch.called() || !(code || later_scan(s)) {
         s.system.wrist.later = false
         s.system.watch.call = 0
         // The code is asked for with nothing of the vault in hand, as without a watch.
-        if s.flow.turn == .None && s.flow.stored.vault != 0 && !s.open.there() { let v = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty()); v.end() }
+        end_kept(mut s)
     } else { let at = s.system.watch.call; s.system.watch.at(at) }
 }
 /// A vault on this device alone has no other to scan with: the code.
@@ -668,7 +684,9 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
     match move n {
         .Unlocked { unlocked, id, name, near } => {
             // Beside this device's code for another one: whoever is first. That one is told, as by Cancel.
-            if std.mem.replace(mut s.system.wrist.both, false) && later_scan(s) {
+            let both = std.mem.replace(mut s.system.wrist.both, false)
+            if both && later_code(s) { s.system.wrist.asking = true }
+            if both && later_scan(s) {
                 let v = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty())
                 s.leave()
                 s.flow.stored = move v
@@ -681,9 +699,10 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
             note_helped(mut s, id)
             s.screen = .System { screen: .WatchOpened { title: s.words.with("Unlocked with {0} ({1})", [name.clone(), if near == "uwb" { "UWB" } else { "Bluetooth" }]) } }
         }
-        .Refused => s.system.wrist.declined = s.system.wrist.asking
+        .Held => beside_held(mut s)
+        .Refused => s.system.wrist.declined = s.system.wrist.asking || s.system.wrist.both
         .NoUnlock => {
-            s.system.wrist.both = false
+            if std.mem.replace(mut s.system.wrist.both, false) && later_code(s) { end_kept(mut s); return }
             if !s.system.wrist.asking { return }
             s.system.wrist.asking = false
             if s.flow.stored.one_device() { watch_silent(mut s); return }
@@ -813,15 +832,18 @@ fn draw_watch_scan(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
 }
 
 /// `CodeOpenView`: the watch did not answer (`hint` empty), or something needs the code's share. Without `code` the picture is all there is.
+/// What the page with this device's code says of the watch: it is asked beside it, or it said no. "": nothing.
+pub fn watch_beside(s: app.App) -> str { if s.system.wrist.both { "Answer on your watch" } else if s.system.wrist.declined { "Declined on your watch" } else { "" } }
 fn draw_code_open(s: app.App, mut v: ui.View<app.Msg>, hint: str, code: bool, c: app.look.Ink) {
     let silent = hint.is_empty()
     app.page(s, mut v, 28.0) { mut v =>
-        if silent && s.system.wrist.declined { app.look.badged(mut v, "applewatch", s.t("Declined on your watch"), if code { s.t("Scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
+        if silent && s.system.wrist.both { app.look.badged(mut v, "applewatch", s.t("Answer on your watch"), if code { s.t("Or scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
+        else if silent && s.system.wrist.declined { app.look.badged(mut v, "applewatch", s.t("Declined on your watch"), if code { s.t("Scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
         else if silent { app.look.badged(mut v, "applewatch", s.t("Your watch didn't answer"), if code { s.t("Open Vulti on your watch and hold it near, or scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
         else { app.look.badged(mut v, "qrcode", s.t("Scan your code"), s.t(hint), c) }
         v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-            if silent { app.say_button(s, mut v, "again", "Try again", .Primary, true, c, .System { msg: .Watch { msg: .Again } }) }
-            if code { app.look.button(mut v, "scan", s.t("Scan code"), if silent { .Secondary } else { .Primary }, true, c, .Scan, "qrcode.viewfinder") }
+            if silent && !s.system.wrist.both { app.say_button(s, mut v, "again", "Try again", .Primary, true, c, .System { msg: .Watch { msg: .Again } }) }
+            if code { app.look.button(mut v, "scan", s.t("Scan code"), if silent && !s.system.wrist.both { .Secondary } else { .Primary }, true, c, .Scan, "qrcode.viewfinder") }
             app.say_button(s, mut v, "picture", "Use a picture key", if code { .Quiet } else { .Secondary }, true, c, .System { msg: .Watch { msg: .Picture } })
             app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
         }

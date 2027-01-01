@@ -39,6 +39,11 @@ fn wrist_out(mut d: Droid, h: u64) needs { app.phone.Java, app.device.Disk, app.
         d.front.wrist = .Some(want)
         let _ = app.phone.wrist_turn(h, want.0, want.1, want.2)
     }
+    // The watch helps every device of the vault, and only the phone that added it was asked for it. Once this one is open, and not over a question of its own.
+    if visible && !d.front.once && d.front.s.open.there() && d.front.s.screen == .Unlocked && d.front.s.sheet == .None && d.front.s.system.watch.any && d.front.s.system.watch.trouble & 16 != 0 {
+        d.front.once = true
+        app.phone.wrist_once()
+    }
     // On the air only while somebody waits here, with the app in front.
     let calls = want.0 && d.front.s.system.watch.called()
     if calls != d.front.calls { d.front.calls = calls; app.phone.wrist_call(calls) }

@@ -475,7 +475,8 @@ fn field_name(kind: str, key: str) -> str {
 fn draw_code_for(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink) {
     page(s, mut v, 24.0) { mut v =>
         intro_art(s,mut v,c)
-        app.look.guide(mut v, s.t(title), "", c)
+        let watch = if s.screen == .Hosting { app.system.watch_beside(s) } else { "" }
+        app.look.guide(mut v, s.t(title), if watch.is_empty() { "" } else { s.t(watch) }, c)
         code_or_wait(s, mut v, s.flow.qr, c)
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
     }

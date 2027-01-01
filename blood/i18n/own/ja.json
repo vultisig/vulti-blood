@@ -207,5 +207,6 @@
   "Your watch stops opening this vault. Add it again on its phone afterwards.": "ウォッチでこの保管庫を開けなくなります。あとで、ペアリングしているスマートフォンからもう一度追加してください。",
   "It helps you unlock while it's near": "近くにある間、ロック解除に使えます",
   "Declined on your watch": "ウォッチで拒否されました",
-  "On the watch, press Stop.": "ウォッチで「やめる」を押してください。"
+  "On the watch, press Stop.": "ウォッチで「やめる」を押してください。",
+  "Or scan your code": "またはコードをスキャンしてください"
 }
