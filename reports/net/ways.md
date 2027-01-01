@@ -150,3 +150,6 @@ have both. A relay of one's own with an IPv4 address alone is reached there only
 **An ask put a good session in doubt.** A session that says nothing for two seconds after an ask is doubted, and the device is dialled beside it. The clock there is of whole seconds, and on a network at home the acknowledgement is there within
 some ms: it counted as what came before the ask. So each ask that a person took longer than two seconds to answer cost a new session in place of the good one, with a whole first sync (some 486 KB sent in the lab, two vaults in step). Two apps
 on one local network, the other person thinking for 8 s: dials in that time in 5 of 6 asks before, in 0 of 6 now. Where a session has one way alone and nothing acknowledges the card (the switches as in a release build), one dial for such an ask stays.
+
+**For the owner, on the day a release goes directly by iroh.** A device that looks for a direct way asks two relays at once where it is seen, and up to five after a second. Each of them then learns the moment of it, and whoever runs one that
+both devices ask could put the two together. That has to be said where relays are explained.
