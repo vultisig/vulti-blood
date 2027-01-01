@@ -26,7 +26,7 @@ How soon, with nothing cut, two owner devices, one or two tries of each: a login
 
 The program of 27.3 (b4f62f2e8), the same walks with `ALL=1`: each owner device also turns "Logins", "Files" and "Everything" on and off, and shares single files. Twelve walks, six with two owner devices and six with three, 27 minutes, 211 cuts, 12 removals: 0 faults.
 
-- While all logins are shared, e finds also those of before; once they are not, none of them. 25 times logins were turned on or off for all, 45 times files (a turn of "Everything" counts as both).
+- While all logins are shared, e finds also those of before; once they are not, none of them. 37 times logins were turned on or off for all, 45 times files (a turn of "Everything" counts as both).
 - e found a file only if it was shared at some time, and every file that it had was what was saved, byte for byte: 136 files saved, 50 times one was given by itself and 14 times taken back.
 - At the end e had all that is shared and no more, and no other file lay on its disk.
 - e changed 94 logins, its own among them. Each change waited for the owner, once.
