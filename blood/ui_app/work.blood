@@ -110,7 +110,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     s.gather()
     s.hear()
     // What a job just brought to say to the other devices, a code that is asked for first of all, goes now: the sessions were looked at before it, and the next turn may be long.
-    if s.has_word() && !s.saving() && !s.own.wait && !s.locks_next() { s.pass_codes() }
+    if s.has_word() && !s.saving() && !s.own.wait && !s.locks_next() { s.pass_codes(); s.pass_own() }
     for f in move std.mem.replace(mut s.left, []) {
         let was = std.mem.replace(mut s.flow, move f)
         s.hang_up(if s.flow.turn == .Linked { "bye" } else { "cancelled" })
@@ -164,8 +164,14 @@ pub fn App.has_todo(s: App) -> bool { !s.todo.is_empty() && (!s.own.wait || (s.o
 /// While hiding or preparing a drag, also check for a completed job if its wake-up was missed.
 pub fn App.polls(s: App) -> bool { s.has_word() || s.vault_due() || s.lock_due() || (s.hiding && s.is_running("hide")) || (s.sharing.key_drag.held && s.is_running("sharing")) || s.late_since != 0 || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
-/// Something for the other devices waits for the next look at the sessions, which takes all of it whether one is open or not.
-pub fn App.has_word(s: App) -> bool { !s.items.split.out.is_empty() || s.items.asks.out.any({ o => o.way == 0 }) }
+/// Something for the other devices waits for the next look at the sessions, which takes all of it: what goes to all whether a session is open or not, and with one
+/// what goes over that alone (`pass_codes`, `pass_own`, `app.auto.turn`).
+pub fn App.has_word(s: App) -> bool {
+    if !s.items.split.out.is_empty() || app.auto.in_hurry(s) || s.items.asks.out.any({ o => o.way == 0 }) { return true }
+    (s.is_own_device() || app.auto.any(s)) && (!s.system.ssh.out.is_empty() || s.system.help.pending_help || s.system.bots.model.out.any({ o => o.way == 0 }))
+}
+/// A code was asked for here and nobody has answered, or an answer was given: each second it is looked whether the other device is there at all, and it is dialled anew.
+pub fn App.is_owed(s: App) -> bool { s.items.split.asked_at(s.now) != 0 }
 
 /// The next turn has work that waits for nobody, and rings no bell: it comes at once, and not with the next tick. What waits for a job, the keys or a save is not
 /// that: it would be asked for again and again, and a job rings.
@@ -175,7 +181,7 @@ pub const AT_ONCE: u64 = 500
 
 /// Whether a tick is a turn of `work`: something may come, or the locked device's activity is to be read some seconds after an
 /// unlock (`app.system.box_waits`, whose timer ticks once a second until it is), or the pictures to choose a key from are to be drawn.
-pub fn App.looks(s: App) -> bool { s.waits() || app.auto.leaves(s) || thumbs_due(s) || app.system.box_waits(s) || app.dates.wants(s.words.book) }
+pub fn App.looks(s: App) -> bool { s.waits() || s.is_owed() || app.auto.leaves(s) || thumbs_due(s) || app.system.box_waits(s) || app.dates.wants(s.words.book) }
 
 /// Whether something may come without a key pressed.
 pub fn App.waits(s: App) -> bool { s.has_word() || s.vault_due() || s.lock_due() || s.first_backup_due() || s.late_since != 0 || (s.own.wait && s.own.again_at != 0) || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }

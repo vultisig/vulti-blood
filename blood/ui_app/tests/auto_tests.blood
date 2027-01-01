@@ -828,9 +828,9 @@ test "Get on a locked device asks for the code in the turn that finds the login,
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(2, false)?
         // A login with a code, in the vault and with the locked device.
-        let e = app.core_tests.login("elm.example", "ada", "Test-1!amber", "", T0 + 10)?
+        let e = app.core_tests.login("elm.example", "ada", "Test-1!amber", "", T0 + 10) catch { x => { t.end(); fail x } }
         e.totp = .Some(app.pieces_tests.code(0, "JBSWY3DPEHPK3PXP"))
-        provide { app.device.Memory(t.a.f), app.device.Guarded(t.a.k) } { t.a.w.s.open.save(e, T0 + 10)? }
+        provide { app.device.Memory(t.a.f), app.device.Guarded(t.a.k) } { t.a.w.s.open.save(e, T0 + 10) catch { x => { t.end(); fail x } } }
         t.a.w.s.fill()
         app.adding_tests.lock(mut t.b, t.wire)
         t.meet("Mac A", "Phone B")
