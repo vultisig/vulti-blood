@@ -13,7 +13,7 @@ vb_root=$root; . "$root/release/lib.sh"
 # One compiler for the app, its helpers and the core, with its std and the toolkit: get.sh's.
 export BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=$VB_PIN_LIBLLVM VB_BLOOD=$VB_PIN_BLOOD PATH=$W/fork:$PATH BLOOD_STD_STORE=$W/fork/std-store BLOOD_SRC=$W/src-ui BLOOD_CACHE_DIR=$W/cache/fork UI_REV=$(git -C "$W/src-ui" rev-parse HEAD) ui=$W/src-ui/pkg/ui
 # What needs no Windows: our C beside a made-up one, and the installer's guards.
-sh "$root/blood/ui_secure/pictures/callers.sh"; for x in activation browser-path camera-preview extension session; do bash "$here/$x.sh"; done; python3 "$here/machines.py"
+sh "$root/blood/ui_secure/pictures/callers.sh"; for x in activation browser-path camera-preview extension session; do bash "$here/$x.sh"; done; python3 "$here/machines.py"; python3 "$here/msi_version.py"
 # The app.
 ("$root/windows/ui_shell/workspace.sh" "$t/ws" > "$t/ws.log" 2>&1 || { tail -20 "$t/ws.log"; exit 1; }
  python3 "$root/release/names.py" --check "$t/ws" || exit 1
@@ -33,13 +33,15 @@ if [ -n "${WORDS:-}" ]; then
     cp "$WORDS/en.json" "$out/words/en.json"
     python3 "$root/blood/i18n/pack.py" "$WORDS" "$out/words.pack"
 fi
-for v in 0.0.1 0.0.2; do MSI=$out/setup-$v.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/setup-$v.exe" $v > /dev/null; done
+# This build, which is also what a person is given to try, and one that says it is the next: what an update does.
+v=$(sed -n 's/^VERSION=//p' "$root/release/version"); for x in "setup $v" "setup-next ${v%.*}.$((${v##*.} + 1))"; do set -- $x; MSI=$out/$1.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/$1.exe" $2 > /dev/null; done
+case " ${ONLY:-} " in *" past "*) for x in 255 256; do MSI=$out/setup-$x.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$t/$x.exe" 26.$x > /dev/null; done ;; esac
 # The release build of the same commit, as `release/build.sh` makes it, with the names of reports/production/try-it.md: what by_hand.ps1 installs and uses. VULTI_SRC: a clone with v26.9.
 (export VB_KIND=release VB_REHEARSAL=1 VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood VULTI_HOST_NAME=com.vulti.blood.host VULTI_CHROME_ID=- VULTI_EDGE_ID=- VULTI_WINDOWS_UPGRADE_CODE=a3a0d8a5-5a3e-4b0c-9d0e-3c6e0c1b7f52
  sh "$root/release/windows.sh" "$ARCH" "$t/release" > "$t/release.log" 2>&1 || { tail -30 "$t/release.log"; exit 1; }
  python3 "$root/release/check.py" windows "$t/release"/*-setup.exe "$t/release"/*.msi || true)   # said here; release/build.sh is where it stops
 # The same look at the test build, which has to find what the release build may not have: else the 0 above says nothing of the two ways a cryptographer has yet to read.
-for x in "$out/setup-0.0.1.exe" "$out/setup-0.0.1.msi"; do python3 "$root/release/check.py" windows "$x" > "$t/marks" 2>&1 || true; for m in "iroh may go directly" "all ways at once"; do if grep -q "$m" "$t/marks"; then echo "marks: $(basename "$x") has '$m'"; else echo "marks: FAIL $(basename "$x") has not '$m'"; exit 1; fi; done; tail -1 "$t/marks"; done
+for x in "$out/setup.exe" "$out/setup.msi"; do python3 "$root/release/check.py" windows "$x" > "$t/marks" 2>&1 || true; for m in "iroh may go directly" "all ways at once"; do if grep -q "$m" "$t/marks"; then echo "marks: $(basename "$x") has '$m'"; else echo "marks: FAIL $(basename "$x") has not '$m'"; exit 1; fi; done; tail -1 "$t/marks"; done
 (cd "$t/release" && sha256sum *-setup.exe *.msi && stat -c '%s %n' *-setup.exe *.msi)
 cp "$t/release"/*-setup.exe "$out/release-setup.exe"; cp "$t/release"/*.msi "$out/release-setup.msi"; rm -rf "$t/release"
 case " ${ONLY:-cases speed} " in *" cases "*|*" speed "*)
