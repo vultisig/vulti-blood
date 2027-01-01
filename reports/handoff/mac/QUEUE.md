@@ -2738,6 +2738,19 @@ known to the Mac session.** The number is still 26.46 (4422): tell builds apart 
   - Not known: whether the owner read "Not connected." or "Disconnected, time". The second is another line: a session that ended.
 - **156, first look (read only):** macOS's saved settings have two entries for `org.vulti.blood`: one set and allowed, one never set and not allowed. I did not find out which program the second is. The installed app does reach a private IPv4 address: a connection that it dialled itself stood while the Mac was locked. The page in System Settings was not opened.
 
+- **163, 165, 166, 176 (install and first link round), 177 and 179 (the phone), 1 January 2027, +04.**
+  163/165/166: 4427 never went away: one process from 31 December 13:22:01 until it was replaced, no crash report after 30 December, `browser.sock`
+  took a connection. The later asks of 31 December made no request in the app: one code_piece in the log. Two ways a pick asks nobody: a login picked more
+  than 60 s after the Get, and a login picked from a list of before the lock.
+  176: 4462 (888a43cea, with link logging that is on no pushed branch) is on the Mac since 15:40:49, on the owner's word; 4427 is kept. Before it: 115 of 115
+  tests in eight groups (auto, link, two, pieces, inbox screens, tries, asks, browser), two copies linked, three asks of three. No full suite run. With
+  the iPhone's 4462 and the Mac locked: three asks from Brave, three codes, 1, 2 and 9 s with the owner's hand. The phone's Wi-Fi off: two asks, two codes, over
+  relay; the first ask was on the phone in time by the owner's word, and why its code took long is open. A shown code stays until Done, and the next ask waits unseen behind it.
+  Open: "Malformed message: incomplete message" on a direct session, 15:47:11.
+  The Pixel (10a, Android 17): 4420 (signed by "Vulti Blood Preview", c3b89e54) removed on the owner's word, 4462 built here with `android/ui_shell` as a test build and
+  installed 15:49:53; it starts and draws; `org.vulti.app` and AutoFill as before. `native-library.py` was not run (no readelf here). The owner joined it to the vault.
+  177, 179: `unlock-many.md`; the Mac's half of 177 is still to run.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
