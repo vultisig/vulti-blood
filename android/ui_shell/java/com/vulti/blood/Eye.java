@@ -3,11 +3,14 @@ package com.vulti.blood;
 import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.graphics.Canvas;
 import android.graphics.ImageFormat;
 import android.graphics.Matrix;
 import android.graphics.Outline;
+import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.SurfaceTexture;
+import android.graphics.drawable.GradientDrawable;
 import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
@@ -23,6 +26,7 @@ import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewOutlineProvider;
+import android.view.WindowInsets;
 import android.widget.FrameLayout;
 
 import java.nio.ByteBuffer;
@@ -43,6 +47,11 @@ final class Eye {
     private final HandlerThread thread = new HandlerThread("vulti-camera");
     private final Handler on;
     private final TextureView view;
+    private final Over box;
+    /** Under Android's own white signs, which a bright picture would swallow. */
+    private final View shade;
+    /** Over the whole screen: the picture fades in with its first frame, and out again. */
+    private boolean whole;
     private final Came came;
     private CameraDevice device;
     private ImageReader frames;
@@ -71,6 +80,20 @@ final class Eye {
     /** Views of Blood that are gone, whose readers wait no more. */
     private static final java.util.HashSet<Long> gone = new java.util.HashSet<>();
 
+    /** What the picture lies in, as large as Blood's view. Blood's own controls are left free, so they are seen and pressed where they are. */
+    private static final class Over extends FrameLayout {
+        private Path free;
+        Over(Context c) { super(c); }
+        void leave(Path p) { free = p; invalidate(); }
+        @Override protected void dispatchDraw(Canvas c) {
+            if (free == null) { super.dispatchDraw(c); return; }
+            int n = c.save();
+            c.clipOutPath(free);
+            super.dispatchDraw(c);
+            c.restoreToCount(n);
+        }
+    }
+
     private Eye(Main m, long ticket, boolean photo, Came c) {
         this.ticket = ticket;
         this.photo = photo;
@@ -79,6 +102,15 @@ final class Eye {
         thread.start();
         on = new Handler(thread.getLooper());
         view = new TextureView(m);
+        box = new Over(m);
+        box.addView(view, new FrameLayout.LayoutParams(1, 1));
+        shade = new View(m);
+        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0x80000000, 0}));
+        shade.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        shade.setAlpha(0);
+        var insets = m.over.getRootWindowInsets();
+        int top = insets == null ? 0 : insets.getInsets(WindowInsets.Type.statusBars()).top;
+        box.addView(shade, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, top * 2));
         view.setVisibility(View.INVISIBLE);
         view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         view.setClipToOutline(true);
@@ -90,12 +122,12 @@ final class Eye {
         stop();
         if (m.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { c.with(Phone.NO); return; }
         Eye e = now = new Eye(m, ticket, photo, c);
-        m.over.addView(e.view, new FrameLayout.LayoutParams(1, 1));
+        m.over.addView(e.box, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         e.view.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override public void onSurfaceTextureAvailable(SurfaceTexture t, int w, int h) { e.on.post(() -> e.begin(t)); }
             @Override public void onSurfaceTextureSizeChanged(SurfaceTexture t, int w, int h) { e.turn(); }
             @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture t) { return true; }
-            @Override public void onSurfaceTextureUpdated(SurfaceTexture t) { e.drawn = true; }
+            @Override public void onSurfaceTextureUpdated(SurfaceTexture t) { e.came(); }
         });
         // A half-turn need not change the size of the view.
         m.getSystemService(DisplayManager.class).registerDisplayListener(e.rotation, null);
@@ -290,22 +322,53 @@ final class Eye {
         Rect clip = new Rect(Math.round(data.getFloat() * density), Math.round(data.getFloat() * density),
                 Math.round(data.getFloat() * density), Math.round(data.getFloat() * density));
         float alpha = data.getFloat();
-        return () -> place(ticket, x, y, w, h, radius, clip, alpha);
+        float[] free = data.hasRemaining() ? new float[data.remaining() / 4] : null;
+        for (int i = 0; free != null && i < free.length; i++) free[i] = data.getFloat() * density;
+        return () -> place(ticket, x, y, w, h, radius, clip, alpha, free);
     }
 
-    /** Where its picture lies, in pixels of the window; no width: nowhere. On the main thread. */
-    static void place(long ticket, int x, int y, int w, int h, float radius, Rect clip, float alpha) {
+    /** Where its picture lies, in pixels of the window; no width: nowhere. `free`, of a picture over the whole screen: what it leaves, each as left, top, width, height
+     * and the radius of the corners. On the main thread. */
+    static void place(long ticket, int x, int y, int w, int h, float radius, Rect clip, float alpha, float[] free) {
         Eye e = now;
         if (e == null || e.ticket != ticket || e.over) return;
-        if (w <= 0 || h <= 0 || clip.isEmpty()) { e.view.setAlpha(0); return; }
+        if (w <= 0 || h <= 0 || clip.isEmpty()) { e.show(0); return; }
         e.radius = radius;
         e.view.invalidateOutline();
+        e.whole = free != null;
+        e.leave(free);
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(w, h);
         p.leftMargin = x;
         p.topMargin = y;
         e.view.setLayoutParams(p);
         e.view.setClipBounds(clip);
-        e.view.setAlpha(alpha);
+        e.show(alpha);
+    }
+
+    private static final int FADE_MS = 140;
+    private float wanted;
+
+    /** At once in a frame of Blood's; over the whole screen it comes with the first frame and fades, so that nothing turns black. */
+    private void show(float alpha) {
+        wanted = alpha;
+        if (whole && alpha > 0 && !drawn) return;
+        if (whole && (alpha <= 0) != (view.getAlpha() <= 0)) view.animate().alpha(alpha).setDuration(FADE_MS);
+        else { view.animate().cancel(); view.setAlpha(alpha); }
+        shade.animate().alpha(whole ? alpha : 0).setDuration(FADE_MS);
+        // White signs of Android's over the picture, in the light appearance too.
+        main.overPicture(whole && alpha > 0);
+    }
+    private void came() {
+        if (drawn) return;
+        drawn = true;
+        if (whole && !over) show(wanted);
+    }
+
+    private void leave(float[] free) {
+        Path p = free == null ? null : new Path();
+        for (int i = 0; p != null && i + 4 < free.length; i += 5)
+            if (free[i + 2] > 0 && free[i + 3] > 0) p.addRoundRect(free[i], free[i + 1], free[i] + free[i + 2], free[i + 1] + free[i + 3], free[i + 4], free[i + 4], Path.Direction.CW);
+        box.leave(p);
     }
 
     // A decode may finish after Camera2 reported a disconnection but
@@ -316,7 +379,7 @@ final class Eye {
     }
     static void stop(Main owner) {
         Eye active = now;
-        if (active != null && active.main == owner) active.end();
+        if (active != null && active.main == owner) { active.whole = false; active.end(); }
     }
     // Closing a previous scanner must not end its replacement.
     static void stop(long ticket) {
@@ -330,7 +393,11 @@ final class Eye {
         settle(null);
         if (now == this) now = null;
         main.getSystemService(DisplayManager.class).unregisterDisplayListener(rotation);
-        main.over.removeView(view);
+        // Its last picture fades over the page that follows. Nothing of it stays when the app leaves.
+        boolean fades = whole && view.getAlpha() > 0;
+        main.overPicture(false);
+        if (fades) { view.animate().alpha(0).setDuration(FADE_MS); shade.animate().alpha(0).setDuration(FADE_MS); main.over.postDelayed(() -> main.over.removeView(box), FADE_MS + 40); }
+        else main.over.removeView(box);
         on.post(() -> {
             tell(Phone.FAILED);
             if (device != null) device.close();
