@@ -566,12 +566,13 @@ fn bye(mut r: Run) needs { app.link.Link } {
 
 /// An unlock does not end a handshake that is under way: neither side has said yet what it is, and this one says it when it comes to that, as it is then. The other
 /// device goes by a number of the vault that is open now, the one it had, or it is over as well.
-/// A member's session, or one that is about to be, and the vault that is open here is not the one it began with: what that one's list says is no word on this member.
-fn others_vault(open: u64, r: Run) -> bool { r.of != open && (r.role == .Member || r.after == .Member || r.step == .MemberHello) }
 fn goes_through(us: Option<Own>, r: Run) -> bool {
     let .Some(o) = us else { return false }
     (r.step is .Hello | .SyncHello | .Offer | .Finish | .Yield) && (r.peer == 0 || id_of(o, r.pin) == r.peer)
 }
+
+/// A member's session, or one that is about to be, and the vault that is open here is not the one it began with: what that one's list says is no word on this member.
+fn others_vault(open: u64, r: Run) -> bool { r.of != open && (r.role == .Member || r.after == .Member || r.step == .MemberHello) }
 
 fn begin(s: app.App, sid: str, host: bool, dialled: u8) -> Run needs { app.device.Keys, app.link.Link, key_shares.Vc } {
     let r = new_run()
