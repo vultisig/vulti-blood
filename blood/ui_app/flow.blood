@@ -617,7 +617,7 @@ fn want(m: app.link.In, t: str) fails { app.call.Fault } { if m.t() != t { fail 
 fn parts_for(log: u64, summary: [u8]) -> Vec<Vec<u8>> fails { app.call.Fault } {
     listed(app.call.checked(65536, |mut out| mac.log.vb_mac_vault_log_delta_parts_for(log, summary, 1 << 19, mut out))?)?
 }
-fn parts_for_sketch(log: u64, sketch: [u8]) -> Vec<Vec<u8>> fails { app.call.Fault } {
+pub fn parts_for_sketch(log: u64, sketch: [u8]) -> Vec<Vec<u8>> fails { app.call.Fault } {
     listed(app.call.checked(65536, |mut out| mac.log.vb_mac_vault_log_delta_parts_for_sketch(log, sketch, 1 << 19, mut out))?)?
 }
 fn listed(move b: std.bytes.Bytes) -> Vec<Vec<u8>> fails { app.call.Fault } {
@@ -943,7 +943,7 @@ fn App.send_summary(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
 /// until that was answered (`heard`). `through`: a fingerprint is here that counts all.
 struct Sketches { told: Vec<u8> = [], theirs: Vec<u8> = [], mine: Vec<u8> = [], at: Option<u64> = .None, sent_for: Vec<u8> = [], moved: u64 = 0, asked: u64 = 0, answers: bool = false, heard: bool = false, sent: bool = false, next: bool = false, through: bool = false }
 
-fn fingerprint_in(sketch: [u8]) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(64, |mut out| mac.log.vb_mac_sketch_fingerprint(sketch, mut out))? }
+pub fn fingerprint_in(sketch: [u8]) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(64, |mut out| mac.log.vb_mac_sketch_fingerprint(sketch, mut out))? }
 
 /// What this side has and the sketch surely lacks, the first part with the number of all changes; then the fingerprint, by which the two see whether that was all.
 fn App.answer_sketch(mut s: App, theirs: [u8]) needs { app.link.Link } fails { app.call.Fault } {

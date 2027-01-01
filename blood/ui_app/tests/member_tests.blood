@@ -9,7 +9,9 @@ fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refu
 /// It comes to `host`: `sync_hello`, once the session is open. False: it was refused in the handshake.
 fn come(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { come_as(mut t, mut e, host, member, mark, 0, false, false) }
 /// The same as device `device` of the vault; `open`: its vault is open, and `turn`: it says that a locked one may begin.
-fn come_as(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str, device: u64, open: bool, turn: bool) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+fn come_as(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str, device: u64, open: bool, turn: bool) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { come_full(mut t, mut e, host, member, mark, device, open, turn, false) }
+/// `reads`: it says in its `hello` what these apps read.
+fn come_full(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str, device: u64, open: bool, turn: bool, reads: bool) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     t.met += 1
     let id = "eve${t.met}"
     std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| { f.set("met.$host", std.bytes.of_str("$id host\n")); f.set("met.sid.$id", []) })
@@ -27,6 +29,7 @@ fn come_as(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: s
         let h = app.link.message("hello")
         h.text("sid", std.enc.hex_str(x.sid))
         h.bytes("response", response)
+        if reads { h.reads() }
         e.side.ch.send_open(move h)?
         true
     } catch { app.call.Fault { .. } => false } }
@@ -269,8 +272,135 @@ fn told(mut e: app.share_host_tests.Eve, wire: std.sync.Shared<std.sync.Mutex<ap
         let m = e.next(wire)
         if m.has("error") { return "$out error" }
         if m.t().is_empty() { return out }
-        out.push("${m.t()} ${m.whole().len()}, ")
+        // What goes beside a message counts too.
+        let more = if m.t() == "records" { (m.log("delta") catch { app.call.Fault { .. } => [] }).len() } else { 0 }
+        out.push("${m.t()} ${m.whole().len() + more}, ")
     }
+}
+
+/// B's main vault is not open, in one of three ways; the others are out of the way.
+fn unopened(mut t: app.auto_tests.Three, other: u64) needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    app.adding_tests.lock(mut t.a, t.wire)
+    app.adding_tests.lock(mut t.b, t.wire)
+    t.pass(3)
+    // It was open before, each time.
+    assert app.refresh_tests.unlock_as("some other name", mut t.b, mut t.c, true, t.wire) == "unlocked unlocked" && t.b.w.s.open.there()
+    if other == 2 {
+        let it = t.b.w.s.open.stored.roster.filter({ r => r.0 == 2 })
+        t.b.w.s.open.stored.roster = [(77u8, it[0].1.clone())]
+        t.b.w.s.open.stored.device = 77
+    }
+    t.pass(2)
+    if other == 0 { app.adding_tests.lock(mut t.b, t.wire) }
+    provide { app.link.Wire(t.wire, "Phone C") } { app.auto.end_all(mut t.c.w.s) }
+    t.pass(2)
+}
+
+fn drawn(log: u64) -> Vec<u8> needs { key_shares.Vc } { app.call.plain(16384, |mut out| mac.log.vb_mac_vault_log_sketch(log, mut out)) catch { app.call.Fault { .. } => [] } }
+/// A sketch of the log that `o` has beside its vault, and all ids of that log. `how` 0: as it is. 1: as if nothing were in it. 2: without one record, under a salt that hides just this.
+fn sketch_of(o: app.setup_screens_tests.One, how: u64) -> (Vec<u8>, Vec<u8>) needs { key_shares.Vc } {
+    provide { app.device.Memory(o.f) } { try {
+        let .Some(x) = app.beside.held() else { return ([], []) }
+        let h = move x
+        defer h.end()
+        let all = app.beside.summary_of(h.log)?
+        if how == 0 { return (drawn(h.log), all) }
+        let other = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
+        defer app.call.end(other)
+        if how == 1 { return (drawn(other), all) }
+        let one = app.link.read(all)?.texts("records")[0].clone()
+        let but = std.bytes.of_str("{\"records\":[\"$one\"],\"retired\":[]}")
+        let rest = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_delta_for(h.log, but, mut out))?
+        let _ = app.beside.apply(other, h.vault, rest)?
+        for _ in 0..100000u64 {
+            let k = drawn(other)
+            if app.parts_for_sketch(h.log, k)?.all({ p => app.auto.is_empty(p) }) { return (k, app.beside.summary_of(other)?) }
+        }
+        ([], [])
+    } catch { app.call.Fault { .. } => ([], []) } }
+}
+
+@timeout(ms: 240000)
+test "what a log holds is said as a sketch: with the same log nothing more, else what it lacks, and where the sketch hid something all the ids once" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let all: Vec<str> = []
+        for other in [0u64, 1, 2] {
+            let k = app.core_tests.soft_of(1)?
+            let t = app.auto_tests.Three.new(3, false)?
+            let e = app.share_host_tests.eve(move k)
+            app.auto_tests.change(mut t.b, "elm.example", T0 + 10)
+            app.auto_tests.change(mut t.b, "fir.example", T0 + 11)
+            t.pass(7)
+            let mine = mark(t.b)
+            unopened(mut t, other)
+            let out = ""
+            // Before: the test reads that file as well.
+            let sketches = [sketch_of(t.b, 0), sketch_of(t.b, 1), sketch_of(t.b, 2)].to_vec()
+            std.sync.Shared.with_mutex<app.device.Files, ()>(t.b.f, |mut f: app.device.Files| f.count(app.beside.LOG))
+            for how in [0u64, 1, 2] {
+                let (theirs, ids) = (sketches[how].0.clone(), sketches[how].1.clone())
+                assert !theirs.is_empty()
+                out.push("\n$how: ${come_full(mut t, mut e, "Phone B", "", mine, 1, true, true, true)} ")
+                let m = app.link.message("log_sketch")
+                m.bytes("sketch", theirs)
+                let _ = e.send(move m, t.wire)
+                for n in 0..34u64 {
+                    if n == 30 { let m = app.link.message("log_summary"); m.bytes("summary", ids); m.num("more", 1); let _ = e.send(move m, t.wire) }
+                    for w in told(mut e, t.wire).split(", ") {
+                        // Its length goes by its salt a little.
+                        if w.starts_with("log_sketch ") { let size = std.num.parse_u64(w[11..]) ?? 0; assert size > 60 && size < 2000; out.push("$n: log_sketch, ") }
+                        // Which record it is goes by its random id.
+                        else if how == 2 && w.starts_with("records ") { assert (std.num.parse_u64(w[8..]) ?? 0) > 500; out.push("$n: records, ") }
+                        else if !w.is_empty() { out.push("$n: $w, ") }
+                    }
+                    t.pass(1)
+                }
+                out.push(app.auto_tests.steps(t.b))
+                t.pass(3)
+            }
+            all.push(move out)
+            // Once for all the sessions of an opening, as the addresses.
+            let reads = std.sync.Shared.with_mutex<app.device.Files, u64>(t.b.f, |mut f: app.device.Files| -> u64 { f.reads() })
+            if other > 0 { if reads != 1 { std.sys.Stdio.eprintln("read $reads times") }; assert reads == 1 }
+            e.end()
+            t.end()
+        }
+        let parts = all[0].split("\n")
+        let good = parts.len() == 4 && !parts[1].contains("log_summary") && !parts[1].contains("records ") && parts[2].contains("1: records ") && !parts[3].contains(" 1: records") && parts[3].split("log_summary").len() == 2 && parts[3].contains("31: records, ")
+        if !good || all[0] != all[1] || all[0] != all[2] { for a in all { std.sys.Stdio.eprintln(a) } }
+        assert good
+        for p in parts[1..] { assert p.contains("log_sketch, ") }
+        assert all[0] == all[1]
+        assert all[0] == all[2]
+    } catch { e => why(e) } }
+}
+
+test "a member that says what a log holds as a sketch is told nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        t.pass(2)
+        let mine = mark(t.a)
+        assert come_full(mut t, mut e, "Mac A", "a1a1", mine, 0, false, false, true) && e.send(app.share_host_tests.hello("Eve's phone", e.public, "a1a1", mine, "", 0, []), t.wire)
+        t.pass(2)
+        let (first, _p) = hears(mut e, t.wire)
+        app.adding_tests.lock(mut t.b, t.wire)
+        let (theirs, _ids) = sketch_of(t.b, 1)
+        let m = app.link.message("log_sketch")
+        m.bytes("sketch", theirs)
+        let went = e.send(move m, t.wire)
+        let f = app.link.message("log_fp")
+        f.bytes("fp", Vec.filled<u8>(32, 7))
+        let _ = e.send(move f, t.wire)
+        t.pass(25)
+        let (then, _q) = hears(mut e, t.wire)
+        assert first != "" && went && !theirs.is_empty() && then == "" && app.auto_tests.steps(t.a) == "kept "
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
 }
 
 @timeout(ms: 120000)
@@ -292,20 +422,7 @@ test "a device whose main vault is not open goes on as the guest" {
             t.pass(7)
             let mine = mark(t.b)
             let box = provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } { app.lockbox.ensure(); app.device.Disk.read(app.lockbox.BOX) ?? [] }
-            app.adding_tests.lock(mut t.a, t.wire)
-            app.adding_tests.lock(mut t.b, t.wire)
-            t.pass(3)
-            // It was open before, each time.
-            assert app.refresh_tests.unlock_as("some other name", mut t.b, mut t.c, true, t.wire) == "unlocked unlocked" && t.b.w.s.open.there()
-            if other == 2 {
-                let it = t.b.w.s.open.stored.roster.filter({ r => r.0 == 2 })
-                t.b.w.s.open.stored.roster = [(77u8, it[0].1.clone())]
-                t.b.w.s.open.stored.device = 77
-            }
-            t.pass(2)
-            if other == 0 { app.adding_tests.lock(mut t.b, t.wire) }
-            provide { app.link.Wire(t.wire, "Phone C") } { app.auto.end_all(mut t.c.w.s) }
-            t.pass(2)
+            unopened(mut t, other)
             let out = "${come_as(mut t, mut e, "Phone B", "", mine, 1, true, true)} ${told(mut e, t.wire)}| ${app.auto_tests.steps(t.b)}"
             let have = app.link.message("blob_have")
             have.raw("ids", app.link.texts_json(["${file[0..file.len() - 2]}${if file.ends_with("00") { "11" } else { "00" }}"]))
@@ -338,7 +455,9 @@ test "a device whose main vault is not open goes on as the guest" {
             t.end()
         }
         if all[0] != all[1] || all[0] != all[2] { for a in all { std.sys.Stdio.eprintln(a) } }
-        for w in ["true sync_hello ", "device_hello ", "blob_have ", "blob_want ", "blob ", "activity_have ", "| 2"] { if !all[0].contains(w) { std.sys.Stdio.eprintln("no $w: ${all[0]}"); assert false } }
+        for w in ["true sync_hello ", "device_hello ", "blob_have ", "blob_want ", "blob ", "activity_have ", "log_summary ", "| 2"] { if !all[0].contains(w) { std.sys.Stdio.eprintln("no $w: ${all[0]}"); assert false } }
+        // It has not said that it reads the other.
+        assert !all[0].contains("log_sketch") && !all[0].contains("log_fp")
         assert all[0] == all[1]
         assert all[0] == all[2]
     } catch { e => why(e) } }

@@ -95,6 +95,12 @@ pub struct Run {
     owes_summary: bool = false
     reads_more: bool = false
     theirs: Ids = Ids {}
+    /// The fingerprints of the two logs: this one as it was said last, and the other's (`log_sketch`, `log_fp`). `log_moved`: when something of them last came or went on this
+    /// session. `listed_for`: the pairs for which all the ids went.
+    fp_said: Vec<u8> = []
+    fp_theirs: Vec<u8> = []
+    log_moved: u64 = 0
+    listed_for: Vec<Vec<u8>> = []
     heard_summary: bool = false
 
     // Serving a locked device.
@@ -183,6 +189,12 @@ pub struct Auto {
     on: bool = false
     /// What it holds of the log while it is locked, as last read; read again when that changed.
     held: Option<Vec<u8>> = .None
+    /// Its fingerprint, reckoned from the same reading; and the open main vault's, at that version.
+    held_fp: Vec<u8> = []
+    /// That log itself, one of the core's objects, and for which opening it was read: only while a vault is open that is not the main one (`log_here`).
+    copy: u64 = 0
+    copy_of: u64 = 0
+    open_fp: Option<(u64, Vec<u8>)> = .None
     held_open: bool = false
     /// Somebody looks at the window again: said to the road once.
     front: bool = false
@@ -422,6 +434,8 @@ pub fn connected(s: app.App) -> Vec<(str, str)> needs { app.link.Link } {
 
 pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, app.host.Host, app.Worker, key_shares.Vc } {
     if std.mem.replace(mut s.sharing.auto.front, false) { app.link.Link.front() }
+    // A lock ends it, and the next opening reads its own.
+    if s.sharing.auto.copy != 0 && (!s.open.there() || s.sharing.auto.copy_of != s.open.unlocked) { copy_goes(mut s) }
     let slept = app.link.Link.slept()
     let woke = slept != s.sharing.auto.slept
     if woke {
@@ -525,7 +539,7 @@ fn tells_of_scan(s: app.App) -> bool needs { app.device.Disk } {
 pub fn moves(s: app.App) -> bool { for r in s.sharing.auto.runs { if (r.step != .Kept && r.step != .Asker) || !r.going.is_empty() || r.files.coming.is_some() || r.taking.is_some() || r.after != .Nothing || r.packing != 0 { return true } }; false }
 
 /// The app ends, or this device stops taking part.
-pub fn end_all(mut s: app.App) needs { app.link.Link } { for r in mut s.sharing.auto.runs { bye(mut r) }; s.sharing.auto.runs = [] }
+pub fn end_all(mut s: app.App) needs { app.link.Link } { copy_goes(mut s); for r in mut s.sharing.auto.runs { bye(mut r) }; s.sharing.auto.runs = [] }
 
 fn over(mut r: Run) { if move std.mem.replace(mut r.taking, .None) is .Some(t) { let x = move t; x.end() }; app.call.end(r.half); r.half = 0; r.ch.end(); r.step = .Over }
 fn bye(mut r: Run) needs { app.link.Link } {
@@ -902,10 +916,21 @@ fn message(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, 
             r.heard_summary = true
             r.reads_more = app.beside.number(m, "more") == 1
             r.theirs = ids_of(m.log("summary")?)
-            send_parts(s, mut r)?
+            r.log_moved = s.now
+            send_parts(mut s, mut r)?
         }
-        "log_more" => if r.heard_summary { r.theirs.add(ids_of(m.log("summary")?)); send_parts(s, mut r)? }
-        "records" => took_records(mut s, m.log("delta")?)?
+        "log_more" => if r.heard_summary { r.log_moved = s.now; r.theirs.add(ids_of(m.log("summary")?)); send_parts(mut s, mut r)? }
+        "log_sketch" | "log_fp" => {
+            // A device of this vault alone, as it is listed now.
+            let ours = if mains(s) is .Some(o) { roster_run(r, o) } else { false }
+            if !ours || !r.ch.held { return }
+            r.log_moved = s.now
+            if m.t() == "log_fp" { r.fp_theirs = m.bytes("fp")?; return }
+            r.reads_more = true
+            r.heard_summary = true
+            sketch_came(mut s, mut r, m.bytes("sketch")?)?
+        }
+        "records" => { r.log_moved = s.now; took_records(mut s, m.log("delta")?)? }
         "blob_have" => if !elsewhere(r) { inventory(mut s, mut r, m)? }
         "blob_want" => { for id in m.texts("ids") { if r.going.len() < 4096 { r.going.push((id.clone(), 0, 0)) } } }
         "blob" | "blob_none" => file_came(mut s, mut r, m)
@@ -943,12 +968,13 @@ fn kept(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, ap
         if !r.own_asks.is_empty() && !s.items.asks.any_open(r.own_asks, s.now) && !s.items.asks.any_since(r.own_asks_at, s.now) { bye(mut r); return }
     } else if r.role == .Serving {
         if r.version != s.open.version || r.kept_n != s.sharing.kept_n { push(mut s, mut r, false, false)?; announce(mut s, mut r)? }
-        if s.now >= r.looked_at + POLL { r.looked_at = s.now; announce_boxes(s, mut r)? }
+        if s.now >= r.looked_at + POLL { r.looked_at = s.now; same_log(mut s, mut r)?; announce_boxes(s, mut r)? }
     } else if s.now >= r.looked_at + POLL {
         r.looked_at = s.now
         if app.inbox.drop_done() > 0 { s.todo.push(.Sharing { work: .Unsynced }) }
         if r.both_locked || r.role == .LockedHost { let _ = send_inbox(s, mut r, false)? } else if r.answered && r.batch.is_none() { send_more(s, mut r)? }
         announce(mut s, mut r)?
+        same_log(mut s, mut r)?
         announce_boxes(s, mut r)?
     }
     if r.owes_summary && r.ch.pieces { announce(mut s, mut r)? }
@@ -993,20 +1019,86 @@ fn Ids.since(i: Ids, old: Ids) -> Option<Ids> {
     .Some(out)
 }
 
+/// The log that this device's sessions go by, 0 for none, and whether the caller has to `end` it. The open main vault's; or the copy beside it: read each time while this device is
+/// locked, and once for each opening of a vault that is not the main one, as the addresses are (`book`).
+fn log_here(mut s: app.App) -> (u64, bool) needs { app.device.Disk } {
+    if opened(s) { return (s.open.stored.log, false) }
+    if !s.open.there() { return (app.beside.log_held(), true) }
+    if s.sharing.auto.copy_of != s.open.unlocked || s.sharing.auto.copy == 0 { copy_goes(mut s); s.sharing.auto.copy = app.beside.log_held(); s.sharing.auto.copy_of = s.open.unlocked }
+    (s.sharing.auto.copy, false)
+}
+fn ended(log: u64, ends: bool) { if ends { app.call.end(log) } }
+fn copy_goes(mut s: app.App) { app.call.end(s.sharing.auto.copy); s.sharing.auto.copy = 0; s.sharing.auto.copy_of = 0 }
+
 /// What this device holds of the log. None: it was never copied, and nothing is said.
 fn summary(mut s: app.App) -> Option<Vec<u8>> needs { app.device.Disk } {
     if opened(s) { return try { .Some(app.beside.summary_of(s.open.stored.log)?) } catch { app.call.Fault { .. } => .None } }
     if s.sharing.auto.held is .Some(b) { return .Some(b.clone()) }
-    let there = app.beside.held()
-    let .Some(x) = move there else { return .None }
-    let h = move x
-    defer h.end()
-    s.sharing.auto.held = (try { .Some(app.beside.summary_of(h.log)?) } catch { app.call.Fault { .. } => .None })
+    let (log, ends) = log_here(mut s)
+    if log == 0 { return .None }
+    s.sharing.auto.held = (try { .Some(app.beside.summary_of(log)?) } catch { app.call.Fault { .. } => .None })
+    s.sharing.auto.held_fp = (try { fingerprint(log)? } catch { app.call.Fault { .. } => [] })
+    if ends { app.call.end(log) }
     s.sharing.auto.held.clone()
 }
+/// Its fingerprint; "" where there is none.
+fn log_fp(mut s: app.App) -> Vec<u8> needs { app.device.Disk } {
+    if !opened(s) { return if summary(mut s).is_some() { s.sharing.auto.held_fp.clone() } else { [] } }
+    if s.sharing.auto.open_fp is .Some(x) { if x.0 == s.open.version { return x.1.clone() } }
+    let f = try { fingerprint(s.open.stored.log)? } catch { app.call.Fault { .. } => return [] }
+    s.sharing.auto.open_fp = .Some((s.open.version, f.clone()))
+    f
+}
+fn fingerprint(log: u64) -> Vec<u8> fails { app.call.Fault } { app.call.plain(32, |mut out| mac.log.vb_mac_vault_log_fingerprint(log, mut out))? }
+/// The same log as a sketch, under a salt of its own each time.
+fn sketch(mut s: app.App) -> Option<Vec<u8>> needs { app.device.Disk, key_shares.Vc } {
+    let (log, ends) = log_here(mut s)
+    if log == 0 { return .None }
+    defer ended(log, ends)
+    try { .Some(app.call.plain(16384, |mut out| mac.log.vb_mac_vault_log_sketch(log, mut out))?) } catch { app.call.Fault { .. } => .None }
+}
+
+/// The other side's log as a sketch: it gets what that surely lacks, and has then all there is here. What the sketch hid comes out by the fingerprints (`same_log`).
+fn sketch_came(mut s: app.App, mut r: Run, theirs: [u8]) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    r.fp_theirs = app.fingerprint_in(theirs)?
+    let .Some(mine) = summary(mut s) else { return }
+    r.theirs = ids_of(mine)
+    if r.fp_theirs == log_fp(mut s) { return }
+    let (log, ends) = log_here(mut s)
+    if log == 0 { return }
+    defer ended(log, ends)
+    send_records(mut r, app.parts_for_sketch(log, theirs)?)?
+}
+
+/// Each side says the fingerprint of its log when that changed. Where the two still differ and nothing was under way on this session for a while, all the ids go, once for each pair.
+fn same_log(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    if !r.ch.held || r.fp_said.is_empty() { return }
+    let mine = log_fp(mut s)
+    if mine.is_empty() { return }
+    if r.fp_said != mine {
+        let m = app.link.message("log_fp")
+        m.bytes("fp", mine)
+        r.ch.send(move m)?
+        r.fp_said = mine.clone()
+        r.log_moved = s.now
+    }
+    if r.fp_theirs.is_empty() || r.fp_theirs == mine || s.now < r.log_moved + STILL { return }
+    let both = mine.clone()
+    both.push_bytes(r.fp_theirs)
+    if r.listed_for.contains(both) { return }
+    let .Some(all) = summary(mut s) else { return }
+    r.listed_for.push(move both)
+    let m = app.link.message("log_summary")
+    m.bytes("summary", all)
+    m.num("more", 1)
+    r.ch.send(move m)?
+    r.said = .Some(ids_of(all))
+}
+/// The other side looks each `POLL`: after two of them it has said what it has to say.
+const STILL: u64 = 10
 
 /// `log_summary`, when what this side holds changed since it said so last; to one that reads it, `log_more` with the new ids alone.
-fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     offer_files(s, mut r)?
     if r.owes_summary && !r.ch.pieces { return }
     let .Some(b) = summary(mut s) else { return }
@@ -1018,7 +1110,15 @@ fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link }
             let m = app.link.message("log_more")
             m.bytes("summary", n.whole())
             r.ch.send(move m)?
+            r.log_moved = s.now
         }
+    } else if r.ch.held && r.said is .None && sketch(mut s) is .Some(k) {
+        let m = app.link.message("log_sketch")
+        m.bytes("sketch", k)
+        // `said` is the log of this one: where it changed between the two readings, the next round says so.
+        r.fp_said = app.fingerprint_in(k)?
+        r.log_moved = s.now
+        r.ch.send(move m)?
     } else {
         let m = app.link.message("log_summary")
         m.bytes("summary", b)
@@ -1034,14 +1134,13 @@ fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link }
 }
 
 /// What the other side lacks, a part for each frame; nothing when it lacks nothing.
-fn send_parts(s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
-    let theirs = r.theirs.whole()
-    let parts: Vec<Vec<u8>> = []
-    if opened(s) { parts = app.parts_for(s.open.stored.log, theirs)? }
-    else {
-        let there = app.beside.held()
-        if move there is .Some(x) { let h = move x; defer h.end(); parts = app.parts_for(h.log, theirs)? }
-    }
+fn send_parts(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    let (log, ends) = log_here(mut s)
+    if log == 0 { return }
+    defer ended(log, ends)
+    send_records(mut r, app.parts_for(log, r.theirs.whole())?)?
+}
+fn send_records(mut r: Run, parts: [Vec<u8>]) needs { app.link.Link } fails { app.call.Fault } {
     for p in parts {
         if is_empty(p) { continue }
         let m = app.link.message("records")
@@ -1051,7 +1150,7 @@ fn send_parts(s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } f
 }
 
 /// `{"records":[],"retired":..}` with nothing in it.
-fn is_empty(delta: [u8]) -> bool {
+pub fn is_empty(delta: [u8]) -> bool {
     if delta.len() > 256 { return false }
     let m = try { app.link.read(delta)? } catch { app.call.Fault { .. } => return false }
     let none: fn(app.link.In, str) -> bool = { m, k => { let t = std.text.from_utf8_slice(m.raw(k) ?? []) ?? ""; t.is_empty() || t == "[]" || t == "{}" || t == "null" } }
@@ -1061,7 +1160,7 @@ fn is_empty(delta: [u8]) -> bool {
 /// Records from another device: into the open vault, or beside it for the next unlock.
 fn took_records(mut s: app.App, delta: [u8]) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     if is_empty(delta) { return }
-    if !opened(s) { if app.beside.take_records(delta) > 0 { s.sharing.auto.held = .None }; return }
+    if !opened(s) { if app.beside.take_records(delta) > 0 { s.sharing.auto.held = .None; copy_goes(mut s) }; return }
     if app.beside.apply(s.open.stored.log, s.open.stored.vault, delta)? == 0 { return }
     s.synced_at = s.now
     app.sharing.again(mut s, .None)
