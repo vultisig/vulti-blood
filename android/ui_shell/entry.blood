@@ -867,7 +867,7 @@ fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
 /// The app inside the bars, the cutout and the keyboard; its colour behind them.
 fn picture_of(f: Front, mut v: ui.View<Msg>) {
     if camera_full(f.s, f.h) { paint_camera(f, mut v); return }
-    let c = app.look.ink(f.s.dark)
+    let c = app.look.ink(f.s.dark, f.s.vaults.active)
     let pad = ui.Insets { left: f.edge.left, top: f.edge.top, right: f.edge.right, bottom: f.edge.bottom }
     v.stack("phone", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.surface), pad }) }) { mut v =>
         // What a screen takes for the window's height is what the keyboard leaves. The root keeps the whole surface.

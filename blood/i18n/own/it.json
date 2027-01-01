@@ -199,5 +199,9 @@
     "other": "{0} password salvate su questo telefono non sono ancora sincronizzate. Apri Vulti sugli altri tuoi dispositivi per sincronizzarle."
   },
   "{0}'s saves waiting for review ({1})": "Salvato da {0}, in attesa di verifica ({1})",
-  "{0}, in use": "{0}, in uso"
+  "{0}, in use": "{0}, in uso",
+  "Add device?": "Aggiungere un dispositivo?",
+  "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "Gli altri due dispositivi non potranno più aprire questa cassaforte. Per mantenerli, sblocca prima con uno di essi.",
+  "Add anyway": "Aggiungi comunque",
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "L’orologio non aprirà più questa cassaforte. Aggiungilo di nuovo dopo, sul suo telefono."
 }

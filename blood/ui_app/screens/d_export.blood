@@ -405,6 +405,8 @@ pub fn keys_section(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     }
     app.footer(mut v, "keys why", if one { s.t(if s.open.stored.no_code() { "For when a copy of your picture is lost. The new one replaces it." } else { "Your code stops working on this device." }) } else { s.t(if s.open.stored.roster.len() == 2 { "For when one of your devices is lost. Needs both devices." }
         else { "For when two of your devices are lost. Needs all three devices." }) }, c)
+    let watch = if one { watch_line(s) } else { "" }
+    if !watch.is_empty() { app.footer(mut v, "keys watch", watch, c) }
 }
 
 /// `ExportEmergencyView`
@@ -428,6 +430,8 @@ fn draw_key_form(s: app.App, mut v: ui.View<app.Msg>, removing: u8, c: app.look.
                 app.look.warning(mut v, "warn", s.t(if s.system.keys.both { "One key, two copies. Either works with one device. Only the QR needs a passphrase." } else { "You'll need this passphrase to use the code. It can't be recovered." }), c)
             }
         }
+        let watch = watch_line(s, removing)
+        if !watch.is_empty() { app.look.warning(mut v, "watch", watch, c) }
         v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
             app.say_button(s, mut v, "go", "Replace key", .Primary, key_ready(s), c, .System { msg: .ExportKey })
             app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Up)

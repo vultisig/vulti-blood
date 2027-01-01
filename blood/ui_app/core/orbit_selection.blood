@@ -55,13 +55,15 @@ fn Home.complete(h: Home) -> bool needs { std.sys.Fs } {
     h.live() && regular("$g/vault.bin") && (h.own.is_empty() || inode("$a/slots") != 0)
 }
 
+/// The first vault's while nobody chose one: red, and under the released name that app's gold, which it does not always write down (Homes.swift:414).
+pub const FIRST: u8 = if app.own_name.LOOK == "gold" { 6 } else { 1 }
 const COLOURS: [str; 8] = ["red","teal","blue","violet","magenta","gold","green","grey"]
 fn Home.colour(h: Home) -> u8 needs { std.sys.Fs } {
     colour_in("${h.group}${h.suffix}/home.json", h.second())
 }
 /// The colour that this `home.json` names; where it names none, the first vault's or the second's.
 pub fn colour_in(path: str, second: bool) -> u8 needs { std.sys.Fs } {
-    let fallback: u8 = if second { 2 } else { 1 }
+    let fallback: u8 = if second { 2 } else { FIRST }
     let text = try {
         let st = std.sys.Fs.lstat(path)?
         if !(st.kind is .File) || st.len > 2048 { return fallback }

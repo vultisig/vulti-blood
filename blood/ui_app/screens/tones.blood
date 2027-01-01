@@ -1,0 +1,60 @@
+/// The look under the released name (own_name.LOOK "gold"): the released app's palette, which follows the colour of the vault in front (Common.swift:292, build 26.9).
+/// The ten of each row are its own, in its order; what macOS mixes of them is mixed here, at the strengths of the reference pictures (reports/handoff/mac/ui/reference).
+namespace app.look
+
+/// By `places.COLOURS`: red, teal, blue, violet, magenta, gold, green, grey. Each: primary, on it, container, on it, surface, text, soft, line, card, high.
+pub const LIGHT: [[u32; 10]; 8] = [
+    [0xA93830, 0xFFF8F7, 0xFCC8C5, 0x901910, 0xFFF8F7, 0x422D2C, 0x715958, 0xC4ADAB, 0xFBEBE9, 0xF7E4E3],
+    [0x206967, 0xE9FDFD, 0x1AECE5, 0x0B524F, 0xEAFDFD, 0x253535, 0x4E6362, 0x9CB8B7, 0xD2F5F4, 0xCDEFEE],
+    [0x2A5FA5, 0xF6FAFF, 0xBAD7FD, 0x0D4792, 0xF6FAFF, 0x2A3340, 0x55606F, 0xA7B3C3, 0xE6EFFB, 0xDFE9F6],
+    [0x753EC9, 0xFBF8FF, 0xE0CCFC, 0x5A16C1, 0xFBF8FF, 0x372E45, 0x655A75, 0xB8AEC6, 0xF2ECFB, 0xEDE5F7],
+    [0xA13183, 0xFEF7FC, 0xFAC5EC, 0x871368, 0xFEF7FC, 0x402C3B, 0x705869, 0xC3ABBD, 0xFAE9F6, 0xF6E3F1],
+    [0x7D581D, 0xFFF8F2, 0xFFCC85, 0x644206, 0xFFF8F4, 0x3A3125, 0x695D4F, 0xBEB09F, 0xFAECDD, 0xF5E6D6],
+    [0x246C33, 0xEEFDF1, 0x6AEE84, 0x0E551C, 0xEEFDF1, 0x263629, 0x506454, 0x9FB8A4, 0xD9F5DF, 0xD3F0D8],
+    [0x5C5F66, 0xF9F9FA, 0xD2D5D9, 0x454950, 0xF9F9FA, 0x323234, 0x5E5F60, 0xB1B2B4, 0xEDEEEF, 0xE8E8EA]
+]
+pub const DARK: [[u32; 10]; 8] = [
+    [0xEEBAB7, 0x78211B, 0x8C3731, 0xFDDBD9, 0x160B0A, 0xF5E1DF, 0xBDA6A4, 0x594241, 0x241514, 0x2C1B1A],
+    [0x69D8D4, 0x124846, 0x225B59, 0x85F5F1, 0x080F0F, 0xC8EDEB, 0x95B0B0, 0x384B4B, 0x101B1B, 0x142221],
+    [0xADC9EE, 0x174075, 0x2C5387, 0xD2E5FE, 0x0A0E14, 0xDBE7F5, 0xA0ACBC, 0x3E4957, 0x131A23, 0x18202A],
+    [0xD2BEF0, 0x512297, 0x653AA5, 0xEADEFD, 0x110C18, 0xEAE2F6, 0xB1A7BF, 0x4D435C, 0x1D1628, 0x241C2F],
+    [0xECB7DE, 0x711D5B, 0x86326F, 0xFCD9F3, 0x150B12, 0xF4E0EF, 0xBCA4B6, 0x574151, 0x24141F, 0x2B1A26],
+    [0xE9C088, 0x563B0F, 0x6A4D20, 0xFFDEB4, 0x120D08, 0xF3E3D1, 0xB7A998, 0x514639, 0x1F1810, 0x261E15],
+    [0x80DA92, 0x154A1F, 0x255D30, 0xA6F5B6, 0x08100A, 0xCEEDD4, 0x98B19D, 0x3A4C3D, 0x101C13, 0x152218],
+    [0xC5C7CB, 0x3E4045, 0x505257, 0xE2E3E6, 0x0E0E0E, 0xE5E5E7, 0xAAABAD, 0x474849, 0x19191A, 0x1F1F20]
+]
+
+/// Whether this build wears it: release/names.py says so with the name, and nothing else does.
+pub const GOLD: bool = app.own_name.LOOK == "gold"
+
+/// `vault`: the colour's number, 1 to 8; 0, which no vault has said: gold.
+pub fn worn(dark: bool, vault: u8) -> Ink {
+    let at = if vault == 0 || vault > 8 { 5u64 } else { vault.to_u64() - 1 }
+    let t = if dark { DARK[at] } else { LIGHT[at] }
+    let (primary, surface) = (rgb(t[0]), rgb(t[4]))
+    let ink = rgb(if dark { 0xFFFFFF } else { 0 })
+    let ios = dark && app.this_os.OS == .Ios
+    // Of the system's, whatever the colour: the bar at the foot, a sheet's bars and the line over its foot.
+    let (bar, head, foot, edge) = if dark { (rgb(0x222325), rgb(0x1F2224), rgb(0x24282A), rgb(0x393D3F)) } else { (rgb(0xFDFCFC), rgb(0xFEFDFD), rgb(0xFFFFFF), rgb(0xE6E6E6)) }
+    let box = mixed(surface, ink, if ios { 0.089 } else { 0.03 })
+    let raised = if dark { mixed(surface, ink, 0.075) } else { mixed(surface, rgb(0xFFFFFF), 0.62) }
+    // `.secondary`, and the palette's own soft one, darker in the light theme than the released app has them: none under 4.5 (tests/readable_tests.blood).
+    let dim = mixed(box, ink, if dark { 0.665 } else { 0.67 })
+    Ink {
+        primary, on_primary: rgb(t[1]), container: rgb(t[2]), on_container: rgb(t[3])
+        surface, text: rgb(t[5]), soft: if dark { rgb(t[6]) } else { mixed(rgb(t[6]), rgb(0), 0.2) }, line: rgb(t[7]), card: rgb(t[8]), high: rgb(t[9])
+        error: rgb(if dark { 0xF97758 } else { 0xA73B21 })
+        // Amber would be read as the gold vault's in any other (Common.swift:350).
+        review: if at != 5 { primary } else { rgb(if dark { 0xFFB951 } else { 0x9A5B00 }) }
+        green: rgb(if dark { 0x6DD58C } else { 0x1E8E3E }), decoy: rgb(if dark { 0xFF8A95 } else { 0xB3404A })
+        box, raised, dim, note: dim
+        rule: mixed(surface, ink, if ios { 0.198 } else if dark { 0.076 } else { 0.071 })
+        word: mixed(surface, ink, if ios { 0.975 } else { 0.85 })
+        faint: mixed(box, ink, 0.25), track: mixed(box, ink, 0.077), notch: mixed(box, ink, 0.165), pale: mixed(box, primary, 0.053)
+        // The dark primaries are pale: what stands on them is black, as the system has it.
+        picked: primary, on_picked: rgb(if dark { 0 } else { 0xFEFEFE })
+        bar, shine: if dark { mixed(raised, ink, 0.12) } else { rgb(0xFFFFFF) }
+        head, foot, edge, quiet: mixed(foot, primary, 0.053), off: mixed(foot, primary, if dark { 0.45 } else { 0.4 })
+        idle: mixed(box, ink, if dark { 0.094 } else { 0.107 }), round: primary, on_round: rgb(t[1])
+    }
+}

@@ -24,11 +24,11 @@ test "a vault's colour is kept beside it, for one alone, for two and for the rel
                 assert m.route(.Colour { colour: 0 }).is_none() && m.route(.Colour { colour: 9 }).is_none()
                 if before.other != 0 { assert m.route(.Colour { colour: before.other }).is_none() }
                 assert mark(own, group) == before
-                for c in [5u8, 8, 6] {
+                for c in [5u8, 8, 3] {
                     let now = m.route(.Colour { colour: c }) ?? { assert false; return }
                     assert now.active == c && now.other == before.other && mark(own, group) == now
                 }
-                assert std.sys.Fs.read("$group$one/home.json")? == b"{\"v\":1,\"colour\":\"gold\"}".to_vec()
+                assert std.sys.Fs.read("$group$one/home.json")? == b"{\"v\":1,\"colour\":\"blue\"}".to_vec()
                 assert std.sys.Fs.read("$group$one/vault.bin")? == b"v".to_vec()
                 // What a vault at the root leaves when it goes is no place for a vault.
                 if next == "/second-vault" {
@@ -57,19 +57,19 @@ test "Settings, Devices: Colour shows the eight, a press writes one and the app 
             let w = provide { app.device.Memory(b.files), app.device.Guarded(b.keys) } { app.walk.Walk.new(app.a11y_tests.full(0)?, "") }
             provide { app.places.Mounted(routes) } {
                 w.s.vaults = app.device.Disk.vaults(.Status) ?? { assert false; return }
-                assert w.s.vaults == (app.device.VaultInfo { active: 1, other: 2 })
+                assert w.s.vaults == (app.device.VaultInfo { active: app.places.FIRST, other: 2 })
                 w.s.path = [.Settings, .Sharing { page: .Colour }]
                 w.draw()
                 assert w.press("Teal") != ""
-                assert w.press("Gold") == ""
+                assert w.press("Blue") == ""
                 w.s.paint_vault()
-                assert w.s.vaults == (app.device.VaultInfo { active: 6, other: 2 }) && app.device.Disk.vaults(.Status) == .Some(w.s.vaults)
+                assert w.s.vaults == (app.device.VaultInfo { active: 3, other: 2 }) && app.device.Disk.vaults(.Status) == .Some(w.s.vaults)
                 assert w.s.error.is_empty() && w.s.path.len() == 2
                 assert w.press("Done") == "" && w.s.path.len() == 1
                 // Asked without the page, nothing happens.
-                w.send(.Sharing { msg: .Colour { colour: 3 } })
+                w.send(.Sharing { msg: .Colour { colour: 5 } })
                 w.s.paint_vault()
-                assert w.s.vaults.active == 6
+                assert w.s.vaults.active == 3
             }
             w.s.close()
         }?

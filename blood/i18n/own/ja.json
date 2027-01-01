@@ -196,5 +196,9 @@
     "other": "このスマートフォンに保存した{0}件のパスワードが、まだ同期されていません。同期するには、ほかのデバイスでVultiを開いてください。"
   },
   "{0}'s saves waiting for review ({1})": "{0}の保存、確認待ち（{1}）",
-  "{0}, in use": "{0}、使用中"
+  "{0}, in use": "{0}、使用中",
+  "Add device?": "デバイスを追加しますか？",
+  "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "ほかの2台のデバイスでは、この保管庫を開けなくなります。そのまま使うには、先にどちらかのデバイスでロックを解除してください。",
+  "Add anyway": "それでも追加",
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "ウォッチでこの保管庫を開けなくなります。あとで、ペアリングしているスマートフォンからもう一度追加してください。"
 }
