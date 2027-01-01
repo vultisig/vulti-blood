@@ -143,6 +143,23 @@ test "an open device connects to a locked one: the locked one begins on that ses
     } catch { e => why(e) } }
 }
 
+test "an open device has records that a locked one lacks: they go by the sketch, the locked one says at once what it has now, and no list of all follows" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        change(mut t.a, "elm.example", T0 + 10)
+        t.meet("Phone B", "Mac A")
+        // No clock moves.
+        t.rounds(14)
+        let at_once = t.a.w.s.sharing.auto.runs.any({ r => r.step == .Kept && !r.fp_said.is_empty() && r.fp_said == r.fp_theirs })
+        // The open one alone goes on: the other rests.
+        for _ in 0..40u64 { t.a.now += 1; t.a.turn(t.wire) }
+        let listed = t.a.w.s.sharing.auto.runs.any({ r => !r.listed_for.is_empty() })
+        assert at_once && !listed && records_wait(t.b)
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "an open device and a locked one that stay connected: what is saved and changed meanwhile goes too, and the lock ends it" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(2, false)?

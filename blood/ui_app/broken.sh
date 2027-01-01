@@ -87,6 +87,7 @@ whose files are offered is said by another list~app/core/auto.blood~/^fn offer_f
 the log that sessions go by is another one~app/core/auto.blood~/^fn log_here(/,/^}/s/if opened(s) {/if s.open.there() {/~what a log holds is said as a sketch
 the log beside the vault is read for each session~app/core/auto.blood~s/ || s.sharing.auto.copy == 0 { copy_goes/ || true { copy_goes/~what a log holds is said as a sketch
 the log's fingerprint is another one's~app/core/auto.blood~/^fn log_fp(/,/^}/s/if !opened(s) {/if !s.open.there() {/~what a log holds is said as a sketch
+a locked device says later what it has now~app/core/auto.blood~s/^            if r.ch.held { r.looked_at = 0 }$//~an open device has records that a locked one lacks
 what a sketch hid never comes out~app/core/auto.blood~s/^    if r.listed_for.contains(both) { return }$/    if r.held_seq < u64.MAX { return }/~what a log holds is said as a sketch
 all the ids go again and again~app/core/auto.blood~s/^    r.listed_for.push(move both)$//~what a log holds is said as a sketch
 a sketch goes to one that does not read it~app/core/auto.blood~s/ else if r.ch.held \&\& r.said is .None/ else if r.said is .None/~a device whose main vault is not open

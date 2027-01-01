@@ -344,8 +344,8 @@ test "what a log holds is said as a sketch: with the same log nothing more, else
                 let m = app.link.message("log_sketch")
                 m.bytes("sketch", theirs)
                 let _ = e.send(move m, t.wire)
-                for n in 0..34u64 {
-                    if n == 30 { let m = app.link.message("log_summary"); m.bytes("summary", ids); m.num("more", 1); let _ = e.send(move m, t.wire) }
+                for n in 0..54u64 {
+                    if n == 50 { let m = app.link.message("log_summary"); m.bytes("summary", ids); m.num("more", 1); let _ = e.send(move m, t.wire) }
                     for w in told(mut e, t.wire).split(", ") {
                         // Its length goes by its salt a little.
                         if w.starts_with("log_sketch ") { let size = std.num.parse_u64(w[11..]) ?? 0; assert size > 60 && size < 2000; out.push("$n: log_sketch, ") }
@@ -366,7 +366,7 @@ test "what a log holds is said as a sketch: with the same log nothing more, else
             t.end()
         }
         let parts = all[0].split("\n")
-        let good = parts.len() == 4 && !parts[1].contains("log_summary") && !parts[1].contains("records ") && parts[2].contains("1: records ") && !parts[3].contains(" 1: records") && parts[3].split("log_summary").len() == 2 && parts[3].contains("31: records, ")
+        let good = parts.len() == 4 && !parts[1].contains("log_summary") && !parts[1].contains("records ") && parts[2].contains("1: records ") && !parts[3].contains(" 1: records") && parts[3].split("log_summary").len() == 2 && parts[3].contains("51: records, ")
         if !good || all[0] != all[1] || all[0] != all[2] { for a in all { std.sys.Stdio.eprintln(a) } }
         assert good
         for p in parts[1..] { assert p.contains("log_sketch, ") }

@@ -930,7 +930,12 @@ fn message(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, 
             r.heard_summary = true
             sketch_came(mut s, mut r, m.bytes("sketch")?)?
         }
-        "records" => { r.log_moved = s.now; took_records(mut s, m.log("delta")?)? }
+        "records" => {
+            r.log_moved = s.now
+            took_records(mut s, m.log("delta")?)?
+            // What is here now is said in this turn: this device may rest until the next ping, and the other one waits for it (`same_log`).
+            if r.ch.held { r.looked_at = 0 }
+        }
         "blob_have" => if !elsewhere(r) { inventory(mut s, mut r, m)? }
         "blob_want" => { for id in m.texts("ids") { if r.going.len() < 4096 { r.going.push((id.clone(), 0, 0)) } } }
         "blob" | "blob_none" => file_came(mut s, mut r, m)
@@ -1094,8 +1099,8 @@ fn same_log(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link }
     r.ch.send(move m)?
     r.said = .Some(ids_of(all))
 }
-/// The other side looks each `POLL`: after two of them it has said what it has to say.
-const STILL: u64 = 10
+/// The other side looks each `POLL`, and one at rest when a ping comes, at the latest: after this it has said what it has to say.
+const STILL: u64 = app.PING_AFTER + 2 * POLL
 
 /// `log_summary`, when what this side holds changed since it said so last; to one that reads it, `log_more` with the new ids alone.
 fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
