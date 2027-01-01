@@ -290,7 +290,7 @@ test "a question of the system's that nobody answered gives way to what the pers
             let asked = permit(q, what, true, "")
             let saved = save(q, sample_save())
             assert owns(saved) && poll(q, asked) is .Some(.Cancelled) && poll(q, asked).is_none() && poll(q, saved).is_none()
-            assert permit(q, what, true, "") != 0 && pick(q, 2) == 0
+            assert permit(q, what, true, "") == 0 && pick(q, 2) == 0
             stop_sheet(q, saved)
         }
         for what in 0..5u64 {
