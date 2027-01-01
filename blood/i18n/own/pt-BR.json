@@ -31,6 +31,7 @@
   "Copy Address": "Copiar endereço",
   "Copy Address, Open {0}": "Copiar endereço e abrir {0}",
   "Could not read this vault.": "Não foi possível ler este cofre.",
+  "Could not save while locked. Unlock your vault once.": "Não foi possível salvar com o cofre bloqueado. Desbloqueie-o uma vez.",
   "Could not save the new key. Keep both pictures.": "Não foi possível salvar a nova chave. Guarde as duas imagens.",
   "Could not select this vault. Try again.": "Não foi possível selecionar este cofre. Tente de novo.",
   "Developer mode": "Modo do desenvolvedor",

@@ -31,6 +31,7 @@
   "Copy Address": "Copiar dirección",
   "Copy Address, Open {0}": "Copiar dirección y abrir {0}",
   "Could not read this vault.": "No se pudo leer esta bóveda.",
+  "Could not save while locked. Unlock your vault once.": "No se pudo guardar con la bóveda bloqueada. Desbloquéala una vez.",
   "Could not save the new key. Keep both pictures.": "No se pudo guardar la llave nueva. Conserva las dos imágenes.",
   "Could not select this vault. Try again.": "No se pudo seleccionar esta bóveda. Vuelve a intentarlo.",
   "Developer mode": "Modo de desarrollador",

@@ -1,0 +1,191 @@
+/// The vault's own file on this device (`main/vault.bin`) and its copy: put back at a start where it reads as no vault, never where it reads or where nothing vouches for
+/// the copy; no save for a file that is not what it was; and what lies beside the vault stays at the next unlock.
+namespace app.main_file_tests
+
+const T0: u64 = 1766700000
+const NAME: str = "blood test one"
+fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
+/// All that lies on the disk.
+fn all(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> Vec<str> {
+    std.sync.Shared.with_mutex<app.device.Files, Vec<str>>(d, |mut f: app.device.Files| -> Vec<str> {
+        let out: Vec<str> = []
+        f.at.for_each { (k: str, v: Vec<u8>) -> () => out.push("$k ${std.enc.hex_str(std.crypto.sha256(v))}") }
+        out
+    })
+}
+fn main_now() -> Option<Vec<u8>> needs { app.device.Disk } { app.device.Disk.read(app.stored.MAIN) }
+fn text(s: str) -> Vec<u8> { std.bytes.of_str(s) }
+const BESIDE: [str; 4] = ["main/inbox/a1.note", app.relay.FILE, app.inbox.PEERS, app.beside.INBOX_LOG]
+fn lay() needs { app.device.Disk } { for f in BESIDE { assert app.device.Disk.write(f, text("kept")) } }
+fn lies() -> bool needs { app.device.Disk } { for f in BESIDE { if app.device.Disk.read(f) != .Some(text("kept")) { return false } }; app.beside.kept().is_some() }
+/// What a save while locked says.
+fn saves() -> str needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } {
+    try { let _ = app.inbox.add(app.core_tests.login("late.example", "ada", "Test-1!late lamp", "", T0 + 60)?, app.device.Keys.public(), T0 + 60)?; "" } catch { e => e.why.clone() }
+}
+/// Another vault's file, which reads.
+fn of_another() -> Vec<u8> needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let (n, k) = (files(), app.core_tests.soft_of(2)?)
+    defer std.sync.Shared.release_mutex<app.device.Files>(move n)
+    provide { app.device.Memory(n), app.device.Software(k) } { let o = app.keep_tests.open("another vault")?; o.end(); main_now() ?? [] }
+}
+
+test "the vault's file has a copy from the first start on; a start that finds all as it was writes nothing" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            app.beside.mend_main()
+            assert app.device.Disk.names("main").is_empty()
+            let o = app.keep_tests.open(NAME)?
+            defer o.end()
+            assert app.device.Disk.read(app.beside.COPY).is_none() && saves() == ""
+            app.beside.mend_main()
+            assert main_now().is_some() && app.device.Disk.read(app.beside.COPY) == main_now() && saves() == ""
+            let was = all(d)
+            app.beside.mend_main()
+            assert all(d) == was
+            // A save of the vault notes the roster anew, and it still speaks for the file.
+            o.save(app.core_tests.login("elm.example", "ada", "Test-1!elm", "", T0 + 40)?, T0 + 40)?
+            app.beside.note_main(o.stored, o.stored.sealed()?.log, T0 + 41)
+            assert app.beside.was_main(main_now() ?? [])
+            // A copy that was lost or damaged is made again.
+            for bad in [text(""), text("x")] { assert app.device.Disk.write(app.beside.COPY, bad); app.beside.mend_main(); assert app.device.Disk.read(app.beside.COPY) == main_now() }
+        }
+    } catch { e => app.beside_tests.why(e) } }
+}
+
+test "a vault's file that reads as no vault is put back at a start, with all beside it; only from a copy that the roster speaks for" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let o = app.keep_tests.open(NAME)?
+            defer o.end()
+            app.beside.mend_main()
+            lay()
+            let good = main_now() ?? []
+            let zeros: Vec<u8> = std.Vec.filled(good.len(), 0)
+            let cut: Vec<Vec<u8>> = [[], zeros.clone(), good[0..good.len() / 2].to_vec()]
+            for bad in cut {
+                assert app.device.Disk.write(app.stored.MAIN, bad)
+                // Until a start nothing is sealed for it.
+                assert saves() != "" && main_now() == .Some(bad.clone())
+                app.beside.mend_main()
+                assert main_now() == .Some(good.clone()) && lies() && saves() == ""
+            }
+            let roster = app.device.Disk.read(app.beside.ROSTER) ?? []
+            // The copy is damaged too, is another vault's, or is not there.
+            let copies: Vec<Option<Vec<u8>>> = [.Some(zeros.clone()), .Some(of_another()?), .None]
+            for copy in copies {
+                assert app.device.Disk.write(app.stored.MAIN, zeros)
+                match copy { .Some(c) => { assert app.device.Disk.write(app.beside.COPY, c) }, .None => app.device.Disk.remove(app.beside.COPY) }
+                app.beside.mend_main()
+                assert main_now() == .Some(zeros.clone()) && lies()
+            }
+            // Nothing speaks for it: the released app wrote the roster since.
+            assert app.device.Disk.write(app.beside.COPY, good)
+            app.beside.change() { mut m => m.drop("vault_sum"); true }
+            app.beside.mend_main()
+            assert main_now() == .Some(zeros.clone())
+            assert app.device.Disk.write(app.beside.ROSTER, roster)
+            // One that is not there is nobody's to bring back, and one that cannot be read may be whole.
+            app.device.Disk.remove(app.stored.MAIN)
+            app.beside.mend_main()
+            assert main_now().is_none()
+            assert app.device.Disk.write(app.stored.MAIN, zeros)
+            for shut in [app.stored.MAIN, app.beside.COPY, app.beside.ROSTER] {
+                let was = all(d)
+                provide { app.decoy_slot_tests.Mute(d, shut) } { app.beside.mend_main() }
+                assert all(d) == was
+            }
+            // The app's own start does it, and says that there is a vault.
+            let w = app.App.new(app.words.Words.english())
+            w.load()
+            assert main_now() == .Some(good) && w.has_main && !w.unread
+            w.close()
+        }
+    } catch { e => app.beside_tests.why(e) } }
+}
+
+test "a vault's file that reads and is not what it was: nothing is written over it and nothing saved for it until the next unlock, which keeps what lies beside the vault" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let o = app.keep_tests.open(NAME)?
+            defer o.end()
+            app.beside.mend_main()
+            lay()
+            let good = main_now()
+            let other = of_another()?
+            assert app.device.Disk.write(app.stored.MAIN, other)
+            let was = all(d)
+            app.beside.mend_main()
+            assert all(d) == was && saves() == app.stored.MAIN_DOUBT && all(d) == was
+            o.stored.set_main()?
+            assert main_now() == good && lies() && saves() == ""
+            // The same for one that reads as none, or is lost, where no start was between.
+            let others: Vec<Option<Vec<u8>>> = [.Some(text("x")), .None]
+            for bad in others {
+                match bad { .Some(b) => { assert app.device.Disk.write(app.stored.MAIN, b) }, .None => app.device.Disk.remove(app.stored.MAIN) }
+                o.stored.set_main()?
+                assert main_now() == good && lies()
+            }
+            // What was noted for another vault, and could not be cleared, does not speak against this one for ever.
+            app.beside.change() { mut m => m.set("vault_sum", text("\"${std.enc.hex_str(std.crypto.sha256(other))}\"")); true }
+            assert saves() == app.stored.MAIN_DOUBT
+            app.beside.note_main(o.stored, o.stored.sealed()?.log, T0 + 41)
+            assert saves() == ""
+        }
+    } catch { e => app.beside_tests.why(e) } }
+}
+
+test "the copy goes with the vault: when another becomes the main one, and when it is deleted, from it or from the other" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { try {
+        for way in [0u64, 1, 2] {
+            let k = app.core_tests.soft_of(1)?
+            let d = files()
+            defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+            provide { app.device.Memory(d), app.device.Software(k) } {
+                let o = app.keep_tests.open(NAME)?
+                defer o.end()
+                app.beside.mend_main()
+                assert app.device.Disk.read(app.beside.COPY).is_some()
+                if way == 0 {
+                    let a = app.keys.alone("blood test two", app.stored.slot_for("blood test two")?, app.stored.slot_of_decoy()?, T0 + 100)?
+                    defer a.end()
+                    a.stored.save()?
+                    a.stored.set_main()?
+                } else if way == 1 { assert o.stored.remove()? } else { app.stored.remove_all()? }
+                assert app.device.Disk.read(app.beside.COPY).is_none() && app.beside.kept().is_none()
+                app.beside.mend_main()
+                assert app.device.Disk.read(app.beside.COPY).is_none() && main_now().is_some() == (way == 0)
+            }
+        }
+    } catch { e => app.beside_tests.why(e) } }
+}
+
+@timeout(ms: 90000)
+test "the vault's file is damaged where no start had made a copy: after the unlock the changes that had come are there again, from the other devices, and this one's own save too" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(3, true)?
+        assert app.adding_tests.unlock(mut t.b, mut t.c, t.wire) == "unlocked unlocked"
+        t.pass(4)
+        app.auto_tests.change(mut t.b, "late.example", T0 + 30)
+        t.meet("Phone B", "Mac A")
+        t.pass(10)
+        assert app.auto_tests.records_wait(t.a)
+        app.adding_tests.lock(mut t.b, t.wire)
+        app.adding_tests.lock(mut t.c, t.wire)
+        app.auto_tests.save(mut t.a, "own.example", t.wire)
+        provide { app.device.Memory(t.a.f) } { assert app.device.Disk.read(app.beside.COPY).is_none() && app.device.Disk.write(app.stored.MAIN, text("damaged")) }
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.pass(6)
+        assert app.auto_tests.there(t.a, "late.example") && app.auto_tests.there(t.a, "own.example") && app.auto_tests.there(t.b, "own.example")
+        provide { app.device.Memory(t.a.f) } { app.beside.mend_main(); assert app.device.Disk.read(app.beside.COPY) == main_now() && main_now() != .Some(text("damaged")) }
+        t.end()
+    } catch { e => app.beside_tests.why(e) } }
+}
