@@ -57,8 +57,11 @@ fn Home.complete(h: Home) -> bool needs { std.sys.Fs } {
 
 const COLOURS: [str; 8] = ["red","teal","blue","violet","magenta","gold","green","grey"]
 fn Home.colour(h: Home) -> u8 needs { std.sys.Fs } {
-    let fallback: u8 = if h.second() { 2 } else { 1 }
-    let path = "${h.group}${h.suffix}/home.json"
+    colour_in("${h.group}${h.suffix}/home.json", h.second())
+}
+/// The colour that this `home.json` names; where it names none, the first vault's or the second's.
+pub fn colour_in(path: str, second: bool) -> u8 needs { std.sys.Fs } {
+    let fallback: u8 = if second { 2 } else { 1 }
     let text = try {
         let st = std.sys.Fs.lstat(path)?
         if !(st.kind is .File) || st.len > 2048 { return fallback }

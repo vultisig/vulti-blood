@@ -59,7 +59,7 @@ ANDROID_HOME=$ANDROID_HOME python3 "$root/release/check.py" android "$d/one/a.ap
 # A build that takes the released app's place (decision 74) carries the component names that Android keeps a person's choices by: AutoFill and passkeys on
 # or off, and the icon on the home screen. Each is in the code, and the app's own are not declared beside them. Any other build has none of them.
 takes() { "$bt/aapt2" dump xmltree --file AndroidManifest.xml "$1" | sed -n 's/^ *A: [^ ]*:name(0x01010003)="\([^"]*\)".*/\1/p'; }
-held="com.vulti.app.VultiAutofillService com.vulti.app.VultiCredentialService com.vulti.app.MainActivity"
+held="com.vulti.blood.released com.vulti.app.VultiAutofillService com.vulti.app.VultiCredentialService com.vulti.app.MainActivity"
 for c in $held; do if takes "$d/one/a.apk" | grep -qxF "$c"; then echo "release.sh: $c is in a build that replaces nothing" >&2; exit 1; fi; done
 over="VULTI_BUNDLE_ID=org.vulti.app VULTI_HOST_NAME=org.vulti.app.host VULTI_ANDROID_ID=org.vulti.app VULTI_APP_NAME=Vulti REPLACES_RELEASED=yes"
 # Not for people yet: such an app would not open the vaults it finds. A test build alone, and only where the rehearsal is asked for by name.

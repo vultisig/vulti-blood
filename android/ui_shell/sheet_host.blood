@@ -3,11 +3,12 @@
 namespace app
 
 /// Made on one of Java's threads; the one that draws makes a `Lying` of it.
-struct Made { sheet: app.fill.Sheet, folder: str }
-struct Lying { ticket: u64, sheet: app.fill.Sheet, view: ui.android.Surface<app.fill.Tap>, look: Showing, folder: str, wake: SheetWake = .Idle, reader: Reader = Reader {}, press: Option<Press> = .None }
+/// `at`: the vault that was in front as it began, whatever the app puts there since.
+struct Made { sheet: app.fill.Sheet, at: app.released.Place }
+struct Lying { ticket: u64, sheet: app.fill.Sheet, view: ui.android.Surface<app.fill.Tap>, look: Showing, at: app.released.Place, wake: SheetWake = .Idle, reader: Reader = Reader {}, press: Option<Press> = .None }
 @derive(Copy) struct Showing { edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, said: bool = true, now: u64 = 0, layout_pending: bool = false, moves: bool = false }
 struct Tapped { sheet: app.fill.Sheet, look: Showing, taps: Vec<app.fill.Tap> }
-struct Errands { errand: app.fill.Errand, words: app.words.Words, folder: str }
+struct Errands { errand: app.fill.Errand, words: app.words.Words, at: app.released.Place }
 struct Back { was: app.fill.Errand, got: app.fill.Brought }
 
 // What Phone.java calls (`Phone.blood`), never on the main thread.
@@ -31,13 +32,14 @@ enum Deed {
 struct Did { got: app.fill.Brought = app.fill.Brought {}, main: bool = false, known: str = "", keys: Vec<app.fill.Key> = [] }
 
 /// All that one errand or one message of a sheet is done over: a desk and keys of its own, for as long as it takes. `s`: `Sheet.none()` where it is about none.
-fn over_phone(folder: str, waits: bool, mut s: app.fill.Sheet, move d: Deed) -> Did needs { std.sys.Fs, std.sys.Clock, std.os.Libc, key_shares.Os, app.phone.Java } {
+fn over_phone(at: app.released.Place, waits: bool, mut s: app.fill.Sheet, move d: Deed) -> Did needs { std.sys.Fs, std.sys.Clock, std.os.Libc, key_shares.Os, app.phone.Java } {
     let done = Did {}
     provide { key_shares.System } {
         let keys = std.sync.Shared.new_mutex<app.phone.Held>(app.phone.Held {})
         let mine = std.sync.Shared.new_mutex<bool>(false)
         let desk = std.sync.Shared.new_mutex<app.phone.Desk>(app.phone.Desk {})
-        provide { app.device.Folder(folder.clone()), app.phone.Keystore(keys, mine, waits), app.phone.Handset(folder.clone(), desk) } {
+        let place = std.sync.Shared.new_mutex<app.released.Place>(at.clone())
+        provide { app.released.At(at.clone()), app.phone.Keystore(keys, mine, waits), app.phone.Handset(place, desk) } {
             let now = seconds()
             match move d {
                 .First => {
@@ -60,6 +62,7 @@ fn over_phone(folder: str, waits: bool, mut s: app.fill.Sheet, move d: Deed) -> 
         std.sync.Shared.release_mutex<app.phone.Held>(move keys)
         std.sync.Shared.release_mutex<bool>(move mine)
         std.sync.Shared.release_mutex<app.phone.Desk>(move desk)
+        std.sync.Shared.release_mutex<app.released.Place>(move place)
     }
     done
 }
@@ -84,14 +87,14 @@ pub fn phone_call(what: u32, n: u64, text: [u8]) -> u64 {
             let (page, served): (str, bool) = match app.fill.one_page(a[4]) { .Some(x) => (x, true), .None => ("", false) }
             let none = app.fill.Sheet.none()
             let guess = app.fill.site_guess(by.package)
-            let d = over_phone(a[0], false, mut none, .Known { by, page: page.clone() })
+            let d = over_phone(app.phone.front(a[0]), false, mut none, .Known { by, page: page.clone() })
             app.phone.give(app.phone.frame([if d.main { "1" } else { "" }, d.known, guess, if served { page } else { "-" }]))
             return 1
         }
         if what == LISTS && a.len() == 3 {
             // The passkeys for a page: of each its id, its name and its site.
             let none = app.fill.Sheet.none()
-            let d = over_phone(a[0], false, mut none, .Offered { origin: a[1].clone(), json: a[2].clone() })
+            let d = over_phone(app.phone.front(a[0]), false, mut none, .Offered { origin: a[1].clone(), json: a[2].clone() })
             let out: Vec<str> = []
             for k in d.keys { out.push(passkey.base64url(k.credential_id)); out.push(k.user_name.clone()); out.push(k.rp_id.clone()) }
             app.phone.give(app.phone.frame(out))
@@ -109,18 +112,19 @@ fn first(a: Vec<str>) -> u64 needs { std.sys.Fs, std.sys.Clock, std.os.Libc, key
     let s = move made
     s.flow.dark = a[2] == "dark"
     s.links = app.phone.links()
-    let _ = over_phone(a[0], true, mut s, .First)
+    let at = app.phone.front(a[0])
+    let _ = over_phone(at, true, mut s, .First)
     if s.links is .Some(l) { app.phone.keep_links(l) }
     if move std.mem.replace(mut s.over, .None) is .Some(o) { let x = o; let b = told_of(x); app.phone.give(b); b.zeroize(); x.wipe(); s.wipe(); return 0 }
-    match move std.hot.try_box_new_shared<Made>(Made { sheet: move s, folder: a[0].clone() }) { .Ok(n) => n, .Err(lost) => { let x = lost; x.sheet.wipe(); 0 } }
+    match move std.hot.try_box_new_shared<Made>(Made { sheet: move s, at: move at }) { .Ok(n) => n, .Err(lost) => { let x = lost; x.sheet.wipe(); 0 } }
 }
 /// 0: there is no such sheet.
 fn lay(n: u64, ticket: u64) -> u64 {
     if ticket == 0 { forget(n); return 0 }
     let .Some(m) = std.hot.try_box_into_inner<Made>(n) else { return 0 }
-    let Made { sheet, folder } = move m
+    let Made { sheet, at } = move m
     let theme = app.look.theme(sheet.flow.dark)
-    std.hot.box_new<Lying>(Lying { ticket, sheet: move sheet, view: ui.android.Surface.new<app.fill.Tap>(1024, theme), look: Showing {}, folder })
+    std.hot.box_new<Lying>(Lying { ticket, sheet: move sheet, view: ui.android.Surface.new<app.fill.Tap>(1024, theme), look: Showing {}, at })
 }
 
 /// What goes back: `0`, the person's no; `X`, it cannot be; `P` and a passkey's answer; `L`, whether it is the only one there can be, and the logins, five parts each; or `A`, a site and a page.
@@ -142,10 +146,10 @@ fn told_of(o: app.fill.Over) -> Vec<u8> {
 
 fn errand(n: u64) -> u64 needs { std.sys.Fs, std.sys.Clock, std.os.Libc, key_shares.Os, app.phone.Java } {
     let .Some(e) = std.hot.try_box_into_inner<Errands>(n) else { return 0 }
-    let Errands { errand, words, folder } = move e
+    let Errands { errand, words, at } = move e
     let none = app.fill.Sheet.none()
     let had = errand.clone()
-    let Did { got, .. } = over_phone(folder, true, mut none, .Run { errand: move errand, words })
+    let Did { got, .. } = over_phone(at, true, mut none, .Run { errand: move errand, words })
     if got.links is .Some(l) { app.phone.keep_links(l) }
     match move std.hot.try_box_new_shared<Back>(Back { was: move had, got: move got }) { .Ok(n) => n, .Err(lost) => { let x = lost; x.got.wipe(); 0 } }
 }
@@ -214,7 +218,7 @@ fn sheet_turn(mut d: Lying, h: u64, ev: ui.engine.HostEvent, text: [u8]) -> u32 
             for x in text { n = (n << 8) | x.to_u64() }
             if std.hot.try_box_into_inner<Back>(n) is .Some(b) {
                 let Back { was, got } = move b
-                let _ = over_phone(d.folder.clone(), false, mut d.sheet, .Land { was, got: move got })
+                let _ = over_phone(d.at, false, mut d.sheet, .Land { was, got: move got })
             } else { d.sheet.over = .Some(.Nothing) }
         }
         d.look.said = true
@@ -229,9 +233,9 @@ fn sheet_turn(mut d: Lying, h: u64, ev: ui.engine.HostEvent, text: [u8]) -> u32 
             taps = std.mem.replace(mut t.taps, [])
         }
     }
-    if d.wake != .Finished && (!taps.is_empty() || d.sheet.waits()) { let _ = over_phone(d.folder.clone(), false, mut d.sheet, .Taps { taps: move taps }) }
+    if d.wake != .Finished && (!taps.is_empty() || d.sheet.waits()) { let _ = over_phone(d.at, false, mut d.sheet, .Taps { taps: move taps }) }
     if move std.mem.replace(mut d.sheet.errand, .None) is .Some(e) {
-        match move std.hot.try_box_new_shared<Errands>(Errands { errand: move e, words: d.sheet.flow.words.clone(), folder: d.folder.clone() }) { .Ok(n) => { if !app.phone.beside(n, d.ticket) { forget(n) } }, .Err(_) => () }
+        match move std.hot.try_box_new_shared<Errands>(Errands { errand: move e, words: d.sheet.flow.words.clone(), at: d.at.clone() }) { .Ok(n) => { if !app.phone.beside(n, d.ticket) { forget(n) } }, .Err(_) => () }
         d.look.said = true
     }
     if move std.mem.replace(mut d.sheet.over, .None) is .Some(o) { let x = o; let b = told_of(x); d.wake = .Finished; app.phone.over(d.ticket, b); b.zeroize(); x.wipe() }
