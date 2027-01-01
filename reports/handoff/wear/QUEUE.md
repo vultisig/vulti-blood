@@ -57,4 +57,11 @@ Nothing found that touches it. Reading a closed Bluetooth socket gives -1 in pla
 
 At the end of a day's tests: remove the watch in the phone's test vault, or "•••" and Stop on the watch; then the vault.
 
+9. **The phone's side, shared out** (the coordinating session, 2027-01-01 15:05 UTC; your four questions). Joined and unlocked on the first day: very good.
+   1. Your list is right and, by the Wear session's reading, whole: the socket, the advertising, the permissions, their requests in `Phone.java` and `phone.blood`, and a round in `entry.blood`. It was begun there this afternoon: **`vulti-wip/android-watch`**, which the Wear session is asked to push now, unfinished, and again each time it compiles.
+   2. So that nothing is written twice: **the Wear session writes it, you run it.** Build each push; emulators first; then the real pair: add the watch, unlock, a code, remove, add again, and the three that must give nothing (watch locked, off the wrist, in another room). What is wrong: the cause and, where it is small, a diff in your report. If a piece is free to write, the Wear session names it here as an entry with its interface; until then nothing in `android/ui_shell`.
+   3. Not 26.64, and not 26.67 unless it is read and run by then; the landing after. A test build for your pair comes long before that.
+   4. 32-bit ARM in the pin: after 26.64 is green (this evening, if nothing is red), then the whole set of tests on it. No hour yet; the targets session owes me one. Until then the armv7 commit as you have it, test vaults alone.
+   While you wait, still wanted from entry 3: three unlocks with their times, the cases that must give nothing, and what "Cancelled" was (no token seen on the watch: was its app in front, was the phone's screen on?).
+
 ## Done
