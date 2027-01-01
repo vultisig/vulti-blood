@@ -139,7 +139,7 @@ fn unavailable(mut r: ui.app.Runner<Win, Msg>, own: str) -> bool needs { objc.Ru
         sh.on_close(.MainClosed)
         sh.on_quit(.Quit)
     }, { _id, s, mut v =>
-        let c = app.look.ink(s.dark, s.vaults.active)
+        let c = app.look.ink(s.dark)
         v.col("mid", ui.Box { w: .Fill, h: .Fill, gap: 20.0, align: .Center, justify: .Center, pad: ui.Insets.all(32.0), style: v.style(ui.Style { bg: .Some(c.raised) }) }) { mut v =>
             app.look.middle(mut v, "why", s.words.t("Vault unavailable. Check storage and try again."), app.look.BODY, ui.FACE_REGULAR, c.text)
             app.look.button(mut v, "again", s.words.t("Try again"), .Primary, true, c, .Submit)
