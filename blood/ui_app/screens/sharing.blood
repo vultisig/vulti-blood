@@ -243,7 +243,7 @@ pub fn draw_member(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
 
 fn ask_remove(s: App, id: str) -> AskBox {
     let name = if member_of(s, id) is .Some(m) { m.name.clone() } else { "" }
-    AskBox { title: s.words.with("Stop sharing with {0}?", [name]), text: s.t("Their device deletes what you shared if it is connected now. If not, it may keep it. What they copied or saved stays, files too. Change those passwords."), go: "Remove", on: true, msg: .Sharing { msg: .Remove } }
+    AskBox { title: s.words.with("Stop sharing with {0}?", [name]), text: s.t("Their device is told to delete what you shared, now or when it next connects. It may still keep it. What they copied or saved stays, files too. Change those passwords."), go: "Remove", on: true, msg: .Sharing { msg: .Remove } }
 }
 
 // ------------------------------------------------- on an entry's page and row

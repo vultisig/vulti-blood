@@ -59,6 +59,7 @@ public final class Main extends Activity {
     @Override public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
         Phone.appearance(findViewById(1), FillActivity.dark(this));
+        if (overPicture) { overPicture = false; overPicture(true); }
     }
 
     // Runs after Android and the focused view have declined the shortcut.
@@ -86,7 +87,7 @@ public final class Main extends Activity {
 
     @Override protected void onStart() { super.onStart(); shown = true; Phone.tell(Phone.SHOWN); deliver(); }
 
-    /** Leaving the app locks the vault, as the app does; Blood knows what it is in the middle of. Under a picker or a question of Android's that the app itself opened it does not, but the idle timer runs on. */
+    /** An app that is left stays open for a quarter of an hour, or until the phone is locked (Guard); Blood knows what it is in the middle of. Under a picker or a question of Android's that the app itself opened the page stays as it is. */
     @Override protected void onStop() {
         shown = false;
         displayTurn++;
@@ -96,6 +97,17 @@ public final class Main extends Activity {
         super.onStop();
     }
 
+    /** Before Android 13 there is no switch for the picture that Android takes for its list of apps: a plain page lies over ours before it is taken, over its sheets too. Not
+     * under a question or a picker that the app itself opened: that page is still looked at. */
+    private View cover;
+    private void covered(boolean on) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) return;
+        if (on && cover == null) { cover = new View(this); cover.setBackgroundColor(FillActivity.dark(this) ? 0xff1a1113 : 0xfffff5f6); over.addView(cover); }
+        if (!on && cover != null) { over.removeView(cover); cover = null; }
+    }
+    @Override protected void onPause() { covered(leave == null && !Phone.picking(this)); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); covered(false); }
+
     @Override protected void onDestroy() { Phone.end(this); super.onDestroy(); }
 
     @Override protected void onActivityResult(int code, int result, Intent i) { super.onActivityResult(code, result, i); Phone.back(this, code, result, i); }
@@ -104,6 +116,15 @@ public final class Main extends Activity {
     void awake(boolean on) {
         if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    private boolean overPicture;
+    /** The camera's picture lies under Android's bars, or no more: their signs are white meanwhile, and the app's own after. */
+    void overPicture(boolean on) {
+        if (on == overPicture) return;
+        overPicture = on;
+        BloodView v = findViewById(1);
+        if (v != null) v.setDarkStatusBarIcons(!on && !FillActivity.dark(this));
     }
 
     boolean cameraVisible() { return shown && leave == null && !isFinishing() && !isDestroyed(); }

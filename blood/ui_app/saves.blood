@@ -186,6 +186,8 @@ fn App.shown(mut s: App, move open: app.session.Open, of: u64, read: bool, move 
         // "Keep both" of what somebody else saved: which login it becomes is seen by what was not there before.
         if then is .Held { how, .. } { if how is .AddAsNew { s.both_had = std.BTreeSet.new(); for e in s.open.contents.entries { let _ = s.both_had.insert(e.id.clone()) } } }
         let before = s.open.version
+        // Whoever is a member no more by this, whoever ended it: noted before the slot is sealed, so that it goes with this save.
+        app.auto.note_ended(mut s, mut o.stored, c, then is .First { .. })
         let (old, was) = s.open.show(move c, index)
         s.old.contents.push(move old)
         s.let_go(was)

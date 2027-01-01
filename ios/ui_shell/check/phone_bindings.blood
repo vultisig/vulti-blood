@@ -6,17 +6,17 @@ pub fn main() -> u8 {
         if ui_shell.show.preview_folder() is .Some(folder) {
             let preview = ui_shell.show.preview_open(folder)
             if preview != 0 {
-                let _ = ui_shell.show.preview_done(preview)
+                let _ = ui_shell.show.preview_done(preview, 0)
                 ui_shell.show.preview_end(preview)
             }
         }
         let h = ui_shell.show.activity_open(.Text { text: "sample" }, ui_shell.show.Spot { x: 0.0, y: 0.0, w: 1.0, h: 1.0 })
-        if h != 0 { let _ = ui_shell.show.activity_next(h); ui_shell.show.activity_end(h) }
+        if h != 0 { let _ = ui_shell.show.activity_next(h, 0); ui_shell.show.activity_end(h) }
         let folder = ui_shell.show.document_open(.Folder, 0)
         if folder != 0 { ui_shell.show.document_end(folder) }
         let select = ui_shell.show.document_open(.Any, 512)
         if select != 0 {
-            let _ = ui_shell.show.document_next(select)
+            let _ = ui_shell.show.document_next(select, 0)
             ui_shell.show.document_end(select)
         }
         let health = ui_shell.fetch.phone_range("A0B1C")
@@ -42,12 +42,12 @@ pub fn main() -> u8 {
         if export_handle != 0 { ui_shell.show.document_end(export_handle) }
         let shot = ui_shell.show.phone_open(1, true)
         if shot != 0 {
-            let _ = ui_shell.show.phone_next(shot)
+            let _ = ui_shell.show.phone_next(shot, 0)
             ui_shell.show.phone_end(shot)
         }
         let picker = ui_shell.show.phone_open(2, false)
         if picker == 0 { return 1 }
-        let _ = ui_shell.show.phone_next(picker)
+        let _ = ui_shell.show.phone_next(picker, 0)
         ui_shell.show.phone_end(picker)
     }
     provide { std.sys.Host, std.os.Libc, std.sys.Threads.Live, objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.listed.Kit, ui_shell.wait.Dispatch, objc.BlockSys } { provide { ui_shell.jobs.AppleDecoder } {

@@ -119,15 +119,27 @@ codes: the code goes to every device~app/core/pieces.blood~s/for x in go { m.sen
 codes: a second answer counts~app/core/pieces.blood~s/        if b.value.is_some() { return .None }//~Show code there
 codes: any CVV is taken~app/core/pieces.blood~s/ || v.char_count() > MOST_FIXED//~a card's CVV
 codes: a Deny undoes a code~app/core/pieces.blood~s/        if w.came.is_some() { return .None }//~a field that waits
-codes: all of a site's halves go at once~app/core/pieces.blood~s/ || (!picked \&\& h.host != host)//~a field that waits
+codes: all of a site's halves go at once~app/core/pieces.blood~s/ || h.host != host { return .None }/ { return .None }/~a field that waits
 codes: shown here alone~app/screens/split_codes.blood~s/^    s.items.split.show_there.*//~two devices, both locked
 codes: Share fills nothing there~app/screens/split_codes.blood~s/    let gave = s.items.asked.back \&\& .*/    let gave = false/~an ask for a login
 codes: a second tap closes the code~app/screens/split_codes.blood~s/fn CodeAsk.stays(a: CodeAsk, now: u64) -> bool { .*/fn CodeAsk.stays(a: CodeAsk, now: u64) -> bool { false }/~a second tap where Share
-codes: a new half takes the shown code away~app/screens/split_codes.blood~s/    if s.items.asked.code.is_some() {$/    if false {/~a second tap where Share
+codes: a new half takes the shown code away~app/screens/split_codes.blood~s/ || (s.items.asked.code.is_some() \&\& !s.items.asked.sent)//~a code that is only read
+codes: a new half takes the place of one that is being shared~app/screens/split_codes.blood~s/    if s.items.asked.busy || (/    if (/~an ask that comes in the very
+codes: an ask behind a sent code waits for Done~app/screens/split_codes.blood~s/    if gave \&\& others_ask(s) {/    if false {/~three asks in a row
+codes: a press for one ask answers the next~app/screens/split_codes.blood~s/    if !std.mem.replace(mut s.items.asked.shows, false) || /    if /~an ask that comes in the very
+codes: the next ask's Share is alive at once~app/screens/split_codes.blood~s/^fn taken_over(since: u64, now: u64) -> bool { .*/fn taken_over(since: u64, now: u64) -> bool { true }/~three asks in a row
+codes: a finger that went down on one Share is lifted on another's~app/screens/split_codes.blood~s/"rest${a.n}"/"rest"/~an ask that comes in the very
+codes: an older ask of the same device piles up~app/screens/split_codes.blood~s/    s.items.asked.leave_out({ w => w.from == from .*//~two devices ask at once
+codes: an ask that is pushed aside is lost~app/screens/split_codes.blood~s/^fn set_back(mut s: App) {$/fn set_back(mut s: App) { if true { return }/~three asks in a row
+codes: a Lock takes an ask away that has no answer~app/screens/split_codes.blood~s/    let over = a.code.is_some() || a.failed$/    let over = true/~a Lock leaves the ask
+codes: a held Escape closes the next ask~app/screens/split_codes.blood~s/ || s.items.asked.stays(s.now) || !closes_now(s.items.asked.since, s.now) { return }/ || s.items.asked.stays(s.now) { return }/~a Lock leaves the ask
+codes: Escape is alive after one second and a bit~app/screens/split_codes.blood~s/now > since + TAKES_OVER }/now >= since + TAKES_OVER }/~a Lock leaves the ask
+codes: asks wait without number~app/screens/split_codes.blood~s/^const WAIT_MOST: u64 = 32$/const WAIT_MOST: u64 = 3200/~a Lock leaves the ask
+codes: nothing says that another waits~app/screens/split_codes.blood~s/if others_ask(s) { "Next" } else { "Done" }/"Done"/~a code that is only read
 codes: Done after Share takes it back~app/screens/split_codes.blood~s/    if gave { s.items.asked.back = false }//~an ask for a login
-codes: a joined code outlives a Lock~app/groups/items.blood~s/^    asked.forget()$//~one open, one locked
+codes: a joined code outlives a Lock~app/groups/items.blood~s/^    asked.forget(s.now)$//~one open, one locked
 codes: an old half is good for ever~app/screens/split_codes.blood~s/if s.now >= p.at + app.pieces.KEEP_FOR {/if false {/~an ask for a login
-codes: closing says nothing~app/screens/split_codes.blood~s/    if s.items.asked.back { s.items.split.deny(id, s.now) }//~an ask for a login
+codes: closing says nothing~app/screens/split_codes.blood~s/    if s.items.asked.back { s.items.split.deny(p.id, s.now) }//~an ask for a login
 codes: what the AutoFill sheet left stays~app/screens/split_codes.blood~s/        if app.fill.has_left() {/        if false {/~what the AutoFill sheet
 codes: no way takes them~app/screens/split_codes.blood~s/        app.auto.send_to(mut s, x.to, x.message)//~two devices, both locked
 asks: any login may be asked for~app/core/code_asks.blood~s/ || !shared.any({ s => s.0 == host \&\& s.1 == user })//~a member's ask is taken
@@ -250,7 +262,7 @@ extension: put in place by its step alone~app/screens/d_help.blood~/InstallExten
 rest: a slow phone never finishes its rings~app/screens/motion.blood~s/now - last >= 1000000000 { 0 }/now - last >= 150000000 { 0 }/~comes to rest also where a frame takes longer
 rest: coming back turns the rings behind any page~app/screens/motion.blood~s/if s.focus_scene() == .Home { s.orbit.left/if true { s.orbit.left/~turns the orbit again, on Home alone
 picture alone: one copy is enough~app/state.blood~s/^pub const COPIES: u8 = 2$/pub const COPIES: u8 = 1/~is saved twice before the app goes on
-picture alone: a refused save counts as a copy~app/groups/sharing.blood~s/if a is .CheckedSave { path, .. } { s.copy_saved(path) } else if a is .Saved { path } { s.copy_saved(path) }/s.copy_saved("")/~the key's file is made by the system
+picture alone: a refused save counts as a copy~app/groups/sharing.blood~s/if a is .CheckedSave { path, gone, .. } { s.copies_gone(gone); s.copy_saved(path) } else if a is .Saved { path } { s.copy_saved(path, false) }/s.copy_saved("")/~the key's file is made by the system
 picture alone: a backup that it does not open is saved~app/screens/backup.blood~/^    let m = app.backup.seal(s.open, move read, files, s.now)?$/{n;d;}~the first backup is tried with the picture
 picture alone: the backup on the disk is not looked at~app/groups/sharing.blood~s/if !s.proves(b) { fail .* } }$/let _ = b.len() }/~the first backup is tried with the picture
 picture alone: a refused new key takes its picture away~app/screens/d_export.blood~/^fn not_renewed/,/^}/s/^    s.screen = .EmergencyPicture$/    s.fail("no")/~a new key that the disk refuses

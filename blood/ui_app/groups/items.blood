@@ -367,12 +367,12 @@ pub struct State {
 pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
     // Another device's ask lies over every screen, locked or open.
     match msg {
-        .ShowCode => { s.todo.push(.Items { work: .ShowCode }); return }
-        .CloseCode => { s.todo.push(.Items { work: .CloseCode }); return }
+        .ShowCode => { s.items.asked.shows = true; s.todo.push(.Items { work: .ShowCode }); return }
+        .CloseCode => { s.items.asked.closes = true; s.todo.push(.Items { work: .CloseCode }); return }
         .CopyCode => { app.copy_ask(mut s, mut c); return }
         .Settled => { s.items.asked.fresh = false; return }
-        .ShareMember => { s.todo.push(.Items { work: .ShareMember }); return }
-        .CloseMember => { s.todo.push(.Items { work: .CloseMember }); return }
+        .ShareMember => { s.items.member.shares = true; s.todo.push(.Items { work: .ShareMember }); return }
+        .CloseMember => { s.items.member.closes = true; s.todo.push(.Items { work: .CloseMember }); return }
         .AskOwner => { s.todo.push(.Items { work: .AskOwner }); return }
         .Typing { at } => {
             // Merely tabbing through an empty field must not remove the
@@ -792,7 +792,7 @@ pub fn close(mut s: app.App) {
     let split = move std.mem.replace(mut s.items.split, app.pieces.Model {})
     let scans = move std.mem.replace(mut s.items.scans, app.scan_asks.Model {})
     let asked = move std.mem.replace(mut s.items.asked, app.CodeAsk {})
-    asked.forget()
+    asked.forget(s.now)
     let asks = move std.mem.replace(mut s.items.asks, app.asks.Model {})
     let member = s.items.member.clone()
     let aside = s.items.aside.clone()

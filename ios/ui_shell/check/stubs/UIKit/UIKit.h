@@ -177,7 +177,8 @@ typedef NSString *UIFontTextStyle; extern UIFontTextStyle const UIFontTextStyleB
 @interface UIFont : NSObject + (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)s compatibleWithTraitCollection:(UITraitCollection *)t; @property(readonly) CGFloat pointSize; @end
 @interface UIView (Traits) - (id)registerForTraitChanges:(NSArray<Class> *)t withHandler:(void (^)(__kindof UIView *e, UITraitCollection *was))h; @end
 @interface UIViewController : UIResponder <UITraitEnvironment>
-@property(readonly) UIViewController *presentedViewController;
+@property(readonly) UIViewController *presentedViewController; @property(readonly) UIViewController *presentingViewController; @property(readonly, getter=isBeingDismissed) BOOL beingDismissed;
+- (void)presentViewController:(UIViewController *)c animated:(BOOL)a completion:(void (^)(void))done; - (void)dismissViewControllerAnimated:(BOOL)a completion:(void (^)(void))done;
 @property(strong) UIView *view; - (void)viewDidLoad; - (void)loadView; @property(readonly) UITraitCollection *traitCollection; @property(readonly) UIInterfaceOrientationMask supportedInterfaceOrientations;
 - (void)traitCollectionDidChange:(UITraitCollection *)t;
 - (id)registerForTraitChanges:(NSArray<Class> *)t withHandler:(void (^)(__kindof id<UITraitEnvironment> e, UITraitCollection *was))h;
@@ -187,7 +188,8 @@ typedef NSString *UIFontTextStyle; extern UIFontTextStyle const UIFontTextStyleB
 @property(nonatomic, strong) UIWindow *window;
 @end
 typedef NSUInteger UIBackgroundTaskIdentifier; extern const UIBackgroundTaskIdentifier UIBackgroundTaskInvalid;
-@interface UIApplication : UIResponder @property(class, readonly) UIApplication *sharedApplication; @property(getter=isIdleTimerDisabled) BOOL idleTimerDisabled;
+extern NSNotificationName const UIApplicationProtectedDataWillBecomeUnavailable;
+@interface UIApplication : UIResponder @property(readonly, getter=isProtectedDataAvailable) BOOL protectedDataAvailable; @property(class, readonly) UIApplication *sharedApplication; @property(getter=isIdleTimerDisabled) BOOL idleTimerDisabled;
 - (UIBackgroundTaskIdentifier)beginBackgroundTaskWithName:(NSString *)n expirationHandler:(void (^)(void))h; - (void)endBackgroundTask:(UIBackgroundTaskIdentifier)t;
 @end
 typedef NS_ENUM(NSInteger, UISceneActivationState) { UISceneActivationStateForegroundActive = 0 };
@@ -206,7 +208,7 @@ typedef NS_OPTIONS(NSUInteger, UIViewAutoresizing) { UIViewAutoresizingFlexibleW
 @property(readonly) UILayoutGuide *safeAreaLayoutGuide; @property(readonly) NSLayoutAnchor *widthAnchor, *heightAnchor;
 @end
 @interface NSLayoutAnchor (Main) - (NSLayoutConstraint *)constraintEqualToConstant:(CGFloat)c; - (NSLayoutConstraint *)constraintEqualToAnchor:(id)o constant:(CGFloat)c; @end
-@interface UIColor (Main) + (UIColor *)colorWithWhite:(CGFloat)w alpha:(CGFloat)a; @property(class, readonly) UIColor *whiteColor; @end
+@interface UIColor (Main) + (UIColor *)colorWithWhite:(CGFloat)w alpha:(CGFloat)a; + (UIColor *)colorWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a; + (UIColor *)colorWithDynamicProvider:(UIColor *(^)(UITraitCollection *t))p; @property(class, readonly) UIColor *whiteColor; @end
 @interface UIImage : NSObject + (UIImage *)systemImageNamed:(NSString *)n; @end
 @interface UIAction : NSObject + (instancetype)actionWithHandler:(void (^)(__kindof UIAction *a))h; @end
 typedef NS_ENUM(NSInteger, UIButtonConfigurationCornerStyle) { UIButtonConfigurationCornerStyleCapsule = 4 };

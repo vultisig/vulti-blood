@@ -1,8 +1,16 @@
 namespace app.phone_media
 
 // Accessed on the UI thread. Never call UIKit while holding the inbox lock.
+/// Whether a sheet of ours is in the way. A question of the system's that nobody has answered is not one: its page was left, it is told `Cancelled`, and it must not
+/// keep what the person asks for now from coming.
+fn taken(q: Queue) -> bool needs { app.PhoneSheets } {
+    let .Some(p) = q.inbox.with_mutex({ mut box => box.sheet }) else { return false }
+    if p.kind == .Notify || p.kind == .Permit || p.kind == .Network { stop_sheet(q, p.ticket, true); return false }
+    true
+}
+
 pub fn pick(q: Queue, most: u64, camera: bool = false) -> u64 needs { app.PhoneSheets } {
-    if most == 0 || most > 20 || (camera && most != 1) || q.inbox.with_mutex({ mut box => box.sheet.is_some() }) { return 0 }
+    if most == 0 || most > 20 || (camera && most != 1) || taken(q) { return 0 }
     let handle = app.PhoneSheets.open(most, camera)
     if handle == 0 { return 0 }
     let ticket = reserve(q)
@@ -11,7 +19,7 @@ pub fn pick(q: Queue, most: u64, camera: bool = false) -> u64 needs { app.PhoneS
 }
 
 pub fn save(q: Queue, move job: ui_shell.jobs.Job) -> u64 needs { app.PhoneSheets } {
-    if q.inbox.with_mutex({ mut box => box.sheet.is_some() }) { app.host.spent(move job); return 0 }
+    if taken(q) { app.host.spent(move job); return 0 }
     if !(job is .Save { .. }) { app.host.spent(move job); return 0 }
     let .Some(root) = app.PhoneSheets.temporary() else { app.host.spent(move job); return 0 }
     if !root.starts_with("/") || root == "/" { app.host.spent(move job); return 0 }
@@ -30,7 +38,7 @@ pub fn folder(q: Queue, ask: ui_shell.panel.Ask) -> u64 needs { app.PhoneSheets 
 }
 
 fn open_document(q: Queue, kind: ui_shell.panel.Kind, most: u64) -> u64 needs { app.PhoneSheets } {
-    if q.inbox.with_mutex({ mut box => box.sheet.is_some() }) { return 0 }
+    if taken(q) { return 0 }
     let handle = app.PhoneSheets.document(kind, most)
     if handle == 0 { return 0 }
     let ticket = reserve(q)
@@ -39,7 +47,7 @@ fn open_document(q: Queue, kind: ui_shell.panel.Kind, most: u64) -> u64 needs { 
 }
 
 pub fn preview(q: Queue, path: str) -> u64 needs { app.PhoneSheets } {
-    if path.is_empty() || q.inbox.with_mutex({ mut box => box.sheet.is_some() }) { return 0 }
+    if path.is_empty() || taken(q) { return 0 }
     let handle = app.PhoneSheets.preview(path)
     if handle == 0 { return 0 }
     let ticket = reserve(q)
@@ -48,7 +56,7 @@ pub fn preview(q: Queue, path: str) -> u64 needs { app.PhoneSheets } {
 }
 
 pub fn share_sheet(q: Queue, move job: ui_shell.jobs.Job) -> u64 needs { app.PhoneSheets } {
-    if q.inbox.with_mutex({ mut box => box.sheet.is_some() }) { app.host.spent(move job); return 0 }
+    if taken(q) { app.host.spent(move job); return 0 }
     let handle = match move job {
         .Share { what, at } => app.PhoneSheets.share(move what, at)
         other => { app.host.spent(move other); return 0 }
@@ -58,6 +66,9 @@ pub fn share_sheet(q: Queue, move job: ui_shell.jobs.Job) -> u64 needs { app.Pho
     q.inbox.with_mutex { mut box => box.sheet = .Some(Presented { ticket, handle, kind: .Activity }) }
     ticket
 }
+
+/// A sheet is up, or on its way, that stands on a decrypted copy.
+pub fn on_copy(q: Queue) -> bool { q.inbox.with_mutex({ mut box => if box.sheet is .Some(p) { p.kind == .Preview || p.kind == .Save || p.kind == .Activity } else { false } }) }
 
 pub fn stop_sheet(q: Queue, ticket: u64 = 0, cancelled: bool = false) needs { app.PhoneSheets } {
     let cleanup = false
@@ -158,7 +169,7 @@ pub fn poll(q: Queue, ticket: u64) -> Option<ui_shell.jobs.Answer> needs { app.P
 }
 
 pub fn scan(q: Queue) -> u64 needs { app.PhoneSheets } {
-    if q.inbox.with_mutex({ mut box => box.sheet.is_some() }) { return 0 }
+    if taken(q) { return 0 }
     let handle = app.PhoneSheets.scan()
     if handle == 0 { return 0 }
     let ticket = reserve(q)

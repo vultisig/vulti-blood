@@ -299,7 +299,8 @@ pub fn accepted(s: mac.sharing.State, member: str, ids: [str]) -> mac.sharing.St
 pub fn joined(s: mac.sharing.State, member: str, saves: [(str, u64)]) -> mac.sharing.State { let next = s.clone(); next.share_saves(member, saves); next }
 
 /// What a save says of itself: when it was made, and whether it is a change of a login.
-pub struct Says { at: u64, edit: bool }
+/// `of_one`: it is a deletion, or an agent's new password, and nothing at all without the login that it is for.
+pub struct Says { at: u64, edit: bool, of_one: bool = false }
 /// When a save was made, as its own device says, if that can be: not after it came here (`came`), nor after now. 0 where it says no time or one that cannot be, as
 /// of a clock that is wrong: then any end of the share by a person is the later one, and every device that takes it in says the same.
 pub fn says(o: app.session.Open, save: [u8], came: u64) -> Says fails { app.call.Fault } {
@@ -312,7 +313,7 @@ pub fn says(o: app.session.Open, save: [u8], came: u64) -> Says fails { app.call
     })?
     if b.len() != 9 { return Says { at: 0, edit: false } }
     let at = std.bytes.load_u64_le(b, 0)
-    Says { at: if at > came { 0 } else { at }, edit: b.byte(8) == 1 }
+    Says { at: if at > came { 0 } else { at }, edit: b.byte(8) == 1, of_one: b.byte(8) == 2 }
 }
 
 /// Of a frame that begins with entries, where they end.

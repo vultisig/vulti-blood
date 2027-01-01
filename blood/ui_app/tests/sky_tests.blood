@@ -284,7 +284,7 @@ test "sky: in a window as narrow as a phone's with the largest text it stays in 
                 on(mut s, mut now, 1.0)
                 let room = s.sky_room(w, h)
                 for r in room.clear { assert r.x >= 0.0 && r.x + r.w <= w && r.y >= 0.0 && r.y + r.h <= h }
-                if s.sky.scattered() == 1.0 { for (x, y, _) in s.sky.loose(room, s.badges()) { assert x > 10.0 && x < w - 10.0 && y > 10.0 && y < h - 10.0 } }
+                if s.sky.scattered() == 1.0 { for (x, y, _) in s.sky.loose(room, s.badges(), s.sky.spots(room)) { assert x > 10.0 && x < w - 10.0 && y > 10.0 && y < h - 10.0 } }
                 assert s.sky.ground(room).len() < 256
             }
         }
@@ -296,4 +296,141 @@ test "sky: a window that the processor draws has none of it, so that nothing sto
     s.by_processor = true
     on(mut s, mut now, 60.0)
     assert !s.sky_shown() && !s.sky_plays() && s.sky.at == 0.0 && s.round().under.is_empty() && !s.round().away && s.window_frames() == .None
+}
+
+/// Whether two scenes are drawn alike: every part and its place, its look and its words, every stroke and every box.
+fn alike(a: ui.Scene<app.Msg>, b: ui.Scene<app.Msg>) -> bool {
+    let p = a.slab.v.decl
+    let q = b.slab.v.decl
+    if p.len() != q.len() || p.strokes.len() != q.strokes.len() || p.paints.len() != q.paints.len() || p.bytes.len() != q.bytes.len() || p.canvases.len() != q.canvases.len() { return false }
+    for i in 0..p.len() {
+        if p.id[i] != q.id[i] || a.rect_of(p.id[i]) != b.rect_of(q.id[i]) || p.styles[p.style[i].to_u64()] != q.styles[q.style[i].to_u64()] { return false }
+    }
+    for i in 0..p.bytes.len() { if p.bytes[i] != q.bytes[i] { return false } }
+    for i in 0..p.strokes.len() {
+        let (x, y) = (p.strokes[i], q.strokes[i])
+        if std.simd.f32x4.to_array(x.ctrl) != std.simd.f32x4.to_array(y.ctrl) || std.simd.f32x4.to_array(x.end_w) != std.simd.f32x4.to_array(y.end_w) { return false }
+        let (m, n) = (std.simd.f16x4.to_array(x.ink), std.simd.f16x4.to_array(y.ink))
+        for k in 0u64..4u64 { if m[k].to_f32() != n[k].to_f32() { return false } }
+    }
+    for i in 0..p.paints.len() {
+        let (x, y) = (p.paints[i].mark, q.paints[i].mark)
+        if p.paints[i].node != q.paints[i].node || x.at != y.at || x.fill != y.fill || x.radius != y.radius || x.border_w != y.border_w || x.border_color != y.border_color { return false }
+    }
+    true
+}
+
+test "sky: what is kept while only the sky moves is the page that would be built anew, to the dot, and what happens is seen at once" {
+    for (w, h, main, other) in [(390.0f32, 844.0f32, false, 0u8), (390.0, 844.0, true, 0), (640.0, 760.0, true, 3), (1000.0, 700.0, true, 0), (195.0, 380.0, true, 0)] {
+        let s = watched(START)
+        s.has_main = main
+        if main { s.vaults = app.device.VaultInfo { active: 1, other } }
+        let a = app.walk.Walk.new(move s, "")
+        a.resize(w, h)
+        let t = watched(START)
+        t.has_main = main
+        if main { t.vaults = app.device.VaultInfo { active: 1, other } }
+        let b = app.walk.Walk.new(move t, "")
+        b.resize(w, h)
+        let turn = a.s.page_turn
+        a.send(.Now { at: 1 })
+        b.send(.Now { at: 1 })
+        assert a.s.page_turn > turn
+        let now = START
+        for i in 0..130 {
+            now += if i % 3 == 0 { 400000000 } else { 33000000 }
+            a.s.advance_motion(now)
+            b.s.advance_motion(now)
+            // Something happens now and then, and the page says so in the same picture.
+            if i % 40 == 39 { a.send(.Look { dark: i == 39 }); b.send(.Look { dark: i == 39 }) }
+            if i == 60 { a.s.notice = "Saved"; a.s.page_anew(); b.s.notice = "Saved" }
+            a.scene.invalidate()
+            let _ = a.scene.step_with(a.s, mut a.shell, ui.OutlineText {}, app.draw)
+            // The second has nothing that is kept.
+            b.scene.slab.v.reset_memo()
+            b.scene.draft.reset_memo()
+            b.draw()
+            assert alike(a.scene, b.scene) && (i != 60 || a.frame("Saved").is_some())
+        }
+    }
+}
+
+test "a locked window that nobody can see builds nothing anew for what comes by itself, and shows all of it once it is seen" {
+    let s = watched(START)
+    s.has_main = true
+    s.vaults = app.device.VaultInfo { active: 1 }
+    let w = app.walk.Walk.new(move s, "")
+    w.resize(390.0, 844.0)
+    let c = ui.Cmds.new<app.Msg>()
+    for seen in [true, false] {
+        w.s.sighted(seen)
+        for m in [app.Msg.Tick, .Now { at: 5 }, .Rang, .Sharing { msg: .Meet }] {
+            let turn = w.s.page_turn
+            app.on(mut w.s, m.clone(), mut c)
+            assert (w.s.page_turn > turn) == seen
+        }
+    }
+    w.scene.invalidate()
+    let _ = w.scene.step_with(w.s, mut w.shell, ui.OutlineText {}, app.draw)
+    w.s.notice = "Saved"
+    w.s.page_later()
+    w.scene.invalidate()
+    let _ = w.scene.step_with(w.s, mut w.shell, ui.OutlineText {}, app.draw)
+    assert w.frame("Saved").is_none()
+    // What a person does there, a screen reader's press for one, is shown at once.
+    let turn = w.s.page_turn
+    app.on(mut w.s, .Look { dark: true }, mut c)
+    assert w.s.page_turn > turn
+    w.s.notice = "Copied"
+    w.s.page_later()
+    w.s.sighted(true)
+    w.scene.invalidate()
+    let _ = w.scene.step_with(w.s, mut w.shell, ui.OutlineText {}, app.draw)
+    assert w.frame("Copied").is_some()
+}
+
+/// The next picture, and whether the name of what was found is in it.
+fn looks(mut w: app.walk.Walk) -> bool {
+    w.scene.invalidate()
+    let _ = w.scene.step_with(w.s, mut w.shell, ui.OutlineText {}, app.draw)
+    w.tree().any({ n => n.text.contains("ada@elm") })
+}
+
+test "what Get found leaves the page in the turn that wipes it, also where nobody can see the window, and is not in the first picture that is seen again" {
+    let s = watched(START)
+    s.has_main = true
+    s.vaults = app.device.VaultInfo { active: 1 }
+    let w = app.walk.Walk.new(move s, "")
+    w.resize(390.0, 844.0)
+    assert !looks(mut w)
+    w.s.got = .Some([app.quick.Found { site: "elm.example", username: "ada@elm.example", password: "TEST-only-1" }])
+    w.s.asked = "elm.example"
+    w.s.page_anew()
+    assert looks(mut w)
+    w.s.sighted(false)
+    w.s.page_later()
+    assert looks(mut w)
+    // As a tick does it that nobody sees.
+    w.s.page_later()
+    w.s.drop_found()
+    assert !looks(mut w) && w.frame("Unlock").is_some()
+    w.s.sighted(true)
+    assert !looks(mut w) && w.frame("Unlock").is_some()
+}
+
+test "sky: on a phone whose ground goes under the bars it lies round the rings from the first picture on, before anybody touched the screen" {
+    let s = watched(START)
+    s.w = 390.0; s.h = 751.0; s.tall = 751.0
+    s.on_screen(390.0, 844.0, 0.0, 59.0)
+    let now = START
+    // The badges out in the page: their places are found for the ground that is drawn.
+    for _ in 0..60 { on(mut s, mut now, 1.0); if s.sky.scattered() == 1.0 { break } }
+    let room = s.sky_room(390.0, 844.0)
+    let (x, y, _) = s.shield()
+    assert room.x == x && room.y == y + 59.0
+    assert s.sky.scattered() == 1.0 && s.sky.spots_for != 0
+    let kept = s.sky.spots(room)
+    s.sky.spots_for = 0
+    let found = s.sky.spots(room)
+    for i in 0u64..7u64 { assert kept[i] == found[i] }
 }

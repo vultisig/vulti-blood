@@ -126,6 +126,7 @@ pub fn add_in(base: str, e: vault.entry.Entry, note_key: [u8], now: u64) -> str 
 /// The same, and its file without the ending.
 pub fn add_at(base: str, e: vault.entry.Entry, note_key: [u8], now: u64) -> (str, str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let .Some(main) = app.stored.sure_read("$base/vault.bin")? else { fail app.call.Fault { tag: app.call.OTHER, why: "No vault on this device" } }
+    if base == "main" && app.beside.in_doubt(main)? { fail app.call.Fault { tag: app.call.OTHER, why: app.stored.MAIN_DOUBT } }
     let v = app.stored.vault_from(main)?
     defer app.call.end(v)
     let f = app.session.frame(e)
@@ -585,12 +586,13 @@ pub fn done(hashes: [str]) needs { app.device.Disk } {
 /// These saves are in the vault: gone here, with what lies beside them.
 pub fn drop(names: [str]) needs { app.device.Disk } { for n in names { for end in ["bin", "note", "meta", "notes"] { app.device.Disk.remove("$FOLDER/$n.$end") } } }
 /// The saves that are known to be in the vault go (`dropDone`). How many.
-pub fn drop_done() -> u64 needs { app.device.Disk } {
+pub fn drop_done() -> u64 needs { app.device.Disk } { let log: Option<std.Set<str>> = .None; drop_done_by(mut log) }
+/// `log`: the records of this device's copy of the log, for as long as it is the same (30 ms to read with 10,000 logins).
+pub fn drop_done_by(mut log: Option<std.Set<str>>) -> u64 needs { app.device.Disk } {
     let known = done_list()
     if known.is_empty() { return 0 }
     let gone: Vec<str> = []
     // A member's may be on that list because another device has it, where it waits: it goes once its record is in the vault's log.
-    let log: Option<std.Set<str>> = .None
     for c in carried() {
         if !known.contains(c.hash) { continue }
         if !c.member.is_empty() {

@@ -38,6 +38,8 @@ pub struct Flow {
     bare: str = ""
     /// When a frame last came and went, and how many had: the link's `ping` and its end.
     heard: Mark = Mark {}
+    /// How much had come by it when a person last asked something (`App.mark_asked`); none: nothing was asked since it began.
+    came_then: Option<u64> = .None
     /// How much had come by the link when this device woke last; none: it has not slept since the link began.
     before: Option<u64> = .None
     spoke: Mark = Mark {}
@@ -500,7 +502,19 @@ pub fn App.linked_to(s: App, id: u8) -> bool {
     false
 }
 
-fn Flow.is_silent(f: Flow, id: u8, since: u64) -> bool { f.turn == .Linked && f.peer == id && f.heard.at != 0 && f.heard.at <= since }
+fn Flow.is_silent(f: Flow, id: u8, since: u64) -> bool { f.turn == .Linked && f.peer == id && f.heard.is_silent(f.came_then, since) }
+/// Nothing came after `since`. The clock is of whole seconds, and on a network at home the answer is there in the same one: what had come as it was asked tells the two apart.
+pub fn Mark.is_silent(m: Mark, asked: Option<u64>, since: u64) -> bool { m.at != 0 && (m.at < since || m.at == since && asked == .Some(m.count)) }
+/// Said before an ask goes out: what comes by a session after that is a sign that it goes.
+fn App.mark_asked(mut s: App) {
+    let at = s.items.split.owed_since(s.now)
+    if at == s.sharing.auto.owed_at { return }
+    s.sharing.auto.owed_at = at
+    if at == 0 { return }
+    s.flow.came_then = .Some(s.flow.ch.got)
+    for l in mut s.sharing.links { l.came_then = .Some(l.ch.got) }
+    for r in mut s.sharing.auto.runs { r.came_then = .Some(r.ch.got) }
+}
 /// There is a link with that device, and nothing has come by it after `since`.
 pub fn App.has_silent(s: App, id: u8, since: u64) -> bool { s.flow.is_silent(id, since) || s.sharing.links.any({ l => l.is_silent(id, since) }) }
 /// Ends it. False: something has come, or there is none.
@@ -630,40 +644,48 @@ fn listed(move b: std.bytes.Bytes) -> Vec<Vec<u8>> fails { app.call.Fault } {
     out
 }
 
-/// The order in which the open vault's log sends them: what waits for the owner behind the login it is of. With few records, of which one waits or is not looked at yet, all go
-/// in one delta; else each of the few goes alone.
+/// The order in which the open vault's log sends them: what waits for the owner behind the login it is of, and of a few the smallest first.
 pub fn in_order(s: App, parts: [Vec<u8>]) -> Vec<Vec<u8>> fails { app.call.Fault } {
+    if parts.is_empty() || parts.len() == 1 && parts[0].len() <= SMALL { return parts.to_vec() }
+    let read = s.open.shows_all()?
+    if read && s.open.contents.pending.is_empty() { return put_last(parts, [])? }
+    // So many are opened for it only as they are read: more than these in a log that is not read is a first sync that still comes in, and each takes 0.4 ms here.
+    if !read && parts.len() > 1 && app.session.log_size(s.open.stored.log)? > s.open.contents.log_of + UNREAD_MOST { return parts.to_vec() }
+    let last: Vec<Vec<u8>> = []
+    for p in parts { for b in app.aside.parted(s.open.unlocked, p)?.1 { last.push(b.clone()) } }
+    put_last(parts, last)?
+}
+/// The same of the log of a locked device, which opens none of it: `last` are those that it cannot answer for.
+pub fn put_last(parts: [Vec<u8>], last: [Vec<u8>]) -> Vec<Vec<u8>> fails { app.call.Fault } {
     let all = parts.to_vec()
     let few = all.len() == 1
-    if all.is_empty() || few && all[0].len() <= SMALL { return all }
-    if !s.open.shows_all()? {
-        if !few { return all }
-        // Not read here yet. Where none of the few is a save of a locked device or a member, nothing of them waits for the owner.
-        let each = small_first(all[0])
-        return if each.len() > 1 && app.aside.parted(s.open.unlocked, all[0])?.1.is_empty() { each } else { all }
-    }
-    if s.open.contents.pending.is_empty() { return if few { small_first(all[0]) } else { all } }
-    // The records themselves, as they stand in the parts: what one would be sent that has all but them.
-    let most = app.auto.ids_of(summary_of(s.open.stored.log)?)
-    let waits: Vec<str> = [x.record.clone() for x in s.open.contents.pending]
-    most.records.retain { x => !waits.contains(x) }
-    let those: std.Set<str> = std.Set.new()
-    for p in parts_for(s.open.stored.log, most.whole())? { for x in app.link.read(p)?.raws("records") { those.insert(x.clone()) } }
-    let last: Vec<str> = []
+    if last.is_empty() { return if few && all[0].len() > SMALL { small_first(all[0]) } else { all } }
+    let late: std.Set<str> = std.Set.new()
+    for b in last { late.insert(std.enc.hex_str(b)) }
+    let end: Vec<str> = []
+    let tail = app.link.In {}
+    tail.set("retired", std.bytes.of_str("{}"))
     for p in mut all {
         let m = app.link.read(p)?
         let (stay, go): (Vec<str>, Vec<str>) = ([], [])
-        for x in m.raws("records") { if those.contains(x) { go.push(x.clone()) } else { stay.push(x.clone()) } }
+        for x in m.texts("records") { if late.contains(x) { go.push(x.clone()) } else { stay.push(x.clone()) } }
         if go.is_empty() { continue }
-        if few { return all }
-        m.set("records", std.bytes.of_str("[${std.text.join(stay, ",")}]"))
+        // Nothing goes before them.
+        if few && stay.is_empty() { return all }
+        m.set("records", app.link.texts_json(stay))
+        // What is retired goes behind what takes its place, and that may be among the last. (Of several parts it is in the first, as the core parts them.)
+        if few { for k in ["retired", "batches"] { if m.raw(k) is .Some(b) { tail.set(k, b) } }; m.set("retired", std.bytes.of_str("{}")); m.drop("batches") }
         p = m.whole()
-        for x in go { last.push(x.clone()) }
+        for x in go { end.push(x.clone()) }
     }
-    if few { return small_first(all[0]) }
-    if !last.is_empty() { all.push(std.bytes.of_str("{\"records\":[${std.text.join(last, ",")}],\"retired\":{}}")) }
+    if end.is_empty() { return all }
+    if few && all[0].len() > SMALL { all = small_first(all[0]) }
+    tail.set("records", app.link.texts_json(end))
+    all.push(tail.whole())
     all
 }
+
+const UNREAD_MOST: u64 = 500
 
 /// What fits the first packets of a connection that was quiet, packed: more waits a whole way there and back, or two.
 const SMALL: u64 = 16384
@@ -1056,6 +1078,8 @@ fn App.tell_own(mut s: App) needs { app.link.Link } {
     s.each_link() { mut s => if s.is_own_device() { s.tell_flow() } }
 }
 
+/// Several parts, or more records in one than `small_first` takes.
+fn is_long(parts: [Vec<u8>]) -> bool fails { app.call.Fault } { parts.len() > 1 || !parts.is_empty() && parts[0].len() > SMALL && app.link.read(parts[0])?.raws("records").len() > 16 }
 /// The same while the change is in the log and was not read here yet; and what had to wait for that.
 fn App.tell_unread(mut s: App) needs { app.link.Link } { s.tells_unread = true; s.tell_own(); s.tells_unread = false }
 fn App.tell_read(mut s: App) needs { app.link.Link } {
@@ -1085,8 +1109,8 @@ fn App.push_change(mut s: App) needs { app.link.Link } fails { app.call.Fault } 
     let now = summary_of(s.open.stored.log)?
     if now != had {
         let parts = parts_for(s.open.stored.log, had)?
-        // What goes in several parts has an order (`in_order`), which only a vault that was read can say.
-        if s.tells_unread && parts.len() > 1 { s.flow.has = .Some(move had); s.flow.told = 0; s.flow.unread = true; return }
+        // To put more than a few in their order each has to be opened (`in_order`): the reading does that, and not the window.
+        if s.tells_unread && is_long(parts)? { s.flow.has = .Some(move had); s.flow.told = 0; s.flow.unread = true; return }
         for p in in_order(s, parts)? {
             let d = app.link.message("delta")
             d.log("delta", p)

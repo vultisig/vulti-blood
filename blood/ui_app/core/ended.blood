@@ -1,0 +1,70 @@
+// Those who were members of this vault and are not any more, so that one that was away as it was removed is told when it comes. The shared record says only that an id is
+// gone, and not whose it was: the handshake would refuse it, and it would keep what it has without a word.
+// Each device notes them for itself, as it learns of the end: what it knew before against what it knows now. In the vault's own slot, and for the locked device beside
+// `members` in `roster.json`, in the writes that are made anyway. They go nowhere else, to no other device, and count for nothing but this one word.
+namespace app.ended
+
+/// A field of this app's own, that a released version reads past.
+pub const FIELD: str = "ended_members"
+const KEEPS: u64 = 7776000
+const MOST: u64 = 8
+
+/// `identity`: whole, or no handshake could be held to it. No name and no other key.
+pub struct Ended { id: str, identity: Vec<u8>, at: u64 }
+
+pub fn read(text: [u8]) -> Vec<Ended> {
+    let out: Vec<Ended> = []
+    let b = std.bytes.Bytes.new()
+    b.push_str("{\"all\":")
+    b.push_bytes(text)
+    b.push_byte('}')
+    let all = try { app.link.read(b.view_of())? } catch { app.call.Fault { .. } => return out }
+    for t in all.raws("all") {
+        if out.len() == MOST { break }
+        try {
+            let m = app.link.read(std.bytes.of_str(t))?
+            let (id, identity) = (m.maybe("id") ?? "", m.bytes("identity")?)
+            if app.inbox.is_member_id(id) && identity.len() == app.adding.WHOLE { out.push(Ended { id, identity, at: app.beside.number(m, "at") }) }
+        } catch { app.call.Fault { .. } => () }
+    }
+    out
+}
+pub fn text(all: [Ended]) -> str {
+    let t = ""
+    for e in all { t.push("${if t.is_empty() { "" } else { "," }}{\"id\":\"${e.id}\",\"identity\":\"${std.enc.base64_str(e.identity, .Standard)}\",\"at\":${e.at}}") }
+    "[$t]"
+}
+
+pub fn in_vault(s: app.stored.Stored) -> Vec<Ended> { for o in s.others { if o.0 == FIELD { return read(std.bytes.of_str(o.1)) } }; [] }
+pub fn put(mut s: app.stored.Stored, all: [Ended]) {
+    s.others.retain { o => o.0 != FIELD }
+    if !all.is_empty() { s.others.push((FIELD.clone(), text(all))) }
+}
+pub fn beside(k: app.link.In) -> Vec<Ended> { if k.raw(FIELD) is .Some(t) { read(t) } else { [] } }
+
+/// The ids and identities of a list of members as it lies in `roster.json`, and of the vault's own.
+pub fn kept(all: [str]) -> Vec<(str, Vec<u8>)> {
+    let out: Vec<(str, Vec<u8>)> = []
+    for t in all { try { let m = app.link.read(std.bytes.of_str(t))?; out.push((m.maybe("id") ?? "", m.bytes("identity")?)) } catch { app.call.Fault { .. } => () } }
+    out
+}
+pub fn members(c: app.session.Contents) -> Vec<(str, Vec<u8>)> {
+    let out: Vec<(str, Vec<u8>)> = []
+    if c.shared is .Some(s) { for m in s.members { if m.kind == "phone" && !m.identity.is_empty() { out.push((m.id.clone(), m.identity.clone())) } } }
+    out
+}
+
+/// `had`, and who was among `before` and is not among `now_there`. One that is a member again by another id is none of them: that one counts.
+pub fn noted(had: [Ended], before: [(str, Vec<u8>)], now_there: [(str, Vec<u8>)], now: u64) -> Vec<Ended> {
+    let out: Vec<Ended> = []
+    for e in had { if now < e.at.saturating_add(KEEPS) && !among(now_there, e.id, e.identity) && !out.any({ x => x.id == e.id }) { out.push(Ended { id: e.id.clone(), identity: e.identity.clone(), at: std.num.min(e.at, now) }) } }
+    for b in before {
+        if b.1.len() != app.adding.WHOLE || !app.inbox.is_member_id(b.0) || among(now_there, b.0, b.1) || out.any({ x => x.id == b.0 }) { continue }
+        out.push(Ended { id: b.0.clone(), identity: b.1.clone(), at: now })
+    }
+    // The newest stay.
+    out.sort_by { a, b => b.at.cmp(a.at) }
+    out.truncate(MOST)
+    out
+}
+fn among(all: [(str, Vec<u8>)], id: str, identity: [u8]) -> bool { all.any({ m => m.0 == id || app.pair.same(m.1, identity) }) }

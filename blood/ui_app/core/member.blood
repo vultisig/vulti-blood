@@ -363,7 +363,8 @@ pub fn store(sealed: [u8], version: u64, seq: u64) -> bool needs { app.device.Di
 }
 /// After a Get's user check, before its lookup (`QuickRefresher.member`). What does not count is deleted.
 pub fn refresh() -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
-    let w = waits() ?? { return false }
+    let there = app.device.Disk.read(PENDING) ?? { return false }
+    let w = waits_in(there.clone()) ?? { return false }
     // Whose it is cannot be told now: at the next Get.
     if app.device.Disk.checked_read(SHIP).is_none() || app.device.Disk.checked_read(app.stored.MAIN).is_none() { return false }
     let went: Result<bool, app.call.Fault> = try {
@@ -378,7 +379,8 @@ pub fn refresh() -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc
     }
     // The check did not cover the key: at the next Get.
     if went is .Err(e) { if e.tag == 7 { return false } }
-    app.device.Disk.remove(PENDING)
+    // To open it takes a while, and a newer one may have come meanwhile: that is for the next Get.
+    if app.device.Disk.read(PENDING) == .Some(there) { app.device.Disk.remove(PENDING) }
     went is .Ok(true)
 }
 

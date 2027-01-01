@@ -28,6 +28,10 @@ pub service Link {
     /// relay). `round`: another number after a lock or an unlock: it is found under a new name from then on. `hurry`: a
     /// person waits: dial at once.
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]);
+    /// Those of `dial` that are dialled again so many milliseconds after each end, all each round.
+    fn often(_ids: [u8], _ms: u64) {}
+    /// Those of `dial` that are dialled by one library at a time: nobody waits for them.
+    fn single(_ids: [u8]) {}
     /// The local network may be used from now on. A way that has it since it began takes no notice.
     fn near() {}
     /// The computer slept and runs again (`Road.woke`), and the app came to the front (`Road.front`).
@@ -133,6 +137,8 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
     fn way(sid: str) -> str { way.way(sid) }
     // Port 47824 (Road.auto).
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) { way.auto(host, guest, round, hurry, dial) }
+    fn often(ids: [u8], ms: u64) { way.often(ids, ms) }
+    fn single(ids: [u8]) { way.single(ids) }
     fn near() { way.near() }
     fn woke() { way.woke() }
     fn slept() -> u64 { way.slept() }
@@ -189,6 +195,8 @@ pub layer Either(way: Option<road.Road>, held: app.net_identity.Held, store: ui_
     fn not_found(sid: str) -> bool { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.not_found(sid) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.not_found(sid) } } }
     fn way(sid: str) -> str { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.way(sid) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.way(sid) } } }
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.auto(host, guest, round, hurry, dial) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.auto(host, guest, round, hurry, dial) } } }
+    fn often(ids: [u8], ms: u64) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.often(ids, ms) } } }
+    fn single(ids: [u8]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.single(ids) } } }
     // The tests' driver, which alone has a folder here, says with its letters which ways there are: `i` or `tr` is without the local network to the end, or
     // two on one machine would never use the relay (blood/ui_app/main.blood, VULTI_NET).
     fn near() { if !root.is_empty() { return }; if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.near() } } }
@@ -249,6 +257,11 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
         let t = ""
         for m in all { t.push("${m.0}${if m.2 { " tailcat" } else { "" }}${if m.3 { " iroh" } else { "" }};") }
         std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("more.$called", std.bytes.of_str(t)))
+    }
+    fn single(ids: [u8]) {
+        let t = ""
+        for i in ids { t.push("$i ") }
+        std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("single.$called", std.bytes.of_str(t)))
     }
     // A test puts "full.<name>" there while nothing leaves.
     fn room(_sid: str, _host: bool) -> bool { std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { f.get("full.$called").is_none() }) }
@@ -763,7 +776,7 @@ pub fn Channel.turned(c: Channel, told: str) -> bool needs { Link } { if c.host 
 
 /// The messages of the protocol that this app knows, or has to refuse. One of another name comes from
 /// a newer app and is passed over (docs/APP-PROTOCOL.md); so is `ping`, which says only that it came.
-const KNOWN: [str; 103] = ["help_done", "error", "confirmed", "assigned", "roster", "relay", "peer", "peer_offer", "peer_response", "peer_finish", "dealing",
+const KNOWN: [str; 104] = ["help_done", "error", "confirmed", "assigned", "roster", "relay", "peer", "peer_offer", "peer_response", "peer_finish", "dealing",
     "dealings", "share", "ready", "vault", "log", "saved", "done", "restore_request", "restore_vault", "add_request", "add_ready", "add_commit", "rename_request", "rename_ready",
     "rename_commit", "renamed", "rename_done", "unlock_request", "partial", "denied", "summary", "sketch", "fp", "delta", "changed", "bye",
     "emergency_request", "emergency_ready", "emergency_deal", "emergency_commit", "cosign_request", "cosign_ready", "cosign_key", "cosign_part", "cosign_done", "cosign_end", "cosign_none", "hello", "finish",
@@ -774,7 +787,7 @@ const KNOWN: [str; 103] = ["help_done", "error", "confirmed", "assigned", "roste
     "sync_hello", "sync_none", "device_hello", "device_package", "device_same", "device_more", "device_done", "inbox"
     "log_summary", "log_more", "log_sketch", "log_fp", "records", "activity_have", "activity", "blob_have", "blob_want", "blob", "blob_none", "share_hello"
     // Another person's device (core/share.blood).
-    "share_package", "share_denied", "share_removed", "share_progress", "share_done", "share_held"
+    "share_package", "share_denied", "share_removed", "share_progress", "share_done", "share_held", "share_left"
     "login_ask", "login_ask_end", "login_used"
     // Codes whose halves lie on two devices (core/pieces.blood).
     "code_piece", "code_piece_ack", "code_piece_code"

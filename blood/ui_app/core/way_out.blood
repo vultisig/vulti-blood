@@ -4,7 +4,7 @@ namespace app
 
 /// The released app's service, so that the two find each other on one network; Apple's bundles name it in NSBonjourServices, or the system refuses. Its port
 /// 47823 is one program's at a time: who comes second takes another and says which (road.blood, `known_as`).
-pub const NEARBY: str = "_vulti._tcp"
+pub const NEARBY: str = app.own_name.SERVICE
 
 /// Of a program over a test folder (walks, pair.sh, trio.sh, `window FOLDER`): the apps that a person runs on this network neither see it nor are looked for by it.
 /// The bundle names it too, for a test folder's window in a bundle.

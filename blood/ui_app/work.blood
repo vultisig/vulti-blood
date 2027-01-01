@@ -18,6 +18,7 @@ fn App.said(s: App, e: app.call.Fault) -> str {
         x if x == app.places.UNREAD_SAID => return s.t(app.places.UNREAD_SAID)
         x if x == app.stored.TAKEN => return s.t(app.stored.TAKEN)
         x if x == app.stored.MAIN_UNREAD => return s.t(app.stored.MAIN_UNREAD)
+        x if x == app.stored.MAIN_DOUBT => return s.t(app.stored.MAIN_DOUBT)
         "unknown device" => return s.t("Not one of your devices")
         // The disk took it not: no room, or it cannot be written (`stored.unwritten`).
         "not written" => return s.t("Not saved")
@@ -38,6 +39,7 @@ fn App.said(s: App, e: app.call.Fault) -> str {
 /// At launch.
 pub fn App.load(mut s: App) needs { app.device.Disk } {
     s.vaults = app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}
+    app.beside.mend_main()
     s.look_at_main()
     if s.unread { s.error = s.unread_said() }
     s.main_one = app.stored.main_one_device()
@@ -67,6 +69,7 @@ fn App.unread_said(s: App) -> str { s.t(if s.main_unread == .No { app.places.UNR
 fn App.drop_check(mut s: App) needs { app.device.Keys } { if std.mem.replace(mut s.let_key, false) && !s.open.there() { app.device.Keys.let_go() } }
 
 pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    s.page_later()
     s.now = app.device.Now.seconds()
     let waits: Vec<Do> = []
     s.copied_all = false
@@ -134,6 +137,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     if !s.own.wait { app.system.tell_told(mut s) }
     // What the turn itself began. Jobs that end have a bell; one is not waited for till the next.
     s.hand_out()
+    s.paint_vault()
     s.vault_turn()
     s.cover_due()
     s.fit_list()
@@ -310,7 +314,7 @@ fn App.got_it(mut s: App, site: str, move got: Option<Vec<app.quick.Found>>, dec
     let .Some(found) = move got else { return }
     let all = move found
     // The look took what had come from the owner (`app.member.refresh`), and with it who the owner's devices are now.
-    if s.sharing.ship.is_some() { s.todo.push(.Sharing { work: .Unsynced }) }
+    if s.sharing.ship.is_some() { s.todo.push(.Sharing { work: .Unsynced }); app.auto.used(mut s) }
     app.throttle.record(!all.is_empty())
     if !s.at_locked_home() || s.fields[GET].value.trim() != site { app.quick.wipe(mut all); return }
     s.drop_found()
@@ -358,7 +362,7 @@ fn App.cover_due(mut s: App) { if s.lock_due() { s.screen = .Loading } }
 /// Locks now. Nothing holds it up: no answer that is missing, no disk that is full.
 pub fn App.lock(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     // Asked for twice in one turn: it is locked.
-    if !s.open.there() { s.leave_unlock(); return }
+    if !s.open.there() { s.end_found(); s.leave_unlock(); return }
     // One that waited in its turn has waited enough.
     s.patience = if s.lock_from != 0 && s.now >= s.lock_from + LOCK_WAITS { 0 } else { LOOKS }
     let since = if s.lock_from != 0 { s.lock_from } else { s.now }

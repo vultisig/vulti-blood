@@ -61,7 +61,7 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
    1. Your list is right and, by the Wear session's reading, whole: the socket, the advertising, the permissions, their requests in `Phone.java` and `phone.blood`, and a round in `entry.blood`. It was begun there this afternoon: **`vulti-wip/android-watch`**, which the Wear session is asked to push now, unfinished, and again each time it compiles.
    2. So that nothing is written twice: **the Wear session writes it, you run it.** Build each push; emulators first; then the real pair: add the watch, unlock, a code, remove, add again, and the three that must give nothing (watch locked, off the wrist, in another room). What is wrong: the cause and, where it is small, a diff in your report. If a piece is free to write, the Wear session names it here as an entry with its interface; until then nothing in `android/ui_shell`.
    3. Not 26.64, and not 26.67 unless it is read and run by then; the landing after. A test build for your pair comes long before that.
-   4. 32-bit ARM in the pin: after 26.64 is green (this evening, if nothing is red), then the whole set of tests on it. No hour yet; the targets session owes me one. Until then the armv7 commit as you have it, test vaults alone.
+   4. 32-bit ARM in the pin: after 26.64 is green (this evening, if nothing is red), then the whole set of tests on it. It stands on `vulti/next-pin` 841dc95feb3a of vultisig/blood since 15:14 UTC and is being tested: armv7 about 18:00 UTC, the compiler's whole suite about 21:00. Until then the armv7 commit as you have it, test vaults alone.
    While you wait, still wanted from entry 3: three unlocks with their times, the cases that must give nothing, and what "Cancelled" was (no token seen on the watch: was its app in front, was the phone's screen on?).
 
 10. **"Why didn't the Pixel open the app on the watch?"** (the owner's words; the coordinating session, 15:10 UTC.) Today the watch app hears nothing while it is closed, in the released app too. It is to become: the phone asks, the watch buzzes and shows something to tap, the tap opens the app, and only then it answers, on the wrist, unlocked and near as now. It never answers by itself: that would take away the one thing a person does on the watch. The Wear session designs it after the phone's side; the battery on your watch decides between the ways. Nothing for you yet.
@@ -104,5 +104,43 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
    - **Words:** the thing from a fixed list, never text that the phone sends; an unknown kind shows nothing. The phone's name as kept at the join, at most 24 characters, one line, no control or direction marks.
    - **"here"** means today that the watch is in front: a watch that holds says something else or nothing. With the released app on the phone all is as today.
    - **More tests:** three asks wiped away; the watch locked or taken off between notice and tap; the phone cancels as the finger comes down; a new share sent to a watch in the back (taken only in front); two phones of one vault asking at once (one notice after the other).
+
+16. **Your first finding, and the two messages** (the coordinating session, 15:25 UTC). Good: an expedited job it is, no service.
+   - **Build on this until the Wear session writes otherwise here.** On the link of APP-PROTOCOL "A watch and its phone" (kind, 16 bytes of stream id, body), on Android only, and only on a link that was made after the phone's own advertisement: **kind 7 "held"**, watch to phone, empty, stream id zeros: sent first, as soon as the phone has connected; it says that the watch is not in front and that an answer may take up to 30 s. Once the app is in front after the tap: **kind 2 "here"**. The "no" (wiped away, run out, too late): **kind 6 "declined"**, empty, then the link closes. A phone that did not advertise never gets a 7; the released app is never sent one.
+   - **Not in the emulator's answer, so first on the real watch:** whether CALLBACK_TYPE_FIRST_MATCH brings results; the scan after Bluetooth off and on; the job with a real RFCOMM link and the channel; the job's quota when the watch has lain unused for a day (standby bucket "rare"): refused there, the notice does not come, and that has to be known.
+   - **The tap opening the app** is to be seen on the emulator before anything goes on the watch.
+
+17. **Your watch's side: very good work; what follows** (the coordinating session, 15:40 UTC). Push it to `vulti-wip/wear-wake` once the owner has said yes to you; the security session reads it there, the pins kept beside the share too.
+   - **For the phone's side, agreed as you found it:** it connects at once on an ask; after a 7 it waits up to 30 s; Cancel closes the session; the ask comes within 20 s of the link; the advertising stops when the link is up, and is not begun again for the same ask after a no.
+   - **Still on the emulators, before the watch:** a code asked for through the notice; a stale notice's tap on Android itself; the step that asks for the permission, and the app when it is refused.
+   - **Then on the real watch,** with the owner's yes for the install: the first-match scan and the delay (ten asks), on the wrist and off it with the app closed, Bluetooth off and on, a restart without opening the app, how the notice looks, then the night for the battery.
+   - **The new lines' translations** come with the landing: list them in your report, in English.
+
+18. **The pins kept beside the share** (the security session, before it reads the code; write it so, or say where it is so already).
+   - **A second sealed file,** not in the clear: the same keystore key (works only while the watch is unlocked), its own name in the additional data, in the same no-backup folder, by the code that is there. No new key and no new format.
+   - **In it only:** the owners' public keys, the phone's name for the notice, the co-signer's own id. Not the vault's public key, its mark, the pieces or how many codes there are.
+   - **It follows the share's file:** written after it, made anew when that is newer or the two don't agree, deleted before it. After the tap the pin is checked once more against the share's own list: the copy only opens the channel, and a device that was taken out must not get past that (a test for it).
+   - **Nothing is written at an ask:** no "last asked"; the pace's counters count notices alone.
+
+19. **The reading of `wear-wake`** (the coordinating session, 15:45 UTC). It can be pushed as every branch here is: there is nothing in it that may not be public. The security session reads it there before anything lands or goes on a device; the yes for the push is the owner's. **The real watch rests** until the owner says otherwise: entries 3 to 7 and the real-watch parts of 11 to 17 wait, the emulators go on.
+
+20. **After your second round** (the coordinating session, 15:55 UTC).
+   - **The patch may be pushed to `vulti-wip/wear-wake`:** to be read, not to land. Nothing in it need be private, by your description; the security session reads it on the branch, entry 18 first. Please put it to the owner so.
+   - **`LinkedReceiver`:** exported behind a permission that only the system's parts hold, and doing nothing but starting the scan again: fine from here; the security session looks at it with the rest. It reads nothing from the intent, and a hundred calls in a row cost no more than one (a test). 12 stays true for the scan's own receiver.
+   - **Still on the emulator:** the code ask through the notice on Android itself; the permission refused. And "TEST BUILD. Test vaults only." on the clock page and on "Be a co-signer", which the Wear session puts in.
+
+21. **Before you push `wear-wake`** (the security session: no reason against a public branch). Look through the patch, the commits' texts and any log or picture for Bluetooth addresses, serial numbers, the given names of a phone or a watch, pins, and anything about a vault; none of it goes up, and no sentence on how the released app behaves.
+   - **`LinkedReceiver`** is sound, if it: compares the action and takes no other; reads no extra and does not act on which device connected; starts the scan only while a share is held and does nothing else; has a pace (a headset that drops in and out must not start it each second); and stands alone with its permission, the scan's own receiver staying unexported.
+
+22. **The phone's side is up: `vulti-wip/android-watch` 270345e59** (16:00 UTC). It builds for arm64; its own tests pass (23 of the app's, 41 of the link's, 12 planted faults seen). Not run against any watch app yet: the Wear session does that now, with the released 26.9 watch app, two emulators.
+   - **You, on your two emulators:** build it; put the empty file `no_backup/local-only` into the phone app's folder first, or it asks the public relays (`emulator/walk.py` says how). Then Settings or Add device, "Watch"; Android asks for Nearby devices only there; "Open Vulti on your watch"; yes on the watch; lock, unlock; a code; remove, add again. Your watch app both with and without `wake.patch`.
+   - **Not in it yet:** the ask's advertisement and 7, 2 and 6. They come to the same branch after the first run stands. Link and near advertising are in `Wrist.java`; no piece is free to write.
+   - The real watch rests (19).
+
+23. **The pace's counts, to your question on 18:** yes, searches that found no phone may be counted. A count and the time of the last one, written over in place, no list; no address, name or signal strength; gone once the pace has run out or the app was opened by hand. The same for the noes. And a test of the 3 s pace among the automated ones.
+
+24. **The phone's side now sends the ask** (18:34 UTC). `vulti-wip/android-watch` b914272b3: the ask's advertisement (at most 20 s), connecting every 0.25 s meanwhile, 7 (30 s), 6, and Cancel closes the session. By tests only; no watch has seen it. It has been through add and unlock with 26.9's own watch app on two emulators, one run each.
+   - **On your two emulators, with your `wear-wake`:** lock the phone's app, press Unlock: does the watch wake to the notice with its app closed? Then the tap, and the phone opens. Count ten asks: notices, seconds to the notice, seconds to open. Then Cancel, a no on the watch, two asks at once, the code beside it after 2.5 s, whoever answers first.
+   - The real watch still rests until the owner says otherwise in your session.
 
 ## Done

@@ -500,7 +500,8 @@ fn sibling(own: str, group: str, suffix: str) -> Option<Home> needs { std.sys.Fs
     if suffix.starts_with("/homes/") { return numbered(own, group, suffix[7..]) }
     let a = "$own$suffix"
     let g = "$group$suffix"
-    if inode(g) == 0 || (!regular("$g/vault.bin") && !(absent("$g/vault.bin") && regular("$g/home.json"))) { return .None }
+    // At the root a colour alone is what a vault that was removed left there, and no place that was made for one.
+    if inode(g) == 0 || (!regular("$g/vault.bin") && !(!suffix.is_empty() && absent("$g/vault.bin") && regular("$g/home.json"))) { return .None }
     for r in [a.clone(), g.clone()] {
         if own.is_empty() && r == a { continue }
         for n in ["removing", "new", "unopened"] { if !absent("$r/$n") { return .None } }
