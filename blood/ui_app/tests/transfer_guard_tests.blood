@@ -62,6 +62,20 @@ test "pairing blocks reject duplicates, gaps, forged progress and early saved" {
             assert (try host.new_saved(first_ack, 10)) is .Err(_)
             assert (try host.new_saved(saved, 11)) is .Err(_)
             assert !host.committed && !app.stored.has_main()
+            // Parts that go whole and packed: `saved` before all of them went, one that cannot be unpacked, and more of them than was said.
+            let whole = none()
+            defer whole.end()
+            whole.packed = true
+            whole.parts = [b"test".to_vec()]
+            assert (try whole.new_saved(saved, 12)) is .Err(e) && e.why == "Incomplete vault transfer"
+            let taker = none()
+            defer taker.end()
+            assert (try taker.new_records(app.link.read(b"{\"t\":\"log\",\"delta\":\"sgAA\",\"of\":1}")?, 13)) is .Err(_)
+            assert taker.parts.is_empty()
+            let one = app.link.read(b"{\"t\":\"log\",\"delta\":\"e30=\",\"of\":1}")?
+            taker.new_records(one, 14)?
+            assert (try taker.new_records(one, 15)) is .Err(_) && taker.parts.len() == 1
+            assert !whole.committed && !taker.committed && !app.stored.has_main()
         }
     } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
 }
