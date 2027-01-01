@@ -140,9 +140,8 @@ fn codes_found(mut s: App) needs { app.device.Disk, key_shares.Vc } {
 fn code_picked(mut s: App) needs { app.device.Disk, key_shares.Vc } {
     let .Some(n) = s.found() else { return }
     let .Some(all) = s.got else { return }
-    let (site, username) = (all[n].site.clone(), all[n].username.clone())
     let w = code_who(s)
-    s.items.split.picked(site, username, w, s.now)
+    s.items.split.picked(all[n], w, s.now)
 }
 
 /// A browser's Get while locked: each login's half waits until it is filled (BrowserService.swift 256).

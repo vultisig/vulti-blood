@@ -267,6 +267,41 @@ test "two devices, both locked: Get on one shows an ask on the other, which show
     } catch { e => app.auto_tests.why(e) } }
 }
 
+test "two logins for one site, both devices locked: the one opened from the list is asked for, at once and long after the Get; the one not opened is not" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        with_code(mut t.a, "elm.example", "ada", T0 + 10, false)
+        with_code(mut t.a, "elm.example", "bob", T0 + 11, false)
+        t.rounds(4)
+        app.adding_tests.lock(mut t.a, t.wire)
+        app.adding_tests.lock(mut t.b, t.wire)
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.rounds(6)
+        app.adding_tests.lock(mut t.a, t.wire)
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(6)
+        for wait in [2u64, 75] {
+            gets(mut t.b, "elm.example", t.wire)
+            t.pass(wait)
+            assert t.a.w.s.items.asked.piece.is_none() && t.b.w.s.items.split.sent.is_empty()
+            let n: u64 = 9
+            if t.b.w.s.got is .Some(all) { for i in 0..all.len() { if all[i].username == "bob" { n = i } } }
+            t.b.w.send(.Pick { n })
+            t.pass(3)
+            assert t.b.seen().contains("open Vulti there") && t.a.seen().contains("bob · 2FA")
+            assert t.a.w.press("Show code") == ""
+            t.rounds(3)
+            assert t.b.seen().contains(good(t.b)) && !t.b.seen().contains("open Vulti there")
+            t.a.w.send(.Items { msg: .Settled })
+            assert t.a.w.press("Done") == ""
+            t.pass(2)
+            t.b.w.send(.Done)
+        }
+        t.end()
+    } catch { e => app.auto_tests.why(e) } }
+}
+
 test "one open, one locked: the open one shows its whole code; the ask outlives its Lock, the code does not" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.auto_tests.Three.new(2, false)?
