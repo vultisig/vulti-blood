@@ -25,7 +25,7 @@ fn draw_ground(s: App, mut v: ui.View<Msg>, c: app.look.Ink, width: f32, height:
         v.stack("ground", ui.Box.fill()) { mut v =>
             v.rect("wash", ui.Box { style: v.style(ui.Style { gradient: .Some(g) }), w: .Fill, h: .Fill })
             v.decorative()
-            if s.at_door() && !s.using_get() { lattice(s, mut v, c, width, height); draw_sky(s, mut v, c, width, height) }
+            if s.at_door() && !s.using_get() { kept(s, mut v, "lattice", c) { mut v => lattice(s, mut v, c, width, height) }; draw_sky(s, mut v, c, width, height) }
         }
     }
 }
@@ -90,6 +90,22 @@ fn Orbit.step(mut o: Orbit, now: u64) {
 
 // How fast the steady rings go, in radians a second (`app.sketch.planets`).
 const PACES: (f32, f32) = (0.26179939, -0.15707963)
+
+/// Something happened that a page may show.
+pub fn App.page_anew(mut s: App) { s.page_turn += 1 }
+
+/// A part of the home that only what happens can change: while nothing but the sky moves it is put there as it was, neither built nor laid out nor measured anew.
+/// What `body` shows has to follow from the state alone, never from the clock (`orbit`, `sky`, `wave.progress`).
+@inline
+fn kept(s: App, mut v: ui.View<Msg>, key: str, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
+    let stamp = s.page_turn
+    for x in [s.w, s.h, s.tall, c.primary.r, c.text.r] { stamp = ui.stamp_mix(stamp, x.to_bits().to_u64()) }
+    for x in [s.still, s.by_processor, s.wave.live && s.wave.home && s.wave.back, s.home_moves(), s.sky_shown()] { stamp = ui.stamp_mix(stamp, if x { 1 } else { 0 }) }
+    if v.begin_memo(key, stamp) is .Some(g) {
+        body(mut v)
+        v.end_memo(move g)
+    }
+}
 
 /// The badges where they are at this moment: on the rings, with what the sky and a finger do to them.
 fn App.badges(s: App) -> [app.sky.Badge; 7] {
@@ -156,23 +172,25 @@ fn draw_sky(s: App, mut v: ui.View<Msg>, c: app.look.Ink, width: f32, height: f3
     if out > 0.0 {
         // A trail behind each badge that is on its way.
         let badges = s.badges()
-        let last = s.sky.loose(room, badges)
+        let spots = s.sky.spots(room)
+        let last = s.sky.loose(room, badges, spots)
         for j in 1u64..5u64 {
-            let was = s.sky.loose(room, badges, j.to_f32() * 0.09)
+            let was = s.sky.loose(room, badges, spots, j.to_f32() * 0.09)
             for i in 0u64..7u64 { all.push(app.sky.Ink { x0: last[i].0, y0: last[i].1, x1: was[i].0, y1: was[i].1, w: 5.0 - j.to_f32(), a: 0.36 * was[i].2 * (1.0 - j.to_f32() / 5.0), red: 1.0 }) }
             last = was
         }
     }
+    let inks = app.sketch.sky_inks(c)
     v.canvas_static("sky", ui.Size { w: width, h: height }) { mut g =>
         for i in all {
             if i.a <= 0.004 { continue }
-            g.line(ui.canvas.Pt.new(i.x0, i.y0), ui.canvas.Pt.new(i.x1, i.y1), ui.canvas.StrokeStyle { width: i.w, caps: if std.f32.abs(i.x1 - i.x0) + std.f32.abs(i.y1 - i.y0) < 0.2 { ui.CAP_ROUND } else { 0 }, ..ui.canvas.StrokeStyle.plain(app.sketch.sky_ink(c, i)) })
+            g.line(ui.canvas.Pt.new(i.x0, i.y0), ui.canvas.Pt.new(i.x1, i.y1), ui.canvas.StrokeStyle { width: i.w, caps: if std.f32.abs(i.x1 - i.x0) + std.f32.abs(i.y1 - i.y0) < 0.2 { ui.CAP_ROUND } else { 0 }, ..ui.canvas.StrokeStyle.plain(inks.of(i)) })
         }
     }
     v.decorative()
     if out > 0.0 {
         let loose = app.sketch.Sketch.new(c, s.dark)
-        loose.loose_badges(c, s.badges(), s.sky.loose(room, s.badges()), room.k)
+        loose.loose_badges(c, s.badges(), s.sky.loose(room, s.badges(), s.sky.spots(room)), room.k)
         app.sketch.show(mut v, "loose", loose, width, height, width)
         v.decorative()
     }

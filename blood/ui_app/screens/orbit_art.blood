@@ -27,17 +27,22 @@ fn Sketch.vault_mark(mut a: Sketch, c: app.look.Ink, x: f32, y: f32, scale: f32)
     a.gold = c.primary
     a.emblem(c,x,y,scale)
 }
-pub fn Sketch.vault_orbit(mut a: Sketch, c: app.look.Ink, dark: bool, round: Round, other: u8, progress: f32, gap: f32, unread: u64) {
+/// Which layers of the picture: all, or one of the three of it, each over the last. The home keeps the first and the last, which stand still but for a switch.
+@derive(Copy, Eq) pub enum Layer { All, Rings, Badges, Shields }
+pub fn Sketch.vault_orbit(mut a: Sketch, c: app.look.Ink, dark: bool, round: Round, other: u8, progress: f32, gap: f32, unread: u64, layer: Layer = .All) {
     let t = progress*progress*(3.0-2.0*progress)
     let pulse = std.f32.sin(t*3.14159265)
     let front = 0.5-0.5*std.f32.cos(t*3.14159265)
     let (x,y) = (160.0+gap,135.0f32)
     let swell = 1.0+0.095*pulse
-    for (r,alpha) in [(82.0f32,0.19f32),(100.0,0.085),(117.0,0.14)] {
+    if layer == .All || layer == .Rings { for (r,alpha) in [(82.0f32,0.19f32),(100.0,0.085),(117.0,0.14)] {
         a.track(x,y,r*swell,c.primary.with_alpha(alpha))
+    } }
+    if layer == .All || layer == .Badges {
+        a.under(c,round,x,y,swell)
+        a.round_badges(c,round,x,y,swell,0.19*pulse,1.0-0.22*pulse,15.5)
     }
-    a.under(c,round,x,y,swell)
-    a.round_badges(c,round,x,y,swell,0.19*pulse,1.0-0.22*pulse,15.5)
+    if layer == .Rings || layer == .Badges { return }
     let dx = 106.0+gap
     a.vault_mark(c,x+dx*(1.0-front),y+56.0*pulse,0.53+0.47*front)
     let b = c

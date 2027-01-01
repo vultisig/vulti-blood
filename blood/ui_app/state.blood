@@ -508,6 +508,8 @@ pub struct App {
     wave: Wave = Wave {}
     orbit: Orbit = Orbit {}
     sky: app.sky.Sky = app.sky.Sky {}
+    /// Goes on with everything that may change a page: all that happens but the clock of what moves by itself (`kept`).
+    page_turn: u64 = 0
     /// For how many seconds the home has moved since the window was last touched or changed (`rests`).
     untouched: f32 = 0.0
     frontmost: bool = true
@@ -688,6 +690,7 @@ pub fn App.clear_fields(mut s: App) {
 
 /// The vault is closed: `Lock` and the end of the app.
 pub fn App.close(mut s: App) {
+    s.page_anew()
     s.wants_third = false
     s.clear_backup()
     s.locks_after = false
@@ -1153,6 +1156,7 @@ const COPIED_FOR: i64 = 2
 const SECRET_FOR: u64 = 60000
 
 pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
+    s.page_anew()
     // What nobody did does not count as being there.
     if !(msg is .Now { .. } || msg is .Tick || msg is .LookIdle || msg is .Rang || msg is .Size { .. } || msg is .CopiedOver { .. } || msg is .Sys { .. }) { s.touched_at = s.now; s.untouched = 0.0 }
     // Work (including Inbox and Lock) changes the page by itself, and whatever message comes next is the first to see it.

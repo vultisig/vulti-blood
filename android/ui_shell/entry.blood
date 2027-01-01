@@ -358,6 +358,8 @@ fn phone_touch_focus(mut f: Front, kind: u32, focus: ui.Id) {
 
 fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -> u32 needs { app.phone.Java, ui.WindowHost, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
+    // Only a tick in which nothing else came leaves the home's still parts as they are (`kept`).
+    if ev.kind != ui.engine.EV_TICK { d.front.s.page_anew() }
     if ev.kind == END { app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
     let previous = phone_feedback(d.front.s, d.front.presence)
     let closing_paste = d.front.paste.is_some()
