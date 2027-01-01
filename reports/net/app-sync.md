@@ -38,7 +38,16 @@ device as soon as the change is in the log, before it is read here. By the relay
 
 What two logs of 10,000 that are alike cost when a session begins with one side locked: 34 to 35 KB each way, before 906.
 
-Everything cut off for 30, 36 or 45 s with a save or an ask meanwhile, 1,000 logins: from its being back to there, told first, by iroh at most 1,581 (12), by tailcat at most 3,979 (48). All came.
+Everything cut off for a while, a save 3 s before it is back, told first, 1,000 logins, tailcat, 12 pairs at once: from its being back to there. All 216 came.
+
+| away for | direct (18 each) | by the relay (36 each) | by a relay of 50 KB/s (18 each) |
+|---|---|---|---|
+| 30 s | 2,992 / 3,710 | 2,869 / 3,760 | 4,283 / 7,973 |
+| 36 s | 2,260 / 3,257 | 1,852 / 3,943 | 1,925 / 4,081 |
+| 45 s | 2,891 / 3,581 | 2,926 / 30,034 | 2,586 / 35,368 |
+
+The 30,034 and the 35,368 are one each; the next are 4,004 and 4,710. In both the tries to connect ran into their 10 s for some 25 to 30 s after the line was back; why is open. By iroh, saves and asks: at most 1,581 (12).
+`WHAT=save CUT=30,36,45 [NARROW=50] ... cut N`.
 
 ## Opened: from the list being there to in step with the other device, 1,000 logins
 

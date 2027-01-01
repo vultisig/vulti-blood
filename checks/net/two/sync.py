@@ -189,8 +189,8 @@ try:
         say(f"{way} a locked device asks, {'locked just before' if lock else 'begun locked'}, at rest for {rest:g} s{', by the browser' if door else ''}{f', the other away for {away:g} s more' if away else ''}: to the card on the other", got, N)
         if door: say(f"{way} Share to the code at the browser", back, N)
     elif part == "cut":
-        # Everything away for CUT=30,36,45 s, at once for all ways, after both were at rest; a save, or a locked device's ask for a code, 3 s before it is back. From its being back to the other device.
-        for what in ("save", "ask"):
+        # Everything away for CUT=30,36,45 s, at once for all ways, after both were at rest; a save, or a locked device's ask for a code, 3 s before it is back (WHAT=save or ask: that alone). From its being back to the other device.
+        for what in os.environ.get("WHAT", "save,ask").split(","):
             M = "ada@mail.example · 2FA"
             if what == "ask":
                 (a / "kit" / "code.json").write_text(json.dumps({"type": "add-code", "host": "www.amber.example", "username": "ada@mail.example", "text": "otpauth://totp/amber.example:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=amber.example"}))
