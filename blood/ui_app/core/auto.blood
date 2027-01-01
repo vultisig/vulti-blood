@@ -287,7 +287,7 @@ fn who_may(s: app.App, o: Own) -> std.bytes.Bytes needs { app.device.Disk } {
     for r in o.roster { if r.0 != o.me { all.push(r.1.clone()) } }
     for m in members(s) { all.push(m.identity.clone()) }
     // The main vault's devices may come as well.
-    if s.open.there() && !opened(s) { if main_own() is .Some(w) { for r in w.roster { if r.0 != w.me { all.push(r.1.clone()) } } } }
+    if s.open.there() && !opened(s) { if mains(s) is .Some(w) { for r in w.roster { if r.0 != w.me { all.push(r.1.clone()) } } } }
     app.pair.allowed(.Some(all))
 }
 
@@ -826,7 +826,7 @@ fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
 /// other one says that it hears it on this session as well: so this one goes on as the guest it would be there, and says no more than that. False: it is not so.
 fn turned(mut s: app.App, mut r: Run, m: app.link.In) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if opened(s) || !r.host || !m.yes("unlocked") || !m.yes("turn") { return false }
-    let .Some(o) = main_own() else { return false }
+    let .Some(o) = mains(s) else { return false }
     let id = id_of(o, r.pin)
     if id == 0 || app.beside.number(m, "device") != id.to_u64() || (m.maybe("mark") ?? "") != o.mark { return false }
     r.peer = id

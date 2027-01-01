@@ -299,8 +299,8 @@ test "a device whose main vault is not open goes on as the guest" {
             assert app.refresh_tests.unlock_as("some other name", mut t.b, mut t.c, true, t.wire) == "unlocked unlocked" && t.b.w.s.open.there()
             if other == 2 {
                 let it = t.b.w.s.open.stored.roster.filter({ r => r.0 == 2 })
-                t.b.w.s.open.stored.roster = [(7u8, it[0].1.clone())]
-                t.b.w.s.open.stored.device = 7
+                t.b.w.s.open.stored.roster = [(77u8, it[0].1.clone())]
+                t.b.w.s.open.stored.device = 77
             }
             t.pass(2)
             if other == 0 { app.adding_tests.lock(mut t.b, t.wire) }
@@ -315,10 +315,13 @@ test "a device whose main vault is not open goes on as the guest" {
             a.num("device", 3)
             a.num("seq", T0 + 500)
             a.bytes("box", box)
+            // What it sends has to wait for a while.
+            std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("full.Phone B", []))
             let went = e.send(move have, t.wire) && e.send(move want, t.wire) && e.send(move a, t.wire)
             out.push("$went ")
             let before = 0u64
             for n in 0..44u64 {
+                if n == 3 { std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| { let _ = f.take("full.Phone B") }) }
                 t.pass(1)
                 let now = told(mut e, t.wire)
                 let frames = 0u64
