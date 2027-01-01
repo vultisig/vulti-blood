@@ -50,21 +50,22 @@ def link(where, c):
 links = link("ProgramMenuFolder", "cmenu") + link("DesktopFolder", "cdesk")
 # What the app told the browsers goes with it ("-": the key, when the part goes).
 parts.append("cmark"); mark = f'<Component Id="cmark" Guid="{of("mark")}"><RegistryValue Root="HKCU" Key={q(mine)} Name="Msi" Type="integer" Value="1" KeyPath="yes"/>' + "".join(f'<RegistryValue Root="HKCU" Key={q(h + chr(92) + "NativeMessagingHosts" + chr(92) + host)} Name="-" Type="string" Value=""/>' for h in HOSTS) + "</Component>"
-# Windows lists the number from the inside. Where a person's is another, it is written over that, after Windows has written its own.
-product = of(f"product {version} {arch}"); last = ""
+# Windows lists the number from the inside, in a place that only an administrator may write. Where a person's is another, that line is hidden and the app has one of its own, as its EXE has.
+product = of(f"product {version} {arch}"); hidden = ""
 if number != version:
-    parts.append("clist"); last = '<WriteRegistryValues Sequence="6150"/>'
-    mark += f'<Component Id="clist" Guid="{of("list")}"><RegistryValue Root="HKCU" Key={q("Software" + chr(92) + "Microsoft" + chr(92) + "Windows" + chr(92) + "CurrentVersion" + chr(92) + "Uninstall" + chr(92) + product)} Name="DisplayVersion" Type="string" Value={q(version)} KeyPath="yes"/></Component>'
+    line = {"DisplayName": name, "DisplayVersion": version, "Publisher": "The Vulti contributors", "DisplayIcon": "[INSTALLDIR]vulti.ico", "InstallLocation": "[INSTALLDIR]", "UninstallString": f"MsiExec.exe /X{product}"}
+    parts.append("clist"); hidden = '<Property Id="ARPSYSTEMCOMPONENT" Value="1"/>'; at = f"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{ident}.msi"
+    mark += f'<Component Id="clist" Guid="{of("list")}">' + "".join(f'<RegistryValue Root="HKCU" Key={q(at)} Name="{k}" Type="string" Value={q(v)}{" KeyPath=" + chr(34) + "yes" + chr(34) if k == "DisplayVersion" else ""}/>' for k, v in line.items()) + "".join(f'<RegistryValue Root="HKCU" Key={q(at)} Name="{k}" Type="integer" Value="1"/>' for k in ("NoModify", "NoRepair")) + "</Component>"
 wxs = f'''<?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
 <Product Id="{product}" Name={q(name)} Language="1033" Version="{number}" Manufacturer="The Vulti contributors" UpgradeCode="{{{str(code).upper()}}}">
 <Package Id="{of(f"package {version} {arch}")}" Description={q(name)} Manufacturer="The Vulti contributors" InstallerVersion="{500 if arch == "arm64" else 200}" Compressed="yes" InstallScope="perUser"/>
 <MajorUpgrade DowngradeErrorMessage={q(f"A newer {name} is installed.")}/>
 <!-- An update puts the new version on before the old one goes: what both have, the word to the browsers among it, then stays. -->
-<InstallExecuteSequence>{last}<InstallExecute Sequence="6500"/><RemoveExistingProducts Sequence="6550"/></InstallExecuteSequence>
+<InstallExecuteSequence><InstallExecute Sequence="6500"/><RemoveExistingProducts Sequence="6550"/></InstallExecuteSequence>
 <Media Id="1" Cabinet="vulti.cab" EmbedCab="yes"/>
 <Icon Id="vulti.ico" SourceFile={q(str(stage / "vulti.ico"))}/>
-<Property Id="ARPPRODUCTICON" Value="vulti.ico"/><Property Id="ARPNOMODIFY" Value="1"/><Property Id="ARPNOREPAIR" Value="1"/>
+<Property Id="ARPPRODUCTICON" Value="vulti.ico"/><Property Id="ARPNOMODIFY" Value="1"/><Property Id="ARPNOREPAIR" Value="1"/>{hidden}
 <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable"/><Property Id="REINSTALLMODE" Value="amus"/><!-- a: every file is laid anew. wixl says no file's version, and Windows would keep the old program, which has one -->
 <Property Id="BYEXE"><RegistrySearch Id="byexe" Root="HKCU" Key={q("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" + ident)} Name="UninstallString" Type="raw"/></Property>
 <Property Id="BUILD" Value="0"><RegistrySearch Id="build" Root="HKLM" Key="SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion" Name="CurrentBuildNumber" Type="raw"/></Property>
