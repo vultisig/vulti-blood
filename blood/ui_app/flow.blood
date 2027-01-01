@@ -995,7 +995,8 @@ fn App.fingerprints(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
     if !s.flow.ch.sketches || !s.open.there() { return }
     // A change of this device's own goes first, in this same turn (`tell_flow`): a sketch before it would be answered with the whole of it once more.
     if s.flow.told != s.log_version() { return }
-    // By it the other side takes this one to have all of that: said only of what the disk has.
+    // By it the other side takes this one to have all of that, for as long as the link lasts: said anew only of what the disk has. A new link's first sketch does not ask; what the
+    // disk then loses is missing in the next link's, and comes back.
     if s.refused || s.is_running("write") || s.came.is_some() || s.todo.any({ d => if d is .Sharing { work } { work is .Again { .. } } else { false } }) { return }
     let mine = s.my_fingerprint()?
     if s.flow.sketches.told != mine { s.tell_fingerprint()? }
