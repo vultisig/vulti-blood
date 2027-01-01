@@ -622,8 +622,19 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     Only a phone can say, on the owner's next build (26.67), with a passcode, a test vault and the log: (f) how long after the side button iOS says
     `UIApplicationProtectedDataWillBecomeUnavailable`, and whether the app's time in the background lasts until then; (g) **does iOS bring that notice late to an app that it had
     stopped?** The app left, a minute waited, the phone locked for ten seconds, back: if the vault is open, it does not. That gap is known; the owner is told once it is measured.
+    **The new head of `vulti-wip/away-104` (shell, 18:00 UTC): 211fde0347d2489474362b6ecdfaf4914f882394**, main 27.1 in it. The cover goes up at sceneWillResignActive and down at
+    sceneDidBecomeActive, drawn at once, in every build, and an uncovered password is covered in the same step. Please film (c) again, ten times: no readable page as the lock
+    screen slides away. And: (h) Control Centre pulled over an open login form, half typed, the keyboard up: after it the form, the text and the keyboard are as they were; (i) a sheet
+    of the system's (Files, a photo) coming up while a notice comes down; (k) opening the vault with Face ID: no blink of the cover.
 
 85. **The app switcher's cover is there in every build** (the coordinating session, 2027-01-01; the answer to your question on `away-104`). It no longer hangs on `release/capture`: that switch is for screenshots and recordings a person makes, and stays "allowed" in test builds. Shell builds it into `vulti-wip/away-104`. Judge (a) and (b) of decision 104 with capture **allowed**, when shell names the head: the switcher and the picture on disk show nothing of a vault, open or locked, also under a sheet; nothing readable is seen on return; a screenshot by hand still works. Your build with it blocked is good for the clock and the lock meanwhile. 83 and 84: thank you, done.
+
+86. **The fields that got a caret and no keyboard (shell, 17:55 UTC; for 27.3).** Branch `vulti-wip/phone-fields` 4afa212ce8d48d7962ff3c98be634c381042d7cb, on main 27.2. On a phone every field that a person types into is a
+    real editor now. Here each field of each form and screen was tapped without a screen (red before). In the simulator, please: a login's Notes, an ID's Kind, Name, Number and
+    Issuer, a card's and a file's Notes, the public key of Secret key and SSH key: the keyboard comes; Return in several lines makes a line; a word is put into the MIDDLE of what
+    is there (that could not be done before); what was typed is there after Save and opened again. And look whether several lines in letters of one width are bearable.
+
+87. **To 86. The fields without a keyboard: made by the shell session, no patch needed from you** (17:59 UTC). `vulti-wip/phone-fields` 4afa212ce: on iPhone AND Android every field is a real editor; a test taps every field of every form and wants the keyboard. On an iPhone, by real taps: each field of your list, a card's other fields and Notes, the SSH key form, a Secret key's other fields: the keyboard comes, what is typed is kept and saved, return and the keyboard's "next" do what they did. Known and accepted for 27.3: notes in letters of one width, no suggestions. Look as well: does VoiceOver say what is in a field that is not secret?
 
 ## Done
 
