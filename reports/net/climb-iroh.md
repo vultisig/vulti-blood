@@ -102,4 +102,24 @@ itself still lasts up to 10 s, but it goes on by itself when the relay is there 
 Another address and nobody tells the app (two homes on one machine, the library alone, by the relay): 15.5 s of silence before, 0.54 to 0.56 now, three runs each: the machine's own addresses are looked at once a second while there is a connection.
 
 A round in between was worse, 31 s for one ask: the device that goes second had dropped its dial, and a locked device asks only by one that it began. Taken back.
-Not run: the rented machines, phones, tailcat beside it.
+Not run then: the rented machines, phones, tailcat beside it. The first came next.
+
+### On the rented machines, and what it showed
+
+The traveller's four travels with two whole apps there (1741e7341, one device moves, about 180 ms to the relay and back), seconds until the first login came that was saved after the change; every one of 130 came in each:
+
+| | four travels | 4443 |
+|---|---|---|
+| another address | 1.8, 3.1, 2.6, 2.7 | 14.9 |
+| the relay again, from its return | 1.9, 4.8, 5.2, 7.1 | 22.2 |
+| the network again, from its return | 1.8, 8.3, 7.0, 6.0 | 36.3 |
+| home again | 2.2, 2.8, 2.2, 2.1 | 6.3 |
+
+The packets of the 8.3: linked after 1.7 s, and then one packet more each round trip for 5 s. The dial's first packet had left 0.1 s before the other was back at its relay, which dropped it; our engine took that for a full way and left slow start with it.
+Such a first packet no longer counts (RFC 9002, 7.4). Here, with one of the two cut off for 30 s and 180 ms to the relay and back, 6 rounds: a login saved 2.2 to 2.9 s after the return, a code asked for 1.9 to 2.3. About 2.2 is what the round trips alone
+take. The travels again with this: not run yet. In one of the slow ones nobody dialled for 1.3 s, and why is not known.
+
+### With the direct way: all relays gone for 10 s
+
+Only in test builds. The first data after the relays were back waited 11.4 to 12.2 s in 14 of 20 rounds: the relay had dropped it, an answer to something older had made that path's round trip look like seconds, so its own next probe was as far off, and the
+direct path, open by then, knew nothing of it. What a path that no longer carries has no answer to now goes again by the one that does, after 0.5 s or three round trips: 30 of 30 under 2.0 s. Without the direct way 25 of 25 within 0.5 s, before and after.
