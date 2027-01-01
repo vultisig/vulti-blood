@@ -43,13 +43,10 @@ wear	U	device	-	-	Real watch + phone with released 26.9: add beside released wat
 wear	I	red	reports/wear/release.md	**32-bit watches** get nothing until armeabi-v7a is built.	Released watch ships armeabi-v7a; no pinned-compiler 32-bit build. 64-bit upgrade and back 16/16 on emulators. Targets/Wear session. owner: app id, key.
 wear	C	red	reports/production/TEST-NOW.md	its core is of the same commit by vulti/targets-armv7 756b3179, not the pin	32-bit core is not on the pinned compiler. arm64: 503,836 cases 0 wrong. Targets session: land armv7 in the pin.
 wear	H	device	-	-	Real Wear OS watch: reports/wear/watch-entry.md and TEST-NOW Wear steps; nobody has run it on one.
-windows	F	nobody	-	-	No row-by-row feature walk: reports/ledger.md has 2 of 204 built-with-evidence, rest part. Windows session on the runner. Extension comes from stores (owner).
 windows	I	red	reports/production/windows.md	The released store taken over in place (decision 74): not begun here.	Store take-over missing; not owed now: decision 77 puts upgrade in place last.
 windows	T	green	reports/production/windows.md	`release/check.py` finds 0 of 53 marks. The same bytes here and on GitHub	Release build x64 and arm64 on 0.0.27; identity sealed by DPAPI. Plain-file red mended. TEST packages keep stand-in keys by design.
 windows	C	green	reports/production/windows.md	| The core's cases against the Rust: 3,560,991 each | 0 wrong | 0 wrong |	Real Windows x64 and arm64, pin 565f42c7.
-windows	M	run	-	-	Windows session: workflow with walk (520/520 at 4436) and a kill running on 4440 (run 53036535968). Then fuzz, two PCs, bad network, kill mid-save.
 windows	H	device	-	-	Windows 11 PC with TPM and Hello: release build makes a vault, camera, Wi-Fi, graphics card, SmartScreen (needs-windows.md).
-windows	D	run	-	-	Follow release/README + windows/pkg/toolchain/get.sh on a fresh machine; workflow builds from pins but the docs have not been followed clean.
 windows	E	green	reports/production/windows.md	`release/check.py` finds 0 of 53 marks. The same bytes here and on GitHub	One command, EXE and MSI same bytes on two machines (3733c8613), pins in release/pins, steps in release-steps.md W. owner: signing.
 windows	V	green	reports/production/windows.md	| The core's cases against the Rust: 3,560,991 each | 0 wrong | 0 wrong |	Whole Windows table on 565f42c7/toolkit 7877893d: installs 55/55, scripts 520, keys 27/42.
 linux	F	red	reports/production/TEST-NOW.md	dragging the key picture out of the window is not built.	Also a photo of a code is not read (TEST-NOW, 4438). No landing. Linux session.
@@ -127,7 +124,6 @@ wasm	C	red	reports/fork/move-0.0.27/core.md	**wasm32, 24 parts, two seeds, main 
 wasm	V	green	reports/fork/move-0.0.27/core.md	**wasm32, 24 parts, two seeds, main 286eda071 by the pin**	re-proved on the pin for wasm32: 24 parts x 2 seeds, 9/9 broken copies caught; the 2 wrong are the host's powf.
 linux	M	red	508449c5bfc340578c678ca91fac0f3dd5b53ed3:reports/production/linux.md	36 of 36	Bad network red on 4443 (our fault), mended on vulti-wip/fetch-no-panel (36/36); full disk 23/23 on vulti-wip/not-saved. Slow gate, kill, fuzz replay green. Green when both land.
 linux	P	run	reports/fork/move-0.0.27/core.md	**Main with the picture branch in it, 50bffda7e (1 January 2027).**	newLogin mended, totpFromSecret 1.16 closed by the coordinator; app beats released. Owed: the whole 89-row table timed again on main.
-windows	P	run	reports/fork/move-0.0.27/core.md	**Main with the picture branch in it, 50bffda7e (1 January 2027).**	picture-speed and newLogin mend on main, not timed on Windows since (last: newLogin 1.73, view 1.38). Owed: the table on the runner.
 mac	P	run	reports/fork/move-0.0.27/core.md	**Main with the picture branch in it, 50bffda7e (1 January 2027).**	last timed on 0.0.23 (newLogin 1.23, hide 1.1); mends since on main. Mac queue: mac/differential/speed.sh and the app beside released.
 wear	S	run	-	-	not shown: the search of the built app missed the share's raw bytes; mended and being run again (Wear session).
 wear	T	green	reports/production/TEST-NOW.md	`release/build.sh wear` ends 0 (0 of 53 in both)	4448, main 9f0e2cdb: release check 0 of 53; the 32-bit file is test-only.
@@ -136,3 +132,8 @@ wear	D	green	reports/production/watch-wear.md	| Release build | `sh release/buil
 wear	E	green	reports/production/watch-wear.md	| Release build | `sh release/build.sh wear OUT`, followed from the docs on a bare Ubuntu 24.04	one command, same bytes on two systems; steps in release-steps.md. owner: id, key, signing.
 wear	V	green	reports/production/watch-wear.md	**26.9's engine tests 132 of 132 with both cores asked, 1,509 watch calls, 0 other answers**	arm64: 504,564 cases 0 wrong, engine 132/132 on 0.0.27; 32-bit not on the pin.
 wear	M	run	reports/production/watch-wear.md	| Massive testing | fuzzed, cut, slow, without room, killed, pressed at random	0 wrong in programs and two emulators; not run: a whole disk full, power loss, a real watch.
+windows	M	run	reports/windows/rough.md	**The whole of `windows.yml` in one run, both processors, every step green	4450: walk 520/520, kill at every save step 192/192, bad network 12/12, fuzz clean. Missing: two PCs, full disk not named, sleep/network change.
+windows	D	green	reports/windows/rough.md	## A release build from a bare machine	release/README lines in a bare Ubuntu container: EXE and MSI, x64 and arm64, check 0 (run 53078946748, before the latest merge).
+windows	F	run	reports/windows/rough.md	**1,056 ran: 1,049 went well on x64 and the same 1,049 on ARM.**	204 rows: 165 tests all well, 12 with one test for another system, 27 without (16 have a program, 11 nothing); not a walk by hand.
+windows	L	run	reports/windows/rough.md	## Pictures beside the Mac's	home, list, login, settings by eye beside Mac Blood pictures agree; not dark, other scales, languages.
+windows	P	run	reports/windows/rough.md	**The whole of `windows.yml` in one run, both processors, every step green	table timed (run 53091129501): newLogin 0.94; above 1.00: view "mail" 1.35 (x64), VaultLog.fromBytes 1.36 (arm64). Table not yet in a file.
