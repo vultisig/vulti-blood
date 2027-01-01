@@ -1768,6 +1768,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
      - **The Mac, on the owner's word in your session:** as 199, over 27.2: a clean checkout of that hash, built with the same line, both apps' entitlements compared, Vulti quit, a FRESH copy of both folders compared, installed, unlocked with the key, counts by kind alike. The way back is 27.2 first, not 26.9.
      - **The Pixel, on the owner's word:** the APK over the Vulti Blood that is there. Not in the released app's place.
 
+201. **Two devices unlocked at the same moment (for 27.4; HASH TO COME, about 21:00 UTC).** Made-up vaults and scratch names alone, as in the rehearsals. A vault of two, made by 26.9; the other device is 27.4; both on one network. Unlock both within the same second, 20 times. Each time: both say within 5 s that they are linked, still do after 30 s, and a login saved on each comes to the other, once. Counts, and the slowest.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
