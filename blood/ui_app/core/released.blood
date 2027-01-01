@@ -76,7 +76,8 @@ pub fn Place.turn(mut p: Place, action: app.device.VaultAction) -> Option<app.de
             try { std.os.save_atomic("${p.root}/front", std.bytes.of_str(other[HOME.len()..].clone()))? } catch { _ => return .None }
             p.home = .Some(other)
         }
-        .Begin { .. } | .Finish | .Cancel => return .None
+        // Nor is another colour written into what the released app wrote: the page says that it failed.
+        .Begin { .. } | .Finish | .Cancel | .Colour { .. } => return .None
     }
     .Some(p.info())
 }
