@@ -6,8 +6,9 @@ the owner's identities, uploaded to a store or published beyond workflow artifac
 
 ## The round: 26.46 (4448), main 9f0e2cdb81b63dcdef94c84a945e1481b256c9d7
 
-Begun 1 January 2027, 03:40 UTC, every platform. **A row names the build its package has: until a row says 4448, its older package holds, with the
-faults below that are mended later.** Test packages, not the candidate: fast gate 1060 of 1060 on Linux, the slow parts not run on it (green on 4447).
+Every platform is there since 1 January 2027, 06:45 UTC, but the Mac and the iPhone, which their agents build. Test packages, not the candidate: fast
+gate 1060 of 1060 on Linux; the slow parts were not run on 4448 itself, but were green on 4447 before it and on 4450 after it, which holds all of it
+(the coordinating session). The faults below name the build that mends them, for who still has an older one. The next round waits for a later mend.
 `release/green` stands at 4424. Compiler 565f42c7, toolkit 7877893d. The Mac and the iPhone get 4448; 4447 if Xcode does not build that.
 
 | Platform | File | Install | Try first | Stands |
