@@ -8,23 +8,26 @@ build, for a release build has no driver). Every table names its kind. **The fir
 
 ## As people have it: over the public relays
 
-Devices in two countries, each behind a router, the third device in another place. 4458 is landing-52 at 34a8e2429 with the release's network, three rounds, middle (worst), every step 3 of 3, and one round
-with UDP blocked on one side. 26.9 is the released app's own engine, built from its tag and run without its window, one round. 1 January 2027. Seconds, and the way that the bytes took.
+Devices in two countries, each behind a router, the third device in another place. 4461 is tailcat-own at 4666baecd, three rounds, middle (worst), every step 3 of 3, and one round with UDP blocked on one
+side; 4462 is landing-57 at a1d2f86a3, one round in each kind. 26.9 is the released app's own engine, built from its tag and run without its window, one round. 1 January 2027. Seconds, and the way that the
+bytes took.
 
-| | **4458, the release's network** | the same, UDP blocked on one side | released 26.9 | 4455, test kind |
-|---|---|---|---|---|
-| a vault made on two devices, from the scan | 0.95 (1.02) tailcat, relay and direct | 1.1 | 2.0 direct and relay | 1.4 iroh's relay |
-| the picture that opens it, 7 MB, to the other device | 4.7 (4.8) tailcat's relay | 4.6 | 3.9 direct | **142** iroh's relay |
-| opened by a code, from the scan | 0.79 (0.85) both relays | 0.83 | 0.60 direct | 0.58 |
-| a login, saved to seen | 0.09 (0.09) direct | 0.11 | 0.08 direct | 0.09 direct |
-| a code, asked to shown | 0.08 (0.08) | 0.08 | 0.06 | 0.06 |
-| a file of 1 MB | 0.60 (0.60) direct | 0.88 | 0.84 direct | 0.61 direct |
-| a file of 3 MB | 0.76 (0.83) direct | 1.6 | 0.61 direct | 0.77 direct |
-| a third device added, from its scan | 0.72 (0.80) direct | not its case | 1.9 direct and relay | 3.4 iroh's relay |
+| | **4461, the release's network** | the same, UDP blocked on one side | **4462, the release's network** | released 26.9 | 4462, test kind |
+|---|---|---|---|---|---|
+| a vault made on two devices, from the scan | 0.94 (0.96) tailcat, relay and direct | 1.06 | 1.05 | 2.0 direct and relay | 1.00 |
+| the picture that opens it, 7 MB, to the other device | 4.4 (4.6) tailcat's relay | 4.1 | 4.4 tailcat's relay | 3.9 direct | 4.3 tailcat's relay |
+| opened by a code, from the scan | 0.74 (0.79) tailcat's relay, and iroh's | 0.76 | 0.79 | 0.60 direct | 0.82 |
+| a login, saved to seen | 0.09 (0.09) direct | 0.13 | 0.09 direct | 0.08 direct | 0.11 direct |
+| a code, asked to shown | 0.07 (0.07) direct | 0.08 | 0.07 direct | 0.06 | 0.06 direct |
+| a file of 1 MB | 0.68 (0.76) direct | 0.90 | 0.67 direct | 0.84 direct | 0.64 direct |
+| a file of 3 MB | 0.83 (1.10) direct | 1.64 | 0.82 direct | 0.61 direct | 0.78 direct |
+| a third device added, from its scan | 0.76 (0.81) direct and relay | 0.92 | 0.78 | 1.9 direct and relay | 0.75 |
+
+Before them: 4458 (landing-52 34a8e2429, the release's network, three rounds) was the same within the spread: picture 4.7 (4.8), 3 MB 0.76 (0.83), code 0.08. 4455 in the test kind: picture **142**, third device 3.4.
 
 - With UDP blocked all goes by tailcat's relay.
 - **The public relays are not alike.** Iroh's lets 50 KB a second through, flat; tailcat's carried 7 MB in 4.6 s. So a large thing on iroh's relay takes minutes, and none of the tables over our own relay shows it.
-- **In the test kind the picture still takes minutes**: ways-size 01f1d5433 145 and 143 s, iroh-kin-main 82e4ca99c 143 s (a third device there 1.5 s, direct). Seen in the packets of six runs: one device asks its
+- **In the test kind the picture took minutes until 4462**, where a scanned code goes by tailcat first in every build. Before: ways-size 01f1d5433 145 and 143 s, iroh-kin-main 82e4ca99c 143 s (a third device there 1.5 s, direct). Seen in the packets of six runs: one device asks its
   home relay, the European one, for its own outer address and gets no answer for exactly 30 s; no other relay is asked, so the other device knocks at its inner address alone and no direct way comes. The US relay
   answers in 0.1 s, and 26.9 goes direct at this step. Why that relay is silent is not known; it may be this rig's place.
 
@@ -38,7 +41,7 @@ with UDP blocked on one side. 26.9 is the released app's own engine, built from 
 | a change on an owner's device, until the member has it | 0.86 | 0.08 | 0.52 |
 | a code asked by the member, until the owner sees the question | 0.06 | 0.01 | 0.06 |
 
-Ours go by iroh's relay nearly throughout; no shared file was measured yet.
+Ours go by iroh's relay nearly throughout. **A file of 3 MB shared with a member who is there takes 64 s** (members b6cae48ad, the release's network, once): all of it by iroh's relay at 50 KB/s.
 
 **An agent** in the member's place, the same steps, one run each.
 
