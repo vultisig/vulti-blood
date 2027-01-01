@@ -41,6 +41,23 @@ fn round(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mute
         if held { provide { app.locked_tests.Later(waiting) } { if lock { o.w.s.lock() }; app.work(mut o.w.s) } } else { provide { app.Inline(waiting) } { app.work(mut o.w.s) } }
     }
 }
+/// One round in which the disk answers, and nothing that was let go of is ended.
+fn unended(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    provide { app.filer.Clerk(o.f), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } {
+        provide { Unended(waiting) } { app.work(mut o.w.s) }
+    }
+}
+
+/// Jobs are done as they come, but not the end of what was let go of, nor what is behind it.
+layer Unended(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>): app.Worker needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    fn start(id: u64, move job: app.Job) { provide { app.Inline(waiting) } { app.Worker.start(id, move job) } }
+    fn take() -> Option<(u64, app.Answer)> {
+        let ends = std.sync.Shared.with_mutex<Vec<(u64, app.Job)>, bool>(waiting, |mut w: Vec<(u64, app.Job)>| -> bool { !w.is_empty() && w[0].1 is .End { .. } })
+        if ends { .None } else { provide { app.Inline(waiting) } { app.Worker.take() } }
+    }
+}
 
 @timeout(ms: 120000)
 test "left with a change: the vault is locked, the change is on the open device and on the locked one, and it ends as soon as each says so" {
@@ -145,6 +162,9 @@ test "left while the save is still being written: nothing goes before the disk h
             assert !t.b.w.s.open.there() && t.b.w.s.saving() && app.auto.leaves(t.b.w.s) && !on(t.b)
             for _ in 0..5 { t.b.now += 1; round(mut t.b, t.wire, waiting, true); assert !on(t.b) }
             if answers {
+                // It is on the disk, and a job still has some of what the vault held: not yet.
+                for _ in 0..20 { unended(mut t.b, t.wire, waiting); assert !on(t.b) }
+                assert !t.b.w.s.saving() && !t.b.w.s.none_out()
                 let rounds: u64 = 0
                 while !on(t.b) && rounds < 200 { round(mut t.b, t.wire, waiting, false); rounds += 1 }
                 // The first moment of it.
