@@ -452,7 +452,7 @@
   "ui_app/tests/a11y_spec.blood": "b6b3210a25c8ae0ec550fc1eb42dcfa229e6979e369c19ee019c9e0f5f03eb71",
   "ui_app/tests/a11y_tests.blood": "14ba807815754e6cbdb6198c3aac44b098a330f4701cbe4b4b62c54fe9c5d6f4",
   "ui_app/tests/core_tests.blood": "e743255b2610a55de53ededefeb2fd5c141ad783fb4ea99b460764c07df7ec86",
-  "ui_app/tests/files_tests.blood": "0148c41241e770d878512c02559ad7482969618b4fe0f5f06d2094ae0134babe",
+  "ui_app/tests/files_tests.blood": "f7432f89606d3e243d2a50973d1747b648e7f5a0b55d3eae20f6f62c1f0dbb60",
   "ui_app/tests/full_disk_tests.blood": "c709a814ca1fab48cf97b9647d9406a8faeeb5557035384867ab399a2d552f30",
   "ui_app/tests/inbox_tests.blood": "5fa5330681494873620e1f67cf79d1abbe32faddd76938af2fd3a5491a6fc776",
   "ui_app/tests/one_round_tests.blood": "5a03c8e82faa0ed63a4f58d7cb05847d5b2c25d2dd6a2eb16194e0d50bc7da39",
