@@ -438,6 +438,9 @@ pub struct App {
     quick_tries: u64 = 0
     /// The last time not even as it was: the locked home says so.
     quick_told: bool = false
+    /// The last job of it, and in which opening it began: its answer alone decides, also where it comes after Lock.
+    quick_last: u64 = 0
+    quick_last_of: u64 = 0
     /// When the vault was closed; from when on the locked home has that line, 0: not at all; and whether it has it.
     closed_at: u64 = 0
     unstored_at: u64 = 0

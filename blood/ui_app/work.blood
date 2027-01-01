@@ -257,6 +257,17 @@ fn App.get_lacks_it(mut s: App, told: bool) {
     else if told && s.unstored_at == 0 { s.unstored_at = s.closed_at + UNSTORED_AFTER }
 }
 const UNSTORED_AFTER: u64 = 2
+/// What the last job of it came to.
+fn App.get_answered(mut s: App, a: Answer) {
+    match a {
+        .Unmade { told } => s.get_lacks_it(told)
+        // Another follows it.
+        .QuickPart { .. } => ()
+        // A no to the key: what was there is written again as it was.
+        .Refused { .. } => { s.quick_told = false; s.unstored_at = 0 }
+        _ => { s.get_has_it(); s.unstored_at = 0 }
+    }
+}
 pub const UNSTORED: str = "Not saved. Free some space, then unlock."
 /// The line is still to come, or to go.
 fn App.unstored_due(s: App) -> bool { (s.unstored_at != 0) != s.unstored || (s.unstored && s.open.there()) }
@@ -271,6 +282,8 @@ fn App.unstored_turn(mut s: App) {
 fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
     if s.copied_all || !s.quick_due() { return }
     s.quick_of = s.open.version
+    // What the disk did not take for the agent goes with it.
+    if s.quick_unmade != 0 { s.system.ssh.of = 0 }
     // The decoy has no such store. It writes the same files again at the same moments, or their numbers would say which of the two was open.
     if s.open.stored.decoy { let _ = s.start(.Vault, .Again); return }
     try {

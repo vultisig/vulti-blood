@@ -380,8 +380,9 @@ fn keep_ssh(mut s: app.App) needs { app.device.Disk, app.device.Keys, key_shares
     // The decoy has nothing for the agent, and writes what the main vault would (`app.ssh.keep`).
     if s.open.stored.decoy { if s.has_main { app.stored.root_again() }; return }
     if !s.has_main { return }
-    // Not written: tried again with the next change. The list that is there stays.
-    if !app.ssh.keep(s.open) { s.system.ssh.of = 0 }
+    // Not written: tried again with the next change, or with what Get reads (`App.keep_quick`). The list that is there stays. One that
+    // cannot be read is asked for again in the next turn.
+    if !app.ssh.keep(s.open) && app.ssh.unread() { s.system.ssh.of = 0 }
 }
 
 fn ssh_door(s: app.App) { if s.system.front != 0 { std.hot.with_box<std.sync.Shared<std.sync.Mutex<app.doors.Table>>, ()>(s.system.front) { d => app.doors.ssh(d, if s.system.ssh.on { s.system.ssh.path } else { "" }) } } }

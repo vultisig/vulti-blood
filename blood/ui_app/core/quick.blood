@@ -198,7 +198,7 @@ pub fn rebuild(w: Work) -> Made needs { app.device.Disk, app.device.Keys, key_sh
     // Locked just now: the one from before stays until the next unlock makes it (QuickTier.swift:940).
     // Then it is not known what the two were made of, and the next change makes both.
     let decoy = try { Option<Vec<u8>>.Some(decoy_store(w, kept)?) } catch { _ => .None }
-    if decoy is .Some(d) { m.lay(DECOY, d) } else { m.of = []; if !app.stored.same_again(DECOY) { m.told = true } }
+    if decoy is .Some(d) { m.lay(DECOY, d) } else { m.of = []; if !app.stored.stands(DECOY) { m.told = true } }
     app.stored.list_again()
     if !m.whole { m.of = [] }
     m

@@ -151,10 +151,13 @@ test "what Get reads is tried again while the vault is open: with room after som
     }
 }
 
-/// A disk in memory that refuses one file, where it is more than `most` bytes, or all; and the names of what it took of `app.places.AFTER`, in their order.
+/// A disk in memory that refuses one file, where it is more than `most` bytes, or all; and the names of `app.places.AFTER` in the order in which they were tried, in brackets where it refused.
 layer Refuses(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, not: str, most: u64, took: std.sync.Shared<std.sync.Mutex<str>>): app.device.Disk {
     fn write(name: str, bytes: [u8]) -> bool {
-        if not == "all" || (name == not && bytes.len() > most) { return false }
+        if not == "all" || (name == not && bytes.len() > most) {
+            if app.places.AFTER.any({ f => f == name }) { took.with_mutex { mut t => t.push("($name) ") } }
+            return false
+        }
         let ok = provide { app.device.Memory(d) } { app.device.Disk.write(name, bytes) }
         if app.places.AFTER.any({ f => f == name }) { took.with_mutex { mut t => t.push("$name ") } }
         ok
@@ -231,6 +234,65 @@ test "a disk that refuses what Get reads: the same files are written in the same
             let first = all[0].clone()
             assert first.starts_with(": 0 | ") && first.ends_with("| ")
             for i in 1..5 { assert all[i].contains(": 0 5 15 | ") && all[i].contains("34.0 34.1 34.2 35.0") && !all[i].contains("33.") }
+        }
+    }
+}
+
+/// Whose answers come when the test says so.
+layer Late(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, held: bool): app.Worker needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    fn start(id: u64, move job: app.Job) { provide { app.Inline(waiting) } { app.Worker.start(id, move job) } }
+    fn take() -> Option<(u64, app.Answer)> { if held { .None } else { provide { app.Inline(waiting) } { app.Worker.take() } } }
+}
+
+test "a try that is out at Lock decides by itself, in any session: one that goes well takes the line back, one of an opening before says nothing of the next" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let f = app.stored.find(NAME)?
+            let a = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+            a.with_code = true
+            let code = app.keys.open_code(a.seal_code(PHRASE)?, PHRASE)?
+            defer app.call.end(code)
+            let o = a.commit(T0)?
+            a.end()
+            o.save_all([app.core_tests.login("one.example", "ada", "Test-1!amber lamp", "", T0 + 5)?], T0 + 7)?
+            o.end()
+            let all: Vec<str> = []
+            for name in [NAME, "some other name"] { for again in [false, true] { for good in [true, false] {
+                let w = window(name, code)?
+                // Refused, and told.
+                provide { app.alone_key_tests.But(b.files, if good { app.quick.STORE } else { "nothing" }) } { provide { app.Inline(b.waiting) } {
+                    w.s.open.version += 1
+                    w.s.quick_had = []
+                    provide { app.device.Fixed(T0 + 200) } { for _ in 0..3 { app.work(mut w.s) } }
+                } }
+                assert w.s.quick_told == good
+                // The next try is out at Lock. It is run with room, or without.
+                provide { Late(b.waiting, true), app.device.Fixed(T0 + 300) } { w.s.open.version += 1; w.s.quick_had = []; app.work(mut w.s); assert w.s.is_running("quick"); w.send(.Lock); app.work(mut w.s) }
+                assert w.s.screen == .Locked
+                if again {
+                    provide { Late(b.waiting, true), app.device.Fixed(T0 + 300) } {
+                        w.s.open = app.core_tests.opens(name, code)?
+                        w.s.openings += 1
+                        w.s.fill()
+                        w.s.screen = .Unlocked
+                        // Nothing new is due in it.
+                        w.s.quick_of = w.s.open.version
+                        for _ in 0..3 { app.work(mut w.s) }
+                        assert w.s.unstored_at == 0 && !w.s.unstored
+                    }
+                }
+                provide { app.alone_key_tests.But(b.files, if good { "nothing" } else { app.quick.STORE }) } { provide { app.Inline(b.waiting), app.device.Fixed(T0 + 300) } {
+                    for _ in 0..4 { app.work(mut w.s) }
+                    if again { assert w.s.quick_unmade == 0 && !w.s.quick_told; w.send(.Lock) }
+                } }
+                let line = ""
+                for at in 301..306 { provide { app.device.Fixed(T0 + at) } { app.work(mut w.s) }; line.push(if w.s.unstored { "x" } else { "-" }) }
+                all.push("$again $good $line")
+                w.s.end_app()
+            } } }
+            assert all == ["false true -----", "false false -xxxx", "true true -----", "true false -----", "false true -----", "false false -xxxx", "true true -----", "true false -----"]
         }
     }
 }

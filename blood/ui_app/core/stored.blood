@@ -216,9 +216,12 @@ pub fn agent_again() needs { app.device.Disk } { for f in app.places.AFTER[..3] 
 /// Whether the disk took those that Get reads.
 pub fn stores_again() -> bool needs { app.device.Disk } {
     let good = true
-    for i in 3..app.places.AFTER.len() { if !same_again(app.places.AFTER[i]) && i < 6 { good = false } }
+    for f in app.places.AFTER[3..6] { if !stands(f) { good = false } }
+    list_again()
     good
 }
+/// One of Get's as it is, once more where it was refused: where it is made new, a refused one is begun twice as well.
+pub fn stands(file: str) -> bool needs { app.device.Disk } { same_again(file) || same_again(file) }
 /// What comes after the stores, where these are made new.
 pub fn list_again() needs { app.device.Disk } { for f in app.places.AFTER[6..] { let _ = same_again(f) } }
 /// A new file with the same bytes, if there is one. False: there is one, and the disk did not take it.

@@ -57,8 +57,12 @@ what Get reads is tried without a rest~app/work.blood~s/if tries < 2 { 5 }/if tr
 one session alone says that nothing was stored~app/jobs.blood~s/if good { .Done } else { .Unmade { told: true } } }$/.Done }/~a disk that refuses what Get reads: the same files
 Get's store: nothing is tried after a refusal~app/core/quick.blood~s/^    m.lay(MEMO, kept)$/    if m.whole { m.lay(MEMO, kept) }/~a disk that refuses what Get reads: the same files
 Get's store: a refused one is not written again as it was~app/core/quick.blood~s/^    if !app.stored.same_again(file) { m.told = true }$/    m.told = true/~a store for Get that has grown
+the agent's share is tried again in every turn~app/screens/d_ssh.blood~s/ \&\& app.ssh.unread() { s.system.ssh.of = 0 }/ { s.system.ssh.of = 0 }/~a disk that refuses what Get reads: the same files
+a try that goes well after Lock leaves the line~app/work.blood~s/^        _ => { s.get_has_it(); s.unstored_at = 0 }$/        _ => s.get_has_it()/~a try that is out at Lock
+a try of an opening before decides~app/jobs.blood~s/if id == s.quick_last \&\& s.quick_last_of == s.openings {/if id == s.quick_last {/~a try that is out at Lock
+one session alone begins a refused file twice~app/core/stored.blood~s/ same_again(file) || same_again(file) }/ same_again(file) }/~a disk that refuses what Get reads: the same files
 the line that nothing was stored comes at once~app/work.blood~s/const UNSTORED_AFTER: u64 = 2/const UNSTORED_AFTER: u64 = 0/~a disk that refuses what Get reads: the same files
-the line that nothing was stored stays after the next unlock~app/work.blood~s/^    if s.open.there() || !s.has_main { s.unstored_at = 0 }$//~a disk that refuses what Get reads: the same files
+the line that nothing was stored stays after the next unlock~app/work.blood~s/^    if s.open.there() || !s.has_main { s.unstored_at = 0 }$//~a try that is out at Lock
 codes: a late answer is taken~app/screens/import_codes.blood~s/if turn != s.items.codes.turn || /if /~import codes: Cancel and Lock
 codes: a refusal stays busy~app/screens/import_codes.blood~/^fn codes_read/,/^}/s/    s.items.codes.busy = false//~import codes: a file that is none
 codes: Cancel keeps the codes~app/groups/items.blood~s/    s.items.codes.wipe()$//~import codes: Cancel and Lock

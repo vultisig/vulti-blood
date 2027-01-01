@@ -145,6 +145,7 @@ pub fn App.halfway(s: App) -> bool {
 /// Starts `job` after this turn. Its number.
 pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
     s.last_job += 1
+    if job.what() == "quick" { s.quick_last = s.last_job; s.quick_last_of = s.openings }
     s.running.push(Running { id: s.last_job, span, what: job.what(), keeps: span == .Vault && job.keeps(), opens: job.unlocks(), form: if job is .Save { then, .. } { if then is .Form { turn, .. } { .Some(turn) } else { .None } } else { .None } })
     s.jobs.push((s.last_job, move job))
     s.last_job
@@ -325,7 +326,8 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
         if !late { s.out -= 1 }
         if s.saving() && !answer.beside() { s.late.push((id, move answer)); continue }
         let (wanted, opening) = (false, false)
-        for r in s.running { if r.id == id { wanted = true; opening = r.what == "open"; if r.what == "quick" && answer is .Refused { .. } | .Done | .Unmade { .. } { s.quick_part = Turns {} }; if r.what == "quick" && answer is .Rebuilt { .. } | .Done { s.get_has_it() } } }
+        for r in s.running { if r.id == id { wanted = true; opening = r.what == "open"; if r.what == "quick" && answer is .Refused { .. } | .Done | .Unmade { .. } { s.quick_part = Turns {} } } }
+        if id == s.quick_last && s.quick_last_of == s.openings { s.get_answered(answer) }
         s.running.retain { r => r.id != id }
         if wanted && s.left_note_picture(id, answer) { wanted = false; app.items.undo(answer) }
         else if s.dropped.contains(id) { s.dropped.retain { d => d != id }; app.items.undo(answer) }
@@ -334,7 +336,6 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
             if answer.kept() && !s.open.there() && s.screen == .Locked && !s.running.any({ r => r.span == .Run }) { app.device.Keys.let_go() }
             // A turn of Get's store that ended just before Lock, and no other comes.
             if answer is .QuickPart { .. } { let _ = s.start(.App, .Again) }
-            if answer is .Unmade { told } { if !s.open.there() { s.get_lacks_it(told) } }
             drop_answer(move answer)
             continue
         }
@@ -356,8 +357,7 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .Opening { open, came, now, then } => { let _ = s.start(.Run, .EnterOn { open: move open, came: move came, now, then: move then }) }
         .Declined => { s.stop(); s.rest() }
         .NoVault { key, name } => { let picture = s.scanned.is_empty(); s.stop(); s.offer_restore(move name, key, picture) }
-        .Done => (),
-        .Unmade { told } => s.get_lacks_it(told),
+        .Done | .Unmade { .. } => (),
         .Closed { lost } => if lost { s.error = s.t(UNSAVED_LOCK) }
         .QuickPart { done, total } => s.quick_goes_on(done, total),
         .Rebuilt { list, of } => { s.quick_part = Turns {}; s.quick_had = of.clone(); app.system.keep_list(s, list); s.ask(.App, move list, .System { wanted: .Nothing }) }
@@ -450,7 +450,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
                 if e.tag == app.quick.PART && !app.quick.gone(w.unlocked) { let (done, total) = app.quick.known(w)?; return .QuickPart { done, total } }
                 // By a Lock or by a no: what the decoy's session does in its place, or the order in which the files were made tells the two apart.
                 app.stored.agent_again(); let good = app.stored.stores_again(); app.places.even()
-                if !good && app.quick.gone(w.unlocked) { return .Unmade { told: true } }
+                if !good { return .Unmade { told: true } }
                 fail e
             } }
             // All of `app.places.AFTER` once, as the decoy's session: also if Lock comes before the list has its own turn.

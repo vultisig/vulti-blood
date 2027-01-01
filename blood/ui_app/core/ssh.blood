@@ -130,12 +130,15 @@ pub fn clear() -> bool needs { app.device.Disk } {
 }
 pub fn me() -> u8 needs { app.device.Disk } { let n = std.num.parse_u64(std.text.from_utf8_slice(app.device.Disk.read(ME) ?? []) ?? "") ?? 0; if n > 255 { 0 } else { n.to_u8() } }
 
+/// The list, or the vault's own file, cannot be read.
+pub fn unread() -> bool needs { app.device.Disk } { app.device.Disk.checked_read(LIST).is_none() || app.device.Disk.checked_read(app.stored.MAIN).is_none() }
+
 /// The list, and the share (`QuickTier.keepSshShare`), after the main vault was opened or changed. A vault with no signing
 /// root leaves no share behind. False: not written.
 pub fn keep(o: app.session.Open) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
     let me = o.stored.device
     // The list has another home's keys, and the vault's file says whose these are: with one of them unread nothing is written.
-    if app.device.Disk.checked_read(LIST).is_none() || app.device.Disk.checked_read(app.stored.MAIN).is_none() { return false }
+    if unread() { return false }
     let all = others()
     for k in move keys_in(o.contents.entries, me) {
         let key = move k
