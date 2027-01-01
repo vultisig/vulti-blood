@@ -7,11 +7,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(root / "checks"))
 import brand, look
 POPUP = "blood/ext/browser/popup.html"
-<<<<<<< HEAD
 READ = ["checks/brand.py", "release/look.py", "release/names.py", "release/released.py", "release/released-names", "release/file_names.py", "release/lib.sh", brand.INK, brand.TONES, POPUP, *brand.FILES, *("release/gold/" + f for f in look.TWINS)]
-=======
-READ = ["checks/brand.py", "release/look.py", "release/names.py", "release/released.py", "release/released-names", "release/lib.sh", brand.INK, brand.TONES, POPUP, *brand.FILES, *("release/gold/" + f for f in look.TWINS)]
->>>>>>> 2a6823050 (A finished package looks as its name says: red for Vulti Blood, gold for Vulti)
 
 
 def swap(f, a, b): t = f.read_text(); assert t.count(a), (f, a); f.write_text(t.replace(a, b))
