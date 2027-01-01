@@ -137,6 +137,38 @@ test "a phone that gets its passcode while the app runs has its quick key as tha
     }
 }
 
+/// A disk in memory, of a device with a second vault in its other place if `other`.
+layer Places(f: std.sync.Shared<std.sync.Mutex<app.device.Files>>, other: bool): app.device.Disk {
+    fn vaults(_action: app.device.VaultAction) -> Option<app.device.VaultInfo> { .Some(app.device.VaultInfo { active: 1, other: if other { 2 } else { 0 } }) }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(f) } { app.device.Disk.checked_read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(f) } { app.device.Disk.checked_remove(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(f) } { app.device.Disk.read(name) } }
+    fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Memory(f) } { app.device.Disk.write(name, bytes) } }
+    fn remove(name: str) { provide { app.device.Memory(f) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(f) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(f) } { app.device.Disk.checked_names(folder) } }
+    fn changed(name: str) -> u64 { provide { app.device.Memory(f) } { app.device.Disk.changed(name) } }
+}
+
+test "a new key beside a vault, here or in the other place: the quick key that could not be read then, and is gone later, is not made in its stead" {
+    for (here, other) in [(true, false), (false, true), (false, false)] {
+        let b = bench()
+        defer b.end()
+        let f = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        defer std.sync.Shared.release_mutex<app.device.Files>(move f)
+        provide { Items(b.desk), Kit(b.desk), Touch(b.desk), Places(f, other) } { provide { app.device_keys.Real(b.all, b.mine, store("app"), store("group")) } {
+            if here { assert app.device.Disk.write("slots/a", b"a slot") }
+            assert app.device_keys.vault_here() == here
+            set(b.desk, "group/*", true)
+            assert app.run_keys(true, "") is .OwnKeys { found: .Ready, .. }
+            assert kept(b.desk) == "app/identity.pq app/identity.software" && app.device.Keys.public().is_empty()
+            set(b.desk, "", true)
+            let alone = !here && !other
+            assert app.device.Keys.public().is_empty() != alone && kept(b.desk) == if alone { WHOLE } else { "app/identity.pq app/identity.software" }
+        } }
+    }
+}
+
 test "the identity is the same whichever form the key's public half comes in" {
     let d: [u8; 32] = [5; 32]
     let seed: [u8; 32] = [9; 32]
