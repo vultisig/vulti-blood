@@ -99,7 +99,7 @@ named `lld-18`, without which the compiler comes out with other bytes than the p
 agree by eye. What differs:
 
 - **Lines between the rows of the list were missing** at 100 %: of three, two. Mended in the shared list (`row-lines`), and pictured again: all there, on both processors. The pictures are of that build.
-- **Sort and the button beside it have the same sign.** The released desktop app has two. Told to the Linux session, whose list of signs Windows uses. Open.
+- **Sort and the button beside it had the same sign.** The released desktop app has two. Mended (70ea4a3b5) and seen with 4463 on both processors ([run 53149232471](https://github.com/vultisig/vulti-blood/actions/runs/53149232471), step `looks`).
 - The signs are the released desktop app's, not the Mac's; the letters are Segoe UI's. As the released app.
 - "Also used on 1 other logins": the program of the check has no table of words beside it. An installed app has; not looked at there.
 
