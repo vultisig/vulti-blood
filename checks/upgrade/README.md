@@ -19,7 +19,7 @@ Report: `reports/upgrade/report.md`. Test vaults only; nothing here reaches anot
 
     checks/upgrade/first_start.py APPLE_UI W/folders NEW W apple   # what an update writes into a released store, and when; the way back from each step; DESK_UI ... desk
     checks/upgrade/spoil.py APPLE_UI W/folders NEW W apple         # the update broken on purpose: killed, a full disk, a damaged slot
-    checks/upgrade/scratch.py CLONE NEW [--number N]           # the released app as "Vulti Upgrade Test"; names_test.py CLONE; in_place.py, on a Mac
+    checks/upgrade/scratch.py CLONE NEW [--number N]           # the released app as "Vulti Upgrade Test"; names_test.py CLONE; phone_names_test.py NEW (the iPhone's); in_place.py, on a Mac
 
     checks/upgrade/older.py DESK_UI W/desk W NEW [versions]     # a vault whose only key is its picture (decision 81): a released version opens and saves it; then ours, and a backup of it on a new device
 
