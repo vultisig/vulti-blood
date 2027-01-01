@@ -660,6 +660,12 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 91. **27.4 waits for the backups' names; the shell session makes them** (20:55 UTC; its head about 21:45, 27.4's hash about 22:05, HASH TO COME here). Each backup saved by hand gets figures of its own and the device's date, and counts only when it was read back. In the simulator then, on 27.4 itself: two vaults' backups of one day into one folder: two files, each opens its vault; the same with Keep Both and Replace pressed where iOS asks; a backup that can't be read back: nothing speaks of deleting old ones. And 90 (a) once more on that hash, 85 (c) once, the keyboard in three fields.
 
+92. **A backup has a name of its own, and counts once it was read back: before 27.4 (shell, 21:30 UTC).** Branch `vulti-wip/backup-names` e79f6dd52bde25539fee8044ef3d44675af56f8c, on A's 27.4. Simulator, two test vaults, one folder in Files:
+    (a) the run that failed: the first vault's backup, then the second one's into the same folder on the same day: two names, "Vulti backup <the day here> 1234.vultibackup", no question from iOS, and each restores its own vault;
+    (b) "New key checked" comes only after the backup with the new key is there; close the panel with Cancel: the page stays and the backup is still due; (c) automatic backup into a folder, a change, the file there is
+    new and restores; (d) with the phone's time zone a day ahead of UTC the name has the phone's day. On a real iPhone, when there is one: (a) and (c) into iCloud Drive. If nobody may read the file back there,
+    the page says "That copy could not be checked. Save it again in another place." each time: say so, for then iCloud Drive could hold no backup.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

@@ -1,14 +1,16 @@
-a02a426ee1c920cc1ce2e1af293601a82beca6e7 2027-01-01T11:00:51Z
+b0ad50d98101528042c246d187773b5a0109934f 2027-01-01T21:25:06Z
 # The last commit of main whose slow gate passed whole (first line: the commit, the time it was said). Moved by the session that lands, when every part below
 # is green on that commit, or on one that differs from it in nothing the part reads. main's head may be newer: that has passed the fast gate alone.
-# Build          26.46 (4455)
-# Fast gate      1082 of 1082, here and on GitHub
-# Slow gate      all 17 parts of run 53114237719 at the commit itself: slow tests 18 of 18; onlooker 0 of 5,634 beside other work; release gate 48 needles, 0 found;
-#                walk 520/0; steps 114/0; pasted, never; two apps that ask each other; the licence notices; the iPhone's entry on Linux (no UIKit, no Keychain);
-#                arm64 in the same run
-# Onlooker       twenty whole busy runs more, run 53114254137 on this program: 0 of 187,020
-# The core       in the slow gate's run: 348 passed, 0 failed, 24 ignored
-# Windows        the full workflow, x64 and arm64: run 53114239392 at the commit itself. Its jobs "beside" (two devices on a bad network) and "clean" were not run
-# NOT in it      a Mac, a phone, Windows Hello, two real devices, a person. No cryptographer and no accessibility reviewer has seen it.
-# Known in it    a vault made by two devices over the public relays takes 142 s where it has a picture. Release builds: 4.7 s since 4458; test builds: 4462.
-# The candidate  is build 4461, 60070f3f4: its slow gate and its Windows run are not through.
+# Build          27.3 (5403). The runs below are on b4f62f2e8, the same program; this commit has reports and checks/walks more
+# Fast gate      1171 of 1171
+# Slow gate      17 parts and arm64: 16 parts and arm64 in run 53182126695; "asks" was red there by a stand-in of its test (one flag for all threads) and
+#                green when that part ran again, 53186671298. The stand-in's mend is in the next build
+# Onlooker       twenty whole busy runs, run 53182183743: 0 of 196,146; two more, idle and busy: 0 of 10,270 and 0 of 6,244
+# Windows        the full workflow, x64 and arm64: run 53182255116; "clean" 53182226565; "beside" (two devices on a bad network) 53182241360. Its job "gone" (the
+#                network card turned off and on) was not run
+# Walks          members 189 of 189; 420 rounds of a program killed during a save, a start and an opening: 0 wrong
+# Upgrade        26.9 and 26.7 beside it, and one folder in turns: 0 wrong
+# Android        its 64 checks on an emulator, as an app of its own beside another
+# NOT in it      a Mac, an iPhone, a phone in the hand, Windows Hello, two real devices, a person. No cryptographer and no accessibility reviewer has seen it.
+# Known in it    a key's file, or a backup's, can be written over by the system when a second one of the same name is saved into the same folder: save each into a
+#                folder of its own. Mended in 27.4. On a slow line (64 kbit/s) a change can take long to arrive; 27.4 too.
