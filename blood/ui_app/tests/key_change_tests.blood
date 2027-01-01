@@ -51,6 +51,47 @@ test "opened with its key, a vault on three devices asks before Add device, whic
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
+test "the decoy of a vault on three devices asks the same before Add device, in the same words, and no key of either changes" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        vault_of(mut a, mut b, mut c, 3, wire)
+        for o in [0u8, 1, 2] { if o == 0 { lock(mut a, wire) } else if o == 1 { lock(mut b, wire) } else { lock(mut c, wire) } }
+        let before = slot(a)?
+        let asked: Vec<str> = []
+        for name in [NAME, "a name of none"] {
+            assert unlock_as(name, mut a, mut b, wire) == "unlocked unlocked"
+            assert a.w.s.open.stored.decoy == (name != NAME) && a.w.s.open.stored.roster.len() == 3
+            lock(mut b, wire)
+            a.w.s.key_share = app.stored.copy_share(a.w.s.open.stored.share)?
+            a.w.s.by_key = true
+            a.w.send(.AddDevice)
+            a.turn(wire)
+            let q = a.w.s.to_ask() ?? { assert false; return }
+            assert a.seen().contains("Your other two devices can no longer open this vault. To keep them, unlock with one of them first.")
+            asked.push("${q.title}|${q.text}|${q.go}|${q.on}|${q.keep().0}")
+            assert a.w.press("Cancel") == ""
+            a.turn(wire)
+            assert a.w.s.sheet == .None && !a.w.s.sharing.adding.on()
+            a.w.send(.AddDevice)
+            a.turn(wire)
+            assert a.w.press("Add anyway") == ""
+            a.turn(wire)
+            assert a.seen().contains("AXHeading Scan with the new device") && a.w.s.sharing.adding.on()
+            assert a.w.press("Cancel") == ""
+            for _ in 0..3 { a.turn(wire) }
+            lock(mut a, wire)
+            let now = slot(a)?
+            assert now.epoch == before.epoch && now.roster == before.roster && !now.prev && now.decoy == before.decoy
+        }
+        assert asked.len() == 2 && asked[0] == asked[1]
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
 test "a watch that still helps is said to stop, before each press that changes the keys; one that is left out already, or the one that is removed, is not" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let wire = files()
