@@ -9,5 +9,7 @@ mkdir -p "$work"; trap 'git -C "$here" worktree remove --force "$work/tree"; rm 
 git -C "$here" worktree add -q --detach "$work/tree" "$commit"
 if test -e "$work/tree/blood/ui_app/paced.blood"; then echo "$commit has its own paced.blood"; else patch -s -p1 -d "$work/tree" < "$here/paced.patch"; fi
 sh "$work/tree/linux/ui_shell/workspace.sh" "$work/ws" > "$work/ws.log" 2>&1 || { tail -5 "$work/ws.log" >&2; exit 1; }
+# PATCHES: files laid over the made workspace, for a driver that needs more of the walk (checks/net/members/follow.patch, checks/upgrade/got.patch).
+for p in ${PATCHES:-}; do if grep -q '^--- a/' "$p"; then patch -s -p1 -d "$work/ws/app" < "$p"; else patch -s -p0 -d "$work/ws" < "$p"; fi; done
 cd "$work/ws"; blood check app; blood build --release app.main -o "$out"
 echo "$commit $(sha256sum "$out" | cut -c1-64) $(wc -c < "$out")" | tee "$out.txt"

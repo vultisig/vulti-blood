@@ -46,7 +46,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "relays":   # relays FOLDER IP TOOLS: ir
 place, ui, tools, new, part, way = sys.argv[1], *(pathlib.Path(x).absolute() for x in sys.argv[2:5]), *sys.argv[5:7]
 N = int(sys.argv[7]) if len(sys.argv) > 7 else 10; LOGINS = int(os.environ.get("LOGINS", 1000)); FIRST = int(os.environ.get("FIRST", 0)); PUBLIC = os.environ.get("PUBLIC") == "1"; kids = []
 assert place in ("here", "rig1") and os.geteuid() == 0
-assert not PUBLIC or (LOGINS <= 10 and (part in ("vault", "save", "code") and N <= 10 or part == "file" and N <= 3 and os.environ.get("KB") == "1000") or part in ("people", "released")), "over the public relays: a few saves and codes, and no more"
+assert not PUBLIC or (LOGINS <= 10 and (part in ("vault", "save", "code") and N <= 10 or part == "file" and N <= 3 and os.environ.get("KB") == "1000") or part in ("people", "released", "member")), "over the public relays: a few saves and codes, and no more"
 held = []
 if place != "here":
     import fcntl
@@ -58,7 +58,7 @@ if place != "here":
         probe = open("/srv/rig.lock", "a"); fcntl.flock(probe, fcntl.LOCK_EX)
         if not wait(): held.append(probe); break
         probe.close()
-    for l in ["/srv/rig2.lock"] if part in ("travel", "away", "people", "released") else []: held.append(open(l, "a")); fcntl.flock(held[-1], fcntl.LOCK_EX)
+    for l in ["/srv/rig2.lock"] if part in ("travel", "away", "people", "released", "member") else []: held.append(open(l, "a")); fcntl.flock(held[-1], fcntl.LOCK_EX)
 new.mkdir(parents=True, exist_ok=True)
 
 def start(argv, log=None, stdin=subprocess.DEVNULL, **k):
@@ -99,7 +99,7 @@ def world():
         r.ssh = None; r.pid = os.getpid(); r.dir = f"/srv/trav/{new.name}"
         for m in (a, b, r): m.pub = m.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip(); m.eth = "eth0"
     M = {"a": a, "b": b}; c = None
-    if part in ("travel", "away", "people", "released"):
+    if part in ("travel", "away", "people", "released", "member"):
         # A third machine, far from both: the first of the other set. Here it is a home of its own beside b's.
         if place == "here": c = Machine("c", pid=b.pid); c.pub = b.pub
         else: c = Machine("c", ssh="d"); c.pub = c.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip()
@@ -170,9 +170,9 @@ def untunnel(m):
     for x in (m, c): x.sh("ip link del travx 2>/dev/null; nft delete table ip travx 2>/dev/null; while ip rule del lookup 78 2>/dev/null; do :; done; ip route flush table 78 2>/dev/null; :", must=False)
 
 # ---- the app
-def walk(m, home_, name, script, mode=None, x=None):
+def walk(m, home_, name, script, mode=None, x=None, more="", name_=None):
     d = f"{m.dir}/run"; m.write(f"{d}/{name}.txt", script); mode = mode or way
-    env = f"VULTI_NET={mode} VULTI_THREADS=1 VULTI_STAMPS=1 VULTI_WINDOW=1 VULTI_NAME='Mac {m.name.upper()}' VULTI_XFER={x or home_ + '/kit'} VULTI_LINK={d}/link" + ("" if PUBLIC else f" VULTI_AREA={m.dir}/area.json VULTI_ROOTS={m.dir}/root.pem")
+    env = f"VULTI_NET={mode} VULTI_THREADS=1 VULTI_STAMPS=1 VULTI_WINDOW=1 VULTI_NAME='{name_ or 'Mac ' + m.name.upper()}' {more} VULTI_XFER={x or home_ + '/kit'} VULTI_LINK={d}/link" + ("" if PUBLIC else f" VULTI_AREA={m.dir}/area.json VULTI_ROOTS={m.dir}/root.pem")
     # Without the right that root alone has: to take more room for a socket than the system gives to anybody.
     roots = "" if PUBLIC else f"cat /etc/ssl/certs/ca-certificates.crt {m.dir}/ca.pem > {d}/roots; mount --bind {d}/roots /etc/ssl/certs/ca-certificates.crt; "
     p = start(m.argv(f"mkdir -p {d}/link; cd {d}; echo $$ > {name}.pid; exec ip netns exec {m.ns} bash -c {shlex.quote('unset SSL_CERT_FILE SSL_CERT_DIR HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY all_proxy NO_PROXY no_proxy; ' + roots + f'exec setpriv --bounding-set=-net_admin env {env} {m.dir}/ui walk {home_} {d}/{name}.txt')}"), new / f"{name}.log")
@@ -442,10 +442,80 @@ def people():
     g = {}; [g.update(S.read(f"people-{w}")) for w, S in zip("abc", (A, B, C))]; wrong = [x for S in (A, B, C) for x in S.wrong if "waitfile new.png" not in x]   # a line waits two minutes at most; whole_trace(False)
     if wrong: print("     wrong:", len(wrong), wrong[:8], flush=True)
     late = lambda *k: None if any(g[x] is None for x in k) else max(g[x] for x in k)
-    step("a vault made on two devices, from the scan", g["m0"], late("m1", "m2")); step("the picture that opens it, to the other device", g["made"], g["k1"])   # from the word that it is made, which goes just before it; step("opened by a code, from the scan", g["u0"], late("u1", "u2")); step("a login, saved to seen", g["s0"], g["s1"])
+    # The picture: from the word that it is made, which goes just before it.
+    step("a vault made on two devices, from the scan", g["m0"], late("m1", "m2")); step("the picture that opens it, to the other device", g["made"], g["k1"]); step("opened by a code, from the scan", g["u0"], late("u1", "u2")); step("a login, saved to seen", g["s0"], g["s1"])
     for kb in (1000, 3000): step(f"a file of {kb // 1000} MB", g[f"f{kb}-0"], g[f"f{kb}-1"])
     step("a code, asked to shown", g["c0"], g["c1"]); step("a third device added, from its scan", g["d0"], g["d1"], "c")
     for m, w in zip((a, b, c), "abc"): subprocess.run(m.argv(f"cat /dev/shm/trav-{m.name}.pcap"), stdout=open(new / f"people-{w}.pcap", "wb"))
+
+# ---- a member: a vault on three devices of the owner's is shared once from one of them, and another person's device, on a fourth machine, finds the others
+class Follow:
+    """Our app with a script that grows while it runs (built with checks/net/members/follow.patch and got.patch); what it says of itself comes with its time. As `Ours` of
+    checks/net/members/found.py, on machines far from each other. Its codes go as pictures."""
+    def __init__(s, name, m): s.name, s.m, s.runs, s.p = name, m, 0, None
+    def text(s): return s.log.read_text(errors="replace").splitlines()
+    def start(s):
+        s.runs += 1; n = f"m-{s.name}{s.runs}"; s.log = new / f"{n}.log"; s.script = f"{s.m.dir}/run/{n}.txt"; s.n = 1; h = f"/dev/shm/trav-m{s.name}"
+        s.m.sh(f"mkdir -p {h} {s.m.dir}/x"); env = f"VULTI_FOLLOW=1"; s.p = walk(s.m, h, n, "wait\tlocked\t9\n", "ti", f"{s.m.dir}/x", more=env, name_=s.name); s.at = None; s.ready(); return s.stamp(s.done()[0])
+    def stamp(s, l): return int(l.rsplit("@", 1)[1]) - s.m.off
+    def done(s): return [l for l in s.text() if re.match(r"(ok  |FAIL) .*@\d+$", l)]
+    def ready(s, secs=60):
+        end_ = time.time() + secs
+        while len(s.done()) < s.n:
+            if s.p.poll() is not None or time.time() > end_: raise SystemExit(f"far: {s.name} stands at line {len(s.done())} of {s.n}: {s.text()[-3:]}")
+            time.sleep(.02)
+    def do(s, *lines, secs=90, may=False):
+        s.m.sh(f"cat >> {s.script}", "".join(l + "\n" for l in lines).encode()); s.n += len(lines); s.ready(secs); d = s.done()[s.n - len(lines):]; bad = [l for l in d if l.startswith("FAIL")]
+        if bad and not may: raise SystemExit(f"far: {s.name}: {bad} of {lines}; {[l[:120] for l in s.text()[-3:]]}")
+        return d
+    def pressed(s, l): return int(l.split("from=")[1].split()[0]) - s.m.off
+    def tree(s):
+        n = len(s.text()); s.m.sh(f"echo tree >> {s.script}"); end_ = time.time() + 9
+        while not any(re.match(r"  .*\]  @\d+$", l) for l in s.text()[n:]) and time.time() < end_: time.sleep(.05)
+        return "\n".join(s.text()[n:])
+    def states(s): return [(s.stamp(l), l) for l in s.text() if l.startswith("NOW ") and "@" in l]
+    def until(s, pattern, secs, since=0):
+        end_ = time.time() + secs
+        while True:
+            last = None
+            for t, l in s.states():
+                if t <= since: last = (since, l); continue
+                if last and re.search(pattern, last[1]): return last[0]
+                last = (t, l)
+            if last and re.search(pattern, last[1]): return last[0]
+            if time.time() > end_: return None
+            time.sleep(.05)
+    def close(s):
+        if s.p and s.p.poll() is None: s.m.sh(f"echo end >> {s.script}"); end(s.p, 20)
+        return now()
+    def shows(s, to, n):
+        s.do(f"savekey\t/x/{n}.png"); png = subprocess.run(s.m.argv(f"cat {s.m.dir}/x/{n}.png"), capture_output=True).stdout; to.m.write(f"{to.m.dir}/x/{n}-in.png", png); return f"drop\t/x/{n}-in.png"
+    def unlock(s, to, n): s.do("press\tUnlock", "wait\tnamefalse\t9", f"type\tVault name\t{V}", "press\tUnlock", "wait\thosting\t30", "rest\t1"); l = s.shows(to, n); d = to.do(l); t = to.stamp(d[0]); x = s.do("wait\tunlocked\t60"), to.do("wait\tunlocked\t60"); return t, max(s.stamp(x[0][0]), to.stamp(x[1][0]))
+    def login(s, host, word): return s.pressed(s.do("nav\tadd", f"type\t#0\t{host}", "type\t#1\tada", f"type\t#2\t{word}", "press\tSave\t5", f"seen\t{host}\t{word}\t9")[4])
+def since(d, pattern, t, secs): return d.until(pattern, secs, t)
+def member():
+    known(); whole_trace(True); ms = {"A": a, "B": b, "C": c}; r.ns = None; home(r, 4); PUBLIC or r.sh(f"cd {r.dir}; cp net/ca.pem net/root.pem net/area.json ."); r.sh(f"mkdir -p {r.dir}/x {r.dir}/run; cp {ui} {r.dir}/ui")
+    for k, m in (*ms.items(), ("Guest", r)): m.sh(f"rm -rf /dev/shm/trav-m{k} {m.dir}/x; mkdir -p {m.dir}/x {m.dir}/run")
+    A, B, C = D = [Follow(k, m) for k, m in ms.items()]; G = Follow("Guest", r); [d.start() for d in D]
+    A.do("press\tAdd vault", "press\tThis computer and two phones", "press\tContinue", f"type\tVault name\t{V}", f"type\tVault name again\t{V}", "press\tCreate vault"); A.do("wait\tshowqr,setup2\t30", "rest\t4"); t = B.stamp(B.do(A.shows(B, "two"))[0]); A.do("wait\tsetup3\t90", "rest\t3", secs=100); C.do(A.shows(C, "three"))
+    for d in D:
+        if "emergency" in d.do("wait\tunlocked,emergencyformtrue\t120", secs=130)[-1]: d.do("press\tSaved on my other device", "wait\tunlocked\t20")
+    step("a vault made on three devices, from the first scan to the last ready", t, max(d.stamp(d.done()[-1]) for d in D)); time.sleep(3); [d.do("lock", "wait\tlocked\t9") for d in D]; time.sleep(1)
+    A.unlock(B, "first"); A.login("cedar.example", "Cedar-1!word"); A.m.write(f"{a.dir}/x/code.json", json.dumps({"type": "add-code", "host": "cedar.example", "username": "ada", "text": "otpauth://totp/cedar.example:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=cedar.example"})); A.do("browser\t/x/code.json", "rest\t3"); [d.close() for d in (B, C)]
+    # A alone is there, and shares one login once.
+    A.do("openentry\tcedar.example", "press\tShared", "rest\t0.5", "nav\tback"); G.start(); A.do("nav\tsettings", "rest\t0.5"); row = re.findall(r"Sharing, [^\n/]*", A.tree())[0].strip(); A.do(f"press\t{row}", "press\tShow share code", "rest\t4"); t = G.stamp(G.do(A.shows(G, "share"))[0]); A.do("wait\tshareask\t60"); y = A.stamp(A.do("press\tShare")[0]); d = G.do("wait\tfinished,failed\t90", secs=100); step("a login shared with another person, from Share to there", y, G.stamp(d[-1]), "a", says=d[-1].split("@")[0].strip()); G.do("press\tDone"); A.do("wait\tfinished,failed\t60"); A.do("press\tDone", "nav\tback", may=True)
+    step("A alone: the member's device is connected to it", y, since(A, r" member=\w+:", y, 90), "a"); [d.start() for d in (B, C)]; [since(d, "kept=1", 0, 90) for d in (B, C)]; time.sleep(2); A.close()
+    t, u = B.unlock(C, "second")
+    for d, w in ((B, "b"), (C, "c")): step(f"A is closed, B and C opened: the member is with {d.name}", u, x if (x := since(d, r" member=\w+:(given|open)", u, 120)) else None, w)
+    time.sleep(3)
+    G.do("press\tClear", may=True); G.do("press\tAdd", "press\tLogin"); G.do("press\tShared by A", may=True); x = G.do("type\tSite\telm.example", "type\tUsername\tada", "type\tPassword\tElm-1!word", "press\tSave\t9"); t = G.pressed(x[3]); x = B.do("seen\telm.example\tElm-1!word\t75", may=True); step("a save of the member's, to an owner's device", t, B.stamp(x[0]) if x[0].startswith("ok") else None); time.sleep(2)
+    x = B.do("nav\tback", "open\tcedar.example", "press\tEdit", "type\t#2\tCedar-2!new", "press\tSave\t5", may=True); t = B.pressed(x[4]); got = None; e = time.time() + 75
+    while got is None and time.time() < e:
+        G.do("press\tClear", may=True); q = G.do("type\t#0\tcedar.example", "press\tGet", "gotpassword\tada\tCedar-2!new", may=True); got = G.stamp(q[2]) if q[2].startswith("ok") else None
+    step("a change on B, until the member's Get has it (looked for again and again, each look some 0.5 s)", t, got); B.do("nav\tback", may=True); time.sleep(2)
+    G.do("press\tClear", may=True); q = G.do("type\t#0\tcedar.example", "press\tGet", "rest\t0.5", "press\tAsk for code\t5", may=True); t = G.pressed(q[3]) if "from=" in q[3] else None; x = B.do("shown\tShare\t75", may=True); ok = x[0].startswith("ok"); step("a code asked by the member, until B shows the question", t, B.stamp(x[0]) if ok else None)
+    if ok: t = B.pressed(B.do("press\tShare\t5")[0]); q = G.do("shown\ts left\t30", may=True); print("     the member after Share:", q[0][:100], re.findall(r"\d+ s left", G.tree())[:1], flush=True)
+    [d.close() for d in (B, C, G)]; whole_trace(False); unhome(r)
 
 def stop(*_):
     if 'M' in globals() and all(hasattr(m, 'ns') for m in M.values()): trace(False)
@@ -467,6 +537,6 @@ def stop(*_):
 for x in (signal.SIGTERM, signal.SIGHUP): signal.signal(x, lambda *_: sys.exit(1))
 try:
     world(); print(f"far: {place}, {way}; the clocks of a and b are {a.off:.1f} and {b.off:.1f} ms before the desk's, sure to {a.sure:.1f} and {b.sure:.1f} ms; load {os.getloadavg()[0]:.1f}; there and back a-b {trip(a, b.pub)}, a-relay {trip(a, r.pub)}, b-relay {trip(b, r.pub)} ms", flush=True)
-    if part not in ("vault", "people", "released") and not all(m.sh(f"test -d {m.dir}/vault && echo y", must=False) for m in (a, b)): make()
-    {"vault": make, "save": saves, "code": codes, "open": opened, "file": files, "beside": lambda: codes(True), "after": after, "people": people, "released": released, "travel": travel, "away": away}[part]()
+    if part not in ("vault", "people", "released", "member") and not all(m.sh(f"test -d {m.dir}/vault && echo y", must=False) for m in (a, b)): make()
+    {"vault": make, "save": saves, "code": codes, "open": opened, "file": files, "beside": lambda: codes(True), "after": after, "people": people, "released": released, "member": member, "travel": travel, "away": away}[part]()
 finally: stop()
