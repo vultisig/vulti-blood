@@ -237,7 +237,7 @@ def make():
          "wait\tunlocked\t9", f"count\t{LOGINS + 1}\t180", "rest\t8", "lock", "wait\tlocked\t9", "rest\t1", "end"]
     for m in (a, b): m.sh(f"rm -rf {m.dir}/run {m.dir}/vault {m.dir}/make {m.dir}/x; mkdir -p {m.dir}/make {m.dir}/x")
     a.write(f"{a.dir}/x/code.json", json.dumps({"type": "add-code", "host": "www.amber.example", "username": "ada@mail.example", "text": "otpauth://totp/amber.example:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=amber.example"}))
-    pa, pb = walk(a, f"{a.dir}/make", "make-a", "\n".join(A) + "\n", "ti", f"{a.dir}/x"), walk(b, f"{b.dir}/make", "make-b", "\n".join(B) + "\n", "ti", f"{b.dir}/x")
+    trace(True); pa, pb = walk(a, f"{a.dir}/make", "make-a", "\n".join(A) + "\n", os.environ.get("MAKE", "ti"), f"{a.dir}/x"), walk(b, f"{b.dir}/make", "make-b", "\n".join(B) + "\n", os.environ.get("MAKE", "ti"), f"{b.dir}/x")
     # The code on a's screen goes to b as a person's camera would take it.
     def carry(name):
         for _ in range(1200):
@@ -245,6 +245,8 @@ def make():
             if pa.poll() is not None: return
             time.sleep(.1)
     carry("pic.png"); ok = end(pa, 420), end(pb, 120); wrong = [x[3] for m, n in ((a, "make-a"), (b, "make-b")) for x in rows(m, n) if not x[0]]
+    trace(False); took = [x[2] for m, n in ((a, "make-a"), (b, "make-b")) for x in rows(m, n)]; print(f"     making it took {(max(took) - min(took)) / 1000:.1f} s", flush=True)
+    if wrong or not all(ok): keep("make", [None], 0)
     if not all(ok) or pa.returncode or pb.returncode or wrong: raise SystemExit(f"far: the vault was not made: {ok} {pa.returncode} {pb.returncode} {wrong[:4]}")
     pic = subprocess.run(a.argv(f"cat {a.dir}/x/picture.png"), capture_output=True).stdout
     for m in (a, b):
