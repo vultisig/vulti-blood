@@ -135,7 +135,21 @@ On the emulator (x86-64, Android 14) unless said; **nothing on a phone**.
 | A press was lost when the keyboard slid away while the finger was down | the kernel's own touch events on the unlock page's eye: 0 of 6 taken in 4443, 6 of 6 with the mend, 3 of 3 with the keyboard still; `tests/motion.sh` | `vulti-wip/android-taps` |
 | A copied password stayed on the clipboard when Android froze or ended the app | Android 14, the app: frozen gone after 103 to 111 s, ended after 112 s, before the mend still there. A small app with the same class on Android 12, 14 and 16: at home, ended, ended with the screen dark. A force stop leaves it until the next start | toolkit `vulti/ui-android-clip`, read by secure; waits for the new pin |
 | The release build is the same bytes from two clones | 4443, main 2375bfc61: the worktree here and a fresh clone from GitHub in another folder, each with an empty cache; `cmp` of the APK (`9268b926…`) and of the bundle (`6fd293d3…`) finds nothing. One machine, one day | shown |
-| Android and Wear scripts | none red: 59 on 4435, 61 on 4439, on 4443 and on `android-taps` | |
+| Android and Wear scripts | none red: 59 on 4435, 61 on 4439, on 4443 and on `android-taps`; 61 on 4445 | |
+
+## 1 January: the core's cases on android-arm64
+
+The core library for android-arm64 (main 8e79fa732, Blood 0.0.27, `mac/blood-ffi/build.sh --target android-arm64`, 339 functions, 14,165,186 bytes) against the Rust's answers.
+
+| What | Count |
+|---|---|
+| Parts of `mac/differential`, all but `threads`; seeds 1 and 2, scale 1 | 24 x 2 |
+| Cases, and arguments damaged on purpose among them | 3,560,884; 706,095 |
+| Wrong; traps | 0; 0 |
+| Broken copies of the same library (the first edit of `codes`, `folders`, `hold`, `slots`, `log`, `passkeys`), each built and run the same way | 6 of 6 caught |
+
+The program is `mac/blood-ffi/test.c`, linked with Android's own C library (NDK 29, API 31), and the processor is qemu's. **It is not a phone**: no time, no processor of a real make, no
+dynamic loading. `threads` was left out because its program is another one.
 
 ## Not done, or not shown
 

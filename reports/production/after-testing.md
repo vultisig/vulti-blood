@@ -51,3 +51,8 @@ long hello comes after the first answer, not only in the end. Two other lines wi
 Records go over the link without filling up, as the released design has it and says (SPEC, known limits, no. 10): an onlooker sees lengths, never what is in them.
 With login-first (4446) a new login's length stands alone. Later, if the owner wants it: every delta filled up to steps of 256 bytes, once it is
 shown that released versions pass a filler over; on one piece alone it would hide little.
+
+## A long answer that goes twice
+
+When two devices dial each other at the same moment there are two links for a while, and with some thousand changes to bring the long answer sometimes goes over more than once: in 5 of 35 openings
+with 3,000 behind (two apps, 100 ms, tailcat's relay). It costs bytes and no data, and the whole took no longer. The cause is not looked for yet.
