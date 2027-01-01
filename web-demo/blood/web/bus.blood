@@ -6,7 +6,8 @@ namespace app.web
 /// What a device said of automatic sync last (`Link.auto`).
 /// `since`: when it last changed, in milliseconds; a device is found a second after that, as it is on a network. Sooner, the other one
 /// would still have the session that has just ended.
-struct Offer { host: bool = false, guest: bool = false, round: u64 = 0, since: u64 = 0 }
+/// `hurry`: somebody waits for what a session would bring.
+struct Offer { host: bool = false, guest: bool = false, round: u64 = 0, since: u64 = 0, hurry: bool = false }
 const FOUND_AFTER: u64 = 1000
 /// A connection of automatic sync between two devices, made when the host appeared under `round`; `told`: which side has been given it; `over`: a side hung up.
 struct Tie { sid: str, host: u64, guest: u64, round: u64, host_told: bool = false, guest_told: bool = false, over: bool = false }
@@ -18,11 +19,13 @@ pub fn Air.new() -> Air { Air {} }
 
 fn Air.offer(a: Air, i: u64) -> Offer { if i < a.offers.len() { a.offers[i].clone() } else { Offer {} } }
 
-fn Air.look(mut a: Air, me: u64, host: bool, guest: bool, round: u64, now: u64) {
+fn Air.look(mut a: Air, me: u64, host: bool, guest: bool, round: u64, hurry: bool, now: u64) {
     while a.offers.len() <= me { a.offers.push(Offer {}) }
     let was = a.offers[me].since
+    // As `Road.auto`: when it begins, every host is looked at again, whatever was said of a rest.
+    if hurry && !a.offers[me].hurry { a.rests.retain { r => r.guest != me } }
     let same = a.offers[me].host == host && a.offers[me].guest == guest && a.offers[me].round == round
-    a.offers[me] = Offer { host, guest, round, since: if same { was } else { now } }
+    a.offers[me] = Offer { host, guest, round, since: if same { was } else { now }, hurry }
     a.rests.retain { r => (r.until == 0 || now < r.until) && (r.host != me || r.round == round) }
     if !guest || now < a.offers[me].since + FOUND_AFTER { return }
     for h in 0..a.offers.len() {
@@ -83,9 +86,9 @@ pub layer Bus(air: std.sync.Shared<std.sync.Mutex<Air>>, me: u64, move called: s
         })
     }
     fn way(_sid: str) -> str { "local" }
-    fn auto(host: bool, guest: bool, round: u64, _hurry: bool, _dial: [(u8, str)]) {
+    fn auto(host: bool, guest: bool, round: u64, hurry: bool, _dial: [(u8, str)]) {
         let now = (page.Page.seconds() * 1000.0).to_u64()
-        std.sync.Shared.with_mutex<Air, ()>(air, |mut a: Air| a.look(me, host, guest, round, now))
+        std.sync.Shared.with_mutex<Air, ()>(air, |mut a: Air| a.look(me, host, guest, round, hurry, now))
     }
     fn met() -> Option<(str, bool, u8)> {
         std.sync.Shared.with_mutex<Air, Option<(str, bool, u8)>>(air, |mut a: Air| -> Option<(str, bool, u8)> {
