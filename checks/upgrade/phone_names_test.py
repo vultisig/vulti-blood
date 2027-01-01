@@ -69,4 +69,13 @@ else:
     r = do("--phone", "D", "back", "released"); ok(f"and put back: {r.stdout.strip()[-110:]}{r.stderr[-300:]}", r.returncode == 0 and (own / "homes/0/slots/2").read_bytes() == bytes([2]) * 64 and (group / "Library/Caches/x").exists())
 x = (out / "bin/xcrun").read_text(); (out / "bin/xcrun").write_text(x.replace("(shutil.copytree if", "0 and (shutil.copytree if")); r = do("--phone", "D", "back", "opened")
 ok(f"a phone that takes nothing is seen ({r.stderr.strip()[:60]})", r.returncode != 0)
+# The same script over a Mac's two folders, in a home made here. The group's has a link of macOS's own, which in a copy of it leads nowhere.
+home = out / "a home"; own, group = home / "Library/Application Support/Vulti Upgrade Test", home / "Library/Group Containers/243DQ8379V.org.vulti.blood.upgrade.macgroup"
+(own / "homes/0/slots").mkdir(parents=True); (own / "homes/0/slots/0a").write_bytes(b"s" * 64); (group / "homes/0").mkdir(parents=True); (group / "homes/0/vault.bin").write_bytes(b"v" * 90)
+(group / "Library").mkdir(); (group / "Library/Application Scripts").symlink_to("../../../Application Scripts/of this group")
+e = {**env, "HOME": str(home), "SNAPS": str(out / "snaps of a Mac")}; r = do("snap", "released"); ok(f"a Mac's folders: {r.stdout.strip()}{r.stderr[-300:]}", "own 1 files, group 1 files" in r.stdout)
+(own / "homes/0/slots/0a").write_bytes(b"n" * 64); r = do("back", "released"); link = group / "Library/Application Scripts"
+ok(f"put back, with the system's link in it: {r.stderr.strip()[-160:]}", r.returncode == 0 and (own / "homes/0/slots/0a").read_bytes() == b"s" * 64 and (group / "homes/0/vault.bin").read_bytes() == b"v" * 90 and link.is_symlink())
+do("snap", "again"); r = do("told", "released", "again"); ok("and nothing is another", " 0 kinds of file written" in r.stdout)
+
 print("WRONG" if bad else "all of it", bad or ""); sys.exit(bad > 0)

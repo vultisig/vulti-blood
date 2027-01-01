@@ -118,7 +118,7 @@ def back(name):
             for p in list(now.iterdir()) if now.exists() else []:
                 if p.name != ".com.apple.containermanagerd.metadata.plist": shutil.move(p, aside / s / p.name)
             for p in (at / s).iterdir() if (at / s).exists() else []:
-                if p.name != ".com.apple.containermanagerd.metadata.plist": (shutil.copytree if p.is_dir() else shutil.copy2)(p, now / p.name)
+                if p.name != ".com.apple.containermanagerd.metadata.plist": (shutil.copytree(p, now / p.name, symlinks=True) if p.is_dir() else shutil.copy2(p, now / p.name))
     bad = [f"{s}/{k}" for s in SIDES for k, p in files(at / s).items() if not k.startswith(".com.apple") and ((q := SIDES[s] / k).is_file() is False or q.read_bytes() != p.read_bytes())]
     if bad: sys.exit(f"in_place: not as it was: {bad[:5]}")
     print(f"back as in {name}; what was there is in {aside}")
