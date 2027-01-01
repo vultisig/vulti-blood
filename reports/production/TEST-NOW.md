@@ -60,7 +60,12 @@ vault: neither is any more. It starts on iOS 17. With the Files sheet of an expo
   The 32-bit file has been started nowhere.
 - **Every package up to 4446: after Save, a delete or a move, wait a few seconds before you quit the app, lock it, or log out.** A Save that still waited
   behind another one could be lost when the app was ended or the vault closed at once. By reading the mend (cd72e88f), not seen with a person.
-  Mended in 4447 (main 17cc68ec), for the Mac and the iPhone; the others get it with the next round. To try then: Save and quit at once, start again: the change is there.
+  Mended in 4447 (main 17cc68ec), for the Mac and the iPhone; the others get it with the next round. To try then (nobody has, on any device), a login
+  edited, Save, and at once: iPhone: swipe to the home screen; swipe the app away from the switcher. Android: Home; the lock button; the app swiped
+  away. Mac: Cmd-Q; the lid closed; sign out. Start again, open the vault: the change is there each time. And on each: press Save while another
+  device's change is just coming in: the press is not ignored.
+- **A locked device's ask for a code can come about 20 s late, or not at all**, since 4440 or before. Known, no need to report it: the mend comes
+  with 4448. Till then: open the vault on the device that has the code, or ask again.
 - **Android and iPhone, 4444 or older: lock the vault yourself when you put the phone down.** While something was under way (a share code shown, for
   example) a phone that was left could stay open. Mended in 4445.
 - Android: a copied password can stay on the clipboard longer than its minute when Android has frozen or ended the app: **copy something else after
