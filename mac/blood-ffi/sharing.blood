@@ -1043,6 +1043,34 @@ pub fn vb_mac_share_member_saves(state: [u8], member_id: [u8], accepted: [u8], m
     out_state(s, mut out)
 }
 
+/// `vb_mac_share_member_saves` with the time of each: the mark is of when the save was made, not of when this device took it in, and it joins those that are there
+/// as another device's would. So an end of the share that a person made since stays, whichever device takes the same save in after it. For the app in Blood alone.
+pub fn State.share_saves(mut s: State, member: str, saves: [(str, u64)]) {
+    let read = Note.read(s.base)
+    let n = move read ?? Note {}
+    let own = s.chooser(member)
+    if (match own { .Some(k) => s.members[k].own_all, .None => s.all }) { return }
+    let new: std.BTreeMap<str, Mark> = std.BTreeMap.new()
+    for i in 0..saves.len() { new.insert(saves[i].0.clone(), Mark { on: true, at: saves[i].1 }) }
+    match own {
+        .Some(k) => {
+            // A choice of its own is in the record, or the record is not this state's.
+            let .Some(place) = n.place(member) else { return }
+            join_saves(mut n.members[place].own.marks, mut s.members[k].own_ids, new)
+        },
+        .None => join_saves(mut n.marks, mut s.ids, new),
+    }
+    n.settle()
+    s.base = n.json()
+}
+/// Only what becomes shared by it: a mark that is on keeps its time.
+fn join_saves(mut marks: std.BTreeMap<str, Mark>, mut ids: Vec<str>, new: std.BTreeMap<str, Mark>) {
+    new.for_each { k, m => if !is_on(marks, k) {
+        let takes = match marks.get_cloned(k) { .Some(o) => m.at > o.at, .None => true }
+        if takes { marks.insert(k.clone(), m); add(mut ids, [k.clone()]) }
+    } }
+}
+
 fn add(mut to: Vec<str>, ids: [str]) {
     let there = set_of(to)
     for i in 0..ids.len() { if there.insert(ids[i].clone()) { to.push(ids[i].clone()) } }

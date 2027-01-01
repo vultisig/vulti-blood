@@ -577,7 +577,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
             // Those of members, which another device carried here, by the checks of who may.
             let theirs = app.share.Taking {}
             defer theirs.end()
-            app.inbox.of_members(s.open, mut t, mut theirs.saves)?
+            app.inbox.of_members(s.open, mut t, mut theirs.saves, mut theirs.came)?
             if t.names.is_empty() { return }
             // The vault's own are read first. Nothing of these is kept or gone yet: all of it once more then.
             if !theirs.saves.is_empty() && !app.share.ready(mut s)? { if s.saving() { s.todo.push(.Sharing { work: .Take }) }; return }
