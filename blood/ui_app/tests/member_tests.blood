@@ -672,10 +672,11 @@ fn all_of(o: app.setup_screens_tests.One) -> str {
     std.text.join(all, ", ")
 }
 fn print_of(mut o: app.setup_screens_tests.One) -> Vec<u8> { try { o.w.s.my_fingerprint()? } catch { app.call.Fault { .. } => [] } }
-@timeout(ms: 120000)
-test "a change whose login comes later: after a lock, a session that ended between the two, a full disk, a deletion, another device's answer and a second change, both devices hold the same and nothing is left beside" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        for how in ["lock", "deleted", "answered", "full", "twice", "same", "again"] {
+// In each of the ways named: both devices hold the same in the end, and nothing is left beside. Three tests and not one: on a slow machine the seven ways
+// together took longer than a test may.
+fn a_login_later(ways: Vec<str>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc, std.sys.Stdio } {
+    try {
+        for how in ways {
             let k = app.core_tests.soft_of(9)?
             let t = app.auto_tests.Three.new(2, false)?
             let e = app.share_host_tests.eve(move k)
@@ -714,8 +715,14 @@ test "a change whose login comes later: after a lock, a session that ended betwe
             e.end()
             t.end()
         }
-    } catch { e => why(e) } }
+    } catch { e => why(e) }
 }
+@timeout(ms: 120000)
+test "a change whose login comes later: after a lock, and a session that ended between the two with a full disk: both devices hold the same and nothing is left beside" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { a_login_later(["lock", "full"]) } }
+@timeout(ms: 120000)
+test "a change whose login comes later: a deletion, and another device's answer: both devices hold the same and nothing is left beside" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { a_login_later(["deleted", "answered"]) } }
+@timeout(ms: 120000)
+test "a change whose login comes later: a second change, one that says nothing new, and a login that comes once more: both devices hold the same and nothing is left beside" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { a_login_later(["twice", "same", "again"]) } }
 fn waiting(o: app.setup_screens_tests.One) -> str { for p in o.w.s.open.contents.pending { return p.record.clone() }; "" }
 
 @timeout(ms: 120000)
