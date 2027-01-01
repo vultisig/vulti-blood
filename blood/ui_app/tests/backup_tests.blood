@@ -219,6 +219,9 @@ test "the page: a backup, a restore of it, a file that is none, and the folder t
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
+/// The stage's turns on a system without random.
+fn dry_turn(mut t: Stage, n: u64) needs { std.tasks.Tasks, std.sys.Random, std.sys.Fs, std.os.Libc, picture.Libm, picture.Libmf } { provide { app.files_tests.Dry } { t.turn(n) } }
+
 test "the CSV: asked first, saved, then to the Trash or kept" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = stage()?
@@ -257,8 +260,16 @@ test "the CSV: asked first, saved, then to the Trash or kept" {
         t.w.s.words.os = .Ios
         t.w.s.todo.push(.Sharing { work: .Csv })
         t.turn(100)
-        let .Some(out) = t.w.s.sharing.csv else { assert false; return }
-        assert out.0.starts_with("Vulti passwords 2025-12-25 ") && out.0.len() == "Vulti passwords 2025-12-25 0000.csv".len() && get(t.f, "files/${out.0}").is_some()
+        let out = if t.w.s.sharing.csv is .Some(f) { f.0.clone() } else { "" }
+        assert out.starts_with("Vulti passwords 2025-12-25 ") && out.len() == "Vulti passwords 2025-12-25 0000.csv".len() && get(t.f, "files/${out}").is_some()
+        // No random: nothing goes out, it is said, and the page can be used.
+        for csv in [true, false] {
+            t.w.s.sharing.csv = .None
+            t.w.s.todo.push(.Sharing { work: if csv { .Csv } else { .Backup } })
+            dry_turn(mut t, 100)
+            assert !t.w.s.error.is_empty() && !t.w.s.sharing.busy && t.w.s.sharing.csv is .None && t.w.s.asks.is_empty()
+            t.w.s.error = ""
+        }
         t.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }

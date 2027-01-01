@@ -876,9 +876,11 @@ fn landed(mut s: app.App, move a: Answer) needs { app.link.Link, app.device.Disk
         .Counted { n, size } => { s.sharing.file_count = n; s.sharing.file_bytes = size }
         .Read { read, auto } => if auto { s.write_auto(move read) } else { s.save_backup(move read)? },
         .Csv { data } => {
+            let b = move data
+            let name = app.name_for(s, app.backup.csv_name(s.now), mut b)?
             // The job wipes it.
             s.sharing.busy = true
-            s.ask(.Vault, .Save { name: app.backup.name_out(app.backup.csv_name(s.now), s.words.os)?, bytes: move data }, .Sharing { wanted: .CsvSaved })
+            s.ask(.Vault, .Save { name, bytes: move b }, .Sharing { wanted: .CsvSaved })
         }
         .Planned { plan } => {
             drop_plan(mut s)

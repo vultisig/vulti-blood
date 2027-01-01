@@ -467,8 +467,10 @@ a backup: one name for those of a day~app/core/backup.blood~s/^    "${10000 + .*
 a backup: the day of Greenwich~app/core/backup.blood~s/{ n \* 86400 } else { now }/{ now } else { now }/~each backup has a name of its own
 a restore: its hour is that of Greenwich~app/screens/backup.blood~s/^    let date = "$MOMENT.*/    let date = s.moment(r.created_at)/~the page: a backup, a restore of it
 a file out: no figures on an iPhone~app/core/backup.blood~s/^    if os != .Ios { return name.clone() }$/    if true { return name.clone() }/~when a backup is asked for
-a file out: an entry's file goes without them~app/screens/files.blood~s/try { app.backup.name_out(name, s.words.os)? } catch.*/name.clone()/~a file that leaves an iPhone
-a file out: the list of passwords goes without them~app/groups/sharing.blood~s/name: app.backup.name_out(app.backup.csv_name(s.now), s.words.os)?,/name: app.backup.csv_name(s.now),/~the CSV: asked first
+a file out: an entry's file goes without them~app/screens/files.blood~s/try { name_for(s, name, mut b)? } catch.*/name.clone()/~a file that leaves an iPhone
+a file out: the list of passwords goes without them~app/groups/sharing.blood~s/let name = app.name_for(s, app.backup.csv_name(s.now), mut b)?/let name = app.backup.csv_name(s.now)/~the CSV: asked first
+a file out: without a name what was in it stays~app/screens/files.blood~s/catch { e => { data.zeroize(); fail e } }/catch { e => fail e }/~a system without random
+a file out: without a name the page stays busy~app/groups/sharing.blood~s/^            let b = move data$/            s.sharing.busy = true; let b = move data/~the CSV: asked first
 a key's page: nothing says that a copy is missing~app/screens/way_in.blood~s/^            if s.pictures_kept == 1 \&\& s.picture_error != FIRST_AGAIN .*$//~each key's files have a name
 the key's name: one for every key~app/screens/key_pictures.blood~s/^        no = app.backup.figures()?$/        no = "0000"/~each key's files have a name
 the key's name: another for each copy~app/screens/key_pictures.blood~s/^    if no.is_empty() {$/    if true {/~each key's files have a name

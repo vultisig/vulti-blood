@@ -392,8 +392,12 @@ pub fn look_gone(mut s: App) needs { app.host.Host } {
 /// Export's file is opened: where to is asked. Nothing else is opened until the panel is gone.
 fn save_out(mut s: App, move name: str, move data: Vec<u8>) needs { key_shares.Vc } fails { app.call.Fault } {
     let b = move data
-    let called = try { app.backup.name_out(name, s.words.os)? } catch { e => { b.zeroize(); s.items.busy = false; fail e } }
+    let called = try { name_for(s, name, mut b)? } catch { e => { s.items.busy = false; fail e } }
     s.ask(.Vault, .Save { name: called, bytes: move b }, .Items { wanted: .Saved })
+}
+/// The name under which `data` goes out (`app.backup.name_out`). Without one it goes nowhere, and is wiped: it is in the clear.
+fn name_for(s: App, name: str, mut data: Vec<u8>) -> str needs { key_shares.Vc } fails { app.call.Fault } {
+    try { app.backup.name_out(name, s.words.os)? } catch { e => { data.zeroize(); fail e } }
 }
 
 /// It is saved, or the panel was closed, of which nothing is said; or it could not be written.

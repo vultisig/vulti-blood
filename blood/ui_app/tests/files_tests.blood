@@ -701,3 +701,18 @@ test "a file that leaves an iPhone has figures in its name, and elsewhere its ow
         }
     }
 }
+
+/// A system that gives no random bytes.
+pub layer Dry: key_shares.Vc { fn entropy(mut buf: [u8]) -> i32 { for i in 0..buf.len() { buf[i] = 0x5A }; -1 } }
+
+test "a system without random: nothing goes out of an iPhone, and what was in the clear is wiped" {
+    let s = app.App.new(app.words.Words.english())
+    s.words.os = .Ios
+    provide { Dry } {
+        let secret = b"every password".to_vec()
+        assert (try { let _ = app.name_for(s, "Vulti passwords.csv", mut secret)?; "" } catch { e => e.why.clone() }) == "no random bytes" && secret.all({ b => b == 0 })
+        s.items.busy = true
+        assert (try { app.save_out(mut s, "Contract.pdf", b"a contract".to_vec())?; "" } catch { e => e.why.clone() }) == "no random bytes"
+    }
+    assert s.asks.is_empty() && !s.items.busy
+}
