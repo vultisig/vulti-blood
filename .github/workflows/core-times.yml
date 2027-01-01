@@ -1,0 +1,46 @@
+# Where the time of the slow gate's part "core" goes, step by step. Runs by a push to its own branch alone.
+name: core-times
+on: { push: { branches: [vulti-wip/core-times] } }
+permissions: { contents: read }
+env: { VT: /opt/vt-gate, BLOOD_CACHE_DIR: /opt/vt-gate/cache, VB_DB: /opt/vt-gate/db }
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false }
+      - run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: |
+            /opt/vt-gate/compiler
+            /opt/vt-gate/src
+            /opt/vt-gate/std
+            /opt/vt-gate/std-of
+          key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
+      - name: Tools
+        run: checks/ci/tools.sh
+      - if: (true)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: |
+            /opt/vt-gate/rust
+          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh') }}
+      - name: The core's tools (Rust, by its SHA-256)
+        if: (true)
+        run: checks/ci/core-tools.sh
+      - if: (true)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/vulti-mirror.git
+          key: gate-crates-${{ hashFiles('**/Cargo.lock') }}
+      - name: The core, every line with its time
+        shell: bash
+        run: |
+          . "$VT/env.sh"; . "$VT/core-env.sh"; grep -m1 'model name' /proc/cpuinfo; nproc
+          export VB_DB=off CARGO_TARGET_DIR="$RUNNER_TEMP/core"
+          scripts/check.sh 2>&1
