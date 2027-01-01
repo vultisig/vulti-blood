@@ -1666,6 +1666,12 @@ Mended in 4448: a locked device's ask for a 2FA code, typed in the app itself, c
 **183. A LOCKED MAC ASKS (2027-01-01 03:38 UTC, app-sync session), on 4448 on the Mac and the phone, test vaults.** The Mac's app locked and untouched for a minute; the iPhone's or Pixel's app open at its list. a) Get typed in the locked app: ten times; b) Get in the browser's extension: ten times. After how many seconds the card comes on the phone,
 and after Share how long until the code is there. Wanted: under a second each on Wi-Fi. Then the same once with the phone on mobile data. The sleeping phone is iPhone 74, in the same sitting.
 
+### 184. Pixel: what is copied goes again (waits for the first build with toolkit cffac068a)
+
+Not before a build named here has that toolkit. Test vault. Copy a password, a code and a user name in Vulti Blood on the Pixel; paste each in another app at once: right each time. Wait
+the time the app says: pasting gives nothing any more. The same with the app left at once after the copy, with the phone locked meanwhile, and with the app swiped away. Copy something of
+your own in another app in between: that stays. The keyboard's own list of clips (Gboard) shows none of the three. Report each as right or wrong, never the text itself.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

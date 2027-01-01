@@ -1,0 +1,206 @@
+# Run 53091129501, both processors, commit 55e7796c4, 1 January 2027. Made by checks/windows/rows.py; do not edit.
+row	feature	tests	x64	arm64	in a window or by programs	of the tests, by the ledger
+1	\"How Vulti works\" sheet on the first start	app.d_help_tests	13 of 13	13 of 13	-	-
+2	Choose how many devices the vault gets: one, two or three (three recommended)	app.screens_tests	21 of 21	21 of 21	the app's scripts (walk.sh)	Recommended choice asserted; others pressed in setup_screens and no_vault tests
+3	Name the vault, typed twice, with a warning that the name can't be recovered	app.screens_tests	21 of 21	21 of 21	by_hand.ps1: the installed app's own window, from the EXE and from the MSI	mismatch, warning, name never told
+4	Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved	-	-	-	by_hand.ps1: the installed app's own window, from the EXE and from the MSI	walk.sh runs create.txt: whole one-device setup with both checks; image dropped, no camera
+5	Make a two-device vault with an emergency key	app.setup_screens_tests	3 of 3	3 of 3	-	to the key page by screens; engine to the end in setup_tests; keychain faked
+6	Make a three-device vault	app.setup_screens_tests	3 of 3	3 of 3	-	three apps in one program
+7	See each step of joining, with the device names	app.setup_screens_tests	3 of 3	3 of 3	-	steps and device names asserted
+8	Join as a new device by scanning the code of the first	app.setup_screens_tests	3 of 3	3 of 3	bad_net.py, from a picture of the code	joins by a code handed in; no camera
+9	Cancel a setup or any other run half way	app.setup_screens_tests	3 of 3	3 of 3	-	-
+10	\"No vault on this device. Create one with that name?\" (only on a Mac with no vault at all)	app.no_vault_tests	2 of 2	2 of 2	-	-
+11	Identity problem banner, \"Make a new key\"	app.own_keys_tests	5 of 5	5 of 5	-	the cited test fails
+12	\"Software key\" mark when the Mac has no Secure Enclave key	app.list_keys_tests	5 of 5	5 of 5	-	only the layout with the mark on; not that it shows without an Enclave key
+13	Unlock with another device: this Mac shows the code	-	-	-	bad_net.py	unlockA shows the code, unlockB takes it; link is a folder
+14	Unlock with another device: this Mac scans the code	-	-	-	bad_net.py, from a picture of the code	code image dropped, no camera
+15	Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key	-	-	-	by_hand.ps1: the installed app's own window, from the EXE and from the MSI	code image and passphrase; picture key and camera not in this script
+17	A code read from a picture or a dropped image instead of the camera	app.late_tests	4 of 4	4 of 4	by_hand.ps1: the installed app's own window, from the EXE and from the MSI	Choose image; drops also in walk scripts
+18	\"Not a Vulti code\" for any other code; a note for a passkey sign-in code	app.camera_tests	8 of 8	8 of 8	the app's scripts (walk.sh)	camera stubbed
+19	The camera opens by itself when another device shows a code to scan	app.scan_asks_tests	7 of 7	7 of 7	-	Scan page opens by itself; no camera in this test
+20	Allow the camera, or open its settings when it was refused	app.camera_tests	8 of 8	8 of 8	-	refused and no-camera pages; camera and Settings stubbed
+21	Show this vault's code again to link one more device while unlocked	app.link_code_tests	5 of 5	5 of 5	-	-
+22	Lock button	app.full_disk_tests	13 of 13	13 of 13	by_hand.ps1: the installed app's own window, from the EXE and from the MSI	replaces walks fault 1: locks on a refusing disk; a hung save is locked over after 3 s
+23	Locks after 15 idle minutes (10 more while a question waits, not during a run)	app.jobs_tests	11 of 11	11 of 11	-	-
+24	Locks when the Mac sleeps, the screen locks or the account switches	app.jobs_tests	11 of 11	11 of 11	by_hand.ps1: the installed app's own window, from the EXE and from the MSI	sleep, screen lock and account events faked
+25	Locks when the window closes, and quits unless the SSH agent is on	app.jobs_tests	11 of 11	11 of 11	-	window-close message sent; no real window
+26	A second copy of the app brings the first to the front and quits	-	-	-	by_hand.ps1: the second ends, the first comes to the front	-
+27	Add device locks the open vault first, and the run goes on	app.checks_tests	3 of 3	3 of 3	-	-
+28	Get: type a site, app or file, one device check, see the login	app.locked_tests	6 of 6	6 of 6	the app's scripts (walk.sh)	two tests of locked_tests fail; the report does not name them
+29	Get finds nothing: \"None found\", Add, or \"Try the full site\"	app.locked_tests	6 of 6	6 of 6	the app's scripts (walk.sh)	two tests of locked_tests fail; the report does not name them
+30	Hold Get for half a second: searches what the decoy vault shows	app.get_held_tests	2 of 2	2 of 2	-	-
+31	Reveal and copy from a found card	app.screens_tests	21 of 21	21 of 21	-	Reveal pressed on a found card; copy from it not pressed
+32	A copied secret leaves the clipboard after 60 s, and at quit	app.jobs_tests	11 of 11	11 of 11	by_hand.ps1: after a minute it is gone; the end of the app is not looked at	clipboard forgotten at quit; the 60 s timer is not tested
+33	Get slows down after many misses or many hits	app.throttle_tests	6 of 6	6 of 6	-	-
+34	Edit a login while locked	app.locked_tests	6 of 6	6 of 6	-	two tests of locked_tests fail; the report does not name them
+35	Get a card, an ID, a Wi-Fi network or a secret key	app.get_held_tests	2 of 2	2 of 2	the app's scripts (walk.sh)	Wi-Fi on screen, card by got.txt; ID and secret key not got on screen
+36	Show a Wi-Fi network's QR code from a found card	app.get_held_tests	2 of 2	2 of 2	-	-
+37	A found file: \"Unlock to open\"; a file shared with me: Open, Save	app.with_me_tests	2 of 2	2 of 2	-	both with_me tests fail: \"Clear\" lies over the Get field
+38	See the one-time code of a found login, with its countdown	app.pieces_tests	14 of 14	14 of 14	-	split code on a found card; whole code's countdown and copy not asserted
+39	Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key	app.locked_tests	6 of 6	6 of 6	-	note, card, file, Wi-Fi saved (login in locked_tests:43); ID, secret key not saved
+40	Drop files on the locked home to save them	app.d_drops_tests	5 of 5	5 of 5	-	-
+41	Scan, Unlock and Add vault buttons; the version at the foot	app.screens_tests	21 of 21	21 of 21	-	Scan, Unlock, Add vault; version only listed in a11y_spec
+43	Leave a shared vault from the locked home	app.with_me_tests	2 of 2	2 of 2	-	both with_me tests fail: \"Clear\" lies over the Get field
+44	The list, in letter sections, with a letter grid from 40 rows	app.screens_tests	21 of 21	21 of 21	by_hand.ps1: the installed app's own window, from the EXE and from the MSI	-
+45	Search	app.screens_tests	21 of 21	21 of 21	the app's scripts (walk.sh)	-
+46	Passwords or Files	list_model	-	-	-	model; the switch is only pressed in d_rowmenu and a11y tests
+47	Sort by name, newest, recently changed, label, user name, or retired	list_model	-	-	the app's scripts (walk.sh)	model; on screen only Username and Recently changed
+48	Show only one kind: passwords, files, 2FA, cards, IDs, Wi-Fi, notes, secrets	list_model	-	-	-	model: passwords, files; 2FA in ways_tests; cards..secrets menu not pressed
+50	Recently used at the top	app.list_keys_tests	5 of 5	5 of 5	-	Recent mark; order of the group in list_model_tests
+51	Several accounts of one site under one row	app.site_page_tests	1 of 1	1 of 1	-	site page opened under a letter, rows asserted; with the list test in screens_tests
+52	Groups by label or user name that fold; Show more	app.screens_tests	21 of 21	21 of 21	-	a group folds; Show more in screens_tests long list
+53	A row's menu: share, decoy, move	app.d_rowmenu_tests	8 of 8	8 of 8	-	-
+54	The pill: this vault, shared, decoy, and \"with me\"	app.pills_tests	1 of 1	1 of 1	-	\"with me\" in with_me_tests
+55	The + menu	app.screens_tests	21 of 21	21 of 21	-	entries pressed one by one across tests; no test asserts the whole menu
+56	\"Preparing Get and AutoFill\" and \"Syncing with your other device\" lines	app.ways_tests	2 of 2	2 of 2	-	Preparing line only; \"Syncing with your other device\" not asserted
+57	How the devices are linked (local, direct or relay), at the foot	app.link_code_tests	5 of 5	5 of 5	-	-
+58	Add a login	app.screens_tests	21 of 21	21 of 21	by_hand.ps1: the installed app's own window, from the EXE and from the MSI	-
+59	See a login	app.items_tests	22 of 22	22 of 22	by_hand.ps1: the installed app's own window, from the EXE and from the MSI	open fault: revealed value stays old after password changes; mend not applied
+60	Edit a login	app.full_disk_tests	13 of 13	13 of 13	killed.py: saved 171 times and ended in each	-
+61	Delete a login	app.items_tests	22 of 22	22 of 22	the app's scripts (walk.sh)	edit.txt presses Delete twice; nothing asserts the login is gone
+62	Retire a login, and restore it	app.items_tests	22 of 22	22 of 22	the app's scripts (walk.sh)	Retire and Restore pressed, both asserted
+63	Notes on a login	app.items_tests	22 of 22	22 of 22	the app's scripts (walk.sh)	again.txt compares the notes after reopening
+64	Other addresses of the same login	app.whole_tests	11 of 11	11 of 11	-	addresses kept through the form; typing one and Get by it not tested
+65	Label, from the list or \"Your own\"	list_model	-	-	-	grouping by label only; choosing or typing a label not tested
+66	Quick access on or off for one login	app.quick_sites_tests	6 of 6	6 of 6	-	only the store's count without it; the switch and Get not tested
+67	Password history	app.items_tests	22 of 22	22 of 22	-	each past password copied and revealed
+68	When and where it was used	app.uses_tests	11 of 11	11 of 11	-	-
+69	Open the site	app.screens_tests	21 of 21	21 of 21	-	browser stubbed
+70	Other two-factor way (text message, email, app, key) and where it goes	app.factor_tests	2 of 2	2 of 2	-	-
+71	Two devices changed one login: Update, Keep both or Discard	app.held_tests	3 of 3	3 of 3	-	Discard in held_tests:76
+72	Generate a password	app.whole_tests	11 of 11	11 of 11	the app's scripts (walk.sh)	Generate on the form
+73	Choose words (2 to 5), numbers and special characters	genpass	-	-	-	core only; the form's controls are not pressed
+74	Strength of a password	genpass	-	-	-	core only; the form's strength line not asserted
+75	See and copy a login's code, with its countdown	app.items_tests	22 of 22	22 of 22	the app's scripts (walk.sh)	Copy at both ends of the half minute; drawing in rest_tests
+76	Add a code with the camera or a picture of the QR	app.scan_tests	8 of 8	8 of 8	-	picture read into the form; camera stubbed (camera_tests)
+77	Add a code by typing the setup key	-	-	-	the app's scripts (walk.sh)	items.txt types a setup key and saves; code not compared
+78	Remove a code	app.items_tests	22 of 22	22 of 22	-	Remove code and Save; gone from the vault
+79	Keep the code split over two devices, or whole on one (\"Code on one device\")	app.pieces_tests	14 of 14	14 of 14	-	split over two devices; \"Code on one device\" switch not pressed
+80	Get a split code: the other device sends its half	app.pieces_tests	14 of 14	14 of 14	-	two apps in one program
+81	See the code or the card's CVV here instead (\"Show code\")	app.pieces_tests	14 of 14	14 of 14	-	model; Show code pressed in pieces:178, CVV in pieces:108
+82	Ask the vault's owner for a code (as a member)	app.asks_tests	7 of 7	7 of 7	-	-
+83	Add a code from an otpauth link opened on the Mac	app.add_code_tests	4 of 4	4 of 4	-	link handed in as a message
+84	Import codes: Google Authenticator by camera or picture	app.camera_tests	8 of 8	8 of 8	-	camera stubbed
+85	Import codes from an Aegis, 2FAS or otpauth file	app.import_codes_tests	6 of 6	6 of 6	-	otpauth file on screen; Aegis and 2FAS parsed in code_import_tests
+88	See that a login has a passkey, and remove it	app.items_tests	22 of 22	22 of 22	-	-
+89	Add and edit a card, with its network	app.items_tests	22 of 22	22 of 22	the app's scripts (walk.sh)	edit of a card with network; add in locked_tests and walk items.txt
+91	Add an ID, with date pickers	app.items_tests	22 of 22	22 of 22	-	the system date field in d_rowmenu_tests
+92	Scan an ID from a picture	app.scan_tests	8 of 8	8 of 8	-	picture text recognition stubbed
+93	Add a Wi-Fi network, by hand or from its code	app.scan_tests	8 of 8	8 of 8	the app's scripts (walk.sh)	-
+94	Show a Wi-Fi network's QR code	app.items_tests	22 of 22	22 of 22	-	-
+95	Add a private key or an API key	app.items_tests	22 of 22	22 of 22	-	-
+96	See, reveal and copy an item's fields	app.items_tests	22 of 22	22 of 22	-	-
+97	Delete an item	app.photos_tests	5 of 5	5 of 5	-	a card deleted with its photos; question text in items_tests
+98	Up to four photos on an item	app.photos_tests	5 of 5	5 of 5	-	-
+99	Add a file	app.files_tests	17 of 18	17 of 18	-	file panel stubbed
+100	A file over 16 MB is refused	app.files_tests	17 of 18	17 of 18	-	-
+101	Preview, open in Quick Look, and export a file	app.files_tests	17 of 18	17 of 18	pictures.sh: a PDF's page	Quick Look stubbed; export in files_tests:191
+102	A file not on this Mac yet says so and is fetched from another device	app.files_tests	17 of 18	17 of 18	-	fetch from another device in auto_tests:267
+103	Rename, edit or delete a file	app.files_tests	17 of 18	17 of 18	-	-
+104	Drop files on the list, a folder, or the Dock icon; \"Open With\"	app.d_drops_tests	5 of 5	5 of 5	-	list and folder drop; Dock and Open With only as app messages
+105	Add pictures from a file, Photos, or an iPhone's camera	app.pictures_tests	10 of 10	10 of 10	-	Photos stubbed; iPhone camera in camera_tests:209
+106	Look through pictures: arrows, Left and Right, Esc	app.pictures_tests	10 of 10	10 of 10	-	-
+107	New note, saved as you type; an empty one goes	app.d_note_tests	13 of 13	13 of 13	the app's scripts (walk.sh)	toolkit's rich editor; d_note_tests; no system menu
+108	Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table	app.d_note_tests	13 of 13	13 of 13	-	toolkit's rich editor; d_note_tests; no system menu
+109	Tick a box and open a link in a note	-	-	-	-	toolkit's rich editor; d_note_tests; no system menu
+110	Pictures inside a note	-	-	-	-	toolkit's rich editor; d_note_tests; no system menu
+111	A note's menu: move, show in decoy, shared, delete	app.d_note_tests	13 of 13	13 of 13	-	Move to and Delete; decoy in decoy_tests; shared not checked
+112	Make, rename and delete a folder	app.items_tests	22 of 22	22 of 22	-	-
+113	Go in and out of folders	app.items_tests	22 of 22	22 of 22	-	Back to Files; two levels by path
+114	Move a file or folder, by menu or by dragging	app.d_rowmenu_tests	8 of 8	8 of 8	-	Drag of a file; menu Move to in items_tests; moving a folder not tested
+115	Import passwords from a CSV file	app.backup_tests	9 of 9	9 of 9	-	-
+117	Move the CSV to the Trash afterwards	app.backup_tests	9 of 9	9 of 9	-	Trash is a stand-in
+119	Export everything as CSV	app.backup_tests	9 of 9	9 of 9	-	import into a second vault is in keep_tests
+120	Save an encrypted backup	app.keep_tests	6 of 6	6 of 6	-	Save panel and file name in backup_tests
+121	Restore from a backup into the open vault	app.keep_tests	6 of 6	6 of 6	-	-
+122	Automatic backup to a folder (one-device vault): change folder, include files, stop	app.backup_tests	9 of 9	9 of 9	-	Choose, write, fail, stop tested; Include files switch not tested
+123	\"No backup yet\" banner, with Back up and \"Not now\"	app.backup_tests	9 of 9	9 of 9	-	-
+124	Restore on a new device from a backup and the emergency key or another device	app.restore_tests	9 of 9	9 of 9	-	Restore with another device not tested
+125	Choose the key's form: a picture, or a QR with a passphrase of 8 or more	app.d_export_tests	5 of 5	5 of 5	by_hand.ps1: the installed app's own window, from the EXE and from the MSI	Short passphrase refused; picture form in the picture test
+126	Hide the key in a gallery picture or one of your own	app.images_tests	5 of 5	5 of 5	by_hand.ps1: the installed app's own window, from the EXE and from the MSI	Gallery in d_export_tests; drop in key_drag_tests
+127	Save the key image: file, drag out, or full screen	app.key_drag_tests	5 of 5	5 of 5	by_hand.ps1: the installed app's own window, from the EXE and from the MSI	Drag and full screen; Save to Files in key_pictures_tests
+128	Check that the saved key works	app.key_pictures_tests	11 of 11	11 of 11	by_hand.ps1: the installed app's own window, from the EXE and from the MSI	Another picture refused, the saved one works
+129	\"Saved on my other device\", and \"not saved\" banner until checked	app.setup_screens_tests	3 of 3	3 of 3	-	Banner button in measures_tests
+130	A new key picture goes to the other device	app.key_pictures_tests	11 of 11	11 of 11	-	-
+131	Make a new code and key (one-device vault); the old key stops working	app.d_export_tests	5 of 5	5 of 5	-	picture key only; no new code on one device; commit queued, picture check in slow test
+132	Keep the backup and key: the last pages of a one-device setup	app.images_tests	5 of 5	5 of 5	-	Backup page buttons; Not now on it not pressed
+133	Open the vault with the emergency key: scan, choose or drop, then the vault's name	app.d_export_tests	5 of 5	5 of 5	by_hand.ps1: the installed app's own window, from the EXE and from the MSI	picture key given as an image; camera not used
+134	\"Opened with your key\": what to do next	app.two_tests	11 of 11	11 of 11	-	Only the by-key flag; the foot line and its Add device not asserted
+135	Add a device after opening with the key	app.adding_tests	12 of 12	12 of 12	-	-
+136	Replace a lost device with the emergency key	app.adding_tests	12 of 12	12 of 12	-	-
+137	In the decoy, making an emergency key looks the same, but the key is for show	app.d_export_tests	5 of 5	5 of 5	-	-
+138	Show an entry in the decoy	app.decoy_tests	3 of 3	3 of 3	-	-
+139	Use retired logins as decoys (on by default)	app.decoy_tests	3 of 3	3 of 3	-	-
+140	Any other valid name opens the decoy vault; it looks like a real one	app.decoy_tests	3 of 3	3 of 3	the app's scripts (walk.sh)	Other name opens the decoy; its name on the pill not asserted
+141	What is done in the decoy goes in its own activity	app.activity_tests	3 of 3	3 of 3	-	Lookups only; a copy made inside the decoy not tested
+142	Delete vault from the decoy deletes everything on this Mac	app.core_tests	11 of 11	11 of 11	-	-
+143	Choose what is shared: everything, or by kind	app.share_tests	3 of 3	3 of 3	-	-
+144	Share or stop sharing one entry	app.share_tests	3 of 3	3 of 3	-	-
+145	Show a share code (QR, Copy code, Send code)	app.share_host_tests	11 of 11	11 of 11	-	QR and Copy code in the new-person test
+146	\"Share with ‹name›?\" Share or Don't	app.joined_tests	5 of 5	5 of 5	-	-
+147	Progress of a share, files after	app.share_host_tests	11 of 11	11 of 11	-	-
+148	Take shared logins by scanning someone's code	app.joined_tests	5 of 5	5 of 5	-	-
+149	Share with another account on this Mac; \"Use\" or \"Not now\" there	app.d_accounts_tests	-	-	accounts.sh: two accounts	Accounts are played; Not now in the package test
+150	What a member may see and change: one page per member	app.share_tests	3 of 3	3 of 3	-	-
+151	Remove a member	app.share_tests	3 of 3	3 of 3	-	Loss at the member in joined_tests
+152	A member's edits and new logins come back to the owner	app.share_host_tests	11 of 11	11 of 11	-	New logins come back; an edit of a shared login not tested
+153	A member edits a shared note, or opens a shared file	app.with_me_tests	2 of 2	2 of 2	-	both with_me tests fail: \"Clear\" lies over the Get field
+154	The vault's devices, with last sync	app.devices_tests	6 of 6	6 of 6	-	-
+155	Add a third device, or replace one	app.adding_tests	12 of 12	12 of 12	-	Replacing in the lost-device test
+156	Join an existing vault as the new device	app.adding_tests	12 of 12	12 of 12	-	Code handed over, no camera in this test
+158	\"SSH keys for two devices will stop working\" question	app.adding_tests	12 of 12	12 of 12	-	-
+159	Rename the vault	app.renaming_tests	2 of 2	2 of 2	-	-
+161	Where the key is stored	app.devices_tests	6 of 6	6 of 6	-	Software shown; Secure Enclave wording not tested
+162	Delete the vault from this Mac, by typing DELETE	app.core_tests	11 of 11	11 of 11	the app's scripts (walk.sh)	DELETE typing gate in screens_tests
+163	Devices sync by themselves when both are open on the same network	app.auto_tests	48 of 48	48 of 48	-	Network is a stand-in; checks/net/road/app.sh runs a real one
+164	Locked devices sync too: Get finds what the other just saved	app.auto_tests	48 of 48	48 of 48	-	Link is a stand-in; two locked in the next tests
+165	Sync away from home, over tailcat or iroh	-	-	-	bad_net.py: tailcat by a relay on the same PC	Tailcat over loopback with own relay, needs root; no iroh
+166	After an unlock the link stays open and carries each change	app.two_tests	11 of 11	11 of 11	bad_net.py	-
+167	Files follow the sync, with progress	app.auto_tests	48 of 48	48 of 48	-	Files follow; the progress shown for a file not asserted
+168	A device left behind by a key change is told so	app.adding_tests	12 of 12	12 of 12	-	-
+169	Inbox: what arrived, what waits, and the connections with their last try	app.inbox_screens_tests	4 of 4	4 of 4	-	Waiting rows in the locked test, tries in tries_tests
+170	Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old)	app.inbox_screens_tests	4 of 4	4 of 4	-	10:00 rule in ui_shell/reminder_tests; no real notification
+171	\"Saved. Joins the vault at next unlock.\" and the row that waits	app.locked_tests	6 of 6	6 of 6	-	two tests of locked_tests fail; the report does not name them
+179	Paste an existing SSH key; copy the public key	app.d_ssh_tests	9 of 9	9 of 9	-	Paste only; public key copy and fingerprint not tested
+182	Steps to add the extension, per browser	app.d_settings_tests	16 of 17	16 of 17	-	Temp folders; steps sheet in the size test
+183	Fill a login from the popup or with Shift-Command-L	app.d_work_tests	7 of 7	7 of 7	fill.sh, browsers.sh: Chrome and Edge	App side only: no browser, popup or shortcut run
+184	Search and copy in the popup	app.d_work_tests	7 of 7	7 of 7	-	App side of search only
+185	Add or edit a login in the popup	app.d_work_tests	7 of 7	7 of 7	-	App side only
+186	\"Save?\" after signing in with a new password	app.d_fill_tests	9 of 9	9 of 9	-	Save reaches the inbox; the page prompt is not run
+187	Generate a password in the page	app.d_work_tests	7 of 7	7 of 7	-	Password and options; filling the field not run
+188	Fill a card (vault unlocked)	app.d_work_tests	7 of 7	7 of 7	-	Cards given to the page; no page filled
+189	Fill a one-time code; ask the other device or the owner for it	app.d_ways_tests	4 of 4	4 of 4	-	App side; member asking owner in asks_tests; no page
+190	Save a 2FA code from the page's QR or setup key	app.core_tests	11 of 11	11 of 11	-	page QR decoded from made pictures; not taken from a browser
+191	Fill on another address adds it to the login	app.d_work_tests	7 of 7	7 of 7	-	App side only
+193	Only Vulti's own signed helpers may talk to the app	-	-	-	door.sh	Refusal by path on Linux; macOS signatures not testable
+198	Connect Claude Code, Codex or another agent by the bundled helper	app.setup_tests	11 of 11	11 of 11	agent.mjs	-
+199	Allow an agent: which logins, for how long	app.d_agent_tests	11 of 11	11 of 11	-	How long in the kept-duration test
+200	Banner while an agent has access; End	app.d_agent_tests	11 of 11	11 of 11	-	-
+201	An agent changes a password: start, fill, commit or abort	app.d_agent_tests	11 of 11	11 of 11	-	Page is played; abort in helpers-check.py
+202	An agent checks that a login still works	app.d_agent_tests	11 of 11	11 of 11	-	check_signin asks; no sign-in result checked
+203	An agent sorts logins: label, site, user name, second factor, note, retire	app.d_agent_tests	11 of 11	11 of 11	-	set_username not tested
+204	An agent moves a secret out of notes, converts an entry, adds a secret	app.d_agent_tests	11 of 11	11 of 11	-	add_secret; convert in desk_tests; move_secret not tested
+205	An agent lists and settles pending saves	agent.desk	-	-	-	Empty list and refusals; no successful settle
+206	A bot asks for logins: allow for a day, week, month or year, or decline	app.d_bots_tests	12 of 12	12 of 12	-	-
+207	Each bot's logins: ask first or always available; end access	app.d_bots_tests	12 of 12	12 of 12	-	-
+208	Reused, weak and to-change passwords, with counts	app.items_tests	22 of 22	22 of 22	the app's scripts (walk.sh)	-
+209	Not used in six months, with Retire	app.reach_tests	4 of 4	4 of 4	-	Retire pressed; \"unused\" is forced in the test
+210	Change password on the site	app.files_tests	17 of 18	17 of 18	-	Opening is a stand-in
+211	Check passwords against known breaches	app.d_breach_tests	1 of 1	1 of 1	web.sh	Replies stubbed; Try again not pressed
+212	Last 100 events of this vault	actlog.activity	-	-	the app's scripts (walk.sh)	page lines in items_tests; decoy count in decoy_tests
+213	Settings page	app.d_settings_tests	16 of 17	16 of 17	by_hand.ps1: the installed app's own window, from the EXE and from the MSI	Lists many sections, not all
+214	On trial: \"Use iroh as well as tailcat\", with counts of each	-	-	-	-	-
+215	Help topics, and (?) buttons that go after \"Got it\"	app.d_help_tests	13 of 13	13 of 13	-	-
+216	Vulti Help window (Command-?)	app.d_settings_tests	16 of 17	16 of 17	-	Command-? in the menu bar test
+217	Docs, Privacy, Terms and Version	app.d_settings_tests	16 of 17	16 of 17	-	Version label in the Settings size test
+218	Error message in one alert	app.d_help_tests	13 of 13	13 of 13	-	-
+219	Eleven languages, light and dark	app.d_settings_tests	16 of 17	16 of 17	-	Menus in all languages; screens not; dark not checked
+220	Window at least 460 by 600; no \"New\" menu item	app.d_settings_tests	16 of 17	16 of 17	-	No New item; the minimum size itself not asserted
+221	Keys: Return for the main button, Esc for Cancel, note shortcuts	app.return_tests	4 of 4	4 of 4	-	Return here; Esc and note keys in other tests
+WIN-1	Join on a Wi-Fi item: adds the network and connects (Windows WLAN)	-	-	-	-	-
+WIN-2	Take Photo: the computer camera takes a picture for Files	-	-	-	-	-
+WIN-3	Scan can read a code picture pasted from the clipboard	-	-	-	pictures.sh: the reader alone	-
+WIN-4	Menu bar (File, Vault, Help) with Ctrl+N, Ctrl+F, Ctrl+L and Ctrl+, shortcuts	-	-	-	by_hand.ps1, x64: Ctrl+N, Ctrl+F, Ctrl+L and Ctrl+comma; the menu bar is not looked at	-
+WIN-5	vulti-agent: a windowless sharing member with its own MCP tools, for an AI agent on a server	-	-	-	-	-
+WIN-6	Window is left out of screenshots and screen sharing while it shows secrets	-	-	-	by_hand.ps1: what Windows says of the window; pictures are allowed in this build	-
+WIN-7	Copied secrets are kept out of Windows clipboard history and cloud sync	-	-	-	by_hand.ps1: the marks that keep it out of the history and the cloud	-

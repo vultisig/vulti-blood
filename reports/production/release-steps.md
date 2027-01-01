@@ -29,13 +29,18 @@ Every package comes from one command, on a clean checkout of the release commit,
        export VULTI_TEAM=<team id> VULTI_ANDROID_ID=org.vulti.blood
        export VULTI_CHROME_ID=<from step B2, or - > VULTI_EDGE_ID=<from step B2, or - > VULTI_WINDOWS_UPGRADE_CODE=<a GUID, made once: uuidgen>
 
+Screenshots: `release/capture` says `allowed` for every build named Vulti Blood (decision 90). For the store release, if you say so, one word in
+that one file: `blocked`; then build. A build in the released app's place is blocked without it.
+
 No key, password or profile is ever given to a build; signing takes the finished, unsigned package.
 The day the Blood apps take the released app's place: `as-update.md`, and `REPLACES_RELEASED=yes` with the released
 names in the lines above; never before you say so.
+(Android cannot yet: its build refuses, because the vaults of the released app would not be found; `as-update.md`.)
 
 For every store's network and data form: the hosts are in `store-rules.md` section 4; iroh's four relays
 (`use1-1`, `usw1-1`, `euc1-1`, `aps1-1` `.relay.n0.iroh.link`, HTTPS 443, run by n0) see addresses, the devices'
-public iroh keys and traffic sizes, never contents; iroh is off in every Blood app today.
+public iroh keys and traffic sizes, never contents; iroh is on in every Blood
+app, and the privacy text has to say so: `store-rules.md` section 4, "For the privacy text".
 
 ## B. Browser extensions (first: the apps need the ids)
 
