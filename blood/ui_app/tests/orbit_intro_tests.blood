@@ -179,6 +179,9 @@ test "a copy of the key that is not there any more does not count: two are two t
     s.copies_gone([])
     s.copy_saved("files/one")
     assert s.pictures_kept == 1 && s.picture_error == "The first copy is there already. Save the second one in another place."
+    // Written into the gallery, and nobody could look whether it is this picture.
+    s.copy_saved("/gallery", false)
+    assert s.pictures_kept == 1 && s.picture_error == app.UNCHECKED
     s.copies_gone(["files/one", "files/never"])
     s.copy_saved("files/two")
     assert s.pictures_kept == 1 && s.picture_error.is_empty()
