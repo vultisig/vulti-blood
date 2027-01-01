@@ -64,10 +64,11 @@ without assuming every input state is reachable.
 ## Interleaving outside the theorem
 
 Swift DecoyOps.keep calls save, which consults newerInSlot under io.
-Blood Open.mirrored calls d.sealed before Open.keep hands the sealed image
-to saved_with or Open.keep_decoy passes it to write_all. The critical
-section then writes the supplied companion bytes without rechecking its
-epoch. If both start with epoch 7 and another writer publishes epoch 9
+Blood Open.mirrored calls d.sealed in the first half of a save (Open.ready);
+the second half (Open.write, then Open.round) hands the sealed image to
+saved_with. In a save of the app the window takes a turn between the two.
+Open.keep_decoy passes its image to write_all. The critical section then
+writes the supplied companion bytes without rechecking its epoch. If both start with epoch 7 and another writer publishes epoch 9
 in the gap, the projected Blood write restores 7 while Swift keeps 9.
 This conditional result leaves open whether the application permits this
 schedule. It assumes the same vault, a readable intervening image, no
