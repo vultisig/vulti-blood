@@ -1,0 +1,31 @@
+/// A slot's file is read once more before it is written (core/stored.blood, `reads_back`).
+namespace app.read_back_tests
+
+const T0: u64 = 1766700000
+
+test "what would not be read again is not written: no slot changes, the save is refused, and goes once it can be read" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100), app.Inline(b.waiting) } {
+        let (w, code) = app.saves_tests.vault()?
+        let was = slots()
+        assert !was.is_empty()
+        // A field that is no JSON; one that is lost by another of its name; and a device whose roster entry nobody reads again.
+        for bad in 0..3u64 {
+            let (n, m) = (w.s.open.stored.others.len(), w.s.open.stored.roster.len())
+            if bad == 0 { w.s.open.stored.others.push(("backup", "{\"a\":")) }
+            if bad == 1 { w.s.open.stored.others.push(("held_from", "{\"a\":1}")); w.s.open.stored.others.push(("held_from", "{\"a\":2}")) }
+            if bad == 2 { w.s.open.stored.roster.push((0, [1, 2, 3])) }
+            assert refused(w.s.open.stored) && slots() == was
+            w.s.open.stored.others.truncate(n)
+            w.s.open.stored.roster.truncate(m)
+        }
+        assert !refused(w.s.open.stored) && slots() != was
+        let o = app.saves_tests.again("blood test one", code)?
+        assert o.contents.entries.len() == 2
+        o.end()
+        w.s.end_app()
+    }
+}
+fn refused(s: app.stored.Stored) -> bool needs { app.device.Disk, key_shares.Vc } { try { s.save()?; false } catch { _ => true } }
+fn slots() -> Vec<Vec<u8>> needs { app.device.Disk } { let out: Vec<Vec<u8>> = []; for f in app.device.Disk.names("slots") { out.push(app.device.Disk.read("slots/$f") ?? []) }; out }
