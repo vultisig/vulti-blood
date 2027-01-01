@@ -1737,6 +1737,10 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 199. **The Mac's release kind, from main** (the coordinating session, 2027-01-01; the owner wants it now). **The version is 27.1** (the owner's word). Main at the commit "27.1" or later: 26.67's program, and the scripts `release/mac.sh`, `release/mac-sign.sh`, `scripts/test-now/mac-release.sh`.
    - **The practice one first:** a clean checkout, `sh scripts/test-now/mac-release.sh`. "Vulti Upgrade Test", 243DQ8379V, nothing installed. It has to have AutoFill and Safari's part in it. Then 198's short way: a made-up vault in the scratch 26.9, this over it, unlock, save, back, all there. Once more: start the finished app with `--headless-render` and a scratch path: no file may come.
    - The one in the released app's place is built only on the owner's own word in the Mac agent's session, to the commit and the team by name; the script's head says what it then wants. `reports/upgrade/mac-over-26.9.md` in full before it is put in place.
+   - **The commit is `ee5491ba40f36bfd90a2defa3da9d510f6eb194b`, 27.1** (17:20 UTC). Against `96537cd93` it changes the version and its rule, two lists of names, one pin of a file and reports: the app's program is the same but for the number.
+     The practice build of `96537cd93` therefore need not be made again for the short way.
+   - The mend of a damaged file: read by core and secure, both yes; its suite 1,149 of 1,149. The release kind: read by secure, yes. The run beside 26.9 goes on; **wait for its line here**, and for the tests', before anything is put in a released app's place.
+   - Before that also, read only: `codesign -d --entitlements -` of the installed app shows `com.apple.application-identifier` with its team and id. If it does not: stop and say so.
    - Its tests on Linux began at 17:10 and go on beside this; a red one is written here at once.
 
 ## Done
