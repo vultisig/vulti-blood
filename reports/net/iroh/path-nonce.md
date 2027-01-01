@@ -55,6 +55,9 @@ Beside the nonce, and for the same reader. A direct way is looked for with the v
 hears no address of this one, has nothing sent to an address that it names, and gets no answer where it writes to our socket directly. No question goes to this machine itself or to an address that stands for a relay. In `reach.blood` (`allow_reach`,
 `may_be_asked`) and `air.blood` (`may_meet`); tests `who is not allowed to look for a direct way hears no address`, `what may be asked`, and `app.py meets` with whole nodes, the released one too, and a relay that lies about the sender. Broken copies of each are seen.
 
+A device that is being added is in no list yet. For it the app can say so by connection (`kin`), once its own session on that very connection has proved who is there: then that one connection, until it ends or the word is taken back, is treated as one with
+a device of the vault. Each side says it for itself, and another connection of the same two gains nothing by it. Whether the session has proved it is for the caller, and not for this library. Test: `app.py kin`; broken copies of each of these rules are seen.
+
 ## The questions
 
 1. Is it right to take this over as it stands, under these conditions? The draft is not an RFC yet; the released app has it on.
