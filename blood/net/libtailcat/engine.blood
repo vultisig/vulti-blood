@@ -41,8 +41,11 @@ pub service Kept {
     /// Whether something came; takes it out, and never waits.
     fn heard(at: i64) -> bool
     fn hears_no_more(at: i64)
-    /// This one has just come to its relay: the others of its kind ask theirs whether it is still there (`tailcat.Node.doubt`).
+    /// This one has just come to its relay, or could not: the others of its kind ask theirs whether it is still there (`tailcat.Node.doubt`). One that waits for others
+    /// would find out by itself only when the relay has been silent for two minutes, or once the system sends again what is under way, half a minute later.
     fn joined()
+    /// A server that had been at its relay is there again.
+    fn returned()
     /// This machine's addresses that the other device hears, 16 bytes each (`chosen`). None if nobody tells: then std is asked, which has IPv4 alone, and
     /// the relay tells the one of IPv6 that it sees, by STUN.
     fn ends() -> Vec<u8>
@@ -122,6 +125,8 @@ pub linear struct State {
     slept: bool,
     /// Another of this program's has just come to its relay.
     doubt: bool,
+    /// It has been at its relay.
+    was_in: bool,
 }
 
 pub fn millis() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
@@ -132,7 +137,7 @@ pub fn peer(move n: tailcat.Node, area: tcaddr.Region, address: str) -> std.sync
     node.push_linear(n)
     std.sync.Shared.new_mutex<State>(State {
         common: 0,        node, tx: std.bytes.Bytes.new(), area: area.clone(), started: false, closed: false, inside: 0, items: [], serial: 0,
-        flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>(), wakers: [], thread: 0, address: address.clone(), trouble: "", asked: false, look: false, slept: false, doubt: false,
+        flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>(), wakers: [], thread: 0, address: address.clone(), trouble: "", asked: false, look: false, slept: false, doubt: false, was_in: false,
     })
 }
 
@@ -531,7 +536,7 @@ pub fn serve(p: std.sync.Shared<std.sync.Mutex<State>>) needs { Judge, Kept, std
         } catch { e => trouble(p, e.why) }
         if is_closed(p) { break }
         // Another relay of the region, if this one never let us in.
-        if !up { k = k + 1 }
+        if !up { k = k + 1; Kept.joined() }
         let now = millis()
         let at = p.with_mutex({ mut s =>
             s.node[0].lost(now)
@@ -1203,6 +1208,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
         // The node looks at how much waits to know when to hold back, so it is taken only as it can go out.
         let take = ready && tx.len() == 0 && l.wire.len() == 0
         let came = false
+        let again = false
         let (next, stop) = p.with_mutex({ mut s =>
             if s.closed {
                 // What was written goes out if the network takes it at once.
@@ -1230,6 +1236,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
                 let st = s.node[0].state()
                 if s.node[0].let_in() && !(st is .Failed | .RelaySilent) {
                     came = !up
+                    if came { again = s.was_in && !s.address.is_empty(); s.was_in = true }
                     up = true
                     if !s.trouble.is_empty() { s.trouble = "" }
                 }
@@ -1237,6 +1244,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
             }
         })
         if came { Kept.joined() }
+        if again { Kept.returned() }
         plain.clear()
         flush_air(p, mut poller, mut air)
         if stop {
