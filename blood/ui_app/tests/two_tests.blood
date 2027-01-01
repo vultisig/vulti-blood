@@ -622,7 +622,9 @@ test "over the link of an unlock with a released device a sketch goes, and is an
         let told: Vec<str> = []
         for x in hear(mut t) { if x.0 == "sketch" || x.0 == "summary" { told.push(x.0.clone()) } }
         assert told == ["sketch"]
+        // That was never answered: long ago, both.
         t.a.flow.sketches.moved = 0
+        t.a.flow.sketches.asked_at = 0
         provide { app.link.Wire(t.wire, "Mac B") } { let m = app.link.message("fp"); m.bytes("fp", mine); t.b.flow.ch.send(move m)? }
         for _ in 0..4 { turn(mut t.a, t.da, t.ka, t.wire, "Mac A") }
         told = []

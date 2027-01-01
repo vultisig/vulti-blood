@@ -606,6 +606,68 @@ test "a deletion by the other side while it is known what that side has: taken o
     } catch { e => why(e) } }
 }
 
+test "on a slow line a device asks once what it lacks, and not again before it was answered: nothing comes twice" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        change(mut t.a, "elm.example", T0 + 10)
+        t.meet("Phone B", "Mac A")
+        for _ in 0..12u64 { if t.b.w.s.flow.sketches.asked == 1 { break }; t.rounds(1) }
+        assert t.b.w.s.linked_to(1) && t.b.w.s.flow.sketches.asked == 1 && !there(t.b, "elm.example")
+        // Of A there is the question of its own, which says that it has something else; the answer is long on its way.
+        t.b.w.s.flow.sketches.theirs = Vec.filled<u8>(32, 31)
+        for _ in 0..8u64 { t.b.now += 1; t.b.turn(t.wire); assert t.b.w.s.flow.sketches.asked == 1 }
+        t.pass(6)
+        assert there(t.b, "elm.example") && t.b.w.s.flow.sketches.asked == 0 && knows_all(t.a) && knows_all(t.b)
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// The sketch of its own log, as the other side would say it.
+fn asks(o: app.setup_screens_tests.One) -> app.link.In needs { key_shares.Vc } {
+    try {
+        let m = app.link.message("sketch")
+        m.bytes("sketch", app.call.plain(16384, |mut out| mac.log.vb_mac_vault_log_sketch(o.w.s.open.stored.log, mut out))?)
+        m.b.push_byte('}')
+        app.link.read(m.b.view_of())?
+    } catch { app.call.Fault { .. } => { assert false; app.link.In {} } }
+}
+fn link_says(mut s: app.App, m: app.link.In) -> bool needs { app.device.Disk, app.link.Link, key_shares.Vc } { try { s.linked(m)?; true } catch { app.call.Fault { .. } => false } }
+fn steps_on(mut s: app.App) -> Option<bool> needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } { try { .Some(s.step()?) } catch { app.call.Fault { .. } => .None } }
+
+test "two links with one device for a moment: what it asks is answered on the link by which it came, and on the second once it is known which one stays" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        t.meet("Phone B", "Mac A")
+        t.pass(6)
+        assert t.a.w.s.linked_to(2)
+        provide { app.device.Memory(t.a.f), app.device.Guarded(t.a.k), app.link.Wire(t.wire, "Mac A") } {
+            let first = asks(t.a)
+            // Its first words on a newer link are none of this one's.
+            let n = t.a.w.s.flow.ch.sent
+            t.a.w.s.flow.sketches.heard = false
+            t.a.w.s.links_made += 1
+            t.a.w.s.first_word(2, first)
+            assert t.a.w.s.flow.ch.sent == n && !t.a.w.s.flow.sketches.heard
+            t.a.w.s.links_made -= 1
+            // As of this round no link with it was answered.
+            t.a.w.s.answered = []
+            t.a.w.s.first_word(2, first)
+            assert t.a.w.s.flow.ch.sent > n && t.a.w.s.flow.sketches.heard
+            // Another link has the answer already: this one's waits, until the other has gone, or for two seconds.
+            for how in ["gone", "both stay"] {
+                n = t.a.w.s.flow.ch.sent
+                t.a.w.s.flow.sketches.heard = false
+                t.a.w.s.answered = [2]
+                let m = asks(t.a)
+                assert link_says(mut t.a.w.s, m) && t.a.w.s.flow.put_off.is_some() && steps_on(mut t.a.w.s) == .Some(false) && t.a.w.s.flow.ch.sent == n
+                if how == "gone" { t.a.w.s.answered = [] } else { t.a.w.s.now += 2 }
+                assert steps_on(mut t.a.w.s) == .Some(true) && t.a.w.s.flow.put_off.is_none() && t.a.w.s.flow.ch.sent > n
+            }
+        }
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "it is wrong of what the other side has, which has less: the two fingerprints differ, and a sketch finds the record" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(2, false)?

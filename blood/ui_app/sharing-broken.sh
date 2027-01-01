@@ -339,6 +339,10 @@ told first: many parts wait for the disk~app/saves.blood~s/^        s.tell_read(
 told first: the other device waits until it is read here~app/saves.blood~s/^    o.stops = s.own_linked()$//~has a change before it is read here
 told first: what brings nothing is read and written~app/flow.blood~s/if m.has("n") || s.refused || s.log_version() != was { s.came = \(.*\) }$/s.came = \1/~brings nothing new
 told first: a refused disk is not tried again~app/flow.blood~s/if m.has("n") || s.refused || s.log_version() != was/if m.has("n") || s.log_version() != was/~brings nothing new
+asked once: it asks again before it was answered~app/flow.blood~s/^    if s.flow.sketches.asked > 0 \&\& .*$//~on a slow line a device asks once
+asked once: first words go for every link~app/flow.blood~s/ \&\& s.flow.made == s.links_made { try/ { try/~two links with one device for a moment
+asked once: both links are answered~app/flow.blood~s/if !s.flow.sketches.heard \&\& s.answered.contains(s.flow.peer) {/if false {/~two links with one device for a moment
+asked once: the second link is never answered~app/flow.blood~s/ \&\& s.now < s.flow.put_off_at + 2 { return false }/ { return false }/~two links with one device for a moment
 log sketch: what the disk refused is said to be here~app/core/auto.blood~s/if opened(s) \&\& (s.refused || s.saving()) { return }/if opened(s) \&\& s.saving() { return }/~a disk that refuses: a locked device
 shown first: it is said to be here before the disk has it~app/flow.blood~s/^    if s.refused || s.saving() || s.came.is_some() || s.todo.any({ d =>.*$//~a device shows what came
 shown first: the window writes for the agent~app/screens/d_ssh.blood~s/^    let _ = s.start(.App, .Agent { .*$/    let _ = app.ssh.keep(s.open)/~the window's own thread writes nothing

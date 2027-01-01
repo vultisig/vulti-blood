@@ -468,6 +468,9 @@ pub struct App {
     flat: u64 = app.listing.FLAT_FIRST
     folded: Vec<str> = []
     shown: app.listing.Shown = app.listing.Shown {}
+    /// How many links there were; and the devices that a link with them was answered on, as of this round (`Flow.put_off`).
+    links_made: u64 = 0
+    answered: Vec<u8> = []
     /// A change is told of that was not read here yet (`tell_unread`).
     tells_unread: bool = false
     lines: Vec<app.listing.Line> = []
