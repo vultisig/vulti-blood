@@ -88,7 +88,7 @@ priv fn loss(mut c: Conn, now: u64) {
 
 /// `n` bytes newly acknowledged outside of recovery, `most` of them to count in slow start. `used`: the window was.
 priv fn grow(mut c: Conn, n: u64, most: u64, used: bool, now: u64) {
-    if relayed(c) && c.cwnd >= relay_widest(c) { return }
+    if relayed(c) && c.cwnd >= relay_widest(c) || is_full(c) { return }
     let left = n
     if c.cwnd < c.ssthresh {
         if c.ssthresh == NEVER { rising(mut c, now) }

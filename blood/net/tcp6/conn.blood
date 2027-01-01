@@ -24,6 +24,9 @@ priv const RELAY_MOST: u64 = 12
 /// The widest window by a relay, in segments, for each 100 ms there and back, and the least of these: 10 MB a second. A file needs no more there, and a faster one ends each
 /// time in a loss, behind which all that comes later waits: a code that somebody waits for too.
 priv const RELAY_WIDEST: u64 = 870
+/// What may stand in such a way, µs, and for how long the shortest round trip counts, ms.
+priv const FULL: u64 = 500_000
+priv const EMPTY_FOR: u64 = 30_000
 /// The least MSS believed of a peer, so that it cannot ask for a header a byte. gVisor's `TCPMinimumMSS`.
 priv const LEAST_MSS: u64 = 88
 /// What an MSS option that is not there means for IPv6 (RFC 9293 section 3.7.1).
@@ -115,6 +118,9 @@ priv struct Conn {
     calms: u64,
     lost_at: u64,
     quick: u64,
+    /// The shortest round trip of late, µs, and when it was measured: what the way takes when nothing of ours stands in it.
+    empty: u64,
+    empty_at: u64,
     /// What the first of these timeouts found.
     before: Option<Before>,
     /// When anything was, an ACK too.
@@ -203,7 +209,7 @@ priv fn conn(owner: Owner, phase: Phase, peer: [u8; 16], peer_port: u16, port: u
         recover: iss.wrapping_add(1), again: false, sacks: true, stamps: true, stamp_from: iss.wrapping_mul(0x9e37_79b1), recent: 0, sacked: [], high: iss, rescue: iss, mark: iss, sent_at: now, spoke_at: now,
         srtt: 0, rttvar: 0, rto: FIRST_RTO, timed: .None, tries: 0, since: now,
         rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, wide_in: 0, wide_out: 0, flow: 0, counted: 0, flow_at: now, wants: 0, rest_at: NEVER, edge_at: 0, said: 0, acked: 0, ours: false, begins: 0, stood: false, heard: now,
-        ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, end_at: NEVER, burst: 0, burst_at: 0, more_at: NEVER, look_at: NEVER, looked: false, before: .None, calm: CALM, calms: 0, lost_at: 0, quick: NEVER,
+        ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, end_at: NEVER, burst: 0, burst_at: 0, more_at: NEVER, look_at: NEVER, looked: false, before: .None, calm: CALM, calms: 0, lost_at: 0, empty: NEVER, empty_at: 0, quick: NEVER,
         told_at: 0, told: 0,
     }
 }
@@ -368,6 +374,8 @@ priv fn send_syn(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
 
 // ---- time
 
+/// By a relay: so much of ours stands in the way already that more would only stand behind it, and with it whatever is said next and the other side's acknowledgements.
+priv fn is_full(c: Conn) -> bool { relayed(c) && c.srtt > c.empty.saturating_add(FULL) }
 priv fn relay_widest(c: Conn) -> u64 { std.num.max(RELAY_WIDEST, RELAY_WIDEST * std.num.min(c.srtt, c.quick) / 100_000) * c.mss }
 priv fn relayed(c: Conn) -> bool { c.begins > 0 && c.begins < RELAY && c.srtt > FAR }
 
@@ -480,8 +488,9 @@ priv fn patience(c: Conn, l: Limits) -> u64 {
 }
 
 /// A round trip measured, `ms` long (RFC 6298 section 2).
-priv fn measured(mut c: Conn, ms: u64) {
+priv fn measured(mut c: Conn, ms: u64, now: u64) {
     let r = ms * 1000
+    if r <= c.empty || now >= c.empty_at + EMPTY_FOR { c.empty = r; c.empty_at = now }
     if c.srtt == 0 && c.rttvar == 0 {
         c.srtt = r
         c.rttvar = r / 2
@@ -508,7 +517,7 @@ priv fn early(mut c: Conn, s: Segment, now: u64) -> bool {
     c.cubic = b.cubic
     c.nxt = c.max
     c.recover = c.una
-    measured(mut c, ago)
+    measured(mut c, ago, now)
     true
 }
 

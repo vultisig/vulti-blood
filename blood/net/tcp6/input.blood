@@ -55,7 +55,7 @@ priv fn open(mut c: Conn, l: Limits, s: Segment, now: u64) {
     c.stood = true
     c.una = c.max
     c.nxt = c.max
-    if c.timed is .Some(t) { measured(mut c, now.saturating_sub(t.at)) } else { c.rto = 3 * FIRST_RTO }
+    if c.timed is .Some(t) { measured(mut c, now.saturating_sub(t.at), now) } else { c.rto = 3 * FIRST_RTO }
     c.timed = .None
     // Also after a SYN that was sent again, as gVisor; RFC 5681 section 3.1 would have one segment then. Here a SYN is mostly sent
     // again because the tunnel under it took longer than a second to come up, not because the network lost it.
@@ -220,7 +220,7 @@ priv fn progress(mut c: Conn, l: Limits, s: Segment, now: u64) {
     c.probe_at = NEVER
     if c.timed is .Some(t) {
         if !before(ack, t.end) {
-            measured(mut c, now.saturating_sub(t.at))
+            measured(mut c, now.saturating_sub(t.at), now)
             c.timed = .None
             late = false
         }
