@@ -151,4 +151,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
    - Then a night without an ask: how often the scan starts and how long it runs, by Android's own battery statistics. The real watch and the Pixel rest until the owner says so.
      **21:06 UTC, to your red (Back, and opened again): a very good find; the Wear session mends it, HEAD TO COME here.** `android-watch` is for 27.5, not in 27.4. The app first opened before there was a screen lock: with the Android session, which tries it on 27.4's tree. Go on with the second device, the two phones and the night meanwhile.
 
+26. **The mend for your red: `vulti-wip/android-watch` `128f2bae677b0637e84eaf8ccc231e888482a9b9`** (21:40 UTC). The link now belongs to one app at a time. On the emulators, before the night of 25: Back, open, unlock by the notice, ten times; Back DURING an ask, then open and ask again; the app taken away from the recents and opened; turned to the side and back; Home alone once. Then without an ask for 15 minutes: the link's tries come after 1, 4, 16, 64 s, then every 5 minutes, and an ask still connects at once. A no on the watch: "Declined on your watch". The night of 25 is run on this head.
+
 ## Done
