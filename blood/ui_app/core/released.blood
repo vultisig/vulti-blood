@@ -76,6 +76,10 @@ pub fn Place.turn(mut p: Place, action: app.device.VaultAction) -> Option<app.de
             try { std.os.save_atomic("${p.root}/front", std.bytes.of_str(other[HOME.len()..].clone()))? } catch { _ => return .None }
             p.home = .Some(other)
         }
+        .Colour { colour } => {
+            // Two vaults never have the same; with one no colour is shown.
+            if p.colour(p.other()?) == colour || !app.places.paint_in("${p.root}/${p.home ?? ""}/home.json", colour) { return .None }
+        }
         .Begin { .. } | .Finish | .Cancel => return .None
     }
     .Some(p.info())
