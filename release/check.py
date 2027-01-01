@@ -5,7 +5,7 @@ Every file of every PATH is searched, packages inside packages too (zip, apk, aa
 installer's LZMA, a Mac's disk image, and zlib streams of 1 KiB or more), for each needle of release/forbidden.tsv that is for PLATFORM, as ASCII and as UTF-16LE.
 Then what only the package's own form can say: an Android manifest that can be debugged or is a test's, a version that
 is not release/version's or an application id that is a test build's (an APK through aapt2 of ANDROID_HOME, a bundle through VB_BUNDLETOOL), an Apple
-bundle with get-task-allow, a Mac app's names, groups, programs, signatures and entitlements (mac.py), a watch app's own names, slices, files and notices (watchos.py; PLATFORM watch, PATH its .app or what holds it).
+bundle with get-task-allow, a Mac app's names, groups, programs, signatures and entitlements (mac.py), a look that is not the name's (worn.py), a watch app's own names, slices, files and notices (watchos.py; PLATFORM watch, PATH its .app or what holds it).
 
 Exit 0: none found. 1: something found, each printed with the file it is in. 2: it could not look.
 --must-find N: the other way round, for the check of this check: exit 0 only if at least N different needles ARE found
@@ -14,6 +14,7 @@ import gzip, io, lzma, os, re, subprocess, sys, tarfile, tempfile, zipfile, zlib
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True; sys.path.insert(0, str(here)); import worn
 DRY = os.environ.get("VB_DRY_RUN") == "yes"       # the Mac's dry run of the build in the released app's place (release/mac.sh)
 NSIS = b"\xef\xbe\xad\xdeNullsoftInst"
 
@@ -43,7 +44,7 @@ CARRIED = {"mac": ("NAME", "ID", "SHARED", "KEYS", "SERVICE", "SAFARI", "HOST"),
 
 class Look:
     def __init__(self, platform):
-        self.names_seen, self.wanted = set(), []
+        self.names_seen, self.wanted = set(), []; self.worn = worn.Worn(platform)
         if platform in CARRIED:
             for key in CARRIED[platform]:
                 r = subprocess.run([sys.executable, str(here / "names.py"), "--say", key], capture_output=True, text=True, env=dict(os.environ, VB_KIND="release"))
@@ -52,7 +53,7 @@ class Look:
 
     def data(self, name, b, depth=0):
         """Returns the needles in `b`. One that a package holds only because a file inside it does is told once, for that file."""
-        self.files += 1; self.bytes += len(b)
+        self.files += 1; self.bytes += len(b); self.worn.see(name, b)
         for v in self.wanted:
             if v.encode() in b or v.encode("utf-16-le") in b: self.names_seen.add(v)
         last = re.split(r"[/!]", name)[-1]
@@ -330,6 +331,8 @@ def main(a):
                 if re.search(rf"(?<![0-9A-Za-z]){n}(?![0-9A-Za-z])", f.name): look.faults.append(f"{f}: its name holds {n}, which is for the systems; people call it {v}")
     for name, said in look.says:
         if said != version()[0]: look.faults.append(f"{name}: the app would say {said!r}, not {version()[0]}")
+    # The look that goes with the name: red, or the released app's gold (worn.py). A lone program or a folder of work is no package.
+    if not must: look.faults += look.worn.faults([p for p in a[1:] if p.endswith((".deb", ".rpm", "setup.exe", ".msi", ".apk", ".aab", ".zip", ".xpi", ".app"))])
     # Every package carries the notices of what it is made from. A lone program or a folder of work is no package.
     if not must and a[0] != "gate":
         for p in a[1:]:
