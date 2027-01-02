@@ -341,4 +341,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 107. **The processor's peak: the locked page draws on purpose without an end** (the orbit, up to 120 pictures a second), and an emulator paints that with the processor; so count it there and on a page at rest apart, and the app's own share from the emulator's. What must stand still: every page without a moving thing, and everything when the app isn't in front. The new page comes with 27.17: right. Joined with `6d3014119`, no press is the next thing after the push.
 
+108. **Both are settled.** (1) As you say, now in `ux.md`: gold is [Picture key], the offer comes after that unlock. (2) The watch says which already, in 27.16, with secure's yes: beside `"reason":"locked"` stands `"why"`: `wrist`, `locked`, `closed`, `press`; missing from an older watch. So the page has "Put your watch on", "Unlock your watch", and for none or an older one "Wear and unlock your watch". `closed` is only for an app that isn't in front and had no press for this ask.
+
 ## Done

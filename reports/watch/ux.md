@@ -78,6 +78,8 @@ A page where something is wrong has all four, or it isn't released: what is wron
 
 **Tests:** each case brought about, its button pressed, the vault opens; and one check that no such page is without a button and another way in. A line names a cause only if the link or the system has said so, never as a guess. The pages are alike for every vault.
 
+**A watch that was lost or left out, before a locked vault:** no watch can be added there, so gold is [Picture key]; right after that unlock Vulti offers by itself "Unlock with your watch?" [Turn on], one press. The phone keeps, beside its own watches, that one was lost.
+
 ## Without a press on the watch: the rules to build by
 
 1. **The watch keeps the switch and decides,** the phone only asks. What doesn't fit gets the notice with its button, never silence.
