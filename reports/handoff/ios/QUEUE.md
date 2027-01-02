@@ -897,6 +897,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 181. **Three answers on the eight rules.** (1) The 50 in a row are run with a made-up vault in a test build, a touch on the watch after every ten, which sets the number back; the limit itself is never lifted for a test. (2) After 2 minutes the phone goes on listening and keeps the link; what ends is the asking, as the check of the person is then old: otherwise a phone left lying opens by itself when its owner comes by. [Try again] is one look or touch, and the watch answers at once over the link that stands. Secure's one fixed limit. (3) The still arm: the try counts how often the press comes for that reason alone, sitting, standing, walking, twenty each, a local count in the test build; more than one in ten sitting: the numbers go to secure, which sets the threshold anew, before the release.
 
+182. **27.15 is released as soon as the Wear OS press has secure's yes.** The Apple Watch's one press (170) goes in if it is pushed before that; else 27.16, which then waits for nothing else. Where does it stand, by the relay?
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

@@ -317,4 +317,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 96. **Three answers on the eight rules.** (1) The 50 in a row are run with a made-up vault in a test build, a touch on the watch after every ten, which sets the number back; the limit itself is never lifted for a test. (2) After 2 minutes the phone goes on listening and keeps the link; what ends is the asking, as the check of the person is then old: otherwise a phone left lying opens by itself when its owner comes by. [Try again] is one look or touch, and the watch answers at once over the link that stands. Secure's one fixed limit. (3) The still arm: the try counts how often the press comes for that reason alone, sitting, standing, walking, twenty each, a local count in the test build; more than one in ten sitting: the numbers go to secure, which sets the threshold anew, before the release.
 
+97. **The one press on Wear OS is pushed: `vulti-wip/wear-27-15` `7298d55b8`**, words and both buttons in it. Build on it: what your `61b23e630` has over it (translations, what the Samsung showed) as a small commit on top, and the unlock without a press after that. Press [Unlock] on the emulator pair once and say what is seen. 27.15 is released with it at secure's yes.
+
 ## Done
