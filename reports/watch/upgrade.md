@@ -30,7 +30,7 @@ The released app's id is refused everywhere without `REPLACES_RELEASED=yes`, and
 | Check, on Linux | Result |
 |---|---|
 | `ios/lab/check.sh` (XcodeGen 2.49.0): the phone's project without a watch, with ours, under another id, as the rehearsal with each of the two, and in the released app's place by its text alone | 0 faults; 6 wrong ones refused, each for its reason; the old fixed name is caught |
-| `checks/watch/release_check.py`: made-up bundles | ours passes, 27 of 27 broken ones refused; the carried one passes under both names, 5 of 5 wrong ones refused |
+| `checks/watch/release_check.py`: made-up bundles | ours passes, 26 of 26 broken ones refused; the carried one passes under both names, 5 of 5 wrong ones refused |
 
 ## For the Mac: the simulators' pair
 
