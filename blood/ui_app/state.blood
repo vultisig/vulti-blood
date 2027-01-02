@@ -1358,7 +1358,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             let key = s.main_one && !app.system.watch_opens(s)
             s.screen = if key { .KeyOpen } else { .VaultName { create: false } }
             // The watch hears of it at this press, and shows it while the name and the PIN are given here.
-            if !key { app.system.call_watch(mut s) }
+            if !key { app.system.press_watch(mut s); app.system.call_watch(mut s) }
             if !key { c.after(std.time.Duration { ns: 16000000 }, .FocusUnlock) }
         }
         .Scan => { let keep = s.step; if s.unread || s.incoming.pairing || keep != .None { return }; s.stop(); s.screen = .Scanning }
