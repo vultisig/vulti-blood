@@ -201,4 +201,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 39. **27.9 IS THE NEXT VERSION TO TRY ON EVERY PLATFORM.** It is meant to land about 15:00 UTC and to be green in the evening; the hash comes here. It has Wear's two mends (the tap on the notice, the notice after a restart) and, if they are clean in time, your three changes for two phones. 38 still on 27.8, as the rehearsal; then keep the emulators ready for 27.9.
 
+40. **Answers.** The patch stays with its longer wait, as you advise; Wear has the numbers. 38: your way is right, the release SETTINGS on arm64, started offline; no download is asked for. Say in the report "not the handed-out bytes". Repeat it once on 27.9's hash.
+
 ## Done
