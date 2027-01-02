@@ -477,6 +477,14 @@ pub fn App.device_name(s: App, v: app.stored.Stored, id: u8) -> str {
 /// Link.swift:16-18: seconds without sending until a `ping`, and without hearing until the link is lost.
 pub const PING_AFTER: u64 = 20
 pub const LOST_AFTER: u64 = 50
+/// So many bytes that came, or that the other end took, since the last of them are a sign of life: what a ping and its answer are is less, for they go and come where nobody
+/// reads them any more.
+pub const ALIVE: u64 = 2000
+/// Without a whole frame it ends after so long all the same, and, where nothing was ever said, after that.
+pub const NO_FRAME: u64 = 600
+const NO_WORD: u64 = 120
+/// The end of a session of which that frame came last, and bytes at `brought`.
+pub fn is_lost(heard: Mark, brought: Mark, now: u64) -> bool { now >= std.num.max(heard.at, brought.at) + LOST_AFTER || now >= heard.at + NO_FRAME }
 /// Each side says what it has as its link begins, the released apps too. Who has heard nothing by then is alone with it: the other never got so far, or its
 /// link broke as it began. A phone may take some seconds to open a large vault first.
 pub const FIRST_WORD: u64 = 15
@@ -485,13 +493,13 @@ pub const FIRST_WORD: u64 = 15
 fn App.keep_link(mut s: App) needs { app.link.Link } {
     if s.flow.turn != .Linked { return }
     let brought = s.flow.ch.brought()
-    if s.flow.brought.count != brought { s.flow.brought = Mark { at: s.now, count: brought } }
+    if brought < s.flow.brought.count || brought >= s.flow.brought.count + ALIVE { s.flow.brought = Mark { at: s.now, count: brought } }
     if s.flow.heard.at == 0 || s.flow.heard.count != s.flow.ch.got { s.flow.heard = Mark { at: s.now, count: s.flow.ch.got } }
     if s.flow.spoke.at == 0 || s.flow.spoke.count != s.flow.ch.sent { s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } }
-    if s.now >= std.num.max(s.flow.heard.at, s.flow.brought.at) + LOST_AFTER { s.flow.ch.ends("nothing whole for $LOST_AFTER s"); s.flow.end(); s.version_up(); return }
+    if is_lost(s.flow.heard, s.flow.brought, s.now) { s.flow.ch.ends("nothing whole for $LOST_AFTER s"); s.flow.end(); s.version_up(); return }
     if s.flow.first is .Some(f) {
         if s.flow.ch.got != f.count { s.flow.first = .None }
-        else if s.now >= std.num.max(f.at, s.flow.brought.at) + FIRST_WORD { s.flow.ch.ends("no first word for $FIRST_WORD s"); s.hang_up("could not go on"); s.version_up(); return }
+        else if s.now >= std.num.max(f.at, s.flow.brought.at) + FIRST_WORD || s.now >= f.at + NO_WORD { s.flow.ch.ends("no first word for $FIRST_WORD s"); s.hang_up("could not go on"); s.version_up(); return }
     }
     if s.now >= s.flow.spoke.at + PING_AFTER || s.flow.ch.turned(s.flow.told_way) {
         try { s.flow.ch.ping(mut s.flow.told_way)?; s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } } catch { _ => { s.flow.ch.ends("the ping did not go"); s.flow.end(); s.version_up() } }

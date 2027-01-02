@@ -31,6 +31,11 @@ env: { VT: /opt/vt-gate, BLOOD_CACHE_DIR: /opt/vt-gate/cache, VB_DB: /opt/vt-gat
 jobs:
   fast:
     if: github.event_name != 'workflow_dispatch' || inputs.which == 'all' || inputs.which == 'fast'
+    name: fast (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -72,9 +77,9 @@ jobs:
             /opt/vt-gate/db
           key: gate-day-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}-${{ steps.day.outputs.day }}
       - name: The fast part
-        run: . "$VT/env.sh" && checks/ci/fast.sh "$RUNNER_TEMP/ws"
+        run: . "$VT/env.sh" && checks/ci/fast.sh "$RUNNER_TEMP/ws" ${{ matrix.part }}
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
-        if: "!cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.stores.outputs.cache-hit != 'true'"
+        if: "!cancelled() && matrix.part == 1 && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.stores.outputs.cache-hit != 'true'"
         with:
           path: |
             /opt/vt-gate/cache

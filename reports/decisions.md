@@ -1252,3 +1252,11 @@ The owner, as the Mac agent reports it: "it should be 27.1"; and here: "It's 202
 **114 (the owner, in the coordinating session, 2 January 2027): both kinds of watch show the phone's ask by themselves,** with the watch's app closed: "make sure both watches get the auto-approve notication from their paired phones, i don't want to manually open the app". The tap on the notice is the yes (105); nothing is answered without it. Wear OS: with our own watch app, 27.7. Apple Watch: the road is being looked for.
 
 **115 (the owner, in the coordinating session, 2 January 2027): Settings has its own "Add watch",** beside "Add device", because the two differ. On iPhone and Android, from 27.7. And for the Apple Watch: a complication that wakes it, 50 asks a day, is accepted ("50 a day seems fine").
+
+**116 (the owner, in the coordinating session, 2 January 2027): "strip the crash text, get the iphone app smaller, always include vulti-agent as one of our builds to track, since it is a different install".** Packaged builds lose the file and line of a trap from 27.7 (the lookup is kept beside the package, not in it); the iPhone app aims at the Mac app's size or less; vulti-agent is built, checked and measured with every version like the other platforms. Sizes: `reports/production/sizes.md`.
+
+**117 (the owner, in the coordinating session, 2 January 2027): "finish vulti-agent in blood, get it into 27.7".** One Blood program for Linux x64 and arm64 with the same tools as 26.9's, over our own ways; the sharing in the apps that is held back stays held back.
+
+**118 (mine, 2 January 2027): a small 27.7 (5407) for the iPhone alone:** 27.6 and one mend of how its window comes up after an update. What was planned for 27.7 is 27.8 (5408). By 103 each build has its own number.
+
+**119 (mine, 2 January 2027): the sharing that was held back goes into 27.9.** Its bar was 60 clean long member walks; 63 are done. It is joined onto 27.8 and its sets run again before it lands.

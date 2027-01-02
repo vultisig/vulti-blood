@@ -22,6 +22,7 @@ public final class Main extends Activity {
     private Runnable leave;
 
     @Override protected void onCreate(Bundle state) {
+        empty(state);
         super.onCreate(state);
         // A build that takes the released app's place shows nothing of a vault in a screenshot or among the recent apps, as that one's MainActivity.
         if (!Phone.pictured(this))
@@ -54,6 +55,14 @@ public final class Main extends Activity {
         setContentView(over);
         Phone.shows(view);
         takes(getIntent());
+    }
+
+    /**
+     * What the screen said when it went: this app needs none of it, and another app that was in this one's place may have put things in that this one cannot read.
+     * Android 12 reads all at the first touch and throws then; after that nothing unread is left.
+     */
+    static void empty(Bundle state) {
+        for (int i = 0; state != null && i < 2; i++) try { state.clear(); return; } catch (RuntimeException e) { /* once more */ }
     }
 
     @Override public void onConfigurationChanged(Configuration config) {
@@ -102,7 +111,7 @@ public final class Main extends Activity {
     private View cover;
     private void covered(boolean on) {
         if (android.os.Build.VERSION.SDK_INT >= 33) return;
-        if (on && cover == null) { cover = new View(this); boolean gold = Phone.gold(this); cover.setBackgroundColor(FillActivity.dark(this) ? gold ? 0xff120d08 : 0xff1a1113 : gold ? 0xfffff8f4 : 0xfffff5f6); over.addView(cover); }
+        if (on && cover == null) { cover = new View(this); cover.setBackgroundColor(FillActivity.dark(this) ? 0xff120d08 : 0xfffff8f4); over.addView(cover); }
         if (!on && cover != null) { over.removeView(cover); cover = null; }
     }
     @Override protected void onPause() { covered(leave == null && !Phone.picking(this)); super.onPause(); }

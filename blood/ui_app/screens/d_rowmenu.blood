@@ -33,7 +33,10 @@ pub enum RowMsg {
 }
 
 /// One line of the menu, or one with a menu of its own.
-pub struct Choice { name: str, on: bool = true, msg: Option<Msg> = .None, more: Vec<Choice> = [], key: str = "", sign: str = "", ticked: bool = false, apart: bool = false }
+/// `said`: what a screen reader is told in place of `name`.
+pub struct Choice { name: str, said: str = "", on: bool = true, msg: Option<Msg> = .None, more: Vec<Choice> = [], key: str = "", sign: str = "", ticked: bool = false, apart: bool = false }
+
+fn Choice.spoken(x: Choice) -> str { if x.said.is_empty() { x.name.clone() } else { x.said.clone() } }
 
 /// How far the pointer goes before a press is a drag.
 const DRAG_FROM: f32 = 4.0

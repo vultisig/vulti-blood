@@ -17,6 +17,13 @@ export VB_ENCLAVE=1 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 # VB_WATCH_CORE=released: the released watch app as it is, with its own core (watch/project.py --rust, then that checkout's scripts/build-ios.sh): what an
 # update in the released app's place carries until the Blood watch app has been tried on watches (reports/watch/upgrade.md).
 VB_WATCH=NO; [ -z "${VULTI_WATCH:-}" ] || VB_WATCH=YES
+# An iPhone app without a watch app takes the one on the watch away with its update (the simulators' pair, 2 January 2027); the watch's part of a
+# vault then counts as lost. So there is none without one in the released app's place, nor for its rehearsal unless that very thing is what is tried: VB_NO_WATCH=yes.
+if [ "$VB_WATCH" = NO ]; then
+    if [ "${REPLACES_RELEASED:-}" = yes ]; then echo "No watch app (VULTI_WATCH): in the released app's place this iPhone app would take the one on the watch away" >&2; exit 1; fi
+    if [ "${VB_TRIAL:-}" = upgrade ] && [ "${VB_NO_WATCH:-}" != yes ]; then echo "No watch app (VULTI_WATCH): the rehearsal would take the one on the watch away; VB_NO_WATCH=yes if that is what is tried" >&2; exit 1; fi
+    echo "THERE IS NO WATCH APP IN IT: installed over an app that has one, it takes that one off the watch" >&2
+fi
 case "${VB_WATCH_CORE:=blood}" in
     blood) : "${VB_WATCH_ARCHS:=arm64}" "${VB_WATCH_FLOOR:=26.0}"; VB_WATCH_BINDINGS=bindings/blood VB_WATCH_KIT=bindings/blood/VultiBloodWatch.xcframework VB_WATCH_WORDS=bindings/blood/words made="watch/drop-in.sh" ;;
     released) : "${VB_WATCH_ARCHS:=arm64 arm64_32}" "${VB_WATCH_FLOOR:=10.0}"; VB_WATCH_BINDINGS=bindings/swift VB_WATCH_KIT=bindings/ios/VultiFFI.xcframework VB_WATCH_WORDS=i18n/words made="watch/project.py --rust, and its scripts/build-ios.sh," ;;
@@ -33,6 +40,7 @@ if [ "$VB_WATCH" = YES ]; then
     python3 "$here/watch-core.py" "$VULTI_WATCH" "$VB_WATCH_KIT" "$VB_APP_ID" $VB_WATCH_ARCHS
 fi
 unset SIGN PROFILES
+VB_IOS_LINK=$(cat "$root/ios/link-flags"); export VB_IOS_LINK
 VB_CAPTURE=$(vb_name CAPTURE); export VB_CAPTURE
 # VB_LOOKS=1: the test build that looks for news while it is out of sight, to measure its battery (reports/net/phone-away.md).
 VB_LOOKS_SET='VB_LOOKS_OFF=1' VB_LOOKS_LINK=; [ "${VB_LOOKS:-}" != 1 ] || VB_LOOKS_SET='VB_LOOKS=1' VB_LOOKS_LINK=' -framework BackgroundTasks'; export VB_LOOKS_SET VB_LOOKS_LINK
@@ -58,6 +66,8 @@ python3 "$here/names.py" "$out/xcode"
 [ "${VB_LOOKS:-}" != 1 ] || python3 "$here/looks.py" "$out/xcode/Info.plist" "$VB_APP_ID"
 if [ "$VB_WATCH" = YES ]; then ln -s "$VULTI_WATCH" "$out/watch"; python3 "$here/watch-plist.py" "$VULTI_WATCH/apple/Watch/Info.plist" "$VB_APP_ID" "$out/xcode/VultiWatch.plist" "$(vb_name NAME)"; fi
 python3 "$root/checks/notices/parts.py" put ios "$out/xcode/notices"
+# The released watch app says nothing itself of whose work is in it: the released app's own list of its parts goes beside ours.
+if [ "$VB_WATCH" = YES ] && [ "$VB_WATCH_CORE" = released ]; then cp "$VULTI_WATCH/site/licences.txt" "$out/xcode/notices/licences-watch.txt"; fi
 python3 "$root/blood/i18n/pack.py" "$words" "$out/xcode/words.pack"
 cp "$words/en.json" "$out/xcode/words/"
 for f in "$root"/ios/ui_shell/watch/usage/*.strings; do

@@ -624,8 +624,18 @@ pub fn Channel.drop(mut c: Channel) {
     c.files = []
     c.file = .None
 }
-/// What waits is not said by this one any more, for another link with the same device says it. One over several ways keeps it: nothing can be taken out of its row.
-pub fn Channel.gives_way(mut c: Channel) { if c.many.is_empty() { c.drop() } }
+/// What waits of the log and of files is not said by this one any more, for another link with the same device says it. All else, such as a code or an answer, goes before its
+/// last word. One over several ways keeps it all: nothing can be taken out of its row.
+pub fn Channel.gives_way(mut c: Channel) {
+    if !c.many.is_empty() { return }
+    let rest: Vec<Out> = []
+    for o in move std.mem.replace(mut c.waits, []) { let m = move o; if is_log(m.t) { m.wipe() } else { rest.push(move m) } }
+    c.waits = move rest
+    for o in mut c.files { o.wipe() }
+    c.files = []
+    c.file = .None
+}
+fn is_log(t: str) -> bool { t == "delta" || t == "records" || t == "summary" || t == "sketch" || t == "fp" || t == "changed" }
 pub fn Out.wipe(mut o: Out) { o.b.zeroize(); if move std.mem.replace(mut o.att, .None) is .Some(a) { let x = move a; x.1.zeroize() } }
 
 fn Channel.put(mut c: Channel, move o: Out) needs { Link } fails { app.call.Fault } {

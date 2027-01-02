@@ -364,8 +364,11 @@ both retire: it is never sent~app/flow.blood~s/^    if s.now < s.flow.sketches.m
 both retire: what the person settled waits too~app/flow.blood~s/^        if !s.settles \&\& s.flow.ch/        if s.flow.ch/~what the person settles is told at once
 both retire: who was synced with is written in the middle~app/groups/sharing.blood~s/^            if s.is_coming() { s.synced_after.*$//~what comes in many changes, one behind
 both retire: records wait too~app/flow.blood~s/{ if !app.link.read(p)?.raws("records").is_empty() { return false } }; true }$/{ let _ = p }; true }/~what comes in many changes, one behind
-a long frame is silence~app/flow.blood~s/^    if s.flow.brought.count != brought {.*$//~bytes that arrive keep a link
-a link that gives way says all that waits~app/core/link.blood~s/^pub fn Channel.gives_way(mut c: Channel) {.*$/pub fn Channel.gives_way(mut _c: Channel) { }/~a link that gives way to a newer one
+a long frame is silence~app/flow.blood~s/^    if brought < s.flow.brought.count .*$//~bytes that arrive keep a link
+a ping that is taken is a sign of life~app/flow.blood~s/^pub const ALIVE: u64 = 2000$/pub const ALIVE: u64 = 1/~bytes that arrive keep a link
+bytes keep a link for ever~app/flow.blood~s/ || now >= heard.at + NO_FRAME }$/ }/~bytes that arrive keep a link
+a link that gives way drops all~app/core/link.blood~s/if is_log(m.t) { m.wipe() }/if true { m.wipe() }/~a link that gives way to a newer one
+a link that gives way says all that waits~app/core/link.blood~s/if is_log(m.t) { m.wipe() }/if false { m.wipe() }/~a link that gives way to a newer one
 long change: what is retired goes first to everybody~app/flow.blood~s/^        if i == 1 \&\& !first {.*$//; s/^    if first { for m in gone/    if true { for m in gone/~a change of many parts: behind each
 long change: what is deleted goes with the records~app/flow.blood~s/^        return std.num.max(got, 0).to_u64()$/        return if got == 1 { 0u64 } else { std.num.max(got, 0).to_u64() }/~a change of a few records: all but the activity
 long change: whatever is retired goes in at once~app/core/aside.blood~s/^    if entries.is_empty() \&\& saves.is_empty() { return/    if true { return/~parts in the order of the log, and the link

@@ -473,6 +473,8 @@ pub struct App {
     letter: str = ""
     flat: u64 = app.listing.FLAT_FIRST
     folded: Vec<str> = []
+    /// Beside each line of the Sort menu; counted once, with `shown`.
+    totals: app.listing.Totals = app.listing.Totals {}
     shown: app.listing.Shown = app.listing.Shown {}
     /// How many links there were; and the devices that a link with them was answered on, as of this round (`Flow.put_off`).
     links_made: u64 = 0
@@ -783,6 +785,7 @@ pub fn App.close(mut s: App) {
     empty(mut s.fields[SEARCH])
     s.finding = false
     s.shown = app.listing.Shown {}
+    s.totals = app.listing.Totals {}
     s.lines = []
     s.list = no_list()
     s.path = []
@@ -992,6 +995,7 @@ pub fn App.fill(mut s: App) {
     if s.open.contents.pending.is_empty() && !s.path.is_empty() && s.path[0] == .Held { s.path = [] }
     let query = s.fields[SEARCH].value.clone()
     s.shown = try { app.listing.ask(s.open.index, query, s.sort, s.kind, s.way, s.used(), s.pill, s.pill_ids())? } catch { _ => app.listing.Shown {} }
+    s.totals = try { app.listing.totals(s.open.index, s.shown, query, s.sort, s.kind, s.way, s.pill, s.pill_ids())? } catch { _ => app.listing.Totals {} }
     s.lay_out()
     std.text.zeroize(mut query)
     s.count_uses()

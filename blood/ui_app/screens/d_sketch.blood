@@ -224,13 +224,13 @@ fn Sketch.rows(mut s: Sketch, at: ui.Rect, count: u64, tagged: [u64], tag: str, 
     }
 }
 
-/// The app's icon: the mark in white on the brand's red, light or dark.
+/// The app's icon: the mark in cream on the brand's gold, light or dark.
 fn Sketch.app_icon(mut s: Sketch, x: f32, y: f32, w: f32) {
-    let red = ui.Color.from_rgb(0xD01F33, 1.0)
-    s.rect(box(x, y, w, w), w * 0.25, red)
+    let ground = ui.Color.from_rgb(0xB78D4F, 1.0)
+    s.rect(box(x, y, w, w), w * 0.25, ground)
     let (gold, paper) = (s.gold, s.paper)
-    s.gold = ui.Color.from_rgb(0xFFFFFF, 1.0)
-    s.paper = red
+    s.gold = ui.Color.from_rgb(0xFFF8F2, 1.0)
+    s.paper = ui.Color.from_rgb(0x563B0F, 1.0)
     s.shield(x + w * 0.18, y + w * 0.17, w * 0.64)
     s.gold = gold
     s.paper = paper
