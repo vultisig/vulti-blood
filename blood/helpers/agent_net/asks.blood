@@ -14,7 +14,8 @@ const MOST_USES: u64 = 200
 const MOST_AHEAD: u64 = 20
 const TYPED_S: i64 = 10
 const LONG_S: i64 = 86400
-/// What tells the answer that began a grant: beside the store's files, for it can come again after a restart.
+/// What tells the answer that began a grant (`firsts`): beside the store's files, for it can come again after a restart.
+const FIRSTS: u64 = 8
 const FIRST: str = "first-answers"
 /// The longest a grant may last, a year, and an hour for the clocks.
 const MOST_GRANT_S: i64 = 31539600
@@ -274,18 +275,27 @@ fn Hub.granted_code(mut h: Hub, id: str, mut out: Vec<std.bytes.Bytes>) needs { 
     }
 }
 
-/// The answer that began a grant, by its SHA-256, for the grants held.
-fn Hub.note_first(h: Hub, id: str, sealed: [u8]) needs { Vulti, std.os.Libc } {
-    let all = std.bytes.Bytes.new()
-    if h.store.read(FIRST) is .Some(b) { for l in std.text.from_utf8_lossy(b).split("\n") { if h.grants.any({ g => g.id != id && l.starts_with("${g.id} ") }) { all.push_str("$l\n") } } }
-    all.push_str("$id ${hex_of(sha(sealed))}\n")
-    try { h.store.write(FIRST, all)? } catch { Oops { .. } => {} }
+/// The first sealed values that came for each grant held, a line each: its id and their SHA-256. With `hash` for grant `id` beside them, `.None` when that is there
+/// already. The first `FIRSTS` are enough: what comes again is the answer that began a grant, and that is among them, though the values of now may come before it.
+fn firsts(was: str, held: Vec<str>, id: str, hash: str) -> Option<str> {
+    let (all, n) = ("", 0u64)
+    for l in was.split("\n") {
+        let at = std.text.find(l, " ") ?? continue
+        if !has(held, l[0..at].clone()) { continue }
+        if l == "$id $hash" { return .None }
+        if l.starts_with("$id ") { n += 1 }
+        all.push("$l\n")
+    }
+    if n < FIRSTS { all.push("$id $hash\n") }
+    .Some(all)
 }
-/// Whether this is the answer that began grant `id`, come again: what is here is as new as that, or newer.
-fn Hub.is_first(h: Hub, id: str, sealed: [u8]) -> bool needs { Vulti, std.os.Libc } {
-    let b = h.store.read(FIRST) ?? return false
-    let line = "$id ${hex_of(sha(sealed))}"
-    std.text.from_utf8_lossy(b).split("\n").any({ l => l == line })
+
+/// Whether `sealed` came for grant `id` the first time. Come again it says nothing: what is here is as new, or newer.
+fn Hub.first_time(h: Hub, id: str, sealed: [u8]) -> bool needs { Vulti, std.os.Libc } {
+    let was = if h.store.read(FIRST) is .Some(b) { std.text.from_utf8_lossy(b) } else { "" }
+    let now = firsts(was, [g.id.clone() for g in h.grants], id, hex_of(sha(sealed))) ?? { return false }
+    if now != was { try { h.store.write(FIRST, now)? } catch { Oops { .. } => {} } }
+    true
 }
 
 /// What the agent saved goes with the last grant that holds its login.
@@ -415,7 +425,7 @@ fn Hub.granted(mut h: Hub, o: agent.sjson.Val) needs { Vulti, Ways, std.os.Libc,
     for i in 0..h.grants.len() {
         if h.grants[i].id != id { continue }
         h.take_ahead(id, h.grants[i].logins.clone(), o)
-        return if !h.is_first(id, sealed) { h.refresh(i, sealed) }
+        return if h.first_time(id, sealed) { h.refresh(i, sealed) }
     }
     let asked: Vec<str> = []
     for a in h.logins { if a.id == id && (a.state == .Asking || a.state == .NoAnswer) { asked = a.logins.clone() } }
@@ -434,7 +444,7 @@ fn Hub.granted(mut h: Hub, o: agent.sjson.Val) needs { Vulti, Ways, std.os.Libc,
     }
     h.take_ahead(id, g.logins.clone(), o)
     h.grants.push(move g)
-    h.note_first(id, sealed)
+    let _ = h.first_time(id, sealed)
     h.news = true
     h.keep_grants()
     h.post() { => ending("login_ask_end", id) }

@@ -23,3 +23,19 @@ test "a code whose time is no time is not taken" {
     let a = Ahead { grant: "g", id: "a1", until: 1000020, period: 30, codes: [copy("1"), copy("2")] }
     assert a.at(1000019) == .Some(0) && a.at(1000020) == .Some(1) && a.at(1000049) == .Some(1) && a.at(1000050) == .None
 }
+
+test "the values of a grant that came before are known again, whichever of the first ones they were" {
+    // At the Allow the values of now may come before the answer, or after it.
+    for (one, two) in [("fresh", "answer"), ("answer", "fresh")] {
+        let a = firsts("", ["g", "k"], "g", one) ?? ""
+        let b = firsts(a, ["g", "k"], "g", two) ?? ""
+        assert firsts(b, ["g", "k"], "g", "answer").is_none() && firsts(b, ["g", "k"], "g", "fresh").is_none()
+        assert firsts(b, ["g", "k"], "g", "newer").is_some() && firsts(b, ["g", "k"], "k", "answer").is_some()
+    }
+    // Each value that the owner changes later is a new one; the first are kept, and the file does not grow.
+    let all = firsts("", ["g"], "g", "answer") ?? ""
+    for n in 0..100 { all = firsts(all, ["g"], "g", "later$n") ?? "" }
+    assert firsts(all, ["g"], "g", "answer").is_none() && all.len() < 120
+    // A grant that is held no more leaves it.
+    assert firsts(all, ["k"], "k", "x") == .Some("k x\n")
+}
