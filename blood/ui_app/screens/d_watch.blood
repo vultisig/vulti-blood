@@ -92,7 +92,9 @@ pub struct Wrist {
     seek: u64 = 0, next_ask: u64 = 0, asked_at: u64 = 0
     /// In this press: how often in a row it was too far; until when its notice stands on an Apple Watch (0: none went); whether its notice was counted.
     /// `had`: the time of its last question as the newest ask began: another one now, and that ask went.
-    had: u64 = 0, fars: u64 = 0, notice: u64 = 0, counted: bool = false
+    had: u64 = 0, fars: u64 = 0, notice: u64 = 0, counted: bool = false, counted_at: u64 = 0
+    /// Its notice ended as the watch was taken off, or locked: that is said until something else is heard, though it is asked on.
+    off: app.wrist.Miss = .Nothing
     /// The asking is over and the page is still on: its link is looked for. `recall`: when an Android phone calls it again.
     /// `worded`: the page was drawn anew for `NO_WORD`.
     rests: bool = false, recall: u64 = 0, worded: u64 = 0
@@ -473,6 +475,7 @@ pub fn press_watch(mut s: app.App) {
     time_press(mut s)
     if s.system.watch.phone.is_empty() { return }
     s.system.wrist.fars = 0
+    s.system.wrist.off = .Nothing
     s.system.wrist.notice = 0
     s.system.wrist.counted = false
     s.system.wrist.checked = false
@@ -482,7 +485,9 @@ pub fn press_watch(mut s: app.App) {
 }
 /// For the log's line of times (`Watch.lap_press`): a press, or the name after it. The calls that the phone makes by itself are none.
 pub fn time_press(mut s: app.App) { if s.system.watch.any { s.system.watch.lap_press() } }
-fn count_notice(mut s: app.App) { if !s.system.wrist.counted { s.system.wrist.counted = true; let now = watch_now(s); s.system.watch.notices.push(now) } }
+fn count_notice(mut s: app.App) { if !s.system.wrist.counted { s.system.wrist.counted = true; let now = watch_now(s); s.system.wrist.counted_at = now; s.system.watch.notices.push(now) } }
+/// It ended because the watch was taken off or locked, which is nobody's silence.
+fn uncount_notice(mut s: app.App) { let at = s.system.wrist.counted_at; if at != 0 { s.system.watch.notices.retain { t => t != at }; s.system.wrist.counted_at = 0 } }
 /// Android: a moment of an unlock, for the phone's log (`Watch.notes`): the same whatever name is given. A release's log says nothing of a use.
 pub fn note_time(mut s: app.App, what: u8) { if !app.build_kind.RELEASE && s.words.os == .Android && s.system.watch.any && s.system.watch.notes.len() < 8 { s.system.watch.notes.push(what) } }
 /// Android: the app came to the front on its locked page. A closed watch app hears a call only now and then: it is called here already, holds the link and
@@ -790,8 +795,8 @@ fn ask_code(mut s: app.App) needs { app.device.Disk, key_shares.Vc } {
     s.system.wrist.code.wipe()
     s.version += 1
     if s.system.watch.phone.is_empty() { return }
+    if want.is_empty() { s.system.watch.phone[0].leave_code(); return }
     s.system.watch.phone[0].stop_code()
-    if want.is_empty() { return }
     s.system.wrist.code.of = want.clone()
     let .Some(who) = s.system.watch.phone[0].connected() else { return }
     let .Some(k) = app.beside.kept() else { return }
@@ -815,6 +820,8 @@ fn code_came(mut s: app.App, frame: [u8], name: str) {
     let i = mac.wire.In.new(frame)
     let .Some(t) = i.totp() else { return }
     s.system.wrist.code.whole = .Some(move t)
+    s.system.watch.notices = []
+    s.system.wrist.counted = true
     s.system.wrist.code.from = name.clone()
 }
 /// Who is being asked for the rest of the piece `t`; "": nobody.
@@ -935,15 +942,25 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
             note_time(mut s, 2)
             s.system.wrist.shown_at = watch_now(s) + OPENED_FOR
             note_helped(mut s, id)
+            // It gave: what it was told of before was answered.
+            s.system.watch.notices = []
+            s.system.wrist.counted = true
             s.screen = .System { screen: .WatchOpened { title: s.words.with("Unlocked with {0} ({1})", [name.clone(), if near == "uwb" { "UWB" } else { "Bluetooth" }]) } }
         }
         .Held => { if s.system.watch.phone[0].noticed { count_notice(mut s) }; beside_held(mut s) }
         // A late one too: it is not asked again for this press.
-        .Refused => { s.system.wrist.declined = s.system.wrist.asking || s.system.wrist.both || s.system.wrist.later; if s.system.wrist.later { s.system.wrist.seek = 0; s.system.watch.call = 0 } }
+        // "Declined" stands on the page where the watch said a no. One that ended the ask with no word is not asked again for this press either, and the page says what comes next.
+        .Refused => {
+            let on = s.system.wrist.asking || s.system.wrist.both || s.system.wrist.later
+            s.system.wrist.declined = on && s.system.watch.phone[0].why == "no"
+            if on && !s.system.wrist.declined || s.system.wrist.later { s.system.wrist.seek = 0; s.system.watch.call = 0 }
+        }
         .NoUnlock => {
             let miss = s.system.watch.phone[0].miss
+            if s.system.watch.phone[0].why == "wrist" || s.system.watch.phone[0].why == "locked" { uncount_notice(mut s) }
             let went = s.system.watch.phone[0].told_at != s.system.wrist.had
             s.system.wrist.had = s.system.watch.phone[0].told_at
+            if went { s.system.wrist.off = if miss is .NotWorn | .Locked { miss } else { .Nothing } }
             if went { if miss == .Far { s.system.wrist.fars += 1 } else if miss is .Closed | .NotWorn | .Locked { s.system.wrist.fars = 0 } }
             if (s.system.wrist.asking || s.system.wrist.both) && seeks_on(s) {
                 // The next ask has a session of its own, and with it a check of its own of how near the watch is: nothing of this one is used again. One that had no question
@@ -1158,6 +1175,7 @@ pub fn watch_do(s: app.App) -> str {
     if !s.system.watch.here { return if silent_long(s) { s.t("Put your watch on and unlock it") } else { watch_missing(s) } }
     if s.system.watch.phone.is_empty() { return "" }
     let p = s.system.watch.phone[0]
+    if w.off != .Nothing && p.miss != w.off && p.miss is .Nothing | .NoLink | .NoAnswer { return if w.off == .NotWorn { s.t("Put your watch on") } else { s.t("Unlock your watch") } }
     // It was too far, and the next ask of this press is under way or to come.
     if w.fars > 0 && p.miss is .Far | .NoAnswer | .Checking && !(p.held && p.spent) { return if s.system.watch.saw >= 2 { watch_why(s) } else { s.t("Bring your watch closer") } }
     // It shows the question, or will not show another one for this press.

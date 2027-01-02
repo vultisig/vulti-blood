@@ -189,7 +189,7 @@ pub struct Phone {
     /// What this place for a vault is shown in on this phone, said by the host; by it a watch of several vaults lists them. Said with each ask; "": not.
     colour: str = ""
     pub miss: Miss = .Nothing
-    /// The watch's own word to the last ask, for the page: "wrist", "locked", "closed", "press", "no", "over", "far"; "": none yet.
+    /// The watch's own word to the last ask, for the page: "wrist", "locked", "closed", "press", "silent", "no", "over", "far"; "": none yet, or none at all.
     pub why: str = ""
     unlocking: Vec<Unlocking> = [], coding: Vec<Coding> = [], adding: Vec<Adding> = []
 }
@@ -392,10 +392,11 @@ pub fn Phone.heard(mut p: Phone, m: [u8], now: u64) needs { Own, key_shares.Vc }
         6 => {
             let word = word_of(m[HEAD..])
             let over = if word.is_empty() { p.noticed && now + RAN_OUT >= p.noticed_at + HELD } else { word != "no" }
-            if p.held && !p.unlocking.is_empty() { p.why = word.clone() }
+            if !p.unlocking.is_empty() || p.between { p.why = word.clone() }
             if p.held && p.noticed && over {
                 if !p.helping.is_empty() { p.helping[0].pressed = false }
-                p.spent = true
+                // Taken off or locked: the watch itself gives its notice once more as it is worn and unlocked again, for the same mark, so it is asked on.
+                p.spent = word != "wrist" && word != "locked"
                 if !p.unlocking.is_empty() && word == "wrist" { p.miss = .NotWorn } else if !p.unlocking.is_empty() && word == "locked" { p.miss = .Locked }
                 p.no_unlock()
                 p.no_code()
@@ -762,17 +763,9 @@ fn Phone.helped(mut p: Phone, m: app.link.In, now: u64) needs { key_shares.Vc } 
             let why = m.maybe("reason") ?? ""
             let more = m.maybe("why") ?? ""
             let unlocks = !ask.is_empty() && !p.unlocking.is_empty() && p.unlocking[0].ask == ask
-            if unlocks { p.why = if why == "far" { "far" } else { one_of(more, ["wrist", "locked", "closed", "press"]) } }
-            // Its notice stands, and waits for the press: that is no answer.
-            if unlocks && why == "locked" && (more == "closed" || more == "press") && p.keeps_one() {
-                p.held = true
-                if !p.noticed { p.noticed_at = now }
-                p.noticed = true
-                p.helping[0].pressed = true
-                p.unlocking[0].until = p.held_until(p.unlocking[0].asked)
-                p.news.push(.Held)
-                return
-            }
+            if unlocks { p.why = if why == "far" { "far" } else { one_of(more, ["wrist", "locked", "closed", "press", "silent"]) } }
+            // It gave so many notices that nobody answered: none for a while, and nothing of this press is asked of it with its app closed.
+            if unlocks && why == "locked" && more == "silent" { p.noticed = true; p.spent = true }
             if !ask.is_empty() && ((!p.unlocking.is_empty() && p.unlocking[0].ask == ask) || (!p.coding.is_empty() && p.coding[0].ask == ask)) { p.miss = missed(why, more) }
             if (!p.unlocking.is_empty() && (p.unlocking[0].ask == ask && !ask.is_empty())) { p.no_use = why != "far" && why != "locked"; p.no_unlock() }
             if (!p.coding.is_empty() && (p.coding[0].ask == ask)) { p.no_code() }
@@ -981,12 +974,15 @@ pub fn Phone.code(mut p: Phone, entry: str, mine: vault.entry.Totp, now: u64) ne
     o.text("entry", entry)
     if !p.home.is_empty() { o.text("mark", p.home) }
     if !p.colour.is_empty() { o.text("colour", p.colour) }
-    if p.of.is_empty() { p.of = uuid() }
+    // Each code is a press of its own, over the same session: the watch lets its notice take the place of the last one's.
+    p.of = uuid()
     o.text("of", p.of)
     o.num("ends", HELD)
     if !p.say(move o) { p.no_code(); return }
     if !p.out.is_empty() { let n = p.out.len() - 1; p.out[n].ask = ask }
 }
+/// Nobody waits for the code any more: the login was left.
+pub fn Phone.leave_code(mut p: Phone) { if !p.coding.is_empty() { p.press_over() }; p.stop_code() }
 pub fn Phone.stop_code(mut p: Phone) { if move taken(mut p.coding) is .Some(it) { let x = it; x.mine.zeroize() } }
 fn Phone.no_code(mut p: Phone) { if !p.coding.is_empty() { p.stop_code(); p.news.push(.NoCode) } }
 
