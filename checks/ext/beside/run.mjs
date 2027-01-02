@@ -3,6 +3,7 @@
 //   run.mjs CLONE BROWSER [--firefox] [--broken] PART ...      CLONE: vultisig/vulti at v26.9. BROWSER: the program. PART:
 //   both     the two in one profile: each fills from its own app, and neither is asked for the other's
 //   update   the released one becomes ours, under its own id and host, as the stores do it: files replaced (all), and by a signed package and an update address (Chromium, --crx)
+//            --over OLD NEW: a build of ours over an older one of ours, both as the unpacked try zip (Firefox: the unpacked .xpi), under our id and host
 //   look     every page of the popup in both, light and dark, eleven languages: the same boxes, words, letters; with the colours put back the same picture
 //   faults   the app killed, silent, slow, half an answer, no program; the page without a network: what the popup says in both, and that it goes on after
 //   odd      made-up odd answers and odd pages, --n of them: nothing uncaught, no secret in a page that is not the login's
@@ -12,13 +13,13 @@
 import fs from "node:fs"; import path from "node:path";
 import { apps, copy, open, own, READY, root, site, sleep, work } from "./lib.mjs";
 const argv = process.argv.slice(2), flag = (f) => { const i = argv.indexOf(f); if (i < 0) return false; argv.splice(i, 1); return true; }, opt = (f, d) => { const i = argv.indexOf(f); return i < 0 ? d : argv.splice(i, 2)[1]; };
-const firefox = flag("--firefox"), broken = flag("--broken"), crx = flag("--crx"), out = opt("--out", ""), n = Number(opt("--n", 200)), seed = Number(opt("--seed", 1));
+const firefox = flag("--firefox"), broken = flag("--broken"), crx = flag("--crx"), over = (() => { const i = argv.indexOf("--over"); return i < 0 ? null : argv.splice(i, 3).slice(1); })(), out = opt("--out", ""), n = Number(opt("--n", 200)), seed = Number(opt("--seed", 1));
 const [clone, bin, ...parts] = argv; if (!parts.length) { console.error("run.mjs CLONE BROWSER [--firefox] PART ..."); process.exit(2); }
 let bad = 0, good = 0; const check = (yes, what, got) => { yes ? good++ : bad++; console.log(`${yes ? "ok  " : "FAIL"} ${what}${yes ? "" : "   " + JSON.stringify(got)?.slice(0, 900)}`); return yes; };
 const RID = firefox ? "vulti@vulti.app" : "lpoabbcehnneneflmhfkmfahdhieedgm", OID = firefox ? "vulti-blood@vulti.app" : own("id");
 const ourSource = path.join(work, "ours-src"); own("make", ourSource);
 const released = (o = {}) => ({ name: "released", id: RID, ...copy("released", `${clone}/extension`, { firefox, gecko: RID, ...o }) });
-const ours = (o = {}) => ({ name: "ours", id: OID, ...copy("ours", ourSource, { firefox, gecko: OID, ...o }) });
+const ours = (o = {}) => ({ name: "ours", id: OID, ...copy("ours", o.from || ourSource, { firefox, gecko: OID, ...o }) });
 const S = await site(); let B = null;
 /** A browser with these in it and an app for each. */
 async function start(ext, o = {}) {
@@ -60,6 +61,6 @@ PART.both = async () => {
   if (!firefox) { const keys = {}; for (const x of both) keys[x] = (await b.harness[x].eval("chrome.commands.getAll()")).find((c) => c.name === "fill")?.shortcut; console.log(`     the keys: released "${keys.released}", ours "${keys.ours}"`); check(!keys.ours || keys.ours !== keys.released, "no key is in both", keys); }
   b.end();
 };
-for (const f of fs.readdirSync(import.meta.dirname).filter((x) => /^part-.*\.mjs$/.test(x)).sort()) Object.assign(PART, (await import(`./${f}`)).default({ check, start, released, ours, get, boxes, secret, S, bin, firefox, broken, out, n, seed, clone, RID, OID, ourSource, crx }));
+for (const f of fs.readdirSync(import.meta.dirname).filter((x) => /^part-.*\.mjs$/.test(x)).sort()) Object.assign(PART, (await import(`./${f}`)).default({ check, start, released, ours, get, boxes, secret, S, bin, firefox, broken, out, n, seed, clone, RID, OID, ourSource, crx, over }));
 for (const x of parts) { if (!PART[x]) { console.error(`no part ${x}`); process.exit(2); } console.log(`-- ${x}: ${path.basename(bin)}`); try { await PART[x](); } catch (e) { check(false, `${x} ran to its end`, String(e.stack || e)); } finally { try { B?.end(); } catch {} } }
 S.end(); console.log(`${good} of ${good + bad} checks: ${parts.join(" ")}`); await sleep(300); process.exit(bad ? 1 : 0);

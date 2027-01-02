@@ -249,6 +249,8 @@ member: a package at any change~app/core/auto.blood~s/^    if digest == r.digest
 member: removed, and it stays~app/core/auto.blood~s/^    if !still { gone(.*$//~a member at an open device
 member: up to date without a package~app/core/auto.blood~s/if r.waiting.is_empty() || !s.open.there() { return }/if !s.open.there() { return }; if r.waiting.is_empty() { r.waiting.push(("x", 9)) }/~a member at an open device
 member: a name is kept beside the vault~app/core/auto.blood~s/{."id.":."\${m.id}/&${m.name}/~a member at a locked device
+member: a held session goes on in another vault~app/core/auto.blood~s/(r.role == .Member || r.after == .Member || /(r.after == .Member || /~a member's session with a locked device ends without a word
+member: one that says who it is is looked up in another vault~app/core/auto.blood~s/ || r.step == .MemberHello) }/) }/~a member's session with a locked device ends without a word
 saves: a refused restore is told as done~app/screens/backup.blood~s/^    if !good { s.sharing.busy = false; return }$//~a restored backup that the disk refuses
 panel: a closed panel is a fault~app/core/filer.blood~s/^        .Cancelled => .None$/        .Cancelled => fail large.clone()/~Choose image
 panel: a CSV that is still there is said to be gone~app/groups/sharing.blood~s/^            let gone = a is .Yes$/            let gone = true/~the CSV: asked first
