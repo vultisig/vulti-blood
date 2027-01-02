@@ -941,9 +941,8 @@ fn draw_watch_start(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     if s.words.os == .Ios && !(s.system.watch.installed && one_helps(s)) { draw_waiting(s, mut v, step, line, c); return }
     app.page(s, mut v, 28.0) { mut v =>
         app.look.badged(mut v, "applewatch", s.t("Add watch"), "", c)
-        // As the watch's own pages (wear/release.sh). Gone only from a release that the owner calls reviewed (VULTI_REVIEWED), so in no list of words.
-        let says = if !app.build_kind.RELEASE { "TEST BUILD. Test vaults only." } else if !app.build_kind.SAID.is_empty() { "An experiment. Test vaults only." } else { "" }
-        if s.words.os == .Android && !says.is_empty() { app.look.warning(mut v, "test", says, c) }
+        // As the watch's own pages (wear/release.sh), in a test build alone, so in no list of words. That nobody has reviewed the app stands with the licences.
+        if s.words.os == .Android && !app.build_kind.RELEASE { app.look.warning(mut v, "test", "TEST BUILD. Test vaults only.", c) }
         v.col("step", ui.Box { gap: 4.0, align: .Center }) { mut v =>
             app.look.middle(mut v, "what", s.t(step), app.look.BODY, ui.FACE_SEMIBOLD, c.word)
             if !line.is_empty() { app.look.middle(mut v, "how", s.t(line), app.look.BODY, ui.FACE_REGULAR, c.soft) }
