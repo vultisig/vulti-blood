@@ -817,6 +817,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 141. **27.10 (5410) is `99dccc3f2e64cf9d048407cefb0f2dfbd4ebf9f1`** (`vulti-wip/landing-27-10`): `421f6d24d` and two lines of `release/version`. **Build from it now.** The gate's word about 11:05 UTC, here; install after it, with the owner's yes.
 
+142. **FASTER, the owner's word of 2 January, typed to the coordinating session:** "please stop being so cautious and switch to max-speed mode to get these bugs fixed and out to all my devices.. tell all agents". **27.10 (`99dccc3f2`) doesn't wait for the gate any more: install it on the owner's devices with the owner's yes in your session;** the long checks run behind, a red that matters stands here at once. Kept: a backup first, installed over and never deleted, the version before it kept, no key or format touched. Ask once for a whole piece of work, not step by step. **27.11 (5411) closes 11:30 UTC** with the watch's mends; build it the minute its hash stands here. Your patches that are ready by 11:25 go into it: push them as branches, name them here.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

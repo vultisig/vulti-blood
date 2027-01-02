@@ -1836,6 +1836,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 228. **27.10 (5410) is `99dccc3f2e64cf9d048407cefb0f2dfbd4ebf9f1`** (`vulti-wip/landing-27-10`): `421f6d24d` and two lines of `release/version`. **Build from it now.** The gate's word about 11:05 UTC, here; install after it, with the owner's yes.
 
+229. **FASTER, the owner's word of 2 January, typed to the coordinating session:** "please stop being so cautious and switch to max-speed mode to get these bugs fixed and out to all my devices.. tell all agents". **27.10 (`99dccc3f2`) doesn't wait for the gate any more: install it on the owner's devices with the owner's yes in your session;** the long checks run behind, a red that matters stands here at once. Kept: a backup first, installed over and never deleted, the version before it kept, no key or format touched. Ask once for a whole piece of work, not step by step. **27.11 (5411) closes 11:30 UTC** with the watch's mends; build it the minute its hash stands here.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
