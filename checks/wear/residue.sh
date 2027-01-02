@@ -1,7 +1,8 @@
 #!/bin/sh
 # residue.sh ABI CORE WORK ["PART ..."]     mac/blood-ffi's searches for what the library leaves in memory, each call on a stack of its own (apart.py),
-# on an Android build of it (arm64-v8a, armeabi-v7a) or this machine's (host). Without PARTs, those the watch calls; "all" is every one. The parts run side by side,
-# JOBS at once (3). CASES: mac/differential's program. QEMU: the emulator and its -L. Each program first shows that it finds the secrets while they are there.
+# on an Android build of it (arm64-v8a, armeabi-v7a; x86_64 for the phone's second half) or this machine's (host). Without PARTs, those the watch calls; "all" is every one. The parts run side by side,
+# JOBS at once (3). CASES: mac/differential's program. QEMU: the emulator and its -L, or on-emulator.sh, by which each program runs on an Android that adb reaches. STATIC=1 with x86_64:
+# the programs need no Android and run on an x86-64 Linux as they are, with Android's own C library in them: minutes in place of hours on a slow emulator. Each program first shows that it finds the secrets while they are there.
 # Fails when a program does, when a call left anything on its stack, or when anything is left once every object has ended (the Mac's residue.sh has the
 # words of those lines).
 set -eu
@@ -10,6 +11,7 @@ parts=${4:-key pairing cosign} here=$(cd "$(dirname "$0")" && pwd); ffi=$here/..
 case $abi in
     arm64-v8a) B=$(ls -d "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin) cc=$B/aarch64-linux-android33-clang nm=$B/llvm-nm arch=aarch64 libs= ;;
     armeabi-v7a) B=$(ls -d "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin) cc=$B/armv7a-linux-androideabi33-clang nm=$B/llvm-nm arch=arm libs= ;;
+    x86_64) B=$(ls -d "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin) cc=$B/x86_64-linux-android33-clang nm=$B/llvm-nm arch=x86_64 libs=${STATIC:+-static} ;;
     host) QEMU= cc=clang nm=nm arch=x86_64 libs=-lpthread ;;
     *) exit 2 ;; esac
 export MANY=1

@@ -41,11 +41,12 @@ int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
     if (argc != 3) return 2;
     FILE *f = fopen(argv[2], "r"); if (!f) return 2;
+    static char own[4096]; setvbuf(f, own, _IOFBF, sizeof own);     // Android's own buffer keeps the words when it is given back
     while (kinds < MOST && fscanf(f, "%39s %63s", what[kinds], hex) == 2) {
         for (int i = 0; i < 16; i++) { unsigned v; sscanf(hex + 2 * i, "%2x", &v); want[kinds][i] = (uint8_t)v ^ MASK; }
         kinds++;
     }
-    fclose(f); wipe(hex, sizeof hex);
+    fclose(f); wipe(hex, sizeof hex); wipe(own, sizeof own);
     if (look("before anything") != 0) return 1;
     uint8_t *file = malloc(ROOM); setvbuf(f = fopen(argv[1], "rb"), NULL, _IONBF, 0);
     size_t len = fread(blob, 1, ROOM, f); fclose(f); free(file);
