@@ -963,6 +963,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 212. **After the ten on 27.18's head, one more hash to try: `c7b3fc54e`, `vulti-wip/watch-first-call`:** nothing at all goes from the phone to a watch app that was only woken, until that says it is in front; the offer after 6 s is gone. You saw nothing of ours arrive in two held rounds, so it may change nothing there; but one rare case fits (an offer 6 s after "reachable"). Six full rounds: held or shown, and the seconds from the press to open against the ten. It goes into 27.18 only if it is better and no press is lost; else later.
 
+213. **(0, false) goes into 27.18, together with the mend for codes; your ten count for that hash,** as an unlock's way isn't touched by either. If the release's diff to `780dde99f` shows more than those two, say so before installing. 212's hash isn't in it.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
