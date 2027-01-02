@@ -20,7 +20,9 @@ for n in 1 2 3; do watch open > /dev/null; unlock "26.9-$n" && opened "26.9-$n";
 say "ours over the phone's"; put $PH phone-ours; u=$(h "stat -c %u $R"); h "f=$R/no_backup/vulti/local-only; echo > \$f; chown $u:$u \$f; chmod 600 \$f; restorecon \$f; ls \$f" | grep -q local-only || { echo "local-only is not there"; exit 1; }
 for n in 1 2 3; do watch open > /dev/null; unlock "ours-269-$n" && opened "ours-269-$n"; done; shot ours-phone
 say "ours over the watch's"; w "am force-stop $P"; share share-0; put $WA watch-ours; share share-1; cmp -s "$S/share-0" "$S/share-1" && right "the share is byte for byte 26.9's" || wrong "the share changed by the update"
-watch open 'see Show when* 30' 'shot asks' 'tap Allow' 'wait 2' list || wrong "our watch app did not ask for its notices"; watch 'tap Allow' 'see Ready 60' || { wrong "Android's question for notices"; shot notices; }
+watch open 'see Allow 60' 'shot asks' 'tap Allow' 'see Add as complication 60' list || { wrong "Android's question for notices did not come by itself"; shot notices; }
+watch open 'tap Add as complication' 'see Hold the watch face* 10' 'shot face' back 'see Add as complication 10' && right "how the mark gets on the face" || wrong "the page on the mark"
+has "$(w "dumpsys package $P")" 'BIND_COMPLICATION_PROVIDER' && right "the mark's service is there" || wrong "no service for the mark"
 has "$(w "dumpsys package $P")" 'POST_NOTIFICATIONS: granted=true' && right "notices are allowed" || wrong "notices are not allowed"; kept | sed 's/^/    watch: /'
 unlock ours-front && opened ours-front; share share-2; cmp -s "$S/share-0" "$S/share-2" && right "the share is still 26.9's" || say "the share was written anew by ours"
 notice() { for _ in $(seq 120); do has "$(w 'dumpsys notification --noredact')" 'asking to unlock' && return 0; sleep 0.25; done; return 1; }
