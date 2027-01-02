@@ -309,7 +309,7 @@ first start: the system's folder is made over a vault whose folder went~app/core
 first start: a new phone is left without the system's folder~app/core/places.blood~s/^    let _ = try std.sys.Fs.make_dir_all(over)$//~an iPhone that never had it
 first start: the system's folder is made though its Library has gone~app/core/places.blood~s/ || !app.device.is_folder(own\[.*\]) { return }/ { return }/~an iPhone whose own folder has gone
 throttle: what is no state is taken as none left~app/core/throttle.blood~s/number(d, "at")? }/number(d, "at") ?? 0.0 }/~what the AutoFill
-bots: codes go to a login whose row said none~app/core/bots.blood~s/if l.coded { if e.totp/if true { if e.totp/~a bot asks: the person
+bots: codes go to a login whose row said none~app/core/bots.blood~s/if l.coded { if e.totp/if true { if e.totp/~a change grant answers
 bots: the codes are of one period later~app/core/bots.blood~s/let first = app.code_now(t, now) ?? { return false }/let first = app.code_now(t, now + 30) ?? { return false }/~a change grant answers
 bots: a repeated answer says the time of the first~app/core/bots.blood~s/^    b.push_str(",\\"now\\":$now}")$/    b.push_str(",\\"now\\":1766700100}")/~a change grant answers
 bots: the codes end early~app/core/bots.blood~s/^const CODES_AHEAD: u64 = 300/const CODES_AHEAD: u64 = 240/~a change grant answers

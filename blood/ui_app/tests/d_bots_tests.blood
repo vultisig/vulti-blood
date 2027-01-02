@@ -504,6 +504,18 @@ fn changes(mut s: app.App, bot: app.device.Soft, _person: std.sync.Shared<std.sy
     codes_hold(s, g[0..g.find("\n") ?? g.len()], bank, at, at)?
     assert app.system.bot_code(s, "bot", "bank.com", "ada") == s.entry(bank) && s.entry(bank).is_some()
     assert app.system.bot_code(s, "pat", "bank.com", "ada").is_none() && app.system.bot_code(s, "bot", "bank.com", "bob").is_none() && app.system.bot_code(s, "bot", "bank.com", "").is_none()
+    // One that got its code after the sheet said that it has none: no code goes with it.
+    let shop = app.d_agent_tests.id_of(s, "ada", "shop.example")
+    assert app.system.heard_bot(mut s, way, "bot", read("{\"t\":\"login_ask\",\"id\":\"late\",\"logins\":[\"$shop\"],\"purpose\":\"use\",\"reason\":\"r\"}")?)
+    app.d_work_tests.go_on(mut s)?
+    assert sheet_up(s) && !sees(mut s, MINUTES)
+    let e = s.open.contents.entries[s.entry(shop) ?? 0].clone()
+    e.totp = s.open.contents.entries[s.entry(bank) ?? 0].totp.clone()
+    s.open.save(e, s.now)?
+    let _ = messages(mut s, way)
+    press(mut s, .Allow)?
+    let g = messages(mut s, way)
+    assert g.contains("\"id\":\"late\"") && !g.contains("\"codes\"")
     // By its whole host: the whole site's login answers for a subdomain that has none of its own.
     assert app.system.bot_code(s, "bot", "login.bank.com", "ada") == s.entry(bank) && app.system.bot_code(s, "bot", "bank.org", "ada").is_none()
     s.now += 8 * 3600 - 1
@@ -513,7 +525,7 @@ fn changes(mut s: app.App, bot: app.device.Soft, _person: std.sync.Shared<std.sy
 }
 
 fn pages(mut s: app.App, bot: app.device.Soft) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    let shop = at(s, "shop.example", "ada")
+    let shop = app.d_agent_tests.id_of(s, "ada", "shop.example")
     let way = app.system.open_bot(mut s, "bot", bot.public)
     app.system.bot_hello(mut s, way, "bot", read(hello([ask("a", [shop.clone(), "5ec4e700"], "")]))?)
     app.d_work_tests.go_on(mut s)?
