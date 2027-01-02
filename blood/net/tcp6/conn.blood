@@ -282,7 +282,7 @@ priv fn first_of(c: Conn, l: Limits) -> u64 { if c.begins == 0 || c.srtt > FAR {
 /// megabytes a sender that waited for it sends them in one go, faster than any network, which loses them (measured: 2 MB at a time from Go's).
 priv fn room(c: Conn, l: Limits) -> u64 {
     let most = std.num.max(l.receive, if before(c.rnxt, c.edge) { past(c.edge, c.rnxt) } else { 0 } + 2 * past(c.rnxt, c.edge_at))
-    std.num.min(std.num.min(std.num.min(c.wide_in - std.num.min(c.inn.len, c.wide_in), most), paced(c)), 65535u64 << c.own_shift.to_u64())
+    std.num.min(std.num.min(std.num.min(c.wide_in - std.num.min(c.inn.len, c.wide_in), most), paced(c, l)), 65535u64 << c.own_shift.to_u64())
 }
 
 /// By a relay no more is let on its way than comes in `AHEAD`: a sender that fills whatever it is offered would pile up two minutes of a narrow line, and all that we say, its
@@ -290,8 +290,9 @@ priv fn room(c: Conn, l: Limits) -> u64 {
 priv const AHEAD: u64 = 4
 priv const LEAST_AHEAD: u64 = 65_536
 priv const PACE_MS: u64 = 500
-priv fn paced(c: Conn) -> u64 {
-    if c.begins == 0 || c.begins >= RELAY { return std.u64.MAX }
+priv fn paced(c: Conn, l: Limits) -> u64 {
+    // Where it is not said yet by which way it goes, it may be a relay's: what is offered once is not taken back.
+    if c.begins >= RELAY || c.begins == 0 && l.begins < RELAY { return std.u64.MAX }
     std.num.max(LEAST_AHEAD, AHEAD * std.num.max(c.pace, c.pace_now * 1000 / PACE_MS))
 }
 priv fn pacing(mut c: Conn, n: u64, now: u64) {
