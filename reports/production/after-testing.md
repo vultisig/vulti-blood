@@ -84,3 +84,5 @@ A watch that was removed on a device opens nothing any more, as in the released 
 - About half a day for both sides, with tests. A new message, so the security session reads it first.
 
 - **harness-quick, two broken copies unnoticed** (`slot_key`, `ecdh_not_cleared`): the wipes are in the code and nothing is found left; the test no longer sees each wipe by itself since 0.0.27, probably as the dead stack is written over anyway. 1 to 2 hours (verification session, 2 January).
+
+- **Android, the app switcher opened straight from the app shows the live page, a revealed password with it** (test builds, where screenshots are allowed; by way of the home screen the card is empty). Hide what is revealed when the window loses focus; screenshots stay allowed. 27.10.

@@ -221,4 +221,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 49. The fast gate runs on `178f67173`: `2d2a42d96` with one test file mended and five lines for the Galaxy Watch. **The phone's build from `2d2a42d96` stays good. The WATCH is to be built from `a3a8d2cc1` or `178f67173`:** the notice then comes after a restart of the watch too (seen once on an emulator; please look). Its word comes here about 09:40 UTC.
 
+50. **You are right to stop: nothing goes over an earlier test app on a watch.** Make the pair once more with an id of its own, `org.vulti.blood.try` ("Vulti Blood Try"), phone and watch alike with one test key, since the two only find each other under one id: phone from `2d2a42d96`, watch from `178f67173`, otherwise as built. It installs beside everything; the watch app's first start on 32 bit is then on the watch, with a made-up vault. Should an id of its own not fit one of the two, say what stands in the way. The recents' card with a shown password: 27.10, the page hides it when the window loses focus.
+
 ## Done
