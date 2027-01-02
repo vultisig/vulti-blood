@@ -178,3 +178,9 @@ case $flat in *'out.write(sealed); out.getFD().sync(); } if (!part.renameTo(file
 case $flat in *'Files.write(file.toPath(), new byte[0]); settled(file.getParentFile());'*) ;; *) echo "keys.sh: the slot key's note is not on the medium" >&2; exit 1 ;; esac
 mkdir "$d/out" "$d/kept"
 javac -nowarn -d "$d/out" $(find "$d" -name '*.java') && java -ea -cp "$d/out" com.vulti.blood.T "$d/kept"
+# The stand-in for TEST_KEYS=1 has every function that the app calls of the real one, as it is: that build had not compiled for a while and nobody saw it.
+mkdir "$d/test" "$d/testout"; cp "$here/../emulator/keys/DeviceKeys.java" "$d/test/"; javac -nowarn -cp "$d/out" -d "$d/testout" "$d/test/DeviceKeys.java"
+says() { javap -p -cp "$1" com.vulti.blood.DeviceKeys | sed -n 's/^ *\(.*static .*(.*)\).*/\1/p' | grep -v private | sed 's/synchronized //; s/^ *//' | sort; }
+says "$d/testout" > "$d/stand-in"; called=$(grep -rhoE 'DeviceKeys\.[a-zA-Z]+\(' "$here/../java" | sed 's/DeviceKeys\.\(.*\)(/\1/' | sort -u)
+for f in $called; do says "$d/out" | grep " $f(" | while IFS= read -r x; do grep -qxF "$x" "$d/stand-in" || { echo "keys.sh: the stand-in (emulator/keys) has no: $x" >&2; exit 1; }; done; done
+echo "PASS the stand-in for test builds has what the app calls: $(echo $called)"
