@@ -8,6 +8,7 @@ targets:
     platform: iOS
     sources: [Phone, Shared]
     dependencies: [{ target: NoticeLive }, { target: NoticeWatch }]
+    scheme: {}
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood.notice, TARGETED_DEVICE_FAMILY: "1" } }
     info: { path: made/Phone.plist, properties: { CFBundleDisplayName: Vulti Notice, CFBundleShortVersionString: $(MARKETING_VERSION), CFBundleVersion: $(CURRENT_PROJECT_VERSION), NSSupportsLiveActivities: true, UILaunchScreen: {} } }
   NoticeLive:
