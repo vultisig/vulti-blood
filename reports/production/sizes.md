@@ -10,6 +10,7 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 | linux-x64 .rpm | package | not measured | 8,586,073 | 8,618,753 | 8,619,925 | 8,621,893 |
 | linux-x64 .rpm | installed | not measured | 25,236,746 | 25,325,351 | 25,325,351 | 25,329,985 |
 | linux-x64 .rpm | program | not measured | 16,504,664 | 16,590,680 | 16,590,680 | 16,594,776 |
+| linux-x64 .AppImage | package | not measured | not measured | 11,885,048 | not measured | not measured |
 | windows-x64 .exe | package | not measured | 8,458,110 | 8,570,359 | not measured | not measured |
 | windows-x64 .msi | package | not measured | 12,727,808 | 12,918,272 | not measured | not measured |
 | windows-arm64 .exe | package | not measured | 7,605,419 | 7,695,110 | not measured | not measured |
