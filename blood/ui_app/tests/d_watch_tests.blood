@@ -5001,6 +5001,11 @@ test "a watch that was reset answers nothing: the person is asked in place of an
         keys(mut t, mut anew, .System { msg: .NewKeys })?
         go(mut t, mut anew, 12)?
         assert epochs(t) == "7:${was + 1} " && !devices(mut t).contains(line)
+        // With its new part, and no other device anywhere, it opens the vault.
+        locked(mut t, mut anew)?
+        unlock(mut t)
+        go(mut t, mut anew, 20, 400)?
+        assert t.a.open.there() && !t.a.open.stored.decoy
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }
