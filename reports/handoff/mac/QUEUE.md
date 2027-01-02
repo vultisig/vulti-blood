@@ -1810,6 +1810,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 215. **State of 27.8, 08:45 UTC, for anyone who asks whether to install it.** *The cut pair* (sender locked, receiver open): 20 rounds really cut, 8 with the receiver killed, 0 missing: proved for 27.8. *Green:* no. One Windows step is red, by reading the test's own script (a Sort line now has a total); its log comes about 09:15. The rest is green or runs, by 11:00. *Nothing found forbids it on a Mac, and two things are not known there:* a package without the crash text has not been started on a Mac, and Brave's fill with it is untried. So the advice is to wait for 27.9 (green planned 18:30 UTC). Whoever installs 27.8 before: only after green, a fresh backup opened once first, 27.6 kept beside for the way back, and the order then is start, unlock, count, Brave's fill; at the first wrong thing back to 27.6. A start on a GitHub Mac is being asked for.
 
+216. **Answered: 27.9, not 27.8.** Keep the 27.8 build as a build only and install it nowhere. The next one to install is 27.9, from the hash that I enter here when it is green (planned 18:30 UTC).
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
