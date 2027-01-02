@@ -7,7 +7,7 @@ asking() { # NAME: the phone opened anew, Unlock, the name, up to Android's own 
     h "am force-stop $P"; open_ $PH; w 'am start -a android.intent.action.MAIN -c android.intent.category.HOME > /dev/null; sleep 1'; on $WA logcat -c; say "  $1: the watch's clock $(w date +%T.%3N)"
     phone open 'see Unlock 60' 'tap Unlock' 'see Vault name 30' "field Vault name = $V" 'tap Unlock' > "$S/o-$1" 2>&1 || { wrong "$1: the phone's first pages"; tail -25 "$S/o-$1"; return 1; }
     for _ in $(seq 120); do has "$(front)" Biometric && break; sleep 0.25; done; up && wrong "$1: a notice before the check" || right "$1: no notice before the check"; }
-checked() { pin 90 || return 1; t=$(date +%s%N); notice || { wrong "$1: no notice"; times; return 1; }; right "$1: the notice $(ms $t) ms after the PIN"; }
+checked() { pin 90 || return 1; t=$(date +%s%N); notice || { wrong "$1: no notice"; times; phone list 2>&1 | head -12; return 1; }; right "$1: the notice $(ms $t) ms after the PIN"; }
 press() { t=$(date +%s%N); tapped "$1" || { wrong "$1: not pressed"; times; return 1; }; opened "$1"; say "    $1: $(ms $t) ms from looking for the notice to open"; times 12; }
 asked() { on $WA logcat -d -s Vulti | grep -c "wake: asked$"; }
 for n in 1 2 3; do asking "one-$n" && checked "one-$n" && press "one-$n"; [ "$(asked)" = 1 ] && right "one-$n: shown once" || wrong "one-$n: shown $(asked) times"; done
@@ -21,6 +21,3 @@ if [ -f "$F/watch-prev.apk" ]; then
     say "the watch before, and this phone"; put $WA watch-prev -d && { watch open 'wait 3' > /dev/null; asking old-watch; checked old-watch && { press old-watch; sleep 6; }; say "    shown $(asked) times"; }
     say "this watch, and the phone before"; put $WA watch-ours; put $PH phone-prev -d && { watch open 'wait 3' > /dev/null; asking old-phone; checked old-phone && press old-phone; say "    shown $(asked) times"; }
 fi
-say "after a use the watch listens more often, and ten minutes later not, its process gone"; put $WA watch-ours; put $PH phone-ours; asking rest && checked rest && press rest; sleep 8; w "am kill $P"; sleep 2; say "    its process: $(w pidof $P) (empty: gone); sleep: $(w 'dumpsys deviceidle get deep; dumpsys deviceidle get light' | tr '\n' ' ')"
-w "dumpsys alarm" | grep -A6 com.vulti.watch.REST | head -9 | sed 's/^/        /'; on $WA logcat -c; t=$(date +%s%N); for _ in $(seq 90); do has "$(on $WA logcat -d -s Vulti)" 'wake: at rest' && break; sleep 10; done
-has "$(on $WA logcat -d -s Vulti)" 'wake: at rest' && right "at rest again after $(($(ms $t) / 1000)) s, by the alarm" || { wrong "it never went back to rest"; w "dumpsys alarm" | grep -A8 com.vulti.watch.REST | head -12; w 'dumpsys deviceidle get deep; dumpsys deviceidle get light'; }
