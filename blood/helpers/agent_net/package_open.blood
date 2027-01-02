@@ -26,8 +26,9 @@ fn Package.open(key: [u8], sealed: [u8]) -> Package needs { Vulti } fails { Oops
     p
 }
 
-/// Two or three owner devices, each a whole identity.
+/// One to three owner devices, each a whole identity.
 fn Package.roster_ok(p: Package) -> bool {
     for (id, k) in p.roster { if id < 1 || id > 3 || !valid_pin(k) { return false } }
-    p.roster.len() >= 2
+    // How few there are proves nothing: whom the package is from is looked at apart from this.
+    !p.roster.is_empty()
 }

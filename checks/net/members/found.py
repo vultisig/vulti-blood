@@ -398,6 +398,11 @@ def many(devs, g):
     a, b = devs; opens(a, b, "first"); a.ask("many", env.get("MANY", "1200")); a.ask("all"); time.sleep(1); b.lock(); g.start(); g.join(a.share()); a.yes(); say("joined", g.joined()); a.shared(); t = time.time(); told("all of them are there", soon(lambda: "site1199" in g.tool("vulti_get", site="site1199.example"), 60, t)); g.close()
     w = new / "vulti-agent"; w.write_text("#!/bin/sh\nexec " + " ".join(map(str, g.place.into([AGENT.absolute() / "vulti-agent"]))) + ' "$@"\n'); w.chmod(0o755)
     r = subprocess.run([sys.executable, env["FLOW"], "--live", "--strict", "--store", g.dir], env={**g.env, "VULTI_AGENT": str(w)}, capture_output=True, text=True); print(r.stdout[-2500:], r.stderr[-500:], flush=True); say("flows/agent_mcp.py --strict", r.returncode == 0)
+def alone(devs, g):
+    """A released owner whose vault is on one device and in an emergency key: the guest joins, gets what it is allowed, and its save comes back."""
+    a = devs[0]; h, w = "cedar.example", "Cedar-1!word"; a.ask("solo", "blood test alone", "solo.txt"); a.login(h, w); a.shares(h); time.sleep(1); g.start(); g.join(a.share()); a.yes(); t = time.time(); say("joined", g.joined(), time.time() - t); a.shared()
+    r = g.later("vulti_need_logins", logins=[{"site": h, "username": "ada"}], purpose="use", reason="a test", wait_seconds=40); say("the ask is shown by the owner", a.asked_logins()); a.says(True); r(); t = time.time(); told("allowed: the guest has the password", soon(lambda: w in g.tool("vulti_get", site=h), 20, t))
+    t = g.saves("elm.example", "Elm-1!word"); told("a new login is in the vault", soon(lambda: a.has("elm.example", "Elm-1!word"), 75, t))
 def older(devs, g):
     """The folder of a released agent (AGENT) is taken over by ours (OURS), and by the released one again."""
     a, b = devs; new_, old = AGENT, pathlib.Path(env["AGENT"]); h, w = "cedar.example", "Cedar-1!word"; g.bin = old; shared_once(devs, g, "locked"); r = g.later("vulti_need_logins", logins=[{"site": h, "username": "ada"}], purpose="use", reason="a test", wait_seconds=40); a.asked_logins(); a.says(True); r(); soon(lambda: w in g.tool("vulti_get", site=h), 20, time.time()); g.close()
@@ -453,7 +458,7 @@ def removed(devs, g):
     say("the guest was told by now, and has nothing left", heard) if "r" not in owners else print("     the guest was told:", heard, flush=True)
 try:
     mid, places = network(); made = {"o": Ours, "r": Released, "a": Agent, "b": Agent}; devs = [made[k](n, places[i]) for i, (k, n) in enumerate(zip(owners, "ABC"))]; g = made[guest]("Guest", places[len(owners)])
-    vault(devs); print(f"     the vault is made, {time.time() - began:.0f} s", flush=True)
+    devs[0].start() if cases[0] == "alone" else vault(devs); print(f"     the vault is made, {time.time() - began:.0f} s", flush=True)
     globals()[cases[0]](devs, g)
 except (SystemExit, AssertionError, subprocess.CalledProcessError, KeyError) as e: say(f"STOPPED: {str(e)[:900]}", False)
 finally: stop()

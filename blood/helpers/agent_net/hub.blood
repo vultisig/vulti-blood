@@ -74,6 +74,8 @@ struct Guest {
     /// Asks a locked owner device holds: the session stays open for them.
     held: Vec<str>
     posted: Vec<str>
+    /// The mark of the vault this session is of.
+    mark: str = ""
     /// When it was last asked whether it is still there, unanswered so far; 0: it answered.
     checked: i64 = 0
     unlocked: bool
@@ -264,6 +266,8 @@ fn Hub.message(mut h: Hub, mut c: Conn, m: Msg) needs { Vulti, Ways, std.os.Libc
         .Hello => if t == "finish" { h.finished(mut c, o)? },
         _ => {
             if t == "bye" { return c.guest.finished = true }
+            // One that names another vault than the session's is not for it.
+            if str_of(o.get("mark")) is .Some(k) { if k != "" && c.guest.mark != "" && k != c.guest.mark { return } }
             let kept = c.blobs.kept
             if !c.blob(h.store, t, m, o)? { return h.heard(mut c, t, m, o)? }
             c.settle()?
@@ -345,6 +349,7 @@ fn Hub.asks_wait(h: Hub) -> bool needs { std.sys.Clock } {
 fn Hub.greet(mut h: Hub, mut c: Conn) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } fails { Oops } {
     let m = h.store.kept_member() ?? fail bad("no membership")
     c.guest.as_of = m.id.clone()
+    c.guest.mark = m.mark.clone()
     c.guest.uses = h.uses.clone()
     let j = message("sync_hello")
     j.str("mark", m.mark)
