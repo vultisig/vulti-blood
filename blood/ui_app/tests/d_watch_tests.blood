@@ -228,6 +228,8 @@ fn seen(mut s: app.App) -> str {
     s = std.mem.replace(mut w.s, app.App.new(app.words.Words.english()))
     t
 }
+/// Add device, and there the watch.
+fn start(mut t: app.two_tests.Two) { do(mut t, .AddDevice); watch(mut t, .Start) }
 /// Settings, Devices.
 fn devices(mut t: app.two_tests.Two) -> str {
     t.a.path = [.Settings, .System { page: .Preferences { section: .Devices } }]
@@ -277,7 +279,7 @@ fn unlock(mut t: app.two_tests.Two) {
     do(mut t, .Submit)
 }
 
-test "Add watch is a phone's line until one helps; its page says what is missing; Add device has nothing of it; its key in hand is the second member; the steps follow the watch; and Settings lists it" {
+test "Add device asks, a device or a watch: a watch on a phone alone and until one helps; its page says what is missing; its key in hand is the second member; the steps follow the watch; and Settings lists it" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.two_tests.two()?
         errdefer app.two_tests.Two.end(move t)
@@ -290,14 +292,18 @@ test "Add watch is a phone's line until one helps; its page says what is missing
         assert !app.system.can_add_watch(t.a)
         watch(mut t, .Add)
         assert t.a.todo.is_empty() && t.a.screen == .Unlocked
-        // A computer has no such line or page; a phone's says what is missing, and how to get it.
+        // Settings has one button. A computer says where a watch is added; a phone's page of it says what is missing, and how to get it.
+        assert has(devices(mut t), "AXButton Add device") && !devices(mut t).contains("atch") && !devices(mut t).contains("stop working")
         t.a.words.os = .Mac
-        assert !devices(mut t).contains("Add watch") && devices(mut t).contains("AXButton Add device")
-        watch(mut t, .Start)
-        assert t.a.screen == .Unlocked && !app.system.lists_add_watch(t.a)
+        start(mut t)
+        assert t.a.screen == (app.Screen.System { screen: .AddChoice }) && !app.system.takes_watch(t.a)
+        assert seen(mut t.a).contains("AXButton Watch. Helps you unlock and get 2FA codes while it's near. Never gets your passwords. Add it from your phone")
+        do(mut t, .Done)
         t.a.words.os = .Android
-        assert has(devices(mut t), "AXButton Add watch") && has(devices(mut t), "AXButton Add device")
+        // Not without Add device's page before it.
         watch(mut t, .Start)
+        assert t.a.screen == .Unlocked
+        start(mut t)
         assert t.a.screen == (app.Screen.System { screen: .WatchStart })
         let none = seen(mut t.a)
         assert has(none, "AXStaticText No watch is paired with this phone") && has(none, "AXStaticText Pair one in your watch's app first") && !has(none, "AXButton Continue")
@@ -310,10 +316,10 @@ test "Add watch is a phone's line until one helps; its page says what is missing
         do(mut t, .Done)
         t.a.words.os = .Ios
         state(mut t, 0)
-        watch(mut t, .Start)
+        start(mut t)
         let x = seen(mut t.a)
-        for l in ["AXHeading Add watch", "AXStaticText A watch helps you unlock and get 2FA codes while it's near. It never gets your passwords.", "AXStaticText No watch is paired with this phone", "AXStaticText Pair one in the Watch app first", "AXButton Cancel"] { assert has(x, l) }
-        assert !has(x, "AXButton Continue") && !has(x, "AXButton Phone or computer")
+        for l in ["AXHeading Add watch", "AXStaticText No watch is paired with this phone", "AXStaticText Pair one in the Watch app first", "AXButton Cancel"] { assert has(x, l) }
+        assert !has(x, "AXButton Continue") && !x.contains("2FA")
         // Not by a press that came late either.
         watch(mut t, .Add)
         assert t.a.todo.is_empty()
@@ -325,7 +331,7 @@ test "Add watch is a phone's line until one helps; its page says what is missing
         do(mut t, .Done)
         assert t.a.screen == .Unlocked
         // Add device is for a phone or computer alone, with a watch or without.
-        do(mut t, .AddDevice)
+        app.two_tests.add_one(mut t.a)
         go(mut t, mut w, 1)?
         assert t.a.sharing.adding.on() && t.a.screen.kind() == "showqr"
         do(mut t, .Done)
@@ -333,7 +339,7 @@ test "Add watch is a phone's line until one helps; its page says what is missing
         assert t.a.screen == .Unlocked && t.a.key_share != 0
         // The watch: what it waits for changes with what iOS says.
         state(mut t, PAIRED)
-        watch(mut t, .Start)
+        start(mut t)
         watch(mut t, .Add)
         assert w.offers == 0
         go(mut t, mut w, 2)?
@@ -360,8 +366,13 @@ test "Add watch is a phone's line until one helps; its page says what is missing
         let m = w.last("cosign_enroll")
         assert m.num("id")? == 6 && m.map("owners")?.len() == 1 && m.bytes("vault_key")? == app.keys.public_key(t.a.open.stored.share)? && m.has("mark") && m.list("challenges").len() == (if t.a.open.contents.decoy.is_some() { 2u64 } else { 1 })
         assert !app.system.can_add_watch(t.a) && t.a.can_add_device() && t.a.key_share != 0
-        assert !devices(mut t).contains("Add watch") && has(devices(mut t), "AXButton Add device")
-        do(mut t, .AddDevice)
+        // One that helps is there already, and stops with another device.
+        start(mut t)
+        assert t.a.screen == (app.Screen.System { screen: .AddChoice })
+        let helps = seen(mut t.a)
+        assert helps.contains("Never gets your passwords. Added already") && helps.contains("stop working. Your watch stops opening this vault. Add it again on its phone afterwards.")
+        do(mut t, .Done)
+        app.two_tests.add_one(mut t.a)
         assert t.a.screen == .Unlocked && t.a.todo.len() == 1
         t.a.todo = []
         do(mut t, .Settings)
@@ -395,7 +406,7 @@ test "the watch opens a one-device vault by its name; silent or away, the code; 
         assert has(seen(mut t.a), "AXStaticText Opened with your watch")
         // Add device needs the code: it locks, asks, and then goes on.
         assert t.a.can_add_device() && app.system.wants_code(t.a)
-        do(mut t, .AddDevice)
+        app.two_tests.add_one(mut t.a)
         go(mut t, mut w, 1)?
         let c = app.Screen.System { screen: .CodeOpen { hint: "Adding a device needs it", code: true } }
         assert t.a.screen == c && !t.a.open.there()
@@ -478,7 +489,7 @@ test "an Android phone: its own words, why no watch can be reached ends the addi
         t.a.words.os = .Android
         // Until Android lets the app see them, a watch may be paired.
         state(mut t, PAIRED | APP_ | NOT_ALLOWED)
-        watch(mut t, .Start)
+        start(mut t)
         let x = seen(mut t.a)
         assert has(x, "AXHeading Add watch") && has(x, "AXButton Continue") && !x.contains("Apple") && !app.system.watch_turned(t.a)
         // What was so before the person was asked ends nothing.
@@ -853,7 +864,7 @@ test "a vault with a picture and no code: the watch opens it, and nothing asks f
         unlock(mut t)
         go(mut t, mut w, 5, 400)?
         assert t.a.open.there() && app.system.wants_code(t.a)
-        do(mut t, .AddDevice)
+        app.two_tests.add_one(mut t.a)
         go(mut t, mut w, 1)?
         assert t.a.screen == .KeyOpen && !t.a.open.there() && t.a.system.wrist.after == .Device
         do(mut t, .Done)
