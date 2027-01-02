@@ -15,10 +15,10 @@ unlock() { # NAME: the phone's app opened anew, the vault's name, the PIN; the w
     h "am force-stop $P"; open_ $PH; phone open 'see Unlock 60' 'tap Unlock' 'see Vault name 30' "field Vault name = $V" 'tap Unlock' > "$S/u-$1" 2>&1 || { wrong "$1: the phone's first pages"; tail -25 "$S/u-$1"; return 1; }; pin 90; }
 opened() { t=$(date +%s%N); { phone "see bank.example* ${2:-60}" >> "$S/u-$1" 2>&1 || { phone 'tap Got it' 'see bank.example* 10' >> "$S/u-$1" 2>&1; }; } && right "$1: open by the watch, $((($(date +%s%N) - t) / 1000000)) ms after the PIN" || { wrong "$1: not opened"; tail -25 "$S/u-$1"; on $WA logcat -d -s Vulti | tail -12; return 1; }; }
 : "the help that it shows the first times"; for n in 1 2; do phone open 'see Got it 20' 'tap Got it' > /dev/null; h "am force-stop $P"; done
-for n in $([ "${PART:-}" = one ] && echo 1 || echo 1 2 3); do watch open > /dev/null; unlock "26.9-$n" && opened "26.9-$n"; done; shot base
+for n in $([ -n "${PART:-}" ] && echo 1 || echo 1 2 3); do watch open > /dev/null; unlock "26.9-$n" && opened "26.9-$n"; done; shot base
 [ "${UNTIL:-}" != base ] || finish
 say "ours over the phone's"; put $PH phone-ours; u=$(h "stat -c %u $R"); h "f=$R/no_backup/vulti/local-only; echo > \$f; chown $u:$u \$f; chmod 600 \$f; restorecon \$f; ls \$f" | grep -q local-only || { echo "local-only is not there"; exit 1; }
-for n in $([ "${PART:-}" = one ] || echo 1 2 3); do watch open > /dev/null; unlock "ours-269-$n" && opened "ours-269-$n"; done; shot ours-phone
+for n in $([ -n "${PART:-}" ] || echo 1 2 3); do watch open > /dev/null; unlock "ours-269-$n" && opened "ours-269-$n"; done; shot ours-phone
 say "ours over the watch's"; w "am force-stop $P"; share share-0; put $WA watch-ours; share share-1; cmp -s "$S/share-0" "$S/share-1" && right "the share is byte for byte 26.9's" || wrong "the share changed by the update"
 watch open 'see Allow 60' 'shot asks' 'tap Allow' 'see Add as complication 60' list || { wrong "Android's question for notices did not come by itself"; shot notices; }
 watch open 'tap Add as complication' 'see Hold the watch face* 10' 'shot face' back 'see Add as complication 10' && right "how the mark gets on the face" || wrong "the page on the mark"
@@ -44,6 +44,7 @@ tapped() { # the one press: the notice, which the watch shows by itself, and its
     [ -n "$b" ] || { words; return 1; }; w "input tap $b; sleep 1.5"; front_ && { right "$1: Unlock pressed on the notice: the app is open"; return 0; }; words; return 1; }
 on $WA shell dumpsys battery unplug > /dev/null   # a watch on its charger shows a notice otherwise
 if [ "${PART:-}" = one ]; then . "$(dirname "$0")/one.sh"; finish; fi
+if [ "${PART:-}" = two ]; then . "$(dirname "$0")/two.sh"; finish; fi
 for n in $(seq "${ASKS:-4}"); do w 'am start -a android.intent.action.MAIN -c android.intent.category.HOME > /dev/null; sleep 2'; closed "closed-$n"; done
 # Worn, a watch stays unlocked while its face sleeps; an emulator has no wrist and would lock: a locked watch shows nothing, as it should.
 linked() { for _ in $(seq 120); do has "$(on $WA logcat -d -s Vulti)" 'watch link: connected' && return 0; sleep 0.25; done; return 1; }
