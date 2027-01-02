@@ -1,6 +1,6 @@
 #!/bin/sh
 # residue.sh ABI CORE WORK ["PART ..."]     mac/blood-ffi's searches for what the library leaves in memory, each call on a stack of its own (apart.py),
-# on an Android build of it (arm64-v8a, armeabi-v7a) or this machine's (host). Without PARTs, those the watch calls; "all" is every one. The parts run side by side,
+# on an Android build of it (arm64-v8a, armeabi-v7a), on one for Linux on arm64 (linux-arm64, from an x86-64 machine, with QEMU) or this machine's (host). Without PARTs, those the watch calls; "all" is every one. The parts run side by side,
 # JOBS at once (3). CASES: mac/differential's program. QEMU: the emulator and its -L. Each program first shows that it finds the secrets while they are there.
 # Fails when a program does, when a call left anything on its stack, or when anything is left once every object has ended (the Mac's residue.sh has the
 # words of those lines).
@@ -10,7 +10,8 @@ parts=${4:-key pairing cosign} here=$(cd "$(dirname "$0")" && pwd); ffi=$here/..
 case $abi in
     arm64-v8a) B=$(ls -d "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin) cc=$B/aarch64-linux-android33-clang nm=$B/llvm-nm arch=aarch64 libs= ;;
     armeabi-v7a) B=$(ls -d "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin) cc=$B/armv7a-linux-androideabi33-clang nm=$B/llvm-nm arch=arm libs= ;;
-    host) QEMU= cc=clang nm=nm arch=x86_64 libs=-lpthread ;;
+    host) QEMU= cc=${CC:-clang} nm=nm arch=$(uname -m) libs=-lpthread ;;
+    linux-arm64) cc="${CC:-clang} --target=aarch64-linux-gnu -fuse-ld=lld" nm=aarch64-linux-gnu-nm arch=aarch64 libs=-lpthread ;;
     *) exit 2 ;; esac
 export MANY=1
 one() {
@@ -27,9 +28,9 @@ one() {
     sed 's/^    if (n > drawn_n) {/    if (!drawn) { fprintf(stderr, "drawn before the first handshake: %zu bytes\\n", n); memset(to, 0x33, n); return 0; }\n&/
         s/^    if (at_draw >= draws || /    if (!at_draw \&\& n == 40 \&\& lengths[0] != 40) { fprintf(stderr, "drawn before the first draw: %zu bytes\\n", n); memset(to, 0x33, n); return 0; }\n&/' "$ffi/$f.c" > "$w/$s.told.c"
     python3 "$here/apart.py" patch "$w/$s.told.c" "$w/$s.c"
-    "$cc" -O2 -w -I"$core" -c "$w/$s.c" -o "$w/$s.o"
+    $cc -O2 -w -I"$core" -c "$w/$s.c" -o "$w/$s.o"
     wrap=$(python3 "$here/apart.py" $arch "$nm" "$w/$s.o" "$w/$s.s")
-    "$cc" "$w/$s.o" "$w/$s.s" $wrap "$core/libvulti_blood.a" -o "$w/$s.prog" -lm -ldl $libs
+    $cc "$w/$s.o" "$w/$s.s" $wrap "$core/libvulti_blood.a" -o "$w/$s.prog" -lm -ldl $libs
     on=' on( it)?\]'
     case $s in
         key) set -- "$w/key/share.json" "$w/key/patterns"; words='^  (both ended|a damaged blob)' ;;

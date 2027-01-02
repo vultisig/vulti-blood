@@ -1,8 +1,12 @@
 #!/bin/bash
-# arm64_runner.sh tools|build|walk      for .github/workflows/linux-arm64.yml, on a new arm64 machine of Ubuntu 24.04 that is thrown away afterwards.
+# arm64_runner.sh tools|build|walk|memory      for .github/workflows/linux-arm64.yml, on a new arm64 machine of Ubuntu 24.04 that is thrown away afterwards.
 # tools: the pinned compiler, from upstream's own arm64 release as the seed, by the recipe of checks/ci/tools.sh; the toolkit; the pinned clang. build: the .deb for arm64 of COMMIT by the steps of
 # release/linux.sh, and whether it is, byte for byte, the one that was built on x86-64 (DEB, APP). walk: it is installed, makes a vault and is walked in a window drawn by software.
+# memory: the core of MEMORY for arm64, which has to be CORE, byte for byte the one made on x86-64; the 15 searches for what it leaves behind (checks/wear/residue.sh), and the copies that leave something.
+# WHAT: which of the two ways this push is for.
 set -euo pipefail
+WHAT=memory MEMORY=f0027439d88408dc8e196976835383a5b8393acd CORE=1a8e6715c699e7bb90f776edfd58c5beb67a380df0bb78d9e4b6f59a3c369724
+RUST_SUM=480fe52727ce7372f0b2597c24e462bb3f25d1dc534a05c3e003cf7254e69153
 COMMIT=53a1837c1e8b8167919ada2e11b4ee2c8824cdb8 DEB=ec827720d6753156f3053005b9eff9ffb330c7e5c54659198228145ffa228050 APP=b9caec3546518754c63de63e7686ec7e1cc1bbedd392f18dfd097248d2c619ed
 SEED=https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-arm64.tar.gz SEED_SUM=ad4bcbe4fe12e65ca046b0d20f3ee0da6071c7149c9a466cf1626da9133971a8
 LLVM_KEY=6084F3CF814B57C1CF12EFD515CF4D18AF4F7421 PATHOPS_ARM64=b0cf532a970e1401c67716bce978c6061601549e2e8e8a30751692a4f3df93a9 FONTTOOLS_ARM64=15acc09befd16a0fb8a8f62bc147e1a82817542d72184acca9ce6e0aeda9fa6d
@@ -10,7 +14,9 @@ here=$(cd "$(dirname "$0")" && pwd) V=/opt/vt-arm64; src=$V/app
 [ "$(uname -m)" = aarch64 ] && [ "${GITHUB_ACTIONS:-}" = true ] || { echo "for an arm64 machine of GitHub's alone: it moves the system's gcc" >&2; exit 2; }
 pin() { sed -n "s/^$1=//p" "$src/release/pins" | head -1; }
 env_() { export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_RELEASE_CC=libllvm BLOOD_SRC=$V/src BLOOD_STD_STORE=$V/std PATH=$V/bin:$PATH; }
-case ${1:?tools, build or walk} in
+[ $WHAT = package ] || COMMIT=$MEMORY
+case $WHAT:$1 in package:memory|memory:build|memory:walk) echo "not in this run"; exit 0 ;; esac
+case ${1:?tools, build, walk or memory} in
 tools)
     sudo mkdir -p $V; sudo chown "$USER" $V; cd $V; mkdir -p seed bin compiler
     git init -q "$src"; git -C "$src" remote add origin https://github.com/vultisig/vulti-blood; git -C "$src" fetch -q --depth 1 origin $COMMIT; git -C "$src" checkout -q --detach $COMMIT
@@ -51,4 +57,15 @@ walk)
     sudo apt-get install -y -qq $V/out/*.deb > /dev/null; dpkg-query -W vulti-blood; I=/opt/vulti-blood; uname -m; file $I/bin/vulti-blood | cut -c1-120; grep -m1 . /proc/device-tree/model 2> /dev/null || lscpu | grep -i 'model name\|vendor' || :
     run() { sudo env "PATH=$PATH" VK_ICD_FILENAMES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)" timeout 1200 /usr/bin/python3 -u "$@"; }
     bad=0; run "$here/vault.py" $I $V/vault x11 || bad=1; run "$here/slowly.py" $I $V/vault 3 || bad=1; sudo apt-get purge -y -qq vulti-blood > /dev/null; [ ! -e $I ] || bad=1; echo "walked on $(uname -m): $([ $bad = 0 ] && echo good || echo BAD)"; exit $bad ;;
+memory)
+    env_; cd "$src"; cp "$here/../wear/residue.sh" checks/wear/residue.sh; export BLOOD_LIBLLVM=/usr/lib/aarch64-linux-gnu/libLLVM.so.20.1 BLOOD_CC=/usr/bin/clang-23 VB_PACKAGED=yes BLOOD_CACHE_DIR=$V/cache-core
+    mac/blood-ffi/build.sh --target linux-arm64 -o $V/core > $V/core.log 2>&1 || { tail -20 $V/core.log; exit 1; }; tail -1 $V/core.log
+    c=$(sha256sum < $V/core/libvulti_blood.a | cut -c1-64); echo "the core $c: $([ "$c" = $CORE ] && echo "THE SAME as" || echo "NOT the same as") the one made on x86-64"
+    curl -fsSL --retry 4 -o rust.tar.xz https://static.rust-lang.org/dist/rust-1.100.1-aarch64-unknown-linux-gnu.tar.xz; echo "$RUST_SUM  rust.tar.xz" | sha256sum -c --quiet; mkdir $V/r; tar xJf rust.tar.xz -C $V/r --strip-components 1; rm rust.tar.xz
+    $V/r/install.sh --prefix=$V/rust --components=rustc,cargo,rust-std-aarch64-unknown-linux-gnu --disable-ldconfig > /dev/null; rm -rf $V/r; export PATH=$V/rust/bin:$PATH; rustc --version
+    . scripts/reference.sh; (cd mac/differential; export CARGO_TARGET_DIR=$V/cargo; reference_for_cargo > /dev/null 2>&1; cargo build --release --locked 2>&1 | tail -1)
+    bad=0; CASES=$V/cargo/release/vb-mac-cases CC=clang-23 JOBS=4 sh checks/wear/residue.sh host $V/core $V/left all || bad=1
+    echo "the searches on $(uname -m): $([ $bad = 0 ] && echo "nothing left behind, all 15" || echo BAD)"
+    mkdir -p $V/cc; ln -sf /usr/bin/clang-23 $V/cc/cc; export PATH=$V/cc:$PATH; TMPDIR=$V sh mac/blood-ffi/residue_calls_broken.sh $V/broken || bad=1
+    [ "$c" = $CORE ] || bad=1; exit $bad ;;
 esac

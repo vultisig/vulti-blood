@@ -19,3 +19,4 @@ jobs:
       - run: own/checks/linux/arm64_runner.sh tools
       - run: own/checks/linux/arm64_runner.sh build
       - run: own/checks/linux/arm64_runner.sh walk
+      - run: own/checks/linux/arm64_runner.sh memory
