@@ -103,7 +103,7 @@ def linked(platform, files):
     if len(got) < 20: die(f"{files[0]} has no names of Blood's functions in it: stripped?")
     seen = {}
     for n in got:
-        top = re.sub(r"^vulti_(app|mac)_", "", n.split(".")[0]); seen.setdefault(top, n)
+        top = re.sub(r"^(vulti_(app|mac)|agent_net)_", "", n.split(".")[0]); seen.setdefault(top, n)
     for top, n in sorted(seen.items()):
         known = top in table.own or top in table.blood or any(w and not w.startswith("data:") and re.search(w, n) for _, _, w in table.rows)
         if not known: faults.append(f"{top} is linked ({n}) and parts.txt has no line for it: whose work is it?")
