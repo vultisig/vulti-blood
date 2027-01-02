@@ -58,6 +58,8 @@ VB_WATCH_CORE=released VULTI_WATCH="$at/watch" sh "$root/ios/lab/project.sh" "$a
     || { grep -E "error|FAILED" "$at/xcodebuild.txt" | head -30 >&2; die "Xcode did not build or sign it: $at/xcodebuild.txt"; }
 app=$at/dd/Build/Products/Release-iphoneos/VultiBlood.app; [ -d "$app" ] || die "no app at $app"
 # ---- is it what it should be?
+archs=$(lipo -archs "$app"/Watch/*.app/VultiWatch) || die "no watch app in it"
+for a in arm64 arm64_32; do case " $archs " in *" $a "*) ;; *) die "NOT TO BE INSTALLED: its watch app is for $archs, and not for $a" ;; esac; done
 codesign --verify --deep --strict "$app" || die "the signature does not hold"
 python3 -B "$root/ios/lab/watch-signed.py" app "$app" ${OLD:+--old "$OLD"} || die "NOT TO BE INSTALLED: $app"
 # The watch app's own: id, companion, name, version, both processors, 26.9's core alone, the one key service. On a copy without its signature: a development one names a team and a debugger.

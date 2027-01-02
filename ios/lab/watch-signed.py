@@ -34,10 +34,14 @@ def profiles():
             if groups and not set(groups) <= set(e.get(GROUPS, [])): why.append(f"without the app group {GROUP}")
             if fills and e.get(FILL) is not True: why.append("without AutoFill")
             if any(not any(g == k or g.endswith("*") and k.startswith(g[:-1]) for g in e.get(KEYS, [])) for k in keys or [whole]): why.append("not for its keychain groups")
-            found[what].append(why)
+            # A store's goes onto no phone directly; an ad hoc one does, as a development one, if the device is in it.
+            kind = "development" if e.get("get-task-allow") is True else "every device's" if d.get("ProvisionsAllDevices") else "ad hoc" if d.get("ProvisionedDevices") else "a store's"
+            if kind != "development": why.append(f"it is {kind}, and this build is signed for development" + (": such an app goes onto no phone directly" if kind == "a store's" else ""))
+            if what == "the watch app" and kind == "development": general = said.endswith("*"); kind += ", the team's general one" if general else ", its own"
+            found[what].append((kind, why))
     for what, tail, *_ in PARTS:
-        good = sum(not w for w in found[what]); print(f"profiles: {what}, {ID}{tail}: {good} that fit" + "".join(f"; one {', '.join(w)}" for w in found[what] if w))
-        if not good: bad.append(f"no profile of {TEAM} for {ID}{tail} on this Mac")
+        good = sum(not w for _, w in found[what]); print(f"profiles: {what}, {ID}{tail}: {good} that fit" + "".join(f"; {k}" + (f", does not fit: {', '.join(w)}" if w else "") for k, w in found[what]))
+        if not good: bad.append(f"no development profile of {TEAM} for {ID}{tail} on this Mac")
 
 
 def signed(at):

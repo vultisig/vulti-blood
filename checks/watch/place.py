@@ -17,7 +17,9 @@ me, a = Path(sys.argv[0]).name, sys.argv[1:]; D = Path(os.environ["PLACE"]); wro
 if me == "uname": print("Darwin arm64" if a == ["-sm"] else "Darwin")
 if me == "blood": print("blood %s stand-in" % os.environ["PIN"])
 if me == "shasum": sys.exit(subprocess.run(["sha256sum", *a[2:]]).returncode)
-if me == "lipo": print("arm64 arm64_32")
+if me == "lipo":
+    if not Path(a[-1]).is_file(): sys.exit("no such file")
+    print("arm64" if wrong == "no program for the older watches" else "arm64 arm64_32")
 if me == "security":
     sys.stdout.buffer.write(Path(a[-1]).read_bytes())
 reg = D / "signed.json"; known = json.loads(reg.read_text()) if reg.exists() else {}
@@ -73,11 +75,12 @@ def kit(at, archs):
 both, less = kit(d / "both/VultiFFI.xcframework", ["arm64", "arm64_32"]), kit(d / "less/VultiFFI.xcframework", ["arm64"])
 home = d / "home"; P = home / "Library/MobileDevice/Provisioning Profiles"; P.mkdir(parents=True)
 import datetime
-def profile(team, id_, groups, fills, name, days=90):
+def profile(team, id_, groups, fills, name, days=90, kind="development"):
     e = {"application-identifier": f"{team}.{id_}", "keychain-access-groups": [team + ".*"]}
     if groups: e["com.apple.security.application-groups"] = groups
+    if kind == "development": e["get-task-allow"] = True
     if fills: e["com.apple.developer.authentication-services.autofill-credential-provider"] = True
-    (P / (name + ".mobileprovision")).write_bytes(plistlib.dumps({"Entitlements": e, "ExpirationDate": datetime.datetime.now() + datetime.timedelta(days)}))
+    (P / (name + ".mobileprovision")).write_bytes(plistlib.dumps({"Entitlements": e, "ExpirationDate": datetime.datetime.now() + datetime.timedelta(days), **({} if kind == "store" else {"ProvisionedDevices": ["x"]})}))
 def four(team, id_):
     for f in P.iterdir(): f.unlink()
     g = [f"group.{id_}.shared"]; profile(team, id_, g, True, "a"); profile(team, id_ + ".autofill", g, True, "b"); profile(team, id_ + ".share", g, False, "c"); profile(team, "*", None, False, "w")
@@ -99,13 +102,16 @@ try:
     t = go("the rehearsal"); print(t[t.find("iphone-release:"):].replace(str(d), "…"))
     app = next(W.glob("iphone-*/dd/Build/Products/Release-iphoneos/VultiBlood.app"), None)
     for w, why in (("another team", "the watch app: is signed for the team AAAAAAAAAA"), ("another number", "the watch app: has the number 9"), ("a keychain group less", "the app: has the keychain groups"), ("the watch stores in another group", "stores its keys in"),
-                   ("another key service", "keeps its keys under org.vulti.blood.watch, not"), ("no program for the older watches", "is for arm64, not arm64 and arm64_32"), ("no watch app", "the watch app: is not there")): go(w, why, WRONG=w)
+                   ("another key service", "keeps its keys under org.vulti.blood.watch, not"), ("no program for the older watches", "its watch app is for arm64, and not for arm64_32"), ("no watch app", "no watch app in it")): go(w, why, WRONG=w)
     go("a core for the newer watches alone", "has arm64 for a watch", WATCH_KIT=str(less))
     go("another app than the one that was tried", "this is not the app of", PROGRAM=subprocess.run(["git", "-C", str(root), "log", "-2", "--format=%H", "--", "blood/ui_app/screens"], capture_output=True, text=True).stdout.split()[-1])
-    (P / "b.mobileprovision").unlink(); go("no profile for AutoFill", "no profile of 243DQ8379V for org.vulti.blood.upgrade.autofill"); four(team, up)
+    (P / "b.mobileprovision").unlink(); go("no profile for AutoFill", "no development profile of 243DQ8379V for org.vulti.blood.upgrade.autofill"); four(team, up)
+    (P / "w.mobileprovision").unlink(); profile(team, up + ".watch", None, False, "s", kind="store"); go("a store's profile for the watch", "it is a store's, and this build is signed for development: such an app goes onto no phone directly"); four(team, up)
+    profile(team, up + ".share", [f"group.{up}.shared"], False, "c", kind="ad hoc"); go("an ad hoc profile for Share", "it is ad hoc, and this build"); four(team, up)
+    profile(team, up, [f"group.{up}.shared"], True, "a", days=-1); go("a profile that has run out", "it has run out"); four(team, up)
     for v in list(TRUE)[1:]: go(f"the released app's place without {v}", f"{v} is not set", **{k: x for k, x in TRUE.items() if k != v})
     go("the released app's place with the lab's team", "not the released app's team", **{**TRUE, "VULTI_TEAM": team})
-    go("the released app's place without its profiles", "no profile of 5BP27CHH4Y for org.vulti.app on this Mac", **TRUE)
+    go("the released app's place without its profiles", "no development profile of 5BP27CHH4Y for org.vulti.app on this Mac", **TRUE)
     four(TRUE["VULTI_TEAM"], "org.vulti.app"); t = go("in the released app's place", **TRUE); print(t[t.find("iphone-release:"):].replace(str(d), "…"))
     # The released app as it was signed: here this one, with the number 9 and the two rights more that 26.9 has.
     app = next(W.glob("iphone-*/dd/Build/Products/Release-iphoneos/VultiBlood.app"), None)
@@ -122,6 +128,6 @@ try:
             reg.write_text(json.dumps(known)); return str(o)
         a, b, c = old("o1"), old("o2", "9999"), old("o3", team="BBBBBBBBBB")
         go("the same, held against a released one", OLD=a, **TRUE); go("a released one with a higher number", "is not above the released one's 9999", OLD=b, **TRUE); go("a released one of another team", "its team: 5BP27CHH4Y, and of the released one BBBBBBBBBB", OLD=c, **TRUE)
-    for w, why in (("another key service", "keeps its keys under org.vulti.blood.watch, not org.vulti.app.watch"), ("another team", "is signed for the team"), ("no program for the older watches", "is for arm64, not arm64 and arm64_32")): go(w + ", in the released app's place", why, WRONG=w, **TRUE)
+    for w, why in (("another key service", "keeps its keys under org.vulti.blood.watch, not org.vulti.app.watch"), ("another team", "is signed for the team"), ("no program for the older watches", "its watch app is for arm64, and not for arm64_32")): go(w + ", in the released app's place", why, WRONG=w, **TRUE)
 finally: shutil.rmtree(d)
 print("place: faults", faults); sys.exit(faults > 0)
