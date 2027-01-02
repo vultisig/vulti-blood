@@ -6,7 +6,7 @@
 
 **Left behind**: the old app's code (Rust, Swift, Kotlin), its builds and its checks.
 
-**The old code that our tests read.** 165 files here name `github.com/vultisig/vulti`, most at a fixed commit: cargo fetches the released core from there to compare against. Under the new names that address is this repository, so those commits have to be in it, or the comparisons can't run. Two tags carry them: `v26.9` and `legacy/align` (the tip of `align-core`), with `legacy/agent` for one commit more. The same tags keep old links to those commits alive.
+**The old code that our tests read.** 165 files here name `github.com/vultisig/vulti`, most at a fixed commit: cargo fetches the released core from there to compare against. Under the new names that address is this repository, so those commits have to be in it, or the comparisons can't run. Two tags carry them: `v26.9` and `legacy/align` (the tip of `align-core`), with `legacy/agent` for one commit more. The same tags keep old links to those commits alive. The owner, 2 January 2027: "Keep 26.9 code public".
 
 **The switch, in this order**
 1. 27.9 is green and no run is going. Sessions pause.
