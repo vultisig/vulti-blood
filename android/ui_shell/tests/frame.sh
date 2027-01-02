@@ -49,13 +49,15 @@ struct Inner { window: Window = Window {} }
 struct View { inner: Inner = Inner {} }
 struct Droid { front: Front = Front {}, view: View = View {} }
 struct Event { kind: u32 = EV_TICK, t_ns: u64 }
+// A page of the watch's is told whether it is in front: none is here.
+fn page_seen(mut _s: App, _on: bool) -> bool { false }
 // The watch's turn (watch_out.blood) draws nothing.
 fn wrist_round(mut _d: Droid, _worked: bool) {}
 fn event(mut d: Droid, ev: Event) -> u32 {
     if ev.kind == EV_TICK {
         let worked = false
 BLOOD
-    sed -n '/^            say_to(mut d, .Now { at })$/,/^        put_plain(mut d.front.s, h)/p' "$ws/app/main.blood" | sed '1,2d;$d'
+    sed -n '/^            say_to(mut d, .Now { at })$/,/^        put_plain(mut d.front.s, h)/p' "$ws/app/main.blood" | sed '1,2d;$d;s/app\.system\.page_seen(/page_seen(/'
     echo '    }'
     echo '    let r: u32 = 4u32'
     sed -n '/^        app.phone.wake(mut d.front.woken, now_ms, ms)/,/^    let cue = phone_cue(/p' "$ws/app/main.blood" | sed '1,2d;$d;s/ui.android.REQ_WANTS_FRAME/REQ_WANTS_FRAME/g'

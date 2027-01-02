@@ -1,0 +1,70 @@
+/// The Inbox's line for the watch in every state, locked and open, on both phones, as pictures: of a phone, of the smallest one, and of a page as narrow as the largest text
+/// makes it; light and dark.
+///   VULTI_PICTURES=<folder> blood test app -k "pictures of the Inbox's watch"
+/// On a Mac alone, whose toolkit draws them without a window. Without the folder it does nothing.
+namespace app.watch_row_pictures_tests
+
+fn shoot(mut s: app.App, path: str) needs { ui.WindowHost } {
+    for (size, wide, high) in [("phone", 390.0f32, 844.0f32), ("small", 320.0, 568.0), ("large-text", 260.0, 563.0)] { for dark in [false, true] {
+        app.two_tests.do(mut s, .Size { info: ui.WindowInfo { w: wide, h: high } })
+        s.dark = dark
+        s.still = true
+        s.own.software = false
+        s.fit_height()
+        s.page_anew()
+        let sh = ui.Window.open(wide, high, "picture", app.look.theme(dark), ui.SurfaceMode.Headless {})
+        assert sh.is_open()
+        let scene = ui.Scene.open<app.Msg>(4096, wide, high)
+        scene.prefer(.Instant)
+        // The signs come with the second pass.
+        for _ in 0..3 { scene.invalidate(); let _ = scene.step_host_with(s, mut sh, app.draw) }
+        let _ = sh.flush_offscreen(scene.slab.v.decl.bytes.view_of(), .Rebuild { cause: .Msg }, false)
+        assert sh.screenshot("$path-$size-${if dark { "dark" } else { "light" }}.png")
+        sh.close()
+    } }
+}
+
+test "pictures of the Inbox's watch" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, ui.WindowHost } { try {
+        let to = std.sys.Env.var("VULTI_PICTURES") ?? ""
+        if to.is_empty() || ui.host_capabilities().is_empty() { return }
+        for (os, kind) in [(app.os.Os.Ios, "iphone"), (app.os.Os.Android, "android")] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let w = app.d_watch_tests.Wrist.new()?
+            defer w.end()
+            t.a.words.os = os
+            let bits: Vec<(str, u8)> = if os == .Android { [("bluetooth-off", 36u8), ("not-allowed", 20), ("none-paired", 68), ("paired", 6), ("not-known", 4)] } else { [("bluetooth-off", 32u8), ("not-allowed", 16), ("none-paired", 64), ("not-installed", 2), ("paired", 6), ("not-known", 0)] }
+            app.d_watch_tests.code(mut t)?
+            app.d_watch_tests.inboxed(mut t.a)
+            app.d_watch_tests.state(mut t, 6)
+            app.d_watch_tests.go(mut t, mut w, 1)?
+            shoot(mut t.a, "$to/inbox-$kind-open-none-added")
+            app.close_inbox(mut t.a)
+            app.d_watch_tests.helped(mut t, mut w)?
+            app.d_watch_tests.inboxed(mut t.a)
+            app.d_watch_tests.go(mut t, mut w, 1)?
+            shoot(mut t.a, "$to/inbox-$kind-open-connected")
+            for (name, b) in bits {
+                app.d_watch_tests.state(mut t, b)
+                app.d_watch_tests.go(mut t, mut w, 1)?
+                shoot(mut t.a, "$to/inbox-$kind-open-${if name == "paired" { "not-connected" } else if name == "not-known" { "connecting" } else { name }}")
+            }
+            app.close_inbox(mut t.a)
+            app.d_watch_tests.locked(mut t, mut w)?
+            t.a.wave.live = false
+            app.d_watch_tests.inboxed(mut t.a)
+            for (name, b) in bits {
+                app.d_watch_tests.state(mut t, b)
+                app.d_watch_tests.go(mut t, mut w, 1)?
+                shoot(mut t.a, "$to/inbox-$kind-locked-$name")
+            }
+            if os == .Android {
+                app.d_watch_tests.state(mut t, 6)
+                app.d_watch_tests.heard(mut t, app.WATCH_HOLDS, [1])
+                shoot(mut t.a, "$to/inbox-$kind-locked-connected")
+            }
+            t.end()
+        }
+    } catch { e => app.devices_tests.told(e) } }
+}

@@ -8,6 +8,7 @@ at = Path(sys.argv[1]); only = sys.argv[2:]
 W, C, F, S, D, L, P, H = "screens/d_watch.blood", "screens/d_cosign.blood", "flow.blood", "state.blood", "screens/devices.blood", "screens/list.blood", "screens/split_codes.blood", "screens/way_in.blood"
 N, K, A = "screens/d_watch_setup.blood", "work.blood", "screens/d_add.blood"
 G, I, J = "screens/d_watch_page.blood", "screens/inbox.blood", "core/held_name.blood"
+R, B = "screens/d_watch_row.blood", "core/watch_host.blood"
 # The engine: its switch is the phone's own, which a test's `go` sets.
 E = "core/watch_wrist.blood"
 # What, where, the expression as it is, the one in its place.
@@ -95,6 +96,11 @@ COPIES = [
     ("no screen lock: the check is asked for", "groups/system.blood", ".CheckAgain => if s.screen == (app.Screen.System { screen: .NotChecked { no_lock: false } }) {", ".CheckAgain => if not_checked(s) && (BROKEN || s.screen == (app.Screen.System { screen: .NotChecked { no_lock: false } })) {", None),
     ("no screen lock: a new one is not seen", J, "no_lock: true } }) &&", "no_lock: true } }) && !BROKEN &&", None),
     ("an iPhone's app that is left keeps the page of a check that is not passed", S, "| .NotChecked { .. } }", "|| (screen is .NotChecked { .. } && !BROKEN) }", None),
+    ("added: the notifications are spoken of whatever the watch says", C, "s.system.cosign.mute.contains(s.system.cosign.added) }\npub fn says", "(s.system.cosign.mute.contains(s.system.cosign.added) || BROKEN) }\npub fn says", None),
+    ("added: what a watch before said of its notifications is this one's", W, "    if !s.system.watch.phone.is_empty() { s.system.watch.phone[0].alerts = .None }\n", "    if !s.system.watch.phone.is_empty() && !BROKEN { s.system.watch.phone[0].alerts = .None }\n", None),
+    ("added: the page does not hear what the watch says of its notifications", G, "if silent != s.system.wrist.page.silent {", "if silent != s.system.wrist.page.silent && !BROKEN {", None),
+    ("added again: what it does stands there beside the question", H, "{ line } else { \"\" }, \"Done\"", "{ line } else if BROKEN { hint.clone() } else { \"\" }, \"Done\"", None),
+    ("added again: the answer is a lone Yes", H, "\"Yes, remove the old one\", .System", "(if BROKEN { \"Yes\" } else { \"Yes, remove the old one\" }), .System", None),
     ("the steps do not follow the watch", W, "    if s.system.watch.reachable { return", "    if s.system.watch.reachable && !BROKEN { return", None),
     ("nobody hears a linked device's answer", C, "    if heard_member(mut s, m) { return true }\n", "    if !BROKEN && heard_member(mut s, m) { return true }\n", None),
     ("a scan for it is refused", F, 'else if m.t() == "cosign_request" {', 'else if m.t() == "cosign_request" && !BROKEN {', None),
@@ -128,7 +134,11 @@ COPIES = [
     ("a watch that shows no notices for a while is to be answered on", G, 'p.why == "locked" || p.why == "silent"', 'p.why == "locked" || (p.why == "silent" && !BROKEN)', None),
     ("Try again stands there while it asks by itself", G, "if p.spent { return .Some(word_stand(p.why)) }", 'if p.spent { return .Some(if BROKEN && p.why == "over" { .Nobody } else { word_stand(p.why) }) }', None),
     ("a watch that was off or locked at the last ask is said to need Vulti opened", G, "        if s.system.wrist.off == .NotWorn {", "        if BROKEN { return .None }\n        if s.system.wrist.off == .NotWorn {", None),
-    ("after the two minutes the page waits for the watch's wearer, and has no Ask again", G, "| .WearUnlock { .Nobody } else if x == .Far", "| .WearUnlock { if BROKEN { x } else { .Nobody } } else if x == .Far", None),
+    ("after the two minutes the page waits for the watch's wearer, and has no Ask again", G, "| .Locked { .Nobody } else if x == .Far", "| .Locked { if BROKEN { x } else { .Nobody } } else if x == .Far", None),
+    ("an iPhone says nothing of a watch without a word", G, "    k.trouble == 0 && k.paired && !k.ready() && (", "    !(BROKEN && s.words.os == .Ios) && k.trouble == 0 && k.paired && !k.ready() && (", None),
+    ("an iPhone says it before its watch had the time to answer", G, "{ NO_WORD_APPLE } else", "{ if BROKEN { 1000 } else { NO_WORD_APPLE } } else", None),
+    ("a watch without a word is said not to be worn", G, "return if silent_long(s) { .Some(.Open) }", "return if silent_long(s) { .Some(if BROKEN { .Worn } else { .Open }) }", None),
+    ("an iPhone is said to turn Bluetooth on", W, '("", if ios { "Settings" }', '("", if ios && !BROKEN { "Settings" }', None),
     ("one that was too far each time is said not to answer", G, "told > ASK_AGAIN.len() { .Away }", "told > ASK_AGAIN.len() && !BROKEN { .Away }", None),
     ("it locks while a watch answers, as if nobody did anything", S, "app.system.wrist_on(s) && !waits,", "app.system.wrist_on(s) && !waits && !BROKEN,", None),
     ("setup: it is still on after its last page", S, "s.open.stored.boxes_lost { return }\n    app.system.setup_over(mut s)\n", "s.open.stored.boxes_lost { return }\n    if !BROKEN { app.system.setup_over(mut s) }\n", None),
@@ -187,7 +197,6 @@ COPIES = [
     ("one that keeps to the mark is not asked on", E, "|| (p.noticed && !p.spent && !p.of.is_empty() && p.keeps_one())", "|| (p.noticed && !p.spent && !p.of.is_empty() && p.keeps_one() && !BROKEN)", None),
     ("one that does not keep to it is asked on", E, "{ for k in p.keeps { if k == id { return true } } }; false }", "{ for k in p.keeps { if k == id { return true } } }; BROKEN }", None),
     ("a no with its word is not taken for one", E, 'word != "no" }', '(word != "no" || BROKEN) }', None),
-    ("the page does not say that the watch may be off", G, "return if silent_long(s) {", "return if silent_long(s) && !BROKEN {", None),
     ("nor is it drawn again for that", W, "s.system.wrist.worded = word; s.version += 1 }", "s.system.wrist.worded = word; if !BROKEN { s.version += 1 } }", None),
     ("after the PIN no press is wanted on the watch", F, "pub fn App.body_holds(s: App) -> bool { s.body_at", "pub fn App.body_holds(s: App) -> bool { BROKEN || s.body_at", None),
     ("after the face a press is wanted all the same", F, "if body && !s.sharing.auto.leave.away {", "if body && !BROKEN && !s.sharing.auto.leave.away {", None),
@@ -280,6 +289,26 @@ COPIES = [
     ("nothing says what one removed without new keys still holds", C, "    for r in s.system.cosign.parted {\n", "    for r in s.system.cosign.parted {\n        if BROKEN { continue }\n", None),
     ("a watch that answers nothing is not asked about", W, "s.system.watch.phone[0].silent() }", "s.system.watch.phone[0].silent() && !BROKEN }", None),
     ("the one that was reset is not asked about", C, "if s.system.cosign.added == 0 {", "if BROKEN || s.system.cosign.added == 0 {", None),
+    ("the Inbox's line: what is not known is called no watch", R, "    if !w.paired { return .Unknown }\n", "    if !w.paired { return if BROKEN { .Unpaired } else { .Unknown } }\n", None),
+    ("the Inbox's line: a phone that never hears of its watch is called one without", R, "if w.phone.is_empty() { return .Unknown }", "if w.phone.is_empty() { return if BROKEN { .Unpaired } else { .Unknown } }", None),
+    ("the Inbox's line: locked it says that a watch helps", R, "let state = row_locked(s); return", "let state = if BROKEN && s.system.watch.any && row_system(s) == .Paired { RowState.Away } else { row_locked(s) }; return", None),
+    ("the Inbox's line: locked it says that none was added", R, "else { x }\n}\n/// The lines", "else if BROKEN && x == .Paired && !s.system.watch.any { .NoneAdded } else { x }\n}\n/// The lines", None),
+    ("the Inbox's line: locked it is there for a vault alone", R, "if !s.words.os.phone() { return [] }", "if !s.words.os.phone() || (BROKEN && !s.has_main) { return [] }", None),
+    ("the Inbox's line: locked an iPhone's own link counts as the system's", R, "if x == .Paired && s.words.os == .Android && s.system.watch.holds", "if x == .Paired && (s.words.os == .Android && s.system.watch.holds || BROKEN && s.system.watch.reachable)", None),
+    ("the Inbox's line: what an iPhone never says of the system counts there", R, "s.words.os == .Android && s.system.watch.holds", "(s.words.os == .Android || BROKEN) && s.system.watch.holds", None),
+    ("the Inbox's line: locked it has the watch's name", R, "return [WatchRow { name: s.t(\"Watch\"), state, go", "return [WatchRow { name: if BROKEN && !s.system.watch.phone.is_empty() && !s.system.watch.phone[0].known.is_empty() { s.system.watch.phone[0].known[0].name.clone() } else { s.t(\"Watch\") }, state, go", None),
+    ("the Inbox's line: Android's own connection is called Vulti's", R, "let tries = w.connecting", "let tries = (BROKEN && w.holds) || w.connecting", None),
+    ("the Inbox's line: one in reach with no session is looked for for ever", R, "at < since + LOOKED_FOR)", "at < since + LOOKED_FOR || BROKEN)", None),
+    ("the Inbox's line: Connect asks for nothing", R, "s.system.watch.anew = true", "s.system.watch.anew = !BROKEN", None),
+    ("the Inbox's line: nothing draws it again after Connect", R, "if end > now { s.system.watch.at(end) }", "if end > now && !BROKEN { s.system.watch.at(end) }", None),
+    ("the Inbox's line stays as it was first drawn", R, "{ s.system.wrist.row_said = said; s.version += 1 }", "{ s.system.wrist.row_said = said; if !BROKEN { s.version += 1 } }", None),
+    ("the Inbox's line: an iPhone without Vulti on its watch is called paired", R, "s.words.os == .Ios && !w.installed", "s.words.os == .Ios && !w.installed && !BROKEN", None),
+    ("the Inbox's line: the system is not asked while the Inbox is open", W, "{ s.sharing.inbox.is_some() || s.screen ==", "{ (s.sharing.inbox.is_some() && !BROKEN) || s.screen ==", None),
+    ("no device connected: the page does not go on as one comes", W, "    if member_came(mut s)? { return }\n", "    if !BROKEN && member_came(mut s)? { return }\n", None),
+    ("no device connected: it goes on though the page was left", W, "    if !goes_on { while move app.wrist.taken(mut s.system.wrist.adding)", "    if !goes_on && !(BROKEN && !s.system.wrist.adding.is_empty() && s.system.wrist.adding[0].way == .Waits) { while move app.wrist.taken(mut s.system.wrist.adding)", None),
+    ("no device connected: one that gave no answer is asked for ever", W, "if !s.system.wrist.adding[0].asked.contains(to) { s", "if !BROKEN && !s.system.wrist.adding[0].asked.contains(to) { s", None),
+    ("no device connected: the code is there at once", W, "    s.system.wrist.adding[0].way = .Waits\n    s.screen = .System { screen: .WatchScan }\n", "    s.system.wrist.adding[0].way = .Waits\n    s.screen = .System { screen: .WatchScan }\n    if BROKEN { show_member_code(mut s)? }\n", None),
+    ("no device connected: the picture key is asked for, and the adding is over", W, "    s.lock()\n    s.system.wrist.after = .Watch\n", "    s.lock()\n    if !BROKEN { s.system.wrist.after = .Watch }\n", None),
 ]
 app = at / "app"; T = app / "tests/d_watch_tests.blood"
 before = {f: (app / f).read_text() for f in {c[1] for c in COPIES} | {"groups/system.blood"}}; before["tests/d_watch_tests.blood"] = T.read_text()

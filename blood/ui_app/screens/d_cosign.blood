@@ -294,3 +294,7 @@ pub fn former(s: app.App) -> Option<app.cosigners.Row> {
     for r in s.system.cosign.rows { if r.id != s.system.cosign.added && r.helped != 0 && !r.left_out { return .Some(r.clone()) } }
     .None
 }
+pub fn added_name(s: app.App) -> str { if cosigner(s, s.system.cosign.added) is .Some(r) { r.name.clone() } else { "" } }
+/// On that page: the watch itself has said that it may not notify. Nothing for one that has not said.
+fn alerts_off(s: app.App) -> bool { s.system.cosign.added != 0 && s.screen is .Finished { .. } && s.system.cosign.mute.contains(s.system.cosign.added) }
+pub fn says_alerts_off(s: app.App) -> bool { s.system.wrist.page.silent }

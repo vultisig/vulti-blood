@@ -43,7 +43,8 @@ fn App.intro(s: App) -> Intro {
         .SecondDevice => .Second
         .Hosting => .Pair { total: 2, joined: 1 }
         // A watch is added: the vault's other device, this one and the watch. An unlock's page has a sign of its own (d_watch_page.blood).
-        .System { screen: .WatchStart } | .System { screen: .WatchAdd } => .Watch { other: s.open.there() && !s.open.stored.one_device(), sign: app.system.add_sign(s) }
+        .System { screen: .WatchScan } if app.system.wrist_shows(s) => .None
+        .System { screen: .WatchStart } | .System { screen: .WatchAdd } | .System { screen: .WatchScan } => .Watch { other: s.open.there() && !s.open.stored.one_device(), sign: app.system.add_sign(s) }
         .Sharing { screen: .SetupCode { .. } } | .Sharing { screen: .Joining { .. } } => {
             if s.sharing.renaming.on() || (s.h < 700.0 && s.screen is .Sharing { screen: .SetupCode { .. } }) { return .None }
             let a = s.sharing.setup

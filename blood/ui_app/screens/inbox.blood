@@ -182,38 +182,33 @@ fn draw_inbox(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             }
             inbox_section(s, mut v, "waits", "Pending Items", c) { mut v => inbox_pending(s, mut v, i, c) }
             inbox_section(s, mut v, "link", "Connection", c) { mut v =>
-                // Locked, before anybody was asked who they are: whether another device is connected, no name, and nothing of a watch, there or not.
-                if !s.open.there() { inbox_note(mut v, if s.sharing.connected.is_empty() { s.t("Not connected.") } else { bracketed(s.words.with("Connected ({0})", [""])) }, c); inbox_synced(s, mut v, c); return }
+                // Locked, before anybody was asked who they are: a phone's watch as the system has it, the same for every vault and for none (d_watch_row.blood), and whether another
+                // device is connected, with no name. That none is isn't said beneath the watch: it would be read as the watch's.
+                if !s.open.there() {
+                    if s.words.os.phone() { inbox_card(mut v, c) { mut v => app.system.draw_watch_rows(s, mut v, s.wide(420.0) - 84.0, c) } }
+                    if !s.sharing.connected.is_empty() { inbox_note(mut v, bracketed(s.words.with("Connected ({0})", [""])), c) } else if !s.words.os.phone() { inbox_note(mut v, s.t("Not connected."), c) }
+                    inbox_synced(s, mut v, c)
+                    return
+                }
                 // Who is there, and nothing of who is not: the link looks for them by itself, and nobody has to do anything about it (decision 97).
                 let rows = [(x.0.clone(), bracketed(s.words.with("Connected ({0})", [if x.1.is_empty() { "" } else { s.t(x.1) }]))) for x in s.sharing.connected]
-                // The watch too, and also when it is not there: whoever unlocks with it can do something about that (the owner, 2 January 2027).
-                let off: Vec<bool> = [false for _ in rows]
-                for w in app.system.watch_links(s) { off.push(!w.1); rows.push((w.0.clone(), if w.1 { bracketed(s.words.with("Connected ({0})", [""])) } else { w.2.clone() })) }
-                if rows.is_empty() { inbox_note(mut v, s.t("Not connected."), c) }
+                // On a phone the watch comes first, and is always there (d_watch_row.blood).
+                let watch = s.words.os.phone()
+                if !watch && rows.is_empty() { inbox_note(mut v, s.t("Not connected."), c) }
                 else {
-                    inbox_card(mut v, c) { mut v => for k in 0..rows.len() {
+                    inbox_card(mut v, c) { mut v => if watch { app.system.draw_watch_rows(s, mut v, s.wide(420.0) - 84.0, c) }; for k in 0..rows.len() {
                         let x = rows[k]
                         let how = x.1
-                        if k > 0 { v.row("r$k", ui.Box { pad: ui.Insets.xy(16.0, 0.0) }) { mut v => app.look.rule(mut v, "in", c) } }
+                        if k > 0 || watch { v.row("r$k", ui.Box { pad: ui.Insets.xy(16.0, 0.0) }) { mut v => app.look.rule(mut v, "in", c) } }
                         v.row_ix(k, ui.Box { min_h: 42.0, gap: 12.0, align: .Center, pad: ui.Insets.xy(16.0, 10.0) }) { mut v =>
-                            app.look.symbol(mut v, "dot", "circle.fill", 8.0, if off[k] { c.soft } else { c.primary })
+                            app.look.symbol(mut v, "dot", "circle.fill", 8.0, c.primary)
                             let f = app.look.font(app.look.CALLOUT, ui.FACE_REGULAR)
                             let (bold, room) = (app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.wide(420.0) - 116.0)
-                            // What to do about it is longer than one word: where the two don't fit side by side it stands under the name.
-                            if off[k] && v.measure_text(x.0, bold) + v.measure_text(how, f) > room {
-                                v.col("under", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
-                                    app.look.say(mut v, "name", app.look.fit(mut v, x.0, bold, room), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
-                                    v.decorative()
-                                    app.look.wrap(mut v, "how", how, app.look.CALLOUT, c.soft)
-                                    v.decorative()
-                                }
-                            } else {
-                                app.look.say(mut v, "name", app.look.fit(mut v, x.0, bold, room - v.measure_text(how, f)), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
-                                v.decorative()
-                                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-                                app.look.say(mut v, "how", how, app.look.CALLOUT, ui.FACE_REGULAR, c.soft)
-                                v.decorative()
-                            }
+                            app.look.say(mut v, "name", app.look.fit(mut v, x.0, bold, room - v.measure_text(how, f)), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+                            v.decorative()
+                            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+                            app.look.say(mut v, "how", how, app.look.CALLOUT, ui.FACE_REGULAR, c.soft)
+                            v.decorative()
                         }
                         v.describe(0, "${x.0}, $how")
                         v.describe_role(.Label)
