@@ -376,9 +376,9 @@ fn kind_of_main() -> (bool, bool) needs { app.device.Disk } {
 }
 
 /// After Lock, beside the window: neither a disk that does not answer nor anything else that is out keeps the locked page waiting.
-fn App.kind_after_lock(mut s: App) {
-    // What Lock let go of is ended first: with a disk that hangs, this would take one of the two threads before it.
-    if !s.kind_due || s.saving() || s.old_waits() || !s.dropped.is_empty() { return }
+fn App.kind_after_lock(mut s: App) needs { app.Worker } {
+    // What Lock let go of is ended first: with a disk that hangs, this would take one of the two threads before it. And nothing is begun behind a call that is out.
+    if !s.kind_due || s.saving() || s.old_waits() || !s.dropped.is_empty() || Worker.stuck() { return }
     s.kind_due = false
     s.kind_n += 1
     let _ = s.start(.App, .Kind { n: s.kind_n })
