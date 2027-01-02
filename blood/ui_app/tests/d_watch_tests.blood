@@ -1462,7 +1462,7 @@ test "Cancel, Lock, the other way and the app left take the notice back at once 
         assert w.asked("cosign_unlock") >= asks + 3 && w.asked("bye") == n
         do(mut t, .Done)
         go(mut t, mut w, 3, 300)?
-        for (more, says) in [("no", "AXHeading Declined on your watch"), ("over", "AXHeading Searching for your watch…"), ("closed", "AXHeading Answer on your watch"), ("press", "AXHeading Answer on your watch")] {
+        for (more, says) in [("closed", "AXHeading Answer on your watch"), ("press", "AXHeading Answer on your watch")] {
             t.a.system.watch.notices = []
             w.mute = false
             w.refuses = true
@@ -1474,6 +1474,41 @@ test "Cancel, Lock, the other way and the app left take the notice back at once 
             do(mut t, .Done)
             go(mut t, mut w, 3, 300)?
         }
+        // What became of the notice, in a word outside the session: the page's words, and never another ask of a closed watch. Five seconds after it, where the time alone would
+        // call each a no; and what is no word of these is as none.
+        w.mute = true
+        for (body, head, line) in [("{\"why\":\"no\"}", "Declined on your watch", ""), ("{\"why\":\"over\"}", "Searching for your watch…", "Open Vulti on your watch"), ("{\"why\":\"wrist\"}", "Searching for your watch…", "Put your watch on"),
+            ("{\"why\":\"locked\"}", "Searching for your watch…", "Unlock your watch"), ("", "Declined on your watch", ""), ("{\"why\":\"yes\"}", "Declined on your watch", ""), ("{", "Declined on your watch", "")] {
+            t.a.system.watch.notices = []
+            state(mut t, PAIRED | APP_)
+            unlock(mut t)
+            go(mut t, mut w, 1)?
+            state(mut t, REACH | PAIRED | APP_)
+            kind(mut t, 7)
+            go(mut t, mut w, 10, 500)?
+            let n = w.asked("cosign_unlock")
+            heard(mut t, app.WATCH_HEARD, message(6, [0u8; 16], std.bytes.of_str(body)))
+            for _ in 0..8 { kind(mut t, 7); go(mut t, mut w, 5, 1000)? }
+            assert has(seen(mut t.a), "AXHeading $head") && app.system.watch_do(t.a) == line && w.asked("cosign_unlock") == n
+            do(mut t, .Done)
+            go(mut t, mut w, 3, 300)?
+        }
+        // Too far at the press: its press stands for a while, so the next asks of the same mark come three seconds apart; three times, as ever.
+        t.a.system.watch.notices = []
+        w.mute = false
+        w.refuses = true
+        w.why = "far"
+        w.more = ""
+        state(mut t, PAIRED | APP_)
+        unlock(mut t)
+        go(mut t, mut w, 1)?
+        state(mut t, REACH | PAIRED | APP_)
+        kind(mut t, 7)
+        let at: Vec<u64> = []
+        let k = w.asked("cosign_unlock")
+        for _ in 0..200 { let was = w.asked("cosign_unlock"); let held = t.a.system.watch.phone[0].held; if !held { kind(mut t, 7) }; go(mut t, mut w, 1, 200)?; if w.asked("cosign_unlock") > was { at.push(t.a.system.watch.now); assert app.system.watch_do(t.a) == (if at.len() == 1 { "" } else { "Bring your watch closer" }) } }
+        assert at.len() == 3 && w.asked("cosign_unlock") == k + 3
+        for i in 1..3u64 { assert at[i] >= at[i - 1] + 3000 && at[i] <= at[i - 1] + 4500 }
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }

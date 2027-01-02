@@ -949,8 +949,9 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
                 // The next ask has a session of its own, and with it a check of its own of how near the watch is: nothing of this one is used again. One that had no question
                 // yet stays: that the link took so long costs nothing.
                 let now = watch_now(s)
+                let stands = s.system.watch.phone[0].press_stands()
                 if !went { s.system.watch.phone[0].between = true } else { s.system.watch.phone[0].begin_anew(now) }
-                s.system.wrist.next_ask = if went { next_time(s, false) } else { now + 1 }
+                s.system.wrist.next_ask = if went { next_time(s, stands) } else { now + 1 }
                 s.system.wrist.asked_before = true
                 if std.mem.replace(mut s.system.wrist.both, false) {
                     s.system.wrist.later = true
@@ -1157,8 +1158,10 @@ pub fn watch_do(s: app.App) -> str {
     if !s.system.watch.here { return if silent_long(s) { s.t("Put your watch on and unlock it") } else { watch_missing(s) } }
     if s.system.watch.phone.is_empty() { return "" }
     let p = s.system.watch.phone[0]
+    // It was too far, and the next ask of this press is under way or to come.
+    if w.fars > 0 && p.miss is .Far | .NoAnswer | .Checking && !(p.held && p.spent) { return if s.system.watch.saw >= 2 { watch_why(s) } else { s.t("Bring your watch closer") } }
     // It shows the question, or will not show another one for this press.
-    if p.held { return if w.both && p.may_ask() { "" } else { s.t("Open Vulti on your watch") } }
+    if p.held { return if w.both && p.may_ask() { "" } else if p.miss is .NotWorn | .Locked { watch_why(s) } else { s.t("Open Vulti on your watch") } }
     match p.miss {
         .Far => if s.system.watch.saw >= 2 { watch_why(s) } else { s.t("Bring your watch closer") }
         .Closed | .NoAnswer | .Refused => s.t("Open Vulti on your watch")

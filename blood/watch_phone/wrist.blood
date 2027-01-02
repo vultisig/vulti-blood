@@ -91,6 +91,14 @@ pub enum News {
 /// `more`: `why` beside the reason "locked", from 27.16 on. "press" says nothing of the watch.
 fn missed(why: str, more: str) -> Miss { if why == "far" { .Far } else if why == "locked" { if more == "wrist" { .NotWorn } else if more == "locked" { .Locked } else { .Closed } } else if why == "epoch" { .Old } else { .Refused } }
 
+/// `why` of an unsealed word; "": none, or not one of those that there are.
+fn word_of(b: [u8]) -> str {
+    if b.is_empty() || b.len() > 256 { return "" }
+    let w = try { app.link.read(b)?.maybe("why") ?? "" } catch { app.call.Fault { .. } => "" }
+    for k in ["no", "over", "wrist", "locked"] { if w == k { return w } }
+    ""
+}
+
 /// `stays`: it goes though its stream is over.
 struct Message { bytes: Vec<u8>, stream: Vec<u8>, last: bool = false, stays: bool = false, offer: str = "", ask: str = "" }
 
@@ -160,12 +168,14 @@ pub struct Phone {
     /// in front.
     /// `noticed_at`: when it was.
     noticed: bool = false, quiet: bool = false, noticed_at: u64 = 0
+    /// What became of that notice was said: no other ask of this press goes to a closed watch.
+    spent: bool = false
     /// The mark of the press, by chance alone and new at each: an ask says it, the same in each try, so that one that keeps to it (`keeps`, by its number: it said so) has one
     /// notice for all of them. "": none was said yet. `owed`: one that is over while there was no session to say so, and until when that matters.
     of: str = "", keeps: Vec<u8> = [], owed: str = "", owed_until: u64 = 0
     /// Whether the watch can show a notice at all, as it says at each meeting; for the page alone.
     pub alerts: Option<bool> = .None
-    /// Of this press: how often a watch in front was asked, and when last, by the time the question went.
+    /// Of this press: how often the watch was asked, and when last, by the time the question went.
     pub told: u64 = 0, pub told_at: u64 = 0
     /// All asking ends then, an answer's time too; 0: nothing was asked for.
     ends: u64 = 0
@@ -305,7 +315,7 @@ fn Phone.again(mut p: Phone, now: u64) {
     p.soon = false
 }
 /// Unlock, or "Try again", was pressed here: what was counted for the last press is over. `quiet`: no notice for it.
-pub fn Phone.begin_press(mut p: Phone, quiet: bool) { p.press_over(); p.noticed = false; p.quiet = quiet; p.told = 0; p.told_at = 0; p.ends = 0; p.miss = .Nothing; p.soon = true; p.slow = false; p.between = false; p.came = false }
+pub fn Phone.begin_press(mut p: Phone, quiet: bool) { p.press_over(); p.noticed = false; p.spent = false; p.quiet = quiet; p.told = 0; p.told_at = 0; p.ends = 0; p.miss = .Nothing; p.soon = true; p.slow = false; p.between = false; p.came = false }
 /// The watch may be asked until then.
 pub fn Phone.asks_until(mut p: Phone, at: u64) { p.ends = at }
 /// The press is over: cancelled, locked, answered here or elsewhere, or the app was left. The notice goes at once from a watch that keeps to its mark; where there is no
@@ -322,13 +332,15 @@ fn Phone.say_over(mut p: Phone, of: str) {
     let n = p.out.len()
     if p.say(move o) { for i in n..p.out.len() { p.out[i].stays = true } }
 }
+/// Too far as its wearer pressed: one that keeps to the mark holds that press for a while, for the next ask of it.
+pub fn Phone.press_stands(p: Phone) -> bool { p.miss == .Far && p.noticed && !p.spent && p.keeps_one() }
 fn Phone.keeps_one(p: Phone) -> bool { if p.connected() is .Some(id) { for k in p.keeps { if k == id { return true } } }; false }
 /// Until when a notice may be answered: as long as all asking, by one that was told of that.
 fn Phone.held_until(p: Phone, asked: u64) -> u64 { if p.keeps_one() && p.ends != 0 { p.ends } else { asked + HELD } }
 /// Nobody is asked any more, and the link is kept: looked for slowly as long as that page is on.
 pub fn Phone.rest(mut p: Phone, on: bool) { p.slow = on }
 /// A watch whose app is closed shows each ask as a notice: the one that it has of this press is enough, unless its session is the same.
-pub fn Phone.may_ask(p: Phone) -> bool { !p.held || (!p.quiet && !p.noticed) || (p.noticed && !p.of.is_empty() && p.keeps_one()) || (!p.helping.is_empty() && p.helping[0].pressed) }
+pub fn Phone.may_ask(p: Phone) -> bool { !p.held || (!p.quiet && !p.noticed) || (p.noticed && !p.spent && !p.of.is_empty() && p.keeps_one()) || (!p.helping.is_empty() && p.helping[0].pressed) }
 fn Phone.end_asking(mut p: Phone, now: u64) { if p.ends != 0 && now >= p.ends && !p.unlocking.is_empty() { p.no_unlock() } }
 
 /// The time went on.
@@ -373,8 +385,27 @@ pub fn Phone.heard(mut p: Phone, m: [u8], now: u64) needs { Own, key_shares.Vc }
     let id = m[1..HEAD].to_vec()
     match m[0] {
         2 => { p.held = false; p.came = true; p.reached(now); p.ask_unlock(now) },
-        // "Cancel" on "Be a co-signer"; of one that held an ask: its wearer wiped it away, or let it run out.
-        6 => if p.held && p.noticed && now + RAN_OUT >= p.noticed_at + HELD { if !p.helping.is_empty() { p.helping[0].pressed = false }; p.no_unlock(); p.no_code() } else if p.held { p.held = false; if !p.unlocking.is_empty() { p.news.push(.Refused) }; p.no_unlock(); if !p.coding.is_empty() { p.no_code() } } else { p.news.push(.Declined); if p.adding.is_empty() && (p.between || !p.unlocking.is_empty()) { p.news.push(.Refused) } }
+        // "Cancel" on "Be a co-signer"; of one that held an ask: what became of its notice. The word beside it came outside a session: it is for the page alone, and no ask goes
+        // more often for it than after a plain no. An older watch has none, and by its time alone one that ran out is told from a no.
+        6 => {
+            let word = word_of(m[HEAD..])
+            let over = if word.is_empty() { p.noticed && now + RAN_OUT >= p.noticed_at + HELD } else { word != "no" }
+            if p.held && p.noticed && over {
+                if !p.helping.is_empty() { p.helping[0].pressed = false }
+                p.spent = true
+                if !p.unlocking.is_empty() && word == "wrist" { p.miss = .NotWorn } else if !p.unlocking.is_empty() && word == "locked" { p.miss = .Locked }
+                p.no_unlock()
+                p.no_code()
+            } else if p.held {
+                p.held = false
+                if !p.unlocking.is_empty() { p.news.push(.Refused) }
+                p.no_unlock()
+                p.no_code()
+            } else {
+                p.news.push(.Declined)
+                if p.adding.is_empty() && (p.between || !p.unlocking.is_empty()) { p.news.push(.Refused) }
+            }
+        },
         // Nothing but more time, once for an ask: this comes outside a session, so anybody on the link could say it, and again and again.
         7 => {
             if !p.held { p.news.push(.Held) }
@@ -738,9 +769,6 @@ fn Phone.helped(mut p: Phone, m: app.link.In, now: u64) needs { key_shares.Vc } 
                 p.news.push(.Held)
                 return
             }
-            // The wearer's no; and the end of its time, which is none.
-            if unlocks && more == "no" { p.news.push(.Refused); p.no_unlock(); return }
-            if unlocks && more == "over" { p.no_unlock(); return }
             if !ask.is_empty() && ((!p.unlocking.is_empty() && p.unlocking[0].ask == ask) || (!p.coding.is_empty() && p.coding[0].ask == ask)) { p.miss = missed(why, more) }
             if (!p.unlocking.is_empty() && (p.unlocking[0].ask == ask && !ask.is_empty())) { p.no_use = why != "far" && why != "locked"; p.no_unlock() }
             if (!p.coding.is_empty() && (p.coding[0].ask == ask)) { p.no_code() }
@@ -850,7 +878,8 @@ fn Phone.ask_unlock(mut p: Phone, now: u64) needs { key_shares.Vc } {
     if !p.say(move o) { p.no_unlock(); return }
     p.miss = .NoAnswer
     p.told_at = now
-    if p.held { if !p.noticed { p.noticed_at = now }; p.noticed = true; p.helping[0].pressed = true } else { p.told += 1 }
+    if p.held { if !p.noticed { p.noticed_at = now }; p.noticed = true; p.helping[0].pressed = true }
+    p.told += 1
     // The session may have taken all of the time.
     if !p.unlocking.is_empty() { p.unlocking[0].until = std.num.max(p.unlocking[0].until, if p.held { p.held_until(now) } else { now + p.patience() }) }
     if !p.out.is_empty() { let n = p.out.len() - 1; p.out[n].ask = ask }

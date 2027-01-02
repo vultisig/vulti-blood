@@ -98,8 +98,12 @@ COPIES = [
     ("an answer after the two minutes opens the vault", E, "    p.end_asking(now)\n    let id = m[1..HEAD].to_vec()\n", "    if !BROKEN { p.end_asking(now) }\n    let id = m[1..HEAD].to_vec()\n", None),
     ("a watch that comes to the front is not asked at once", E, "p.reached(now); p.ask_unlock(now) },", "p.reached(now); if !BROKEN { p.ask_unlock(now) } },", None),
     ("the first try after a press waits a second", E, "else if p.soon {", "else if p.soon && !BROKEN {", None),
-    ("nobody's answer is taken for a no", E, "if p.held && p.noticed && now + RAN_OUT >= p.noticed_at + HELD {", "if p.held && p.noticed && now + RAN_OUT >= p.noticed_at + HELD && !BROKEN {", None),
-    ("any no is taken for nobody's answer", E, "p.noticed && now + RAN_OUT >= p.noticed_at + HELD", "p.noticed && (now + RAN_OUT >= p.noticed_at + HELD || BROKEN)", None),
+    ("nobody's answer is taken for a no", E, "            if p.held && p.noticed && over {", "            if p.held && p.noticed && over && !BROKEN {", None),
+    ("any no is taken for nobody's answer", E, "p.noticed && now + RAN_OUT >= p.noticed_at + HELD }", "p.noticed && (now + RAN_OUT >= p.noticed_at + HELD || BROKEN) }", None),
+    ("a word from outside the session has the watch asked again", E, "                p.spent = true\n", "                p.spent = !BROKEN\n", None),
+    ("the word for a watch that is off is not said", E, 'word == "wrist" {', 'word == "wrist" && !BROKEN {', None),
+    ("a press that was too far waits as any ask", E, "{ p.miss == .Far && p.noticed", "{ !BROKEN && p.miss == .Far && p.noticed", None),
+    ("a held watch is asked without an end", E, "    p.told += 1\n", "    if !BROKEN || !p.held { p.told += 1 }\n", None),
     ("after a slow PIN nobody calls the watch", W, "    if !s.system.watch.called() { call_watch(mut s) }\n}", "    if !s.system.watch.called() && !BROKEN { call_watch(mut s) }\n}", None),
     ("a watch that is not worn is not told apart", E, 'missed(why, more) }', 'missed(why, if BROKEN { "" } else { more }) }', None),
     ("an Apple Watch has its notice before the check", W, "if !s.system.wrist.checked { return }", "if !s.system.wrist.checked && !BROKEN { return }", None),
@@ -115,9 +119,9 @@ COPIES = [
     ("the notice stays as the app is left", "core/watch_host.blood", "{ w.phone[0].press_over() }\n", "{ if !BROKEN { w.phone[0].press_over() } }\n", None),
     ("an open vault leaves the notice", E, "            p.press_over()\n            p.miss = .Nothing\n", "            if !BROKEN { p.press_over() }\n            p.miss = .Nothing\n", None),
     ("a notice may be answered for 30 s alone", E, "if p.keeps_one() && p.ends != 0 {", "if p.keeps_one() && p.ends != 0 && !BROKEN {", None),
-    ("one that keeps to the mark is not asked on", E, "|| (p.noticed && !p.of.is_empty() && p.keeps_one())", "|| (p.noticed && !p.of.is_empty() && p.keeps_one() && !BROKEN)", None),
+    ("one that keeps to the mark is not asked on", E, "|| (p.noticed && !p.spent && !p.of.is_empty() && p.keeps_one())", "|| (p.noticed && !p.spent && !p.of.is_empty() && p.keeps_one() && !BROKEN)", None),
     ("one that does not keep to it is asked on", E, "{ for k in p.keeps { if k == id { return true } } }; false }", "{ for k in p.keeps { if k == id { return true } } }; BROKEN }", None),
-    ("a no with its word is not taken for one", E, 'if unlocks && more == "no" {', 'if unlocks && more == "no" && !BROKEN {', None),
+    ("a no with its word is not taken for one", E, 'word != "no" }', '(word != "no" || BROKEN) }', None),
     ("a closed watch's word ends the ask", E, '(more == "closed" || more == "press") && p.keeps_one() {', '(more == "closed" || more == "press") && p.keeps_one() && !BROKEN {', None),
     ("the page does not say that the watch may be off", W, "{ return if silent_long(s) {", "{ return if silent_long(s) && !BROKEN {", None),
     ("nor is it drawn again for that", W, "s.system.wrist.worded = word; s.version += 1 }", "s.system.wrist.worded = word; if !BROKEN { s.version += 1 } }", None),
@@ -156,7 +160,7 @@ for k in [0] + wanted:
 now["tests/d_watch_tests.blood"] = rest
 try:
     for f, t in now.items(): (app / f).write_text(t)
-    r = subprocess.run(["blood", "test", "app.d_watch_tests", "--all-reaching"], cwd=at, capture_output=True, text=True, stdin=subprocess.DEVNULL); out = r.stdout + r.stderr
+    r = subprocess.run(["blood", "test", "app.d_watch_tests", "--all-reaching", "--release"], cwd=at, capture_output=True, text=True, stdin=subprocess.DEVNULL); out = r.stdout + r.stderr
 finally:
     for f, t in before.items(): (app / f).write_text(t)
 m = re.search(r"passed=(\d+) failed=(\d+) skipped=\d+ refused=(\d+)", out)
