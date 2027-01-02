@@ -3,6 +3,8 @@
 
   words.py <clone of vultisig/vulti that holds the commit of VULTI_SRC in release/pins>
 
+  words.py --tables <folder of i18n/words>     the same of the tables that a package is made with: each build that takes words asks it first, and stops
+
 The tables are that commit's, whatever is checked out: the releases take theirs from it. (Against older ones it once said that nothing was missing, while
 33 texts had no translation in what was released.)
 
@@ -14,7 +16,9 @@ from pathlib import Path
 
 here = Path(__file__).resolve().parent
 pin = re.search(r"(?m)^VULTI_SRC=([0-9a-f]{40})$", (here.parents[1] / "release/pins").read_text())[1]
+folder = Path(sys.argv[2]) if sys.argv[1:2] == ["--tables"] else None
 def table(name):
+    if folder: return set(json.loads((folder / f"{name}.json").read_text()))
     r = subprocess.run(["git", "-C", sys.argv[1], "show", f"{pin}:i18n/words/{name}.json"], capture_output=True, text=True)
     if r.returncode: sys.exit(f"words.py: {sys.argv[1]} does not hold vultisig/vulti {pin}: {r.stderr.strip()}")
     return set(json.loads(r.stdout))
@@ -92,5 +96,7 @@ bad += unnamed
 bad += [f"{l}: other places than in the English: {t}" for l, d in own.items() for t, v in d.items() for x in (v.values() if isinstance(v, dict) else [v]) if sorted(re.findall(r"\{\d\}", t)) != sorted(re.findall(r"\{\d\}", x))]
 bad += [f"{l}: the released app has it by now: {t}" for l, d in own.items() for t in d if t in theirs]
 bad += [f"{l}: no screen asks for it: {t}" for l, d in own.items() for t in d if t not in used and not any(f'"{t}"' in x for x in [*src.values(), *phones])]
+# What of ours is not needed is the tree's own matter, and stops no package.
+if folder: bad = [x for x in bad if "the released app has it by now" not in x and "no screen asks for it" not in x]
 print("\n".join(bad + [f"{len(used)} texts, {len(missing)} in no table, {len(own)} languages of ours"]))
 sys.exit(1 if missing or bad or len(own) != 10 else 0)
