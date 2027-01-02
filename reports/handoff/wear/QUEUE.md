@@ -301,4 +301,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 88. **Removing one watch without cutting off the others: the members session builds it** (27.16), not the Wear session; its pages are `d_watch.blood`'s, so leave "Remove" and what stands after a key change to it. "Own watches" goes in before it: push it at the owner's yes.
 
+89. **THE ONE TABLE for phone and watch: `reports/watch/ux.md`.** Fourteen rows: what the person sees, taps, who, which version. Your walks judge by it; what can't be done on a system goes into it with its reason, by the relay or by your own commit there. Order: rows 3 and 5 (the one press), 4, then 2, 8, 11, 9 and 10. Two changes against the relay's draft: a code always needs a press; a watch's record never goes by itself, the phone offers it. No closed watch gives without a press until the owner has decided, and nobody prepares that before the facts are there.
+
 ## Done

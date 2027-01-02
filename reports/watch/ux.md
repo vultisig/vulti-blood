@@ -1,0 +1,26 @@
+# Phone and watch: how it has to be
+
+The one place for it, both pairs alike (iPhone and Apple Watch; Android and Wear OS). Every page is judged by this table. Owner's words: "it should just work. Minimal taps, minimal anything."
+
+Rules for every row: one thing to do on a page, one sentence, one button. Never an end without a next step. What the system forbids is said here and not on a page. The picture key and the code stand there from the first moment.
+
+| # | Step | What the person sees and does | Taps: phone, watch | Who | Version |
+|---|---|---|---|---|---|
+| 1 | Install | iPhone: the watch app comes with it. Android: one press opens the watch's own store page (once there is one) | 0 or 1, 0 | local agents | 27.16 |
+| 2 | Add | After an unlock the phone offers the watch it sees: "Unlock with your {watch}?" [Turn on]. The watch: "Unlock {phone} with this watch?" [Yes]. The system's permissions are asked for there, once | 1, 1 | local agents (pages), Wear session | 27.16 |
+| 3 | Unlock | Opening Vulti starts it, without a button; the phone's own check; the watch says "{phone} is asking to unlock" [Unlock]; open | 0, 1 (0 with Vulti open on the watch) | Wear session; local iOS agent | 27.15: one press; 27.16: starts by itself |
+| 4 | It can't help now | One line that says what to do ("Put your watch on", "Unlock your watch", "Bring your watch closer", "Turn on Bluetooth"). It goes on by itself once that is done | 0, 0 | local agents | 27.16 |
+| 5 | A code, on the phone | The same: "{phone} is asking for a code" [Send code] | 0, 1 | as 3 | 27.15 |
+| 6 | A computer asks | Phone and watch both ask; the first answer counts, the other notice goes | 1 in all | Wear session; Apple Watch session | 27.16 |
+| 7 | Lock | From the watch too | 0, 1 | Wear session; Apple Watch session | 27.17 |
+| 8 | Inbox, Settings | One line for this phone's own watch; a fault there has one button. Others: "Other watches (n)" | 0 | local agents ("own watches") | 27.15 or 27.16 |
+| 9 | Remove | That watch alone. "Removing {A}. {B} stays." | 2, 0 | members session | 27.16 |
+| 10 | After a key change | The staying watches are set up again by themselves when they next meet their phone; at most one press | 0 or 1, 0 | members session | 27.16, or 27.17 |
+| 11 | Watch reset, app deleted | The phone notices that the watch doesn't know it any more and offers row 2 in place of an error; the old record goes at the person's press, never by itself | 1, 1 | members session | 27.16 |
+| 12 | New watch, new phone | As row 2 | 1, 1 | as 2 | 27.16 |
+| 13 | Update, restart | Nothing | 0, 0 | upgrade session; Apple Watch session (tests) | tests now |
+| 14 | The watch app | One page: "Ready to unlock {phone}". Above it "Allow notifications" and "Add as complication" until they are done | 0 | Wear session; local iOS agent | 27.15, 27.16 |
+
+**Done** means, row by row: pictures of each page on both pairs, the taps counted, a test. Row 3: from opening to open under 2 s in 9 of 10, and 50 in a row without a failure, worn and near. The phone measures it itself (a local log line, no name, no vault).
+
+**Not decided, and in no build:** an unlock with no press on a closed watch. The owner decides, after the facts on what each system allows. A code always needs a press.
