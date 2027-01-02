@@ -68,7 +68,10 @@ jobs:
           git init -q /tmp/vulti && cd /tmp/vulti && git remote add origin https://github.com/vultisig/vulti
           for i in 1 2 3 4; do git fetch -q --depth 1 --filter=blob:none origin fd40ba83ed9e228facafff53b1f6b2c90b1c0f21 && break; sleep 15; done   # v26.9: release/pins
       - name: The programs
-        run: PATH=/opt/win/py/bin:$PATH checks/windows/runner-build.sh "$RUNNER_TEMP/out"   # the installer reads the font: fontTools
+        # With 27.9's own time, so that these are the very packages of its commit.
+        run: |
+          git fetch -q --depth 1 origin 2d2a42d96d0ba912afa8275117c378fbf9e0fd78; export VB_REV=2d2a42d96d0ba912afa8275117c378fbf9e0fd78; git diff --stat "$VB_REV" HEAD
+          PATH=/opt/win/py/bin:$PATH checks/windows/runner-build.sh "$RUNNER_TEMP/out"
         env: { LICENSE: "${{ github.workspace }}/LICENSE", SYMBOLS: /opt/win/symbols.otf, VULTI_SRC: /tmp/vulti, ONLY: "${{ inputs.only }}" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with: { name: "programs-${{ matrix.arch }}", path: "${{ runner.temp }}/out", retention-days: 1, if-no-files-found: error }
