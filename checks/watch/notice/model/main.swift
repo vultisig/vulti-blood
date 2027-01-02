@@ -29,7 +29,7 @@ func ok(_ what: String, _ yes: Bool) { checks += 1; if !yes { wrong += 1; print(
     func again(_ o: Called.Opening) async { m.phase(.background); Called.next = o; m.phase(.active); await settle() }
     ok("by hand, all", may().count == 4 && !m.ended)
     await again(.notice(.code)); ok("by a notice, its thing", may() == ["cosign_code"] && e.identity() != nil && !m.ended)
-    let joins = await e.hooks.ask("Another"); ok("nobody joins by it", joins == nil)
+    let joins = await e.hooks.ask("Another"); ok("nobody joins by it, or is asked", joins == nil && m.joining == nil)
     e.hooks.event(.refused(asker: 1, reason: "far")); ok("a no is no answer", may() == ["cosign_code"])
     e.hooks.event(.code(asker: 1)); ok("once, at once", may().isEmpty && e.identity() == nil); await settle(); ok("and the page says so", m.ended && !m.ready)
     m.phase(.inactive); m.phase(.active); await settle(); ok("the wrist up again is no new opening", may().isEmpty && m.ended)
