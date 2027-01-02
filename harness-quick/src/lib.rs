@@ -893,6 +893,8 @@ pub mod make {
                 if g.chance(4) { t.secret.clear(); }
                 e.totp = Some(t);
             }
+            // A shared login whose code its owner keeps (`owner_code` of the apps' entry): a code with nothing in it, that stays alone.
+            if g.chance(8) { e.totp = Some(Totp::owner_marker()); }
             if g.chance(20) { e.alt_hosts = (0..1 + g.below(2)).map(|_| sided(g, sites)).collect(); }
             e
         }).collect()

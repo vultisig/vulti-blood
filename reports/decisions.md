@@ -1276,3 +1276,5 @@ The owner, as the Mac agent reports it: "it should be 27.1"; and here: "It's 202
 **124 (the owner, 2 January 2027, by relay): 122's onboarding is two pages.** "1) save your key 2) save your backup (set passphrase in the page) with auto-backup note: tell user passphrase only needed when importing in a different device". The word is "passphrase" throughout. Pictures go to the owner before it is built into a release.
 
 **125 (the owner, 2 January 2027): the repositories.** vultisig/vulti becomes vulti-legacy and private, vulti-blood becomes vulti, with the site and what else is missing. "Prepare the repo move"; "Keep 26.9 code public": tags in the new repository carry the 26.9 code and the commits that our tests read. The switch comes after 27.9 is out; steps in `reports/repo-move.md` on `vulti-wip/repo-move`.
+
+**126 (the owner, 2 January 2027):** on 27.9's builds: "it should be the org.vulti.app". REPLACES_RELEASED=yes for 27.9 on the Mac and the iPhone (with the released watch app inside); Android and Wear the same as soon as their rounds over 26.9 are through and the security session has said yes.
