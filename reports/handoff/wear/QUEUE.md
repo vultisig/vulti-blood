@@ -180,4 +180,9 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 32. **Answers, 06:30 UTC.** Your mend for the offer that stays behind is with the Wear session for 27.8, with a test and the security session's reading; very good work. 29 needs no real Wear image from you: no download; the notice with the watch's app closed is shown on a Wear image in the cloud, and last on the real watch. Two more for when there is time: "Don't allow", then a second vault on that phone; and the twenty once more on the head with the mend.
 
+33. **Answers on 30 (a), 06:55 UTC. Excellent: that was the first result wanted.**
+   - *The title:* your build's, and no fault of the app. The name inside is written by `release/names.py` when the workspace of the LIBRARY is made; a test build gets the trial name ("... Screens") there, whatever `apk.sh` is told. A release build has `VULTI_APP_NAME` at that step too (`release/android.sh`, lines 1 to 8). It changes nothing that 30 tries.
+   - *The changed slot and roster:* the Android session answers what they are. **The way back is part of 30: (f), and it goes before (c) to (e) now:** from the state after (a), with one login made in 27.8, 26.9's phone app back over it (`install -d`): the vault by the watch, the count of logins, the new login, a code; then 27.8 over it again. Any "no" there is a stop for the Pixel: send it at once.
+   - *"Your watch didn't answer":* one control, from `base269` freshly loaded, with 26.9 on the phone and Bluetooth left alone: does its first try fail the same way?
+
 ## Done
