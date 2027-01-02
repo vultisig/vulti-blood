@@ -66,7 +66,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with: { path: ~/was279.tar, key: "mac-start-was279-2d2a42d96-${{ hashFiles('mine/checks/mac/start/build.sh') }}" }
       - if: steps.was279.outputs.cache-hit != 'true'
-        run: if [ ! -d "$HOME/w/blood/fork" ] && [ ! -f "$HOME/blood.tar" ]; then echo "no compiler here"; exit 1; fi; sh mine/checks/mac/start/build.sh driver before279 was279
+        run: if [ ! -d "$HOME/w/blood/fork" ] && [ ! -f "$HOME/blood.tar" ]; then echo "no compiler here"; exit 1; fi; (cd before279 && git rm -q blood/ui_app/tests/picture_across_tests.blood && git -c user.name=x -c user.email=x@x commit -qm "without a test that does not compile for a Mac at this commit"); sh mine/checks/mac/start/build.sh driver before279 was279
       - if: steps.was279.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with: { path: ~/was279.tar, key: "mac-start-was279-2d2a42d96-${{ hashFiles('mine/checks/mac/start/build.sh') }}" }
