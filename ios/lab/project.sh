@@ -41,7 +41,7 @@ if [ "$VB_WATCH" = YES ]; then
 fi
 unset SIGN PROFILES
 VB_IOS_LINK=$(cat "$root/ios/link-flags"); export VB_IOS_LINK
-VB_CAPTURE=$(vb_name CAPTURE) VB_LOOK_NAME=$(vb_name LOOK); export VB_CAPTURE VB_LOOK_NAME     # main.m's cover in the app switcher: whether, and in which colour
+VB_CAPTURE=$(vb_name CAPTURE); export VB_CAPTURE
 # VB_LOOKS=1: the test build that looks for news while it is out of sight, to measure its battery (reports/net/phone-away.md).
 VB_LOOKS_SET='VB_LOOKS_OFF=1' VB_LOOKS_LINK=; [ "${VB_LOOKS:-}" != 1 ] || VB_LOOKS_SET='VB_LOOKS=1' VB_LOOKS_LINK=' -framework BackgroundTasks'; export VB_LOOKS_SET VB_LOOKS_LINK
 case "$([ -n "${VB_PROJECT_ONLY:-}" ] && echo "blood $VB_PIN_BLOOD none" || blood --version)" in
