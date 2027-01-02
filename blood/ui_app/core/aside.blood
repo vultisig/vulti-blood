@@ -37,6 +37,94 @@ fn is_save(unlocked: u64, record: [u8]) -> bool fails { app.call.Fault } {
     }
 }
 
+/// What a run of parts retires before its time. `entries`: what would take the last version of an entry here. `saves`: saves that the vault has not taken in; while there is
+/// one, the vault is not read anew from what came. `of`: the vault. `counted`: `left` changes are still to come. `at`: when something came last; `asked`: when it was asked
+/// what is lacking, for it was quiet; `more`: something came after that. `unread`: it is from a locked device, which cannot put what is deleted last. `marked`: each part
+/// says whether more follow, so no other message ends the run.
+pub struct Early { of: u64 = 0, entries: Vec<Vec<u8>> = [], saves: Vec<Vec<u8>> = [], counted: bool = false, left: u64 = 0, at: u64 = 0, asked: u64 = 0, more: bool = false, unread: bool = false, marked: bool = false }
+pub fn Early.on(e: Early, s: app.App) -> bool { (e.unread || !e.saves.is_empty()) && s.open.there() && e.of == s.open.unlocked }
+pub fn Early.any(e: Early) -> bool { e.unread || !e.saves.is_empty() || !e.entries.is_empty() }
+
+/// The delta without what is retired too early; that, by kind. `last`: the change ends with it.
+fn timely(unlocked: u64, log: u64, delta: [u8], last: bool) -> (Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>) fails { app.call.Fault } {
+    let m = app.link.read(delta)?
+    if !app.has_retired(m) { return (delta.to_vec(), .None, .None) }
+    let tries: u64 = 0
+    let b = loop {
+        try { break app.call.checked(65536, |mut out| mac.log.too_early(unlocked, log, delta, last, mut out))? } catch { e => { if e.why == "closed" && mac.patient.again([unlocked], mut tries) { continue }; fail e } }
+    }
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let entries = i.texts() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "early" } }
+    let saves = i.texts() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "early" } }
+    if entries.is_empty() && saves.is_empty() { return (delta.to_vec(), .None, .None) }
+    let (a, c): (std.Set<str>, std.Set<str>) = (std.Set.new(), std.Set.new())
+    for t in entries { a.insert(t.clone()) }
+    for t in saves { c.insert(t.clone()) }
+    let parts: [Vec<str>; 3] = [[], [], []]
+    for x in m.members("retired") { parts[if a.contains(x.0) { 1u64 } else if c.contains(x.0) { 2u64 } else { 0u64 }].push(x.1.clone()) }
+    let batches = m.raw("batches")
+    m.set("retired", std.bytes.of_str("{${std.text.join(parts[0], ",")}}"))
+    if parts[0].is_empty() { m.drop("batches") }
+    (m.whole(), retired_alone(parts[1], batches), retired_alone(parts[2], batches))
+}
+
+fn retired_alone(some: Vec<str>, batches: Option<Vec<u8>>) -> Option<Vec<u8>> {
+    if some.is_empty() { return .None }
+    let d = app.link.In {}
+    d.set("records", std.bytes.of_str("[]"))
+    d.set("retired", std.bytes.of_str("{${std.text.join(some, ",")}}"))
+    if batches is .Some(x) { d.set("batches", x) }
+    .Some(d.whole())
+}
+/// A part of a run, which `m` brought: what may go into the log now, and whether the run ends with it (`settle`). The rest is kept until then. `delta`: of the message, what may
+/// go in at all.
+pub fn in_time(mut e: Early, unlocked: u64, log: u64, m: app.link.In, delta: [u8], now: u64) -> (Vec<u8>, bool) fails { app.call.Fault } {
+    if e.of != unlocked { e = Early { of: unlocked } }
+    let last = e.ends(m, m.log("delta")?)?
+    let more = if m.has("more") { m.num("more")? } else { 0 }
+    if more != 0 { e.marked = true }
+    if more == LOCKED { e.unread = true }
+    let (rest, entries, saves) = timely(unlocked, log, delta, last)?
+    if entries is .Some(x) { e.entries.push(x.clone()) }
+    if saves is .Some(x) { e.saves.push(x.clone()) }
+    e.at = now
+    e.more = e.asked != 0
+    (rest, last)
+}
+/// What came while the vault was locked. An entry of which nothing came says that the change was cut; then no save is retired by it either. What is left out comes again.
+pub fn of_inbox(unlocked: u64, log: u64, delta: [u8]) -> Vec<u8> fails { app.call.Fault } {
+    let (rest, entries, _) = timely(unlocked, log, delta, false)?
+    if entries.is_some() { rest } else { delta.to_vec() }
+}
+/// Whether that part was the last: it says so, or all that was counted has come.
+fn Early.ends(mut e: Early, m: app.link.In, delta: [u8]) -> bool fails { app.call.Fault } {
+    if m.has("n") { e.counted = true; e.left = m.num("n")? }
+    if e.counted { e.left = e.left.saturating_sub(app.fetching.changes(delta)?) }
+    app.link.one(m, "last") || e.counted && e.left == 0
+}
+/// The run has ended, and all of it has come: what it retired goes in, but for an entry of which nothing came.
+pub fn settle(mut e: Early, unlocked: u64, log: u64, vault: u64) fails { app.call.Fault } {
+    let Early { of, entries, saves, .. } = std.mem.replace(mut e, Early {})
+    if of != unlocked { return }
+    for d in saves { let _ = app.beside.apply(log, vault, d)? }
+    for d in entries { let _ = app.beside.apply(log, vault, timely(unlocked, log, d, true)?.0)? }
+}
+/// A message that is no part of a log came: it stands behind the last one, if nobody said which that is.
+pub fn Early.is_over(e: Early) -> bool { e.any() && !e.marked }
+/// What `more` says of a part that others follow: of an open device, and of a locked one.
+pub const OPEN: u64 = 1
+pub const LOCKED: u64 = 2
+const QUIET: u64 = 3
+const ANSWER: u64 = 30
+/// What is to be done with a run of which nothing more comes, and nobody said that it has ended.
+pub enum Waits { No, Ask, Whole, Gone }
+pub fn Early.waits(e: Early, now: u64) -> Waits {
+    if !e.any() || now < e.at + QUIET { return .No }
+    if e.asked == 0 { return .Ask }
+    if e.more { return .Whole }
+    if now < e.asked + ANSWER { .No } else { .Gone }
+}
+
 /// The open vault gets a part of another device's log. What may go in now.
 pub fn take(mut s: app.App, delta: [u8]) -> Vec<u8> needs { app.device.Disk } fails { app.call.Fault } {
     let (rest, apart) = parted(s.open.unlocked, delta)?

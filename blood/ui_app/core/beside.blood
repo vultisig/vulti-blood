@@ -341,7 +341,8 @@ pub fn merge_inbox_log(s: app.stored.Stored, unlocked: u64) -> Option<Vec<u8>> n
     defer app.call.end(came)
     try {
         let (rest, apart) = app.aside.parted(unlocked, delta_of(came, summary_of(s.log)?)?)?
-        let _ = apply(s.log, s.vault, rest)?
+        // What is retired too early comes again with the next exchange.
+        let _ = apply(s.log, s.vault, app.aside.of_inbox(unlocked, s.log, rest)?)?
         if apart.is_empty() { .Some(b) } else { .None }
     } catch { app.call.Fault { .. } => .None }
 }
