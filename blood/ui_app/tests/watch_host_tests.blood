@@ -186,6 +186,16 @@ test "a session with the device's own identity, one message at a time, and the b
         let again = all(mut r).says
         assert again.len() == 1 && kind(again[0]) == 1
         r.w.phone[0].pending = ""
+        // How long the watch is waited for: three seconds, and between two simulators fourteen, as the released app; a watch that holds the ask, its tap.
+        assert r.w.phone[0].patience() == 3000
+        tell(mut r, app.WATCH_STATE, state(7 | 128))
+        assert r.w.phone[0].patience() == 14000 && r.w.reachable && r.w.trouble == 0
+        r.w.phone[0].held = true
+        assert r.w.phone[0].patience() == 30000
+        r.w.phone[0].held = false
+        tell(mut r, app.WATCH_STATE, state(7))
+        assert r.w.phone[0].patience() == 3000
+        all(mut r)
         // Bluetooth: the token of the check goes on the air.
         let near = app.link.message("near_start")
         near.text("id", "check-1"); near.bytes("ble", [9u8; 16])

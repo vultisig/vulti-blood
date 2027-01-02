@@ -30,7 +30,8 @@ python3 "$vb_root/checks/notices/parts.py" linked ios "$lib/libvulti_fill.a" --p
 own() { sed -n "s/^pub const $1: str = \"\(.*\)\"$/\1/p" "$lib/ws/app/core/own_name.blood"; }
 name=$(own NAME) id=$(own PHONE_ID); [ -n "$id" ] || id=$(own ID)
 shared=$(own SHARED) team=$(own TEAM)
-case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
+# Shut both ways: the released app's id, that one alone, with the owner's switch, and the experiment's without it.
+case "${REPLACES_RELEASED:-}:$id" in yes:org.vulti.app|:org.vulti.blood|:org.vulti.blood.*) ;; *) die "the id $id does not go with REPLACES_RELEASED=${REPLACES_RELEASED:-}" ;; esac
 cc() { xcrun -sdk $sdk clang -target $target -std=c23 -fobjc-arc -fapplication-extension -Oz -Wall -Wextra -Wno-unused-parameter "$@"; }
 head='<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -89,7 +90,9 @@ names=$(xcrun nm -m "$f/VultiFill") && [ -n "$names" ] || die "nm says nothing o
 if printf '%s\n' "$names" | grep 'OBJC_CLASS_\$_ASOneTimeCodeCredentialIdentity' | grep -qv weak; then die "iOS 17.4 could not start it: ASOneTimeCodeCredentialIdentity is not weak"; fi
 # What iOS does not have, or an extension may not ask.
 xcrun nm -u "$f/VultiFill" | grep -E '_(SecCode|SecStaticCode|SecRequirement|IOPM|IOService|proc_pid|NSApplication|NSWorkspace|UIApplicationMain)' && die "that is macOS's, or the app's"
-if grep -raqE "org\.vulti\.(app|mac|shared)|5BP27CHH4Y" "$out/PlugIns" "$out/Frameworks"; then die "a name of the released app is in it"; fi
+# The other one's names: here the released app's; in the released app's place the experiment's and its team's. The Mac's are wrong in both.
+if [ "${REPLACES_RELEASED:-}" = yes ]; then others='org\.vulti\.blood|243DQ8379V'; else others='org\.vulti\.app|5BP27CHH4Y'; fi
+if grep -raoE "org\.vulti\.(mac|shared)|$others" "$out/PlugIns" "$out/Frameworks"; then die "a name of another app is in it"; fi
 if [ $kind = sim ]; then
     codesign --force --sign - "$f"; for x in "$out"/PlugIns/*.appex; do codesign --force --sign - "$x"; done
 elif [ -n "${SIGN:-}" ]; then

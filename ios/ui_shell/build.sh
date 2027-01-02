@@ -23,7 +23,8 @@ mkdir -p "$w" "$o"; "$here/workspace.sh" "$w"; ui=$w/pkg/ui
 # Use the platform identity assembled by release/names.py.
 own() { sed -n "s/^pub const $1: str = \"\(.*\)\"$/\1/p" "$w/app/core/own_name.blood"; }
 name=$(own NAME) id=$(own PHONE_ID); [ -n "$id" ] || id=$(own ID)
-case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
+# Shut both ways: the released app's id, that one alone, with the owner's switch, and the experiment's without it.
+case "${REPLACES_RELEASED:-}:$id" in yes:org.vulti.app|:org.vulti.blood|:org.vulti.blood.*) ;; *) die "the id $id does not go with REPLACES_RELEASED=${REPLACES_RELEASED:-}" ;; esac
 app="$out/$name.app"
 if [ "$sdk" = iphoneos ]; then sh "$here/check-device.sh" "$w"; fi
 (cd "$w" && blood build app --target "$blood" ${VB_PACKAGED:+--strip-blame} --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")

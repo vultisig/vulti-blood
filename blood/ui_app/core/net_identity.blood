@@ -118,6 +118,84 @@ pub fn begin(s: ui_shell.keychain.Store, folder: str) -> Held needs { ui_shell.k
     h
 }
 
+/// The most that is read of it.
+const MOST: u64 = 65536
+
+/// After `begin`, in a build that takes the released app's place: a phone keeps its address on the net over the update. Each half only where this app's store
+/// answered that it has none; `at` is only read. Written and read back as in `begin`. A store that does not answer: this run has what is there, and nothing is written.
+pub fn inherit(s: ui_shell.keychain.Store, mut h: Held, at: str) needs { ui_shell.keychain.Items, std.sys.Fs } {
+    let (net, iroh) = (h.text.is_empty() && (!h.may_keep || misses(s, ACCOUNT)), h.iroh.is_empty() && (!h.may_keep_iroh || misses(s, IROH)))
+    if !net && !iroh { return }
+    let sane = try { let f = std.sys.Fs.lstat(at)?; f.kind is .File && f.len <= MOST } catch { _ => false }
+    if !sane { return }
+    let open = try { std.sys.Fs.read(at)? } catch { _ => return }
+    defer open.zeroize()
+    if net && is_whole(open) {
+        let both = pair_in(open)
+        if !both.is_empty() {
+            if h.may_keep { let b = std.bytes.of_str(both); let _ = lies(s, ACCOUNT, b); b.zeroize() }
+            h.text = both
+        }
+    }
+    if iroh {
+        let key = key_in(open, "iroh_key")
+        if !key.is_empty() {
+            let b = std.bytes.Bytes.with_capacity(64)
+            b.push_str("{\"key\":\"")
+            b.push_str(key)
+            b.push_str("\"}")
+            if h.may_keep_iroh { let _ = lies(s, IROH, b.view_of()) }
+            b.zeroize()
+            h.iroh = key
+        }
+    }
+}
+
+/// It answered, and there is none.
+fn misses(s: ui_shell.keychain.Store, account: str) -> bool needs { ui_shell.keychain.Items } {
+    let b = std.bytes.Bytes.with_capacity(4096)
+    defer b.zeroize()
+    s.read(account, mut b) is .Missing
+}
+
+/// Stored, and the same when it is read back. If not, the next start tries again.
+fn lies(s: ui_shell.keychain.Store, account: str, value: [u8]) -> bool needs { ui_shell.keychain.Items } {
+    if s.set(account, value).error().is_some() { return false }
+    let back = std.bytes.Bytes.with_capacity(4096)
+    defer back.zeroize()
+    s.read(account, mut back) == .Found && std.bytes.eq(back.view_of(), value)
+}
+
+/// SECRET: the two keys alone, in this app's form, in a text of its size. "" if one has a sign that no key has.
+fn pair_in(b: [u8]) -> str {
+    let (key, psk) = (text_in(b, "private_key"), text_in(b, "preshared_key"))
+    defer std.text.zeroize(mut key)
+    defer std.text.zeroize(mut psk)
+    if !plain(key) || !plain(psk) { return "" }
+    let out = std.text.with_capacity(key.len() + psk.len() + 48)
+    out.push("{\"private_key\":\"")
+    out.push(key)
+    out.push("\",\"preshared_key\":\"")
+    out.push(psk)
+    out.push("\"}")
+    out
+}
+fn plain(t: str) -> bool {
+    for i in 0..t.len() { let c = t.byte(i); if c <= ' ' || c > '~' || c == '"' || c == '\\' { return false } }
+    !t.is_empty()
+}
+fn key_in(b: [u8], name: str) -> str {
+    let t = text_in(b, name)
+    if is_key(t) { return t }
+    std.text.zeroize(mut t)
+    ""
+}
+fn text_in(b: [u8], name: str) -> str {
+    let .Some(d) = key_shares.sjson.Doc.parse_text(b, key_shares.sjson.Limits {}) else { return "" }
+    let .Some(v) = d.root().get(name) else { return "" }
+    v.own() ?? ""
+}
+
 /// STAND-IN for the keychain, for a program of test vaults: a file in its folder, as its other keys are. Never a real vault's.
 pub layer Paper(move folder: str): ui_shell.keychain.Items needs { std.sys.Fs, std.os.Libc } {
     fn copy(q: ui_shell.keychain.Query, mut into: std.bytes.Bytes) -> i32 {

@@ -58,6 +58,8 @@ python3 "$here/names.py" "$out/xcode"
 [ "${VB_LOOKS:-}" != 1 ] || python3 "$here/looks.py" "$out/xcode/Info.plist" "$VB_APP_ID"
 if [ "$VB_WATCH" = YES ]; then ln -s "$VULTI_WATCH" "$out/watch"; python3 "$here/watch-plist.py" "$VULTI_WATCH/apple/Watch/Info.plist" "$VB_APP_ID" "$out/xcode/VultiWatch.plist" "$(vb_name NAME)"; fi
 python3 "$root/checks/notices/parts.py" put ios "$out/xcode/notices"
+# The released watch app says nothing itself of whose work is in it: the released app's own list of its parts goes beside ours.
+if [ "$VB_WATCH" = YES ] && [ "$VB_WATCH_CORE" = released ]; then cp "$VULTI_WATCH/site/licences.txt" "$out/xcode/notices/licences-watch.txt"; fi
 python3 "$root/blood/i18n/pack.py" "$words" "$out/xcode/words.pack"
 cp "$words/en.json" "$out/xcode/words/"
 for f in "$root"/ios/ui_shell/watch/usage/*.strings; do
