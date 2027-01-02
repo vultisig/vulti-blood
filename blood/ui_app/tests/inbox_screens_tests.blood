@@ -120,7 +120,7 @@ test "the Inbox of a locked home: what waits, newest first, with no password; on
             let at: u64 = 0
             for l in lines { let .Some(i) = place(u, "\n$l\n") else { std.sys.Stdio.eprintln("not there: $l$u"); assert false; return }; assert i >= at; at = i }
             assert !u.contains(SECRET) && !u.contains("gone.example") && !u.contains("held.example")
-            assert has(u, "AXStaticText Not in your vault on this Mac yet.") && has(u, "AXStaticText Open the vault with your key to save them.") && !u.contains("Saved for")
+            assert has(u, "AXStaticText Not in your vault on this Mac yet.") && has(u, "AXStaticText Unlock the vault to save them.") && !u.contains("Saved for")
             assert has(u, "AXButton Unlock") && has(u, "AXButton Scan") && fits(mut w)
 
             // One reaches the vault meanwhile: its row goes, with no check. One that is saved meanwhile is counted.
@@ -140,7 +140,7 @@ test "the Inbox of a locked home: what waits, newest first, with no password; on
             w.send(.Cancel)
             assert w.s.sheet == .None && w.s.sharing.inbox.is_none() && w.s.fields[app.GET].value == "amb"
             w.s.fields[app.GET].set("")
-            for x in [("Unlock", "keyopen"), ("Scan", "scanning")] {
+            for x in [("Unlock", "namefalse"), ("Scan", "scanning")] {
                 assert w.press("Inbox, 4 pending") == ""
                 w.settle()
                 w.s.main_one = true
@@ -186,7 +186,7 @@ test "one look opens fifty notes and counts the rest; the shared logins' saves a
             assert two.len() == 2 && none == 0 && two[0].name == own && !two[0].shared && two[1].shared && two[1].site == .Some("theirs.example")
             let s = app.App.new(app.words.Words.english())
             assert s.pending_lines(false, true) == ["Saved for their owner.", "their owner gets them at their next unlock."] && s.pending_lines(true, true).len() == 4
-            assert s.pending_lines(true, false)[1] == "Unlock with one of your other devices to save them."
+            assert s.pending_lines(true, false)[1] == "Unlock the vault to save them."
             // A device that has somebody's logins is not reminded.
             assert app.inbox.to_remind(app.inbox.listed()) == (0u64, 0u64)
         }

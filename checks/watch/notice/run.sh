@@ -116,7 +116,9 @@ an old opening decides~if openings == n, may.value == .nothing, !ended~if true
 the press says nothing~        if thing != nil, !front.value, system.reachable { here() }\n~
 each look says it~guard abs(now - heres) >= 3 else { return }~
 a lost word stays lost~                self?.heres = 0\n~
-an early offer is left~, !engine.answerEarly() {~ {
+an early offer is left~if !engine.answerEarly() { here() }~here()
+its word is said once~if !engine.answerEarly() { here() }; again() }~if !engine.answerEarly() { here() } }
+its word goes on from behind~guard front.value, !engine.connected, system.reachable, may.value.open(at: Self.now) else { break }~
 someone joins by a tap~        guard may.value == .all else { return nil }\n~
 B
 echo "notice: $k of $all broken copies caught"; [ "$k" = "$all" ]

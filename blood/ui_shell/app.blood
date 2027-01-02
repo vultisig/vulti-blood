@@ -12,6 +12,7 @@ extern service Mac {
     @objc_class("NSApplication") priv fn app_class() -> objc.ObjcClass
     @objc("sharedApplication") priv fn the_app(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
     @objc("occlusionState") priv fn seen(a: ui_shell.cf.Ref) -> u64
+    @objc("isHidden") priv fn is_hidden(a: ui_shell.cf.Ref) -> bool
     @objc_class("NSRunningApplication") priv fn running_class() -> objc.ObjcClass
     @objc_class("NSFileManager") priv fn files_class() -> objc.ObjcClass
     @objc("runningApplicationsWithBundleIdentifier:") priv fn running(c: objc.ObjcClass, id: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
@@ -98,3 +99,5 @@ pub fn pairing_display(on: bool) needs { Mac, objc.Runtime } {
 /// Nobody can see any part of any window of this app: minimised, covered whole, on another space, or the screen is dark or locked. `ui_shell.lock_on` rings
 /// the bell when it changes.
 pub fn hidden() -> bool needs { Mac } { if Mac.the_app(Mac.app_class()) is .Some(a) { Mac.seen(a) & VISIBLE == 0 } else { false } }
+/// Hide Vulti, or Hide Others of another app. A window that is covered or in the Dock is not that.
+pub fn put_away() -> bool needs { Mac } { if Mac.the_app(Mac.app_class()) is .Some(a) { Mac.is_hidden(a) } else { false } }

@@ -164,6 +164,19 @@ extension MessageLink {
         if thing != nil, !front.value, system.reachable { here() }
         reach()
     }
+    private var saying: Task<Void, Never>?
+    private func again() {
+        if saying != nil { return }
+        saying = Task {
+            for _ in 0..<Self.words {
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                guard front.value, !engine.connected, system.reachable, may.value.open(at: Self.now) else { break }
+                here()
+            }
+            saying = nil
+        }
+    }
+    private nonisolated static let words = 8
     private func hold(_ thing: PhoneAsk.Press) {
         may.value = .tapped(thing, Self.now)
         let n = openings
@@ -173,8 +186,9 @@ extension MessageLink {
         }
     }
 """),
-        ("        else if front.value, identity.value != nil, !engine.connected {", "        else if front.value, identity.value != nil, may.value.open(at: Self.now), !engine.connected, !engine.answerEarly() {"),
-        ("!engine.answerEarly() { system.link.here() }\n", "!engine.answerEarly() { here() }\n"),
+        ("        else if front.value, identity.value != nil, !engine.connected {", "        else if front.value, identity.value != nil, may.value.open(at: Self.now), !engine.connected {"),
+        # Its phone sends nothing to an app that may only be awake: this word is what it waits for.
+        ("!engine.connected { system.link.here() }\n", "!engine.connected { if !engine.answerEarly() { here() }; again() }\n"),
         ("    private func event(_ e: CosignerServe.Event) {\n", "    private func event(_ e: CosignerServe.Event) {\n        ended = may.value == .nothing\n        if case .refused = e {} else { Called.answered() }\n"),
         ("        return trouble ?? helped ?? (connected", "        return trouble ?? helped ?? (ended ? tr(\"Request ended. Open Vulti again\") : connected"),
         ("connected && !noPasscode && trouble == nil }", "connected && !noPasscode && trouble == nil && !ended }"),
