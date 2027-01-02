@@ -23,6 +23,9 @@ func all() -> [(Int, AXUIElement)] {
     return out
 }
 func said(_ e: AXUIElement) -> String { [name(e), text(e, kAXValueAttribute)].filter { !$0.isEmpty }.joined(separator: " = ") }
+func write(_ t: String) {
+    for c in t.utf16 { for down in [true, false] { let k = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)!; var u = c; k.flags = []; k.keyboardSetUnicodeString(stringLength: 1, unicodeString: &u); k.post(tap: .cghidEventTap) }; Thread.sleep(forTimeInterval: 0.03) }
+}
 switch a[1] {
 case "tree": for (d, e) in all() { print(String(repeating: "  ", count: d) + text(e, kAXRoleAttribute) + " " + said(e) + (get(e, kAXEnabledAttribute) as? Bool == false ? " (off)" : "")) }
 case "wait":
@@ -34,13 +37,18 @@ case "wait":
     }
     print("not in \(a[3]) s: \(a[4...].joined(separator: " | "))"); exit(1)
 case "press":
-    let hits = all().map { $0.1 }.filter { name($0) == a[3] && text($0, kAXRoleAttribute) != kAXStaticTextRole }, n = a.count > 4 ? Int(a[4])! : 0
+    let hits = all().map { $0.1 }.filter { (a[3].hasSuffix("*") ? name($0).hasPrefix(a[3].dropLast()) : name($0) == a[3]) && text($0, kAXRoleAttribute) != kAXStaticTextRole }, n = a.count > 4 ? Int(a[4])! : 0
     guard hits.count > n else { print("no \(a[3]) to press (\(hits.count))"); exit(1) }
     let r = AXUIElementPerformAction(hits[n], kAXPressAction as CFString); print("press \(a[3]): \(r == .success ? "done" : "error \(r.rawValue)")"); exit(r == .success ? 0 : 1)
 case "type":
     guard let f = all().map({ $0.1 }).first(where: { name($0) == a[3] && [kAXTextFieldRole, kAXTextAreaRole].contains(text($0, kAXRoleAttribute)) }) else { print("no field \(a[3])"); exit(1) }
     NSRunningApplication(processIdentifier: pid)?.activate(); AXUIElementSetAttributeValue(f, kAXFocusedAttribute as CFString, kCFBooleanTrue); Thread.sleep(forTimeInterval: 0.3)
-    for c in a[4].utf16 { for down in [true, false] { let k = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)!; var u = c; k.keyboardSetUnicodeString(stringLength: 1, unicodeString: &u); k.postToPid(pid) }; Thread.sleep(forTimeInterval: 0.03) }
+    write(a[4])
     print("typed into \(a[3])")
+case "write": write(a[3]); print("written")
+case "key":      // cmd+shift+g, return, escape
+    let parts = a[3].split(separator: "+").map(String.init), codes: [String: CGKeyCode] = ["return": 36, "tab": 48, "escape": 53, "a": 0, "g": 5, "l": 37, "q": 12]
+    var f: CGEventFlags = []; if parts.contains("cmd") { f.insert(.maskCommand) }; if parts.contains("shift") { f.insert(.maskShift) }
+    for down in [true, false] { let k = CGEvent(keyboardEventSource: nil, virtualKey: codes[parts.last!]!, keyDown: down)!; k.flags = f; k.post(tap: .cghidEventTap) }
 default: exit(2)
 }
