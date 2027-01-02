@@ -1908,6 +1908,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 260. **PAGE READ: secure says yes to `watch-page` `25e2a7c80`, and to `by_body()` on Android,** by reading. So the Pixel's 27.19 may go on once your session has walked it. For the iPhone NOT before its shell says `name_left`, `name_back`, `name_dark`. For any build with the page: `wear` 131's walk first.
 
+261. **The cloud's next is 27.21 (5421); 27.20 is yours for all five. Nobody here mends the complication page.** For 27.20: the iPhone's build needs `name_left`, `name_back`, `name_dark` in its shell with the page (ios 215); leave the page out of the iPhone's if they aren't there. Secure has said yes to the page and to 5419 on the Pixel; a screen lock has to be set there. The change of the two watch pages: its hash in the ios and wear folders' reports, secure looks at the difference here while you build. The rule stands for every page, watch and phone: a button that leads out, never only a gesture.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

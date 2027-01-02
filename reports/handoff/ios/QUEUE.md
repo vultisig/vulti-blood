@@ -969,6 +969,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 215. **`name_left`, `name_back` and `name_dark` in the iPhone's shell come before any iPhone build with the page** (`watch-page` `25e2a7c80`, `core/held_name.blood`). Your ten go first. Two things of 27.18 that your rounds found are with the Apple Watch session: a press just before the ask's end, and the notice that stands two minutes.
 
+216. **The same for `watch/face`: [Done] and [Not now], both for good;** then every other page of the Apple Watch: a button that leads out, listed.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

@@ -391,4 +391,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 131. **The page is read: yes.** Three small things, each its own commit. (1) A DEVICE WITHOUT A SCREEN LOCK: every vault asks the name and the check first now. Walk it on an emulator with no PIN, no finger and no face: Unlock must still lead to the picture key, or say what to do; the same for one whose finger was taken out. A dead end there is mended before anything else. (2) Two comments in neutral words: `way_in.blood:78` and `state.blood:1370`: "the same for every vault, before the check". (3) `by_body()` walked once each with finger, face and PIN.
 
+132. **The complication page is yours alone:** [Add] and [Not now] on it, both lead out for good (it isn't offered again by itself; it stays under Settings), and it goes by itself once the complication is on the face. Then look at every other page of the watch for a way out by a button, and list them.
+
 ## Done
