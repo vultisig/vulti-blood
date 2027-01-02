@@ -26,21 +26,27 @@ pub fn size(pages: [Page]) -> u64 {
     n
 }
 
+/// The most that a page's drawing takes: a line's numbers and its operators, and each byte as four digits at most, twice over.
+fn drawn(p: Page, searchable: bool) -> u64 {
+    let n: u64 = 256
+    if searchable {
+        n += p.saved.len()
+        for line in p.text.lines { n += 128 + 8 * line.len() }
+    }
+    n
+}
+
 fn object(mut b: std.bytes.Bytes, mut offsets: Vec<u64>) {
     offsets.push(b.len())
     b.push_str("${offsets.len()} 0 obj\n")
 }
 
-pub fn document(pages: [Page], searchable: bool = true) -> Vec<u8> {
+pub fn document(pages: [Page], searchable: bool = true, date: Option<Stamp> = .None) -> Vec<u8> {
     if pages.is_empty() || pages.len() > 20 || size(pages) > blob.MAX_FILE { return [] }
-    let room = size(pages) + 1024 * (1 + pages.len())
-    if searchable {
-        for p in pages {
-            room += p.saved.len()
-            for line in p.text.lines { room += 256 + line.len() * 8 }
-        }
-    }
-    let b = std.bytes.Bytes.with_capacity(std.num.min(room, blob.MAX_FILE + 1))
+    // All the room at once, here and for each page's text: one that grows leaves what it held in memory that is given back. 20 KB: the font and its map, and the table.
+    let room = size(pages) + 1024 * (1 + pages.len()) + 20 * 1024
+    for p in pages { room += drawn(p, searchable) }
+    let b = std.bytes.Bytes.with_capacity(room)
     let offsets: Vec<u64> = []
     b.push_str("%PDF-1.4\n")
     b.push_bytes([37, 226, 227, 207, 211, 10])
@@ -50,7 +56,9 @@ pub fn document(pages: [Page], searchable: bool = true) -> Vec<u8> {
     b.push_str("<< /Type /Pages /Count ${pages.len()} /Kids [")
     for i in 0..pages.len() { b.push_str("${3 + i * 3} 0 R ") }
     b.push_str("] >>\nendobj\n")
-    let unicode_id = 3 + pages.len() * 3
+    let when = if date is .Some(d) { d.pdf_date() } else { "" }
+    let info_id = 3 + pages.len() * 3
+    let unicode_id = if when.is_empty() { info_id } else { info_id + 1 }
     let font_needed = false
     let blocks: [bool; 256] = [false; 256]
     for p in pages {
@@ -69,7 +77,7 @@ pub fn document(pages: [Page], searchable: bool = true) -> Vec<u8> {
         b.push_str("<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpeg.len()} >>\nstream\n")
         b.push_bytes(p.jpeg)
         b.push_str("\nendstream\nendobj\n")
-        let draw = std.bytes.Bytes.with_capacity(256)
+        let draw = std.bytes.Bytes.with_capacity(drawn(p, searchable))
         defer draw.zeroize()
         draw.push_str("q\n$w 0 0 $h 0 0 cm\n/Im Do\nQ\n")
         if searchable && !p.saved.is_empty() { draw.push_bytes(p.saved) } else if searchable { text_layer(mut draw, p.text, w, h, mut blocks) }
@@ -78,6 +86,10 @@ pub fn document(pages: [Page], searchable: bool = true) -> Vec<u8> {
         b.push_str("<< /Length ${draw.len()} >>\nstream\n")
         b.push_bytes(draw.view_of())
         b.push_str("endstream\nendobj\n")
+    }
+    if !when.is_empty() {
+        object(mut b, mut offsets)
+        b.push_str("<< /CreationDate ($when) >>\nendobj\n")
     }
     if font_needed { unicode_font(mut b, mut offsets, blocks) }
     let start = b.len()
@@ -88,7 +100,8 @@ pub fn document(pages: [Page], searchable: bool = true) -> Vec<u8> {
         for _ in digits.len()..10 { b.push_byte(48) }
         b.push_str("$digits 00000 n \n")
     }
-    b.push_str("trailer\n<< /Size $count /Root 1 0 R >>\nstartxref\n$start\n%%EOF\n")
+    let info = if when.is_empty() { "" } else { " /Info $info_id 0 R" }
+    b.push_str("trailer\n<< /Size $count /Root 1 0 R${info} >>\nstartxref\n$start\n%%EOF\n")
     std.bytes.Bytes.into_vec(move b)
 }
 

@@ -60,3 +60,97 @@ test "PDF scan searchable text uses page coordinates and hex encoding and can be
     assert !std.text.from_utf8_lossy(app.pdf.document(back, false)).contains("3 Tr")
     pages[0].wipe()
 }
+
+/// How often a mark of `wipes_tests` is in this process's memory as a PDF writes text: two digits for each byte. None: it cannot be read here.
+fn left_in_digits() -> Option<u64> needs { std.os.Libc, std.sys.Fs } {
+    let maps = try { std.sys.Fs.read("/proc/self/maps")? } catch { std.sys.IoError { .. } => return .None }
+    let f = try { std.os.Libc.open("/proc/self/mem", 0, 0)? } catch { std.os.Errno { .. } => return .None }
+    let b: [u8; 65536] = [0; 65536]
+    let count: u64 = 0
+    for line in std.text.from_utf8_lossy(maps).split("\n") {
+        let w = line.split(" ")
+        if w.len() < 2 || !w[1].starts_with("rw") || line.contains("[v") { continue }
+        let ends = w[0].split("-")
+        let (at, to) = (app.wipes_tests.hex(ends[0]), app.wipes_tests.hex(ends[1]))
+        while at < to {
+            let n = try { std.os.Libc.pread(f, mut b[0..std.num.min(to - at, b.len())], at.to_i64())? } catch { std.os.Errno { .. } => 0i64 }
+            if n <= 10 { break }
+            let got = n.to_u64()
+            for i in 0..got - 9 {
+                let same = true
+                for k in 0..5 {
+                    let x = app.wipes_tests.MARK[k] - app.wipes_tests.OFF
+                    if b[i + 2 * k] != 48 + x / 16 || b[i + 2 * k + 1] != 48 + x % 16 { same = false; break }
+                }
+                if same { count += 1; b[i] = 0 }
+            }
+            at += if at + got >= to { got } else { got - 9 }
+        }
+    }
+    .Some(count)
+}
+
+test "a PDF that is made leaves nothing of its text in this process's memory, as the page was read and as it was saved" {
+    provide { std.sys.Host, std.os.Libc } {
+        let boxes: Vec<(f64, f64, f64, f64)> = []
+        let lines: Vec<str> = []
+        for i in 0..6u64 { lines.push(app.wipes_tests.secret(0)); boxes.push((0.1, 0.1 * i.to_f64(), 0.9, 0.1 * i.to_f64() + 0.05)) }
+        let read = app.pdf.Page { jpeg: Vec.filled(64, 200), w: 100, h: 100 }
+        read.text.lines = move lines
+        read.text.boxes = move boxes
+        // Every block of letters in use: the longest map.
+        let saved = app.pdf.Page { jpeg: Vec.filled(64, 200), w: 100, h: 100, saved: std.bytes.Bytes.into_vec(app.wipes_tests.bytes(1)), blocks: [true; 256] }
+        // Each in a file of its own: the one grows by its text, the other by its map.
+        let (pages, old) = ([move read], [move saved])
+        let (data, again) = (app.pdf.document(pages), app.pdf.document(old))
+        let there = left_in_digits() ?? { return }
+        // The search finds what is there.
+        assert there >= 6 * app.wipes_tests.FULL
+        for p in mut pages { p.wipe() }
+        for p in mut old { p.wipe() }
+        data.zeroize()
+        again.zeroize()
+        let n = app.wipes_tests.left(2) ?? { return }
+        let digits = left_in_digits() ?? 1
+        std.sys.Stdio.eprintln("left: ${n[0]} ${n[1]}, in digits $digits")
+        assert n[0] == 0 && n[1] == 0 && digits == 0
+    }
+}
+
+test "a saved scan that is cut at any byte or has one changed gives nothing, or pages that make the same file" {
+    let p = ui_shell.picture.Pixels { width: 16, height: 16, rgba: Vec.filled(16 * 16 * 4, 255) }
+    let page = app.pdf.render(p, app.pdf.Edit { auto: false })
+    page.text.lines = ["Invoice 42", "Café"]
+    page.text.boxes = [(0.1, 0.2, 0.6, 0.3), (0.1, 0.4, 0.4, 0.5)]
+    for date in [Option<app.pdf.Stamp>.None, .Some(app.pdf.Stamp { day: app.b.Day { y: 2024, m: 2, d: 29 }, hour: 23, minute: 7 })] {
+        let data = app.pdf.document([page.clone()], true, date)
+        assert app.pdf.reopen(data).len() == 1
+        for n in 0..data.len() { assert app.pdf.reopen(data[..n]).is_empty() }
+        for i in 0..data.len() {
+            let was = data[i]
+            for x in [0u8, 255, was ^ 1, 57] {
+                data[i] = x
+                let (pages, when) = app.pdf.read_scan(data)
+                assert pages.is_empty() || app.pdf.document(pages, true, when) == data
+            }
+            data[i] = was
+        }
+    }
+}
+
+test "PDF scan creation time is optional, replaceable and clearable" {
+    let p = ui_shell.picture.Pixels { width: 48, height: 64, rgba: Vec.filled(48 * 64 * 4, 255) }
+    let page = app.pdf.render(p, app.pdf.Edit {})
+    page.text.lines = ["Café"]
+    page.text.boxes = [(0.1, 0.1, 0.8, 0.2)]
+    let date = app.pdf.Stamp { day: app.b.Day { y: 2024, m: 2, d: 29 }, hour: 23, minute: 7 }
+    let data = app.pdf.document([page.clone()], true, .Some(date))
+    let (opened, found) = app.pdf.read_scan(data)
+    assert found == .Some(date) && opened.len() == 1
+    assert std.text.from_utf8_lossy(data).contains("/CreationDate (D:20240229230700Z)")
+    let next = date.step(2, true).step(3, true)
+    let newer = app.pdf.document(opened, true, .Some(next))
+    assert std.text.from_utf8_lossy(newer).contains("/CreationDate (D:20250228000700Z)")
+    assert !std.text.from_utf8_lossy(newer).contains("20240229")
+    assert app.pdf.document(opened) == app.pdf.document([page])
+}

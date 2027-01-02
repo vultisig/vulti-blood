@@ -65,7 +65,7 @@ final class Phone {
     private static final int KEYS = 1, AGREE = 2, SIGN = 3, PERSON = 4, QUICK = 5, SITE = 7, MAIL = 8, WHEN = 9, SIZE = 10, NUMBER = 11, NAME = 12, REMIND = 13, VERSION = 14,
             WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47, FELT = 48, CAMERA_CURRENT = 49, KEYBOARD = 50, NETWORK = 51, NETWORK_KEEP = 52, UPDATED = 53, BELL = 54, PERMITS = 55, HOLD = 56, LOOKS = 57, WATCH = 60, GUARD = 62, INHERIT = 63, LET_GO = 64, ORPHANED = 65, UNLOCKED = 66;
     // The jobs of START. phone.blood: `start`.
-    private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19, PHOTO_CAMERA = 20, SHUTTER = 21, GALLERY = 22, ALLOW = 23, DELETE = 24, JOIN = 25;
+    private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19, PHOTO_CAMERA = 20, SHUTTER = 21, GALLERY = 22, ALLOW = 23, DELETE = 24, JOIN = 25, READ_OCR = 26;
     // What an answer begins with. phone.blood: `answered`.
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13, BYTES = 10;
     private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15, CHECKED = 16, TAKEN = 17, COPIED = 18;
@@ -208,7 +208,9 @@ final class Phone {
                 case GUARD: return yes(Guard.at(app, read(a).getLong()));
                 case FELT: return yes(feel(a));
                 case WATCH: return Wrist.ask(app, front, a, b);
-                case ASSET: try (InputStream in = app.getAssets().open(text(a))) { return whole(in, 16 << 20, Long.MAX_VALUE); }
+                case ASSET:
+                    if (text(a).startsWith("ocr/")) return models().asset(text(a));
+                    try (InputStream in = app.getAssets().open(text(a))) { return whole(in, 16 << 20, Long.MAX_VALUE); }
                 case CAMERA_CURRENT: return yes(Eye.current(read(a).getLong()));
                 case FRAME: return Eye.frame(read(a).getLong());
                 case FINISH: Eye.finish(read(a).getLong()); return yes(true);
@@ -731,7 +733,7 @@ final class Phone {
             }
             default: beside.execute(() -> {
                 byte[] out;
-                try { out = work(what, a, b); } catch (Exception | OutOfMemoryError e) { out = said(what == PIXELS || what == CODE || what == PAGE || what == PHOTO || what == WRITE || what == WHERE ? NO : FAILED); }
+                try { out = what == READ_OCR ? readOcr(n, a, b) : work(what, a, b); } catch (Exception | OutOfMemoryError e) { out = said(what == PIXELS || what == CODE || what == PAGE || what == PHOTO || what == WRITE || what == WHERE ? NO : FAILED); }
                 wipe(a);
                 wipe(b);
                 done(n, out);
@@ -750,6 +752,65 @@ final class Phone {
             Eye.open(m, n, photo, came -> done(n, said(came)));
         });
         if (!requested) done(n, said(FAILED));
+    }
+
+    private static OcrModels modelFiles;
+    private static synchronized OcrModels models() {
+        if (modelFiles == null) modelFiles = new OcrModels(app.getNoBackupFilesDir());
+        return modelFiles;
+    }
+
+    private static synchronized boolean pendingOcr(long ticket) { return !left.contains(ticket); }
+
+    // Only READ_OCR may ask. Ordinary thumbnails, QR decoding, image-only
+    // PDFs and already searchable pages require no model or network.
+    private static boolean confirmOcr(long ticket) throws InterruptedException {
+        Main owner = front;
+        if (owner == null) return false;
+        long turn = owner.displayTurn;
+        CountDownLatch reply = new CountDownLatch(1);
+        boolean[] yes = {false};
+        String[] said = words(owner, "Download OCR Model", "Download 11.5 MB from GitHub once for searchable PDFs, cards, IDs and passports. Images stay on this device. Text recognition works offline afterwards.", "Download", "Not now");
+        android.app.AlertDialog[] prompt = {null};
+        if (!main.post(() -> {
+            if (!visible(owner, turn) || !pendingOcr(ticket)) { reply.countDown(); return; }
+            try {
+                prompt[0] = new android.app.AlertDialog.Builder(owner)
+                    .setTitle(said[0])
+                    .setMessage(said[1])
+                    .setPositiveButton(said[2], (dialog, button) -> { yes[0] = true; reply.countDown(); })
+                    .setNegativeButton(said[3], null)
+                    .setOnDismissListener(dialog -> reply.countDown()).show();
+            } catch (RuntimeException e) { reply.countDown(); }
+        })) return false;
+        try {
+            while (!reply.await(250, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                if (!visible(owner, turn) || !pendingOcr(ticket)) return false;
+            }
+            return yes[0] && visible(owner, turn) && pendingOcr(ticket);
+        } finally {
+            main.post(() -> { if (prompt[0] != null && prompt[0].isShowing()) prompt[0].dismiss(); });
+        }
+    }
+
+    private static byte[] readOcr(long n, byte[] a, byte[] image) throws Exception {
+        int side = (int) read(a).getLong();
+        boolean barcode = side == 3200;
+        OcrModels files = models();
+        if (!files.ready()) {
+            if (confirmOcr(n)) {
+                try {
+                    files.install((url, limit) -> {
+                        if (!pendingOcr(n)) throw new IOException();
+                        return web(url, limit, false, "User-Agent", "Vulti");
+                    });
+                } catch (IOException e) {
+                    if (!barcode) return said(FAILED);
+                }
+            } else if (!barcode) return said(CANCELLED);
+        }
+        if (!pendingOcr(n)) return said(CANCELLED);
+        return plain(image(image, side));
     }
 
     private static byte[] work(byte what, byte[] a, byte[] b) throws Exception {

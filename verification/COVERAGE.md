@@ -82,7 +82,7 @@ The denominator includes every package manifest under `blood/`, including tools 
 | [picture/tools](../blood/picture/tools/) | — | — | — |
 | [picture_gallery](../blood/picture_gallery/) | [manifest](../harness-picture_gallery/Cargo.toml) | 18 | — |
 | [picture_key](../blood/picture_key/) | [manifest](../harness-picture_key/Cargo.toml) | 18 | — |
-| [pkg_ocr](../blood/pkg_ocr/) | — | 5 | — |
+| [pkg_ocr](../blood/pkg_ocr/) | — | 6 | — |
 | [pkg_zxing](../blood/pkg_zxing/) | — | 6 | — |
 | [pqid](../blood/pqid/) | [3f6bfc16](../harness-pqid/Cargo.toml) | 9 | — |
 | [psl](../blood/psl/) | [manifest](../harness-psl/Cargo.toml) | 4 | — |

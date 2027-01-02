@@ -85,6 +85,14 @@ for f, text in src.items():
         if x: used.setdefault(x, str(f.relative_to(here)))
 # The colours of a vault, looked up by their number.
 for t in re.findall(STR, re.search(r"fn vault_name\(.*?\n\}", (here / "screens/orbit_art.blood").read_text(), re.S)[0]): used.setdefault(t, "screens/orbit_art.blood")
+# A scan's filters and edges, looked up by their number.
+for t in re.findall(STR, re.search(r"const FILTERS: [^=]*= \[(.*?)\]", (here / "screens/pdf_scan.blood").read_text(), re.S)[1]): used.setdefault(t, "screens/pdf_scan.blood")
+for t in re.findall(STR, re.search(r"let edges = \[(.*?)\]", (here / "screens/pdf_view.blood").read_text(), re.S)[1]): used.setdefault(t, "screens/pdf_view.blood")
+for t in re.findall(STR, re.search(r"let names = \[(.*?)\]", (here / "screens/pdf_view.blood").read_text(), re.S)[1]): used.setdefault(t, "screens/pdf_view.blood")
+# What Android's own boxes say, by Phone.words(CONTEXT, "...", "...").
+for f in sorted((here.parents[1] / "android/ui_shell/java/com/vulti/blood").glob("*.java")):
+    for m in re.finditer(rf'\bwords\(\w+, ({STR}(?:, {STR})*)\)', f.read_text()):
+        for t in re.findall(STR, m[1]): used.setdefault(t, f.name)
 # What another system says instead (core/os.blood).
 seam = here / "core/os.blood"
 for n, line in enumerate(seam.read_text().splitlines(), 1):

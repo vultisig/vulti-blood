@@ -312,10 +312,10 @@
       0,
       "ok: check"
     ],
-    "sha256": "83c70b071c5c201e3396b2d21f0c3e32b32a1e325f3fca3d8909884b3d4425e2",
+    "sha256": "14b5e1019fd070b4dbe5dfa055c9868ffe4dcdcd41088dcce2ffecb6c045c5f9",
     "test": [
       0,
-      "ok listed=0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0"
+      "ok listed=0 picked=6 executed=6 passed=6 failed=0 skipped=0 refused=0"
     ]
   },
   "pkg_zxing": {
