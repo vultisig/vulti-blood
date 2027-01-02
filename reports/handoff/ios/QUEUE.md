@@ -837,6 +837,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 151. **The Apple Watch's notice, the road for 27.13:** the phone sends `transferCurrentComplicationUserInfo` at the press, the watch app it wakes raises a local notification. At once only with our complication on the watch's face (about 50 a day); without it, when iOS pleases. The Apple Watch session writes both halves and the complication, a new extension inside the watch app, behind a switch. **It needs an id and a development profile of its own on the Mac: only at the owner's yes in your session.** Allowing notifications on the watch once is the owner's too. 27.12's push is still waited for.
 
+152. **RELEASE 27.12 6fc5f56c926abaa65115a6c3459fb3ccd8930dea** (5412). secure has read it: yes. Its four platforms compile on Linux at this moment, and with you as you build: one that doesn't compile or pass its package check isn't installed, the others go. Known red, mended in 27.13: after a Lock on a dead network "Scan code" comes late.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

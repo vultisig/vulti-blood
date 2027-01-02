@@ -1846,6 +1846,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 233. **How versions go out from 27.12 on.** One hash for every platform, as a line `**RELEASE 27.NN <full hash>**` in all three queues at once; build and install from that line alone, all devices together. A line `**HOLD 27.NN**` stops it, whatever stood before. A hash named anywhere else (a branch, a tip to come) is not a release. 27.12's line is not here yet. The recipe for an Android library on a Mac with the Linux one's machine code is asked for; until then build as you do, `--lto off` if the script takes it.
 
+234. **RELEASE 27.12 6fc5f56c926abaa65115a6c3459fb3ccd8930dea** (5412). secure has read it: yes. Its four platforms compile on Linux at this moment, and with you as you build: one that doesn't compile or pass its package check isn't installed, the others go. Known red, mended in 27.13: after a Lock on a dead network "Scan code" comes late.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
