@@ -425,7 +425,8 @@ pub enum Answer {
     Failed { fault: app.call.Fault }
     /// None: the person said no.
     Inbox { inbox: Option<app.Inbox>, locked: bool }
-    Person { yes: bool, then: Then, asked: bool }
+    /// `body`: with the face or the finger (`Keys.by_body`).
+    Person { yes: bool, then: Then, asked: bool, body: bool }
     Reckoned { given: app.shares.Given }
     Lists { lists: Vec<app.relay.List> }
     /// SECRET: sites and usernames.
@@ -801,11 +802,12 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
             .Reckoned { given: app.shares.reckon(version, state, b, now, ranges)? }
         }
         .Person { reason, then, counts } => {
-            if counts { return .Person { yes: true, then: move then, asked: false } }
+            if counts { return .Person { yes: true, then: move then, asked: false, body: false } }
             let yes = app.device.Keys.person(reason)
+            let body = yes && app.device.Keys.by_body()
             // The key's work is another job's, or the next turn's.
             if yes { app.device.Keys.keep() }
-            .Person { yes, then: move then, asked: true }
+            .Person { yes, then: move then, asked: true, body }
         }
         .Lists { plans, at } => {
             let all = move plans
@@ -856,8 +858,8 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
     if a is .KeyCopy { .. } { if move a is .KeyCopy { file } { s.picture_done(move file) }; return }
     if a is .KeyCame { .. } { if move a is .KeyCame { n, pixels } { s.key_read_back(n, move pixels) }; return }
     if a is .Person { .. } {
-        if move a is .Person { yes, then, asked } {
-            if yes && asked { s.checked() }
+        if move a is .Person { yes, then, asked, body } {
+            if yes && asked { s.checked(); s.by_body(body) }
             let on_page = then is .Rename { .. }
             let went: Result<(), app.call.Fault> = try s.after_check(yes, move then)
             // A run says what is wrong where it is (`App.trouble`); Rename on its page.

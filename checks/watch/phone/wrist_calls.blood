@@ -47,7 +47,7 @@ pub fn vb_mac_test_wrist(h: u64, op: u64, a: [u8], now: u64, mut out: [u8]) -> i
     let b = std.bytes.Bytes.with_capacity(65536)
     defer b.zeroize()
     let there = std.hot.try_with_box_mut<Held, bool>(h, |mut x| {
-        provide { Soft(x.secret.clone(), x.point.clone(), x.seed.clone()), key_shares.System } { if op < 19 { run(mut x.phone, op, a, now, mut b) } else { help(mut x.asking, mut x.helper, op, a, mut b) } }
+        provide { Soft(x.secret.clone(), x.point.clone(), x.seed.clone()), key_shares.System } { if op < 19 || op == 27 { run(mut x.phone, op, a, now, mut b) } else { help(mut x.asking, mut x.helper, op, a, mut b) } }
         true
     })
     if there.is_none() { return mac.held.CLOSED }
@@ -76,7 +76,9 @@ fn run(mut p: app.wrist.Phone, op: u64, a: [u8], now: u64, mut b: std.bytes.Byte
         6 => { let (share, vault, epoch) = (i.u64() ?? 0, i.u64() ?? 0, i.u32() ?? 0); p.unlock(share, vault, epoch, i.text() ?? "", now) }
         7 => { let unlocked = i.u64() ?? 0; let entries = i.bytes() ?? []; defer entries.zeroize(); let home = i.text() ?? ""; p.give_pieces(unlocked, entries, home, i.bytes() ?? []) }
         8 => { let entry = i.text() ?? ""; if i.totp() is .Some(t) { let x = t; p.code(entry, x, now); std.text.zeroize(mut x.secret) } }
-        9 => {
+        9 | 27 => {
+            // 27: its record before, for one that is set up again under its own number.
+            let kept: Option<app.cosigners.Entry> = if op == 27 { app.cosigners.one(i.text() ?? "") } else { .None }
             let (share, vault, unlocked, me, epoch) = (i.u64() ?? 0, i.u64() ?? 0, i.u64() ?? 0, i.byte() ?? 0, i.u32() ?? 0)
             let owners = ids(mut i)
             let names: Vec<(u8, str)> = []
@@ -84,7 +86,9 @@ fn run(mut p: app.wrist.Phone, op: u64, a: [u8], now: u64, mut b: std.bytes.Byte
             let (vault_key, decoy) = (i.bytes() ?? [], i.bytes() ?? [])
             let mark = i.text() ?? ""
             let (taken, entries) = (i.bytes() ?? [], i.bytes() ?? [])
-            if p.add(app.wrist.Vault { share, vault, unlocked, me, epoch, owners, names, vault_key, decoy, mark, taken, entries }) is .Some((id, seed)) { let x = seed; b.push_byte(id); mac.wire.put_bytes(mut b, x); x.zeroize() }
+            let of = app.wrist.Vault { share, vault, unlocked, me, epoch, owners, names, vault_key, decoy, mark, taken, entries }
+            let new: Option<(u8, Vec<u8>)> = if kept is .Some(e) { if p.add_again(move of, e) is .Some(x) { .Some((e.id, x)) } else { .None } } else { p.add(move of) }
+            if new is .Some((id, seed)) { let x = seed; b.push_byte(id); mac.wire.put_bytes(mut b, x); x.zeroize() }
         },
         10 => p.offer_watch(i.byte() ?? 0, now)
         11 => p.part(a, now)
@@ -116,6 +120,8 @@ fn put(mut b: std.bytes.Bytes, move n: app.wrist.News) {
         .NoUnlock => b.push_byte(6)
         .Code { frame, id, name } => { let x = frame; b.push_byte(7); b.push_bytes(x); x.zeroize(); b.push_byte(id); mac.wire.put_text(mut b, name) }
         .NoCode => b.push_byte(8)
+        .Held => b.push_byte(13)
+        .Refused => b.push_byte(14)
         .Declined => b.push_byte(9)
         .Part { id, seed, key, pin, name } => { let x = seed; b.push_byte(10); b.push_byte(id); mac.wire.put_bytes(mut b, x); x.zeroize(); mac.wire.put_bytes(mut b, key); mac.wire.put_bytes(mut b, pin); mac.wire.put_text(mut b, name) }
         .Added { id, pin, key, name, epoch } => { b.push_byte(11); b.push_byte(id); mac.wire.put_bytes(mut b, pin); mac.wire.put_bytes(mut b, key); mac.wire.put_text(mut b, name); b.push_u32_le(epoch) }

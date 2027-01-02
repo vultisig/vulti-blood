@@ -13,7 +13,7 @@ for how in "--rust" "--floor 10.4"; do
     if python3 "$n/put.py" "$w" > /dev/null 2>&1; then echo "WRONG: put twice"; exit 1; fi
     for f in "$w"/apple/Watch/*.swift; do swiftc -frontend -parse -swift-version 5 "$f"; done
     python3 "$root/watch/words-watch-local.py" "$w" -o "$d/words" > "$d/said" 2>&1 || { tail -5 "$d/said"; exit 1; }
-    for l in "$d"/words/words/*.json; do grep -q "Tap to approve" "$l" && grep -q "is asking to unlock Vulti" "$l" && grep -q "is asking for a code" "$l" && grep -q "Request ended. Open Vulti again" "$l" || { echo "WRONG: $l lacks a text"; exit 1; }; done; rm -rf "$d/words"
+    for l in "$d"/words/words/*.json; do grep -q "is asking to unlock" "$l" && grep -q "is asking for a code" "$l" && grep -q "Request ended. Open Vulti again" "$l" || { echo "WRONG: $l lacks a text"; exit 1; }; done; rm -rf "$d/words"
 done
 build() { # the folder with the two files -> $d/run
     { echo 'import Foundation'; cat "$1/PhoneAsk.swift"; grep -v '^    @objc(' "$1/Called.swift"; } > "$d/Notice.swift"
@@ -49,8 +49,13 @@ an old ask is shown~PhoneAsk.swift~now - at <= holds, ~
 an ask from the future~PhoneAsk.swift~, at - now <= 5~
 any length of number~PhoneAsk.swift~(1...64).contains($0.utf8.count)~true
 in front too~Called.swift~WKApplication.shared().applicationState != .active, ~
-the notices pile up~Called.swift~            // One at a time.\n            center.removeAllDeliveredNotifications()~
-an end takes all away~Called.swift~center.removeDeliveredNotifications(withIdentifiers: [over])~center.removeAllDeliveredNotifications()
+the notices pile up~Called.swift~            Self.clear({ $0 != ask.id }) {~            Self.clear({ _ in false }) {
+the new one does not wait for the old one to go~Called.swift~            center.getDeliveredNotifications { _ in then() }~            then()
+one on its way is not taken back~Called.swift~            if !soon.isEmpty { center.removePendingNotificationRequests(withIdentifiers: soon) }~            _ = soon
+a task is held as long as the link says~Called.swift~if let i = tasks.firstIndex(where: { $0 === w }) { tasks.remove(at: i).setTaskCompletedWithSnapshot(false) } }~}
+a notice stays after its end~Called.swift~        clear({ _ in true }, then: then)~        then()
+a notice goes at any wake~Called.swift~if let at = r?["at"] as? Double, abs(Date().timeIntervalSince1970 - at) < stands - 1 { then(); return }~_ = r
+an end takes all away~Called.swift~            Self.clear { $0 == over }~            Self.clear { _ in true }
 the task goes back before the notice is given~Called.swift~guard giving == 0, ~guard 
 the task is kept~Called.swift~        all.forEach { $0.setTaskCompletedWithSnapshot(false) }~
 the link's later quiet is not heard~Called.swift~Called.one?.finish() } }~_ = 0 } }
@@ -60,16 +65,30 @@ the count is forgotten~Called.swift~return p.takes(Date().timeIntervalSince1970)
 a tap counts as by hand~Called.swift~        tapped = Date(); tappedFor = WKApplication.shared().applicationState == .active ? nil : thing~        tappedFor = thing
 a tap counts for two openings~Called.swift~one.tappedFor = nil; ~
 a tap that was told late counts for the next~Called.swift~WKApplication.shared().applicationState == .active ? nil : thing~thing
-a tap says another thing~Called.swift~        WatchModel.one.tapped(thing)~        WatchModel.one.tapped(.unlock)
-a notice of now holds nobody~Called.swift~at <= now && now - at < 60 ? .notice(thing) : .unsaid~.hand
-an old notice holds as a new one~Called.swift~at <= now && now - at < 60 ? .notice(thing) : .unsaid~.notice(thing)
+a tap says another thing~Called.swift~        WatchModel.one.tapped(thing)~        WatchModel.one.tapped(thing.map { PhoneAsk.Press(thing: .unlock, id: $0.id) })
+a notice of now holds nobody~Called.swift~at <= now && now - at < 60 ? .notice(PhoneAsk.Press(thing: thing, id: id)) : .unsaid~.hand
+an old notice holds as a new one~Called.swift~at <= now && now - at < 60 ? .notice(PhoneAsk.Press(thing: thing, id: id)) : .unsaid~.notice(PhoneAsk.Press(thing: thing, id: id))
 one that was ended still holds~Called.swift~if UserDefaults.standard.dictionary(forKey: Self.last)?["id"] as? String == over~if false
-a code's tap lets an unlock through~PhoneAsk.swift~return ask == "cosign_code" && now < until~return now < until
-for ever~PhoneAsk.swift~return ask == "cosign_unlock" && now < until~return ask == "cosign_unlock"
+a code's tap lets an unlock through~PhoneAsk.swift~return ask == (press.thing == .unlock ? "cosign_unlock" : "cosign_code") && ~return 
+for ever~PhoneAsk.swift~ && call == press.id && now < until~ && call == press.id
+a press is for any ask of its kind~PhoneAsk.swift~ && call == press.id~
+a wiped one is a yes~Called.swift~else { done(); return }~else { Task { @MainActor in Called.one?.opened(by: thing) }; done(); return }
+the phone's end of its call ends the press~Called.swift~            // A press stays:~            if tappedFor?.id == over { tappedFor = nil } // A press stays:
+the press loses its number~Called.swift~id: r.identifier) }~id: "") }
 more than once~PhoneAsk.swift~self == .all ? .all : .nothing~self
-over for five minutes only~PhoneAsk.swift~if quiet || ~if 
-a clock set back~PhoneAsk.swift~.map { min($0, now) }~
-the person is asked each time~Called.swift~        asked = true~
+one ask has two notices~Called.swift~ UserDefaults.standard.string(forKey: Self.given) != ask.id,~
+over for good~PhoneAsk.swift~until = now + (silences > 1 ? Self.long : Self.short) }~until = now + 9e9 }
+a second silence as short~PhoneAsk.swift~until = now + (silences > 1 ? Self.long : Self.short) }~until = now + Self.short }
+no silence after three~PhoneAsk.swift~if shown.count >= Self.most {~if false {
+a tap alone sets it back~Called.swift~        WatchModel.one.tapped(thing)~        Self.answered(); WatchModel.one.tapped(thing)
+the older word stays~Called.swift~        UserDefaults.standard.removeObject(forKey: "noticesOver")~
+an answer sets nothing back~Called.swift~static func answered() { one?.pace = PhoneAsk.Pace() }~static func answered() {}
+a clock set back~PhoneAsk.swift~            until = min(until, now + (silences > 1 ? Self.long : Self.short))\n~
+the button does not open the app~Called.swift~options: [.foreground, .authenticationRequired]~options: [.authenticationRequired]
+a locked watch takes the press~Called.swift~[.foreground, .authenticationRequired]~[.foreground]
+the notice has no button~Called.swift~; c.categoryIdentifier = ask.thing.rawValue~
+the buttons are the other's~Called.swift~one(.unlock, tr("Unlock"))~one(.unlock, tr("Send code"))
+not allowed is not said~Called.swift~WatchModel.one.silent = !yes~_ = yes
 B
 while IFS='~' read -r what a b; do
     all=$((all + 1)); A=$a B=$b python3 - "$M" "$d/Bad.swift" <<'P'

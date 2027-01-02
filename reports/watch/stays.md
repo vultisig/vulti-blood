@@ -20,11 +20,11 @@ At an unlock the phone doesn't say that the watch was left out: it goes straight
 
 One line in the phone's log, once for each unlock: milliseconds since the press, a step that was not reached is "-".
 
-    watch unlock, ms: name 400, notice sent 400, notice there 800, watch there 3200, asked 3200, check -, answer 3200, open 4200, opened
+    watch unlock, ms: name 400, notice sent 400, notice there 800, watch there 3200, asked 3200, check -, answer 3200, answered
 
 (That one is from a test.) No name, no vault, the same for vault and decoy; written to no file and sent to nobody: `os_log` at "info", which the system keeps in
 memory. To read it on a Mac: `log stream --level info --predicate 'eventMessage BEGINSWITH "watch unlock"'`, or Console with info messages on. One that ends
-"not opened by the watch" comes 50 s after the press.
+"not answered by the watch" comes 50 s after the press. It stops at the answer, before the vault is read: how long that takes says how much is in it (secure).
 
 **A fault found by it:** the phone's clock for the watch went on only with a drawn frame. After a quiet lock screen the press of Unlock was timed from the last
 frame, so the 40 s of the notice could be over before they began, and it was sent only once the name was given. Mended for the iPhone. Android has the same line
@@ -41,5 +41,7 @@ in `android/ui_shell/entry.blood`.
 | Reading the share | Its class is readable while the device is unlocked; that says nothing of the front. How this goes with a watch on the wrist is not said |
 | Knowing that it is worn | No interface is known that says whether Wrist Detection is on (26.9's SPEC 6.35 says the same, unverified) |
 
-**The nearest thing:** the notice and one tap, or the watch app in front already: then nothing is pressed. So row 3 of `ux.md` is as good as Apple allows with the check
+**The nearest thing:** the notice and one press of its button, [Unlock] or [Send code]. Apple's double tap of two fingers presses a notice's first button ("the system selects
+the first nondestructive action", Human Interface Guidelines, Notifications; Series 9, Ultra 2 and later), so there nothing is touched. Or the watch app is in front already: then
+nothing is pressed at all; the watch's Settings, General, Return to Clock, Vulti, Custom, After 1 hour should keep it there for longer (Apple's guide; not tried). So row 3 of `ux.md` is as good as Apple allows with the check
 as it is. Without UWB a Bluetooth check behind may be possible on Series 6 and later; it can be relayed, and it is not proposed.

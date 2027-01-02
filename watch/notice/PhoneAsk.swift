@@ -6,6 +6,9 @@
 struct PhoneAsk: Sendable, Equatable {
     enum Thing: String, Sendable { case unlock, code }
     let id: String, thing: Thing
+    /// What a press on the notice says yes to: that thing, for that one ask. The phone repeats the number in its sealed question.
+    struct Press: Sendable, Equatable { let thing: Thing, id: String }
+    var press: Press { Press(thing: thing, id: id) }
     /// So long the phone holds its ask. An older one shows nothing: nobody waits for it any more.
     static let holds = 30.0
 
@@ -19,17 +22,20 @@ struct PhoneAsk: Sendable, Equatable {
     static func over(_ m: [String: Any]) -> String? { m["t"] as? String == "over" ? id(m) : nil }
     private static func id(_ m: [String: Any]) -> String? { (m["id"] as? String).flatMap { (1...64).contains($0.utf8.count) ? $0 : nil } }
 
-    /// Who has the phone could ask until somebody taps to be left alone: three notices in five minutes, then none until the app is opened by hand.
+    /// Who has the phone could ask until somebody taps to be left alone. Three notices within ten minutes: none for five minutes. Three more after that: none for an hour,
+    /// and so each time, until the watch has given an answer or the app was opened by hand. Never for good.
     struct Pace: Equatable {
-        static let most = 3, within = 300.0
-        /// When the last ones were shown, and whether it is over with them.
-        var shown: [Double] = [], quiet = false
-        /// One more, at `now`? Counted if so.
+        static let most = 3, within = 600.0, short = 300.0, long = 3600.0
+        /// When the last ones were shown; until when there is none, 0: there may be; and how often that was so.
+        var shown: [Double] = [], until = 0.0, silences = 0
+        /// One more, at `now`? Counted if so, whatever becomes of it.
         mutating func takes(_ now: Double) -> Bool {
-            // A clock that was set back counts as now.
-            shown = shown.map { min($0, now) }.filter { now - $0 < Self.within }
-            if quiet || shown.count >= Self.most { quiet = true; return false }
-            shown.append(now)
+            // A clock that was set back makes no silence longer than it is.
+            until = min(until, now + (silences > 1 ? Self.long : Self.short))
+            if now < until { return false }
+            until = 0
+            shown = shown.map { min($0, now) }.filter { now - $0 < Self.within } + [now]
+            if shown.count >= Self.most { shown = []; silences += 1; until = now + (silences > 1 ? Self.long : Self.short) }
             return true
         }
     }
@@ -37,7 +43,7 @@ struct PhoneAsk: Sendable, Equatable {
     /// `phone`: as the watch has its name.
     func line(_ phone: String) -> String {
         switch thing {
-        case .unlock: return tr("{0} is asking to unlock Vulti", phone)
+        case .unlock: return tr("{0} is asking to unlock", phone)
         case .code: return tr("{0} is asking for a code", phone)
         }
     }
@@ -46,14 +52,13 @@ struct PhoneAsk: Sendable, Equatable {
 /// What the watch answers, by how its app came to the front. By hand: everything, as ever. By a notice: the one thing that it named, once, within the time that the phone
 /// holds its ask; then nothing, until the app is opened again.
 enum Held: Sendable, Equatable {
-    case all, only(PhoneAsk.Thing, until: Double), nothing
+    case all, only(PhoneAsk.Press, until: Double), nothing
 
-    /// `ask`: what the phone's message is called (`CosignerServe.asks`). Joining again and the pieces belong to an app that was opened by hand.
-    func allows(_ ask: String, at now: Double) -> Bool {
+    /// `ask`: what the phone's message is called (`CosignerServe.asks`); `call`: the notice that it says it gave. Joining again and the pieces belong to an app that was opened by hand.
+    func allows(_ ask: String, _ call: String?, at now: Double) -> Bool {
         switch self {
         case .all: return true
-        case .only(.unlock, let until): return ask == "cosign_unlock" && now < until
-        case .only(.code, let until): return ask == "cosign_code" && now < until
+        case .only(let press, let until): return ask == (press.thing == .unlock ? "cosign_unlock" : "cosign_code") && call == press.id && now < until
         case .nothing: return false
         }
     }
@@ -67,5 +72,5 @@ enum Held: Sendable, Equatable {
     }
     /// It has answered.
     var answered: Held { self == .all ? .all : .nothing }
-    static func tapped(_ thing: PhoneAsk.Thing, _ now: Double) -> Held { .only(thing, until: now + PhoneAsk.holds) }
+    static func tapped(_ press: PhoneAsk.Press, _ now: Double) -> Held { .only(press, until: now + PhoneAsk.holds) }
 }

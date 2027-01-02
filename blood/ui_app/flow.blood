@@ -447,7 +447,11 @@ const KEYSTORE_COUNTS: u64 = 10
 /// The person has said yes, now.
 pub fn App.checked(mut s: App) { if !s.sharing.auto.leave.away { s.check_at = s.now } }
 /// The last check counts no more: Lock, the app is left, another one is in front.
-pub fn App.check_over(mut s: App) { s.check_at = 0; s.check_asked = 0 }
+pub fn App.check_over(mut s: App) { s.check_at = 0; s.check_asked = 0; s.body_at = 0 }
+/// Whether the yes of just now was the face's or the finger's. One by the PIN ends what the one before it was good for.
+pub fn App.by_body(mut s: App, body: bool) { s.body_at = if body && !s.sharing.auto.leave.away { s.now } else { 0 } }
+/// Whether it was, less than two minutes ago, with the app in front ever since and nothing locked: a watch may then be asked without a press there.
+pub fn App.body_holds(s: App) -> bool { s.body_at != 0 && s.now >= s.body_at && s.now - s.body_at < CHECK_COUNTS }
 /// Whether it does still. `key`: what comes needs one of this device's keys.
 pub fn App.check_holds(s: App, key: bool) -> bool {
     s.check_at != 0 && s.now >= s.check_at && s.now - s.check_at < (if key && s.words.os == .Android { KEYSTORE_COUNTS } else { CHECK_COUNTS })

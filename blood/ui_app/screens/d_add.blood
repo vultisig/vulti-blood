@@ -15,7 +15,7 @@ fn device_ends(s: app.App) -> Vec<str> {
     let of = s.open.stored
     let out: Vec<str> = [s.t(if of.no_code() { "Your picture will stop working." } else if of.one_device() { "Your code and key will stop working." }
         else if of.roster.len() == 2 { "Your emergency key will stop working." } else { "Replaces a lost device. The lost device can no longer unlock the vault." })]
-    let watch = watch_line(s)
+    let watch = if of.roster.len() > 2 { watch_line_lost(s) } else { watch_line(s) }
     if !watch.is_empty() { out.push(move watch) }
     out
 }
