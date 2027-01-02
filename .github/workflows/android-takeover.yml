@@ -13,7 +13,8 @@ concurrency:
   cancel-in-progress: true
 env:
   VT: /opt/vt-gate
-  OURS: 60619c3ce8b52313bd718efb79ba6917565a41a5   # the program of 27.6
+  # The program of 27.6, and the commit whose rounds count (vulti-wip/android-takeover).
+  OURS: 60619c3ce8b52313bd718efb79ba6917565a41a5 0c9e406a9d8e63ea54d9bd96413bde33e03cffd5
 jobs:
   packages:
     runs-on: ubuntu-24.04
@@ -27,7 +28,7 @@ jobs:
         with: { path: /tmp/maker, key: "takeover-269-${{ hashFiles('checks/android/takeover/build-269.sh', 'checks/android/takeover/build-clip.sh', 'checks/android/takeover/Maker.kt.txt', 'checks/android/takeover/clip/*') }}" }
       - id: ours
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
-        with: { path: /tmp/ours, key: "takeover-ours-${{ env.OURS }}-${{ hashFiles('checks/android/takeover/build-*', 'checks/android/takeover/Maker.kt.txt', 'checks/android/takeover/clip/*') }}" }
+        with: { path: /tmp/ours, key: "takeover-ours-${{ env.OURS }} ${{ hashFiles('checks/android/takeover/build-*', 'checks/android/takeover/Maker.kt.txt', 'checks/android/takeover/clip/*') }}" }
       - if: steps.maker.outputs.cache-hit != 'true' || steps.ours.outputs.cache-hit != 'true'
         name: Google's SDK and NDK of release/pins
         run: checks/android/takeover/tools.sh /tmp/to/sdk-tools
@@ -57,9 +58,9 @@ jobs:
         run: |
           checks/ci/tools.sh; . "$VT/env.sh"; export JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH"
           [ -e /usr/lib/x86_64-linux-gnu/libLLVM.so.20.1 ] || { sudo apt-get update -qq; sudo apt-get install -y -qq libllvm20 > /dev/null; }
-          git fetch -q --depth 1 origin "$OURS"; git worktree add -q --detach /tmp/to/tree "$OURS"; mkdir -p /tmp/ours
-          cmp release/pins /tmp/to/tree/release/pins || echo "the pins of $OURS are others"
-          WORDS=/tmp/maker/words checks/android/takeover/build-ours.sh /tmp/to/sdk-tools /tmp/maker/test.jks /tmp/ours/ours.apk /tmp/to/tree
+          mkdir -p /tmp/ours; for c in $OURS; do
+            git fetch -q --depth 1 origin "$c"; git worktree add -q --detach /tmp/to/tree "$c"; cmp release/pins /tmp/to/tree/release/pins || echo "the pins of $c are others"
+            WORDS=/tmp/maker/words checks/android/takeover/build-ours.sh /tmp/to/sdk-tools /tmp/maker/test.jks "/tmp/ours/$c.apk" /tmp/to/tree; git worktree remove --force /tmp/to/tree; done
       - if: steps.ours.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with: { path: /tmp/ours, key: "${{ steps.ours.outputs.cache-primary-key }}" }
@@ -67,7 +68,13 @@ jobs:
     needs: packages
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { api: [36d], what: [rounds, kills] } }   # 36d, 34d, 31d once it works
+    strategy:
+      fail-fast: false
+      max-parallel: 1   # while the gate needs the machines
+      matrix:
+        ours: [60619c3ce8b52313bd718efb79ba6917565a41a5, 0c9e406a9d8e63ea54d9bd96413bde33e03cffd5]
+        api: [36d]      # and 34d, 31d once it works
+        what: [rounds, kills]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
@@ -77,10 +84,10 @@ jobs:
         with: { path: /tmp/ours, key: "${{ needs.packages.outputs.ours }}", fail-on-cache-miss: true }
       - name: The emulator
         run: |
-          mkdir /tmp/w && cp /tmp/maker/*.apk /tmp/ours/ours.apk /tmp/w/; sha256sum /tmp/w/*
+          mkdir /tmp/w && cp /tmp/maker/*.apk /tmp/w/; cp /tmp/ours/${{ matrix.ours }}.apk /tmp/w/ours.apk; sha256sum /tmp/w/*
           sudo chmod 666 /dev/kvm && checks/ci/emulator.sh get /tmp/a ${{ matrix.api }} && SCREEN=720x1600x280 checks/ci/emulator.sh boot /tmp/a ${{ matrix.api }}
       - name: ${{ matrix.what }}
-        run: echo "ours is $OURS"; ADB=/tmp/a/sdk/platform-tools/adb ANDROID_SERIAL=emulator-5554 checks/android/takeover/${{ matrix.what }}.sh /tmp/w
+        run: echo "ours is ${{ matrix.ours }}"; ADB=/tmp/a/sdk/platform-tools/adb ANDROID_SERIAL=emulator-5554 checks/android/takeover/${{ matrix.what }}.sh /tmp/w
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
-        with: { name: "seen-${{ matrix.api }}-${{ matrix.what }}", path: /tmp/w/seen, retention-days: 3 }
+        with: { name: "seen-${{ matrix.ours }}-${{ matrix.api }}-${{ matrix.what }}", path: /tmp/w/seen, retention-days: 3 }

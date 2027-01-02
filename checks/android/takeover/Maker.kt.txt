@@ -46,9 +46,9 @@ class Maker : androidx.fragment.app.FragmentActivity() {
                 show(i, s); s.lock()
                 if (i == 1) say("kept ${homes.keepNew(home)}")
             }
-            homes.bringToFront(0)
+            homes.bringToFront(0); net()
         } else {
-            say("homes ${homes.all.map { it.number }} front ${homes.front.number}")
+            net(); say("homes ${homes.all.map { it.number }} front ${homes.front.number}")
             for (home in homes.all) {
                 val i = home.number
                 val key = Emergency.open(File(filesDir, "code$i.txt").readText(), pass); ask()
@@ -60,6 +60,14 @@ class Maker : androidx.fragment.app.FragmentActivity() {
                 say("home $i get ${home.quick.find("site3.example").map { it.username + "|" + it.password }}")
             }
         }
+    }
+    /** The phone's own address on the net, by the released engine: made by it where there is none, with iroh's half as its first use of iroh would add it. No network is used. */
+    private fun net() {
+        val files = HomeDirs.of(this); TailcatNode.of(files)?.address()
+        val id = TailcatIdentity.fromBytes(files.loadTailcat()) ?: return say("net none")
+        if (id.irohKey == null) files.saveTailcat(TailcatIdentity(id.privateKey, id.presharedKey, id.address, id.at, IrohNode.newKey()).toBytes())
+        val now = TailcatIdentity.fromBytes(files.loadTailcat())!!
+        say("net ${sha(now.privateKey.toByteArray())} ${sha(now.presharedKey.toByteArray())} ${sha(now.irohKey!!)}")
     }
     private fun show(i: Int, s: VaultSession) {
         val all = s.contents.entries.filter { !it.deleted && it.file == null && it.item == null }.map { it.host + "|" + it.username + "|" + it.password }.sorted()

@@ -3,7 +3,7 @@
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); root=$(cd "$here/../../.." && pwd); W=$(cd "${1:?the folder with the three packages}" && pwd); S=$W/seen; mkdir -p "$S"
 P=org.vulti.app R=/data/data/org.vulti.app bad=0; : "${ADB:?}" "${ANDROID_SERIAL:?}"; export ANDROID_SERIAL
 say() { echo "$(date -u +%T) $*"; }; wrong() { say "WRONG: $*"; bad=$((bad + 1)); }
-a() { timeout "${T:-120}" "$ADB" "$@" < /dev/null; }; sh_() { a shell "$@" | tr -d '\r'; }
+a() { timeout "${T:-120}" "$ADB" "$@" < /dev/null; }; sh_() { a shell "$@" 2> /dev/null | tr -d '\r'; }
 ready() {
     a root > /dev/null; sleep 3; a wait-for-device; [ "$(sh_ id -u)" = 0 ] || { echo "no root shell"; exit 1; }
     sh_ 'cmd connectivity airplane-mode enable; svc wifi disable; svc data disable; settings put system screen_off_timeout 2147483000; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0' > /dev/null
@@ -14,14 +14,14 @@ open_() { for _ in 1 2 3 4 5 6; do # past the lock screen
     sh_ 'dumpsys window' | grep -qE '(isKeyguardShowing|mShowingLockscreen|KeyguardShowing)=true' || return 0
     sh_ 'input keyevent WAKEUP; sleep 1; wm dismiss-keyguard; sleep 2; input text 1234; input keyevent 66; sleep 3'; done; echo "still locked"; exit 1; }
 front() { sh_ 'dumpsys window' | grep mCurrentFocus | tail -1; }
-pin() { # waits for Android's own prompt and gives it the PIN, as the phone's owner would
-    for _ in $(seq "${1:-60}"); do front | grep -q Biometric && break; sleep 1; done; front | grep -q Biometric || { wrong "no prompt of Android's"; return 1; }
-    for _ in 1 2 3; do sleep 2; sh_ 'input text 1234; input keyevent 66'; for _ in 1 2 3 4 5 6; do sleep 1; front | grep -q Biometric || return 0; done; done; wrong "the prompt stays"; return 1; }
-maker() { # OP VAULTS PROMPTS NAME: the released app's own code makes the vaults or opens them
-    open_; sh_ "rm -f $R/files/maker.txt; am force-stop $P; am start -W -n $P/com.vulti.app.Maker --es op $1 --ei vaults $2" > /dev/null
-    for _ in $(seq "$3"); do pin 120 || break; done
-    for _ in $(seq 60); do sh_ "cat $R/files/maker.txt 2> /dev/null" | grep -qE '^(DONE|FAILED)' && break; sleep 2; done
-    sh_ "cat $R/files/maker.txt" | masked > "$S/$4"; sed 's/^/    /' "$S/$4"; grep -q "^DONE $1" "$S/$4" || { wrong "26.9: $1 did not end well"; a logcat -d -s MAKER AndroidRuntime | masked | tail -40; }; sh_ "am force-stop $P"; }
+# The phone's owner: gives Android's own prompt the PIN whenever one has been in front for a moment. One after another may come.
+owner() { while :; do front | grep -q Biometric && { sleep 1; front | grep -q Biometric && sh_ 'input text 1234; input keyevent 66' && echo pin >> "$S/pins"; sleep 1; }; sleep 0.5; done; }
+owner_comes() { : > "$S/pins"; owner > /dev/null 2>&1 & OWNER=$!; }; owner_goes() { kill "$OWNER" 2> /dev/null; wait "$OWNER" 2> /dev/null; }
+maker() { # OP VAULTS NAME: the released app's own code makes the vaults or opens them
+    open_; sh_ "rm -f $R/files/maker.txt; am force-stop $P; am start -W -n $P/com.vulti.app.Maker --es op $1 --ei vaults $2" > /dev/null; owner_comes
+    for _ in $(seq 150); do sh_ "cat $R/files/maker.txt" | grep -qE '^(DONE|FAILED)' && break; sleep 2; done; owner_goes
+    sh_ "cat $R/files/maker.txt" | masked > "$S/$3"; sed 's/^/    /' "$S/$3"; echo "    (the PIN was asked $(wc -l < "$S/pins") times)"
+    grep -q "^DONE $1" "$S/$3" || { wrong "26.9: $1 did not end well"; a logcat -d -s MAKER AndroidRuntime:E | masked | tail -25; printf 'shot fail-maker\n' | walk > /dev/null; }; sh_ "am force-stop $P"; }
 # The log and what is kept of a run are public: of a password, a code or a phrase only a mark is written, the same for the same word.
 masked() { python3 -c 'import hashlib,re,sys
 m = lambda w: "#" + hashlib.sha256(w.encode()).hexdigest()[:8]
@@ -29,29 +29,28 @@ for l in sys.stdin: sys.stdout.write(re.sub(r"Test-[^\s|,\]]+", lambda x: m(x[0]
 net() { sh_ "cd $R/no_backup; stat -c '%n %s %Y' vulti/tailcat.json; for f in network.bin network-iroh.bin vulti/network.bin vulti/network-iroh.bin; do [ ! -f \$f ] || sha256sum \$f; done" > "$S/$1"; }   # the address of 26.9 with its time, and ours own
 store() { sh_ "cd $R/no_backup/vulti && find . -type f | sort | xargs sha256sum" > "$S/$1"; }          # the released app's files, as they lie there
 prefs() { sh_ "cd $R/shared_prefs && ls | sort | xargs sha256sum" > "$S/$1"; }
-keys() { u=$(sh_ "stat -c %u $R"); a pull /data/misc/keystore/persistent.sqlite "$S/k.db" > /dev/null; for x in -wal -shm; do a pull "/data/misc/keystore/persistent.sqlite$x" "$S/k.db$x" > /dev/null 2>&1 || :; done
+keys() { u=$(sh_ "stat -c %u $R"); a pull /data/misc/keystore/persistent.sqlite "$S/k.db" > /dev/null 2>&1; for x in -wal -shm; do a pull "/data/misc/keystore/persistent.sqlite$x" "$S/k.db$x" > /dev/null 2>&1 || :; done
     python3 -c 'import sqlite3,sys; [print(*r) for r in sqlite3.connect(sys.argv[1]).execute("select id, alias from keyentry where namespace = ? and alias is not null order by id", (sys.argv[2],))]' "$S/k.db" "$u" > "$S/$1"; rm -f "$S"/k.db*; }
-spoiled() { gone "$1" "$2" | cut -c67- | grep -vxF -e ./local-only -e ./main.roster || :; }   # files of 26.9's that are changed or gone. main.roster may: ours adds a field (vault_sum)
+spoiled() { gone "$1" "$2" | cut -c67- | grep -vxE '\./local-only|(\./homes/[01]/|\./)main\.roster' || :; }   # files of 26.9's that are changed or gone. main.roster may: ours adds a field (vault_sum)
 chosen() { for s in autofill_service credential_service credential_service_primary; do echo "$s $(sh_ settings get secure $s)"; done > "$S/$1"; }   # who fills passwords and keeps passkeys, as the person chose it
 gone() { grep -vxFf "$S/$2" "$S/$1" || :; }                                                            # lines of $1 that $2 has not
 put() { T=300 a install -r ${2:-} "$W/$1.apk" | tail -1 | grep -q Success || { wrong "$1 does not install over what is there"; a install -r ${2:-} "$W/$1.apk"; }; }
 preferences() { # as 26.9 writes them itself when a person has set them
     n=$(sh_ 'cut -d. -f1 /proc/uptime'); h='<?xml version="1.0" encoding="utf-8" standalone="yes" ?>'; p=$(mktemp -d)
-    echo "$h<map><string name=\"get\">0.25 7.5 $n.5</string></map>" > "$p/throttle.xml"
+    echo "$h<map><string name=\"get\">3.25 7.5 $n.5</string></map>" > "$p/throttle.xml"
     echo "$h<map><boolean name=\"breach_check\" value=\"true\" /><boolean name=\"remind_unsynced\" value=\"false\" /></map>" > "$p/settings.xml"
     echo "$h<map><int name=\"words\" value=\"5\" /><boolean name=\"digits\" value=\"false\" /></map>" > "$p/generator.xml"
     echo "$h<map><boolean name=\"seen.HowItWorks\" value=\"true\" /><boolean name=\"seen.Autofill\" value=\"true\" /></map>" > "$p/help.xml"
     echo "$h<map><string name=\"last\">02:00:00:00:00:01</string></map>" > "$p/watch-link.xml"
     # The phone's address on the net, made up, in the released app's form (keys of nobody: blood/ui_app/tests/net_identity_tests.blood has the same).
     echo '{"v":1,"private_key":"privkey:old","preshared_key":"psk:old","address":"tcMadeUp","at":7,"iroh_key":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="}' > "$p/tailcat.json"
-    sh_ "am force-stop $P; mkdir -p $R/shared_prefs"; for f in "$p"/*.xml; do a push "$f" "$R/shared_prefs/" > /dev/null; done; a push "$p/tailcat.json" "$R/no_backup/vulti/tailcat.json" > /dev/null; rm -rf "$p"
+    sh_ "am force-stop $P; mkdir -p $R/shared_prefs"; for f in "$p"/*.xml; do a push "$f" "$R/shared_prefs/" > /dev/null 2>&1; done; sh_ "ls $R/no_backup/vulti/tailcat.json" | grep -q '^/' || a push "$p/tailcat.json" "$R/no_backup/vulti/tailcat.json" > /dev/null 2>&1; rm -rf "$p"   # only where 26.9 has made none itself
     u=$(sh_ "stat -c %u $R"); sh_ "cd $R/no_backup/vulti; chown $u:$u tailcat.json; chmod 600 tailcat.json; restorecon tailcat.json"; sh_ "cd $R; chown -R $u:$u shared_prefs; chmod 771 shared_prefs; chmod 660 shared_prefs/*.xml; restorecon -R shared_prefs"; }
 local_only() { u=$(sh_ "stat -c %u $R"); f=$R/no_backup/vulti/local-only; sh_ "echo > $f; chown $u:$u $f; chmod 600 $f; restorecon $f; ls -l $f" | grep -q local-only || { echo "local-only is not there"; exit 1; }; }
 walk() { ADB=$ADB python3 "$root/android/ui_shell/emulator/walk.py" --online -p $P --activity com.vulti.app.MainActivity --shots "$S" -d "$ANDROID_SERIAL" -v - ; }
 ours_opens() { # NUMBER NAME: our app, from its start to the vault's list, with the vault's code from the clipboard
-    say "ours opens the $2"; sh_ "am force-stop $P"; open_; sh_ "am start -W -n test.clip/.Put --es text '$(sh_ "cat $R/files/code$1.txt")'" > /dev/null; sleep 2
-    printf '%s\n' open 'see Unlock 90' "shot $1-locked" 'tap Unlock' 'see Have a code* 30' "shot $1-eye" 'tap Have a code*' 'see Paste 30' 'tap Paste' 'see Passphrase 30' \
-        'field Passphrase = test phrase nine lamps' "field Vault name = $2" 'tap Open' | walk 2>&1 | masked > "$S/walk-$1" || { wrong "ours does not come to Open for the $2"; tail -40 "$S/walk-$1"; printf 'shot fail\n' | walk; return 1; }
-    pin 90 || { printf 'list\nshot fail\n' | walk; return 1; }
-    printf '%s\n' 'see site1.example* 120' "shot $1-open" list | walk 2>&1 | masked > "$S/open-$1" || { wrong "ours does not open the $2"; tail -40 "$S/open-$1"; printf 'shot fail\n' | walk; return 1; }
-    say "ours shows the $2:"; grep '|' "$S/open-$1" | head -60; }
+    sh_ "am force-stop $P; pm grant $P android.permission.CAMERA"; open_; sh_ "am start -W -n test.clip/.Put --es text '$(sh_ "cat $R/files/code$1.txt")'" > /dev/null; sleep 2; owner_comes
+    printf '%s\n' open 'see Unlock 90' "shot $1-locked" 'tap Unlock' 'see Have a code* 30' 'tap Have a code*' 'see Paste 30' 'tap Paste' 'see Passphrase 30' \
+        'field Passphrase = test phrase nine lamps' "field Vault name = $2" 'tap Open' 'see site1.example* 120' "shot $1-open" list | walk 2>&1 | masked > "$S/open-$1"; rc=$?; owner_goes
+    [ $rc = 0 ] || { wrong "ours does not open the $2"; tail -45 "$S/open-$1"; printf 'shot fail-%s\n' "$1" | walk > /dev/null; return 1; }
+    say "ours opens the $2: $(grep -oE 'site[0-9]+\.example' "$S/open-$1" | sort -u | wc -l) of its 12 logins on the screen"; }
