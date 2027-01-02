@@ -36,14 +36,14 @@ new = {
     "cosigners": (core / "cosigners.blood").read_text(),
     "messages": "namespace app.link\n\n" + cut("link.blood", "// ------------------------------------------------------------- messages\n", "// -------------------------------------------------------------- the channel\n"),
     "beside": "namespace app.beside\n\n" + one("beside.blood", "pub const ROSTER: str") + one("beside.blood", "fn number(m: app.link.In, k: str)") + fn("beside.blood", "pub fn kept()") + one("beside.blood", "fn put(m: app.link.In)") + fn("beside.blood", "pub fn change("),
-    "places": "namespace app.places\n\n" + one("places.blood", "pub const ALL: [str;") + one("places.blood", "pub const UNREAD_SAID: str") + fn("places.blood", "pub fn absent(") + fn("places.blood", "pub fn aside("),
+    "places": "namespace app.places\n\n" + one("places.blood", "pub const ALL: [str;") + one("places.blood", "pub const UNREAD_SAID: str") + fn("places.blood", "pub fn absent(") + fn("places.blood", "pub fn aside(") + one("places.blood", "pub const BESIDE: [str;") + fn("places.blood", "pub fn even("),
     "given_back": (core / "given_back.blood").read_text(),
     "stored": "namespace app.stored\n\n" + one("stored.blood", "pub const MAIN: str") + fn("stored.blood", "pub fn sure_read(") + one("stored.blood", "pub fn unread("),
     "marks": "namespace app.inbox\n\n" + one("inbox.blood", "fn mark_of(vault_bytes"),
     "auto": "namespace app.auto\n\n" + one("auto.blood", "fn mark_of(vault_bytes"),
     "codes": "namespace app.pieces\n\n" + cut("pieces.blood", "pub fn whole(move o: app.link.Out)", "fn digits_of(code: str)"),
     "adding": "namespace app.adding\n\n" + one("adding.blood", "pub const WHOLE: u64"),
-    "pair": "namespace app.pair\n\n" + fn("pair.blood", "pub fn responder(") + one("pair.blood", "pub fn complete("),
+    "pair": "namespace app.pair\n\n" + fn("pair.blood", "fn signed(") + fn("pair.blood", "pub fn responder(") + one("pair.blood", "pub fn complete("),
 }
 for n, s in new.items(): (to / "app" / f"part_{n}.blood").write_text(s)
 shutil.copy(tests, to / "app")
