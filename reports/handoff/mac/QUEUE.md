@@ -1870,6 +1870,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 245. **When this Mac is idle, not before 27.15 is out: the recipe for an Android library built on a Mac that is the same code as Linux's:** `vulti-wip/android-on-a-mac` `3bfd7bec2`, `sh release/elsewhere.sh phone OUT THEIRS/libapp.so`. It wants LLVM 20.1.2 from llvm.org and NDK r29 from Google, both pinned in `release/pins-mac`, and links one library of LLVM's once. Green is "SAME CODE AND DATA". Once it is green, phone builds here use it.
 
+246. **245 comes now, beside 27.15's build and not before it:** the recipe's newest head is `vulti-wip/android-on-a-mac` `018771cfffa900dde92297027090fc148194fb45`, with the security session's yes. Run it once on 27.15's hash and give its result number; a 4 isn't green: its list comes here. No Android library made on a Mac goes to other people before it has run.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
