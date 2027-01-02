@@ -56,6 +56,13 @@ class Project:
 def at(which): return Project(d / which / "xcode/VultiBlood.xcodeproj/project.pbxproj")
 p = at("without"); app = p.named("PBXNativeTarget", "VultiBlood")
 ok("the app's target", app); ok("WatchSeam.m is compiled", any("WatchSeam.m" in f for f in p.files(app))); ok("no watch without one", not p.named("PBXNativeTarget", "VultiWatch"))
+# The app's icon: the released app's gold catalogue under its name, Vulti Blood's red one under every other. In what XcodeGen read, and in what it made.
+RED, GOLD = "../source/mac/ui-shell/AppIcon.icon", "../source/release/gold/ios/ui_shell/Assets.xcassets"
+for which in ("without", "with", "other", "bare", "upgrade", "carried", "theirs"):
+    want, q = GOLD if which == "theirs" else RED, at(which); y = (d / which / "xcode/project.yml").read_text()
+    ok(f"{which}: its icon", re.findall(r"(?m)^ *- path: (\S*(?:\.icon|\.xcassets))$", y) == [want] and (d / which / "xcode" / want).is_dir())
+    f = [x.rsplit("/", 1)[-1] for x in q.files(q.named("PBXNativeTarget", "VultiBlood")) if x.endswith((".icon", ".xcassets"))]
+    ok(f"{which}: its icon in the Xcode project", f == [want.rsplit("/", 1)[1]] and ("AppIcon.icon" in q.t) == (want == RED))
 ok("three frameworks", all(f"-framework {f}" in p.t for f in ("WatchConnectivity", "CoreBluetooth", "NearbyInteraction")))
 for which, id_, team in (("with", "org.vulti.blood", "243DQ8379V"), ("other", "org.example.one", "TEAM123456"), ("upgrade", "org.vulti.blood.upgrade", "243DQ8379V"), ("carried", "org.vulti.blood.upgrade", "243DQ8379V"), ("theirs", "org.vulti.app", "5BP27CHH4Y")):
     released = which in ("carried", "theirs")

@@ -62,6 +62,12 @@ ln -s "$root" "$out/source"
 mkdir -p "$out/xcode/words"
 cp "$here"/*.plist "$here"/*.entitlements "$here"/*.yml "$out/xcode/"
 python3 "$here/names.py" "$out/xcode"
+# The icon, as ios/ui_shell/build.sh picks it: under the released name its own gold one (release/look.py). In the copy alone: ios/lab/project.yml has the red one.
+red=source/mac/ui-shell/AppIcon.icon gold=source/release/gold/ios/ui_shell/Assets.xcassets
+look=$(python3 "$root/release/look.py" --say); icon=$red; [ "$look" != gold ] || icon=$gold
+sed "s#^\( *- path: \.\./\)$red\$#\1$icon#" "$out/xcode/project.yml" > "$out/project.yml"; mv "$out/project.yml" "$out/xcode/project.yml"
+[ "$(grep -cE 'AppIcon\.icon|\.xcassets' "$out/xcode/project.yml")" = 1 ] && grep -qx " *- path: \.\./$icon" "$out/xcode/project.yml" && [ -d "$out/$icon" ] ||
+    { echo "The $look icon is not the one picture of the phone's project" >&2; exit 1; }
 [ "${VB_LOOKS:-}" != 1 ] || python3 "$here/looks.py" "$out/xcode/Info.plist" "$VB_APP_ID"
 if [ "$VB_WATCH" = YES ]; then ln -s "$VULTI_WATCH" "$out/watch"; python3 "$here/watch-plist.py" "$VULTI_WATCH/apple/Watch/Info.plist" "$VB_APP_ID" "$out/xcode/VultiWatch.plist" "$(vb_name NAME)"; fi
 python3 "$root/checks/notices/parts.py" put ios "$out/xcode/notices"
