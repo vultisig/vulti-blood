@@ -539,14 +539,16 @@ fn t11() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.ca
         assert said.len() == 4 && said[0] == said[2] && said[1] == said[3] && said[1].contains("Open with your key")
     }
 }
-/// Unlock pressed on the locked home.
+/// Unlock pressed on the locked home; and the page of the key, which comes after the name and the check.
 fn locked_page() -> str needs { app.device.Disk } {
     let w = app.walk.Walk.new(app.App.new(app.words.Words.english()), "")
     w.s.has_main = true
     w.s.look_at_kind()
     w.send(.AskUnlock)
-    assert w.s.screen == .KeyOpen
-    app.screens_tests.seen(mut w)
+    assert w.s.screen == (app.Screen.VaultName { create: false })
+    let name = app.screens_tests.seen(mut w)
+    w.s.screen = .KeyOpen
+    "$name${app.screens_tests.seen(mut w)}"
 }
 
 /// Whether each of the two owes its first backup: the vault, then the decoy, which is opened alone, as by whoever forces it.

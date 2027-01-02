@@ -166,7 +166,7 @@ class MixedTest : LoopbackHarness() {
         assertEquals(today, mixed)
     }
 
-    private val open = "wait | locked | 8\npress | Unlock\nwait | keyopen | 3\ndrop | picture.png\nwait | emergencyopen | 20\ntype | Vault name | blood test one\npress | Open\nwait | unlocked | 10\n"
+    private val open = "wait | locked | 8\npress | Scan\nwait | scanning | 3\ndrop | picture.png\nwait | emergencyopen | 20\ntype | Vault name | blood test one\npress | Open\nwait | unlocked | 10\n"
     private fun addTo(site: String, user: String, pw: String) = "nav | add\nsleep | 0.3\ntype | #0 | $site\ntype | #1 | $user\ntype | #2 | $pw\npress | Save\nsleep | 0.5\n"
     private fun code(f: String, first: Boolean) = "nav | settings\nsleep | 0.3\npress | Sharing\nsleep | 0.3\npress | Show share code\nwait | sharing | 10\nsavekey | $f\n" +
         (if (first) "wait | shareask | 60\npress | Share\n" else "") + "wait | finished | 60\ntree\npress | Done\nsleep | 0.5\n"

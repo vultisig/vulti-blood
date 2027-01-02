@@ -128,8 +128,6 @@ pub fn can_add_watch(s: app.App) -> bool {
 }
 /// A one-device vault that its watch opened: what changes its keys needs the code's share.
 pub fn wants_code(s: app.App) -> bool { s.open.there() && s.key_share == 0 && !s.system.cosign.rows.is_empty() && s.open.stored.one_device() }
-/// Unlock asks for the name first and then the watch (`askUnlock`), where a one-device vault opens with its key otherwise.
-pub fn watch_opens(s: app.App) -> bool { s.main_one && s.system.cosign.helped }
 /// Android: the link is for a watch that is being added, and it is its turn.
 pub fn watch_turned(s: app.App) -> bool { !s.system.wrist.adding.is_empty() && (s.system.wrist.adding[0].way == .Watch || s.system.wrist.adding[0].way == .Part) }
 pub fn adding_watch(s: app.App) -> bool { !s.system.wrist.adding.is_empty() }
@@ -472,6 +470,14 @@ fn end_left(mut s: app.App) needs { app.link.Link } {
 pub fn ask_watch(mut s: app.App, name: str) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let one = s.flow.stored.one_device()
     std.text.zeroize(mut s.system.wrist.name)
+    // No watch helps: its picture key's page, after the same name and the same check.
+    if one && !s.system.cosign.helped {
+        s.system.wrist.name = ""
+        let v = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty())
+        v.end()
+        s.screen = .KeyOpen
+        return true
+    }
     // For "Try again", on this device's code and, where a watch helps, beside the one for another device; wiped as the page goes (`wrist_stopped`) or the vault opens (`later_round`).
     s.system.wrist.name = if one || !s.system.watch.phone.is_empty() && s.system.watch.any { vault.text.own(name) } else { "" }
     // The watch may have said that it holds the ask while the person was still typing the PIN.
@@ -1151,13 +1157,14 @@ fn draw_watch_scan(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
 }
 
 /// The watches that help this vault: the name, whether a session is open with it, and if not, what is missing, in words that say what to do about it. The
-/// Inbox's Connection shows them. The same of the decoy, which lists no more than its own page of devices does.
+/// Inbox's Connection shows them. None while it is locked: no page says before the check that a watch helps. The same of the decoy, which lists no more than its
+/// own page of devices does.
 pub fn watch_links(s: app.App) -> Vec<(str, bool, str)> {
     let out: Vec<(str, bool, str)> = []
-    if s.system.watch.phone.is_empty() { return out }
+    if !s.open.there() || s.system.watch.phone.is_empty() { return out }
     let p = s.system.watch.phone[0]
     for k in p.known {
-        if s.open.there() && !s.system.cosign.rows.any({ r => r.id == k.id }) { continue }
+        if !s.system.cosign.rows.any({ r => r.id == k.id }) { continue }
         let up = s.system.watch.here && p.connected() == .Some(k.id)
         out.push((k.name.clone(), up, if up { "" } else { watch_missing(s) }))
     }

@@ -144,8 +144,8 @@ def with_ours():
     print("The page is a new device of a vault of ours")
     o.begin(f"""
 wait	locked	8
-press	Unlock
-wait	keyopen	3
+press	Scan
+wait	scanning	3
 drop	/x/picture.png
 wait	emergencyopen	20
 type	Vault name	{V}

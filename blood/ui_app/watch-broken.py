@@ -7,7 +7,7 @@ from pathlib import Path
 at = Path(sys.argv[1]); only = sys.argv[2:]
 W, C, F, S, D, L, P, H = "screens/d_watch.blood", "screens/d_cosign.blood", "flow.blood", "state.blood", "screens/devices.blood", "screens/list.blood", "screens/split_codes.blood", "screens/way_in.blood"
 N, K, A = "screens/d_watch_setup.blood", "work.blood", "screens/d_add.blood"
-G = "screens/d_watch_page.blood"
+G, I = "screens/d_watch_page.blood", "screens/inbox.blood"
 # The engine: its switch is the phone's own, which a test's `go` sets.
 E = "core/watch_wrist.blood"
 # What, where, the expression as it is, the one in its place.
@@ -49,7 +49,12 @@ COPIES = [
     ("the decoy gives its part after a scan", W, "if s.flow.stored.decoy {", "if s.flow.stored.decoy && !BROKEN {", None),
     ("a scan's part is not waited for on the right channel", W, "if linked { say_link(mut s, to, move o) } else { s.system", "if linked || BROKEN { say_link(mut s, to, move o) } else { s.system", None),
     ("Cancel on the watch does nothing", W, 'way == .Part { watch_failed(mut s, say_no("Denied")) }', 'way == .Part { if !BROKEN { watch_failed(mut s, say_no("Denied")) } }', None),
-    ("Unlock asks for the key and not for the name", W, "&& s.system.cosign.helped }", "&& s.system.cosign.helped && !BROKEN }", None),
+    ("Unlock of a vault with no watch goes to its key with no name and no check", S, "s.screen = .VaultName { create: false }\n            // The link to the watch", "s.screen = if BROKEN && s.main_one && !s.system.cosign.helped { .KeyOpen } else { .VaultName { create: false } }\n            // The link to the watch", None),
+    ("the locked Inbox lists the watch", I, "if !s.open.there() { inbox_note(", "if !s.open.there() && !(BROKEN && s.system.cosign.helped) { inbox_note(", None),
+    ("with no watch the picture key's page does not come after the check", W, "if one && !s.system.cosign.helped {", "if one && !s.system.cosign.helped && !BROKEN {", None),
+    ("a locked code's card says Asking only where somebody is asked", P, "s.t(\"Unlock\"), app.look.BODY", "s.t(if BROKEN && !app.system.code_asked_of(s, t).is_empty() { \"Asking…\" } else { \"Unlock\" }), app.look.BODY", None),
+    ("a locked code's card names the watch that is asked", P, "} else if t.piece != 0 && !s.open.there() {", "} else if t.piece != 0 && !s.open.there() && !BROKEN {", None),
+    ("a locked code's card names the watch that gave it", P, "if k.by.is_empty() || !s.open.there() {", "if k.by.is_empty() || (!s.open.there() && !BROKEN) {", None),
     ("the steps do not follow the watch", W, "    if s.system.watch.reachable { return", "    if s.system.watch.reachable && !BROKEN { return", None),
     ("nobody hears a linked device's answer", C, "    if heard_member(mut s, m) { return true }\n", "    if !BROKEN && heard_member(mut s, m) { return true }\n", None),
     ("a scan for it is refused", F, 'else if m.t() == "cosign_request" {', 'else if m.t() == "cosign_request" && !BROKEN {', None),
@@ -62,8 +67,8 @@ COPIES = [
     ("Add watch does not say that Vulti is not on it", W, "    if !s.system.watch.installed { return (", "    if !s.system.watch.installed && !BROKEN { return (", None),
     ("Add device is off after the watch", D, "|| app.system.wants_code(s)) &&", "|| (app.system.wants_code(s) && !BROKEN)) &&", None),
     ("the foot does not say who opened it", L, "s.open.stored.one_device() && !s.system.cosign.rows.is_empty() {\n", "s.open.stored.one_device() && !s.system.cosign.rows.is_empty() && !BROKEN {\n", None),
-    ("the code's origin is another device's", P, "if k.by.is_empty() {", "if k.by.is_empty() || BROKEN {", None),
-    ("the home says it needs the key", H, "if app.system.watch_opens(s) { NEEDS_WATCH", "if app.system.watch_opens(s) && !BROKEN { NEEDS_WATCH", None),
+    ("the locked home names the watch", H, "            let high = s.help_high()\n", "            if BROKEN && s.system.cosign.helped { app.look.hint(mut v, \"needs\", \"Unlock with your watch\", c) }\n            let high = s.help_high()\n", None),
+    ("the locked home says it aloud alone", H, 'app.look.button(mut v, "unlock", s.t("Unlock"), .Word, true, c, .AskUnlock, "lock.fill") }', 'app.look.button(mut v, "unlock", s.t("Unlock"), .Word, true, c, .AskUnlock, "lock.fill"); if BROKEN && s.system.cosign.helped { v.describe_name("Unlock with your watch") } }', None),
     ("setup: a watch that is not paired can be chosen", N, "&& s.system.watch.paired }", "&& (s.system.watch.paired || BROKEN) }", None),
     ("setup: every system has the row", N, "{ s.words.os.phone() &&", "{ (s.words.os.phone() || BROKEN) &&", None),
     ("setup: the code is not kept as a code", N, "s.alone.with_code = true", "s.alone.with_code = !BROKEN", None),

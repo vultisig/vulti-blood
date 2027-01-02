@@ -73,7 +73,7 @@ try:
         "press\tSave a second copy", "sleep\t1", "press\tNext", "wait\tcheckkey\t15", "drop\tnewpicture.png", "wait\tkeepbackup,failed\t120", "state", "press\tSave a backup…", "wait\tseconddevice,unlocked,failed\t120", "state",
         "wait\tunlocked\t20", f"waitentries\t{n}\t60", "state"] + same + ["nav\tadd", "type\t#0\tblood1.example", "type\t#1\tme", "type\t#2\tBlood-1!word", "press\tSave", f"waitentries\t{n + 1}\t20", "lock", "wait\tlocked\t10"])
     check(len(same) > 9 and text.count("as typed") == len(same), f"backup out: {text.count('as typed')} of {len(same)} logins as the released version shows them; {n} entries in all")
-    text = blood("again", ["wait\tlocked\t20", "press\tUnlock", "wait\tkeyopen\t10", "drop\tnewpicture.png", "wait\temergencyopen\t60", f"type\tVault name\t{NAME}", "press\tOpen", "wait\tunlocked\t60", f"waitentries\t{n + 1}\t30"]
+    text = blood("again", ["wait\tlocked\t20", "press\tScan", "wait\tscanning\t10", "drop\tnewpicture.png", "wait\temergencyopen\t60", f"type\tVault name\t{NAME}", "press\tOpen", "wait\tunlocked\t60", f"waitentries\t{n + 1}\t30"]
         + same + ["compare\tblood1.example\tme\tBlood-1!word\t", "nav\tsettings", "sleep\t1", "press\tBackup and export", "press\tSave encrypted backup…", "sleep\t4", "lock", "wait\tlocked\t10"])
     check(text.count("as typed") == len(same) + 1, f"again: {text.count('as typed')} of {len(same) + 1} as they were")
     saved = sorted((at / "b1/saved").glob("*.vultibackup"), key=lambda p: p.stat().st_mtime)[-1:]; check(len(saved) == 1 and saved[0].stat().st_size > 1000, "the app saved a backup of its own")
@@ -93,7 +93,7 @@ try:
         ask("addkey", "A", NAME, "add.txt"); picture("add")
         p = begin("added", ["wait\tlocked\t20", "press\tScan", "drop\tadd.png", "wait\temergencyformtrue,unlocked,failed\t120", "state", "press\tSaved on my other device", "wait\tunlocked\t20", f"waitentries\t{n}\t60", "state"] + same + ["sleep\t2", "lock", "wait\tlocked\t10"], "b2", net)
         ask("end", "A"); text = done(p, "added"); check(text.count("as typed") == len(same), f"device out: {text.count('as typed')} of {len(same)} logins as the released version shows them"); together("b2", "A", "out")
-        p = begin("adds", ["wait\tlocked\t20", "press\tUnlock", "wait\tkeyopen\t10", "drop\tnewpicture.png", "wait\temergencyopen\t60", f"type\tVault name\t{NAME}", "press\tOpen", "wait\tunlocked\t60", "nav\tsettings", "sleep\t1", f"press\t{NAME}", "sleep\t1", "press\tAdd device", "press\tDevice. ",
+        p = begin("adds", ["wait\tlocked\t20", "press\tScan", "wait\tscanning\t10", "drop\tnewpicture.png", "wait\temergencyopen\t60", f"type\tVault name\t{NAME}", "press\tOpen", "wait\tunlocked\t60", "nav\tsettings", "sleep\t1", f"press\t{NAME}", "sleep\t1", "press\tAdd device", "press\tDevice. ",
             "wait\tshowqr\t30", "savekey\tpair.png", "wait\temergencyformtrue,failed\t120", "state", "press\tSaved on my other device", "wait\tunlocked\t20", "sleep\t2", "lock", "wait\tlocked\t10"], "b1", net)
         for _ in range(1200):
             if (at / "pair.png").exists() or p.poll() is not None: break

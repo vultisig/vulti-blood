@@ -11,7 +11,7 @@ fn rows() -> Vec<Row> {
     let hosting = app.Screen.Hosting
     [
         Row { name: "Unlock", how: .Press { msg: .AskUnlock, put: .None }, back: .Done }
-        Row { name: "Unlock, by the picture key", how: .Press { msg: .AskUnlock, put: .Some(.KeyOpen) }, back: .Done }
+        Row { name: "Unlock, by the picture key, after the check", how: .Self_ { screen: .KeyOpen }, back: .Done }
         Row { name: "Unlock, through another device, after the check", how: .Self_ { screen: move hosting }, back: .Done }
         Row { name: "Unlock, still working", how: .Self_ { screen: .Working { title: "Unlocking" } }, back: .Done }
         Row { name: "Scan", how: .Press { msg: .Scan, put: .None }, back: .Done }

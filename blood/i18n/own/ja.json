@@ -238,5 +238,6 @@
   "Ask your watch again": "ウォッチにもう一度確認してください",
   "Unlock with your {0}?": "{0}でロックを解除しますか？",
   "Wear and unlock your watch": "ウォッチを着けてロック解除",
-  "Unlock with your watch?": "ウォッチでロックを解除しますか？"
+  "Unlock with your watch?": "ウォッチでロックを解除しますか？",
+  "Unlock the vault to save them.": "保存するには保管庫のロックを解除してください。"
 }
