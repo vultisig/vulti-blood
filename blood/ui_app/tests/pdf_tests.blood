@@ -134,4 +134,20 @@ test "a saved scan that is cut at any byte or has one changed gives nothing, or 
         }
         data[i] = was
     }
+
+test "PDF scan creation time is optional, replaceable and clearable" {
+    let p = ui_shell.picture.Pixels { width: 48, height: 64, rgba: Vec.filled(48 * 64 * 4, 255) }
+    let page = app.pdf.render(p, app.pdf.Edit {})
+    page.text.lines = ["Café"]
+    page.text.boxes = [(0.1, 0.1, 0.8, 0.2)]
+    let date = app.pdf.Stamp { day: app.b.Day { y: 2024, m: 2, d: 29 }, hour: 23, minute: 7 }
+    let data = app.pdf.document([page.clone()], true, .Some(date))
+    let (opened, found) = app.pdf.read_scan(data)
+    assert found == .Some(date) && opened.len() == 1
+    assert std.text.from_utf8_lossy(data).contains("/CreationDate (D:20240229230700Z)")
+    let next = date.step(2, true).step(3, true)
+    let newer = app.pdf.document(opened, true, .Some(next))
+    assert std.text.from_utf8_lossy(newer).contains("/CreationDate (D:20250228000700Z)")
+    assert !std.text.from_utf8_lossy(newer).contains("20240229")
+    assert app.pdf.document(opened) == app.pdf.document([page])
 }

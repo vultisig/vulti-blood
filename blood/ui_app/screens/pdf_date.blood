@@ -1,0 +1,41 @@
+namespace app.pdf
+
+// Explicit UTC wall time, independent of the vault's own creation and edit times.
+@derive(Copy, Eq)
+pub struct Stamp { day: app.b.Day, hour: u64, minute: u64 }
+
+pub fn stamp(now: u64) -> Stamp {
+    let at = std.num.min(now, 253402300799)
+    Stamp { day: app.b.civil(at / 86400), hour: at / 3600 % 24, minute: at / 60 % 60 }
+}
+
+pub fn Stamp.step(d: Stamp, part: u8, up: bool) -> Stamp {
+    let out = d
+    if part <= 2 { out.day = app.b.turned(d.day, part, if up { 1 } else { -1 }) }
+    if part == 3 { out.hour = (d.hour + (if up { 1 } else { 23 })) % 24 }
+    if part == 4 { out.minute = (d.minute + (if up { 1 } else { 59 })) % 60 }
+    out
+}
+
+pub fn pair(n: u64) -> str { if n < 10 { "0$n" } else { "$n" } }
+
+pub fn Stamp.label(d: Stamp) -> str { "${app.b.day_text(d.day)} ${pair(d.hour)}:${pair(d.minute)} UTC" }
+
+fn Stamp.pdf_date(d: Stamp) -> str {
+    let date = app.b.day_text(d.day)
+    if app.b.day_of(date).is_none() || d.hour >= 24 || d.minute >= 60 { return "" }
+    "D:${date[0..4]}${date[5..7]}${date[8..10]}${pair(d.hour)}${pair(d.minute)}00Z"
+}
+
+fn read_date(mut c: Cursor, b: [u8], count: u64) -> Option<Stamp> {
+    let id = 3 + 3 * count
+    if !take(mut c, b, "$id 0 obj\n<< /CreationDate (D:") || c.at + 15 > b.len() { return .None }
+    for i in 0..12 { if b[c.at + i] < 48 || b[c.at + i] > 57 { return .None } }
+    let t = std.text.from_utf8_slice(b[c.at..c.at + 12]) ?? ""
+    if t.len() != 12 { return .None }
+    let day = app.b.day_of("${t[0..4]}-${t[4..6]}-${t[6..8]}")?
+    let hour = std.num.parse_u64(t[8..10]) ?? 24
+    let minute = std.num.parse_u64(t[10..12]) ?? 60
+    if hour >= 24 || minute >= 60 { return .None }
+    .Some(Stamp { day, hour, minute })
+}

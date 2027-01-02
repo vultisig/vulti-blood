@@ -91,14 +91,17 @@ fn extract(mut c: Cursor, b: [u8], mut pages: Vec<Page>) -> bool {
     true
 }
 
-pub fn reopen(b: [u8]) -> Vec<Page> {
+pub fn read_scan(b: [u8]) -> (Vec<Page>, Option<Stamp>) {
     let pages: Vec<Page> = []
     let c = Cursor {}
     if b.len() <= blob.MAX_FILE && extract(mut c, b, mut pages) {
-        let check = document(pages)
+        let date = read_date(mut c, b, pages.len())
+        let check = document(pages, true, date)
         defer check.zeroize()
-        if check.view_of() == b { return move pages }
+        if check.view_of() == b { return (move pages, date) }
     }
     for p in mut pages { p.wipe() }
-    []
+    ([], .None)
 }
+
+pub fn reopen(b: [u8]) -> Vec<Page> { let (pages, _) = read_scan(b); move pages }
