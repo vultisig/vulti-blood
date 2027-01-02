@@ -129,6 +129,8 @@ pub struct Phone {
     /// Said by the host: this is a simulator.
     simulated: bool = false
     pieces: Vec<u8> = []
+    /// What this place for a vault is shown in on this phone, said by the host; by it a watch of several vaults lists them. Said with each ask; "": not.
+    colour: str = ""
     unlocking: Vec<Unlocking> = [], coding: Vec<Coding> = [], adding: Vec<Adding> = []
 }
 
@@ -679,6 +681,7 @@ fn Phone.ask_unlock(mut p: Phone, now: u64) needs { key_shares.Vc } {
     o.bytes("challenge", challenge)
     o.num("epoch", epoch.to_u64())
     o.text("mark", mark)
+    if !p.colour.is_empty() { o.text("colour", p.colour) }
     if !p.unlocking.is_empty() { p.unlocking[0].ask = ask; p.unlocking[0].id = id; p.unlocking[0].name = name; p.unlocking[0].public = public; p.unlocking[0].mine = mine; p.unlocking[0].challenge = challenge }
     if !p.say(move o) { p.no_unlock() }
     let _ = now
@@ -721,8 +724,8 @@ pub fn piece_name(t: vault.entry.Totp) -> str {
 }
 
 /// Unlocked: the watch gets its piece of every code, when they changed. `unlocked` and `vault_key`: the open vault, never a decoy; `entries`: all of them,
-/// in the core's frame. `home`: the vault they are of: another in front by now is sent nothing. `colour`: its colour's name on this phone, by which a watch of several vaults lists it; "": not said.
-pub fn Phone.give_pieces(mut p: Phone, unlocked: u64, entries: [u8], home: str, vault_key: [u8], colour: str = "") {
+/// in the core's frame. `home`: the vault they are of: another in front by now is sent nothing.
+pub fn Phone.give_pieces(mut p: Phone, unlocked: u64, entries: [u8], home: str, vault_key: [u8]) {
     if home != p.home { return }
     let .Some(id) = p.connected() else { return }
     let list: Result<Vec<u8>, app.call.Fault> = try { pieces_json(unlocked, entries, id)? }
@@ -730,13 +733,11 @@ pub fn Phone.give_pieces(mut p: Phone, unlocked: u64, entries: [u8], home: str, 
     let json = all
     defer json.zeroize()
     let now = std.crypto.sha256(json).to_vec()
-    now.push_bytes(std.bytes.of_str(colour))
     if std.bytes.eq(now, p.pieces) { return }
     let o = app.link.message("cosign_pieces")
     o.raw("pieces", json)
     if !home.is_empty() { o.text("mark", home) }
     o.bytes("vault_key", vault_key)
-    if !colour.is_empty() { o.text("colour", colour) }
     p.pieces = if p.say(move o) { now } else { [] }
 }
 /// `[{"entry":..,"totp":{..}},..]`. SECRET.
@@ -774,6 +775,7 @@ pub fn Phone.code(mut p: Phone, entry: str, mine: vault.entry.Totp, now: u64) ne
     o.text("id", ask)
     o.text("entry", entry)
     if !p.home.is_empty() { o.text("mark", p.home) }
+    if !p.colour.is_empty() { o.text("colour", p.colour) }
     if !p.say(move o) { p.no_code() }
 }
 pub fn Phone.stop_code(mut p: Phone) { if move taken(mut p.coding) is .Some(it) { let x = it; x.mine.zeroize() } }

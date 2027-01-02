@@ -684,7 +684,7 @@ index d6e6d21..ed697dd 100644
              // Stopped while this session was opening: [stop] had no session to tell the phone on.
              val left = stopped.drop(before).filter { x -> first.any { it.vaultKey.contentEquals(x.vaultKey) } }
 diff --git a/android/vault/src/main/java/com/vulti/engine/Cosigner.kt b/android/vault/src/main/java/com/vulti/engine/Cosigner.kt
-index 4d4dfb3..81c894c 100644
+index 4d4dfb3..5a6a872 100644
 --- a/android/vault/src/main/java/com/vulti/engine/Cosigner.kt
 +++ b/android/vault/src/main/java/com/vulti/engine/Cosigner.kt
 @@ -333,12 +333,17 @@ interface CosignerSecrets {
@@ -741,21 +741,38 @@ index 4d4dfb3..81c894c 100644
          object Code : Event()
          /** It did not answer: [reason] as in `cosign_none`. */
          class Refused(val reason: String) : Event()
-+        /** Its owner said the vault's colour on that phone ([HomeColour]), with the pieces. */
++        /** The vault's colour on its owner's phone ([HomeColour]), said with each ask. */
 +        class Coloured(val account: String, val colour: String) : Event()
      }
  
      private val asks = setOf("cosign_unlock", "cosign_code", "cosign_pieces", "cosign_enroll", "bye")
-@@ -475,7 +497,7 @@ object CosignerServe {
-                         mapOf("t" to "cosign_refused", "reason" to (e.message ?: "refused"))
-                     })
+@@ -477,7 +499,7 @@ object CosignerServe {
                      // A locked device reads nothing: the pieces wait for the next session.
--                    "cosign_pieces" -> piecesFor(m, states())?.let { st -> store.save(st.with(piecesOf(m, st.id), Cosign.mark(m["mark"]) ?: st.mark)) }
-+                    "cosign_pieces" -> piecesFor(m, states())?.let { st -> store.save(st.with(piecesOf(m, st.id), Cosign.mark(m["mark"]) ?: st.mark)); (m["colour"] as? String)?.takeIf { it in HomeColour.ALL }?.let { event(Event.Coloured(st.account, it)) } }
+                     "cosign_pieces" -> piecesFor(m, states())?.let { st -> store.save(st.with(piecesOf(m, st.id), Cosign.mark(m["mark"]) ?: st.mark)) }
                      else -> {
-                         val reply = answer(m, states(), s, conditions) { st, mark -> st.with(st.pieces, mark).also { store.save(it) } } ?: continue
+-                        val reply = answer(m, states(), s, conditions) { st, mark -> st.with(st.pieces, mark).also { store.save(it) } } ?: continue
++                        val reply = answer(m, states(), s, conditions, { st, c -> event(Event.Coloured(st.account, c)) }) { st, mark -> st.with(st.pieces, mark).also { store.save(it) } } ?: continue
                          s.ch.send(reply)
-@@ -527,10 +549,10 @@ object CosignerServe {
+                         event(when (reply.type) {
+                             "cosign_partial" -> Event.Unlocked
+@@ -501,7 +523,7 @@ object CosignerServe {
+     }
+ 
+     /** [bind]: a vault enrolled before marks hears its mark for the first time: kept with it from then on. */
+-    private fun answer(m: JsonObject, all: List<CosignerState>, s: CosignSession, c: CosignConditions,
++    private fun answer(m: JsonObject, all: List<CosignerState>, s: CosignSession, c: CosignConditions, coloured: (CosignerState, String) -> Unit = { _, _ -> },
+                        bind: (CosignerState, String) -> CosignerState = { st, _ -> st }): JsonObject? {
+         val ask = m["id"] as? String ?: return null
+         fun none(reason: String) = mapOf("t" to "cosign_none", "id" to ask, "reason" to reason)
+@@ -519,6 +541,7 @@ object CosignerServe {
+             }
+             // No mark (an owner from before marks): the only vault here; with two, the one vault that keeps this entry, or none.
+             else all.singleOrNull() ?: all.filter { it.pieces.containsKey(m["entry"] as? String) }.singleOrNull() ?: return none("none")
++        (m["colour"] as? String)?.takeIf { it in HomeColour.ALL }?.let { coloured(st, it) }
+         if (challenge != null) {
+             // Its mark is another vault's here: the ask is not what it says. (A mark that is no vault's here may be
+             // the decoy's, which this device does not know; and no mark is bound by an unlock.)
+@@ -527,10 +550,10 @@ object CosignerServe {
              if ((m["epoch"] as? Number)?.toLong()?.let { it != st.epoch } == true) return none("epoch")
          }
          val piece = if (unlock) null else st.pieces[m["entry"] as? String] ?: return none("none")
