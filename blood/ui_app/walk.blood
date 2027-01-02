@@ -461,6 +461,15 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
             (ok, if ok { "answered" } else { std.text.from_utf8_lossy(reply) })
         }
         // addmany COUNT PREFIX: one save of that many made logins.
+        // changemany N PASSWORD: so many made logins get that password, in one change.
+        "changemany" => {
+            let all: Vec<vault.entry.Entry> = []
+            let n = std.num.parse_u64(part(a, 1)) ?? 1
+            for e in w.s.open.contents.entries { if all.len() < n && !e.deleted && e.password.starts_with("Test-") { let x = e.twin(); x.password = part(a, 2).clone(); x.updated_at = std.num.max(w.s.now, e.updated_at + 1); all.push(move x) } }
+            let (many, done) = (all.len(), try { w.s.open.save_all(all, w.s.now)?; "" } catch { e => "refused: ${e.why}" })
+            w.s.fill()
+            (done.is_empty(), "$many $done")
+        }
         "addmany" => {
             let all: Vec<vault.entry.Entry> = []
             for i in 0..std.num.parse_u64(part(a, 1)) ?? 1 {

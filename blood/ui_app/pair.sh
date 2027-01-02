@@ -1,5 +1,5 @@
 #!/bin/sh
-# Two devices, as two programs at once, by the Mac agent's scripts unchanged:
+# Two devices, as two programs at once, by the Mac agent's scripts, with one press more:
 # Add device (addA, addB), an unlock by the other device with changes on both
 # sides (unlockA, unlockB). They talk by a folder (app.link.Shelf).
 #   pair.sh <vulti-ui> <folder walk.sh made its base in> <new folder>
@@ -15,7 +15,9 @@ one "Mac A" a first.txt
 # The Mac agent's vault had two logins when its second device came.
 one "Mac A" a "$here/scripts/second.txt"
 both() { one "Mac A" a "$1" & one "Mac B" b "$2" & wait; }
-both "$R/addA.txt" "$R/addB.txt"
+# Since then "Add device" asks first: a device or a watch.
+awk '{ print } $0 == "press\tAdd device" { print "press\tDevice. " }' "$R/addA.txt" > addA.txt
+both addA.txt "$R/addB.txt"
 both "$here/scripts/keepA.txt" "$here/scripts/keepB.txt"
 both "$R/unlockA.txt" "$R/unlockB.txt"
 one "Mac A" a "$here/scripts/old-key.txt"

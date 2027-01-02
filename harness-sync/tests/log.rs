@@ -1,6 +1,7 @@
 //! The log and what is sent of it: JSON, packed bytes, sketches, `split`,
 //! `apply`, `merge_from`, and `mend` (by way of `resolve`, which mends first
 //! and then finds no such record).
+use std::collections::BTreeMap;
 use vulti_core::sync::*;
 use vy_sync::logs::{self, Parts, Pool};
 use vy_sync::run::{run, Tally};
@@ -46,6 +47,43 @@ fn json_read_and_written() {
         both(t, "log", Call { op: 1, log: &l, ..Default::default() }, some(serde_json::from_slice::<VaultLog>(&l).ok().map(|x| log_json(&x))));
         both(t, "summary", Call { op: 2, a: &s, ..Default::default() }, some(serde_json::from_slice::<Summary>(&s).ok().map(|x| logs::to_json(&x))));
         both(t, "delta", Call { op: 3, a: &d, ..Default::default() }, some(serde_json::from_slice::<Delta>(&d).ok().map(|x| logs::to_json(&x))));
+    });
+}
+
+/// A record's text of every length, and in most of them one thing that is no lowercase hex of whole bytes: kept and written as it was.
+#[test]
+fn hex_and_what_is_none() {
+    run("hex_and_what_is_none", 20, 200_000, state, |_, r, t| {
+        let mut all = BTreeMap::new();
+        for i in 0..1 + r.below(8) {
+            let n = if r.one_in(3) { 2 * r.below(40) } else { r.below(300) } as usize;
+            let mut text: Vec<String> = (0..n).map(|_| r.pick(&b"0123456789abcdef"[..]).to_owned() as char).map(String::from).collect();
+            if n > 0 && !r.one_in(4) {
+                let at = if r.one_in(3) { n - 1 - r.below(n.min(33) as u64) as usize } else { r.below(n as u64) as usize };
+                text[at] = match r.below(6) {
+                    0 => ((b'A' + r.below(26) as u8) as char).into(),
+                    1 => r.pick(&["/", ":", "`", "g", "@", "G", "\u{7f}", "\u{80}", "é", "ｆ"]).to_string(),
+                    2 => "\\u0061".into(),
+                    3 => "\\u0041".into(),
+                    4 => format!("\\u{:04x}", r.below(256)),
+                    _ => ((b' ' + r.below(95) as u8) as char).to_string().replace(['"', '\\'], "~"),
+                };
+                t.count("with one that is none");
+            } else if n % 2 == 1 {
+                t.count("of half a byte");
+            } else {
+                t.count("whole");
+            }
+            all.insert(format!("{i:064x}"), text.concat());
+        }
+        let mut list: Vec<String> = all.iter().map(|(k, v)| format!("\"{k}\":\"{v}\"")).collect();
+        if r.one_in(20) {
+            let no_text = r.pick(&["12345678", "1200", "true", "null", "[]", "{}", "[\"ab\"]", "1.5"]).to_string();
+            list.push(format!("\"{}\":{no_text}", "f".repeat(64)));
+            t.count("a value that is no text");
+        }
+        let l = format!("{{\"records\":{{{}}},\"retired\":{{}}}}", list.join(",")).into_bytes();
+        both(t, "log", Call { op: 1, log: &l, ..Default::default() }, some(serde_json::from_slice::<VaultLog>(&l).ok().map(|x| log_json(&x))));
     });
 }
 

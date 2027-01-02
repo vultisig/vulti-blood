@@ -90,8 +90,13 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
             assert tool(mut s, d, "list_logins", "{}").contains("No access yet") && s.system.asking.is_none()
 
             // The sheet: every login that has a password, none ticked that is not at risk; Allow does nothing at once.
+            assert !app.front_tests.raised(mut s)
             let a = lay(d, r#"{"id":3,"method":"tools/call","params":{"name":"vulti_request_access","arguments":{"reason":"tidy up"}}}"#)
             app.d_work_tests.one_turn(mut s)
+            // The window comes to the front for it, once.
+            assert app.front_tests.raised(mut s)
+            app.d_work_tests.one_turn(mut s)
+            assert !app.front_tests.raised(mut s)
             let w = app.walk.Walk.new(std.mem.replace(mut s, app.App.new(app.words.Words.english())), "")
             w.draw()
             let tree = ""
@@ -184,8 +189,11 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
         4 => {
             // The agent moves the login to another site: the person is asked before its password goes there.
             let _ = allow(mut s, d, [ada.clone()])?
+            let _ = app.front_tests.raised(mut s)
             assert tool(mut s, d, "set_site", "{\"login_id\":\"$ada\",\"url\":\"https://other.example/\"}").contains("other.example")
             assert tool(mut s, d, "check_signin", "{\"login_id\":\"$ada\"}") == "-" && s.sheet == (app.Sheet.System { sheet: .AgentSite })
+            // The window came for the access. The released app has this question not at all.
+            assert !app.front_tests.raised(mut s)
             let w = app.walk.Walk.new(std.mem.replace(mut s, app.App.new(app.words.Words.english())), "")
             w.draw()
             let tree = ""

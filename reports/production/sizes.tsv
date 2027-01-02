@@ -37,3 +37,22 @@ released	vulti-agent linux-x64 .tar.gz	installed	59080030	the same; the Java run
 27.6	web .zip	program	10263906
 27.6	extension chrome .zip	package	100677
 27.6	extension firefox .xpi	package	100760
+27.8	linux-x64 .deb	package	8141852
+27.8	linux-x64 .deb	installed	25236746
+27.8	linux-x64 .deb	program	16504664
+27.8	linux-x64 .rpm	package	8586073
+27.8	linux-x64 .rpm	installed	25236746
+27.8	linux-x64 .rpm	program	16504664
+27.8	windows-x64 .exe	package	8458110	the test package, which is what is handed out
+27.8	windows-x64 .msi	package	12727808	the test package, which is what is handed out
+27.8	windows-arm64 .exe	package	7605419	the test package, which is what is handed out
+27.8	windows-arm64 .msi	package	12202496	the test package, which is what is handed out
+27.8	android-arm64 .apk	package	13813801
+27.8	android-arm64 .apk	program	13307656
+27.8	android-arm64 .aab	package	8243223
+27.8	android-arm64 .aab	program	13307656
+27.8	web .zip	package	4793578
+27.8	web .zip	installed	11404240
+27.8	web .zip	program	10284534
+27.8	extension chrome .zip	package	108506		the released app's gold icons, 7,772 bytes more in the four sizes
+27.8	extension firefox .xpi	package	108589		the released app's gold icons, 7,772 bytes more in the four sizes

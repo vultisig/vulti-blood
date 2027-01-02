@@ -163,6 +163,9 @@ pub fn SoftwareDeviceKey.ecdh(k: SoftwareDeviceKey, peer: [u8], mut out: [u8]) f
     passkey: Option<quick.entry.Passkey> = .None
     recent: bool = false
     home: str = ""
+    /// With a code: the login's own host, subdomain included (the slot is its site's), for `code_for`. Empty on older
+    /// slots and on what was saved while locked.
+    code_host: str = ""
 }
 
 /// What a quick store keeps of a card.
@@ -293,7 +296,7 @@ fn twin_totp(t: Option<quick.entry.Totp>) -> Option<quick.entry.Totp> {
 pub fn Credential.twin(c: Credential) -> Credential {
     Credential {
         username: quick.entry.own(c.username), password: quick.entry.own(c.password), totp: twin_totp(c.totp),
-        notes: quick.entry.own(c.notes), passkey: c.passkey.clone(), recent: c.recent, home: c.home.clone(),
+        notes: quick.entry.own(c.notes), passkey: c.passkey.clone(), recent: c.recent, home: c.home.clone(), code_host: c.code_host.clone(),
     }
 }
 
@@ -466,6 +469,7 @@ pub fn Credential.write_json(c: Credential, mut out: std.bytes.Bytes) {
     }
     if c.recent { out.push_str(",\"recent\":true") }
     if !c.home.is_empty() { put_text(mut out, ",\"home\":", c.home) }
+    if !c.code_host.is_empty() { put_text(mut out, ",\"code_host\":", c.code_host) }
     out.push_byte('}')
 }
 
@@ -557,7 +561,7 @@ fn room_file_ref(f: Option<quick.entry.FileRef>) -> u64 {
 }
 
 fn Credential.room(c: Credential) -> u64 {
-    96 + room_text(c.username) + room_text(c.password) + room_text(c.notes) + room_text(c.home) + room_totp(c.totp)
+    112 + room_text(c.username) + room_text(c.password) + room_text(c.notes) + room_text(c.home) + room_text(c.code_host) + room_totp(c.totp)
         + room_passkey(c.passkey)
 }
 
@@ -588,7 +592,7 @@ fn flag_or_false(o: Option<quick.sjson.Val>) -> Option<bool> {
     match o { .Some(n) => n.as_bool(), .None => .Some(false) }
 }
 
-const CREDENTIAL: [str; 7] = ["username", "password", "totp", "notes", "passkey", "recent", "home"]
+const CREDENTIAL: [str; 8] = ["username", "password", "totp", "notes", "passkey", "recent", "home", "code_host"]
 
 /// Fills `c` member by member, so that what was read is wiped when a later
 /// member is refused.
@@ -601,6 +605,7 @@ fn Credential.read_from(mut c: Credential, n: quick.sjson.Val) -> Option<()> {
     if given(m[4]) is .Some(v) { c.passkey = .Some(quick.entry.Passkey.from_json(v)?) }
     c.recent = flag_or_false(m[5])?
     c.home = text_or_empty(m[6])?
+    c.code_host = text_or_empty(m[7])?
     .Some(())
 }
 
@@ -1103,6 +1108,66 @@ pub fn Store.get(s: Store, host: str) -> Option<Vec<Credential>> needs { DeviceK
     }
 }
 
+/// The code here of the login a member asks for: `username` on `host`, by `code_site`. None when it cannot be told from
+/// another login of the site: a slot written before `code_host` answers only when all it has for that username is one code.
+/// One user approval. SECRET.
+pub fn Store.code_for(s: Store, host: str, username: str) -> Option<quick.entry.Totp> needs { DeviceKey, quick.sites.Psl } fails { Error } {
+    let all: Vec<Credential> = s.get(host)? ?? []
+    defer wipe_creds(mut all)
+    let hosts: Vec<str> = []
+    let at: Vec<u64> = []
+    let (older, one) = (false, true)
+    for i in 0..all.len() {
+        let c = all[i]
+        if !c.home.is_empty() || c.username != username { continue }
+        let .Some(t) = c.totp else { continue }
+        if t.secret.is_empty() || t.fixed { continue }
+        if c.code_host.is_empty() { older = true }
+        if at.len() > 0 && c.totp != all[at[0]].totp { one = false }
+        hosts.push(c.code_host.clone())
+        at.push(i)
+    }
+    let k: Option<u64> = .None
+    if older {
+        for i in 0..hosts.len() { if k.is_none() && hosts[i] == host { k = .Some(i) } }
+        if k.is_none() && one { k = .Some(0) }
+    } else {
+        k = code_site(hosts, host)
+    }
+    match k { .Some(i) => twin_totp(all[at[i]].totp), .None => .None }
+}
+
+/// Which of `hosts` (the logins saved under the username asked for) an ask for the 2FA code of `asked` is for. The login of
+/// exactly that host. With none: for a bare site the site's only host, none when it has several; for a subdomain, the login
+/// saved for the whole site. Never another subdomain's. A site is here what the released apps take for one, whose member asks.
+pub fn code_site(hosts: [str], asked: str) -> Option<u64> needs { quick.sites.Psl } {
+    let a = plain_host(asked)
+    let all: Vec<str> = []
+    for h in hosts { all.push(plain_host(h)) }
+    for i in 0..all.len() { if all[i] == a { return .Some(i) } }
+    let site = quick.sites.released_site(a)?
+    if a != site {
+        for i in 0..all.len() { if all[i] == site { return .Some(i) } }
+        return .None
+    }
+    let first: Option<u64> = .None
+    for i in 0..all.len() {
+        if quick.sites.released_site(all[i]) != .Some(site.clone()) { continue }
+        match first {
+            .None => first = .Some(i),
+            .Some(k) => if all[k] != all[i] { return .None },
+        }
+    }
+    first
+}
+
+/// Trimmed, in small letters, and without a leading "www." where a site is left.
+fn plain_host(host: str) -> str {
+    let h = quick.sites.lowercase(typed(host))
+    if h.starts_with("www.") && has_dot(h[4..h.len()]) { return quick.sites.lowercase(h[4..h.len()]) }
+    h
+}
+
 /// `trim()`, then `trim_end_matches('.')`.
 fn typed(query: str) -> view str {
     let t = quick.sites.trim(query)
@@ -1240,6 +1305,7 @@ fn Store.save(mut s: Store, host: str, replacing: str, move cred: Credential, wh
                 creds[i] = cred.twin()
             } else {
                 set_secret(mut creds[i].password, mut creds[i].totp, cred)
+                creds[i].code_host = ""
             }
         },
         .None => creds.push(cred.twin()),

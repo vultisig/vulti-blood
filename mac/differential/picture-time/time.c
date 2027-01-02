@@ -1,6 +1,9 @@
 /* The picture key timed on the machine it runs on: the app's gallery picture (2048 x 1536), a key of sevens, made and read back.
  * No real key is in it. Prints the seconds, the most memory the process held, how late a 60-times-a-second thread was woken beside
- * it (the window's place), and a number of the picture's bytes, which has to be the same on every machine.
+ * it (the window's place), and a number of the picture's bytes. The number is the same for every build on one system, not on every
+ * system: the C library's exp, cos and the like round differently in the last place, and by that hiding can take another strength.
+ * Picture 1: 57234bed8170dbd7 on Linux and Android, e8241b38f8f9b7b3 on a Mac, a strength less. The key that is read is the same
+ * everywhere (checks/picture-across).
  *   time [runs, 3] [picture's number, 1] */
 #include "vb_mac.h"
 #include <pthread.h>

@@ -22,6 +22,7 @@ COPIES = [
     ("link", "if h.link != l.id ||", "if", "a message of another link taken in"),
     ("link", "|| !std.bytes.eq(peer, l.peer)", "", "another device's way let in"),
     ("link", "l.ways[i].late = NEVER\n", "\n", "a way that came back never used"),
+    ("link", "std.num.min(2 * w.gap, BEHIND)", "0", "a narrow line taken for a dead one"),
     ("frame", "if (word is .Message) != (body > 0) || body > LONGEST { return .None }", "", "a body where none may be"),
 ]
 

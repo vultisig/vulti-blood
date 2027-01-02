@@ -41,3 +41,12 @@ as it was. Drawn by the web build with each phone's words and made-up states of 
 
 ![iPhone](released-look/add-watch-iphone.png)
 ![Android](released-look/add-watch-android.png)
+
+## Add device: a device or a watch (27.9)
+
+One button in Settings > Devices, and a page with two choices. What stops with another device stands on its card (it stood under the button before). A
+computer shows the watch, quiet: it is added from a phone. This replaces the box "Add watch" of 27.8. Drawn by the web build, as above.
+
+![phones](released-look/add-device-phone.png)
+![computers](released-look/add-device-computer.png)
+![German, Japanese, Polish, French](released-look/add-device-languages.png)

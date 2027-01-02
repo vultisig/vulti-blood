@@ -1,9 +1,9 @@
 /// More screens for a11y_tests.blood, whose window and vault these are.
 namespace app.a11y_more
 
-pub const MORE: [(str, str, str); 40] = [
+pub const MORE: [(str, str, str); 42] = [
     ("Sharing, another account", "D", "d_accounts"), ("what another account offers", "D", "d_accounts")
-    ("Export emergency key", "D", "d_export"), ("Export emergency key, a code", "D", "d_export"), ("Export emergency key, typed", "D", "d_export"), ("a new key's code", "D", "d_export"), ("making a new key", "D", "d_export"), ("Add watch", "D", "d_watch"), ("Settings, a co-signer", "D", "d_cosign"), ("Remove a co-signer", "D", "d_cosign"), ("Remove a co-signer, its key", "D", "d_export"), ("a bot asks for logins", "D", "d_bots"), ("what a bot always gets", "D", "d_bots"), ("what a bot has now", "D", "d_bots"), ("Add Vulti to a browser", "D", "d_browsers"), ("a help page", "D", "d_docs")
+    ("Export emergency key", "D", "d_export"), ("Export emergency key, a code", "D", "d_export"), ("Export emergency key, typed", "D", "d_export"), ("a new key's code", "D", "d_export"), ("making a new key", "D", "d_export"), ("Add device", "D", "d_add"), ("Add device, a watch helps", "D", "d_add"), ("Add watch", "D", "d_watch"), ("Settings, a co-signer", "D", "d_cosign"), ("Remove a co-signer", "D", "d_cosign"), ("Remove a co-signer, its key", "D", "d_export"), ("a bot asks for logins", "D", "d_bots"), ("what a bot always gets", "D", "d_bots"), ("what a bot has now", "D", "d_bots"), ("Add Vulti to a browser", "D", "d_browsers"), ("a help page", "D", "d_docs")
     ("a site's code to the camera", "B", "camera"), ("a site's code, no leave for the camera", "B", "camera"), ("a site's code, a passkey's in view", "B", "camera"), ("transfer codes to the camera", "B", "camera"), ("a network's code to the camera", "B", "camera"), ("a new note", "B", "d_note"), ("a note", "B", "d_note"), ("a note's menu", "B", "d_note"), ("Reused passwords", "B", "health"), ("Weak passwords", "B", "health"), ("the same password", "B", "health"), ("Delete a folder", "B", "folders"), ("Rename a folder", "B", "folders")
     ("a share code", "C", "share"), ("Share with a person", "C", "share"), ("sharing under way", "C", "share"), ("shared", "C", "share"), ("files that come", "C", "share"), ("a device refreshes its key", "C", "adding"), ("Export every password", "C", "backup"), ("a CSV was saved", "C", "backup"), ("Leave shared logins", "C", "with_me"), ("Add device, two are shut out", "C", "adding"), ("the list, with me", "C", "with_me")
 ]
@@ -40,6 +40,8 @@ pub fn bring(mut w: app.walk.Walk, name: str, login: str) -> str needs { app.dev
         }
         "a new key's code" => { export(mut w); closed(mut w); w.s.screen = .System { screen: .KeyCode } }
         "making a new key" => { export(mut w); closed(mut w); w.s.screen = .System { screen: .KeyMaking } }
+        "Add device" => w.s.screen = .System { screen: .AddChoice }
+        "Add device, a watch helps" => { watch(mut w); w.s.screen = .System { screen: .AddChoice } }
         "Add watch" => w.s.screen = .System { screen: .WatchStart }
         "Settings, a co-signer" => { watch(mut w); w.s.path = [.Settings, .System { page: .Preferences { section: .Devices } }] }
         "Remove a co-signer" => { watch(mut w); w.s.path = [.Settings, .System { page: .Preferences { section: .Devices } }]; w.s.sheet = .System { sheet: .AskCosigner { id: 6 } } }

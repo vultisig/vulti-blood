@@ -507,7 +507,7 @@ fn signer_text(s: app.App, signer: str) -> str {
     if signer.is_empty() { return "" }
     if signer == sshroot.ssh.SIGNER_TWO { return s.t("Signs with two of your devices together. No device holds the whole key.") }
     if signer == app.ssh.device_signer(s.open.stored.device) { return s.t("The key is in this Mac and never leaves it. Touch ID each time ssh or git uses it.") }
-    s.t("The key is in another of your devices and never leaves it. Only that device signs with it.")
+    s.t("The key is in another of your devices and never leaves it.")
 }
 
 /// The form of an SSH key: true when it is one that Vulti signs with, which has a name and nothing to paste. For a new one,
@@ -528,7 +528,7 @@ pub fn draw_ssh_form(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) -> bo
     }
     // A locked form makes no key (ItemViews.swift:190).
     if !id.is_empty() || !s.open.there() { return false }
-    if s.words.os.agent() { app.titled(mut v, "here", "", s.t("Made in this Mac and never leaves it: Touch ID each time ssh or git uses it. Or paste a key below to keep it in the vault."), c) { mut v =>
+    if s.words.os.agent() { app.titled(mut v, "here", "", s.t("The key never leaves this Mac and asks for Touch ID each time. Or paste a key below."), c) { mut v =>
         app.do_row(s, mut v, "make", "touchid", s.t("New key on this Mac"), app.look.BODY, c, .System { msg: .SshNew { two: false } })
     } }
     if s.system.ssh.can_two {

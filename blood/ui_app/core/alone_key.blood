@@ -124,7 +124,8 @@ pub fn Stored.asks_picture(s: Stored, now: u64) -> bool {
 /// The picture was read and is this vault's; or the person put the question off. The caller saves the vault.
 pub fn Stored.picture_seen(mut s: Stored, now: u64) { if s.boxed() is .Some(b) { s.put_box(Boxed { four: b.four.clone(), seen: now, own: b.own, again: b.again }) } }
 
-fn marked() -> bool needs { app.device.Disk } { if app.device.Disk.read(MAIN) is .Some(m) { app.device.Disk.read(PICTURE_ONLY) == .Some(m) } else { false } }
+/// Whether the main vault has no code, by what lies beside it: the same for the vault and its decoy, whichever was opened.
+pub fn marked() -> bool needs { app.device.Disk } { if app.device.Disk.read(MAIN) is .Some(m) { app.device.Disk.read(PICTURE_ONLY) == .Some(m) } else { false } }
 
 /// At each opening, of the vault and of its decoy: whether the box is lost, and what mends that without the person. The vault takes the box from its
 /// decoy's slot, or gives it. What cannot be written now is done at the next opening.

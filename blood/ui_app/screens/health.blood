@@ -32,7 +32,7 @@ fn draw_health(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         // On a PC the breached and the old count too, as in the released desktop app and in the list's row.
         if s.words.os.desktop() { p.change = r.at_risk.to_u64() }
         draw_looked_up(s, mut v, c)
-        titled_over(mut v, "sum", s.t("Reused and weak passwords"), if s.words.os.phone() { "" } else { s.t("Click Reused or Weak to see those logins.") }, 0.0, c, 0.0) { mut v =>
+        titled_over(mut v, "sum", s.t("Reused and weak passwords"), "", 0.0, c, 0.0) { mut v =>
             if p.reused == 0 { plain_row(mut v, "reused", s.t("Reused"), s.t("None"), c) }
             else { link_row(s, mut v, "reused", s.t("Reused"), "${s.words.count(p.reused, "{0} logins", [])} · ${s.words.count(p.passwords, "{0} passwords", [])}", c.word, c, .Items { msg: .Page { page: .Same } }) }
             row_rule(mut v, "r1", c)
@@ -47,7 +47,7 @@ fn draw_health(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
         draw_other_issues(s, mut v, r, c)
         if r.unused > 0 {
-            titled_over(mut v, "unused", s.words.with("Not used in 6 months ({0})", ["${r.unused}"]), s.t("Retire it if the account is gone or you no longer use it. It leaves the list, Get and AutoFill, and stays under Retired."), 0.0, c) { mut v =>
+            titled_over(mut v, "unused", s.words.with("Not used in 6 months ({0})", ["${r.unused}"]), s.t("It leaves the list, Get and AutoFill, and stays under Retired."), 0.0, c) { mut v =>
                 for h in r.logins {
                     if h.unused_since == 0 { continue }
                     let .Some(i) = s.entry(h.id) else { continue }
@@ -85,7 +85,7 @@ fn draw_looked_up(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
     if !s.system.breach.incomplete { return }
     v.col("half", ui.Box { gap: 4.0, pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 10.0 } }) { mut v =>
-        app.look.wrap(mut v, "t", s.t("Breach check incomplete: some passwords could not be checked. Logins without a breach warning may still be breached."), app.look.CALLOUT, c.error)
+        app.look.wrap(mut v, "t", s.t("Breach check incomplete: some passwords could not be checked."), app.look.CALLOUT, c.error)
         say_button(s, mut v, "again", "Try again", .Link, true, c, .System { msg: .BreachAgain })
     }
 }
@@ -151,7 +151,7 @@ fn draw_same_as(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     let n = if at is .Some(k) { s.items.same[k].len() } else { 1 }
     over(s, mut v, s.words.count(n, "Same password on {0} logins", []), c, { _v => () }) { mut v =>
         let .Some(k) = at else { return }
-        titled(mut v, "others", "", s.t("Same password as this login. Change it on each site so one leak can't open the others."), c) { mut v =>
+        titled(mut v, "others", "", s.t("Same password as this login."), c) { mut v =>
             let left = HEALTH_MOST
             for x in s.items.same[k] { if x != id && left > 0 { left -= 1; health_row(s, mut v, x, "", left + 1 < HEALTH_MOST, c) } }
         }
@@ -165,7 +165,7 @@ fn health_section(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, c: app.look
     let opens = !e.host.is_empty()
     if lines.is_empty() && !opens { return }
     let next = if s.uses is .Some(u) { u.0 == e.id } else { false }
-    titled_over(mut v, "health", "", if opens { s.t("After changing it on the site, Edit this login to save the new password.") } else { "" }, if next { 0.0 } else { 20.0 }, c) { mut v =>
+    titled_over(mut v, "health", "", if opens { s.t("Changed it on the site? Edit this login to save it.") } else { "" }, if next { 0.0 } else { 20.0 }, c) { mut v =>
         for n in 0..lines.len() {
             if n > 0 { row_rule(mut v, "r$n", c) }
             let (sign, text, serious) = lines[n]

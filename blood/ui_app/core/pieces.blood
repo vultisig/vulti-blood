@@ -398,7 +398,7 @@ fn Model.received(mut m: Model, x: app.link.In, from: u8, w: Who, now: u64) -> O
     let t = totp_of(raw)?
     // A card's CVV names the card, not a site.
     let title = host.trim().clone()
-    let h = if t.fixed { if title.is_empty() || title.char_count() > 256 { return .None }; title } else { app.browse.site(host)? }
+    let h = if t.fixed { if title.is_empty() || title.char_count() > 256 { return .None }; title } else if x.has("ask") { app.asks.host_of(host)? } else { app.browse.site(host)? }
     let (ask, member, agent) = ("", "", "")
     if x.has("ask") {
         let a = try { app.link.read(x.raw("ask")?)? } catch { app.call.Fault { .. } => return .None }

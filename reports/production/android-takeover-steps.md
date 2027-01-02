@@ -15,19 +15,21 @@ is at hand. Without that, nothing below is begun.
 
     adb shell pm path org.vulti.app                # the path of base.apk
     adb pull <that path> installed.apk
-    apksigner verify --print-certs installed.apk ours.apk      # one after the other; and 26.9-at-5408.apk
+    apksigner verify --print-certs installed.apk ours.apk      # one after the other; and 26.9-at-5409.apk
 
 The SHA-256 of the certificate has to be the same for all three. If it is not, stop here.
 
 If anything below ends in `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: **stop, and never remove the app to get past it.** Its vaults and their keys go with it.
 
-## 1. The packages, built and signed beforehand
+## 1. The packages, signed beforehand
 
-All with the key from step 0 and all with the version code **5408**:
+They come unsigned from the release session, with their SHA-256, and are not built on a Mac. The owner signs them.
 
-- **Ours**: 27.8, id `org.vulti.app`, `REPLACES_RELEASED=yes`.
+All with the key from step 0 and all with the version code **5409**:
+
+- **Ours**: 27.9, id `org.vulti.app`, `REPLACES_RELEASED=yes`.
 - **The way back**: Vulti 26.9 from the same source as the one on the phone, with nothing changed but the version code.
-- With a watch: both for the watch too, with its own code **1000005408**.
+- With a watch: both for the watch too, with its own code **1000005409**.
 
 `aapt2 dump badging` on each says the id and the number.
 
@@ -53,7 +55,7 @@ Look, in this order, and stop at the first thing that is not so:
 
 ## 3. Back
 
-    adb install -r 26.9-at-5408.apk
+    adb install -r 26.9-at-5409.apk
 
 The same look as in 2, and "takeover test" is there.
 
