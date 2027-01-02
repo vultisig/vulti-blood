@@ -1492,6 +1492,11 @@ test "an Android phone that lets its link go says first what is still to be said
             let now = t.a.system.watch.now
             assert !t.a.system.watch.says_first(true, now)
             do(mut t, .Done)
+            // Out of sight nothing else hands it over: no frame comes, and no round.
+            if way == 0 {
+                let had = t.a.system.watch.does.len()
+                assert t.a.system.watch.says_first(true, now) && t.a.system.watch.does.len() == had + 1 && t.a.system.watch.does[had] is .Say { .. }
+            }
             // Nothing comes to what is said, whatever it is.
             if way == 0 {
                 let _ = t.a.system.watch.says_first(true, now)
