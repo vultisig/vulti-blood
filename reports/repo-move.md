@@ -18,3 +18,9 @@ Each can be run again after a failure. It was tried against a stand-in for GitHu
 Pull requests 60 and 61 stay with the old app.
 
 **What is lost**: the stars and watchers of the old repository; links to releases 26.6 to 26.8, unless they are made again here; GitHub's build attestations of 26.9, which belong to the old repository (the SHA-256 sums stay); old issue and pull request links.
+
+## After the rename: one fetch to try
+
+Android's text recognition fetches its networks from `raw.githubusercontent.com/vultisig/vulti-blood/fe8efa2a8…/android/ocr/`.
+GitHub answers under the old name of a renamed repository (tried on two others). Try `en_dict.txt` there once after
+the rename, and keep commit `fe8efa2a8` reachable: no squash, no rewriting, and no other repository named `vulti-blood`.
