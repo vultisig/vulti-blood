@@ -40,8 +40,8 @@ d = {}
 for l in open(sys.argv[1]):
     k, n, v = l.split(); d.setdefault(n, {}).setdefault(k, 0); d[n][k] = max(d[n][k], int(v))
 deep = sorted(d, key=lambda n: -max(d[n].values())); over = [n for n in deep if max(d[n].values()) > 65536]
-print(f"{'function':34}{'plain':>9}{'stripped':>9}")
-for n in deep: print(f"{n:34}{d[n].get('plain', 0):>9,}{d[n].get('stripped', 0):>9,}")
+print(f"{'function':34}{'plain':>9}{'stripped':>9}{'deeper by':>10}")
+for n in deep: print(f"{n:34}{d[n].get('plain', 0):>9,}{d[n].get('stripped', 0):>9,}{d[n]['stripped'] - d[n]['plain']:>+10,}")
 more = [d[n]['stripped'] - d[n]['plain'] for n in d]
 print(f"{sys.argv[2]}: {len(d)} functions; the deepest {max(max(x.values()) for x in d.values()):,} of the 98,304 that are covered; stripped deeper in {sum(x > 0 for x in more)}, by {max(more):,} at most; over 65,536: {' '.join(over) or 'none'}")
 sys.exit(bool(over))
