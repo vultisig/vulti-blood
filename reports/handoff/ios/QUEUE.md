@@ -829,6 +829,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 147. **Your three commits are what 27.12 waits for.** Base: `c7ef57adf` (`vulti-wip/landing-27-12`), which holds 27.11's changes to `WatchSeam.m` and the watch tests. With the push allowed there: a new branch `vulti-wip/ios-watch-27-12`, hash here, tests as they stand with their numbers; secure reads it first. secure has no objection to Blood's own watch app inside the iPhone app (its code held against the phone's, nothing new). iPhone builds skip 27.11 and go to 27.12.
 
+148. **Yes: 27.12 is your tip `5d6376175` itself,** once pushed, read by secure and compiled for the others. **27.13 right behind it:** `vulti-wip/watch-near-27-10` `0921c021f` (the watch's 3 s begin when it has the question; ranging again after iOS paused it). **Yours meanwhile:** (1) compile it with Apple's SDK, seen so far against stand-in headers alone; (2) under "didn't answer", show `app.system.watch_why(s)` ("Too far: 4.5 m", "No link to your watch", ...; "" for none; translated already), one commit on top of it.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
