@@ -121,6 +121,10 @@ priv struct Conn {
     /// The shortest round trip of late, µs, and when it was measured: what the way takes when nothing of ours stands in it.
     empty: u64,
     empty_at: u64,
+    /// The round trip after which the window was made smaller for that, µs; 0: it was not.
+    full: u64,
+    /// The window as it was, while a small one finds out what the way takes now; 0: it does not.
+    asks: u64,
     /// What the first of these timeouts found.
     before: Option<Before>,
     /// When anything was, an ACK too.
@@ -209,7 +213,7 @@ priv fn conn(owner: Owner, phase: Phase, peer: [u8; 16], peer_port: u16, port: u
         recover: iss.wrapping_add(1), again: false, sacks: true, stamps: true, stamp_from: iss.wrapping_mul(0x9e37_79b1), recent: 0, sacked: [], high: iss, rescue: iss, mark: iss, sent_at: now, spoke_at: now,
         srtt: 0, rttvar: 0, rto: FIRST_RTO, timed: .None, tries: 0, since: now,
         rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, wide_in: 0, wide_out: 0, flow: 0, counted: 0, flow_at: now, wants: 0, rest_at: NEVER, edge_at: 0, said: 0, acked: 0, ours: false, begins: 0, stood: false, heard: now,
-        ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, end_at: NEVER, burst: 0, burst_at: 0, more_at: NEVER, look_at: NEVER, looked: false, before: .None, calm: CALM, calms: 0, lost_at: 0, empty: NEVER, empty_at: 0, quick: NEVER,
+        ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, end_at: NEVER, burst: 0, burst_at: 0, more_at: NEVER, look_at: NEVER, looked: false, before: .None, calm: CALM, calms: 0, lost_at: 0, empty: NEVER, empty_at: 0, full: 0, asks: 0, quick: NEVER,
         told_at: 0, told: 0,
     }
 }
@@ -375,7 +379,45 @@ priv fn send_syn(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
 // ---- time
 
 /// By a relay: so much of ours stands in the way already that more would only stand behind it, and with it whatever is said next and the other side's acknowledgements.
-priv fn is_full(c: Conn) -> bool { relayed(c) && c.srtt > c.empty.saturating_add(FULL) }
+priv const LEAST_FULL: u64 = 4
+/// The shortest round trip of late is kept. Once it is old, and by a relay where what stands there may be ours, one round trip with next to nothing under way says what it is now.
+priv fn emptied(mut c: Conn, r: u64, now: u64) {
+    if c.asks > 0 {
+        c.cwnd = std.num.max(c.cwnd, std.mem.replace(mut c.asks, 0u64))
+        c.empty = r
+        c.empty_at = now
+        return
+    }
+    if r <= c.empty { c.empty = r; c.empty_at = now; return }
+    if now < c.empty_at + EMPTY_FOR { return }
+    if relayed(c) && !c.recovering && r > c.empty / 8 * 9 && c.cwnd > LEAST_FULL * c.mss {
+        c.asks = c.cwnd
+        c.cwnd = 2 * c.mss
+        return
+    }
+    if !relayed(c) || r <= c.empty / 8 * 9 { c.empty_at = now } else { c.empty = r; c.empty_at = now }
+}
+/// A round trip that was `r` long, by a relay: what stands in the way beyond half a second goes, by a window so much smaller. If the next one is no shorter for it, it was not
+/// ours that stood there, or the way has become longer: then that is what it takes from now on.
+priv fn drained(mut c: Conn, r: u64, now: u64) {
+    if !relayed(c) || c.recovering || c.asks > 0 { return }
+    let was = std.mem.replace(mut c.full, 0u64)
+    if r <= c.empty.saturating_add(FULL) { return }
+    if was > 0 && r >= was {
+        c.empty = r
+        c.empty_at = now
+        return
+    }
+    let to = std.num.max(c.cwnd * ((c.empty + FULL / 2) / 1000) / (r / 1000), LEAST_FULL * c.mss)
+    if to >= c.cwnd { return }
+    if to <= c.cwnd / 2 { c.full = r }
+    c.cwnd = to
+    c.ssthresh = to
+    epoch(mut c, now)
+}
+/// So much already that it is not tried whether the way bears more.
+priv fn is_filling(c: Conn) -> bool { relayed(c) && c.srtt > c.empty.saturating_add(FULL / 2) }
+priv fn is_full(c: Conn) -> bool { c.asks > 0 || relayed(c) && c.srtt > c.empty.saturating_add(FULL) }
 priv fn relay_widest(c: Conn) -> u64 { std.num.max(RELAY_WIDEST, RELAY_WIDEST * std.num.min(c.srtt, c.quick) / 100_000) * c.mss }
 priv fn relayed(c: Conn) -> bool { c.begins > 0 && c.begins < RELAY && c.srtt > FAR }
 
@@ -490,7 +532,8 @@ priv fn patience(c: Conn, l: Limits) -> u64 {
 /// A round trip measured, `ms` long (RFC 6298 section 2).
 priv fn measured(mut c: Conn, ms: u64, now: u64) {
     let r = ms * 1000
-    if r <= c.empty || now >= c.empty_at + EMPTY_FOR { c.empty = r; c.empty_at = now }
+    emptied(mut c, r, now)
+    drained(mut c, r, now)
     if c.srtt == 0 && c.rttvar == 0 {
         c.srtt = r
         c.rttvar = r / 2

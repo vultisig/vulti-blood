@@ -18,12 +18,14 @@ pub struct Faults {
     oldest: bool = false,
     /// What comes within so many ms arrives together, as after a radio or another TCP on the way. 0: each for itself.
     clump: u64 = 0,
+    /// A narrow line: so many bytes a second, one packet after the other, and room for all that wait. 0: it is none.
+    narrow: u64 = 0,
 }
 
 priv struct Flying { at: u64, bytes: Vec<u8> }
 
 /// One direction.
-priv struct Wire { flying: Vec<Flying>, free_us: u64, sent: u64, dropped: u64 }
+priv struct Wire { flying: Vec<Flying>, free_us: u64, sent: u64, dropped: u64, bytes: u64 = 0, longest: u64 = 0 }
 
 pub struct Net {
     a: tcp6.Stack,
@@ -54,6 +56,12 @@ priv fn throw(mut w: Wire, f: Faults, mut r: std.rand.Rng, sent: u64, move bytes
     let now = if f.clump > 0 { (sent / f.clump + 1) * f.clump } else { sent }
     w.sent = w.sent + 1
     let at = now + f.delay_ms
+    w.bytes = w.bytes + bytes.len()
+    if f.narrow > 0 {
+        w.free_us = std.num.max(w.free_us, now * 1000) + bytes.len() * 1_000_000 / f.narrow
+        at = w.free_us / 1000 + f.delay_ms
+        w.longest = std.num.max(w.longest, w.free_us / 1000 - now)
+    }
     if f.queue > 0 {
         let us = 1000 / f.per_ms
         let free = std.num.max(w.free_us, now * 1000)
@@ -175,6 +183,36 @@ pub fn End.act(mut e: End, mut s: tcp6.Stack, most: u64) {
         done = done + k
     }
     e.got = e.got + n
+}
+
+/// What a narrow line makes of `size` bytes from one side, with a word on another connection each second after a third of it: how long it took, what went over the line for them, the longest that
+/// anything stood in it, and the longest that such a word took. In ms and bytes.
+@derive(Copy, Eq, Show)
+pub struct Narrow { ok: bool, ms: u64, bytes: u64, back: u64, stood: u64, word: u64 }
+
+pub fn narrow(rate: u64, delay: u64, size: u64, o: tcp6.Options) -> Narrow needs { std.sys.Random } fails { std.os.Errno } {
+    let n = Net.new(Faults { narrow: rate, delay_ms: delay }, 1, o, o)?
+    n.b.listen(1)
+    n.b.listen(2)
+    let (start, all) = (n.now, n.a.connect(B, 1, n.now))
+    n.a.begins(B, 28)
+    let words = n.a.connect(B, 2, n.now)
+    let (x, y): (Option<tcp6.Id>, Option<tcp6.Id>) = (.None, .None)
+    let (left, got, said, heard, next, worst) = (size, 0u64, 0u64, 0u64, n.now + std.num.min(size * 1000 / rate / 3, 30_000), 0u64)
+    let when: Vec<u64> = []
+    let (buf, lump) = (std.bytes.Bytes.new(), [7u8; 10_000])
+    while got < size && n.now < start + 3_600_000 {
+        n.step()
+        if n.b.accept(1) is .Some(id) { x = .Some(id); n.b.begins(A, 28) }
+        if n.b.accept(2) is .Some(id) { y = .Some(id) }
+        while left > 0 { let k = n.a.write(all, lump[0..std.num.min(left, 10_000)]); left = left - k; if k == 0 { break } }
+        if x is .Some(id) { buf.clear(); got = got + n.b.read(id, mut buf, std.u64.MAX) }
+        if n.now >= next { if n.a.write(words, [1]) == 1 { when.push(n.now); said = said + 1 }; next = n.now + 1000 }
+        if y is .Some(id) { buf.clear(); let k = n.b.read(id, mut buf, 100); for _ in 0..k { worst = std.num.max(worst, n.now - when[heard]); heard = heard + 1 } }
+        if !n.advance() { break }
+        n.now = std.num.min(n.now, std.num.max(next, n.now))
+    }
+    Narrow { ok: got == size, ms: n.now - start, bytes: n.ab.bytes, back: n.ba.bytes, stood: n.ab.longest, word: worst }
 }
 
 @derive(Copy, Eq, Show)
