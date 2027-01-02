@@ -267,3 +267,10 @@ pub fn draw_watch_page(s: app.App, mut v: ui.View<app.Msg>, x: WatchStand, code:
         place(mut v, "leave") { mut v => app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done) }
     }
 }
+
+/// The watch in the row of devices on the page that adds one (`Intro.Watch`). On Android nothing is looked for before Continue.
+pub fn add_sign(s: app.App) -> app.Beside {
+    let w = s.system.watch
+    let adds = s.screen == (app.Screen.System { screen: .WatchAdd })
+    if !w.paired || w.trouble != 0 || to_watch_app(s) || (!adds && s.words.os == .Android) { .Gone } else if adds && w.reachable { .Held } else { .Searching }
+}

@@ -24,6 +24,23 @@ fn shoot(mut s: app.App, path: str, draw: |app.App, mut ui.View<app.Msg>| -> (),
     }
 }
 
+/// The page that adds a watch, with its row of devices: before Continue, looked for, there and asked, and something to be done first.
+fn adding(mut s: app.App, to: str, row: str) needs { ui.WindowHost } {
+    let was = s.screen.clone()
+    for (os, kind) in [(app.os.Os.Ios, "iphone"), (app.os.Os.Android, "android")] {
+        s.words.os = os
+        for (start, there, trouble, name) in [(true, false, 0u8, "start"), (false, false, 0u8, "searching"), (false, true, 0u8, "asked"), (false, false, 32u8, "off")] {
+            s.screen = .System { screen: if start { .WatchStart } else { .WatchAdd } }
+            s.system.watch.reachable = there
+            s.system.watch.trouble = trouble
+            shoot(mut s, "$to/$kind-adding-$row-$name", app.draw)
+        }
+    }
+    s.system.watch.reachable = true
+    s.system.watch.trouble = 0
+    s.screen = was
+}
+
 test "pictures of the watch's pages" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, ui.WindowHost } { try {
         let to = std.sys.Env.var("VULTI_PICTURES") ?? ""
@@ -31,9 +48,11 @@ test "pictures of the watch's pages" {
         let t = app.two_tests.two()?
         errdefer app.two_tests.Two.end(move t)
         t.add()
-        t.lock()
         app.d_watch_tests.state(mut t, 7)
         app.two_tests.do(mut t.a, .Size { info: ui.WindowInfo { w: W, h: H } })
+        adding(mut t.a, to, "three")
+        t.lock()
+        adding(mut t.a, to, "two")
         for (os, kind) in [(app.os.Os.Ios, "iphone"), (app.os.Os.Android, "android")] {
             t.a.words.os = os
             for one in [false, true] { for x in app.d_watch_tests.STANDS {

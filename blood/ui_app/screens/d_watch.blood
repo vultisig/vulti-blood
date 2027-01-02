@@ -1097,8 +1097,10 @@ fn watch_app_button(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
 }
 fn draw_waiting(s: app.App, mut v: ui.View<app.Msg>, title: str, hint: str, c: app.look.Ink) {
     app.page(s, mut v, 24.0) { mut v =>
-        ui.kit.spinner(mut v, "busy", 32.0, c.primary)
-        app.look.guide(mut v, s.t(title), s.t(hint), c)
+        if s.intro() == .None {
+            ui.kit.spinner(mut v, "busy", 32.0, c.primary)
+            app.look.guide(mut v, s.t(title), s.t(hint), c)
+        } else { app.intro_guide(s, mut v, s.t(title), s.t(hint), c) }
         if s.screen == (app.Screen.System { screen: .WatchAdd }) || s.screen == (app.Screen.System { screen: .WatchStart }) { watch_app_button(s, mut v, c) }
         app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
     }
@@ -1111,7 +1113,7 @@ fn draw_watch_start(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     // One thing to do, and no button to go on: it does by itself. Beside a watch that helps there is one (`start_round`).
     if s.words.os == .Ios && !(s.system.watch.installed && one_helps(s)) { draw_waiting(s, mut v, step, line, c); return }
     app.page(s, mut v, 28.0) { mut v =>
-        app.look.badged(mut v, "applewatch", s.t("Add watch"), "", c)
+        if s.intro() == .None { app.look.badged(mut v, "applewatch", s.t("Add watch"), "", c) } else { app.intro_guide(s, mut v, s.t("Add watch"), "", c) }
         // As the watch's own pages (wear/release.sh), in a test build alone, so in no list of words. That nobody has reviewed the app stands with the licences.
         if s.words.os == .Android && !app.build_kind.RELEASE { app.look.warning(mut v, "test", "TEST BUILD. Test vaults only.", c) }
         v.col("step", ui.Box { gap: 4.0, align: .Center }) { mut v =>
