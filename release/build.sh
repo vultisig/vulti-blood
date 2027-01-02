@@ -1,6 +1,6 @@
 #!/bin/sh
 # release/build.sh PLATFORM OUT      ONE release build of a platform, from a clean checkout, and the check that nothing of a test is in it.
-#   PLATFORM   linux-amd64 | linux-arm64 | windows-x64 | windows-arm64 | mac | android | extensions | wasm | wear          (the others as they are added: release/README.md)
+#   PLATFORM   linux-amd64 | linux-arm64 | windows-x64 | windows-arm64 | mac | android | extensions | wasm | wear | agent-linux-x64 | agent-linux-arm64          (the others as they are added: release/README.md)
 #   OUT        a new folder outside the checkout: the packages, SHA256SUMS, and work/ (which is not for keeping)
 # The names come from the environment and have no default (release/README.md). Nothing is signed for distribution, notarized or uploaded here:
 # those are the owner's steps, reports/production/release-steps.md.
@@ -29,6 +29,7 @@ case $platform in
         VB_NAME=$(vb_name NAME) VB_HOST=$(vb_name HOST) \
             VB_GECKO=$(sed -n 's/^pub const FIREFOX_ID: str = "\(.*\)"$/\1/p' "$vb_root/blood/ui_app/core/extension.blood") VB_EXT_VERSION=$VB_VERSION SOURCE_DATE_EPOCH=$(vb_epoch) \
             python3 -I "$here/extensions.py" "$out/work/src/browser" "$out"; kind=ext ;;
+    agent-linux-x64|agent-linux-arm64) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/agent.sh" "${platform#agent-linux-}" "$out"; kind=agent ;;
     wear) unset VB_PACKAGED; vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; notfor=0; sh "$here/wear.sh" "$out" || notfor=$?; [ "$notfor" = 0 ] || [ "$notfor" = 3 ] || exit "$notfor"; kind=wear
         . "$here/tools.sh"; vb_android ;;   # as for android: the check reads the bundle's manifest back with the pinned bundletool
     wasm) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/wasm.sh" "$out"; kind=web ;;

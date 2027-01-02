@@ -7,10 +7,10 @@
 #   file    a file that Blood's own notices name, with the row it belongs to, "tests": in its tests alone, or "absent NAMES": not linked today, and a build that links it fails
 # Platforms: mac ios watch wasm android wear linux windows; linked.sh compares the program of each.
 row all | The compiler's runtime, the standard library | ^std\.
-row mac ios wasm linux windows android | `blood/net/tls`, from Blood's | ^tls_tls\.
+row mac ios wasm linux windows android agent | `blood/net/tls`, from Blood's | ^tls_tls\.
 row all | Unicode tables: | ^std\.(case_|idna_|grapheme_)
-row mac ios wasm linux windows android | `std/compress/deflate/encode/dp.blood` | ^std\.compress\.deflate\.plan_longest
-row mac ios wasm linux windows android | `std/compress/deflate/encode/mid.blood` | ^std\.compress\.deflate\.lazy_probe
+row mac ios wasm linux windows android agent | `std/compress/deflate/encode/dp.blood` | ^std\.compress\.deflate\.plan_longest
+row mac ios wasm linux windows android agent | `std/compress/deflate/encode/mid.blood` | ^std\.compress\.deflate\.lazy_probe
 row wasm | `compiler/llvm/runtime/wasm_math.blood` | -
 row all | `std/math/exp.blood`, `trig.blood` | ^std\.(expm1|f64\.log|atan|kernel_)
 row all | `std/text/f32.blood`, `f64.blood`: after Żmij | ^std\.(push_f64_|dbx_|ryu_push)
@@ -19,22 +19,22 @@ row mac ios wasm linux windows android | `pkg/image`: loop filters | ^image_imag
 row linux | Linux alone: `pkg/ui/linux/third_party/` | -
 row linux | Linux alone, the same folder | -
 row linux | Linux alone: `pkg/ui/linux/protocols/` | -
-row mac ios wasm linux windows android | `blood/net/iroh/quic`, all of it | ^bquic_
-row mac ios wasm linux windows android | parts of `blood/net/iroh/quic/tls` | ^bquic_
-row mac ios wasm linux windows android | `blood/net/iroh/relay/url.blood` | ^iroh_relay_
-row mac ios wasm linux windows android | the rest of `blood/net/iroh` | ^iroh_
-row mac ios wasm linux windows android | `blood/net/tailcat`, `libtailcat` | ^(tailcat|libtailcat|derp|disco|relaymap|tcaddr|road)_
-row mac ios wasm linux windows android | `blood/net/libtailcat/letsencrypt.blood` | data:ISRG
-row mac ios linux windows android | `blood/net/wireguard`: | ^wireguard_
-row mac ios linux windows android | `blood/net/tcp6`: | ^tcp6_
-row mac ios linux windows android | `blood/net/nacl`: | ^nacl_
+row mac ios wasm linux windows android agent | `blood/net/iroh/quic`, all of it | ^bquic_
+row mac ios wasm linux windows android agent | parts of `blood/net/iroh/quic/tls` | ^bquic_
+row mac ios wasm linux windows android agent | `blood/net/iroh/relay/url.blood` | ^iroh_relay_
+row mac ios wasm linux windows android agent | the rest of `blood/net/iroh` | ^iroh_
+row mac ios wasm linux windows android agent | `blood/net/tailcat`, `libtailcat` | ^(tailcat|libtailcat|derp|disco|relaymap|tcaddr|road)_
+row mac ios wasm linux windows android agent | `blood/net/libtailcat/letsencrypt.blood` | data:ISRG
+row mac ios linux windows android agent | `blood/net/wireguard`: | ^wireguard_
+row mac ios linux windows android agent | `blood/net/tcp6`: | ^tcp6_
+row mac ios linux windows android agent | `blood/net/nacl`: | ^nacl_
 row linux windows | `blood/net/bonjour`: | ^bonjour_
 row all | `blood/psl/list.blood` | data:blogspot
 row all | `blood/p256`, `p384`, `xchacha` | (_key_shares\.p256|_key_shares\.p384|^xchacha_|_xchacha\.)
 row all | `blood/mlkem`, `mldsa` | (^mlkem_|mldsa|mlkem)
 row all | `blood/frost`, `sshroot` | _key_shares\.frost\.
 row all | `blood/genpass/bip39_english.blood` | data:abandon
-row mac ios wasm linux windows android | `blood/pkg_zxing` | ^zxing_
+row mac ios wasm linux windows android agent | `blood/pkg_zxing` | ^zxing_
 row none | `blood/pkg_ocr`: | ^ocr_
 row none | the two networks themselves | -
 row linux | `libwgpu_native.so`, beside | -

@@ -351,7 +351,7 @@ def main(a):
     # Every package carries the notices of what it is made from. A lone program or a folder of work is no package.
     if not must and a[0] != "gate":
         for p in a[1:]:
-            if Path(p).is_file() and Path(p).suffix in (".deb", ".rpm", ".exe", ".msi", ".apk", ".aab", ".zip", ".xpi", ".dmg") and str(p) not in look.noticed and Path(p).name not in ("vulti.exe", "vulti-mcp.exe", "vulti-native-host.exe"):
+            if Path(p).is_file() and (Path(p).suffix if not p.endswith(".tar.gz") else ".deb") in (".deb", ".rpm", ".exe", ".msi", ".apk", ".aab", ".zip", ".xpi", ".dmg") and str(p) not in look.noticed and Path(p).name not in ("vulti.exe", "vulti-mcp.exe", "vulti-native-host.exe"):
                 look.faults.append(f"{p}: has no THIRD-PARTY-NOTICES.md in it")
     if not look.files: print("check: nothing to look at", file=sys.stderr); return 2
     for needle, (what, files) in sorted(look.found.items()):

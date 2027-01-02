@@ -18,7 +18,7 @@ printf '#!/bin/sh\nexec %s "$@"\n' "$here/named-cc $cc" > "$w/cc"; chmod +x "$w/
 if [ -n "${BLOOD_CACHE_DIR:-}" ]; then BLOOD_CACHE_DIR=$(realpath -m "$BLOOD_CACHE_DIR")/agent-$arch; export BLOOD_CACHE_DIR; fi
 p=$w/vulti-agent
 BLOOD_CC=$w/cc VB_NAMES=$w/names VB_AGENT_VERSION=$VB_VERSION sh "$vb_root/harness-agent-net/build.sh" "$p" "$arch" > "$w/build.log" 2>&1 || { tail -20 "$w/build.log" >&2; exit 1; }
-n=$w/names/$(sha256sum < "$p" | cut -c1-16).named; [ -f "$n" ] || vb_die "no link with names of $p"; python3 "$vb_root/checks/crash/where.py" "$n" "$p"; mv "$n" "$w/names/vulti-agent.named"; rm -f "$w"/names/*[0-9a-f].named
+n=$w/names/$(sha256sum < "$p" | cut -c1-16).named; [ -f "$n" ] || vb_die "no link with names of $p"; python3 "$vb_root/checks/crash/where.py" "$n" "$p"; mv "$n" "$w/names/vulti-agent.named"; rm -f "$w"/names/????????????????.named
 python3 "$vb_root/checks/notices/parts.py" linked agent "$w/names/vulti-agent.named"
 # Nothing but the C library, and none newer than the oldest system that it is for (LINUX_AGENT_GLIBC): a server is seldom the newest.
 python3 - "$p" <<'P'

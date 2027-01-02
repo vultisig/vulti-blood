@@ -10,7 +10,7 @@
 Platforms: mac ios watch wasm android wear linux windows."""
 import os, re, subprocess, sys
 from pathlib import Path
-root = Path(__file__).resolve().parents[2]; ALL = "mac ios watch wasm android wear linux windows".split()
+root = Path(__file__).resolve().parents[2]; ALL = "mac ios watch wasm android wear linux windows agent".split()
 # What an app takes from Blood's repository besides std and the runtime (blood/ui_app/workspace.sh).
 TAKEN = "abi ui verify image objc cbor color gpu motion".split()
 # A chapter of the licences' words: what its rows' licence cell has.
