@@ -30,3 +30,26 @@ Rules for every row: one thing to do on a page, one sentence, one button. Never 
 **Done** means, row by row: pictures of each page on both pairs, the taps counted, a test. Row 3: from opening to open under 2 s in 9 of 10, and 50 in a row without a failure, worn and near. The phone measures it itself (a local log line, no name, no vault).
 
 **Not decided, and in no build:** an unlock with no press on a closed watch. The owner decides, after the facts on what each system allows. A code always needs a press.
+
+## Look
+
+- **Watch:** one sentence of at most 28 characters, no title over it, no description under it; a button of one or two words. **Phone:** one line, one button. The same in every language, measured on the smallest watch.
+- **Icon first:** the page is understood without its words.
+- **Colour says the state,** the same on phone, watch, face and notice: gold: Vulti and the one press; green: open, ready; amber: needs you; grey: out of reach; red: Lock, Remove. The icon differs too, never the colour alone.
+- **A haptic each** for asked, open, no.
+- Asking is a ring round the lock; open is the lock that springs. No spinner with a sentence.
+
+## What is missing has a button where it is missing
+
+Gone by itself once done; one press does it, or opens the very setting.
+
+| Missing | Button | Where |
+|---|---|---|
+| The watch app | Install | phone |
+| The watch in the vault | Turn on | phone |
+| Notifications | Allow | watch (and phone) |
+| Bluetooth, nearby | Turn on | phone |
+| Complication or tile | Add | watch |
+| A newer watch app | Update | phone |
+
+**Bundling:** the iPhone app brings the watch app. Wear OS has none: only the store puts an app on the watch, so "Install" has somewhere to lead once the app is in the store; publishing is the owner's.

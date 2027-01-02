@@ -887,6 +887,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 176. **`ux.md` has secure's limits now, and who builds the phone's half:** trying again without an end and adding with one press: the networking session; one check per unlock: the core session; removal and key changes: the members session. All in `blood/watch_phone` and `d_watch.blood`: send what your walks find there as a list, and mend yourselves only words, pictures and your system's own shell. **The watch's half of adding** (27.16): no question; a buzz, "Now unlocks {phone}" [Undo], until touched or a minute; [Undo] deletes the share and tells the phone; the question stays where the watch already helps another phone's vault.
 
+177. **`ux.md` has "Look" and "What is missing has a button where it is missing"** (the owner's words by the relay). Both agents cut their pages to it; each page with a picture of the smallest screen.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

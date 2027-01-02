@@ -307,4 +307,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 91. **`ux.md` has secure's limits now, and who builds the phone's half:** trying again without an end and adding with one press: the networking session; one check per unlock: the core session; removal and key changes: the members session. All in `blood/watch_phone` and `d_watch.blood`: send what your walks find there as a list, and mend yourselves only words, pictures and your system's own shell. **The watch's half of adding** (27.16): no question; a buzz, "Now unlocks {phone}" [Undo], until touched or a minute; [Undo] deletes the share and tells the phone; the question stays where the watch already helps another phone's vault.
 
+92. **`ux.md` has "Look" and "What is missing has a button where it is missing"** (the owner's words by the relay). Both agents cut their pages to it; each page with a picture of the smallest screen. **The unlock without a press: still no plain yes, and two things for the try.** (1) The Wear session has the one press open in the very files (`CosignHold.kt`, `CosignWatch.kt`, `WatchModel.kt`, `Wake.show`): WAIT for its hash and build on it, local and switched off. (2) No new field in `cosign_code`: messages between the apps stay as they are; a code keeps its press.
+
 ## Done
