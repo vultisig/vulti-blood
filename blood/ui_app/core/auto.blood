@@ -83,6 +83,7 @@ pub struct Run {
     /// The vault that was open here then; 0: none was. A member is one of a vault: its session ends with any other (`others_vault`).
     of: u64 = 0
     heard: app.Mark = app.Mark {}
+    brought: u64 = 0
     /// As `Flow.came_then`.
     came_then: Option<u64> = .None
     spoke: app.Mark = app.Mark {}
@@ -1060,7 +1061,8 @@ fn kept(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, ap
     }
     send_file(mut s, mut r)?
     if r.step != .Kept { return }
-    if r.heard.at == 0 || r.heard.count != r.ch.got { r.heard = app.Mark { at: s.now, count: r.ch.got } }
+    let brought = r.ch.brought()
+    if r.heard.at == 0 || r.heard.count != r.ch.got || r.brought != brought { r.heard = app.Mark { at: s.now, count: r.ch.got }; r.brought = brought }
     if r.spoke.at == 0 || r.spoke.count != r.ch.sent { r.spoke = app.Mark { at: s.now, count: r.ch.sent } }
     if s.now >= r.heard.at + app.LOST_AFTER { r.ch.ends("nothing whole for ${app.LOST_AFTER} s"); over(mut r); return }
     if s.now >= r.spoke.at + app.PING_AFTER || r.ch.turned(r.told_way) { r.ch.ping(mut r.told_way)? }
@@ -1135,11 +1137,11 @@ fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link }
 fn send_parts(s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     let theirs = r.theirs.whole()
     let parts: Vec<Vec<u8>> = []
-    let open = opened(s)
-    if open { parts = app.in_order(s, app.parts_for(s.open.stored.log, theirs)?, false)? }
+    let (open, most) = (opened(s), app.part_for(r.ch))
+    if open { parts = app.in_order(s, app.parts_of(s.open.stored.log, theirs, most)?, false, most)? }
     else {
         let there = app.beside.held()
-        if move there is .Some(x) { let h = move x; defer h.end(); parts = app.retired_last(app.parts_for(h.log, theirs)?)? }
+        if move there is .Some(x) { let h = move x; defer h.end(); parts = app.retired_last(app.parts_of(h.log, theirs, most)?, most)? }
     }
     parts.retain { p => !is_empty(p) }
     for i in 0..parts.len() {

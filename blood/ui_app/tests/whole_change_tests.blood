@@ -91,7 +91,7 @@ test "a change of many parts: behind each of them every login is there, whoever 
         let (t, had, _link) = changed(2, "")?
         errdefer app.auto_tests.Three.end(move t)
         let was = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(t.b.w.s.open.stored.log, mut out))?
-        let parts = app.in_order(t.a.w.s, app.parts_for(t.a.w.s.open.stored.log, had)?, false)?
+        let parts = app.in_order(t.a.w.s, app.parts_for(t.a.w.s.open.stored.log, had)?, false, 1 << 19)?
         assert parts.len() > 2
         let all = ""
         for n in 0..parts.len() + 1 { all.push("${shown_after(t.a, was, parts, n)?} ") }
@@ -172,7 +172,7 @@ test "a save that was settled and its login deleted within a long change: it sta
                 errdefer app.auto_tests.Three.end(move t)
                 let l = move link
                 let all = app.parts_for(t.a.w.s.open.stored.log, had)?
-                let parts = if how == "log order" || how == "then quiet" { in_log_order(t.a, had, 1 << 19)? } else { app.in_order(t.a.w.s, all, how == "retired first")? }
+                let parts = if how == "log order" || how == "then quiet" { in_log_order(t.a, had, 1 << 19)? } else { app.in_order(t.a.w.s, all, how == "retired first", 1 << 19)? }
                 assert parts.len() > 2
                 for p in parts { sends(mut t, mut l, p)?; b_waits(mut t, 2); assert missing(t.b) == 0 }
                 if how == "then quiet" { assert t.b.w.s.is_half(); b_waits(mut t, 9); assert t.b.w.s.is_half() && t.b.w.s.flow.early.asked != 0 && ambers(t.b) == 1 }
@@ -225,7 +225,7 @@ test "a locked device sends what is retired behind all records" {
         let (t, had, _link) = changed(2, "")?
         errdefer app.auto_tests.Three.end(move t)
         let was = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(t.b.w.s.open.stored.log, mut out))?
-        let parts = app.retired_last(app.parts_for(t.a.w.s.open.stored.log, had)?)?
+        let parts = app.retired_last(app.parts_for(t.a.w.s.open.stored.log, had)?, 1 << 19)?
         assert parts.len() > 2
         for n in 0..parts.len() + 1 { assert shown_after(t.a, was, parts, n)? == MANY }
         t.end()
@@ -259,7 +259,7 @@ test "a locked device sends its parts marked, and the open one that gets them re
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let (t, had, _link) = changed(2, "update")?
         errdefer app.auto_tests.Three.end(move t)
-        let parts = app.retired_last(app.parts_for(t.a.w.s.open.stored.log, had)?)?
+        let parts = app.retired_last(app.parts_for(t.a.w.s.open.stored.log, had)?, 1 << 19)?
         let early = app.aside.Early {}
         for i in 0..parts.len() {
             let last = i + 1 == parts.len()
@@ -295,7 +295,7 @@ test "a change of a few records: all but the activity goes first and in one delt
         let whole = app.parts_for(t.a.w.s.open.stored.log, had)?
         assert whole.len() == 1
         for first in [false, true] {
-            let parts = app.in_order(t.a.w.s, whole, first)?
+            let parts = app.in_order(t.a.w.s, whole, first, 1 << 19)?
             assert parts.len() > 1
             let kinds: Vec<Vec<u64>> = []
             for i in 0..parts.len() {
@@ -320,7 +320,7 @@ test "a device that says more follow and sends something else: the change is not
         let (t, had, link) = changed(2, "update")?
         errdefer app.auto_tests.Three.end(move t)
         let l = move link
-        let parts = app.in_order(t.a.w.s, app.parts_for(t.a.w.s.open.stored.log, had)?, true)?
+        let parts = app.in_order(t.a.w.s, app.parts_for(t.a.w.s.open.stored.log, had)?, true, 1 << 19)?
         for more in [true, false] {
             let m = app.link.message(if more { "delta" } else { "fp" })
             if more { m.log("delta", parts[0]); m.num("more", app.aside.OPEN) } else { m.bytes("fp", [1u8; 32]) }
@@ -355,7 +355,7 @@ test "marked parts that come slowly: the run ends with the last, and nobody asks
                 let (t, had, link) = changed(2, save)?
                 errdefer app.auto_tests.Three.end(move t)
                 let l = move link
-                let parts = app.in_order(t.a.w.s, app.parts_for(t.a.w.s.open.stored.log, had)?, true)?
+                let parts = app.in_order(t.a.w.s, app.parts_for(t.a.w.s.open.stored.log, had)?, true, 1 << 19)?
                 assert parts.len() > 2
                 let asked = t.b.w.s.flow.sketches.asked
                 for i in 0..parts.len() - 1 {
@@ -410,9 +410,9 @@ test "a vault that is not read yet sends a long change as a locked device does" 
         let all = app.parts_for(t.a.w.s.open.stored.log, had)?
         assert app.more_of(t.a.w.s, false) == app.aside.OPEN
         t.a.w.s.open.behind = true
-        assert app.in_order(t.a.w.s, all, true)? == all && app.more_of(t.a.w.s, true) == app.aside.OPEN && app.more_of(t.a.w.s, false) == app.aside.LOCKED
-        let parts = app.in_order(t.a.w.s, all, false)?
-        assert parts == app.retired_last(all)? && parts.len() > 2
+        assert app.in_order(t.a.w.s, all, true, 1 << 19)? == all && app.more_of(t.a.w.s, true) == app.aside.OPEN && app.more_of(t.a.w.s, false) == app.aside.LOCKED
+        let parts = app.in_order(t.a.w.s, all, false, 1 << 19)?
+        assert parts == app.retired_last(all, 1 << 19)? && parts.len() > 2
         for n in 0..parts.len() + 1 { assert shown_after(t.a, was, parts, n)? == MANY }
         for i in 0..parts.len() {
             let last = i + 1 == parts.len()
