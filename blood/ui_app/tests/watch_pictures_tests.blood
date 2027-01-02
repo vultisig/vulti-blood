@@ -10,6 +10,9 @@ fn shoot(mut s: app.App, path: str, draw: |app.App, mut ui.View<app.Msg>| -> (),
     for dark in [false, true] {
         s.dark = dark
         s.still = true
+        // As a phone with a secure chip draws it. What a release draws, and a test build does not: with in_release/build_kind.blood in the place of core/build_kind.blood.
+        s.own.software = false
+        s.fit_height()
         s.page_anew()
         let sh = ui.Window.open(wide, high, "picture", app.look.theme(dark), ui.SurfaceMode.Headless {})
         assert sh.is_open()
@@ -29,7 +32,7 @@ fn adding(mut s: app.App, to: str, row: str) needs { ui.WindowHost } {
     let was = s.screen.clone()
     for (os, kind) in [(app.os.Os.Ios, "iphone"), (app.os.Os.Android, "android")] {
         s.words.os = os
-        for (start, there, trouble, name) in [(true, false, 0u8, "start"), (false, false, 0u8, "searching"), (false, true, 0u8, "asked")] {
+        for (start, there, trouble, name) in [(false, false, 0u8, "searching"), (false, true, 0u8, "asked")] {
             s.screen = .System { screen: if start { .WatchStart } else { .WatchAdd } }
             s.system.watch.reachable = there
             s.system.watch.trouble = trouble
@@ -46,7 +49,7 @@ fn needs(mut s: app.App, to: str) needs { ui.WindowHost } {
     let was = s.screen.clone()
     for (os, kind) in [(app.os.Os.Ios, "iphone"), (app.os.Os.Android, "android")] {
         s.words.os = os
-        let all: Vec<(str, bool, bool, u8, bool)> = if os == .Ios { [("pair", false, false, 0u8, false), ("install", true, false, 0, false)] } else { [("pair", false, true, 64u8, false), ("bluetooth", false, true, 32, false), ("allow", true, true, 16, false), ("allow-after-a-no", true, true, 16, true)] }
+        let all: Vec<(str, bool, bool, u8, bool)> = if os == .Ios { [("pair", false, false, 0u8, false), ("install", true, false, 0, false)] } else { [("pair", false, true, 64u8, false), ("bluetooth", false, true, 32, false), ("mended", true, true, 0, false), ("allow-after-a-no", true, true, 16, true)] }
         for (name, paired, installed, trouble, denied) in all {
             s.screen = .System { screen: .WatchStart }
             s.system.watch.paired = paired; s.system.watch.installed = installed; s.system.watch.trouble = trouble; s.system.watch.reachable = false
@@ -55,7 +58,7 @@ fn needs(mut s: app.App, to: str) needs { ui.WindowHost } {
         }
         s.system.wrist.denied = false
         s.system.watch.paired = true; s.system.watch.installed = true; s.system.watch.trouble = 0
-        s.screen = .Failed { why: s.t("Denied") }
+        s.screen = .Failed { why: s.t("Declined") }
         s.system.wrist.add_again = true
         shoot(mut s, "$to/$kind-a-no-to-adding", app.draw)
         s.system.wrist.add_again = false

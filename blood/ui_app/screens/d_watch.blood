@@ -115,6 +115,10 @@ pub struct Wrist {
 }
 
 fn watch_now(s: app.App) -> u64 { s.system.watch.now }
+/// A no to being added.
+const NO: str = "Declined"
+/// The same from the link's side (blood/watch_phone), in its own word.
+fn is_no(why: str) -> bool { why == NO || why == "Denied" }
 fn say_no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: why.clone() } }
 
 // ------------------------------------------------------------------- may it
@@ -155,7 +159,7 @@ pub fn wrist_dress(mut s: app.App) -> bool needs { app.link.Link } fails { app.c
 // ------------------------------------------------------------ what is pressed
 
 @derive(Copy, Eq) pub enum WatchMsg {
-    /// Add device's "Watch": its page.
+    /// Add device's "Watch": the adding begins, or its page says what is in the way.
     Start
     /// The page's Continue, and "Add again" in Settings.
     Add
@@ -174,9 +178,11 @@ pub fn wrist_dress(mut s: app.App) -> bool needs { app.link.Link } fails { app.c
 fn on_watch(mut s: app.App, m: WatchMsg) {
     match m {
         .Start => if takes_watch(s) && s.can_add_device() && s.screen == (app.Screen.System { screen: .AddChoice }) {
+            s.system.wrist.denied = false
+            // That press begins it. An iPhone looks for the watch on the page itself, before the person is asked (`start_round`).
+            if s.words.os != .Ios && !needs_hand(s) && can_add_watch(s) { s.todo.push(.System { work: .AddWatch }); return }
             s.path = []
             s.screen = .System { screen: .WatchStart }
-            s.system.wrist.denied = false
             start_round(mut s)
         }
         .Add => press_add(mut s)
@@ -218,11 +224,10 @@ fn needs_hand(s: app.App) -> bool { let need = watch_need(s); need != .Nothing &
 fn press_add(mut s: app.App) {
     let start = s.screen == (app.Screen.System { screen: .WatchStart })
     if start && needs_hand(s) { mend_as(mut s, need_stand(watch_need(s))); return }
-    if can_ask_again(s) && watch_need(s) != .Nothing {
-        // It failed for that: the page that says it, and sees it change.
-        to_need(mut s)
-        return
-    }
+    // It failed for that: the page that says it, and sees it change.
+    if can_ask_again(s) && watch_need(s) != .Nothing { to_need(mut s); return }
+    // "Turn on" of the offer with something in the way: that first, and no check for nothing.
+    if at_offer(s) && needs_hand(s) { s.screen = .System { screen: .WatchStart }; return }
     if can_add_watch(s) && (s.screen == .Unlocked || at_offer(s) || can_ask_again(s) || start) { s.path = []; s.todo.push(.System { work: .AddWatch }) }
 }
 fn to_need(mut s: app.App) {
@@ -464,12 +469,12 @@ fn keep_cosigner(mut s: app.App, e: app.cosigners.Entry) needs { app.device.Disk
 
 fn watch_failed(mut s: app.App, e: app.call.Fault) needs { app.link.Link } {
     // `FailureText`: whoever does not answer in time is not found.
-    let why = if e.why == "Timed out" { s.t("Other device not found") } else { s.t(s.said(e)) }
+    let why = if e.why == "Timed out" { s.t("Other device not found") } else if is_no(e.why) { s.t(NO) } else { s.t(s.said(e)) }
     let adding = !s.system.wrist.adding.is_empty()
     // The system keeps the watch away: no failure, but the page that says so and has the button for it.
     let barred = adding && s.system.wrist.adding[0].way == .Watch && s.system.watch.trouble != 0
     // At setup the vault is there and open: its step again. A no says nothing more.
-    if s.system.wrist.setup { s.stop(); s.screen = .System { screen: .WatchLater { why: if e.why == "Denied" { "" } else { why } } }; return }
+    if s.system.wrist.setup { s.stop(); s.screen = .System { screen: .WatchLater { why: if is_no(e.why) { "" } else { why } } }; return }
     s.fail(why)
     s.system.wrist.add_again = adding && s.open.there()
     if barred && s.open.there() { to_need(mut s) }
@@ -1044,7 +1049,7 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
         .Added { id, pin, key, name, epoch } => if adding { watch_added(mut s, app.cosigners.Entry { id, pin: move pin, key: move key, name: move name, at: s.now, epoch }) }
         .NotAdded { why } => if adding { watch_failed(mut s, say_no(why)) }
         // Cancel on the watch, once the question is there.
-        .Declined => if adding { if s.system.wrist.adding[0].way == .Watch || s.system.wrist.adding[0].way == .Part { watch_failed(mut s, say_no("Denied")) } }
+        .Declined => if adding { if s.system.wrist.adding[0].way == .Watch || s.system.wrist.adding[0].way == .Part { watch_failed(mut s, say_no(NO)) } }
         other => app.wrist.wipe_news(move other)
     }
 }
@@ -1072,7 +1077,7 @@ fn add_round(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.
         match move h {
             .Ready => if way == .Links || way == .Scanned { offer_watch(mut s) }
             .Part { sealed } => if way == .Part { s.system.wrist.adding[0].until = 0; s.system.watch.phone[0].part(sealed, now) }
-            .No => if way == .Links && linked { next_member(mut s)? } else { fail say_no("Denied") }
+            .No => if way == .Links && linked { next_member(mut s)? } else { fail say_no(NO) }
             .Nothing => ()
         }
     }
@@ -1114,10 +1119,11 @@ fn enter_with_watch(mut s: app.App) needs { app.Worker, app.device.Keys } {
 
 /// The step the watch is at: it changes while the page is on (`watchStep`).
 fn watch_step(s: app.App) -> (str, str) {
-    if s.words.os == .Android { return if s.system.watch.reachable { ("Answer on your watch", "") } else { ("Open Vulti on your watch", "Install it there first if you haven't. It goes on by itself") } }
+    if s.words.os == .Android { return if s.system.watch.reachable { ("Answer on your watch", "") } else { ("Open Vulti on your watch", "Install it there first") } }
     if !s.system.watch.installed { return ("Install Vulti on your watch", "In the Watch app, press Install next to Vulti under Available Apps. It may be inside Apps.") }
     if s.system.watch.reachable { return ("Answer on your watch", "Keep Wrist Detection on, so your watch locks when you take it off") }
-    ("Open Vulti on your watch", "It goes on by itself")
+    // That Vulti is there an iPhone knows.
+    ("Open Vulti on your watch", "")
 }
 /// The next step is in the iPhone's Watch app: a watch is to be paired there, or Vulti put on it.
 fn to_watch_app(s: app.App) -> bool { s.words.os == .Ios && (!s.system.watch.paired || !s.system.watch.installed) }
@@ -1183,7 +1189,7 @@ fn watch_first(s: app.App) -> (str, str, bool) {
         let (step, line) = watch_step(s)
         return (step, line, false)
     }
-    ("Open Vulti on your watch", "Install it there first if you haven't", true)
+    ("Open Vulti on your watch", "Install it there first", true)
 }
 
 fn draw_watch_scan(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {

@@ -147,19 +147,19 @@ pub fn stand_line(x: WatchStand) -> str {
         .Tap => "Answer on your watch", .Open => "Open Vulti on your watch", .Worn => "Put your watch on", .Locked => "Unlock your watch", .WearUnlock => "Wear and unlock your watch"
         .Far => "Bring your watch closer", .Away => "Can't reach your watch", .Bluetooth => "Bluetooth is off", .Refused => "Vulti can't reach your watch"
         .Missing => "Vulti isn't on your watch", .Old => "Set up your watch again", .Unpaired => "No watch paired", .Declined => "Declined on your watch"
-        .Unknown => "Your watch can't help now", .Nobody => "Ask your watch again"
+        .Unknown => "Your watch can't help now", .Nobody => "No answer from your watch"
     }
 }
-/// The gold button: what mends it from here. "": a hand alone does, or nothing is wrong. A watch that has to be set up again is, once the vault is open.
+/// The gold button: what mends it from here, as the line says. "": a hand on the watch alone does, and the picture key is the gold one; or nothing is wrong. A watch that has to be set up again is, once the vault is open.
 pub fn stand_mends(x: WatchStand, os: app.os.Os) -> str {
     match x {
-        .Bluetooth => "Turn on", .Refused => "Open Settings", .Unpaired => "Pair a watch", .Declined => "Ask again", .Unknown => "Fix it"
+        .Bluetooth => "Turn on", .Refused => "Open Settings", .Unpaired => "Pair a watch", .Declined | .Nobody => "Ask again", .Away => "Try again", .Unknown => "Fix it"
         // Apple's Watch app puts it there. Android has no page for it yet.
         .Missing => if os == .Ios { "Install" } else { "" }
         _ => ""
     }
 }
-/// A small button under the gold picture key: the asking is over (`last_cause`), and never before.
+/// The asking is over (`last_cause`), and a press alone asks anew. Never before.
 pub fn asks_again(x: WatchStand) -> bool { x == .Nobody || x == .Away }
 /// The press asks the watch anew. That takes the name: where it is still kept (core/held_name.blood) the words are "Try again", "Ask again" and "Fix it"; where it is gone the
 /// button is "Unlock", and the same press as on the home: the name's page at once, with the cursor in its field. No clock of this page's decides it. This page comes after the
@@ -287,7 +287,6 @@ pub fn draw_watch_page(s: app.App, mut v: ui.View<app.Msg>, x: WatchStand, code:
         }
         place(mut v, "key") { mut v =>
             if runs || !does.is_empty() { app.look.button(mut v, "picture", s.t("Picture key"), .Secondary, true, c, .System { msg: .Watch { msg: .Picture } }, "key.fill") }
-            else if asks_again(x) { app.say_button(s, mut v, "again", if needs_name(s, x) { "Unlock" } else { "Try again" }, .Quiet, true, c, mends_by(s, x)) }
         }
         place(mut v, "way") { mut v =>
             if other { app.look.button(mut v, "other", s.t("Other device"), .Secondary, true, c, .System { msg: .Watch { msg: .Other } }, "qrcode") }
