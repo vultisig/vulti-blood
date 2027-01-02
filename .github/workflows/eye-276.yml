@@ -1,0 +1,42 @@
+# Twenty busy runs of the onlooker, its own, on the app of 27.6 (60619c3ce), on twenty machines: does the disk ever tell the vault from its decoy?
+# This branch only and this once; it does not land. Decision 68's limits: this repository's code, no secrets, nothing published, read-only.
+name: eye 27.6
+on:
+  push:
+    branches: [vulti-wip/eye-276]
+permissions:
+  contents: read
+env: { VT: /opt/vt-gate, BLOOD_CACHE_DIR: /opt/vt-gate/cache, VB_DB: off }
+jobs:
+  eye:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] } }
+    steps:
+      - id: cpu
+        run: grep -m1 'model name' /proc/cpuinfo; echo "it=1" >> "$GITHUB_OUTPUT"
+      - if: steps.cpu.outputs.it == '1'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false, ref: 60619c3ce8b52313bd718efb79ba6917565a41a5 }
+      - if: steps.cpu.outputs.it == '1'
+        run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
+      - if: steps.cpu.outputs.it == '1'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: |
+            /opt/vt-gate/compiler
+            /opt/vt-gate/src
+            /opt/vt-gate/std
+            /opt/vt-gate/std-of
+          key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
+      - if: steps.cpu.outputs.it == '1'
+        run: checks/ci/tools.sh
+      - name: Two whole busy runs
+        if: steps.cpu.outputs.it == '1'
+        run: |
+          . "$VT/env.sh"; t="$RUNNER_TEMP"; blood/ui_app/workspace.sh "$t/ws" > /dev/null
+          (cd "$t/ws" && blood build app.main --release --symbols -o "$t/ui" | tail -1)
+          blood/ui_app/devices.sh "$t/ui" "$t/devices" | tail -1
+          cp blood/ui_secure/app/onlooker.py "$t/onlooker.py"
+          for w in busy; do python3 "$t/onlooker.py" $w "$t/ui" "$t/devices" > "$t/said" 2>&1 || :
+            echo "EYE ${{ matrix.n }} ${w:-idle}: $(tail -1 "$t/said")"; cut -c1-300 "$t/said" | head -60; done
