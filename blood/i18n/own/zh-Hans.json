@@ -218,5 +218,9 @@
   "Scan your code, or choose the picture key you saved": "扫描你的二维码，或选取你存储的图片密钥",
   "SSH keys for two devices will stop working": "适用于两台设备的 SSH 密钥将无法再使用",
   "One of your devices has an old version of Vulti. If you continue, SSH keys that two devices sign with stop working for good. Everything else keeps working. To make new ones later, update Vulti on every device, then make a new emergency key.": "你的一台设备上的 Vulti 版本较旧。如果继续，由两台设备共同签名的 SSH 密钥将永久失效。其他功能不受影响。如果以后要生成新的 SSH 密钥，请先在每台设备上更新 Vulti，再生成新的应急密钥。",
-  "No row of this file has a password. If it should have them, export it again.": "此文件中没有任何一行包含密码。如果应该有，请重新导出。"
+  "No row of this file has a password. If it should have them, export it again.": "此文件中没有任何一行包含密码。如果应该有，请重新导出。",
+  "No link to your watch": "未连接到手表",
+  "Couldn't measure the distance in time": "未能及时测出距离",
+  "Too far: {0}": "太远：{0}",
+  "Nearby Interactions is off for Vulti": "Vulti 的“附近交互”已关闭"
 }

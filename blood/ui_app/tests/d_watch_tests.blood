@@ -565,6 +565,69 @@ test "an Android phone: its own words, why no watch can be reached ends the addi
     } catch { e => app.devices_tests.told(e) } }
 }
 
+test "why the watch did not open it is said in a few words, the same for the vault and its decoy; and its time begins when it has the question" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Ios
+        state(mut t, REACH | PAIRED | APP_)
+        helped(mut t, mut w)?
+        assert app.system.watch_why(t.a) == ""
+        locked(mut t, mut w)?
+        let code = app.Screen.System { screen: .CodeOpen { hint: "", code: true } }
+        w.refuses = true
+        let late = "Couldn't measure the distance in time"
+        let saw: Vec<(str, Vec<u8>, str)> = [("locked", [], "Open Vulti on your watch"), ("epoch", [], "Left out by a key change"), ("challenge", [], "No answer"), ("far", [], late.clone()),
+            ("far", [1, 194, 1], "Too far: 4.5 m"), ("far", [1, 44, 1], "$late (3.0 m)"), ("far", [1, 60, 0], "$late (0.6 m)"), ("far", [2], "Nearby Interactions is off for Vulti"), ("far", [3], "Turn on Bluetooth"), ("far", [9], "Turn on Bluetooth")]
+        for (why, radio, says) in saw {
+            w.why = why.clone()
+            unlock(mut t)
+            go(mut t, mut w, 3)?
+            if !radio.is_empty() { heard(mut t, app.WATCH_SAW, radio) }
+            assert t.a.screen == code && app.system.watch_why(t.a) == says
+            do(mut t, .Done)
+        }
+        // The check began, and then not a word.
+        w.refuses = false
+        w.mute = true
+        unlock(mut t)
+        go(mut t, mut w, 1)?
+        // The last ask of this press: after an earlier one it would be asked again, and the words are of the newest.
+        t.a.system.wrist.seek = 0
+        let near = app.link.message("near_start")
+        near.text("id", "check-1"); near.bytes("ble", [9u8; 16])
+        let m = w.sealed(move near)?
+        heard(mut t, app.WATCH_HEARD, m)
+        go(mut t, mut w, 2, 1600)?
+        go(mut t, mut w, 1)?
+        assert t.a.screen == code && app.system.watch_why(t.a) == late
+        do(mut t, .Done)
+        // The question is 2.9 s under way, for this phone was at work or the link is slow: the watch has its three seconds all the same, and no more.
+        unlock(mut t)
+        t.both(1)
+        t.a.system.wrist.seek = 0
+        let does = provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } { let _ = t.a.system.watch.settle(true, true, false, t.a.system.watch.now, T0 + 50); t.a.system.watch.wants() }
+        let says: u64 = 0
+        for d in does { if d is .Say { .. } { says += 1 } }
+        assert says == 1 && t.a.system.watch.phone[0].unlocking.len() == 1
+        t.a.system.watch.now += 2900
+        heard(mut t, app.WATCH_SENT, [1])
+        go(mut t, mut w, 2, 1400)?
+        assert t.a.screen == (app.Screen.Working { title: "Asking Ada's Watch" })
+        go(mut t, mut w, 2, 200)?
+        assert t.a.screen == code && app.system.watch_why(t.a) == "No answer"
+        do(mut t, .Done)
+        // Its app is closed.
+        state(mut t, PAIRED | APP_)
+        unlock(mut t)
+        go(mut t, mut w, 1)?
+        assert t.a.screen == code && app.system.watch_why(t.a) == "No link to your watch"
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
 test "an iPhone whose watch may come in a moment waits for it with an unlock, and no longer than it may" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.two_tests.two()?
@@ -1001,8 +1064,23 @@ fn sought(os: app.os.Os) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks,
     // Four times for one press, not more.
     assert last == cancelled + 4
     assert t.a.screen == .Hosting && has(seen(mut t.a), "AXStaticText Your watch didn't answer")
+    // Why, under it; it is for no other page.
+    assert app.system.watch_do(t.a) == "Couldn't measure the distance in time" && has(seen(mut t.a), "AXStaticText Couldn't measure the distance in time") && has(seen(mut t.a), "AXButton Try again")
     go(mut t, mut w, 5, 1000)?
     assert w.asked("cosign_unlock") == last
+    // "Try again" is another press: a new code, and the watch is looked for anew. Its app is closed now, and the page says what to do from the first moment.
+    let old = t.a.flow.qr.clone()
+    watch(mut t, .Again)
+    go(mut t, mut w, 2)?
+    assert w.asked("cosign_unlock") == last + 1 && t.a.screen == .Hosting && t.a.flow.qr != old && !has(seen(mut t.a), "AXButton Try again")
+    state(mut t, PAIRED | APP_)
+    go(mut t, mut w, 1)?
+    // An Android phone that calls nobody has lost it with the link.
+    assert has(seen(mut t.a), if t.a.words.os == .Ios { "AXStaticText Searching for your watch…" } else { "AXStaticText Your watch didn't answer" }) && has(seen(mut t.a), "AXStaticText Open Vulti on your watch")
+    go(mut t, mut w, 36, 1000)?
+    assert has(seen(mut t.a), "AXStaticText Your watch didn't answer") && has(seen(mut t.a), "AXStaticText Open Vulti on your watch") && has(seen(mut t.a), "AXButton Try again")
+    state(mut t, REACH | PAIRED | APP_)
+    go(mut t, mut w, 2)?
     // A no on the watch between two asks: it is not asked again.
     do(mut t, .Done)
     go(mut t, mut w, 2)?
@@ -1024,7 +1102,7 @@ fn sought(os: app.os.Os) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks,
         let all = ""
         for _ in 0..40 { 
             go(mut t, mut w, 1, 1000)?
-            let (on, asks, line) = (t.a.screen.kind(), w.asked("cosign_unlock") - from, app.system.watch_beside(t.a))
+            let (on, asks, line) = (t.a.screen.kind(), w.asked("cosign_unlock") - from, "${app.system.watch_beside(t.a)} ${app.system.watch_do(t.a)}")
             all = "$all$on $asks $line;"
         }
         ways.push(all)
@@ -1037,7 +1115,7 @@ fn sought(os: app.os.Os) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks,
     go(mut t, mut w, 2)?
     app.two_tests.scan(mut t.b, t.a.flow.qr)
     go(mut t, mut w, 10)?
-    assert t.a.open.there() && !t.a.system.wrist.later && !t.a.system.wrist.both
+    assert t.a.open.there() && !t.a.system.wrist.later && !t.a.system.wrist.both && t.a.system.wrist.name.is_empty()
     let over = w.asked("cosign_unlock")
     go(mut t, mut w, 5, 1000)?
     assert w.asked("cosign_unlock") == over
@@ -1075,7 +1153,23 @@ test "an iPhone whose watch has the app closed shows the code at once, looks for
         assert has(seen(mut t.a), "AXStaticText Ada's Watch, Connected")
         state(mut t, PAIRED | APP_)
         go(mut t, mut w, 1)?
-        assert has(seen(mut t.a), "AXStaticText Ada's Watch, Not connected.")
+        // What to do about it, and it changes while the Inbox is open: closed, just coming, not on the watch, no watch.
+        assert has(seen(mut t.a), "AXStaticText Ada's Watch, Open Vulti on your watch")
+        for (bits, says) in [(PAIRED | APP_ | SEEKS, "Connecting…"), (PAIRED, "Install Vulti on your watch"), (0, "Not connected."), (PAIRED | APP_, "Open Vulti on your watch")] {
+            state(mut t, bits)
+            go(mut t, mut w, 1)?
+            assert has(seen(mut t.a), "AXStaticText Ada's Watch, $says")
+        }
+        // Android's own.
+        t.a.words.os = .Android
+        for (bits, says) in [(PAIRED | APP_, "Open Vulti on your watch"), (APP_ | 16, "Allow Nearby devices for Vulti in Android's Settings"), (APP_ | 32, "Turn on Bluetooth"), (APP_ | 64, "No watch is paired with this phone")] {
+            state(mut t, bits)
+            go(mut t, mut w, 1)?
+            assert has(seen(mut t.a), "AXStaticText Ada's Watch, $says")
+        }
+        t.a.words.os = .Ios
+        state(mut t, PAIRED | APP_)
+        go(mut t, mut w, 1)?
         do(mut t, .Sharing { msg: .InboxDone })
         unlock(mut t)
         go(mut t, mut w, 2)?
