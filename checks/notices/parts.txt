@@ -5,9 +5,9 @@
 #   own     this repository's own packages and parts, which need no notice
 #   blood   packages of Blood's; the row "The compiler's runtime" is theirs
 #   file    a file that Blood's own notices name, with the row it belongs to, "tests": in its tests alone, or "absent NAMES": not linked today, and a build that links it fails
-# Platforms: mac ios watch wasm android wear linux windows; linked.sh compares the program of each.
+# Platforms: mac ios watch wasm android wear linux windows agent (vulti-agent); linked.sh compares the program of each.
 row all | The compiler's runtime, the standard library | ^std\.
-row mac ios wasm linux windows android | `blood/net/tls`, from Blood's | ^tls_tls\.
+row mac ios wasm linux windows android agent | `blood/net/tls`, from Blood's | ^tls_tls\.
 row all | Unicode tables: | ^std\.(case_|idna_|grapheme_)
 row mac ios wasm linux windows android | `std/compress/deflate/encode/dp.blood` | ^std\.compress\.deflate\.plan_longest
 row mac ios wasm linux windows android | `std/compress/deflate/encode/mid.blood` | ^std\.compress\.deflate\.lazy_probe
@@ -19,16 +19,16 @@ row mac ios wasm linux windows android | `pkg/image`: loop filters | ^image_imag
 row linux | Linux alone: `pkg/ui/linux/third_party/` | -
 row linux | Linux alone, the same folder | -
 row linux | Linux alone: `pkg/ui/linux/protocols/` | -
-row mac ios wasm linux windows android | `blood/net/iroh/quic`, all of it | ^bquic_
-row mac ios wasm linux windows android | parts of `blood/net/iroh/quic/tls` | ^bquic_
-row mac ios wasm linux windows android | `blood/net/iroh/relay/url.blood` | ^iroh_relay_
-row mac ios wasm linux windows android | the rest of `blood/net/iroh` | ^iroh_
-row mac ios wasm linux windows android | `blood/net/tailcat`, `libtailcat` | ^(tailcat|libtailcat|derp|disco|relaymap|tcaddr|road)_
+row mac ios wasm linux windows android agent | `blood/net/iroh/quic`, all of it | ^bquic_
+row mac ios wasm linux windows android agent | parts of `blood/net/iroh/quic/tls` | ^bquic_
+row mac ios wasm linux windows android agent | `blood/net/iroh/relay/url.blood` | ^iroh_relay_
+row mac ios wasm linux windows android agent | the rest of `blood/net/iroh` | ^iroh_
+row mac ios wasm linux windows android agent | `blood/net/tailcat`, `libtailcat` | ^(tailcat|libtailcat|derp|disco|relaymap|tcaddr|road)_
 row mac ios wasm linux windows android | `blood/net/libtailcat/letsencrypt.blood` | data:ISRG
-row mac ios linux windows android | `blood/net/wireguard`: | ^wireguard_
-row mac ios linux windows android | `blood/net/tcp6`: | ^tcp6_
-row mac ios linux windows android | `blood/net/nacl`: | ^nacl_
-row linux windows | `blood/net/bonjour`: | ^bonjour_
+row mac ios linux windows android agent | `blood/net/wireguard`: | ^wireguard_
+row mac ios linux windows android agent | `blood/net/tcp6`: | ^tcp6_
+row mac ios linux windows android agent | `blood/net/nacl`: | ^nacl_
+row linux windows agent | `blood/net/bonjour`: | ^bonjour_
 row all | `blood/psl/list.blood` | data:blogspot
 row all | `blood/p256`, `p384`, `xchacha` | (_key_shares\.p256|_key_shares\.p384|^xchacha_|_xchacha\.)
 row all | `blood/mlkem`, `mldsa` | (^mlkem_|mldsa|mlkem)
@@ -51,6 +51,7 @@ own app actlog agent behind blob code_import cosign csv device emergency genpass
 own picture psl quick seal share sites sshroot sync tidy totp unlock usage vault vaults xchacha
 own ways_ways ui_shell_ui_shell ui_keys_ui_keys apple_glass_apple_glass secure_secure here_here nearby_nearby nearby_apple_nearby_apple xchacha_xchacha mlkem_mlkem
 own linux_shell_linux_shell
+own agent_net agent_agent
 own page_page watch_view_watch_view watch_layout_watch_layout iroh_page_iroh_page
 file std/unicode.blood | Unicode tables:
 file std/url/idna/data.blood | Unicode tables:
