@@ -217,5 +217,10 @@
   "It helps you unlock while it's near": "Sie hilft dir beim Entsperren, solange sie in der Nähe ist",
   "Declined on your watch": "Auf deiner Uhr abgelehnt",
   "On the watch, press Stop.": "Drücke auf der Uhr „Beenden“.",
-  "Or scan your code": "Oder scanne deinen Code"
+  "Or scan your code": "Oder scanne deinen Code",
+  "Add watch": "Uhr hinzufügen",
+  "Pair one in the Watch app first": "Kopple zuerst eine in der Watch-App",
+  "Pair one in your watch's app first": "Kopple zuerst eine in der App deiner Uhr",
+  "On your watch, allow notifications to be asked there": "Erlaube Mitteilungen auf deiner Uhr, um dort gefragt zu werden",
+  "Install it there first if you haven't": "Installiere es dort zuerst, falls noch nicht geschehen"
 }
