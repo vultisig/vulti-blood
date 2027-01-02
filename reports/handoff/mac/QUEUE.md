@@ -1814,6 +1814,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 217. **Only 27.9 from here, to save usage.** Nothing else until its hash stands here. Short reports.
 
+218. **WANTED AT ONCE, before all else: the 27.9 TEST build for the Mac**, `org.vulti.blood`, made-up vaults, beside the real one. Begin now from `vulti-wip/landing-27-9-whole` `0b8546b1b2ec0a557f87679ba0b2c1344f565aeb` with `scripts/test-now/mac.sh`, so that all is compiled when main has 27.9's hash (expected within the hour, entered here); then once more from that hash and hand that one over. In the build's folder look at the app library's objects: `file` on two of them (bitcode or Mach-O?).
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

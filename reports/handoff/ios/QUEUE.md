@@ -793,6 +793,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 129. **Only 27.9 from here, to save usage.** 120 (b), (c) and 127 wait until after 27.9; do nothing until its hash stands here, then 122's list with 128. Short reports.
 
+130. **WANTED AT ONCE, before all else: the 27.9 TEST build for the iPhone WITH its watch app for a 32-bit Apple Watch**, `org.vulti.blood` and `org.vulti.blood.watch`, team 243DQ8379V, made-up vaults, beside the real ones. Begin now from `vulti-wip/landing-27-9-whole` `0b8546b1b2ec0a557f87679ba0b2c1344f565aeb`: the Blood watch app for `arm64_32` by `reports/watch/test-now.md` (W0 to W5a; it has never been linked as an app: send its first error at once), then `VULTI_WATCH`, `VB_WATCH_ARCHS=arm64_32 VB_WATCH_FLOOR=10.4`, `VULTI_WORDS` from `fd40ba83`, `scripts/test-now/iphone.sh`. When main has 27.9's hash (expected within the hour, entered here), once more from it. Should the watch part hold it up, hand over the iPhone alone first and say so. Comes before 128 and 129.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

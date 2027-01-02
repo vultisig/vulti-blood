@@ -213,4 +213,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 45. **Only 27.9 from here, to save usage.** Nothing else until its hash and files stand here. Short reports.
 
+46. **WANTED AT ONCE, before all else: the 27.9 TEST builds for the phone (arm64) and for a 32-bit Galaxy Watch (armeabi-v7a)**, `org.vulti.blood`, your test key, made-up vaults, beside the real ones. Begin now from `vulti-wip/landing-27-9-whole` `0b8546b1b2ec0a557f87679ba0b2c1344f565aeb`, so that all is compiled when main has 27.9's hash (expected within the hour, entered here); then once more from that hash, a start on the arm64 emulator, and hand both over. For a TEST app the Mac's own build will do; 44 stands for the real one. Comes before 45.
+
 ## Done
