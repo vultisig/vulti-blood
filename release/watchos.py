@@ -8,7 +8,11 @@ FLOORS = {"arm64_32": FLOOR, "arm64": "26.0"}                     # no watch run
 CPUS = {(0x0100000C, 0): "arm64", (0x0200000C, 1): "arm64_32", (0x0100000C, 2): "arm64e", (0x01000007, 3): "x86_64"}
 WANTED = {"arm64", "arm64_32"}                                  # App Store Connect refuses a watch app without arm64_32
 WRAPPER = b"vb_mac_new_pq_identity_seed"                        # the Swift over Blood's core names each call it makes
-RUST = b"/rustc/"                                                # where a Rust library says it was made
+# Where a Rust library's own std says it was written: /rustc/<commit>/library/… where the std came ready made, and the folder of the toolchain's sources where it was
+# built with the core (arm64_32, for which Rust ships none), by whatever name that folder was given.
+RUST = re.compile(rb"/library/(?:std|core|alloc)/src/[a-z0-9_/]+\.rs")
+# The folder of whoever built it, on a Mac.
+OF_A_PERSON = re.compile(rb"/Users/[^/\x00-\x20]+(/[\x21-\x7e]{0,70})?")
 # Everything that is in it, and nothing else: a file that this does not know is looked at by a person first.
 FILES = [r"Info\.plist", r"PkgInfo", r"Assets\.car", r"core\.json", r"words/[A-Za-z-]+\.json", r"PrivacyInfo\.xcprivacy", r"words/(NOTICE|LICENSE|THIRD-PARTY-NOTICES\.md)", r"[A-Za-z-]+\.lproj/InfoPlist\.strings",
          r"AppIcon[\w@~.-]*\.png", r"_CodeSignature/CodeResources", r"embedded\.mobileprovision", r"META-INF/.*", r"SC_Info/.*"]
@@ -69,7 +73,9 @@ def faults(where, phone, notices, version, name_="Vulti Blood", released=False):
                 cpu, system, least, loads = program(s); had.add(cpu)
                 if system != 4: said(f"{cpu}: is for system {system}" + (", the simulator" if system == 9 else "") + ", not watchOS")
                 if least != floors.get(cpu, floor): said(f"{cpu}: is for watchOS {least} and later, not {floors.get(cpu, floor)}")
-                if released and (RUST not in s or WRAPPER in s): said(f"{cpu}: does not hold the released app's core alone")
+                if released and (not RUST.search(s) or WRAPPER in s): said(f"{cpu}: does not hold the released app's core alone" + (": Blood's is in it" if WRAPPER in s else ": no Rust library is in it"))
+                named = [m[1] or b"" for m in OF_A_PERSON.finditer(s)]      # said without the person's name
+                if released and named: said(f"{cpu}: names the folder of whoever built it, {len(named)} times, as …{named[0].decode()}")
                 if not released and WRAPPER not in s: said(f"{cpu}: does not hold Blood's core ({WRAPPER.decode()})")
                 # The watch's share of a vault is found by this name alone: an update under another loses it (watch/project.py).
                 keys = {m.decode() for m in re.findall(rb"org\.vulti\.[a-z.]*\.watch(?![A-Za-z0-9.-])", s)}
