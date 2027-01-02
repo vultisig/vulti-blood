@@ -53,3 +53,27 @@ Gone by itself once done; one press does it, or opens the very setting.
 | A newer watch app | Update | phone |
 
 **Bundling:** the iPhone app brings the watch app. Wear OS has none: only the store puts an app on the watch, so "Install" has somewhere to lead once the app is in the store; publishing is the owner's.
+
+## No dead end: the hard rule
+
+A page where something is wrong has all four, or it isn't released: what is wrong in one line; the button that mends it or opens the very setting; it tries again by itself meanwhile; another way in, [Picture key] or [Other device], from the first moment.
+
+| What is wrong | Line | Button |
+|---|---|---|
+| Not worn | Put your watch on | (by itself) |
+| Locked | Unlock your watch | (by itself) |
+| Too far | Bring your watch closer | (by itself) |
+| Off or away | Can't reach your watch | Picture key, in gold |
+| Bluetooth off | Turn on Bluetooth | Turn on |
+| Not allowed: nearby, network, Bluetooth | Let Vulti find your watch | Allow; refused before: Open settings |
+| Notifications off | Your watch can't alert you | Allow |
+| App missing, too old | Install (or update) Vulti on your watch | Install, Update |
+| Reset, or left out by a key change | Set up your watch again | Turn on |
+| No watch paired | Pair a watch first | Pair a watch |
+| Declined | Declined on your watch | Ask again; never by itself |
+| Asking over after 2 minutes | Ask your watch again | Try again |
+| Adding broke off | Not finished yet | Continue, from the same point |
+| Picture key lost | Use another device | Other device |
+| Nothing known fits | Something is in the way | Fix it: checks each of these, mends what it can, shows the first that is left |
+
+**Tests:** each case brought about, its button pressed, the vault opens; and one check that no such page is without a button and another way in. A line names a cause only if the link or the system has said so, never as a guess. The pages are alike for every vault.

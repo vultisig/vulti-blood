@@ -889,6 +889,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 177. **`ux.md` has "Look" and "What is missing has a button where it is missing"** (the owner's words by the relay). Both agents cut their pages to it; each page with a picture of the smallest screen.
 
+178. **`ux.md`: "No dead end", the hard rule, with every case, its line and its button.** The networking session builds the cases, [Fix it] and the check that no such page is without a way on, 27.16. Yours: your system's own half: which setting each button can open, straight or only near it, and what the system tells an app and what it doesn't: write it into the table by your own commit to main (reports only) or by the relay.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

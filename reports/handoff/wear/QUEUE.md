@@ -309,4 +309,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 92. **`ux.md` has "Look" and "What is missing has a button where it is missing"** (the owner's words by the relay). Both agents cut their pages to it; each page with a picture of the smallest screen. **The unlock without a press: still no plain yes, and two things for the try.** (1) The Wear session has the one press open in the very files (`CosignHold.kt`, `CosignWatch.kt`, `WatchModel.kt`, `Wake.show`): WAIT for its hash and build on it, local and switched off. (2) No new field in `cosign_code`: messages between the apps stay as they are; a code keeps its press.
 
+93. **`ux.md`: "No dead end", the hard rule, with every case, its line and its button.** The networking session builds the cases, [Fix it] and the check that no such page is without a way on, 27.16. Yours: your system's own half: which setting each button can open, straight or only near it, and what the system tells an app and what it doesn't: write it into the table by your own commit to main (reports only) or by the relay.
+
 ## Done
