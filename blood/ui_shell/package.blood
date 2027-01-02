@@ -296,6 +296,7 @@ Package {
             "invalidateAndCancel",
             "isEnabled",
             "isFlipped",
+            "isHidden",
             "isKindOfClass:",
             "isLocked",
             "isSubclassOfClass:",

@@ -24,7 +24,7 @@ def run(app, script, name):
 
 
 def opened():
-    return ["wait\tlocked\t8", "press\tUnlock", "wait\tkeyopen\t3", "drop\tnewpicture.png", "wait\temergencyopen\t30", f"type\tVault name\t{NAME}", "press\tOpen", "wait\tunlocked\t20"]
+    return ["wait\tlocked\t8", "press\tScan", "wait\tscanning\t3", "drop\tnewpicture.png", "wait\temergencyopen\t30", f"type\tVault name\t{NAME}", "press\tOpen", "wait\tunlocked\t20"]
 
 
 home = at / "device"
@@ -58,7 +58,7 @@ for i, (app, who) in enumerate([(new, "newer opens it"), (old, "older opens it a
     text = run(app, opened() + [f"waitentries\t{n + i}\t20", "state"] + compares(A) + add(f"step{i}.example", f"Step-{i}!word") + [f"waitentries\t{n + i + 1}\t8"] + ["\t".join(["compare", f"step{j}.example", "me", f"Step-{j}!word", ""]) for j in range(i + 1)] + ["lock", "wait\tlocked\t5"], who)
     if two:
         # The other one, which only what it had, and one more each time.
-        t2 = run(app, ["wait\tlocked\t8", "press\tSwitch to", "sleep\t2", "press\tUnlock", "wait\tkeyopen\t3", "drop\tpicture2.png", "wait\temergencyopen\t30", f"type\tVault name\t{SECOND}", "press\tOpen", "wait\tunlocked\t20", f"waitentries\t{1 + i}\t10",
+        t2 = run(app, ["wait\tlocked\t8", "press\tSwitch to", "sleep\t2", "press\tScan", "wait\tscanning\t3", "drop\tpicture2.png", "wait\temergencyopen\t30", f"type\tVault name\t{SECOND}", "press\tOpen", "wait\tunlocked\t20", f"waitentries\t{1 + i}\t10",
                        "compare\tsecond.example\tme\tSecond-1!word\t"] + add(f"other{i}.example", f"Other-{i}!word") + [f"waitentries\t{2 + i}\t8", "lock", "wait\tlocked\t5"], who + ", the second")
         # A process of its own: the driver draws no frames, and a second change of vaults waits for the end of the first one's movement.
         run(app, ["wait\tlocked\t8", "press\tSwitch to", "sleep\t2"], who + ", and back")

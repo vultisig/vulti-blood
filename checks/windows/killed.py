@@ -12,7 +12,7 @@ def run(*a):
 def walk(v, lines, by_step=None, name="s.txt"):
     (v / name).write_text("".join(l + "\n" for l in lines + ["end"]), encoding="utf-8", newline="\n"); more = [] if by_step is None else [p / "kill.exe", by_step, path(v)]
     return run(*more, p / "vulti.exe", "walk", path(v), path(v / name))
-OPEN = ["wait\tlocked\t8", "press\tUnlock", "wait\tkeyopen\t3", "drop\tpicture.png", "wait\temergencyopen\t20", "type\tVault name\tblood test one", "press\tOpen", "wait\tunlocked\t10"]
+OPEN = ["wait\tlocked\t8", "press\tScan", "wait\tscanning\t3", "drop\tpicture.png", "wait\temergencyopen\t20", "type\tVault name\tblood test one", "press\tOpen", "wait\tunlocked\t10"]
 KEEP = [("birch.example", "bob", "Birch pass 5!"), ("localhost", "ada@mail.example", "Test-1!amber lamp")]
 def new(h, u, w): return ["nav\tadd", f"type\t#0\t{h}", f"type\t#1\t{u}", f"type\t#2\t{w}", "press\tSave", "waitquick\t10"]
 def tells_so(t): return "Your last change may not be saved" in t or "Could not save the vault" in t   # the second until 4446
@@ -46,7 +46,7 @@ def part(k):
             look = OPEN + ["waitentries\t3\t8"] + [f"compare\t{h}\t{u}\t{w}\t" for h, u, w in KEEP] + [f"compare\tcedar.example\t{u}\t{w}\t" for u, w in (cedar(was), cedar(i))]
             # At once every third time. Else, and then as well, after six seconds: what is younger than five may be another program's and stays; older, it goes at the start, which says so once.
             seen = [walk(v, look)] if i % 3 == 0 else []; time.sleep(6); told = tells_so(walk(v, ["sleep\t1", "state"])); seen.append(walk(v, look))
-            if "press Unlock  not there" in seen[0] and tells_so(seen[0]): seen = seen[1:]   # this start was slow, and was the one that said it
+            if "press Scan  not there" in seen[0] and tells_so(seen[0]): seen = seen[1:]   # this start was slow, and was the one that said it
             states = []
             for after in seen:
                 c = [l[:4] == "ok  " for l in after.splitlines() if " compare " in l]; states.append("ok   wait unlocked" in after and "ok   waitentries 3" in after and len(c) == 4 and c[0] and c[1] and c[2] != c[3] and c[2:])

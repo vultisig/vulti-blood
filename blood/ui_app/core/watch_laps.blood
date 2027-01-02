@@ -3,7 +3,8 @@
 // says how much is in it, and the log has a time of its own for each line. Kept for one unlock in memory; written to no file and sent to nobody.
 namespace app
 
-const LAPS_MOST: u64 = 50000
+/// As long as the watch may be asked (`SEEK`, d_watch.blood), and the last answer's way.
+const LAPS_MOST: u64 = 130000
 
 /// Times on the watch's clock (ms); 0: not reached. `named`: the vault's name was given, and the phone's own check begins.
 pub struct Laps { press: u64 = 0, named: u64 = 0, notice: u64 = 0, woken: u64 = 0, there: u64 = 0, asked: u64 = 0, check: u64 = 0, answer: u64 = 0 }

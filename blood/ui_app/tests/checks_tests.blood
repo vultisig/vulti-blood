@@ -73,7 +73,10 @@ test "the user check of Add device, Rename, Unlock and a scan: the window goes o
             // Unlock shows no code.
             code_for(mut a)
             held(mut a, wire, if no { .None } else { .Some("Cancel") }, "Cancel")
-            assert a.kind() == "locked" && !a.w.s.flow.on()
+            assert a.kind() == if no { "notchecked" } else { "locked" }
+            assert !a.w.s.flow.on() && !a.w.s.open.there()
+            // The page of a no has a Cancel of its own.
+            if no { a.w.send(.Done); assert a.kind() == "locked" }
             says(a, true)
             assert app.adding_tests.unlock(mut a, mut b, wire) == "unlocked unlocked"
             app.adding_tests.lock(mut b, wire)

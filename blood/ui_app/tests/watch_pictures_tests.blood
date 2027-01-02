@@ -1,0 +1,174 @@
+/// The unlock's page in every state of the watch, and the offer after an unlock, as pictures of a phone's size, light and dark:
+///   VULTI_PICTURES=<folder> blood test app -k "pictures of the watch's pages"
+/// On a Mac alone, whose toolkit draws them without a window. The letters and signs are the Mac's. Without the folder it does nothing.
+namespace app.watch_pictures_tests
+
+const W: f32 = 390.0
+const H: f32 = 844.0
+
+fn shoot(mut s: app.App, path: str, draw: |app.App, mut ui.View<app.Msg>| -> (), wide: f32 = W, high: f32 = H) needs { ui.WindowHost } {
+    for dark in [false, true] {
+        s.dark = dark
+        s.still = true
+        // As a phone with a secure chip draws it. What a release draws, and a test build does not: with in_release/build_kind.blood in the place of core/build_kind.blood.
+        s.own.software = false
+        s.fit_height()
+        s.page_anew()
+        let sh = ui.Window.open(wide, high, "picture", app.look.theme(dark), ui.SurfaceMode.Headless {})
+        assert sh.is_open()
+        let scene = ui.Scene.open<app.Msg>(4096, wide, high)
+        scene.prefer(.Instant)
+        // The signs come with the second pass.
+        for _ in 0..3 { scene.invalidate(); let _ = scene.step_host_with(s, mut sh, draw) }
+        // A frame that no screen asks for is drawn when it is told to be.
+        let _ = sh.flush_offscreen(scene.slab.v.decl.bytes.view_of(), .Rebuild { cause: .Msg }, false)
+        assert sh.screenshot("$path-${if dark { "dark" } else { "light" }}.png")
+        sh.close()
+    }
+}
+
+/// The page that adds a watch, with its row of devices: before Continue, looked for, there and asked, and something to be done first.
+fn adding(mut s: app.App, to: str, row: str) needs { ui.WindowHost } {
+    let was = s.screen.clone()
+    for (os, kind) in [(app.os.Os.Ios, "iphone"), (app.os.Os.Android, "android")] {
+        s.words.os = os
+        for (start, there, trouble, name) in [(false, false, 0u8, "searching"), (false, true, 0u8, "asked")] {
+            s.screen = .System { screen: if start { .WatchStart } else { .WatchAdd } }
+            s.system.watch.reachable = there
+            s.system.watch.trouble = trouble
+            shoot(mut s, "$to/$kind-adding-$row-$name", app.draw)
+        }
+    }
+    s.system.watch.reachable = true
+    s.system.watch.trouble = 0
+    s.screen = was
+}
+
+/// What is in the way of adding one, and a no to it.
+fn needs(mut s: app.App, to: str) needs { ui.WindowHost } {
+    let was = s.screen.clone()
+    for (os, kind) in [(app.os.Os.Ios, "iphone"), (app.os.Os.Android, "android")] {
+        s.words.os = os
+        let all: Vec<(str, bool, bool, u8, bool)> = if os == .Ios { [("pair", false, false, 0u8, false), ("install", true, false, 0, false)] } else { [("pair", false, true, 64u8, false), ("bluetooth", false, true, 32, false), ("mended", true, true, 0, false), ("allow-after-a-no", true, true, 16, true)] }
+        for (name, paired, installed, trouble, denied) in all {
+            s.screen = .System { screen: .WatchStart }
+            s.system.watch.paired = paired; s.system.watch.installed = installed; s.system.watch.trouble = trouble; s.system.watch.reachable = false
+            s.system.wrist.denied = denied
+            shoot(mut s, "$to/$kind-no-watch-$name", app.draw)
+        }
+        s.system.wrist.denied = false
+        s.system.watch.paired = true; s.system.watch.installed = true; s.system.watch.trouble = 0
+        s.screen = .Failed { why: s.t("Declined") }
+        s.system.wrist.add_again = true
+        shoot(mut s, "$to/$kind-a-no-to-adding", app.draw)
+        s.system.wrist.add_again = false
+    }
+    s.system.watch.reachable = true
+    // The offer after an unlock.
+    for (os, kind, name) in [(app.os.Os.Ios, "iphone", "Apple Watch"), (app.os.Os.Android, "android", "Galaxy Watch")] {
+        s.words.os = os
+        s.screen = .System { screen: .WatchOffer { name: name.clone() } }
+        shoot(mut s, "$to/$kind-offer", app.draw)
+        s.screen = .System { screen: .WatchOffer { name: "" } }
+        shoot(mut s, "$to/$kind-offer-again", app.draw)
+    }
+    s.screen = was
+}
+
+/// Before the vault is open: none of these says that a watch helps.
+test "pictures of the locked pages" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, ui.WindowHost } { try {
+        let to = std.sys.Env.var("VULTI_PICTURES") ?? ""
+        if to.is_empty() || ui.host_capabilities().is_empty() { return }
+        for (os, kind) in [(app.os.Os.Ios, "iphone"), (app.os.Os.Android, "android")] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let w = app.d_watch_tests.Wrist.new()?
+            defer w.end()
+            app.d_watch_tests.ready(mut t, os, mut w)?
+            app.two_tests.do(mut t.a, .Size { info: ui.WindowInfo { w: W, h: H } })
+            // The lock's flight draws the sign until it lands.
+            t.a.wave.live = false
+            shoot(mut t.a, "$to/$kind-locked-home", app.draw)
+            w.mute = true
+            app.d_watch_tests.get(mut t, "cobalt.example")
+            app.d_watch_tests.go(mut t, mut w, 2)?
+            shoot(mut t.a, "$to/$kind-locked-card", app.draw)
+            t.a.drop_found()
+            t.a.fields[app.GET].value = ""
+            app.two_tests.do(mut t.a, .Sharing { msg: .Inbox })
+            app.d_watch_tests.go(mut t, mut w, 2)?
+            shoot(mut t.a, "$to/$kind-locked-inbox", app.draw)
+            app.two_tests.do(mut t.a, .Sharing { msg: .InboxDone })
+            app.two_tests.do(mut t.a, .AskUnlock)
+            shoot(mut t.a, "$to/$kind-the-name", app.draw)
+            // The check after it is not passed, or there is no lock to ask for.
+            let was = t.a.screen.clone()
+            for no_lock in [false, true] {
+                t.a.screen = .System { screen: .NotChecked { no_lock } }
+                shoot(mut t.a, "$to/$kind-${if no_lock { "no-screen-lock" } else { "not-checked" }}", app.draw)
+            }
+            t.a.screen = was
+            // The picture key from the asking's page, with the name kept.
+            t.a.typed[app.NAME].set("pictures")
+            app.two_tests.do(mut t.a, .Submit)
+            app.d_watch_tests.go(mut t, mut w, 4)?
+            app.two_tests.do(mut t.a, .System { msg: .Watch { msg: .Picture } })
+            shoot(mut t.a, "$to/$kind-picture-key", app.draw)
+            app.two_tests.do(mut t.a, .Done)
+            t.end()
+        }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "pictures of the watch's pages" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, ui.WindowHost } { try {
+        let to = std.sys.Env.var("VULTI_PICTURES") ?? ""
+        if to.is_empty() || ui.host_capabilities().is_empty() { return }
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        t.add()
+        app.d_watch_tests.state(mut t, 7)
+        app.two_tests.do(mut t.a, .Size { info: ui.WindowInfo { w: W, h: H } })
+        adding(mut t.a, to, "three")
+        needs(mut t.a, to)
+        t.lock()
+        adding(mut t.a, to, "two")
+        for (os, kind) in [(app.os.Os.Ios, "iphone"), (app.os.Os.Android, "android")] {
+            t.a.words.os = os
+            for one in [false, true] { for x in app.d_watch_tests.STANDS {
+                if (x == .Missing && os == .Android) || (x == .WearUnlock && os == .Ios) { continue }
+                t.a.flow.turn = if one { .None } else { .Hello }
+                t.a.flow.qr = "vulti://pictures/made-up-code-0123456789"
+                // With the name still kept, and where the button goes by it, without.
+                for gone in [false, true] {
+                    if gone && !(x is .Away | .Declined | .Nobody | .Unknown) { continue }
+                    app.d_watch_tests.stands_at(mut t.a, x, one)
+                    if gone { app.drop_name(mut t.a) } else { provide { app.host.Quiet } { app.hold_name(mut t.a, "pictures") } }
+                    shoot(mut t.a, "$to/$kind-${if one { "one-device" } else { "two-devices" }}-${"${x}".lower().replace("watchstand.", "")}${if gone { "-no-name" } else { "" }}", app.draw)
+                }
+            } }
+        }
+        // The other device's code, a press away; and the page before the face, the finger or the PIN, with nothing of the watch.
+        for (os, kind) in [(app.os.Os.Ios, "iphone"), (app.os.Os.Android, "android")] {
+            t.a.words.os = os
+            app.d_watch_tests.stands_at(mut t.a, .Asking, false)
+            t.a.flow.turn = .Hello
+            t.a.system.wrist.page.code_shown = true
+            shoot(mut t.a, "$to/$kind-other-device", app.draw)
+            app.d_watch_tests.stands_at(mut t.a, .Tap, false)
+            t.a.screen = .VaultName { create: false }
+            shoot(mut t.a, "$to/$kind-before-the-check", app.draw)
+        }
+        // The smallest phone.
+        app.two_tests.do(mut t.a, .Size { info: ui.WindowInfo { w: 320.0, h: 548.0 } })
+        for x in [app.system.WatchStand.Asking, .WearUnlock, .Bluetooth] {
+            t.a.flow.turn = .Hello
+            app.d_watch_tests.stands_at(mut t.a, x, false)
+            shoot(mut t.a, "$to/small-${"${x}".lower().replace("watchstand.", "")}", app.draw, 320.0, 548.0)
+        }
+        t.a.flow.turn = .None
+        t.a.screen = .Locked
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}

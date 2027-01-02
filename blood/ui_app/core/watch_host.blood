@@ -46,6 +46,8 @@ enum WatchDo {
 }
 
 struct Watch {
+    /// So many messages the system's side takes at once: it says of each how it ended, in their order.
+    side: u64 = 1
     /// The engine, one; empty until iOS has said how the link stands: a phone without WatchConnectivity never does.
     phone: Vec<app.wrist.Phone> = []
     reachable: bool = false, paired: bool = false, installed: bool = false, connecting: bool = false
@@ -277,6 +279,8 @@ pub fn Watch.says_first(mut w: Watch, leaving: bool, now: u64) -> bool {
     if !first { w.leaves = 0 } else if w.leaves == 0 { w.leaves = now + 1000; w.at(now + 1000) }
     let waits = first && now < w.leaves
     if !w.phone.is_empty() { w.phone[0].shut = waits }
+    // Out of sight no frame comes, and no `settle` with it: it is handed over here.
+    if waits { while w.phone[0].next_message() is .Some(m) { w.does.push(.Say { bytes: m }) } }
     waits
 }
 /// Whether the watch is being called.
@@ -290,7 +294,8 @@ pub fn Watch.call_turn(mut w: Watch, visible: bool) -> Option<str> needs { key_s
     let calls = w.called()
     let anew = calls && !w.phone.is_empty() && !w.phone[0].marked()
     if calls == w.rang && !anew { return .None }
-    if calls { w.answered = false }
+    // A new call: what the watch said before is not said of this one.
+    if calls { w.answered = false; if !w.phone.is_empty() { w.phone[0].fronted = false } }
     w.rang = calls
     .Some(if calls { w.call_number() } else { "" })
 }
@@ -306,6 +311,7 @@ fn Watch.look_soon(mut w: Watch, now: u64) { if !w.phone.is_empty() { w.look_at 
 
 /// What iOS has to do now, in this order; the last of it, when to come back.
 fn Watch.wants(mut w: Watch) -> Vec<WatchDo> {
+    if !w.phone.is_empty() { w.phone[0].side = w.side }
     let all = std.mem.replace(mut w.does, [])
     let due: u64 = if w.phone.is_empty() { 0 } else { w.phone[0].due() }
     for at in [w.look_at, w.wake] { if at != 0 && (due == 0 || at < due) { due = at } }

@@ -106,7 +106,7 @@ test "orbit onboarding illustration replays a new join and uses only public glyp
     assert clock.seconds == 0.0
     for dark in [false,true] {
         let c = app.look.ink(dark)
-        for part in [Intro.Name,.Pair { total: 3,joined: 2 },.Pair { total: 2,joined: 1 },.Picture,.Code,.CheckPicture,.CheckCode,.Restore,.Backup,.Open,.Passphrase,.Complete] {
+        for part in [Intro.Name,.Watch { other: true,sign: .Searching },.Watch { other: false,sign: .Held },.Watch { other: true,sign: .Gone },.Pair { total: 3,joined: 2 },.Pair { total: 2,joined: 1 },.Picture,.Code,.CheckPicture,.CheckCode,.Restore,.Backup,.Open,.Passphrase,.Complete] {
             for t in [0.0f32,0.5,1.25] {
                 let a = app.sketch.Sketch.new(c,dark)
                 a.onboarding(c,part,t,false)
@@ -204,5 +204,51 @@ test "orbit onboarding matches actual exported bytes and ignores unrelated files
         assert ui_shell.jobs.saved("Emergency code 0007.png",at,b"abcd") is .CheckedSave { picture: false, .. }
         for (name, what) in [("Picture 4821.png", Option.Some(true)), ("Picture 0000.jpg", Option.Some(true)), ("Picture.jpg", Option.Some(true)), ("Emergency code 4821.png", Option.Some(false)),
             ("Picture 482.png", .None), ("Picture 48210.png", .None), ("Picture 48a1.png", .None), ("Picture4821.png", .None), ("Picture 4821", .None), ("My Picture 4821.png", .None), ("Picture 4821.png.png", .None), ("", .None)] { assert ui_shell.jobs.key_file(name) == what }
+    }
+}
+
+test "the watch in the row of devices is looked for as long as it is, and then the drawing stands, on both phones" {
+    for os in [app.os.Os.Ios, app.os.Os.Android] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.h = 760.0
+        s.system.watch.paired = true
+        s.system.watch.installed = true
+        s.screen = .System { screen: .WatchAdd }
+        // A vault of this device alone: no other device in the row.
+        let part = Intro.Watch { other: false, sign: .Searching }
+        assert s.intro() == part
+        for i in 1..60 { s.advance_motion(6000000000+i*100000000) }
+        assert s.intro_moves() && s.lesson.part == part && s.lesson.seconds < WATCH_ROUND
+        s.still = true
+        assert !s.intro_moves()
+        s.still = false
+        // It is there, and asked.
+        s.system.watch.reachable = true
+        assert s.intro() == Intro.Watch { other: false, sign: .Held }
+        for i in 60..90 { s.advance_motion(6000000000+i*100000000) }
+        assert !s.intro_moves()
+        // Something is to be done first.
+        s.system.watch.paired = false
+        assert s.intro() == Intro.Watch { other: false, sign: .Gone }
+        // Before Continue an Android phone looks for nothing; an iPhone goes on by itself.
+        s.system.watch.paired = true
+        s.system.watch.reachable = false
+        s.screen = .System { screen: .WatchStart }
+        assert s.intro() == Intro.Watch { other: false, sign: if os == .Ios { .Searching } else { .Gone } }
+        // An unlock has its own sign, and the other device's code the row of two.
+        s.screen = .Hosting
+        s.system.wrist.later = true
+        assert s.intro() == Intro.Pair { total: 2, joined: 1 }
+    }
+    // Every state has its picture, and none of them has a word in it.
+    for (other, parts) in [(true, 3u64), (false, 2u64)] {
+        for sign in [Beside.Searching, .Held, .Gone] {
+            let a = app.sketch.Sketch.new(app.look.ink(false), false)
+            a.onboarding(app.look.ink(false), .Watch { other, sign }, 0.9, true)
+            let n = 0u64
+            for m in a.marks { if m is .Symbol { .. } { n += 1 } }
+            assert n == parts
+        }
     }
 }

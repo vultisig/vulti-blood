@@ -7,7 +7,6 @@ fn two_vaults(os: app.os.Os, f: AtFront, long: bool) -> App {
     let s = App.new(app.words.Words.english())
     s.words.os = os
     if long {
-        for t in ["Needs one of your other devices", "Unlock with your watch"] { s.words.one.insert(t.clone(), "Benötigt eines deiner anderen Geräte, das entsperrt und in der Nähe ist") }
         s.words.one.insert("Unlock", "Entsperren")
         s.words.one.insert("Get", "Abrufen")
     }

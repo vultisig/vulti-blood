@@ -36,7 +36,7 @@ for v, decoy in [(v, d) for v in versions for d in (False, True)]:
     said = [l for l in r.stdout.splitlines() if l.startswith(("opened", "the decoy"))]
     check(r.returncode == 0 and said == ["opened, 1 entries"] + ["the decoy's slot written: true"] * decoy, f"{v}: the released version opens it with the picture: {said or r.stderr[-200:]}")
     check((f / "store/alone.bin").read_bytes() == note, f"{v}: the note that it has no code is as it was")
-    t = run(f, ["wait\tlocked\t8", "press\tUnlock", "wait\tkeyopen\t3", "drop\tnewpicture.png", "wait\temergencyopen\t30", f"type\tVault name\t{NAME}", "press\tOpen", "wait\tunlocked,keepbackup\t20", "state", "tree", *(["press\tLater"] if decoy else []), "sleep\t1", "waitentries\t2\t10",
+    t = run(f, ["wait\tlocked\t8", "press\tScan", "wait\tscanning\t3", "drop\tnewpicture.png", "wait\temergencyopen\t30", f"type\tVault name\t{NAME}", "press\tOpen", "wait\tunlocked,keepbackup\t20", "state", "tree", *(["press\tLater"] if decoy else []), "sleep\t1", "waitentries\t2\t10",
                 "compare\tolder.example\tyou\tOlder-1!word\t", "compare\tfirst.example\tme\tFirst-1!word\t", "nav\tsettings", "sleep\t1", "press\tBackup and export", "press\tSave encrypted backup…", "sleep\t2", "tree", "lock", "wait\tlocked\t5"], "again")
     check(t.count("as typed") == 2, f"{v}: back in ours, both logins are there")
     # The released version drops the vault's part of the backup key. The app has it again from the decoy's slot, or it says so and saves no backup.
@@ -50,7 +50,7 @@ for v, decoy in [(v, d) for v in versions for d in (False, True)]:
         # The first key's picture has its name in both places where the walk saves one: the new key's two copies would be one file, which the app refuses.
         for p in (f / "store").glob("saved*/Picture*.png"):
             p.unlink()
-        t = run(f, ["wait\tlocked\t8", "press\tUnlock", "wait\tkeyopen\t3", "drop\tnewpicture.png", "wait\temergencyopen\t30", f"type\tVault name\t{NAME}", "press\tOpen", "wait\tkeepbackup\t20", "press\tMake a new key"]
+        t = run(f, ["wait\tlocked\t8", "press\tScan", "wait\tscanning\t3", "drop\tnewpicture.png", "wait\temergencyopen\t30", f"type\tVault name\t{NAME}", "press\tOpen", "wait\tkeepbackup\t20", "press\tMake a new key"]
                 # After a new key the page says so, and what of the old picture; then Done.
                 + [x for l in new_keys(app, picture="mended.png", restored=True) for x in (["wait\tfinished\t60", "expect\tNew key checked\t2", "press\tDone"] if l.startswith("wait\tseconddevice") else [l])] + ["waitentries\t2\t8", "lock", "wait\tlocked\t5"], "mended")
         check("FAIL" not in t, f"{v}: a new key is made, and a backup {[l[:160] for l in t.splitlines() if l.startswith('FAIL')][:2]}")
