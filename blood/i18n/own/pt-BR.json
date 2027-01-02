@@ -2,7 +2,6 @@
   "Add another vault": "Adicionar outro cofre",
   "Add second vault": "Adicionar segundo cofre",
   "Add {0} to {1}": "Adicionar {0} ao {1}",
-  "Adds a second device. Needs only the new one. Your picture stops working.": "Adiciona um segundo dispositivo. Precisa só do novo. Sua imagem para de funcionar.",
   "Allow notifications in System Settings to receive reminders.": "Permita as notificações nos Ajustes do Sistema para receber lembretes.",
   "Allowed": "Permitido",
   "Already added? Click its reload arrow there.": "Já adicionou? Clique lá na seta de recarregar.",
@@ -226,5 +225,14 @@
   "On your watch, allow notifications to be asked there": "Permita notificações no relógio para receber os pedidos nele",
   "Install it there first if you haven't": "Instale-o lá primeiro, se ainda não instalou",
   "Includes 2FA codes for the next 5 minutes.": "Inclui códigos 2FA pelos próximos 5 minutos.",
-  "Includes 2FA codes for the next 8 hours.": "Inclui códigos 2FA pelas próximas 8 horas."
+  "Includes 2FA codes for the next 8 hours.": "Inclui códigos 2FA pelas próximas 8 horas.",
+  "Another phone or computer. Holds all your passwords.": "Outro celular ou computador. Guarda todas as suas senhas.",
+  "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "Ajuda você a desbloquear e a obter códigos 2FA enquanto está por perto. Nunca recebe suas senhas.",
+  "Added already": "Já adicionado",
+  "Add it from your phone": "Adicione pelo celular",
+  "Replaces a lost device. The lost device can no longer unlock the vault.": "Substitui um dispositivo perdido. O dispositivo perdido não poderá mais desbloquear o cofre.",
+  "Your emergency key will stop working.": "Sua chave de emergência vai parar de funcionar.",
+  "Your code and key will stop working.": "Seu código e sua chave vão parar de funcionar.",
+  "Your picture will stop working.": "Sua imagem vai parar de funcionar.",
+  "Scan your code, or choose the picture key you saved": "Escaneie seu código ou escolha a chave em imagem que você salvou"
 }

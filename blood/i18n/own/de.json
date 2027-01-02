@@ -2,7 +2,6 @@
   "Add another vault": "Weiteren Tresor hinzufügen",
   "Add second vault": "Zweiten Tresor hinzufügen",
   "Add {0} to {1}": "{0} zu {1} hinzufügen",
-  "Adds a second device. Needs only the new one. Your picture stops working.": "Fügt ein zweites Gerät hinzu. Benötigt nur das neue. Dein Bild funktioniert dann nicht mehr.",
   "Allow notifications in System Settings to receive reminders.": "Erlaube Mitteilungen in den Systemeinstellungen, um Erinnerungen zu erhalten.",
   "Allowed": "Erlaubt",
   "Already added? Click its reload arrow there.": "Schon hinzugefügt? Klicke dort auf seinen Neu-laden-Pfeil.",
@@ -226,5 +225,14 @@
   "On your watch, allow notifications to be asked there": "Erlaube Mitteilungen auf deiner Uhr, um dort gefragt zu werden",
   "Install it there first if you haven't": "Installiere es dort zuerst, falls noch nicht geschehen",
   "Includes 2FA codes for the next 5 minutes.": "Umfasst 2FA-Codes für die nächsten 5 Minuten.",
-  "Includes 2FA codes for the next 8 hours.": "Umfasst 2FA-Codes für die nächsten 8 Stunden."
+  "Includes 2FA codes for the next 8 hours.": "Umfasst 2FA-Codes für die nächsten 8 Stunden.",
+  "Another phone or computer. Holds all your passwords.": "Ein weiteres Smartphone oder ein Computer. Enthält alle deine Passwörter.",
+  "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "Hilft dir beim Entsperren und bei 2FA-Codes, solange sie in der Nähe ist. Erhält nie deine Passwörter.",
+  "Added already": "Bereits hinzugefügt",
+  "Add it from your phone": "Füge sie auf deinem Smartphone hinzu",
+  "Replaces a lost device. The lost device can no longer unlock the vault.": "Ersetzt ein verlorenes Gerät. Das verlorene Gerät kann den Tresor dann nicht mehr entsperren.",
+  "Your emergency key will stop working.": "Dein Notfallschlüssel funktioniert dann nicht mehr.",
+  "Your code and key will stop working.": "Dein Code und dein Schlüssel funktionieren dann nicht mehr.",
+  "Your picture will stop working.": "Dein Bild funktioniert dann nicht mehr.",
+  "Scan your code, or choose the picture key you saved": "Scanne deinen Code oder wähle den Bildschlüssel, den du gesichert hast"
 }

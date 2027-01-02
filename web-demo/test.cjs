@@ -412,7 +412,7 @@ async function later(t) {
   await p.waitForTimeout(400)
   const names = await p.evaluate(() => [document.getElementById('phone2').getAttribute('aria-label'), document.querySelector('#phone2 .reader').getAttribute('aria-label'), document.querySelector('#phone2 input').getAttribute('aria-label')])
   check('its names, for a screen reader', names.join() === 'Phone 2,phone 2 screen,Keys for Phone 2' || /^Phone 2,phone 2 screen,.*phone 2$/.test(names.join()), names.join(' / '))
-  await click('laptop', 'Settings'); await click('laptop', 'Devices and activity'); await click('laptop', 'Add device'); await until('laptop', 'Scan with your other device'); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForTimeout(500)
+  await click('laptop', 'Settings'); await click('laptop', 'Devices and activity'); await click('laptop', 'Add device'); await click('laptop', 'Device. '); await until('laptop', 'Scan with your other device'); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForTimeout(500)
   check('the phone of the vault is asked, not the new one', await p.evaluate(() => /old up to/.test(document.querySelector('#phone .under button')?.textContent) && !document.querySelector('#phone2 .under button')))
   await holdUp(p, 'phone'); await until('laptop', 'Now scan with the new device'); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForTimeout(500)
   check('then the new one', await p.evaluate(() => !document.querySelector('#phone .under button') && !!document.querySelector('#phone2 .under button'))); await shot('new-device')
@@ -424,7 +424,7 @@ async function later(t) {
   await p.click('#morephone'); await p.waitForFunction(() => !demo.all.phone2); await p.click('#morephone'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
   await click('phone', 'Lock'); await until('phone', 'locked | '); await p.waitForTimeout(1300); await click('laptop', 'Unlock'); if (!(await dev('laptop', 'code'))) { await click('laptop', 'Vault name'); await type('Duo'); await click('laptop', 'Unlock') }
   await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('laptop', 'unlocked | ')
-  await click('laptop', 'Settings'); await click('laptop', 'Devices and activity'); await until('laptop', 'Replaces a lost device'); await click('laptop', 'Add device'); await p.waitForTimeout(800); console.log('     replace:', (await dev('laptop', 'text')).slice(0, 400))
+  await click('laptop', 'Settings'); await click('laptop', 'Devices and activity'); await click('laptop', 'Add device'); await until('laptop', 'Replaces a lost device'); await click('laptop', 'Device. '); await p.waitForTimeout(800); console.log('     replace:', (await dev('laptop', 'text')).slice(0, 400))
   if (!(await dev('laptop', 'code'))) await click('laptop', 'Phone 2')
   await p.waitForFunction(() => demo.all.laptop.code); await p.waitForSelector('#phone .under button'); await p.waitForTimeout(500); await holdUp(p, 'phone')
   await until('laptop', 'Now scan with the new device'); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForSelector('#phone2 .under button'); await p.waitForTimeout(500); await holdUp(p, 'phone2')

@@ -324,7 +324,7 @@ fn fill_bot_page(mut s: app.App) {
     let out: Vec<BotLogin> = []
     for e in s.open.contents.entries {
         if e.item.is_some() || e.file.is_some() || !given.contains(e.id) { continue }
-        out.push(BotLogin { id: e.id.clone(), site: app.listing.site_name(e.host), username: e.username.clone() })
+        out.push(BotLogin { id: e.id.clone(), site: app.listing.whole_host(e.host), username: e.username.clone() })
     }
     std.slice.sort_by(mut out, |a, b| match std.text.cmp(sites.lower(a.site), sites.lower(b.site)) { .Equal => std.text.cmp(a.username, b.username), o => o })
     s.system.bots.gets = out
@@ -362,9 +362,9 @@ fn grant_line(s: app.App, g: app.bots.Grant) -> str {
 }
 const TIME_NAMES: [str; 4] = ["1 day", "1 week", "1 month", "1 year"]
 
-/// A row of the ask: a login's site and username, or a key's title and type.
+/// A row of the ask: a login's whole host and username, or a key's title and type.
 fn row_of(s: app.App, l: app.bots.Login) -> (str, str) {
-    if !l.key { return (app.listing.site_name(l.host), if !l.coded { l.username.clone() } else if l.username.is_empty() { "2FA" } else { "${l.username} · 2FA" }) }
+    if !l.key { return (app.listing.whole_host(l.host), if !l.coded { l.username.clone() } else if l.username.is_empty() { "2FA" } else { "${l.username} · 2FA" }) }
     (s.t(app.bots.key_name(l.title)), if l.key_type.is_empty() { s.t("Secret key") } else { s.t(l.key_type) })
 }
 
@@ -372,6 +372,28 @@ fn row_of(s: app.App, l: app.bots.Login) -> (str, str) {
 
 /// The list's most height; more scrolls.
 const MOST_LIST: f32 = 300.0
+
+/// A login's host, whole: it wraps and is never cut, for its end says whose it is. Its username is under it.
+fn login_text(mut v: ui.View<app.Msg>, one: str, two: str, c: app.look.Ink) {
+    v.col("text", ui.Box { gap: 2.0, pad: ui.Insets.xy(0.0, 5.0) }) { mut v =>
+        v.text_box("one", one, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), color: .Some(c.word) }))
+        if !two.is_empty() { app.look.wrap(mut v, "two", two, app.look.CALLOUT, c.dim) }
+    }
+    v.describe_combined()
+}
+/// The same with its tick. The toolkit's own row is one line high.
+fn tick_row(mut v: ui.View<app.Msg>, one: str, two: str, on: bool, move msg: app.Msg, c: app.look.Ink) {
+    v.stack("tick", ui.Box { min_h: 28.0 }) { mut v =>
+        app.look.press(mut v, "on", if two.is_empty() { one.clone() } else { "$one · $two" }, app.look.row_ground(c), move msg)
+        v.describe_checkbox(on, false)
+        v.row("face", ui.Box { min_h: 28.0, gap: 8.0, align: .Center }) { mut v =>
+            v.decorative()
+            let st = v.style(ui.Style { radius: 4.0, border_w: if on { 0.0 } else { 1.5 }, bg: .Some(if on { c.primary } else { ui.Color.clear() }), border: if on { .None } else { .Some(c.soft) } })
+            v.row("box", ui.Box { style: st, w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 16.0 }, align: .Center, justify: .Center }) { mut v => if on { app.look.symbol(mut v, "mark", "checkmark", 11.0, c.on_primary) } }
+            login_text(mut v, one, two, c)
+        }
+    }
+}
 
 /// "<name> wants 3 logins": 400 wide, a margin of 24, 14 between its parts, its texts at the left. Return is no yes.
 fn draw_bot_ask(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
@@ -392,9 +414,8 @@ fn draw_bot_ask(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
                 let (one, two) = row_of(s, a.logins[i])
                 let id = a.logins[i].id.clone()
                 let on = s.system.bots.ticked.contains(id)
-                v.row_ix(i, ui.Box { min_h: 28.0, align: .Center }) { mut v =>
-                    ui.kit.checkbox(mut v, "on", if two.is_empty() { one } else { "$one · $two" }, if on { .Checked } else { .Unchecked }, .System { msg: .Bot { msg: .Tick { id } } }, app.look.theme(s.dark))
-                }
+                // One has nothing to choose: Allow or Decline is the answer.
+                v.col_ix(i, ui.Box {}) { mut v => if a.logins.len() > 1 { tick_row(mut v, one, two, on, .System { msg: .Bot { msg: .Tick { id } } }, c) } else { login_text(mut v, one, two, c) } }
             }
         }
         if codes {

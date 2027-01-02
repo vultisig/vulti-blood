@@ -1,0 +1,38 @@
+/// Add device's page (screens/d_add.blood): its two choices beside each other, or one under the other where the page is narrow or its letters are large.
+namespace app.d_add_tests
+
+fn card(w: app.walk.Walk, name: str) -> (f32, f32, f32, f32) {
+    for n in w.tree() { if n.role == 7 && n.text.starts_with(name) { return (n.x, n.y, n.w, n.h) } }
+    (0.0, 0.0, 0.0, 0.0)
+}
+
+test "Add device: two choices of one height side by side, one under the other in a narrow page; a computer's watch is quiet, and its press does nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+            let w = app.walk.Walk.new(app.a11y_tests.full(0)?, "")
+            w.settle()
+            for os in app.os_names.ALL {
+                w.s.words.os = os
+                for helps in [false, true] {
+                    w.s.system.cosign.rows = if helps { [app.cosigners.Row { id: 6, name: "Ada's Watch" }] } else { [] }
+                    for (wide, beside) in [(820.0f32, true), (390.0, true), (360.0, true), (320.0, false), (195.0, false)] {
+                        w.s.screen = .Unlocked
+                        w.s.screen = .System { screen: .AddChoice }
+                        w.resize(wide, 760.0)
+                        w.draw()
+                        let (d, x) = (card(w, "Device. "), card(w, "Watch. "))
+                        assert d.2 > 100.0 && d.2 == x.2 && w.outside().is_empty()
+                        if beside { assert d.1 == x.1 && d.3 == x.3 && d.0 + d.2 <= x.0 } else { assert d.0 == x.0 && d.1 + d.3 <= x.1 }
+                    }
+                    let quiet = helps || !os.phone()
+                    assert w.press("Watch. ") == (if quiet { "disabled" } else { "" })
+                    if quiet { w.send(.System { msg: .Watch { msg: .Start } }) }
+                    assert w.s.screen == (app.Screen.System { screen: if quiet { .AddChoice } else { .WatchStart } })
+                }
+            }
+            w.s.close()
+        }
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

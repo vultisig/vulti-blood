@@ -2,7 +2,6 @@
   "Add another vault": "Voeg nog een kluis toe",
   "Add second vault": "Voeg tweede kluis toe",
   "Add {0} to {1}": "Voeg {0} toe aan {1}",
-  "Adds a second device. Needs only the new one. Your picture stops working.": "Voegt een tweede apparaat toe. Alleen het nieuwe is nodig. Je afbeelding werkt daarna niet meer.",
   "Allow notifications in System Settings to receive reminders.": "Sta meldingen toe in Systeeminstellingen om herinneringen te ontvangen.",
   "Allowed": "Toegestaan",
   "Already added? Click its reload arrow there.": "Al toegevoegd? Klik daar op de herlaadpijl.",
@@ -226,5 +225,14 @@
   "On your watch, allow notifications to be asked there": "Sta meldingen toe op je horloge om daar gevraagd te worden",
   "Install it there first if you haven't": "Installeer Vulti daar eerst als je dat nog niet hebt gedaan",
   "Includes 2FA codes for the next 5 minutes.": "Inclusief 2FA-codes voor de komende 5 minuten.",
-  "Includes 2FA codes for the next 8 hours.": "Inclusief 2FA-codes voor de komende 8 uur."
+  "Includes 2FA codes for the next 8 hours.": "Inclusief 2FA-codes voor de komende 8 uur.",
+  "Another phone or computer. Holds all your passwords.": "Nog een telefoon of computer. Bevat al je wachtwoorden.",
+  "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "Helpt je ontgrendelen en 2FA-codes ophalen zolang het in de buurt is. Krijgt nooit je wachtwoorden.",
+  "Added already": "Al toegevoegd",
+  "Add it from your phone": "Voeg het toe via je telefoon",
+  "Replaces a lost device. The lost device can no longer unlock the vault.": "Vervangt een verloren apparaat. Het verloren apparaat kan de kluis daarna niet meer ontgrendelen.",
+  "Your emergency key will stop working.": "Je noodsleutel werkt daarna niet meer.",
+  "Your code and key will stop working.": "Je code en sleutel werken daarna niet meer.",
+  "Your picture will stop working.": "Je afbeelding werkt daarna niet meer.",
+  "Scan your code, or choose the picture key you saved": "Scan je code of kies de afbeeldingssleutel die je hebt bewaard"
 }

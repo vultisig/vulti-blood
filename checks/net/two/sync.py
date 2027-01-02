@@ -160,7 +160,7 @@ try:
         got = []; x = new / "x"; x.mkdir(); shutil.copy(a / "kit" / "picture.png", x)
         for i in range(N):
             d = new / f"n{i}"; d.mkdir(); shutil.copytree(a, d / "a"); q = x / f"p{i}.png"
-            pa = walk(ns, env, "a", d / "a", f"n{i}-a", OPEN + f"nav\tsettings\nrest\t1\npress\t{V}\nrest\t1\npress\tAdd device\nwait\tshowqr\t20\nrest\t1\nsavekey\t/x/p{i}.png\nwait\temergencyformtrue,emergencypicture,unlocked,failed\t100\nstate\nrest\t5\nend\n", x=x)
+            pa = walk(ns, env, "a", d / "a", f"n{i}-a", OPEN + f"nav\tsettings\nrest\t1\npress\t{V}\nrest\t1\npress\tAdd device\npress\tDevice. \nwait\tshowqr\t20\nrest\t1\nsavekey\t/x/p{i}.png\nwait\temergencyformtrue,emergencypicture,unlocked,failed\t100\nstate\nrest\t5\nend\n", x=x)
             pc = walk(ns, env, "b", d / "c", f"n{i}-c", f"wait\tlocked\t8\npress\tScan\nwaitfile\t/x/p{i}.png\t60\ndrop\t/x/p{i}.png\ncount\t{logins}\t90\nstate\nend\n", x=x)
             pc.wait(150); os.killpg(pa.pid, signal.SIGTERM); pa.wait(); r = rows(f"n{i}-c"); k = [y[1] for y in r]
             got.append(r[k.index("count")][2] - r[k.index("drop")][2] if "count" in k and r[k.index("count")][0] else None)

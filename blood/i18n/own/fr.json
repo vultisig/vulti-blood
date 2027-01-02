@@ -2,7 +2,6 @@
   "Add another vault": "Ajouter un autre coffre",
   "Add second vault": "Ajouter un deuxième coffre",
   "Add {0} to {1}": "Ajouter {0} à {1}",
-  "Adds a second device. Needs only the new one. Your picture stops working.": "Ajoute un deuxième appareil. Nécessite seulement le nouveau. Votre image cesse de fonctionner.",
   "Allow notifications in System Settings to receive reminders.": "Autorisez les notifications dans Réglages Système pour recevoir des rappels.",
   "Allowed": "Autorisé",
   "Already added? Click its reload arrow there.": "Déjà ajoutée ? Cliquez là-bas sur sa flèche de rechargement.",
@@ -226,5 +225,14 @@
   "On your watch, allow notifications to be asked there": "Autorisez les notifications sur votre montre pour y recevoir les demandes",
   "Install it there first if you haven't": "Installez-le d’abord sur la montre si ce n’est pas fait",
   "Includes 2FA codes for the next 5 minutes.": "Inclut les codes 2FA pendant les 5 prochaines minutes.",
-  "Includes 2FA codes for the next 8 hours.": "Inclut les codes 2FA pendant les 8 prochaines heures."
+  "Includes 2FA codes for the next 8 hours.": "Inclut les codes 2FA pendant les 8 prochaines heures.",
+  "Another phone or computer. Holds all your passwords.": "Un autre téléphone ou ordinateur. Contient tous vos mots de passe.",
+  "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "Vous aide à déverrouiller et à obtenir des codes 2FA quand elle est à proximité. Ne reçoit jamais vos mots de passe.",
+  "Added already": "Déjà ajoutée",
+  "Add it from your phone": "Ajoutez-la depuis votre téléphone",
+  "Replaces a lost device. The lost device can no longer unlock the vault.": "Remplace un appareil perdu. L’appareil perdu ne peut plus déverrouiller le coffre.",
+  "Your emergency key will stop working.": "Votre clé d’urgence cessera de fonctionner.",
+  "Your code and key will stop working.": "Votre code et votre clé cesseront de fonctionner.",
+  "Your picture will stop working.": "Votre image cessera de fonctionner.",
+  "Scan your code, or choose the picture key you saved": "Scannez votre code ou choisissez la clé image que vous avez enregistrée"
 }

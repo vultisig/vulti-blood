@@ -2,7 +2,6 @@
   "Add another vault": "Dodaj kolejny sejf",
   "Add second vault": "Dodaj drugi sejf",
   "Add {0} to {1}": "Dodaj {0} do {1}",
-  "Adds a second device. Needs only the new one. Your picture stops working.": "Dodaje drugie urządzenie. Potrzebne jest tylko nowe. Obrazek przestanie działać.",
   "Allow notifications in System Settings to receive reminders.": "Zezwól na powiadomienia w Ustawieniach systemowych, aby otrzymywać przypomnienia.",
   "Allowed": "Dozwolone",
   "Already added? Click its reload arrow there.": "Już dodane? Kliknij tam strzałkę odświeżania.",
@@ -229,5 +228,14 @@
   "On your watch, allow notifications to be asked there": "Zezwól na powiadomienia na zegarku, aby tam otrzymywać pytania",
   "Install it there first if you haven't": "Jeśli Vulti jeszcze tam nie ma, najpierw zainstaluj",
   "Includes 2FA codes for the next 5 minutes.": "Obejmuje kody 2FA przez następne 5 minut.",
-  "Includes 2FA codes for the next 8 hours.": "Obejmuje kody 2FA przez następne 8 godzin."
+  "Includes 2FA codes for the next 8 hours.": "Obejmuje kody 2FA przez następne 8 godzin.",
+  "Another phone or computer. Holds all your passwords.": "Inny telefon lub komputer. Przechowuje wszystkie twoje hasła.",
+  "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "Pomaga odblokować sejf i pobierać kody 2FA, gdy jest blisko. Nigdy nie dostaje haseł.",
+  "Added already": "Już dodany",
+  "Add it from your phone": "Dodaj go z telefonu",
+  "Replaces a lost device. The lost device can no longer unlock the vault.": "Zastępuje utracone urządzenie. Utracone urządzenie nie będzie już mogło odblokować sejfu.",
+  "Your emergency key will stop working.": "Klucz awaryjny przestanie działać.",
+  "Your code and key will stop working.": "Kod i klucz przestaną działać.",
+  "Your picture will stop working.": "Obrazek przestanie działać.",
+  "Scan your code, or choose the picture key you saved": "Zeskanuj swój kod lub wybierz zapisany klucz w obrazku"
 }

@@ -2,7 +2,6 @@
   "Add another vault": "Añadir otra bóveda",
   "Add second vault": "Añadir segunda bóveda",
   "Add {0} to {1}": "Añadir {0} a {1}",
-  "Adds a second device. Needs only the new one. Your picture stops working.": "Añade un segundo dispositivo. Solo necesita el nuevo. Tu imagen deja de funcionar.",
   "Allow notifications in System Settings to receive reminders.": "Permite las notificaciones en Ajustes del Sistema para recibir recordatorios.",
   "Allowed": "Permitido",
   "Already added? Click its reload arrow there.": "¿Ya está añadida? Haz clic allí en su flecha de recarga.",
@@ -226,5 +225,14 @@
   "On your watch, allow notifications to be asked there": "Permite las notificaciones en tu reloj para que te pregunte ahí",
   "Install it there first if you haven't": "Instálalo allí primero si aún no lo has hecho",
   "Includes 2FA codes for the next 5 minutes.": "Incluye códigos 2FA durante los próximos 5 minutos.",
-  "Includes 2FA codes for the next 8 hours.": "Incluye códigos 2FA durante las próximas 8 horas."
+  "Includes 2FA codes for the next 8 hours.": "Incluye códigos 2FA durante las próximas 8 horas.",
+  "Another phone or computer. Holds all your passwords.": "Otro teléfono u ordenador. Guarda todas tus contraseñas.",
+  "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "Te ayuda a desbloquear y a obtener códigos 2FA mientras está cerca. Nunca recibe tus contraseñas.",
+  "Added already": "Ya añadido",
+  "Add it from your phone": "Añádelo desde tu teléfono",
+  "Replaces a lost device. The lost device can no longer unlock the vault.": "Reemplaza un dispositivo perdido. El dispositivo perdido ya no podrá desbloquear la bóveda.",
+  "Your emergency key will stop working.": "Tu llave de emergencia dejará de funcionar.",
+  "Your code and key will stop working.": "Tu código y tu llave dejarán de funcionar.",
+  "Your picture will stop working.": "Tu imagen dejará de funcionar.",
+  "Scan your code, or choose the picture key you saved": "Escanea tu código o elige la llave en imagen que guardaste"
 }
