@@ -55,7 +55,7 @@ python3 "$root/checks/notices/parts.py" put wear "$w/notices" || { echo "release
 git -C "$w/app" apply "$here/kept.patch" || no "kept.patch does not go onto the released app"
 # The phone asks while the watch app is closed: a notification to tap (wake.patch).
 git -C "$w/app" apply "$here/wake.patch" || no "wake.patch does not go onto the released app"
-git -C "$w/app" add -N android/watch/src/main/java/com/vulti/watch/Wake.kt android/vault/src/main/java/com/vulti/engine/CosignHold.kt
+git -C "$w/app" add -N android/watch/src/main/java/com/vulti/watch/Wake.kt android/watch/src/main/java/com/vulti/watch/Face.kt android/watch/src/main/res/drawable/ic_face.xml android/vault/src/main/java/com/vulti/engine/CosignHold.kt
 says=${WEAR_SAYS:-test}
 if [ "$says" != nothing ]; then
     python3 - "$(python3 "$here/said.py" --words "$says")" "$w/app/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt" <<'P' || no "the words of a test build"
