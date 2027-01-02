@@ -173,7 +173,8 @@ m = re.search(r"passed=(\d+) failed=(\d+) skipped=\d+ refused=(\d+)", out)
 # What is refused of other packages of the workspace is no matter of these.
 ours = re.findall(r"(?m)^refused app\.d_watch_tests\..*", out)
 if ours: sys.exit("it does not run:\n" + "\n".join(x for x in ours if "same as above" not in x)[:3000])
-if not m or int(m[1]) + int(m[2]) != (len(wanted) + 1) * len(parts): sys.exit("it does not run:\n" + out[-3000:])
+# A test of another file that stands on this one's functions may be among them.
+if not m or int(m[1]) + int(m[2]) < (len(wanted) + 1) * len(parts): sys.exit("it does not run:\n" + out[-3000:])
 fell = {}
 for k, i in re.findall(r"(?m)^app\.d_watch_tests\.fault (\d+) part (\d+) .*\n  fail", out): fell.setdefault(int(k), []).append(int(i) + 1)
 if 0 in fell: sys.exit(f"the whole one fails: {fell[0]}")
