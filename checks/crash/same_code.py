@@ -33,7 +33,12 @@ def package(name):
 def functions(path):
     """name -> list of copies' instruction texts"""
     out = subprocess.Popen([a.objdump, "-d", "-r", "--no-show-raw-insn", "--no-leading-headers", path], stdout=subprocess.PIPE, text=True, errors="replace")
-    have, name, ins, start = {}, None, [], 0
+    have, name, ins, member, first = {}, None, [], "", {}
+    # Apple's objects: what stands first in a section has the assembler's own label at its place too, and objdump says that one. Its name is asked of nm, member by member.
+    for l in subprocess.run([a.objdump.replace("objdump", "nm"), path], capture_output=True, text=True, errors="replace").stdout.splitlines():
+        if l.endswith(":"): member = l[:-1].split("(")[-1].rstrip(")")
+        elif (m := re.match(r"^0+ [tT] (.+)$", l)) and not re.match(r"ltmp|L|l_", m[1]): first[member] = m[1]
+    member = ""
 
     def done():
         if name is None or not ins: return
@@ -48,7 +53,10 @@ def functions(path):
         have.setdefault(name, []).append(text)
     for l in out.stdout:
         l = l.rstrip("\n")
+        if ":\tfile format" in l: done(); name, ins, member = None, [], l.split(":\tfile format")[0].split("(")[-1].rstrip(")"); continue
+        if l.startswith("Disassembly of section"): done(); name, ins = None, []; continue
         if m := re.match(r"^([0-9a-f]+) <(.+)>:$", l):
+            if re.match(r"ltmp", m.group(2)) and int(m.group(1), 16) == 0 and member in first: done(); name, ins = first[member], []; continue
             if re.match(r"^(\.L|L|\$[xdat]|ltmp)", m.group(2)): continue
             done(); name, ins = m.group(2), []; continue
         if m := re.match(r"^\s*[0-9a-f]+:\s+(R_\w+|[A-Z0-9_]+_RELOC\w*|[A-Z0-9_]{6,})\s+(.*)$", l):

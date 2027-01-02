@@ -24,7 +24,7 @@ BLOOD_CC=$w/cc sh "$vb_root/linux/ui_shell/build.sh" "$w/app"
 # The renderer's library is beside it only once it is packed (linux/pkg/build.sh): without its folder here the app does not start, and nothing is asked.
 LD_LIBRARY_PATH=$w/wgpu/lib python3 "$here/switches.py" --ends 2 "$w/app/vulti-blood" no such words
 for h in vulti-mcp vulti-native-host; do python3 "$here/switches.py" --ends 0 "$w/app/helpers/$h"; done
-for p in "$w/app/vulti-blood"; do n=$w/names/$(sha256sum < "$p" | cut -c1-16).named; [ -f "$n" ] || vb_die "no link with names of $p"; python3 "$vb_root/checks/crash/where.py" "$n" "$p"; mv "$n" "$w/names/$(basename "$p").named"; done; rm -f "$w"/names/*[0-9a-f].named
+for p in "$w/app/vulti-blood"; do n=$w/names/$(sha256sum < "$p" | cut -c1-16).named; [ -f "$n" ] || vb_die "no link with names of $p"; python3 "$vb_root/checks/crash/where.py" "$n" "$p"; mv "$n" "$w/names/$(basename "$p").named"; done; rm -f "$w"/names/????????????????.named
 # The toolkit builds a program without a window when a header is missing, and says nothing: stop here, not at the package.
 sh "$vb_root/linux/pkg/window.sh" "$w/app/vulti-blood"
 # The words: the translators' tables of the released app, at the pinned commit.
