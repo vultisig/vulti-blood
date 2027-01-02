@@ -8,7 +8,7 @@ What it sends, and nothing else:
     {"t": "asks", "id": <a new random text, at most 64 bytes>, "for": "unlock" | "code", "at": <seconds since 1970>}      a person asks here, and the watch app is not reachable
     {"t": "over", "id": <the same>}                                                                                       it is answered, cancelled or given up
 The sealed question repeats the number as "of": a press on the notice is a yes to that question alone.
-It waits for 40 s from the press; an ask older than 30 s (PhoneAsk.holds) shows nothing, and it asks over the sealed session once the watch app says that it is in front, as it does today.
+It waits for two minutes from the press of Unlock, 40 s for a code, and the notice stands as long; an ask older than 30 s (PhoneAsk.holds) shows nothing, and it asks over the sealed session once the watch app says that it is in front, as it does today.
 
 No file is added, so neither project needs to hear of one: the two parts go to the end of VultiWatchApp.swift."""
 import json, sys

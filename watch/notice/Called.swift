@@ -43,15 +43,15 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
     }
 
     enum Opening { case hand, notice(PhoneAsk.Press), unsaid }
-    /// The app comes to the front: who opened it? A notice of the last minute holds it to its thing, whether it was tapped or the app was opened beside it. Where an older one
+    /// The app comes to the front: who opened it? A notice that stands, or ended just now, holds it to its thing, whether it was tapped or the app was opened beside it. Where an older one
     /// was never ended, the system's word of a tap is waited for (`WatchModel.tapped`).
     static func opening() -> Opening {
         if let one, let thing = one.tappedFor, Date().timeIntervalSince(one.tapped) < 2 * moment { one.tappedFor = nil; return .notice(thing) }
         guard let r = UserDefaults.standard.dictionary(forKey: last) else { return .hand }
         UserDefaults.standard.removeObject(forKey: last)
         guard let thing = (r["for"] as? String).flatMap(PhoneAsk.Thing.init), let id = r["id"] as? String, let at = r["at"] as? Double else { return .hand }
-        let now = Date().timeIntervalSince1970
-        return at <= now && now - at < 60 ? .notice(PhoneAsk.Press(thing: thing, id: id)) : .unsaid
+        let now = Date().timeIntervalSince1970, end = r["end"] as? Double ?? at + 40
+        return at <= now && now < end + 20 ? .notice(PhoneAsk.Press(thing: thing, id: id)) : .unsaid
     }
     private func opened(by thing: PhoneAsk.Press?) {
         // For the opening that is still to come; one that has been is told here. A tap counts for one opening alone.
@@ -92,7 +92,7 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
             let c = UNMutableNotificationContent()
             c.title = ask.line(DeviceNames.display(phone)); c.sound = .default
             c.userInfo = ["for": ask.thing.rawValue]; c.categoryIdentifier = ask.thing.rawValue
-            UserDefaults.standard.set(["id": ask.id, "for": ask.thing.rawValue, "at": Date().timeIntervalSince1970] as [String: Any], forKey: Self.last)
+            UserDefaults.standard.set(["id": ask.id, "for": ask.thing.rawValue, "at": Date().timeIntervalSince1970, "end": Date().timeIntervalSince1970 + ask.left] as [String: Any], forKey: Self.last)
             UserDefaults.standard.set(ask.id, forKey: Self.given)
             giving += 1
             // One at a time: the one before is gone before this one is given, or the system may take the wrong one away.
@@ -104,14 +104,12 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
                 }
             }
             // It goes by itself at its end, if the system grants a wake then; the phone says it too.
-            WKApplication.shared().scheduleBackgroundRefresh(withPreferredDate: Date(timeIntervalSinceNow: Self.stands), userInfo: nil) { _ in }
+            WKApplication.shared().scheduleBackgroundRefresh(withPreferredDate: Date(timeIntervalSinceNow: ask.left), userInfo: nil) { _ in }
         }
         finish()
     }
     private func given() { giving -= 1; finish() }
 
-    /// So long the phone asks for (CALLED_APPLE, d_watch.blood): a notice is for nothing after that.
-    private static let stands = 40.0
     /// The notices with those numbers go; `then` comes once the system has it so. Nothing is asked of it where there is none.
     private static func clear(_ which: @escaping @Sendable (String) -> Bool, then: @escaping @Sendable () -> Void = {}) {
         let center = UNUserNotificationCenter.current()
@@ -130,7 +128,8 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
     /// A notice that has had its time goes.
     private static func expire(then: @escaping @Sendable () -> Void = {}) {
         let d = UserDefaults.standard, r = d.dictionary(forKey: last)
-        if let at = r?["at"] as? Double, abs(Date().timeIntervalSince1970 - at) < stands - 1 { then(); return }
+        let now = Date().timeIntervalSince1970
+        if let at = r?["at"] as? Double, let end = r?["end"] as? Double, at <= now, now < end - 1 { then(); return }
         clear({ _ in true }, then: then)
     }
 

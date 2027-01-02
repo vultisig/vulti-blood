@@ -4,19 +4,25 @@
 /// What the iPhone's app says over WatchConnectivity when a person asks there and this app is not in front. It is not sealed, so nothing secret is in it and no name of a
 /// login, and it allows nothing: it only makes the notice. What the watch gives, it gives in the sealed session, after the tap, with every check as before.
 struct PhoneAsk: Sendable, Equatable {
-    enum Thing: String, Sendable { case unlock, code }
+    enum Thing: String, Sendable {
+        case unlock, code
+        /// So long the phone asks for it from its press (SEEK and CALLED_APPLE, d_watch.blood), and so long its one notice stands.
+        var stands: Double { self == .unlock ? 120 : 40 }
+    }
     let id: String, thing: Thing
+    /// What is left of that.
+    var left = 0.0
     /// What a press on the notice says yes to: that thing, for that one ask. The phone repeats the number in its sealed question.
     struct Press: Sendable, Equatable { let thing: Thing, id: String }
     var press: Press { Press(thing: thing, id: id) }
-    /// So long the phone holds its ask. An older one shows nothing: nobody waits for it any more.
+    /// An ask that was so long on its way shows nothing; and so long a press is good for its question.
     static let holds = 30.0
 
     /// Nil: no ask, or one that is over. `now`: seconds since 1970, as `at`.
     static func read(_ m: [String: Any], now: Double) -> PhoneAsk? {
         guard m["t"] as? String == "asks", let id = id(m), let thing = (m["for"] as? String).flatMap(Thing.init), let at = m["at"] as? Double,
               at.isFinite, now - at <= holds, at - now <= 5 else { return nil }
-        return PhoneAsk(id: id, thing: thing)
+        return PhoneAsk(id: id, thing: thing, left: thing.stands - max(0, now - at))
     }
     /// The phone's ask of that number was answered, cancelled, or given up.
     static func over(_ m: [String: Any]) -> String? { m["t"] as? String == "over" ? id(m) : nil }

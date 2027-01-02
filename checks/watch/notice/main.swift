@@ -8,7 +8,7 @@ func ask(_ id: String = "a1", _ thing: Any = "unlock", ago: Double = 0, t: Any =
 let now = 1_800_000_000.0
 func read(_ m: [String: Any]) -> PhoneAsk? { PhoneAsk.read(m, now: now) }
 var m: [String: Any] = ["t": "asks", "id": "a", "for": "code", "at": now]
-ok("an ask", read(m) == PhoneAsk(id: "a", thing: .code))
+ok("an ask", read(m) == PhoneAsk(id: "a", thing: .code, left: 40)); m["for"] = "unlock"; m["at"] = now - 20; ok("what is left of two minutes", read(m)?.left == 100); m["for"] = "code"; m["at"] = now
 for (k, v) in [("t", "over"), ("t", 1), ("for", "everything"), ("for", ""), ("id", ""), ("id", String(repeating: "x", count: 65)), ("id", 7), ("at", "now"), ("at", Double.nan), ("at", Double.infinity), ("at", -Double.infinity), ("at", now - 45.1), ("at", now + 5.1)] as [(String, Any)] {
     var x = m; x[k] = v; ok("none with \(k) \(v)", read(x) == nil); x[k] = nil; ok("none without \(k)", read(x) == nil)
 }
@@ -70,11 +70,11 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
     // Who opened the app?
     func is_(_ o: Called.Opening, _ t: PhoneAsk.Thing?, _ id: String = "o1") -> Bool { switch o { case .hand: return false; case .notice(let x): return x.thing == t && x.id == id; case .unsaid: return t == nil } }
     func hand(_ o: Called.Opening) -> Bool { if case .hand = o { return true }; return false }
-    func aged(_ s: Double) { var r = UserDefaults.standard.dictionary(forKey: "notice")!; r["at"] = Date().timeIntervalSince1970 - s; UserDefaults.standard.set(r, forKey: "notice") }
+    func aged(_ s: Double) { var r = UserDefaults.standard.dictionary(forKey: "notice")!; r["at"] = Date().timeIntervalSince1970 - s; r["end"] = (r["end"] as! Double) - s; UserDefaults.standard.set(r, forKey: "notice") }
     fresh(); _ = Called.opening(); ok("by hand", hand(Called.opening()))
     await says(ask("o1", "code")); ok("beside a notice of now it is held to it", is_(Called.opening(), .code)); ok("once", hand(Called.opening()))
     await says(ask("o2")); await says(["t": "over", "id": "o2"]); ok("one that was ended holds nobody", hand(Called.opening()))
-    await says(ask("o3")); aged(61); ok("an old one: not known yet", is_(Called.opening(), nil)); fresh()
+    await says(ask("o3")); aged(61); ok("one that still stands holds to it", !is_(Called.opening(), nil)); await says(ask("o3b")); aged(141); ok("an old one: not known yet", is_(Called.opening(), nil)); fresh()
     await says(ask("o4", "code")); called.userNotificationCenter(c, didReceive: UNNotificationResponse(c.shown.first!)) {}; await settle()
     ok("a tap is told to the model, with its thing", WatchModel.one.taps == [PhoneAsk.Press(thing: .code, id: "o4")]); ok("and before the app is in front too", is_(Called.opening(), .code, "o4")); ok("for one opening", hand(Called.opening()))
     await says(ask("o5", "code")); _ = Called.opening(); WKApplication.shared().applicationState = .active; called.userNotificationCenter(c, didReceive: UNNotificationResponse(c.shown.first!)) {}; await settle()
@@ -113,9 +113,10 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
     c.waits = true; await says(ask("w1")); await says(["t": "over", "id": "w1"]); ok("over before it is shown: it does not come", c.coming.isEmpty)
     await says(ask("w2")); await says(ask("w3")); ok("the next one takes its place", c.coming.map(\.identifier) == ["w3"]); c.coming = []; c.waits = false; Called.later = 0
     // At its end it goes by itself: a wake is asked for, and nothing goes before that.
-    let wakes = WKApplication.shared().wakes.count; await says(ask("e1")); ok("a wake is asked for its end", WKApplication.shared().wakes.count == wakes + 1 && abs(WKApplication.shared().wakes.last!.timeIntervalSinceNow - 40) < 1)
+    let wakes = WKApplication.shared().wakes.count; await says(ask("e1")); ok("a wake is asked for its end", WKApplication.shared().wakes.count == wakes + 1 && abs(WKApplication.shared().wakes.last!.timeIntervalSinceNow - 120) < 1)
     let soon = WKApplicationRefreshBackgroundTask(); called.handle([soon]); await settle(); ok("too early: it stands", soon.back == 1 && c.shown.count == 1)
-    aged(41); let end = WKApplicationRefreshBackgroundTask(); called.handle([end]); await settle(); ok("at its end it is gone", end.back == 1 && c.shown.isEmpty)
+    aged(100); let late = WKApplicationRefreshBackgroundTask(); called.handle([late]); await settle(); ok("it stands as long as the phone asks", c.shown.count == 1)
+    aged(121); let end = WKApplicationRefreshBackgroundTask(); called.handle([end]); await settle(); ok("at its end it is gone", end.back == 1 && c.shown.isEmpty)
     fresh()
     WKApplication.shared().applicationState = .active; await says(ask("a4")); ok("none while the app is in front", c.shown.isEmpty)
     WKApplication.shared().applicationState = .background; await says(ask("a5")); ok("again when it is not", c.shown.count == 1)
