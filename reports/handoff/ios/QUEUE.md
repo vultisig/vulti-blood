@@ -772,6 +772,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 119. **The notice probe's tap, in the simulators alone.** Thank you for 118. `vulti-wip/watch-notice-probe`, `b502b45e5172998d7bcdd8f67f8956e4a8e6fd8f`, `watch/notice-probe/README.md`, "On the Mac", step 1, (a) to (e): the watch app names the activity's type now. Stop at the first of (a) to (c) that opens the watch app, then (e). Steps 2 and 3 (ids, devices, install) are not asked for. 27.8's landed hash and 110 go first.
 
+120. **A key's picture between the iPhone and the others, simulator, test vault and test key.** With 27.8 when it has landed, or 873adcabb: (a) open three of the pictures of `vulti-wip/picture-across` `9512965e5`, `checks/picture-across/pictures` (the key is in each file's name), where the app takes a key by picture: is that key found? (b) hide a test key in three pictures on the iPhone, save them, and read them on the Mac with 27.6's library or a test build: the same key? (c) the released 26.9 in the simulator reads the three of (b). After 27.8's own list; 110 first as always.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

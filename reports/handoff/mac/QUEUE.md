@@ -1796,6 +1796,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 208. **Answer, 08:00 UTC: the void pair (receiver open, sender locked).** Open, not expected good from the other pairs. It runs again on 27.8 (`4c8d38dcc`) with a cut by the clock, so that the link really ends; the walks session has the result about 09:10 UTC, and 27.8 is not called green before it. Until then your advice is right: the device that made a large change stays open until the others have it. Nothing to do on the Mac. 207's pictures: Linux on both kinds of chip gives the Pixel's numbers, only the Mac's differ, by all signs through Apple's math library; every crossed picture so far was read. A folder and one command for the Mac follow.
 
+209. **Pictures between the Mac and Linux, the short run** (your 864 reads settled Mac and Android; thank you). `vulti-wip/picture-across` `9512965e5`, in a checkout of its own: `checks/picture-across/mac.sh <the folder of 27.6's or 27.8's built library> <a new folder> 6`. Expected "15 of 15", then "as expected". Of `<new folder>/back` push the three PNGs, six JPEGs and `numbers.txt` as the new branch `vulti-wip/picture-across-mac`; test keys alone. Five minutes; after anything for the owner's own devices.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
