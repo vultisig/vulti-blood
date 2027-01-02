@@ -7,7 +7,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 scratch=$1; shift
-[ $# -gt 0 ] || set -- dst step short_blob whole_code merge_passkey boundary extra_operation slot_key utf8 site_digits site_hex site_capital site_fourth site_group site_hundred site_space site_empty short_cloned title_cloned ecdh_not_cleared hosts_unsorted names_unsorted slots_unsorted file_name_left label_moved label_key_left files_unsorted rebuild_not_covered
+[ $# -gt 0 ] || set -- dst step short_blob whole_code merge_passkey boundary extra_operation slot_key utf8 site_digits site_hex site_capital site_fourth site_group site_hundred site_space site_empty short_cloned title_cloned ecdh_not_cleared hosts_unsorted names_unsorted slots_unsorted file_name_left label_moved label_key_left files_unsorted rebuild_not_covered code_any_host code_older code_host_stays code_host_unread
 export VQ_PERCENT="${VQ_PERCENT:-2}" VQ_DYLIB=0
 edit() { # file, old, new: the old text must be there once
     python3 - "$src/$1" "$2" "$3" <<'PY'
@@ -71,6 +71,13 @@ for name in "$@"; do
         # A label's slot is looked for in the last one alone, for they come sorted.
         files_unsorted) edit build.blood '    files.sort_by(|a, b| std.text.cmp(a.0, b.0))
 ' '' ;;
+        # Whose code an ask is for, and the whole host that says it (tests/released.rs).
+        code_any_host) edit quick.blood 'if all[i] == site { return .Some(i) }' 'return .Some(i)' ;;
+        code_older) edit quick.blood 'if k.is_none() && one { k = .Some(0) }' 'if k.is_none() { k = .Some(0) }' ;;
+        code_host_stays) edit quick.blood '                creds[i].code_host = ""
+' '' ;;
+        code_host_unread) edit quick.blood '    c.code_host = text_or_empty(m[7])?
+' '' ;;
         # A copy of a slot's key in the rebuild's own frame, as Blood 0.0.27 leaves one by itself, and nothing over it. `rebuild_covered` is the same with what is
         # there against it: not one of the broken copies, it has to be green.
         rebuild_not_covered|rebuild_covered)
@@ -94,7 +101,7 @@ for name in "$@"; do
     VQ_SRC=$src VQ_OUT=$scratch/$name/lib "$here/build-blood.sh" > "$scratch/$name/build.txt" 2>&1 || { echo "$name: DOES NOT BUILD"; tail -5 "$scratch/$name/build.txt"; missed=1; continue; }
     (cd "$here" && VQ_BLOOD_LIB_DIR=$scratch/$name/lib cargo test --offline --locked --no-fail-fast -- --nocapture --test-threads=1) > "$scratch/$name/test.txt" 2>&1 && caught=no || caught=yes
     if ! grep -q '^test result:' "$scratch/$name/test.txt"; then echo "$name: THE TESTS DID NOT RUN"; missed=1; continue; fi
-    echo "$name: caught=$caught by: $(sed -n 's/^    \([a-z_]*\)$/\1/p' "$scratch/$name/test.txt" | sort -u | tr '\n' ' ')"
+    echo "$name: caught=$caught by: $(sed -n 's/^    \([a-z0-9_]*\)$/\1/p' "$scratch/$name/test.txt" | sort -u | tr '\n' ' ')"
     grep -Eo '[a-z_]+: cases=[0-9]+ compared=[0-9]+ mismatches=[1-9][0-9]*' "$scratch/$name/test.txt" | sed 's/^/    /' || true
     [ $caught = yes ] || missed=1
 done
