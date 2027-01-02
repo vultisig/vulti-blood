@@ -94,6 +94,19 @@ new = {
         if let thing { hold(thing) } else { may.value = .nothing; ended = true }
         reach()
     }
+    private var saying: Task<Void, Never>?
+    private func again() {
+        if saying != nil { return }
+        saying = Task {
+            for _ in 0..<Self.words {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard front.value, !engine.connected, system.reachable, may.value.open(at: Self.now) else { break }
+                system.link.here()
+            }
+            saying = nil
+        }
+    }
+    private nonisolated static let words = 8
     private func hold(_ thing: PhoneAsk.Press) {
         may.value = .tapped(thing, Self.now)
         let n = openings
@@ -104,6 +117,8 @@ new = {
     }
 """),
         ("        else if front.value, identity.value != nil, !engine.connected {", "        else if front.value, identity.value != nil, may.value.open(at: Self.now), !engine.connected {"),
+        # Its phone sends nothing to an app that may only be awake: this word is what it waits for, and it may be lost.
+        ("!engine.connected { system.link.here() }\n", "!engine.connected { system.link.here(); again() }\n"),
         ("    private func event(_ e: CosignerServe.Event) {\n", "    private func event(_ e: CosignerServe.Event) {\n        ended = may.value == .nothing\n        if case .refused = e {} else { Called.answered() }\n"),
         ("        return trouble ?? helped ?? (connected", "        return trouble ?? helped ?? (ended ? tr(\"Request ended. Open Vulti again\") : connected"),
         ("connected && !noPasscode && trouble == nil }", "connected && !noPasscode && trouble == nil && !ended }"),

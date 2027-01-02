@@ -241,7 +241,7 @@ test "two devices, both locked: Get on one shows an ask on the other, which show
             if all[0].totp is .Some(h) { assert h.piece == 2 && h.secret != WHOLE && app.code_now(h, t.b.w.s.now).is_none() } else { assert false }
         } else { assert false }
         let seen = t.b.seen()
-        assert seen.contains("On your other device: open Vulti there") && !seen.contains(good(t.b)) && t.b.w.s.found_value("code").is_empty()
+        assert seen.contains("AXStaticText Unlock") && !seen.contains(good(t.b)) && t.b.w.s.found_value("code").is_empty()
         t.pass(2)
         let seen = t.a.seen()
         assert seen.contains("AXHeading elm.example") && seen.contains("ada · 2FA") && t.b.w.s.items.asked.piece.is_none()
@@ -250,7 +250,7 @@ test "two devices, both locked: Get on one shows an ask on the other, which show
         assert t.a.seen().contains(good(t.a))
         t.rounds(2)
         let seen = t.b.seen()
-        assert seen.contains(good(t.b)) && seen.contains("from your other device") && !seen.contains("open Vulti there")
+        assert seen.contains(good(t.b)) && seen.contains("from your other device") && !seen.contains("AXStaticText Unlock")
         t.a.w.send(.Items { msg: .Settled })
         assert t.a.w.press("Done") == ""
         t.pass(2)
@@ -258,11 +258,11 @@ test "two devices, both locked: Get on one shows an ask on the other, which show
         // Again, and set aside: no code there, and it is not asked twice.
         t.b.w.send(.Done)
         gets(mut t.b, "elm.example", t.wire)
-        assert t.b.seen().contains("open Vulti there")
+        assert t.b.seen().contains("AXStaticText Unlock")
         t.pass(2)
         assert t.a.w.press("Done") == ""
         t.pass(3)
-        assert t.b.seen().contains("open Vulti there") && t.a.w.s.items.asked.piece.is_none() && t.b.w.s.items.split.sent.is_empty()
+        assert t.b.seen().contains("AXStaticText Unlock") && t.a.w.s.items.asked.piece.is_none() && t.b.w.s.items.split.sent.is_empty()
         t.end()
     } catch { e => app.auto_tests.why(e) } }
 }
@@ -289,10 +289,10 @@ test "two logins for one site, both devices locked: the one opened from the list
             if t.b.w.s.got is .Some(all) { for i in 0..all.len() { if all[i].username == "bob" { n = i } } }
             t.b.w.send(.Pick { n })
             t.pass(3)
-            assert t.b.seen().contains("open Vulti there") && t.a.seen().contains("bob · 2FA")
+            assert t.b.seen().contains("AXStaticText Unlock") && t.a.seen().contains("bob · 2FA")
             assert t.a.w.press("Show code") == ""
             t.rounds(3)
-            assert t.b.seen().contains(good(t.b)) && !t.b.seen().contains("open Vulti there")
+            assert t.b.seen().contains(good(t.b)) && !t.b.seen().contains("AXStaticText Unlock")
             t.a.w.send(.Items { msg: .Settled })
             assert t.a.w.press("Done") == ""
             t.pass(2)

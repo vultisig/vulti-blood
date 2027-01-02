@@ -12,7 +12,7 @@ atexit.register(lambda: v.poll() is None and v.kill())
 if not alone(app):
     raise SystemExit("this build's vaults have a code")
 FIRST = [("one.example", "Codeless-1!word"), ("two.example", "Codeless-2!word")]
-OPEN = ["wait\tlocked\t8", "press\tUnlock", "wait\tkeyopen\t3", "drop\tnewpicture.png", "wait\temergencyopen\t30", f"type\tVault name\t{NAME}", "press\tOpen", "wait\tunlocked\t20"]
+OPEN = ["wait\tlocked\t8", "press\tScan", "wait\tscanning\t3", "drop\tnewpicture.png", "wait\temergencyopen\t30", f"type\tVault name\t{NAME}", "press\tOpen", "wait\tunlocked\t20"]
 SAVE = ["nav\tsettings", "sleep\t1", "press\tBackup and export", "press\tSave encrypted backup…", "sleep\t2"]
 LOCK = ["sleep\t1", "lock", "wait\tlocked\t5"]
 

@@ -18,6 +18,8 @@ pub struct Cosign {
     renewed: Vec<u8> = [], refused: Vec<u8> = []
     /// The one that was added just now, on its last page; 0: none.
     added: u8 = 0
+    /// Those that said they cannot alert their wearer (`alerts_round`).
+    mute: Vec<u8> = []
     /// This device's side of a co-signer that another one adds, by that device: over an open link nobody is asked anything (`CosignLinkHelp`).
     helping: Vec<app.wrist.Helper> = []
     /// The vault of this device has one: where it is on this device alone, Unlock is by the watch (screens/d_watch.blood). And whether that is known.
@@ -41,7 +43,14 @@ fn cosign_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.dev
     if !s.open.there() {
         if std.mem.replace(mut s.system.cosign.was_open, false) && s.system.cosign.of == 0 { s.system.cosign.seen = false }
         if !std.mem.replace(mut s.system.cosign.seen, true) {
-            s.system.cosign.helped = if app.beside.kept() is .Some(k) { !app.cosigners.live(app.cosigners.read(k)).is_empty() } else { false }
+            s.system.cosign.helped = false
+            s.system.cosign.mute = []
+            if app.beside.kept() is .Some(k) {
+                let all = app.cosigners.live(app.cosigners.read(k))
+                s.system.cosign.helped = !all.is_empty()
+                let mute = if k.raw("cosign_mute") is .Some(b) { app.link.read(b) ?? app.link.In {} } else { app.link.In {} }
+                for e in all { if mute.has("${e.id}") { s.system.cosign.mute.push(e.id) } }
+            }
             s.version += 1
         }
     }

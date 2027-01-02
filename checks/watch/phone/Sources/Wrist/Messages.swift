@@ -18,7 +18,11 @@ struct Same {
         }
     }
 }
-func same(_ got: JSON?, _ want: JSON, _ what: String) { check(text(got) == text(want), "\(what): the released app's message\(text(got) == text(want) ? "" : "\n  got  \(text(got).prefix(900))\n  want \(text(want).prefix(900))")") }
+/// An ask says two things more than 26.9's: the press that it is of, and within one how long it stands. That watch passes over them (the rest of this program).
+func same(_ got: JSON?, _ want: JSON, _ what: String) {
+    var got = got
+    if what == "cosign_unlock" || what == "cosign_code" { check(got?["of"] is String, "\(what): the press that it is of"); got?["of"] = nil; got?["ends"] = nil }
+    check(text(got) == text(want), "\(what): the released app's message\(text(got) == text(want) ? "" : "\n  got  \(text(got).prefix(900))\n  want \(text(want).prefix(900))")") }
 func isUUID(_ v: Any?) -> Bool { (v as? String).flatMap { UUID(uuidString: $0)?.uuidString == $0 } ?? false }
 
 func messages(_ n: Int) async throws {

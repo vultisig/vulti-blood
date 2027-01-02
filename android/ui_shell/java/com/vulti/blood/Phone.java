@@ -70,7 +70,7 @@ final class Phone {
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13, BYTES = 10;
     private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15, CHECKED = 16, TAKEN = 17, COPIED = 18;
     /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
-    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9, FIND = 10, COVERED = 11, NEWS = 12, UNFOCUSED = 13, WRIST = 40, LOCKED = 41;
+    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9, FIND = 10, COVERED = 11, NEWS = 12, UNFOCUSED = 13, WRIST = 40, LOCKED = 41, DARK = 42;
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final ExecutorService beside = Executors.newCachedThreadPool();
@@ -146,7 +146,7 @@ final class Phone {
                 case QUICK: return DeviceKeys.quietly(app);
                 case NETWORK: return DeviceKeys.network(app, a.length != 0);
                 case NETWORK_KEEP: DeviceKeys.network(app, b.length != 0, a); return yes(true);
-                case PERSON: return yes(person(text(a)));
+                case PERSON: { int how = asks(text(a)); return how == 0 ? null : how == BODY ? new byte[] {1} : new byte[0]; }
                 case SITE: return yes(go(new Intent(Intent.ACTION_VIEW, Uri.parse(text(a))).addCategory(Intent.CATEGORY_BROWSABLE)));
                 case MAIL: return yes(go(new Intent(Intent.ACTION_SENDTO, Uri.parse(text(a)))));
                 case WHEN: { ByteBuffer r = read(a); return bytes(when(r.get(), r.getLong(), r.getLong())); }
@@ -184,7 +184,11 @@ final class Phone {
                     }));
                 }
                 case RING: tell(RANG); return yes(true);
-                case SETTINGS: return yes(go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.getPackageName(), null))));
+                case SETTINGS:
+                    // Without the permission for it Android has no question to ask: then its page.
+                    if (a.length == 1 && a[0] == 1 && go(new Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))) return yes(true);
+                    if (a.length == 1) return yes(go(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
+                    return yes(go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.getPackageName(), null))));
                 case AWAKE: {
                     Main m = front;
                     if (m == null || a.length != 1 || (a[0] != 0 && a[0] != 1)) return null;
@@ -255,6 +259,7 @@ final class Phone {
     // ------------------------------------------------------------- the person
 
     private static final int STRONG = BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+    private static final int BODY = 2;
     private static boolean locks() { return app.getSystemService(BiometricManager.class).canAuthenticate(STRONG) == BiometricManager.BIOMETRIC_SUCCESS; }
     /** Vulti fills, and from Android 14 on it is asked for passkeys as well. */
     private static boolean fills() {
@@ -279,12 +284,14 @@ final class Phone {
      * A strong biometric or the phone's own lock, as the app's Biometrics.kt asks: a face passes without a tap, and no CryptoObject, for the
      * quick key opens for some seconds after it. Waits; never on the main thread. A finger that did not match may try again.
      */
-    private static boolean person(String title) throws InterruptedException {
-        if (Looper.getMainLooper().isCurrentThread()) return false;
+    private static boolean person(String title) throws InterruptedException { return asks(title) != 0; }
+    /** The same, and how: 0 no, {@link #BODY} a yes that Android says was the face or the finger, 1 any other yes: the PIN, the pattern, the password, or one it says nothing of. */
+    private static int asks(String title) throws InterruptedException {
+        if (Looper.getMainLooper().isCurrentThread()) return 0;
         FillActivity o = over;
         Activity m = o != null ? o : front;
-        if (m == null || !locks()) return false;
-        boolean[] ok = {false};
+        if (m == null || !locks()) return 0;
+        int[] ok = {0};
         CountDownLatch said = new CountDownLatch(1);
         main.post(() -> {
             // An Activity that is stopped would have it cancelled without a word.
@@ -292,7 +299,7 @@ final class Phone {
             try {
                 new BiometricPrompt.Builder(m).setTitle(title).setAllowedAuthenticators(STRONG).setConfirmationRequired(false).build()
                     .authenticate(new CancellationSignal(), m.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
-                        @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { ok[0] = true; said.countDown(); }
+                        @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { ok[0] = r != null && r.getAuthenticationType() == BiometricPrompt.AUTHENTICATION_RESULT_TYPE_BIOMETRIC ? BODY : 1; said.countDown(); }
                         @Override public void onAuthenticationError(int code, CharSequence why) { said.countDown(); }
                     });
             } catch (RuntimeException e) { said.countDown(); }

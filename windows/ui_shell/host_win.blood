@@ -157,13 +157,15 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
             .AppSettings => .No
             .Joins => .Yes
             .Hidden => if Win32.sight(bell) != 0 { .Yes } else { .No }
+            // Windows hides no whole program: a window is minimised, which is a change of the window alone.
+            .PutAway => .No
             .ByProcessor => if Win32.by_processor() != 0 { .Yes } else { .No }
             .Pasted { .. } => app.device.pasted()
             .CameraShot { camera } => app.device.shot(camera)
             .CameraSettings => said_yes(asked(OPEN, "ms-settings:privacy-webcam", 0).is_some())
             .Day { at } => text_of(asked(DAY, "", at))
             .DayAndTime { at } => text_of(asked(DAY_TIME, "", at))
-            .WatchApp => .No
+            .WatchApp | .Bluetooth { .. } => .No
             .ToFront => { Win32.to_front(); .Yes }
             .Time { at } => text_of(asked(TIME, "", at))
             // Windows has no words for "2 hours ago": the app's own are shown.

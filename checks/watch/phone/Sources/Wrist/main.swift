@@ -357,6 +357,10 @@ func refused(_ n: Int) async throws {
 let rounds = CommandLine.arguments.dropFirst().compactMap { Int($0) }.first ?? 10
 Log.enabled = CommandLine.arguments.contains("--log")
 if CommandLine.arguments.contains("--speed") { do { try await speed(rounds) } catch { print("speed stopped: \(error)"); exit(1) }; exit(0) }
+if let at = CommandLine.arguments.firstIndex(of: "--other") {
+    do { try await other(Array(CommandLine.arguments[(at + 1)...])) } catch { check(false, "other stopped: \(error)") }
+    print("phone, and the watch as a program: \(good + bad) checks, \(bad) wrong"); exit(bad == 0 ? 0 : 1)
+}
 secret(Data(BloodVault.secret.utf8), "the whole code")
 let from = Date()
 // Alone, since the watch's messages are looked at one by one.

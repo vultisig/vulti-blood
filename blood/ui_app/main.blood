@@ -255,6 +255,8 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
             .Look => sh.every("sight", std.time.Duration { ns: 500000000 }, .Tick)
         }
         if s.window && s.ticks() { sh.every("second", std.time.Duration { ns: 1000000000 }, .Tick) }
+        // Two minutes at the most (core/held_name.blood).
+        if s.name_held() { sh.every("name", std.time.Duration { ns: 1000000000 }, .Tick) }
         if app.system.holds_back(s) { sh.every("told", std.time.Duration { ns: 1000000000 }, .Tick) }
         if s.idle_counts() { sh.every("idle", std.time.Duration { ns: app.autolock.LOOK.to_i64() * 1000000000 }, .LookIdle) }
         // STAND-IN: the link is looked at, not waited on.
@@ -281,6 +283,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         if bell is .Some(b) { b.quiet() }
         let shown = s.version
         s.heed()
+        name_clock(mut s)
         let seen = !app.host.Host.now(.Hidden).yes()
         // The next turn says again what it waits for.
         if seen != s.sight { s.sighted(seen); r.invalidate(.Main) }
