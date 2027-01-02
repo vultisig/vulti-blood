@@ -13,7 +13,7 @@ open_() { for _ in 1 2 3 4 5 6; do # past the lock screen of $1
 ready() { # one of them: root, no network, a PIN, Bluetooth, no animations
     on $1 root > /dev/null; sleep 3; on $1 wait-for-device; [ "$(on $1 shell id -u | tr -d '\r')" = 0 ] || { echo "no root shell on $1"; exit 1; }
     on $1 shell 'svc wifi disable; svc data disable; svc power stayon true; settings put system screen_off_timeout 2147483000; for a in window_animation_scale transition_animation_scale animator_duration_scale; do settings put global $a 0; done; locksettings set-pin 1234; cmd bluetooth_manager enable' > /dev/null 2>&1
-    for _ in $(seq 30); do has "$(on $1 shell dumpsys connectivity)" 'Active default network: none' && break; sleep 1; done; has "$(on $1 shell dumpsys connectivity)" 'Active default network: none' || { echo "$1 has a network"; exit 1; }
+    for _ in $(seq 30); do has "$(on $1 shell dumpsys connectivity)" 'Active default network: none' && break; on $1 shell 'svc wifi disable; svc data disable' > /dev/null 2>&1; sleep 2; done; has "$(on $1 shell dumpsys connectivity)" 'Active default network: none' || { echo "$1 has a network"; exit 1; }
     open_ $1; }
 front() { h 'dumpsys window' | grep mCurrentFocus | tail -1; }
 pin() { # Android's own question on the phone, and its PIN
