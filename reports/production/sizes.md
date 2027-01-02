@@ -2,42 +2,42 @@
 
 Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" is the released app, built from its source where the note says so. A package that grew by more than 2 % against the version before needs a reason (`sizes.py why`), or the fast gate is red.
 
-| Package | | Released | 27.6 | 27.8 |
-|---|---|--:|--:|--:|
-| linux-x64 .deb | package | 80,153,048 | 8,405,312 | 8,141,852 |
-| linux-x64 .deb | installed | 165,523,271 | 26,731,239 | 25,236,746 |
-| linux-x64 .deb | program | not measured | 18,020,336 | 16,504,664 |
-| linux-x64 .rpm | package | not measured | 8,859,253 | 8,586,073 |
-| linux-x64 .rpm | installed | not measured | 26,731,239 | 25,236,746 |
-| linux-x64 .rpm | program | not measured | 18,020,336 | 16,504,664 |
-| linux-x64 .AppImage | package | not measured | 12,188,152 | not measured |
-| linux-arm64 .deb | package | not measured | 8,035,844 | not measured |
-| linux-arm64 .deb | installed | not measured | 22,836,591 | not measured |
-| linux-arm64 .deb | program | not measured | 14,817,408 | not measured |
-| linux-arm64 .rpm | package | not measured | 8,035,417 | not measured |
-| linux-arm64 .AppImage | package | not measured | 11,815,432 | not measured |
-| windows-x64 .exe | package | not measured | 8,736,067 | 8,458,110 |
-| windows-x64 .msi | package | not measured | 13,118,464 | 12,727,808 |
-| windows-arm64 .exe | package | not measured | 7,921,762 | 7,605,419 |
-| windows-arm64 .msi | package | not measured | 12,678,656 | 12,202,496 |
-| mac .app | package | 103,107,318 | 19,429,162 | not measured |
-| mac .app | program | 73,909,840 | 17,044,240 | not measured |
-| mac .dmg | package | not measured | 12,091,445 | not measured |
-| android-arm64 .apk | package | not measured | 14,910,529 | 13,813,801 |
-| android-arm64 .apk | program | not measured | 14,404,384 | 13,307,656 |
-| android-arm64 .aab | package | not measured | 8,640,145 | 8,243,223 |
-| android-arm64 .aab | program | not measured | 14,404,384 | 13,307,656 |
-| wear-arm64 .apk | package | 15,436,495 | 4,167,304 | not measured |
-| wear .aab | package | 15,911,143 | not measured | not measured |
-| web .zip | package | not measured | 4,785,845 | 4,793,578 |
-| web .zip | installed | not measured | 11,382,205 | 11,404,240 |
-| web .zip | program | not measured | 10,263,906 | 10,284,534 |
-| extension chrome .zip | package | 91,151 | 100,677 | 108,506 |
-| extension firefox .xpi | package | not measured | 100,760 | 108,589 |
-| vulti-agent linux-x64 .tar.gz | package | 40,282,772 | not measured | not measured |
-| vulti-agent linux-x64 .tar.gz | installed | 59,080,030 | not measured | not measured |
+| Package | | Released | 27.6 | 27.8 | 27.9 |
+|---|---|--:|--:|--:|--:|
+| linux-x64 .deb | package | 80,153,048 | 8,405,312 | 8,141,852 | 8,173,080 |
+| linux-x64 .deb | installed | 165,523,271 | 26,731,239 | 25,236,746 | 25,321,253 |
+| linux-x64 .deb | program | not measured | 18,020,336 | 16,504,664 | 16,586,584 |
+| linux-x64 .rpm | package | not measured | 8,859,253 | 8,586,073 | 8,618,125 |
+| linux-x64 .rpm | installed | not measured | 26,731,239 | 25,236,746 | 25,321,253 |
+| linux-x64 .rpm | program | not measured | 18,020,336 | 16,504,664 | 16,586,584 |
+| linux-x64 .AppImage | package | not measured | 12,188,152 | not measured | not measured |
+| linux-arm64 .deb | package | not measured | 8,035,844 | not measured | not measured |
+| linux-arm64 .deb | installed | not measured | 22,836,591 | not measured | not measured |
+| linux-arm64 .deb | program | not measured | 14,817,408 | not measured | not measured |
+| linux-arm64 .rpm | package | not measured | 8,035,417 | not measured | not measured |
+| linux-arm64 .AppImage | package | not measured | 11,815,432 | not measured | not measured |
+| windows-x64 .exe | package | not measured | 8,736,067 | 8,458,110 | not measured |
+| windows-x64 .msi | package | not measured | 13,118,464 | 12,727,808 | not measured |
+| windows-arm64 .exe | package | not measured | 7,921,762 | 7,605,419 | not measured |
+| windows-arm64 .msi | package | not measured | 12,678,656 | 12,202,496 | not measured |
+| mac .app | package | 103,107,318 | 19,429,162 | not measured | not measured |
+| mac .app | program | 73,909,840 | 17,044,240 | not measured | not measured |
+| mac .dmg | package | not measured | 12,091,445 | not measured | not measured |
+| android-arm64 .apk | package | not measured | 14,910,529 | 13,813,801 | 13,954,361 |
+| android-arm64 .apk | program | not measured | 14,404,384 | 13,307,656 | 13,431,832 |
+| android-arm64 .aab | package | not measured | 8,640,145 | 8,243,223 | 8,321,010 |
+| android-arm64 .aab | program | not measured | 14,404,384 | 13,307,656 | 13,431,832 |
+| wear-arm64 .apk | package | 15,436,495 | 4,167,304 | not measured | not measured |
+| wear .aab | package | 15,911,143 | not measured | not measured | not measured |
+| web .zip | package | not measured | 4,785,845 | 4,793,578 | 4,855,081 |
+| web .zip | installed | not measured | 11,382,205 | 11,404,240 | 11,537,009 |
+| web .zip | program | not measured | 10,263,906 | 10,284,534 | 10,382,278 |
+| extension chrome .zip | package | 91,151 | 100,677 | 108,506 | 108,506 |
+| extension firefox .xpi | package | not measured | 100,760 | 108,589 | 108,589 |
+| vulti-agent linux-x64 .tar.gz | package | 40,282,772 | not measured | not measured | not measured |
+| vulti-agent linux-x64 .tar.gz | installed | 59,080,030 | not measured | not measured | not measured |
 
-**Not measured in 27.8:** linux-x64 .AppImage, linux-arm64 .deb, linux-arm64 .rpm, linux-arm64 .AppImage, mac .app, mac .dmg, iphone .app, wear-arm64 .apk, wear .aab, apple-watch .app, vulti-agent linux-x64 .tar.gz, vulti-agent linux-arm64 .tar.gz, vulti-agent mac-arm64 .tar.gz, vulti-agent mac-x64 .tar.gz, vulti-agent windows-x64 .tar.gz.
+**Not measured in 27.9:** linux-x64 .AppImage, linux-arm64 .deb, linux-arm64 .rpm, linux-arm64 .AppImage, windows-x64 .exe, windows-x64 .msi, windows-arm64 .exe, windows-arm64 .msi, mac .app, mac .dmg, iphone .app, wear-arm64 .apk, wear .aab, apple-watch .app, vulti-agent linux-x64 .tar.gz, vulti-agent linux-arm64 .tar.gz, vulti-agent mac-arm64 .tar.gz, vulti-agent mac-x64 .tar.gz, vulti-agent windows-x64 .tar.gz.
 
 **Notes**
 
