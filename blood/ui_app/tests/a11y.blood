@@ -131,18 +131,33 @@ fn alone(all: Vec<Seen>, n: Seen) -> bool {
     true
 }
 
-/// The rows the down arrow comes to in the vault's list, from its first.
-fn by_arrows(mut w: app.walk.Walk, all: Vec<Seen>) -> Vec<u64> {
+/// The rows the arrows come to in the vault's list, from the first that is in sight. In a list that was scrolled: up to its first, and where Tab stops from
+/// there, for what stood over the rows is in sight then; and down.
+fn by_arrows(mut w: app.walk.Walk, all: Vec<Seen>, scrolled: bool) -> Vec<u64> {
     let out: Vec<u64> = []
     for i in 0..w.s.lines.len() {
         let id = w.s.row_id(i)
         if place(all, id.bits) == all.len() || !all[place(all, id.bits)].works() { continue }
         w.scene.input_with(mut w.s, .Focus { id }, app.draw, app.walk.on)
-        break
+        if w.scene.focused() == id { break }
     }
+    if scrolled {
+        for _ in 0..400 {
+            let id = w.scene.focused()
+            w.scene.input_with(mut w.s, .Key { key: .Up }, app.draw, app.walk.on)
+            w.draw()
+            if w.scene.focused() == id { break }
+        }
+        let first = w.scene.focused()
+        for id in stops(mut w).0 { out.push(id) }
+        w.scene.input_with(mut w.s, .Focus { id: first }, app.draw, app.walk.on)
+        out.retain { x => x != first.bits }
+    }
+    let was: u64 = 0
     for _ in 0..400 {
         let id = w.scene.focused().bits
-        if id == 0 || out.contains(id) { return out }
+        if id == 0 || id == was { return out }
+        was = id
         out.push(id)
         w.scene.input_with(mut w.s, .Key { key: .Down }, app.draw, app.walk.on)
         w.draw()
@@ -185,6 +200,7 @@ pub fn faults(mut w: app.walk.Walk, secrets: Vec<str>) -> Vec<str> {
             if d > 0 && !fixed(d) && n.flags & ui.SECURE == 0 { out.push("secret: a ${role(n.role)} tells a length, $d dots") }
         }
     }
+    let scrolled = w.s.list.offset() > 0
     let (went, round) = stops(mut w)
     if !round { out.push("trap: Tab does not come round, ${went.len()} stops") }
     // The focus may have been somewhere: from the first that is read, on and round.
@@ -207,7 +223,7 @@ pub fn faults(mut w: app.walk.Walk, secrets: Vec<str>) -> Vec<str> {
         }
         last = .Some(i)
     }
-    let keyed = by_arrows(mut w, all)
+    let keyed = by_arrows(mut w, all, scrolled)
     for n in all { if n.works() && !n.off() && !order.contains(n.id) && !keyed.contains(n.id) { out.push("tab: ${n.short()} is never reached") } }
     out
 }

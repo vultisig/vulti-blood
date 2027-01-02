@@ -1,0 +1,42 @@
+// How long an unlock by the watch takes, step by step, for the phone's own log alone: milliseconds since the press and how far it came. No name, no vault, nothing of
+// what was said, and the same for the vault and its decoy. Kept for one unlock in memory; written to no file and sent to nobody.
+namespace app
+
+const LAPS_MOST: u64 = 50000
+
+/// Times on the watch's clock (ms); 0: not reached. `named`: the vault's name was given, and the phone's own check begins.
+pub struct Laps { press: u64 = 0, named: u64 = 0, notice: u64 = 0, woken: u64 = 0, there: u64 = 0, asked: u64 = 0, check: u64 = 0, answer: u64 = 0 }
+
+fn once(mut at: u64, now: u64) { if at == 0 { at = now } }
+
+/// Unlock was pressed, or the name after it given.
+pub fn Watch.lap_press(mut w: Watch) {
+    let now = std.num.max(w.now, 1)
+    if w.laps.press == 0 || w.laps.named != 0 { w.laps = Laps { press: now } } else { w.laps.named = now }
+}
+/// After each event: what of it has come since.
+fn Watch.lap(mut w: Watch) {
+    if w.laps.press == 0 || w.phone.is_empty() { return }
+    let now = w.now
+    if w.called() { once(mut w.laps.notice, now) }
+    if w.here { once(mut w.laps.there, now) }
+    let miss = w.phone[0].miss
+    if miss == .NoAnswer || miss == .Checking { once(mut w.laps.asked, now) }
+    if miss == .Checking { once(mut w.laps.check, now) }
+}
+/// The line, once: as the watch has answered, or as the time for it is over. Not as the vault is open: how long that takes tells how much is in it, and the log has
+/// a time of its own for each line. "": nothing to say now.
+pub fn Watch.told(mut w: Watch) -> str {
+    let l = w.laps
+    if l.press == 0 { return "" }
+    let over = w.now >= std.num.max(l.press, l.named) + LAPS_MOST
+    if l.answer == 0 && !over { return "" }
+    w.laps = Laps {}
+    let b = std.bytes.Bytes.new()
+    b.push_str("watch unlock, ms:")
+    for (name, at) in [("name", l.named), ("notice sent", l.notice), ("notice there", l.woken), ("watch there", l.there), ("asked", l.asked), ("check", l.check), ("answer", l.answer)] {
+        b.push_str(if at == 0 { " $name -," } else { " $name ${at - std.num.min(l.press, at)}," })
+    }
+    b.push_str(if l.answer != 0 { " answered" } else { " not answered by the watch" })
+    vault.text.of_bytes(b.view_of()) ?? ""
+}

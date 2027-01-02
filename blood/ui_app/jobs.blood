@@ -491,7 +491,8 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
         // What `.Quick` does when nothing changed.
         .Again => { app.stored.agent_again(); app.stored.stores_again(); app.places.even(); .Done }
         .Even => { app.places.even(); .Done }
-        .Kind { n } => { let (one, coded) = app.kind_of_main(); .Kind { n, one, coded } }
+        // Its two readings come after the lock's own round: without another they would keep a time of their own.
+        .Kind { n } => { let (one, coded) = app.kind_of_main(); app.places.even(); .Kind { n, one, coded } }
         .Quick { work } => try {
             let w = move work
             defer w.wipe()
