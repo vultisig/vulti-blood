@@ -24,6 +24,8 @@ COPIES = [
     ("one that left is offered a session before it goes", "    if !w.gone.is_empty() && w.left() { w.changed = true }\n", ""),
     ("Cancel is news without an offer", "if !w.phone[0].adding.is_empty() { w.news", "if w.phone[0].adding.is_empty() { w.news"),
     ("the clock never comes back", "if due != 0 { all.push(.Wait", "if due == 0 { all.push(.Wait"),
+    ("nobody looks for the watch as the app comes to the front", "if visible && !w.seen { w.look() }", ""),
+    ("it is looked for once only, however often the app comes back", "w.seen = false; w.owed = 0", "w.owed = 0"),
     ("the end leaves the engine", "    w = Watch {}\n", ""),
 ]
 WRIST = [
