@@ -539,19 +539,19 @@ test "what comes in many changes, one behind the other, is answered with fingerp
     } catch { e => why(e) } }
 }
 
-test "bytes that arrive keep a link for which no whole frame comes; without them it ends" {
+test "bytes that arrive keep a link for which no whole frame comes, and bytes that the other end takes; without them it ends" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        for arrive in [true, false] {
+        for what in ["came", "acked", ""] {
             let t = linked()?
             t.pass(5)
             // A says nothing any more.
             let sid = t.b.w.s.flow.ch.sid.clone()
             for n in 0..70u64 {
-                if arrive { std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("came.$sid", std.bytes.of_str("${1000 * (n + 1)}"))) }
+                if !what.is_empty() { std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("$what.$sid", std.bytes.of_str("${1000 * (n + 1)}"))) }
                 t.b.now += 1
                 t.b.turn(t.wire)
             }
-            assert t.b.w.s.linked_to(1) == arrive
+            assert t.b.w.s.linked_to(1) == !what.is_empty()
             t.end()
         }
     } catch { e => why(e) } }

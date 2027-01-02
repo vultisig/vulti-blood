@@ -561,11 +561,12 @@ fn short(sid: str) -> str { let n = sid.len(); sid[n - std.num.min(n, 6)..].clon
 pub fn Channel.ends(c: Channel, why: str) needs { Link } {
     if c.there() { Link.told("session ${short(c.sid)} ends, $why; frames got ${c.got}, sent ${c.sent}; bytes of this connection ${Link.came(c.sid) ?? 0}, of ours taken ${Link.acked(c.sid) ?? 0}; over ${Link.over(c.sid)}; a message partly here ${c.assembling.len()} of ${c.expected}") }
 }
-/// Bytes that its connection has brought, those of a frame that is still on its way too; of one over several ways, all of theirs.
+/// Bytes that its connection has brought, those of a frame that is still on its way too, and those of this side that the other end has taken: either moves only while it is
+/// there. Of one over several ways, all of theirs.
 pub fn Channel.brought(c: Channel) -> u64 needs { Link } {
-    if c.many.is_empty() { return Link.came(c.sid) ?? 0 }
+    if c.many.is_empty() { return (Link.came(c.sid) ?? 0) + (Link.acked(c.sid) ?? 0) }
     let n: u64 = 0
-    for m in c.many { for l in m.lanes { n += Link.came(l.sid) ?? 0 } }
+    for m in c.many { for l in m.lanes { n += (Link.came(l.sid) ?? 0) + (Link.acked(l.sid) ?? 0) } }
     n
 }
 pub fn Channel.there(c: Channel) -> bool { !c.sid.is_empty() }
