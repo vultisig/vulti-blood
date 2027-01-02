@@ -6,7 +6,7 @@ param($from, $to, $as); $ErrorActionPreference = 'Stop'; Add-Type -AssemblyName 
 Get-ChildItem $from -File | Where-Object { $_.Extension -in '.jpg', '.png', '.bmp' } | ForEach-Object {
     $p = New-Object System.Drawing.Bitmap $_.FullName; $b = New-Object System.Drawing.Bitmap $p.Width, $p.Height, ([System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
     $r = New-Object System.Drawing.Rectangle 0, 0, $p.Width, $p.Height; $s = $p.LockBits($r, 'ReadOnly', 'Format24bppRgb'); $d = $b.LockBits($r, 'WriteOnly', 'Format24bppRgb'); $a = New-Object byte[] ($s.Stride * $p.Height)
-        [System.Runtime.InteropServices.Marshal]::Copy($s.Scan0, $a, 0, $a.Length); [System.Runtime.InteropServices.Marshal]::Copy($a, 0, $d.Scan0, $a.Length); $p.UnlockBits($s); $b.UnlockBits($d) }
+    [System.Runtime.InteropServices.Marshal]::Copy($s.Scan0, $a, 0, $a.Length); [System.Runtime.InteropServices.Marshal]::Copy($a, 0, $d.Scan0, $a.Length); $p.UnlockBits($s); $b.UnlockBits($d)
     if ($as -eq 'bmp') { $b.Save("$to\$($_.Extension.Substring(1))-$($_.BaseName).bmp", [System.Drawing.Imaging.ImageFormat]::Bmp) }
     else { $e = New-Object System.Drawing.Imaging.EncoderParameters 1; $e.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([long]$as)
         $b.Save("$to\$($_.BaseName -replace '^bmp-').jpg", ([System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }), $e) }
