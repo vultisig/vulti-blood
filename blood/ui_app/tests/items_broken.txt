@@ -270,8 +270,8 @@ picture alone: the first backup is passed by~app/state.blood~s/ || s.open.stored
 picture alone: a vault without a backup takes logins~app/saves.blood~s/^    let owed = .*$/    let owed = false/~whose first backup is owed opens on its page
 picture alone: the proof outlives the lock~app/state.blood~/^    s.end_proof()$/d;/^    if !s.open.there() { s.end_proof() }$/d~the proof goes with the lock
 picture alone: no way for a code~app/screens/way_in.blood~s/^    if !s.incoming.file.is_empty() || s.asks_code() { return }$/    return/~offers the way of a code always
-picture alone: a vault that has a code is not asked for it first~app/core/alone_key.blood~s/^pub fn marked() -> bool needs { app.device.Disk } {.*/pub fn marked() -> bool needs { app.device.Disk } { true }/~a watch that leaves while the vault is locked
-picture alone: a code is asked for that is not there~app/work.blood~s/s.main_coded = s.main_one \&\& !app.stored.marked()/s.main_coded = s.main_one/~a vault with a picture and no code
+picture alone: a vault that has a code is not asked for it first~app/work.blood~s/s.main_coded = s.main_one \&\& !s.open.stored.was_marked/s.main_coded = false/~a watch that leaves while the vault is locked
+picture alone: a code is asked for that is not there~app/work.blood~s/s.main_coded = s.main_one \&\& !s.open.stored.was_marked/s.main_coded = s.main_one/~a vault with a picture and no code
 bots: the row of an ask names the site alone~app/screens/d_bots.blood~s/return (app.listing.whole_host(l.host),/return (app.listing.site_name(l.host),/~a row of a bot
 picture alone: Later is no week~app/groups/sharing.blood~s/s.now - app.stored.ASK_AFTER + 7 \* 24 \* 3600/s.now - app.stored.ASK_AFTER/~asks for the picture after a month
 picture alone: a save moves the page~app/screens/way_in.blood~s/v.col("wait", ui.Box { w: .Fixed { pt: 24.0 }, h: .Fixed { pt: 24.0 } })/v.col("wait", ui.Box {})/~a page to back up stays where it is

@@ -38,7 +38,7 @@ test "Sharing: a kind at once, one by one, Everything and back; what was chosen 
         let x = app.backup_tests.seen(mut t.w)
         assert has(x, "AXHeading Sharing") && has(x, "AXHeading Shared with") && x.contains("Not shared with anyone yet") && has(x, "AXHeading What they get")
         let logins = t.w.s.sharing.given
-        assert logins.is_some() && x.contains("Notes, 0 of 1 shared") && x.contains("Cards, 0 of 2 shared") && x.contains("SSH keys, None yet") && x.contains("One-time codes stay with you.")
+        assert logins.is_some() && x.contains("Notes, 0 of 1 shared") && x.contains("Cards, 0 of 2 shared") && x.contains("SSH keys, None yet") && x.contains("Not shared: CVVs, PINs, private keys, one-time codes")
         assert say(app.layout.everywhere(mut t.w))
         // A kind's list: A to Z, one of them marked.
         t.w.send(.Sharing { msg: .Page { page: .ShareKind { kind: "login", member: "" } } })

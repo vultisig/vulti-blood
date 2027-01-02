@@ -376,8 +376,8 @@ pub fn App.lock(mut s: App) needs { app.device.Disk, app.device.Keys, app.device
     s.lock_from = 0
     // What the person pressed Save on goes first, whatever it waited for.
     let left = s.write_waiting(since + LATEST)
-    // A new key may have made it another kind.
-    s.look_at_kind()
+    // A new key may have made it another kind. No look at the disk, which may hang.
+    s.main_coded = s.main_one && !s.open.stored.was_marked
     note_locks(mut s)
     s.settle_on()
     app.device.Keys.let_go()

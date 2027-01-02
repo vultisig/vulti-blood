@@ -132,9 +132,10 @@ pub fn marked() -> bool needs { app.device.Disk } { if app.device.Disk.read(MAIN
 pub fn Stored.settle_boxes(mut s: Stored) needs { app.device.Disk, key_shares.Vc } {
     if !s.one_device() { if marked() { app.device.Disk.remove(PICTURE_ONLY) }; return }
     let was = marked()
+    s.was_marked = was
     let _ = try { s.share_box(was)? } catch { app.call.Fault { .. } => () }
     if s.boxed().is_some() {
-        if !was { if app.device.Disk.read(MAIN) is .Some(m) { let _ = app.places.put(PICTURE_ONLY, m) } }
+        if !was { if app.device.Disk.read(MAIN) is .Some(m) { let _ = app.places.put(PICTURE_ONLY, m) }; s.was_marked = marked() }
         return
     }
     s.boxes_lost = s.boxes_lost || other_field(s.others, ALONE).is_some() || was && !s.decoy_made_own()

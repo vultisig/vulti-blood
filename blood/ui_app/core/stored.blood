@@ -28,6 +28,8 @@ pub struct Stored {
     recent: std.Map<str, u64>
     /// Found when it was opened: it has no code, and what its backups need is gone from the slot (core/alone_key.blood).
     boxes_lost: bool = false
+    /// What `marked` said once this opening was through (`settle_boxes`): the lock goes by it and asks no disk.
+    was_marked: bool = false
     /// Fields of the slot this app does not read: name and JSON.
     others: Vec<(str, str)> = []
     /// What the slot's file is, as this object read or wrote it last. None: not known, or it has a later key change's share.

@@ -523,6 +523,8 @@ fn t11() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.ca
                 let o = opened(name, if in_decoy { l.picture } else { picture }, T0 + 51)?
                 let b = app.backup.make(o, false, T0 + 52)?.data
                 said.push("${o.stored.picture_only()} ${o.stored.boxes_lost} ${o.stored.owes_backup()} ${o.stored.asks_picture(T0 + 49 + 30 * DAY)} ${o.stored.asks_picture(T0 + 50 + 30 * DAY)} ${app.backup.needs_code(b)?} ${app.backup.proven(o, b, l.picture) || app.backup.proven(o, b, picture)} ${shape(b)?.0}${shape(b)?.1}\n${seen_on_disk()}")
+                // What the lock goes by is what the disk says.
+                assert o.stored.was_marked == marked()
                 o.end()
                 // And the page that asks for the key is the same to the letter.
                 said.push(locked_page())
