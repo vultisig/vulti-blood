@@ -100,6 +100,9 @@ test "keys in the list: headings and letters are passed over; at every window an
                 assert w.press("S, 60") == "" || w.s.letter == "S"
                 w.draw()
                 let from = first(w.s)
+                // The letter brought its own rows to the top; the first row of all may be above them.
+                w.send(.RevealRow { row: from })
+                w.draw()
                 w.scene.input_with(mut w.s, .Focus { id: w.s.row_id(from) }, app.draw, app.walk.on)
                 for step in [ui.KeyIn.End, .Home, .Down, .Down, .PageDown, .Up, .Up, .PageUp, .End, .Up] {
                     key(mut w, step)
