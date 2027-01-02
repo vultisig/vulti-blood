@@ -1155,7 +1155,7 @@ index 0000000..993fe48
 +    override fun onStopJob(p: JobParameters): Boolean { WatchModel.get(this).dropHold(); return false }
 +}
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt b/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt
-index 4070be1..30cf3fc 100644
+index 4070be1..b9fdc0d 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt
 @@ -12,6 +12,10 @@ import androidx.activity.result.contract.ActivityResultContracts
@@ -1206,11 +1206,14 @@ index 4070be1..30cf3fc 100644
          model.feel = { f ->
              window.decorView.performHapticFeedback(when (f) {
                  WatchModel.Feel.ASK -> HapticFeedbackConstants.LONG_PRESS
-@@ -59,13 +78,23 @@ class WatchActivity : ComponentActivity() {
+@@ -59,13 +78,26 @@ class WatchActivity : ComponentActivity() {
                  if (stay) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                  else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
              }
 -            WatchScreen(model) { nearby.launch(WatchModel.NEARBY) }
++            // As soon as it helps a phone: without notices nobody would hear it while this is closed.
++            val ask = model.askNotes && model.joining == null
++            LaunchedEffect(ask) { if (ask) allowNotes() }
 +            WatchScreen(model, ::allowNotes) { nearby.launch(WatchModel.NEARBY) }
          }
          if (state == null && WatchModel.NEARBY.any { checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED })
@@ -1221,7 +1224,7 @@ index 4070be1..30cf3fc 100644
 +    /** Android asks no more once it was refused twice, or turned off in Settings: then its own page for this app. */
 +    private fun allowNotes() {
 +        val granted = checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
-+        if (!model.notesOff || !granted && shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)) notes.launch(android.Manifest.permission.POST_NOTIFICATIONS)
++        if (model.askNotes || !granted && shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)) notes.launch(android.Manifest.permission.POST_NOTIFICATIONS)
 +        else try {
 +            startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
 +        } catch (e: android.content.ActivityNotFoundException) { notes.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
@@ -1232,7 +1235,7 @@ index 4070be1..30cf3fc 100644
      override fun onStop() { super.onStop(); model.setFront(false) }
  }
  
-@@ -74,29 +103,57 @@ class WatchActivity : ComponentActivity() {
+@@ -74,29 +106,54 @@ class WatchActivity : ComponentActivity() {
   * scrolls, so nothing is ever half off the screen.
   */
  @Composable
@@ -1256,9 +1259,6 @@ index 4070be1..30cf3fc 100644
                      Question(model.phone?.let { tr("Stop helping {0}?", it) } ?: tr("Stop helping your phone?"), R.drawable.ic_stop, tr("Stop"), Bad, Color.Black,
                          no = { stopping = false }) { stopping = false; model.helps.forEach(model::stop) }
 -                else Home(model, allow) { stopping = true }
-+                else if (model.askNotes)
-+                    Question(model.phone?.let { tr("Show when {0} asks?", it) } ?: tr("Show when your phone asks?"), R.drawable.ic_yes, tr("Allow"), Gold, OnGold,
-+                        no = { model.notesAnswered() }, act = notes)
 +                else Home(model, notes, allow) { stopping = true }
 +            }
 +        }
@@ -1305,7 +1305,7 @@ index 4070be1..30cf3fc 100644
      }
      if (model.helps.isNotEmpty() && model.allowed) IconButton(stop, Modifier.align(Alignment.BottomCenter).size(48.dp)) {
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
-index fccefbf..d9af1b3 100644
+index fccefbf..57cfb56 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 @@ -10,6 +10,7 @@ import android.content.pm.PackageManager
@@ -1434,21 +1434,22 @@ index fccefbf..d9af1b3 100644
                  // Locked: what it helps cannot be read, and is still so.
 -                if (now.isNotEmpty() || !any) helps = now
 +                if (now != null && (now.isNotEmpty() || !any)) helps = now
-+                notesOff = front && any && may && prefs.getBoolean(NOTES, false) && !Wake.mayNotify(app)
-+                askNotes = front && any && may && joining == null && !prefs.getBoolean(NOTES, false) && !Wake.mayNotify(app)
++                notesOff = front && any && may && !Wake.mayNotify(app)
++                askNotes = front && any && may && asksNotes
                  connected = on; blocked = stop; allowed = may
              }
          }
-@@ -136,9 +168,210 @@ class WatchModel private constructor(private val app: Context) {
+@@ -136,9 +168,213 @@ class WatchModel private constructor(private val app: Context) {
          !allowed -> tr("Allow Bluetooth")
          blocked != null -> blocked!!
          helps.isEmpty() -> tr("Add on your phone")
 -        else -> trouble ?: helped ?: if (connected) tr("Ready") else open()
 +        trouble != null || helped != null -> trouble ?: helped!!
++        notesOff -> tr("Allow notifications")
 +        ended -> tr("Request ended. Open Vulti again")
 +        else -> if (connected) tr("Ready") else open()
 +    }
-+    val ready: Boolean get() = connected && allowed && blocked == null && trouble == null && (!ended || helped != null)
++    val ready: Boolean get() = connected && allowed && blocked == null && trouble == null && !notesOff && (!ended || helped != null)
 +
 +    // ------------------------------------------- asked while this is closed
 +
@@ -1648,11 +1649,31 @@ index fccefbf..d9af1b3 100644
 +        if (front && joining == null) leave?.invoke()
 +    }
 +
++    /** Helps a phone, and Android was never asked for the notices that it shows its asks by: asked at once. */
++    private val asksNotes get() = !prefs.getBoolean(NOTES, false) && !Wake.mayNotify(app)
 +    fun notesAnswered() { prefs.edit().putBoolean(NOTES, true).apply(); askNotes = false; io.execute { listen() }; refresh() }
  
      // ------------------------------------------------------------- joining
  
-@@ -193,11 +426,12 @@ class WatchModel private constructor(private val app: Context) {
+@@ -169,7 +405,7 @@ class WatchModel private constructor(private val app: Context) {
+                 else -> tr("Try again on {0}", shownDevice(host))
+             })
+             joining = failed
+-            main.postDelayed({ if (joining === failed) joining = null }, 5_000)
++            main.postDelayed({ if (joining === failed) { joining = null; refresh() } }, 5_000)
+             return
+         }
+         // Named as the phone names itself, whichever of the vault's devices it is.
+@@ -184,7 +420,7 @@ class WatchModel private constructor(private val app: Context) {
+         joining = done
+         refresh()
+         // It waits a little for the first session, so "Ready" follows it.
+-        fun clear(left: Int) { if (joining === done) { if (connected || left == 0) joining = null else main.postDelayed({ clear(left - 1) }, 1_000) } }
++        fun clear(left: Int) { if (joining === done) { if (connected || left == 0 || asksNotes) { joining = null; refresh() } else main.postDelayed({ clear(left - 1) }, 1_000) } }
+         main.postDelayed({ clear(6) }, 2_000)
+     }
+ 
+@@ -193,11 +429,12 @@ class WatchModel private constructor(private val app: Context) {
      private fun event(e: CosignerServe.Event) {
          when (e) {
              CosignerServe.Event.Unlocked -> help(tr("Unlocked"))
@@ -1666,7 +1687,7 @@ index fccefbf..d9af1b3 100644
              }
          }
      }
-@@ -219,15 +453,35 @@ class WatchModel private constructor(private val app: Context) {
+@@ -219,15 +456,35 @@ class WatchModel private constructor(private val app: Context) {
      /** Stop being a co-signer: the share goes. */
      fun stop(h: Helps) {
          trouble = null; helped = null
