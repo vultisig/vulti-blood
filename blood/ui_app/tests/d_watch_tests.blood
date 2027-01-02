@@ -1643,15 +1643,18 @@ test "Cancel, Lock, the other way and the app left take the notice back at once 
             if off {
                 // Worn and unlocked again, its notice stands: the page says to answer it. Any other word there is as none; and nothing is counted or begun anew by it.
                 let (until, told) = (t.a.system.watch.phone[0].unlocking[0].until, t.a.system.watch.phone[0].told)
-                heard(mut t, app.WATCH_HEARD, message(7, [0u8; 16], std.bytes.of_str("{\"why\":\"worn\"}")))
-                go(mut t, mut w, 1)?
-                assert line(t.a) == says
+                for _ in 0..3 {
+                    heard(mut t, app.WATCH_HEARD, message(7, [0u8; 16], std.bytes.of_str("{\"why\":\"worn\"}")))
+                    go(mut t, mut w, 1)?
+                    assert line(t.a) == says
+                }
                 heard(mut t, app.WATCH_HEARD, message(7, [0u8; 16], std.bytes.of_str("{\"why\":\"shown\"}")))
                 go(mut t, mut w, 2)?
                 assert app.system.watch_stand(t.a) == .Tap && has(seen(mut t.a), "AXHeading Answer on your watch") && t.a.system.watch.notices.is_empty() && t.a.system.watch.phone[0].unlocking[0].until == until && t.a.system.watch.phone[0].told == told
             }
             if off { let m = w.last("cosign_unlock"); assert m.num("ends")? < 116_000 && w.got.len() > 1 } else { assert t.a.system.watch.phone[0].why == (if body.contains("yes") || body.len() < 3 { "" } else { body.split("\"")[3] }) }
             if !no { go(mut t, mut w, 90, 1000)?; let end = seen(mut t.a); assert has(end, "AXHeading No answer from your watch") && has(end, "AXButton Picture key") && has(end, "AXButton Ask again") && (off || w.asked("cosign_unlock") == n) }
+            else { kind(mut t, 2); go(mut t, mut w, 20, 500)?; assert w.asked("cosign_unlock") == n && has(seen(mut t.a), "AXHeading Declined on your watch") }
             do(mut t, .Done)
             go(mut t, mut w, 3, 300)?
         }
@@ -1760,6 +1763,66 @@ test "a watch that shows no notice for a while: the page says at once to open Vu
             assert t.a.open.there()
             t.end()
         } }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "an iPhone's call ends with its watch's answer; a system that speaks of the watch only after the press has an Android phone call it then, and not for a press that was left" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let w = Wrist.new()?
+        defer w.end()
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        ready(mut t, .Ios, mut w)?
+        // Its app is called, comes to the front, and gives: the call is over while the page says who opened the vault.
+        state(mut t, PAIRED | APP_)
+        unlock(mut t)
+        go(mut t, mut w, 2)?
+        assert t.a.system.watch.called()
+        fronted(mut t)
+        for _ in 0..40u64 { if t.a.system.wrist.opened != 0 { break }; go(mut t, mut w, 1, 50)? }
+        assert t.a.system.wrist.opened != 0 && t.a.system.watch.call == 0
+        go(mut t, mut w, 20, 300)?
+        assert t.a.open.there()
+        locked(mut t, mut w)?
+        // An Android phone calls at the press. The system had not spoken of the watch then: it is called as soon as it does, and not for a press that was left.
+        t.a.words.os = .Android
+        for left in [false, true] {
+            phone_cold(mut t)
+            w.anew()
+            do(mut t, .AskUnlock)
+            go(mut t, mut w, 2)?
+            assert !t.a.system.watch.called() && t.a.system.watch.owed != 0
+            if left { do(mut t, .Done) }
+            state(mut t, PAIRED | APP_)
+            go(mut t, mut w, 2)?
+            // The locked page may call it by itself, which shows nothing there (`greet_watch`).
+            assert (t.a.system.watch.called() && !t.a.system.watch.greets) == !left
+            do(mut t, .Done)
+            go(mut t, mut w, 2)?
+        }
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "an ask that never went counts for nothing: too far once, then no session for a while, and the face still says so to the next ask" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let w = Wrist.new()?
+        defer w.end()
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        ready(mut t, .Android, mut w)?
+        w.refuses = true
+        w.why = "far"
+        fronted(mut t)
+        go(mut t, mut w, 2)?
+        unlock(mut t)
+        go(mut t, mut w, 3, 200)?
+        assert w.asked("cosign_unlock") == 1 && t.a.system.wrist.fars == 1
+        // It answers no offer of a session: four tries that had no question.
+        w.behind = true
+        go(mut t, mut w, 60, 400)?
+        assert w.asked("cosign_unlock") == 1 && t.a.system.wrist.fars == 1
+        t.end()
     } catch { e => app.devices_tests.told(e) } }
 }
 
