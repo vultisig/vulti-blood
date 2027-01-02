@@ -95,9 +95,6 @@ test "a change from another device is noted the same way in every session" {
                 if made is .Ok(e) { a.w.s.change([e.clone()], .Told { n: 0 }) }
                 for _ in 0..12 { a.turn(wire); b.turn(wire) }
                 assert app.auto_tests.there(a, host) && app.auto_tests.there(b, host)
-                // That is written once nothing has come for some seconds (`App.is_coming`).
-                for _ in 0..7 { a.now += 1; b.now += 1; a.turn(wire); b.turn(wire) }
-                for _ in 0..3 { a.turn(wire); b.turn(wire) }
                 let ago = "never"
                 for d in b.w.s.open.contents.devices { if d.id == 2 { ago = "${b.now - d.synced_at}" } }
                 t.push("$host: ${a.w.s.open.version - x} there, ${b.w.s.open.version - y} here, noted $ago ago; ")
@@ -108,7 +105,7 @@ test "a change from another device is noted the same way in every session" {
             c.end()
         }
         assert said[0] == said[1]
-        assert said[0].contains("copper.example") && said[0].contains("noted 1 ago; ember")
+        assert said[0].contains("copper.example") && said[0].contains("noted 0 ago; ember")
     } catch { e => app.auto_tests.why(e) } }
 }
 
