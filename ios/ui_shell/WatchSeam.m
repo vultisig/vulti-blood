@@ -119,7 +119,12 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
 /// The other app is running and takes messages now.
 - (BOOL)reachable { return WCSession.defaultSession.activationState == WCSessionActivationStateActivated && WCSession.defaultSession.isReachable; }
 
-- (void)came { [self comes]; [self state]; }
+- (void)came {
+    // iOS froze the app before the answer to its last message came (the `close` of leaving): nothing waits behind that any longer. A late answer counts for nothing.
+    if (_open) { _open = 0; uint8_t no = 0; [self put:WatchSent bytes:[NSData dataWithBytes:&no length:1]]; }
+    [self comes];
+    [self state];
+}
 - (void)comes {
     _coming = CACurrentMediaTime() + ComingFor;
     // Its time is over: an unlock that waits goes on.
