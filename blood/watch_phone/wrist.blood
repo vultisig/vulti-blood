@@ -342,7 +342,7 @@ fn Phone.take_back(mut p: Phone) {
         if p.offers[i].purpose == SYNC { p.end_offer(i) } else { i += 1 }
     }
 }
-fn Phone.end_offer(mut p: Phone, i: u64) { let .Some(o) = move taken(mut p.offers, i) else { return }; p.unsaid(o.sid); let t = o.text; std.text.zeroize(mut t); app.call.end(o.half) }
+fn Phone.end_offer(mut p: Phone, i: u64) { let .Some(gone) = move taken(mut p.offers, i) else { return }; let o = gone; p.unsaid(o.sid); std.text.zeroize(mut o.text); app.call.end(o.half) }
 /// The watch app came to the front.
 fn Phone.reached(mut p: Phone, now: u64) needs { Own, key_shares.Vc } { if !p.pending.is_empty() { let t = p.pending.clone(); let sid = p.adds(); p.say_offer(t, sid) } else { p.connect(now) } }
 /// The watch's app is in front now, and may have been only awake when it got the offer that still stands: then it took no notice of it. It is said again, unless
