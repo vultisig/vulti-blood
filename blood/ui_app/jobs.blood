@@ -241,6 +241,7 @@ fn App.hear(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     app.exchange.turn(mut s)
     for t in move std.mem.replace(mut s.left_asks, []) { app.host.Host.leave(t) }
     look_gone(mut s)
+    app.sharing.let_go(mut s)
     keep_style(mut s)
     for a in mut s.asks {
         if move std.mem.replace(mut a.job, .None) is .Some(j) { a.ticket = app.host.Host.start(move j) }

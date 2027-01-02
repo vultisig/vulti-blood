@@ -6,6 +6,8 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[2]; w = Path(sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()); w.mkdir(exist_ok=True); bad = n_ok = 0
 sys.dont_write_bytecode = True; sys.path.insert(0, str(root / "release")); import mac
 base = {k: v for k, v in os.environ.items() if k not in ("VB_TRIAL", "VB_DRY_RUN", "REPLACES_RELEASED", "VB_OVER_INSTALLED", "VULTI_TEAM", "VB_FOR", "VULTI_REVIEWED", "VB_REHEARSAL", "VB_RELEASE")} | {"VB_KIND": "release", "VB_GATE": "1", "VULTI_CHROME_ID": "-", "VULTI_EDGE_ID": "-", "PYTHONDONTWRITEBYTECODE": "1"}
+# A red .icns: brand-broken.py's.
+made = {"__file__": str(root / "checks/brand-broken.py")}; exec((root / "checks/brand-broken.py").read_text().split("\nBROKEN = [")[0], made); RED = made["icns"]()
 SETS = {"Vulti Blood": {"VULTI_TEAM": "AB12345678"}, "Vulti Upgrade Test": {"VB_TRIAL": "upgrade", "VB_DRY_RUN": "yes", "VULTI_TEAM": "243DQ8379V"},
         "Vulti": {"REPLACES_RELEASED": "yes", "VULTI_TEAM": "5BP27CHH4Y", "VULTI_APP_NAME": "Vulti", "VULTI_BUNDLE_ID": "org.vulti.app", "VULTI_HOST_NAME": "com.vulti.host"}}
 version = dict(l.split("=", 1) for l in (root / "release/version").read_text().splitlines() if l[:1].isalpha())
@@ -75,12 +77,9 @@ for name, env in SETS.items():
     r = run(env, "sh", "mac/ui-shell/bundle.sh", *lab, "--entitlements", d / "sign/VultiApp.entitlements", "--out", d / "out"); ok(f"{name}: bundle.sh", r.returncode == 0, r.stdout + r.stderr)
     for x in ("VultiSafari", "VultiAutoFill"): (d / f"sign/{x}.entitlements").write_bytes(plistlib.dumps(mac.entitlements(n, True)[x]))
     good = d / f"out/{name}.app"
-    # The icons that Xcode's compiler makes on a Mac: the red ones; the gold, of the build in the released app's place and of its dry run, is a picture, and bundle.sh has laid it.
-    for x in ("", "PlugIns/VultiSafari.appex/Contents/", "PlugIns/VultiAutoFill.appex/Contents/"):
-        at = good / "Contents" / x / "Resources/AppIcon.icns"; at.parent.mkdir(parents=True, exist_ok=True)
-        if name == "Vulti Blood": shutil.copyfile(root / "mac/ui-shell/LabRed.icns", at)
-        elif x: shutil.copyfile(root / "release/gold/mac/ui-shell/LabRed.icns", at)
-    ok(f"{name}: bundle.sh lays the gold icon itself", name == "Vulti Blood" or (good / "Contents/Resources/AppIcon.icns").is_file())
+    # plugins.sh lays the extensions' icons, as bundle.sh does the app's.
+    for x in ("VultiSafari", "VultiAutoFill"): at = good / f"Contents/PlugIns/{x}.appex/Contents/Resources/AppIcon.icns"; at.parent.mkdir(parents=True, exist_ok=True); shutil.copyfile(root / "mac/ui-shell/AppIcon.icns", at)
+    ok(f"{name}: bundle.sh lays the icon itself", (good / "Contents/Resources/AppIcon.icns").is_file())
     c, said = check(env, good, d / "sign"); ok(f"{name}: as it is built, with the entitlements beside it (bundle.sh's own for the app)", c == 0, said)
     # As release/mac-sign.sh leaves it.
     signed = d / f"signed/{name}.app"; shutil.copytree(good, signed); lay(signed, n["TEAM"])
@@ -121,7 +120,7 @@ for name, env in SETS.items():
         "open transport": (good, lambda a: change(a / SA, NSAppTransportSecurity={"NSAllowsArbitraryLoads": True}), "NSAppTransportSecurity"),
         "no notices": (good, lambda a: shutil.rmtree(a / "Contents/Resources/Notices"), "THIRD-PARTY-NOTICES.md"),
         "the tests' driver": (good, wr(AP, program(n["ID"], text=words + b"walk FOLDER SCRIPT", ents=mac.entitlements(n, False)["VultiApp"])), "walk FOLDER"),
-        "the other look's icon": (signed, lambda a: shutil.copyfile(root / ("release/gold" if name == "Vulti Blood" else "") / "mac/ui-shell/LabRed.icns", a / "Contents/Resources/AppIcon.icns"), "set's, not"),
+        "a red icon": (signed, wr("Contents/Resources/AppIcon.icns", RED), "not gold"),
         "no icon for AutoFill": (good, lambda a: (a / "Contents/PlugIns/VultiAutoFill.appex/Contents/Resources/AppIcon.icns").unlink(), "icons found"),
         "the builder's name": (good, wr(AP, program(n["ID"], text=words + b"/Users/somebody/src/a.c", ents=mac.entitlements(n, False)["VultiApp"])), "person's folder"),
         "the direct way": (good, wr(AP, program(n["ID"], text=words + b"iroh may go directly", ents=mac.entitlements(n, False)["VultiApp"])), "iroh may go"),

@@ -734,6 +734,9 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 109. **The iPhone app's size, for 27.8, after 108 and the phone's update; in place of 102's (b) to (d).** (a) *Head 1,* `vulti-wip/ios-size`, `d706b89a8f09bda2af167e0799b705e684099c5f`: one list of linker flags for the Xcode project too, and the strip before signing. `scripts/test-now/iphone.sh`, `sh ios/lab/check.sh <vulti checkout>`, start, unlock, AutoFill, share once each in the simulator; the whole app's size and 102 (a)'s list of files. (b) *Head 2,* `vulti-wip/ios-one`, `180d532fda3953aac8c6dc50170ac6d79460c688` (holds head 1): one library for app, AutoFill and share. No linker warning about the extensions; AutoFill and share each five times, head 1 against head 2: memory, and time from tap to first page; the app's start the same way. Slower to the eye: it does not land. A simulator for the first look; the phone only on the owner's yes.
 
+110. **27.7 FOR THE PHONE: BUILD AND SIGN FROM `70a8bac23dd02d951f0ca39ee151d07724487d35` (`vulti-wip/landing-27-7b`), FIRST IN LINE BESIDE 108 (a); INSTALL NOTHING.** HEAD and PROGRAM are both this commit. It is the frozen program of 108 and five files of scripts and checks (the mended last check, the mapped folders, `-Wl,-S` for the watch app); the security session's yes is for it. As in 99 (b) and 103: the owner's names and team as given in your session, `OLD=` the kept 26.9 (9, then 11), no WATCH_KIT. 26.9's core is made once again, in `$W/watch-core-26.9-mapped`, some minutes. New to Xcode: the line `-Wl,-S`; if the check still says "names the folder of whoever built it", send its line. Write here: the script's last lines, commit, number (5407), the four signed checks, both processors, and `grep -rac /Users/` over the app's files (no stop, only to know).
+     *Before the phone, all of it on this program:* 108 (a) with the security session's list: an ordinary start AND one over 26.9 (the page comes out from under the cover), the switcher's picture, a lock over the app, 26.9 over it again at 5407.1, 27.7 again; logins counted each time; the watch's pair. Then the way back built and signed at 5407.1. **When all of that is green, write "READY FOR THE OWNER" here.**
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
@@ -1450,3 +1453,24 @@ simulator, iPhone-like build, test vault; once each.
 - **(e)** Moved into another folder: found there and deleted, "The CSV is gone." Deleted by hand in Files, so in Recently Deleted: taken out of there too, "The CSV is gone." Gone altogether (removed from outside): "... is still there. Delete it in Files yourself, also under Recently Deleted." That is not true then, though it errs on the safe side.
 - **(f)** The file made immutable from outside: the sentence with its name, word for word, and the file is there.
 - **(g)** New key, both copies saved and checked, the app ended on the backup page, opened with the new key: "keep both pictures" is there; after the backup "New key checked" with its advice.
+
+**105 to 108 (a): 27.7 (5407) over 26.9, back, and again, in the simulators (Blood iOS, 2 January, 10:43 local).** Program c50c17b37 with scratch names `org.vulti.blood.upgrade`, a pair of iPhone (iOS 27.2) and watch, made-up data, two vaults, 26.9's watch app carried inside with our number. Two changes of the scratch build alone: simulated Face ID and real pickers, and `bbffd59f7` (the simulator's fourteen seconds). Every start by the icon, every leaving by Home.
+
+| Step | Seen |
+|---|---|
+| 26.9 (11) → 27.7 | installed: 48 of 48 files same. Page drawn with both vaults, though iOS keeps 26.9's session (`SwiftUI.AppSceneDelegate`) |
+| first start | new: `had-vault`, `help.seen.howItWorks`, and in `homes/1` `roster.lock`, `vault.copy`, `vault.lock`; changed: `homes/1/roster.json`, `device-name` |
+| teal vault, by the watch | "Opened with your watch". CSV: 20 of 20 logins same |
+| gold vault, by the picture key | CSV: 21 of 21 same, one of them with its one-time code; the save made while locked joined (22); the card is listed; the 700 KB file exported, same SHA-256 |
+| switcher's picture, vault open | the plain cover |
+| away and back; device locked and back | the page comes out from under the cover, both times |
+| 27.7 → 26.9 (5407.1) | 87 of 87 files same by the install. Drawn. Teal by the watch: 20 of 20, and the login made in 27.7 |
+| 26.9 (5407.1) → 27.7 again | 87 of 87 same. Drawn. Teal by the watch: 20 of 20, the login made in 27.7 and the one made in 26.9 |
+| 26.9 (9) → 27.7 | 87 of 87 same. Drawn. Not unlocked in this step |
+
+- On 6af9c8605, whose `main.m` is the same: notice, adopt, connect once, after 3 s one page in one window, over 26.9 (11), on a clean install and on a second start. 27.6 without the mend: black over 26.9 (11).
+- **Delete CSV fails in 27.7 ("Failed", the file stays)**, as known: its mend is not in it. No CSV is exported on the phone until the build that has it.
+- The watch: 27.6 without a watch app took 26.9's off the watch. Its key piece stayed in the watch's keychain: with the app back it opened the teal vault.
+- The simulator's own ways, the same with 26.9: the watch gets no newer app by itself (put on by `simctl`), and after an install on the phone iOS says for a while that the watch has no app. The phone then does not ask the watch, and says "Your watch didn't answer". Seen 3 times with 27.7, each gone once the watch app was put on again.
+- **Not run on 27.7:** AutoFill and share, the gold vault after the way back, swipe-away before the update, a restart of the simulator, a file opened from Files, an otpauth link that starts the app. While the app runs, such a link went to Apple's Passwords, which is the system's choice there. The simulator has no Secure Enclave, no check of a lower number, no arm64_32.
+- 99 and 110, the phone's build: 27.6 was built and signed from 74d067a48 and stopped at the last check (arm64_32's core), a false alarm mended since; it is not for installing. 27.7 waits for the owner's word. Nothing was installed on a phone.

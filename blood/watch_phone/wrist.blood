@@ -19,6 +19,8 @@ pub service Own {
 /// `CosignPhone.offerWait`, `Cosign.wait`, and how long a person's device may take over each step of an adding (ms).
 const OFFER_WAIT: u64 = 8000
 pub const WAIT: u64 = 3000
+/// `Cosign.wait` between two simulators, where a message takes over a second.
+pub const WAIT_SIMULATED: u64 = 14000
 const AGAIN: u64 = 1000
 /// A watch that took the ask with its app closed waits for its wearer's tap so long ("held").
 pub const HELD: u64 = 30000
@@ -124,6 +126,8 @@ pub struct Phone {
     connect_at: u64 = 0
     /// The watch took the link without its app in front, and says so first: an answer takes as long as a tap does.
     held: bool = false
+    /// Said by the host: this is a simulator.
+    simulated: bool = false
     pieces: Vec<u8> = []
     unlocking: Vec<Unlocking> = [], coding: Vec<Coding> = [], adding: Vec<Adding> = []
 }
@@ -262,7 +266,7 @@ pub fn Phone.heard(mut p: Phone, m: [u8], now: u64) needs { Own, key_shares.Vc }
         6 => if p.held { p.held = false; if !p.unlocking.is_empty() { p.news.push(.Refused) }; p.no_unlock(); if !p.coding.is_empty() { p.no_code() } } else { p.news.push(.Declined) }
         // Nothing but more time, once for an ask: this comes outside a session, so anybody on the link could say it, and again and again.
         7 => {
-            if !p.held && !p.unlocking.is_empty() { p.news.push(.Held) }
+            if !p.held { p.news.push(.Held) }
             p.held = true
             if !p.unlocking.is_empty() { p.unlocking[0].until = p.unlocking[0].asked + HELD }
             if !p.coding.is_empty() { p.coding[0].until = p.coding[0].asked + HELD }
@@ -630,7 +634,7 @@ fn Phone.say(mut p: Phone, move o: app.link.Out) -> bool {
 /// Whether a live co-signer has a share of this epoch: only then is it worth asking.
 pub fn Phone.can_unlock(p: Phone, epoch: u32) -> Option<str> { for k in p.known { if k.epoch == epoch { return .Some(k.name.clone()) } }; .None }
 
-fn Phone.patience(p: Phone) -> u64 { if p.held { HELD } else { WAIT } }
+fn Phone.patience(p: Phone) -> u64 { if p.held { HELD } else if p.simulated { WAIT_SIMULATED } else { WAIT } }
 /// Unlock with the watch: `Unlocked` or `NoUnlock` within 3 s. `share`, `vault`: the core's objects of what is opened, the vault or its decoy, asked for
 /// the same way; they stay until then. `mark`: the real vault's, whichever of them it is.
 pub fn Phone.unlock(mut p: Phone, share: u64, vault: u64, epoch: u32, mark: str, now: u64) needs { Own, key_shares.Vc } {

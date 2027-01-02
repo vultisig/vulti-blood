@@ -33,9 +33,11 @@ s/synchronized (this) { events.clear(); }//
 s/if (who != 0 \&\& who != owner) return;//
 s/ || prefs().getBoolean(ONCE_ASKED, false)) return;/) return;/
 s/if (m.askNearby()) noted();/if (m.askNearby()) { }/
+s/vain = let ? 3 : 0;/vain = 0;/
 s/events.removeIf(e -> e\[0\] == HEARD);//
 s/if (!d.getAddress().equals(prefs().getString(LAST, null))) prefs/prefs/
 s/if (a\[3\] == 1) w.forget();//
+s/remove(ONCE_ASKED)/clear()/
 s/        quiet(0, null);//
 s/if (adds \&\& !adding) said = null;//
 F
@@ -65,7 +67,7 @@ put('android.content.pm.PackageManager', 'public class PackageManager { public s
 put('android.content.SharedPreferences', '''public class SharedPreferences { public String last; public volatile boolean once;
     public boolean getBoolean(String k, boolean d) { return once; } public SharedPreferences putBoolean(String k, boolean b) { once = b; return this; } public SharedPreferences clear() { last = null; once = false; return this; }
     public String getString(String k, String d) { return last == null ? d : last; }
-    public int writes, addresses; public boolean contains(String k) { return k.equals("asked") ? once : last != null; } public SharedPreferences remove(String k) { last = null; return this; }
+    public int writes, addresses; public boolean contains(String k) { return k.equals("asked") ? once : last != null; } public SharedPreferences remove(String k) { if (k.equals("asked")) once = false; else last = null; return this; }
     public SharedPreferences edit() { writes++; return this; } public SharedPreferences putString(String k, String v) { last = v; addresses++; return this; } public void apply() {} }''')
 put('android.content.Context', '''public class Context { public static final int MODE_PRIVATE = 0;
     public final android.bluetooth.BluetoothManager m = new android.bluetooth.BluetoothManager(); public final android.content.pm.PackageManager p = new android.content.pm.PackageManager();
@@ -100,6 +102,7 @@ put(L + 'AdvertiseSettings', '''public class AdvertiseSettings { public static f
 put(L + 'BluetoothLeAdvertiser', '''public class BluetoothLeAdvertiser { public final java.util.List<String> log = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
     public void startAdvertising(AdvertiseSettings s, AdvertiseData d, AdvertiseCallback c) { log.add("start " + d.u.id); } public void stopAdvertising(AdvertiseCallback c) { log.add("stop"); } }''')
 put('com.vulti.blood.Phone', 'class Phone { static final int WRIST = 40; static final java.util.concurrent.atomic.AtomicInteger told = new java.util.concurrent.atomic.AtomicInteger(); static void tell(int n) { if (n != WRIST) throw new Error(); told.incrementAndGet(); } }')
+put('com.vulti.blood.Place', 'class Place { static boolean own; static boolean released(android.content.Context c) { return own; } }')
 put('com.vulti.blood.Main', 'class Main { int asked; boolean can = true; synchronized boolean askNearby() { asked++; return can; } }')
 put('com.vulti.blood.WristTest', '''import android.bluetooth.*;
 import java.nio.ByteBuffer;
@@ -195,13 +198,19 @@ public class WristTest {
         // A message of the old one that is still on its way: the new one is not told that it arrived.
         turn(true, false); while (true) { e = event(1500); if (e[0] == 20 && (e[1] & 1) == 1) break; } s = watch.last; s.slow = true; Wrist.ask(c, m, new byte[] {2}, mine); Thread.sleep(150);
         turn(9, false, false, false, true); who = 10; turn(false, false); while ((e = event(900)) != null) is(e[0] == 20, "nothing of the old one's sending: " + e[0]);
+        // The watch waits for another phone: the link is let go, and not looked for again until somebody asks here.
+        watch.answers = true; turn(true, false); while (true) { e = event(1500); if (e[0] == 20 && (e[1] & 1) == 1) break; } s = watch.last;
+        Wrist.ask(c, m, new byte[] {8}, new byte[0]); state(2 | 4, "let go for another"); is(s.closed, "closed"); before = watch.tried.get(); Thread.sleep(1400); is(watch.tried.get() == before, "left to the other");
+        call(true); state(1 | 2 | 4, "an ask here has it at once"); turn(false, false); while (event(150) != null) { }
         // A phone that did not add the watch: asked once for as long as the vault has one, whatever it says, in a later app too; not while it is allowed.
         int q = m.asked; once(); Thread.sleep(50); is(m.asked == q, "allowed: no question");
         c.given.clear(); c.prefs.once = false; once(); once(); until(() -> m.asked == q + 1, "asked once"); turn(false, false); Thread.sleep(50);
         Wrist.answered(); Thread.sleep(50); once(); who = 11; turn(false, false); once(); Thread.sleep(80); is(m.asked == q + 1, "a no is an answer: " + (m.asked - q));
         m.can = false; c.prefs.once = false; once(); until(() -> m.asked == q + 2, "it could not be asked"); m.can = true; Thread.sleep(50); once(); until(() -> m.asked == q + 3, "then it is asked again");
         Wrist.answered(); c.given.add("connect"); c.given.add("advertise"); while (event(150) != null) { }
-        is(event(50) == null, "nothing left"); is("01".equals(c.prefs.last), "still its watch"); turn(false, false, true); is(c.prefs.last == null, "the vault has none: forgotten"); int k = c.prefs.writes; turn(false, false, true); is(c.prefs.writes == k, "once");
+        is(event(50) == null, "nothing left"); is("01".equals(c.prefs.last), "still its watch");
+        Place.own = true; c.prefs.once = true; turn(false, false, true); is("01".equals(c.prefs.last) && !c.prefs.once, "in the released app's place its watch stays"); Place.own = false;
+        turn(false, false, true); is(c.prefs.last == null, "the vault has none: forgotten"); int k = c.prefs.writes; turn(false, false, true); is(c.prefs.writes == k, "once");
         System.out.println("wrist: " + checks + " checks, 0 wrong");
         System.exit(0);
     }

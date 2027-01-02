@@ -89,7 +89,7 @@ Panels, the Trash, a kept folder, Photos, text or a code in a picture, a PDF's p
 ## Looks: as the Swift app (39, 41)
 
 - Sizes, paddings, radii, colours, fonts and durations come from the Swift, by file and line, not by eye. Write `// RootView.swift:612` beside the number.
-- They live in `screens/look.blood`: colours in `Ink`, the text styles as constants. What is missing there, ask for or add. No colour, and no glass, anywhere else.
+- They live in `screens/look.blood`: colours in `Ink` (their values in `screens/tones.blood`), the text styles as constants. What is missing there, ask for or add. No colour, and no glass, anywhere else.
 - **One layout for every size.** Take room from the parent (`.Fill`, `max_w`) or from `s.w` and `s.h`; never a number for one device. Portrait only.
 - Tests: `for size in app.walk.SIZES { w.resize(size.0, size.1); ... }`: the smallest, the default, tall, wide, and text at 1.6 and 0.75. `w.outside()` is what is cut off at the sides; `w.frame("text")` gives x, y, w, h to compare with the Swift's numbers.
 - A script that brings the screen to its state goes into `scripts/look/<state>.txt`, by the names of `reports/handoff/mac/ui/reference/`.

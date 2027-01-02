@@ -107,7 +107,7 @@ pub layer Clerk(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.h
                 defer b.zeroize()
                 std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { if f.get("panel/broken").is_some() { return "failed" }; f.set("gallery/$name", b); "yes" })
             }
-            .Trash { path } => std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { if f.get("panel/broken").is_none() && f.take(path).is_some() { "yes" } else { "no" } })
+            .Trash { path, place: _ } => std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { if f.get("panel/broken").is_some() { "failed" } else if f.take(path).is_some() { "yes" } else { "no" } })
             .Folder { .. } => std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { if f.get("panel/folder") is .Some(b) { "folder ${std.text.from_utf8_lossy(b)}" } else { "closed" } })
             .Write { bookmark, name, bytes } => {
                 let b = move bytes
@@ -149,6 +149,10 @@ pub layer Clerk(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.h
     fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
     fn now(ask: app.host.Now) -> app.host.Said {
         if ask is .Boot { return app.host.standing() }
+        if ask is .LetGo {
+            std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("clerk/let go", std.bytes.of_str("${(std.num.parse_u64(std.text.from_utf8_lossy(f.get("clerk/let go") ?? [])) ?? 0) + 1}")))
+            return .Yes
+        }
         if ask is .Calendar { .. } { return std.sync.Shared.with_mutex<app.device.Files, app.host.Said>(files, |mut f: app.device.Files| -> app.host.Said { if f.get("panel/day") is .Some(b) { .Text { text: std.text.from_utf8_lossy(b) } } else { .No } }) }
         .No
     }

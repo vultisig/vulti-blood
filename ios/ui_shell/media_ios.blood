@@ -22,7 +22,7 @@ pub shareable service Decoder {
 pub layer AppleDecoder: Decoder needs { std.sys.Fs, objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.listed.Kit, ui_shell.wait.Dispatch, objc.BlockSys } {
     fn run(move job: Job) -> Answer {
         provide { objc.DarwinAutoreleasePool, objc.DarwinBlockRuntime } {
-            if job is .Write { .. } || job is .Where { .. } {
+            if job is .Write { .. } || job is .Where { .. } || job is .Trash { .. } {
                 return provide { ui_shell.kept.Files.Live } { backup_with(move job) }
             }
             if is_list(job) { return provide { ui_shell.listed.List.Live } { listed_with(move job) } }
@@ -52,6 +52,11 @@ pub fn backup_with(move job: Job) -> Answer needs { ui_shell.kept.Files } {
             defer bookmark.zeroize()
             if bookmark.is_empty() || !ui_shell.kept.plain_name(name) || name.contains("\0") { return .Failed }
             if ui_shell.kept.Files.write(bookmark, name, bytes) { .Yes } else { .Failed }
+        }
+        .Trash { path: _, place } => {
+            defer place.zeroize()
+            if place.is_empty() { return .Failed }
+            match ui_shell.kept.Files.delete(place) { .Now => .Yes, .Before => .No, .Not => .Failed }
         }
         .Where { bookmark } => {
             defer bookmark.zeroize()

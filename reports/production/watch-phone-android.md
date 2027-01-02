@@ -40,4 +40,4 @@ A watch that says "held" has 30 s from the ask, however often it says so, and wh
 
 AutoFill's sheet over another app does not ask the watch for a code yet.
 
-A watch helps every device of its vault. A phone that joined later is asked for "Nearby devices" once, after it is open, if the vault has a watch; it reaches the watch only if Android has the two paired.
+A watch helps every device of its vault. A phone that joined later is asked for "Nearby devices" once, after it is open, if the vault has a watch; it reaches the watch only if Android has the two paired. That question was not seen on an emulator yet, neither in the vault nor in its decoy, where it has to come just the same.

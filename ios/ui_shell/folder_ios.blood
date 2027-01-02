@@ -9,15 +9,24 @@ extern service Directory {
 
 fn chosen_folder(url: ui_shell.cf.Ref) -> ui_shell.jobs.Answer needs { Directory, Kit, ui_shell.cf.Sys } {
     if !Directory.file(url) || !Directory.directory(url) { return .Failed }
-    if !Kit.start(url) { return .Failed }
-    defer Kit.stop(url)
-    let .Some(path) = ui_shell.cf.url_path(url) else { return .Failed }
+    let .Some((path, bookmark)) = right_to(url, true) else { return .Failed }
     let name = std.path.file_name_in(.Posix, path) ?? return .Failed
-    let .Some(data) = Kit.mark(url, 0, .None, .None, .None) else { return .Failed }
-    let b = std.bytes.Bytes.new()
-    if !ui_shell.cf.read_data(data, mut b) || b.len() == 0 { b.zeroize(); return .Failed }
-    .Folder { path: name.clone(), bookmark: b.into_vec() }
+    .Folder { path: name.clone(), bookmark: move bookmark }
 }
+/// Where it is, and a bookmark by which it is found and may be changed once the picker is gone. `strict`: only what the picker opened to the app; a file in the app's own
+/// folders needs no opening.
+fn right_to(url: ui_shell.cf.Ref, strict: bool) -> Option<(str, Vec<u8>)> needs { Kit, ui_shell.cf.Sys } {
+    let scoped = Kit.start(url)
+    if strict && !scoped { return .None }
+    defer { if scoped { Kit.stop(url) } }
+    let path = ui_shell.cf.url_path(url)?
+    let data = Kit.mark(url, 0, .None, .None, .None)?
+    let b = std.bytes.Bytes.new()
+    if !ui_shell.cf.read_data(data, mut b) || b.len() == 0 { b.zeroize(); return .None }
+    .Some((path, b.into_vec()))
+}
+/// The right to a file that the picker gave or wrote.
+pub fn phone_right(url: ui_shell.cf.Ref) -> Option<(str, Vec<u8>)> needs { std.Unsafe, std.os.Libc } { provide { Kit, ui_shell.cf.Sys } { right_to(url, false) } }
 
 pub fn phone_folder(url: ui_shell.cf.Ref) -> ui_shell.jobs.Answer needs { std.Unsafe, std.os.Libc } {
     provide { Directory, Kit, ui_shell.cf.Sys } { chosen_folder(url) }

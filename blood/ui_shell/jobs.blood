@@ -20,7 +20,8 @@ pub enum Job {
     /// A picture straight into the phone's gallery, with nothing asked: Yes or Failed. Only a phone has it. `bytes` are wiped here afterwards.
     ToPhotos { name: str, bytes: Vec<u8> }
     /// Yes or No: No means that it is where it was.
-    Trash { path: str }
+    /// `path`: as a `Saved` or a `File` gave it. `place`: an iPhone's own, a bookmark of the file that the shell kept in memory (`PhoneSheets.right`).
+    Trash { path: str, place: Vec<u8> = [] }
     /// Over the last one of that name in the kept folder: Yes or No. `bytes` are wiped here afterwards.
     Write { bookmark: Vec<u8>, name: str, bytes: Vec<u8> }
     /// Where a kept folder is now: Text or No.
@@ -229,7 +230,7 @@ fn done(move job: Job, gone: ui_shell.wait.Semaphore, bell: Option<ui_shell.bell
             match how { .Saved => saved(name,path,bytes), .Cancelled => .Cancelled, .Failed => .Failed, .Taken => .Taken }
         }
         .ToPhotos { name: _, bytes } => { let b = move bytes; b.zeroize(); .Failed }
-        .Trash { path } => yes(ui_shell.kept.Files.trash(path))
+        .Trash { path, place: _ } => yes(ui_shell.kept.Files.trash(path))
         .Write { bookmark, name, bytes } => {
             defer bytes.zeroize()
             yes(ui_shell.kept.Files.write(bookmark, name, bytes))

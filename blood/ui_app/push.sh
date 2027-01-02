@@ -50,8 +50,8 @@ python3 "$root/release/file_names.py" > "$ws.names" || { grep '^file_names' "$ws
 sh "$root/checks/push-hold.sh" || { echo "push: a held tree may go out by another's word" >&2; exit 1; }
 # One place names the compiler, and everything that builds Blood refuses another (scripts/compiler-check.sh; seconds).
 sh "$root/scripts/compiler-check.sh" || { echo "push: something builds with another compiler than release/pins'" >&2; exit 1; }
-# Every icon and the app's own mark are Vulti Blood's red shield (decision 90): under a second.
-sh "$root/checks/brand.sh" || { echo "push: an icon that is not the red shield" >&2; exit 1; }
+# Every icon and the app's own mark are the released app's gold shield (decision 110): under a second.
+sh "$root/checks/brand.sh" || { echo "push: an icon that is not the gold shield, or a red that is left" >&2; exit 1; }
 # What the Windows runs compile first of all, against stand-ins: a call of system.c that has none there would end each of them in the build.
 bash "$root/checks/windows/activation.sh" || { echo "push: checks/windows/activation.sh" >&2; exit 1; }
 # Every text is in all ten languages. VULTI_SRC: the clone of the released app, beside Blood's.

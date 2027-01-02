@@ -93,6 +93,7 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, web: std.sync.Sh
             .Joins => can_join(desk)
             // Minimised, or on Wayland not in sight at all, where the desktop says so.
             .Hidden => yes(Opener.out_of_sight() == 1)
+            .LetGo => .Yes
             .ByProcessor => yes(Opener.drawn_by_cpu() == 1)
             .CameraShot { camera } => shot(desk, camera.number())
             .CameraPreview { camera } => preview(desk, camera.number())
@@ -301,7 +302,7 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
                 .Nobody => .Failed
             }
         }
-        .Trash { path } => if app.trash_linux.put(data, path) { .Yes } else { .No }
+        .Trash { path, place: _ } => if app.trash_linux.put(data, path) { .Yes } else { .No }
         .Where { bookmark } => app.folder_desktop.run(.Where { bookmark: move bookmark })
         .AskToNotify => .Yes
         .Code { image } => app.picture_desktop.run(.Code { image: move image })

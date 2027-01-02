@@ -18,10 +18,12 @@ if (list.length < 30) throw new Error(`only ${list.length} lines read`);
 // The same whatever the order of the names is.
 const plain = (x) => (Array.isArray(x) ? x.map(plain) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, plain(x[k])])) : x), same = (x) => JSON.stringify(plain(x));
 
+// What a helper starts the app for (native_host.blood, starts_app; safari.blood). Nobody pressed anything for what a page or the open popup asks by itself: none of those may.
+const mayStart = (m) => !String(m.type).startsWith("agent-") && m.type !== "code-ask-status" && !(m.type === "status" && "wait" in m);
 const POPUP = "chrome-extension://vulti/popup.html";
 function world(code, lines, url, page = {}) {
   let now = 1766700000000, timers = [], n = 0, onMessage;
-  const w = { sent: [], done: [], none: [] }, session = new Map(), copy = (x) => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
+  const w = { sent: [], done: [], none: [], starts: [] }, session = new Map(), copy = (x) => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
   const tab = { id: 7, windowId: 1, url, active: true, status: "complete" };
   w.tab = tab;
   class At extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } }
@@ -30,6 +32,7 @@ function world(code, lines, url, page = {}) {
     runtime: { lastError: undefined, getURL: (p) => "chrome-extension://vulti/" + p, onMessage: { addListener: (f) => { onMessage = f; } }, onInstalled: event, onStartup: event,
       sendNativeMessage(host, m, reply) {
         w.sent.push(copy(m));
+        if (w.alone && mayStart(m)) w.starts.push(copy(m));
         const line = lines.find((l) => same(l.m) === same(m));
         if (!line) w.none.push(copy(m));
         queueMicrotask(() => reply(line ? copy(line.r) : { ok: false, error: "not in the list" }));
@@ -57,8 +60,8 @@ function world(code, lines, url, page = {}) {
     for (let i = 0; i < 4000; i++) { await settle(); if (got && last === null) last = end(); timers.sort((x, y) => x.at - y.at); const t = timers[0]; if (got && (!t || t.at > last)) { now = Math.max(now, last); break; } if (t) { timers.shift(); now = Math.max(now, t.at); t.f(); } else if (i > 3900) throw new Error("no answer"); }
     return r; };
   const send = (m, from, more) => run(new Promise((yes) => { if (onMessage(m, from, yes) !== true) yes(undefined); }), more);
-  w.popup = async (m, more) => { const r = await send({ on: new URL(tab.url).hostname, ...m }, { url: POPUP }, more); w.done.push([m.type, copy(r)]); return r; };
-  w.page = (m, more) => send(m, { tab: { ...tab }, frameId: 0, url: tab.url, documentId: "d" }, more);
+  w.popup = async (m, more) => { w.alone = m.type === "locked?"; const r = await send({ on: new URL(tab.url).hostname, ...m }, { url: POPUP }, more); w.done.push([m.type, copy(r)]); return r; };
+  w.page = (m, more) => { w.alone = true; return send(m, { tab: { ...tab }, frameId: 0, url: tab.url, documentId: "d" }, more); };
   return w;
 }
 
@@ -80,6 +83,7 @@ const WALKS = {
   async search(go) { const w = go(AT); await w.popup({ type: "find", query: " bank " }); await w.popup({ type: "fill-found", username: "dan", password: "pw-d", site: "other.example", mark: M }); },
   async save(go) { await go(AT).popup({ type: "save", username: "new", password: "typed-1" }); },
   async save_page(go) { const w = go(AT); await w.page({ type: "submitted", username: "new", password: "typed-1" }); await w.popup({ type: "save-pending" }); },
+  async save_next_page(go) { const w = go(AT); await w.page({ type: "submitted", username: "new", password: "typed-1" }); await w.page({ type: "page" }); },
   async edit(go) { await go(AT).popup({ type: "edit", username: "alice", newUsername: "alma", password: "pw-2", newSite: "new.example", mark: M }); },
   async code_key(go) { await go(AT).popup({ type: "add-code", username: "alice", text: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", mark: M }); },
   async code_picture(go) { await go(AT).popup({ type: "add-code", username: "" }); },
@@ -103,7 +107,7 @@ const told = (all) => same(all.map(({ name, done, sent, fell }) => ({ name, done
 /** What is wrong with that worker. */
 async function faults(code) {
   const all = await walk(code, list), out = [], sent = new Set(all.flatMap((w) => (w.sent || []).map(same)));
-  for (const w of all) { if (w.fell) out.push(`${w.name}: ${w.fell}`); for (const m of w.none || []) out.push(`${w.name}: not in the list: ${JSON.stringify(m)}`); }
+  for (const w of all) { if (w.fell) out.push(`${w.name}: ${w.fell}`); for (const m of w.none || []) out.push(`${w.name}: not in the list: ${JSON.stringify(m)}`); for (const m of w.starts || []) out.push(`${w.name}: nobody asked, and the app would be started: ${JSON.stringify(m)}`); }
   for (const l of list) if (!sent.has(same(l.m))) out.push(`never sent: ${JSON.stringify(l.m)}`);
   return { all, out };
 }

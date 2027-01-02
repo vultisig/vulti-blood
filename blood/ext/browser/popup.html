@@ -4,28 +4,30 @@
     <meta charset="utf-8" />
     <title>Vulti</title>
     <style>
-      /* The app's colours (blood/ui_app/screens/look.blood `ink`): red actions on its paper. The line is the card's own, a shade on: the app's lies on another ground. */
+      /* The app's colours (blood/ui_app/screens/tones.blood): gold actions on its paper. The line is the card's own, a shade on: the app's lies on another ground. */
       :root {
         color-scheme: light dark;
-        --bg: #fef5f6; --fg: #392628; --muted: #5a4749; --line: #e6d0d1;
-        --card: #f6e1e2; --field: #fffbfc;
-        --accent: #b3122a; --on-accent: #fff7f7; --tonal: #ffb3b3; --on-tonal: #5f0a17;
-        --error: #8b1d8f;
+        --bg: #fff8f4; --fg: #3a3125; --muted: #544a3f; --line: #e9dccb;
+        --card: #f7ecdf; --field: #ffffff;
+        --accent: #7d581d; --on-accent: #fff8f2; --tonal: #ffdeb4; --on-tonal: #644206;
+        --error: #a73b21;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #120809; --fg: #efd5d7; --muted: #bfa9ab; --line: #2d1f20;
-          --card: #1e1112; --field: #190f10;
-          --accent: #ff4a55; --on-accent: #26000a; --tonal: #7a1020; --on-tonal: #ffdad9;
-          --error: #f0a0f5;
+          --bg: #120d08; --fg: #f3e3d1; --muted: #b7a998; --line: #2d2419;
+          --card: #1f1810; --field: #18120b;
+          --accent: #e9c088; --on-accent: #3f2c0a; --tonal: #4a3820; --on-tonal: #ffdeb4;
+          --error: #f97758;
         }
       }
       /* The vault colours (docs/SPEC.md 6.37): a device with two vaults gives
          each one of these eight; the accents are the app's own (blood/ui_app/screens/orbit_art.blood
          `vault_colour`; mac/ui-shell/extension/test.sh checks they match). Each has an accent and the
          text on it, and on the body the paper, text, cards and lines tinted with it.
-         Any other name is red, as a device's first vault is. */
-      [data-vault] { --vault: #b3122a; --on-vault: #fff7f7; }
+         Any other name is gold, as a device's first vault is. */
+      [data-vault] { --vault: #7d581d; --on-vault: #fff8f2; }
+      [data-vault="red"] { --vault: #a93830; --on-vault: #fff8f7; }
+      body[data-vault="red"] { --bg: #fff8f7; --fg: #422d2c; --muted: #715958; --card: #fbebe9; --line: #ead6d5; --field: #ffffff; }
       [data-vault="gold"] { --vault: #7d581d; --on-vault: #fff8f2; }
       body[data-vault="gold"] { --bg: #fff8f4; --fg: #3a3125; --muted: #695d4f; --line: #e9dccb; --card: #f7ecdf; --field: #ffffff; }
       [data-vault="teal"] { --vault: #206967; --on-vault: #e9fdfd; }
@@ -41,7 +43,9 @@
       [data-vault="grey"] { --vault: #5c5f66; --on-vault: #f9f9fa; }
       body[data-vault="grey"] { --bg: #f9f9fa; --fg: #323234; --muted: #5e5f60; --card: #edeeef; --line: #dadadc; --field: #ffffff; }
       @media (prefers-color-scheme: dark) {
-        [data-vault] { --vault: #ff4a55; --on-vault: #26000a; }
+        [data-vault] { --vault: #e9c088; --on-vault: #563b0f; }
+        [data-vault="red"] { --vault: #eebab7; --on-vault: #78211b; }
+        body[data-vault="red"] { --bg: #160b0a; --fg: #f5e1df; --muted: #bda6a4; --card: #241514; --line: #311f1e; --field: #1d100f; }
         [data-vault="gold"] { --vault: #e9c088; --on-vault: #563b0f; }
         body[data-vault="gold"] { --bg: #120d08; --fg: #f3e3d1; --muted: #b7a998; --line: #2d2419; --card: #1f1810; --field: #18120b; }
         [data-vault="teal"] { --vault: #69d8d4; --on-vault: #124846; }
@@ -57,7 +61,7 @@
         [data-vault="grey"] { --vault: #c5c7cb; --on-vault: #3e4045; }
         body[data-vault="grey"] { --bg: #0e0e0e; --fg: #e5e5e7; --muted: #aaabad; --card: #19191a; --line: #232324; --field: #131314; }
       }
-      /* Two vaults: the whole popup wears the colour of the one in front where it was red. */
+      /* Two vaults: the whole popup wears the colour of the one in front where it was gold. */
       body[data-vault] { --accent: var(--vault); --on-accent: var(--on-vault);
         --tonal: color-mix(in srgb, var(--vault) 20%, var(--bg)); --on-tonal: var(--fg); }
       * { box-sizing: border-box; }

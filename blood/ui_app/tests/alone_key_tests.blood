@@ -606,6 +606,57 @@ fn t12() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.ca
     }
 }
 
+/// The slot of `name` loses its whole box, as an older build drops it, or only what it says of the key before.
+fn strip(name: str, whole: bool) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    if whole { drop_box(name)?; return }
+    let g = app.stored.find(name)?
+    let .Some(v) = move g.vault else { fail app.call.Fault { tag: app.call.OTHER, why: "no vault" } }
+    defer v.end()
+    for i in 0..v.others.len() { if v.others[i].0 == "alone" { assert v.others[i].1.contains(",\"again\":1"); v.others[i].1 = v.others[i].1.replace(",\"again\":1", "") } }
+    v.save()?
+}
+fn after_new_key(name: str, key: u64, now: u64) -> bool needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let o = opened(name, key, now)?
+    defer o.end()
+    o.stored.owes_after_new_key()
+}
+
+test "an older build wrote one of the two slots after a new key: with the vault's next opening both say again that the old picture is to be kept" { provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { t_again()? }) } }
+fn t_again() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let l = lost(NAME, false)?
+        defer l.end()
+        assert !after_new_key(NAME, l.picture, T0 + 20)? && !after_new_key(OTHER_NAME, l.picture, T0 + 21)?
+        let picture = new_key(l.picture, T0 + 30)?
+        defer app.call.end(picture)
+        // The decoy from the first, before any opening of the vault mends it.
+        assert after_new_key(OTHER_NAME, picture, T0 + 35)?
+        let now = T0 + 40
+        for name in [NAME, OTHER_NAME] {
+            for whole in [true, false] {
+                strip(name, whole)?
+                assert after_new_key(NAME, picture, now)? && after_new_key(OTHER_NAME, picture, now + 1)?
+                now += 10
+            }
+        }
+        // The vault's first mark has not reached the decoy either: both are mended in one round, and neither owes one.
+        strip(NAME, false)?
+        let g = app.stored.find(NAME)?
+        let .Some(v) = move g.vault else { fail app.call.Fault { tag: app.call.OTHER, why: "no vault" } }
+        let kept = app.backup.kept(v)
+        kept.mark = .Some(app.backup.Mark { at: now, newest: 0, count: 0 })
+        app.backup.keep(mut v, kept)
+        v.save()?
+        v.end()
+        let o = opened(NAME, picture, now + 1)?
+        o.end()
+        assert owing(picture, now + 2)? == (false, false)
+    }
+}
+
 @tag("slow") @timeout(ms: 180000)
 test "the disk is full at any write of the first mark: after the vault's next opening it is never the decoy alone that owes a backup" { provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { t13()? }) } }
 fn t13() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {

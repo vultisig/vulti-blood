@@ -56,7 +56,7 @@ for what, n in (("in the released app's place", real), ("in the rehearsal", name
 
 # The dry run of the release kind: what it is called, and that it is one only where all three words say so.
 dry = dict(VB_KIND="release", VB_TRIAL="upgrade", VB_DRY_RUN="yes")
-r = run("release/names.py", "--all", **dry); ok("the dry run of the release kind has the rehearsal's names, and no other", r.returncode == 0 and dict(l.split("=", 1) for l in r.stdout.splitlines()) == {**names, "PICTURED": ""})
+r = run("release/names.py", "--all", **dry); ok("the dry run of the release kind has the rehearsal's names, no other, and the gold of the build that it tries", names["LOOK"] == "red" and r.returncode == 0 and dict(l.split("=", 1) for l in r.stdout.splitlines()) == {**names, "PICTURED": "", "LOOK": "gold"})
 for what, e in (("a test build", {**dry, "VB_KIND": "test"}), ("another trial", {**dry, "VB_TRIAL": "screens"}), ("the released app's place", {**take, **dry})): r = run("release/names.py", "--say", "ID", **e); ok(f"there is none for {what}", r.returncode != 0 and "VB_DRY_RUN" in r.stderr)
 r = run("release/names.py", "--say", "ID", VB_KIND="release", VB_TRIAL="upgrade"); ok("a release build without the word keeps its own name", r.stdout.strip() == "org.vulti.blood")
 def made(kind, e, said):
@@ -67,7 +67,8 @@ def made(kind, e, said):
     return run("release/names.py", "--check", w, **said)
 r = made("release", dry, dry); ok(f"its workspace is told as one: {r.stdout.strip()[-90:]}", r.returncode == 0 and "DRY RUN" in r.stdout)
 r = made("release", dry, {"VB_KIND": "release"}); ok("and is red where nobody asks for one", r.returncode == 1 and "trial" in r.stdout)
-r = made("release", {"VB_KIND": "release"}, dry); ok("a release build is none", r.returncode == 0 and "DRY RUN" not in r.stdout)
+r = made("release", {"VB_KIND": "release"}, dry); said = r.stdout.strip().splitlines(); ok(f"a release build is none: asked about as one it is red, for its look alone ({said[-1][-60:] if said else ''})", r.returncode == 1 and len(said) == 1 and "LOOK is ['red']" in said[0] and "DRY RUN" not in r.stdout)
+r = made("release", {"VB_KIND": "release"}, {"VB_KIND": "release"}); ok("and as what it is it is green", r.returncode == 0 and not r.stdout.strip())
 
 print("broken copies")
 for what, change, script in (

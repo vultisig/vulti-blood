@@ -14,7 +14,12 @@ pub service Files {
     fn write(bookmark: [u8], name: str, bytes: [u8]) -> bool
     /// Into the Trash. False: it is still where it was, and the person must hear that.
     fn trash(path: str) -> bool
+    /// The file of a bookmark, deleted as the released app does it on a phone, and not put into the Trash by us. What a cloud folder's service keeps of it is not known here.
+    fn delete(_place: [u8]) -> Went { .Not }
 }
+
+/// What became of a file that was to be deleted: gone now, gone before it was asked for, or there still, as far as the app can see.
+@derive(Copy, Eq) pub enum Went { Now, Before, Not }
 
 extern service Kit {
     @objc_class("NSURL") priv fn url_class() -> objc.ObjcClass
@@ -23,7 +28,7 @@ extern service Kit {
     @objc("new") priv fn make(c: objc.ObjcClass) -> Option<ui_shell.cf.Own>
     @objc("fileURLWithPath:") priv fn file(c: objc.ObjcClass, path: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
     @objc("bookmarkDataWithOptions:includingResourceValuesForKeys:relativeToURL:error:") priv fn mark(u: ui_shell.cf.Ref, how: u64, keys: Option<ui_shell.cf.Ref>, from_: Option<ui_shell.cf.Ref>, error: Option<ui_shell.cf.Ref>) -> Option<ui_shell.cf.Ref>
-    @objc("URLByResolvingBookmarkData:options:relativeToURL:bookmarkDataIsStale:error:") priv fn find(c: objc.ObjcClass, data: ui_shell.cf.Ref, how: u64, from_: Option<ui_shell.cf.Ref>, stale: Option<ui_shell.cf.Ref>, error: Option<ui_shell.cf.Ref>) -> Option<ui_shell.cf.Ref>
+    @objc("URLByResolvingBookmarkData:options:relativeToURL:bookmarkDataIsStale:error:") priv fn find(c: objc.ObjcClass, data: ui_shell.cf.Ref, how: u64, from_: Option<ui_shell.cf.Ref>, stale: Option<ui_shell.cf.Ref>, mut error: Option<ui_shell.cf.Ref>) -> Option<ui_shell.cf.Ref>
     @objc("URLByAppendingPathComponent:") priv fn inside(u: ui_shell.cf.Ref, name: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
     @objc("startAccessingSecurityScopedResource") priv fn start(u: ui_shell.cf.Ref) -> bool
     @objc("stopAccessingSecurityScopedResource") priv fn stop(u: ui_shell.cf.Ref)
@@ -31,11 +36,14 @@ extern service Kit {
     @objc_block("once") priv fn writer(f: ui_shell.cf.Ref -> ()) -> objc.OnceBlock<fn(ui_shell.cf.Ref) -> ()>
     @objc("writeToURL:options:error:") priv fn put(data: ui_shell.cf.Ref, u: ui_shell.cf.Ref, how: u64, error: Option<ui_shell.cf.Ref>) -> bool
     @objc("defaultManager") priv fn manager(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("removeItemAtURL:error:") priv fn remove(m: ui_shell.cf.Ref, u: ui_shell.cf.Ref, error: Option<ui_shell.cf.Ref>) -> bool
     @objc("trashItemAtURL:resultingItemURL:error:") priv fn to_trash(m: ui_shell.cf.Ref, u: ui_shell.cf.Ref, now_at: Option<ui_shell.cf.Ref>, error: Option<ui_shell.cf.Ref>) -> bool
 }
 
 /// `NSFileCoordinatorWritingForReplacing` and `NSDataWritingAtomic`.
 const REPLACING: u64 = 8
+/// `NSFileCoordinatorWritingForDeleting`
+const DELETING: u64 = 1
 const ATOMIC: u64 = 1
 
 pub layer Files.Live: Files needs { std.sys.Fs, Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime, objc.AutoreleasePool } {
@@ -61,6 +69,11 @@ pub layer Files.Live: Files needs { std.sys.Fs, Kit, ui_shell.cf.Sys, ui_shell.w
         objc.with_autorelease_pool() { ok = trashed(path) ?? false }
         ok
     }
+    fn delete(place: [u8]) -> Went {
+        let went = Went.Not
+        objc.with_autorelease_pool() { went = deleted(place) ?? .Not }
+        went
+    }
 }
 
 pub fn plain_name(name: str) -> bool { !name.is_empty() && name != "." && name != ".." && !name.contains("/") }
@@ -77,11 +90,14 @@ fn marked(folder: str) -> Option<Vec<u8>> needs { Kit, ui_shell.cf.Sys } fails {
     if ui_shell.cf.read_data(d, mut b) && b.len() > 0 { .Some(b.into_vec()) } else { .None }
 }
 
-fn resolved(bookmark: [u8]) -> Option<ui_shell.cf.Ref> needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+fn resolved(bookmark: [u8]) -> Option<ui_shell.cf.Ref> needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } { resolved_or(bookmark)?.0 }
+/// Or Foundation's reason, which is the pool's as the address is.
+fn resolved_or(bookmark: [u8]) -> (Option<ui_shell.cf.Ref>, Option<ui_shell.cf.Ref>) needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
     let d = ui_shell.cf.data_over(bookmark)?
-    let u = Kit.find(Kit.url_class(), d.lend(), 0, .None, .None, .None)
+    let why: Option<ui_shell.cf.Ref> = .None
+    let u = Kit.find(Kit.url_class(), d.lend(), 0, .None, .None, mut why)
     ui_shell.cf.end_data(move d, bookmark)
-    u
+    (u, if u is .Some(_) { .None } else { why })
 }
 
 fn found(bookmark: [u8]) -> Option<str> needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
@@ -109,6 +125,25 @@ fn written(bookmark: [u8], name: str, bytes: [u8]) -> bool needs { std.sys.Fs, K
     if scoped { Kit.stop(dir) }
     good
 }
+
+fn deleted(place: [u8]) -> Went needs { std.sys.Fs, Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } fails { ui_shell.cf.Refused } {
+    let (to, why) = resolved_or(place)?
+    let .Some(at) = to else { return if why is .Some(e) { if ui_shell.cf.no_such_file(e) { .Before } else { .Not } } else { .Not } }
+    let .Some(m) = Kit.manager(Kit.files_class()) else { return .Not }
+    let .Some(ok) = ui_shell.wait.Semaphore.new() else { return .Not }
+    let .Some(c) = Kit.make(Kit.coordinator_class()) else { return .Not }
+    defer c.drop()
+    let scoped = Kit.start(at)
+    let b = Kit.writer() { u => if Kit.remove(m, u, .None) { ok.signal() } }
+    Kit.coordinate(c.lend(), at, DELETING, .None, b)
+    objc.once_block_release(move b)
+    // Said to be gone, and looked at while the place is open to the app. Not there, and not by us: only where the app may look.
+    let now = ok.came()
+    let absent = if ui_shell.cf.url_path(at) is .Some(path) { is_absent(path) } else { false }
+    if scoped { Kit.stop(at) }
+    if !absent { .Not } else if now { .Now } else if scoped { .Before } else { .Not }
+}
+fn is_absent(path: str) -> bool needs { std.sys.Fs } { (try std.sys.Fs.lstat(path)) is .Err(std.sys.IoError { kind: .NotFound, .. }) }
 
 fn trashed(path: str) -> bool needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
     let p = ui_shell.cf.text(path)?

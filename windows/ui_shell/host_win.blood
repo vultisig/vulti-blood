@@ -181,7 +181,7 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
             .Remind { oldest, now: _, body } => { Win32.remind(oldest ?? -1, std.bytes.of_str(body), std.bytes.of_str("$root/reminded")); .Yes }
             // Nothing decrypted is written for a look at it, as in the released app here.
             .LookCopy { .. } => .No
-            .LookGone => .Yes
+            .LookGone | .LetGo => .Yes
             // The released app has neither here, and says so nowhere.
             .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .Exchange => .No
             .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } =>

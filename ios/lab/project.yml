@@ -36,7 +36,7 @@ targets:
       - path: words
         type: folder
         buildPhase: resources
-      - path: ../source/mac/ui-shell/AppIcon.icon
+      - path: ../source/ios/ui_shell/Assets.xcassets
       - path: ../source/mac/ui-shell/keys/DeviceKeys.swift
       - path: ../source/ios/ui_shell/main.m
       - path: ../source/ios/ui_shell/WatchSeam.m

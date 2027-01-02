@@ -112,6 +112,10 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     WCSession *s = WCSession.defaultSession;
     BOOL on = s.activationState == WCSessionActivationStateActivated;
     uint8_t bits = (uint8_t)((self.reachable ? 1 : 0) | (on && s.isPaired ? 2 : 0) | (on && s.isPaired && s.isWatchAppInstalled ? 4 : 0));
+#if TARGET_OS_SIMULATOR
+    // A message takes over a second there: `Cosign.wait` of the released app.
+    bits |= 128;
+#endif
     NSMutableData *all = [NSMutableData dataWithBytes:&bits length:1];
     [all appendData:[UIDevice.currentDevice.name dataUsingEncoding:NSUTF8StringEncoding]];
     [self put:WatchState bytes:all];

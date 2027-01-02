@@ -147,8 +147,9 @@ pub fn poll(q: Queue, ticket: u64) -> Option<ui_shell.jobs.Answer> needs { app.P
         }
         if p.kind == .Document || p.kind == .Save {
             let .Some(a) = move app.PhoneSheets.file(p.handle) else { return .None }
+            let right = app.PhoneSheets.right(p.handle)
             stop_sheet(q, ticket)
-            return .Some(move a)
+            return .Some(with_right(q, move a, right))
         }
         if p.kind == .Preview {
             if !app.PhoneSheets.closed(p.handle) { return .None }

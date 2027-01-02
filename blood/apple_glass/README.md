@@ -83,14 +83,13 @@ It covers missing classes, selectors, allocation and layer failures, plus attach
 It also checks which Settings pages draw Back using the app's page types.
 
 Run `BLOOD_SRC=/path/to/apple-blood checks/apple-glass/feedback.sh` from
-the repository root. Expect four tests in debug and four in release
+the repository root. Expect three tests in debug and three in release
 for each platform. The check uses the actual macOS and iOS target declarations
 with the pinned color implementation and a minimal style record. It checks
-the red palette, different dark row colors, hover and press feedback.
-Use the archived Swift images in `reports/handoff/mac/ui/reference` for
-geometry only. They predate the switch from amber to red. The light and
-dark primary colors are `#B3122A` and `#FF4A55` before compositing.
-Compare rendered material against red Swift captures on Apple hardware. It
+hover and press feedback on the gold palette (`screens/tones.blood`), whose
+light and dark primary colors are `#7D581D` and `#E9C088` before compositing.
+Compare rendered material on Apple hardware against the Swift images in
+`reports/handoff/mac/ui/reference`. It
 also checks whether the list exposes Add under a sheet. On a phone,
 open Settings, a form and the scanner at narrow widths. Check the
 lower corners for any part of Add behind Done. Dismiss each sheet
