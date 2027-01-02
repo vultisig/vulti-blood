@@ -1636,6 +1636,7 @@ test "two codes over one held link are two presses with a mark each; a login tha
         t.a.system.watch.phone[0].stop_code()
         t.a.system.wrist.code.wipe()
         t.a.system.wrist.code.of = "another"
+        t.a.system.wrist.numbered = "another"
         go(mut t, mut w, 4)?
         assert w.asked("cosign_code") == 3 && (w.last("cosign_code").maybe("of") ?? second.clone()) != second && w.asked("bye") == b + 1
         t.a.drop_found()
@@ -1664,6 +1665,52 @@ test "two codes over one held link are two presses with a mark each; a login tha
         go(mut t, mut w, 12, 300)?
         assert t.a.open.there() && w.asked("cosign_unlock") == n + 1 && t.a.system.watch.notices.is_empty()
         t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "a code the watch was called for, then another over its link, and the first again: three presses, and each question has the mark of its own call" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for os in [app.os.Os.Ios, .Android] {
+            let w = Wrist.new()?
+            defer w.end()
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            w.keeps = true
+            provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } {
+                let e = app.core_tests.login("elm.example", "eve", "Test-3!elm", "", T0 + 3)?
+                e.quick = true
+                e.totp = .Some(vault.entry.Totp { secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false })
+                t.a.open.save_all([move e], T0 + 3)?
+            }
+            ready(mut t, os, mut w)?
+            w.mute = true
+            state(mut t, PAIRED | APP_)
+            go(mut t, mut w, 2)?
+            get(mut t, "cobalt.example")
+            go(mut t, mut w, 2)?
+            assert t.a.system.watch.called() && w.asked("cosign_code") == 0
+            // An iPhone's notice has the number already (its shell takes it), an Android phone's call has none to say.
+            let called = if os == .Ios { t.a.system.watch.call_number() } else { "" }
+            fronted(mut t)
+            go(mut t, mut w, 5)?
+            kind(mut t, 7)
+            go(mut t, mut w, 2)?
+            // The call and its question are one press.
+            assert w.asked("cosign_code") == 1 && (called.is_empty() || w.last("cosign_code").maybe("of") == .Some(called.clone()))
+            let call = w.last("cosign_code").maybe("of") ?? ""
+            assert !call.is_empty() && called.is_empty() == (os == .Android)
+            // Another login's code over the same link, and the first one's again, with no turn between that shows none.
+            for (site, n) in [("elm.example", 2u64), ("cobalt.example", 3)] {
+                let had = w.last("cosign_code").maybe("of") ?? ""
+                let was = t.a.system.wrist.code.of.clone()
+                get(mut t, site)
+                go(mut t, mut w, 4)?
+                let of = w.last("cosign_code").maybe("of") ?? ""
+                assert w.asked("cosign_code") == n && !of.is_empty() && of != had && t.a.system.wrist.code.of != was
+                assert n == 2 || of != call
+            }
+            t.end()
+        }
     } catch { e => app.devices_tests.told(e) } }
 }
 
@@ -1927,6 +1974,87 @@ test "after an unlock with the key the vault's list offers the watch, once; Turn
         watch(mut t, .NotNow)
         go(mut t, mut w, 2)?
         assert app.system.watch_offer(t.a) == .Nothing
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+/// The vault of that name is locked and opened by its watch, with the second share at hand; what its list offers then, if its watch is lost or there never was one.
+fn opened_offer(mut t: app.two_tests.Two, mut w: Wrist, name: str, lost: bool) -> app.system.Offer needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    locked(mut t, mut w)?
+    do(mut t, .AskUnlock)
+    t.a.typed[app.NAME].set(name)
+    do(mut t, .Submit)
+    go(mut t, mut w, 5, 400)?
+    assert t.a.open.there() && t.a.screen == .Unlocked && t.a.system.cosign.rows.len() == 1
+    if lost { t.a.system.cosign.rows[0].left_out = true } else { t.a.system.cosign.rows = [] }
+    offer_of(mut t)
+}
+fn offer_of(mut t: app.two_tests.Two) -> app.system.Offer { let had = std.mem.replace(mut t.a.key_share, 1); let o = app.system.watch_offer(t.a); t.a.key_share = had; o }
+/// Pressed at that time. `now`: the turn that writes it comes too.
+fn not_now(mut t: app.two_tests.Two, mut w: Wrist, at: u64, now: bool) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let had = std.mem.replace(mut t.a.key_share, 1)
+    t.a.now = at
+    watch(mut t, .NotNow)
+    t.a.system.wrist.off_since = std.num.min(t.a.system.wrist.off_since, at)
+    t.a.key_share = had
+    if now { go(mut t, mut w, 1)? }
+}
+
+test "Not now lasts: the first offer for good, in this vault alone; the one after a loss comes once more with the next day's unlock, not while the list is in use; a disk that refuses it has it at Lock; a watch that is added begins anew" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Android
+        helped(mut t, mut w)?
+        let other = "some other name"
+        let before = T0 + 50 - 86400
+        assert opened_offer(mut t, mut w, NAME, false)? == .First && opened_offer(mut t, mut w, other, false)? == .First
+        // The other one puts it off: this one still has it, on any later day the other has not.
+        not_now(mut t, mut w, before, true)?
+        assert offer_of(mut t) == .Nothing
+        assert opened_offer(mut t, mut w, NAME, false)? == .First && opened_offer(mut t, mut w, other, false)? == .Nothing
+        // It is in the slot at once, and not at Lock alone.
+        assert opened_offer(mut t, mut w, NAME, false)? == .First
+        not_now(mut t, mut w, before, true)?
+        provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } {
+            let f = app.stored.find(NAME)?
+            if move f.vault is .Some(v) { let x = v; assert app.put_off.kept(x) == (app.put_off.Kept { first: true, again: 0, at: 0 }); x.end() } else { assert false }
+        }
+        assert opened_offer(mut t, mut w, NAME, false)? == .Nothing
+        // What was lost is offered all the same. Put off today: not today, and not at midnight.
+        assert opened_offer(mut t, mut w, NAME, true)? == .Again
+        not_now(mut t, mut w, T0 + 50, true)?
+        assert offer_of(mut t) == .Nothing && opened_offer(mut t, mut w, NAME, true)? == .Nothing
+        t.a.now = T0 + 200000
+        assert offer_of(mut t) == .Nothing
+        // Put off yesterday: once more, and then never.
+        t.a.system.wrist.away = app.put_off.Kept { first: true }
+        not_now(mut t, mut w, before, true)?
+        assert offer_of(mut t) == .Nothing && opened_offer(mut t, mut w, NAME, true)? == .Again
+        // The day is the one that the system says, and until it has said it there is no offer.
+        let book = std.mem.replace(mut t.a.words.book, app.dates.open())
+        assert t.a.words.book != 0 && offer_of(mut t) == .Nothing && app.dates.wants(t.a.words.book)
+        app.dates.close(std.mem.replace(mut t.a.words.book, book))
+        assert offer_of(mut t) == .Again
+        // The next turn had no time to write it, or the disk did not take it: it is there at Lock.
+        not_now(mut t, mut w, before, false)?
+        t.a.system.wrist.off_new = false
+        assert opened_offer(mut t, mut w, NAME, true)? == .Nothing
+        // A save that was under way at the press brought its copy, without the field: the next turn puts it in again.
+        t.a.system.wrist.away = app.put_off.Kept { first: true }
+        not_now(mut t, mut w, T0 + 50, false)?
+        app.put_off.keep(mut t.a.open.stored, app.put_off.Kept {})
+        t.a.open.owes = false
+        go(mut t, mut w, 1)?
+        provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } {
+            let f = app.stored.find(NAME)?
+            if move f.vault is .Some(v) { let x = v; assert app.put_off.kept(x) == (app.put_off.Kept { first: true, again: 1, at: T0 + 50 }); x.end() } else { assert false }
+        }
+        // A watch is added: another loss is offered again.
+        app.system.added_again(mut t.a)
+        assert offer_of(mut t) == .Again && opened_offer(mut t, mut w, NAME, true)? == .Again && opened_offer(mut t, mut w, NAME, false)? == .Nothing
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }

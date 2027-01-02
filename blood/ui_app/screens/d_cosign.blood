@@ -46,6 +46,7 @@ fn cosign_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.dev
         }
     }
     if !s.open.there() { s.system.cosign.rows = []; s.system.cosign.parted = []; s.system.cosign.renewed = []; s.system.cosign.refused = []; s.system.cosign.of = 0; no_helping(mut s); return }
+    read_put_off(mut s)
     if s.system.cosign.of != s.open.unlocked {
         s.system.cosign.of = s.open.unlocked
         let hidden: Vec<u8> = if s.open.stored.decoy { s.system.cosign.decoy_removed.clone() } else { [] }
