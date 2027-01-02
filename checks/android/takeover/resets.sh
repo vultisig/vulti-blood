@@ -4,15 +4,11 @@
 #   first   26.9's folder copied back, synced, left alone; then resets under the first start of ours
 #   copy    26.9's folder copied back and a reset at once, sooner and later; ours is switched off and never runs until all is written down
 set -uo pipefail; mode=$2; . "$(dirname "$0")/lib.sh"; ready; B=/data/local/tmp/before; red=0; nr=0; lc=
-keyrows() { u=$(sh_ "stat -c %u $R"); rm -f "$S"/k.db*; for x in "" -wal -shm; do a pull "/data/misc/keystore/persistent.sqlite$x" "$S/k.db$x" > /dev/null 2>&1 || :; done   # alias, row, when it was made
-    python3 - "$S/k.db" "$u" > "$S/$1" 2> /dev/null << 'P'
-import sqlite3, sys, datetime
-c = sqlite3.connect(sys.argv[1])
-for i, alias in c.execute("select id, alias from keyentry where namespace = ? and alias is not null order by alias", (sys.argv[2],)).fetchall():
-    at = [int(d) for (d,) in c.execute("select data from keymetadata where keyentryid = ?", (i,)) if str(d).isdigit() and 1.6e12 < int(d) < 2.6e12]
-    print(alias, i, *(datetime.datetime.utcfromtimestamp(t / 1000).strftime("%H:%M:%S.%f")[:12] for t in at))
-P
-    rm -f "$S"/k.db*; }
+keyrows() { u=$(sh_ "stat -c %u $R")   # alias, row, when Android made it: read on the phone, not from a copy
+    sh_ "sqlite3 /data/misc/keystore/persistent.sqlite \"select e.alias, e.id, m.data from keyentry e left join keymetadata m on m.keyentryid = e.id and typeof(m.data) = 'integer' and m.data between 1600000000000 and 2600000000000 where e.namespace = $u and e.alias is not null order by e.alias, e.id, m.data\"" |
+        python3 -c 'import sys, datetime
+for l in sys.stdin:
+    a, i, t = (l.strip().split("|") + ["", ""])[:3]; print(a, i, datetime.datetime.fromtimestamp(int(t) / 1000, datetime.timezone.utc).strftime("%H:%M:%S.%f")[:12] if t.isdigit() else "")' > "$S/$1"; }
 listen() { [ -z "$lc" ] || { kill "$lc" 2> /dev/null; wait "$lc" 2> /dev/null; }; "$ADB" logcat -b main,system,events,crash -v time > "$S/log-$nr" 2> /dev/null < /dev/null & lc=$!; }
 ran() { grep -hE "am_proc_start.*$P|am_crash.*$P|keystore2.*(elet|enerat)" "$S/log-$nr" | sed -E 's/^([0-9-]+ [0-9:.]+) ./\1/' | cut -c1-210 | tail -6 | sed 's/^/      /'; }
 unlocked() { [ "$(sh_ getprop sys.user.0.ce_available)" = true ]; }
@@ -21,7 +17,7 @@ back_up() { # after a reset: the boot, what lies there while the phone is locked
     if [ -z "$(booted)" ]; then say "  the emulator itself fell: started again"; pkill -9 -f qemu-system || :; sleep 3; rm -f "${AVD_LOCKS:-/nowhere}"/*.lock; $AGAIN > "$S/again" 2>&1 || { echo "it does not come back"; exit 3; }; fi
     for _ in $(seq 90); do [ "$(sh_ getprop sys.boot_completed)" = 1 ] && break; sleep 2; done; nr=$((nr + 1)); a root > /dev/null; sleep 3; a wait-for-device; listen; boot=$(booted)
     w="locked: $(unlocked && echo no || echo yes)"; for _ in $(seq 20); do unlocked && break; sh_ 'input keyevent WAKEUP; sleep 1; wm dismiss-keyguard; sleep 2; input text 1234; input keyevent 66; sleep 3'; done
-    unlocked || { say "  STILL LOCKED after $w: nothing can be read"; exit 3; }; store files-k; prefs prefs-k; keyrows keys-k; say "  after the reset ($w, then opened): $(wc -l < "$S/files-k") files, empty: $(grep e3b0c44298fc "$S/files-k" | cut -c67- | grep -vcE '\.lock$|/moved$|local-only|had-vault|remind-off'), installed: $(sh_ "pm path $P" | grep -c package)"; }
+    unlocked || { say "  STILL LOCKED after $w: nothing can be read"; exit 3; }; store files-k; prefs prefs-k; keyrows keys-k; say "  after the reset ($w, then opened): $(wc -l < "$S/files-k") files, empty: $(grep e3b0c44298fc "$S/files-k" | cut -c67- | grep -vcE '\.lock$|/moved$|local-only|had-vault|remind-off'), user: $(sh_ "dumpsys user" | grep -oE "RUNNING_[A-Z]+" | head -1), installed: $(sh_ "dumpsys package $P" | grep -oE "versionCode=[0-9]+" | head -1), key rows: $(wc -l < "$S/keys-k")"; }
 compare() { # WHAT ALLOWED: against files-0, prefs-0, keys-0
     f=$($2 files-0 files-k | tr '\n' ' '); k=$(gone keys-0 keys-k); n=$(gone keys-k keys-0); p=$(gone prefs-0 prefs-k | cut -c67- | tr '\n' ' ')
     say "  $1: files that differ or are gone: $(echo $f | wc -w), preferences: $(echo $p | wc -w), key rows gone: $(printf %s "$k" | grep -c .), new: $(printf %s "$n" | grep -c .)"

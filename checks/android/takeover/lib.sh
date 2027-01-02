@@ -43,10 +43,7 @@ for l in sys.stdin: sys.stdout.write(re.sub(r"Test-[^\s|,\]]+", lambda x: m(x[0]
 net() { sh_ "cd $R/no_backup; stat -c '%n %s %Y' vulti/tailcat.json; for f in network.bin network-iroh.bin vulti/network.bin vulti/network-iroh.bin; do [ ! -f \$f ] || sha256sum \$f; done" > "$S/$1"; }   # the address of 26.9 with its time, and ours own
 store() { sh_ "cd $R/no_backup/vulti && find . -type f | sort | xargs sha256sum" > "$S/$1"; }          # the released app's files, as they lie there
 prefs() { sh_ "cd $R/shared_prefs && ls | sort | xargs sha256sum" > "$S/$1"; }
-keys() { u=$(sh_ "stat -c %u $R"); a pull /data/misc/keystore/persistent.sqlite "$S/k.db" > /dev/null 2>&1; for x in -wal -shm; do a pull "/data/misc/keystore/persistent.sqlite$x" "$S/k.db$x" > /dev/null 2>&1 || :; done
-    python3 -c 'import sqlite3,sys; [print(*r) for r in sqlite3.connect(sys.argv[1]).execute("select id, alias from keyentry where namespace = ? and alias is not null order by id", (sys.argv[2],))]' "$S/k.db" "$u" > "$S/$1"; rm -f "$S"/k.db*; }
-spoiled() { gone "$1" "$2" | cut -c67- | grep -xFf "$S/theirs" | grep -vxE '(\./homes/[01]/|\./)main\.roster' || :; }   # files of 26.9's that are changed or gone ("theirs": those that lay there before ours ever ran). main.roster may: ours adds a field (vault_sum)
-chosen() { for s in autofill_service credential_service credential_service_primary; do echo "$s $(sh_ settings get secure $s)"; done > "$S/$1"; }   # who fills passwords and keeps passkeys, as the person chose it
+keys() { u=$(sh_ "stat -c %u $R"); sh_ "sqlite3 /data/misc/keystore/persistent.sqlite \"select id, alias from keyentry where namespace = $u and alias is not null order by id\"" | tr '|' ' ' > "$S/$1"; }   # read on the phone: of a copy, the base and its log come one after the other, and a row can be missing in between
 gone() { grep -vxFf "$S/$2" "$S/$1" || :; }                                                            # lines of $1 that $2 has not
 put() { T=300 a install -r ${2:-} "$W/$1.apk" | tail -1 | grep -q Success || { wrong "$1 does not install over what is there"; a install -r ${2:-} "$W/$1.apk"; }; }
 preferences() { # as 26.9 writes them itself when a person has set them
