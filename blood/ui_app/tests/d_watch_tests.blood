@@ -1859,6 +1859,151 @@ test "[Lock] on the watch locks an open vault at once, and one that is just bein
     } catch { e => app.devices_tests.told(e) } }
 }
 
+test "no watch is paired: the page says so, and it changes as one is, or Bluetooth is turned on, or it is allowed, with nothing opened anew; then the watch is added" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for os in [app.os.Os.Android, .Ios] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let w = Wrist.new()?
+            defer w.end()
+            t.a.words.os = os
+            code(mut t)?
+            assert app.system.watch_need(t.a) == .Pair && !app.system.looks_for_watch(t.a)
+            let steps: Vec<(u8, app.system.Need)> = if os == .Android { [(APP_ | NONE, .Pair), (PAIRED | APP_ | NOT_ALLOWED, .Allow), (PAIRED | APP_ | OFF, .Bluetooth), (APP_ | NONE, .Pair)] } else { [(0u8, .Pair), (PAIRED, .Install), (0, .Pair)] }
+            state(mut t, steps[0].0)
+            start(mut t)
+            for (bits, need) in steps {
+                state(mut t, bits)
+                go(mut t, mut w, 2)?
+                assert t.a.screen == (app.Screen.System { screen: .WatchStart }) && app.system.watch_need(t.a) == need && app.system.looks_for_watch(t.a) && w.offers == 0
+            }
+            state(mut t, REACH | PAIRED | APP_)
+            go(mut t, mut w, 2)?
+            assert app.system.watch_need(t.a) == .Nothing && !app.system.looks_for_watch(t.a)
+            if os == .Android { watch(mut t, .Add) }
+            go(mut t, mut w, 10)?
+            assert t.a.screen is .Finished { .. } && kept(t).len() == 1
+            t.end()
+        }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "after an unlock with the key the vault's list offers the watch, once; Turn on adds it with one press; not now is not asked again; one that a key change left out is offered anew; a second share that is not here: nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Android
+        code(mut t)?
+        go(mut t, mut w, 2)?
+        // No watch that the system knows of: nothing. Nor on a computer.
+        assert app.system.watch_offer(t.a) == .Nothing
+        state(mut t, APP_ | NONE)
+        go(mut t, mut w, 2)?
+        assert app.system.watch_offer(t.a) == .Nothing
+        state(mut t, REACH | PAIRED | APP_)
+        go(mut t, mut w, 2)?
+        assert app.system.watch_offer(t.a) == .First
+        t.a.words.os = .Mac
+        assert app.system.watch_offer(t.a) == .Nothing
+        t.a.words.os = .Android
+        let checks = std.sync.Shared.with_mutex<app.device.Soft, u64>(t.ka, |mut k: app.device.Soft| -> u64 { k.checks })
+        t.a.checked()
+        watch(mut t, .Add)
+        go(mut t, mut w, 12)?
+        // One press: nobody is asked a second time.
+        assert t.a.screen is .Finished { .. } && kept(t).len() == 1 && std.sync.Shared.with_mutex<app.device.Soft, u64>(t.ka, |mut k: app.device.Soft| -> u64 { k.checks }) == checks
+        do(mut t, .Done)
+        go(mut t, mut w, 2)?
+        assert app.system.watch_offer(t.a) == .Nothing
+        // A key change left it out.
+        for r in mut t.a.system.cosign.rows { r.left_out = true }
+        assert app.system.watch_offer(t.a) == .Again
+        // The vault was opened with no second share of this device's, and no other device is linked.
+        let share = std.mem.replace(mut t.a.key_share, 0)
+        assert app.system.watch_offer(t.a) == .Nothing
+        t.a.key_share = share
+        watch(mut t, .NotNow)
+        go(mut t, mut w, 2)?
+        assert app.system.watch_offer(t.a) == .Nothing
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "a no to being added: the page has Ask again, which asks once more and never by itself; Done, and it is gone; another page's failure has none" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Android
+        code(mut t)?
+        state(mut t, REACH | PAIRED | APP_)
+        w.slow = true
+        watch(mut t, .Add)
+        go(mut t, mut w, 6)?
+        kind(mut t, 6)
+        go(mut t, mut w, 2)?
+        assert t.a.screen is .Failed { .. } && app.system.can_ask_again(t.a) && t.a.open.there() && kept(t).is_empty()
+        let n = w.offers
+        go(mut t, mut w, 20, 1000)?
+        assert w.offers == n && t.a.screen is .Failed { .. }
+        w.slow = false
+        watch(mut t, .Add)
+        go(mut t, mut w, 12)?
+        assert t.a.screen is .Finished { .. } && kept(t).len() == 1 && !app.system.can_ask_again(t.a)
+        do(mut t, .Done)
+        w.slow = true
+        watch(mut t, .Add)
+        go(mut t, mut w, 6)?
+        kind(mut t, 6)
+        go(mut t, mut w, 2)?
+        assert app.system.can_ask_again(t.a)
+        do(mut t, .Done)
+        assert t.a.screen == .Unlocked && !app.system.can_ask_again(t.a)
+        t.a.fail("something else")
+        assert !app.system.can_ask_again(t.a)
+        let asked = w.offers
+        watch(mut t, .Add)
+        go(mut t, mut w, 4)?
+        assert w.offers == asked && t.a.screen is .Failed { .. }
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "the picture key from the first moment: while the watch is asked, between two asks and after them; its notice goes, the name is typed once, and it is wiped with that page" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let w = Wrist.new()?
+        defer w.end()
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        w.keeps = true
+        ready(mut t, .Android, mut w)?
+        assert !app.system.to_picture(t.a)
+        for (rounds, name) in [(1u64, NAME), (1, "some other name"), (17, NAME), (620, NAME)] {
+            // Silent and in front: asked, then between two asks, then after the two minutes.
+            w.mute = true
+            do(mut t, .AskUnlock)
+            assert !app.system.to_picture(t.a)
+            t.a.typed[app.NAME].set(name)
+            do(mut t, .Submit)
+            go(mut t, mut w, 2)?
+            go(mut t, mut w, rounds, 200)?
+            let (b, n) = (w.asked("bye"), w.asked("cosign_unlock"))
+            assert app.system.to_picture(t.a) && n > 0
+            watch(mut t, .Picture)
+            go(mut t, mut w, 12, 300)?
+            assert t.a.screen == .KeyOpen && w.asked("bye") == b + 1 && w.asked("cosign_unlock") == n && t.a.flow.stored.vault == 0 && t.a.system.wrist.name.is_empty()
+            assert t.a.typed[app.NAME].text() == name
+            do(mut t, .Done)
+            assert t.a.screen == .Locked && t.a.typed[app.NAME].is_empty()
+            go(mut t, mut w, 2)?
+        }
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
 /// The watch ends its session; how long until it is offered the next one, in ms, or 0 in 20 s.
 fn offered_after(mut t: app.two_tests.Two, mut w: Wrist) -> u64 needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
     let (n, began) = (w.offers, t.a.system.watch.now)
