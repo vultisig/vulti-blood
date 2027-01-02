@@ -13,6 +13,7 @@ const MOST_USES: u64 = 200
 /// The codes of one login that come with a grant, at most; and the seconds that the last of them has to be good for still, to be typed in.
 const MOST_AHEAD: u64 = 20
 const TYPED_S: i64 = 10
+const LONG_S: i64 = 86400
 /// What tells the answer that began a grant: beside the store's files, for it can come again after a restart.
 const FIRST: str = "first-answers"
 /// The longest a grant may last, a year, and an hour for the clocks.
@@ -220,20 +221,21 @@ fn Hub.drop_ahead(mut h: Hub, now: i64) {
     h.ahead = move kept
 }
 
-/// `codes` of a `login_grant`, for the logins of grant `id`. Its `now` is the owner's clock: their ends are put on this one's, either of which may be wrong.
-fn Hub.take_ahead(mut h: Hub, id: str, logins: Vec<str>, o: agent.sjson.Val) needs { std.sys.Clock } {
-    let list = o.get("codes") ?? return
-    if !list.is_array() { return }
-    let off = if long(o.get("now")) is .Some(n) { now_s() - n } else { 0 }
+/// `codes` of a `login_grant`, for the logins of grant `id`. Its `now` is the owner's clock: their ends are put on this one's (`here`), either of which may be wrong.
+fn codes_ahead(id: str, logins: Vec<str>, o: agent.sjson.Val, here: i64) -> Vec<Ahead> {
     let came: Vec<Ahead> = []
+    let list = o.get("codes") ?? return came
+    // Numbers from outside: only what lies within a day is a time.
+    let theirs = long(o.get("now")) ?? here
+    if !list.is_array() || theirs < 0 || theirs > here + LONG_S { return came }
     let (it, n) = (list.elems(), 0u64)
     while it.next(list) is .Some(x) {
         n += 1
         if n > MOST_LOGINS { break }
         let (login, until, period) = (str_of(x.get("id")) ?? "", long(x.get("until")), count(x.get("period")))
         let end = until ?? continue
-        if !has(logins, login) || period < 1 || period > 3600 { continue }
-        let a = Ahead { grant: id.clone(), id: move login, until: end + off, period, codes: [] }
+        if !has(logins, login) || period < 1 || period > 3600 || end < 0 || end > theirs + LONG_S || end < theirs - LONG_S { continue }
+        let a = Ahead { grant: id.clone(), id: move login, until: end - theirs + here, period, codes: [] }
         let good = true
         if x.get("codes") is .Some(all) { if all.is_array() {
             let each = all.elems()
@@ -241,6 +243,12 @@ fn Hub.take_ahead(mut h: Hub, id: str, logins: Vec<str>, o: agent.sjson.Val) nee
         } }
         if good && !a.codes.is_empty() { came.push(move a) } else { a.wipe() }
     }
+    came
+}
+
+/// Those that came take the place of the grant's last ones.
+fn Hub.take_ahead(mut h: Hub, id: str, logins: Vec<str>, o: agent.sjson.Val) needs { std.sys.Clock } {
+    let came = codes_ahead(id, logins, o, now_s())
     if came.is_empty() { return }
     let kept: Vec<Ahead> = []
     for a in move std.mem.take(mut h.ahead) { if a.grant == id { a.wipe() } else { kept.push(move a) } }
