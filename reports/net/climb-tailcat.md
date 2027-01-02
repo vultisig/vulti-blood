@@ -140,3 +140,22 @@ of its own stands in the line (branch `full-line`, not pushed): 7 of 8 rounds, n
 
 Release switches, 64 kbit/s, two devices, a file of 200 KB each way. Alone: whole after 32 to 35 s, 289 to 303 KB from each to the relay. Right behind ten saves on each side: 79 and 80 s, 586 to 666 KB. The network carries that once:
 of it 490 to 630 KB are changes that the sync says for twenty logins, partly two times. Nothing to be had from TCP or the relay here; passed on to the sync.
+
+## Back together sooner after everything was away (2 January 2027)
+
+45 s away by tailcat's relay, 100 ms there and back, release switches, 12 pairs at once of which every other one had the new code; a login saved 3 s before the line is back, from its being back to the login on the other device.
+
+| | before | after |
+|---|---|---|
+| runs, all of which came | 324 | 324 |
+| median | 1.89 s | 1.57 s |
+| nine of ten within | 2.69 s | 2.37 s |
+| over 3 s | 13 | 0 |
+| the longest | 6.2 s | 2.8 s |
+
+Three things in the traces. A connection that was being made when the line came back waited up to a second for the system to ask again, while another of the same program was at the relay already: now that one's coming has the others begin
+anew, once they have waited twice as long as it took. A device that nobody called, and that called nobody, went on with a connection that was dead, for seconds: now one that has said something and hears nothing at all for 3 s asks the
+relay, with the patience (5 s, more on a narrow line) and the doubling pauses of a second knock. And both often come back in one second, so that the first hello is there before the one it is for: the next two come after 0.25 to 1 s, by how
+long the relay took to take us in, and not after 1 s each.
+
+Nothing was lost by it: a save 0.09 to 0.10 s and an opening 0.27 to 0.29 s, by the relay and directly, 8 to 16 each; 64 kbit/s with a third device that is off 8 of 8 rounds both, the same seconds and bytes. Not tried: iroh, a phone, a Mac.
