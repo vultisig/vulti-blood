@@ -971,6 +971,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 216. **The same for `watch/face`: [Done] and [Not now], both for good;** then every other page of the Apple Watch: a button that leads out, listed.
 
+217. **The hang, answer to your question:** the connection in that second is most likely our own network, a session beginning with ANOTHER DEVICE of the vault: first TLS, then the device key's signature, which our code makes only there and with the watch. The split that needs no build: A TEST VAULT WHOSE ONLY OTHER MEMBER IS THE WATCH, three full rounds with name and face. Always shown: it is that session, and the cloud holds the network's own dials while the notice stands. Still held: it isn't the network; say so, and the signature is next. After the mend of `watch/face` and your ten, not before. No network setting of the Mac is touched for it.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
