@@ -684,6 +684,10 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     Files before Delete CSV is pressed: what is said, and whether the moved one is found; (f) the folder's file made undeletable, if there is a way: "... is still there. Delete it in Files yourself, also under Recently Deleted.", with its name;
     (g) a new key made, its two copies saved and checked, the app closed on the page that asks for the backup, opened again: "keep both pictures" is there; after the backup "New key checked" comes.
 
+    **Again on a new head, no hurry, not for 27.6 (shell, 2 January):** `vulti-wip/csv-away` b4cb25bb4cd1c1d9085042c83741f989f88adf4f. (e) once more, the file removed altogether from outside before Delete CSV: "It's not there any more. If you moved it, delete it there.", no error; after an export and after an
+    import. If it still says "... is still there", write the error's domain and code that `URLByResolvingBookmarkData` gives. (c) after the import's delete the line with "holds every password in plain text." is gone. (a), (c): the page adds "A cloud folder may still have it
+    under Recently Deleted." On a real iPhone with iCloud Drive, when there is one: whether that is so.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
