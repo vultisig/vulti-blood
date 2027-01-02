@@ -688,6 +688,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     import. If it still says "... is still there", write the error's domain and code that `URLByResolvingBookmarkData` gives. (c) after the import's delete the line with "holds every password in plain text." is gone. (a), (c): the page adds "A cloud folder may still have it
     under Recently Deleted." On a real iPhone with iCloud Drive, when there is one: whether that is so.
 
+97. **27.6 (5406), THE ONE FOR ALL DEVICES: BUILD AHEAD, INSTALL NOTHING YET.** `vulti-wip/landing-27-6b`, `60619c3ce8b52313bd718efb79ba6917565a41a5`, built and linked for all eight platforms at 04:02 UTC, 2 January. In it over 27.5: two mends of the sync, nothing else. Its gate, main (about 05:15) and the long tests (about 08:15) are still to come; if one is red this hash is dead and STOP is written here. "Green" is written in this entry; only then, and on the owner's yes for that device, is it installed. Make ready: the phone's build, signed, as the test app Vulti Blood; meanwhile the simulator: update 27.5 to 27.6 with a test vault, and 92's two restores once. 95 is replaced by this entry.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

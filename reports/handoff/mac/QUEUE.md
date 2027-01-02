@@ -1782,6 +1782,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
      **The app that comes back after it was quit, read in the code:** the extension asks for the state with no click in two cases: its popup is still open, or a typed login waits for Save (a "+" on its button; 5 minutes at most). Mended for the build after 27.5. **Kept copies of an old app:** as a zip, see the end of reports/upgrade/mac-over-26.9.md; the Blood test app is put on a device again only on the owner's yes.
      **Known in 27.5 on Android, mended for the next build:** "Delete CSV" fails and the plain file stays (iPhone alike): no CSV of a vault in use on a phone; after a saved backup the page says "Backup saved as ." without the name, the backup is good.
 
+204. **27.6 (5406), THE ONE FOR ALL DEVICES: BUILD AHEAD, INSTALL NOTHING YET.** `vulti-wip/landing-27-6b`, `60619c3ce8b52313bd718efb79ba6917565a41a5`, built and linked for all eight platforms at 04:02 UTC, 2 January. In it over 27.5: two mends of the sync, nothing else. Its gate, main (about 05:15) and the long tests (about 08:15) are still to come; if one is red this hash is dead and STOP is written here. "Green" is written in this entry; only then, and on the owner's yes for that device, is it installed. The Mac stays on 27.5 until then. Make ready: the Mac app as 27.5's was made, and the Pixel's app (only on "Android's updates good" here as well), signed with the key of the installed org.vulti.blood; on a refusal stop and remove nothing. Before the Mac's install: browsers quit first, then Vulti, then the copy from before as a zip, tried by unpacking. 203 is replaced by this entry but for its notes.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
