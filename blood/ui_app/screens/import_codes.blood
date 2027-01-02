@@ -255,7 +255,7 @@ fn draw_import_codes(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 row_rule(mut v, "l", c)
                 do_row(s, mut v, "file", "doc", s.t("Choose an export file"), app.look.BODY, c, .Items { msg: .PickCodes })
             }
-            footer(mut v, "hint", s.t("Scan Google Authenticator's export codes (its Transfer accounts screen), one after another. Or choose an Aegis or 2FAS export, or a text file of otpauth:// links. An encrypted backup can't be read — export again without a password."), c)
+            footer(mut v, "hint", s.t("Scan Google Authenticator's export codes (its Transfer accounts screen), one after another. Or choose an Aegis or 2FAS export, or a text file of otpauth:// links."), c)
         } else {
             // The next picture of a transfer (`CodeScanSheet` stays open for it).
             if d.waits() { scan_row(s, mut v, .Transfer, "", c) }

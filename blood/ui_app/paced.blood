@@ -112,6 +112,7 @@ fn Paced.line(mut p: Paced, mut w: app.walk.Walk, raw: str) -> Option<(bool, str
         }
         "seen" => .Some((p.until(mut w, z, |mut w| app.walk.has_login(w.s, x, y)), ""))
         "gone" => .Some((p.until(mut w, y, |mut w| !w.s.open.contents.entries.any({ e => e.host == x && !e.deleted })), ""))
+        "changed" => { let n = std.num.parse_u64(x) ?? 0; let has: fn(app.walk.Walk) -> u64 = { w => let k: u64 = 0; for e in w.s.open.contents.entries { if e.password == "Many-1!changed" { k += 1 } }; k }; let ok = p.until(mut w, y, |mut w| has(w) >= n); .Some((ok, "${has(w)} changed")) }
         "count" => { let n = std.num.parse_u64(x) ?? 0; let ok = p.until(mut w, y, |mut w| w.s.open.contents.entries.len() == n); .Some((ok, "${w.s.open.contents.entries.len()} entries")) }
         "shown" => .Some((p.until(mut w, y, |mut w| w.find(x).is_some()), ""))
         "wait" => .Some((p.until(mut w, y, |mut w| { for k in x.split(",") { if k == w.s.screen.kind() { return true } }; false }), w.s.screen.kind()))

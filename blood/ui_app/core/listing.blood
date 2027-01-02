@@ -230,6 +230,12 @@ pub fn label_name(label: str, sort: u8, w: app.words.Words) -> str {
     w.t(en)
 }
 
+/// The whole host of a login, without a leading `www.`: where somebody decides about this one login, and "pay.example.com" is not "example.com".
+pub fn whole_host(host: str) -> str {
+    if host.is_empty() { return "—" }
+    let v = try { app.call.plain(512, |mut out| mac.files.vb_mac_site_without_www(host, mut out))? } catch { _ => std.bytes.of_str(host) }
+    std.text.from_utf8_slice(v) ?? ""
+}
 /// How a login's site is shown: `foreflight.com` for `beta.foreflight.com`.
 pub fn site_name(host: str) -> str {
     if host.is_empty() { return "—" }

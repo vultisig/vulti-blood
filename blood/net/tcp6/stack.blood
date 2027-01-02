@@ -370,6 +370,11 @@ pub fn Stack.acked(s: Stack, id: Id) -> u64 {
     let .Some(i) = find(s, id) else { return 0 }
     s.conns[i].acked
 }
+/// `Conn.brought`.
+pub fn Stack.brought(s: Stack, id: Id) -> u64 {
+    let .Some(i) = find(s, id) else { return 0 }
+    s.conns[i].brought
+}
 
 /// The caller has more than is taken.
 fn Stack.widen(mut s: Stack, id: Id) {

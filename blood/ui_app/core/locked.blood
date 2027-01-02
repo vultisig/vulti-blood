@@ -37,7 +37,9 @@ fn kept(mut w: Save, mut queued: bool) -> bool needs { app.device.Disk, app.devi
     let login = w.e.item.is_none() && w.e.file.is_none()
     // Theirs is a login, or an edit of a note that they shared (`lockedNoteEdit`): nothing else.
     if w.shared && !login && !(w.e.edit_of.is_some() && w.e.item.is_some() && w.photos.is_empty()) { fail app.call.Fault { tag: app.call.OTHER, why: "Not a site" } }
-    let file = if w.shared { app.member.STORE } else { app.quick.STORE }
+    // It was ended while the form was open: it stays in the form.
+    if w.shared && app.member.ship().is_none() { fail app.call.Fault { tag: app.call.OTHER, why: app.share.REMOVED } }
+    let file = if w.shared { app.member.store_now() } else { app.quick.STORE }
     let host = if login { app.browse.site(w.e.host) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "Not a site" } } } else { "" }
     if !app.device.Keys.person(w.reason) { return false }
     // A package that waits would replace the store without this save (`applyPending`).

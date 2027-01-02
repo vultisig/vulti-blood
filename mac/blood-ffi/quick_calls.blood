@@ -264,8 +264,8 @@ pub fn vb_mac_quick_store_to_bytes(h: u64, mut out: [u8]) -> i32 {
     match there { .None => mac.held.CLOSED, .Some(false) => TOO_SMALL, .Some(true) => mac.slots.good(b, mut out) }
 }
 
-/// What asks the store: one point each, but `Files` for a query with nothing in it.
-@derive(Copy) enum What { Get, Find, Files, Passkeys }
+/// What asks the store: one point each, but `Files` for a query with nothing in it. `Code`: of the username in `allow`.
+@derive(Copy) enum What { Get, Find, Files, Passkeys, Code }
 
 /// The frame of what is found, u8 0 and a list. SECRET.
 fn looked(s: quick.Store, what: What, query: str, allow: [Vec<u8>], mut b: std.bytes.Bytes) needs { quick.DeviceKey, vault.sites.Psl } fails { quick.Error } {
@@ -284,6 +284,14 @@ fn looked(s: quick.Store, what: What, query: str, allow: [Vec<u8>], mut b: std.b
             b.push_u32_le(found.len().to_u32())
             for p in found { mac.passkeys.put_passkey(mut b, p) }
             for p in mut found { passkey.wipe(mut p) }
+        },
+        .Code => {
+            let user = if allow.len() == 1 { std.text.from_utf8_slice(allow[0]) ?? { fail .Malformed } } else { fail .Malformed }
+            let found = s.code_for(query, user)?
+            b = std.bytes.Bytes.with_capacity(8 + room_of_totp(found))
+            b.push_byte(OK)
+            put_some_totp(mut b, found)
+            quick.wipe_totp(mut found)
         },
         _ => {
             let found = if what is .Find { s.find(query)? } else { s.find_with_files(query)? }
@@ -340,6 +348,13 @@ fn quick_store_get_begin_(host: [u8], mut out: [u8]) -> i32 { look_begin(.Get, h
 pub fn vb_mac_quick_store_get_finish(h: u64, host: [u8], answers: [u8], mut out: [u8]) -> i32 {
     defer unlock.cover_stack()
     look_finish(h, .Get, host, [], answers, mut out)
+}
+
+/// The code here of the login a member asks for (`code_for`), a half or one kept on this device alone. Its points: `get`'s. SECRET.
+@export("vb_mac_quick_store_code_finish")
+pub fn vb_mac_quick_store_code_finish(h: u64, host: [u8], username: [u8], answers: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    look_finish(h, .Code, host, [username.to_vec()], answers, mut out)
 }
 
 @export("vb_mac_quick_store_find_begin")

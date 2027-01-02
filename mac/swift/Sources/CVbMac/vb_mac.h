@@ -791,6 +791,13 @@ int32_t vb_mac_quick_store_get_finish(uint64_t store, const uint8_t *host,
                                       size_t answers_len, uint8_t *out,
                                       size_t out_cap);
 
+int32_t vb_mac_quick_store_code_finish(uint64_t store, const uint8_t *host,
+                                       size_t host_len, const uint8_t *username,
+                                       size_t username_len,
+                                       const uint8_t *answers,
+                                       size_t answers_len, uint8_t *out,
+                                       size_t out_cap);
+
 int32_t vb_mac_quick_store_find_begin(const uint8_t *query, size_t query_len,
                                       uint8_t *out, size_t out_cap);
 

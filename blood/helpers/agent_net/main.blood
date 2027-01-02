@@ -9,7 +9,7 @@ const JOIN_TRIES: i64 = 3
 const USAGE: str = "usage: vulti-agent [--dir DIR] [--name NAME] join '<share code>'\n       vulti-agent [--dir DIR] mcp\n       vulti-agent [--dir DIR] status\n       vulti-agent --version\nDIR defaults to ~/.vulti-agent. NAME (what the owner sees) is kept from join."
 
 pub fn main() -> u8 {
-    provide { std.sys.SystemProcess, std.sys.SystemEnv, std.sys.Clock.Live, std.os.Libc, Vh, Rust } {
+    provide { std.sys.Host, std.sys.Threads.Live, std.os.Libc, libtailcat.Trust.System, Vh, Rust } {
         let quiet = try { std.sys.ignore_sigpipe_scoped()? } catch { std.os.Errno { .. } => return 1 }
         let code = try { run()?
             0u8
@@ -36,7 +36,7 @@ fn say(s: str) needs { std.os.Libc } {
     let _ = std.os.into_raw(move out)
 }
 
-fn run() needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } fails { Oops } {
+fn run() needs { Vulti, std.os.Libc, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.sys.Env, libtailcat.Trust } fails { Oops } {
     let args = std.os.args()
     let dir = "${std.sys.Env.var_non_empty("HOME") ?? "."}/.vulti-agent"
     let given: Option<str> = .None
@@ -66,11 +66,19 @@ fn run() needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } fails { Oops }
     match if words.is_empty() { "" } else { words[0] } {
         "join" => {
             if words.len() < 2 { fail bad("join needs the share code") }
-            let h = Hub.open(dir, shown.clone())?
+            ensure_dir(dir)?
+            ensure_dir("$dir/secrets")?
             if given.is_some() || kept.is_none() { write_name("$dir/name.txt", shown)? }
             std.os.write_stderr("Waiting for the owner to answer \"Share with $shown?\"…\n")
-            let o = h.join_with_retry(words[1])
-            h.close()
+            let (way, hears) = open_road(dir, shown)?
+            let went: Result<Outcome, Oops> = provide { Road(way, hears, dir) } { try {
+                let h = Hub.open(dir, shown.clone())?
+                let o = h.join_with_retry(words[1])
+                h.close()
+                o
+            } }
+            way.close()
+            let o = (move went)?
             match move o {
                 .SharedBy { from, updated } => say(if updated { "Updated from $from." } else { "Shared by $from." }),
                 .NotShared => fail bad("Not shared."),
@@ -80,8 +88,15 @@ fn run() needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } fails { Oops }
                 } else { "Failed: $why. Is the share code still showing?" }),
             }
         },
-        "mcp" => mcp(dir, shown)?,
-        "status" => {
+        "mcp" => {
+            ensure_dir(dir)?
+            ensure_dir("$dir/secrets")?
+            let (way, hears) = open_road(dir, shown)?
+            let went: Result<(), Oops> = provide { Road(way, hears, dir) } { try { mcp(dir, shown)? } }
+            way.close()
+            (move went)?
+        },
+        "status" => provide { Alone } {
             let h = Hub.open(dir, shown.clone())?
             if h.store.is_member() {
                 let from = if h.store.member() is .Some(m) { m.from.clone() } else { "" }
@@ -92,8 +107,21 @@ fn run() needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } fails { Oops }
             }
             h.close()
         },
-        _ => fail bad(USAGE),
+        _ => fail Oops { kind: "usage", why: USAGE.clone() },
     }
+}
+
+/// The app's own road: Blood's Bonjour, tailcat, and iroh by its relays, for an agent is another person's device.
+fn open_road(dir: str, name: str) -> (road.Road, i32) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.sys.Env, std.os.Libc, libtailcat.Trust } fails { Oops } {
+    let (hears, rings) = try { let p = std.os.unix_pair_nonblocking()?; let (a, b) = move p; (std.os.into_raw(move a), std.os.into_raw(move b)) } catch { std.os.Errno { .. } => fail bad("too many open files") }
+    let o = options(dir, name, rings)
+    // The comparison with the original (told.blood), which has neither library there.
+    let told = false
+    if trial(.Peers) is .Some(f) { told = true; o.kind = f; o.tailcat = false; o.iroh = false }
+    let way = try {
+        if told { provide { FromFile, road.Bell.Pipe, iroh_app.Iroh } { road.Road.open_ringing(move o)? } } else { provide { here.Here, road.Bell.Pipe, iroh_app.Iroh } { road.Road.open_ringing(move o)? } }
+    } catch { _ => fail bad("no network") }
+    (way, hears)
 }
 
 fn host_name() -> str needs { Vulti } {
@@ -116,7 +144,7 @@ fn write_name(path: str, name: str) needs { std.os.Libc } fails { Oops } {
 }
 
 /// Again, up to three times, when the owner's device was not reached. A No is final.
-fn Hub.join_with_retry(mut h: Hub, code: str) -> Outcome needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } {
+fn Hub.join_with_retry(mut h: Hub, code: str) -> Outcome needs { Vulti, Ways, std.os.Libc, std.sys.Clock, std.sys.Env } {
     let n: i64 = 1
     loop {
         let o = h.join(code)
@@ -139,7 +167,7 @@ const LOOK_MS: i64 = 250
 /// A call that waits for the owner, and its request's id as it was written.
 struct Wait { id: std.bytes.Bytes, w: agent.Waiting }
 
-fn mcp(dir: str, name: str) needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } fails { Oops } {
+fn mcp(dir: str, name: str) needs { Vulti, Ways, std.os.Libc, std.sys.Clock, std.sys.Env } fails { Oops } {
     let hub = std.sync.Mutex.new(Hub.open(dir, name.clone())?)
     provide { Real(hub), agent.OnDisk } {
         let a = agent.Agent.new(dir.clone(), name.clone(), VERSION.clone())
@@ -153,7 +181,7 @@ fn mcp(dir: str, name: str) needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.E
 
 /// One loop for the client's lines, the owner's devices and the calls that wait,
 /// until the client's end closes and what waits then is answered.
-fn serve(mut a: agent.Agent, hub: std.sync.Mutex<Hub>) needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env, agent.Core, agent.Files } {
+fn serve(mut a: agent.Agent, hub: std.sync.Mutex<Hub>) needs { Vulti, Ways, std.os.Libc, std.sys.Clock, std.sys.Env, agent.Core, agent.Files } {
     let (input, output) = (std.os.from_raw(0), std.os.from_raw(1))
     let (line, out, chunk) = (agent.block(4096), agent.block(4096), std.bytes.Bytes.with_capacity(65536))
     let waits: Vec<Wait> = []
@@ -170,6 +198,7 @@ fn serve(mut a: agent.Agent, hub: std.sync.Mutex<Hub>) needs { Vulti, std.os.Lib
         // disk when it came, not at the next call.
         if told { a.pass(0) }
         if ready {
+            hub.with() { mut h => h.asked() }
             let got = try { chunk.read_from_fd_upto(input, 65536)? } catch { std.os.Errno { .. } => 0 }
             let from: u64 = 0
             while from < chunk.len() || (got == 0 && open) {

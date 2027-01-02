@@ -19,12 +19,13 @@ sh "$root/blood/ui_secure/pictures/callers.sh"; for x in activation browser-path
  python3 "$root/release/names.py" --check "$t/ws" || exit 1
  # Its own tests, windows/ui_shell/*_tests.blood, which need no Windows: once, with this machine's compiler for C.
  [ $ARCH = arm64 ] || (cd "$t/ws" && env -u BLOOD_CC -u BLOOD_CPU blood test app -k Windows -k Win32 > "$t/tests.log" 2>&1 && grep picked= "$t/tests.log") || { grep -v '^warning' "$t/tests.log" | tail -30; exit 1; }
- cd "$t/ws" && blood build app.main --target "windows-$ARCH" -o "$out/vulti.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; }
+ export VB_PACKAGED=yes   # what a person is given: without the crash text (release/lib.sh). The programs of tests below keep it.
+ cd "$t/ws" && blood build --strip-blame app.main --target "windows-$ARCH" -o "$out/vulti.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; }
  bash "$here/keys/build.sh" "$t/ws" "$out/keys-port.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; })
 # The app's own tests as a program for this system.
 case " ${ONLY:-tests} " in *" tests "*) bash "$here/cases_app.sh" "$t/ws" "$out" ;; esac
 # The helpers: the installer's, and the same that go where a test's variables say.
-("$root/windows/ui_shell/helpers.sh" "$out/helpers"; IN_THE_APP=false "$root/windows/ui_shell/helpers.sh" "$out/test-helpers")
+(VB_PACKAGED=yes "$root/windows/ui_shell/helpers.sh" "$out/helpers"; IN_THE_APP=false "$root/windows/ui_shell/helpers.sh" "$out/test-helpers")
 [ $ARCH = arm64 ] || for x in vulti.exe helpers/vulti-native-host.exe helpers/vulti-mcp.exe; do n=$("$W/mingw/bin/llvm-objdump" -d --no-show-raw-insn "$out/$x" | awk '$2 ~ /^vzero(all|upper)$/ || /[yz]mm[0-9]/ || ($2 ~ /^v[a-z]/ && /xmm[0-9]/) { n++ } NF > 1 { all++ } END { print (all > 1000 ? n + 0 : "unread") }'); [ "$n" = 0 ] || [ "$BLOOD_CPU" = x86-64-v3 ] || { echo "$x needs AVX: $n places"; exit 1; }; done
 cp "$SYMBOLS" "$out/symbols.otf"; cp "$root/windows/pkg/vulti.ico" "$out/"
 sh "$root/windows/pkg/extension.sh" "$EXTENSION" "$out/extension"
@@ -37,13 +38,13 @@ fi
 v=$(sed -n 's/^VERSION=//p' "$root/release/version"); for x in "setup $v" "setup-next ${v%.*}.$((${v##*.} + 1))"; do set -- $x; MSI=$out/$1.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/$1.exe" $2 > /dev/null; done
 case " ${ONLY:-} " in *" past "*) for x in 255 256; do MSI=$out/setup-$x.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$t/$x.exe" 26.$x > /dev/null; done ;; esac
 # What is on people's PCs, by its number (FROM, or these; 0.0.1 is what the packages to try were called): each goes straight to this build. Today's program in it, not the one of then.
-case " ${ONLY:-} " in *" from "*) for x in ${FROM:-0.0.1 26.46.4448 26.46.4463 27.3 27.4 27.5}; do MSI=$out/from-$x.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/from-$x.exe" $x > /dev/null; done ;; esac
+case " ${ONLY:-} " in *" from "*) for x in ${FROM:-0.0.1 26.46.4448 26.46.4463 27.3 27.4 27.5 27.6}; do MSI=$out/from-$x.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/from-$x.exe" $x > /dev/null; done ;; esac
 # The release build of the same commit, as `release/build.sh` makes it, with the names of reports/production/try-it.md: what by_hand.ps1 installs and uses. VULTI_SRC: a clone with v26.9.
 (export VB_KIND=release VB_REHEARSAL=1 VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood VULTI_HOST_NAME=com.vulti.blood.host VULTI_CHROME_ID=- VULTI_EDGE_ID=- VULTI_WINDOWS_UPGRADE_CODE=a3a0d8a5-5a3e-4b0c-9d0e-3c6e0c1b7f52
  sh "$root/release/windows.sh" "$ARCH" "$t/release" > "$t/release.log" 2>&1 || { tail -30 "$t/release.log"; exit 1; }
  python3 "$root/release/check.py" windows "$t/release"/*-setup.exe "$t/release"/*.msi || true)   # said here; release/build.sh is where it stops
 # The same look at the test build, which has to find what the release build may not have: else the 0 above says nothing of the two ways a cryptographer has yet to read.
-for x in "$out/setup.exe" "$out/setup.msi"; do python3 "$root/release/check.py" windows "$x" > "$t/marks" 2>&1 || true; for m in "iroh may go directly" "all ways at once"; do if grep -q "$m" "$t/marks"; then echo "marks: $(basename "$x") has '$m'"; else echo "marks: FAIL $(basename "$x") has not '$m'"; exit 1; fi; done; tail -1 "$t/marks"; done
+for x in "$out/setup.exe" "$out/setup.msi"; do python3 "$root/release/check.py" windows "$x" > "$t/marks" 2>&1 || true; for m in "iroh may go directly" "all ways at once"; do if grep -q "$m" "$t/marks"; then echo "marks: $(basename "$x") has '$m'"; else echo "marks: FAIL $(basename "$x") has not '$m'"; exit 1; fi; done; grep "has the crash text" "$t/marks" && exit 1; grep "the release name" "$t/marks" || true; tail -1 "$t/marks"; done
 (cd "$t/release" && sha256sum *-setup.exe *.msi && stat -c '%s %n' *-setup.exe *.msi)
 cp "$t/release"/*-setup.exe "$out/release-setup.exe"; cp "$t/release"/*.msi "$out/release-setup.msi"; rm -rf "$t/release"
 case " ${ONLY:-cases speed} " in *" cases "*|*" speed "*)
@@ -65,6 +66,7 @@ c -I"$t" -c "$here/reminder.c" -o "$t/r.o"; link "$t/r.o" -o "$out/reminder.exe"
 c -c "$here/fault.c" -o "$t/f.o"; link "$t/f.o" -o "$out/fault-control.exe"; c -DWITH -c "$here/fault.c" -o "$t/f.o"; link "$t/f.o" -o "$out/fault.exe"
 c -c "$here/begin.c" -o "$t/b.o"; link "$t/b.o" -o "$out/begin.exe" -lgdi32
 c -c "$here/rings.c" -o "$t/ri.o"; link "$t/ri.o" -o "$out/rings.exe" -lgdi32
+c -I"$root/windows/ui_shell/c" -c "$here/front.c" -o "$t/fr.o"; link "$t/fr.o" -o "$out/front.exe" -ldwmapi
 cp "$root/windows/ui_shell/c/pictures.c" "$t/"; for x in read read-control; do c -I"$t" $([ $x = read ] || echo -DLEAVES) -c "$here/read.c" -o "$t/re.o"; link "$t/re.o" -o "$out/$x.exe" -lgdi32 -lwindowscodecs -lwinhttp -lruntimeobject -lshcore -lpropsys; done
 c -c "$here/hold.c" -o "$t/ho.o"; link "$t/ho.o" -o "$out/hold.exe"
 c -c "$here/strike.c" -o "$t/k.o"; link "$t/k.o" -o "$out/strike.exe"
@@ -79,4 +81,4 @@ case " ${ONLY:-} " in *" beside "*) (u=$root/checks/upgrade j=$out/moves; mkdir 
     export JAVA_HOME=${JAVA_HOME_17_X64:-$JAVA_HOME} JNA=$j/jna.jar; export PATH=$JAVA_HOME/bin:$t/kotlinc/bin:$PATH
     git -C "$VULTI_SRC" archive fd40ba83ed9e228facafff53b1f6b2c90b1c0f21 android bindings desktop i18n | tar -x -C "$t/w/v26.9"
     javac -d "$t/w/jars/shared" "$u/Side.java" "$u/Net.java"; sh "$u/jar.sh" engine "$t/w/v26.9" "$t/w/jars/v26.9.jar"; sh "$u/build.sh" "$t/w" v26.9; cp -r "$t"/w/jars/*.jar "$t/w/jars/shared" "$t/w/v26.9/i18n" "$j/") ;; esac
-ls -l "$out"; vb_built_with; "$W/mingw/bin/ld.lld" --version
+ls -l "$out"; echo "the packages to try were built with (BUILT-WITH beside them):"; (export VB_PACKAGED=yes; vb_built_with) | tee "$out/BUILT-WITH"; echo "the programs of the tests keep the crash text: $(vb_built_with | grep ^crash_text=)"; "$W/mingw/bin/ld.lld" --version

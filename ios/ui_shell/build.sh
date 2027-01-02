@@ -1,7 +1,7 @@
 #!/bin/sh
 # build.sh sim|device OUT      makes "OUT/Vulti Blood.app" without an Xcode project. On a Mac with Xcode. Nothing is installed, registered or launched.
 #   BLOOD_SRC         a clone of vultisig/blood that has workspace.sh's PIN      BLOOD_STD_STORE   the compiler's own std: blood build --std-store FOLDER, in the tree of release/pins' BLOOD_COMPILER
-#   WORDS             i18n/words of vultisig/vulti at 3f6bfc16; without it the app speaks English
+#   WORDS             i18n/words of vultisig/vulti at VULTI_SRC of release/pins, as every release has them; without it the app speaks English
 #   VB_DEBUG=1        not stripped, with every name in it
 #   VB_METALLIB       1: the build fails if the shaders cannot be compiled here. 0: they are left for the app's first start. Unset: compiled where this Mac can.
 #   VB_LOOKS=1        a test build that looks for news while it is out of sight, to measure its battery (reports/net/phone-away.md).
@@ -28,7 +28,7 @@ case "${REPLACES_RELEASED:-}:$id" in yes:org.vulti.app|:org.vulti.blood|:org.vul
 [ "$kind $id" != "sim org.vulti.app" ] || die "no simulator gets the released app's id"
 app="$out/$name.app"
 if [ "$sdk" = iphoneos ]; then sh "$here/check-device.sh" "$w"; fi
-(cd "$w" && blood build app --target "$blood" --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
+(cd "$w" && blood build app --target "$blood" ${VB_PACKAGED:+--strip-blame} --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
 python3 "$root/checks/notices/parts.py" linked ios "$o/libapp.a"
 looks=; [ "${VB_LOOKS:-}" != 1 ] || { extra="$extra -DVB_LOOKS" looks='-framework BackgroundTasks'; }
 capture=$(vb_name CAPTURE)      # release/capture: "allowed" leaves out main.m's cover in the app switcher
@@ -67,6 +67,8 @@ small=$(cat "$root/ios/link-flags"); [ -z "${VB_DEBUG:-}" ] || small=-Wl,-dead_s
 (cd "$o" && cc -fobjc-arc $small -Wl,-map,"$o/vulti-blood.map" $objects libapp.a $swiftflags $looks -framework UIKit -framework Foundation -framework Security -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
     -framework LocalAuthentication -framework QuickLook -framework PhotosUI -framework AuthenticationServices -framework PDFKit -framework Vision -framework UserNotifications -framework AVFoundation -framework CoreMedia -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -framework WatchConnectivity -framework CoreBluetooth -framework NearbyInteraction -framework NetworkExtension -o "$app/vulti-blood")
 if [ -n "${WORDS:-}" ]; then
+    # Those of another version leave texts in English: refused.
+    python3 -B "$root/blood/ui_app/words.py" --tables "$WORDS" >&2 || exit 1
     python3 "$root/blood/i18n/pack.py" "$WORDS" "$app/words.pack"
     if [ -f "$WORDS/en.json" ]; then
         mkdir -p "$app/words"

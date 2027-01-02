@@ -810,7 +810,7 @@ const STEPS = [
       if (f && !named(l, 'Unlock', PRESS)) { await l.act(f.id, true); await l.step(EV.key, 1, 97); await l.step(EV.key, 0, 127) }
       await press(l, 'Unlock'); await write(l, 'Vault name', 'Demo'); await press(l, 'Unlock'); await until(() => l.code); await sleep(600); await hold([l, p]); await until(() => l.open)
     } },
-  { title: 'Add a third device', optional: true, at: 'laptop', say: 'If you like: press <b>Add a phone</b>, at the top. On the laptop: the gear, <b>Settings</b>, <b>Devices and activity</b>, then <b>Add device</b>. Hold up the first phone to its code, then Phone 2 to the next one. After that any two open the vault.',
+  { title: 'Add a third device', optional: true, at: 'laptop', say: 'If you like: press <b>Add a phone</b>, at the top. On the laptop: the gear, <b>Settings</b>, <b>Devices and activity</b>, then <b>Add device</b> and <b>Device</b>. Hold up the first phone to its code, then Phone 2 to the next one. After that any two open the vault.',
     done: s => s.third,
     async show(l, p) {
       if (!all.phone2) await second(true)
@@ -823,7 +823,10 @@ const STEPS = [
         if (named(l, 'Settings', PRESS)?.role === 69) await l.step(EV.key, 0, 27)
         await press(l, 'Devices and activity')
       }
-      await press(l, 'Add device'); await until(() => l.code && has(l, 'Scan with your other device'))
+      await press(l, 'Add device')
+      // Older demo modules go straight to the code.
+      await until(() => l.code || named(l, 'Cancel', PRESS)); if (!l.code && named(l, 'Device. ', PRESS)) await press(l, 'Device. ')
+      await until(() => l.code && has(l, 'Scan with your other device'))
       if (p.open) { await p.lock(); await until(() => ready(p)) }
       await sleep(600); await hold([l, p]); await until(() => l.code && has(l, 'Now scan with the new device'))
       await sleep(600); await hold([l, n]); await until(() => seen.third && p.open)

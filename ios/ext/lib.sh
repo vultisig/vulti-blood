@@ -65,7 +65,7 @@ case $for in
     *) echo "lib: $for is not one of the four" >&2; exit 1 ;;
 esac
 if [ "$for" != ir ]; then
-    blood build app.fill_ext --release ${OPT:+--opt "$OPT"} ${t:+--target $t} --emit staticlib --rt-prefix vulti_fill --emit-header "$out/vulti_fill.h" -o "$out/libvulti_fill.a"
+    blood build app.fill_ext --release ${VB_PACKAGED:+--strip-blame} ${OPT:+--opt "$OPT"} ${t:+--target $t} --emit staticlib --rt-prefix vulti_fill --emit-header "$out/vulti_fill.h" -o "$out/libvulti_fill.a"
     exit 0
 fi
 # Only Apple's linker can make the library: here its parts are compiled, and looked at. It is asked where Apple's SDK is, and takes nothing out of it.

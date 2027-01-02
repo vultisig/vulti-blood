@@ -5,7 +5,7 @@ Every file of every PATH is searched, packages inside packages too (zip, apk, aa
 installer's LZMA, a Mac's disk image, and zlib streams of 1 KiB or more), for each needle of release/forbidden.tsv that is for PLATFORM, as ASCII and as UTF-16LE.
 Then what only the package's own form can say: an Android manifest that can be debugged or is a test's, a version that
 is not release/version's or an application id that is a test build's (an APK through aapt2 of ANDROID_HOME, a bundle through VB_BUNDLETOOL), an Apple
-bundle with get-task-allow, a Mac app's names, groups, programs, signatures and entitlements (mac.py), a look that is not the gold one (worn.py), a watch app's own names, slices, files and notices (watchos.py; PLATFORM watch, or watch-released
+bundle with get-task-allow, a Mac app's names, groups, programs, signatures and entitlements (mac.py), a look that is not the gold one (worn.py), the crash text in a program, a watch app's own names, slices, files and notices (watchos.py; PLATFORM watch, or watch-released
 for 26.9's own carried by our iPhone app; PATH its .app or what holds it; VB_TRIAL=upgrade: the rehearsal's).
 
 Exit 0: none found. 1: something found, each printed with the file it is in. 2: it could not look.
@@ -44,6 +44,9 @@ def version():
 CARRIED = {"mac": ("NAME", "ID", "SHARED", "KEYS", "SERVICE", "SAFARI", "HOST"), "ios": ("NAME", "PHONE_ID", "PHONE_KEYS", "PHONE_SHARED", "PHONE_GROUP"), "android": ("ID",), "windows": ("ID", "HOST"), "gate": ("NAME", "ID", "SHARED", "HOST")}
 
 
+KEEPS = ("gate", "wear", "web")      # may have the crash text: the gate looks at the compiler's own text; the Wear app and the web app for 27.8 alone (release/wear.sh, wasm.sh say why)
+
+
 class Look:
     def __init__(self, platform):
         self.names_seen, self.wanted = set(), []; self.worn = worn.Worn(platform)
@@ -59,6 +62,8 @@ class Look:
         for v in self.wanted:
             if v.encode() in b or v.encode("utf-16-le") in b: self.names_seen.add(v)
         last = re.split(r"[/!]", name)[-1]
+        # What a trap would say: file and line of every place that can trap. The apps say it nowhere, and it is a tenth of a program (decision 116): `--strip-blame`.
+        if self.platform not in KEEPS and b"\0" in b[:4096] and (n := len(re.findall(rb"[a-z0-9_]\.blood:[0-9]", b))): self.faults.append(f"{name}: has the crash text, {n} places (VB_PACKAGED, release/lib.sh)")
         if last == "THIRD-PARTY-NOTICES.md" and len(b) > 1000: self.noticed.add(name.split("!")[0])
         if name.endswith("/share/vulti-blood/version"): self.says.append((name, b.decode("utf-8", "replace").strip()))
         # How the two helpers are signed and known to the app's sockets in every build (release/mac.py): no name that a person meets. A program keeps its texts with nothing between them.
@@ -226,6 +231,8 @@ class Look:
             # The std's own files on every host; the store's name, which follows the compiler's binary too, where the pin is of that host.
             if said.get("std_sources") != pins["BLOOD_STD_SOURCES"]: self.faults.append(f"{p}: the std is not the pinned compiler's own ({said.get('std_sources', 'not said')[:40]})")
             elif said.get("host") == "Linux x86_64" and said["std"] != pins["BLOOD_STD_KEY"]: self.faults.append(f"{p}: another compiler than the pinned one built the std store ({said['std'][:40]})")
+        # A program for the web or for a watch has the text's own mark nowhere, with the text and without it: what it was built with has to say so.
+        if "blood" in said and said.get("crash_text") != ("in it" if self.platform in ("wear", "web") else "none"): self.faults.append(f"{p}: crash text: {said.get('crash_text', 'not said')} (release/lib.sh)")
         if "toolkit" in said and not os.environ.get("VB_REHEARSAL") and said["toolkit"] != pins["BLOOD_UI"]: self.faults.append(f"{p}: the toolkit is not the pinned one ({said['toolkit'][:50]})")
         # The C compilers, linkers and other tools the platform's script named (lib.sh vb_made_by): each one's bytes are some pin's.
         sums = {v for k, v in pins.items() if k.endswith("_SHA256")}

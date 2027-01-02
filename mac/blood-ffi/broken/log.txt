@@ -39,7 +39,7 @@ vault_log_delta_parts_for|mac/log.blood|s/if !(has(theirs.records, mut x, id) ||
 vault_log_to_bytes|mac/log.blood|s/    let n: u64 = 25$/    let n: u64 = 1000/
 vault_log_summary|mac/log.blood|s/l.records.for_each { id, _ => n += id.len() + 3 }/l.records.for_each { id, _ => n += id.len() + 300 }/
 # A record is held as the bytes of its text: a text that is not what those bytes give back.
-vault_log_to_bytes|sync/held.blood|s/!text.is_empty() \&\& !has_capital(text)/!text.is_empty()/
-vault_log_to_bytes|sync/held.blood|s/    for i in 8 \* n\.\.b\.len() { if b\[i\] \& 0x60 == 0x40 { any = 1 } }//
+vault_log_to_bytes|sync/held.blood|s/    let letter = v + std.simd.u8x16.splat(159)/    let letter = (v | std.simd.u8x16.splat(32)) + std.simd.u8x16.splat(159)/
+vault_log_to_bytes|sync/held.blood|s/| low, x | y)/| low, x)/
 vault_log_to_bytes|sync/held.blood|s/letters \* 39/letters * 7/
 vault_log_to_bytes|sync/held.blood|s/for i in 4 \* n\.\.b\.len() {/for i in 4 * n..0 {/

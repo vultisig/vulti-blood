@@ -51,12 +51,12 @@ open(p, "w").write(t[:t.index(mark)])
 P
     xcrun clang -Oz -target arm64-apple-macos15.0 -c "$root/mac/ui-shell/keys/no_driver.c" -o "$ws/driver.o"
     ar rs shell/ui_keys/vendor/lib/libvulti_keys.a "$ws/driver.o" 2> /dev/null
-    blood build app.one --release --emit cdylib --rt-prefix vulti_fill --emit-header "$out/vulti_fill.h" -o "$out/libvulti_blood.dylib"
+    blood build app.one --release ${VB_PACKAGED:+--strip-blame} --emit cdylib --rt-prefix vulti_fill --emit-header "$out/vulti_fill.h" -o "$out/libvulti_blood.dylib"
     python3 "$root/checks/notices/parts.py" linked mac "$out/libvulti_blood.dylib" --if-named
     install_name_tool -id @rpath/libvulti_blood.dylib "$out/libvulti_blood.dylib"
     xcrun clang -arch arm64 -mmacosx-version-min=15.0 -Oz $(vb_cflags) -fobjc-arc "$here/main.c" "$root/mac/ui-shell/keys/Awake.m" -framework Foundation "$out/libvulti_blood.dylib" -Wl,-rpath,@executable_path/../Frameworks -Wl,-dead_strip -o "$out/vulti-app"
     ls -l "$out/libvulti_blood.dylib" "$out/vulti-app" ;;
-linux) blood build app.one --release --emit cdylib --rt-prefix vulti_fill --emit-header "$out/vulti_fill.h" -o "$out/libvulti_blood.so"
+linux) blood build app.one --release ${VB_PACKAGED:+--strip-blame} --emit cdylib --rt-prefix vulti_fill --emit-header "$out/vulti_fill.h" -o "$out/libvulti_blood.so"
     # Each with the path it was linked by, beside it.
     clang -Oz $(vb_cflags) "$here/main.c" "$out/libvulti_blood.so" -Wl,-rpath,'$ORIGIN' -Wl,-s -o "$out/walk-app-program"
     printf '#!/bin/sh\n# The arguments, for a library.\nIFS="$(printf "\\t")"; VULTI_ARGS="$*" exec "$(dirname "$0")/walk-app-program"\n' > "$out/walk-app"; chmod +x "$out/walk-app"

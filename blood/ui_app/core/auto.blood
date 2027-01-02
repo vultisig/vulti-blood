@@ -35,6 +35,8 @@ const BLOB_MOST: u64 = (1 << 24) + 4096
     Kept
     /// An AutoFill sheet's alone: it brought half a code, and waits here for the code (`keepForBack`).
     Asker
+    /// The host's, to one that is no member any more: it was told so, and says that its copy is gone (`share_left`).
+    Told
     Over
 }
 
@@ -83,6 +85,11 @@ pub struct Run {
     /// The vault that was open here then; 0: none was. A member is one of a vault: its session ends with any other (`others_vault`).
     of: u64 = 0
     heard: app.Mark = app.Mark {}
+    /// As `Flow.later` and `Flow.opens`.
+    later: Option<app.link.In> = .None
+    opens: u64 = 0
+    reopened: u64 = 0
+    brought: app.Mark = app.Mark {}
     /// As `Flow.came_then`.
     came_then: Option<u64> = .None
     spoke: app.Mark = app.Mark {}
@@ -91,6 +98,8 @@ pub struct Run {
     looked_at: u64 = 0
     told_way: str = ""
     linked: bool = false
+    /// As a member: by which id this device said hello.
+    as_of: str = ""
     /// Seconds until the other is tried anew, once this is over: none for one that is no device of this vault.
     again: Option<u64> = .None
 
@@ -100,6 +109,12 @@ pub struct Run {
     owes_summary: bool = false
     reads_more: bool = false
     theirs: Ids = Ids {}
+    /// The fingerprints of the two logs: this one as it was said last, and the other's (`log_sketch`, `log_fp`). `log_moved`: when something of them last came or went on this
+    /// session. `listed_for`: the pairs for which all the ids went.
+    fp_said: Vec<u8> = []
+    fp_theirs: Vec<u8> = []
+    log_moved: u64 = 0
+    listed_for: Vec<Vec<u8>> = []
     heard_summary: bool = false
 
     // Serving a locked device.
@@ -188,14 +203,29 @@ pub struct Auto {
     on: bool = false
     /// What it holds of the log while it is locked, as last read; read again when that changed.
     held: Option<Vec<u8>> = .None
+    /// Its fingerprint, reckoned from the same reading; and the open main vault's, at that version.
+    held_fp: Vec<u8> = []
+    /// That log itself, one of the core's objects, and for which opening it was read: only while a vault is open that is not the main one (`log_here`).
+    copy: u64 = 0
+    copy_of: u64 = 0
+    open_fp: Option<(u64, u64, Vec<u8>)> = .None
+    /// The same as a set, for `app.inbox.drop_done_by`.
+    records: Option<std.Set<str>> = .None
     held_open: bool = false
     /// A login was saved here while it is locked: whoever takes it is dialled at once, and not with the next round.
     saved: bool = false
+    /// When a person last used what is shared with this device (`seeks_owners`), and whether that was just now.
+    used_at: u64 = 0
+    used: bool = false
     /// The records of a member's changes that wait here for the login they are of (`Taking.later`), and the vault's version they were last tried against.
     later: Vec<str> = []
     later_at: u64 = 0
     /// The inbox is gone through in parts, and this is not its first: those found waiting in the parts before are passed over.
     later_on: bool = false
+    /// Members of before (`app.ended`) who have said that their copy is gone: out of the lists with the next write of them.
+    answered: Vec<str> = []
+    touched: u64 = 0
+    shipped: bool = false
     /// `Ship.unplaced`, as it was when the owner's devices were last asked for it: once for each answer.
     unplaced: str = ""
     /// Somebody looks at the window again: said to the road once.
@@ -214,6 +244,8 @@ pub struct Auto {
     book_of: u64 = 0
     /// The same of who this device is in the main vault.
     main: Option<Own> = .None
+    /// And of those of before (`ended`).
+    main_ended: Vec<app.ended.Ended> = []
     keys: Vec<Vec<u8>> = []
     keys_of: u64 = 0
     /// What `keep_shares` last laid beside the vault, and for which opening of it.
@@ -253,9 +285,22 @@ fn opened(s: app.App) -> bool { s.open.there() && !s.open.stored.decoy }
 /// meanwhile, and a file that is read at every turn has another time of its last reading than what no session of the vault reads.
 fn book(mut s: app.App) -> app.addresses.Book needs { app.device.Disk } {
     if opened(s) { return app.addresses.of_vault(s.open.stored) }
-    if !s.open.there() { s.sharing.auto.book_of = 0; s.sharing.auto.main = .None; return app.addresses.beside() }
-    if s.sharing.auto.book_of != s.open.unlocked { s.sharing.auto.book_of = s.open.unlocked; s.sharing.auto.book = app.addresses.beside(); s.sharing.auto.main = main_own() }
+    if !s.open.there() { s.sharing.auto.book_of = 0; s.sharing.auto.main = .None; s.sharing.auto.main_ended = []; return app.addresses.beside() }
+    if s.sharing.auto.book_of != s.open.unlocked { s.sharing.auto.book_of = s.open.unlocked; s.sharing.auto.book = app.addresses.beside(); s.sharing.auto.main = main_own(); s.sharing.auto.main_ended = ended_beside() }
     app.addresses.Book { tcs: s.sharing.auto.book.tcs.clone(), at: s.sharing.auto.book.at.clone() }
+}
+
+/// Where this device and the others are, as `book` has it: in what goes to one of them.
+fn say_where(s: app.App, mut m: app.link.Out, to: u8) needs { app.device.Disk, app.link.Link } {
+    if s.open.there() && !opened(s) && s.sharing.auto.book_of == s.open.unlocked { s.sharing.auto.book.say(mut m, to) } else { app.addresses.say(s, mut m, to) }
+}
+/// The same of what one of them says. `book` has it until the next Lock, and the vault that is open only of a device of its own.
+fn heard_where(mut s: app.App, r: Run, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if s.open.there() && !opened(s) {
+        if mains(s) is .Some(o) { s.sharing.auto.book.heard(r.peer, m, o.me, o.roster, s.now) }
+        if !(if own(s) is .Some(o) { id_of(o, r.pin) == r.peer } else { false }) { return }
+    }
+    app.addresses.heard(mut s, r.peer, m)?
 }
 
 /// Whoever this device dials by itself, it also takes when strangers hold all the places there are for them.
@@ -264,9 +309,31 @@ fn say_known(mut s: app.App) needs { app.device.Disk, app.link.Link } {
     if s.has_main { let b = book(mut s); for t in b.tcs { all.push(t.1.clone()) } }
     // The owner's devices, where we are a member, are another person's.
     let ours = all.len()
-    if s.sharing.ship is .Some(x) { for t in x.book.tcs { all.push(t.1.clone()) } }
+    if app.joined.theirs(s) is .Some(x) { for t in x.book.tcs { all.push(t.1.clone()) } }
     app.link.Link.known(all, ours)
 }
+
+/// A member is looked for by nobody: all hangs on its own dialling, and a device of the owner's that is opened tells it nothing. So it dials when it matters: each use of this app
+/// by a person (`used`) has all of them dialled at once, and then every 3 s for a minute and every 10 s till the tenth; an ask that waits, every 3 s as long as it does. Idle
+/// beyond that it is each minute, as ever, for a phone's sake and the relays'.
+const SEEK: [(u64, u64); 2] = [(60, 3000), (600, 10_000)]
+/// Whom, and how often: 0, each minute.
+fn seeks_owners(mut s: app.App, front: bool) -> (Vec<u8>, u64) {
+    let .Some(x) = app.joined.theirs(s) else { s.sharing.auto.shipped = false; return ([], 0) }
+    if front || s.sharing.auto.saved || s.items.asks.hurry || !s.sharing.auto.shipped { s.sharing.auto.used_at = s.now }
+    s.sharing.auto.shipped = true
+    // The window is touched again after a while. (Not each touch: who works in a vault of their own would have them dialled for hours.)
+    if s.touched_at >= s.sharing.auto.used_at + SEEK[0].0 && s.now < s.touched_at + SEEK[0].0 && s.touched_at >= s.sharing.auto.touched + SEEK[0].0 { s.sharing.auto.used = true; s.sharing.auto.used_at = s.touched_at }
+    s.sharing.auto.touched = std.num.max(s.sharing.auto.touched, s.touched_at)
+    let ms: u64 = 0
+    if s.items.asks.any_since(0, s.now) { ms = SEEK[0].1 } else { for k in SEEK { if ms == 0 && s.now < s.sharing.auto.used_at + k.0 { ms = k.1 } } }
+    let all: Vec<u8> = []
+    for t in x.book.tcs { all.push(OWNERS + t.0) }
+    (all, ms)
+}
+/// A person uses what is shared with this device: who shares it is looked for now.
+pub fn used(mut s: app.App) { if s.sharing.ship.is_some() && s.now >= s.sharing.auto.used_at + USED_AGAIN { s.sharing.auto.used = true }; s.sharing.auto.used_at = s.now }
+const USED_AGAIN: u64 = 3
 
 /// A run by a code comes first.
 fn busy(s: app.App) -> bool {
@@ -304,9 +371,45 @@ fn who_may(s: app.App, o: Own) -> std.bytes.Bytes needs { app.device.Disk } {
     let all: Vec<Vec<u8>> = []
     for r in o.roster { if r.0 != o.me { all.push(r.1.clone()) } }
     for m in members(s) { all.push(m.identity.clone()) }
+    // To be told that they are none any more, and for nothing else (`said_hello`).
+    for e in ended(s) { all.push(e.1.identity.clone()) }
     // The main vault's devices may come as well.
     if s.open.there() && !opened(s) { if mains(s) is .Some(w) { for r in w.roster { if r.0 != w.me { all.push(r.1.clone()) } } } }
     app.pair.allowed(.Some(all))
+}
+
+/// Those of before, each with the mark of the vault it was a member of: of the main one, whatever is open here, as `mains` has it, and of the one that is open.
+fn ended(s: app.App) -> Vec<(str, app.ended.Ended)> needs { app.device.Disk } {
+    let out: Vec<(str, app.ended.Ended)> = []
+    if mains(s) is .Some(o) {
+        let all = if opened(s) { app.ended.in_vault(s.open.stored) } else if s.open.there() { [x.clone() for x in s.sharing.auto.main_ended] } else { ended_beside() }
+        before(s, mut out, o, all)
+    }
+    if s.open.there() && !opened(s) { if own(s) is .Some(o) { before(s, mut out, o, app.ended.in_vault(s.open.stored)) } }
+    out
+}
+/// One that is a device of that vault by now is none of them.
+fn before(s: app.App, mut out: Vec<(str, app.ended.Ended)>, o: Own, all: [app.ended.Ended]) { for e in app.ended.still(unanswered(s, all), [], s.now) { if id_of(o, e.identity) == 0 { out.push((o.mark.clone(), e.clone())) } } }
+fn ended_beside() -> Vec<app.ended.Ended> needs { app.device.Disk } { if app.beside.kept() is .Some(k) { app.ended.beside(k) } else { [] } }
+fn unanswered(s: app.App, all: [app.ended.Ended]) -> Vec<app.ended.Ended> {
+    let out: Vec<app.ended.Ended> = []
+    for e in all { if !s.sharing.auto.answered.contains(e.id) { out.push(e.clone()) } }
+    out
+}
+/// The vault was read, and holds `c` now: who was a member before it and is ended by its record. At an unlock that is who was one when it was open last, and whom this device
+/// was told of while it was locked. `out`: the same vault, as it goes to the disk.
+pub fn note_ended(mut s: app.App, mut out: app.stored.Stored, c: app.session.Contents, first: bool) needs { app.device.Disk } {
+    let had = app.ended.in_vault(s.open.stored)
+    let was = app.ended.text(had)
+    let before = app.ended.members(s.open.contents)
+    // Read by either vault at its unlock, and counted for the one it is of.
+    if first { if app.beside.kept() is .Some(k) { if opened(s) {
+        for m in app.ended.kept(k.raws("members")) { before.push(m.clone()) }
+    } } }
+    let all = app.ended.noted(unanswered(s, had), before, c, s.now)
+    if app.ended.text(all) == was { return }
+    app.ended.put(mut s.open.stored, all)
+    app.ended.put(mut out, all)
 }
 
 /// A member with a device of its own, public keys only (`KeptMember`).
@@ -340,6 +443,8 @@ pub fn keep_shares(mut s: app.App) needs { app.device.Disk } {
     if !opened(s) { return }
     let .Some(g) = s.sharing.given else { return }
     if g.version != s.open.version { return }
+    // While a long change comes in parts there may be no record for a moment: the lists of before stand, or the locked ones would let nobody in.
+    if s.open.contents.shared.is_none() && s.sharing.kept_members.len() > 2 { return }
     let all = ""
     let n: u64 = 0
     for m in members(s) {
@@ -347,13 +452,14 @@ pub fn keep_shares(mut s: app.App) needs { app.device.Disk } {
         n += 1
         all.push("${if all.is_empty() { "" } else { "," }}{\"id\":\"${m.id}\",\"identity\":\"${std.enc.base64_str(m.identity, .Standard)}\",\"key\":\"${std.enc.base64_str(m.key, .Standard)}\"}")
     }
-    let codes: Vec<str> = []
+    let logins_coded: Vec<(str, str)> = []
     for e in s.open.contents.entries {
         if e.totp.is_none() || e.item.is_some() || e.file.is_some() || e.deleted || e.retired_at > 0 { continue }
         let gets = g.gets("", e.id)
         for m in g.members { if g.gets(m.0, e.id) { gets = true } }
-        if gets { codes.push(std.enc.hex_str(std.crypto.sha256(std.bytes.of_str("${e.host}\u{0}${e.username}")))) }
+        if gets { logins_coded.push((e.host.clone(), e.username.clone())) }
     }
+    let codes = code_hashes(logins_coded)
     codes.sort()
     codes.dedup()
     if codes.len() > 4096 { codes.truncate(4096) }
@@ -369,6 +475,27 @@ pub fn keep_shares(mut s: app.App) needs { app.device.Disk } {
     if s.sharing.auto.laid == laid { return }
     s.sharing.auto.laid = laid
     if app.beside.is_main(s.open.stored) { app.beside.change() { mut k => { let a = keep_field(mut k, "members", who); let b = keep_field(mut k, "codeLogins", logins); a || b } }; app.places.even() }
+}
+/// The site of a host as the released apps, whose members ask, take it.
+pub fn released(host: str) -> Option<str> { provide { mac.files.List } { sites.rules.released_site(host) } }
+/// Of each login with a code SHA-256 of its host and its username; and of one on a subdomain that is the only one of that username on its site, of "*." and
+/// the site too, by which an ask that names the site alone is known (`CodeAsks.codeLogins`).
+fn code_hashes(all: [(str, str)]) -> Vec<str> {
+    let out: Vec<str> = []
+    // By site and username: the one host there is, or "" where there are several.
+    let only: std.Map<str, str> = std.Map.new()
+    for l in all {
+        out.push(app.hash_of(l.0, l.1))
+        let site = released(sites.clean(l.0)) ?? continue
+        let k = "$site\u{0}${l.1}"
+        let had = only.get_cloned_str(k)
+        let _ = only.insert(move k, if had is .Some(h) { if h == l.0 { h.clone() } else { "" } } else { l.0.clone() })
+    }
+    for l in all {
+        let site = released(sites.clean(l.0)) ?? continue
+        if only.get_cloned_str("$site\u{0}${l.1}") == .Some(l.0.clone()) && l.0 != site { out.push(app.hash_of("*.$site", l.1)) }
+    }
+    out
 }
 /// An empty list is no field.
 fn keep_field(mut k: app.link.In, name: str, v: str) -> bool {
@@ -439,7 +566,10 @@ pub fn connected(s: app.App) -> Vec<(str, str)> needs { app.link.Link } {
 }
 
 pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, app.host.Host, app.Worker, key_shares.Vc } {
-    if std.mem.replace(mut s.sharing.auto.front, false) { app.link.Link.front() }
+    let front = std.mem.replace(mut s.sharing.auto.front, false)
+    if front { app.link.Link.front() }
+    // A lock ends it, and the next opening reads its own.
+    if s.sharing.auto.copy_of != 0 && (!s.open.there() || s.sharing.auto.copy_of != s.open.unlocked) { copy_goes(mut s) }
     let slept = app.link.Link.slept()
     let woke = slept != s.sharing.auto.slept
     if woke {
@@ -467,7 +597,7 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
         s.sharing.auto.opened_at = if now_open { s.now } else { 0 }
         s.sharing.auto.later = []
         s.sharing.auto.later_on = false
-        s.sharing.auto.held = .None
+        s.sharing.auto.held = .None; s.sharing.auto.records = .None
         s.sharing.auto.round += 1
         s.sharing.auto.listed_at = 0
         s.sharing.auto.listed = ""
@@ -479,10 +609,10 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     if !paused && now_open && !s.sharing.auto.later.is_empty() && s.sharing.auto.later_at != s.open.version && !s.sharing.auto.later_on && !s.saving() {
         s.todo.push(.Sharing { work: .Take })
     }
-    let theirs = s.sharing.ship.is_some()
+    let theirs = app.joined.has_theirs(s)
     let mine = !paused && s.has_main && own(s).is_some()
     // Where an owner's device is, the others say as a session begins. So they are met anew, if one is there.
-    let unplaced = if s.sharing.ship is .Some(x) { x.unplaced() } else { "" }
+    let unplaced = if app.joined.theirs(s) is .Some(x) { x.unplaced() } else { "" }
     if unplaced != s.sharing.auto.unplaced {
         s.sharing.auto.unplaced = unplaced.clone()
         if !unplaced.is_empty() { s.sharing.auto.saved = true }
@@ -501,7 +631,7 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
         let me = if mains(s) is .Some(o) { o.me } else { 0 }
         for t in b.tcs { if t.0 != me && !stands(s, t.0) { dial.push((t.0, t.1.clone())) } } }
         // The owner's devices, where they said they are.
-        if s.sharing.ship is .Some(x) { for t in x.book.tcs { if !meets(s, x, t.0) { dial.push((OWNERS + t.0, t.1.clone())) } } }
+        if app.joined.theirs(s) is .Some(x) { for t in x.book.tcs { if !meets(s, x, t.0) { dial.push((OWNERS + t.0, t.1.clone())) } } }
     }
     // While a code of ours is on the screen the others of this vault are still told of it, each on a connection of its own
     // (docs/APP-PROTOCOL.md "On a connection of its own"): nobody finds this device meanwhile.
@@ -512,6 +642,11 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     }
     // A scan is told of alike, and only those are dialled then that have not heard.
     let waits = asks || there && (if mains(s) is .Some(o) { waits_undelivered(s, o) } else { false })
+    let (often, ms) = seeks_owners(mut s, front)
+    let none: Vec<u8> = []
+    app.link.Link.often(if ms != 0 { often } else { none }, ms)
+    // Past the first minute, and with no ask that waits, by one library at a time.
+    app.link.Link.single(if ms != SEEK[0].1 { often } else { none })
     app.link.Link.auto(there && mine, there || asks, s.sharing.auto.round, hurries(mut s) || waits || woke, dial)
     while app.link.Link.met() is .Some(m) {
         // One that comes while a code is on the screen is let go: it is in no list of sessions.
@@ -533,7 +668,8 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
         s.sharing.auto.runs[i] = move r
     }
     // The owner ended the membership: with every one of its devices.
-    if s.sharing.ship.is_none() { for r in mut s.sharing.auto.runs { if r.role == .Shared { bye(mut r) } } }
+    if !app.joined.has_theirs(s) { for r in mut s.sharing.auto.runs { if r.role == .Shared { bye(mut r) } } }
+    app.joined.aside_turn(mut s, there)
     s.sharing.auto.runs.retain { r => r.step != .Over || r.way != 0 }
     send_bots(mut s)
     leave_ends(mut s)
@@ -543,8 +679,8 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
 }
 
 /// Half a code, or an ask for one, or one to scan, or what was saved while locked, waits to go, or the app was left: the others are dialled at once.
-pub fn in_hurry(s: app.App) -> bool { s.items.split.hurry || s.items.scans.hurry || s.sharing.auto.leave.hurry || s.sharing.auto.saved || s.items.asks.hurry }
-fn hurries(mut s: app.App) -> bool { let k = std.mem.replace(mut s.sharing.auto.saved, false); let a = std.mem.replace(mut s.items.split.hurry, false); let b = std.mem.replace(mut s.items.scans.hurry, false); let l = std.mem.replace(mut s.sharing.auto.leave.hurry, false); std.mem.replace(mut s.items.asks.hurry, false) || a || b || l || k }
+pub fn in_hurry(s: app.App) -> bool { s.items.split.hurry || s.items.scans.hurry || s.sharing.auto.leave.hurry || s.sharing.auto.saved || s.sharing.auto.used || s.items.asks.hurry }
+fn hurries(mut s: app.App) -> bool { let u = std.mem.replace(mut s.sharing.auto.used, false); let k = std.mem.replace(mut s.sharing.auto.saved, false); let a = std.mem.replace(mut s.items.split.hurry, false); let b = std.mem.replace(mut s.items.scans.hurry, false); let l = std.mem.replace(mut s.sharing.auto.leave.hurry, false); std.mem.replace(mut s.items.asks.hurry, false) || a || b || l || k || u }
 
 /// Another device of this vault is still to hear of the code that is on the screen here, or that it is gone.
 fn tells_of_scan(s: app.App) -> bool needs { app.device.Disk } {
@@ -557,7 +693,7 @@ fn tells_of_scan(s: app.App) -> bool needs { app.device.Disk } {
 pub fn moves(s: app.App) -> bool { for r in s.sharing.auto.runs { if (r.step != .Kept && r.step != .Asker) || !r.going.is_empty() || r.files.coming.is_some() || r.taking.is_some() || r.after != .Nothing || r.packing != 0 { return true } }; false }
 
 /// The app ends, or this device stops taking part.
-pub fn end_all(mut s: app.App) needs { app.link.Link } { for r in mut s.sharing.auto.runs { bye(mut r) }; s.sharing.auto.runs = [] }
+pub fn end_all(mut s: app.App) needs { app.link.Link } { copy_goes(mut s); for r in mut s.sharing.auto.runs { bye(mut r) }; s.sharing.auto.runs = [] }
 
 fn over(mut r: Run) { if move std.mem.replace(mut r.taking, .None) is .Some(t) { let x = move t; x.end() }; app.call.end(r.half); r.half = 0; r.ch.end(); r.step = .Over }
 fn bye(mut r: Run) needs { app.link.Link } {
@@ -567,12 +703,13 @@ fn bye(mut r: Run) needs { app.link.Link } {
 
 /// An unlock does not end a handshake that is under way: neither side has said yet what it is, and this one says it when it comes to that, as it is then. The other
 /// device goes by a number of the vault that is open now, the one it had, or it is over as well.
-/// A member's session, or one that is about to be, and the vault that is open here is not the one it began with: what that one's list says is no word on this member.
-fn others_vault(open: u64, r: Run) -> bool { r.of != open && (r.role == .Member || r.after == .Member || r.step == .MemberHello) }
 fn goes_through(us: Option<Own>, r: Run) -> bool {
     let .Some(o) = us else { return false }
     (r.step is .Hello | .SyncHello | .Offer | .Finish | .Yield) && (r.peer == 0 || id_of(o, r.pin) == r.peer)
 }
+
+/// A member's session, or one that is about to be, and the vault that is open here is not the one it began with: what that one's list says is no word on this member.
+fn others_vault(open: u64, r: Run) -> bool { r.of != open && (r.role == .Member || r.after == .Member || r.step == .MemberHello) }
 
 fn begin(s: app.App, sid: str, host: bool, dialled: u8) -> Run needs { app.device.Keys, app.link.Link, key_shares.Vc } {
     let r = new_run()
@@ -613,7 +750,7 @@ fn offer(mut r: Run, now: bool) needs { app.device.Keys, app.link.Link, key_shar
 /// Whoever is at the other end is still what it was when the session was opened: a device of this vault, a member of it, or one of the owner's.
 fn may_have(s: app.App, r: Run) -> bool needs { app.device.Disk } {
     if r.role == .Member { return member_by(s, r.pin).is_some() }
-    if r.role == .Shared { return if s.sharing.ship is .Some(x) { x.device(r.pin) != 0 } else { false } }
+    if r.role == .Shared { return if app.joined.theirs(s) is .Some(x) { x.device(r.pin) != 0 } else { false } }
     if mains(s) is .Some(o) { id_of(o, r.pin) != 0 } else { false }
 }
 
@@ -625,10 +762,20 @@ fn one(mut s: app.App, move given: Run) -> Run needs { std.tasks.Tasks, app.devi
         for n in 0..16 {
             if r.step == .Over || s.saving() || !taken(mut s, mut r)? { break }
             if r.step == .Yield { yielded(mut s, mut r)?; if r.step == .Yield { break } }
-            let came = r.ch.next()?
+            if r.later.is_some() && s.runs(r.opens) { break }
+            if opened(s) && s.opens_again(r.opens) && r.reopened < 2 { if r.later is .Some(x) { let d = x.log("delta")?; r.reopened += 1; r.opens = s.opens_first(d)?; if r.opens != 0 { break } } }
+            let came = if r.later.is_some() { std.mem.replace(mut r.later, .None) } else { r.ch.next()? }
+            r.reopened = 0
+            let waited = r.opens != 0
+            r.opens = 0
             let .Some(got) = move came else { break }
             let m = move got
             defer m.wipe()
+            // Many records are opened beside the window first, and what comes behind them waits.
+            if !waited && r.step == .Kept && r.role != .Member && r.role != .Shared && opened(s) && m.t() == "records" {
+                r.opens = s.opens_first(m.log("delta")?)?
+                if r.opens != 0 { r.later = .Some(std.mem.replace(mut m, app.link.In {})); break }
+            }
             if r.early.is_over(m.t()) { early_ends(s, mut r)? }
             step(mut s, mut r, m)?
             if n == 15 { s.more = true }
@@ -638,7 +785,7 @@ fn one(mut s: app.App, move given: Run) -> Run needs { std.tasks.Tasks, app.devi
         else if r.step != .Over && s.now >= r.until && r.step != .Yield { fail app.call.Fault { tag: app.call.OTHER, why: "Timed out" } }
     }
     // Nobody is told why: the other device, or this one, tries again.
-    if went is .Err(_) { over(mut r) }
+    if went is .Err(e) { r.ch.ends("a fault: ${e.why}"); over(mut r) }
     r
 }
 
@@ -671,7 +818,7 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
             let x = app.pair.offer_of(qr)?
             // Always one of this vault's other devices, or one of the owner's of what is shared here, or nothing is said to it.
             let theirs: Vec<Vec<u8>> = []
-            if app.member.ship() is .Some(w) { for d in w.roster { if app.pair.same(d.1, x.pin) { theirs.push(d.1.clone()) } } }
+            if app.member.kept_ship() is .Some(w) { for d in w.roster { if app.pair.same(d.1, x.pin) { theirs.push(d.1.clone()) } } }
             let owner = !theirs.is_empty()
             if x.purpose != SYNC || (id_of(o, x.pin) == 0 && !owner) { r.again = .None; over(mut r); return }
             // What ends it from here on, a refusal too, is looked at again in half a minute.
@@ -722,7 +869,7 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
         .MemberHello => if m.t() == "share_hello" { member_hello(mut s, mut r, m)? }
         .DeviceHello => {
             if m.t() != "device_hello" { return }
-            if r.open || s.open.there() { serve(mut s, mut r, m)? } else { host_locked(mut s, mut r, m)? }
+            if opened(s) { serve(mut s, mut r, m)? } else { host_locked(mut s, mut r, m)? }
         }
         .First => {
             // Another vault is open there: nothing more, and nothing is shown of it.
@@ -739,6 +886,8 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
             r.step = .Over
         }
         .Kept => message(mut s, mut r, m)?
+        // Its first word may have been on its way with the other.
+        .Told => if m.t() == "share_left" && (m.maybe("member") ?? "") == r.member { s.sharing.auto.answered.push(r.member.clone()); over(mut r) }
         .Yield | .Asker | .Over => ()
     }
 }
@@ -746,8 +895,10 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
 /// A phone's AutoFill sheet, whose app sleeps, has no session: its first word is its half of a code (`takeScanOnly`). It is
 /// kept for the code alone, two minutes at most.
 fn asker(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
-    r.peer = if own(s) is .Some(o) { id_of(o, r.pin) } else { 0 }
-    if r.peer != 0 { let _ = app.heard_code(mut s, m, r.peer) }
+    let here = if own(s) is .Some(o) { id_of(o, r.pin) } else { 0 }
+    if here != 0 { let _ = app.heard_code(mut s, m, here) }
+    // It is kept for any device of the main vault.
+    r.peer = if here != 0 { here } else if mains(s) is .Some(o) { id_of(o, r.pin) } else { 0 }
     r.said_own = m.maybe("id") ?? ""
     if r.peer == 0 || !m.yes("back") || r.said_own.is_empty() || r.said_own.char_count() > 64 { over(mut r); return }
     r.step = .Asker
@@ -864,8 +1015,8 @@ fn dialled_twice(mut s: app.App) -> bool needs { app.link.Link } {
     for a in all {
         if a.0 == 0 || !a.1 || !all.contains((a.0, false)) { continue }
         let (peer, host) = (a.0, s.open.stored.device < a.0)
-        if s.is_surplus(peer, host) { s.hang_up("bye") }
-        s.each_link() { mut s => if s.is_surplus(peer, host) { s.hang_up("bye") } }
+        if s.is_surplus(peer, host) { s.flow.ch.gives_way(); s.hang_up("bye") }
+        s.each_link() { mut s => if s.is_surplus(peer, host) { s.flow.ch.gives_way(); s.hang_up("bye") } }
         s.version_up()
         return true
     }
@@ -891,10 +1042,30 @@ fn none(mut r: Run) needs { app.link.Link } { try { r.ch.send(app.link.message("
 fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if m.t() != "sync_hello" { return }
     if turned(mut s, mut r, m)? { return }
+    // Neither has the main vault open: the two exchange what they carry, whatever else is open here.
+    if s.open.there() && !opened(s) && !m.yes("unlocked") {
+        let id = said_id(s, r, m)
+        if id != 0 {
+            r.peer = id
+            heard_where(mut s, r, m)?
+            r.step = .DeviceHello
+            r.until = s.now + STEP_IN
+            return
+        }
+    }
     let .Some(o) = own(s) else { over(mut r); return }
     let id = id_of(o, r.pin)
     let its = app.beside.number(m, "device")
     let its_open = m.yes("unlocked")
+    // It was a member, and was away as that ended: by this very id it is told, and hears nothing at all to any other word.
+    if id == 0 && member_by(s, r.pin).is_none() {
+        let was = false
+        for e in ended(s) { if app.pair.same(e.1.identity, r.pin) {
+            was = true
+            if !its_open && e.1.id == (m.maybe("member") ?? "") && e.0 == (m.maybe("mark") ?? "") { r.member = e.1.id.clone(); gone(mut s, mut r)?; return }
+        } }
+        if was { over(mut r); return }
+    }
     if (m.maybe("mark") ?? "") != o.mark { none(mut r); return }
     if id == 0 { if member_by(s, r.pin) is .Some(x) {
         // Locked, it has to say who it is, and is told nothing if it does not.
@@ -920,15 +1091,22 @@ fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
     r.until = s.now + STEP_IN
 }
 
+/// The number of the main vault's device that says its `sync_hello` here, if its key, its number and its mark are all that vault's; else 0.
+fn said_id(s: app.App, r: Run, m: app.link.In) -> u8 needs { app.device.Disk } {
+    let .Some(o) = mains(s) else { return 0 }
+    let id = id_of(o, r.pin)
+    if id == 0 || app.beside.number(m, "device") != id.to_u64() || (m.maybe("mark") ?? "") != o.mark { return 0 }
+    id
+}
+
 /// A device of the main vault came to this one, and has it open; here it is not, and then this one alone has something to begin with. It had to connect there for it once more; the
 /// other one says that it hears it on this session as well: so this one goes on as the guest it would be there, and says no more than that. False: it is not so.
 fn turned(mut s: app.App, mut r: Run, m: app.link.In) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if opened(s) || !r.host || !m.yes("unlocked") || !m.yes("turn") { return false }
-    let .Some(o) = mains(s) else { return false }
-    let id = id_of(o, r.pin)
-    if id == 0 || app.beside.number(m, "device") != id.to_u64() || (m.maybe("mark") ?? "") != o.mark { return false }
+    let id = said_id(s, r, m)
+    if id == 0 { return false }
     r.peer = id
-    app.addresses.heard(mut s, id, m)?
+    heard_where(mut s, r, m)?
     // It would not come if it had a session with this one: ours has ended there, if nothing has come by it either.
     for x in mut s.sharing.auto.runs { if x.peer == id && x.step == .Kept && s.now >= x.heard.at + app.SILENT { x.before = .Some(x.ch.got) } }
     r.until = s.now
@@ -954,7 +1132,7 @@ fn yielded(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys,
     h.text("member", "")
     // One that is not open may begin on this session, and need not connect here. Said by every device: it counts beside `unlocked` alone.
     h.yes("turn")
-    app.addresses.say(s, mut h, r.peer)
+    say_where(s, mut h, r.peer)
     r.ch.send(move h)?
     if r.open { r.step = .First; r.until = s.now + STEP_IN; return }
     device_hello(mut s, mut r)?
@@ -1000,10 +1178,26 @@ fn message(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, 
             r.heard_summary = true
             r.reads_more = app.beside.number(m, "more") == 1
             r.theirs = ids_of(m.log("summary")?)
-            send_parts(s, mut r)?
+            r.log_moved = s.now
+            send_parts(mut s, mut r)?
         }
-        "log_more" => if r.heard_summary { r.theirs.add(ids_of(m.log("summary")?)); send_parts(s, mut r)? }
-        "records" => took_part(mut s, mut r.early, m)?
+        "log_more" => if r.heard_summary { r.log_moved = s.now; r.theirs.add(ids_of(m.log("summary")?)); send_parts(mut s, mut r)? }
+        "log_sketch" | "log_fp" => {
+            // A device of this vault alone, as it is listed now.
+            let ours = if mains(s) is .Some(o) { roster_run(r, o) } else { false }
+            if !ours || !r.ch.held { return }
+            r.log_moved = s.now
+            if m.t() == "log_fp" { r.fp_theirs = m.bytes("fp")?; return }
+            r.reads_more = true
+            r.heard_summary = true
+            sketch_came(mut s, mut r, m.bytes("sketch")?)?
+        }
+        "records" => {
+            r.log_moved = s.now
+            took_part(mut s, mut r.early, m)?
+            // What is here now is said in this turn: this device may rest until the next ping, and the other one waits for it (`same_log`).
+            if r.ch.held { r.looked_at = 0 }
+        }
         "blob_have" => if !elsewhere(r) { inventory(mut s, mut r, m)? }
         "blob_want" => { for id in m.texts("ids") { if r.going.len() < 4096 { r.going.push((id.clone(), 0, 0)) } } }
         "blob" | "blob_none" => file_came(mut s, mut r, m)
@@ -1020,7 +1214,7 @@ fn message(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, 
         "activity_have" => send_boxes(s, mut r, m)?
         "activity" => box_came(mut s, m)
         "inbox" => if r.role != .Serving {
-            if !r.both_locked { app.addresses.heard(mut s, r.peer, m)? }
+            if !r.both_locked { heard_where(mut s, r, m)? }
             r.both_locked = true
             take_inbox(mut s, mut r, m)?
         }
@@ -1041,12 +1235,13 @@ fn kept(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, ap
         if !r.own_asks.is_empty() && !s.items.asks.any_open(r.own_asks, s.now) && !s.items.asks.any_since(r.own_asks_at, s.now) { bye(mut r); return }
     } else if r.role == .Serving {
         if r.version != s.open.version || r.kept_n != s.sharing.kept_n { push(mut s, mut r, false, false)?; announce(mut s, mut r)? }
-        if s.now >= r.looked_at + POLL { r.looked_at = s.now; announce_boxes(s, mut r)? }
+        if s.now >= r.looked_at + POLL { r.looked_at = s.now; same_log(mut s, mut r)?; announce_boxes(s, mut r)? }
     } else if s.now >= r.looked_at + POLL {
         r.looked_at = s.now
-        if app.inbox.drop_done() > 0 { s.todo.push(.Sharing { work: .Unsynced }) }
+        if app.inbox.drop_done_by(mut s.sharing.auto.records) > 0 { s.todo.push(.Sharing { work: .Unsynced }) }
         if r.both_locked || r.role == .LockedHost { let _ = send_inbox(s, mut r, false)? } else if r.answered && r.batch.is_none() { send_more(s, mut r)? }
         announce(mut s, mut r)?
+        same_log(mut s, mut r)?
         announce_boxes(s, mut r)?
     }
     if r.owes_summary && r.ch.pieces { announce(mut s, mut r)? }
@@ -1060,9 +1255,11 @@ fn kept(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, ap
     }
     send_file(mut s, mut r)?
     if r.step != .Kept { return }
+    let brought = r.ch.brought()
+    if brought < r.brought.count || brought >= r.brought.count + app.ALIVE { r.brought = app.Mark { at: s.now, count: brought } }
     if r.heard.at == 0 || r.heard.count != r.ch.got { r.heard = app.Mark { at: s.now, count: r.ch.got } }
     if r.spoke.at == 0 || r.spoke.count != r.ch.sent { r.spoke = app.Mark { at: s.now, count: r.ch.sent } }
-    if s.now >= r.heard.at + app.LOST_AFTER { over(mut r); return }
+    if app.is_lost(r.heard, r.brought, s.now) { r.ch.ends("nothing whole for ${app.LOST_AFTER} s"); over(mut r); return }
     if s.now >= r.spoke.at + app.PING_AFTER || r.ch.turned(r.told_way) { r.ch.ping(mut r.told_way)? }
 }
 
@@ -1091,32 +1288,111 @@ fn Ids.since(i: Ids, old: Ids) -> Option<Ids> {
     .Some(out)
 }
 
+/// The log that this device's sessions go by, 0 for none, and whether the caller has to `end` it. The open main vault's; or the copy beside it: read each time while this device is
+/// locked, and once for each opening of a vault that is not the main one, as the addresses are (`book`).
+fn log_here(mut s: app.App) -> (u64, bool) needs { app.device.Disk } {
+    if opened(s) { return (s.open.stored.log, false) }
+    if !s.open.there() { return (app.beside.log_held(), true) }
+    if s.sharing.auto.copy_of != s.open.unlocked { copy_goes(mut s); s.sharing.auto.copy = app.beside.log_held(); s.sharing.auto.copy_of = s.open.unlocked }
+    (s.sharing.auto.copy, false)
+}
+fn let_log_go(log: u64, ends: bool) { if ends { app.call.end(log) } }
+fn copy_goes(mut s: app.App) { app.call.end(s.sharing.auto.copy); s.sharing.auto.copy = 0; s.sharing.auto.copy_of = 0 }
+
 /// What this device holds of the log. None: it was never copied, and nothing is said.
 fn summary(mut s: app.App) -> Option<Vec<u8>> needs { app.device.Disk } {
     if opened(s) { return try { .Some(app.beside.summary_of(s.open.stored.log)?) } catch { app.call.Fault { .. } => .None } }
     if s.sharing.auto.held is .Some(b) { return .Some(b.clone()) }
-    let there = app.beside.held()
-    let .Some(x) = move there else { return .None }
-    let h = move x
-    defer h.end()
-    s.sharing.auto.held = (try { .Some(app.beside.summary_of(h.log)?) } catch { app.call.Fault { .. } => .None })
+    let (log, ends) = log_here(mut s)
+    if log == 0 { return .None }
+    s.sharing.auto.held = (try { .Some(app.beside.summary_of(log)?) } catch { app.call.Fault { .. } => .None })
+    s.sharing.auto.held_fp = (try { fingerprint(log)? } catch { app.call.Fault { .. } => [] })
+    if ends { app.call.end(log) }
     s.sharing.auto.held.clone()
 }
+/// Its fingerprint; "" where there is none.
+fn log_fp(mut s: app.App) -> Vec<u8> needs { app.device.Disk } {
+    if !opened(s) { return if summary(mut s).is_some() { s.sharing.auto.held_fp.clone() } else { [] } }
+    // By the log itself: records are in it before the vault has another version.
+    let (of, at) = (s.open.unlocked, s.log_version())
+    if s.sharing.auto.open_fp is .Some(x) { if x.0 == of && x.1 == at { return x.2.clone() } }
+    let f = try { fingerprint(s.open.stored.log)? } catch { app.call.Fault { .. } => return [] }
+    s.sharing.auto.open_fp = .Some((of, at, f.clone()))
+    f
+}
+fn fingerprint(log: u64) -> Vec<u8> fails { app.call.Fault } { app.call.plain(32, |mut out| mac.log.vb_mac_vault_log_fingerprint(log, mut out))? }
+/// The same log as a sketch, under a salt of its own each time.
+fn sketch(mut s: app.App) -> Option<Vec<u8>> needs { app.device.Disk, key_shares.Vc } {
+    let (log, ends) = log_here(mut s)
+    if log == 0 { return .None }
+    defer let_log_go(log, ends)
+    try { .Some(app.call.plain(16384, |mut out| mac.log.vb_mac_vault_log_sketch(log, mut out))?) } catch { app.call.Fault { .. } => .None }
+}
+
+/// The other side's log as a sketch: it gets what that surely lacks, and has then all there is here. What the sketch hid comes out by the fingerprints (`same_log`).
+fn sketch_came(mut s: app.App, mut r: Run, theirs: [u8]) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    r.fp_theirs = app.fingerprint_in(theirs)?
+    let .Some(mine) = summary(mut s) else { return }
+    r.theirs = ids_of(mine)
+    if r.fp_theirs == log_fp(mut s) { return }
+    let (log, ends) = log_here(mut s)
+    if log == 0 { return }
+    defer let_log_go(log, ends)
+    send_records(s, mut r, app.parts_for_sketch(log, theirs, app.part_for(r.ch))?)?
+}
+
+/// Each side says the fingerprint of its log when that changed. Where the two still differ and nothing was under way on this session for a while, all the ids go, once for each pair.
+fn same_log(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    if !r.ch.held || r.fp_said.is_empty() { return }
+    // Of the open main vault only what the disk has is told of so, as on a link (`fingerprints`).
+    if opened(s) && (s.refused || s.saving()) { return }
+    let mine = log_fp(mut s)
+    if mine.is_empty() { return }
+    if r.fp_said != mine {
+        let m = app.link.message("log_fp")
+        m.bytes("fp", mine)
+        r.ch.send(move m)?
+        r.fp_said = mine.clone()
+        r.log_moved = s.now
+    }
+    if r.fp_theirs.is_empty() || r.fp_theirs == mine || s.now < r.log_moved + STILL { return }
+    let both = mine.clone()
+    both.push_bytes(r.fp_theirs)
+    if r.listed_for.contains(both) { return }
+    let .Some(all) = summary(mut s) else { return }
+    r.listed_for.push(move both)
+    let m = app.link.message("log_summary")
+    m.bytes("summary", all)
+    m.num("more", 1)
+    r.ch.send(move m)?
+    r.said = .Some(ids_of(all))
+}
+/// The other side looks each `POLL`, and one at rest when a ping comes, at the latest: after this it has said what it has to say.
+const STILL: u64 = app.PING_AFTER + 2 * POLL
 
 /// `log_summary`, when what this side holds changed since it said so last; to one that reads it, `log_more` with the new ids alone.
-fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     offer_files(s, mut r)?
     if r.owes_summary && !r.ch.pieces { return }
     let .Some(b) = summary(mut s) else { return }
     let now = ids_of(b)
     let new: Option<Ids> = if r.said is .Some(was) { now.since(was) } else { .None }
     if new is .Some(n) { if n.records.is_empty() && n.retired.is_empty() && r.said is .Some(was) { if was.records.len() == now.records.len() && was.retired.len() == now.retired.len() { return } } }
-    if r.reads_more && new is .Some(n) {
+    // Who reads a sketch reads this too, whether or not it has a log to tell of.
+    if (r.reads_more || r.ch.held) && new is .Some(n) {
         if !(n.records.is_empty() && n.retired.is_empty()) {
             let m = app.link.message("log_more")
             m.bytes("summary", n.whole())
             r.ch.send(move m)?
+            r.log_moved = s.now
         }
+    } else if r.ch.held && r.said is .None && sketch(mut s) is .Some(k) {
+        let m = app.link.message("log_sketch")
+        m.bytes("sketch", k)
+        // `said` is the log of this one: where it changed between the two readings, the next round says so.
+        r.fp_said = app.fingerprint_in(k)?
+        r.log_moved = s.now
+        r.ch.send(move m)?
     } else {
         let m = app.link.message("log_summary")
         m.bytes("summary", b)
@@ -1131,16 +1407,23 @@ fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link }
     r.said = .Some(now)
 }
 
+/// The order in which a locked device's log sends them: what may wait for the owner behind the rest, and what is retired behind it all.
+fn held_parts(parts: [Vec<u8>], most: u64) -> Vec<Vec<u8>> needs { app.device.Disk } fails { app.call.Fault } {
+    app.retired_behind(parts, app.beside.unsure(parts)?, most)?
+}
+
 /// What the other side lacks, a part for each frame; nothing when it lacks nothing.
-fn send_parts(s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
-    let theirs = r.theirs.whole()
-    let parts: Vec<Vec<u8>> = []
+fn send_parts(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    let (log, ends) = log_here(mut s)
+    if log == 0 { return }
+    defer let_log_go(log, ends)
+    send_records(s, mut r, app.parts_of(log, r.theirs.whole(), app.part_for(r.ch))?)?
+}
+/// In the order that this device can give them, each but the last saying that more follow.
+fn send_records(s: app.App, mut r: Run, all: [Vec<u8>]) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     let open = opened(s)
-    if open { parts = app.in_order(s, app.parts_for(s.open.stored.log, theirs)?, false)? }
-    else {
-        let there = app.beside.held()
-        if move there is .Some(x) { let h = move x; defer h.end(); parts = app.retired_last(app.parts_for(h.log, theirs)?)? }
-    }
+    let most = app.part_for(r.ch)
+    let parts = if open { app.in_order(s, all, false, most)? } else { held_parts(all, most)? }
     parts.retain { p => !is_empty(p) }
     for i in 0..parts.len() {
         let m = app.link.message("records")
@@ -1151,7 +1434,7 @@ fn send_parts(s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } f
 }
 
 /// `{"records":[],"retired":..}` with nothing in it.
-fn is_empty(delta: [u8]) -> bool {
+pub fn is_empty(delta: [u8]) -> bool {
     if delta.len() > 256 { return false }
     let m = try { app.link.read(delta)? } catch { app.call.Fault { .. } => return false }
     let none: fn(app.link.In, str) -> bool = { m, k => { let t = std.text.from_utf8_slice(m.raw(k) ?? []) ?? ""; t.is_empty() || t == "[]" || t == "{}" || t == "null" } }
@@ -1166,7 +1449,7 @@ fn took_records(mut s: app.App, delta: [u8]) needs { app.device.Disk, key_shares
 fn took_part(mut s: app.App, mut early: app.aside.Early, m: app.link.In) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let delta = m.log("delta")?
     if is_empty(delta) { return }
-    if !opened(s) { early = app.aside.Early {}; if app.beside.take_records(delta) > 0 { s.sharing.auto.held = .None }; return }
+    if !opened(s) { early = app.aside.Early {}; if app.beside.take_records(delta) > 0 { s.sharing.auto.held = .None; s.sharing.auto.records = .None; copy_goes(mut s) }; return }
     let (u, log, vault) = (s.open.unlocked, s.open.stored.log, s.open.stored.vault)
     let was = s.log_version()
     let rest = app.aside.take(mut s, delta)?
@@ -1178,7 +1461,7 @@ fn took_part(mut s: app.App, mut early: app.aside.Early, m: app.link.In) needs {
     app.sharing.again(mut s, .None)
 }
 /// As `App.run_waits` and, behind the last part, `App.run_ends`.
-fn early_waits(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+fn early_waits(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if !r.early.any() { return }
     if !opened(s) { r.early = app.aside.Early {}; return }
     match r.early.waits(s.now, r.ch.is_partly()) {
@@ -1301,7 +1584,8 @@ pub fn saved(mut s: app.App, n: u64, good: bool) { for r in mut s.sharing.auto.r
 // --------------------------------------------------------------- a member
 
 /// Another person's device says who it is (`serveMember`; locked: LockedInbox.swift, "A member, while locked"). No question
-/// here: whoever is no member now, by its id, its identity and its key, is told so.
+/// here. Only one that the vault's record ended is told so; any other that does not fit, by its key or because this device has not heard of it yet, hears that there is
+/// nothing for it here, keeps what it has and comes again.
 fn member_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let id = m.maybe("member") ?? ""
     let key = try { m.bytes("key")? } catch { app.call.Fault { .. } => [] }
@@ -1316,6 +1600,9 @@ fn member_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.D
         app.member_codes_hello(mut s, way, id, if from.is_empty() { "a member" } else { from }, m)
         let asks = s.items.asks.held_by(way)
         if asks.is_empty() { app.shut_member_codes(mut s, way) } else { h.raw("asks", app.link.texts_json(asks)) }
+        // Where this device is, and the others, as it lies beside the vault: one that meets locked devices alone would never hear that one has moved ("A member, while locked",
+        // Any network). It has proved by now that it is that member.
+        app.addresses.say(s, mut h, 0)
         let went: Result<(), app.call.Fault> = try r.ch.send(move h)
         if asks.is_empty() { went?; over(mut r); return }
         r.codes = way
@@ -1330,8 +1617,10 @@ fn member_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.D
         r.looked_at = s.now
         return
     }
-    // Only one that the record ended is told so. Any other that does not fit, by its key or because this device has not heard of it yet, keeps what it has and comes again.
-    if !there { if app.shares.is_ended(s.open, id, r.pin) { r.ch.send(app.link.message("share_removed"))?; over(mut r) } else { none(mut r) }; return }
+    if !there {
+        if app.ended.is(s.open.contents, id, r.pin) { r.ch.send(app.link.message("share_removed"))?; over(mut r) } else { none(mut r) }
+        return
+    }
     r.member = id.clone()
     r.key = key
     r.held_seq = std.num.min(app.beside.number(m, "seq"), s.now + 3600)
@@ -1395,6 +1684,14 @@ fn send_codes(mut s: app.App) needs { app.link.Link } {
     }
 }
 
+/// Told that it is no member any more, and nothing else; its own app says when its copy is gone, and a released one only closes.
+fn gone(mut s: app.App, mut r: Run) needs { app.link.Link } fails { app.call.Fault } {
+    r.ch.send(app.link.message("share_removed"))?
+    r.step = .Told
+    r.until = s.now + LEAVES_IN
+}
+const LEAVES_IN: u64 = 10
+
 /// A new package whenever what it is given changed; and the end, once it is a member no more.
 fn serves_member(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
     // What the disk refused is neither given nor taken away yet: with the save that goes well.
@@ -1404,7 +1701,7 @@ fn serves_member(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device
     let state = app.shares.state(s.open)
     let k = state.place(r.member)
     let still = if k is .Some(i) { app.pair.same(state.members[i].identity, r.pin) && state.members[i].key == r.key } else { false }
-    if !still { if app.shares.is_ended(s.open, r.member, r.pin) { r.ch.send(app.link.message("share_removed"))?; over(mut r) } else { bye(mut r) }; return }
+    if !still { if app.ended.is(s.open.contents, r.member, r.pin) { gone(mut s, mut r)? } else { bye(mut r) }; return }
     if r.packing != 0 || r.version == s.open.version { return }
     // What each is given is reckoned beside the window, for each version of the vault.
     let digest = if s.sharing.given is .Some(g) { if g.version != s.open.version { return }; "${g.digest(r.member)}:${g.ask(r.member)}" } else { return }
@@ -1445,7 +1742,7 @@ pub fn not_packed(mut s: app.App, n: u64) needs { app.link.Link } { for r in mut
 /// The host is one of the owner's devices of what is shared here (`asMember`): this device says so, brings what it saved for
 /// the owner, and stays. One session with each.
 fn as_member(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
-    let .Some(x) = app.member.ship() else { over(mut r); return }
+    let .Some(x) = app.member.kept_ship() else { over(mut r); return }
     let id = x.device(r.pin)
     if id == 0 || meets(s, x, id) { over(mut r); return }
     let h = app.link.message("sync_hello")
@@ -1467,6 +1764,7 @@ fn as_member(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Key
     app.call.end(r.half)
     r.half = 0
     r.name = x.from.clone()
+    r.as_of = x.member.clone()
     r.codes = app.open_owner_codes(mut s)
     r.step = .Kept
     r.ch.queues = true
@@ -1476,14 +1774,15 @@ fn as_member(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Key
 
 /// What the owner's device says to a member: these alone.
 fn owner_says(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
-    if m.has("tc") || m.has("tcs") { app.member.heard(m, r.pin, s.now); s.sharing.ship = app.member.ship() }
+    if m.has("tc") || m.has("tcs") { app.member.heard(m, r.pin, s.now); app.joined.look(mut s) }
     if app.heard_owner_code(mut s, r.codes, m) { return }
     match m.t() {
         "bye" | "share_denied" => over(mut r)
         // A locked device keeps the saves, and holds this one's asks for a code: it stays for those.
         "share_held" => { r.own_asks = m.texts("asks"); r.own_asks_at = s.now; if !s.items.asks.any_open(r.own_asks, s.now) { over(mut r) } }
-        "sync_none" => { app.member.note_updated(s.now); s.sharing.updated = app.member.updated(); over(mut r); s.version += 1 }
+        "sync_none" => { if s.sharing.apart.is_some() { app.member.has_none(); over(mut r); return }; app.member.note_updated(s.now); s.sharing.updated = app.member.updated(); over(mut r); s.version += 1 }
         "share_package" => {
+            app.joined.is_back(mut s)?
             // An open device of the owner took them in before it sent this.
             let _ = app.member.delivered(r.sent_saves, s.now)
             r.sent_saves = []
@@ -1495,7 +1794,19 @@ fn owner_says(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
         }
         "blob" | "blob_none" => if r.files.came(m) is .Some(f) { let _ = app.member.write_blob(f.0, f.1) }
         "blob_want" => { for id in m.texts("ids") { if r.going.len() < 4096 { r.going.push((id.clone(), 0, 0)) } } }
-        "share_removed" => { app.joined.ended(mut s); over(mut r) }
+        "share_removed" => {
+            let x = app.joined.theirs(s) ?? { over(mut r); return }
+            let id = x.member.clone()
+            // Of what it was as this session began: it may have been shared with anew since.
+            if id != r.as_of { over(mut r); return }
+            // The first word ends nothing for good (`said_ended`), nor does another within a day.
+            if x.ended == 0 { app.joined.said_ended(mut s); bye(mut r); return }
+            if !app.member.is_final(s.now) { app.member.has_none(); bye(mut r); return }
+            app.joined.ended(mut s)
+            // Said once nothing is here any more: then the owner's device need not keep who this was.
+            if !app.joined.has_theirs(s) && !id.is_empty() { let m = app.link.message("share_left"); m.text("member", id); r.ch.send(move m)? }
+            over(mut r)
+        }
         _ => ()
     }
 }
@@ -1521,6 +1832,11 @@ fn send_bots(mut s: app.App) needs { app.link.Link } {
         }
     }
     s.system.bots.model.out = move rest
+}
+
+/// The lists of `keep_shares` before the first is made: a vault that was read whole and is shared with nobody has empty ones, and that can be said at once.
+fn first_lists(mut s: app.App) fails { app.call.Fault } {
+    if s.sharing.kept_members.is_empty() && s.open.contents.shared.is_none() && s.open.shows_all()? { s.sharing.kept_members = "[]"; s.sharing.code_logins = "[]" }
 }
 
 /// What Get finds on the locked device, as it does here (`push`): a package sealed to its key, or that it is the same.
@@ -1549,6 +1865,7 @@ fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.devic
 
     let news: Option<(u64, Vec<app.inbox.Row>)> = if r.ask.seen > 0 { .Some(news_for(s.open.contents, r.ask)) } else { .None }
     r.kept_n = s.sharing.kept_n
+    first_lists(mut s)?
     let beside = "${r.took} ${s.sharing.kept_members}${s.sharing.code_logins}"
     let plans = app.relay.plans(s.open.contents, r.asks)
     if !plans.is_empty() { beside.push(app.relay.sum_of(plans)) }
@@ -1590,8 +1907,11 @@ fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.devic
     let head = m.b.len()
     if r.took > 0 { m.num("took", r.took) }
     // The vault's members, so that it lets them in while it is locked; and the shared logins with a code.
-    m.raw("members", std.bytes.of_str(s.sharing.kept_members))
-    m.raw("codeLogins", std.bytes.of_str(s.sharing.code_logins))
+    // Not before both are made, just after an unlock: an empty list would say that there is nobody, and without the field it keeps its own. They go then (`kept_n`).
+    if !s.sharing.kept_members.is_empty() {
+        m.raw("members", std.bytes.of_str(s.sharing.kept_members))
+        m.raw("codeLogins", std.bytes.of_str(s.sharing.code_logins))
+    }
     if first { app.addresses.say(s, mut m, r.peer) }
     if move news is .Some(x) {
         let n = move x
@@ -1650,7 +1970,7 @@ pub fn news_for(c: app.session.Contents, a: app.relay.Ask) -> (u64, Vec<app.inbo
 // --------------------------------------------------------- locked, the guest
 
 fn device_hello(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
-    let _ = app.inbox.drop_done()
+    let _ = app.inbox.drop_done_by(mut s.sharing.auto.records)
     let own = app.device.Keys.public()
     let all = app.inbox.one_message(app.inbox.carried())
     let done = app.inbox.done_list()
@@ -1705,7 +2025,7 @@ fn own_sum(k: app.link.In) -> str {
 
 /// The open device's answer: the saves it took are in the vault, and what Get needs waits here for the next Get.
 fn answer_came(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
-    app.addresses.heard(mut s, r.peer, m)?
+    heard_where(mut s, r, m)?
     // One that names an earlier batch was on its way before this one came there: the batch waits for its own.
     let late = m.has("took") && app.beside.number(m, "took") < r.batches
     let had = if late { Option<Vec<(str, str)>>.None } else { std.mem.replace(mut r.batch, .None) }
@@ -1719,6 +2039,12 @@ fn answer_came(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Di
     if m.t() == "device_package" && !app.brought.store(m.bytes("package")?) { fail app.stored.unwritten() }
     app.beside.change() { mut k =>
         let new = false
+        if m.raw("members") is .Some(v) { if v.len() > 1 && v[0] == '[' && k.raw("members") != .Some(v.clone()) {
+            // That one is not in it is no end: the list of a device that is behind, or was opened a moment ago, may lack one that is a member.
+            let all = app.ended.still(unanswered(s, app.ended.beside(k)), app.ended.kept(m.raws("members")), s.now)
+            s.sharing.auto.main_ended = [x.clone() for x in all]
+            if all.is_empty() { k.drop(app.ended.FIELD) } else { k.set(app.ended.FIELD, std.bytes.of_str(app.ended.text(all))) }
+        } }
         for f in ["members", "codeLogins"] { if m.raw(f) is .Some(v) { if v.len() > 1 && v[0] == '[' && k.raw(f) != .Some(v.clone()) { k.set(f, v); new = true } } }
         new
     }
@@ -1789,7 +2115,7 @@ fn copies(mut s: app.App, mut r: Run, m: app.link.In) -> Vec<str> needs { app.de
     for d in m.texts("done") { if done.len() < 4096 { done.push(lower(d)) } }
     for d in done { r.known_done.insert(d.clone()) }
     app.inbox.done(done)
-    let touched = app.inbox.drop_done() > 0 || came
+    let touched = app.inbox.drop_done_by(mut s.sharing.auto.records) > 0 || came
     let held: Vec<str> = []
     for c in app.inbox.carried() { held.push(c.hash.clone()) }
     let from = app.link.clean(m.maybe("name") ?? "")
@@ -1838,7 +2164,7 @@ fn send_inbox(s: app.App, mut r: Run, always: bool) -> bool needs { app.device.D
     let m = app.link.message("inbox")
     app.inbox.fields(mut m, all, done, app.device.Keys.public())
     m.text("name", app.link.Link.name())
-    if always { app.addresses.say(s, mut m, r.peer) }
+    if always { say_where(s, mut m, r.peer) }
     if sum != r.said_own { own_ask(mut m, k); r.said_own = sum }
     if more { h.fields(mut m); r.said_asks = asks; r.said_rest = rest }
     for c in all { r.known.insert(c.hash.clone()) }

@@ -77,7 +77,7 @@ module.exports = ({ check, save, holdUp }) => {
     await first(t, start, 'jade.example', o)
     // A new phone joins the vault that is there.
     await t.p.click('#morephone'); await t.p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
-    await t.settings(start); await t.click(start, 'Devices and activity'); await t.click(start, 'Add device'); await t.until(start, 'Scan with your other device'); await code(t, start); await t.p.waitForTimeout(500); await holdUp(t.p, o)
+    await t.settings(start); await t.click(start, 'Devices and activity'); await t.click(start, 'Add device'); await t.click(start, 'Device. '); await t.until(start, 'Scan with your other device'); await code(t, start); await t.p.waitForTimeout(500); await holdUp(t.p, o)
     await t.until(start, 'Now scan with the new device'); await code(t, start); await t.p.waitForTimeout(500); await holdUp(t.p, 'phone2')
     for (const d of [start, o, 'phone2']) await at(t, d, 'unlocked', 30000)
     check(`Phone 2 joined it from the ${start}, and has the login`, await t.dev('phone2', 'entries') === 1)

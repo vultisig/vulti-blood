@@ -567,7 +567,7 @@ pub layer Handset(at: std.sync.Shared<std.sync.Mutex<app.released.Place>>, desk:
             .Permits => told(PERMITS, [], [])
             .Joins => .Yes
             .CameraMay => yes(asked(CAMERA_MAY, [], []).is_some())
-            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Hidden | .ByProcessor | .Tongue => .No
+            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Hidden | .ToFront | .ByProcessor | .Tongue => .No
         }
     }
 }

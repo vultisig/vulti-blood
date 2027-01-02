@@ -74,7 +74,7 @@ fn noted(host: str, found: [app.browser.Login], now: u64) needs { app.device.Dis
 /// `QuickTier.get`: a site's logins, this device's and those shared with it, and those that have it as an alternate site; Recent first.
 fn logins(host: str) -> Vec<app.browser.Login> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
     let (recent, rest): (Vec<app.browser.Login>, Vec<app.browser.Login>) = ([], [])
-    for file in [app.quick.STORE.clone(), app.member.STORE.clone()] {
+    for file in [app.quick.STORE.clone(), app.member.store_now()] {
         let all = try { logins_in(file, host)? } catch { e => { for x in mut recent { x.wipe() }; for x in mut rest { x.wipe() }; fail e } }
         for l in move all { if l.recent { recent.push(l) } else { rest.push(l) } }
     }
@@ -212,11 +212,12 @@ fn put(p: Put, now: u64) -> Came needs { app.device.Disk, app.device.Keys, key_s
 }
 /// As the locked form keeps one for the owner (`core/locked`): the member's inbox and its store, and no word of it in this device's activity.
 fn for_the_owner(e: vault.entry.Entry, host: str, now: u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    if app.member.ship().is_none() { fail app.call.Fault { tag: app.call.OTHER, why: app.share.REMOVED } }
     let _ = app.member.refresh()
     // A store that cannot be read or grown holds no save up.
-    let store: Option<Vec<u8>> = try { .Some(app.locked.with_login(app.member.STORE, host, e)?) } catch { x => { if x.tag == 7 { fail x }; .None } }
+    let store: Option<Vec<u8>> = try { .Some(app.locked.with_login(app.member.store_now(), host, e)?) } catch { x => { if x.tag == 7 { fail x }; .None } }
     let _ = app.inbox.add_in(app.inbox.MEMBER, e, app.device.Keys.public(), now)?
-    if store is .Some(b) { let _ = app.places.put(app.member.STORE, b) }
+    if store is .Some(b) { let _ = app.places.put(app.member.store_now(), b) }
 }
 fn wipe_wholes(mut all: Vec<Whole>) { for w in mut all { w.wipe() } }
 

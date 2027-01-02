@@ -87,11 +87,19 @@ fn say_no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, wh
 
 // ------------------------------------------------------------------- may it
 
-/// Add device can offer the watch: one is paired, and none helps this vault yet (`canAddWatch`). The decoy looks the same.
+/// Add device's "Watch" can be taken: on a phone alone, and only until a watch helps this vault. The decoy looks the same.
+pub fn takes_watch(s: app.App) -> bool {
+    if !s.words.os.phone() || !s.open.there() { return false }
+    !is_helped(s)
+}
+fn is_helped(s: app.App) -> bool {
+    for r in s.system.cosign.rows { if !r.left_out { return true } }
+    false
+}
+/// A watch can be added now: one is paired, and none helps this vault yet (`canAddWatch`). The decoy looks the same.
 pub fn can_add_watch(s: app.App) -> bool {
     if !s.open.there() || s.system.watch.phone.is_empty() || !s.system.watch.paired || !s.system.wrist.adding.is_empty() { return false }
-    for r in s.system.cosign.rows { if !r.left_out { return false } }
-    true
+    !is_helped(s)
 }
 /// A one-device vault that its watch opened: what changes its keys needs the code's share.
 pub fn wants_code(s: app.App) -> bool { s.open.there() && s.key_share == 0 && !s.system.cosign.rows.is_empty() && s.open.stored.one_device() }
@@ -122,9 +130,10 @@ pub fn wrist_dress(mut s: app.App) -> bool needs { app.link.Link } fails { app.c
 // ------------------------------------------------------------ what is pressed
 
 @derive(Copy, Eq) pub enum WatchMsg {
-    /// Add device's choice, and "Add again" in Settings.
+    /// Add device's "Watch": its page.
+    Start
+    /// The page's Continue, and "Add again" in Settings.
     Add
-    Phone
     /// The watch did not answer: once more; and the picture key instead.
     Again
     Picture
@@ -133,8 +142,8 @@ pub fn wrist_dress(mut s: app.App) -> bool needs { app.link.Link } fails { app.c
 }
 fn on_watch(mut s: app.App, m: WatchMsg) {
     match m {
-        .Add => if can_add_watch(s) && (s.screen == .Unlocked || s.screen == (app.Screen.System { screen: .WatchChoice })) { s.path = []; s.todo.push(.System { work: .AddWatch }) }
-        .Phone => if s.screen == (app.Screen.System { screen: .WatchChoice }) { s.rest(); s.todo.push(.AddDevice) }
+        .Start => if takes_watch(s) && s.can_add_device() && s.screen == (app.Screen.System { screen: .AddChoice }) { s.path = []; s.screen = .System { screen: .WatchStart } }
+        .Add => if can_add_watch(s) && (s.screen == .Unlocked || s.screen == (app.Screen.System { screen: .WatchStart })) { s.path = []; s.todo.push(.System { work: .AddWatch }) }
         .Again => if s.screen is .System { screen } { if screen is .CodeOpen { .. } { s.todo.push(.System { work: .AskWatchAgain }) } else if screen is .WatchLater { .. } { add_at_setup(mut s) } }
         .Picture => if s.screen is .System { screen } { if screen is .CodeOpen { .. } { s.screen = .KeyOpen } }
         .Spare => make_spare(mut s)
@@ -344,7 +353,13 @@ fn watch_added(mut s: app.App, move e: app.cosigners.Entry) needs { app.device.D
     keep_cosigner(mut s, e)
     s.stop()
     if s.system.wrist.setup { s.screen = .System { screen: .WatchSpare }; return }
-    s.screen = .Finished { title: s.words.with("{0} added", [e.name.clone()]), hint: s.t(if s.words.os == .Android { "It helps you unlock while it's near" } else { "It helps you unlock while it's near and showing Vulti" }) }
+    s.screen = .Finished { title: s.words.with("{0} added", [e.name.clone()]), hint: added_hint(s) }
+}
+/// What it does now; and on Android the last thing to do on the watch itself, which the phone never hears of.
+fn added_hint(s: app.App) -> str {
+    if s.words.os != .Android { return s.t("It helps you unlock while it's near and showing Vulti") }
+    let (does, last) = (s.t("It helps you unlock while it's near"), s.t("On your watch, allow notifications to be asked there"))
+    "$does\n$last"
 }
 /// `keepCosigner`
 fn keep_cosigner(mut s: app.App, e: app.cosigners.Entry) needs { app.device.Disk } {
@@ -818,19 +833,31 @@ fn draw_waiting(s: app.App, mut v: ui.View<app.Msg>, title: str, hint: str, c: a
 }
 fn draw_watch_add(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { let (title, hint) = watch_step(s); draw_waiting(s, mut v, title, hint, c) }
 
-/// `AddDeviceChoiceView`
-fn draw_watch_choice(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+/// Add watch: what is to be done first. It changes while the page is on.
+fn draw_watch_start(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    let (step, line, ready) = watch_first(s)
     app.page(s, mut v, 28.0) { mut v =>
-        app.look.badged(mut v, "plus", s.t("Add device"), s.t("A watch helps you unlock and get 2FA codes while it's near. It never gets your passwords."), c)
+        app.look.badged(mut v, "applewatch", s.t("Add watch"), "", c)
         // As the watch's own pages (wear/release.sh). Gone only from a release that the owner calls reviewed (VULTI_REVIEWED), so in no list of words.
         let says = if !app.build_kind.RELEASE { "TEST BUILD. Test vaults only." } else if !app.build_kind.SAID.is_empty() { "An experiment. Test vaults only." } else { "" }
         if s.words.os == .Android && !says.is_empty() { app.look.warning(mut v, "test", says, c) }
+        v.col("step", ui.Box { gap: 4.0, align: .Center }) { mut v =>
+            app.look.middle(mut v, "what", s.t(step), app.look.BODY, ui.FACE_SEMIBOLD, c.word)
+            if !line.is_empty() { app.look.middle(mut v, "how", s.t(line), app.look.BODY, ui.FACE_REGULAR, c.soft) }
+        }
         v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-            app.look.button(mut v, "watch", s.t(if s.words.os == .Android { "Watch" } else { "Apple Watch" }), .Primary, true, c, .System { msg: .Watch { msg: .Add } }, "applewatch")
-            app.look.button(mut v, "phone", s.t("Phone or computer"), .Secondary, true, c, .System { msg: .Watch { msg: .Phone } }, "laptopcomputer.and.iphone")
+            if ready { app.say_button(s, mut v, "watch", "Continue", .Primary, true, c, .System { msg: .Watch { msg: .Add } }) }
             app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
         }
     }
+}
+/// What comes first, how, and whether the watch can be added now. Android asks for "Nearby devices" once it goes on.
+fn watch_first(s: app.App) -> (str, str, bool) {
+    let android = s.words.os == .Android
+    if !can_add_watch(s) { return ("No watch is paired with this phone", if android { "Pair one in your watch's app first" } else { "Pair one in the Watch app first" }, false) }
+    if s.system.watch.trouble & 32 != 0 { return ("Turn on Bluetooth", "", false) }
+    if !android && !s.system.watch.installed { let (step, line) = watch_step(s); return (step, line, true) }
+    ("Open Vulti on your watch", if android { "Install it there first if you haven't" } else { "" }, true)
 }
 
 fn draw_watch_scan(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
