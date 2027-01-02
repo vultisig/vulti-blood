@@ -230,10 +230,14 @@ pub fn stands(root: str) -> bool needs { std.sys.Fs } {
     let at = root.rfind("/homes/") ?? root.len()
     let base = if at + "/homes/".len() + 1 == root.len() { root[..at].clone() } else { root.clone() }
     if base.is_empty() { return false }
-    if is_folder(base) { return true }
+    if leads_to_folder(base) { return true }
+    // Something is there, and leads to no folder: a link to what is not mounted.
+    if (try std.sys.Fs.lstat(base)) is .Ok(_) { return false }
     let .Some(over) = folder_over(base, std.os.target_os() == 2u8) else { return true }
-    is_folder(over)
+    leads_to_folder(over)
 }
+/// A folder, or a link to one: `stat` alone says what the link is.
+fn leads_to_folder(path: str) -> bool needs { std.sys.Fs } { is_folder(path) || is_folder("$path/.") }
 /// The folder that `path` lies in; on Windows either mark parts the names. None where that cannot be told: a new device must not be taken for one whose
 /// drive has gone away, so nothing is concluded from it.
 pub fn folder_over(path: str, windows: bool) -> Option<str> {
