@@ -26,7 +26,7 @@ index 1ef8697..44d07a3 100644
          // `health`: only password health and the breach check.
          else if (args.firstOrNull() == "health") healthTest()
 diff --git a/android/engine-test/WatchTests.kt b/android/engine-test/WatchTests.kt
-index 654f49b..848f71a 100644
+index 654f49b..53544a0 100644
 --- a/android/engine-test/WatchTests.kt
 +++ b/android/engine-test/WatchTests.kt
 @@ -32,10 +32,11 @@ private class TestWatch(val name: String = "Al's watch", make: (WatchLink, NearR
@@ -50,7 +50,7 @@ index 654f49b..848f71a 100644
      })
      init {
          phoneLink.onDeclined = { declined = true }
-@@ -84,8 +86,89 @@ private fun streams() {
+@@ -84,8 +86,87 @@ private fun streams() {
      check(eventually { throws<Exception> { w3.send(mapOf("t" to "again")) } }, "watch link: out of reach, the stream ends")
  }
  
@@ -68,14 +68,12 @@ index 654f49b..848f71a 100644
 +    var t = 1_800_000_000_000L
 +    check(p.may(t), "wake pace: the first mark is followed")
 +    p.tried(t); p.missed(t)
-+    check(!p.may(t + min - 1) && p.may(t + min), "wake pace: none within a minute of one that found no phone")
-+    p.missed(t + min); p.missed(t + 2 * min)
-+    check(!p.may(t + 2 * min + hour - 1) && p.may(t + 2 * min + hour), "wake pace: three that found no phone, silent for an hour")
-+    t += 2 * min + hour
++    fun silent(ms: Long) = (!p.may(t + ms - 1) && p.may(t + ms)).also { t += ms }
++    check(silent(10_000), "wake pace: none within ten seconds of one that found no phone")
++    val after = listOf(30_000L, min, 2 * min, 5 * min, 5 * min, 5 * min, 5 * min, 5 * min).map { p.missed(t); silent(it) }
++    check(after.all { it }, "wake pace: then half a minute, one, two and five minutes, and five up to the ninth in a row")
++    check((0..3).all { p.missed(t); silent(30 * min) }, "wake pace: from the tenth on half an hour each, and no more")
 +    p.missed(t)
-+    check(!p.may(t + 2 * hour - 1) && p.may(t + 2 * hour), "wake pace: then two hours")
-+    repeat(8) { p.missed(t) }
-+    check(!p.may(t + 24 * hour - 1) && p.may(t + 24 * hour + 1), "wake pace: and a day at most")
 +    check(p.may(t - 1000 * hour), "wake pace: a clock set back does not silence it for longer")
 +    p.opened()
 +    check(p.may(t), "wake pace: opened by hand, it listens again")
@@ -96,8 +94,8 @@ index 654f49b..848f71a 100644
 +    p.tidy(t + 10 * min)
 +    check(kept.values.all { it == 0L }, "wake pace: and not after ten minutes")
 +    for (n in 0..2) p.missed(t + n)
-+    p.tidy(t + 2 * hour)
-+    check(kept["quiet"] == 0L && kept["missed"] == 3L && p.may(t + 2 * hour), "wake pace: a silence that is over is not kept, its count is, for the next one")
++    p.tidy(t + 2 * min)
++    check(kept["quiet"] == 0L && kept["missed"] == 3L && p.may(t + 2 * min), "wake pace: a silence that is over is not kept, its count is, for the next one")
 +    p.tidy(t + 25 * hour)
 +    check(kept.values.all { it == 0L }, "wake pace: after a day nothing is")
 +    // Two phones of one vault: the notice names the one that asks.
@@ -140,7 +138,7 @@ index 654f49b..848f71a 100644
  
      // ---- phone + watch + code: a new one-device vault, the code still held here ----
      val m = Device("Pixel Watcher", net)
-@@ -143,6 +226,151 @@ fun watchTest(net: LocalNet) {
+@@ -143,6 +224,176 @@ fun watchTest(net: LocalNet) {
      t.watchLink.here()
      check(eventually { t.phone.connected == 6 } && unlock("wrist")?.also { it.lock() } != null, "watch: and the phone offers again when the watch app is back")
  
@@ -148,6 +146,8 @@ index 654f49b..848f71a 100644
 +    class Seen : CosignHold.Hooks {
 +        val asks = LinkedBlockingQueue<Pair<String, Boolean>>(); @Volatile var met = 0; @Volatile var ended = 0
 +        override fun met() { met++ }
++        @Volatile var pressed = 0
++        override fun pressed() { pressed++ }
 +        override fun asked(id: String, unlock: Boolean, phone: ByteArray) { check(Pins.same(phone, ownIdentity(m.identity)), "watch held: it is the own phone"); asks.put(id to unlock) }
 +        override fun ended() { ended++ }
 +    }
@@ -231,6 +231,29 @@ index 654f49b..848f71a 100644
 +        check(!isUnlock && out.isEmpty() && t.secrets.reads.get() == 0, "watch held: an ask for a code is known as one, and not answered")
 +        open(h, id)
 +        check(out.next() == "JBSWY3DPEHPK3PXP", "watch held: the tap gives the code")
++    }
++    run {
++        // Unlock pressed on the phone, before the ask: said on the session, and the released phone app says none.
++        val (h, seen) = closed()
++        t.secrets.reads.set(0); t.radio.asked = 0; t.events.clear()
++        t.reach(true)
++        waitFor("the held session") { t.phone.connect(); t.phone.connected == 6 }
++        fun field(of: Any, name: String): Any = of.javaClass.getDeclaredField(name).let { it.isAccessible = true; it.get(of) }
++        fun say(m: Map<String, Any?>) = (field(field(t.phone, "session"), "ch") as Channel).send(m)
++        waitFor("the hold") { seen.met == 1 }
++        Thread.sleep(300)
++        check(seen.pressed == 0 && seen.asks.isEmpty(), "watch held: a phone that is there and has not pressed Unlock says nothing")
++        repeat(70) { say(mapOf("t" to "cosign_press")) }
++        check(eventually { seen.pressed == 1 }, "watch held: the press of Unlock is heard")
++        Thread.sleep(300)
++        check(seen.pressed == 1 && seen.ended == 0, "watch held: once for a session, and seventy of them leave nothing waiting")
++        check(t.secrets.reads.get() == 0 && t.radio.asked == 0 && t.events.isEmpty(), "watch held: and no share is read for it, and no nearby check begins")
++        val out = LinkedBlockingQueue<Any>()
++        thread { out.put(unlock("wrist")?.also { it.lock() } ?: "nothing") }
++        val (id, _) = seen.asks.next()
++        open(h, id)
++        check(out.next() is VaultSession, "watch held: the ask after it is answered by the tap as any other")
++        t.only = null
 +    }
 +    run {
 +        val (_, seen) = closed(listOf(ownIdentity(SoftwareIdentity())))
@@ -405,10 +428,10 @@ index 4d2daa3..41540a0 100644
          private const val LAST = "last"
 diff --git a/android/vault/src/main/java/com/vulti/engine/CosignHold.kt b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
 new file mode 100644
-index 0000000..d681cd8
+index 0000000..ae72a6d
 --- /dev/null
 +++ b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
-@@ -0,0 +1,205 @@
+@@ -0,0 +1,211 @@
 +// A watch whose app is closed, asked by its own phone: the ask is held until
 +// its wearer taps the notice, and answered only then, by the app in front
 +// (docs/SPEC.md 6.35). Plain Kotlin, no Android imports.
@@ -425,6 +448,8 @@ index 0000000..d681cd8
 +    interface Hooks {
 +        /** The own phone is there: its session is open. */
 +        fun met()
++        /** Unlock was pressed on it, before its ask. Once for a session. */
++        fun pressed() {}
 +        /** It asks: to unlock, or ([unlock] false) for a code. Again with another [id] when a newer ask took the place of the one before. */
 +        fun asked(id: String, unlock: Boolean, phone: ByteArray)
 +        /** The phone ended it, or went away. */
@@ -448,10 +473,12 @@ index 0000000..d681cd8
 +            val phone = s.ch.session.peerIdentity()
 +            if (state == Is.WAITING) hooks.met()
 +            var held: String? = null
++            var pressed = false
 +            while (true) {
 +                when (state) { Is.RELEASED -> return true; Is.OVER -> return false; Is.WAITING -> {} }
 +                val m = s.keep(POLL_MS) ?: continue
 +                if (m.type == "bye") { hooks.ended(); return false }
++                if (m.type == "cosign_press") { s.drop { it === m }; if (!pressed && held == null) { pressed = true; hooks.pressed() }; continue }
 +                if (m.type != "cosign_unlock" && m.type != "cosign_code") continue
 +                val id = (m["id"] as? String)?.takeIf { it.length in 1..64 }
 +                if (id == null) { s.drop { it === m }; continue }
@@ -544,12 +571,12 @@ index 0000000..d681cd8
 +    /** May it link now? */
 +    fun may(now: Long): Boolean = synchronized(LOCK) {
 +        fun before(name: String, most: Long) = keep.get(name).let { it > now && it - now <= most }
-+        if (before("quiet", DAY) || before("silent", HOUR)) return false
++        if (before("quiet", MOST) || before("silent", HOUR)) return false
 +        fun within(at: Long, ms: Long) = at != 0L && now - at in 0 until ms
-+        return !within(began, AGAIN) && !within(keep.get("lost"), MINUTE)
++        return !within(began, AGAIN)
 +    }
 +
-+    /** What no longer holds anything back is not kept: a notice's no after ten minutes, a silence when it is over, a search (its count doubles the next silence) after a day. */
++    /** What no longer holds anything back is not kept: a notice's no after ten minutes, a silence when it is over, the searches (their count makes the next silence longer) after a day. */
 +    fun tidy(now: Long) = synchronized(LOCK) {
 +        fun past(name: String, ms: Long) = keep.get(name).let { it != 0L && now - it !in 0 until ms }
 +        if (past("no1", TEN)) clear("no1")
@@ -566,7 +593,7 @@ index 0000000..d681cd8
 +        keep.put("lost", now)
 +        val n = keep.get("missed") + 1
 +        keep.put("missed", n)
-+        if (n >= 3) keep.put("quiet", now + minOf(DAY, HOUR shl minOf(5, (n - 3).toInt())))
++        keep.put("quiet", now + if (n >= 10) MOST else WAITS[minOf(n.toInt(), WAITS.size) - 1])
 +    }
 +
 +    /** The own phone was really there. */
@@ -587,7 +614,9 @@ index 0000000..d681cd8
 +    private companion object {
 +        val LOCK = Any()
 +        const val AGAIN = 5_000L
-+        const val MINUTE = 60_000L
++        /** After each search that found nobody, and from the tenth in a row on [MOST]: the next ask may be a true one, and a stranger's mark must not wake it all day. */
++        val WAITS = longArrayOf(10_000, 30_000, 60_000, 120_000, 300_000)
++        const val MOST = 1_800_000L
 +        const val TEN = 600_000L
 +        const val HOUR = 3_600_000L
 +        const val DAY = 86_400_000L
@@ -863,10 +892,10 @@ index a50e58f..a027f70 100644
  </manifest>
 diff --git a/android/watch/src/main/java/com/vulti/watch/Wake.kt b/android/watch/src/main/java/com/vulti/watch/Wake.kt
 new file mode 100644
-index 0000000..420b865
+index 0000000..0d55d0d
 --- /dev/null
 +++ b/android/watch/src/main/java/com/vulti/watch/Wake.kt
-@@ -0,0 +1,163 @@
+@@ -0,0 +1,161 @@
 +// The phone is asking while this app is closed (docs/SPEC.md 6.35, "Showing
 +// Vulti"). The phone advertises [ASK] by Bluetooth LE; the system scans for
 +// it, so the app need not run. That only wakes this: a short job links to the
@@ -895,7 +924,6 @@ index 0000000..420b865
 +import android.content.ComponentName
 +import android.content.Context
 +import android.content.Intent
-+import android.content.pm.ApplicationInfo
 +import android.content.pm.PackageManager
 +import android.os.ParcelUuid
 +import android.util.Log
@@ -942,8 +970,7 @@ index 0000000..420b865
 +            val to = PendingIntent.getBroadcast(c, 0, Intent(c, WakeReceiver::class.java).setAction(HEARD), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
 +            if (!wanted || !mayNotify(c)) { scanner.stopScan(to); return }
 +            val s = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_POWER)
-+            // Once for each ask where the radio can tell. An emulator's says it can and cannot: a debuggable build takes every packet.
-+            if (adapter.isOffloadedFilteringSupported && c.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) s.setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH)
++            // Every packet, for the 20 s that a phone calls: that only the first one is told is not sure on every watch's radio, and nobody would know.
 +            val no = scanner.startScan(listOf(ScanFilter.Builder().setServiceUuid(ASK).build()), s.build(), to)
 +            // Started again while it runs it stays as it is: a hundred calls cost no more than one, and the system refuses an app that stops and starts.
 +            Log.i(TAG, when (no) { 0 -> "wake: listening"; ScanCallback.SCAN_FAILED_ALREADY_STARTED -> "wake: listening already"; else -> "wake: no scan ($no)" })
@@ -1031,7 +1058,7 @@ index 0000000..420b865
 +    override fun onStopJob(p: JobParameters): Boolean { WatchModel.get(this).dropHold(); return false }
 +}
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt b/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt
-index 4070be1..245d86e 100644
+index 4070be1..6871cf3 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt
 @@ -12,6 +12,10 @@ import androidx.activity.result.contract.ActivityResultContracts
@@ -1081,24 +1108,33 @@ index 4070be1..245d86e 100644
          model.feel = { f ->
              window.decorView.performHapticFeedback(when (f) {
                  WatchModel.Feel.ASK -> HapticFeedbackConstants.LONG_PRESS
-@@ -59,13 +77,14 @@ class WatchActivity : ComponentActivity() {
+@@ -59,13 +77,23 @@ class WatchActivity : ComponentActivity() {
                  if (stay) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                  else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
              }
 -            WatchScreen(model) { nearby.launch(WatchModel.NEARBY) }
-+            WatchScreen(model, { notes.launch(android.Manifest.permission.POST_NOTIFICATIONS) }) { nearby.launch(WatchModel.NEARBY) }
++            WatchScreen(model, ::allowNotes) { nearby.launch(WatchModel.NEARBY) }
          }
          if (state == null && WatchModel.NEARBY.any { checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED })
              nearby.launch(WatchModel.NEARBY)
      }
  
 -    override fun onStart() { super.onStart(); model.setFront(true) }
++    /** Android asks no more once it was refused twice, or turned off in Settings: then its own page for this app. */
++    private fun allowNotes() {
++        val granted = checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
++        if (!model.notesOff || !granted && shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)) notes.launch(android.Manifest.permission.POST_NOTIFICATIONS)
++        else try {
++            startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
++        } catch (e: android.content.ActivityNotFoundException) { notes.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
++    }
++
 +    // Not at onStart: the notice's intent comes between the two.
 +    override fun onResume() { super.onResume(); show() }
      override fun onStop() { super.onStop(); model.setFront(false) }
  }
  
-@@ -74,27 +93,55 @@ class WatchActivity : ComponentActivity() {
+@@ -74,29 +102,57 @@ class WatchActivity : ComponentActivity() {
   * scrolls, so nothing is ever half off the screen.
   */
  @Composable
@@ -1121,15 +1157,16 @@ index 4070be1..245d86e 100644
 +                else if (stopping && model.helps.isNotEmpty())
                      Question(model.phone?.let { tr("Stop helping {0}?", it) } ?: tr("Stop helping your phone?"), R.drawable.ic_stop, tr("Stop"), Bad, Color.Black,
                          no = { stopping = false }) { stopping = false; model.helps.forEach(model::stop) }
+-                else Home(model, allow) { stopping = true }
 +                else if (model.askNotes)
 +                    Question(model.phone?.let { tr("Show when {0} asks?", it) } ?: tr("Show when your phone asks?"), R.drawable.ic_yes, tr("Allow"), Gold, OnGold,
 +                        no = { model.notesAnswered() }, act = notes)
-                 else Home(model, allow) { stopping = true }
-             }
-         }
-     }
- }
- 
++                else Home(model, notes, allow) { stopping = true }
++            }
++        }
++    }
++}
++
 +private fun tint(h: WatchModel.Helps) = h.colour?.let { Color(0xFF000000 or HomeTones.of(it).primary.dark.toLong()) } ?: Soft
 +/** The vault as a person tells it from the others here: its colour on the phone, and the phone. */
 +private fun shown(h: WatchModel.Helps) = listOfNotNull(h.colour?.let(HomeColour::shownName), h.phone?.let(::shownDevice)).joinToString(" · ").ifEmpty { tr("Vault") }
@@ -1149,16 +1186,28 @@ index 4070be1..245d86e 100644
 +                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
 +                Box(Modifier.size(14.dp).background(tint(x), CircleShape))
 +                Text(shown(x), color = Ink, fontSize = 14.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-+            }
-+        }
-+    }
-+}
-+
+             }
+         }
+     }
+ }
+ 
  @Composable
- private fun BoxScope.Home(model: WatchModel, allow: () -> Unit, stop: () -> Unit) {
+-private fun BoxScope.Home(model: WatchModel, allow: () -> Unit, stop: () -> Unit) {
++private fun BoxScope.Home(model: WatchModel, notes: () -> Unit, allow: () -> Unit, stop: () -> Unit) {
      Middle {
+         if (model.ready) Mark(R.drawable.ic_check, Gold)
+         else Mark(R.drawable.ic_launcher_monochrome, if (model.helps.isEmpty()) Gold else Soft)
+@@ -104,6 +160,8 @@ private fun BoxScope.Home(model: WatchModel, allow: () -> Unit, stop: () -> Unit
+         // The version and build, as on the other apps' home screens: the build without the billion Play needs (build.gradle.kts).
+         val version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE % 1_000_000_000})"
+         Text(version, Modifier.semantics { contentDescription = tr("Version {0}", version) }, color = Soft, fontSize = 10.sp, lineHeight = 12.sp)
++        if (model.allowed && model.notesOff) Row(Modifier.heightIn(min = 40.dp).background(Raised, RoundedCornerShape(20.dp)).clickable(onClick = notes).padding(horizontal = 14.dp, vertical = 6.dp),
++            verticalAlignment = Alignment.CenterVertically) { Text(tr("Show when your phone asks?") + " " + tr("Allow"), color = Gold, fontSize = 13.sp, lineHeight = 16.sp, textAlign = TextAlign.Center) }
+         if (!model.allowed) Round(R.drawable.ic_yes, tr("Allow"), Gold, OnGold, onClick = allow)
+     }
+     if (model.helps.isNotEmpty() && model.allowed) IconButton(stop, Modifier.align(Alignment.BottomCenter).size(48.dp)) {
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
-index fccefbf..a39c6d0 100644
+index fccefbf..2fb0652 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 @@ -10,6 +10,7 @@ import android.content.pm.PackageManager
@@ -1278,17 +1327,18 @@ index fccefbf..a39c6d0 100644
              val any = secrets.accounts().isNotEmpty()
              val on = engine.connected
              val stop = when {
-@@ -120,7 +147,8 @@ class WatchModel private constructor(private val app: Context) {
+@@ -120,7 +147,9 @@ class WatchModel private constructor(private val app: Context) {
              val may = mayNearby()
              main.post {
                  // Locked: what it helps cannot be read, and is still so.
 -                if (now.isNotEmpty() || !any) helps = now
 +                if (now != null && (now.isNotEmpty() || !any)) helps = now
++                notesOff = front && any && may && prefs.getBoolean(NOTES, false) && !Wake.mayNotify(app)
 +                askNotes = front && any && may && joining == null && !prefs.getBoolean(NOTES, false) && !Wake.mayNotify(app)
                  connected = on; blocked = stop; allowed = may
              }
          }
-@@ -136,9 +164,161 @@ class WatchModel private constructor(private val app: Context) {
+@@ -136,9 +165,176 @@ class WatchModel private constructor(private val app: Context) {
          !allowed -> tr("Allow Bluetooth")
          blocked != null -> blocked!!
          helps.isEmpty() -> tr("Add on your phone")
@@ -1305,9 +1355,10 @@ index fccefbf..a39c6d0 100644
 +        var hold: CosignHold? = null
 +        var phones = emptyList<CosignKnown.Phone>()
 +        @Volatile var met = false
-+        /** Its notice is up since the phone is there, before the ask itself: in front, the app then answers as if opened by hand. */
++        /** Its notice is up since Unlock was pressed, before the ask itself: in front, the app then answers as if opened by hand. */
 +        var early = false
 +        var gone = 0
++        var until = 0L
 +        var id: String? = null
 +        var at = 0L
 +        @Volatile var said = false
@@ -1318,6 +1369,8 @@ index fccefbf..a39c6d0 100644
 +    private var only by mutableStateOf<String?>(null)
 +    /** "Show when your phone asks?": once, after joining. */
 +    var askNotes by mutableStateOf(false); private set
++    /** Asked before, and off: nobody hears the phone while this is closed, and the page says so. */
++    var notesOff by mutableStateOf(false); private set
 +
 +    /** Main thread. [done] once, when nothing is held any more. */
 +    fun hold(done: () -> Unit) {
@@ -1335,7 +1388,8 @@ index fccefbf..a39c6d0 100644
 +            if (may) makeIdentity()
 +            if (!may || identity == null || owners.isEmpty() || !mayNearby()) { main.post { end(h, "not on the wrist, locked or not known") }; return@execute }
 +            val c = CosignHold(owners, object : CosignHold.Hooks {
-+                override fun met() { h.met = true; turn.asked(MET_MS); Wake.pace(app).met(); main.post { early(h) } }
++                override fun met() { h.met = true; turn.asked(MET_MS); Wake.pace(app).met() }
++                override fun pressed() { turn.asked(MET_MS); main.post { early(h) } }
 +                override fun asked(id: String, unlock: Boolean, phone: ByteArray) { main.post { asked(h, id, unlock, phone) } }
 +                // Before an ask it may have been another phone's that is only open, or a link that broke: the one that called comes again.
 +                override fun ended() { main.post { if (h.id != null) end(h, "the phone ended it") else { Log.i(TAG, "wake: a session ended before an ask"); left(h) } } }
@@ -1346,10 +1400,18 @@ index fccefbf..a39c6d0 100644
 +                h.phones = phones
 +                engine.hold = c
 +                io.execute { if (holding === h) link.setOn(true) }
-+                main.postDelayed({ if (h.id == null) end(h, "no ask") }, LINK_MS)
++                h.until = SystemClock.elapsedRealtime() + LINK_MS
++                late(h)
 +                watch(h)
 +            }
 +        }
++    }
++
++    /** No ask came in its time, which the press on the phone begins anew. */
++    private fun late(h: Hold) {
++        if (holding !== h || h.id != null) return
++        val left = h.until - SystemClock.elapsedRealtime()
++        if (left <= 0) end(h, "no ask") else main.postDelayed({ late(h) }, left)
 +    }
 +
 +    /** Taken off or locked while it holds: no notice stays. */
@@ -1361,11 +1423,14 @@ index fccefbf..a39c6d0 100644
 +    /** Said first on the link that came up. */
 +    private fun sayHeld() { holding?.let { h -> if (link.reachable && !h.said) { h.said = true; link.link.held() } } }
 +
-+    /** The own phone is there and called: somebody pressed Unlock on it, and types the name and the PIN. Once for a hold; an ask that comes at once says more. */
++    /** Somebody pressed Unlock on the own phone, and types the name and the PIN. Once for a press; an ask that comes at once says more. */
 +    private fun early(h: Hold) {
++        if (holding !== h || h.id != null) return
 +        h.gone++
++        val n = h.gone
++        h.until = SystemClock.elapsedRealtime() + LINK_MS
 +        main.postDelayed({
-+            if (holding !== h || h.id != null || h.early || !engine.connected && !link.reachable) return@postDelayed
++            if (holding !== h || h.gone != n || h.id != null || h.early || !engine.connected && !link.reachable) return@postDelayed
 +            h.early = true
 +            val name = CosignHold.shownName(h.phones.singleOrNull()?.names?.singleOrNull()?.let(::shownDevice))
 +            Wake.show(app, EARLY, name?.let { tr("{0} is asking to unlock Vulti", it) } ?: tr("Your phone is asking to unlock Vulti"), LINK_MS)
@@ -1447,11 +1512,11 @@ index fccefbf..a39c6d0 100644
 +        if (e !is CosignerServe.Event.Refused || e.reason != "locked") only = null
 +    }
 +
-+    fun notesAnswered() { prefs.edit().putBoolean(NOTES, true).apply(); askNotes = false; io.execute { listen() } }
++    fun notesAnswered() { prefs.edit().putBoolean(NOTES, true).apply(); askNotes = false; io.execute { listen() }; refresh() }
  
      // ------------------------------------------------------------- joining
  
-@@ -193,6 +373,7 @@ class WatchModel private constructor(private val app: Context) {
+@@ -193,6 +389,7 @@ class WatchModel private constructor(private val app: Context) {
      private fun event(e: CosignerServe.Event) {
          when (e) {
              CosignerServe.Event.Unlocked -> help(tr("Unlocked"))
@@ -1459,7 +1524,7 @@ index fccefbf..a39c6d0 100644
              CosignerServe.Event.Code -> help(tr("Code sent"))
              is CosignerServe.Event.Refused -> when (e.reason) {
                  "far" -> refused(phone?.let { tr("Too far from {0}", it) } ?: tr("Too far from your phone"))
-@@ -219,15 +400,33 @@ class WatchModel private constructor(private val app: Context) {
+@@ -219,15 +416,33 @@ class WatchModel private constructor(private val app: Context) {
      /** Stop being a co-signer: the share goes. */
      fun stop(h: Helps) {
          trouble = null; helped = null
