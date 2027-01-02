@@ -82,3 +82,5 @@ A watch that was removed on a device opens nothing any more, as in the released 
 - The watch takes it only in front, and only from a device in that share's own list of owners. It deletes the copy of the pins, then the share, answers `bye`, and says "Removed on <phone>".
 - What it could do wrong: a device of the vault makes the watch forget its share, which a removal does to it anyway. Nothing is given out.
 - About half a day for both sides, with tests. A new message, so the security session reads it first.
+
+- **harness-quick, two broken copies unnoticed** (`slot_key`, `ecdh_not_cleared`): the wipes are in the code and nothing is found left; the test no longer sees each wipe by itself since 0.0.27, probably as the dead stack is written over anyway. 1 to 2 hours (verification session, 2 January).
