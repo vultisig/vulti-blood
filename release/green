@@ -7,9 +7,10 @@
 # Slow gate      on c50c17b37 nine parts: core, iphone, gate, notices, devices, vectors, asks, walk, tests: 53259288732
 # From 27.6, not run again, as no app's program but the iPhone's is another: the parts "others" and arm64 (53245659024), twenty onlooker runs with 0 of 195,530
 #                (53245742954), Windows whole, "clean", "beside" and updates (53245735348, 53245725181, 53245730206, 53250527518), walks, kills, members, upgrade
-# iPhone         no gate reads ios/ui_shell/main.m. checks there: 17 starts of the window good and 14 broken copies seen, on Linux with stand-ins. In a
-#                simulator: an update over an older app of this name, back, and again: no login lost, the cover and the lock good. STILL TO RUN there: AutoFill,
-#                share, the app swiped away, a restart, Files, the link (reports/handoff/ios/QUEUE.md, 108 and 110). NO PHONE before they are green
+# iPhone         no gate reads ios/ui_shell/main.m. On Linux with stand-ins: 17 starts of the window good, 14 broken copies seen. In simulators, with made-up vaults
+#                (reports/handoff/ios/QUEUE.md, 105 to 115): an update over an older app of this name, back, and again, no login lost; the cover, the lock, AutoFill,
+#                share, a swipe away, a restart, a link: good. Left to do after such an update: swipe the app away once, or a link that starts it is lost.
+#                The phone is built from d94caeb58 (the same program, and the gold icon). Not built or signed yet; no phone has had it
 # NOT in it      an iPhone or a phone in the hand, Windows Hello, two real devices. No cryptographer and no accessibility reviewer has seen it.
 # Known in it    on the iPhone "Delete CSV" fails and says so: the file stays, so export none there before 27.8. Then, as in 27.6: sharing with other people is not released: share no vault that matters. 1,000 logins that arrive at once hold the window for some
 #                2 s. A large change from an earlier app over a slow line may stand still: lock and open the device that made it. A deleted login that came back
