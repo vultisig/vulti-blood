@@ -92,7 +92,7 @@ final class Wrist {
 
     // ------------------------------------------------------------------ Blood asks
 
-    static final byte TURN = 1, SAY = 2, ADVERTISE = 3, WAIT = 4, NEXT = 5, CALL = 6, ONCE = 7, LET_GO = 8;
+    static final byte TURN = 1, SAY = 2, ADVERTISE = 3, WAIT = 4, NEXT = 5, CALL = 6, ONCE = 7, LET_GO = 8, NOTE = 9;
     static byte[] ask(Context c, Main m, byte[] a, byte[] b) {
         Wrist w = of(c);
         if (w == null || a.length == 0) return null;
@@ -111,6 +111,8 @@ final class Wrist {
             case CALL: if (a[1] != 2 || Main.plain) w.call(a[1] != 0); return new byte[0];
             // The watch waits for another phone's ask.
             case LET_GO: w.letGo(); return new byte[0];
+            // Two moments of an unlock, for their times alone: no name, no vault.
+            case NOTE: android.util.Log.i("Vulti", a[1] == 1 ? "watch: pressed" : "watch: answered"); return new byte[0];
             case NEXT: synchronized (w) { return w.events.poll(); }
             default: return null;
         }

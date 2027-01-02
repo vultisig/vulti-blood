@@ -26,7 +26,7 @@ test "Add device: two choices of one height side by side, one under the other in
                         assert d.2 > 100.0 && d.2 == x.2 && w.outside().is_empty()
                         if beside { assert d.1 == x.1 && d.3 == x.3 && d.0 + d.2 <= x.0 } else { assert d.0 == x.0 && d.1 + d.3 <= x.1 }
                     }
-                    let quiet = helps || !os.phone()
+                    let quiet = !os.phone()
                     assert w.press("Watch. ") == (if quiet { "disabled" } else { "" })
                     if quiet { w.send(.System { msg: .Watch { msg: .Start } }) }
                     assert w.s.screen == (app.Screen.System { screen: if quiet { .AddChoice } else { .WatchStart } })

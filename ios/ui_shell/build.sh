@@ -107,7 +107,7 @@ cat > "$app/Info.plist" <<P
 <key>VultiAppGroup</key><string>$(own PHONE_GROUP)</string>
 <key>VultiCapture</key><string>$capture</string>
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleURLName</key><string>$id.otpauth</string><key>CFBundleURLSchemes</key><array><string>otpauth</string></array></dict></array>
-<key>NSFaceIDUsageDescription</key><string>Confirm your identity to unlock your test vault and approve protected actions.</string>
+<key>NSFaceIDUsageDescription</key><string>Vulti checks it is you before unlocking or showing a login.</string>
 <key>NSCameraUsageDescription</key><string>Scan QR codes and take photos to add to Files.</string>
 <key>NSNearbyInteractionUsageDescription</key><string>$(usage NSNearbyInteractionUsageDescription)</string>
 <key>NSBluetoothAlwaysUsageDescription</key><string>$(usage NSBluetoothAlwaysUsageDescription)</string>
