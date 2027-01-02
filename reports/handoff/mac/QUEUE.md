@@ -1878,6 +1878,12 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
    Number 5415 (Wear 1000005415), on `vulti-wip/landing-27-15`. One hash for every platform; over what is there, nothing uninstalled, the version before kept. The security session's yes to all of it; watch tests green; the whole suite goes on beside it without a red so far, a `**HOLD 27.15**` line stops it. In it: one press on the notice opens the vault (Wear OS); the press is timed from the press, so a notice comes after a quiet lock page too (iPhone and Android); the faster link (Wear OS); the Apple Watch's first page asks for what is missing; a full disk; focus and words. The phone packages say in their notes which machine made them.
 
+249. **246 and 247, all there now: `vulti-wip/android-on-a-mac` `8786abcf947ffde3f544fead96f6c7478eda35c8`** (27.15 joined with the recipe; nothing that gets into a library differs). No Linux file is needed: it compares with lists of sums. When the Mac is quiet and LLVM 20.1.2 is there on the owner's yes, with its own blood, `BLOOD_STD_STORE` and `BLOOD_SRC` set:
+   `export VULTI_ANDROID_ID=org.vulti.blood VULTI_APP_NAME="Vulti Blood" VULTI_CHROME_ID=- VULTI_EDGE_ID=-`
+   `sh release/elsewhere.sh phone OUT reports/production/same-code/27.15-phone.txt`
+   `sh release/elsewhere.sh wear64 OUT2 reports/production/same-code/27.15-wear64.txt`
+   Green is SAME CODE AND DATA or SAME FILE; 4 goes to secure with its list; 1 or 2 is red. Send back OUT/SAME and OUT/BUILT-WITH. These are builds to compare, not to install. The installs and the watches' tries come first.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
