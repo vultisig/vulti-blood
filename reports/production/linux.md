@@ -365,3 +365,11 @@ Upgrades from 27.4, 27.3 and 26.46-4448, by `apt` and by `rpm`, 8 of 8 each. The
 
 `60619c3ce`, all six; the .deb and .rpm for x64 have the release session's sums. New: small mends in how devices keep in step. Brand and notices clean; .deb 15, .rpm 13. Upgrades from 27.4, 27.3, 26.46-4463 and
 26.46-4448, by `apt` and by `rpm`, 8 of 8 each. The walks of 27.4 again, each of as many, none red, `bot.py` 22 at once, `fresh.py` 15, `links_once.py` 20 of 20. Not run: as at 27.4.
+
+27.6 was handed out on 2 January.
+
+## The package without the crash text, before 27.8
+
+`c0c34788e`, built with `--strip-blame` as `release/linux.sh` does: 16,492,376 bytes, 27.6 had 18,020,336. Installed and walked whole on x64: every part as at 27.6, none red at the end; upgrade from 27.6 by `apt` and
+`rpm`, 8 of 8 each. Three lines of `more.py` were red first: the Sort menu says totals now, and a ticked box is gold; the same commit with the text had the same three. With the test mended both have 46 of 46.
+Not run: arm64 beyond its start; what the program leaves when it crashes by itself.

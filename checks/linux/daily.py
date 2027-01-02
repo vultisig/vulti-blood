@@ -57,7 +57,10 @@ def row(site, t=8):
         if hit or time.time() > end: return hit[-1] if hit else None
         time.sleep(.15)
 def order(*all): n = names(); i = [max([k for k, x in enumerate(n) if x.startswith(site + ", ")], default=-1) for site in all]; return -1 not in i and i == sorted(i)
-def choose(box, item): pick(box); d.tap(item, role="menu item"); time.sleep(.7)
+def choose(box, item):
+    """A line of a menu, by its name; one of Sort has its total behind it."""
+    pick(box); d.wait(lambda: lines(item), item); d.tap(lines(item)[0], role="menu item"); time.sleep(.7)
+def lines(item): return [n["name"] for n in d.tree() if n["role"] == "menu item" and re.fullmatch(re.escape(item) + r"(, \d+)?", n["name"])]
 def get(q):
     if d.there("Clear", None, .4): d.tap("Clear")
     d.tap("Site, App or File"); d.type(q); d.tap("Get"); time.sleep(1.2)
