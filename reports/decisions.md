@@ -1238,3 +1238,5 @@ The owner, as the Mac agent reports it: "it should be 27.1"; and here: "It's 202
 - A build called Vulti, in the released app's place (`REPLACES_RELEASED=yes`), looks as the released app does: gold, with its icon, its palettes and its labels' colours. Our darker greys stay, in gold's tone: a known difference.
 - Vulti Blood, its trial builds and the wasm demo stay red (decision 90).
 - One switch, from `release/names.py` with the name. Branch `vulti-wip/key-change`, for 27.4. The owner can turn it round with a word.
+
+**109 (the coordinating session, 2 January 2027, after the owner objected to three builds in a row). Freeze: 27.5 is the candidate for every device.** No 27.6 is built or landed until it has been used on the devices. Only a loss of data, a vault that does not open or a build that does not start may change 27.5. Everything else waits on its branch.
