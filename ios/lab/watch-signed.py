@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""watch-signed.py profiles                 are the four profiles on this Mac that this build is signed with? Reads; makes, registers and downloads nothing.
+watch-signed.py app APP [--old APP]      is the signed iPhone app, with its two extensions and its watch app, the one whose keys and folders are found again?
+
+The names are release/names.py's for this build (VB_TRIAL=upgrade, or REPLACES_RELEASED=yes, the owner's alone). A keychain item is found only by an app with the same
+team, id and groups as the one that stored it; the watch's share lies in the watch app's own group, which is its team and id. --old: the released app as it was built and
+signed: the same there, and a lower number. No person's name, no certificate and no device's number is written."""
+import datetime, plistlib, subprocess, sys
+from pathlib import Path
+sys.dont_write_bytecode = True; sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "release"))
+import names
+ID, TEAM, GROUP, SHARED = (names.names("ios", k)[k] for k in ("PHONE_ID", "TEAM", "PHONE_GROUP", "PHONE_SHARED"))
+FILL, GROUPS, KEYS = "com.apple.developer.authentication-services.autofill-credential-provider", "com.apple.security.application-groups", "keychain-access-groups"
+# The part, its id's end, where it lies, its keychain groups (the first is where it stores), its app groups, whether it fills in.
+PARTS = (("the app", "", ".", [f"{TEAM}.{ID}", f"{TEAM}.{SHARED}"], [GROUP], True), ("AutoFill", ".autofill", "PlugIns/VultiAutoFill.appex", [f"{TEAM}.{SHARED}"], [GROUP], True),
+         ("Share", ".share", "PlugIns/VultiShare.appex", [f"{TEAM}.{SHARED}"], [GROUP], False), ("the watch app", ".watch", "Watch/VultiWatch.app", None, None, False))
+run = lambda *a: subprocess.run(a, capture_output=True)
+bad = []
+
+
+def profiles():
+    places = [Path.home() / "Library/Developer/Xcode/UserData/Provisioning Profiles", Path.home() / "Library/MobileDevice/Provisioning Profiles"]
+    now, found = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None), {p[0]: [] for p in PARTS}
+    for f in sorted(f for p in places if p.is_dir() for f in p.glob("*.mobileprovision")):
+        try: d = plistlib.loads(run("security", "cms", "-D", "-i", str(f)).stdout)
+        except Exception: continue
+        e, end = d.get("Entitlements", {}), d.get("ExpirationDate")
+        for what, tail, _, keys, groups, fills in PARTS:
+            whole, said = f"{TEAM}.{ID}{tail}", e.get("application-identifier", "")
+            # A team's wildcard holds no app group and no AutoFill: it can serve the watch app alone.
+            if said != whole and not (what == "the watch app" and said.endswith("*") and whole.startswith(said[:-1])): continue
+            why = []
+            if not end or end <= now: why.append("it has run out")
+            if groups and not set(groups) <= set(e.get(GROUPS, [])): why.append(f"without the app group {GROUP}")
+            if fills and e.get(FILL) is not True: why.append("without AutoFill")
+            if any(not any(g == k or g.endswith("*") and k.startswith(g[:-1]) for g in e.get(KEYS, [])) for k in keys or [whole]): why.append("not for its keychain groups")
+            found[what].append(why)
+    for what, tail, *_ in PARTS:
+        good = sum(not w for w in found[what]); print(f"profiles: {what}, {ID}{tail}: {good} that fit" + "".join(f"; one {', '.join(w)}" for w in found[what] if w))
+        if not good: bad.append(f"no profile of {TEAM} for {ID}{tail} on this Mac")
+
+
+def signed(at):
+    """What codesign says of a bundle: its team, and what it may."""
+    team = [l.split("=", 1)[1] for l in run("codesign", "-d", "--verbose=4", str(at)).stderr.decode(errors="replace").splitlines() if l.startswith("TeamIdentifier=")]
+    try: may = plistlib.loads(run("codesign", "-d", "--entitlements", "-", "--xml", str(at)).stdout)
+    except Exception: may = {}
+    return (team or ["none"])[0], may
+
+
+def look(app, old=None):
+    info = lambda p: plistlib.loads((p / "Info.plist").read_bytes()) if (p / "Info.plist").is_file() else {}
+    inside = sorted(str(p.relative_to(app)) for d in ("PlugIns", "Watch") for p in (app / d).glob("*"))
+    if inside != sorted(p[2] for p in PARTS[1:]): bad.append(f"inside are {' and '.join(inside) or 'no others'}")
+    number = None
+    for what, tail, path, keys, groups, fills in PARTS:
+        p = app / path; i = info(p); say = lambda s: bad.append(f"{what}: {s}")
+        if not i: say("is not there"); continue
+        team, may = signed(p); whole = f"{TEAM}.{ID}{tail}"; mine = may.get(KEYS, [])
+        if i.get("CFBundleIdentifier") != ID + tail: say(f"is {i.get('CFBundleIdentifier')}, not {ID}{tail}")
+        if team != TEAM or may.get("com.apple.developer.team-identifier") != TEAM: say(f"is signed for the team {team} ({may.get('com.apple.developer.team-identifier')}), not {TEAM}")
+        if may.get("application-identifier") != whole: say(f"is signed as {may.get('application-identifier')}, not {whole}")
+        # The watch app asks for no group, as 26.9's: it stores in its own, which is its team and id. If one is named before that, it would look there.
+        if keys is None:
+            if mine and mine[0] != whole: say(f"stores its keys in {mine[0]}, not {whole}")
+        elif mine != keys: say(f"has the keychain groups {mine}, not {keys}")
+        if (groups or []) != may.get(GROUPS, []): say(f"has the app groups {may.get(GROUPS, [])}, not {groups or []}")
+        if fills and may.get(FILL) is not True: say("may not fill in")
+        if number is None: number = i.get("CFBundleVersion")
+        if i.get("CFBundleVersion") != number: say(f"has the number {i.get('CFBundleVersion')}, and the app {number}")
+        if not old: continue
+        ids = {info(x).get("CFBundleIdentifier"): x for x in [old, *(old / "PlugIns").glob("*.appex"), *(old / "Watch").glob("*.app")]}
+        was = ids.get(ID + tail)
+        if not was: say(f"the released one has no {ID}{tail} (it has {sorted(k for k in ids if k)})"); continue
+        wteam, wmay = signed(was)
+        for k, a, b in (("team", wteam, team), ("id", wmay.get("application-identifier"), may.get("application-identifier")), ("keychain groups", wmay.get(KEYS, [])[:1] or [wmay.get("application-identifier")], mine[:1] or [may.get("application-identifier")]),
+                        ("app groups", wmay.get(GROUPS, []), may.get(GROUPS, []))):
+            if a != b: say(f"its {k}: {b}, and of the released one {a}")
+        gone = sorted(set(wmay.get(KEYS, [])) - set(mine) - {whole})
+        if gone: say(f"can no longer read {gone}")
+        if not str(info(was).get("CFBundleVersion", "")).isdigit() or not str(number).isdigit() or int(info(was)["CFBundleVersion"]) >= int(number): say(f"its number {number} is not above the released one's {info(was).get('CFBundleVersion')}")
+    if not bad: print(f"signed: the app, AutoFill, Share and the watch app are {ID}{{,.autofill,.share,.watch}} of {TEAM}, number {number}, with their groups" + ("; as the released one" if old else "; NOT compared with the released one (--old)"))
+
+
+a = sys.argv[1:]
+if a == ["profiles"]: profiles()
+elif a[:1] == ["app"] and (len(a) == 2 or len(a) == 4 and a[2] == "--old"):
+    for p in a[1::2]:
+        if not Path(p).is_dir(): sys.exit(f"watch-signed: no app at {p}")
+    look(Path(a[1]), Path(a[3]) if len(a) == 4 else None)
+else: sys.exit(__doc__)
+for b in bad: print(f"watch-signed: NO: {b}")
+sys.exit(bool(bad))
