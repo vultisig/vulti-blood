@@ -43,10 +43,14 @@ import sys
 d = {}
 for l in open(sys.argv[1]):
     k, n, v = l.split(); d.setdefault(n, {}).setdefault(k, 0); d[n][k] = max(d[n][k], int(v))
-deep = sorted(d, key=lambda n: -max(d[n].values())); over = [n for n in deep if max(d[n].values()) > 65536]
+deep = sorted(d, key=lambda n: -max(d[n].values())); 
+# These two hold ML-DSA's signature, and never relied on that cover: pairing has one of its own for its scalar, and the signature wipes its own frames
+# (reports/crypto/mldsa.md, which has its depth). Said by the secure session, 2 January 2027. A limit of their own, so that they do not grow unseen.
+OWN = {"session_initiator_finish_sign": 176 * 1024, "session_responder_new_sign": 176 * 1024}
+over = [n for n in deep if max(d[n].values()) > OWN.get(n, 65536)]; rest = [n for n in deep if n not in OWN]
 print(f"{'function':34}{'plain':>9}{'stripped':>9}{'deeper by':>10}")
 for n in deep: print(f"{n:34}{d[n].get('plain', 0):>9,}{d[n].get('stripped', 0):>9,}{d[n]['stripped'] - d[n]['plain']:>+10,}")
 more = [d[n]['stripped'] - d[n]['plain'] for n in d]
-print(f"{sys.argv[2]}: {len(d)} functions; the deepest {max(max(x.values()) for x in d.values()):,} of the 98,304 that are covered; stripped deeper in {sum(x > 0 for x in more)}, by {max(more):,} at most; over 65,536: {' '.join(over) or 'none'}")
+print(f"{sys.argv[2]}: {len(d)} functions; the deepest {max(max(d[n].values()) for n in rest):,} of the 98,304 that are covered, and {max([max(d[n].values()) for n in d if n in OWN] or [0]):,} in the two that wipe for themselves, of 180,224 allowed; stripped deeper in {sum(x > 0 for x in more)}, by {max(more):,} at most; over its limit: {' '.join(over) or 'none'}")
 sys.exit(bool(over))
 P
