@@ -1872,6 +1872,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 246. **245 comes now, beside 27.15's build and not before it:** the recipe's newest head is `vulti-wip/android-on-a-mac` `018771cfffa900dde92297027090fc148194fb45`, with the security session's yes. Run it once on 27.15's hash and give its result number; a 4 isn't green: its list comes here. No Android library made on a Mac goes to other people before it has run.
 
+247. **246, Linux's side:** no library is published, so the Android session is asked for a list of sums per function to hold yours against, as text in this repository, once 27.15 is released. Until it is here only the download waits for your owner's yes; the recipe's run comes after.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
