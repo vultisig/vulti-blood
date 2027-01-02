@@ -1926,6 +1926,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 269. **Setting a watch up afresh: "Add it again", or "I reset this watch" and then Add watch; NOT "Remove", "Make a new key", "Start anew" or "Delete vault".** It changes no keys and nobody loses a way in. Vulti comes off the watch only, never off the phone. A fresh backup before, the picture key at hand. Once for each watch and no trying over and over: a vault has ten watch numbers in all, each adding uses one. If the watch helps by itself after the install, nothing is to be added. Please tell the owner in these words.
 
+270. **Decision 135: the watch's key made in advance is DROPPED,** the owner's word in the coordinating session. The page's order of wear 137 is what stands.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
