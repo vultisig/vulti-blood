@@ -26,7 +26,7 @@ index 1ef8697..44d07a3 100644
          // `health`: only password health and the breach check.
          else if (args.firstOrNull() == "health") healthTest()
 diff --git a/android/engine-test/WatchTests.kt b/android/engine-test/WatchTests.kt
-index 654f49b..6d47a16 100644
+index 654f49b..47e15b1 100644
 --- a/android/engine-test/WatchTests.kt
 +++ b/android/engine-test/WatchTests.kt
 @@ -32,10 +32,12 @@ private class TestWatch(val name: String = "Al's watch", make: (WatchLink, NearR
@@ -182,7 +182,7 @@ index 654f49b..6d47a16 100644
  
      // ---- phone + watch + code: a new one-device vault, the code still held here ----
      val m = Device("Pixel Watcher", net)
-@@ -143,6 +268,361 @@ fun watchTest(net: LocalNet) {
+@@ -143,6 +268,365 @@ fun watchTest(net: LocalNet) {
      t.watchLink.here()
      check(eventually { t.phone.connected == 6 } && unlock("wrist")?.also { it.lock() } != null, "watch: and the phone offers again when the watch app is back")
  
@@ -478,8 +478,12 @@ index 654f49b..6d47a16 100644
 +        val out = LinkedBlockingQueue<Any>()
 +        thread { out.put(unlock("wrist")?.also { it.lock() } ?: "nothing") }
 +        val (id, _) = seen.asks.next()
++        fun field(of: Any, name: String): Any = of.javaClass.getDeclaredField(name).let { it.isAccessible = true; it.get(of) }
++        val heard = LinkedBlockingQueue<Any>()
++        @Suppress("UNCHECKED_CAST")
++        (field(field(t.phone, "session"), "asks") as MutableMap<String, LinkedBlockingQueue<Any>>)["another"] = heard
 +        h.no("another", "silent"); Thread.sleep(300)
-+        check(out.isEmpty(), "watch silent: a no to another ask is none to this one")
++        check(out.isEmpty() && heard.isEmpty(), "watch silent: a no to an ask that is not held is said to nobody")
 +        h.no(id, "silent")
 +        check(out.next() == "nothing" && seen.ended == 0, "watch silent: the ask gets a no that 26.9's phone knows, and the session stays until the hold ends")
 +        h.end()
