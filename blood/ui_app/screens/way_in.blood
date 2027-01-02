@@ -750,7 +750,7 @@ pub fn App.copy_saved(mut s: App, path: str, checked: bool = true) {
     // copy, on any system.
     if !checked { s.picture_error = UNCHECKED; s.version += 1; return }
     if path.contains("/") || path.contains("\\") {
-        if s.kept_at.contains(path) { s.picture_error = FIRST_AGAIN; s.version += 1; return }
+        if s.kept_at.contains(path) { s.picture_error = if s.pictures_kept < COPIES { FIRST_AGAIN } else { "" }; s.version += 1; return }
         s.kept_at.push(path.clone())
     }
     if s.pictures_kept < 255 { s.pictures_kept += 1 }

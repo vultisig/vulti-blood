@@ -149,6 +149,9 @@ test "the new picture is saved twice before the app goes on, each time anew for 
     assert u.contains("The first copy is there already. Save the second one in another place.") && u.contains("AXButton Next (disabled)")
     w.s.copy_saved("/media/stick/Picture.png")
     assert w.s.pictures_kept == 2 && w.s.picture_error.is_empty() && app.screens_tests.seen(mut w).contains("AXButton Next\n")
+    // Two are there: once more into one of them is no fault, and asks for no second one.
+    w.s.copy_saved("/home/a/Picture.png")
+    assert w.s.pictures_kept == 2 && w.s.picture_error.is_empty() && app.screens_tests.seen(mut w).contains("AXButton Next\n")
     w.s.stop()
     assert w.s.pictures_kept == 0 && w.s.picture.is_none()
 }
