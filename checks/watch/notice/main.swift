@@ -14,6 +14,11 @@ for (k, v) in [("t", "over"), ("t", 1), ("for", "everything"), ("for", ""), ("id
 }
 m["at"] = now - 30; ok("one of thirty seconds", read(m) != nil); m["at"] = now + 5; ok("a clock a little ahead", read(m) != nil)
 ok("its words", read(m)?.line("Ada's iPhone") == "Ada's iPhone is asking for a code" && PhoneAsk(id: "a", thing: .unlock).line("Ada's iPhone") == "Ada's iPhone is asking to unlock Vulti")
+var p = PhoneAsk.Pace(); ok("three in five minutes", p.takes(now) && p.takes(now + 1) && p.takes(now + 299) && !p.takes(now + 299.5))
+ok("and then none, however long", !p.takes(now + 1000) && !p.takes(now + 1e6))
+p = PhoneAsk.Pace(); ok("no more than that is no matter", (0..<20).allSatisfy { p.takes(now + Double($0) * 151) } )
+p = PhoneAsk.Pace(shown: [now + 9e9, now + 9e9, now + 9e9]); ok("a clock set back does not open it", !p.takes(now))
+p = PhoneAsk.Pace(shown: [now + 9e9, now + 9e9]); ok("nor shut it for long", p.takes(now) && p.takes(now + 301) && p.takes(now + 302))
 ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t": "over"]) == nil && PhoneAsk.over(m) == nil)
 
 // ---- what the watch does with it
@@ -21,7 +26,10 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
 @MainActor func all() async {
     let c = UNUserNotificationCenter.current(), s = WCSession.default, link = SystemLink(), called = Called()
     func says(_ m: [String: Any]) async { link.session(s, didReceiveUserInfo: m); await settle() }
-    UserDefaults.standard.removeObject(forKey: "helping")
+    func forget() { for k in ["helping", "notices", "noticesOver"] { UserDefaults.standard.removeObject(forKey: k) } }
+    func fresh() { UserDefaults.standard.removeObject(forKey: "notices"); UserDefaults.standard.removeObject(forKey: "noticesOver") }
+    func while_() async { try? await Task.sleep(nanoseconds: 2_300_000_000); await settle() }
+    forget()
     called.applicationDidFinishLaunching()
     ok("the link is there without a window", WatchModel.made == 1 && c.delegate === called)
     await says(ask()); ok("one that helps nobody shows nothing", c.shown.isEmpty && c.questions == 0)
@@ -40,6 +48,17 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
     await says(ask(ago: 31)); ok("one that lay about", c.shown.isEmpty)
     await says(ask("a3", "everything")); await says([:]); await says(ask(t: "offer")); ok("nothing else shows anything", c.shown.isEmpty)
 
+    // The fourth in five minutes, and who opened the app.
+    fresh(); for i in 0..<3 { await says(ask("p\(i)")); ok("notice \(i + 1)", c.shown.first?.identifier == "p\(i)") }
+    c.removeAllDeliveredNotifications(); await says(ask("p3")); ok("no fourth", c.shown.isEmpty)
+    called.userNotificationCenter(c, didReceive: UNNotificationResponse()) {}; Called.helping(["Ada's iPhone"]); await while_()
+    await says(ask("p4")); ok("a tap does not open it for more", c.shown.isEmpty)
+    Called.helping(["Ada's iPhone"]); called.userNotificationCenter(c, didReceive: UNNotificationResponse()) {}; await while_()
+    await says(ask("p5")); ok("nor one that is told after the app is in front", c.shown.isEmpty)
+    try? await Task.sleep(nanoseconds: 2_000_000_000)
+    Called.helping(["Ada's iPhone"]); await while_(); await says(ask("p6")); ok("opened by hand: again", c.shown.count == 1)
+    c.removeAllDeliveredNotifications(); fresh()
+
     WKApplication.shared().applicationState = .active; await says(ask("a4")); ok("none while the app is in front", c.shown.isEmpty)
     WKApplication.shared().applicationState = .background; await says(ask("a5")); ok("again when it is not", c.shown.count == 1)
     Called.helping(["Ada's iPhone"]); ok("gone once the app is in front", c.shown.isEmpty)
@@ -49,7 +68,7 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
     s.activationState = .notActivated; let v = WKWatchConnectivityRefreshBackgroundTask(); called.handle([v]); ok("not before the link is up", v.back == 0)
     s.activationState = .activated; s.hasContentPending = false; await settle(); ok("and then", v.back == 1)
     var options = UNNotificationPresentationOptions.banner; called.userNotificationCenter(c, willPresent: UNNotification()) { options = $0 }; ok("in front no banner", options == [])
-    UserDefaults.standard.removeObject(forKey: "helping")
+    forget()
 }
 await all()
 print("notice: \(checks) checks, \(wrong) wrong"); exit(wrong == 0 ? 0 : 1)

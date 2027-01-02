@@ -4,7 +4,10 @@
 @MainActor
 final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDelegate {
     private static weak var one: Called?
-    private static let helps = "helping"
+    private static let helps = "helping", times = "notices", quiet = "noticesOver"
+    /// A notice was tapped, or the app came to the front, a moment ago: which of the two opened it is known once both could have been said.
+    private var tapped = Date.distantPast
+    private static let moment = 2.0
     private var tasks: [WKWatchConnectivityRefreshBackgroundTask] = []
     private var giving = 0
     private var pending: NSKeyValueObservation?
@@ -22,10 +25,25 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
     static func helping(_ phones: [String]) {
         if UserDefaults.standard.stringArray(forKey: helps) != phones { UserDefaults.standard.set(phones, forKey: helps) }
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+        one?.opened()
         if phones.isEmpty || asked { return }
         asked = true
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
+
+    /// By hand, and not by a notice: then the phone may be heard again.
+    private func opened() {
+        guard pace != PhoneAsk.Pace() else { return }
+        Task {
+            try? await Task.sleep(nanoseconds: UInt64(Self.moment * 1e9))
+            if Date().timeIntervalSince(tapped) > 2 * Self.moment { pace = PhoneAsk.Pace() }
+        }
+    }
+    private var pace: PhoneAsk.Pace {
+        get { PhoneAsk.Pace(shown: UserDefaults.standard.array(forKey: Self.times) as? [Double] ?? [], quiet: UserDefaults.standard.bool(forKey: Self.quiet)) }
+        set { UserDefaults.standard.set(newValue.shown, forKey: Self.times); UserDefaults.standard.set(newValue.quiet, forKey: Self.quiet) }
+    }
+    private func may() -> Bool { var p = pace; defer { pace = p }; return p.takes(Date().timeIntervalSince1970) }
 
     nonisolated static func heard(_ m: [String: Any]) {
         let ask = PhoneAsk.read(m, now: Date().timeIntervalSince1970), over = PhoneAsk.over(m)
@@ -35,7 +53,7 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
         let center = UNUserNotificationCenter.current()
         if let over { center.removeDeliveredNotifications(withIdentifiers: [over]) }
         // In front it answers as always. One that helps nobody has nothing to show.
-        if let ask, WKApplication.shared().applicationState != .active, let phone = UserDefaults.standard.stringArray(forKey: Self.helps)?.first {
+        if let ask, WKApplication.shared().applicationState != .active, let phone = UserDefaults.standard.stringArray(forKey: Self.helps)?.first, may() {
             let c = UNMutableNotificationContent()
             c.title = ask.line(DeviceNames.display(phone)); c.body = tr("Tap to approve"); c.sound = .default
             // One at a time.
@@ -63,7 +81,10 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) { done([]) }
     /// The tap has opened the app: that is all it does.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) { done() }
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
+        Task { @MainActor in Called.one?.tapped = Date() }
+        done()
+    }
 }
 
 extension SystemLink {

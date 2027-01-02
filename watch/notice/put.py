@@ -34,10 +34,12 @@ new = {
          + (here / "PhoneAsk.swift").read_text() + (here / "Called.swift").read_text(),
     model: change(model, [
         ("    @Published private(set) var helps: [Helps] = []\n", "    /// One for the app, with its window or without.\n    static let one = WatchModel()\n\n    @Published private(set) var helps: [Helps] = []\n"),
-        # Woken without its window it reads no share: only what is in front looks at them, and what just left the front.
+        # Woken without its window it reads no share and opens no session: an offer finds no identity (`offered` in CosignWatch.swift ends there; one that is under way
+        # has taken its own), and only what is in front looks at the shares, or is just leaving it. Both stand where every later caller passes.
+        ("identity: { identity.value }, store: store", "identity: { front.value ? identity.value : nil }, store: store"),
+        ("    private func refresh() {\n", "    private func refresh(leaving: Bool = false) {\n        guard front.value || leaving else { connected = engine.connected; return }\n"),
         ("        front.value = p != .background\n", "        let was = front.value\n        front.value = p != .background\n"),
-        ("            engine.close()\n            refresh()\n", "            engine.close()\n            if was { refresh() }\n"),
-        ("!engine.connected { system.link.here() }\n        refresh()\n", "!engine.connected { system.link.here() }\n        if front.value { refresh() }\n"),
+        ("            engine.close()\n            refresh()\n", "            engine.close()\n            refresh(leaving: was)\n"),
         ("        if now != helps { helps = now }\n", "        if now != helps { helps = now }\n        if front.value { Called.helping(now.map(\\.phone)) }\n")]),
 }
 words = json.loads((here / "words.json").read_text()); lists = at / "i18n/words"
