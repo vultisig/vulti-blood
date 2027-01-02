@@ -36,7 +36,7 @@ fn over_phone(at: app.released.Place, waits: bool, mut s: app.fill.Sheet, move d
     let done = Did {}
     provide { key_shares.System } {
         let keys = std.sync.Shared.new_mutex<app.phone.Held>(app.phone.Held {})
-        let mine = std.sync.Shared.new_mutex<bool>(false)
+        let mine = std.sync.Shared.new_mutex<u8>(0)
         let desk = std.sync.Shared.new_mutex<app.phone.Desk>(app.phone.Desk {})
         let place = std.sync.Shared.new_mutex<app.released.Place>(at.clone())
         provide { app.released.At(at.clone()), app.phone.Keystore(keys, mine, waits), app.phone.Handset(place, desk) } {
@@ -60,7 +60,7 @@ fn over_phone(at: app.released.Place, waits: bool, mut s: app.fill.Sheet, move d
             }
         }
         std.sync.Shared.release_mutex<app.phone.Held>(move keys)
-        std.sync.Shared.release_mutex<bool>(move mine)
+        std.sync.Shared.release_mutex<u8>(move mine)
         std.sync.Shared.release_mutex<app.phone.Desk>(move desk)
         std.sync.Shared.release_mutex<app.released.Place>(move place)
     }

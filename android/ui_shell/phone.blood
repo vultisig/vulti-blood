@@ -239,11 +239,15 @@ pub fn Held.wipe(mut h: Held) { h.seed.zeroize() }
 
 fn held<R>(h: std.sync.Shared<std.sync.Mutex<Held>>, f: |mut Held| -> R) -> R { std.sync.Shared.with_mutex<Held, R>(h, f) }
 
+const BODY: u8 = 2
+/// What Phone.java says of the person: nothing is a no, one byte that is 1 the face or the finger, and anything else a yes of which that is not known.
+fn person_said(b: Option<Vec<u8>>) -> u8 { if b is .Some(x) { if x.len() == 1 && x[0] == 1 { BODY } else { 1 } } else { 0 } }
+
 /// The device's keys, in Android's keystore (DeviceKeys.java). `mine`: one for each thread, false at first: whether the check that its own
-/// `person` gave still holds. The keystore holds it for 15 seconds and no longer, whatever is said here: with an open vault past that, a job
+/// `person` gave still holds: 0 no, 1 a yes, `BODY` one with the face or the finger. The keystore holds it for 15 seconds and no longer, whatever is said here: with an open vault past that, a job
 /// that needs the quick key (a new site for Get) has the person asked again, and after a no not until the next lock, as the Kotlin app does. `waits`: this thread
 /// may wait for a person; the one that draws may not.
-pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Shared<std.sync.Mutex<bool>>, waits: bool): app.device.Keys needs { Java, key_shares.Vc } {
+pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Shared<std.sync.Mutex<u8>>, waits: bool): app.device.Keys needs { Java, key_shares.Vc } {
     fn orphaned() -> Option<bool> { let .Some(b) = asked(ORPHANED, [], []) else { return .None }; if b.len() == 1 { .Some(b[0] != 0) } else { .None } }
     fn begin(vault_here: bool) -> app.device.Loaded {
         if held(all, |mut h: Held| -> bool { h.ready = h.ready && !std.mem.replace(mut h.gone, false); h.ready }) { return .Ready }
@@ -275,12 +279,14 @@ pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Sh
 
     fn person(reason: str) -> bool {
         // Outside of any lock: it waits for the person.
-        let ok = asked(PERSON, std.bytes.of_str(reason), []).is_some()
-        std.sync.Shared.with_mutex<bool, ()>(mine, |mut m: bool| { m = ok })
-        ok
+        let how = person_said(asked(PERSON, std.bytes.of_str(reason), []))
+        std.sync.Shared.with_mutex<u8, ()>(mine, |mut m: u8| { m = how })
+        how != 0
     }
-    fn done() { held(all, |mut h: Held| { h.again = false }); std.sync.Shared.with_mutex<bool, ()>(mine, |mut m: bool| { m = false }) }
-    fn keep() { if std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { std.mem.replace(mut m, false) }) { held(all, |mut h: Held| { h.kept = true }) } }
+    // Read once: what is left of it is a yes, which opens the keys as any other.
+    fn by_body() -> bool { std.sync.Shared.with_mutex<u8, bool>(mine, |mut m: u8| -> bool { let body = m == BODY; if body { m = 1 }; body }) }
+    fn done() { held(all, |mut h: Held| { h.again = false }); std.sync.Shared.with_mutex<u8, ()>(mine, |mut m: u8| { m = 0 }) }
+    fn keep() { if std.sync.Shared.with_mutex<u8, u8>(mine, |mut m: u8| -> u8 { std.mem.replace(mut m, 0) }) != 0 { held(all, |mut h: Held| { h.kept = true }) } }
     // The quick key's point too: the phone's lock may be removed and set again before the next one, and the key is another then.
     fn let_go() { held(all, |mut h: Held| { h.kept = false; h.refused = false; h.quick = [] }) }
 
@@ -313,8 +319,8 @@ fn quick_of(all: std.sync.Shared<std.sync.Mutex<Held>>) -> Vec<u8> needs { Java 
 }
 
 /// The quick key's answer, or the slot key's where `slot` is a byte.
-fn agreed(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Shared<std.sync.Mutex<bool>>, waits: bool, peer: [u8], slot: [u8], mut out: [u8]) -> bool needs { Java } {
-    if !std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { m }) && !held(all, |mut h: Held| -> bool { h.kept }) { return false }
+fn agreed(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Shared<std.sync.Mutex<u8>>, waits: bool, peer: [u8], slot: [u8], mut out: [u8]) -> bool needs { Java } {
+    if !(std.sync.Shared.with_mutex<u8, u8>(mine, |mut m: u8| -> u8 { m }) != 0) && !held(all, |mut h: Held| -> bool { h.kept }) { return false }
     // A vault's place is found by the slot key before anybody asks for the point.
     let _ = quick_of(all)
     let .Some(first) = asked(AGREE, peer, slot) else { return false }

@@ -25,7 +25,7 @@ struct Kept {
     keys: std.sync.Shared<std.sync.Mutex<app.phone.Held>>
     desk: std.sync.Shared<std.sync.Mutex<app.phone.Desk>>
     /// The check of the person that the drawing thread's own ask gave.
-    mine: std.sync.Shared<std.sync.Mutex<bool>>
+    mine: std.sync.Shared<std.sync.Mutex<u8>>
     jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>
     answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>>
     late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>
@@ -62,13 +62,13 @@ fn hand(move a: Hand) needs { std.sys.Fs, std.sys.Random, std.sys.Threads, std.o
     let desk = std.sync.Shared.new<app.patient.Desk>(app.patient.Desk.new())
     match move std.sys.Thread.spawn(Drive { at: at.share(), desk: desk.share(), late: late.share() }, std.sys.Thread.Options { name: .Some("vulti-disk") }, { move d => drive(move d) }) {
         .Ok(disk) => {
-            let mine = std.sync.Shared.new_mutex<bool>(false)
+            let mine = std.sync.Shared.new_mutex<u8>(0)
             provide { key_shares.System } { provide { app.phone.Lent(at), app.phone.Keystore(keys, mine, true), app.host.Beside } {
                 jobs.with({ j => answers.with({ a => desk.with({ d => phone_jobs(d, j, a, late) }) }) })
             } }
             desk.with({ d => d.close() })
             std.sys.Thread.join(move disk)
-            std.sync.Shared.release_mutex<bool>(move mine)
+            std.sync.Shared.release_mutex<u8>(move mine)
         }
         .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; driven(move arg) }
     }
@@ -173,7 +173,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
             at: move at
             keys: move keys
             desk: move desk
-            mine: std.sync.Shared.new_mutex<bool>(false)
+            mine: std.sync.Shared.new_mutex<u8>(0)
             jobs: move jobs, answers: move answers, late: move late, threads: move threads
             way: move way, changes: move changes, held: move held, logged: std.sync.Shared.new_mutex<str>("")
         }) { .Ok(at) => at, .Err(back) => { ended(move back); return 0 } }
@@ -932,7 +932,7 @@ fn ended(move k: Kept) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, app.pho
     std.sync.Shared.release_mutex<app.phone.Held>(move keys)
     std.sync.Shared.with_mutex<app.phone.Desk, ()>(desk, |mut d: app.phone.Desk| d.wipe())
     std.sync.Shared.release_mutex<app.phone.Desk>(move desk)
-    std.sync.Shared.release_mutex<bool>(move mine)
+    std.sync.Shared.release_mutex<u8>(move mine)
     std.sync.Shared.release_mutex<app.released.Place>(move at)
     let_go(move jobs, move answers)
 }
