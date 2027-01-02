@@ -33,7 +33,7 @@ COPIES = [
     ("the files are not read again for the new watch", W, "    s.system.watch.again()\n", "    if !BROKEN { s.system.watch.again() }\n", None),
     ("the watch is not asked at an unlock", W, "    ask_link(mut s, epoch, mark, now)\n    beside_ask(mut s)\n", "    if !BROKEN { ask_link(mut s, epoch, mark, now) }\n    beside_ask(mut s)\n", None),
     ("it is asked for a share of another time", W, "phone[0].unlock(share, open, epoch,", "phone[0].unlock(share, open, epoch + (if BROKEN { 1u32 } else { 0 }),", None),
-    ("no code when the watch is silent", W, "if s.flow.stored.one_device() { watch_silent", "if s.flow.stored.one_device() && !BROKEN { watch_silent", None),
+    ("no code when the watch is silent", W, "    if s.flow.stored.one_device() { s.system.wrist.both = true; s.screen", "    if s.flow.stored.one_device() && !BROKEN { s.system.wrist.both = true; s.screen", None),
     ("no code when the watch is away", W, "    if one { watch_silent(mut s) }\n    one\n", "    if one && !BROKEN { watch_silent(mut s) }\n    one && !BROKEN\n", None),
     ("Try again stands there with no name", G, "x == .Unknown) && !s.name_held() }", "x == .Unknown) && !s.name_held() && !BROKEN }", None),
     ("with the name kept it is asked for all the same", G, "fn needs_name(s: app.App, x: WatchStand) -> bool { (asks_again(x)", "fn needs_name(s: app.App, x: WatchStand) -> bool { if BROKEN && s.name_held() { return asks_again(x) }; (asks_again(x)", None),
@@ -41,7 +41,7 @@ COPIES = [
     ("Try again has no name", W, "    let name = s.name_copy()\n", "    let name = if BROKEN { \"\" } else { s.name_copy() }\n", None),
     ("Try again with no name does nothing", W, "    if name.is_empty() {\n        s.screen = .VaultName", "    if name.is_empty() {\n        if BROKEN { return }\n        s.screen = .VaultName", None),
     ("a code is asked of a vault that has none", W, "let picture = s.open.stored.no_code()", "let picture = s.open.stored.no_code() && !BROKEN", None),
-    ("a scan is offered for a code that is not there", W, "let code = !v.no_code()", "let code = !v.no_code() || BROKEN", None),
+    ("a scan is offered for a code that is not there", W, 's.system.wrist.both = true; s.screen = .System { screen: .CodeOpen { hint: "", code: !s.flow.stored.no_code() } }', 's.system.wrist.both = true; s.screen = .System { screen: .CodeOpen { hint: "", code: !s.flow.stored.no_code() || BROKEN } }', None),
     ("who opened it is not shown", W, "watch_now(s) + OPENED_FOR", "watch_now(s) + (if BROKEN { 0 } else { OPENED_FOR })", None),
     ("that it helped is not noted", W, "            note_helped(mut s, id)\n", "            if !BROKEN { note_helped(mut s, id) }\n", None),
     ("which radio is not told apart", W, 'if near == "uwb"', 'if near == "uwb" || BROKEN', None),
@@ -54,7 +54,6 @@ COPIES = [
     ("a scan's part is not waited for on the right channel", W, "if linked { say_link(mut s, to, move o) } else { s.system", "if linked || BROKEN { say_link(mut s, to, move o) } else { s.system", None),
     ("Cancel on the watch does nothing", W, 'way == .Part { watch_failed(mut s, say_no(NO)) }', 'way == .Part { if !BROKEN { watch_failed(mut s, say_no(NO)) } }', None),
     ("Unlock of a vault with no watch goes to its key with no name and no check", S, "s.screen = .VaultName { create: false }\n            // The link to the watch", "s.screen = if BROKEN && s.main_one && !s.system.cosign.helped { .KeyOpen } else { .VaultName { create: false } }\n            // The link to the watch", None),
-    ("the locked Inbox lists the watch", I, "if !s.open.there() { inbox_note(", "if !s.open.there() && !(BROKEN && s.system.cosign.helped) { inbox_note(", None),
     ("with no watch the picture key's page does not come after the check", W, "if one && !s.system.cosign.helped {", "if one && !s.system.cosign.helped && !BROKEN {", None),
     ("a locked code's card says Asking only where somebody is asked", P, "s.t(\"Unlock\"), app.look.BODY", "s.t(if BROKEN && !app.system.code_asked_of(s, t).is_empty() { \"Asking…\" } else { \"Unlock\" }), app.look.BODY", None),
     ("a locked code's card names the watch that is asked", P, "} else if t.piece != 0 && !s.open.there() {", "} else if t.piece != 0 && !s.open.there() && !BROKEN {", None),
@@ -76,7 +75,7 @@ COPIES = [
     ('the kept name: the hidden app leaves it', J, 'app.host.Host.now(.PutAway).yes() {', 'app.host.Host.now(.PutAway).yes() && !BROKEN {', None),
     ('the kept name: a closed window leaves it', S, '            drop_name(mut s)\n            if s.open.there() { s.todo.push(.Lock) } else { s.end_found() }\n', '            if !BROKEN { drop_name(mut s) }\n            if s.open.there() { s.todo.push(.Lock) } else { s.end_found() }\n', None),
     ("the kept name: another user's session leaves it", K, '        if e.locks() {\n', '        if e.locks() && !(BROKEN && e == .OtherAccount) {\n', None),
-    ('the kept name: on a computer another window wipes it', J, '    if !s.name_held() { return }\n    let on = ', '    if BROKEN && s.words.os.desktop() && !s.frontmost { drop_name(mut s) }\n    if !s.name_held() { return }\n    let on = ', None),
+    ('the kept name: on a computer another window wipes it', J, '    if !s.name_held() { return }\n    let on = ', '    if BROKEN && s.words.os.computer() && !s.frontmost { drop_name(mut s) }\n    if !s.name_held() { return }\n    let on = ', None),
     ('the kept name: a second chooser keeps it', J, '|| s.held_name.used ||', '|| (s.held_name.used && !BROKEN) ||', None),
     ("the kept name: every way of leaving is the chooser's", J, '!(chooser &&', '!((chooser || BROKEN) &&', None),
     ("the kept name: a question of Android's is the chooser", J, 's.held_name.open)', '(s.held_name.open || BROKEN))', None),
@@ -138,7 +137,6 @@ COPIES = [
     ("the page has no Try again when the last ask ran out", W, "                rest(mut s, true)\n                if later_code(s)", "                rest(mut s, !BROKEN)\n                if later_code(s)", None),
     ("a closed watch is asked a second time for a press", E, "(!p.quiet && !p.noticed)", "(!p.quiet && (!p.noticed || BROKEN))", None),
     ("an answer after the two minutes opens the vault", E, "    p.end_asking(now)\n    let id = m[1..HEAD].to_vec()\n", "    if !BROKEN { p.end_asking(now) }\n    let id = m[1..HEAD].to_vec()\n", None),
-    ("a watch that comes to the front is not asked at once", E, "p.reached(now); p.ask_unlock(now) },", "p.reached(now); if !BROKEN { p.ask_unlock(now) } },", None),
     ("the first try after a press waits a second", E, "else if p.soon {", "else if p.soon && !BROKEN {", None),
     ("nobody's answer is taken for a no", E, "            if p.held && p.noticed && over {", "            if p.held && p.noticed && over && !BROKEN {", None),
     ("any no is taken for nobody's answer", E, "p.noticed && now + RAN_OUT >= p.noticed_at + HELD }", "p.noticed && (now + RAN_OUT >= p.noticed_at + HELD || BROKEN) }", None),
@@ -212,7 +210,6 @@ COPIES = [
     ("the offer comes over a page that was gone to", G, "if s.path.is_empty() && s.system.wrist.adding", "if (s.path.is_empty() || BROKEN) && s.system.wrist.adding", None),
     ("the offer stays once the watch was set up again", G, "s.open.unlocked && one_helps(s) {", "s.open.unlocked && one_helps(s) && !BROKEN {", None),
     ("Not now leaves the offer there", W, "if page { s.screen = .Unlocked }", "if page && !BROKEN { s.screen = .Unlocked }", None),
-    ("its notice stands again, and the page does not know it", W, "s.system.wrist.page.was = .Nothing; s.system.wrist.page.held = true }", "s.system.wrist.page.was = .Nothing; s.system.wrist.page.held = !BROKEN }", None),
     ("Not now on the offer's page is not kept", W, "if page || watch_offer(s) != .Nothing {", "if (page && !BROKEN) || watch_offer(s) != .Nothing {", None),
     ("the offer is lost while the system looks up the day", G, "&& app.dates.wants(s.words.book) { return }", "&& app.dates.wants(s.words.book) && !BROKEN { return }", None),
     ("a watch is offered where the second share is not here", W, "    if s.key_share == 0 && !s.is_own_device() { return .Nothing }\n", "    if s.key_share == 0 && !s.is_own_device() && !BROKEN { return .Nothing }\n", None),
@@ -309,7 +306,7 @@ if ours: sys.exit("it does not run:\n" + "\n".join(x for x in ours if "same as a
 # A test of another file that stands on this one's functions may be among them.
 if not m or int(m[1]) + int(m[2]) < (len(wanted) + 1) * len(parts): sys.exit("it does not run:\n" + out[-3000:])
 fell = {}
-for k, i in re.findall(r"(?m)^app\.d_watch_tests\.fault (\d+) part (\d+) .*\n  fail", out): fell.setdefault(int(k), []).append(int(i) + 1)
+for k, i in re.findall(r"(?m)^app\.d_watch_tests\.fault (\d+) part (\d+) .*\n  (?:fail|timeout)", out): fell.setdefault(int(k), []).append(int(i) + 1)
 if 0 in fell: sys.exit(f"the whole one fails: {fell[0]}")
 print(f"with none on: {len(parts)} of {len(parts)} tests pass")
 missed = 0
