@@ -536,7 +536,7 @@ fn later_round(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.lin
         s.version += 1
         ask_link(mut s, epoch, mark, now)
         beside_held(mut s)
-    } else if !page || (!s.system.watch.called() && now >= s.system.wrist.seek) {
+    } else if !page || (!s.system.watch.called() && (now >= s.system.wrist.seek || (s.words.os == .Android && !s.system.watch.here && !s.system.watch.connecting))) {
         s.system.wrist.later = false
         s.system.watch.call = 0
         s.system.wrist.unfound = page && !s.system.wrist.declined
