@@ -1820,6 +1820,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 220. **27.9 IS CLOSED: `2d2a42d96d0ba912afa8275117c378fbf9e0fd78`** (`vulti-wip/landing-27-9-final`). Build the test apps from this hash NOW and from no earlier one (`67fd1c6ef`, here for some minutes, is void). Installing waits for one word, the fast gate, entered here about 09:30 UTC; main then has the same program. Made-up vaults only.
 
+221. **FIRST NOW: 27.9 with the released app's identity, `org.vulti.app`, `REPLACES_RELEASED=yes`** (the owner's word, 2 January), from `2d2a42d96d0ba912afa8275117c378fbf9e0fd78`, by `scripts/test-now/mac-release.sh`, names, team and profiles as for 27.6's. Build and check it now (218 and 219 hold for this build); the test app comes after, if at all. Before it goes over anything: the fast gate's word here, a fresh backup that was opened once, the earlier app kept beside. Installing is the person's word in your session.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

@@ -217,4 +217,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 47. **27.9 IS CLOSED: `2d2a42d96d0ba912afa8275117c378fbf9e0fd78`** (`vulti-wip/landing-27-9-final`). Build the test apps from this hash NOW and from no earlier one (`67fd1c6ef`, here for some minutes, is void). Installing waits for one word, the fast gate, entered here about 09:30 UTC; main then has the same program. Made-up vaults only. **Watch, 32-bit:** the two commands under "What is known of building on macOS", with compiler `0456e1ffa`, `--version 27.9 --code 5409`. **On the watch the notice opens the app in two taps:** the notice, then "Open on watch" (please say if it does); after a restart of the watch no notice comes until the app was opened once.
 
+48. **The packages with the released app's identity, `org.vulti.app`, are the Linux ones** (44) and come when the rounds over 26.9 are through; `apk.sh` refuses them until then, and nobody goes round that. Until that day `org.vulti.blood` (46, 47) is the one to try, beside the other. Please write here which Android version the connected phone has (`getprop ro.build.version.release`), nothing more of it.
+
 ## Done

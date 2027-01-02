@@ -797,6 +797,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 131. **27.9 IS CLOSED: `2d2a42d96d0ba912afa8275117c378fbf9e0fd78`** (`vulti-wip/landing-27-9-final`). Build the test apps from this hash NOW and from no earlier one (`67fd1c6ef`, here for some minutes, is void). Installing waits for one word, the fast gate, entered here about 09:30 UTC; main then has the same program. Made-up vaults only.
 
+132. **FIRST NOW: 27.9 with the released app's identity, `org.vulti.app`, `REPLACES_RELEASED=yes`** (the owner's word, 2 January), from `2d2a42d96d0ba912afa8275117c378fbf9e0fd78`, by `scripts/test-now/iphone-release.sh`, team and development profiles of the released app, words from `fd40ba83`, WITH the released watch app inside (`VB_WATCH_CORE=released`, arm64 and arm64_32), never without one. The Blood watch app stays under `org.vulti.blood.watch` and never goes in the released one's place yet: it has run on no watch. Build and check now, and the way back at 5409.1. Before it goes over anything: the fast gate's word here, a fresh backup that was opened once on another device, a read-only copy of the folder. Installing is the person's word in your session.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
