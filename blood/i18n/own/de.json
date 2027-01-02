@@ -226,8 +226,8 @@
   "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "Hilft dir beim Entsperren und bei 2FA-Codes, solange sie in der Nähe ist. Erhält nie deine Passwörter.",
   "Added already": "Bereits hinzugefügt",
   "Add it from your phone": "Füge sie auf deinem Smartphone hinzu",
-  "Your emergency key stops working.": "Dein Notfallschlüssel funktioniert dann nicht mehr.",
-  "Your code and key stop working.": "Dein Code und dein Schlüssel funktionieren dann nicht mehr.",
-  "Your picture stops working.": "Dein Bild funktioniert dann nicht mehr.",
-  "Replaces a lost device. The lost device can no longer unlock the vault.": "Ersetzt ein verlorenes Gerät. Das verlorene Gerät kann den Tresor dann nicht mehr entsperren."
+  "Replaces a lost device. The lost device can no longer unlock the vault.": "Ersetzt ein verlorenes Gerät. Das verlorene Gerät kann den Tresor dann nicht mehr entsperren.",
+  "Your emergency key will stop working.": "Dein Notfallschlüssel funktioniert dann nicht mehr.",
+  "Your code and key will stop working.": "Dein Code und dein Schlüssel funktionieren dann nicht mehr.",
+  "Your picture will stop working.": "Dein Bild funktioniert dann nicht mehr."
 }

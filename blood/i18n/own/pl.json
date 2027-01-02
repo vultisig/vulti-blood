@@ -229,8 +229,8 @@
   "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "Pomaga odblokować sejf i pobierać kody 2FA, gdy jest blisko. Nigdy nie dostaje haseł.",
   "Added already": "Już dodany",
   "Add it from your phone": "Dodaj go z telefonu",
-  "Your emergency key stops working.": "Klucz awaryjny przestanie działać.",
-  "Your code and key stop working.": "Kod i klucz przestaną działać.",
-  "Your picture stops working.": "Obrazek przestanie działać.",
-  "Replaces a lost device. The lost device can no longer unlock the vault.": "Zastępuje utracone urządzenie. Utracone urządzenie nie będzie już mogło odblokować sejfu."
+  "Replaces a lost device. The lost device can no longer unlock the vault.": "Zastępuje utracone urządzenie. Utracone urządzenie nie będzie już mogło odblokować sejfu.",
+  "Your emergency key will stop working.": "Klucz awaryjny przestanie działać.",
+  "Your code and key will stop working.": "Kod i klucz przestaną działać.",
+  "Your picture will stop working.": "Obrazek przestanie działać."
 }

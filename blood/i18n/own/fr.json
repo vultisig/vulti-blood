@@ -226,8 +226,8 @@
   "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "Vous aide à déverrouiller et à obtenir des codes 2FA quand elle est à proximité. Ne reçoit jamais vos mots de passe.",
   "Added already": "Déjà ajoutée",
   "Add it from your phone": "Ajoutez-la depuis votre téléphone",
-  "Your emergency key stops working.": "Votre clé d’urgence cesse de fonctionner.",
-  "Your code and key stop working.": "Votre code et votre clé cessent de fonctionner.",
-  "Your picture stops working.": "Votre image cesse de fonctionner.",
-  "Replaces a lost device. The lost device can no longer unlock the vault.": "Remplace un appareil perdu. L’appareil perdu ne peut plus déverrouiller le coffre."
+  "Replaces a lost device. The lost device can no longer unlock the vault.": "Remplace un appareil perdu. L’appareil perdu ne peut plus déverrouiller le coffre.",
+  "Your emergency key will stop working.": "Votre clé d’urgence cessera de fonctionner.",
+  "Your code and key will stop working.": "Votre code et votre clé cesseront de fonctionner.",
+  "Your picture will stop working.": "Votre image cessera de fonctionner."
 }

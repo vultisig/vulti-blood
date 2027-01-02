@@ -223,8 +223,8 @@
   "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "近くにあれば、ロックの解除と2FAコードの取得に使えます。パスワードは渡りません。",
   "Added already": "追加済み",
   "Add it from your phone": "スマートフォンから追加してください",
-  "Your emergency key stops working.": "現在の緊急キーは使えなくなります。",
-  "Your code and key stop working.": "現在のコードとキーは使えなくなります。",
-  "Your picture stops working.": "現在の画像は使えなくなります。",
-  "Replaces a lost device. The lost device can no longer unlock the vault.": "なくしたデバイスを交換します。なくしたデバイスでは保管庫のロックを解除できなくなります。"
+  "Replaces a lost device. The lost device can no longer unlock the vault.": "なくしたデバイスを交換します。なくしたデバイスでは保管庫のロックを解除できなくなります。",
+  "Your emergency key will stop working.": "現在の緊急キーは使えなくなります。",
+  "Your code and key will stop working.": "現在のコードとキーは使えなくなります。",
+  "Your picture will stop working.": "現在の画像は使えなくなります。"
 }

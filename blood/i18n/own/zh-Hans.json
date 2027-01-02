@@ -223,8 +223,8 @@
   "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "在附近时，可帮助你解锁和获取两步验证码。绝不会获得你的密码。",
   "Added already": "已添加",
   "Add it from your phone": "请在手机上添加",
-  "Your emergency key stops working.": "你的应急密钥将失效。",
-  "Your code and key stop working.": "你的二维码和密钥将失效。",
-  "Your picture stops working.": "你的图片将失效。",
-  "Replaces a lost device. The lost device can no longer unlock the vault.": "替换丢失的设备。丢失的设备将无法再解锁保险库。"
+  "Replaces a lost device. The lost device can no longer unlock the vault.": "替换丢失的设备。丢失的设备将无法再解锁保险库。",
+  "Your emergency key will stop working.": "你的应急密钥将失效。",
+  "Your code and key will stop working.": "你的二维码和密钥将失效。",
+  "Your picture will stop working.": "你的图片将失效。"
 }

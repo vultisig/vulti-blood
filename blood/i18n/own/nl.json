@@ -226,8 +226,8 @@
   "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "Helpt je ontgrendelen en 2FA-codes ophalen zolang het in de buurt is. Krijgt nooit je wachtwoorden.",
   "Added already": "Al toegevoegd",
   "Add it from your phone": "Voeg het toe via je telefoon",
-  "Your emergency key stops working.": "Je noodsleutel werkt daarna niet meer.",
-  "Your code and key stop working.": "Je code en sleutel werken daarna niet meer.",
-  "Your picture stops working.": "Je afbeelding werkt daarna niet meer.",
-  "Replaces a lost device. The lost device can no longer unlock the vault.": "Vervangt een verloren apparaat. Het verloren apparaat kan de kluis daarna niet meer ontgrendelen."
+  "Replaces a lost device. The lost device can no longer unlock the vault.": "Vervangt een verloren apparaat. Het verloren apparaat kan de kluis daarna niet meer ontgrendelen.",
+  "Your emergency key will stop working.": "Je noodsleutel werkt daarna niet meer.",
+  "Your code and key will stop working.": "Je code en sleutel werken daarna niet meer.",
+  "Your picture will stop working.": "Je afbeelding werkt daarna niet meer."
 }

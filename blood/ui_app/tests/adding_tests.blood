@@ -131,7 +131,7 @@ test "a vault on two devices gets its third: who scans when, every size, and all
         assert a.w.press("Devices and activity") == ""
         assert a.w.press("Add device") == ""
         let choice = a.seen()
-        assert choice.contains("AXHeading Add device") && choice.contains("AXButton Device. Another phone or computer. Holds all your passwords. Your emergency key stops working.") && choice.contains("AXButton Watch. Helps you unlock")
+        assert choice.contains("AXHeading Add device") && choice.contains("AXButton Device. Another phone or computer. Holds all your passwords. Your emergency key will stop working.") && choice.contains("AXButton Watch. Helps you unlock")
         assert a.w.press("Device. ") == ""
         a.turn(wire)
         // It locked first: its open copy has the share from before.

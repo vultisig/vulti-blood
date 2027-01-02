@@ -5,42 +5,44 @@ namespace app.system
 /// The gap of the two, and what a card keeps to each side of its words.
 const GAP: f32 = 12.0
 const SIDE: f32 = 14.0
+const MARK: f32 = 16.0
 
 /// A choice: its name, what it is, what stops with it, and why it can't be taken now ("": it can).
-struct AddChoice { key: str, sign: str, name: str, lines: Vec<str>, quiet: str, msg: app.Msg }
+struct AddChoice { key: str, sign: str, name: str, line: str, stops: Vec<str>, quiet: str, msg: app.Msg }
 
 /// What stops once another device has joined: the key or the picture of before, a lost device's share, and a watch that helps.
 fn device_ends(s: app.App) -> Vec<str> {
     let of = s.open.stored
-    let out: Vec<str> = [s.t(if of.no_code() { "Your picture stops working." } else if of.one_device() { "Your code and key stop working." }
-        else if of.roster.len() == 2 { "Your emergency key stops working." } else { "Replaces a lost device. The lost device can no longer unlock the vault." })]
+    let out: Vec<str> = [s.t(if of.no_code() { "Your picture will stop working." } else if of.one_device() { "Your code and key will stop working." }
+        else if of.roster.len() == 2 { "Your emergency key will stop working." } else { "Replaces a lost device. The lost device can no longer unlock the vault." })]
     let watch = watch_line(s)
     if !watch.is_empty() { out.push(move watch) }
     out
 }
 fn add_choices(s: app.App) -> [AddChoice; 2] {
-    let lines: Vec<str> = [s.t("Another phone or computer. Holds all your passwords.")]
-    for x in device_ends(s) { lines.push(x.clone()) }
     let quiet = if is_helped(s) { s.t("Added already") } else if !s.words.os.phone() { s.t("Add it from your phone") } else { "" }
     [
-        AddChoice { key: "device", sign: "laptopcomputer.and.iphone", name: s.t("Device"), lines: move lines, quiet: "", msg: .AddDevice }
-        AddChoice { key: "watch", sign: "applewatch", name: s.t("Watch"), lines: [s.t("Helps you unlock and get 2FA codes while it's near. Never gets your passwords.")], quiet: move quiet, msg: .System { msg: .Watch { msg: .Start } } }
+        AddChoice { key: "device", sign: "laptopcomputer.and.iphone", name: s.t("Device"), line: s.t("Another phone or computer. Holds all your passwords."), stops: device_ends(s), quiet: "", msg: .AddDevice }
+        AddChoice { key: "watch", sign: "applewatch", name: s.t("Watch"), line: s.t("Helps you unlock and get 2FA codes while it's near. Never gets your passwords."), stops: [], quiet: move quiet, msg: .System { msg: .Watch { msg: .Start } } }
     ]
 }
 fn AddChoice.spoken(x: AddChoice) -> str {
-    let out = "${x.name}."
-    for l in x.lines { out = "$out $l" }
+    let out = "${x.name}. ${x.line}"
+    for l in x.stops { out = "$out $l" }
     if x.quiet.is_empty() { out } else { "$out ${x.quiet}" }
 }
 /// As high as its words need in `room`.
 fn AddChoice.high(x: AddChoice, mut v: ui.View<app.Msg>, room: f32) -> f32 {
     let h: f32 = 64.0 + app.look.line_of(17.0) - 10.0 + SIDE * 2.0
-    for l in x.lines { h += 6.0 + words_high(mut v, l, room) }
+    h += 6.0 + words_high(mut v, x.line, room)
+    // The line across, and the mark.
+    if !x.stops.is_empty() { h += 9.0 + 6.0 + MARK }
+    for l in x.stops { h += 6.0 + words_high(mut v, l, room) }
     if x.quiet.is_empty() { h } else { h + 6.0 + words_high(mut v, x.quiet, room) }
 }
 /// Word after word, as the lines are broken: the last two stay together (`app.look.lines`). One that is wider than a line, as a Japanese sentence is, goes on over it.
 fn words_high(mut v: ui.View<app.Msg>, text: str, room: f32) -> f32 {
-    let font = app.look.font(app.look.CALLOUT, ui.FACE_REGULAR)
+    let font = app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM)
     let words: Vec<str> = []
     for w in text.split(" ") { words.push(w.clone()) }
     if words.len() > 2 {
@@ -90,7 +92,12 @@ fn add_card(s: app.App, mut v: ui.View<app.Msg>, x: AddChoice, wide: f32, high: 
             v.decorative()
             v.row("sign", ui.Box { w: .Fixed { pt: 48.0 }, h: .Fixed { pt: 42.0 }, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "s", x.sign, 32.0, if on { c.primary } else { c.soft }) }
             app.look.middle(mut v, "name", x.name, 17.0, ui.FACE_SEMIBOLD, if on { c.text } else { c.soft })
-            for i in 0..x.lines.len() { app.look.middle(mut v, "l$i", x.lines[i], app.look.CALLOUT, ui.FACE_REGULAR, if on { c.word } else { c.soft }) }
+            app.look.middle(mut v, "line", x.line, app.look.CALLOUT, ui.FACE_REGULAR, if on { c.word } else { c.soft })
+            if !x.stops.is_empty() {
+                v.col("across", ui.Box { h: .Fixed { pt: 9.0 }, justify: .Center }) { mut v => v.rect("r", ui.Box { style: v.style(ui.Style { bg: .Some(app.look.mixed(c.surface, c.line, 0.53)) }), w: .Fill, h: .Fixed { pt: 1.0 } }) }
+                v.row("mark", ui.Box { h: .Fixed { pt: MARK }, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "s", "exclamationmark.triangle.fill", app.look.CALLOUT, c.review) }
+                for i in 0..x.stops.len() { app.look.middle(mut v, "stop$i", x.stops[i], app.look.CALLOUT, ui.FACE_MEDIUM, c.review) }
+            }
             if !on { app.look.middle(mut v, "quiet", x.quiet, app.look.CALLOUT, ui.FACE_SEMIBOLD, c.soft) }
         }
     }
