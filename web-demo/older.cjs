@@ -20,7 +20,7 @@ await from('Choose image',a);await put('Passphrase',W);await act('Check');await 
 await act('Add');await act('Login');await put('Site','amber.example');await put('Username','ada');await put('Password','Made-up 1!');await act('Save');await p.waitForTimeout(2000);check('made by the old build, with a login',(await text()).includes('amber.example'),await p.textContent('#build'))
 await act('Settings').catch(()=>{});await p.waitForTimeout(500)
 await p.close();here=NEW
-const inn=async(f,code)=>{await act('Unlock');await at('keyopen');if(code){await act('Have a code?');await at('scanning')}await from(code?'Choose image':'Choose your key',f);await at('emergencyopen');if(code)await put('Passphrase',W);await put('Vault name','Solo');await act('Open');await at('unlocked|keepbackup')}
+const inn=async(f,code)=>{await act('Unlock');await at('keyopen');if(code){await act(/Have a code/.test(await text())?'Have a code?':'Scan code');await at('scanning')}await from(code?'Choose image':'Choose your key',f);await at('emergencyopen');if(code)await put('Passphrase',W);await put('Vault name','Solo');await act('Open');await at('unlocked|keepbackup')}
 await open();check('the new build',true,await p.textContent('#build'));await inn(k,false);await p.waitForTimeout(1500);check('opened with the picture, the login is there, no backup is forced',/^unlocked/.test(await text())&&(await text()).includes('amber.example'),(await text()).slice(0,160))
 await p.waitForTimeout(1000);await p.close();await open();await inn(a,true);await p.waitForTimeout(1500);check('and with the code',/^unlocked/.test(await text())&&(await text()).includes('amber.example'),(await text()).slice(0,160))
 }catch(e){check('the whole path',false,e.message.slice(0,900))}
