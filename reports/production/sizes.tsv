@@ -1,0 +1,36 @@
+# version	platform	what	bytes	note	why it grew (release/sizes.py)
+released	linux-x64 .deb	package	80153048	built from its source at 3f6bfc16
+released	linux-x64 .deb	installed	165523271	built from its source at 3f6bfc16
+released	mac .app	package	57768072	built from its source at 3f6bfc16, arm64, strip -x
+released	mac .app	program	44261656	built from its source at 3f6bfc16, arm64, strip -x
+released	wear-arm64 .apk	package	15436495	built from its source at 3f6bfc16, both processors in one
+released	wear .aab	package	15911143	built from its source at 3f6bfc16, both processors in one
+released	extension chrome .zip	package	91151	26.9, zipped by its own script
+released	vulti-agent linux-x64 .tar.gz	package	40282772	26.9, put together by hand from its source, not its download
+released	vulti-agent linux-x64 .tar.gz	installed	59080030	the same; the Java runtime 36,033,071 of it
+27.6	linux-x64 .deb	package	8405312
+27.6	linux-x64 .deb	installed	26731239
+27.6	linux-x64 .deb	program	18020336
+27.6	linux-x64 .rpm	package	8859253
+27.6	linux-x64 .rpm	installed	26731239
+27.6	linux-x64 .rpm	program	18020336
+27.6	linux-x64 .AppImage	package	12188152
+27.6	linux-arm64 .deb	package	8035844
+27.6	linux-arm64 .deb	installed	22836591
+27.6	linux-arm64 .deb	program	14817408
+27.6	linux-arm64 .rpm	package	8035417
+27.6	linux-arm64 .AppImage	package	11815432
+27.6	windows-x64 .exe	package	8736067	the test package, which is what is handed out
+27.6	windows-x64 .msi	package	13118464	the test package, which is what is handed out
+27.6	windows-arm64 .exe	package	7921762	the test package, which is what is handed out
+27.6	windows-arm64 .msi	package	12678656	the test package, which is what is handed out
+27.6	android-arm64 .apk	package	14910529
+27.6	android-arm64 .apk	program	14404384
+27.6	android-arm64 .aab	package	8640145
+27.6	android-arm64 .aab	program	14404384
+27.6	wear-arm64 .apk	package	4167304
+27.6	web .zip	package	4785845
+27.6	web .zip	installed	11382205
+27.6	web .zip	program	10263906
+27.6	extension chrome .zip	package	100677
+27.6	extension firefox .xpi	package	100760

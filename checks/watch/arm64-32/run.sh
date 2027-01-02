@@ -16,7 +16,7 @@ if [ ! -e "$w/host" ]; then
     # The package is put together, and the header made, by a build for this machine; the target's own archive would need Apple's linker.
     "$ffi/build.sh" "$@" -o "$w/b" > "$w/build.log" 2>&1 || { tail -5 "$w/build.log"; exit 1; }
     cp "$here/clock/clock.blood" "$w/b/src/vulti_mac/mac/"; sed -i "s/caps: \[/caps: [.Clock, /" "$w/b/src/vulti_mac/package.blood"; grep -q "\.Clock" "$w/b/src/vulti_mac/package.blood"
-    (cd "$w/b/src/vulti_mac" && blood build vulti_mac --release --target watchos-arm64_32 --emit staticlib,ir -o "$w/ir") >> "$w/build.log" 2>&1 || { tail -5 "$w/build.log"; exit 1; }
+    (cd "$w/b/src/vulti_mac" && blood build vulti_mac --release ${VB_PACKAGED:+--strip-blame} --target watchos-arm64_32 --emit staticlib,ir -o "$w/ir") >> "$w/build.log" 2>&1 || { tail -5 "$w/build.log"; exit 1; }
     find "$w/ir" -name '*.ll' | W="$w" xargs -P "${JOBS:-4}" -I{} sh -c 'clang-18 -target arm64_32-apple-watchos10.4 -mcpu=apple-s4 -O2 -w -c "$1" -o "$W/o/$(basename "$1" .ll).o"' _ {}
     clang-18 -target $T -mcpu=apple-s4 -O2 -ffreestanding -I"$w/b" -c "$here/entry.c" -o "$w/o/entry.o"
     llvm-nm-18 -u "$w"/o/*.o | awk 'NF == 1 && $1 !~ /:$/ { print $1 }' | sort -u > "$w/u"; llvm-nm-18 --defined-only "$w"/o/*.o | awk 'NF == 3 { print $3 }' | sort -u > "$w/d"
