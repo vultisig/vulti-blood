@@ -11,6 +11,8 @@ pub const NOTHING: Text = Text { block: 0, from: 0, to: 0 }
 pub linear struct Held {
     /// The first is the opened package's, which stays from call to call.
     blocks: Vec<std.bytes.Bytes>
+    /// The package's block as this call was lent it, or 0: a newer package may come while the call still works with this one.
+    lent: u32 = 0
 }
 
 pub fn Held.new() -> Held { Held { blocks: [std.bytes.Bytes.new()] } }
@@ -19,10 +21,11 @@ pub fn Held.new() -> Held { Held { blocks: [std.bytes.Bytes.new()] } }
 pub fn Held.end_call(mut h: Held) {
     for i in 1..h.blocks.len() { h.blocks[i].zeroize() }
     h.blocks.truncate(1)
+    h.lent = 0
 }
 
 pub fn Held.wipe(move h: Held) {
-    let Held { blocks } = move h
+    let Held { blocks, .. } = move h
     for b in mut blocks { b.zeroize() }
 }
 
@@ -55,7 +58,20 @@ pub fn Held.keep(mut h: Held, mut texts: Vec<Text>) {
     h.blocks[0].zeroize()
     let b = std.mem.replace(mut h.blocks[texts[0].block.to_u64()], std.bytes.Bytes.new())
     h.blocks[0] = move b
+    h.lent = 0
     for t in mut texts { t.block = 0 }
+}
+
+/// A text of the package for this call, which holds to the call's end whatever package comes.
+pub fn Held.lend(mut h: Held, t: Text) -> Text {
+    if t.block != 0 || t.from == t.to { return t }
+    if h.lent == 0 {
+        let b = block(h.blocks[0].len())
+        b.push_bytes(h.blocks[0])
+        h.blocks.push(move b)
+        h.lent = (h.blocks.len() - 1).to_u32()
+    }
+    Text { block: h.lent, from: t.from, to: t.to }
 }
 
 /// Adds a text to the package's block.
