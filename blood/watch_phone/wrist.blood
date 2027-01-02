@@ -66,6 +66,8 @@ pub enum News {
     Shown
     /// Before `NoUnlock`: the wearer of a watch that held the ask said no to it, or let it run out there.
     Refused
+    /// [Lock] was pressed on the watch.
+    Lock
     /// SECRET, the caller's to wipe: the whole code in the core's frame (`mac.wire.In.totp`). Not a `Totp`: a short text lies in its value, and one
     /// that is taken out of a list stays behind in the list's block.
     Code { frame: Vec<u8>, id: u8, name: str }
@@ -182,6 +184,8 @@ pub struct Phone {
     of: str = "", keeps: Vec<u8> = [], owed: str = "", owed_until: u64 = 0
     /// Whether the watch can show a notice at all, as it says at each meeting; for the page alone.
     pub alerts: Option<bool> = .None
+    /// The press here was the face or the finger: the watch may answer without one of its own, if it will (`"free"`). For this press alone (`press_over`).
+    free: bool = false
     /// Of this press: how often the watch was asked, and when last, by the time the question went.
     pub told: u64 = 0, pub told_at: u64 = 0
     /// All asking ends then, an answer's time too; 0: nothing was asked for.
@@ -349,6 +353,10 @@ fn Phone.again(mut p: Phone, now: u64) {
 }
 /// Unlock, or "Try again", was pressed here: what was counted for the last press is over. `quiet`: no notice for it.
 pub fn Phone.begin_press(mut p: Phone, quiet: bool) { p.press_over(); p.noticed = false; p.spent = false; p.quiet = quiet; p.told = 0; p.told_at = 0; p.ends = 0; p.miss = .Nothing; p.why = ""; p.soon = true; p.slow = false; p.between = false; p.came = false }
+/// The person's check just now was the face or the finger.
+pub fn Phone.frees(mut p: Phone, yes: bool) { p.free = yes }
+/// Said before each ask of a press: no longer so, and the watch has its tap for the rest of it.
+pub fn Phone.frees_on(mut p: Phone, yes: bool) { p.free = p.free && yes }
 /// The watch may be asked until then.
 pub fn Phone.asks_until(mut p: Phone, at: u64) { p.ends = at }
 /// The number of this press, made as it is first wanted: for an iPhone's call, or the question. Both say the same.
@@ -359,6 +367,7 @@ pub fn Phone.unmark(mut p: Phone) { p.of = "" }
 /// The press is over: cancelled, locked, answered here or elsewhere, or the app was left. The notice goes at once from a watch that keeps to its mark; where there is no
 /// session now, with the next one.
 pub fn Phone.press_over(mut p: Phone) {
+    p.free = false
     if p.of.is_empty() { return }
     let of = std.mem.replace(mut p.of, "")
     // An older watch ends its session at such a word, and has no mark.
@@ -811,6 +820,8 @@ fn Phone.helped(mut p: Phone, m: app.link.In, now: u64) needs { key_shares.Vc } 
             }
         },
         "cosign_partial" => p.partial(m)
+        // It only ever locks, and says nothing else.
+        "cosign_lock" => p.news.push(.Lock)
         "cosign_piece" => p.piece(m)
         "cosign_none" => {
             let ask = m.maybe("id") ?? ""
@@ -924,6 +935,7 @@ fn Phone.ask_unlock(mut p: Phone, now: u64) needs { key_shares.Vc } {
     o.text("of", p.mark())
     // What is left of it, and no time of a clock.
     if p.ends > now { o.num("ends", std.num.min(p.ends - now, MOST_ENDS)) }
+    if p.free { o.num("free", 1) }
     if !p.unlocking.is_empty() { p.unlocking[0].ask = ask.clone(); p.unlocking[0].id = id; p.unlocking[0].name = name; p.unlocking[0].public = public; p.unlocking[0].wipe(); p.unlocking[0].mine = mine; p.unlocking[0].challenge = challenge }
     if !p.say(move o) { p.no_unlock(); return }
     p.miss = .NoAnswer
@@ -1029,6 +1041,7 @@ pub fn Phone.code(mut p: Phone, entry: str, mine: vault.entry.Totp, now: u64) ne
     if !p.colour.is_empty() { o.text("colour", p.colour) }
     o.text("of", p.mark())
     o.num("ends", HELD)
+    if p.free { o.num("free", 1) }
     if !p.say(move o) { p.no_code(); return }
     if !p.out.is_empty() { let n = p.out.len() - 1; p.out[n].ask = ask }
 }

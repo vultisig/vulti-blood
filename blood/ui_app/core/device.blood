@@ -150,6 +150,9 @@ pub fn given_whole(path: str, most: u64) -> Option<Vec<u8>> needs { std.sys.Fs }
 pub service Keys {
     /// The user check. False: it was cancelled.
     fn person(reason: str) -> bool;
+    /// Whether the last yes of `person`, of this thread, was given with the face or the finger, and not with the PIN, the pattern or the password. False where the system does
+    /// not say it: then a watch has its press (`Phone.free`). It is the answer of that one `person`, and false again once it was read.
+    fn by_body() -> bool { false }
     /// The x-coordinate of the quick key times `peer` (X9.63), after `person`.
     fn ecdh(peer: [u8], mut out: [u8]) -> bool;
     /// The same by a key that is for finding the vaults' slots alone. None: this device has none, and the quick key finds them. Android has one, as the released
@@ -413,13 +416,13 @@ pub layer Memory(files: std.sync.Shared<std.sync.Mutex<Files>>): Disk {
 /// `strict`: as real keys (core/device_keys.blood), none works but under a check, a job's own or the open vault's.
 /// `holds`: with a vault open it answers nothing until that is locked, and then no more: a Lock always comes while Get's store is being made (onlooker.py).
 /// `checks`: how often the person was asked.
-pub struct Soft { checks: u64 = 0, strict: bool = false, mute: bool = false, holds: bool = false, mine: bool = false, asked: Vec<u64> = [], kept: bool = false, key: quick.SoftwareDeviceKey, public: Vec<u8>, identity: Vec<u8>, ec: Vec<u8>, seed: Vec<u8>, yes: bool, ssh: Vec<(Vec<u8>, Vec<u8>)> = [], ssh_made: u64 = 0 }
+pub struct Soft { body: bool = false, fresh: bool = false, checks: u64 = 0, strict: bool = false, mute: bool = false, holds: bool = false, mine: bool = false, asked: Vec<u64> = [], kept: bool = false, key: quick.SoftwareDeviceKey, public: Vec<u8>, identity: Vec<u8>, ec: Vec<u8>, seed: Vec<u8>, yes: bool, ssh: Vec<(Vec<u8>, Vec<u8>)> = [], ssh_made: u64 = 0 }
 
 /// From 32 bytes of each: the quick key, the identity's P-256 key and its ML-DSA seed.
 fn Soft.may(s: Soft) -> bool { !s.strict || s.mine || s.kept }
 /// `asked`: the threads whose own check holds, as with the real keys (`device_keys.Real`): what another job's end says is nothing to it. `mine` is that of the one that asks now.
 pub fn Soft.may_by(mut s: Soft, by: u64) -> bool { s.mine = s.asked.contains(by); s.may() }
-pub fn Soft.person(mut s: Soft, by: u64) -> bool { s.checks += 1; s.done(by); if s.yes { s.asked.push(by) }; s.yes }
+pub fn Soft.person(mut s: Soft, by: u64) -> bool { s.fresh = s.yes; s.checks += 1; s.done(by); if s.yes { s.asked.push(by) }; s.yes }
 pub fn Soft.done(mut s: Soft, by: u64) { s.asked.retain { x => x != by } }
 pub fn Soft.keep(mut s: Soft, by: u64) { if s.asked.contains(by) { s.kept = true; s.done(by) } }
 
@@ -501,6 +504,7 @@ pub layer Software(soft: view Soft): Keys {
 /// The same behind a lock: the app's threads ask it at once.
 pub layer Guarded(soft: std.sync.Shared<std.sync.Mutex<Soft>>): Keys {
     fn person(_reason: str) -> bool { std.sync.Shared.with_mutex<Soft, bool>(soft, |mut s: Soft| -> bool { s.person(std.perf.thread_id()) }) }
+    fn by_body() -> bool { std.sync.Shared.with_mutex<Soft, bool>(soft, |mut s: Soft| -> bool { s.body && std.mem.replace(mut s.fresh, false) }) }
     fn done() { std.sync.Shared.with_mutex<Soft, ()>(soft, |mut s: Soft| s.done(std.perf.thread_id())) }
     fn keep() { std.sync.Shared.with_mutex<Soft, ()>(soft, |mut s: Soft| s.keep(std.perf.thread_id())) }
     fn let_go() { std.sync.Shared.with_mutex<Soft, ()>(soft, |mut s: Soft| { s.kept = false }) }
