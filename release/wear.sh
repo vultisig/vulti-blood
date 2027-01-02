@@ -6,6 +6,8 @@
 # A release build stops without them: many watches are 32-bit. A rehearsal without them has the 64-bit half alone, and says so.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; . "$here/lib.sh"; . "$here/tools.sh"
+# 27.8 alone: the Wear app keeps the crash text, as constant time on the code without it has not been run for its two processors. 27.9 takes this line out (and KEEPS of check.py).
+unset VB_PACKAGED
 mkdir -p "${1:?the folder for the packages}"; out=$(cd "$1" && pwd); w=$out/work; rm -rf "$w"; mkdir -p "$w"
 # The SDK's platform and build tools and the NDK are release/pins', fetched and checked by release/tools.sh; the environment's are not used, as in release/android.sh.
 case $(javac -version 2>&1 | tail -n 1) in "javac $VB_PIN_JDK."*) ;; *) vb_die "javac is not JDK $VB_PIN_JDK (release/pins): $(javac -version 2>&1 | tail -n 1)" ;; esac

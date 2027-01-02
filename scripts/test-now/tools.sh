@@ -33,6 +33,7 @@ fi
 export PATH="$W/blood/fork:$PATH" BLOOD_STD_STORE="$W/blood/fork/std" BLOOD_CACHE_DIR="$W/blood/cache/app"
 blood --version
 export VULTI=${VULTI:-$W/vulti}; [ -d "$VULTI" ] || git clone -q https://github.com/vultisig/vulti "$VULTI"
+export VB_PACKAGED=yes      # no crash text in what is installed (release/lib.sh, decision 116)
 [ "${TOOLS_ONLY:-}" != yes ] || return 0
 # The words, and the extensions' reasons for Face ID, are read out of the commit, so that a checkout which something else has changed does no harm.
 rm -rf "$W/words"; mkdir "$W/words"; git -C "$VULTI" archive v26.9 i18n/words apple | tar -xf - -C "$W/words"; export VULTI="$W/words" VULTI_WORDS="$W/words/i18n/words"

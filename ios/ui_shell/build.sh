@@ -28,7 +28,7 @@ case "${REPLACES_RELEASED:-}:$id" in yes:org.vulti.app|:org.vulti.blood|:org.vul
 [ "$kind $id" != "sim org.vulti.app" ] || die "no simulator gets the released app's id"
 app="$out/$name.app"
 if [ "$sdk" = iphoneos ]; then sh "$here/check-device.sh" "$w"; fi
-(cd "$w" && blood build app --target "$blood" --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
+(cd "$w" && blood build app --target "$blood" ${VB_PACKAGED:+--strip-blame} --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
 python3 "$root/checks/notices/parts.py" linked ios "$o/libapp.a"
 looks=; [ "${VB_LOOKS:-}" != 1 ] || { extra="$extra -DVB_LOOKS" looks='-framework BackgroundTasks'; }
 capture=$(vb_name CAPTURE)      # release/capture: "allowed" leaves out main.m's cover in the app switcher
