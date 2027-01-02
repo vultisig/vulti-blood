@@ -774,6 +774,9 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 120. **A key's picture between the iPhone and the others, simulator, test vault and test key.** With 27.8 when it has landed, or 873adcabb: (a) open three of the pictures of `vulti-wip/picture-across` `9512965e5`, `checks/picture-across/pictures` (the key is in each file's name), where the app takes a key by picture: is that key found? (b) hide a test key in three pictures on the iPhone, save them, and read them on the Mac with 27.6's library or a test build: the same key? (c) the released 26.9 in the simulator reads the three of (b). After 27.8's own list; 110 first as always.
 
+121. **The notice probe's last form, simulators first.** 119 was excellent. `vulti-wip/watch-notice-probe` `76ebe71aeedcdab2b0d857c5499aec195560dc88`, its Swift rewritten and not compiled yet: a line or two you may mend, say which. Three buttons now: 1 Live Activity, 2 ordinary transfer, 3 the complication's. Watch app closed each time: press 2 without the complication on the face, then 3 with it: does the list say "ordinary" or "a complication's", and how many seconds after the press does the notice come (the 15 s should be gone)? 1 once.
+     Then, reading only: does `xcrun devicectl list devices` show the watch, has it Developer Mode on, watchOS 11 or later? Write "probe ready for the devices" with the commit here. Ids, registering and installing wait for the owner's own yes in your session. 27.8's landed hash and 110 go first.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
