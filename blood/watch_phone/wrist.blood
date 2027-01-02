@@ -692,9 +692,10 @@ fn Phone.patience(p: Phone) -> u64 { if p.held { HELD } else if p.simulated { WA
 /// the same way; they stay until then. `mark`: the real vault's, whichever of them it is.
 pub fn Phone.unlock(mut p: Phone, share: u64, vault: u64, epoch: u32, mark: str, now: u64) needs { Own, key_shares.Vc } {
     if !p.unlocking.is_empty() { return }
+    // Between two asks the last one's reason stands until there is another.
+    if !p.between { p.miss = .NoLink }
     p.no_use = false
     p.between = false
-    p.miss = .NoLink
     p.unlocking.push(Unlocking { until: now + p.patience(), asked: now, share, vault, epoch, mark: mark.clone() })
     if p.can_unlock(epoch).is_none() || !p.here { p.no_unlock(); return }
     p.connect(now)

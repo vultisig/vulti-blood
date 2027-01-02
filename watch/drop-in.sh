@@ -30,6 +30,7 @@ if [ -n "$device" ]; then   # An xcframework takes one library for the real watc
     libraries="$libraries -library $out/device/libvulti_blood.a -headers $out/headers"
 fi
 python3 "$here/project.py" "$to" --floor "${FLOOR:-10.4}"
+python3 "$here/notice/put.py" "$to"   # the phone's ask as a notice while the watch app is closed
 for t in "$@"; do python3 "$root/checks/notices/parts.py" linked watch "$out/$t/libvulti_blood.a"; done
 rm -rf "${to:?}/bindings/blood"; mkdir -p "$to/bindings/blood"
 cp "$swift/DropIn/vulti_ffi.swift" "$to/bindings/blood/"
