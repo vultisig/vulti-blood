@@ -3377,7 +3377,6 @@ fn pressed(name: str) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Ta
             do(mut t, .Submit)
         }
         let sent = ""
-        // The code's pieces go by themselves after any opening, of the first vault alone: no page and no press of this one's.
         for m in w.got { if m.t() != "cosign_pieces" { sent.push("${m.t()} ") } }
         all = "$all\n$i $sent ${w.offers} ${t.a.screen.kind()} ${if t.a.screen == .Unlocked { "" } else { seen(mut t.a) }}"
     }
