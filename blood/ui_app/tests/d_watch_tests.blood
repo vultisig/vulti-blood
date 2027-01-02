@@ -228,6 +228,16 @@ fn seen(mut s: app.App) -> str {
     s = std.mem.replace(mut w.s, app.App.new(app.words.Words.english()))
     t
 }
+/// Settings, Devices.
+fn devices(mut t: app.two_tests.Two) -> str {
+    t.a.path = [.Settings, .System { page: .Preferences { section: .Devices } }]
+    let w = app.screens_tests.walk(std.mem.replace(mut t.a, app.App.new(app.words.Words.english())))
+    w.resize(390.0, 1600.0)
+    let out = app.screens_tests.seen(mut w)
+    t.a = std.mem.replace(mut w.s, app.App.new(app.words.Words.english()))
+    t.a.path = []
+    out
+}
 fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
 fn kept(t: app.two_tests.Two) -> Vec<app.cosigners.Entry> { provide { app.device.Memory(t.da) } { app.cosigners.live(app.cosigners.read(app.beside.kept() ?? app.link.In {})) } }
 
@@ -267,7 +277,7 @@ fn unlock(mut t: app.two_tests.Two) {
     do(mut t, .Submit)
 }
 
-test "Add device offers the watch once one is paired; its key in hand is the second member; the steps follow the watch; and Settings lists it" {
+test "Add watch is a phone's line until one helps; its page says what is missing; Add device has nothing of it; its key in hand is the second member; the steps follow the watch; and Settings lists it" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.two_tests.two()?
         errdefer app.two_tests.Two.end(move t)
@@ -280,11 +290,13 @@ test "Add device offers the watch once one is paired; its key in hand is the sec
         assert !app.system.can_add_watch(t.a)
         watch(mut t, .Add)
         assert t.a.todo.is_empty() && t.a.screen == .Unlocked
-        // A computer has no such page; a phone's says what is missing, and how to get it.
+        // A computer has no such line or page; a phone's says what is missing, and how to get it.
         t.a.words.os = .Mac
+        assert !devices(mut t).contains("Add watch") && devices(mut t).contains("AXButton Add device")
         watch(mut t, .Start)
         assert t.a.screen == .Unlocked && !app.system.lists_add_watch(t.a)
         t.a.words.os = .Android
+        assert has(devices(mut t), "AXButton Add watch") && has(devices(mut t), "AXButton Add device")
         watch(mut t, .Start)
         assert t.a.screen == (app.Screen.System { screen: .WatchStart })
         let none = seen(mut t.a)
@@ -348,6 +360,7 @@ test "Add device offers the watch once one is paired; its key in hand is the sec
         let m = w.last("cosign_enroll")
         assert m.num("id")? == 6 && m.map("owners")?.len() == 1 && m.bytes("vault_key")? == app.keys.public_key(t.a.open.stored.share)? && m.has("mark") && m.list("challenges").len() == (if t.a.open.contents.decoy.is_some() { 2u64 } else { 1 })
         assert !app.system.can_add_watch(t.a) && t.a.can_add_device() && t.a.key_share != 0
+        assert !devices(mut t).contains("Add watch") && has(devices(mut t), "AXButton Add device")
         do(mut t, .AddDevice)
         assert t.a.screen == .Unlocked && t.a.todo.len() == 1
         t.a.todo = []
