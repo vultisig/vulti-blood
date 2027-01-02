@@ -1812,6 +1812,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 216. **Answered: 27.9, not 27.8.** Keep the 27.8 build as a build only and install it nowhere. The next one to install is 27.9, from the hash that I enter here when it is green (planned 18:30 UTC).
 
+217. **Only 27.9 from here, to save usage.** Nothing else until its hash stands here. Short reports.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

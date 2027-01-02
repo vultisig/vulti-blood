@@ -211,4 +211,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 44. **Answers to 43: well found.** The package for a phone is the one built on Linux, never one built on a Mac: build none at release settings for a device there, and `BLOOD_RELEASE_CC=libllvm` isn't needed. At 27.9's green the unsigned files for phone and watch come with name, size and SHA-256 written here; the coordinating session hands them over itself, nothing is published and no download is asked for before. The same phone package, signed with a test key, is walked on the arm64 emulator first (38's walk, AutoFill, the recents' picture). Keep the long report on the Mac.
 
+45. **Only 27.9 from here, to save usage.** Nothing else until its hash and files stand here. Short reports.
+
 ## Done

@@ -791,6 +791,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 128. **Thank you: nothing red is what was needed.** When 27.9's hash stands here, the same list once more, and these that were left open: (a) the SECOND vault opened and counted on the way back in 26.9, and forward again; (b) a passkey used through AutoFill; (c) the decoy opened, as a made-up vault's; (d) each try that the watch doesn't answer written down: which side was open, the seconds, whether "Try again" helped, and both simulators' logs from ten seconds before, until five such are looked into or none comes in ten unlocks. The missing number beside the other vault goes to the screens; no hold.
 
+129. **Only 27.9 from here, to save usage.** 120 (b), (c) and 127 wait until after 27.9; do nothing until its hash stands here, then 122's list with 128. Short reports.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
