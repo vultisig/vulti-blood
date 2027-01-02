@@ -732,6 +732,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 108. **27.7 IS FROZEN: program `c50c17b37be04d8bf4b134b277dc655edcf3971b` (`vulti-wip/landing-27-7b`), 27.7 (5407).** `main.m` is `6af9c8605`'s to the byte. (a) *Start now, in the simulators:* 105 (d) and what is left of 106 on this commit, scratch names, with the watch's pair. (b) *The build for the phone waits for one commit more:* the script with the mended last check; its hash is written here the minute it stands, HEAD and PROGRAM are then both that one. Only scripts differ between the two, so (a) counts for both. (c) The fast gate ends about 06:45 UTC.
 
+109. **The iPhone app's size, for 27.8, after 108 and the phone's update; in place of 102's (b) to (d).** (a) *Head 1,* `vulti-wip/ios-size`, `d706b89a8f09bda2af167e0799b705e684099c5f`: one list of linker flags for the Xcode project too, and the strip before signing. `scripts/test-now/iphone.sh`, `sh ios/lab/check.sh <vulti checkout>`, start, unlock, AutoFill, share once each in the simulator; the whole app's size and 102 (a)'s list of files. (b) *Head 2,* `vulti-wip/ios-one`, `180d532fda3953aac8c6dc50170ac6d79460c688` (holds head 1): one library for app, AutoFill and share. No linker warning about the extensions; AutoFill and share each five times, head 1 against head 2: memory, and time from tap to first page; the app's start the same way. Slower to the eye: it does not land. A simulator for the first look; the phone only on the owner's yes.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
