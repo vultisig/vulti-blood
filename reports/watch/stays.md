@@ -24,7 +24,7 @@ One line in the phone's log, once for each unlock: milliseconds since the press,
 
 (That one is from a test.) No name, no vault, the same for vault and decoy; written to no file and sent to nobody: `os_log` at "info", which the system keeps in
 memory. To read it on a Mac: `log stream --level info --predicate 'eventMessage BEGINSWITH "watch unlock"'`, or Console with info messages on. One that ends
-"no answer of the watch" comes 50 s after the press. It stops at the answer, before the vault is read: how long that takes says how much is in it (secure).
+"not answered by the watch" comes 50 s after the press. It stops at the answer, before the vault is read: how long that takes says how much is in it (secure).
 
 **A fault found by it:** the phone's clock for the watch went on only with a drawn frame. After a quiet lock screen the press of Unlock was timed from the last
 frame, so the 40 s of the notice could be over before they began, and it was sent only once the name was given. Mended for the iPhone. Android has the same line

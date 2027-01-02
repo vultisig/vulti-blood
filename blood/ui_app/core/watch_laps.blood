@@ -25,7 +25,8 @@ fn Watch.lap(mut w: Watch) {
     if miss == .NoAnswer || miss == .Checking { once(mut w.laps.asked, now) }
     if miss == .Checking { once(mut w.laps.check, now) }
 }
-/// The line, once: as the watch has answered, or as the time for it is over. "": nothing to say now.
+/// The line, once: as the watch has answered, or as the time for it is over. Not as the vault is open: how long that takes tells how much is in it, and the log has
+/// a time of its own for each line. "": nothing to say now.
 pub fn Watch.told(mut w: Watch) -> str {
     let l = w.laps
     if l.press == 0 { return "" }
@@ -37,6 +38,6 @@ pub fn Watch.told(mut w: Watch) -> str {
     for (name, at) in [("name", l.named), ("notice sent", l.notice), ("notice there", l.woken), ("watch there", l.there), ("asked", l.asked), ("check", l.check), ("answer", l.answer)] {
         b.push_str(if at == 0 { " $name -," } else { " $name ${at - std.num.min(l.press, at)}," })
     }
-    b.push_str(if l.answer != 0 { " answered" } else { " no answer of the watch" })
+    b.push_str(if l.answer != 0 { " answered" } else { " not answered by the watch" })
     vault.text.of_bytes(b.view_of()) ?? ""
 }

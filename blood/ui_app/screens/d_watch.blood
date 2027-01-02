@@ -439,6 +439,8 @@ pub fn call_watch(mut s: app.App) {
     let at = s.system.watch.call
     s.system.watch.at(at)
 }
+/// Android: a moment of an unlock, for the phone's log (`Watch.notes`): the same whatever name is given.
+pub fn note_time(mut s: app.App, what: u8) { if s.words.os == .Android && s.system.watch.any && s.system.watch.notes.len() < 8 { s.system.watch.notes.push(what) } }
 /// Android: the app came to the front on its locked page. A closed watch app hears a call only now and then: it is called here already, holds the link and
 /// shows nothing until Unlock is pressed. Before any name; once for each time the app comes, and never twice in a minute.
 fn greet_watch(mut s: app.App) {
@@ -788,8 +790,7 @@ fn help_step(mut s: app.App) -> Option<app.cosigners.Entry> needs { app.link.Lin
 /// What the watch and the other device have said since, and whose time is over.
 fn wrist_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, app.Worker, key_shares.Vc } {
     s.system.watch.moved = false
-    // Opened in another way: there is nothing to say of the watch.
-    if s.open.there() { s.system.watch.laps = app.Laps {} }
+    if s.open.there() && s.system.watch.laps.answer == 0 { s.system.watch.laps = app.Laps {} }
     if s.system.watch.wake != 0 && watch_now(s) >= s.system.watch.wake { s.system.watch.wake = 0 }
     end_left(mut s)
     link_round(mut s)
@@ -825,6 +826,7 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
             if !s.system.wrist.asking { app.call.end(unlocked); return }
             s.system.wrist.asking = false
             s.system.wrist.opened = unlocked
+            note_time(mut s, 2)
             s.system.wrist.shown_at = watch_now(s) + OPENED_FOR
             note_helped(mut s, id)
             s.screen = .System { screen: .WatchOpened { title: s.words.with("Unlocked with {0} ({1})", [name.clone(), if near == "uwb" { "UWB" } else { "Bluetooth" }]) } }
