@@ -1,0 +1,2 @@
+cd /data/local/tmp; input tap 634 1258; sleep 6; input tap 360 414; sleep 6; screencap -p z3.png; input text after.update.example; input keyevent 61; input text zoe; input keyevent 61; input text 'Leave-9word'; sleep 2; screencap -p z4.png; input tap 626 1474
+for i in $(seq 30); do dumpsys window | grep mCurrentFocus | tail -1 | grep -q Biometric && { sleep 3; input text 1234; input keyevent 66; break; }; sleep 1; done; sleep 14; screencap -p z5.png

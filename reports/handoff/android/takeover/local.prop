@@ -1,0 +1,5 @@
+apexd.config.dm_create.timeout=30000
+apexd.config.dm_delete.timeout=10000
+apexd.config.boot_activation.threads=1
+apexd.config.loop_wait.attempts=50
+ro.hw_timeout_multiplier=20
