@@ -2,18 +2,23 @@
 // No QR payload, vault name, picture or secret field travels into the sketch.
 namespace app
 
+/// The watch in the row of devices: looked for, there and asked, or not to be found before something is done.
+@derive(Copy, Eq, Show) pub enum Beside { Searching, Held, Gone }
 @derive(Copy, Eq, Show) pub enum Intro {
-    None, Choose, Name, Pair { total: u8, joined: u8 }, Sync, Passphrase, Code, Picture,
+    None, Choose, Name, Pair { total: u8, joined: u8 }, Watch { other: bool, sign: Beside }, Sync, Passphrase, Code, Picture,
     CheckCode, CheckPicture, Open, Backup, Restore, Second, Complete
 }
 
+/// One round of looking for the watch, in seconds.
+pub const WATCH_ROUND: f32 = 1.8
 pub struct IntroClock { part: Intro = .None, last: u64 = 0, seconds: f32 = 0.0, turn: f32 = 0.0 }
 fn IntroClock.advance(mut clock: IntroClock, part: Intro, now: u64) {
     if clock.part != part { clock = IntroClock { part } }
     let took = frame_time(clock.last, now)
     if took > 0 {
         let delta = took.to_f32()*0.000000001
-        clock.seconds = std.num.min(1.25,clock.seconds+delta)
+        // Looked for as long as it is: round and round.
+        clock.seconds = if part is .Watch { sign: .Searching, .. } { (clock.seconds+delta)%WATCH_ROUND } else { std.num.min(1.25,clock.seconds+delta) }
         if part == .Choose { clock.turn = (clock.turn+delta)%40.0 }
     }
     clock.last = now
@@ -37,6 +42,9 @@ fn App.intro(s: App) -> Intro {
         .RestoreOffer => .Restore
         .SecondDevice => .Second
         .Hosting => .Pair { total: 2, joined: 1 }
+        // A watch is added: the vault's other device, this one and the watch. An unlock's page has a sign of its own (d_watch_page.blood).
+        .System { screen: .WatchScan } if app.system.wrist_shows(s) => .None
+        .System { screen: .WatchStart } | .System { screen: .WatchAdd } | .System { screen: .WatchScan } => .Watch { other: s.open.there() && !s.open.stored.one_device(), sign: app.system.add_sign(s) }
         .Sharing { screen: .SetupCode { .. } } | .Sharing { screen: .Joining { .. } } => {
             if s.sharing.renaming.on() || (s.h < 700.0 && s.screen is .Sharing { screen: .SetupCode { .. } }) { return .None }
             let a = s.sharing.setup
@@ -57,9 +65,9 @@ fn App.intro(s: App) -> Intro {
 }
 
 fn App.intro_moves(s: App) -> bool {
-    if s.still || s.menu != 0 || s.sheet != .None || s.asked_over() { return false }
+    if s.still || s.menu != 0 || s.sheet != .None || s.asked_over() || s.system.wrist.page.hidden { return false }
     let part = s.intro()
-    part != .None && (part != s.lesson.part || s.lesson.seconds < 1.25)
+    part != .None && (part != s.lesson.part || s.lesson.seconds < 1.25 || part is .Watch { sign: .Searching, .. })
 }
 fn App.intro_time(s: App, part: Intro) -> f32 {
     if s.still { return 1.25 }
@@ -76,7 +84,7 @@ fn intro_art(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if s.h < 610.0 || s.screen == .NoSuchVault { 128.0f32 } else if s.h < 710.0 { 162.0 } else { 196.0 }
     } else {
         art.onboarding(c,part,elapsed,s.words.os.phone())
-        if s.h < 570.0 { 48.0 } else if (part is .Pair { .. }) || part == .Code { 64.0 } else { 86.0 }
+        if s.h < 570.0 { 48.0 } else if part is .Watch { .. } { if s.h < 700.0 { 64.0 } else { 86.0 } } else if (part is .Pair { .. }) || part == .Code { 64.0 } else { 86.0 }
     }
     let w: f32 = if part == .Choose { 200.0 } else { 280.0 }
     let h: f32 = if part == .Choose { 200.0 } else { 100.0 }

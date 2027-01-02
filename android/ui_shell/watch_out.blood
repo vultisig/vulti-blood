@@ -44,6 +44,12 @@ fn wrist_out(mut d: Droid, h: u64) needs { app.phone.Java, app.device.Disk, app.
         d.front.wrist = .Some(want)
         let _ = app.phone.wrist_turn(h, want.0, want.1, want.2)
     }
+    // A page waits for a watch to be paired, or allowed: what the system says of it is looked at anew as that page comes on, each time the app comes to the front with it, and as
+    // the system tells of a change. Nothing is asked of a watch, and nothing runs with the app behind.
+    let sees = visible && app.system.looks_for_watch(d.front.s)
+    if sees != d.front.sees { d.front.sees = sees; if !sees { d.front.s.system.watch.holds = false }; app.phone.wrist_look(h, sees) }
+    // "Connect" in the Inbox: tried now and without the pauses between two tries, and the watch's app is woken as by an ask, which there is none of.
+    if std.mem.replace(mut d.front.s.system.watch.anew, false) && want.0 { let _ = app.phone.wrist_turn(h, want.0, want.1, want.2); app.phone.wrist_call(1) }
     // The watch helps every device of the vault, and only the phone that added it was asked for it. Once this one is open, and not over a question of its own.
     if visible && !d.front.once && d.front.s.open.there() && d.front.s.screen == .Unlocked && d.front.s.sheet == .None && d.front.s.system.watch.any && d.front.s.system.watch.trouble & 16 != 0 {
         d.front.once = true

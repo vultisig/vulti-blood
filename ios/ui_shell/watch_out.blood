@@ -9,6 +9,8 @@ extern service WatchKit {
     fn advertise(token: [u8]) = "vulti_ios_watch_advertise"
     fn range(ask: u32, theirs: [u8]) = "vulti_ios_watch_range"
     fn wait(ms: u64) = "vulti_ios_watch_wait"
+    /// "Connect" in the Inbox: how the link stands is read and said again.
+    fn anew() = "vulti_ios_watch_anew"
     /// Somebody waits here and the watch app is closed: it is told, and shows a notice (watch/notice). `code`: for a code, else to unlock.
     fn call(code: bool, number: [u8]) = "vulti_ios_watch_call"
     /// Nobody does any more. `answered`: by this watch.
@@ -16,7 +18,8 @@ extern service WatchKit {
     /// A line of times for the log (core/watch_laps.blood).
     fn times(line: [u8]) = "vulti_ios_watch_times"
 }
-fn watch_wants(h: u64) -> Vec<WatchDo> { std.hot.with_box_mut<Phone, Vec<WatchDo>>(h, |mut d: Phone| -> Vec<WatchDo> { d.front.s.system.watch.wants() }) }
+fn watch_wants(h: u64) -> Vec<WatchDo> { std.hot.with_box_mut<Phone, Vec<WatchDo>>(h, |mut d: Phone| -> Vec<WatchDo> { d.front.s.system.watch.side = 8; d.front.s.system.watch.wants() }) }
+fn watch_anew(h: u64) -> bool { std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool { std.mem.replace(mut d.front.s.system.watch.anew, false) }) }
 fn watch_times(h: u64) -> str { std.hot.with_box_mut<Phone, str>(h, |mut d: Phone| -> str { d.front.s.system.watch.told() }) }
 /// Whether the watch is called and for a code, once at each change; "": no longer.
 fn watch_called(h: u64) -> Option<(bool, str)> needs { key_shares.Vc } {
@@ -29,6 +32,7 @@ fn watch_called(h: u64) -> Option<(bool, str)> needs { key_shares.Vc } {
 /// After each event of the real view.
 fn watch_out(h: u64, took: bool) needs { WatchKit, key_shares.Vc } {
     if watch_called(h) is .Some(c) { if c.1.is_empty() { WatchKit.call_over(c.0) } else { WatchKit.call(c.0, std.bytes.of_str(c.1)) } }
+    if watch_anew(h) { WatchKit.anew() }
     for x in watch_wants(h) {
         match x {
             .Say { bytes } => WatchKit.say(bytes)

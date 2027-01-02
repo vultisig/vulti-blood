@@ -1,0 +1,107 @@
+// Accept only the scanner's own deterministic encoding. Anything else uses
+// the platform renderer and is edited as a new flattened copy.
+namespace app.pdf
+
+struct Cursor { at: u64 = 0 }
+
+fn take(mut c: Cursor, b: [u8], t: str) -> bool {
+    if c.at + t.len() > b.len() { return false }
+    for i in 0..t.len() { if b[c.at + i] != t.byte(i) { return false } }
+    c.at += t.len()
+    true
+}
+
+fn number(mut c: Cursor, b: [u8]) -> Option<u64> {
+    let n = 0u64
+    let start = c.at
+    while c.at < b.len() && b[c.at] >= 48 && b[c.at] <= 57 {
+        if c.at - start >= 8 { return .None }
+        n = n * 10 + b[c.at].to_u64() - 48
+        c.at += 1
+    }
+    if c.at == start { .None } else { .Some(n) }
+}
+
+fn skip_row(mut c: Cursor, b: [u8]) -> bool {
+    let start = c.at
+    while c.at < b.len() && c.at - start < 512 {
+        c.at += 1
+        if b[c.at - 1] == 10 { return true }
+    }
+    false
+}
+
+// Only the exact invisible text operators emitted by text_layer are reusable.
+// No general PDF operators, references or string escapes may pass through.
+fn layer_ok(b: [u8], mut blocks: [bool; 256]) -> bool {
+    let c = Cursor {}
+    if !take(mut c, b, "q\n0.001 0 0 0.001 0 0 cm\nBT /F 1 Tf 3 Tr\n") { return false }
+    while !take(mut c, b, "ET\nQ\n") {
+        let wide = take(mut c, b, "/U 1 Tf ")
+        if !wide && !take(mut c, b, "/F 1 Tf ") { return false }
+        for _ in 0..6 {
+            if number(mut c, b).is_none() || !take(mut c, b, " ") { return false }
+        }
+        if !take(mut c, b, "Tm <") { return false }
+        let start = c.at
+        let high = 0u64
+        while c.at < b.len() && b[c.at] != 62 {
+            let x = b[c.at]
+            let digit = if x >= 48 && x <= 57 { x.to_u64() - 48 } else if x >= 65 && x <= 70 { x.to_u64() - 55 } else { return false }
+            if wide {
+                if (c.at - start) % 4 == 0 { high = digit * 16 }
+                if (c.at - start) % 4 == 1 { blocks[high + digit] = true }
+            }
+            c.at += 1
+        }
+        if (c.at - start) % (if wide { 4 } else { 2 }) != 0 || !take(mut c, b, "> Tj\n") { return false }
+    }
+    c.at == b.len()
+}
+
+fn extract(mut c: Cursor, b: [u8], mut pages: Vec<Page>) -> bool {
+    if !take(mut c, b, "%PDF-1.4\n") { return false }
+    for _ in 0..5 { if !skip_row(mut c, b) { return false } }
+    if !take(mut c, b, "<< /Type /Pages /Count ") { return false }
+    let n = number(mut c, b) ?? 0
+    if n == 0 || n > 20 { return false }
+    for _ in 0..2 { if !skip_row(mut c, b) { return false } }
+    for _ in 0..n {
+        for _ in 0..4 { if !skip_row(mut c, b) { return false } }
+        if !take(mut c, b, "<< /Type /XObject /Subtype /Image /Width ") { return false }
+        let w = number(mut c, b) ?? 0
+        if !take(mut c, b, " /Height ") { return false }
+        let h = number(mut c, b) ?? 0
+        if w == 0 || h == 0 || w > 2048 || h > 2048 || !take(mut c, b, " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ") { return false }
+        let len = number(mut c, b) ?? 0
+        if len < 4 || !take(mut c, b, " >>\nstream\n") || c.at + len > b.len() || b[c.at] != 255 || b[c.at + 1] != 216 { return false }
+        let start = c.at
+        c.at += len
+        if !take(mut c, b, "\nendstream\nendobj\n") || !skip_row(mut c, b) || !take(mut c, b, "<< /Length ") { return false }
+        let length = number(mut c, b) ?? 0
+        if length == 0 || !take(mut c, b, " >>\nstream\n") || c.at + length > b.len() { return false }
+        let end = c.at + length
+        for _ in 0..4 { if !skip_row(mut c, b) { return false } }
+        let blocks: [bool; 256] = [false; 256]
+        if c.at > end || (c.at < end && !layer_ok(b[c.at..end], mut blocks)) { return false }
+        pages.push(Page { jpeg: b[start..start + len].to_vec(), w, h, edit: Edit { auto: false }, saved: b[c.at..end].to_vec(), blocks })
+        c.at = end
+        if !take(mut c, b, "endstream\nendobj\n") { return false }
+    }
+    true
+}
+
+pub fn read_scan(b: [u8]) -> (Vec<Page>, Option<Stamp>) {
+    let pages: Vec<Page> = []
+    let c = Cursor {}
+    if b.len() <= blob.MAX_FILE && extract(mut c, b, mut pages) {
+        let date = read_date(mut c, b, pages.len())
+        let check = document(pages, true, date)
+        defer check.zeroize()
+        if check.view_of() == b { return (move pages, date) }
+    }
+    for p in mut pages { p.wipe() }
+    ([], .None)
+}
+
+pub fn reopen(b: [u8]) -> Vec<Page> { let (pages, _) = read_scan(b); move pages }

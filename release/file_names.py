@@ -14,7 +14,7 @@ ROWS = [
     ("linux/pkg/build.sh", [], ["${name}_${version}_$arch.deb"], [{"arch": "amd64"}, {"arch": "arm64"}], True),
     ("linux/pkg/build.sh", [], ["%{NAME}-%{VERSION}.%{ARCH}.rpm"], [{"arch": "x86_64"}, {"arch": "aarch64"}], True),
     ("release/windows.sh", [r"^file=.*$"], ["$file", "${file%-setup.exe}.msi"], [{"arch": "x64"}, {"arch": "arm64"}], True),
-    ("release/android.sh", [r"^slug=.*$"], ["$base.apk", "$base.aab"], [{}], True),
+    ("release/android.sh", [r"^slug=.*$"], ["$base.apk", "$bundle.aab"], [{"x64": ""}, {"x64": "yes"}], True),
     ("release/wasm.sh", [], ["vulti-blood-wasm-$VB_VERSION.zip"], [{}], True),
     ("release/extensions.py", [r"^slug = .*$"], ["{slug}-chrome-{version}.zip", "{slug}-edge-{version}.zip", "{slug}-firefox-{version}.xpi", "{slug}-try-{version}.zip"], [{}], True),
     ("release/wear.sh", [], ["watch-unsigned.apk", "watch-unsigned.aab", "watch-mapping.txt"], [{}], False),

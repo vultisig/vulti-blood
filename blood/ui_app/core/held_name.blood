@@ -1,0 +1,178 @@
+// The vault's name, typed once: kept from an unlock's check to its picture key's page, in memory that is wiped and nowhere else. It is in no saved state, file, log, title
+// or field, so the accessibility tree and the system's picture of the app have nothing of it. Nothing is looked up by it, and nothing said, before the key is there.
+//
+// It goes at Cancel and with its page (`App.stop`, `name_round`), at a Lock and as the screen goes dark (`name_dark`), and as the app leaves the front (`name_left`), but for
+// the one chooser that this page's own press opened, where `KEPT_UNDER_CHOOSER` is on: that one may be over the app, once, for what is left of the two minutes. They run from the
+// check, on a phone and on a computer, and nothing makes them longer. All times are on the clock that counts sleep (`app.host.Now.Boot`), and are looked at before anything is
+// used or drawn: an app that is frozen runs no timer.
+//
+// A computer is another matter: to go to another window, and to drag the picture in from there, is ordinary use, so a change of the window wipes nothing. There it goes at a
+// Lock, as the screen goes off or is locked, as the computer sleeps and as another user's session comes to the front (each is a Lock, `App.heed`), as the app is hidden
+// (`app.host.Now.PutAway`: a Mac's alone, the others have no such thing), as its window is closed, at Cancel, with its page, and after the two minutes.
+//
+// A check that was not passed keeps it too, for the one thing "Try again" on that page does: to ask for the check anew (`not_passed`). It opens nothing and looks up nothing
+// there, the picture key's page does not get it, and each try has what is left of the two minutes from the first.
+//
+// It is the one copy: the picture key's page opens with it, and "Try again" beside a watch asks by it.
+//
+// What a phone's shell tells, each as it happens:
+//     app.name_left(mut s, chooser)   no longer in front. `chooser`: under a picker that the app itself opened and that is another app's page (Android); false for every other way
+//     app.name_back(mut s)            in front again, before a frame is drawn and before a finger is heard
+//     app.name_dark(mut s)            the screen went off, or the device was locked
+// The chooser's answer comes as any other (`Host.answer`); one that is closed says Cancelled.
+namespace app
+
+/// THE ONE SWITCH: whether the name stays while the page's own chooser, another app's page, is in front. Off: every way of leaving the front wipes it, that one too, and its
+/// field is there again after the picture.
+const KEPT_UNDER_CHOOSER: bool = true
+/// THE ONE PLACE for how long the name is kept after the check, in milliseconds. The chooser gets what is left of it. Android tells nothing when somebody goes from the chooser elsewhere, and an app that it has
+/// frozen wipes nothing until it thaws: then this is the bound, compared before anything else.
+const NAME_KEPT: u64 = 120000
+/// Its answer and the app's return come one right after the other, in either order: for so long the second is waited for.
+const SECOND: u64 = 3000
+
+pub struct HeldName {
+    /// SECRET.
+    priv text: str = ""
+    /// Its end.
+    priv until: u64 = 0
+    /// The end of a name that is asked by again: a check that is not passed gives it no more time. 0: a name that was typed just now.
+    priv ends: u64 = 0
+    /// Its one chooser has been opened, and is open.
+    priv used: bool = false, priv open: bool = false
+    /// Until when the other of the two has to come: the answer, or the app to the front. 0: nothing is waited for.
+    priv second: u64 = 0
+    /// The app is not in front. This and the switch stay as the name goes.
+    hidden: bool = false
+    under_chooser: bool = KEPT_UNDER_CHOOSER
+}
+
+pub fn App.name_held(s: App) -> bool { !s.held_name.text.is_empty() }
+/// For another try on the same page ("Try again"). SECRET: the caller wipes it. "": it is gone.
+pub fn App.name_copy(s: App) -> str { vault.text.own(s.held_name.text) }
+
+fn App.name_end(s: App) -> u64 { s.held_name.until }
+/// Right after `stop`, before the check is asked for again.
+fn App.name_ends(mut s: App, at: u64) { s.held_name.ends = at }
+
+fn name_time() -> Option<u64> needs { app.host.Host } {
+    let t = app.host.Host.now(.Boot)
+    if !(t is .Text { .. }) { return .None }
+    let n = try { std.num.parse_u64(t.text())? } catch { _ => return .None }
+    if n == 0 { .None } else { .Some(n / 1000000) }
+}
+
+/// The check was passed. Also for a name that no vault here has: the pages are the same.
+fn hold_name(mut s: App, name: str) needs { app.host.Host } {
+    drop_name(mut s)
+    // The check may have been a page of the system's, and the app is not in front again yet.
+    let now = name_time() ?? { return }
+    if s.held_name.hidden { s.held_name.second = now + SECOND }
+    s.held_name.until = now + NAME_KEPT
+    s.held_name.text = vault.text.own(name)
+}
+
+/// The check was not passed, or nobody could be asked. Nothing was looked up, so the page is the same for a name that no vault here has; what the unlock had begun is over.
+fn not_passed(mut s: App, name: str) needs { app.host.Host } {
+    let ends = s.held_name.ends
+    s.stop()
+    s.typed[NAME].wipe()
+    let no_lock = app.host.Host.now(.NoScreenLock).yes()
+    s.screen = .System { screen: .NotChecked { no_lock } }
+    if no_lock { return }
+    hold_name(mut s, name)
+    if ends != 0 && s.name_held() { s.held_name.until = std.num.min(s.held_name.until, ends); name_clock(mut s) }
+}
+
+pub fn drop_name(mut s: App) {
+    let had = s.name_held()
+    std.text.zeroize(mut s.held_name.text)
+    s.held_name = HeldName { hidden: s.held_name.hidden, under_chooser: s.held_name.under_chooser }
+    // What asks by it, on the watch's page, asks for it now (`needs_name`).
+    if had { s.version += 1 }
+    // Its field is there again.
+    if had && s.screen is .EmergencyOpen { .. } { s.page_anew() }
+}
+
+/// The picture key was pressed on the unlock's page: what stood there ends, and the name is kept for the page that comes.
+pub fn App.stop_but_name(mut s: App) {
+    let name = std.mem.replace(mut s.held_name, HeldName {})
+    s.stop()
+    s.held_name = move name
+}
+
+/// First of all in each turn: a time that is over, also one that passed while nothing of the app ran. And a Mac's app that is hidden: a full screen of another app over the
+/// window, or the window in the Dock, is no such thing.
+fn name_clock(mut s: App) needs { app.host.Host } {
+    if !s.name_held() { return }
+    if s.words.os.computer() && app.host.Host.now(.PutAway).yes() { drop_name(mut s); return }
+    let .Some(now) = name_time() else { drop_name(mut s); return }
+    for end in [s.held_name.until, s.held_name.second] {
+        if end == 0 { continue }
+        if now >= end { drop_name(mut s); return }
+        let at = s.system.watch.now + (end - now)
+        s.system.watch.at(at)
+    }
+}
+
+/// The page's press opens its chooser.
+fn name_chooser(mut s: App) needs { app.host.Host } {
+    name_clock(mut s)
+    if !s.name_held() || s.held_name.used || s.words.os.computer() { return }
+    s.held_name.used = true
+    s.held_name.open = true
+}
+
+/// Its answer: a picture, or none.
+fn name_answer(mut s: App, got: bool) needs { app.host.Host } {
+    name_clock(mut s)
+    if !s.name_held() { return }
+    // A computer's: the picture may still be dragged in.
+    if s.words.os.computer() { return }
+    if !got { drop_name(mut s); return }
+    s.held_name.open = false
+    s.held_name.second = if s.held_name.hidden { (name_time() ?? { drop_name(mut s); return }) + SECOND } else { 0 }
+}
+
+pub fn name_left(mut s: App, chooser: bool) needs { app.host.Host } {
+    name_clock(mut s)
+    let first = !s.held_name.hidden
+    s.held_name.hidden = true
+    if !(chooser && s.held_name.under_chooser && first && s.held_name.open) { drop_name(mut s) }
+}
+
+pub fn name_back(mut s: App) needs { app.host.Host } {
+    name_clock(mut s)
+    if !std.mem.replace(mut s.held_name.hidden, false) || !s.name_held() { return }
+    s.held_name.second = if s.held_name.open { (name_time() ?? { drop_name(mut s); return }) + SECOND } else { 0 }
+}
+
+pub fn name_dark(mut s: App) { drop_name(mut s) }
+
+/// Each turn, at its beginning and at its end.
+fn name_round(mut s: App) needs { app.host.Host } {
+    name_clock(mut s)
+    // The phone has a lock now: its check can be asked for.
+    if s.screen == (Screen.System { screen: .NotChecked { no_lock: true } }) && !app.host.Host.now(.NoScreenLock).yes() { s.screen = .System { screen: .NotChecked { no_lock: false } }; s.version += 1 }
+    if !s.name_held() { return }
+    let on = match s.screen {
+        .Hosting | .KeyOpen | .Working { .. } | .EmergencyOpen { .. } => !s.open.there()
+        .System { screen } => screen is .CodeOpen { .. } | .NotChecked { .. }
+        _ => false
+    }
+    if !on { drop_name(mut s); return }
+    // The picture was read and the app is in front: it opens with nothing more to press.
+    if s.screen == (Screen.EmergencyOpen { code: false }) && !s.held_name.open && s.held_name.second == 0 && !s.held_name.hidden && !s.todo.any({ d => d is .OpenVault }) {
+        s.screen = .Working { title: "" }
+        s.todo.push(.OpenVault)
+    }
+}
+
+/// For the vault that opens now, and no longer kept. SECRET: the caller wipes it. None: it is the field's.
+fn name_taken(mut s: App) -> Option<str> needs { app.host.Host } {
+    name_clock(mut s)
+    if !s.name_held() { return .None }
+    let name = std.mem.replace(mut s.held_name.text, "")
+    drop_name(mut s)
+    .Some(name)
+}

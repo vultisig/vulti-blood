@@ -5,6 +5,8 @@ service PhoneActions {
     fn menu_feedback() -> bool
     fn settings(autofill: bool) -> Option<bool>
     fn watch_app() -> Option<bool>
+    /// To where Bluetooth is turned on.
+    fn bluetooth() -> Option<bool>
     fn format(ask: app.host.Now) -> Option<app.host.Said>
     fn request(address: str, mail: bool) -> Option<bool>
     /// The clock and the count of the limit on lookups.
@@ -17,6 +19,7 @@ layer WalkActions: PhoneActions {
     fn menu_feedback() -> bool { false }
     fn settings(_autofill: bool) -> Option<bool> { .None }
     fn watch_app() -> Option<bool> { .None }
+    fn bluetooth() -> Option<bool> { .None }
     fn format(_ask: app.host.Now) -> Option<app.host.Said> { .None }
     fn request(_address: str, _mail: bool) -> Option<bool> { .None }
     fn lookups(_root: str, _ask: app.host.Now) -> Option<app.host.Said> { .None }
@@ -25,6 +28,9 @@ layer WalkActions: PhoneActions {
 
 @derive(Copy)
 @repr(transparent) struct LinkObject { priv raw: u64 }
+
+/// WatchSeam.m.
+extern service RadioKit { fn ask() = "vulti_ios_bluetooth" }
 
 // UIKit may ignore the request when haptics are unavailable. This runs
 // only on the main thread, once a long press has opened the row menu.
@@ -155,6 +161,7 @@ layer LiveActions: PhoneActions needs { std.Unsafe, std.sys.Fs, std.os.Libc } {
         provide { SettingsKit, LinkKit, objc.Runtime, objc.BlockSys, ui_shell.cf.Sys } { .Some(settings_with_block(autofill)) }
     }
     fn watch_app() -> Option<bool> { provide { LinkKit, objc.Runtime } { .Some(launch_address(WATCH_APP, false, false)) } }
+    fn bluetooth() -> Option<bool> { provide { RadioKit } { RadioKit.ask(); .Some(true) } }
     fn format(ask: app.host.Now) -> Option<app.host.Said> { system_format(ask) }
     fn request(address: str, mail: bool) -> Option<bool> {
         provide { LinkKit, objc.Runtime } { .Some(launch_link(address, mail)) }

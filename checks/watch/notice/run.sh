@@ -54,10 +54,12 @@ the new one does not wait for the old one to go~Called.swift~            center.
 one on its way is not taken back~Called.swift~            if !soon.isEmpty { center.removePendingNotificationRequests(withIdentifiers: soon) }~            _ = soon
 a task is held as long as the link says~Called.swift~if let i = tasks.firstIndex(where: { $0 === w }) { tasks.remove(at: i).setTaskCompletedWithSnapshot(false) } }~}
 a notice stays after its end~Called.swift~        clear({ _ in true }, then: then)~        then()
-a notice goes at any wake~Called.swift~if let at = r?["at"] as? Double, abs(Date().timeIntervalSince1970 - at) < stands - 1 { then(); return }~_ = r
+a notice goes at any wake~Called.swift~if let at = r?["at"] as? Double, let end = r?["end"] as? Double, at <= now, now < end - 1 { then(); return }~_ = (r, now)
+a notice goes after forty seconds~PhoneAsk.swift~self == .unlock ? 120 : 40~40
+the way of the ask is given to it once more~PhoneAsk.swift~thing.stands - max(0, now - at)~thing.stands
 an end takes all away~Called.swift~            Self.clear { $0 == over }~            Self.clear { _ in true }
 the task goes back before the notice is given~Called.swift~guard giving == 0, ~guard 
-the task is kept~Called.swift~        all.forEach { $0.setTaskCompletedWithSnapshot(false) }~
+the task is kept~Called.swift~all.forEach { $0.setTaskCompletedWithSnapshot(false) }~
 the link's later quiet is not heard~Called.swift~Called.one?.finish() } }~_ = 0 } }
 without its window there is no link~Called.swift~        _ = WatchModel.one~
 no end to the notices~Called.swift~, may() {~ {
@@ -66,9 +68,9 @@ a tap counts as by hand~Called.swift~        tapped = Date(); tappedFor = WKAppl
 a tap counts for two openings~Called.swift~one.tappedFor = nil; ~
 a tap that was told late counts for the next~Called.swift~WKApplication.shared().applicationState == .active ? nil : thing~thing
 a tap says another thing~Called.swift~        WatchModel.one.tapped(thing)~        WatchModel.one.tapped(thing.map { PhoneAsk.Press(thing: .unlock, id: $0.id) })
-a notice of now holds nobody~Called.swift~at <= now && now - at < 60 ? .notice(PhoneAsk.Press(thing: thing, id: id)) : .unsaid~.hand
-an old notice holds as a new one~Called.swift~at <= now && now - at < 60 ? .notice(PhoneAsk.Press(thing: thing, id: id)) : .unsaid~.notice(PhoneAsk.Press(thing: thing, id: id))
-one that was ended still holds~Called.swift~if UserDefaults.standard.dictionary(forKey: Self.last)?["id"] as? String == over~if false
+a notice of now holds nobody~Called.swift~at <= now && now < end + 20 ? .notice(PhoneAsk.Press(thing: thing, id: id)) : .unsaid~.hand
+an old notice holds as a new one~Called.swift~at <= now && now < end + 20 ? .notice(PhoneAsk.Press(thing: thing, id: id)) : .unsaid~.notice(PhoneAsk.Press(thing: thing, id: id))
+one that was ended still holds~Called.swift~if let r = UserDefaults.standard.dictionary(forKey: Self.last), r["id"] as? String == over~if let r = UserDefaults.standard.dictionary(forKey: Self.last), r["id"] == nil
 a code's tap lets an unlock through~PhoneAsk.swift~return ask == (press.thing == .unlock ? "cosign_unlock" : "cosign_code") && ~return 
 for ever~PhoneAsk.swift~ && call == press.id && now < until~ && call == press.id
 a press is for any ask of its kind~PhoneAsk.swift~ && call == press.id~
@@ -83,6 +85,11 @@ no silence after three~PhoneAsk.swift~if shown.count >= Self.most {~if false {
 a tap alone sets it back~Called.swift~        WatchModel.one.tapped(thing)~        Self.answered(); WatchModel.one.tapped(thing)
 the older word stays~Called.swift~        UserDefaults.standard.removeObject(forKey: "noticesOver")~
 an answer sets nothing back~Called.swift~static func answered() { one?.pace = PhoneAsk.Pace() }~static func answered() {}
+every one taken back is free~PhoneAsk.swift~if back % Self.most != 0, let b = before~if let b = before
+a run-out is free too~Called.swift~, Date().timeIntervalSince1970 < end - 2 { pace.tookBack() }~, end > 0 { pace.tookBack() }
+another's end sets it back~Called.swift~            Self.clear { $0 == over }~            pace.tookBack(); Self.clear { $0 == over }
+one taken back keeps its silence~PhoneAsk.swift~shown = b.shown; until = b.until; silences = b.silences }~shown = b.shown }
+no day ends it~PhoneAsk.swift~now - until >= 86400 { silences = 0 }~now < 0 { silences = 0 }
 a clock set back~PhoneAsk.swift~            until = min(until, now + (silences > 1 ? Self.long : Self.short))\n~
 the button does not open the app~Called.swift~options: [.foreground, .authenticationRequired]~options: [.authenticationRequired]
 a locked watch takes the press~Called.swift~[.foreground, .authenticationRequired]~[.foreground]
@@ -106,6 +113,12 @@ an answer does not end it at once~may.value = may.value.answered~break
 all after a notice~case .notice(let thing): hold(thing)~case .notice: may.value = .all
 not known is as by hand~            may.value = .nothing\n            let n~            may.value = .all\n            let n
 an old opening decides~if openings == n, may.value == .nothing, !ended~if true
+the press says nothing~        if thing != nil, !front.value, system.reachable { here() }\n~
+each look says it~guard abs(now - heres) >= 3 else { return }~
+a lost word stays lost~                self?.heres = 0\n~
+an early offer is left~if !engine.answerEarly() { here() }~here()
+its word is said once~if !engine.answerEarly() { here() }; again() }~if !engine.answerEarly() { here() } }
+its word goes on from behind~guard front.value, !engine.connected, system.reachable, may.value.open(at: Self.now) else { break }~
 someone joins by a tap~        guard may.value == .all else { return nil }\n~
 B
 echo "notice: $k of $all broken copies caught"; [ "$k" = "$all" ]

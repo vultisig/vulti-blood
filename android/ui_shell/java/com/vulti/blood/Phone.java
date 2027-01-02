@@ -63,14 +63,14 @@ final class Phone {
 
     // What `ask` is asked. phone.blood: `Op`.
     private static final int KEYS = 1, AGREE = 2, SIGN = 3, PERSON = 4, QUICK = 5, SITE = 7, MAIL = 8, WHEN = 9, SIZE = 10, NUMBER = 11, NAME = 12, REMIND = 13, VERSION = 14,
-            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47, FELT = 48, CAMERA_CURRENT = 49, KEYBOARD = 50, NETWORK = 51, NETWORK_KEEP = 52, UPDATED = 53, BELL = 54, PERMITS = 55, HOLD = 56, LOOKS = 57, WATCH = 60, GUARD = 62, INHERIT = 63, LET_GO = 64, ORPHANED = 65;
+            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47, FELT = 48, CAMERA_CURRENT = 49, KEYBOARD = 50, NETWORK = 51, NETWORK_KEEP = 52, UPDATED = 53, BELL = 54, PERMITS = 55, HOLD = 56, LOOKS = 57, WATCH = 60, GUARD = 62, INHERIT = 63, LET_GO = 64, ORPHANED = 65, UNLOCKED = 66;
     // The jobs of START. phone.blood: `start`.
-    private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19, PHOTO_CAMERA = 20, SHUTTER = 21, GALLERY = 22, ALLOW = 23, DELETE = 24, JOIN = 25;
+    private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19, PHOTO_CAMERA = 20, SHUTTER = 21, GALLERY = 22, ALLOW = 23, DELETE = 24, JOIN = 25, READ_OCR = 26;
     // What an answer begins with. phone.blood: `answered`.
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13, BYTES = 10;
     private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15, CHECKED = 16, TAKEN = 17, COPIED = 18;
     /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
-    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9, FIND = 10, COVERED = 11, NEWS = 12, UNFOCUSED = 13, WRIST = 40, LOCKED = 41;
+    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9, FIND = 10, COVERED = 11, NEWS = 12, UNFOCUSED = 13, WRIST = 40, LOCKED = 41, DARK = 42;
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final ExecutorService beside = Executors.newCachedThreadPool();
@@ -146,7 +146,7 @@ final class Phone {
                 case QUICK: return DeviceKeys.quietly(app);
                 case NETWORK: return DeviceKeys.network(app, a.length != 0);
                 case NETWORK_KEEP: DeviceKeys.network(app, b.length != 0, a); return yes(true);
-                case PERSON: return yes(person(text(a)));
+                case PERSON: { int how = asks(text(a)); return how == 0 ? null : how == BODY ? new byte[] {1} : new byte[0]; }
                 case SITE: return yes(go(new Intent(Intent.ACTION_VIEW, Uri.parse(text(a))).addCategory(Intent.CATEGORY_BROWSABLE)));
                 case MAIL: return yes(go(new Intent(Intent.ACTION_SENDTO, Uri.parse(text(a)))));
                 case WHEN: { ByteBuffer r = read(a); return bytes(when(r.get(), r.getLong(), r.getLong())); }
@@ -157,6 +157,8 @@ final class Phone {
                     return bytes(said == null || said.isBlank() ? Build.MODEL : said);
                 }
                 case REMIND: Reminder.set(app, read(a).getLong(), text(b)); return yes(true);
+                // The phone has no PIN, pattern or password: an answer. Else none.
+                case UNLOCKED: return yes(!app.getSystemService(android.app.KeyguardManager.class).isDeviceSecure());
                 case LET_GO: synchronized (lists) { lists.clear(); } return yes(true);
                 case UPDATED: return yes(ran && updated());
                 case VERSION: return bytes(app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName);
@@ -184,7 +186,11 @@ final class Phone {
                     }));
                 }
                 case RING: tell(RANG); return yes(true);
-                case SETTINGS: return yes(go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.getPackageName(), null))));
+                case SETTINGS:
+                    // Without the permission for it Android has no question to ask: then its page.
+                    if (a.length == 1 && a[0] == 1 && go(new Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))) return yes(true);
+                    if (a.length == 1) return yes(go(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
+                    return yes(go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.getPackageName(), null))));
                 case AWAKE: {
                     Main m = front;
                     if (m == null || a.length != 1 || (a[0] != 0 && a[0] != 1)) return null;
@@ -202,7 +208,9 @@ final class Phone {
                 case GUARD: return yes(Guard.at(app, read(a).getLong()));
                 case FELT: return yes(feel(a));
                 case WATCH: return Wrist.ask(app, front, a, b);
-                case ASSET: try (InputStream in = app.getAssets().open(text(a))) { return whole(in, 16 << 20, Long.MAX_VALUE); }
+                case ASSET:
+                    if (text(a).startsWith("ocr/")) return models().asset(text(a));
+                    try (InputStream in = app.getAssets().open(text(a))) { return whole(in, 16 << 20, Long.MAX_VALUE); }
                 case CAMERA_CURRENT: return yes(Eye.current(read(a).getLong()));
                 case FRAME: return Eye.frame(read(a).getLong());
                 case FINISH: Eye.finish(read(a).getLong()); return yes(true);
@@ -255,6 +263,7 @@ final class Phone {
     // ------------------------------------------------------------- the person
 
     private static final int STRONG = BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+    private static final int BODY = 2;
     private static boolean locks() { return app.getSystemService(BiometricManager.class).canAuthenticate(STRONG) == BiometricManager.BIOMETRIC_SUCCESS; }
     /** Vulti fills, and from Android 14 on it is asked for passkeys as well. */
     private static boolean fills() {
@@ -279,12 +288,14 @@ final class Phone {
      * A strong biometric or the phone's own lock, as the app's Biometrics.kt asks: a face passes without a tap, and no CryptoObject, for the
      * quick key opens for some seconds after it. Waits; never on the main thread. A finger that did not match may try again.
      */
-    private static boolean person(String title) throws InterruptedException {
-        if (Looper.getMainLooper().isCurrentThread()) return false;
+    private static boolean person(String title) throws InterruptedException { return asks(title) != 0; }
+    /** The same, and how: 0 no, {@link #BODY} a yes that Android says was the face or the finger, 1 any other yes: the PIN, the pattern, the password, or one it says nothing of. */
+    private static int asks(String title) throws InterruptedException {
+        if (Looper.getMainLooper().isCurrentThread()) return 0;
         FillActivity o = over;
         Activity m = o != null ? o : front;
-        if (m == null || !locks()) return false;
-        boolean[] ok = {false};
+        if (m == null || !locks()) return 0;
+        int[] ok = {0};
         CountDownLatch said = new CountDownLatch(1);
         main.post(() -> {
             // An Activity that is stopped would have it cancelled without a word.
@@ -292,7 +303,7 @@ final class Phone {
             try {
                 new BiometricPrompt.Builder(m).setTitle(title).setAllowedAuthenticators(STRONG).setConfirmationRequired(false).build()
                     .authenticate(new CancellationSignal(), m.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
-                        @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { ok[0] = true; said.countDown(); }
+                        @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { ok[0] = r != null && r.getAuthenticationType() == BiometricPrompt.AUTHENTICATION_RESULT_TYPE_BIOMETRIC ? BODY : 1; said.countDown(); }
                         @Override public void onAuthenticationError(int code, CharSequence why) { said.countDown(); }
                     });
             } catch (RuntimeException e) { said.countDown(); }
@@ -722,7 +733,7 @@ final class Phone {
             }
             default: beside.execute(() -> {
                 byte[] out;
-                try { out = work(what, a, b); } catch (Exception | OutOfMemoryError e) { out = said(what == PIXELS || what == CODE || what == PAGE || what == PHOTO || what == WRITE || what == WHERE ? NO : FAILED); }
+                try { out = what == READ_OCR ? readOcr(n, a, b) : work(what, a, b); } catch (Exception | OutOfMemoryError e) { out = said(what == PIXELS || what == CODE || what == PAGE || what == PHOTO || what == WRITE || what == WHERE ? NO : FAILED); }
                 wipe(a);
                 wipe(b);
                 done(n, out);
@@ -741,6 +752,65 @@ final class Phone {
             Eye.open(m, n, photo, came -> done(n, said(came)));
         });
         if (!requested) done(n, said(FAILED));
+    }
+
+    private static OcrModels modelFiles;
+    private static synchronized OcrModels models() {
+        if (modelFiles == null) modelFiles = new OcrModels(app.getNoBackupFilesDir());
+        return modelFiles;
+    }
+
+    private static synchronized boolean pendingOcr(long ticket) { return !left.contains(ticket); }
+
+    // Only READ_OCR may ask. Ordinary thumbnails, QR decoding, image-only
+    // PDFs and already searchable pages require no model or network.
+    private static boolean confirmOcr(long ticket) throws InterruptedException {
+        Main owner = front;
+        if (owner == null) return false;
+        long turn = owner.displayTurn;
+        CountDownLatch reply = new CountDownLatch(1);
+        boolean[] yes = {false};
+        String[] said = words(owner, "Download OCR Model", "Download 11.5 MB from GitHub once for searchable PDFs, cards, IDs and passports. Images stay on this device. Text recognition works offline afterwards.", "Download", "Not now");
+        android.app.AlertDialog[] prompt = {null};
+        if (!main.post(() -> {
+            if (!visible(owner, turn) || !pendingOcr(ticket)) { reply.countDown(); return; }
+            try {
+                prompt[0] = new android.app.AlertDialog.Builder(owner)
+                    .setTitle(said[0])
+                    .setMessage(said[1])
+                    .setPositiveButton(said[2], (dialog, button) -> { yes[0] = true; reply.countDown(); })
+                    .setNegativeButton(said[3], null)
+                    .setOnDismissListener(dialog -> reply.countDown()).show();
+            } catch (RuntimeException e) { reply.countDown(); }
+        })) return false;
+        try {
+            while (!reply.await(250, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                if (!visible(owner, turn) || !pendingOcr(ticket)) return false;
+            }
+            return yes[0] && visible(owner, turn) && pendingOcr(ticket);
+        } finally {
+            main.post(() -> { if (prompt[0] != null && prompt[0].isShowing()) prompt[0].dismiss(); });
+        }
+    }
+
+    private static byte[] readOcr(long n, byte[] a, byte[] image) throws Exception {
+        int side = (int) read(a).getLong();
+        boolean barcode = side == 3200;
+        OcrModels files = models();
+        if (!files.ready()) {
+            if (confirmOcr(n)) {
+                try {
+                    files.install((url, limit) -> {
+                        if (!pendingOcr(n)) throw new IOException();
+                        return web(url, limit, false, "User-Agent", "Vulti");
+                    });
+                } catch (IOException e) {
+                    if (!barcode) return said(FAILED);
+                }
+            } else if (!barcode) return said(CANCELLED);
+        }
+        if (!pendingOcr(n)) return said(CANCELLED);
+        return plain(image(image, side));
     }
 
     private static byte[] work(byte what, byte[] a, byte[] b) throws Exception {

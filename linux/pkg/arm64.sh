@@ -51,8 +51,12 @@ for p in $(sed 1d "$list" | sed 's#.*/##'); do
 done
 s=$to/sys/usr; l=$s/lib/aarch64-linux-gnu
 # The link by the lld that is pinned with it, as on x86-64: left alone, clang takes the cross binutils' for another machine.
+# Blood asks for relocations that are not packed when it links for another machine, and for nothing on that machine, where clang packs them by itself. Asked for last they are packed here too: one
+# commit gives one package, wherever it is made. Of a call that links: one that compiles ends with its file.
 cat > "$to/cc" <<C
 #!/bin/sh
-exec $clang --target=aarch64-linux-gnu -I$s/include -I$s/include/freetype2 -I$s/include/harfbuzz -I$s/include/dbus-1.0 -I$l/dbus-1.0/include -I$wgpu/include -Wno-unused-command-line-argument -fuse-ld=lld -L$l -Wl,-rpath-link,$l -L$wgpu/lib "\$@"
+last=-Wl,-z,pack-relative-relocs
+case " \$* " in *" -c "*|*" -- "*|*" -E "*|*" -S "*) last= ;; esac
+exec $clang --target=aarch64-linux-gnu -I$s/include -I$s/include/freetype2 -I$s/include/harfbuzz -I$s/include/dbus-1.0 -I$l/dbus-1.0/include -I$wgpu/include -Wno-unused-command-line-argument -fuse-ld=lld -L$l -Wl,-rpath-link,$l -L$wgpu/lib "\$@" \$last
 C
 chmod +x "$to/cc"; echo "$(sed 1d "$list" | wc -l) packages"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inspect an unsigned Android arm64 Blood shared library on Linux."""
+"""Inspect an unsigned Android Blood shared library on Linux: arm64, or with --x86-64 as the last word that one."""
 import os
 import re
 import subprocess
@@ -57,9 +57,9 @@ def symbols(path, owners=None, *, host=False):
     return exported, required
 
 
-def run(lib, api, entry="JNI_OnLoad"):
+def run(lib, api, entry="JNI_OnLoad", x64=False):
     header = inspect(lib, "-h")
-    check("AArch64" in header and "ELF64" in header and "DYN " in header, "expected Android arm64 ELF library")
+    check(("X86-64" if x64 else "AArch64") in header and "ELF64" in header and "DYN " in header, f"expected Android {'x86-64' if x64 else 'arm64'} ELF library")
     alignment = []
     for row in inspect(lib, "-l").splitlines():
         cols = row.split()
@@ -86,7 +86,7 @@ def run(lib, api, entry="JNI_OnLoad"):
         callbacks.add("vulti_phone_call")
     check(callbacks <= exported, f"Missing {lib.name} callbacks: {sorted(callbacks - exported)}")
     sysroot = (Path(os.environ["ANDROID_NDK_HOME"]) / "toolchains/llvm/prebuilt/linux-x86_64"
-               / "sysroot/usr/lib/aarch64-linux-android" / str(api))
+               / "sysroot/usr/lib" / ("x86_64-linux-android" if x64 else "aarch64-linux-android") / str(api))
     available = set()
     for name in needed:
         check(name in {"libc.so", "libdl.so", "libm.so", "libandroid.so", "liblog.so"},
@@ -105,7 +105,10 @@ def run(lib, api, entry="JNI_OnLoad"):
 
 
 if __name__ == "__main__":
+    x64 = sys.argv[-1] == "--x86-64"
+    if x64:
+        sys.argv.pop()
     if len(sys.argv) != 2 or Path(sys.argv[1]).name not in ("libapp.so", "libwatch_preview.so"):
-        raise SystemExit(f"usage: {sys.argv[0]} path/to/libapp.so | path/to/libwatch_preview.so")
+        raise SystemExit(f"usage: {sys.argv[0]} path/to/libapp.so | path/to/libwatch_preview.so [--x86-64]")
     path = Path(sys.argv[1])
-    run(path, 31 if path.name == "libapp.so" else 28)
+    run(path, 31 if path.name == "libapp.so" else 28, x64=x64)

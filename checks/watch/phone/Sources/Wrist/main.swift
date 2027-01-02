@@ -261,6 +261,20 @@ func whole(_ n: Int) async throws {
     k.name = "Wrist"
     p.phone.home("home", [])
     check(await eventually { p.phone.connected == nil && !p.watch.connected }, "removed here: nothing more goes over its session")
+    // Removed, and heard for its Stop alone: a session with nothing in it, and no watch of this phone's. Then its Stop.
+    p.phone.listen([k])
+    check(await eventually { p.watch.connected } && p.phone.connected == nil, "removed: it is listened to, and is no watch")
+    p.phone.forget()
+    got = await p.unlock(v, mark: "home"); check(got == .noUnlock, "removed: it is not asked")
+    if n % 2 == 1 {
+        p.watch.stop(vaultKey: v.vaultKey)
+        let gone = await p.news { if case .erased = $0 { true } else { false } }
+        check(gone == .erased(id: k.id, pin: p.pin) && p.store.all().isEmpty, "removed: its Stop is heard: \(gone as Any)")
+        check(await eventually { !p.watch.connected }, "removed: and then nobody is listened to")
+        return
+    }
+    p.phone.listen([])
+    check(await eventually { !p.watch.connected }, "removed: locked, nobody is listened to")
     p.phone.home("home", [k]); _ = await p.open(k.id)
     p.phone.forget()
     p.watch.stop(vaultKey: v.vaultKey)
@@ -357,6 +371,10 @@ func refused(_ n: Int) async throws {
 let rounds = CommandLine.arguments.dropFirst().compactMap { Int($0) }.first ?? 10
 Log.enabled = CommandLine.arguments.contains("--log")
 if CommandLine.arguments.contains("--speed") { do { try await speed(rounds) } catch { print("speed stopped: \(error)"); exit(1) }; exit(0) }
+if let at = CommandLine.arguments.firstIndex(of: "--other") {
+    do { try await other(Array(CommandLine.arguments[(at + 1)...])) } catch { check(false, "other stopped: \(error)") }
+    print("phone, and the watch as a program: \(good + bad) checks, \(bad) wrong"); exit(bad == 0 ? 0 : 1)
+}
 secret(Data(BloodVault.secret.utf8), "the whole code")
 let from = Date()
 // Alone, since the watch's messages are looked at one by one.

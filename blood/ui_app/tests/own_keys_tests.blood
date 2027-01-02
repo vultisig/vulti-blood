@@ -343,6 +343,57 @@ layer Unreadable(root: str): app.device.Disk needs { std.sys.Fs, std.os.Libc } {
     fn changed(_name: str) -> u64 { 0 }
 }
 
+test "an Android whose screen lock was turned off says so, and has a backup restored or begins anew; where more is gone, or on another system, the page speaks of another version" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let quick = app.device.QUICK_LOST.clone()
+    let (lock, version) = ("This phone's screen lock was turned off, and Android removed the key that opened your vault here.", "If you installed another version of Vulti over this one")
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        for (os, all, says) in [(app.os.Os.Android, false, true), (app.os.Os.Android, true, false), (app.os.Os.Ios, false, false), (app.os.Os.Mac, false, false)] {
+            let missing: Vec<str> = [quick.clone()]
+            if all { missing.push("vulti-identity") }
+            for restore in [true, false] {
+                let dir = std.r#test.TempDir.with_prefix("unlocked")?
+                defer dir.close_quiet()
+                let chain = std.sync.Shared.new_mutex<Chain>(Chain { says: [.Lost { missing: missing.clone() }, .Ready] })
+                defer std.sync.Shared.release_mutex<Chain>(move chain)
+                provide { app.device.Folder(dir.path().clone()), Soon(chain, b.keys), app.Inline(b.waiting) } {
+                    let o = app.keep_tests.open("blood test one")?
+                    o.end()
+                    let slots = app.device.Disk.names("slots")
+                    let words = app.words.Words.english()
+                    words.os = os
+                    let s = app.App.new(move words)
+                    s.load()
+                    let w = app.screens_tests.walk(move s)
+                    w.settle()
+                    let x = seen(mut w)
+                    assert has(x, "AXHeading ${app.SHUT}") && x.contains(lock) == says && x.contains(version) != says
+                    assert has(x, "AXButton Restore a backup") == says && has(x, "AXButton Start anew") == says && has(x, "AXButton Start anew on this device") != says
+                    if says {
+                        assert app.layout.everywhere(mut w).is_empty()
+                        // Given up, and the other one pressed: that one is what is done.
+                        assert w.press("Restore a backup") == "" && has(seen(mut w), "AXButton Restore a backup (disabled)") && w.press("Cancel") == "" && w.s.sheet == .None
+                        assert app.device.Disk.names("slots") == slots
+                        assert w.press(if restore { "Restore a backup" } else { "Start anew" }) == ""
+                        w.s.fields[app.WORD] = ui.TextField { value: "START" }
+                        w.send(.StartAnew)
+                        w.settle()
+                        // The old files lie beside, whole; then the picture key is asked for, which is what opens a backup, or nothing.
+                        for n in slots { assert app.device.Disk.read("before-${app.backup.day(T0 + 100)}/slots/$n").is_some() }
+                        assert w.s.own.stop == .No && !w.s.has_main && !w.s.own.restores && w.s.screen == (if restore { app.Screen.KeyOpen } else { .Locked })
+                        assert has(seen(mut w), "AXHeading Open with your key") == restore
+                        w.send(.Done)
+                        w.settle()
+                        assert has(seen(mut w), "AXButton Add vault")
+                    }
+                    w.s.end_app()
+                }
+            }
+        }
+    }
+}
+
 test "Start anew, where the vault's file cannot be read: the old files lie beside, all of them, and a vault may be added" {
     let b = app.items_tests.bench()?
     defer b.end()

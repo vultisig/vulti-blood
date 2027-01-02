@@ -93,12 +93,13 @@ test "the Inbox of a locked device says that an open one is connected, and no mo
         assert t.b.w.press("Inbox") == ""
         t.pass(2)
         let x = t.b.seen()
-        if !x.contains("Connected (local)") || x.contains("Not connected.") { std.sys.Stdio.eprintln(x) }
-        assert x.contains("Connected (local)") && !x.contains("Not connected.")
+        // No name and no way before anybody was asked who they are: whether one is there, and no more.
+        if !x.contains("\nAXStaticText Connected\n") { std.sys.Stdio.eprintln(x) }
+        assert x.contains("\nAXStaticText Connected\n") && !x.contains("Not connected.") && !x.contains("Connected (")
         // The other one goes: it says so.
         t.a.w.send(.Lock)
         t.pass(3)
-        assert steps(t.b) == "" && !t.b.seen().contains("Connected (local)")
+        assert steps(t.b) == "" && t.b.seen().contains("\nAXStaticText Not connected.\n")
         t.end()
     } catch { e => why(e) } }
 }

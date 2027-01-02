@@ -12,12 +12,16 @@ pub struct Cosign {
     decoy_removed: Vec<u8> = []
     /// Of those, the ones taken off with no new keys, and the epoch of then (`kept_part`).
     decoy_reset: Vec<(u8, u32)> = []
-    /// Off the list while the vault's keys stayed: a line says what that means until they change.
-    parted: Vec<app.cosigners.Row> = []
+    /// Off the list while the vault's keys stayed: a line says what that means until they change, or its part is gone. Who they are: listened to as long as the vault is open.
+    parted: Vec<app.cosigners.Row> = [], listened: Vec<app.wrist.Known> = []
+    /// In this opening: those that said themselves that it is gone, by name; the ids for that line, and what the decoy was told.
+    wiped: Vec<str> = [], pressed: Vec<u8> = [], decoy_erased: Vec<u8> = []
     /// Set up again since the vault was opened, and those that said no to it: not asked again as long as that is open.
     renewed: Vec<u8> = [], refused: Vec<u8> = []
     /// The one that was added just now, on its last page; 0: none.
     added: u8 = 0
+    /// Those that said they cannot alert their wearer (`alerts_round`).
+    mute: Vec<u8> = []
     /// This device's side of a co-signer that another one adds, by that device: over an open link nobody is asked anything (`CosignLinkHelp`).
     helping: Vec<app.wrist.Helper> = []
     /// The vault of this device has one: where it is on this device alone, Unlock is by the watch (screens/d_watch.blood). And whether that is known.
@@ -41,22 +45,42 @@ fn cosign_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.dev
     if !s.open.there() {
         if std.mem.replace(mut s.system.cosign.was_open, false) && s.system.cosign.of == 0 { s.system.cosign.seen = false }
         if !std.mem.replace(mut s.system.cosign.seen, true) {
-            s.system.cosign.helped = if app.beside.kept() is .Some(k) { !app.cosigners.live(app.cosigners.read(k)).is_empty() } else { false }
+            s.system.cosign.helped = false
+            s.system.cosign.mute = []
+            if app.beside.kept() is .Some(k) {
+                let all = app.cosigners.live(app.cosigners.read(k))
+                s.system.cosign.helped = !all.is_empty()
+                let mute = if k.raw("cosign_mute") is .Some(b) { app.link.read(b) ?? app.link.In {} } else { app.link.In {} }
+                for e in all { if mute.has("${e.id}") { s.system.cosign.mute.push(e.id) } }
+            }
             s.version += 1
         }
     }
-    if !s.open.there() { s.system.cosign.rows = []; s.system.cosign.parted = []; s.system.cosign.renewed = []; s.system.cosign.refused = []; s.system.cosign.of = 0; no_helping(mut s); return }
+    if !s.open.there() { s.system.cosign.rows = []; s.system.cosign.parted = []; s.system.cosign.wiped = []; s.system.cosign.pressed = []; listen_to(mut s, []); s.system.cosign.renewed = []; s.system.cosign.refused = []; s.system.cosign.of = 0; no_helping(mut s); return }
+    read_put_off(mut s)
     if s.system.cosign.of != s.open.unlocked {
         s.system.cosign.of = s.open.unlocked
         let hidden: Vec<u8> = if s.open.stored.decoy { s.system.cosign.decoy_removed.clone() } else { [] }
         s.system.cosign.rows = try { app.cosigners.rows(s.open.stored.epoch()?, hidden) } catch { app.call.Fault { .. } => [] }
         let apart: Vec<(u8, u32)> = if s.open.stored.decoy { s.system.cosign.decoy_reset.clone() } else { [] }
-        s.system.cosign.parted = try { app.cosigners.kept_part(s.open.stored.epoch()?, apart) } catch { app.call.Fault { .. } => [] }
+        let epoch = try { s.open.stored.epoch()? } catch { app.call.Fault { .. } => 0 }
+        let (parted, who) = app.cosigners.kept_part(epoch, apart)
+        let past: Vec<u8> = if s.open.stored.decoy { s.system.cosign.decoy_erased.clone() } else { [] }
+        parted.retain { r => !past.contains(r.id) }
+        who.retain { w => !past.contains(w.id) }
+        // Gone by its own Stop, whichever way that was heard: said, until the vault closes. By its person's word it just goes.
+        for r in s.system.cosign.parted { if !parted.any({ x => x.id == r.id }) && !s.system.cosign.pressed.contains(r.id) { s.system.cosign.wiped.push(r.name.clone()) } }
+        s.system.cosign.parted = parted
+        s.system.cosign.listened = who
+        leave_page(mut s)
         // The decoy changes nothing of what the locked page offers: it would tell.
         if !s.open.stored.decoy { s.system.cosign.helped = !s.system.cosign.rows.is_empty(); s.system.cosign.seen = true }
         s.version += 1
     }
     s.system.cosign.was_open = true
+    // Not while a watch is being added: that one may be the same.
+    let who = if s.system.wrist.adding.is_empty() { s.system.cosign.listened.clone() } else { [] }
+    listen_to(mut s, who)
     if std.mem.replace(mut s.system.cosign.say, false) { tell_cosigners(mut s); s.each_link() { mut s => tell_cosigners(mut s) } }
 }
 
@@ -118,12 +142,65 @@ fn cosigner_removed(mut s: app.App, id: u8, decoy: bool) needs { app.device.Disk
     s.system.cosign.say = true
 }
 
-/// "I reset this watch": its record goes, and no key changes. It is the person's word alone, so the page says what is so if it was not erased.
-fn cosigner_reset(mut s: app.App, id: u8, decoy: bool) needs { app.device.Disk } fails { app.call.Fault } {
+/// Remove, with no new keys: its record goes, and so do its sessions. What it holds is told in `parted`, until that is gone.
+fn cosigner_off(mut s: app.App, id: u8, decoy: bool) needs { app.device.Disk } fails { app.call.Fault } {
     let .Some(r) = cosigner(s, id) else { return }
-    if r.left_out { return }
+    if r.dead { return }
     if decoy { let at = (id, s.open.stored.epoch()?); s.system.cosign.decoy_reset.push(at) }
     cosigner_removed(mut s, id, decoy)?
+}
+fn listen_to(mut s: app.App, move who: Vec<app.wrist.Known>) needs { app.device.Keys, key_shares.Vc } { if !s.system.watch.phone.is_empty() { s.system.watch.listen(move who) } }
+/// Its part is gone: it said so over its own session (`heard`), or its person pressed Stop on it and says so.
+fn part_gone(mut s: app.App, id: u8, heard: bool) needs { app.device.Disk } {
+    if !s.open.there() { return }
+    if !heard { s.system.cosign.pressed.push(id) }
+    if s.open.stored.decoy { s.system.cosign.decoy_erased.push(id) } else { app.cosigners.erase(id) }
+    s.system.cosign.of = 0
+    s.version += 1
+}
+/// Those that the session of this phone's watch told of.
+fn erased_round(mut s: app.App) needs { app.device.Disk } { while app.wrist.taken(mut s.system.watch.erased) is .Some(id) { part_gone(mut s, id, true) } }
+
+// --------------------------------------------------------- its page of removing
+
+/// Remove on a row: its page; of one that helps no more, the short question.
+fn ask_remove(mut s: app.App, id: u8) {
+    if !s.open.there() { return }
+    let .Some(r) = cosigner(s, id) else { return }
+    if r.dead { ask_cosigner(mut s, id); return }
+    if s.screen is .Finished { .. } { s.stop(); s.screen = .Unlocked }
+    s.error = ""
+    s.path.push(.System { page: .RemoveWatch { id } })
+}
+fn on_remove(s: app.App, id: u8) -> bool { s.open.there() && !s.path.is_empty() && s.sheet == .None && s.path[s.path.len() - 1] == (app.Page.System { page: .RemoveWatch { id } }) }
+/// The one that it is about is gone, by another device or by itself.
+fn leave_page(mut s: app.App) {
+    if s.path.is_empty() { return }
+    if s.path[s.path.len() - 1] is .System { page: .RemoveWatch { id } } { if cosigner(s, id).is_none() { if s.sheet == (app.Sheet.System { sheet: .AskCosigner { id } }) { s.sheet = .None }; let _ = app.wrist.taken(mut s.path, s.path.len() - 1) } }
+}
+/// Without new keys the emergency key goes on, and the watch keeps its part until somebody presses Stop on it. Two such parts open the vault: with one of these
+/// about already, new keys come first.
+fn draw_remove_watch(s: app.App, mut v: ui.View<app.Msg>, id: u8, c: app.look.Ink) {
+    let name = if cosigner(s, id) is .Some(r) { r.name.clone() } else { "" }
+    let another = !s.system.cosign.parted.is_empty()
+    let (off, keys): (app.Msg, app.Msg) = (.System { msg: .TakeOff { id } }, .System { msg: .AskCosigner { id } })
+    let can = can_change(s) || wants_code(s)
+    app.page(s, mut v, 28.0) { mut v =>
+        app.look.badged(mut v, "applewatch", s.words.with("Remove {0}?", [name]), s.t(if another { "Another removed watch still holds a part. Two parts can open your vault." } else { "It can't help you unlock any more. Your keys stay the same. On the watch, press Stop to erase its part." }), c)
+        v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            if another {
+                app.say_button(s, mut v, "keys", "Make new keys", .Primary, can, c, keys.clone())
+                app.say_button(s, mut v, "off", "Remove without new keys", .Quiet, true, c, off.clone())
+            } else {
+                app.say_button(s, mut v, "off", "Remove", .Primary, true, c, off.clone())
+                v.col("lost", ui.Box { gap: 0.0, align: .Center, pad: ui.Insets { left: 0.0, top: 12.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+                    app.look.middle(mut v, "why", s.t("Lost or stolen?"), app.look.BODY, ui.FACE_REGULAR, c.soft)
+                    app.say_button(s, mut v, "keys", "Make new keys", .Quiet, can, c, keys.clone())
+                }
+            }
+            app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Up)
+        }
+    }
 }
 
 // ---------------------------------------------------------------- drawn
@@ -172,21 +249,24 @@ pub fn cosigner_rows(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
             }
             v.describe_combined()
             v.describe_name(if r.left_out { r.name.clone() } else { "${r.name}, $line" })
-            app.say_button(s, mut v, "remove", "Remove", .Link, r.dead || can_change(s) || wants_code(s), c, .System { msg: .AskCosigner { id: r.id } })
+            app.say_button(s, mut v, "remove", "Remove", .Link, true, c, .System { msg: .AskRemove { id: r.id } })
         }
         // What it waits for, whole, over as many lines as it takes, and its press beside that.
         if r.left_out { v.row("needs${r.id}", ui.Box { min_h: 36.0, gap: 10.0, align: .Center, pad: ui.Insets { left: 24.0, top: 0.0, right: 0.0, bottom: 6.0 } }) { mut v =>
             v.col("line", ui.Box { w: .Fill }) { mut v => app.look.wrap(mut v, "why", line, app.look.CALLOUT, c.review) }
             if can_set_up(s, r.id) { app.say_button(s, mut v, "again", "Set up", .Link, true, c, .System { msg: .Watch { msg: .Add } }) }
         } }
-        if !r.left_out { v.row("reset${r.id}", ui.Box { min_h: 36.0, align: .Center, pad: ui.Insets { left: 24.0, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v => app.say_button(s, mut v, "reset", "I reset this watch", .Link, true, c, .System { msg: .AskReset { id: r.id } }) } }
     }
     for r in s.system.cosign.parted {
         v.col("parted${r.id}", ui.Box { gap: 4.0, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
-            app.look.wrap(mut v, "why", s.words.with("{0} was removed without new keys. If it was not erased, it still holds its part.", [r.name.clone()]), app.look.CALLOUT, c.review)
-            app.say_button(s, mut v, "keys", "Make a new key", .Link, can_change(s) || wants_code(s), c, .System { msg: if s.open.stored.one_device() { .NewKeys } else { .KeyForm } })
+            app.look.wrap(mut v, "why", s.words.with("{0} may still hold its part. Alone it can't open your vault. Press Stop on it, or make new keys if you've lost it.", [r.name.clone()]), app.look.CALLOUT, c.review)
+            v.col("do", ui.Box { gap: 4.0 }) { mut v =>
+                app.say_button(s, mut v, "stopped", "I pressed Stop", .Link, true, c, .System { msg: .PressedStop { id: r.id } })
+                app.say_button(s, mut v, "keys", "Make a new key", .Link, can_change(s) || wants_code(s), c, .System { msg: if s.open.stored.one_device() { .NewKeys } else { .KeyForm } })
+            }
         }
     }
+    for i in 0..s.system.cosign.wiped.len() { v.col_ix(i + 300, ui.Box { pad: ui.Insets.xy(0.0, 6.0) }) { mut v => app.look.wrap(mut v, "why", s.words.with("{0}: removed and erased", [s.system.cosign.wiped[i].clone()]), app.look.CALLOUT, c.soft) } }
     // A watch that was reset, or whose Vulti was put on anew, knows no phone and says nothing (`Phone.silent`): the person is asked, in place of an error.
     if watch_silent_here(s) { v.row("silent", ui.Box { min_h: 46.0, gap: 10.0, align: .Center }) { mut v =>
         v.col("said", ui.Box { w: .Fill }) { mut v => app.look.wrap(mut v, "why", s.t("Your watch doesn't answer. Was it reset?"), app.look.CALLOUT, c.review) }
@@ -214,8 +294,7 @@ pub fn former(s: app.App) -> Option<app.cosigners.Row> {
     for r in s.system.cosign.rows { if r.id != s.system.cosign.added && r.helped != 0 && !r.left_out { return .Some(r.clone()) } }
     .None
 }
-/// "I reset this watch". Lost or stolen it is Remove, with new keys.
-pub fn reset_question(s: app.App, id: u8) -> Option<app.AskBox> {
-    let .Some(r) = cosigner(s, id) else { return .None }
-    .Some(app.AskBox { title: s.words.with("Remove {0} without new keys?", [r.name.clone()]), text: s.t("If it was not erased, it still holds its part. To be sure, remove it with new keys."), go: "Remove", on: true, msg: .System { msg: .ResetCosigner { id } } })
-}
+pub fn added_name(s: app.App) -> str { if cosigner(s, s.system.cosign.added) is .Some(r) { r.name.clone() } else { "" } }
+/// On that page: the watch itself has said that it may not notify. Nothing for one that has not said.
+fn alerts_off(s: app.App) -> bool { s.system.cosign.added != 0 && s.screen is .Finished { .. } && s.system.cosign.mute.contains(s.system.cosign.added) }
+pub fn says_alerts_off(s: app.App) -> bool { s.system.wrist.page.silent }

@@ -7,7 +7,7 @@ import itertools, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 app, base = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve() / "wrong"
 MAIN, OTHER = "blood test one", "some other name"
-def unlock(n): return f"wait\tlocked\t8\npress\tUnlock\nwait\tkeyopen\t3\ndrop\tpicture.png\nwait\temergencyopen\t20\ntype\tVault name\t{n}\npress\tOpen\nwait\tunlocked\t10\n"
+def unlock(n): return f"wait\tlocked\t8\npress\tScan\nwait\tscanning\t3\ndrop\tpicture.png\nwait\temergencyopen\t20\ntype\tVault name\t{n}\npress\tOpen\nwait\tunlocked\t10\n"
 ADD = "press\tFiles\ntree\npress\tAdd\ntree\npress\tFile\ntree\npress\tSave\nsleep\t2\n"
 LOCK = "lock\nwait\tlocked\t5\n"
 def run(d, s):

@@ -1,0 +1,197 @@
+namespace app.pdf
+
+@derive(Copy, Eq) pub struct Edit {
+    auto: bool = true
+    turns: u64 = 0
+    filter: u64 = 0
+    compact: bool = false
+    // Manual trims, in percent of the straightened page.
+    trim: [u64; 4] = [0, 0, 0, 0]
+}
+
+@derive(Copy) struct Point { x: f64, y: f64 }
+
+fn light(b: [u8], i: u64) -> u64 {
+    (77 * b[i].to_u64() + 150 * b[i + 1].to_u64() + 29 * b[i + 2].to_u64()) / 256
+}
+
+fn full(w: u64, h: u64) -> [Point; 4] {
+    let (x, y) = ((w - 1).to_f64(), (h - 1).to_f64())
+    [Point { x: 0.0, y: 0.0 }, Point { x, y: 0.0 }, Point { x, y }, Point { x: 0.0, y }]
+}
+
+// Estimate the background on the perimeter. Find four diagonal extrema of
+// bright paper, rejecting isolated highlights and small or folded regions.
+fn detect(b: [u8], w: u64, h: u64) -> [Point; 4] {
+    let box_ = full(w, h)
+    if w < 64 || h < 64 { return box_ }
+    let bg: u64 = 0
+    for k in 0..32 {
+        let x = k * w / 32
+        let y = k * h / 32
+        for j in [x, (h - 1) * w + x, y * w, y * w + w - 1] { bg += light(b, j * 4) }
+    }
+    let cut = std.num.max(120, bg / 128 + 32)
+    if cut > 242 { return box_ }
+    let step = std.num.max(1, std.num.max(w, h) / 512)
+    let q = box_
+    let best: [u64; 4] = [0, 0, 0, 0]
+    let hits: u64 = 0
+    let y = step
+    while y + step < h {
+        let x = step
+        while x + step < w {
+            let i = y * w + x
+            if light(b, i * 4) >= cut && light(b, (i + step) * 4) >= cut &&
+                light(b, (i - step) * 4) >= cut && light(b, (i + step * w) * 4) >= cut &&
+                light(b, (i - step * w) * 4) >= cut {
+                hits += 1
+                let scores = [(w - x) * h + (h - y) * w, x * h + (h - y) * w, x * h + y * w, (w - x) * h + y * w]
+                for k in 0..4 {
+                    if scores[k] > best[k] { best[k] = scores[k]; q[k] = Point { x: x.to_f64(), y: y.to_f64() } }
+                }
+            }
+            x += step
+        }
+        y += step
+    }
+    if hits * step * step * 6 < w * h { return box_ }
+    for k in 0..4 {
+        let (a, c, d) = (q[k], q[(k + 1) % 4], q[(k + 2) % 4])
+        if (c.x - a.x) * (d.y - a.y) - (c.y - a.y) * (d.x - a.x) < (w * h).to_f64() * 0.18 { return box_ }
+    }
+    q
+}
+
+fn distance(a: Point, b: Point) -> f64 {
+    let n = (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)
+    let r = 2048.0f64
+    for _ in 0..16 { r = (r + n / r) * 0.5 }
+    r
+}
+
+// Inverse projective mapping from a unit square into the source quad.
+// Sample bilinearly so skew correction preserves thin printed strokes.
+fn straighten(p: ui_shell.picture.Pixels, e: Edit) -> image.Image {
+    let q = if e.auto { detect(p.rgba, p.width, p.height) } else { full(p.width, p.height) }
+    let (a, b, c, d) = (q[0], q[1], q[2], q[3])
+    let dx = a.x - b.x + c.x - d.x
+    let dy = a.y - b.y + c.y - d.y
+    let det = (b.x - c.x) * (d.y - c.y) - (d.x - c.x) * (b.y - c.y)
+    let g = (dx * (d.y - c.y) - dy * (d.x - c.x)) / det
+    let k = ((b.x - c.x) * dy - (b.y - c.y) * dx) / det
+    let width = 1.0 + std.num.max(distance(a, b), distance(d, c))
+    let height = 1.0 + std.num.max(distance(a, d), distance(b, c))
+    let scale = std.num.min(1.0, (if e.compact { 1280.0f64 } else { 2048.0f64 }) / std.num.max(width, height))
+    let du = (100 - e.trim[0] - e.trim[2]).to_f64() / 100.0
+    let dv = (100 - e.trim[1] - e.trim[3]).to_f64() / 100.0
+    let w = std.num.max(2, (width * scale * du).to_u64())
+    let h = std.num.max(2, (height * scale * dv).to_u64())
+    let out: Vec<u8> = Vec.filled(w * h * 4, 255)
+    for y in 0..h {
+        let v = e.trim[1].to_f64() / 100.0 + y.to_f64() * dv / (h - 1).to_f64()
+        for x in 0..w {
+            let u = e.trim[0].to_f64() / 100.0 + x.to_f64() * du / (w - 1).to_f64()
+            let z = 1.0 + g * u + k * v
+            let sx = std.num.clamp((a.x * (1.0 - u - v) + b.x * (1.0 + g) * u + d.x * (1.0 + k) * v) / z, 0.0, (p.width - 1).to_f64())
+            let sy = std.num.clamp((a.y * (1.0 - u - v) + b.y * (1.0 + g) * u + d.y * (1.0 + k) * v) / z, 0.0, (p.height - 1).to_f64())
+            let (ix, iy) = (std.num.min(p.width - 2, sx.to_u64()), std.num.min(p.height - 2, sy.to_u64()))
+            let (fx, fy) = (sx - ix.to_f64(), sy - iy.to_f64())
+            let i = (iy * p.width + ix) * 4
+            let j = i + p.width * 4
+            let at = 4 * match e.turns {
+                1 => x * h + (h - 1 - y)
+                2 => w * h - 1 - (y * w + x)
+                3 => (w - 1 - x) * h + y
+                _ => y * w + x
+            }
+            for m in 0..3 {
+                let top = p.rgba[i + m].to_f64() * (1.0 - fx) + p.rgba[i + m + 4].to_f64() * fx
+                let bottom = p.rgba[j + m].to_f64() * (1.0 - fx) + p.rgba[j + m + 4].to_f64() * fx
+                out[at + m] = (top * (1.0 - fy) + bottom * fy + 0.5).to_u8()
+            }
+        }
+    }
+    let (ow, oh) = if e.turns % 2 == 0 { (w, h) } else { (h, w) }
+    if e.filter > 0 { enhance(mut out, ow, oh, e.filter) }
+    image.Image { w: ow.to_u32(), h: oh.to_u32(), pixels: move out }
+}
+
+pub fn render(p: ui_shell.picture.Pixels, edit: Edit) -> Page {
+    if p.width < 2 || p.height < 2 || p.width > 2048 || p.height > 2048 || p.rgba.len() != p.width * p.height * 4 { return Page {} }
+    let img = straighten(p, edit)
+    defer img.pixels.zeroize()
+    let jpeg = try { image.jpeg_encode_secret(img, if edit.compact { 58 } else { 78 })? } catch { _ => return Page {} }
+    Page { w: img.w.to_u64(), h: img.h.to_u64(), jpeg: move jpeg, edit }
+}
+
+// Estimate local paper brightness at grid points. A high percentile ignores
+// most ink without letting one specular highlight darken a whole region.
+fn paper(b: [u8], w: u64, h: u64, x: u64, y: u64) -> u64 {
+    let bins: [u64; 32] = [0; 32]
+    let count: u64 = 0
+    let row = std.num.max(48, y) - 48
+    while row < std.num.min(h, y + 48) {
+        let col = std.num.max(48, x) - 48
+        while col < std.num.min(w, x + 48) {
+            bins[light(b, (row * w + col) * 4) / 8] += 1
+            count += 1
+            col += 3
+        }
+        row += 3
+    }
+    let seen: u64 = 0
+    for i in 0..32 {
+        seen += bins[31 - i]
+        if seen * 6 >= count { return std.num.max(80, 252 - i * 8) }
+    }
+    255
+}
+
+pub const FILTERS: [str; 11] = [
+    "Color", "Grayscale", "Black and white", "Remove shadows", "Document",
+    "Clear text", "Whiteboard", "High contrast", "Lighten", "Darken", "Negative"
+]
+
+fn enhance(mut pixels: Vec<u8>, w: u64, h: u64, mode: u64) {
+    let stride = w / 64 + 2
+    let grid: Vec<u64> = []
+    let local = mode >= 2 && mode <= 6
+    if local {
+        for y in 0..(h / 64 + 2) {
+            for x in 0..stride { grid.push(paper(pixels, w, h, std.num.min(x * 64, w - 1), std.num.min(y * 64, h - 1))) }
+        }
+    }
+    for y in 0..h {
+        for x in 0..w {
+            let i = (y * w + x) * 4
+            let l = light(pixels, i)
+            let bg: u64 = 255
+            if local {
+                let j = y / 64 * stride + x / 64
+                let (u, v) = (x % 64, y % 64)
+                let a = grid[j] * (64 - u) + grid[j + 1] * u
+                let b = grid[j + stride] * (64 - u) + grid[j + stride + 1] * u
+                bg = (a * (64 - v) + b * v) / 4096
+            }
+            for c in 0..3 {
+                let raw = pixels[i + c].to_u64()
+                let value = match mode {
+                    1 => l
+                    2 => if l * 100 < bg * 76 { 0 } else { 255 }
+                    3 => raw * 255 / bg
+                    4 => std.num.max(50, raw * 315 / bg) - 50
+                    5 => std.num.max(210, l * 500 / bg) - 210
+                    6 => if l * 100 >= bg * 90 { 255 } else { raw * 230 / bg }
+                    7 => std.num.max(64, raw * 3 / 2) - 64
+                    8 => raw + (255 - raw) / 4
+                    9 => raw * 3 / 4
+                    10 => 255 - raw
+                    _ => raw
+                }
+                pixels[i + c] = std.num.min(255, value).to_u8()
+            }
+        }
+    }
+    for n in mut grid { n = 0 }
+}

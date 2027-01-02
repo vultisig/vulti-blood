@@ -70,6 +70,7 @@ pub fn settings_devices(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         row_rule(mut v, "ra", c)
         opens(mut v, "activity", "clock.arrow.circlepath", s.t("Activity"), "", c, .Items { msg: .Page { page: .Activity } })
     }
+    if s.lock_keeps() { footer(mut v, "lock", s.t(LOCK_KEEPS), c) }
     app.look.section(mut v, "add", "", c) { mut v => v.row("row", ui.Box { h: .Fixed { pt: 52.0 }, align: .Center }) { mut v =>
         row_button(s, mut v, "device", "Add device", .Link, s.can_add_device(), c, .AddDevice)
         app.system.help_button(s, mut v, .NewDevice, c)

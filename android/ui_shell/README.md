@@ -162,9 +162,9 @@ The last Help or transition frame should leave an idle screen at rest.
 
 On an unlocked card or ID form, Take Photo appears while a slot is
 free. It opens the in-app Camera2 preview. The explicit shutter adds
-one photo to the unsaved form. A card still needs manual entry. An
-ID photo can supply a licence barcode through the same reader as
-the picker. The form, opening, slot and request must still match
+one photo to the unsaved form. Camera and gallery photos use the same
+offline reader. Review the suggested fields before saving. Enter the
+CVV manually. The form, opening, slot and request must still match
 when the camera, JPEG, decoded pixels and worker result arrive.
 A hidden Activity loses its pending capture. These screens are the
 shared ones, and `blood/ui_app/tests/still_tests.blood` checks them.
@@ -178,8 +178,26 @@ photo during a pending read prevents a late update.
 Scan ID uses the Android decoder to orient the selected photo and limit
 its longer edge to 3200 pixels. A vault worker searches it for a PDF417
 licence barcode with the Blood ZXing reader. The shared form checks the
-scan turn again before accepting the result. This path does not read
-printed text or cards. Check the actual picker and a synthetic licence on Android separately.
+scan turn again before accepting the result. It tries the barcode,
+then machine-readable ID or passport lines, then printed text. Scan Card
+uses the same English OCR models and checks the card number with Luhn.
+
+Scan PDF on the unlocked Add menu accepts camera or gallery pages.
+The searchable option reads the edited JPEGs on Next, one at a time.
+Unrecognized pages retain their images. The invisible text travels
+with the PDF, including when exported. Turn the option off for an
+image-only copy. OCR text is not added to vault notes or a search index.
+
+The first Android text recognition request offers Download OCR Model.
+Approval fetches 11.5 MB from a pinned GitHub commit. The app checks
+lengths and SHA-256 before installing into private storage excluded from
+backup. One installation serves PDFs, cards, IDs and passports offline.
+Declining leaves image-only PDFs, manual entry and barcode reads available.
+No model files are in the APK. Run tests/ocr-models.sh to exercise the cache.
+
+Edit pages preserves untouched scan images and OCR text. Imported PDFs
+save as new image-based copies. Document date optionally sets CreationDate
+in UTC. It does not change vault history or the export filename.
 
 On a shared file found from locked Get, Android offers Save… through the
 system document picker. The in-app viewer requires an open library and

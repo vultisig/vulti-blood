@@ -20,6 +20,13 @@ if [ -n "${UI_TREE:-}" ]; then
 fi
 # The system's text size grows the app's whole window (Main.java asks for it; the sheets have sheet_scale.blood).
 patch -s -d "$to" -p1 < "$here/text-size.patch"
+# One Blood inference engine for document and identity capture.
+cp -R "$root/blood/pkg_ocr" "$to/blood/pkg_ocr"
+cp "$here/mobile_ocr.blood" "$to/app/core/"
+edit 's#"blood/pkg_zxing",#"blood/pkg_ocr", "blood/pkg_zxing",#' "$to/workspace.blood"
+edit '/Dep { name: "zxing"/i\
+        Dep { name: "ocr" }
+' "$to/app/package.blood"
 edit 's#"pkg/ui/app",#"pkg/ui/app", "pkg/ui/android",#' "$to/workspace.blood"
 # From 0.0.27 on the Android toolkit's tests read XML.
 if grep -Fq 'Dep { name: "xml" }' "$ui/android/package.blood"; then

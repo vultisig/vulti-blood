@@ -1,0 +1,185 @@
+// One metadata-free JPEG per page. Keep offsets in bytes, including binary streams.
+namespace app.pdf
+
+pub struct Page {
+    saved: Vec<u8> = []
+    blocks: [bool; 256] = [false; 256]
+    tile: str = ""
+    text: ui_shell.picture.Read = ui_shell.picture.Read { lines: [], barcode: .None }
+    source: Vec<u8> = []
+    jpeg: Vec<u8> = []
+    w: u64 = 0
+    h: u64 = 0
+    edit: Edit = Edit {}
+}
+
+pub fn Page.wipe(mut p: Page) {
+    p.saved.zeroize()
+    p.text.wipe()
+    p.source.zeroize()
+    p.jpeg.zeroize()
+}
+
+pub fn size(pages: [Page]) -> u64 {
+    let n: u64 = 0
+    for p in pages { n += p.jpeg.len() }
+    n
+}
+
+/// The most that a page's drawing takes: a line's numbers and its operators, and each byte as four digits at most, twice over.
+fn drawn(p: Page, searchable: bool) -> u64 {
+    let n: u64 = 256
+    if searchable {
+        n += p.saved.len()
+        for line in p.text.lines { n += 128 + 8 * line.len() }
+    }
+    n
+}
+
+fn object(mut b: std.bytes.Bytes, mut offsets: Vec<u64>) {
+    offsets.push(b.len())
+    b.push_str("${offsets.len()} 0 obj\n")
+}
+
+pub fn document(pages: [Page], searchable: bool = true, date: Option<Stamp> = .None) -> Vec<u8> {
+    if pages.is_empty() || pages.len() > 20 || size(pages) > blob.MAX_FILE { return [] }
+    // All the room at once, here and for each page's text: one that grows leaves what it held in memory that is given back. 20 KB: the font and its map, and the table.
+    let room = size(pages) + 1024 * (1 + pages.len()) + 20 * 1024
+    for p in pages { room += drawn(p, searchable) }
+    let b = std.bytes.Bytes.with_capacity(room)
+    let offsets: Vec<u64> = []
+    b.push_str("%PDF-1.4\n")
+    b.push_bytes([37, 226, 227, 207, 211, 10])
+    object(mut b, mut offsets)
+    b.push_str("<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
+    object(mut b, mut offsets)
+    b.push_str("<< /Type /Pages /Count ${pages.len()} /Kids [")
+    for i in 0..pages.len() { b.push_str("${3 + i * 3} 0 R ") }
+    b.push_str("] >>\nendobj\n")
+    let when = if date is .Some(d) { d.pdf_date() } else { "" }
+    let info_id = 3 + pages.len() * 3
+    let unicode_id = if when.is_empty() { info_id } else { info_id + 1 }
+    let font_needed = false
+    let blocks: [bool; 256] = [false; 256]
+    for p in pages {
+        let id = offsets.len() + 1
+        // Scale to a maximum 11-inch edge without stretching or clipping.
+        let side = std.num.max(1, std.num.max(p.w, p.h))
+        let w = std.num.max(1, p.w * 792 / side)
+        let h = std.num.max(1, p.h * 792 / side)
+        let wide = needs_unicode(p.text)
+        if searchable { for i in 0..256 { if p.blocks[i] { blocks[i] = true; wide = true } } }
+        let extra = if searchable && wide { "/U $unicode_id 0 R " } else { "" }
+        if !extra.is_empty() { font_needed = true }
+        object(mut b, mut offsets)
+        b.push_str("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 $w $h] /Resources << /Font << ${extra}/F << /Type /Font /Subtype /Type1 /BaseFont /Courier >> >> /XObject << /Im ${id + 1} 0 R >> >> /Contents ${id + 2} 0 R >>\nendobj\n")
+        object(mut b, mut offsets)
+        b.push_str("<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpeg.len()} >>\nstream\n")
+        b.push_bytes(p.jpeg)
+        b.push_str("\nendstream\nendobj\n")
+        let draw = std.bytes.Bytes.with_capacity(drawn(p, searchable))
+        defer draw.zeroize()
+        draw.push_str("q\n$w 0 0 $h 0 0 cm\n/Im Do\nQ\n")
+        if searchable && !p.saved.is_empty() { draw.push_bytes(p.saved) } else if searchable { text_layer(mut draw, p.text, w, h, mut blocks) }
+        object(mut b, mut offsets)
+        if b.len() + draw.len() > blob.MAX_FILE { b.zeroize(); return [] }
+        b.push_str("<< /Length ${draw.len()} >>\nstream\n")
+        b.push_bytes(draw.view_of())
+        b.push_str("endstream\nendobj\n")
+    }
+    if !when.is_empty() {
+        object(mut b, mut offsets)
+        b.push_str("<< /CreationDate ($when) >>\nendobj\n")
+    }
+    if font_needed { unicode_font(mut b, mut offsets, blocks) }
+    let start = b.len()
+    let count = offsets.len() + 1
+    b.push_str("xref\n0 $count\n0000000000 65535 f \n")
+    for pos in offsets {
+        let digits = "$pos"
+        for _ in digits.len()..10 { b.push_byte(48) }
+        b.push_str("$digits 00000 n \n")
+    }
+    let info = if when.is_empty() { "" } else { " /Info $info_id 0 R" }
+    b.push_str("trailer\n<< /Size $count /Root 1 0 R${info} >>\nstartxref\n$start\n%%EOF\n")
+    std.bytes.Bytes.into_vec(move b)
+}
+
+// Invisible Courier text. A 1000-unit grid keeps PDF numbers decimal-free.
+// Hex strings keep all recognized characters out of the PDF operator syntax.
+fn hex_byte(mut b: std.bytes.Bytes, n: u8) {
+    let digits = "0123456789ABCDEF"
+    b.push_byte(digits.byte(n.to_u64() / 16))
+    b.push_byte(digits.byte(n.to_u64() % 16))
+}
+
+fn text_layer(mut b: std.bytes.Bytes, r: ui_shell.picture.Read, w: u64, h: u64, mut blocks: [bool; 256]) {
+    let count = std.num.min(r.lines.len(), r.boxes.len())
+    if count == 0 { return }
+    b.push_str("q\n0.001 0 0 0.001 0 0 cm\nBT /F 1 Tf 3 Tr\n")
+    for i in 0..count {
+        let (left, top, right, bottom) = r.boxes[i]
+        if !(left >= 0.0 && top >= 0.0 && right <= 1.0 && bottom <= 1.0 && right > left && bottom > top) { continue }
+        let line = r.lines[i]
+        if line.is_empty() || line.len() > 4096 { continue }
+        let chars = line.chars()
+        let n: u64 = 0
+        let unicode = false
+        for c in chars { n += 1; if c < 32 || c > 126 { unicode = true } }
+        if n == 0 { continue }
+        let x = (left * w.to_f64() * 1000.0).to_u64()
+        let height = (bottom - top) * h.to_f64() * 1000.0
+        let y = ((1.0 - bottom) * h.to_f64() * 1000.0 + height * 0.2).to_u64()
+        let sx = std.num.max(1, ((right - left) * w.to_f64() * 1000.0 / (n.to_f64() * 0.6)).to_u64())
+        let sy = std.num.max(1, (height * 1.12).to_u64())
+        b.push_str(if unicode { "/U 1 Tf " } else { "/F 1 Tf " })
+        b.push_str("$sx 0 0 $sy $x $y Tm <")
+        if unicode {
+            let units = std.utf16.utf8_to_utf16(line)
+            for u in units {
+                blocks[(u / 256).to_u64()] = true
+                hex_byte(mut b, (u / 256).to_u8())
+                hex_byte(mut b, (u % 256).to_u8())
+            }
+            for u in mut units { u = 0 }
+        } else {
+            for c in line.chars() { hex_byte(mut b, c.to_u8()) }
+        }
+        b.push_str("> Tj\n")
+    }
+    b.push_str("ET\nQ\n")
+}
+
+fn needs_unicode(r: ui_shell.picture.Read) -> bool {
+    for t in r.lines { for c in t.chars() { if c < 32 || c > 126 { return true } } }
+    false
+}
+
+// PDFKit uses ToUnicode for searches and selection. Map only the 256-code
+// blocks used in the document, keeping bfrange groups below the PDF limit.
+fn unicode_font(mut b: std.bytes.Bytes, mut offsets: Vec<u64>, blocks: [bool; 256]) {
+    let id = offsets.len() + 1
+    object(mut b, mut offsets)
+    b.push_str("<< /Type /Font /Subtype /Type0 /BaseFont /Courier /Encoding /Identity-H /DescendantFonts [${id + 1} 0 R] /ToUnicode ${id + 2} 0 R >>\nendobj\n")
+    object(mut b, mut offsets)
+    b.push_str("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Courier /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 600 /CIDToGIDMap /Identity /FontDescriptor ${id + 3} 0 R >>\nendobj\n")
+    let map = std.bytes.Bytes.new()
+    map.push_str("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Vulti def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n")
+    for i in 0..256 {
+        if !blocks[i] { continue }
+        map.push_str("1 beginbfrange\n<")
+        hex_byte(mut map, i.to_u8())
+        map.push_str("00> <")
+        hex_byte(mut map, i.to_u8())
+        map.push_str("FF> <")
+        hex_byte(mut map, i.to_u8())
+        map.push_str("00>\nendbfrange\n")
+    }
+    map.push_str("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n")
+    object(mut b, mut offsets)
+    b.push_str("<< /Length ${map.len()} >>\nstream\n")
+    b.push_bytes(map.view_of())
+    b.push_str("endstream\nendobj\n")
+    object(mut b, mut offsets)
+    b.push_str("<< /Type /FontDescriptor /FontName /Courier /Flags 33 /FontBBox [-23 -250 715 805] /ItalicAngle 0 /Ascent 629 /Descent -157 /CapHeight 562 /StemV 51 >>\nendobj\n")
+}

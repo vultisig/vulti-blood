@@ -23,9 +23,11 @@ final class WCSession: NSObject, @unchecked Sendable {
     weak var delegate: WCSessionDelegate?
     var isReachable = false { didSet { delegate?.sessionReachabilityDidChange(self) } }
     var carry: (@Sendable (Data) -> Void)?
+    /// So long after it a message's receipt comes back.
+    var slow: Double?
     func activate() { delegate?.session(self, activationDidCompleteWith: .activated, error: nil) }
     func sendMessageData(_ d: Data, replyHandler: ((Data) -> Void)?, errorHandler: ((Error) -> Void)?) {
-        if isReachable, let carry { carry(d); replyHandler?(Data()) } else { errorHandler?(CocoaError(.featureUnsupported)) }
+        if isReachable, let carry { carry(d); if let slow { DispatchQueue.global().asyncAfter(deadline: .now() + slow) { replyHandler?(Data()) } } else { replyHandler?(Data()) } } else { errorHandler?(CocoaError(.featureUnsupported)) }
     }
     var hasContentPending = false { didSet { watch?() } }
     func observe(_ k: KeyPath<WCSession, Bool>, _ f: @escaping (WCSession, Int) -> Void) -> NSKeyValueObservation { watch = { f(self, 0) }; return NSKeyValueObservation() }

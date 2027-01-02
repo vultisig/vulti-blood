@@ -38,7 +38,7 @@ fn of_page(p: app.Page) -> str {
         .System { page } => match page {
             .Preferences { section } => app.preference_name(app.words.Words.english(), section)
             .Help { paper } => match paper { .Docs => "page docs", .Subject { .. } => "page a subject of the docs", .Privacy => "page privacy", .Terms => "page terms" }
-            .BotAlways { .. } => "page bot, always", .BotGrant { .. } => "page bot, lent", .KeyForm { .. } => "page new emergency key"
+            .BotAlways { .. } => "page bot, always", .BotGrant { .. } => "page bot, lent", .KeyForm { .. } => "page new emergency key", .RemoveWatch { .. } => "page remove a watch"
         }
     }
 }
@@ -50,10 +50,10 @@ fn of_sheet(x: app.Sheet) -> str {
             .NewFolder { .. } => "sheet new folder", .Rename { .. } => "sheet rename folder", .AskFolder { .. } => "sheet delete folder", .AskPasskey { .. } => "sheet remove passkey", .Move { .. } => "sheet move"
             .File { .. } => "form file", .ImportCodes => "sheet import codes", .AddCode => "sheet add code", .Gallery { .. } => "sheet photos", .WifiCode { .. } => "sheet Wi-Fi code"
             // Linux and Windows only. desktop_tests reaches it outside the Mac crawl.
-            .TakePhoto => "sheet take photo", .FilePreview => "sheet file preview"
+            .Pdf => "sheet scan PDF", .TakePhoto => "sheet take photo", .FilePreview => "sheet file preview"
         }
         .Sharing { sheet } => match sheet { .AskRemove { .. } => "sheet stop sharing", .AskCsv => "sheet CSV", .AskAdd => "sheet add device", .AskLeave => "sheet leave", .AskDropSent { .. } => "sheet remove what was sent", .CsvSaved => "sheet CSV saved", .Import => "sheet import", .Inbox => "sheet inbox" }
-        .System { sheet } => match sheet { .AgentAccess => "sheet agent access", .AgentSite => "sheet agent site", .BotAsk => "sheet bot ask", .Steps { .. } => "sheet browser steps", .AskCosigner { .. } => "sheet co-signer", .AskReset { .. } => "sheet watch reset" }
+        .System { sheet } => match sheet { .AgentAccess => "sheet agent access", .AgentSite => "sheet agent site", .BotAsk => "sheet bot ask", .Steps { .. } => "sheet browser steps", .AskCosigner { .. } => "sheet co-signer" }
     }
 }
 /// All that there is to come to. The screens in place of the list are the setups' and other devices': their own tests press through them.

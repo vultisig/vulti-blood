@@ -39,12 +39,18 @@ refused "no bundle" 'makes both' env LOG="$d/log" VB_KIND=release VULTI_ANDROID_
 refused "the preview" 'not signed here' env LOG="$d/log" VB_KIND=release sh -c 'sh "$0" "$@" > "$LOG" 2>&1' "$here/apk.sh" --sideload 1.0 1 "$d/libapp.so" "$d/x.apk"
 if env LOG="$d/log" VB_KIND=release VULTI_ANDROID_ID=$id VULTI_APP_NAME="$name" sh -c 'sh "$0" "$@" > "$LOG" 2>&1' "$here/apk.sh" "$d/libx64.so" "$d/x.apk" "$d/x.aab"; then echo "release.sh: a library for another processor was packed" >&2; exit 1; fi; refusals=$((refusals + 1))
 [ ! -e "$d/x.apk" ] && [ ! -e "$d/x.aab" ] || { echo "release.sh: a refused build left a package" >&2; exit 1; }
+# The bundle's second half: that processor's library and no other, and the APK has nothing of it.
+four() { env LOG="$d/log" VB_KIND=release VULTI_ANDROID_ID=$id VULTI_APP_NAME="$name" "$@"; }
+refused "an arm64 library as the x86-64 half" 'not for x86-64' four sh -c 'sh "$0" "$@" > "$LOG" 2>&1' "$here/apk.sh" "$d/libapp.so" "$d/x.apk" "$d/x.aab" "$d/libapp.so"
+refused "a second half in a test build" 'usage' four VB_KIND=test sh -c 'sh "$0" "$@" > "$LOG" 2>&1' "$here/apk.sh" "$d/libapp.so" "$d/x.apk" "$d/x.aab" "$d/libx64.so"
+four sh "$here/apk.sh" "$d/libapp.so" "$d/both/a.apk" "$d/both/a.aab" "$d/libx64.so" > "$d/log" 2>&1 || { cat "$d/log" >&2; exit 1; }
+[ "$(unzip -Z1 "$d/both/a.aab" | grep '/lib/' | tr '\n' ' ')" = "base/lib/arm64-v8a/libapp.so base/lib/x86_64/libapp.so " ] && [ "$(unzip -Z1 "$d/both/a.apk" | grep '^lib/')" = lib/arm64-v8a/libapp.so ] || { echo "release.sh: the two halves are not where they belong" >&2; exit 1; }
 # Twice, from two folders.
 export VULTI_ANDROID_ID=$id VULTI_APP_NAME="$name"
 release "$d/libapp.so" "$d/one/a.apk" "$d/one/a.aab" || { cat "$d/log" >&2; exit 1; }
 mkdir -p "$d/another/folder"; cp "$d/libapp.so" "$d/another/"
 release "$d/another/libapp.so" "$d/another/folder/a.apk" "$d/another/folder/a.aab" || { cat "$d/log" >&2; exit 1; }
-cmp "$d/one/a.apk" "$d/another/folder/a.apk"; cmp "$d/one/a.aab" "$d/another/folder/a.aab"
+cmp "$d/one/a.apk" "$d/another/folder/a.apk"; cmp "$d/one/a.aab" "$d/another/folder/a.aab"; cmp "$d/one/a.apk" "$d/both/a.apk"
 bt=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -n 1)
 if "$bt/apksigner" verify "$d/one/a.apk" > /dev/null 2>&1; then echo "release.sh: the release APK is signed" >&2; exit 1; fi
 "$bt/zipalign" -c -P 16 4 "$d/one/a.apk"

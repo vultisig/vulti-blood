@@ -75,23 +75,9 @@ fn App.home_box(s: App) -> ui.Box {
     }
 }
 
-/// With two vaults here the line under Unlock has one height, whatever it says of the one in front and also where its help was read, so that nothing moves when the other comes
-/// to the front. Nothing with one vault.
-fn App.needs_high(s: App, mut v: ui.View<Msg>) -> f32 {
-    if s.vaults.other == 0 { return 0.0 }
-    let side = app.system.help_side(s)
-    let room = s.w - 36.0 - side
-    let lines: f32 = 1.0
-    for t in [NEEDS_KEY, NEEDS_OTHER, NEEDS_WATCH] {
-        let wide = v.measure_text(s.t(t), app.look.font(app.look.CALLOUT, ui.FACE_REGULAR))
-        // A word that goes to the next line leaves room behind it: one line more than the letters fill.
-        if wide > room { lines = std.num.max(lines, std.f32.ceil(wide / std.num.max(room, 1.0)) + 1.0) }
-    }
-    std.num.max(side, lines * app.look.line_of(app.look.CALLOUT))
-}
-const NEEDS_KEY: str = "Needs your key"
-const NEEDS_OTHER: str = "Needs one of your other devices"
-const NEEDS_WATCH: str = "Unlock with your watch"
+/// Under Unlock there is the (?) alone, the same on every device. With two
+/// vaults here its place stays also where its help was read, so that nothing moves when the other comes to the front. Nothing with one vault.
+fn App.help_high(s: App) -> f32 { if s.vaults.other == 0 { 0.0 } else { app.system.help_side(s) } }
 
 /// Whether two buttons of a word have room side by side: 120 each, 12 between them, 16 at each side.
 fn App.two_words(s: App) -> bool { s.w >= 284.0 }
@@ -124,7 +110,6 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if s.sharing.apart.is_some() && s.got.is_none() { leave_lines(s, mut v, c) }
         // `ShareLines` has its place also with nothing in it.
         v.col("shares", ui.Box { align: .Center }) { mut v => app.system.share_lines(s, mut v, c) }
-        let needs = s.needs_high(mut v)
         v.col("foot", ui.Box { gap: 12.0, align: .Center }) { mut v =>
             if s.two_words() { v.row("words", ui.Box { w: .Hug, gap: 12.0 }) { mut v => home_words(s, mut v, c) } } else { v.col("words", ui.Box { w: .Hug, align: .Center }) { mut v => home_words(s, mut v, c) } }
             if s.route.enabled && s.route.other && (s.vaults.active == 0 || !s.has_main) {
@@ -132,10 +117,9 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             }
             if s.unread { app.look.hint(mut v, "unread", s.unread_said(), c) }
             if !gets && !s.unread { app.look.button(mut v, "add", s.t("Add vault"), .Primary, true, c, .AskCreate, "plus") }
-            if app.system.has_help(s, .Unlocking) {
-                if gets && !s.only_shared() { app.system.hint_help(s, mut v, "needs", s.t(if app.system.watch_opens(s) { NEEDS_WATCH } else if s.main_one { NEEDS_KEY } else { NEEDS_OTHER }), .Unlocking, c, app.look.CALLOUT, 4.0, needs) }
-                else { app.system.help_button(s, mut v, .Unlocking, c) }
-            } else if needs > 0.0 { v.spacer("needs", .Fixed { pt: 1.0 }, .Fixed { pt: needs }) }
+            let high = s.help_high()
+            if app.system.has_help(s, .Unlocking) { app.system.help_button(s, mut v, .Unlocking, c) }
+            else if high > 0.0 { v.spacer("help", .Fixed { pt: 1.0 }, .Fixed { pt: high }) }
         }
         // Tiny at the foot, 6 over the window's end (RootView.swift:933). It scrolls with the rest, and so lies over nothing.
         v.col("versionline", ui.Box { align: .Center, pad: ui.Insets { left: 0.0, top: 1.0, right: 0.0, bottom: 0.0 } }) { mut v =>
@@ -476,15 +460,15 @@ fn field_name(kind: str, key: str) -> str {
 
 /// A code for another device.
 fn draw_code_for(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink) {
+    // Where a watch is asked too, its page comes first, and the code is a press away.
+    let watch: app.system.WatchStand = if s.screen == .Hosting { app.system.watch_stand(s) } else { .None }
+    if watch != .None && !s.system.wrist.page.code_shown { app.system.draw_watch_page(s, mut v, watch, false, true, c); return }
     page(s, mut v, 24.0) { mut v =>
         intro_art(s,mut v,c)
-        let watch = if s.screen == .Hosting { app.system.watch_beside(s) } else { "" }
-        app.look.guide(mut v, s.t(title), if watch.is_empty() { "" } else { s.t(watch) }, c)
-        let does = if watch.is_empty() { "" } else { app.system.watch_do(s) }
-        if !does.is_empty() { app.look.hint(mut v, "does", does, c) }
+        app.look.guide(mut v, s.t(title), "", c)
         code_or_wait(s, mut v, s.flow.qr, c)
-        if s.screen == .Hosting && app.system.watch_over(s) { say_button(s, mut v, "again", "Try again", .Primary, true, c, .System { msg: .Watch { msg: .Again } }) }
-        say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
+        if watch != .None { say_button(s, mut v, "back", "Back", .Quiet, true, c, .System { msg: .Watch { msg: .Other } }) }
+        else { say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done) }
     }
 }
 
@@ -854,10 +838,11 @@ fn draw_check(s: App, mut v: ui.View<Msg>, code: bool, c: app.look.Ink) {
 
 fn draw_open(s: App, mut v: ui.View<Msg>, code: bool, c: app.look.Ink) {
     page(s, mut v, 28.0) { mut v =>
-        intro_guide(s, mut v, s.t("Emergency key"), s.t(if code { "Its passphrase, and your vault name" } else { "Your vault name" }), c)
+        intro_guide(s, mut v, s.t("Emergency key"), if s.name_held() { "" } else { s.t(if code { "Its passphrase, and your vault name" } else { "Your vault name" }) }, c)
         v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v =>
             if code { secret(s, mut v, PHRASE, s.t("Passphrase"), "lock", 60.0, false, true, c) }
-            secret(s, mut v, NAME, s.t("Vault name"), "lock", 60.0, false, true, c)
+            // It was typed on the unlock's first page already.
+            if !s.name_held() { secret(s, mut v, NAME, s.t("Vault name"), "lock", 60.0, false, true, c) }
         }
         v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
             say_button(s, mut v, "go", "Open", .Primary, s.ready(), c, .Submit)
@@ -1097,11 +1082,17 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             notice(s, mut v, "laptopcomputer.and.iphone", s.t(title), s.t(hint), "Add device", !s.sharing.busy && (third || s.key_share != 0), .AddDevice, "Not now", .NotNow, c)
         },
         .RestoreOffer => if s.sharing.restoring.is_some() { draw_restore(s, mut v, c) } else { draw_backup_import(s, mut v, c) },
+        // A watch that was not added: once more, by a press.
+        .Failed { why } if app.system.can_ask_again(s) => notice(s, mut v, "xmark.circle.fill", why, "", "Ask again", true, .System { msg: .Watch { msg: .Add } }, "Done", .Done, c),
         .Failed { why } => notice(s, mut v, "xmark.circle.fill", why, "", "Done", true, .Done, "", .Done, c),
         .Hosting => draw_code_for(s, mut v, "Scan with your other device", c),
-        .Finished { title, hint } => if app.system.former(s) is .Some(r) {
-            let asks = s.words.with("{0} was this phone's watch before. Is this the same one, reset?", [r.name.clone()])
-            notice(s, mut v, "checkmark.circle.fill", title, "$hint\n$asks", "Done", true, .Done, "Yes", .System { msg: .AskReset { id: r.id } }, c)
-        } else { notice(s, mut v, "checkmark.circle.fill", title, hint, "Done", true, .Done, "", .Done, c) },
+        // One line beneath it at the most: what is still to be done on the watch, else what it does; and nothing where its person is asked if it is the one from before.
+        .Finished { title, hint } => {
+            let line = if app.system.says_alerts_off(s) { s.t("On your watch, allow notifications to be asked there") } else { hint.clone() }
+            if app.system.former(s) is .Some(r) {
+                let asks = s.words.with("{0} added. Was it reset?", [app.system.added_name(s)])
+                notice(s, mut v, "checkmark.circle.fill", asks, if app.system.says_alerts_off(s) { line } else { "" }, "Done", true, .Done, "Yes, remove the old one", .System { msg: .AskRemove { id: r.id } }, c)
+            } else { notice(s, mut v, "checkmark.circle.fill", title, line, "Done", true, .Done, "", .Done, c) }
+        },
     }
 }

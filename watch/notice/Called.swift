@@ -4,7 +4,7 @@
 @MainActor
 final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDelegate {
     private static weak var one: Called?
-    private static let helps = "helping", times = "notices", last = "notice", given = "noticeGiven", until = "noticesUntil", silences = "noticesSilences"
+    private static let helps = "helping", times = "notices", last = "notice", given = "noticeGiven", until = "noticesUntil", silences = "noticesSilences", before = "noticesBefore", back = "noticesBack"
     /// A notice was tapped, or the app came to the front, a moment ago: which of the two opened it is known once both could have been said.
     private var tapped = Date.distantPast, tappedFor: PhoneAsk.Press?
     private static let moment = 2.0
@@ -12,7 +12,7 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
     static var longest = 5.0
     /// Two tries at the notice that watchOS holds back until the watch is touched, each by itself (a pair of simulators says which one helps): the notice comes so many
     /// seconds after it was given, when this app is asleep again, 0: at once; and the system's task is given back before the notice is given, and not after it.
-    static var later = 1.0, handsBackFirst = false
+    static var later = 0.0, handsBackFirst = false
     private var tasks: [WKWatchConnectivityRefreshBackgroundTask] = []
     private var giving = 0
     private var pending: NSKeyValueObservation?
@@ -43,15 +43,15 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
     }
 
     enum Opening { case hand, notice(PhoneAsk.Press), unsaid }
-    /// The app comes to the front: who opened it? A notice of the last minute holds it to its thing, whether it was tapped or the app was opened beside it. Where an older one
+    /// The app comes to the front: who opened it? A notice that stands, or ended just now, holds it to its thing, whether it was tapped or the app was opened beside it. Where an older one
     /// was never ended, the system's word of a tap is waited for (`WatchModel.tapped`).
     static func opening() -> Opening {
         if let one, let thing = one.tappedFor, Date().timeIntervalSince(one.tapped) < 2 * moment { one.tappedFor = nil; return .notice(thing) }
         guard let r = UserDefaults.standard.dictionary(forKey: last) else { return .hand }
         UserDefaults.standard.removeObject(forKey: last)
         guard let thing = (r["for"] as? String).flatMap(PhoneAsk.Thing.init), let id = r["id"] as? String, let at = r["at"] as? Double else { return .hand }
-        let now = Date().timeIntervalSince1970
-        return at <= now && now - at < 60 ? .notice(PhoneAsk.Press(thing: thing, id: id)) : .unsaid
+        let now = Date().timeIntervalSince1970, end = r["end"] as? Double ?? at + 40
+        return at <= now && now < end + 20 ? .notice(PhoneAsk.Press(thing: thing, id: id)) : .unsaid
     }
     private func opened(by thing: PhoneAsk.Press?) {
         // For the opening that is still to come; one that has been is told here. A tap counts for one opening alone.
@@ -69,8 +69,16 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
         }
     }
     private var pace: PhoneAsk.Pace {
-        get { let d = UserDefaults.standard; return PhoneAsk.Pace(shown: d.array(forKey: Self.times) as? [Double] ?? [], until: d.double(forKey: Self.until), silences: d.integer(forKey: Self.silences)) }
-        set { let d = UserDefaults.standard; d.set(newValue.shown, forKey: Self.times); d.set(newValue.until, forKey: Self.until); d.set(newValue.silences, forKey: Self.silences) }
+        get {
+            let d = UserDefaults.standard, b = d.dictionary(forKey: Self.before)
+            let was = b.flatMap { b in (b["shown"] as? [Double]).map { PhoneAsk.Pace.Before(shown: $0, until: b["until"] as? Double ?? 0, silences: b["silences"] as? Int ?? 0) } }
+            return PhoneAsk.Pace(shown: d.array(forKey: Self.times) as? [Double] ?? [], until: d.double(forKey: Self.until), silences: d.integer(forKey: Self.silences), before: was, back: d.integer(forKey: Self.back))
+        }
+        set {
+            let d = UserDefaults.standard
+            d.set(newValue.shown, forKey: Self.times); d.set(newValue.until, forKey: Self.until); d.set(newValue.silences, forKey: Self.silences); d.set(newValue.back, forKey: Self.back)
+            if let b = newValue.before { d.set(["shown": b.shown, "until": b.until, "silences": b.silences] as [String: Any], forKey: Self.before) } else { d.removeObject(forKey: Self.before) }
+        }
     }
     /// The phone got what it asked for.
     static func answered() { one?.pace = PhoneAsk.Pace() }
@@ -85,14 +93,18 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
         if let over {
             Self.clear { $0 == over }
             // A press stays: the phone says this too as the tapped app comes to the front, before its question. It is for that question alone, once, for 30 s.
-            if UserDefaults.standard.dictionary(forKey: Self.last)?["id"] as? String == over { UserDefaults.standard.removeObject(forKey: Self.last) }
+            if let r = UserDefaults.standard.dictionary(forKey: Self.last), r["id"] as? String == over {
+                // Not tapped. Two seconds before its end or later it ran out, and counts.
+                if let end = r["end"] as? Double, Date().timeIntervalSince1970 < end - 2 { pace.tookBack() }
+                UserDefaults.standard.removeObject(forKey: Self.last)
+            }
         }
         // In front it answers as always. One that helps nobody has nothing to show. One ask has one notice: said again it is not given again, for the system lets each wait in turn.
         if let ask, UserDefaults.standard.string(forKey: Self.given) != ask.id, WKApplication.shared().applicationState != .active, let phone = UserDefaults.standard.stringArray(forKey: Self.helps)?.first, may() {
             let c = UNMutableNotificationContent()
             c.title = ask.line(DeviceNames.display(phone)); c.sound = .default
             c.userInfo = ["for": ask.thing.rawValue]; c.categoryIdentifier = ask.thing.rawValue
-            UserDefaults.standard.set(["id": ask.id, "for": ask.thing.rawValue, "at": Date().timeIntervalSince1970] as [String: Any], forKey: Self.last)
+            UserDefaults.standard.set(["id": ask.id, "for": ask.thing.rawValue, "at": Date().timeIntervalSince1970, "end": Date().timeIntervalSince1970 + ask.left] as [String: Any], forKey: Self.last)
             UserDefaults.standard.set(ask.id, forKey: Self.given)
             giving += 1
             // One at a time: the one before is gone before this one is given, or the system may take the wrong one away.
@@ -104,14 +116,12 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
                 }
             }
             // It goes by itself at its end, if the system grants a wake then; the phone says it too.
-            WKApplication.shared().scheduleBackgroundRefresh(withPreferredDate: Date(timeIntervalSinceNow: Self.stands), userInfo: nil) { _ in }
+            WKApplication.shared().scheduleBackgroundRefresh(withPreferredDate: Date(timeIntervalSinceNow: ask.left), userInfo: nil) { _ in }
         }
         finish()
     }
     private func given() { giving -= 1; finish() }
 
-    /// So long the phone asks for (CALLED_APPLE, d_watch.blood): a notice is for nothing after that.
-    private static let stands = 40.0
     /// The notices with those numbers go; `then` comes once the system has it so. Nothing is asked of it where there is none.
     private static func clear(_ which: @escaping @Sendable (String) -> Bool, then: @escaping @Sendable () -> Void = {}) {
         let center = UNUserNotificationCenter.current()
@@ -130,7 +140,8 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
     /// A notice that has had its time goes.
     private static func expire(then: @escaping @Sendable () -> Void = {}) {
         let d = UserDefaults.standard, r = d.dictionary(forKey: last)
-        if let at = r?["at"] as? Double, abs(Date().timeIntervalSince1970 - at) < stands - 1 { then(); return }
+        let now = Date().timeIntervalSince1970
+        if let at = r?["at"] as? Double, let end = r?["end"] as? Double, at <= now, now < end - 1 { then(); return }
         clear({ _ in true }, then: then)
     }
 

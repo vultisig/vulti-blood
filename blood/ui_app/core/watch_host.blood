@@ -24,6 +24,8 @@ const WATCH_TIME: i32 = 24
 /// What this phone's radio saw of the nearby check, for the page alone; the watch decides. `[1, cm, little endian, 2 bytes]`: a distance; `[2]`: Nearby
 /// Interaction is not allowed; `[3]`: Bluetooth is off, or not allowed. `[4]`: the notice has reached the watch.
 const WATCH_SAW: i32 = 28
+/// Android's alone, while a page looks (`app.system.looks_for_watch`): `[1]` Android itself holds a connection to the paired watch now, whoever opened it; `[0]` none that it tells of.
+const WATCH_HOLDS: i32 = 29
 /// `SystemLink.maxMessage`
 const WATCH_MOST: u64 = 60000
 /// How often the files say who the co-signers are while a session may be open (ms).
@@ -46,10 +48,18 @@ enum WatchDo {
 }
 
 struct Watch {
+    /// So many messages the system's side takes at once: it says of each how it ended, in their order.
+    side: u64 = 1
     /// The engine, one; empty until iOS has said how the link stands: a phone without WatchConnectivity never does.
     phone: Vec<app.wrist.Phone> = []
     reachable: bool = false, paired: bool = false, installed: bool = false, connecting: bool = false
     trouble: u8 = 0
+    /// The bits of the last `WATCH_STATE`.
+    stood: u8 = 0
+    /// `WATCH_HOLDS`.
+    holds: bool = false
+    /// "Connect" was pressed: the system's part looks for the link once more, at once, and takes this away.
+    anew: bool = false
     /// What the engine was told last: both apps are in front.
     here: bool = false
     /// The mark of the vault in front, as the engine has it, and when the files are to be read again; 0: they are up to date.
@@ -92,6 +102,8 @@ struct Watch {
     came: u64 = 0
     /// Android: the watch holds the link for an ask, and this phone asks nothing: another one does, and gets it. The host closes it, once.
     drops: bool = false
+    /// Removed ones that said that their part is gone; the screens take them.
+    erased: Vec<u8> = []
     /// Android: the link is to be let go, and until then what is still to be said goes out first. 0: it is not.
     leaves: u64 = 0
     /// The watch app came because this phone called it, and not because its wearer opened it.
@@ -107,7 +119,7 @@ layer WatchOwn: app.wrist.Own needs { app.device.Keys } {
     fn sign(message: [u8]) -> Vec<u8> { app.device.Keys.sign(message) }
 }
 
-fn is_watch(what: i32) -> bool { (what >= WATCH_STATE && what <= WATCH_TIME) || what == WATCH_SAW }
+fn is_watch(what: i32) -> bool { (what >= WATCH_STATE && what <= WATCH_TIME) || what == WATCH_SAW || what == WATCH_HOLDS }
 
 /// The app ends.
 fn Watch.wipe(mut w: Watch) {
@@ -122,17 +134,22 @@ fn Watch.heard(mut w: Watch, what: i32, bytes: [u8], visible: bool, now: u64) ne
     if what == WATCH_STATE {
         if bytes.is_empty() { return }
         if w.phone.is_empty() { w.phone.push(app.wrist.Phone.new(app.link.clean(std.text.from_utf8_lossy(bytes[1..])), WATCH_MOST)) }
+        let was = w.stood
         w.reachable = bytes[0] & 1 != 0
         w.paired = bytes[0] & 2 != 0
         w.installed = bytes[0] & 4 != 0
         w.connecting = bytes[0] & 8 != 0
         w.trouble = bytes[0] & 112
+        // A page that says how it stands is looked at again.
+        w.stood = bytes[0]
+        if was != w.stood { w.moved = true }
         w.phone[0].simulated = bytes[0] & 128 != 0
         w.phone[0].asleep = w.stands && w.called()
         // Told on each change, as `watchReach` does: what waits for the watch is said again.
         w.stand(visible, true)
         return
     }
+    if what == WATCH_HOLDS { let holds = bytes.len() == 1 && bytes[0] == 1; if holds != w.holds { w.holds = holds; w.moved = true }; return }
     if w.phone.is_empty() { return }
     provide { WatchOwn } {
         match what {
@@ -227,6 +244,7 @@ fn Watch.settle(mut w: Watch, visible: bool, worked: bool, others: bool, now: u6
                 w.asks.push((w.asked, ask))
                 w.does.push(.Range { ask: w.asked, theirs })
             }
+            .Erased { id, .. } => { w.erased.push(id); w.moved = true }
             .Left { pin, marks, .. } => { if w.gone.len() < 16 { w.gone.push((pin, marks)) }; went = true }
             // The watch says it whenever it likes; it means something only while one is being added.
             .Declined => if !w.phone[0].adding.is_empty() { w.news.push(.Declined) }
@@ -253,13 +271,15 @@ fn Watch.left(mut w: Watch) -> bool needs { app.device.Disk } {
         let read: Result<Option<app.link.In>, app.call.Fault> = try app.beside.kept_surely()
         if read is .Err(_) { wait.push(g.clone()); continue }
         if read is .Ok(.Some(k)) {
-            for e in app.cosigners.live(app.cosigners.read(k)) { if std.bytes.eq(e.pin, g.0) && app.cosigners.remove(e.id, at) { changed = true } }
+            for e in app.cosigners.live(app.cosigners.read(k)) { if std.bytes.eq(e.pin, g.0) && app.cosigners.remove(e.id, at) { app.cosigners.erase(e.id); changed = true } }
         }
     }
     w.gone = wait
     changed
 }
 
+/// Removed ones that may still hold their part: heard for their Stop, as long as the vault is open (`app.wrist.Phone.listen`).
+fn Watch.listen(mut w: Watch, move who: Vec<app.wrist.Known>) needs { app.device.Keys, key_shares.Vc } { let now = w.now; provide { WatchOwn } { if !w.phone.is_empty() { w.phone[0].listen(move who, now) } } }
 /// Whether the screens have something to do now: news, or the time they waited for.
 pub fn Watch.calls(w: Watch) -> bool { w.moved || !w.news.is_empty() || (w.wake != 0 && w.now >= w.wake) }
 /// Whether one more notice may go to the watch.
@@ -292,7 +312,8 @@ pub fn Watch.call_turn(mut w: Watch, visible: bool) -> Option<str> needs { key_s
     let calls = w.called()
     let anew = calls && !w.phone.is_empty() && !w.phone[0].marked()
     if calls == w.rang && !anew { return .None }
-    if calls { w.answered = false }
+    // A new call: what the watch said before is not said of this one.
+    if calls { w.answered = false; if !w.phone.is_empty() { w.phone[0].fronted = false } }
     w.rang = calls
     .Some(if calls { w.call_number() } else { "" })
 }
@@ -308,6 +329,7 @@ fn Watch.look_soon(mut w: Watch, now: u64) { if !w.phone.is_empty() { w.look_at 
 
 /// What iOS has to do now, in this order; the last of it, when to come back.
 fn Watch.wants(mut w: Watch) -> Vec<WatchDo> {
+    if !w.phone.is_empty() { w.phone[0].side = w.side }
     let all = std.mem.replace(mut w.does, [])
     let due: u64 = if w.phone.is_empty() { 0 } else { w.phone[0].due() }
     for at in [w.look_at, w.wake] { if at != 0 && (due == 0 || at < due) { due = at } }

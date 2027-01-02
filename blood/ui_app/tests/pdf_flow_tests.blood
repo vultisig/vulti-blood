@@ -1,0 +1,224 @@
+namespace app.still_tests
+
+fn pdf_sample() -> ui_shell.jobs.Answer {
+    .Pixels { pixels: ui_shell.picture.Pixels { width: 48, height: 64, rgba: Vec.filled(48 * 64 * 4, 255) } }
+}
+
+test "PDF scan gallery review and sealed vault file on both phones" {
+    for os in [app.os.Os.Ios, .Android] {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            says(table, .Yes)
+            let w = app.items_tests.opened()?
+            w.s.words.os = os
+            turns(mut w, 1)
+            w.send(.Items { msg: .Files { on: true } })
+            w.send(.Items { msg: .Folder { path: "Taxes" } })
+            assert w.s.items.folder == "Taxes"
+            app.layout.size(mut w, 375.0, 760.0)
+            assert w.press("Add") == "" && w.press("Scan PDF") == ""
+            assert w.s.pdf_open()
+            assert app.layout.everywhere(mut w) == ""
+            app.layout.size(mut w, 375.0, 760.0)
+            says(table, .Photos { photos: ui_shell.show.Photos { files: [[1], [2]], missed: 0 } })
+            for _ in 0..3 { says(table, pdf_sample()) }
+            assert w.press("Choose from Photos") == ""
+            turns(mut w, 15)
+            assert w.s.items.pdf.pages.len() == 2 && w.s.items.pdf.at == 1
+            assert !w.s.items.pdf.busy
+            assert app.layout.wrong(w) == ""
+            says(table, pdf_sample())
+            w.send(.Items { msg: .Pdf { action: .Earlier } })
+            turns(mut w, 3)
+            assert w.s.items.pdf.pages[0].source == [2]
+            says(table, pdf_sample())
+            says(table, pdf_sample())
+            w.send(.Items { msg: .Pdf { action: .Rotate } })
+            turns(mut w, 8)
+            assert w.s.items.pdf.pages[0].w == 64
+            assert w.press("Filter · Color") == ""
+            says(table, pdf_sample())
+            says(table, pdf_sample())
+            assert w.press("Remove shadows") == ""
+            turns(mut w, 8)
+            assert w.s.items.pdf.pages[0].edit.filter == 3
+            assert w.press("Crop") == ""
+            says(table, pdf_sample())
+            says(table, pdf_sample())
+            w.draw()
+            assert app.layout.wrong(w) == ""
+            assert w.press("+ Left") == ""
+            turns(mut w, 8)
+            assert w.s.items.pdf.pages[0].w < 64
+            assert w.press("Done") == ""
+            assert w.press("Document date · Not set") == ""
+            assert w.press("− Year") == "" && w.press("+ Minute") == ""
+            assert w.press("Done") == ""
+            let picked = w.s.items.pdf.date
+            assert picked.is_some()
+            says(table, .Read { read: ui_shell.picture.Read { lines: ["Invoice (42)"], boxes: [(0.1, 0.2, 0.7, 0.3)], barcode: .None } })
+            says(table, .No)
+            assert w.press("Next") == ""
+            turns(mut w, 8)
+            assert !w.s.items.scan_note.is_empty()
+            assert w.s.items.picked.ends_with(".pdf") && w.s.items.pdf.pages.is_empty()
+            let draft = w.s.items.draft.clone()
+            let filename = w.s.items.picked.clone()
+            assert std.text.from_utf8_lossy(draft).contains("/Count 2")
+            assert std.text.from_utf8_lossy(draft).contains("496E766F6963652028343229")
+            assert w.press("Save") == ""
+            turns(mut w, 16)
+            let found = false
+            for entry in w.s.open.contents.entries {
+                if entry.file is .Some(f) {
+                    if f.name == filename {
+                        assert f.mime == "application/pdf" && f.folder == "Taxes"
+                        found = true
+                        assert app.blobs.open(f)? == draft
+                    }
+                }
+            }
+            assert found
+            assert w.press("Edit") == ""
+            app.screens_tests.write(mut w, "Label", "Invoice 42")
+            app.screens_tests.write(mut w, "Notes", "Paid")
+            assert w.press("Save") == ""
+            turns(mut w, 16)
+            let renamed = false
+            for entry in w.s.open.contents.entries {
+                if entry.file is .Some(f) {
+                    if f.label == "Invoice 42" {
+                        assert f.name == filename && f.folder == "Taxes" && entry.notes == "Paid"
+                        assert app.blobs.open(f)? == draft
+                        renamed = true
+                    }
+                }
+            }
+            assert renamed
+            for _ in 0..2 { says(table, pdf_sample()) }
+            assert w.press("Edit pages") == ""
+            turns(mut w, 10)
+            assert w.s.items.pdf.grid && w.s.items.pdf.pages.len() == 2 && w.s.items.pdf.date == picked
+            assert app.layout.wrong(w) == ""
+            assert !w.s.items.pdf.pages[0].saved.is_empty()
+            app.pictures_away(mut w.s)
+            for _ in 0..2 { says(table, pdf_sample()) }
+            app.pictures_back(mut w.s)
+            assert w.s.items.pdf.grid && w.s.items.pictures.asked.len() == 2
+            turns(mut w, 6)
+            let from = w.frame("Page 1") ?? { assert false; return }
+            let to = w.frame("Page 2") ?? { assert false; return }
+            let y = from.y + from.h / 2.0
+            let x = to.x + to.w / 2.0
+            w.scene.input_with(mut w.s, .Down { x: from.x + from.w / 2.0, y }, app.draw, app.walk.on)
+            w.scene.input_with(mut w.s, .Move { x, y }, app.draw, app.walk.on)
+            assert w.s.items.pdf.hover == 1
+            w.scene.input_with(mut w.s, .Up { x, y }, app.draw, app.walk.on)
+            w.draw()
+            assert !w.s.items.pdf.pages[1].saved.is_empty()
+            says(table, pdf_sample())
+            assert w.press("Page 2") == ""
+            turns(mut w, 4)
+            assert w.s.items.pdf.at == 1 && !w.s.items.pdf.grid
+            says(table, pdf_sample())
+            assert w.press("Duplicate page") == ""
+            turns(mut w, 4)
+            assert w.s.items.pdf.pages.len() == 3 && w.s.items.pdf.at == 2
+            says(table, pdf_sample())
+            assert w.press("Remove page") == ""
+            turns(mut w, 4)
+            assert w.s.items.pdf.pages.len() == 2
+            says(table, .No)
+            assert w.press("Save") == ""
+            turns(mut w, 20)
+            assert !w.s.pdf_open()
+            let saved = 0u64
+            for entry in w.s.open.contents.entries {
+                if entry.file is .Some(f) {
+                    if f.name == filename {
+                        assert f.label == "Invoice 42" && f.folder == "Taxes" && entry.notes == "Paid"
+                        let after = app.pdf.reopen(app.blobs.open(f)?)
+                        assert after.len() == 2 && after[0].saved.is_empty() && !after[1].saved.is_empty()
+                        saved += 1
+                    }
+                }
+            }
+            assert saved == 1
+            w.s.close()
+        }
+    }
+}
+
+test "PDF scan camera adds a page and cancellation rejects a late result" {
+    for os in [app.os.Os.Ios, .Android] {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            says(table, .Yes)
+            let w = app.items_tests.opened()?
+            w.s.words.os = os
+            turns(mut w, 1)
+            assert w.press("Add") == "" && w.press("Scan PDF") == ""
+            if os == .Android {
+                says(table, .Camera { camera: ui_shell.camera.no_camera() })
+                assert w.press("Take Photo") == ""
+                turns(mut w, 3)
+                assert w.s.shutter_ready(w.s.items.eye.turn)
+                says(table, jpeg(9))
+            } else {
+                says(table, .Photos { photos: ui_shell.show.Photos { files: [[1]], missed: 0 } })
+            }
+            says(table, pdf_sample())
+            if os == .Android { says(table, .Yes) }
+            says(table, pdf_sample())
+            assert w.press("Take Photo") == ""
+            turns(mut w, 12)
+            assert w.s.items.pdf.pages.len() == 1 && w.s.items.draft.is_empty()
+            if os == .Android {
+                says(table, pdf_sample())
+                assert w.press("Duplicate page") == ""
+                turns(mut w, 5)
+                says(table, .Failed)
+                assert w.press("Next") == ""
+                turns(mut w, 5)
+                assert w.s.pdf_open() && !w.s.items.pdf.busy && w.s.items.pdf.pages.len() == 2
+                assert !w.s.items.pdf.error.is_empty()
+                says(table, .Cancelled)
+                assert w.press("Next") == ""
+                turns(mut w, 5)
+                assert !w.s.pdf_open() && !w.s.items.scan_note.is_empty()
+                assert std.text.from_utf8_lossy(w.s.items.draft).contains("/Count 2")
+            }
+            let old = w.s.items.scan_turn
+            w.send(.Cancel)
+            assert w.s.items.pdf.pages.is_empty()
+            w.send(.Items { msg: .Pdf { action: .New } })
+            app.pdf_photos(mut w.s, old, .Photos { photos: ui_shell.show.Photos { files: [[1]], missed: 0 } })
+            assert w.s.pdf_open() && w.s.items.pdf.pending.is_empty() && !w.s.items.pdf.busy
+            for width in [40u64, 60u64] {
+                says(table, .Pixels { pixels: ui_shell.picture.Pixels { width, height: 48, pages: 2, rgba: Vec.filled(width * 48 * 4, 255) } })
+            }
+            for _ in 0..2 { says(table, pdf_sample()) }
+            let current = w.s.items.scan_turn
+            app.pdf_opened(mut w.s, current, [], [1, 2, 3])
+            turns(mut w, 14)
+            assert w.s.items.pdf.grid && w.s.items.pdf.copy && w.s.items.pdf.input.is_empty()
+            assert w.s.items.pdf.pages.len() == 2
+            assert w.s.items.pdf.pages[0].w == 40 && w.s.items.pdf.pages[1].w == 60
+            w.send(.Cancel)
+            assert w.s.items.pdf.pages.is_empty()
+            w.send(.Items { msg: .Pdf { action: .New } })
+            says(table, .Pixels { pixels: ui_shell.picture.Pixels { width: 1, height: 1, pages: 21, rgba: [0, 0, 0, 255] } })
+            let again = w.s.items.scan_turn
+            app.pdf_opened(mut w.s, again, [], [1])
+            turns(mut w, 4)
+            assert !w.s.pdf_open() && w.s.items.pdf.input.is_empty()
+            w.s.close()
+        }
+    }
+}

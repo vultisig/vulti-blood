@@ -12,6 +12,7 @@ fn draw_file_form(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     let (name, size) = if s.entry(id) is .Some(i) { if s.open.contents.entries[i].file is .Some(f) { (f.name.clone(), f.size) } else { return } } else { (s.items.picked.clone(), s.items.picked_size) }
     // FileViews.swift:53
     sheet_at(s, mut v, "", 365.0, false, c, { mut v => sheet_buttons(s, mut v, "Save", s.items_ready(), c, .Items { msg: .Go }) }) { mut v =>
+        if id.is_empty() && !s.items.scan_note.is_empty() { app.look.wrap(mut v, "ocr", s.items.scan_note, app.look.SMALL, c.dim) }
         app.look.section(mut v, "label", "", c) { mut v => name_field(s, mut v, s.t("Label"), c) }
         app.look.section(mut v, "what", "", c) { mut v =>
             let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.sheet_wide() - 160.0)
@@ -54,6 +55,10 @@ fn draw_file(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, f: vault.entry.F
             if !s.words.os.desktop() {
                 file_link_action(s, mut v, "open", "Open", here && live && !s.items.busy, c, .Items { msg: .OpenFile })
                 row_rule(mut v, "x", c)
+            }
+            if s.words.os.phone() && app.b.peek_of(f.name, f.mime) == .Pdf {
+                file_link_action(s, mut v, "pages", "Edit pages", here && live && !s.items.busy, c, .Items { msg: .Pdf { action: .Reopen } })
+                row_rule(mut v, "pages-rule", c)
             }
             file_link_action(s, mut v, "export", "Export", here && live && !s.items.busy, c, .Items { msg: .Export })
             if s.items.no_preview || (here && s.words.os.desktop() && (app.b.peek_of(f.name, f.mime) == .None || s.items.pictures.none.contains(picture_key(.Peek, f.blob)))) { file_warning(mut v, s.words.os.phone(), s.t("No preview. Use Export"), c) }

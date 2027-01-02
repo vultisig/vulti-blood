@@ -150,7 +150,7 @@ test "a watch that is removed: its new key goes on by the check from before, wit
                 assert o.w.press("Make a new key") == ""
             } else {
                 o.w.send(.Settings)
-                assert o.w.press("Devices and activity") == "" && o.w.press("Remove") == ""
+                assert o.w.press("Devices and activity") == "" && o.w.press("Remove") == "" && o.w.press("Make new keys") == ""
                 o.w.send(.System { msg: .RemoveCosigner { id: 7 } })
             }
             for _ in 0..3 { o.turn(wire) }

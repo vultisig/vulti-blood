@@ -11,7 +11,7 @@ import json, os, re, shutil, signal, subprocess, sys, tempfile, time
 from pathlib import Path
 
 app, base = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve() / "wrong"
-OPEN = "wait\tlocked\t8\npress\tUnlock\nwait\tkeyopen\t3\ndrop\tpicture.png\nwait\temergencyopen\t20\ntype\tVault name\tblood test one\npress\tOpen\nwait\tunlocked\t10\n"
+OPEN = "wait\tlocked\t8\npress\tScan\nwait\tscanning\t3\ndrop\tpicture.png\nwait\temergencyopen\t20\ntype\tVault name\tblood test one\npress\tOpen\nwait\tunlocked\t10\n"
 LOOK = "openentry\tamber.example\npress\tReveal\nread\n%spress\tEdit\nread\npress\tCancel\nnav\tback\n" + (
     "press\tTest Bank Visa •• 1111\npress\tReveal\nread\npress\tEdit\nread\npress\tCancel\nnav\tback\n"
     "press\tServer\npress\tReveal\nread\npress\tEdit\npress\tReveal to edit\nread\npress\tCancel\nnav\tback\n"
