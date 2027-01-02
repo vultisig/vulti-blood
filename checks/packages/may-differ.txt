@@ -1,5 +1,5 @@
 # Code of the phone's library that may differ between two machines without same_code.py being red for it: it ends with 4 then, and lists it. A regular expression for each
 # line, over the function's name in the library. Everything else is held to the same instructions, so a new module is held from its first day. Only what draws is here, and
-# nothing of it that wipes or is for a secret.
-^blood\$(ui_ui|ui|ui_shell_ui_shell|gpu_gpu|motion_motion)\.(?!.*([sS]ecret|[wW]ipe|[zZ]ero|[sS]crub))
-^blood\$image_image\.(?!.*([sS]ecret|[wW]ipe|[zZ]ero|[sS]crub))
+# nothing of it that wipes, forgets, or is for a secret, the credential store or the clipboard.
+^blood\$(ui_ui|ui|ui_shell_ui_shell|gpu_gpu|motion_motion)\.(?!.*([sS]ecret|[wW]ipe|[zZ]ero|[sS]crub|[cC]red|[fF]orget|[cC]lip|[pP]aste))
+^blood\$image_image\.(?!.*([sS]ecret|[wW]ipe|[zZ]ero|[sS]crub|[cC]red|[fF]orget|[cC]lip|[pP]aste))
