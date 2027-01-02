@@ -16,6 +16,11 @@ OF_A_PERSON = re.compile(rb"/Users/[^/\x00-\x20]+(/[\x21-\x7e]{0,70})?")
 # Everything that is in it, and nothing else: a file that this does not know is looked at by a person first.
 FILES = [r"Info\.plist", r"PkgInfo", r"Assets\.car", r"core\.json", r"words/[A-Za-z-]+\.json", r"PrivacyInfo\.xcprivacy", r"words/(NOTICE|LICENSE|THIRD-PARTY-NOTICES\.md)", r"[A-Za-z-]+\.lproj/InfoPlist\.strings",
          r"AppIcon[\w@~.-]*\.png", r"_CodeSignature/CodeResources", r"embedded\.mobileprovision", r"META-INF/.*", r"SC_Info/.*"]
+# What the watch app may have on the watch's face: one WidgetKit extension in its PlugIns, named <the watch app's id>.face, or none. It opens the app and knows nothing: no
+# core, no keychain, no group that it would share with the app.
+FACE, FACE_FILES = ".watch.face", [r"Info\.plist", r"PkgInfo", r"Assets\.car", r"PrivacyInfo\.xcprivacy", r"[A-Za-z-]+\.lproj/(InfoPlist|Localizable)\.strings", r"_CodeSignature/CodeResources", r"embedded\.mobileprovision", r"SC_Info/.*"]
+FACE_NOT = [(rb"_SecItem[A-Z]\w*", "asks the keychain"), (rb"vb_mac_[a-z]\w*", "holds calls into Blood's core"), (RUST.pattern, "holds a Rust library"), (rb"com\.apple\.security\.application-groups|group\.org\.vulti[\w.]*", "names an app group"),
+            (rb"org\.vulti\.[a-z.]*\.watch(?![A-Za-z0-9.-])", "names the keychain group of the watch app")]
 
 
 def slices(b):
@@ -41,6 +46,43 @@ def program(b):
     return CPUS.get((cpu, sub & 0xFFFFFF), f"{cpu:x}/{sub:x}"), system, least, loads
 
 
+def face(app, phone, version, floor, floors, said):
+    """The extension for the watch's face, if the app has one."""
+    inside = sorted((app / "PlugIns").iterdir()) if (app / "PlugIns").is_dir() else []
+    ids = []
+    for x in inside:
+        try: d = plistlib.loads((x / "Info.plist").read_bytes())
+        except Exception: d = {}
+        ids.append(d.get("CFBundleIdentifier"))
+        if not x.is_dir() or x.suffix != ".appex" or ids[-1] != phone + FACE: said(f"PlugIns/{x.name} is {ids[-1] or 'no extension'}: none may be in it but {phone}{FACE}"); continue
+        bad = lambda s: said(f"PlugIns/{x.name}: {s}")
+        for key, want in (("CFBundlePackageType", "XPC!"), ("CFBundleShortVersionString", version[0]), ("CFBundleVersion", version[1]), ("MinimumOSVersion", floor)):
+            if d.get(key) != want: bad(f"{key} is {d.get(key)!r}, not {want!r}")
+        if d.get("CFBundleSupportedPlatforms", ["WatchOS"]) != ["WatchOS"]: bad(f"it is built for {d['CFBundleSupportedPlatforms']}")
+        kind = (d.get("NSExtension") or {}).get("NSExtensionPointIdentifier")
+        if kind != "com.apple.widgetkit-extension": bad(f"is an extension for {kind}, not for WidgetKit")
+        for key in sorted(k for k in d if re.fullmatch(r"NS\w+UsageDescription", k) or k == "UIBackgroundModes"): bad(f"{key}: it asks for nothing")
+        name = d.get("CFBundleExecutable", "")
+        for f in sorted(x.rglob("*")):
+            at = str(f.relative_to(x))
+            if f.is_file() and at != name and not any(re.fullmatch(r, at) for r in FACE_FILES): bad(f"{at}: a file that is not one of its own")
+        if not name or not (x / name).is_file(): bad(f"its program {name!r} is not there"); continue
+        had = set()
+        try:
+            for s in slices((x / name).read_bytes()):
+                cpu, system, least, loads = program(s); had.add(cpu)
+                if system != 4: bad(f"{cpu}: is for system {system}, not watchOS")
+                if least != floors.get(cpu, floor): bad(f"{cpu}: is for watchOS {least} and later, not {floors.get(cpu, floor)}")
+                for l in loads:
+                    if not l.startswith(("/System/Library/", "/usr/lib/")): bad(f"{cpu}: loads {l}")
+                for what, why in FACE_NOT:
+                    if re.search(what, s): bad(f"{cpu}: {why}")
+                if OF_A_PERSON.search(s): bad(f"{cpu}: names the folder of whoever built it")
+        except (ValueError, struct.error) as err: bad(f"{name}: {err}"); continue
+        if had != WANTED and not (os.environ.get("VB_REHEARSAL") and had == {"arm64_32"}): bad(f"is for {' and '.join(sorted(had))}, not {' and '.join(sorted(WANTED))}")
+    if ids.count(phone + FACE) > 1: said(f"has {phone}{FACE} more than once")
+
+
 def faults(where, phone, notices, version, name_="Vulti Blood", released=False):
     """`phone`: the identifier of the phone's app that it belongs to, and `name_` what people call it; `notices`: what checks/notices/parts.py makes for a watch, by name; `version`: (VERSION, BUILD)."""
     out, apps = [], []
@@ -58,8 +100,10 @@ def faults(where, phone, notices, version, name_="Vulti Blood", released=False):
         if d.get("CFBundleSupportedPlatforms", ["WatchOS"]) != ["WatchOS"]: said(f"it is built for {d['CFBundleSupportedPlatforms']}")
         for key in ("NSBluetoothAlwaysUsageDescription", "NSNearbyInteractionUsageDescription"):
             if not d.get(key): said(f"{key} is not said, and the app ends where it asks")
+        face(app, phone, version, floor, floors, said)
         name = d.get("CFBundleExecutable", "")
         for f in sorted(app.rglob("*")):
+            if app / "PlugIns" in f.parents: continue           # face() has looked at it
             if f.is_file() and str(f.relative_to(app)) != name and not any(re.fullmatch(x, str(f.relative_to(app))) for x in FILES): said(f"{f.relative_to(app)}: a file that is not one of its own")
         for need in ("PrivacyInfo.xcprivacy", "Assets.car", "core.json", "words/en.json"):
             if not (app / need).is_file(): said(f"{need} is missing")

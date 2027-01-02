@@ -71,7 +71,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Scan QR codes and take photos to add to Files.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Confirm your identity to unlock your test vault and approve protected actions.</string>
+	<string>Vulti checks it is you before unlocking or showing a login.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Find other Vulti Blood devices on this Wi-Fi network for pairing and vault sync.</string>
 	<key>NSNearbyInteractionUsageDescription</key>
