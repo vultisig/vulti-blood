@@ -1824,6 +1824,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 222. The fast gate runs on `178f67173`: `2d2a42d96` with one test file mended and five lines for the Galaxy Watch. **Builds from `2d2a42d96` stay good, make none again.** Its word comes here about 09:40 UTC.
 
+223. **The known answers, `quick_store_to_bytes`:** the cases seem to come from a `vb-mac-cases` older than `2d2a42d96`: there the harness takes `code_host` out of every rebuild (`mac/differential/src/quick.rs:160`). Look at that program's date, build it anew from `2d2a42d96`, run this part alone again: 0 wrong expected. Should it have been built from there already, send one failing case. Then `harness-quick/tests/released.rs`, which compares that very member with 26.9. 26.9 and 27.6 both read the store with it whole.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
