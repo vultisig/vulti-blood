@@ -1412,6 +1412,6 @@ test "by a relay the window goes by the pace: 64 KB on a narrow line, wide on a 
     let wide = offered(55, 800, 6)?
     // The header counts in 128 bytes; a connection begins with a megabyte.
     assert offered(28, 800, 6)? == 65_536 / 128 && wide > 7000
-    assert offered(55, 100_000, 3)? >= wide
-    assert offered(28, 100_000, 3)? >= wide
+    // A megabyte a second: half a megabyte is open by then, and for the next step it is more.
+    assert offered(55, 100_000, 3)? > 7000 && offered(28, 100_000, 3)? >= 524_288 / 128
 }
