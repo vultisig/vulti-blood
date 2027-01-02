@@ -32,15 +32,33 @@ fn AddChoice.spoken(x: AddChoice) -> str {
     for l in x.lines { out = "$out $l" }
     if x.quiet.is_empty() { out } else { "$out ${x.quiet}" }
 }
-/// As high as its words need in `room`. A little more than they measure: a line ends at a word.
+/// As high as its words need in `room`.
 fn AddChoice.high(x: AddChoice, mut v: ui.View<app.Msg>, room: f32) -> f32 {
     let h: f32 = 64.0 + app.look.line_of(17.0) - 10.0 + SIDE * 2.0
     for l in x.lines { h += 6.0 + words_high(mut v, l, room) }
     if x.quiet.is_empty() { h } else { h + 6.0 + words_high(mut v, x.quiet, room) }
 }
+/// Word after word, as the lines are broken: the last two stay together (`app.look.lines`). One that is wider than a line, as a Japanese sentence is, goes on over it.
 fn words_high(mut v: ui.View<app.Msg>, text: str, room: f32) -> f32 {
-    let wide = v.measure_text(text, app.look.font(app.look.CALLOUT, ui.FACE_REGULAR)) * 1.08
-    ((wide / room).to_u64() + 1).to_f32() * app.look.line_of(app.look.CALLOUT)
+    let font = app.look.font(app.look.CALLOUT, ui.FACE_REGULAR)
+    let words: Vec<str> = []
+    for w in text.split(" ") { words.push(w.to_str()) }
+    if words.len() > 2 {
+        let last = words.pop() ?? ""
+        let before = words.pop() ?? ""
+        words.push("$before\u{A0}$last")
+    }
+    let space = v.measure_text(" ", font)
+    let (lines, x): (f32, f32) = (1.0, 0.0)
+    for w in words {
+        let wide = v.measure_text(w, font)
+        if x > 0.0 && x + space + wide <= room { x += space + wide; continue }
+        if x > 0.0 { lines += 1.0 }
+        let over = (wide / room).to_u64().to_f32()
+        lines += over
+        x = wide - over * room
+    }
+    lines * app.look.line_of(app.look.CALLOUT)
 }
 
 fn draw_add_choice(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
