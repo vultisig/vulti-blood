@@ -708,9 +708,13 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
             LOOK => { let _ = app.auto.look(mut d.front.s) }
             COVERS => d.front.s.cover_secrets()
             // Now, and not in the next frame: whatever woke the app comes after it.
-            AWAY => if d.front.stays_away(ev, text) { queue_lock(notices); d.front.s.heed(); d.front.said = true }
+            AWAY => {
+                if was_locked(text) { app.name_dark(mut d.front.s) }
+                if d.front.stays_away(ev, text) { queue_lock(notices); d.front.s.heed(); d.front.said = true }
+            }
             FOREGROUND => {
                 // First of all, before a picture, a link or a word from another device.
+                app.name_back(mut d.front.s)
                 d.front.comes_back(ev, text)
                 d.front.s.refresh_phone_dates()
                 d.front.s.shown_again()
@@ -1031,9 +1035,15 @@ fn saved_as(folder: str, name: str) -> str needs { std.sys.Fs } {
 /// way, which goes on in the time iOS gives (`lockInBackground`, VultiPhoneApp.swift; `midFlow`, AppModel.swift). From main.m, before `wake`. `bye` is the lock's own
 /// first step.
 @export("vulti_ios_left") pub fn phone_left(h: u64) {
-    left(h)
     if h == 0 { return }
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
+    // First, and here: with no vault open nothing more is told of an app that is out of sight (`asks_first`). No picker of iOS's is another app's page: none leaves the name.
+    provide { std.Unsafe, std.os.Libc, std.sys.Host } {
+        std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
+            provide { app.host.Desk(k.folder.clone(), k.table) } { std.hot.with_box_mut<Phone, ()>(h, |mut d: Phone| app.name_left(mut d.front.s, false)) }
+        })
+    }
+    left(h)
     provide { std.Unsafe, std.os.Libc, std.sys.Host } { provide { LiveSheets } {
         std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
             if k.media is .Some(q) {
