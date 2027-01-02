@@ -14,7 +14,7 @@ def sync():
     ok(57, "each is linked to the two others", A.has("tester@bert-pc, tester@cleo-pc (local)", wait=30)); C.add("www.birch.example", "bob", "Test-2!birch lamp"); ok(166, "a login of one is on both others", A.row("birch.example", 20) and B.row("birch.example", 20))
 def replace():
     global D
-    C.it.terminate(); C.it.wait(); D = new("dora-pc"); D.tap("Continue", t=25); A.tap("Settings"); A.pick("Devices and activity"); ok(155, "it says what replacing does", A.has("Replaces a lost device. Needs your other device and the new one.")); A.tap("Add device"); ok(155, "first the other device", A.says("Scan with your other device", 20)); time.sleep(1)
+    C.it.terminate(); C.it.wait(); D = new("dora-pc"); D.tap("Continue", t=25); A.tap("Settings"); A.pick("Devices and activity"); A.tap("Add device"); ok(155, "it says what replacing does", A.says("Cancel") and any(n.startswith("Device. ") and "Replaces a lost device. The lost device can no longer unlock the vault." in n for n in A.names())); A.pick("Device. "); ok(155, "first the other device", A.says("Scan with your other device", 20)); time.sleep(1)
     if not B.there("Choose image", None, 6): B.tap("Scan")
     B.scan(A); ok(155, "then the new one", A.says("Now scan with the new device", 40)); D.tap("Scan"); D.scan(A); ok(156, "the new one is in", D.has("Filling in browsers", wait=60)); D.home(); ok(156, "and has what is in the vault", bool(D.row("birch.example", 30))); D.tap(D.row("birch.example")); ok(156, "its passwords too", D.password() == "Test-2!birch lamp"); A.home()
     A.tap("Settings"); A.pick("Devices and activity"); ok(155, "it stands in the lost one's place", A.has("tester@dora-pc, Synced") and not A.has("cleo-pc", wait=1))

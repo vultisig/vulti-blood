@@ -373,3 +373,12 @@ Upgrades from 27.4, 27.3 and 26.46-4448, by `apt` and by `rpm`, 8 of 8 each. The
 `c0c34788e`, built with `--strip-blame` as `release/linux.sh` does: 16,492,376 bytes, 27.6 had 18,020,336. Installed and walked whole on x64: every part as at 27.6, none red at the end; upgrade from 27.6 by `apt` and
 `rpm`, 8 of 8 each. Three lines of `more.py` were red first: the Sort menu says totals now, and a ticked box is gold; the same commit with the text had the same three. With the test mended both have 46 of 46.
 Not run: arm64 beyond its start; what the program leaves when it crashes by itself.
+
+## 27.8 and 27.9, hashes that were dropped
+
+27.8 (`4c8d38dcc`): sums as the release session's, the whole walk green, upgrades 80 of 80; handed out to nobody. 27.9's first hash (`2d2a42d96`): sums as theirs, the walk green once `three.py` knew the page that
+Add device opens now; the gate stopped that hash, and another follows.
+
+New checks. `front.py`: a browser's code brings the window to the front on X11, from behind another window and from minimised, and a save does not, 8 of 8; without the change 6 of 8. On Wayland it does not come
+forward. `trapped.py`: a packaged program with one line that fails on purpose leaves no core file, nothing on an error stream that a journal takes, in a terminal a line and addresses without anything of the vault, and
+the vault opens afterwards, 9 of 9. `slowly.py`: the arm64 package under qemu on an x86-64 machine, in a window: unlock, save, lock, unlock, and the x64 program opens the same vault, 10 of 10. No arm64 machine has run it.
