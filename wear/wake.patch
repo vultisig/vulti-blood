@@ -828,10 +828,10 @@ index a50e58f..a027f70 100644
  </manifest>
 diff --git a/android/watch/src/main/java/com/vulti/watch/Wake.kt b/android/watch/src/main/java/com/vulti/watch/Wake.kt
 new file mode 100644
-index 0000000..fa986a7
+index 0000000..869c88a
 --- /dev/null
 +++ b/android/watch/src/main/java/com/vulti/watch/Wake.kt
-@@ -0,0 +1,160 @@
+@@ -0,0 +1,163 @@
 +// The phone is asking while this app is closed (docs/SPEC.md 6.35, "Showing
 +// Vulti"). The phone advertises [ASK] by Bluetooth LE; the system scans for
 +// it, so the app need not run. That only wakes this: a short job links to the
@@ -932,8 +932,11 @@ index 0000000..fa986a7
 +        pace.tidy(now)
 +        if (!able(c) || !pace.may(now)) return
 +        pace.tried(now)
-+        val r = jobs.schedule(JobInfo.Builder(JOB, ComponentName(c, WakeJob::class.java)).setExpedited(true).build())
-+        Log.i(TAG, if (r == JobScheduler.RESULT_SUCCESS) "wake: heard" else "wake: heard, no job")
++        fun job() = JobInfo.Builder(JOB, ComponentName(c, WakeJob::class.java))
++        // Android gives an app only so many minutes of expedited jobs a day, and refuses one after: then an ordinary one, due now.
++        val at = jobs.schedule(job().setExpedited(true).build()) == JobScheduler.RESULT_SUCCESS
++        val late = !at && jobs.schedule(job().setOverrideDeadline(0).setPriority(JobInfo.PRIORITY_HIGH).build()) == JobScheduler.RESULT_SUCCESS
++        Log.i(TAG, if (at) "wake: heard" else if (late) "wake: heard, an ordinary job" else "wake: heard, no job")
 +    }
 +
 +    // ------------------------------------------------------------- the notice
@@ -950,8 +953,8 @@ index 0000000..fa986a7
 +        val wiped = PendingIntent.getBroadcast(c, 0, Intent(c, WakeReceiver::class.java).setAction(WIPED).setIdentifier(id).putExtra(ID, id), once)
 +        fun base() = Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_launcher_monochrome)
 +        n.notify(NOTE, base().setContentTitle(line).setContentText(tr("Tap to approve"))
-+            // A small screen cuts the title: the whole of it here.
-+            .setStyle(Notification.BigTextStyle().bigText(line + ". " + tr("Tap to approve"))).setContentIntent(open).setDeleteIntent(wiped)
++            // No longer text to unfold: Wear OS would show that at the first tap, and open nothing.
++            .setContentIntent(open).setDeleteIntent(wiped)
 +            .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(base().setContentTitle(c.applicationInfo.loadLabel(c.packageManager)).build())
 +            .setCategory(Notification.CATEGORY_REMINDER).setLocalOnly(true).setOnlyAlertOnce(true).setAutoCancel(true).setTimeoutAfter(ms).build())
 +    }

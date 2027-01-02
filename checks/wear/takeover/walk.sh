@@ -27,6 +27,7 @@ notice() { for _ in $(seq 120); do has "$(w 'dumpsys notification --noredact')" 
 closed() { # NAME: Home on the watch, an ask, the notice, a tap on it
     t=$(date +%s%N); unlock "$1" || return 1; t=$(date +%s%N); notice || { wrong "$1: no notice"; on $WA logcat -d -s Vulti | tail -20; return 1; }; right "$1: the notice after $((($(date +%s%N) - t) / 1000000)) ms"
     tapped "$1" || { wrong "$1: the notice could not be tapped"; watch open > /dev/null; return 1; }; opened "$1"; }
+words() { w 'uiautomator dump /sdcard/n.xml > /dev/null 2>&1; cat /sdcard/n.xml' | python3 -c 'import re,sys; print("      after the tap: " + "; ".join(x for x in re.findall(r"(?:text|content-desc)=\"([^\"]+)\"", sys.stdin.read()))[:300])'; }
 seen() { w 'uiautomator dump /sdcard/n.xml > /dev/null 2>&1; cat /sdcard/n.xml' | python3 -c 'import re,sys
 t = sys.stdin.read()
 for n in re.findall(r"<node [^>]*>", t):
@@ -35,11 +36,11 @@ for n in re.findall(r"<node [^>]*>", t):
         b = list(map(int, re.findall(r"\d+", g("bounds")))); print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2); break
 else: print("the screen: " + "; ".join(x for x in re.findall(r"(?:text|content-desc)=\"([^\"]+)\"", t))[:200], file=sys.stderr)'; }
 tapped() { # the notice where the watch shows it: over the watch face, or, once that is gone, in its list, which comes from below
-    for i in 1 2 3 4 5 6; do at=$(seen) || return 1; [ -z "$at" ] || { [ $i = 1 ] && say "    the notice stands on the screen by itself" || say "    the notice is in the watch's list"; w "input tap $at; sleep 1"; has "$(w 'dumpsys window' | grep mCurrentFocus)" $P && return 0; continue; }
+    for i in 1 2 3 4 5 6; do at=$(seen) || return 1; [ -z "$at" ] || { [ $i = 1 ] && say "    the notice stands on the screen by itself" || say "    the notice is in the watch's list"; w "input tap $at; sleep 1.5"; has "$(w 'dumpsys window' | grep mCurrentFocus)" $P && { [ $i = 1 ] && right "$1: one tap opens the app"; return 0; }; words; continue; }
         [ $((i % 2)) = 0 ] && w 'input keyevent HOME; sleep 1' || w 'input swipe 227 440 227 60 200; sleep 1'; done; return 1; }
 on $WA shell dumpsys battery unplug > /dev/null   # a watch on its charger shows a notice otherwise
 for n in $(seq "${ASKS:-10}"); do w 'input keyevent HOME; sleep 2'; closed "closed-$n"; done; w 'input keyevent HOME'
-say "the watch started again, its app not opened"; on $WA reboot; sleep 5; on $WA wait-for-device; until [ "$(w getprop sys.boot_completed)" = 1 ]; do sleep 1; done; ready $WA; sleep 20; on $WA shell dumpsys battery unplug; closed restarted
+say "the watch started again, its app not opened"; on $WA reboot; sleep 5; on $WA wait-for-device; until [ "$(w getprop sys.boot_completed)" = 1 ]; do sleep 1; done; ready $WA; sleep 20; on $WA shell dumpsys battery unplug; closed restarted; w 'dumpsys jobscheduler' | grep -iE "org.vulti.app.*(quota|bucket|ej)|standby.*org.vulti" | head -8
 say "26.9 back on the watch"; put $WA watch-269 -d; share share-3; watch open 'see Ready 60' list; unlock back-watch && opened back-watch
 watch open 'tap Stop being a co-signer' 'see Stop helping* 20' 'tap Stop' 'see Add on your phone 30' && right "26.9 stops, and helps none" || wrong "26.9 after Stop"; kept | sed 's/^/    watch: /'
 finish
