@@ -2872,6 +2872,9 @@ known to the Mac session.** The number is still 26.46 (4422): tell builds apart 
   once. 27.5 is built for the Android test app and as the Mac's practice build (gold), neither installed. Open: the three on a
   Mac with a person; the practice build's pages.
 
+- **205**, 2027-01-02: `sizes-27-6.md`. The Mac app 19,429,162 bytes (26.9: 103,107,318), 5.3 times smaller; .dmg 12,091,445;
+  AutoFill 515,550 (26,714,403). Larger than in 26.9: Safari's extension and the two helpers.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
