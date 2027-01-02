@@ -1,0 +1,51 @@
+namespace sync
+/// 0: the document; 1: and the digits; 2: and memory of their size zeroed in their place; 3: and the names in a map; 4: whole.
+@export("vy_part")
+pub fn vy_part(part: i64, b: [u8]) -> u64 {
+    if part == 4 { return if VaultLog.parse(b) is .Some(l) { l.len() } else { 0 } }
+    let doc = sync.vault.shares.sjson.Doc.parse(b, sync.vault.shares.sjson.Limits {}) ?? { return 0 }
+    if part == 0 { return 1 }
+    let m = doc.root().fields(LOG) ?? { return 0 }
+    let v = m[0] ?? { return 0 }
+    let it = v.members()
+    let c = 0u64
+    if part == 3 {
+        let map: std.BTreeMap<str, Held> = std.BTreeMap.new()
+        while it.next(v) is .Some(x) { map.insert(x.name.own() ?? "", Held { b: [], bytes: true }) }
+        return map.len()
+    }
+    if part == 5 {
+        let all: Vec<Vec<u8>> = Vec.with_capacity(v.len())
+        while it.next(v) is .Some(x) { let raw = x.value.raw(); all.push(std.Vec.with_capacity(raw.len() / 2)) }
+        return all.len()
+    }
+    if part == 2 {
+        let all: Vec<Vec<u8>> = Vec.with_capacity(v.len())
+        while it.next(v) is .Some(x) { let raw = x.value.raw(); all.push(std.Vec.zeroed_u8(raw.len() / 2)) }
+        return all.len()
+    }
+    if part == 9 {
+        let all: Vec<Held> = Vec.with_capacity(v.len())
+        let one: [u8; 8192] = [0; 8192]
+        while it.next(v) is .Some(x) { let raw = x.value.raw(); let n = (raw.len() - 2) / 2; if n <= 8192 && undigits(mut one[0..n], raw[1..raw.len() - 1]) { all.push(Held { b: one[0..n].to_vec(), bytes: true }) } }
+        return all.len()
+    }
+    if part == 7 {
+        let all: Vec<str> = Vec.with_capacity(v.len())
+        while it.next(v) is .Some(x) { all.push(x.name.own() ?? "") }
+        return all.len()
+    }
+    if part == 8 {
+        let all: Vec<(str, Held)> = Vec.with_capacity(v.len())
+        while it.next(v) is .Some(x) { let raw = x.value.raw(); all.push((x.name.own() ?? "", Held.of_digits(raw[1..raw.len() - 1]) ?? Held { b: [], bytes: true })) }
+        return all.len()
+    }
+    if part == 6 {
+        let one = std.Vec.zeroed_u8(4096)
+        while it.next(v) is .Some(x) { let raw = x.value.raw(); if undigits(mut one[0..(raw.len() - 2) / 2], raw[1..raw.len() - 1]) { c += 1 } }
+        return c
+    }
+    let all: Vec<Held> = Vec.with_capacity(v.len())
+    while it.next(v) is .Some(x) { let raw = x.value.raw(); if Held.of_digits(raw[1..raw.len() - 1]) is .Some(h) { all.push(h) } }
+    all.len()
+}
