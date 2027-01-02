@@ -62,6 +62,14 @@ def gone(word, wait=120):
     fail(f"{word} is still there after {wait} s")
 
 
+def keep():
+    """Android's own "where to": its SAVE, in Downloads where it opens in a place that takes nothing."""
+    time.sleep(3)
+    for w, _, (x, y), on in screen():
+        if re.fullmatch("(?i)save", w) and not on: tap("Show roots"); tap("Downloads"); break
+    tap("(?i)save", wait=60); time.sleep(4)
+
+
 PICTURE = r"Photo taken .*|.*\.(jpe?g|png)|.*\.(jpe?g|png), .*"
 def choose(wait):
     """The kept picture in Android's own chooser, whichever it shows; then the app's page is waited for by the caller."""
@@ -78,9 +86,9 @@ for _ in range(3):
 else: tap("Add vault")
 tap(r"This device and a picture key.*"); tap("Continue"); field("Vault name", "first test vault"); field("Vault name again", "first test vault"); tap("Create vault")
 see("Upload a picture", wait=240); tap("Mountain lake picture 1"); say("the key is being hidden in the picture")
-see("Save image", wait=1200); tap("Save image"); time.sleep(6); tap("Save to Files"); tap("(?i)save", wait=60); time.sleep(4); tap("Next", wait=60, down=True)
+see("Save image", wait=1200); tap("Save image"); time.sleep(6); tap("Save to Files"); keep(); tap("Next", wait=60, down=True)
 say("the copy is being read"); choose(1200)
-if see("Lock", "Done", "Continue", "Open vault", wait=1200) != "Lock": tap("Done", "Continue", "Open vault"); see("Lock", wait=120)
+see("Save a backup.*", wait=1200); say("the key opens it"); tap("Save a backup.*", down=True); keep(); tap("Not now", wait=180, down=True); see("Add", wait=120)
 say("THE VAULT IS MADE, ITS KEY CHECKED")
 tap("Add"); tap("Login"); field("Site", "one"); field("Username", "zoe"); field("Password", "Testpass123"); tap("Save"); gone("Username"); see(r"one(\b.*)?", wait=120); say("THE LOGIN IS SAVED")
 tap("Lock"); tap("Unlock"); choose(1200); find(["Vault name"], 1200); field("Vault name", "first test vault"); tap("Open"); gone("Vault name", 600); see(r"one(\b.*)?", wait=300); say("UNLOCKED WITH ITS KEY, THE LOGIN IS THERE")
