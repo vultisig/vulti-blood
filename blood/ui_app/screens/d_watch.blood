@@ -428,6 +428,7 @@ pub fn ask_watch(mut s: app.App, name: str) -> bool needs { app.device.Disk, app
 /// Somebody unlocks here, or wants a code, and the watch app is away. It is called for a while, before it is known which vault that opens, and the same for
 /// each: what is on the air (Android), or goes to the watch's app (iOS, WatchSeam.m), says that this phone asks. Until its link is there nothing else is said.
 pub fn call_watch(mut s: app.App) {
+    if !calls_for_code(s) && s.system.watch.any { s.system.watch.lap_press() }
     if !s.words.os.phone() || s.system.watch.phone.is_empty() || !s.system.watch.any || s.system.watch.here { return }
     // An Apple Watch that is in front is asked, and not told.
     if s.words.os == .Ios && (s.system.watch.here || !(s.system.watch.paired && s.system.watch.installed)) { return }
@@ -762,6 +763,7 @@ fn help_step(mut s: app.App) -> Option<app.cosigners.Entry> needs { app.link.Lin
 /// What the watch and the other device have said since, and whose time is over.
 fn wrist_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, app.Worker, key_shares.Vc } {
     s.system.watch.moved = false
+    if s.open.there() && s.system.watch.laps.open == 0 { if s.system.watch.laps.answer != 0 { s.system.watch.laps.open = watch_now(s) } else { s.system.watch.laps = app.Laps {} } }
     if s.system.watch.wake != 0 && watch_now(s) >= s.system.watch.wake { s.system.watch.wake = 0 }
     end_left(mut s)
     link_round(mut s)
