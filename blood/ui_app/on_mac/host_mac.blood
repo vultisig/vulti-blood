@@ -133,6 +133,7 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
             .Device => told(ui_shell.words.device())
             .Person => told(ui_shell.words.person())
             .LookCopy { name, bytes } => if temp.is_empty() { .No } else if app.looks.put(temp, name, bytes) is .Some(path) { .Text { text: path } } else { .No }
+            .LetGo => .Yes
             .LookGone => yes(temp.is_empty() || app.looks.clear(temp))
             .Remind { oldest, now, body } => { ui_shell.reminder.reschedule(oldest, now, body); .Yes }
             .Flag { key } => yes(ui_shell.settings.Settings {}.yes(key) ?? false)

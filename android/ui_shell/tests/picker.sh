@@ -10,6 +10,7 @@ cat >Phone.java <<'JAVA'
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.io.IOException;
 class Phone {
     static class Queue {
         ArrayDeque<Runnable> tasks = new ArrayDeque<>();
@@ -27,11 +28,12 @@ class Phone {
     static class Main {
         int code, closed, launches;
         Intent launched;
-        boolean noImages, noDocuments;
+        boolean noImages, noDocuments, noWifi;
         boolean reject, ending;
         void startActivityForResult(Intent i, int n) {
             launches++;
             if (reject) throw new SecurityException();
+            if (noWifi) throw new ActivityNotFoundException();
             if (noImages && MediaStore.ACTION_PICK_IMAGES.equals(i.getAction())) {
                 code = n;
                 throw new ActivityNotFoundException();
@@ -56,6 +58,9 @@ class Phone {
         Intent setType(String type) { mime = type; return this; }
         Intent putExtra(String key, Object value) { extras.put(key, value); return this; }
         Uri getData() { return new Uri(); }
+        ArrayList<?> sent; ArrayList<Integer> results;
+        Intent putParcelableArrayListExtra(String k, ArrayList<?> v) { assert k.equals("list"); sent = v; return this; }
+        ArrayList<Integer> getIntegerArrayListExtra(String k) { assert k.equals("results"); return results; }
         ClipData getClipData() { return new ClipData(); }
     }
     static class ActivityNotFoundException extends RuntimeException {}
@@ -64,6 +69,8 @@ class Phone {
         static final String ACTION_PICK_IMAGES = "photos", EXTRA_PICK_IMAGES_MAX = "limit";
         static int getPickImagesMaxLimit() { assert Build.VERSION.SDK_INT >= 33; return 3; }
     }
+    static class Settings { static final String ACTION_WIFI_ADD_NETWORKS = "wifi", EXTRA_WIFI_NETWORK_LIST = "list", EXTRA_WIFI_NETWORK_RESULT_LIST = "results"; static final int ADD_WIFI_RESULT_SUCCESS = 0, ADD_WIFI_RESULT_ADD_OR_UPDATE_FAILED = 1, ADD_WIFI_RESULT_ALREADY_EXISTS = 2; }
+    record WifiNetworkSuggestion(String ssid, String pass) { static class Builder { String s, p; Builder setSsid(String x) { s = x; return this; } Builder setWpa2Passphrase(String x) { if (!StandardCharsets.US_ASCII.newEncoder().canEncode(x)) throw new IllegalArgumentException(); p = x; return this; } WifiNetworkSuggestion build() { return new WifiNetworkSuggestion(s, p); } } }
     static class Uri { Uri getUri() { return this; } }
     static class ClipData {
         int getItemCount() { return 7; }
@@ -74,19 +81,22 @@ class Phone {
     }
     static Main front;
     static Object view;
-    static String text(byte[] b) { return "sample.txt"; }
+    static String text(byte[] b) { return b.length == 0 ? "sample.txt" : new String(b, StandardCharsets.UTF_8); }
     static String called(Object u) { return "sample.txt"; }
     static final byte SAVE = 2;
     static int writes;
-    static void write(Object u, byte[] b) { assert b[0] == 7; writes++; }
+    static void fill(Object u, byte[] b) throws IOException { assert b[0] == 7; writes++; }
     // Whether a key's copy counts is key-copies.sh's.
     static boolean taken(Uri u, byte[] b) { return false; }
     static boolean same(Uri u, byte[] b) { return false; }
+    // What can be deleted, and when, is key-copies.sh's.
+    static String listed(Uri u) { return "1/sample.csv"; }
     static byte[] keyKept(Uri u, byte[] b) { return said(SAVED, "", new byte[0]); }
     static void tell(int code) {}
 JAVA
 sed -n '/^    private static final java.util.regex.Pattern ONLY =/p; /^    static final byte NO =/p; /^    static final int RANG =/p; /^    private static final byte YES =/p; /^    static void end(Main /p; /^    private static void wipe(/p; /^    private static byte\[\] bytes(/p; /^    private static final HashMap<Long, byte\[\]> came/,/^    private interface Work /p; /^    private interface Then /,/^    private static void pick(long /{ /^    private static void pick(long /!p; }' "$src" >>Phone.java
 sed -n '/^    private static Intent imageDocuments(/,/^    private static byte.* photoBatch(/{ /^    private static byte.* photoBatch(/!p; }' "$src" >> Phone.java
+sed -n '/^    private static void join(long /,/^    }/p; /^    private static boolean joined(int /p' "$src" | sed 's/android\.net\.wifi\.//g' >> Phone.java
 echo '    static void save(long n, byte[] b) { byte[] a = {}; switch (SAVE) {' >>Phone.java
 sed -n '/^            case SAVE: {/,/^            }/p' "$src" >>Phone.java
 cat >>Phone.java <<'JAVA'
@@ -141,6 +151,27 @@ cat >>Phone.java <<'JAVA'
             else assert answer[0] == CANCELLED || answer[0] == FAILED;
         }
         main.reject = beside.reject = false;
+        // Join: what Android's page gets and what its answer means; nobody's word is said of a no, and the password's bytes are wiped.
+        for (String mode : List.of("saved", "there", "failed", "no list", "no", "none of them", "open", "odd")) {
+            Main m = front = new Main();
+            m.noWifi = mode.equals("none of them");
+            byte[] pass = mode.equals("open") ? new byte[0] : bytes(mode.equals("odd") ? "é" : "made up words");
+            long n = ++last;
+            join(n, "Test net", pass);
+            for (byte b : pass) assert b == 0;
+            main.run();
+            if (!mode.equals("odd")) {
+                assert m.noWifi || m.launched.action.equals("wifi") && ((WifiNetworkSuggestion) m.launched.sent.get(0)).equals(new WifiNetworkSuggestion("Test net", mode.equals("open") ? null : "made up words"));
+                Intent r = new Intent("answer");
+                if (!mode.equals("no list")) r.results = new ArrayList<>(List.of(mode.equals("there") ? 2 : mode.equals("failed") ? 1 : 0));
+                if (!m.noWifi) back(m, m.code, mode.equals("no") ? 0 : 1, r);
+                beside.run();
+            }
+            byte[] a = answer(n);
+            byte want = switch (mode) { case "saved", "there", "open" -> YES; case "failed", "odd" -> NO; case "none of them" -> TEXT; default -> CANCELLED; };
+            assert a[0] == want && !picking(m) : mode;
+            if (want == TEXT) assert new String(a, 5, a.length - 5, StandardCharsets.UTF_8).equals("This phone can't add networks from apps");
+        }
         Main owner = front = new Main();
         save(30, new byte[]{7});
         main.run();

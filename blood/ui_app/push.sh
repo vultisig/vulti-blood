@@ -46,12 +46,15 @@ python3 "$here/symbols.py" || { echo "push: a symbol without a shape" >&2; exit 
 python3 "$root/checks/sh32.py" || { echo "push: a script that the sh of a Mac cannot read" >&2; exit 1; }
 # The file name of every package a release makes, without building one: one that release/check.py refuses stops here (release/file_names.py; under a second).
 python3 "$root/release/file_names.py" > "$ws.names" || { grep '^file_names' "$ws.names" >&2; echo "push: a release's package has a name that no release may have" >&2; exit 1; }
+# How large the packages are: none over 2 % larger than in the version before without a word why (release/sizes.py). And no packaging script keeps the crash text.
+python3 "$root/release/sizes.py" check || { echo "push: a package grew, or sizes.md is not the table's (release/sizes.py)" >&2; exit 1; }
+python3 "$root/checks/crash/text-broken.py" > "$ws.names" || { grep WRONG "$ws.names" >&2; echo "push: the crash text would be in a package (checks/crash/text-broken.py)" >&2; exit 1; }
 # A tree that is held goes out by its own word alone.
 sh "$root/checks/push-hold.sh" || { echo "push: a held tree may go out by another's word" >&2; exit 1; }
 # One place names the compiler, and everything that builds Blood refuses another (scripts/compiler-check.sh; seconds).
 sh "$root/scripts/compiler-check.sh" || { echo "push: something builds with another compiler than release/pins'" >&2; exit 1; }
-# Every icon and the app's own mark are Vulti Blood's red shield (decision 90): under a second.
-sh "$root/checks/brand.sh" || { echo "push: an icon that is not the red shield" >&2; exit 1; }
+# Every icon and the app's own mark are the released app's gold shield (decision 110): under a second.
+sh "$root/checks/brand.sh" || { echo "push: an icon that is not the gold shield, or a red that is left" >&2; exit 1; }
 # What the Windows runs compile first of all, against stand-ins: a call of system.c that has none there would end each of them in the build.
 bash "$root/checks/windows/activation.sh" || { echo "push: checks/windows/activation.sh" >&2; exit 1; }
 # Every text is in all ten languages. VULTI_SRC: the clone of the released app, beside Blood's.

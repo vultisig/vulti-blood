@@ -167,12 +167,18 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
             if !scripted && job is .BreachRange { prefix } { return app.phone_media.health_range(q, prefix) }
             if !scripted && job is .AskToNotify { return app.phone_media.ask_to_notify(q) }
             if !scripted && job is .Allow { what, ask, reason } { return app.phone_media.permit(q, what, ask, reason) }
+            if !scripted && job is .Join { ssid, password } {
+                let n = app.phone_media.join(q, ssid, password)
+                app.host.spent(move job)
+                return n
+            }
             if !scripted && job is .Camera { return app.phone_media.scan(q) }
             if !scripted && job is .CameraStop { camera } {
                 PhoneSheets.stop_camera(camera)
                 return app.phone_media.dispatched(q, true)
             }
             if !scripted && job is .Folder { ask } { return app.phone_media.folder(q, ask) }
+            if !scripted && job is .Trash { path, .. } { return app.phone_media.delete(q, path) }
             if !scripted && (job is .Write { .. } || job is .Where { .. }) { return app.phone_media.submit(q, move job) }
             if !scripted && ui_shell.jobs.is_list(job) { return app.phone_media.submit(q, move job) }
             if ui_shell.jobs.is_media(job) { return app.phone_media.submit(q, move job) }
@@ -206,6 +212,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
         app.host.plain(move a)
     }
     fn now(ask: app.host.Now) -> app.host.Said {
+        if ask is .Joins { if PhoneActions.joins() is .Some(can) { return if can { .Yes } else { .No } } }
         if ask is .Permits { return .Text { text: "network person fill codes" } }
         if media is .Some(q) {
             if !scripted && ask is .Remind { oldest, now, body } {
@@ -229,6 +236,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
                 if app.save_stage.look(temp, name, bytes) is .Some(path) { return .Text { text: path } }
                 return .No
             }
+            if !scripted && ask is .LetGo { app.phone_media.let_go(q); return .Yes }
             if ask is .LookGone { return if clear_previews() { .Yes } else { .No } }
         }
         if ask is .CameraSettings | .AppSettings {
@@ -870,7 +878,6 @@ fn paint_scanner(f: Front, mut v: ui.View<Msg>) {
 fn paint_phone(f: Front, mut v: ui.View<Msg>, native: bool) {
     if phone_scanner(f.s) { paint_scanner(f, mut v); return }
     let c = app.look.ink(f.s.dark, f.s.vaults.active)
-    if f.s.vaults.active > 1 { c.primary = app.sketch.vault_colour(f.s.vaults.active,f.s.dark) }
     let pad = ui.Insets { left: f.edge.left, top: f.edge.top, right: f.edge.right, bottom: f.edge.bottom }
     v.stack("phone", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(if native { ui.Color.clear() } else { c.surface }) }) }) { mut v =>
         if native {

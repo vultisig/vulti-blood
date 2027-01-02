@@ -14,13 +14,24 @@ import java.util.*;
 class Copies {
     /** An address; the same document may have several. */
     record Uri(String authority, String document, String path) { String getAuthority() { return authority; } String getPath() { return path; } }
-    static class DocumentsContract { static String getDocumentId(Uri u) { if (u.document==null) throw new IllegalArgumentException(); return u.document; } }
+    static class DocumentsContract { static String getDocumentId(Uri u) { if (u.document==null) throw new IllegalArgumentException(); return u.document; }
+        static boolean deleteDocument(Object r, Uri u) { if (stuck) return false; if (!lies) files.remove(key(u)); return true; } }
+    static boolean stuck, lies, offline, none, breaks, full;
     static final Map<String,byte[]> files=new HashMap<>();
     static final Set<String> shut=new HashSet<>();
     static String key(Uri u) { return u.authority+"/"+(u.document==null ? u.path : u.document); }
     static class Resolver { InputStream openInputStream(Uri u) throws IOException {
         if (shut.contains(key(u))) throw new SecurityException();
-        byte[] b=files.get(key(u)); if (b==null) throw new FileNotFoundException(); return new ByteArrayInputStream(b); } }
+        byte[] b=files.get(key(u)); if (b==null) throw new FileNotFoundException(); return new ByteArrayInputStream(b); }
+        OutputStream openOutputStream(Uri u, String how) throws IOException {
+            assert how.equals("wt");
+            if (shut.contains(key(u))) throw new SecurityException();
+            if (offline) throw new FileNotFoundException();
+            if (none) return null;
+            files.put(key(u), new byte[0]);
+            return new ByteArrayOutputStream() {
+                @Override public void write(byte[] b) throws IOException { super.write(b,0,breaks ? 1 : b.length); files.put(key(u), toByteArray()); if (breaks) throw new IOException(); }
+                @Override public void close() throws IOException { if (full) throw new IOException(); } }; } }
     static class App { Resolver getContentResolver() { return new Resolver(); } }
     static final App app=new App();
     static String called(Uri u) { return "Picture.png"; }
@@ -29,7 +40,7 @@ class Copies {
     static byte[] bytes(String s) { return s.getBytes(StandardCharsets.UTF_8); }
     static void wipe(byte[] b) { if (b!=null) Arrays.fill(b,(byte)0); }
 JAVA
-sed -n '/^    private static final byte YES =/p; /^    private static byte\[\] said(byte what, String/,/^    }/p; /^    private static byte\[\] whole(InputStream/,/^    }/p; /^    private static final java.util.LinkedHashMap<String, Uri> keys/p; /^    private static byte\[\] keyKept(Uri/p; /^    private static synchronized byte\[\] keyKept(/,/^    }/p; /^    private static String known(/,/^    }/p; /^    private static boolean same(/,/^    }/p; /^    private static boolean taken(/,/^    }/p; /^    private static final java.util.regex.Pattern ONLY =/p' "$src" >>Copies.java
+sed -n '/^    private static final byte YES =/p; /^    private static byte\[\] said(byte what, String/,/^    }/p; /^    private static byte\[\] whole(InputStream/,/^    }/p; /^    private static final java.util.LinkedHashMap<String, Uri> keys/p; /^    private static byte\[\] keyKept(Uri/p; /^    private static synchronized byte\[\] keyKept(/,/^    }/p; /^    private static String known(/,/^    }/p; /^    private static boolean same(/,/^    }/p; /^    private static boolean taken(/,/^    }/p; /^    private static final java.util.regex.Pattern ONLY =/p; /^    private static void fill(/,/^    }/p; /^    private static long listsEver;/p; /^    private static final HashMap<String, Uri> lists/p; /^    private static String listed(/,/^    }/p; /^    private static boolean deleted(/,/^    }/p' "$src" >>Copies.java
 cat >>Copies.java <<'JAVA'
     static String save(Uri u, byte[] b, boolean writes) {
         if (writes) files.put(key(u), b.clone());
@@ -37,8 +48,9 @@ cat >>Copies.java <<'JAVA'
         byte what=r.get(); byte[] n=new byte[r.getInt()]; r.get(n); byte[] rest=new byte[r.remaining()]; r.get(rest);
         return (what==CHECKED ? "checked " : what==SAVED ? "saved " : "? ")+new String(n)+"|"+new String(rest).replace("\n",",");
     }
+    static boolean fills(Uri u, byte[] b) { try { fill(u, b); return true; } catch (IOException | RuntimeException e) { return false; } }
     static void is(String got, String want) { assert got.equals(want) : got; }
-    public static void main(String[] a) {
+    public static void main(String[] a) throws Exception {
         byte[] key={1,2,3,4}, other={9,9,9};
         Uri one=new Uri("files","root:a/Picture.png","/document/1"), again=new Uri("files","root:a/Picture.png","/tree/x/document/1"), two=new Uri("files","root:a/Picture (1).png","/document/2"),
             cloud=new Uri("cloud","77","/document/77"), bare=new Uri("odd",null,"/some/where");
@@ -73,6 +85,29 @@ cat >>Copies.java <<'JAVA'
         shut.add(key(fresh)); assert !taken(fresh,key); size=7; assert taken(fresh,key); size=0; shut.remove(key(fresh));
         for (String n : new String[]{"Picture 4821.png","Picture.png","Picture 0000.jpg","Emergency code 4821.png","Emergency code.png","Vulti backup 2026-01-01 4821.vultibackup"}) assert ONLY.matcher(n).matches() : n;
         for (String n : new String[]{"Picture 482.png","Picture 48210.png","My Picture 4821.png","Picture 4821.png.png","Vulti passwords 2026-01-01.csv"}) assert !ONLY.matcher(n).matches() : n;
+        // A list of passwords: deleted by what the app was told, and only if it is gone.
+        Uri list=new Uri("files","list","/list"), other2=new Uri("files","list2","/list2");
+        files.put(key(list), key); files.put(key(other2), key);
+        String said1=listed(list), said2=listed(other2);
+        assert !said1.equals(said2) && said1.endsWith("/Picture.png");
+        assert !deleted("Picture.png") && !deleted("") && files.containsKey(key(list));
+        stuck=true; assert !deleted(said1); stuck=false; lies=true; assert !deleted(said1); lies=false;
+        assert deleted(said1) && !files.containsKey(key(list)) && files.containsKey(key(other2)) && !deleted(said1);
+        // Two of one name, the first deleted: a third takes nobody's place, also after all were let go.
+        Uri again1=new Uri("files","list3","/list3"); files.put(key(again1), key);
+        String said3=listed(again1); assert !said3.equals(said2) && !said3.equals(said1);
+        assert deleted(said2) && !files.containsKey(key(other2)) && files.containsKey(key(again1));
+        lists.clear(); String said4=listed(again1); assert !said4.equals(said3) && !deleted(said3) && deleted(said4);
+        // A document that will not open is whole, and stays: it may be the only good key. One that was cut goes.
+        Uri only=new Uri("cloud","only","/only");
+        files.put(key(only), key.clone());
+        offline=true; assert !fills(only,key); offline=false;
+        none=true; assert !fills(only,key); none=false;
+        shut.add(key(only)); assert !fills(only,key); shut.remove(key(only));
+        assert Arrays.equals(files.get(key(only)), key);
+        breaks=true; assert !fills(only,key) && !files.containsKey(key(only)); breaks=false;
+        full=true; assert !fills(only,key) && !files.containsKey(key(only)); full=false;
+        assert fills(only,key) && Arrays.equals(files.get(key(only)), key);
         System.out.println("Copies of a key: the same file twice, written over, two in a folder, no read access, deleted and another key passed");
     }
 }

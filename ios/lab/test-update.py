@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory() as folder:
         shutil.copyfile(stage / rel, tmp / rel)
     archive = tmp / "phone/libapp.a"
     archive.symlink_to(stage / "phone/libapp.a")
-    for rel in ["ios/lab/check-package.py", "ios/ui_shell/check-device.sh", "ios/ui_shell/main.m", "mac/ui-shell/keys/TestGroup.h", "release/names.py",
+    for rel in ["ios/lab/check-package.py", "ios/lab/names.py", "ios/ui_shell/check-device.sh", "ios/ui_shell/main.m", "mac/ui-shell/keys/TestGroup.h", "release/names.py",
                 "release/released.py", "release/released-names", "release/installed", "release/version", "release/capture", "blood/ui_app/core/own_name.blood"]:
         (tmp / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(repo / rel, tmp / rel)
@@ -43,6 +43,9 @@ with tempfile.TemporaryDirectory() as folder:
         ("xcode/Info.plist", "<key>VultiAppGroup</key>", "<key>VultiOtherGroup</key>"),
         (plist, f"{team}.{shared}", f"{team}.{bundle}.other"),
     ]
+    # A right that this build has not, and one that it does not speak of.
+    cases += [("xcode/App.entitlements", "<dict>\n", "<dict>\n\t<key>com.apple.developer.associated-domains</key>\n\t<array>\n\t\t<string>applinks:example.org</string>\n\t</array>\n"),
+              ("xcode/Info.plist", "<dict>\n\t<key>", "<dict>\n\t<key>VultiJoinsWifi</key>\n\t<string>no</string>\n\t<key>")]
     # One build's name in the other: the installed app's in the rehearsal of the update, and the rehearsal's in the installed app.
     other = "org.vulti.blood" if bundle != "org.vulti.blood" else "org.vulti.blood.upgrade"
     cases += [(entry, f'service: "{shared}"', f'service: "{other}.shared"'), (plist, f"<string>group.{shared}<", f"<string>group.{other}.shared<"),

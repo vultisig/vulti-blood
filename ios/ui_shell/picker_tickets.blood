@@ -5,7 +5,7 @@ namespace app.phone_media
 /// keep what the person asks for now from coming.
 fn taken(q: Queue) -> bool needs { app.PhoneSheets } {
     let .Some(p) = q.inbox.with_mutex({ mut box => box.sheet }) else { return false }
-    if p.kind == .Notify || p.kind == .Permit || p.kind == .Network { stop_sheet(q, p.ticket, true); return false }
+    if p.kind == .Notify || p.kind == .Permit || p.kind == .Network || p.kind == .Join { stop_sheet(q, p.ticket, true); return false }
     true
 }
 
@@ -89,6 +89,7 @@ pub fn stop_sheet(q: Queue, ticket: u64 = 0, cancelled: bool = false) needs { ap
             .Notify => { let _ = app.PhoneSheets.authorization(p.handle, true) }
             .Permit => { let _ = app.PhoneSheets.permitted(p.handle, true) }
             .Network => { let _ = app.PhoneSheets.heard(p.handle, true) }
+            .Join => { if move app.PhoneSheets.joined(p.handle, true) is .Some(a) { app.host.plain(move a) } }
             .Camera => app.PhoneSheets.abandon(p.handle)
             .Save => if cleanup { app.PhoneSheets.stop_save(p.handle) }
             .Document => app.PhoneSheets.stop_file(p.handle)
@@ -114,9 +115,11 @@ pub fn poll(q: Queue, ticket: u64) -> Option<ui_shell.jobs.Answer> needs { app.P
     }
     let current = q.inbox.with_mutex({ mut box => box.sheet })
     if current is .Some(p) && p.ticket == ticket {
-        if p.kind == .Camera || p.kind == .Notify || p.kind == .Permit || p.kind == .Network {
+        if p.kind == .Camera || p.kind == .Notify || p.kind == .Permit || p.kind == .Network || p.kind == .Join {
             let answer: Option<ui_shell.jobs.Answer> = if p.kind == .Camera {
                 app.PhoneSheets.started(p.handle)
+            } else if p.kind == .Join {
+                app.PhoneSheets.joined(p.handle, false)
             } else if p.kind == .Permit {
                 match app.PhoneSheets.permitted(p.handle, false) { .None => .None, .Some(ok) => if ok { .Some(.Yes) } else { .Some(.No) } }
             } else if p.kind == .Network {
@@ -147,8 +150,9 @@ pub fn poll(q: Queue, ticket: u64) -> Option<ui_shell.jobs.Answer> needs { app.P
         }
         if p.kind == .Document || p.kind == .Save {
             let .Some(a) = move app.PhoneSheets.file(p.handle) else { return .None }
+            let right = app.PhoneSheets.right(p.handle)
             stop_sheet(q, ticket)
-            return .Some(move a)
+            return .Some(with_right(q, move a, right))
         }
         if p.kind == .Preview {
             if !app.PhoneSheets.closed(p.handle) { return .None }
@@ -206,6 +210,16 @@ pub fn permit(q: Queue, what: ui_shell.jobs.Permission, ask: bool, reason: str) 
     let ticket = reserve(q)
     let kind: SheetKind = if what == .Network { .Network } else { .Permit }
     q.inbox.with_mutex { mut box => box.sheet = .Some(Presented { ticket, handle, kind }) }
+    ticket
+}
+
+/// iOS's question whether the app may join a network. One at a time, as every sheet.
+pub fn join(q: Queue, ssid: str, password: str) -> u64 needs { app.PhoneSheets } {
+    if ssid.is_empty() || taken(q) { return 0 }
+    let handle = app.PhoneSheets.join(ssid, password)
+    if handle == 0 { return dispatched(q, false) }
+    let ticket = reserve(q)
+    q.inbox.with_mutex { mut box => box.sheet = .Some(Presented { ticket, handle, kind: .Join }) }
     ticket
 }
 

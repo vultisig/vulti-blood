@@ -20,7 +20,8 @@ pub enum Job {
     /// A picture straight into the phone's gallery, with nothing asked: Yes or Failed. Only a phone has it. `bytes` are wiped here afterwards.
     ToPhotos { name: str, bytes: Vec<u8> }
     /// Yes or No: No means that it is where it was.
-    Trash { path: str }
+    /// `path`: as a `Saved` or a `File` gave it. `place`: an iPhone's own, a bookmark of the file that the shell kept in memory (`PhoneSheets.right`).
+    Trash { path: str, place: Vec<u8> = [] }
     /// Over the last one of that name in the kept folder: Yes or No. `bytes` are wiped here afterwards.
     Write { bookmark: Vec<u8>, name: str, bytes: Vec<u8> }
     /// Where a kept folder is now: Text or No.
@@ -61,7 +62,7 @@ pub enum Job {
     /// Failed. The token is spent either way.
     Exchange { token: Vec<u8> }
     /// Joins a Wi-Fi network; no password: an open one. Yes once it is connected; else Text, why not: words of the app's tables, and after a line feed what stands
-    /// in for their {0}, if anything does. Up to twenty seconds. `password` is wiped here. Where `Now.Joins` says so; never on a Mac.
+    /// in for their {0}, if anything does. On a phone the system asks first: Cancelled, and Text as it is to be said. Up to twenty seconds, or as long as the person takes. `password` is wiped here. Where `Now.Joins` says so; never on a Mac.
     Join { ssid: str, password: str }
     /// Touch ID or the password: Allowed or No.
     Touch { reason: str }
@@ -229,7 +230,7 @@ fn done(move job: Job, gone: ui_shell.wait.Semaphore, bell: Option<ui_shell.bell
             match how { .Saved => saved(name,path,bytes), .Cancelled => .Cancelled, .Failed => .Failed, .Taken => .Taken }
         }
         .ToPhotos { name: _, bytes } => { let b = move bytes; b.zeroize(); .Failed }
-        .Trash { path } => yes(ui_shell.kept.Files.trash(path))
+        .Trash { path, place: _ } => yes(ui_shell.kept.Files.trash(path))
         .Write { bookmark, name, bytes } => {
             defer bytes.zeroize()
             yes(ui_shell.kept.Files.write(bookmark, name, bytes))

@@ -3,7 +3,7 @@
  * the relays (.128/25), addresses that are nobody's (RFC 5737). In order, none lost, no limit to the rate but this program's.
  *     cc -O2 -o wire6 wire6.c;  wire6 A_B_US D_R_US NETNS_A NETNS_B NETNS_C [NETNS_D] NETNS_R CUT      one way each, in microseconds; a file of a namespace: /proc/PID/ns/net or /run/netns/NAME
  * A file of 64 bytes may say what is cut, and is read for each packet: for device i (0 to 3) at 16 * i: 0 all of it, 1 tailcat's relay (.130), 2 iroh's (.131 to .134), 3 UDP, 4 to 6 what it
- * has with device 0 to 2, 9 with 3, 7 a packet of so many in 256 is lost, 8 its packets are kept back so many times 10 ms more. What is cut is dropped and nobody is told. Not 0: cut.
+ * has with device 0 to 2, 9 with 3, 7 a packet of so many in 256 is lost, 8 its packets are kept back so many times 10 ms more, 10 no more than so many times 10 KB a second each way with each other device, 11 the same in KB (what is on its way then goes too as 0 is set). What is cut is dropped and nobody is told. Not 0: cut.
  * Each device's queue holds 64 MB of packets; more are dropped, and said at the end (SIGTERM). Says "up" once the four are there. */
 #define _GNU_SOURCE
 #include <arpa/inet.h>
@@ -24,7 +24,7 @@
 #include <unistd.h>
 #define SLOTS 32768
 struct pkt { unsigned long long at; unsigned short n; unsigned char b[1600]; };
-struct q { struct pkt *p; unsigned head, tail; } line[5][5];
+struct q { struct pkt *p; unsigned head, tail; unsigned long long clear; } line[5][5];
 static unsigned long long dropped, passed, lost; static volatile int stop;
 static void quit(int s) { (void)s; stop = 1; }
 static unsigned long long us(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000000ull + t.tv_nsec / 1000; }
@@ -41,6 +41,7 @@ static int tun(const char *ns, const char *ip) {
     close(s); return f;
 }
 static const unsigned char *cut; static unsigned long long rnd = 88172645463325252ull;
+#define SLOWED(i) (cut[16 * (i) + 11] ? cut[16 * (i) + 11] : 10u * cut[16 * (i) + 10])   // KB a second: a byte in so many ms
 static int R; // the relays' place: after the devices
 static int lot(void) { rnd ^= rnd << 13; rnd ^= rnd >> 7; rnd ^= rnd << 17; return rnd >> 32 & 255; }
 // What device i says of a packet between it and `k`, whose address ends in `r`.
@@ -63,11 +64,14 @@ int main(int c, char **v) {
             int k = b[19] >= 128 ? R : b[19] >> 5; if (k == i || (k < 4 && k > R)) continue;
             if (stops(i, k, b[19], b[9] == 17) || stops(k, i, b[15], b[9] == 17)) { lost++; continue; }
             struct q *q = &line[i][k]; if (q->tail - q->head == SLOTS) { dropped++; continue; }
-            struct pkt *p = &q->p[q->tail++ % SLOTS]; p->at = us() + (i == R || k == R ? dr : ab) + (cut ? 10000ull * ((i < R ? cut[16 * i + 8] : 0) + (k < R ? cut[16 * k + 8] : 0)) : 0); p->n = n; memcpy(p->b, b, n);
+            struct pkt *p = &q->p[q->tail++ % SLOTS]; unsigned a_ = cut && i < R ? SLOWED(i) : 0, b_ = cut && k < R ? SLOWED(k) : 0, rate = !a_ ? b_ : !b_ || a_ < b_ ? a_ : b_;
+            unsigned long long at = us(); if (rate) { if (q->clear > at) at = q->clear; at += n * 1000ull / rate; q->clear = at; }
+            p->at = at + (i == R || k == R ? dr : ab) + (cut ? 10000ull * ((i < R ? cut[16 * i + 8] : 0) + (k < R ? cut[16 * k + 8] : 0)) : 0); p->n = n; memcpy(p->b, b, n);
         }
         now = us();
         for (int i = 0; i <= R; i++) for (int k = 0; k <= R; k++) { struct q *q = &line[i][k];
             while (q->head != q->tail) { struct pkt *p = &q->p[q->head % SLOTS]; if (p->at > now) { if (p->at < next) next = p->at; break; }
+                if (cut && ((i < R && SLOWED(i) && cut[16 * i]) || (k < R && SLOWED(k) && cut[16 * k]))) { lost++; q->head++; continue; }
                 if (write(fd[k], p->b, p->n) < 0) dropped++; else passed++;
                 q->head++; } }
         if (any) continue;

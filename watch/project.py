@@ -3,15 +3,18 @@
 Blood core, under the experiment's own names. The iPhone app keeps the Rust core: the two cores
 then talk to each other. Called by drop-in.sh; changes text only and stops when a place is not as it knows it.
 
-  project.py <checkout> [--floor 10.4] [--rust]     --rust: own names only, the watch keeps the Rust core (to compare)
+  project.py <checkout> [--floor 10.4] [--rust] [--id ID --name NAME]
+      --rust: the released watch app as it is, under the names of this build: its own core and its own floor
+      --id, --name: of the iPhone app that it goes with. Else org.vulti.blood, and with VB_TRIAL or REPLACES_RELEASED what release/names.py says
 
 - The watch target alone takes bindings/blood/vulti_ffi.swift and bindings/blood/VultiBloodWatch.xcframework,
   in project.yml and in Vulti.xcodeproj. No file of apple/Watch changes but for its names.
 - Both apps have the version and the build of release/version.
-- org.vulti.app -> org.vulti.blood and the like (reports/handoff/mac/APP-IDENTITY.md), in all that the
-  iPhone and watch apps are made of. It ends by looking for what is left.
+- org.vulti.app -> the iPhone app's id, in all that the iPhone and watch apps are made of; it ends by looking for what is left. THE WATCH'S KEY SERVICE
+  GOES WITH THE ID: `<id>.watch`, as 26.9 has org.vulti.app.watch. Its share of the vault is found by that name alone: under another one an update finds
+  none, and the watch has to be added again. So the released app's id keeps the released app's name, and the rehearsal's is that of checks/upgrade/scratch.py.
 """
-import re, sys
+import os, re, sys
 from pathlib import Path
 
 args = [a for a in sys.argv[1:]]
@@ -20,12 +23,25 @@ if rust: args.remove("--rust")
 floor = "10.4"
 if "--floor" in args:
     i = args.index("--floor"); floor = args[i + 1]; del args[i:i + 2]
-if len(args) != 1: sys.exit(__doc__)
+given = {}
+for k in ("--id", "--name"):
+    if k in args: i = args.index(k); given[k] = args[i + 1]; del args[i:i + 2]
+if len(args) != 1 or len(given) == 1: sys.exit(__doc__)
 apple = Path(args[0]) / "apple"
 die = lambda s: sys.exit(f"project: {s}")
 yml, pbx = apple / "project.yml", apple / "Vulti.xcodeproj/project.pbxproj"
 y, p = yml.read_text(), pbx.read_text()
-if "org.vulti.blood" in p: die("this checkout was changed already: take a fresh one")
+THEIRS = "org.vulti.app"
+if THEIRS + ".watch;" not in p or "B100D0" in p: die("this checkout was changed already: take a fresh one")
+if given: ID, NAME = given["--id"], given["--name"]
+elif os.environ.get("REPLACES_RELEASED") == "yes" or os.environ.get("VB_TRIAL"):
+    sys.dont_write_bytecode = True; sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "release"))
+    import names
+    ID, NAME = (names.names("ios", k)[k] for k in ("PHONE_ID", "NAME"))
+else: ID, NAME = "org.vulti.blood", "Vulti Blood"
+# One without the other would be a wrong app over the right one, or the right names in a test.
+if (ID == THEIRS) != (os.environ.get("REPLACES_RELEASED") == "yes"): die(f"the id {ID} does not go with REPLACES_RELEASED={os.environ.get('REPLACES_RELEASED', '')}")
+if not re.fullmatch(r"[A-Za-z0-9.-]+", ID) or not re.fullmatch(r"[A-Za-z0-9 ]+", NAME): die(f"no id and name: {ID!r}, {NAME!r}")
 
 
 def once(text, old, new, what, times=1):
@@ -71,7 +87,7 @@ WAS = r'''"\(i?["CFBundleShortVersionString"] as? String ?? "?") (\(i?["CFBundle
 home.write_text(once(home.read_text(), "return " + WAS, 'return i?["CFBundleShortVersionString"] as? String ?? "?"', "WatchHome.swift, the version"))
 
 # ---------------------------------------------------------------- names
-RENAME = [("org.vulti.app", "org.vulti.blood"), ("org.vulti.otpauth", "org.vulti.blood.otpauth")]
+RENAME = [] if ID == THEIRS else [(THEIRS, ID), ("org.vulti.otpauth", ID + ".otpauth")]
 
 
 def renamed(s):
@@ -79,7 +95,7 @@ def renamed(s):
     return s
 
 
-yml.write_text(once(renamed(y), "CFBundleDisplayName: Vulti\n", "CFBundleDisplayName: Vulti Blood\n", "the display names", y.count("CFBundleDisplayName: Vulti\n")))
+yml.write_text(once(renamed(y), "CFBundleDisplayName: Vulti\n", f"CFBundleDisplayName: {NAME}\n", "the display names", y.count("CFBundleDisplayName: Vulti\n")))
 pbx.write_text(renamed(p))
 own = ["Phone", "Watch", "PhoneWatch", "AutoFill", "ShareAction", "Shared", "Privacy"]
 files = [f for d in own for f in sorted((apple / d).rglob("*")) if f.is_file() and f.suffix in (".swift", ".plist", ".entitlements", ".strings")]
@@ -87,9 +103,11 @@ n = 0
 for f in files:
     was = f.read_text(); now = renamed(was)
     if f.name == "Info.plist" and f.parent.name in ("Phone", "Watch"):
-        now, k = re.subn(r"(<key>CFBundleDisplayName</key>\s*<string>)Vulti(</string>)", r"\1Vulti Blood\2", now)
+        now, k = re.subn(r"(<key>CFBundleDisplayName</key>\s*<string>)Vulti(</string>)", rf"\g<1>{NAME}\2", now)
         if k != 1: die(f"{f}: no display name")
     if now != was: f.write_text(now); n += 1
 left = [f"{f.relative_to(apple)}:{i}" for f in files + [yml, pbx] for i, l in enumerate(f.read_text().splitlines(), 1) if any(a in l for a, _ in RENAME)]
 if left: die("the real app's names are left: " + " ".join(left))
-print(f"project: the watch app has the {'Rust' if rust else 'Blood'} core, the iPhone app the Rust one; {n} files, project.yml and the Xcode project have the names org.vulti.blood*")
+model = (apple / "Watch/WatchModel.swift").read_text()
+if model.count(f'PasscodeKeychain(service: "{ID}.watch")') != 1 or model.count("PasscodeKeychain(") != 1: die(f"the watch's key service is not {ID}.watch, once")
+print(f"project: the watch app has the {'Rust' if rust else 'Blood'} core, the iPhone app the Rust one; {n} files, project.yml and the Xcode project have the names {ID}*; the watch's keys are {ID}.watch")

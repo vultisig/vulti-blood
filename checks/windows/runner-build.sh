@@ -19,12 +19,13 @@ sh "$root/blood/ui_secure/pictures/callers.sh"; for x in activation browser-path
  python3 "$root/release/names.py" --check "$t/ws" || exit 1
  # Its own tests, windows/ui_shell/*_tests.blood, which need no Windows: once, with this machine's compiler for C.
  [ $ARCH = arm64 ] || (cd "$t/ws" && env -u BLOOD_CC -u BLOOD_CPU blood test app -k Windows -k Win32 > "$t/tests.log" 2>&1 && grep picked= "$t/tests.log") || { grep -v '^warning' "$t/tests.log" | tail -30; exit 1; }
- cd "$t/ws" && blood build app.main --target "windows-$ARCH" -o "$out/vulti.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; }
+ export VB_PACKAGED=yes   # what a person is given: without the crash text (release/lib.sh). The programs of tests below keep it.
+ cd "$t/ws" && blood build --strip-blame app.main --target "windows-$ARCH" -o "$out/vulti.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; }
  bash "$here/keys/build.sh" "$t/ws" "$out/keys-port.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; })
 # The app's own tests as a program for this system.
 case " ${ONLY:-tests} " in *" tests "*) bash "$here/cases_app.sh" "$t/ws" "$out" ;; esac
 # The helpers: the installer's, and the same that go where a test's variables say.
-("$root/windows/ui_shell/helpers.sh" "$out/helpers"; IN_THE_APP=false "$root/windows/ui_shell/helpers.sh" "$out/test-helpers")
+(VB_PACKAGED=yes "$root/windows/ui_shell/helpers.sh" "$out/helpers"; IN_THE_APP=false "$root/windows/ui_shell/helpers.sh" "$out/test-helpers")
 [ $ARCH = arm64 ] || for x in vulti.exe helpers/vulti-native-host.exe helpers/vulti-mcp.exe; do n=$("$W/mingw/bin/llvm-objdump" -d --no-show-raw-insn "$out/$x" | awk '$2 ~ /^vzero(all|upper)$/ || /[yz]mm[0-9]/ || ($2 ~ /^v[a-z]/ && /xmm[0-9]/) { n++ } NF > 1 { all++ } END { print (all > 1000 ? n + 0 : "unread") }'); [ "$n" = 0 ] || [ "$BLOOD_CPU" = x86-64-v3 ] || { echo "$x needs AVX: $n places"; exit 1; }; done
 cp "$SYMBOLS" "$out/symbols.otf"; cp "$root/windows/pkg/vulti.ico" "$out/"
 sh "$root/windows/pkg/extension.sh" "$EXTENSION" "$out/extension"
@@ -37,7 +38,7 @@ fi
 v=$(sed -n 's/^VERSION=//p' "$root/release/version"); for x in "setup $v" "setup-next ${v%.*}.$((${v##*.} + 1))"; do set -- $x; MSI=$out/$1.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/$1.exe" $2 > /dev/null; done
 case " ${ONLY:-} " in *" past "*) for x in 255 256; do MSI=$out/setup-$x.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$t/$x.exe" 26.$x > /dev/null; done ;; esac
 # What is on people's PCs, by its number (FROM, or these; 0.0.1 is what the packages to try were called): each goes straight to this build. Today's program in it, not the one of then.
-case " ${ONLY:-} " in *" from "*) for x in ${FROM:-0.0.1 26.46.4448 26.46.4463 27.3}; do MSI=$out/from-$x.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/from-$x.exe" $x > /dev/null; done ;; esac
+case " ${ONLY:-} " in *" from "*) for x in ${FROM:-0.0.1 26.46.4448 26.46.4463 27.3 27.4 27.5}; do MSI=$out/from-$x.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/from-$x.exe" $x > /dev/null; done ;; esac
 # The release build of the same commit, as `release/build.sh` makes it, with the names of reports/production/try-it.md: what by_hand.ps1 installs and uses. VULTI_SRC: a clone with v26.9.
 (export VB_KIND=release VB_REHEARSAL=1 VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood VULTI_HOST_NAME=com.vulti.blood.host VULTI_CHROME_ID=- VULTI_EDGE_ID=- VULTI_WINDOWS_UPGRADE_CODE=a3a0d8a5-5a3e-4b0c-9d0e-3c6e0c1b7f52
  sh "$root/release/windows.sh" "$ARCH" "$t/release" > "$t/release.log" 2>&1 || { tail -30 "$t/release.log"; exit 1; }

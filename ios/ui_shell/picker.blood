@@ -9,6 +9,9 @@ service PhoneSheets {
     /// Face ID, or filling in: a number for `permitted`; 0: no. And the local network, for `heard`.
     fn permit(what: ui_shell.jobs.Permission, ask: bool, reason: str) -> u64
     fn permitted(handle: u64, abandon: bool) -> Option<bool>
+    /// Wi-Fi: a number for `joined`; 0: it cannot be.
+    fn join(_ssid: str, _password: str) -> u64 { 0 }
+    fn joined(_handle: u64, _abandon: bool) -> Option<ui_shell.jobs.Answer> { .Some(.Failed) }
     fn listen() -> u64
     fn heard(handle: u64, abandon: bool) -> Option<Heard>
     fn schedule(oldest: Option<i64>, now: i64, body: str)
@@ -24,6 +27,8 @@ service PhoneSheets {
     fn stop_save(handle: u64)
     fn document(kind: ui_shell.panel.Kind, most: u64) -> u64
     fn file(handle: u64) -> Option<ui_shell.jobs.Answer>
+    /// Of a list of passwords that was saved or read: where it is, and a bookmark by which it can be deleted. Once, before `stop_file` and `stop_save`.
+    fn right(_handle: u64) -> Option<(str, Vec<u8>)> { .None }
     fn stop_file(handle: u64)
     fn temporary() -> Option<str>
     fn preview(path: str) -> u64
@@ -49,6 +54,8 @@ layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc, std.sys.Fs, std.s
         match what { .Person => if ask { ui_shell.auth.phone_person(reason) } else { 0 }, .Fill => ui_shell.auth.phone_fills(), .Network | .Passkeys | .Extension | .Browsers => 0 }
     }
     fn permitted(handle: u64, abandon: bool) -> Option<bool> { ui_shell.auth.phone_permitted(handle, abandon) }
+    fn join(ssid: str, password: str) -> u64 { ui_shell.hotspot.phone_join(ssid, password) }
+    fn joined(handle: u64, abandon: bool) -> Option<ui_shell.jobs.Answer> { ui_shell.hotspot.phone_joined(handle, abandon) }
     fn listen() -> u64 { echo_begin(echo_name()) }
     fn heard(handle: u64, abandon: bool) -> Option<Heard> { echo_answer(handle, echo_seconds(), ui_shell.auth.phone_active(), abandon) }
     fn schedule(oldest: Option<i64>, now: i64, body: str) { ui_shell.reminder.phone_schedule(oldest, now, body) }
@@ -73,6 +80,7 @@ layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc, std.sys.Fs, std.s
     }
     fn document(kind: ui_shell.panel.Kind, most: u64) -> u64 { ui_shell.show.document_open(kind, most) }
     fn file(handle: u64) -> Option<ui_shell.jobs.Answer> { ui_shell.show.document_next(handle, sheet_ms()) }
+    fn right(handle: u64) -> Option<(str, Vec<u8>)> { ui_shell.show.document_right(handle) }
     fn stop_file(handle: u64) { ui_shell.show.document_end(handle) }
     fn temporary() -> Option<str> { ui_shell.show.preview_folder() }
     fn preview(path: str) -> u64 { ui_shell.show.preview_open(path) }

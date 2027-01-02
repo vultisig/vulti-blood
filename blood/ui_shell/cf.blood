@@ -61,6 +61,7 @@ pub shareable extern service Sys {
     priv fn kind_dict() -> u64 = "CFDictionaryGetTypeID"
     priv fn date(d: Ref) -> f64 = "CFDateGetAbsoluteTime"
     priv fn error_code(e: Ref) -> i64 = "CFErrorGetCode"
+    priv fn error_domain(e: Ref) -> Option<Ref> = "CFErrorGetDomain"
 }
 
 /// Lists that are filled one by one.
@@ -226,6 +227,14 @@ pub fn date_under(d: Ref, key: std.ffi.CStr) -> Option<f64> needs { Sys } fails 
         .None => .None
     }
 }
+
+/// Whether Foundation says that the file is not there: `NSFileNoSuchFileError` and `NSFileReadNoSuchFileError`.
+pub fn no_such_file(e: Ref) -> bool needs { Sys } {
+    let code = code_of(e)
+    is_domain(e, "NSCocoaErrorDomain") && (code == 4 || code == 260)
+}
+pub fn is_domain(e: Ref, name: str) -> bool needs { Sys } { if Sys.error_domain(e) is .Some(d) { text_of(d) == .Some(name.clone()) } else { false } }
+pub fn code_of(e: Ref) -> i64 needs { Sys } { Sys.error_code(e) }
 
 /// The code of a CFError we own, which is released.
 pub fn error_code(move e: Option<Own>) -> i64 needs { Sys } {

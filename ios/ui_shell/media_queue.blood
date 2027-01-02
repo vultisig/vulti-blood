@@ -5,10 +5,11 @@ namespace app.phone_media
 const FIRST: u64 = 1u64 << 63
 struct Request { ticket: u64, export_root: str = "", job: ui_shell.jobs.Job }
 struct Reply { ticket: u64, answer: ui_shell.jobs.Answer }
-@derive(Copy, Eq, Show) enum SheetKind { Photos, Activity, Preview, Document, Save, Camera, Notify, Permit, Network }
+@derive(Copy, Eq, Show) enum SheetKind { Photos, Activity, Preview, Document, Save, Camera, Notify, Permit, Network, Join }
 @derive(Copy) struct Presented { ticket: u64, handle: u64, kind: SheetKind }
 @derive(Copy) struct Download { ticket: u64, handle: u64 }
-struct Inbox { staged: Option<str> = .None, downloads: Vec<Download> = [], layer: Option<ui_shell.cf.Ref> = .None, sheet: Option<Presented> = .None, last: u64 = FIRST, pending: Vec<u64> = [], ready: Vec<Reply> = [] }
+/// `rights`: to the lists of passwords that were saved or read, by the path that the app was told. In memory alone, and gone with `let_go`.
+struct Inbox { rights: Vec<(str, Vec<u8>)> = [], staged: Option<str> = .None, downloads: Vec<Download> = [], layer: Option<ui_shell.cf.Ref> = .None, sheet: Option<Presented> = .None, last: u64 = FIRST, pending: Vec<u64> = [], ready: Vec<Reply> = [] }
 pub struct Queue {
     line: std.sync.Shared<std.sync.Channel<Request>>
     inbox: std.sync.Shared<std.sync.Mutex<Inbox>>
@@ -40,6 +41,28 @@ pub fn dispatched(q: Queue, ok: bool) -> u64 {
 fn dispatched_no(q: Queue) -> u64 {
     let ticket = reserve(q)
     if deliver(q, ticket, .No) { ticket } else { 0 }
+}
+
+/// `path` as `poll` told it. Without the right to it nothing is tried: it failed.
+pub fn delete(q: Queue, path: str) -> u64 {
+    let place = q.inbox.with_mutex(|mut box: Inbox| -> Vec<u8> { for r in box.rights { if r.0 == path { return r.1.clone() } }; [] })
+    if place.is_empty() { return dispatched(q, false) }
+    submit(q, .Trash { path: path.clone(), place: move place })
+}
+pub fn let_go(q: Queue) {
+    let old = q.inbox.with_mutex({ mut box => std.mem.replace(mut box.rights, []) })
+    for r in mut old { r.1.zeroize() }
+}
+/// The answer with the whole path of the file, by which it is found again; the app shows the last of it.
+fn with_right(q: Queue, move answer: ui_shell.jobs.Answer, right: Option<(str, Vec<u8>)>) -> ui_shell.jobs.Answer {
+    let .Some(r) = right else { return move answer }
+    let whole: ui_shell.jobs.Answer = match move answer {
+        .Saved { .. } => .Saved { path: r.0.clone() }
+        .File { path: _, bytes } => .File { path: r.0.clone(), bytes: move bytes }
+        x => return move x
+    }
+    q.inbox.with_mutex { mut box => box.rights.retain { x => x.0 != r.0 }; box.rights.push((r.0.clone(), r.1.clone())) }
+    move whole
 }
 
 pub fn submit(q: Queue, move job: ui_shell.jobs.Job) -> u64 {
@@ -102,6 +125,7 @@ fn deliver(q: Queue, ticket: u64, move answer: ui_shell.jobs.Answer) -> bool {
 // Closing first forgets the tickets. A worker already in a system call
 // will discard its answer on return. Drain completed answers outside the lock.
 pub fn close(q: Queue) {
+    let_go(q)
     let ready = q.inbox.with_mutex(|mut box: Inbox| -> Vec<Reply> {
         box.pending.clear()
         std.mem.replace(mut box.ready, [])

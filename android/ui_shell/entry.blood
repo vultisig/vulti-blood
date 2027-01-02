@@ -164,6 +164,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
         }
         let way = Vec.new_linear<road.Road>()
         let held: app.net_identity.Held = provide { app.phone.Network } { app.net_identity.begin(app.phone.network(), folder) }
+        if front.released { provide { app.phone.Network } { app.net_identity.inherit(app.phone.network(), mut held, "$folder/tailcat.json") } }
         let called = app.phone.called()
         let changes = app.phone.Changes.empty()
         provide { std.Unsafe, std.sys.Threads.Live, app.phone.Trust } { if move app.phone.open_road(folder, called, held, mut changes) is .Some(w) { way.push_linear(move w) } }
@@ -216,7 +217,11 @@ pub fn droid_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still
 /// One event, with all that the app asks of the phone.
 fn hear(mut k: Kept, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -> u32 needs { app.link.Link, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, app.phone.Java } {
     provide { app.phone.Lent(k.at), app.phone.Keystore(k.keys, k.mine, false), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.phone.Handset(k.at, k.desk) } {
-        provide { Lanes(k.jobs, k.answers, k.late) } { std.hot.with_box_mut<Droid, u32>(h, |mut d: Droid| -> u32 { turn(mut d, h, ev, text, still) }) }
+        provide { Lanes(k.jobs, k.answers, k.late) } { std.hot.with_box_mut<Droid, u32>(h, |mut d: Droid| -> u32 {
+            // Not over an open vault: what is in it can still be taken out.
+            if !d.front.s.open.there() && !d.front.s.is_running("keys") && app.phone.went(k.keys) { d.front.s.look_for_keys(false) }
+            turn(mut d, h, ev, text, still)
+        }) }
     }
 }
 
@@ -733,8 +738,7 @@ fn hand_in(mut s: App) needs { app.phone.Java, app.device.Disk, app.device.Keys,
     let a = app.phone.parts(b)
     if a.len() == 5 && a[0] == "login" { form_of(mut s, a) }
     if a.len() == 2 && a[0] == "link" {
-        if a[1].lower().starts_with("otpauth:") { setup_link(mut s, a[1]) }
-        else if s.screen is .Locked | .Unlocked { if (try code_seen(mut s, a[1])) is .Err(e) { s.trouble(e) } }
+        link_opened(mut s, a[1])
     }
     if a.len() > 1 && a[0] == "files" { files_given(mut s, a[1..]) }
     for x in mut a { std.text.zeroize(mut x) }

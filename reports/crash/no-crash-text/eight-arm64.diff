@@ -1,0 +1,6670 @@
+===== blood$vulti_mac_passkey.folds$3fbc1f5c7e7aba4c0f57bbb33bbb24cc
+@@ -11,32 +11,31 @@
+ stur xzr, [x29, #-0x40]
+ cbz x1, 
+ mov x20, xzr
+ mov x15, xzr
+ mov x23, xzr
+ mov x21, xzr
+-sub x28, x29, #0xa0
+-mov w26, #0x4c8
+-mov x24, #-0x6000000000000000
+-mov x25, #-0x5000000000000000
+-mov w27, #0x18
++mov w28, #0x4c8
++mov x25, #-0x6000000000000000
++mov x24, #-0x5000000000000000
++mov w26, #0x18
++str x2, [sp, #0x78]
+ b 
+ sub x0, x29, #0x38
+ stp xzr, xzr, [x29, #-0x58]
+ stur xzr, [x29, #-0x48]
+ bl @ __blood_drop_t_Vec_Str_64c5f9523f2d50c3ddb2da5ea4b6f26c
+ b 
+-ldp x1, x0, [sp, #0x70]
++ldp x1, x0, [sp, #0x68]
+ mov x3, x19
+-mov x2, x28
++mov x2, x27
+ mov x15, x22
+-sub x28, x29, #0xa0
+ add x21, x21, #0x1
+ cmp x21, x1
+ b.eq 
+-madd x8, x21, x26, x0
++madd x8, x21, x28, x0
+ ldrb w9, [x8, #0x4c1]
+ tbnz w9, #0x0, 
+ ldr x9, [x8, #0x4b8]
+ cbnz x9, 
+ ldrb w9, [x8, #0x250]
+ tbnz w9, #0x0, 
+@@ -44,38 +43,38 @@
+ tbnz w9, #0x0, 
+ ldrb w9, [x8, #0x1b0]
+ tbnz w9, #0x0, 
+ ldr x9, [x8, #0x3e0]
+ ldr x10, [x8, #0x3d8]
+ ubfx x11, x9, #56, #5
+-cmp x9, x24
++cmp x9, x25
+ csel x9, x11, x10, lt
+ cbz x9, 
+ ldr x9, [x8, #0x3c8]
+ ldr x10, [x8, #0x3c0]
+ ubfx x11, x9, #56, #5
+-cmp x9, x24
++cmp x9, x25
+ csel x9, x11, x10, lt
+ cbz x9, 
+-stp x1, x0, [sp, #0x70]
++stp x1, x0, [sp, #0x68]
+ add x0, x8, #0x3a0
+ mov x22, x15
+-mov x28, x2
++mov x27, x2
+ mov x19, x3
+ bl @ blood$vulti_mac_passkey.sites.trim$6c0d72623cc5992026553dd111217a00
+ mov x10, xzr
+ add x9, x0, x1
+ mov x8, x10
+ cmn x1, x10
+ b.eq 
+ add x10, x9, x8
+ ldurb w10, [x10, #-0x1]
+ cmp w10, #0x2e
+ sub x10, x8, #0x1
+ b.eq 
+-mov x10, x28
++mov x10, x27
+ cbz x1, 
+ ldrsb w9, [x0]
+ cmn w9, #0x41
+ b.le 
+ cbz x8, 
+ add x9, x0, x1
+@@ -85,102 +84,99 @@
+ add x8, x1, x8
+ sub x3, x29, #0x40
+ mov x1, x10
+ stp x0, x8, [x29, #-0x20]
+ sub x0, x29, #0x20
+ mov x2, x19
+-stur x25, [x29, #-0x10]
++stur x24, [x29, #-0x10]
+ bl @ .text.blood$vulti_mac_passkey.sites.normalize_host_near$b2b05fa42c1d1b23287130833d32f006
+ cmn x2, #0x1
+ b.eq 
+ mov x10, x0
+ mov x11, x1
+ cmn x2, #0x2
+-ldp x1, x0, [sp, #0x70]
++ldp x1, x0, [sp, #0x68]
+ b.eq 
+ mov x15, x22
+ cmp x22, x20
+-str x28, [sp, #0x30]
+ b.hs 
+ str x21, [x23, x15, lsl #3]
+-ldp x28, x9, [x29, #-0x30]
++ldp x27, x9, [x29, #-0x30]
+ ldur x8, [x29, #-0x38]
+-cmp x28, x9
+-b.hs 
+-madd x8, x28, x27, x8
+-add x9, x28, #0x1
++cmp x27, x9
++b.hs 
++madd x8, x27, x26, x8
++add x9, x27, #0x1
++mov x3, x19
+ add x15, x15, #0x1
+ stur x9, [x29, #-0x30]
+-mov x3, x19
+-sub x28, x29, #0xa0
+ str x2, [x8, #0x10]
+-ldr x2, [sp, #0x30]
++ldr x2, [sp, #0x78]
+ stp x10, x11, [x8]
+ b 
+ cmn x15, #0x1
+-stp x11, x10, [sp, #0x60]
+-b.eq 
+-mov x28, x2
++stp x11, x10, [sp, #0x58]
++b.eq 
++mov x27, x2
+ mov x0, x23
+ mov x1, x22
+ mov x2, x20
+ mov w3, #0x8
+ adrp x4, @ DATA
+ add x4, x4, #0x0 DATA
+ bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
+ mov x23, x0
+ mov x20, x1
+ mov x15, x22
+-ldp x1, x0, [sp, #0x70]
+-mov x2, x28
+-ldp x11, x10, [sp, #0x60]
++ldp x1, x0, [sp, #0x68]
++mov x2, x27
++ldp x11, x10, [sp, #0x58]
+ b 
+ mov x0, x8
+-mov x1, x28
+-stp x2, x11, [sp, #0x58]
++mov x1, x27
++stp x2, x11, [sp, #0x50]
+ mov x2, x9
+ mov w3, #0x18
+ adrp x4, @ DATA
+ add x4, x4, #0x0 DATA
+-str x10, [sp, #0x68]
++str x10, [sp, #0x60]
+ bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
+-ldp x11, x10, [sp, #0x60]
++ldp x11, x10, [sp, #0x58]
+ mov x8, x0
+ mov x9, x1
+-ldp x1, x0, [sp, #0x70]
+-ldr x2, [sp, #0x58]
++ldp x1, x0, [sp, #0x68]
++ldr x2, [sp, #0x50]
+ mov x15, x22
+ stur x8, [x29, #-0x38]
+ stur x9, [x29, #-0x28]
+ b 
+ mov x24, xzr
+ mov w27, #0x4c8
+ mov x25, #-0x6000000000000000
++mov w28, #0x30
+ adrp x26, @ DATA
+ add x26, x26, #0x0 DATA
+ stp xzr, xzr, [x29, #-0x58]
+ stur xzr, [x29, #-0x48]
+ b 
+-add x0, x28, #0x18
++add x0, x16, #0x18
+ mov x19, x3
+ bl @ __blood_retain_t_Str_ba7992b8bbece8fbe2a98561824a235a
+-ldp x15, x1, [sp, #0x68]
++ldp x15, x1, [sp, #0x60]
+ mov x3, x19
+-ldr x0, [sp, #0x78]
++ldr x0, [sp, #0x70]
+ ldp x26, x2, [x29, #-0x50]
+ ldur x8, [x29, #-0x58]
+ cmp x26, x2
+ b.hs 
+-mov w9, #0x30
++madd x8, x26, x28, x8
+ ldp q0, q1, [x29, #-0xa0]
+-madd x8, x26, x9, x8
+ ldur q2, [x29, #-0x80]
+ add x9, x26, #0x1
+-mov x2, x21
++mov x26, x21
+ stur x9, [x29, #-0x50]
+-mov x26, x22
+ stp q0, q1, [x8]
+ str q2, [x8, #0x20]
+ add x24, x24, #0x1
+ cmp x24, x1
+ b.eq 
+ madd x21, x24, x27, x0
+@@ -201,105 +197,109 @@
+ ldrb w8, [x21, #0x1b0]
+ tbnz w8, #0x0, 
+ ldr x10, [x21, #0x3c8]
+ ldr x8, [x21, #0x3c0]
+ ubfx x9, x10, #56, #5
+ cmp x10, x25
+-str x10, [sp, #0x58]
+-csel x9, x9, x8, lt
+-cbz x9, 
++csel x8, x9, x8, lt
++stp x8, x10, [sp, #0x50]
++cbz x8, 
+ ldrb w8, [x21, #0x250]
+ cbz w8, 
+-stp x1, x0, [sp, #0x70]
++stp x15, x1, [sp, #0x60]
++ldr x1, [sp, #0x78]
++mov x2, x3
++str x0, [sp, #0x70]
+ add x0, x21, #0x258
+-mov x1, x2
+-mov x2, x3
+ sub x3, x29, #0x40
+-stp x9, x15, [sp, #0x60]
+-str x0, [sp, #0x28]
+-mov x22, x1
++str x0, [sp, #0x18]
+ mov x19, x2
+ bl @ .text.blood$vulti_mac_passkey.sites.normalize_host_near$b2b05fa42c1d1b23287130833d32f006
+ cmn x2, #0x2
+ b.eq 
+ mov x8, x0
+ mov x9, x1
+-mov x10, x2
+-ldp x1, x0, [sp, #0x70]
++ldr x15, [sp, #0x60]
++ldp x1, x0, [sp, #0x68]
+ cmn x2, #0x1
+-ldp x17, x15, [sp, #0x60]
+ mov x3, x19
+-mov x2, x22
+-mov x22, #-0x5000000000000000
++sub x16, x29, #0xa0
++mov x17, #-0x5000000000000000
+ sub x11, x29, #0x70
+-mov w16, #0x18
++mov w18, #0x18
++str x2, [sp, #0x20]
+ b.eq 
+ stp x8, x9, [x29, #-0x70]
+-stur x10, [x29, #-0x60]
++stur x2, [x29, #-0x60]
+ cbz x15, 
+-mov x12, x10
+-ubfx x10, x10, #56, #5
++ubfx x10, x2, #56, #5
++cmp x2, x25
+ mov x26, xzr
+-cmp x12, x25
+-stp x12, x3, [sp, #0x8]
+ add x12, x21, #0x3b8
+ csel x8, x11, x8, lt
++str xzr, [sp, #0x28]
+ csel x28, x10, x9, lt
+-stp x2, xzr, [sp, #0x30]
+-str wzr, [sp, #0x40]
+-stp x12, x8, [sp, #0x48]
+-stp x23, x20, [sp, #0x18]
++str wzr, [sp, #0x30]
++stp x12, x8, [sp, #0x40]
++stp x23, x20, [sp, #0x8]
++str x3, [sp, #0x38]
+ b 
+ mov w8, #0x1
+-str x19, [sp, #0x38]
+-str w8, [sp, #0x40]
+-mov x22, #-0x5000000000000000
++str x19, [sp, #0x28]
++str w8, [sp, #0x30]
++ldr x3, [sp, #0x38]
+ add x26, x26, #0x1
+ cmp x26, x15
+ b.eq 
+ ldur x2, [x29, #-0x30]
+ cmp x26, x2
+ b.hs 
+ ldur x8, [x29, #-0x38]
+-madd x8, x26, x16, x8
++madd x8, x26, x18, x8
+ ldp x10, x9, [x8, #0x8]
+ ldr x12, [x8]
+ ubfx x11, x9, #56, #5
+ cmp x9, x25
+ csel x8, x8, x12, lt
+ csel x9, x11, x10, lt
+ cmp x9, x28
+ b.ne 
+ ldr x19, [x23, x26, lsl #3]
+ cbz x28, 
+-ldr x1, [sp, #0x50]
++ldr x1, [sp, #0x48]
+ mov x0, x8
+ mov x2, x28
++mov x22, x3
+ bl @ bcmp
+-ldp x17, x15, [sp, #0x60]
++ldp x15, x1, [sp, #0x60]
+ mov w8, w0
+-ldp x1, x0, [sp, #0x70]
+-mov w16, #0x18
+-cbnz w8, 
++ldr x0, [sp, #0x70]
++mov w18, #0x18
++mov x17, #-0x5000000000000000
++sub x16, x29, #0xa0
++cbz w8, 
++mov x3, x22
++b 
+ madd x22, x19, x27, x0
+-ldr x14, [sp, #0x48]
++ldr x14, [sp, #0x40]
+ ldr x13, [x14]
+ ldr x8, [x22, #0x3c8]
+ ldr x9, [x22, #0x3b8]
++ldr x10, [x22, #0x3c0]
+ add x12, x22, #0x3b8
+-ldr x10, [x22, #0x3c0]
++ubfx x11, x8, #56, #5
+ cmp x8, x25
+-ubfx x11, x8, #56, #5
+ csel x8, x12, x9, lt
+-ldr x9, [sp, #0x58]
+ csel x10, x11, x10, lt
++ldp x11, x9, [sp, #0x50]
+ cmp x9, x25
+ csel x9, x14, x13, lt
+-cmp x10, x17
+-b.ne 
+-mov x10, x17
++cmp x10, x11
++b.ne 
++ldr w2, [sp, #0x30]
++mov x10, x11
+ cbz x10, 
+ ldrb w11, [x8], #0x1
+ sub x10, x10, #0x1
+ ldrb w12, [x9], #0x1
+ sub w13, w11, #0x41
+ add w14, w11, #0x20
+@@ -309,32 +309,31 @@
+ add w14, w12, #0x20
+ cmp w13, #0x1a
+ csel w12, w14, w12, lo
+ cmp w11, w12
+ b.eq 
+ b 
+-ldr w8, [sp, #0x40]
+-cmp w8, #0x1
+-b.ne 
+-ldr x8, [sp, #0x38]
++cmp w2, #0x1
++b.ne 
++ldr x8, [sp, #0x28]
+ cmp x8, x1
+ b.hs 
+ add x0, x22, #0x3a0
+ bl @ blood$vulti_mac_passkey.sites.trim$6c0d72623cc5992026553dd111217a00
+ ldr x8, [x21, #0x268]
+ ldr x9, [x21, #0x260]
+ ldr x11, [x21, #0x258]
+ ubfx x10, x8, #56, #5
+ cmp x8, x25
+-ldr x8, [sp, #0x28]
++ldr x8, [sp, #0x18]
+ csel x20, x10, x9, lt
+ csel x23, x8, x11, lt
+ cmp x1, x20
+ b.ne 
+-ldr x8, [sp, #0x78]
+-ldr x14, [sp, #0x38]
++ldr x8, [sp, #0x70]
++ldr x14, [sp, #0x28]
+ mov x9, x23
+ cmp x1, #0x0
+ cset w19, eq
+ cbz x1, 
+ ldrb w10, [x0], #0x1
+ sub x1, x1, #0x1
+@@ -347,23 +346,24 @@
+ add w13, w11, #0x20
+ cmp w12, #0x1a
+ csel w11, w13, w11, lo
+ cmp w10, w11
+ b.eq 
+ b 
+-ldr x8, [sp, #0x78]
+-ldr x14, [sp, #0x38]
++ldr x8, [sp, #0x70]
++ldr x14, [sp, #0x28]
+ mov w19, wzr
+ madd x8, x14, x27, x8
+ add x0, x8, #0x3a0
+-str x8, [sp, #0x40]
++str x8, [sp, #0x30]
+ bl @ blood$vulti_mac_passkey.sites.trim$6c0d72623cc5992026553dd111217a00
+ cmp x1, x20
+-ldp x15, x1, [sp, #0x68]
+-ldr x17, [sp, #0x60]
+-mov w16, #0x18
++ldp x15, x1, [sp, #0x60]
++sub x16, x29, #0xa0
++mov x17, #-0x5000000000000000
++mov w18, #0x18
+ b.ne 
+ cbz x20, 
+ ldrb w8, [x0], #0x1
+ sub x20, x20, #0x1
+ ldrb w9, [x23], #0x1
+ sub w10, w8, #0x41
+@@ -373,38 +373,38 @@
+ csel w8, w11, w8, lo
+ add w11, w9, #0x20
+ cmp w10, #0x1a
+ csel w9, w11, w9, lo
+ cmp w8, w9
+ b.eq 
+-ldp x23, x20, [sp, #0x18]
+-ldr x0, [sp, #0x78]
++ldp x23, x20, [sp, #0x8]
++ldr x0, [sp, #0x70]
+ tbz w19, #0x0, 
+ b 
+-ldp x23, x20, [sp, #0x18]
+-ldr x0, [sp, #0x78]
++ldp x23, x20, [sp, #0x8]
++ldr x0, [sp, #0x70]
+ cbz w19, 
+-ldr x18, [sp, #0x40]
++ldr x2, [sp, #0x30]
+ ldr x8, [x22, #0x4a8]
+-ldr x9, [x18, #0x4a8]
++ldr x9, [x2, #0x4a8]
+ cmp x8, x9
+ b.ne 
+ ldr x8, [x22, #0x398]
+ ldr x10, [x22, #0x388]
+ add x9, x22, #0x388
+-ldr x11, [x18, #0x398]
++ldr x11, [x2, #0x398]
+ ldr x12, [x22, #0x390]
+ ubfx x13, x8, #56, #5
+ cmp x8, x25
+ csel x8, x9, x10, lt
+-ldr x10, [x18, #0x390]
++ldr x10, [x2, #0x390]
+ ubfx x14, x11, #56, #5
+ csel x9, x13, x12, lt
+-ldr x12, [x18, #0x388]
++ldr x12, [x2, #0x388]
+ cmp x11, x25
+-add x11, x18, #0x388
++add x11, x2, #0x388
+ csel x10, x14, x10, lt
+ csel x11, x11, x12, lt
+ cmp x10, x9
+ csel x12, x10, x9, lo
+ cbz x12, 
+ ldrb w13, [x8]
+@@ -416,94 +416,91 @@
+ add x8, x8, #0x1
+ sub x12, x12, #0x1
+ b.ls 
+ b 
+ b.hs 
+ ldr x8, [x23, x26, lsl #3]
+-str x8, [sp, #0x38]
++str x8, [sp, #0x28]
+ mov w8, #0x1
+ b 
+ cmp x9, x10
+ b.lo 
+ b 
+-ldr w8, [sp, #0x40]
+-ldp x10, x3, [sp, #0x8]
+-ldp x2, x11, [sp, #0x30]
+-sub x28, x29, #0xa0
+-cmp w8, #0x0
++ldr w8, [sp, #0x30]
++ldr x10, [sp, #0x28]
++mov w28, #0x30
+ adrp x26, @ DATA
+ add x26, x26, #0x0 DATA
++cmp w8, #0x0
+ cset w19, ne
+ b 
+ mov w19, wzr
+-mov x11, xzr
+-cmp x10, #0x1
++mov x10, xzr
++ldr x8, [sp, #0x20]
++cmp x8, #0x1
+ b.ge 
+ tbz w19, #0x0, 
+ add x9, x21, #0x388
+ ldr x8, [x21, #0x398]
+ ldr q0, [x9]
+ cmp x8, #0x0
+ stur x8, [x29, #-0x90]
+ stur q0, [x29, #-0xa0]
+ b.gt 
+-cmp x8, x22
+-b.eq 
+-mov x10, #-0x5000000000000000
+-cmp x11, x1
+-b.hs 
+-madd x8, x11, x27, x0
+-mov x21, x2
+-mov x22, x26
++cmp x8, x17
++b.eq 
++cmp x10, x1
++b.hs 
++madd x8, x10, x27, x0
++mov x21, x26
+ ldr x9, [x8, #0x398]
+-stur x9, [x28, #0x28]
++stur x9, [x16, #0x28]
+ add x9, x8, #0x388
+ ldur x8, [x29, #-0x78]
+ ldr q0, [x9]
+ cmp x8, #0x0
+-stur q0, [x28, #0x18]
++stur q0, [x16, #0x18]
+ b.gt 
+-cmp x8, x10
++cmp x8, x17
+ b.ne 
+ b 
+ sub x0, x29, #0x70
+ mov x22, x3
+-mov x26, x2
+-str x11, [sp, #0x38]
++str x10, [sp, #0x28]
+ bl @ __blood_drop_t_Str_ba7992b8bbece8fbe2a98561824a235a
+-ldp x15, x1, [sp, #0x68]
+-mov x2, x26
+-ldr x11, [sp, #0x38]
+-ldr x0, [sp, #0x78]
+-adrp x26, @ DATA
+-add x26, x26, #0x0 DATA
++ldp x15, x1, [sp, #0x60]
++mov x17, #-0x5000000000000000
++ldr x10, [sp, #0x28]
++ldr x0, [sp, #0x70]
++sub x16, x29, #0xa0
+ mov x3, x22
+-mov x22, #-0x5000000000000000
+ tbz w19, #0x0, 
+ b 
+ sub x0, x29, #0xa0
+ mov x19, x3
+-mov x21, x2
+-mov x22, x11
++mov x21, x10
+ bl @ __blood_retain_t_Str_ba7992b8bbece8fbe2a98561824a235a
+-ldp x15, x1, [sp, #0x68]
+-mov x11, x22
+-ldr x0, [sp, #0x78]
+-mov x2, x21
++ldp x15, x1, [sp, #0x60]
++mov x10, x21
++ldr x0, [sp, #0x70]
++mov x17, #-0x5000000000000000
++sub x16, x29, #0xa0
+ mov x3, x19
++cmp x10, x1
++b.lo 
+ b 
+ mov x0, x8
+ mov x1, x26
+ mov x19, x3
+ mov w3, #0x30
+-mov x4, x22
++mov x4, x21
+ bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
+ mov x9, x1
+-ldp x15, x1, [sp, #0x68]
++ldp x15, x1, [sp, #0x60]
+ mov x8, x0
+-ldr x0, [sp, #0x78]
++ldr x0, [sp, #0x70]
+ mov x3, x19
+ stur x8, [x29, #-0x58]
+ stur x9, [x29, #-0x48]
+ b 
+ sub x0, x29, #0x38
+ bl @ __blood_drop_t_Vec_Str_64c5f9523f2d50c3ddb2da5ea4b6f26c
+===== blood$vulti_mac_picture.read.decode_baa463ac08e29ef13b118b1d5aedb38bd6$2642cf69ab5943bb164018c3fb357094
+@@ -420,49 +420,49 @@
+ cbz x28, 
+ mov x0, x26
+ mov x1, x28
+ mov w2, #0x8
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ b 
+-ldr x21, [sp, #0x218]
++mov x0, x27
++ldr x27, [sp, #0x218]
+ add x4, sp, #0x2f0
+-mov x0, x27
+ mov x1, x24
+ mov x2, x22
+ mov x5, x19
+-mov x3, x21
++mov x3, x27
+ bl @ blood$vulti_mac_picture.read.fold_at$1169aa7ca1aeb24370025357b838273a
+-ldp x27, x25, [x20, #0x30]
++ldp x23, x25, [x20, #0x30]
+ adrp x19, @ __blood_buf_empty
+ add x19, x19, #0x0 __blood_buf_empty
+ cmp x1, #0x0
+ str x2, [sp, #0x228]
+ csel x24, x19, x0, eq
+ str x0, [sp, #0x210]
+-mov x4, x21
++mov x4, x27
+ cmp x25, #0x0
+ mov x0, x24
+ mov x3, x25
+-csel x22, x19, x27, eq
+-mov x23, x1
++csel x22, x19, x23, eq
++mov x21, x1
+ mov x2, x22
+ bl @ blood$vulti_mac_picture.read.equalize_ce5d6e4607897d9c5ef8aae3a4d9bb02$3f9b998e36211bdacd23ef4ce50a02c2
+ cmp x1, #0x0
+ mov x26, x0
+ str x2, [sp, #0x220]
+ csel x19, x19, x0, eq
+ mov x2, x22
+ mov x3, x25
+ mov x0, x19
+ mov x28, x1
+ bl @ blood$vulti_mac_picture.read.dot$3599e5efdf0f5453b92a67ae82bb6efc
+-umulh x8, x21, x21
++umulh x8, x27, x27
+ cmp xzr, x8
+ b.ne 
+-cbz x21, 
+-mul x8, x21, x21
++cbz x27, 
++mul x8, x27, x27
+ ucvtf s1, x8
+ cmp x8, #0x1
+ csinc x22, x8, xzr, hi
+ cmp x28, x25
+ sub x9, x22, #0x1
+ csel x8, x28, x25, lo
+@@ -483,27 +483,27 @@
+ cmp x28, x25
+ csel x10, x28, x25, lo
+ cmp x9, x10
+ csel x9, x9, x10, lo
+ lsl x9, x9, #2
+ add x9, x9, #0x4
+-add x10, x27, x9
++add x10, x23, x9
+ cmp x10, x26
+ b.ls 
+ add x9, x26, x9
+-cmp x27, x9
++cmp x23, x9
+ b.hs 
+ mov x8, xzr
+ b 
+ add x8, x8, #0x1
+ mov w10, #0x8
+ ands x9, x8, #0x7
+ csel x9, x10, x9, eq
+ add x10, x26, #0x10
+ sub x8, x8, x9
+-add x9, x27, #0x10
++add x9, x23, #0x10
+ mov x11, x8
+ ldp q1, q2, [x9, #-0x10]
+ subs x11, x11, #0x8
+ ldp q3, q4, [x10, #-0x10]
+ add x9, x9, #0x20
+ fmul v1.4s, v1.4s, v0.s[0]
+@@ -514,13 +514,13 @@
+ add x10, x10, #0x20
+ b.ne 
+ cmp x25, x8
+ b.eq 
+ cmp x28, x8
+ b.eq 
+-ldr s1, [x27, x8, lsl #2]
++ldr s1, [x23, x8, lsl #2]
+ ldr s2, [x26, x8, lsl #2]
+ add x9, x8, #0x1
+ cmp x22, x9
+ fmul s1, s0, s1
+ fsub s1, s2, s1
+ str s1, [x26, x8, lsl #2]
+@@ -568,216 +568,225 @@
+ str x28, [sp, #0x318]
+ ldr x8, [x10, #0x118]
+ str x10, [sp, #0x1d8]
+ mov w22, w8
+ and x8, x8, #0xffffffff00000000
+ cmp x22, x9
+-cinc x27, x22, ne
+-orr x8, x27, x8
++cinc x23, x22, ne
++orr x8, x23, x8
+ str x8, [x10, #0x118]
+ bl @ blood$vulti_mac_picture.hidden.wipe$3ed6f8cd3b652e73a44edca9ddcc269a
+ ldr x1, [sp, #0x220]
+ cbz x1, 
+ mov x0, x26
+ mov w2, #0x4
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ ldr x9, [sp, #0x1d8]
+ add x0, sp, #0x410
+ str x24, [sp, #0x410]
+-str x23, [sp, #0x418]
++str x21, [sp, #0x418]
+ add x28, sp, #0x410
+ ldr w8, [x9, #0x11c]
+-orr x8, x27, x8, lsl #32
+-mov x27, x9
++orr x8, x23, x8, lsl #32
+ str x8, [x9, #0x118]
+ bl @ blood$vulti_mac_picture.hidden.wipe$3ed6f8cd3b652e73a44edca9ddcc269a
+ ldr x1, [sp, #0x228]
+ cbz x1, 
+ ldr x0, [sp, #0x210]
+ mov w2, #0x4
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ mov w8, #0x1f2
+-adrp x9, @ DATA
+-mov x26, xzr
++ldr x9, [sp, #0x1d8]
++str x25, [sp, #0x2c0]
+ dup v0.2d, x8
+ adrp x8, @ DATA
+-str w22, [x27, #0x118]
++mov x0, xzr
+ ldr q1, [x8] DATA
+ add x8, sp, #0x2c0
++str w22, [x9, #0x118]
++mov x25, x9
++adrp x9, @ DATA
+ str x20, [sp, #0x2d8]
++stur q0, [x8, #0x8]
++adrp x8, @ DATA
+ add x21, sp, #0x2f0
++ldr q0, [x8] DATA
++adrp x8, @ DATA
+ add x20, sp, #0x2e8
+ add x22, sp, #0x2e0
+-stur q0, [x8, #0x8]
+-ldr q0, [x9] DATA
+-adrp x8, @ DATA
+-adrp x9, @ DATA
+-str x25, [sp, #0x2c0]
++adrp x24, @ __blood_buf_empty
++add x24, x24, #0x0 __blood_buf_empty
+ str q0, [sp, #0x1c0]
+ ldr q0, [x8] DATA
+ adrp x8, @ DATA
+ str q1, [sp, #0x1f0]
+ str q0, [sp, #0x1b0]
+-ldr q0, [x8] DATA
+-adrp x8, @ DATA
+-str q0, [sp, #0x1a0]
+ ldr q0, [x9] DATA
+ adrp x9, @ DATA
++str q0, [sp, #0x1a0]
++ldr q0, [x8] DATA
++adrp x8, @ DATA
+ str q0, [sp, #0x190]
+ ldr q0, [x8] DATA
+ adrp x8, @ DATA
+ str q0, [sp, #0x180]
+-ldr q0, [x8] DATA
+-adrp x8, @ DATA
+-str q0, [sp, #0x170]
+ ldr q0, [x9] DATA
+ adrp x9, @ DATA
++str q0, [sp, #0x170]
++ldr q0, [x8] DATA
++adrp x8, @ DATA
+ str q0, [sp, #0x160]
+ ldr q0, [x8] DATA
+ adrp x8, @ DATA
+ str q0, [sp, #0x150]
+-ldr q0, [x8] DATA
+-adrp x8, @ DATA
+-str q0, [sp, #0x140]
+ ldr q0, [x9] DATA
+ adrp x9, @ DATA
++str q0, [sp, #0x140]
++ldr q0, [x8] DATA
++adrp x8, @ DATA
+ str q0, [sp, #0x130]
+ ldr q0, [x8] DATA
+ adrp x8, @ DATA
+ str q0, [sp, #0x120]
+-ldr q0, [x8] DATA
+-adrp x8, @ DATA
+-str q0, [sp, #0x110]
+ ldr q0, [x9] DATA
+ adrp x9, @ DATA
++str q0, [sp, #0x110]
++ldr q0, [x8] DATA
++adrp x8, @ DATA
+ str q0, [sp, #0x100]
+ ldr q0, [x8] DATA
+ adrp x8, @ DATA
+ str q0, [sp, #0xf0]
+-ldr q0, [x8] DATA
+-adrp x8, @ DATA
+-str q0, [sp, #0xe0]
+ ldr q0, [x9] DATA
+ adrp x9, @ DATA
++str q0, [sp, #0xe0]
++ldr q0, [x8] DATA
++adrp x8, @ DATA
+ str q0, [sp, #0xd0]
+ ldr q0, [x8] DATA
+ adrp x8, @ DATA
+ str q0, [sp, #0xc0]
+-ldr q0, [x8] DATA
+-adrp x8, @ DATA
+-str q0, [sp, #0xb0]
+ ldr q0, [x9] DATA
+ adrp x9, @ DATA
++str q0, [sp, #0xb0]
++ldr q0, [x8] DATA
++adrp x8, @ DATA
+ str q0, [sp, #0xa0]
+ ldr q0, [x8] DATA
+ adrp x8, @ DATA
+ str q0, [sp, #0x90]
+-ldr q0, [x8] DATA
+-adrp x8, @ DATA
+-str q0, [sp, #0x80]
+ ldr q0, [x9] DATA
+ adrp x9, @ DATA
++str q0, [sp, #0x80]
++ldr q0, [x8] DATA
++adrp x8, @ DATA
+ str q0, [sp, #0x70]
+ ldr q0, [x8] DATA
+ adrp x8, @ DATA
+ str q0, [sp, #0x60]
+-ldr q0, [x8] DATA
+-adrp x8, @ DATA
+-str q0, [sp, #0x50]
+ ldr q0, [x9] DATA
+ adrp x9, @ DATA
++str q0, [sp, #0x50]
++ldr q0, [x8] DATA
++adrp x8, @ DATA
+ str q0, [sp, #0x40]
+ ldr q0, [x8] DATA
+ adrp x8, @ DATA
+ str q0, [sp, #0x30]
+-ldr q0, [x8] DATA
++ldr q0, [x9] DATA
+ str q0, [sp, #0x20]
+-ldr q0, [x9] DATA
++ldr q0, [x8] DATA
+ str q0, [sp, #0x10]
+ b 
+-add x26, x26, #0x1
+-ldr w8, [x27, #0x11c]
+-str w19, [x27, #0x118]
+-cmp x26, #0x4
+-b.eq 
+-mov x0, x26
++ldr x0, [sp, #0x210]
++ldr w8, [x25, #0x11c]
++str w19, [x25, #0x118]
++add x0, x0, #0x1
++cmp x0, #0x4
++b.eq 
++str x0, [sp, #0x210]
+ bl @ .text.blood$vulti_mac_picture.hidden.scramble_mask$d07f1458296f3cf7333e3adec3901512
+ ldr x4, [sp, #0x2c8]
+ mov x19, x0
+-mov x24, x2
++mov x27, x2
+ cbz x4, 
+-mov x25, x1
++mov x26, x1
+ mov x0, xzr
+ mov x1, xzr
+ mov x2, xzr
+ mov w3, #0x4
+ mov w5, wzr
+ adrp x6, @ DATA
+ add x6, x6, #0x0 DATA
+ bl @ blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c
+ ldr x9, [sp, #0x2c8]
+ mov x23, x0
+ cbz x9, 
+-str x26, [sp, #0x208]
+-mov x26, xzr
+-cmp x25, x26
++mov x24, x27
++mov x27, xzr
++cmp x26, x27
+ b.eq 
+ ldr x8, [sp, #0x2c0]
+-ldr s0, [x8, x26, lsl #2]
+-ldrb w8, [x19, x26]
++ldr s0, [x8, x27, lsl #2]
++ldrb w8, [x19, x27]
+ fneg s1, s0
+ cmp w8, #0x1
+ fcsel s8, s1, s0, eq
+-cmp x26, x2
++cmp x27, x2
+ b.hs 
+-add x8, x26, #0x1
+-str s8, [x23, x26, lsl #2]
++add x8, x27, #0x1
++str s8, [x23, x27, lsl #2]
+ cmp x9, x8
+-mov x26, x8
++mov x27, x8
+ b.ne 
+ b 
+ mov x0, x23
+-mov x1, x26
++mov x1, x27
+ mov w3, #0x4
+ adrp x4, @ DATA
+ add x4, x4, #0x0 DATA
+ mov x23, x9
+ bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
+ mov x9, x23
+ mov x23, x0
+ mov x2, x1
+ b 
+-ldr x26, [sp, #0x208]
+-str x2, [sp, #0x210]
++str x2, [sp, #0x218]
++mov x27, x24
++adrp x24, @ __blood_buf_empty
++add x24, x24, #0x0 __blood_buf_empty
+ str x9, [sp, #0x228]
+-cbz x24, 
++cbnz x27, 
++b 
++mov x9, xzr
++mov x23, xzr
++str xzr, [sp, #0x218]
++str x9, [sp, #0x228]
++cbz x27, 
+ mov x0, x19
+-mov x1, x24
++mov x1, x27
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ ldr x9, [sp, #0x228]
+ cmp x9, #0x0
+-adrp x8, @ __blood_buf_empty
+-add x8, x8, #0x0 __blood_buf_empty
+-csel x8, x8, x23, eq
++csel x8, x24, x23, eq
+ str x8, [sp, #0x220]
+ add x8, sp, #0x510
+ bl @ blood$vulti_mac_picture.conv.coded_bits$927126fe8540476d0ed8e1d9c29904b8
+ ldr x9, [sp, #0x228]
+ mov x8, #-0x5555555555555556
+ mvni v0.4s, #0x7f, msl #16
+ movk x8, #0xaaab
+ ldr q1, [sp, #0x1f0]
+-mov w24, #-0x1
+ umulh x8, x9, x8
+ cmp x9, #0x3
+ str q0, [sp, #0x430]
+ str q0, [sp, #0x440]
+ str q0, [sp, #0x450]
+ str q0, [sp, #0x460]
+-lsr x19, x8, #1
++lsr x26, x8, #1
+ str q0, [sp, #0x470]
+ str q0, [sp, #0x480]
+ str q0, [sp, #0x490]
+ str q0, [sp, #0x4a0]
+ str q0, [sp, #0x4b0]
+ str q0, [sp, #0x4c0]
+@@ -792,49 +801,47 @@
+ stp q0, q0, [sp, #0x350]
+ stp q0, q0, [sp, #0x370]
+ stp q0, q0, [sp, #0x390]
+ stp q0, q0, [sp, #0x3b0]
+ stp q0, q0, [sp, #0x3d0]
+ stp q0, q0, [sp, #0x3f0]
+-str x19, [sp, #0x218]
+ b.hs 
+-mov x25, xzr
++mov x27, xzr
+ mov x19, xzr
+ str xzr, [sp, #0x300]
+ str xzr, [sp, #0x2f8]
+ str xzr, [sp, #0x308]
+ b 
+-str x23, [sp, #0x1e0]
+-lsl x23, x19, #6
++lsl x24, x26, #6
+ mov w1, #0x1
+ adrp x2, @ DATA
+ add x2, x2, #0x0 DATA
++str x23, [sp, #0x1e8]
++mov x0, x24
++bl @ blood$std.rt.buf_alloc_zeroed_buf$abc312a671222604d2557c743369c5d1
++cmp x26, #0x1
++ldr x15, [sp, #0x220]
++mov x23, xzr
++mov x19, xzr
+ str x26, [sp, #0x208]
+-mov x0, x23
+-bl @ blood$std.rt.buf_alloc_zeroed_buf$abc312a671222604d2557c743369c5d1
+-mov x8, x19
+-ldr x15, [sp, #0x220]
+-mov x27, xzr
+-cmp x8, #0x1
+-mov x19, xzr
+-mov x1, x23
+-csinc x26, x8, xzr, hi
+-mov x8, x23
++csinc x26, x26, xzr, hi
++mov x1, x24
++mov x8, x24
+ add x13, sp, #0x510
+ add x14, sp, #0x310
+ mov w16, #0xc
+ mov w17, #-0x800000
+ str x0, [sp, #0x2f8]
+-str x23, [sp, #0x300]
+-str x23, [sp, #0x308]
+-str x23, [sp, #0x1e8]
++str x24, [sp, #0x300]
++str x24, [sp, #0x308]
++str x24, [sp, #0x1e0]
+ b 
+ ldp q0, q1, [sp, #0x3d0]
+ add x19, x19, #0x1
+ cmp x19, x26
+-add x27, x27, #0x40
++add x23, x23, #0x40
+ str q0, [sp, #0x4d0]
+ ldp q0, q2, [sp, #0x3f0]
+ str q1, [sp, #0x4e0]
+ str q0, [sp, #0x4f0]
+ ldp q1, q0, [sp, #0x390]
+ str q2, [sp, #0x500]
+@@ -854,28 +861,28 @@
+ ldp q2, q0, [sp, #0x330]
+ str q1, [sp, #0x410]
+ str q2, [sp, #0x430]
+ str q0, [sp, #0x440]
+ b.eq 
+ madd x9, x19, x16, x15
+-mov x23, xzr
+-mov x25, x27
++mov x25, xzr
++mov x27, x23
+ ldr s0, [x9]
+ fneg s1, s0
+ str s0, [sp, #0x2f4]
+ str s1, [sp, #0x2f0]
+ ldr s0, [x9, #0x4]
+ fneg s1, s0
+ str s0, [sp, #0x2ec]
+ str s1, [sp, #0x2e8]
+ ldr s0, [x9, #0x8]
+ fneg s1, s0
+ str s0, [sp, #0x2e4]
+ str s1, [sp, #0x2e0]
+-add x9, x13, x23, lsl #3
+-lsr x11, x23, #1
++add x9, x13, x25, lsl #3
++lsr x11, x25, #1
+ ldr x10, [x9]
+ ldr s0, [x28, x11, lsl #2]
+ ldr x9, [x9, #0x200]
+ and x12, x10, #0x1
+ ldr s1, [x21, x12, lsl #2]
+ ubfx x12, x10, #1, #1
+@@ -902,18 +909,18 @@
+ fadd s1, s1, s2
+ csel w9, wzr, w9, vs
+ fcsel s0, s3, s0, vs
+ fcmp s1, s0
+ fcsel s0, s1, s0, gt
+ csel w24, w10, w9, gt
+-str s0, [x14, x23, lsl #2]
++str s0, [x14, x25, lsl #2]
+ cbz x8, 
+-add x23, x23, #0x1
+-strb w24, [x0, x25]
+ add x25, x25, #0x1
+-cmp x23, #0x40
++strb w24, [x0, x27]
++add x27, x27, #0x1
++cmp x25, #0x40
+ b.ne 
+ b 
+ stp x0, x1, [x29, #-0x68]
+ sub x0, x29, #0x68
+ mov x2, x1
+ adrp x3, @ DATA
+@@ -930,26 +937,25 @@
+ add x14, sp, #0x310
+ add x13, sp, #0x510
+ add x9, sp, #0x2c0
+ str x0, [sp, #0x2f8]
+ stur q0, [x9, #0x40]
+ b 
+-ldr x19, [sp, #0x218]
++ldr x19, [sp, #0x208]
+ mov w1, #0x1
+ adrp x2, @ DATA
+ add x2, x2, #0x0 DATA
+ mov x0, x19
+ bl @ blood$std.rt.buf_alloc_zeroed_buf$abc312a671222604d2557c743369c5d1
+-ldr x8, [sp, #0x1e8]
++ldp x25, x8, [sp, #0x1d8]
+ add x9, x0, x19
+-ldr x27, [sp, #0x1d8]
+-mov x25, x0
++ldr x23, [sp, #0x1e8]
++mov x27, x0
+ mov x10, xzr
+ sub x9, x9, #0x1
+ sub x8, x8, #0x40
+-mov w24, #-0x1
+ and w11, w10, #0x1
+ adds x1, x8, x10
+ strb w11, [x9]
+ b.hs 
+ ldr x2, [sp, #0x300]
+ cmp x1, x2
+@@ -957,37 +963,39 @@
+ ldr x10, [sp, #0x2f8]
+ subs x26, x26, #0x1
+ sub x8, x8, #0x40
+ sub x9, x9, #0x1
+ ldrb w10, [x10, x1]
+ b.ne 
+-ldr x23, [sp, #0x1e0]
+ ldr x26, [sp, #0x208]
++adrp x24, @ __blood_buf_empty
++add x24, x24, #0x0 __blood_buf_empty
++mov x19, x26
+ add x0, sp, #0x2f8
+ bl @ blood$std.rt.crypto_volatile_zero_vec_u8$30cb59b04966bb00e04ffb755f7533f3
+ ldr x1, [sp, #0x308]
+ cbz x1, 
+ ldr x0, [sp, #0x2f8]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-ldr x8, [sp, #0x218]
+-ldr x9, [x27, #0x118]
++sub x8, x26, #0x6
++ldr x9, [x25, #0x118]
++ldr x10, [sp, #0x228]
++cmp x8, x19
++mov w12, #-0x1
+ movi v0.2d, #0000000000000000
+-ldr x10, [sp, #0x228]
+-sub x8, x8, #0x6
+-cmp x8, x19
+ csel x8, x8, x19, lo
+ cmp x10, #0x14
+ mov w10, w9
+ csel x11, x8, xzr, hi
+-cmp x10, x24
++cmp x10, x12
+ and x8, x9, #0xffffffff00000000
+ cinc x10, x10, ne
+ cmp x11, #0x0
+ orr x8, x10, x8
+-str x8, [x27, #0x118]
++str x8, [x25, #0x118]
+ add x8, sp, #0x310
+ str q0, [sp, #0x310]
+ str q0, [sp, #0x320]
+ str q0, [sp, #0x330]
+ str q0, [sp, #0x340]
+ str q0, [sp, #0x350]
+@@ -999,15 +1007,15 @@
+ str q0, [sp, #0x3b0]
+ str q0, [sp, #0x3c0]
+ str q0, [sp, #0x3d0]
+ str q0, [sp, #0x3e0]
+ str q0, [sp, #0x3f0]
+ str q0, [sp, #0x400]
+-ldr w8, [x27, #0x11c]
++ldr w8, [x25, #0x11c]
+ orr x8, x10, x8, lsl #32
+-str x8, [x27, #0x118]
++str x8, [x25, #0x118]
+ str q0, [sp, #0x410]
+ str q0, [sp, #0x420]
+ str q0, [sp, #0x430]
+ str q0, [sp, #0x440]
+ str q0, [sp, #0x450]
+ str q0, [sp, #0x460]
+@@ -1018,22 +1026,20 @@
+ str q0, [sp, #0x4b0]
+ str q0, [sp, #0x4c0]
+ str q0, [sp, #0x4d0]
+ str q0, [sp, #0x4e0]
+ str q0, [sp, #0x4f0]
+ str q0, [sp, #0x500]
+-str x25, [sp, #0x288]
+-ldr w8, [x27, #0x11c]
++str x27, [sp, #0x288]
++ldr w8, [x25, #0x11c]
+ str x11, [sp, #0x290]
+ str x19, [sp, #0x298]
+ bfi x9, x8, #32, #32
+-adrp x8, @ __blood_buf_empty
+-add x8, x8, #0x0 __blood_buf_empty
+-csel x8, x8, x25, eq
++csel x8, x24, x27, eq
+ cmp x11, #0xa0
+-str x9, [x27, #0x118]
++str x9, [x25, #0x118]
+ b.ne 
+ str xzr, [sp, #0x518]
+ ldp q16, q17, [sp, #0x1b0]
+ str xzr, [sp, #0x510]
+ adrp x9, @ DATA
+ add x0, sp, #0x510
+@@ -1213,77 +1219,74 @@
+ sub x2, x29, #0x68
+ add x0, x19, #0x10
+ mov w1, #0x4
+ mov w3, #0x4
+ bl @ blood$std.slice_eq_nonempty_42295dada5bc4bacc1ef825bd6b5348d243bfb3024$30792764cd95c00fa5bf2efa3d251688
+ tbnz w0, #0x0, 
+-ldr x9, [x27, #0x118]
++ldr x9, [x25, #0x118]
++mov w12, #-0x1
+ mov w8, w9
+ and x10, x9, #0xffffffff00000000
+-cmp x8, x24
++cmp x8, x12
+ cinc x8, x8, ne
+ orr x8, x8, x10
+-str x8, [x27, #0x118]
++str x8, [x25, #0x118]
+ str xzr, [sp, #0x510]
+ str xzr, [sp, #0x518]
+ str wzr, [sp, #0x520]
+-ldr w8, [x27, #0x11c]
++ldr w8, [x25, #0x11c]
+ bfi x9, x8, #32, #32
+-str x9, [x27, #0x118]
++str x9, [x25, #0x118]
+ mov w19, w9
+-mov x25, x23
++mov x26, x23
+ and x8, x9, #0xffffffff00000000
+-cmp x19, x24
++cmp x19, x12
+ add x0, sp, #0x288
+ cinc x23, x19, ne
+ orr x8, x23, x8
+-str x8, [x27, #0x118]
++str x8, [x25, #0x118]
+ bl @ blood$std.rt.crypto_volatile_zero_vec_u8$30cb59b04966bb00e04ffb755f7533f3
+ ldr x1, [sp, #0x298]
+ cbz x1, 
+ ldr x0, [sp, #0x288]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-ldr w8, [x27, #0x11c]
++ldr w8, [x25, #0x11c]
+ add x0, sp, #0x2a0
+ orr x8, x23, x8, lsl #32
+-str x8, [x27, #0x118]
++str x8, [x25, #0x118]
+ ldr x8, [sp, #0x220]
+ str x8, [sp, #0x2a0]
+ ldr x8, [sp, #0x228]
+ str x8, [sp, #0x2a8]
+ bl @ blood$vulti_mac_picture.hidden.wipe$3ed6f8cd3b652e73a44edca9ddcc269a
+-ldr x1, [sp, #0x210]
++ldr x1, [sp, #0x218]
+ cbz x1, 
+-mov x0, x25
++mov x0, x26
+ mov w2, #0x4
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ b 
+-mov x9, xzr
+-mov x23, xzr
+-str xzr, [sp, #0x210]
++str x2, [sp, #0x218]
+ str x9, [sp, #0x228]
+-cbnz x24, 
++cbnz x27, 
+ b 
+ lsl x8, x8, #32
+ ldr x9, [sp, #0x2c8]
+ ldr x10, [sp, #0x2c0]
+ add x0, sp, #0x2b0
+ orr x8, x23, x8
+ cmp x9, #0x0
+ str x9, [sp, #0x2b8]
+-str x8, [x27, #0x118]
+-adrp x8, @ __blood_buf_empty
+-add x8, x8, #0x0 __blood_buf_empty
+-csel x8, x8, x10, eq
++str x8, [x25, #0x118]
++csel x8, x24, x10, eq
+ str x8, [sp, #0x2b0]
+ bl @ blood$vulti_mac_picture.hidden.wipe$3ed6f8cd3b652e73a44edca9ddcc269a
+ add x0, sp, #0x2c0
+ bl @ __blood_drop_t_Soft_02f4c6d6e141a6e020ed5530a8aef264
+ ldr x8, [sp, #0x8]
+-str w19, [x27, #0x118]
++str w19, [x25, #0x118]
+ strb wzr, [x8]
+ strb wzr, [x8, #0x4]
+ b 
+ add x8, sp, #0x410
+ mov w9, #0x10
+ add x0, sp, #0x310
+@@ -1292,34 +1295,32 @@
+ str xzr, [sp, #0x418]
+ str xzr, [sp, #0x410]
+ add x19, sp, #0x510
+ str x8, [sp, #0x310]
+ str x9, [sp, #0x318]
+ bl @ blood$std.slice.copy_bytes$2716aeb52f3f39299c412654cf0d3344
+-ldr x8, [x27, #0x118]
++ldr x8, [x25, #0x118]
+ mov w9, #-0x1
+ ldr q0, [sp, #0x410]
+ mov w10, w8
+ str q0, [sp, #0x270]
+ cmp x10, x9
+ and x9, x8, #0xffffffff00000000
+ cinc x10, x10, ne
+ orr x9, x10, x9
+-str x9, [x27, #0x118]
++str x9, [x25, #0x118]
+ str xzr, [sp, #0x510]
+ str xzr, [sp, #0x518]
+ str wzr, [sp, #0x520]
+-str w8, [x27, #0x118]
+-adrp x8, @ __blood_buf_empty
+-add x8, x8, #0x0 __blood_buf_empty
++str w8, [x25, #0x118]
+ ldr x1, [sp, #0x290]
+ ldr x9, [sp, #0x288]
+ ldr q0, [sp, #0x270]
+ cmp x1, #0x0
+-csel x0, x8, x9, eq
+ str q0, [sp, #0x260]
++csel x0, x24, x9, eq
+ bl @ .text.blood$vulti_mac_picture.conv.encode$bd7e06a990d8640f2de94b385d4445c1
+ ldr x19, [sp, #0x228]
+ str x0, [sp, #0x248]
+ str x1, [sp, #0x250]
+ str x2, [sp, #0x258]
+ cbz x19, 
+@@ -1346,13 +1347,13 @@
+ ucvtf s1, x19
+ mov x0, x20
+ mov x1, x19
+ fdiv s8, s0, s1
+ fmov s0, s8
+ bl @ blood$vulti_mac_picture.read.deviation$6df6d172accc8a371666dd540289ad83
+-ldr x8, [x27, #0x118]
++ldr x8, [x25, #0x118]
+ mov w9, #-0x1
+ fmov s9, s0
+ ldr q0, [sp, #0x260]
+ add x0, sp, #0x248
+ mov w19, w8
+ and x8, x8, #0xffffffff00000000
+@@ -1360,71 +1361,69 @@
+ mov w9, #0x705f
+ str q0, [sp, #0x230]
+ cinc x20, x19, ne
+ movk w9, #0x3089, lsl #16
+ orr x8, x20, x8
+ fmov s10, w9
+-str x8, [x27, #0x118]
++str x8, [x25, #0x118]
+ bl @ blood$std.rt.crypto_volatile_zero_vec_u8$30cb59b04966bb00e04ffb755f7533f3
+ ldr x1, [sp, #0x258]
+ cbz x1, 
+ ldr x0, [sp, #0x248]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-ldr w8, [x27, #0x11c]
++ldr w8, [x25, #0x11c]
+ add x0, sp, #0x288
+ fmaxnm s9, s9, s10
+ orr x8, x20, x8, lsl #32
+-str x8, [x27, #0x118]
++str x8, [x25, #0x118]
+ add x8, sp, #0x260
+ str xzr, [sp, #0x260]
+ str xzr, [sp, #0x268]
+-ldr w8, [x27, #0x11c]
++ldr w8, [x25, #0x11c]
+ orr x8, x20, x8, lsl #32
+-str x8, [x27, #0x118]
++str x8, [x25, #0x118]
+ bl @ blood$std.rt.crypto_volatile_zero_vec_u8$30cb59b04966bb00e04ffb755f7533f3
+ ldr x1, [sp, #0x298]
+ cbz x1, 
+ ldr x0, [sp, #0x288]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-ldr w8, [x27, #0x11c]
++ldr w8, [x25, #0x11c]
+ add x0, sp, #0x2a0
+ fdiv s8, s8, s9
+ orr x8, x20, x8, lsl #32
+-str x8, [x27, #0x118]
++str x8, [x25, #0x118]
+ ldr x8, [sp, #0x220]
+ str x8, [sp, #0x2a0]
+ ldr x8, [sp, #0x228]
+ str x8, [sp, #0x2a8]
+ bl @ blood$vulti_mac_picture.hidden.wipe$3ed6f8cd3b652e73a44edca9ddcc269a
+-ldr x1, [sp, #0x210]
++ldr x1, [sp, #0x218]
+ cbz x1, 
+ mov x0, x23
+ mov w2, #0x4
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-ldr w8, [x27, #0x11c]
++ldr w8, [x25, #0x11c]
+ ldr x9, [sp, #0x2c8]
+-adrp x11, @ __blood_buf_empty
+-add x11, x11, #0x0 __blood_buf_empty
++add x0, sp, #0x2b0
+ ldr x10, [sp, #0x2c0]
+-add x0, sp, #0x2b0
+ orr x8, x20, x8, lsl #32
+ cmp x9, #0x0
+ str x9, [sp, #0x2b8]
+-csel x10, x11, x10, eq
+-str x8, [x27, #0x118]
++csel x10, x24, x10, eq
++str x8, [x25, #0x118]
+ str x10, [sp, #0x2b0]
+ bl @ blood$vulti_mac_picture.hidden.wipe$3ed6f8cd3b652e73a44edca9ddcc269a
+ add x0, sp, #0x2c0
+ bl @ __blood_drop_t_Soft_02f4c6d6e141a6e020ed5530a8aef264
+ ldr x9, [sp, #0x8]
+ ldr q1, [sp, #0x230]
+ mov w8, #0x1
+ ldr s0, [sp, #0x4]
+-str w19, [x27, #0x118]
++str w19, [x25, #0x118]
+ strb wzr, [x9]
+ strb w8, [x9, #0x4]
+ stp s8, s0, [x9, #0x8]
+ str q1, [x9, #0x10]
+ add sp, sp, #0x940
+ ldp x20, x19, [sp, #0x90]
+@@ -1435,12 +1434,6 @@
+ ldp x29, x30, [sp, #0x40]
+ ldp d9, d8, [sp, #0x30]
+ ldp d11, d10, [sp, #0x20]
+ ldp d13, d12, [sp, #0x10]
+ ldp d15, d14, [sp], #0xa0
+ ret
+-adrp x0, @ DATA
+-add x0, x0, #0x0 DATA
+-b 
+-adrp x0, @ DATA
+-add x0, x0, #0x0 DATA
+-b 
+===== blood$vulti_mac_picture.read.equalize_ce5d6e4607897d9c5ef8aae3a4d9bb02$3f9b998e36211bdacd23ef4ce50a02c2
+@@ -1,17 +1,17 @@
+-sub sp, sp, #0xd0
+-str d8, [sp, #0x60]
+-stp x29, x30, [sp, #0x70]
+-add x29, sp, #0x70
+-stp x28, x27, [sp, #0x80]
+-stp x26, x25, [sp, #0x90]
++sub sp, sp, #0xc0
++str d8, [sp, #0x50]
++stp x29, x30, [sp, #0x60]
++add x29, sp, #0x60
++stp x28, x27, [sp, #0x70]
++stp x26, x25, [sp, #0x80]
+ mov x25, x0
+-stp x24, x23, [sp, #0xa0]
++stp x24, x23, [sp, #0x90]
+ mov x23, x4
+-stp x22, x21, [sp, #0xb0]
+-stp x20, x19, [sp, #0xc0]
++stp x22, x21, [sp, #0xa0]
++stp x20, x19, [sp, #0xb0]
+ mov x19, x1
+ bl @ blood$vulti_mac_picture.fft.xcorr_d565168e76e526cda82c13413a14dbb78c5b$ee4656e0383e004abd9f8564de5253c6
+ umulh x8, x23, x23
+ cmp xzr, x8
+ b.ne 
+ mul x24, x23, x23
+@@ -125,63 +125,62 @@
+ mov x0, x27
+ bl @ blood$std.i64.rem_floor$f4cafb0dac1a20028646094ceeed80ef
+ mul x21, x0, x23
+ smulh x8, x0, x23
+ cmp x8, x21, asr #63
+ b.eq 
++stur x28, [x29, #-0x8]
+ cbz x19, 
+ adrp x6, @ DATA
+ add x6, x6, #0x0 DATA
+ mov x0, xzr
+ mov x1, xzr
+ mov x2, xzr
+ mov w3, #0x8
+ mov x4, x19
+ mov w5, wzr
+ bl @ blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c
+-mov x27, x0
++mov x28, x0
++mov x27, x2
+ mov x21, xzr
+-adrp x9, @ DATA
+-add x9, x9, #0x0 DATA
+ ldr s8, [x25, x21, lsl #2]
+-cmp x21, x2
++cmp x21, x27
+ b.hs 
+ add x8, x21, #0x1
+-str d8, [x27, x21, lsl #3]
++str d8, [x28, x21, lsl #3]
+ cmp x19, x8
+ mov x21, x8
+ b.ne 
+ b 
+-mov x0, x27
++mov x0, x28
+ mov x1, x21
++mov x2, x27
+ mov w3, #0x8
+-mov x4, x9
+-mov x27, x9
++adrp x4, @ DATA
++add x4, x4, #0x0 DATA
+ bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
+-mov x9, x27
+-mov x27, x0
+-mov x2, x1
+-b 
++mov x28, x0
++mov x27, x1
++b 
++mov x28, xzr
+ mov x27, xzr
+-mov x2, xzr
+-stur x2, [x29, #-0x8]
+-sub x0, x29, #0x30
++add x0, sp, #0x30
+ mov x1, x23
+ mov x2, x23
+ mov w3, wzr
+-stp x26, x24, [x29, #-0x30]
++stp x26, x24, [sp, #0x30]
+ bl @ blood$vulti_mac_picture.fft.fft2_f2152208649a3a37b94e2fcc93c65b2566729$814b0feb424f84e3c9803057ebcbd9d8
+ cmp x19, #0x0
+ adrp x8, @ __blood_buf_empty
+ add x8, x8, #0x0 __blood_buf_empty
+-csel x21, x8, x27, eq
+-add x0, sp, #0x30
++csel x21, x8, x28, eq
++add x0, sp, #0x20
+ mov x1, x23
+ mov x2, x23
+ mov w3, wzr
+-stp x21, x19, [sp, #0x30]
++stp x21, x19, [sp, #0x20]
+ bl @ blood$vulti_mac_picture.fft.fft2_f2152208649a3a37b94e2fcc93c65b2566729$814b0feb424f84e3c9803057ebcbd9d8
+ movi d0, #0000000000000000
+ cmp x24, #0x1
+ mov x9, x26
+ csinc x8, x24, xzr, hi
+ b 
+@@ -219,70 +218,69 @@
+ mov s3, v1.s[1]
+ faddp s2, v2.2s
+ fneg s3, s3
+ fadd s2, s0, s2
+ fdiv s3, s3, s2
+ fdiv s1, s1, s2
+-ldr d2, [x27, x8, lsl #3]
++ldr d2, [x28, x8, lsl #3]
+ fmul v3.2s, v2.2s, v3.s[0]
+ rev64 v3.2s, v3.2s
+ fmul v1.2s, v2.2s, v1.s[0]
+ fsub v2.2s, v1.2s, v3.2s
+ fadd v1.2s, v1.2s, v3.2s
+ mov v2.s[1], v1.s[1]
+-str d2, [x27, x8, lsl #3]
++str d2, [x28, x8, lsl #3]
+ mov x8, x9
+ b.ne 
+ mov x0, x26
+ mov x1, x24
+ mov w2, #0x8
+-str x28, [sp, #0x8]
+-bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-add x0, sp, #0x20
++bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
++add x0, sp, #0x10
+ mov x1, x23
+ mov x2, x23
+ mov w3, #0x1
+-stp x21, x19, [sp, #0x20]
++mov x25, x21
++stp x21, x19, [sp, #0x10]
+ bl @ blood$vulti_mac_picture.fft.fft2_f2152208649a3a37b94e2fcc93c65b2566729$814b0feb424f84e3c9803057ebcbd9d8
+ adrp x6, @ DATA
+ add x6, x6, #0x0 DATA
+ mov x0, xzr
+ mov x1, xzr
+ mov x2, xzr
+ mov w3, #0x4
+ mov x4, x19
+ mov w5, wzr
+ bl @ blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c
+ mov x23, x0
+ mov x24, x2
+-mov x25, xzr
+-adrp x26, @ DATA
+-add x26, x26, #0x0 DATA
+-mov x28, x27
+-ldr s8, [x28]
+-cmp x25, x24
+-b.hs 
+-add x8, x25, #0x1
+-str s8, [x23, x25, lsl #2]
+-add x28, x28, #0x8
++mov x21, xzr
++mov x26, x28
++ldr s8, [x26]
++cmp x21, x24
++b.hs 
++add x8, x21, #0x1
++str s8, [x23, x21, lsl #2]
++add x26, x26, #0x8
+ cmp x19, x8
+-mov x25, x8
++mov x21, x8
+ b.ne 
+ b 
+ mov x0, x23
+-mov x1, x25
++mov x1, x21
+ mov x2, x24
+ mov w3, #0x4
+-mov x4, x26
++adrp x4, @ DATA
++add x4, x4, #0x0 DATA
+ bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
+ mov x23, x0
+ mov x24, x1
+ b 
+-ldur x1, [x29, #-0x8]
+-cbz x1, 
+-mov x0, x27
++cbz x27, 
++mov x0, x28
++mov x1, x27
+ mov w2, #0x8
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ mov x0, x26
+ mov x1, x24
+ mov w2, #0x8
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+@@ -294,42 +292,64 @@
+ mov x2, xzr
+ mov w3, #0x4
+ mov x4, x19
+ mov w5, wzr
+ bl @ blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c
+ lsr x8, x19, #61
++ldur x26, [x29, #-0x8]
+ cbnz x8, 
+ mov x24, x2
+ lsl x2, x19, #2
+ mov x1, x25
+ mov x23, x0
+ bl @ memcpy
+ b 
+-ldr x28, [sp, #0x8]
++mov x21, x25
+ b 
+ mov x0, x26
+ mov x1, x24
+ mov w2, #0x8
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-add x0, sp, #0x20
++add x0, sp, #0x10
+ mov x1, x23
+ mov x2, x23
+ mov w3, #0x1
+-stp x21, x19, [sp, #0x20]
++stp x21, x19, [sp, #0x10]
+ bl @ blood$vulti_mac_picture.fft.fft2_f2152208649a3a37b94e2fcc93c65b2566729$814b0feb424f84e3c9803057ebcbd9d8
+ mov x24, xzr
+ mov x23, xzr
+-add x0, sp, #0x10
+-stp x21, x19, [sp, #0x10]
++mov x0, sp
++stp x21, x19, [sp]
+ bl @ blood$vulti_mac_picture.read.wipe_c$c0828f54f3dccca45e270dc8edba6701
++cbz x27, 
++mov x0, x28
++mov x1, x27
++mov w2, #0x8
++bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
++adrp x0, @ __blood_rt_tls
++ldr x1, [x0] __blood_rt_tls
++add x0, x0, #0x0 __blood_rt_tls
++blr x1 __blood_rt_tls
++mrs x8, TPIDR_EL0
++mov w9, #-0x1
++stp x20, x22, [x29, #-0x20]
++add x21, x8, x0
++sub x0, x29, #0x20
++ldr x8, [x21, #0x118]
++mov w25, w8
++and x8, x8, #0xffffffff00000000
++cmp x25, x9
++cinc x9, x25, ne
++orr x8, x9, x8
++str x8, [x21, #0x118]
++bl @ blood$vulti_mac_picture.hidden.wipe$3ed6f8cd3b652e73a44edca9ddcc269a
+ ldur x1, [x29, #-0x8]
+ cbz x1, 
+-mov x0, x27
+-mov w2, #0x8
+-bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-b 
++mov x0, x20
++b 
++ldur x26, [x29, #-0x8]
+ mov x23, xzr
+ mov x24, xzr
+ adrp x0, @ __blood_rt_tls
+ ldr x1, [x0] __blood_rt_tls
+ add x0, x0, #0x0 __blood_rt_tls
+ blr x1 __blood_rt_tls
+@@ -343,24 +363,24 @@
+ and x8, x8, #0xffffffff00000000
+ cmp x25, x9
+ cinc x9, x25, ne
+ orr x8, x9, x8
+ str x8, [x21, #0x118]
+ bl @ blood$vulti_mac_picture.hidden.wipe$3ed6f8cd3b652e73a44edca9ddcc269a
+-cbz x28, 
++cbz x26, 
+ mov x0, x20
+-mov x1, x28
++mov x1, x26
+ mov w2, #0x4
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ str w25, [x21, #0x118]
+ mov x0, x23
+ mov x1, x19
+ mov x2, x24
+-ldp x20, x19, [sp, #0xc0]
+-ldp x22, x21, [sp, #0xb0]
+-ldr d8, [sp, #0x60]
+-ldp x24, x23, [sp, #0xa0]
+-ldp x26, x25, [sp, #0x90]
+-ldp x28, x27, [sp, #0x80]
+-ldp x29, x30, [sp, #0x70]
+-add sp, sp, #0xd0
++ldp x20, x19, [sp, #0xb0]
++ldp x22, x21, [sp, #0xa0]
++ldr d8, [sp, #0x50]
++ldp x24, x23, [sp, #0x90]
++ldp x26, x25, [sp, #0x80]
++ldp x28, x27, [sp, #0x70]
++ldp x29, x30, [sp, #0x60]
++add sp, sp, #0xc0
+ ret
+===== blood$vulti_mac_picture.read.search_04cb2ddd74d8ee38cf7da294986d2cd180$3729a6d2df5edff81110e06bace3a9bf
+@@ -21,19 +21,16 @@
+ stp xzr, xzr, [x9, #0x98]
+ cbz x3, 
+ ldr x8, [sp, #0x160]
+ mov x11, #0x7fffffffffffffff
+ mov x10, #-0x8000000000000000
+ ldr x12, [sp, #0xf8]
+-mov x21, x3
+-mov x22, x2
++add x14, sp, #0x8f0
++add x27, sp, #0x6e0
+ ldr x13, [x8, #0x48]
+-add x14, sp, #0x8f0
+-add x28, sp, #0x6e0
+-ldr x24, [x12, #0x8]
+-add x15, sp, #0x300
++add x22, sp, #0x300
+ lsl x8, x13, #1
+ ucvtf s5, x13
+ cmp x8, x13
+ csel x9, x11, x8, lt
+ csel x10, x10, x8, gt
+ cmp x13, #0x0
+@@ -42,12 +39,13 @@
+ csinv x9, x9, xzr, ge
+ cmp x8, x13
+ ccmp x13, #0x0, #0x4, lt
+ csinc x8, x11, x9, gt
+ ldp x9, x10, [x12, #0x18]
+ umulh x11, x8, x8
++ldr x12, [x12, #0x8]
+ mul x8, x8, x8
+ cmp x10, x9
+ csel x9, x10, x9, hi
+ ucvtf s9, x9
+ neg x9, x13
+ cmp xzr, x11
+@@ -84,16 +82,16 @@
+ add x10, sp, #0x398
+ add x8, x8, x0
+ movi v0.2d, #0xffffffffffffffff
+ movi v1.2d, #0000000000000000
+ str x8, [sp, #0x18]
+ add x8, x10, #0x8
+-add x11, x9, #0x90
++add x13, x9, #0x90
+ str x8, [sp, #0xe0]
+ add x8, x9, #0xd0
+-stp x8, x11, [sp, #0x28]
++stp x8, x13, [sp, #0x28]
+ add x8, x9, #0x48
+ add x9, x14, #0x108
+ str x8, [sp, #0x20]
+ add x8, x14, #0x120
+ dup v10.2s, v5.s[0]
+ fneg v2.2d, v0.2d
+@@ -104,38 +102,38 @@
+ fmov s11, #1.00000000
+ fmov s12, #1.50000000
+ fmov s13, #2.00000000
+ stp x8, x10, [sp, #0x58]
+ add x9, x14, #0xd0
+ add x8, x14, #0x48
+-mov x25, xzr
++mov x11, xzr
+ stp x8, x9, [sp, #0x48]
+-orr x8, x15, #0x8
++orr x8, x22, #0x8
+ stp x3, x8, [sp, #0xc0]
+ stp q0, q2, [sp, #0x110]
+ str x2, [sp, #0xb8]
+ str q5, [sp, #0xa0]
+-str x24, [sp, #0x98]
+-b 
+-ldp x22, x21, [sp, #0xb8]
++str x12, [sp, #0x98]
++b 
+ adrp x8, @ __blood_buf_empty
+ add x8, x8, #0x0 __blood_buf_empty
+-ldr x24, [sp, #0x98]
+-ldr x25, [sp, #0xd8]
+ add x0, sp, #0x270
+ stp x8, x19, [x10, #0x60]
+ bl @ blood$vulti_mac_picture.hidden.wipe$3ed6f8cd3b652e73a44edca9ddcc269a
+ add x0, sp, #0x280
+ bl @ __blood_drop_t_Gray_c0b0e23bdf99e10d3e19ef881c3c2d84
++ldp x2, x3, [sp, #0xb8]
+ ldr x8, [sp, #0x100]
+ ldr q5, [sp, #0xa0]
++ldr x12, [sp, #0x98]
++ldr x11, [sp, #0xd8]
+ str w20, [x8, #0x118]
+-add x25, x25, #0x1
+-cmp x25, x21
++add x11, x11, #0x1
++cmp x11, x3
+ b.eq 
+-add x8, x22, x25, lsl #4
++add x8, x2, x11, lsl #4
+ ldr q6, [x8]
+ ldr s0, [x8, #0x4]
+ fmul v1.4s, v6.4s, v6.4s
+ fmul s2, s0, s0
+ fadd s1, s1, s2
+ fsqrt s1, s1
+@@ -161,116 +159,116 @@
+ tbz w8, #0x0, 
+ lsr x19, x8, #32
+ fmov s8, w19
+ fcvtpu x8, s8
+ adds x8, x8, #0x1
+ b.hs 
+-umulh x9, x24, x8
++umulh x9, x12, x8
+ cmp xzr, x9
+ b.ne 
+-mul x8, x24, x8
++mul x8, x12, x8
+ add x10, sp, #0x210
+ ldr x9, [x10, #0xb0]
+ cmp x9, x8
+ b.lo 
++str x11, [sp, #0xd8]
+ mov w11, #0xcccd
+ movi d2, #0000000000000000
++movk w11, #0x3e4c, lsl #16
+ fcmp s8, s13
+-movk w11, #0x3e4c, lsl #16
+ sub x8, x9, x8
++fmov s0, w11
+ ldr x0, [sp, #0xf8]
+-fmov s0, w11
+ str x8, [x10, #0xb0]
+-add x8, x28, #0x8
++add x8, x27, #0x8
+ str q6, [sp, #0x180]
+ fmul s1, s8, s0
+ fmul s0, s8, s12
+ fcsel s1, s2, s1, lt
+ bl @ blood$vulti_mac_picture.image.Gray.whiten_21608448127ba7ee6e1ff5effd7c$51e113e0e694aced20b4c9ec5ec921bf
+ ldr q2, [sp, #0x180]
+-ldur x8, [x28, #0x28]
++ldur x8, [x27, #0x28]
+ add x9, sp, #0x210
+-ldur q3, [x28, #0x8]
++ldur q3, [x27, #0x8]
+ movi v6.2s, #0x3f, lsl #24
+-add x10, sp, #0x300
+ ext v0.16b, v2.16b, v2.16b, #0x8
+ str x8, [x9, #0x90]
+ ldr x8, [sp, #0x148]
+-str x8, [x10, #0x90]
++str x8, [x22, #0x90]
+ zip1 v1.2s, v2.2s, v0.2s
+ zip2 v0.2s, v2.2s, v0.2s
+-ldur q2, [x28, #0x18]
++ldur q2, [x27, #0x18]
+ stp q3, q2, [x9, #0x70]
+ ldur q7, [x9, #0x88]
+ fdiv v1.2s, v1.2s, v10.2s
+ ucvtf v2.2d, v7.2d
+ fcvtn v2.2s, v2.2d
+ fmul v2.2s, v2.2s, v6.2s
+ fdiv v0.2s, v0.2s, v10.2s
+-str d2, [x10, #0x88]
++str d2, [x22, #0x88]
+ zip1 v4.2s, v1.2s, v0.2s
+ zip2 v5.2s, v1.2s, v0.2s
+ shll v0.2d, v0.2s, #32
+ ushll v1.2d, v1.2s, #0x0
+ orr v0.16b, v0.16b, v1.16b
+ fneg v1.2s, v4.2s
+ fneg v3.2s, v5.2s
+ ext v2.16b, v0.16b, v0.16b, #0x8
+-stur q0, [x10, #0x58]
++stur q0, [x22, #0x58]
+ str d1, [x9, #0x110]
+-stp d3, d1, [x10, #0x38]
+-stp d3, d3, [x10, #0x48]
++stp d3, d1, [x22, #0x38]
++stp d3, d3, [x22, #0x48]
+ stp q0, q2, [x9, #0xf0]
+ mov x9, #-0x8000000000000000
+ cmp x8, x9
+-stp d1, d3, [x10, #0x68]
+-stur q2, [x10, #0x28]
+-str d1, [x10, #0x78]
++stp d1, d3, [x22, #0x68]
++stur q2, [x22, #0x28]
++str d1, [x22, #0x78]
+ b.eq 
++str x19, [sp, #0xd0]
++adrp x19, @ DATA
++add x19, x19, #0x0 DATA
+ mov x0, xzr
+ mov x1, xzr
+ mov x2, xzr
+ mov w3, #0x28
+ mov w4, #0x10
+ mov w5, wzr
+-adrp x6, @ DATA
+-add x6, x6, #0x0 DATA
+-stp x19, x25, [sp, #0xd0]
++mov x6, x19
+ str q7, [sp, #0x150]
+ bl @ blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c
+ str x0, [sp, #0x168]
+ mov x0, xzr
+ mov x1, xzr
+ str x2, [sp, #0x108]
+ mov x2, xzr
+ mov w3, #0x38
+ mov w4, #0x10
+ mov w5, wzr
+-adrp x6, @ DATA
+-add x6, x6, #0x0 DATA
++mov x6, x19
+ bl @ blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c
+ ldr q0, [sp, #0x150]
+-ldr x25, [sp, #0xc8]
++ldr x24, [sp, #0xc8]
+ mov x20, x2
+ mov x22, #-0x380
+ mov w23, #0x1
+ str x0, [sp, #0x180]
+ mov x8, v0.d[1]
+ str x8, [sp, #0x170]
+ fmov x8, d0
+ str x8, [sp, #0x150]
+-ldp x28, x26, [x25, #-0x8]
++ldp x26, x25, [x24, #-0x8]
+ add x0, sp, #0x2e0
+ ldr s0, [sp, #0x388]
+ ldr s1, [sp, #0x38c]
+ ldr x1, [sp, #0x150]
+ ldr x2, [sp, #0x170]
+-lsr x8, x28, #32
+-lsr x9, x26, #32
+-fmov s2, w28
+-fmov s4, w26
++lsr x8, x26, #32
++lsr x9, x25, #32
++fmov s2, w26
++fmov s4, w25
+ fmov s3, w8
+ fmov s5, w9
+ bl @ .text.blood$vulti_mac_picture.read.range_of$048e6724809e1a25d1055e3de1dfa0f0
+ add x12, sp, #0x210
+ ldr x9, [sp, #0x140]
+ ldr x8, [x12, #0xb0]
+@@ -302,28 +300,28 @@
+ csinv x11, x10, xzr, ge
+ cmp x10, x13
+ csinc x10, x10, x11, eq
+ umulh x11, x9, x10
+ mul x9, x9, x10
+ cmp xzr, x11
+-csinv x24, x9, xzr, eq
++csinv x28, x9, xzr, eq
+ cmp x1, x20
+ b.hs 
+ ldr x8, [sp, #0x180]
+ ldr x10, [sp, #0x138]
+ ldr x9, [sp, #0x148]
+ add x8, x8, x22
+ str x10, [x8, #0x380]
+ str x9, [x8, #0x388]
+ str x10, [x8, #0x390]
+ str x9, [x8, #0x398]
+-str x24, [x8, #0x3a0]
+-str x28, [x8, #0x3a8]
+-str x26, [x8, #0x3b0]
++str x28, [x8, #0x3a0]
++str x26, [x8, #0x3a8]
++str x25, [x8, #0x3b0]
+ ldr x8, [x12, #0xb0]
+-subs x8, x8, x24
++subs x8, x8, x28
+ b.lo 
+ ldp q0, q1, [x12, #0xd0]
+ mov x13, #0x7fffffffffffffff
+ ldp q5, q4, [sp, #0x110]
+ str x8, [x12, #0xb0]
+ mov v2.16b, v0.16b
+@@ -350,27 +348,28 @@
+ csinv x11, x11, xzr, ge
+ tst w10, #0x1
+ csinc x10, x13, x11, ne
+ umulh x11, x9, x10
+ mul x9, x9, x10
+ cmp xzr, x11
+-csinv x24, x9, xzr, eq
++csinv x28, x9, xzr, eq
+ cmp x23, x20
+ b.hs 
+ ldr x8, [sp, #0x180]
+-add x25, x25, #0x10
++add x24, x24, #0x10
+ add x23, x23, #0x2
+ add x8, x8, x22
+ adds x22, x22, #0x70
+ str x27, [x8, #0x3b8]
++add x27, sp, #0x6e0
+ str x15, [x8, #0x3c0]
+ str x19, [x8, #0x3c8]
+ str x21, [x8, #0x3d0]
+-str x24, [x8, #0x3d8]
+-str x28, [x8, #0x3e0]
+-str x26, [x8, #0x3e8]
++str x28, [x8, #0x3d8]
++str x26, [x8, #0x3e0]
++str x25, [x8, #0x3e8]
+ b.ne 
+ b 
+ ldr x0, [sp, #0x180]
+ mov x2, x20
+ mov w3, #0x38
+ adrp x4, @ DATA
+@@ -391,40 +390,44 @@
+ mov x20, x15
+ bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
+ mov x15, x20
+ mov x20, x1
+ str x0, [sp, #0x180]
+ b 
+-add x24, sp, #0x210
+-add x28, sp, #0x6e0
++add x28, sp, #0x210
++add x22, sp, #0x300
+ cbz x20, 
+ ldr x0, [sp, #0x180]
+ mov x1, x20
+ mov w2, #0x38
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ ldr x0, [sp, #0x168]
+ ldr x1, [sp, #0x108]
+ mov w2, #0x28
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-mov x25, xzr
+-mov x26, xzr
+-mov x21, #-0x1
++mov x21, xzr
++mov x24, xzr
++mov x19, #-0x1
++b 
++add x28, sp, #0x210
++add x27, sp, #0x6e0
++add x22, sp, #0x300
++cbnz x20, 
+ b 
+ add x8, sp, #0x210
+ add x9, sp, #0x388
+ str x9, [x8, #0xb8]
+ add x9, sp, #0x280
+ str x9, [x8, #0xc0]
+ add x9, sp, #0x390
+ str x9, [x8, #0xc8]
+ ldr w8, [sp, #0x7c]
+ cbnz w8, 
+ ldr x8, [sp, #0x90]
+ str x20, [sp, #0x150]
+-add x24, sp, #0x210
+-add x28, sp, #0x6e0
++add x28, sp, #0x210
+ add x19, sp, #0x300
+ ldr x8, [x8]
+ ldr w9, [sp, #0x78]
+ cbnz w9, 
+ ldr x9, [sp, #0x88]
+ add x10, sp, #0x8f0
+@@ -460,164 +463,164 @@
+ add x10, x0, #0x70
+ stlr x11, [x9]
+ ldr x9, [sp, #0x68]
+ stlr x9, [x10]
+ mov w9, #0x3
+ stlr w9, [x8]
+-ldr x8, [x28, #0x308]
++ldr x8, [x27, #0x308]
+ cbz x8, 
+-ldr x9, [x28, #0x338]
++ldr x9, [x27, #0x338]
+ ldr x10, [sp, #0x18]
+ cmp x9, x10
+ b.ne 
+ mov x0, x8
+ bl @ blood$std.rt.interrupt_shield_enter$1b2cec48fcc462ccdf9abe5be261a0c0
+ add x0, sp, #0x8f0
+ ldp x9, x8, [sp, #0x88]
+ ldr x20, [x8]
+-ldr x23, [x9]
++ldr x24, [x9]
+ ldr x10, [sp, #0x70]
+ str x10, [x8]
+ str x0, [x9]
+ mov w0, #0x10
+ bl @ blood$std.Vec.with_capacity_5bf7fc6e79b006f2a45f2be04f5b9a66b82f846ef0$4004abeebdc3f268172b54b6f96eabc9
+ add x8, x1, x1, lsl #1
+-ldr x19, [sp, #0x180]
+-mov x26, x0
++ldr x23, [sp, #0x180]
++mov x19, x0
+ mov x21, x1
+ mov x22, x2
+-mov w27, #0x10
++mov w26, #0x10
+ lsl x25, x8, #3
+ add x9, sp, #0x210
+ ldp x0, x8, [x9, #0xc0]
+ add x1, sp, #0x6e0
+-ldur q0, [x19, #0x28]
++ldur q0, [x23, #0x28]
+ add x4, sp, #0x438
+ add x5, sp, #0xa38
+-mov x2, x19
++mov x2, x23
+ ldr x3, [x8]
+ ldr x8, [x9, #0xb8]
+-str q0, [x28, #0x10]
++str q0, [x27, #0x10]
+ strb wzr, [sp, #0x6e0]
+ ldr x8, [x8]
+ str xzr, [sp, #0x438]
+ strb wzr, [sp, #0xa38]
+-str x8, [x28, #0x8]
++str x8, [x27, #0x8]
+ bl @ blood$vulti_mac_picture.read.fold_at$1169aa7ca1aeb24370025357b838273a
+ cmp x21, x22
+ b.hs 
+-add x8, x26, x25
++add x8, x19, x25
+ add x21, x21, #0x1
+-subs x27, x27, #0x1
+-add x19, x19, #0x38
++subs x26, x26, #0x1
++add x23, x23, #0x38
+ add x25, x25, #0x18
+ add x9, sp, #0x210
+ stp x0, x1, [x8]
+ str x2, [x8, #0x10]
+ b.ne 
+ b 
+ mov x28, x0
+-mov x0, x26
+-mov x24, x1
++mov x0, x19
++mov x27, x1
+ mov x1, x21
+-mov x26, x2
++mov x19, x2
+ mov x2, x22
+ mov w3, #0x18
+ adrp x4, @ DATA
+ add x4, x4, #0x0 DATA
+ bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
+-mov x2, x26
+-mov x26, x0
++mov x2, x19
++mov x19, x0
+ mov x0, x28
+-add x28, sp, #0x6e0
+ mov x22, x1
+-mov x1, x24
++mov x1, x27
++add x27, sp, #0x6e0
+ b 
+ ldr x10, [sp, #0x100]
+ mov w9, #-0x1
+-add x24, sp, #0x210
++add x28, sp, #0x210
+ ldr x8, [x10, #0x118]
+-mov w19, w8
++mov w23, w8
+ and x8, x8, #0xffffffff00000000
+-cmp x19, x9
+-cinc x9, x19, ne
++cmp x23, x9
++cinc x9, x23, ne
+ orr x8, x9, x8
+ str x8, [x10, #0x118]
+ ldp x11, x8, [sp, #0x88]
+ ldr xzr, [x8]
+ ldr xzr, [x11]
+ str x20, [x8]
+-str x23, [x11]
++str x24, [x11]
+ ldr w8, [x10, #0x11c]
+ ldr x11, [sp, #0x68]
+-str x11, [x28]
++str x11, [x27]
+ ldr x11, [sp, #0x58]
+ orr x8, x9, x8, lsl #32
+ ldr x9, [sp, #0x60]
+ str x8, [x10, #0x118]
+ ldr x8, [sp, #0x48]
+-stp x11, x9, [x28, #0x8]
++stp x11, x9, [x27, #0x8]
+ ldr x9, [sp, #0x50]
+-stp x9, x8, [x28, #0x18]
++stp x9, x8, [x27, #0x18]
+ bl @ blood$std.rt.fibers_active$0e2160cc8306fab849039e24a68b2023
+ tbz w0, #0x0, 
+ add x0, sp, #0x8f0
+ bl @ blood$std.tasks.det_scope_exit$5501371cf9204cc3775f2537d16b153b
+ b 
+ add x0, sp, #0x8f0
+ bl @ blood$std.tasks.pool_scope_exit$1e5a72dcbacbe30b4c674e441e87057c
+ add x0, sp, #0x6e0
+ bl @ blood$std.tasks.par_scope_quiet$ad6ee0d0b36a484ef133e1a0055726d7
+ tbz w0, #0x0, 
+ ldr x8, [sp, #0x100]
+-str w19, [x8, #0x118]
++str w23, [x8, #0x118]
+ b 
+ cmp x0, #0x10
+ mov w21, #0x10
+ mov w1, #0x18
+-csel x19, x0, x21, lo
++csel x25, x0, x21, lo
+ mov w0, #0x10
+ mov w2, #0x8
+ mov x3, xzr
+ bl @ blood$std.rt.buf_alloc_checked_aligned$2c2d630a4516f7f4d2d98027f62c7d5f
+ ldr x8, [sp, #0x100]
+ movi v0.2d, #0000000000000000
+-mov x26, x0
++mov x19, x0
+ add x20, sp, #0x300
+ ldr x22, [x8, #0x40]
+-str x0, [x28, #0x208]
++str x0, [x27, #0x208]
+ cmp x22, #0x0
+-stp q0, q0, [x28]
+-csel x25, xzr, x28, eq
+-stp q0, q0, [x28, #0x20]
+-stp q0, q0, [x28, #0x40]
+-stp q0, q0, [x28, #0x60]
+-stp q0, q0, [x28, #0x80]
+-stp q0, q0, [x28, #0xa0]
+-stp q0, q0, [x28, #0xc0]
+-stp q0, q0, [x28, #0xe0]
+-stp q0, q0, [x28, #0x100]
+-stp q0, q0, [x28, #0x120]
+-stp q0, q0, [x28, #0x140]
+-stp q0, q0, [x28, #0x160]
+-stp q0, q0, [x28, #0x180]
+-stp q0, q0, [x28, #0x1a0]
+-stp q0, q0, [x28, #0x1c0]
+-stp q0, q0, [x28, #0x1e0]
++stp q0, q0, [x27]
++csel x24, xzr, x27, eq
++stp q0, q0, [x27, #0x20]
++stp q0, q0, [x27, #0x40]
++stp q0, q0, [x27, #0x60]
++stp q0, q0, [x27, #0x80]
++stp q0, q0, [x27, #0xa0]
++stp q0, q0, [x27, #0xc0]
++stp q0, q0, [x27, #0xe0]
++stp q0, q0, [x27, #0x100]
++stp q0, q0, [x27, #0x120]
++stp q0, q0, [x27, #0x140]
++stp q0, q0, [x27, #0x160]
++stp q0, q0, [x27, #0x180]
++stp q0, q0, [x27, #0x1a0]
++stp q0, q0, [x27, #0x1c0]
++stp q0, q0, [x27, #0x1e0]
+ stp q0, q0, [x20, #0x3c0]
+ cbz x22, 
+ mov w8, #0x20
+ add x0, sp, #0x6c0
+ adrp x1, @ qfnthunk_4a3ebde2064eb555fd1e13249487ef22
+ add x1, x1, #0x0 qfnthunk_4a3ebde2064eb555fd1e13249487ef22
+ str x8, [x20, #0x100]
+ add x8, sp, #0x8e8
+-stp x8, x28, [x20, #0x108]
++stp x8, x27, [x20, #0x108]
+ add x8, sp, #0x400
+ add x2, x8, #0x8
+-stp x19, x21, [x20, #0x118]
++stp x25, x21, [x20, #0x118]
+ bl @ blood$std.rt.unwind_cleanup_push$2c2fd0162e1f5c46593ad0077820fd3a
+ mov x2, #0x7c15
+ add x8, sp, #0x448
+ add x0, sp, #0xa28
+ movk x2, #0x7f4a, lsl #16
+ add x1, sp, #0x438
+@@ -632,16 +635,14 @@
+ ldr x8, [sp, #0x100]
+ ldr x8, [x8, #0x40]
+ cbz x8, 
+ add x0, sp, #0x448
+ bl @ blood$std.tasks.scope_hub_ready$76b5415c2a707826078f2301d10df2a1
+ mov x21, x0
+-mov w20, #0x10
+ b 
+ add x21, sp, #0x448
+-mov w20, #0x10
+ add x8, x21, #0xc4
+ ldar w9, [x8]
+ cbnz w9, 
+ ldr x11, [sp, #0xf0]
+ add x9, x21, #0x68
+ add x10, x21, #0x70
+@@ -656,41 +657,41 @@
+ ldr x8, [x8, #0x270]
+ ldr x9, [sp, #0x18]
+ cmp x8, x9
+ b.ne 
+ add x21, sp, #0x448
+ bl @ blood$std.rt.interrupt_shield_enter$1b2cec48fcc462ccdf9abe5be261a0c0
+-and w8, w19, #0xff
++and w8, w25, #0xff
++mov w10, #0x10
+ mov x9, xzr
+-udiv w23, w20, w8
++udiv w23, w10, w8
+ umulh x8, x23, x9
+ cmp xzr, x8
+ b.ne 
+-mov w10, #0x10
+-udiv x8, x10, x19
+-msub x28, x8, x19, x10
++udiv x8, x10, x25
++msub x26, x8, x25, x10
+ mul x8, x23, x9
+-cmp x9, x28
+-csel x10, x9, x28, lo
++cmp x9, x26
++csel x10, x9, x26, lo
+ adds x8, x8, x10
+ b.hs 
+ add x20, x9, #0x1
+ umulh x10, x23, x20
+ cmp xzr, x10
+ b.ne 
+ mul x10, x23, x20
+ add x9, x9, #0x1
+-cmp x9, x28
+-csel x9, x9, x28, lo
++cmp x9, x26
++csel x9, x9, x26, lo
+ adds x9, x10, x9
+ b.hs 
+ cmp x9, x8
+ ccmp x9, #0x11, #0x2, hs
+ b.hs 
+ add x10, x8, x8, lsl #1
+-adds x10, x26, x10, lsl #3
++adds x10, x19, x10, lsl #3
+ b.hs 
+ add x14, sp, #0x300
+ mov w11, #0x60
+ adrp x12, @ qfnthunk_c31d40e4580e1da9048abb853de758f1
+ add x15, x12, #0x0 qfnthunk_c31d40e4580e1da9048abb853de758f1
+ add x13, sp, #0x2c8
+@@ -709,19 +710,20 @@
+ add x9, x8, #0x0 qfnthunk_74e75259be9c3d90452f9c47b797f432
+ stp x15, x12, [x14, #0xb0]
+ ldp x15, x12, [sp, #0xe8]
+ ldr x8, [sp, #0xe0]
+ add x0, sp, #0x448
+ add x1, sp, #0x428
+-stp x25, x11, [x14, #0xf0]
++stp x24, x11, [x14, #0xf0]
+ stp x9, x8, [x14, #0x128]
+ add x8, sp, #0xa38
+ stp x15, x12, [x14, #0xc0]
+ stp x21, x13, [x14, #0xd0]
+ bl @ blood$std.tasks.PoolTasks_6cb0e7c5b93d802b3f340165ebd69e8a3e4907d771b2$07c357d209c4aa41517ccdd35d4627a1
+-cmp x20, x19
++mov w10, #0x10
++cmp x20, x25
+ mov x9, x20
+ b.ne 
+ ldp x11, x9, [sp, #0x30]
+ add x8, sp, #0x8f0
+ ldr x10, [sp, #0x40]
+ stp x10, x11, [x8, #0x148]
+@@ -735,13 +737,13 @@
+ b 
+ add x0, sp, #0x448
+ bl @ blood$std.tasks.pool_scope_exit$1e5a72dcbacbe30b4c674e441e87057c
+ add x0, sp, #0xa38
+ bl @ blood$std.tasks.par_scope_quiet$ad6ee0d0b36a484ef133e1a0055726d7
+ tbz w0, #0x0, 
+-mov x0, x19
++mov x0, x25
+ bl @ blood$std.rt.par_worker_mask$b557d64de7ccc10d65fcfc5486ea9206
+ add x8, sp, #0x580
+ add x8, x8, #0x80
+ ldar x20, [x8]
+ cmp x20, x0
+ b.ne 
+@@ -750,204 +752,196 @@
+ add x0, sp, #0x6c0
+ stlr xzr, [x8]
+ bl @ blood$std.rt.unwind_cleanup_pop$013312af8e1dec014bddead7fca3f1ed
+ add x8, sp, #0x6c0
+ add x8, sp, #0x8e8
+ add x8, sp, #0x6e0
+-add x8, x26, #0x188
+-add x28, sp, #0x6e0
++add x8, x19, #0x188
+ cmp x8, #0x189
+ b.lo 
+-and x8, x26, #0x7
++and x8, x19, #0x7
+ cbnz x8, 
+ mov w21, #0x10
+ mov w22, #0x10
+-ldr x9, [sp, #0x180]
+-add x8, sp, #0x6e0
++ldr x8, [sp, #0x180]
+ mov x23, xzr
+-mov x19, xzr
+-str x26, [x28, #0x210]
+-mov x25, #-0x180
+-str x21, [x28, #0x218]
+-add x28, x9, #0x30
+-add x27, sp, #0x6e0
+-str x22, [x8, #0x220]
++mov x25, xzr
++mov x24, #-0x180
++str x22, [x27, #0x220]
+ add x22, sp, #0x300
++add x26, x8, #0x30
++str x19, [x27, #0x210]
++str x21, [x27, #0x218]
+ b 
+ adrp x8, @ __blood_buf_empty
+ add x8, x8, #0x0 __blood_buf_empty
+ add x22, sp, #0x300
+ add x0, sp, #0x580
+-add x28, x28, #0x38
++add x26, x26, #0x38
+ str x8, [x22, #0x280]
+ str x20, [x22, #0x288]
+ bl @ blood$vulti_mac_picture.hidden.wipe$3ed6f8cd3b652e73a44edca9ddcc269a
+-adds x25, x25, #0x18
++adds x24, x24, #0x18
+ add x23, x23, #0x1
+ b.eq 
+ cmp x23, x21
+ b.hs 
+-add x8, x26, x25
++add x8, x19, x24
+ ldr x9, [sp, #0x160]
+ adrp x10, @ __blood_buf_empty
+ add x10, x10, #0x0 __blood_buf_empty
+ ldp x8, x1, [x8, #0x180]
+ ldp x9, x3, [x9, #0x30]
+-ldur q0, [x28, #-0x10]
++ldur q0, [x26, #-0x10]
+ ldr x4, [x22, #0x90]
+-ldr x20, [x28]
++ldr x20, [x26]
+ mov w5, wzr
+ cmp x1, #0x0
+ mov x6, xzr
+ str q0, [sp, #0x170]
+ csel x0, x10, x8, eq
+ cmp x3, #0x0
+ csel x2, x10, x9, eq
+ bl @ .text.blood$vulti_mac_picture.read.locate_e5e36d271d237818e35eb10962cb82da05$a6dc6342e8be13034adee5fda1a0e756
+ and x8, x0, #0xff
+ cmp x8, #0x1
+ b.ne 
+ ldr x2, [sp, #0x108]
+-cmp x19, x2
++cmp x25, x2
+ b.hs 
+ ldr x9, [sp, #0x168]
+ mov w8, #0x28
+ str x9, [sp, #0x168]
+ ldr q0, [sp, #0x170]
+-madd x8, x19, x8, x9
++madd x8, x25, x8, x9
+ lsr x9, x0, #32
+ lsr x10, x1, #32
+-add x19, x19, #0x1
+-add x27, sp, #0x6e0
++add x25, x25, #0x1
+ str q0, [x8]
+ str x20, [x8, #0x10]
+ stp w9, w1, [x8, #0x18]
+ str w10, [x8, #0x20]
+-add x8, sp, #0x6e0
+-ldr x26, [x8, #0x210]
+-ldr x21, [x8, #0x218]
++ldr x19, [x27, #0x210]
++ldr x21, [x27, #0x218]
+ cmp x23, x21
+ b.hs 
+-add x9, x26, x25
++add x9, x19, x24
+ ldr x8, [x27, #0x220]
+ ldr x20, [x9, #0x188]
+ cbz x8, 
+-add x22, x26, x25
++add x22, x19, x24
+ ldr x1, [x22, #0x188]
+ cmp x20, x1
+ b.hi 
+ cbz x1, 
+ ldr x9, [x22, #0x190]
+ ldr x8, [x22, #0x180]
+ cbnz x9, 
+-add x9, sp, #0x6e0
++stp x8, x1, [x27]
++add x27, sp, #0x6e0
++add x8, x22, #0x188
+ add x0, sp, #0x6e0
+ mov x2, x1
+-stp x8, x1, [x9]
+-add x8, x22, #0x188
+ adrp x3, @ DATA
+ add x3, x3, #0x0 DATA
+ str x8, [sp, #0x170]
+-str xzr, [x9, #0x10]
++str xzr, [x27, #0x10]
+ bl @ __blood_buf_cow_t_Buf_f32_561615ebb75967b7611c9b6443084859
+-add x9, sp, #0x6e0
++ldr x8, [x27]
++ldur q0, [x27, #0x8]
+ add x27, sp, #0x6e0
+-ldr x8, [x9]
+-ldur q0, [x9, #0x8]
+ ldr x9, [sp, #0x170]
+ str x8, [x22, #0x180]
+ str q0, [x9]
+ b 
+-add x22, sp, #0x6e0
+ add x0, sp, #0x6e0
+ mov x1, x21
+ mov x2, x21
+ adrp x3, @ DATA
+ add x3, x3, #0x0 DATA
+-stp x26, x21, [x22]
+-str xzr, [x22, #0x10]
++stp x19, x21, [x27]
++str xzr, [x27, #0x10]
+ bl @ __blood_buf_cow_t_Buf_Vec_f32_d58aede3cc5f5494c04aabd152c127ae
+-ldur q0, [x22, #0x8]
+-ldr x26, [x22]
+-add x27, sp, #0x6e0
++ldur q0, [x27, #0x8]
++ldr x19, [x27]
+ add x8, sp, #0x8f0
+ fmov x21, d0
+-str x26, [x22, #0x210]
++str x19, [x27, #0x210]
+ stur q0, [x8, #0x8]
+ b 
+-mov x22, x0
++mov x21, x0
+ ldr x0, [sp, #0x168]
+-mov x21, x1
+-mov x1, x19
++mov x19, x1
++mov x1, x25
+ mov w3, #0x28
+ adrp x4, @ DATA
+ add x4, x4, #0x0 DATA
+ bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
+ mov x9, x0
+-mov x0, x22
++mov x0, x21
+ str x1, [sp, #0x108]
+-mov x1, x21
++mov x1, x19
+ b 
+ add x0, sp, #0x8f0
+ bl @ __blood_drop_t_Vec_Vec_f32_375140fc864d66d899c6f0ed42f37ed5
+ ldr x1, [sp, #0x150]
+ cbz x1, 
+ ldr x0, [sp, #0x180]
+ mov w2, #0x38
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-cmp x19, #0x2
++cmp x25, #0x2
+ adrp x8, @ qfnthunk_ee28cb77b266c89e90d0a3ffdf4850fc
+ add x8, x8, #0x0 qfnthunk_ee28cb77b266c89e90d0a3ffdf4850fc
+-add x28, sp, #0x6e0
+ stp x8, xzr, [x22, #0x98]
+ b.hs 
+ mov x0, xzr
+ mov x1, xzr
+ mov x2, xzr
+ mov w3, #0x28
+ mov w4, #0x3
+ mov w5, wzr
+ adrp x6, @ DATA
+ add x6, x6, #0x0 DATA
+ bl @ blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c
+-mov x25, x0
+-mov x21, x2
+-mov x26, xzr
+-cbz x19, 
++mov x21, x0
++mov x19, x2
++mov x24, xzr
++cbz x25, 
+ fmov s2, #3.00000000
+ ldr x0, [sp, #0x168]
+ mov x20, xzr
+ b 
+-cbz x21, 
++cbz x19, 
+ mov w8, #0x28
+-madd x8, x26, x8, x25
+-add x26, x26, #0x1
++madd x8, x24, x8, x21
++add x24, x24, #0x1
+ str x23, [x8]
+ stp s14, s15, [x8, #0x8]
+ stp s11, s12, [x8, #0x10]
+-str x27, [x8, #0x18]
++str x26, [x8, #0x18]
+ str s13, [x8, #0x20]
+ str w22, [x8, #0x24]
+ add x20, x20, #0x1
+-cmp x20, x19
++add x22, sp, #0x300
++cmp x20, x25
+ b.eq 
+ mov w8, #0x28
+ madd x8, x20, x8, x0
+ ldr s13, [x8, #0x20]
+ fcmp s13, s2
+-ccmp x26, #0x3, #0x4, ge
++ccmp x24, #0x3, #0x4, ge
+ b.eq 
+ ldp s14, s15, [x8, #0x8]
+ ldr x23, [x8]
+ ldp s11, s12, [x8, #0x10]
+-ldr x27, [x8, #0x18]
++ldr x26, [x8, #0x18]
+ ldr w22, [x8, #0x24]
+-cbz x26, 
++cbz x24, 
+ mov w8, wzr
+-add x9, x25, #0x14
+-mov x10, x26
++add x9, x21, #0x14
++mov x10, x24
+ b 
+ subs x10, x10, #0x1
+ add x9, x9, #0x28
+ b.eq 
+ ldp s0, s1, [x9, #-0xc]
+ fcmp s0, s14
+@@ -960,134 +954,130 @@
+ orr w8, w11, w8
+ b 
+ tbz w8, #0x0, 
+ ldr x0, [sp, #0x168]
+ b 
+ ldr x0, [sp, #0x168]
+-cmp x26, x21
++cmp x24, x19
+ b.lo 
+-cmn x26, #0x1
++cmn x24, #0x1
+ b.eq 
+-mov x0, x25
+-mov x1, x26
+-mov x2, x21
++mov x0, x21
++mov x1, x24
++mov x2, x19
+ mov w3, #0x28
+ adrp x4, @ DATA
+ add x4, x4, #0x0 DATA
+ bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
+ ldr x8, [sp, #0x168]
+ fmov s2, #3.00000000
+-mov x25, x0
+-mov x21, x1
++mov x21, x0
++mov x19, x1
+ mov x0, x8
+ b 
+ fmov s11, #1.00000000
+ fmov s12, #1.50000000
+ fmov s13, #2.00000000
+ ldr x1, [sp, #0x108]
+ cbz x1, 
+ mov w2, #0x28
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-cmn x21, #0x1
++cmn x19, #0x1
+ b.eq 
+-cbz x26, 
++cbz x24, 
+ fmov s1, #5.50000000
+-ldr s0, [x25, #0x20]
++ldr s0, [x21, #0x20]
+ fcmp s0, s1
+ b.le 
+ fmov s0, s8
+ ldr x2, [sp, #0x160]
+ add x0, sp, #0x6e0
+ add x1, sp, #0x280
+ add x5, sp, #0x2c0
+-mov x3, x25
+-mov x4, x26
++mov x3, x21
++mov x4, x24
+ bl @ .text.blood$vulti_mac_picture.read.try_ways_8cc1ecbf07c67c970b8404dd6b01bffa$51a0ff41750f2cbf1937122f288fe2ce
+ ldrb w8, [sp, #0x6e0]
+ cbnz w8, 
+-ldur q0, [x28, #0x5]
+-ldur q1, [x28, #0x10]
++ldur q0, [x27, #0x5]
++ldur q1, [x27, #0x10]
+ add x10, sp, #0x210
+-ldrb w19, [sp, #0x6e4]
++ldrb w20, [sp, #0x6e4]
+ str q0, [x10, #0x40]
+ stur q1, [x10, #0x4b]
+-cbz x21, 
+-mov x0, x25
+-mov x1, x21
++cbz x19, 
++mov x0, x21
++mov x1, x19
+ mov w2, #0x28
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ add x10, sp, #0x210
+-cmp w19, #0x1
+-b.ne 
+-b 
+-cbz x21, 
+-mov x0, x25
+-mov x1, x21
++cmp w20, #0x1
++b.ne 
++b 
++cbz x19, 
++mov x0, x21
++mov x1, x19
+ mov w2, #0x28
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ ldr x11, [sp, #0x100]
+ mov w9, #-0x1
+-add x23, sp, #0x300
+ add x10, sp, #0x210
+ b 
+ add x10, sp, #0x210
+-ldp x19, x2, [x10, #0xa0]
++ldp x22, x2, [x10, #0xa0]
+ ldr x0, [x10, #0x98]
+-cmp x19, x2
++cmp x22, x2
+ b.hs 
+-add x8, x0, x19, lsl #5
+ ldr x11, [sp, #0xd0]
+-add x9, x19, #0x1
++add x8, x0, x22, lsl #5
++add x9, x22, #0x1
++add x22, sp, #0x300
+ str x9, [x10, #0xa0]
+-stp x25, x26, [x8]
+-str x21, [x8, #0x10]
++stp x21, x24, [x8]
++str x19, [x8, #0x10]
+ str w11, [x8, #0x18]
+ ldr x11, [sp, #0x100]
+ mov w9, #-0x1
+-add x23, sp, #0x300
++ldr x19, [x10, #0x78]
+ ldr x8, [x11, #0x118]
+ mov w20, w8
+ and x8, x8, #0xffffffff00000000
+ cmp x20, x9
+ cinc x9, x20, ne
+-ldr x19, [x10, #0x78]
+ orr x8, x9, x8
+ str x8, [x11, #0x118]
+ cbz x19, 
+-ldp x22, x21, [sp, #0xb8]
+ ldr x9, [x10, #0x80]
+ ldr x8, [x10, #0x70]
+-ldr x24, [sp, #0x98]
+-ldr x25, [sp, #0xd8]
+ cbnz x9, 
+ add x0, sp, #0x6e0
+ mov x1, x19
+ mov x2, x19
+ adrp x3, @ DATA
+ add x3, x3, #0x0 DATA
+-stp x8, x19, [x28]
+-str xzr, [x28, #0x10]
++stp x8, x19, [x27]
++str xzr, [x27, #0x10]
+ bl @ __blood_buf_cow_t_Buf_f32_561615ebb75967b7611c9b6443084859
+-ldr x8, [x23, #0x3e0]
+-ldur q0, [x28, #0x8]
++ldr x8, [x22, #0x3e0]
++ldur q0, [x27, #0x8]
+ add x10, sp, #0x210
+ str x8, [x10, #0x70]
+ stur q0, [x10, #0x78]
+ b 
+-lsr x8, x19, #32
++lsr x8, x25, #32
+ ldr x9, [sp, #0x168]
+-stp x9, x19, [x22, #0x148]
++stp x9, x25, [x22, #0x148]
+ cbz x8, 
+ add x8, x9, #0x28
+ mov x9, #-0x1
+ mov w10, #0x1
+ b 
+ add x10, x10, #0x1
+ add x8, x8, #0x28
+ sub x9, x9, #0x1
+-cmp x10, x19
++cmp x10, x25
+ b.eq 
+ mov x11, x9
+ mov x12, x8
+ ldur w13, [x12, #-0x8]
+ ldr w14, [x12, #0x20]
+ eor w15, w13, #0x7fffffff
+@@ -1098,21 +1088,21 @@
+ csel w14, w15, w14, lt
+ cmp w13, w14
+ b.ge 
+ ldp q1, q0, [x12]
+ adds x11, x11, #0x1
+ ldr x13, [x12, #0x20]
+-str x13, [x28, #0x20]
++str x13, [x27, #0x20]
+ sub x13, x12, #0x28
+-stp q1, q0, [x28]
++stp q1, q0, [x27]
+ ldp q0, q1, [x13]
+ ldr x14, [x13, #0x20]
+ str x14, [x12, #0x20]
+ stp q0, q1, [x12]
+-ldr x12, [x28, #0x20]
+-ldp q1, q0, [x28]
++ldr x12, [x27, #0x20]
++ldp q1, q0, [x27]
+ str x12, [x13, #0x20]
+ mov x12, x13
+ stp q1, q0, [x13]
+ b.lo 
+ b 
+ ldr x0, [sp, #0x168]
+@@ -1125,23 +1115,23 @@
+ tst x0, #0xff
+ b.ne 
+ tbnz w0, #0x8, 
+ add x0, sp, #0x448
+ add x1, sp, #0xa38
+ add x2, sp, #0x398
+-cmp x19, #0x100
++cmp x25, #0x100
+ b.hi 
+ bl @ blood$std.sort_by_stack_0c42c2e65b1513443c4587114cf50d1f2156b36fcb213e$58e56bad81d83b11b7bb9116708531bc
+ tst w0, #0xff
+ b.eq 
+ b 
+ bl @ blood$std.sort_indexed_core_08f4741710a9b80accff0c317a5154ee21ac79e802$ff62e70c0bc50961defcd8060a770e03
+ tst w0, #0xff
+ b.eq 
+ b 
+-mov x1, x19
++mov x1, x22
+ mov w3, #0x20
+ mov w4, #0x8
+ adrp x5, @ DATA
+ add x5, x5, #0x0 DATA
+ bl @ blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b
+ add x10, sp, #0x210
+@@ -1152,19 +1142,19 @@
+ ldr x8, [x10, #0xa0]
+ cbz x8, 
+ movi d8, #0000000000000000
+ ldr x9, [sp, #0xf8]
+ fmov s9, #1.50000000
+ fmov s10, #2.00000000
+-lsl x25, x8, #5
+-mov w26, #0xcccd
++lsl x24, x8, #5
++mov w25, #0xcccd
+ ldr x22, [x9, #0x8]
+ mov x23, xzr
+ add x20, sp, #0x6e0
+-movk w26, #0x3e4c, lsl #16
+-mov w28, #-0x1
++movk w25, #0x3e4c, lsl #16
++mov w26, #-0x1
+ adrp x19, @ DATA
+ add x19, x19, #0x0 DATA
+ b 
+ adrp x8, @ __blood_buf_empty
+ add x8, x8, #0x0 __blood_buf_empty
+ add x0, sp, #0x210
+@@ -1174,13 +1164,13 @@
+ add x0, sp, #0x220
+ bl @ __blood_drop_t_Gray_c0b0e23bdf99e10d3e19ef881c3c2d84
+ ldr x8, [sp, #0x100]
+ add x10, sp, #0x210
+ str w27, [x8, #0x118]
+ add x23, x23, #0x20
+-cmp x25, x23
++cmp x24, x23
+ b.eq 
+ ldr x8, [x10, #0x98]
+ add x21, x8, x23
+ ldr x9, [x21, #0x8]
+ cbz x9, 
+ ldr x9, [x21]
+@@ -1196,33 +1186,33 @@
+ cmp xzr, x9
+ b.ne 
+ mul x8, x22, x8
+ ldr x9, [x10, #0xb0]
+ cmp x9, x8
+ b.lo 
+-fmov s1, w26
++fmov s1, w25
+ fcmp s0, s10
+ sub x8, x9, x8
+ ldr x0, [sp, #0xf8]
+ str x8, [x10, #0xb0]
+ add x8, x20, #0x8
+-add x24, sp, #0x210
++add x28, sp, #0x210
+ fmul s1, s0, s1
+ fmul s0, s0, s9
+ fcsel s1, s8, s1, lt
+ bl @ blood$vulti_mac_picture.image.Gray.whiten_21608448127ba7ee6e1ff5effd7c$51e113e0e694aced20b4c9ec5ec921bf
+ ldur q0, [x20, #0x8]
+ ldur q1, [x20, #0x18]
+ adrp x9, @ __blood_buf_empty
+ add x9, x9, #0x0 __blood_buf_empty
+ ldur x8, [x20, #0x28]
+ ldr x2, [sp, #0x160]
+-stp q0, q1, [x24, #0x10]
++stp q0, q1, [x28, #0x10]
+ add x0, sp, #0x6e0
+ add x1, sp, #0x220
+-str x8, [x24, #0x30]
++str x8, [x28, #0x30]
+ add x5, sp, #0x2c0
+ ldp x8, x4, [x21]
+ ldr s0, [x27, #0x18]
+ cmp x4, #0x0
+ csel x3, x9, x8, eq
+ bl @ .text.blood$vulti_mac_picture.read.try_ways_8cc1ecbf07c67c970b8404dd6b01bffa$51a0ff41750f2cbf1937122f288fe2ce
+@@ -1245,44 +1235,44 @@
+ ldr x11, [sp, #0x100]
+ add x10, sp, #0x210
+ ldr x21, [x10, #0x18]
+ ldr x8, [x11, #0x118]
+ mov w27, w8
+ and x8, x8, #0xffffffff00000000
+-cmp x27, x28
++cmp x27, x26
+ cinc x9, x27, ne
+ orr x8, x9, x8
+ str x8, [x11, #0x118]
+ cbz x21, 
+ ldr x9, [x10, #0x20]
+ ldr x8, [x10, #0x10]
+ cbnz x9, 
+-add x24, sp, #0x6e0
++add x28, sp, #0x6e0
+ add x0, sp, #0x6e0
+ mov x1, x21
+ mov x2, x21
+ mov x3, x19
+-stp x8, x21, [x24]
+-str xzr, [x24, #0x10]
++stp x8, x21, [x28]
++str xzr, [x28, #0x10]
+ bl @ __blood_buf_cow_t_Buf_f32_561615ebb75967b7611c9b6443084859
+-ldr x8, [x24]
+-ldur q0, [x24, #0x8]
++ldr x8, [x28]
++ldur q0, [x28, #0x8]
+ add x10, sp, #0x210
+ str x8, [x10, #0x10]
+ stur q0, [x10, #0x18]
+ b 
+ ldr x8, [x10, #0xa0]
+ cbz x8, 
+ movi d8, #0000000000000000
+ fmov s9, #1.50000000
+-lsl x25, x8, #5
++lsl x24, x8, #5
+ fmov s10, #2.00000000
+-mov w26, #0xcccd
++mov w25, #0xcccd
+ mov x23, xzr
+-movk w26, #0x3e4c, lsl #16
+-mov w28, #-0x1
++movk w25, #0x3e4c, lsl #16
++mov w26, #-0x1
+ adrp x19, @ DATA
+ add x19, x19, #0x0 DATA
+ b 
+ adrp x8, @ __blood_buf_empty
+ add x8, x8, #0x0 __blood_buf_empty
+ add x0, sp, #0x210
+@@ -1292,13 +1282,13 @@
+ add x0, sp, #0x220
+ bl @ __blood_drop_t_Gray_c0b0e23bdf99e10d3e19ef881c3c2d84
+ ldr x8, [sp, #0x100]
+ add x10, sp, #0x210
+ str w27, [x8, #0x118]
+ add x23, x23, #0x20
+-cmp x25, x23
++cmp x24, x23
+ b.eq 
+ ldr x8, [x10, #0x98]
+ add x21, x8, x23
+ ldr x9, [x21, #0x8]
+ cbz x9, 
+ ldr x9, [x21]
+@@ -1314,33 +1304,33 @@
+ cmp xzr, x9
+ b.ne 
+ mul x8, x22, x8
+ ldr x9, [x10, #0xb0]
+ cmp x9, x8
+ b.lo 
+-fmov s1, w26
++fmov s1, w25
+ fcmp s0, s10
+ sub x8, x9, x8
+ ldr x0, [sp, #0xf8]
+ str x8, [x10, #0xb0]
+ add x8, x20, #0x8
+-add x24, sp, #0x210
++add x28, sp, #0x210
+ fmul s1, s0, s1
+ fmul s0, s0, s9
+ fcsel s1, s8, s1, lt
+ bl @ blood$vulti_mac_picture.image.Gray.whiten_21608448127ba7ee6e1ff5effd7c$51e113e0e694aced20b4c9ec5ec921bf
+ ldur q0, [x20, #0x8]
+ ldur q1, [x20, #0x18]
+ adrp x9, @ __blood_buf_empty
+ add x9, x9, #0x0 __blood_buf_empty
+ ldur x8, [x20, #0x28]
+ ldr x2, [sp, #0x160]
+-stp q0, q1, [x24, #0x10]
++stp q0, q1, [x28, #0x10]
+ add x0, sp, #0x6e0
+ add x1, sp, #0x220
+-str x8, [x24, #0x30]
++str x8, [x28, #0x30]
+ add x5, sp, #0x2c0
+ ldp x8, x4, [x21]
+ ldr s0, [x27, #0x18]
+ cmp x4, #0x0
+ csel x3, x9, x8, eq
+ bl @ .text.blood$vulti_mac_picture.read.try_ways_8cc1ecbf07c67c970b8404dd6b01bffa$51a0ff41750f2cbf1937122f288fe2ce
+@@ -1363,30 +1353,30 @@
+ ldr x11, [sp, #0x100]
+ add x10, sp, #0x210
+ ldr x21, [x10, #0x18]
+ ldr x8, [x11, #0x118]
+ mov w27, w8
+ and x8, x8, #0xffffffff00000000
+-cmp x27, x28
++cmp x27, x26
+ cinc x9, x27, ne
+ orr x8, x9, x8
+ str x8, [x11, #0x118]
+ cbz x21, 
+ ldr x9, [x10, #0x20]
+ ldr x8, [x10, #0x10]
+ cbnz x9, 
+-add x24, sp, #0x6e0
++add x28, sp, #0x6e0
+ add x0, sp, #0x6e0
+ mov x1, x21
+ mov x2, x21
+ mov x3, x19
+-stp x8, x21, [x24]
+-str xzr, [x24, #0x10]
++stp x8, x21, [x28]
++str xzr, [x28, #0x10]
+ bl @ __blood_buf_cow_t_Buf_f32_561615ebb75967b7611c9b6443084859
+-ldr x8, [x24]
+-ldur q0, [x24, #0x8]
++ldr x8, [x28]
++ldur q0, [x28, #0x8]
+ add x10, sp, #0x210
+ str x8, [x10, #0x10]
+ stur q0, [x10, #0x18]
+ b 
+ add x0, sp, #0x2a8
+ bl @ __blood_drop_t_Vec_Later_b176bc51b3702df30ac7d2dfb6c8a87f
+@@ -1422,49 +1412,48 @@
+ stur x10, [x13, #0xff]
+ orr x8, x9, x8
+ str x8, [x12, #0x118]
+ cbz x19, 
+ ldr x9, [x11, #0x20]
+ ldr x8, [x11, #0x10]
+-ldr x21, [sp, #0x80]
+ cbnz x9, 
+-add x22, sp, #0x6e0
++add x21, sp, #0x6e0
+ adrp x3, @ DATA
+ add x3, x3, #0x0 DATA
+ add x0, sp, #0x6e0
+ mov x1, x19
+ mov x2, x19
+-stp x8, x19, [x22]
+-str xzr, [x22, #0x10]
++stp x8, x19, [x21]
++str xzr, [x21, #0x10]
+ bl @ __blood_buf_cow_t_Buf_f32_561615ebb75967b7611c9b6443084859
+-ldr x8, [x22]
+-ldur q0, [x22, #0x8]
++ldr x8, [x21]
++ldur q0, [x21, #0x8]
+ add x11, sp, #0x210
+ str x8, [x11, #0x10]
+ stur q0, [x11, #0x18]
+ b 
+-ldr x21, [sp, #0x80]
+ adrp x8, @ __blood_buf_empty
+ add x8, x8, #0x0 __blood_buf_empty
+ add x0, sp, #0x210
+ str x8, [sp, #0x210]
+ str x19, [x11, #0x8]
+ bl @ blood$vulti_mac_picture.hidden.wipe$3ed6f8cd3b652e73a44edca9ddcc269a
+ add x0, sp, #0x220
+ bl @ __blood_drop_t_Gray_c0b0e23bdf99e10d3e19ef881c3c2d84
+ ldr x8, [sp, #0x100]
+-add x9, sp, #0x95
+-strb wzr, [x21]
+-ldur q0, [x9, #0xff]
++ldr x9, [sp, #0x80]
++add x10, sp, #0x95
++ldur q0, [x10, #0xff]
+ str w20, [x8, #0x118]
+ mov w8, #0x1
+-strb w8, [x21, #0x4]
++strb w8, [x9, #0x4]
+ add x8, sp, #0xa0
++strb wzr, [x9]
+ ldur q1, [x8, #0xff]
+-stur q0, [x21, #0x5]
+-str q1, [x21, #0x10]
++stur q0, [x9, #0x5]
++str q1, [x9, #0x10]
+ sub sp, x29, #0x40
+ ldp x20, x19, [sp, #0x90]
+ ldp x22, x21, [sp, #0x80]
+ ldp x24, x23, [sp, #0x70]
+ ldp x26, x25, [sp, #0x60]
+ ldp x28, x27, [sp, #0x50]
+@@ -1480,13 +1469,12 @@
+ add x11, sp, #0x210
+ mov w9, #-0x1
+ ldur q0, [x11, #0x43]
+ add x10, sp, #0xd8
+ ldr x19, [x11, #0x78]
+ ldr x8, [x12, #0x118]
+-ldr x21, [sp, #0x80]
+ add x13, sp, #0xe8
+ stur q0, [x10, #0xff]
+ ldur x10, [x11, #0x53]
+ mov w20, w8
+ and x8, x8, #0xffffffff00000000
+ cmp x20, x9
+@@ -1500,39 +1488,37 @@
+ cbnz x9, 
+ adrp x3, @ DATA
+ add x3, x3, #0x0 DATA
+ add x0, sp, #0x6e0
+ mov x1, x19
+ mov x2, x19
+-stp x8, x19, [x28]
+-str xzr, [x28, #0x10]
++stp x8, x19, [x27]
++str xzr, [x27, #0x10]
+ bl @ __blood_buf_cow_t_Buf_f32_561615ebb75967b7611c9b6443084859
+-ldr x8, [x28]
+-ldur q0, [x28, #0x8]
++ldr x8, [x27]
++ldur q0, [x27, #0x8]
+ add x11, sp, #0x210
+ str x8, [x11, #0x70]
+ stur q0, [x11, #0x78]
+ b 
+ adrp x8, @ __blood_buf_empty
+ add x8, x8, #0x0 __blood_buf_empty
+ add x0, sp, #0x270
+ stp x8, x19, [x11, #0x60]
+ bl @ blood$vulti_mac_picture.hidden.wipe$3ed6f8cd3b652e73a44edca9ddcc269a
+ add x0, sp, #0x280
+ bl @ __blood_drop_t_Gray_c0b0e23bdf99e10d3e19ef881c3c2d84
+ ldr x8, [sp, #0x100]
+-add x9, sp, #0xd5
+-strb wzr, [x21]
+-ldur q0, [x9, #0xff]
++ldr x9, [sp, #0x80]
++add x10, sp, #0xd5
++ldur q0, [x10, #0xff]
+ str w20, [x8, #0x118]
+ mov w8, #0x1
+-strb w8, [x21, #0x4]
++strb wzr, [x9]
++strb w8, [x9, #0x4]
+ add x8, sp, #0xe0
+-b 
+-adrp x0, @ DATA
+-add x0, x0, #0x0 DATA
+ b 
+ add x0, sp, #0x2a8
+ bl @ __blood_drop_t_Vec_Later_b176bc51b3702df30ac7d2dfb6c8a87f
+ ldr x11, [sp, #0x100]
+ mov w9, #-0x1
+ add x10, sp, #0x210
+@@ -1544,25 +1530,24 @@
+ cinc x9, x20, ne
+ orr x8, x9, x8
+ str x8, [x11, #0x118]
+ cbz x19, 
+ ldr x9, [x10, #0x20]
+ ldr x8, [x10, #0x10]
+-ldr x21, [sp, #0x80]
+ cbnz x9, 
+-add x22, sp, #0x6e0
++add x21, sp, #0x6e0
+ adrp x3, @ DATA
+ add x3, x3, #0x0 DATA
+ add x0, sp, #0x6e0
+ mov x1, x19
+ mov x2, x19
+-stp x8, x19, [x22]
+-str xzr, [x22, #0x10]
++stp x8, x19, [x21]
++str xzr, [x21, #0x10]
+ bl @ __blood_buf_cow_t_Buf_f32_561615ebb75967b7611c9b6443084859
+-ldr x8, [x22]
+-ldur q0, [x22, #0x8]
++ldr x8, [x21]
++ldur q0, [x21, #0x8]
+ add x10, sp, #0x210
+ str x8, [x10, #0x10]
+ stur q0, [x10, #0x18]
+ b 
+ add x0, sp, #0x2a8
+ bl @ __blood_drop_t_Vec_Later_b176bc51b3702df30ac7d2dfb6c8a87f
+@@ -1577,60 +1562,49 @@
+ cinc x9, x20, ne
+ orr x8, x9, x8
+ str x8, [x11, #0x118]
+ cbz x19, 
+ ldr x9, [x10, #0x80]
+ ldr x8, [x10, #0x70]
+-ldr x21, [sp, #0x80]
+ cbnz x9, 
+ adrp x3, @ DATA
+ add x3, x3, #0x0 DATA
+ add x0, sp, #0x6e0
+ mov x1, x19
+ mov x2, x19
+-stp x8, x19, [x28]
+-str xzr, [x28, #0x10]
++stp x8, x19, [x27]
++str xzr, [x27, #0x10]
+ bl @ __blood_buf_cow_t_Buf_f32_561615ebb75967b7611c9b6443084859
+-ldr x8, [x28]
+-ldur q0, [x28, #0x8]
++ldr x8, [x27]
++ldur q0, [x27, #0x8]
+ add x10, sp, #0x210
+ str x8, [x10, #0x70]
+ stur q0, [x10, #0x78]
+ b 
+-ldr x21, [sp, #0x80]
+ adrp x8, @ __blood_buf_empty
+ add x8, x8, #0x0 __blood_buf_empty
+ add x0, sp, #0x210
+ str x8, [sp, #0x210]
+ str x19, [x10, #0x8]
+ bl @ blood$vulti_mac_picture.hidden.wipe$3ed6f8cd3b652e73a44edca9ddcc269a
+ add x0, sp, #0x220
+ b 
+-ldr x21, [sp, #0x80]
+ adrp x8, @ __blood_buf_empty
+ add x8, x8, #0x0 __blood_buf_empty
+-add x0, sp, #0x270
+ stp x8, x19, [x10, #0x60]
+-bl @ blood$vulti_mac_picture.hidden.wipe$3ed6f8cd3b652e73a44edca9ddcc269a
+-add x0, sp, #0x280
+-bl @ __blood_drop_t_Gray_c0b0e23bdf99e10d3e19ef881c3c2d84
+-ldr x8, [sp, #0x100]
+-str w20, [x8, #0x118]
+-mov w8, #0x1
+-strb w8, [x21]
+-b 
+-cbz x21, 
+-mov x0, x25
+-mov x1, x21
++b 
++cbz x19, 
++mov x0, x21
++mov x1, x19
+ mov w2, #0x28
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ add x0, sp, #0x2a8
+ bl @ __blood_drop_t_Vec_Later_b176bc51b3702df30ac7d2dfb6c8a87f
+ ldr x10, [sp, #0x100]
+ mov w9, #-0x1
+-ldr x19, [x24, #0x78]
++ldr x19, [x28, #0x78]
+ ldr x8, [x10, #0x118]
+ mov w20, w8
+ and x8, x8, #0xffffffff00000000
+ cmp x20, x9
+ cinc x9, x20, ne
+ orr x8, x9, x8
+@@ -1655,14 +1629,14 @@
+ str x8, [x9, #0x70]
+ stur q0, [x9, #0x78]
+ b 
+ adrp x8, @ __blood_buf_empty
+ add x8, x8, #0x0 __blood_buf_empty
+ add x9, sp, #0x210
++stp x8, x19, [x9, #0x60]
+ add x0, sp, #0x270
+-stp x8, x19, [x9, #0x60]
+ bl @ blood$vulti_mac_picture.hidden.wipe$3ed6f8cd3b652e73a44edca9ddcc269a
+ add x0, sp, #0x280
+ bl @ __blood_drop_t_Gray_c0b0e23bdf99e10d3e19ef881c3c2d84
+ ldr x8, [sp, #0x100]
+ ldr x9, [sp, #0x80]
+ str w20, [x8, #0x118]
+@@ -1674,17 +1648,12 @@
+ add x19, sp, #0x8e8
+ add x0, sp, #0x6c0
+ add x20, sp, #0x6c0
+ stlr xzr, [x19]
+ bl @ blood$std.rt.unwind_cleanup_pop$013312af8e1dec014bddead7fca3f1ed
+ add x8, sp, #0x6e0
+-adrp x0, @ DATA
+-add x0, x0, #0x0 DATA
+-adrp x1, @ DATA
+-add x1, x1, #0x0 DATA
+-mov w2, #0x174
+ b 
+ bic x8, x0, x20
+ add x9, sp, #0x580
+ ldsetal x8, x8, [x9]
+ cmp x8, x20
+ b.ne 
+@@ -1693,65 +1662,56 @@
+ add x0, sp, #0x6c0
+ stlr xzr, [x8]
+ bl @ blood$std.rt.unwind_cleanup_pop$013312af8e1dec014bddead7fca3f1ed
+ mov x8, xzr
+ mov w21, #0x18
+ b 
+-cmp x24, x19
++cmp x24, x25
+ mov x8, x24
+ b.eq 
+ lsr x9, x20, x8
+ add x24, x8, #0x1
+ tbz w9, #0x0, 
+ umulh x9, x23, x8
+ cmp xzr, x9
+ b.ne 
+ mul x9, x23, x8
+-cmp x8, x28
+-csel x8, x8, x28, lo
+-adds x25, x9, x8
++cmp x8, x26
++csel x8, x8, x26, lo
++adds x27, x9, x8
+ b.hs 
+ umulh x8, x23, x24
+ cmp xzr, x8
+ b.ne 
+ mul x8, x23, x24
+-cmp x24, x28
+-csel x9, x24, x28, lo
+-adds x27, x8, x9
++cmp x24, x26
++csel x9, x24, x26, lo
++adds x28, x8, x9
+ b.lo 
+ b 
+-add x25, x25, #0x1
+-cmp x25, x27
++add x27, x27, #0x1
++cmp x27, x28
+ b.hs 
+-umulh x8, x25, x21
++umulh x8, x27, x21
+ cmp xzr, x8
+ b.ne 
+-add x8, x25, x25, lsl #1
++add x8, x27, x27, lsl #1
+ lsl x8, x8, #3
+-adds x8, x26, x8
++adds x8, x19, x8
+ b.hs 
+ ldr x0, [x8]
+ ldr x1, [x8, #0x10]
+ stp xzr, xzr, [x8]
+ str xzr, [x8, #0x10]
+ cbz x1, 
+ mov w2, #0x4
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ b 
+-tst x26, #0x7
+-b.ne 
+-mov x0, x26
++tst x19, #0x7
++b.ne 
++mov x0, x19
+ mov w1, #0x188
+ bl @ blood$std.rt.buf_free_bytes$651ef464213c4dc5f4181db992a69024
+ cbz x22, 
+-add x8, sp, #0x6c0
+-add x8, sp, #0x8e8
+-add x8, sp, #0x6e0
+-adrp x0, @ DATA
+-add x0, x0, #0x0 DATA
+-adrp x1, @ DATA
+-add x1, x1, #0x0 DATA
+-mov w2, #0x1d1
+-b 
+ mov w0, #0x13
+ mov x1, xzr
+ bl @ __blood_rt_trap
+===== blood$vulti_mac_quick.Groups.settle_hosts$ec3bddd46f095fe1f8c739f7937cad7d
+@@ -702,13 +702,12 @@
+ cmp x20, x27
+ b.ls 
+ ldr x23, [sp, #0x118]
+ mov x28, x25
+ ldr w22, [x21, x23, lsl #2]
+ b 
+-ldr w22, [x21, x23, lsl #2]
+ cmp x27, x20
+ add x28, x28, #0x1
+ b.hs 
+ cmp x22, x20
+ b.hs 
+ mov w8, #0x30
+@@ -722,13 +721,14 @@
+ cmp x28, x8
+ b.hs 
+ ldr x8, [sp, #0x120]
+ add x23, x23, #0x1
+ str w22, [x21, x28, lsl #2]
+ cmp x23, x8
+-b.lo 
++b.hs 
++ldr w22, [x21, x23, lsl #2]
+ b 
+ ldr x8, [sp, #0x128]
+ cmp x28, x8
+ b.hs 
+ ldr x8, [sp, #0x118]
+ add x24, x24, #0x1
+@@ -1226,12 +1226,13 @@
+ ldr x0, [sp, #0xb8]
+ mov x1, x14
+ mov w2, #0x4
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ mov w8, wzr
+ cbz w8, 
++b 
+ cmp x20, #0x100
+ b.ne 
+ mov x8, xzr
+ add x9, sp, #0x1a0
+ mov w10, #0x30
+ b 
+@@ -1294,22 +1295,11 @@
+ cmp x8, x12
+ b.eq 
+ cmp x1, x12
+ mov x11, x1
+ b.ne 
+ b 
+-adrp x0, @ DATA
+-add x0, x0, #0x0 DATA
+-b 
+-adrp x0, @ DATA
+-add x0, x0, #0x0 DATA
+-b 
+ ldp x1, x0, [sp, #0xb0]
+ mov w2, #0x4
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ mov w8, #0x1
+-b 
+-mov w8, #0x1
+-b 
+-adrp x0, @ DATA
+-add x0, x0, #0x0 DATA
+-b 
++cbz w8, 
+===== blood$vulti_mac_quick.Groups.settle_names$c3666da8ac80adb3a4c349b5c29569b3
+@@ -702,13 +702,12 @@
+ cmp x20, x27
+ b.ls 
+ ldr x23, [sp, #0x118]
+ mov x28, x25
+ ldr w22, [x21, x23, lsl #2]
+ b 
+-ldr w22, [x21, x23, lsl #2]
+ cmp x27, x20
+ add x28, x28, #0x1
+ b.hs 
+ cmp x22, x20
+ b.hs 
+ mov w8, #0x30
+@@ -722,13 +721,14 @@
+ cmp x28, x8
+ b.hs 
+ ldr x8, [sp, #0x120]
+ add x23, x23, #0x1
+ str w22, [x21, x28, lsl #2]
+ cmp x23, x8
+-b.lo 
++b.hs 
++ldr w22, [x21, x23, lsl #2]
+ b 
+ ldr x8, [sp, #0x128]
+ cmp x28, x8
+ b.hs 
+ ldr x8, [sp, #0x118]
+ add x24, x24, #0x1
+@@ -1226,12 +1226,13 @@
+ ldr x0, [sp, #0xb8]
+ mov x1, x14
+ mov w2, #0x4
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ mov w8, wzr
+ cbz w8, 
++b 
+ cmp x20, #0x100
+ b.ne 
+ mov x8, xzr
+ add x9, sp, #0x1a0
+ mov w10, #0x30
+ b 
+@@ -1294,22 +1295,11 @@
+ cmp x8, x12
+ b.eq 
+ cmp x1, x12
+ mov x11, x1
+ b.ne 
+ b 
+-adrp x0, @ DATA
+-add x0, x0, #0x0 DATA
+-b 
+-adrp x0, @ DATA
+-add x0, x0, #0x0 DATA
+-b 
+ ldp x1, x0, [sp, #0xb0]
+ mov w2, #0x4
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ mov w8, #0x1
+-b 
+-mov w8, #0x1
+-b 
+-adrp x0, @ DATA
+-add x0, x0, #0x0 DATA
+-b 
++cbz w8, 
+===== blood$vulti_mac_quick.named_to_json$da1d955afd10b9cb507640e67802748c
+@@ -14,27 +14,27 @@
+ cmp x22, x1
+ b.hs 
+ cbz x2, 
+ mov w8, #0x5b
+ strb w8, [x0, x22]
+ ldr x8, [sp, #0x48]
+-add x24, x22, #0x1
+-str x24, [x19, #0x18]
++add x23, x22, #0x1
++str x23, [x19, #0x18]
+ cbz x8, 
+-sub x27, x29, #0x78
++sub x26, x29, #0x78
+ mov x9, xzr
+-mov x23, #-0x6000000000000000
+-add x8, x27, #0x8
+-add x26, x27, #0x48
++mov x28, #-0x6000000000000000
++add x8, x26, #0x8
++add x25, x26, #0x48
+ mov w21, #0x18
+ str x8, [sp, #0x88]
+ adrp x8, @ DATA
+ mov w22, #0x7b
+ ldr q0, [x8] DATA
+ adrp x8, @ DATA
+-str x26, [sp, #0xb0]
++str x25, [sp, #0xb0]
+ str q0, [sp, #0x60]
+ ldr q0, [x8] DATA
+ adrp x8, @ DATA
+ ldr q1, [x8] DATA
+ adrp x8, @ DATA
+ str q0, [sp, #0x70]
+@@ -47,539 +47,539 @@
+ str q1, [sp]
+ ldr q1, [x8] DATA
+ str q1, [sp, #0x30]
+ cbz x9, 
+ ldp x0, x1, [x19]
+ ldr x2, [x19, #0x10]
+-cmp x24, x1
++cmp x23, x1
+ b.hs 
+ cbz x2, 
+ mov w8, #0x2c
+-strb w8, [x0, x24]
+-add x8, x24, #0x1
++strb w8, [x0, x23]
++add x8, x23, #0x1
+ str x8, [x19, #0x18]
+ mov w10, #0x2b8
+ ldr x8, [sp, #0x40]
+ ldr q0, [sp, #0x60]
+-madd x25, x9, x10, x8
++madd x24, x9, x10, x8
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+ sub x1, x29, #0xc0
+ mov x0, x19
+ str x9, [sp, #0x50]
+ stur x8, [x29, #-0xc0]
+ stur q0, [x20, #0x50]
+-add x2, x25, #0x220
++add x2, x24, #0x220
+ bl @ blood$vulti_mac_quick.put_text$1f640338e0e68ca0cefa4dc47bc3d682
+ ldur x8, [x29, #-0xb0]
+ cmp x8, #0x1
+ b.ge 
+ ldr q0, [sp, #0x70]
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+ sub x1, x29, #0xd8
+-add x2, x25, #0x238
++add x2, x24, #0x238
+ mov x0, x19
+ stur x8, [x29, #-0xd8]
+ stur q0, [x20, #0x38]
+ bl @ blood$vulti_mac_quick.put_text$1f640338e0e68ca0cefa4dc47bc3d682
+ ldur x8, [x29, #-0xc8]
+ cmp x8, #0x1
+ b.ge 
+ ldr q0, [sp, #0x70]
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+ sub x1, x29, #0xf0
+-add x2, x25, #0x250
++add x2, x24, #0x250
+ mov x0, x19
+ stur x8, [x29, #-0xf0]
+ stur q0, [x20, #0x20]
+ bl @ blood$vulti_mac_quick.put_text$1f640338e0e68ca0cefa4dc47bc3d682
+ ldur x8, [x29, #-0xe0]
+ cmp x8, #0x1
+ b.ge 
+-ldrb w8, [x25, #0x170]
+-str x25, [sp, #0xb8]
++ldrb w8, [x24, #0x170]
++str x24, [sp, #0xb8]
+ cbz w8, 
+ ldp x0, x1, [x19]
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+-ldp x2, x24, [x19, #0x10]
++ldp x2, x23, [x19, #0x10]
+ ldr q0, [sp, #0x60]
+ str x8, [sp, #0x148]
+ subs x8, x1, #0x8
+ stur q0, [x20, #0x8]
+ b.lo 
+-cmp x24, x8
++cmp x23, x8
+ b.hi 
+ cmp x2, #0x0
+ csel x8, x1, x2, eq
+-cmp x24, x1
++cmp x23, x1
+ b.hi 
+ cmp x8, #0x8
+ b.lo 
+ sub x8, x8, #0x8
+-cmp x24, x8
++cmp x23, x8
+ b.hi 
+ cbz x2, 
+ mov x9, #0x222c
+-add x8, x24, #0x8
++add x8, x23, #0x8
+ movk x9, #0x6f74, lsl #16
+ cmp x8, x1
+ movk x9, #0x7074, lsl #32
+ movk x9, #0x3a22, lsl #48
+-str x9, [x0, x24]
++str x9, [x0, x23]
+ b.ls 
+ str x8, [x19, #0x8]
+ ldr x9, [sp, #0x158]
+ str x8, [x19, #0x18]
+ cmp x9, #0x1
+ b.ge 
+-add x0, x25, #0x178
++add x0, x24, #0x178
+ mov x1, x19
+ bl @ blood$vulti_mac_vault.entry.Totp.write_json$c4306efa65fce91ec217142e5db3461e
+-ldr x8, [x25, #0x278]
++ldr x8, [x24, #0x278]
+ cmn x8, #0x1
+ b.eq 
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+ ldr q0, [sp, #0x60]
+ str x8, [sp, #0x130]
+ add x8, sp, #0x39
+ add x1, sp, #0x130
+-add x2, x25, #0x268
++add x2, x24, #0x268
+ mov x0, x19
+ stur q0, [x8, #0xff]
+ bl @ blood$vulti_mac_quick.put_text$1f640338e0e68ca0cefa4dc47bc3d682
+ ldr x8, [sp, #0x140]
+ cmp x8, #0x0
+ b.gt 
+-ldr x8, [x25, #0x290]
+-ldr x9, [x25, #0x288]
++ldr x8, [x24, #0x290]
++ldr x9, [x24, #0x288]
+ ubfx x10, x8, #56, #5
+-cmp x8, x23
++cmp x8, x28
+ csel x8, x10, x9, lt
+ cbz x8, 
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+ ldr q0, [sp, #0x30]
+ str x8, [sp, #0x118]
+ add x8, sp, #0x21
+ add x1, sp, #0x118
+-add x2, x25, #0x280
++add x2, x24, #0x280
+ mov x0, x19
+ stur q0, [x8, #0xff]
+ bl @ blood$vulti_mac_quick.put_text$1f640338e0e68ca0cefa4dc47bc3d682
+ ldr x8, [sp, #0x128]
+ cmp x8, #0x1
+ b.ge 
+-ldrb w8, [x25, #0x2b0]
++ldrb w8, [x24, #0x2b0]
+ ldr q0, [sp, #0x70]
+ cmp w8, #0x1
+ b.ne 
+ ldp x0, x1, [x19]
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+-ldp x2, x24, [x19, #0x10]
++ldp x2, x23, [x19, #0x10]
+ ldr q1, [sp, #0x10]
+ str x8, [sp, #0x100]
+ add x9, sp, #0x9
+ subs x8, x1, #0xe
+ stur q1, [x9, #0xff]
+ b.lo 
+-cmp x24, x8
++cmp x23, x8
+ b.hi 
+ cmp x2, #0x0
+ csel x8, x1, x2, eq
+-cmp x24, x1
++cmp x23, x1
+ b.hi 
+ cmp x8, #0xe
+ b.lo 
+ sub x8, x8, #0xe
+-cmp x24, x8
++cmp x23, x8
+ b.hi 
+ cbz x2, 
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+-add x10, x0, x24
++add x10, x0, x23
+ ldr x9, [x8]
+ ldur x11, [x8, #0x6]
+-add x8, x24, #0xe
++add x8, x23, #0xe
+ cmp x8, x1
+ str x9, [x10]
+ stur x11, [x10, #0x6]
+ b.ls 
+ str x8, [x19, #0x8]
+ ldr x9, [sp, #0x110]
+ str x8, [x19, #0x18]
+ cmp x9, #0x1
+ b.ge 
+-ldrb w8, [x25, #0x1d0]
++ldrb w8, [x24, #0x1d0]
+ cbz w8, 
+ ldp x0, x1, [x19]
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+-ldp x2, x24, [x19, #0x10]
++ldp x2, x23, [x19, #0x10]
+ ldr q0, [sp, #0x60]
+ str x8, [sp, #0xe8]
+ subs x8, x1, #0x8
+ stur q0, [sp, #0xf0]
+ b.lo 
+-cmp x24, x8
++cmp x23, x8
+ b.hi 
+ cmp x2, #0x0
+ csel x8, x1, x2, eq
+-cmp x24, x1
++cmp x23, x1
+ b.hi 
+ cmp x8, #0x8
+ b.lo 
+ sub x8, x8, #0x8
+-cmp x24, x8
++cmp x23, x8
+ b.hi 
+ cbz x2, 
+ mov x8, #0x222c
+-add x25, x24, #0x8
++add x24, x23, #0x8
+ movk x8, #0x6163, lsl #16
+-cmp x25, x1
++cmp x24, x1
+ movk x8, #0x6472, lsl #32
+ movk x8, #0x3a22, lsl #48
+-str x8, [x0, x24]
+-b.ls 
+-str x25, [x19, #0x8]
++str x8, [x0, x23]
++b.ls 
++str x24, [x19, #0x8]
+ ldr x8, [sp, #0xf8]
+-str x25, [x19, #0x18]
++str x24, [x19, #0x18]
+ cmp x8, #0x1
+ b.ge 
+ ldp x0, x1, [x19]
+ ldr x2, [x19, #0x10]
+-cmp x25, x1
++cmp x24, x1
+ b.hs 
+ mov w21, #0x7b
+ cbz x2, 
+ add x22, sp, #0x148
+-strb w21, [x0, x25]
++strb w21, [x0, x24]
+ ldr x11, [sp, #0xb8]
+ ldp x9, x8, [x11, #0x1e0]
+ ubfx x10, x8, #56, #5
+-cmp x8, x23
+-add x8, x25, #0x1
+-mov x25, x11
++cmp x8, x28
++add x8, x24, #0x1
++mov x24, x11
+ str x8, [x19, #0x18]
+ csel x21, x10, x9, lt
+ cmp x21, #0x0
+ cset w20, eq
+ cbz x21, 
+ ldr q0, [sp, #0x30]
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+ sub x1, x29, #0x20
+-add x2, x25, #0x1d8
++add x2, x24, #0x1d8
+ mov x0, x19
+ stur x8, [x29, #-0x20]
+ stur q0, [x22, #0xf0]
+ bl @ blood$vulti_mac_quick.put_text$1f640338e0e68ca0cefa4dc47bc3d682
+-ldp x9, x8, [x25, #0x1f8]
++ldp x9, x8, [x24, #0x1f8]
+ ubfx x10, x8, #56, #5
+-cmp x8, x23
++cmp x8, x28
+ csel x8, x10, x9, lt
+ cbz x8, 
+ cmp x21, #0x0
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+ adrp x9, @ DATA
+ add x9, x9, #0x0 DATA
+ sub x1, x29, #0x90
+ csel x8, x9, x8, eq
+ mov w9, #0x9
+-add x2, x25, #0x1f0
++add x2, x24, #0x1f0
+ cinc x9, x9, ne
+ mov x0, x19
+ stur xzr, [x29, #-0x80]
+ stp x8, x9, [x29, #-0x90]
+ bl @ blood$vulti_mac_quick.put_text$1f640338e0e68ca0cefa4dc47bc3d682
+ mov w20, wzr
+-ldr x8, [x25, #0x218]
+-ldr x9, [x25, #0x210]
++ldr x8, [x24, #0x218]
++ldr x9, [x24, #0x210]
+ mov w21, #0x18
+ mov w22, #0x7b
+ ubfx x10, x8, #56, #5
+-cmp x8, x23
++cmp x8, x28
+ csel x8, x10, x9, lt
+ cbz x8, 
+ cmp w20, #0x0
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+ adrp x9, @ DATA
+ add x9, x9, #0x0 DATA
+ sub x1, x29, #0xa8
+ csel x8, x9, x8, ne
+ mov w9, #0x9
+-add x2, x25, #0x208
++add x2, x24, #0x208
+ cinc x9, x9, eq
+ mov x0, x19
+ stur xzr, [x29, #-0x98]
+ stp x8, x9, [x29, #-0xa8]
+ bl @ blood$vulti_mac_quick.put_text$1f640338e0e68ca0cefa4dc47bc3d682
+-ldp x2, x24, [x19, #0x10]
++ldp x2, x23, [x19, #0x10]
+ ldp x0, x1, [x19]
+-cmp x24, x1
++cmp x23, x1
+ b.hs 
+ add x20, sp, #0x148
+ cbz x2, 
+ ldr q0, [sp, #0x70]
+ mov w8, #0x7d
+-strb w8, [x0, x24]
+-add x8, x24, #0x1
++strb w8, [x0, x23]
++add x8, x23, #0x1
+ str x8, [x19, #0x18]
+-ldrb w8, [x25]
++ldrb w8, [x24]
+ cbz w8, 
+ ldp x0, x1, [x19]
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+-ldp x2, x24, [x19, #0x10]
++ldp x2, x23, [x19, #0x10]
+ ldr q0, [sp, #0x60]
+ str x8, [sp, #0xd0]
+ subs x8, x1, #0x8
+ stur q0, [sp, #0xd8]
+ b.lo 
+-cmp x24, x8
++cmp x23, x8
+ b.hi 
+ cmp x2, #0x0
+ csel x8, x1, x2, eq
+-cmp x24, x1
++cmp x23, x1
+ b.hi 
+ cmp x8, #0x8
+ b.lo 
+ sub x8, x8, #0x8
+-cmp x24, x8
++cmp x23, x8
+ b.hi 
+ cbz x2, 
+ mov x9, #0x222c
+-add x8, x24, #0x8
++add x8, x23, #0x8
+ movk x9, #0x7469, lsl #16
+ cmp x8, x1
+ movk x9, #0x6d65, lsl #32
+ movk x9, #0x3a22, lsl #48
+-str x9, [x0, x24]
++str x9, [x0, x23]
+ b.ls 
+ str x8, [x19, #0x8]
+ ldr x9, [sp, #0xe0]
+ str x8, [x19, #0x18]
+ cmp x9, #0x1
+ b.ge 
+ ldr q0, [sp, #0x60]
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+ sub x1, x29, #0x90
+-add x2, x25, #0xb8
++add x2, x24, #0xb8
+ mov x0, x19
+ stur x8, [x29, #-0x90]
+ stur q0, [x20, #0x80]
+ bl @ blood$vulti_mac_quick.put_text$1f640338e0e68ca0cefa4dc47bc3d682
+ ldur x8, [x29, #-0x80]
+ cmp x8, #0x1
+ b.ge 
+-ldr x8, [x25, #0x88]
++ldr x8, [x24, #0x88]
+ str x8, [sp, #0xc8]
+ cbz x8, 
+ ldp x0, x1, [x19]
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+-ldp x2, x25, [x19, #0x10]
++ldp x2, x24, [x19, #0x10]
+ ldr q0, [sp]
+ stur x8, [x29, #-0xa8]
+ subs x8, x1, #0xa
+ stur q0, [x20, #0x68]
+ b.lo 
+-cmp x25, x8
++cmp x24, x8
+ b.hi 
+ cmp x2, #0x0
+ csel x8, x1, x2, eq
+-cmp x25, x1
++cmp x24, x1
+ b.hi 
+ cmp x8, #0xa
+ b.lo 
+ sub x8, x8, #0xa
+-cmp x25, x8
++cmp x24, x8
+ b.hi 
+ cbz x2, 
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+-add x10, x0, x25
++add x10, x0, x24
+ ldr x9, [x8]
+-add x8, x25, #0xa
++add x8, x24, #0xa
+ cmp x8, x1
+ str x9, [x10]
+ mov w9, #0x3a22
+ strh w9, [x10, #0x8]
+ b.ls 
+ str x8, [x19, #0x8]
+ ldur x9, [x29, #-0x98]
+-ldr x25, [sp, #0xb8]
++ldr x24, [sp, #0xb8]
+ str x8, [x19, #0x18]
+ cmp x9, #0x1
+ b.ge 
+-ldr w1, [x25, #0xb0]
++ldr w1, [x24, #0xb0]
+ cmn w1, #0x1
+ b.eq 
+-ldp x8, x9, [x25, #0x38]
+-ldr x2, [x25, #0x10]
++ldp x8, x9, [x24, #0x38]
++ldr x2, [x24, #0x10]
+ str x9, [sp, #0xa8]
+ cmp x9, #0x0
+ adrp x9, @ __blood_buf_empty
+ add x9, x9, #0x0 __blood_buf_empty
+ csel x8, x9, x8, eq
+ cmp x2, x1
+ str x8, [sp, #0x58]
+ b.ls 
+-ldr x20, [x25, #0x8]
+-ldp x24, x7, [x25, #0x50]
+-ldr x9, [x25, #0x80]
++ldr x20, [x24, #0x8]
++ldp x23, x7, [x24, #0x50]
++ldr x9, [x24, #0x80]
+ add x8, x20, x1, lsl #5
+ str x9, [sp, #0xc0]
+ ldr w8, [x8, #0x18]
+ cmn w8, #0x1
+ b.eq 
+ cmp x7, x8
+ b.ls 
+-ldr w9, [x24, x8, lsl #2]
++ldr w9, [x23, x8, lsl #2]
+ cmp x2, x9
+ b.ls 
+ add x8, x20, x9, lsl #5
+ ldr w8, [x8, #0x18]
+ cmn w8, #0x1
+ b.eq 
+ cmp x7, x8
+ b.ls 
+-ldr w10, [x24, x8, lsl #2]
++ldr w10, [x23, x8, lsl #2]
+ cmp x2, x10
+ b.ls 
+ add x8, x20, x10, lsl #5
+ ldr w8, [x8, #0x18]
+ cmn w8, #0x1
+ b.eq 
+ cmp x7, x8
+ b.ls 
+-ldr w11, [x24, x8, lsl #2]
++ldr w11, [x23, x8, lsl #2]
+ cmp x2, x11
+ b.ls 
+ add x8, x20, x11, lsl #5
+ ldr w8, [x8, #0x18]
+ cmn w8, #0x1
+ b.eq 
+ cmp x7, x8
+ b.ls 
+-ldr w12, [x24, x8, lsl #2]
++ldr w12, [x23, x8, lsl #2]
+ cmp x2, x12
+ b.ls 
+ add x8, x20, x12, lsl #5
+ ldr w8, [x8, #0x18]
+ cmn w8, #0x1
+ b.eq 
+ cmp x7, x8
+ b.ls 
+-ldr w13, [x24, x8, lsl #2]
++ldr w13, [x23, x8, lsl #2]
+ cmp x2, x13
+ b.ls 
+ add x8, x20, x13, lsl #5
+ ldr w8, [x8, #0x18]
+ cmn w8, #0x1
+ b.eq 
+ cmp x7, x8
+ b.ls 
+-ldr w14, [x24, x8, lsl #2]
++ldr w14, [x23, x8, lsl #2]
+ cmp x2, x14
+ b.ls 
+ add x8, x20, x14, lsl #5
+ ldr w8, [x8, #0x18]
+ cmn w8, #0x1
+ b.eq 
+ cmp x7, x8
+ b.ls 
+-ldr w15, [x24, x8, lsl #2]
++ldr w15, [x23, x8, lsl #2]
+ cmp x2, x15
+ b.ls 
+ add x8, x20, x15, lsl #5
+ ldr w8, [x8, #0x18]
+ cmn w8, #0x1
+ b.eq 
+ cmp x7, x8
+ b.ls 
+-ldr w16, [x24, x8, lsl #2]
++ldr w16, [x23, x8, lsl #2]
+ cmp x2, x16
+ b.ls 
+ add x8, x20, x16, lsl #5
+ ldr w8, [x8, #0x18]
+ cmn w8, #0x1
+ b.eq 
+ cmp x7, x8
+ b.ls 
+-ldr w17, [x24, x8, lsl #2]
++ldr w17, [x23, x8, lsl #2]
+ cmp x2, x17
+ b.ls 
+ add x8, x20, x17, lsl #5
+ ldr w8, [x8, #0x18]
+ cmn w8, #0x1
+ b.eq 
+ cmp x7, x8
+ b.ls 
+-ldr w18, [x24, x8, lsl #2]
++ldr w18, [x23, x8, lsl #2]
+ cmp x2, x18
+ b.ls 
+ add x8, x20, x18, lsl #5
+ ldr w8, [x8, #0x18]
+ cmn w8, #0x1
+ b.eq 
+ cmp x7, x8
+ b.ls 
+-ldr w0, [x24, x8, lsl #2]
++ldr w0, [x23, x8, lsl #2]
+ cmp x2, x0
+ b.ls 
+ add x8, x20, x0, lsl #5
+ ldr w8, [x8, #0x18]
+ cmn w8, #0x1
+ b.eq 
+ cmp x7, x8
+ b.ls 
+-ldr w6, [x24, x8, lsl #2]
++ldr w6, [x23, x8, lsl #2]
+ cmp x2, x6
+ b.ls 
+ add x8, x20, x6, lsl #5
+ ldr w8, [x8, #0x18]
+ cmn w8, #0x1
+ b.eq 
+ cmp x7, x8
+ b.ls 
+-ldr w3, [x24, x8, lsl #2]
++ldr w3, [x23, x8, lsl #2]
+ cmp x2, x3
+ b.ls 
+ add x8, x20, x3, lsl #5
+ ldr w8, [x8, #0x18]
+ cmn w8, #0x1
+ b.eq 
+ cmp x7, x8
+ b.ls 
+-ldr w4, [x24, x8, lsl #2]
++ldr w4, [x23, x8, lsl #2]
+ cmp x2, x4
+ b.ls 
+ add x8, x20, x4, lsl #5
+ ldr w8, [x8, #0x18]
+ cmn w8, #0x1
+ b.eq 
+ cmp x7, x8
+ b.ls 
+-ldr w5, [x24, x8, lsl #2]
++ldr w5, [x23, x8, lsl #2]
+ cmp x2, x5
+ b.ls 
+ add x8, x20, x5, lsl #5
+ ldr w8, [x8, #0x18]
+ cmn w8, #0x1
+ b.ne 
+ mov w8, #0x10
+ b 
+-ldr x24, [x19, #0x18]
++ldr x23, [x19, #0x18]
+ b 
+ mov w9, wzr
+ mov w10, wzr
+ mov w11, wzr
+ mov w12, wzr
+ mov w13, wzr
+@@ -618,131 +618,131 @@
+ mov w3, wzr
+ mov w4, wzr
+ mov w5, wzr
+ mov w8, #0x2
+ b 
+ movi v0.2d, #0000000000000000
+-mov x3, x24
++mov x3, x23
+ mov x4, x1
+ mov w5, #0x2c
+ mov x21, x9
+ stp q0, q0, [x19]
+ bl @ blood$std.push_byte_slow$c79e183026e30dfce1bdae39cd721d21
+-mov x26, x1
++mov x25, x1
+ ldr x1, [x19, #0x10]
+-mov x25, x0
++mov x24, x0
+ mov x22, x2
+ cbz x1, 
+ ldr x0, [x19]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-stp x25, x26, [x19]
+-ldr x26, [sp, #0xb0]
++stp x24, x25, [x19]
++ldr x25, [sp, #0xb0]
+ mov x9, x21
+ str x22, [x19, #0x10]
+ mov w21, #0x18
+ mov w22, #0x7b
+ b 
+ movi v0.2d, #0000000000000000
+ add x4, sp, #0x148
+-mov x3, x24
++mov x3, x23
+ mov w5, #0x8
+ stp q0, q0, [x19]
+ bl @ blood$std.push_str_slow$682bb4da067ff0660a401019b41812bf
+-mov x26, x1
++mov x25, x1
+ ldr x1, [x19, #0x10]
+-mov x25, x0
+-mov x27, x2
++mov x24, x0
++mov x26, x2
+ cbz x1, 
+ ldr x0, [x19]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-stp x25, x26, [x19]
+-ldp x26, x25, [sp, #0xb0]
+-add x8, x24, #0x8
+-str x27, [x19, #0x10]
+-sub x27, x29, #0x78
++stp x24, x25, [x19]
++ldp x25, x24, [sp, #0xb0]
++add x8, x23, #0x8
++str x26, [x19, #0x10]
++sub x26, x29, #0x78
+ b 
+ add x0, sp, #0x130
+ bl @ __blood_drop_t_Str_ba7992b8bbece8fbe2a98561824a235a
+ b 
+ add x0, sp, #0x118
+ bl @ __blood_drop_t_Str_ba7992b8bbece8fbe2a98561824a235a
+ b 
+ add x0, sp, #0x148
+ bl @ __blood_drop_t_Str_ba7992b8bbece8fbe2a98561824a235a
+ b 
+ movi v0.2d, #0000000000000000
+ add x4, sp, #0xe8
+-mov x3, x24
++mov x3, x23
+ mov w5, #0x8
+ stp q0, q0, [x19]
+ bl @ blood$std.push_str_slow$682bb4da067ff0660a401019b41812bf
+-mov x26, x1
++mov x25, x1
+ ldr x1, [x19, #0x10]
+-mov x25, x0
+-mov x27, x2
++mov x24, x0
++mov x26, x2
+ cbz x1, 
+ ldr x0, [x19]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-stp x25, x26, [x19]
+-ldr x26, [sp, #0xb0]
+-add x25, x24, #0x8
+-str x27, [x19, #0x10]
+-sub x27, x29, #0x78
++stp x24, x25, [x19]
++ldr x25, [sp, #0xb0]
++add x24, x23, #0x8
++str x26, [x19, #0x10]
++sub x26, x29, #0x78
+ b 
+ movi v0.2d, #0000000000000000
+ add x4, sp, #0xd0
+-mov x3, x24
++mov x3, x23
+ mov w5, #0x8
+ stp q0, q0, [x19]
+ bl @ blood$std.push_str_slow$682bb4da067ff0660a401019b41812bf
+-mov x26, x1
++mov x25, x1
+ ldr x1, [x19, #0x10]
+-mov x25, x0
+-mov x27, x2
++mov x24, x0
++mov x26, x2
+ cbz x1, 
+ ldr x0, [x19]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-stp x25, x26, [x19]
+-ldp x26, x25, [sp, #0xb0]
+-add x8, x24, #0x8
+-str x27, [x19, #0x10]
+-sub x27, x29, #0x78
++stp x24, x25, [x19]
++ldp x25, x24, [sp, #0xb0]
++add x8, x23, #0x8
++str x26, [x19, #0x10]
++sub x26, x29, #0x78
+ b 
+ add x0, sp, #0xe8
+ bl @ __blood_drop_t_Str_ba7992b8bbece8fbe2a98561824a235a
+-ldr x25, [x19, #0x18]
+-b 
+-mov x3, x25
++ldr x24, [x19, #0x18]
++b 
++mov x3, x24
+ mov x4, x1
+ mov w5, #0x7b
+ add x22, sp, #0x148
+ bl @ blood$std.push_byte_slow$c79e183026e30dfce1bdae39cd721d21
+ stp x0, x1, [x19]
+ str x2, [x19, #0x10]
+ b 
+ movi v0.2d, #0000000000000000
+-mov x3, x24
++mov x3, x23
+ mov x4, x1
+ mov w5, #0x7d
+ stp q0, q0, [x19]
+ bl @ blood$std.push_byte_slow$c79e183026e30dfce1bdae39cd721d21
+-mov x26, x1
++mov x25, x1
+ ldr x1, [x19, #0x10]
+-mov x25, x0
++mov x24, x0
+ mov x22, x2
+ add x20, sp, #0x148
+ cbz x1, 
+ ldr x0, [x19]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-stp x25, x26, [x19]
+-ldp x26, x25, [sp, #0xb0]
++stp x24, x25, [x19]
++ldp x25, x24, [sp, #0xb0]
+ ldr q0, [sp, #0x70]
+ str x22, [x19, #0x10]
+ mov w22, #0x7b
+ b 
+ add x0, sp, #0xd0
+ bl @ __blood_drop_t_Str_ba7992b8bbece8fbe2a98561824a235a
+@@ -764,57 +764,56 @@
+ mov w4, wzr
+ mov w5, wzr
+ mov w8, #0x3
+ b 
+ movi v0.2d, #0000000000000000
+ add x4, sp, #0x100
+-mov x3, x24
++mov x3, x23
+ mov w5, #0xe
+ stp q0, q0, [x19]
+ bl @ blood$std.push_str_slow$682bb4da067ff0660a401019b41812bf
+-mov x23, x1
++mov x24, x1
+ ldr x1, [x19, #0x10]
+ mov x22, x0
+ mov x25, x2
+ cbz x1, 
+ ldr x0, [x19]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
++stp x22, x24, [x19]
++ldr q0, [sp, #0x70]
++add x8, x23, #0xe
+ str x25, [x19, #0x10]
+-ldr q0, [sp, #0x70]
+-ldr x25, [sp, #0xb8]
+-stp x22, x23, [x19]
+-add x8, x24, #0xe
+-mov x23, #-0x6000000000000000
++ldp x25, x24, [sp, #0xb0]
+ mov w22, #0x7b
+ b 
+ add x0, sp, #0x100
+ bl @ __blood_drop_t_Str_ba7992b8bbece8fbe2a98561824a235a
+ ldr q0, [sp, #0x70]
+-ldrb w8, [x25, #0x1d0]
++ldrb w8, [x24, #0x1d0]
+ cbnz w8, 
+ b 
+ movi v0.2d, #0000000000000000
+ sub x4, x29, #0xa8
+-mov x3, x25
++mov x3, x24
+ mov w5, #0xa
+ stp q0, q0, [x19]
+ bl @ blood$std.push_str_slow$682bb4da067ff0660a401019b41812bf
+-mov x27, x1
++mov x26, x1
+ ldr x1, [x19, #0x10]
+-mov x26, x0
+-mov x28, x2
++mov x25, x0
++mov x27, x2
+ cbz x1, 
+ ldr x0, [x19]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-stp x26, x27, [x19]
+-ldr x26, [sp, #0xb0]
+-add x8, x25, #0xa
+-str x28, [x19, #0x10]
+-sub x27, x29, #0x78
++stp x25, x26, [x19]
++ldr x25, [sp, #0xb0]
++add x8, x24, #0xa
++str x27, [x19, #0x10]
++sub x26, x29, #0x78
+ b 
+ sub x0, x29, #0xa8
+ bl @ __blood_drop_t_Str_ba7992b8bbece8fbe2a98561824a235a
+ b 
+ mov w12, wzr
+ mov w13, wzr
+@@ -924,40 +923,40 @@
+ stp w12, w13, [x29, #-0x60]
+ stp w14, w15, [x29, #-0x58]
+ stp w16, w17, [x29, #-0x50]
+ stp w18, w0, [x29, #-0x48]
+ stp w6, w3, [x29, #-0x40]
+ stp w4, w5, [x29, #-0x38]
+-stp xzr, xzr, [x26]
++stp xzr, xzr, [x25]
+ stp x7, x2, [sp, #0x98]
+-str x24, [sp, #0x90]
++str x23, [sp, #0x90]
+ b 
+ mov w0, w9
+-ldp x26, x25, [sp, #0xb0]
++ldp x25, x24, [sp, #0xb0]
+ mov w9, w0
+ ldp x7, x2, [sp, #0x98]
+-sub x27, x29, #0x78
++sub x26, x29, #0x78
+ ldur x8, [x29, #-0x78]
+-ldr x24, [sp, #0x90]
++ldr x23, [sp, #0x90]
+ cbz x8, 
+ sub x8, x8, #0x1
+ cmp x8, #0x10
+ b.hs 
+ ldr x10, [sp, #0x88]
+ ldr w1, [x10, x8, lsl #2]
+ cmp x2, x1
+ b.ls 
+ add x12, x20, x1, lsl #5
+-ldrb w10, [x26, x8]
++ldrb w10, [x25, x8]
+ ldr w14, [x12, #0x18]
+ ldr x13, [x12, #0x8]
+ cmn w14, #0x1
+ csinc x11, x13, x10, eq
+ cmp x11, x13
+ b.hs 
+-strb w11, [x26, x8]
++strb w11, [x25, x8]
+ cmn w14, #0x1
+ b.ne 
+ b 
+ stur x8, [x29, #-0x78]
+ cmn w14, #0x1
+ b.eq 
+@@ -968,16 +967,16 @@
+ ldur x14, [x29, #-0x78]
+ mov w15, #0x10
+ cmp x14, #0x10
+ csel x15, x14, x15, hi
+ cmp x15, x14
+ b.eq 
+-ldr w8, [x24, x8, lsl #2]
+-add x16, x27, x14, lsl #2
++ldr w8, [x23, x8, lsl #2]
++add x16, x26, x14, lsl #2
+ str w8, [x16, #0x8]
+-add x16, x27, x14
++add x16, x26, x14
+ cmp x2, x8
+ strb wzr, [x16, #0x48]
+ b.ls 
+ add x8, x20, x8, lsl #5
+ ldr w8, [x8, #0x18]
+ cmn w8, #0x1
+@@ -996,117 +995,128 @@
+ add x13, x13, #0x0 __blood_buf_empty
+ add x12, x11, x1, lsl #5
+ csel x8, x13, x8, eq
+ ldr x13, [sp, #0xa8]
+ cmp x12, x13
+ b.hi 
+-subs x26, x11, x10
++subs x25, x11, x10
+ b.ls 
+ lsl x11, x1, #7
+-umaddl x25, w10, w21, x8
++umaddl x24, w10, w21, x8
+ ldr x8, [sp, #0x58]
+ add x11, x11, x10, lsl #2
+-add x24, x8, x11
+-ldr w27, [x24], #0x4
++add x23, x8, x11
++ldr w26, [x23], #0x4
+ ldr x8, [sp, #0xc8]
+-cmp x8, x27
++cmp x8, x26
+ b.ls 
+ tbz w9, #0x0, 
+-ldp x2, x28, [x19, #0x10]
++ldp x2, x27, [x19, #0x10]
+ ldp x0, x1, [x19]
+-cmp x28, x1
++cmp x27, x1
+ b.hs 
+ cbz x2, 
+-strb w22, [x0, x28]
+-b 
+-ldp x2, x28, [x19, #0x10]
++strb w22, [x0, x27]
++b 
++ldp x2, x27, [x19, #0x10]
+ ldp x0, x1, [x19]
+-cmp x28, x1
++cmp x27, x1
+ b.hs 
+ cbz x2, 
+ mov w8, #0x2c
+-strb w8, [x0, x28]
+-add x8, x28, #0x1
++strb w8, [x0, x27]
++add x8, x27, #0x1
+ mov x0, x19
+ str x8, [x19, #0x18]
+-ldp x10, x8, [x25, #0x8]
+-ldr x9, [x25]
++ldp x10, x8, [x24, #0x8]
++ldr x9, [x24]
+ ubfx x11, x8, #56, #5
+-cmp x8, x23
+-csel x1, x25, x9, lt
++cmp x8, x28
++csel x1, x24, x9, lt
+ csel x2, x11, x10, lt
+ bl @ blood$std.json.push_str_bytes$de2a73ba9abc8215f71761e950f1fbf7
+-ldp x2, x28, [x19, #0x10]
++ldp x2, x27, [x19, #0x10]
+ ldp x0, x1, [x19]
+-cmp x28, x1
++cmp x27, x1
+ b.hs 
+ cbz x2, 
+ mov w8, #0x3a
+-strb w8, [x0, x28]
++strb w8, [x0, x27]
+ ldr x8, [sp, #0xc0]
+-add x9, x28, #0x1
++add x9, x27, #0x1
+ mov x0, x19
+-umaddl x8, w27, w21, x8
++umaddl x8, w26, w21, x8
+ str x9, [x19, #0x18]
+ ldp x11, x9, [x8, #0x8]
+ ldr x10, [x8]
+ ubfx x12, x9, #56, #5
+-cmp x9, x23
++cmp x9, x28
+ csel x1, x8, x10, lt
+ csel x2, x12, x11, lt
+ bl @ blood$std.json.push_str_bytes$de2a73ba9abc8215f71761e950f1fbf7
+ mov w0, wzr
+ mov w9, wzr
+-subs x26, x26, #0x1
+-add x25, x25, #0x18
++subs x25, x25, #0x1
++add x24, x24, #0x18
+ b.ne 
+ b 
+ movi v0.2d, #0000000000000000
+-mov x3, x28
++mov x3, x27
+ mov x4, x1
+ mov w5, #0x3a
+ stp q0, q0, [x19]
+ bl @ blood$std.push_byte_slow$c79e183026e30dfce1bdae39cd721d21
+-mov x23, x1
++mov x28, x1
+ ldr x1, [x19, #0x10]
+ mov x22, x0
+ mov x21, x2
+ cbz x1, 
+ ldr x0, [x19]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-stp x22, x23, [x19]
+-mov x23, #-0x6000000000000000
++stp x22, x28, [x19]
++mov x28, #-0x6000000000000000
+ mov w22, #0x7b
+ str x21, [x19, #0x10]
+ mov w21, #0x18
+ b 
+ movi v0.2d, #0000000000000000
+-mov x3, x28
++mov x3, x27
+ mov x4, x1
+ mov w5, #0x7b
+-b 
+-movi v0.2d, #0000000000000000
+-mov x3, x28
+-mov x4, x1
+-mov w5, #0x2c
+ stp q0, q0, [x19]
+ bl @ blood$std.push_byte_slow$c79e183026e30dfce1bdae39cd721d21
+-mov x23, x1
++mov x28, x1
+ ldr x1, [x19, #0x10]
+ mov x22, x0
+ mov x21, x2
+ cbz x1, 
+ ldr x0, [x19]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-stp x22, x23, [x19]
+-mov x23, #-0x6000000000000000
++stp x22, x28, [x19]
++b 
++movi v0.2d, #0000000000000000
++mov x3, x27
++mov x4, x1
++mov w5, #0x2c
++stp q0, q0, [x19]
++bl @ blood$std.push_byte_slow$c79e183026e30dfce1bdae39cd721d21
++mov x22, x1
++ldr x1, [x19, #0x10]
++mov x28, x0
++mov x21, x2
++cbz x1, 
++ldr x0, [x19]
++mov w2, #0x1
++bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
++stp x28, x22, [x19]
++str x21, [x19, #0x10]
++mov x28, #-0x6000000000000000
++mov w21, #0x18
+ mov w22, #0x7b
+-str x21, [x19, #0x10]
+-mov w21, #0x18
+ b 
+ stp x0, x1, [x29, #-0x20]
+ sub x0, x29, #0x20
+ mov x2, x1
+ adrp x3, @ DATA
+ add x3, x3, #0x0 DATA
+@@ -1141,196 +1151,195 @@
+ add x8, sp, #0x148
+ ldur x0, [x29, #-0x20]
+ ldur q0, [x8, #0xf0]
+ str x0, [x19]
+ stur q0, [x19, #0x8]
+ b 
+-ldp x2, x24, [x19, #0x10]
++ldp x2, x23, [x19, #0x10]
+ ldp x0, x1, [x19]
+-cmp x24, x1
++cmp x23, x1
+ b.hs 
+ add x20, sp, #0x148
+ cbz x2, 
+ mov w8, #0x7d
+-strb w8, [x0, x24]
+-add x24, x24, #0x1
+-str x24, [x19, #0x18]
++strb w8, [x0, x23]
++add x23, x23, #0x1
++str x23, [x19, #0x18]
+ ldp x0, x1, [x19]
+ ldr x2, [x19, #0x10]
+-cmp x24, x1
++cmp x23, x1
+ b.hs 
+ cbz x2, 
+ ldr q0, [sp, #0x70]
+ mov w8, #0x7d
+-strb w8, [x0, x24]
+-add x8, x24, #0x1
++strb w8, [x0, x23]
++add x8, x23, #0x1
+ str x8, [x19, #0x18]
+-ldr x8, [x25, #0x2a8]
+-ldr x9, [x25, #0x2a0]
++ldr x8, [x24, #0x2a8]
++ldr x9, [x24, #0x2a0]
+ ubfx x10, x8, #56, #5
+-cmp x8, x23
++cmp x8, x28
+ csel x8, x10, x9, lt
+ cbz x8, 
+ ldr q0, [sp, #0x20]
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+ sub x1, x29, #0x20
+-add x2, x25, #0x298
++add x2, x24, #0x298
+ mov x0, x19
+ stur x8, [x29, #-0x20]
+ stur q0, [x20, #0xf0]
+ bl @ blood$vulti_mac_quick.put_text$1f640338e0e68ca0cefa4dc47bc3d682
+ ldr q0, [sp, #0x70]
+-ldrb w8, [x25, #0xd0]
+-ldp x0, x25, [x19]
+-ldp x2, x24, [x19, #0x10]
++ldrb w8, [x24, #0xd0]
++ldp x0, x24, [x19]
++ldp x2, x23, [x19, #0x10]
+ cbz w8, 
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+ stur q0, [x20, #0x80]
+ stur x8, [x29, #-0x90]
+-subs x8, x25, #0xc
++subs x8, x24, #0xc
+ b.lo 
+-cmp x24, x8
++cmp x23, x8
+ b.hi 
+ cmp x2, #0x0
+-csel x8, x25, x2, eq
+-cmp x24, x25
++csel x8, x24, x2, eq
++cmp x23, x24
+ b.hi 
+ cmp x8, #0xc
+ b.lo 
+ sub x8, x8, #0xc
+-cmp x24, x8
++cmp x23, x8
+ b.hi 
+ cbz x2, 
+ adrp x8, @ DATA
+ add x8, x8, #0x0 DATA
+-add x10, x0, x24
++add x10, x0, x23
+ ldr x9, [x8]
+-add x8, x24, #0xc
+-cmp x8, x25
++add x8, x23, #0xc
++cmp x8, x24
+ str x9, [x10]
+ mov w9, #0x6665
+ movk w9, #0x3a22, lsl #16
+ str w9, [x10, #0x8]
+ b.ls 
+ str x8, [x19, #0x8]
+-ldr x24, [sp, #0xb8]
++ldr x23, [sp, #0xb8]
+ str x8, [x19, #0x18]
+-add x0, x24, #0xd8
++add x0, x23, #0xd8
+ mov x1, x19
+ bl @ blood$vulti_mac_vault.entry.FileRef.write_json$30b61619a33e98c681e3273b92f13fd2
+-ldp x0, x25, [x19]
+-ldp x2, x24, [x19, #0x10]
+-cmp x24, x25
++ldp x0, x24, [x19]
++ldp x2, x23, [x19, #0x10]
++cmp x23, x24
+ b.hs 
+ cbz x2, 
+ ldr x9, [sp, #0x50]
+ mov w8, #0x7d
+-strb w8, [x0, x24]
++strb w8, [x0, x23]
+ ldr x8, [sp, #0x48]
+ add x9, x9, #0x1
+-add x24, x24, #0x1
+-str x24, [x19, #0x18]
++add x23, x23, #0x1
++str x23, [x19, #0x18]
+ cmp x9, x8
+ b.ne 
+ b 
+ movi v0.2d, #0000000000000000
+-mov x1, x25
+-mov x3, x24
+-mov x4, x25
++mov x1, x24
++mov x3, x23
++mov x4, x24
+ mov w5, #0x7d
+ stp q0, q0, [x19]
+ bl @ blood$std.push_byte_slow$c79e183026e30dfce1bdae39cd721d21
+-mov x23, x1
++mov x24, x1
+ ldr x1, [x19, #0x10]
+ mov x22, x0
+ mov x21, x2
+ cbz x1, 
+ ldr x0, [x19]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ ldr x9, [sp, #0x50]
+-stp x22, x23, [x19]
+-mov x23, #-0x6000000000000000
++stp x22, x24, [x19]
++mov w22, #0x7b
+ str x21, [x19, #0x10]
+ mov w21, #0x18
+-mov w22, #0x7b
+ b 
+ movi v0.2d, #0000000000000000
+ sub x4, x29, #0x90
+-mov x1, x25
+-mov x3, x24
++mov x1, x24
++mov x3, x23
+ mov w5, #0xc
+ stp q0, q0, [x19]
+ bl @ blood$std.push_str_slow$682bb4da067ff0660a401019b41812bf
+-mov x26, x1
++mov x25, x1
+ ldr x1, [x19, #0x10]
+-mov x27, x0
+-mov x25, x2
++mov x26, x0
++mov x24, x2
+ cbz x1, 
+ ldr x0, [x19]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ ldur x8, [x29, #-0x80]
+-stp x27, x26, [x19]
+-add x9, x24, #0xc
+-ldp x26, x24, [sp, #0xb0]
+-sub x27, x29, #0x78
++stp x26, x25, [x19]
++add x9, x23, #0xc
++ldp x25, x23, [sp, #0xb0]
++sub x26, x29, #0x78
+ cmp x8, #0x1
+-stp x25, x9, [x19, #0x10]
++stp x24, x9, [x19, #0x10]
+ b.lt 
+ sub x0, x29, #0x90
+ bl @ __blood_drop_t_Str_ba7992b8bbece8fbe2a98561824a235a
+ b 
+ movi v0.2d, #0000000000000000
+-mov x3, x24
++mov x3, x23
+ mov x4, x1
+ mov w5, #0x7d
+ stp q0, q0, [x19]
+ bl @ blood$std.push_byte_slow$c79e183026e30dfce1bdae39cd721d21
+-mov x23, x1
++mov x24, x1
+ ldr x1, [x19, #0x10]
+ mov x22, x0
+ mov x21, x2
+ cbz x1, 
+ ldr x0, [x19]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
++stp x22, x24, [x19]
+ ldr q0, [sp, #0x70]
+-stp x22, x23, [x19]
+-mov x23, #-0x6000000000000000
++ldr x24, [sp, #0xb8]
+ str x21, [x19, #0x10]
+ mov w21, #0x18
+ mov w22, #0x7b
+ b 
+ movi v0.2d, #0000000000000000
+-mov x3, x24
++mov x3, x23
+ mov x4, x1
+ mov w5, #0x7d
+ stp q0, q0, [x19]
+ bl @ blood$std.push_byte_slow$c79e183026e30dfce1bdae39cd721d21
+-mov x23, x1
++mov x24, x1
+ ldr x1, [x19, #0x10]
+ mov x22, x0
+ mov x21, x2
+ add x20, sp, #0x148
+ cbz x1, 
+ ldr x0, [x19]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-stp x22, x23, [x19]
+-mov x23, #-0x6000000000000000
++stp x22, x24, [x19]
++ldr x24, [sp, #0xb8]
+ mov w22, #0x7b
+ str x21, [x19, #0x10]
+ mov w21, #0x18
+ b 
+-stp x0, x25, [x29, #-0x78]
++stp x0, x24, [x29, #-0x78]
+ sub x0, x29, #0x78
+-mov x1, x25
+-mov x2, x25
++mov x1, x24
++mov x2, x24
+ adrp x3, @ DATA
+ add x3, x3, #0x0 DATA
+ stur xzr, [x29, #-0x68]
+ bl @ __blood_buf_cow_t_Buf_u8_b7cb056e25b4444f47a3fa38f7535739
+ ldur x0, [x29, #-0x78]
+ ldur q0, [x20, #0x98]
+@@ -1417,16 +1426,16 @@
+ ldur q0, [x20, #0x98]
+ mov x1, x21
+ mov w21, #0x18
+ str x0, [x19]
+ stur q0, [x19, #0x8]
+ b 
+-stp x0, x25, [x29, #-0x78]
++stp x0, x24, [x29, #-0x78]
+ sub x0, x29, #0x78
+-mov x1, x25
+-mov x2, x25
++mov x1, x24
++mov x2, x24
+ adrp x3, @ DATA
+ add x3, x3, #0x0 DATA
+ stur xzr, [x29, #-0x68]
+ bl @ __blood_buf_cow_t_Buf_u8_b7cb056e25b4444f47a3fa38f7535739
+ ldur x0, [x29, #-0x78]
+ ldur q0, [x20, #0x98]
+@@ -1485,26 +1494,26 @@
+ bl @ __blood_buf_cow_t_Buf_u8_b7cb056e25b4444f47a3fa38f7535739
+ ldur x0, [x29, #-0x20]
+ ldur q0, [x20, #0xf0]
+ str x0, [x19]
+ stur q0, [x19, #0x8]
+ b 
+-stp x27, x26, [x19]
+-add x8, x24, #0xc
+-sub x27, x29, #0x78
+-ldp x26, x24, [sp, #0xb0]
+-stp x25, x8, [x19, #0x10]
++stp x26, x25, [x19]
++add x8, x23, #0xc
++sub x26, x29, #0x78
++ldp x25, x23, [sp, #0xb0]
++stp x24, x8, [x19, #0x10]
+ b 
+ ldp x0, x1, [x19]
+ ldr x2, [x19, #0x10]
+-cmp x24, x1
++cmp x23, x1
+ b.hs 
+ cbz x2, 
+ mov w8, #0x5d
+-strb w8, [x0, x24]
+-add x8, x24, #0x1
++strb w8, [x0, x23]
++add x8, x23, #0x1
+ mov w0, wzr
+ str x8, [x19, #0x18]
+ add sp, sp, #0x250
+ ldp x20, x19, [sp, #0x50]
+ ldp x22, x21, [sp, #0x40]
+ ldp x24, x23, [sp, #0x30]
+@@ -1527,13 +1536,13 @@
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ stp x23, x24, [x19]
+ str x21, [x19, #0x10]
+ b 
+ movi v0.2d, #0000000000000000
+-mov x3, x24
++mov x3, x23
+ mov x4, x1
+ mov w5, #0x5d
+ stp q0, q0, [x19]
+ bl @ blood$std.push_byte_slow$c79e183026e30dfce1bdae39cd721d21
+ mov x21, x1
+ ldr x1, [x19, #0x10]
+@@ -1543,15 +1552,12 @@
+ ldr x0, [x19]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ stp x20, x21, [x19]
+ str x22, [x19, #0x10]
+ b 
+-adrp x0, @ DATA
+-add x0, x0, #0x0 DATA
+-b 
+ mov x1, x9
+ b 
+ stp x0, x1, [x29, #-0x78]
+ adrp x3, @ DATA
+ add x3, x3, #0x0 DATA
+ sub x0, x29, #0x78
+===== blood$vulti_mac_vault.UnlockedVault.piece_of$8c1f6bfb6ecda37114bac9b6a90e1995
+@@ -5,371 +5,75 @@
+ stp x24, x23, [sp, #0x30]
+ stp x22, x21, [sp, #0x40]
+ stp x20, x19, [sp, #0x50]
+ sub sp, sp, #0x5b0
+ str xzr, [sp]
+ movi v0.2d, #0000000000000000
+-mov x19, x8
++mov x26, x8
+ ldr x8, [x0, #0xb8]
+ add x27, sp, #0xf8
+ add x9, sp, #0x160
+ str x1, [sp, #0x30]
+ cmp x8, #0x60
+ mov w8, #0x20
+ stur q0, [x27, #0x78]
+ stur q0, [x27, #0x68]
+ stp x9, x8, [sp, #0x150]
+ b.lo 
+ ldr x8, [x0, #0xb0]
+-mov x22, x2
++mov x20, x2
+ add x0, sp, #0x150
+ mov w2, #0x20
+-mov w20, w4
+-mov x21, x3
++mov w21, w4
++mov x19, x3
+ add x1, x8, #0x40
+ bl @ blood$std.slice.copy_bytes$2716aeb52f3f39299c412654cf0d3344
+-tst w20, #0xff
+-mrs x9, TPIDR_EL0
++tst w21, #0xff
++mrs x22, TPIDR_EL0
+ b.eq 
+ ldr x8, [sp, #0x30]
+ ldrb w8, [x8, #0x50]
+ cbz w8, 
+ adrp x0, @ __blood_rt_tls
+ ldr x1, [x0] __blood_rt_tls
+ add x0, x0, #0x0 __blood_rt_tls
+ blr x1 __blood_rt_tls
+ mov w8, wzr
+-add x20, x9, x0
++add x19, x22, x0
+ b 
+ ldr x13, [sp, #0x30]
+-stp x19, x9, [sp, #0x20]
+ mov x11, #-0x6000000000000000
+-stp x21, x20, [sp, #0x10]
++stp x26, x21, [sp, #0x18]
++stp x20, x19, [sp, #0x8]
+ ldp x9, x8, [x13, #0x8]
+ ldr x12, [x13]
+-str x22, [sp, #0x8]
++str x22, [sp, #0x28]
+ ubfx x10, x8, #56, #5
+ cmp x8, x11
+-csel x26, x13, x12, lt
++csel x23, x13, x12, lt
+ csel x25, x10, x9, lt
+ cmp x25, #0x2
+ b.hs 
+ mov x0, xzr
+ mov x2, xzr
+ b 
+-ldrb w8, [x26]
++ldrb w8, [x23]
+ sub w9, w8, #0x5b
+ cmn w9, #0x1b
+ b.hi 
+ sub w8, w8, #0x38
+ cmn w8, #0x6
+ b.lo 
+ lsr x8, x25, #1
+-ldrb w8, [x26, x8]
++ldrb w8, [x23, x8]
+ sub w9, w8, #0x5b
+ cmn w9, #0x1b
+ b.hi 
+ sub w8, w8, #0x38
+ cmn w8, #0x6
+-b.lo 
+-add x8, x25, x25, lsl #2
+-adrp x6, @ DATA
+-add x6, x6, #0x0 DATA
+-mov x0, xzr
+-mov x1, xzr
+-mov x2, xzr
+-lsr x4, x8, #3
+-mov x3, xzr
+-mov w5, #0x1
+-bl @ blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c
+-cmp x25, #0x8
+-str x0, [sp, #0x350]
+-str xzr, [sp, #0x358]
+-str x2, [sp, #0x360]
+-b.lo 
+-movi v1.8b, #0xbf
+-movi v0.8b, #0x1a
+-adrp x11, @ DATA
+-add x11, x11, #0x0 DATA
+-movi v2.8b, #0xce
+-movi v3.8b, #0x6
+-movi v4.8b, #0xe8
+-adrp x12, @ DATA
+-add x12, x12, #0x0 DATA
+-adrp x13, @ DATA
+-add x13, x13, #0x0 DATA
+-adrp x14, @ DATA
+-add x14, x14, #0x0 DATA
+-adrp x22, @ DATA
+-add x22, x22, #0x0 DATA
+-mov x21, x25
+-mov x19, x26
+-ldr d5, [x19]
+-add v6.8b, v5.8b, v2.8b
+-add v7.8b, v5.8b, v4.8b
+-add v5.8b, v5.8b, v1.8b
+-cmhi v6.8b, v3.8b, v6.8b
+-cmhi v16.8b, v0.8b, v5.8b
+-and v7.8b, v7.8b, v6.8b
+-orn v6.8b, v7.8b, v6.8b
+-bif v5.8b, v6.8b, v16.8b
+-fmov x8, d5
+-orr x8, x8, x8, lsr #32
+-lsr x9, x8, #16
+-orr w8, w8, w9
+-orr w8, w8, w8, lsr #8
+-and w8, w8, #0xff
+-cmp w8, #0x20
+-b.hs 
+-ldr x27, [sp, #0x358]
+-ldr x2, [sp, #0x360]
+-ldr x0, [sp, #0x350]
+-cmp x27, x2
+-b.hs 
+-umov w8, v5.b[0]
+-umov w9, v5.b[1]
+-add x28, x27, #0x1
+-cmp x28, x2
+-ubfiz x8, x8, #10, #8
+-and w9, w9, #0x1f
+-orr x20, x8, x9, lsl #5
+-lsr x8, x20, #7
+-strb w8, [x0, x27]
+-str x28, [sp, #0x358]
+-b.hs 
+-umov w8, v5.b[3]
+-umov w9, v5.b[4]
+-umov w10, v5.b[2]
+-and w8, w8, #0x1f
+-and w9, w9, #0x1f
+-and w10, w10, #0x1f
+-orr x23, x9, x8, lsl #5
+-orr x8, x20, x10
+-add x20, x27, #0x2
+-cmp x20, x2
+-orr x24, x23, x8, lsl #10
+-lsr x8, x24, #9
+-strb w8, [x0, x28]
+-str x20, [sp, #0x358]
+-b.hs 
+-add x28, x27, #0x3
+-lsr x8, x23, #1
+-cmp x28, x2
+-strb w8, [x0, x20]
+-str x28, [sp, #0x358]
+-b.hs 
+-umov w8, v5.b[5]
+-umov w23, v5.b[6]
+-add x20, x27, #0x4
+-cmp x20, x2
+-and w8, w8, #0x1f
+-and w9, w23, #0x18
+-ubfiz x8, x8, #5, #32
+-orr x8, x8, x24, lsl #10
+-orr x8, x8, x9
+-lsr x8, x8, #3
+-strb w8, [x0, x28]
+-str x20, [sp, #0x358]
+-b.hs 
+-umov w8, v5.b[7]
+-sub x21, x21, #0x8
+-add x28, x27, #0x5
+-cmp x21, #0x7
+-add x19, x19, #0x8
+-add x27, sp, #0xf8
+-orr w8, w8, w23, lsl #5
+-strb w8, [x0, x20]
+-str x28, [sp, #0x358]
+-b.hi 
+-b 
+-mov x1, x27
+-mov w3, #0x1
+-mov x4, x22
+-mov x20, x11
+-mov x23, x12
+-mov x24, x13
+-mov x28, x14
+-str q5, [sp, #0x80]
+-bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
+-movi v4.8b, #0xe8
+-movi v3.8b, #0x6
+-ldr q5, [sp, #0x80]
+-movi v2.8b, #0xce
+-movi v0.8b, #0x1a
+-mov x14, x28
+-movi v1.8b, #0xbf
+-mov x13, x24
+-mov x12, x23
+-mov x11, x20
+-mov x2, x1
+-str x0, [sp, #0x350]
+-str x1, [sp, #0x360]
+-b 
+-mov x1, x28
+-mov w3, #0x1
+-mov x4, x14
+-mov x24, x12
+-mov x23, x14
+-str q5, [sp, #0x80]
+-bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
+-movi v4.8b, #0xe8
+-movi v3.8b, #0x6
+-ldr q5, [sp, #0x80]
+-movi v2.8b, #0xce
+-movi v0.8b, #0x1a
+-mov x14, x23
+-movi v1.8b, #0xbf
+-adrp x13, @ DATA
+-add x13, x13, #0x0 DATA
+-mov x12, x24
+-adrp x11, @ DATA
+-add x11, x11, #0x0 DATA
+-mov x2, x1
+-str x0, [sp, #0x350]
+-str x1, [sp, #0x360]
+-b 
+-mov x1, x20
+-mov w3, #0x1
+-mov x4, x13
+-mov x28, x13
+-str q5, [sp, #0x80]
+-bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
+-movi v4.8b, #0xe8
+-movi v3.8b, #0x6
+-ldr q5, [sp, #0x80]
+-movi v2.8b, #0xce
+-movi v0.8b, #0x1a
+-adrp x14, @ DATA
+-add x14, x14, #0x0 DATA
+-movi v1.8b, #0xbf
+-mov x13, x28
+-adrp x12, @ DATA
+-add x12, x12, #0x0 DATA
+-adrp x11, @ DATA
+-add x11, x11, #0x0 DATA
+-mov x2, x1
+-str x0, [sp, #0x350]
+-str x1, [sp, #0x360]
+-b 
+-mov x1, x28
+-mov w3, #0x1
+-mov x4, x12
+-mov x20, x11
+-mov x23, x12
+-str q5, [sp, #0x80]
+-bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
+-movi v4.8b, #0xe8
+-movi v3.8b, #0x6
+-ldr q5, [sp, #0x80]
+-movi v2.8b, #0xce
+-movi v0.8b, #0x1a
+-adrp x14, @ DATA
+-add x14, x14, #0x0 DATA
+-movi v1.8b, #0xbf
+-adrp x13, @ DATA
+-add x13, x13, #0x0 DATA
+-mov x12, x23
+-mov x11, x20
+-mov x2, x1
+-str x0, [sp, #0x350]
+-str x1, [sp, #0x360]
+-b 
+-mov x1, x20
+-mov w3, #0x1
+-mov x4, x11
+-mov x24, x11
+-mov x28, x12
+-str q5, [sp, #0x80]
+-bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
+-movi v4.8b, #0xe8
+-movi v3.8b, #0x6
+-ldr q5, [sp, #0x80]
+-movi v2.8b, #0xce
+-movi v0.8b, #0x1a
+-adrp x14, @ DATA
+-add x14, x14, #0x0 DATA
+-movi v1.8b, #0xbf
+-adrp x13, @ DATA
+-add x13, x13, #0x0 DATA
+-mov x12, x28
+-mov x11, x24
+-mov x2, x1
+-str x0, [sp, #0x350]
+-str x1, [sp, #0x360]
+-b 
+-mov x28, xzr
+-mov x19, x26
+-mov x21, x25
+-b 
+-add x0, sp, #0x350
+-bl @ blood$std.rt.crypto_volatile_zero_vec_u8$30cb59b04966bb00e04ffb755f7533f3
+-ldr x1, [sp, #0x360]
+-cbz x1, 
+-ldr x0, [sp, #0x350]
+-mov w2, #0x1
+-bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-ldr x19, [sp, #0x20]
+-b 
+-cbz x21, 
+-mov w22, wzr
+-mov w23, wzr
+-mov w24, #0xff
+-mov w27, #-0x1
+-adrp x20, @ DATA
+-add x20, x20, #0x0 DATA
+-b 
+-mov w23, w8
+-subs x21, x21, #0x1
+-b.eq 
+-ldrb w8, [x19], #0x1
+-sub w9, w8, #0x32
+-sub w10, w8, #0x41
+-sub w8, w8, #0x18
+-cmp w9, #0x6
+-csinv w8, w8, wzr, lo
+-cmp w10, #0x1a
+-csel w8, w10, w8, lo
+-bics wzr, w24, w8
+-b.eq 
+-and w9, w8, #0xff
+-add w8, w23, #0x5
+-orr w22, w9, w22, lsl #5
+-cmp w8, #0x8
+-b.lo 
+-cmp x28, x2
+-b.hs 
+-sub w23, w23, #0x3
+-lsl w9, w27, w23
+-lsr w8, w22, w23
+-strb w8, [x0, x28]
+-add x28, x28, #0x1
+-bic w22, w22, w9
+-str x28, [sp, #0x358]
+-subs x21, x21, #0x1
+-b.ne 
+-b 
+-mov x1, x28
+-mov w3, #0x1
+-mov x4, x20
+-bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
+-mov x2, x1
+-str x0, [sp, #0x350]
+-str x1, [sp, #0x360]
+-b 
+-ldr x19, [sp, #0x20]
+-add x27, sp, #0xf8
+-b 
+-add x0, sp, #0x350
+-bl @ blood$std.rt.crypto_volatile_zero_vec_u8$30cb59b04966bb00e04ffb755f7533f3
+-ldr x1, [sp, #0x360]
+-ldr x19, [sp, #0x20]
+-add x27, sp, #0xf8
+-cbz x1, 
+-ldr x0, [sp, #0x350]
+-mov w2, #0x1
+-bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
++b.hs 
+ mov x0, xzr
+ mov x28, xzr
+ mov x2, #-0x1
+ cmn x2, #0x1
+ b.ne 
+ add x8, x25, x25, lsl #2
+@@ -384,21 +88,20 @@
+ bl @ blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c
+ mov x27, #0x3e00
+ mov x20, xzr
+ mov w8, wzr
+ movk x27, #0x1, lsl #32
+ mov w19, wzr
+-mov w24, #0x1
++mov w22, #0x1
+ movk x27, #0x2000, lsl #48
+ mov w28, #0xff
+-adrp x22, @ DATA
+-add x22, x22, #0x0 DATA
++adrp x24, @ DATA
++add x24, x24, #0x0 DATA
+ str x0, [sp, #0x350]
+ str xzr, [sp, #0x358]
+ str x2, [sp, #0x360]
+-mov w23, #-0x3001
+ mov w21, w8
+ b 
+ sub w8, w1, #0x9
+ cmp w8, #0x5
+ b.hs 
+ mov w8, #0xff
+@@ -409,35 +112,36 @@
+ b.eq 
+ b 
+ bics wzr, w28, w8
+ b.ne 
+ cmp x20, x25
+ b.hs 
+-ldrsb w9, [x26, x20]
++ldrsb w9, [x23, x20]
+ and w8, w9, #0xff
+ tbnz w9, #0x1f, 
+ cmp w8, #0x3d
+ b.hi 
+-lsl x9, x24, x8
++lsl x9, x22, x8
+ tst x9, x27
+ b.eq 
+ mov w8, #0xff
+ add x20, x20, #0x1
+ b 
+ cmp w8, #0xbf
+ b.ls 
+ ldr x0, [sp, #0x30]
+ mov x1, x20
+ mov x2, x25
+-mov x3, x22
+-mov w4, #0x8
++mov x3, x24
++mov w4, #-0x1
+ bl @ blood$std.decode_char_lossy_to$efe2b5b1493dbd265437b353b8888cee
+ cmp w1, #0x20
+ b.ls 
+-add w8, w1, w23
++mov w8, #-0x3001
+ mov w9, #-0x2f7c
++add w8, w1, w8
+ cmp w8, w9
+ b.hs 
+ mov w8, wzr
+ adds x20, x20, x0
+ b.lo 
+ b 
+@@ -460,13 +164,13 @@
+ cmp w8, #0xb
+ b.lo 
+ mov w8, #-0x2028
+ add w8, w1, w8
+ cmp w8, #0x37
+ b.hi 
+-lsl x8, x24, x8
++lsl x8, x22, x8
+ mov x9, #0x83
+ movk x9, #0x80, lsl #48
+ tst x8, x9
+ b.ne 
+ cmp w1, #0x3, lsl #12
+ b.eq 
+@@ -484,48 +188,49 @@
+ b.eq 
+ and w9, w8, #0xff
+ add w8, w21, #0x5
+ orr w19, w9, w19, lsl #5
+ cmp w8, #0x8
+ b.lo 
+-ldr x23, [sp, #0x358]
++ldr x26, [sp, #0x358]
+ ldr x2, [sp, #0x360]
+ ldr x0, [sp, #0x350]
+-cmp x23, x2
++cmp x26, x2
+ b.hs 
+ sub w8, w21, #0x3
+ mov w10, #-0x1
+-add x11, x23, #0x1
++add x11, x26, #0x1
++lsr w9, w19, w8
+ lsl w10, w10, w8
+-lsr w9, w19, w8
+-strb w9, [x0, x23]
++strb w9, [x0, x26]
++ldr x26, [sp, #0x18]
+ str x11, [sp, #0x358]
+ bic w19, w19, w10
+ b 
+-mov x1, x23
++mov x1, x26
+ mov w3, #0x1
+ adrp x4, @ DATA
+ add x4, x4, #0x0 DATA
+ bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
+ str x0, [sp, #0x350]
+ str x1, [sp, #0x360]
+ b 
+ ldr x28, [sp, #0x358]
+ cbz x28, 
+ ldr x0, [sp, #0x350]
+ ldr x2, [sp, #0x360]
+-ldr x19, [sp, #0x20]
+ add x27, sp, #0xf8
++ldr x22, [sp, #0x28]
+ b 
+ adrp x0, @ __blood_rt_tls
+ ldr x1, [x0] __blood_rt_tls
+ add x0, x0, #0x0 __blood_rt_tls
+ blr x1 __blood_rt_tls
+-ldr x9, [sp, #0x28]
++ldr x22, [sp, #0x28]
+ mov w8, #-0x1
+-add x19, x9, x0
++add x19, x22, x0
+ add x0, sp, #0x350
+ ldr x9, [x19, #0x118]
+ mov w20, w9
+ and x9, x9, #0xffffffff00000000
+ cmp x20, x8
+ cinc x8, x20, ne
+@@ -535,18 +240,16 @@
+ ldr x1, [sp, #0x360]
+ add x27, sp, #0xf8
+ cbz x1, 
+ ldr x0, [sp, #0x350]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-str w20, [x19, #0x118]
+-ldr x19, [sp, #0x20]
+ mov x0, xzr
+ mov x28, xzr
++str w20, [x19, #0x118]
+ mov x2, #-0x1
+-ldr x9, [sp, #0x28]
+ cmn x2, #0x1
+ b.eq 
+ stp x0, x28, [sp, #0x1f8]
+ str x2, [sp, #0x208]
+ cbz x28, 
+ str x0, [sp, #0x38]
+@@ -555,205 +258,201 @@
+ mov x0, xzr
+ mov x1, xzr
+ mov x2, xzr
+ mov x3, xzr
+ mov x4, x28
+ mov w5, #0x1
+-add x21, sp, #0x210
++add x23, sp, #0x210
+ bl @ blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c
+ sub x8, x29, #0x88
+ mov x27, xzr
+-mov w23, wzr
++mov w19, wzr
+ add x9, x8, #0x10
+ sub x8, x29, #0x100
+-add x22, sp, #0x300
++add x20, sp, #0x300
+ add x8, x8, #0x10
+ stp x8, x9, [sp, #0x60]
+ adrp x8, @ qconst_val_8b35fc1f0426a2e5c6afcea504aceb8e
+ add x8, x8, #0x0 qconst_val_8b35fc1f0426a2e5c6afcea504aceb8e
+ ldp q1, q0, [x8]
+ stp q0, q1, [sp, #0x40]
+ movi v2.2d, #0000000000000000
+ sub x8, x29, #0x88
+-adrp x19, @ DATA
+-add x19, x19, #0x0 DATA
+-ldp x24, x20, [sp, #0x60]
++adrp x22, @ DATA
++add x22, x22, #0x0 DATA
++ldp x24, x21, [sp, #0x60]
+ ldp q1, q0, [sp, #0x40]
+ stp x0, x2, [sp, #0x70]
+-str w23, [sp, #0x80]
++str w19, [sp, #0x80]
+ add x26, sp, #0x350
+-mov w23, #0x40
++mov w19, #0x40
+ stp q2, q2, [x8, #0x30]
+ add x0, sp, #0x160
+ add x2, sp, #0x460
+ stp q2, q2, [x8, #0x50]
+ sub x8, x29, #0x100
+ mov w1, #0x20
+ stp q2, q2, [x8, #0x30]
+-mov x3, x19
+-mov w4, #0x8
++mov x3, x22
++mov w4, #-0x1
+ stp q2, q2, [x8, #0x50]
+ add x8, sp, #0x470
+-stp q0, q1, [x20]
++stp q0, q1, [x21]
+ sturb wzr, [x29, #-0x18]
+ stp xzr, xzr, [x29, #-0x88]
+ stp q0, q1, [x24]
+ sturb wzr, [x29, #-0x90]
+ stp xzr, xzr, [x29, #-0x100]
+ stp q2, q2, [x26, #0x120]
+ stp q2, q2, [x26, #0x140]
+ str x8, [sp, #0x460]
+-str x23, [sp, #0x468]
++str x19, [sp, #0x468]
+ bl @ blood$std.crypto.hmac_key_sha256$ddaf784d5f1d03071dc7ee3afd0ebcfc
+ mov w25, #0x8
+ add x0, sp, #0x450
+ add x1, sp, #0x470
+ mov w2, #0x40
+-mov x3, x19
+-mov w4, #0xb
+-str x20, [sp, #0x450]
++mov x3, x22
++mov w4, #-0x1
++str x21, [sp, #0x450]
+ str x25, [sp, #0x458]
+ bl @ blood$std.crypto.sha256_blocks$4e78baaed9cb2016c45648d93633e134
+ movi v4.16b, #0x6a
+ ldp q0, q1, [x26, #0x120]
+ ldp q2, q3, [x26, #0x140]
+ add x0, sp, #0x440
+ add x1, sp, #0x470
+ mov w2, #0x40
+-mov x3, x19
+-mov w4, #0x1a
+-stur x23, [x29, #-0x80]
++mov x3, x22
++mov w4, #-0x1
++stur x19, [x29, #-0x80]
+ eor v0.16b, v0.16b, v4.16b
+ eor v1.16b, v1.16b, v4.16b
+ eor v2.16b, v2.16b, v4.16b
+ eor v3.16b, v3.16b, v4.16b
+ str x24, [sp, #0x440]
+ str x25, [sp, #0x448]
+ stp q0, q1, [x26, #0x120]
+ stp q2, q3, [x26, #0x140]
+ bl @ blood$std.crypto.sha256_blocks$4e78baaed9cb2016c45648d93633e134
+ movi v0.2d, #0000000000000000
+-stur x23, [x29, #-0xf8]
++stur x19, [x29, #-0xf8]
+ add x8, sp, #0x470
+ add x9, sp, #0x210
+ movi v3.2d, #0000000000000000
+-add x19, sp, #0x350
+ str q0, [x26, #0x120]
+ str q0, [x26, #0x130]
+ str q0, [x26, #0x140]
+ str q0, [x26, #0x150]
+ ldur q0, [x29, #-0x48]
+ ldur q1, [x29, #-0x38]
+ ldur q2, [x29, #-0x28]
+ ldur x8, [x29, #-0x18]
+-stp q0, q1, [x21, #0x40]
++stp q0, q1, [x23, #0x40]
+ ldur q0, [x29, #-0x88]
+ ldur q1, [x29, #-0x78]
+-str q2, [x21, #0x60]
++str q2, [x23, #0x60]
+ ldur q2, [x29, #-0x68]
+-stp q0, q1, [x21]
++stp q0, q1, [x23]
+ ldur q0, [x29, #-0x58]
+ str x8, [sp, #0x280]
+ ldur x8, [x29, #-0x90]
+-stp q2, q0, [x21, #0x20]
++stp q2, q0, [x23, #0x20]
+ ldp q2, q1, [x26, #0x180]
+ stur x8, [x9, #0xe8]
+ stur q1, [x9, #0xa8]
+ ldp q1, q0, [x26, #0x160]
+ stur q2, [x9, #0x98]
+ ldr q2, [x26, #0x1a0]
+ stur q0, [x9, #0x88]
+ stur q1, [x9, #0x78]
+ ldp q1, q0, [x26, #0x1b0]
+ stur q2, [x9, #0xb8]
+ stur q0, [x9, #0xd8]
+ stur q1, [x9, #0xc8]
+-str q3, [x20, #0x10]
+-str q3, [x20]
++str q3, [x21, #0x10]
++str q3, [x21]
+ str q3, [x24, #0x10]
+ str q3, [x24]
+-ldp q0, q1, [x21, #0xc0]
+-ldr q2, [x21, #0xe0]
++ldp q0, q1, [x23, #0xc0]
++ldr q2, [x23, #0xe0]
+ str q2, [x26, #0xe0]
+ stp q0, q1, [x26, #0xc0]
+-ldp q0, q1, [x21, #0x80]
++ldp q0, q1, [x23, #0x80]
+ stp q0, q1, [x26, #0x80]
+-ldp q0, q2, [x21, #0xa0]
++ldp q0, q2, [x23, #0xa0]
+ stp q0, q2, [x26, #0xa0]
+-ldp q1, q0, [x21, #0x40]
++ldp q1, q0, [x23, #0x40]
+ stp q1, q0, [x26, #0x40]
+-ldp q0, q2, [x21, #0x60]
++ldp q0, q2, [x23, #0x60]
+ stp q0, q2, [x26, #0x60]
+-ldp q1, q0, [x21]
++ldp q1, q0, [x23]
+ ldrb w8, [sp, #0x3c0]
+ stp q1, q0, [x26]
+-ldp q0, q2, [x21, #0x20]
++ldp q0, q2, [x23, #0x20]
+ cmp w8, #0x1
+ stp q0, q2, [x26, #0x20]
+ b.eq 
+-adrp x20, @ DATA
+-add x20, x20, #0x0 DATA
+ add x0, sp, #0x350
+ adrp x1, @ DATA
+ add x1, x1, #0x0 DATA
+ mov w2, #0x13
+-mov x3, x20
+-mov w4, #0x4
++mov x3, x22
++mov w4, #-0x1
+ bl @ blood$std.crypto.Sha256.update$170be35c254f3ab77d15e0211aff9c51
+ ldrb w8, [sp, #0x3c0]
+-ldr w23, [sp, #0x80]
+-rev w9, w23
++ldr w19, [sp, #0x80]
++rev w9, w19
+ cmp w8, #0x1
+ str w9, [sp, #0x34c]
+ b.eq 
+ add x0, sp, #0x350
+ add x1, sp, #0x34c
+ mov w2, #0x4
+-mov x3, x20
+-mov w4, #0x4
++mov x3, x22
++mov w4, #-0x1
+ bl @ blood$std.crypto.Sha256.update$170be35c254f3ab77d15e0211aff9c51
+ ldrb w8, [sp, #0x3c0]
+ cmp w8, #0x1
+ b.eq 
+ ldr x1, [sp, #0x38]
+ add x0, sp, #0x350
+ mov x2, x28
+-mov x3, x20
+-mov w4, #0x4
++mov x3, x22
++mov w4, #-0x1
+ bl @ blood$std.crypto.Sha256.update$170be35c254f3ab77d15e0211aff9c51
+ ldrb w8, [sp, #0x3c0]
+ tbnz w8, #0x0, 
+ ldrb w8, [sp, #0x438]
+ cmp w8, #0x1
+ b.eq 
+ movi v0.2d, #0000000000000000
+ add x8, sp, #0x210
+ add x0, sp, #0x350
+ stur x8, [x29, #-0x88]
+ mov w8, #0x20
+ sub x1, x29, #0x88
+-adrp x2, @ DATA
+-add x2, x2, #0x0 DATA
+-mov w3, #0xd
++mov x2, x22
++mov w3, #-0x1
+ stur x8, [x29, #-0x80]
+-stp q0, q0, [x21]
++stp q0, q0, [x23]
+ bl @ blood$std.crypto.HmacSha256.finish_into_wipe$362b7787f80519a13a048b62fd976f76
+-ldp q1, q0, [x21]
+-mov x20, xzr
++ldp q1, q0, [x23]
++mov x24, xzr
+ ldp x0, x2, [sp, #0x70]
+-stp q1, q0, [x21, #0xf0]
+-stp q1, q0, [x21, #0x110]
++stp q1, q0, [x23, #0xf0]
++stp q1, q0, [x23, #0x110]
+ b 
+ add x8, x27, #0x1
+-strb w24, [x0, x27]
++strb w21, [x0, x27]
+ mov x27, x8
+-add x20, x20, #0x1
+-cmp x20, #0x20
+-b.eq 
+-ldrb w24, [x22, x20]
+-cbz w24, 
++add x24, x24, #0x1
++cmp x24, #0x20
++b.eq 
++ldrb w21, [x20, x24]
++cbz w21, 
+ cmp x27, x28
+ b.hs 
+ cmp x27, x2
+ b.lo 
+ mov x1, x27
+ mov w3, #0x1
+@@ -761,23 +460,23 @@
+ add x4, x4, #0x0 DATA
+ bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
+ mov x2, x1
+ b 
+ movi v0.2d, #0000000000000000
+ add x8, sp, #0x320
+-adds w23, w23, #0x1
+-str q0, [x21, #0x120]
+-str q0, [x21, #0x110]
++adds w19, w19, #0x1
++str q0, [x23, #0x120]
++str q0, [x23, #0x110]
+ b.hs 
+ cmp x27, x28
+ b.lo 
+ stp x0, x27, [sp, #0x1e0]
+ str x2, [sp, #0x1f0]
+ cbz x2, 
+-mov x26, x27
+-ldr x9, [sp, #0x18]
++mov x22, x27
++ldr x9, [sp, #0x20]
+ mov x8, xzr
+ mov w17, #0x8
+ mov w18, #0x1b
+ and x16, x9, #0xff
+ sxtb w9, w9
+ lsl x10, x16, #57
+@@ -855,43 +554,43 @@
+ and x6, x6, #0x101010101010101
+ and x7, x7, #0xfefefefefefefefe
+ eor x3, x3, x5
+ mul x6, x6, x18
+ eor x6, x6, x7
+ lsr x7, x6, #7
+-lsl x20, x6, #1
++lsl x19, x6, #1
+ and x4, x6, x13, asr #63
+ and x7, x7, #0x101010101010101
+-and x20, x20, #0xfefefefefefefefe
++and x19, x19, #0xfefefefefefefefe
+ eor x3, x3, x4
+ mul x7, x7, x18
+-eor x7, x7, x20
+-lsr x20, x7, #7
+-lsl x21, x7, #1
++eor x7, x7, x19
++lsr x19, x7, #7
++lsl x20, x7, #1
+ and x5, x7, x12, asr #63
++and x19, x19, #0x101010101010101
++and x20, x20, #0xfefefefefefefefe
++eor x3, x3, x5
++mul x19, x19, x18
++eor x19, x19, x20
++lsr x20, x19, #7
++lsl x21, x19, #1
++and x4, x19, x11, asr #63
+ and x20, x20, #0x101010101010101
+ and x21, x21, #0xfefefefefefefefe
+-eor x3, x3, x5
++eor x3, x3, x4
+ mul x20, x20, x18
+ eor x20, x20, x21
+ lsr x21, x20, #7
+-lsl x22, x20, #1
+-and x4, x20, x11, asr #63
++lsl x6, x20, #1
++and x5, x20, x10, asr #63
+ and x21, x21, #0x101010101010101
+-and x22, x22, #0xfefefefefefefefe
+-eor x3, x3, x4
+-mul x21, x21, x18
+-eor x21, x21, x22
+-lsr x22, x21, #7
+-lsl x6, x21, #1
+-and x5, x21, x10, asr #63
+-and x22, x22, #0x101010101010101
+ and x6, x6, #0xfefefefefefefefe
+ eor x3, x3, x5
+-mul x22, x22, x18
+-eor x4, x22, x6
++mul x21, x21, x18
++eor x4, x21, x6
+ csel x4, xzr, x4, ge
+ cmp x1, #0x7
+ eor x1, x3, x4
+ b.hi 
+ cmp x27, x8
+ b.eq 
+@@ -930,114 +629,116 @@
+ strb w5, [x3, #0x6]
+ cmp x4, #0x7
+ b.lo 
+ lsr x1, x1, #56
+ strb w1, [x3, #0x7]
+ b 
+-ldr x22, [sp, #0x200]
+-cbz x22, 
++ldr x19, [sp, #0x200]
++cbz x19, 
+ mov x20, xzr
+ adrp x21, @ DATA
+ add x21, x21, #0x0 DATA
+ add x27, sp, #0xf8
+-cmp x20, x26
++cmp x20, x22
+ b.hs 
+ ldr x8, [sp, #0x1f8]
+ ldrb w23, [x0, x20]
+ ldrb w24, [x8, x20]
+ cbz x2, 
+ add x8, x20, #0x1
+ eor w9, w24, w23
+ strb w9, [x0, x20]
+-cmp x22, x8
++cmp x19, x8
+ mov x20, x8
+ b.ne 
+ b 
+ str x0, [sp, #0x350]
+ add x0, sp, #0x350
+-mov x1, x26
+-mov x2, x26
++mov x1, x22
++mov x2, x22
+ mov x3, x21
+-str x26, [sp, #0x358]
++str x22, [sp, #0x358]
+ str xzr, [sp, #0x360]
+ bl @ __blood_buf_cow_t_Buf_u8_b7cb056e25b4444f47a3fa38f7535739
+-ldur q0, [x19, #0x8]
++add x8, sp, #0x350
+ ldr x0, [sp, #0x350]
+ ldr x2, [sp, #0x360]
+-fmov x26, d0
++ldur q0, [x8, #0x8]
+ str x0, [sp, #0x1e0]
++fmov x22, d0
+ stur q0, [x27, #0xf0]
+ b 
+ mov x0, xzr
+-mov x26, xzr
++mov x22, xzr
+ stp xzr, xzr, [sp, #0x1e8]
+ str xzr, [sp, #0x1e0]
+ b 
+ add x27, sp, #0xf8
+-cmp x26, #0x0
++cmp x22, #0x0
+ adrp x8, @ __blood_buf_empty
+ add x8, x8, #0x0 __blood_buf_empty
+ csel x0, x8, x0, eq
+-mov x1, x26
++mov x1, x22
+ bl @ blood$vulti_mac_vault.totp.encode_secret$690804e37658c264a2793963b0521238
+ ldr x9, [sp, #0x30]
+-add x20, sp, #0x188
++add x19, sp, #0x188
+ stp x0, x1, [sp, #0x188]
+ str x2, [sp, #0x198]
+ ldr x8, [x9, #0x28]
+ ldur q0, [x9, #0x18]
+ cmp x8, #0x0
+ str x8, [sp, #0x1b0]
+ stur q0, [x27, #0xa8]
+ b.gt 
+ mov x9, #-0x5000000000000000
+ cmp x8, x9
+ b.eq 
+-ldp x22, x9, [sp, #0x28]
+-ldr x21, [sp, #0x18]
++ldr x9, [sp, #0x30]
+ ldr x8, [x9, #0x40]
+ ldr q0, [x9, #0x30]
+-stur x8, [x20, #0x40]
++stur x8, [x19, #0x40]
+ ldr x8, [sp, #0x1c8]
+-stur q0, [x20, #0x30]
++stur q0, [x19, #0x30]
+ cmp x8, #0x0
+ b.gt 
+ mov x9, #-0x5000000000000000
+ cmp x8, x9
+ b.eq 
+ ldr x9, [sp, #0x30]
+-strb w21, [sp, #0x1d8]
+ ldr w8, [x9, #0x48]
+ str w8, [sp, #0x1d0]
++ldr x8, [sp, #0x20]
++strb w8, [sp, #0x1d8]
+ ldr w8, [x9, #0x4c]
+ str w8, [sp, #0x1d4]
+ adrp x0, @ __blood_rt_tls
+ ldr x1, [x0] __blood_rt_tls
+ add x0, x0, #0x0 __blood_rt_tls
+ blr x1 __blood_rt_tls
+-add x20, x22, x0
++ldr x9, [sp, #0x28]
+ mov w8, #-0x1
++add x19, x9, x0
+ add x0, sp, #0x1e0
+-ldr x9, [x20, #0x118]
+-mov w22, w9
+-cmp x22, x8
++ldr x9, [x19, #0x118]
++mov w21, w9
++cmp x21, x8
+ and x8, x9, #0xffffffff00000000
+-cinc x21, x22, ne
+-orr x8, x21, x8
+-str x8, [x20, #0x118]
++cinc x20, x21, ne
++orr x8, x20, x8
++str x8, [x19, #0x118]
+ bl @ blood$std.rt.crypto_volatile_zero_vec_u8$30cb59b04966bb00e04ffb755f7533f3
+ ldr x1, [sp, #0x1f0]
+ cbz x1, 
+ ldr x0, [sp, #0x1e0]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+-ldr w8, [x20, #0x11c]
++ldr w8, [x19, #0x11c]
+ add x0, sp, #0x1f8
+-orr x8, x21, x8, lsl #32
+-add x21, sp, #0x98
+-str x8, [x20, #0x118]
++orr x8, x20, x8, lsl #32
++add x20, sp, #0x98
++str x8, [x19, #0x118]
+ bl @ blood$std.rt.crypto_volatile_zero_vec_u8$30cb59b04966bb00e04ffb755f7533f3
+ ldr x1, [sp, #0x208]
+ cbz x1, 
+ ldr x0, [sp, #0x1f8]
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+@@ -1065,104 +766,370 @@
+ stur q0, [x27, #0x31]
+ ldrb w24, [sp, #0x147]
+ ldr q0, [x10]
+ stur q1, [x27, #0x21]
+ ldr w25, [sp, #0x140]
+ ldrb w26, [sp, #0x144]
+-stur x8, [x21, #0x30]
+-ldp x23, x19, [sp, #0x100]
++stur x8, [x20, #0x30]
++ldr x22, [sp, #0xf8]
++str w21, [x19, #0x118]
+ ldr x8, [sp, #0xc8]
+-str w22, [x20, #0x118]
+-ldr x22, [sp, #0xf8]
++ldp x23, x21, [sp, #0x100]
+ str q2, [x9]
+ adrp x9, @ DATA
+ add x9, x9, #0x0 DATA
+ cmp x8, #0x0
+ stp xzr, xzr, [sp, #0x100]
+ str x9, [sp, #0xf8]
+-stur q0, [x21, #0x20]
++stur q0, [x20, #0x20]
+ b.gt 
+ mov x9, #-0x5000000000000000
+ cmp x8, x9
+ b.eq 
+ ldr x9, [sp, #0x10]
+ ldr x8, [x9, #0x10]
+ ldr q0, [x9]
+-stur x8, [x21, #0x48]
++stur x8, [x20, #0x48]
+ ldr x8, [sp, #0xe0]
+-stur q0, [x21, #0x38]
++stur q0, [x20, #0x38]
+ cmp x8, #0x0
+ b.gt 
+ mov x9, #-0x5000000000000000
+ cmp x8, x9
+ b.eq 
+ add x8, sp, #0xf8
+-ldrb w21, [sp, #0x148]
++ldrb w20, [sp, #0x148]
+ add x0, sp, #0xf8
+ ldurh w27, [x8, #0x4d]
+ bl @ __blood_drop_t_Totp_3a3a42017cf141382f16b5e33b64582d
+-str x19, [sp, #0xb0]
+-ldr x19, [sp, #0x20]
++strb w26, [sp, #0xec]
++ldr x26, [sp, #0x18]
+ mov w8, #0x1
+ sturh w27, [sp, #0xed]
+ add x27, sp, #0xf8
+ stp x22, x23, [sp, #0xa0]
++str x21, [sp, #0xb0]
+ strb w24, [sp, #0xef]
+ str w25, [sp, #0xe8]
+-strb w26, [sp, #0xec]
+-strb w21, [sp, #0xf0]
+-ldr x9, [x20, #0x118]
++strb w20, [sp, #0xf0]
++ldr x9, [x19, #0x118]
+ mov w10, #-0x1
+ movi v0.2d, #0000000000000000
+ strb w8, [sp, #0x98]
+ mov w11, w9
+ cmp x11, x10
+ and x10, x9, #0xffffffff00000000
+ cinc x11, x11, ne
+ orr x8, x11, x10
+-str x8, [x20, #0x118]
++str x8, [x19, #0x118]
+ add x8, sp, #0x160
+ stur q0, [x27, #0x68]
+ stur q0, [x27, #0x78]
+-str w9, [x20, #0x118]
++str w9, [x19, #0x118]
+ ldur q0, [sp, #0xb8]
+ ldur q1, [sp, #0xc8]
+ ldur q2, [sp, #0xe8]
+-stp q0, q1, [x19, #0x20]
++stp q0, q1, [x26, #0x20]
+ ldur q0, [sp, #0xd8]
+ ldur q1, [sp, #0x98]
+-stp q0, q2, [x19, #0x40]
++stp q0, q2, [x26, #0x40]
+ ldur q0, [sp, #0xa8]
+-stp q1, q0, [x19]
++stp q1, q0, [x26]
+ add sp, sp, #0x5b0
+ ldp x20, x19, [sp, #0x50]
+ ldp x22, x21, [sp, #0x40]
+ ldp x24, x23, [sp, #0x30]
+ ldp x26, x25, [sp, #0x20]
+ ldp x28, x27, [sp, #0x10]
+ ldp x29, x30, [sp], #0x60
+ ret
+-add x0, x20, #0x18
++add x8, x25, x25, lsl #2
++adrp x6, @ DATA
++add x6, x6, #0x0 DATA
++mov x0, xzr
++mov x1, xzr
++mov x2, xzr
++lsr x4, x8, #3
++mov x3, xzr
++mov w5, #0x1
++bl @ blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c
++cmp x25, #0x8
++str x0, [sp, #0x350]
++str xzr, [sp, #0x358]
++str x2, [sp, #0x360]
++b.lo 
++movi v1.8b, #0xbf
++movi v0.8b, #0x1a
++adrp x11, @ DATA
++add x11, x11, #0x0 DATA
++movi v3.8b, #0xce
++movi v2.8b, #0x6
++movi v4.8b, #0xe8
++mov x20, x25
++mov x22, x23
++ldr d5, [x22]
++add v6.8b, v5.8b, v3.8b
++add v7.8b, v5.8b, v4.8b
++add v5.8b, v5.8b, v1.8b
++cmhi v6.8b, v2.8b, v6.8b
++cmhi v16.8b, v0.8b, v5.8b
++and v7.8b, v7.8b, v6.8b
++orn v6.8b, v7.8b, v6.8b
++bif v5.8b, v6.8b, v16.8b
++fmov x8, d5
++orr x8, x8, x8, lsr #32
++lsr x9, x8, #16
++orr w8, w8, w9
++orr w8, w8, w8, lsr #8
++and w8, w8, #0xff
++cmp w8, #0x20
++b.hs 
++ldr x21, [sp, #0x358]
++ldr x2, [sp, #0x360]
++ldr x0, [sp, #0x350]
++cmp x21, x2
++b.hs 
++umov w8, v5.b[0]
++umov w9, v5.b[1]
++add x26, x21, #0x1
++cmp x26, x2
++ubfiz x8, x8, #10, #8
++and w9, w9, #0x1f
++orr x19, x8, x9, lsl #5
++lsr x8, x19, #7
++strb w8, [x0, x21]
++str x26, [sp, #0x358]
++b.hs 
++umov w8, v5.b[3]
++umov w9, v5.b[4]
++add x27, x21, #0x2
++umov w10, v5.b[2]
++cmp x27, x2
++and w8, w8, #0x1f
++and w9, w9, #0x1f
++and w10, w10, #0x1f
++orr x24, x9, x8, lsl #5
++orr x8, x19, x10
++orr x19, x24, x8, lsl #10
++lsr x8, x19, #9
++strb w8, [x0, x26]
++str x27, [sp, #0x358]
++b.hs 
++add x26, x21, #0x3
++lsr x8, x24, #1
++cmp x26, x2
++strb w8, [x0, x27]
++str x26, [sp, #0x358]
++b.hs 
++umov w8, v5.b[5]
++umov w24, v5.b[6]
++add x27, x21, #0x4
++cmp x27, x2
++and w8, w8, #0x1f
++and w9, w24, #0x18
++ubfiz x8, x8, #5, #32
++orr x8, x8, x19, lsl #10
++orr x8, x8, x9
++lsr x8, x8, #3
++strb w8, [x0, x26]
++str x27, [sp, #0x358]
++b.hs 
++umov w8, v5.b[7]
++sub x20, x20, #0x8
++add x28, x21, #0x5
++cmp x20, #0x7
++add x22, x22, #0x8
++orr w8, w8, w24, lsl #5
++strb w8, [x0, x27]
++str x28, [sp, #0x358]
++b.hi 
++b 
++mov x1, x21
++mov w3, #0x1
++mov x4, x11
++mov x19, x11
++str q5, [sp, #0x80]
++bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
++movi v4.8b, #0xe8
++movi v2.8b, #0x6
++ldr q5, [sp, #0x80]
++movi v3.8b, #0xce
++movi v0.8b, #0x1a
++mov x11, x19
++movi v1.8b, #0xbf
++mov x2, x1
++str x0, [sp, #0x350]
++str x1, [sp, #0x360]
++b 
++mov x1, x26
++mov w3, #0x1
++mov x4, x11
++mov x24, x11
++str q5, [sp, #0x80]
++bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
++movi v4.8b, #0xe8
++movi v2.8b, #0x6
++ldr q5, [sp, #0x80]
++movi v3.8b, #0xce
++movi v0.8b, #0x1a
++mov x11, x24
++movi v1.8b, #0xbf
++mov x2, x1
++str x0, [sp, #0x350]
++str x1, [sp, #0x360]
++b 
++mov x1, x27
++mov w3, #0x1
++mov x4, x11
++mov x26, x11
++str q5, [sp, #0x80]
++bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
++movi v4.8b, #0xe8
++movi v2.8b, #0x6
++ldr q5, [sp, #0x80]
++movi v3.8b, #0xce
++movi v0.8b, #0x1a
++mov x11, x26
++movi v1.8b, #0xbf
++mov x2, x1
++str x0, [sp, #0x350]
++str x1, [sp, #0x360]
++b 
++mov x1, x26
++mov w3, #0x1
++mov x4, x11
++mov x24, x11
++str q5, [sp, #0x80]
++bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
++movi v4.8b, #0xe8
++movi v2.8b, #0x6
++ldr q5, [sp, #0x80]
++movi v3.8b, #0xce
++movi v0.8b, #0x1a
++mov x11, x24
++movi v1.8b, #0xbf
++mov x2, x1
++str x0, [sp, #0x350]
++str x1, [sp, #0x360]
++b 
++mov x1, x27
++mov w3, #0x1
++mov x4, x11
++mov x19, x11
++str q5, [sp, #0x80]
++bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
++movi v4.8b, #0xe8
++movi v2.8b, #0x6
++ldr q5, [sp, #0x80]
++movi v3.8b, #0xce
++movi v0.8b, #0x1a
++mov x11, x19
++movi v1.8b, #0xbf
++mov x2, x1
++str x0, [sp, #0x350]
++str x1, [sp, #0x360]
++b 
++mov x28, xzr
++mov x22, x23
++mov x20, x25
++b 
++add x0, x19, #0x18
+ bl @ __blood_retain_t_Str_ba7992b8bbece8fbe2a98561824a235a
+ b 
+-add x0, x20, #0x30
++add x0, x19, #0x30
+ bl @ __blood_retain_t_Str_ba7992b8bbece8fbe2a98561824a235a
+ b 
+-add x0, x21, #0x20
++add x0, x20, #0x20
+ bl @ __blood_retain_t_Str_ba7992b8bbece8fbe2a98561824a235a
+ b 
+-add x0, x21, #0x38
++add x0, x20, #0x38
+ bl @ __blood_retain_t_Str_ba7992b8bbece8fbe2a98561824a235a
++b 
++add x0, sp, #0x350
++bl @ blood$std.rt.crypto_volatile_zero_vec_u8$30cb59b04966bb00e04ffb755f7533f3
++ldr x1, [sp, #0x360]
++ldr x26, [sp, #0x18]
++add x27, sp, #0xf8
++cbz x1, 
++ldr x0, [sp, #0x350]
++mov w2, #0x1
++bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
++mov x0, xzr
++mov x28, xzr
++mov x2, #-0x1
++b 
++cbz x20, 
++mov w19, wzr
++mov w24, wzr
++mov w26, #0xff
++mov w27, #-0x1
++adrp x21, @ DATA
++add x21, x21, #0x0 DATA
++b 
++mov w24, w8
++subs x20, x20, #0x1
++b.eq 
++ldrb w8, [x22], #0x1
++sub w9, w8, #0x32
++sub w10, w8, #0x41
++sub w8, w8, #0x18
++cmp w9, #0x6
++csinv w8, w8, wzr, lo
++cmp w10, #0x1a
++csel w8, w10, w8, lo
++bics wzr, w26, w8
++b.eq 
++and w9, w8, #0xff
++add w8, w24, #0x5
++orr w19, w9, w19, lsl #5
++cmp w8, #0x8
++b.lo 
++cmp x28, x2
++b.hs 
++sub w24, w24, #0x3
++lsl w9, w27, w24
++lsr w8, w19, w24
++strb w8, [x0, x28]
++add x28, x28, #0x1
++bic w19, w19, w9
++str x28, [sp, #0x358]
++subs x20, x20, #0x1
++b.ne 
++b 
++mov x1, x28
++mov w3, #0x1
++mov x4, x21
++bl @ blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f
++mov x2, x1
++str x0, [sp, #0x350]
++str x1, [sp, #0x360]
++b 
++ldr x26, [sp, #0x18]
++add x27, sp, #0xf8
++ldr x22, [sp, #0x28]
++cmn x2, #0x1
++b.ne 
++b 
++add x0, sp, #0x350
++bl @ blood$std.rt.crypto_volatile_zero_vec_u8$30cb59b04966bb00e04ffb755f7533f3
++ldr x1, [sp, #0x360]
++ldr x26, [sp, #0x18]
++add x27, sp, #0xf8
++ldr x22, [sp, #0x28]
++cbz x1, 
++ldr x0, [sp, #0x350]
++mov w2, #0x1
++bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ b 
+ adrp x0, @ __blood_rt_tls
+ ldr x1, [x0] __blood_rt_tls
+ add x0, x0, #0x0 __blood_rt_tls
+ blr x1 __blood_rt_tls
+-ldr x9, [sp, #0x28]
++ldr x22, [sp, #0x28]
+ mov w8, #-0x1
+-add x19, x9, x0
++add x19, x22, x0
+ add x0, sp, #0x350
+ ldr x9, [x19, #0x118]
+ mov w20, w9
+ and x9, x9, #0xffffffff00000000
+ cmp x20, x8
+ cinc x8, x20, ne
+@@ -1175,34 +1142,23 @@
+ mov w2, #0x1
+ bl @ blood$std.rt.buf_free_sized$1203f36ed98341213441a5574d6ba7e6
+ mov x0, xzr
+ mov x28, xzr
+ str w20, [x19, #0x118]
+ mov x2, #-0x1
+-b 
+-adrp x0, @ DATA
+-add x0, x0, #0x0 DATA
+-adrp x1, @ DATA
+-add x1, x1, #0x0 DATA
+-mov w2, #0x12
+-b 
+-adrp x0, @ DATA
+-add x0, x0, #0x0 DATA
+-adrp x1, @ DATA
+-add x1, x1, #0x0 DATA
+-mov w2, #0x1d
++add x27, sp, #0xf8
+ b 
+ str x0, [sp, #0x350]
+ adrp x3, @ DATA
+ add x3, x3, #0x0 DATA
+ add x0, sp, #0x350
+ mov x1, x27
+ mov x2, x27
+ str x27, [sp, #0x358]
+ str xzr, [sp, #0x360]
+ bl @ __blood_buf_cow_t_Buf_u8_b7cb056e25b4444f47a3fa38f7535739
+ ldr x0, [sp, #0x350]
+-ldr x26, [sp, #0x358]
++ldr x22, [sp, #0x358]
+ ldr x2, [sp, #0x360]
+-stp x0, x26, [sp, #0x1e0]
++stp x0, x22, [sp, #0x1e0]
+ str x2, [sp, #0x1f0]
+ b 

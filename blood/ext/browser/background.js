@@ -292,11 +292,12 @@ async function getPending(tabId, host) {
 // browser drops a tab's badge whenever the tab loads a page, so it is put
 // back for each page of the site while the login waits.
 // In the colour of the vault in front, whose save it will be (the popup's light accents).
-const BADGE = { gold: "#7d581d", teal: "#206967", blue: "#2a5fa5", violet: "#753ec9", magenta: "#a13183", red: "#b3122a", green: "#246c33", grey: "#5c5f66" }; // colours: ok
+const BADGE = { gold: "#7d581d", teal: "#206967", blue: "#2a5fa5", violet: "#753ec9", magenta: "#a13183", red: "#a93830", green: "#246c33", grey: "#5c5f66" }; // colours: ok
 async function showPendingBadge(tabId) {
   chrome.action.setBadgeText({ tabId, text: "+" }).catch(() => {});
-  const front = vaultsOf(await native({ type: "status" }).catch(() => null)).find((v) => v.active);
-  chrome.action.setBadgeBackgroundColor({ tabId, color: BADGE[front?.colour] || BADGE.red })?.catch(() => {});
+  // `wait`, and none: nobody pressed anything, so a helper does not start the app for it.
+  const front = vaultsOf(await native({ type: "status", wait: 0 }).catch(() => null)).find((v) => v.active);
+  chrome.action.setBadgeBackgroundColor({ tabId, color: BADGE[front?.colour] || BADGE.gold })?.catch(() => {});
 }
 
 async function clearPending(tabId) {
@@ -1454,7 +1455,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg.type === "locked?") {
       const was = typeof msg.locked === "boolean" ? { locked: msg.locked, ...(msg.front ? { front: String(msg.front) } : {}) } : null;
       const same = (r) => r.locked === was.locked && (vaultsOf(r).find((v) => v.active)?.mark || "") === (was.front || "");
-      const status = await (was ? held({ type: "status", ...was }, same, 1500) : native({ type: "status" })).catch(() => null);
+      const status = await (was ? held({ type: "status", ...was }, same, 1500) : native({ type: "status", wait: 0 })).catch(() => null);
       // `front`: the mark of the vault in front, with two; the popup starts again when it is another.
       const front = vaultsOf(status).find((v) => v.active)?.mark;
       return { ok: true, ...(typeof status?.locked === "boolean" ? { locked: status.locked } : {}), ...(front ? { front } : {}) };

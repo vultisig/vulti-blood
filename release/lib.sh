@@ -34,6 +34,11 @@ VB_KIND=${VB_KIND:-test}
 case $VB_KIND in test|release) ;; *) vb_die "VB_KIND is $VB_KIND: test or release" ;; esac
 export VB_KIND VB_VERSION VB_BUILD
 vb_release() { [ "$VB_KIND" = release ]; }
+# VB_PACKAGED=yes: what is built goes into a package, a test one too, and Blood leaves out the text that a trap would print (`--strip-blame`, decision 116):
+# file, line and name of each place that can trap, a tenth of a program, which our apps print nowhere (decision 63). The scripts that package set it; a suite, a
+# walk or a fuzzer that builds for itself does not, and keeps the text. A release build always has it. The kind of a trap stays, and its exit code.
+case ${VB_PACKAGED:-} in ''|yes) ;; *) echo "release: VB_PACKAGED is $VB_PACKAGED: yes, or not set" >&2; exit 64 ;; esac
+if vb_release; then VB_PACKAGED=yes; export VB_PACKAGED; fi
 
 # Names a release build may not carry: the labs' and the released app's.
 # REPLACES_RELEASED=yes, set by the owner alone (decision 74): this build takes the released app's place, so the released app's names are the ones
@@ -185,6 +190,7 @@ vb_built_with() {
     [ -z "$b" ] || echo "blood=$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 "$b" --version) sha256=$(sha256sum < "$(readlink -f "$b")" | cut -c1-64)"
     echo "libllvm=${BLOOD_LIBLLVM:-the newest on the machine} sha256=$([ -f "${BLOOD_LIBLLVM:-/nonexistent}" ] && sha256sum < "$BLOOD_LIBLLVM" | cut -c1-64)"
     echo "release_cc=${BLOOD_RELEASE_CC:-what Blood chooses}"
+    echo "crash_text=$([ "${VB_PACKAGED:-}" = yes ] && echo none || echo "in it")"
     echo "std=$(vb_std_said)"
     echo "std_sources=$([ "$(vb_std_said)" = none ] && echo none || vb_std_sources)"
     echo "host=$(uname -sm)"

@@ -5,6 +5,7 @@ namespace app.messages_tests
 
 fn list() -> Vec<(str, str, str)> { [
     (r#"{"type":"status"}"#, r#"{"ok":true,"locked":true,"homes":[{"home":1,"colour":"teal","mark":"m1","active":true},{"home":0,"colour":"gold","mark":"m0","active":false}]}"#, "status")
+    (r#"{"type":"status","wait":0}"#, r#"{"ok":true,"locked":true,"homes":[{"home":1,"colour":"teal","mark":"m1","active":true},{"home":0,"colour":"gold","mark":"m0","active":false}]}"#, "status")
     (r#"{"type":"status","locked":false,"front":"m1","wait":20}"#, r#"{"ok":true,"locked":true,"homes":[{"home":1,"colour":"teal","mark":"m1","active":true},{"home":0,"colour":"gold","mark":"m0","active":false}]}"#, "status false m1 20")
     (r#"{"type":"front","t":"front","mark":"m1"}"#, r#"{"ok":true,"locked":true,"homes":[{"home":1,"colour":"teal","mark":"m1","active":true},{"home":0,"colour":"gold","mark":"m0","active":false}]}"#, "front m1 | m1")
     (r#"{"type":"query","host":"shop.example"}"#, r#"{"ok":true,"credentials":[{"username":"alice","password":"pw-a","recent":true,"site":"Shop.example","totp":{"code":"848317","remaining":30,"next":"845623","period":30},"mark":"m1"},{"username":"bob","password":"pw-b","codeElsewhere":true,"mark":"m1"},{"username":"carol","password":"pw-c","ownerCode":true,"mark":"m1"}]}"#, "query shop.example")

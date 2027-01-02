@@ -1,0 +1,91 @@
+// Join, on a Wi-Fi network's page (WifiJoin.swift): iOS asks the person, joins the network and remembers it, as if it had been picked in Settings. iOS takes this only
+// from an app with the right to it (`com.apple.developer.networking.HotspotConfiguration`, ios/lab/names.py); a build without it says so in its Info.plist, and has no Join.
+namespace ui_shell.hotspot
+
+/// What came of it: Yes, Cancelled (the person said no to iOS), or Text, iOS's own words for why not.
+struct Joining { answered: bool = false, yes: bool = false, why: str = "" }
+
+extern service Kit {
+    @objc("alloc") priv fn alloc(c: objc.ObjcClass) -> ui_shell.cf.Ref
+    @objc("initWithSSID:") priv fn open(o: ui_shell.cf.Ref, ssid: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own>
+    @objc("initWithSSID:passphrase:isWEP:") priv fn closed(o: ui_shell.cf.Ref, ssid: ui_shell.cf.Ref, password: ui_shell.cf.Ref, wep: bool) -> Option<ui_shell.cf.Own>
+    @objc("setJoinOnce:") priv fn once(o: ui_shell.cf.Ref, yes: bool)
+    @objc("sharedManager") priv fn manager(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("applyConfiguration:completionHandler:") priv fn apply(m: ui_shell.cf.Ref, o: ui_shell.cf.Ref, done: objc.OnceBlock<fn(Option<ui_shell.cf.Ref>) -> ()>)
+    @objc_block("once") priv fn applied(f: Option<ui_shell.cf.Ref> -> ()) -> objc.OnceBlock<fn(Option<ui_shell.cf.Ref>) -> ()>
+    @objc("localizedDescription") priv fn says(e: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+}
+
+/// `NEHotspotConfigurationErrorUserDenied` and `...AlreadyAssociated`, in the framework's own domain.
+const DENIED: i64 = 7
+const THERE: i64 = 13
+/// Already on it is joined; a no of the person's is no error, and nothing is said.
+fn went(ours: bool, code: i64, words: str) -> Joining {
+    if ours && code == THERE { return Joining { answered: true, yes: true } }
+    if ours && code == DENIED { return Joining { answered: true } }
+    Joining { answered: true, why: if words.is_empty() { "failed" } else { words.clone() } }
+}
+/// "yes", iOS's words, or "" for the person's no.
+pub fn outcome(ours: bool, code: i64, words: str) -> str { let r = went(ours, code, words); if r.yes { "yes" } else { r.why.clone() } }
+fn said(slot: u64, r: Joining) {
+    loop {
+        match move std.hot.try_box_claim<Joining>(slot) {
+            .Invalid => return
+            .Busy => continue
+            .Claimed { value } => {
+                let p = move value
+                if !p.answered { p = r.clone() }
+                let _ = std.hot.try_box_put<Joining>(slot, move p)
+                return
+            }
+        }
+    }
+}
+fn answer(r: Joining) -> ui_shell.jobs.Answer { if r.yes { .Yes } else if r.why.is_empty() { .Cancelled } else { .Text { text: r.why.clone() } } }
+
+/// None: no answer yet. `abandon`: nobody wants it any more; iOS goes on with its question all the same.
+pub fn phone_joined(slot: u64, abandon: bool) -> Option<ui_shell.jobs.Answer> {
+    loop {
+        match move std.hot.try_box_claim<Joining>(slot) {
+            .Invalid => return .Some(.Failed)
+            .Busy => { if !abandon { return .None }; continue }
+            .Claimed { value } => {
+                let ready = value.answered
+                let _ = std.hot.try_box_put<Joining>(slot, move value)
+                if !abandon && !ready { return .None }
+                if move std.hot.try_box_into_inner<Joining>(slot) is .Some(p) { return .Some(answer(p)) }
+                if !abandon { return .None }
+            }
+        }
+    }
+}
+
+/// 0: it cannot be asked. iOS keeps its own copy of the password, as it has to.
+pub fn phone_join(ssid: str, password: str) -> u64 needs { std.Unsafe, std.os.Libc } { provide { Kit, ui_shell.cf.Sys, objc.Runtime, objc.BlockSys } { join_with_block(ssid, password) } }
+fn join_with_block(ssid: str, password: str) -> u64 needs { Kit, ui_shell.cf.Sys, objc.Runtime, objc.BlockSys } { provide { objc.DarwinBlockRuntime } { join(ssid, password) ?? 0 } }
+fn join(ssid: str, password: str) -> u64 needs { Kit, ui_shell.cf.Sys, objc.Runtime, objc.BlockRuntime } fails { ui_shell.cf.Refused } {
+    let .Some(kind) = objc.Runtime.get_class(c"NEHotspotConfiguration") else { return 0 }
+    let .Some(managers) = objc.Runtime.get_class(c"NEHotspotConfigurationManager") else { return 0 }
+    let .Some(m) = Kit.manager(managers) else { return 0 }
+    let name = ui_shell.cf.text(ssid)?
+    defer name.drop()
+    // A password is WPA's, WPA2 or WPA3; none, an open network.
+    let made = if password.is_empty() { Kit.open(Kit.alloc(kind), name.lend()) } else {
+        let p = ui_shell.cf.text(password)?
+        defer p.drop()
+        Kit.closed(Kit.alloc(kind), name.lend(), p.lend(), false)
+    }
+    let .Some(o) = move made else { return 0 }
+    defer o.drop()
+    Kit.once(o.lend(), false)
+    let slot = std.hot.box_new_shared<Joining>(Joining {})
+    let b = Kit.applied() { error =>
+        said(slot, match error {
+            .None => Joining { answered: true, yes: true }
+            .Some(e) => went(ui_shell.cf.is_domain(e, "NEHotspotConfigurationErrorDomain"), ui_shell.cf.code_of(e), match Kit.says(e) { .Some(t) => ui_shell.cf.text_of(t) ?? "", .None => "" })
+        })
+    }
+    Kit.apply(m, o.lend(), b)
+    objc.once_block_release(move b)
+    slot
+}

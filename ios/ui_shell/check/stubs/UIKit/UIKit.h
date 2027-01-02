@@ -98,7 +98,7 @@ typedef NS_OPTIONS(NSUInteger, UIRectEdge) { UIRectEdgeLeft = 2 };
 typedef CGFloat UIWindowLevel; extern const UIWindowLevel UIWindowLevelAlert;
 @interface UIWindow : UIView
 @property(readonly) BOOL isKeyWindow;
-@property(readonly) UIWindowScene *windowScene;
+@property(nonatomic, weak) UIWindowScene *windowScene;
 @property(strong) UIScreen *screen; - (instancetype)initWithWindowScene:(UIWindowScene *)s; @property(strong) UIViewController *rootViewController; - (void)makeKeyAndVisible; @property UIWindowLevel windowLevel; @end
 @class UIScrollView;
 @protocol UIScrollViewDelegate <NSObject> @optional
@@ -184,19 +184,24 @@ typedef NSString *UIFontTextStyle; extern UIFontTextStyle const UIFontTextStyleB
 - (id)registerForTraitChanges:(NSArray<Class> *)t withHandler:(void (^)(__kindof id<UITraitEnvironment> e, UITraitCollection *was))h;
 @end
 @protocol UIApplicationDelegate <NSObject> @optional
-- (BOOL)application:(UIApplication *)a didFinishLaunchingWithOptions:(NSDictionary<NSString *, id> *)o; - (void)applicationWillTerminate:(UIApplication *)a;
+- (BOOL)application:(UIApplication *)a willFinishLaunchingWithOptions:(NSDictionary<NSString *, id> *)o; - (BOOL)application:(UIApplication *)a didFinishLaunchingWithOptions:(NSDictionary<NSString *, id> *)o; - (void)applicationWillTerminate:(UIApplication *)a;
 @property(nonatomic, strong) UIWindow *window;
 @end
 typedef NSUInteger UIBackgroundTaskIdentifier; extern const UIBackgroundTaskIdentifier UIBackgroundTaskInvalid;
 extern NSNotificationName const UIApplicationProtectedDataWillBecomeUnavailable;
-@interface UIApplication : UIResponder @property(readonly, getter=isProtectedDataAvailable) BOOL protectedDataAvailable; @property(class, readonly) UIApplication *sharedApplication; @property(getter=isIdleTimerDisabled) BOOL idleTimerDisabled;
+@interface UIApplication : UIResponder @property(readonly) NSSet<UIScene *> *connectedScenes; @property(readonly, getter=isProtectedDataAvailable) BOOL protectedDataAvailable; @property(class, readonly) UIApplication *sharedApplication; @property(getter=isIdleTimerDisabled) BOOL idleTimerDisabled;
 - (UIBackgroundTaskIdentifier)beginBackgroundTaskWithName:(NSString *)n expirationHandler:(void (^)(void))h; - (void)endBackgroundTask:(UIBackgroundTaskIdentifier)t;
 @end
-typedef NS_ENUM(NSInteger, UISceneActivationState) { UISceneActivationStateForegroundActive = 0 };
-@interface UIScene : UIResponder @property(readonly) UISceneActivationState activationState; @end
-@interface UIWindowScene : UIScene @end
+typedef NS_ENUM(NSInteger, UISceneActivationState) { UISceneActivationStateUnattached = -1, UISceneActivationStateForegroundActive, UISceneActivationStateForegroundInactive, UISceneActivationStateBackground };
+typedef NSString *UISceneSessionRole;
+extern UISceneSessionRole const UIWindowSceneSessionRoleApplication;
+extern NSNotificationName const UISceneWillConnectNotification;
+@protocol UISceneDelegate;
+@interface UIScene : UIResponder @property(readonly) UISceneActivationState activationState; @property(readonly) UISceneSession *session; @property(nonatomic, strong) id<UISceneDelegate> delegate; @end
+@interface UIWindowScene : UIScene @property(readonly) NSArray<UIWindow *> *windows; @end
+@interface UISceneSession : NSObject @property(readonly) UISceneSessionRole role; @end
 @protocol UISceneDelegate <NSObject> @optional
-- (void)scene:(UIScene *)s willConnectToSession:(UISceneSession *)x options:(UISceneConnectionOptions *)o; - (void)sceneDidEnterBackground:(UIScene *)s; - (void)sceneWillEnterForeground:(UIScene *)s; - (void)sceneDidDisconnect:(UIScene *)s;
+- (void)scene:(UIScene *)s willConnectToSession:(UISceneSession *)x options:(UISceneConnectionOptions *)o; - (void)sceneDidEnterBackground:(UIScene *)s; - (void)sceneWillEnterForeground:(UIScene *)s; - (void)sceneDidDisconnect:(UIScene *)s; - (void)scene:(UIScene *)s continueUserActivity:(NSUserActivity *)a;
 @end
 @protocol UIWindowSceneDelegate <UISceneDelegate> @optional @property(nonatomic, strong) UIWindow *window; @end
 int UIApplicationMain(int c, char **v, NSString *p, NSString *d);
@@ -218,7 +223,7 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationCornerStyle) { UIButtonConfigura
 @end
 @interface UIButton : UIView @property(copy) NSString *accessibilityLabel; + (instancetype)buttonWithConfiguration:(UIButtonConfiguration *)c primaryAction:(UIAction *)a; @end
 @interface UIOpenURLContext : NSObject @property(readonly) NSURL *URL; @end
-@interface UISceneConnectionOptions : NSObject @property(readonly) NSSet<UIOpenURLContext *> *URLContexts; @end
+@interface UISceneConnectionOptions : NSObject @property(readonly) NSSet<UIOpenURLContext *> *URLContexts; @property(readonly) NSSet<NSUserActivity *> *userActivities; @end
 @interface UIContentUnavailableConfiguration : NSObject + (instancetype)emptyConfiguration; @property(copy) NSString *text, *secondaryText; @end
 @interface UIViewController (Main) @property(copy) id contentUnavailableConfiguration; @end
 extern NSNotificationName const UIAccessibilityReduceTransparencyStatusDidChangeNotification;

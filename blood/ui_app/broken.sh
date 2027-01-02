@@ -88,8 +88,13 @@ a link that lived through the sleep is replaced~app/flow.blood~s/ \&\& f.before 
 an open device is turned away by a locked one~app/core/auto.blood~s/^    h.yes("turn")$//~an open device connects to a locked one
 one that is not open begins where nobody said it may~app/core/auto.blood~s/ || !m.yes("turn") { return false }/ { return false }/~an open device at a locked one: where it says
 one that is not open begins with another device's number~app/core/auto.blood~s/id == 0 || app.beside.number(m, "device") != id.to_u64() ||/id == 0 ||/~an open device at a locked one: where it says
-one that is not open begins for another vault~app/core/auto.blood~s/ || (m.maybe("mark") ?? "") != o.mark { return false }/ { return false }/~an open device at a locked one: where it says
+one that is not open begins for another vault~app/core/auto.blood~s/ || (m.maybe("mark") ?? "") != o.mark { return 0 }/ { return 0 }/~an open device at a locked one: where it says
 one goes on as the guest by another rule~app/core/auto.blood~s/^    if opened(s) || !r.host ||/    if s.open.there() || !r.host ||/~a device whose main vault is not open
+one that is not open exchanges by another rule~app/core/auto.blood~s/^    if s.open.there() \&\& !opened(s) \&\& !m.yes("unlocked") {$/    if false {/~a device whose main vault is not open and a locked one
+one that is not open serves what it has not~app/core/auto.blood~s/^            if opened(s) { serve(mut s, mut r, m)? }/            if s.open.there() { serve(mut s, mut r, m)? }/~a device whose main vault is not open and a locked one
+one that is not open says where the others are by another book~app/core/auto.blood~s/^    if s.open.there() \&\& !opened(s) \&\& s.sharing.auto.book_of == .*{ s.sharing.auto.book.say(mut m, to) } else { \(.*\) }$/    \1/~a device whose main vault is not open and a locked one
+one that is not open forgets where the others say they are~app/core/auto.blood~s/^        if mains(s) is .Some(o) { s.sharing.auto.book.heard(.*$//~a device whose main vault is not open and a locked one
+half a code is heard out by another list~app/core/auto.blood~s/ else if mains(s) is .Some(o) { id_of(o, r.pin) } else { 0 }$/ else { 0 }/~a device whose main vault is not open and a locked one
 a device of the main vault is not let in~app/core/auto.blood~s/^    if s.open.there() \&\& !opened(s) { if mains(s) is .*$//~a device whose main vault is not open
 who may still have a session is asked by another rule~app/core/auto.blood~s/^    if mains(s) is .Some(o) { id_of(o, r.pin) != 0 } else { false }$/    if own(s) is .Some(o) { id_of(o, r.pin) != 0 } else { false }/~a device whose main vault is not open
 whose activity is here is said by another number~app/core/auto.blood~s/^    let .Some(o) = mains(s) else { return \[\] }$/    let .Some(o) = own(s) else { return [] }/~a device whose main vault is not open
@@ -470,6 +475,27 @@ late passcode: the quick key waits for a new start~app/core/device_keys.blood~s/
 late passcode: a new key beside the vault here opens the way for another~app/own_keys.blood~s/(app.device_keys.vault_here() || (app.device.Disk.vaults/((app.device.Disk.vaults/~a new key beside a vault, here or
 late passcode: a new key beside the other place's vault opens the way for another~app/own_keys.blood~s/ || (app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}).other != 0)/)/~a new key beside a vault, here or
 late passcode: one is made beside a vault~app/core/device_keys.blood~s/a.makes = !vault_here; /a.makes = true; /~a phone that gets its passcode
+a list of passwords: the right to it stays after Lock~app/groups/sharing.blood~s/State { holds: s.sharing.holds, left/State { left/~the CSV: asked first
+a list of passwords: the right to it is never let go~app/jobs.blood~s/^    app.sharing.let_go(mut s)$//~the CSV: asked first
+a list of passwords: one that will not go is told as Failed~app/groups/sharing.blood~s/^    if !s.words.os.phone() || name.is_empty() { return unwritten() }$/    if true { return unwritten() }/~the CSV: asked first
+a new key: after a restart nothing says to keep both pictures~app/work.blood~s/^        if s.open.stored.owes_after_new_key() .*$//~a new key that the disk refuses
+a new key: its decoy does not say it after a restart~app/core/keychange.blood~s/^        d.boxed_anew(boxed, now)$/        d.keep_box(boxed, now); d.forget_backup()/~an older build wrote one
+a new key: the decoy's slot is not told again~app/core/alone_key.blood~s/let same = equal \&\& its_again == again/let same = equal/~an older build wrote one
+a new key: the vault's slot is not told again~app/core/alone_key.blood~s/let again = m.again || its_again/let again = m.again/~an older build wrote one
+a new key: a box given back says nothing of it~app/core/alone_key.blood~s/seen: i.seen, again: i.again })/seen: i.seen })/~an older build wrote one
+a new key: a box given says nothing of it~app/core/alone_key.blood~s/seen: m.seen, again }) }$/seen: m.seen }) }/~an older build wrote one
+a list of passwords: nothing is said of a cloud folder~app/core/os.blood~s/"A cloud folder may still have it under Recently Deleted."/""/~the CSV: asked first
+a list of passwords: one that was gone before is there still~app/groups/sharing.blood~s/let before = a is .No \&\& s.words.os.phone()/let before = false/~the CSV: asked first
+a list of passwords: deleted on a phone, the page says what it holds~app/screens/backup.blood~/if s.sharing.file_gone \&\& s.words.os.phone()/d~import: the sheet
+a code from the Camera app: another device's is answered beside an open vault~app/screens/add_code.blood~s/ || (s.open.there() \&\& !is_share(code))//~from the Camera app is taken
+a code from the Camera app: a share's is not taken beside an open vault~app/screens/add_code.blood~s/(s.open.there() \&\& !is_share(code))/s.open.there()/~from the Camera app is taken
+a code from the Camera app: it is lost on the first run's pages~app/screens/add_code.blood~/^    if app.system.in_first_run(s) { s.items.code_at/d~from the Camera app is taken
+a code from the Camera app: it comes up however late~app/screens/add_code.blood~s/^    let late = .*/    let late = false/~from the Camera app is taken
+a code from the Camera app: a Lock loses it~app/groups/items.blood~s/ code_link: move code_link, code_at,//~from the Camera app is taken
+a code from the Camera app: it stays in memory at the end~app/jobs.blood~/^    std.text.zeroize(mut s.items.code_link)$/,/^    s.items.code_link = ""$/d~from the Camera app is taken
+a code from the Camera app: any text is one~app/screens/add_code.blood~/^    if code.len() == link.trim().len() || /d~from the Camera app is taken
+Join on a phone: the person's no is told as a failure~app/screens/join.blood~/^        .Cancelled => ""$/d~a phone: iOS's own words
+Join on a phone: Android says that it joined~app/screens/join.blood~s/if os == .Android { "Saved {0}" } else { "Joined {0}" }/"Joined {0}"/~a phone: iOS's own words
 a file out: no figures on an iPhone~app/core/backup.blood~s/^    if os != .Ios { return name.clone() }$/    if true { return name.clone() }/~when a backup is asked for
 a file out: an entry's file goes without them~app/screens/files.blood~s/try { name_for(s, name, mut b)? } catch.*/name.clone()/~a file that leaves an iPhone
 a file out: the list of passwords goes without them~app/groups/sharing.blood~s/let name = app.name_for(s, app.backup.csv_name(s.now), mut b)?/let name = app.backup.csv_name(s.now)/~the CSV: asked first
@@ -680,6 +706,7 @@ unread folder: the slots count as none~app/core/stored.blood~s/checked_names("sl
 unread folder: the changed slot is written alone~app/core/stored.blood~s/checked_names("slots") ?? { return false }/names("slots")/~slots that cannot be listed
 unread folder: a device with no vault~app/core/stored.blood~s/let \.Some(all) = app\.device\.Disk\.checked_names("slots") else { return false }/let all = app.device.Disk.names("slots")/~slots that cannot be listed
 unread folder: Delete vault says nothing of it~app/core/stored.blood~s/^    if !listed { fail unread() }$//~Delete vault from the decoy
+empty notes: the name over them stands in them too~app/screens/fields.blood~s/^    let said = if leading { prompt } else { hint }$/    let said = prompt/~empty notes say their name once
 Delete vault: what waits and the files are not looked at again~app/core/stored.blood~s/, (app\.inbox\.FOLDER\.clone(), waiting), ("blobs", blobs)\]/]/~Delete vault from the decoy
 unread folder: a folder of the disk that cannot be listed is empty~app/core/device.blood~s/if !(kind is std\.sys\.IoKind\.NotFound) || !stands(root) { return \.None }/if !stands(root) { return .None }/~a folder of a real disk
 unread folder: a folder that is not there cannot be listed~app/core/device.blood~s/if !(kind is std\.sys\.IoKind\.NotFound) || !stands(root) { return \.None }/if true { return .None }/~a folder of a real disk

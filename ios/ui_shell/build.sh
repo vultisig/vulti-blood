@@ -23,15 +23,16 @@ mkdir -p "$w" "$o"; "$here/workspace.sh" "$w"; ui=$w/pkg/ui
 # Use the platform identity assembled by release/names.py.
 own() { sed -n "s/^pub const $1: str = \"\(.*\)\"$/\1/p" "$w/app/core/own_name.blood"; }
 name=$(own NAME) id=$(own PHONE_ID); [ -n "$id" ] || id=$(own ID)
-case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
+# Shut both ways: the released app's id, that one alone, with the owner's switch, and the experiment's without it.
+case "${REPLACES_RELEASED:-}:$id" in yes:org.vulti.app|:org.vulti.blood|:org.vulti.blood.*) ;; *) die "the id $id does not go with REPLACES_RELEASED=${REPLACES_RELEASED:-}" ;; esac
+[ "$kind $id" != "sim org.vulti.app" ] || die "no simulator gets the released app's id"
 app="$out/$name.app"
 if [ "$sdk" = iphoneos ]; then sh "$here/check-device.sh" "$w"; fi
-(cd "$w" && blood build app --target "$blood" --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
+(cd "$w" && blood build app --target "$blood" ${VB_PACKAGED:+--strip-blame} --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
 python3 "$root/checks/notices/parts.py" linked ios "$o/libapp.a"
 looks=; [ "${VB_LOOKS:-}" != 1 ] || { extra="$extra -DVB_LOOKS" looks='-framework BackgroundTasks'; }
 capture=$(vb_name CAPTURE)      # release/capture: "allowed" leaves out main.m's cover in the app switcher
-look=$(vb_name LOOK)            # "gold" under the released name: main.m's cover
-cc() { xcrun -sdk "$sdk" clang -target "$target" "-DVB_CAPTURE_$capture=1" "-DVB_LOOK_$look=1" "$@"; }
+cc() { xcrun -sdk "$sdk" clang -target "$target" "-DVB_CAPTURE_$capture=1" "$@"; }
 if vb_release; then more="$more $w/app/no_switches.c"; fi
 for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" "$here/WatchSeam.m" "$root/mac/ui-shell/no_dumps_apple.c" $more; do
     cc -std=c23 -fobjc-arc -O2 -Wall -Wextra $extra -I"$o" -I"$ui/ios" -I"$ui/mac" -I"$ui" -c "$f" -o "$o/$(basename "${f%.*}").o"
@@ -62,9 +63,9 @@ fi
 objects=$(cd "$o" && ls ./*.o)
 # Smaller, with no other code in it (reports/handoff/ios/opt-1.md): local names and the table of where functions start go, equal functions are one.
 # VB_DEBUG=1 leaves both that and `strip` out, for a build that a debugger and a crash report can read.
-small="-Wl,-x -Wl,-deduplicate -Wl,-no_function_starts"; [ -z "${VB_DEBUG:-}" ] || small=
-(cd "$o" && cc -fobjc-arc -Wl,-dead_strip $small $objects libapp.a $swiftflags $looks -framework UIKit -framework Foundation -framework Security -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
-    -framework LocalAuthentication -framework QuickLook -framework PhotosUI -framework AuthenticationServices -framework PDFKit -framework Vision -framework UserNotifications -framework AVFoundation -framework CoreMedia -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -framework WatchConnectivity -framework CoreBluetooth -framework NearbyInteraction -o "$app/vulti-blood")
+small=$(cat "$root/ios/link-flags"); [ -z "${VB_DEBUG:-}" ] || small=-Wl,-dead_strip
+(cd "$o" && cc -fobjc-arc $small -Wl,-map,"$o/vulti-blood.map" $objects libapp.a $swiftflags $looks -framework UIKit -framework Foundation -framework Security -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
+    -framework LocalAuthentication -framework QuickLook -framework PhotosUI -framework AuthenticationServices -framework PDFKit -framework Vision -framework UserNotifications -framework AVFoundation -framework CoreMedia -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -framework WatchConnectivity -framework CoreBluetooth -framework NearbyInteraction -framework NetworkExtension -o "$app/vulti-blood")
 if [ -n "${WORDS:-}" ]; then
     python3 "$root/blood/i18n/pack.py" "$WORDS" "$app/words.pack"
     if [ -f "$WORDS/en.json" ]; then
@@ -128,16 +129,15 @@ cat > "$app/Info.plist" <<P
 <key>UIWindowSceneSessionRoleApplication</key><array><dict><key>UISceneConfigurationName</key><string>one</string><key>UISceneDelegateClassName</key><string>Scene</string></dict></array></dict></dict>
 </dict></plist>
 P
-# Under the released name its own gold icon, a catalogue (release/look.py).
-picture=$root/mac/ui-shell/AppIcon.icon
-[ "$(python3 "$root/release/look.py" --say)" != gold ] || picture=$root/release/gold/ios/ui_shell/Assets.xcassets
-xcrun --sdk "$sdk" actool "$picture" --compile "$app" --platform "$sdk" --minimum-deployment-target 17.4 --target-device iphone --app-icon AppIcon --output-partial-info-plist "$o/icons.plist"
+xcrun --sdk "$sdk" actool "$here/Assets.xcassets" --compile "$app" --platform "$sdk" --minimum-deployment-target 17.4 --target-device iphone --app-icon AppIcon --output-partial-info-plist "$o/icons.plist"
 [ -z "$looks" ] || python3 "$root/ios/lab/looks.py" "$app/Info.plist" "$id" || exit 1
 /usr/libexec/PlistBuddy -c "Merge '$o/icons.plist'" "$app/Info.plist"
+# VB_WIFI_RIGHT=yes: Join is on a Wi-Fi network's page, to be looked at. A simulator joins nothing: what iOS says to it stands under the button.
+[ "${VB_WIFI_RIGHT:-}" != yes ] || /usr/libexec/PlistBuddy -c "Add :VultiJoinsWifi string yes" "$app/Info.plist"
 plutil -lint "$app/Info.plist" >/dev/null
 # What iOS does not have, or does not want named.
 xcrun nm -u "$app/vulti-blood" | grep -E '_(SecCode|SecStaticCode|SecRequirement|IOPM|IOService|IORegister|IODeregister|IOAllow|proc_pid|NSApplication|NSWorkspace)' && die "that is macOS's"
-[ -n "${VB_DEBUG:-}" ] || xcrun strip "$app/vulti-blood"
+[ -n "${VB_DEBUG:-}" ] || { xcrun strip "$app/vulti-blood"; python3 "$root/ios/lab/stripped.py" "$app"; }
 # From what the program calls; it stops at a call that is not public, or that has no reason written.
 python3 "$root/apple-store/privacy.py" write "$app"
 if [ -n "${VB_WATCH_APP:-}" ]; then

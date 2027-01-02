@@ -28,32 +28,6 @@ namespace app.look
 
 fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
 
-/// Common.swift:286 to 303, but for `soft`, `dim` and `note`: the released app's greys are from 3.7 to 6.8 on their grounds in the light theme, and the owner
-/// found them hard to read (2026-12-31). Here none is under 4.5 on any ground, nor under 7 on a page or in a box (`tests/readable_tests.blood`).
-/// Vulti Blood's own, red. Under the released name it is the released app's (tones.blood), by the colour of the vault in front.
-pub fn ink(dark: bool, vault: u8 = 0) -> Ink {
-    if GOLD { return worn(dark, vault) }
-    if dark {
-        Ink {
-            primary: rgb(0xFF4A55), on_primary: rgb(0x26000A), container: rgb(0x7A1020), on_container: rgb(0xFFDAD9)
-            surface: rgb(0x120809), text: rgb(0xEFD5D7), soft: rgb(0xBFA9AB), line: rgb(0x503A3C)
-            card: rgb(0x1E1112), high: rgb(0x251617), error: rgb(0xF0A0F5), review: rgb(0xFFB951), green: rgb(0x6DD58C), decoy: rgb(0xA8BCE8)
-            box: rgb(if app.this_os.OS == .Ios { 0x281D1F } else { 0x190F10 }), rule: rgb(if app.this_os.OS == .Ios { 0x433839 } else { 0x241B1C }), raised: rgb(0x26191B), word: rgb(if app.this_os.OS == .Ios { 0xFAF7F7 } else { 0xDBD9DA }), dim: rgb(0xB2ADAD), note: rgb(0xB2ADAD)
-            faint: rgb(0x524A4B), track: rgb(0x2C2122), notch: rgb(0x403637), picked: rgb(0xFF4F59), on_picked: rgb(0xFFFDFD), pale: rgb(0x261214), bar: rgb(0x222325), shine: rgb(0x473033)
-            head: rgb(0x1F2224), foot: rgb(0x24282A), edge: rgb(0x393D3F), quiet: rgb(0x302A2C), off: rgb(0x83393D), idle: rgb(0x2E2626), round: rgb(0xFF2C4B), on_round: rgb(0xFFCDDA)
-        }
-    } else {
-        Ink {
-            primary: rgb(0xB3122A), on_primary: rgb(0xFFF7F7), container: rgb(0xFFB3B3), on_container: rgb(0x5F0A17)
-            surface: rgb(0xFEF5F6), text: rgb(0x392628), soft: rgb(0x5A4749), line: rgb(0xBAA3A5)
-            card: rgb(0xF6E1E2), high: rgb(0xF1DADC), error: rgb(0x8B1D8F), review: rgb(0x9A5B00), green: rgb(0x1E8E3E), decoy: rgb(0x4A5F8C)
-            box: rgb(0xF7EEEF), rule: rgb(0xECE3E4), raised: rgb(0xFFFBFC), word: rgb(0x252425), dim: rgb(0x514D4E), note: rgb(0x514D4E)
-            faint: rgb(0xB9B2B3), track: rgb(0xE5DCDD), notch: rgb(0xCFC6C7), picked: rgb(0xAF1328), on_picked: rgb(0xFEFEFE), pale: rgb(0xF4E3E5), bar: rgb(0xFDFCFC), shine: rgb(0xFFFFFF)
-            head: rgb(0xFEFDFD), foot: rgb(0xFFFFFF), edge: rgb(0xE6E6E6), quiet: rgb(0xFCF5F5), off: rgb(0xE2A0A5), idle: rgb(0xDCD5D6), round: rgb(0xC20021), on_round: rgb(0xFFF7F7)
-        }
-    }
-}
-
 /// A colour of the system's that lets its ground through, as it looks on this one. The system mixes the two as they are written for a Mac's
 /// screen (Display P3); a colour with an alpha is mixed by its light here, which is paler in the light theme.
 pub fn mixed(ground: ui.Color, ink: ui.Color, a: f32) -> ui.Color { Mix.of(ground, ink).at(a) }

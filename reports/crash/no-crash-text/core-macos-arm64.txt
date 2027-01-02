@@ -1,0 +1,28 @@
+package                              same number  traps  other   MORE   gone    new
+cosign                                  6      0      0      1      0      0      0
+emergency                              20      0      1      6      0      0      0
+key_shares                            330      0     16     21      0      0      0
+pairing                                34      0      0     12      0      0      0
+passkey                                18      0      1      4      0      0      0
+picture                               112      0     25     28      2      0      0
+quick                                 103      0     14     14      2      0      0
+seal                                   16      0      0      7      0      0      0
+sshroot                                32      0      5      6      0      0      0
+std.crypto                             45      0     17     44      0      0      0
+std.hash                                8      0      0      0      0      0      0
+std.hash_bytes                          1      0      0      0      0      0      0
+std.hash_bytes_long                     1      0      0      0      0      0      0
+std.hash_short1_3                       1      0      0      0      0      0      0
+std.hash_short4                         1      0      0      0      0      0      0
+std.hash_short8                         1      0      0      0      0      0      0
+std.mem                                55      0      0      0      0      0      0
+unlock                                  5      0      0      1      0      0      0
+vault                                 195      0     16     49      1      0      0
+xchacha                                 0      0      0      4      0      0      0
+all                                  6294      0    636    607     32      0      0
+MORE picture _blood$vulti_mac_picture.gallery.meadow_046167d52d244a13aea54ca08d96816$8cd38d3f1b6110fd926e0ce2b931e1db jumps 240 to 241
+MORE picture _blood$vulti_mac_picture.read.try_ways_8cc1ecbf07c67c970b8404dd6b01bffa$51a0ff41750f2cbf1937122f288fe2ce jumps 95 to 96
+MORE quick _blood$vulti_mac_quick.Groups.settle_hosts$ec3bddd46f095fe1f8c739f7937cad7d jumps 135 to 136
+MORE quick _blood$vulti_mac_quick.Groups.settle_names$c3666da8ac80adb3a4c349b5c29569b3 jumps 135 to 136
+MORE vault _blood$vulti_mac_vault.entry.Entry.twin_but$36315e9d5855ac1b8199da2a34c195c7 jumps 85 to 86
+5 to be read by a person

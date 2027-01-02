@@ -79,6 +79,8 @@ final class Wrist {
     private long calls;
     /** How often it was looked for in vain since somebody last did something: the pauses grow with it. Each try wakes the watch's Bluetooth. */
     private int vain;
+    /** The link that is up was let go for another phone. */
+    private boolean let;
 
     private Wrist(Context c) { app = c; manager = c.getSystemService(BluetoothManager.class); }
 
@@ -90,7 +92,7 @@ final class Wrist {
 
     // ------------------------------------------------------------------ Blood asks
 
-    static final byte TURN = 1, SAY = 2, ADVERTISE = 3, WAIT = 4, NEXT = 5, CALL = 6, ONCE = 7;
+    static final byte TURN = 1, SAY = 2, ADVERTISE = 3, WAIT = 4, NEXT = 5, CALL = 6, ONCE = 7, LET_GO = 8;
     static byte[] ask(Context c, Main m, byte[] a, byte[] b) {
         Wrist w = of(c);
         if (w == null || a.length == 0) return null;
@@ -106,6 +108,8 @@ final class Wrist {
             case ONCE: w.once(m); return new byte[0];
             // Somebody asks on this phone: the watch is called for 20 s, or no more.
             case CALL: w.call(a[1] == 1); return new byte[0];
+            // The watch waits for another phone's ask.
+            case LET_GO: w.letGo(); return new byte[0];
             case NEXT: synchronized (w) { return w.events.poll(); }
             default: return null;
         }
@@ -243,9 +247,17 @@ final class Wrist {
     private synchronized void pause(int mine, long ms) { try { if (on && run == mine) wait(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
     private static void close(Closeable c) { if (c != null) try { c.close(); } catch (IOException e) { /* gone is gone */ } }
 
-    /** The vault has no watch any more: nothing of it stays. */
-    private void forget() { if (prefs().contains(LAST) || prefs().contains(ONCE_ASKED)) prefs().edit().clear().apply(); }
+    /** The vault has no watch any more: nothing of it stays. In the released app's place its address does: that app's other vault may have one. */
+    private void forget() {
+        if (Place.released(app)) { if (prefs().contains(ONCE_ASKED)) prefs().edit().remove(ONCE_ASKED).apply(); return; }
+        if (prefs().contains(LAST) || prefs().contains(ONCE_ASKED)) prefs().edit().clear().apply();
+    }
 
+    private void letGo() {
+        BluetoothSocket s;
+        synchronized (this) { s = socket; let = s != null; }
+        close(s);     // the reader sees the end and tells it
+    }
     private void drop() {
         BluetoothSocket a, b;
         // What came of a link that is let go is for nobody. That a message arrived or did not is still told: the engine gives no other before.
@@ -279,7 +291,7 @@ final class Wrist {
                 // Written when it is another one alone: the file's time would say when this phone last talked with its watch.
                 if (!d.getAddress().equals(prefs().getString(LAST, null))) prefs().edit().putString(LAST, d.getAddress()).apply();
                 serve(s, mine);
-                synchronized (this) { vain = 0; }
+                synchronized (this) { vain = let ? 3 : 0; let = false; }
             }
             boolean first;
             synchronized (this) { first = !tried; if (!asking) tried = true; }

@@ -13,7 +13,7 @@
 # Leaves in the folder: watch-unsigned.apk, watch-unsigned.aab (Play takes this), mapping.txt (R8's, to read a stack trace), built.txt.
 # Ends with 3 when all is built and looked at but must not be given to people, and says why (NOT FOR PEOPLE); with 1 or 2 when nothing is.
 # Every build says on its own pages that it is a TEST BUILD, for test vaults only. release/wear.sh alone says otherwise, by WEAR_SAYS: test, experiment, nothing.
-# WEAR_FOR_EMULATOR=yes makes it debuggable: without a wrist sensor the released app helps no vault otherwise.
+# WEAR_FOR_EMULATOR=yes takes x86_64 too, which nothing has to translate there, and makes it debuggable: without a wrist sensor the released app helps no vault otherwise.
 # Signs nothing, uploads nothing, reads no key. Needs ANDROID_HOME (platform 36), ANDROID_NDK_HOME (29.0.14206865), Java 17, python3.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/.." && pwd); app= pin= cores= id= label= version= code= out=
@@ -42,7 +42,7 @@ for c in $cores; do
     abi=${c%%=*}; core=${c#*=}
     # Which back end made the core decides the machine code: `<core>/built-with`, written by who built it, goes into built.txt.
     if [ -s "$core/built-with" ]; then sed "s/^/core $abi: /" "$core/built-with" >> "$w/built-with"; else echo "release: NOT FOR PEOPLE: $core/built-with is missing: what built the core is not known" >&2; people=no; fi
-    case $abi in arm64-v8a|armeabi-v7a) ;; *) no "$abi: arm64-v8a or armeabi-v7a" ;; esac
+    case $abi in arm64-v8a|armeabi-v7a) ;; x86_64) [ "${WEAR_FOR_EMULATOR:-}" = yes ] || no "x86_64 is for WEAR_FOR_EMULATOR=yes alone" ;; *) no "$abi: arm64-v8a or armeabi-v7a" ;; esac
     APP=$app "$here/lib.sh" "$pin" "$core" "$w/lib/$abi/libvulti_ffi.so" "$abi" "$here/calls.txt" > "$w/lib-$abi.log" 2>&1 || { tail -5 "$w/lib-$abi.log"; no "the library for $abi"; }
     # Stripped here, by the pinned NDK: Gradle strips only where it finds an NDK in the SDK's own folder, and packs the library as it is where not.
     mkdir -p "$w/app/bindings/android/jniLibs/$abi"; cp "$w/lib/$abi/libvulti_ffi.so.build/stripped.so" "$w/app/bindings/android/jniLibs/$abi/libvulti_ffi.so"; abis="$abis $abi"
@@ -51,9 +51,11 @@ done
 cp "$here/verification-metadata.xml" "$w/app/android/gradle/"
 # The notices the app carries, in its assets.
 python3 "$root/checks/notices/parts.py" put wear "$w/notices" || { echo "release: NOT FOR PEOPLE: the app does not carry its notices" >&2; people=no; }
-# The Blood apps' red for the released app's gold: the launcher icon and the screen (red.py). checks/brand.sh looks at the icon as it is staged.
 # What the watch keeps, as bytes that are wiped (kept.patch; checks/wear/kept: the stored bytes are the same).
 git -C "$w/app" apply "$here/kept.patch" || no "kept.patch does not go onto the released app"
+# The phone asks while the watch app is closed: a notification to tap (wake.patch).
+git -C "$w/app" apply "$here/wake.patch" || no "wake.patch does not go onto the released app"
+git -C "$w/app" add -N android/watch/src/main/java/com/vulti/watch/Wake.kt android/vault/src/main/java/com/vulti/engine/CosignHold.kt
 says=${WEAR_SAYS:-test}
 if [ "$says" != nothing ]; then
     python3 - "$(python3 "$here/said.py" --words "$says")" "$w/app/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt" <<'P' || no "the words of a test build"
@@ -69,13 +71,13 @@ open(p, "w").write(s)
 P
     echo "release: its pages say: $(python3 "$here/said.py" --words "$says")" >&2
 fi
-python3 "$here/red.py" put "$root" "$w/app" "$w/red" || no "the red"
-[ ! -f "$root/checks/brand.sh" ] || sh "$root/checks/brand.sh" "$w"/red/drawable/*.xml >&2 || no "the icon is not the red one"
-git -C "$w/app" diff > "$w/red.diff"
+python3 "$here/version-said.py" "$w/app" || no "the version's text"
+sh "$root/checks/brand.sh" "$w"/app/android/watch/src/main/res/drawable/ic_launcher_background.xml "$w"/app/android/watch/src/main/res/drawable/ic_launcher_foreground.xml >&2 || no "the icon is not the gold one"
+git -C "$w/app" diff > "$w/own.diff"
 cat > "$w/label.xml" <<X
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"><application android:label="$label" tools:replace="android:label" /></manifest>
 X
-export WEAR_LABEL="$w/label.xml" WEAR_ID="$id" WEAR_VERSION="$version" WEAR_CODE="$code" WEAR_ABIS="${abis# }" WEAR_NOTICES="$w/notices" WEAR_RED="$w/red"
+export WEAR_LABEL="$w/label.xml" WEAR_ID="$id" WEAR_VERSION="$version" WEAR_CODE="$code" WEAR_ABIS="${abis# }" WEAR_NOTICES="$w/notices"
 unset VULTI_UPLOAD_STORE_FILE VULTI_UPLOAD_STORE_PASSWORD VULTI_UPLOAD_KEY_ALIAS VULTI_UPLOAD_KEY_PASSWORD || true      # nothing here signs
 (cd "$w/app/android" && ./gradlew ${GRADLE_FLAGS:-} --console=plain --init-script "$here/release.gradle" :watch:packageRelease :watch:bundleRelease) > "$w/gradle.log" 2>&1 \
     || { sed -n '/went wrong/,/Try:/p' "$w/gradle.log" | head -20; no "Gradle: $w/gradle.log"; }
@@ -91,7 +93,7 @@ with zipfile.ZipFile(sys.argv[1]) as a, zipfile.ZipFile(sys.argv[2], "w", zipfil
         b.writestr(i, a.read(n))
 P
 cp "$b/mapping/release/mapping.txt" "$out/"
-git -C "$w/app" diff | cmp -s - "$w/red.diff" || no "the build changed a source file"
+git -C "$w/app" diff | cmp -s - "$w/own.diff" || no "the build changed a source file"
 # ---- what came out, looked at and not believed
 bt=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
 python3 - "$out" "$bt" "$id" "$version" "$code" "$w" "$label" $abis <<'P'
@@ -105,7 +107,7 @@ if f"package: name='{id}' versionCode='{1000000000 + int(code)}' versionName='{v
 if f"application-label:'{label}'" not in said: die("another name: " + str(re.findall("application-label:.*", said)))
 emulator = subprocess.os.environ.get("WEAR_FOR_EMULATOR") == "yes"
 if ("application-debuggable" in said) != emulator: die("debuggable, or not, and should be otherwise")
-allowed = {"android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN", f"{id}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
+allowed = {"android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN", "android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED", f"{id}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
 asked = set(re.findall(r"uses-permission: name='([^']+)'", said))
 if asked != allowed: die(f"permissions: {sorted(asked ^ allowed)}")
 have = {n.split("/")[1] for n in names if n.startswith("lib/")}
@@ -125,7 +127,6 @@ lines += [f"notices: {', '.join(n[7:] for n in names if n.startswith('assets/') 
 lines += Path(f"{w}/built-with").read_text().splitlines()
 Path(f"{out}/built.txt").write_text("\n".join(lines) + "\n"); print("\n".join(lines))
 P
-python3 "$here/red.py" look "$out/watch-unsigned.apk" || no "gold in the package"
 python3 "$here/said.py" "$says" "$out/watch-unsigned.apk" "$out/watch-unsigned.aab" || no "what it says it is"
 if [ "${WEAR_FOR_EMULATOR:-}" = yes ]; then echo "release: NOT FOR PEOPLE: debuggable, for an emulator (WEAR_FOR_EMULATOR)" >&2; people=no; fi
 [ $people = yes ] || { echo "release: NOT FOR PEOPLE, as said above" >&2; exit 3; }

@@ -30,6 +30,6 @@ test "nobody at the socket is told with the system's number; what is no message 
 }
 
 test "what a page asks by itself never starts the app" {
-    for m in ["{\"type\":\"agent-fill\",\"host\":\"a.b\"}", "{\"type\":\"agent-sites\"}", "{\"x\":1,\"type\" : \"code-ask-status\"}"] { assert vulti_safari_starts(std.bytes.of_str(m)) == 2 }
-    for m in ["{\"type\":\"query\"}", "{\"type\":\"code-ask\"}", "{\"type\":\"status\",\"x\":{\"type\":\"agent-fill\"}}", "{}"] { assert vulti_safari_starts(std.bytes.of_str(m)) == 1 }
+    for m in ["{\"type\":\"agent-fill\",\"host\":\"a.b\"}", "{\"type\":\"agent-sites\"}", "{\"x\":1,\"type\" : \"code-ask-status\"}", "{\"type\":\"status\",\"locked\":true,\"wait\":20}", "{\"type\":\"status\",\"wait\":0}"] { assert vulti_safari_starts(std.bytes.of_str(m)) == 2 }
+    for m in ["{\"type\":\"query\"}", "{\"type\":\"status\"}", "{\"type\":\"query\",\"wait\":20}", "{\"type\":\"code-ask\"}", "{\"type\":\"status\",\"x\":{\"type\":\"agent-fill\"}}", "{}"] { assert vulti_safari_starts(std.bytes.of_str(m)) == 1 }
 }
