@@ -363,8 +363,10 @@ def main(a):
     # is as it was, and an extension or a helper alone is no app.
     if not must and os.environ.get("REPLACES_RELEASED") == "yes" and os.environ.get("VULTI_REVIEWED") != "yes" and a[0] not in ("gate", "watch-released", "ext"):
         for p in a[1:]:
-            if Path(p).name == "BUILT-WITH" or not (Path(p).is_dir() or str(p) in look.noticed): continue
-            if str(p) not in look.unread and not any(u.startswith(str(p) + "/") for u in look.unread): look.faults.append(f"{p}: does not say: {UNREAD.decode()}")
+            # A disk image holds the app beside it byte for byte (mac.image); a folder of entitlements holds no app.
+            of = lambda all_: str(p) in all_ or any(u.startswith(str(p) + "/") for u in all_)
+            if p.endswith(".dmg") or not (of(look.noticed) or p.endswith(".app")): continue
+            if not of(look.unread): look.faults.append(f"{p}: does not say: {UNREAD.decode()}")
     if not look.files: print("check: nothing to look at", file=sys.stderr); return 2
     for needle, (what, files) in sorted(look.found.items()):
         print(f"check: '{needle}' ({what}) in {len(files)} file(s): " + "; ".join(files[:3]) + (" ..." if len(files) > 3 else ""))

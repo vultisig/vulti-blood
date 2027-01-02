@@ -27,6 +27,12 @@ go("the other app's name", b"Vulti Blood", (NAMED,)); go("the same in two bytes 
 go("for test vaults", b"an experiment, for test vaults", (TEST,)); go("the watch's words", b"An experiment. Test vaults only.", (CAPITAL,)); go("the same in two bytes each", "Test vaults only.".encode("utf-16-le"), (CAPITAL,))
 go("reviewed, and it says nothing more", b"Vulti", (), reviewed=True, notices=b""); go("reviewed, and for test vaults still", b"for test vaults", (TEST,), reviewed=True, notices=b"")
 go("an app beside the released one may say all of it", b"Vulti Blood, for test vaults. Test vaults only.", (), place=False, notices=b"")
+# An app's folder, and one of entitlements beside it, which is no app.
+for what, name, notices, want in (("an app's folder", "Vulti.app", TRUE, False), ("the same without it", "Vulti.app", b"", True), ("a folder that holds an app", "x/Vulti.app", b"", True), ("a folder of entitlements", None, b"", False)):
+    with tempfile.TemporaryDirectory() as d:
+        top = Path(d) / (name or "sign").split("/")[0]; at = Path(d) / (name or "sign"); at.mkdir(parents=True); (at / "a.entitlements").write_text("<plist/>")
+        if name: (at / "THIRD-PARTY-NOTICES.md").write_bytes(notices + b"x" * 1200)
+        out = subprocess.run([sys.executable, str(root / "release/check.py"), "ios", str(top)], capture_output=True, text=True, env=env | {"REPLACES_RELEASED": "yes", "VULTI_TEAM": "5BP27CHH4Y"}).stdout; ok = (SAYS in out) == want and "files," in out; bad += not ok; print(f"{'ok   ' if ok else 'WRONG'} {what}" + ("" if ok else "\n" + out[-500:]))
 # The two words are one: what the notices say, and what the check looks for.
 sys.path.insert(0, str(root / "release")); sys.path.insert(0, str(root / "checks/notices"))
 import check, parts
