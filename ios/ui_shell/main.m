@@ -326,6 +326,7 @@ static NSString *VBReadyFolder(NSString *home) {
 
 @interface Scene : UIResponder <UIWindowSceneDelegate>
 @property(nonatomic, strong) UIWindow *window;
+- (void)connect:(UIWindowScene *)scene;
 @end
 
 // `surface` of look.blood, and of the gold row of tones.blood under the released name (build.sh, release/names.py LOOK).
@@ -342,10 +343,16 @@ static UIColor *rgb(uint32_t c) { return [UIColor colorWithRed:(c >> 16 & 255) /
     UIBackgroundTaskIdentifier _task;
 }
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
-    (void)session; (void)options;
+    (void)session;
+    [self connect:(UIWindowScene *)scene];
+    [(Page *)self.window.rootViewController receiveSetup:options.URLContexts];
+}
+// Once for each scene, whoever says first that it is there: UIKit here above, or `adopt`.
+- (void)connect:(UIWindowScene *)scene {
+    if (self.window) return;
     _task = UIBackgroundTaskInvalid;
     Page *page = [Page new];
-    self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
+    self.window = [[UIWindow alloc] initWithWindowScene:scene];
     self.window.rootViewController = page;
     [self.window makeKeyAndVisible];
     __weak Scene *me = self;
@@ -356,7 +363,6 @@ static UIColor *rgb(uint32_t c) { return [UIColor colorWithRed:(c >> 16 & 255) /
         // In front too: the phone is locked over an app before that is told that it was left.
         if (view.handle) [view post:Away bytes:howLong()];
     }];
-    [page receiveSetup:options.URLContexts];
 #ifdef VB_DRIVE
     if (getenv("VB_SCRIPT")) vb_drive(page.blood);
 #endif
@@ -537,9 +543,28 @@ static void lookNow(BGTask *task) {
 }
 #endif
 
+// iOS keeps an app's window session, and with it the name of the delegate that the app had when it was made. Another app of the same id was here before this one:
+// its session comes back with its own delegate or with none, Info.plist is not asked, and nobody would make a window. So the scene gets ours, from here on for all
+// that UIKit tells it. The session itself stays as it was kept: the app before this one finds its own again. What is not had this way: a link that started the
+// app, for the notification does not bring it (one that comes while the app runs does: openURLContexts).
+static void adopt(UIScene *scene) {
+    if (![scene isKindOfClass:UIWindowScene.class] || ![scene.session.role isEqualToString:UIWindowSceneSessionRoleApplication]) return;
+    if ([scene.delegate isKindOfClass:Scene.class]) return;
+    for (UIWindow *other in ((UIWindowScene *)scene).windows) other.hidden = YES;
+    Scene *ours = [Scene new];
+    scene.delegate = ours;
+    [ours connect:(UIWindowScene *)scene];
+}
+
 @interface App : UIResponder <UIApplicationDelegate>
 @end
 @implementation App
+// Before any scene is there.
+- (BOOL)application:(UIApplication *)application willFinishLaunchingWithOptions:(NSDictionary *)options {
+    (void)application; (void)options;
+    [NSNotificationCenter.defaultCenter addObserverForName:UISceneWillConnectNotification object:nil queue:nil usingBlock:^(NSNotification *n) { adopt(n.object); }];
+    return YES;
+}
 #ifdef VB_LOOKS
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
     (void)application; (void)options;
