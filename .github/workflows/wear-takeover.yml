@@ -25,7 +25,7 @@ jobs:
         with: { path: /tmp/old, key: "wear-269-${{ hashFiles('checks/wear/takeover/build-269.sh', 'checks/wear/takeover/WatchMaker.kt.txt', 'checks/wear/takeover/Bond.java') }}" }
       - id: ours
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
-        with: { path: /tmp/ours, key: "wear-ours-${{ steps.old.outputs.cache-primary-key }}-${{ hashFiles('wear/**', 'blood/**', 'mac/blood-ffi/**', 'android/**', 'checks/wear/takeover/build-ours-watch.sh', 'release/version') }}" }
+        with: { path: /tmp/ours, key: "wear-ours-${{ steps.old.outputs.cache-primary-key }}-${{ hashFiles('wear/**', 'blood/**', 'mac/blood-ffi/**', 'android/**', 'checks/wear/takeover/build-ours-watch.sh', 'checks/android/takeover/build-ours.sh', 'release/version') }}" }
       - if: steps.old.outputs.cache-hit != 'true' || steps.ours.outputs.cache-hit != 'true'
         name: Google's SDK and NDK of release/pins
         run: checks/android/takeover/tools.sh /tmp/to/sdk-tools
@@ -55,7 +55,7 @@ jobs:
           checks/ci/tools.sh; . "$VT/env.sh"; export JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH"
           [ -e /usr/lib/x86_64-linux-gnu/libLLVM.so.20.1 ] || { sudo apt-get update -qq; sudo apt-get install -y -qq libllvm20 > /dev/null; }
           mkdir -p /tmp/ours; WORDS=/tmp/old/words checks/android/takeover/build-ours.sh /tmp/to/sdk-tools /tmp/old/test.jks /tmp/ours/phone-ours.apk
-          checks/wear/takeover/build-ours-watch.sh /tmp/to/sdk-tools /tmp/old/test.jks /tmp/ours/watch-ours.apk
+          checks/wear/takeover/build-ours-watch.sh', 'checks/android/takeover/build-ours.sh /tmp/to/sdk-tools /tmp/old/test.jks /tmp/ours/watch-ours.apk
       - if: steps.ours.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with: { path: /tmp/ours, key: "${{ steps.ours.outputs.cache-primary-key }}" }
