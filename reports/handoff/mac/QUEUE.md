@@ -1814,7 +1814,21 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 217. **Only 27.9 from here, to save usage.** Nothing else until its hash stands here. Short reports.
 
-218. **WANTED AT ONCE, before all else: the 27.9 TEST build for the Mac**, `org.vulti.blood`, made-up vaults, beside the real one. Begin now from `vulti-wip/landing-27-9-whole` `0b8546b1b2ec0a557f87679ba0b2c1344f565aeb` with `scripts/test-now/mac.sh`, so that all is compiled when main has 27.9's hash (expected within the hour, entered here); then once more from that hash and hand that one over. In the build's folder look at the app library's objects: `file` on two of them (bitcode or Mach-O?).
+218. **WANTED AT ONCE, before all else: the 27.9 TEST build for the Mac**, `org.vulti.blood`, made-up vaults, beside the real one. Begin now from `vulti-wip/landing-27-9-whole` `0b8546b1b2ec0a557f87679ba0b2c1344f565aeb` with `scripts/test-now/mac.sh`, so that all is compiled when main has 27.9's hash (expected within the hour, entered here); then once more from that hash and hand that one over. In the build's folder look at the app library's objects: `file` on two of them (bitcode or Mach-O?). Main's hash will have `--lto off` for that library: should step "app" fail there (`one.log`), that is the first suspect; its size against 27.6's 17,044,240 bytes, please.
+
+219. **With 27.9's hash, after the test app is handed over:** on the very build: start, unlock, save, lock; every new `.o` of the app's library begins with `cf fa ed fe` (not `42 43 c0 de`, `de c0 17 0b`); start time and size against 27.6; then the core's known answers and the residue run on today's core with Apple's clang. The test app doesn't wait for the last; an app for real vaults does.
+
+220. **27.9 IS CLOSED: `2d2a42d96d0ba912afa8275117c378fbf9e0fd78`** (`vulti-wip/landing-27-9-final`). Build the test apps from this hash NOW and from no earlier one (`67fd1c6ef`, here for some minutes, is void). Installing waits for one word, the fast gate, entered here about 09:30 UTC; main then has the same program. Made-up vaults only.
+
+221. **FIRST NOW: 27.9 with the released app's identity, `org.vulti.app`, `REPLACES_RELEASED=yes`** (the owner's word, 2 January), from `2d2a42d96d0ba912afa8275117c378fbf9e0fd78`, by `scripts/test-now/mac-release.sh`, names, team and profiles as for 27.6's. Build and check it now (218 and 219 hold for this build); the test app comes after, if at all. Before it goes over anything: the fast gate's word here, a fresh backup that was opened once, the earlier app kept beside. Installing is the person's word in your session.
+
+222. The fast gate runs on `178f67173`: `2d2a42d96` with one test file mended and five lines for the Galaxy Watch. **Builds from `2d2a42d96` stay good, make none again.** Its word comes here about 09:40 UTC.
+
+223. **The known answers, `quick_store_to_bytes`:** the cases seem to come from a `vb-mac-cases` older than `2d2a42d96`: there the harness takes `code_host` out of every rebuild (`mac/differential/src/quick.rs:160`). Look at that program's date, build it anew from `2d2a42d96`, run this part alone again: 0 wrong expected. Should it have been built from there already, send one failing case. Then `harness-quick/tests/released.rs`, which compares that very member with 26.9. 26.9 and 27.6 both read the store with it whole.
+
+224. **27.9's fast gate is RED, 09:44 UTC: 1,284 of 1,299 tests passed; not landed. Install 27.9 on nothing further.** Six of the 15 look like tests behind the new wording; nine are about sync, locking, leaving a vault and a full disk, program or test not known yet. They run again alone now. The comparison with 26.9 (`released.rs`) is green, owner's codes among it. The next word comes here.
+
+225. **The reds of 27.9, first answers.** Seven of the nine are one fault of the app: the small record "last synced with" is written six seconds late; no save is lost or hidden by it (by reading and traces); mended in `50947f01a`. The eighth is a test alone. `full_disk_tests` 375 is open and is explained before the new hash. `tongue_tests` 23 was the shell's `VULTI_WORDS`, `unread_tests` 519 the test's `/tmp` link: both off the list. The co-signers' list: none of the seven touches it; by reading, 26.9 and 27.9 join it alike (the newer record by id wins, one that the other side doesn't name stays); a run with the real 26.9 is asked for. New builds come from a new hash, which will stand here; until then build and install nothing.
 
 ## Done
 
