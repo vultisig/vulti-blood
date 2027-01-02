@@ -6,6 +6,7 @@
 // view is at another event waits here in its order.
 #import "WatchSeam.h"
 #import <WatchConnectivity/WatchConnectivity.h>
+#import <QuartzCore/QuartzCore.h>
 #import "BloodApp.h"
 #if !TARGET_OS_SIMULATOR
 #import <CoreBluetooth/CoreBluetooth.h>
@@ -18,6 +19,9 @@ static const double NearTime = 2.7;
 enum { WatchState = 20, WatchHeard = 21, WatchSent = 22, WatchRanged = 23, WatchTime = 24 };
 /// `SystemLink.send` waits so long for the other app's answer.
 static const double AnswerWait = 10;
+/// How long after this app came to the front, or the link went, the watch is still said to be coming: WatchConnectivity tells of it a moment late, and an
+/// unlock waits for that (`LINKING`, d_watch.blood). Not longer: with its app closed each unlock would wait for nothing.
+static const double ComingFor = 4;
 
 static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), then); }
 
@@ -38,6 +42,9 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     /// The message under way, by its number; 0: none.
     uint64_t _sent, _open;
     uint64_t _wait;
+    /// Until when it may still come, on the system's clock; whether it could be reached; and whether Blood was told that it is coming.
+    double _coming;
+    BOOL _was, _told;
 #if !TARGET_OS_SIMULATOR
     CBPeripheralManager *_peripheral;
     CBUUID *_onAir;
@@ -66,8 +73,10 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
         _started = YES;
         WCSession.defaultSession.delegate = self;
         [WCSession.defaultSession activateSession];
+        // Not `DidBecomeActive`: Face ID's panel makes that too, so each unlock would begin it again.
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(came) name:UIApplicationWillEnterForegroundNotification object:nil];
     }
-    [self state];
+    [self came];
 }
 
 - (void)end { _view = nil; [_what removeAllObjects]; [_bytes removeAllObjects]; }
@@ -108,10 +117,32 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
 /// The other app is running and takes messages now.
 - (BOOL)reachable { return WCSession.defaultSession.activationState == WCSessionActivationStateActivated && WCSession.defaultSession.isReachable; }
 
+/// In front again. iOS let nothing of the app run since it was left, and the answer to the message that was under way then (the end of the session) may
+/// never come: waited for, it held back every other one for up to ten seconds, while the watch went on saying "Ready" and an unlock gives up after three.
+/// It counts as not arrived, now, and how the link stands is said anew.
+- (void)came {
+    if (_open) {
+        _open = 0;
+        uint8_t no = 0;
+        [self put:WatchSent bytes:[NSData dataWithBytes:&no length:1]];
+    }
+    [self comes];
+    [self state];
+}
+- (void)comes {
+    _coming = CACurrentMediaTime() + ComingFor;
+    // Its time is over: an unlock that waits goes on.
+    after(ComingFor + 0.05, ^{ if (self->_told) [self state]; });
+}
 - (void)state {
     WCSession *s = WCSession.defaultSession;
     BOOL on = s.activationState == WCSessionActivationStateActivated;
-    uint8_t bits = (uint8_t)((self.reachable ? 1 : 0) | (on && s.isPaired ? 2 : 0) | (on && s.isPaired && s.isWatchAppInstalled ? 4 : 0));
+    BOOL there = self.reachable;
+    if (_was && !there) [self comes];
+    _was = there;
+    // Before the session is active nobody knows whether a watch is paired.
+    _told = !there && (!on || (s.isPaired && s.isWatchAppInstalled)) && CACurrentMediaTime() < _coming;
+    uint8_t bits = (uint8_t)((there ? 1 : 0) | (_told ? 8 : 0) | (on && s.isPaired ? 2 : 0) | (on && s.isPaired && s.isWatchAppInstalled ? 4 : 0));
 #if TARGET_OS_SIMULATOR
     // A message takes over a second there: `Cosign.wait` of the released app.
     bits |= 128;

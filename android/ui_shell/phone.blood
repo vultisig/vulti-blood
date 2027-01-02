@@ -94,6 +94,8 @@ pub const FIND: i32 = 10
 pub const COVERED: i32 = 11
 /// Android lets the app look for news while it is out of sight: in a build with VB_LOOKS alone.
 pub const NEWS: i32 = 12
+/// The window lost the focus: the app switcher, the notifications or another window is over it, and it may still be seen.
+pub const UNFOCUSED: i32 = 13
 /// Something of the watch is there (`wrist_next`).
 pub const WRIST: i32 = 40
 /// The phone itself was locked (Guard.java).
@@ -565,7 +567,7 @@ pub layer Handset(at: std.sync.Shared<std.sync.Mutex<app.released.Place>>, desk:
             .LetGo => yes(asked(LET_GO, [], []).is_some())
             .Permits => told(PERMITS, [], [])
             .Joins => .Yes
-            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Hidden | .ToFront | .ByProcessor | .Tongue => .No
+            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Hidden | .ToFront | .WatchApp | .ByProcessor | .Tongue => .No
         }
     }
 }

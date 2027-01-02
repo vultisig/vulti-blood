@@ -68,7 +68,8 @@ pub enum News {
     NotAdded { why: str }
 }
 
-struct Message { bytes: Vec<u8>, stream: Vec<u8>, last: bool = false }
+/// `offer`: the one that it says, by its session's id.
+struct Message { bytes: Vec<u8>, stream: Vec<u8>, last: bool = false, offer: str = "" }
 
 /// One connection, as TCP would be.
 struct Stream {
@@ -82,7 +83,8 @@ struct Stream {
 fn Stream.wipe(mut s: Stream) { s.buffer.zeroize(); app.call.end(s.session); s.session = 0 }
 
 /// A code that was given out and not answered yet: the core's initiator, and who may answer it.
-struct Offer { sid: str, half: u64, who: Vec<u8>, purpose: u8, until: u64, home: str }
+/// `until`: 0 as long as the watch does not have it; `last`: no stream of the watch's keeps it longer.
+struct Offer { sid: str, half: u64, who: Vec<u8>, purpose: u8, until: u64 = 0, last: u64 = 0, home: str }
 
 struct Helping { stream: Vec<u8>, id: u8, pin: Vec<u8>, name: str, left: bool = false }
 
@@ -124,6 +126,10 @@ pub struct Phone {
     /// The offer of a new watch, until it is answered: said again whenever the watch app comes to the front.
     pending: str = ""
     connect_at: u64 = 0
+    /// It said no to the last ask for what no other ask changes: another vault, or keys that were changed.
+    no_use: bool = false
+    /// Between two asks of one press: a no that comes late still counts.
+    between: bool = false
     /// The watch took the link without its app in front, and says so first: an answer takes as long as a tap does.
     held: bool = false
     /// Said by the host: this is a simulator.
@@ -174,6 +180,9 @@ pub fn Phone.delivered(mut p: Phone, ok: bool, now: u64) {
     if !p.going || p.out.is_empty() { return }
     p.going = false
     let .Some(m) = move taken(mut p.out) else { return }
+    // The watch's time begins when it has the offer, and not when this phone made it: on a slow link each answer came too late, was refused, and that
+    // filled the link for the next one. Not said to have arrived it may have all the same: then the answer to it alone was lost.
+    for o in mut p.offers { if o.purpose == SYNC && o.sid == m.offer { o.until = now + OFFER_WAIT; o.last = now + 2 * OFFER_WAIT } }
     if m.stream.is_empty() || (ok && !m.last) { return }
     p.drop(m.stream, now)
 }
@@ -224,11 +233,13 @@ pub fn Phone.active(mut p: Phone, on: bool, now: u64) needs { Own, key_shares.Vc
     // An offer of a session went with the link: the next one is offered its own at once, not after the 8 s that this one would have waited.
     let i: u64 = 0
     while i < p.offers.len() {
-        if p.offers[i].purpose == SYNC { let .Some(o) = move taken(mut p.offers, i) else { return }; app.call.end(o.half) } else { i += 1 }
+        if p.offers[i].purpose == SYNC { let .Some(o) = move taken(mut p.offers, i) else { return }; p.unsaid(o.sid); app.call.end(o.half) } else { i += 1 }
     }
 }
 /// The watch app came to the front.
-fn Phone.reached(mut p: Phone, now: u64) needs { Own, key_shares.Vc } { if !p.pending.is_empty() { let t = p.pending.clone(); p.say_offer(t) } else { p.connect(now) } }
+fn Phone.reached(mut p: Phone, now: u64) needs { Own, key_shares.Vc } { if !p.pending.is_empty() { let t = p.pending.clone(); let sid = p.adds(); p.say_offer(t, sid) } else { p.connect(now) } }
+/// The offer that a new watch is added by.
+fn Phone.adds(p: Phone) -> str { for o in p.offers { if o.purpose == COSIGN { return o.sid.clone() } }; "" }
 
 /// The time went on.
 pub fn Phone.tick(mut p: Phone, now: u64) needs { Own, key_shares.Vc } {
@@ -270,7 +281,7 @@ pub fn Phone.heard(mut p: Phone, m: [u8], now: u64) needs { Own, key_shares.Vc }
     match m[0] {
         2 => { p.held = false; p.reached(now) },
         // "Cancel" on "Be a co-signer"; of one that held an ask: its wearer wiped it away, or let it run out.
-        6 => if p.held { p.held = false; if !p.unlocking.is_empty() { p.news.push(.Refused) }; p.no_unlock(); if !p.coding.is_empty() { p.no_code() } } else { p.news.push(.Declined) }
+        6 => if p.held { p.held = false; if !p.unlocking.is_empty() { p.news.push(.Refused) }; p.no_unlock(); if !p.coding.is_empty() { p.no_code() } } else { p.news.push(.Declined); if p.adding.is_empty() && (p.between || !p.unlocking.is_empty()) { p.news.push(.Refused) } }
         // Nothing but more time, once for an ask: this comes outside a session, so anybody on the link could say it, and again and again.
         7 => {
             if !p.held { p.news.push(.Held) }
@@ -283,6 +294,8 @@ pub fn Phone.heard(mut p: Phone, m: [u8], now: u64) needs { Own, key_shares.Vc }
             // Answered, when a watch is being added: the offer is used up.
             p.pending = ""
             p.streams.push(Stream { id, since: now })
+            // The watch is answering: its hello comes next.
+            for o in mut p.offers { if o.until != 0 { o.until = std.num.max(o.until, std.num.min(now + OFFER_WAIT, o.last)) } }
         },
         4 => p.data(id, m[HEAD..], now)
         5 => { if p.stream(id).is_some() { p.forget(id, now) } }
@@ -387,18 +400,27 @@ fn Phone.end_help(mut p: Phone, now: u64, again: bool) {
 
 // ----------------------------------------------------------------- sessions
 
-fn Phone.say_offer(mut p: Phone, code: str) {
+/// What still waits to be sent of an offer goes nowhere; the message that is under way stays first.
+fn Phone.unsaid(mut p: Phone, sid: str) {
+    let first = p.going
+    let keep: Vec<Message> = []
+    for m in p.out { if first || m.offer != sid { keep.push(m.clone()) }; first = false }
+    p.out = keep
+}
+fn Phone.say_offer(mut p: Phone, code: str, sid: str) {
+    // Said again while it waits: once.
+    if !sid.is_empty() { p.unsaid(sid) }
     let m = app.link.In {}
     m.set("offer", json_of(code))
     m.set("from", json_of(p.name))
     let o = m.whole()
     let b = head(1, [0u8; 16], o.len())
     b.push_bytes(o)
-    p.push(move b, [], false)
+    p.out.push(Message { bytes: b.into_vec(), stream: [], offer: sid.clone() })
 }
 
 /// A new code of this device's, held until it is answered.
-fn Phone.offer(mut p: Phone, purpose: u8, move who: Vec<u8>, until: u64) -> str needs { Own, key_shares.Vc } fails { app.call.Fault } {
+fn Phone.offer(mut p: Phone, purpose: u8, move who: Vec<u8>) -> str needs { Own, key_shares.Vc } fails { app.call.Fault } {
     let of: [u8] = [purpose]
     let key = Own.identity_key()
     let half = app.call.made(|mut out| mac.pairing.vb_mac_session_initiator_new(of, key, mut out))?
@@ -407,7 +429,7 @@ fn Phone.offer(mut p: Phone, purpose: u8, move who: Vec<u8>, until: u64) -> str 
     let info = app.call.checked(4096, |mut out| mac.pairing.vb_mac_read_offer(bare, mut out))?
     let i = mac.wire.In.new(info.view_of()[1..])
     let (.Some(_), .Some(_), .Some(sid)) = (i.byte(), i.bytes(), i.bytes()) else { app.call.end(half); fail no("offer") }
-    p.offers.push(Offer { sid: std.enc.hex_str(sid), half, who, purpose, until, home: p.home.clone() })
+    p.offers.push(Offer { sid: std.enc.hex_str(sid), half, who, purpose, home: p.home.clone() })
     vault.text.of_bytes(bare) ?? ""
 }
 fn json_of(t: str) -> Vec<u8> { let b = std.bytes.Bytes.new(); std.json.push_str(mut b, t); b.into_vec() }
@@ -422,8 +444,9 @@ fn Phone.connect(mut p: Phone, now: u64) needs { Own, key_shares.Vc } {
     mac.wire.put_flag(mut who, true)
     who.push_u32_le(p.known.len().to_u32())
     for k in p.known { mac.wire.put_bytes(mut who, k.pin) }
-    let code = try { p.offer(SYNC, move who.into_vec(), now + OFFER_WAIT)? } catch { app.call.Fault { .. } => { p.connect_at = now + AGAIN; return } }
-    p.say_offer(code)
+    let code = try { p.offer(SYNC, move who.into_vec())? } catch { app.call.Fault { .. } => { p.connect_at = now + AGAIN; return } }
+    let sid = p.offers[p.offers.len() - 1].sid.clone()
+    p.say_offer(code, sid)
     std.text.zeroize(mut code)
 }
 
@@ -596,7 +619,9 @@ fn Phone.helped(mut p: Phone, m: app.link.In, now: u64) needs { key_shares.Vc } 
         "cosign_piece" => p.piece(m)
         "cosign_none" => {
             let ask = m.maybe("id") ?? ""
-            if (!p.unlocking.is_empty() && (p.unlocking[0].ask == ask && !ask.is_empty())) { p.no_unlock() }
+            // Not near, or not on: another ask may go well. Everything else stays as it is.
+            let why = m.maybe("reason") ?? ""
+            if (!p.unlocking.is_empty() && (p.unlocking[0].ask == ask && !ask.is_empty())) { p.no_use = why != "far" && why != "locked"; p.no_unlock() }
             if (!p.coding.is_empty() && (p.coding[0].ask == ask)) { p.no_code() }
         },
         _ => ()
@@ -646,6 +671,8 @@ fn Phone.patience(p: Phone) -> u64 { if p.held { HELD } else if p.simulated { WA
 /// the same way; they stay until then. `mark`: the real vault's, whichever of them it is.
 pub fn Phone.unlock(mut p: Phone, share: u64, vault: u64, epoch: u32, mark: str, now: u64) needs { Own, key_shares.Vc } {
     if !p.unlocking.is_empty() { return }
+    p.no_use = false
+    p.between = false
     p.unlocking.push(Unlocking { until: now + p.patience(), asked: now, share, vault, epoch, mark: mark.clone() })
     if p.can_unlock(epoch).is_none() || !p.here { p.no_unlock(); return }
     p.connect(now)
@@ -655,6 +682,8 @@ pub fn Phone.unlock(mut p: Phone, share: u64, vault: u64, epoch: u32, mark: str,
 pub fn Phone.let_go(mut p: Phone) { let asked = !p.unlocking.is_empty() || !p.coding.is_empty(); p.stop_unlock(); p.stop_code(); if p.held && asked { p.end_help(0, false) } }
 /// Cancel, or it is no longer wanted: no news of it.
 pub fn Phone.stop_unlock(mut p: Phone) { if move taken(mut p.unlocking) is .Some(it) { let x = it; x.wipe() } }
+/// The next ask goes over a session that is made for it.
+pub fn Phone.begin_anew(mut p: Phone, now: u64) { p.between = true; p.end_help(now, true) }
 fn Phone.no_unlock(mut p: Phone) { if !p.unlocking.is_empty() { p.stop_unlock(); p.news.push(.NoUnlock) } }
 
 /// The question goes over the session, once there is one.
@@ -839,15 +868,18 @@ pub fn Phone.offer_watch(mut p: Phone, other: u8, now: u64) needs { Own, key_sha
     if p.adding.is_empty() { return }
     if !p.adding.is_empty() { p.adding[0].other = other }
     let any: [u8] = [0]
-    let code = try { p.offer(COSIGN, move any.to_vec(), 0)? } catch { app.call.Fault { .. } => { p.not_added("", now); return } }
+    let code = try { p.offer(COSIGN, move any.to_vec())? } catch { app.call.Fault { .. } => { p.not_added("", now); return } }
     p.pending = code.clone()
-    p.say_offer(code)
+    let sid = p.adds()
+    p.say_offer(code, sid)
     std.text.zeroize(mut code)
 }
 /// It is over, or not wanted any more: no news of it.
 pub fn Phone.cancel(mut p: Phone) {
     std.text.zeroize(mut p.pending)
     p.pending = ""
+    let sid = p.adds()
+    if !sid.is_empty() { p.unsaid(sid) }
     for o in p.offers { if o.purpose == COSIGN { app.call.end(o.half) } }
     p.offers.retain { o => o.purpose != COSIGN }
     if !p.adding.is_empty() {

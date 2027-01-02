@@ -411,6 +411,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                 d.front.s.refresh_phone_dates()
                 d.front.wrist = .None
             }
+            app.phone.UNFOCUSED => d.front.s.cover_secrets()
             app.phone.WRIST => wrist_heard(mut d)
             app.phone.NEWS => if !app.auto.look(mut d.front.s) { app.phone.looked(0) } else { d.front.looks = true }
             app.phone.LOCKED => { if d.front.shut == 0 { d.front.shut = std.num.max(d.front.clock, 1) }; if d.front.presence == .Visible { d.front.advance() } }
