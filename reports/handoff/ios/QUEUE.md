@@ -781,6 +781,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 123. **The watch's half of the notice, compiled once; after 122.** `vulti-wip/watch-notice` `0b1f4c7c5`, `reports/watch/notice.md`: `watch/notice/put.py` on the checkout that `iphone-release.sh` makes, then the watch app for the simulator, test id. Does it compile (mend a line or two, say which), does it start and ask for notices, and is the share of before still read? Simulators alone; it is in no build for a real watch.
 
+124. **27.8's iPhone app: no crash text** (security session, 08:25 UTC). See that 122's build has `VB_PACKAGED=yes` and that `release/check.py` finds none in the finished app; say the size. Start and unlock: the simulator with a test vault now; on the real phone only with the owner's yes, as 110 says.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

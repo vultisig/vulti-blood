@@ -1804,6 +1804,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 212. **Brave's fill with 27.8, in a profile of its own** (answer to 211's question). The extension changed little between 27.6 and 27.8 (icons, the popup's page, a few lines of `background.js`), but the app's and the helper's side of the link changed too; the gate runs both with Chromium on Linux, which says nothing about a Mac. So it is wanted once on the Mac before 27.8 goes over the real app, in the same sitting and on the same yes of the owner's: Brave started with a new empty `--user-data-dir`, 27.8's extension loaded there, the scratch app's helper named in THAT folder's `NativeMessagingHosts` (look first that Brave reads it there), a made-up login filled on a local test page, a 2FA code asked for once. The owner's daily profile, their extension and their real helper's file are not touched; the folder goes afterwards. If it can't be kept apart so, leave it and say so: then it is the first thing tried after the real install, with 27.6 at hand.
 
+213. **27.8's packages: no crash text** (security session, 08:25 UTC: yes for Mac and iPhone). `scripts/test-now/tools.sh` leaves it out by itself (`VB_PACKAGED=yes`). Run `release/check.py` on the finished app; it fails where the text is still in it. 211's sitting is the start and the unlock that the package needs before the real one is built.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
