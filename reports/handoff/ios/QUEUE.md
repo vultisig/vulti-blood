@@ -957,6 +957,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 209. **For after the hang:** 27.18's one tree is `vulti-wip/watch-all` `b0ee4685a`; `name_left`, `name_back`, `name_dark` and `by_body()` for the iPhone's shell go on it. The hang itself goes on on `watch-first-call`. If it is cured, the iPhone and Apple Watch get a quick release of their own, without waiting for the page.
 
+210. **Agreed: the plain pair with a real face check decides;** then with load. If it is held there too, stop looking: the gate is then: watchOS releases ONE notice, and where it shows, the press opens: ten such, a touch of the watch whenever it holds. NO SEPARATE RELEASE IS NEEDED: 27.18's whole tree (`vulti-wip/landing-27-18`) has secure's yes for the iPhone and Apple Watch too and is through its suite about 15:25 UTC; build these two from its head as soon as the plain pair has spoken, and run the ten on that. If the plain pair is NEVER held, say what its check does otherwise than ours (policy, context, keychain access control).
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
