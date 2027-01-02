@@ -15,7 +15,7 @@ targets:
   VultiFace:
     type: app-extension
     platform: watchOS
-    sources: [{ path: "${HERE}/Face.swift" }]
+    sources: [{ path: "${HERE}/Face.swift" }, { path: "${HERE}/PrivacyInfo.xcprivacy", buildPhase: resources }]
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: "${FACE_ID}", MARKETING_VERSION: "${VERSION}", CURRENT_PROJECT_VERSION: "${BUILD}", SWIFT_VERSION: "5.0", SWIFT_OPTIMIZATION_LEVEL: "-Osize", SKIP_INSTALL: YES } }
     info: { path: Info.plist, properties: { CFBundleDisplayName: Vulti, CFBundleShortVersionString: $(MARKETING_VERSION), CFBundleVersion: $(CURRENT_PROJECT_VERSION), NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension } } }
     scheme: {}
