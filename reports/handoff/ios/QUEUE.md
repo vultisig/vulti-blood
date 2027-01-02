@@ -748,6 +748,12 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
      - (a) *By reading alone:* does the profile that the phone's build of 110 uses for the app itself hold `com.apple.developer.associated-domains` and `com.apple.developer.networking.HotspotConfiguration`? (`security cms -D -i` on the app's `embedded.mobileprovision`; the two names with yes or no, nothing else of the file.) If either is missing, 112's build cannot be signed under the released name, and the branch stays out of 27.8 until the owner has a profile made anew.
      - (b) *In the simulator, over 26.9's session, a link that STARTS the app:* what `scene.session.configuration.delegateClass` and `.name` say, and the names of the keys in the `options` of `willFinishLaunchingWithOptions`. A log line in a scratch build is enough. It tells whether such a link can be saved at all.
 
+114. **`Assets.car` is 4,518,664 bytes, and all that goes in is ONE picture of 135,665 bytes: a fifth of the app.** Very good finding in 109. After 110 and 27.7's list, some minutes, no app built:
+     - `assetutil --info Assets.car`: for each entry its name, idiom, scale, pixels, encoding, compression and `SizeOnDisk`. Write the table.
+     - Then `actool` alone on the same `Assets.xcassets`, as `ios/ui_shell/build.sh` line 131 calls it, four ways, bytes of each: as now; with `--optimization space` (Xcode's `ASSETCATALOG_COMPILER_OPTIMIZATION: space`); with the icon as RGB without an alpha channel; both. Look at the icon of the smallest with your own eyes at 1024 and 60 pixels beside today's: no difference may be seen.
+     - The smallest that looks the same goes into 27.8 if it is known by 09:45 UTC, one line in `ios/lab/project.yml` and `build.sh`; else 27.9. Name it here; landing takes it.
+     - Head 1 in 109 is good so far: after start, unlock, AutoFill and share in the simulator, write YES, and landing joins it. Strip before signing is shown by the next signed build, no stop now.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
