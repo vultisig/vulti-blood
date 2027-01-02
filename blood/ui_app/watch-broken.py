@@ -104,6 +104,8 @@ COPIES = [
     ("a yes does not set it back", W, "            s.system.watch.notices = []\n            s.system.wrist.counted = true\n            s.screen", "            if !BROKEN { s.system.watch.notices = [] }\n            s.system.wrist.counted = true\n            s.screen", None),
     ("one that was taken off counts among the three", W, 'said == "wrist" || said == "locked"', '(said == "wrist" || said == "locked") && !BROKEN', None),
     ("one that a silent watch did not show counts among the three", W, ' || said == "silent" {', ' || (said == "silent" && !BROKEN) {', None),
+    ("the notice stands again, and the page does not say so", W, "        .Shown => s.system.wrist.off = .Nothing\n", "        .Shown => if !BROKEN { s.system.wrist.off = .Nothing }\n", None),
+    ("any word is taken for that", E, 'word_of(m[HEAD..], ["shown"]) == "shown" {', 'word_of(m[HEAD..], ["shown"]) == "shown" || (BROKEN && m.len() > HEAD) {', None),
     ("two codes have one mark", W, "called_for != want { code_anew(mut s) }", "called_for != want && !BROKEN { code_anew(mut s) }", None),
     ("the other device opens it, and an iPhone calls its watch once more", W, "s.system.watch.call = 0; s.system.watch.phone[0].let_go(); end_kept", "if !BROKEN { s.system.watch.call = 0 }; s.system.watch.phone[0].let_go(); end_kept", None),
     ("a login that is left keeps its notice", E, "{ if !p.coding.is_empty() { p.press_over() }; p.stop_code() }", "{ if !p.coding.is_empty() && !BROKEN { p.press_over() }; p.stop_code() }", None),

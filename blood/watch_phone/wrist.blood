@@ -61,6 +61,8 @@ pub enum News {
     NoUnlock
     /// A watch holds the ask for its wearer's tap: up to `HELD`, so what else opens the vault is shown beside it.
     Held
+    /// Its notice had gone as the watch was taken off or locked, and stands again.
+    Shown
     /// Before `NoUnlock`: the wearer of a watch that held the ask said no to it, or let it run out there.
     Refused
     /// SECRET, the caller's to wipe: the whole code in the core's frame (`mac.wire.In.totp`). Not a `Totp`: a short text lies in its value, and one
@@ -92,11 +94,11 @@ pub enum News {
 /// `more`: `why` beside the reason "locked", from 27.16 on. "press" says nothing of the watch.
 fn missed(why: str, more: str) -> Miss { if why == "far" { .Far } else if why == "locked" { if more == "wrist" { .NotWorn } else if more == "locked" { .Locked } else { .Closed } } else if why == "epoch" { .Old } else { .Refused } }
 
-/// `why` of an unsealed word; "": none, or not one of those that there are.
-fn word_of(b: [u8]) -> str {
+/// `why` of an unsealed word, one of those that there are; "": none.
+fn word_of(b: [u8], all: [str]) -> str {
     if b.is_empty() || b.len() > 256 { return "" }
     let w = try { app.link.read(b)?.maybe("why") ?? "" } catch { app.call.Fault { .. } => "" }
-    one_of(w, ["no", "over", "wrist", "locked"])
+    one_of(w, all)
 }
 fn one_of(w: str, all: [str]) -> str { for k in all { if w == k { return k.clone() } }; "" }
 
@@ -417,7 +419,7 @@ pub fn Phone.heard(mut p: Phone, m: [u8], now: u64) needs { Own, key_shares.Vc }
         // "Cancel" on "Be a co-signer"; of one that held an ask: what became of its notice. The word beside it came outside a session: it is for the page alone, and no ask goes
         // more often for it than after a plain no. An older watch has none, and by its time alone one that ran out is told from a no.
         6 => {
-            let word = word_of(m[HEAD..])
+            let word = word_of(m[HEAD..], ["no", "over", "wrist", "locked"])
             let over = if word.is_empty() { p.noticed && now + RAN_OUT >= p.noticed_at + HELD } else { word != "no" }
             if !p.unlocking.is_empty() || p.between { p.why = word.clone() }
             if p.held && p.noticed && over {
@@ -439,6 +441,12 @@ pub fn Phone.heard(mut p: Phone, m: [u8], now: u64) needs { Own, key_shares.Vc }
         },
         // Nothing but more time, once for an ask: this comes outside a session, so anybody on the link could say it, and again and again.
         7 => {
+            // The notice that had gone as the watch was taken off or locked stands again. Outside a session, so for the page's words alone: no time begins anew by it, and with no
+            // ask under way it is nothing.
+            if word_of(m[HEAD..], ["shown"]) == "shown" {
+                if p.held && !p.unlocking.is_empty() && !p.unlocking[0].ask.is_empty() { p.why = ""; p.miss = .NoAnswer; p.news.push(.Shown) }
+                return
+            }
             if !p.held { p.news.push(.Held) }
             p.held = true
             // It has the ask already: its wearer sees it.

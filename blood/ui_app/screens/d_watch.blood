@@ -964,6 +964,7 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
             s.system.wrist.counted = true
             s.screen = .System { screen: .WatchOpened { title: s.words.with("Unlocked with {0} ({1})", [name.clone(), if near == "uwb" { "UWB" } else { "Bluetooth" }]) } }
         }
+        .Shown => s.system.wrist.off = .Nothing
         .Held => { if s.system.watch.phone[0].noticed { count_notice(mut s) }; beside_held(mut s) }
         // A late one too: it is not asked again for this press.
         // "Declined" stands on the page where the watch said a no. One that ended the ask with no word is not asked again for this press either, and the page says what comes next.
