@@ -26,7 +26,7 @@ index 1ef8697..44d07a3 100644
          // `health`: only password health and the breach check.
          else if (args.firstOrNull() == "health") healthTest()
 diff --git a/android/engine-test/WatchTests.kt b/android/engine-test/WatchTests.kt
-index 654f49b..2297dae 100644
+index 654f49b..19adb51 100644
 --- a/android/engine-test/WatchTests.kt
 +++ b/android/engine-test/WatchTests.kt
 @@ -32,10 +32,12 @@ private class TestWatch(val name: String = "Al's watch", make: (WatchLink, NearR
@@ -43,9 +43,12 @@ index 654f49b..2297dae 100644
      @Volatile var says: String? = name
      @Volatile var declined = false
      val asked = LinkedBlockingQueue<String>()
-@@ -48,6 +50,10 @@ private class TestWatch(val name: String = "Al's watch", make: (WatchLink, NearR
+@@ -46,8 +48,12 @@ private class TestWatch(val name: String = "Al's watch", make: (WatchLink, NearR
+         override fun ask(host: String): String? { asked.put(host); return says }
+         override fun joined(error: Throwable?) { joined.put(error ?: "ok") }
          override fun changed() {}
-         override fun event(e: CosignerServe.Event) { events.put(e) }
+-        override fun event(e: CosignerServe.Event) { events.put(e) }
++        override fun event(e: CosignerServe.Event) { if (e !== CosignerServe.Event.Pieces) events.put(e) }
          override val foreground get() = front
 +        // Said at each meeting in every test here: the released app's phone, which this is, leaves it aside.
 +        override val alerts get() = true
@@ -195,7 +198,7 @@ index 654f49b..2297dae 100644
  
      // ---- phone + watch + code: a new one-device vault, the code still held here ----
      val m = Device("Pixel Watcher", net)
-@@ -143,6 +281,367 @@ fun watchTest(net: LocalNet) {
+@@ -143,6 +281,394 @@ fun watchTest(net: LocalNet) {
      t.watchLink.here()
      check(eventually { t.phone.connected == 6 } && unlock("wrist")?.also { it.lock() } != null, "watch: and the phone offers again when the watch app is back")
  
@@ -313,6 +316,33 @@ index 654f49b..2297dae 100644
 +        val (id, _) = seen.asks.next()
 +        open(h, id)
 +        check(out.next() is VaultSession, "watch held: the ask after it is answered by the tap as any other")
++        t.only = null
++    }
++    run {
++        // A phone of ours: as the press has its yes it says that it is over, and then, with the vault open, sends the pieces.
++        fun field(of: Any, name: String): Any = of.javaClass.getDeclaredField(name).let { it.isAccessible = true; it.get(of) }
++        fun say(m: Map<String, Any?>) = (field(field(t.phone, "session"), "ch") as Channel).send(m)
++        val kept = t.watch.store.all().single()
++        fun piece(secret: String) = mapOf("t" to "cosign_pieces", "vault_key" to B64.encode(kept.vaultKey), "mark" to kept.mark,
++            "pieces" to kept.pieces.map { (k, v) -> mapOf("entry" to k, "totp" to codePieceJson(v.copy(secret = secret))) })
++        fun now() = t.watch.store.all().single().pieces.values.single().secret
++        fun yes(of: String) {
++            val (h, seen) = closed(); t.events.clear(); t.reach(true)
++            waitFor("the held session") { t.phone.connect(); t.phone.connected == 6 }
++            say(mapOf("t" to "cosign_unlock", "id" to "1", "of" to of, "ends" to 60_000, "mark" to kept.mark, "challenge" to B64.encode(kept.challenges[0])))
++            val (id, _) = seen.asks.next(); open(h, id)
++            check(t.events.next() === CosignerServe.Event.Unlocked, "watch pieces: the press is answered")
++        }
++        val was = now()
++        yes("q1")
++        say(mapOf("t" to "bye", "of" to "q1")); say(piece("JBSWY3DPEHPK3PXA"))
++        check(eventually { now() == "JBSWY3DPEHPK3PXA" } && t.watch.connected, "watch pieces: what the phone sends after an unlock by the notice is kept")
++        say(mapOf("t" to "bye", "of" to "q0"))
++        check(eventually { !t.watch.connected }, "watch pieces: a word of another press ends the session as before")
++        yes("q2")
++        say(mapOf("t" to "bye")); try { say(piece("JBSWY3DPEHPK3PXB")) } catch (e: Exception) { /* closed already */ }
++        check(eventually { !t.watch.connected } && now() == "JBSWY3DPEHPK3PXA", "watch pieces: and one of no press")
++        t.watch.store.save(kept); check(now() == was, "watch pieces: as it was")
 +        t.only = null
 +    }
 +    // The press on the notice: what it allows.
@@ -1159,7 +1189,7 @@ index d6e6d21..b1a874b 100644
      fun stop(vaultKey: ByteArray) {
          val mark = try { store.find(vaultKey)?.mark } catch (e: Exception) { null }
 diff --git a/android/vault/src/main/java/com/vulti/engine/Cosigner.kt b/android/vault/src/main/java/com/vulti/engine/Cosigner.kt
-index 4d4dfb3..2e68d3c 100644
+index 4d4dfb3..3bc2336 100644
 --- a/android/vault/src/main/java/com/vulti/engine/Cosigner.kt
 +++ b/android/vault/src/main/java/com/vulti/engine/Cosigner.kt
 @@ -333,12 +333,17 @@ interface CosignerSecrets {
@@ -1214,25 +1244,48 @@ index 4d4dfb3..2e68d3c 100644
      /** The nearby check with the device on [s]: "uwb", "ble", or null (not near). Blocks for at most [NearCheck.LIMIT_MS]. */
      fun near(s: CosignSession): String?
  }
-@@ -447,6 +469,8 @@ object CosignerServe {
+@@ -447,6 +469,10 @@ object CosignerServe {
          object Code : Event()
          /** It did not answer: [reason] as in `cosign_none`. */
          class Refused(val reason: String) : Event()
++        /** A phone's pieces of the codes are kept. */
++        object Pieces : Event()
 +        /** The vault's colour on its owner's phone ([HomeColour]), said with each ask. */
 +        class Coloured(val account: String, val colour: String) : Event()
      }
  
      private val asks = setOf("cosign_unlock", "cosign_code", "cosign_pieces", "cosign_enroll", "bye")
-@@ -477,7 +501,7 @@ object CosignerServe {
+@@ -463,11 +489,14 @@ object CosignerServe {
+      * that names a vault not kept here is refused, never answered by another.
+      */
+     fun run(s: CosignSession, store: CosignerStore, states: () -> List<CosignerState>, conditions: CosignConditions, event: (Event) -> Unit = {}) {
++        // The presses that had their yes on this session.
++        val yes = ArrayList<String>()
+         while (true) {
+             val m = try { s.next { it.type in asks }!! } catch (e: Throwable) { s.ch.close(); return }
+             try {
+                 when (m.type) {
+-                    "bye" -> { s.ch.close(); return }
++                    // Said of a press that has its yes, it ends that press alone: the phone opens its vault now, and sends the pieces next.
++                    "bye" -> if (m["of"] !in yes) { s.ch.close(); return }
+                     "cosign_enroll" -> s.ch.send(try {
+                         mapOf("t" to "cosign_saved", "epoch" to again(m, s.ch.session.peerIdentity(), store).epoch)
+                     } catch (e: Exception) {
+@@ -475,10 +504,11 @@ object CosignerServe {
+                         mapOf("t" to "cosign_refused", "reason" to (e.message ?: "refused"))
+                     })
                      // A locked device reads nothing: the pieces wait for the next session.
-                     "cosign_pieces" -> piecesFor(m, states())?.let { st -> store.save(st.with(piecesOf(m, st.id), Cosign.mark(m["mark"]) ?: st.mark)) }
+-                    "cosign_pieces" -> piecesFor(m, states())?.let { st -> store.save(st.with(piecesOf(m, st.id), Cosign.mark(m["mark"]) ?: st.mark)) }
++                    "cosign_pieces" -> piecesFor(m, states())?.let { st -> store.save(st.with(piecesOf(m, st.id), Cosign.mark(m["mark"]) ?: st.mark)); event(Event.Pieces) }
                      else -> {
 -                        val reply = answer(m, states(), s, conditions) { st, mark -> st.with(st.pieces, mark).also { store.save(it) } } ?: continue
 +                        val reply = answer(m, states(), s, conditions, { st, c -> event(Event.Coloured(st.account, c)) }) { st, mark -> st.with(st.pieces, mark).also { store.save(it) } } ?: continue
                          s.ch.send(reply)
++                        if (reply.type != "cosign_none") (m["of"] as? String)?.takeIf { it.length in 1..64 }?.let { yes.add(it); if (yes.size > 8) yes.removeAt(0) }
                          event(when (reply.type) {
                              "cosign_partial" -> Event.Unlocked
-@@ -501,7 +525,7 @@ object CosignerServe {
+                             "cosign_piece" -> Event.Code
+@@ -501,7 +531,7 @@ object CosignerServe {
      }
  
      /** [bind]: a vault enrolled before marks hears its mark for the first time: kept with it from then on. */
@@ -1241,7 +1294,7 @@ index 4d4dfb3..2e68d3c 100644
                         bind: (CosignerState, String) -> CosignerState = { st, _ -> st }): JsonObject? {
          val ask = m["id"] as? String ?: return null
          fun none(reason: String) = mapOf("t" to "cosign_none", "id" to ask, "reason" to reason)
-@@ -519,6 +543,7 @@ object CosignerServe {
+@@ -519,6 +549,7 @@ object CosignerServe {
              }
              // No mark (an owner from before marks): the only vault here; with two, the one vault that keeps this entry, or none.
              else all.singleOrNull() ?: all.filter { it.pieces.containsKey(m["entry"] as? String) }.singleOrNull() ?: return none("none")
@@ -1249,7 +1302,7 @@ index 4d4dfb3..2e68d3c 100644
          if (challenge != null) {
              // Its mark is another vault's here: the ask is not what it says. (A mark that is no vault's here may be
              // the decoy's, which this device does not know; and no mark is bound by an unlock.)
-@@ -527,10 +552,12 @@ object CosignerServe {
+@@ -527,10 +558,12 @@ object CosignerServe {
              if ((m["epoch"] as? Number)?.toLong()?.let { it != st.epoch } == true) return none("epoch")
          }
          val piece = if (unlock) null else st.pieces[m["entry"] as? String] ?: return none("none")
@@ -1804,7 +1857,7 @@ index 4070be1..b5fb55c 100644
  private fun BoxScope.Question(line: String, sign: Int, yes: String, back: Color, front: Color, no: () -> Unit, act: () -> Unit) {
      BackHandler(onBack = no)
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
-index fccefbf..8b402f9 100644
+index fccefbf..026e753 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 @@ -10,6 +10,7 @@ import android.content.pm.PackageManager
@@ -2147,7 +2200,7 @@ index fccefbf..8b402f9 100644
 +
 +    /** On the engine's thread: what the press allowed has its answer, a yes or a no, and that was all. */
 +    private fun answered(e: CosignerServe.Event) {
-+        if (e is CosignerServe.Event.Coloured) return
++        if (e is CosignerServe.Event.Coloured || e === CosignerServe.Event.Pieces) return
 +        turn.answered()
 +        if (e === CosignerServe.Event.Unlocked || e === CosignerServe.Event.Code) { Wake.pace(app).given(); Wake.used(app) }
 +        val p = only ?: return
@@ -2195,11 +2248,12 @@ index fccefbf..8b402f9 100644
          main.postDelayed({ clear(6) }, 2_000)
      }
  
-@@ -193,11 +452,12 @@ class WatchModel private constructor(private val app: Context) {
+@@ -193,11 +452,13 @@ class WatchModel private constructor(private val app: Context) {
      private fun event(e: CosignerServe.Event) {
          when (e) {
              CosignerServe.Event.Unlocked -> help(tr("Unlocked"))
 +            is CosignerServe.Event.Coloured -> { colours.edit().putString(e.account, e.colour).apply(); refresh() }
++            CosignerServe.Event.Pieces -> Unit
              CosignerServe.Event.Code -> help(tr("Code sent"))
              is CosignerServe.Event.Refused -> when (e.reason) {
                  "far" -> refused(phone?.let { tr("Too far from {0}", it) } ?: tr("Too far from your phone"))
@@ -2209,7 +2263,7 @@ index fccefbf..8b402f9 100644
              }
          }
      }
-@@ -219,15 +479,37 @@ class WatchModel private constructor(private val app: Context) {
+@@ -219,15 +480,37 @@ class WatchModel private constructor(private val app: Context) {
      /** Stop being a co-signer: the share goes. */
      fun stop(h: Helps) {
          trouble = null; helped = null

@@ -68,7 +68,7 @@ jobs:
           mkdir /tmp/w && cp /tmp/old/*.apk /tmp/old/bond.jar /tmp/ours/*.apk /tmp/w/; cp /tmp/prev/*.apk /tmp/w/ || true; sha256sum /tmp/w/*; sudo chmod 666 /dev/kvm; e=checks/ci/emulator.sh
           $e get /tmp/a 35w 36d; export CORES=2 RAM=3072; SCREEN=454x454x320 $e boot /tmp/a 35w 5554 & SCREEN=720x1600x280 CORES=2 RAM=3072 $e boot /tmp/a 36d 5556 & wait; free -m | sed -n 2p
       - name: The walk
-        run: git log -1 --format=%H; PART=many ADB=/tmp/a/sdk/platform-tools/adb checks/wear/takeover/walk.sh /tmp/w
+        run: git log -1 --format=%H; PART=pieces ADB=/tmp/a/sdk/platform-tools/adb checks/wear/takeover/walk.sh /tmp/w
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with: { name: seen, path: /tmp/w/seen, retention-days: 3 }

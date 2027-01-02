@@ -43,6 +43,7 @@ tapped() { # the one press: the notice, which the watch shows by itself, and its
     b=$(where '^(Unlock|Send code)$'); [ -n "$b" ] && say "    the button is on the notice at once" || { w "input tap $at; sleep 1"; front_ && { wrong "$1: a tap beside the button opens the app"; return 1; }; b=$(where '^(Unlock|Send code)$'); }
     [ -n "$b" ] || { words; return 1; }; w "input tap $b; sleep 1.5"; front_ && { right "$1: Unlock pressed on the notice: the app is open"; return 0; }; words; return 1; }
 on $WA shell dumpsys battery unplug > /dev/null   # a watch on its charger shows a notice otherwise
+if [ "${PART:-}" = pieces ]; then . "$(dirname "$0")/pieces.sh"; finish; fi
 if [ "${PART:-}" = many ]; then . "$(dirname "$0")/many.sh"; finish; fi
 if [ "${PART:-}" = one ]; then . "$(dirname "$0")/one.sh"; finish; fi
 if [ "${PART:-}" = two ]; then . "$(dirname "$0")/two.sh"; finish; fi
