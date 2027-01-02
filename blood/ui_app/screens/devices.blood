@@ -25,7 +25,7 @@ fn lost_card(s: App, mut v: ui.View<Msg>, d: app.devices.Row, c: app.look.Ink) {
             say_button(s, mut v, "replace", "Replace device", .Link, true, c, .Sharing { msg: .Replace { id: d.id } })
             say_button(s, mut v, "have", "I still have it", .Link, !s.sharing.busy, c, .Sharing { msg: .StillHave { id: d.id } })
         }
-        let watch = app.system.watch_line(s)
+        let watch = app.system.watch_line_lost(s)
         if !watch.is_empty() { app.look.wrap(mut v, "watch", watch, app.look.CALLOUT, c.soft) }
     }
 }

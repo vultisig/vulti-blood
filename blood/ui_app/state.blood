@@ -768,6 +768,7 @@ pub fn App.close(mut s: App) {
     // The toolkit took the copy at the end of the turn it was asked in; what is on the clipboard has its minute.
     if s.clip is .Some(cell) { cell.clear() }
     app.system.setup_over(mut s)
+    app.system.quiet_over(mut s)
     s.stop()
     s.end_proof()
     s.came_from = .None
