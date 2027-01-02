@@ -287,6 +287,7 @@ one check: a no leaves its mark~app/state.blood~s/^    s.check_asked = 0$//~an u
 one check: the CSV asks nothing~app/groups/sharing.blood~s/{ s.check_csv() }/{ begin(mut s, .Csv) }/~the passwords as a CSV have
 one check: the CSV goes by the last one~app/flow.blood~s/then: .Csv { opening }, counts: false }/then: .Csv { opening }, counts: s.check_holds(false) }/~the passwords as a CSV have
 one check: a yes for another opening is taken~app/groups/sharing.blood~s/if s.open.there() \&\& s.openings == opening {/if s.open.there() {/~the passwords as a CSV have
+one check: a run that was left leaves its yes~app/work.blood~s/ \&\& !s.open.there() { s.check_at = 0; app.device.Keys.let_go() }/ \&\& !s.open.there() { app.device.Keys.let_go() }/~a watch that is removed
 one check: a new key for itself goes by the last one~app/screens/d_export.blood~s/let counts = removing != 0 \&\& s.check_holds(true)/let counts = s.check_holds(true)/~a watch that is removed
 one check: what it was goes before the new key is made~app/screens/d_export.blood~s/^    if counts { s.keep_check() }$//~a watch that is removed
 Lock: what was looked at keeps the time of that reading~app/jobs.blood~s/app.kind_of_main(); app.places.even(); /app.kind_of_main(); /~neither of its two files
