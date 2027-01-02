@@ -247,8 +247,11 @@ final class Wrist {
     private synchronized void pause(int mine, long ms) { try { if (on && run == mine) wait(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
     private static void close(Closeable c) { if (c != null) try { c.close(); } catch (IOException e) { /* gone is gone */ } }
 
-    /** The vault has no watch any more: nothing of it stays. */
-    private void forget() { if (prefs().contains(LAST) || prefs().contains(ONCE_ASKED)) prefs().edit().clear().apply(); }
+    /** The vault has no watch any more: nothing of it stays. In the released app's place its address does: that app's other vault may have one. */
+    private void forget() {
+        if (Place.released(app)) { if (prefs().contains(ONCE_ASKED)) prefs().edit().remove(ONCE_ASKED).apply(); return; }
+        if (prefs().contains(LAST) || prefs().contains(ONCE_ASKED)) prefs().edit().clear().apply();
+    }
 
     private void letGo() {
         BluetoothSocket s;

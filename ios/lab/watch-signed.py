@@ -4,7 +4,8 @@ watch-signed.py app APP [--old APP]      is the signed iPhone app, with its two 
 
 The names are release/names.py's for this build (VB_TRIAL=upgrade, or REPLACES_RELEASED=yes, the owner's alone). A keychain item is found only by an app with the same
 team, id and groups as the one that stored it; the watch's share lies in the watch app's own group, which is its team and id. --old: the released app as it was built and
-signed: the same there, and a lower number. No person's name, no certificate and no device's number is written."""
+signed: the same there, and a lower number; of every other right that one has and the other has not it says so. A program with get-task-allow lets a debugger read its memory: it is
+said of each of the four, and refused where the released one was without. No person's name, no certificate and no device's number is written."""
 import datetime, plistlib, subprocess, sys
 from pathlib import Path
 sys.dont_write_bytecode = True; sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "release"))
@@ -34,10 +35,14 @@ def profiles():
             if groups and not set(groups) <= set(e.get(GROUPS, [])): why.append(f"without the app group {GROUP}")
             if fills and e.get(FILL) is not True: why.append("without AutoFill")
             if any(not any(g == k or g.endswith("*") and k.startswith(g[:-1]) for g in e.get(KEYS, [])) for k in keys or [whole]): why.append("not for its keychain groups")
-            found[what].append(why)
+            # A store's goes onto no phone directly; an ad hoc one does, as a development one, if the device is in it.
+            kind = "development" if e.get("get-task-allow") is True else "every device's" if d.get("ProvisionsAllDevices") else "ad hoc" if d.get("ProvisionedDevices") else "a store's"
+            if kind != "development": why.append(f"it is {kind}, and this build is signed for development" + (": such an app goes onto no phone directly" if kind == "a store's" else ""))
+            if what == "the watch app" and kind == "development": general = said.endswith("*"); kind += ", the team's general one" if general else ", its own"
+            found[what].append((kind, why))
     for what, tail, *_ in PARTS:
-        good = sum(not w for w in found[what]); print(f"profiles: {what}, {ID}{tail}: {good} that fit" + "".join(f"; one {', '.join(w)}" for w in found[what] if w))
-        if not good: bad.append(f"no profile of {TEAM} for {ID}{tail} on this Mac")
+        good = sum(not w for _, w in found[what]); print(f"profiles: {what}, {ID}{tail}: {good} that fit" + "".join(f"; {k}" + (f", does not fit: {', '.join(w)}" if w else "") for k, w in found[what]))
+        if not good: bad.append(f"no development profile of {TEAM} for {ID}{tail} on this Mac")
 
 
 def signed(at):
@@ -46,6 +51,11 @@ def signed(at):
     try: may = plistlib.loads(run("codesign", "-d", "--entitlements", "-", "--xml", str(at)).stdout)
     except Exception: may = {}
     return (team or ["none"])[0], may
+
+
+def order(number):
+    """A build's number as the system compares it: up to three whole numbers, one after the other (5406 < 5406.1 < 5407). None: it is none."""
+    p = str(number).split("."); return [int(x) for x in p + ["0"] * (3 - len(p))] if len(p) < 4 and all(x.isascii() and x.isdigit() for x in p) else None
 
 
 def look(app, old=None):
@@ -67,18 +77,25 @@ def look(app, old=None):
         if (groups or []) != may.get(GROUPS, []): say(f"has the app groups {may.get(GROUPS, [])}, not {groups or []}")
         if fills and may.get(FILL) is not True: say("may not fill in")
         if number is None: number = i.get("CFBundleVersion")
+        debug = may.get("get-task-allow") is True
+        print(f"signed: {what}: " + ("A DEBUGGER MAY ATTACH (get-task-allow, as every development signature)" if debug else "no debugger may attach"))
         if i.get("CFBundleVersion") != number: say(f"has the number {i.get('CFBundleVersion')}, and the app {number}")
         if not old: continue
         ids = {info(x).get("CFBundleIdentifier"): x for x in [old, *(old / "PlugIns").glob("*.appex"), *(old / "Watch").glob("*.app")]}
         was = ids.get(ID + tail)
         if not was: say(f"the released one has no {ID}{tail} (it has {sorted(k for k in ids if k)})"); continue
         wteam, wmay = signed(was)
+        if debug and wmay.get("get-task-allow") is not True: say("a debugger may attach to it, and not to the released one")
+        elif debug: print(f"signed: {what}: and so it is with the released one")
+        for k in sorted(set(wmay) | set(may)):
+            if k not in (KEYS, GROUPS, "application-identifier", "com.apple.developer.team-identifier", "get-task-allow") and wmay.get(k) != may.get(k):
+                print(f"signed: {what}: {k} is {may.get(k, 'not there')}, and in the released one {wmay.get(k, 'not there')}")
         for k, a, b in (("team", wteam, team), ("id", wmay.get("application-identifier"), may.get("application-identifier")), ("keychain groups", wmay.get(KEYS, [])[:1] or [wmay.get("application-identifier")], mine[:1] or [may.get("application-identifier")]),
                         ("app groups", wmay.get(GROUPS, []), may.get(GROUPS, []))):
             if a != b: say(f"its {k}: {b}, and of the released one {a}")
         gone = sorted(set(wmay.get(KEYS, [])) - set(mine) - {whole})
         if gone: say(f"can no longer read {gone}")
-        if not str(info(was).get("CFBundleVersion", "")).isdigit() or not str(number).isdigit() or int(info(was)["CFBundleVersion"]) >= int(number): say(f"its number {number} is not above the released one's {info(was).get('CFBundleVersion')}")
+        if not (order(info(was).get("CFBundleVersion")) and order(number) and order(info(was)["CFBundleVersion"]) < order(number)): say(f"its number {number} is not above the released one's {info(was).get('CFBundleVersion')}")
     if not bad: print(f"signed: the app, AutoFill, Share and the watch app are {ID}{{,.autofill,.share,.watch}} of {TEAM}, number {number}, with their groups" + ("; as the released one" if old else "; NOT compared with the released one (--old)"))
 
 

@@ -34,7 +34,7 @@ test "Fitted menu rows keep their full translated name, role and target" {
             if n.id != heading.bits && n.id != item.bits { continue }
             let name = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
             if n.id == heading.bits { assert name == title && n.role == 6 }
-            else { assert name == choice && n.role == 69 }
+            else { assert name == "$choice, 0" && n.role == 69 }
             found += 1
         }
         assert found == 2

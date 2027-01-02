@@ -65,7 +65,7 @@ pub const SPEC: [Want; 150] = [
     Want { screen: "a menu to add", role: ITEM, name: "Login", at: "VaultViews 145" },
     Want { screen: "a menu to add", role: ITEM, name: "Import Codes…", at: "VaultViews 152" },
     Want { screen: "a menu to add", role: ITEM, name: "How to import", at: "VaultViews 153" },
-    Want { screen: "a menu to sort", role: ITEM, name: "Name", state: ui.SELECTED, at: "VaultViews 565" },
+    Want { screen: "a menu to sort", role: ITEM, name: "Name, {}", state: ui.SELECTED, at: "VaultViews 565" },
     Want { screen: "a menu to show", role: ITEM, name: "All{}", state: ui.SELECTED, at: "VaultViews 580" },
     // a login
     Want { screen: "a login", role: HEADING, name: "amber.example", at: "VaultViews 1062" },

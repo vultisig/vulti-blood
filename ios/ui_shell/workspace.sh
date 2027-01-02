@@ -31,7 +31,7 @@ git -C "$BLOOD_SRC" cat-file -e "$UI_REV:pkg/ui/ios/BloodView.m" 2>/dev/null || 
 }
 export BLOOD_SRC UI_REV
 # The stand-ins of core/, not the Mac's: VB_FOR is what the app's own script asks.
-# The shared screens already have the red palette. VB_LOOK can apply an optional
+# VB_LOOK can apply an optional
 # palette patch to this workspace alone, with paths relative to the repository.
 look=${VB_LOOK:-none}
 mkdir -p "$to"
