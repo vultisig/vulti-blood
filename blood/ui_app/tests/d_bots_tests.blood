@@ -641,7 +641,7 @@ test "a bot's Logins on its page and what they open, at every size of the window
         let out = app.d_agent_tests.cut_off(k)
         if !out.is_empty() { wrong.push("${size.0} by ${size.1}, the section: $out") }
         let t = std.text.join(all, "|")
-        for want in ["Ask first", "Always available", "2 logins", "Using 1 logins until 15:40", "End access", "asks you before it gets a password."] { if !t.contains(want) { wrong.push("${size.0}: no $want in $t") } }
+        for want in ["Ask first", "Always available", "2 logins", "Using 1 logins until 15:40", "End access", "asks before it gets a password."] { if !t.contains(want) { wrong.push("${size.0}: no $want in $t") } }
         for page in [app.system.Page.BotAlways { member: "bot" }, app.system.Page.BotGrant { id: "g" }] {
             let s = staged(3, false)
             s.path.push(.System { page: page.clone() })
