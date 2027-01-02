@@ -3692,6 +3692,8 @@ fn offers_out(mut t: app.two_tests.Two, arrives: u8) -> u64 needs { key_shares.V
 fn message_of(n: u8) -> std.bytes.Bytes { let b = std.bytes.Bytes.new(); b.push_byte(5); b.push_byte(n); b }
 test "an iPhone's messages go one behind the other with no wait for a receipt, eight at most; one that did not arrive takes none of the others with it; a phone whose system asks for one at a time gives one" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
         let p = app.wrist.Phone.new("Ada's iPhone", 1000)
         for n in 0..10u8 { p.push(message_of(n), [], false) }
         assert p.next_message() is .Some(m) && m[1] == 0 && p.next_message().is_none()
@@ -3709,6 +3711,7 @@ test "an iPhone's messages go one behind the other with no wait for a receipt, e
         p.delivered(true, 5)
         p.push(message_of(11), [], false)
         assert p.next_message() is .Some(m) && m[1] == 11
+        t.end()
     } catch { e => app.devices_tests.told(e) } }
 }
 
