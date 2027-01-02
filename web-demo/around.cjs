@@ -272,7 +272,7 @@ module.exports = ({ check, save, holdUp, APP }) => {
       await vault(t, 'First'); await save(t, 'laptop', 'amber.example'); await until('phone', 'amber.example'); await lock(); await p.waitForTimeout(1500)
       // Begun and left again: the first is there as it was.
       await go('laptop', 'Add another vault', 'Add vault', 'Teal', 'Done'); await until('laptop', 'Choose your setup'); await shot('begun'); await talk(); await go('laptop', 'Cancel'); await sees('left half way, the first vault is back', 'laptop', /^locked.*Unlock/s); await sees('and another can still be added', 'laptop', /Add another vault/)
-      await go('phone', 'Add another vault', 'Scan', 'Gold', 'Done'); await until('phone', 'scanning | ')
+      await go('phone', 'Add another vault', 'Scan', 'Red', 'Done'); await until('phone', 'scanning | ')
       await go('laptop', 'Add another vault', 'Add vault', 'Teal', 'Done', 'This computer, a phone', 'Continue', 'Vault name'); await type('Second'); await click('laptop', 'Vault name again'); await type('Second'); await click('laptop', 'Create vault')
       await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('phone', 'emergency key')
       await click('phone', 'Saved on my other device'); await until('phone', 'Nothing here yet'); await click('laptop', 'Saved on my other device'); await until('laptop', 'Nothing here yet')
@@ -310,7 +310,7 @@ module.exports = ({ check, save, holdUp, APP }) => {
       await save(t, 'laptop', 'cedar.example'); await until('phone', 'cedar.example', 20000); check('and the two still sync', true)
       // A second vault, and the page loaded again while it is the one in use.
       await lock(); await p.waitForTimeout(1500)
-      await go('phone', 'Add another vault', 'Scan', 'Gold', 'Done'); await until('phone', 'scanning | '); await go('laptop', 'Add another vault', 'Add vault', 'Teal', 'Done', 'This computer, a phone', 'Continue', 'Vault name'); await type('Second'); await click('laptop', 'Vault name again'); await type('Second'); await click('laptop', 'Create vault')
+      await go('phone', 'Add another vault', 'Scan', 'Red', 'Done'); await until('phone', 'scanning | '); await go('laptop', 'Add another vault', 'Add vault', 'Teal', 'Done', 'This computer, a phone', 'Continue', 'Vault name'); await type('Second'); await click('laptop', 'Vault name again'); await type('Second'); await click('laptop', 'Create vault')
       await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('phone', 'emergency key'); await click('phone', 'Saved on my other device'); await until('phone', 'Nothing here yet'); await click('laptop', 'Saved on my other device'); await until('laptop', 'Nothing here yet')
       await save(t, 'laptop', 'birch.example'); await until('phone', 'birch.example'); await p.waitForTimeout(1200); await t.again()
       await sees('loaded again with two vaults: the other is offered', 'laptop', /Switch to Red vault/); await unlock(t, 'Second'); await until('phone', 'unlocked | '); await sees('the second, with its own login alone', 'laptop', /birch\.example(?!.*amber)/s)
