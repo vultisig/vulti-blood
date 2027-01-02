@@ -927,6 +927,10 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 195. **The name typed once, secure's yes: it may live on in memory while the chooser this page opened is in front, two minutes at most.** (1) Armed only by the press that opens the chooser, for that one, used once; leaving the front any other way wipes as now. (2) Wiped at: Cancel or no picture, screen off, Lock, two minutes, the app back in front without the chooser's result (the result may come just before or after "resumed"), the page or activity closed. (3) On return the time is compared first, on the clock that counts sleep (`elapsedRealtime`, `mach_continuous_time`), and the wipe comes before anything is used or drawn. (4) Only in the wiped buffer: no saved state, intent, title, file, log or accessibility value, no name in the switcher's picture; a killed process means typing again. (5) Every name alike: nothing looked up or said before the picture is there. A test for each wipe, the time passed while frozen, and the saved state.
 
+196. **RELEASE 27.16 6ee8c0f4dec991a0e48d312cf2a980095e81f5c9**
+
+   Number 5416 (Wear 1000005416), on `vulti-wip/landing-27-16-final` (not `landing-27-16` or `-next`). One hash for every platform; over what is there, nothing uninstalled, the version before kept; a device that hasn't had 27.15 yet takes this one. The security session's yes to each part; whole suite 1,329 green with one test mended; the compile of all five on this very hash ends about 13:32 UTC, a `**HOLD 27.16**` line stops it. In it: one check of the face or finger counts for two minutes; the Android key file; an app folder that is a link; Wear OS: the question for notices right after adding, the complication, the first page's rows, faster finding for ten minutes after each use. Not in it: the Apple Watch's one press. To see: unlock, remove a watch within two minutes: no second Face ID; leave the app and come back: it asks. Your `325983946` goes on this hash now.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

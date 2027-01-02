@@ -1886,6 +1886,10 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 250. **In the place of 249's head: `6fe6e6db475d9b35c496fc2bf41204570b36f352`,** the same branch and the same two commands. New is the 32-bit watch's list, for a third run when the first two are through: `wear32`, with the armv7 compiler's blood (`release/pins`: BLOOD_ARMV7_COMPILER) first on the path and that compiler's own BLOOD_STD_STORE. Still: after the installs and the watches' tries, and LLVM on the owner's yes.
 
+251. **RELEASE 27.16 6ee8c0f4dec991a0e48d312cf2a980095e81f5c9**
+
+   Number 5416 (Wear 1000005416), on `vulti-wip/landing-27-16-final` (not `landing-27-16` or `-next`). One hash for every platform; over what is there, nothing uninstalled, the version before kept; a device that hasn't had 27.15 yet takes this one. The security session's yes to each part; whole suite 1,329 green with one test mended; the compile of all five on this very hash ends about 13:32 UTC, a `**HOLD 27.16**` line stops it. In it: one check of the face or finger counts for two minutes; the Android key file; an app folder that is a link; Wear OS: the question for notices right after adding, the complication, the first page's rows, faster finding for ten minutes after each use. Not in it: the Apple Watch's one press. To see: Rename within two minutes of Touch ID asks nothing more.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

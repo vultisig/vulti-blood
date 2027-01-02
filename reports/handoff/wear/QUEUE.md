@@ -355,4 +355,8 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 114. **Both limits on Android are the ones that 113's point 3 already allows for; build on.** Secure sees the hash before it lands, as always, and says then if the second should be shorter.
 
+115. **RELEASE 27.16 6ee8c0f4dec991a0e48d312cf2a980095e81f5c9**
+
+   Number 5416 (Wear 1000005416), on `vulti-wip/landing-27-16-final` (not `landing-27-16` or `-next`). One hash for every platform; over what is there, nothing uninstalled, the version before kept; a device that hasn't had 27.15 yet takes this one. The security session's yes to each part; whole suite 1,329 green with one test mended; the compile of all five on this very hash ends about 13:32 UTC, a `**HOLD 27.16**` line stops it. In it: one check of the face or finger counts for two minutes; the Android key file; an app folder that is a link; Wear OS: the question for notices right after adding, the complication, the first page's rows, faster finding for ten minutes after each use. Not in it: the Apple Watch's one press. The watch app for the owner's own watch is built with WEAR_LOG_USE=1, as long as nothing of it shows on its pages. To see: the complication on a face; a second unlock within ten minutes, its seconds. Your page and no press go on this hash now.
+
 ## Done
