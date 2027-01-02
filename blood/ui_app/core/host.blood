@@ -24,6 +24,8 @@ pub enum Now {
     AppSettings
     /// Apple's Watch app, on the watch's own page, which has Available Apps. An iPhone alone has one. Yes: it was asked for.
     WatchApp
+    /// Android: the system's own question to turn Bluetooth on; `pair`: its page where a watch is paired. An iPhone has the app's own page for it.
+    Bluetooth { pair: bool }
     /// The code the running camera has seen: Text (SECRET), once; Yes: a passkey sign-in code, once; No. `on`: it looks for
     /// the next one then.
     CameraSees { camera: ui_shell.camera.Running, on: bool }
@@ -54,6 +56,8 @@ pub enum Now {
     /// Yes: nobody can see the main window, for it is minimised, covered whole, or behind a lock or a dark screen. No: it can be seen, or the
     /// system does not say. Asked once in each turn of a computer's window: a few microseconds.
     Hidden
+    /// Yes: the person hid the whole app (Hide Vulti, on a Mac). Not a window that is minimised or covered. No: it is not, or the system has no such thing.
+    PutAway
     /// The main window in front of other programs' and out of the task bar, for a question that waits minutes (`app.system.come_forward`). No: the system has no such
     /// thing, or does not let a program do it.
     ToFront
@@ -281,7 +285,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
         match ask {
             .Site { url } => if url.starts_with("https://") || url.starts_with("http://") { .Yes } else { .No }
             .Mail { url } => if url.lower().starts_with("mailto:") { .Yes } else { .No }
-            .SiteIn { .. } | .Finder { .. } | .CameraSettings | .AppSettings | .WatchApp | .Remind { .. } | .CameraView { .. } | .ToFront => .Yes
+            .SiteIn { .. } | .Finder { .. } | .CameraSettings | .AppSettings | .WatchApp | .Bluetooth { .. } | .Remind { .. } | .CameraView { .. } | .ToFront => .Yes
             .CameraSees { on, .. } => in_view(table, on)
             .Phone { .. } => .No
             .PhonePhoto => from_phone(table)
@@ -313,6 +317,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
             .Permits => try { .Text { text: std.sys.Fs.read_text("$root/permits")?.trim().clone() } } catch { _ => .No }
             .Joins => if (try { std.sys.Fs.exists("$root/joins")? } catch { _ => false }) { .Yes } else { .No }
             .Hidden => if (try { std.sys.Fs.exists("$root/hidden")? } catch { _ => false }) { .Yes } else { .No }
+            .PutAway => .No
             .ByProcessor => if (try { std.sys.Fs.exists("$root/by-processor")? } catch { _ => false }) { .Yes } else { .No }
             // Linux's own. Elsewhere this layer is a stand-in alone, and its clock stands.
             .Boot => if std.os.linux() {

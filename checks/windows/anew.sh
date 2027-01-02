@@ -18,7 +18,7 @@ files() { (cd "$v" && find . -type f \( -path '*main/*' -o -path '*slots/*' \) !
 sums() { (cd "$v" && find . -type f \( -path '*main/*' -o -path '*slots/*' \) ! -name '*.lock' ! -name unread -exec sha256sum {} + 2> /dev/null | cut -c1-64 | sort); }
 aside() { (cd "$v" && ls -d before-* 2> /dev/null | paste -sd' '); }
 LOOK='sleep\t2\nstate\ntree\nend\n' START='press\tStart anew on this device\nsleep\t0.5\ntype\tType START\tSTART\npress\tStart anew\nsleep\t3\nstate\ntree\nend\n'
-OPEN='wait\tlocked\t8\npress\tUnlock\nwait\tkeyopen\t3\ndrop\tpicture.png\nwait\temergencyopen\t20\ntype\tVault name\tblood test one\npress\tOpen\nwait\tunlocked\t10\nstate\nend\n'
+OPEN='wait\tlocked\t8\npress\tScan\nwait\tscanning\t3\ndrop\tpicture.png\nwait\temergencyopen\t20\ntype\tVault name\tblood test one\npress\tOpen\nwait\tunlocked\t10\nstate\nend\n'
 W="This vault's file on this device can't be read" NOT='The old files could not all be moved out of the way' WAY='Start anew on this device'
 c=; o=$t/o; v=$o; mkdir "$o"; walk make "$(sed 's/%/%%/g' "$root/blood/ui_app/scripts/create.txt")
 state

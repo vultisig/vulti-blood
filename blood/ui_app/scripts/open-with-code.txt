@@ -1,7 +1,5 @@
 wait	locked	8
-press	Unlock
-wait	keyopen	3
-press	Scan code
+press	Scan
 wait	scanning	3
 drop	code.png
 wait	emergencyopen	3

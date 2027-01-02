@@ -190,6 +190,12 @@ pub fn badge<Msg>(mut v: ui.View<Msg>, name: str, c: Ink) {
     }
 }
 
+/// Vulti's own gold, the app's icon's, light or dark. For a ground with white on it: as letters on a light page it would be too pale to read.
+pub fn brand() -> ui.Color { rgb(0xB78D4F) }
+
+/// What waits for the person, in every vault's colours: nearer to orange than the gold, which is Vulti's and the one thing to press.
+pub fn waits(c: Ink) -> ui.Color { rgb(if c.text.r > 0.5 { 0xFF9F0A } else { 0xC26000 }) }
+
 /// The two together, as most screens begin.
 pub fn badged<Msg>(mut v: ui.View<Msg>, sign: str, title: str, under: str, c: Ink) {
     v.col("top", ui.Box { gap: 14.0, align: .Center }) { mut v => badge(mut v, sign, c); guide(mut v, title, under, c) }

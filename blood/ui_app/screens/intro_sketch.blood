@@ -45,9 +45,37 @@ fn Sketch.pairing(mut art: Sketch, c: app.look.Ink, count: u8, joined: u8, phone
     }
 }
 
+/// The other device, this one and the watch, in one row: whichever of the two answers opens the vault. Without `other`: this one and its watch.
+fn Sketch.beside(mut art: Sketch, c: app.look.Ink, other: bool, sign: app.Beside, phone: bool) {
+    let here: f32 = if other { 140.0 } else { 90.0 }
+    let watch: f32 = if other { 236.0 } else { 190.0 }
+    if other {
+        art.linked(69.0,50.0,here-25.0,50.0)
+        art.orbit_ring(c,44.0,50.0,29.0,0.10)
+        art.medallion(c,44.0,50.0,24.0)
+        art.symbol(if phone { "laptopcomputer" } else { "iphone" },box(31.0,37.0,26.0,26.0),c.soft)
+    }
+    if sign == .Held { art.together(here+25.0,50.0,watch-25.0,50.0) } else { art.linked(here+25.0,50.0,watch-25.0,50.0) }
+    art.orbit_ring(c,here,50.0,29.0,0.28)
+    art.medallion(c,here,50.0,24.0)
+    art.symbol(if phone { "iphone" } else { "laptopcomputer" },box(here-13.0,37.0,26.0,26.0),c.primary)
+    art.orbit_ring(c,watch,50.0,29.0,if sign == .Gone { 0.10 } else { 0.28 })
+    if sign == .Searching {
+        art.send_dot(here+26.0,50.0,watch-26.0,50.0,0.0,0.45)
+        art.pulse(watch,50.0,32.0,0.40,1.0)
+    }
+    art.medallion(c,watch,50.0,24.0)
+    art.symbol("applewatch",box(watch-13.0,37.0,26.0,26.0),if sign == .Gone { c.soft } else { c.primary })
+}
+
 /// One short sequence per step. The real QR or picture is never part of it.
 pub fn Sketch.onboarding(mut art: Sketch,c: app.look.Ink,part: app.Intro,time: f32,phone: bool) {
     art.phase = std.num.clamp(time/1.15,0.0,1.0)
+    if part is .Watch { other,sign } {
+        if sign == .Searching { art.phase = std.num.clamp(time/app.WATCH_ROUND,0.0,1.0) }
+        art.beside(c,other,sign,phone)
+        return
+    }
     if part is .Pair { total,joined } { art.pairing(c,total,joined,phone);return }
     if part == .Second { art.pairing(c,2,1,phone);return }
     // A picture key is concealed inside the picture. During checking the

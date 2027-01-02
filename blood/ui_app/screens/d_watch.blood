@@ -8,8 +8,6 @@
 // "This device, a watch and a QR code" at setup is screens/d_watch_setup.blood.
 namespace app.system
 
-/// `awaitWatch`: how long an unlock waits for the link.
-const LINKING: u64 = 2500
 /// How long a closed watch app is called: Android's is on the air for it.
 const CALLED: u64 = 20000
 /// The app coming to the front calls the watch no more often than this.
@@ -85,10 +83,8 @@ pub struct Wrist {
     /// The open vault and the session in which a watch was set up again in vain: not twice in one.
     tried: Given = Given {}
     helping: Vec<HelpWatch> = []
-    /// The watch is asked to open `flow.stored`, and then the open vault while the person reads who opened it. `name`: the vault's. SECRET.
-    asking: bool = false, opened: u64 = 0, shown_at: u64 = 0, name: str = ""
-    /// Until when an unlock waits for the link, which is still being made (Android's); 0: it does not.
-    linking: u64 = 0
+    /// The watch is asked to open `flow.stored`, and then the open vault while the person reads who opened it.
+    asking: bool = false, opened: u64 = 0, shown_at: u64 = 0
     /// Android: the code, or this device's for another one, is on the screen already, and the watch is still called: it is asked when it comes (`later`),
     /// beside the other device's (`both`).
     later: bool = false, both: bool = false
@@ -110,10 +106,14 @@ pub struct Wrist {
     away: app.put_off.Kept = app.put_off.Kept {}, off_of: u64 = 0, off_since: u64 = 0, off_new: bool = false
     /// An ask of this unlock had no answer already: the page stays as it is at the next one.
     asked_before: bool = false
+    /// Android said no to seeing the watch already, and may not ask again: its Settings are left.
+    denied: bool = false
     /// It was looked for until the end.
     unfound: bool = false
     /// The last ask was refused on the watch: the page says so in place of "didn't answer".
     declined: bool = false
+    /// What an unlock's page keeps (d_watch_page.blood).
+    page: WatchPage = WatchPage {}
     /// The piece the watch was called for; once for each that comes up.
     called_for: str = ""
     /// The piece that the number of this press was made for: a question for another one, or a call, has a new one.
@@ -127,6 +127,10 @@ pub struct Wrist {
 }
 
 fn watch_now(s: app.App) -> u64 { s.system.watch.now }
+/// A no to being added.
+const NO: str = "Declined"
+/// The same from the link's side (blood/watch_phone), in its own word.
+fn is_no(why: str) -> bool { why == NO || why == "Denied" }
 fn say_no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: why.clone() } }
 
 // ------------------------------------------------------------------- may it
@@ -142,8 +146,6 @@ pub fn can_add_watch(s: app.App) -> bool {
 }
 /// A one-device vault that its watch opened: what changes its keys needs the code's share.
 pub fn wants_code(s: app.App) -> bool { s.open.there() && s.key_share == 0 && !s.system.cosign.rows.is_empty() && s.open.stored.one_device() }
-/// Unlock asks for the name first and then the watch (`askUnlock`), where a one-device vault opens with its key otherwise.
-pub fn watch_opens(s: app.App) -> bool { s.main_one && s.system.cosign.helped }
 /// Android: the link is for a watch that is being added, and it is its turn.
 pub fn watch_turned(s: app.App) -> bool { adding_watch(s) && (s.system.wrist.adding[0].way == .Watch || s.system.wrist.adding[0].way == .Part) }
 pub fn adding_watch(s: app.App) -> bool { !s.system.wrist.adding.is_empty() && !s.system.wrist.adding[0].quiet }
@@ -169,7 +171,7 @@ pub fn wrist_dress(mut s: app.App) -> bool needs { app.link.Link } fails { app.c
 // ------------------------------------------------------------ what is pressed
 
 @derive(Copy, Eq) pub enum WatchMsg {
-    /// Add device's "Watch": its page.
+    /// Add device's "Watch": the adding begins, or its page says what is in the way.
     Start
     /// The page's Continue, and "Add again" in Settings.
     Add
@@ -178,6 +180,10 @@ pub fn wrist_dress(mut s: app.App) -> bool needs { app.link.Link } fails { app.c
     /// The watch did not answer: once more; and the picture key instead.
     Again
     Picture
+    /// The gold button of what is wrong with it (d_watch_page.blood).
+    Mend
+    /// The code for the other device, or the watch's page again. The watch is asked all the while.
+    Other
     /// Setup: the spare picture key.
     Spare
     /// The offer after an unlock: not now.
@@ -186,16 +192,21 @@ pub fn wrist_dress(mut s: app.App) -> bool needs { app.link.Link } fails { app.c
 fn on_watch(mut s: app.App, m: WatchMsg) {
     match m {
         .Start => if takes_watch(s) && s.can_add_device() && s.screen == (app.Screen.System { screen: .AddChoice }) {
+            s.system.wrist.denied = false
+            // That press begins it. An iPhone looks for the watch on the page itself, before the person is asked (`start_round`).
+            if s.words.os != .Ios && !needs_hand(s) && can_add_watch(s) { s.todo.push(.System { work: .AddWatch }); return }
             s.path = []
             s.screen = .System { screen: .WatchStart }
             start_round(mut s)
         }
-        .Add => if can_add_watch(s) && (s.screen == .Unlocked || can_ask_again(s) || s.screen == (app.Screen.System { screen: .WatchStart })) { s.path = []; s.todo.push(.System { work: .AddWatch }) }
+        .Add => press_add(mut s)
         .Phone => if to_watch_app(s) && s.screen is .System { screen } { if screen == .WatchStart || screen == .WatchAdd { s.todo.push(.System { work: .WatchApp }) } }
         .Again => if s.screen == .Hosting { if watch_over(s) { s.todo.push(.System { work: .AskWatchAgain }) } } else if s.screen is .System { screen } { if screen is .CodeOpen { .. } { s.todo.push(.System { work: .AskWatchAgain }) } else if screen is .WatchLater { .. } { add_at_setup(mut s) } }
         .Picture => if to_picture(s) { picture_instead(mut s) }
+        .Other => if later_scan(s) && watch_stand(s) != .None { s.system.wrist.page.code_shown = !s.system.wrist.page.code_shown }
+        .Mend => if later_scan(s) || at_code(s) { mend(mut s) }
         .Spare => make_spare(mut s)
-        .NotNow => put_off(mut s)
+        .NotNow => { let o = offer_kind(s); let page = at_offer(s); if page || watch_offer(s) != .Nothing { if page { s.screen = .Unlocked }; put_off(mut s, o) } }
     }
 }
 
@@ -203,15 +214,14 @@ fn on_watch(mut s: app.App, m: WatchMsg) {
 pub fn to_picture(s: app.App) -> bool {
     if s.open.there() || s.unread || s.system.wrist.opened != 0 { return false }
     if s.screen is .System { screen } { return screen is .CodeOpen { .. } }
-    s.system.wrist.asking && s.screen is .Working { .. } || s.screen == .Hosting && s.flow.turn == .Hello && !s.system.wrist.name.is_empty()
+    s.system.wrist.asking && s.screen is .Working { .. } || later_scan(s)
 }
-/// The watch's notice goes, and the name that was typed for it is not typed again: it stands in the picture's form, and goes with that page as any other.
+/// The watch's notice goes, and the name that was typed for it is not typed again: it is kept for that page as core/held_name.blood has it, and stands in no field. Where it is
+/// gone already the page asks for it.
 fn picture_instead(mut s: app.App) {
-    let (name, then) = (vault.text.own(s.system.wrist.name), s.system.wrist.after)
-    defer std.text.zeroize(mut name)
-    s.stop()
+    let then = s.system.wrist.after
+    s.stop_but_name()
     s.system.wrist.after = then
-    if !name.is_empty() { let _ = s.typed[app.NAME].set(name) }
     s.screen = .KeyOpen
 }
 /// What is in the way of adding a watch, as the system says it now: the page that comes before changes with it.
@@ -230,10 +240,14 @@ pub fn looks_for_watch(s: app.App) -> bool { s.screen == (app.Screen.System { sc
 pub fn watch_offer(s: app.App) -> Offer {
     if s.system.wrist.off_of != s.open.unlocked || !takes_watch(s) || s.screen != .Unlocked || s.sheet != .None || s.system.cosign.of != s.open.unlocked || watch_need(s) != .Nothing || !can_add_watch(s) { return .Nothing }
     if s.key_share == 0 && !s.is_own_device() { return .Nothing }
+    let (o, k) = (offer_kind(s), s.system.wrist.away)
+    if o == .Again { if k.again > 1 || (k.again == 1 && !later_day(s, k.at, s.system.wrist.off_since)) { .Nothing } else { .Again } } else if k.first { .Nothing } else { o }
+}
+/// Which of the two it would be here.
+fn offer_kind(s: app.App) -> Offer {
     let was = false
     for r in s.system.cosign.rows { if !r.left_out { return .Nothing }; was = true }
-    let k = s.system.wrist.away
-    if was { if k.again > 1 || (k.again == 1 && !later_day(s, k.at, s.system.wrist.off_since)) { .Nothing } else { .Again } } else if k.first { .Nothing } else { .First }
+    if was { .Again } else { .First }
 }
 /// Whether `b` is on a later day than `a` where the person is. The system says so a turn after it was first asked; until then it is not.
 fn later_day(s: app.App, a: u64, b: u64) -> bool {
@@ -244,8 +258,7 @@ fn later_day(s: app.App, a: u64, b: u64) -> bool {
 }
 /// Not now: the first offer stays away from this vault on this device; the one after a loss comes once more, with the first unlock of a later day, and then stays away too.
 /// Add device's "Watch" is there all the while.
-fn put_off(mut s: app.App) {
-    let o = watch_offer(s)
+fn put_off(mut s: app.App, o: Offer) {
     if o == .Nothing { return }
     let k = s.system.wrist.away
     if o == .First { k.first = true } else { k.again += 1; k.at = s.now }
@@ -280,6 +293,23 @@ fn added_again(mut s: app.App) {
     k.again = 0
     k.at = 0
     keep_put_off(mut s, k)
+}
+/// Something is to be done before, and the page's one button does it. What Android asks by itself as the adding goes on needs nothing before.
+fn needs_hand(s: app.App) -> bool { let need = watch_need(s); need != .Nothing && (need != .Allow || s.system.wrist.denied) }
+/// The one button of each page that adds a watch: what is in the way, one after the other, and then the adding itself.
+fn press_add(mut s: app.App) {
+    let start = s.screen == (app.Screen.System { screen: .WatchStart })
+    if start && needs_hand(s) { mend_as(mut s, need_stand(watch_need(s))); return }
+    // It failed for that: the page that says it, and sees it change.
+    if can_ask_again(s) && watch_need(s) != .Nothing { to_need(mut s); return }
+    // "Turn on" of the offer with something in the way: that first, and no check for nothing.
+    if at_offer(s) && needs_hand(s) { s.screen = .System { screen: .WatchStart }; return }
+    if can_add_watch(s) && (s.screen == .Unlocked || at_offer(s) || can_ask_again(s) || start) { s.path = []; s.todo.push(.System { work: .AddWatch }) }
+}
+fn to_need(mut s: app.App) {
+    s.system.wrist.denied = watch_need(s) == .Allow
+    s.system.wrist.add_again = false
+    s.screen = .System { screen: .WatchStart }
 }
 /// Adding it came to nothing, a no on the watch too: "Ask again" stands on that page, and is `WatchMsg.Add`. Never by itself.
 pub fn can_ask_again(s: app.App) -> bool { s.system.wrist.add_again && s.open.there() && s.screen is .Failed { .. } && can_add_watch(s) }
@@ -333,9 +363,9 @@ fn wrist_stopped(mut s: app.App) {
     let goes_on = quiet_gave(s)
     if !s.system.watch.phone.is_empty() { if !goes_on { s.system.watch.phone[0].cancel() }; s.system.watch.phone[0].let_go(); s.system.watch.phone[0].rest(false) }
     s.system.watch.call = 0
-    s.system.wrist.linking = 0
     s.system.wrist.declined = false
     seek_over(mut s)
+    s.system.wrist.page.anew()
     s.system.wrist.unfound = false
     let both = std.mem.replace(mut s.system.wrist.both, false) && later_code(s)
     s.system.wrist.called_for = ""
@@ -344,8 +374,6 @@ fn wrist_stopped(mut s: app.App) {
     let later = std.mem.replace(mut s.system.wrist.later, false) && later_code(s)
     if std.mem.replace(mut s.system.wrist.asking, false) || s.system.wrist.opened != 0 || later || both { let v = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty()); v.end() }
     app.call.end(std.mem.replace(mut s.system.wrist.opened, 0))
-    std.text.zeroize(mut s.system.wrist.name)
-    s.system.wrist.name = ""
     for h in mut s.system.wrist.helping { h.until = 1 }
 }
 /// The app ends.
@@ -592,12 +620,15 @@ fn watch_failed(mut s: app.App, e: app.call.Fault) needs { app.link.Link } {
         return
     }
     // `FailureText`: whoever does not answer in time is not found.
-    let why = if e.why == "Timed out" { s.t("Other device not found") } else { s.t(s.said(e)) }
+    let why = if e.why == "Timed out" { s.t("Other device not found") } else if is_no(e.why) { s.t(NO) } else { s.t(s.said(e)) }
     let adding = !s.system.wrist.adding.is_empty()
+    // The system keeps the watch away: no failure, but the page that says so and has the button for it.
+    let barred = adding && s.system.wrist.adding[0].way == .Watch && s.system.watch.trouble != 0
     // At setup the vault is there and open: its step again. A no says nothing more.
-    if s.system.wrist.setup { s.stop(); s.screen = .System { screen: .WatchLater { why: if e.why == "Denied" { "" } else { why } } }; return }
+    if s.system.wrist.setup { s.stop(); s.screen = .System { screen: .WatchLater { why: if is_no(e.why) { "" } else { why } } }; return }
     s.fail(why)
     s.system.wrist.add_again = adding && s.open.there()
+    if barred && s.open.there() { to_need(mut s) }
 }
 /// The other device of a run that is over hears of it.
 fn end_left(mut s: app.App) needs { app.link.Link } {
@@ -613,11 +644,15 @@ fn end_left(mut s: app.App) needs { app.link.Link } {
 
 /// Before this device's code shows (`unlockWithCosigner`): the watch is asked for the vault in `flow`, or for its decoy the same way. False: the code
 /// for another device is what comes now.
-pub fn ask_watch(mut s: app.App, name: str) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+pub fn ask_watch(mut s: app.App) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let one = s.flow.stored.one_device()
-    std.text.zeroize(mut s.system.wrist.name)
-    // For "Try again", on this device's code and, where a watch helps, beside the one for another device; wiped as the page goes (`wrist_stopped`) or the vault opens (`later_round`).
-    s.system.wrist.name = if one || !s.system.watch.phone.is_empty() && s.system.watch.any { vault.text.own(name) } else { "" }
+    // No watch helps: its picture key's page, after the same name and the same check.
+    if one && !s.system.cosign.helped {
+        let v = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty())
+        v.end()
+        s.screen = .KeyOpen
+        return true
+    }
     // The watch may have said that it holds the ask while the person was still typing the PIN.
     if watch_asked(mut s)? { beside_held(mut s); return true }
     if one { watch_silent(mut s) }
@@ -695,23 +730,31 @@ fn greet_watch(mut s: app.App) {
 }
 /// What a call is for: a code of a locked Get, or an unlock.
 pub fn calls_for_code(s: app.App) -> bool { !s.system.wrist.called_for.is_empty() }
-fn watch_asked(mut s: app.App) -> bool needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+fn watch_asked(mut s: app.App) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     s.system.wrist.declined = false
     s.system.wrist.unfound = false
+    s.system.wrist.page.anew()
     seek_over(mut s)
     call_after_check(mut s)
     let away = s.words.os == .Ios && !s.system.watch.ready() && !s.system.watch.connecting && s.system.watch.installed
-    if s.system.watch.phone.is_empty() || (!s.system.watch.here && !s.system.watch.connecting && !s.system.watch.called() && !away) { return false }
+    if s.system.watch.phone.is_empty() { return false }
+    if !s.system.watch.here && !s.system.watch.connecting && !s.system.watch.called() && !away {
+        // An iPhone knows why: the page says it, where its watch helps this vault.
+        s.system.wrist.unfound = s.words.os == .Ios && !(s.system.watch.paired && s.system.watch.installed) && s.system.watch.phone[0].can_unlock(s.flow.stored.epoch()?)
+        return false
+    }
     let (epoch, now, mark) = (s.flow.stored.epoch()?, watch_now(s), s.system.watch.mark.clone())
-    if !s.system.watch.phone[0].can_unlock(epoch) { return false }
+    if !s.system.watch.phone[0].can_unlock(epoch) {
+        // A key change left this phone's watches out: none of them has a part that fits, and the page says so.
+        if !s.system.watch.phone[0].known.is_empty() { s.system.wrist.unfound = true; s.system.wrist.page.left_out = true }
+        return false
+    }
     s.system.wrist.seek = now + SEEK
     s.system.watch.phone[0].asks_until(now + SEEK)
-    // Nobody waits before the code is there: the watch is looked for beside it.
-    if away { s.system.wrist.asked_before = true; beside_code(mut s)?; return true }
-    // In front a moment ago, the link may still be opening (`awaitWatch`).
-    if s.system.watch.ready() { ask_link(mut s, epoch, mark, now) } else { s.system.wrist.linking = now + LINKING; s.system.watch.at(now + LINKING) }
-    s.system.wrist.asking = true
-    s.screen = .Working { title: asking_title(s, epoch) }
+    // Nobody waits for another way in: the watch is asked, or looked for, beside it.
+    if !s.system.watch.ready() { beside_code(mut s)?; return true }
+    ask_link(mut s, epoch, mark, now)
+    beside_ask(mut s)
     true
 }
 /// The asking begins now, and with it the one notice. The call of the press may be over, if the name and the PIN took long.
@@ -733,15 +776,6 @@ fn type_round(mut s: app.App) {
 }
 /// The colour goes with the ask, for a watch that lists more than one vault.
 fn say_colour(mut s: app.App) { s.system.watch.phone[0].colour = if s.words.os == .Android && s.vaults.active >= 1 && s.vaults.active <= 8 { app.places.COLOURS[s.vaults.active.to_u64() - 1].clone() } else { "" } }
-/// Who is asked: the watch that is connected, by its name. Until one is, no name is said: of two watches it may be either.
-fn asking_title(s: app.App, epoch: u32) -> str { if s.system.watch.phone[0].asks(epoch) is .Some(who) { s.words.with("Asking {0}", [who]) } else { s.t("Asking your watch") } }
-/// The watch that is asked has connected: from now on it is named.
-fn name_asked(mut s: app.App) {
-    if !s.system.wrist.asking || s.system.watch.phone.is_empty() || !(s.screen is .Working { .. }) { return }
-    let .Ok(epoch) = (try s.flow.stored.epoch()) else { return }
-    let now: app.Screen = .Working { title: asking_title(s, epoch) }
-    if s.screen != now { s.screen = move now; s.version += 1 }
-}
 fn ask_link(mut s: app.App, epoch: u32, mark: str, now: u64) needs { app.device.Keys, key_shares.Vc } {
     let (share, open) = (s.flow.stored.share, s.flow.stored.vault)
     say_colour(mut s)
@@ -760,8 +794,8 @@ fn beside_code(mut s: app.App) needs { app.device.Keys, app.link.Link, key_share
     let at = std.num.max(s.system.wrist.next_ask, watch_now(s) + 1)
     s.system.watch.at(at)
 }
-fn seek_over(mut s: app.App) { s.system.wrist.seek = 0; s.system.wrist.next_ask = 0; s.system.wrist.asked_before = false; s.system.wrist.rests = false; s.system.wrist.recall = 0 }
-/// After the last ask of this press the link is kept and the page has "Try again".
+fn seek_over(mut s: app.App) { s.system.wrist.seek = 0; s.system.wrist.next_ask = 0; s.system.wrist.rests = false; s.system.wrist.recall = 0 }
+/// After the last ask of this press the link is kept and the page has a button to ask again.
 fn rest(mut s: app.App, on_page: bool) {
     // Another way in was taken between two asks: the notice goes, as with one that is still asked.
     if !on_page && !s.system.watch.phone.is_empty() { s.system.watch.phone[0].press_over() }
@@ -780,35 +814,12 @@ fn next_time(s: app.App, soon: bool) -> u64 {
     if at == 0 { return 0 }
     at + if soon || told == 0 { ASK_AGAIN[0] } else { ASK_AGAIN[std.num.min(told, ASK_AGAIN.len()) - 1] }
 }
-/// The link is there, and the watch is asked; or it does not come, and that is as no answer.
-fn link_round(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
-    if s.system.wrist.linking == 0 { return }
-    let now = watch_now(s)
-    if !s.system.wrist.asking { s.system.wrist.linking = 0; return }
-    if s.system.watch.ready() {
-        s.system.wrist.linking = 0
-        s.version += 1
-        match (try s.flow.stored.epoch()) { .Ok(epoch) => { let mark = s.system.watch.mark.clone(); ask_link(mut s, epoch, mark, now); beside_held(mut s) }, .Err(_) => watch_says(mut s, .NoUnlock) }
-    // An iPhone's call is a notice: a tap takes longer than this, and the code stands beside it.
-    } else if (!s.system.watch.connecting && (s.words.os == .Ios || !s.system.watch.called())) || now >= s.system.wrist.linking {
-        s.system.wrist.linking = 0
-        s.version += 1
-        if s.system.watch.called() { wait_later(mut s) } else { watch_says(mut s, .NoUnlock) }
-    }
-    else { let at = s.system.wrist.linking; s.system.watch.at(at) }
-}
-/// What comes next without the watch is shown, and the watch is called on: its wearer may have to open it first.
-fn wait_later(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
-    s.system.wrist.later = true
-    if s.flow.stored.one_device() {
-        s.system.wrist.asking = false
-        s.screen = .System { screen: .CodeOpen { hint: "", code: !s.flow.stored.no_code() } }
-    } else { watch_says(mut s, .NoUnlock) }
-}
-/// The watch waits for a tap, for up to 30 s: what opens the vault without it stands beside the ask, and whoever answers first opens it. The other one's ask
-/// is ended, with the piece that was for it.
+/// The watch waits for a tap.
 fn beside_held(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
-    if !s.system.wrist.asking || s.system.watch.phone.is_empty() || !s.system.watch.phone[0].held { return }
+    if s.system.wrist.asking && !s.system.watch.phone.is_empty() && s.system.watch.phone[0].held { beside_ask(mut s) }
+}
+/// What opens the vault without the watch stands beside the ask, and whoever answers first opens it. The other one's ask is ended, with the piece that was for it.
+fn beside_ask(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
     s.system.wrist.asking = false
     s.version += 1
     if s.flow.stored.one_device() { s.system.wrist.both = true; s.screen = .System { screen: .CodeOpen { hint: "", code: !s.flow.stored.no_code() } }; return }
@@ -818,7 +829,7 @@ fn beside_held(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.lin
 /// Somebody here is at an ask of the watch's, or on the way to one. Between the press and the ask there are the PIN and the name's key.
 fn at_ask(s: app.App) -> bool {
     let w = s.system.wrist
-    if w.asking || w.both || w.later || w.linking != 0 || !w.called_for.is_empty() || !w.code.asking.is_empty() || !w.adding.is_empty() || w.opened != 0 { return true }
+    if w.asking || w.both || w.later || !w.called_for.is_empty() || !w.code.asking.is_empty() || !w.adding.is_empty() || w.opened != 0 { return true }
     let code = if s.screen is .System { screen } { screen is .CodeOpen { .. } } else { false }
     code || s.asked_over() || s.screen is .Working { .. } | .Hosting | .VaultName { create: false }
 }
@@ -835,11 +846,11 @@ fn idle_held(mut s: app.App) {
 }
 /// The vault that a code would open is not kept any longer than somebody is asked for it.
 fn end_kept(mut s: app.App) { if s.flow.turn == .None && s.flow.stored.vault != 0 && !s.open.there() { let v = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty()); v.end() } }
+fn at_code(s: app.App) -> bool { if s.screen is .System { screen } { screen is .CodeOpen { .. } } else { false } }
 fn later_code(s: app.App) -> bool { if s.screen is .System { screen } { screen is .CodeOpen { .. } && s.flow.stored.vault != 0 && s.flow.turn == .None } else { false } }
 fn later_scan(s: app.App) -> bool { s.screen == .Hosting && s.flow.turn == .Hello && !s.open.there() }
 /// It may still come, as long as it is called and nothing else has begun.
 fn later_round(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
-    if s.open.there() && !s.system.wrist.name.is_empty() { std.text.zeroize(mut s.system.wrist.name); s.system.wrist.name = "" }
     // The other device was first: the watch takes its question away.
     if s.system.wrist.both && !later_scan(s) && !later_code(s) { s.system.wrist.both = false; s.system.watch.call = 0; s.system.watch.phone[0].let_go(); end_kept(mut s) }
     // Said on the page that came after it, and on no later one.
@@ -861,7 +872,7 @@ fn later_round(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.lin
         s.system.wrist.later = false
         let .Ok(epoch) = (try s.flow.stored.epoch()) else { return }
         if !s.system.watch.phone[0].can_unlock(epoch) { return }
-        if code && !s.system.wrist.asked_before { s.system.wrist.asking = true; s.screen = .Working { title: asking_title(s, epoch) } } else { s.system.wrist.both = true }
+        s.system.wrist.both = true
         let mark = s.system.watch.mark.clone()
         s.version += 1
         ask_link(mut s, epoch, mark, now)
@@ -888,7 +899,7 @@ fn call_on(mut s: app.App, on: u64, off: u64, still: bool) -> u64 {
     if s.system.watch.called() { s.system.watch.call = now + on }
     now + on
 }
-/// The asking is over, and the page with "Try again" is on: the link is looked for, quietly, and nobody is asked.
+/// The asking is over, and its page is on: the link is looked for, quietly, and nobody is asked.
 fn rest_round(mut s: app.App) {
     let page = s.screen == .Hosting || (if s.screen is .System { screen } { screen is .CodeOpen { .. } } else { false })
     if !page || s.open.there() { s.system.wrist.rests = false; s.system.watch.call = 0; s.system.watch.phone[0].rest(false); return }
@@ -906,11 +917,17 @@ fn watch_silent(mut s: app.App) {
 /// Another code is another press: a call of its own, and a number that the next one is made for. What the last one showed goes as the watch shows this one.
 fn code_anew(mut s: app.App) { s.system.watch.call = 0; if !s.system.watch.phone.is_empty() { s.system.watch.phone[0].unmark() } }
 fn ask_again(mut s: app.App) {
-    let name = vault.text.own(s.system.wrist.name)
-    if name.is_empty() || s.open.there() { return }
+    if s.open.there() { return }
+    // By the name that the unlock began with (core/held_name.blood). Wiped meanwhile, as the app was left: its page comes again, as after Unlock.
+    let name = s.name_copy()
     s.stop()
     press_watch(mut s)
     call_watch(mut s)
+    if name.is_empty() {
+        s.screen = .VaultName { create: false }
+        note_time(mut s, 1)
+        return
+    }
     s.check_person(s.t("Unlock vault"), "", .ShowCode { name: move name })
 }
 
@@ -1108,12 +1125,10 @@ fn wrist_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.devi
     if s.open.there() && s.system.watch.laps.answer == 0 { s.system.watch.laps = app.Laps {} }
     if s.system.watch.wake != 0 && watch_now(s) >= s.system.watch.wake { s.system.watch.wake = 0 }
     end_left(mut s)
-    link_round(mut s)
     later_round(mut s)
     help_round(mut s)
     start_round(mut s)
     while move app.wrist.taken(mut s.system.watch.news) is .Some(n) { watch_says(mut s, move n); s.version += 1 }
-    name_asked(mut s)
     if !s.system.wrist.adding.is_empty() {
         let went: Result<(), app.call.Fault> = try { add_round(mut s)? }
         if went is .Err(e) { watch_failed(mut s, e); s.version += 1 }
@@ -1125,6 +1140,7 @@ fn wrist_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.devi
     type_round(mut s)
     idle_held(mut s)
     renew_round(mut s)
+    page_round(mut s)
     if !s.system.watch.phone.is_empty() && s.system.watch.phone[0].noticed && s.system.wrist.called_for.is_empty() { count_notice(mut s) }
     give_pieces(mut s)
 }
@@ -1165,9 +1181,11 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
             s.system.wrist.counted = true
             s.screen = .System { screen: .WatchOpened { title: s.words.with("Unlocked with {0} ({1})", [name.clone(), if near == "uwb" { "UWB" } else { "Bluetooth" }]) } }
         }
-        .Shown => s.system.wrist.off = .Nothing
+        // Its notice stands again for the same ask: what was in the way is over, and there is something to answer.
+        .Shown => { s.system.wrist.off = .Nothing; s.system.wrist.page.was = .Nothing; s.system.wrist.page.held = true }
         .Lock => s.todo.push(.System { work: .WatchLock })
-        .Held => { if s.system.watch.phone[0].noticed { count_notice(mut s) }; beside_held(mut s) }
+        // It takes the link anew, and holds what it is asked: a watch that was off, or locked, is so no more once that ask stands (`notice_stands`).
+        .Held => { s.system.wrist.page.held = true; if s.system.watch.phone[0].noticed { count_notice(mut s) }; beside_held(mut s) }
         // A late one too: it is not asked again for this press.
         // "Declined" stands on the page where the watch said a no. One that ended the ask with no word is not asked again for this press either, and the page says what comes next.
         .Refused => {
@@ -1183,6 +1201,7 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
             let went = s.system.watch.phone[0].told_at != s.system.wrist.had
             s.system.wrist.had = s.system.watch.phone[0].told_at
             if went { s.system.wrist.off = if miss is .NotWorn | .Locked { miss } else { .Nothing } }
+            page_heard(mut s)
             if went { if miss == .Far { s.system.wrist.fars += 1 } else if miss is .Closed | .NotWorn | .Locked { s.system.wrist.fars = 0 } }
             if (s.system.wrist.asking || s.system.wrist.both) && seeks_on(s) {
                 // The next ask has a session of its own, and with it a check of its own of how near the watch is: nothing of this one is used again. One that had no question
@@ -1192,7 +1211,6 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
                 let stands = s.system.watch.phone[0].press_stands() && s.system.watch.phone[0].told <= 2
                 if !went { s.system.watch.phone[0].between = true } else { s.system.watch.phone[0].begin_anew(now) }
                 s.system.wrist.next_ask = if went { next_time(s, stands) } else { now + 1 }
-                s.system.wrist.asked_before = true
                 if std.mem.replace(mut s.system.wrist.both, false) {
                     s.system.wrist.later = true
                     let at = s.system.wrist.next_ask
@@ -1205,14 +1223,12 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
             }
             if std.mem.replace(mut s.system.wrist.both, false) {
                 // The last ask of this press came to nothing: that is said where it was looked for.
-                let found = s.system.wrist.declined || s.system.watch.phone[0].no_use
-                rest(mut s, !found)
+                rest(mut s, true)
                 if later_code(s) { end_kept(mut s); return }
             }
             if !s.system.wrist.asking { return }
             s.system.wrist.asking = false
-            let found = s.system.wrist.declined || s.system.watch.phone[0].no_use
-            rest(mut s, !found)
+            rest(mut s, true)
             if s.flow.stored.one_device() { watch_silent(mut s); return }
             let went: Result<(), app.call.Fault> = try { s.offer(app.pair.UNLOCK)?; s.screen = .Hosting }
             if went is .Err(e) { watch_failed(mut s, e) }
@@ -1229,7 +1245,7 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
         .Added { id, pin, key, name, epoch } => if adding { watch_added(mut s, app.cosigners.Entry { id, pin: move pin, key: move key, name: move name, at: s.now, epoch }) }
         .NotAdded { why } => if adding { watch_failed(mut s, say_no(why)) }
         // Cancel on the watch, once the question is there.
-        .Declined => if adding { if s.system.wrist.adding[0].way == .Watch || s.system.wrist.adding[0].way == .Part { watch_failed(mut s, say_no("Denied")) } }
+        .Declined => if adding { if s.system.wrist.adding[0].way == .Watch || s.system.wrist.adding[0].way == .Part { watch_failed(mut s, say_no(NO)) } }
         other => app.wrist.wipe_news(move other)
     }
 }
@@ -1257,7 +1273,7 @@ fn add_round(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.
         match move h {
             .Ready => if way == .Links || way == .Scanned { offer_watch(mut s) }
             .Part { sealed } => if way == .Part { s.system.wrist.adding[0].until = 0; s.system.watch.phone[0].part(sealed, now) }
-            .No => if way == .Links && linked { next_member(mut s)? } else { fail say_no("Denied") }
+            .No => if way == .Links && linked { next_member(mut s)? } else { fail say_no(NO) }
             .Nothing => ()
         }
     }
@@ -1291,8 +1307,7 @@ fn member_scanned(mut s: app.App, m: app.link.In) needs { app.device.Keys, app.l
 /// The vault that the watch opened comes on.
 fn enter_with_watch(mut s: app.App) needs { app.Worker, app.device.Keys } {
     let (unlocked, stored) = (std.mem.replace(mut s.system.wrist.opened, 0), std.mem.replace(mut s.flow.stored, app.stored.Stored.empty()))
-    std.text.zeroize(mut s.system.wrist.name)
-    s.system.wrist.name = ""
+    app.drop_name(mut s)
     s.keep_check()
     let _ = s.start(.Run, .Enter { stored: move stored, unlocked, now: s.now, then: .Watch })
 }
@@ -1301,10 +1316,11 @@ fn enter_with_watch(mut s: app.App) needs { app.Worker, app.device.Keys } {
 
 /// The step the watch is at: it changes while the page is on (`watchStep`).
 fn watch_step(s: app.App) -> (str, str) {
-    if s.words.os == .Android { return if s.system.watch.reachable { ("Answer on your watch", "") } else { ("Open Vulti on your watch", "Install it there first if you haven't. It goes on by itself") } }
+    if s.words.os == .Android { return if s.system.watch.reachable { ("Answer on your watch", "") } else { ("Open Vulti on your watch", "Install it there first") } }
     if !s.system.watch.installed { return ("Install Vulti on your watch", "In the Watch app, press Install next to Vulti under Available Apps. It may be inside Apps.") }
     if s.system.watch.reachable { return ("Answer on your watch", "Keep Wrist Detection on, so your watch locks when you take it off") }
-    ("Open Vulti on your watch", "It goes on by itself")
+    // That Vulti is there an iPhone knows.
+    ("Open Vulti on your watch", "")
 }
 /// The next step is in the iPhone's Watch app: a watch is to be paired there, or Vulti put on it.
 fn to_watch_app(s: app.App) -> bool { s.words.os == .Ios && (!s.system.watch.paired || !s.system.watch.installed) }
@@ -1313,21 +1329,43 @@ fn watch_app_button(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
 }
 fn draw_waiting(s: app.App, mut v: ui.View<app.Msg>, title: str, hint: str, c: app.look.Ink) {
     app.page(s, mut v, 24.0) { mut v =>
-        ui.kit.spinner(mut v, "busy", 32.0, c.primary)
-        app.look.guide(mut v, s.t(title), s.t(hint), c)
-        if s.screen == (app.Screen.System { screen: .WatchAdd }) || s.screen == (app.Screen.System { screen: .WatchStart }) { watch_app_button(s, mut v, c) }
+        if s.intro() == .None {
+            ui.kit.spinner(mut v, "busy", 32.0, c.primary)
+            app.look.guide(mut v, s.t(title), s.t(hint), c)
+        } else { app.intro_guide(s, mut v, s.t(title), s.t(hint), c) }
+        if s.screen == (app.Screen.System { screen: .WatchAdd }) { watch_app_button(s, mut v, c) }
         app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
     }
 }
 fn draw_watch_add(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { let (title, hint) = watch_step(s); draw_waiting(s, mut v, title, hint, c) }
 
+/// What is in the way: one line, how, and the one button that mends it.
+fn draw_need(s: app.App, mut v: ui.View<app.Msg>, need: Need, c: app.look.Ink) {
+    let ios = s.words.os == .Ios
+    let title = stand_line(need_stand(need))
+    let (hint, does) = match need {
+        .Allow => ("Allow Nearby devices for Vulti in Android's Settings", "Open Settings")
+        .Bluetooth => ("", "Turn on")
+        .Pair => if ios { ("Pair one in the Watch app first", "Open Watch app") } else { ("Pair one in your watch's app first", "Pair a watch") }
+        .Install => ("In the Watch app, press Install next to Vulti under Available Apps. It may be inside Apps.", "Open Watch app")
+        .Nothing => ("", "Continue")
+    }
+    app.page(s, mut v, 24.0) { mut v =>
+        if s.intro() == .None { app.look.badged(mut v, "applewatch", s.t(title), s.t(hint), c) } else { app.intro_guide(s, mut v, s.t(title), s.t(hint), c) }
+        v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            app.say_button(s, mut v, "need", does, .Primary, true, c, .System { msg: .Watch { msg: .Add } })
+            app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
+        }
+    }
+}
 /// Add watch: what is to be done first. It changes while the page is on.
 fn draw_watch_start(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    if needs_hand(s) { draw_need(s, mut v, watch_need(s), c); return }
     let (step, line, ready) = watch_first(s)
     // One thing to do, and no button to go on: it does by itself. Beside a watch that helps there is one (`start_round`).
     if s.words.os == .Ios && !(s.system.watch.installed && one_helps(s)) { draw_waiting(s, mut v, step, line, c); return }
     app.page(s, mut v, 28.0) { mut v =>
-        app.look.badged(mut v, "applewatch", s.t("Add watch"), "", c)
+        if s.intro() == .None { app.look.badged(mut v, "applewatch", s.t("Add watch"), "", c) } else { app.intro_guide(s, mut v, s.t("Add watch"), "", c) }
         // As the watch's own pages (wear/release.sh), in a test build alone, so in no list of words. That nobody has reviewed the app stands with the licences.
         if s.words.os == .Android && !app.build_kind.RELEASE { app.look.warning(mut v, "test", "TEST BUILD. Test vaults only.", c) }
         v.col("step", ui.Box { gap: 4.0, align: .Center }) { mut v =>
@@ -1340,17 +1378,15 @@ fn draw_watch_start(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         }
     }
 }
-/// What comes first, how, and whether the watch can be added now. Android asks for "Nearby devices" once it goes on.
+/// With nothing in the way (`needs_hand`): what comes first, how, and whether there is a button to go on. Android asks for "Nearby devices" once it goes on.
 fn watch_first(s: app.App) -> (str, str, bool) {
     let android = s.words.os == .Android
-    if !can_add_watch(s) { return ("No watch is paired with this phone", if android { "Pair one in your watch's app first" } else { "Pair one in the Watch app first" }, false) }
-    if s.system.watch.trouble & 32 != 0 { return ("Turn on Bluetooth", "", false) }
     if !android {
         if s.system.watch.installed && one_helps(s) { return ("Open Vulti on your new watch", "Close it on the other one", s.system.watch.here) }
         let (step, line) = watch_step(s)
         return (step, line, false)
     }
-    ("Open Vulti on your watch", "Install it there first if you haven't", true)
+    ("Open Vulti on your watch", "Install it there first", true)
 }
 
 fn draw_watch_scan(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
@@ -1364,13 +1400,14 @@ fn draw_watch_scan(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
 }
 
 /// The watches that help this vault: the name, whether a session is open with it, and if not, what is missing, in words that say what to do about it. The
-/// Inbox's Connection shows them. The same of the decoy, which lists no more than its own page of devices does.
+/// Inbox's Connection shows them. None while it is locked: no page says before the check that a watch helps. The same of the decoy, which lists no more than its
+/// own page of devices does.
 pub fn watch_links(s: app.App) -> Vec<(str, bool, str)> {
     let out: Vec<(str, bool, str)> = []
-    if s.system.watch.phone.is_empty() { return out }
+    if !s.open.there() || s.system.watch.phone.is_empty() { return out }
     let p = s.system.watch.phone[0]
     for k in p.known {
-        if s.open.there() && !s.system.cosign.rows.any({ r => r.id == k.id }) { continue }
+        if !s.system.cosign.rows.any({ r => r.id == k.id }) { continue }
         let up = s.system.watch.here && p.connected() == .Some(k.id)
         out.push((k.name.clone(), up, if up { "" } else { watch_missing(s) }))
     }
@@ -1386,66 +1423,20 @@ fn watch_missing(s: app.App) -> str {
 }
 /// The search beside the code of this press is over, and it opened nothing: "Try again" stands there.
 pub fn watch_over(s: app.App) -> bool { let w = s.system.wrist; (w.unfound || w.declined) && !w.both && !w.later }
-/// Called for `NO_WORD`, and nothing is known to be in its way.
-fn silent_long(s: app.App) -> bool {
-    let w = s.system.wrist
-    let k = s.system.watch
-    s.words.os == .Android && k.trouble == 0 && k.paired && !k.here && (w.unfound || (w.seek != 0 && watch_now(s) + SEEK >= w.seek + NO_WORD))
-}
-/// What the person can do, on the page with the code for another device and on a one-device vault's: from what the link or the watch has said alone. No try is called failed.
-pub fn watch_do(s: app.App) -> str {
-    let w = s.system.wrist
-    if w.declined || !(w.both || w.later || w.unfound) { return "" }
-    if !s.system.watch.ready() { return if silent_long(s) { s.t("Put your watch on and unlock it") } else { watch_missing(s) } }
-    if s.system.watch.phone.is_empty() { return "" }
-    let p = s.system.watch.phone[0]
-    if w.off != .Nothing && p.miss != w.off && p.miss is .Nothing | .NoLink | .NoAnswer { return if w.off == .NotWorn { s.t("Put your watch on") } else { s.t("Unlock your watch") } }
-    // It was too far, and the next ask of this press is under way or to come.
-    if w.fars > 0 && p.miss is .Far | .NoAnswer | .Checking && !(p.held && p.spent) { return if s.system.watch.saw >= 2 { watch_why(s) } else { s.t("Bring your watch closer") } }
-    // It shows the question, or will not show another one for this press.
-    if p.held { return if w.both && p.may_ask() { "" } else if p.miss is .NotWorn | .Locked { watch_why(s) } else { s.t("Open Vulti on your watch") } }
-    match p.miss {
-        .Far => if s.system.watch.saw >= 2 { watch_why(s) } else { s.t("Bring your watch closer") }
-        .Closed | .NoAnswer | .Refused => s.t("Open Vulti on your watch")
-        .NotWorn | .Locked => watch_why(s)
-        .Old => watch_why(s)
-        .Checking => if s.system.watch.saw >= 2 { watch_why(s) } else { "" }
-        .Nothing | .NoLink => if w.unfound { s.t("Open Vulti on your watch") } else { "" }
-    }
-}
-
-/// `CodeOpenView`: the watch did not answer (`hint` empty), or something needs the code's share. Without `code` the picture is all there is.
-/// What the page with this device's code says of the watch: it is asked beside it, or it said no. "": nothing.
-pub fn watch_beside(s: app.App) -> str {
-    let w = s.system.wrist
-    if w.both && s.system.watch.phone[0].held && s.system.watch.phone[0].may_ask() { "Answer on your watch" }
-    else if w.both || w.later { SEARCHING }
-    else if w.declined { "Declined on your watch" }
-    else if w.unfound { AGAIN }
-    else { "" }
-}
-const SEARCHING: str = "Searching for your watch…"
-const AGAIN: str = "Ask your watch again"
+/// `CodeOpenView`: the watch is asked beside this device's code, or something needs the code's share (`hint`). Without `code` the picture is all there is.
 fn draw_code_open(s: app.App, mut v: ui.View<app.Msg>, hint: str, code: bool, c: app.look.Ink) {
-    let silent = hint.is_empty()
+    let x: WatchStand = if hint.is_empty() { watch_stand(s) } else { .None }
+    if x != .None { draw_watch_page(s, mut v, x, code, false, c); return }
     app.page(s, mut v, 28.0) { mut v =>
-        let searching = silent && watch_beside(s) == SEARCHING
-        if searching { app.look.badged(mut v, "applewatch", s.t(SEARCHING), if code { s.t("Open Vulti on your watch and hold it near, or scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
-        else if silent && s.system.wrist.both { app.look.badged(mut v, "applewatch", s.t("Answer on your watch"), if code { s.t("Or scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
-        else if silent && s.system.wrist.declined { app.look.badged(mut v, "applewatch", s.t("Declined on your watch"), if code { s.t("Scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
-        else if silent { app.look.badged(mut v, "applewatch", s.t(AGAIN), if code { s.t("Open Vulti on your watch and hold it near, or scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
-        else { app.look.badged(mut v, "qrcode", s.t("Scan your code"), s.t(hint), c) }
-        // The line above says to open Vulti and hold it near: what is known better stands under it.
-        if silent { let does = watch_do(s); if !does.is_empty() && does != s.t("Open Vulti on your watch") { app.look.hint(mut v, "why", does, c) } }
+        app.look.badged(mut v, "qrcode", s.t("Scan your code"), s.t(hint), c)
         v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-            if silent && !searching && !s.system.wrist.both { app.say_button(s, mut v, "again", "Try again", .Primary, true, c, .System { msg: .Watch { msg: .Again } }) }
-            if code { app.look.button(mut v, "scan", s.t("Scan code"), if silent && !searching && !s.system.wrist.both { .Secondary } else { .Primary }, true, c, .Scan, "qrcode.viewfinder") }
-            app.say_button(s, mut v, "picture", "Use a picture key", if code { .Quiet } else { .Secondary }, true, c, .System { msg: .Watch { msg: .Picture } })
+            if code { app.look.button(mut v, "scan", s.t("Scan code"), .Primary, true, c, .Scan, "qrcode.viewfinder") }
+            app.look.button(mut v, "picture", s.t("Picture key"), if code { .Secondary } else { .Primary }, true, c, .System { msg: .Watch { msg: .Picture } }, "key.fill")
             app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
         }
     }
 }
-fn draw_watch_opened(s: app.App, mut v: ui.View<app.Msg>, title: str, c: app.look.Ink) { app.page(s, mut v, 24.0) { mut v => app.look.badged(mut v, "checkmark.circle.fill", title, "", c) } }
+fn draw_watch_opened(s: app.App, mut v: ui.View<app.Msg>, title: str, c: app.look.Ink) { app.page(s, mut v, 24.0) { mut v => v.col("top", ui.Box { gap: 16.0, align: .Center }) { mut v => draw_sign(mut v, "lock.open.fill", "", c.green, false, false, s.still, "", c); app.look.guide(mut v, title, "", c) } } }
 
 /// The foot of the list in a one-device vault that its watch opened (`EmergencyStatus`).
 pub fn draw_opened_with_watch(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink, room: f32, side: f32) {
