@@ -158,6 +158,8 @@ fn Adding.wipe(mut a: Adding) { a.seed.zeroize(); a.vault.entries.zeroize() }
 
 pub struct Phone {
     name: str, most: u64
+    /// The host is about to let the link go: what is in `out` goes, and nothing comes to it.
+    pub shut: bool = false
     out: Vec<Message> = [], going: bool = false
     news: Vec<News> = []
     streams: Vec<Stream> = [], offers: Vec<Offer> = []
@@ -249,6 +251,7 @@ pub fn Phone.next_message(mut p: Phone) -> Option<Vec<u8>> {
 }
 /// Something is still to be said to the other app, or on its way there.
 pub fn Phone.says(p: Phone) -> bool { !p.out.is_empty() }
+pub fn Phone.queued(p: Phone) -> u64 { p.out.len() }
 /// The other app has the message, or did not get it.
 pub fn Phone.delivered(mut p: Phone, ok: bool, now: u64) {
     if !p.going || p.out.is_empty() { return }
@@ -531,7 +534,7 @@ fn Stream.frame(mut s: Stream) -> Got {
 }
 
 fn head(kind: u8, id: [u8], room: u64) -> std.bytes.Bytes { let b = std.bytes.Bytes.with_capacity(HEAD + room); b.push_byte(kind); b.push_bytes(id); b }
-fn Phone.push(mut p: Phone, move b: std.bytes.Bytes, stream: [u8], last: bool) { p.out.push(Message { bytes: b.into_vec(), stream: stream.to_vec(), last }) }
+fn Phone.push(mut p: Phone, move b: std.bytes.Bytes, stream: [u8], last: bool) { if p.shut { return }; p.out.push(Message { bytes: b.into_vec(), stream: stream.to_vec(), last }) }
 
 /// A frame's bytes in messages that the link takes, each counted.
 fn Phone.write(mut p: Phone, id: [u8], frame: [u8], last: bool) {
@@ -602,6 +605,7 @@ fn Phone.say_offer(mut p: Phone, code: str, sid: str) {
     let o = m.whole()
     let b = head(1, [0u8; 16], o.len())
     b.push_bytes(o)
+    if p.shut { return }
     p.out.push(Message { bytes: b.into_vec(), stream: [], offer: sid.clone() })
 }
 
@@ -625,6 +629,8 @@ fn no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: w
 /// Offers the watch a session, unless one is open or on its way, or there is no co-signer (`CosignPhone.connect`).
 fn Phone.connect(mut p: Phone, now: u64) needs { Own, key_shares.Vc } {
     if !p.here || p.known.is_empty() || !p.helping.is_empty() || p.sleeps(now) { return }
+    // The link goes, or stays after all: then a little later.
+    if p.shut { p.connect_at = now + AGAIN; return }
     for o in p.offers { if o.purpose == SYNC { return } }
     let who = std.bytes.Bytes.new()
     mac.wire.put_flag(mut who, true)
@@ -690,6 +696,7 @@ fn unsealed(session: u64, raw: bool, frame: [u8]) -> app.link.In fails { app.cal
 fn Phone.send(mut p: Phone, id: [u8], move o: app.link.Out, last: bool) -> bool {
     let plain = app.pieces.whole(move o)
     defer plain.zeroize()
+    if p.shut { return false }
     let .Some(i) = p.stream(id) else { return false }
     let (session, raw) = (p.streams[i].session, p.streams[i].raw)
     let went: Result<Vec<u8>, app.call.Fault> = try {

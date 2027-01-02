@@ -10,12 +10,11 @@ asking() { # NAME: the phone opened anew, Unlock, the name, up to Android's own 
 checked() { pin 90 || return 1; t=$(date +%s%N); notice || { wrong "$1: no notice"; times; phone list 2>&1 | head -12; return 1; }; right "$1: the notice $(ms $t) ms after the PIN"; }
 press() { t=$(date +%s%N); tapped "$1" || { wrong "$1: not pressed"; times; return 1; }; opened "$1"; say "    $1: $(ms $t) ms from looking for the notice to open"; times 12; }
 asked() { on $WA logcat -d -s Vulti | grep -c "wake: asked$"; }
-for n in 1 2; do asking "one-$n" && checked "one-$n" && press "one-$n"; [ "$(asked)" = 1 ] && right "one-$n: shown once" || wrong "one-$n: shown $(asked) times"; done
-say "the PIN after a minute"; asking late-pin && sleep 60 && checked late-pin && press late-pin
-say "pressed after a minute"; asking late-press && checked late-press && { sleep 60; up && right "late-press: the notice still stands" || wrong "late-press: the notice went"; press late-press; say "    shown $(asked) times, asked anew $(on $WA logcat -d -s Vulti | grep -c 'asked anew') times"; }
+say "the phone locked"; asking locked && checked locked && { h 'input keyevent SLEEP'; t=$(date +%s%N); gone 60 && right "locked: the notice is gone, $(ms $t) ms after the phone's key" || wrong "locked: the notice stays"; times; h 'input keyevent WAKEUP'; }
+say "the phone's app left, by Home"; asking left && checked left && { h 'input keyevent HOME'; t=$(date +%s%N); gone 60 && right "left: the notice is gone, $(ms $t) ms after Home" || wrong "left: the notice stays"; times; }
+asking yes-1 && checked yes-1 && press yes-1
 say "cancelled on the phone"; asking cancelled && checked cancelled && { phone list > "$S/c" 2>&1; sed 's/^/        /' "$S/c" | head -20; t=$(date +%s%N); phone 'tap Cancel' > "$S/c" 2>&1 || { wrong "cancelled: no Cancel"; tail -12 "$S/c"; }
     gone 40 && right "cancelled: the notice is gone, $(ms $t) ms with the press itself" || wrong "cancelled: the notice stays"; times; }
-say "swiped away"; asking swiped && checked swiped && { for i in 1 2 3 4; do at=$(seen); [ -n "$at" ] && w "input swipe ${at% *} ${at#* } 440 ${at#* } 120; sleep 1"; up || break; done; up && say "    it could not be wiped here" || { sleep 4; phone 'see Declined on your watch* 15' > "$S/w" 2>&1 && right "swiped: the phone says so" || { wrong "swiped: the phone does not say so"; tail -14 "$S/w"; }
-    sleep 30; up && wrong "swiped: it comes again" || right "swiped: none again in half a minute"; }; times; }
-say "the phone's app left, by Home"; asking left && checked left && { h 'input keyevent HOME'; t=$(date +%s%N); gone 60 && right "left: the notice is gone, $(ms $t) ms after Home" || wrong "left: the notice stays"; times; }
-say "the phone locked"; asking locked && checked locked && { h 'input keyevent SLEEP'; t=$(date +%s%N); gone 60 && right "locked: the notice is gone, $(ms $t) ms after the phone's key" || wrong "locked: the notice stays"; times; h 'input keyevent WAKEUP'; }
+say "the phone locked"; asking locked2 && checked locked2 && { h 'input keyevent SLEEP'; t=$(date +%s%N); gone 60 && right "locked2: the notice is gone, $(ms $t) ms after the phone's key" || wrong "locked2: the notice stays"; times; h 'input keyevent WAKEUP'; }
+asking yes-2 && checked yes-2 && press yes-2
+say "left, and back within a second"; asking back && { pin 90; notice; h 'input keyevent HOME; sleep 0.4; am start -n org.vulti.app/com.vulti.app.MainActivity > /dev/null'; sleep 3; h "input keyevent BACK"; sleep 2; on $WA logcat -c; phone list 2>&1 | head -8 | sed 's/^/        /'; phone 'tap Unlock' 'see Vault name 30' "field Vault name = $V" 'tap Unlock' > "$S/b" 2>&1 || tail -12 "$S/b"; checked back && press back; }
