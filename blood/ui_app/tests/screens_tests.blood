@@ -559,9 +559,12 @@ test "a save that is refused says so in the form, which keeps what was typed; a 
         let s = full(100)?
         let w = walk(move s)
         provide { app.Inline(b.waiting) } { w.settle() }
+        assert w.s.list.offset() == 0
         w.send(.Letter { letter: "S" })
         let _ = seen(mut w)
         let at = w.s.list.offset()
+        // The tiles are out of the way: what the letter opened is at the top. Closed again, nothing moves.
+        assert at > 0
         w.send(.RevealRow { row: 60 })
         assert w.s.list.offset() > at
         w.send(.Add)

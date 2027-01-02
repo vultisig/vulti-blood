@@ -656,6 +656,52 @@ test "an iPhone whose watch may come in a moment waits for it with an unlock, an
 /// The watch took the link with its app closed, and waits for a tap (kind 7), or its wearer said no (6).
 fn kind(mut t: app.two_tests.Two, k: u8) needs { key_shares.Vc } { heard(mut t, app.WATCH_HEARD, message(k, [0u8; 16], [])) }
 
+test "an Android phone calls the watch at the press of Unlock, before the name and the PIN; its link stays while they are given; left, nobody is called and the link goes" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Android
+        helped(mut t, mut w)?
+        locked(mut t, mut w)?
+        state(mut t, PAIRED | APP_)
+        do(mut t, .AskUnlock)
+        assert t.a.screen == (app.Screen.VaultName { create: false }) && t.a.system.watch.called()
+        go(mut t, mut w, 2, 100)?
+        assert t.a.system.watch.called()
+        // The closed watch app takes the link and holds: nothing is asked yet, and the link is not let go while the name is typed.
+        let n = w.asked("cosign_unlock")
+        state(mut t, REACH | PAIRED | APP_)
+        kind(mut t, 7)
+        go(mut t, mut w, 6, 2000)?
+        assert !t.a.system.watch.drops && w.asked("cosign_unlock") == n && t.a.system.watch.phone[0].held
+        t.a.typed[app.NAME].set(NAME)
+        do(mut t, .Submit)
+        go(mut t, mut w, 8, 300)?
+        assert w.asked("cosign_unlock") == n + 1 && t.a.open.there()
+        // Pressed and left: no call, and a watch that holds is let go.
+        locked(mut t, mut w)?
+        state(mut t, PAIRED | APP_)
+        do(mut t, .AskUnlock)
+        assert t.a.system.watch.called()
+        do(mut t, .Done)
+        go(mut t, mut w, 1, 100)?
+        assert t.a.screen == .Locked && !t.a.system.watch.called()
+        // What the host has done since (watch_out.blood takes it).
+        t.a.system.watch.drops = false
+        do(mut t, .AskUnlock)
+        state(mut t, REACH | PAIRED | APP_)
+        kind(mut t, 7)
+        go(mut t, mut w, 2, 100)?
+        assert !t.a.system.watch.drops
+        do(mut t, .Done)
+        go(mut t, mut w, 1, 100)?
+        assert t.a.system.watch.drops
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
 test "an Android phone calls a closed watch app: once for an ask, 20 s at most; the code is there meanwhile; it waits for the tap; a no, Cancel and the link end it" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.two_tests.two()?
