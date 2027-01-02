@@ -1902,6 +1902,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 257. **No more questions to the owner that a session can decide, and nothing waits for an answer.** Nobody asks for the push again; what is local stays local until they say it themselves, and it ships all the same: 27.19 FOR THE OWNER'S OWN DEVICES is put together ON THE MAC: the cloud's 27.19 hash + the local page (with the adding and pairing screen first) as commits on top, one tree for all five, its own number 5419, the page's groups, the watch tests and the package checks green on it. The pairing screen for the Pixel alone before that: yes, with a number of its own if anybody installs it (5419; the joined one is then 5420 / 27.20).
 
+258. **The next for all five is 27.20 (5420); 5419 is yours for the Pixel's build.** Coming in it from the cloud: the mend for codes, a press just before the ask's end, the notice that stands two minutes, the 12 and 23 s. `vulti-wip/watch-page` `25e2a7c80` is being read by secure and tested with its broken copies, NOT merged yet: for that I need the owner's word in the coordinating session itself. It joins without a conflict, so it costs no time once that is there.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
