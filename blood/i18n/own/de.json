@@ -2,7 +2,6 @@
   "Add another vault": "Weiteren Tresor hinzufügen",
   "Add second vault": "Zweiten Tresor hinzufügen",
   "Add {0} to {1}": "{0} zu {1} hinzufügen",
-  "Adds a second device. Needs only the new one. Your picture stops working.": "Fügt ein zweites Gerät hinzu. Benötigt nur das neue. Dein Bild funktioniert dann nicht mehr.",
   "Allow notifications in System Settings to receive reminders.": "Erlaube Mitteilungen in den Systemeinstellungen, um Erinnerungen zu erhalten.",
   "Allowed": "Erlaubt",
   "Already added? Click its reload arrow there.": "Schon hinzugefügt? Klicke dort auf seinen Neu-laden-Pfeil.",
@@ -222,5 +221,13 @@
   "Pair one in the Watch app first": "Kopple zuerst eine in der Watch-App",
   "Pair one in your watch's app first": "Kopple zuerst eine in der App deiner Uhr",
   "On your watch, allow notifications to be asked there": "Erlaube Mitteilungen auf deiner Uhr, um dort gefragt zu werden",
-  "Install it there first if you haven't": "Installiere es dort zuerst, falls noch nicht geschehen"
+  "Install it there first if you haven't": "Installiere es dort zuerst, falls noch nicht geschehen",
+  "Another phone or computer. Holds all your passwords.": "Ein weiteres Smartphone oder ein Computer. Enthält alle deine Passwörter.",
+  "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "Hilft dir beim Entsperren und bei 2FA-Codes, solange sie in der Nähe ist. Erhält nie deine Passwörter.",
+  "Added already": "Bereits hinzugefügt",
+  "Add it from your phone": "Füge sie auf deinem Smartphone hinzu",
+  "Your emergency key stops working.": "Dein Notfallschlüssel funktioniert dann nicht mehr.",
+  "Your code and key stop working.": "Dein Code und dein Schlüssel funktionieren dann nicht mehr.",
+  "Your picture stops working.": "Dein Bild funktioniert dann nicht mehr.",
+  "Replaces a lost device. The lost device can no longer unlock the vault.": "Ersetzt ein verlorenes Gerät. Das verlorene Gerät kann den Tresor dann nicht mehr entsperren."
 }

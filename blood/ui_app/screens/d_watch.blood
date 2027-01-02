@@ -87,8 +87,8 @@ fn say_no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, wh
 
 // ------------------------------------------------------------------- may it
 
-/// Settings has the line: a phone's alone, and only until a watch helps this vault. The decoy looks the same.
-pub fn lists_add_watch(s: app.App) -> bool {
+/// Add device's "Watch" can be taken: on a phone alone, and only until a watch helps this vault. The decoy looks the same.
+pub fn takes_watch(s: app.App) -> bool {
     if !s.words.os.phone() || !s.open.there() { return false }
     !is_helped(s)
 }
@@ -130,7 +130,7 @@ pub fn wrist_dress(mut s: app.App) -> bool needs { app.link.Link } fails { app.c
 // ------------------------------------------------------------ what is pressed
 
 @derive(Copy, Eq) pub enum WatchMsg {
-    /// "Add watch" in Settings: its page.
+    /// Add device's "Watch": its page.
     Start
     /// The page's Continue, and "Add again" in Settings.
     Add
@@ -142,7 +142,7 @@ pub fn wrist_dress(mut s: app.App) -> bool needs { app.link.Link } fails { app.c
 }
 fn on_watch(mut s: app.App, m: WatchMsg) {
     match m {
-        .Start => if lists_add_watch(s) && s.can_add_device() && s.screen == .Unlocked { s.path = []; s.screen = .System { screen: .WatchStart } }
+        .Start => if takes_watch(s) && s.can_add_device() && s.screen == (app.Screen.System { screen: .AddChoice }) { s.path = []; s.screen = .System { screen: .WatchStart } }
         .Add => if can_add_watch(s) && (s.screen == .Unlocked || s.screen == (app.Screen.System { screen: .WatchStart })) { s.path = []; s.todo.push(.System { work: .AddWatch }) }
         .Again => if s.screen is .System { screen } { if screen is .CodeOpen { .. } { s.todo.push(.System { work: .AskWatchAgain }) } else if screen is .WatchLater { .. } { add_at_setup(mut s) } }
         .Picture => if s.screen is .System { screen } { if screen is .CodeOpen { .. } { s.screen = .KeyOpen } }
@@ -833,11 +833,11 @@ fn draw_waiting(s: app.App, mut v: ui.View<app.Msg>, title: str, hint: str, c: a
 }
 fn draw_watch_add(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { let (title, hint) = watch_step(s); draw_waiting(s, mut v, title, hint, c) }
 
-/// Add watch: what a watch is for, and what is to be done first. It changes while the page is on.
+/// Add watch: what is to be done first. It changes while the page is on.
 fn draw_watch_start(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let (step, line, ready) = watch_first(s)
     app.page(s, mut v, 28.0) { mut v =>
-        app.look.badged(mut v, "applewatch", s.t("Add watch"), s.t("A watch helps you unlock and get 2FA codes while it's near. It never gets your passwords."), c)
+        app.look.badged(mut v, "applewatch", s.t("Add watch"), "", c)
         // As the watch's own pages (wear/release.sh). Gone only from a release that the owner calls reviewed (VULTI_REVIEWED), so in no list of words.
         let says = if !app.build_kind.RELEASE { "TEST BUILD. Test vaults only." } else if !app.build_kind.SAID.is_empty() { "An experiment. Test vaults only." } else { "" }
         if s.words.os == .Android && !says.is_empty() { app.look.warning(mut v, "test", says, c) }

@@ -2,7 +2,6 @@
   "Add another vault": "Añadir otra bóveda",
   "Add second vault": "Añadir segunda bóveda",
   "Add {0} to {1}": "Añadir {0} a {1}",
-  "Adds a second device. Needs only the new one. Your picture stops working.": "Añade un segundo dispositivo. Solo necesita el nuevo. Tu imagen deja de funcionar.",
   "Allow notifications in System Settings to receive reminders.": "Permite las notificaciones en Ajustes del Sistema para recibir recordatorios.",
   "Allowed": "Permitido",
   "Already added? Click its reload arrow there.": "¿Ya está añadida? Haz clic allí en su flecha de recarga.",
@@ -222,5 +221,13 @@
   "Pair one in the Watch app first": "Empareja uno primero en la app Watch",
   "Pair one in your watch's app first": "Empareja uno primero en la app de tu reloj",
   "On your watch, allow notifications to be asked there": "Permite las notificaciones en tu reloj para que te pregunte ahí",
-  "Install it there first if you haven't": "Instálalo allí primero si aún no lo has hecho"
+  "Install it there first if you haven't": "Instálalo allí primero si aún no lo has hecho",
+  "Another phone or computer. Holds all your passwords.": "Otro teléfono u ordenador. Guarda todas tus contraseñas.",
+  "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "Te ayuda a desbloquear y a obtener códigos 2FA mientras está cerca. Nunca recibe tus contraseñas.",
+  "Added already": "Ya añadido",
+  "Add it from your phone": "Añádelo desde tu teléfono",
+  "Your emergency key stops working.": "Tu llave de emergencia deja de funcionar.",
+  "Your code and key stop working.": "Tu código y tu llave dejan de funcionar.",
+  "Your picture stops working.": "Tu imagen deja de funcionar.",
+  "Replaces a lost device. The lost device can no longer unlock the vault.": "Reemplaza un dispositivo perdido. El dispositivo perdido ya no podrá desbloquear la bóveda."
 }

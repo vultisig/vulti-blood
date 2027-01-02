@@ -2,7 +2,6 @@
   "Add another vault": "Dodaj kolejny sejf",
   "Add second vault": "Dodaj drugi sejf",
   "Add {0} to {1}": "Dodaj {0} do {1}",
-  "Adds a second device. Needs only the new one. Your picture stops working.": "Dodaje drugie urządzenie. Potrzebne jest tylko nowe. Obrazek przestanie działać.",
   "Allow notifications in System Settings to receive reminders.": "Zezwól na powiadomienia w Ustawieniach systemowych, aby otrzymywać przypomnienia.",
   "Allowed": "Dozwolone",
   "Already added? Click its reload arrow there.": "Już dodane? Kliknij tam strzałkę odświeżania.",
@@ -225,5 +224,13 @@
   "Pair one in the Watch app first": "Najpierw sparuj zegarek w aplikacji Watch",
   "Pair one in your watch's app first": "Najpierw sparuj zegarek w aplikacji zegarka",
   "On your watch, allow notifications to be asked there": "Zezwól na powiadomienia na zegarku, aby tam otrzymywać pytania",
-  "Install it there first if you haven't": "Jeśli Vulti jeszcze tam nie ma, najpierw zainstaluj"
+  "Install it there first if you haven't": "Jeśli Vulti jeszcze tam nie ma, najpierw zainstaluj",
+  "Another phone or computer. Holds all your passwords.": "Inny telefon lub komputer. Przechowuje wszystkie twoje hasła.",
+  "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "Pomaga odblokować sejf i pobierać kody 2FA, gdy jest blisko. Nigdy nie dostaje haseł.",
+  "Added already": "Już dodany",
+  "Add it from your phone": "Dodaj go z telefonu",
+  "Your emergency key stops working.": "Klucz awaryjny przestanie działać.",
+  "Your code and key stop working.": "Kod i klucz przestaną działać.",
+  "Your picture stops working.": "Obrazek przestanie działać.",
+  "Replaces a lost device. The lost device can no longer unlock the vault.": "Zastępuje utracone urządzenie. Utracone urządzenie nie będzie już mogło odblokować sejfu."
 }

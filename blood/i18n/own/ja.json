@@ -2,7 +2,6 @@
   "Add another vault": "別の保管庫を追加",
   "Add second vault": "2つ目の保管庫を追加",
   "Add {0} to {1}": "{1}に{0}を追加",
-  "Adds a second device. Needs only the new one. Your picture stops working.": "2台目のデバイスを追加します。必要なのは新しいデバイスだけです。現在の画像は使えなくなります。",
   "Allow notifications in System Settings to receive reminders.": "リマインダーを受け取るには、システム設定で通知を許可してください。",
   "Allowed": "許可済み",
   "Already added? Click its reload arrow there.": "追加済みの場合は、そこで再読み込みの矢印をクリックします。",
@@ -219,5 +218,13 @@
   "Pair one in the Watch app first": "先にWatchアプリでペアリングしてください",
   "Pair one in your watch's app first": "先にウォッチのアプリでペアリングしてください",
   "On your watch, allow notifications to be asked there": "ウォッチで通知を許可すると、ウォッチで確認を受け取れます",
-  "Install it there first if you haven't": "まだの場合は、先にウォッチにインストールしてください"
+  "Install it there first if you haven't": "まだの場合は、先にウォッチにインストールしてください",
+  "Another phone or computer. Holds all your passwords.": "別のスマートフォンまたはコンピュータ。すべてのパスワードを保持します。",
+  "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "近くにあれば、ロックの解除と2FAコードの取得に使えます。パスワードが渡ることはありません。",
+  "Added already": "追加済み",
+  "Add it from your phone": "スマートフォンから追加してください",
+  "Your emergency key stops working.": "現在の緊急キーは使えなくなります。",
+  "Your code and key stop working.": "現在のコードとキーは使えなくなります。",
+  "Your picture stops working.": "現在の画像は使えなくなります。",
+  "Replaces a lost device. The lost device can no longer unlock the vault.": "なくしたデバイスを交換します。なくしたデバイスでは保管庫のロックを解除できなくなります。"
 }
