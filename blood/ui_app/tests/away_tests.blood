@@ -204,7 +204,7 @@ test "the check with which the vault was opened is there after a return, for wha
     }
 }
 
-test "all the screens are looked at" { assert count() == 133 }
+test "all the screens are looked at" { assert count() == 134 }
 @timeout(ms: 120000)
 test "left for longer than the lock's time and brought back, part 1 of 8: every screen is locked" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert std.text.join(part(0)?, "; ") == "" } }
 @timeout(ms: 120000)
