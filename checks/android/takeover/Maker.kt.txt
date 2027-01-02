@@ -1,0 +1,69 @@
+// TEST ALONE, in a scratch build: two vaults of the released engine under this phone's own keys, and a look at them afterwards.
+package com.vulti.app
+
+import android.os.Bundle
+import android.util.Log
+import com.vulti.engine.*
+import uniffi.vulti_ffi.*
+import java.io.File
+import java.util.concurrent.CountDownLatch
+
+class Maker : androidx.fragment.app.FragmentActivity() {
+    private val out = StringBuilder()
+    private fun say(s: String) { Log.i("MAKER", s); synchronized(out) { out.append(s).append('\n') } }
+    private fun ask() { val l = CountDownLatch(1); var yes = false; runOnUiThread { Biometrics.prompt(this, "Test") { yes = it; l.countDown() } }; l.await(); check(yes) { "no person" } }
+    private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+    private fun sha(b: ByteArray) = hex(java.security.MessageDigest.getInstance("SHA-256").digest(b)).take(16)
+    private val names = listOf("first test vault", "second test vault"); private val pass = "test phrase nine lamps"
+    private fun entry(h: String, u: String, p: String): Entry { val t = (System.currentTimeMillis() / 1000).toULong(); return Entry(newEntryId(), h, u, p, "", true, t, t, false) }
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        val op = intent.getStringExtra("op") ?: "check"; val count = intent.getIntExtra("vaults", 2)
+        kotlin.concurrent.thread {
+            try { run(op, count); say("DONE $op") } catch (e: Throwable) { say("FAILED $op: $e"); Log.w("MAKER", e) }
+            File(filesDir, "maker.txt").writeText(out.toString())
+        }
+    }
+
+    private fun run(op: String, count: Int) {
+        val homes = Controller.get(this).homes
+        if (op == "make") {
+            val me = ownIdentity(KeystoreIdentity.getOrCreate(this, false))
+            for (i in 0 until count) {
+                val home = homes.home(i) ?: homes.addSecond() ?: error("no second home")
+                home.vaults.ensureSlots(); ask()
+                val setup = OneDevice.prepare(home.vaults.locate(names[i]), me)
+                File(filesDir, "code$i.txt").writeText(setup.qr(pass, names[i]))
+                val s = OneDevice.commit(home.vaults, setup)
+                s.addAll((1..12).map { entry("site$it.example", "user$it-$i", "Test-$it!vault$i") })
+                val many = intent.getIntExtra("many", 0)
+                if (many > 0) { val r = java.util.Random(7); val t = (System.currentTimeMillis() / 1000).toULong()
+                    (0 until many).chunked(1000).forEach { c -> s.addAll(c.map { Entry(newEntryId(), "big${it % 2000}.example", "person$it", "Pw-${r.nextLong()}!", if (it % 5 == 0) "note $it ".repeat(6) else "", false, t, t, false) }); say("added ${c.last() + 1}") } }
+                s.setInDecoy(s.contents.entries.first(), true)
+                home.quick.noteEntries(s.vaultBytes, s.contents.entries, s); ask(); home.quick.approved()
+                say("home $i quick ${home.quick.rebuildIfApproved()}")
+                show(i, s); s.lock()
+                if (i == 1) say("kept ${homes.keepNew(home)}")
+            }
+            homes.bringToFront(0)
+        } else {
+            say("homes ${homes.all.map { it.number }} front ${homes.front.number}")
+            for (home in homes.all) {
+                val i = home.number
+                val key = Emergency.open(File(filesDir, "code$i.txt").readText(), pass); ask()
+                val s = Emergency.recover(home.vaults, home.vaults.locate(names[i]), key).vault
+                show(i, s); s.lock()
+                ask(); val d = Emergency.recover(home.vaults, home.vaults.locate("no such name"), key).vault
+                say("home $i decoy ${d.isDecoy} ${d.contents.entries.count { !it.deleted }}"); d.lock()
+                ask(); home.quick.approved()
+                say("home $i get ${home.quick.find("site3.example").map { it.username + "|" + it.password }}")
+            }
+        }
+    }
+    private fun show(i: Int, s: VaultSession) {
+        val all = s.contents.entries.filter { !it.deleted && it.file == null && it.item == null }.map { it.host + "|" + it.username + "|" + it.password }.sorted()
+        say("home $i vault ${sha(s.vaultBytes)} logins ${all.size} ${sha(all.joinToString("\n").toByteArray())} decoy ${s.isDecoy}")
+        say("home $i last ${all.filter { "site" !in it }}")
+    }
+}
