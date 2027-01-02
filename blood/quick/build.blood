@@ -24,6 +24,9 @@ fn in_quick(e: quick.entry.Entry) -> bool {
 /// ID, Wi-Fi network, note, SSH key or file.
 fn from_share(e: quick.entry.Entry) -> bool { e.quick && !in_quick(e) }
 
+/// `Credential`'s: only a login with a code has it.
+fn code_host(e: quick.entry.Entry) -> str { if may_hold(e.totp) { e.host.clone() } else { "" } }
+
 /// The logins of one site.
 struct HostSlot {
     host: str
@@ -229,6 +232,7 @@ fn group(entries: [quick.entry.Entry], recent: [str]) -> Groups needs { quick.si
                 passkey: e.passkey.clone(),
                 recent: listed(recent, e.id),
                 home: "",
+                code_host: code_host(e),
             })
         }
     }
@@ -245,6 +249,7 @@ fn group(entries: [quick.entry.Entry], recent: [str]) -> Groups needs { quick.si
             passkey: .None,
             recent: listed(recent, e.id),
             home: home.clone(),
+            code_host: code_host(e),
         }
         if in_name_slot(c) {
             let alts = quick.sites.clean_alt_hosts(e.host, e.alt_hosts)

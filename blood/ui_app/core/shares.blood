@@ -46,6 +46,13 @@ pub fn given(o: app.session.Open, id: str) -> std.BTreeSet<str> {
     out
 }
 
+/// The ids of what anyone is given: by default, and each member with a choice of its own (`ShareOps.anyLogins`).
+pub fn given_any(o: app.session.Open) -> std.BTreeSet<str> {
+    let out = given(o, "")
+    for m in state(o).members { if m.own { given(o, m.id).for_each { id => let _ = out.insert(id.clone()) } } }
+    out
+}
+
 /// What goes into the vault's activity. `site` and `name` as `activityEvent` has them.
 pub struct Done { kind: str, site: str = "", name: str = "", count: u64 = 0 }
 

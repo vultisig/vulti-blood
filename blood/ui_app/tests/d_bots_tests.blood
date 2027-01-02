@@ -492,6 +492,8 @@ fn changes(mut s: app.App, bot: app.device.Soft, _person: std.sync.Shared<std.sy
     codes_hold(s, g[0..g.find("\n") ?? g.len()], bank, at, at)?
     assert app.system.bot_code(s, "bot", "bank.com", "ada") == s.entry(bank) && s.entry(bank).is_some()
     assert app.system.bot_code(s, "pat", "bank.com", "ada").is_none() && app.system.bot_code(s, "bot", "bank.com", "bob").is_none() && app.system.bot_code(s, "bot", "bank.com", "").is_none()
+    // By its whole host: the whole site's login answers for a subdomain that has none of its own.
+    assert app.system.bot_code(s, "bot", "login.bank.com", "ada") == s.entry(bank) && app.system.bot_code(s, "bot", "bank.org", "ada").is_none()
     s.now += 8 * 3600 - 1
     assert app.system.bot_code(s, "bot", "bank.com", "ada").is_some()
     s.now += 1

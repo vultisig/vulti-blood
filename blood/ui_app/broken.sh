@@ -314,6 +314,10 @@ bots: the codes are of one period later~app/core/bots.blood~s/let first = app.co
 bots: a repeated answer says the time of the first~app/core/bots.blood~s/^    b.push_str(",\\"now\\":$now}")$/    b.push_str(",\\"now\\":1766700100}")/~a change grant answers
 bots: the codes end early~app/core/bots.blood~s/^const CODES_AHEAD: u64 = 300/const CODES_AHEAD: u64 = 240/~a change grant answers
 bots: the sheet does not say that codes go too~app/screens/d_bots.blood~s/^        if codes {$/        if false {/~a change grant answers
+asks: a login is known by its site alone~app/core/code_asks.blood~s/.Some(sites.clean(raw)) }/app.browse.site(raw) }/~a member's ask for a login on a subdomain
+asks: a locked device gives the first login's code~app/core/quick.blood~s/quick_store_code_finish(s, host,/quick_store_code_finish(s, app.browse.site(host) ?? host,/~a member's ask for a login on a subdomain
+asks: a login that is not shared is answered~app/screens/member_codes.blood~s/if ids.contains(s.open.contents.entries\[at\[k\]\].id) {/if true {/~the owner's sheet: Share
+asks: a site's only login is not listed by it~app/core/auto.blood~s/ \&\& l.0 != site { out.push/ \&\& l.0 == site { out.push/~the login that an ask is for
 bots: a person's device asks as a bot does~app/screens/d_bots.blood~s/if !all.members\[k\].agent { return .None }//~a bot asks: declined
 bots: what is always available is asked for too~app/screens/d_bots.blood~s/all.members\[k\].ask \&\& !open.contains(e.id)/all.members[k].ask/~a bot asks: the person
 bots: more than 50 logins are taken~app/core/bots.blood~s/ || v.len() > MOST_LOGINS { return .None }/ { return .None }/~a bot's asks: the limits
