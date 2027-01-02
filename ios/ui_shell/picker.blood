@@ -31,6 +31,7 @@ service PhoneSheets {
     fn right(_handle: u64) -> Option<(str, Vec<u8>)> { .None }
     fn stop_file(handle: u64)
     fn temporary() -> Option<str>
+    fn no_passcode() -> bool { false }
     fn preview(path: str) -> u64
     fn closed(handle: u64) -> bool
     fn finish(handle: u64)
@@ -57,6 +58,7 @@ layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc, std.sys.Fs, std.s
     fn join(ssid: str, password: str) -> u64 { ui_shell.hotspot.phone_join(ssid, password) }
     fn joined(handle: u64, abandon: bool) -> Option<ui_shell.jobs.Answer> { ui_shell.hotspot.phone_joined(handle, abandon) }
     fn listen() -> u64 { echo_begin(echo_name()) }
+    fn no_passcode() -> bool { ui_shell.auth.phone_no_passcode() }
     fn heard(handle: u64, abandon: bool) -> Option<Heard> { echo_answer(handle, echo_seconds(), ui_shell.auth.phone_active(), abandon) }
     fn schedule(oldest: Option<i64>, now: i64, body: str) { ui_shell.reminder.phone_schedule(oldest, now, body) }
     fn scan() -> u64 { ui_shell.camera.phone_scan() }

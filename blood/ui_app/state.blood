@@ -1788,7 +1788,7 @@ fn App.run_steps(s: App) -> u64 {
 pub fn App.left_page(mut s: App) {
     if s.open.there() { return }
     // What the code or the key was asked for goes too, as with Cancel.
-    let asks = if s.screen is .System { screen } { screen is .CodeOpen { .. } } else { false }
+    let asks = if s.screen is .System { screen } { screen is .CodeOpen { .. } | .NotChecked { .. } } else { false }
     if asks { app.system.wrist_done(mut s); s.stop(); s.rest(); return }
     match s.screen {
         .Scanning | .KeyOpen | .EmergencyOpen { .. } | .Failed { .. } | .Finished { .. } | .VaultName { .. } | .NoSuchVault | .EmergencyForm | .CheckKey { .. } | .CheckScan => { app.system.wrist_done(mut s); s.stop(); s.rest() }

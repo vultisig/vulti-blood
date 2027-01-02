@@ -258,5 +258,8 @@
   "Unlock with your {0}?": "{0}でロックを解除しますか？",
   "Wear and unlock your watch": "ウォッチを着けてロック解除",
   "Unlock with your watch?": "ウォッチでロックを解除しますか？",
-  "Unlock the vault to save them.": "保存するには保管庫のロックを解除してください。"
+  "Unlock the vault to save them.": "保存するには保管庫のロックを解除してください。",
+  "Confirm it's you to unlock": "ロックを解除するには本人確認をしてください",
+  "Set a screen lock to use Unlock": "ロック解除を使うには画面ロックを設定してください",
+  "Use picture key": "画像キーを使用"
 }

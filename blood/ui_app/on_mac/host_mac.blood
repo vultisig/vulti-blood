@@ -88,7 +88,7 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
             .PutAway => yes(ui_shell.app.put_away())
             .ByProcessor => .No
             // Not asked for there yet.
-            .ToFront | .WatchApp | .Bluetooth { .. } => .No
+            .ToFront | .NoScreenLock | .WatchApp | .Bluetooth { .. } => .No
             .Joins | .Pasted { .. } | .CameraShot { .. } => .No
             .CameraSettings => yes(ui_shell.open.camera_settings())
             .CameraSees { camera, on } => {

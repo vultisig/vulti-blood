@@ -261,5 +261,8 @@
   "Unlock with your {0}?": "Déverrouiller avec votre {0} ?",
   "Wear and unlock your watch": "Montre mise et déverrouillée",
   "Unlock with your watch?": "Déverrouiller avec votre montre ?",
-  "Unlock the vault to save them.": "Déverrouillez le coffre pour les enregistrer."
+  "Unlock the vault to save them.": "Déverrouillez le coffre pour les enregistrer.",
+  "Confirm it's you to unlock": "Confirmez que c’est vous pour déverrouiller",
+  "Set a screen lock to use Unlock": "Définissez un verrouillage d’écran pour déverrouiller",
+  "Use picture key": "Utiliser la clé image"
 }

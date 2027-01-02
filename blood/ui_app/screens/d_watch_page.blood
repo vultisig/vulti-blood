@@ -296,6 +296,25 @@ pub fn draw_watch_page(s: app.App, mut v: ui.View<app.Msg>, x: WatchStand, code:
     }
 }
 
+fn not_checked(s: app.App) -> bool { if s.screen is .System { screen } { screen is .NotChecked { .. } } else { false } }
+/// The check was not passed, or could not be asked. It comes before anything is looked up, so it knows nothing and says nothing: not whether a vault has that name, and not
+/// that a watch helps. Each part has the place that it has on the page that comes after the check.
+fn draw_not_checked(s: app.App, mut v: ui.View<app.Msg>, no_lock: bool, c: app.look.Ink) {
+    let high = line_place(s, mut v)
+    let spare = std.num.max(0.0, s.h - 48.0 - SIGN - high - 4.0 * PLACE)
+    app.page(s, mut v, 0.0) { mut v =>
+        v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: spare * 0.66 })
+        draw_sign(mut v, "lock.fill", "", app.look.waits(c), false, false, s.still, "", c)
+        v.col("line", ui.Box { w: .Fill, min_h: high, align: .Center, justify: .Center }) { mut v => app.look.guide(mut v, s.t(if no_lock { "Set a screen lock to use Unlock" } else { "Confirm it's you to unlock" }), "", c) }
+        v.spacer("between", .Fixed { pt: 1.0 }, .Fixed { pt: spare * 0.34 })
+        place(mut v, "mends") { mut v => if no_lock { key_instead(s, mut v, .Primary, c) } else { app.say_button(s, mut v, "again", "Try again", .Primary, true, c, .System { msg: .CheckAgain }) } }
+        place(mut v, "key") { mut v => if !no_lock { key_instead(s, mut v, .Secondary, c) } }
+        place(mut v, "way") { _v => }
+        place(mut v, "leave") { mut v => app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done) }
+    }
+}
+fn key_instead(s: app.App, mut v: ui.View<app.Msg>, how: app.look.Face, c: app.look.Ink) { app.look.button(mut v, "picture", s.t("Use picture key"), how, true, c, .System { msg: .KeyInstead }, "key.fill") }
+
 /// The watch in the row of devices on the page that adds one (`Intro.Watch`). On Android nothing is looked for before Continue.
 pub fn add_sign(s: app.App) -> app.Beside {
     let w = s.system.watch

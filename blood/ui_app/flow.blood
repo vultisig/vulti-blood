@@ -464,6 +464,8 @@ pub fn App.after_check(mut s: App, yes: bool, move then: app.sharing.Then) needs
     if then is .Csv { opening } { if yes { app.sharing.csv_go_on(mut s, opening) }; return }
     // Over an open vault what fails is said on the page it began on.
     if s.open.there() { s.rest() }
+    // An unlock waits on a page of its own, with the name kept as core/held_name.blood has it: the same page for every name.
+    if !yes && !s.open.there() && then is .ShowCode { .. } { if move then is .ShowCode { name } { let n = move name; defer std.text.zeroize(mut n); not_passed(mut s, n) }; return }
     // The name that was typed stays for another try.
     if !yes { if then is .PairBackup { s.clear_backup() }; if !(then is .Rename { .. }) { s.stop() }; s.rest(); app.sharing.drop_then(move then); return }
     let went: Result<(), app.call.Fault> = try s.run_after(move then)
