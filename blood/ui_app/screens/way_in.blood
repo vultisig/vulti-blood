@@ -1069,7 +1069,7 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             // Not off while something else is saved: what is pressed then waits for that (`work`).
             let on = !s.sharing.busy && !writing
             let watch = s.system.wrist.setup
-            intro_guide(s, mut v, s.t("Back up your vault"), s.t(if watch { "Your keys open the vault but hold none of it. If this device is lost, only a backup brings your passwords back." } else { "If this device is lost, the backup and your picture bring the vault back." }), c)
+            intro_guide(s, mut v, s.t("Back up your vault"), s.t(if watch { "If this device is lost, only a backup brings your passwords back." } else { "If this device is lost, the backup and your picture bring the vault back." }), c)
             if s.came_from == .Renewed { app.look.hint(mut v, "old", s.t(BOTH_PICTURES), c) }
             if s.came_from == .Restored { app.look.hint(mut v, "ssh", s.t("SSH keys that Vulti signs with are not in a backup. Make new ones."), c) }
             if !watch { app.look.warning(mut v, "warn", s.t("This backup and your picture open the vault. Never keep both in one place or one account."), c) }

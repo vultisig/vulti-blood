@@ -160,8 +160,8 @@ fn share_choice(s: App, mut v: ui.View<Msg>, member: str, title: str, live: bool
             }
         }
         v.col("said", ui.Box { gap: 6.0 }) { mut v =>
-        footer(mut v, "without", s.t("Cards go without their CVV and PIN, and SSH keys without the private key. One-time codes stay with you. Photos on a card or ID are not shared."), c)
-        footer(mut v, "can", s.t("They can look up, update and add to logins and notes, and only look at the rest. They can't unlock or see anything else."), c)
+        footer(mut v, "without", s.t("Not shared: CVVs, PINs, private keys, one-time codes, and photos of cards and IDs."), c)
+        footer(mut v, "can", s.t("They can look up, update and add to logins and notes, and only look at the rest."), c)
         }
     }
 }
@@ -233,7 +233,7 @@ pub fn draw_member(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     over(s, mut v, m.name, c, { _v => () }) { mut v =>
         if !s.error.is_empty() { app.look.wrap(mut v, "error", s.error, app.look.CALLOUT, c.error) }
         titled(mut v, "same", "", s.member_line(m), c) { mut v =>
-            switch_row(s, mut v, "own", s.t("Same as everyone else"), s.words.with(if m.own { "Off: {0} gets only what you choose here" } else { "{0} gets what Sharing chooses by default" }, [m.name.clone()]), !m.own, true, c, .Sharing { msg: .Give { member: id.clone(), give: .Own { on: !m.own } } }, true)
+            switch_row(s, mut v, "own", s.t("Same as everyone else"), "", !m.own, true, c, .Sharing { msg: .Give { member: id.clone(), give: .Own { on: !m.own } } }, true)
         }
         share_choice(s, mut v, id, s.words.with("What {0} gets", [m.name.clone()]), m.own, c)
         app.system.draw_bot(s, mut v, id, c)

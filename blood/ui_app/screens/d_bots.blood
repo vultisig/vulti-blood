@@ -438,7 +438,7 @@ pub fn draw_bot(s: app.App, mut v: ui.View<app.Msg>, member: str, c: app.look.In
     if !m.agent { return }
     let open: u64 = 0
     for l in s.system.bots.gets { if m.open_ids.contains(l.id) { open += 1 } }
-    let foot = s.words.with(if m.ask { "{0} sees which logins it may use and which passwords need changing, and asks you before it gets a password." } else { "{0} holds the passwords of the logins it gets." }, [m.name.clone()])
+    let foot = s.words.with(if m.ask { "{0} sees its logins, and asks before it gets a password." } else { "{0} holds the passwords of the logins it gets." }, [m.name.clone()])
     app.titled(mut v, "bot", s.t("Logins"), foot, c) { mut v =>
         v.row("choice", ui.Box { pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
             ui.kit.segments(mut v, "logins", [s.t("Ask first"), s.t("Always available")], if m.ask { 0 } else { 1 }, s.room(0.0), app.look.theme(s.dark)) { i => .System { msg: .Bot { msg: .Ask { member: member.clone(), first: i == 0 } } } }
@@ -460,7 +460,7 @@ fn draw_bot_always(s: app.App, mut v: ui.View<app.Msg>, member: str, c: app.look
     app.over(s, mut v, s.t("Always available"), c, { _v => () }) { mut v =>
         let open: Vec<str> = []
         if s.open.contents.shared is .Some(r) { if r.place(member) is .Some(k) { open = r.members[k].open_ids.clone() } }
-        app.titled(mut v, "always", "", s.t("On: always available, for jobs that run with nobody to approve them."), c) { mut v =>
+        app.titled(mut v, "always", "", s.t("For jobs that run with nobody to approve them."), c) { mut v =>
             if s.system.bots.gets.is_empty() { app.plain_row(mut v, "none", s.t("None yet"), "", c) }
             for i in 0..s.system.bots.gets.len() {
                 let l = s.system.bots.gets[i]

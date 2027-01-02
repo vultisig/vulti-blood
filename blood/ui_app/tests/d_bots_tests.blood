@@ -469,7 +469,7 @@ fn pages(mut s: app.App, bot: app.device.Soft) needs { app.device.Disk, app.devi
     for l in s.system.bots.gets { names.push("${l.site} ${l.username}") }
     // A to Z, the logins alone.
     assert std.text.join(names, ", ") == "bank.com ada, bank.com bob, elsewhere.example eve, shop.example ada"
-    assert sees(mut s, "shop.example, ada") && sees(mut s, "On: always available, for jobs that run with nobody to approve them.")
+    assert sees(mut s, "shop.example, ada") && sees(mut s, "For jobs that run with nobody to approve them.")
     press(mut s, .Always { member: "bot", id: shop.clone(), on: true })?
     let r = app.shares.state(s.open)
     assert r.members[r.place("bot") ?? 9].open_ids == [shop.clone()]

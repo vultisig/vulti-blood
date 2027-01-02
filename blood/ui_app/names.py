@@ -16,7 +16,7 @@ MAC = re.compile(r"Touch ID|this Mac|\bmacOS|System Settings|\bSafari|[Kk]eychai
 # Where no other system comes: the Mac's own menus, its loop, its files, and names that macOS gives.
 OWN = {"main.blood", "screens/d_menus.blood", "core/os.blood"}
 # The section that has it is not there on another system (`Os.agent`), and the names of browsers.
-GONE = {"New key on this Mac", "Made in this Mac and never leaves it: Touch ID each time ssh or git uses it. Or paste a key below to keep it in the vault.",
+GONE = {"New key on this Mac", "The key never leaves this Mac and asks for Touch ID each time. Or paste a key below.",
         "ssh and git sign with your SSH keys through Vulti. Vulti stays in the menu bar and opens at login.", "Safari",
         # An iPhone alone has an Apple Watch (screens/d_watch.blood).
         "On your iPhone: the Watch app, under Available Apps"}

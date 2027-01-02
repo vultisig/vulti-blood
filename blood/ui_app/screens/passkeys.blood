@@ -25,7 +25,7 @@ fn passkey_sections(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     }
 }
 
-fn App.passkey_use(s: App, site: str) -> str { s.words.with("When {0} asks for a passkey, choose Vulti and confirm it is you. Works while locked, on each device that has synced it.", [site.clone()]) }
+fn App.passkey_use(s: App, site: str) -> str { s.words.with("When {0} asks for a passkey, choose Vulti and confirm it is you.", [site.clone()]) }
 
 /// Whether this row of the vault has a passkey, its own or one that belongs to it.
 fn App.has_passkey(s: App, i: u64) -> bool {
