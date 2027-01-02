@@ -28,6 +28,9 @@ test "a card's number as it is printed" {
 test "a card's photo: the number that passes the check, the later date, the name in capitals (CardScanTest.swift)" {
     let a = app.b.read_card(["AMBER BANK", "4111 1111 1111 1111", "VALID THRU 04/27", "JANE Q SMITH"])
     assert a.number == "4111111111111111" && a.expiry == "04/27" && a.cardholder == "JANE Q SMITH"
+    assert app.b.read_card(["5105 1051.0510.5100"]).number == "5105105105105100"
+    assert app.b.read_card(["5105 1051.0510.5101"]).number == ""
+    assert app.b.read_card(["51051051.05105100"]).number == ""
     assert app.b.read_card(["4111 1111 1111 1112"]).number == ""
     assert app.b.read_card(["3782 822463 10005"]).number == "378282246310005"
     assert app.b.read_card(["5555 5555", "5555 4444"]).number == "5555555555554444"

@@ -17,6 +17,7 @@ SAME = {
     "Download": "arrow.down tray.and.arrow.down.fill", "Folder": "folder folder.fill", "NewFolder": "folder.badge.plus", "Shuffle": "wand.and.stars arrow.clockwise exclamationmark.arrow.triangle.2.circlepath",
     "Warning": "exclamationmark.triangle exclamationmark.triangle.fill", "Phone": "iphone", "Computer": "laptopcomputer laptopcomputer.and.iphone desktopcomputer", "Delete": "trash trash.fill"}
 OWN = {     # on a grid of 24
+    "doc.viewfinder": "M2,9V5Q2,2 5,2H9V4H5Q4,4 4,5V9ZM15,2H19Q22,2 22,5V9H20V5Q20,4 19,4H15ZM22,15V19Q22,22 19,22H15V20H19Q20,20 20,19V15ZM9,22H5Q2,22 2,19V15H4V19Q4,20 5,20H9ZM7,6H17V18H7ZM9,8V10H15V8ZM9,12V14H15V12Z",
     "book": "M18,2H6c-1.1,0 -2,0.9 -2,2v16c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2zM6,4h5v8l-2.5,-1.5L6,12V4z",
     "tablecells": "M20,4H4c-1.1,0 -2,0.9 -2,2v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2zM8,18H4v-3h4v3zM8,13H4v-3h4v3zM14,18h-4v-3h4v3zM14,13h-4v-3h4v3zM20,18h-4v-3h4v3zM20,13h-4v-3h4v3z",
     "ellipsis": "M6,10a2,2 0 1,0 0,4a2,2 0 1,0 0,-4zM12,10a2,2 0 1,0 0,4a2,2 0 1,0 0,-4zM18,10a2,2 0 1,0 0,4a2,2 0 1,0 0,-4z",

@@ -66,3 +66,19 @@ test "a file that is none is refused" {
     let r = try ocr.model.read([])
     assert r.is_err()
 }
+
+test "tilted long lines keep their slope while ordinary words stay level" {
+    let p: Vec<f32> = Vec.filled(192 * 96, 0.0)
+    for x in 8..168 {
+        for y in 0..5 {
+            p[(8 + x / 10 + y) * 192 + x] = 0.9
+            p[(60 - x / 10 + y) * 192 + x] = 0.9
+            p[(80 + y) * 192 + x] = 0.9
+        }
+    }
+    let b = ocr.boxes(p, 192, 96)
+    assert b.len() == 3
+    assert std.f32.abs(b[0].slope - 0.1) < 0.005
+    assert std.f32.abs(b[1].slope + 0.1) < 0.005
+    assert b[2].slope == 0.0
+}

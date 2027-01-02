@@ -1,0 +1,341 @@
+namespace app
+
+@derive(Copy, Eq) pub enum PdfAction {
+    Reopen, Grid, Duplicate, Copy, Select { page: u64 }, Drag { from: u64, to: u64, drop: bool },
+    New, Camera, Photos, Searchable, Previous, Next, Earlier, Later, Delete, Rotate, Crop, Filter, Compact, Finish,
+    Trim { edge: u64, less: bool }, Reset, Apply { mode: u64 }, Margins, Back
+}
+
+pub struct PdfDraft {
+    original: str = ""
+    entry: str = ""
+    input: Vec<u8> = []
+    total: u64 = 0
+    grid: bool = false
+    hover: u64 = 20
+    copy: bool = false
+    pages: Vec<app.pdf.Page> = []
+    at: u64 = 0
+    searchable: bool = true
+    reading: bool = false
+    index: u64 = 0
+    filters: bool = false
+    margins: bool = false
+    pending: Vec<Vec<u8>> = []
+    busy: bool = false
+    editing: bool = false
+    edit: app.pdf.Edit = app.pdf.Edit {}
+    missed: u64 = 0
+    error: str = ""
+    preview: str = ""
+    serial: u64 = 0
+    vault: u64 = 0
+}
+
+fn App.pdf_open(s: App) -> bool {
+    s.sheet == (Sheet.Items { sheet: .Pdf }) && s.open.there() && s.items.pdf.vault == s.open.unlocked
+}
+
+fn pdf_close(mut s: App) {
+    if s.items.pdf.preview != "" { forget_pictures(mut s.items.pictures) }
+    for p in mut s.items.pdf.pages { p.wipe() }
+    s.items.pdf.input.zeroize()
+    wipe_photos(mut s.items.pdf.pending)
+    s.items.pdf = PdfDraft {}
+}
+
+fn pdf_preview(mut s: App) {
+    if !s.pdf_open() || s.items.pdf.at >= s.items.pdf.pages.len() { return }
+    forget_pictures(mut s.items.pictures)
+    s.items.pdf.serial += 1
+    let key = "pdf-scan-${s.items.scan_turn}-${s.items.pdf.serial}"
+    s.items.pdf.preview = key.clone()
+    s.items.pictures.asked.push(key.clone())
+    let data = s.items.pdf.pages[s.items.pdf.at].jpeg.clone()
+    s.ask(.Vault, .Pixels { image: move data, side: 840 }, .Items { wanted: .Drawn { key, kind: .Peek } })
+}
+
+fn pdf_action(mut s: App, action: PdfAction) {
+    if action == .Reopen { pdf_reopen(mut s); return }
+    if action == .New {
+        s.menu = 0
+        if !s.window || !s.words.os.phone() || !phone_folder_ready(s) || s.sheet != .None || !s.items.raw.is_empty() || !s.items.plain.is_empty() { return }
+        s.close_form()
+        s.items.pdf.vault = s.open.unlocked
+        s.sheet = .Items { sheet: .Pdf }
+        return
+    }
+    if !s.pdf_open() || s.items.pdf.busy || s.items.eye.to == .Shot || !s.window { return }
+    if action == .Filter || action == .Margins || action == .Back {
+        s.items.pdf.filters = action == .Filter
+        s.items.pdf.margins = action == .Margins
+        return
+    }
+    let n = s.items.pdf.pages.len()
+    let at = s.items.pdf.at
+    s.items.pdf.error = ""
+    if action == .Grid && n > 0 { pdf_grid(mut s); return }
+    if action is .Select { page } {
+        if page < n {
+            s.items.pdf.grid = false
+            s.items.pdf.at = page
+            pdf_preview(mut s)
+        }
+        return
+    }
+    if action is .Drag { from, to, drop } {
+        if !s.items.pdf.grid || from >= n { return }
+        s.items.pdf.hover = if drop { PICK_MOST } else { to }
+        if drop && to < n { pdf_move(mut s.items.pdf, from, to) }
+        return
+    }
+    if action == .Camera || action == .Photos {
+        if n >= PICK_MOST { return }
+        s.items.pdf.missed = 0
+        if action == .Camera && s.words.os == .Android { eye_open(mut s, .Shot); return }
+        s.items.pdf.busy = true
+        s.ask(.Vault, .Photos { most: if action == .Camera { 1 } else { PICK_MOST - n }, camera: action == .Camera }, .Items { wanted: .PdfPhotos { turn: s.items.scan_turn } })
+        return
+    }
+    if at >= n { return }
+    let e = s.items.pdf.pages[at].edit
+    match action {
+        .Duplicate => {
+            if n >= PICK_MOST { return }
+            let bytes = s.items.pdf.pages[at].source.len()
+            for p in s.items.pdf.pages { bytes += p.source.len() }
+            if bytes > 96 * 1024 * 1024 { s.items.pdf.error = s.t("Too large"); return }
+            let page = s.items.pdf.pages[at].clone()
+            s.items.pdf.pages.push(move page)
+            pdf_move(mut s.items.pdf, n, at + 1)
+            if s.items.pdf.grid { pdf_grid(mut s) } else { pdf_preview(mut s) }
+            return
+        }
+        .Copy | .Finish => {
+            s.items.pdf.copy = action == .Copy || s.items.pdf.total > 0
+            if s.items.pdf.searchable {
+                s.items.pdf.index = 0
+                s.items.pdf.busy = true
+                s.items.pdf.reading = true
+                pdf_read_next(mut s)
+            } else { pdf_finish(mut s) }
+            return
+        }
+        .Searchable => { s.items.pdf.searchable = !s.items.pdf.searchable; return }
+        .Delete => {
+            let page = try { s.items.pdf.pages.remove(at)? } catch { _ => return }
+            page.wipe()
+            if at > 0 && at + 1 == n { s.items.pdf.at -= 1 }
+            if n == 1 { s.items.pdf.grid = false; forget_pictures(mut s.items.pictures) } else if s.items.pdf.grid { pdf_grid(mut s) } else { pdf_preview(mut s) }
+            return
+        }
+        .Previous | .Next | .Earlier | .Later => {
+            let back = action == .Previous || action == .Earlier
+            if (back && at == 0) || (!back && at + 1 >= n) { return }
+            let to = if back { at - 1 } else { at + 1 }
+            if action == .Earlier || action == .Later {
+                let page = move std.mem.replace(mut s.items.pdf.pages[at], app.pdf.Page {})
+                let other = move std.mem.replace(mut s.items.pdf.pages[to], move page)
+                s.items.pdf.pages[at] = move other
+            }
+            s.items.pdf.at = to
+            pdf_preview(mut s)
+            return
+        }
+        .Rotate => e.turns = (e.turns + 1) % 4,
+        .Crop => e.auto = !e.auto,
+        .Compact => e.compact = !e.compact,
+        .Apply { mode } => {
+            if mode >= app.pdf.FILTERS.len() { return }
+            s.items.pdf.filters = false
+            if e.filter == mode { return }
+            e.filter = mode
+        }
+        .Trim { edge, less } => {
+            if edge >= 4 { return }
+            let i = (4 + edge - e.turns) % 4
+            if (less && e.trim[i] == 0) || (!less && e.trim[i] == 40) { return }
+            e.trim[i] = if less { e.trim[i] - 2 } else { e.trim[i] + 2 }
+        }
+        .Reset => e = app.pdf.Edit { auto: false },
+        _ => return
+    }
+    s.items.pdf.edit = e
+    s.items.pdf.editing = true
+    s.items.pdf.busy = true
+    let source = if s.items.pdf.pages[at].source.is_empty() { s.items.pdf.pages[at].jpeg.clone() } else { s.items.pdf.pages[at].source.clone() }
+    pdf_decode(mut s, move source)
+}
+
+fn pdf_decode(mut s: App, move data: Vec<u8>) {
+    s.ask(.Vault, .Pixels { image: move data, side: 2048 }, .Items { wanted: .PdfPixels { turn: s.items.scan_turn } })
+}
+
+fn pdf_next(mut s: App) {
+    if !s.items.pdf.pending.is_empty() {
+        s.items.pdf.busy = true
+        s.items.pdf.editing = false
+        s.items.pdf.edit = app.pdf.Edit {}
+        pdf_decode(mut s, s.items.pdf.pending[0].clone())
+        return
+    }
+    s.items.pdf.busy = false
+    if s.items.pdf.missed > 0 { s.items.pdf.error = s.words.count(s.items.pdf.missed, "{0} photos could not be read", []) }
+    s.items.pdf.missed = 0
+    if s.items.pdf.grid { pdf_grid(mut s) } else { pdf_preview(mut s) }
+}
+
+// Keep originals for non-destructive edits only while the sheet is open.
+fn pdf_add(mut s: App, move files: Vec<Vec<u8>>) {
+    let bytes: u64 = 0
+    for p in s.items.pdf.pages { bytes += p.source.len() }
+    let batch = move files
+    for f in mut batch {
+        if f.is_empty() || f.len() > PICTURE_MOST || bytes + f.len() > 96 * 1024 * 1024 ||
+            s.items.pdf.pages.len() + s.items.pdf.pending.len() >= PICK_MOST {
+            f.zeroize()
+            s.items.pdf.missed += 1
+        } else {
+            bytes += f.len()
+            s.items.pdf.pending.push(move std.mem.replace(mut f, []))
+        }
+    }
+    pdf_next(mut s)
+}
+
+fn pdf_shot(mut s: App, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
+    match move a {
+        .Bytes { bytes } => pdf_add(mut s, [move bytes]),
+        .Cancelled => (),
+        x => { app.host.wipe(move x); s.items.pdf.error = s.t("The photo could not be taken") }
+    }
+}
+
+fn pdf_photos(mut s: App, turn: u64, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
+    if !s.pdf_open() || turn != s.items.scan_turn { app.host.wipe(move a); return }
+    s.items.pdf.busy = false
+    match move a {
+        .Photos { photos } => {
+            s.items.pdf.missed = photos.missed
+            pdf_add(mut s, move photos.files)
+        }
+        .Cancelled => (),
+        x => { app.host.wipe(move x); s.items.pdf.error = s.t("The photo could not be opened") }
+    }
+}
+
+fn pdf_pixels(mut s: App, turn: u64, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
+    if !s.pdf_open() || turn != s.items.scan_turn { app.host.wipe(move a); return }
+    match move a {
+        .Pixels { pixels } => {
+            let _ = s.start(.Vault, .Items { job: .RenderPdf { turn, pixels: move pixels, edit: s.items.pdf.edit } })
+        }
+        x => { app.host.wipe(move x); pdf_ready(mut s, turn, app.pdf.Page {}) }
+    }
+}
+
+fn pdf_ready(mut s: App, turn: u64, move page: app.pdf.Page) {
+    let p = move page
+    if !s.pdf_open() || turn != s.items.scan_turn { p.wipe(); return }
+    let at = s.items.pdf.at
+    if !s.items.pdf.input.is_empty() {
+        if p.jpeg.is_empty() || app.pdf.size(s.items.pdf.pages) + p.jpeg.len() > 48 * 1024 * 1024 {
+            p.wipe()
+            pdf_import_failed(mut s)
+            return
+        }
+        s.items.pdf.pages.push(move p)
+        if s.items.pdf.pages.len() < s.items.pdf.total { pdf_import_next(mut s); return }
+        s.items.pdf.input.zeroize()
+        s.items.pdf.input = []
+        s.items.pdf.busy = false
+        pdf_grid(mut s)
+        return
+    }
+    if s.items.pdf.editing {
+        s.items.pdf.editing = false
+        if p.jpeg.is_empty() { s.items.pdf.missed += 1 } else {
+            if s.items.pdf.pages[at].source.is_empty() {
+                p.source = move std.mem.replace(mut s.items.pdf.pages[at].jpeg, [])
+            } else { p.source = move std.mem.replace(mut s.items.pdf.pages[at].source, []) }
+            s.items.pdf.pages[at].wipe()
+            s.items.pdf.pages[at] = move p
+        }
+    } else {
+        let source = try { s.items.pdf.pending.remove(0)? } catch { _ => { p.wipe(); return } }
+        if p.jpeg.is_empty() { source.zeroize(); s.items.pdf.missed += 1 } else {
+            p.source = move source
+            s.items.pdf.at = s.items.pdf.pages.len()
+            s.items.pdf.pages.push(move p)
+        }
+    }
+    pdf_next(mut s)
+}
+
+fn pdf_finish(mut s: App) {
+    let data = app.pdf.document(s.items.pdf.pages, s.items.pdf.searchable)
+    if data.is_empty() || data.len() > blob.MAX_FILE {
+        data.zeroize()
+        s.items.pdf.error = s.t("Too large. 16 MB at most")
+        return
+    }
+    let missing = false
+    if s.items.pdf.searchable {
+        for p in s.items.pdf.pages { if p.text.lines.is_empty() { missing = true } }
+    }
+    if !s.items.pdf.original.is_empty() && !s.items.pdf.copy {
+        if missing { s.notice = s.t("Some pages have no recognized text. Their images are included.") }
+        pdf_replace(mut s, move data)
+        return
+    }
+    let label = if pdf_target(s) is .Some(i) { if s.open.contents.entries[i].file is .Some(f) { "${f.label} (copy)" } else { "" } } else { "" }
+    s.close_form()
+    if missing { s.items.scan_note = s.t("Some pages have no recognized text. Their images are included.") }
+    remember_pick(mut s)
+    s.items.picked_to = std.mem.replace(mut s.items.picking_to, .None)
+    s.items.picked = "Scan ${app.b.scan_stamp(s.now)}.pdf"
+    s.items.picked_size = data.len()
+    s.items.draft = move data
+    s.items.name.set(if label.is_empty() { app.b.default_label(s.items.picked) } else { label })
+    s.sheet = .Items { sheet: .File { id: "" } }
+}
+
+// Recognize only the final, cropped JPEG so removed content cannot survive as
+// hidden text. Serialize pages and reuse results only for unchanged pages.
+fn pdf_read_next(mut s: App) {
+    while s.items.pdf.index < s.items.pdf.pages.len() {
+        let i = s.items.pdf.index
+        if s.items.pdf.pages[i].saved.is_empty() && s.items.pdf.pages[i].text.lines.is_empty() {
+            let image = s.items.pdf.pages[i].jpeg.clone()
+            s.ask(.Vault, .Read { image: move image, barcodes: false }, .Items { wanted: .PdfText { turn: s.items.scan_turn } })
+            return
+        }
+        s.items.pdf.index += 1
+    }
+    s.items.pdf.reading = false
+    s.items.pdf.busy = false
+    pdf_finish(mut s)
+}
+
+fn pdf_text(mut s: App, turn: u64, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
+    if !s.pdf_open() || turn != s.items.scan_turn || !s.items.pdf.reading { app.host.wipe(move a); return }
+    match move a {
+        .Read { read } => pdf_read(mut s, turn, move read),
+        .Pixels { pixels } => {
+            let _ = s.start(.Vault, .Items { job: .Recognize { turn, what: .Id, pdf: true, pixels: move pixels } })
+        }
+        other => {
+            app.host.wipe(move other)
+            pdf_read(mut s, turn, ui_shell.picture.Read { lines: [], barcode: .None })
+        }
+    }
+}
+
+fn pdf_read(mut s: App, turn: u64, move read: ui_shell.picture.Read) {
+    let r = move read
+    let i = s.items.pdf.index
+    if !s.pdf_open() || turn != s.items.scan_turn || !s.items.pdf.reading || i >= s.items.pdf.pages.len() { r.wipe(); return }
+    if r.lines.len() == r.boxes.len() { s.items.pdf.pages[i].text = move r } else { r.wipe() }
+    s.items.pdf.index += 1
+    pdf_read_next(mut s)
+}

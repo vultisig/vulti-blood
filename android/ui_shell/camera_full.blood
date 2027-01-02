@@ -11,7 +11,7 @@ struct Scanner { title: str, note: str, bad: bool, leave: str, cancel: Msg, choo
 
 /// The page is up. Without a camera, and under a question, the pages of before stand: they say why, and have their buttons.
 fn camera_full(s: App, h: f32) -> bool {
-    let on = s.screen == .Scanning || s.screen == .CheckScan || s.items.eye.sheet().is_some() || (s.items.eye.to == .Shot && s.sheet == (Sheet.Items { sheet: .TakePhoto }))
+    let on = s.screen == .Scanning || s.screen == .CheckScan || s.items.eye.sheet().is_some() || (s.items.eye.to == .Shot && (s.pdf_open() || s.sheet == (Sheet.Items { sheet: .TakePhoto })))
     on && s.items.eye.no == .None && !s.asked_over() && h >= 300.0
 }
 

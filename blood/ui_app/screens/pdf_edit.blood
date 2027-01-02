@@ -1,0 +1,146 @@
+namespace app
+
+fn pdf_reopen(mut s: App) {
+    if !s.words.os.phone() || !s.window || !s.file_live() || s.items.busy || !s.open.there() { return }
+    let .Some(i) = s.file_page() else { return }
+    let .Some(f) = s.open.contents.entries[i].file else { return }
+    if f.blob != s.items.here || app.b.peek_of(f.name, f.mime) != .Pdf { return }
+    let file = f.twin()
+    let id = s.open.contents.entries[i].id.clone()
+    s.close_form()
+    s.items.pdf = PdfDraft { vault: s.open.unlocked, original: file.blob.clone(), entry: id, busy: true }
+    s.sheet = .Items { sheet: .Pdf }
+    let _ = s.start(.Vault, .Items { job: .OpenPdf { turn: s.items.scan_turn, file: move file } })
+}
+
+fn pdf_opened(mut s: App, turn: u64, move pages: Vec<app.pdf.Page>, move data: Vec<u8>) {
+    let (all, b) = (move pages, move data)
+    if !s.pdf_open() || turn != s.items.scan_turn {
+        for p in mut all { p.wipe() }
+        b.zeroize()
+        return
+    }
+    if all.is_empty() {
+        if b.is_empty() { pdf_import_failed(mut s); return }
+        s.items.pdf.input = move b
+        s.items.pdf.copy = true
+        pdf_import_next(mut s)
+        return
+    }
+    b.zeroize()
+    s.items.pdf.searchable = false
+    for page in all { if !page.saved.is_empty() { s.items.pdf.searchable = true } }
+    s.items.pdf.pages = move all
+    s.items.pdf.busy = false
+    pdf_grid(mut s)
+}
+
+fn pdf_import_failed(mut s: App) {
+    s.close_form()
+    s.error = s.t("Could not edit this PDF. Choose an unlocked PDF with up to 20 pages.")
+}
+
+// Render imported documents one page at a time. Never silently omit a page.
+fn pdf_import_next(mut s: App) {
+    let index = s.items.pdf.pages.len()
+    let side: u64 = if s.words.os == .Ios { 682 } else { 2048 }
+    s.ask(.Vault, .Page { pdf: s.items.pdf.input.clone(), side, page: index }, .Items { wanted: .PdfImport { turn: s.items.scan_turn, index } })
+}
+
+fn pdf_imported(mut s: App, turn: u64, index: u64, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
+    if !s.pdf_open() || turn != s.items.scan_turn || index != s.items.pdf.pages.len() || s.items.pdf.input.is_empty() {
+        app.host.wipe(move a)
+        return
+    }
+    match move a {
+        .Pixels { pixels } => {
+            let p = move pixels
+            if p.pages <= index || p.pages > PICK_MOST || (index > 0 && p.pages != s.items.pdf.total) {
+                p.wipe()
+                pdf_import_failed(mut s)
+                return
+            }
+            s.items.pdf.total = p.pages
+            let _ = s.start(.Vault, .Items { job: .RenderPdf { turn, pixels: move p, edit: app.pdf.Edit { auto: false } } })
+        }
+        x => { app.host.wipe(move x); pdf_import_failed(mut s) }
+    }
+}
+
+fn pdf_target(s: App) -> Option<u64> {
+    let i = s.file_page()?
+    let e = s.open.contents.entries[i]
+    if e.id != s.items.pdf.entry || e.deleted { return .None }
+    if e.file is .Some(f) { if f.blob == s.items.pdf.original { return .Some(i) } }
+    .None
+}
+
+fn pdf_replace(mut s: App, move bytes: Vec<u8>) {
+    let .Some(i) = pdf_target(s) else {
+        let b = move bytes
+        b.zeroize()
+        s.items.pdf.error = s.t("File changed. Save a copy instead.")
+        return
+    }
+    let .Some(f) = s.open.contents.entries[i].file else { return }
+    let name = f.name.clone()
+    s.items.pdf.busy = true
+    let _ = s.start(.Vault, .Items { job: .ReplacePdf { turn: s.items.scan_turn, data: move bytes, name } })
+}
+
+fn pdf_sealed(mut s: App, turn: u64, move file: Option<vault.entry.FileRef>) needs { app.device.Disk } fails { app.call.Fault } {
+    let here = s.pdf_open() && turn == s.items.scan_turn
+    if here { s.items.pdf.busy = false }
+    let .Some(f) = move file else {
+        if here { s.items.pdf.error = s.t("Could not save the PDF") }
+        return
+    }
+    let fresh = move f
+    defer app.session.wipe_file(mut fresh)
+    if !here { app.blobs.remove(fresh.blob); return }
+    let .Some(i) = pdf_target(s) else {
+        app.blobs.remove(fresh.blob)
+        s.items.pdf.error = s.t("File changed. Save a copy instead.")
+        return
+    }
+    let e = s.open.contents.entries[i].twin()
+    defer app.session.wipe_entry(mut e)
+    if move std.mem.replace(mut e.file, .None) is .Some(old) {
+        let was = move old
+        fresh.folder = was.folder.clone()
+        fresh.label = was.label.clone()
+        fresh.name = was.name.clone()
+        app.session.wipe_file(mut was)
+    }
+    e.file = .Some(fresh.twin())
+    s.change_one(e.twin(), .Form { turn, id: e.id.clone(), opens: false })
+}
+
+// Reorder by moving ownership. A page may contain several MB of private data.
+fn pdf_move(mut d: PdfDraft, from: u64, to: u64) {
+    if from >= d.pages.len() || to >= d.pages.len() { return }
+    let at = from
+    let page = move std.mem.replace(mut d.pages[from], app.pdf.Page {})
+    while at != to {
+        let next = if at < to { at + 1 } else { at - 1 }
+        d.pages[at] = move std.mem.replace(mut d.pages[next], app.pdf.Page {})
+        at = next
+    }
+    d.pages[to] = move page
+    d.at = to
+}
+
+fn pdf_grid(mut s: App) {
+    forget_pictures(mut s.items.pictures)
+    s.items.pdf.grid = true
+    s.items.pdf.hover = PICK_MOST
+    s.items.pdf.serial += 1
+    s.items.pdf.preview = "pdf-grid-${s.items.scan_turn}-${s.items.pdf.serial}"
+    for i in 0..s.items.pdf.pages.len() {
+        let key = "${s.items.pdf.preview}-$i"
+        s.items.pdf.pages[i].tile = key.clone()
+        s.items.pictures.asked.push(key.clone())
+        let data = s.items.pdf.pages[i].jpeg.clone()
+        s.ask(.Vault, .Pixels { image: move data, side: 180 }, .Items { wanted: .Drawn { key, kind: .Peek } })
+    }
+}

@@ -1907,6 +1907,12 @@ fn set_label(mut s: App, label: str) {
 }
 
 fn cancel(mut s: App) {
+    if s.pdf_open() && (s.items.pdf.filters || s.items.pdf.margins) {
+        s.items.pdf.filters = false
+        s.items.pdf.margins = false
+        return
+    }
+    if s.pdf_open() && s.items.eye.to == .Shot { eye_close(mut s); return }
     if s.items.eye.sheet().is_some() { eye_close(mut s); return }
     s.items.unread = 0
     if s.sheet == .AskLabel { s.sheet = std.mem.replace(mut s.under, .None); return }

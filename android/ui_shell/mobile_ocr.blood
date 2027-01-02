@@ -1,0 +1,40 @@
+// Runs on the vault worker. No photo or text crosses the asset bridge.
+namespace app
+
+fn ocr_reader() -> Option<ocr.Reader> needs { app.phone.Java } {
+    let det = app.phone.asset("ocr/det.ort")?
+    let rec = app.phone.asset("ocr/rec.ort")?
+    let dict = app.phone.asset("ocr/en_dict.txt")?
+    try { .Some(ocr.Reader.new(det, rec, dict)?) } catch { _ => .None }
+}
+
+fn recognize(mut cache: Option<ocr.Reader>, p: ui_shell.picture.Pixels, pdf: bool) -> ui_shell.picture.Read needs { std.tasks.Tasks, app.phone.Java } {
+    let out = ui_shell.picture.Read { lines: [], barcode: .None }
+    if cache.is_none() { cache = ocr_reader() }
+    let .Some(r) = cache else { return out }
+    let words = try { r.words(p.rgba, p.width, p.height)? } catch { _ => return out }
+    if !pdf { out.lines = ocr.group(words) }
+    for word in mut words {
+        if pdf {
+            out.lines.push(std.mem.replace(mut word.text, ""))
+            out.boxes.push((word.x1.to_f64() / p.width.to_f64(), word.y1.to_f64() / p.height.to_f64(),
+                word.x2.to_f64() / p.width.to_f64(), word.y2.to_f64() / p.height.to_f64()))
+        }
+        word.text.zeroize()
+    }
+    move out
+}
+
+// Lazily load immutable weights once per worker. The reader never holds a photo.
+fn phone_run(mut cache: Option<ocr.Reader>, move job: Job) -> Answer needs { std.os.Libc, app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, app.phone.Java } {
+    match move job {
+        .Items { job: .Recognize { turn, what, pdf, pixels } } => {
+            let p = move pixels
+            defer p.wipe()
+            let read = recognize(mut cache, p, pdf)
+            if !pdf && what == .Id { read.barcode = zxing.Reader.new().licence(p.rgba, p.width, p.height) }
+            .Items { answer: .Recognized { turn, what, pdf, read: move read } }
+        }
+        other => run(move other)
+    }
+}

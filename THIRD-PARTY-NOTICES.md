@@ -65,8 +65,8 @@ authors). Where that calls a library, the Blood was written after the library:
 | What here | Written after | Licence |
 |---|---|---|
 | `blood/pkg_zxing` | ZXing core 3.5.3. Copyright ZXing authors | Apache-2.0 |
-| `blood/pkg_ocr`: the operations that run the card reader's two networks; in no app yet | ONNX Runtime 1.32.0 (what its file format and its operations mean). Copyright (c) Microsoft Corporation | MIT |
-| the two networks themselves (`det.ort`, `rec.ort`) and the dictionary, where a build packs them; they are not in this repository | PaddleOCR PP-OCRv3. Copyright (c) 2016 PaddlePaddle Authors | Apache-2.0 |
+| `blood/pkg_ocr`: the operations that run the document and card reader's two networks | ONNX Runtime 1.32.0 (what its file format and its operations mean). Copyright (c) Microsoft Corporation | MIT |
+| the two networks themselves (`det.ort`, `rec.ort`) and the dictionary in `android/ocr` | PaddleOCR PP-OCRv3. Copyright (c) 2016 PaddlePaddle Authors | Apache-2.0 |
 
 ## 5. By platform
 

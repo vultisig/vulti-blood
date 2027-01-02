@@ -1,0 +1,155 @@
+namespace app
+
+fn pdf_button(s: App, mut v: ui.View<Msg>, key: str, label: str, action: PdfAction, c: app.look.Ink) {
+    phone_plain_action(mut v, key, "action", label, std.num.max(44.0, s.detail_touch()), true, c.primary, Msg.Items { msg: .Pdf { action } })
+}
+
+fn draw_pdf(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.items.eye.to == .Shot { draw_take_photo(s, mut v, c); return }
+    let d = s.items.pdf
+    let n = d.pages.len()
+    let bytes = app.pdf.size(d.pages)
+    sheet(s, mut v, "PDF", 740.0, c, { mut v =>
+        if d.filters || d.margins {
+            sheet_buttons(s, mut v, "Done", !d.busy, c, .Items { msg: .Pdf { action: .Back } })
+            return
+        }
+        sheet_buttons(s, mut v, if d.original.is_empty() || d.total > 0 { "Next" } else { "Save" }, n > 0 && !d.busy && bytes <= blob.MAX_FILE, c, .Items { msg: .Pdf { action: .Finish } })
+    }) { mut v =>
+        if !d.error.is_empty() { app.look.wrap(mut v, "error", d.error, app.look.BODY, c.word) }
+        if bytes > blob.MAX_FILE { app.look.wrap(mut v, "big", s.t("Too large. 16 MB at most"), app.look.BODY, c.word) }
+        if d.reading { app.look.wrap(mut v, "recognizing", "${s.t("Reading text…")} ${d.index + 1} / $n", app.look.BODY, c.dim); return }
+        if d.busy { app.look.wrap(mut v, "working", s.t("Processing…"), app.look.BODY, c.dim); return }
+        if d.total > 0 { app.look.wrap(mut v, "copy", s.t("Saves a new image-based PDF. Links and forms stay in the original."), app.look.SMALL, c.dim) }
+        if d.grid && n > 0 { draw_pdf_grid(s, mut v, c) }
+        else if n > 0 {
+            let h = std.num.min(300.0, s.h * 0.33)
+            v.row("paper", ui.Box { h: .Fixed { pt: h }, justify: .Center, align: .Center }) { mut v =>
+                for p in s.items.pictures.have {
+                    if p.key == d.preview {
+                        v.image("scan", fitted(p, s.sheet_wide() - 56.0, h), p.id)
+                        v.describe_name("PDF ${d.at + 1}")
+                    }
+                }
+                if s.items.pictures.none.contains(d.preview) { app.look.wrap(mut v, "failed", s.t("The photo could not be opened"), app.look.BODY, c.dim) }
+            }
+            plain_row(mut v, "pages", "${s.t("Page")} ${d.at + 1} / $n", "≈ ${s.file_size(bytes)}", c)
+            let edit = d.pages[d.at].edit
+            if d.filters {
+                app.look.section(mut v, "filters", s.t("Filter"), c) { mut v =>
+                    for i in 0..app.pdf.FILTERS.len() {
+                        let title = s.t(app.pdf.FILTERS[i])
+                        pdf_button(s, mut v, "filter-$i", if edit.filter == i { "✓ $title" } else { title }, .Apply { mode: i }, c)
+                    }
+                }
+                return
+            }
+            if d.margins {
+                let edges = ["Left", "Top", "Right", "Bottom"]
+                app.look.section(mut v, "trim", s.t("Crop"), c) { mut v =>
+                    for i in 0..4 {
+                        let amount = edit.trim[(4 + i - edit.turns) % 4]
+                        let label = s.t(edges[i])
+                        v.row("edge-$i", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                            phone_plain_label(mut v, "less", "−", 44.0, amount > 0, c.primary, Msg.Items { msg: .Pdf { action: .Trim { edge: i, less: true } } }, false, .Fixed { pt: 44.0 })
+                            v.describe_name("− $label")
+                            app.look.wrap(mut v, "value", "$label $amount%", app.look.SMALL, c.word)
+                            v.spacer("space", .Fill, .Fixed { pt: 1.0 })
+                            phone_plain_label(mut v, "more", "+", 44.0, amount < 40, c.primary, Msg.Items { msg: .Pdf { action: .Trim { edge: i, less: false } } }, false, .Fixed { pt: 44.0 })
+                            v.describe_name("+ $label")
+                        }
+                    }
+                    pdf_button(s, mut v, "reset", s.t("Reset"), .Reset, c)
+                }
+                return
+            }
+            pdf_button(s, mut v, "arrange", s.t("Organize pages"), .Grid, c)
+            if n > 1 {
+                v.row("browse", ui.Box { gap: 16.0, align: .Center }) { mut v =>
+                    phone_plain_label(mut v, "previous", s.t("Previous"), 44.0, d.at > 0, c.primary, Msg.Items { msg: .Pdf { action: .Previous } }, false, .Fill)
+                    phone_plain_label(mut v, "next", s.t("Next page"), 44.0, d.at + 1 < n, c.primary, Msg.Items { msg: .Pdf { action: .Next } }, false, .Fill)
+                }
+            }
+        }
+        if n < PICK_MOST {
+            app.look.section(mut v, "sources", if n == 0 { s.t("Scan a document") } else { s.t("Add pages") }, c) { mut v =>
+                do_row(s, mut v, "camera", "camera", s.t("Take Photo"), app.look.BODY, c, .Items { msg: .Pdf { action: .Camera } })
+                row_rule(mut v, "line", c)
+                do_row(s, mut v, "photos", "photo", s.t("Choose from Photos"), app.look.BODY, c, .Items { msg: .Pdf { action: .Photos } })
+            }
+        }
+        if n == 0 { return }
+        pdf_button(s, mut v, "searchable", s.t(if d.searchable { "Searchable PDF · On" } else { "Searchable PDF · Off" }), .Searchable, c)
+        if !d.original.is_empty() && d.total == 0 { pdf_button(s, mut v, "save-copy", s.t("Save a copy"), .Copy, c) }
+        if d.grid { return }
+        let e = d.pages[d.at].edit
+        app.look.section(mut v, "edit", s.t("Edit page"), c) { mut v =>
+            pdf_button(s, mut v, "rotate", s.t("Rotate"), .Rotate, c)
+            pdf_button(s, mut v, "crop", s.t(if e.auto { "Use full photo" } else { "Auto crop" }), .Crop, c)
+            pdf_button(s, mut v, "margins", s.t("Crop"), .Margins, c)
+            let mode = s.t(app.pdf.FILTERS[e.filter])
+            pdf_button(s, mut v, "filter", "${s.t("Filter")} · $mode", .Filter, c)
+            pdf_button(s, mut v, "quality", s.t(if e.compact { "Use higher quality" } else { "Reduce file size" }), .Compact, c)
+        }
+        app.look.section(mut v, "order", "", c) { mut v =>
+            if d.at > 0 { pdf_button(s, mut v, "earlier", s.t("Move page earlier"), .Earlier, c) }
+            if d.at + 1 < n { pdf_button(s, mut v, "later", s.t("Move page later"), .Later, c) }
+            if n < PICK_MOST { pdf_button(s, mut v, "duplicate", s.t("Duplicate page"), .Duplicate, c) }
+            pdf_button(s, mut v, "delete", s.t("Remove page"), .Delete, c)
+        }
+    }
+}
+
+// The event carries the starting cell's presented rect, including any scroll.
+// Account for the gap between cells, and reject releases outside the grid.
+fn pdf_drop(e: ui.DragEvent, from: u64, cols: u64, count: u64) -> u64 {
+    if e.kind == .Cancel || cols == 0 || e.rect.w <= 0.0 || e.rect.h <= 0.0 { return PICK_MOST }
+    let dx = e.rect.w + 8.0
+    let dy = e.rect.h + 8.0
+    let x = e.x - e.rect.x + (from % cols).to_f32() * dx + 4.0
+    let y = e.y - e.rect.y + (from / cols).to_f32() * dy + 4.0
+    if x < 0.0 || y < 0.0 || x >= cols.to_f32() * dx || y >= ((count + cols - 1) / cols).to_f32() * dy { return PICK_MOST }
+    let i = (y / dy).to_u64() * cols + (x / dx).to_u64()
+    if i < count { i } else { PICK_MOST }
+}
+
+fn draw_pdf_grid(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let d = s.items.pdf
+    let count = d.pages.len()
+    let room = s.sheet_wide() - 44.0
+    let cols: u64 = if room >= 260.0 { 4 } else if room >= 188.0 { 3 } else { 2 }
+    let width = (room + 8.0) / cols.to_f32() - 8.0
+    let height = std.num.clamp((s.h - 300.0) / 5.0, 60.0, 100.0)
+    app.look.wrap(mut v, "guide", s.t("Drag to reorder. Tap a page to edit."), app.look.SMALL, c.dim)
+    v.col("grid", ui.Box { gap: 8.0 }) { mut v =>
+        let start = 0u64
+        while start < count {
+            v.row("row-$start", ui.Box { gap: 8.0, h: .Fixed { pt: height } }) { mut v =>
+                for i in start..std.num.min(start + cols, count) {
+                    let focus = if d.hover < count { d.hover } else { d.at }
+                    let bg = if i == focus { c.primary.with_alpha(0.20) } else { c.surface }
+                    v.stack("page-$i", ui.Box.fixed(width, height)) { mut v =>
+                        v.col("face", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, gap: 2.0, style: v.style(ui.Style { radius: 8.0, bg: .Some(bg) }) }) { mut v =>
+                            for p in s.items.pictures.have {
+                                if p.key == d.pages[i].tile {
+                                    v.image("page", fitted(p, width - 10.0, height - 28.0), p.id)
+                                    v.decorative()
+                                }
+                            }
+                            v.text_box("number", "${i + 1}", .Hug, .Hug, v.style(ui.Style { font: app.look.font(13.0, ui.FACE_SEMIBOLD), color: .Some(c.primary) }))
+                            v.decorative()
+                        }
+                        app.look.press(mut v, "choose", "${s.t("Page")} ${i + 1}", app.look.tint(c.primary, 8.0), Msg.Items { msg: .Pdf { action: .Select { page: i } } })
+                        v.on_pull { e =>
+                            let to = pdf_drop(e, i, cols, count)
+                            .Some(Msg.Items { msg: .Pdf { action: .Drag { from: i, to, drop: e.kind == .End || e.kind == .Cancel } } })
+                        }
+                    }
+                }
+            }
+            start += cols
+        }
+    }
+    let target = if d.hover < count { d.hover } else { d.at }
+    plain_row(mut v, "active", "${s.t("Page")} ${target + 1} / $count", "≈ ${s.file_size(app.pdf.size(d.pages))}", c)
+}

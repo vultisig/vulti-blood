@@ -48,8 +48,7 @@ sed -n '1,/^pub fn numbered(/p' "$shell/wait.blood" > wait.blood
     echo 'enum Asked { Photos { most: u64, camera: bool = false, shutter: u64 = 0 }, Read { image: Vec<u8>, barcodes: bool } }'
     echo 'fn begin(op: u64, a: [u8], move b: Vec<u8>) -> (u64, u64) { b.zeroize(); (op, if a.is_empty() { 0 } else { len4(a, 4) }) }'
     echo 'fn photo_asked(move j: Asked) -> (u64, u64) { match move j {'
-    sed -n '/^        \.Photos { most, camera, shutter } => {/,/^        }/{ s/{ 0 }/{ (0, 0) }/; p; }; /^        \.Read { image, barcodes: true } => /p' "$here/../phone.blood"
-    echo '        .Read { .. } => (0, 0)'
+    sed -n '/^        \.Photos { most, camera, shutter } => {/,/^        }/{ s/{ 0 }/{ (0, 0) }/; p; }; /^        \.Read { image, barcodes } => /p' "$here/../phone.blood"
     echo '} }'
 } > asked.blood
 cat > jobs.blood <<'BLOOD'
