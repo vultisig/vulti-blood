@@ -289,4 +289,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 82. **27.14: what was built from `5a90a8904` for Mac, Android phone and Wear OS is good for the release** (`15e70a492` changes two files under `ios/` alone; seen in the diff): install all five now, iPhone and Apple Watch from `15e70a492`. Nothing is missing any more.
 
+83. **27.15, the owner's words on the watch's notice: one sentence, one button: "{phone} is asking to unlock" [Unlock]; "… is asking for {thing}" [Allow].** Nothing twice, no title that repeats the app's name, no second button, on both watches, in every language short enough for the smallest one. The words are the two local agents'. What the press does is secure's to say: until its word, the press opens the app, which asks as now. 27.15 holds: the fast link (`1ba1acb25`), this, the first page's rows, each phone its own watch, Android's key mend; what isn't ready when the first two are goes into 27.16.
+
 ## Done
