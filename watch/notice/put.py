@@ -7,7 +7,7 @@ NOT IN ANY BUILD YET: which road wakes a real watch is not known (watch/notice-p
 What the iPhone sends, by WCSession.transferUserInfo or transferCurrentComplicationUserInfo, and nothing else:
     {"t": "asks", "id": <a new random text, at most 64 bytes>, "for": "unlock" | "code", "at": <seconds since 1970>}      a person asks here, and the watch app is not reachable
     {"t": "over", "id": <the same>}                                                                                       it is answered, cancelled or given up
-It holds its ask for 30 s (PhoneAsk.holds) and asks over the sealed session once the watch app says that it is in front, as it does today.
+It holds its ask for 45 s (PhoneAsk.holds) and asks over the sealed session once the watch app says that it is in front, as it does today.
 
 No file is added, so neither project needs to hear of one: the two parts go to the end of VultiWatchApp.swift."""
 import json, sys

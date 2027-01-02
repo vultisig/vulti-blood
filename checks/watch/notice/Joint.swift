@@ -74,7 +74,9 @@ final class ToWatch: MessageLink, @unchecked Sendable {
     let c = try await ask(q, "code"); check(c.t == "cosign_piece", "joint: by hand a code")
     check(try await ask(q, "unlock").t == "cosign_partial" && !m.ended, "joint: and an unlock"); check(try await ask(q, "unlock").t == "cosign_partial", "joint: and another")
     // A code's notice.
-    await left(); await asks("code", "b"); await opened(); await tap()
+    // The system says the tap after the app is in front, and the app has taken its notices away by then.
+    await left(); await asks("code", "b"); let one = center.shown.last; check(one != nil, "joint: a code's notice"); await opened()
+    if let one { called.userNotificationCenter(center, didReceive: UNNotificationResponse(one)) {}; await settle() }
     guard let r = try await session() else { check(false, "joint: a session for a code"); return }
     await settle(); _ = reads()
     check(locked(try await ask(r, "unlock")) && reads() == 0, "joint: a code's tap lets no unlock through")

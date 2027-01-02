@@ -80,7 +80,7 @@ open(sys.argv[2], "w").write(t.replace(a, b))
 P
     if ! model "$d/Bad.swift"; then echo "NOT BUILT: $what"; elif "$d/model" > "$d/said" 2>&1; then echo "MISSED: $what"; else k=$((k + 1)); echo "caught: $what: $(grep -m1 WRONG "$d/said" | cut -c1-110)"; fi
 done <<'B'
-an identity for an offer behind~front.value ? identity.value : nil~identity.value
+an identity for an offer behind~front.value && may.value.open(at: Self.now) ? identity.value : nil~identity.value
 the shares looked at behind~guard front.value || leaving else { connected = engine.connected; return }~
 always as if it were leaving~refresh(leaving: was)~refresh(leaving: true)
 an answer does not end it at once~may.value = may.value.answered~break

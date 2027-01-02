@@ -65,7 +65,8 @@ struct Watch {
     news: Vec<app.wrist.News> = []
     /// How many times a session opened or ended.
     turns: u64 = 0, moved: bool = false
-    /// Android: somebody asked on this phone while the watch app was away, and it is called until then (WatchDo is the engine's; this is a state). 0: not.
+    /// Somebody asked on this phone while the watch app was away, and it is called until then (WatchDo is the engine's; this is a state, which each system's
+    /// watch_out.blood looks at). 0: not.
     call: u64 = 0
     /// It came to that call, and its session is made until then.
     came: u64 = 0
