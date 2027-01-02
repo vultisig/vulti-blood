@@ -281,4 +281,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 78. **27.14 (5414) comes at once, one code for all five:** 27.13's `a5c2aa2c5` + the iPhone's page and the watch face's complication (`vulti-wip/ios-watch-27-13` `aeffd1519`). RELEASE line at secure's yes and green watch tests; an iPhone that has the page already waits for it. 27.15: each phone its own watch, the watch's first page (notices, complication), Android's complication, the fast link if it isn't in 27.14.
 
+79. **BUILD 27.14 now, don't install yet: `812b5cf783e48ce4d95c8f8fbde7f2a2e6ee2aa6`** (`vulti-wip/landing-27-14`, 5414). Secure's yes is there, its condition on the complication's rights is met. The RELEASE line follows at green watch tests.
+
 ## Done
