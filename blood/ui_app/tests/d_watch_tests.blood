@@ -298,7 +298,7 @@ fn helped(mut t: app.two_tests.Two, mut w: Wrist) needs { key_shares.Vc, std.sys
     go(mut t, mut w, 2)?
     watch(mut t, .Add)
     go(mut t, mut w, 8)?
-    assert t.a.screen == (app.Screen.Finished { title: "Ada's Watch added", hint: if t.a.words.os == .Android { "It helps you unlock while it's near\nOn your watch, allow notifications to be asked there" } else { "It helps you unlock while it's near and showing Vulti" } })
+    assert t.a.screen == (app.Screen.Finished { title: "Ada's Watch added", hint: if t.a.words.os == .Android { "It helps you unlock while it's near" } else { "It helps you unlock while it's near and showing Vulti" } })
     do(mut t, .Done)
     go(mut t, mut w, 3)?
     assert t.a.screen == .Unlocked && w.session != 0
@@ -4627,7 +4627,7 @@ test "a watch that was reset answers nothing: the person is asked in place of an
         go(mut t, mut anew, 2)?
         // It may be the same one, reset: its person knows, and is asked with what that means.
         let last = seen(mut t.a)
-        assert last.contains("Ada's Watch was this phone's watch before. Is this the same one, reset?") && has(last, "AXButton Yes")
+        assert has(last, "AXHeading Ada's Watch added. Was it reset?") && has(last, "AXButton Yes, remove the old one") && has(last, "AXButton Done") && !last.contains("It helps you") && !last.contains("notifications")
         do(mut t, .System { msg: .AskReset { id: 6 } })
         assert t.a.screen == .Unlocked && seen(mut t.a).contains("If it was not erased, it still holds its part.") && epochs(t) == "6:$was 7:$was "
         do(mut t, .Cancel)
@@ -5288,5 +5288,39 @@ test "a watch is asked nothing and named nowhere while a check is not passed, ne
             assert w.asked("cosign_unlock") == n + 1 && t.a.open.there()
             t.end()
         }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "the last page of adding a watch has one line beneath it: what it does, or the notifications to be allowed there where the watch itself says that they are off; not by what one before it said" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for os in [app.os.Os.Android, app.os.Os.Ios] { for says in [0u8, 1, 2] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let w = Wrist.new()?
+            defer w.end()
+            t.a.words.os = os
+            code(mut t)?
+            state(mut t, REACH | PAIRED | APP_)
+            go(mut t, mut w, 2)?
+            // Another one, before.
+            t.a.system.watch.phone[0].alerts = .Some(false)
+            w.alerts = says
+            watch(mut t, .Add)
+            for _ in 0..30 { if t.a.screen is .Finished { .. } { break }; go(mut t, mut w, 1)? }
+            let (does, allow) = ("It helps you unlock while it's near", "On your watch, allow notifications to be asked there")
+            let x = seen(mut t.a)
+            assert x.contains("Ada's Watch added") && x.contains(does) && !x.contains(allow)
+            // At the next meeting it says how it is.
+            go(mut t, mut w, 8)?
+            let n = t.a.version
+            let y = seen(mut t.a)
+            assert t.a.screen is .Finished { .. } && y.contains("Ada's Watch added") && y.contains(allow) == (says == 0) && y.contains(does) == (says != 0) && !y.contains("Was it reset?")
+            go(mut t, mut w, 2)?
+            assert t.a.version == n
+            do(mut t, .Done)
+            go(mut t, mut w, 2)?
+            assert t.a.screen == .Unlocked && !t.a.system.wrist.page.silent
+            t.end()
+        } }
     } catch { e => app.devices_tests.told(e) } }
 }

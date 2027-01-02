@@ -237,7 +237,6 @@
   "Your watch doesn't answer. Was it reset?": "ウォッチが応答しません。リセットしましたか？",
   "Add it again": "もう一度追加",
   "Set up": "設定",
-  "{0} was this phone's watch before. Is this the same one, reset?": "{0}はこれまでこのスマートフォンで使っていたウォッチです。リセットした同じウォッチですか？",
   "Bring your watch closer": "ウォッチを近づけてください",
   "Can't reach your watch": "ウォッチに接続できません",
   "Bluetooth is off": "Bluetoothがオフです",
@@ -270,5 +269,7 @@
   "Connected": "接続済み",
   "Not connected": "未接続",
   "Connect": "接続",
-  "Your watch is added as soon as one of your devices is connected": "ほかのデバイスのいずれかが接続されると、ウォッチが追加されます"
+  "Your watch is added as soon as one of your devices is connected": "ほかのデバイスのいずれかが接続されると、ウォッチが追加されます",
+  "{0} added. Was it reset?": "{0}を追加しました。リセットしたウォッチですか？",
+  "Yes, remove the old one": "はい、古い方を削除"
 }

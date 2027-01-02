@@ -32,6 +32,8 @@ pub struct WatchPage {
     left_out: bool = false
     /// The opening of a vault that was looked at for the offer of a watch.
     looked: u64 = 0
+    /// The last page of adding a watch: that watch has said that it may not notify.
+    silent: bool = false
     /// The app is not in front: nothing of the page moves.
     hidden: bool = false
 }
@@ -188,6 +190,8 @@ pub fn page_seen(mut s: app.App, on: bool) -> bool {
 }
 /// Each round: once for each opening, as its list is in front, the offer that `watch_offer` allows is shown in its place. Later nothing comes in front of the list by itself.
 fn page_round(mut s: app.App) {
+    let silent = alerts_off(s)
+    if silent != s.system.wrist.page.silent { s.system.wrist.page.silent = silent; s.version += 1 }
     // The watch was set up again by itself meanwhile (`renew_round`): there is nothing to offer.
     if at_offer(s) && s.system.cosign.of == s.open.unlocked && one_helps(s) { s.screen = .Unlocked; s.version += 1 }
     if !s.open.there() || s.system.wrist.page.looked == s.open.unlocked { return }

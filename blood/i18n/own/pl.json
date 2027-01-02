@@ -243,7 +243,6 @@
   "Your watch doesn't answer. Was it reset?": "Zegarek nie odpowiada. Czy został zresetowany?",
   "Add it again": "Dodaj go ponownie",
   "Set up": "Skonfiguruj",
-  "{0} was this phone's watch before. Is this the same one, reset?": "{0} był wcześniej zegarkiem tego telefonu. Czy to ten sam, zresetowany?",
   "Bring your watch closer": "Zbliż zegarek",
   "Can't reach your watch": "Zegarek jest poza zasięgiem",
   "Bluetooth is off": "Bluetooth jest wyłączony",
@@ -276,5 +275,7 @@
   "Connected": "Połączono",
   "Not connected": "Brak połączenia",
   "Connect": "Połącz",
-  "Your watch is added as soon as one of your devices is connected": "Zegarek zostanie dodany, gdy tylko połączy się jedno z twoich urządzeń"
+  "Your watch is added as soon as one of your devices is connected": "Zegarek zostanie dodany, gdy tylko połączy się jedno z twoich urządzeń",
+  "{0} added. Was it reset?": "Dodano: {0}. Czy został zresetowany?",
+  "Yes, remove the old one": "Tak, usuń stary"
 }

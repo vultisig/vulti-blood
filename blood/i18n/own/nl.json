@@ -240,7 +240,6 @@
   "Your watch doesn't answer. Was it reset?": "Je horloge antwoordt niet. Is het gereset?",
   "Add it again": "Opnieuw toevoegen",
   "Set up": "Instellen",
-  "{0} was this phone's watch before. Is this the same one, reset?": "{0} was eerder het horloge van deze telefoon. Is dit hetzelfde, maar gereset?",
   "Bring your watch closer": "Houd je horloge dichterbij",
   "Can't reach your watch": "Je horloge is niet bereikbaar",
   "Bluetooth is off": "Bluetooth staat uit",
@@ -273,5 +272,7 @@
   "Connected": "Verbonden",
   "Not connected": "Niet verbonden",
   "Connect": "Verbind",
-  "Your watch is added as soon as one of your devices is connected": "Je horloge wordt toegevoegd zodra een van je apparaten verbonden is"
+  "Your watch is added as soon as one of your devices is connected": "Je horloge wordt toegevoegd zodra een van je apparaten verbonden is",
+  "{0} added. Was it reset?": "{0} toegevoegd. Is het gereset?",
+  "Yes, remove the old one": "Ja, verwijder het oude"
 }

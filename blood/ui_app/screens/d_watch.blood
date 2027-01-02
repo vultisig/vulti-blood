@@ -574,13 +574,11 @@ fn watch_added(mut s: app.App, move e: app.cosigners.Entry) needs { app.device.D
     if s.system.wrist.setup { s.screen = .System { screen: .WatchSpare }; return }
     s.screen = .Finished { title: s.words.with("{0} added", [e.name.clone()]), hint: added_hint(s) }
     s.system.cosign.added = e.id
+    // What another watch said of its notifications, or this one before it was reset, is over: it says so itself at its next meeting.
+    if !s.system.watch.phone.is_empty() { s.system.watch.phone[0].alerts = .None }
 }
-/// What it does now; and on Android the last thing to do on the watch itself, which the phone never hears of.
-fn added_hint(s: app.App) -> str {
-    if s.words.os != .Android { return s.t("It helps you unlock while it's near and showing Vulti") }
-    let (does, last) = (s.t("It helps you unlock while it's near"), s.t("On your watch, allow notifications to be asked there"))
-    "$does\n$last"
-}
+/// What it does now.
+fn added_hint(s: app.App) -> str { s.t(if s.words.os == .Android { "It helps you unlock while it's near" } else { "It helps you unlock while it's near and showing Vulti" }) }
 /// `keepCosigner`
 fn keep_cosigner(mut s: app.App, e: app.cosigners.Entry) needs { app.device.Disk } {
     app.beside.change() { mut k =>
