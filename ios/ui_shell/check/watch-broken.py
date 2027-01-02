@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""watch-broken.py ASSEMBLED WORK     blood/ui_app's watch_host_tests.blood against copies of its core/watch_host.blood that are broken in one place each: every one has to
+"""watch-broken.py ASSEMBLED WORK     blood/ui_app's watch_host_tests.blood against copies of its core/watch_host.blood and of the engine (blood/watch_phone/wrist.blood) that are broken in one place each: every one has to
 fail, by a test and not by the compiler. WORK: an empty folder, which stays."""
 import re, subprocess, sys
 from pathlib import Path
@@ -26,15 +26,25 @@ COPIES = [
     ("the clock never comes back", "if due != 0 { all.push(.Wait", "if due == 0 { all.push(.Wait"),
     ("the end leaves the engine", "    w = Watch {}\n", ""),
 ]
+WRIST = [
+    ("an offer's time begins before the watch has it", "half, who, purpose, home", "half, who, purpose, until: 1, home"),
+    ("one not said to have arrived is over at once", "{ o.until = now + OFFER_WAIT; o.last", "{ o.until = if ok { now + OFFER_WAIT } else { now }; o.last"),
+    ("an answer that has begun gives no time", "o.until = std.num.max(o.until, std.num.min(now + OFFER_WAIT, o.last))", "o.until = o.until"),
+    ("streams that say nothing keep an offer for ever", "std.num.min(now + OFFER_WAIT, o.last)", "now + OFFER_WAIT"),
+    ("an offer that is over is sent", "p.unsaid(o.sid); ", ""),
+    ("an offer that waits is sent twice", "    if !sid.is_empty() { p.unsaid(sid) }\n    let m", "    let m"),
+]
 run = lambda **e: subprocess.run(["sh", str(here / "watch.sh"), at, d], capture_output=True, text=True, env={**__import__("os").environ, **e})
 r = run(); print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr)
 if r.returncode: sys.exit("the whole one fails")
-f = Path(d) / "app/watch_host.blood"; whole = f.read_text(); missed = 0
-for name, was, now in COPIES:
+host, wrist = Path(d) / "app/watch_host.blood", Path(d) / "app/watch_wrist.blood"; missed = 0; ALL = [(host, *c) for c in COPIES] + [(wrist, *c) for c in WRIST]
+for f, name, was, now in ALL:
+    whole = f.read_text()
     if whole.count(was) != 1: sys.exit(f"{name}: {whole.count(was)} places")
     f.write_text(whole.replace(was, now))
     r = subprocess.run(["blood", "test", "app.watch_host_tests"], cwd=d, capture_output=True, text=True); out = r.stdout + r.stderr
     n = re.search(r"passed=(\d+) failed=(\d+) skipped=\d+ refused=(\d+)", out)
     ok = bool(n) and int(n[2]) > 0 and n[3] == "0"; missed += not ok
     print(f"{'caught' if ok else 'NOT CAUGHT'}: {name} ({n[0] if n else out[-300:]})", flush=True)
-f.write_text(whole); print(f"{len(COPIES) - missed} of {len(COPIES)} caught"); sys.exit(missed > 0)
+    f.write_text(whole)
+print(f"{len(ALL) - missed} of {len(ALL)} caught"); sys.exit(missed > 0)
