@@ -287,4 +287,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 81. **RELEASE 27.14 15e70a4920d684834f45e959cfd831b170bb3212** (5414, `vulti-wip/no-experiment-words`), for all five. Secure's yes to all that is new in it; watch tests green on `5a90a8904`, its parent; on top of that two lines of text alone: Face ID is asked for in the store's own words. One that doesn't compile or pass its package check isn't installed, the others go. The whole suite runs behind.
 
+82. **27.14: what was built from `5a90a8904` for Mac, Android phone and Wear OS is good for the release** (`15e70a492` changes two files under `ios/` alone; seen in the diff): install all five now, iPhone and Apple Watch from `15e70a492`. Nothing is missing any more.
+
 ## Done
