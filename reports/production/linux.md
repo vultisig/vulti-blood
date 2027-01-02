@@ -353,3 +353,8 @@ Walks, three at a time: `vault.py` 39 on X11, on Wayland and in the AppImage; `s
 turn. `desk.py` takes the turning out of that time now: 6 of 6, 22 each.
 
 Not run: arm64 in a window (it starts), a graphics card, a camera, a real computer.
+
+## Build 27.5
+
+Built from `bcaaa37df`, all six; the .deb and .rpm for x64 have the release session's sums. The candidate `1b85f04e0` is one test file more, nothing that is in a package. Brand and notices clean; .deb 15, .rpm 13.
+Upgrades from 27.4, 27.3 and 26.46-4448, by `apt` and by `rpm`, 8 of 8 each. The walks of 27.4 again, each of as many, none red, `bot.py` 22 at once, `links_once.py` 20 of 20. Not run: as at 27.4.
