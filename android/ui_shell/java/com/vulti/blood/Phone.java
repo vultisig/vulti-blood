@@ -315,13 +315,6 @@ final class Phone {
             return said != null && "allowed".equals(said.getString("com.vulti.blood.capture"));
         } catch (PackageManager.NameNotFoundException e) { return false; }
     }
-    /** Whether the app looks like the released one, under its name (release/names.py LOOK, which apk.sh writes into the manifest). */
-    static boolean gold(Context c) {
-        try {
-            android.os.Bundle said = c.getPackageManager().getApplicationInfo(c.getPackageName(), PackageManager.GET_META_DATA).metaData;
-            return said != null && "gold".equals(said.getString("com.vulti.blood.look"));
-        } catch (PackageManager.NameNotFoundException e) { return false; }
-    }
     /** The library; and in an app that is given out nothing is left behind by a crash. */
     static void load() {
         if (!looked) { looked = true; ran = holds(app.getNoBackupFilesDir()) || holds(app.getFilesDir()) || holds(new File(app.getDataDir(), "shared_prefs")) || DeviceKeys.any(); }

@@ -5,7 +5,7 @@ Every file of every PATH is searched, packages inside packages too (zip, apk, aa
 installer's LZMA, a Mac's disk image, and zlib streams of 1 KiB or more), for each needle of release/forbidden.tsv that is for PLATFORM, as ASCII and as UTF-16LE.
 Then what only the package's own form can say: an Android manifest that can be debugged or is a test's, a version that
 is not release/version's or an application id that is a test build's (an APK through aapt2 of ANDROID_HOME, a bundle through VB_BUNDLETOOL), an Apple
-bundle with get-task-allow, a Mac app's names, groups, programs, signatures and entitlements (mac.py), a look that is not the name's (worn.py), a watch app's own names, slices, files and notices (watchos.py; PLATFORM watch, PATH its .app or what holds it).
+bundle with get-task-allow, a Mac app's names, groups, programs, signatures and entitlements (mac.py), a look that is not the gold one (worn.py), a watch app's own names, slices, files and notices (watchos.py; PLATFORM watch, PATH its .app or what holds it).
 
 Exit 0: none found. 1: something found, each printed with the file it is in. 2: it could not look.
 --must-find N: the other way round, for the check of this check: exit 0 only if at least N different needles ARE found
@@ -333,7 +333,7 @@ def main(a):
                 if re.search(rf"(?<![0-9A-Za-z]){n}(?![0-9A-Za-z])", f.name): look.faults.append(f"{f}: its name holds {n}, which is for the systems; people call it {v}")
     for name, said in look.says:
         if said != version()[0]: look.faults.append(f"{name}: the app would say {said!r}, not {version()[0]}")
-    # The look that goes with the name: red, or the released app's gold (worn.py). A lone program or a folder of work is no package.
+    # The gold look (worn.py). A lone program or a folder of work is no package.
     if not must: look.faults += look.worn.faults([p for p in a[1:] if p.endswith((".deb", ".rpm", "setup.exe", ".msi", ".apk", ".aab", ".zip", ".xpi", ".app"))])
     # Every package carries the notices of what it is made from. A lone program or a folder of work is no package.
     if not must and a[0] != "gate":
