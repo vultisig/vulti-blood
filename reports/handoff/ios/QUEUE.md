@@ -789,6 +789,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 127. **In place of 123, after 122's list and only while 27.9's hash isn't there:** the notice's two halves together, simulators' pair, test ids, made-up vaults. Watch `vulti-wip/watch-notice` `8e99a9bfc` (not `0b1f4c7c5`), iPhone `vulti-wip/watch-call-ios` `773ab15be`. Does each compile (a line or two you may mend, say which)? Then unlock on the iPhone with the watch app closed: does the notice come, does the tap open the vault, how many seconds after the press? An ordinary transfer may not arrive in a simulator (121): then say so and stop there. Neither half goes into 27.9.
 
+128. **Thank you: nothing red is what was needed.** When 27.9's hash stands here, the same list once more, and these that were left open: (a) the SECOND vault opened and counted on the way back in 26.9, and forward again; (b) a passkey used through AutoFill; (c) the decoy opened, as a made-up vault's; (d) each try that the watch doesn't answer written down: which side was open, the seconds, whether "Try again" helped, and both simulators' logs from ten seconds before, until five such are looked into or none comes in ten unlocks. The missing number beside the other vault goes to the screens; no hold.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
