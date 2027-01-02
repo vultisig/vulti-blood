@@ -1857,7 +1857,7 @@ index 4070be1..b5fb55c 100644
  private fun BoxScope.Question(line: String, sign: Int, yes: String, back: Color, front: Color, no: () -> Unit, act: () -> Unit) {
      BackHandler(onBack = no)
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
-index fccefbf..7650362 100644
+index fccefbf..026e753 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 @@ -10,6 +10,7 @@ import android.content.pm.PackageManager
@@ -1996,7 +1996,7 @@ index fccefbf..7650362 100644
                  connected = on; blocked = stop; allowed = may
              }
          }
-@@ -136,9 +173,232 @@ class WatchModel private constructor(private val app: Context) {
+@@ -136,9 +173,231 @@ class WatchModel private constructor(private val app: Context) {
          !allowed -> tr("Allow Bluetooth")
          blocked != null -> blocked!!
          helps.isEmpty() -> tr("Add on your phone")
@@ -2200,8 +2200,7 @@ index fccefbf..7650362 100644
 +
 +    /** On the engine's thread: what the press allowed has its answer, a yes or a no, and that was all. */
 +    private fun answered(e: CosignerServe.Event) {
-+        if (e is CosignerServe.Event.Coloured) return
-+        if (e === CosignerServe.Event.Pieces) { Wake.note("wake: the codes' pieces"); return }
++        if (e is CosignerServe.Event.Coloured || e === CosignerServe.Event.Pieces) return
 +        turn.answered()
 +        if (e === CosignerServe.Event.Unlocked || e === CosignerServe.Event.Code) { Wake.pace(app).given(); Wake.used(app) }
 +        val p = only ?: return
@@ -2231,7 +2230,7 @@ index fccefbf..7650362 100644
  
      // ------------------------------------------------------------- joining
  
-@@ -169,7 +429,7 @@ class WatchModel private constructor(private val app: Context) {
+@@ -169,7 +428,7 @@ class WatchModel private constructor(private val app: Context) {
                  else -> tr("Try again on {0}", shownDevice(host))
              })
              joining = failed
@@ -2240,7 +2239,7 @@ index fccefbf..7650362 100644
              return
          }
          // Named as the phone names itself, whichever of the vault's devices it is.
-@@ -184,7 +444,7 @@ class WatchModel private constructor(private val app: Context) {
+@@ -184,7 +443,7 @@ class WatchModel private constructor(private val app: Context) {
          joining = done
          refresh()
          // It waits a little for the first session, so "Ready" follows it.
@@ -2249,12 +2248,12 @@ index fccefbf..7650362 100644
          main.postDelayed({ clear(6) }, 2_000)
      }
  
-@@ -193,11 +453,13 @@ class WatchModel private constructor(private val app: Context) {
+@@ -193,11 +452,13 @@ class WatchModel private constructor(private val app: Context) {
      private fun event(e: CosignerServe.Event) {
          when (e) {
              CosignerServe.Event.Unlocked -> help(tr("Unlocked"))
 +            is CosignerServe.Event.Coloured -> { colours.edit().putString(e.account, e.colour).apply(); refresh() }
-+            CosignerServe.Event.Pieces -> refresh()
++            CosignerServe.Event.Pieces -> Unit
              CosignerServe.Event.Code -> help(tr("Code sent"))
              is CosignerServe.Event.Refused -> when (e.reason) {
                  "far" -> refused(phone?.let { tr("Too far from {0}", it) } ?: tr("Too far from your phone"))
@@ -2264,7 +2263,7 @@ index fccefbf..7650362 100644
              }
          }
      }
-@@ -219,15 +481,37 @@ class WatchModel private constructor(private val app: Context) {
+@@ -219,15 +480,37 @@ class WatchModel private constructor(private val app: Context) {
      /** Stop being a co-signer: the share goes. */
      fun stop(h: Helps) {
          trouble = null; helped = null
