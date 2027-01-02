@@ -579,6 +579,8 @@ pub struct App {
     /// unlock that is still going on was begun.
     check_at: u64 = 0
     check_asked: u64 = 0
+    /// The job that asks the person for the CSV.
+    csv_asked: u64 = 0
     /// macOS told that it sleeps, or the screen locks: it is let go in the turn after the lock screen was shown (`heed`).
     heeding: bool = false
     /// A Lock came while the vault opened to a page with a new key: it locks once that page is left, or as its time is up (`App.lock_due`).

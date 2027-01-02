@@ -284,6 +284,9 @@ one check: Android's keystore is not asked in time~app/flow.blood~s/if key \&\& 
 one check: every one goes by the last~app/flow.blood~s/{ s.check_once(reason, title, move then, false) }/{ let counts = s.check_holds(true); s.check_once(reason, title, move then, counts) }/~a device that is added
 one check: any way in takes the mark of an unlock~app/work.blood~s/^    if how is .Key { .. } { s.check_at = /    if true { s.check_at = /~an unlock that was refused
 one check: a no leaves its mark~app/state.blood~s/^    s.check_asked = 0$//~an unlock that was refused
+one check: the CSV asks nothing~app/groups/sharing.blood~s/{ s.check_csv() }/{ begin(mut s, .Csv) }/~the passwords as a CSV have
+one check: the CSV goes by the last one~app/flow.blood~s/then: .Csv { opening }, counts: false }/then: .Csv { opening }, counts: s.check_holds(false) }/~the passwords as a CSV have
+one check: a yes for another opening is taken~app/groups/sharing.blood~s/if s.open.there() \&\& s.openings == opening {/if s.open.there() {/~the passwords as a CSV have
 one check: a new key for itself goes by the last one~app/screens/d_export.blood~s/let counts = removing != 0 \&\& s.check_holds(true)/let counts = s.check_holds(true)/~a watch that is removed
 one check: what it was goes before the new key is made~app/screens/d_export.blood~s/^    if counts { s.keep_check() }$//~a watch that is removed
 Lock: what was looked at keeps the time of that reading~app/jobs.blood~s/app.kind_of_main(); app.places.even(); /app.kind_of_main(); /~neither of its two files

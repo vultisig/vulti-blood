@@ -431,6 +431,12 @@ fn App.check_once(mut s: App, reason: str, title: str, move then: app.sharing.Th
     s.screen = .Working { title: title.clone() }
     let _ = s.start(.Run, .Sharing { job: .Person { reason: reason.clone(), then: move then, counts } })
 }
+/// The page stays as it is meanwhile; a second press while it is asked does nothing.
+pub fn App.check_csv(mut s: App) {
+    if s.runs(s.csv_asked) { return }
+    let opening = s.openings
+    s.csv_asked = s.start(.Run, .Sharing { job: .Person { reason: s.t("Export CSV"), then: .Csv { opening }, counts: false } })
+}
 
 /// A check of the person counts for so long, in seconds, as long as the app stayed in front and the vault was not locked: for a watch that is added, added
 /// again or removed, and for the vault's name. The same in every vault: how often it asks says nothing of which is open.
@@ -448,6 +454,8 @@ pub fn App.check_holds(s: App, key: bool) -> bool {
 
 /// The person has answered it.
 pub fn App.after_check(mut s: App, yes: bool, move then: app.sharing.Then) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    // No run has begun for it: a no leaves the page as it is.
+    if then is .Csv { opening } { if yes { app.sharing.csv_go_on(mut s, opening) }; return }
     // Over an open vault what fails is said on the page it began on.
     if s.open.there() { s.rest() }
     // The name that was typed stays for another try.
@@ -470,6 +478,7 @@ fn App.run_after(mut s: App, move then: app.sharing.Then) needs { app.device.Dis
         .PairName => { let went: Result<(), app.call.Fault> = try s.sharing.adding.name_again(); match went { .Ok(_) => s.add_screen(), .Err(e) => s.add_failed(e) } }
         .AddWithKey { key } => s.add_with_key_go_on(key)?,
         .System { then } => app.system.go_on(mut s, move then)?,
+        .Csv { opening } => app.sharing.csv_go_on(mut s, opening),
         .Shared { qr, route } => { let (q, r) = (move qr, move route); defer std.text.zeroize(mut q); defer std.text.zeroize(mut r); app.joined.begin(mut s, q, r)? }
         .Create { name } => { let n = move name; defer std.text.zeroize(mut n); s.create_go_on(n)? }
         .Rename { name } => { let n = move name; defer std.text.zeroize(mut n); s.rename_to(n)? }

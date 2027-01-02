@@ -61,7 +61,7 @@ test "a check ends with the lock, with another app in front, and as a phone's ap
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
-test "a backup by hand, the CSV, a private SSH key and Delete vault ask nothing, as in the released app, also long after the last check" {
+test "a backup by hand, a private SSH key and Delete vault ask nothing, as in the released app, also long after the last check" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.backup_tests.stage()?
         let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
@@ -77,10 +77,6 @@ test "a backup by hand, the CSV, a private SSH key and Delete vault ask nothing,
         assert !t.w.s.check_holds(false) && t.w.press("Save encrypted backup…") == ""
         t.turn(100)
         assert app.backup.kept(t.w.s.open.stored).mark.is_some()
-        assert t.w.press("Export passwords as CSV…") == "" && t.w.press("Export CSV") == ""
-        t.turn(100)
-        assert t.w.s.sharing.csv.is_some()
-        t.w.send(.Sharing { msg: .KeepCsv })
         t.w.s.path = [.Entry { id: "0a77" }]
         t.w.send(.Reveal { key: "private_key" })
         assert t.w.s.reveal == "private_key"
@@ -228,5 +224,32 @@ test "an unlock that was refused or failed leaves no yes behind: a vault that th
         provide { app.device.Memory(o.f), app.link.Wire(wire, "Mac A") } { app.entered(mut o.w.s, move open, [], .Other)? }
         assert o.w.s.open.there() && o.w.s.check_asked == 0 && !o.w.s.check_holds(false)
         o.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "the passwords as a CSV have a check of their own each time, right after another too; a no writes nothing and leaves the page; a yes for another opening does nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.backup_tests.stage()?
+        t.w.s.path = [.Settings, .Sharing { page: .Backup }]
+        t.turn(100)
+        let n = asked(t.k)
+        for yes in [false, true, true] {
+            says(t.k, yes)
+            t.w.s.checked()
+            assert t.w.press("Export passwords as CSV…") == "" && t.w.press("Export CSV") == ""
+            // Pressed again before the answer: asked once.
+            assert t.w.press("Export passwords as CSV…") == "" && t.w.press("Export CSV") == ""
+            assert t.w.s.screen == .Unlocked && !t.w.s.sharing.busy && t.w.s.sharing.csv.is_none()
+            t.turn(100)
+            n += 1
+            assert asked(t.k) == n && t.w.s.sharing.csv.is_some() == yes && t.w.s.screen == .Unlocked && t.w.s.path.len() == 2
+            if yes { t.w.send(.Sharing { msg: .KeepCsv }); t.w.s.sharing.csv = .None }
+        }
+        let now = t.w.s.openings
+        for (opening, goes) in [(now + 1, false), (now, true)] {
+            t.land(.Sharing { answer: .Person { yes: true, then: .Csv { opening }, asked: true } })?
+            assert t.w.s.sharing.busy == goes
+        }
+        t.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }

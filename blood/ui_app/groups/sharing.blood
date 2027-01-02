@@ -391,12 +391,17 @@ pub enum Then {
     /// "Get shared logins?"
     Shared { qr: str, route: str }
     System { then: app.system.Then }
+    /// Every password as a CSV: a check of its own each time, over the page that is there. `opening`: `App.openings`, when it was asked.
+    Csv { opening: u64 }
 }
+
+/// The person has said yes to the CSV: for the vault that was open when it was asked.
+pub fn csv_go_on(mut s: app.App, opening: u64) { if s.open.there() && s.openings == opening { s.sharing.said = ""; begin(mut s, .Csv) } }
 
 pub fn drop_then(move t: Then) {
     match move t {
         .Create { name } | .AddDevice { name, .. } | .Rename { name } | .ShowCode { name } => { let n = move name; std.text.zeroize(mut n) }
-        .PairBackup | .PairName => (),
+        .PairBackup | .PairName | .Csv { .. } => (),
         .AddWithKey { key } => app.call.end(key),
         .System { then } => app.system.drop_then(move then),
         .Shared { qr, route } => { let (q, r) = (move qr, move route); std.text.zeroize(mut q); std.text.zeroize(mut r) }
@@ -483,7 +488,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .Backup => { s.sharing.said = ""; begin(mut s, .Backup) }
         .Restore => begin(mut s, .Restore),
         .AskCsv => if !s.sharing.busy { s.sheet = .Sharing { sheet: .AskCsv } },
-        .Csv => if s.sheet == (app.Sheet.Sharing { sheet: .AskCsv }) { s.sheet = .None; s.sharing.said = ""; begin(mut s, .Csv) },
+        .Csv => if s.sheet == (app.Sheet.Sharing { sheet: .AskCsv }) { s.sheet = .None; if !s.sharing.busy { s.check_csv() } },
         .TrashCsv => if s.sharing.csv.is_some() { begin(mut s, .TrashCsv) },
         .KeepCsv => { keep_csv(mut s); if s.sheet == (app.Sheet.Sharing { sheet: .CsvSaved }) { s.sheet = .None } }
         .AutoFolder => begin(mut s, .AutoFolder),
