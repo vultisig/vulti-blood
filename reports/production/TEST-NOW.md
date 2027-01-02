@@ -15,7 +15,7 @@ Made-up vaults only. In the release session's chat, with a page of steps:
 | Android (arm64), unsigned | `3746db3f5b237e90f408072936b55c7599f6730bb70fc035eb3bce0777faf12b` | this package has never been started on an arm64 device; 27.6 to 27.14 |
 | Linux x64 `.deb`, `.rpm` | `9ffbee80247a1fd100164e51e150bc301176185b250669bd1101d5a62874afae`, `f151ab5e7705deaef0b12275780f5526ea1eb9c596c31458856a94b47a6c6e0b` | 27.14's own walk; the last that is through is 27.10's |
 | vulti-agent, linux-x64, linux-arm64 | `3d4e1d796ff8dbb6c458b43fc4ee1fd4ec6ab6ce87569b3c52117b0ab84f780d`, `2b1363da6fd2c6aa003bd272c4e12fa3e82ec53bdf56d08add604ad97c8f530e` | a real arm64 machine; 27.10's packages, the same program but for the number, were run with an owner |
-| Windows | none: 27.10's run is red on arm64, its cause is being looked for | |
+| Windows | none before 27.15: the cause of 27.10's red is found, and is mended there | |
 
 The extension is laid in Downloads by the app. Linux arm64 is held back: only started and unlocked under qemu. The web page stays at 27.6.
 
