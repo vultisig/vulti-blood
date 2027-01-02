@@ -22,7 +22,6 @@ pub const WAIT: u64 = 3000
 /// `Cosign.wait` between two simulators, where a message takes over a second.
 pub const WAIT_SIMULATED: u64 = 14000
 const AGAIN: u64 = 1000
-const UNSAID: u64 = 6000
 /// A watch that took the ask with its app closed waits for its wearer's tap so long ("held").
 pub const HELD: u64 = 30000
 const HELLO_WAIT: u64 = 15000
@@ -157,8 +156,6 @@ pub struct Phone {
     /// The watch was called by a notice, which wakes its app for moments: it can be reached then, comes and goes, and answers no offer. None is made until it says
     /// itself that it is in front (`fronted`), and one that is out stays good meanwhile.
     asleep: bool = false, fronted: bool = false
-    /// Within reach since then. Its word may be lost: after `UNSAID` it is offered a session all the same.
-    since: u64 = 0
     pub miss: Miss = .Nothing
     unlocking: Vec<Unlocking> = [], coding: Vec<Coding> = [], adding: Vec<Adding> = []
 }
@@ -194,7 +191,7 @@ pub fn wipe_news(move n: News) {
 
 /// The next message for the other app. The one before has to be `delivered` first.
 pub fn Phone.next_message(mut p: Phone) -> Option<Vec<u8>> {
-    if p.going || p.out.is_empty() { return .None }
+    if p.going || p.out.is_empty() || p.sleeps() { return .None }
     p.going = true
     .Some(p.out[0].bytes.clone())
 }
@@ -258,7 +255,6 @@ fn Phone.knows(p: Phone, pin: [u8]) -> bool { for k in p.known { if std.bytes.eq
 pub fn Phone.active(mut p: Phone, on: bool, now: u64) needs { Own, key_shares.Vc } {
     let was = p.here
     p.here = on
-    if on && !was { p.since = now }
     if !on { p.fronted = false; p.held = false; p.miss = if p.unlocking.is_empty() { .Nothing } else { .NoLink } }
     if on { p.reached(now); return }
     if !was { return }
@@ -284,11 +280,9 @@ fn Phone.say_again(mut p: Phone) {
     for s in p.streams { if s.purpose == 0 { return } }
     for o in p.offers { if o.purpose == SYNC && o.until != 0 { let (t, sid) = (o.text.clone(), o.sid.clone()); p.say_offer(t, sid); std.text.zeroize(mut t); return } }
 }
-fn Phone.sleeps(mut p: Phone, now: u64) -> bool {
-    if !p.asleep || p.fronted || now >= p.since + UNSAID { return false }
-    p.connect_at = p.since + UNSAID
-    true
-}
+/// Nothing at all goes to an app that was only woken: each message keeps it awake, and watchOS shows its notice once it is quiet. It says itself when it is in
+/// front, and says it again until it has a session.
+fn Phone.sleeps(p: Phone) -> bool { p.asleep && !p.fronted }
 /// The offer that a new watch is added by.
 fn Phone.adds(p: Phone) -> str { for o in p.offers { if o.purpose == COSIGN { return o.sid.clone() } }; "" }
 
@@ -491,7 +485,7 @@ fn no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: w
 
 /// Offers the watch a session, unless one is open or on its way, or there is no co-signer (`CosignPhone.connect`).
 fn Phone.connect(mut p: Phone, now: u64) needs { Own, key_shares.Vc } {
-    if !p.here || p.known.is_empty() || !p.helping.is_empty() || p.sleeps(now) { return }
+    if !p.here || p.known.is_empty() || !p.helping.is_empty() || p.sleeps() { return }
     for o in p.offers { if o.purpose == SYNC { return } }
     let who = std.bytes.Bytes.new()
     mac.wire.put_flag(mut who, true)

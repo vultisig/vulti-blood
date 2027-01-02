@@ -42,6 +42,9 @@ func ok(_ what: String, _ yes: Bool) { checks += 1; if !yes { wrong += 1; print(
     await again(.unsaid); try? await Task.sleep(nanoseconds: 1_200_000_000); await settle(); ok("no tap in a second: by hand", may().count == 4 && WatchLink.heres == h + 2)
     m.tapped(nil); ok("a notice that names nothing allows nothing", may().isEmpty && m.ended)
     await again(.unsaid); await again(.notice(press(.unlock))); try? await Task.sleep(nanoseconds: 1_200_000_000); ok("an opening before this one decides nothing", may() == ["cosign_unlock"])
+    // The phone sends nothing to an app that may only be awake: this one says that it is in front until there is a session, and only while it is.
+    let said = WatchLink.heres; try? await Task.sleep(nanoseconds: 4_500_000_000); ok("its word is said again", WatchLink.heres >= said + 2)
+    m.phase(.background); await settle(); let quiet = WatchLink.heres; try? await Task.sleep(nanoseconds: 2_500_000_000); ok("and not from behind", WatchLink.heres == quiet)
 }
 await all()
 print("notice, the model: \(checks) checks, \(wrong) wrong"); exit(wrong == 0 ? 0 : 1)
