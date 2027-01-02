@@ -23,6 +23,16 @@ test "iPhone: a file that is deleted, one that was gone before and one that stay
     }
 }
 
+test "iPhone: a provider's word that the file is not there counts as gone, and no other word of it does" {
+    let gone: Vec<(str, i64)> = [("NSCocoaErrorDomain", 4), ("NSCocoaErrorDomain", 260), ("NSFileProviderErrorDomain", -1005)]
+    for (domain, code) in gone { assert ui_shell.cf.gone(domain, code) }
+    // Not signed in, offline, no room, no such provider, and what else it has; the same numbers of somebody else.
+    let others: Vec<i64> = [-1000, -1001, -1002, -1003, -1004, -1006, -2001, -2003, -2005, 0, 4, 260, 1005]
+    for code in others { assert !ui_shell.cf.gone("NSFileProviderErrorDomain", code) }
+    let foreign: Vec<(str, i64)> = [("NSCocoaErrorDomain", -1005), ("NSCocoaErrorDomain", 257), ("NSURLErrorDomain", -1005), ("NSPOSIXErrorDomain", 4), ("", -1005)]
+    for (domain, code) in foreign { assert !ui_shell.cf.gone(domain, code) }
+}
+
 test "iPhone automatic backups resolve only the current directory name" {
     provide { MockFiles(true) } {
         assert ui_shell.jobs.backup_with(.Where { bookmark: [7] }) is .Text { text } && text == "Moved"
