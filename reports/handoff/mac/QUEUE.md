@@ -1818,7 +1818,7 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 219. **With 27.9's hash, after the test app is handed over:** on the very build: start, unlock, save, lock; every new `.o` of the app's library begins with `cf fa ed fe` (not `42 43 c0 de`, `de c0 17 0b`); start time and size against 27.6; then the core's known answers and the residue run on today's core with Apple's clang. The test app doesn't wait for the last; an app for real vaults does.
 
-220. **27.9 IS CLOSED: `67fd1c6ef0be7b729d19c9c754070fc7c7926da5`** (`vulti-wip/landing-27-9-final`). Build the test apps from this hash NOW, leave the earlier tree. Installing waits for one word, the fast gate, entered here about 09:30 UTC; main then has the same program. Made-up vaults only.
+220. **27.9 IS CLOSED: `67fd1c6ef0be7b729d19c9c754070fc7c7926da5`** (`vulti-wip/landing-27-9-final`). Build the test apps from this hash NOW WITH `516422acd` (`vulti-wip/mac-no-lto`, one file) cherry-picked on it; main will have both, leave the earlier tree. Installing waits for one word, the fast gate, entered here about 09:30 UTC; main then has the same program. Made-up vaults only.
 
 ## Done
 
