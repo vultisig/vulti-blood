@@ -160,7 +160,7 @@ put(W, "pub struct Wrist {\n", "pub struct Wrist {\n    broken: u64 = 0\n", "the
 put(E, "pub struct Phone {\n", "pub struct Phone {\n    broken: u64 = 0,\n", "the engine's switch")
 now["tests/d_watch_tests.blood"] = now["tests/d_watch_tests.blood"].replace("        t.a.system.watch.now += ms\n", "        t.a.system.watch.now += ms\n        if !t.a.system.watch.phone.is_empty() { t.a.system.watch.phone[0].broken = t.a.system.wrist.broken }\n")
 # Each test a function of the fault that is on, and a test of it for each fault.
-NEEDS = "key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc"
+NEEDS = "key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.sys.Stdio, std.os.Libc"
 whole = now["tests/d_watch_tests.blood"].replace("let t = app.two_tests.two()?\n", "let t = app.two_tests.two()?\n        t.a.system.wrist.broken = broken\n        t.b.system.wrist.broken = broken\n").replace("let t = pictured()?\n", "let t = pictured()?\n        t.a.system.wrist.broken = broken\n").replace("let t = fresh()?\n", "let t = fresh()?\n        t.a.system.wrist.broken = broken\n")
 # A helper that makes its own two devices is told of the fault too.
 whole = re.sub(r"(?m)(?<!fn )\bsought\((\.\w+)\)", r"sought(\1, broken)", whole.replace("fn sought(os: app.os.Os)", "fn sought(os: app.os.Os, broken: u64)"))
@@ -178,7 +178,11 @@ try:
 finally:
     for f, t in before.items(): (app / f).write_text(t)
 m = re.search(r"passed=(\d+) failed=(\d+) skipped=\d+ refused=(\d+)", out)
-if not m or m[3] != "0" or int(m[1]) + int(m[2]) != (len(wanted) + 1) * len(parts): sys.exit("it does not run:\n" + out[-3000:])
+# What is refused of other packages of the workspace is no matter of these.
+ours = re.findall(r"(?m)^refused app\.d_watch_tests\..*", out)
+if ours: sys.exit("it does not run:\n" + "\n".join(x for x in ours if "same as above" not in x)[:3000])
+# A test of another file that stands on this one's functions may be among them.
+if not m or int(m[1]) + int(m[2]) < (len(wanted) + 1) * len(parts): sys.exit("it does not run:\n" + out[-3000:])
 fell = {}
 for k, i in re.findall(r"(?m)^app\.d_watch_tests\.fault (\d+) part (\d+) .*\n  fail", out): fell.setdefault(int(k), []).append(int(i) + 1)
 if 0 in fell: sys.exit(f"the whole one fails: {fell[0]}")
