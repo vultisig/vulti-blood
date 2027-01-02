@@ -3,7 +3,7 @@
 # tools: the pinned compiler, from upstream's own arm64 release as the seed, by the recipe of checks/ci/tools.sh; the toolkit; the pinned clang. build: the .deb for arm64 of COMMIT by the steps of
 # release/linux.sh, and whether it is, byte for byte, the one that was built on x86-64 (DEB, APP). walk: it is installed, makes a vault and is walked in a window drawn by software.
 set -euo pipefail
-COMMIT=c7461c6aa35e66006bce6aceed2e045db2d4abe6 DEB=54ab9f2860c8cd42fc2f7ddee71f09ceaa89cc3bfb8e0e41d232c74077abcb10 APP=58ed93af95eccc5903e177cbdfb13da285a4fdadc4d7b0aa4951456b1b6f522f
+COMMIT=53a1837c1e8b8167919ada2e11b4ee2c8824cdb8 DEB=ec827720d6753156f3053005b9eff9ffb330c7e5c54659198228145ffa228050 APP=b9caec3546518754c63de63e7686ec7e1cc1bbedd392f18dfd097248d2c619ed
 SEED=https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-arm64.tar.gz SEED_SUM=ad4bcbe4fe12e65ca046b0d20f3ee0da6071c7149c9a466cf1626da9133971a8
 LLVM_KEY=6084F3CF814B57C1CF12EFD515CF4D18AF4F7421 PATHOPS_ARM64=b0cf532a970e1401c67716bce978c6061601549e2e8e8a30751692a4f3df93a9 FONTTOOLS_ARM64=15acc09befd16a0fb8a8f62bc147e1a82817542d72184acca9ce6e0aeda9fa6d
 here=$(cd "$(dirname "$0")" && pwd) V=/opt/vt-arm64; src=$V/app
@@ -43,9 +43,10 @@ build)
     printf '%s\n' "$VB_VERSION" > "$w/res/version"; python3 -B mac/ui-shell/extension/own.py make "$w/res/extension"
     PATH=$p/bin:$PATH SYSROOT=$V/a64/sys ARCH=arm64 sh linux/pkg/build.sh "$w/app/vulti-blood" "$w/app/helpers" "$w/res" "$w/wgpu/lib/libwgpu_native.so" $V/out > $V/pkg.log 2>&1 || { tail -30 $V/pkg.log; exit 1; }
     python3 -B release/check.py linux $V/out/*.deb | tail -1; mkdir $V/x; dpkg-deb -x $V/out/*.deb $V/x; (cd $V/x; find . -type f | LC_ALL=C sort | xargs -d '\n' sha256sum); stat -c '%s %n' $V/out/*.deb $V/x/opt/vulti-blood/bin/*
-    for q in $V/x/opt/vulti-blood/bin/*; do echo "$q"; readelf -SW "$q" | awk '/^ +\[/ { sub(/^ +\[ *[0-9]+\] /, ""); print $1, $5 }' | while read -r n z; do echo "  $n $z $(objcopy -O binary --only-section="$n" "$q" /dev/stdout 2> /dev/null | sha256sum | cut -c1-12)"; done; done
+    
     a=$(sha256sum < $V/x/opt/vulti-blood/bin/vulti-blood | cut -c1-64) d=$(sha256sum < $V/out/*.deb | cut -c1-64)
-    echo "the program $a: $([ "$a" = $APP ] && echo "THE SAME as" || echo "NOT the same as") the one built on x86-64"; echo "the .deb $d: $([ "$d" = $DEB ] && echo "THE SAME as" || echo "NOT the same as") the one built on x86-64" ;;
+    echo "the program $a: $([ "$a" = $APP ] && echo "THE SAME as" || echo "NOT the same as") the one built on x86-64"; echo "the .deb $d: $([ "$d" = $DEB ] && echo "THE SAME as" || echo "NOT the same as") the one built on x86-64"
+    [ "$a$d" = "$APP$DEB" ] || { echo "it is another package: what is walked here says nothing of ours" >&2; exit 1; } ;;
 walk)
     sudo apt-get install -y -qq $V/out/*.deb > /dev/null; dpkg-query -W vulti-blood; I=/opt/vulti-blood; uname -m; file $I/bin/vulti-blood | cut -c1-120; grep -m1 . /proc/device-tree/model 2> /dev/null || lscpu | grep -i 'model name\|vendor' || :
     run() { sudo env "PATH=$PATH" VK_ICD_FILENAMES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)" timeout 1200 /usr/bin/python3 -u "$@"; }
