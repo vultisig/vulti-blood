@@ -243,4 +243,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 59. **The released pair comes from 27.11, not 27.10 (closed 11:30 UTC): phone 5411, watch 1000005411, unsigned,** in the release session's chat with the owner, who saves them on the Mac; names, sizes and sums here. The refusal in `apk.sh` is out of date, you are right: the Android session mends it, joined at secure's yes; go round nothing. The ways back are yours to make, from your own source, at 5411 and 1000005411. Your one round from the phone's present build: now, with 27.10.
 
+60. **SHIP, the owner's word just now: "stop being so cautious and get all agents to 10x ship this thing!!! We have backups!!! No more rehearsing!!! Ship!!!"** No more emulator or simulator rounds before an install. Each hash that stands here: build, package check, install OVER the app that is there, next. Kept alone: never uninstall, keep the version before. 27.10 (`99dccc3f2`) goes on everything that can take it now; 27.11 closes this minute and its hash follows.
+
 ## Done
