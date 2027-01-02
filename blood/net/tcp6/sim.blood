@@ -190,12 +190,13 @@ pub fn End.act(mut e: End, mut s: tcp6.Stack, most: u64) {
 @derive(Copy, Eq, Show)
 pub struct Narrow { ok: bool, ms: u64, bytes: u64, back: u64, stood: u64, word: u64 }
 
-pub fn narrow(rate: u64, delay: u64, size: u64, o: tcp6.Options) -> Narrow needs { std.sys.Random } fails { std.os.Errno } {
+/// `who`: 1 if the one that sends knows that it goes by a relay, 2 if the one that receives does, 3 both, 0 neither.
+pub fn narrow(rate: u64, delay: u64, size: u64, who: u64, o: tcp6.Options) -> Narrow needs { std.sys.Random } fails { std.os.Errno } {
     let n = Net.new(Faults { narrow: rate, delay_ms: delay }, 1, o, o)?
     n.b.listen(1)
     n.b.listen(2)
     let (start, all) = (n.now, n.a.connect(B, 1, n.now))
-    n.a.begins(B, 28)
+    if who & 1 == 1 { n.a.begins(B, 28) }
     let words = n.a.connect(B, 2, n.now)
     let (x, y): (Option<tcp6.Id>, Option<tcp6.Id>) = (.None, .None)
     let (left, got, said, heard, next, worst) = (size, 0u64, 0u64, 0u64, n.now + std.num.min(size * 1000 / rate / 3, 30_000), 0u64)
@@ -203,7 +204,7 @@ pub fn narrow(rate: u64, delay: u64, size: u64, o: tcp6.Options) -> Narrow needs
     let (buf, lump) = (std.bytes.Bytes.new(), [7u8; 10_000])
     while got < size && n.now < start + 3_600_000 {
         n.step()
-        if n.b.accept(1) is .Some(id) { x = .Some(id); n.b.begins(A, 28) }
+        if n.b.accept(1) is .Some(id) { x = .Some(id); if who & 2 == 2 { n.b.begins(A, 28) } }
         if n.b.accept(2) is .Some(id) { y = .Some(id) }
         while left > 0 { let k = n.a.write(all, lump[0..std.num.min(left, 10_000)]); left = left - k; if k == 0 { break } }
         if x is .Some(id) { buf.clear(); got = got + n.b.read(id, mut buf, std.u64.MAX) }

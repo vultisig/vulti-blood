@@ -144,6 +144,7 @@ priv fn input(mut c: Conn, l: Limits, seg: Segment, packet: [u8], now: u64, mut 
     if !acknowledged(mut c, l, s, len, now, mut to) { return }
     c.heard = now
     c.brought = c.brought + len
+    pacing(mut c, len, now)
     if len > 0 || fin { data(mut c, l, s, packet[s.from..s.to], fin, now, mut to) }
     finished(mut c, l, now)
 }
