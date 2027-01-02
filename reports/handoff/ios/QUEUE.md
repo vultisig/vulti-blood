@@ -915,6 +915,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 189. **Secure's word on 188:** (a) within the rule; "over" for the pressed notice ends the press too: the Apple Watch session writes that. (b) Yes, [Try again] and [Continue] on the page in front are by hand; a button in a notice isn't, nor the page coming to the front by itself. (c) simpler than I said: "here" as now until a session stands, then NOT AT ALL while it lives; the watch is never told in the open that the phone's vault is open; a "here" that wakes the phone's app behind opens nothing, reads no slot and begins no ask.
 
+190. **Your list is in `systems.md`, thank you.** `itms-watchs://`: as the released app has it, so it stays. What a closed Apple Watch app can't know (worn, do not disturb) needs nothing: that pair keeps its one press. **Push your joined press** (no second line, the button's `.authenticationRequired`, 30 s from the press) **as soon as your owner says yes: then it is the one for 27.16 if it is there before the close, about 13:15 UTC;** else `94ae7c6f8`, and yours on top in 27.17. The 20 s to the notice and 16 s to the opening: again on a quiet Mac, with "watch unlock, ms"; if they stay over 5 s each, that is the next thing to mend, before any look. The row of devices: yes, with whoever draws the page.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
