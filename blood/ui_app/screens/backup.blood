@@ -247,7 +247,8 @@ pub fn draw_import(s: App, mut v: ui.View<Msg>, p: app.bring.Plan, c: app.look.I
             }
             if p.exchanged { return }
             app.look.section(mut v, "file", "", c) { mut v =>
-                if s.sharing.file_gone { app.look.say(mut v, "gone", s.t(if s.sharing.gone_before { app.sharing.GONE_BEFORE } else { "Moved to the Trash" }), app.look.BODY, ui.FACE_REGULAR, c.dim) }
+                if s.sharing.gone_before { app.look.wrap(mut v, "gone", s.t(app.sharing.GONE_BEFORE), app.look.BODY, c.dim) }
+                else if s.sharing.file_gone { app.look.say(mut v, "gone", s.t("Moved to the Trash"), app.look.BODY, ui.FACE_REGULAR, c.dim) }
                 else { row_button(s, mut v, "trash", "Move CSV to Trash", .Danger, !s.sharing.busy, c, .Sharing { msg: .TrashImport }) }
             }
             // A phone's file is gone, a computer's lies in the Trash still.

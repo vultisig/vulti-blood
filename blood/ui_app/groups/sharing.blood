@@ -570,7 +570,8 @@ fn undeleted(s: app.App, name: str) -> app.call.Fault {
     if !s.words.os.phone() || name.is_empty() { return unwritten() }
     app.call.Fault { tag: app.call.OTHER, why: s.words.with(if s.words.os == .Ios { STILL_THERE } else { STILL_THERE_ANDROID }, [name.clone()]) }
 }
-pub const GONE_BEFORE: str = "Already deleted."
+/// Not "deleted": moved into a cloud folder it was copied there, and lies there in the clear.
+pub const GONE_BEFORE: str = "It's not there any more. If you moved it, delete it there."
 pub const STILL_THERE: str = "{0} is still there. Delete it in Files yourself, also under Recently Deleted."
 pub const STILL_THERE_ANDROID: str = "{0} is still there. Delete it in Files yourself."
 /// Nothing on any page speaks of such a list any more: it was deleted or kept, or the vault locked.

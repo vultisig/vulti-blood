@@ -136,7 +136,7 @@
   "The agent wants to use {0} on {1}. Its password would go there, and if the login moves there, your own Get and AutoFill go there too. Allow it only if you know that the new site belongs to the same service.": "O agente quer usar {0} em {1}. A senha iria para lá e, se o login mudar para lá, o seu Obter e o preenchimento automático também irão. Permita somente se você souber que o site novo pertence ao mesmo serviço.",
   "The backup wasn't written: a file couldn't be read. Vulti will try again.": "O backup não foi gravado: não foi possível ler um arquivo. O Vulti vai tentar de novo.",
   "Vulti can't check what was saved there. Choose another place.": "O Vulti não consegue verificar o que foi salvo ali. Escolha outro lugar.",
-  "Already deleted.": "Já foi apagado.",
+  "It's not there any more. If you moved it, delete it there.": "Ele não está mais lá. Se você o moveu, apague-o no novo local.",
   "A cloud folder may still have it in its trash.": "Uma pasta na nuvem ainda pode tê-lo na lixeira.",
   "A cloud folder may still have it under Recently Deleted.": "Uma pasta na nuvem ainda pode tê-lo em Apagados.",
   "{0} is still there. Delete it in Files yourself, also under Recently Deleted.": "{0} ainda está lá. Apague-o você mesmo em Arquivos, também em Apagados.",
