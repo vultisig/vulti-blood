@@ -45,6 +45,14 @@ fi
 [ "$#" = 2 ] || [ "$#" = 3 ] || { echo "usage: apk.sh LIBAPP.so OUT.apk [OUT.aab]" >&2; exit 2; }
 so=$(realpath "$1"); mkdir -p "$(dirname "$2")"; out=$(realpath "$(dirname "$2")")/$(basename "$2"); aab=
 if [ -n "${3:-}" ]; then mkdir -p "$(dirname "$3")"; aab=$(realpath "$(dirname "$3")")/$(basename "$3"); : "${VB_BUNDLETOOL:?the jar of bundletool, for the bundle}"; fi
+# In the released app's place (decision 74, the owner's alone): its vaults are read and written there and back (runs 53279496961 and 53285372027, emulators and
+# test vaults). A release build under that app's own id alone, or it would be an app beside it that looks for that one's store.
+# REHEARSE_UPDATE=1, in a test build alone: to try the update with test vaults.
+if vb_replaces && vb_release; then
+    [ "$APP_ID" = org.vulti.app ] && [ "$label" = Vulti ] || vb_die "REPLACES_RELEASED=yes, and ${APP_ID:-no id}, $label are not the released app's org.vulti.app, Vulti"
+elif vb_replaces && [ "${REHEARSE_UPDATE:-}" != 1 ]; then
+    vb_die "REPLACES_RELEASED=yes: a test build takes the released app's place in a rehearsal alone: REHEARSE_UPDATE=1"
+fi
 . "$here/toolkit.sh"
 bt=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -n 1) pf=$(ls -d "$ANDROID_HOME"/platforms/android-3* | tail -n 1); w=$out.build abi=${ABI:-arm64-v8a}
 SOURCE_DATE_EPOCH=$(vb_epoch); export SOURCE_DATE_EPOCH

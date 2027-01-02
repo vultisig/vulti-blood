@@ -126,6 +126,10 @@ pub struct Phone {
     /// The offer of a new watch, until it is answered: said again whenever the watch app comes to the front.
     pending: str = ""
     connect_at: u64 = 0
+    /// It said no to the last ask for what no other ask changes: another vault, or keys that were changed.
+    no_use: bool = false
+    /// Between two asks of one press: a no that comes late still counts.
+    between: bool = false
     /// The watch took the link without its app in front, and says so first: an answer takes as long as a tap does.
     held: bool = false
     /// Said by the host: this is a simulator.
@@ -275,7 +279,7 @@ pub fn Phone.heard(mut p: Phone, m: [u8], now: u64) needs { Own, key_shares.Vc }
     match m[0] {
         2 => { p.held = false; p.reached(now) },
         // "Cancel" on "Be a co-signer"; of one that held an ask: its wearer wiped it away, or let it run out.
-        6 => if p.held { p.held = false; if !p.unlocking.is_empty() { p.news.push(.Refused) }; p.no_unlock(); if !p.coding.is_empty() { p.no_code() } } else { p.news.push(.Declined) }
+        6 => if p.held { p.held = false; if !p.unlocking.is_empty() { p.news.push(.Refused) }; p.no_unlock(); if !p.coding.is_empty() { p.no_code() } } else { p.news.push(.Declined); if p.adding.is_empty() && (p.between || !p.unlocking.is_empty()) { p.news.push(.Refused) } }
         // Nothing but more time, once for an ask: this comes outside a session, so anybody on the link could say it, and again and again.
         7 => {
             if !p.held { p.news.push(.Held) }
@@ -613,7 +617,9 @@ fn Phone.helped(mut p: Phone, m: app.link.In, now: u64) needs { key_shares.Vc } 
         "cosign_piece" => p.piece(m)
         "cosign_none" => {
             let ask = m.maybe("id") ?? ""
-            if (!p.unlocking.is_empty() && (p.unlocking[0].ask == ask && !ask.is_empty())) { p.no_unlock() }
+            // Not near, or not on: another ask may go well. Everything else stays as it is.
+            let why = m.maybe("reason") ?? ""
+            if (!p.unlocking.is_empty() && (p.unlocking[0].ask == ask && !ask.is_empty())) { p.no_use = why != "far" && why != "locked"; p.no_unlock() }
             if (!p.coding.is_empty() && (p.coding[0].ask == ask)) { p.no_code() }
         },
         _ => ()
@@ -663,6 +669,8 @@ fn Phone.patience(p: Phone) -> u64 { if p.held { HELD } else if p.simulated { WA
 /// the same way; they stay until then. `mark`: the real vault's, whichever of them it is.
 pub fn Phone.unlock(mut p: Phone, share: u64, vault: u64, epoch: u32, mark: str, now: u64) needs { Own, key_shares.Vc } {
     if !p.unlocking.is_empty() { return }
+    p.no_use = false
+    p.between = false
     p.unlocking.push(Unlocking { until: now + p.patience(), asked: now, share, vault, epoch, mark: mark.clone() })
     if p.can_unlock(epoch).is_none() || !p.here { p.no_unlock(); return }
     p.connect(now)
@@ -672,6 +680,8 @@ pub fn Phone.unlock(mut p: Phone, share: u64, vault: u64, epoch: u32, mark: str,
 pub fn Phone.let_go(mut p: Phone) { let asked = !p.unlocking.is_empty() || !p.coding.is_empty(); p.stop_unlock(); p.stop_code(); if p.held && asked { p.end_help(0, false) } }
 /// Cancel, or it is no longer wanted: no news of it.
 pub fn Phone.stop_unlock(mut p: Phone) { if move taken(mut p.unlocking) is .Some(it) { let x = it; x.wipe() } }
+/// The next ask goes over a session that is made for it.
+pub fn Phone.begin_anew(mut p: Phone, now: u64) { p.between = true; p.end_help(now, true) }
 fn Phone.no_unlock(mut p: Phone) { if !p.unlocking.is_empty() { p.stop_unlock(); p.news.push(.NoUnlock) } }
 
 /// The question goes over the session, once there is one.

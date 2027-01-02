@@ -82,7 +82,10 @@ fn opened(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, r
 
 fn on_road(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, real: bool) -> u8 needs { app.leave.C, app.device.Disk, app.device.Board, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, std.sys.Threads, ui_shell.keychain.Items, libtailcat.Trust, app.ends_win.Adapters, app.device.Keys, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe, app.keys_win.Cng } {
     let bell = ui_shell.bell.Bell.new()
-    let called = std.sys.Env.var("COMPUTERNAME") ?? "PC"
+    // "dev@box": two accounts on one computer show up apart.
+    let computer = std.sys.Env.var("COMPUTERNAME") ?? "PC"
+    let user = (std.sys.Env.var("USERNAME") ?? "").trim().clone()
+    let called = if user.is_empty() { computer } else { "$user@$computer" }
     let store = ui_shell.keychain.Store { service: app.own_name.ID }
     let held = app.net_identity.read(store)
     defer held.wipe()
