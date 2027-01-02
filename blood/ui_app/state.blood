@@ -1367,8 +1367,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if s.open.there() { return }
             s.notice = ""
             s.stop()
-            // The same for every vault, whatever opens it: the name, the check, and only then what this one needs (`ask_watch`). A page that differed before the
-            // check would tell who picks the phone up whether a watch opens it.
+            // The same for every vault, whatever opens it: the name, the check, and only then what this one needs (`ask_watch`).
             s.screen = .VaultName { create: false }
             // The link to the watch comes up while the name and the PIN are given here; it is asked, and shows it, once they were.
             app.system.press_watch(mut s)

@@ -75,7 +75,7 @@ fn App.home_box(s: App) -> ui.Box {
     }
 }
 
-/// Under Unlock there is the (?) alone: a line that said what opens the vault (a watch, a key, another device) would tell whoever picks the phone up. With two
+/// Under Unlock there is the (?) alone, the same on every device. With two
 /// vaults here its place stays also where its help was read, so that nothing moves when the other comes to the front. Nothing with one vault.
 fn App.help_high(s: App) -> f32 { if s.vaults.other == 0 { 0.0 } else { app.system.help_side(s) } }
 
