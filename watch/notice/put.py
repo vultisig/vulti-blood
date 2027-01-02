@@ -29,7 +29,7 @@ def change(f, pairs):
     return t
 
 
-shared = at / "apple/Shared/Core"; signer, engine = shared / "Cosigner.swift", shared / "CosignWatch.swift"; link = shared / "CosignLink.swift"
+shared = at / "apple/Shared/Core"; signer, engine = shared / "Cosigner.swift", shared / "CosignWatch.swift"; link = shared / "CosignLink.swift"; system = at / "apple/PhoneWatch/SystemLink.swift"
 LOCKED = 'guard conditions.foreground else { return none("locked") }'
 if signer.read_text().count(LOCKED) != 4: die("CosignAnswer does not ask four times whether the app is in front")
 new = {
@@ -74,7 +74,36 @@ new = {
 
     /// The phone is there: a session with it is open.
 """)]),
-    link: change(link, [("    func here() { post(.here, Data(count: 16), Data()) { _ in } }\n", "    func here(_ lost: @escaping @Sendable () -> Void = {}) { post(.here, Data(count: 16), Data()) { if $0 != nil { lost() } } }\n")]),
+    link: change(link, [("    func here() { post(.here, Data(count: 16), Data()) { _ in } }\n", "    func here(_ lost: @escaping @Sendable () -> Void = {}) { post(.here, Data(count: 16), Data()) { if $0 != nil { lost() } } }\n"),
+        # Each message waited for the receipt of the one before, two seconds on a slow link. WatchConnectivity delivers in the order of the sending.
+        ("    func send(_ message: Data) async throws\n}\n", """    func send(_ message: Data) async throws
+    /// It delivers in the order of the sending, so that `post` is the way, and not `send`.
+    var inOrder: Bool { get }
+    /// On its way at once, behind those before it; `done` as it has arrived, or did not.
+    func post(_ message: Data, done: @escaping @Sendable (Error?) -> Void)
+}
+extension MessageLink {
+    var inOrder: Bool { false }
+    func post(_ message: Data, done: @escaping @Sendable (Error?) -> Void) {}
+}
+"""),
+        ("    /// One message at a time, each once the one before has arrived: the order holds.\n", "    /// In their order. Where the system keeps it, none waits until the one before has arrived.\n"),
+        ("            guard let next else { return }\n            do { try await link.send", "            guard let next else { return }\n            if link.inOrder { link.post(next.message, done: next.done); continue }\n            do { try await link.send"),
+        # A frame is with the network as the link has it, as with TCP: the channel gives the next one then. One that does not arrive still ends the stream.
+        ("    fileprivate var chunk: Int {", "    fileprivate var inOrder: Bool { link.inOrder }\n    fileprivate var chunk: Int {"),
+        ("        let parts = max(1, ", "        let early = link.inOrder && !final\n        let parts = max(1, "),
+        ("                completion(e)\n                if final {", "                if !early { completion(e) }\n                if final {"),
+        ("            lock.unlock()\n        }\n    }\n\n    func read(", "            lock.unlock()\n        }\n        if early { completion(nil) }\n    }\n\n    func read(")]),
+    system: change(system, [("    private func changed() {", """    /// "Data objects are queued serially and delivered in the order in which you sent them" (Apple, sendMessageData).
+    let inOrder = true
+    func post(_ message: Data, done: @escaping @Sendable (Error?) -> Void) {
+        guard reachable else { done(ProtocolError.closed); return }
+        let one = OneShot<Void>()
+        WCSession.default.sendMessageData(message, replyHandler: { _ in one.resolve(()) }, errorHandler: { one.fail($0) })
+        Task.detached { do { try await withTimeout(10) { try await one.wait() }; done(nil) } catch { done(error) } }
+    }
+
+    private func changed() {""")]),
     app: change(app, [("import WatchKit\n", "import UserNotifications\nimport WatchConnectivity\nimport WatchKit\n"),
                       ("    @StateObject private var model = WatchModel()\n", "    @WKApplicationDelegateAdaptor(Called.self) private var called\n    @StateObject private var model = WatchModel.one\n")])
          + (here / "PhoneAsk.swift").read_text() + (here / "Called.swift").read_text(),

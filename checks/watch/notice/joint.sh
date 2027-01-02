@@ -58,6 +58,8 @@ done <<'B'
 an identity while it is behind~WatchModel.swift~front.value && may.value.open(at: Self.now) ? identity.value : nil~identity.value
 the store read before the question~Cosigner.swift~if m.t != "bye", !conditions.allows(m.t, m["of"] as? String) {~if m.t != "bye", { _ = vaults(of: peer, in: store); return !conditions.allows(m.t, m["of"] as? String) }() {
 no question in the engine~Cosigner.swift~if m.t != "bye", !conditions.allows(m.t, m["of"] as? String) {~if false {
+a message waits for the receipt of the one before~CosignLink.swift~if link.inOrder { link.post(next.message, done: next.done); continue }~
+a frame waits for it~CosignLink.swift~let early = link.inOrder && !final~let early = false
 a tap opens all~WatchModel.swift~case .notice(let thing): hold(thing)~case .notice: may.value = .all
 an answer ends nothing~WatchModel.swift~may.value = may.value.answered~break
 B

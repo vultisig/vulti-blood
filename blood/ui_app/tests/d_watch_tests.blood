@@ -209,6 +209,7 @@ fn pin_of(k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>) -> Vec<u8> { prov
 /// What the entry of a phone does round every event (ios/ui_shell/entry.blood, `watch_turn`), until neither side has anything to say.
 fn talk(mut t: app.two_tests.Two, mut w: Wrist) needs { key_shares.Vc } fails { app.call.Fault } {
     let pin = pin_of(t.ka)
+    if t.a.words.os == .Ios { t.a.system.watch.side = 8 }
     for _ in 0..60 {
         let does = provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } {
             if t.a.system.watch.settle(true, true, false, t.a.system.watch.now, T0 + 50) { app.system.cosigners_changed(mut t.a) }
@@ -3525,7 +3526,7 @@ test "the times of an unlock by the watch are one line: numbers and steps, once,
         // It never comes.
         state(mut t, PAIRED | APP_)
         unlock(mut t)
-        go(mut t, mut w, 49, 1000)?
+        go(mut t, mut w, 129, 1000)?
         assert t.a.system.watch.told() == ""
         go(mut t, mut w, 2, 1000)?
         let none = t.a.system.watch.told()
@@ -3613,6 +3614,27 @@ fn offers_out(mut t: app.two_tests.Two, arrives: u8) -> u64 needs { key_shares.V
     n
 }
 
+fn message_of(n: u8) -> std.bytes.Bytes { let b = std.bytes.Bytes.new(); b.push_byte(5); b.push_byte(n); b }
+test "an iPhone's messages go one behind the other with no wait for a receipt, eight at most; one that did not arrive takes none of the others with it; a phone whose system asks for one at a time gives one" {
+    let p = app.wrist.Phone.new("Ada's iPhone", 1000)
+    for n in 0..10u8 { p.push(message_of(n), [], false) }
+    assert p.next_message() is .Some(m) && m[1] == 0 && p.next_message().is_none()
+    p.side = 8
+    for n in 1..8u8 { assert p.next_message() is .Some(m) && m[1] == n }
+    assert p.next_message().is_none()
+    p.delivered(true, 5)
+    assert p.next_message() is .Some(m) && m[1] == 8 && p.next_message().is_none()
+    // What is under way stays, whatever is taken back meanwhile.
+    p.unsaid("")
+    p.delivered(false, 5)
+    assert p.next_message().is_none()
+    for _ in 0..7 { p.delivered(true, 5) }
+    assert p.next_message().is_none()
+    p.delivered(true, 5)
+    p.push(message_of(11), [], false)
+    assert p.next_message() is .Some(m) && m[1] == 11
+}
+
 test "a watch that was pressed gets one offer, however often it says that it is in front; after a break of the link only one that had not arrived goes again" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         for lost in [false, true] {
@@ -3636,6 +3658,70 @@ test "a watch that was pressed gets one offer, however often it says that it is 
             assert offers_out(mut t, 0) == 0
             state(mut t, REACH | PAIRED | APP_)
             assert offers_out(mut t, 1) == (if lost { 1u64 } else { 0 })
+            t.end()
+        }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+/// A link that takes its time, as WatchConnectivity does: each message is there after `way` ms, and its receipt here after twice that.
+struct Parcel { at: u64, bytes: Vec<u8> }
+struct Slow { way: u64, there: Vec<Parcel> = [], here: Vec<Parcel> = [], receipts: Vec<u64> = [], most: u64 = 0 }
+fn Slow.step(mut l: Slow, mut t: app.two_tests.Two, mut w: Wrist) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    t.a.system.watch.now += 50
+    let now = t.a.system.watch.now
+    t.both(1)
+    let pin = pin_of(t.ka)
+    while !l.receipts.is_empty() && now >= l.receipts[0] { let _ = app.wrist.taken(mut l.receipts); heard(mut t, app.WATCH_SENT, [1]) }
+    while !l.there.is_empty() && now >= l.there[0].at {
+        let m = l.there[0].bytes.clone()
+        let _ = app.wrist.taken(mut l.there)
+        let out = w.takes(m, pin)?
+        for x in out { l.here.push(Parcel { at: now + l.way, bytes: x.clone() }) }
+    }
+    while !l.here.is_empty() && now >= l.here[0].at {
+        let m = l.here[0].bytes.clone()
+        let _ = app.wrist.taken(mut l.here)
+        heard(mut t, app.WATCH_HEARD, m)
+    }
+    let does = provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } {
+        if t.a.system.watch.settle(true, true, false, now, T0 + 50) { app.system.cosigners_changed(mut t.a) }
+        t.a.system.watch.wants()
+    }
+    for d in does { if d is .Say { bytes } { l.there.push(Parcel { at: now + l.way, bytes: bytes.clone() }); l.receipts.push(now + 2 * l.way) } }
+    l.most = std.num.max(l.most, l.receipts.len())
+}
+
+test "a slow link, 0.9 s for a message and as long for its receipt: pressed after 5, 44 or 105 seconds of the two minutes, one call stands until then, and the vault is open within seven seconds of the press" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for after in [5u64, 44, 105] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let w = Wrist.new()?
+            defer w.end()
+            t.a.words.os = .Ios
+            helped(mut t, mut w)?
+            locked(mut t, mut w)?
+            state(mut t, PAIRED | APP_)
+            w.anew()
+            w.behind = true
+            t.a.system.watch.side = 8
+            unlock(mut t)
+            let l = Slow { way: 900 }
+            let asked = w.asked("cosign_unlock")
+            let (calls, ends, from, took): (u64, u64, u64, u64) = (0, 0, t.a.system.watch.now, 0)
+            while took == 0 && t.a.system.watch.now < from + 125000 {
+                let now = t.a.system.watch.now
+                if w.behind && now >= from + after * 1000 { w.behind = false; l.here.push(Parcel { at: now + l.way, bytes: message(2, [0u8; 16], []) }); state(mut t, REACH | PAIRED | APP_) }
+                // And the link breaks as the app comes to the front, before its word is here.
+                if now == from + after * 1000 + 300 { state(mut t, PAIRED | APP_) }
+                if now == from + after * 1000 + 600 { state(mut t, REACH | PAIRED | APP_) }
+                l.step(mut t, mut w)?
+                if t.a.system.watch.call_turn(true) is .Some(x) { if x.is_empty() { ends += 1 } else { calls += 1 } }
+                if w.behind { assert ends == 0 && w.asked("cosign_unlock") == asked }
+                if t.a.open.there() { took = now - from - after * 1000 }
+            }
+            if took == 0 || took > 7000 || calls != 1 || ends != 1 { std.sys.Stdio.eprintln("SLOW after $after took $took calls $calls ends $ends most ${l.most} asked ${w.asked("cosign_unlock") - asked} offers ${w.offers}") }
+            assert took != 0 && took <= 7000 && calls == 1 && ends == 1 && l.most > 1 && w.asked("cosign_unlock") == asked + 1 && t.a.system.watch.answered
             t.end()
         }
     } catch { e => app.devices_tests.told(e) } }

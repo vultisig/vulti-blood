@@ -16,7 +16,7 @@ extern service WatchKit {
     /// A line of times for the log (core/watch_laps.blood).
     fn times(line: [u8]) = "vulti_ios_watch_times"
 }
-fn watch_wants(h: u64) -> Vec<WatchDo> { std.hot.with_box_mut<Phone, Vec<WatchDo>>(h, |mut d: Phone| -> Vec<WatchDo> { d.front.s.system.watch.wants() }) }
+fn watch_wants(h: u64) -> Vec<WatchDo> { std.hot.with_box_mut<Phone, Vec<WatchDo>>(h, |mut d: Phone| -> Vec<WatchDo> { d.front.s.system.watch.side = 8; d.front.s.system.watch.wants() }) }
 fn watch_times(h: u64) -> str { std.hot.with_box_mut<Phone, str>(h, |mut d: Phone| -> str { d.front.s.system.watch.told() }) }
 /// Whether the watch is called and for a code, once at each change; "": no longer.
 fn watch_called(h: u64) -> Option<(bool, str)> needs { key_shares.Vc } {

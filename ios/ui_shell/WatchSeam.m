@@ -41,7 +41,9 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     NSMutableArray<NSData *> *_bytes;
     BOOL _took, _resting;
     /// The message under way, by its number; 0: none.
-    uint64_t _sent, _open;
+    uint64_t _sent;
+    /// The messages under way, the oldest first: a number, and then how it ended.
+    NSMutableArray<NSMutableArray<NSNumber *> *> *_under;
     uint64_t _wait;
     /// Until when it may still come, on the system's clock; whether it could be reached; and whether Blood was told that it is coming.
     double _coming;
@@ -72,7 +74,7 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     _view = view;
     _what = [NSMutableArray arrayWithCapacity:8];
     _bytes = [NSMutableArray arrayWithCapacity:8];
-    _open = 0;
+    _under = [NSMutableArray arrayWithCapacity:8];
     ++_wait;
     if (!WCSession.isSupported) return;
     if (!_started) {
@@ -127,11 +129,9 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
 /// never come: waited for, it held back every other one for up to ten seconds, while the watch went on saying "Ready" and an unlock gives up after three.
 /// It counts as not arrived, now, and how the link stands is said anew.
 - (void)came {
-    if (_open) {
-        _open = 0;
-        uint8_t no = 0;
-        [self put:WatchSent bytes:[NSData dataWithBytes:&no length:1]];
-    }
+    NSUInteger n = _under.count;
+    [_under removeAllObjects];
+    for (; n; --n) [self sent:NO];
     [self comes];
     [self state];
 }
@@ -159,15 +159,25 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
 }
 - (void)changed { dispatch_async(dispatch_get_main_queue(), ^{ [self state]; }); }
 
-/// One at a time: Blood gives the next one after the answer to this. One answer to each: the reply, an error, or none in ten seconds.
+- (void)sent:(BOOL)ok {
+    uint8_t b = ok;
+    [self put:WatchSent bytes:[NSData dataWithBytes:&b length:1]];
+}
+/// Several at a time: the system delivers them in the order in which they were sent. One answer to each, the reply, an error, or none in ten seconds; Blood hears
+/// them in that order too.
 - (void)say:(NSData *)message {
-    uint64_t n = _open = ++_sent;
+    NSMutableArray<NSNumber *> *one = [NSMutableArray arrayWithCapacity:2];
+    [one addObject:@(++_sent)];
+    [_under addObject:one];
     void (^done)(BOOL) = ^(BOOL ok) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (self->_open != n) return;
-            self->_open = 0;
-            uint8_t b = ok;
-            [self put:WatchSent bytes:[NSData dataWithBytes:&b length:1]];
+            if (one.count > 1) return;
+            [one addObject:@(ok)];
+            while (self->_under.count && self->_under[0].count > 1) {
+                BOOL it = self->_under[0][1].intValue != 0;
+                [self->_under removeObjectAtIndex:0];
+                [self sent:it];
+            }
         });
     };
     if (!self.reachable) { done(NO); return; }

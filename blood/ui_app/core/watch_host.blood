@@ -46,6 +46,8 @@ enum WatchDo {
 }
 
 struct Watch {
+    /// So many messages the system's side takes at once: it says of each how it ended, in their order.
+    side: u64 = 1
     /// The engine, one; empty until iOS has said how the link stands: a phone without WatchConnectivity never does.
     phone: Vec<app.wrist.Phone> = []
     reachable: bool = false, paired: bool = false, installed: bool = false, connecting: bool = false
@@ -297,6 +299,7 @@ fn Watch.look_soon(mut w: Watch, now: u64) { if !w.phone.is_empty() { w.look_at 
 
 /// What iOS has to do now, in this order; the last of it, when to come back.
 fn Watch.wants(mut w: Watch) -> Vec<WatchDo> {
+    if !w.phone.is_empty() { w.phone[0].side = w.side }
     let all = std.mem.replace(mut w.does, [])
     let due: u64 = if w.phone.is_empty() { 0 } else { w.phone[0].due() }
     for at in [w.look_at, w.wake] { if at != 0 && (due == 0 || at < due) { due = at } }
