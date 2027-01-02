@@ -1519,7 +1519,7 @@ simulator, iPhone-like build, test vault; once each.
 *113 (b):* over 26.9's session, started by a link: the options of willFinishLaunchingWithOptions hold no keys. At UISceneWillConnect: configuration.delegateClass SwiftUI.AppSceneDelegate, name nil, scene.delegate an instance of it, the notification's userInfo nil; our willConnectToSession is not called. The link is lost, and so at every later start by a link (3 of 3) until one swipe in the switcher. After the swipe: delegateClass Scene, name "one", willConnect with 1 link.
 
 *109 (a), head 1, d706b89a8: YES.* Xcode built it, Release for iphoneos, UNSIGNED (the project and build steps of iphone.sh without signing, its checks by hand), 27.8 (5408), no watch app. check.sh at v26.9 faults 0; stripped.py 4 programs, none with names; setup-codes and privacy no faults; no /Users/ in any file. 22,744,196 bytes in 43 files against 29,368,658 for 27.6 built the same way; main program 15,472,120 against 22,088,024. In a simulator build of the same commit, over 27.7: starts; unlocks by the picture key, 21 of 21 and both later saves; AutoFill finds and fills; Share opens and finds.
-*Seen there, not followed up:* the login shared from http://localhost:8127/ is in the vault with that address, but AutoFill and Share on that very page don't offer it ("Saved for other sites named like localhost", another login). A joined save for an ordinary site is offered. So perhaps only an address with a port or without https. Not tried in 26.9.
+*Seen there, not followed up:* the login shared from http://localhost:8127/ is in the vault with that address, but AutoFill and Share on that very page don't offer it ("Saved for other sites named like localhost", another login). A joined save for an ordinary site is offered. So perhaps only an address with a port or without https. The rest went to the coordinator.
 
 *114, bytes of Assets.car (actool alone, iphoneos, 17.4, --target-device iphone):*
 
@@ -1532,4 +1532,14 @@ simulator, iPhone-like build, test vault; once each.
 The built app's own holds six pictures of 1024 x 1024, ARGB, lzfse: phone and pad each light 900,738, dark 870,941, tinted 474,658; 16 more entries of 236 to 517 bytes. The gold one holds one picture a device: 123,557 (lzfse), with space 51,169 (zip). The two gold pictures were read out of both catalogues: 0 of 1,048,576 pixels differ; the loose 60 pixel file is the same byte for byte. **The smallest that looks the same: gold with `--optimization space`, 69,400.** Gold as now is 4.4 MB less already, without a line.
 
 *110:* ios/lab/check.sh on d94caeb58 with XcodeGen 2.49.0 and vulti at v26.9: faults 0. Nothing built or signed: it waits for the owner's yes. The earlier commit was never built.
+
+**115's gap closed, and 116: YES. 2 January, 11:20 here, simulators alone, made-up vaults.**
+
+*The state the owner would go back from:* 27.7 swiped away, opened by its icon, unlocked, a login made, Home (a session of ours kept); then 26.9 at 5407.1 over it: page drawn, unlocked by the picture key, by its CSV 21 of 21 logins of the beginning and all three later ones, the one made after the swipe included.
+
+*116, 873adcabb60c0257504590f5aac6fce58e0ad1ac:*
+- check.sh with vulti at v26.9: faults 0. Xcode built it, Release for iphoneos, UNSIGNED, 27.8 (5408), no watch app. Warnings 5: four enum conversions in metal_mac.m, and Xcode's note on AppIntents. stripped.py 4 programs, none with names; setup-codes and privacy no faults; rights.sh "five builds; the links are the released name's alone"; no /Users/ in any file.
+- 18,375,083 bytes in 43 files (d706b89a8: 22,744,196; 27.6: 29,368,658, both built the same way). Assets.car 141,784. Main program 15,489,080.
+- In the simulator, over 26.9, a build of the same commit under the scratch name: starts; unlocks by the picture key, the later logins in the list; AutoFill finds the login made after the swipe and fills it, name and password right; Share opens and finds. Icon gold on the Home Screen and in the switcher, pages gold, the cover plain in the gold look's ground.
+- NOT done on it: a count by CSV, a signed build, a watch app inside, the Camera's links and Join (112).
 
