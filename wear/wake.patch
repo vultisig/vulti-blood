@@ -26,7 +26,7 @@ index 1ef8697..44d07a3 100644
          // `health`: only password health and the breach check.
          else if (args.firstOrNull() == "health") healthTest()
 diff --git a/android/engine-test/WatchTests.kt b/android/engine-test/WatchTests.kt
-index 654f49b..47e15b1 100644
+index 654f49b..b3917cd 100644
 --- a/android/engine-test/WatchTests.kt
 +++ b/android/engine-test/WatchTests.kt
 @@ -32,10 +32,12 @@ private class TestWatch(val name: String = "Al's watch", make: (WatchLink, NearR
@@ -182,7 +182,7 @@ index 654f49b..47e15b1 100644
  
      // ---- phone + watch + code: a new one-device vault, the code still held here ----
      val m = Device("Pixel Watcher", net)
-@@ -143,6 +268,365 @@ fun watchTest(net: LocalNet) {
+@@ -143,6 +268,367 @@ fun watchTest(net: LocalNet) {
      t.watchLink.here()
      check(eventually { t.phone.connected == 6 } && unlock("wrist")?.also { it.lock() } != null, "watch: and the phone offers again when the watch app is back")
  
@@ -441,6 +441,8 @@ index 654f49b..47e15b1 100644
 +        thread { later.put(unlock("wrist")?.also { it.lock() } ?: "nothing") }
 +        check(seen4.asks.next().second && later.isEmpty(), "watch notice: and the next ask is held as ever")
 +        check(sent.next().let { String(it.copyOfRange(17, it.size)) == "{\"why\":\"wrist\"}" }, "watch notice: the phone whose ask came on its session hears why")
++        bare.held(h4.toSay("shown")); bare.held()
++        check(sent.next().let { it[0].toInt() == 7 && String(it.copyOfRange(17, it.size)) == "{\"why\":\"shown\"}" } && sent.next().let { it[0].toInt() == 7 && it.size == 17 } && CosignHold(pins, Seen()).toSay("shown") == null, "watch back: that its notice stands again is said to the phone that asked")
 +        h4.end()
 +        t.declined = false; t.watchLink.declined("over")
 +        check(eventually { t.declined }, "watch notice: why it is none goes beside it, and 26.9's phone takes it as the no it knows")
@@ -1246,10 +1248,10 @@ index 4d4dfb3..2e68d3c 100644
          val partial = try { cosignUnlock(st.share, challenge!!, st.challenges) } catch (e: VultiException) { return none("locked") }
          return try { mapOf("t" to "cosign_partial", "id" to ask, "partial" to B64.encode(partial), "near" to near) } finally { partial.fill(0) }
 diff --git a/android/vault/src/main/java/com/vulti/engine/WatchLink.kt b/android/vault/src/main/java/com/vulti/engine/WatchLink.kt
-index 0a15aa2..fb23a9b 100644
+index 0a15aa2..3949178 100644
 --- a/android/vault/src/main/java/com/vulti/engine/WatchLink.kt
 +++ b/android/vault/src/main/java/com/vulti/engine/WatchLink.kt
-@@ -39,14 +39,18 @@ class WatchLink(private val link: MessageLink) {
+@@ -39,14 +39,19 @@ class WatchLink(private val link: MessageLink) {
      @Volatile var onOffer: ((offer: String, from: String) -> Unit)? = null
      /** Phone: the watch app came to the front. */
      @Volatile var onHere: (() -> Unit)? = null
@@ -1265,11 +1267,12 @@ index 0a15aa2..fb23a9b 100644
 +    /** [why], beside it, for a phone that knows it: "no": its wearer's; "over": it ran out; "wrist" or "locked": the watch was taken off or locked. */
 +    fun declined(why: String? = null) = post(DECLINED, NONE, why?.let { Json.write(mapOf("why" to it)).toByteArray() } ?: ByteArray(0))
      fun here() = post(HERE, NONE)
-+    fun held() = post(HELD, NONE)
++    /** [why], beside it: "shown": the notice that had gone, as the watch was off or locked, stands again. */
++    fun held(why: String? = null) = post(HELD, NONE, why?.let { Json.write(mapOf("why" to it)).toByteArray() } ?: ByteArray(0))
  
      /** A new stream to the other device. */
      fun open(): FrameConnection {
-@@ -82,6 +86,7 @@ class WatchLink(private val link: MessageLink) {
+@@ -82,6 +87,7 @@ class WatchLink(private val link: MessageLink) {
              }
              HERE -> onHere?.invoke()
              DECLINED -> onDeclined?.invoke()
@@ -1277,7 +1280,7 @@ index 0a15aa2..fb23a9b 100644
              OPEN -> {
                  val take = onStream ?: return
                  val s = LinkStream(id, this)
-@@ -125,9 +130,12 @@ class WatchLink(private val link: MessageLink) {
+@@ -125,9 +131,12 @@ class WatchLink(private val link: MessageLink) {
          private const val DATA = 4
          private const val CLOSE = 5
          private const val DECLINED = 6
@@ -1784,7 +1787,7 @@ index 4070be1..b5fb55c 100644
  private fun BoxScope.Question(line: String, sign: Int, yes: String, back: Color, front: Color, no: () -> Unit, act: () -> Unit) {
      BackHandler(onBack = no)
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
-index fccefbf..5ddffbb 100644
+index fccefbf..809f7ec 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 @@ -10,6 +10,7 @@ import android.content.pm.PackageManager
@@ -1923,7 +1926,7 @@ index fccefbf..5ddffbb 100644
                  connected = on; blocked = stop; allowed = may
              }
          }
-@@ -136,9 +173,228 @@ class WatchModel private constructor(private val app: Context) {
+@@ -136,9 +173,230 @@ class WatchModel private constructor(private val app: Context) {
          !allowed -> tr("Allow Bluetooth")
          blocked != null -> blocked!!
          helps.isEmpty() -> tr("Add on your phone")
@@ -2027,7 +2030,8 @@ index fccefbf..5ddffbb 100644
 +    private fun asked(h: Hold, a: Ask) {
 +        if (holding !== h) return
 +        val now = System.currentTimeMillis()
-+        when (standing.came(a, wrist.worn && !guard.isDeviceLocked, Wake.pace(app).silent(now))) {
++        val came = standing.came(a, wrist.worn && !guard.isDeviceLocked, Wake.pace(app).silent(now))
++        when (came) {
 +            Standing.Is.REFUSED -> { if (standing.now != null) h.hold?.no(a.id, "no") else end(h, "said no to already", no = "no"); return }
 +            Standing.Is.HAD -> { if (standing.now != null) h.hold?.no(a.id, "over") else end(h, "had its press", no = "over"); return }
 +            Standing.Is.OFF -> { end(h, "still off the wrist or locked", no = if (!wrist.worn) "wrist" else "locked"); return }
@@ -2052,6 +2056,7 @@ index fccefbf..5ddffbb 100644
 +            else -> name?.let { tr("{0} is asking for a code", it) } ?: tr("Your phone is asking for a code")
 +        }, tr(if (a.unlock) "Unlock" else "Send code"), ms)
 +        Wake.note("wake: asked")
++        if (came == Standing.Is.BACK) h.hold?.toSay("shown")?.let { link.link.held(it) }
 +        runOut()
 +    }
 +
@@ -2154,7 +2159,7 @@ index fccefbf..5ddffbb 100644
  
      // ------------------------------------------------------------- joining
  
-@@ -169,7 +425,7 @@ class WatchModel private constructor(private val app: Context) {
+@@ -169,7 +427,7 @@ class WatchModel private constructor(private val app: Context) {
                  else -> tr("Try again on {0}", shownDevice(host))
              })
              joining = failed
@@ -2163,7 +2168,7 @@ index fccefbf..5ddffbb 100644
              return
          }
          // Named as the phone names itself, whichever of the vault's devices it is.
-@@ -184,7 +440,7 @@ class WatchModel private constructor(private val app: Context) {
+@@ -184,7 +442,7 @@ class WatchModel private constructor(private val app: Context) {
          joining = done
          refresh()
          // It waits a little for the first session, so "Ready" follows it.
@@ -2172,7 +2177,7 @@ index fccefbf..5ddffbb 100644
          main.postDelayed({ clear(6) }, 2_000)
      }
  
-@@ -193,11 +449,12 @@ class WatchModel private constructor(private val app: Context) {
+@@ -193,11 +451,12 @@ class WatchModel private constructor(private val app: Context) {
      private fun event(e: CosignerServe.Event) {
          when (e) {
              CosignerServe.Event.Unlocked -> help(tr("Unlocked"))
@@ -2186,7 +2191,7 @@ index fccefbf..5ddffbb 100644
              }
          }
      }
-@@ -219,15 +476,35 @@ class WatchModel private constructor(private val app: Context) {
+@@ -219,15 +478,35 @@ class WatchModel private constructor(private val app: Context) {
      /** Stop being a co-signer: the share goes. */
      fun stop(h: Helps) {
          trouble = null; helped = null
