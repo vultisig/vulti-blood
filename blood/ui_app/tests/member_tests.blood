@@ -1465,6 +1465,12 @@ fn agents(o: app.setup_screens_tests.One, site: str, password: str) -> Vec<u8> n
 
 /// What a locked device sends to one that had that, in its order, in parts at most so long.
 fn locked_parts(o: app.setup_screens_tests.One, had: [u8], most: u64) -> Vec<Vec<u8>> { provide { app.device.Memory(o.f) } { try { let log = app.beside.log_held(); defer app.call.end(log); app.auto.held_parts(app.parts_of(log, had, most)?, most)? } catch { app.call.Fault { .. } => [] } } }
+/// The ids of all records of these, as they stand.
+fn records_in(parts: [Vec<u8>]) -> Vec<str> {
+    let all: Vec<str> = []
+    try { for x in parts { for r in app.link.read(x)?.texts("records") { all.push(app.beside.record_id(std.enc.hex_decode_vec(r)?)) } } } catch { _ => () }
+    all
+}
 fn after_each(o: app.setup_screens_tests.One, was: [u8], parts: [Vec<u8>], host: str) -> Vec<str> needs { std.tasks.Tasks, key_shares.Vc } {
     let all: Vec<str> = []
     for n in 0..parts.len() + 1 { all.push(try { shows_after(o, was, parts, n, host)? } catch { e => "${e.why}" }) }
@@ -1486,9 +1492,13 @@ test "a locked device sends a few records in one delta, and of many parts what m
             if waits { says_saves(mut t, mut e, sealed_change(t.a, "new.example", T0 + 60)) }
             for i in 0..3 { long(mut t.a, "long$i.example", "ada", if i == 0 { 20000 } else { 500000 }); t.pass(4) }
             let (late, came) = (sealed_change(t.a, "came.example", T0 + 60), own(t.a, "came.example"))
+            let asked = [x.record.clone() for x in t.a.w.s.open.contents.pending]
             app.adding_tests.lock(mut t.a, t.wire)
             let parts = locked_parts(t.a, had, most)
-            assert parts.len() > 2
+            assert parts.len() > 2 && asked.len() == (if waits { 1u64 } else { 0 })
+            // What waited as it was open last is behind every other record.
+            let order = records_in(parts)
+            if waits { assert order.len() > 4 && order[order.len() - 1] == asked[0] }
             // What is retired is behind it all.
             for i in 0..parts.len() { assert try { let m = app.link.read(parts[i])?; !app.has_retired(m) || m.raws("records").is_empty() && i + 1 == parts.len() } catch { app.call.Fault { .. } => false } }
             let all = after_each(t.b, was, parts, "new.example")
@@ -1650,6 +1660,12 @@ test "a change of the sharing that comes in parts, of which the first ends the r
         }
         // The record of before stays until the new one has come.
         assert without == 0 && state(t.b).members.len() == 1
+        // And where there is none for a moment all the same, that is no end, and the lists for the locked ones stand.
+        t.pass(3)
+        let was = std.mem.replace(mut t.b.w.s.open.contents.shared, .None)
+        for _ in 0..3 { provide { app.device.Memory(t.b.f), app.device.Guarded(t.b.k) } { app.auto.keep_shares(mut t.b.w.s) }; t.b.turn(t.wire) }
+        assert t.b.w.s.open.contents.shared.is_none() && app.auto_tests.steps(t.b) == "kept " && t.b.w.s.sharing.kept_members.contains("a1a1")
+        t.b.w.s.open.contents.shared = move was
         t.pass(3)
         assert !hears(mut e, t.wire).0.contains("share_removed")
         assert hears_as(mut t, mut e, "Phone B", "a1a1", mine).contains("share_package ")

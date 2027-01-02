@@ -264,7 +264,6 @@ member: up to date without a package~app/core/auto.blood~s/if r.waiting.is_empty
 member: a name is kept beside the vault~app/core/auto.blood~s/{."id.":."\${m.id}/&${m.name}/~a member at a locked device
 member: a held session goes on in another vault~app/core/auto.blood~s/(r.role == .Member || r.after == .Member || /(r.after == .Member || /~a member's session with a locked device ends without a word
 member: one that says who it is is looked up in another vault~app/core/auto.blood~s/ || r.step == .MemberHello) }/) }/~a member's session with a locked device ends without a word
-member: without a record its session is over~app/core/auto.blood~/^    if s.open.contents.shared.is_none() { return }$/d~a change of the sharing that comes in parts
 saves: a refused restore is told as done~app/screens/backup.blood~s/^    if !good { s.sharing.busy = false; return }$//~a restored backup that the disk refuses
 panel: a closed panel is a fault~app/core/filer.blood~s/^        .Cancelled => .None$/        .Cancelled => fail large.clone()/~Choose image
 panel: a CSV that is still there is said to be gone~app/groups/sharing.blood~s/^            let gone = a is .Yes || before$/            let gone = true/~the CSV: asked first
@@ -448,9 +447,9 @@ aside: not in a session~app/core/auto.blood~s/^    let rest = app.aside.take(mut
 waits: in no order while the log is not read~app/flow.blood~s/^    if parts.len() > 1 \&\& app.session.log_size(.*$/    if true { return those }/~what waits for the owner goes to another device behind
 waits: a locked device sends it among the rest~app/flow.blood~s/{ if late.contains(x) { end.push/{ if false { end.push/~a locked device sends a few records in one delta
 waits: a locked device sends it in no order~app/core/auto.blood~s/^    app.retired_behind(parts, app.beside.unsure(parts)?, most)?$/    parts.to_vec()/~a locked device sends a few records in one delta
-waits: a locked device does not know what waited~app/core/beside.blood~s/came.contains(id) || tags.contains(tag_of_record(id))/came.contains(id)/~a locked device sends the smallest first
+waits: a locked device does not know what waited~app/core/beside.blood~s/came.contains(id) || tags.contains(tag_of_record(id))/came.contains(id)/~a locked device sends a few records in one delta
 waits: the tags of what waits go before the newest~app/core/beside.blood~s/^    let out: Vec<str> = \[\]$/    let out: Vec<str> = [tag_of_record(p.record) for p in c.pending]/~what waits for the owner has its tag
-waits: a locked device does not know what came since~app/core/beside.blood~s/came.contains(id) || tags.contains(tag_of_record(id))/tags.contains(tag_of_record(id))/~a locked device sends the smallest first
+waits: a locked device does not know what came since~app/core/beside.blood~s/came.contains(id) || tags.contains(tag_of_record(id))/tags.contains(tag_of_record(id))/~a locked device sends a few records in one delta
 aside: not over a link~app/flow.blood~s/let rest = app.aside.take(mut s, d)?$/let rest = d.clone()/~a change that comes from another device before its login
 aside: not at the unlock~app/core/beside.blood~s/let (rest, apart) = app.aside.parted(unlocked, \(delta_of.*\))?$/let (rest, apart): (Vec<u8>, Vec<Vec<u8>>) = (\1, [])/~a change that comes from another device before its login
 aside: the file goes with the first save~app/core/beside.blood~s/if apart.is_empty() { .Some(b) } else { .None }$/.Some(b)/~a change that comes from another device before its login
