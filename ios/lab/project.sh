@@ -40,6 +40,7 @@ if [ "$VB_WATCH" = YES ]; then
     python3 "$here/watch-core.py" "$VULTI_WATCH" "$VB_WATCH_KIT" "$VB_APP_ID" $VB_WATCH_ARCHS
 fi
 unset SIGN PROFILES
+VB_IOS_LINK=$(cat "$root/ios/link-flags"); export VB_IOS_LINK
 VB_CAPTURE=$(vb_name CAPTURE); export VB_CAPTURE
 # VB_LOOKS=1: the test build that looks for news while it is out of sight, to measure its battery (reports/net/phone-away.md).
 VB_LOOKS_SET='VB_LOOKS_OFF=1' VB_LOOKS_LINK=; [ "${VB_LOOKS:-}" != 1 ] || VB_LOOKS_SET='VB_LOOKS=1' VB_LOOKS_LINK=' -framework BackgroundTasks'; export VB_LOOKS_SET VB_LOOKS_LINK
