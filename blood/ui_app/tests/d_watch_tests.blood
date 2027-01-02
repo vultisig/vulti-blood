@@ -1142,7 +1142,7 @@ test "the app comes to the front locked: the watch is called once, holds the lin
         t.a.typed[app.NAME].set(NAME)
         do(mut t, .Submit)
         go(mut t, mut w, 8, 300)?
-        assert w.asked("cosign_unlock") == asked + 1 && w.asked("cosign_press") == n + 1 && t.a.open.there()
+        assert w.asked("cosign_unlock") == asked + 1 && w.asked("cosign_press") == n + 1 && t.a.open.there() && t.a.system.watch.notes == [1, 2]
         locked(mut t, mut w)?
         // Again within a minute: no call. After it: one, which ends by itself.
         state(mut t, PAIRED | APP_)

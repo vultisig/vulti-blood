@@ -55,6 +55,7 @@ B = 'android.bluetooth.'
 put('android.Manifest', 'public class Manifest { public static class permission { public static final String BLUETOOTH_CONNECT = "connect", BLUETOOTH_ADVERTISE = "advertise"; } }')
 put('android.annotation.SuppressLint', 'public @interface SuppressLint { String[] value(); }')
 put('android.os.Build', 'public class Build { public static String MODEL = "Model"; }')
+put('android.util.Log', 'public class Log { public static int i(String t, String m) { return 0; } }')
 put('android.os.Looper', 'public class Looper { public static Looper getMainLooper() { return null; } }')
 put('android.os.Handler', '''public class Handler { public Handler(Looper l) {}
     static final java.util.concurrent.ScheduledExecutorService one = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r); t.setDaemon(true); return t; });

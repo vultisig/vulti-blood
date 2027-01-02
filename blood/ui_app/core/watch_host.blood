@@ -70,6 +70,8 @@ struct Watch {
     call: u64 = 0
     /// Android: this app came to the front (`fresh`), and was locked: the watch is called before Unlock is pressed (`greets`), when: `greeted`. 0: never yet.
     fresh: bool = true, greets: bool = false, greeted: u64 = 0
+    /// Android: for the phone's own log, so that the seconds can be read: 1 Unlock was pressed, 2 the watch answered. Nothing else is ever in it.
+    notes: Vec<u8> = []
     /// It came to that call, and its session is made until then.
     came: u64 = 0
     /// Android: the watch holds the link for an ask, and this phone asks nothing: another one does, and gets it. The host closes it, once.
