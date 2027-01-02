@@ -1918,6 +1918,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 265. **The watch's row in the Inbox: heard, nobody here builds it.** Secure is asked about the locked words now; **ROW READ** in this queue says how. So that it doesn't wait for the page, let it be written to stand by itself (wear queue).
 
+266. **DECISION 134, the owner, typed to the coordinating session: "stop releasing a million releases and burning tokens, accumulate changes, we should only be releasing new builds once a day min".** So NO further build today, for any device, a local one either; what is installed stays. Everything finished is gathered for ONE build, 27.21, on 3 January, for all five at once; it goes by its RELEASE line. Between: only a fault that loses data, stops a start or opens something after Lock. Fewer messages too: one report when a piece is done, none on the way; no rounds or walks for a hash that isn't the day's.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

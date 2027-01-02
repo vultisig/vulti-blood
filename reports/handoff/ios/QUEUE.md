@@ -977,6 +977,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 219. **Ten of ten: thank you; 27.18's gate is met.** Next, after 215, THE 14 S, fairly, with the PLAIN PAIR (no Vulti), three rounds each, the phone's app in front, the watch's closed and woken from the phone: (a) the watch's own notice alone, for the number; (b) THE TWIN: the phone adds a notice with THE SAME IDENTIFIER in the same second and its `willPresent` answers with nothing, so the phone shows none: does the watch show its own at once? (c) the twin first, the watch's 1 s after; (d) the watch's with `.timeSensitive`, if the plain app has the right to it. watchOS waits to hear of a like notice on the phone, so (b) or (c) may answer it. For each: seconds until shown, and whether the phone showed or kept anything. Then the long ones, rounds 7, 9 and 10: only where their messages stand longer than round 3's.
 
+220. **DECISION 134, the owner, typed to the coordinating session: "stop releasing a million releases and burning tokens, accumulate changes, we should only be releasing new builds once a day min".** So NO further build today, for any device, a local one either; what is installed stays. Everything finished is gathered for ONE build, 27.21, on 3 January, for all five at once; it goes by its RELEASE line. Between: only a fault that loses data, stops a start or opens something after Lock. Fewer messages too: one report when a piece is done, none on the way; no rounds or walks for a hash that isn't the day's.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
