@@ -23,6 +23,8 @@ struct Wrist {
     half: u64 = 0, session: u64 = 0, sent: u32 = 0, id: Vec<u8>, buffer: Vec<u8> = []
     got: Vec<app.link.In> = [], offers: u64 = 0, refused: u64 = 0
     share: u64 = 0, open: Vec<Vec<u8>> = [], pieces: Vec<u8> = [], me: u64 = 0
+    /// So many offers come before its app is ready, and are lost.
+    deaf: u64 = 0
     /// It is held back: what it would answer to `cosign_enroll`.
     slow: bool = false
     /// Its app was only woken: it can be reached, and answers no offer.
@@ -63,6 +65,7 @@ fn Wrist.sealed(mut w: Wrist, move o: app.link.Out) -> Vec<u8> fails { app.call.
 fn Wrist.takes(mut w: Wrist, m: [u8], phone: [u8]) -> Vec<Vec<u8>> needs { key_shares.Vc } fails { app.call.Fault } {
     w.heard += 1
     if w.behind { return [] }
+    if m[0] == 1 && w.deaf != 0 { w.deaf -= 1; return [] }
     if m[0] == 1 { w.offers += 1; return w.answers(m, phone)? }
     if m[0] == 4 && !w.before.is_empty() && std.bytes.eq(m[1..17], w.before[0].id) {
         w.turn_over()
@@ -198,6 +201,7 @@ fn Wrist.said(mut w: Wrist, m: app.link.In) -> Option<Vec<u8>> needs { key_share
                 o.raw("totp", p.raw("totp") ?? [])
             }
             o.text("id", m.maybe("id") ?? "")
+            if w.refuses { o.text("reason", w.why) }
             .Some(w.sealed(move o)?)
         }
         _ => .None
@@ -3730,6 +3734,74 @@ test "a locked Get: the watch gives the rest of the code with nothing to press, 
         assert has(x, "AXStaticText Unlock") && !x.contains("Asking") && !x.contains("Watch")
         go(mut t, mut w, 4, 1200)?
         assert !seen(mut t.a).contains("Watch") && w.asked("cosign_code") == 2
+        // Four times for one code, not more, and the card says nothing of it.
+        go(mut t, mut w, 60, 1000)?
+        assert has(seen(mut t.a), "AXStaticText Unlock") && !seen(mut t.a).contains("Watch") && w.asked("cosign_code") == 5
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+test "a code is asked of a watch that comes late, lost the first offer, or was too far at first, with nothing pressed" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Ios
+        helped(mut t, mut w)?
+        go(mut t, mut w, 4)?
+        locked(mut t, mut w)?
+        // Closed: it is called for the code, comes after half a minute, loses the first offer and says nothing. The code comes all the same.
+        state(mut t, PAIRED | APP_)
+        get(mut t, "cobalt.example")
+        go(mut t, mut w, 2)?
+        assert t.a.system.watch.called() && app.system.calls_for_code(t.a) && has(seen(mut t.a), "AXStaticText Unlock")
+        go(mut t, mut w, 30, 1000)?
+        let before = w.asked("cosign_code")
+        w.deaf = 1
+        state(mut t, REACH | PAIRED | APP_)
+        fronted(mut t)
+        let late: u64 = 0
+        while late < 40 && t.a.code_seen(totp_of(t.a)).is_none() { go(mut t, mut w, 1, 1000)?; late += 1 }
+        if t.a.code_seen(totp_of(t.a)).is_none() || late > 22 || w.asked("cosign_code") != before + 1 { fail app.call.Fault { tag: app.call.OTHER, why: "late $late asked ${w.asked("cosign_code") - before} deaf ${w.deaf} link ${t.a.system.watch.phone[0].connected().is_some()}" } }
+        // Its app was awake by itself for a second as the code was wanted, and answered nothing: gone again it is called, once.
+        get(mut t, "amber.example")
+        go(mut t, mut w, 2)?
+        w.behind = true
+        state(mut t, PAIRED | APP_)
+        go(mut t, mut w, 10, 1000)?
+        state(mut t, REACH | PAIRED | APP_)
+        go(mut t, mut w, 1, 100)?
+        get(mut t, "cobalt.example")
+        go(mut t, mut w, 2, 200)?
+        assert !t.a.system.watch.called()
+        state(mut t, PAIRED | APP_)
+        go(mut t, mut w, 2, 200)?
+        assert t.a.system.watch.called() && app.system.calls_for_code(t.a) && t.a.code_seen(totp_of(t.a)).is_none()
+        w.behind = false
+        state(mut t, REACH | PAIRED | APP_)
+        fronted(mut t)
+        go(mut t, mut w, 20, 1000)?
+        assert t.a.code_seen(totp_of(t.a)).is_some()
+        before = w.asked("cosign_code") - 1
+        // Too far at first: asked again after three seconds, and it comes.
+        get(mut t, "amber.example")
+        go(mut t, mut w, 2)?
+        w.refuses = true
+        w.why = "far"
+        get(mut t, "cobalt.example")
+        go(mut t, mut w, 3)?
+        assert w.asked("cosign_code") == before + 2 && t.a.code_seen(totp_of(t.a)).is_none() && has(seen(mut t.a), "AXStaticText Unlock")
+        w.refuses = false
+        go(mut t, mut w, 8, 600)?
+        assert w.asked("cosign_code") == before + 3 && t.a.code_seen(totp_of(t.a)).is_some()
+        // What no other ask changes is not asked again.
+        get(mut t, "amber.example")
+        go(mut t, mut w, 2)?
+        w.refuses = true
+        w.why = "epoch"
+        get(mut t, "cobalt.example")
+        go(mut t, mut w, 10, 1000)?
+        assert w.asked("cosign_code") == before + 4 && has(seen(mut t.a), "AXStaticText Unlock")
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }
@@ -3759,7 +3831,8 @@ test "a locked Get's card is the same moment by moment, whether the watch is sil
             get(mut t, "amber.example")
             go(mut t, mut w, 2)?
         }
-        assert asked[0] == 1 && asked[1] == 1 && asked[2] == 0 && asked[3] == 0
+        // Silence is asked again, four times in all; a no is the end of it. The card is the same.
+        assert asked[0] == 4 && asked[1] == 1 && asked[2] == 0 && asked[3] == 0
         for i in 1..ways.len() { for k in 0..ways[0].len() { if ways[i][k] != ways[0][k] { fail app.call.Fault { tag: app.call.OTHER, why: "way $i is another page at $k" } } } }
         t.end()
     } catch { e => app.devices_tests.told(e) } }
