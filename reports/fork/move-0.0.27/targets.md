@@ -592,9 +592,21 @@ What differs between two secrets in the constant-time look is what was known fro
 - **5 pass when run alone.** Four go past a limit of 180 or 300 s that is written in the test, beside three others on a busy machine; with a longer limit they pass on this compiler and on the pin's. The fifth, "K2 observe answers a spent VM step budget", met a clock of 500 ms first; alone it passes 3 of 3.
 - **2 were new: tests that held what was true before the 32-bit targets** (`syscall`'s `long` is one word there, `arm64_32` probes its stack by 16 KiB). The emitted code is right; 0456e1ffa mends the tests and adds one for a program's runtime. The four test files it concerns: 117 tests, all passed.
 
-**On 0456e1ffa, the head to be pinned: the whole suite is running again (1 January, 21:35 UTC); its result comes here.**
+**On 0456e1ffa, the head to be pinned: all 1,296 files, 19,546 tests, 0 refused, 6 counted as skipped, 10 failed: the same 10 of the table, `expr_chain` by the same stack overflow.** The four long tests (limit 900 s on the command line) and "K2 observe" pass in the batches this time.
 
-Speed: two of the four long tests, alone and one at a time, took 83 and 91 s here and 63 and 67 s on the pin. One run each, this compiler first; no more was measured, so it is not known whether it is slower. 26 batches were first run with `BLOOD_STD_STORE` set, which makes tests fail that start a compiler of their own; what failed there was run again without it.
+**Speed of the compiler, pin against 0456e1ffa,** in turn on a machine doing nothing else, a cold cache each run, CPU seconds (user):
+
+| Work | Runs each | Pin | 0456e1ffa | |
+|---|---|---|---|---|
+| The core's IR, one job (Blood's own part, without LLVM) | 10 | mean 24.69, least 22.36 | mean 24.78, least 22.06 | mean +0.4 %, least −1.3 % |
+| The core, release library | 4 | mean 139.9 | mean 141.8 | +1.3 % |
+| The compiler's own source (the pin's, for both), release | 2 | 1,739 and 1,668 | 1,618 and 1,966 | mean +5 % |
+| Long test, derive with view fields | 2 | 843 and 966 | 1,016 and 1,133 | mean +19 % |
+| Long test, view aggregates | 2 | 988 and 858 | 943 and 988 | mean +5 % |
+
+The same work by the same compiler differs by up to 20 % between runs here, so the rows with two runs settle nothing under that. Where there are enough runs, on the core, no slowdown is seen. The first long test was slower in both of its runs here and in the single run before (83 against 63 s); why is not known. Each side compiles its own tree there, so it is not the same input. The outputs of the two compilers in rows 2 and 3 are the same bytes.
+
+On the suite of 841dc95fe: 26 batches were first run with `BLOOD_STD_STORE` set, which makes tests fail that start a compiler of their own; what failed there was run again without it.
 
 `blood lint` on the 50 files of the join, and on the mended one, says nothing new on a line that was changed.
 

@@ -306,7 +306,7 @@ test "today and yesterday are days of the calendar where summer time begins and 
 /// What goes to another device for the change since `had`: how many records, each alone when they are long (`app.small_first`).
 fn goes(s: app.App, had: [u8]) -> str fails { app.call.Fault } {
     let out = ""
-    for p in app.in_order(s, app.parts_for(s.open.stored.log, had)?)? { let m = app.link.read(p)?; out.push("${m.raws("records").len()} ") }
+    for p in app.in_order(s, app.parts_for(s.open.stored.log, had)?, false)? { let m = app.link.read(p)?; out.push("${m.raws("records").len()} ") }
     out
 }
 

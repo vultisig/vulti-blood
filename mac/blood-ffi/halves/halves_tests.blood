@@ -1,0 +1,179 @@
+// halves.sh runs these in the library's own package. TEST KEYS ONLY: nobody's.
+namespace mac.log
+
+fn opens() -> vault.Opened needs { key_shares.Vc } fails { vault.Error } {
+    let one: [u8; 32] = [1; 32]
+    let group = try { key_shares.c384.public(key_shares.c384.generator())? } catch { _ => { fail .BadPoint } }
+    let k = try { key_shares.c256.scalar(one)? } catch { _ => { fail .BadPoint } }
+    vault.VaultPublic.create(group, k)?
+}
+/// A vault's two sides, and what is in it.
+linear struct Two { v: vault.VaultPublic, u: mac.session.Unlocked }
+fn two() -> Two needs { key_shares.Vc } fails { vault.Error } { let o = opens()?; let v = o.vault.clone(); Two { v: move v, u: mac.session.Unlocked.of(o.into_session()) } }
+fn Two.end(move t: Two) { let Two { v: _, u } = move t; u.release() }
+
+fn login(n: u64, at: u64, notes: str) -> vault.entry.Entry {
+    vault.entry.Entry { id: "${std.text.repeat("${n % 10}", 22)}${1000000000 + n}", host: "s$n.example", username: "me", password: "p$n", notes: notes.clone(), created_at: 100, updated_at: at }
+}
+fn gone(e: vault.entry.Entry, at: u64) -> vault.entry.Entry { vault.entry.Entry { id: e.id.clone(), created_at: e.created_at, updated_at: at, deleted: true } }
+fn Two.put(t: Two, mut l: sync.VaultLog, e: vault.entry.Entry) needs { key_shares.Vc } { try { let _ = l.add(t.u.session.seal_exact(t.v, e)?) } catch { _ => { assert false } } }
+fn Two.sealed(t: Two, e: vault.entry.Entry) -> Vec<u8> needs { key_shares.Vc } { try { t.u.session.seal_exact(t.v, e)? } catch { _ => { assert false; [] } } }
+fn Two.save(t: Two, e: vault.entry.Entry) -> Vec<u8> needs { key_shares.Vc } { try { t.v.seal_entry(e)? } catch { _ => { assert false; [] } } }
+fn Two.read(mut t: Two, mut l: sync.VaultLog, now: u64) -> Vec<vault.entry.Entry> needs { key_shares.Vc } { provide { mac.entries.List } { try { sync.reconcile(mut t.u.session, t.v, mut l, now)?.entries.clone() } catch { _ => { assert false; [] } } } }
+fn twin(l: sync.VaultLog) -> sync.VaultLog { let b = std.bytes.Bytes.new(); l.write_json(mut b); sync.VaultLog.parse(b) ?? { assert false; sync.VaultLog {} } }
+fn names(mut u: mac.session.Unlocked, l: sync.VaultLog, d: sync.Delta, last: bool = false) -> Vec<str> { let out: Vec<str> = []; for g in early(mut u, l, d, last) { out.push(g.record.clone()) }; out }
+/// `d` into `l` as the app does it; how many were left out.
+fn Two.takes(mut t: Two, mut l: sync.VaultLog, d: sync.Delta, last: bool = true) -> u64 {
+    let out = names(mut t.u, l, d, last)
+    let few = sync.Delta { records: d.records.clone() }
+    for r in d.retired { if !out.contains(r.id) { few.retired.push(sync.Retired { id: r.id.clone(), value: r.value.clone() }) } }
+    if !few.retired.is_empty() { d.batches.for_each { b, x => few.batches.insert(b.clone(), x.clone()) } }
+    try { let _ = l.apply(t.v, few)? } catch { _ => { assert false } }
+    out.len()
+}
+fn ids(l: sync.VaultLog) -> Vec<str> { let out: Vec<str> = []; l.records.for_each { id, _ => out.push(id.clone()) }; out }
+fn hex(b: [u8]) -> str { std.enc.hex_str(b) }
+
+test "behind each part of a long change, read or not in between, each login is in its old or its new version, and a deletion deletes" {
+    provide { key_shares.System } {
+        let t = two()?
+        let long = std.text.repeat("ab ", 900)
+        let a = sync.VaultLog {}
+        for n in 0..60u64 { t.put(mut a, login(n, 100, long)) }
+        let _ = t.read(mut a, 100)
+        let was = twin(a)
+        // Fifty changed, five deleted, five as they were.
+        for n in 0..50u64 { t.put(mut a, login(n, 200, long)) }
+        for n in 50..55u64 { t.put(mut a, gone(login(n, 100, ""), 200)) }
+        assert t.read(mut a, 200).len() == 55
+        let parts = sync.Delta.split(a.delta_for(was.summary()), 65536)
+        assert parts.len() > 4 && parts[0].retired.len() == 55
+        let held: u64 = 0
+        for cut in 0..parts.len() + 1 { for reads in [false, true] {
+            let b = twin(was)
+            for i in 0..cut { held += t.takes(mut b, parts[i], i + 1 == parts.len()); if reads { let _ = t.read(mut b, 300) } }
+            let all = t.read(mut b, 300)
+            for n in 0..60u64 {
+                let id = login(n, 0, "").id
+                let here: Vec<u64> = []
+                for e in all { if e.id == id { here.push(e.updated_at) } }
+                let good = if n < 50 { here == [100] || here == [200] } else if n < 55 { here == [100] || here.is_empty() } else { here == [100] }
+                assert good
+                if cut == parts.len() { assert here == (if n < 50 { [200u64] } else if n < 55 { Vec<u64>.new() } else { [100u64] }) }
+            }
+            // The sender again: one vault, record for record.
+            let _ = t.takes(mut b, a.delta_for(b.summary()))
+            let _ = t.read(mut b, 400)
+            assert ids(b) == ids(a)
+        } }
+        assert held > 100
+        t.end()
+    }
+}
+
+test "what is settled goes at once where a change ends with the part, and the save goes with it" {
+    provide { key_shares.System } {
+        let t = two()?
+        let e = login(1, 620, "")
+        let save = t.save(e)
+        let a = sync.VaultLog {}
+        let _ = a.add(save)
+        let made = t.read(mut a, 621)
+        assert made.len() == 1
+        t.put(mut a, gone(made[0], 623))
+        assert t.read(mut a, 624).is_empty()
+        // One that still has the save, and heard nothing.
+        let b = sync.VaultLog {}
+        let _ = b.add(save)
+        assert t.takes(mut b, a.delta_for(b.summary())) == 0 && t.read(mut b, 628).is_empty()
+        // A save that somebody discarded, and nothing else with it.
+        let c = sync.VaultLog {}
+        let _ = c.add(save)
+        let had = c.summary()
+        let d = a.delta_for(had)
+        d.records = []
+        assert names(mut t.u, c, d).len() == 1 && t.takes(mut c, d) == 0 && c.len() == 0
+        t.end()
+    }
+}
+
+test "where more may follow a save stays until its login or that one's deletion is here" {
+    provide { key_shares.System } {
+        let t = two()?
+        let long = ""
+        let save = t.save(login(1, 620, ""))
+        let a = sync.VaultLog {}
+        let _ = a.add(save)
+        let made = t.read(mut a, 621)
+        let d = a.delta_for(sync.VaultLog {}.summary())
+        let login_ = d.records.clone()
+        t.put(mut a, login(2, 620, long))
+        let all = a.delta_for(sync.VaultLog {}.summary())
+        let b = sync.VaultLog {}
+        let _ = b.add(save)
+        let rest: Vec<str> = []
+        for r in all.records { if !login_.contains(r) { rest.push(r.clone()) } }
+        let parted = a.delta_for(sync.VaultLog {}.summary())
+        parted.records = rest
+        assert names(mut t.u, b, parted) == [hex(std.crypto.sha256(save))]
+        assert names(mut t.u, b, all).is_empty() && names(mut t.u, b, parted, true).is_empty()
+        let m = twin(b)
+        t.put(mut m, gone(made[0], 623))
+        assert names(mut t.u, m, parted).is_empty()
+        t.end()
+    }
+}
+
+test "the version that stays has to be as new as the one that goes" {
+    provide { key_shares.System } {
+        let t = two()?
+        let (one, two_, three) = (login(1, 100, ""), login(1, 200, ""), login(1, 300, ""))
+        let a = sync.VaultLog {}
+        t.put(mut a, two_)
+        let goes = ids(a)[0].clone()
+        let b = twin(a)
+        t.put(mut a, three)
+        let _ = t.read(mut a, 300)
+        let d = a.delta_for(b.summary())
+        assert names(mut t.u, b, d).is_empty()
+        d.records = []
+        assert names(mut t.u, b, d) == [goes.clone()]
+        // Nor does one stay that comes with the part and goes with it.
+        b.records.for_each { _, x => if x.sealed() is .Some(y) { d.records = [hex(y)] } }
+        assert names(mut t.u, b, d) == [goes.clone()]
+        d.records = []
+        t.put(mut b, one)
+        assert names(mut t.u, b, d) == [goes.clone()]
+        t.put(mut b, three)
+        assert names(mut t.u, b, d).is_empty()
+        t.end()
+    }
+}
+
+test "by their numbers: what a record is, what is too early, and what is no delta" {
+    provide { key_shares.System } {
+        let t = two()?
+        let a = sync.VaultLog {}
+        t.put(mut a, login(1, 100, ""))
+        let b = twin(a)
+        t.put(mut a, login(1, 200, ""))
+        let _ = t.read(mut a, 200)
+        let d = a.delta_for(b.summary())
+        d.records = []
+        let j = std.bytes.Bytes.new()
+        d.write_json(mut j)
+        let kinds = [t.sealed(login(3, 1, "")), t.sealed(gone(login(3, 1, ""), 2)), t.sealed(vault.entry.Entry { id: "vulti-activity-1", updated_at: 1 }), t.sealed(vault.entry.Entry { id: "vulti-uses-1", updated_at: 1 }), t.sealed(vault.entry.Entry { id: "vulti-recent-1", updated_at: 1 }), t.sealed(vault.entry.Entry { id: "vulti-shared", updated_at: 1 }), t.save(login(4, 1, "")), [1u8, 2, 3]]
+        let Two { v: _, u } = move t
+        let (x, y): ([u8; 16], [u8; 16]) = ([0; 16], [0; 16])
+        assert mac.held.hold<mac.session.Unlocked>(move u, |move u| { u.release() }, mut x) > 0 && hold(move b, mut y) > 0
+        let (h, l) = (std.bytes.load_u64_le(x, 1), std.bytes.load_u64_le(y, 1))
+        let said: Vec<i32> = []
+        for k in kinds { said.push(record_kind(h, k)) }
+        assert said == [0, 1, 2, 2, 2, 0, 3, 0]
+        let out: [u8; 256] = [0; 256]
+        let n = too_early(h, l, j.view_of(), false, mut out)
+        assert n == 1 + 4 + 4 + 64 + 4 && out[0] == 0
+        assert too_early(h, l, b"no", false, mut out) != mac.held.CLOSED && out[0] != 0
+        assert too_early(h, 12345, j.view_of(), false, mut out) == mac.held.CLOSED && record_kind(12345, [1]) == mac.held.CLOSED
+    }
+}
