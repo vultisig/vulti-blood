@@ -345,4 +345,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 109. **No early notice any more:** the link comes up silently with the page and is held; the one notice goes out after the name and the check. The networking session writes the phone's half for both phones, 27.16 if small, else 27.17's first.
 
+110. **The page: 27.17, on 27.16 once that is out.** To bind: with the one notice (`ux.md`, "When the watch is asked") the ask stands for two minutes and the phone goes on by itself, so "Ask your watch again" comes only at its end, not after 30 s. "Declined" only for the watch's `"why":"no"`; `"over"` is time run out. The two old lines on the locked home: asked of secure, draw them as they are until its word.
+
 ## Done
