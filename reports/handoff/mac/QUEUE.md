@@ -1854,6 +1854,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 237. **RELEASE 27.13 a5c2aa2c5f20eca8db2af0c0f2a308e44e0e27c6** (5413). secure: yes to all of it; watch tests on the joined tree 36 of 36. One that doesn't compile or pass its package check isn't installed, the others go. The whole suite runs behind.
 
+238. **27.14 (5414) comes at once, one code for all five:** 27.13's `a5c2aa2c5` + the iPhone's page and the watch face's complication (`vulti-wip/ios-watch-27-13` `aeffd1519`). RELEASE line at secure's yes and green watch tests; an iPhone that has the page already waits for it. 27.15: each phone its own watch, the watch's first page (notices, complication), Android's complication, the fast link if it isn't in 27.14.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

@@ -279,4 +279,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 77. **HOLD, Android phone, one case alone: no FIRST install over 26.9** until a run on the emulator is understood. Updates over any 27.x go on, 27.13 too; the watch isn't concerned. As before every update: a fresh backup that lies outside the phone.
 
+78. **27.14 (5414) comes at once, one code for all five:** 27.13's `a5c2aa2c5` + the iPhone's page and the watch face's complication (`vulti-wip/ios-watch-27-13` `aeffd1519`). RELEASE line at secure's yes and green watch tests; an iPhone that has the page already waits for it. 27.15: each phone its own watch, the watch's first page (notices, complication), Android's complication, the fast link if it isn't in 27.14.
+
 ## Done
