@@ -96,6 +96,10 @@ jobs:
       - name: ${{ matrix.what }}
         run: echo "ours is ${{ matrix.ours }}"; AGAIN="checks/ci/emulator.sh again /tmp/a ${{ matrix.api }}" AVD_LOCKS=/tmp/a/avd/a${{ matrix.api }}.avd ADB=/tmp/a/sdk/platform-tools/adb ANDROID_SERIAL=emulator-5554 checks/android/takeover/${{ contains('first later saved', matrix.what) && 'resets' || matrix.what }}.sh /tmp/w ${{ matrix.what }}
       - if: failure()
+        name: of a red reset, the folder and the keystore's database (made-up vaults): in Actions' cache, as the packages
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with: { path: /tmp/w/kept, key: "takeover-kept-${{ github.run_id }}-${{ matrix.api }}-${{ matrix.what }}" }
+      - if: failure()
         run: tail -25 /tmp/a/*.log; free -m | head -2; sudo dmesg | tail -5
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2

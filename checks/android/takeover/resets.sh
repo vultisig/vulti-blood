@@ -18,10 +18,13 @@ back_up() { # after a reset: the boot, what lies there while the phone is locked
     for _ in $(seq 90); do [ "$(sh_ getprop sys.boot_completed)" = 1 ] && break; sleep 2; done; nr=$((nr + 1)); a root > /dev/null; sleep 3; a wait-for-device; listen; boot=$(booted)
     store files-locked; w="locked: $(unlocked && echo no || echo yes), $(wc -l < "$S/files-locked") files to be seen then"; for _ in $(seq 20); do unlocked && break; sh_ 'input keyevent WAKEUP; sleep 1; wm dismiss-keyguard; sleep 2; input text 1234; input keyevent 66; sleep 3'; done
     unlocked || { say "  STILL LOCKED after $w: nothing can be read"; exit 3; }; store files-k; prefs prefs-k; keyrows keys-k; say "  after the reset ($w, then opened): $(wc -l < "$S/files-k") files, empty: $(grep e3b0c44298fc "$S/files-k" | cut -c67- | grep -vcE '\.lock$|/moved$|local-only|had-vault|remind-off'), user: $(sh_ "dumpsys user" | grep -oE "RUNNING_[A-Z]+" | head -1), installed: $(sh_ "dumpsys package $P" | grep -oE "versionCode=[0-9]+" | head -1), key rows: $(wc -l < "$S/keys-k")"; }
+keep_it() { # of a red one: the app's folder and the keystore's database as they lie there, before anything starts ours. Beside `seen`, so never uploaded
+    mkdir -p "$W/kept/$nr"; "$ADB" exec-out "tar -C /data/data -cf - $P" < /dev/null > "$W/kept/$nr/app.tar" 2> /dev/null; "$ADB" exec-out "tar -C /data/misc -cf - keystore" < /dev/null > "$W/kept/$nr/keystore.tar" 2> /dev/null
+    say "  kept: $(tar -tf "$W/kept/$nr/app.tar" | wc -l) entries of the folder, the keystore's $(tar -tf "$W/kept/$nr/keystore.tar" | tr '\n' ' ')"; }
 compare() { # WHAT ALLOWED: against files-0, prefs-0, keys-0
     f=$($2 files-0 files-k | tr '\n' ' '); k=$(gone keys-0 keys-k); n=$(gone keys-k keys-0); p=$(gone prefs-0 prefs-k | cut -c67- | tr '\n' ' ')
     say "  $1: files that differ or are gone: $(echo $f | wc -w), preferences: $(echo $p | wc -w), key rows gone: $(printf %s "$k" | grep -c .), new: $(printf %s "$n" | grep -c .)"
-    [ -z "$f$k$p" ] || { red=$((red + 1)); say "  DIFFERENT $f $p"; printf '%s\n' "was $k" "now $n" | sed 's/^/      /'; ran; }; }
+    [ -z "$f$k$p" ] || { red=$((red + 1)); say "  DIFFERENT $f $p"; keep_it; printf '%s\n' "was $k" "now $n" | sed 's/^/      /'; ran; }; }
 under() { # SECONDS: ours is started and the phone reset that long after its process is there
     timeout 25 "$ADB" shell "echo 1 > /proc/sys/kernel/sysrq; (am start -n $P/com.vulti.app.MainActivity > /dev/null 2>&1 &); i=0; while ! pidof $P > /dev/null; do i=\$((i+1)); [ \$i -lt 3000 ] || exit; done; sleep $1; echo b > /proc/sysrq-trigger" < /dev/null > /dev/null 2>&1; back_up; }
 place() { python3 - "$1" << 'P'
