@@ -100,7 +100,7 @@ fn Stream.wipe(mut s: Stream) { s.buffer.zeroize(); app.call.end(s.session); s.s
 /// `until`: 0 as long as the watch does not have it; `last`: no stream of the watch's keeps it longer.
 struct Offer { sid: str, half: u64, who: Vec<u8>, purpose: u8, until: u64 = 0, last: u64 = 0, home: str }
 
-struct Helping { stream: Vec<u8>, id: u8, pin: Vec<u8>, name: str, left: bool = false }
+struct Helping { stream: Vec<u8>, id: u8, pin: Vec<u8>, name: str, left: bool = false, pressed: bool = false }
 
 /// `asked`: when. However often a watch says that it holds the ask, it ends by `HELD` from then.
 struct Unlocking { until: u64, asked: u64, share: u64, vault: u64, epoch: u32, mark: str, ask: str = "", id: u8 = 0, name: str = "", public: Vec<u8> = [], mine: Vec<u8> = [], challenge: Vec<u8> = [] }
@@ -149,6 +149,8 @@ pub struct Phone {
     /// Said by the host: this is a simulator.
     simulated: bool = false
     pieces: Vec<u8> = []
+    /// What this place for a vault is shown in on this phone, said by the host; by it a watch of several vaults lists them. Said with each ask; "": not.
+    colour: str = ""
     pub miss: Miss = .Nothing
     unlocking: Vec<Unlocking> = [], coding: Vec<Coding> = [], adding: Vec<Adding> = []
 }
@@ -716,6 +718,13 @@ pub fn Phone.unlock(mut p: Phone, share: u64, vault: u64, epoch: u32, mark: str,
     p.connect(now)
     p.ask_unlock(now)
 }
+/// Unlock was pressed here, and the name and the PIN are being given. A closed watch app that holds the link shows its notice by it. Once for a session, and
+/// nothing else is in it.
+pub fn Phone.press(mut p: Phone) {
+    if !p.held || p.helping.is_empty() || p.helping[0].pressed { return }
+    p.helping[0].pressed = true
+    let _ = p.say(app.link.message("cosign_press"))
+}
 /// The person let go of what was asked. A watch that holds it shows it to its wearer: the session ends, and that takes it away.
 pub fn Phone.let_go(mut p: Phone) { let asked = !p.unlocking.is_empty() || !p.coding.is_empty(); p.stop_unlock(); p.stop_code(); if p.held && asked { p.end_help(0, false) } }
 /// Cancel, or it is no longer wanted: no news of it.
@@ -748,6 +757,7 @@ fn Phone.ask_unlock(mut p: Phone, now: u64) needs { key_shares.Vc } {
     o.bytes("challenge", challenge)
     o.num("epoch", epoch.to_u64())
     o.text("mark", mark)
+    if !p.colour.is_empty() { o.text("colour", p.colour) }
     if !p.unlocking.is_empty() { p.unlocking[0].ask = ask.clone(); p.unlocking[0].id = id; p.unlocking[0].name = name; p.unlocking[0].public = public; p.unlocking[0].mine = mine; p.unlocking[0].challenge = challenge }
     if !p.say(move o) { p.no_unlock(); return }
     p.miss = .NoAnswer
@@ -845,6 +855,7 @@ pub fn Phone.code(mut p: Phone, entry: str, mine: vault.entry.Totp, now: u64) ne
     o.text("id", ask)
     o.text("entry", entry)
     if !p.home.is_empty() { o.text("mark", p.home) }
+    if !p.colour.is_empty() { o.text("colour", p.colour) }
     if !p.say(move o) { p.no_code(); return }
     if !p.out.is_empty() { let n = p.out.len() - 1; p.out[n].ask = ask }
 }

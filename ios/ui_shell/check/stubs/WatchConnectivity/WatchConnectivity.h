@@ -26,6 +26,7 @@ typedef NS_ENUM(NSInteger, WCSessionActivationState) { WCSessionActivationStateN
 - (void)sessionDidBecomeInactive:(WCSession *)s;
 - (void)sessionDidDeactivate:(WCSession *)s;
 @optional
+- (void)session:(WCSession *)s didFinishUserInfoTransfer:(WCSessionUserInfoTransfer *)t error:(NSError *)e;
 - (void)sessionWatchStateDidChange:(WCSession *)s;
 - (void)sessionReachabilityDidChange:(WCSession *)s;
 - (void)session:(WCSession *)s didReceiveMessageData:(NSData *)d replyHandler:(void (^)(NSData *r))r;

@@ -61,7 +61,7 @@ def chapters(text):
     return out
 
 
-UNREAD = "This app is an experiment: unaudited. "
+UNREAD = "No outside cryptographer has reviewed this app. "
 
 
 def worded(text):

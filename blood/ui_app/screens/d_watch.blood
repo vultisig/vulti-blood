@@ -12,6 +12,8 @@ namespace app.system
 const LINKING: u64 = 2500
 /// How long a closed watch app is called: Android's is on the air for it.
 const CALLED: u64 = 20000
+/// The app coming to the front calls the watch no more often than this.
+const GREETED: u64 = 60000
 /// An Apple Watch gets a notice, which its wearer has to see and to tap. Security's word: 40 s from the press at most; the watch shows no ask that is older
 /// than `PhoneAsk.holds` (watch/notice/PhoneAsk.swift).
 const CALLED_APPLE: u64 = 40000
@@ -428,12 +430,27 @@ pub fn ask_watch(mut s: app.App, name: str) -> bool needs { app.device.Disk, app
 /// Somebody unlocks here, or wants a code, and the watch app is away. It is called for a while, before it is known which vault that opens, and the same for
 /// each: what is on the air (Android), or goes to the watch's app (iOS, WatchSeam.m), says that this phone asks. Until its link is there nothing else is said.
 pub fn call_watch(mut s: app.App) {
+    if !calls_for_code(s) && s.system.watch.any { s.system.watch.lap_press() }
     if !s.words.os.phone() || s.system.watch.phone.is_empty() || !s.system.watch.any || s.system.watch.here { return }
     // An Apple Watch that is in front is asked, and not told.
     if s.words.os == .Ios && (s.system.watch.here || !(s.system.watch.paired && s.system.watch.installed)) { return }
+    s.system.watch.greets = false
     s.system.watch.call = watch_now(s) + if s.words.os == .Ios { CALLED_APPLE } else { CALLED }
     let at = s.system.watch.call
     s.system.watch.at(at)
+}
+/// Android: a moment of an unlock, for the phone's log (`Watch.notes`): the same whatever name is given.
+pub fn note_time(mut s: app.App, what: u8) { if s.words.os == .Android && s.system.watch.any && s.system.watch.notes.len() < 8 { s.system.watch.notes.push(what) } }
+/// Android: the app came to the front on its locked page. A closed watch app hears a call only now and then: it is called here already, holds the link and
+/// shows nothing until Unlock is pressed. Before any name; once for each time the app comes, and never twice in a minute.
+fn greet_watch(mut s: app.App) {
+    if s.words.os != .Android || !s.system.watch.fresh || s.system.watch.phone.is_empty() || s.system.watch.looked == 0 || !s.system.watch.any || s.unread { return }
+    s.system.watch.fresh = false
+    let now = watch_now(s)
+    if s.screen != .Locked || s.open.there() || s.asked_over() || s.step != .None || s.sheet != .None || s.system.watch.here || s.system.watch.called() || (s.system.watch.greeted != 0 && now < s.system.watch.greeted + GREETED) { return }
+    call_watch(mut s)
+    s.system.watch.greets = true
+    s.system.watch.greeted = std.num.max(now, 1)
 }
 /// What a call is for: a code of a locked Get, or an unlock.
 pub fn calls_for_code(s: app.App) -> bool { !s.system.wrist.called_for.is_empty() }
@@ -454,6 +471,8 @@ fn watch_asked(mut s: app.App) -> bool needs { app.device.Keys, app.link.Link, k
     s.screen = .Working { title: asking_title(s, epoch) }
     true
 }
+/// The colour goes with the ask, for a watch that lists more than one vault.
+fn say_colour(mut s: app.App) { s.system.watch.phone[0].colour = if s.words.os == .Android && s.vaults.active >= 1 && s.vaults.active <= 8 { app.places.COLOURS[s.vaults.active.to_u64() - 1].clone() } else { "" } }
 /// Who is asked: the watch that is connected, by its name. Until one is, no name is said: of two watches it may be either.
 fn asking_title(s: app.App, epoch: u32) -> str { if s.system.watch.phone[0].asks(epoch) is .Some(who) { s.words.with("Asking {0}", [who]) } else { s.t("Asking your watch") } }
 /// The watch that is asked has connected: from now on it is named.
@@ -465,6 +484,7 @@ fn name_asked(mut s: app.App) {
 }
 fn ask_link(mut s: app.App, epoch: u32, mark: str, now: u64) needs { app.device.Keys, key_shares.Vc } {
     let (share, open) = (s.flow.stored.share, s.flow.stored.vault)
+    say_colour(mut s)
     s.system.wrist.asks += 1
     s.system.wrist.asked_at = now
     provide { app.WatchOwn } { s.system.watch.phone[0].unlock(share, open, epoch, mark, now) }
@@ -516,16 +536,23 @@ fn beside_held(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.lin
     let went: Result<(), app.call.Fault> = try { s.offer(app.pair.UNLOCK)?; s.screen = .Hosting }
     if went is .Err(e) { s.system.watch.phone[0].let_go(); watch_failed(mut s, e) } else { s.system.wrist.both = true }
 }
-/// A closed watch app was called by another phone, and this one, which asks nothing, had the link first: it lets it go.
-fn idle_held(mut s: app.App) {
-    // Unlock was pressed and then left: nobody is called for it any longer.
-    if s.words.os == .Android && s.system.watch.called() && s.screen == .Locked && s.system.wrist.called_for.is_empty() && !s.system.wrist.asking && !s.asked_over() { s.system.watch.call = 0; s.version += 1 }
-    if s.words.os != .Android || !s.system.watch.here || s.system.watch.phone.is_empty() || !s.system.watch.phone[0].held { return }
+/// Somebody here is at an ask of the watch's, or on the way to one. Between the press and the ask there are the PIN and the name's key.
+fn at_ask(s: app.App) -> bool {
     let w = s.system.wrist
-    if w.asking || w.both || w.later || w.linking != 0 || !w.called_for.is_empty() || !w.code.asking.is_empty() || !w.adding.is_empty() || w.opened != 0 { return }
-    // Between the press and the ask there are the PIN and the name's key.
+    if w.asking || w.both || w.later || w.linking != 0 || !w.called_for.is_empty() || !w.code.asking.is_empty() || !w.adding.is_empty() || w.opened != 0 { return true }
     let code = if s.screen is .System { screen } { screen is .CodeOpen { .. } } else { false }
-    if code || s.asked_over() || s.screen is .Working { .. } | .Hosting | .VaultName { create: false } { return }
+    code || s.asked_over() || s.screen is .Working { .. } | .Hosting | .VaultName { create: false }
+}
+/// A closed watch app that took the link is told that Unlock was pressed here, whatever name follows. One that was called by another phone, as this one asks
+/// nothing, is let go of.
+fn idle_held(mut s: app.App) needs { key_shares.Vc } {
+    if s.system.watch.greets && s.screen != .Locked && !at_ask(s) { s.system.watch.greets = false; s.system.watch.call = 0; s.version += 1 }
+    // Unlock was pressed and then left: nobody is called for it any longer.
+    if s.words.os == .Android && s.system.watch.called() && !s.system.watch.greets && s.screen == .Locked && s.system.wrist.called_for.is_empty() && !s.system.wrist.asking && !s.asked_over() { s.system.watch.call = 0; s.version += 1 }
+    if s.words.os != .Android || !s.system.watch.here || s.system.watch.phone.is_empty() || !s.system.watch.phone[0].held { return }
+    if at_ask(s) { s.system.watch.greets = false; if !s.open.there() { s.system.watch.phone[0].press() }; return }
+    // Called as the app came to the front, and nothing pressed yet: it waits with the locked page.
+    if s.system.watch.greets && s.screen == .Locked { return }
     s.system.watch.drops = true
 }
 /// The vault that a code would open is not kept any longer than somebody is asked for it.
@@ -674,6 +701,7 @@ fn ask_code(mut s: app.App) needs { app.device.Disk, key_shares.Vc } {
     if s.got is .Some(all) { if all[n].totp is .Some(t) { mine.push(t.twin()) } }
     if mine.is_empty() { return }
     let now = watch_now(s)
+    say_colour(mut s)
     s.system.watch.phone[0].code(entry, mine[0], now)
 }
 fn wipe_codes(mut all: Vec<vault.entry.Totp>) { for t in mut all { std.text.zeroize(mut t.secret) } }
@@ -762,6 +790,7 @@ fn help_step(mut s: app.App) -> Option<app.cosigners.Entry> needs { app.link.Lin
 /// What the watch and the other device have said since, and whose time is over.
 fn wrist_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, app.Worker, key_shares.Vc } {
     s.system.watch.moved = false
+    if s.open.there() && s.system.watch.laps.answer == 0 { s.system.watch.laps = app.Laps {} }
     if s.system.watch.wake != 0 && watch_now(s) >= s.system.watch.wake { s.system.watch.wake = 0 }
     end_left(mut s)
     link_round(mut s)
@@ -776,6 +805,7 @@ fn wrist_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.devi
     }
     if s.system.wrist.opened != 0 { if watch_now(s) >= s.system.wrist.shown_at { enter_with_watch(mut s) } else { let at = s.system.wrist.shown_at; s.system.watch.at(at) } }
     ask_code(mut s)
+    greet_watch(mut s)
     idle_held(mut s)
     give_pieces(mut s)
 }
@@ -796,6 +826,7 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
             if !s.system.wrist.asking { app.call.end(unlocked); return }
             s.system.wrist.asking = false
             s.system.wrist.opened = unlocked
+            note_time(mut s, 2)
             s.system.wrist.shown_at = watch_now(s) + OPENED_FOR
             note_helped(mut s, id)
             s.screen = .System { screen: .WatchOpened { title: s.words.with("Unlocked with {0} ({1})", [name.clone(), if near == "uwb" { "UWB" } else { "Bluetooth" }]) } }

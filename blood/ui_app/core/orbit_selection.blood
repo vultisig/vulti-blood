@@ -57,7 +57,7 @@ fn Home.complete(h: Home) -> bool needs { std.sys.Fs } {
 
 /// The first vault's while nobody chose one: gold, which the released app does not always write down (Homes.swift:414).
 pub const FIRST: u8 = 6
-const COLOURS: [str; 8] = ["red","teal","blue","violet","magenta","gold","green","grey"]
+pub const COLOURS: [str; 8] = ["red","teal","blue","violet","magenta","gold","green","grey"]
 fn Home.colour(h: Home) -> u8 needs { std.sys.Fs } {
     colour_in("${h.group}${h.suffix}/home.json", h.second())
 }
