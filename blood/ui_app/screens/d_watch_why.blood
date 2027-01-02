@@ -1,0 +1,27 @@
+// Why the watch did not open the vault, in a few words for the page that comes instead: how far the ask came (`Miss`, blood/watch_phone/wrist.blood), and what
+// this phone's own radio saw of the nearby check. Nothing of the vault is in it, and nothing is decided by it: that the watch is near, the watch says.
+namespace app.system
+
+/// In the person's language; "": nothing to say. To be read until the next ask.
+pub fn watch_why(s: app.App) -> str {
+    if s.system.watch.phone.is_empty() { return "" }
+    match s.system.watch.phone[0].miss {
+        .Nothing => if s.system.watch.any && !s.system.watch.here { s.t("No link to your watch") } else { "" }
+        .NoLink => s.t("No link to your watch")
+        .NoAnswer | .Refused => s.t("No answer")
+        .Checking | .Far => near_why(s)
+        .Closed => s.t("Open Vulti on your watch")
+        .Old => s.t("Left out by a key change")
+    }
+}
+/// More than `NearCheck.metres`.
+const NEAR: u64 = 300
+fn near_why(s: app.App) -> str {
+    let w = s.system.watch
+    if w.saw == 2 { return s.t("Nearby Interactions is off for Vulti") }
+    if w.saw == 3 { return s.t("Turn on Bluetooth") }
+    if w.saw != 1 { return s.t("Couldn't measure the distance in time") }
+    let tenth = w.far % 100 / 10
+    let m = "${w.far / 100}.$tenth m"
+    if w.far > NEAR { s.words.with("Too far: {0}", [m]) } else { "${s.t("Couldn't measure the distance in time")} ($m)" }
+}

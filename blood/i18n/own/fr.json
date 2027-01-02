@@ -221,5 +221,9 @@
   "Scan your code, or choose the picture key you saved": "Scannez votre code ou choisissez la clé image que vous avez enregistrée",
   "SSH keys for two devices will stop working": "Les clés SSH pour deux appareils cesseront de fonctionner",
   "One of your devices has an old version of Vulti. If you continue, SSH keys that two devices sign with stop working for good. Everything else keeps working. To make new ones later, update Vulti on every device, then make a new emergency key.": "L’un de vos appareils a une ancienne version de Vulti. Si vous continuez, les clés SSH avec lesquelles deux appareils signent cesseront définitivement de fonctionner. Tout le reste continuera de fonctionner. Pour en créer de nouvelles plus tard, mettez à jour Vulti sur chaque appareil, puis créez une nouvelle clé d’urgence.",
-  "No row of this file has a password. If it should have them, export it again.": "Aucune ligne de ce fichier n’a de mot de passe. S’il devait en contenir, exportez-le à nouveau."
+  "No row of this file has a password. If it should have them, export it again.": "Aucune ligne de ce fichier n’a de mot de passe. S’il devait en contenir, exportez-le à nouveau.",
+  "No link to your watch": "Aucune liaison avec votre montre",
+  "Couldn't measure the distance in time": "Distance non mesurée à temps",
+  "Too far: {0}": "Trop loin : {0}",
+  "Nearby Interactions is off for Vulti": "Les interactions à proximité sont désactivées pour Vulti"
 }
