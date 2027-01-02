@@ -14,7 +14,7 @@ fn Hub.still_waiting(mut h: Hub) needs { std.os.Libc, std.sys.Clock } {
     let now = now_ms()
     if h.joining == 0 || now < h.say_at { return }
     h.say_at = h.say_at + STILL_MS
-    std.os.write_stderr("Still waiting (${(now - h.joining) / 1000} s): reaching the owner's device, or for them to say Share…\n")
+    tell("Still waiting (${(now - h.joining) / 1000} s): reaching the owner's device, or for them to say Share…\n")
 }
 
 pub fn Hub.pause(mut h: Hub, ms: i64) needs { std.os.Libc, std.sys.Clock } {
@@ -83,7 +83,7 @@ fn Hub.join_on(mut h: Hub, code: str, mut all: Vec<Conn>) -> Outcome needs { Vul
             // Only a device it knows may end its membership.
             if m.is_some() && !known { return .Failed { why: "unknown device" } }
             // As in a session of its own (hub.blood).
-            if m.is_some() { h.store.set_ended(now_s(), false)?; h.forget_opened(); h.see_again() }
+            if m.is_some() { h.forget_logins(); h.store.set_ended(now_s(), false)?; h.forget_opened(); h.see_again() }
             return .NoLongerShared
         }
         reply = h.await(mut all, -1)?

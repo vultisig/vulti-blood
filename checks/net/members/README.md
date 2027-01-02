@@ -8,7 +8,7 @@ Whole apps, each in a network namespace of its own on one machine; test vaults a
     (cd W && blood build app.main --release -o APP)
     checks/net/members/fleet.sh V26.9 CORE.so LIBTAILCAT.so JMDNS.jar SLF4J.jar FLEET                    # a released 26.9 device, a process each
     checks/net/members/agent269.sh V26.9 CORE.so LIBTAILCAT.so JMDNS.jar SLF4J.jar AGENT                 # the released vulti-agent
-    VB_AGENT_TRIAL=1 harness-agent-net/build.sh OURS/vulti-agent LIB.a                                  # our vulti-agent, with what a test sets; without the word it knows none of it
+    VB_AGENT_TRIAL=1 harness-agent-net/build.sh OURS/vulti-agent                                        # our vulti-agent, with what a test sets; without the word it knows none of it
     APP=... FLEET=... AGENT=... TOOLS=... LIBS=t python3 checks/net/members/found.py NEW ooo o far found
 
 `V26.9`: a checkout of that tag of vultisig/vulti; `CORE.so`: its `vulti-ffi`, `cargo build --release --locked`. `LIBTAILCAT.so`, `tailcat-peer`: ../tailcat-peer/README.md. `iroh-relay`: ../iroh/README.md.

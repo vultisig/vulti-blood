@@ -1,24 +1,8 @@
-// Vulti's Rust: ../../../seam/helpers_agentnet_core.h says each call.
+// What the agent asks of Vulti's core: ../../../seam/helpers_agentnet_core.h says each call. own.blood answers them, from the core in Blood.
 namespace agent_net
-
-extern service Vh {
-    fn call(request: [u8]) -> i64 = "vh_agentnet_call";
-    fn take(mut out: [u8]) = "vh_agentnet_take";
-}
 
 pub service Vulti {
     fn call(request: [u8]) -> std.bytes.Bytes from {}
-}
-
-pub layer Rust: Vulti needs { Vh } {
-    fn call(request: [u8]) -> std.bytes.Bytes {
-        let n = Vh.call(request).to_u64()
-        let v = std.Vec.zeroed_u8(if n < 64 { 64 } else { n })
-        Vh.take(mut v)
-        let b = std.bytes.Bytes.from_vec(move v)
-        b.truncate(n)
-        b
-    }
 }
 
 /// What went wrong. `kind`: "protocol", "remote" (the other side said so),

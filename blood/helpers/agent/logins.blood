@@ -149,9 +149,27 @@ fn Agent.key_of(mut a: Agent, host: Text) -> Text needs { Core, Files } fails { 
     a.held.keep_more(h)
 }
 
-fn Agent.package_logins(mut a: Agent) -> Vec<Entry> needs { Core, Files } fails { Failed } { if a.open_package()? { a.logins.clone() } else { [] } }
+// What they give is lent to the call (`Held.lend`): a package that comes before its end takes the place of the one that `a.logins` and `a.asked` point into.
+fn Agent.package_logins(mut a: Agent) -> Vec<Entry> needs { Core, Files } fails { Failed } {
+    if !a.open_package()? { return [] }
+    let all: Vec<Entry> = []
+    for e in a.logins {
+        all.push(Entry { id: a.held.lend(e.id), host: a.held.lend(e.host), key: a.held.lend(e.key), username: a.held.lend(e.username), password: a.held.lend(e.password), notes: a.held.lend(e.notes), owner_code: e.owner_code })
+    }
+    all
+}
 
-fn Agent.asked_logins(mut a: Agent) -> Vec<Asked> needs { Core, Files } fails { Failed } { if a.open_package()? { a.asked.clone() } else { [] } }
+fn Agent.asked_logins(mut a: Agent) -> Vec<Asked> needs { Core, Files } fails { Failed } {
+    if !a.open_package()? { return [] }
+    let all: Vec<Asked> = []
+    for e in a.asked {
+        all.push(Asked {
+            id: a.held.lend(e.id), host: a.held.lend(e.host), key: a.held.lend(e.key), username: a.held.lend(e.username), owner_code: e.owner_code, why: a.held.lend(e.why),
+            key_kind: e.key_kind, title: a.held.lend(e.title), key_type: a.held.lend(e.key_type),
+        })
+    }
+    all
+}
 
 // ---------------------------------------------------------------- finding
 
@@ -303,9 +321,18 @@ fn Agent.is_ask_first(mut a: Agent, l: Login) -> bool needs { Core, Files } fail
 
 // ---------------------------------------------------------------- asking
 
-/// Asks the owner to allow the ask-first logins `which`; the ask's id, or
-/// `.None` when nothing reached the owner.
-pub fn Agent.need_logins(mut a: Agent, which: Vec<Ref>, purpose: Text, reason: Text) -> Option<Text> needs { Core, Files } fails { Failed } {
+/// An ask of the owner's. `what`: for logins the purpose, the reason in one line and their ids; for a code the host and the username.
+pub struct Untold { ask: str, what: Vec<str>, at: i64 }
+
+/// How long after an ask for logins an answer that no call waited for is still told: past it, the same words are a new job.
+const ANSWER_TOLD_MS: i64 = 3600000
+
+/// What an ask comes to: it waits, or its answer is there already, as the core gives an ask's.
+pub enum Asking { Waits(Untold), Told(Vec<Text>) }
+
+/// Asks the owner to allow the ask-first logins `which`; `.None` when nothing reached the owner. An ask of the same that was answered since the last call is
+/// told first, and nothing is asked then: the owner has just answered it.
+pub fn Agent.need_logins(mut a: Agent, which: Vec<Ref>, purpose: Text, reason: Text) -> Option<Asking> needs { Core, Files } fails { Failed } {
     if !a.held.is(purpose, "use") && !a.held.is(purpose, "change") { fail a.failed("purpose is \"use\" or \"change\"", []) }
     if is_blank(a.held.get(reason)) { fail a.failed("give a reason: one sentence the owner sees as your words", []) }
     if which.is_empty() || which.len() > LOGIN_ASK_MAX { fail a.failed("1 to 50 logins in one ask", []) }
@@ -313,14 +340,31 @@ pub fn Agent.need_logins(mut a: Agent, which: Vec<Ref>, purpose: Text, reason: T
     let asked = a.asked_logins()?
     let whole = a.package_logins()?
     let args: Vec<Text> = [purpose, reason, a.lit(a.name)]
+    let what: Vec<str> = [a.owned(purpose), a.owned(a.one_line(reason))]
     for w in which {
         let id = a.id_to_ask(w, asked, whole)?
         let known = false
         for i in 3..args.len() { if a.held.same(args[i], id) { known = true } }
-        if !known { args.push(id) }
+        if !known { args.push(id); what.push(a.owned(id)) }
     }
     if !a.syncing { a.start()? }
-    a.ask_one("ask_logins", args)?
+    if a.untold_answer()? is .Some(f) {
+        if a.untold is .Some(u) { if u.what == what { a.untold = .None; return .Some(.Told(f)) } }
+    }
+    let id = a.owned((a.ask_one("ask_logins", args)?)?)
+    // The same ask again keeps its time.
+    let at = if a.untold is .Some(u) { if u.ask == id { u.at } else { a.now() } } else { a.now() }
+    .Some(.Waits(Untold { ask: move id, what: move what, at }))
+}
+
+/// The owner's answer to the last ask for logins when no call was waiting for it: declined, or allowed and still so.
+fn Agent.untold_answer(mut a: Agent) -> Option<Vec<Text>> needs { Core, Files } fails { Failed } {
+    let (id, at) = if a.untold is .Some(u) { (u.ask.clone(), u.at) } else { return .None }
+    let now = a.now()
+    if now - at >= ANSWER_TOLD_MS { return .None }
+    let f = a.ask("login_ask", [a.lit(id)])?
+    if f.is_empty() { return .None }
+    if a.held.is(f[2], "declined") || a.held.is(f[2], "allowed") && a.held.int(f[3]) > now / 1000 { .Some(f) } else { .None }
 }
 
 fn Agent.id_to_ask(mut a: Agent, w: Ref, asked: Vec<Asked>, whole: Vec<Entry>) -> Text needs { Core, Files } fails { Failed } {
@@ -342,27 +386,68 @@ pub fn Agent.name_of(mut a: Agent, w: Ref) -> Text {
     if a.held.empty(w.id) { a.held.say("% on %", [w.username, w.site]) } else { a.held.say("id %", [w.id]) }
 }
 
-/// Asks the owner's devices for the 2FA code of the login on `site`; the
-/// ask's id, or `.None` when no login there has a code the owner keeps.
-pub fn Agent.need_code(mut a: Agent, site: Text, username: Option<Text>) -> Option<Text> needs { Core, Files } fails { Failed } {
+/// A login with a code the owner keeps: as the owner has it, the host it stands for, and its id where it is ask first.
+@derive(Copy) struct Coded { host: Text, key: Text, username: Text, id: Text }
+
+/// Asks the owner's devices for the 2FA code of the login on `site`; `.None` when no login there has a code the owner keeps. A code that came with the owner's
+/// Allow is there at once, with nothing asked. And as in `need_logins` an answer that came since the last call is told first: a decline, or a code still good.
+pub fn Agent.need_code(mut a: Agent, site: Text, username: Option<Text>) -> Option<Asking> needs { Core, Files } fails { Failed } {
     let want = a.host_of(site)?
-    let found: Vec<(Text, Text)> = []
-    for e in a.package_logins()? { if e.owner_code && a.held.same(e.key, want) { found.push((e.host, e.username)) } }
-    for x in a.asked_logins()? { if x.owner_code && a.held.same(x.key, want) { found.push((x.host, x.username)) } }
-    if username is .Some(u) {
-        let of: Vec<(Text, Text)> = []
-        for (h, n) in found { if a.held.same(n, u) { of.push((h, n)) } }
-        found = of
+    let all: Vec<Coded> = []
+    for e in a.package_logins()? { if e.owner_code { all.push(Coded { host: e.host, key: e.key, username: e.username, id: NOTHING }) } }
+    for x in a.asked_logins()? { if x.owner_code { all.push(Coded { host: x.host, key: x.key, username: x.username, id: x.id }) } }
+    if username is .Some(u) { all.retain { c => a.held.same(c.username, u) } }
+    // That host's; else, as vulti_list may name a login on a subdomain by its site alone, the site's; for a subdomain, the whole site's.
+    let found: Vec<Coded> = []
+    for c in all { if a.held.same(c.key, want) { found.push(c) } }
+    if found.is_empty() {
+        let whole = a.site_key(want)?
+        let of_site = a.held.same(want, whole)
+        for c in all { let k = if of_site { a.site_key(c.key)? } else { c.key }; if a.held.same(k, whole) { found.push(c) } }
     }
     if found.is_empty() { return .None }
     if found.len() > 1 {
-        let names: Vec<Text> = []
-        for (_, n) in found { names.push(n) }
+        let (names, hosts): (Vec<Text>, Vec<Text>) = ([], [])
+        let (one_name, one_host) = (true, true)
+        for c in found {
+            names.push(c.username)
+            hosts.push(c.host)
+            if !a.held.same(c.username, found[0].username) { one_name = false }
+            if !a.held.same(c.host, found[0].host) { one_host = false }
+        }
+        if one_name && !one_host { fail a.failed("Several logins on % have a 2FA code: pass the one you need as site (%).", [site, a.joined(hosts)]) }
         fail a.failed("Several logins on % have a 2FA code: pass username (%).", [site, a.joined(names)])
     }
+    let c = found[0]
+    if !a.held.empty(c.id) {
+        a.sync()
+        let g = a.ask("granted_code", [c.id])?
+        if g.len() == 4 { return .Some(.Told([NOTHING, c.host, c.username, a.lit("given"), g[0], g[1], g[2], g[3]])) }
+    }
     if !a.syncing { a.start()? }
-    let (host, user) = found[0]
-    a.ask_one("ask_code", [host, user, a.lit(a.name)])?
+    let what: Vec<str> = [a.owned(c.host), a.owned(c.username)]
+    for i in 0..a.untold_codes.len() {
+        if a.untold_codes[i].what != what { continue }
+        let u = a.untold_codes.remove(i) ?? { break }
+        let f = a.ask("code_ask", [a.lit(u.ask)])?
+        if !f.is_empty() {
+            let (now, until) = (a.now() / 1000, a.held.int(f[5]))
+            if a.held.is(f[3], "declined") || a.held.is(f[3], "given") && now < until + (if a.held.empty(f[6]) { 0 } else { a.held.int(f[7]) }) { return .Some(.Told(f)) }
+        }
+        break
+    }
+    let id = (a.ask_one("ask_code", [c.host, c.username, a.lit(a.name)])?)?
+    .Some(.Waits(Untold { ask: a.owned(id), what: move what, at: a.now() }))
+}
+
+/// The site a host is of ("accounts.google.com": "google.com"), or the host.
+fn Agent.site_key(mut a: Agent, host: Text) -> Text needs { Core, Files } fails { Failed } { (a.ask_one("site_key", [host])?) ?? host }
+
+/// A call ends and the owner has not answered, or nobody is there to read the answer: the next call tells it.
+fn Agent.not_told(mut a: Agent, code: bool, move u: Untold) {
+    if !code { a.untold = .Some(move u); return }
+    a.untold_codes.retain { x => x.what != u.what }
+    a.untold_codes.push(move u)
 }
 
 pub fn Agent.joined(mut a: Agent, all: [Text]) -> Text {

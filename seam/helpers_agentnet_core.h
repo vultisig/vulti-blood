@@ -1,7 +1,8 @@
-// What vulti-agent in Blood (blood/helpers/agent_net) has the existing Rust do:
-// every key, every primitive, the vault's and the packages' formats. The other
-// side is harness-agent-net/src/seam.rs, over vulti-ffi: the functions the
-// original (Kotlin) calls.
+// What vulti-agent in Blood (blood/helpers/agent_net) asks of Vulti's core:
+// every key, every primitive, the vault's and the packages' formats. The core in
+// Blood answers (own.blood). Before it, and no longer in the program,
+// harness-agent-net/src/seam.rs did, over vulti-ffi: the functions the original
+// (Kotlin) calls.
 //
 // A call and its answer are fields, each its length (u32, big-endian) and its
 // bytes. A call: its name, then its arguments. An answer: "ok" and the results,

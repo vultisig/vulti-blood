@@ -25,7 +25,10 @@ fn cannot(path: str) -> Oops { Oops { kind: "io", why: "$path could not be writt
 
 fn write_file(path: str, bytes: [u8]) needs { Vulti, std.os.Libc } fails { Oops } {
     let dir = std.path.parent(path) ?? "."
-    let new = "$dir/.${random_hex()}.tmp"
+    write_as("$dir/.${random_hex()}.tmp", path, bytes)?
+}
+/// Whole or not at all, and only the user's to read. `new`: what it is called until it is whole, in the same folder.
+fn write_as(new: str, path: str, bytes: [u8]) needs { std.os.Libc } fails { Oops } {
     let ok = try {
         let f = std.os.open(new, std.os.O_WRONLY | std.os.O_CREAT | std.os.O_EXCL, 384)?
         let all = try { std.os.write_all(f, bytes)?

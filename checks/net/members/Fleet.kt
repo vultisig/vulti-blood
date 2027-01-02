@@ -26,7 +26,7 @@ fun main(a: Array<String>) {
         val r = try { when (x[0]) {
             "auto" -> { d.auto.start(); "on" }
             "off" -> { d.auto.stop(); d.vaults.tailcat()?.let { t -> t.javaClass.methods.firstOrNull { it.name == "stop" || it.name == "close" }?.invoke(t) }; "off" }
-            "solo" -> { d.biometrics(); val s = OneDevice.prepare(d.vaults.locate(x[1]), ownIdentity(d.identity)); val code = s.qr("a passphrase 7", s.vaultName); d.vault = OneDevice.commit(d.vaults, s); key = Emergency.open(code, "a passphrase 7"); put("${x[2]}", code); "made" }
+            "solo" -> { d.biometrics(); val s = OneDevice.prepare(d.vaults.locate(x[1]), ownIdentity(d.identity)); val code = s.qr("a passphrase 7", s.vaultName); d.vault = OneDevice.commit(d.vaults, s); d.auto.setUnlocked(d.vault); key = Emergency.open(code, "a passphrase 7"); put("${x[2]}", code); "made" }
             "setup" -> { d.setupQrs.clear(); waits["w"] = d.async { d.biometrics(); it.hostSetup(d.vaults.locate(x[1]), x[2].toInt()) }; put(x[3], d.setupQrs.poll(20, TimeUnit.SECONDS)!!.second); "shows" }
             "setup2" -> { put(x[1], d.setupQrs.poll(60, TimeUnit.SECONDS)!!.second); "shows" }
             "host" -> { d.auto.paused = true; d.qrs.clear(); waits["w"] = d.host(x[1]); put(x[2], d.qrs.poll(20, TimeUnit.SECONDS)!!); "shows" }
@@ -39,6 +39,7 @@ fun main(a: Array<String>) {
             "end" -> { val o = waits.remove("w")!!.poll(120, TimeUnit.SECONDS) ?: Outcome.Failed("nothing in 120 s"); val u = d.adopt(o); d.auto.paused = false; d.auto.refresh(); "${o.javaClass.simpleName} ${(o as? Outcome.Failed)?.reason ?: ""} $u" }
             "lock" -> { d.lock(); "locked" }
             "login" -> { d.vault!!.addAll(listOf(login(x[1], x[2], x[3]).copy(totp = if (x.size > 4) totpFromSecret("JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", x[1], x[2]) else null))); "saved" }
+            "many" -> { d.vault!!.addAll(List(x[1].toInt()) { login("site%04d.example".format(it), "ada", "Many-$it!word") }); "saved" }
             "mark" -> { val s = d.vault!!; s.setShared(s.contents.entries.first { it.host == x[1] && !it.deleted }, true); "shared" }
             "change" -> { val s = d.vault!!; val e = s.contents.entries.first { it.host == x[1] && !it.deleted }; s.edit(e, e.host, e.username, x[2], e.notes, e.quick, e.totp); "changed" }
             "code" -> { val s = d.vault!!; val e = s.contents.entries.first { it.host == x[1] && !it.deleted }; s.edit(e, e.host, e.username, e.password, e.notes, e.quick, totpFromSecret("JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", x[1], "ada")); "a code" }
@@ -52,6 +53,11 @@ fun main(a: Array<String>) {
             "asked" -> d.codeAsks.joinToString(",") { it.id }.ifEmpty { "none" }
             "give" -> d.codeAsks.last().let { q -> "${d.auto.giveCodeOf(q.id, d.vault!!.contents.entries.first { it.host == x[1] }.totp!!) != null}" }
             "answer" -> "${d.auto.myAsk(x[1])?.state}"
+            "loginasks" -> d.auto.loginAsks().joinToString(",") { it.id }.ifEmpty { "none" }
+            "allow" -> d.auto.loginAsks().last().let { q -> "${d.auto.allowLogins(q.id, q.logins.map { it.id }, 15) != null}" }
+            "decline" -> d.auto.loginAsks().last().let { q -> "${d.auto.declineLoginAsk(q.id)}" }
+            "waits" -> "${d.vault!!.contents.pending.any { it.host == x[1] && it.password == x[2] }}"
+            "update" -> { val s = d.vault!!; val p = s.contents.pending.first { it.host == x[1] && it.password == x[2] }; s.resolve(p, uniffi.vulti_ffi.SaveResolution.Update(s.contents.entries.first { it.host == x[1] && !it.deleted }.id)); "updated" }
             "where" -> "${d.vaults.tailcat()?.address(waitMs = 20_000)?.length ?: 0}"
             "quit" -> { d.auto.stop(); say("= bye"); kotlin.system.exitProcess(0) }
             else -> "what is ${x[0]}?"

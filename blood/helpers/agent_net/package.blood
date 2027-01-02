@@ -1,17 +1,14 @@
 // vulti-agent in Blood, the whole program: its command line, joining, automatic
 // sync with the owner's devices over the app's own road (ways.blood), its files, and MCP over the tools of
-// ../agent. Keys, primitives and the vault's formats are Vulti's Rust
-// (../../../seam/helpers_agentnet_core.h), linked in by `build.sh`.
+// ../agent. Keys, primitives and the vault's formats are the core's in Blood (own.blood), which stage.sh puts beside these files. Nothing else is linked in.
 Package {
     name: "agent_net"
     version: "0.1.0"
     entry: "agent_net.main"
     caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler, .Process]
-    ffi: Ffi {
-        symbols: ["vh_agentnet_*", "vb_agentnet_*"]
-        macos: Link { lib_dirs: ["native"], libs: ["vb_agent_net"], frameworks: ["Security", "CoreFoundation"] }
-    }
+    ffi: Ffi { linux: Link { c_sources: ["no_dumps_linux.c"] }, symbols: ["vc_*", "getentropy", "isatty", "dup2", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }
     deps: [
+        Dep { name: "xchacha", source: .Path { path: "../../xchacha" }, allow_ffi: true }
         Dep { name: "agent", source: .Path { path: "../agent" }, caps: [], allow_ffi: true }
         Dep { name: "road", source: .Path { path: "../../net/road" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
         Dep { name: "libtailcat", source: .Path { path: "../../net/libtailcat" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
