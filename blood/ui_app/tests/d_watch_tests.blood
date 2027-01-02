@@ -2245,11 +2245,10 @@ fn Wrist.anew(mut w: Wrist) {
     w.before = []; w.half = 0; w.session = 0; w.sent = 0; w.buffer = []
 }
 /// Opened by the watch, and by nothing else.
-fn opens(mut t: app.two_tests.Two, mut w: Wrist, what: str) needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+fn opens(mut t: app.two_tests.Two, mut w: Wrist, _what: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
     let n = w.asked("cosign_unlock")
     unlock(mut t)
     go(mut t, mut w, 12, 200)?
-    if !t.a.open.there() { std.sys.Stdio.eprintln("not opened: $what") }
     assert t.a.open.there() && w.asked("cosign_unlock") == n + 1
 }
 
@@ -2359,6 +2358,72 @@ test "the times of an unlock by the watch are one line: numbers and steps, once,
         go(mut t, mut w, 2, 1000)?
         let none = t.a.system.watch.told()
         assert none.ends_with(" not answered by the watch") && none.contains("watch there -") && !none.contains("open") && t.a.system.watch.told() == ""
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+/// The phone's app is started, and iOS has said nothing of a watch yet: as `phone_anew`, without the state.
+fn phone_cold(mut t: app.two_tests.Two) needs { key_shares.Vc } {
+    let os = t.a.words.os
+    t.a.system.watch.wipe()
+    t.a.close()
+    let now = t.a.system.watch.now + 5000
+    t.a = app.App.new(app.words.Words.english())
+    t.a.words.os = os
+    t.a.has_main = true
+    t.a.screen = .Locked
+    t.a.system.watch.now = now
+}
+
+test "a phone just started, its watch's app closed: one press calls the watch once, whether the system has spoken of the watch before the press or after it; and a vault with no watch calls nobody" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Ios
+        helped(mut t, mut w)?
+        locked(mut t, mut w)?
+        for way in 0..3 {
+            phone_cold(mut t)
+            w.anew()
+            // The system speaks before the press; or after it; or at first of no watch, as it does until its session is active.
+            if way == 0 { state(mut t, PAIRED | APP_); go(mut t, mut w, 1)? }
+            if way == 2 { state(mut t, 0); go(mut t, mut w, 1)? }
+            assert !t.a.system.watch.called()
+            do(mut t, .AskUnlock)
+            if way == 1 || way == 2 { go(mut t, mut w, 2, 300)?; assert !t.a.system.watch.called(); state(mut t, PAIRED | APP_); go(mut t, mut w, 2)? }
+            assert t.a.system.watch.called()
+            let until = t.a.system.watch.call
+            go(mut t, mut w, 2, 300)?
+            // No second one: the call is the press's.
+            assert t.a.system.watch.call == until && t.a.system.watch.called()
+            t.a.typed[app.NAME].set(NAME)
+            do(mut t, .Submit)
+            go(mut t, mut w, 2)?
+            assert t.a.system.watch.called() && w.asked("cosign_unlock") == way
+            state(mut t, REACH | PAIRED | APP_)
+            go(mut t, mut w, 12, 300)?
+            assert t.a.open.there() && w.asked("cosign_unlock") == way + 1
+            locked(mut t, mut w)?
+        }
+        // Cancelled before the system speaks: nobody is called for it.
+        phone_cold(mut t)
+        w.anew()
+        do(mut t, .AskUnlock)
+        go(mut t, mut w, 1)?
+        do(mut t, .Done)
+        state(mut t, PAIRED | APP_)
+        go(mut t, mut w, 2)?
+        assert t.a.screen == .Locked && !t.a.system.watch.called()
+        // No watch helps this vault.
+        provide { app.device.Memory(t.da) } { app.beside.change() { mut k => k.set("cosigners", app.cosigners.list([])); true } }
+        phone_cold(mut t)
+        state(mut t, PAIRED | APP_)
+        go(mut t, mut w, 1)?
+        do(mut t, .AskUnlock)
+        go(mut t, mut w, 2, 300)?
+        assert !t.a.system.watch.called() && !t.a.system.watch.any
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }

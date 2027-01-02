@@ -77,6 +77,8 @@ COPIES = [
     ("a watch that never answers holds the idle lock off", W, "pub fn waits_for_person(s: app.App) -> bool { ", "pub fn waits_for_person(s: app.App) -> bool { if BROKEN { return false }; ", None),
     ("it locks while a watch answers, as if nobody did anything", S, "app.system.wrist_on(s) && !waits,", "app.system.wrist_on(s) && !waits && !BROKEN,", None),
     ("setup: it is still on after its last page", S, "s.open.stored.boxes_lost { return }\n    app.system.setup_over(mut s)\n", "s.open.stored.boxes_lost { return }\n    if !BROKEN { app.system.setup_over(mut s) }\n", None),
+    ("a press before the system spoke of the watch is lost", W, "    if !waits || s.open.there() &&", "    if BROKEN || !waits || s.open.there() &&", None),
+    ("a press that was left calls the watch all the same", W, "    let waits = s.asked_over()", "    let waits = BROKEN || s.asked_over()", None),
 ]
 app = at / "app"; T = app / "tests/d_watch_tests.blood"
 before = {f: (app / f).read_text() for f in {c[1] for c in COPIES} | {"groups/system.blood"}}; before["tests/d_watch_tests.blood"] = T.read_text()
