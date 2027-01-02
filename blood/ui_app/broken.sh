@@ -174,11 +174,11 @@ a site's page takes a row's place for its entry's~app/screens/entry.blood~s/^   
 the gallery waits for something to wake it~app/work.blood~s/ || thumbs_due(s) || / || /~the gallery comes on by a press
 the home is as high as the window, whatever stands over it~app/screens/way_in.blood~s/^    let high = s.h$/    let high = v.vp().h/~a lost key is said over every screen
 browser: a device with shared logins alone has no vault~app/screens/d_work.blood~s/let has = s.gets() || open/let has = s.has_main || open/~a browser beside a device that has shared logins alone
-browser: the logins shared with this device are not looked at~app/core/browse.blood~s/for file in \[app.quick.STORE.clone(), app.member.STORE.clone()\]/for file in [app.quick.STORE.clone()]/~a browser beside a device that has shared logins alone
+browser: the logins shared with this device are not looked at~app/core/browse.blood~s/for file in \[app.quick.STORE.clone(), app.member.store_now()\]/for file in [app.quick.STORE.clone()]/~a browser beside a device that has shared logins alone
 browser: a save for the owner stays in this device's inbox~app/core/browse.blood~s/if shared { for_the_owner(e, host, now)?; return .Saved }/let _ = shared/~a browser beside a device that has shared logins alone
 browser: what came while locked is not taken first~app/core/browse.blood~s/^    if l.what != .Ask { app.fill.take_waiting() }$//~have what the other device saved meanwhile
 AutoFill: what came while locked is not taken first~app/core/fill.blood~s/^    let _ = app.brought.refresh()$//~have what the other device saved meanwhile
-AutoFill: the logins shared with this device are not looked at~app/core/fill.blood~s/for l in move find_in(app.member.STORE, q)?/for l in move find_in("nothing", q)?/~a browser beside a device that has shared logins alone
+AutoFill: the logins shared with this device are not looked at~app/core/fill.blood~s/for l in move find_in(app.member.store_now(), q)?/for l in move find_in("nothing", q)?/~a browser beside a device that has shared logins alone
 a code on a page beside other things is not read~app/core/files.blood~s/let t = clean ?? on_a_page(mut p)?/let t = clean?/~a code on a page is read
 a revealed value stays after the login has another~app/state.blood~s/^    s.reveal_again()$//~that is revealed is the
 a revealed value stays when its login has gone~app/state.blood~s/else { s.hide(); return }/else { return }/~a login that is revealed and goes
