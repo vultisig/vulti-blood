@@ -151,13 +151,13 @@ asks: a second answer counts~app/core/code_asks.blood~s/a.id != id || a.answered
 asks: a login not shared is shown as passed on~app/core/code_asks.blood~s/if !allowed || left/if left/~between the owner's devices
 asks: closing declines nothing~app/screens/member_codes.blood~s/^        s.items.asks.decline(m.id, s.now, mut done)$//~the owner's sheet
 asks: a code given is not noted~app/screens/member_codes.blood~s/if s.open.there() { s.note(.*/if s.open.there() { }/~the owner's sheet
-asks: an open vault gives without a look at who gets it~app/screens/member_codes.blood~s/ \&\& ids.contains(e.id)//~the owner's sheet
+asks: an open vault gives without a look at who gets it~app/screens/member_codes.blood~s/if ids.contains(s.open.contents.entries\[at\[k\]\].id) {/if true {/~the owner's sheet
 asks: a locked device sends its half to nobody~app/core/code_asks.blood~s/x.theirs = .Some(p.totp.twin())$//~a locked device: its half
 asks: the member's row shows no code~app/screens/way_in.blood~s/if f.owner_code { if n > 0/if false { if n > 0/~a locked device: its half
 asks: what is for our own devices goes to a member~app/core/auto.blood~s/((r.step == .Kept \&\& !elsewhere(r) \&\& (to == 0/((r.step == .Kept \&\& (to == 0/~a member's session
 asks: a locked device ends before the answer~app/core/auto.blood~s/if !app.holds_code_ask(s, r.codes) { bye(mut r); return }/{ bye(mut r); return }/~a member's session
 asks: a locked device never ends~app/core/auto.blood~s/if !app.holds_code_ask(s, r.codes) { bye(mut r); return }/{ }/~a member's session
-asks: a locked device goes by no list~app/screens/member_codes.blood~s/let yes = known.contains(hash_of(host, user))/let yes = true/~a member's session
+asks: a locked device goes by no list~app/screens/member_codes.blood~s/else { is_known(known, host, user) } {/else { true } {/~a member's session
 photos: one that is no photo is not told~app/groups/items.blood~s/^    if lost > 0 .*//~a card's photos: Cancel while
 photos: one that cannot be made plain is kept as it is~app/screens/photos.blood~s/x => { app.host.wipe(move x); s.items.unread += 1 }/x => { app.host.wipe(move x); s.items.clean.push(s.items.photos[s.items.clean_at].clone()) }/~a card's photos: Cancel while
 asks: this device's own ask waits for another session~app/core/auto.blood~s/^    for o in move app.take_owner_codes(mut s) .*//;s/^    if !asks.is_empty() { m.raw("asks".*//~this device as the member
@@ -269,7 +269,10 @@ picture alone: a refused new key takes its picture away~app/screens/d_export.blo
 picture alone: the first backup is passed by~app/state.blood~s/ || s.open.stored.owes_backup() || s.open.stored.boxes_lost { return }/ { return }/~an image without a key on the check
 picture alone: a vault without a backup takes logins~app/saves.blood~s/^    let owed = .*$/    let owed = false/~whose first backup is owed opens on its page
 picture alone: the proof outlives the lock~app/state.blood~/^    s.end_proof()$/d;/^    if !s.open.there() { s.end_proof() }$/d~the proof goes with the lock
-picture alone: no way for a code~app/screens/way_in.blood~s/^    if !s.incoming.file.is_empty() { return }$/    if s.incoming.file.is_empty() { return }/~offers the way of a code always
+picture alone: no way for a code~app/screens/way_in.blood~s/^    if !s.incoming.file.is_empty() || s.asks_code() { return }$/    return/~offers the way of a code always
+picture alone: a vault that has a code is not asked for it first~app/core/alone_key.blood~s/^pub fn marked() -> bool needs { app.device.Disk } {.*/pub fn marked() -> bool needs { app.device.Disk } { true }/~a watch that leaves while the vault is locked
+picture alone: a code is asked for that is not there~app/work.blood~s/s.main_coded = s.main_one \&\& !app.stored.marked()/s.main_coded = s.main_one/~a vault with a picture and no code
+bots: the row of an ask names the site alone~app/screens/d_bots.blood~s/return (app.listing.whole_host(l.host),/return (app.listing.site_name(l.host),/~a row of a bot
 picture alone: Later is no week~app/groups/sharing.blood~s/s.now - app.stored.ASK_AFTER + 7 \* 24 \* 3600/s.now - app.stored.ASK_AFTER/~asks for the picture after a month
 picture alone: a save moves the page~app/screens/way_in.blood~s/v.col("wait", ui.Box { w: .Fixed { pt: 24.0 }, h: .Fixed { pt: 24.0 } })/v.col("wait", ui.Box {})/~a page to back up stays where it is
 picture alone: a save puts the backup off~app/screens/way_in.blood~s/let on = !s.sharing.busy \&\& !writing$/let on = !s.sharing.busy \&\& !writing \&\& !s.saving()/~a page to back up stays where it is
