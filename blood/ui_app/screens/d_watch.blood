@@ -98,6 +98,8 @@ pub struct Wrist {
     rests: bool = false, recall: u64 = 0, worded: u64 = 0
     /// The name and the PIN are being given, and an Android phone holds its link for the ask; and the person has passed the check.
     typing: bool = false, checked: bool = false
+    /// A watch was being added on the page before this one, which says why it was not.
+    add_again: bool = false
     /// An ask of this unlock had no answer already: the page stays as it is at the next one.
     asked_before: bool = false
     /// It was looked for until the end.
@@ -176,13 +178,40 @@ fn on_watch(mut s: app.App, m: WatchMsg) {
             s.screen = .System { screen: .WatchStart }
             start_round(mut s)
         }
-        .Add => if can_add_watch(s) && (s.screen == .Unlocked || s.screen == (app.Screen.System { screen: .WatchStart })) { s.path = []; s.todo.push(.System { work: .AddWatch }) }
+        .Add => if can_add_watch(s) && (s.screen == .Unlocked || can_ask_again(s) || s.screen == (app.Screen.System { screen: .WatchStart })) { s.path = []; s.todo.push(.System { work: .AddWatch }) }
         .Phone => if to_watch_app(s) && s.screen is .System { screen } { if screen == .WatchStart || screen == .WatchAdd { s.todo.push(.System { work: .WatchApp }) } }
         .Again => if s.screen == .Hosting { if watch_over(s) { s.todo.push(.System { work: .AskWatchAgain }) } } else if s.screen is .System { screen } { if screen is .CodeOpen { .. } { s.todo.push(.System { work: .AskWatchAgain }) } else if screen is .WatchLater { .. } { add_at_setup(mut s) } }
-        .Picture => if s.screen is .System { screen } { if screen is .CodeOpen { .. } { s.screen = .KeyOpen } }
+        .Picture => if to_picture(s) { picture_instead(mut s) }
         .Spare => make_spare(mut s)
     }
 }
+
+/// The picture key is another way in from the first moment that a watch is asked, and not only after it was.
+pub fn to_picture(s: app.App) -> bool {
+    if s.open.there() || s.unread || s.system.wrist.opened != 0 { return false }
+    if s.screen is .System { screen } { return screen is .CodeOpen { .. } }
+    s.system.wrist.asking && s.screen is .Working { .. } || s.screen == .Hosting && s.flow.turn == .Hello && !s.system.wrist.name.is_empty()
+}
+/// The watch's notice goes, and the name that was typed for it is not typed again: it stands in the picture's form, and goes with that page as any other.
+fn picture_instead(mut s: app.App) {
+    let (name, then) = (vault.text.own(s.system.wrist.name), s.system.wrist.after)
+    defer std.text.zeroize(mut name)
+    s.stop()
+    s.system.wrist.after = then
+    if !name.is_empty() { let _ = s.typed[app.NAME].set(name) }
+    s.screen = .KeyOpen
+}
+/// What is in the way of adding a watch, as the system says it now: the page that comes before changes with it.
+@derive(Copy, Eq) pub enum Need { Nothing, Allow, Bluetooth, Pair, Install }
+pub fn watch_need(s: app.App) -> Need {
+    let w = s.system.watch
+    if w.trouble & 16 != 0 { .Allow } else if w.trouble & 32 != 0 { .Bluetooth } else if w.phone.is_empty() || !w.paired || w.trouble & 64 != 0 { .Pair } else if !w.installed { .Install } else { .Nothing }
+}
+/// A page is on that waits for the system to have a watch: as long as it is, and whenever the app comes to the front with it, the phone's shell looks again whether one is paired and
+/// may be reached. Nothing of the watch is called or asked for it.
+pub fn looks_for_watch(s: app.App) -> bool { s.screen == (app.Screen.System { screen: .WatchStart }) && watch_need(s) != .Nothing }
+/// Adding it came to nothing, a no on the watch too: "Ask again" stands on that page, and is `WatchMsg.Add`. Never by itself.
+pub fn can_ask_again(s: app.App) -> bool { s.system.wrist.add_again && s.open.there() && s.screen is .Failed { .. } && can_add_watch(s) }
 
 /// The iPhone's page before a watch is added goes on by itself once Vulti is open on the watch. Nothing is under way until then, neither a check nor a
 /// link with another device: the person may leave for Apple's Watch app, and what iOS ends meanwhile is nothing of this. Beside a watch that helps
@@ -217,7 +246,7 @@ pub fn code_opened(mut s: app.App) {
 }
 
 /// Done, Cancel and Lock: what the code was asked for is not wanted any more.
-pub fn wrist_done(mut s: app.App) { s.system.wrist.after = .Nothing }
+pub fn wrist_done(mut s: app.App) { s.system.wrist.after = .Nothing; s.system.wrist.add_again = false }
 /// Off the screen (`App.stop`): the watch is told, and in the next round the other device.
 fn wrist_stopped(mut s: app.App) {
     if !s.system.watch.phone.is_empty() { s.system.watch.phone[0].cancel(); s.system.watch.phone[0].let_go(); s.system.watch.phone[0].rest(false) }
@@ -253,6 +282,7 @@ pub fn wrist_ends(mut s: app.App) {
 fn add_watch(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     if s.system.wrist.setup { add_at_setup_go_on(mut s); return }
     if !can_add_watch(s) { return }
+    s.system.wrist.add_again = false
     if code_first(mut s, .Watch) { return }
     if s.open.stored.one_device() && s.key_share == 0 { return }
     s.stop()
@@ -417,9 +447,11 @@ fn keep_cosigner(mut s: app.App, e: app.cosigners.Entry) needs { app.device.Disk
 fn watch_failed(mut s: app.App, e: app.call.Fault) needs { app.link.Link } {
     // `FailureText`: whoever does not answer in time is not found.
     let why = if e.why == "Timed out" { s.t("Other device not found") } else { s.t(s.said(e)) }
+    let adding = !s.system.wrist.adding.is_empty()
     // At setup the vault is there and open: its step again. A no says nothing more.
     if s.system.wrist.setup { s.stop(); s.screen = .System { screen: .WatchLater { why: if e.why == "Denied" { "" } else { why } } }; return }
     s.fail(why)
+    s.system.wrist.add_again = adding && s.open.there()
 }
 /// The other device of a run that is over hears of it.
 fn end_left(mut s: app.App) needs { app.link.Link } {
@@ -564,6 +596,8 @@ fn beside_code(mut s: app.App) needs { app.device.Keys, app.link.Link, key_share
 fn seek_over(mut s: app.App) { s.system.wrist.seek = 0; s.system.wrist.next_ask = 0; s.system.wrist.asked_before = false; s.system.wrist.rests = false; s.system.wrist.recall = 0 }
 /// After the last ask of this press the link is kept and the page has "Try again".
 fn rest(mut s: app.App, on_page: bool) {
+    // Another way in was taken between two asks: the notice goes, as with one that is still asked.
+    if !on_page && !s.system.watch.phone.is_empty() { s.system.watch.phone[0].press_over() }
     seek_over(mut s)
     s.system.watch.call = 0
     s.system.wrist.unfound = on_page && !s.system.wrist.declined
