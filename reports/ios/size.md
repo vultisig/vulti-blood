@@ -48,3 +48,11 @@ checks of phone_names_test.py and guards.py (26 cases); main.m, program.m, Blood
 3. the app's own start, before and after;
 4. that nothing of UIApplication runs in an extension: by reading, only main.m, WatchSeam.m and the app's own screens ask for it, and no extension calls those. Apple asks that a library in an extension calls nothing that
    only an app may; this one holds such calls and never runs them there, which App Review could still ask about.
+
+## Looked at, and left
+
+- **Picture formats, `pkg/image`, 542,188:** the app shows pictures that people keep as files, and reads each of these formats for that (`core/files.blood`, `image.decode_secret`, whose buffers are
+  wiped). None can go without a kind of picture no longer shown. Apple's ImageIO reads them too, and keeps copies that nobody here can wipe. So they stay.
+- **The agent's tools, 121,224, and what SSH asks, 115,612:** the agent's desk is made where a helper asks for it, which no phone has. A constant that says "no desk on this system" would let the
+  linker drop it: some 0.1 MB of the app, and as much on Android. SSH was not looked into: a phone may be asked to sign together with a computer. Small, and it touches the screens: after 27.8, if wanted.
+- **Space between functions, 301,212:** the compiler lays each function at 64 bytes. A question of speed as well; not asked.
