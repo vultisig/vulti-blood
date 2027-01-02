@@ -55,8 +55,10 @@ python3 "$root/checks/notices/parts.py" put wear "$w/notices" || { echo "release
 git -C "$w/app" apply "$here/kept.patch" || no "kept.patch does not go onto the released app"
 # The phone asks while the watch app is closed: a notification to tap (wake.patch).
 git -C "$w/app" apply "$here/wake.patch" || no "wake.patch does not go onto the released app"
-git -C "$w/app" add -N android/watch/src/main/java/com/vulti/watch/Wake.kt android/vault/src/main/java/com/vulti/engine/CosignHold.kt
+git -C "$w/app" add -N android/watch/src/main/java/com/vulti/watch/Wake.kt android/watch/src/main/java/com/vulti/watch/Face.kt android/watch/src/main/res/drawable/ic_face.xml android/vault/src/main/java/com/vulti/engine/CosignHold.kt
 says=${WEAR_SAYS:-test}
+# Whether the watch's log says when it was asked. A release's does not, but for WEAR_LOG_USE=1: for the owner's own watch, and never published.
+WEAR_LOG=no; if [ "$says" = test ] || [ "${WEAR_LOG_USE:-}" = 1 ]; then WEAR_LOG=yes; fi; export WEAR_LOG
 if [ "$says" != nothing ]; then
     python3 - "$(python3 "$here/said.py" --words "$says")" "$w/app/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt" <<'P' || no "the words of a test build"
 import sys
@@ -124,6 +126,10 @@ if any(re.search(r"libtailcat|libvulti_net|ondevice|preview", n) for n in names)
 text = lambda f: hashlib.sha256(Path(f"{out}/{f}").read_bytes()).hexdigest()
 lines = [f"{f}  {Path(f'{out}/{f}').stat().st_size:,} bytes  sha256 {text(f)}" for f in ("watch-unsigned.apk", "watch-unsigned.aab")]
 lines += [f"notices: {', '.join(n[7:] for n in names if n.startswith('assets/') and n[7:] in ('LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.md')) or 'NONE'}", f"{label}, id {id}, version {version} ({code}), {' '.join(abis)}"]
+logs = subprocess.os.environ["WEAR_LOG"] == "yes"; dex = b"".join(z.read(n) for n in names if n.endswith(".dex"))
+for s in (b"wake: heard", b"wake: asked", b"wake: quicker", b"watch link: connected", b"near: token"):
+    if (s in dex) != logs: die(f"the log of a use: {s.decode()} is {'not ' if logs else ''}in it")
+lines += [f"its log says when it was used: {'YES, not to be published' if logs else 'no'}"]
 lines += Path(f"{w}/built-with").read_text().splitlines()
 Path(f"{out}/built.txt").write_text("\n".join(lines) + "\n"); print("\n".join(lines))
 P

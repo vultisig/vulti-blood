@@ -1,5 +1,6 @@
 // How long an unlock by the watch takes, step by step, for the phone's own log alone: milliseconds since the press and how far it came. No name, no vault, nothing of
-// what was said, and the same for the vault and its decoy. Kept for one unlock in memory; written to no file and sent to nobody.
+// what was said, and the same for the vault and its decoy. It ends with the watch's answer, before anything of the vault is read: how long that takes
+// says how much is in it, and the log has a time of its own for each line. Kept for one unlock in memory; written to no file and sent to nobody.
 namespace app
 
 const LAPS_MOST: u64 = 50000
@@ -9,8 +10,9 @@ pub struct Laps { press: u64 = 0, named: u64 = 0, notice: u64 = 0, woken: u64 = 
 
 fn once(mut at: u64, now: u64) { if at == 0 { at = now } }
 
-/// Unlock was pressed, or the name after it given.
+/// Unlock was pressed, or the name after it given. A release keeps no times, and so its log has no such line.
 pub fn Watch.lap_press(mut w: Watch) {
+    if app.build_kind.RELEASE { return }
     let now = std.num.max(w.now, 1)
     if w.laps.press == 0 || w.laps.named != 0 { w.laps = Laps { press: now } } else { w.laps.named = now }
 }
