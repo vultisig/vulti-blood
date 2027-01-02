@@ -513,6 +513,8 @@ test "the backup that is written over the last one: refused while a file cannot 
 
 /// A home folder or a drive is often reached by a link.
 test "a folder reached by a link is as the folder itself, and one that leads nowhere has gone away" {
+    // Windows tells nothing of a link there (`stands`).
+    if std.os.target_os() == 2u8 { return }
     provide { std.sys.Host, std.os.Libc } { went(try {
         let dir = try { std.r#test.TempDir.with_prefix("linked")? } catch { _ => { fail app.stored.bad() } }
         defer dir.close_quiet()
@@ -520,6 +522,9 @@ test "a folder reached by a link is as the folder itself, and one that leads now
         assert try { std.sys.Fs.make_dir_all("$top/real")?; std.sys.Fs.symlink("$top/real", "$top/link")?; std.sys.Fs.symlink("$top/gone", "$top/dead")?; true } catch { _ => false }
         // What the app's folder is made in is a link; the app's folder is one; neither leads anywhere.
         assert app.device.stands("$top/link/app") && app.device.stands("$top/link") && !app.device.stands("$top/dead/app") && !app.device.stands("$top/dead")
+        // A file in its place is no folder. And what cannot be looked at, here for its long name, is not taken for what is not there.
+        assert try { std.sys.Fs.write("$top/file", [1])?; true } catch { _ => false }
+        assert !app.device.stands("$top/file") && !app.device.stands("$top/${"x".repeat(300)}") && app.device.stands("$top/new")
         provide { app.device.Folder("$top/link/app") } {
             assert app.device.Disk.checked_names("slots") == .Some([]) && app.device.Disk.checked_read("main/vault.bin") == .Some(.None)
             assert app.device.Disk.write("slots/a", [1]) && app.device.Disk.checked_names("slots") == .Some(["a"])
