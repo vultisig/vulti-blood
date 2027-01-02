@@ -1497,9 +1497,13 @@ test "an Android phone that lets its link go says first what is still to be said
                 let _ = t.a.system.watch.says_first(true, now)
                 let had = t.a.system.watch.phone[0].queued()
                 provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } { t.a.system.watch.again(); let _ = t.a.system.watch.settle(true, true, false, now + 1, T0 + 50) }
-                let _ = t.a.system.watch.phone[0].mark()
-                t.a.system.watch.phone[0].press_over()
+                // The same as it would be with the link kept: a new session's offer.
+                provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } { provide { app.WatchOwn } { t.a.system.watch.phone[0].active(true, now + 1) } }
                 assert had > 0 && t.a.system.watch.phone[0].queued() == had
+                // It stays after all: the offer is made a moment later.
+                let _ = t.a.system.watch.says_first(false, now + 2)
+                provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } { provide { app.WatchOwn } { t.a.system.watch.phone[0].tick(now + 1100) } }
+                assert t.a.system.watch.phone[0].queued() > had
             }
             assert !t.a.system.watch.says_first(false, now) && t.a.system.watch.says_first(true, now) && t.a.system.watch.says_first(true, now + 999)
             match way {
