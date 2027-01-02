@@ -226,5 +226,6 @@
   "Replaces a lost device. The lost device can no longer unlock the vault.": "替换丢失的设备。丢失的设备将无法再解锁保险库。",
   "Your emergency key will stop working.": "你的应急密钥将失效。",
   "Your code and key will stop working.": "你的二维码和密钥将失效。",
-  "Your picture will stop working.": "你的图片将失效。"
+  "Your picture will stop working.": "你的图片将失效。",
+  "Scan your code, or choose the picture key you saved": "扫描你的二维码，或选取你存储的图片密钥"
 }

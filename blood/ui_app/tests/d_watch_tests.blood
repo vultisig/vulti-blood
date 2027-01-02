@@ -861,6 +861,8 @@ test "a vault with a picture and no code: the watch opens it, and nothing asks f
         assert t.a.open.stored.no_code() && t.a.key_share != 0
         helped(mut t, mut w)?
         locked(mut t, mut w)?
+        // It is marked as one with a picture alone: no code is asked for before the picture.
+        assert t.a.main_one && !t.a.main_coded
         unlock(mut t)
         go(mut t, mut w, 5, 400)?
         assert t.a.open.there() && app.system.wants_code(t.a)
@@ -1086,6 +1088,9 @@ test "a watch that leaves while the vault is locked: the locked page says so at 
         heard(mut t, app.WATCH_HEARD, m)
         go(mut t, mut w, 2)?
         assert kept(t).is_empty() && has(seen(mut t.a), "AXStaticText Needs your key") && !t.a.system.watch.any
+        // With its watch gone the vault's code comes first.
+        do(mut t, .AskUnlock)
+        assert t.a.screen == .KeyOpen && t.a.main_coded && has(seen(mut t.a), "AXButton Scan code")
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }

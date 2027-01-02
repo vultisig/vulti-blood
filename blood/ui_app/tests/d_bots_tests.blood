@@ -201,6 +201,15 @@ fn messages(mut s: app.App, way: u64) -> str { told(app.system.take_bots(mut s),
 fn activity(s: app.App) -> str { let out: Vec<str> = []; for e in s.open.contents.activity { if e.kind.starts_with("login_") { out.push("${e.kind} ${e.site} ${e.name} ${e.count}") } }; std.text.join(out, "; ") }
 fn sheet_up(s: app.App) -> bool { s.sheet == (app.Sheet.System { sheet: .BotAsk }) }
 /// Whether what is on the screen says `t`.
+/// The tick boxes on the screen.
+fn ticks(mut s: app.App) -> u64 {
+    let w = app.walk.Walk.new(std.mem.replace(mut s, app.App.new(app.words.Words.english())), "")
+    w.draw()
+    let n: u64 = 0
+    for x in w.tree() { if x.role == 9 || x.role == 65 { n += 1 } }
+    s = w.s
+    n
+}
 fn sees(mut s: app.App, t: str) -> bool {
     let w = app.walk.Walk.new(std.mem.replace(mut s, app.App.new(app.words.Words.english())), "")
     w.draw()
@@ -250,6 +259,7 @@ fn given(mut s: app.App, bot: app.device.Soft, person: std.sync.Shared<std.sync.
     // The sheet: who, for what, in its own words; all ticked, for a day. Nobody was asked yet, and nothing was sent.
     assert sheet_up(s) && s.system.bots.ticked.len() == 2 && s.system.bots.minutes == 1440
     for t in ["Helper wants 1 logins and 1 secret keys", "“pay the bill”", "bank.com · ada", "OpenAI · API key", "Allow", "Decline"] { assert sees(mut s, t) }
+    assert ticks(mut s) == 2
     assert !sees(mut s, "shop.example") && !sees(mut s, "sk-zz9") && app.d_work_tests.asked(person) == "" && messages(mut s, way) == ""
     // Something else on the sheet's list is no tick.
     press(mut s, .Tick { id: shop.clone() })?
@@ -437,6 +447,8 @@ fn changes(mut s: app.App, bot: app.device.Soft, _person: std.sync.Shared<std.sy
     assert app.system.heard_bot(mut s, way, "bot", read("{\"t\":\"login_ask\",\"id\":\"c\",\"logins\":[\"$bank\"],\"purpose\":\"change\",\"reason\":\"rotate\"}")?)
     app.d_work_tests.go_on(mut s)?
     assert sees(mut s, "Helper wants 1 logins")
+    // One login: nothing to tick.
+    assert ticks(mut s) == 0
     press(mut s, .Allow)?
     assert app.system.bot_code(s, "bot", "bank.com", "ada") == s.entry(bank) && s.entry(bank).is_some()
     assert app.system.bot_code(s, "pat", "bank.com", "ada").is_none() && app.system.bot_code(s, "bot", "bank.com", "bob").is_none() && app.system.bot_code(s, "bot", "bank.com", "").is_none()
@@ -559,4 +571,11 @@ test "a bot's Logins on its page and what they open, at every size of the window
         }
     }
     assert std.text.join(wrong, "\n") == ""
+}
+
+test "a row of a bot's ask has the whole host, as no other login's may look like it: only a leading www. goes" {
+    let s = app.App.new(app.words.Words.english())
+    for (host, said) in [("www.pay.example.com", "pay.example.com"), ("pay.example.com", "pay.example.com"), ("example.com", "example.com"), ("", "—")] {
+        assert app.system.row_of(s, app.bots.Login { id: "a", host: host.clone(), username: "ada" }) == (said.clone(), "ada")
+    }
 }

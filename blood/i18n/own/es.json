@@ -229,5 +229,6 @@
   "Replaces a lost device. The lost device can no longer unlock the vault.": "Reemplaza un dispositivo perdido. El dispositivo perdido ya no podrá desbloquear la bóveda.",
   "Your emergency key will stop working.": "Tu llave de emergencia dejará de funcionar.",
   "Your code and key will stop working.": "Tu código y tu llave dejarán de funcionar.",
-  "Your picture will stop working.": "Tu imagen dejará de funcionar."
+  "Your picture will stop working.": "Tu imagen dejará de funcionar.",
+  "Scan your code, or choose the picture key you saved": "Escanea tu código o elige la llave en imagen que guardaste"
 }

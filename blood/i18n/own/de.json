@@ -229,5 +229,6 @@
   "Replaces a lost device. The lost device can no longer unlock the vault.": "Ersetzt ein verlorenes Gerät. Das verlorene Gerät kann den Tresor dann nicht mehr entsperren.",
   "Your emergency key will stop working.": "Dein Notfallschlüssel funktioniert dann nicht mehr.",
   "Your code and key will stop working.": "Dein Code und dein Schlüssel funktionieren dann nicht mehr.",
-  "Your picture will stop working.": "Dein Bild funktioniert dann nicht mehr."
+  "Your picture will stop working.": "Dein Bild funktioniert dann nicht mehr.",
+  "Scan your code, or choose the picture key you saved": "Scanne deinen Code oder wähle den Bildschlüssel, den du gesichert hast"
 }

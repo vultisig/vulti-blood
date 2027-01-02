@@ -374,6 +374,8 @@ pub struct App {
     wants_third: bool = false
     route: VaultRoute = VaultRoute {}
     main_one: bool = false
+    /// It has a code, as every vault on one device that is not marked as one with a picture alone: its code is asked for beside the picture (`App.look_at_kind`).
+    main_coded: bool = false
     /// The vault that another device is being added to had a code.
     had_code: bool = false
     open: app.session.Open

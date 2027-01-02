@@ -226,5 +226,6 @@
   "Replaces a lost device. The lost device can no longer unlock the vault.": "잃어버린 기기를 교체합니다. 잃어버린 기기로는 더 이상 보관함을 잠금 해제할 수 없습니다.",
   "Your emergency key will stop working.": "기존 비상 키는 더 이상 작동하지 않습니다.",
   "Your code and key will stop working.": "기존 코드와 키는 더 이상 작동하지 않습니다.",
-  "Your picture will stop working.": "기존 이미지는 더 이상 작동하지 않습니다."
+  "Your picture will stop working.": "기존 이미지는 더 이상 작동하지 않습니다.",
+  "Scan your code, or choose the picture key you saved": "코드를 스캔하거나 저장한 이미지 키를 선택하세요"
 }

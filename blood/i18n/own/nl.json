@@ -229,5 +229,6 @@
   "Replaces a lost device. The lost device can no longer unlock the vault.": "Vervangt een verloren apparaat. Het verloren apparaat kan de kluis daarna niet meer ontgrendelen.",
   "Your emergency key will stop working.": "Je noodsleutel werkt daarna niet meer.",
   "Your code and key will stop working.": "Je code en sleutel werken daarna niet meer.",
-  "Your picture will stop working.": "Je afbeelding werkt daarna niet meer."
+  "Your picture will stop working.": "Je afbeelding werkt daarna niet meer.",
+  "Scan your code, or choose the picture key you saved": "Scan je code of kies de afbeeldingssleutel die je hebt bewaard"
 }

@@ -232,5 +232,6 @@
   "Replaces a lost device. The lost device can no longer unlock the vault.": "Zastępuje utracone urządzenie. Utracone urządzenie nie będzie już mogło odblokować sejfu.",
   "Your emergency key will stop working.": "Klucz awaryjny przestanie działać.",
   "Your code and key will stop working.": "Kod i klucz przestaną działać.",
-  "Your picture will stop working.": "Obrazek przestanie działać."
+  "Your picture will stop working.": "Obrazek przestanie działać.",
+  "Scan your code, or choose the picture key you saved": "Zeskanuj swój kod lub wybierz zapisany klucz w obrazku"
 }

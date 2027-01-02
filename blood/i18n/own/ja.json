@@ -226,5 +226,6 @@
   "Replaces a lost device. The lost device can no longer unlock the vault.": "なくしたデバイスを交換します。なくしたデバイスでは保管庫のロックを解除できなくなります。",
   "Your emergency key will stop working.": "現在の緊急キーは使えなくなります。",
   "Your code and key will stop working.": "現在のコードとキーは使えなくなります。",
-  "Your picture will stop working.": "現在の画像は使えなくなります。"
+  "Your picture will stop working.": "現在の画像は使えなくなります。",
+  "Scan your code, or choose the picture key you saved": "コードをスキャンするか、保存した画像キーを選択してください"
 }

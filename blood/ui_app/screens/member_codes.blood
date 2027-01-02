@@ -248,6 +248,8 @@ pub fn draw_member_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 if phase == .NoCode { app.look.wrap(mut v, "none", s.t("No code here for this login."), app.look.CALLOUT, c.soft) }
                 v.key(.Enter, ui.Mods {}, .Items { msg: .ShareMember })
                 app.look.button(mut v, "share", s.t("Share"), .Primary, phase != .Sending && taken_over(s.items.member.since, s.now), c, .Items { msg: .ShareMember })
+                // As closing does.
+                app.look.button(mut v, "decline", s.t("Decline"), .Quiet, closes_now(s.items.member.since, s.now), c, .Items { msg: .CloseMember })
             } }
         }
     }
