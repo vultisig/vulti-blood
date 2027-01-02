@@ -312,7 +312,10 @@ pub fn Phone.active(mut p: Phone, on: bool, now: u64) needs { Own, key_shares.Vc
     let was = p.here
     p.here = on
     if on && !was { p.since = now; p.came = true }
-    if !on { p.fronted = false; p.held = false; p.miss = if p.unlocking.is_empty() { .Nothing } else { .NoLink } }
+    // While its notice stands the watch's word that it is in front outlives a break of the link: coming to the front is such a break.
+    if !on { if !p.asleep { p.fronted = false }; p.held = false; p.miss = if p.unlocking.is_empty() { .Nothing } else { .NoLink } }
+    // The offer that its word brought may have gone with that break, and would keep the next one back for 8 s.
+    if on && !was && p.asleep && p.fronted { p.say_again() }
     if on { p.reached(now); return }
     p.unheard = 0
     if !was { return }

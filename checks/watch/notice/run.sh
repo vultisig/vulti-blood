@@ -57,7 +57,7 @@ a notice stays after its end~Called.swift~        clear({ _ in true }, then: the
 a notice goes at any wake~Called.swift~if let at = r?["at"] as? Double, abs(Date().timeIntervalSince1970 - at) < stands - 1 { then(); return }~_ = r
 an end takes all away~Called.swift~            Self.clear { $0 == over }~            Self.clear { _ in true }
 the task goes back before the notice is given~Called.swift~guard giving == 0, ~guard 
-the task is kept~Called.swift~        all.forEach { $0.setTaskCompletedWithSnapshot(false) }~
+the task is kept~Called.swift~all.forEach { $0.setTaskCompletedWithSnapshot(false) }~
 the link's later quiet is not heard~Called.swift~Called.one?.finish() } }~_ = 0 } }
 without its window there is no link~Called.swift~        _ = WatchModel.one~
 no end to the notices~Called.swift~, may() {~ {
@@ -106,6 +106,8 @@ an answer does not end it at once~may.value = may.value.answered~break
 all after a notice~case .notice(let thing): hold(thing)~case .notice: may.value = .all
 not known is as by hand~            may.value = .nothing\n            let n~            may.value = .all\n            let n
 an old opening decides~if openings == n, may.value == .nothing, !ended~if true
+the press says nothing~        if thing != nil, !front.value, system.reachable { system.link.here() }\n~
+an early offer is left~, !engine.answerEarly() {~ {
 someone joins by a tap~        guard may.value == .all else { return nil }\n~
 B
 echo "notice: $k of $all broken copies caught"; [ "$k" = "$all" ]

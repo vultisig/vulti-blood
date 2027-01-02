@@ -20,6 +20,8 @@ final class CosignWatch: @unchecked Sendable {
     let identity: @Sendable () -> IdentityKeyProvider?, hooks: Hooks; var connected = false
     init(link: WatchLink, identity: @escaping @Sendable () -> IdentityKeyProvider?, store: CosignerStore, radio: DeviceRadio, hooks: Hooks) { self.identity = identity; self.hooks = hooks; Self.one = self }
     func close() {}
+    nonisolated(unsafe) static var early = false
+    func answerEarly() -> Bool { defer { Self.early = false }; return Self.early }
     func stop(vaultKey: Data) {}
 }
 enum Called { enum Opening { case hand, notice(PhoneAsk.Press), unsaid }; nonisolated(unsafe) static var next = Opening.hand; static func opening() -> Opening { next }; nonisolated(unsafe) static var told: [[String]] = []; static func helping(_ p: [String]) { told.append(p) }; nonisolated(unsafe) static var answers = 0; static func answered() { answers += 1 } }

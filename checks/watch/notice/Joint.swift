@@ -97,6 +97,13 @@ final class ToWatch: MessageLink, @unchecked Sendable {
         check(one?.identifier == "ten\(i)", "joint: notice \(i) of ten")
         if i % 2 == 0 { check(try await session() == nil, "joint: woken \(i), it answers no offer") }
         guard let one else { return }
+        // Every fourth: the phone hears the press at once, and its offer is here before the app is in front.
+        if i % 4 == 0 {
+            called.userNotificationCenter(center, didReceive: UNNotificationResponse(one)) {}; await settle(); _ = reads()
+            async let early = session(); try await Task.sleep(nanoseconds: 150_000_000); check(reads() == 0 && !m.connected, "joint: early, and nothing is done with it \(i)")
+            await opened(); guard let e = try await early else { check(false, "joint: an early offer is answered in front \(i)"); return }
+            check(try await ask(e, "unlock", "ten\(i)").t == "cosign_partial", "joint: open \(i) of ten, by the early offer"); await settle(); await left(); continue
+        }
         if i % 3 == 0 { await opened() }
         called.userNotificationCenter(center, didReceive: UNNotificationResponse(one)) {}; await settle(); await opened()
         guard let t = try await session() else { check(false, "joint: ten, a session \(i)"); return }

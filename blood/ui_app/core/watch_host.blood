@@ -280,7 +280,8 @@ pub fn Watch.call_turn(mut w: Watch, visible: bool) -> Option<str> needs { key_s
     let calls = w.called()
     let anew = calls && !w.phone.is_empty() && !w.phone[0].marked()
     if calls == w.rang && !anew { return .None }
-    if calls { w.answered = false }
+    // A new call: what the watch said before is not said of this one.
+    if calls { w.answered = false; if !w.phone.is_empty() { w.phone[0].fronted = false } }
     w.rang = calls
     .Some(if calls { w.call_number() } else { "" })
 }

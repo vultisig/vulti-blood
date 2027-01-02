@@ -49,7 +49,24 @@ new = {
         ("        let foreground: @Sendable () -> Bool\n", "        let foreground: @Sendable () -> Bool\n        /// What it answers now.\n        var allows: @Sendable (_ ask: String, _ call: String?) -> Bool = { _, _ in true }\n"),
         ("        let front: @Sendable () -> Bool\n", "        let front: @Sendable () -> Bool\n        let may: @Sendable (String, String?) -> Bool\n"),
         ("        var foreground: Bool { front() }\n", "        var foreground: Bool { front() }\n        func allows(_ ask: String, _ call: String?) -> Bool { may(ask, call) }\n"),
-        ("Conditions(front: hooks.foreground, radio: radio)", "Conditions(front: hooks.foreground, may: hooks.allows, radio: radio)")]),
+        ("Conditions(front: hooks.foreground, radio: radio)", "Conditions(front: hooks.foreground, may: hooks.allows, radio: radio)"),
+        # After a press the phone's offer may be here before the app is in front. Nothing is done with it then, and it is answered as the app gets there.
+        ("        guard let info = try? readOffer(qr: qr), let identity = identity() else { return }\n", """        guard let identity = identity() else { lock.withLock { early = (text, host, Date()) }; return }
+        lock.withLock { early = nil }
+        guard let info = try? readOffer(qr: qr) else { return }
+"""),
+        ("    /// The phone is there: a session with it is open.\n", """    /// The last offer that came while this app was not in front.
+    private var early: (text: String, from: String, at: Date)?
+    /// In front now: an offer of the last seconds is answered. True: there was one.
+    func answerEarly() -> Bool {
+        let e = lock.withLock { () -> (text: String, from: String, at: Date)? in defer { early = nil }; return early }
+        guard let e, abs(e.at.timeIntervalSinceNow) < 8 else { return false }
+        Task.detached { await self.offered(e.text, from: e.from) }
+        return true
+    }
+
+    /// The phone is there: a session with it is open.
+""")]),
     app: change(app, [("import WatchKit\n", "import UserNotifications\nimport WatchConnectivity\nimport WatchKit\n"),
                       ("    @StateObject private var model = WatchModel()\n", "    @WKApplicationDelegateAdaptor(Called.self) private var called\n    @StateObject private var model = WatchModel.one\n")])
          + (here / "PhoneAsk.swift").read_text() + (here / "Called.swift").read_text(),
@@ -92,6 +109,8 @@ new = {
     func tapped(_ thing: PhoneAsk.Press?) {
         openings += 1; ended = false
         if let thing { hold(thing) } else { may.value = .nothing; ended = true }
+        // The phone is told at once, before this app is in front: its offer takes as long as that.
+        if thing != nil, !front.value, system.reachable { system.link.here() }
         reach()
     }
     private func hold(_ thing: PhoneAsk.Press) {
@@ -103,7 +122,7 @@ new = {
         }
     }
 """),
-        ("        else if front.value, identity.value != nil, !engine.connected {", "        else if front.value, identity.value != nil, may.value.open(at: Self.now), !engine.connected {"),
+        ("        else if front.value, identity.value != nil, !engine.connected {", "        else if front.value, identity.value != nil, may.value.open(at: Self.now), !engine.connected, !engine.answerEarly() {"),
         ("    private func event(_ e: CosignerServe.Event) {\n", "    private func event(_ e: CosignerServe.Event) {\n        ended = may.value == .nothing\n        if case .refused = e {} else { Called.answered() }\n"),
         ("        return trouble ?? helped ?? (connected", "        return trouble ?? helped ?? (ended ? tr(\"Request ended. Open Vulti again\") : connected"),
         ("connected && !noPasscode && trouble == nil }", "connected && !noPasscode && trouble == nil && !ended }"),

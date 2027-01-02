@@ -40,6 +40,9 @@ func ok(_ what: String, _ yes: Bool) { checks += 1; if !yes { wrong += 1; print(
     let h = WatchLink.heres; await again(.unsaid); ok("until it is known, nothing", may().isEmpty && e.identity() == nil && WatchLink.heres == h)
     m.tapped(press(.unlock)); ok("a tap after all", may() == ["cosign_unlock"]); try? await Task.sleep(nanoseconds: 1_200_000_000); ok("stays one", may() == ["cosign_unlock"] && WatchLink.heres == h + 1)
     await again(.unsaid); try? await Task.sleep(nanoseconds: 1_200_000_000); await settle(); ok("no tap in a second: by hand", may().count == 4 && WatchLink.heres == h + 2)
+    // The press itself tells the phone, before the app is in front; and an offer that came meanwhile is answered in place of a word more.
+    m.phase(.background); let q = WatchLink.heres; m.tapped(press(.unlock)); ok("the press says it at once", WatchLink.heres == q + 1)
+    CosignWatch.early = true; Called.next = .notice(press(.unlock)); m.phase(.active); await settle(); ok("the early offer is answered", WatchLink.heres == q + 1 && !CosignWatch.early && may() == ["cosign_unlock"])
     m.tapped(nil); ok("a notice that names nothing allows nothing", may().isEmpty && m.ended)
     await again(.unsaid); await again(.notice(press(.unlock))); try? await Task.sleep(nanoseconds: 1_200_000_000); ok("an opening before this one decides nothing", may() == ["cosign_unlock"])
 }

@@ -3625,7 +3625,9 @@ test "ten unlocks one after the other with the watch's app closed: each is one c
                 if i == 2 + n % 3 { t.a.typed[app.NAME].set(NAME); do(mut t, .Submit) }
                 // It comes and goes: three times.
                 if i > 4 + n % 4 && i < 13 + n % 2 { state(mut t, if (i + n) % 4 < 2 { REACH | PAIRED | APP_ } else { PAIRED | APP_ }) }
-                if i == 14 + n { w.behind = false; fronted(mut t) }
+                // Coming to the front breaks the link for a moment, right after its word.
+                if i == 14 + n { w.behind = false; fronted(mut t); if n % 2 == 1 { state(mut t, PAIRED | APP_); go(mut t, mut w, 1, 100)?; state(mut t, REACH | PAIRED | APP_) } }
+                if i == 16 + n + n % 2 { assert w.asked("cosign_unlock") == asked + 1 }
                 go(mut t, mut w, 1, 400)?
                 if t.a.system.watch.call_turn(true) is .Some(x) { if x.is_empty() { ends += 1; assert t.a.open.there() || w.asked("cosign_unlock") > asked } else { calls += 1; number = x.clone() } }
                 if t.a.open.there() && ends == 1 { break }
