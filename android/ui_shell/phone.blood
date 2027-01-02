@@ -62,6 +62,7 @@ const OVER: i32 = 44
 const HANDED: i32 = 45
 const LENT: i32 = 46
 const LET_GO: i32 = 64
+const ORPHANED: i32 = 65
 const CARDS_ARE: i32 = 47
 const FELT: i32 = 48
 const CAMERA_CURRENT: i32 = 49
@@ -239,6 +240,7 @@ fn held<R>(h: std.sync.Shared<std.sync.Mutex<Held>>, f: |mut Held| -> R) -> R { 
 /// that needs the quick key (a new site for Get) has the person asked again, and after a no not until the next lock, as the Kotlin app does. `waits`: this thread
 /// may wait for a person; the one that draws may not.
 pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Shared<std.sync.Mutex<bool>>, waits: bool): app.device.Keys needs { Java, key_shares.Vc } {
+    fn orphaned() -> Option<bool> { let .Some(b) = asked(ORPHANED, [], []) else { return .None }; if b.len() == 1 { .Some(b[0] != 0) } else { .None } }
     fn begin(vault_here: bool) -> app.device.Loaded {
         if held(all, |mut h: Held| -> bool { h.ready = h.ready && !std.mem.replace(mut h.gone, false); h.ready }) { return .Ready }
         let fresh = std.Vec.zeroed_u8(32)

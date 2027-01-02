@@ -11,6 +11,8 @@ pub fn watch_why(s: app.App) -> str {
         .NoAnswer | .Refused => s.t("No answer")
         .Checking | .Far => near_why(s)
         .Closed => s.t("Open Vulti on your watch")
+        .NotWorn => s.t("Put your watch on")
+        .Locked => s.t("Unlock your watch")
         .Old => s.t("Left out by a key change")
     }
 }

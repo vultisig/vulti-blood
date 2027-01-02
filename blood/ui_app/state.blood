@@ -575,6 +575,12 @@ pub struct App {
     left_idle: u64 = 0
     /// The check that was kept for the vault, or for a run that has ended, is to be let go of (`work`).
     let_key: bool = false
+    /// When the person last said yes to a check that counts for what comes soon after (`App.check_holds`), 0: none does. `check_asked`: when the check of an
+    /// unlock that is still going on was begun.
+    check_at: u64 = 0
+    check_asked: u64 = 0
+    /// The job that asks the person for the CSV.
+    csv_asked: u64 = 0
     /// macOS told that it sleeps, or the screen locks: it is let go in the turn after the lock screen was shown (`heed`).
     heeding: bool = false
     /// A Lock came while the vault opened to a page with a new key: it locks once that page is left, or as its time is up (`App.lock_due`).
@@ -661,6 +667,7 @@ pub fn App.t(s: App, en: str) -> str { s.words.t(en) }
 
 /// Back to the home screen: every key that is not a saved vault's, wiped.
 pub fn App.stop(mut s: App) {
+    s.check_asked = 0
     s.incoming.reading = false
     s.let_key = true
     s.let_go_alone(std.mem.replace(mut s.alone, app.keys.Alone.none()))
@@ -760,6 +767,7 @@ pub fn App.close(mut s: App) {
     s.forget_drawn = true
     s.is_left = false
     s.left_idle = 0
+    s.check_over()
     s.let_key = true
     for x in mut s.ways { x.wipe() }
     s.ways = []
@@ -1358,8 +1366,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             // With a watch, the watch opens it: the name first.
             let key = s.main_one && !app.system.watch_opens(s)
             s.screen = if key { .KeyOpen } else { .VaultName { create: false } }
-            // The watch hears of it at this press, and shows it while the name and the PIN are given here.
-            if !key { app.system.call_watch(mut s); app.system.note_time(mut s, 1) }
+            // The link to the watch comes up while the name and the PIN are given here; it is asked, and shows it, once they were.
+            if !key { app.system.press_watch(mut s); app.system.call_watch(mut s); app.system.note_time(mut s, 1) }
             if !key { c.after(std.time.Duration { ns: 16000000 }, .FocusUnlock) }
         }
         .Scan => { let keep = s.step; if s.unread || s.incoming.pairing || keep != .None { return }; s.stop(); s.screen = .Scanning }
@@ -1696,6 +1704,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if info.focused && !s.frontmost && !s.words.os.phone() { app.system.look_at_switches(mut s) }
             // A phone is told by its own host, which begins the network anew (`Road.woke`).
             if info.focused && !s.frontmost && !s.words.os.phone() { s.sharing.auto.front = true; s.rang = true }
+            if !info.focused && s.frontmost { s.check_over() }
             s.frontmost = info.focused
             if info.w < 1.0 || info.h < 1.0 { return }
             let below = s.bottom_search()

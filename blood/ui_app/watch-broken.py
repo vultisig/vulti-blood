@@ -7,7 +7,9 @@ from pathlib import Path
 at = Path(sys.argv[1]); only = sys.argv[2:]
 W, C, F, S, D, L, P, H = "screens/d_watch.blood", "screens/d_cosign.blood", "flow.blood", "state.blood", "screens/devices.blood", "screens/list.blood", "screens/split_codes.blood", "screens/way_in.blood"
 N, K, A = "screens/d_watch_setup.blood", "work.blood", "screens/d_add.blood"
-E, G = "core/watch_wrist.blood", "groups/system.blood"
+G = "groups/system.blood"
+# The engine: its switch is the phone's own, which a test's `go` sets.
+E = "core/watch_wrist.blood"
 # What, where, the expression as it is, the one in its place.
 COPIES = [
     ("one that is removed here keeps its session", C, "s.system.watch.drop_removed()\n", "if !BROKEN { s.system.watch.drop_removed() }\n", None),
@@ -27,19 +29,19 @@ COPIES = [
     ("the entries' codes stay behind", W, "if e.totp.is_some() { n += 1", "if e.totp.is_some() && !BROKEN { n += 1", None, "if e.totp.is_some() { mac", "if e.totp.is_some() && !BROKEN { mac"),
     ("the part is made with this device's own number twice", W, "s.system.wrist.adding[0].key, k, me, id", "s.system.wrist.adding[0].key, k, (if BROKEN { k } else { me }), id", None),
     ("the new watch is not kept", W, "    app.beside.change() { mut k =>\n        let (all, new) =", "    let off = BROKEN\n    app.beside.change() { mut k =>\n        if off { return false }\n        let (all, new) =", None),
-    ("the linked device does not hear that it joined", W, "say_link(mut s, a.other, move o) }\n    }\n    let (quiet", "if !BROKEN { say_link(mut s, a.other, move o) } }\n    }\n    let (quiet", None),
+    ("the linked device does not hear that it joined", W, "say_link(mut s, a.other, move o) }\n    }\n    let quiet", "if !BROKEN { say_link(mut s, a.other, move o) } }\n    }\n    let quiet", None),
     ("the files are not read again for the new watch", W, "    s.system.watch.again()\n", "    if !BROKEN { s.system.watch.again() }\n", None),
     ("the watch is not asked at an unlock", W, "if s.system.watch.phone.is_empty() || (!s", "if BROKEN || s.system.watch.phone.is_empty() || (!s", None),
     ("it is asked for a share of another time", W, "phone[0].unlock(share, open, epoch,", "phone[0].unlock(share, open, epoch + (if BROKEN { 1u32 } else { 0 }),", None),
     ("no code when the watch is silent", W, "if s.flow.stored.one_device() { watch_silent", "if s.flow.stored.one_device() && !BROKEN { watch_silent", None),
     ("no code when the watch is away", W, "    if one { watch_silent(mut s) }\n    one\n", "    if one && !BROKEN { watch_silent(mut s) }\n    one && !BROKEN\n", None),
-    ("the name is not kept for Try again", W, "s.system.wrist.name = if one ||", "s.system.wrist.name = if BROKEN { \"\" } else if one ||", None),
+    ("the name is not kept for Try again", W, "s.system.wrist.name = if one || !s.system.watch.phone.is_empty() && s.system.watch.any {", "s.system.wrist.name = if !BROKEN && (one || !s.system.watch.phone.is_empty() && s.system.watch.any) {", None),
     ("a code is asked of a vault that has none", W, "let picture = s.open.stored.no_code()", "let picture = s.open.stored.no_code() && !BROKEN", None),
     ("a scan is offered for a code that is not there", W, "let code = !v.no_code()", "let code = !v.no_code() || BROKEN", None),
     ("who opened it is not shown", W, "watch_now(s) + OPENED_FOR", "watch_now(s) + (if BROKEN { 0 } else { OPENED_FOR })", None),
     ("that it helped is not noted", W, "            note_helped(mut s, id)\n", "            if !BROKEN { note_helped(mut s, id) }\n", None),
     ("which radio is not told apart", W, 'if near == "uwb"', 'if near == "uwb" || BROKEN', None),
-    ("a locked Get does not ask", W, "    if want.is_empty() { return }\n", "    if want.is_empty() || BROKEN { return }\n", None),
+    ("a locked Get does not ask", W, "    s.system.watch.phone[0].stop_code()\n", "    s.system.watch.phone[0].stop_code()\n    if BROKEN { return }\n", None),
     ("it asks again in every round", W, "if s.system.wrist.code.of == want { return }", "if s.system.wrist.code.of == want && !BROKEN { return }", None),
     ("the pieces are not named beside the roster", W, "if ids != named(k) {", "if ids != named(k) && !BROKEN {", None),
     ("the pieces are given in every round", W, "if s.system.wrist.given == of { return }", "if (s.system.wrist.given == of) != BROKEN { return }", None),
@@ -57,7 +59,7 @@ COPIES = [
     ("a computer has Add watch", W, "{ s.words.os.phone() && s.open.there() }", "{ (s.words.os.phone() || BROKEN) && s.open.there() }", None),
     ("Add watch goes on with no watch paired", W, "if !can_add_watch(s) { return (", "if !can_add_watch(s) && !BROKEN { return (", None),
     ("Add watch does not say that Bluetooth is off", W, "if s.system.watch.trouble & 32 != 0 { return", "if s.system.watch.trouble & 32 != 0 && !BROKEN { return", None),
-    ("Add watch does not say that Vulti is not on it", W, "    if !s.system.watch.installed { return (\"Install", "    if !s.system.watch.installed && !BROKEN { return (\"Install", None),
+    ("Add watch does not say that Vulti is not on it", W, "    if !s.system.watch.installed { return (", "    if !s.system.watch.installed && !BROKEN { return (", None),
     ("Add device is off after the watch", D, "|| app.system.wants_code(s)) &&", "|| (app.system.wants_code(s) && !BROKEN)) &&", None),
     ("the foot does not say who opened it", L, "s.open.stored.one_device() && !s.system.cosign.rows.is_empty() {\n", "s.open.stored.one_device() && !s.system.cosign.rows.is_empty() && !BROKEN {\n", None),
     ("the code's origin is another device's", P, "if k.by.is_empty() {", "if k.by.is_empty() || BROKEN {", None),
@@ -78,15 +80,71 @@ COPIES = [
     ("a watch that never answers holds the idle lock off", W, "pub fn waits_for_person(s: app.App) -> bool { ", "pub fn waits_for_person(s: app.App) -> bool { if BROKEN { return false }; ", None),
     ("it locks while a watch answers, as if nobody did anything", S, "app.system.wrist_on(s) && !waits,", "app.system.wrist_on(s) && !waits && !BROKEN,", None),
     ("setup: it is still on after its last page", S, "s.open.stored.boxes_lost { return }\n    app.system.setup_over(mut s)\n", "s.open.stored.boxes_lost { return }\n    if !BROKEN { app.system.setup_over(mut s) }\n", None),
+    ("a press asks a ninth time", W, "no_use && s.system.watch.phone[0].told <= ", "no_use && s.system.watch.phone[0].told <= (if BROKEN { 1 } else { 0 }) + ", None),
+    ("it is asked again after a second and a half", W, "    at + if soon ||", "    at - (if BROKEN { 1500 } else { 0 }) + if soon ||", None),
+    ("all eight asks go in the first minute", W, "ASK_AGAIN[std.num.min(told, ASK_AGAIN.len()) - 1] }", "ASK_AGAIN[if BROKEN { 0 } else { std.num.min(told, ASK_AGAIN.len()) - 1 }] }", None),
+    ("after three times too far it is not asked on", W, " + ASK_AGAIN.len() }", " + ASK_AGAIN.len() && !(BROKEN && s.system.wrist.fars >= 3) }", None),
+    ("an ask that never went counts as too far", W, "            if went { if miss", "            if went || BROKEN { if miss", None),
+    ("the asking goes on for longer than two minutes", W, "    s.system.wrist.seek = now + SEEK\n", "    s.system.wrist.seek = now + SEEK * (if BROKEN { 2 } else { 1 })\n", None, "asks_until(now + SEEK)", "asks_until(now + SEEK * (if BROKEN { 2 } else { 1 }))"),
+    ("a watch that was silent comes to the front and waits for its turn", W, "if there && std.mem.replace(mut s.system.watch.phone[0].came, false) {", "if there && std.mem.replace(mut s.system.watch.phone[0].came, false) && !BROKEN {", None),
+    ("an Android phone calls for 20 s alone", W, "    s.system.wrist.recall = 0\n    call_watch(mut s)\n", "    s.system.wrist.recall = 0\n    if !BROKEN { call_watch(mut s) }\n", None),
+    ("with the asking over nobody is called", W, "    let at = call_on(mut s, REST_CALLED, REST_EACH - REST_CALLED, true)\n", "    if BROKEN { return }\n    let at = call_on(mut s, REST_CALLED, REST_EACH - REST_CALLED, true)\n", None),
+    ("with the asking over a closed watch is told of a press", W, "    if s.system.wrist.rests { return }\n    if at_ask(s) {", "    if s.system.wrist.rests && !BROKEN { return }\n    if at_ask(s) {", None),
+    ("an Apple Watch gets a second notice of a press", W, "        if now >= until { return }\n", "        if now >= until { if !BROKEN { return }; until = now + CALLED_APPLE }\n", None),
+    ("an Apple Watch gets a fourth notice in ten minutes", W, "if !s.system.watch.may_notice(now) { return }", "if !s.system.watch.may_notice(now) && !BROKEN { return }", None),
+    ("an Android phone's fourth notice in ten minutes", W, "    let quiet = !s.system.watch.may_notice(watch_now(s))\n", "    let quiet = !s.system.watch.may_notice(watch_now(s)) && !BROKEN\n", None),
+    ("the page has no Try again when the last ask ran out", W, "            rest(mut s, !found)\n            if s.flow.stored.one_device()", "            rest(mut s, !found && !BROKEN)\n            if s.flow.stored.one_device()", None),
+    ("a closed watch is asked a second time for a press", E, "(!p.quiet && !p.noticed)", "(!p.quiet && (!p.noticed || BROKEN))", None),
+    ("an answer after the two minutes opens the vault", E, "    p.end_asking(now)\n    let id = m[1..HEAD].to_vec()\n", "    if !BROKEN { p.end_asking(now) }\n    let id = m[1..HEAD].to_vec()\n", None),
+    ("a watch that comes to the front is not asked at once", E, "p.reached(now); p.ask_unlock(now) },", "p.reached(now); if !BROKEN { p.ask_unlock(now) } },", None),
+    ("the first try after a press waits a second", E, "else if p.soon {", "else if p.soon && !BROKEN {", None),
+    ("nobody's answer is taken for a no", E, "            if p.held && p.noticed && over {", "            if p.held && p.noticed && over && !BROKEN {", None),
+    ("any no is taken for nobody's answer", E, "p.noticed && now + RAN_OUT >= p.noticed_at + HELD }", "p.noticed && (now + RAN_OUT >= p.noticed_at + HELD || BROKEN) }", None),
+    ("after a no or the end of its time the closed watch is asked on", E, 'p.spent = word != "wrist" && word != "locked"', 'p.spent = word != "wrist" && word != "locked" && !BROKEN', None),
+    ("a silent watch is asked on", E, "p.noticed = true; p.spent = true }", "p.noticed = true; p.spent = !BROKEN }", None),
+    ("the count of notices is set back by any answer", W, "            let miss = s.system.watch.phone[0].miss\n", "            let miss = s.system.watch.phone[0].miss\n            if BROKEN { s.system.watch.notices = [] }\n", None),
+    ("a yes does not set it back", W, "            s.system.watch.notices = []\n            s.system.wrist.counted = true\n            s.screen", "            if !BROKEN { s.system.watch.notices = [] }\n            s.system.wrist.counted = true\n            s.screen", None),
+    ("one that was taken off counts among the three", W, 'said == "wrist" || said == "locked"', '(said == "wrist" || said == "locked") && !BROKEN', None),
+    ("one that a silent watch did not show counts among the three", W, ' || said == "silent" {', ' || (said == "silent" && !BROKEN) {', None),
+    ("two codes have one mark", E, "    p.of = uuid()\n    o.text(\"of\", p.of)\n    o.num(", "    if !BROKEN || p.of.is_empty() { p.of = uuid() }\n    o.text(\"of\", p.of)\n    o.num(", None),
+    ("a login that is left keeps its notice", E, "{ if !p.coding.is_empty() { p.press_over() }; p.stop_code() }", "{ if !p.coding.is_empty() && !BROKEN { p.press_over() }; p.stop_code() }", None),
+    ("an end with no word is called a no", W, 's.system.watch.phone[0].why == "no"', '(s.system.watch.phone[0].why == "no" || BROKEN)', None),
+    ("the word for a watch that is off is not said", E, 'word == "wrist" {', 'word == "wrist" && !BROKEN {', None),
+    ("a press that was too far waits as any ask", E, "{ p.miss == .Far && p.noticed", "{ !BROKEN && p.miss == .Far && p.noticed", None),
+    ("a held watch is asked without an end", E, "    p.told += 1\n", "    if !BROKEN || !p.held { p.told += 1 }\n", None),
+    ("after a slow PIN nobody calls the watch", W, "    if !s.system.watch.called() { call_watch(mut s) }\n}", "    if !s.system.watch.called() && !BROKEN { call_watch(mut s) }\n}", None),
+    ("a watch that is not worn is not told apart", E, 'missed(why, more) }', 'missed(why, if BROKEN { "" } else { more }) }', None),
+    ("an Apple Watch has its notice before the check", W, "if !s.system.wrist.checked { return }", "if !s.system.wrist.checked && !BROKEN { return }", None),
+    ("an Apple Watch's notice goes after 40 s", W, "called_for.is_empty() { SEEK } else { CALLED_APPLE }", "called_for.is_empty() && !BROKEN { SEEK } else { CALLED_APPLE }", None),
+    ("the link is not looked for as the PIN is typed", W, "    if !s.system.wrist.typing { return }\n", "    if !s.system.wrist.typing || BROKEN { return }\n", None),
+    ("an older watch hears a word that ends its session", E, "else if p.keeps_one() { p.say_over(of) }", "else if p.keeps_one() || BROKEN { p.say_over(of) }", None),
+    ("each try has a mark of its own", E, "    if p.of.is_empty() { p.of = uuid() }\n    o.text(\"of\", p.of)\n    // What", "    if p.of.is_empty() || BROKEN { p.of = uuid() }\n    o.text(\"of\", p.of)\n    // What", None),
+    ("another press has the same mark", E, "{ p.press_over(); p.noticed = false;", "{ if !BROKEN { p.press_over() }; p.noticed = false;", None),
+    ("each try stands for two minutes anew", E, "std.num.min(p.ends - now, MOST_ENDS)", "(if BROKEN { MOST_ENDS } else { std.num.min(p.ends - now, MOST_ENDS) })", None),
+    ("Cancel does not take the notice back", E, "!p.coding.is_empty(); p.press_over();", "!p.coding.is_empty(); if !BROKEN { p.press_over() };", None),
+    ("the word that it is over goes with its session", E, "if first || m.stays ||", "if first || (m.stays && !BROKEN) ||", None),
+    ("with no link the notice stays", E, "{ p.owed = of.clone(); p.owed_until", "{ if !BROKEN { p.owed = of.clone() }; p.owed_until", None),
+    ("the notice stays as the app is left", "core/watch_host.blood", "{ w.phone[0].press_over() }\n", "{ if !BROKEN { w.phone[0].press_over() } }\n", None),
+    ("an open vault leaves the notice", E, "            p.press_over()\n            p.miss = .Nothing\n", "            if !BROKEN { p.press_over() }\n            p.miss = .Nothing\n", None),
+    ("a notice may be answered for 30 s alone", E, "if p.keeps_one() && p.ends != 0 {", "if p.keeps_one() && p.ends != 0 && !BROKEN {", None),
+    ("one that keeps to the mark is not asked on", E, "|| (p.noticed && !p.spent && !p.of.is_empty() && p.keeps_one())", "|| (p.noticed && !p.spent && !p.of.is_empty() && p.keeps_one() && !BROKEN)", None),
+    ("one that does not keep to it is asked on", E, "{ for k in p.keeps { if k == id { return true } } }; false }", "{ for k in p.keeps { if k == id { return true } } }; BROKEN }", None),
+    ("a no with its word is not taken for one", E, 'word != "no" }', '(word != "no" || BROKEN) }', None),
+    ("the page does not say that the watch may be off", W, "{ return if silent_long(s) {", "{ return if silent_long(s) && !BROKEN {", None),
+    ("nor is it drawn again for that", W, "s.system.wrist.worded = word; s.version += 1 }", "s.system.wrist.worded = word; if !BROKEN { s.version += 1 } }", None),
+    ("each look at the files offers a session", E, "if !same || came || p.connect_at == 0 {", "if !same || came || p.connect_at == 0 || BROKEN {", None),
+    ("what was so before a press shortens its pauses", E, "p.between = false; p.came = false }", "p.between = false; if !BROKEN { p.came = false } }", None),
+    ("a session is offered every second though nobody asks", E, "now + if p.slow {", "now + if p.slow && !BROKEN {", None),
     # After a change of the keys.
     ("an older one is set up again by itself", W, "!= e.epoch + 1 { return }", "!= e.epoch + 1 && !BROKEN { return }", None),
     ("one that came to a call is set up again", W, " || s.system.watch.by_call || ", " || (s.system.watch.by_call && !BROKEN) || ", None),
+    ("one that was called, and went and came back, is set up again", "core/watch_host.blood", "|| (w.by_call && w.now < w.left_at + VISIT)", "|| (w.by_call && !BROKEN && w.now < w.left_at + VISIT)", None),
     ("it is tried again and again", W, "if s.system.wrist.tried == here || ", "if (s.system.wrist.tried == here && !BROKEN) || ", None),
     ("the epoch that it says is not looked at", E, "|| epoch != p.adding[0].vault.epoch.to_u64() {", "|| (epoch != p.adding[0].vault.epoch.to_u64() && !BROKEN) {", None),
     ("a refusal counts", E, 'if m.t() != "cosign_saved" || ', 'if !BROKEN && m.t() != "cosign_saved" || !BROKEN && ', None),
     ("it gets another number", E, "other: 0, id: kept.id, seed, key", "other: 0, id: kept.id + (if BROKEN { 1u8 } else { 0 }), seed, key", None),
     ("the record is there before the answer", E, "p.adding[0].step = .Saved; p.adding[0].until = now + SAVED_WAIT }", "p.adding[0].step = .Saved; p.adding[0].until = now + SAVED_WAIT; if BROKEN && p.adding[0].again { p.news.push(.Added { id: p.adding[0].id, pin: p.adding[0].pin.clone(), key: p.adding[0].key.clone(), name: p.adding[0].name.clone(), epoch: p.adding[0].vault.epoch }) } }", None),
-    ("the old record goes at the press", W, '    s.check_person(s.t("Add your watch")', '    if BROKEN { for r in s.system.cosign.rows { if r.left_out { let _ = app.cosigners.remove(r.id, s.now) } } }\n    s.check_person(s.t("Add your watch")', None),
+    ("the old record goes at the press", W, '    s.check_once(s.t("Add your watch")', '    if BROKEN { for r in s.system.cosign.rows { if r.left_out { let _ = app.cosigners.remove(r.id, s.now) } } }\n    s.check_once(s.t("Add your watch")', None),
     ("a press sets it up under its old number", W, "    begin_watch(mut s, .None, false)?\n", "    begin_watch(mut s, if BROKEN { left_out(s) } else { Option<app.cosigners.Entry>.None }, false)?\n", None),
     ("away from the front is a no", E, 'm.maybe("reason") == .Some("locked") {', 'm.maybe("reason") == .Some("locked") && !BROKEN {', None),
     ("another page ends the run that nobody sees", W, "let goes_on = quiet_gave(s)", "let goes_on = quiet_gave(s) && !BROKEN", None),
@@ -110,20 +168,21 @@ def put(f, a, b, what):
     if now[f].count(a) != 1: sys.exit(f"{what}: {now[f].count(a)} places in {f}")
     now[f] = now[f].replace(a, b)
 for n, c in enumerate(COPIES, 1):
-    on = f"(p.broken == {n})" if c[1] == E else f"(s.system.wrist.broken == {n})"
+    on = f"(p.broken == {n})" if c[1] == E else f"(w.phone[0].broken == {n})" if c[1] == "core/watch_host.blood" else f"(s.system.wrist.broken == {n})"
     if len(c) == 4: put(c[1], c[2], f"(if {on} {{ {c[3]} }} else {{ {c[2]} }})", c[0]); continue
     for a, b in [(c[2], c[3])] + ([(c[5], c[6])] if len(c) > 5 else []): put(c[1], a, b.replace("BROKEN", on), c[0])
 put(W, "pub struct Wrist {\n", "pub struct Wrist {\n    broken: u64 = 0\n", "the switch")
-put(E, "pub struct Phone {\n", "pub struct Phone {\n    broken: u64 = 0\n", "the engine's switch")
-put(W, "    s.system.watch.moved = false\n", "    s.system.watch.moved = false\n    if !s.system.watch.phone.is_empty() { s.system.watch.phone[0].broken = s.system.wrist.broken }\n", "the engine's switch")
+put(E, "pub struct Phone {\n", "pub struct Phone {\n    broken: u64 = 0,\n", "the engine's switch")
+now["tests/d_watch_tests.blood"] = now["tests/d_watch_tests.blood"].replace("        t.a.system.watch.now += ms\n", "        t.a.system.watch.now += ms\n        if !t.a.system.watch.phone.is_empty() { t.a.system.watch.phone[0].broken = t.a.system.wrist.broken }\n")
 # Each test a function of the fault that is on, and a test of it for each fault.
-NEEDS = "std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc"
+NEEDS = "key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.sys.Stdio, std.os.Libc"
 whole = now["tests/d_watch_tests.blood"].replace("let t = app.two_tests.two()?\n", "let t = app.two_tests.two()?\n        t.a.system.wrist.broken = broken\n        t.b.system.wrist.broken = broken\n").replace("let t = pictured()?\n", "let t = pictured()?\n        t.a.system.wrist.broken = broken\n").replace("let t = fresh()?\n", "let t = fresh()?\n        t.a.system.wrist.broken = broken\n")
+# A helper that makes its own two devices is told of the fault too.
+whole = re.sub(r"(?m)(?<!fn )\bsought\((\.\w+)\)", r"sought(\1, broken)", whole.replace("fn sought(os: app.os.Os)", "fn sought(os: app.os.Os, broken: u64)"))
+whole = re.sub(r'(?<!fn )\bpressed\((NAME|"[^"]*")\)', r"pressed(\1, broken)", whole.replace("fn pressed(name: str)", "fn pressed(name: str, broken: u64)"))
 parts = re.findall(r'(?ms)^test "([^"]*)" \{\n    provide \{([^}]*)\} \{ try \{\n(.*?)^    \} catch \{ e => app\.devices_tests\.told\(e\) \} \}\n\}\n', whole)
 if len(parts) != len(re.findall(r'(?m)^test "', whole)): sys.exit("a test is not of the form this reads")
 rest = re.sub(r'(?ms)^test "[^"]*" \{\n.*?^\}\n', "", whole)
-# A stage that a helper makes has no fault on: what it is asked runs in the tests too.
-rest = rest.replace("wrist.broken = broken\n", "wrist.broken = 0\n")
 for i, (_, _, body) in enumerate(parts): rest += f"fn part{i}(broken: u64) needs {{ {NEEDS} }} fails {{ app.call.Fault }} {{\n{body}}}\n"
 wanted = [k for k in range(1, len(COPIES) + 1) if not only or any(o in COPIES[k - 1][0] for o in only)]
 for k in [0] + wanted:
@@ -131,11 +190,15 @@ for k in [0] + wanted:
 now["tests/d_watch_tests.blood"] = rest
 try:
     for f, t in now.items(): (app / f).write_text(t)
-    r = subprocess.run(["blood", "test", "app.d_watch_tests", "--all-reaching"], cwd=at, capture_output=True, text=True, stdin=subprocess.DEVNULL); out = r.stdout + r.stderr
+    r = subprocess.run(["blood", "test", "app.d_watch_tests", "--all-reaching", "--release"], cwd=at, capture_output=True, text=True, stdin=subprocess.DEVNULL); out = r.stdout + r.stderr
 finally:
     for f, t in before.items(): (app / f).write_text(t)
 m = re.search(r"passed=(\d+) failed=(\d+) skipped=\d+ refused=(\d+)", out)
-if not m or m[3] != "0" or int(m[1]) + int(m[2]) != (len(wanted) + 1) * len(parts): sys.exit("it does not run:\n" + out[-3000:])
+# What is refused of other packages of the workspace is no matter of these.
+ours = re.findall(r"(?m)^refused app\.d_watch_tests\..*", out)
+if ours: sys.exit("it does not run:\n" + "\n".join(x for x in ours if "same as above" not in x)[:3000])
+# A test of another file that stands on this one's functions may be among them.
+if not m or int(m[1]) + int(m[2]) < (len(wanted) + 1) * len(parts): sys.exit("it does not run:\n" + out[-3000:])
 fell = {}
 for k, i in re.findall(r"(?m)^app\.d_watch_tests\.fault (\d+) part (\d+) .*\n  fail", out): fell.setdefault(int(k), []).append(int(i) + 1)
 if 0 in fell: sys.exit(f"the whole one fails: {fell[0]}")

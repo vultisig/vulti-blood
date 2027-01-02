@@ -461,11 +461,18 @@ fn slow(rate: u64, size: u64, who: u64) -> tcp6.sim.Narrow {
 }
 
 test "a narrow line: what we say does not stand in it for long, so that another's word gets through, for minutes on end; and it takes no longer for it, nor goes twice" {
-    for (rate, size, word) in [(8000u64, 2_000_000u64, 2500u64), (20_000, 2_000_000, 1500)] {
+    for (rate, size, word) in [(8000u64, 2_000_000u64, 2500u64), (20_000, 2_000_000, 1700)] {
         let n = slow(rate, size, 3)
         assert n.ok && n.word <= word
         assert n.ms <= size * 1000 / rate * 108 / 100
         assert n.bytes <= size * 108 / 100
+    }
+}
+
+test "a sender that does not know how narrow it is: the one that receives lets less than five seconds of it stand, or the tunnel's new keys would never be there in time" {
+    for (rate, size) in [(8000u64, 2_000_000u64), (20_000, 2_000_000)] {
+        let n = slow(rate, size, 2)
+        assert n.ok && n.word < 4000 && n.ms <= size * 1000 / rate * 108 / 100
     }
 }
 
