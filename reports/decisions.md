@@ -1270,3 +1270,5 @@ The owner, as the Mac agent reports it: "it should be 27.1"; and here: "It's 202
 - The phrase never replaces the picture: no file opens by a phrase alone. "Same device" is real protection: the phrase, or what comes of it, lies in the device's secure storage and is released by Touch ID or the passcode. The phrase is set at the start. Vaults on several devices are to be covered too.
 - Onboarding, one for all platforms: two things are exported, the picture key and the backup, with the automatic backup offered there. No QR code. The phrase is set on the way and not exported.
 - First a short design and pictures of the pages, which the owner sees before anything is built into a release. It changes how backups are protected: a cryptographer reads it before it is on by default. What exists stays readable.
+
+**123 (the owner, 2 January 2027):** two phones at one watch: "i really doubt a user would share a watch with another person, so forget that". Not built, not tested further; a lost ask there ends at the QR page as today.

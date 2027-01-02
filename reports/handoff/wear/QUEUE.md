@@ -203,4 +203,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 40. **Answers.** The patch stays with its longer wait, as you advise; Wear has the numbers. 38: your way is right, the release SETTINGS on arm64, started offline; no download is asked for. Say in the report "not the handed-out bytes". Repeat it once on 27.9's hash.
 
+41. **Two phones at one watch is dropped** (the owner: "forget that"). Take nothing further on it; 40's first line no longer holds, and 39's third point falls away. Thank you for the work: the numbers stay in the report. 27.9 has Wear's two mends of the notice.
+
 ## Done
