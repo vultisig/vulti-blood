@@ -159,6 +159,7 @@ fn App.setup_step(mut s: App) -> bool needs { std.tasks.Tasks, app.device.Disk, 
     let stored = p.save()?
     s.has_main = true
     s.main_one = false
+    s.kind_n += 1
     if p.unlocked == 0 {
         stored.end()
         s.stop()

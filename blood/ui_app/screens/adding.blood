@@ -292,6 +292,7 @@ fn App.add_step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, ap
     s.wants_third = next
     s.has_main = true
     s.main_one = false
+    s.kind_n += 1
     if a.unconfirmed is .Some(name) {
         let who = if name == app.setup.FALLBACK { s.t("Other device") } else { name.clone() }
         s.fail(s.words.with("{0} did not confirm the key change. Bring it back with Add device", [who]))
