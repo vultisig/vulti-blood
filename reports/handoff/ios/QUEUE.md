@@ -1502,3 +1502,33 @@ simulator, iPhone-like build, test vault; once each.
 - The simulator's own ways, the same with 26.9: the watch gets no newer app by itself (put on by `simctl`), and after an install on the phone iOS says for a while that the watch has no app. The phone then does not ask the watch, and says "Your watch didn't answer". Seen 3 times with 27.7, each gone once the watch app was put on again.
 - **Not run on 27.7:** AutoFill and share, the gold vault after the way back, swipe-away before the update, a restart of the simulator, a file opened from Files, an otpauth link that starts the app. While the app runs, such a link went to Apple's Passwords, which is the system's choice there. The simulator has no Secure Enclave, no check of a lower number, no arm64_32.
 - 99 and 110, the phone's build: 27.6 was built and signed from 74d067a48 and stopped at the last check (arm64_32's core), a false alarm mended since; it is not for installing. 27.7 waits for the owner's word. Nothing was installed on a phone.
+
+**27.7's list is through (105, 108, 111, 115), 113, 109 (a), 114. 2 January, 11:10 here. Simulators alone, made-up vaults; nothing was put on a phone or a watch.**
+
+*27.7 over 26.9, what was left:*
+- The second vault after the way back (26.9 at 5407.1): 21 of 21 logins and the save that had waited, by its CSV.
+- The simulator restarted with 27.7 over 26.9: page drawn, both vaults. 26.9 swiped away, then 27.7 over it: drawn.
+- AutoFill in Safari: Face ID, a login made in 26.9 found by its site and filled, name and password right.
+- Share in Safari: site and address taken, a new login with a made password saved ("Saved. Joins the vault at next unlock."), and it was in the list after the next unlock.
+- Files: the app names no file types of its own, so nothing opens it from Files. Its own picker to Files took the picture key and saved the CSV.
+- 115's order: 27.7 over 26.9, opened, swiped away, started by an otpauth link: the link arrives ("Unlock to finish adding the code."). Home, opened again, Home: now a session of ours is kept. 26.9 at 5407.1 over it: page drawn, both vaults on the page (not unlocked in this turn). 27.7 again: drawn.
+- NOT done: the phone's name as another device shows it. The other device of this vault is a watch, and the watch app has no list of devices. It needs a second phone or a Mac in the vault.
+
+*113 (a):* the profile of the app in 103's build: com.apple.developer.associated-domains yes; com.apple.developer.networking.HotspotConfiguration yes.
+*113 (b):* over 26.9's session, started by a link: the options of willFinishLaunchingWithOptions hold no keys. At UISceneWillConnect: configuration.delegateClass SwiftUI.AppSceneDelegate, name nil, scene.delegate an instance of it, the notification's userInfo nil; our willConnectToSession is not called. The link is lost, and so at every later start by a link (3 of 3) until one swipe in the switcher. After the swipe: delegateClass Scene, name "one", willConnect with 1 link.
+
+*109 (a), head 1, d706b89a8: YES.* Xcode built it, Release for iphoneos, UNSIGNED (the project and build steps of iphone.sh without signing, its checks by hand), 27.8 (5408), no watch app. check.sh at v26.9 faults 0; stripped.py 4 programs, none with names; setup-codes and privacy no faults; no /Users/ in any file. 22,744,196 bytes in 43 files against 29,368,658 for 27.6 built the same way; main program 15,472,120 against 22,088,024. In a simulator build of the same commit, over 27.7: starts; unlocks by the picture key, 21 of 21 and both later saves; AutoFill finds and fills; Share opens and finds.
+*Seen there, not followed up:* the login shared from http://localhost:8127/ is in the vault with that address, but AutoFill and Share on that very page don't offer it ("Saved for other sites named like localhost", another login). A joined save for an ordinary site is offered. So perhaps only an address with a port or without https. Not tried in 26.9.
+
+*114, bytes of Assets.car (actool alone, iphoneos, 17.4, --target-device iphone):*
+
+| | as now | --optimization space |
+|---|---|---|
+| red AppIcon.icon | 4,518,664 | 3,698,952 |
+| gold Assets.xcassets | 141,784 | 69,400 |
+| gold, iPad too | 265,688 | 120,920 |
+
+The built app's own holds six pictures of 1024 x 1024, ARGB, lzfse: phone and pad each light 900,738, dark 870,941, tinted 474,658; 16 more entries of 236 to 517 bytes. The gold one holds one picture a device: 123,557 (lzfse), with space 51,169 (zip). The two gold pictures were read out of both catalogues: 0 of 1,048,576 pixels differ; the loose 60 pixel file is the same byte for byte. **The smallest that looks the same: gold with `--optimization space`, 69,400.** Gold as now is 4.4 MB less already, without a line.
+
+*110:* ios/lab/check.sh on d94caeb58 with XcodeGen 2.49.0 and vulti at v26.9: faults 0. Nothing built or signed: it waits for the owner's yes. The earlier commit was never built.
+
