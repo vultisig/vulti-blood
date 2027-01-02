@@ -138,7 +138,7 @@ fn answer(mut s: app.App, mut g: Guest, m: app.link.In) needs { app.device.Disk,
             g.end()
             s.stop()
             s.rest()
-            if g.was.is_some() || app.member.ship().is_some() { said_ended(mut s) } else { left(mut s) }
+            if g.was.is_some() || app.member.ship().is_some() { said_ended(mut s); s.notice = s.t(ONCE_MORE) } else { left(mut s) }
         }
         "share_package" => {
             g.named = m.texts("blobs")
@@ -162,6 +162,8 @@ pub fn theirs(s: app.App) -> Option<app.member.Ship> { if s.sharing.ship.is_some
 pub fn has_theirs(s: app.App) -> bool { s.sharing.ship.is_some() || s.sharing.apart.is_some() }
 
 pub const ASIDE: str = "{0}'s device says that nothing is shared any more. It is asked again."
+/// At a scan: this device said who it was. The next one begins as a new one.
+pub const ONCE_MORE: str = "Scan the code once more."
 /// A device of the owner's said that it is ended. One word can be wrong: that device may be behind, or have looked in the wrong place. So nothing is found or listed from
 /// here on, but nothing goes yet; they are asked again at once. It comes back with what an open one of them has for it (`is_back`), and goes when it is said again a day
 /// later (`app.member.is_final`), or when its time is over (`app.member.aside_over`).
@@ -260,6 +262,7 @@ pub fn land(mut s: app.App, t: Took) needs { app.device.Disk, app.link.Link } fa
     s.sharing.joining.from = t.from.clone()
     s.sharing.joining.joined = t.joined
     s.sharing.joining.lost = t.lost
+    if t.joined { s.notice = "" }
     // The owner took them in before it sent the package; when this device moves, they went with the old one.
     let _ = app.member.delivered(s.sharing.joining.sent, s.now)
     app.member.found_at(s.sharing.joining.route, s.sharing.joining.side.pin, s.now)

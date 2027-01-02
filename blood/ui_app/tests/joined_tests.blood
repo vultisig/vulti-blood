@@ -101,8 +101,11 @@ test "a share code scanned by another person's app: what is shared is there for 
         assert set(mut t.a, s3)
         share(mut t, true)
         assert ship(t.c).is_none() && found(t.c, "oak.example") == "" && t.c.w.s.sharing.apart.is_some() && t.c.w.s.screen.kind() == "locked" && state(t.a).members.is_empty()
+        assert t.c.seen().contains("Scan the code once more.")
         share(mut t, true)
         assert state(t.a).members.len() == 1 && state(t.a).members[0].id != first && t.c.w.s.sharing.apart.is_none() && found(t.c, "oak.example") == "oak.example x Test-1!amber shared;"
+        t.c.w.send(.Done)
+        assert !t.c.seen().contains("Scan the code once more.")
         t.end()
     } catch { e => why(e) } }
 }
