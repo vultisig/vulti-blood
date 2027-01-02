@@ -39,9 +39,9 @@ fn is_save(unlocked: u64, record: [u8]) -> bool fails { app.call.Fault } {
 
 /// What a run of parts retires before its time. `entries`: what would take the last version of an entry here. `saves`: saves that the vault has not taken in; while there is
 /// one, the vault is not read anew from what came. `of`: the vault. `counted`: `left` changes are still to come. `at`: when something came last; `asked`: when it was asked
-/// what is lacking, for it was quiet; `more`: something came after that. `unread`: it is from a locked device, which cannot put what is deleted last. `marked`: each part
+/// what is lacking, for it was quiet; `more`: something came after that, and `brought`: a record that was not here. `unread`: it is from a locked device, which cannot put what is deleted last. `marked`: each part
 /// says whether more follow, so no other message ends the run.
-pub struct Early { of: u64 = 0, entries: Vec<Vec<u8>> = [], saves: Vec<Vec<u8>> = [], counted: bool = false, left: u64 = 0, at: u64 = 0, asked: u64 = 0, more: bool = false, unread: bool = false, marked: bool = false }
+pub struct Early { of: u64 = 0, entries: Vec<Vec<u8>> = [], saves: Vec<Vec<u8>> = [], counted: bool = false, left: u64 = 0, at: u64 = 0, asked: u64 = 0, more: bool = false, brought: bool = false, unread: bool = false, marked: bool = false }
 pub fn Early.on(e: Early, s: app.App) -> bool { (e.unread || !e.saves.is_empty()) && s.open.there() && e.of == s.open.unlocked }
 pub fn Early.any(e: Early) -> bool { e.unread || !e.saves.is_empty() || !e.entries.is_empty() }
 
@@ -88,7 +88,7 @@ pub fn in_time(mut e: Early, unlocked: u64, log: u64, m: app.link.In, delta: [u8
     if entries is .Some(x) { e.entries.push(x.clone()) }
     if saves is .Some(x) { e.saves.push(x.clone()) }
     e.at = now
-    e.more = e.asked != 0
+    if e.asked != 0 { e.more = true; if brings(log, delta)? { e.brought = true } }
     (rest, last)
 }
 /// What came while the vault was locked. An entry of which nothing came says that the change was cut; then no save is retired by it either. What is left out comes again.
@@ -109,20 +109,40 @@ pub fn settle(mut e: Early, unlocked: u64, log: u64, vault: u64) fails { app.cal
     for d in saves { let _ = app.beside.apply(log, vault, d)? }
     for d in entries { let _ = app.beside.apply(log, vault, timely(unlocked, log, d, true)?.0)? }
 }
-/// A message that is no part of a log came: it stands behind the last one, if nobody said which that is.
-pub fn Early.is_over(e: Early) -> bool { e.any() && !e.marked }
-/// What `more` says of a part that others follow: of an open device, and of a locked one.
+/// What a device says behind the parts of its log, by the same queue. What goes past that queue, such as a scan or an ask for a code, may come between two parts.
+const BEHIND: [str; 11] = ["fp", "summary", "sketch", "changed", "log_summary", "log_more", "log_sketch", "log_fp", "blob_have", "blob_want", "activity_have"]
+fn is_behind(t: str) -> bool { for x in BEHIND { if x == t { return true } }; false }
+/// More is to come for certain: a part said so, or not all that was counted is here.
+fn Early.goes_on(e: Early) -> bool { e.marked || e.counted && e.left > 0 }
+/// Whether that message of another kind ends the run.
+pub fn Early.is_over(e: Early, t: str) -> bool { e.any() && !e.goes_on() && is_behind(t) }
+/// What `more` says of a part that others follow: that what is deleted comes last, or that it may be among the records.
 pub const OPEN: u64 = 1
 pub const LOCKED: u64 = 2
-const QUIET: u64 = 3
+const QUIET: u64 = 10
 const ANSWER: u64 = 30
-/// What is to be done with a run of which nothing more comes, and nobody said that it has ended.
+/// What is to be done with a run of which nothing came for a while. It is never taken as whole by that alone: what is lacking is asked, and it is whole when that brings no
+/// record that was not here. One that goes on for certain asks nothing. `busy`: a message is here in part, or a first sync is under way.
 pub enum Waits { No, Ask, Whole, Gone }
-pub fn Early.waits(e: Early, now: u64) -> Waits {
-    if !e.any() || now < e.at + QUIET { return .No }
-    if e.asked == 0 { return .Ask }
-    if e.more { return .Whole }
-    if now < e.asked + ANSWER { .No } else { .Gone }
+pub fn Early.waits(e: Early, now: u64, busy: bool) -> Waits {
+    if !e.any() || busy { return .No }
+    let since = std.num.max(e.at, e.asked)
+    if e.goes_on() || e.asked != 0 && !e.more { return if now < since + ANSWER { .No } else { .Gone } }
+    if now < since + QUIET { return .No }
+    if e.asked == 0 || e.brought { .Ask } else { .Whole }
+}
+pub fn Early.ask(mut e: Early, now: u64) { e.asked = now; e.more = false; e.brought = false }
+/// Whether it has a record that the log lacks.
+fn brings(log: u64, delta: [u8]) -> bool fails { app.call.Fault } {
+    let ids = app.auto.ids_of(app.summary_of(log)?)
+    let here: std.Set<str> = std.Set.new()
+    for t in ids.records { here.insert(t.clone()) }
+    for t in ids.retired { here.insert(t.clone()) }
+    for t in app.link.read(delta)?.texts("records") {
+        let b = try { std.enc.hex_decode_vec(t)? } catch { std.Malformed { .. } => continue }
+        if !here.contains(app.beside.record_id(b)) { return true }
+    }
+    false
 }
 
 /// The open vault gets a part of another device's log. What may go in now.

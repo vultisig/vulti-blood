@@ -356,12 +356,18 @@ long change: what is deleted goes with the records~app/flow.blood~s/^        ret
 long change: whatever is retired goes in at once~app/core/aside.blood~s/^    if entries.is_empty() \&\& saves.is_empty() { return/    if true { return/~parts in the order of the log, and the link
 long change: a save that was settled is not kept for the end~app/core/aside.blood~s/^    for d in saves { let _ = app.beside.apply(log, vault, d)? }$//~a save that was settled and its login deleted
 long change: it is read between the parts~app/flow.blood~s/^pub fn App.is_half(s: App) -> bool {.*$/pub fn App.is_half(_s: App) -> bool { false }/~a save that was settled and its login deleted
-long change: nobody asks when it is quiet~app/core/aside.blood~s/^    if e.asked == 0 { return .Ask }$/    if e.asked == 0 { return .No }/~a save that was settled and its login deleted
+long change: nobody asks when it is quiet~app/core/aside.blood~s/^    if e.asked == 0 || e.brought { .Ask } else/    if e.asked == 0 || e.brought { .No } else/~a save that was settled and its login deleted
 long change: what came to a locked device goes in as it is~app/core/beside.blood~s/app.aside.of_inbox(unlocked, s.log, rest)?/rest/~a locked device gets the first part
 long change: a whole one that came to a locked device counts as cut~app/core/aside.blood~s/^    if entries.is_some() { rest } else { delta.to_vec() }$/    rest/~a long change came whole while the vault was locked
 long change: a locked device sends it in the order of the log~app/flow.blood~s/^    if parts.len() < 2 || !is_any_retired(parts)? { return parts.to_vec() }$/    if true { return parts.to_vec() }/~a locked device sends what is retired behind
 long change: marked parts are read at once~app/core/aside.blood~s/^    if more == LOCKED { e.unread = true }$//~a locked device sends its parts marked
-long change: another message ends a marked run~app/core/aside.blood~s/{ e.any() \&\& !e.marked }/{ e.any() }/~says more follow and sends something else
+long change: another message ends a marked run~app/core/aside.blood~s/^fn Early.goes_on(e: Early) -> bool { e.marked ||/fn Early.goes_on(e: Early) -> bool {/~says more follow and sends something else
+long change: slow parts are asked for~app/core/aside.blood~s/^    if e.goes_on() || e.asked != 0/    if e.asked != 0/~marked parts that come slowly
+long change: whatever comes after a question ends it~app/core/aside.blood~s/^    if e.asked == 0 || e.brought { .Ask }/    if e.asked == 0 { .Ask }/~parts that say nothing of those behind them
+long change: half a minute counts from the question~app/core/aside.blood~s/^    let since = std.num.max(e.at, e.asked)$/    let since = e.asked/~marked parts that come slowly
+long change: any message ends it~app/core/aside.blood~s/ \&\& is_behind(t) }$/ }/~parts that say nothing of those behind them
+long change: a vault not read yet sends in the order of the log~app/flow.blood~s/{ return if first { all } else { retired_last(all)? } }$/{ return all }/~a vault that is not read yet sends
+long change: a vault not read yet marks its parts as one that is~app/flow.blood~s/{ app.aside.OPEN } else { app.aside.LOCKED } }$/{ app.aside.OPEN } else { app.aside.OPEN } }/~a vault that is not read yet sends
 long change: which part is the last is not heard~app/core/aside.blood~s/^    app.link.one(m, "last") || e.counted/    e.counted/~a locked device sends its parts marked
 aside: not in a session~app/core/auto.blood~s/^    let rest = app.aside.take(mut s, delta)?$/    let rest = delta.to_vec()/~a change that comes from another device before its login
 aside: not over a link~app/flow.blood~s/let rest = app.aside.take(mut s, d)?$/let rest = d.clone()/~a change that comes from another device before its login

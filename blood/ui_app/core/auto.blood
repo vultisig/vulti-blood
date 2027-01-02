@@ -629,7 +629,7 @@ fn one(mut s: app.App, move given: Run) -> Run needs { std.tasks.Tasks, app.devi
             let .Some(got) = move came else { break }
             let m = move got
             defer m.wipe()
-            if r.early.is_over() && m.t() != "records" { early_ends(s, mut r)? }
+            if r.early.is_over(m.t()) { early_ends(s, mut r)? }
             step(mut s, mut r, m)?
             if n == 15 { s.more = true }
         }
@@ -1145,7 +1145,7 @@ fn send_parts(s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } f
     for i in 0..parts.len() {
         let m = app.link.message("records")
         m.log("delta", parts[i])
-        if i + 1 == parts.len() { m.num("last", 1) } else { m.num("more", if open { app.aside.OPEN } else { app.aside.LOCKED }) }
+        if i + 1 == parts.len() { m.num("last", 1) } else { m.num("more", if open { app.more_of(s, false) } else { app.aside.LOCKED }) }
         r.ch.send(move m)?
     }
 }
@@ -1181,9 +1181,9 @@ fn took_part(mut s: app.App, mut early: app.aside.Early, m: app.link.In) needs {
 fn early_waits(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     if !r.early.any() { return }
     if !opened(s) { r.early = app.aside.Early {}; return }
-    match r.early.waits(s.now) {
+    match r.early.waits(s.now, r.ch.is_partly()) {
         .No => (),
-        .Ask => { r.early.asked = s.now; r.said = .None; announce(mut s, mut r)? }
+        .Ask => { r.early.ask(s.now); r.said = .None; announce(mut s, mut r)? }
         .Whole => early_ends(s, mut r)?,
         .Gone => r.early = app.aside.Early {},
     }

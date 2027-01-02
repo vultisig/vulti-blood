@@ -172,11 +172,11 @@ test "a save that was settled and its login deleted within a long change: it sta
                 let parts = if how == "log order" || how == "then quiet" { in_log_order(t.a, had, 1 << 19)? } else { app.in_order(t.a.w.s, all, how == "retired first")? }
                 assert parts.len() > 2
                 for p in parts { sends(mut t, mut l, p)?; b_waits(mut t, 2); assert missing(t.b) == 0 }
-                if how == "then quiet" { assert t.b.w.s.is_half(); b_waits(mut t, 2); assert t.b.w.s.is_half() && ambers(t.b) == 1 }
+                if how == "then quiet" { assert t.b.w.s.is_half(); b_waits(mut t, 9); assert t.b.w.s.is_half() && t.b.w.s.flow.early.asked != 0 && ambers(t.b) == 1 }
                 // The link is A's again: it says what stands behind the parts, or answers.
                 let old = std.mem.replace(mut t.a.w.s.flow, move l)
                 old.end()
-                t.pass(12)
+                t.pass(30)
                 let (n, w) = (ambers(t.b), pending(t.b))
                 if n != 0 || w != 0 || t.b.w.s.is_half() || ambers(t.a) != 0 || pending(t.a) != 0 || new_ones(t.b) != MANY || missing(t.b) != 0 { std.sys.Stdio.eprintln("$how, $save: $n again, $w wait, new ${new_ones(t.b)}, missing ${missing(t.b)}, half ${t.b.w.s.is_half()}"); assert false }
                 assert app.fetching.changes(app.parts_for(t.a.w.s.open.stored.log, summary(t.b))?[0])? == 0
@@ -305,7 +305,7 @@ test "a change of a few records: all but the activity goes first and in one delt
     } catch { e => why(e) } }
 }
 
-test "a device that says more follow and sends something else: the change is not taken as whole, and the other one asks" {
+test "a device that says more follow and sends something else: the change is not taken as whole" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let (t, had, link) = changed(2, "update")?
         errdefer app.auto_tests.Three.end(move t)
@@ -318,12 +318,95 @@ test "a device that says more follow and sends something else: the change is not
             t.b.turn(t.wire)
             assert t.b.w.s.is_half() && missing(t.b) == 0 && ambers(t.b) == 1
         }
-        b_waits(mut t, 4)
-        assert t.b.w.s.is_half() && t.b.w.s.flow.early.asked != 0
+        b_waits(mut t, 15)
+        assert t.b.w.s.is_half() && t.b.w.s.flow.early.asked == 0
         let old = std.mem.replace(mut t.a.w.s.flow, move l)
         old.end()
         t.pass(12)
         assert ambers(t.b) == 0 && pending(t.b) == 0 && missing(t.b) == 0 && new_ones(t.b) == MANY && !t.b.w.s.is_half()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// A part with what it says of those behind it: 0, nothing; and some seconds.
+fn says(mut t: app.auto_tests.Three, mut link: app.Flow, p: [u8], more: u64, last: bool, seconds: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let d = app.link.message("delta")
+    d.log("delta", p)
+    if last { d.num("last", 1) } else if more != 0 { d.num("more", more) }
+    provide { app.link.Wire(t.wire, "Mac A") } { link.ch.send(move d)? }
+    b_waits(mut t, seconds)
+}
+
+test "marked parts that come slowly: the run ends with the last, and nobody asks; when nothing has come for half a minute it ends without it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for save in ["update", "discard"] {
+            for (apart, all_come) in [(8u64, false), (15, true), (25, true)] {
+                let (t, had, link) = changed(2, save)?
+                errdefer app.auto_tests.Three.end(move t)
+                let l = move link
+                let parts = app.in_order(t.a.w.s, app.parts_for(t.a.w.s.open.stored.log, had)?, true)?
+                assert parts.len() > 2
+                let asked = t.b.w.s.flow.sketches.asked
+                for i in 0..parts.len() - 1 {
+                    says(mut t, mut l, parts[i], app.aside.OPEN, false, apart)?
+                    assert t.b.w.s.is_half() && has_save(t.b) && missing(t.b) == 0 && t.b.w.s.flow.early.asked == 0
+                }
+                if all_come {
+                    says(mut t, mut l, parts[parts.len() - 1], 0, true, 2)?
+                    assert ambers(t.b) == 0 && pending(t.b) == 0 && new_ones(t.b) == MANY
+                } else {
+                    b_waits(mut t, 29 - apart)
+                    assert t.b.w.s.is_half() && has_save(t.b)
+                    b_waits(mut t, 3)
+                    assert has_save(t.b)
+                }
+                assert !t.b.w.s.is_half() && missing(t.b) == 0 && t.b.w.s.flow.sketches.asked == asked
+                t.end()
+            }
+        }
+    } catch { e => why(e) } }
+}
+
+test "parts that say nothing of those behind them, in the order of the log: what goes past the queue does not end the run; slow ones neither, and it is asked until nothing new comes" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let (t, had, link) = changed(2, "discard")?
+        errdefer app.auto_tests.Three.end(move t)
+        let l = move link
+        let parts = in_log_order(t.a, had, 1 << 19)?
+        assert parts.len() > 2
+        for i in 0..parts.len() {
+            says(mut t, mut l, parts[i], 0, false, 1)?
+            provide { app.link.Wire(t.wire, "Mac A") } { l.ch.send(app.link.message("denied"))? }
+            b_waits(mut t, 13)
+            assert t.b.w.s.is_half() && has_save(t.b) && missing(t.b) == 0 && t.b.w.s.flow.early.asked != 0
+        }
+        let old = std.mem.replace(mut t.a.w.s.flow, move l)
+        old.end()
+        t.pass(30)
+        assert !t.b.w.s.is_half() && ambers(t.b) == 0 && pending(t.b) == 0 && missing(t.b) == 0 && new_ones(t.b) == MANY
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a vault that is not read yet sends a long change as a locked device does" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let (t, had, link) = changed(2, "update")?
+        errdefer app.auto_tests.Three.end(move t)
+        let l = move link
+        let was = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(t.b.w.s.open.stored.log, mut out))?
+        let all = app.parts_for(t.a.w.s.open.stored.log, had)?
+        assert app.more_of(t.a.w.s, false) == app.aside.OPEN
+        t.a.w.s.open.behind = true
+        assert app.in_order(t.a.w.s, all, true)? == all && app.more_of(t.a.w.s, true) == app.aside.OPEN && app.more_of(t.a.w.s, false) == app.aside.LOCKED
+        let parts = app.in_order(t.a.w.s, all, false)?
+        assert parts == app.retired_last(all)? && parts.len() > 2
+        for n in 0..parts.len() + 1 { assert shown_after(t.a, was, parts, n)? == MANY }
+        for i in 0..parts.len() {
+            let last = i + 1 == parts.len()
+            says(mut t, mut l, parts[i], app.aside.LOCKED, last, 2)?
+            assert t.b.w.s.is_half() == !last
+        }
+        assert ambers(t.b) == 0 && pending(t.b) == 0 && missing(t.b) == 0 && new_ones(t.b) == MANY
         t.end()
     } catch { e => why(e) } }
 }

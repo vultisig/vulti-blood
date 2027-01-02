@@ -554,6 +554,8 @@ pub fn clean(name: str) -> str {
 /// `blood`: the other end is this app, not a released one, which does not say `p` in a `hello` or a `finish`.
 pub struct Channel { sid: str = "", host: bool = false, blood: bool = false, session: u64 = 0, sent: u64 = 0, got: u64 = 0, assembling: Vec<u8> = [], expected: u64 = 0, pieces: bool = false, sketches: bool = false, takes_first: bool = false, raw: bool = false, packs: bool = false, queues: bool = false, waits: Vec<Out> = [], files: Vec<Out> = [], file: Option<(str, Vec<u8>)> = .None, salt: Vec<u8> = [], many: Vec<app.lanes.Many> = [], early: Vec<Vec<u8>> = [] }
 
+/// A message is here in part.
+pub fn Channel.is_partly(c: Channel) -> bool { c.expected != 0 }
 pub fn Channel.there(c: Channel) -> bool { !c.sid.is_empty() }
 /// Both sides have shown who they are, and what is said is sealed: by one session, or by those of several ways.
 pub fn Channel.stands(c: Channel) -> bool { c.session != 0 || !c.many.is_empty() }

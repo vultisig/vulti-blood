@@ -612,10 +612,12 @@ fn App.run_ends(mut s: App) fails { app.call.Fault } {
     if move std.mem.replace(mut s.flow.has, .None) is .Some(had) { s.flow.has = .Some(with_theirs(had, start, summary_of(s.open.stored.log)?)) }
     if all_told { s.flow.told = s.log_version() }
 }
+/// Seconds without anything in which a first sync is no longer waited for.
+const STALLED: u64 = 60
 fn App.run_waits(mut s: App) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
-    match s.flow.early.waits(s.now) {
+    match s.flow.early.waits(s.now, s.flow.ch.is_partly() || s.flow.fetch.on() && s.now < s.flow.early.at + STALLED) {
         .No => (),
-        .Ask => { s.flow.early.asked = s.now; s.send_summary()? }
+        .Ask => { s.flow.early.ask(s.now); s.send_summary()? }
         .Whole => s.run_ends()?,
         .Gone => s.flow.early = app.aside.Early {},
     }
@@ -676,7 +678,8 @@ pub fn in_order(s: App, parts: [Vec<u8>], first: bool) -> Vec<Vec<u8>> fails { a
     let all = parts.to_vec()
     let few = all.len() == 1
     if all.is_empty() || few && all[0].len() <= SMALL { return all }
-    if !s.open.shows_all()? { return all }
+    // Not read yet: which records are deleted is not known, as on a locked device.
+    if !s.open.shows_all()? { return if first { all } else { retired_last(all)? } }
     let waits = those_waiting(s)?
     if few { return if waits.is_empty() { small_first(s.open.unlocked, all[0])? } else { all } }
     // A first sync has nothing retired: it goes as it is.
@@ -698,6 +701,8 @@ pub fn in_order(s: App, parts: [Vec<u8>], first: bool) -> Vec<Vec<u8>> fails { a
     }
     out
 }
+/// What such a part says of those behind it.
+pub fn more_of(s: App, first: bool) -> u64 { if first || (try { s.open.shows_all()? } catch { app.call.Fault { .. } => false }) { app.aside.OPEN } else { app.aside.LOCKED } }
 /// What waits for the owner, as it stands in the parts: what one would be sent that has all but that.
 fn those_waiting(s: App) -> std.Set<str> fails { app.call.Fault } {
     let those: std.Set<str> = std.Set.new()
@@ -1077,7 +1082,7 @@ fn App.answer_sketch(mut s: App, theirs: [u8]) needs { app.link.Link } fails { a
         let d = app.link.message("delta")
         d.log("delta", parts[i])
         if i == 0 { d.num("n", n) }
-        if i + 1 == parts.len() { d.num("last", 1) } else { d.num("more", app.aside.OPEN) }
+        if i + 1 == parts.len() { d.num("last", 1) } else { d.num("more", more_of(s, s.flow.ch.takes_first)) }
         s.flow.ch.send(move d)?
     }
     let first = !std.mem.replace(mut s.flow.sketches.heard, true)
@@ -1156,7 +1161,7 @@ fn App.push_change(mut s: App) needs { app.link.Link } fails { app.call.Fault } 
         for i in 0..parts.len() {
             let d = app.link.message("delta")
             d.log("delta", parts[i])
-            if i + 1 == parts.len() { d.num("last", 1) } else { d.num("more", app.aside.OPEN) }
+            if i + 1 == parts.len() { d.num("last", 1) } else { d.num("more", more_of(s, s.flow.ch.takes_first)) }
             s.flow.ch.send(move d)?
         }
         s.flow.sketches.moved = s.now
@@ -1183,7 +1188,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
     let t = m.t()
     s.synced_at = s.now
     // What is no part of a log stands behind the last one.
-    if t != "delta" && s.flow.early.is_over() { s.run_ends()? }
+    if t != "delta" && !s.flow.fetch.on() && s.flow.early.is_over(t) { s.run_ends()? }
     if t == "changed" { s.send_summary()? }
     else if t == "blob_have" || t == "blob_want" || t == "blob" || t == "blob_none" { s.file_message(m)? }
     else if t == "fp" {
@@ -1210,7 +1215,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         for i in 0..parts.len() {
             let d = app.link.message("delta")
             d.log("delta", parts[i])
-            if i + 1 == parts.len() { d.num("last", 1) } else { d.num("more", app.aside.OPEN) }
+            if i + 1 == parts.len() { d.num("last", 1) } else { d.num("more", more_of(s, s.flow.ch.takes_first)) }
             s.flow.ch.send(move d)?
         }
         s.flow.has = .Some(summary_of(s.open.stored.log)?)
@@ -1226,7 +1231,8 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         let (now, last) = app.aside.in_time(mut s.flow.early, s.open.unlocked, s.open.stored.log, m, rest, s.now)?
         let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(s.open.stored.log, s.open.stored.vault, now, mut out))?
         if last { app.aside.settle(mut s.flow.early, s.open.unlocked, s.open.stored.log, s.open.stored.vault)? }
-        // What waits beside the log is not waited for.
+        // What waits beside the log is not waited for, nor what is retired and is kept until the run has ended.
+        if s.flow.fetch.on() && !s.flow.fetch.counted && s.flow.early.any() { s.flow.fetch.came([x.0.clone() for x in app.link.read(d)?.members("retired")]) }
         if s.flow.fetch.on() && !s.flow.fetch.counted { for b in s.sharing.aside.records { let id = app.beside.record_id(b); s.flow.fetch.ids.retain { x => x != id } } }
         if move std.mem.replace(mut s.flow.has, .None) is .Some(had) { s.flow.has = .Some(with_theirs(had, start, summary_of(s.open.stored.log)?)) }
         s.flow.sketches.moved = s.now
