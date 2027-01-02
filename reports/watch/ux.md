@@ -90,3 +90,5 @@ A page where something is wrong has all four, or it isn't released: what is wron
 8. **The share** is read after all of these and wiped after the answer. Every vault alike, the field and the pages too.
 
 Tests, each with a broken copy: switch off; off the wrist; locked; too far; PIN; do-not-disturb; still arm; the 13th; two refused; no buzz; the field missing, with older phones and watches both ways; a code not shown by this phone; the same trace for every vault; [Lock] and [Undo].
+
+**The walk before it is released,** ten minutes, a real pair, a test vault, a test build: ten tries each at arm's length, 3 m, the next room with the door shut, another floor; five with the arm still, five in bedtime mode. Next room and floor: never open. Still arm and bedtime: the notice every time. A touch between the places sets the number per hour back. The test build's log holds place, strength or distance, yes or no, nothing else, and is gone at the end. Again after any change to the strength or the nearby check.
