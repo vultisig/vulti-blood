@@ -29,7 +29,7 @@ fn adding(mut s: app.App, to: str, row: str) needs { ui.WindowHost } {
     let was = s.screen.clone()
     for (os, kind) in [(app.os.Os.Ios, "iphone"), (app.os.Os.Android, "android")] {
         s.words.os = os
-        for (start, there, trouble, name) in [(true, false, 0u8, "start"), (false, false, 0u8, "searching"), (false, true, 0u8, "asked"), (false, false, 32u8, "off")] {
+        for (start, there, trouble, name) in [(true, false, 0u8, "start"), (false, false, 0u8, "searching"), (false, true, 0u8, "asked")] {
             s.screen = .System { screen: if start { .WatchStart } else { .WatchAdd } }
             s.system.watch.reachable = there
             s.system.watch.trouble = trouble
@@ -39,6 +39,76 @@ fn adding(mut s: app.App, to: str, row: str) needs { ui.WindowHost } {
     s.system.watch.reachable = true
     s.system.watch.trouble = 0
     s.screen = was
+}
+
+/// What is in the way of adding one, and a no to it.
+fn needs(mut s: app.App, to: str) needs { ui.WindowHost } {
+    let was = s.screen.clone()
+    for (os, kind) in [(app.os.Os.Ios, "iphone"), (app.os.Os.Android, "android")] {
+        s.words.os = os
+        let all: Vec<(str, bool, bool, u8, bool)> = if os == .Ios { [("pair", false, false, 0u8, false), ("install", true, false, 0, false)] } else { [("pair", false, true, 64u8, false), ("bluetooth", false, true, 32, false), ("allow", true, true, 16, false), ("allow-after-a-no", true, true, 16, true)] }
+        for (name, paired, installed, trouble, denied) in all {
+            s.screen = .System { screen: .WatchStart }
+            s.system.watch.paired = paired; s.system.watch.installed = installed; s.system.watch.trouble = trouble; s.system.watch.reachable = false
+            s.system.wrist.denied = denied
+            shoot(mut s, "$to/$kind-no-watch-$name", app.draw)
+        }
+        s.system.wrist.denied = false
+        s.system.watch.paired = true; s.system.watch.installed = true; s.system.watch.trouble = 0
+        s.screen = .Failed { why: s.t("Denied") }
+        s.system.wrist.add_again = true
+        shoot(mut s, "$to/$kind-a-no-to-adding", app.draw)
+        s.system.wrist.add_again = false
+    }
+    s.system.watch.reachable = true
+    // The offer after an unlock.
+    for (os, kind, name) in [(app.os.Os.Ios, "iphone", "Apple Watch"), (app.os.Os.Android, "android", "Galaxy Watch")] {
+        s.words.os = os
+        s.screen = .System { screen: .WatchOffer { name: name.clone() } }
+        shoot(mut s, "$to/$kind-offer", app.draw)
+        s.screen = .System { screen: .WatchOffer { name: "" } }
+        shoot(mut s, "$to/$kind-offer-again", app.draw)
+    }
+    s.screen = was
+}
+
+/// Before the vault is open: none of these says that a watch helps.
+test "pictures of the locked pages" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, ui.WindowHost } { try {
+        let to = std.sys.Env.var("VULTI_PICTURES") ?? ""
+        if to.is_empty() || ui.host_capabilities().is_empty() { return }
+        for (os, kind) in [(app.os.Os.Ios, "iphone"), (app.os.Os.Android, "android")] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let w = app.d_watch_tests.Wrist.new()?
+            defer w.end()
+            app.d_watch_tests.ready(mut t, os, mut w)?
+            app.two_tests.do(mut t.a, .Size { info: ui.WindowInfo { w: W, h: H } })
+            // The lock's flight draws the sign until it lands.
+            t.a.wave.live = false
+            shoot(mut t.a, "$to/$kind-locked-home", app.draw)
+            w.mute = true
+            app.d_watch_tests.get(mut t, "cobalt.example")
+            app.d_watch_tests.go(mut t, mut w, 2)?
+            shoot(mut t.a, "$to/$kind-locked-card", app.draw)
+            t.a.drop_found()
+            t.a.fields[app.GET].value = ""
+            app.two_tests.do(mut t.a, .Sharing { msg: .Inbox })
+            app.d_watch_tests.go(mut t, mut w, 2)?
+            shoot(mut t.a, "$to/$kind-locked-inbox", app.draw)
+            app.two_tests.do(mut t.a, .Sharing { msg: .InboxDone })
+            app.two_tests.do(mut t.a, .AskUnlock)
+            shoot(mut t.a, "$to/$kind-the-name", app.draw)
+            // The picture key from the asking's page, with the name kept.
+            t.a.typed[app.NAME].set("pictures")
+            app.two_tests.do(mut t.a, .Submit)
+            app.d_watch_tests.go(mut t, mut w, 4)?
+            app.two_tests.do(mut t.a, .System { msg: .Watch { msg: .Picture } })
+            shoot(mut t.a, "$to/$kind-picture-key", app.draw)
+            app.two_tests.do(mut t.a, .Done)
+            t.end()
+        }
+    } catch { e => app.devices_tests.told(e) } }
 }
 
 test "pictures of the watch's pages" {
@@ -51,6 +121,7 @@ test "pictures of the watch's pages" {
         app.d_watch_tests.state(mut t, 7)
         app.two_tests.do(mut t.a, .Size { info: ui.WindowInfo { w: W, h: H } })
         adding(mut t.a, to, "three")
+        needs(mut t.a, to)
         t.lock()
         adding(mut t.a, to, "two")
         for (os, kind) in [(app.os.Os.Ios, "iphone"), (app.os.Os.Android, "android")] {
@@ -78,11 +149,6 @@ test "pictures of the watch's pages" {
             app.d_watch_tests.stands_at(mut t.a, .Tap, false)
             t.a.screen = .VaultName { create: false }
             shoot(mut t.a, "$to/$kind-before-the-check", app.draw)
-            // Step 2, drawn alone.
-            t.a.screen = .System { screen: .WatchOffer { name: if os == .Ios { "Apple Watch" } else { "Galaxy Watch" } } }
-            shoot(mut t.a, "$to/$kind-offer", app.draw)
-            t.a.screen = .System { screen: .WatchOffer { name: "" } }
-            shoot(mut t.a, "$to/$kind-offer-again", app.draw)
         }
         // The smallest phone.
         app.two_tests.do(mut t.a, .Size { info: ui.WindowInfo { w: 320.0, h: 548.0 } })

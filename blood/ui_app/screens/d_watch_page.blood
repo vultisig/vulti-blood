@@ -26,6 +26,8 @@ pub struct WatchPage {
     code_shown: bool = false
     /// What was in the way at the last ask that had an answer: the page stays at that while the next ask is under way.
     was: app.wrist.Miss = .Nothing
+    /// It took the link for an ask after the last one was over.
+    held: bool = false
     /// The phone knows by itself that its watches have no part that fits this vault's keys.
     left_out: bool = false
     /// The watch has to be set up again: offered by itself once the vault is open.
@@ -33,11 +35,13 @@ pub struct WatchPage {
     /// The app is not in front: nothing of the page moves.
     hidden: bool = false
 }
-fn WatchPage.anew(mut p: WatchPage) { p.code_shown = false; p.was = .Nothing; p.left_out = false }
+fn WatchPage.anew(mut p: WatchPage) { p.code_shown = false; p.was = .Nothing; p.held = false; p.left_out = false }
 /// An ask came to nothing (`watch_says`).
 fn page_heard(mut s: app.App) {
     let miss = s.system.watch.phone[0].miss
-    if miss is .Far | .Closed | .NotWorn | .Locked { s.system.wrist.page.was = miss }
+    s.system.wrist.page.held = false
+    // Held to another press is nothing in the way: it is asked again at once.
+    if s.system.watch.phone[0].why == "press" { s.system.wrist.page.was = .Nothing } else if miss is .Far | .Closed | .NotWorn | .Locked { s.system.wrist.page.was = miss }
 }
 
 /// What the page shows. When the watch is asked, asked again and given up, the engine and d_watch.blood decide (`seeks_on`, `Phone.may_ask`); here it is only put into a line.
@@ -54,23 +58,28 @@ pub fn watch_stand(s: app.App) -> WatchStand {
 fn hand_cause(s: app.App) -> Option<WatchStand> {
     let p = s.system.watch.phone[0]
     if p.why == "wrist" || p.why == "locked" || p.why == "silent" { return .Some(word_stand(p.why)) }
-    if p.miss is .Nothing | .NoLink | .NoAnswer {
+    if p.miss is .Nothing | .NoLink | .NoAnswer && !notice_stands(s) {
         if s.system.wrist.off == .NotWorn { return .Some(.Worn) }
         if s.system.wrist.off == .Locked { return .Some(.Locked) }
     }
     .None
 }
+/// Its notice stands now, for this ask: it took the link since the last one was over, and waits for its wearer. That wins over what was in the way before.
+fn notice_stands(s: app.App) -> bool {
+    let w = s.system.wrist
+    let p = s.system.watch.phone[0]
+    w.both && w.page.held && p.held && p.noticed && !p.spent && p.may_ask()
+}
+/// What is in the way of adding a watch and of asking one is the same, and is said in the same words.
+fn need_stand(x: Need) -> WatchStand { match x { .Nothing => .None, .Allow => .Refused, .Bluetooth => .Bluetooth, .Pair => .Unpaired, .Install => .Missing } }
 /// What is known to be in the way, also while the watch is still asked.
 fn known_cause(s: app.App) -> Option<WatchStand> {
     let w = s.system.watch
     if s.system.wrist.page.left_out { return .Some(.Old) }
-    if w.trouble & 32 != 0 { return .Some(.Bluetooth) }
-    if w.trouble & 16 != 0 { return .Some(.Refused) }
-    if w.trouble & 64 != 0 { return .Some(.Unpaired) }
-    // An iPhone alone knows these of its watch.
+    // An iPhone alone knows by itself that none is paired, or has no Vulti; an Android phone gives a reason (`trouble`).
     let alone = !w.here && s.words.os == .Ios && !w.connecting
-    if alone && !w.paired { return .Some(.Unpaired) }
-    if alone && !w.installed { return .Some(.Missing) }
+    let need = watch_need(s)
+    if need != .Nothing && (w.trouble != 0 || alone) { return .Some(need_stand(need)) }
     if hand_cause(s) is .Some(x) { return .Some(x) }
     if !w.here {
         // No notice may go for this press.
@@ -94,6 +103,8 @@ fn said_cause(s: app.App) -> Option<WatchStand> {
     let asks = p.miss is .NoAnswer | .Checking && page.was != .Nothing
     let miss = if asks { page.was } else { p.miss }
     let radio: Option<WatchStand> = if s.system.watch.saw == 3 { .Some(.Bluetooth) } else if s.system.watch.saw == 2 { .Some(.Refused) } else { .None }
+    // It held to another press, or was asked as its app went: nobody has to do anything, and it is asked again in a moment.
+    if p.why == "press" { return .Some(.Asking) }
     // Its wearer pressed already, and that press stands.
     if miss == .Far && !(p.held && p.spent) { return .Some(radio ?? .Far) }
     if p.held {
@@ -113,17 +124,16 @@ fn said_cause(s: app.App) -> Option<WatchStand> {
         _ => .None
     }
 }
-/// THE ONE PLACE for the watch's own word (`Phone.why`), of a watch that was reached and gives nothing. "closed" and "press" of one whose notice stands are no answer: that is
-/// `Tap`. "over": nobody answered its notice. "silent": nobody answered three of them there, and it shows none for a while. No word, or one that this phone does not know, is an older watch
+/// THE ONE PLACE for the watch's own word (`Phone.why`), of a watch that was reached and gives nothing. "press": it held to another press, and is asked again at once. "over": nobody answered its notice. "silent": nobody answered three of them there, and it shows none for a while. No word, or one that this phone does not know, is an older watch
 /// app's. Of these it is asked again once Vulti is opened there; off the wrist, or locked, once it is worn and unlocked.
 pub fn word_stand(why: str) -> WatchStand {
-    if why == "wrist" { .Worn } else if why == "locked" { .Locked } else if why == "far" { .Far } else if why == "no" { .Declined } else { .Open }
+    if why == "wrist" { .Worn } else if why == "locked" { .Locked } else if why == "far" { .Far } else if why == "no" { .Declined } else if why == "press" { .Asking } else { .Open }
 }
 /// Whether the watch is asked, or looked for, with nothing pressed.
 fn tries_on(s: app.App) -> bool { s.system.wrist.both || s.system.wrist.later }
 /// The asking is over. To do on the watch what it waited for brings nothing any more: it is asked again by a press alone, and the page says that.
 fn last_cause(s: app.App) -> WatchStand {
-    if known_cause(s) is .Some(x) { return if x is .Open | .Worn | .Locked | .WearUnlock | .Far { .Nobody } else { x } }
+    if known_cause(s) is .Some(x) { return if x is .Asking | .Open | .Worn | .Locked | .WearUnlock | .Far { .Nobody } else { x } }
     let w = s.system.wrist
     let k = s.system.watch
     // An Apple Watch's notice stood for its two minutes: that its app is closed says nothing of the way to it.
@@ -157,8 +167,8 @@ pub fn asks_again(x: WatchStand) -> bool { x == .Nobody || x == .Away }
 fn needs_name(s: app.App, x: WatchStand) -> bool { (asks_again(x) || x == .Declined || x == .Unknown) && !s.name_held() }
 fn mends_by(s: app.App, x: WatchStand) -> app.Msg { if needs_name(s, x) { .AskUnlock } else { .System { msg: .Watch { msg: .Mend } } } }
 fn stand_runs(x: WatchStand) -> bool { x == .Asking || x == .Tap }
-fn mend(mut s: app.App) {
-    let x = watch_stand(s)
+fn mend(mut s: app.App) { let x = watch_stand(s); mend_as(mut s, x) }
+fn mend_as(mut s: app.App, x: WatchStand) {
     match x {
         .Bluetooth => s.todo.push(.System { work: .Bluetooth { pair: false } })
         .Refused => s.todo.push(.System { work: .AppSettings })

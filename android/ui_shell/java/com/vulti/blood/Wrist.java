@@ -11,7 +11,10 @@ import android.bluetooth.le.AdvertiseCallback;
 import android.bluetooth.le.AdvertiseData;
 import android.bluetooth.le.AdvertiseSettings;
 import android.bluetooth.le.BluetoothLeAdvertiser;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
@@ -81,6 +84,8 @@ final class Wrist {
     private int vain;
     /** The link that is up was let go for another phone. */
     private boolean let;
+    /** Hears of a pairing and of Bluetooth's switch while a page waits for a watch; else null. */
+    private BroadcastReceiver looks;
 
     private Wrist(Context c) { app = c; manager = c.getSystemService(BluetoothManager.class); }
 
@@ -92,7 +97,7 @@ final class Wrist {
 
     // ------------------------------------------------------------------ Blood asks
 
-    static final byte TURN = 1, SAY = 2, ADVERTISE = 3, WAIT = 4, NEXT = 5, CALL = 6, ONCE = 7, LET_GO = 8, NOTE = 9;
+    static final byte TURN = 1, SAY = 2, ADVERTISE = 3, WAIT = 4, NEXT = 5, CALL = 6, ONCE = 7, LET_GO = 8, NOTE = 9, LOOK = 10;
     static byte[] ask(Context c, Main m, byte[] a, byte[] b) {
         Wrist w = of(c);
         if (w == null || a.length == 0) return null;
@@ -111,6 +116,8 @@ final class Wrist {
             case CALL: if (a[1] != 2 || Main.plain) w.call(a[1] != 0); return new byte[0];
             // The watch waits for another phone's ask.
             case LET_GO: w.letGo(); return new byte[0];
+            // A page waits for a watch to be paired or allowed, in front.
+            case LOOK: w.look(a[1] == 1, ByteBuffer.wrap(b).getLong()); return new byte[0];
             // Two moments of an unlock, for their times alone: no name, no vault.
             case NOTE: android.util.Log.i("Vulti", a[1] == 1 ? "watch: pressed" : "watch: answered"); return new byte[0];
             case NEXT: synchronized (w) { return w.events.poll(); }
@@ -122,6 +129,7 @@ final class Wrist {
     private boolean meant(long who, boolean ends) {
         if (ends) {
             synchronized (this) { if (owner != who) return false; owner = 0; }
+            looked();
             return true;
         }
         synchronized (this) {
@@ -134,6 +142,7 @@ final class Wrist {
             adding = asked = asking = false;
             vain = 0;
         }
+        looked();
         drop();
         synchronized (this) { events.clear(); }
         return true;
@@ -204,6 +213,31 @@ final class Wrist {
             // Under the lock: two threads come here, and the later word must be the last one in the queue too. Else the app takes a link that is up for none.
             put(STATE, now);
         }
+    }
+
+    /** How it stands, now and at each change that Android tells of. A permission changes in its Settings alone, and then the app comes to the front again: this is asked anew. */
+    private void look(boolean on, long who) {
+        if (!on) { looked(); return; }
+        synchronized (this) {
+            if (owner != who) return;
+            if (looks == null) {
+                IntentFilter f = new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED);
+                f.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
+                f.addAction(BluetoothDevice.ACTION_CLASS_CHANGED);
+                BroadcastReceiver r = new BroadcastReceiver() {
+                    @Override public void onReceive(Context c, Intent i) { new Thread(Wrist.this::state, "vulti-bluetooth-state").start(); }
+                };
+                // The system's own words alone: no other app can send them.
+                app.registerReceiver(r, f);
+                looks = r;
+            }
+        }
+        state();
+    }
+    private void looked() {
+        BroadcastReceiver was;
+        synchronized (this) { was = looks; looks = null; }
+        if (was != null) app.unregisterReceiver(was);
     }
 
     private void turn(boolean want, boolean adds, Main m) {

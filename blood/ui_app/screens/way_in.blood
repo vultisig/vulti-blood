@@ -1082,6 +1082,8 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             notice(s, mut v, "laptopcomputer.and.iphone", s.t(title), s.t(hint), "Add device", !s.sharing.busy && (third || s.key_share != 0), .AddDevice, "Not now", .NotNow, c)
         },
         .RestoreOffer => if s.sharing.restoring.is_some() { draw_restore(s, mut v, c) } else { draw_backup_import(s, mut v, c) },
+        // A watch that was not added: once more, by a press.
+        .Failed { why } if app.system.can_ask_again(s) => notice(s, mut v, "xmark.circle.fill", why, "", "Ask again", true, .System { msg: .Watch { msg: .Add } }, "Done", .Done, c),
         .Failed { why } => notice(s, mut v, "xmark.circle.fill", why, "", "Done", true, .Done, "", .Done, c),
         .Hosting => draw_code_for(s, mut v, "Scan with your other device", c),
         .Finished { title, hint } => notice(s, mut v, "checkmark.circle.fill", title, hint, "Done", true, .Done, "", .Done, c),

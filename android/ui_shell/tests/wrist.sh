@@ -38,6 +38,10 @@ s/events.removeIf(e -> e\[0\] == HEARD);//
 s/if (!d.getAddress().equals(prefs().getString(LAST, null))) prefs/prefs/
 s/if (a\[3\] == 1) w.forget();//
 s/remove(ONCE_ASKED)/clear()/
+s/app.registerReceiver(r, f);//
+s/if (was != null) app.unregisterReceiver(was);//
+s/f.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);//
+s/            if (owner != who) return;$//
 s/        quiet(0, null);//
 s/if (adds \&\& !adding) said = null;//
 F
@@ -74,15 +78,21 @@ put('android.content.Context', '''public class Context { public static final int
     public final android.bluetooth.BluetoothManager m = new android.bluetooth.BluetoothManager(); public final android.content.pm.PackageManager p = new android.content.pm.PackageManager();
     public final SharedPreferences prefs = new SharedPreferences(); public final java.util.Set<String> given = java.util.concurrent.ConcurrentHashMap.newKeySet();
     public <T> T getSystemService(Class<T> c) { return c.cast(m); } public android.content.pm.PackageManager getPackageManager() { return p; }
+    public final java.util.Map<BroadcastReceiver, IntentFilter> hear = new java.util.concurrent.ConcurrentHashMap<>();
+    public Intent registerReceiver(BroadcastReceiver r, IntentFilter f) { hear.put(r, f); return null; } public void unregisterReceiver(BroadcastReceiver r) { if (hear.remove(r) == null) throw new IllegalArgumentException(); }
+    public void tell(String what) { hear.forEach((r, f) -> { if (f.all.contains(what)) r.onReceive(this, new Intent()); }); }
     public int checkSelfPermission(String s) { return given.contains(s) ? 0 : -1; } public Object getContentResolver() { return null; }
     public SharedPreferences getSharedPreferences(String n, int i) { return prefs; } public android.content.pm.ApplicationInfo getApplicationInfo() { return new android.content.pm.ApplicationInfo(); } }''')
+put('android.content.Intent', 'public class Intent {}')
+put('android.content.BroadcastReceiver', 'public abstract class BroadcastReceiver { public abstract void onReceive(Context c, Intent i); }')
+put('android.content.IntentFilter', 'public class IntentFilter { public final java.util.Set<String> all = new java.util.HashSet<>(); public IntentFilter(String s) { all.add(s); } public void addAction(String s) { all.add(s); } }')
 put(B + 'BluetoothManager', 'public class BluetoothManager { public final BluetoothAdapter a = new BluetoothAdapter(); public BluetoothAdapter getAdapter() { return a; } }')
-put(B + 'BluetoothAdapter', '''public class BluetoothAdapter { public volatile boolean on = true; public final java.util.Set<BluetoothDevice> bonded = new java.util.LinkedHashSet<>();
+put(B + 'BluetoothAdapter', '''public class BluetoothAdapter { public static final String ACTION_STATE_CHANGED = "switch"; public volatile boolean on = true; public final java.util.Set<BluetoothDevice> bonded = new java.util.LinkedHashSet<>();
     public final android.bluetooth.le.BluetoothLeAdvertiser v = new android.bluetooth.le.BluetoothLeAdvertiser();
     public boolean isEnabled() { return on; } public java.util.Set<BluetoothDevice> getBondedDevices() { return bonded; } public android.bluetooth.le.BluetoothLeAdvertiser getBluetoothLeAdvertiser() { return v; } }''')
 put(B + 'BluetoothClass', '''public class BluetoothClass { final int m; public BluetoothClass(int m) { this.m = m; } public int getMajorDeviceClass() { return m; }
     public static class Device { public static class Major { public static final int WEARABLE = 1792, UNCATEGORIZED = 7936; } } }''')
-put(B + 'BluetoothDevice', '''public class BluetoothDevice { final String at; final int major; public volatile boolean answers; public final java.util.concurrent.atomic.AtomicInteger tried = new java.util.concurrent.atomic.AtomicInteger();
+put(B + 'BluetoothDevice', '''public class BluetoothDevice { public static final String ACTION_BOND_STATE_CHANGED = "bond", ACTION_CLASS_CHANGED = "class"; final String at; final int major; public volatile boolean answers; public final java.util.concurrent.atomic.AtomicInteger tried = new java.util.concurrent.atomic.AtomicInteger();
     public volatile BluetoothSocket last; public volatile java.util.UUID service;
     public BluetoothDevice(String a, int m) { at = a; major = m; } public String getAddress() { return at; } public BluetoothClass getBluetoothClass() { return new BluetoothClass(major); }
     public BluetoothSocket createRfcommSocketToServiceRecord(java.util.UUID u) throws java.io.IOException { service = u; return new BluetoothSocket(this); } }''')
@@ -118,6 +128,7 @@ public class WristTest {
     static void turn(boolean on, boolean adds, boolean none) { turn(who, on, adds, none, false); }
     static void turn(long who, boolean on, boolean adds, boolean none, boolean ends) { Wrist.ask(c, m, new byte[] {1, (byte) (on ? 1 : 0), (byte) (adds ? 1 : 0), (byte) (none ? 1 : 0), (byte) (ends ? 1 : 0)}, ByteBuffer.allocate(8).putLong(who).array()); }
     static void once() { Wrist.ask(c, m, new byte[] {7}, new byte[0]); }
+    static void look(long who, boolean on) { Wrist.ask(c, m, new byte[] {10, (byte) (on ? 1 : 0)}, ByteBuffer.allocate(8).putLong(who).array()); }
     static void call(boolean on) { Wrist.ask(c, m, new byte[] {6, (byte) (on ? 1 : 0)}, new byte[0]); }
     static byte[] next() { return Wrist.ask(c, m, new byte[] {5}, new byte[0]); }
     static byte[] event(int ms) throws Exception { for (int i = 0; i <= ms; i += 5) { byte[] e = next(); if (e != null) return e; Thread.sleep(5); } return null; }
@@ -214,6 +225,13 @@ public class WristTest {
         is(event(50) == null, "nothing left"); is("01".equals(c.prefs.last), "still its watch");
         Place.own = true; c.prefs.once = true; turn(false, false, true); is("01".equals(c.prefs.last) && !c.prefs.once, "in the released app's place its watch stays"); Place.own = false;
         turn(false, false, true); is(c.prefs.last == null, "the vault has none: forgotten"); int k = c.prefs.writes; turn(false, false, true); is(c.prefs.writes == k, "once");
+        // A page waits for a watch: each change is told, no watch is tried, and nothing is heard once it is over or the app behind.
+        who = 12; c.m.a.bonded.remove(watch); turn(false, false); while (event(150) != null) { } int tries = watch.tried.get(), h = c.hear.size();
+        look(11, true); is(c.hear.size() == h, "another app's page"); c.m.a.bonded.add(watch); c.tell("bond"); is(event(100) == null, "nobody waits"); c.m.a.bonded.remove(watch);
+        look(who, true); look(who, true); is(c.hear.size() == 1, "heard once"); while (event(100) != null) { }
+        c.m.a.bonded.add(watch); c.tell("bond"); state(2 | 4, "paired"); c.m.a.on = false; c.tell("switch"); state(4 | 32, "switched off"); c.m.a.on = true; c.tell("switch"); state(2 | 4, "and on");
+        look(who, false); is(c.hear.isEmpty(), "over"); c.given.remove("connect"); look(who, true); state(2 | 4 | 16, "in front again, and not allowed any more"); c.given.add("connect");
+        turn(who, false, false, false, true); is(c.hear.isEmpty(), "the app ended"); is(watch.tried.get() == tries, "no watch was tried");
         System.out.println("wrist: " + checks + " checks, 0 wrong");
         System.exit(0);
     }

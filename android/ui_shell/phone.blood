@@ -191,6 +191,8 @@ pub fn wrist_turn(who: u64, on: bool, adds: bool, none: bool, ends: bool = false
 pub fn wrist_say(message: [u8]) needs { Java } { let _ = asked(WATCH, [2], message) }
 pub fn wrist_advertise(token: [u8]) needs { Java } { let _ = asked(WATCH, [3], token) }
 pub fn wrist_wait(ms: u64) needs { Java } { let _ = asked(WATCH, [4], big(ms)) }
+/// A page waits for the phone to have a watch: what the system says of it is told as it changes, and at once; or no longer.
+pub fn wrist_look(who: u64, on: bool) needs { Java } { let _ = asked(WATCH, [10, if on { 1 } else { 0 }], big(who)) }
 /// "Nearby devices", for a watch that another phone added; once for as long as the vault has one.
 pub fn wrist_once() needs { Java } { let _ = asked(WATCH, [7], []) }
 /// This link is another phone's to have: closed, and not looked for again for a minute unless somebody asks here.

@@ -96,6 +96,8 @@ pub struct Wrist {
     typing: bool = false, checked: bool = false
     /// A watch was being added on the page before this one, which says why it was not.
     add_again: bool = false
+    /// Android said no to seeing the watch already, and may not ask again: its Settings are left.
+    denied: bool = false
     /// It was looked for until the end.
     unfound: bool = false
     /// The last ask was refused on the watch: the page says so in place of "didn't answer".
@@ -174,9 +176,10 @@ fn on_watch(mut s: app.App, m: WatchMsg) {
         .Start => if takes_watch(s) && s.can_add_device() && s.screen == (app.Screen.System { screen: .AddChoice }) {
             s.path = []
             s.screen = .System { screen: .WatchStart }
+            s.system.wrist.denied = false
             start_round(mut s)
         }
-        .Add => if can_add_watch(s) && (s.screen == .Unlocked || at_offer(s) || can_ask_again(s) || s.screen == (app.Screen.System { screen: .WatchStart })) { s.path = []; s.todo.push(.System { work: .AddWatch }) }
+        .Add => press_add(mut s)
         .Phone => if to_watch_app(s) && s.screen is .System { screen } { if screen == .WatchStart || screen == .WatchAdd { s.todo.push(.System { work: .WatchApp }) } }
         .Again => if s.screen == .Hosting { if watch_over(s) { s.todo.push(.System { work: .AskWatchAgain }) } } else if s.screen is .System { screen } { if screen is .CodeOpen { .. } { s.todo.push(.System { work: .AskWatchAgain }) } else if screen is .WatchLater { .. } { add_at_setup(mut s) } }
         .Picture => if to_picture(s) { picture_instead(mut s) }
@@ -209,6 +212,24 @@ pub fn watch_need(s: app.App) -> Need {
 /// A page is on that waits for the system to have a watch: as long as it is, and whenever the app comes to the front with it, the phone's shell looks again whether one is paired and
 /// may be reached. Nothing of the watch is called or asked for it.
 pub fn looks_for_watch(s: app.App) -> bool { s.screen == (app.Screen.System { screen: .WatchStart }) && watch_need(s) != .Nothing }
+/// Something is to be done before, and the page's one button does it. What Android asks by itself as the adding goes on needs nothing before.
+fn needs_hand(s: app.App) -> bool { let need = watch_need(s); need != .Nothing && (need != .Allow || s.system.wrist.denied) }
+/// The one button of each page that adds a watch: what is in the way, one after the other, and then the adding itself.
+fn press_add(mut s: app.App) {
+    let start = s.screen == (app.Screen.System { screen: .WatchStart })
+    if start && needs_hand(s) { mend_as(mut s, need_stand(watch_need(s))); return }
+    if can_ask_again(s) && watch_need(s) != .Nothing {
+        // It failed for that: the page that says it, and sees it change.
+        to_need(mut s)
+        return
+    }
+    if can_add_watch(s) && (s.screen == .Unlocked || at_offer(s) || can_ask_again(s) || start) { s.path = []; s.todo.push(.System { work: .AddWatch }) }
+}
+fn to_need(mut s: app.App) {
+    s.system.wrist.denied = watch_need(s) == .Allow
+    s.system.wrist.add_again = false
+    s.screen = .System { screen: .WatchStart }
+}
 /// Adding it came to nothing, a no on the watch too: "Ask again" stands on that page, and is `WatchMsg.Add`. Never by itself.
 pub fn can_ask_again(s: app.App) -> bool { s.system.wrist.add_again && s.open.there() && s.screen is .Failed { .. } && can_add_watch(s) }
 
@@ -445,10 +466,13 @@ fn watch_failed(mut s: app.App, e: app.call.Fault) needs { app.link.Link } {
     // `FailureText`: whoever does not answer in time is not found.
     let why = if e.why == "Timed out" { s.t("Other device not found") } else { s.t(s.said(e)) }
     let adding = !s.system.wrist.adding.is_empty()
+    // The system keeps the watch away: no failure, but the page that says so and has the button for it.
+    let barred = adding && s.system.wrist.adding[0].way == .Watch && s.system.watch.trouble != 0
     // At setup the vault is there and open: its step again. A no says nothing more.
     if s.system.wrist.setup { s.stop(); s.screen = .System { screen: .WatchLater { why: if e.why == "Denied" { "" } else { why } } }; return }
     s.fail(why)
     s.system.wrist.add_again = adding && s.open.there()
+    if barred && s.open.there() { to_need(mut s) }
 }
 /// The other device of a run that is over hears of it.
 fn end_left(mut s: app.App) needs { app.link.Link } {
@@ -961,7 +985,8 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
             s.system.wrist.counted = true
             s.screen = .System { screen: .WatchOpened { title: s.words.with("Unlocked with {0} ({1})", [name.clone(), if near == "uwb" { "UWB" } else { "Bluetooth" }]) } }
         }
-        .Held => { if s.system.watch.phone[0].noticed { count_notice(mut s) }; beside_held(mut s) }
+        // It takes the link anew, and holds what it is asked: a watch that was off, or locked, is so no more once that ask stands (`notice_stands`).
+        .Held => { s.system.wrist.page.held = true; if s.system.watch.phone[0].noticed { count_notice(mut s) }; beside_held(mut s) }
         // A late one too: it is not asked again for this press.
         // "Declined" stands on the page where the watch said a no. One that ended the ask with no word is not asked again for this press either, and the page says what comes next.
         .Refused => {
@@ -1105,14 +1130,34 @@ fn draw_waiting(s: app.App, mut v: ui.View<app.Msg>, title: str, hint: str, c: a
             ui.kit.spinner(mut v, "busy", 32.0, c.primary)
             app.look.guide(mut v, s.t(title), s.t(hint), c)
         } else { app.intro_guide(s, mut v, s.t(title), s.t(hint), c) }
-        if s.screen == (app.Screen.System { screen: .WatchAdd }) || s.screen == (app.Screen.System { screen: .WatchStart }) { watch_app_button(s, mut v, c) }
+        if s.screen == (app.Screen.System { screen: .WatchAdd }) { watch_app_button(s, mut v, c) }
         app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
     }
 }
 fn draw_watch_add(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { let (title, hint) = watch_step(s); draw_waiting(s, mut v, title, hint, c) }
 
+/// What is in the way: one line, how, and the one button that mends it.
+fn draw_need(s: app.App, mut v: ui.View<app.Msg>, need: Need, c: app.look.Ink) {
+    let ios = s.words.os == .Ios
+    let title = stand_line(need_stand(need))
+    let (hint, does) = match need {
+        .Allow => ("Allow Nearby devices for Vulti in Android's Settings", "Open Settings")
+        .Bluetooth => ("", "Turn on")
+        .Pair => if ios { ("Pair one in the Watch app first", "Open Watch app") } else { ("Pair one in your watch's app first", "Pair a watch") }
+        .Install => ("In the Watch app, press Install next to Vulti under Available Apps. It may be inside Apps.", "Open Watch app")
+        .Nothing => ("", "Continue")
+    }
+    app.page(s, mut v, 24.0) { mut v =>
+        if s.intro() == .None { app.look.badged(mut v, "applewatch", s.t(title), s.t(hint), c) } else { app.intro_guide(s, mut v, s.t(title), s.t(hint), c) }
+        v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            app.say_button(s, mut v, "need", does, .Primary, true, c, .System { msg: .Watch { msg: .Add } })
+            app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
+        }
+    }
+}
 /// Add watch: what is to be done first. It changes while the page is on.
 fn draw_watch_start(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    if needs_hand(s) { draw_need(s, mut v, watch_need(s), c); return }
     let (step, line, ready) = watch_first(s)
     // One thing to do, and no button to go on: it does by itself. Beside a watch that helps there is one (`start_round`).
     if s.words.os == .Ios && !(s.system.watch.installed && one_helps(s)) { draw_waiting(s, mut v, step, line, c); return }
@@ -1130,11 +1175,9 @@ fn draw_watch_start(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         }
     }
 }
-/// What comes first, how, and whether the watch can be added now. Android asks for "Nearby devices" once it goes on.
+/// With nothing in the way (`needs_hand`): what comes first, how, and whether there is a button to go on. Android asks for "Nearby devices" once it goes on.
 fn watch_first(s: app.App) -> (str, str, bool) {
     let android = s.words.os == .Android
-    if !can_add_watch(s) { return ("No watch is paired with this phone", if android { "Pair one in your watch's app first" } else { "Pair one in the Watch app first" }, false) }
-    if s.system.watch.trouble & 32 != 0 { return ("Turn on Bluetooth", "", false) }
     if !android {
         if s.system.watch.installed && one_helps(s) { return ("Open Vulti on your new watch", "Close it on the other one", s.system.watch.here) }
         let (step, line) = watch_step(s)
