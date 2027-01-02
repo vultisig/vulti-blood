@@ -82,3 +82,10 @@ A watch that was removed on a device opens nothing any more, as in the released 
 - The watch takes it only in front, and only from a device in that share's own list of owners. It deletes the copy of the pins, then the share, answers `bye`, and says "Removed on <phone>".
 - What it could do wrong: a device of the vault makes the watch forget its share, which a removal does to it anyway. Nothing is given out.
 - About half a day for both sides, with tests. A new message, so the security session reads it first.
+
+## Automatic backup, and a new folder with nothing in it
+
+Whether the vault changed since its last backup is told by its entries alone: the newest change among them, and how many there are (`state` and `changed` in `core/backup.blood`).
+
+- A new empty folder is neither, so it starts no automatic backup, and no line asks for one. It goes into the next backup that is written for another reason. Nothing else waits for it, and no login or file is missing.
+- **Not done: folders counted as well.** The mark in the vault's slot has three numbers, which the released app reads too; a fourth wants a look at what that app makes of it.
