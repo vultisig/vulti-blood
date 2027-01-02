@@ -37,6 +37,8 @@ def at(which): return Project(d / which / "xcode/VultiBlood.xcodeproj/project.pb
 p = at("without"); app = p.named("PBXNativeTarget", "VultiBlood")
 ok("the app's target", app); ok("WatchSeam.m is compiled", any("WatchSeam.m" in f for f in p.files(app))); ok("no watch without one", not p.named("PBXNativeTarget", "VultiWatch"))
 ok("three frameworks", all(f"-framework {f}" in p.t for f in ("WatchConnectivity", "CoreBluetooth", "NearbyInteraction")))
+ok("what nothing reaches is left out", all("DEAD_CODE_STRIPPING = YES;" in s for s in p.settings(app)))
+ok("Release leaves out local names too", sum("-Wl,-x -Wl,-deduplicate" in s for s in p.settings(app)) == 1 and all("$(VB_SMALLER)" in s for s in p.settings(app)))
 for which, id_, team in (("with", "org.vulti.blood", "243DQ8379V"), ("other", "org.example.one", "TEAM123456"), ("upgrade", "org.vulti.blood.upgrade", "243DQ8379V")):
     p = at(which); app, w = p.named("PBXNativeTarget", "VultiBlood"), p.named("PBXNativeTarget", "VultiWatch")
     ok(f"{which}: the watch's target", w)
