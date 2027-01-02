@@ -1490,6 +1490,7 @@ test "Cancel, Lock, the other way and the app left take the notice back at once 
             heard(mut t, app.WATCH_HEARD, message(6, [0u8; 16], std.bytes.of_str(body)))
             for _ in 0..8 { kind(mut t, 7); go(mut t, mut w, 5, 1000)? }
             assert has(seen(mut t.a), "AXHeading $head") && app.system.watch_do(t.a) == line && w.asked("cosign_unlock") == n
+            assert t.a.system.watch.phone[0].why == (if body.contains("yes") || body.len() < 3 { "" } else { body.split("\"")[3] })
             do(mut t, .Done)
             go(mut t, mut w, 3, 300)?
         }
@@ -1527,7 +1528,7 @@ test "what is in the way on the watch, as it says it; an older one's word is as 
             w.more = more.clone()
             unlock(mut t)
             go(mut t, mut w, 5, 200)?
-            assert app.system.watch_do(t.a) == says && t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "", code: true } }) && has(seen(mut t.a), "AXHeading Searching for your watch…")
+            assert app.system.watch_do(t.a) == says && t.a.system.watch.phone[0].why == more && t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "", code: true } }) && has(seen(mut t.a), "AXHeading Searching for your watch…")
             // That is done: the next ask opens it, with nothing pressed here.
             w.refuses = false
             go(mut t, mut w, 20, 300)?
