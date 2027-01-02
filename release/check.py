@@ -231,6 +231,8 @@ class Look:
             # The std's own files on every host; the store's name, which follows the compiler's binary too, where the pin is of that host.
             if said.get("std_sources") != pins["BLOOD_STD_SOURCES"]: self.faults.append(f"{p}: the std is not the pinned compiler's own ({said.get('std_sources', 'not said')[:40]})")
             elif said.get("host") == "Linux x86_64" and said["std"] != pins["BLOOD_STD_KEY"]: self.faults.append(f"{p}: another compiler than the pinned one built the std store ({said['std'][:40]})")
+        # A program for the web or for a watch has the text's own mark nowhere, with the text and without it: what it was built with has to say so.
+        if "blood" in said and said.get("crash_text") != ("in it" if self.platform == "wear" else "none"): self.faults.append(f"{p}: crash text: {said.get('crash_text', 'not said')} (release/lib.sh)")
         if "toolkit" in said and not os.environ.get("VB_REHEARSAL") and said["toolkit"] != pins["BLOOD_UI"]: self.faults.append(f"{p}: the toolkit is not the pinned one ({said['toolkit'][:50]})")
         # The C compilers, linkers and other tools the platform's script named (lib.sh vb_made_by): each one's bytes are some pin's.
         sums = {v for k, v in pins.items() if k.endswith("_SHA256")}
