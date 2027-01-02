@@ -1864,6 +1864,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 242. **27.14: what was built from `5a90a8904` for Mac, Android phone and Wear OS is good for the release** (`15e70a492` changes two files under `ios/` alone; seen in the diff): install all five now, iPhone and Apple Watch from `15e70a492`. Nothing is missing any more.
 
+243. **Watch and phone, the four that no page mends, and who has each:** (1) **Removing one watch must not cut off the others:** secure designs it now, the Wear session builds it, 27.16: a watch that was reset goes without a key change; after a key change each staying watch is set up again by its own phone, by the way of adding that exists, one press at most. No new cryptography. (2) **One press from the notice to the open phone:** the Wear session (Wear OS), the local iOS agent (Apple Watch), 27.15 or minutes after it. (3) **The whole time in one local log line of milliseconds,** from the press on the phone to the open vault, no name, no vault: the Wear session (Android), the Apple Watch session (iPhone). (4) **It goes on helping after an update, a restart, a change from another device; and what a new phone shows:** a test for each: the upgrade session (Android, Wear OS), the Apple Watch session (Apple). **The local agents' walks from end to end:** the obvious is mended without asking, two commits at most per page; the lists come by the relay, and every line gets an owner and a version the same hour.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
