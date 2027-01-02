@@ -873,6 +873,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 169. **27.15, the owner's words on the watch's notice: one sentence, one button: "{phone} is asking to unlock" [Unlock]; "… is asking for {thing}" [Allow].** Nothing twice, no title that repeats the app's name, no second button, on both watches, in every language short enough for the smallest one. The words are the two local agents'. What the press does is secure's to say: until its word, the press opens the app, which asks as now. 27.15 holds: the fast link (`1ba1acb25`), this, the first page's rows, each phone its own watch, Android's key mend; what isn't ready when the first two are goes into 27.16.
 
+170. **The notice's press is the yes, secure's word; the Apple Watch's side is yours, with the short words.** One button, `.foreground` and `.authenticationRequired`, [Unlock] for an unlock, [Send code] for a code; only it and the plain tap count, never the dismissal. The press opens the app, which answers by itself in front: the one thing that the notice named, for the one phone that asked, once, 30 s from the press; a newer ask doesn't take over an old press; the share is read only then. At the answer: unlocked, on the wrist, the nearby check passed for this ask; any no: nothing given, the page says why. A test that fails for each of these when it's broken. Hash to the relay for secure and A.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

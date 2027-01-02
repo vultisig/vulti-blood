@@ -291,4 +291,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 83. **27.15, the owner's words on the watch's notice: one sentence, one button: "{phone} is asking to unlock" [Unlock]; "… is asking for {thing}" [Allow].** Nothing twice, no title that repeats the app's name, no second button, on both watches, in every language short enough for the smallest one. The words are the two local agents'. What the press does is secure's to say: until its word, the press opens the app, which asks as now. 27.15 holds: the fast link (`1ba1acb25`), this, the first page's rows, each phone its own watch, Android's key mend; what isn't ready when the first two are goes into 27.16.
 
+84. **The notice's press is the yes, secure's word; the Wear session writes that now.** Yours are the words alone: push `wake.patch`'s five lines on `15e70a492` now: "{phone} is asking to unlock" [Unlock]; for a code the button is [Send code], not "Allow". The press itself stays as it is in your commit.
+
 ## Done
