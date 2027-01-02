@@ -134,6 +134,9 @@ try:
     four(TRUE["VULTI_TEAM"], "org.vulti.app"); t = go("in the released app's place, held against a 26.9", **TRUE); print(t[t.find("iphone-release:"):].replace(str(d), "…"))
     for what, why, o in (("a released one with a higher number", "is not above the released one's 9999", old("o2", number="9999")), ("a released one of another team", "its team: 5BP27CHH4Y, and of the released one BBBBBBBBBB", old("o3", team="BBBBBBBBBB")),
                          ("a debugger allowed, and not in the released one", "a debugger may attach to it, and not to the released one", old("o4", debug=False))): go(what, why, **{**TRUE, "OLD": o})
+    now = next(l[6:] for l in (root / "release/version").read_text().splitlines() if l.startswith("BUILD="))
+    go("a released one a little above this, by a second part", f"is not above the released one's {now}.1", **{**TRUE, "OLD": old("o6", number=now + ".1")}); go("a released one of the same number", "is not above the released one's", **{**TRUE, "OLD": old("o7", number=now)})
+    go("a released one a little below, by a second part", **{**TRUE, "OLD": old("o8", number=f"{int(now) - 1}.1")})
     go("no debugger in either", **{**TRUE, "OLD": old("o5", debug=False), "WRONG": "no debugger"})
     for w, why in (("another key service", "keeps its keys under org.vulti.blood.watch, not org.vulti.app.watch"), ("another team", "is signed for the team"), ("no program for the older watches", "its watch app is for arm64, and not for arm64_32")): go(w + ", in the released app's place", why, WRONG=w, **TRUE)
 finally: shutil.rmtree(d)

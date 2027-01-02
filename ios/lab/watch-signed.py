@@ -53,6 +53,11 @@ def signed(at):
     return (team or ["none"])[0], may
 
 
+def order(number):
+    """A build's number as the system compares it: up to three whole numbers, one after the other (5406 < 5406.1 < 5407). None: it is none."""
+    p = str(number).split("."); return [int(x) for x in p + ["0"] * (3 - len(p))] if len(p) < 4 and all(x.isascii() and x.isdigit() for x in p) else None
+
+
 def look(app, old=None):
     info = lambda p: plistlib.loads((p / "Info.plist").read_bytes()) if (p / "Info.plist").is_file() else {}
     inside = sorted(str(p.relative_to(app)) for d in ("PlugIns", "Watch") for p in (app / d).glob("*"))
@@ -90,7 +95,7 @@ def look(app, old=None):
             if a != b: say(f"its {k}: {b}, and of the released one {a}")
         gone = sorted(set(wmay.get(KEYS, [])) - set(mine) - {whole})
         if gone: say(f"can no longer read {gone}")
-        if not str(info(was).get("CFBundleVersion", "")).isdigit() or not str(number).isdigit() or int(info(was)["CFBundleVersion"]) >= int(number): say(f"its number {number} is not above the released one's {info(was).get('CFBundleVersion')}")
+        if not (order(info(was).get("CFBundleVersion")) and order(number) and order(info(was)["CFBundleVersion"]) < order(number)): say(f"its number {number} is not above the released one's {info(was).get('CFBundleVersion')}")
     if not bad: print(f"signed: the app, AutoFill, Share and the watch app are {ID}{{,.autofill,.share,.watch}} of {TEAM}, number {number}, with their groups" + ("; as the released one" if old else "; NOT compared with the released one (--old)"))
 
 
