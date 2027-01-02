@@ -78,6 +78,12 @@ pub const DECOY: u8 = 2
 /// What the list shows for a search, a sort and a kind. `used`: when entries were opened here. `only`: the entries of
 /// the segment `pill`; none for the whole vault.
 pub fn ask(index: u64, query: str, sort: u8, kind: u8, way: Option<Way>, used: std.Map<str, u64>, pill: u8 = ALL, only: Vec<str> = []) -> Shown fails { app.call.Fault } {
+    let b = answer(index, query, sort, kind, way, used, pill, only)?
+    defer b.zeroize()
+    read(b) ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "list" } }
+}
+
+fn answer(index: u64, query: str, sort: u8, kind: u8, way: Option<Way>, used: std.Map<str, u64>, pill: u8, only: Vec<str>) -> std.bytes.Bytes fails { app.call.Fault } {
     let ids = std.bytes.Bytes.new()
     mac.wire.put_texts(mut ids, only)
     let pick = if pill == ALL { 0u64 } else { app.call.made(|mut out| mac.list.vb_mac_entry_index_pick(index, ids, mut out))? }
@@ -93,10 +99,40 @@ pub fn ask(index: u64, query: str, sort: u8, kind: u8, way: Option<Way>, used: s
     q.push_byte(pill)
     q.push_u32_le(used.len().to_u32())
     used.for_each { (id: str, at: u64) -> () => mac.wire.put_text(mut q, id); q.push_u64_le(at) }
-    let b = app.call.answer(65536, |mut out| mac.list.vb_mac_entry_index_view(index, q, pick, mut out))?
-    defer b.zeroize()
-    read(b) ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "list" } }
+    app.call.answer(65536, |mut out| mac.list.vb_mac_entry_index_view(index, q, pick, mut out))?
 }
+
+/// What stands beside each line of the Sort menu: the logins that are listed, how many labels and usernames they have that differ, and the retired ones. The first
+/// three under the search, kind and segment that are on; the retired as that sort lists them, which goes by no kind.
+@derive(Copy, Eq) pub struct Totals { listed: u64 = 0, labels: u64 = 0, usernames: u64 = 0, retired: u64 = 0 }
+
+/// The rows of an answer, and its groups but the one of those that have no label or username. No text of it is copied.
+fn sizes(b: [u8]) -> Option<(u64, u64)> {
+    let i = mac.wire.In.new(b)
+    let rows = rows_of(mut i)?.len()
+    let (_, _, _) = (rows_of(mut i)?, i.flag()?, i.text()?)
+    for _ in 0..i.count(4)? { i.u32()? }
+    let _ = rows_of(mut i)?
+    for _ in 0..i.count(12)? { i.u32()?; i.text_is(b"")?; rows_of(mut i)? }
+    let named: u64 = 0
+    for _ in 0..i.count(12)? { let _ = i.text_is(b"")?; if !i.text_is(b"")? { named += 1 }; i.u32()? }
+    .Some((rows, named))
+}
+
+fn sized(index: u64, query: str, by: u8, kind: u8, way: Option<Way>, pill: u8, only: Vec<str>) -> (u64, u64) fails { app.call.Fault } {
+    let b = answer(index, query, by, kind, way, Map.new(), pill, only)?
+    defer b.zeroize()
+    sizes(b) ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "list" } }
+}
+
+/// `shown`: the list as it is, by `sort`. What it says already is not asked again.
+pub fn totals(index: u64, shown: Shown, query: str, sort: u8, kind: u8, way: Option<Way>, pill: u8, only: Vec<str>) -> Totals fails { app.call.Fault } {
+    let (listed, labels) = sized(index, query, list_model.LABEL, kind, way, pill, only)?
+    let (_, usernames) = sized(index, query, list_model.USERNAME, kind, way, pill, only)?
+    let retired = if sort == list_model.RETIRED { shown.rows.len() } else if shown.retired { sized(index, query, list_model.RETIRED, kind, way, pill, only)?.0 } else { 0 }
+    Totals { listed, labels, usernames, retired }
+}
+
 
 pub enum Line {
     /// What the list begins with: the pills, what is to be known, Password health. It scrolls away with it.

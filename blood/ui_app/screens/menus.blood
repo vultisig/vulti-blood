@@ -232,10 +232,18 @@ fn way_symbol(by: u8) -> str {
     match by { 0 => "number.square", 1 => "envelope", 2 => "phone", 3 => "ellipsis.circle", _ => "minus.circle" }
 }
 
+/// What a sort's line says beside its name. A label or a username hides nothing: there it is how many groups it makes.
+fn sort_total(s: App, by: u8) -> u64 {
+    match by { list_model.LABEL => s.totals.labels, list_model.USERNAME => s.totals.usernames, list_model.RETIRED => s.totals.retired, _ => s.totals.listed }
+}
+fn sort_line(s: App, by: u8, key: str, name: str) -> Choice {
+    let n = sort_total(s, by)
+    Choice { said: "${s.t(name)}, $n", ..line_of_menu(key, "${s.t(name)} ($n)", .Sort { by }, sort_symbol(by), s.sort == by) }
+}
 fn sort_choices(s: App) -> Vec<Choice> {
     let out: Vec<Choice> = [menu_heading(s.t("Sort"))]
-    for (by, name) in SORTS { out.push(line_of_menu(name, s.t(name), .Sort { by }, sort_symbol(by), s.sort == by)) }
-    if s.shown.retired || s.sort == list_model.RETIRED { out.push(line_of_menu("retired", s.t("Retired"), .Sort { by: list_model.RETIRED }, sort_symbol(list_model.RETIRED), s.sort == list_model.RETIRED)) }
+    for (by, name) in SORTS { out.push(sort_line(s, by, name, name)) }
+    if s.shown.retired || s.sort == list_model.RETIRED { out.push(sort_line(s, list_model.RETIRED, "retired", "Retired")) }
     out
 }
 fn kind_choices(s: App) -> Vec<Choice> {

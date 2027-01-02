@@ -326,3 +326,6 @@ waits: a save of the app's own refuses a press~app/state.blood~s/else { s.form_t
 waits: a second press is a second save~app/saves.blood~s/^    for d in s.todo { if d is .SaveLogin || d is .SaveItem { return true } }$//~Save pressed while the app saves something
 waits: what Cancel took back is the next form's~app/state.blood~s/^    s.todo.retain { d => !(d is .SaveLogin .*$//~Save pressed while the app saves something
 waits: a sheet over the form loses the press~app/work.blood~s/let .Login { id } = s.form() else/let .Login { id } = s.sheet else/~Save pressed while the app saves something
+sort totals: Label says how many logins there are~app/screens/menus.blood~s/list_model.LABEL => s.totals.labels/list_model.LABEL => s.totals.listed/~the Sort menu's lines say their totals
+sort totals: those without a username are one more~app/core/listing.blood~s/if !i.text_is(b"")? { named += 1 }/let _ = i.text_is(b"")?; named += 1/~each line of the Sort menu has the total
+sort totals: the kind that is on is forgotten~app/core/listing.blood~s/answer(index, query, by, kind, way, Map.new()/answer(index, query, by, 8, way, Map.new()/~each line of the Sort menu has the total
