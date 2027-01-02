@@ -173,6 +173,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
                 return app.phone_media.dispatched(q, true)
             }
             if !scripted && job is .Folder { ask } { return app.phone_media.folder(q, ask) }
+            if !scripted && job is .Trash { path, .. } { return app.phone_media.delete(q, path) }
             if !scripted && (job is .Write { .. } || job is .Where { .. }) { return app.phone_media.submit(q, move job) }
             if !scripted && ui_shell.jobs.is_list(job) { return app.phone_media.submit(q, move job) }
             if ui_shell.jobs.is_media(job) { return app.phone_media.submit(q, move job) }
@@ -229,6 +230,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
                 if app.save_stage.look(temp, name, bytes) is .Some(path) { return .Text { text: path } }
                 return .No
             }
+            if !scripted && ask is .LetGo { app.phone_media.let_go(q); return .Yes }
             if ask is .LookGone { return if clear_previews() { .Yes } else { .No } }
         }
         if ask is .CameraSettings | .AppSettings {

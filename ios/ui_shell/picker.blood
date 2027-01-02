@@ -24,6 +24,8 @@ service PhoneSheets {
     fn stop_save(handle: u64)
     fn document(kind: ui_shell.panel.Kind, most: u64) -> u64
     fn file(handle: u64) -> Option<ui_shell.jobs.Answer>
+    /// Of a list of passwords that was saved or read: where it is, and a bookmark by which it can be deleted. Once, before `stop_file` and `stop_save`.
+    fn right(_handle: u64) -> Option<(str, Vec<u8>)> { .None }
     fn stop_file(handle: u64)
     fn temporary() -> Option<str>
     fn preview(path: str) -> u64
@@ -73,6 +75,7 @@ layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc, std.sys.Fs, std.s
     }
     fn document(kind: ui_shell.panel.Kind, most: u64) -> u64 { ui_shell.show.document_open(kind, most) }
     fn file(handle: u64) -> Option<ui_shell.jobs.Answer> { ui_shell.show.document_next(handle, sheet_ms()) }
+    fn right(handle: u64) -> Option<(str, Vec<u8>)> { ui_shell.show.document_right(handle) }
     fn stop_file(handle: u64) { ui_shell.show.document_end(handle) }
     fn temporary() -> Option<str> { ui_shell.show.preview_folder() }
     fn preview(path: str) -> u64 { ui_shell.show.preview_open(path) }

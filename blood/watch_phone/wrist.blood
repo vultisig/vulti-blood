@@ -262,7 +262,7 @@ pub fn Phone.heard(mut p: Phone, m: [u8], now: u64) needs { Own, key_shares.Vc }
         6 => if p.held { p.held = false; if !p.unlocking.is_empty() { p.news.push(.Refused) }; p.no_unlock(); if !p.coding.is_empty() { p.no_code() } } else { p.news.push(.Declined) }
         // Nothing but more time, once for an ask: this comes outside a session, so anybody on the link could say it, and again and again.
         7 => {
-            if !p.held && !p.unlocking.is_empty() { p.news.push(.Held) }
+            if !p.held { p.news.push(.Held) }
             p.held = true
             if !p.unlocking.is_empty() { p.unlocking[0].until = p.unlocking[0].asked + HELD }
             if !p.coding.is_empty() { p.coding[0].until = p.coding[0].asked + HELD }

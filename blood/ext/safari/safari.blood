@@ -31,10 +31,11 @@ pub fn vulti_safari_relay(path: [u8], message: [u8], mut out: [u8]) -> i64 {
     }
 }
 
-/// 1: this message may start the app; 2: never, since a page or the popup asks it by itself (an agent's fill, on every page; a member's ask for a code).
+/// 1: this message may start the app; 2: never, since a page or the popup asks it by itself (an agent's fill, on every page; a member's ask for a code; a status with `wait`, as the open popup and the button's "+" ask).
 @export("vulti_safari_starts")
 pub fn vulti_safari_starts(message: [u8]) -> i64 {
-    if relay.begins("\"type\"", message, "\"agent-") || relay.says("\"type\"", message, "\"code-ask-status\"") { 2 } else { 1 }
+    if relay.begins("\"type\"", message, "\"agent-") || relay.says("\"type\"", message, "\"code-ask-status\"")
+        || (relay.says("\"type\"", message, "\"status\"") && relay.member("\"wait\"", message).is_some()) { 2 } else { 1 }
 }
 
 fn exchange(app: std.os.Fd, message: [u8], mut out: [u8]) -> i64 needs { std.os.Libc } {

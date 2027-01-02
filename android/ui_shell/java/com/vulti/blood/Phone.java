@@ -63,9 +63,9 @@ final class Phone {
 
     // What `ask` is asked. phone.blood: `Op`.
     private static final int KEYS = 1, AGREE = 2, SIGN = 3, PERSON = 4, QUICK = 5, SITE = 7, MAIL = 8, WHEN = 9, SIZE = 10, NUMBER = 11, NAME = 12, REMIND = 13, VERSION = 14,
-            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47, FELT = 48, CAMERA_CURRENT = 49, KEYBOARD = 50, NETWORK = 51, NETWORK_KEEP = 52, UPDATED = 53, BELL = 54, PERMITS = 55, HOLD = 56, LOOKS = 57, WATCH = 60, GUARD = 62, INHERIT = 63;
+            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47, FELT = 48, CAMERA_CURRENT = 49, KEYBOARD = 50, NETWORK = 51, NETWORK_KEEP = 52, UPDATED = 53, BELL = 54, PERMITS = 55, HOLD = 56, LOOKS = 57, WATCH = 60, GUARD = 62, INHERIT = 63, LET_GO = 64;
     // The jobs of START. phone.blood: `start`.
-    private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19, PHOTO_CAMERA = 20, SHUTTER = 21, GALLERY = 22, ALLOW = 23;
+    private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19, PHOTO_CAMERA = 20, SHUTTER = 21, GALLERY = 22, ALLOW = 23, DELETE = 24;
     // What an answer begins with. phone.blood: `answered`.
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13, BYTES = 10;
     private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15, CHECKED = 16, TAKEN = 17, COPIED = 18;
@@ -156,6 +156,7 @@ final class Phone {
                     return bytes(said == null || said.isBlank() ? Build.MODEL : said);
                 }
                 case REMIND: Reminder.set(app, read(a).getLong(), text(b)); return yes(true);
+                case LET_GO: synchronized (lists) { lists.clear(); } return yes(true);
                 case UPDATED: return yes(ran && updated());
                 case VERSION: return bytes(app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName);
                 // The first run's rows: the check of the person, and filling in, which Android asks about itself; with passkeys from Android 14 on.
@@ -643,7 +644,7 @@ final class Phone {
         long n;
         synchronized (Phone.class) { n = ++last; }
         switch (what) {
-            case OPEN: pick(n, new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(b.length == 0 ? "*/*" : text(b)), read(a).getLong()); break;
+            case OPEN: pick(n, new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(b.length == 0 ? "*/*" : text(b)), read(a).getLong(), a.length > 8); break;
             case SAVE: {
                 String name = text(a), kind = java.net.URLConnection.guessContentTypeFromName(name);
                 send(n, new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(kind == null ? "application/octet-stream" : kind).putExtra(Intent.EXTRA_TITLE, name), b, i -> {
@@ -651,10 +652,10 @@ final class Phone {
                     boolean only = ONLY.matcher(name).matches();
                     // Android's page lets a file that is there be chosen: another key or backup may lie in it.
                     if (only && taken(i.getData(), b)) return said(TAKEN);
-                    write(i.getData(), b);
+                    fill(i.getData(), b);
                     if (only && name.startsWith("Picture")) return keyKept(i.getData(), b);
                     if (only && same(i.getData(), b)) return said(COPIED, called(i.getData()), new byte[0]);
-                    return said(SAVED, called(i.getData()), new byte[0]);
+                    return said(SAVED, name.endsWith(".csv") ? listed(i.getData()) : called(i.getData()), new byte[0]);
                 });
                 break;
             }
@@ -665,6 +666,12 @@ final class Phone {
                 app.getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                 return said(FOLDER_IS, folder(u), bytes(u.toString()));
             }); break;
+            case DELETE: {
+                String which = text(a);
+                try { beside.execute(() -> { byte[] r = said(FAILED); try { if (deleted(which)) r = said(YES); } catch (Exception e) { /* it is there still */ } done(n, r); }); }
+                catch (RuntimeException e) { done(n, said(FAILED)); }
+                break;
+            }
             case PHOTOS: photos(n, (int) Math.min(read(a).getLong(), 100)); break;
             case SHARE:
                 done(n, said(go(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text(b)), null)) ? YES : FAILED));
@@ -942,11 +949,12 @@ final class Phone {
         catch (RuntimeException e) { p.stop(FAILED); }
     }
 
-    private static void pick(long n, Intent how, long most) {
+    /** `list`: a list of passwords is asked for, which the person may want deleted afterwards. */
+    private static void pick(long n, Intent how, long most, boolean list) {
         send(n, how, i -> {
             if (i == null || i.getData() == null) return said(CANCELLED);
             byte[] b = whole(i.getData(), most);
-            return b == null ? said(TOO_LARGE, called(i.getData()), new byte[0]) : said(FILE, called(i.getData()), b);
+            return b == null ? said(TOO_LARGE, called(i.getData()), new byte[0]) : said(FILE, list ? listed(i.getData()) : called(i.getData()), b);
         });
     }
 
@@ -1035,6 +1043,18 @@ final class Phone {
         try (OutputStream out = app.getContentResolver().openOutputStream(u, "wt")) { if (out == null) throw new IOException(); out.write(b); }
     }
 
+    /** The document that the person chose for `b`. Half written it is no use, and may hold passwords in the clear: as the released app, take it away again.
+     * One that would not open was not touched, and may be the only good key or backup, saved over itself: unlike the released app, it stays. */
+    private static void fill(Uri u, byte[] b) throws IOException {
+        OutputStream to = app.getContentResolver().openOutputStream(u, "wt");
+        if (to == null) throw new IOException();
+        try (OutputStream out = to) { out.write(b); }
+        catch (IOException | RuntimeException e) {
+            try { DocumentsContract.deleteDocument(app.getContentResolver(), u); } catch (Exception stays) { /* and the app says that nothing was saved */ }
+            throw e;
+        }
+    }
+
     /** The files of a key and a backup, by the names Blood gives them (`ui_shell.jobs.recovery_file`). */
     private static final java.util.regex.Pattern ONLY = java.util.regex.Pattern.compile("(Picture|Emergency code)( [0-9]{4})?\\.(png|jpg)|.*\\.vultibackup");
     /** Where its copies went in this run of the app, each by `known`. */
@@ -1076,6 +1096,24 @@ final class Phone {
             return n == b.length;
         } catch (IOException | RuntimeException e) { return false; }
         finally { wipe(piece); }
+    }
+
+    /** The lists of passwords that were saved or read, each by what the app was told: a number and the name. In memory alone, until LET_GO. */
+    private static final HashMap<String, Uri> lists = new HashMap<>();
+    /** Never the same number twice: an address is not to take another's place. */
+    private static long listsEver;
+    private static String listed(Uri u) {
+        synchronized (lists) { String s = ++listsEver + "/" + called(u).replace('/', '_'); lists.put(s, u); return s; }
+    }
+    /** Gone for good, as in the released app, and looked at afterwards. */
+    private static boolean deleted(String which) throws Exception {
+        Uri u;
+        synchronized (lists) { u = lists.get(which); }
+        if (u == null || !DocumentsContract.deleteDocument(app.getContentResolver(), u)) return false;
+        try (InputStream in = app.getContentResolver().openInputStream(u)) { if (in != null) return false; }
+        catch (IOException | RuntimeException e) { /* nobody can read it: it is gone */ }
+        synchronized (lists) { lists.remove(which); }
+        return true;
     }
 
     /** Whether something else than `b` is in the document already. A new one is empty. One that nobody may read is a new one too, unless its provider

@@ -54,6 +54,9 @@ python3 "$root/checks/notices/parts.py" put wear "$w/notices" || { echo "release
 # The Blood apps' red for the released app's gold: the launcher icon and the screen (red.py). checks/brand.sh looks at the icon as it is staged.
 # What the watch keeps, as bytes that are wiped (kept.patch; checks/wear/kept: the stored bytes are the same).
 git -C "$w/app" apply "$here/kept.patch" || no "kept.patch does not go onto the released app"
+# The phone asks while the watch app is closed: a notification to tap (wake.patch).
+git -C "$w/app" apply "$here/wake.patch" || no "wake.patch does not go onto the released app"
+git -C "$w/app" add -N android/watch/src/main/java/com/vulti/watch/Wake.kt android/vault/src/main/java/com/vulti/engine/CosignHold.kt
 says=${WEAR_SAYS:-test}
 if [ "$says" != nothing ]; then
     python3 - "$(python3 "$here/said.py" --words "$says")" "$w/app/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt" <<'P' || no "the words of a test build"
@@ -105,7 +108,7 @@ if f"package: name='{id}' versionCode='{1000000000 + int(code)}' versionName='{v
 if f"application-label:'{label}'" not in said: die("another name: " + str(re.findall("application-label:.*", said)))
 emulator = subprocess.os.environ.get("WEAR_FOR_EMULATOR") == "yes"
 if ("application-debuggable" in said) != emulator: die("debuggable, or not, and should be otherwise")
-allowed = {"android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN", f"{id}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
+allowed = {"android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN", "android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED", f"{id}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
 asked = set(re.findall(r"uses-permission: name='([^']+)'", said))
 if asked != allowed: die(f"permissions: {sorted(asked ^ allowed)}")
 have = {n.split("/")[1] for n in names if n.startswith("lib/")}

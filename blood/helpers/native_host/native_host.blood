@@ -52,9 +52,11 @@ fn exchange(app: Option<std.os.Fd>, message: std.bytes.Bytes, mut reply: std.byt
 
 /// The extension asks for an agent fill on every page with a password field
 /// (docs/SPEC.md 6.22), and polls a member's ask for a code (6.30): never a
-/// reason to start the app.
+/// reason to start the app. Nor is a status with `wait`: what the open popup and
+/// the "+" on the button ask by themselves. Without it somebody opened the popup.
 fn starts_app(message: [u8]) -> bool {
     !relay.begins("\"type\"", message, "\"agent-") && !relay.says("\"type\"", message, "\"code-ask-status\"")
+        && !(relay.says("\"type\"", message, "\"status\"") && relay.member("\"wait\"", message).is_some())
 }
 
 test "agent fills never start the app" {
@@ -62,6 +64,11 @@ test "agent fills never start the app" {
     assert !starts_app(b"{\"rotation\":\"r\", \"type\" : \"agent-filled\"}")
     assert !starts_app(b"{\"type\":\"agent-sites\",\"hosts\":[\"a.b.com\"]}")
     assert !starts_app(b"{\"type\":\"code-ask-status\",\"id\":\"1\"}")
+    assert !starts_app(b"{\"type\":\"status\",\"locked\":true,\"wait\":20}")
+    assert !starts_app(b"{\"type\":\"status\",\"wait\":0}")
+    assert starts_app(b"{\"type\":\"status\"}")
+    assert starts_app(b"{\"type\":\"status\",\"x\":{\"wait\":20}}")
+    assert starts_app(b"{\"type\":\"query\",\"wait\":20}")
     assert starts_app(b"{\"type\":\"code-ask\"}")
     assert starts_app(b"{\"type\":\"query\",\"x\":{\"type\":\"agent-fill\"}}")
     assert starts_app(b"{\"type\":\"agent-fill\"")

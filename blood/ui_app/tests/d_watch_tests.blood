@@ -757,6 +757,33 @@ test "a vault of two devices: this one's code shows while the watch is called, a
         kind(mut t, 6)
         go(mut t, mut w, 2)?
         assert t.a.screen == .Hosting && has(seen(mut t.a), "AXStaticText Declined on your watch")
+        // It held before there was an ask, as the PIN was typed: the code stands beside it all the same.
+        do(mut t, .Done)
+        go(mut t, mut w, 2)?
+        t.a.system.watch.drops = false
+        state(mut t, PAIRED | APP_)
+        state(mut t, REACH | PAIRED | APP_)
+        kind(mut t, 7)
+        go(mut t, mut w, 2)?
+        t.a.system.watch.drops = false
+        unlock(mut t)
+        go(mut t, mut w, 3)?
+        assert t.a.screen == .Hosting && t.a.system.wrist.both && has(seen(mut t.a), "AXStaticText Answer on your watch") && !t.a.system.watch.drops
+        // Nobody asks here: the ask it holds is another phone's, and gets the link.
+        do(mut t, .Done)
+        go(mut t, mut w, 2)?
+        t.a.system.watch.drops = false
+        state(mut t, PAIRED | APP_)
+        state(mut t, REACH | PAIRED | APP_)
+        go(mut t, mut w, 2)?
+        assert t.a.screen == .Locked && !t.a.system.watch.drops
+        kind(mut t, 7)
+        go(mut t, mut w, 2)?
+        assert t.a.system.watch.drops
+        state(mut t, PAIRED | APP_)
+        unlock(mut t)
+        go(mut t, mut w, 4, 1000)?
+        assert t.a.screen == .Hosting
         app.two_tests.scan(mut t.b, t.a.flow.qr)
         go(mut t, mut w, 10)?
         assert t.a.open.there() && !t.a.system.wrist.declined && app.system.watch_beside(t.a) == ""
