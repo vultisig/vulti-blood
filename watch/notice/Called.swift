@@ -4,7 +4,7 @@
 @MainActor
 final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDelegate {
     private static weak var one: Called?
-    private static let helps = "helping", times = "notices", last = "notice", given = "noticeGiven", until = "noticesUntil", silences = "noticesSilences"
+    private static let helps = "helping", times = "notices", last = "notice", given = "noticeGiven", until = "noticesUntil", silences = "noticesSilences", before = "noticesBefore", back = "noticesBack"
     /// A notice was tapped, or the app came to the front, a moment ago: which of the two opened it is known once both could have been said.
     private var tapped = Date.distantPast, tappedFor: PhoneAsk.Press?
     private static let moment = 2.0
@@ -69,8 +69,16 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
         }
     }
     private var pace: PhoneAsk.Pace {
-        get { let d = UserDefaults.standard; return PhoneAsk.Pace(shown: d.array(forKey: Self.times) as? [Double] ?? [], until: d.double(forKey: Self.until), silences: d.integer(forKey: Self.silences)) }
-        set { let d = UserDefaults.standard; d.set(newValue.shown, forKey: Self.times); d.set(newValue.until, forKey: Self.until); d.set(newValue.silences, forKey: Self.silences) }
+        get {
+            let d = UserDefaults.standard, b = d.dictionary(forKey: Self.before)
+            let was = b.flatMap { b in (b["shown"] as? [Double]).map { PhoneAsk.Pace.Before(shown: $0, until: b["until"] as? Double ?? 0, silences: b["silences"] as? Int ?? 0) } }
+            return PhoneAsk.Pace(shown: d.array(forKey: Self.times) as? [Double] ?? [], until: d.double(forKey: Self.until), silences: d.integer(forKey: Self.silences), before: was, back: d.integer(forKey: Self.back))
+        }
+        set {
+            let d = UserDefaults.standard
+            d.set(newValue.shown, forKey: Self.times); d.set(newValue.until, forKey: Self.until); d.set(newValue.silences, forKey: Self.silences); d.set(newValue.back, forKey: Self.back)
+            if let b = newValue.before { d.set(["shown": b.shown, "until": b.until, "silences": b.silences] as [String: Any], forKey: Self.before) } else { d.removeObject(forKey: Self.before) }
+        }
     }
     /// The phone got what it asked for.
     static func answered() { one?.pace = PhoneAsk.Pace() }
@@ -85,7 +93,11 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
         if let over {
             Self.clear { $0 == over }
             // A press stays: the phone says this too as the tapped app comes to the front, before its question. It is for that question alone, once, for 30 s.
-            if UserDefaults.standard.dictionary(forKey: Self.last)?["id"] as? String == over { UserDefaults.standard.removeObject(forKey: Self.last) }
+            if let r = UserDefaults.standard.dictionary(forKey: Self.last), r["id"] as? String == over {
+                // Not tapped. Two seconds before its end or later it ran out, and counts.
+                if let end = r["end"] as? Double, Date().timeIntervalSince1970 < end - 2 { pace.tookBack() }
+                UserDefaults.standard.removeObject(forKey: Self.last)
+            }
         }
         // In front it answers as always. One that helps nobody has nothing to show. One ask has one notice: said again it is not given again, for the system lets each wait in turn.
         if let ask, UserDefaults.standard.string(forKey: Self.given) != ask.id, WKApplication.shared().applicationState != .active, let phone = UserDefaults.standard.stringArray(forKey: Self.helps)?.first, may() {

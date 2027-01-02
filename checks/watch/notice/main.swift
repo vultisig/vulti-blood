@@ -21,6 +21,12 @@ p = PhoneAsk.Pace(); ok("one in five minutes is no matter", (0..<20).allSatisfy 
 p = PhoneAsk.Pace(shown: [], until: now + 9e9, silences: 1); ok("a clock set back: five minutes, and no more", !p.takes(now) && !p.takes(now + 299) && p.takes(now + 300))
 p = PhoneAsk.Pace(shown: [], until: now + 9e9, silences: 2); ok("or an hour", !p.takes(now) && !p.takes(now + 3599) && p.takes(now + 3600))
 p = PhoneAsk.Pace(shown: [now + 9e9, now + 9e9]); ok("what was counted in the future counts as now", p.takes(now) && !p.takes(now + 1))
+p = PhoneAsk.Pace(shown: [], until: now, silences: 2); ok("a day later a silence is short again", p.takes(now + 86400) && p.takes(now + 86401) && p.takes(now + 86402) && !p.takes(now + 86402 + 299) && p.takes(now + 86402 + 300))
+p = PhoneAsk.Pace(shown: [], until: now, silences: 2); ok("and not before", p.takes(now + 86399) && p.takes(now + 86399) && p.takes(now + 86399) && !p.takes(now + 86399 + 3599))
+func quick(_ t: Double) -> Bool { defer { p.tookBack() }; return p.takes(t) }
+p = PhoneAsk.Pace(); ok("taken back: each third counts", (0..<9).allSatisfy { quick(now + Double($0)) } && !quick(now + 9))
+p = PhoneAsk.Pace(); _ = p.takes(now); _ = p.takes(now + 1); ok("the silence that one brought goes with it", quick(now + 2) && p.takes(now + 3) && !p.takes(now + 4))
+p = PhoneAsk.Pace(); _ = quick(now); let back = p; p.tookBack(); ok("once for one", p.shown == back.shown && p.silences == back.silences)
 // ---- held to one thing
 let pu = PhoneAsk.Press(thing: .unlock, id: "a"), pc = PhoneAsk.Press(thing: .code, id: "a"), u = Held.tapped(pu, now), cd = Held.tapped(pc, now), names = ["cosign_unlock", "cosign_code", "cosign_pieces", "cosign_enroll", "", "anything"]
 func may(_ h: Held, _ t: Double) -> [String] { names.filter { h.allows($0, "a", at: t) } }
@@ -99,6 +105,9 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
 
     // Ten asks, each answered: ten notices. Three that nobody answers, and silence.
     for i in 0..<10 { await says(ask("t\(i)")); ok("ten answered, notice \(i + 1)", c.shown.first?.identifier == "t\(i)"); c.removeAllDeliveredNotifications(); Called.answered() }
+    for i in 0..<9 { await says(ask("b\(i)")); ok("taken back, notice \(i + 1)", c.shown.count == 1); await says(["t": "over", "id": i == 4 ? "another" : "b\(i)"]); if i == 4 { await says(["t": "over", "id": "b4"]) } }
+    await says(ask("b9")); ok("each third counted: three are silence", c.shown.isEmpty); Called.answered()
+    for i in 0..<4 { await says(ask("r\(i)")); ok("run out, \(i + 1)", c.shown.isEmpty == (i == 3)); if i < 3 { aged(119); await says(["t": "over", "id": "r\(i)"]) } }; Called.answered()
     for i in 0..<4 { await says(ask("n\(i)")); ok("nobody answers, \(i + 1)", c.shown.isEmpty == (i == 3)); c.removeAllDeliveredNotifications() }
     counts = false
     // The two tries, each by itself; and one that is on its way is taken back as one that is there.

@@ -85,6 +85,11 @@ no silence after three~PhoneAsk.swift~if shown.count >= Self.most {~if false {
 a tap alone sets it back~Called.swift~        WatchModel.one.tapped(thing)~        Self.answered(); WatchModel.one.tapped(thing)
 the older word stays~Called.swift~        UserDefaults.standard.removeObject(forKey: "noticesOver")~
 an answer sets nothing back~Called.swift~static func answered() { one?.pace = PhoneAsk.Pace() }~static func answered() {}
+every one taken back is free~PhoneAsk.swift~if back % Self.most != 0, let b = before~if let b = before
+a run-out is free too~Called.swift~, Date().timeIntervalSince1970 < end - 2 { pace.tookBack() }~, end > 0 { pace.tookBack() }
+another's end sets it back~Called.swift~            Self.clear { $0 == over }~            pace.tookBack(); Self.clear { $0 == over }
+one taken back keeps its silence~PhoneAsk.swift~shown = b.shown; until = b.until; silences = b.silences }~shown = b.shown }
+no day ends it~PhoneAsk.swift~now - until >= 86400 { silences = 0 }~now < 0 { silences = 0 }
 a clock set back~PhoneAsk.swift~            until = min(until, now + (silences > 1 ? Self.long : Self.short))\n~
 the button does not open the app~Called.swift~options: [.foreground, .authenticationRequired]~options: [.authenticationRequired]
 a locked watch takes the press~Called.swift~[.foreground, .authenticationRequired]~[.foreground]
