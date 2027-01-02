@@ -26,7 +26,7 @@ index 1ef8697..44d07a3 100644
          // `health`: only password health and the breach check.
          else if (args.firstOrNull() == "health") healthTest()
 diff --git a/android/engine-test/WatchTests.kt b/android/engine-test/WatchTests.kt
-index 654f49b..f7c14ed 100644
+index 654f49b..81927d1 100644
 --- a/android/engine-test/WatchTests.kt
 +++ b/android/engine-test/WatchTests.kt
 @@ -32,10 +32,12 @@ private class TestWatch(val name: String = "Al's watch", make: (WatchLink, NearR
@@ -160,7 +160,7 @@ index 654f49b..f7c14ed 100644
  
      // ---- phone + watch + code: a new one-device vault, the code still held here ----
      val m = Device("Pixel Watcher", net)
-@@ -143,6 +246,291 @@ fun watchTest(net: LocalNet) {
+@@ -143,6 +246,301 @@ fun watchTest(net: LocalNet) {
      t.watchLink.here()
      check(eventually { t.phone.connected == 6 } && unlock("wrist")?.also { it.lock() } != null, "watch: and the phone offers again when the watch app is back")
  
@@ -325,6 +325,14 @@ index 654f49b..f7c14ed 100644
 +        check(!Press(ask("1"), 30_000) { 30_000 }.allows(ask("1")), "watch press: thirty seconds later nothing")
 +        check(!Press(null, 30_000) { now }.allows(ask("1")), "watch press: an old notice's nothing")
 +        Press(ask("1", of = null), 30_000) { now }.let { p -> check(!p.allows(ask("2", of = null)) && p.allows(ask("1", of = null)), "watch press: an older phone's that one ask alone") }
++        press().let { p ->
++            check(p.allows(ask("1")) && p.far() && p.allows(ask("2")) && !p.allows(ask("1")) && p.far(), "watch press: too far, the same press's next try takes its place")
++            check(!p.allows(ask("3", of = "p2")) && p.allows(ask("3")), "watch press: and no other press's")
++            p.used(); check(!p.far() && !p.allows(ask("4")), "watch press: after a yes nothing")
++        }
++        var t2 = 0L
++        Press(ask("1"), 30_000) { t2 }.let { p -> t2 = 29_999; val a = p.allows(ask("1")) && p.far() && p.allows(ask("2")); t2 = 30_000; check(a && !p.allows(ask("2")) && !p.far(), "watch press: too far does not begin the thirty seconds anew") }
++        Press(ask("1", of = null), 30_000) { now }.let { p -> check(p.allows(ask("1", of = null)) && !p.far() && !p.allows(ask("1", of = null)), "watch press: an older phone's is used by it") }
 +        // The notice.
 +        var t1 = 0L
 +        val st = Standing { t1 }
@@ -337,6 +345,8 @@ index 654f49b..f7c14ed 100644
 +        check(st.came(ask("4", of = "p2")) == Standing.Is.NEW && st.came(ask("5", of = "p2", unlock = false)) == Standing.Is.NEW && st.came(ask("6", of = "p2", unlock = false, phone = other)) == Standing.Is.NEW, "watch notice: another press, a code, another phone: a new one")
 +        st.no()
 +        check(st.now == null && st.came(ask("7", of = "p2")) == Standing.Is.REFUSED && st.came(ask("8", of = "p3")) == Standing.Is.NEW, "watch notice: a no is a no to every try of that press, and to no other")
++        st.came(ask("8", of = "p4")); st.pressed()
++        check(st.now == null && st.came(ask("8", of = "p4")) == Standing.Is.HAD && st.came(ask("8", of = "p5")) == Standing.Is.NEW, "watch notice: pressed once, no second one for that press")
 +        st.over()
 +        check(st.came(ask("9", of = null)) == Standing.Is.NEW && st.left == 120_000L && st.came(ask("10", of = null)) == Standing.Is.NEW, "watch notice: an older phone's asks each count alone")
 +        st.no(); check(st.came(ask("11", of = null)) == Standing.Is.NEW, "watch notice: and a no to one is none to the next")
@@ -592,10 +602,10 @@ index 89a6871..8abb091 100644
              override fun onScanFailed(code: Int) { Log.w(TAG, "near: no scan ($code)"); heard.countDown() }
 diff --git a/android/vault/src/main/java/com/vulti/engine/CosignHold.kt b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
 new file mode 100644
-index 0000000..05960d0
+index 0000000..83439ca
 --- /dev/null
 +++ b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
-@@ -0,0 +1,297 @@
+@@ -0,0 +1,305 @@
 +// A watch whose app is closed, asked by its own phone: the ask is held until
 +// its wearer taps the notice, and answered only then, by the app in front
 +// (docs/SPEC.md 6.35). Plain Kotlin, no Android imports.
@@ -695,12 +705,16 @@ index 0000000..05960d0
 + * the phone are one ask. A no of its wearer's is a no to all of them.
 + */
 +class Standing(private val clock: () -> Long) {
-+    enum class Is { NEW, SAME, REFUSED }
++    /** [HAD]: its notice was pressed already, and that press is all it gets: no second notice. */
++    enum class Is { NEW, SAME, REFUSED, HAD }
 +    private var ask: Ask? = null
 +    private var end = 0L
 +    private val refused = ArrayDeque<String>()
++    private val had = ArrayDeque<String>()
++    private fun ArrayDeque<String>.keep(of: String?) { if (of != null) { addLast(of); if (size > 8) removeFirst() } }
 +    fun came(a: Ask): Is = synchronized(this) {
 +        if (a.of != null && a.of in refused) return Is.REFUSED
++        if (a.of != null && a.of in had) return Is.HAD
 +        val b = now
 +        val till = clock() + a.ends
 +        // A later try never makes it longer.
@@ -712,7 +726,9 @@ index 0000000..05960d0
 +    val now: Ask? get() = synchronized(this) { ask?.takeIf { clock() < end } }
 +    val left: Long get() = synchronized(this) { if (ask == null) 0 else maxOf(0, end - clock()) }
 +    fun over() = synchronized(this) { ask = null }
-+    fun no() = synchronized(this) { ask?.of?.let { refused.addLast(it); if (refused.size > 8) refused.removeFirst() }; ask = null }
++    fun no() = synchronized(this) { refused.keep(ask?.of); ask = null }
++    /** Its notice was pressed. */
++    fun pressed() = synchronized(this) { had.keep(ask?.of); ask = null }
 +}
 +
 +/**
@@ -733,6 +749,8 @@ index 0000000..05960d0
 +    }
 +    /** What it allowed was answered, with a yes or a no. */
 +    fun used() = synchronized(this) { over = true }
++    /** The try was too far away: the same press's next one may take its place, in what is left of the time. False: an older phone's, or over: it was used. */
++    fun far(): Boolean = synchronized(this) { (!ended && to?.of != null && named != null).also { if (it) named = null else over = true } }
 +}
 +
 +/** The number in a notice's intents: made for that notice, known here alone, and good for one press. Without it an intent only opens the app, as any app can. */
@@ -1632,7 +1650,7 @@ index 4070be1..b5fb55c 100644
  private fun BoxScope.Question(line: String, sign: Int, yes: String, back: Color, front: Color, no: () -> Unit, act: () -> Unit) {
      BackHandler(onBack = no)
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
-index fccefbf..8cc5b48 100644
+index fccefbf..e0205f9 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 @@ -10,6 +10,7 @@ import android.content.pm.PackageManager
@@ -1771,7 +1789,7 @@ index fccefbf..8cc5b48 100644
                  connected = on; blocked = stop; allowed = may
              }
          }
-@@ -136,9 +173,218 @@ class WatchModel private constructor(private val app: Context) {
+@@ -136,9 +173,221 @@ class WatchModel private constructor(private val app: Context) {
          !allowed -> tr("Allow Bluetooth")
          blocked != null -> blocked!!
          helps.isEmpty() -> tr("Add on your phone")
@@ -1879,6 +1897,7 @@ index fccefbf..8cc5b48 100644
 +        h.asked = true
 +        when (standing.came(a)) {
 +            Standing.Is.REFUSED -> { end(h, "said no to already", no = "no"); return }
++            Standing.Is.HAD -> { end(h, "had its press", no = "over"); return }
 +            // The one that is up, with no second buzz.
 +            Standing.Is.SAME -> { turn.asked(standing.left); Wake.note("wake: asked anew"); return }
 +            Standing.Is.NEW -> {}
@@ -1946,7 +1965,7 @@ index fccefbf..8cc5b48 100644
 +            else -> Press(null, 0, SystemClock::elapsedRealtime)
 +        }
 +        number.clear()
-+        standing.over()
++        if (good) standing.pressed() else standing.over()
 +        ended = only?.ended == true
 +        if (asked == null) Wake.pace(app).opened() else only?.let { p -> main.postDelayed({ if (only === p) over() }, LEAVE, if (good) PRESS_MS else SAID_MS) }
 +    }
@@ -1971,6 +1990,8 @@ index fccefbf..8cc5b48 100644
 +        // A newer ask, which the press does not allow, was refused: the press stays.
 +        if (!pressedFor) return
 +        pressedFor = false
++        // Too far: the phone tries again, and the press is good for that too, with a nearby check of its own.
++        if (e is CosignerServe.Event.Refused && e.reason == "far" && p.far()) return
 +        p.used()
 +        main.post { if (only === p) { ended = true; main.removeCallbacksAndMessages(LEAVE); main.postDelayed({ if (only === p) over() }, LEAVE, SAID_MS) } }
 +    }
@@ -1992,7 +2013,7 @@ index fccefbf..8cc5b48 100644
  
      // ------------------------------------------------------------- joining
  
-@@ -169,7 +415,7 @@ class WatchModel private constructor(private val app: Context) {
+@@ -169,7 +418,7 @@ class WatchModel private constructor(private val app: Context) {
                  else -> tr("Try again on {0}", shownDevice(host))
              })
              joining = failed
@@ -2001,7 +2022,7 @@ index fccefbf..8cc5b48 100644
              return
          }
          // Named as the phone names itself, whichever of the vault's devices it is.
-@@ -184,7 +430,7 @@ class WatchModel private constructor(private val app: Context) {
+@@ -184,7 +433,7 @@ class WatchModel private constructor(private val app: Context) {
          joining = done
          refresh()
          // It waits a little for the first session, so "Ready" follows it.
@@ -2010,7 +2031,7 @@ index fccefbf..8cc5b48 100644
          main.postDelayed({ clear(6) }, 2_000)
      }
  
-@@ -193,11 +439,12 @@ class WatchModel private constructor(private val app: Context) {
+@@ -193,11 +442,12 @@ class WatchModel private constructor(private val app: Context) {
      private fun event(e: CosignerServe.Event) {
          when (e) {
              CosignerServe.Event.Unlocked -> help(tr("Unlocked"))
@@ -2024,7 +2045,7 @@ index fccefbf..8cc5b48 100644
              }
          }
      }
-@@ -219,15 +466,33 @@ class WatchModel private constructor(private val app: Context) {
+@@ -219,15 +469,33 @@ class WatchModel private constructor(private val app: Context) {
      /** Stop being a co-signer: the share goes. */
      fun stop(h: Helps) {
          trouble = null; helped = null
