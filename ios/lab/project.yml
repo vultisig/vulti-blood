@@ -79,7 +79,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         GCC_C_LANGUAGE_STANDARD: c23
         CLANG_ENABLE_MODULES: NO
-        GCC_PREPROCESSOR_DEFINITIONS: "$(inherited) __STDC_WANT_LIB_EXT1__=1 VB_CAPTURE_$(VB_CAPTURE)=1 VB_LOOK_${VB_LOOK_NAME}=1 ${VB_LOOKS_SET}"
+        GCC_PREPROCESSOR_DEFINITIONS: "$(inherited) __STDC_WANT_LIB_EXT1__=1 VB_CAPTURE_$(VB_CAPTURE)=1 ${VB_LOOKS_SET}"
         # release/capture, by project.sh: "allowed" leaves out the cover in the app switcher.
         VB_CAPTURE: "${VB_CAPTURE}"
         CLANG_ENABLE_OBJC_ARC: YES
