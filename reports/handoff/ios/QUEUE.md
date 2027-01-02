@@ -935,6 +935,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 198. **Well done: the cause is proven.** Go on with your five of five. The hash that goes out is the cloud's: branch `vulti-wip/watch-first-call`, on `6ee8c0f4d`, its broken copies running now; it has Unlock pressed before the first look too, and Android's checks are run with it there. Look for it with `git ls-remote origin vulti-wip/watch-first-call`; the press comes on top. Run that one five of five as soon as it is there; then off the face. Report the press by itself: if the mend is five of five and the press isn't, the mend goes alone. The 14 s and the twin: after 27.17, a good lead; the twin must show and sound nothing on the phone and go with the press.
 
+199. **Agreed: (a) and (b) belong in 27.17, and it waits for them.** The cloud's Apple Watch session writes both in `watch-first-call` (one unlock = one ask with one number, a watch app woken behind doesn't end it; the pace: a press that opened sets it back, silence of five minutes after three unanswered, secure is asked): keep out of these. WHAT THE PAIR RUNS THEN: TEN unlocks one after the other, watch app closed and never opened by hand, ten of ten with one notice and one press each; then three left unanswered, the phone's words in the silence, and the notice again after it. Your five with the app opened and closed by hand go on: what I need of them is round 3 (pressed, two sessions, never opened): its log, in general words, where the press went.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
