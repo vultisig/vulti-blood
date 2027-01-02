@@ -907,6 +907,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
    Number 5415 (Wear 1000005415), on `vulti-wip/landing-27-15`. One hash for every platform; over what is there, nothing uninstalled, the version before kept. The security session's yes to all of it; watch tests green; the whole suite goes on beside it without a red so far, a `**HOLD 27.15**` line stops it. In it: one press on the notice opens the vault (Wear OS); the press is timed from the press, so a notice comes after a quiet lock page too (iPhone and Android); the faster link (Wear OS); the Apple Watch's first page asks for what is missing; a full disk; focus and words. The Apple Watch's one press comes with 27.16. What to see on the pair: the phone left on the lock page for a minute, then Unlock: a notice. The log line "watch unlock, ms" gives the times.
 
+186. **Decided (133): the vault's name is typed on the phone at every unlock, as today;** then face or finger, then the watch answers by itself. Nothing is built that leaves the name out. So the link and the watch must outlast slow typing: the asking begins after the name and the check.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

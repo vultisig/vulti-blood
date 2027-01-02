@@ -1290,3 +1290,5 @@ The owner, as the Mac agent reports it: "it should be 27.1"; and here: "It's 202
 - **131 (the owner, 2 January 2027, typed to the coordinating session):** "Use Play services": the Android phone and Wear apps may ship Google's `play-services-wearable`, pinned by hash, as a doorbell alone: an empty message that wakes the closed watch app. Nothing of the vault goes over it, nothing is trusted from it, and both apps work the same without it. Takes the place of "no Google Play services" for this one library and this one use.
 
 - **132 (the owner, 2 January 2027, typed to the coordinating session):** "we don't need on android, it was already fast without play services". 131 is withdrawn: no Google Play services in either app.
+
+- **133 (the owner, 2 January 2027, typed to the coordinating session):** "What I meant is the user still has to type the correct vault name on their device, but the watch automatically unlocks". So 130 reads: the name is typed on the phone at each unlock, as now, then face or finger, then the watch answers with no press. No switch that leaves the name out is built.

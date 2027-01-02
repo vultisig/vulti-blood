@@ -29,7 +29,7 @@ Rules for every row: one thing to do on a page, one sentence, one button. Never 
 
 **Done** means, row by row: pictures of each page on both pairs, the taps counted, a test. Row 3: from opening to open under 2 s in 9 of 10, and 50 in a row without a failure, worn and near. The phone measures it itself (a local log line, no name, no vault).
 
-**No press on the watch (decision 130):** after the face or finger on the phone, a watch that is worn, unlocked and near opens the vault, and gives a code that the phone itself shows, with a buzz and "{phone} unlocked" [Lock]. A computer's ask, an export, a key change, a new device: always a press. Row 3 and 5 then read "0, 0". Comes after the one press, at the security session's yes; where a system can't do it with the app closed, the one press stays.
+**No press on the watch (decisions 130, 133):** the vault's name is typed on the phone as always, then after the face or finger there, a watch that is worn, unlocked and near opens the vault, and gives a code that the phone itself shows, with a buzz and "{phone} unlocked" [Lock]. A computer's ask, an export, a key change, a new device: always a press. Row 3 and 5 then read "0, 0". Comes after the one press, at the security session's yes; where a system can't do it with the app closed, the one press stays.
 
 ## Look
 

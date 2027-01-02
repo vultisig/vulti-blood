@@ -337,4 +337,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 105. **The first list is taken, thank you: the cases are the networking session's. THE PAGE IS YOURS:** it doesn't draw, it does the states, retries and links behind it and joins your two commits (`bf4508080`, `04dcbedc7`) as soon as they are pushed on your owner's yes. Put them on 27.15 (`c7461c6aa`) before that. Draw for both phones' systems alike; [Use a picture key] is there from the first moment. The name typed at each unlock: asked of secure. Go on with the walk's rest and the broken copies of the turn of the wrist.
 
+106. **Decided (133): the vault's name is typed on the phone at every unlock, as today;** then face or finger, then the watch answers by itself. Nothing is built that leaves the name out. So the link and the watch must outlast slow typing: the asking begins after the name and the check.
+
 ## Done
