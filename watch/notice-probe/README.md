@@ -3,51 +3,41 @@
 For decision 114: the watch shows the phone's ask by itself, and a tap on it is the yes. 26.9's watch app cannot: WatchConnectivity's messages reach it only while it is in front. Which of Apple's roads works **while the iPhone is unlocked and in a
 person's hand** is documented for none of them, so this asks a real pair once. An app of its own, "Vulti Notice", `org.vulti.blood.notice`: no vault, no key, nothing of Vulti in it, and it touches no other app.
 
-| | Road | Documented by Apple | Not documented |
+| Button | Road | Documented by Apple | Seen in the simulators (watchOS 27.2, iPhone unlocked with the app in front, watch app closed) |
 |---|---|---|---|
-| A | a Live Activity that the iPhone's app starts itself, then an update with an alert; the tap opens the watch app by one line in its Info.plist | it shows on the watch (iOS 18, watchOS 11); an alert opens it there if the watch is at its face | whether that holds while the iPhone is in use; the delay |
-| B | `transferCurrentComplicationUserInfo`; the watch app is woken and gives a notice of its own | 50 a day, with the app's complication on the face in use | developers disagree whether it wakes the app where the complication is WidgetKit's |
+| 1 | a Live Activity that the iPhone's app starts itself, then an update with an alert; the tap opens the watch app by one line in its Info.plist | iOS 18, watchOS 11.1; an alert opens the Smart Stack if no app is in use on the watch; updates are budgeted | the card after 26 to 50 s, no alert; **the tap opens the watch app, 3 of 3**, with the type named. The empty list gave "Open on iPhone" |
+| 2 | an ordinary `transferUserInfo`; the watch app is woken and gives a notice of its own | sent in the background; no promise of when, and no number a day | perhaps what was seen for 3: iOS said "on the face: no" |
+| 3 | `transferCurrentComplicationUserInfo`, the same notice | at once, 50 a day, with the app's complication on the face in use; past that as 2 | **the closed app woke after 0.8 s**, its notice came 15 s after the press, the tap on it opened the app. 2.4 s where the complication was tapped at once |
 
-**State, 2 January 2027.** It compiles on the Mac without an error. Simulated watch, watchOS 27.2, with the empty list: A shows, 27 to 32 s after the press as a card in the open Smart Stack, at the face as a small icon after 46 s; the alert opened nothing by itself; **a tap on the card gave
-"Open on iPhone" and not the watch app.** No device yet.
+What none of this shows is a real watch: whether 2 and 3 are held back, whether 1 alerts while the iPhone is in use, and the delays. The id ends in `.watch` as Vulti's does.
+The 15 s: the first probe gave its background task back too late, which may be the cause; it goes back at once now, and the list says for how long the app was awake.
 
-## What is known of the tap (read 2 January)
-
-- Apple, [the key](https://developer.apple.com/documentation/bundleresources/information-property-list/wksupportsliveactivitylaunchattributetypes) `WKSupportsLiveActivityLaunchAttributeTypes`: the watch app's Info.plist, from watchOS 11.1; an empty list means all activities, else one entry for each
-  type. Without a match a tap gives the page with "open the app on iPhone". How a type is to be written, with its module or not, is not said.
-- [Apple's forum](https://developer.apple.com/forums/thread/761052): the empty list gives "Open on iPhone" for others too; Apple's engineer, August 2024: "This might be a bug." With the type's bare name that page went away, and the app still did not open: the system looked for an app of the
-  **iPhone app's** id and found none. One writes in March 2026 that it works with the name given, and not with the empty list. No answer of Apple's.
-- So two things are to be tried: the name (`TYPES=Ask`), and whether the watch app's id has to end in `.watchkitapp` as in Xcode's template (`WATCH_ID`). **Vulti's ends in `.watch` and cannot change:** the watch's share lies under that id. If only the other one works, road A is closed.
-- Apple, [the alert](https://developer.apple.com/documentation/activitykit/launching-your-app-from-a-live-activity): with no app in use on the watch it is shown and the Smart Stack opens; with one in use an alert alone. Updates are budgeted, alerts go first. No delay is said, and nothing of an iPhone in use.
+Sources: [the key](https://developer.apple.com/documentation/bundleresources/information-property-list/wksupportsliveactivitylaunchattributetypes), [launching from a Live Activity](https://developer.apple.com/documentation/activitykit/launching-your-app-from-a-live-activity), [the forum on the empty list](https://developer.apple.com/forums/thread/761052), [the count of 50](https://developer.apple.com/documentation/watchconnectivity/wcsession/remainingcomplicationuserinfotransfers).
 
 ## On the Mac
 
-1. In the pair of simulators. The app of before is deleted from both each time; stop at the first that opens the watch app. Each build ends by printing the list and the watch app's id out of the built app.
-   - (a) `TYPES=Ask sh watch/notice-probe/build.sh sim $HOME/notice-1`: press A, tap the card. Does Vulti Notice open on the watch? The iPhone's list then says "the watch app is there, N s after the press": write N.
-   - (b) Only if not: `TYPES=NoticeLive.Ask,VultiNotice.Ask sh watch/notice-probe/build.sh sim $HOME/notice-2`, the same.
-   - (c) Only if neither: `TYPES=Ask WATCH_ID=watchkitapp sh watch/notice-probe/build.sh sim $HOME/notice-3`, the same. If this one alone opens it, the road is closed for Vulti; write it all the same.
-   - (d) Where nothing opens, the watch's own words: `xcrun simctl spawn <the watch> log show --last 2m --predicate 'eventMessage CONTAINS "vulti.blood.notice"'`, the lines about opening alone.
-   - (e) The complication, with any of them: "Vulti Notice" on the face, press B on the iPhone and tap the complication at once. Does the app open, and what is N? That B wakes a closed app cannot be seen here: a simulated watch takes no transfers.
-2. `REGISTER=yes sh watch/notice-probe/build.sh device $HOME/notice` **on the owner's yes**: four new ids on the test team (`org.vulti.blood.notice`, `.live`, `.watch`, `.watch.face`), and the watch among the team's devices.
-3. Install, on the same yes: `xcrun devicectl device install app --device <the iPhone> <the app>`; the watch gets its part through the iPhone's Watch app.
+1. **This version has not been compiled.** `sh watch/notice-probe/build.sh sim $HOME/notice-sim`; then in the pair, watch app closed, each once: 2, and 3 with the complication on the face. Does the list say "ordinary" or "a complication's", and how many seconds after the press does the notice come now?
+2. Before the owner is asked: does `xcrun devicectl list devices` show the watch, with Developer Mode on? Without it nothing of ours can be put on it.
+3. `REGISTER=yes sh watch/notice-probe/build.sh device $HOME/notice` **on the owner's yes**: four new ids on the test team, `org.vulti.blood.notice`, `org.vulti.blood.notice.live`, `org.vulti.blood.notice.watch`, `org.vulti.blood.notice.watch.face`, and both devices.
+4. Install, on the same yes: `xcrun devicectl device install app --device <the iPhone> <the app>`; if the watch does not get its part by itself, "Install" beside Vulti Notice in the iPhone's Watch app. watchOS 11 or later.
 
-## With the pair in hand, five minutes
+## For the owner, three minutes
 
-The iPhone is unlocked and in use the whole time, the watch is on the wrist, unlocked and at its face, and Vulti Notice is **closed on the watch**.
+1. On the watch open **Vulti Notice**, tap **Allow**, then press the crown, so that you see the watch's face.
+2. On the iPhone open **Vulti Notice** and keep it open. Press **1** and look at the watch. If something comes, tap it; then press the crown again. If nothing has come after a minute, go on.
+3. The same with **2**.
+4. Put **Vulti Notice** on the watch's face: hold the face, Edit, swipe to the complications, pick it. (Not in the list? Then leave this out.) Then the same with **3**.
+5. On the iPhone tap **Send the list** and give it to the agent. Say in a word for each number whether the watch tapped your wrist.
 
-0. Open Vulti Notice once on the watch, allow notices, press the crown. Open it on the iPhone.
-1. **A.** Does the watch tap the wrist and show "asks to unlock"? The seconds on it are the delay. Tap it: does Vulti Notice open on the watch?
-2. A again with the iPhone on another app's screen, pressed and then left at once.
-3. Put the complication "Vulti Notice" on the face. **B.** Does a notice come, and after how long? Tap it.
-4. Wait ten minutes with the wrist down, then A and B once more.
-5. A picture of the iPhone's list: it has what the watch saw, with times.
-
-Then the app is deleted from both, and its ids may go.
+The list has all times. Afterwards the app goes from both, and its ids may go.
 
 ## What the answer decides
 
-- **A works:** 26.9's watch app needs its one line in the Info.plist and no Swift. Our iPhone app gets a small extension (an id and a profile more, in the released app's place too) and waits for the watch longer than three seconds.
-- **Only B works:** the watch app needs a complication's extension and the code that wakes and notifies; the person has to put it on the face; 50 a day; then "Open Vulti on your watch".
-- **Neither:** background Bluetooth is left, five wakes until the app is next used, and with an iPhone as the other side documented nowhere.
+- **2 comes at once:** the best: no complication, no number a day. 26.9's watch app needs a little Swift (the waking, the notice), our iPhone app one call.
+- **Only 3 does:** the same, and a complication's extension, an id more; the person puts it on the face; after 50 a day "Open Vulti on your watch".
+- **Only 1 does:** 26.9's watch app needs its one line in the Info.plist and no Swift; our iPhone app a small extension, an id more.
+- **None:** background Bluetooth is left, five wakes until the app is next used, and with an iPhone as the other side documented nowhere.
+
+In each, our iPhone app has to hold the ask open for as long as the list shows, and not for three seconds.
 
 The ask carries no login's name on either road: a Live Activity is to be read on a locked screen, and a transfer is not sealed by us.

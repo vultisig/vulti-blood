@@ -23,8 +23,8 @@ targets:
     sources: [Watch]
     dependencies: [{ target: NoticeFace }]
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood.notice.watch, SKIP_INSTALL: YES } }
-    # An empty list: a tap on any Live Activity of the iPhone's app opens this one.
-    info: { path: made/Watch.plist, properties: { CFBundleDisplayName: Vulti Notice, CFBundleShortVersionString: $(MARKETING_VERSION), CFBundleVersion: $(CURRENT_PROJECT_VERSION), WKApplication: true, WKCompanionAppBundleIdentifier: org.vulti.blood.notice, WKSupportsLiveActivityLaunchAttributeTypes: [] } }
+    # The Live Activity's type, by its bare name. The empty list, which Apple says means all, gave "Open on iPhone" in the simulator.
+    info: { path: made/Watch.plist, properties: { CFBundleDisplayName: Vulti Notice, CFBundleShortVersionString: $(MARKETING_VERSION), CFBundleVersion: $(CURRENT_PROJECT_VERSION), WKApplication: true, WKCompanionAppBundleIdentifier: org.vulti.blood.notice, WKSupportsLiveActivityLaunchAttributeTypes: [Ask] } }
   NoticeFace:
     type: app-extension
     platform: watchOS
