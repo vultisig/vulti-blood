@@ -893,6 +893,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 179. **Decided (130), the owner's plain yes: unlock and codes on the phone with no press on the watch,** after face or finger on the phone, when it is worn, unlocked and near; a computer's ask, an export, a key change, a new device keep theirs. This takes the place of what 174/89, 175/90 and 177/92 say of it. First the one press (27.15, 27.16), then this, each at secure's yes. The Apple Watch session says what a closed app may do on watchOS, then builds it; you try it on simulators.
 
+180. **No press on the watch: secure's rules stand in `ux.md`, the last part: build by those eight, the field `"free":1` included** (the entry before said to wait for it). The phone's half is the networking session's.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

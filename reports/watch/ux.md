@@ -77,3 +77,16 @@ A page where something is wrong has all four, or it isn't released: what is wron
 | Nothing known fits | Something is in the way | Fix it: checks each of these, mends what it can, shows the first that is left |
 
 **Tests:** each case brought about, its button pressed, the vault opens; and one check that no such page is without a button and another way in. A line names a cause only if the link or the system has said so, never as a guess. The pages are alike for every vault.
+
+## Without a press on the watch: the rules to build by
+
+1. **The watch keeps the switch and decides,** the phone only asks. What doesn't fit gets the notice with its button, never silence.
+2. **An optional field `"free":1`** in `cosign_unlock` and `cosign_code`, in the sealed session: the phone says it only after face or finger (not its PIN) at that press or within 2 minutes with the app in front, and for a code only when this phone itself shows it. Missing, as from every older phone: the press. An older watch ignores it.
+3. **The watch:** worn without a break since its last unlock by its code; not in do-not-disturb, sleep or bedtime mode; the arm moved while the nearby check ran. Where one of the last two can't be read, the other alone; where neither can, the press.
+4. **Nearby:** the strict strength, one fresh check for each ask, no second by itself.
+5. **12 in an hour,** unlocks and codes together; any touch for Vulti on the watch sets it back. Two refused in a row: the press.
+6. **Switched on** in the same press as adding, with one line: "No tap needed on the watch. Bluetooth only guesses how near it is.", and a way to leave it off. For a watch that helps already: one offer after an unlock that it gave. The watch buzzes [Undo] and writes it down. An update alone switches nothing on.
+7. **The buzz always,** "{phone} unlocked" [Lock]; notices off: on Wear OS the buzz alone is enough; no buzz possible: the press. [Lock] locks the phone's vault and switches this off.
+8. **The share** is read after all of these and wiped after the answer. Every vault alike, the field and the pages too.
+
+Tests, each with a broken copy: switch off; off the wrist; locked; too far; PIN; do-not-disturb; still arm; the 13th; two refused; no buzz; the field missing, with older phones and watches both ways; a code not shown by this phone; the same trace for every vault; [Lock] and [Undo].
