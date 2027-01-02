@@ -26,7 +26,7 @@ index 1ef86971..44d07a33 100644
          // `health`: only password health and the breach check.
          else if (args.firstOrNull() == "health") healthTest()
 diff --git a/android/engine-test/WatchTests.kt b/android/engine-test/WatchTests.kt
-index 654f49bf..c671953f 100644
+index 654f49bf..56cc7651 100644
 --- a/android/engine-test/WatchTests.kt
 +++ b/android/engine-test/WatchTests.kt
 @@ -32,10 +32,11 @@ private class TestWatch(val name: String = "Al's watch", make: (WatchLink, NearR
@@ -50,7 +50,7 @@ index 654f49bf..c671953f 100644
      })
      init {
          phoneLink.onDeclined = { declined = true }
-@@ -84,8 +86,67 @@ private fun streams() {
+@@ -84,8 +86,87 @@ private fun streams() {
      check(eventually { throws<Exception> { w3.send(mapOf("t" to "again")) } }, "watch link: out of reach, the stream ends")
  }
  
@@ -100,6 +100,26 @@ index 654f49bf..c671953f 100644
 +    check(kept["quiet"] == 0L && kept["missed"] == 3L && p.may(t + 2 * hour), "wake pace: a silence that is over is not kept, its count is, for the next one")
 +    p.tidy(t + 25 * hour)
 +    check(kept.values.all { it == 0L }, "wake pace: after a day nothing is")
++    // Two phones of one vault: the notice names the one that asks.
++    val (one, two) = List(2) { i -> ByteArray(65) { i.toByte() } }
++    val both = CosignKnown.Phone(listOf(one, two), listOf("Pixel", "Tablet"), 6)
++    check(both.name(one) == "Pixel" && both.name(two) == "Tablet" && both.name(ByteArray(65) { 9 }) == null, "watch known: each phone by its own name, a stranger by none")
++    check(CosignKnown.Phone(listOf(one, two), listOf("Pixel"), 6).name(two) == null && CosignKnown.Phone(listOf(one), emptyList(), 6).name(one) == null, "watch known: and none where none is kept")
++    check(CosignKnown.names(listOf(1, 2), mapOf(2 to "Tablet"), "Pixel") == listOf("Pixel", "Tablet") && CosignKnown.names(listOf(1, 2), mapOf(1 to "A", 2 to "B"), "Pixel") == listOf("A", "B") &&
++        CosignKnown.names(listOf(1, 2), emptyMap(), "Pixel") == listOf("", ""), "watch known: the name from the adding goes to the one phone without, and to none when that is not sure")
++    // And one link.
++    var now = 100_000L
++    val turn = LinkTurn { now }
++    val up = now
++    check(turn.takes(true, up) && !turn.takes(false, up), "watch turn: the same phone's new link takes the old one's place at once, another's not")
++    now += 3_000
++    check(turn.takes(false, up), "watch turn: another's does when nothing was asked in three seconds")
++    turn.asked(30_000); now += 29_999
++    check(!turn.takes(false, up) && turn.takes(true, up), "watch turn: not while an ask is open")
++    now += 1
++    check(turn.takes(false, up), "watch turn: an ask that nobody ended holds it no longer than it may")
++    turn.asked(30_000); turn.answered()
++    check(turn.takes(false, up), "watch turn: answered, the other phone's turn")
 +    val s = Seldom(3_000)
 +    check((0 until 100).count { s.now(1_000L + it) } == 1 && !s.now(3_999) && s.now(4_000), "wake: a hundred links in a row start the scan once, the next three seconds later")
 +}
@@ -118,7 +138,7 @@ index 654f49bf..c671953f 100644
  
      // ---- phone + watch + code: a new one-device vault, the code still held here ----
      val m = Device("Pixel Watcher", net)
-@@ -143,6 +204,141 @@ fun watchTest(net: LocalNet) {
+@@ -143,6 +224,151 @@ fun watchTest(net: LocalNet) {
      t.watchLink.here()
      check(eventually { t.phone.connected == 6 } && unlock("wrist")?.also { it.lock() } != null, "watch: and the phone offers again when the watch app is back")
  
@@ -218,14 +238,14 @@ index 654f49bf..c671953f 100644
 +    // What a closed watch knows its phone by, beside the share.
 +    run {
 +        val beside = MemorySecrets(); val share = MemorySecrets(); var old = false
-+        val known = CosignKnown(beside, { "Pixel Watcher" }) { _, _ -> old }
++        val known = CosignKnown(beside) { _, _ -> old }
 +        val store = CosignerStore(share, known)
 +        val st0 = t.watch.store.all().single()
 +        store.save(st0)
 +        val text = String(beside.kept.values.single())
-+        check(beside.kept.keys.single() == "known." + st0.account && Json.parseObject(text).keys == setOf("v", "id", "owners", "phone"), "watch known: the owners' keys, the phone's name and the id, no more")
++        check(beside.kept.keys.single() == "known." + st0.account && Json.parseObject(text).keys == setOf("v", "id", "owners", "names"), "watch known: the owners' keys, each one's name and the id, no more")
 +        check(listOf(B64.encode(st0.vaultKey), hex(st0.vaultKey), st0.mark ?: "-none-").none { it in text }, "watch known: neither the vault's key nor its mark")
-+        check(known.find(st0.account)!!.let { it.name == "Pixel Watcher" && it.id == 6 && it.owners.single().contentEquals(st0.owners.values.single()) }, "watch known: reads back")
++        check(known.find(st0.account)!!.let { it.name(st0.owners.values.single()) == st0.names[st0.owners.keys.single()] && it.id == 6 && it.owners.single().contentEquals(st0.owners.values.single()) }, "watch known: reads back")
 +        old = true
 +        check(known.find(st0.account) == null, "watch known: older than the share it is not used")
 +        old = false; beside.locked = true
@@ -234,6 +254,16 @@ index 654f49bf..c671953f 100644
 +        val other = ownIdentity(SoftwareIdentity())
 +        store.save(CosignerState(st0.share, st0.partKey, mapOf(1 to other), st0.names, st0.challenges, st0.pieces, st0.vaultKey, st0.mark))
 +        check(known.find(st0.account)!!.owners.single().contentEquals(other), "watch known: made anew with the share")
++        // The copy is only a help: its trouble is not the share's.
++        beside.locked = true
++        val went = runCatching { store.save(st0) }.isSuccess
++        beside.locked = false
++        check(went && store.find(st0.vaultKey)!!.owners.values.single().contentEquals(st0.owners.values.single()), "watch known: not written, the share is saved all the same")
++        check(known.find(st0.account)!!.owners.single().contentEquals(other) && run { old = true; known.find(st0.account) == null }, "watch known: and the copy left from before, older than the share, is not used")
++        old = false
++        val stuck = object : CosignerSecrets by beside { override fun delete(account: String) = error("stuck") }
++        val two = MemorySecrets(); CosignerStore(two).save(st0)
++        check(runCatching { CosignerStore(two, CosignKnown(stuck)).remove(st0.vaultKey) }.isSuccess && two.kept.isEmpty(), "watch known: not deleted, the share is all the same")
 +        store.remove(st0.vaultKey)
 +        check(beside.kept.isEmpty() && share.kept.isEmpty(), "watch known: gone with the share")
 +    }
@@ -260,12 +290,123 @@ index 654f49bf..c671953f 100644
      // ---- Remove: the keys change without it ----
      m.biometrics()
      val nk = OneDevice.newKeys(m.vaults.locate("wrist"), setup.qrKey)
+diff --git a/android/shared/com/vulti/app/BluetoothLink.kt b/android/shared/com/vulti/app/BluetoothLink.kt
+index 4d2daa3e..41540a01 100644
+--- a/android/shared/com/vulti/app/BluetoothLink.kt
++++ b/android/shared/com/vulti/app/BluetoothLink.kt
+@@ -14,6 +14,7 @@ import android.bluetooth.BluetoothSocket
+ import android.content.Context
+ import android.content.pm.PackageManager
+ import android.util.Log
++import com.vulti.engine.LinkTurn
+ import com.vulti.engine.MessageLink
+ import com.vulti.engine.WatchLink
+ import java.io.DataInputStream
+@@ -26,7 +27,7 @@ import kotlin.concurrent.thread
+  * own is, and tries again until the watch answers. Each message is its length
+  * (4 bytes, big-endian) and its bytes: the socket keeps their order.
+  */
+-class BluetoothLink(context: Context, private val watch: Boolean, private val changed: () -> Unit) : MessageLink {
++class BluetoothLink(context: Context, private val watch: Boolean, private val turn: LinkTurn? = null, private val waits: () -> ByteArray? = { null }, private val changed: () -> Unit) : MessageLink {
+     private val app = context.applicationContext
+     override val maxMessage = 60_000
+     val link = WatchLink(this)
+@@ -36,6 +37,9 @@ class BluetoothLink(context: Context, private val watch: Boolean, private val ch
+     /** The run of [setOn] that counts: an older one's threads stop. */
+     private var run = 0
+     private var socket: BluetoothSocket? = null
++    private var since = 0L
++    /** Watch: another phone's connection, the newest alone, until it is its turn. */
++    private var next: BluetoothSocket? = null
+     private var server: BluetoothServerSocket? = null
+     /** Connecting: closed to end a `connect` that is waiting. */
+     private var trying: BluetoothSocket? = null
+@@ -90,7 +94,7 @@ class BluetoothLink(context: Context, private val watch: Boolean, private val ch
+ 
+     private fun drop() {
+         val open = synchronized(lock) {
+-            listOfNotNull<java.io.Closeable>(socket, server, trying).also { socket = null; server = null; trying = null; lock.notifyAll() }
++            listOfNotNull<java.io.Closeable>(socket, server, trying, next).also { socket = null; server = null; trying = null; next = null; lock.notifyAll() }
+         }
+         open.forEach { try { it.close() } catch (e: Exception) {} }
+         link.closeAll()
+@@ -110,9 +114,9 @@ class BluetoothLink(context: Context, private val watch: Boolean, private val ch
+                 if (!synchronized(lock) { (on && run == mine).also { if (it) server = s } }) { s.close(); return }
+                 while (going(mine)) {
+                     val c = s.accept()
+-                    // The newest connection is the phone's: one it lost may not have ended here yet.
++                    // The newest connection is the phone's: one it lost may not have ended here yet. Another phone's waits its turn ([LinkTurn]).
+                     if (c.remoteDevice.bondState != BluetoothDevice.BOND_BONDED) c.close()
+-                    else thread(name = "vulti-bluetooth-read", isDaemon = true) { serve(c, mine) }
++                    else thread(name = "vulti-bluetooth-read", isDaemon = true) { take(c, mine) }
+                 }
+             } catch (e: Exception) {
+                 if (going(mine)) { Log.i(TAG, "watch link: ${e.message}"); pause(mine, 1_000) }
+@@ -120,6 +124,26 @@ class BluetoothLink(context: Context, private val watch: Boolean, private val ch
+         }
+     }
+ 
++    /** Another phone is not turned away: one whose link ends offers no session for 8 s. It waits, unread. Each is told once that the watch holds ([waits]). */
++    private fun take(s: BluetoothSocket, mine: Int) {
++        var told = false
++        while (true) {
++            val (mayGo, old) = synchronized(lock) {
++                val o = socket
++                when {
++                    !on || run != mine || told && next !== s -> null to s
++                    o == null || turn == null || turn.takes(o.remoteDevice == s.remoteDevice, since) -> { if (next === s) next = null; true to null }
++                    else -> false to next.takeIf { it !== s }.also { next = s }
++                }
++            }
++            old?.let { try { it.close() } catch (e: Exception) {} }
++            if (mayGo == null) return
++            if (!told) { told = true; if (!mayGo) Log.i(TAG, "watch link: another waits"); try { waits()?.let { write(s, it) } } catch (e: Exception) {} }
++            if (mayGo) { serve(s, mine); return }
++            Thread.sleep(100)
++        }
++    }
++
+     // ------------------------------------------------------------- the phone
+ 
+     @SuppressLint("MissingPermission")
+@@ -148,7 +172,7 @@ class BluetoothLink(context: Context, private val watch: Boolean, private val ch
+     /** Reads [s] until it ends. */
+     private fun serve(s: BluetoothSocket, mine: Int) {
+         val old = synchronized(lock) {
+-            if (!on || run != mine) null else { val o = socket; socket = s; o ?: s }
++            if (!on || run != mine) null else { val o = socket; socket = s; since = android.os.SystemClock.elapsedRealtime(); o ?: s }
+         }
+         if (old == null) { try { s.close() } catch (e: Exception) {}; return }
+         if (old !== s) { try { old.close() } catch (e: Exception) {}; link.closeAll() }
+@@ -173,15 +197,19 @@ class BluetoothLink(context: Context, private val watch: Boolean, private val ch
+     /** One caller at a time ([WatchLink]). */
+     override fun send(message: ByteArray) {
+         val s = synchronized(lock) { socket } ?: throw IOException("no watch link")
+-        val n = message.size
+-        val head = byteArrayOf((n ushr 24).toByte(), (n ushr 16).toByte(), (n ushr 8).toByte(), n.toByte())
+-        try { s.outputStream.write(head + message); s.outputStream.flush() } catch (e: IOException) {
++        try { write(s, message) } catch (e: IOException) {
+             // The reader sees the end and tells the rest.
+             try { s.close() } catch (x: Exception) {}
+             throw e
+         }
+     }
+ 
++    private fun write(s: BluetoothSocket, message: ByteArray) {
++        val n = message.size
++        s.outputStream.write(byteArrayOf((n ushr 24).toByte(), (n ushr 16).toByte(), (n ushr 8).toByte(), n.toByte()) + message)
++        s.outputStream.flush()
++    }
++
+     companion object {
+         private const val TAG = "Vulti"
+         private const val LAST = "last"
 diff --git a/android/vault/src/main/java/com/vulti/engine/CosignHold.kt b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
 new file mode 100644
-index 00000000..e8300e60
+index 00000000..6bb62fab
 --- /dev/null
 +++ b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
-@@ -0,0 +1,178 @@
+@@ -0,0 +1,205 @@
 +// A watch whose app is closed, asked by its own phone: the ask is held until
 +// its wearer taps the notice, and answered only then, by the app in front
 +// (docs/SPEC.md 6.35). Plain Kotlin, no Android imports.
@@ -339,18 +480,23 @@ index 00000000..e8300e60
 +
 +/**
 + * What opens the channel to the own phone before a share is read: beside each
-+ * share, sealed the same way ([secrets]), its owners' public keys, the phone's
-+ * name for the notice and this co-signer's id. Nothing else. It follows the
++ * share, sealed the same way ([secrets]), its owners' public keys, each with its
++ * name for the notice, and this co-signer's id. Nothing else. It follows the
 + * share's file ([CosignerStore]): written after it, deleted before it. It only
 + * opens the channel: after the tap the share's own list decides.
 + */
-+class CosignKnown(private val secrets: CosignerSecrets, private val name: (CosignerState) -> String?, private val older: (account: String, than: String) -> Boolean = { _, _ -> false }) {
-+    class Phone(val owners: List<ByteArray>, val name: String?, val id: Int)
++class CosignKnown(private val secrets: CosignerSecrets, private val joined: (CosignerState) -> String? = { null }, private val older: (account: String, than: String) -> Boolean = { _, _ -> false }) {
++    /** [names]: of each of [owners], where one is known. */
++    class Phone(val owners: List<ByteArray>, val names: List<String?>, val id: Int) {
++        /** The one that asks, by its own name: a vault can be on two phones. */
++        fun name(pin: ByteArray): String? = owners.indexOfFirst { Pins.same(it, pin) }.let { names.getOrNull(it) }
++    }
 +
 +    /** Written when it is missing, older than the share or says something else. */
 +    fun keep(s: CosignerState) {
 +        val at = PREFIX + s.account
-+        val now = Json.write(mapOf("v" to 1, "id" to s.id, "owners" to s.owners.toSortedMap().values.map { B64.encode(it) }) + (name(s)?.let { mapOf("phone" to it) } ?: emptyMap())).toByteArray()
++        val all = s.owners.toSortedMap()
++        val now = Json.write(mapOf("v" to 2, "id" to s.id, "owners" to all.values.map { B64.encode(it) }, "names" to names(all.keys, s.names, joined(s)))).toByteArray()
 +        val was = secrets.get(at)
 +        try { if (was == null || !was.contentEquals(now) || older(at, s.account)) secrets.set(at, now) } finally { was?.let(secrets::done) }
 +    }
@@ -364,12 +510,19 @@ index 00000000..e8300e60
 +            try {
 +                val m = Json.parseObject(String(b))
 +                val owners = (m["owners"] as? List<*>).orEmpty().map { B64.decode(it as String) }
-+                if (owners.isEmpty() || !owners.all(Pins::valid)) null else Phone(owners, m["phone"] as? String, (m["id"] as Number).toInt())
++                if (owners.isEmpty() || !owners.all(Pins::valid)) null else Phone(owners, (m["names"] as? List<*>).orEmpty().map { (it as? String)?.ifEmpty { null } }, (m["id"] as Number).toInt())
 +            } finally { secrets.done(b) }
 +        }
 +    } catch (e: Exception) { null }
 +
-+    companion object { const val PREFIX = "known." }
++    companion object {
++        const val PREFIX = "known."
++        /** In the order of [ids]. The phone it was added on may not be in the share by name: then [joined] is the one without, if it is one alone. */
++        internal fun names(ids: Collection<Int>, names: Map<Int, String>, joined: String?): List<String> {
++            val one = ids.singleOrNull { names[it].isNullOrEmpty() }
++            return ids.map { names[it].orEmpty().ifEmpty { joined?.takeIf { _ -> it == one }.orEmpty() } }
++        }
++    }
 +}
 +
 +/**
@@ -444,6 +597,21 @@ index 00000000..e8300e60
 +    private var last: Long? = null
 +    fun now(at: Long): Boolean = synchronized(this) { last.let { it == null || at - it >= ms }.also { if (it) last = at } }
 +}
++
++/**
++ * Two phones of one wearer and one link: whether a new connection takes the
++ * place of the one that is up. The same phone's does, as one it lost may not
++ * have ended here yet. Another's does not cut off an ask, nor a link so new
++ * that its ask may still be coming: both would try again for ever.
++ */
++class LinkTurn(private val clock: () -> Long) {
++    @Volatile private var until = 0L
++    /** An ask is open, for [ms] at most. */
++    fun asked(ms: Long) { until = clock() + ms }
++    fun answered() { until = 0 }
++    fun takes(same: Boolean, since: Long): Boolean = same || clock().let { it >= until && it - since >= NEW_MS }
++    companion object { const val NEW_MS = 3_000L }
++}
 diff --git a/android/vault/src/main/java/com/vulti/engine/CosignWatch.kt b/android/vault/src/main/java/com/vulti/engine/CosignWatch.kt
 index d6e6d216..ed697dd4 100644
 --- a/android/vault/src/main/java/com/vulti/engine/CosignWatch.kt
@@ -514,27 +682,31 @@ index d6e6d216..ed697dd4 100644
              // Stopped while this session was opening: [stop] had no session to tell the phone on.
              val left = stopped.drop(before).filter { x -> first.any { it.vaultKey.contentEquals(x.vaultKey) } }
 diff --git a/android/vault/src/main/java/com/vulti/engine/Cosigner.kt b/android/vault/src/main/java/com/vulti/engine/Cosigner.kt
-index 4d4dfb3b..e78865a3 100644
+index 4d4dfb3b..b1e9eb17 100644
 --- a/android/vault/src/main/java/com/vulti/engine/Cosigner.kt
 +++ b/android/vault/src/main/java/com/vulti/engine/Cosigner.kt
-@@ -333,12 +333,13 @@ interface CosignerSecrets {
+@@ -333,12 +333,17 @@ interface CosignerSecrets {
      fun done(bytes: ByteArray) {}
  }
  
 -class CosignerStore(private val secrets: CosignerSecrets) {
-+/** [known]: what a closed watch knows its phone by (CosignHold.kt), kept in step. */
++/**
++ * [known]: what a closed watch knows its phone by (CosignHold.kt), kept in step.
++ * Only a help: where it cannot be written or deleted, the share still is, and
++ * the copy left is older than the share, so it is not used.
++ */
 +class CosignerStore(private val secrets: CosignerSecrets, private val known: CosignKnown? = null) {
      /** Every vault this device helps; none while it is locked. */
      fun all(): List<CosignerState> = secrets.accounts().mapNotNull(::read)
      fun find(vaultKey: ByteArray): CosignerState? = read(CosignerState.account(vaultKey))
 -    fun save(s: CosignerState) { val b = s.toBytes(); try { secrets.set(s.account, b) } finally { secrets.done(b) } }
 -    fun remove(vaultKey: ByteArray) = secrets.delete(CosignerState.account(vaultKey))
-+    fun save(s: CosignerState) { val b = s.toBytes(); try { secrets.set(s.account, b) } finally { secrets.done(b) }; known?.keep(s) }
-+    fun remove(vaultKey: ByteArray) { val a = CosignerState.account(vaultKey); known?.drop(a); secrets.delete(a) }
++    fun save(s: CosignerState) { val b = s.toBytes(); try { secrets.set(s.account, b) } finally { secrets.done(b) }; try { known?.keep(s) } catch (e: Exception) {} }
++    fun remove(vaultKey: ByteArray) { val a = CosignerState.account(vaultKey); try { known?.drop(a) } catch (e: Exception) {}; secrets.delete(a) }
      private fun read(account: String) = try {
          secrets.get(account)?.let { b -> try { CosignerState.from(b) { copy(account) } } finally { secrets.done(b) } }
      } catch (e: Exception) { null }
-@@ -386,6 +387,19 @@ class CosignSession(val ch: Channel, private val events: LinkedBlockingQueue<Any
+@@ -386,6 +391,19 @@ class CosignSession(val ch: Channel, private val events: LinkedBlockingQueue<Any
          }
      }
  
@@ -554,7 +726,7 @@ index 4d4dfb3b..e78865a3 100644
      fun expect(type: String, ms: Long): JsonObject = next(ms) { it.type == type } ?: throw ProtocolException("no answer")
  
      companion object {
-@@ -435,6 +449,8 @@ object CosignJoin {
+@@ -435,6 +453,8 @@ object CosignJoin {
  interface CosignConditions {
      /** Vulti is in the foreground. */
      val foreground: Boolean
@@ -563,7 +735,7 @@ index 4d4dfb3b..e78865a3 100644
      /** The nearby check with the device on [s]: "uwb", "ble", or null (not near). Blocks for at most [NearCheck.LIMIT_MS]. */
      fun near(s: CosignSession): String?
  }
-@@ -527,10 +543,10 @@ object CosignerServe {
+@@ -527,10 +547,10 @@ object CosignerServe {
              if ((m["epoch"] as? Number)?.toLong()?.let { it != st.epoch } == true) return none("epoch")
          }
          val piece = if (unlock) null else st.pieces[m["entry"] as? String] ?: return none("none")
@@ -577,7 +749,7 @@ index 4d4dfb3b..e78865a3 100644
          val partial = try { cosignUnlock(st.share, challenge!!, st.challenges) } catch (e: VultiException) { return none("locked") }
          return try { mapOf("t" to "cosign_partial", "id" to ask, "partial" to B64.encode(partial), "near" to near) } finally { partial.fill(0) }
 diff --git a/android/vault/src/main/java/com/vulti/engine/WatchLink.kt b/android/vault/src/main/java/com/vulti/engine/WatchLink.kt
-index 0a15aa29..56b80bd9 100644
+index 0a15aa29..f17c0690 100644
 --- a/android/vault/src/main/java/com/vulti/engine/WatchLink.kt
 +++ b/android/vault/src/main/java/com/vulti/engine/WatchLink.kt
 @@ -39,6 +39,8 @@ class WatchLink(private val link: MessageLink) {
@@ -605,7 +777,7 @@ index 0a15aa29..56b80bd9 100644
              OPEN -> {
                  val take = onStream ?: return
                  val s = LinkStream(id, this)
-@@ -125,6 +129,7 @@ class WatchLink(private val link: MessageLink) {
+@@ -125,9 +129,12 @@ class WatchLink(private val link: MessageLink) {
          private const val DATA = 4
          private const val CLOSE = 5
          private const val DECLINED = 6
@@ -613,6 +785,11 @@ index 0a15aa29..56b80bd9 100644
          private const val HEAD = 17
          private const val MAX_STREAMS = 8
          private val NONE = ByteArray(16)
++        /** [held], for a phone whose link waits behind another's. */
++        val HOLDS: ByteArray get() = byteArrayOf(HELD.toByte()) + NONE
+     }
+ }
+ 
 diff --git a/android/watch/src/main/AndroidManifest.xml b/android/watch/src/main/AndroidManifest.xml
 index a50e58fb..a027f70d 100644
 --- a/android/watch/src/main/AndroidManifest.xml
@@ -881,7 +1058,7 @@ index 4070be17..f77e91bb 100644
              }
          }
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
-index fccefbf4..96ae8995 100644
+index fccefbf4..6684141f 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 @@ -10,6 +10,7 @@ import android.content.pm.PackageManager
@@ -892,7 +1069,7 @@ index fccefbf4..96ae8995 100644
  import android.provider.Settings
  import android.util.Log
  import androidx.compose.runtime.getValue
-@@ -18,11 +19,14 @@ import androidx.compose.runtime.setValue
+@@ -18,15 +19,20 @@ import androidx.compose.runtime.setValue
  import com.vulti.app.BluetoothLink
  import com.vulti.app.DeviceRadio
  import com.vulti.app.KeystoreIdentity
@@ -907,27 +1084,34 @@ index fccefbf4..96ae8995 100644
  import uniffi.vulti_ffi.IdentityKeyProvider
  import uniffi.vulti_ffi.VultiException
  import java.util.concurrent.Executors
-@@ -64,9 +68,10 @@ class WatchModel private constructor(private val app: Context) {
+ import java.util.concurrent.LinkedBlockingQueue
++import com.vulti.engine.LinkTurn
++import com.vulti.engine.WatchLink
+ import com.vulti.engine.shownDevice
+ import com.vulti.engine.tr
+ 
+@@ -64,9 +70,11 @@ class WatchModel private constructor(private val app: Context) {
      private val guard = app.getSystemService(KeyguardManager::class.java)
      private val prefs = app.getSharedPreferences("phones", Context.MODE_PRIVATE)
      private val secrets = WatchSecrets(app)
 -    private val store = CosignerStore(secrets)
-+    private val known = CosignKnown(secrets, { s -> prefs.getString(s.account, null) ?: s.names.minByOrNull { it.key }?.value }, secrets::older)
++    private val known = CosignKnown(secrets, { s -> prefs.getString(s.account, null) }, secrets::older)
 +    private val store = CosignerStore(secrets, known)
      private val wrist = Wrist(app) { refresh() }
 -    private val link: BluetoothLink = BluetoothLink(app, watch = true) { refresh() }
-+    private val link: BluetoothLink = BluetoothLink(app, watch = true) { sayHeld(); refresh() }
++    private val turn = LinkTurn(SystemClock::elapsedRealtime)
++    private val link: BluetoothLink = BluetoothLink(app, watch = true, turn, { if (holding != null) WatchLink.HOLDS else null }) { sayHeld(); refresh() }
      @Volatile private var front = false
      @Volatile private var identity: IdentityKeyProvider? = null
      private var answer: LinkedBlockingQueue<List<String>>? = null
-@@ -77,38 +82,55 @@ class WatchModel private constructor(private val app: Context) {
+@@ -77,38 +85,55 @@ class WatchModel private constructor(private val app: Context) {
              override fun ask(host: String) = this@WatchModel.ask(host)
              override fun joined(error: Throwable?) { main.post { this@WatchModel.joined(error) } }
              override fun changed() = refresh()
 -            override fun event(e: CosignerServe.Event) { main.post { this@WatchModel.event(e) } }
 +            override fun event(e: CosignerServe.Event) { answered(e); main.post { this@WatchModel.event(e) } }
              override val foreground get() = front && wrist.worn && guard.isDeviceSecure && !guard.isDeviceLocked
-+            override fun allows(ask: String) = only.let { it == null || it == ask }
++            override fun allows(ask: String) = only.let { it == null || it == ask }.also { if (it) turn.asked(ANSWER_MS) }
          })
  
      /** On the watch's screen, or off it: it answers nothing from the background. */
@@ -982,7 +1166,7 @@ index fccefbf4..96ae8995 100644
              val any = secrets.accounts().isNotEmpty()
              val on = engine.connected
              val stop = when {
-@@ -120,7 +142,8 @@ class WatchModel private constructor(private val app: Context) {
+@@ -120,7 +145,8 @@ class WatchModel private constructor(private val app: Context) {
              val may = mayNearby()
              main.post {
                  // Locked: what it helps cannot be read, and is still so.
@@ -992,7 +1176,7 @@ index fccefbf4..96ae8995 100644
                  connected = on; blocked = stop; allowed = may
              }
          }
-@@ -136,9 +159,134 @@ class WatchModel private constructor(private val app: Context) {
+@@ -136,9 +162,138 @@ class WatchModel private constructor(private val app: Context) {
          !allowed -> tr("Allow Bluetooth")
          blocked != null -> blocked!!
          helps.isEmpty() -> tr("Add on your phone")
@@ -1036,9 +1220,10 @@ index fccefbf4..96ae8995 100644
 +            if (may) makeIdentity()
 +            if (!may || identity == null || owners.isEmpty() || !mayNearby()) { main.post { end(h, "not on the wrist, locked or not known") }; return@execute }
 +            val c = CosignHold(owners, object : CosignHold.Hooks {
-+                override fun met() { h.met = true; Wake.pace(app).met() }
++                override fun met() { h.met = true; turn.asked(MET_MS); Wake.pace(app).met() }
 +                override fun asked(id: String, unlock: Boolean, phone: ByteArray) { main.post { asked(h, id, unlock, phone) } }
-+                override fun ended() { main.post { end(h, "the phone ended it") } }
++                // Before an ask it may have been another phone's that is only open, or a link that broke: the one that called comes again.
++                override fun ended() { main.post { if (h.id != null) end(h, "the phone ended it") else Log.i(TAG, "wake: a session ended before an ask") } }
 +            })
 +            main.post {
 +                if (holding !== h) return@post
@@ -1065,7 +1250,8 @@ index fccefbf4..96ae8995 100644
 +        if (holding !== h) return
 +        h.id = id
 +        h.at = SystemClock.elapsedRealtime()
-+        val name = CosignHold.shownName(h.phones.firstOrNull { p -> p.owners.any { Pins.same(it, phone) } }?.name?.let(::shownDevice))
++        turn.asked(ASK_MS)
++        val name = CosignHold.shownName(h.phones.firstOrNull { p -> p.owners.any { Pins.same(it, phone) } }?.name(phone)?.let(::shownDevice))
 +        Wake.show(app, id, when {
 +            unlock -> name?.let { tr("{0} is asking to unlock Vulti", it) } ?: tr("Your phone is asking to unlock Vulti")
 +            else -> name?.let { tr("{0} is asking for a code", it) } ?: tr("Your phone is asking for a code")
@@ -1082,6 +1268,7 @@ index fccefbf4..96ae8995 100644
 +    private fun end(h: Hold, why: String, no: Boolean = false) {
 +        if (holding !== h) return
 +        holding = null
++        turn.answered()
 +        Log.i(TAG, "wake: over, $why")
 +        Wake.clear(app)
 +        h.hold?.end()
@@ -1120,6 +1307,7 @@ index fccefbf4..96ae8995 100644
 +
 +    /** The ask of the notice was answered (or was too far away): from here as if opened by hand. */
 +    private fun answered(e: CosignerServe.Event) {
++        turn.answered()
 +        if (only.isNullOrEmpty()) return
 +        if (e !is CosignerServe.Event.Refused || e.reason != "locked") only = null
 +    }
@@ -1128,7 +1316,7 @@ index fccefbf4..96ae8995 100644
  
      // ------------------------------------------------------------- joining
  
-@@ -219,15 +367,23 @@ class WatchModel private constructor(private val app: Context) {
+@@ -219,15 +374,27 @@ class WatchModel private constructor(private val app: Context) {
      /** Stop being a co-signer: the share goes. */
      fun stop(h: Helps) {
          trouble = null; helped = null
@@ -1143,6 +1331,10 @@ index fccefbf4..96ae8995 100644
 +        private const val LINK_MS = 20_000L
 +        /** An ask is good for this long. */
 +        private const val ASK_MS = 30_000L
++        /** Held: from the session to the ask, while its wearer types the PIN. */
++        private const val MET_MS = 6_000L
++        /** In front: the nearby check and the answer. */
++        private const val ANSWER_MS = 10_000L
 +        @Volatile var holds = false; private set
          private val FADE = Any()
          private val TROUBLE = Any()
