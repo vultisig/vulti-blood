@@ -2856,6 +2856,11 @@ known to the Mac session.** The number is still 26.46 (4422): tell builds apart 
   folder: the one-line mend is in the report, not on main. Not covered: passkey (the owner's word), AutoFill in Safari, Get, a second device. Password history is kept both ways.
   (h) done on the owner's word: vaults, app, folders, snaps and test data are gone.
 
+- **201 (simulators), and the builds of 202 and 203**, 2027-01-02: `two-unlocks.md`. 26.9 and 27.4, unlocked at the same
+  moment: 20 of 20 good. By Bonjour linked within 2.5 s, through the relay within 4.5 s, 0 drops, 40 of 40 logins across, each
+  once. 27.5 is built for the Android test app and as the Mac's practice build (gold), neither installed. Open: the three on a
+  Mac with a person; the practice build's pages.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
