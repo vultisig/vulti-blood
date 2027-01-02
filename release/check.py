@@ -274,7 +274,7 @@ class Look:
             r = subprocess.run([sys.executable, str(here / "names.py"), "--say", k], capture_output=True, text=True, env=dict(os.environ, VB_KIND="test" if os.environ.get("VB_TRIAL") == "upgrade" else "release"))
             if r.returncode: self.faults.append(f"names.py --say {k}: {r.stderr.strip()[:120]}"); return
             said[k] = r.stdout.strip()
-        # The released one is as it was: it says nothing of others' work itself, and its iPhone app does.
+        # The released one is as it was: it says nothing of others' work itself. Its iPhone app has licences-watch.txt for it (ios/lab/project.sh), and scripts/test-now/iphone-release.sh wants that.
         if self.platform == "watch-released": self.faults += watchos.faults(p, said["PHONE_ID"], {}, version(), said["NAME"], True); return
         with tempfile.TemporaryDirectory() as d:
             m = subprocess.run([sys.executable, str(here.parent / "checks/notices/parts.py"), "put", "watch", d], capture_output=True, text=True)
