@@ -6,7 +6,7 @@
 # In OUT: the installer, and the same files as an MSI. In OUT/work (not for keeping): stage/, the very files the installer holds, and the logs.
 # VB_KIND=test (not through build.sh): the same steps for a test build, with the tree's names and the experiment's copy of the browser extension.
 set -eu
-here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; . "$here/lib.sh"; . "$here/tools.sh"
+here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; VB_PACKAGED=yes; export VB_PACKAGED; . "$here/lib.sh"; . "$here/tools.sh"
 arch=${1:?x64 or arm64}; mkdir -p "${2:?the folder for the installer}"; out=$(cd "$2" && pwd)
 case $arch in
     # For any PC that Windows 10 and 11 run on: what Blood builds for by itself needs AVX2.
@@ -41,7 +41,7 @@ export SOURCE_DATE_EPOCH BLOOD_CC ARCH BLOOD_CACHE_DIR BLOOD_TOOLCHAIN_AUTO=0 BL
 if vb_release; then how=--release; else how=; fi
 # The app and its two helpers.
 bash "$vb_root/windows/ui_shell/workspace.sh" "$w/ws" > "$w/ws.log" 2>&1 || { tail -20 "$w/ws.log" >&2; exit 1; }
-(cd "$w/ws" && blood build $how app.main --target "windows-$arch" -o "$w/app/vulti.exe") > "$w/app.log" 2>&1 || { grep -v '^warning' "$w/app.log" | head -40 >&2; exit 1; }
+(cd "$w/ws" && blood build $how ${VB_PACKAGED:+--strip-blame} app.main --target "windows-$arch" -o "$w/app/vulti.exe") > "$w/app.log" 2>&1 || { grep -v '^warning' "$w/app.log" | head -40 >&2; exit 1; }
 bash "$vb_root/windows/ui_shell/helpers.sh" "$w/app/helpers"
 # As checks/windows/runner-build.sh: nothing in them that an older PC has not.
 if [ "$arch" = x64 ]; then for x in vulti.exe helpers/vulti-native-host.exe helpers/vulti-mcp.exe; do

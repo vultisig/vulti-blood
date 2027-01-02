@@ -18,7 +18,7 @@ rm -f "$to/vulti-ui" "$to/vulti-ui-driver"
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_RELEASE_CC=libllvm BLOOD_CC="$here/link/clang" BLOOD_DIRECT_LD=0 VB_SHIP="$to/ws/no_driver.o" VB_BOTH="$to/ws/awake.o"
 if [ -n "$driver" ]; then rm -rf "$to/objects"; export VB_DRIVER="$to/vulti-ui-driver" VB_MAP="$to/map" VB_OBJECTS="$to/objects"; else unset VB_DRIVER VB_OBJECTS; fi
 export VB_MAP="${VB_MAP:-$to/map}"
-cd "$to/ws" && blood check app && blood build app.main --release "$@" -o "$to/vulti-ui"
+cd "$to/ws" && blood check app && blood build app.main --release ${VB_PACKAGED:+--strip-blame} "$@" -o "$to/vulti-ui"
 [ -z "$driver" ] || [ -f "$to/vulti-ui-driver" ] || { echo "app: the program with the driver was not linked" >&2; exit 1; }
 # What the linker took in, and whose work it is: held to the notices.
 python3 "$here/../../checks/notices/parts.py" linked mac "$VB_MAP" "$to/vulti-ui"

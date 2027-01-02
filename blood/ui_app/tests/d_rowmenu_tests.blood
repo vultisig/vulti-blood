@@ -165,7 +165,7 @@ fn keyboard_tools(mut w: app.walk.Walk) {
             let all = app.menu_choices(w.s)
             assert all.len() > 2 && !all[0].on && all[1].on
             let found = false
-            for n in w.tree() { if n.id == first.bits && n.text == all[1].name { found = true } }
+            for n in w.tree() { if n.id == first.bits && n.text == all[1].spoken() { found = true } }
             assert found
             let pick = app.Msg.ListMenuPick { n: 1, key: all[1].key.clone(), turn: w.s.list_turn, back: source }
             input(mut w, .Key { key: .Down })

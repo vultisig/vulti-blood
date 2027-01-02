@@ -1,37 +1,43 @@
-# The look under the released name
+# The look: the released app's gold, everywhere
 
-A build that takes the released app's place (`VB_KIND=release REPLACES_RELEASED=yes`) looks like the released app: its gold, its icons, its labels. Every other build, test and trial ones
-too, is Vulti Blood's red, as before. The Mac's dry run of that build (`VB_DRY_RUN=yes`) is gold too. One switch: `release/names.py`, `look()`, by the same two variables that give the name.
+Since decision 110 there is one look on every platform and in every build, test and trial ones too: the released app's. Vulti Blood differs from it by its name alone. The red of decisions
+90 and 108, the switch between the two (`release/look.py`, `LOOK`) and `release/gold` are gone.
 
 | What | Where it comes from |
 |---|---|
-| Screens, all platforms | `app.own_name.LOOK`, written in with the name; `blood/ui_app/screens/tones.blood`: the released palette (Common.swift:292), which follows the colour of the vault in front, all eight; gold where no colour is kept |
+| Screens, all platforms | `blood/ui_app/screens/tones.blood`: the released palette (Common.swift:292), which follows the colour of the vault in front, all eight; gold where nobody chose one |
 | What macOS mixes (boxes, rules, greys) | the same file, at the strengths of the reference pictures: surface, box, rule, word and accent are within 2 of 255 of them, light and dark (`tests/tones_tests.blood`) |
-| Labels | decoy red, shared green, errors orange-red, warnings amber (the vault's own accent in any vault but the gold one), as released |
-| Icons: Mac, iPhone, Android, Windows, Linux, extension | `release/gold`, the released app's own files; `release/look.py file PATH` gives a packager the one it is to take. Linux's small sizes are made from its 512 |
-| Extension: popup, badge | `release/look.py extension`, the released popup's colours, put into the staged copy |
-| AutoFill's tint | `vulti_fill_tint`: the released red for a red vault, the rest is the same in both |
-| Watches | the released app's own look stays (`wear/red.py` and `watch/brand-watch.py` then change no colour) |
+| Icons: Mac, iPhone, Android, Windows, Linux, extension, the page | the released app's own files in their places in the tree, put there by `release/icons.py VULTI`; `--check` compares. Linux's small sizes are made from its 512, the page's from the iPhone's |
+| Extension: popup, badge | `blood/ext/browser`, the released popup's colours but for the darker grey |
+| Watches | the released app's own look and icon, untouched; on Wear only the version's text is ours (`wear/version-said.py`) |
 
-`checks/brand.sh` holds both sets, that each red icon has its gold twin, that the popup's accents are the app's in both, and the switch itself.
-`checks/brand-broken.py`: 13 broken copies, among them one of each set in the other's place, and each is found.
+`checks/brand.sh` holds every icon to the gold set, and finds any of the red look's colours left in a source. `checks/brand-broken.py`: 13 broken copies, each found. `release/worn.py` holds a
+finished package to the same, and `checks/worn-broken.py` that.
 
-## Side by side
+A vault that has no colour of its own was red and is gold now, in the app, its popup and AutoFill's panel. Nothing on a device is changed by that; a person who chose red keeps red, the
+released app's, which is paler.
 
-Ours are drawn by the wasm build of the same screens. The released app's are the Mac pictures of 27 December (`reports/handoff/mac/ui/reference`): the released Swift source in a test build, not 26.9
-itself. The palette, the icons and the popup were compared with the source of 26.9 and are the same.
+## Pictures
 
-![light](released-look/desktop-light.png)
-![dark](released-look/desktop-dark.png)
-![phone: no picture of the released phone app is in the repository](released-look/phone.png)
+![icons](released-look/icons.png)
+![the computer's page](released-look/desktop.png)
+![the phone's page](released-look/phone.png)
+![the extension's popup](released-look/popup.png)
+
+The icons are the files that each package takes. The pages are drawn by the wasm build of the same screens, and the one that stands beside them is the released app on a Mac (27 December, its
+Swift source in a test build). No Mac, phone or Windows machine has drawn these.
 
 ## What still differs from the released app
 
-- The quieter words are darker in the light theme than the released ones, which the owner found hard to read on 31 December.
+- The quieter words are darker in the light theme: the owner found the released ones hard to read (31 December).
 - The home page's rings, stars and tinted sky are Vulti Blood's drawing, in the vault's colour.
-- The Mac's icon is the released pictures in an `.icns`, so it has no dark or clear variant of its own; the released app has none either.
+- In Help, the ring that shows what to click is red: it is a pointer and no brand.
 
-## Not seen
+## Add watch (27.8)
 
-No Mac, iPhone, Android device or Windows machine has drawn it. To be looked at on a Mac first: the icon in the Dock and of the two extensions, the native bar's tint, and AutoFill's panel. The
-iPhone's icon goes through `actool` from a catalogue there and not from the `.icon`. Android has no release build under the released name yet (`apk.sh` refuses it), so its icon was not packaged.
+Settings > Devices has "Add watch" in a box of its own, on a phone alone and until a watch helps the vault. Its page says what is missing (no watch
+paired, Bluetooth off on Android, Vulti not on it on an iPhone) and what to do. "Add device" goes straight to a phone or computer. The joining itself is
+as it was. Drawn by the web build with each phone's words and made-up states of the watch; no phone has drawn these.
+
+![iPhone](released-look/add-watch-iphone.png)
+![Android](released-look/add-watch-android.png)

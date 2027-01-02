@@ -88,8 +88,13 @@ a link that lived through the sleep is replaced~app/flow.blood~s/ \&\& f.before 
 an open device is turned away by a locked one~app/core/auto.blood~s/^    h.yes("turn")$//~an open device connects to a locked one
 one that is not open begins where nobody said it may~app/core/auto.blood~s/ || !m.yes("turn") { return false }/ { return false }/~an open device at a locked one: where it says
 one that is not open begins with another device's number~app/core/auto.blood~s/id == 0 || app.beside.number(m, "device") != id.to_u64() ||/id == 0 ||/~an open device at a locked one: where it says
-one that is not open begins for another vault~app/core/auto.blood~s/ || (m.maybe("mark") ?? "") != o.mark { return false }/ { return false }/~an open device at a locked one: where it says
+one that is not open begins for another vault~app/core/auto.blood~s/ || (m.maybe("mark") ?? "") != o.mark { return 0 }/ { return 0 }/~an open device at a locked one: where it says
 one goes on as the guest by another rule~app/core/auto.blood~s/^    if opened(s) || !r.host ||/    if s.open.there() || !r.host ||/~a device whose main vault is not open
+one that is not open exchanges by another rule~app/core/auto.blood~s/^    if s.open.there() \&\& !opened(s) \&\& !m.yes("unlocked") {$/    if false {/~a device whose main vault is not open and a locked one
+one that is not open serves what it has not~app/core/auto.blood~s/^            if opened(s) { serve(mut s, mut r, m)? }/            if s.open.there() { serve(mut s, mut r, m)? }/~a device whose main vault is not open and a locked one
+one that is not open says where the others are by another book~app/core/auto.blood~s/^    if s.open.there() \&\& !opened(s) \&\& s.sharing.auto.book_of == .*{ s.sharing.auto.book.say(mut m, to) } else { \(.*\) }$/    \1/~a device whose main vault is not open and a locked one
+one that is not open forgets where the others say they are~app/core/auto.blood~s/^        if mains(s) is .Some(o) { s.sharing.auto.book.heard(.*$//~a device whose main vault is not open and a locked one
+half a code is heard out by another list~app/core/auto.blood~s/ else if mains(s) is .Some(o) { id_of(o, r.pin) } else { 0 }$/ else { 0 }/~a device whose main vault is not open and a locked one
 a device of the main vault is not let in~app/core/auto.blood~s/^    if s.open.there() \&\& !opened(s) { if mains(s) is .*$//~a device whose main vault is not open
 who may still have a session is asked by another rule~app/core/auto.blood~s/^    if mains(s) is .Some(o) { id_of(o, r.pin) != 0 } else { false }$/    if own(s) is .Some(o) { id_of(o, r.pin) != 0 } else { false }/~a device whose main vault is not open
 whose activity is here is said by another number~app/core/auto.blood~s/^    let .Some(o) = mains(s) else { return \[\] }$/    let .Some(o) = own(s) else { return [] }/~a device whose main vault is not open
@@ -493,6 +498,15 @@ a new key: a box given says nothing of it~app/core/alone_key.blood~s/seen: m.see
 a list of passwords: nothing is said of a cloud folder~app/core/os.blood~s/"A cloud folder may still have it under Recently Deleted."/""/~the CSV: asked first
 a list of passwords: one that was gone before is there still~app/groups/sharing.blood~s/let before = a is .No \&\& s.words.os.phone()/let before = false/~the CSV: asked first
 a list of passwords: deleted on a phone, the page says what it holds~app/screens/backup.blood~/if s.sharing.file_gone \&\& s.words.os.phone()/d~import: the sheet
+a code from the Camera app: another device's is answered beside an open vault~app/screens/add_code.blood~s/ || (s.open.there() \&\& !is_share(code))//~from the Camera app is taken
+a code from the Camera app: a share's is not taken beside an open vault~app/screens/add_code.blood~s/(s.open.there() \&\& !is_share(code))/s.open.there()/~from the Camera app is taken
+a code from the Camera app: it is lost on the first run's pages~app/screens/add_code.blood~/^    if app.system.in_first_run(s) { s.items.code_at/d~from the Camera app is taken
+a code from the Camera app: it comes up however late~app/screens/add_code.blood~s/^    let late = .*/    let late = false/~from the Camera app is taken
+a code from the Camera app: a Lock loses it~app/groups/items.blood~s/ code_link: move code_link, code_at,//~from the Camera app is taken
+a code from the Camera app: it stays in memory at the end~app/jobs.blood~/^    std.text.zeroize(mut s.items.code_link)$/,/^    s.items.code_link = ""$/d~from the Camera app is taken
+a code from the Camera app: any text is one~app/screens/add_code.blood~/^    if code.len() == link.trim().len() || /d~from the Camera app is taken
+Join on a phone: the person's no is told as a failure~app/screens/join.blood~/^        .Cancelled => ""$/d~a phone: iOS's own words
+Join on a phone: Android says that it joined~app/screens/join.blood~s/if os == .Android { "Saved {0}" } else { "Joined {0}" }/"Joined {0}"/~a phone: iOS's own words
 a file out: no figures on an iPhone~app/core/backup.blood~s/^    if os != .Ios { return name.clone() }$/    if true { return name.clone() }/~when a backup is asked for
 a file out: an entry's file goes without them~app/screens/files.blood~s/try { name_for(s, name, mut b)? } catch.*/name.clone()/~a file that leaves an iPhone
 a file out: the list of passwords goes without them~app/groups/sharing.blood~s/let name = app.name_for(s, app.backup.csv_name(s.now), mut b)?/let name = app.backup.csv_name(s.now)/~the CSV: asked first

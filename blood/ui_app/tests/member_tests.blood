@@ -36,8 +36,8 @@ fn hand(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str,
     true
 }
 /// The same as device `device` of the vault; `open`: its vault is open, and `turn`: it says that a locked one may begin.
-fn come_as(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str, device: u64, open: bool, turn: bool) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { come_full(mut t, mut e, host, member, mark, device, open, turn, false) }
-fn come_full(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str, device: u64, open: bool, turn: bool, reads: bool) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+fn come_as(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str, device: u64, open: bool, turn: bool, tc: str = "") -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { come_full(mut t, mut e, host, member, mark, device, open, turn, false, tc) }
+fn come_full(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str, device: u64, open: bool, turn: bool, reads: bool, tc: str = "") -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     if !hand(mut t, mut e, host, reads) { return false }
     let s = app.link.message("sync_hello")
     s.text("mark", mark)
@@ -45,6 +45,9 @@ fn come_full(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host:
     s.raw("unlocked", std.bytes.of_str(if open { "true" } else { "false" }))
     if turn { s.yes("turn") }
     s.text("member", member)
+    if !tc.is_empty() { s.text("tc", tc); s.num("tc_at", T0 + 90000); s.raw("tcs", std.bytes.of_str(r#"{"3":"tcANEWONEOFC"}"#)); s.raw("tcs_at", std.bytes.of_str("{\"3\":${T0 + 90000}}")) }
+    // By that name: not a hello but half a code, by one that waits for the other half.
+    if mark == "code_piece" { s = app.link.message("code_piece"); s.text("id", "half-of-one"); s.yes("back") }
     let went = e.send(move s, t.wire)
     t.pass(1)
     went
@@ -945,6 +948,99 @@ test "a device whose main vault is not open goes on as the guest" {
         assert all[0] == all[1]
         assert all[0] == all[2]
     } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "a device whose main vault is not open and a locked one exchange what they carry" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let all: Vec<str> = []
+        for other in [0u64, 1, 2] {
+            let k = app.core_tests.soft_of(1)?
+            let entry = app.core_tests.login("elm.example", "ada", "Test-1!elm", "", T0 + 10)?
+            let t = app.auto_tests.Three.new(3, false)?
+            for x in [("Mac A", "tcAAA"), ("Phone B", "tcBBB"), ("Phone C", "tcCCC")] { app.auto_tests.at(t, x.0, x.1) }
+            t.meet("Phone C", "Phone B")
+            t.meet("Mac A", "Phone B")
+            let e = app.share_host_tests.eve(move k)
+            provide { app.device.Memory(t.b.f), app.device.Guarded(t.b.k) } {
+                app.lockbox.ensure()
+                let went = try { entry.file = .Some(app.blobs.seal(Vec.filled<u8>(700000, 42), "note.bin", "application/octet-stream")?); t.b.w.s.open.save(entry, T0 + 20)?; true } catch { app.call.Fault { .. } => false }
+                assert went
+            }
+            let file = if entry.file is .Some(f) { f.blob.clone() } else { "" }
+            t.b.w.s.fill()
+            t.pass(7)
+            let mine = mark(t.b)
+            let box = provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } { app.lockbox.ensure(); app.device.Disk.read(app.lockbox.BOX) ?? [] }
+            app.adding_tests.lock(mut t.a, t.wire)
+            app.adding_tests.lock(mut t.b, t.wire)
+            t.pass(3)
+            // It was open before, each time.
+            assert app.refresh_tests.unlock_as("some other name", mut t.b, mut t.c, true, t.wire) == "unlocked unlocked" && t.b.w.s.open.there()
+            if other == 2 {
+                let it = t.b.w.s.open.stored.roster.filter({ r => r.0 == 2 })
+                t.b.w.s.open.stored.roster = [(77u8, it[0].1.clone())]
+                t.b.w.s.open.stored.device = 77
+                t.b.w.s.open.stored.others.retain { o => o.0 != "tcs" && o.0 != "tcs_at" }
+            }
+            t.pass(2)
+            if other == 0 { app.adding_tests.lock(mut t.b, t.wire) }
+            provide { app.link.Wire(t.wire, "Phone C") } { app.auto.end_all(mut t.c.w.s) }
+            t.pass(2)
+            let out = "${come_as(mut t, mut e, "Phone B", "", mine, 1, false, true, "tcNEW")} ${told(mut e, t.wire)}| ${app.auto_tests.steps(t.b)}"
+            hello_locked(mut t, mut e)
+            out.push("${told(mut e, t.wire)}| ${app.auto_tests.steps(t.b)}")
+            let have = app.link.message("blob_have")
+            have.raw("ids", app.link.texts_json(["${file[0..file.len() - 2]}${if file.ends_with("00") { "11" } else { "00" }}"]))
+            let want = app.link.message("blob_want")
+            want.raw("ids", app.link.texts_json([file.clone()]))
+            let a = app.link.message("activity")
+            a.num("device", 3)
+            a.num("seq", T0 + 500)
+            a.bytes("box", box)
+            // What it sends has to wait for a while.
+            std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("full.Phone B", []))
+            let went = e.send(move have, t.wire) && e.send(move want, t.wire) && e.send(move a, t.wire)
+            out.push("$went ")
+            let before = 0u64
+            for n in 0..44u64 {
+                if n == 3 { std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| { let _ = f.take("full.Phone B") }) }
+                t.pass(1)
+                let now = told(mut e, t.wire)
+                let frames = 0u64
+                for r in t.b.w.s.sharing.auto.runs { frames += r.ch.sent }
+                // A ping is a frame and no message.
+                if !now.is_empty() || frames != before { out.push("| $n: $now$frames") }
+                before = frames
+            }
+            out.push("| ${app.auto_tests.steps(t.b)}")
+            // A second time: what it heard in the first is in what it says now.
+            out.push("${come_as(mut t, mut e, "Phone B", "", mine, 1, false, true, "")} ${told(mut e, t.wire)}")
+            hello_locked(mut t, mut e)
+            out.push("${told(mut e, t.wire)}| ")
+            // Half a code as the first word, which it is kept for; another number, and another mark.
+            out.push("${come_as(mut t, mut e, "Phone B", "", "code_piece", 1, false, true, "")} ${told(mut e, t.wire)}${t.b.w.s.sharing.auto.runs.len()} | ")
+            for x in [(3u64, mine.clone()), (0, mine.clone()), (1, "0011223344556677")] { out.push("${come_as(mut t, mut e, "Phone B", "", x.1, x.0, false, true, "")} ${told(mut e, t.wire)}${app.auto_tests.steps(t.b)}| ") }
+            all.push(move out)
+            e.end()
+            t.end()
+        }
+        if all[0] != all[1] || all[0] != all[2] { for a in all { std.sys.Stdio.eprintln(a) } }
+        for w in ["true | ", "inbox ", "blob_have ", "blob_want ", "blob ", "activity_have ", "| 2", "sync_none "] { if !all[0].contains(w) { std.sys.Stdio.eprintln("no $w: ${all[0]}"); assert false } }
+        assert all[0] == all[1]
+        assert all[0] == all[2]
+    } catch { e => why(e) } }
+}
+
+/// What a locked one says after `sync_hello`, with this key.
+fn hello_locked(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let m = app.link.message("device_hello")
+    m.bytes("key", e.public)
+    m.num("seq", 0)
+    m.text("name", "Mac A")
+    m.num("batch", 1)
+    let _ = e.send(move m, t.wire)
+    t.pass(1)
 }
 
 /// A device that an open one comes to: its handshake as the host, and the first word of that guest. Then `say`.

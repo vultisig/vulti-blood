@@ -502,7 +502,10 @@ fn cut_at(part: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, pic
             let is = disk(t.a)
             cut(mut t, is)
             opens(mut t)
-            if there(t.a, "ivy.example") { had += 1 }
+            let on_disk = there(t.a, "ivy.example")
+            if on_disk { had += 1 }
+            // Before the first write it is not there, after the last it is; between them it varies from run to run (at 5 writes it was there once).
+            assert if n == 0 { !on_disk } else { on_disk || !over }
             assert there(t.a, "elm.example")
             put(mut t.a, login("oak.example", "Test-1!oak", t.a.now + 5), t.a.now + 5)
             meets(mut t)
@@ -514,7 +517,7 @@ fn cut_at(part: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, pic
             n += 6
         }
         std.sys.Stdio.eprintln("part $part: $tried cuts, $had with the login on the disk")
-        assert tried > 3 && had > 0 && had < tried
+        assert tried > 3 && had > 0 && (part != 0 || had < tried)
     } catch { e => why(e) }
 }
 @timeout(ms: 300000)

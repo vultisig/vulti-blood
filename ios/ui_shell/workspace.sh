@@ -31,7 +31,7 @@ git -C "$BLOOD_SRC" cat-file -e "$UI_REV:pkg/ui/ios/BloodView.m" 2>/dev/null || 
 }
 export BLOOD_SRC UI_REV
 # The stand-ins of core/, not the Mac's: VB_FOR is what the app's own script asks.
-# The shared screens already have the red palette. VB_LOOK can apply an optional
+# VB_LOOK can apply an optional
 # palette patch to this workspace alone, with paths relative to the repository.
 look=${VB_LOOK:-none}
 mkdir -p "$to"
@@ -65,7 +65,7 @@ symbols = re.search(r"symbols: \[(.*?)\]", had, re.S).group(1)
 open(sys.argv[1], "w").write(mine.replace("@DEPS@", deps).replace("@SYMBOLS@", symbols))
 P
 # PDFKit returns UIImage here. AppKit's proposed-rectangle selector is NSImage only.
-cp "$here/media_ios.blood" "$here/photos_ios.blood" "$here/activity_ios.blood" "$here/preview_ios.blood" "$here/documents_ios.blood" "$here/camera_ios.blood" "$here/scan_layer_ios.blood" "$here/reminder_ios.blood" "$here/allow_ios.blood" "$here/folder_ios.blood" "$here/pages_ios.blood" "$here/shown.blood" "$to/shell/ui_shell/"
+cp "$here/media_ios.blood" "$here/photos_ios.blood" "$here/activity_ios.blood" "$here/preview_ios.blood" "$here/documents_ios.blood" "$here/camera_ios.blood" "$here/scan_layer_ios.blood" "$here/reminder_ios.blood" "$here/allow_ios.blood" "$here/join_ios.blood" "$here/folder_ios.blood" "$here/pages_ios.blood" "$here/shown.blood" "$to/shell/ui_shell/"
 python3 - "$to/shell/ui_shell" <<'PYMEDIA'
 from pathlib import Path
 import sys
@@ -117,6 +117,7 @@ selectors = [
     "vbScannerMode:",
     "getCredentialIdentityStoreStateWithCompletion:", 
     "sharedApplication", "applicationState",
+    "alloc", "initWithSSID:", "initWithSSID:passphrase:isWEP:", "setJoinOnce:", "sharedManager", "applyConfiguration:completionHandler:", "localizedDescription",
     "vulti_ios_download",
     "UIImagePickerController", "isSourceTypeAvailable:", "setSourceType:", "setModalPresentationStyle:",
     "imagePickerControllerDidCancel:", "imagePickerController:didFinishPickingMediaWithInfo:",

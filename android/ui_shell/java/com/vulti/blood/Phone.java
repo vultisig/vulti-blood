@@ -65,7 +65,7 @@ final class Phone {
     private static final int KEYS = 1, AGREE = 2, SIGN = 3, PERSON = 4, QUICK = 5, SITE = 7, MAIL = 8, WHEN = 9, SIZE = 10, NUMBER = 11, NAME = 12, REMIND = 13, VERSION = 14,
             WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47, FELT = 48, CAMERA_CURRENT = 49, KEYBOARD = 50, NETWORK = 51, NETWORK_KEEP = 52, UPDATED = 53, BELL = 54, PERMITS = 55, HOLD = 56, LOOKS = 57, WATCH = 60, GUARD = 62, INHERIT = 63, LET_GO = 64;
     // The jobs of START. phone.blood: `start`.
-    private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19, PHOTO_CAMERA = 20, SHUTTER = 21, GALLERY = 22, ALLOW = 23, DELETE = 24;
+    private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19, PHOTO_CAMERA = 20, SHUTTER = 21, GALLERY = 22, ALLOW = 23, DELETE = 24, JOIN = 25;
     // What an answer begins with. phone.blood: `answered`.
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13, BYTES = 10;
     private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15, CHECKED = 16, TAKEN = 17, COPIED = 18;
@@ -314,13 +314,6 @@ final class Phone {
         try {
             android.os.Bundle said = c.getPackageManager().getApplicationInfo(c.getPackageName(), PackageManager.GET_META_DATA).metaData;
             return said != null && "allowed".equals(said.getString("com.vulti.blood.capture"));
-        } catch (PackageManager.NameNotFoundException e) { return false; }
-    }
-    /** Whether the app looks like the released one, under its name (release/names.py LOOK, which apk.sh writes into the manifest). */
-    static boolean gold(Context c) {
-        try {
-            android.os.Bundle said = c.getPackageManager().getApplicationInfo(c.getPackageName(), PackageManager.GET_META_DATA).metaData;
-            return said != null && "gold".equals(said.getString("com.vulti.blood.look"));
         } catch (PackageManager.NameNotFoundException e) { return false; }
     }
     /** The library; and in an app that is given out nothing is left behind by a crash. */
@@ -672,6 +665,7 @@ final class Phone {
                 catch (RuntimeException e) { done(n, said(FAILED)); }
                 break;
             }
+            case JOIN: join(n, text(a), b); break;
             case PHOTOS: photos(n, (int) Math.min(read(a).getLong(), 100)); break;
             case SHARE:
                 done(n, said(go(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text(b)), null)) ? YES : FAILED));
@@ -932,6 +926,7 @@ final class Phone {
             try {
                 try { p.owner.startActivityForResult(i, code); }
                 catch (ActivityNotFoundException missing) {
+                    if (Settings.ACTION_WIFI_ADD_NETWORKS.equals(i.getAction())) { waiting.remove(code); done(n, said(TEXT, "This phone can't add networks from apps", new byte[0])); return; }
                     // Some devices have the API but no picker Activity.
                     // Reuse the same owner and ticket, never retry a denial.
                     if (!MediaStore.ACTION_PICK_IMAGES.equals(i.getAction())) throw missing;
@@ -957,6 +952,21 @@ final class Phone {
             return b == null ? said(TOO_LARGE, called(i.getData()), new byte[0]) : said(FILE, list ? listed(i.getData()) : called(i.getData()), b);
         });
     }
+
+    /** Android's own "Save this network?" (`JoinButton`, WifiScan.kt): WPA2's passphrase, which a WPA3 network takes too, or an open network. Yes: saved, or there already. */
+    private static void join(long n, String ssid, byte[] password) {
+        try {
+            android.net.wifi.WifiNetworkSuggestion.Builder w = new android.net.wifi.WifiNetworkSuggestion.Builder().setSsid(ssid);
+            if (password.length > 0) w.setWpa2Passphrase(text(password));
+            ArrayList<android.net.wifi.WifiNetworkSuggestion> one = new ArrayList<>(List.of(w.build()));
+            send(n, new Intent(Settings.ACTION_WIFI_ADD_NETWORKS).putParcelableArrayListExtra(Settings.EXTRA_WIFI_NETWORK_LIST, one), i -> {
+                ArrayList<Integer> codes = i.getIntegerArrayListExtra(Settings.EXTRA_WIFI_NETWORK_RESULT_LIST);
+                return said(codes == null || codes.isEmpty() ? CANCELLED : joined(codes.get(0)) ? YES : NO);
+            });
+        } catch (RuntimeException e) { done(n, said(NO)); }     // a password that Android does not take
+        finally { wipe(password); }
+    }
+    private static boolean joined(int code) { return code == Settings.ADD_WIFI_RESULT_SUCCESS || code == Settings.ADD_WIFI_RESULT_ALREADY_EXISTS; }
 
     private static Intent imageDocuments(boolean multiple) {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");

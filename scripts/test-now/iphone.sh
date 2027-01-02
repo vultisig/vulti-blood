@@ -25,6 +25,7 @@ get() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Info.plist"; }
 [ "$(get CFBundleShortVersionString) $(get CFBundleVersion)" = "$VERSION $BUILD" ] || die "the app has another version than release/version"
 python3 "$root/scripts/test-now/setup-codes.py" iphone "$app" || die "iOS would not offer it for setting up 2FA codes"
 python3 "$root/apple-store/privacy.py" check "$app"
+python3 "$root/ios/lab/stripped.py" "$app" || die "the app was not linked as ios/link-flags says"
 for a in "$app" "$app"/Watch/*.app/words; do [ ! -d "$a" ] || for f in LICENSE NOTICE THIRD-PARTY-NOTICES.md; do [ -s "$a/$f" ] || die "$a has no $f"; done; done
 capture=$(python3 "$root/release/names.py" --say CAPTURE); [ "$(get VultiCapture)" = "$capture" ] || die "the app was not built as release/capture says ($capture)"
 [ "$capture" = allowed ] || die "the app keeps its screens out of screenshots (release/capture): a test build is for looking at together"

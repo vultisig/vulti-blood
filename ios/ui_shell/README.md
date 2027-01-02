@@ -58,6 +58,23 @@ the normal screen lock before drawing again. Returning during the flow
 cancels only the deferral. The scene posts the foreground event before
 removing the switcher cover.
 
+A code of Vulti's that the phone's Camera app reads is an address,
+`https://vulti.org/c#...`. iOS opens the app at it if the build has the
+right to that site (`ios/lab/names.py`: only under the released name) and
+the site's file names the app. main.m gives it to Blood as it gives a
+setup link; `link_opened` takes it as if the app had scanned it, waits a
+minute for what is under way, and beside an open vault takes a share's
+code alone. Join on a Wi-Fi network's page (`join_ios.blood`) needs a
+right too; without it `VultiJoinsWifi` is not in Info.plist and there is
+no button. Neither was seen on iOS yet.
+
+iOS keeps the window session of an app that had this id before, with that
+app's delegate in it, and brings it back at the start. `adopt` in main.m
+then gives the scene ours, once, and leaves the session as it is kept. A
+link that started the app is lost in that case; one that comes while it
+runs is not. check/window.sh runs the scene's code on Linux against a made
+up UIKit, with broken copies.
+
 The iOS scene requests a longer display timeout while a device-transfer
 code screen is visible. It restores the system timeout on exit, background
 or close only if it disabled that timeout itself. Verify the behavior with

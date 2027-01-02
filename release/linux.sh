@@ -3,7 +3,7 @@
 # Needs: the pinned blood on the path with BLOOD_SRC and BLOOD_STD_STORE (release/README.md), clang, dpkg-dev, rpm, fakeroot, patchelf, desktop-file-utils,
 # Wayland, xcb and xkbcommon headers; for arm64 also an aarch64 sysroot and binutils.
 set -eu
-here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; . "$here/lib.sh"; . "$here/tools.sh"
+here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; VB_PACKAGED=yes; export VB_PACKAGED; . "$here/lib.sh"; . "$here/tools.sh"
 arch=${1:?amd64 or arm64}; mkdir -p "${2:?the folder for the packages}"; out=$(cd "$2" && pwd)
 case $arch in amd64) wgpu=AMD64 ;; arm64) wgpu=ARM64; vb_die "arm64: the Linux scripts build for x86-64 alone so far (linux/ui_shell/build.sh: BLOOD_CPU, host strip and objdump)" ;; *) vb_die "ARCH is $arch" ;; esac
 w=$out/work; rm -rf "$w"; mkdir -p "$w/res" "$w/wgpu"
@@ -16,12 +16,15 @@ if command -v vb_made_by > /dev/null && [ -n "${VB_PIN_LINUX_CC:-}" ]; then vb_m
 vb_start_files "$w" "$VB_PIN_LINUX_START_SHA256" $cc
 # -DUI_RELEASE: the toolkit (vulti/ui-0.0.27 from 263af0cc) leaves the switches of its tests and measurements out of its C; an older toolkit does not know it,
 # and release/forbidden.tsv has their names. Blood does not see this flag: the build below has a folder and a cache of its own.
-printf '#!/bin/sh\nexec %s -DUI_RELEASE -I"%s" -Wno-unused-command-line-argument -L"%s" "$@"\n' "$cc" "$w/wgpu/include" "$w/wgpu/lib" > "$w/cc"; chmod +x "$w/cc"
+# Beside the package, in work/names: the same link with its functions' names in it (release/named-cc, checks/crash/where.py). Not for anyone: it stays here.
+VB_NAMES=$w/names; export VB_NAMES
+printf '#!/bin/sh\nexec %s -DUI_RELEASE -I"%s" -Wno-unused-command-line-argument -L"%s" "$@"\n' "$here/named-cc $cc" "$w/wgpu/include" "$w/wgpu/lib" > "$w/cc"; chmod +x "$w/cc"
 BLOOD_CC=$w/cc sh "$vb_root/linux/ui_shell/build.sh" "$w/app"
 # None of them hears the runtime's switches. The app ends by itself when it is told words it does not know, the helpers when nobody speaks to them.
 # The renderer's library is beside it only once it is packed (linux/pkg/build.sh): without its folder here the app does not start, and nothing is asked.
 LD_LIBRARY_PATH=$w/wgpu/lib python3 "$here/switches.py" --ends 2 "$w/app/vulti-blood" no such words
 for h in vulti-mcp vulti-native-host; do python3 "$here/switches.py" --ends 0 "$w/app/helpers/$h"; done
+for p in "$w/app/vulti-blood"; do n=$w/names/$(sha256sum < "$p" | cut -c1-16).named; [ -f "$n" ] || vb_die "no link with names of $p"; python3 "$vb_root/checks/crash/where.py" "$n" "$p"; mv "$n" "$w/names/$(basename "$p").named"; done; rm -f "$w"/names/????????????????.named
 # The toolkit builds a program without a window when a header is missing, and says nothing: stop here, not at the package.
 sh "$vb_root/linux/pkg/window.sh" "$w/app/vulti-blood"
 # The words: the translators' tables of the released app, at the pinned commit.

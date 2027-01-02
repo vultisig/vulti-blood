@@ -26,19 +26,22 @@ make without >/dev/null
 ( export VULTI_WATCH="$vulti"; refused "a checkout without the Blood core" "No bindings/blood" make no )
 # The rehearsal's: the Blood watch app, and the released one as it is.
 ( unset VB_OVER_INSTALLED; export VB_TRIAL=upgrade; watch u blood; watch r released
+  refused "a rehearsal without a watch app" "the rehearsal would take the one on the watch away" make no; ( export VB_NO_WATCH=yes; make bare >/dev/null 2>&1 )
   export VULTI_WATCH="$d/u"; make upgrade >/dev/null
   export VULTI_WATCH="$d/v"; refused "a watch app that keeps its keys under another name" "under org.vulti.blood.watch, not org.vulti.blood.upgrade.watch" make no
   export VULTI_WATCH="$d/r" VB_WATCH_CORE=released; make carried >/dev/null
   kit "$d/r/bindings/ios/VultiFFI.xcframework" arm64; refused "a released watch app without the older watches" "has arm64 for a watch" make no )
 # In the released app's place, under its names: the project's text alone, as everything here. Such an app is built on the owner's word and by nobody else.
 ( unset VB_OVER_INSTALLED; export REPLACES_RELEASED=yes VB_KIND=release VB_GATE=1 VB_FOR=ios VULTI_APP_NAME=Vulti VULTI_BUNDLE_ID=org.vulti.app VULTI_HOST_NAME=com.vulti.host VULTI_TEAM=5BP27CHH4Y VULTI_CHROME_ID=- VULTI_EDGE_ID=-
+  refused "an iPhone app without a watch app in the released app's place" "would take the one on the watch away" make no
+  ( export VB_NO_WATCH=yes; refused "the same, asked for" "would take the one on the watch away" make no )
   watch t released; export VULTI_WATCH="$d/t" VB_WATCH_CORE=released; make theirs >/dev/null
   export VULTI_WATCH="$d/r"; refused "the rehearsal's watch app under the released app's names" "not org.vulti.app.watch" make no )
 refused "the released app's id without the owner's switch" "does not go with REPLACES_RELEASED" python3 "$root/watch/project.py" "$vulti" --rust --id org.vulti.app --name Vulti
-python3 - "$d" <<'P'
+python3 - "$d" "$root" <<'P'
 import plistlib, re, sys
 from pathlib import Path
-d = Path(sys.argv[1]); bad = 0
+d, root = Path(sys.argv[1]), Path(sys.argv[2]); lab = root / "ios/lab"; sys.dont_write_bytecode = True; sys.path.insert(0, str(root / "checks")); bad = 0
 def ok(what, yes):
     global bad
     if not yes: print("check: NO:", what); bad += 1
@@ -52,8 +55,13 @@ class Project:
     def files(s, target): return [re.search(r"path = \"?([^\";]+)", s.o[re.search(r"fileRef = ([0-9A-F]{24})", s.o[f])[1]])[1] for p in s.list(target, "buildPhases") for f in s.list(p, "files") if "fileRef" in s.o[f] and "path" in s.o[re.search(r"fileRef = ([0-9A-F]{24})", s.o[f])[1]]]
 def at(which): return Project(d / which / "xcode/VultiBlood.xcodeproj/project.pbxproj")
 p = at("without"); app = p.named("PBXNativeTarget", "VultiBlood")
-ok("the app's target", app); ok("WatchSeam.m is compiled", any("WatchSeam.m" in f for f in p.files(app))); ok("no watch without one", not p.named("PBXNativeTarget", "VultiWatch"))
+ok("the app's target", app); ok("a failure leaves no crash file", any("no_dumps_apple.c" in f for f in p.files(app))); ok("WatchSeam.m is compiled", any("WatchSeam.m" in f for f in p.files(app))); ok("no watch without one", not p.named("PBXNativeTarget", "VultiWatch"))
 ok("three frameworks", all(f"-framework {f}" in p.t for f in ("WatchConnectivity", "CoreBluetooth", "NearbyInteraction")))
+flags = (Path(sys.argv[2]) / "ios/link-flags").read_text().strip()
+for name in ("VultiBlood", "VultiAutoFill", "VultiShare"):
+    s = p.settings(p.named("PBXNativeTarget", name)); r = [x for x in s if f'VB_SMALLER = "{flags}";' in x]
+    ok(f"{name}: what nothing reaches is left out", len(s) == 2 and all("DEAD_CODE_STRIPPING = YES;" in x and "$(VB_SMALLER)" in x for x in s))
+    ok(f"{name}: Release has the flags of ios/link-flags, and is stripped", len(r) == 1 and "DEPLOYMENT_POSTPROCESSING = YES;" in r[0] and "STRIP_INSTALLED_PRODUCT = YES;" in r[0])
 for which, id_, team in (("with", "org.vulti.blood", "243DQ8379V"), ("other", "org.example.one", "TEAM123456"), ("upgrade", "org.vulti.blood.upgrade", "243DQ8379V"), ("carried", "org.vulti.blood.upgrade", "243DQ8379V"), ("theirs", "org.vulti.app", "5BP27CHH4Y")):
     released = which in ("carried", "theirs")
     p = at(which); app, w = p.named("PBXNativeTarget", "VultiBlood"), p.named("PBXNativeTarget", "VultiWatch")
@@ -73,5 +81,13 @@ for which, id_, team in (("with", "org.vulti.blood", "243DQ8379V"), ("other", "o
     ok(f"{which}: its keys", (d / tree / "apple/Watch/WatchModel.swift").read_text().count(f'PasscodeKeychain(service: "{id_}.watch")') == 1)
     ok(f"{which}: whose work is in the released watch app, and only then", (d / which / "xcode/notices/licences-watch.txt").is_file() == released and any("licences-watch.txt" in y for y in p.files(app)) == released)
     i = plistlib.load(open(d / which / "xcode/VultiWatch.plist", "rb")); ok(f"{which}: its companion", i["WKCompanionAppBundleIdentifier"] == id_)
+# The app's icon, by its colour and not by its name (checks/iphone_icon.py): gold under the released name; every other name keeps the tree's own. One, in what
+# XcodeGen read and in what it made.
+import iphone_icon
+own = iphone_icon.named(lab / "project.yml")
+for which in ("without", "with", "other", "bare", "upgrade", "carried", "theirs"):
+    x = d / which / "xcode"; n = iphone_icon.named(x / "project.yml"); q = at(which)
+    ok(f"{which}: its icon is {n}", iphone_icon.colour(iphone_icon.picture(x / n)) == "gold" if which == "theirs" else n == own)
+    ok(f"{which}: its icon in the Xcode project", [f.rsplit("/", 1)[-1] for f in q.files(q.named("PBXNativeTarget", "VultiBlood")) if f.endswith((".icon", ".xcassets"))] == [n.rsplit("/", 1)[1]])
 print("check: faults", bad); sys.exit(bad > 0)
 P

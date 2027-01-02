@@ -21,6 +21,8 @@ pub fn found(o: app.os.Os, text: str) -> Option<str> { for x in strange(o) { if 
 pub fn on_each(mut w: app.walk.Walk) -> Vec<str> {
     let out: Vec<str> = []
     for o in ALL {
+        // Its line is in a phone's Settings alone.
+        if !o.phone() && w.s.screen == (app.Screen.System { screen: .WatchStart }) { continue }
         w.s.words.os = o
         w.draw()
         for n in w.tree() { if found(o, n.text) is .Some(x) { out.push("on $o it names '$x': ${n.text}") } }

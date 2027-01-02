@@ -13,21 +13,21 @@ colours() { # the vaults' accents, light and dark: the app's own, in the popup, 
     python3 -B - "$here/../../.." <<'P'
 import re, sys
 from pathlib import Path
-r = Path(sys.argv[1]); app = (r / "blood/ui_app/screens/orbit_art.blood").read_text()
-names = [n.lower() for n in re.findall(r'"(\w+)"', app[app.index("fn vault_name"):app.index("fn vault_colour")])]
-want = {n: (a.lower(), b.lower()) for n, (a, b) in zip(names, re.findall(r"\(0x(\w{6})u32, 0x(\w{6})u32\)", app))}
-html = (r / "blood/ext/browser/popup.html").read_text(); light, dark = (dict([("red", re.search(r'\[data-vault\] \{ --vault: #(\w{6})', h).group(1))] + re.findall(r'\n *\[data-vault="(\w+)"\] \{ --vault: #(\w{6})', h)) for h in html.split("/* The vault colours")[1].split("@media (prefers-color-scheme: dark)")[:2])
+r = Path(sys.argv[1]); app = (r / "blood/ui_app/screens/orbit_art.blood").read_text(); tones = (r / "blood/ui_app/screens/tones.blood").read_text().split("pub const ")[1:3]
+names = [n.lower() for n in re.findall(r'"(\w+)"', app[app.index("fn vault_name"):app.index("fn vault_at")])]
+want = {n: (a.lower(), b.lower()) for n, a, b in zip(names, *(re.findall(r"\n    \[0x(\w{6})", t) for t in tones))}
+html = (r / "blood/ext/browser/popup.html").read_text(); light, dark = (dict([("gold", re.search(r'\[data-vault\] \{ --vault: #(\w{6})', h).group(1))] + re.findall(r'\n *\[data-vault="(\w+)"\] \{ --vault: #(\w{6})', h)) for h in html.split("/* The vault colours")[1].split("@media (prefers-color-scheme: dark)")[:2])
 badge = dict(re.findall(r'(\w+): "#(\w{6})"', re.search(r"const BADGE = .*", (r / "blood/ext/browser/background.js").read_text()).group()))
 fill = {n: (a.lower(), b.lower()) for n, a, b in re.findall(r'\("(\w+)", 0x(\w{6}), 0x(\w{6})\)', (r / "mac/ui-shell/extensions/fill/fill_ext.blood").read_text())}
-ink = re.findall(r"(?<!_)primary: rgb\(0x(\w{6})\)", (r / "blood/ui_app/screens/look.blood").read_text()); main = re.findall(r"--accent: #(\w{6})", html)
-bad = [x for x, y in (("the popup, light", light == {n: v[0] for n, v in want.items()}), ("the popup, dark", dark == {n: v[1] for n, v in want.items()}), ("the badge", badge == {n: v[0] for n, v in want.items()}), ("AutoFill", fill == want), ("the popup's own accent", main == [i.lower() for i in ink[::-1]])) if not y]
+main = re.findall(r"--accent: #(\w{6})", html)
+bad = [x for x, y in (("the popup, light", light == {n: v[0] for n, v in want.items()}), ("the popup, dark", dark == {n: v[1] for n, v in want.items()}), ("the badge", badge == {n: v[0] for n, v in want.items()}), ("AutoFill", fill == want), ("the popup's own accent", main == list(want["gold"]))) if not y]
 if len(want) != 8 or bad: sys.exit("not the app's colours: " + ", ".join(bad))
 P
 }
 ok() { if eval "$2" > /dev/null 2>&1; then echo "$1: yes"; else echo "$1: NO"; bad=1; fi; }
 ok "the copy is the experiment's" 'python3 "$here/own.py" check "$app"'
 ok "only the manifest and one line differ from blood/ext/browser" '[ "$(diff -rq "$src" "$app/$e" | wc -l)" -eq 2 ] && [ "$(diff "$src/background.js" "$app/$e/background.js" | grep -c "^>")" -eq 1 ]'
-ok "its icons are the red shield of the Mac's icon" 'python3 -B "$here/icons.py" same && python3 -B "$here/icons.py" check "$app/$e"'
+ok "its icons are the gold shield" 'sh "$here/../../../checks/brand.sh" "$app/$e"/icons/*.png'
 ok "its colours are the app's" colours
 host=$("$here/../own-name.sh" HOST)
 ok "it asks for the host that the app installs" 'grep -qx "const NATIVE_HOST = \"$host\";" "$app/$e/background.js"'
@@ -49,7 +49,7 @@ broken "the real host between other texts of the program" 'printf "stdiocom.vult
 broken "the earlier id" 'echo "chrome-extension://cdjidhmjomifpbpcpkfaafcplpjeffge/" > ../hosts.json'
 broken "the real add-on in Firefox" 'echo "\"vulti@vulti.app\"" > ../firefox.json'
 broken "the released extension, whose version is the same" 'sed "s/^const API = .*/const API = 13;/" background.js > x; mv x background.js'
-broken "a gold icon" 'python3 -c "import struct, zlib; from pathlib import Path; p = lambda n, d: struct.pack(\">I\", len(d)) + n + d + struct.pack(\">I\", zlib.crc32(n + d)); Path(\"icons/icon-32.png\").write_bytes(b\"\\x89PNG\\r\\n\\x1a\\n\" + p(b\"IHDR\", struct.pack(\">IIBBBBB\", 1, 1, 8, 6, 0, 0, 0)) + p(b\"IDAT\", zlib.compress(bytes([0, 191, 152, 95, 255]))) + p(b\"IEND\", b\"\"))"'
+broken "a red icon" 'python3 -c "import struct, zlib; from pathlib import Path; p = lambda n, d: struct.pack(\">I\", len(d)) + n + d + struct.pack(\">I\", zlib.crc32(n + d)); Path(\"icons/icon-32.png\").write_bytes(b\"\\x89PNG\\r\\n\\x1a\\n\" + p(b\"IHDR\", struct.pack(\">IIBBBBB\", 1, 1, 8, 6, 0, 0, 0)) + p(b\"IDAT\", zlib.compress(bytes([0, 208, 34, 56, 255]))) + p(b\"IEND\", b\"\"))"'
 broken "an icon that is not there" 'rm icons/icon-48.png'
 broken "the extension cut short" 'rm background.js'
 # Ours has the same ending, and must pass.

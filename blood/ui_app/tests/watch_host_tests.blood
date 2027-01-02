@@ -164,6 +164,39 @@ test "nothing is said without a watch, a vault or a co-signer, and to a watch ap
     }
 }
 
+test "a link that breaks before the watch has answered takes its offer along: the next link is offered a session at once, and that one opens" {
+    provide { std.sys.Host, key_shares.System } {
+        let dir = std.r#test.TempDir.with_prefix("phone")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let folder = dir.join("test")?
+        let own = std.sync.Shared.new_mutex<app.device.Soft>(soft(10)?)
+        defer std.sync.Shared.release_mutex<app.device.Soft>(move own)
+        provide { app.device.Folder(folder.clone()), app.device.Guarded(own) } {
+        let r = Rig {}
+        let w = Wrist.new(40)?
+        put(folder, "one vault", w.keys.identity, false)
+        tell(mut r, app.WATCH_STATE, state(7))
+        let first = all(mut r).says
+        assert first.len() == 1 && kind(first[0]) == 1 && r.w.phone[0].offers.len() == 1
+        // Another phone took the link, as an Android watch has one: no word of the watch's came.
+        tell(mut r, app.WATCH_STATE, state(6))
+        assert all(mut r).says.is_empty() && r.w.phone[0].offers.is_empty()
+        tell(mut r, app.WATCH_STATE, state(7))
+        let second = all(mut r).says
+        assert second.len() == 1 && kind(second[0]) == 1 && second[0] != first[0] && r.w.phone[0].offers.len() == 1
+        // The code of the link that is gone opens nothing any more; this one's does.
+        let pin = phone_pin()
+        w.answers(mut r, first[0], pin)?
+        all(mut r)
+        assert connected(r) == 0 && r.w.phone[0].offers.len() == 1
+        w.answers(mut r, second[0], pin)?
+        w.reads(all(mut r).says)?
+        assert w.session != 0 && connected(r) == FIRST_ID.to_u8()
+        r.w.wipe()
+        }
+    }
+}
+
 test "a session with the device's own identity, one message at a time, and the background ends it" {
     provide { std.sys.Host, key_shares.System } {
         let dir = std.r#test.TempDir.with_prefix("phone")?
@@ -186,6 +219,16 @@ test "a session with the device's own identity, one message at a time, and the b
         let again = all(mut r).says
         assert again.len() == 1 && kind(again[0]) == 1
         r.w.phone[0].pending = ""
+        // How long the watch is waited for: three seconds, and between two simulators fourteen, as the released app; a watch that holds the ask, its tap.
+        assert r.w.phone[0].patience() == 3000
+        tell(mut r, app.WATCH_STATE, state(7 | 128))
+        assert r.w.phone[0].patience() == 14000 && r.w.reachable && r.w.trouble == 0
+        r.w.phone[0].held = true
+        assert r.w.phone[0].patience() == 30000
+        r.w.phone[0].held = false
+        tell(mut r, app.WATCH_STATE, state(7))
+        assert r.w.phone[0].patience() == 3000
+        all(mut r)
         // Bluetooth: the token of the check goes on the air.
         let near = app.link.message("near_start")
         near.text("id", "check-1"); near.bytes("ble", [9u8; 16])
