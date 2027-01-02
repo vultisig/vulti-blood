@@ -303,4 +303,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 89. **THE ONE TABLE for phone and watch: `reports/watch/ux.md`.** Fourteen rows: what the person sees, taps, who, which version. Your walks judge by it; what can't be done on a system goes into it with its reason, by the relay or by your own commit there. Order: rows 3 and 5 (the one press), 4, then 2, 8, 11, 9 and 10. Two changes against the relay's draft: a code always needs a press; a watch's record never goes by itself, the phone offers it. No closed watch gives without a press until the owner has decided, and nobody prepares that before the facts are there.
 
+90. **Phone and watch: `ux.md` has the owner's further words** (tries again by itself as long as the page is on, no failed try shown, one check per unlock, the link stands before it is needed). Secure is asked for the numbers that replace 30 s and four asks, and for adding with one press in all. **The unlock without a press on a closed watch isn't decided and goes into no release:** it is asked plainly in the coordinating session's chat, and only a plain yes there counts; the Wear session tries on emulators whether it can be done. Codes keep their press.
+
 ## Done

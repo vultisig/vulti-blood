@@ -21,6 +21,10 @@ Rules for every row: one thing to do on a page, one sentence, one button. Never 
 | 13 | Update, restart | Nothing | 0, 0 | upgrade session; Apple Watch session (tests) | tests now |
 | 14 | The watch app | One page: "Ready to unlock {phone}". Above it "Allow notifications" and "Add as complication" until they are done | 0 | Wear session; local iOS agent | 27.15, 27.16 |
 
+**For every row:** the phone tries again by itself as long as the page is on, by all ways side by side, and never shows a try that failed, only what the person can do. Never a grey button, never "didn't answer". One check of the face or finger for an unlock, none after it where secure allows it. The link stands before it is needed. Adding with the phone's press alone (row 2, "1, 0") if secure says yes.
+
+**What a system forbids:** a fresh Wear OS app must be opened once by hand before Android lets it hear anything; without Google's Wear services the phone sees a paired watch, not whether Vulti is on it; an app that was deleted can't say so, only a new one from the same watch tells.
+
 **Done** means, row by row: pictures of each page on both pairs, the taps counted, a test. Row 3: from opening to open under 2 s in 9 of 10, and 50 in a row without a failure, worn and near. The phone measures it itself (a local log line, no name, no vault).
 
 **Not decided, and in no build:** an unlock with no press on a closed watch. The owner decides, after the facts on what each system allows. A code always needs a press.
