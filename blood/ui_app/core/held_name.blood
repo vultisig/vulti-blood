@@ -84,7 +84,7 @@ pub fn App.stop_but_name(mut s: App) {
 /// window, or the window in the Dock, is no such thing.
 fn name_clock(mut s: App) needs { app.host.Host } {
     if !s.name_held() { return }
-    if s.words.os.desktop() && app.host.Host.now(.PutAway).yes() { drop_name(mut s); return }
+    if s.words.os.computer() && app.host.Host.now(.PutAway).yes() { drop_name(mut s); return }
     let .Some(now) = name_time() else { drop_name(mut s); return }
     for end in [s.held_name.until, s.held_name.second] {
         if end == 0 { continue }
@@ -97,7 +97,7 @@ fn name_clock(mut s: App) needs { app.host.Host } {
 /// The page's press opens its chooser.
 fn name_chooser(mut s: App) needs { app.host.Host } {
     name_clock(mut s)
-    if !s.name_held() || s.held_name.used || s.words.os.desktop() { return }
+    if !s.name_held() || s.held_name.used || s.words.os.computer() { return }
     s.held_name.used = true
     s.held_name.open = true
 }
@@ -107,7 +107,7 @@ fn name_answer(mut s: App, got: bool) needs { app.host.Host } {
     name_clock(mut s)
     if !s.name_held() { return }
     // A computer's: the picture may still be dragged in.
-    if s.words.os.desktop() { return }
+    if s.words.os.computer() { return }
     if !got { drop_name(mut s); return }
     s.held_name.open = false
     s.held_name.second = if s.held_name.hidden { (name_time() ?? { drop_name(mut s); return }) + SECOND } else { 0 }

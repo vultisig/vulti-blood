@@ -131,9 +131,9 @@ pub fn word_stand(why: str) -> WatchStand {
 }
 /// Whether the watch is asked, or looked for, with nothing pressed.
 fn tries_on(s: app.App) -> bool { s.system.wrist.both || s.system.wrist.later }
-/// The asking is over. To do on the watch what it waited for brings nothing any more: it is asked again by a press alone, and the page says that.
+/// The asking is over. To do on the watch what it waited for brings nothing any more: it is asked again by a press alone, and the page says that. One that was too far until its asks were used up did answer: it can't be reached.
 fn last_cause(s: app.App) -> WatchStand {
-    if known_cause(s) is .Some(x) { return if x is .Asking | .Open | .Worn | .Locked | .WearUnlock | .Far { .Nobody } else { x } }
+    if known_cause(s) is .Some(x) { return if x is .Asking | .Open | .Worn | .Locked | .WearUnlock { .Nobody } else if x == .Far { if s.system.watch.phone[0].told > ASK_AGAIN.len() { .Away } else { .Nobody } } else { x } }
     let w = s.system.wrist
     let k = s.system.watch
     // An Apple Watch's notice stood for its two minutes: that its app is closed says nothing of the way to it.
