@@ -17,6 +17,13 @@ export VB_ENCLAVE=1 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 # VB_WATCH_CORE=released: the released watch app as it is, with its own core (watch/project.py --rust, then that checkout's scripts/build-ios.sh): what an
 # update in the released app's place carries until the Blood watch app has been tried on watches (reports/watch/upgrade.md).
 VB_WATCH=NO; [ -z "${VULTI_WATCH:-}" ] || VB_WATCH=YES
+# An iPhone app without a watch app takes the one on the watch away with its update (the simulators' pair, 2 January 2027); the watch's part of a
+# vault then counts as lost. So there is none without one in the released app's place, nor for its rehearsal unless that very thing is what is tried: VB_NO_WATCH=yes.
+if [ "$VB_WATCH" = NO ]; then
+    if [ "${REPLACES_RELEASED:-}" = yes ]; then echo "No watch app (VULTI_WATCH): in the released app's place this iPhone app would take the one on the watch away" >&2; exit 1; fi
+    if [ "${VB_TRIAL:-}" = upgrade ] && [ "${VB_NO_WATCH:-}" != yes ]; then echo "No watch app (VULTI_WATCH): the rehearsal would take the one on the watch away; VB_NO_WATCH=yes if that is what is tried" >&2; exit 1; fi
+    echo "THERE IS NO WATCH APP IN IT: installed over an app that has one, it takes that one off the watch" >&2
+fi
 case "${VB_WATCH_CORE:=blood}" in
     blood) : "${VB_WATCH_ARCHS:=arm64}" "${VB_WATCH_FLOOR:=26.0}"; VB_WATCH_BINDINGS=bindings/blood VB_WATCH_KIT=bindings/blood/VultiBloodWatch.xcframework VB_WATCH_WORDS=bindings/blood/words made="watch/drop-in.sh" ;;
     released) : "${VB_WATCH_ARCHS:=arm64 arm64_32}" "${VB_WATCH_FLOOR:=10.0}"; VB_WATCH_BINDINGS=bindings/swift VB_WATCH_KIT=bindings/ios/VultiFFI.xcframework VB_WATCH_WORDS=i18n/words made="watch/project.py --rust, and its scripts/build-ios.sh," ;;

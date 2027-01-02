@@ -892,13 +892,13 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                             v.row(key, ui.Box { h: .Fixed { pt: if phone { 48.0 } else { 32.0 } }, gap: 12.0, align: .Center, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
                                 v.row("glyph", ui.Box { w: .Fixed { pt: 28.0 }, justify: .Center }) { mut v => app.look.symbol(mut v, "icon", x.sign, 15.0, c.dim) }
                                 app.look.say(mut v, "text", name, app.look.BODY, ui.FACE_REGULAR, c.dim)
-                                v.describe_name(x.name)
+                                v.describe_name(x.spoken())
                                 if x.ticked { v.spacer("gap", .Fill, .Fixed { pt: 1.0 }); app.look.symbol(mut v, "mark", "checkmark", 11.0, c.dim) }
                             }
                         } else { app.look.say(mut v, key, name, app.look.BODY, ui.FACE_REGULAR, c.dim) }
                         // Fitting only changes the displayed text. Keep the complete
                         // menu item or heading for assistive technology.
-                        if name != x.name { v.describe_name(x.name) }
+                        if name != x.name { v.describe_name(x.spoken()) }
                     }
                 }
             }
@@ -911,7 +911,7 @@ pub fn symbol_menu_row(mut v: ui.View<Msg>, key: str, x: Choice, fitted: str, he
     v.stack(key, ui.Box { w: .Fill, h: .Fixed { pt: height } }) { mut v =>
         app.look.press(mut v, "do", fitted, app.look.tint(c.primary, 12.0, 0.10), move action)
         v.describe_role(.MenuItem)
-        v.describe_name(x.name)
+        v.describe_name(x.spoken())
         if keyboard { list_choice_keys(mut v, n, key, turn) }
         if row is .Some(of) { row_choice_keys(mut v, back, of, n, x.name) }
         if x.ticked { v.describe(ui.SELECTABLE | ui.SELECTED, "") }

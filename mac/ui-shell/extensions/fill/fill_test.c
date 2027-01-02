@@ -166,11 +166,11 @@ int main(void) {
     CHECK(utimes(one, old) == 0); vulti_fill_tell(h, 0, 0, S("")); CHECK(stat(one, &st) == 0 && time(0) - st.st_mtime < 5);
     vulti_fill_close(h); CHECK(count(holds) == 0);
 
-    // The panel's colour is the vault's as the app shows it: red for the first, or what the person chose; it is a warning's too, but for gold. With no vault, none.
+    // The panel's colour is the vault's as the app shows it: gold for the first, or what the person chose; it is a warning's too, but for gold. With no vault, none.
     char group[400], home[440], bin[440]; snprintf(group, sizeof group, "%s/coloured", at); mkdir(group, 0700); snprintf(home, sizeof home, "%s/homes", group); mkdir(home, 0700);
     snprintf(home, sizeof home, "%s/homes/0", group); mkdir(home, 0700); snprintf(bin, sizeof bin, "%s/homes/0/vault.bin", group); FILE *v = fopen(bin, "w"); fputs("x", v); fclose(v);
     snprintf(home, sizeof home, "%s/homes/0/home.json", group);
-    const struct { const char *said; int64_t want; } tints[] = {{0, 0x1B3122AFF4A55}, {"{\"colour\":\"violet\"}", 0x1753EC9D2BEF0}, {"{\"colour\":\"gold\"}", 0x7D581DE9C088}, {"{\"colour\":\"mauve\"}", 0x1B3122AFF4A55}, {"[]", 0x1B3122AFF4A55}};
+    const struct { const char *said; int64_t want; } tints[] = {{0, 0x7D581DE9C088}, {"{\"colour\":\"violet\"}", 0x1753EC9D2BEF0}, {"{\"colour\":\"gold\"}", 0x7D581DE9C088}, {"{\"colour\":\"mauve\"}", 0x7D581DE9C088}, {"[]", 0x7D581DE9C088}};
     for (size_t k = 0; k < sizeof tints / sizeof *tints; k++) {
         if (tints[k].said) { FILE *f = fopen(home, "w"); fputs(tints[k].said, f); fclose(f); }
         CHECK(vulti_fill_tint(S(group)) == tints[k].want);

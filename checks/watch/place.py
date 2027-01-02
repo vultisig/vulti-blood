@@ -56,7 +56,7 @@ if me == "xcodebuild":
     for n, tail in (("VultiAutoFill", ".autofill"), ("VultiShare", ".share")): bundle(app / f"PlugIns/{n}.appex", n + ".plist", ID + tail, n + ".entitlements", b"program", n)
     src = Path("../watch"); key = re.search(r'PasscodeKeychain\(service: "([^"]*)"', (src / "apple/Watch/WatchModel.swift").read_text())[1]
     if wrong == "another key service": key = "org.vulti.blood.watch"
-    body = b"\0/rustc/0\0" + key.encode() + b"\0"; both = [slice_((0x0100000C, 0), (26, 0), body), slice_((0x0200000C, 1), (10, 0), body)]
+    body = b"\0/rustc/0/library/core/src/a.rs\0" + key.encode() + b"\0"; both = [slice_((0x0100000C, 0), (26, 0), body), slice_((0x0200000C, 1), (10, 0), body)]
     if wrong == "no program for the older watches": both = both[:1]
     out, at, rest = struct.pack(">II", 0xCAFEBABE, len(both)), 8 + 20 * len(both), b""
     for s in both: out += struct.pack(">IIIII", *struct.unpack("<II", s[4:12]), at + len(rest), len(s), 0); rest += s
@@ -110,7 +110,7 @@ try:
                    ("another key service", "keeps its keys under org.vulti.blood.watch, not"), ("no program for the older watches", "its watch app is for arm64, and not for arm64_32"), ("no watch app", "no watch app in it")): go(w, why, WRONG=w)
     go("a core for the newer watches alone", "has arm64 for a watch", WATCH_KIT=str(less), WATCH_KIT_SHA256=total(less))
     go("a core from outside that nobody named", "WATCH_KIT_SHA256 has to say which", WATCH_KIT_SHA256=""); go("another core than the one named", "the watch's core", WATCH_KIT_SHA256="0" * 64)
-    mine = W / "watch-core-26.9/bindings/ios/VultiFFI.xcframework"; shutil.copytree(both, mine); (W / "watch-core.rustc").write_text("rustc stand-in\n")
+    mine = W / "watch-core-26.9-mapped/bindings/ios/VultiFFI.xcframework"; shutil.copytree(both, mine); (W / "watch-core.rustc").write_text("rustc stand-in\n")
     go("a kept core without its sum", "not known", WATCH_KIT="", WATCH_KIT_SHA256=""); (W / "watch-core.sha256").write_text(total(both) + "\n"); go("the rehearsal with the core kept here", WATCH_KIT="", WATCH_KIT_SHA256="")
     (mine / "more").write_text("x"); go("a kept core that was changed", "the watch's core", WATCH_KIT="", WATCH_KIT_SHA256="")
     go("no list of the watch's parts", "no list of whose work is in the watch app", WRONG="no list of the watch's parts")
@@ -134,6 +134,9 @@ try:
     four(TRUE["VULTI_TEAM"], "org.vulti.app"); t = go("in the released app's place, held against a 26.9", **TRUE); print(t[t.find("iphone-release:"):].replace(str(d), "…"))
     for what, why, o in (("a released one with a higher number", "is not above the released one's 9999", old("o2", number="9999")), ("a released one of another team", "its team: 5BP27CHH4Y, and of the released one BBBBBBBBBB", old("o3", team="BBBBBBBBBB")),
                          ("a debugger allowed, and not in the released one", "a debugger may attach to it, and not to the released one", old("o4", debug=False))): go(what, why, **{**TRUE, "OLD": o})
+    now = next(l[6:] for l in (root / "release/version").read_text().splitlines() if l.startswith("BUILD="))
+    go("a released one a little above this, by a second part", f"is not above the released one's {now}.1", **{**TRUE, "OLD": old("o6", number=now + ".1")}); go("a released one of the same number", "is not above the released one's", **{**TRUE, "OLD": old("o7", number=now)})
+    go("a released one a little below, by a second part", **{**TRUE, "OLD": old("o8", number=f"{int(now) - 1}.1")})
     go("no debugger in either", **{**TRUE, "OLD": old("o5", debug=False), "WRONG": "no debugger"})
     for w, why in (("another key service", "keeps its keys under org.vulti.blood.watch, not org.vulti.app.watch"), ("another team", "is signed for the team"), ("no program for the older watches", "its watch app is for arm64, and not for arm64_32")): go(w + ", in the released app's place", why, WRONG=w, **TRUE)
 finally: shutil.rmtree(d)

@@ -52,7 +52,6 @@ $plist
     <key>CFBundleDisplayName</key><string>$name</string>
     <key>CFBundleExecutable</key><string>$1</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
-    <key>CFBundleIconName</key><string>AppIcon</string>
     <key>CFBundleIdentifier</key><string>$2</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>es</string><string>fr</string><string>it</string><string>ja</string><string>ko</string><string>nl</string><string>pl</string><string>pt-BR</string><string>zh-Hans</string></array>
@@ -86,9 +85,7 @@ finish() { # program, class, more entitlements
 
 # The app's own icon, by the same call as bundle.sh's: without one the system's lists show an empty square for an extension.
 mkdir "$src/icon"
-if [ "$(python3 "$here/../../release/look.py" --say)" = gold ]; then cp "$(python3 "$here/../../release/look.py" file mac/ui-shell/LabRed.icns)" "$src/icon/AppIcon.icns"
-else xcrun actool "$shell/AppIcon.icon" --compile "$src/icon" --app-icon AppIcon --target-device mac --minimum-deployment-target 15.0 --platform macosx --output-partial-info-plist "$src/icon.plist" --include-all-app-icons; fi
-rm -f "$src/icon/"*.plist; [ -n "$(ls "$src/icon")" ] || { echo "plugins: actool made no icon" >&2; exit 1; }
+cp "$shell/AppIcon.icns" "$src/icon/"
 
 x=$out/VultiSafari.appex; mkdir -p "$x/Contents/MacOS"; mv "$src/browser" "$x/Contents/Resources"; cp "$src/icon/"* "$x/Contents/Resources/"
 clang "$here/safari/Safari.m" -I "$src" "$src/libvulti_safari.a" -framework AppKit -framework Foundation -framework SafariServices -o "$x/Contents/MacOS/VultiSafari"

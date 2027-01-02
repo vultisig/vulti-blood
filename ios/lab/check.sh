@@ -26,12 +26,15 @@ make without >/dev/null
 ( export VULTI_WATCH="$vulti"; refused "a checkout without the Blood core" "No bindings/blood" make no )
 # The rehearsal's: the Blood watch app, and the released one as it is.
 ( unset VB_OVER_INSTALLED; export VB_TRIAL=upgrade; watch u blood; watch r released
+  refused "a rehearsal without a watch app" "the rehearsal would take the one on the watch away" make no; ( export VB_NO_WATCH=yes; make bare >/dev/null 2>&1 )
   export VULTI_WATCH="$d/u"; make upgrade >/dev/null
   export VULTI_WATCH="$d/v"; refused "a watch app that keeps its keys under another name" "under org.vulti.blood.watch, not org.vulti.blood.upgrade.watch" make no
   export VULTI_WATCH="$d/r" VB_WATCH_CORE=released; make carried >/dev/null
   kit "$d/r/bindings/ios/VultiFFI.xcframework" arm64; refused "a released watch app without the older watches" "has arm64 for a watch" make no )
 # In the released app's place, under its names: the project's text alone, as everything here. Such an app is built on the owner's word and by nobody else.
 ( unset VB_OVER_INSTALLED; export REPLACES_RELEASED=yes VB_KIND=release VB_GATE=1 VB_FOR=ios VULTI_APP_NAME=Vulti VULTI_BUNDLE_ID=org.vulti.app VULTI_HOST_NAME=com.vulti.host VULTI_TEAM=5BP27CHH4Y VULTI_CHROME_ID=- VULTI_EDGE_ID=-
+  refused "an iPhone app without a watch app in the released app's place" "would take the one on the watch away" make no
+  ( export VB_NO_WATCH=yes; refused "the same, asked for" "would take the one on the watch away" make no )
   watch t released; export VULTI_WATCH="$d/t" VB_WATCH_CORE=released; make theirs >/dev/null
   export VULTI_WATCH="$d/r"; refused "the rehearsal's watch app under the released app's names" "not org.vulti.app.watch" make no )
 refused "the released app's id without the owner's switch" "does not go with REPLACES_RELEASED" python3 "$root/watch/project.py" "$vulti" --rust --id org.vulti.app --name Vulti
