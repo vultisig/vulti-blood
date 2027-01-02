@@ -107,18 +107,18 @@ test "Settings lists them under the devices; one that an earlier key change left
         t.w.send(.System { msg: .RemoveCosigner { id: 6 } })
         t.turn(104)
         provide { app.device.Memory(t.f) } { let k = app.beside.kept() ?? app.link.In {}; assert t.w.s.system.cosign.rows.len() == 3 && !app.cosigners.read(k)[0].gone }
-        // "I reset this watch": there the same line as in the vault, and the record stays.
+        // Remove with no new keys: there the same line as in the vault, and the record stays.
         let at = if (try t.w.s.open.stored.epoch()) is .Ok(x) { x } else { 9u32 }
         provide { app.device.Memory(t.f) } { put([one(6, T0 + 9000, at), one(8, T0 + 9000, at)]) }
         t.w.s.system.cosign.decoy_removed = []
         t.w.s.system.cosign.of = 0
         t.turn(105)
-        t.w.send(.System { msg: .AskReset { id: 8 } })
-        assert seen(mut t.w).contains("Remove Watch 8 without new keys?")
-        t.w.send(.System { msg: .ResetCosigner { id: 8 } })
+        t.w.send(.System { msg: .AskRemove { id: 8 } })
+        assert seen(mut t.w).contains("Remove Watch 8?")
+        t.w.send(.System { msg: .TakeOff { id: 8 } })
         t.turn(106)
         t.turn(107)
-        assert seen(mut t.w).contains("Watch 8 was removed without new keys. If it was not erased, it still holds its part.") && !t.w.s.system.cosign.rows.any({ r => r.id == 8 })
+        assert seen(mut t.w).contains("Watch 8 may still hold its part.") && !t.w.s.system.cosign.rows.any({ r => r.id == 8 })
         provide { app.device.Memory(t.f) } { for e in app.cosigners.read(app.beside.kept() ?? app.link.In {}) { assert e.id != 8 || !e.gone } }
         t.end()
     } catch { e => app.devices_tests.told(e) } }

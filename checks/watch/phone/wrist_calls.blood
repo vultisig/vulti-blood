@@ -122,6 +122,8 @@ fn put(mut b: std.bytes.Bytes, move n: app.wrist.News) {
         .NoCode => b.push_byte(8)
         .Held => b.push_byte(13)
         .Refused => b.push_byte(14)
+        .Lock => b.push_byte(15)
+        .Erased { id, pin } => { b.push_byte(16); b.push_byte(id); mac.wire.put_bytes(mut b, pin) }
         .Declined => b.push_byte(9)
         .Part { id, seed, key, pin, name } => { let x = seed; b.push_byte(10); b.push_byte(id); mac.wire.put_bytes(mut b, x); x.zeroize(); mac.wire.put_bytes(mut b, key); mac.wire.put_bytes(mut b, pin); mac.wire.put_text(mut b, name) }
         .Added { id, pin, key, name, epoch } => { b.push_byte(11); b.push_byte(id); mac.wire.put_bytes(mut b, pin); mac.wire.put_bytes(mut b, key); mac.wire.put_text(mut b, name); b.push_u32_le(epoch) }

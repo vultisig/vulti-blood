@@ -243,13 +243,17 @@
   "Needs setting up again, with your picture key": "Precisa ser configurado novamente com sua chave em imagem",
   "Needs setting up again, with your other device": "Precisa ser configurado novamente com seu outro dispositivo",
   "Needs setting up again on its phone": "Precisa ser configurado novamente no celular dele",
-  "I reset this watch": "Redefini este relógio",
-  "Remove {0} without new keys?": "Remover {0} sem novas chaves?",
-  "If it was not erased, it still holds its part. To be sure, remove it with new keys.": "Se não foi apagado, ainda guarda a parte dele. Para garantir, remova-o com novas chaves.",
-  "{0} was removed without new keys. If it was not erased, it still holds its part.": "{0} foi removido sem novas chaves. Se não foi apagado, ainda guarda a parte dele.",
   "Your watch doesn't answer. Was it reset?": "Seu relógio não responde. Ele foi redefinido?",
   "Add it again": "Adicionar novamente",
   "Set up": "Configurar",
   "{0} was this phone's watch before. Is this the same one, reset?": "{0} era o relógio deste celular. É o mesmo, redefinido?",
-  "Yes": "Sim"
+  "Yes": "Sim",
+  "It can't help you unlock any more. Your keys stay the same. On the watch, press Stop to erase its part.": "Ele não poderá mais ajudar a desbloquear. Suas chaves continuam as mesmas. No relógio, toque em “Parar” para apagar a parte dele.",
+  "Lost or stolen? Make new keys": "Perdido ou roubado? Criar novas chaves",
+  "Another removed watch still holds a part. Two parts can open your vault.": "Outro relógio removido ainda guarda uma parte. Duas partes podem abrir seu cofre.",
+  "Make new keys": "Criar novas chaves",
+  "Remove without new keys": "Remover sem novas chaves",
+  "{0} may still hold its part. Alone it can't open your vault. Press Stop on it, or make new keys if you've lost it.": "{0} talvez ainda guarde a parte dele. Sozinho, não pode abrir seu cofre. Toque em “Parar” nele ou crie novas chaves se você o perdeu.",
+  "I pressed Stop": "Toquei em “Parar”",
+  "{0}: removed and erased": "{0}: removido e apagado"
 }

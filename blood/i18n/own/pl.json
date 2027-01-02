@@ -246,13 +246,17 @@
   "Needs setting up again, with your picture key": "Wymaga ponownej konfiguracji z użyciem klucza w obrazku",
   "Needs setting up again, with your other device": "Wymaga ponownej konfiguracji z użyciem drugiego urządzenia",
   "Needs setting up again on its phone": "Wymaga ponownej konfiguracji na jego telefonie",
-  "I reset this watch": "Ten zegarek został zresetowany",
-  "Remove {0} without new keys?": "Usunąć {0} bez nowych kluczy?",
-  "If it was not erased, it still holds its part. To be sure, remove it with new keys.": "Jeśli nie został wymazany, nadal ma swoją część. Dla pewności usuń go z nowymi kluczami.",
-  "{0} was removed without new keys. If it was not erased, it still holds its part.": "{0} usunięto bez nowych kluczy. Jeśli nie został wymazany, nadal ma swoją część.",
   "Your watch doesn't answer. Was it reset?": "Zegarek nie odpowiada. Czy został zresetowany?",
   "Add it again": "Dodaj go ponownie",
   "Set up": "Skonfiguruj",
   "{0} was this phone's watch before. Is this the same one, reset?": "{0} był wcześniej zegarkiem tego telefonu. Czy to ten sam, zresetowany?",
-  "Yes": "Tak"
+  "Yes": "Tak",
+  "It can't help you unlock any more. Your keys stay the same. On the watch, press Stop to erase its part.": "Nie pomoże już w odblokowywaniu. Twoje klucze pozostają te same. Na zegarku naciśnij „Przestań”, aby usunąć jego część.",
+  "Lost or stolen? Make new keys": "Zgubiony lub skradziony? Utwórz nowe klucze",
+  "Another removed watch still holds a part. Two parts can open your vault.": "Inny usunięty zegarek nadal ma część. Dwie części mogą otworzyć twój sejf.",
+  "Make new keys": "Utwórz nowe klucze",
+  "Remove without new keys": "Usuń bez nowych kluczy",
+  "{0} may still hold its part. Alone it can't open your vault. Press Stop on it, or make new keys if you've lost it.": "{0} może nadal mieć swoją część. Sam nie otworzy twojego sejfu. Naciśnij na nim „Przestań” albo utwórz nowe klucze, jeśli go zgubiono.",
+  "I pressed Stop": "Naciśnięto „Przestań”",
+  "{0}: removed and erased": "{0}: usunięto i wymazano"
 }
