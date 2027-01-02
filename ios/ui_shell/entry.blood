@@ -872,7 +872,6 @@ fn paint_scanner(f: Front, mut v: ui.View<Msg>) {
 fn paint_phone(f: Front, mut v: ui.View<Msg>, native: bool) {
     if phone_scanner(f.s) { paint_scanner(f, mut v); return }
     let c = app.look.ink(f.s.dark, f.s.vaults.active)
-    if f.s.vaults.active > 1 { c.primary = app.sketch.vault_colour(f.s.vaults.active,f.s.dark) }
     let pad = ui.Insets { left: f.edge.left, top: f.edge.top, right: f.edge.right, bottom: f.edge.bottom }
     v.stack("phone", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(if native { ui.Color.clear() } else { c.surface }) }) }) { mut v =>
         if native {

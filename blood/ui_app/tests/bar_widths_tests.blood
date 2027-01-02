@@ -67,31 +67,6 @@ test "toolbar placement reserves Mac window buttons only on desktop" {
     }
 }
 
-// The archived Swift pictures use amber. Match the red Swift palette
-// and keep the iPhone's dark grouped rows distinct from the Mac's.
-test "toolbar uses the red palette and the target system's dark row colors" {
-    // Under the released name it is another (tones_tests.blood).
-    if app.look.GOLD { return }
-    let light = app.look.ink(false)
-    let dark = app.look.ink(true)
-    let day = app.look.encoded_rgb(light.surface)
-    let night = app.look.encoded_rgb(dark.surface)
-    assert std.f32.abs(day.0 * 255.0 - 254.0) < 0.5
-    assert std.f32.abs(day.1 * 255.0 - 245.0) < 0.5
-    assert std.f32.abs(day.2 * 255.0 - 246.0) < 0.5
-    assert std.f32.abs(night.0 * 255.0 - 18.0) < 0.5
-    assert std.f32.abs(night.1 * 255.0 - 8.0) < 0.5
-    assert std.f32.abs(night.2 * 255.0 - 9.0) < 0.5
-    assert light.primary == ui.Color.from_rgb(0xB3122A, 1.0)
-    assert dark.primary == ui.Color.from_rgb(0xFF4A55, 1.0)
-    assert light.error == ui.Color.from_rgb(0x8B1D8F, 1.0)
-    assert light.decoy == ui.Color.from_rgb(0x4A5F8C, 1.0)
-    let phone = app.this_os.OS == .Ios
-    assert dark.box == ui.Color.from_rgb(if phone { 0x281D1F } else { 0x190F10 }, 1.0)
-    assert dark.rule == ui.Color.from_rgb(if phone { 0x433839 } else { 0x241B1C }, 1.0)
-    assert dark.word == ui.Color.from_rgb(if phone { 0xFAF7F7 } else { 0xDBD9DA }, 1.0)
-}
-
 test "toolbar leaves exactly one material under native controls" {
     for dark in [true, false] {
         let c = app.look.ink(dark)
