@@ -196,7 +196,7 @@ COPIES = [
     ("a removed one counts as connected", E, "p.ear = who\n", "p.ear = who\n    if BROKEN { p.helping = [Helping { stream: id.to_vec(), id: p.ear[0].id, pin: p.ear[0].pin.clone(), name: \"\" }] }\n", None),
     ("a live watch waits for a removed one", E, "(p.known.is_empty() || p.other)\n", "(p.known.is_empty() || p.other || BROKEN)\n", None),
     ("new keys are not offered first beside another part", C, "let another = !s.system.cosign.parted.is_empty()", "let another = !s.system.cosign.parted.is_empty() && !BROKEN", None),
-    ("it is called erased on its person's word", C, "if heard { for r", "if heard || BROKEN { for r", None),
+    ("it is called erased on its person's word", C, "if !heard { s.system.cosign.pressed.push(id) }", "if !heard && !BROKEN { s.system.cosign.pressed.push(id) }", None),
     ("its Stop is heard and not kept", C, "else { app.cosigners.erase(id) }", "else if !BROKEN { app.cosigners.erase(id) }", None),
     ("nothing says what one removed without new keys still holds", C, "    for r in s.system.cosign.parted {\n", "    for r in s.system.cosign.parted {\n        if BROKEN { continue }\n", None),
     ("a watch that answers nothing is not asked about", W, "s.system.watch.phone[0].silent() }", "s.system.watch.phone[0].silent() && !BROKEN }", None),
@@ -224,7 +224,7 @@ whole = now["tests/d_watch_tests.blood"].replace("let t = app.two_tests.two()?\n
 # A helper that makes its own two devices is told of the fault too.
 whole = re.sub(r"(?m)(?<!fn )\bsought\((\.\w+)\)", r"sought(\1, broken)", whole.replace("fn sought(os: app.os.Os)", "fn sought(os: app.os.Os, broken: u64)"))
 whole = re.sub(r'(?<!fn )\bpressed\((NAME|"[^"]*")\)', r"pressed(\1, broken)", whole.replace("fn pressed(name: str)", "fn pressed(name: str, broken: u64)"))
-whole = re.sub(r'(?<!fn )\bremoved_in\((NAME|"[^"]*")\)', r"removed_in(\1, broken)", whole.replace("fn removed_in(name: str)", "fn removed_in(name: str, broken: u64)"))
+whole = re.sub(r'(?<!fn )\bremoved_in\((NAME|"[^"]*"), (true|false)\)', r"removed_in(\1, \2, broken)", whole.replace("fn removed_in(name: str, heard_: bool)", "fn removed_in(name: str, heard_: bool, broken: u64)"))
 whole = re.sub(r"(?<!fn )\bunaided\((\[[^\]]*\])\)", r"unaided(\1, broken)", whole.replace("fn unaided(ways: [u64])", "fn unaided(ways: [u64], broken: u64)"))
 parts = re.findall(r'(?ms)^test "([^"]*)" \{\n    provide \{([^}]*)\} \{ try \{\n(.*?)^    \} catch \{ e => app\.devices_tests\.told\(e\) \} \}\n\}\n', whole)
 if len(parts) != len(re.findall(r'(?m)^test "', whole)): sys.exit("a test is not of the form this reads")

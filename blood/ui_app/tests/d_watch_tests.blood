@@ -4203,12 +4203,12 @@ test "a watch that is removed makes no new keys: everything else goes on, it is 
         go(mut t, mut w, 3)?
         let page = devices(mut t)
         assert !page.contains(HOLDS) && page.contains("Ada's Watch: removed and erased") && t.a.system.watch.phone[0].ear.is_empty() && t.a.system.watch.phone[0].listens.is_empty()
-        assert provide { app.device.Memory(t.da) } { app.cosigners.is_erased(6) }
+        assert provide { app.device.Memory(t.da) } { app.cosigners.is_erased(6, was) }
         // A save keeps it, and the next opening says nothing of it.
         provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } { t.a.open.save(app.core_tests.login("delta.example", "x", "Test-2!other", "", T0 + 60)?, T0 + 60)? }
         t.a.system.cosign.of = 0
         go(mut t, mut w, 2)?
-        assert provide { app.device.Memory(t.da) } { app.cosigners.is_erased(6) }
+        assert provide { app.device.Memory(t.da) } { app.cosigners.is_erased(6, was) }
         do(mut t, .Lock)
         go(mut t, mut w, 2)?
         assert t.a.system.cosign.wiped.is_empty()
@@ -4242,6 +4242,12 @@ test "with a part still about, the next one to be removed asks for new keys firs
         // The live one that is here has the link: nobody is listened to.
         go(mut t, mut third, 6, 400)?
         assert t.a.system.watch.phone[0].connected() == .Some(8) && t.a.system.watch.phone[0].ear.is_empty()
+        // Nor where it comes back: it is the first to be offered a session.
+        state(mut t, PAIRED | APP_)
+        go(mut t, mut third, 2)?
+        state(mut t, REACH | PAIRED | APP_)
+        go(mut t, mut third, 4, 300)?
+        assert t.a.system.watch.phone[0].connected() == .Some(8)
         t.a.screen = .Unlocked
         do(mut t, .System { msg: .AskRemove { id: 7 } })
         let asks = seen(mut t.a)
@@ -4269,13 +4275,13 @@ test "with a part still about, the next one to be removed asks for new keys firs
         // New keys: what was said of parts of before is forgotten.
         keys(mut t, mut third, .System { msg: .NewKeys })?
         go(mut t, mut third, 4)?
-        provide { app.device.Memory(t.da) } { assert !app.cosigners.is_erased(6) && !app.cosigners.is_erased(8) }
+        provide { app.device.Memory(t.da) } { assert !(app.beside.kept() ?? app.link.In {}).has("cosign_erased") }
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }
 
 /// Remove on the row of its watch in the vault that `name` opens, to the end: each page on the way.
-fn removed_in(name: str) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+fn removed_in(name: str, heard_: bool) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
     let t = app.two_tests.two()?
     errdefer app.two_tests.Two.end(move t)
     let w = Wrist.new()?
@@ -4298,15 +4304,17 @@ fn removed_in(name: str) -> str needs { key_shares.Vc, std.sys.Random, std.tasks
     go(mut t, mut w, 4, 400)?
     let off = devices(mut t)
     assert off.contains(HOLDS) && t.a.open.there()
-    do(mut t, .System { msg: .PressedStop { id: 6 } })
+    let mark = t.a.system.watch.mark.clone()
+    if heard_ { stopped(mut t, mut w, mark)? } else { do(mut t, .System { msg: .PressedStop { id: 6 } }) }
     go(mut t, mut w, 2)?
     let last = devices(mut t)
-    assert !last.contains(HOLDS) && kept(t).is_empty() == (name == NAME)
+    assert !last.contains(HOLDS) && last.contains("Ada's Watch: removed and erased") == heard_ && (heard_ || kept(t).is_empty() == (name == NAME))
     t.end()
     std.text.join("$all\n$off\n$last".split(name), "NAME")
 }
 test "a watch is removed in the same words and pages whichever name opened the vault" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        assert removed_in(NAME)? == removed_in("some other name")?
+        assert removed_in(NAME, false)? == removed_in("some other name", false)?
+        assert removed_in(NAME, true)? == removed_in("some other name", true)?
     } catch { e => app.devices_tests.told(e) } }
 }

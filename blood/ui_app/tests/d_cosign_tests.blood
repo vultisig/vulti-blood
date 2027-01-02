@@ -247,3 +247,30 @@ test "an open device gives its part when the other one adds a watch: with nothin
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }
+
+test "that a part is gone counts for the keys of its time alone, and goes with the next save after others; nothing is written for that" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.backup_tests.stage()?
+        t.turn(100)
+        provide { app.device.Memory(t.f) } {
+            put([one(6, 5, 0, true), one(7, 5, 0), one(8, 5, 0, true)])
+            app.cosigners.erase(6)
+            // Of a live one nothing is noted, nor of one that is not there.
+            app.cosigners.erase(7)
+            app.cosigners.erase(9)
+            let said_ = (app.beside.kept() ?? app.link.In {}).raw("cosign_erased") ?? []
+            assert vault.text.of_bytes(said_) == .Some("{\"6\":0}")
+            let (left, who) = app.cosigners.kept_part(0, [])
+            assert left.len() == 1 && left[0].id == 8 && who.len() == 1
+            // The same number with a part of later keys: what was said was of the other.
+            put([one(6, 9, 1, true)])
+            assert app.cosigners.kept_part(1, []).0.len() == 1 && !app.cosigners.is_erased(6, 1) && app.cosigners.is_erased(6, 0)
+            let new = app.link.In {}
+            app.cosigners.carry_erased(app.beside.kept() ?? app.link.In {}, mut new, 1)
+            assert !new.has("cosign_erased")
+            app.cosigners.carry_erased(app.beside.kept() ?? app.link.In {}, mut new, 0)
+            assert new.has("cosign_erased")
+        }
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}

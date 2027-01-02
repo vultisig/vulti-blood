@@ -15,7 +15,7 @@ pub struct Cosign {
     /// Off the list while the vault's keys stayed: a line says what that means until they change, or its part is gone. Who they are: listened to as long as the vault is open.
     parted: Vec<app.cosigners.Row> = [], listened: Vec<app.wrist.Known> = []
     /// In this opening: those that said themselves that it is gone, by name; the ids for that line, and what the decoy was told.
-    wiped: Vec<str> = [], decoy_erased: Vec<u8> = []
+    wiped: Vec<str> = [], pressed: Vec<u8> = [], decoy_erased: Vec<u8> = []
     /// Set up again since the vault was opened, and those that said no to it: not asked again as long as that is open.
     renewed: Vec<u8> = [], refused: Vec<u8> = []
     /// The one that was added just now, on its last page; 0: none.
@@ -47,7 +47,7 @@ fn cosign_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.dev
             s.version += 1
         }
     }
-    if !s.open.there() { s.system.cosign.rows = []; s.system.cosign.parted = []; s.system.cosign.wiped = []; listen_to(mut s, []); s.system.cosign.renewed = []; s.system.cosign.refused = []; s.system.cosign.of = 0; no_helping(mut s); return }
+    if !s.open.there() { s.system.cosign.rows = []; s.system.cosign.parted = []; s.system.cosign.wiped = []; s.system.cosign.pressed = []; listen_to(mut s, []); s.system.cosign.renewed = []; s.system.cosign.refused = []; s.system.cosign.of = 0; no_helping(mut s); return }
     read_put_off(mut s)
     if s.system.cosign.of != s.open.unlocked {
         s.system.cosign.of = s.open.unlocked
@@ -55,11 +55,12 @@ fn cosign_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.dev
         s.system.cosign.rows = try { app.cosigners.rows(s.open.stored.epoch()?, hidden) } catch { app.call.Fault { .. } => [] }
         let apart: Vec<(u8, u32)> = if s.open.stored.decoy { s.system.cosign.decoy_reset.clone() } else { [] }
         let epoch = try { s.open.stored.epoch()? } catch { app.call.Fault { .. } => 0 }
-        if !s.open.stored.decoy { app.cosigners.forget_erased(epoch) }
         let (parted, who) = app.cosigners.kept_part(epoch, apart)
         let past: Vec<u8> = if s.open.stored.decoy { s.system.cosign.decoy_erased.clone() } else { [] }
         parted.retain { r => !past.contains(r.id) }
         who.retain { w => !past.contains(w.id) }
+        // Gone by its own Stop, whichever way that was heard: said, until the vault closes. By its person's word it just goes.
+        for r in s.system.cosign.parted { if !parted.any({ x => x.id == r.id }) && !s.system.cosign.pressed.contains(r.id) { s.system.cosign.wiped.push(r.name.clone()) } }
         s.system.cosign.parted = parted
         s.system.cosign.listened = who
         leave_page(mut s)
@@ -143,7 +144,7 @@ fn listen_to(mut s: app.App, move who: Vec<app.wrist.Known>) needs { app.device.
 /// Its part is gone: it said so over its own session (`heard`), or its person pressed Stop on it and says so.
 fn part_gone(mut s: app.App, id: u8, heard: bool) needs { app.device.Disk } {
     if !s.open.there() { return }
-    if heard { for r in s.system.cosign.parted { if r.id == id { s.system.cosign.wiped.push(r.name.clone()) } } }
+    if !heard { s.system.cosign.pressed.push(id) }
     if s.open.stored.decoy { s.system.cosign.decoy_erased.push(id) } else { app.cosigners.erase(id) }
     s.system.cosign.of = 0
     s.version += 1
