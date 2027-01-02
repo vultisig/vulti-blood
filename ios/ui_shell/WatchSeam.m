@@ -117,7 +117,18 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
 /// The other app is running and takes messages now.
 - (BOOL)reachable { return WCSession.defaultSession.activationState == WCSessionActivationStateActivated && WCSession.defaultSession.isReachable; }
 
-- (void)came { [self comes]; [self state]; }
+/// In front again. iOS let nothing of the app run since it was left, and the answer to the message that was under way then (the end of the session) may
+/// never come: waited for, it held back every other one for up to ten seconds, while the watch went on saying "Ready" and an unlock gives up after three.
+/// It counts as not arrived, now, and how the link stands is said anew.
+- (void)came {
+    if (_open) {
+        _open = 0;
+        uint8_t no = 0;
+        [self put:WatchSent bytes:[NSData dataWithBytes:&no length:1]];
+    }
+    [self comes];
+    [self state];
+}
 - (void)comes {
     _coming = CACurrentMediaTime() + ComingFor;
     // Its time is over: an unlock that waits goes on.
