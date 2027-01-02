@@ -20,8 +20,9 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 | windows-x64 .msi | package | not measured | 13,118,464 |
 | windows-arm64 .exe | package | not measured | 7,921,762 |
 | windows-arm64 .msi | package | not measured | 12,678,656 |
-| mac .app | package | 57,768,072 | not measured |
-| mac .app | program | 44,261,656 | not measured |
+| mac .app | package | 103,107,318 | 19,429,162 |
+| mac .app | program | 73,909,840 | 17,044,240 |
+| mac .dmg | package | not measured | 12,091,445 |
 | android-arm64 .apk | package | not measured | 14,910,529 |
 | android-arm64 .apk | program | not measured | 14,404,384 |
 | android-arm64 .aab | package | not measured | 8,640,145 |
@@ -36,14 +37,14 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 | vulti-agent linux-x64 .tar.gz | package | 40,282,772 | not measured |
 | vulti-agent linux-x64 .tar.gz | installed | 59,080,030 | not measured |
 
-**Not measured in 27.6:** mac .app, mac .dmg, iphone .app, wear .aab, apple-watch .app, vulti-agent linux-x64 .tar.gz, vulti-agent linux-arm64 .tar.gz, vulti-agent mac-arm64 .tar.gz, vulti-agent mac-x64 .tar.gz, vulti-agent windows-x64 .tar.gz.
+**Not measured in 27.6:** iphone .app, wear .aab, apple-watch .app, vulti-agent linux-x64 .tar.gz, vulti-agent linux-arm64 .tar.gz, vulti-agent mac-arm64 .tar.gz, vulti-agent mac-x64 .tar.gz, vulti-agent windows-x64 .tar.gz.
 
 **Notes**
 
 - released, linux-x64 .deb, package: built from its source at 3f6bfc16
 - released, linux-x64 .deb, installed: built from its source at 3f6bfc16
-- released, mac .app, package: built from its source at 3f6bfc16, arm64, strip -x
-- released, mac .app, program: built from its source at 3f6bfc16, arm64, strip -x
+- released, mac .app, package: 26.9, arm64, a release build; reports/handoff/mac/sizes-27-6.md
+- released, mac .app, program: reports/handoff/mac/sizes-27-6.md
 - released, wear-arm64 .apk, package: built from its source at 3f6bfc16, both processors in one
 - released, wear .aab, package: built from its source at 3f6bfc16, both processors in one
 - released, extension chrome .zip, package: 26.9, zipped by its own script
@@ -53,3 +54,6 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 - 27.6, windows-x64 .msi, package: the test package, which is what is handed out
 - 27.6, windows-arm64 .exe, package: the test package, which is what is handed out
 - 27.6, windows-arm64 .msi, package: the test package, which is what is handed out
+- 27.6, mac .app, package: reports/handoff/mac/sizes-27-6.md
+- 27.6, mac .app, program: libvulti_blood.dylib; reports/handoff/mac/sizes-27-6.md
+- 27.6, mac .dmg, package: reports/handoff/mac/sizes-27-6.md

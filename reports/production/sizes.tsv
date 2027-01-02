@@ -1,8 +1,8 @@
 # version	platform	what	bytes	note	why it grew (release/sizes.py)
 released	linux-x64 .deb	package	80153048	built from its source at 3f6bfc16
 released	linux-x64 .deb	installed	165523271	built from its source at 3f6bfc16
-released	mac .app	package	57768072	built from its source at 3f6bfc16, arm64, strip -x
-released	mac .app	program	44261656	built from its source at 3f6bfc16, arm64, strip -x
+released	mac .app	package	103107318	26.9, arm64, a release build; reports/handoff/mac/sizes-27-6.md
+released	mac .app	program	73909840	reports/handoff/mac/sizes-27-6.md
 released	wear-arm64 .apk	package	15436495	built from its source at 3f6bfc16, both processors in one
 released	wear .aab	package	15911143	built from its source at 3f6bfc16, both processors in one
 released	extension chrome .zip	package	91151	26.9, zipped by its own script
@@ -24,6 +24,9 @@ released	vulti-agent linux-x64 .tar.gz	installed	59080030	the same; the Java run
 27.6	windows-x64 .msi	package	13118464	the test package, which is what is handed out
 27.6	windows-arm64 .exe	package	7921762	the test package, which is what is handed out
 27.6	windows-arm64 .msi	package	12678656	the test package, which is what is handed out
+27.6	mac .app	package	19429162	reports/handoff/mac/sizes-27-6.md
+27.6	mac .app	program	17044240	libvulti_blood.dylib; reports/handoff/mac/sizes-27-6.md
+27.6	mac .dmg	package	12091445	reports/handoff/mac/sizes-27-6.md
 27.6	android-arm64 .apk	package	14910529
 27.6	android-arm64 .apk	program	14404384
 27.6	android-arm64 .aab	package	8640145
