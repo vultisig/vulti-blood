@@ -40,7 +40,7 @@ if [ -n "${BLOOD_STD_STORE:-}" ]; then
     [ "$(uname -s)" = Darwin ] || "$fill/lib.sh" "$src/arm" arm
 else echo "no BLOOD_STD_STORE: AutoFill's library is left out"; [ -z "$profile" ] || exit 1; fi
 blood check ui_ext && blood test ui_ext
-blood build ui_ext --release --emit staticlib --rt-prefix vulti_ext --emit-header "$src/ui_ext.h" -o "$src/libui_ext.a"
+blood build ui_ext --release ${VB_PACKAGED:+--strip-blame} --emit staticlib --rt-prefix vulti_ext --emit-header "$src/ui_ext.h" -o "$src/libui_ext.a"
 if [ "$(uname -s)" != Darwin ]; then echo "that is all that can be done here: the Objective-C and the libraries need a Mac"; exit 0; fi
 [ -n "$sign" ] || { echo "build: --sign is needed: macOS loads no unsigned extension" >&2; exit 1; }
 

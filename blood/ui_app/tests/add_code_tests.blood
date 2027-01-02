@@ -118,3 +118,86 @@ test "a setup link: a save that is refused is said, and the sheet keeps the code
         w.s.close()
     }
 }
+
+/// Made as another device of the vault makes it, and as the Camera app gives it.
+fn shown(b: app.items_tests.Bench, purpose: u8) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks } fails { app.call.Fault } {
+    let other = app.core_tests.soft_of(9)?
+    let o = provide { app.device.Software(other), app.link.Wire(b.wire, "H") } { app.pair.offer(purpose, "blood test one")? }
+    defer o.end()
+    pairing.qr_link(o.qr)
+}
+fn title(s: app.App) -> str { if s.screen is .Working { title } { title.clone() } else { s.screen.kind() } }
+
+test "a code of Vulti's from the Camera app is taken as one that the app scanned: at rest, once, and over an open vault a share's alone" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (code, share) = (shown(b, app.pair.UNLOCK)?, shown(b, app.share.SHARE)?)
+        assert code.starts_with("https://vulti.org/c#VULTI1:")
+        let w = app.items_tests.opened()?
+        // Open: another device's code is for a locked one. Nothing happens, and it does not wait for the lock.
+        open(mut w, code)
+        assert w.s.items.code_link.starts_with("VULTI1:") && !seen(mut w).contains("VULTI1")
+        app.work(mut w.s)
+        assert w.s.screen == .Unlocked && w.s.error.is_empty() && w.s.items.code_link.is_empty()
+        open(mut w, share)
+        app.work(mut w.s)
+        assert title(w.s) == "Get shared logins?"
+        w.s.stop()
+        w.s.rest()
+        w.settle()
+        w.send(.Lock)
+        w.settle()
+        assert w.s.screen == .Locked
+        open(mut w, code)
+        app.work(mut w.s)
+        assert title(w.s) == "Unlock blood test one?" && w.s.items.code_link.is_empty()
+        w.s.stop()
+        w.s.rest()
+        w.settle()
+        // It came while a form was open, and the vault locked before it was taken: it is there still, and asked for then. The app's end wipes it.
+        let v = app.items_tests.opened()?
+        v.send(.Add)
+        open(mut v, code)
+        app.work(mut v.s)
+        assert v.s.open.there() && v.s.sheet != .None && !v.s.items.code_link.is_empty()
+        v.s.close()
+        assert !v.s.open.there() && v.s.items.code_link.starts_with("VULTI1:") && v.s.items.code_at == w.s.now
+        v.s.sheet = .None
+        v.s.rest()
+        app.work(mut v.s)
+        assert title(v.s) == "Unlock blood test one?" && v.s.items.code_link.is_empty()
+        v.s.stop()
+        v.s.rest()
+        v.s.screen = .Hosting
+        open(mut v, code)
+        v.s.end_app()
+        assert v.s.items.code_link.is_empty()
+        // The welcome, then what is under way: it waits; a minute at the most, but for the first run.
+        w.s.screen = .System { screen: .Welcome }
+        open(mut w, code)
+        w.s.items.code_at -= 1000
+        app.work(mut w.s)
+        assert w.s.screen == (app.Screen.System { screen: .Welcome }) && !w.s.items.code_link.is_empty()
+        w.s.screen = .Hosting
+        app.work(mut w.s)
+        assert w.s.screen == .Hosting && !w.s.items.code_link.is_empty()
+        w.s.items.code_at -= app.CODE_WAITS + 1
+        app.work(mut w.s)
+        assert w.s.screen == .Hosting && w.s.items.code_link.is_empty()
+        w.s.rest()
+        app.work(mut w.s)
+        assert w.s.screen == .Locked && w.s.error.is_empty()
+        // No code of Vulti's, or none under its address: not a word. One that is none after all says so.
+        for other in ["https://vulti.org/c", "https://vulti.org/c#", "https://vulti.org/c#VULTIK1:00ffab", "VULTI1:abc", "https://vulti.example/c#VULTI1:abc", "https://vulti.org/d#VULTI1:abc", "https://vulti.org/c#VULTI1:${std.text.repeat("a", 9000)}"] {
+            open(mut w, other)
+            assert w.s.items.code_link.is_empty()
+            app.work(mut w.s)
+            assert w.s.screen == .Locked && w.s.error.is_empty()
+        }
+        open(mut w, "https://vulti.org/c#VULTI1:abc")
+        app.work(mut w.s)
+        assert w.s.error == "Not a Vulti code" && w.s.screen == .Locked
+        w.s.close()
+    }
+}

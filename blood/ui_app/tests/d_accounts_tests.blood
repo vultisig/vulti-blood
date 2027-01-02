@@ -217,7 +217,7 @@ test "an account of this Mac: listed, shared with, offered, taken with one check
         t.ada(24)
         assert t.member().id.is_empty() && !t.there(bin) && t.file("shares/502/$mark.removed") == .Some([]) && t.mode("shares/502/$mark.removed") == 0o644
         assert t.get("elm.example", 25) == "" && t.b.w.s.sharing.ship.is_none() && t.b.w.s.notice == "No longer shared"
-        provide { app.device.Memory(t.b.f) } { assert app.device.Disk.read(app.member.STORE).is_none() && app.device.Disk.read(app.member.VAULT).is_none() }
+        provide { app.device.Memory(t.b.f) } { assert app.device.Disk.read("main/member/quick.bin").is_none() && app.device.Disk.read(app.member.VAULT).is_none() }
         // Shared with again: the word that it ended goes, and Bob is offered it.
         t.a.w.send(.System { msg: .Account { msg: .Share { id: BOB } } })
         t.ada(26)

@@ -457,3 +457,24 @@ test "a vault that is not read yet sends a long change as a locked device does" 
         t.end()
     } catch { e => why(e) } }
 }
+
+@timeout(ms: 120000)
+test "parts in the order of the log: what the next version has come of is retired before the vault is read, and nothing is made anew" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let (t, had, link) = changed(2, "")?
+        errdefer app.auto_tests.Three.end(move t)
+        let l = move link
+        let parts = in_log_order(t.a, had, 1 << 19)?
+        assert parts.len() > 2
+        let all = app.auto.ids_of(summary(t.a))
+        for i in 0..parts.len() {
+            sends(mut t, mut l, parts[i])?
+            b_waits(mut t, 2)
+            let now = app.auto.ids_of(summary(t.b))
+            // Of each login one version: none was made here, and the old one is not beside the new.
+            assert missing(t.b) == 0 && now.records.len() <= all.records.len() + 2
+            for r in now.records { if app.auto.ids_of(had).records.contains(r) { continue }; assert all.records.contains(r) }
+        }
+        t.end()
+    } catch { e => why(e) } }
+}

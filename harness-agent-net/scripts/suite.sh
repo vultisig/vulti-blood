@@ -1,6 +1,7 @@
 #!/bin/sh
 # The whole comparison, about 13 minutes, in four parts at once:
 # suite.sh <agentnet-compare> <original> <blood> <folder for f1.txt ... f4.txt>
+# <blood>: made by build.sh with VB_AGENT_TRIAL=1, or it does not read the file of hosts.
 # VB_AGENTNET_KT: the folder kotlin/build.sh made. Words after the two programs
 # of agentnet-compare choose scenarios by part of their name; -v first prints all.
 c=$1 a=$2 b=$3 out=$4

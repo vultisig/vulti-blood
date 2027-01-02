@@ -32,3 +32,12 @@ Swift source in a test build). No Mac, phone or Windows machine has drawn these.
 - The quieter words are darker in the light theme: the owner found the released ones hard to read (31 December).
 - The home page's rings, stars and tinted sky are Vulti Blood's drawing, in the vault's colour.
 - In Help, the ring that shows what to click is red: it is a pointer and no brand.
+
+## Add watch (27.8)
+
+Settings > Devices has "Add watch" in a box of its own, on a phone alone and until a watch helps the vault. Its page says what is missing (no watch
+paired, Bluetooth off on Android, Vulti not on it on an iPhone) and what to do. "Add device" goes straight to a phone or computer. The joining itself is
+as it was. Drawn by the web build with each phone's words and made-up states of the watch; no phone has drawn these.
+
+![iPhone](released-look/add-watch-iphone.png)
+![Android](released-look/add-watch-android.png)

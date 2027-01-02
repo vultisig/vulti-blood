@@ -162,18 +162,27 @@ static NSString *VBReadyFolder(NSString *home) {
 }
 - (void)takeSetup:(Page *)other { _setup = other->_setup; other->_setup = nil; }
 - (void)receiveSetup:(NSSet<UIOpenURLContext *> *)contexts {
-    for (UIOpenURLContext *ctx in contexts) {
-        NSURL *url = ctx.URL;
-        if (![url.scheme.lowercaseString isEqualToString:@"otpauth"]) continue;
-        NSString *link = url.absoluteString;
-        NSUInteger count = [link lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
-        if (!count || count > 8192) continue;
-        [_setup resetBytesInRange:NSMakeRange(0, _setup.length)];
-        _setup = [NSMutableData dataWithLength:count];
-        [link getBytes:_setup.mutableBytes maxLength:count usedLength:NULL encoding:NSUTF8StringEncoding options:0 range:NSMakeRange(0,link.length) remainingRange:NULL];
-        [self deliverSetup];
-        break;
+    for (UIOpenURLContext *ctx in contexts)
+        if ([ctx.URL.scheme.lowercaseString isEqualToString:@"otpauth"] && [self receiveLink:ctx.URL]) break;
+}
+// A code of Vulti's that the Camera app read, at the address that the app may open (ios/lab/names.py). iOS gives it as an activity and not as a URL.
+- (void)receiveActivities:(NSSet<NSUserActivity *> *)activities {
+    for (NSUserActivity *a in activities) {
+        NSURL *url = a.webpageURL;
+        if (![a.activityType isEqualToString:NSUserActivityTypeBrowsingWeb] || ![url.scheme.lowercaseString isEqualToString:@"https"]) continue;
+        if ([url.host.lowercaseString isEqualToString:@"vulti.org"] && [url.path isEqualToString:@"/c"] && [self receiveLink:url]) break;
     }
+}
+// Blood reads it, and waits with it for what it needs. The later of two that come before the app is in front is the one that counts.
+- (BOOL)receiveLink:(NSURL *)url {
+    NSString *link = url.absoluteString;
+    NSUInteger count = [link lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+    if (!count || count > 8192) return NO;
+    [_setup resetBytesInRange:NSMakeRange(0, _setup.length)];
+    _setup = [NSMutableData dataWithLength:count];
+    [link getBytes:_setup.mutableBytes maxLength:count usedLength:NULL encoding:NSUTF8StringEncoding options:0 range:NSMakeRange(0,link.length) remainingRange:NULL];
+    [self deliverSetup];
+    return YES;
 }
 // Blood draws every page. What is here before it: the folder that the app shares with its extensions, which only iOS can give. Without it there is no
 // vault to open, or to make: iOS says so in its own way, and each return to the app looks again (sceneDidBecomeActive).
@@ -345,6 +354,7 @@ static const char Owner;
     (void)session;
     [self connect:(UIWindowScene *)scene];
     [(Page *)self.window.rootViewController receiveSetup:options.URLContexts];
+    [(Page *)self.window.rootViewController receiveActivities:options.userActivities];
 }
 // Once for each scene, whoever says first that it is there: UIKit here above, or `adopt`.
 - (void)connect:(UIWindowScene *)scene {
@@ -456,6 +466,9 @@ static const char Owner;
 
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)contexts {
     [(Page *)self.window.rootViewController receiveSetup:contexts];
+}
+- (void)scene:(UIScene *)scene continueUserActivity:(NSUserActivity *)activity {
+    [(Page *)self.window.rootViewController receiveActivities:[NSSet setWithObject:activity]];
 }
 - (void)sceneDidBecomeActive:(UIScene *)scene {
     Page *page = (Page *)self.window.rootViewController;

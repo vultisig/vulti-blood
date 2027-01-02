@@ -84,7 +84,7 @@ fi
 for p in $patch; do patch -s -d "$pkg" -p2 < "$p"; done
 printf 'Package {\n    name: "vulti_mac"\n    version: "0.1.0"\n    caps: [.Random, .Scheduler]\n    ffi: Ffi { symbols: ["vb_mac_*", "vc_*", "getentropy", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }\n}\n' > "$pkg/package.blood"
 echo "namespace vulti_mac" > "$pkg/vulti_mac.blood"
-(cd "$pkg" && blood check && blood build vulti_mac --release --emit staticlib ${target:+--target $target} \
+(cd "$pkg" && blood check && blood build vulti_mac --release ${VB_PACKAGED:+--strip-blame} --emit staticlib ${target:+--target $target} \
     --rt-prefix vulti_blood --emit-header "$out/vulti_blood_raw.h" -o "$out/libvulti_blood.a")
 cat "$here"/schema/*.toml $(for w in $with; do echo "$w"/*.toml; done) > "$out/mac.toml"
 "$root/bindgen/vbgen" c "$out/mac.toml" -o "$out" > /dev/null

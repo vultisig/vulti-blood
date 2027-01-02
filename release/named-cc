@@ -1,0 +1,23 @@
+#!/bin/sh
+# named-cc COMPILER ARGUMENT...      a C compiler for Blood that links a program twice when VB_NAMES=<folder> is set: as asked, which has no names in it, and once more
+# from the very same objects with the names left in, as <folder>/<its name>.named. That one turns an address of a crash in the shipped program into a function
+# (checks/crash/where.py, which first holds the two against each other); it is never put into a package and never published (decision 116). Nothing else is changed.
+set -eu
+cc=$1; shift; link=1 out= next=
+for a; do
+    [ -z "$next" ] || { out=$a; next=; }
+    case $a in -c|-E|-S|-fsyntax-only|--version|-v|-print*|-dumpmachine|-###) link= ;; -o) next=1 ;; esac
+done
+if [ -n "$link" ] && [ -n "$out" ] && [ -n "${VB_NAMES:-}" ]; then
+    "$cc" "$@"; mkdir -p "$VB_NAMES"
+    # The same words without the one that leaves the names out, and with another file to write.
+    n=$#; seen=
+    while [ "$n" -gt 0 ]; do a=$1; shift; n=$((n - 1))
+        case $a in -Wl,-s|-s|-Wl,--strip-all) seen=1; continue ;; "$out") a=$VB_NAMES/now.named ;; esac
+        set -- "$@" "$a"
+    done
+    # Helpers and tests that link with names anyway need no second one.
+    [ -n "$seen" ] || exit 0
+    "$cc" "$@"; mv "$VB_NAMES/now.named" "$VB_NAMES/$(sha256sum < "$out" | cut -c1-16).named"; exit 0
+fi
+exec "$cc" "$@"

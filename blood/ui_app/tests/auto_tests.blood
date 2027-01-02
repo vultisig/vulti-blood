@@ -143,6 +143,59 @@ test "an open device connects to a locked one: the locked one begins on that ses
     } catch { e => why(e) } }
 }
 
+test "an open device has records that a locked one lacks: they go by the sketch, the locked one says at once what it has now, and no list of all follows" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        change(mut t.a, "elm.example", T0 + 10)
+        t.meet("Phone B", "Mac A")
+        // No clock moves.
+        t.rounds(14)
+        let at_once = t.a.w.s.sharing.auto.runs.any({ r => r.step == .Kept && !r.fp_said.is_empty() && r.fp_said == r.fp_theirs })
+        // The open one alone goes on: the other rests.
+        for _ in 0..40u64 { t.a.now += 1; t.a.turn(t.wire) }
+        let listed = t.a.w.s.sharing.auto.runs.any({ r => !r.listed_for.is_empty() })
+        assert at_once && !listed && records_wait(t.b)
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "an open device takes records from a locked one: its fingerprint is that of the log with them, each time it says it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        // B's change is in its log, and A has not seen it.
+        change(mut t.b, "elm.example", T0 + 10)
+        t.rounds(2)
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.meet("Phone B", "Mac A")
+        let said: Vec<str> = []
+        for _ in 0..16u64 {
+            t.pass(1)
+            for r in t.a.w.s.sharing.auto.runs { if r.step == .Kept && !r.fp_said.is_empty() { let h = std.enc.hex_str(r.fp_said); if said.is_empty() || said[said.len() - 1] != h { said.push(h) } } }
+        }
+        let same = t.a.w.s.sharing.auto.runs.any({ r => !r.fp_said.is_empty() && r.fp_said == r.fp_theirs })
+        if said.len() > 2 || !same { std.sys.Stdio.eprintln("said ${said.len()} fingerprints, same $same") }
+        assert there(t.a, "elm.example") && same && said.len() <= 2
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "where there is no log beside the vault it is looked for once in an opening" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(3, true)?
+        assert app.refresh_tests.unlock_as("some other name", mut t.b, mut t.c, true, t.wire) == "unlocked unlocked"
+        provide { app.link.Wire(t.wire, "Phone C") } { app.auto.end_all(mut t.c.w.s) }
+        t.b.w.s.sharing.auto.held = .None
+        std.sync.Shared.with_mutex<app.device.Files, ()>(t.b.f, |mut f: app.device.Files| { let _ = f.take(app.beside.LOG); f.count(app.beside.LOG) })
+        t.meet("Mac A", "Phone B")
+        t.pass(30)
+        let reads = std.sync.Shared.with_mutex<app.device.Files, u64>(t.b.f, |mut f: app.device.Files| -> u64 { f.reads() })
+        if reads != 1 { std.sys.Stdio.eprintln("read $reads times, ${steps(t.b)}") }
+        assert reads == 1 && steps(t.b) == "kept "
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "an open device and a locked one that stay connected: what is saved and changed meanwhile goes too, and the lock ends it" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(2, false)?
@@ -1106,6 +1159,11 @@ test "three devices, and one of them answers: nobody waits any more, though the 
         assert steps(t.a) == "kept "
         assert t.a.w.s.items.split.post("id-1", "elm.example", "ada", app.pieces_tests.code(1, "AAAA"), t.a.now, false, false, [], app.pieces.Who { me: 1, others: [2, 3] }, t.a.now)
         t.pass(3)
+        // And says something after that, its ping at the latest.
+        let asked = t.a.now - 3
+        for _ in 0..app.PING_AFTER { if !t.a.w.s.sharing.auto.runs.any({ r => r.heard.at > asked }) { t.pass(1) } }
+        // The road is told of it in the turn after.
+        t.pass(1)
         // Phone B has it. It shows the code, and is gone.
         assert t.b.w.s.items.split.seen.len() == 1 && !frame(t, "auto.Mac A").contains(" now")
         acks(mut t, "id-1", 2)

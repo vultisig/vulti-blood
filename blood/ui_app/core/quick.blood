@@ -285,7 +285,7 @@ fn look(own: str, q: str) -> Vec<Found> needs { app.device.Disk, app.device.Keys
     for f in [STORE, DECOY] { let _ = app.device.Disk.read(f) }
     let all = find_in(own, q)?
     errdefer wipe(mut all)
-    let theirs = find_in(app.member.STORE, q)?
+    let theirs = find_in(app.member.store_now(), q)?
     // What this device saved for them and their package does not have yet: the person typed it here, and finds it here.
     for m in app.member.mine() {
         let kept = try { find_in(m, q)? } catch { _ => continue }
