@@ -90,14 +90,16 @@ fn say_no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, wh
 /// Settings has the line: a phone's alone, and only until a watch helps this vault. The decoy looks the same.
 pub fn lists_add_watch(s: app.App) -> bool {
     if !s.words.os.phone() || !s.open.there() { return false }
-    for r in s.system.cosign.rows { if !r.left_out { return false } }
-    true
+    !is_helped(s)
+}
+fn is_helped(s: app.App) -> bool {
+    for r in s.system.cosign.rows { if !r.left_out { return true } }
+    false
 }
 /// A watch can be added now: one is paired, and none helps this vault yet (`canAddWatch`). The decoy looks the same.
 pub fn can_add_watch(s: app.App) -> bool {
     if !s.open.there() || s.system.watch.phone.is_empty() || !s.system.watch.paired || !s.system.wrist.adding.is_empty() { return false }
-    for r in s.system.cosign.rows { if !r.left_out { return false } }
-    true
+    !is_helped(s)
 }
 /// A one-device vault that its watch opened: what changes its keys needs the code's share.
 pub fn wants_code(s: app.App) -> bool { s.open.there() && s.key_share == 0 && !s.system.cosign.rows.is_empty() && s.open.stored.one_device() }
