@@ -2,7 +2,7 @@
 
 `release/build.sh agent-linux-x64 OUT`, `agent-linux-arm64 OUT`: `vulti-agent-linux-<arch>.tar.gz`, one folder `vulti-agent/` with `bin/vulti-agent`, as the released app's has it, so the app's setup text holds. One program of Blood's, no Java, nothing beside it but the licences.
 
-**27.10, held until the apps' 27.10 is handed out.** No cryptographer has read it. The sums stand in `TEST-NOW.md` from the day it goes out.
+**27.11.** No cryptographer has read it. The sums stand in `TEST-NOW.md` from the day it goes out.
 
 | | tar.gz |
 |---|--:|
