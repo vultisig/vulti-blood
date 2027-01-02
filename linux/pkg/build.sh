@@ -77,6 +77,8 @@ if ! fields=$(cd "$t" && dpkg-shlibdeps ${SYSROOT:+--admindir="$SYSROOT/dpkg" -l
     exit 1
 fi
 needs=$(printf '%s\n' "$fields" | sed -n 's/^shlibs:Depends=//p')
+# That it refuses what it has to, first: some seconds.
+sh "$here/links_test.sh" > "$t/links.log" 2>&1 || { cat "$t/links.log" >&2; vb_die "links.sh takes a program that it has to refuse, or refuses ours"; }
 sh "$here/links.sh" "$arch" "$needs" "$o"/bin/*
 # By the files' lengths, not by what this disk needed for them.
 install -d "$r/DEBIAN"; kb=$(find "$r" -type f ! -path "$r/DEBIAN/*" -printf '%s\n' | awk '{ n += int(($1 + 1023) / 1024) } END { print n }')
