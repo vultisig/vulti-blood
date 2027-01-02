@@ -4,7 +4,21 @@ The owner, 31 December: "get all platforms ready to test as fast as possible". O
 session. **Test builds, for made-up vaults only**: no cryptographer has reviewed this; nothing here is signed with
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
-**27.8 and 27.9 were not handed out from here.** 27.10, 27.11, 27.12 and 27.14 went to the owner's own devices alone, by the owner's word, before their long checks had ended (decision 128). Everybody else stays on 27.6.
+**27.8 and 27.9 were not handed out from here.** 27.10, 27.11, 27.12, 27.14 and 27.15 went to the owner's own devices alone, by the owner's word, before their long checks had ended (decision 128). Everybody else stays on 27.6.
+
+## 27.15, `c7461c6aa35e66006bce6aceed2e045db2d4abe6`, for the owner's own devices
+
+Made-up vaults only. In the release session's chat, with a page of steps; the watch's in the Wear session's. **Phone and watch: both to 27.15.**
+
+| | SHA-256 | Not tried |
+|---|---|---|
+| Android (arm64), unsigned | `18bae5b88b10d320a893ad58e45cc7ee03c702de2c22474fe0d17287993389c6` | this package has never been started on an arm64 device |
+| Linux x64 `.deb`, `.rpm` | `262138041c49f9673b6e36c7cfd99c5956278bee04d188c91cd2027f207665d4`, `ebad80dcfc923bfb317406e566d0ba3b83c54c2ec1e6a3ae05bcb68b1e4a7e2a` | 27.15's own walk; the last that is through, whole, is 27.12's |
+| vulti-agent, linux-x64, linux-arm64 | `ef2d490514aef8921465361b65f7d61d92b86aede62468298d6d286ea5123d15`, `a6db06e79c9be86fa40112b702a225528fe465224a287c814d5c9294e398b34c` | as 27.14's |
+| Wear OS | its sums follow | a real pair |
+| Windows | follows once its run on this hash is green | |
+
+After adding the watch, close its app and open it once, or no notice comes (mended in 27.16).
 
 ## 27.14, `15e70a4920d684834f45e959cfd831b170bb3212`, for the owner's own devices
 
