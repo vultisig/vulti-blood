@@ -943,6 +943,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 202. **Very good work; the twin: yes, try it,** in a test build. What it must be: the same identifier, no sound, no banner, nothing left in the phone's list or on its lock page, gone with the press, Cancel or the end; its words name no vault and no login. If it makes five of five quick, say what you did: it may come into 27.17, after secure's look. Your findings (no new offer for an app woken behind, an offer under way stays good, the waits queue) are with the cloud's session. The hash with one ask and the pace: about 14:10 UTC by its own guess; keep the pair for that, no more rounds on `82915c217` than your two. Nothing of the Apple Watch goes out before ten of ten.
 
+203. **THE HASH FOR THE TEN: `59079a1b23760d1a6019515c70c6757a31b748df`, `vulti-wip/watch-first-call`.** One ask = one number, one transfer, one notice; no new offer while the watch app is behind; the press mended; a press that opened sets the count back; three unanswered = five minutes of silence. Not built by Xcode yet. TEN one after the other, watch app closed and never opened by hand, one press each; the time from Unlock to the notice and from the press to open for each; then three unanswered, and the notice again after five minutes. Your twin beside or after, never in the ten. Say at once if it doesn't build, or after the first that fails.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
