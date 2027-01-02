@@ -37,9 +37,8 @@ m=$here/../main.m
     { echo 'away: the cover goes up as the app is no longer active, and down only as it is again'; exit 1; }
 # Down only if nothing was said since: each of the three counts.
 [ "$(grep -c '_turns++;\|++_turns;' "$m")" = 3 ] && grep -q 's->_turns == turn && scene.activationState == UISceneActivationStateForegroundActive' "$m" || { echo 'away: an app that is active for a moment uncovers itself'; exit 1; }
-# Its colours are the app's, in red and in the released app's gold.
-for c in 0x120D08 0xFFF8F4; do grep -qE "^    \[0x(7D581D|E9C088), .*$c" "$here/../../../blood/ui_app/screens/tones.blood" && grep -q "$c" "$m" || { echo "away: the cover is not in the gold app's ground, $c"; exit 1; }; done
-for c in 0x120809 0xFEF5F6; do grep -q "surface: rgb($c)" "$here/../../../blood/ui_app/screens/look.blood" && grep -q "$c" "$m" || { echo "away: the cover is not in the app's ground, $c"; exit 1; }; done
+# Its colours are the app's.
+for c in 0x120D08 0xFFF8F4; do grep -qE "^    \[0x(7D581D|E9C088), .*$c" "$here/../../../blood/ui_app/screens/tones.blood" && grep -q "$c" "$m" || { echo "away: the cover is not in the app's ground, $c"; exit 1; }; done
 ! grep -q 'VB_CAPTURE' "$m" || { echo 'away: the cover hangs on release/capture'; exit 1; }
 has '[view post:Foreground bytes:said];' "$m"
 has 'leftAt = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);' "$m"

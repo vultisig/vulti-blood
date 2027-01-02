@@ -27,7 +27,7 @@ def fat(all_):
 
 
 ARM64, ARM32 = (0x0100000C, 0), (0x0200000C, 1)
-SWIFT = b"\0vb_mac_new_pq_identity_seed\0"
+SWIFT = b"\0vb_mac_new_pq_identity_seed\0org.vulti.blood.watch\0"
 whole = lambda **k: fat([slice_(ARM64, body=SWIFT + core, **k), slice_(ARM32, body=SWIFT + core, **k)])
 
 # The checkout as drop-in.sh changes it, for its Info.plist and its files.
@@ -76,10 +76,11 @@ CASES = [
     ("a program for watchOS 10.0", X(lambda: whole(least=(10, 0))), "is for watchOS 10.0"),
     ("no arm64_32", X(lambda: fat([slice_(ARM64, body=SWIFT + core)])), "is for arm64, not"),
     ("no arm64", X(lambda: slice_(ARM32, body=SWIFT + core)), "is for arm64_32, not"),
-    ("a slice without Blood's core", X(lambda: fat([slice_(ARM64, body=SWIFT + core), slice_(ARM32, body=core.replace(SWIFT[1:-1], b"-" * (len(SWIFT) - 2)))])), "arm64_32: does not hold Blood's core"),
+    ("a slice without Blood's core", X(lambda: fat([slice_(ARM64, body=SWIFT + core), slice_(ARM32, body=core.replace(b"vb_mac_new_pq_identity_seed", b"-" * 27) + SWIFT[28:])])), "arm64_32: does not hold Blood's core"),
     ("XCTest loaded", X(lambda: whole(loads=("/usr/lib/libSystem.B.dylib", "@rpath/XCTest.framework/XCTest"))), "loads @rpath/XCTest"),
     ("a Debug build's library beside it", W("VultiWatch.debug.dylib"), "VultiWatch.debug.dylib: a file that is not"),
     ("a vault left in the bundle", W("words/vault.bin"), "words/vault.bin: a file that is not"),
+    ("keys under the released app's name", X(lambda: fat([slice_(ARM64, body=SWIFT + core), slice_(ARM32, body=SWIFT.replace(b"org.vulti.blood.watch", b"org.vulti.app.watch") + core)])), "keeps its keys under org.vulti.app.watch, not org.vulti.blood.watch"),
     ("no notices", D("words/THIRD-PARTY-NOTICES.md"), "has no THIRD-PARTY-NOTICES.md"),
     ("other notices", W("words/THIRD-PARTY-NOTICES.md", b"none " * 400), "is not what checks/notices/parts.py makes"),
     ("no NOTICE", D("words/NOTICE"), "has no NOTICE"),
@@ -92,6 +93,32 @@ CASES = [
     ("nothing there", lambda app: shutil.rmtree(app), "holds no watch app"),
 ]
 if rust: CASES.append(("the Rust core in one slice", X(lambda: fat([slice_(ARM64, body=SWIFT + core), slice_(ARM32, body=SWIFT + rust)])), "the Rust core"))
+# 26.9's own watch app in our iPhone app, for the rehearsal (VB_TRIAL=upgrade) and, by its names alone, in the released app's place.
+def released(at, id_, name, keys=None, **k):
+    (at / "VultiWatch.app").mkdir(parents=True); app = at / "VultiWatch.app"; shutil.copytree(good, app, dirs_exist_ok=True); [(app / "words" / n).unlink() for n in ("NOTICE", "LICENSE", "THIRD-PARTY-NOTICES.md")]
+    (app / "Info.plist").write_bytes(plistlib.dumps({**info, "CFBundleIdentifier": id_ + ".watch", "WKCompanionAppBundleIdentifier": id_, "CFBundleDisplayName": name, "MinimumOSVersion": "10.0", **k.pop("plist", {})}))
+    # As the Mac makes them: the std came ready made for arm64, and was built with the core for arm64_32, its folder under another name (iphone-release.sh).
+    key = b"\0" + (keys or id_ + ".watch").encode() + b"\0"; sixty_four = k.get("sixty_four", b"/rustc/0123/library/core/src/cell/once.rs"); thirty_two = k.get("thirty_two", b"/build/rust/library/std/src/sync/once.rs")
+    (app / "VultiWatch").write_bytes(fat([slice_(ARM64, body=sixty_four + key), slice_(ARM32, least=(10, 0), body=thirty_two + key)])); return at
+def told(at, **env):
+    r = subprocess.run([sys.executable, str(root / "release/check.py"), "watch-released", str(at)], capture_output=True, text=True, env={**os.environ, **env}); return r.returncode, r.stdout + r.stderr
+TRY, TRUE = {"VB_TRIAL": "upgrade"}, {"REPLACES_RELEASED": "yes", "VULTI_APP_NAME": "Vulti", "VULTI_BUNDLE_ID": "org.vulti.app", "VULTI_HOST_NAME": "com.vulti.host", "VULTI_TEAM": "5BP27CHH4Y", "VULTI_CHROME_ID": "-", "VULTI_EDGE_ID": "-", "VB_FOR": "ios"}
+REH, NAME = "org.vulti.blood.upgrade", "Vulti Upgrade Test"; carried = 0
+for n, (what, args, kw, env, why) in enumerate([
+    ("26.9's own, for the rehearsal", (REH, NAME), {}, TRY, None), ("26.9's own, in the released app's place", ("org.vulti.app", "Vulti"), {}, TRUE, None),
+    ("its keys under Vulti Blood's name", (REH, NAME, "org.vulti.blood.watch"), {}, TRY, "keeps its keys under org.vulti.blood.watch"), ("the same in the released app's place", ("org.vulti.app", "Vulti", "org.vulti.blood.watch"), {}, TRUE, "keeps its keys under org.vulti.blood.watch, not org.vulti.app.watch"),
+    ("no program for the older watches", (REH, NAME), {"first": -1, "only": 1}, TRY, "is for arm64, not"), ("the number of 26.9", (REH, NAME), {"plist": {"CFBundleVersion": "9"}}, TRY, "CFBundleVersion is"),
+    ("the rehearsal's in the released app's place", (REH, NAME), {}, TRUE, "CFBundleIdentifier is"),
+    ("both halves with a std that came ready made", (REH, NAME), {"thirty_two": b"/rustc/0123/library/core/src/cell/once.rs"}, TRY, None), ("both with one that was built", (REH, NAME), {"sixty_four": b"/build/rust/library/std/src/sync/once.rs"}, TRY, None),
+    *[(f"{what}, in {which}", ("org.vulti.app", "Vulti"), {key: body}, TRUE, f"{which}: {why}") for key, which in (("sixty_four", "arm64"), ("thirty_two", "arm64_32")) for what, body, why in (
+        ("Blood's core in place of the Rust one", core + SWIFT[:29], "does not hold the released app's core alone: Blood's is in it"), ("both cores", b"/rustc/0/library/core/src/a.rs\0" + SWIFT[:29], "does not hold the released app's core alone: Blood's is in it"),
+        ("no core", b"nothing", "does not hold the released app's core alone: no Rust library is in it"), ("the bare word /rustc/", b"/rustc/", "does not hold the released app's core alone: no Rust"),
+        ("the builder's folder", b"/Users/somebody/.rustup/toolchains/stable/lib/rustlib/src/rust/library/std/src/sync/once.rs", "names the folder of whoever built it, 1 times, as …/.rustup/toolchains"))]]):
+    kw = dict(kw); only = kw.pop("only", 0); kw.pop("first", 0); at = released(work / f"r{n}", *args, **kw)
+    if only: (at / "VultiWatch.app/VultiWatch").write_bytes(slice_(ARM64, body=b"/rustc/0/library/core/src/a.rs\0" + (REH + ".watch").encode() + b"\0"))
+    code, text = told(at, **env); ok = code == 0 if why is None else code == 1 and why in text; carried += not ok
+    print(f"{('passes' if why is None else 'refused') if ok else 'WRONG'}: {what}" + ("" if ok else "\n" + text.strip()[-700:]))
+bad |= carried > 0
 missed = 0
 for i, (what, do, why) in enumerate(CASES):
     at = work / f"b{i}"; app = bundle(at); (at / "beside").write_text("x"); do(app); code, text = look(at); ok = code == 1 and why in text; missed += not ok

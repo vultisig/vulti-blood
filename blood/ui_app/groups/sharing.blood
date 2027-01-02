@@ -56,6 +56,10 @@ pub struct State {
     exchange: app.exchange.Waiting = app.exchange.Waiting {}
     imported: Option<u64> = .None
     file_gone: bool = false
+    /// It was gone before "Delete CSV" was pressed.
+    gone_before: bool = false
+    /// A list of passwords was saved or read, and a phone's shell may have the right to delete it still (`let_go`).
+    holds: bool = false
     // Restore on a new device.
     restoring: Option<Restoring> = .None
     /// The backup whose files come once the restored vault is saved.
@@ -558,6 +562,23 @@ fn drop_plan(mut s: app.App) {
     if move std.mem.replace(mut s.sharing.plan, .None) is .Some(p) { let x = p; x.end() }
     s.sharing.imported = .None
     s.sharing.file_gone = false
+    s.sharing.gone_before = false
+}
+
+/// The list of passwords is there still. A phone has no Trash to look into: what the person can do is said, with the file's name.
+fn undeleted(s: app.App, name: str) -> app.call.Fault {
+    if !s.words.os.phone() || name.is_empty() { return unwritten() }
+    app.call.Fault { tag: app.call.OTHER, why: s.words.with(if s.words.os == .Ios { STILL_THERE } else { STILL_THERE_ANDROID }, [name.clone()]) }
+}
+/// Not "deleted": moved into a cloud folder it was copied there, and lies there in the clear.
+pub const GONE_BEFORE: str = "It's not there any more. If you moved it, delete it there."
+pub const STILL_THERE: str = "{0} is still there. Delete it in Files yourself, also under Recently Deleted."
+pub const STILL_THERE_ANDROID: str = "{0} is still there. Delete it in Files yourself."
+/// Nothing on any page speaks of such a list any more: it was deleted or kept, or the vault locked.
+pub fn let_go(mut s: app.App) needs { app.host.Host } {
+    if !s.sharing.holds || s.sharing.csv.is_some() || s.sharing.plan.is_some() || s.sharing.busy { return }
+    s.sharing.holds = false
+    let _ = app.host.Host.now(.LetGo)
 }
 
 pub fn unwritten() -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
@@ -961,7 +982,7 @@ pub fn close(mut s: app.App) {
     let auto = std.mem.replace(mut s.sharing.auto, app.auto.Auto {})
     let (unjoined, ship) = (std.mem.replace(mut s.sharing.unjoined, []), std.mem.replace(mut s.sharing.ship, .None))
     let (left, finishing, unrenamed, unshared) = (std.mem.replace(mut s.sharing.left, []), std.mem.replace(mut s.sharing.finishing, []), std.mem.replace(mut s.sharing.unrenamed, []), std.mem.replace(mut s.sharing.unshared, []))
-    s.sharing = State { left: move left, finishing: move finishing, unrenamed: move unrenamed, unshared: move unshared, unjoined: move unjoined, ship: move ship, updated: s.sharing.updated, to_shared: s.sharing.to_shared, share_runs: s.sharing.share_runs, share_seq: s.sharing.share_seq, unsynced: s.sharing.unsynced, sent: s.sharing.sent, reminded: s.sharing.reminded, notify_asked: s.sharing.notify_asked, remind: s.sharing.remind, auto: move auto, news: s.sharing.news }
+    s.sharing = State { holds: s.sharing.holds, left: move left, finishing: move finishing, unrenamed: move unrenamed, unshared: move unshared, unjoined: move unjoined, ship: move ship, updated: s.sharing.updated, to_shared: s.sharing.to_shared, share_runs: s.sharing.share_runs, share_seq: s.sharing.share_seq, unsynced: s.sharing.unsynced, sent: s.sharing.sent, reminded: s.sharing.reminded, notify_asked: s.sharing.notify_asked, remind: s.sharing.remind, auto: move auto, news: s.sharing.news }
 }
 
 /// Back to the home screen (`App.stop`): a restore that is left goes. One whose vault
@@ -1122,23 +1143,27 @@ fn panel(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) -> bool n
         .Import => {
             if move app.filer.opened(move a, app.bring.too_large())? is .Some(f) {
                 let x = f
+                s.sharing.holds = true
                 let _ = s.start(.Vault, .Sharing { job: .Plan { name: x.name.clone(), path: x.path.clone(), data: move x.bytes, there: app.backup.framed(s.open.contents.entries), now: s.now } })
                 return true
             }
         }
         .CsvSaved => match move a {
-            .Saved { path } => { s.sharing.csv = .Some((app.filer.last(path), path)); s.sheet = .Sharing { sheet: .CsvSaved } }
+            .Saved { path } => { s.sharing.holds = true; s.sharing.csv = .Some((app.filer.last(path), path)); s.sheet = .Sharing { sheet: .CsvSaved } }
             .Cancelled => ()
             x => { app.host.wipe(move x); fail unwritten() }
         }
         .Trashed { import } => {
-            let gone = a is .Yes
+            // A phone says No of a file that was gone before, and Failed of one that stays; a computer's No is its Trash's.
+            let before = a is .No && s.words.os.phone()
+            let gone = a is .Yes || before
             app.host.wipe(move a)
-            if import { s.sharing.file_gone = gone; if !gone { fail unwritten() }; return false }
+            if import { s.sharing.file_gone = gone; s.sharing.gone_before = before; if !gone { fail undeleted(s, if s.sharing.plan is .Some(p) { p.source.clone() } else { "" }) }; return false }
             let .Some(f) = std.mem.replace(mut s.sharing.csv, .None) else { return false }
             if s.sheet == (app.Sheet.Sharing { sheet: .CsvSaved }) { s.sheet = .None }
-            if gone { s.sharing.said = "${s.t("The CSV is gone.")} ${s.t("Empty the Trash too.")}".trim() }
-            else { s.sharing.said = s.words.with("Delete {0} when you are done with it.", [f.0]); fail unwritten() }
+            if before { s.sharing.said = s.t(GONE_BEFORE) }
+            else if gone { s.sharing.said = "${s.t("The CSV is gone.")} ${s.t("Empty the Trash too.")}".trim() }
+            else { s.sharing.said = s.words.with("Delete {0} when you are done with it.", [f.0.clone()]); fail undeleted(s, f.0) }
         }
         .BackupSaved { mark, more } => match move a {
             // It was read back, and is this file: only then is it a backup, and an older one or an older key may go.

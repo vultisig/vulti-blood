@@ -683,6 +683,8 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     s.screen = .Unlocked
     if s.open.stored.boxes_lost { s.screen = .KeepBackup }
     else if s.open.stored.owes_backup() {
+        // The app was closed between a new key and its backup: the page speaks of both pictures again, and after the backup of the old one.
+        if s.open.stored.owes_after_new_key() { s.came_from = .Renewed }
         // With a folder of its own the backup is written by itself; where that fails the page comes (`first_backup_turn`).
         if app.backup.kept(s.open.stored).auto.is_none() { s.screen = .KeepBackup }
     }

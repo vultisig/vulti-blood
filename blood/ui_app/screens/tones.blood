@@ -1,4 +1,5 @@
-/// The look under the released name (own_name.LOOK "gold"): the released app's palette, which follows the colour of the vault in front (Common.swift:292, build 26.9).
+/// The app's palette: the released app's, which follows the colour of the vault in front (Common.swift:292, build 26.9). Its greys there are from 3.7 to 6.8 on their
+/// grounds in the light theme, and the owner found them hard to read (2026-12-31): here none is under 4.5 on any ground, nor under 7 on a page or in a box.
 /// The ten of each row are its own, in its order; what macOS mixes of them is mixed here, at the strengths of the reference pictures (reports/handoff/mac/ui/reference).
 namespace app.look
 
@@ -24,11 +25,8 @@ pub const DARK: [[u32; 10]; 8] = [
     [0xC5C7CB, 0x3E4045, 0x505257, 0xE2E3E6, 0x0E0E0E, 0xE5E5E7, 0xAAABAD, 0x474849, 0x19191A, 0x1F1F20]
 ]
 
-/// Whether this build wears it: release/names.py says so with the name, and nothing else does.
-pub const GOLD: bool = app.own_name.LOOK == "gold"
-
 /// `vault`: the colour's number, 1 to 8; 0, which no vault has said: gold.
-pub fn worn(dark: bool, vault: u8) -> Ink {
+pub fn ink(dark: bool, vault: u8 = 0) -> Ink {
     let at = if vault == 0 || vault > 8 { 5u64 } else { vault.to_u64() - 1 }
     let t = if dark { DARK[at] } else { LIGHT[at] }
     let (primary, surface) = (rgb(t[0]), rgb(t[4]))

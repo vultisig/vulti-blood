@@ -129,7 +129,7 @@ typedef NSString *NSAttributedStringKey;
 typedef NSString *NSNotificationName, *NSRunLoopMode;
 extern NSRunLoopMode const NSRunLoopCommonModes;
 @class NSOperationQueue;
-@interface NSNotification : NSObject @property(readonly) NSDictionary *userInfo; @end
+@interface NSNotification : NSObject @property(readonly) NSDictionary *userInfo; @property(readonly) id object; @end
 @interface NSNotificationCenter : NSObject
 @property(class, readonly) NSNotificationCenter *defaultCenter;
 - (void)addObserver:(id)o selector:(SEL)s name:(NSNotificationName)n object:(id)x;

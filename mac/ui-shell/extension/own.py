@@ -13,8 +13,8 @@ import base64, hashlib, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.dont_write_bytecode = True; sys.path.insert(0, str(ROOT / "release"))
-import look
+sys.dont_write_bytecode = True; sys.path.insert(0, str(ROOT / "checks"))
+import brand
 SOURCE = ROOT / "blood/ext/browser"
 # From the one place that knows them; the app beside it has them from there too (release/names.py).
 HOST, NAME = [subprocess.run(["sh", str(ROOT / "mac/ui-shell/own-name.sh"), n], stdout=subprocess.PIPE, text=True, check=True).stdout.strip() for n in ("HOST", "NAME")]
@@ -63,7 +63,6 @@ def make(src, to):
     # The add-on's id for Firefox is put in by the app when it installs the copy.
     (to / "manifest.json").write_text(json.dumps(m, indent=2, ensure_ascii=False) + "\n")
     (to / "background.js").write_text(js.replace(REAL_LINE, OUR_LINE))
-    look.extension(to)
 
 
 def said(folder, version=None):
@@ -98,9 +97,10 @@ def check(bundle):
         theirs, ours = said(ext), said(SOURCE, VERSION)
         if theirs != ours:
             wrong.append(f"{ext.relative_to(bundle)} is another version ({theirs}) than blood/ext/browser ({ours})")
-        red = subprocess.run([sys.executable, "-B", str(Path(__file__).with_name("icons.py")), "check", str(ext)], capture_output=True, text=True)
-        if red.returncode:
-            wrong.append(red.stderr.strip())
+        icons = sorted(ext.rglob("*.png"))
+        if len(icons) < 4:
+            wrong.append(f"{len(icons)} icons, and four are wanted")
+        wrong += [f for p in icons for f in brand.look(p, p.name)]
         if re.findall(r"NATIVE_HOST\s*=\s*([^;\n]*)", js) != [f'"{HOST}"']:
             wrong.append(f"background.js does not ask for {HOST} alone")
     if wrong:

@@ -24,15 +24,15 @@ targets:
       - ../watch/apple/Shared/Core/Words.swift
       - path: ../watch/apple/Privacy/PrivacyInfo.xcprivacy
         buildPhase: resources
-      # The texts that a watch can show (watch/words-watch-local.py, which drop-in.sh runs), and whose work is in the app.
-      - path: ../watch/bindings/blood/words
+      # The texts that a watch can show (watch/words-watch-local.py, which drop-in.sh runs), and whose work is in the app. The released app's: all its texts.
+      - path: ../watch/${VB_WATCH_WORDS}
         type: folder
         buildPhase: resources
       - path: ../watch/i18n/core.json
         buildPhase: resources
-      - ../watch/bindings/blood/vulti_ffi.swift
+      - ../watch/${VB_WATCH_BINDINGS}/vulti_ffi.swift
     dependencies:
-      - framework: ../watch/bindings/blood/VultiBloodWatch.xcframework
+      - framework: ../watch/${VB_WATCH_KIT}
         embed: false
     settings:
       base:
@@ -47,4 +47,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "4"
         SKIP_INSTALL: YES
         DEAD_CODE_STRIPPING: YES
+        # The linker would write where each object lay, for a debugger: a person's folders. No debug map, so nothing to make a dSYM of.
+        DEBUG_INFORMATION_FORMAT: dwarf
+        OTHER_LDFLAGS: "$(inherited) -Wl,-S"
         ARCHS: ${VB_WATCH_ARCHS}

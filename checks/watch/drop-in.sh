@@ -7,7 +7,7 @@ set -eu
 LIB=$(cd "$(dirname "$2")" && pwd)/$(basename "$2"); export LIB
 here=$(cd "$(dirname "$0")/../.." && pwd); w=$(mktemp -d); trap 'rm -rf "${w:?}"' EXIT; mkdir "$w/vulti" "$w/tree" "$w/bin" "$w/want"
 git -C "$1" archive HEAD > "$w/a.tar"; tar -xf "$w/a.tar" -C "$w/vulti"
-(cd "$here" && tar -cf - watch mac/swift ios/ui_shell/Assets.xcassets blood/ui_app/screens/look.blood release/version checks/notices LICENSE NOTICE THIRD-PARTY-NOTICES.md) | tar -xf - -C "$w/tree"
+(cd "$here" && tar -cf - watch mac/swift ios/ui_shell/Assets.xcassets blood/ui_app/screens blood/ui_app/core/own_name.blood release checks/notices LICENSE NOTICE THIRD-PARTY-NOTICES.md) | tar -xf - -C "$w/tree"
 stand_in() { printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = %s ] && %s; shift; done\n' "$2" "$3" > "$1"; chmod +x "$1"; }
 mkdir "$w/tree/mac/blood-ffi"; stand_in "$w/tree/mac/blood-ffi/build.sh" -o 'mkdir -p "$2" && cp "$LIB" "$2/libvulti_blood.a"'
 stand_in "$w/bin/xcodebuild" -output 'mkdir -p "$2"'; stand_in "$w/bin/lipo" -output ': > "$2"'

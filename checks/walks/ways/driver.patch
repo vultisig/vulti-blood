@@ -127,7 +127,7 @@
          "seen" => .Some((p.until(mut w, z, |mut w| app.walk.has_login(w.s, x, y)), ""))
          "gone" => .Some((p.until(mut w, y, |mut w| !w.s.open.contents.entries.any({ e => e.host == x && !e.deleted })), ""))
          "count" => { let n = std.num.parse_u64(x) ?? 0; let ok = p.until(mut w, y, |mut w| w.s.open.contents.entries.len() == n); .Some((ok, "${w.s.open.contents.entries.len()} entries")) }
-@@ -119,6 +149,125 @@
+@@ -119,6 +149,139 @@
          "coded" => { let all = w.s.items.split.wanted.len(); .Some((all > 0 && p.until(mut w, x, |mut w| { let n = w.s.items.split.wanted.len(); n > 0 && w.s.items.split.wanted[n - 1].came.is_some() }), "$all")) }
          "give" => { w.send(.Items { msg: .Dropped { paths: [x] } }); p.did(mut w); .Some((true, "")) }
          "whole" => { let n = std.num.parse_u64(y) ?? 0; let most = beat() + ((std.num.parse_f64(z) ?? 1.0) * 1000.0).to_u64(); let ok = whole_file(w.s, x, n); while !ok && beat() < most { p.turn(mut w, most); ok = whole_file(w.s, x, n) }; .Some((ok, "")) }
@@ -226,6 +226,20 @@
 +        }
 +        "nofile" => .Some((p.until(mut w, y, |mut w| !w.s.open.contents.entries.any({ e => !e.deleted && (if e.file is .Some(f) { f.name == x } else { false }) })), ""))
 +        "isfile" => .Some((p.until(mut w, y, |mut w| w.s.open.contents.entries.any({ e => !e.deleted && (if e.file is .Some(f) { f.name == x } else { false }) })), ""))
++        // changeall WORD [COUNT] [mixed]: the password of every login, or of the first COUNT by their site, in one save; mixed: every third is deleted in place of it. counted WORD: how many logins there are, and how many have it.
++        "changeall" => {
++            let (most, mixed) = (std.num.parse_u64(y) ?? 0, z == "mixed")
++            let those: Vec<vault.entry.Entry> = []
++            for e in w.s.open.contents.entries { if e.deleted || e.retired_at > 0 || e.item.is_some() || e.file.is_some() || e.password.is_empty() { continue }; those.push(e.clone()) }
++            std.slice.sort_by(mut those, |a, b| std.text.cmp("${a.host} ${a.username}", "${b.host} ${b.username}"))
++            let all: Vec<vault.entry.Entry> = []
++            for e in those { if most > 0 && all.len() >= most { break }; let c = e.clone(); if mixed && all.len() % 3 == 2 { c = app.session.marker(e) } else { c.password = x.clone() }; c.updated_at = w.s.now; all.push(c) }
++            let done = try { w.s.open.save_all(all, w.s.now)?; "" } catch { app.call.Fault { why, .. } => why.clone() }
++            w.s.fill()
++            p.did(mut w)
++            .Some((done.is_empty(), if done.is_empty() { "${all.len()}" } else { done }))
++        }
++        "counted" => { let (n, m) = (0u64, 0u64); for e in w.s.open.contents.entries { if !e.deleted && e.item.is_none() && e.file.is_none() { n += 1; if e.password == x { m += 1 } } }; .Some((true, "$n $m")) }
 +        "dump" => {
 +            let all: Vec<str> = []
 +            for e in w.s.open.contents.entries {

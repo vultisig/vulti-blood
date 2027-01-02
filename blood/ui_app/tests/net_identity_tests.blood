@@ -152,3 +152,60 @@ test "an identity that lay in the open goes into the store, and its file only wh
         assert !is_there(at)
     }
 }
+
+const KEY: str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+const OLD: str = "{\"v\":1,\"private_key\":\"privkey:old\",\"preshared_key\":\"psk:old\",\"address\":\"tcMadeUp\",\"at\":7,\"iroh_key\":\"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\"}"
+const PAIR: str = "{\"private_key\":\"privkey:old\",\"preshared_key\":\"psk:old\"}"
+
+test "over an update a phone keeps its address on the net: each half where there is none, from a file that is only read" {
+    provide { std.sys.Host, std.os.Libc } {
+        let folder = "/tmp/vulti-inherit-${std.os.current_pid()}"
+        let _ = try std.sys.Fs.make_dir_all(folder)
+        defer { let _ = try std.sys.Fs.remove_tree(folder) }
+        let at = "$folder/there"
+        let s = ui_shell.keychain.Store { service: "org.vulti.blood.test" }
+        // (what the store has, what the file says, whether the store answers, whether it takes): what this run has of both, and what lies in the store then.
+        let huge = std.text.concat(OLD, std.text.repeat(" ", 70000))
+        let cases: Vec<(str, str, str, i32, i32, str, str, u64)> = [
+            ("", "", OLD, 0, 0, PAIR, KEY, 2)
+            (ONE, "", OLD, 0, 0, ONE, KEY, 2)
+            ("", "{\"key\":\"$KEY\"}", OLD.replace(KEY, KEY.replace("AAEC", "BBBB")), 0, 0, PAIR, KEY, 2)
+            ("", "", OLD.replace(",\"iroh_key\":\"$KEY\"", ""), 0, 0, PAIR, "", 1)
+            ("", "", OLD.replace("\"preshared_key\"", "\"other\""), 0, 0, "", KEY, 1)
+            ("", "", OLD.replace(KEY, "short"), 0, 0, PAIR, "", 1)
+            ("", "", OLD.replace("psk:old", "psk:\\u0022old"), 0, 0, "", KEY, 1)
+            ("", "", OLD[..40].clone(), 0, 0, "", "", 0)
+            ("", "", huge, 0, 0, "", "", 0)
+            ("", "", "", 0, 0, "", "", 0)
+            // Broken, but this app's own: it is not none.
+            ("{\"private_key\":\"x\"}", "{}", OLD, 0, 0, "", "", 2)
+            // It does not answer, or does not take it: this run alone.
+            ("", "", OLD, ui_shell.keychain.LOCKED, 0, PAIR, KEY, 0)
+            ("", "", OLD, 0, ui_shell.keychain.LOCKED, PAIR, KEY, 0)
+        ]
+        for (net, iroh, file, read, write, text, key, lie) in cases {
+            let c = std.sync.Shared.new_mutex<Chain>(Chain {})
+            defer std.sync.Shared.release_mutex<Chain>(move c)
+            provide { Fake(c) } {
+                if !net.is_empty() { assert s.set(app.net_identity.ACCOUNT, std.bytes.of_str(net)).error().is_none() }
+                if !iroh.is_empty() { assert s.set(app.net_identity.IROH, std.bytes.of_str(iroh)).error().is_none() }
+                if file.is_empty() { let _ = try std.sys.Fs.remove(at) } else { assert (try std.sys.Fs.write(at, std.bytes.of_str(file))) is .Ok(_) }
+                let before = try { std.sys.Fs.stat(at)?.modified.ns } catch { _ => 0 }
+                std.sync.Shared.with_mutex<Chain, ()>(c, |mut c: Chain| { c.read = read; c.write = write; c.calls = 0 })
+                let h = app.net_identity.read(s)
+                app.net_identity.inherit(s, mut h, at)
+                assert h.text == text && h.iroh == key && h.may_keep == (read == 0)
+                std.sync.Shared.with_mutex<Chain, ()>(c, |mut c: Chain| { if read != 0 { assert c.calls == 0 }; assert c.items.len() == lie; c.read = 0; c.write = 0 })
+                // The file is as it was.
+                if !file.is_empty() { assert (try { std.sys.Fs.read_text(at)? } catch { _ => "" }) == file && before == (try { std.sys.Fs.stat(at)?.modified.ns } catch { _ => 0 }) }
+                // The next start has the same from the store alone, without the file.
+                if lie == 2 && !text.is_empty() {
+                    let _ = try std.sys.Fs.remove(at)
+                    let g = app.net_identity.read(s)
+                    app.net_identity.inherit(s, mut g, at)
+                    assert g.text == text && g.iroh == key
+                }
+            }
+        }
+    }
+}
