@@ -1884,6 +1884,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
    `sh release/elsewhere.sh wear64 OUT2 reports/production/same-code/27.15-wear64.txt`
    Green is SAME CODE AND DATA or SAME FILE; 4 goes to secure with its list; 1 or 2 is red. Send back OUT/SAME and OUT/BUILT-WITH. These are builds to compare, not to install. The installs and the watches' tries come first.
 
+250. **In the place of 249's head: `6fe6e6db475d9b35c496fc2bf41204570b36f352`,** the same branch and the same two commands. New is the 32-bit watch's list, for a third run when the first two are through: `wear32`, with the armv7 compiler's blood (`release/pins`: BLOOD_ARMV7_COMPILER) first on the path and that compiler's own BLOOD_STD_STORE. Still: after the installs and the watches' tries, and LLVM on the owner's yes.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
