@@ -955,7 +955,9 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
         }
         .NoUnlock => {
             let miss = s.system.watch.phone[0].miss
-            if s.system.watch.phone[0].why == "wrist" || s.system.watch.phone[0].why == "locked" { uncount_notice(mut s) }
+            // Taken off or locked; or it is silent for a while, and showed none at all.
+            let said = s.system.watch.phone[0].why.clone()
+            if said == "wrist" || said == "locked" || said == "silent" { count_notice(mut s); uncount_notice(mut s) }
             let went = s.system.watch.phone[0].told_at != s.system.wrist.had
             s.system.wrist.had = s.system.watch.phone[0].told_at
             if went { s.system.wrist.off = if miss is .NotWorn | .Locked { miss } else { .Nothing } }

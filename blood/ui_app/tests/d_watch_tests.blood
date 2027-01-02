@@ -1611,7 +1611,8 @@ test "two codes over one held link are two presses with a mark each; a login tha
         let n = w.asked("cosign_unlock")
         for _ in 0..8 { kind(mut t, 7); go(mut t, mut w, 10, 500)? }
         assert w.asked("cosign_unlock") == n && app.system.watch_do(t.a) == "Open Vulti on your watch" && has(seen(mut t.a), "AXHeading Searching for your watch…") && t.a.system.watch.phone[0].why == "silent"
-        assert t.a.system.watch.notices.len() == 3
+        // It showed none: the two of before, and no third.
+        assert t.a.system.watch.notices.len() == 2
         // Vulti in front there: it is asked by itself, and as it gave, the three begin anew.
         w.refuses = false
         kind(mut t, 2)
