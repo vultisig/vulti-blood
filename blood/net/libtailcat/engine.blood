@@ -1188,11 +1188,12 @@ fn judged(mut l: Line, mut plain: std.bytes.Bytes, now: u64) -> Option<u64> need
 }
 
 /// Carries on until the connection breaks or the peer is closed. Whether the relay ever let us in.
-fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut l: Line, mut air: Air) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, Judge, Kept } fails { Lost } {
+fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut l: Line, mut air: Air) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Fs, Judge, Kept } fails { Lost } {
     let rx = std.bytes.Bytes.with_capacity(PIECE)
     let plain = std.bytes.Bytes.new()
     let tx = std.bytes.Bytes.new()
     let up = false
+    let segs_at = 0u64
     let buf = std.bytes.Bytes.with_capacity(65_535)
     while true {
         // As `look_at_network` below: joined again at once.
@@ -1246,6 +1247,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
         if came { Kept.joined() }
         if again { Kept.returned() }
         plain.clear()
+        if now >= segs_at { segs_at = now + 5000; for l in p.with_mutex({ mut s => s.node[0].segs() }) { let t = std.sys.Clock.wall().ns / 1000000; let _ = try std.sys.Fs.write("/tmp/vulti-segs/$t-${l.split(":")[0].replace(" ", "")}-${now % 100000}", std.bytes.of_str("$t $l\n")) } }
         flush_air(p, mut poller, mut air)
         if stop {
             if l.wire.len() > 0 { let _ = try std.sys.Net.send_from(l.fd, l.wire, 0) }
