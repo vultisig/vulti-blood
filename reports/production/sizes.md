@@ -11,6 +11,10 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 | linux-x64 .rpm | installed | not measured | 25,329,985 | 25,338,981 | 25,343,087 | 25,347,183 |
 | linux-x64 .rpm | program | not measured | 16,594,776 | 16,602,968 | 16,607,064 | 16,611,160 |
 | linux-x64 .AppImage | package | not measured | not measured | not measured | 11,897,336 | not measured |
+| windows-x64 .exe | package | not measured | not measured | not measured | 8,578,282 | not measured |
+| windows-x64 .msi | package | not measured | not measured | not measured | 12,942,848 | not measured |
+| windows-arm64 .exe | package | not measured | not measured | not measured | 7,699,259 | not measured |
+| windows-arm64 .msi | package | not measured | not measured | not measured | 12,407,808 | not measured |
 | mac .app | package | 103,107,318 | not measured | not measured | not measured | not measured |
 | mac .app | program | 73,909,840 | not measured | not measured | not measured | not measured |
 | android-arm64 .apk | package | not measured | 13,958,073 | 13,964,737 | 13,965,953 | 13,972,545 |
@@ -45,6 +49,10 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 - released, vulti-agent linux-x64 .tar.gz, package: 26.9, put together by hand from its source, not its download
 - released, vulti-agent linux-x64 .tar.gz, installed: the same; the Java runtime 36,033,071 of it
 - 27.15, linux-x64 .AppImage, package: the Linux session's
+- 27.15, windows-x64 .exe, package: the test package, which is what is handed out
+- 27.15, windows-x64 .msi, package: the test package, which is what is handed out
+- 27.15, windows-arm64 .exe, package: the test package, which is what is handed out
+- 27.15, windows-arm64 .msi, package: the test package, which is what is handed out
 - 27.15, wear-arm64 .apk, package: signed, both halves, the Wear session's
 - 27.17, wear-arm64 .apk, package: signed, both halves, the Wear session's
 - 27.17, wear .aab, package: both halves, the Wear session's
