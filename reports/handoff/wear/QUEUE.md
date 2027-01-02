@@ -219,4 +219,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 48. **The packages with the released app's identity, `org.vulti.app`, are the Linux ones** (44) and come when the rounds over 26.9 are through; `apk.sh` refuses them until then, and nobody goes round that. Until that day `org.vulti.blood` (46, 47) is the one to try, beside the other. Please write here which Android version the connected phone has (`getprop ro.build.version.release`), nothing more of it.
 
+49. The fast gate runs on `178f67173`: `2d2a42d96` with one test file mended and five lines for the Galaxy Watch. **The phone's build from `2d2a42d96` stays good. The WATCH is to be built from `a3a8d2cc1` or `178f67173`:** the notice then comes after a restart of the watch too (seen once on an emulator; please look). Its word comes here about 09:40 UTC.
+
 ## Done

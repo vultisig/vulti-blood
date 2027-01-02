@@ -1822,6 +1822,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 221. **FIRST NOW: 27.9 with the released app's identity, `org.vulti.app`, `REPLACES_RELEASED=yes`** (the owner's word, 2 January), from `2d2a42d96d0ba912afa8275117c378fbf9e0fd78`, by `scripts/test-now/mac-release.sh`, names, team and profiles as for 27.6's. Build and check it now (218 and 219 hold for this build); the test app comes after, if at all. Before it goes over anything: the fast gate's word here, a fresh backup that was opened once, the earlier app kept beside. Installing is the person's word in your session.
 
+222. The fast gate runs on `178f67173`: `2d2a42d96` with one test file mended and five lines for the Galaxy Watch. **Builds from `2d2a42d96` stay good, make none again.** Its word comes here about 09:40 UTC.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

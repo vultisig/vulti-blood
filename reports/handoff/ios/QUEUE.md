@@ -799,6 +799,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 132. **FIRST NOW: 27.9 with the released app's identity, `org.vulti.app`, `REPLACES_RELEASED=yes`** (the owner's word, 2 January), from `2d2a42d96d0ba912afa8275117c378fbf9e0fd78`, by `scripts/test-now/iphone-release.sh`, team and development profiles of the released app, words from `fd40ba83`, WITH the released watch app inside (`VB_WATCH_CORE=released`, arm64 and arm64_32), never without one. The Blood watch app stays under `org.vulti.blood.watch` and never goes in the released one's place yet: it has run on no watch. Build and check now, and the way back at 5409.1. Before it goes over anything: the fast gate's word here, a fresh backup that was opened once on another device, a read-only copy of the folder. Installing is the person's word in your session.
 
+133. The fast gate runs on `178f67173`: `2d2a42d96` with one test file mended and five lines for the Galaxy Watch. **Builds from `2d2a42d96` stay good, make none again.** Its word comes here about 09:40 UTC.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
