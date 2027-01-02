@@ -28,6 +28,9 @@ const REST_CALLED: u64 = 4000
 const NO_WORD: u64 = 5000
 /// Between two calls of an Android phone, which its radio ends after `CALLED`: off and on again.
 const CALL_GAP: u64 = 250
+/// A code is asked for so often, and no sooner after the last ask. Nothing on the page says so: a locked Get's card is the same with a watch and without one.
+const CODE_ASKS: u64 = 4
+const CODE_AGAIN: u64 = 3000
 /// "Unlocked with": how long it is read.
 const OPENED_FOR: u64 = 700
 
@@ -118,6 +121,9 @@ pub struct Wrist {
     called_for: str = ""
     /// The piece that the number of this press was made for: a question for another one, or a call, has a new one.
     numbered: str = ""
+    /// The code on the screen is asked for again, as an unlock is: how often it was, when next, and whether that is over. `code_missed`: the watch was there as it
+    /// came up, so that no call went.
+    code_asks: u64 = 0, code_next: u64 = 0, code_asked: u64 = 0, code_over: bool = false, code_missed: bool = false
     after: After = .Nothing
     code: WatchCode = WatchCode {}
     /// The open vault, its version and the session that the pieces were made for.
@@ -1000,12 +1006,28 @@ fn ask_code(mut s: app.App) needs { app.device.Disk, key_shares.Vc } {
     // Nothing is shown any more that a code is wanted for: the watch is not called for it either.
     if want.is_empty() && !s.system.wrist.called_for.is_empty() { s.system.wrist.called_for = ""; s.system.watch.call = 0 }
     if want.is_empty() { s.system.wrist.numbered = "" }
-    if s.system.wrist.code.of == want { return }
-    if !want.is_empty() && s.system.wrist.numbered != want { code_anew(mut s); s.system.wrist.numbered = want.clone() }
+    if s.system.wrist.code.of == want {
+        // It came late, was too far, or said nothing: asked again as soon as there is a link, a few times.
+        if want.is_empty() || !code_waits(s) { return }
+        // An Apple Watch's app may have been awake for a second by itself: it is gone again, and is called after all, once.
+        if s.system.wrist.code_missed && !s.system.watch.here { s.system.wrist.code_missed = false; call_for_code(mut s, want); return }
+        if s.system.watch.phone[0].connected().is_none() { return }
+        let (next, at) = (s.system.wrist.code_next, watch_now(s))
+        if at < next { s.system.watch.at(next); return }
+        ask_piece(mut s, want)
+        return
+    }
+    if !want.is_empty() && s.system.wrist.numbered != want {
+        code_anew(mut s)
+        s.system.wrist.numbered = want.clone()
+        s.system.wrist.code_asks = 0
+        s.system.wrist.code_next = 0
+        s.system.wrist.code_over = false
+        s.system.wrist.code_missed = s.system.watch.here
+    }
     // The watch app is away: it is called, once for each code, and asked when it is there.
     if !want.is_empty() && !s.system.watch.phone.is_empty() && s.system.watch.phone[0].connected().is_none() {
-        // As with each code before: it has a notice of its own, and no unlock's count.
-        if s.system.wrist.called_for != want { s.system.wrist.called_for = want.clone(); s.system.watch.phone[0].begin_press(false); s.system.wrist.counted = true; call_watch(mut s) }
+        if s.system.wrist.called_for != want { call_for_code(mut s, want) }
         if s.system.watch.called() || s.system.watch.coming() { return }
     }
     s.system.wrist.code.wipe()
@@ -1014,6 +1036,16 @@ fn ask_code(mut s: app.App) needs { app.device.Disk, key_shares.Vc } {
     if want.is_empty() { s.system.watch.phone[0].leave_code(); return }
     s.system.watch.phone[0].stop_code()
     s.system.wrist.code.of = want.clone()
+    ask_piece(mut s, want)
+}
+/// As with each code before: it has a notice of its own, and no unlock's count.
+fn call_for_code(mut s: app.App, want: str) { s.system.wrist.called_for = want.clone(); s.system.watch.phone[0].begin_press(false); s.system.wrist.counted = true; call_watch(mut s) }
+/// Nothing came for the code on the screen yet, and it is worth asking for again.
+fn code_waits(s: app.App) -> bool {
+    let w = s.system.wrist
+    w.code.whole.is_none() && w.code.asking.is_empty() && !w.code_over && w.code_asks < CODE_ASKS && !s.system.watch.phone.is_empty()
+}
+fn ask_piece(mut s: app.App, want: str) needs { app.device.Disk, key_shares.Vc } {
     let .Some(who) = s.system.watch.phone[0].connected() else { return }
     let .Some(k) = app.beside.kept() else { return }
     let entry = ""
@@ -1026,10 +1058,14 @@ fn ask_code(mut s: app.App) needs { app.device.Disk, key_shares.Vc } {
     if s.got is .Some(all) { if all[n].totp is .Some(t) { mine.push(t.twin()) } }
     if mine.is_empty() { return }
     let now = watch_now(s)
+    s.version += 1
+    s.system.wrist.code_asks += 1
+    s.system.wrist.code_asked = now
     say_colour(mut s)
     // The code is this phone's to show, after its person's look for it.
     let free = s.body_holds()
-    s.system.watch.phone[0].frees(free)
+    // Asked again: what the watch had its tap for, it has for the rest of it.
+    if s.system.wrist.code_asks == 1 { s.system.watch.phone[0].frees(free) } else { s.system.watch.phone[0].frees_on(free) }
     s.system.watch.phone[0].code(entry, mine[0], now)
 }
 fn wipe_codes(mut all: Vec<vault.entry.Totp>) { for t in mut all { std.text.zeroize(mut t.secret) } }
@@ -1249,7 +1285,19 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
             if went is .Err(e) { watch_failed(mut s, e) }
         }
         .Code { frame, name, .. } => { let f = move frame; defer f.zeroize(); s.system.watch.answered = true; s.system.watch.call = 0; code_came(mut s, f, name) }
-        .NoCode => s.system.wrist.code.asking = ""
+        .NoCode => {
+            s.system.wrist.code.asking = ""
+            // Too far, silent or not in front: another ask may go well, over a session of its own and with its own check of how near the watch is. Any other no ends it.
+            let p = s.system.watch.phone[0]
+            s.system.wrist.code_over = p.held || p.miss is .Refused | .Old
+            if !s.system.wrist.code_over && s.system.wrist.code_asks < CODE_ASKS {
+                let now = watch_now(s)
+                s.system.watch.phone[0].begin_anew(now)
+                s.system.wrist.code_next = s.system.wrist.code_asked + CODE_AGAIN
+                let next = s.system.wrist.code_next
+                s.system.watch.at(next)
+            }
+        }
         .Part { seed, key, pin, name, .. } => {
             let x = move seed
             defer x.zeroize()
