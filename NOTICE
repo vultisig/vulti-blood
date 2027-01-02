@@ -1,4 +1,4 @@
-vulti-blood
+Vulti
 Copyright 2026 The Vulti contributors
 
 Licensed under the Apache License, Version 2.0 (see LICENSE), except for
@@ -31,6 +31,7 @@ In this repository, with a licence file of their own:
   its licence.
 - web-demo/page: the built demo holds parts of Blood. See
   web-demo/page/LICENSES.txt.
+- site/demo: the same demo on vulti.org. See site/demo/LICENSES.txt.
 
 Not in any app, for the checks alone:
 

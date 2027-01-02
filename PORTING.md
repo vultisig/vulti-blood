@@ -9,7 +9,7 @@ files that are yours.
 
 Use the exact revision recorded in the module's harness Cargo.toml. Read
 the upstream implementation from that Git object. Record any local paths,
-patches and dependency lockfiles used. See [port verification](README.md#port-verification)
+patches and dependency lockfiles used. See [port verification](verification/PORTS.md)
 for the reference used by each proof suite.
 
 If what you need from `vulti-core` is not `pub`, do not patch Vulti: copy

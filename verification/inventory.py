@@ -75,8 +75,8 @@ def report(check_readme=False):
         'These packages may have models, reference checks or runtime tests. Shared implementations are counted at their primary location.', '',
         ', '.join(f'[`{pkg}`](../blood/{pkg}/)' for pkg in uncovered), '',
         '## Reading the inventory', '']
-    if check_readme and summary not in (root/'README.md').read_text():
-        raise ValueError('Update README.md coverage summary to match COVERAGE.md')
+    if check_readme and summary not in (root/'verification/PORTS.md').read_text():
+        raise ValueError('Update PORTS.md coverage summary to match COVERAGE.md')
     print(len(packages),'packages,',reached,'with function or projection checks.',dict(totals))
     return '\n'.join(answer)
 
