@@ -61,7 +61,7 @@ ANDROID_HOME=$ANDROID_HOME python3 "$root/release/check.py" android "$d/one/a.ap
 takes() { "$bt/aapt2" dump xmltree --file AndroidManifest.xml "$1" | sed -n 's/^ *A: [^ ]*:name(0x01010003)="\([^"]*\)".*/\1/p'; }
 held="com.vulti.blood.released com.vulti.app.VultiAutofillService com.vulti.app.VultiCredentialService com.vulti.app.MainActivity"
 for c in $held; do if takes "$d/one/a.apk" | grep -qxF "$c"; then echo "release.sh: $c is in a build that replaces nothing" >&2; exit 1; fi; done
-over="VULTI_BUNDLE_ID=org.vulti.app VULTI_HOST_NAME=org.vulti.app.host VULTI_ANDROID_ID=org.vulti.app VULTI_APP_NAME=Vulti REPLACES_RELEASED=yes"
+over="VULTI_BUNDLE_ID=org.vulti.app VULTI_HOST_NAME=com.vulti.host VULTI_ANDROID_ID=org.vulti.app VULTI_APP_NAME=Vulti REPLACES_RELEASED=yes"
 # In the released app's place only by that switch, and then a release like any other: unsigned, under the released id. Its package is made by nobody but the owner.
 refused "the released names without the switch" "released app's" try $over REPLACES_RELEASED=
 env $over VB_KIND=release sh "$here/apk.sh" "$d/libapp.so" "$d/place/a.apk" "$d/place/a.aab" > "$d/log" 2>&1 || { cat "$d/log" >&2; exit 1; }
