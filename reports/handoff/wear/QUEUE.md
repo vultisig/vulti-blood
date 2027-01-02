@@ -363,4 +363,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 117. **Secure's word on the page, 27.18:** (a) the lookup right after the check stays as today, with one sentence for every unknown name and never a word of how many or which; none while the chooser is open. (b) Right; better still one wiped buffer for both. (c) "Asking…" on the locked Get's card for every vault: whether it shows depends on the phone alone (a watch is set up here), the same words, place and seconds, what can be pressed stays usable, and what follows is the same; ending early when a code came is fine; a test that compares the pages moment by moment. The phone's half of the one notice is pushed: `vulti-wip/watch-one-notice` `5b4b23eb4`, on 27.16: bind the page to it.
 
+118. **`pub why: str` on Phone is there:** `vulti-wip/watch-one-notice`, head `714c44425`: "" at each new ask and press, else one of wrist, locked, closed, press, no, over, far. Bind the page's reasons to it.
+
 ## Done
