@@ -807,6 +807,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 136. **The reds of 27.9, first answers.** Seven of the nine are one fault of the app: the small record "last synced with" is written six seconds late; no save is lost or hidden by it (by reading and traces); mended in `50947f01a`. The eighth is a test alone. `full_disk_tests` 375 is open and is explained before the new hash. `tongue_tests` 23 was the shell's `VULTI_WORDS`, `unread_tests` 519 the test's `/tmp` link: both off the list. The co-signers' list: none of the seven touches it; by reading, 26.9 and 27.9 join it alike (the newer record by id wins, one that the other side doesn't name stays); a run with the real 26.9 is asked for. New builds come from a new hash, which will stand here; until then build and install nothing.
 
+137. **27.9's new hash: `421f6d24dacecc7d4f33b9a33403a3874476acd9`** (`vulti-wip/landing-27-9-final`); what was built from `2d2a42d96` is replaced by it. Against that: "last synced with" is written in time; Lock no longer looks at the disk before the vault is gone; the name in a code's call is wiped; the Galaxy Watch's restart mend. All 15 reds are green one by one; the whole gate runs on it, **its word about 11:05 UTC, here**. **Build now** as in 132 (`org.vulti.app`, the released watch app inside, the way back at 5409.1). The number stays 5409: should the phone refuse the same number over itself, say so, change nothing. **Install after the gate's word and the owner's own yes in your session.** 134 runs on this hash.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

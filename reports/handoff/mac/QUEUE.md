@@ -1830,6 +1830,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 225. **The reds of 27.9, first answers.** Seven of the nine are one fault of the app: the small record "last synced with" is written six seconds late; no save is lost or hidden by it (by reading and traces); mended in `50947f01a`. The eighth is a test alone. `full_disk_tests` 375 is open and is explained before the new hash. `tongue_tests` 23 was the shell's `VULTI_WORDS`, `unread_tests` 519 the test's `/tmp` link: both off the list. The co-signers' list: none of the seven touches it; by reading, 26.9 and 27.9 join it alike (the newer record by id wins, one that the other side doesn't name stays); a run with the real 26.9 is asked for. New builds come from a new hash, which will stand here; until then build and install nothing.
 
+226. **27.9's new hash: `421f6d24dacecc7d4f33b9a33403a3874476acd9`** (`vulti-wip/landing-27-9-final`); what was built from `2d2a42d96` is replaced by it. Against that: "last synced with" is written in time; Lock no longer looks at the disk before the vault is gone; the name in a code's call is wiped; the Galaxy Watch's restart mend. All 15 reds are green one by one; the whole gate runs on it, **its word about 11:05 UTC, here**. **Build now** as in 221 (`org.vulti.app`, same names, team and profiles), check, run `residue_calls` and the known answers on it; **install after the gate's word and the owner's own yes in your session**, over the one that is there; 27.6 stays kept.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

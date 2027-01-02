@@ -231,4 +231,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
    1. On emulators first, beside another pair: each phone app finds its own watch app alone, in adding a watch, in an ask and in Stop, with either watch app in front; the other pair's files byte for byte as before. Red: stop, and say so here.
    2. Green: install on the owner's phone and watch with the owner's own word in your session, replacing nothing; a MADE-UP vault. To see on the watch, 32 bit for the first time: start, add the watch, unlock, a 2FA code, a restart of the watch and an unlock again without opening the app.
 
+54. **27.9's new hash: `421f6d24dacecc7d4f33b9a33403a3874476acd9`** (`vulti-wip/landing-27-9-final`); what was built from `2d2a42d96` is replaced by it. Against that: "last synced with" is written in time; Lock no longer looks at the disk before the vault is gone; the name in a code's call is wiped; the Galaxy Watch's restart mend. All 15 reds are green one by one; the whole gate runs on it, **its word about 11:05 UTC, here**. The trial pair of 53 stays as it is (`a011390b1`), a made-up vault alone. Packages as `org.vulti.app` come from Linux, later (48).
+
 ## Done
