@@ -768,6 +768,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 117. **Answers, 07:30 UTC.** 112 and 116: thank you, both are in 27.8, which closed early at `4c8d38dcc` (`vulti-wip/landing-27-8-trial`) and lands about 08:30. *The camera's question:* not in 27.8; in 27.9 the Scan page asks only on a press where the camera was never allowed, and doesn't open while a link's code waits. *97's simulator part:* dropped, 27.6 goes on no iPhone. *Order now:* 110 whenever the owner's yes comes; then 27.8 from main when it has landed, built for the phone as 110 was, unsigned first; 96's repeat on that build; then a share's code and a fresh unlock code by link over an open vault; `--optimization space` is for 27.9.
 
+118. **While the Mac is free, until 27.8's hash comes or the owner answers 110: 104, its simulator half.** `sh watch/notice-probe/build.sh sim $HOME/notice-sim` at `cee234b1b`: does it compile, and does A show on the simulated watch? Then "probe compiles" here, and stop: the device half waits for the owner's own yes in your session. The wrong sentence of 96 (e) is 27.9's, with your cause; thank you.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
