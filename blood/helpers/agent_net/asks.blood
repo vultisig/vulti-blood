@@ -10,6 +10,11 @@ const LOGIN_KEPT_MS: i64 = 86400000
 const MOST_LOGINS: u64 = 50
 const MOST_AN_HOUR: u64 = 10
 const MOST_USES: u64 = 200
+/// The codes of one login that come with a grant, at most; and the seconds that the last of them has to be good for still, to be typed in.
+const MOST_AHEAD: u64 = 20
+const TYPED_S: i64 = 10
+/// What tells the answer that began a grant: beside the store's files, for it can come again after a restart.
+const FIRST: str = "first-answers"
 /// The longest a grant may last, a year, and an hour for the clocks.
 const MOST_GRANT_S: i64 = 31539600
 
@@ -41,6 +46,17 @@ fn Change.wipe(mut c: Change) {
     c.username.zeroize()
     c.password.zeroize()
     c.notes.zeroize()
+}
+
+/// The codes of login `id` that came with grant `grant`: the first is good until `until`, each after it `period` seconds more.
+struct Ahead { grant: str, id: str, until: i64, period: i64, codes: Vec<std.bytes.Bytes> }
+
+fn Ahead.wipe(mut a: Ahead) { for c in mut a.codes { c.zeroize() } }
+
+/// Which of them is good at `now`, if one is.
+fn Ahead.at(a: Ahead, now: i64) -> Option<u64> {
+    let i = if now < a.until { 0i64 } else { (now - a.until) / a.period + 1 }
+    if i < a.codes.len().to_i64() { .Some(i.to_u64()) } else { .None }
 }
 
 /// A Get of a granted login, not told to the owner yet.
@@ -131,7 +147,7 @@ fn Hub.ask_code(mut h: Hub, host: str, username: str, by: str) -> Option<str> ne
             c.guest.posted.push(id.clone())
             let j = message("code_ask")
             a.fields(mut j)
-            try { c.send(move j)? } catch { Oops { .. } => {} }
+            try { c.send(move j)?; c.still_there()? } catch { Oops { .. } => {} }
         }
         h.codes.push(move a)
     }
@@ -194,6 +210,74 @@ fn Hub.end_logins(mut h: Hub) needs { Vulti, Ways, std.sys.Clock } {
     h.grants = move running
     if ended { h.keep_grants() }
     h.drop_changes()
+    h.drop_ahead(now / 1000)
+}
+
+/// Codes go with their grant, or when the last has run out.
+fn Hub.drop_ahead(mut h: Hub, now: i64) {
+    let kept: Vec<Ahead> = []
+    for a in move std.mem.take(mut h.ahead) { if h.grants.any({ g => g.id == a.grant }) && a.at(now).is_some() { kept.push(move a) } else { a.wipe() } }
+    h.ahead = move kept
+}
+
+/// `codes` of a `login_grant`, for the logins of grant `id`. Its `now` is the owner's clock: their ends are put on this one's, either of which may be wrong.
+fn Hub.take_ahead(mut h: Hub, id: str, logins: Vec<str>, o: agent.sjson.Val) needs { std.sys.Clock } {
+    let list = o.get("codes") ?? return
+    if !list.is_array() { return }
+    let off = if long(o.get("now")) is .Some(n) { now_s() - n } else { 0 }
+    let came: Vec<Ahead> = []
+    let (it, n) = (list.elems(), 0u64)
+    while it.next(list) is .Some(x) {
+        n += 1
+        if n > MOST_LOGINS { break }
+        let (login, until, period) = (str_of(x.get("id")) ?? "", long(x.get("until")), count(x.get("period")))
+        let end = until ?? continue
+        if !has(logins, login) || period < 1 || period > 3600 { continue }
+        let a = Ahead { grant: id.clone(), id: move login, until: end + off, period, codes: [] }
+        let good = true
+        if x.get("codes") is .Some(all) { if all.is_array() {
+            let each = all.elems()
+            while each.next(all) is .Some(c) { if a.codes.len() == MOST_AHEAD { break }; if code_of(.Some(c)) is .Some(b) { a.codes.push(move b) } else { good = false; break } }
+        } }
+        if good && !a.codes.is_empty() { came.push(move a) } else { a.wipe() }
+    }
+    if came.is_empty() { return }
+    let kept: Vec<Ahead> = []
+    for a in move std.mem.take(mut h.ahead) { if a.grant == id { a.wipe() } else { kept.push(move a) } }
+    for a in move came { kept.push(move a) }
+    h.ahead = move kept
+}
+
+/// The code of a granted login that came with its grant, until when it is good, the next one and each one's seconds; nothing when there is none, or too little left to type it in.
+fn Hub.granted_code(mut h: Hub, id: str, mut out: Vec<std.bytes.Bytes>) needs { Vulti, Ways, std.sys.Clock } {
+    h.end_logins()
+    let now = now_s()
+    for a in h.ahead {
+        if a.id != id || !h.grants.any({ g => g.id == a.grant && has(g.logins, id) }) { continue }
+        let i = a.at(now) ?? continue
+        let end = a.until + i.to_i64() * a.period
+        let more = i + 1 < a.codes.len()
+        if !more && end - now <= TYPED_S { continue }
+        give(mut out, a.codes[i])
+        give(mut out, "$end")
+        if more { give(mut out, a.codes[i + 1]) } else { give(mut out, "") }
+        give(mut out, "${a.period}")
+        return
+    }
+}
+
+/// The answer that began a grant, by its SHA-256, for the grants held.
+fn Hub.note_first(h: Hub, id: str, sealed: [u8]) needs { Vulti, std.os.Libc } {
+    let all = std.bytes.Bytes.new()
+    if h.store.read(FIRST) is .Some(b) { for l in std.text.from_utf8_lossy(b).split("\n") { if h.grants.any({ g => g.id != id && l.starts_with("${g.id} ") }) { all.push_str("$l\n") } } }
+    all.push_str("$id ${hex_of(sha(sealed))}\n")
+    try { h.store.write(FIRST, all)? } catch { Oops { .. } => {} }
+}
+/// Whether this is the answer that began grant `id`, come again: what is here is as new as that, or newer.
+fn Hub.is_first(h: Hub, id: str, sealed: [u8]) -> bool needs { Vulti, std.os.Libc } {
+    let b = h.store.read(FIRST) ?? return false
+    let line = "$id ${hex_of(sha(sealed))}"
+    std.text.from_utf8_lossy(b).split("\n").any({ l => l == line })
 }
 
 /// What the agent saved goes with the last grant that holds its login.
@@ -242,7 +326,8 @@ fn refused(why: str) -> Oops { Oops { kind: "refused", why: why.clone() } }
 /// Asks the owner to allow logins; a new ask takes the place of one that waits.
 fn Hub.ask_logins(mut h: Hub, purpose: str, reason: str, by: str, ids: Vec<str>) -> Option<str>
     needs { Vulti, Ways, std.os.Libc, std.sys.Clock } fails { Oops } {
-    if h.store.member().is_none() { return .None }
+    // Which vault it is about, as its first messages say it.
+    let mark = (h.store.member()?).mark.clone()
     let clean: Vec<str> = []
     for id in ids {
         let t = std.text.trim(id)
@@ -265,8 +350,9 @@ fn Hub.ask_logins(mut h: Hub, purpose: str, reason: str, by: str, ids: Vec<str>)
         for c in mut h.conns {
             if c.phase != .Open { continue }
             let j = message("login_ask")
+            if mark != "" { j.str("mark", mark) }
             a.fields(mut j)
-            try { c.send(move j)? } catch { Oops { .. } => {} }
+            try { c.send(move j)?; c.still_there()? } catch { Oops { .. } => {} }
         }
         let id = a.id.clone()
         if h.running { h.see_again() }
@@ -291,9 +377,11 @@ fn Hub.ask_logins(mut h: Hub, purpose: str, reason: str, by: str, ids: Vec<str>)
     for id in old { h.post() { => ending("login_ask_end", id) } }
     h.post() { => {
         let j = message("login_ask")
+        if mark != "" { j.str("mark", mark) }
         a.fields(mut j)
         j
     } }
+    for c in mut h.conns { if c.phase == .Open { try { c.still_there()? } catch { Oops { .. } => {} } } }
     let id = a.id.clone()
     h.logins.push(move a)
     if h.running { h.see_again() }
@@ -316,7 +404,11 @@ fn Hub.granted(mut h: Hub, o: agent.sjson.Val) needs { Vulti, Ways, std.os.Libc,
     let id = str_of(o.get("id")) ?? return
     let sealed = unb64(str_of(o.get("grant")) ?? return) ?? return
     h.end_logins()
-    for i in 0..h.grants.len() { if h.grants[i].id == id { return h.refresh(i, sealed) } }
+    for i in 0..h.grants.len() {
+        if h.grants[i].id != id { continue }
+        h.take_ahead(id, h.grants[i].logins.clone(), o)
+        return if !h.is_first(id, sealed) { h.refresh(i, sealed) }
+    }
     let asked: Vec<str> = []
     for a in h.logins { if a.id == id && (a.state == .Asking || a.state == .NoAnswer) { asked = a.logins.clone() } }
     if asked.is_empty() { return }
@@ -332,7 +424,9 @@ fn Hub.granted(mut h: Hub, o: agent.sjson.Val) needs { Vulti, Ways, std.os.Libc,
         a.until = g.until
         a.allowed = g.logins.clone()
     }
+    h.take_ahead(id, g.logins.clone(), o)
     h.grants.push(move g)
+    h.note_first(id, sealed)
     h.news = true
     h.keep_grants()
     h.post() { => ending("login_ask_end", id) }
@@ -388,6 +482,7 @@ fn Hub.grant_ended(mut h: Hub, o: agent.sjson.Val) needs { Vulti } {
     if !was { return }
     h.keep_grants()
     h.drop_changes()
+    h.drop_ahead(0)
     for a in mut h.logins { if a.id == id { a.state = .Ended } }
 }
 
@@ -460,11 +555,13 @@ fn Hub.told(mut h: Hub, u: Use) {
     }
 }
 
-fn Hub.forget_logins(mut h: Hub) needs { Vulti } {
+fn Hub.forget_logins(mut h: Hub) needs { Vulti, std.os.Libc } {
     for g in h.grants { drop_handle(g.handle) }
     h.logins = []
     h.grants = []
     h.uses = []
     h.drop_changes()
+    h.drop_ahead(0)
+    h.store.remove(FIRST)
     h.keep_grants()
 }

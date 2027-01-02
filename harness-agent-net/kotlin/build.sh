@@ -16,7 +16,10 @@ mkdir -p "$src/gen" "$out/res"
 clone="${VULTI_CLONE:-/Users/dev/Dev/Vulti/vulti}"
 engine=android/vault/src/main/java/com/vulti/engine
 desktop=desktop/src/main/kotlin/com/vulti/desktop
-git -C "$clone" archive "$(cat "$here/../AGENT_COMMIT")" $engine android/vault/src/rust bindings/kotlin $desktop | tar -x -C "$src"
+commit=$(cat "$here/../AGENT_COMMIT")
+# Released versions have no src/rust.
+rust=; ! git -C "$clone" cat-file -e "$commit:android/vault/src/rust" 2> /dev/null || rust=android/vault/src/rust
+git -C "$clone" archive "$commit" $engine $rust bindings/kotlin $desktop | tar -x -C "$src"
 # The agent takes its keys and its secret files out of the file of the whole
 # development platform: the part up to them, with the imports it does not use left out.
 awk '/^ \* The person at the keyboard/ { exit } { print }' "$src/$desktop/platform/dev/DevPlatform.kt" |
@@ -38,6 +41,6 @@ cp "$core/libvulti_ffi.$lib" "$out/"
 printf 9.8.7 > "$out/res/vulti-version.txt"
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17}"
 kotlinc -nowarn -jvm-target 17 -include-runtime -cp "$jna" -d "$out/agent.jar" \
-  "$src/gen" "$src/bindings/kotlin/uniffi" "$src/$engine" "$src/android/vault/src/rust/${VULTI_RUST:-off}" "$src/$desktop/agent" \
+  "$src/gen" "$src/bindings/kotlin/uniffi" "$src/$engine" ${rust:+"$src/$rust/${VULTI_RUST:-off}"} "$src/$desktop/agent" \
   "$src/$desktop"/core/{DesktopStore,Fs}.kt "$src/$desktop"/platform/common/{Ec,SoftKeys,KeyWindow}.kt \
   "$here"/*.kt

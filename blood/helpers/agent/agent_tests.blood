@@ -143,3 +143,64 @@ test "a package that comes while a login is changed: the change is that login's 
     let saved = met.with_mutex({ mut m => m.saved.clone() })
     assert saved.contains("example.org") && saved.contains("ann") && !saved.contains("another")
 }
+
+/// What the owner said, what of it came with the allowance, and how often they were asked.
+struct Said { login: str = "asking", code: str = "asking", ahead: bool = false, asked: u64 = 0, open: bool = false }
+
+/// The same login, ask first and with a code that the owner keeps, on a subdomain of example.org.
+layer Waits(said: std.sync.Shared<std.sync.Mutex<Said>>): Core {
+    fn call(request: [u8]) -> std.bytes.Bytes {
+        let out = std.bytes.Bytes.new()
+        give(mut out, ["ok", "0"])
+        said.with_mutex({ mut s =>
+            if starts(request, "member") { give(mut out, ["1"]) }
+            if starts(request, "unsynced") { give(mut out, ["0"]) }
+            if starts(request, "now") { give(mut out, ["1000000"]) }
+            if starts(request, "package") { give(mut out, ["sealed"]) }
+            if starts(request, "host") { give(mut out, [if request.len() == 28 { "mail.example.org" } else { "example.org" }]) }
+            if starts(request, "site_key") { give(mut out, ["example.org"]) }
+            if starts(request, "opened") { give(mut out, ["0", "a1", "mail.example.org", "ann", "1", "", "", "", ""]) }
+            if starts(request, "ask_logins") || starts(request, "ask_code") { s.asked += 1; give(mut out, ["q${s.asked}"]) }
+            if starts(request, "login_ask") { give(mut out, ["q1", "use", s.login.clone(), "2000", "1", "a1"]); if s.login == "allowed" { give(mut out, ["a1"]) } }
+            if starts(request, "code_ask") { give(mut out, ["q1", "mail.example.org", "ann", s.code.clone(), "123456", "1020", "", "30"]) }
+            if starts(request, "granted_code") && s.ahead { give(mut out, ["654321", "1010", "111222", "30"]) }
+            if starts(request, "owner_unlocked") { give(mut out, [if s.open { "1" } else { "0" }]) }
+        })
+        out
+    }
+}
+
+fn says(mut a: Agent, tool: str, args: str) -> str needs { Core, Files } {
+    let out = std.bytes.Bytes.new()
+    if move a.handle("{\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$tool\",\"arguments\":$args}}", mut out) is .Some(w) { assert a.answered(w, mut out) }
+    std.text.from_utf8_lossy(out)
+}
+
+test "an answer that came between two calls is told by the next, and the owner is asked once" {
+    let said = std.sync.Shared.new_mutex<Said>(Said {})
+    defer std.sync.Shared.release_mutex<Said>(move said)
+    provide { Waits(said), NoFiles } {
+        let a = Agent.new("/nowhere", "Bot", "1")
+        let use_ = "{\"logins\":[\"a1\"],\"purpose\":\"use\",\"reason\":\"to  sign in\",\"wait_seconds\":0}"
+        assert says(mut a, "vulti_need_logins", use_).contains("The owner has not seen this yet (ask q1)")
+        said.with_mutex({ mut s => s.open = true })
+        assert says(mut a, "vulti_need_logins", use_).contains("the ask is on their device")
+        said.with_mutex({ mut s => { s.login = "declined"; s.asked = 0 } })
+        assert says(mut a, "vulti_status", "{}").contains("The owner declined your ask for 1 login(s) to use (ask q1)")
+        // The same words, however they are spaced.
+        assert says(mut a, "vulti_need_logins", "{\"logins\":[\"a1\"],\"purpose\":\"use\",\"reason\":\"to sign in\",\"wait_seconds\":0}").contains("The owner declined.")
+        assert said.with_mutex({ mut s => s.asked }) == 0
+        // Told once: the next one asks.
+        let _ = says(mut a, "vulti_need_logins", use_)
+        assert said.with_mutex({ mut s => s.asked }) == 1
+        // A code, by the site alone; the answer that came late; and one that came with the allowance.
+        assert says(mut a, "vulti_need_code", "{\"site\":\"example.org\",\"wait_seconds\":0}").contains("Still waiting for the owner to send the 2FA code")
+        said.with_mutex({ mut s => { s.code = "given"; s.asked = 0 } })
+        assert says(mut a, "vulti_need_code", "{\"site\":\"mail.example.org\",\"wait_seconds\":0}").contains("123456")
+        assert said.with_mutex({ mut s => s.asked }) == 0
+        said.with_mutex({ mut s => s.ahead = true })
+        let t = says(mut a, "vulti_need_code", "{\"site\":\"example.org\"}")
+        assert t.contains("654321") && t.contains("111222") && said.with_mutex({ mut s => s.asked }) == 0
+        a.close()
+    }
+}

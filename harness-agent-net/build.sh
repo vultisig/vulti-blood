@@ -17,5 +17,5 @@ case ${2:-} in
     *) echo "build: $2 is neither x64 nor arm64" >&2; exit 1 ;;
 esac
 rm -rf "$out.ws"; sh "$here/harness-agent-net/stage.sh" "$out.ws"
-(cd "$out.ws" && blood build blood/helpers/agent_net --release $target -o "$out")
+(cd "$out.ws" && blood build blood/helpers/agent_net --release ${VB_PACKAGED:+--strip-blame} $target -o "$out")
 [ "${VB_AGENT_TRIAL:-}" = 1 ] || ! grep -q VB_AGENTNET_ "$out" || { echo "$out has the switches of a test build" >&2; rm -f "$out"; exit 1; }

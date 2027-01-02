@@ -1468,14 +1468,6 @@ fn diff(a: &[String], b: &[String]) -> Vec<String> {
     out
 }
 
-/// A reply whose words the tools (blood/helpers/agent, of Vulti 336499a) have
-/// from before the original here (3f6bfc16): what it says without them.
-fn older(l: &str) -> Option<String> {
-    let from = ["Saved the new password", "Cancelled: "].iter().find_map(|t| l.find(t))?;
-    let end = l.find(" not yet delivered").map_or("", |i| &l[l[..i].rfind('(').unwrap_or(i)..]);
-    Some(format!("{}{end}", &l[..from + 9]))
-}
-
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let verbose = args.first().is_some_and(|a| a == "-v");
@@ -1484,7 +1476,7 @@ fn main() {
     }
     let base = std::env::temp_dir().join(format!("agentnet-{}-{}", now_ms(), std::process::id()));
     let programs = [PathBuf::from(&args[0]), PathBuf::from(&args[1])];
-    let (mut bad, mut ran, mut lines, mut words, mut differ, mut byes) = (0, 0, 0, 0, 0, 0);
+    let (mut bad, mut ran, mut lines, mut differ, mut byes) = (0, 0, 0, 0, 0);
     for (name, play) in SCENARIOS {
         if args.len() > 2 && !args[2..].iter().any(|a| name.contains(&**a)) {
             continue;
@@ -1505,12 +1497,6 @@ fn main() {
         ran += 1;
         lines += logs[0].len();
         let mut logs = logs;
-        for i in 0..logs[0].len().min(logs[1].len()) {
-            if logs[0][i] != logs[1][i] && older(&logs[0][i]).is_some() && older(&logs[0][i]) == older(&logs[1][i]) {
-                words += 1;
-                logs[1][i] = logs[0][i].clone();
-            }
-        }
         // Leaving, the original at times closes before its goodbye is out, also
         // when it is compared with itself; the Blood one always says it.
         let bye = "sealed t=\"bye\" ";
@@ -1533,7 +1519,7 @@ fn main() {
             }
         }
     }
-    println!("{ran} scenarios, {lines} lines compared, {bad} scenarios and {differ} lines differ; {words} replies of the tools in their older words, {byes} goodbyes the original left out");
+    println!("{ran} scenarios, {lines} lines compared, {bad} scenarios and {differ} lines differ; {byes} goodbyes the original left out");
     let _ = std::fs::remove_dir_all(&base);
     std::process::exit(i32::from(bad > 0));
 }

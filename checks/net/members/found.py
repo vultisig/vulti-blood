@@ -351,14 +351,18 @@ def added(devs, g):
 def agent(devs, g):
     """All that an agent does, with A, while B is there to unlock it: joins, is refused, is allowed, a code, a new login, a change, the owner locked, killed while it saves, started again, removed."""
     import random
-    def back(t): return soon(lambda: "Shared by" in (r := g.tool("vulti_status")) and "Not in touch" not in r, 75, t)   # by its own word: the owner may hold the session of the one before for a while
+    def back(t): return soon(lambda: "Shared by" in (r := g.tool("vulti_status")) and "since this started" not in r, 75, t)   # by its own word: the owner may hold the session of the one before for a while
     a, b = devs; h, w = "cedar.example", "Cedar-1!word"; opens(a, b, "first"); a.login("birch.example", "Birch-1!word"); time.sleep(1.5); a.login(h, w); a.coded(h); time.sleep(1); b.lock(); a.shares(h); g.start(); g.join(a.share()); a.yes(); t = time.time()
     say("joined", g.joined(), time.time() - t); a.shared(); told("the guest is with A", since(a, with_guest(a), t, 70)); r = g.tool("vulti_status"); say("status says whose it is", "Shared by" in r)
     say("the tools are 13", len(g.ask("tools/list", {})["tools"]) == 13); r = g.tool("vulti_list"); say("the list has the login that is shared, and that alone", h in r and "birch" not in r)
     r = g.tool("vulti_get", site=h); say("its password is not told before the owner said yes", w not in r and h in r); need = lambda: g.later("vulti_need_logins", logins=[{"site": h, "username": "ada"}], purpose="use", reason="a test", wait_seconds=40)
     r = need(); t = time.time(); ok = a.asked_logins(); say("the ask is shown by the owner", ok, time.time() - t); a.says(False); r = r(); say("declined: the guest hears it, and has no password", "eclined" in r and w not in r + g.tool("vulti_get", site=h)); print("     ", r[:160], flush=True)
+    r = g.tool("vulti_need_logins", logins=[{"site": h, "username": "ada"}], purpose="change", reason="a test", wait_seconds=1); say("nobody answered within the call: it says that the ask is with the owner", "the ask is on their device" in r); a.asked_logins(); a.says(False); time.sleep(1)
+    r = g.tool("vulti_status"); say("the status says the answer that came meanwhile", "The owner declined your ask" in r); t = time.time(); r = g.tool("vulti_need_logins", logins=[{"site": h, "username": "ada"}], purpose="change", reason="a test", wait_seconds=40); say("and so does the same call, with nobody asked again", "declined" in r and time.time() - t < 2)
     r = need(); a.asked_logins(); a.says(True); t = time.time(); r = r(); told("allowed: the guest has the password", soon(lambda: w in g.tool("vulti_get", site=h), 20, t))
-    t = g.asks(h); ok = a.answers(h); told("a code is asked for, and there", ok and soon(g.answered, 20, ok))
+    # A 26.9 owner's Allow brings the codes of the next minutes with it.
+    if kind[a.name] == "r": t = g.asks(h); told("a code is there with the allowance, and nobody is asked", soon(g.answered, 5, t)); say("the owner was not asked for it", a.ask("asked") == "none")
+    else: t = g.asks(h); ok = a.answers(h); told("a code is asked for, and there", ok and soon(g.answered, 20, ok))
     t = g.saves("elm.example", "Elm-1!word"); told("a new login is in the vault on A", soon(lambda: a.has("elm.example", "Elm-1!word"), 75, t))
     r = g.tool("vulti_edit", site=h, username="ada", password="Cedar-2!new"); t = time.time(); say("a change waits with the owner, who takes it", "Saved" in r and a.updates(h, "Cedar-2!new"), time.time() - t); told("the guest has it so", soon(lambda: "Cedar-2!new" in g.tool("vulti_get", site=h), 30, time.time()))
     a.lock(); t = g.saves("fir.example", "Fir-1!word"); told("the owner locked: a save is with A", since(a, "carried=[1-9]", t, 75)); t = opens(a, b, "second"); b.lock(); told("and unlocked: it is in the vault", soon(lambda: a.has("fir.example", "Fir-1!word"), 75, t))
@@ -384,6 +388,11 @@ def memory(devs, g):
     r = g.later("vulti_need_logins", logins=[{"site": h, "username": "ada"}], purpose="use", reason="a test", wait_seconds=40); a.asked_logins(); a.says(True); r(); soon(lambda: "Cedar-1!word" in g.tool("vulti_get", site=h), 20, time.time()); n = copies("Cedar-1!word"); say("the search finds what is there: a password while it is allowed", n > 0)
     g.tool("vulti_edit", site=h, username="ada", password="Cedar-2!Quartz-Residue"); print("      copies of a changed password, which it keeps in memory until the allowance ends:", copies("Cedar-2!Quartz"), flush=True)
     t = a.remove(); soon(lambda: "Shared by" not in g.tool("vulti_status"), 75, t); time.sleep(1); n = [copies(w) for w in ("Cedar-1!word", "Cedar-2!Quartz")]; print("      after the removal:", n, flush=True); say("none of an allowed one's, old and changed, after the removal", n == [0, 0])
+def hasty(devs, g):
+    """The owner takes a change of the guest's in and locks at once. Open again: the guest, started anew, has the login as it is now."""
+    a, b = devs; h = "cedar.example"; shared_once(devs, g, "locked"); r = g.later("vulti_need_logins", logins=[{"site": h, "username": "ada"}], purpose="use", reason="a test", wait_seconds=40); a.asked_logins(); a.says(True); r(); soon(lambda: "Cedar-1!word" in g.tool("vulti_get", site=h), 20, time.time())
+    for k in range(2, 2 + int(env.get("N", "3"))):
+        w = f"Cedar-{k}!new"; g.tool("vulti_edit", site=h, username="ada", password=w); a.updates(h, w); a.lock(); time.sleep(2); opens(a, b, f"u{k}"); b.lock(); g.close(); g.start(); told(f"change {k}: the guest has it", soon(lambda: w in g.tool("vulti_get", site=h), 40, time.time())); time.sleep(4); say(f"change {k}: and has it still, some seconds later", w in g.tool("vulti_get", site=h))
 def many(devs, g):
     """MANY logins (1200) of a released owner's are all shared, each ask first; FLOW, flows/agent_mcp.py of vultisig/vulti, then looks at the agent over them."""
     a, b = devs; opens(a, b, "first"); a.ask("many", env.get("MANY", "1200")); a.ask("all"); time.sleep(1); b.lock(); g.start(); g.join(a.share()); a.yes(); say("joined", g.joined()); a.shared(); t = time.time(); told("all of them are there", soon(lambda: "site1199" in g.tool("vulti_get", site="site1199.example"), 60, t)); g.close()

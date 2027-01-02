@@ -14,7 +14,7 @@ fn Hub.still_waiting(mut h: Hub) needs { std.os.Libc, std.sys.Clock } {
     let now = now_ms()
     if h.joining == 0 || now < h.say_at { return }
     h.say_at = h.say_at + STILL_MS
-    std.os.write_stderr("Still waiting (${(now - h.joining) / 1000} s): reaching the owner's device, or for them to say Share…\n")
+    tell("Still waiting (${(now - h.joining) / 1000} s): reaching the owner's device, or for them to say Share…\n")
 }
 
 pub fn Hub.pause(mut h: Hub, ms: i64) needs { std.os.Libc, std.sys.Clock } {

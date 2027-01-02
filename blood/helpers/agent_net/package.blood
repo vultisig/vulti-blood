@@ -6,7 +6,7 @@ Package {
     version: "0.1.0"
     entry: "agent_net.main"
     caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler, .Process]
-    ffi: Ffi { linux: Link { c_sources: ["no_dumps_linux.c"] }, symbols: ["vc_*", "getentropy", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }
+    ffi: Ffi { linux: Link { c_sources: ["no_dumps_linux.c"] }, symbols: ["vc_*", "getentropy", "isatty", "dup2", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }
     deps: [
         Dep { name: "xchacha", source: .Path { path: "../../xchacha" }, allow_ffi: true }
         Dep { name: "agent", source: .Path { path: "../agent" }, caps: [], allow_ffi: true }

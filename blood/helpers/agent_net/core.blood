@@ -82,6 +82,9 @@ fn Hub.answer(mut h: Hub, name: str, a: Fields, mut out: Vec<std.bytes.Bytes>) n
             if h.holder(id) is .Some(_) { for g in h.grants { if has(g.logins, id) && g.until > until { until = g.until } } }
             if until > 0 { give(mut out, "$until") }
         },
+        "granted_code" => h.granted_code(a.text(1), mut out),
+        "owner_unlocked" => give(mut out, flag(h.conns.any({ c => c.phase == .Open && c.guest.unlocked }))),
+        "site_key" => if provide { mac.files.List } { sites.rules.site_of_login(a.text(1)) } is .Some(k) { give(mut out, k) },
         "used" => h.used(a.text(1)),
         "change" => for c in h.changes {
             if c.id != a.text(1) { continue }

@@ -7,6 +7,11 @@ namespace agent_net
 
 const PING_MS: i64 = 20000
 const DEAD_MS: i64 = 50000
+/// While an ask waits: an owner's device that says nothing for so long is asked whether it is still there, and given up when it does not answer for so long.
+const CHECK_MS: i64 = 10000
+const ANSWER_MS: i64 = 6000
+/// A file that nobody has: every host says so at once, locked or not, and nothing else by it.
+const NO_BLOB: str = "0000000000000000000000000000000000000000000000000000000000000000"
 const RETRY_MS: i64 = 5000
 const WINDOW_MS: i64 = 5000
 
@@ -42,6 +47,8 @@ pub struct Hub {
     /// While joining: since when, and when to say again that it waits.
     joining: i64
     say_at: i64
+    /// The 2FA codes that came with a grant, in memory only.
+    ahead: Vec<Ahead>
     /// An ask got its answer: the calls that wait look at once.
     news: bool
     /// When what is aside was last looked at, and since when its time is over.
@@ -67,6 +74,8 @@ struct Guest {
     /// Asks a locked owner device holds: the session stays open for them.
     held: Vec<str>
     posted: Vec<str>
+    /// When it was last asked whether it is still there, unanswered so far; 0: it answered.
+    checked: i64 = 0
     unlocked: bool
     uses: Vec<Use>
     finished: bool
@@ -90,7 +99,7 @@ pub fn Hub.open(dir: str, move name: str) -> Hub needs { Vulti, Ways, std.os.Lib
     store.ensure_slots()?
     Hub {
         name, store, key, running: false, browsing: false, conns: [], round: 0, hurry: false, used: 0, events: [], codes: [], logins: [], rate: [], grants: [],
-        changes: [], uses: [], opened: .None, joining: 0, say_at: 0, news: false, aside_at: 0, aside_due: 0,
+        changes: [], uses: [], ahead: [], opened: .None, joining: 0, say_at: 0, news: false, aside_at: 0, aside_due: 0,
     }
 }
 
@@ -176,6 +185,7 @@ pub fn Hub.close(mut h: Hub) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } {
     if h.opened is .Some(p) { drop_handle(p.handle) }
     for c in mut h.changes { c.wipe() }
     for a in mut h.codes { a.wipe() }
+    for a in mut h.ahead { a.wipe() }
 }
 
 // --------------------------------------------------------------- the loop
@@ -232,6 +242,12 @@ fn Hub.step(mut h: Hub, mut c: Conn) needs { Vulti, Ways, std.os.Libc, std.sys.C
     }
     if now - c.received >= DEAD_MS { fail Oops { kind: "timeout", why: "silent" } }
     if now - c.sent >= PING_MS { c.send(message("ping"))? }
+    // An app that was closed without a word leaves its session open for `DEAD_MS`: too long for an ask that waits.
+    if c.guest.checked > 0 && c.received >= c.guest.checked { c.guest.checked = 0 }
+    if !h.asks_wait() { c.guest.checked = 0 } else if c.guest.checked == 0 { if now - c.received >= CHECK_MS { c.still_there()? } } else if now - c.guest.checked >= ANSWER_MS {
+        c.guest.anew = true
+        fail Oops { kind: "timeout", why: "no answer" }
+    }
     if !c.guest.held.is_empty() {
         let open = false
         for id in c.guest.held { if h.asking(id) { open = true } }
@@ -310,6 +326,18 @@ fn Hub.over(mut h: Hub, move c: Conn, move why: Option<Oops>) needs { Vulti, Way
     }
     Ways.done(c.sid, wait)
     c.close()
+}
+
+/// Is the owner's device still there? A question that is not answered yet keeps its time.
+fn Conn.still_there(mut c: Conn) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } fails { Oops } {
+    if c.guest.checked == 0 || c.received >= c.guest.checked { c.guest.checked = now_ms() }
+    c.want_these([NO_BLOB.clone()])?
+}
+
+/// An ask of its own, for logins or for a code, still waits for the owner.
+fn Hub.asks_wait(h: Hub) -> bool needs { std.sys.Clock } {
+    let now = now_ms()
+    h.logins.any({ a => a.state == .Asking && now - a.at < LOGIN_MS }) || h.codes.any({ a => a.state == .Asking && now - a.at < CODE_MS })
 }
 
 // ------------------------------------------------------------ the session

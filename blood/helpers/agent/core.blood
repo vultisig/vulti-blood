@@ -33,6 +33,9 @@ pub struct Agent {
     /// While a batch runs: its saves, written to the log once at the end.
     batch: bool
     made: Vec<Save>
+    /// The last ask for logins, and those for codes, whose answer no call has told yet: it may have come after the call's time. In memory only, as the asks are.
+    untold: Option<Untold> = .None
+    untold_codes: Vec<Untold> = []
 }
 
 /// An agent that keeps its files in the folder `dir`; `name` is what the owner sees.
