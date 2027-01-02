@@ -179,6 +179,8 @@ priv struct Conn {
     pace: u64,
     pace_now: u64,
     pace_at: u64,
+    /// For so many half seconds on end something came all the time.
+    steady: u64,
     /// `Stack.ours`.
     ours: bool,
     /// `Stack.begins`; 0: the stack's.
@@ -218,7 +220,7 @@ priv fn conn(owner: Owner, phase: Phase, peer: [u8; 16], peer_port: u16, port: u
         // RFC 6582 section 3.2: the first sequence number; here always the one after.
         recover: iss.wrapping_add(1), again: false, sacks: true, stamps: true, stamp_from: iss.wrapping_mul(0x9e37_79b1), recent: 0, sacked: [], high: iss, rescue: iss, mark: iss, sent_at: now, spoke_at: now,
         srtt: 0, rttvar: 0, rto: FIRST_RTO, timed: .None, tries: 0, since: now,
-        rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, wide_in: 0, wide_out: 0, flow: 0, counted: 0, flow_at: now, wants: 0, rest_at: NEVER, edge_at: 0, said: 0, acked: 0, brought: 0, pace: 0, pace_now: 0, pace_at: 0, ours: false, begins: 0, stood: false, heard: now,
+        rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, wide_in: 0, wide_out: 0, flow: 0, counted: 0, flow_at: now, wants: 0, rest_at: NEVER, edge_at: 0, said: 0, acked: 0, brought: 0, pace: 0, pace_now: 0, pace_at: 0, steady: 0, ours: false, begins: 0, stood: false, heard: now,
         ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, end_at: NEVER, burst: 0, burst_at: 0, more_at: NEVER, look_at: NEVER, looked: false, before: .None, calm: CALM, calms: 0, lost_at: 0, empty: NEVER, empty_at: 0, full: 0, asks: 0, quick: NEVER,
         told_at: 0, told: 0,
     }
@@ -287,17 +289,23 @@ priv fn room(c: Conn, l: Limits) -> u64 {
 
 /// By a relay no more is let on its way than comes in `AHEAD`: a sender that fills whatever it is offered would pile up two minutes of a narrow line, and all that we say, its
 /// acknowledgements and every new connection of ours would stand behind it. A sender that starts doubles each round trip, and the half second has several of those in it.
-priv const AHEAD: u64 = 4
+/// No more than three seconds of it: new keys for the tunnel are asked for every two minutes, and the answer, which stands behind all this, has to be there within five.
+priv const AHEAD: u64 = 3
 priv const LEAST_AHEAD: u64 = 65_536
+/// And no less than this once it is known how narrow it is: a stream that has gone on for two seconds, and is more than a word now and then.
+priv const LEAST_STEADY: u64 = 16_384
+priv const STEADY: u64 = 4
+priv const STREAM: u64 = 2_000
 priv const PACE_MS: u64 = 500
 priv fn paced(c: Conn, l: Limits) -> u64 {
     // Where it is not said yet by which way it goes, it may be a relay's: what is offered once is not taken back.
     if c.begins >= RELAY || c.begins == 0 && l.begins < RELAY { return std.u64.MAX }
-    std.num.max(LEAST_AHEAD, AHEAD * std.num.max(c.pace, c.pace_now * 1000 / PACE_MS))
+    std.num.max(if c.steady >= STEADY { LEAST_STEADY } else { LEAST_AHEAD }, AHEAD * std.num.max(c.pace, c.pace_now * 1000 / PACE_MS))
 }
 priv fn pacing(mut c: Conn, n: u64, now: u64) {
     if now >= c.pace_at + PACE_MS {
         c.pace = c.pace_now * 1000 / (now - c.pace_at)
+        c.steady = if now < c.pace_at + 2 * PACE_MS && c.pace_now >= STREAM { c.steady + 1 } else { 0 }
         c.pace_now = 0
         c.pace_at = now
     }

@@ -239,7 +239,8 @@ fn add_watch(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.devic
     if code_first(mut s, .Watch) { return }
     if s.open.stored.one_device() && s.key_share == 0 { return }
     s.stop()
-    s.check_person(s.t("Add your watch"), "", .System { then: .AddWatch })
+    let counts = s.check_holds(false)
+    s.check_once(s.t("Add your watch"), "", .System { then: .AddWatch }, counts)
 }
 
 /// The entries that have a one-time code, in the core's frame. SECRET.
@@ -439,8 +440,8 @@ pub fn call_watch(mut s: app.App) {
     let at = s.system.watch.call
     s.system.watch.at(at)
 }
-/// Android: a moment of an unlock, for the phone's log (`Watch.notes`): the same whatever name is given.
-pub fn note_time(mut s: app.App, what: u8) { if s.words.os == .Android && s.system.watch.any && s.system.watch.notes.len() < 8 { s.system.watch.notes.push(what) } }
+/// Android: a moment of an unlock, for the phone's log (`Watch.notes`): the same whatever name is given. A release's log says nothing of a use.
+pub fn note_time(mut s: app.App, what: u8) { if !app.build_kind.RELEASE && s.words.os == .Android && s.system.watch.any && s.system.watch.notes.len() < 8 { s.system.watch.notes.push(what) } }
 /// Android: the app came to the front on its locked page. A closed watch app hears a call only now and then: it is called here already, holds the link and
 /// shows nothing until Unlock is pressed. Before any name; once for each time the app comes, and never twice in a minute.
 fn greet_watch(mut s: app.App) {

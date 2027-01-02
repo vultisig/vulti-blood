@@ -9,8 +9,9 @@ pub struct Laps { press: u64 = 0, named: u64 = 0, notice: u64 = 0, woken: u64 = 
 
 fn once(mut at: u64, now: u64) { if at == 0 { at = now } }
 
-/// Unlock was pressed, or the name after it given.
+/// Unlock was pressed, or the name after it given. A release keeps no times, and so its log has no such line.
 pub fn Watch.lap_press(mut w: Watch) {
+    if app.build_kind.RELEASE { return }
     let now = std.num.max(w.now, 1)
     if w.laps.press == 0 || w.laps.named != 0 { w.laps = Laps { press: now } } else { w.laps.named = now }
 }

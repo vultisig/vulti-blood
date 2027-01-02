@@ -79,3 +79,5 @@ watch,watch-released	smoke: FAILED	the watch's first-call program	watch/Smoke.sw
 watch,watch-released	org.vulti.net	the system log, which a Debug build alone writes to	the released app's Connection.swift (Log)
 watch	uniffi	the Rust core, or the Swift over it, in the place of Blood's	bindings/swift/vulti_ffi.swift of the released app
 watch	/rustc/	the Rust core in the place of Blood's	(any Rust library)
+android,wear	com.google.android.gms	Google Play services, by name (decision 132: in neither app)	reports/decisions.md
+android,wear	com/google/android/gms	the same, as a program names its classes	reports/decisions.md

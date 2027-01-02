@@ -52,9 +52,12 @@ fn run_keys(make: bool, aside: str) -> Answer needs { app.device.Disk, app.devic
         let folders = app.device.Disk.strays()
         if !folders.is_empty() { return .OwnKeys { make, known: .Same, software: false, stop: .Elsewhere { folders }, found: .Lost { missing: [] } } }
         // Asked as where a vault is, nothing is made.
-        if (app.device.Disk.updated() || app.device.Disk.read(app.places.HAD).is_some()) && app.device.Disk.names("slots").is_empty() && !app.device.Disk.read(app.stored.NO_VAULT).is_some() {
+        let .Some(orphaned) = app.device.Keys.orphaned() else { return .OwnKeys { make, known: .Same, software: false, stop: .No, found: .Unavailable { status: 4 } } }
+        if orphaned || (app.device.Disk.updated() || app.device.Disk.read(app.places.HAD).is_some()) && app.device.Disk.names("slots").is_empty() && !app.device.Disk.read(app.stored.NO_VAULT).is_some() {
             let found = app.device.Keys.begin(true)
             if found is .Lost { .. } { return .OwnKeys { make, known: .Same, software: false, stop: .Gone, found: move found } }
+            // The store did not answer: not as on a new device either.
+            if orphaned && found != .Ready { return .OwnKeys { make, known: .Same, software: false, stop: .No, found: move found } }
         }
     }
     if !aside.is_empty() && app.device_keys.vault_here() && app.device.Disk.set_aside(aside).is_none() {
