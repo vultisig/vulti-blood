@@ -2988,6 +2988,15 @@ known to the Mac session.** The number is still 26.46 (4422): tell builds apart 
 - **205**, 2027-01-02: `sizes-27-6.md`. The Mac app 19,429,162 bytes (26.9: 103,107,318), 5.3 times smaller; .dmg 12,091,445;
   AutoFill 515,550 (26,714,403). Larger than in 26.9: Safari's extension and the two helpers.
 
+- **219 to 231, the checks on the Mac's builds of 27.9 to 27.11**, 2027-01-02, written down late: the results went by message on the day.
+  Known answers, core built with Apple's clang: on `2d2a42d96` 3,560,799 cases, 0 traps, 631 wrong, all in `quick_store_to_bytes`. The harness did not
+  clear `owner_code`; with that line added, 0 wrong. On `421f6d24d` 24 parts with two seeds, 3,559,886 cases, 0 traps, 0 wrong.
+  Residue: all 15 programs on `2d2a42d96`, its findings sent by message; on `421f6d24d` only `residue_calls`, in 8 pieces, all exit 0: 387 arguments,
+  36 left something, all allowed. The other 14 were not run again on `421f6d24d`. On a Mac `residue_calls` can't hold freed blocks.
+  Objects of `2d2a42d96`: 424 of 424 begin with `cf fa ed fe`. Library 14.3 MB (27.6: 17.0 MB). `harness-quick`, `released.rs`: 4 of 4.
+  Package checks of 27.9, 27.10 and 27.11: 0 found, 0 other faults. 27.11 had no check beyond that one; by its diff the core's library is unchanged.
+  Not run: a whole made-up vault used by 27.9 and then opened by 27.6.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
