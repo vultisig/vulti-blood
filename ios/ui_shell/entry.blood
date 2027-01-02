@@ -242,6 +242,9 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
         if ask is .CameraSettings | .AppSettings {
             if PhoneActions.settings(false) is .Some(sent) { return if sent { .Yes } else { .No } }
         }
+        if ask is .WatchApp {
+            if PhoneActions.watch_app() is .Some(sent) { return if sent { .Yes } else { .No } }
+        }
         if ask is .Site { url } {
             if PhoneActions.request(url, false) is .Some(sent) { return if sent { .Yes } else { .No } }
         }

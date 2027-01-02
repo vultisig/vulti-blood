@@ -11,7 +11,6 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
     private var tasks: [WKWatchConnectivityRefreshBackgroundTask] = []
     private var giving = 0
     private var pending: NSKeyValueObservation?
-    private static var asked = false
 
     func applicationDidFinishLaunching() {
         Self.one = self
@@ -26,9 +25,9 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
         if UserDefaults.standard.stringArray(forKey: helps) != phones { UserDefaults.standard.set(phones, forKey: helps) }
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
         one?.opened()
-        if phones.isEmpty || asked { return }
-        asked = true
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        if phones.isEmpty { WatchModel.one.silent = false; return }
+        // Asks the first time; after that it only says what was chosen, also in the watch's Settings since.
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { yes, _ in Task { @MainActor in if WatchModel.one.silent == yes { WatchModel.one.silent = !yes } } }
     }
 
     enum Opening { case hand, notice(PhoneAsk.Thing), unsaid }

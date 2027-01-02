@@ -2,12 +2,12 @@
 """put.py CHECKOUT      the watch app of a checkout of vultisig/vulti at v26.9 shows its phone's ask while it is closed (decision 114). After watch/project.py and before
 words-watch-local.py --apply; changes text only, and stops when a place is not as it knows it.
 
-NOT IN ANY BUILD YET: which road wakes a real watch is not known (watch/notice-probe). This is for a transfer, an ordinary one or a complication's; the latter needs a complication besides.
+The iPhone sends it as for the watch's face: at once, some fifty times a day, where our complication is on the face, else as an ordinary transfer (watch/face).
 
-What the iPhone sends, by WCSession.transferUserInfo or transferCurrentComplicationUserInfo, and nothing else:
+What it sends, and nothing else:
     {"t": "asks", "id": <a new random text, at most 64 bytes>, "for": "unlock" | "code", "at": <seconds since 1970>}      a person asks here, and the watch app is not reachable
     {"t": "over", "id": <the same>}                                                                                       it is answered, cancelled or given up
-It holds its ask for 45 s (PhoneAsk.holds) and asks over the sealed session once the watch app says that it is in front, as it does today.
+It waits for 40 s from the press; an ask older than 30 s (PhoneAsk.holds) shows nothing, and it asks over the sealed session once the watch app says that it is in front, as it does today.
 
 No file is added, so neither project needs to hear of one: the two parts go to the end of VultiWatchApp.swift."""
 import json, sys
@@ -16,7 +16,7 @@ here = Path(__file__).resolve().parent
 die = lambda s: sys.exit(f"notice: {s}")
 if len(sys.argv) != 2: sys.exit(__doc__)
 at = Path(sys.argv[1]); watch = at / "apple/Watch"
-app, model = (watch / f for f in ("VultiWatchApp.swift", "WatchModel.swift"))
+app, model, home = (watch / f for f in ("VultiWatchApp.swift", "WatchModel.swift", "WatchHome.swift"))
 if "PhoneAsk" in app.read_text(): die("this checkout has it already")
 
 
@@ -52,6 +52,7 @@ new = {
     app: change(app, [("import WatchKit\n", "import UserNotifications\nimport WatchConnectivity\nimport WatchKit\n"),
                       ("    @StateObject private var model = WatchModel()\n", "    @WKApplicationDelegateAdaptor(Called.self) private var called\n    @StateObject private var model = WatchModel.one\n")])
          + (here / "PhoneAsk.swift").read_text() + (here / "Called.swift").read_text(),
+    home: change(home, [("            Line(model.status)\n", "            Line(model.status)\n            if model.silent { Text(tr(\"Notifications are off\")).font(.system(size: 10)).foregroundStyle(.secondary) }\n")]),
     model: change(model, [
         ("    @Published private(set) var helps: [Helps] = []\n", "    /// One for the app, with its window or without.\n    static let one = WatchModel()\n\n    @Published private(set) var helps: [Helps] = []\n"),
         # Woken without its window it reads no share and opens no session: an offer finds no identity (`offered` in CosignWatch.swift ends there; one that is under way
@@ -67,6 +68,8 @@ new = {
     private let may = Shared(Held.nothing)
     /// Opened by a notice, and that is over: nothing more is answered.
     @Published private(set) var ended = false
+    /// The person allowed no notices: the page says it.
+    @Published var silent = false
     private var openings = 0
     private nonisolated static var now: Double { Date().timeIntervalSince1970 }
 

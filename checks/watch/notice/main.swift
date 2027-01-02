@@ -9,7 +9,7 @@ let now = 1_800_000_000.0
 func read(_ m: [String: Any]) -> PhoneAsk? { PhoneAsk.read(m, now: now) }
 var m: [String: Any] = ["t": "asks", "id": "a", "for": "code", "at": now]
 ok("an ask", read(m) == PhoneAsk(id: "a", thing: .code))
-for (k, v) in [("t", "over"), ("t", 1), ("for", "everything"), ("for", ""), ("id", ""), ("id", String(repeating: "x", count: 65)), ("id", 7), ("at", "now"), ("at", Double.nan), ("at", Double.infinity), ("at", -Double.infinity), ("at", now - 30.1), ("at", now + 5.1)] as [(String, Any)] {
+for (k, v) in [("t", "over"), ("t", 1), ("for", "everything"), ("for", ""), ("id", ""), ("id", String(repeating: "x", count: 65)), ("id", 7), ("at", "now"), ("at", Double.nan), ("at", Double.infinity), ("at", -Double.infinity), ("at", now - 45.1), ("at", now + 5.1)] as [(String, Any)] {
     var x = m; x[k] = v; ok("none with \(k) \(v)", read(x) == nil); x[k] = nil; ok("none without \(k)", read(x) == nil)
 }
 m["at"] = now - 30; ok("one of thirty seconds", read(m) != nil); m["at"] = now + 5; ok("a clock a little ahead", read(m) != nil)
@@ -40,7 +40,9 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
     ok("the link is there without a window", WatchModel.made == 1 && c.delegate === called)
     await says(ask()); ok("one that helps nobody shows nothing", c.shown.isEmpty && c.questions == 0)
     Called.helping([]); ok("nobody is asked about notices before there is a phone", c.questions == 0)
-    Called.helping(["Ada's iPhone"]); Called.helping(["Ada's iPhone"]); ok("asked once", c.questions == 1)
+    Called.helping(["Ada's iPhone"]); await settle(); ok("asked with a phone, and allowed: nothing to say", c.questions == 1 && !WatchModel.one.silent)
+    c.yes = false; Called.helping(["Ada's iPhone"]); await settle(); ok("not allowed: the page says it", WatchModel.one.silent)
+    Called.helping([]); ok("nobody to be told of", !WatchModel.one.silent); c.yes = true; Called.helping(["Ada's iPhone"]); await settle(); ok("allowed since", !WatchModel.one.silent)
 
     let t = WKWatchConnectivityRefreshBackgroundTask(); s.hasContentPending = true; c.holds = true
     called.handle([t]); ok("awake while the link has something", t.back == 0)

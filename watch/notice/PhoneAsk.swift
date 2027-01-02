@@ -7,7 +7,7 @@ struct PhoneAsk: Sendable, Equatable {
     enum Thing: String, Sendable { case unlock, code }
     let id: String, thing: Thing
     /// So long the phone holds its ask. An older one shows nothing: nobody waits for it any more.
-    static let holds = 45.0
+    static let holds = 30.0
 
     /// Nil: no ask, or one that is over. `now`: seconds since 1970, as `at`.
     static func read(_ m: [String: Any], now: Double) -> PhoneAsk? {

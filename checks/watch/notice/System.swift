@@ -43,8 +43,8 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     static func current() -> UNUserNotificationCenter { one }
     weak var delegate: UNUserNotificationCenterDelegate?
     /// What is on the watch now; how often the person was asked; and the system's answer to `add`, which a test may hold back.
-    var shown: [UNNotificationRequest] = [], questions = 0, late: [() -> Void] = [], holds = false
-    func requestAuthorization(options: UNAuthorizationOptions, completionHandler: @escaping (Bool, Error?) -> Void) { questions += 1; completionHandler(true, nil) }
+    var shown: [UNNotificationRequest] = [], questions = 0, yes = true, late: [() -> Void] = [], holds = false
+    func requestAuthorization(options: UNAuthorizationOptions, completionHandler: @escaping (Bool, Error?) -> Void) { questions += 1; completionHandler(yes, nil) }
     func add(_ r: UNNotificationRequest, withCompletionHandler done: @escaping (Error?) -> Void) { shown.append(r); if holds { late.append { done(nil) } } else { done(nil) } }
     func removeAllDeliveredNotifications() { shown = [] }
     func removeDeliveredNotifications(withIdentifiers ids: [String]) { shown.removeAll { ids.contains($0.identifier) } }
