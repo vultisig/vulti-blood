@@ -10,6 +10,8 @@ service PhoneActions {
     fn lookups(root: str, ask: app.host.Now) -> Option<app.host.Said>
     /// Whether this build has the right to join a Wi-Fi network (`VultiJoinsWifi` of its Info.plist, by ios/lab/names.py).
     fn joins() -> Option<bool>
+    /// The camera was never asked for: to ask now would bring up the system's question.
+    fn camera_unasked() -> Option<bool>
 }
 
 layer WalkActions: PhoneActions {
@@ -19,6 +21,7 @@ layer WalkActions: PhoneActions {
     fn request(_address: str, _mail: bool) -> Option<bool> { .None }
     fn lookups(_root: str, _ask: app.host.Now) -> Option<app.host.Said> { .None }
     fn joins() -> Option<bool> { .None }
+    fn camera_unasked() -> Option<bool> { .None }
 }
 
 @derive(Copy)
@@ -155,4 +158,5 @@ layer LiveActions: PhoneActions needs { std.Unsafe, std.sys.Fs, std.os.Libc } {
         provide { PhoneClock, ui_shell.cf.Sys, ui_shell.keychain.Sec } { count_said(root, ask) }
     }
     fn joins() -> Option<bool> { provide { ui_shell.app.Mac, ui_shell.cf.Sys } { .Some(ui_shell.app.info("VultiJoinsWifi") == .Some("yes")) } }
+    fn camera_unasked() -> Option<bool> { provide { ui_shell.camera.Av, ui_shell.cf.Sys } { .Some(ui_shell.camera.unasked()) } }
 }

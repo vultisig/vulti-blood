@@ -20,6 +20,8 @@ pub enum Now {
     Has { app: str }
     Finder { path: str }
     CameraSettings
+    /// A phone's: No where the camera was never given, so that to ask for it would bring up the system's question. Nobody is asked by this.
+    CameraMay
     /// The app's own page in the system's settings, where a refused permission is turned on. No: the system has none.
     AppSettings
     /// The code the running camera has seen: Text (SECRET), once; Yes: a passkey sign-in code, once; No. `on`: it looks for
@@ -182,6 +184,7 @@ pub layer Told(table: std.sync.Shared<std.sync.Mutex<Table>>): Host {
         if ask is .Flag { key } { if key == "breachCheck" { return .No } }
         if ask is .CameraView { camera, .. } { let on = camera.is_some(); std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| t.asked.push(if on { "camera view" } else { "camera view out" })) }
         if ask is .CameraSees { on, .. } { return in_view(table, on) }
+        if ask is .CameraMay { return std.sync.Shared.with_mutex<Table, Said>(table, |mut t: Table| -> Said { if t.unasked { .No } else { .Yes } }) }
         if ask is .Phone { on } { std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| t.phones.push(on)) }
         if ask is .PhonePhoto || ask is .CameraShot { .. } { return from_phone(table) }
         if ask is .Pasted { window } {
@@ -202,6 +205,8 @@ pub struct Table {
     asked: Vec<str> = []
     /// The codes held up to the camera, one after another; "passkey" for a passkey sign-in code.
     in_view: Vec<str> = []
+    /// Nobody was asked for the camera yet.
+    unasked: bool = false
     /// Photos taken with the person's iPhone.
     phone: Vec<Vec<u8>> = []
     /// Each time the window was told to take them (true) or no more.
@@ -305,6 +310,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
             .Pasted { .. } => pasted(table)
             .CameraShot { .. } => from_phone(table)
             .Permits => try { .Text { text: std.sys.Fs.read_text("$root/permits")?.trim().clone() } } catch { _ => .No }
+            .CameraMay => if (try { std.sys.Fs.exists("$root/camera-unasked")? } catch { _ => false }) { .No } else { .Yes }
             .Joins => if (try { std.sys.Fs.exists("$root/joins")? } catch { _ => false }) { .Yes } else { .No }
             .Hidden => if (try { std.sys.Fs.exists("$root/hidden")? } catch { _ => false }) { .Yes } else { .No }
             .ByProcessor => if (try { std.sys.Fs.exists("$root/by-processor")? } catch { _ => false }) { .Yes } else { .No }

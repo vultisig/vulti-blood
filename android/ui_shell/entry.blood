@@ -682,7 +682,8 @@ fn Front.shuts(mut f: Front) -> bool {
     if f.shut == 0 { return false }
     if (f.s.in_flow() || app.system.asked(f.s)) && (!f.s.open.there() || f.clock < f.shut + app.auto.LEAVE_MOST * 1000) { return false }
     f.shut = 0
-    if f.s.open.there() && !f.s.locks_next() { f.s.todo.push(.Lock) }
+    // With none open, what a link asked for goes.
+    if (f.s.open.there() || f.s.at_link_page()) && !f.s.locks_next() { f.s.todo.push(.Lock) }
     true
 }
 

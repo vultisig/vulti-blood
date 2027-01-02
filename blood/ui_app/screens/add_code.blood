@@ -19,29 +19,19 @@ fn code_link(mut s: App, link: str) {
 /// How long it waits for what is under way to end. The first run's pages are waited for as long as they take.
 const CODE_WAITS: u64 = 60
 
-/// Taken as if the app's own scanner had read it (`openCode`). Over an open vault a share's alone, as `scanned` has it: a device that answered another's code
-/// then would keep the key share from before.
+/// It gets a page of its own first (screens/link_page.blood), and is then taken as if the app's own scanner had read it (`openCode`). Over an open vault a share's
+/// alone, as `scanned` has it: a device that answered another's code then would keep the key share from before. One that comes while the page is up begins it anew.
 fn take_code_link(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+    link_page_turn(mut s)
     if s.items.code_link.is_empty() { return }
     if app.system.in_first_run(s) { s.items.code_at = s.now; return }
     let late = s.now > s.items.code_at + CODE_WAITS
-    let rests = s.screen is .Locked | .Unlocked | .Scanning && s.sheet == .None && !s.is_reading()
+    let rests = (s.at_link_page() || s.screen is .Locked | .Unlocked | .Scanning) && s.sheet == .None && !s.is_reading()
     if !rests && !late { return }
     let code = move std.mem.replace(mut s.items.code_link, "")
     defer std.text.zeroize(mut code)
-    if late || (s.open.there() && !is_share(code)) { return }
-    if (try code_seen(mut s, code)) is .Err(e) { s.trouble(e) }
-    s.version += 1
-}
-/// With its device's address, or the offer alone.
-fn is_share(code: str) -> bool {
-    if (try { offer_of(code)?.purpose } catch { app.call.Fault { .. } => 0 }) == app.share.SHARE { return true }
-    let b = try { app.call.checked(4096, |mut out| mac.pairing.vb_mac_split_qr(code, mut out))? } catch { _ => return false }
-    defer b.zeroize()
-    let i = mac.wire.In.new(b.view_of()[1..])
-    let .Some(qr) = i.secret() else { return false }
-    defer std.text.zeroize(mut qr)
-    (try { offer_of(qr)?.purpose } catch { app.call.Fault { .. } => 0 }) == app.share.SHARE
+    if late { return }
+    link_page_comes(mut s, code)
 }
 
 /// `receiveOtpauth`. While the vault is locked the code waits in memory for the next unlock.

@@ -128,6 +128,13 @@ fn shown(b: app.items_tests.Bench, purpose: u8) -> str needs { key_shares.Vc, st
 }
 fn title(s: app.App) -> str { if s.screen is .Working { title } { title.clone() } else { s.screen.kind() } }
 
+/// "Continue", once the finger has had its half second.
+fn goes(mut w: app.walk.Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    w.s.items.link_page.came = 0
+    assert w.press("Continue") == ""
+    app.work(mut w.s)
+}
+
 test "a code of Vulti's from the Camera app is taken as one that the app scanned: at rest, once, and over an open vault a share's alone" {
     let b = app.items_tests.bench()?
     defer b.end()
@@ -142,6 +149,8 @@ test "a code of Vulti's from the Camera app is taken as one that the app scanned
         assert w.s.screen == .Unlocked && w.s.error.is_empty() && w.s.items.code_link.is_empty()
         open(mut w, share)
         app.work(mut w.s)
+        assert w.s.screen.kind() == "linkcode" && seen(mut w).contains("take logins that someone shares") && !seen(mut w).contains("The code calls")
+        goes(mut w)
         assert title(w.s) == "Get shared logins?"
         w.s.stop()
         w.s.rest()
@@ -151,7 +160,8 @@ test "a code of Vulti's from the Camera app is taken as one that the app scanned
         assert w.s.screen == .Locked
         open(mut w, code)
         app.work(mut w.s)
-        assert title(w.s) == "Unlock blood test one?" && w.s.items.code_link.is_empty()
+        goes(mut w)
+        assert title(w.s) == "Unlock blood test one?" && w.s.items.code_link.is_empty() && w.s.items.link_page.code.is_empty()
         w.s.stop()
         w.s.rest()
         w.settle()
@@ -166,6 +176,7 @@ test "a code of Vulti's from the Camera app is taken as one that the app scanned
         v.s.sheet = .None
         v.s.rest()
         app.work(mut v.s)
+        goes(mut v)
         assert title(v.s) == "Unlock blood test one?" && v.s.items.code_link.is_empty()
         v.s.stop()
         v.s.rest()
@@ -199,5 +210,68 @@ test "a code of Vulti's from the Camera app is taken as one that the app scanned
         app.work(mut w.s)
         assert w.s.error == "Not a Vulti code" && w.s.screen == .Locked
         w.s.close()
+    }
+}
+
+test "a code by a link has its own page first: the same whatever is here, deaf at first and after another code, and gone with its code by every way out" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (unlock, pair, add) = (shown(b, app.pair.UNLOCK)?, shown(b, app.pair.PAIR)?, shown(b, app.pair.ADD)?)
+        let w = app.items_tests.opened()?
+        w.send(.Lock)
+        w.settle()
+        let pages: Vec<str> = []
+        for (code, says) in [(unlock.clone(), "Whoever has that device can then read it."), (pair.clone(), "set up a new vault"), (add, "add this device to a vault")] {
+            open(mut w, code)
+            app.work(mut w.s)
+            let t = seen(mut w)
+            assert has(t, "AXHeading Open this code?") && t.contains(says) && t.contains("The code calls the vault “blood test one”.") && has(t, "AXButton Not now") && has(t, "AXButton Continue") && !t.contains("VULTI1")
+            pages.push(t)
+            // Nobody is asked for a check yet, and nothing is under way.
+            assert !w.s.is_running("sharing") && !w.s.flow.on() && w.s.asks.is_empty() && app.layout.everywhere(mut w) == ""
+            assert w.press("Not now") == "" && w.s.screen == .Locked && w.s.items.link_page.code.is_empty()
+            app.work(mut w.s)
+            assert w.s.screen == .Locked && !w.s.is_running("sharing")
+        }
+        // With another vault beside it, with none at all, and for a name that is nowhere: to the letter.
+        for n in 0..2u64 {
+            let (had, vaults) = (w.s.has_main, w.s.vaults)
+            if n == 0 { w.s.vaults.other = 4 } else { w.s.has_main = false }
+            open(mut w, unlock)
+            app.work(mut w.s)
+            assert seen(mut w) == pages[0]
+            w.send(.Escape)
+            assert w.s.screen == .Locked && w.s.items.link_page.code.is_empty()
+            w.s.has_main = had
+            w.s.vaults = vaults
+        }
+        // A press that was on its way: nothing. After another code came, nothing again, and then what goes is the new one.
+        open(mut w, pair)
+        app.work(mut w.s)
+        assert w.press("Continue") == "" && !w.s.items.link_page.go
+        w.s.items.link_page.came = 0
+        open(mut w, unlock)
+        app.work(mut w.s)
+        assert w.press("Continue") == "" && !w.s.items.link_page.go && seen(mut w) == pages[0]
+        app.work(mut w.s)
+        assert w.s.screen.kind() == "linkcode" && !w.s.is_running("sharing")
+        goes(mut w)
+        assert title(w.s) == "Unlock blood test one?"
+        w.s.stop()
+        w.s.rest()
+        w.settle()
+        // Its time, a Lock, another page and the app's end take it.
+        for n in 0..5u64 {
+            open(mut w, unlock)
+            app.work(mut w.s)
+            assert !w.s.items.link_page.code.is_empty() && w.s.ticks()
+            match n { 0 => w.s.items.link_page.since -= app.CODE_WAITS + 1, 1 => w.s.todo.push(.Lock), 2 => w.s.screen = .Hosting, 3 => w.s.left_page(), _ => w.s.end_app() }
+            if n < 3 { app.work(mut w.s) }
+            assert w.s.items.link_page.code.is_empty() && w.s.screen.kind() != "linkcode" && w.s.error.is_empty() && !w.s.is_running("sharing")
+            w.s.rest()
+        }
+        // The name is somebody else's: cut, and without what would turn or break the line.
+        assert app.bots.clean("a\u{202e}b\nc${std.text.repeat("x", 99)}", 64).len() == 64
     }
 }

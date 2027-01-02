@@ -137,6 +137,13 @@
   "The backup wasn't written: a file couldn't be read. Vulti will try again.": "De back-up is niet geschreven: een bestand kon niet worden gelezen. Vulti probeert het opnieuw.",
   "Vulti can't check what was saved there. Choose another place.": "Vulti kan niet controleren wat daar is bewaard. Kies een andere plek.",
   "It's not there any more. If you moved it, delete it there.": "Het staat er niet meer. Als je het hebt verplaatst, verwijder het dan op de nieuwe plek.",
+  "Open this code?": "Deze code openen?",
+  "It asks this device to open a vault on another device. Whoever has that device can then read it.": "Deze vraagt dit apparaat een kluis op een ander apparaat te openen. Wie dat apparaat heeft, kan hem dan lezen.",
+  "It asks this device to set up a new vault together with another device.": "Deze vraagt dit apparaat om samen met een ander apparaat een nieuwe kluis in te stellen.",
+  "It asks to add this device to a vault.": "Deze vraagt om dit apparaat aan een kluis toe te voegen.",
+  "It asks this device to take logins that someone shares.": "Deze vraagt dit apparaat logins aan te nemen die iemand deelt.",
+  "The code calls the vault “{0}”.": "De code noemt de kluis ‘{0}’.",
+  "A link from outside Vulti brought it. Go on only if you have just scanned this code yourself, from a screen in front of you.": "Een link van buiten Vulti heeft hem gebracht. Ga alleen verder als je deze code zojuist zelf hebt gescand, van een scherm voor je.",
   "A cloud folder may still have it in its trash.": "Een cloudmap kan het nog in de prullenbak hebben.",
   "A cloud folder may still have it under Recently Deleted.": "Een cloudmap kan het nog onder Recent verwijderd hebben.",
   "{0} is still there. Delete it in Files yourself, also under Recently Deleted.": "{0} is er nog. Verwijder het zelf in Bestanden, ook onder Recent verwijderd.",
@@ -217,5 +224,7 @@
   "It helps you unlock while it's near": "Het helpt je ontgrendelen zolang het in de buurt is",
   "Declined on your watch": "Geweigerd op je horloge",
   "On the watch, press Stop.": "Druk op het horloge op ‘Stop’.",
-  "Or scan your code": "Of scan je code"
+  "Or scan your code": "Of scan je code",
+  "Allow camera": "Camera toestaan",
+  "To scan it here, let Vulti use the camera.": "Laat Vulti de camera gebruiken om de code hier te scannen."
 }

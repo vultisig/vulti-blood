@@ -62,6 +62,7 @@ const OVER: i32 = 44
 const HANDED: i32 = 45
 const LENT: i32 = 46
 const LET_GO: i32 = 64
+const CAMERA_MAY: i32 = 65
 const CARDS_ARE: i32 = 47
 const FELT: i32 = 48
 const CAMERA_CURRENT: i32 = 49
@@ -565,6 +566,7 @@ pub layer Handset(at: std.sync.Shared<std.sync.Mutex<app.released.Place>>, desk:
             .LetGo => yes(asked(LET_GO, [], []).is_some())
             .Permits => told(PERMITS, [], [])
             .Joins => .Yes
+            .CameraMay => yes(asked(CAMERA_MAY, [], []).is_some())
             .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Hidden | .ByProcessor | .Tongue => .No
         }
     }

@@ -213,6 +213,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
     }
     fn now(ask: app.host.Now) -> app.host.Said {
         if ask is .Joins { if PhoneActions.joins() is .Some(can) { return if can { .Yes } else { .No } } }
+        if ask is .CameraMay { if PhoneActions.camera_unasked() is .Some(new) { return if new { .No } else { .Yes } } }
         if ask is .Permits { return .Text { text: "network person fill codes" } }
         if media is .Some(q) {
             if !scripted && ask is .Remind { oldest, now, body } {

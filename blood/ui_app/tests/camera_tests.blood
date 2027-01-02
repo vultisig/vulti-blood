@@ -208,7 +208,7 @@ test "the camera's sheet lies well in every window, with its picture, without on
         for (what, form) in [(app.Scan.Setup, 0u8), (.Wifi, 1), (.Transfer, 2)] {
             match form { 0 => w.send(.Add), 1 => w.send(.AddItem { kind: item.WIFI }), _ => w.send(.Items { msg: .Ask { sheet: .ImportCodes } }) }
             w.send(.Items { msg: .Scan { what } })
-            for no in [app.NoEye.None, .NotAllowed, .NotFound] { for passkey in [false, true] { for at in app.layout.windows() { for z in app.layout.zooms() {
+            for no in [app.NoEye.None, .NotAllowed, .NotFound, .NotAsked] { for passkey in [false, true] { for at in app.layout.windows() { for z in app.layout.zooms() {
                 w.s.items.eye.no = no
                 w.s.items.eye.passkey = passkey
                 app.layout.size(mut w, at.0 / z, at.1 / z)
@@ -317,7 +317,7 @@ test "the Scan page has the camera while it is up: a passkey code is only told o
             held(table, "passkey")
             app.work(mut w.s)
             assert seen(mut w).contains(if w.s.words.os == .Linux || w.s.words.os == .Windows { "That's a passkey sign-in code. Scan it with your phone's Camera app, then choose Vulti." } else { "That's a passkey sign-in code. Scan it with your iPhone's Camera app, then choose Vulti." }) && w.s.screen == .Scanning && told(table) == ""
-            for no in [app.NoEye.None, .NotAllowed, .NotFound] { for passkey in [false, true] {
+            for no in [app.NoEye.None, .NotAllowed, .NotFound, .NotAsked] { for passkey in [false, true] {
                 w.s.items.eye.no = no
                 w.s.items.eye.passkey = passkey
                 assert app.layout.everywhere(mut w) == ""
@@ -332,6 +332,58 @@ test "the Scan page has the camera while it is up: a passkey code is only told o
         }
     }
 }
+
+test "a phone's Scan page that another device opened does not ask for the camera where it was never given: its button does; given, or opened by a press, it comes as ever; and a code by a link goes first" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        for n in 0..12u64 {
+            let (unasked, by_hand) = (n & 1 == 0, n & 2 != 0)
+            let os: app.os.Os = if n < 4 { .Ios } else if n < 8 { .Android } else { .Mac }
+            never_given(table, unasked)
+            let s = app.App.new(app.words.Words.english())
+            s.words.os = os
+            s.screen = .Locked
+            let w = app.walk.Walk.new(move s, "")
+            app.work(mut w.s)
+            let _ = told(table)
+            if by_hand { assert w.press("Scan") == "" } else {
+                // While a code that came by a link waits for its page, no Scan page comes up.
+                w.s.items.code_link = "VULTI1:waits"
+                assert w.s.items.scans.heard(asks(), w.s.now) is .Some(.Asked)
+                w.s.pass_scans()
+                assert w.s.screen == .Locked && w.s.items.scans.opened.is_empty()
+                w.s.items.code_link = ""
+            }
+            for _ in 0..3 { app.work(mut w.s) }
+            w.settle()
+            assert w.s.screen == .Scanning && by_hand == w.s.items.scans.opened.is_empty()
+            let t = seen(mut w)
+            if os == .Mac || by_hand || !unasked { assert told(table) == "camera" && w.s.items.eye.no == .None && !t.contains("Allow camera") }
+            else {
+                assert told(table) == "" && w.s.items.eye.no == .NotAsked && has(t, "AXButton Allow camera") && t.contains("To scan it here, let Vulti use the camera.")
+                assert app.layout.everywhere(mut w) == ""
+                // One that was on its way to another opening asks nothing.
+                w.send(.Items { msg: .CameraAllow { turn: w.s.items.eye.turn + 1 } })
+                for _ in 0..3 { app.work(mut w.s) }
+                assert told(table) == "" && w.s.items.eye.no == .NotAsked
+                // No: as ever. Then it is pressed for, once.
+                assert w.press("Allow camera") == ""
+                assert w.s.items.eye.no == .None
+                for _ in 0..3 { app.work(mut w.s) }
+                assert told(table) == "camera" && !seen(mut w).contains("Allow camera")
+            }
+            w.send(.Done)
+            for _ in 0..3 { app.work(mut w.s) }
+            assert w.s.screen == .Locked && w.s.items.eye.to == .Nothing && w.s.items.eye.no == .None
+            w.s.close()
+        }
+    }
+}
+fn never_given(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, yes: bool) { std.sync.Shared.with_mutex<app.host.Table, ()>(t, |mut t: app.host.Table| { t.unasked = yes }) }
+fn asks() -> app.link.In { try { app.link.read(std.bytes.of_str("{\"t\":\"scan_ask\",\"id\":\"a\",\"for\":\"unlock\",\"by\":\"Mac A\",\"left\":120}"))? } catch { app.call.Fault { .. } => app.link.In {} } }
 
 test "a key's check has the camera on a page of its own: Cancel and Escape go back to the check, another code says so there, the key's asks for its passphrase; also for a lost device and a restored vault" {
     let b = app.items_tests.bench()?

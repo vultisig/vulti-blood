@@ -62,17 +62,21 @@ A code of Vulti's that the phone's Camera app reads is an address,
 `https://vulti.org/c#...`. iOS opens the app at it if the build has the
 right to that site (`ios/lab/names.py`: only under the released name) and
 the site's file names the app. main.m gives it to Blood as it gives a
-setup link; `link_opened` takes it as if the app had scanned it, waits a
-minute for what is under way, and beside an open vault takes a share's
-code alone. Join on a Wi-Fi network's page (`join_ios.blood`) needs a
+setup link; `link_opened` waits a minute for what is under way, and beside
+an open vault takes a share's code alone. The code gets a page of its own
+(`screens/link_page.blood`); after Continue it goes as if the app had
+scanned it. Join on a Wi-Fi network's page (`join_ios.blood`) needs a
 right too; without it `VultiJoinsWifi` is not in Info.plist and there is
-no button. Neither was seen on iOS yet.
+no button. Both were seen in the simulator, before that page was there;
+neither on an iPhone yet.
 
 iOS keeps the window session of an app that had this id before, with that
 app's delegate in it, and brings it back at the start. `adopt` in main.m
 then gives the scene ours, once, and leaves the session as it is kept. A
-link that started the app is lost in that case; one that comes while it
-runs is not. check/window.sh runs the scene's code on Linux against a made
+link that started the app is nowhere to be had in that case (no launch
+options, the delegate is SwiftUI's); one that comes while it runs is not
+lost. Swiped away once in the app switcher, the app gets a session of ours
+for good: that swipe is a step of the install. check/window.sh runs the scene's code on Linux against a made
 up UIKit, with broken copies.
 
 The iOS scene requests a longer display timeout while a device-transfer
@@ -244,6 +248,10 @@ revocation and an unavailable iCloud provider. Verify no second copy
 appears, and that a failed replacement leaves the previous file intact.
 
 ### Live QR scan
+
+A Scan page that another device of the vault opened does not bring up iOS's
+question for the camera where it was never answered: it shows "Allow camera",
+and that press asks (`camera_unasked`). Opened by a press, it asks at once.
 
 The phone uses the shared Blood scanner and Vision delegate. AVFoundation
 permission, startup and shutdown run off the main thread. The preview layer

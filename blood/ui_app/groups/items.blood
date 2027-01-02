@@ -86,9 +86,12 @@ pub enum Msg {
     // Codes from a file.
     LinkTo { id: str }
     LinkNew
+    /// "Continue" on the page of a code that came by a link.
+    LinkGo
     Scan { what: app.Scan }
     /// "Choose image" on the camera's sheet, and Open Camera Settings.
     ScanPicture { what: app.Scan }
+    CameraAllow { turn: u64 }
     CameraSettings { turn: u64 }
     /// Get pressed, let go (`on`: over it), and held for half a second, of which press.
     GetDown
@@ -187,8 +190,12 @@ pub enum Answer {
 }
 
 /// A screen in place of the home or the list: the group has none.
-@derive(Eq) pub enum Screen { Nothing }
-pub fn Screen.kind(s: Screen) -> str { match s { .Nothing => "nothing" } }
+@derive(Eq) pub enum Screen {
+    Nothing
+    /// What a code that came by a link asks for (screens/link_page.blood).
+    LinkCode
+}
+pub fn Screen.kind(s: Screen) -> str { match s { .Nothing => "nothing", .LinkCode => "linkcode" } }
 
 /// What needs the core or the device: one function each in work_items.blood.
 pub enum Do {
@@ -214,6 +221,7 @@ pub enum Do {
     ShowCode
     CloseCode
     CodePicked
+    CameraMay { turn: u64 }
     CameraSettings { turn: u64 }
     Shutter { turn: u64 }
     PasteCode
@@ -356,6 +364,8 @@ pub struct State {
     /// A code of Vulti's that the Camera app opened the app with, until it is taken; and since when. SECRET: the offer's secret is in it.
     code_link: str = ""
     code_at: u64 = 0
+    /// And the page of one that was taken.
+    link_page: app.LinkPage = app.LinkPage {}
     style_read: bool = false
     /// The session whose unlock has been noted.
     noted: u64 = 0
@@ -404,6 +414,8 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .GetUp { on } => { if std.mem.replace(mut s.items.pressing, false) && on { app.get_pressed(mut s, false); app.back_to_get(mut s, mut c) }; return }
         .GetHeld { n } => { if n == s.items.press && std.mem.replace(mut s.items.pressing, false) { app.get_pressed(mut s, true); app.back_to_get(mut s, mut c) }; return }
         .Join { id } => { app.join_wifi(mut s, id); return }
+        .LinkGo => { app.link_go(mut s); return }
+        .CameraAllow { turn } => { app.eye_allow(mut s, turn); return }
         .PasteCode => { if s.can_paste_code() { s.todo.push(.Items { work: .PasteCode }) }; return }
         .ShowFound => { if !s.open.there() && s.sheet == .None && s.found_wifi() { s.sheet = .Items { sheet: .WifiCode { id: "" } } }; return }
         _ => ()
@@ -483,7 +495,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .PlaceCode { at, id } => app.choose_place(mut s, at, id),
         .ScanStill { what, turn } => app.scan_still(mut s, what, turn),
         .ToEdit { at } => s.items.covered.retain { x => x != at },
-        .ShowCode | .CloseCode | .CopyCode | .Settled | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound | .Join { .. } | .PasteCode | .NoSearch | .Typing { .. } | .NoGet => ()
+        .ShowCode | .CloseCode | .CopyCode | .Settled | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound | .Join { .. } | .LinkGo | .CameraAllow { .. } | .PasteCode | .NoSearch | .Typing { .. } | .NoGet => ()
     }
 }
 
@@ -520,6 +532,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .CodePicked => app.code_picked(mut s),
         .GetDecoy => s.look_up(true),
         .CameraSettings { turn } => app.open_camera_settings(mut s, turn),
+        .CameraMay { turn } => app.eye_may(mut s, turn),
         .Shutter { turn } => app.shutter(mut s, turn)?,
         .PasteCode => app.paste_code(mut s)?,
         // `App.hear` of this turn does it.
@@ -808,6 +821,7 @@ pub fn close(mut s: app.App) {
     app.eye_close(mut s)
     let eye = move std.mem.replace(mut s.items.eye, app.Eye {})
     let phone = s.items.phone
+    app.drop_link_page(mut s)
     app.forget_join(mut s)
     let wifi = move std.mem.replace(mut s.items.wifi, app.WifiJoin {})
     // Whatever is still asked is of a vault that is gone.
@@ -848,7 +862,7 @@ pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink
     }
 }
 
-pub fn draw_screen(_s: app.App, mut _v: ui.View<app.Msg>, _t: Screen, _c: app.look.Ink) { }
+pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.Ink) { if t == .LinkCode { app.draw_link_page(s, mut v, c) } }
 
 /// What the group asked the system for (`App.ask`), so that the answer finds its way.
 pub enum Wanted {

@@ -642,6 +642,7 @@ pub fn App.t(s: App, en: str) -> str { s.words.t(en) }
 
 /// Back to the home screen: every key that is not a saved vault's, wiped.
 pub fn App.stop(mut s: App) {
+    drop_link_page(mut s)
     s.incoming.reading = false
     s.let_key = true
     s.let_go_alone(std.mem.replace(mut s.alone, app.keys.Alone.none()))
@@ -1432,6 +1433,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             else if !s.path.is_empty() { s.up() }
             else if s.words.os == .Android && s.screen == .Locked && s.using_get() { s.end_get(mut c) }
             else if s.finding || !s.fields[SEARCH].value.is_empty() { s.end_search(mut c) }
+            else if s.at_link_page() { turned(mut s, .Done, mut c) }
         }
 
         .Menu { which } => {
@@ -1730,7 +1732,7 @@ fn App.run_steps(s: App) -> u64 {
 pub fn App.left_page(mut s: App) {
     if s.open.there() { return }
     // What the code or the key was asked for goes too, as with Cancel.
-    let asks = if s.screen is .System { screen } { screen is .CodeOpen { .. } } else { false }
+    let asks = if s.screen is .System { screen } { screen is .CodeOpen { .. } } else { s.at_link_page() }
     if asks { app.system.wrist_done(mut s); s.stop(); s.rest(); return }
     match s.screen {
         .Scanning | .KeyOpen | .EmergencyOpen { .. } | .Failed { .. } | .Finished { .. } | .VaultName { .. } | .NoSuchVault | .EmergencyForm | .CheckKey { .. } | .CheckScan => { app.system.wrist_done(mut s); s.stop(); s.rest() }

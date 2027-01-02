@@ -379,6 +379,10 @@ the Android settings request and reply. If the system cannot open app
 settings, the scanner shows an error. Dismiss it to retry without
 starting a new scan.
 
+A Scan page that another device of the vault opened does not bring up
+Android's question for the camera: it shows "Allow camera", and that
+press asks. `tests/camera-may.sh` checks that the lookup asks nobody.
+
 On a narrow screen the scanner's permission notice grows with its text and the form controls stack. Check
 the camera in split view with large text and a long translation. Deny
 permission, confirm Open Camera Settings is fully visible after scrolling,

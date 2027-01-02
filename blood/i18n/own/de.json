@@ -137,6 +137,13 @@
   "The backup wasn't written: a file couldn't be read. Vulti will try again.": "Das Backup wurde nicht geschrieben: Eine Datei konnte nicht gelesen werden. Vulti versucht es erneut.",
   "Vulti can't check what was saved there. Choose another place.": "Vulti kann nicht prüfen, was dort gesichert wurde. Wähle einen anderen Ort.",
   "It's not there any more. If you moved it, delete it there.": "Die Datei ist nicht mehr dort. Falls du sie verschoben hast, lösche sie am neuen Ort.",
+  "Open this code?": "Diesen Code öffnen?",
+  "It asks this device to open a vault on another device. Whoever has that device can then read it.": "Er bittet dieses Gerät, einen Tresor auf einem anderen Gerät zu öffnen. Wer jenes Gerät hat, kann ihn dann lesen.",
+  "It asks this device to set up a new vault together with another device.": "Er bittet dieses Gerät, mit einem anderen Gerät einen neuen Tresor einzurichten.",
+  "It asks to add this device to a vault.": "Er bittet darum, dieses Gerät zu einem Tresor hinzuzufügen.",
+  "It asks this device to take logins that someone shares.": "Er bittet dieses Gerät, Logins anzunehmen, die jemand teilt.",
+  "The code calls the vault “{0}”.": "Der Code nennt den Tresor „{0}“.",
+  "A link from outside Vulti brought it. Go on only if you have just scanned this code yourself, from a screen in front of you.": "Ein Link von außerhalb von Vulti hat ihn gebracht. Mach nur weiter, wenn du diesen Code gerade selbst von einem Bildschirm vor dir gescannt hast.",
   "A cloud folder may still have it in its trash.": "Ein Cloud-Ordner hat sie vielleicht noch in seinem Papierkorb.",
   "A cloud folder may still have it under Recently Deleted.": "Ein Cloud-Ordner hat sie vielleicht noch unter „Zuletzt gelöscht“.",
   "{0} is still there. Delete it in Files yourself, also under Recently Deleted.": "{0} ist noch da. Lösche die Datei selbst in „Dateien“, auch unter „Zuletzt gelöscht“.",
@@ -217,5 +224,7 @@
   "It helps you unlock while it's near": "Sie hilft dir beim Entsperren, solange sie in der Nähe ist",
   "Declined on your watch": "Auf deiner Uhr abgelehnt",
   "On the watch, press Stop.": "Drücke auf der Uhr „Beenden“.",
-  "Or scan your code": "Oder scanne deinen Code"
+  "Or scan your code": "Oder scanne deinen Code",
+  "Allow camera": "Kamera erlauben",
+  "To scan it here, let Vulti use the camera.": "Um ihn hier zu scannen, erlaube Vulti, die Kamera zu verwenden."
 }

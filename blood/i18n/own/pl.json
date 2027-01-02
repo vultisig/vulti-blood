@@ -137,6 +137,13 @@
   "The backup wasn't written: a file couldn't be read. Vulti will try again.": "Kopia zapasowa nie została zapisana: nie udało się odczytać pliku. Vulti spróbuje ponownie.",
   "Vulti can't check what was saved there. Choose another place.": "Vulti nie może sprawdzić, co tam zapisano. Wybierz inne miejsce.",
   "It's not there any more. If you moved it, delete it there.": "Pliku już tam nie ma. Jeśli został przeniesiony, usuń go w nowym miejscu.",
+  "Open this code?": "Otworzyć ten kod?",
+  "It asks this device to open a vault on another device. Whoever has that device can then read it.": "Prosi to urządzenie o otwarcie sejfu na innym urządzeniu. Kto ma tamto urządzenie, będzie mógł go odczytać.",
+  "It asks this device to set up a new vault together with another device.": "Prosi to urządzenie o utworzenie nowego sejfu razem z innym urządzeniem.",
+  "It asks to add this device to a vault.": "Prosi o dodanie tego urządzenia do sejfu.",
+  "It asks this device to take logins that someone shares.": "Prosi to urządzenie o przyjęcie loginów, które ktoś udostępnia.",
+  "The code calls the vault “{0}”.": "Kod nazywa sejf „{0}”.",
+  "A link from outside Vulti brought it. Go on only if you have just scanned this code yourself, from a screen in front of you.": "Przyniósł go link spoza Vulti. Kontynuuj tylko wtedy, gdy ten kod został przed chwilą zeskanowany przez ciebie z ekranu, który masz przed sobą.",
   "A cloud folder may still have it in its trash.": "Folder w chmurze może go jeszcze mieć w koszu.",
   "A cloud folder may still have it under Recently Deleted.": "Folder w chmurze może go jeszcze mieć w Ostatnio usuniętych.",
   "{0} is still there. Delete it in Files yourself, also under Recently Deleted.": "Plik {0} nadal tam jest. Usuń go samodzielnie w aplikacji Pliki, także z Ostatnio usuniętych.",
@@ -220,5 +227,7 @@
   "It helps you unlock while it's near": "Pomaga odblokować sejf, gdy jest blisko",
   "Declined on your watch": "Odrzucono na zegarku",
   "On the watch, press Stop.": "Na zegarku naciśnij „Przestań”.",
-  "Or scan your code": "Albo zeskanuj swój kod"
+  "Or scan your code": "Albo zeskanuj swój kod",
+  "Allow camera": "Zezwól na użycie kamery",
+  "To scan it here, let Vulti use the camera.": "Aby zeskanować go tutaj, pozwól Vulti używać kamery."
 }

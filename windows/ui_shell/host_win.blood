@@ -154,7 +154,7 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
             // The browsers that are here and the extension fits: no question of Windows', the steps of each.
             .Permits => .Text { text: "browsers" }
             .AppSettings => .No
-            .Joins => .Yes
+            .Joins | .CameraMay => .Yes
             .Hidden => if Win32.sight(bell) != 0 { .Yes } else { .No }
             .ByProcessor => if Win32.by_processor() != 0 { .Yes } else { .No }
             .Pasted { .. } => app.device.pasted()

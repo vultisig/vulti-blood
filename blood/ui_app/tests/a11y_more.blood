@@ -1,7 +1,8 @@
 /// More screens for a11y_tests.blood, whose window and vault these are.
 namespace app.a11y_more
 
-pub const MORE: [(str, str, str); 39] = [
+pub const MORE: [(str, str, str); 41] = [
+    ("a code by a link", "B", "link_page"), ("Scan, the camera never given", "B", "camera")
     ("Sharing, another account", "D", "d_accounts"), ("what another account offers", "D", "d_accounts")
     ("Export emergency key", "D", "d_export"), ("Export emergency key, a code", "D", "d_export"), ("Export emergency key, typed", "D", "d_export"), ("a new key's code", "D", "d_export"), ("making a new key", "D", "d_export"), ("Settings, a co-signer", "D", "d_cosign"), ("Remove a co-signer", "D", "d_cosign"), ("Remove a co-signer, its key", "D", "d_export"), ("a bot asks for logins", "D", "d_bots"), ("what a bot always gets", "D", "d_bots"), ("what a bot has now", "D", "d_bots"), ("Add Vulti to a browser", "D", "d_browsers"), ("a help page", "D", "d_docs")
     ("a site's code to the camera", "B", "camera"), ("a site's code, no leave for the camera", "B", "camera"), ("a site's code, a passkey's in view", "B", "camera"), ("transfer codes to the camera", "B", "camera"), ("a network's code to the camera", "B", "camera"), ("a new note", "B", "d_note"), ("a note", "B", "d_note"), ("a note's menu", "B", "d_note"), ("Reused passwords", "B", "health"), ("Weak passwords", "B", "health"), ("the same password", "B", "health"), ("Delete a folder", "B", "folders"), ("Rename a folder", "B", "folders")
@@ -86,6 +87,8 @@ pub fn bring(mut w: app.walk.Walk, name: str, login: str) -> str needs { app.dev
         }
         "Delete a folder" => { let why = w.press("Files"); w.send(.Items { msg: .Ask { sheet: .AskFolder { path: "Taxes" } } }); return why }
         "Rename a folder" => { let why = w.press("Files"); w.send(.Items { msg: .Ask { sheet: .Rename { path: "Taxes" } } }); return why }
+        "Scan, the camera never given" => { closed(mut w); w.s.screen = .Scanning; w.s.items.eye.to = .Way; w.s.items.eye.no = .NotAsked }
+        "a code by a link" => { closed(mut w); w.s.items.link_page = app.LinkPage { code: "VULTI1:test", purpose: app.pair.UNLOCK, name: "A rather long name of a vault", since: w.s.now }; w.s.screen = .Items { screen: .LinkCode } }
         "a share code" => { w.s.words.os = .Mac; w.s.sharing.share.step = .Code; w.s.sharing.share.side.qr = "https://vulti.org/c#VULTI1:test"; w.s.screen = .Sharing { screen: .ShareCode } }
         "Share with a person" => w.s.screen = .Sharing { screen: .ShareAsk { name: "Eve" } }
         "sharing under way" => { w.s.sharing.sending = .Some(app.share.Sending { name: "Eve", receiving: true, done: 2, total: 5 }); w.s.screen = .Sharing { screen: .Share } }

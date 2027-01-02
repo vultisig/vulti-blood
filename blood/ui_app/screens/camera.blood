@@ -22,7 +22,11 @@ namespace app
 fn For.still(f: For) -> bool { f == .Shot || f == (For.Form { what: .Card }) || f == (For.Form { what: .Id }) }
 
 /// Why there is no picture (`notAllowed` of the Swift).
-@derive(Copy, Eq) pub enum NoEye { None, NotAllowed, NotFound }
+@derive(Copy, Eq) pub enum NoEye {
+    None, NotAllowed, NotFound
+    /// A phone that was never let have it, on a Scan page that another device opened: the person is asked when they press for it.
+    NotAsked
+}
 
 pub struct Eye {
     to: For = .Nothing
@@ -96,8 +100,25 @@ pub fn eye_wake(mut s: App) {
 /// The camera runs as long as the Scan page, or the one of a key's check, is up in its window: it opens and closes with it, however that came on or went.
 fn eye_of_scan(mut s: App) {
     let up = (s.screen == .Scanning || s.screen == .CheckScan) && s.window && !s.items.scans.suspended
-    if up && s.items.eye.to == .Nothing { eye_open(mut s, .Way) }
+    if up && s.items.eye.to == .Nothing {
+        // Nobody here pressed for this page, so the system's question does not come up by itself either (`eye_may`).
+        if s.words.os.phone() && !s.items.scans.opened.is_empty() {
+            s.items.eye.to = .Way
+            s.todo.push(.Items { work: .CameraMay { turn: s.items.eye.turn } })
+        } else { eye_open(mut s, .Way) }
+    }
     if !up && s.items.eye.to == .Way { eye_close(mut s) }
+}
+
+fn eye_may(mut s: App, turn: u64) needs { app.host.Host } {
+    if turn != s.items.eye.turn || s.items.eye.to != .Way { return }
+    if app.host.Host.now(.CameraMay) is .No { s.items.eye.no = .NotAsked; s.version += 1 } else { eye_ask(mut s) }
+}
+/// "Allow camera".
+fn eye_allow(mut s: App, turn: u64) {
+    if turn != s.items.eye.turn || s.items.eye.to != .Way || s.items.eye.no != .NotAsked || !s.window || s.asked_over() { return }
+    s.items.eye.no = .None
+    eye_ask(mut s)
 }
 
 fn camera_came(mut s: App, turn: u64, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
@@ -198,6 +219,7 @@ fn scan_open(mut s: App, what: Scan) {
 }
 
 fn camera_problem(s: App) -> str {
+    if s.items.eye.no == .NotAsked { return s.t("To scan it here, let Vulti use the camera.") }
     s.t(if s.items.eye.no == .NotAllowed { "Vulti is not allowed to use the camera. Allow it in System Settings, then open this again." } else { "No camera found." })
 }
 
@@ -217,12 +239,12 @@ fn phone_camera_action(mut v: ui.View<Msg>, key: str, label: str, on: bool, ios:
 /// A narrow camera frame cannot fit a translated notice and its action.
 /// Let the enclosing page scroll the full notice, keeping the live frame
 /// at its original aspect ratio whenever a camera is available.
-fn phone_camera_notice(mut v: ui.View<Msg>, why: str, settings: str, turn: u64, ios: bool, w: f32, h: f32, radius: f32, link: ui.Color) {
+fn phone_camera_notice(mut v: ui.View<Msg>, why: str, settings: str, move msg: Msg, ios: bool, w: f32, h: f32, radius: f32, link: ui.Color) {
     let black = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0, 1.0)), radius })
     v.col("camera", ui.Box { style: black, w: .Fixed { pt: w }, h: .Hug, min_h: h, justify: .Center, pad: ui.Insets.all(12.0) }) { mut v =>
         app.look.middle(mut v, "why", why, 14.0, ui.FACE_REGULAR, ui.Color.from_rgb(0xFFFFFF, 1.0))
         if !settings.is_empty() {
-            phone_camera_action(mut v, "settings", settings, true, ios, link, .None, .Items { msg: .CameraSettings { turn } })
+            phone_camera_action(mut v, "settings", settings, true, ios, link, .None, move msg)
         }
     }
 }
@@ -232,8 +254,9 @@ fn phone_camera_notice(mut v: ui.View<Msg>, why: str, settings: str, turn: u64, 
 fn draw_eye(s: App, mut v: ui.View<Msg>, w: f32, h: f32, radius: f32) {
     let e = s.items.eye
     if e.no != .None && s.words.os.phone() {
-        let settings = if e.no == .NotAllowed && s.words.os.camera_settings() { s.t("Open Camera Settings") } else { "" }
-        phone_camera_notice(mut v, camera_problem(s), settings, e.turn, s.words.os == .Ios, w, h, radius, app.look.ink(true).primary)
+        let asks = e.no == .NotAsked
+        let settings = if asks { s.t("Allow camera") } else if e.no == .NotAllowed && s.words.os.camera_settings() { s.t("Open Camera Settings") } else { "" }
+        phone_camera_notice(mut v, camera_problem(s), settings, .Items { msg: if asks { .CameraAllow { turn: e.turn } } else { .CameraSettings { turn: e.turn } } }, s.words.os == .Ios, w, h, radius, app.look.ink(true).primary)
         return
     }
     let white = ui.Color.from_rgb(0xFFFFFF, 1.0)

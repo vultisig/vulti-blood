@@ -179,6 +179,9 @@ pub linear struct Scan { priv session: ui_shell.cf.Own, priv output: ui_shell.cf
 /// Whether the person has let this app have the camera. Asks nothing.
 pub fn allowed() -> bool needs { Av, ui_shell.cf.Sys } { media_status() == ALLOWED }
 
+/// Nobody has answered for it yet. Asks nothing.
+pub fn unasked() -> bool needs { Av, ui_shell.cf.Sys } { media_status() == NOT_ASKED }
+
 fn media_status() -> i64 needs { Av, ui_shell.cf.Sys } {
     match try ui_shell.cf.constant(c"AVMediaTypeVideo") { .Ok(video) => Av.status(Av.device_class(), video), .Err(_) => -1 }
 }

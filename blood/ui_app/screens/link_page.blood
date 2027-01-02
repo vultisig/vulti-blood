@@ -1,0 +1,89 @@
+// A code of Vulti's that another app opened this one at has a page of its own, before anything is done with it: what it asks for, in one sentence, and two buttons.
+// Until "Continue" the code alone is read: nobody is asked for a check, nothing is dialled, and no file, vault or key of this device is looked at, so the page is the
+// same whatever there is here. After it all goes as for a code that the app scanned itself. One that the app scanned has no such page.
+namespace app
+
+pub struct LinkPage {
+    /// SECRET: the offer's secret is in it.
+    code: str = ""
+    purpose: u8 = 0
+    /// What the code calls its vault: somebody else's word.
+    name: str = ""
+    /// Since when, in seconds, and by the clock that only goes forward.
+    since: u64 = 0
+    came: u64 = 0
+    go: bool = false
+}
+
+/// "Continue" is deaf for so long after the page came or changed: the finger was on its way to what stood there before.
+const LINK_DEAF: u64 = 500000000
+
+fn drop_link_page(mut s: App) {
+    std.text.zeroize(mut s.items.link_page.code)
+    s.items.link_page = LinkPage {}
+}
+
+/// What a code is for and what it calls its vault; none: it is no code. The core reads the text, and nothing else.
+fn told_by(code: str) -> Option<(u8, str)> {
+    // A share's without its device's address is the offer alone.
+    let bare = try { offer_of(code)?.purpose } catch { app.call.Fault { .. } => 0 }
+    if bare == app.share.SHARE { return .Some((bare, "")) }
+    let b = try { app.call.checked(4096, |mut out| mac.pairing.vb_mac_split_qr(code, mut out))? } catch { _ => return .None }
+    defer b.zeroize()
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let (.Some(qr), .Some(name)) = (i.secret(), i.text()) else { return .None }
+    defer std.text.zeroize(mut qr)
+    let p = try { offer_of(qr)?.purpose } catch { app.call.Fault { .. } => return .None }
+    if link_asks(p).is_empty() { .None } else { .Some((p, if p == app.share.SHARE { "" } else { app.bots.clean(name, 64) })) }
+}
+
+fn link_asks(purpose: u8) -> str {
+    if purpose == app.pair.UNLOCK { "It asks this device to open a vault on another device. Whoever has that device can then read it." }
+    else if purpose == app.pair.PAIR { "It asks this device to set up a new vault together with another device." }
+    else if purpose == app.pair.ADD { "It asks to add this device to a vault." }
+    else if purpose == app.share.SHARE { "It asks this device to take logins that someone shares." }
+    else { "" }
+}
+
+fn App.at_link_page(s: App) -> bool { s.screen == (Screen.Items { screen: .LinkCode }) }
+
+/// The page comes, or begins anew. It is handed nothing of this device: no disk, no key, no way out.
+fn link_page_comes(mut s: App, code: str) {
+    let .Some(t) = told_by(code) else { s.trouble(app.call.Fault { tag: app.call.OTHER, why: s.t("Not a Vulti code") }); return }
+    if s.open.there() && t.0 != app.share.SHARE { return }
+    drop_link_page(mut s)
+    s.items.link_page = LinkPage { code: vault.text.own(code), purpose: t.0, name: t.1.clone(), since: s.now, came: std.perf.now_ns() }
+    s.screen = .Items { screen: .LinkCode }
+    s.version += 1
+}
+
+/// "Continue" was pressed.
+fn link_go(mut s: App) { if s.at_link_page() && std.perf.now_ns() >= s.items.link_page.came + LINK_DEAF { s.items.link_page.go = true } }
+
+/// In every round: the page goes with its time, and so does its code with the page.
+fn link_page_turn(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+    if s.items.link_page.code.is_empty() { if s.at_link_page() { s.rest(); s.version += 1 }; return }
+    if !s.at_link_page() { drop_link_page(mut s); return }
+    let (go, over) = (s.items.link_page.go, s.now > s.items.link_page.since + CODE_WAITS)
+    if !go && !over { return }
+    let code = move std.mem.replace(mut s.items.link_page.code, "")
+    defer std.text.zeroize(mut code)
+    let share = s.items.link_page.purpose == app.share.SHARE
+    drop_link_page(mut s)
+    s.rest()
+    s.version += 1
+    if over || (s.open.there() && !share) { return }
+    if (try code_seen(mut s, code)) is .Err(e) { s.trouble(e) }
+}
+
+fn draw_link_page(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let p = s.items.link_page
+    page(s, mut v, 24.0) { mut v =>
+        app.look.badge(mut v, "qrcode", c)
+        app.look.guide(mut v, s.t("Open this code?"), s.t(link_asks(p.purpose)), c)
+        if !p.name.is_empty() { app.look.middle(mut v, "name", s.words.with("The code calls the vault “{0}”.", [p.name.clone()]), app.look.BODY, ui.FACE_REGULAR, c.word) }
+        app.look.middle(mut v, "advice", s.t("A link from outside Vulti brought it. Go on only if you have just scanned this code yourself, from a screen in front of you."), app.look.BODY, ui.FACE_REGULAR, c.word)
+        say_button(s, mut v, "no", "Not now", .Primary, true, c, .Done)
+        say_button(s, mut v, "go", "Continue", .Secondary, true, c, .Items { msg: .LinkGo })
+    }
+}

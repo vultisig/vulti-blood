@@ -137,6 +137,13 @@
   "The backup wasn't written: a file couldn't be read. Vulti will try again.": "La sauvegarde n’a pas été écrite : un fichier n’a pas pu être lu. Vulti réessaiera.",
   "Vulti can't check what was saved there. Choose another place.": "Vulti ne peut pas vérifier ce qui a été enregistré là. Choisissez un autre endroit.",
   "It's not there any more. If you moved it, delete it there.": "Il n’est plus là. Si vous l’avez déplacé, supprimez-le à son nouvel emplacement.",
+  "Open this code?": "Ouvrir ce code ?",
+  "It asks this device to open a vault on another device. Whoever has that device can then read it.": "Il demande à cet appareil d’ouvrir un coffre sur un autre appareil. La personne qui a cet appareil pourra alors le lire.",
+  "It asks this device to set up a new vault together with another device.": "Il demande à cet appareil de créer un nouveau coffre avec un autre appareil.",
+  "It asks to add this device to a vault.": "Il demande à ajouter cet appareil à un coffre.",
+  "It asks this device to take logins that someone shares.": "Il demande à cet appareil de recevoir des identifiants que quelqu’un partage.",
+  "The code calls the vault “{0}”.": "Le code appelle le coffre « {0} ».",
+  "A link from outside Vulti brought it. Go on only if you have just scanned this code yourself, from a screen in front of you.": "Un lien extérieur à Vulti l’a apporté. Ne continuez que si vous venez de scanner vous-même ce code, sur un écran devant vous.",
   "A cloud folder may still have it in its trash.": "Un dossier dans le cloud peut encore l’avoir dans sa corbeille.",
   "A cloud folder may still have it under Recently Deleted.": "Un dossier dans le cloud peut encore l’avoir dans Supprimés récemment.",
   "{0} is still there. Delete it in Files yourself, also under Recently Deleted.": "{0} est toujours là. Supprimez-le vous-même dans Fichiers, aussi dans Supprimés récemment.",
@@ -217,5 +224,7 @@
   "It helps you unlock while it's near": "Votre montre vous aide à déverrouiller quand elle est à proximité",
   "Declined on your watch": "Refusé sur votre montre",
   "On the watch, press Stop.": "Sur la montre, touchez « Arrêter ».",
-  "Or scan your code": "Ou scannez votre code"
+  "Or scan your code": "Ou scannez votre code",
+  "Allow camera": "Autoriser la caméra",
+  "To scan it here, let Vulti use the camera.": "Pour le scanner ici, autorisez Vulti à utiliser la caméra."
 }

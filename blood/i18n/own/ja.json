@@ -137,6 +137,13 @@
   "The backup wasn't written: a file couldn't be read. Vulti will try again.": "バックアップは書き込まれませんでした。読み込めないファイルがありました。Vultiがもう一度試します。",
   "Vulti can't check what was saved there. Choose another place.": "Vultiは、そこに保存されたものを確認できません。別の場所を選んでください。",
   "It's not there any more. If you moved it, delete it there.": "ファイルはもうそこにありません。移動した場合は、移動先で削除してください。",
+  "Open this code?": "このコードを開きますか？",
+  "It asks this device to open a vault on another device. Whoever has that device can then read it.": "別のデバイスで保管庫を開くよう、このデバイスに求めています。そのデバイスを持っている人は中身を読めるようになります。",
+  "It asks this device to set up a new vault together with another device.": "別のデバイスと一緒に新しい保管庫を設定するよう、このデバイスに求めています。",
+  "It asks to add this device to a vault.": "このデバイスを保管庫に追加するよう求めています。",
+  "It asks this device to take logins that someone shares.": "誰かが共有するログイン情報を受け取るよう、このデバイスに求めています。",
+  "The code calls the vault “{0}”.": "このコードでの保管庫の名前は「{0}」です。",
+  "A link from outside Vulti brought it. Go on only if you have just scanned this code yourself, from a screen in front of you.": "Vulti以外のリンクから届いたコードです。目の前の画面にあるこのコードをご自身で今スキャンした場合にのみ、続けてください。",
   "A cloud folder may still have it in its trash.": "クラウドのフォルダではゴミ箱に残っている場合があります。",
   "A cloud folder may still have it under Recently Deleted.": "クラウドのフォルダでは「最近削除した項目」に残っている場合があります。",
   "{0} is still there. Delete it in Files yourself, also under Recently Deleted.": "{0}はまだ残っています。「ファイル」でご自身で削除し、「最近削除した項目」からも削除してください。",
@@ -214,5 +221,7 @@
   "It helps you unlock while it's near": "近くにある間、ロック解除に使えます",
   "Declined on your watch": "ウォッチで拒否されました",
   "On the watch, press Stop.": "ウォッチで「やめる」を押してください。",
-  "Or scan your code": "またはコードをスキャンしてください"
+  "Or scan your code": "またはコードをスキャンしてください",
+  "Allow camera": "カメラを許可",
+  "To scan it here, let Vulti use the camera.": "ここでスキャンするには、Vultiにカメラの使用を許可してください。"
 }

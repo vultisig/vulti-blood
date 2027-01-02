@@ -53,7 +53,7 @@ pub layer Panels(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, table
             .Ago { at, now } => .Text { text: "${std.num.max(now - at, 0) / 60} min ago" }
             .Size { bytes } => .Text { text: "$bytes bytes" }
             .Number { n, .. } => .Text { text: "$n" }
-            .Joins => .Yes
+            .Joins | .CameraMay => .Yes
             .Site { .. } | .Mail { .. } | .Remind { .. } | .OpenAtLogin { .. } | .LookGone => .Yes
             _ => .No
         }

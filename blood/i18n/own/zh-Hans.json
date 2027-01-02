@@ -137,6 +137,13 @@
   "The backup wasn't written: a file couldn't be read. Vulti will try again.": "备份未写入：有一个文件无法读取。Vulti 会再次尝试。",
   "Vulti can't check what was saved there. Choose another place.": "Vulti 无法检查存储在那里的内容。请选择其他地方。",
   "It's not there any more. If you moved it, delete it there.": "文件已不在那里。如果你移动了它，请在新位置将其删除。",
+  "Open this code?": "打开这个代码？",
+  "It asks this device to open a vault on another device. Whoever has that device can then read it.": "它请求此设备在另一台设备上打开保险库。持有那台设备的人随后就能读取其中内容。",
+  "It asks this device to set up a new vault together with another device.": "它请求此设备与另一台设备一起设置新的保险库。",
+  "It asks to add this device to a vault.": "它请求将此设备添加到某个保险库。",
+  "It asks this device to take logins that someone shares.": "它请求此设备接收他人共享的登录信息。",
+  "The code calls the vault “{0}”.": "代码中的保险库名称为“{0}”。",
+  "A link from outside Vulti brought it. Go on only if you have just scanned this code yourself, from a screen in front of you.": "它来自 Vulti 之外的链接。只有当你刚刚亲自从面前的屏幕上扫描了此代码时，才继续。",
   "A cloud folder may still have it in its trash.": "云端文件夹的回收站中可能仍有该文件。",
   "A cloud folder may still have it under Recently Deleted.": "云端文件夹的“最近删除”中可能仍有该文件。",
   "{0} is still there. Delete it in Files yourself, also under Recently Deleted.": "{0} 仍在那里。请在“文件”中自行删除，并从“最近删除”中删除。",
@@ -214,5 +221,7 @@
   "It helps you unlock while it's near": "它在附近时可帮助你解锁",
   "Declined on your watch": "已在手表上拒绝",
   "On the watch, press Stop.": "在手表上按“停止”。",
-  "Or scan your code": "或扫描你的码"
+  "Or scan your code": "或扫描你的码",
+  "Allow camera": "允许使用相机",
+  "To scan it here, let Vulti use the camera.": "若要在此扫描，请允许 Vulti 使用相机。"
 }

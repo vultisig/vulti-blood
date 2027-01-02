@@ -87,6 +87,7 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
             .Hidden => yes(ui_shell.app.hidden())
             .ByProcessor => .No
             .Joins | .Pasted { .. } | .CameraShot { .. } => .No
+            .CameraMay => .Yes
             .CameraSettings => yes(ui_shell.open.camera_settings())
             .CameraSees { camera, on } => {
                 let b = std.bytes.Bytes.new()

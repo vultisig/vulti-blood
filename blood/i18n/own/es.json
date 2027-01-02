@@ -137,6 +137,13 @@
   "The backup wasn't written: a file couldn't be read. Vulti will try again.": "No se escribió la copia de seguridad: no se pudo leer un archivo. Vulti lo intentará de nuevo.",
   "Vulti can't check what was saved there. Choose another place.": "Vulti no puede comprobar lo que se guardó ahí. Elige otro lugar.",
   "It's not there any more. If you moved it, delete it there.": "Ya no está ahí. Si lo has movido, elimínalo en su nueva ubicación.",
+  "Open this code?": "¿Abrir este código?",
+  "It asks this device to open a vault on another device. Whoever has that device can then read it.": "Pide a este dispositivo que abra una bóveda en otro dispositivo. Quien tenga ese dispositivo podrá leerla.",
+  "It asks this device to set up a new vault together with another device.": "Pide a este dispositivo que configure una bóveda nueva junto con otro dispositivo.",
+  "It asks to add this device to a vault.": "Pide añadir este dispositivo a una bóveda.",
+  "It asks this device to take logins that someone shares.": "Pide a este dispositivo que reciba credenciales que alguien comparte.",
+  "The code calls the vault “{0}”.": "El código llama a la bóveda «{0}».",
+  "A link from outside Vulti brought it. Go on only if you have just scanned this code yourself, from a screen in front of you.": "Lo ha traído un enlace externo a Vulti. Continúa solo si acabas de escanear tú este código, de una pantalla que tienes delante.",
   "A cloud folder may still have it in its trash.": "Una carpeta en la nube puede tenerlo aún en su papelera.",
   "A cloud folder may still have it under Recently Deleted.": "Una carpeta en la nube puede tenerlo aún en Eliminados recientemente.",
   "{0} is still there. Delete it in Files yourself, also under Recently Deleted.": "{0} sigue ahí. Elimínalo tú en Archivos, también en Eliminados recientemente.",
@@ -217,5 +224,7 @@
   "It helps you unlock while it's near": "Te ayuda a desbloquear mientras está cerca",
   "Declined on your watch": "Rechazado en tu reloj",
   "On the watch, press Stop.": "En el reloj, pulsa «Dejar».",
-  "Or scan your code": "O escanea tu código"
+  "Or scan your code": "O escanea tu código",
+  "Allow camera": "Permitir la cámara",
+  "To scan it here, let Vulti use the camera.": "Para escanearlo aquí, permite que Vulti use la cámara."
 }
