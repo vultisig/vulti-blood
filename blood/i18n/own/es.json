@@ -261,5 +261,8 @@
   "Unlock with your {0}?": "¿Desbloquear con tu {0}?",
   "Wear and unlock your watch": "Ponte y desbloquea tu reloj",
   "Unlock with your watch?": "¿Desbloquear con tu reloj?",
-  "Unlock the vault to save them.": "Desbloquea la bóveda para guardarlos."
+  "Unlock the vault to save them.": "Desbloquea la bóveda para guardarlos.",
+  "Confirm it's you to unlock": "Confirma que eres tú para desbloquear",
+  "Set a screen lock to use Unlock": "Configura un bloqueo de pantalla para desbloquear",
+  "Use picture key": "Usar llave en imagen"
 }

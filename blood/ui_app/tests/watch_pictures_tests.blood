@@ -102,6 +102,13 @@ test "pictures of the locked pages" {
             app.two_tests.do(mut t.a, .Sharing { msg: .InboxDone })
             app.two_tests.do(mut t.a, .AskUnlock)
             shoot(mut t.a, "$to/$kind-the-name", app.draw)
+            // The check after it is not passed, or there is no lock to ask for.
+            let was = t.a.screen.clone()
+            for no_lock in [false, true] {
+                t.a.screen = .System { screen: .NotChecked { no_lock } }
+                shoot(mut t.a, "$to/$kind-${if no_lock { "no-screen-lock" } else { "not-checked" }}", app.draw)
+            }
+            t.a.screen = was
             // The picture key from the asking's page, with the name kept.
             t.a.typed[app.NAME].set("pictures")
             app.two_tests.do(mut t.a, .Submit)

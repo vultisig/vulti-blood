@@ -69,6 +69,9 @@ fn person(reason: str) -> u64 needs { La, ui_shell.cf.Sys, objc.BlockRuntime } {
     slot
 }
 
+/// This iPhone can ask nobody who they are, by face, finger or passcode: for that question a missing passcode is the one reason.
+pub fn phone_no_passcode() -> bool needs { std.Unsafe, std.os.Libc } { provide { La, ui_shell.cf.Sys } { !can_ask() } }
+
 /// Whether the app fills in: passwords, passkeys and codes are one switch. Looked at alone; it is turned on in Settings.
 pub fn phone_fills() -> u64 needs { std.Unsafe, std.os.Libc } { provide { Fills, ui_shell.cf.Sys, objc.BlockSys } { fills_with_block() } }
 fn fills_with_block() -> u64 needs { Fills, ui_shell.cf.Sys, objc.BlockSys } { provide { objc.DarwinBlockRuntime } { fills() } }

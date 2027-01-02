@@ -215,6 +215,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
         if ask is .Joins { if PhoneActions.joins() is .Some(can) { return if can { .Yes } else { .No } } }
         if ask is .Permits { return .Text { text: "network person fill codes" } }
         if media is .Some(q) {
+            if !scripted && ask is .NoScreenLock { return if PhoneSheets.no_passcode() { .Yes } else { .No } }
             if !scripted && ask is .Remind { oldest, now, body } {
                 PhoneSheets.schedule(oldest, now, body)
                 return .Yes

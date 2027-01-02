@@ -258,5 +258,8 @@
   "Unlock with your {0}?": "{0}(으)로 잠금을 해제할까요?",
   "Wear and unlock your watch": "워치를 차고 잠금 해제하세요",
   "Unlock with your watch?": "워치로 잠금을 해제할까요?",
-  "Unlock the vault to save them.": "저장하려면 보관함의 잠금을 해제하세요."
+  "Unlock the vault to save them.": "저장하려면 보관함의 잠금을 해제하세요.",
+  "Confirm it's you to unlock": "잠금을 해제하려면 본인 확인을 하세요",
+  "Set a screen lock to use Unlock": "잠금 해제를 사용하려면 화면 잠금을 설정하세요",
+  "Use picture key": "이미지 키 사용"
 }

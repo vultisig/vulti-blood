@@ -63,6 +63,7 @@ const HANDED: i32 = 45
 const LENT: i32 = 46
 const LET_GO: i32 = 64
 const ORPHANED: i32 = 65
+const UNLOCKED: i32 = 66
 const CARDS_ARE: i32 = 47
 const FELT: i32 = 48
 const CAMERA_CURRENT: i32 = 49
@@ -582,6 +583,7 @@ pub layer Handset(at: std.sync.Shared<std.sync.Mutex<app.released.Place>>, desk:
             .LookGone => yes(app.looks.clear(placed(at).root))
             .LetGo => yes(asked(LET_GO, [], []).is_some())
             .Permits => told(PERMITS, [], [])
+            .NoScreenLock => yes(asked(UNLOCKED, [], []).is_some())
             .Joins => .Yes
             .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Hidden | .PutAway | .ToFront | .WatchApp | .ByProcessor | .Tongue => .No
         }

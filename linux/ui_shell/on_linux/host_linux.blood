@@ -98,7 +98,7 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, web: std.sync.Sh
             .ToFront => yes(Opener.in_front(std.bytes.of_str(""), std.bytes.of_str("")) == 1)
             .Hidden => yes(Opener.out_of_sight() == 1)
             // No desktop here says that a whole program is hidden, apart from its window being minimised.
-            .PutAway => .No
+            .PutAway | .NoScreenLock => .No
             .LetGo => .Yes
             .ByProcessor => yes(Opener.drawn_by_cpu() == 1)
             .CameraShot { camera } => shot(desk, camera.number())
