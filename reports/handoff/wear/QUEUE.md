@@ -367,4 +367,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 119. **The pace is decided, secure's yes:** last part of `reports/watch/ux.md`, one rule for both watches. The cloud's watch sessions write it, for 27.17. Your page's words while it is silent: "Open Vulti on your watch", and it goes on by itself once that is open.
 
+120. **The page, 27.18, answers.** (a) In place of 117 (c): the locked Get's card has NO "Asking…": the same words always; the watch is asked quietly, its notice buzzes by itself, and the code takes the card's place when it comes. No mark of the whole phone, nothing new stored. (b) On a computer as you have it; wiped also when another user's session comes to the front, the app is hidden or its window is closed. (c) Right, from the check; the phones' chooser has what is left of these two minutes, none of its own. (d) No press: as you build it; [Lock] or a touch that sets its 12 an hour back doesn't touch the notices' count. Networking has your three: "silent" let through, no word = "over", and "too far" goes on by itself until the two minutes end, [Try again] only then. The home page's orbit stays as it is: the owner wants it always going.
+
 ## Done
