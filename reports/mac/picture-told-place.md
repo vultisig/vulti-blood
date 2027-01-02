@@ -28,8 +28,17 @@ pair gave the same picture, byte for byte.
 | before | 10.9 | 9.8 | 25.0 | 12.0 | 21.0 | 25.7 | 14.3 | 7.4 | 14.0 | 9.3 | 13.8 | 8.1 | 14.3 |
 | after | 7.3 | 7.5 | 7.4 | 8.9 | 10.5 | 9.8 | 10.8 | 6.1 | 5.6 | 7.1 | 6.6 | 6.2 | 7.8 |
 
-On the pin, by the re-proof session, x86-64, before the wiping was added: mean 17.5 and 9.1 s, two runs each, each of the 12 faster, the
-same bytes. Picture 1 by change, median of 5: 12.3 before, then 13.3, 12.9, 11.9, 8.1. So on that picture the gain is the fourth's.
+On the pin (0.0.27), by the re-proof session, the same bytes in every run. In seconds:
+
+| Machine | all 12, mean, before and after | pictures 1 / 2 / 5 before | after | most memory |
+|---|---|---|---|---|
+| x86-64, 4 cores | 17.5, 9.1 | 11.9 / 29.6 / 28.1 | 8.1 / 7.6 / 10.7 | 324-329 MB |
+| arm64, Neoverse-V3, 4 cores | 6.81, 4.46 | 4.81 / 12.00 / 11.48 | 4.17 / 4.10 / 5.58 | 322-337 MB |
+
+Medians for the three; the 12 once each on arm64, twice on x86-64. On arm64 eleven of the 12 are faster and picture 7 is slower, 3.36 and 3.57 s.
+
+The kept paper (2) by itself: 0.7 to 1.4 s on that x86-64 machine, 0.1 to 0.24 s on that arm64 one, faster in each of 21 and of 9 pairs of runs, for
+48 MB more. It stays: speed before memory, and it is largest where memory is given slowly.
 
 Most memory at once, picture 1: 348 MB before, 368 after. How a system gives and takes memory differs, so change 4 has to be timed on each.
 
@@ -44,10 +53,12 @@ Most memory at once, picture 1: 348 MB before, 368 after. How a system gives and
 | `mac/differential/run.sh 1 emergency` | 0 wrong, 23 of 23 broken copies caught |
 | `mac/blood-ffi/residue.sh` | nothing left behind, on both back ends |
 
-That the wiping is kept rests on "never inline", which is a property of a compiler: shown for 0.0.22 on Linux x86-64 alone. On the pin and on
-arm64 `tests/given_back.rs` has still to run. On the Mac, Windows and Android: not shown.
+That the wiping is kept rests on "never inline", which is a property of a compiler. Shown on Linux: 0.0.22 on x86-64, and the pin on x86-64 and on a
+real arm64 machine, each with both back ends, where the test also fails when the wiping is taken out. On the Mac, Windows and Android: not shown.
 
-Not run: the 3,000 pairs asked for, these checks on the pin's compiler, arm64, the slow vectors, a phone.
+On the pin, x86-64, all of the above and the slow vectors pass too; on the arm64 machine `given_back` and `residue.sh`, and the bytes of the 12 pictures.
+
+Not run: the 3,000 pairs asked for, and a phone.
 
 The pairs: `VB_TOLD_FROM=<number> VB_TOLD_PAIRS=<count> cargo test --release -p vb-picture_key --test told -- --nocapture`. Any number of
 machines can take a share. Every disagreement is listed; a weaker strength fails it, and so does a stronger one past `VB_TOLD_STRONGER`.
