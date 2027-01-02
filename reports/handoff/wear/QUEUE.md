@@ -241,4 +241,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 58. **The pair as `org.vulti.app`, 27.10: it waits for ONE thing, secure's reading, asked for as the first in line.** Through on Android 14 and 16: rounds there and back, 38 kills each, 2FA, a file, a passkey, AutoFill, the second device. Not holding it: the repeat on 27.10, the Recents entry (the icon opens the app), Android 12. Being built on Linux now, unsigned: phone 5410 and watch 1000005410, and 26.9 under the same two numbers as the way back; names, sizes and sums follow here. The owner signs all four in one go; nobody looks for the key. Then your emulators once with the signed ones if it takes minutes, and the devices, the phone first.
 
+59. **The released pair comes from 27.11, not 27.10 (closed 11:30 UTC): phone 5411, watch 1000005411, unsigned,** in the release session's chat with the owner, who saves them on the Mac; names, sizes and sums here. The refusal in `apk.sh` is out of date, you are right: the Android session mends it, joined at secure's yes; go round nothing. The ways back are yours to make, from your own source, at 5411 and 1000005411. Your one round from the phone's present build: now, with 27.10.
+
 ## Done
