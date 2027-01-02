@@ -25,7 +25,8 @@ a wrong name opens nothing~app/core/stored.blood~s/^    let other = load(decoy_s
 a login is not written~app/core/stored.blood~s/^    if !round(new) { fail unwritten() }$/    let _ = new/~made, saved
 lock leaves the vault open~app/jobs.blood~/^        .Close { open, unsaved } =>/,/^        }/s/^            o.end()$//~a save beside the window
 DELETE in any case~app/state.blood~s/== "DELETE"/!= ""/~settings: Delete
-a letter's tile opens nothing~app/state.blood~s/s.letter = if s.letter == letter { "" } else { letter }/s.letter = ""/~a long list
+a letter's tile opens nothing~app/state.blood~s/s.letter = if s.letter == letter { "" } else { letter.clone() }/s.letter = ""/~a long list
+a letter opened by its key leaves the focus behind~app/state.blood~s/is .Some(i) { c.focus(s.row_id(i)) }/is .Some(i) { let _ = i }/~a letter opened by Enter
 all rows are drawn at once~app/screens/list.blood~s/for i in at.first..std.num.min(at.end, s.lines.len())/for i in 0..s.lines.len()/~a long list
 a plural is not looked up~app/core/words.blood~s/if t is .Some(x) { x } else { plain(en) }/plain(en)/~another language
 a code of another level is not read~app/core/qr.blood~s/for k in 0..32 {/for k in 24..32 {/~a code as Core Image makes one
