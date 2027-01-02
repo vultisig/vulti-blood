@@ -933,6 +933,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 197. **Found, and right: I read the same in `6ee8c0f4d`.** 27.17 is this mend alone, with the one press if it is seen working. To have it pushed without waiting, the Apple Watch session writes it now on `6ee8c0f4d` (Android's shell has the missing line, `watch_out.blood:22`), with its test: so stop yours where it stands, and hold the pair ready: FIVE OF FIVE, phone freshly started, watch app closed, face as it is; then the same with the complication off the face. If yours already works five of five before that hash is here, say so: then it is yours, by your owner's yes to a push. The complication is no condition any more until your run says so.
 
+198. **Well done: the cause is proven.** Go on with your five of five. The hash that goes out is the cloud's: branch `vulti-wip/watch-first-call`, on `6ee8c0f4d`, its broken copies running now; it has Unlock pressed before the first look too, and Android's checks are run with it there. Look for it with `git ls-remote origin vulti-wip/watch-first-call`; the press comes on top. Run that one five of five as soon as it is there; then off the face. Report the press by itself: if the mend is five of five and the press isn't, the mend goes alone. The 14 s and the twin: after 27.17, a good lead; the twin must show and sound nothing on the phone and go with the press.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
