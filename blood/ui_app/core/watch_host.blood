@@ -92,6 +92,8 @@ struct Watch {
     came: u64 = 0
     /// Android: the watch holds the link for an ask, and this phone asks nothing: another one does, and gets it. The host closes it, once.
     drops: bool = false
+    /// Android: the link is to be let go, and until then what is still to be said goes out first. 0: it is not.
+    leaves: u64 = 0
     /// The watch app came because this phone called it, and not because its wearer opened it.
     by_call: bool = false, left_at: u64 = 0
     /// When the screens have something to do, on this clock; 0: nothing.
@@ -268,6 +270,12 @@ fn Watch.callable(w: Watch) -> bool { w.seen && w.any && w.paired && w.installed
 pub fn Watch.call_number(mut w: Watch) -> str needs { key_shares.Vc } {
     if w.phone.is_empty() { return "" }
     w.phone[0].mark()
+}
+/// Android: the link may not be let go yet: a word is on its way, as that a press is over, which takes the watch's notice away. A second at most.
+pub fn Watch.says_first(mut w: Watch, leaving: bool, now: u64) -> bool {
+    if !leaving || !w.reachable || w.phone.is_empty() || !w.phone[0].says() { w.leaves = 0; return false }
+    if w.leaves == 0 { w.leaves = now + 1000; w.at(now + 1000) }
+    now < w.leaves
 }
 /// Whether the watch is being called.
 pub fn Watch.called(w: Watch) -> bool { w.call != 0 && w.now < w.call && (!w.here || w.stands) }
