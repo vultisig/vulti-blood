@@ -26,6 +26,16 @@ pub fn size(pages: [Page]) -> u64 {
     n
 }
 
+/// The most that a page's drawing takes: a line's numbers and its operators, and each byte as four digits at most, twice over.
+fn drawn(p: Page, searchable: bool) -> u64 {
+    let n: u64 = 256
+    if searchable {
+        n += p.saved.len()
+        for line in p.text.lines { n += 128 + 8 * line.len() }
+    }
+    n
+}
+
 fn object(mut b: std.bytes.Bytes, mut offsets: Vec<u64>) {
     offsets.push(b.len())
     b.push_str("${offsets.len()} 0 obj\n")
@@ -33,14 +43,10 @@ fn object(mut b: std.bytes.Bytes, mut offsets: Vec<u64>) {
 
 pub fn document(pages: [Page], searchable: bool = true) -> Vec<u8> {
     if pages.is_empty() || pages.len() > 20 || size(pages) > blob.MAX_FILE { return [] }
-    let room = size(pages) + 1024 * (1 + pages.len())
-    if searchable {
-        for p in pages {
-            room += p.saved.len()
-            for line in p.text.lines { room += 256 + line.len() * 8 }
-        }
-    }
-    let b = std.bytes.Bytes.with_capacity(std.num.min(room, blob.MAX_FILE + 1))
+    // All the room at once, here and for each page's text: one that grows leaves what it held in memory that is given back. 20 KB: the font and its map, and the table.
+    let room = size(pages) + 1024 * (1 + pages.len()) + 20 * 1024
+    for p in pages { room += drawn(p, searchable) }
+    let b = std.bytes.Bytes.with_capacity(room)
     let offsets: Vec<u64> = []
     b.push_str("%PDF-1.4\n")
     b.push_bytes([37, 226, 227, 207, 211, 10])
@@ -69,7 +75,7 @@ pub fn document(pages: [Page], searchable: bool = true) -> Vec<u8> {
         b.push_str("<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpeg.len()} >>\nstream\n")
         b.push_bytes(p.jpeg)
         b.push_str("\nendstream\nendobj\n")
-        let draw = std.bytes.Bytes.with_capacity(256)
+        let draw = std.bytes.Bytes.with_capacity(drawn(p, searchable))
         defer draw.zeroize()
         draw.push_str("q\n$w 0 0 $h 0 0 cm\n/Im Do\nQ\n")
         if searchable && !p.saved.is_empty() { draw.push_bytes(p.saved) } else if searchable { text_layer(mut draw, p.text, w, h, mut blocks) }
