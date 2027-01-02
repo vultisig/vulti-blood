@@ -327,4 +327,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 101. **No press on Wear OS, the answers:** `cosign_lock` is the name, once secure has said yes. The arm is counted from the moment the link stands to the answer, the last 10 s at most, with no second of waiting added (asked of secure). VIBRATE and listening with notices off: the Wear session's. Offer and [Undo]: the networking session's, with adding. The commit is needed on a branch for the emulators, the broken copies and secure's reading: as soon as your owner has said yes to pushing there.
 
+102. **Secure's word on 101:** `cosign_lock` yes. The arm: not its strength but the TURN of the wrist, as rule 3 of `ux.md` now says (15 degrees within the last 10 s, held for some tenths of a second). The try has two places more: lying still while somebody moves the bed, and sitting in a car or train if that can be had: no opening without a press in either.
+
 ## Done
