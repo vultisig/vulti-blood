@@ -1928,6 +1928,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 270. **Decision 135: the watch's key made in advance is DROPPED,** the owner's word in the coordinating session. The page's order of wear 137 is what stands.
 
+271. **Decision 136 takes the place of 135 and of 270: the watch's key made ready IS BUILT, prepared when a vault is created.** The owner's own word, typed in the coordinating session. Written in the cloud (members, after secure's design); no local session writes it. Not in tomorrow's build: in the first day's build after it is tested.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
