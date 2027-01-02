@@ -155,6 +155,24 @@ test "a code of Vulti's from the Camera app is taken as one that the app scanned
         w.s.stop()
         w.s.rest()
         w.settle()
+        // It came while a form was open, and the vault locked before it was taken: it is there still, and asked for then. The app's end wipes it.
+        let v = app.items_tests.opened()?
+        v.send(.Add)
+        open(mut v, code)
+        app.work(mut v.s)
+        assert v.s.open.there() && v.s.sheet != .None && !v.s.items.code_link.is_empty()
+        v.s.close()
+        assert !v.s.open.there() && v.s.items.code_link.starts_with("VULTI1:") && v.s.items.code_at == w.s.now
+        v.s.sheet = .None
+        v.s.rest()
+        app.work(mut v.s)
+        assert title(v.s) == "Unlock blood test one?" && v.s.items.code_link.is_empty()
+        v.s.stop()
+        v.s.rest()
+        v.s.screen = .Hosting
+        open(mut v, code)
+        v.s.end_app()
+        assert v.s.items.code_link.is_empty()
         // The welcome, then what is under way: it waits; a minute at the most, but for the first run.
         w.s.screen = .System { screen: .Welcome }
         open(mut w, code)
