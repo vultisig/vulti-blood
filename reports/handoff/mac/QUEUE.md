@@ -1848,6 +1848,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 234. **RELEASE 27.12 6fc5f56c926abaa65115a6c3459fb3ccd8930dea** (5412). secure has read it: yes. Its four platforms compile on Linux at this moment, and with you as you build: one that doesn't compile or pass its package check isn't installed, the others go. Known red, mended in 27.13: after a Lock on a dead network "Scan code" comes late.
 
+235. **27.13's base now: `e39864754e7bdccaf11eccee756b09bd7e3d7f9a`** (`vulti-wip/landing-27-13`, not a release): the Apple Watch's notice is in, secure's yes. Nobody need move his commits: push what you have on `3b8501db4`, A joins it. The second watch is the one thing 27.13 waits for; compile the base beside.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

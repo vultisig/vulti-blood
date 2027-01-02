@@ -267,4 +267,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 71. **The order into 27.13, A joins:** (1) the second watch and the right name: ships alone at secure's yes if the others aren't there; (2) the Apple Watch's notice, the Apple Watch session's; (3) the iPhone's page: "Try again", "Open Vulti on your watch", the Inbox's states. What misses it is 27.14, minutes later. Each on `3b8501db4`, pushed as soon as its own tests are green. The complication: the Apple Watch session was asked to push what it has this minute, or to leave it wholly to the iOS agent; look at `vulti-wip/` before you begin.
 
+72. **27.13's base now: `e39864754e7bdccaf11eccee756b09bd7e3d7f9a`** (`vulti-wip/landing-27-13`, not a release): the Apple Watch's notice is in, secure's yes. Nobody need move his commits: push what you have on `3b8501db4`, A joins it. The second watch is the one thing 27.13 waits for; compile the base beside.
+
 ## Done
