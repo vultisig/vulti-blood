@@ -46,7 +46,7 @@ ok "a newer one over it, with a helper open" wine "$new" /S
 tables "$new" "upgrade"
 ok "the helper is there anew" test -s "$D/vulti-mcp.exe"
 ok "the version is the newer one's" test "$(reg DisplayVersion)" = "$X"
-if [ -n "${SIGNS:-}" ]; then ok "Windows finds its icon, its name and the version in it" test "$(wine "$SIGNS" "$(if [ -n "${NATIVE:-}" ]; then cygpath -w "$D/vulti.exe"; else echo "Z:$D/vulti.exe"; fi)" | tr -d '\r')" = "$N | $X, an experiment | $X.0.0 | 1 icon, its largest picture 67624 bytes | manifest there"; fi
+if [ -n "${SIGNS:-}" ]; then ok "Windows finds its icon, its name and the version in it" test "$(wine "$SIGNS" "$(if [ -n "${NATIVE:-}" ]; then cygpath -w "$D/vulti.exe"; else echo "Z:$D/vulti.exe"; fi)" | tr -d '\r')" = "$N | $X, not reviewed by an outside cryptographer | $X.0.0 | 1 icon, its largest picture 67624 bytes | manifest there"; fi
 ok "the vault's folder is as it was" test "$(cat "$L/$N/slots/a")" = vault
 ok "off again" wine "$D/uninstall.exe" /S; for _ in $(seq 20); do wine reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\org.vulti.blood.screens' > /dev/null 2>&1 || break; sleep 1; done   # its last deed
 for f in vulti.exe vulti-native-host.exe vulti-mcp.exe symbols.otf vulti.ico LICENSE.txt uninstall.exe; do ok "$f is gone" no test -e "$D/$f"; done

@@ -4,7 +4,7 @@
 # APP: the program (linux/ui_shell). HELPERS: the folder of vulti-mcp and vulti-native-host (linux/ui_shell/helpers.sh). RESOURCES: words/, optional words.pack, symbols.otf, version, extension/ (mac/ui-shell/extension/own.py; its comments may be out: mac/ext/browser/slim.mjs).
 # WGPU: libwgpu_native.so, stripped here. Needs dpkg-dev, rpm, patchelf, fakeroot. An experiment for test vaults: names of its own, beside the released app.
 # The staged font check needs fontTools, as does font generation.
-# The version is release/version's YY.BUILD alone (decision 103): it rises with every build, so the .deb has no revision, and the .rpm, which must have a release, has 1. The words "an experiment, for test vaults" stay until the owner says VULTI_REVIEWED=yes in a release build
+# The version is release/version's YY.BUILD alone (decision 103): it rises with every build, so the .deb has no revision, and the .rpm, which must have a release, has 1. The words "no outside cryptographer has reviewed it" stay until the owner says VULTI_REVIEWED=yes in a release build
 # (release/lib.sh). Every file in both packages has the commit's time, so that the same inputs give the same bytes. ARCH: amd64 (default: this machine's) or arm64, which
 # also needs SYSROOT, the folder that arm64.sh makes: what the package depends on is read there.
 set -eu
@@ -18,7 +18,7 @@ version=$VB_VERSION arch=${ARCH:-$(dpkg --print-architecture)}
 case $arch in amd64) rpmarch=x86_64 strip=strip ;; arm64) rpmarch=aarch64 strip=aarch64-linux-gnu-strip ;; *) vb_die "ARCH is $arch: amd64 or arm64" ;; esac
 if [ "$arch" = arm64 ]; then : "${SYSROOT:?the folder that arm64.sh makes}"; DEB_HOST_ARCH=arm64; export DEB_HOST_ARCH; else SYSROOT=; fi
 SOURCE_DATE_EPOCH=$(vb_epoch); export SOURCE_DATE_EPOCH TZ=UTC LC_ALL=C
-if vb_reviewed; then lab=; else lab=" (an experiment, for test vaults)"; fi
+if vb_reviewed; then lab=; else lab=" (no outside cryptographer has reviewed it)"; fi
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT; r=$t/root; o=$r/opt/$name
 # The toolkit also builds a no-window host for CI. Check its explicit
 # failure paths before stripping and packaging, without starting the app.
@@ -48,8 +48,8 @@ cp -R "$t/of/BrowserExtension" "$o/share/$name/extension"
 f=$here/files
 install -D -m 0644 "$f/$entry.desktop" "$r/usr/share/applications/$entry.desktop"
 if vb_reviewed; then
-    sed -i 's/ (an experiment, for test vaults)$//' "$r/usr/share/applications/$entry.desktop"
-    ! grep -q experiment "$r/usr/share/applications/$entry.desktop" || vb_die "$entry.desktop is not as expected"
+    sed -i 's/ (no outside cryptographer has reviewed it)$//' "$r/usr/share/applications/$entry.desktop"
+    ! grep -q "outside cryptographer" "$r/usr/share/applications/$entry.desktop" || vb_die "$entry.desktop is not as expected"
 fi
 install -D -m 0644 "$f/$entry.png" "$r/usr/share/icons/hicolor/512x512/apps/$entry.png"
 # The other sizes, all from the released app's picture: release/icons.py.
@@ -59,13 +59,13 @@ install -D -m 0644 "$f/org.vulti.blood.desktop.policy" "$r/usr/share/polkit-1/ac
 install -D -m 0644 "$f/$name-remind.service" "$r/usr/lib/systemd/user/$name-remind.service"; install -D -m 0644 "$f/$name-remind.timer" "$r/usr/lib/systemd/user/$name-remind.timer"
 install -D -m 0644 "$f/copyright" "$r/usr/share/doc/$name/copyright"; python3 "$here/../../checks/notices/parts.py" put linux "$t/notices"; install -m 0644 "$t/notices/NOTICE" "$t/notices/THIRD-PARTY-NOTICES.md" "$r/usr/share/doc/$name/"
 if vb_reviewed; then
-    sed -i '1s/^Vulti Blood, an experiment\. /Vulti Blood. /' "$r/usr/share/doc/$name/copyright"
-    ! head -1 "$r/usr/share/doc/$name/copyright" | grep -q experiment || vb_die "copyright is not as expected"
+    sed -i '1s/ No outside cryptographer has reviewed it\.//' "$r/usr/share/doc/$name/copyright"
+    ! head -1 "$r/usr/share/doc/$name/copyright" | grep -q "outside cryptographer" || vb_die "copyright is not as expected"
 fi
 find "$r" -type d -exec chmod 0755 {} +; find "$o/share" -type f -exec chmod 0644 {} +
 desktop-file-validate "$r/usr/share/applications/$entry.desktop"
 says="Password manager kept across your devices$lab"
-if vb_reviewed; then long="The Vulti desktop app on the Blood core."; else long="The Vulti desktop app on the Blood core. For test vaults alone: nobody has read its cryptography yet."; fi
+if vb_reviewed; then long="The Vulti desktop app on the Blood core."; else long="The Vulti desktop app on the Blood core. No outside cryptographer has reviewed it."; fi
 # The commit's time on every file and folder, whatever the clock said when it was staged.
 find "$r" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 # It draws through Vulkan alone: Mesa's drivers have one that needs no graphics card. What it links, by the distribution's own tool; and what it calls by name or asks over D-Bus.

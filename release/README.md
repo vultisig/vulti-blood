@@ -85,7 +85,7 @@ sets of names, one script: `mac.sh` says how each is asked for. `scripts/test-no
 | AutoFill or Safari's extension cannot be built | the app is made without, and it says so | the build stops | `mac.sh`; `check.py` |
 | team | the lab's | `VULTI_TEAM`, no default | `lib.sh` |
 | version | `release/version` | `release/version` | `check.py` |
-| words "an experiment" | there | there until `VULTI_REVIEWED=yes` | `names.py` |
+| words that no outside cryptographer has reviewed it | there | there until `VULTI_REVIEWED=yes` | `names.py` |
 
 The dry run is the release kind in all of this but its names, its team and the setup links. A Mac's compiler and Xcode are in no pin yet: `BUILT-WITH` says
 which they were, and `check.py` holds the compiler to the pin's version, vintage and std. Nobody has compared two builds on two Macs.
@@ -120,7 +120,7 @@ sh release/build.sh windows-x64 /root/windows-x64 && sh release/build.sh windows
   and noughts (26.64.0.0), with the text `26.64`; the app reads it from that resource, and from `app.build_kind` when no installer stamped it.
 - **Names**: `VULTI_APP_NAME` (the folder in `%LOCALAPPDATA%`, the shortcuts, the helpers' way to the app), `VULTI_BUNDLE_ID` (the uninstall key
   and `Local\<id>`, the mutex of the one running app, which the installer looks for) and `VULTI_HOST_NAME`. `installer.nsi` holds no name.
-- **The switch**: `windows/ui_shell/in_release/kind_win.blood` over `kind_win.blood` (no `VULTI_TEST_KEYS`, no software keys, no "an experiment");
+- **The switch**: `windows/ui_shell/in_release/kind_win.blood` over `kind_win.blood` (no `VULTI_TEST_KEYS`, no software keys, its version says "not reviewed by an outside cryptographer");
   `-DVB_RELEASE` for the C (`cc.sh`; no `VULTI_TEST_CAMERA`); `--release` for the app and the helpers; no copy of the experiment's browser extension.
 - **The check** opens the installer (solid LZMA) and names each file in it. It is red on purpose on what is not done yet: the network identity in a
   plain file (`org.vulti.blood.test`), the experiment's Firefox add-on id in the core, and the helpers' "(Blood experiment)".

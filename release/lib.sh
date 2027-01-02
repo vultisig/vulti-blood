@@ -53,7 +53,7 @@ vb_unread_off() { # THE RELEASE BUILD'S build_kind.blood
 vb_replaces() { [ "${REPLACES_RELEASED:-}" = yes ]; }
 # The Mac's dry run of that build: the same but for the names, the team and the setup links (release/names.py, VB_DRY_RUN=yes; release/mac.sh).
 vb_dry() { vb_release && [ "${VB_DRY_RUN:-}" = yes ]; }
-# VULTI_REVIEWED=yes, set by the owner alone, after a cryptographer's sign-off: the words "an experiment, for test vaults" leave a release build's
+# VULTI_REVIEWED=yes, set by the owner alone, after a cryptographer's sign-off: the words "no outside cryptographer has reviewed it" leave a release build's
 # package texts. Without it they stay.
 vb_reviewed() { vb_release && [ "${VULTI_REVIEWED:-}" = yes ]; }
 vb_lab() { # VALUE: true if it is a lab's or (unless this build replaces it) the released app's

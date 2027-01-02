@@ -14,7 +14,7 @@ while todo:   # What is linked: no build-time and no test crate.
     if i in got: continue
     got.add(i); todo += [d["pkg"] for d in nodes[i]["deps"] if any(k["kind"] is None for k in d["dep_kinds"])]
 texts = {}
-print("Vulti Blood, an experiment. Copyright: its authors (https://github.com/vultisig/vulti-blood). Apache License 2.0, below.\n")
+print("Vulti Blood. No outside cryptographer has reviewed it. Copyright: its authors (https://github.com/vultisig/vulti-blood). Apache License 2.0, below.\n")
 print("The program is written in Blood (https://github.com/anomalyco/blood) and has parts of its library and its toolkit in it: see THIRD-PARTY-NOTICES.md there.\n")
 print("libwgpu_native.so, built from https://github.com/gfx-rs/wgpu-native, and the crates in it:\n")
 for p in sorted((by[i] for i in got), key=lambda p: p["name"]):

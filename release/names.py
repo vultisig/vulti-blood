@@ -205,7 +205,7 @@ def main(a):
         "// Made by release/names.py from release/version: the one place for both.\nnamespace app.build_kind\n\n"
         f'pub const VERSION: str = "{ver["VERSION"]}"\npub const BUILD: str = "{ver["BUILD"]}"\n'
         "/// What stands behind the version where an app says it: nothing once the owner has said VULTI_REVIEWED=yes for a release build.\n"
-        f'pub const SAID: str = "{"" if reviewed else ", an experiment"}"\n')
+        f'pub const SAID: str = "{"" if reviewed else ", not reviewed by an outside cryptographer"}"\n')
     n = names()
     p = app / "core/own_name.blood"; t = p.read_text()
     there = dict(re.findall(LINE, t))
