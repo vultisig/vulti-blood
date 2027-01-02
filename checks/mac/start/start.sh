@@ -1,29 +1,22 @@
 #!/bin/bash
-# start.sh: the packaged app, its programs not touched: macOS does not load a library of no team into a program with the hardened runtime, so the COPY that starts is signed again
-# with "-" and com.apple.security.cs.disable-library-validation. Everything else is the package's.
+# start.sh: the package as release/build.sh mac made it, its signature "-" and all: started as a person does it, and walked by the interface VoiceOver uses. A runner's macOS
+# loads a library of no team (its SIP is said below); a person's does not, and there release/mac-sign.sh has signed it with a team's certificate.
 set -u
 S=$HOME/seen; rm -rf "$S"; mkdir -p "$S" "$HOME/r"; cd "$HOME/r"; here=$OLDPWD/mine/checks/mac/start; bad=0
 yes() { if eval "$2"; then echo "ok    $1"; else echo "WRONG $1"; bad=1; fi; }
-tar xf "$HOME/built.tar"; N="Vulti Upgrade Test"; A="$PWD/run/$N.app"; mkdir -p run; ditto "built/$N.app" "$A"
-swiftc -O "$here/ax.swift" -o ax || exit 1; ./ax trust
-echo "crash text in the package: $(grep -aoE '[a-z0-9_]\.blood:[0-9]' "$A/Contents/Frameworks/libvulti_blood.dylib" "$A/Contents/MacOS/vulti-blood" | wc -l)"
-before=$(otool -s __TEXT __text "$A/Contents/Frameworks/libvulti_blood.dylib" | shasum -a 256)
-cat > ent.plist <<P
-<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>
-<key>com.apple.security.device.camera</key><true/><key>com.apple.security.cs.disable-library-validation</key><true/></dict></plist>
-P
-# As it lies, signed by nobody: what does macOS make of it? Never waited for without an end.
-pic() { screencapture -x "$S/$1.png" 2> /dev/null; echo "picture $1: $(stat -f %z "$S/$1.png" 2> /dev/null || echo none)"; }
-"$A/Contents/MacOS/vulti-blood" > "$S/as-it-lies.txt" 2>&1 & pid=$!; sleep 10
-if kill -0 $pid 2> /dev/null; then echo "as it lies: it runs, $(ps -o rss=,time= -p $pid)"; ./ax windows $pid; ./ax tree $pid | head -40; pic as-it-lies; kill -9 $pid; else wait $pid; echo "as it lies: exit $?"; fi; wait 2> /dev/null; head -c 600 "$S/as-it-lies.txt"
-codesign --force --options runtime --sign - --entitlements ent.plist "$A" && codesign --verify --deep --strict "$A"
-yes "the library's code is the package's" '[ "$before" = "$(otool -s __TEXT __text "$A/Contents/Frameworks/libvulti_blood.dylib" | shasum -a 256)" ]'
-up() { open -n "$A"; for i in $(seq 100); do pid=$(pgrep -f "$A/Contents/MacOS/vulti-blood" | head -1); [ -z "$pid" ] || break; sleep 0.1; done; echo "pid ${pid:-none}"; }
-up; yes "it starts" '[ -n "$pid" ]'
-sleep 8; ./ax windows "$pid"; ./ax tree "$pid" | tee "$S/first.txt" | head -60; pic first
-sleep 20; yes "it is there after half a minute" 'kill -0 "$pid"'; ./ax tree "$pid" > "$S/later.txt"; cmp "$S/first.txt" "$S/later.txt" || head -60 "$S/later.txt"; pic later
-ps -o rss,time,state -p "$pid"
-log show --last 2m --style compact --predicate 'process == "vulti-blood" OR (eventMessage CONTAINS "vulti" AND process IN {"kernel","amfid","tccd","syspolicyd"})' 2> /dev/null | tail -60 | cut -c1-260 > "$S/log.txt"; tail -25 "$S/log.txt"
-ls "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports 2> /dev/null; cp "$HOME"/Library/Logs/DiagnosticReports/vulti* "$S/" 2> /dev/null
+tar xf "$HOME/built.tar"; N="Vulti Upgrade Test"; A="$PWD/built/$N.app"
+swiftc -O "$here/ax.swift" -o ax || exit 1; ./ax trust; csrutil status; echo "crash text in the package: $(grep -aoE '[a-z0-9_]\.blood:[0-9]' "$A/Contents/Frameworks/libvulti_blood.dylib" "$A/Contents/MacOS/vulti-blood" | wc -l)"
+# A picture, small, in the log too: made-up words alone are in it.
+pic() { screencapture -x "$S/$1.png" 2> /dev/null; sips -s format jpeg -s formatOptions 45 -Z 900 "$S/$1.png" --out "$S/$1.jpg" > /dev/null 2>&1; echo "PICTURE $1 $(base64 -i "$S/$1.jpg" | tr -d '\n')"; }
+up() { pid=; open "$A"; for i in $(seq 100); do pid=$(pgrep -f "$A/Contents/MacOS/vulti-blood" | head -1); [ -z "$pid" ] || break; sleep 0.1; done; }
+tree() { ./ax tree "$pid" | grep -v '^ *AX[A-Za-z]* $' | head -${1:-45}; }
+press() { ./ax press "$pid" "$@" || { bad=1; tree; pic "no-$(echo "$1" | tr -cd a-zA-Z)"; exit 1; }; sleep 0.7; }
+type() { ./ax type "$pid" "$@" || { bad=1; tree; pic "no-field"; exit 1; }; sleep 0.4; }
+see() { ./ax wait "$pid" "$@" || { bad=1; tree; pic not-seen; exit 1; }; }
+up; yes "it starts" '[ -n "$pid" ]'; see 20 "Welcome to Vulti"; pic welcome
+press Continue; tree; pic second
+kill "$pid"; sleep 1
+echo "== started and killed, by turns"; good=0
+for i in $(seq 10); do up; if ./ax wait "$pid" 20 Continue "Add vault" Unlock > w.txt; then good=$((good+1)); fi; cat w.txt; kill -9 "$pid"; while kill -0 "$pid" 2> /dev/null; do sleep 0.1; done; done; echo "starts with a page: $good of 10"
 yes "no crash report" '! ls "$HOME"/Library/Logs/DiagnosticReports/vulti* > /dev/null 2>&1'
-kill "$pid"; exit $bad
+exit $bad
