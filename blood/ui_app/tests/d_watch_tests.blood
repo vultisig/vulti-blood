@@ -1142,7 +1142,7 @@ test "the app comes to the front locked: the watch is called once, holds the lin
         t.a.typed[app.NAME].set(NAME)
         do(mut t, .Submit)
         go(mut t, mut w, 8, 300)?
-        assert w.asked("cosign_unlock") == asked + 1 && w.asked("cosign_press") == n + 1 && t.a.open.there()
+        assert w.asked("cosign_unlock") == asked + 1 && w.asked("cosign_press") == n + 1 && t.a.open.there() && t.a.system.watch.notes == [1, 2]
         locked(mut t, mut w)?
         // Again within a minute: no call. After it: one, which ends by itself.
         state(mut t, PAIRED | APP_)
@@ -2219,6 +2219,146 @@ test "a setup with a watch whose backup was put off is reminded of it as any vau
         unlock(mut t)
         go(mut t, mut w, 5, 400)?
         assert t.a.open.there() && t.a.screen == .Unlocked && t.a.backup_due() && has(seen(mut t.a), "AXButton Back up")
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+// --------------------------------------------- does it go on helping, with nothing added again
+
+/// The phone's app ends, by an update or a restart of the phone, and starts again: nothing but its files and its keys is left.
+fn phone_anew(mut t: app.two_tests.Two, bits: u8) needs { key_shares.Vc } {
+    let os = t.a.words.os
+    t.a.system.watch.wipe()
+    t.a.close()
+    let now = t.a.system.watch.now + 5000
+    t.a = app.App.new(app.words.Words.english())
+    t.a.words.os = os
+    t.a.has_main = true
+    t.a.screen = .Locked
+    t.a.system.watch.now = now
+    state(mut t, bits)
+}
+/// The same of the watch: what its keychain has is left, and no session.
+fn Wrist.anew(mut w: Wrist) {
+    app.call.end(w.half); app.call.end(w.session)
+    for b in w.before { app.call.end(b.session) }
+    w.before = []; w.half = 0; w.session = 0; w.sent = 0; w.buffer = []
+}
+/// Opened by the watch, and by nothing else.
+fn opens(mut t: app.two_tests.Two, mut w: Wrist, what: str) needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let n = w.asked("cosign_unlock")
+    unlock(mut t)
+    go(mut t, mut w, 12, 200)?
+    if !t.a.open.there() { std.sys.Stdio.eprintln("not opened: $what") }
+    assert t.a.open.there() && w.asked("cosign_unlock") == n + 1
+}
+
+test "a watch goes on helping with nothing added again: after the phone's app or the watch's started anew, both, and after another device changed the vault" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Ios
+        linked(mut t)
+        state(mut t, REACH | PAIRED | APP_)
+        go(mut t, mut w, 1)?
+        watch(mut t, .Add)
+        go(mut t, mut w, 10)?
+        assert t.a.screen is .Finished { .. }
+        do(mut t, .Done)
+        go(mut t, mut w, 2)?
+        let was = kept(t)
+        assert was.len() == 1
+        // Another device changes the vault: a login more, over their link.
+        provide { app.device.Memory(t.db) } { t.b.open.save(app.core_tests.login("delta.example", "x", "Test-2!other", "", T0 + 60)?, T0 + 60)? }
+        go(mut t, mut w, 10)?
+        assert t.a.open.contents.entries.len() == 2
+        t.lock()
+        go(mut t, mut w, 2)?
+        opens(mut t, mut w, "after a change of another device's")?
+        assert t.a.open.contents.entries.len() == 2
+        for way in 0..3 {
+            do(mut t, .Lock)
+            go(mut t, mut w, 2)?
+            if way != 1 { phone_anew(mut t, if way == 0 { REACH | PAIRED | APP_ } else { PAIRED | APP_ }) }
+            if way != 0 {
+                // The phone hears that it went, and comes back.
+                state(mut t, PAIRED | APP_)
+                w.anew()
+                go(mut t, mut w, 2)?
+                state(mut t, REACH | PAIRED | APP_)
+            }
+            go(mut t, mut w, 4, 400)?
+            opens(mut t, mut w, "started anew, $way")?
+        }
+        let now = kept(t)
+        assert now.len() == 1 && now[0].id == was[0].id && now[0].at == was[0].at && now[0].epoch == was[0].epoch
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "a device added to the vault changes its keys: the watch is left out, is told so in Settings, and helps again once it is added again" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Ios
+        helped(mut t, mut w)?
+        let before = kept(t)[0].epoch
+        t.add()
+        go(mut t, mut w, 2)?
+        t.lock()
+        t.show()
+        app.two_tests.scan(mut t.b, t.a.flow.qr)
+        go(mut t, mut w, 8)?
+        assert t.a.flow.turn == .Linked && t.a.open.stored.epoch()? > before && kept(t)[0].epoch == before
+        assert t.a.system.cosign.rows.len() == 1 && t.a.system.cosign.rows[0].left_out && app.system.can_add_watch(t.a)
+        watch(mut t, .Add)
+        go(mut t, mut w, 10)?
+        assert t.a.screen is .Finished { .. }
+        do(mut t, .Done)
+        t.lock()
+        go(mut t, mut w, 3)?
+        opens(mut t, mut w, "added again")?
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "the times of an unlock by the watch are one line: numbers and steps, once, no name; another way of opening has none, and a watch that never comes one that says it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Ios
+        helped(mut t, mut w)?
+        locked(mut t, mut w)?
+        assert t.a.system.watch.told() == ""
+        // Closed: the notice goes at the press, reaches it after 800 ms, and the tap comes after three seconds.
+        state(mut t, PAIRED | APP_)
+        unlock(mut t)
+        go(mut t, mut w, 2, 400)?
+        heard(mut t, app.WATCH_SAW, [4])
+        go(mut t, mut w, 2, 1100)?
+        assert t.a.system.watch.told() == ""
+        state(mut t, REACH | PAIRED | APP_)
+        go(mut t, mut w, 12, 200)?
+        assert t.a.open.there()
+        let line = t.a.system.watch.told()
+        assert line.starts_with("watch unlock, ms: name ") && !line.contains("notice sent -") && line.ends_with(" answered") && !line.contains("open") && line.contains("notice there 800,") && !line.contains("watch there -") && !line.contains("asked -") && !line.contains("answer -") && !line.contains("open -")
+        for c in std.bytes.of_str(line) { assert c < 128 }
+        assert !line.contains(NAME) && !line.contains("Ada") && t.a.system.watch.told() == ""
+        locked(mut t, mut w)?
+        // It never comes.
+        state(mut t, PAIRED | APP_)
+        unlock(mut t)
+        go(mut t, mut w, 49, 1000)?
+        assert t.a.system.watch.told() == ""
+        go(mut t, mut w, 2, 1000)?
+        let none = t.a.system.watch.told()
+        assert none.ends_with(" not answered by the watch") && none.contains("watch there -") && !none.contains("open") && t.a.system.watch.told() == ""
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }

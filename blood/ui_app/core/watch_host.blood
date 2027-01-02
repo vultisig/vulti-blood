@@ -22,7 +22,7 @@ const WATCH_RANGED: i32 = 23
 /// The time of the last `Wait` is there.
 const WATCH_TIME: i32 = 24
 /// What this phone's radio saw of the nearby check, for the page alone; the watch decides. `[1, cm, little endian, 2 bytes]`: a distance; `[2]`: Nearby
-/// Interaction is not allowed; `[3]`: Bluetooth is off, or not allowed.
+/// Interaction is not allowed; `[3]`: Bluetooth is off, or not allowed. `[4]`: the notice has reached the watch.
 const WATCH_SAW: i32 = 28
 /// `SystemLink.maxMessage`
 const WATCH_MOST: u64 = 60000
@@ -52,6 +52,7 @@ struct Watch {
     asks: Vec<(u32, str)> = [], asked: u32 = 0
     /// `WATCH_SAW` of the last check: what, and how far (cm).
     saw: u8 = 0, far: u64 = 0
+    laps: Laps = Laps {}
     /// Those that stopped being co-signers of a vault that was not in front.
     gone: Vec<(Vec<u8>, Vec<str>)> = [], changed: bool = false
     /// The vault in front has a live co-signer.
@@ -70,6 +71,8 @@ struct Watch {
     call: u64 = 0
     /// Android: this app came to the front (`fresh`), and was locked: the watch is called before Unlock is pressed (`greets`), when: `greeted`. 0: never yet.
     fresh: bool = true, greets: bool = false, greeted: u64 = 0
+    /// Android: for the phone's own log, so that the seconds can be read: 1 Unlock was pressed, 2 the watch answered. Nothing else is ever in it.
+    notes: Vec<u8> = []
     /// It came to that call, and its session is made until then.
     came: u64 = 0
     /// Android: the watch holds the link for an ask, and this phone asks nothing: another one does, and gets it. The host closes it, once.
@@ -121,7 +124,7 @@ fn Watch.heard(mut w: Watch, what: i32, bytes: [u8], visible: bool, now: u64) ne
                 w.asks.retain { a => a.0 != n }
             }
             WATCH_TIME => w.armed = 0
-            WATCH_SAW => if bytes.len() == 3 && bytes[0] == 1 { w.saw = 1; w.far = bytes[1].to_u64() + bytes[2].to_u64() * 256 } else if bytes.len() == 1 && (bytes[0] == 2 || bytes[0] == 3) { w.saw = bytes[0] }
+            WATCH_SAW => if bytes.len() == 3 && bytes[0] == 1 { w.saw = 1; w.far = bytes[1].to_u64() + bytes[2].to_u64() * 256 } else if bytes.len() == 1 && (bytes[0] == 2 || bytes[0] == 3) { w.saw = bytes[0] } else if bytes.len() == 1 && bytes[0] == 4 && w.laps.press != 0 { once(mut w.laps.woken, now) }
             _ => ()
         }
     }
@@ -197,9 +200,10 @@ fn Watch.settle(mut w: Watch, visible: bool, worked: bool, others: bool, now: u6
             .Left { pin, marks, .. } => { if w.gone.len() < 16 { w.gone.push((pin, marks)) }; went = true }
             // The watch says it whenever it likes; it means something only while one is being added.
             .Declined => if !w.phone[0].adding.is_empty() { w.news.push(.Declined) }
-            other => w.news.push(move other)
+            other => { if other is .Unlocked { .. } && w.laps.press != 0 { once(mut w.laps.answer, now) }; w.news.push(move other) }
         }
     }
+    w.lap()
     if went { w.look() }
     while w.phone[0].next_message() is .Some(m) { w.does.push(.Say { bytes: m }) }
     std.mem.replace(mut w.changed, false)
