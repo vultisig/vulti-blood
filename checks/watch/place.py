@@ -56,7 +56,7 @@ if me == "xcodebuild":
     for n, tail in (("VultiAutoFill", ".autofill"), ("VultiShare", ".share")): bundle(app / f"PlugIns/{n}.appex", n + ".plist", ID + tail, n + ".entitlements", b"program", n)
     src = Path("../watch"); key = re.search(r'PasscodeKeychain\(service: "([^"]*)"', (src / "apple/Watch/WatchModel.swift").read_text())[1]
     if wrong == "another key service": key = "org.vulti.blood.watch"
-    body = b"\0/rustc/0\0" + key.encode() + b"\0"; both = [slice_((0x0100000C, 0), (26, 0), body), slice_((0x0200000C, 1), (10, 0), body)]
+    body = b"\0/rustc/0/library/core/src/a.rs\0" + key.encode() + b"\0"; both = [slice_((0x0100000C, 0), (26, 0), body), slice_((0x0200000C, 1), (10, 0), body)]
     if wrong == "no program for the older watches": both = both[:1]
     out, at, rest = struct.pack(">II", 0xCAFEBABE, len(both)), 8 + 20 * len(both), b""
     for s in both: out += struct.pack(">IIIII", *struct.unpack("<II", s[4:12]), at + len(rest), len(s), 0); rest += s
@@ -110,7 +110,7 @@ try:
                    ("another key service", "keeps its keys under org.vulti.blood.watch, not"), ("no program for the older watches", "its watch app is for arm64, and not for arm64_32"), ("no watch app", "no watch app in it")): go(w, why, WRONG=w)
     go("a core for the newer watches alone", "has arm64 for a watch", WATCH_KIT=str(less), WATCH_KIT_SHA256=total(less))
     go("a core from outside that nobody named", "WATCH_KIT_SHA256 has to say which", WATCH_KIT_SHA256=""); go("another core than the one named", "the watch's core", WATCH_KIT_SHA256="0" * 64)
-    mine = W / "watch-core-26.9/bindings/ios/VultiFFI.xcframework"; shutil.copytree(both, mine); (W / "watch-core.rustc").write_text("rustc stand-in\n")
+    mine = W / "watch-core-26.9-mapped/bindings/ios/VultiFFI.xcframework"; shutil.copytree(both, mine); (W / "watch-core.rustc").write_text("rustc stand-in\n")
     go("a kept core without its sum", "not known", WATCH_KIT="", WATCH_KIT_SHA256=""); (W / "watch-core.sha256").write_text(total(both) + "\n"); go("the rehearsal with the core kept here", WATCH_KIT="", WATCH_KIT_SHA256="")
     (mine / "more").write_text("x"); go("a kept core that was changed", "the watch's core", WATCH_KIT="", WATCH_KIT_SHA256="")
     go("no list of the watch's parts", "no list of whose work is in the watch app", WRONG="no list of the watch's parts")
