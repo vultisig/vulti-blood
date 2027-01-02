@@ -1,0 +1,390 @@
+== with the text, default
+control, left: 1 whole copies
+control, wiped: 0 whole copies
+| operation | secret | Blood: whole copies / longest run / bytes in all 
+|---|---|---
+| keygen | seed, 32 bytes | 0 / 0 / 0 
+| keygen | rho', 64 bytes | 0 / 0 / 0 
+| keygen | K, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_a | K, 32 bytes | 0 / 0 / 0 
+| sign_a | rho'', 64 bytes | 0 / 0 / 0 
+| sign_a | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_a | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_b | K, 32 bytes | 0 / 0 / 0 
+| sign_b | rho'', 64 bytes | 0 / 0 / 0 
+| sign_b | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_b | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_c | K, 32 bytes | 0 / 0 / 0 
+| sign_c | rho'', 64 bytes | 0 / 0 / 0 
+| sign_c | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_c | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_d | K, 32 bytes | 0 / 0 / 0 
+| sign_d | rho'', 64 bytes | 0 / 0 / 0 
+| sign_d | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_d | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+== with the text, x86-64
+control, left: 1 whole copies
+control, wiped: 0 whole copies
+| operation | secret | Blood: whole copies / longest run / bytes in all 
+|---|---|---
+| keygen | seed, 32 bytes | 0 / 0 / 0 
+| keygen | rho', 64 bytes | 0 / 0 / 0 
+| keygen | K, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_a | K, 32 bytes | 0 / 0 / 0 
+| sign_a | rho'', 64 bytes | 0 / 0 / 0 
+| sign_a | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_a | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_b | K, 32 bytes | 0 / 0 / 0 
+| sign_b | rho'', 64 bytes | 0 / 0 / 0 
+| sign_b | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_b | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_c | K, 32 bytes | 0 / 0 / 0 
+| sign_c | rho'', 64 bytes | 0 / 0 / 0 
+| sign_c | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_c | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_d | K, 32 bytes | 0 / 0 / 0 
+| sign_d | rho'', 64 bytes | 0 / 0 / 0 
+| sign_d | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_d | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+== with the text, clang
+control, left: 1 whole copies
+control, wiped: 0 whole copies
+| operation | secret | Blood: whole copies / longest run / bytes in all 
+|---|---|---
+| keygen | seed, 32 bytes | 0 / 0 / 0 
+| keygen | rho', 64 bytes | 0 / 0 / 0 
+| keygen | K, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_a | K, 32 bytes | 0 / 0 / 0 
+| sign_a | rho'', 64 bytes | 0 / 0 / 0 
+| sign_a | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_a | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_b | K, 32 bytes | 0 / 0 / 0 
+| sign_b | rho'', 64 bytes | 0 / 0 / 0 
+| sign_b | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_b | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_c | K, 32 bytes | 0 / 0 / 0 
+| sign_c | rho'', 64 bytes | 0 / 0 / 0 
+| sign_c | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_c | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_d | K, 32 bytes | 0 / 0 / 0 
+| sign_d | rho'', 64 bytes | 0 / 0 / 0 
+| sign_d | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_d | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+== with the text, clang-x86-64
+control, left: 1 whole copies
+control, wiped: 0 whole copies
+| operation | secret | Blood: whole copies / longest run / bytes in all 
+|---|---|---
+| keygen | seed, 32 bytes | 0 / 0 / 0 
+| keygen | rho', 64 bytes | 0 / 0 / 0 
+| keygen | K, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_a | K, 32 bytes | 0 / 0 / 0 
+| sign_a | rho'', 64 bytes | 0 / 0 / 0 
+| sign_a | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_a | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_b | K, 32 bytes | 0 / 0 / 0 
+| sign_b | rho'', 64 bytes | 0 / 0 / 0 
+| sign_b | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_b | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_c | K, 32 bytes | 0 / 0 / 0 
+| sign_c | rho'', 64 bytes | 0 / 0 / 0 
+| sign_c | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_c | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_d | K, 32 bytes | 0 / 0 / 0 
+| sign_d | rho'', 64 bytes | 0 / 0 / 0 
+| sign_d | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_d | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+== without the text, default
+control, left: 1 whole copies
+control, wiped: 0 whole copies
+| operation | secret | Blood: whole copies / longest run / bytes in all 
+|---|---|---
+| keygen | seed, 32 bytes | 0 / 0 / 0 
+| keygen | rho', 64 bytes | 0 / 0 / 0 
+| keygen | K, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_a | K, 32 bytes | 0 / 0 / 0 
+| sign_a | rho'', 64 bytes | 0 / 0 / 0 
+| sign_a | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_a | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_b | K, 32 bytes | 0 / 0 / 0 
+| sign_b | rho'', 64 bytes | 0 / 0 / 0 
+| sign_b | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_b | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_c | K, 32 bytes | 0 / 0 / 0 
+| sign_c | rho'', 64 bytes | 0 / 0 / 0 
+| sign_c | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_c | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_d | K, 32 bytes | 0 / 0 / 0 
+| sign_d | rho'', 64 bytes | 0 / 0 / 0 
+| sign_d | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_d | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+== without the text, x86-64
+control, left: 1 whole copies
+control, wiped: 0 whole copies
+| operation | secret | Blood: whole copies / longest run / bytes in all 
+|---|---|---
+| keygen | seed, 32 bytes | 0 / 0 / 0 
+| keygen | rho', 64 bytes | 0 / 0 / 0 
+| keygen | K, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_a | K, 32 bytes | 0 / 0 / 0 
+| sign_a | rho'', 64 bytes | 0 / 0 / 0 
+| sign_a | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_a | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_b | K, 32 bytes | 0 / 0 / 0 
+| sign_b | rho'', 64 bytes | 0 / 0 / 0 
+| sign_b | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_b | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_c | K, 32 bytes | 0 / 0 / 0 
+| sign_c | rho'', 64 bytes | 0 / 0 / 0 
+| sign_c | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_c | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_d | K, 32 bytes | 0 / 0 / 0 
+| sign_d | rho'', 64 bytes | 0 / 0 / 0 
+| sign_d | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_d | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+== without the text, clang
+control, left: 1 whole copies
+control, wiped: 0 whole copies
+| operation | secret | Blood: whole copies / longest run / bytes in all 
+|---|---|---
+| keygen | seed, 32 bytes | 0 / 0 / 0 
+| keygen | rho', 64 bytes | 0 / 0 / 0 
+| keygen | K, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_a | K, 32 bytes | 0 / 0 / 0 
+| sign_a | rho'', 64 bytes | 0 / 0 / 0 
+| sign_a | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_a | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_b | K, 32 bytes | 0 / 0 / 0 
+| sign_b | rho'', 64 bytes | 0 / 0 / 0 
+| sign_b | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_b | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_c | K, 32 bytes | 0 / 0 / 0 
+| sign_c | rho'', 64 bytes | 0 / 0 / 0 
+| sign_c | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_c | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_d | K, 32 bytes | 0 / 0 / 0 
+| sign_d | rho'', 64 bytes | 0 / 0 / 0 
+| sign_d | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_d | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+== without the text, clang-x86-64
+control, left: 1 whole copies
+control, wiped: 0 whole copies
+| operation | secret | Blood: whole copies / longest run / bytes in all 
+|---|---|---
+| keygen | seed, 32 bytes | 0 / 0 / 0 
+| keygen | rho', 64 bytes | 0 / 0 / 0 
+| keygen | K, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_a | K, 32 bytes | 0 / 0 / 0 
+| sign_a | rho'', 64 bytes | 0 / 0 / 0 
+| sign_a | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_a | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_b | K, 32 bytes | 0 / 0 / 0 
+| sign_b | rho'', 64 bytes | 0 / 0 / 0 
+| sign_b | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_b | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_c | K, 32 bytes | 0 / 0 / 0 
+| sign_c | rho'', 64 bytes | 0 / 0 / 0 
+| sign_c | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_c | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_d | K, 32 bytes | 0 / 0 / 0 
+| sign_d | rho'', 64 bytes | 0 / 0 / 0 
+| sign_d | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_d | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+== BROKEN, without the wipes of seeds and mask_seed: with the text, default
+| keygen | seed, 32 bytes | 0 / 0 / 0 
+| keygen | rho', 64 bytes | 1 / 64 / 64 
+| keygen | K, 32 bytes | 1 / 32 / 32 
+| keygen | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_a | K, 32 bytes | 0 / 0 / 0 
+| sign_a | rho'', 64 bytes | 1 / 64 / 64 
+| sign_a | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_a | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_b | K, 32 bytes | 0 / 0 / 0 
+| sign_b | rho'', 64 bytes | 1 / 64 / 64 
+| sign_b | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_b | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_c | K, 32 bytes | 0 / 0 / 0 
+| sign_c | rho'', 64 bytes | 1 / 64 / 64 
+| sign_c | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_c | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_d | K, 32 bytes | 0 / 0 / 0 
+| sign_d | rho'', 64 bytes | 1 / 64 / 64 
+| sign_d | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_d | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+== BROKEN, without the wipes of seeds and mask_seed: with the text, x86-64
+| keygen | seed, 32 bytes | 0 / 0 / 0 
+| keygen | rho', 64 bytes | 1 / 64 / 64 
+| keygen | K, 32 bytes | 1 / 32 / 32 
+| keygen | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_a | K, 32 bytes | 0 / 0 / 0 
+| sign_a | rho'', 64 bytes | 1 / 64 / 64 
+| sign_a | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_a | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_b | K, 32 bytes | 0 / 0 / 0 
+| sign_b | rho'', 64 bytes | 1 / 64 / 64 
+| sign_b | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_b | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_c | K, 32 bytes | 0 / 0 / 0 
+| sign_c | rho'', 64 bytes | 1 / 64 / 64 
+| sign_c | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_c | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_d | K, 32 bytes | 0 / 0 / 0 
+| sign_d | rho'', 64 bytes | 1 / 64 / 64 
+| sign_d | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_d | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+== BROKEN, without the wipes of seeds and mask_seed: with the text, clang
+| keygen | seed, 32 bytes | 0 / 0 / 0 
+| keygen | rho', 64 bytes | 1 / 64 / 64 
+| keygen | K, 32 bytes | 1 / 32 / 32 
+| keygen | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_a | K, 32 bytes | 0 / 0 / 0 
+| sign_a | rho'', 64 bytes | 1 / 64 / 64 
+| sign_a | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_a | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_b | K, 32 bytes | 0 / 0 / 0 
+| sign_b | rho'', 64 bytes | 1 / 64 / 64 
+| sign_b | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_b | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_c | K, 32 bytes | 0 / 0 / 0 
+| sign_c | rho'', 64 bytes | 1 / 64 / 64 
+| sign_c | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_c | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_d | K, 32 bytes | 0 / 0 / 0 
+| sign_d | rho'', 64 bytes | 1 / 64 / 64 
+| sign_d | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_d | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+== BROKEN, without the wipes of seeds and mask_seed: with the text, clang-x86-64
+| keygen | seed, 32 bytes | 0 / 0 / 0 
+| keygen | rho', 64 bytes | 1 / 64 / 64 
+| keygen | K, 32 bytes | 1 / 32 / 32 
+| keygen | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_a | K, 32 bytes | 0 / 0 / 0 
+| sign_a | rho'', 64 bytes | 1 / 64 / 64 
+| sign_a | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_a | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_b | K, 32 bytes | 0 / 0 / 0 
+| sign_b | rho'', 64 bytes | 1 / 64 / 64 
+| sign_b | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_b | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_c | K, 32 bytes | 0 / 0 / 0 
+| sign_c | rho'', 64 bytes | 1 / 64 / 64 
+| sign_c | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_c | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_d | K, 32 bytes | 0 / 0 / 0 
+| sign_d | rho'', 64 bytes | 1 / 64 / 64 
+| sign_d | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_d | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+== BROKEN, without the wipes of seeds and mask_seed: without the text, default
+| keygen | seed, 32 bytes | 0 / 0 / 0 
+| keygen | rho', 64 bytes | 1 / 64 / 64 
+| keygen | K, 32 bytes | 1 / 32 / 32 
+| keygen | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_a | K, 32 bytes | 0 / 0 / 0 
+| sign_a | rho'', 64 bytes | 1 / 64 / 64 
+| sign_a | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_a | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_b | K, 32 bytes | 0 / 0 / 0 
+| sign_b | rho'', 64 bytes | 1 / 64 / 64 
+| sign_b | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_b | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_c | K, 32 bytes | 0 / 0 / 0 
+| sign_c | rho'', 64 bytes | 1 / 64 / 64 
+| sign_c | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_c | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_d | K, 32 bytes | 0 / 0 / 0 
+| sign_d | rho'', 64 bytes | 1 / 64 / 64 
+| sign_d | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_d | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+== BROKEN, without the wipes of seeds and mask_seed: without the text, x86-64
+| keygen | seed, 32 bytes | 0 / 0 / 0 
+| keygen | rho', 64 bytes | 1 / 64 / 64 
+| keygen | K, 32 bytes | 1 / 32 / 32 
+| keygen | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_a | K, 32 bytes | 0 / 0 / 0 
+| sign_a | rho'', 64 bytes | 1 / 64 / 64 
+| sign_a | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_a | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_b | K, 32 bytes | 0 / 0 / 0 
+| sign_b | rho'', 64 bytes | 1 / 64 / 64 
+| sign_b | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_b | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_c | K, 32 bytes | 0 / 0 / 0 
+| sign_c | rho'', 64 bytes | 1 / 64 / 64 
+| sign_c | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_c | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_d | K, 32 bytes | 0 / 0 / 0 
+| sign_d | rho'', 64 bytes | 1 / 64 / 64 
+| sign_d | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_d | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+== BROKEN, without the wipes of seeds and mask_seed: without the text, clang
+| keygen | seed, 32 bytes | 0 / 0 / 0 
+| keygen | rho', 64 bytes | 1 / 64 / 64 
+| keygen | K, 32 bytes | 1 / 32 / 32 
+| keygen | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_a | K, 32 bytes | 0 / 0 / 0 
+| sign_a | rho'', 64 bytes | 1 / 64 / 64 
+| sign_a | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_a | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_b | K, 32 bytes | 0 / 0 / 0 
+| sign_b | rho'', 64 bytes | 1 / 64 / 64 
+| sign_b | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_b | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_c | K, 32 bytes | 0 / 0 / 0 
+| sign_c | rho'', 64 bytes | 1 / 64 / 64 
+| sign_c | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_c | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_d | K, 32 bytes | 0 / 0 / 0 
+| sign_d | rho'', 64 bytes | 1 / 64 / 64 
+| sign_d | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_d | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+== BROKEN, without the wipes of seeds and mask_seed: without the text, clang-x86-64
+| keygen | seed, 32 bytes | 0 / 0 / 0 
+| keygen | rho', 64 bytes | 1 / 64 / 64 
+| keygen | K, 32 bytes | 1 / 32 / 32 
+| keygen | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| keygen | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_a | K, 32 bytes | 0 / 0 / 0 
+| sign_a | rho'', 64 bytes | 1 / 64 / 64 
+| sign_a | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_a | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_b | K, 32 bytes | 0 / 0 / 0 
+| sign_b | rho'', 64 bytes | 1 / 64 / 64 
+| sign_b | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_b | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_c | K, 32 bytes | 0 / 0 / 0 
+| sign_c | rho'', 64 bytes | 1 / 64 / 64 
+| sign_c | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_c | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+| sign_d | K, 32 bytes | 0 / 0 / 0 
+| sign_d | rho'', 64 bytes | 1 / 64 / 64 
+| sign_d | s1, 32 packed bytes, 32 bytes | 0 / 0 / 0 
+| sign_d | s1, 8 coefficients, 32 bytes | 0 / 0 / 0 
+== constant time, NOT ACCEPTED, the same lists with and without
+NOT ACCEPTED: address mldsa.eta_block, clang build: 24 places, 19 accepted
+NOT ACCEPTED: branch mldsa.eta_block, clang build: 14 places, 6 accepted
+NOT ACCEPTED: branch mldsa.expand_s, clang build: 14 places, 20 accepted
+NOT ACCEPTED: branch mldsa.expand_s, clang-x86-64 build: 14 places, 20 accepted
+NOT ACCEPTED: branch mldsa.sample_uniform4, clang build: 2 places, 5 accepted
