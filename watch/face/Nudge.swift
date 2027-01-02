@@ -1,25 +1,42 @@
 
 // ------------------------------------------------------------------ Blood's addition (watch/face): what the watch still lacks to hear of its iPhone's ask
 
-/// On the first page until it is done: notices allowed, and our complication on the face, which lets the iPhone wake this app at once. It knows nothing of a vault.
+/// On the first page, one at a time, until it is done or the person says [Not now], which ends that offer for good: notices allowed, and our complication on the face,
+/// which lets the iPhone wake this app at once. It knows nothing of a vault.
 @MainActor private final class Nudge: ObservableObject {
-    enum Page { case notices, face }
+    enum Page: String { case notices, face }
     @Published var page: Page?
-    @Published private(set) var face = false
-    private static let done = "faceDone"
+    @Published private var face = false
+    @Published private var over = Set(["notices", "face"].filter { UserDefaults.standard.bool(forKey: $0 + "Done") })
 
-    /// Only in an app that has the complication, and until it is on a face, or the person says so: the system does not tell it surely.
-    func look() {
-        guard !UserDefaults.standard.bool(forKey: Self.done), let at = Bundle.main.builtInPlugInsURL,
-              FileManager.default.fileExists(atPath: at.appendingPathComponent("VultiFace.appex").path) else { face = false; return }
+    func lacks(_ model: WatchModel) -> Page? {
+        if model.helps.isEmpty { return nil }
+        return model.silent && !over.contains("notices") ? .notices : face && !over.contains("face") ? .face : nil
+    }
+    /// Asked every two seconds while the app is in front, so that an offer and its page go by themselves. Only a clear answer offers anything: an error is not "not there".
+    func look(_ model: WatchModel) {
+        UNUserNotificationCenter.current().getNotificationSettings { s in
+            let now = s.authorizationStatus
+            Task { @MainActor in
+                if now == .denied, !model.silent { model.silent = true }
+                if now == .authorized || now == .provisional {
+                    if model.silent { model.silent = false }
+                    if self.page == .notices { self.page = nil }
+                }
+            }
+        }
+        guard !over.contains("face"), let at = Bundle.main.builtInPlugInsURL, FileManager.default.fileExists(atPath: at.appendingPathComponent("VultiFace.appex").path) else { return }
         WidgetCenter.shared.getCurrentConfigurations { got in
-            let there = !((try? got.get()) ?? []).isEmpty
-            Task { @MainActor in self.face = !there }
+            guard case .success(let all) = got else { return }
+            // Once seen on a face it is never offered again: whoever takes it off wants it so.
+            Task { @MainActor in if !all.isEmpty { self.end(.face) } else if !self.face { self.face = true } }
         }
     }
-    func faceDone() { UserDefaults.standard.set(true, forKey: Self.done); face = false; page = nil }
+    /// For good.
+    func end(_ offer: Page) { UserDefaults.standard.set(true, forKey: offer.rawValue + "Done"); over.insert(offer.rawValue); if page == offer { page = nil } }
     /// The system asks once. After a no only its own settings change that, and no app can open them on a watch.
-    func allow(_ model: WatchModel) {
+    func open(_ offer: Page, _ model: WatchModel) {
+        if offer == .face { page = .face; return }
         UNUserNotificationCenter.current().getNotificationSettings { s in
             let asked = s.authorizationStatus != .notDetermined
             Task { @MainActor in
@@ -46,11 +63,14 @@ private struct Pill: View {
 }
 
 private struct HowTo: View {
-    let text: String, done: () -> Void
+    let text: String, no: () -> Void, done: () -> Void
     var body: some View {
         Middle {
             Text(text).font(.footnote).multilineTextAlignment(.center).lineLimit(7).minimumScaleFactor(0.7)
-            Pill(text: tr("Done"), strong: true, act: done)
+            HStack(spacing: 6) {
+                Pill(text: tr("Not now"), strong: false, act: no)
+                Pill(text: tr("Done"), strong: true, act: done)
+            }
         }
     }
 }

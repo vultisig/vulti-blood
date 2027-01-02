@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""put.py CHECKOUT      the watch app's first page asks for what it lacks until it has it: "Allow notifications", and "Add as complication" in an app that has the complication
-in it. After watch/notice/put.py and before words-watch-local.py --apply; changes text only, and stops when a place is not as it knows it."""
+"""put.py CHECKOUT      the watch app's first page asks for what it lacks until it has it or the person says [Not now]: "Allow notifications", and "Add as complication" in an app that has
+the complication in it. Every page gets a button out of it. After watch/notice/put.py and before words-watch-local.py --apply; changes text only, and stops when a place is not as it knows it."""
 import json, sys
 from pathlib import Path
 here = Path(__file__).resolve().parent
@@ -11,26 +11,37 @@ if "Nudge" in t: die("this checkout has it already")
 for a, b in (
     ("import SwiftUI\n", "import SwiftUI\nimport UserNotifications\nimport WidgetKit\n"),
     ("    @State private var stopping = false\n", "    @State private var stopping = false\n    @StateObject private var nudge = Nudge()\n    @Environment(\\.scenePhase) private var phase\n"),
-    ("                home\n            }\n", """                switch model.helps.isEmpty ? nil : nudge.page {
-                case .notices: HowTo(text: tr("On your iPhone: Watch app, Notifications, Vulti")) { nudge.page = nil }
-                case .face: HowTo(text: tr("Hold the watch face, tap Edit, swipe to Complications and choose Vulti")) { nudge.faceDone() }
-                case nil: home
-                }
+    # Every page has a button out of it. An adding goes on behind a closed page, and says how it ended.
+    ("            Middle { ProgressView().tint(gold).fixedSize() }\n", """            Middle {
+                ProgressView().tint(gold).fixedSize()
+                Pill(text: tr("Close"), strong: false) { model.joining = nil }
             }
 """),
-    ("    private var home: some View {\n        Middle(", "    private var lacks: Bool { !model.helps.isEmpty && (model.silent || nudge.face) }\n    private var home: some View {\n        Middle("),
-    ('Sign(model.ready ? "checkmark.shield.fill" : "shield", model.ready ? gold : .secondary)', 'if !(model.silent && nudge.face) { Sign(model.ready ? "checkmark.shield.fill" : "shield", model.ready ? gold : .secondary, lacks ? 26 : 44) }'),
-    ('            if model.silent { Text(tr("Notifications are off")).font(.system(size: 10)).foregroundStyle(.secondary) }\n            Text(Self.version)', """            if lacks {
-                if model.silent { Pill(text: tr("Allow notifications"), strong: true) { nudge.allow(model) } }
-                if nudge.face { Pill(text: tr("Add as complication"), strong: !model.silent) { nudge.page = .face } }
+    ('            Middle { Sign("xmark.circle.fill", .red); Line(why) }\n', """            Middle {
+                Sign("xmark.circle.fill", .red, 30); Line(why)
+                Pill(text: tr("Close"), strong: false) { model.joining = nil }
+            }
+"""),
+    ("                home\n            }\n", """                Group {
+                    switch model.helps.isEmpty ? nil : nudge.page {
+                    case .notices: HowTo(text: tr("On your iPhone: Watch app, Notifications, Vulti"), no: { nudge.end(.notices) }) { nudge.page = nil }
+                    case .face: HowTo(text: tr("Hold the watch face, tap Edit, swipe to Complications and choose Vulti"), no: { nudge.end(.face) }) { nudge.end(.face) }
+                    case nil: home
+                    }
+                }
+                .task(id: phase) { while phase == .active, !Task.isCancelled { nudge.look(model); try? await Task.sleep(for: .seconds(2)) } }
+                .onChange(of: phase) { _, now in if now == .background { nudge.page = nil } }
+            }
+"""),
+    ('                Sign(model.ready ? "checkmark.shield.fill" : "shield", model.ready ? gold : .secondary)', '                if nudge.lacks(model) == nil { Sign(model.ready ? "checkmark.shield.fill" : "shield", model.ready ? gold : .secondary) }'),
+    ('            if model.silent { Text(tr("Notifications are off")).font(.system(size: 10)).foregroundStyle(.secondary) }\n            Text(Self.version)', """            if let offer = nudge.lacks(model) {
+                Pill(text: offer == .notices ? tr("Allow notifications") : tr("Add as complication"), strong: true) { nudge.open(offer, model) }
+                Pill(text: tr("Not now"), strong: false) { nudge.end(offer) }
             } else {
             Text(Self.version)"""),
-    ('                .accessibilityLabel(tr("Version {0}", Self.version))\n        }\n    }\n', """                .accessibilityLabel(tr("Version {0}", Self.version))
+    ('                .accessibilityLabel(tr("Version {0}", Self.version))\n        }\n', """                .accessibilityLabel(tr("Version {0}", Self.version))
             }
         }
-        .onAppear { nudge.look() }
-        .onChange(of: phase) { _, now in if now == .active { nudge.look() } else if now == .background { nudge.page = nil } }
-    }
 """),
     ("    let color: Color\n    init(_ name: String, _ color: Color) { self.name = name; self.color = color }\n    var body: some View { Image(systemName: name).font(.system(size: 44))",
      "    let color: Color, size: CGFloat\n    init(_ name: String, _ color: Color, _ size: CGFloat = 44) { self.name = name; self.color = color; self.size = size }\n    var body: some View { Image(systemName: name).font(.system(size: size))"),
