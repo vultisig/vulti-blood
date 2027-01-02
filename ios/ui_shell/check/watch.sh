@@ -29,6 +29,7 @@ def one(name, start): return cut(name, start, "\n") + "\n"
 def fn(name, start): return cut(name, start, "\n}\n") + "\n}\n"
 new = {
     "call": (core / "call.blood").read_text(),
+    "build_kind": (core / "build_kind.blood").read_text(),
     "device": (core / "device.blood").read_text(),
     # What device.blood names of parts that are not here.
     "names": "namespace app.accounts\n\npub struct Ask {}\npub enum Told { Nothing }\n",
