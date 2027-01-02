@@ -94,10 +94,11 @@ fn drop_desk(move d: std.sync.Shared<app.patient.Desk>) { std.sync.Shared.releas
 /// outlast Lock. Only the disk's thread waits for that call once the job is refused.
 fn phone_jobs(d: app.patient.Desk, jobs: std.sync.Channel<(u64, Job)>, answers: std.sync.Channel<(u64, Answer)>, late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>) needs { std.os.Libc, app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, app.phone.Java } {
     provide { app.patient.Asked(d, late) } {
+        let cache: Option<ocr.Reader> = .None
         loop {
             let (id, job) = try { jobs.recv()? } catch { _ => break }
             d.begins(id, job is .End { .. })
-            match move answers.try_send(move (id, run(move job))) { .Ok(_) => (), .Err(_) => () }
+            match move answers.try_send(move (id, phone_run(mut cache, move job))) { .Ok(_) => (), .Err(_) => () }
             app.phone.ring()
         }
     }

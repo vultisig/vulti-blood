@@ -104,6 +104,10 @@ fi
 python3 "$here/../../checks/notices/parts.py" put android "$w/stage/assets"
 # The manifest as this package has it: the name people see, on the app and on all of it that another app shows (the share sheet, AutoFill, passkeys).
 # The preview's name distinguishes it there. A test build keeps the tree's unless VULTI_APP_NAME is set.
+mkdir -p "$w/stage/assets/ocr"
+for model in det.ort rec.ort en_dict.txt; do
+    cp "$here/../ocr/$model" "$w/stage/assets/ocr/"
+done
 manifest=$w/AndroidManifest.xml
 capture=$(python3 "$vb_root/release/names.py" --say CAPTURE) || exit 64
 python3 - "$resources/AndroidManifest.xml" "$manifest" "$label" "$capture" <<'PYTHON'

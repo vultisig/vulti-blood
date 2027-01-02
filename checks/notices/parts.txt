@@ -35,8 +35,8 @@ row all | `blood/mlkem`, `mldsa` | (^mlkem_|mldsa|mlkem)
 row all | `blood/frost`, `sshroot` | _key_shares\.frost\.
 row all | `blood/genpass/bip39_english.blood` | data:abandon
 row mac ios wasm linux windows android | `blood/pkg_zxing` | ^zxing_
-row none | `blood/pkg_ocr`: | ^ocr_
-row none | the two networks themselves | -
+row android | `blood/pkg_ocr`: | ^ocr_
+row android | the two networks themselves | -
 row linux | `libwgpu_native.so`, beside | -
 row linux | `linux/ui_shell/dbus`: | ^dbus_
 row linux | `linux/ui_shell/shell/agreed.blood` | ^linux_shell_linux_shell\.agreed\.

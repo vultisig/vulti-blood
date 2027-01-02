@@ -120,7 +120,7 @@ fn eye_turn(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link,
     // What Get found has gone, and its sheet with it.
     if s.sheet == (Sheet.Items { sheet: .WifiCode { id: "" } }) && !s.found_wifi() { s.close_form() }
     if s.items.eye.sheet() is .Some(what) { if !s.scans(what) || (s.items.eye.to.still() && !s.still_form(what)) { eye_close(mut s) } }
-    if s.items.eye.to == .Shot && s.sheet != (Sheet.Items { sheet: .TakePhoto }) { eye_close(mut s) }
+    if s.items.eye.to == .Shot && !s.pdf_open() && s.sheet != (Sheet.Items { sheet: .TakePhoto }) { eye_close(mut s) }
     for c in std.mem.replace(mut s.items.eye.ending, []) {
         if s.items.eye.camera.is_none() { let _ = app.host.Host.now(.CameraView { camera: .None, window: s.items.eye.window }) }
         s.ask(.App, .CameraStop { camera: c }, .Items { wanted: .Nothing })
@@ -174,7 +174,7 @@ fn App.camera_settings_live(s: App, turn: u64) -> bool {
         .Nothing => false
         .Way => (s.screen == .Scanning || s.screen == .CheckScan) && s.sheet == .None && !s.is_reading()
         .Form { what } => (s.open.there() || s.form_locked()) && s.scans(what)
-        .Shot => s.open.there() && s.sheet is .Items { sheet: .TakePhoto }
+        .Shot => s.open.there() && (s.pdf_open() || s.sheet is .Items { sheet: .TakePhoto })
     }
 }
 

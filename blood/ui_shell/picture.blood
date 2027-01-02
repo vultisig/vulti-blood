@@ -14,7 +14,12 @@ pub struct Pixels { pub width: u64, pub height: u64, pub rgba: Vec<u8>, pub page
 pub fn Pixels.wipe(mut p: Pixels) { p.rgba.zeroize() }
 
 /// What Vision finds in a photo: its lines of text from the top, and its PDF417 barcode (the back of a licence).
-pub struct Read { pub lines: Vec<str>, pub barcode: Option<str> }
+pub struct Read {
+    pub lines: Vec<str>
+    pub barcode: Option<str>
+    // One normalized (left, top, right, bottom) rectangle per text region.
+    pub boxes: Vec<(f64, f64, f64, f64)> = []
+}
 /// A card's number may be in it.
 pub fn Read.wipe(mut r: Read) {
     for l in mut r.lines { std.text.zeroize(mut l) }
@@ -159,6 +164,7 @@ extern service Vn {
     @objc("results") priv fn results(r: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
     @objc("count") priv fn count(a: ui_shell.cf.Ref) -> u64
     @objc("objectAtIndex:") priv fn at(a: ui_shell.cf.Ref, i: u64) -> ui_shell.cf.Ref
+    @objc("boundingBox") priv fn text_box(o: ui_shell.cf.Ref) -> objc.CgRect
     @objc("topCandidates:") priv fn best(o: ui_shell.cf.Ref, n: u64) -> Option<ui_shell.cf.Ref>
     @objc("string") priv fn string(o: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
     @objc("payloadStringValue") priv fn payload(o: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
@@ -170,6 +176,7 @@ extern service Pdf {
     @objc("alloc") priv fn alloc(c: objc.ObjcClass) -> ui_shell.cf.Ref
     @objc("initWithData:") priv fn document(o: ui_shell.cf.Ref, d: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own>
     @objc("isLocked") priv fn locked(d: ui_shell.cf.Ref) -> bool
+    @objc("pageCount") priv fn count(d: ui_shell.cf.Ref) -> u64
     @objc("pageAtIndex:") priv fn page(d: ui_shell.cf.Ref, i: u64) -> Option<ui_shell.cf.Ref>
     @objc("boundsForBox:") priv fn bounds(p: ui_shell.cf.Ref, which: i64) -> objc.CgRect
     @objc("thumbnailOfSize:forBox:") priv fn thumbnail(p: ui_shell.cf.Ref, move s: objc.CgSize, which: i64) -> Option<ui_shell.cf.Ref>
@@ -208,7 +215,7 @@ pub layer Images.Live: Images needs { Cg, Vn, Pdf, ui_shell.cf.Sys, objc.Autorel
         let found: Option<Read> = .None
         objc.with_autorelease_pool() { found = looked(image, READ_PIXELS, if barcodes { Want.TextAndLicence } else { Want.Text }, mut code) ?? .None }
         match move found {
-            .Some(r) => .Some(Read { lines: r.lines, barcode: if code.is_empty() { .None } else { match (try std.text.from_utf8_slice(code.view_of())) { .Ok(t) => .Some(t.clone()), .Err(_) => .None } } })
+            .Some(r) => .Some(Read { lines: move r.lines, boxes: move r.boxes, barcode: if code.is_empty() { .None } else { match (try std.text.from_utf8_slice(code.view_of())) { .Ok(t) => .Some(t.clone()), .Err(_) => .None } } })
             .None => .None
         }
     }
@@ -264,7 +271,13 @@ pub fn fitted(w: f64, h: f64, side: u64) -> Option<(f64, f64)> {
     .Some((w * by, h * by))
 }
 
-fn first_page(b: [u8], side: u64) -> Option<Pixels> needs { Cg, Pdf, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+pub fn page_at(b: [u8], side: u64, index: u64) -> Option<Pixels> needs { Cg, Pdf, ui_shell.cf.Sys, objc.AutoreleasePool } {
+    let out: Option<Pixels> = .None
+    objc.with_autorelease_pool() { out = first_page(b, side, index) ?? .None }
+    out
+}
+
+fn first_page(b: [u8], side: u64, index: u64 = 0) -> Option<Pixels> needs { Cg, Pdf, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
     if b.is_empty() { return .None }
     // A copy: the document may read from it later than this.
     let d = ui_shell.cf.data(b)?
@@ -272,13 +285,18 @@ fn first_page(b: [u8], side: u64) -> Option<Pixels> needs { Cg, Pdf, ui_shell.cf
     let .Some(doc) = Pdf.document(Pdf.alloc(Pdf.document_class()), d.lend()) else { return .None }
     defer doc.drop()
     if Pdf.locked(doc.lend()) { return .None }
-    let .Some(p) = Pdf.page(doc.lend(), 0) else { return .None }
+    let count = Pdf.count(doc.lend())
+    if index >= count { return .None }
+    let .Some(p) = Pdf.page(doc.lend(), index) else { return .None }
     let box = Pdf.bounds(p, CROP_BOX)
     let .Some((w, h)) = fitted(box.size.width, box.size.height, side) else { return .None }
     let .Some(small) = Pdf.thumbnail(p, move objc.CgSize.new(w, h), CROP_BOX) else { return .None }
     let .Some(i) = Pdf.image(small, .None, .None, .None) else { return .None }
     // macOS may make it for a screen with twice the pixels.
-    flat(i, side * 2)?
+    let .Some(pixels) = flat(i, side * 2)? else { return .None }
+    let result = move pixels
+    result.pages = count
+    .Some(move result)
 }
 
 /// An image's pixels on white; none if one side is over `most`.
@@ -376,7 +394,16 @@ fn looked(b: [u8], side: u64, want: Want, mut code: std.bytes.Bytes) -> Option<R
         if Vn.results(words.lend()) is .Some(found) {
             for n in 0..Vn.count(found) {
                 if Vn.best(Vn.at(found, n), 1) is .Some(top) {
-                    if Vn.count(top) > 0 { if Vn.string(Vn.at(top, 0)) is .Some(s) { if ui_shell.cf.text_of(s) is .Some(t) { r.lines.push(t) } } }
+                    if Vn.count(top) > 0 {
+                        if Vn.string(Vn.at(top, 0)) is .Some(s) {
+                            if ui_shell.cf.text_of(s) is .Some(t) {
+                                let rect = Vn.text_box(Vn.at(found, n))
+                                r.boxes.push((rect.origin.x, 1.0 - rect.origin.y - rect.size.height,
+                                    rect.origin.x + rect.size.width, 1.0 - rect.origin.y))
+                                r.lines.push(t)
+                            }
+                        }
+                    }
                 }
             }
         }

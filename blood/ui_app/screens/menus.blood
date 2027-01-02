@@ -136,6 +136,7 @@ pub fn menu_choices(s: App) -> Vec<Choice> {
             if s.open.there() && s.items.files {
                 out.push(line_of_menu("note", s.t("New Note"), .Items { msg: .Note { msg: .New } }, "note.text"))
                 let on = s.imports()
+                if s.words.os.phone() { out.push(Choice { on, ..line_of_menu("pdf", s.t("Scan PDF"), .Items { msg: .Pdf { action: .New } }, "doc.viewfinder") }) }
                 out.push(Choice { on, ..line_of_menu("file", s.t("File"), .Items { msg: .PickFile }, "doc") })
                 out.push(Choice { on, ..line_of_menu("photos", s.t("Choose from Photos"), .Items { msg: .PickPhotos }, "photo") })
                 if s.words.os != .Mac { out.push(Choice { on, ..line_of_menu("take", s.t("Take Photo"), .Items { msg: .TakePhoto }, "camera") }) }
@@ -144,6 +145,7 @@ pub fn menu_choices(s: App) -> Vec<Choice> {
             }
             out.push(line_of_menu("login", s.t("Login"), .Add, "person.badge.key"))
             if s.open.there() {
+                if s.words.os.phone() { out.push(Choice { on: phone_folder_ready(s), ..line_of_menu("pdf", s.t("Scan PDF"), .Items { msg: .Pdf { action: .New } }, "doc.viewfinder") }) }
                 add_kinds(s, mut out, [], [])
                 out.push(line_of_menu("import", s.t("Import Passwords…"), .Sharing { msg: .PickImport }, "square.and.arrow.down", false, true))
                 out.push(line_of_menu("codes", s.t("Import Codes…"), .Items { msg: .Ask { sheet: .ImportCodes } }, "qrcode"))

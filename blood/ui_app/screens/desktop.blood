@@ -62,7 +62,7 @@ fn App.shutter_ready(s: App, turn: u64) -> bool {
     match e.to { .Shot => s.imports_photo(), .Form { what } => s.still_form(what), _ => false }
 }
 
-fn App.imports_photo(s: App) -> bool { s.sheet == (Sheet.Items { sheet: .TakePhoto }) && !s.items.picking && !s.items.busy && s.items.raw.is_empty() && s.items.plain.is_empty() && !s.keeping() && !s.saving() }
+fn App.imports_photo(s: App) -> bool { (s.sheet == (Sheet.Items { sheet: .TakePhoto }) || s.pdf_open()) && !s.items.picking && !s.items.busy && s.items.raw.is_empty() && s.items.plain.is_empty() && !s.keeping() && !s.saving() }
 
 /// The picture as it is now. A computer has it at once; a phone's camera takes it, and it comes later.
 fn shutter(mut s: App, turn: u64) needs { app.host.Host } fails { app.call.Fault } {
@@ -79,6 +79,10 @@ fn shot_came(mut s: App, turn: u64, move a: ui_shell.jobs.Answer) needs { app.ho
     s.items.eye.taking = false
     let (to, wanted) = (s.items.eye.to, s.shutter_ready(turn))
     eye_close(mut s)
+    if to == .Shot && s.pdf_open() {
+        if wanted { pdf_shot(mut s, move a) } else { app.host.wipe(move a) }
+        return
+    }
     if to == .Shot { s.close_form(); s.sheet = .None }
     if !wanted { app.host.wipe(move a); return }
     match move a {
@@ -99,7 +103,7 @@ fn shot_came(mut s: App, turn: u64, move a: ui_shell.jobs.Answer) needs { app.ho
 
 /// The window is out of sight: what a person was about to photograph is not taken any more.
 pub fn still_hidden(mut s: App) {
-    if s.items.eye.to == .Shot { s.close_form(); s.sheet = .None } else if s.items.eye.to.still() { eye_close(mut s) }
+    if s.items.eye.to == .Shot && s.pdf_open() { eye_close(mut s) } else if s.items.eye.to == .Shot { s.close_form(); s.sheet = .None } else if s.items.eye.to.still() { eye_close(mut s) }
 }
 
 fn draw_take_photo(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {

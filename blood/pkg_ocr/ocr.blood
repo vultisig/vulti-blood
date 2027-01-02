@@ -36,13 +36,21 @@ pub fn Reader.new(find: [u8], read: [u8], letters: [u8]) -> Reader fails { ocr.f
 
 /// A box around a word, in pixels.
 @derive(Copy)
-pub struct Box { x1: f32, y1: f32, x2: f32, y2: f32 }
+pub struct Box { slope: f32 = 0.0, x1: f32, y1: f32, x2: f32, y2: f32 }
 
-pub struct Word { x1: f32, y1: f32, y2: f32, text: str }
+pub struct Word { x2: f32 = 0.0, x1: f32, y1: f32, y2: f32, text: str }
 
 /// The lines of text in an upright photo: `w` x `h` pixels of four bytes,
 /// red, green, blue and one that is not looked at.
 pub fn Reader.lines(r: Reader, rgba: [u8], w: u64, h: u64) -> Vec<str> needs { std.tasks.Tasks } fails { ocr.file.Bad } {
+    let words = r.words(rgba, w, h)?
+    defer { for v in mut words { v.text.zeroize() } }
+    group(words)
+}
+
+/// Keep each recognition region in source pixel coordinates for PDF placement.
+/// The caller owns and wipes the recognized strings.
+pub fn Reader.words(r: Reader, rgba: [u8], w: u64, h: u64) -> Vec<Word> needs { std.tasks.Tasks } fails { ocr.file.Bad } {
     if w == 0 || h == 0 || w > LARGEST || h > LARGEST || rgba.len() != 4 * w * h { fail ocr.file.Bad.Size }
     let photo = ocr.image.Image.from_rgba(rgba, w, h)
     defer photo.wipe()
@@ -51,7 +59,7 @@ pub fn Reader.lines(r: Reader, rgba: [u8], w: u64, h: u64) -> Vec<str> needs { s
     for b in boxes {
         let (x1, y1) = (std.f32.max(0.0, b.x1).to_u64(), std.f32.max(0.0, b.y1).to_u64())
         let (x2, y2) = (std.f32.min(w.to_f32(), b.x2).to_u64(), std.f32.min(h.to_f32(), b.y2).to_u64())
-        if x2 >= x1 + 4 && y2 >= y1 + 4 { cuts.push(Cut { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }) }
+        if x2 >= x1 + 4 && y2 >= y1 + 4 { cuts.push(Cut { slope: b.slope, x: x1, y: y1, w: x2 - x1, h: y2 - y1 }) }
     }
     // Several words at a time, each thread with room of its own.
     let turns: Vec<u64> = []
@@ -70,17 +78,18 @@ pub fn Reader.lines(r: Reader, rgba: [u8], w: u64, h: u64) -> Vec<str> needs { s
         let text = std.mem.replace(mut found[t][at[t]].1, "")
         at[t] = at[t] + 1
         if blank(text) || sure <= 0.5 { text.zeroize(); continue }
-        words.push(Word { x1: cuts[i].x.to_f32(), y1: cuts[i].y.to_f32(), y2: (cuts[i].y + cuts[i].h).to_f32(), text: move text })
+        words.push(Word { x2: (cuts[i].x + cuts[i].w).to_f32(), x1: cuts[i].x.to_f32(), y1: cuts[i].y.to_f32(), y2: (cuts[i].y + cuts[i].h).to_f32(), text: move text })
     }
     for v in mut found { for f in mut v { f.1.zeroize() } }
-    let out = if bad { [] } else { group(words) }
-    for v in mut words { v.text.zeroize() }
-    if bad { fail ocr.file.Bad.Size }
-    out
+    if bad {
+        for v in mut words { v.text.zeroize() }
+        fail ocr.file.Bad.Size
+    }
+    move words
 }
 
 @derive(Copy)
-struct Cut { x: u64, y: u64, w: u64, h: u64 }
+struct Cut { slope: f32, x: u64, y: u64, w: u64, h: u64 }
 
 fn blank(s: str) -> bool { for c in s.chars() { if c != 32 { return false } }; true }
 
@@ -119,15 +128,34 @@ fn find(r: Reader, photo: ocr.image.Image) -> Vec<Box> needs { std.tasks.Tasks }
     if t.f.len() != nw * nh { std.mem.volatile_zero_slice(mut t.f); fail ocr.file.Bad.Size }
     let (sx, sy) = (w.to_f32() / nw.to_f32(), h.to_f32() / nh.to_f32())
     let out: Vec<Box> = []
-    for b in boxes(t.f, nw, nh) { out.push(Box { x1: b.x1 * sx, y1: b.y1 * sy, x2: b.x2 * sx, y2: b.y2 * sy }) }
+    for b in boxes(t.f, nw, nh) { out.push(Box { slope: b.slope * sy / sx, x1: b.x1 * sx, y1: b.y1 * sy, x2: b.x2 * sx, y2: b.y2 * sy }) }
     std.mem.volatile_zero_slice(mut t.f)
     out
 }
 
+// Straighten only the recognition crop. PDF coordinates stay in the original image.
+fn aligned(photo: ocr.image.Image, c: Cut) -> ocr.image.Image {
+    let rise = std.f32.abs(c.slope) * (c.w - 1).to_f32()
+    let trim = rise.to_u64()
+    if trim < 2 || trim + 6 >= c.h { return photo.part(c.x, c.y, c.w, c.h) }
+    let h = c.h - trim
+    let px: Vec<u8> = Vec.filled(h * c.w * 3, 0)
+    for x in 0..c.w {
+        let dx = if c.slope < 0.0 { c.w - 1 - x } else { x }
+        let shift = dx * trim / (c.w - 1)
+        for y in 0..h {
+            let src = ((c.y + shift + y) * photo.w + c.x + x) * 3
+            let dst = (y * c.w + x) * 3
+            for k in 0..3 { px[dst + k] = photo.px[src + k] }
+        }
+    }
+    ocr.image.Image { w: c.w, h, px: move px }
+}
+
 /// The text in one word's part of the photo, and how sure it is.
 fn word(r: Reader, photo: ocr.image.Image, c: Cut, mut room: ocr.run.Room) -> (str, f32) needs { std.tasks.Tasks } fails { ocr.file.Bad } {
-    let part = photo.part(c.x, c.y, c.w, c.h)
-    let wide = std.num.clamp(c.w * READ_HEIGHT / c.h, 1, READ_WIDEST)
+    let part = aligned(photo, c)
+    let wide = std.num.clamp(c.w * READ_HEIGHT / part.h, 1, READ_WIDEST)
     let small = part.scaled(wide, READ_HEIGHT)
     part.wipe()
     let x = small.planes([0.5, 0.5, 0.5], [0.5, 0.5, 0.5])
@@ -151,6 +179,7 @@ pub fn boxes(p: [f32], w: u64, h: u64) -> Vec<Box> {
         if seen[seed] || !(p[seed] > 0.3) { continue }
         stack.push(seed)
         seen[seed] = true
+        let (xx, xy, xs, ys) = (0.0f64, 0.0f64, 0.0f64, 0.0f64)
         let (n, sum) = (0u64, 0.0f64)
         let (x1, y1, x2, y2) = (w, h, 0u64, 0u64)
         while !stack.is_empty() {
@@ -158,6 +187,10 @@ pub fn boxes(p: [f32], w: u64, h: u64) -> Vec<Box> {
             stack.truncate(stack.len() - 1)
             let (x, y) = (i % w, i / w)
             n = n + 1
+            xs += x.to_f64()
+            ys += y.to_f64()
+            xx += (x * x).to_f64()
+            xy += (x * y).to_f64()
             sum = sum + p[i].to_f64()
             x1 = std.num.min(x1, x)
             x2 = std.num.max(x2, x)
@@ -169,8 +202,15 @@ pub fn boxes(p: [f32], w: u64, h: u64) -> Vec<Box> {
             if y + 1 < h { visit(p, i + w, mut seen, mut stack) }
         }
         if n < 10 || sum / n.to_f64() < 0.5 { continue }
-        let e = (y2 - y1 + 1).to_f32() * 0.6
-        out.push(Box { x1: x1.to_f32() - e, y1: y1.to_f32() - e, x2: x2.to_f32() + e, y2: y2.to_f32() + e })
+        // Fit a baseline to the detected ink. Only rectify long, gently tilted lines.
+        let width = (x2 - x1 + 1).to_f32()
+        let height = (y2 - y1 + 1).to_f32()
+        let variance = xx - xs * xs / n.to_f64()
+        let m = if variance > 0.0 { ((xy - xs * ys / n.to_f64()) / variance).to_f32() } else { 0.0f32 }
+        let rise = std.f32.abs(m) * width
+        let slope = if width >= height * 3.0 && rise >= height * 0.64 && std.f32.abs(m) <= 0.2 { m } else { 0.0f32 }
+        let e = if slope == 0.0 { height } else { std.f32.max(height - rise * 0.80, 5.0) } * 0.6
+        out.push(Box { slope, x1: x1.to_f32() - e, y1: y1.to_f32() - e, x2: x2.to_f32() + e, y2: y2.to_f32() + e })
     }
     out
 }

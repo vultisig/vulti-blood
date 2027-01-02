@@ -122,7 +122,7 @@ test "a photo that did not come, came empty or is too large is said; one that th
     }
 }
 
-test "a card's photo on Android is kept with it, and nothing is read in it" {
+test "a card photo on Android is kept and read for review" {
     let b = app.items_tests.bench()?
     defer b.end()
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
@@ -140,10 +140,13 @@ test "a card's photo on Android is kept with it, and nothing is read in it" {
         turns(mut w, 1)
         assert w.s.items.eye.taking
         let reads = asked(table, "read")
+        says(table, .No) // Thumbnail.
+        says(table, .Read { read: ui_shell.picture.Read { lines: ["4111 1111 1111 1111", "VALID THRU 08/31"], barcode: .None } })
         app.shot_came(mut w.s, turn, jpeg(9))?
-        turns(mut w, 2)
+        turns(mut w, 6)
         assert w.s.sheet == form && w.s.items.eye.to == .Nothing && !w.s.items.scanning
-        assert w.s.photo_count() == had + 1 && asked(table, "read") == reads
+        assert w.s.photo_count() == had + 1 && asked(table, "read") == reads + 1
+        assert typed(w.s).contains("08/31")
         // Hidden, or the form changed: neither opens nor keeps.
         app.scan_still(mut w.s, .Card, w.s.items.scan_turn)
         app.still_hidden(mut w.s)
@@ -173,9 +176,9 @@ test "an ID's photo on Android: the barcode is read in its pixels beside the win
         assert !w.s.items.scanning && w.s.items.scan_note == "Couldn't read the ID. Type it in instead."
         let turn = w.s.items.scan_turn
         w.s.items.scanning = true
-        app.items.land(mut w.s, .LicenceRead { turn: turn + 1, read: ui_shell.picture.Read { lines: [], barcode: .Some(LICENCE.clone()) } })?
+        app.items.land(mut w.s, .Recognized { turn: turn + 1, read: ui_shell.picture.Read { lines: [], barcode: .Some(LICENCE.clone()) } })?
         assert w.s.items.scanning && !typed(w.s).contains("D1234562")
-        app.items.land(mut w.s, .LicenceRead { turn, read: ui_shell.picture.Read { lines: [], barcode: .Some(LICENCE.clone()) } })?
+        app.items.land(mut w.s, .Recognized { turn, read: ui_shell.picture.Read { lines: [], barcode: .Some(LICENCE.clone()) } })?
         assert !w.s.items.scanning && typed(w.s).contains("D1234562")
         w.s.close()
     }

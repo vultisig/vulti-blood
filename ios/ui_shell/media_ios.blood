@@ -26,6 +26,12 @@ pub layer AppleDecoder: Decoder needs { std.sys.Fs, objc.Runtime, ui_shell.cf.Sy
                 return provide { ui_shell.kept.Files.Live } { backup_with(move job) }
             }
             if is_list(job) { return provide { ui_shell.listed.List.Live } { listed_with(move job) } }
+            if job is .Page { .. } {
+                let .Page { pdf, side, page } = move job else { return .No }
+                let data = move pdf
+                defer data.zeroize()
+                return match move ui_shell.picture.page_at(data, side, page) { .Some(pixels) => .Pixels { pixels: move pixels }, .None => .No }
+            }
             provide { ui_shell.picture.Images.Live } { media_with(move job) }
         }
     }

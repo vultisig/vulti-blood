@@ -42,6 +42,7 @@ if platform == "ios":
     jobs = jobs.replace("bell: Option<ui_shell.bell.Bell>, ", "").replace("ui_shell.bell.ring(bell)", "app.phone.ring()")
 else:
     jobs = declaration(entry, "fn phone_jobs")
+    jobs = jobs.replace("let cache: Option<ocr.Reader> = .None", "").replace("phone_run(mut cache, ", "run(")
     # A wait inside a scope wakes fifty times a second in a library: the app's own threads have none.
     for header in ("fn hand", "fn drive", "fn phone_jobs"):
         if re.search(r"\b(scope|fork)\b", declaration(entry, header)): raise SystemExit(f"{header} waits in a scope")
