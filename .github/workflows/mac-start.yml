@@ -21,6 +21,8 @@ jobs:
         with: { persist-credentials: false, path: prog, ref: "${{ steps.p.outputs.program }}" }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false, path: before, ref: 1270bec49e0389037a0f8e99b21d5d22591ea1a2 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false, path: before279, ref: 2d2a42d96d0ba912afa8275117c378fbf9e0fd78 }
       - id: app
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with: { path: ~/built.tar, key: "mac-start-app-${{ steps.p.outputs.program }}-${{ hashFiles('mine/checks/mac/start/build.sh') }}" }
@@ -40,6 +42,8 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with: { path: ~/built.tar, key: "mac-start-app-${{ steps.p.outputs.program }}-${{ hashFiles('mine/checks/mac/start/build.sh') }}" }
       - name: Start it
+        id: start
+        continue-on-error: true       # said at the end; what comes after stands by itself
         timeout-minutes: 8
         run: bash mine/checks/mac/start/start.sh
       - id: now
@@ -50,17 +54,27 @@ jobs:
       - if: steps.now.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with: { path: ~/now.tar, key: "mac-start-now-${{ steps.p.outputs.program }}-${{ hashFiles('mine/checks/mac/start/build.sh') }}" }
-      - id: was
+      - id: was276
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
-        with: { path: ~/was.tar, key: "mac-start-was-1270bec49-${{ hashFiles('mine/checks/mac/start/build.sh') }}" }
-      - if: steps.was.outputs.cache-hit != 'true'
-        run: if [ ! -d "$HOME/w/blood/fork" ] && [ ! -f "$HOME/blood.tar" ]; then echo "no compiler here"; exit 1; fi; sh mine/checks/mac/start/build.sh driver before was
-      - if: steps.was.outputs.cache-hit != 'true'
+        with: { path: ~/was276.tar, key: "mac-start-was276-1270bec49-${{ hashFiles('mine/checks/mac/start/build.sh') }}" }
+      - if: steps.was276.outputs.cache-hit != 'true'
+        run: if [ ! -d "$HOME/w/blood/fork" ] && [ ! -f "$HOME/blood.tar" ]; then echo "no compiler here"; exit 1; fi; sh mine/checks/mac/start/build.sh driver before was276
+      - if: steps.was276.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
-        with: { path: ~/was.tar, key: "mac-start-was-1270bec49-${{ hashFiles('mine/checks/mac/start/build.sh') }}" }
+        with: { path: ~/was276.tar, key: "mac-start-was276-1270bec49-${{ hashFiles('mine/checks/mac/start/build.sh') }}" }
+      - id: was279
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with: { path: ~/was279.tar, key: "mac-start-was279-2d2a42d96-${{ hashFiles('mine/checks/mac/start/build.sh') }}" }
+      - if: steps.was279.outputs.cache-hit != 'true'
+        run: if [ ! -d "$HOME/w/blood/fork" ] && [ ! -f "$HOME/blood.tar" ]; then echo "no compiler here"; exit 1; fi; sh mine/checks/mac/start/build.sh driver before279 was279
+      - if: steps.was279.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with: { path: ~/was279.tar, key: "mac-start-was279-2d2a42d96-${{ hashFiles('mine/checks/mac/start/build.sh') }}" }
       - name: The same app over test folders
         timeout-minutes: 20
         run: bash mine/checks/mac/start/folders.sh
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with: { name: mac-start, path: ~/seen, retention-days: 1, if-no-files-found: warn }
+      - if: always() && steps.start.outcome != 'success'
+        run: echo "the package's own part was red"; exit 1
