@@ -112,10 +112,10 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     // Before a job may ask for the next one.
     s.drop_check()
     s.bound()
+    s.kind_after_lock()
     s.hand_out()
     s.gather()
     s.hear()
-    s.kind_after_lock()
     // What a job just brought to say to the other devices, a code that is asked for first of all, goes now: the sessions were looked at before it, and the next turn may be long.
     if s.has_word() && !s.saving() && !s.own.wait && !s.locks_next() { s.pass_codes(); s.pass_own() }
     for f in move std.mem.replace(mut s.left, []) {
@@ -363,17 +363,24 @@ fn App.cover_due(mut s: App) { if s.lock_due() { s.screen = .Loading } }
 
 /// What opens the main vault, as far as the device knows while it is locked.
 fn App.look_at_kind(mut s: App) needs { app.device.Disk } {
-    s.main_one = app.stored.main_one_device()
-    s.main_coded = s.main_one && !app.stored.marked()
+    // A look that is still out is older than this one.
+    s.kind_n += 1
+    let (one, coded) = kind_of_main()
+    s.main_one = one
+    s.main_coded = coded
+}
+/// Whether the main vault is on one device alone, and whether it has a code.
+fn kind_of_main() -> (bool, bool) needs { app.device.Disk } {
+    let one = app.stored.main_one_device()
+    (one, one && !app.stored.marked())
 }
 
-/// After Lock, once the vault is ended, nothing is out and the disk answers.
-fn App.kind_after_lock(mut s: App) needs { app.device.Disk, app.Worker } {
-    if !s.kind_due || s.saving() || !s.none_out() || s.old_waits() || !s.dropped.is_empty() || Worker.stuck() { return }
+/// After Lock, beside the window: neither a disk that does not answer nor anything else that is out keeps the locked page waiting.
+fn App.kind_after_lock(mut s: App) {
+    if !s.kind_due || s.saving() || !s.dropped.is_empty() { return }
     s.kind_due = false
-    let was = (s.main_one, s.main_coded)
-    s.look_at_kind()
-    if was != (s.main_one, s.main_coded) { s.version += 1 }
+    s.kind_n += 1
+    let _ = s.start(.App, .Kind { n: s.kind_n })
 }
 
 /// Locks now. Nothing holds it up: no answer that is missing, no disk that is full.
@@ -611,6 +618,7 @@ fn commit(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys,
     s.stop()
     s.has_main = true
     s.main_one = true
+    s.kind_n += 1
     s.by_key = true
     s.fill()
     // An empty one too: without a backup a lost device is a lost vault, and what comes later is easy to forget (decision 83).

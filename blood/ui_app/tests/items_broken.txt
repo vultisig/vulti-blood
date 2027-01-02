@@ -273,6 +273,7 @@ picture alone: no way for a code~app/screens/way_in.blood~s/^    if !s.incoming.
 picture alone: a vault that has a code is not asked for it first~app/core/alone_key.blood~s/^pub fn marked() -> bool needs { app.device.Disk } {.*/pub fn marked() -> bool needs { app.device.Disk } { true }/~a watch that leaves while the vault is locked
 picture alone: a code is asked for that is not there~app/work.blood~s/s.main_coded = s.main_one \&\& !app.stored.marked()/s.main_coded = s.main_one/~a vault with a picture and no code
 Lock: what opens the vault is looked at before the vault is ended~app/work.blood~s/^    s.kind_due = true$/    s.look_at_kind()/~the locked window does not reopen it before the disk answers
+Lock: what opens the vault is looked at only once nothing is out~app/work.blood~s/if !s.kind_due || s.saving()/if !s.kind_due || s.out != 0 || s.saving()/~what opens the vault is looked at after Lock
 bots: the row of an ask names the site alone~app/screens/d_bots.blood~s/return (app.listing.whole_host(l.host),/return (app.listing.site_name(l.host),/~a row of a bot
 picture alone: Later is no week~app/groups/sharing.blood~s/s.now - app.stored.ASK_AFTER + 7 \* 24 \* 3600/s.now - app.stored.ASK_AFTER/~asks for the picture after a month
 picture alone: a save moves the page~app/screens/way_in.blood~s/v.col("wait", ui.Box { w: .Fixed { pt: 24.0 }, h: .Fixed { pt: 24.0 } })/v.col("wait", ui.Box {})/~a page to back up stays where it is
