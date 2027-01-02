@@ -74,7 +74,7 @@ jobs:
       matrix:
         ours: [2d2a42d96d0ba912afa8275117c378fbf9e0fd78]
         api: [36d]
-        what: [rounds, kills, beside]
+        what: [kills, beside]   # the rounds passed in run 53279496961
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
@@ -85,9 +85,10 @@ jobs:
       - name: The emulator
         run: |
           mkdir /tmp/w && cp /tmp/maker/*.apk /tmp/w/; cp /tmp/ours/${{ matrix.ours }}.apk /tmp/w/ours.apk; cp /tmp/ours/${{ matrix.ours }}-other.apk /tmp/w/other.apk; sha256sum /tmp/w/*
+          [ ${{ matrix.what }} != beside ] || { sudo apt-get update -qq; sudo apt-get install -y -qq tesseract-ocr > /dev/null; }
           sudo chmod 666 /dev/kvm && checks/ci/emulator.sh get /tmp/a ${{ matrix.api }} && SCREEN=720x1600x280 checks/ci/emulator.sh boot /tmp/a ${{ matrix.api }}
       - name: ${{ matrix.what }}
-        run: echo "ours is ${{ matrix.ours }}"; ADB=/tmp/a/sdk/platform-tools/adb ANDROID_SERIAL=emulator-5554 checks/android/takeover/${{ matrix.what }}.sh /tmp/w
+        run: echo "ours is ${{ matrix.ours }}"; AGAIN="checks/ci/emulator.sh again /tmp/a ${{ matrix.api }}" AVD_LOCKS=/tmp/a/avd/a${{ matrix.api }}.avd ADB=/tmp/a/sdk/platform-tools/adb ANDROID_SERIAL=emulator-5554 checks/android/takeover/${{ matrix.what }}.sh /tmp/w
       - if: failure()
         run: tail -25 /tmp/a/*.log; free -m | head -2; sudo dmesg | tail -5
       - if: always()

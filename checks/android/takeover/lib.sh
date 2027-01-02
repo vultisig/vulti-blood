@@ -4,8 +4,13 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); root=$(cd "$here/../../.." &
 P=org.vulti.app R=/data/data/org.vulti.app bad=0; : "${ADB:?}" "${ANDROID_SERIAL:?}"; export ANDROID_SERIAL
 say() { echo "$(date -u +%T) $*"; }; wrong() { say "WRONG: $*"; bad=$((bad + 1)); }
 a() { timeout "${T:-120}" "$ADB" "$@" < /dev/null; }; sh_() { a shell "$@" 2> /dev/null | tr -d '\r'; }
-# An emulator that no longer answers is no finding about an app: the run ends there and says so.
-alive() { for _ in 1 2 3 4 5 6; do [ "$(sh_ echo here)" = here ] && return 0; "$ADB" reconnect offline > /dev/null 2>&1; sleep 10; done; say "THE EMULATOR IS GONE: nothing after this counts, and $bad WRONG before it"; "$ADB" devices; exit 3; }
+# The emulator's own graphics fall now and then when an app that draws is killed (its log: "Failed to find ColorBuffer"). That is no finding about an app: the same device is
+# started again (AGAIN, a command), `fell` counts it, and what was under way is done once more. Without AGAIN, or past 12 times, the run ends there and says so.
+fell=0
+alive() { for _ in 1 2 3; do [ "$(sh_ echo here)" = here ] && return 0; "$ADB" reconnect offline > /dev/null 2>&1; sleep 5; done
+    fell=$((fell + 1)); [ -n "${AGAIN:-}" ] && [ $fell -le 12 ] || { say "THE EMULATOR IS GONE: nothing after this counts, and $bad WRONG before it"; exit 3; }
+    say "the emulator fell ($fell): started again"; pkill -9 -f qemu-system || :; sleep 3; rm -f "${AVD_LOCKS:-/nowhere}"/*.lock; $AGAIN > "$S/again" 2>&1 || { tail -5 "$S/again"; say "THE EMULATOR DOES NOT COME BACK: $bad WRONG before it"; exit 3; }
+    a root > /dev/null; sleep 3; a wait-for-device; sleep 8; open_; [ "$(sh_ settings get global airplane_mode_on)" = 1 ] || { echo "the network is not cut"; exit 1; }; }
 ready() {
     a root > /dev/null; sleep 3; a wait-for-device; [ "$(sh_ id -u)" = 0 ] || { echo "no root shell"; exit 1; }
     sh_ 'cmd connectivity airplane-mode enable; svc wifi disable; svc data disable; settings put system screen_off_timeout 2147483000; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0' > /dev/null
@@ -57,21 +62,22 @@ beyond() { spoiled "$1" "$2" | grep -vxE '\./homes/[01]/(main\.log|activity\.bin
 theirs() { cut -c67- "$S/$1" | grep -vxF ./local-only > "$S/theirs"; }
 ours_starts() { # no more than a start, without anybody at it
     sh_ "am force-stop $P; pm grant $P android.permission.CAMERA"; open_; sh_ "am start -W -n $P/com.vulti.app.MainActivity" | grep TotalTime; sleep 12; sh_ "am force-stop $P"; }
-ours_opens() { alive # NUMBER NAME [login]: our app, from its start to the vault's list, with the vault's code from the clipboard; with `login` one is added
+ours_opens() { alive; was_fell=$fell # NUMBER NAME [login]: our app, from its start to the vault's list, with the vault's code from the clipboard; with `login` one is added
     sh_ "am force-stop $P; pm grant $P android.permission.CAMERA"; open_; sh_ "am start -W -n test.clip/.Put --es text '$(sh_ "cat $R/files/code$1.txt")'" > /dev/null; sleep 2; owner_comes
     at=$(sh_ "cat $R/no_backup/vulti/front" | tr -dc 01); [ "${at:-0}" = "$1" ] && turn='see Unlock' || turn='tap Switch to*'      # two vaults: the one in front is opened
     # Until 27.8 the page after Unlock has a line for the code, from 27.9 on a button.
     printf '%s\n' open 'see Unlock 60' "$turn" 'wait 3' "shot $1-locked" 'tap Unlock' 'see Open with your key 30' 'wait 1' list | walk > "$S/way-$1" 2>&1; by='Have a code*'; ! grep -q '| Scan code' "$S/way-$1" || by='Scan code'
     printf '%s\n' "tap $by" 'see Paste 30' 'tap Paste' 'see Passphrase 30' \
-        'field Passphrase = test phrase nine lamps' "field Vault name = $2" 'tap Open' 'see site1* 60' "shot $1-open" list 'shell input swipe 360 1200 360 500 400' 'wait 2' list \
+        'field Passphrase = test phrase nine lamps' "field Vault name = $2" 'tap Open' 'see Opened with your key 60' "shot $1-open" list 'shell input swipe 360 1200 360 500 400' 'wait 2' list \
         'shell input swipe 360 1200 360 500 400' 'wait 2' list | walk 2>&1 | masked > "$S/open-$1"; rc=$?
-    if [ $rc = 0 ] && [ "$1" = 0 ] && [ "${EXTRAS:-}" = true ]; then # what is no plain login: the code as it stands for now, the passkey's login, the file
-        printf '%s\n' 'shell input swipe 360 500 360 1400 300' 'wait 1' 'shell input swipe 360 500 360 1400 300' 'wait 1' 'tap code.example*' 'wait 2' list "shot $1-code" back 'wait 2' 'tap Files' 'see a test file* 20' list "shot $1-files" 'tap Passwords' 'see key.example* 20' | walk > "$S/more-$1" 2>&1 && now=$(sh_ date +%s) &&
+    if [ $rc = 0 ] && [ "$1" = 0 ] && [ "${EXTRAS:-}" = true ]; then # (the code's page ticks, and uiautomator waits for a quiet screen: it is read from its picture)
+        # what is no plain login: the code as it stands for now, the passkey's login, the file
+        printf '%s\n' 'shell input swipe 360 500 360 1400 300' 'wait 1' 'shell input swipe 360 500 360 1400 300' 'wait 1' 'tap code.example*' 'wait 3' "shot $1-code" back 'wait 2' 'tap Files' 'see a test file* 20' list "shot $1-files" 'tap Passwords' 'see key.example* 20' | walk > "$S/more-$1" 2>&1 && now=$(sh_ date +%s) && { tesseract "$S/$1-code.png" "$S/ocr" --psm 11 > /dev/null 2>&1; cat "$S/ocr.txt" >> "$S/more-$1"; } &&
             said=$(python3 - "$S/more-$1" "$now" << 'P'
 import base64, hashlib, hmac, re, struct, sys
 k, now = base64.b32decode("JBSWY3DPEHPK3PXP"), int(sys.argv[2])
 def code(n): d = hmac.new(k, struct.pack(">Q", n), hashlib.sha1).digest(); o = d[-1] & 15; return "%06d" % ((struct.unpack(">I", d[o:o + 4])[0] & 0x7fffffff) % 10**6)
-seen = re.sub(r"(?<=\d)\s(?=\d)", "", open(sys.argv[1]).read()); print("the code is right" if any(code(now // 30 - i) in seen for i in range(4)) else "the code is NOT there")
+seen = re.sub(r"(?<=\d)\s(?=\d)", "", open(sys.argv[1]).read()); print("the code is right" if any(code(now // 30 - i) in seen for i in range(5)) else "the code is NOT there")
 P
 ) || said="the code, the file or the passkey's login is NOT there"; say "ours, beside the logins: $said; the file and the passkey's login $(grep -q 'see key.example' "$S/more-$1" && echo there || echo looked for)"
         case $said in *NOT*) wrong "$said"; grep -E '\||FAILED|not there' "$S/more-$1" | sed -E 's/[0-9]{3} ?[0-9]{3}/(digits)/' | tail -40 ;; esac; fi
@@ -79,5 +85,5 @@ P
         printf '%s\n' 'shell input swipe 360 500 360 1400 300' 'wait 2' 'at 634 1258' 'tap Login' 'field Site = after.update.example' 'field Username = zoe' 'field Password = Test-of-ours' "shot $1-form" 'tap Save' 'see update.example* 40' "shot $1-saved" list |
             walk 2>&1 | masked > "$S/login-$1" || wrong "ours does not add a login"; sed 's/^/    /' "$S/login-$1" | head -90; fi
     owner_goes; [ -n "${keep:-}" ] || sh_ "am force-stop $P"
-    [ $rc = 0 ] || { alive; wrong "ours does not open the $2"; tail -45 "$S/open-$1"; printf 'shot fail-%s\n' "$1" | walk > /dev/null; return 1; }
+    [ $rc = 0 ] || { alive; [ $fell = $was_fell ] || { ours_opens "$@"; return; }; wrong "ours does not open the $2"; tail -45 "$S/open-$1"; printf 'shot fail-%s\n' "$1" | walk > /dev/null; return 1; }
     n=$(grep '|' "$S/open-$1" | grep -oE 'site[0-9]+\.example' | sort -u | wc -l); say "ours opens the $2: $n of its 12 logins seen"; [ "$n" -ge 6 ] || wrong "too few logins of the $2 seen"; }

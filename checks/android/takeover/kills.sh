@@ -11,7 +11,7 @@ say "a whole first start: new files $(comm -13 <(cut -c67- "$S/files-0" | sort) 
 [ -z "$(spoiled files-0 files-k)$(gone keys-0 keys-k)" ] || wrong "$(spoiled files-0 files-k) $(gone keys-0 keys-k)"; [ -z "$(gone prefs-0 prefs-k)" ] || wrong "a preference changed: $(gone prefs-0 prefs-k | cut -c67-)"
 early=0 n=0
 for d in ${KILLS:-0 0.02 0.04 0.06 0.08 0.1 0.12 0.15 0.18 0.21 0.25 0.3 0.35 0.4 0.5 0.6 0.7 0.85 1.0 1.2 1.5 2.0 2.5 3.0 4.0 6.0} $(python3 -c 'import random; r = random.Random(27); print(*(round(r.uniform(0, 1), 3) for _ in range(12)))'); do
-    alive; back; s=$(sh_ "(am start -n $P/com.vulti.app.MainActivity > /dev/null &); i=0; while ! p=\$(pidof $P); do i=\$((i+1)); [ \$i -lt 2000 ] || exit; done; sleep $d; kill -9 \$p && echo killed"); sleep 0.5; sh_ "am force-stop $P"; alive; look; alive; n=$((n + 1))
+    alive; for _ in 1 2 3 4; do f0=$fell; back; s=$(sh_ "(am start -n $P/com.vulti.app.MainActivity > /dev/null &); i=0; while ! p=\$(pidof $P); do i=\$((i+1)); [ \$i -lt 2000 ] || exit; done; sleep $d; kill -9 \$p && echo killed"); sleep 0.5; sh_ "am force-stop $P"; alive; look; alive; [ $fell != $f0 ] || break; done; n=$((n + 1))
     [ "$s" = killed ] || wrong "it was not killed after $d s: $s"; more=$(comm -13 <(cut -c67- "$S/files-0" | sort) <(cut -c67- "$S/files-k" | sort) | wc -l); all=$(comm -13 <(cut -c67- "$S/files-0" | sort) <(cut -c67- "$S/files-whole" | sort) | wc -l)
     say "killed $d s after its process was there: $more of $all new files, main.roster $(rosters files-k), keys gone $(gone keys-0 keys-k | wc -l)"; [ "$more" -ge "$all" ] || early=$((early + 1))
     [ -z "$(spoiled files-0 files-k)$(gone keys-0 keys-k)" ] || wrong "$(spoiled files-0 files-k | tr '\n' ' ') $(gone keys-0 keys-k)"; [ -z "$(gone prefs-0 prefs-k)" ] || wrong "a preference changed: $(gone prefs-0 prefs-k | cut -c67-)"
@@ -19,7 +19,7 @@ for d in ${KILLS:-0 0.02 0.04 0.06 0.08 0.1 0.12 0.15 0.18 0.21 0.25 0.3 0.35 0.
     case " ${OPENS:-0.06 0.15 0.4 1.5} " in *" $d "*) say "after this kill, a start that is left alone"; ours_opens 0 'first test vault'; ours_opens 1 'second test vault'; look
         [ -z "$(beyond files-0 files-k)$(gone keys-0 keys-k)" ] || wrong "after it: $(beyond files-0 files-k | tr '\n' ' ') $(gone keys-0 keys-k)" ;; esac
 done
-say "$n kills, $early of them before all of its new files were there"; [ $early -ge 5 ] || wrong "too few kills fell into the first start: the times are wrong"
+say "$n kills (the emulator fell $fell times, and those were done again), $early of them before all of its new files were there"; [ $early -ge 5 ] || wrong "too few kills fell into the first start: the times are wrong"
 say "after the last of them, a start that is left alone"; ours_opens 0 'first test vault'; ours_opens 1 'second test vault'; sh_ "am force-stop $P"; keys keys-z; [ -z "$(gone keys-0 keys-z)" ] || wrong "keys are gone: $(gone keys-0 keys-z)"
 say "26.9 over ours"; put maker -d; maker check 2 check-z; lines() { grep -E '^(net |home [0-9] (vault|decoy|get|last|code|passkey|getkey|file))' "$S/$1"; }
 diff <(lines check-0) <(lines check-z) && say "26.9 finds all as it was: logins, decoys, Get, its own address on the net" || wrong "26.9 finds something else than before"

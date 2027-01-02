@@ -2,10 +2,11 @@
 # An Android emulator on a machine without a screen: Google's own files, each by its SHA-256, no sdkmanager and no account.
 #   emulator.sh get FOLDER API ...      the emulator, adb and the image of each API level (34: Android 14, 36: Android 16)
 #   emulator.sh boot FOLDER API [PORT]  makes a new device, starts it, waits until it is up and says how long that took. ACCEL=off: without /dev/kvm
+#   emulator.sh again FOLDER API [PORT] starts that device once more with all that lies on it
 #   emulator.sh stop FOLDER API [PORT]
 # An API level with a d behind it (31d, 34d, 36d) is the plain image, without Google's own apps. SCREEN=WIDTHxHEIGHTxDENSITY: another screen than 1080x2400x420.
 set -euo pipefail
-what=${1:?get, boot or stop}; mkdir -p "${2:?the folder}"; d=$(cd "$2" && pwd); shift 2
+what=${1:?get, boot, again or stop}; mkdir -p "${2:?the folder}"; d=$(cd "$2" && pwd); shift 2
 g=https://dl.google.com/android/repository
 one() { # one URL SHA256 INTO
     f=$d/dl/$(basename "$1"); mkdir -p "$d/dl" "$3"; [ -s "$f" ] || curl -fsSL --retry 4 --proto '=https' -o "$f" "$1"
@@ -24,9 +25,10 @@ get)
         36d) plain 36 x86_64-36_r02.zip e1b9d9fb665001ef27b16e57d8762a2d54aec6bff617e17506edb8676667b9da ;;
         *) echo "emulator: no image named for $api" >&2; exit 2 ;;
     esac; done ;;
-boot)
+boot|again)
     api=${1:?the API level}; port=${2:-5554}; export ANDROID_SDK_ROOT=$d/sdk ANDROID_HOME=$d/sdk ANDROID_AVD_HOME=$d/avd ANDROID_EMULATOR_HOME=$d/home
     level=${api%d}; tag=google_apis; [ "$level" = "$api" ] || tag=default; IFS=x read -r wide high dense <<< "${SCREEN:-1080x2400x420}"
+    if [ $what = boot ]; then
     a=$d/avd/a$api.avd; rm -rf "$d/avd/a$api.avd"; mkdir -p "$a" "$d/home"
     printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-%s\n' "$a" "$level" > "$d/avd/a$api.ini"
     cat > "$a/config.ini" << C
@@ -47,6 +49,7 @@ image.sysdir.1=system-images/android-$level/$tag/x86_64/
 tag.id=$tag
 target=android-$level
 C
+    fi
     [ "${ACCEL:-on}" != off ] || export ANDROID_I_WANT_MY_TCG=yes   # the emulator's own word for it: else it refuses
     t0=$(date +%s)
     nohup "$d/sdk/emulator/emulator" -avd "a$api" -port "$port" -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -accel "${ACCEL:-on}" \
