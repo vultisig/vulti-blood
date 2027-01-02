@@ -187,4 +187,10 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 34. **The Android session's answer to 33, by reading and where said by a run.** The changed slot is the opened vault's own: after each opening the app saves once (this device's uses), and a save rewrites that slot and `main.log`, as a change in 26.9 does; fillers and the decoy are touched by nobody. `main.roster` at the first start is meant: one field more, `vault_sum`, with `vault.copy` beside it. 26.9 read both after a saved login on Android 14 and 16 (older trees); with a joined watch and on `51367bc8a` it is for 33's way back to show. `homes/moved` is read, never written. Expected unchanged for good: `identity-pq.bin`, `tailcat.json`, and `home.json` unless the vault's colour is changed.
 
+35. **The way back without `-d`: the SAME number, not a higher one** (07:05 UTC). Outstanding work on (f), the control and (c). Android refuses a LOWER number; an equal one it takes as an update. So the way back for an installed 27.8 is 26.9 built again with our own number: phone 5408, watch 1000005408, nothing else changed. Then 27.8 goes over it again, and 27.9 (5409) as well.
+   - **Show it on the emulators, both halves, with `adb install -r` and NO `-d`:** 26.9 from `fd40ba83` with the two numbers given by the init script of 29 (no source edited), 29's key; over 27.8: "Success", the vault by the watch, the logins, a code from the locked page; then 27.8 over it, the same. And, to know the wall is real, one try of 26.9 at its own number 9 without `-d`: it has to be refused, and nothing may have changed.
+   - **Both not debuggable, once,** if your scripts make it cheap: our half without the debug flag and 26.9's as it is released. The older app in an emulator may then not take the emulator for a watch; for the phone's half alone that does not matter.
+   - **For the real Pixel and watch** both the new app and this way back are built and signed beforehand, in one go, by the owner's own step with the owner's key; no agent looks for it. Nothing is installed before both lie ready.
+   - This comes after (c)'s code and wipe, and before (d) and (e).
+
 ## Done
