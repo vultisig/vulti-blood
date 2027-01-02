@@ -1,6 +1,7 @@
 # Our Android app in the released app's place, on emulators with GitHub's own processors (/dev/kvm): 26.9, ours, 26.9, ours; and ours killed in its first start.
 # This branch only. Decision 68's limits: this repository's files, the released app's public source at its tag and Google's public files by their SHA-256; no
-# secrets; made-up vaults, and a throwaway key made in the run that both packages are signed with; nothing published, read-only, actions pinned by commit.
+# secrets; made-up vaults, and a throwaway key made in the run that the test's packages are signed with; nothing published, read-only, actions pinned by commit.
+# The packages are test builds that are for these emulators alone: they go from job to job by Actions' cache and are NEVER uploaded; what is kept is the pictures.
 name: android takeover
 on:
   push:
@@ -10,20 +11,39 @@ permissions:
 concurrency:
   group: android-takeover
   cancel-in-progress: true
-env: { VT: /opt/vt-gate }
+env:
+  VT: /opt/vt-gate
+  OURS: 60619c3ce8b52313bd718efb79ba6917565a41a5   # the program of 27.6
 jobs:
   packages:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    outputs: { maker: "${{ steps.maker.outputs.cache-primary-key }}", ours: "${{ steps.ours.outputs.cache-primary-key }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
-      - id: had
+      - id: maker
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
-        with: { path: /tmp/packages, key: "takeover-${{ hashFiles('checks/android/takeover/build-*', 'checks/android/takeover/Maker.kt.txt', 'checks/android/takeover/clip/*', 'android/**', 'blood/**', 'mac/blood-ffi/**', 'release/**') }}" }
-      - if: steps.had.outputs.cache-hit != 'true'
+        with: { path: /tmp/maker, key: "takeover-269-${{ hashFiles('checks/android/takeover/build-269.sh', 'checks/android/takeover/build-clip.sh', 'checks/android/takeover/Maker.kt.txt', 'checks/android/takeover/clip/*') }}" }
+      - id: ours
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with: { path: /tmp/ours, key: "takeover-ours-${{ env.OURS }}-${{ hashFiles('checks/android/takeover/build-*', 'checks/android/takeover/Maker.kt.txt', 'checks/android/takeover/clip/*') }}" }
+      - if: steps.maker.outputs.cache-hit != 'true' || steps.ours.outputs.cache-hit != 'true'
+        name: Google's SDK and NDK of release/pins
+        run: checks/android/takeover/tools.sh /tmp/to/sdk-tools
+      - if: steps.maker.outputs.cache-hit != 'true'
+        name: 26.9 from its tag, and a throwaway key
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH"; k=checks/android/takeover; mkdir -p /tmp/maker
+          keytool -genkeypair -keystore /tmp/maker/test.jks -storepass test-only -alias test -keyalg RSA -keysize 2048 -validity 3650 -dname CN=test 2> /dev/null
+          $k/build-clip.sh /tmp/to/sdk-tools /tmp/maker/test.jks /tmp/maker/clip.apk
+          $k/build-269.sh /tmp/to/sdk-tools /tmp/maker/test.jks /tmp/maker/maker.apk; cp -R /tmp/to/sdk-tools/v269/i18n/words /tmp/maker/words
+      - if: steps.maker.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with: { path: /tmp/maker, key: "${{ steps.maker.outputs.cache-primary-key }}" }
+      - if: steps.ours.outputs.cache-hit != 'true'
         run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
-      - if: steps.had.outputs.cache-hit != 'true'
+      - if: steps.ours.outputs.cache-hit != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |
@@ -32,24 +52,17 @@ jobs:
             /opt/vt-gate/std
             /opt/vt-gate/std-of
           key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
-      - if: steps.had.outputs.cache-hit != 'true'
-        name: The pinned Blood compiler, and Google's SDK and NDK of release/pins
-        run: checks/ci/tools.sh && checks/android/takeover/tools.sh /tmp/to/sdk-tools
-      - if: steps.had.outputs.cache-hit != 'true'
-        name: 26.9 from its tag, and ours, one throwaway key for both
+      - if: steps.ours.outputs.cache-hit != 'true'
+        name: The pinned Blood compiler, and ours
         run: |
-          export JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH"; k=checks/android/takeover; mkdir -p /tmp/packages
-          keytool -genkeypair -keystore /tmp/to/test.jks -storepass test-only -alias test -keyalg RSA -keysize 2048 -validity 3650 -dname CN=test 2> /dev/null
-          $k/build-clip.sh /tmp/to/sdk-tools /tmp/to/test.jks /tmp/packages/clip.apk
-          $k/build-269.sh /tmp/to/sdk-tools /tmp/to/test.jks /tmp/packages/maker.apk; df -h / | tail -1
-          . "$VT/env.sh"; dpkg -s libllvm20 > /dev/null 2>&1 || { sudo apt-get update -qq; sudo apt-get install -y -qq libllvm20 > /dev/null; }
-          $k/build-ours.sh /tmp/to/sdk-tools /tmp/to/test.jks /tmp/packages/ours.apk; rm /tmp/to/test.jks
-      - if: steps.had.outputs.cache-hit != 'true'
+          checks/ci/tools.sh; . "$VT/env.sh"; export JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH"
+          [ -e /usr/lib/x86_64-linux-gnu/libLLVM.so.20.1 ] || { sudo apt-get update -qq; sudo apt-get install -y -qq libllvm20 > /dev/null; }
+          git fetch -q --depth 1 origin "$OURS"; git worktree add -q --detach /tmp/to/tree "$OURS"; mkdir -p /tmp/ours
+          cmp release/pins /tmp/to/tree/release/pins || echo "the pins of $OURS are others"
+          WORDS=/tmp/maker/words checks/android/takeover/build-ours.sh /tmp/to/sdk-tools /tmp/maker/test.jks /tmp/ours/ours.apk /tmp/to/tree
+      - if: steps.ours.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
-        with: { path: /tmp/packages, key: "${{ steps.had.outputs.cache-primary-key }}" }
-      - run: sha256sum /tmp/packages/*
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
-        with: { name: packages, path: /tmp/packages, retention-days: 1, if-no-files-found: error }
+        with: { path: /tmp/ours, key: "${{ steps.ours.outputs.cache-primary-key }}" }
   run:
     needs: packages
     runs-on: ubuntu-24.04
@@ -58,12 +71,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
-        with: { name: packages, path: /tmp/packages }
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with: { path: /tmp/maker, key: "${{ needs.packages.outputs.maker }}", fail-on-cache-miss: true }
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with: { path: /tmp/ours, key: "${{ needs.packages.outputs.ours }}", fail-on-cache-miss: true }
       - name: The emulator
-        run: sudo chmod 666 /dev/kvm && checks/ci/emulator.sh get /tmp/a ${{ matrix.api }} && SCREEN=720x1600x280 checks/ci/emulator.sh boot /tmp/a ${{ matrix.api }}
+        run: |
+          mkdir /tmp/w && cp /tmp/maker/*.apk /tmp/ours/ours.apk /tmp/w/; sha256sum /tmp/w/*
+          sudo chmod 666 /dev/kvm && checks/ci/emulator.sh get /tmp/a ${{ matrix.api }} && SCREEN=720x1600x280 checks/ci/emulator.sh boot /tmp/a ${{ matrix.api }}
       - name: ${{ matrix.what }}
-        run: ADB=/tmp/a/sdk/platform-tools/adb ANDROID_SERIAL=emulator-5554 checks/android/takeover/${{ matrix.what }}.sh /tmp/packages
+        run: echo "ours is $OURS"; ADB=/tmp/a/sdk/platform-tools/adb ANDROID_SERIAL=emulator-5554 checks/android/takeover/${{ matrix.what }}.sh /tmp/w
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
-        with: { name: "seen-${{ matrix.api }}-${{ matrix.what }}", path: /tmp/packages/seen, retention-days: 3 }
+        with: { name: "seen-${{ matrix.api }}-${{ matrix.what }}", path: /tmp/w/seen, retention-days: 3 }
