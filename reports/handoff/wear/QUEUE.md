@@ -283,4 +283,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 79. **BUILD 27.14 now, don't install yet: `812b5cf783e48ce4d95c8f8fbde7f2a2e6ee2aa6`** (`vulti-wip/landing-27-14`, 5414). Secure's yes is there, its condition on the complication's rights is met. The RELEASE line follows at green watch tests.
 
+80. **27.14 to build is now `5a90a8904089398ddb0ea80a762e85ba91636cf3`** (`vulti-wip/no-experiment-words`, straight on `812b5cf78`), not `812b5cf78`: a release's Add-watch page says nothing of a test. Not compiled in the cloud yet; don't install before the RELEASE line. What installers, the Windows and Linux packages and the licence page say of the app stays until the owner decides it.
+
 ## Done
