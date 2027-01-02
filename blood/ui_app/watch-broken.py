@@ -224,6 +224,8 @@ whole = now["tests/d_watch_tests.blood"].replace("let t = app.two_tests.two()?\n
 # A helper that makes its own two devices is told of the fault too.
 whole = re.sub(r"(?m)(?<!fn )\bsought\((\.\w+)\)", r"sought(\1, broken)", whole.replace("fn sought(os: app.os.Os)", "fn sought(os: app.os.Os, broken: u64)"))
 whole = re.sub(r'(?<!fn )\bpressed\((NAME|"[^"]*")\)', r"pressed(\1, broken)", whole.replace("fn pressed(name: str)", "fn pressed(name: str, broken: u64)"))
+whole = re.sub(r'(?<!fn )\bremoved_in\((NAME|"[^"]*")\)', r"removed_in(\1, broken)", whole.replace("fn removed_in(name: str)", "fn removed_in(name: str, broken: u64)"))
+whole = re.sub(r"(?<!fn )\bunaided\((\[[^\]]*\])\)", r"unaided(\1, broken)", whole.replace("fn unaided(ways: [u64])", "fn unaided(ways: [u64], broken: u64)"))
 parts = re.findall(r'(?ms)^test "([^"]*)" \{\n    provide \{([^}]*)\} \{ try \{\n(.*?)^    \} catch \{ e => app\.devices_tests\.told\(e\) \} \}\n\}\n', whole)
 if len(parts) != len(re.findall(r'(?m)^test "', whole)): sys.exit("a test is not of the form this reads")
 rest = re.sub(r'(?ms)^test "[^"]*" \{\n.*?^\}\n', "", whole)

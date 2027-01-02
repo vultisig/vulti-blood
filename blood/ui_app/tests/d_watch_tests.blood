@@ -3807,89 +3807,99 @@ test "after new keys the watch that was there is set up again by itself, under i
     } catch { e => app.devices_tests.told(e) } }
 }
 
-test "a watch that is not set up again by itself: one that refuses, whose answer is lost, that only came to a call, that is away, that was removed, that missed two changes, that names another epoch, or that is away from its front" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        for way in 0..8u64 {
-            let t = app.two_tests.two()?
-            errdefer app.two_tests.Two.end(move t)
-            let w = Wrist.new()?
-            defer w.end()
-            t.a.words.os = .Ios
-            helped(mut t, mut w)?
-            let was = kept(t)[0].epoch
-            match way {
-                0 => w.strange = true
-                1 => w.lost = true
-                6 => w.wrong = true
-                7 => w.busy = true
-                2 | 3 | 5 => state(mut t, PAIRED | APP_)
-                _ => { provide { app.device.Memory(t.da) } { assert app.cosigners.remove(6, T0 + 60) }; t.a.system.watch.again(); go(mut t, mut w, 1)? }
-            }
-            renewed(mut t, mut w)?
-            if way == 2 {
-                // It comes because it was called, goes, and is back at once: nobody opened it by hand.
-                t.a.system.watch.call = t.a.system.watch.now + 20000
-                state(mut t, REACH | PAIRED | APP_)
-                go(mut t, mut w, 6)?
-                state(mut t, PAIRED | APP_)
-                go(mut t, mut w, 2, 2000)?
-                state(mut t, REACH | PAIRED | APP_)
-            }
-            go(mut t, mut w, 12)?
-            assert t.a.open.there() && !app.system.wrist_on(t.a) && t.a.system.cosign.renewed.is_empty()
-            if way == 5 { t.a.screen = .Unlocked; t.a.sheet = .None; renewed(mut t, mut w)?; go(mut t, mut w, 12)?; state(mut t, REACH | PAIRED | APP_); go(mut t, mut w, 12)? }
-            // The answer is waited for, and then it is no record.
-            go(mut t, mut w, 30, 2000)?
-            let asked = w.asked("cosign_enroll")
-            if way == 4 { assert kept(t).is_empty() && w.enrolled == 1 && asked == 1; t.end(); continue }
-            assert epochs(t) == "6:$was " && t.a.system.cosign.rows[0].left_out && t.a.system.wrist.adding.is_empty()
-            // Asked at most once in a session, and never where it is not its turn.
-            assert asked == (if way <= 1 || way >= 6 { 2u64 } else { 1 }) && w.enrolled == (if way == 1 || way == 6 { 2u64 } else { 1 })
-            let page = devices(mut t)
-            if way <= 1 || way == 6 || way == 7 { assert has(page, "AXStaticText Needs setting up again") && has(page, "AXButton Set up") && t.a.system.cosign.refused.contains(6) == (way == 0 || way == 6) }
-            if way == 1 {
-                // A press adds it as any other: the watch asks, it has a new number, and the old record goes with that.
-                w.lost = false
-                t.a.screen = .Unlocked
-                watch(mut t, .Add)
-                go(mut t, mut w, 10)?
-                assert t.a.screen is .Finished { .. } && epochs(t) == "7:${was + 1} " && w.me == 7 && t.a.system.cosign.rows.len() == 1
-            }
-            if way == 7 {
-                // In the next session it takes it.
-                w.busy = false
-                state(mut t, PAIRED | APP_)
-                go(mut t, mut w, 2)?
-                state(mut t, REACH | PAIRED | APP_)
-                go(mut t, mut w, 12)?
-                assert epochs(t) == "6:${was + 1} " && w.enrolled == 2
-            }
-            if way == 2 {
-                assert has(page, "AXStaticText Needs setting up again") && has(page, "AXButton Set up")
-                // Later its wearer opens it.
-                state(mut t, PAIRED | APP_)
-                go(mut t, mut w, 2, 61000)?
-                state(mut t, REACH | PAIRED | APP_)
-                go(mut t, mut w, 12)?
-                assert epochs(t) == "6:${was + 1} " && w.enrolled == 2
-            }
-            if way == 3 { assert has(page, "AXStaticText Needs setting up again: open Vulti on it") && has(page, "AXButton Set up") }
-            if way == 5 {
-                // Older than the last change: one press.
-                assert has(page, "AXStaticText Needs setting up again") && !page.contains("open Vulti on it")
-                t.a.screen = .Unlocked
-                watch(mut t, .Add)
-                go(mut t, mut w, 10)?
-                assert t.a.screen is .Finished { .. } && epochs(t) == "7:${was + 2} " && w.me == 7
-            }
-            if way == 3 {
-                // It comes later, opened by hand.
-                state(mut t, REACH | PAIRED | APP_)
-                go(mut t, mut w, 12)?
-                assert epochs(t) == "6:${was + 1} " && w.enrolled == 2
-            }
-            t.end()
+/// New keys, and a watch that is not set up again by itself: why, by `ways`.
+fn unaided(ways: [u64]) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    for way in ways {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Ios
+        helped(mut t, mut w)?
+        let was = kept(t)[0].epoch
+        match way {
+            0 => w.strange = true
+            1 => w.lost = true
+            6 => w.wrong = true
+            7 => w.busy = true
+            2 | 3 | 5 => state(mut t, PAIRED | APP_)
+            _ => { provide { app.device.Memory(t.da) } { assert app.cosigners.remove(6, T0 + 60) }; t.a.system.watch.again(); go(mut t, mut w, 1)? }
         }
+        renewed(mut t, mut w)?
+        if way == 2 {
+            // It comes because it was called, goes, and is back at once: nobody opened it by hand.
+            t.a.system.watch.call = t.a.system.watch.now + 20000
+            state(mut t, REACH | PAIRED | APP_)
+            go(mut t, mut w, 6)?
+            state(mut t, PAIRED | APP_)
+            go(mut t, mut w, 2, 2000)?
+            state(mut t, REACH | PAIRED | APP_)
+        }
+        go(mut t, mut w, 12)?
+        assert t.a.open.there() && !app.system.wrist_on(t.a) && t.a.system.cosign.renewed.is_empty()
+        if way == 5 { t.a.screen = .Unlocked; t.a.sheet = .None; renewed(mut t, mut w)?; go(mut t, mut w, 12)?; state(mut t, REACH | PAIRED | APP_); go(mut t, mut w, 12)? }
+        // The answer is waited for, and then it is no record.
+        go(mut t, mut w, 30, 2000)?
+        let asked = w.asked("cosign_enroll")
+        if way == 4 { assert kept(t).is_empty() && w.enrolled == 1 && asked == 1; t.end(); continue }
+        assert epochs(t) == "6:$was " && t.a.system.cosign.rows[0].left_out && t.a.system.wrist.adding.is_empty()
+        // Asked at most once in a session, and never where it is not its turn.
+        assert asked == (if way <= 1 || way >= 6 { 2u64 } else { 1 }) && w.enrolled == (if way == 1 || way == 6 { 2u64 } else { 1 })
+        let page = devices(mut t)
+        if way <= 1 || way == 6 || way == 7 { assert has(page, "AXStaticText Needs setting up again") && has(page, "AXButton Set up") && t.a.system.cosign.refused.contains(6) == (way == 0 || way == 6) }
+        if way == 1 {
+            // A press adds it as any other: the watch asks, it has a new number, and the old record goes with that.
+            w.lost = false
+            t.a.screen = .Unlocked
+            watch(mut t, .Add)
+            go(mut t, mut w, 10)?
+            assert t.a.screen is .Finished { .. } && epochs(t) == "7:${was + 1} " && w.me == 7 && t.a.system.cosign.rows.len() == 1
+        }
+        if way == 7 {
+            // In the next session it takes it.
+            w.busy = false
+            state(mut t, PAIRED | APP_)
+            go(mut t, mut w, 2)?
+            state(mut t, REACH | PAIRED | APP_)
+            go(mut t, mut w, 12)?
+            assert epochs(t) == "6:${was + 1} " && w.enrolled == 2
+        }
+        if way == 2 {
+            assert has(page, "AXStaticText Needs setting up again") && has(page, "AXButton Set up")
+            // Later its wearer opens it.
+            state(mut t, PAIRED | APP_)
+            go(mut t, mut w, 2, 61000)?
+            state(mut t, REACH | PAIRED | APP_)
+            go(mut t, mut w, 12)?
+            assert epochs(t) == "6:${was + 1} " && w.enrolled == 2
+        }
+        if way == 3 { assert has(page, "AXStaticText Needs setting up again: open Vulti on it") && has(page, "AXButton Set up") }
+        if way == 5 {
+            // Older than the last change: one press.
+            assert has(page, "AXStaticText Needs setting up again") && !page.contains("open Vulti on it")
+            t.a.screen = .Unlocked
+            watch(mut t, .Add)
+            go(mut t, mut w, 10)?
+            assert t.a.screen is .Finished { .. } && epochs(t) == "7:${was + 2} " && w.me == 7
+        }
+        if way == 3 {
+            // It comes later, opened by hand.
+            state(mut t, REACH | PAIRED | APP_)
+            go(mut t, mut w, 12)?
+            assert epochs(t) == "6:${was + 1} " && w.enrolled == 2
+        }
+        t.end()
+    }
+}
+test "a watch that is not set up again by itself: one that refuses, whose answer is lost, that only came to a call, or that is away" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        unaided([0, 1, 2, 3])?
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "nor one that was removed, that missed two changes, that names another epoch, or that is away from its front" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        unaided([4, 5, 6, 7])?
     } catch { e => app.devices_tests.told(e) } }
 }
 
