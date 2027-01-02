@@ -692,6 +692,7 @@ unread folder: the slots count as none~app/core/stored.blood~s/checked_names("sl
 unread folder: the changed slot is written alone~app/core/stored.blood~s/checked_names("slots") ?? { return false }/names("slots")/~slots that cannot be listed
 unread folder: a device with no vault~app/core/stored.blood~s/let \.Some(all) = app\.device\.Disk\.checked_names("slots") else { return false }/let all = app.device.Disk.names("slots")/~slots that cannot be listed
 unread folder: Delete vault says nothing of it~app/core/stored.blood~s/^    if !listed { fail unread() }$//~Delete vault from the decoy
+empty notes: the name over them stands in them too~app/screens/fields.blood~s/^    let said = if leading { prompt } else { hint }$/    let said = prompt/~empty notes say their name once
 Delete vault: what waits and the files are not looked at again~app/core/stored.blood~s/, (app\.inbox\.FOLDER\.clone(), waiting), ("blobs", blobs)\]/]/~Delete vault from the decoy
 unread folder: a folder of the disk that cannot be listed is empty~app/core/device.blood~s/if !(kind is std\.sys\.IoKind\.NotFound) || !stands(root) { return \.None }/if !stands(root) { return .None }/~a folder of a real disk
 unread folder: a folder that is not there cannot be listed~app/core/device.blood~s/if !(kind is std\.sys\.IoKind\.NotFound) || !stands(root) { return \.None }/if true { return .None }/~a folder of a real disk
