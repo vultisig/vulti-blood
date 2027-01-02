@@ -1787,7 +1787,7 @@ index 4070be1..b5fb55c 100644
  private fun BoxScope.Question(line: String, sign: Int, yes: String, back: Color, front: Color, no: () -> Unit, act: () -> Unit) {
      BackHandler(onBack = no)
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
-index fccefbf..809f7ec 100644
+index fccefbf..21cfb6b 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 @@ -10,6 +10,7 @@ import android.content.pm.PackageManager
@@ -1983,9 +1983,9 @@ index fccefbf..809f7ec 100644
 +            if (may) makeIdentity()
 +            if (!may || identity == null || owners.isEmpty() || !mayNearby()) { main.post { end(h, "not on the wrist, locked or not known") }; return@execute }
 +            val c = CosignHold(owners, object : CosignHold.Hooks {
-+                override fun met() { h.met = true; turn.asked(MET_MS); Wake.pace(app).met() }
++                override fun met() { h.met = true; turn.asked(MET_MS); Wake.pace(app).met(); main.post { h.until = SystemClock.elapsedRealtime() + PAGE_MS } }
 +                // Unlock was pressed there: nothing is shown before the ask, and the link waits for it.
-+                override fun pressed(s: CosignSession) { turn.asked(MET_MS); main.post { h.until = SystemClock.elapsedRealtime() + LINK_MS } }
++                override fun pressed(s: CosignSession) { turn.asked(MET_MS); main.post { h.until = SystemClock.elapsedRealtime() + PAGE_MS } }
 +                override fun asked(a: Ask) { main.post { asked(h, a) } }
 +                override fun ended(back: String?) { main.post { ended(h, back) } }
 +            })
@@ -2191,7 +2191,7 @@ index fccefbf..809f7ec 100644
              }
          }
      }
-@@ -219,15 +478,35 @@ class WatchModel private constructor(private val app: Context) {
+@@ -219,15 +478,37 @@ class WatchModel private constructor(private val app: Context) {
      /** Stop being a co-signer: the share goes. */
      fun stop(h: Helps) {
          trouble = null; helped = null
@@ -2206,6 +2206,8 @@ index fccefbf..809f7ec 100644
 +        private const val PRESSED_MS = 2_000L
 +        /** For the phone to link and ask. */
 +        private const val LINK_MS = 40_000L
++        /** Its session is open: the phone's page is on, and a name and a code are being typed there. It ends with that page, and no later than this. */
++        private const val PAGE_MS = 120_000L
 +        /** A press on the notice is good for this long. */
 +        private const val PRESS_MS = 30_000L
 +        /** Held: from the session to the ask, while its wearer types the PIN. */
