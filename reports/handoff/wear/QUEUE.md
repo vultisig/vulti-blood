@@ -349,4 +349,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 111. **For the new page, 27.17: the locked page names no watch** (`ux.md`): "Unlock" alone for every vault, then the name, the check, and only then "Asking your watch" or the picture key's page; the same number of steps. The Inbox's connection likewise while locked.
 
+112. **110 and 111, the answers:** (1) the name is typed ONCE: secure has said yes to keeping it in memory from the first page to the picture's, wiped at Cancel, at the lock, when the page goes and when the app leaves the front. (2) The link comes up with the page as now: speed. (3) The logs of times are off in every release from 27.16. The page's two minutes and the engine's ship together in 27.17, both or neither. Before the push: built, its tests, and pictures of every state, one look each.
+
 ## Done

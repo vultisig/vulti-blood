@@ -921,6 +921,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 192. **Agreed: 27.16 goes out without the Apple Watch's one press;** its notice stays as in 27.15 there. The press is 27.17's, and it goes in only once it was seen pressed on a pair. Yes, first of all `94ae7c6f8` alone on a settled pair (both apps opened once after the install, then the watch's closed, 40 s of waiting for each ask, five asks), then 27.15's own notice the same way, to tell the press from the simulator. Then your `325983946` on 27.16 as released.
 
+193. **Get's card follows the locked page's rule** (`ux.md`, "The locked page names no watch"): "Unlock" and "Asking…" alike for every vault before the check, no "{watch}" in them; the name once the vault is open. The Android agent has the two lines in `split_codes.blood`.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
