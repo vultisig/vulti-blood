@@ -7,10 +7,11 @@ fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
 fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
 
 /// What the keychain says next, one after another and the last for good; and how it was asked.
-struct Chain { says: Vec<app.device.Loaded> = [], asked: Vec<bool> = [], wanted: u64 = 0 }
+struct Chain { says: Vec<app.device.Loaded> = [], asked: Vec<bool> = [], wanted: u64 = 0, orphaned: Option<bool> = .Some(false) }
 layer Soon(c: std.sync.Shared<std.sync.Mutex<Chain>>, soft: std.sync.Shared<std.sync.Mutex<app.device.Soft>>): app.device.Keys {
     fn begin(vault_here: bool) -> app.device.Loaded { c.with_mutex { mut x => x.asked.push(vault_here); let one = if x.says.is_empty() { app.device.Loaded.Ready } else { x.says[0].clone() }; if x.says.len() > 1 { x.says = x.says[1..].to_vec() }; one } }
     fn wanted() { c.with_mutex { mut x => x.wanted += 1 } }
+    fn orphaned() -> Option<bool> { c.with_mutex { mut x => x.orphaned } }
     fn person(reason: str) -> bool { provide { app.device.Guarded(soft) } { app.device.Keys.person(reason) } }
     fn ecdh(peer: [u8], mut out: [u8]) -> bool { provide { app.device.Guarded(soft) } { app.device.Keys.ecdh(peer, mut out) } }
     fn identity() -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.identity() } }
@@ -428,6 +429,35 @@ test "a start at which the vault's file is read badly once, or not at all, offer
             let said = match (try app.joined.begin(mut s, "", "")) { .Ok(_) => "", .Err(e) => e.why.clone() }
             assert said == app.places.UNREAD_SAID
             s.end_app()
+        }
+    }
+}
+
+test "no file of a vault is here, and the store of keys says that this device was in use: it is asked as where a vault is, the page says so, and only what is typed begins anew" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    for orphaned in [Option<bool>.Some(true), .None, .Some(false)] {
+        // `None`: it cannot be told now. Nothing is asked for, and it is tried again.
+        let chain = std.sync.Shared.new_mutex<Chain>(Chain { says: if orphaned is .Some(true) { [.Lost { missing: ["identity-pq.bin"] }, .Ready] } else { [.Ready] }, orphaned })
+        defer std.sync.Shared.release_mutex<Chain>(move chain)
+        provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), Soon(chain, b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Phone A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let s = app.App.new(app.words.Words.english())
+            s.load()
+            let w = app.screens_tests.walk(move s)
+            w.settle()
+            let asked = chain.with_mutex { mut c => c.asked.clone() }
+            match orphaned {
+                .None => assert asked.is_empty() && w.s.own.stop == .No && w.s.own.wait
+                .Some(was) => if !was { assert asked == [false] && w.s.own.stop == .No } else {
+                    assert asked == [true] && w.s.own.stop == .Gone && ways(seen(mut w)) == ""
+                    assert w.press("Start anew on this device") == ""
+                    w.s.fields[app.WORD] = ui.TextField { value: "START" }
+                    w.send(.StartAnew)
+                    w.settle()
+                    assert w.s.own.stop == .No && chain.with_mutex { mut c => c.asked.clone() } == [true, false]
+                }
+            }
+            w.s.end_app()
         }
     }
 }
