@@ -50,7 +50,7 @@ class Maker : androidx.fragment.app.FragmentActivity() {
                 val many = intent.getIntExtra("many", 0)
                 if (many > 0) { val r = java.util.Random(7); val t = (System.currentTimeMillis() / 1000).toULong()
                     (0 until many).chunked(1000).forEach { c -> s.addAll(c.map { Entry(newEntryId(), "big${it % 2000}.example", "person$it", "Pw-${r.nextLong()}!", if (it % 5 == 0) "note $it ".repeat(6) else "", false, t, t, false) }); say("added ${c.last() + 1}") } }
-                s.setInDecoy(s.contents.entries.first(), true)
+                s.setInDecoy(s.contents.entries.first { it.host.startsWith("site") }, true)
                 home.quick.noteEntries(s.vaultBytes, s.contents.entries, s); ask(); home.quick.approved()
                 say("home $i quick ${home.quick.rebuildIfApproved()}")
                 show(i, s); s.lock()

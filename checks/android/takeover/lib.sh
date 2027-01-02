@@ -39,7 +39,7 @@ gone() { grep -vxFf "$S/$2" "$S/$1" || :; }                                     
 put() { T=300 a install -r ${2:-} "$W/$1.apk" | tail -1 | grep -q Success || { wrong "$1 does not install over what is there"; a install -r ${2:-} "$W/$1.apk"; }; }
 preferences() { # as 26.9 writes them itself when a person has set them
     n=$(sh_ 'cut -d. -f1 /proc/uptime'); h='<?xml version="1.0" encoding="utf-8" standalone="yes" ?>'; p=$(mktemp -d)
-    echo "$h<map><string name=\"get\">3.25 7.5 $n.5</string></map>" > "$p/throttle.xml"
+    echo "$h<map><string name=\"get\">3.25 20.5 $n.5</string></map>" > "$p/throttle.xml"
     echo "$h<map><boolean name=\"breach_check\" value=\"true\" /><boolean name=\"remind_unsynced\" value=\"false\" /></map>" > "$p/settings.xml"
     echo "$h<map><int name=\"words\" value=\"5\" /><boolean name=\"digits\" value=\"false\" /></map>" > "$p/generator.xml"
     echo "$h<map><boolean name=\"seen.HowItWorks\" value=\"true\" /><boolean name=\"seen.Autofill\" value=\"true\" /></map>" > "$p/help.xml"
@@ -60,7 +60,9 @@ ours_starts() { # no more than a start, without anybody at it
 ours_opens() { alive # NUMBER NAME [login]: our app, from its start to the vault's list, with the vault's code from the clipboard; with `login` one is added
     sh_ "am force-stop $P; pm grant $P android.permission.CAMERA"; open_; sh_ "am start -W -n test.clip/.Put --es text '$(sh_ "cat $R/files/code$1.txt")'" > /dev/null; sleep 2; owner_comes
     at=$(sh_ "cat $R/no_backup/vulti/front" | tr -dc 01); [ "${at:-0}" = "$1" ] && turn='see Unlock' || turn='tap Switch to*'      # two vaults: the one in front is opened
-    printf '%s\n' open 'see Unlock 60' "$turn" 'wait 3' "shot $1-locked" 'tap Unlock' 'see Have a code* 30' 'tap Have a code*' 'see Paste 30' 'tap Paste' 'see Passphrase 30' \
+    # Until 27.8 the page after Unlock has a line for the code, from 27.9 on a button.
+    printf '%s\n' open 'see Unlock 60' "$turn" 'wait 3' "shot $1-locked" 'tap Unlock' 'see Open with your key 30' 'wait 1' list | walk > "$S/way-$1" 2>&1; by='Have a code*'; ! grep -q '| Scan code' "$S/way-$1" || by='Scan code'
+    printf '%s\n' "tap $by" 'see Paste 30' 'tap Paste' 'see Passphrase 30' \
         'field Passphrase = test phrase nine lamps' "field Vault name = $2" 'tap Open' 'see site1* 60' "shot $1-open" list 'shell input swipe 360 1200 360 500 400' 'wait 2' list \
         'shell input swipe 360 1200 360 500 400' 'wait 2' list | walk 2>&1 | masked > "$S/open-$1"; rc=$?
     if [ $rc = 0 ] && [ "$1" = 0 ] && [ "${EXTRAS:-}" = true ]; then # what is no plain login: the code as it stands for now, the passkey's login, the file
