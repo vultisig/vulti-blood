@@ -744,6 +744,10 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
     while the welcome is up: taken once the first run's pages are over. (b) The app left, the link given, the app in front again: taken, and no lock comes over it. (c) Built with VB_WIFI_RIGHT=yes: a Wi-Fi item has Join, over Show QR, and what iOS says to it stands under
     the button; without that word there is no Join. `sh ios/lab/rights.sh` says which build asks Apple for what. NOT to be seen in a simulator: that the Camera itself opens the app, and that a network is joined. Both need the released name with its own profile, on a phone.
 
+113. **Two small things for 112, by 09:30 UTC if the Mac has room; 110 and its checks come first, always.**
+     - (a) *By reading alone:* does the profile that the phone's build of 110 uses for the app itself hold `com.apple.developer.associated-domains` and `com.apple.developer.networking.HotspotConfiguration`? (`security cms -D -i` on the app's `embedded.mobileprovision`; the two names with yes or no, nothing else of the file.) If either is missing, 112's build cannot be signed under the released name, and the branch stays out of 27.8 until the owner has a profile made anew.
+     - (b) *In the simulator, over 26.9's session, a link that STARTS the app:* what `scene.session.configuration.delegateClass` and `.name` say, and the names of the keys in the `options` of `willFinishLaunchingWithOptions`. A log line in a scratch build is enough. It tells whether such a link can be saved at all.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
