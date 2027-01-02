@@ -40,7 +40,7 @@ script from end to end on Linux, with stand-ins for Apple's tools: made under bo
 name left out, another program than the one named).
 
 In the released app's place `OLD` is needed. The core comes from the tag and is held against its sum. Every development signature lets a debugger attach on a Mac that the phone trusts (`get-task-allow`): it is printed for each of the four, and refused where the kept 26.9 was without.
-`checks/watch/guards.py`: the two build scripts take `org.vulti.app` with the owner's switch alone, and the experiment's ids without it alone; 20 refused.
+`checks/watch/guards.py`: the two build scripts take `org.vulti.app` with the owner's switch alone, and the experiment's ids without it alone; 21 refused.
 
 **What 26.9 may and ours does not:** a Vulti code opened by the Camera app (`applinks:vulti.org`), and joining a Wi-Fi from its item. Our iPhone app has no code for either, so it does not ask for the right: the system would open it for a link that it cannot read.
 
