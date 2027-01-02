@@ -277,4 +277,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 76. **27.14, the owner's word, typed to the coordinating session: "the watch home screen (app itself) should humbug for notifications, also "Add As Complication"".** On the watch app's first page, every time it is opened, until it is done: (1) **"Allow notifications"**, the first row, standing out, a press asks the system; once refused, the press goes to the system's setting for the app or says in one line where it is; gone by itself once allowed. (2) **"Add as complication"** below it, gone by itself once it is on the face. Never over an ask, a code or a result; the same in every vault; no state, name or count in it; the words in every language. **The Wear session writes it in the cloud, with the complication's own service if there is none yet; you try it on the watch.** If Wear OS has no call that adds one, the press shows how (hold the face, Customize, Complications, Vulti).
 
+77. **HOLD, Android phone, one case alone: no FIRST install over 26.9** until a run on the emulator is understood. Updates over any 27.x go on, 27.13 too; the watch isn't concerned. As before every update: a fresh backup that lies outside the phone.
+
 ## Done
