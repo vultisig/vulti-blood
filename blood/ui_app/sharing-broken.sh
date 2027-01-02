@@ -303,7 +303,7 @@ leaving: a save made while locked is not told~app/screens/inbox.blood~s/if all.l
 inbox: a name is not remembered~app/core/auto.blood~s/s.sharing.auto.names.learn(r.pin, called(s, r))/false/~the Inbox says who
 inbox: nobody connected is not said~app/screens/inbox.blood~s/if rows.is_empty() { inbox_note(mut v, s.t("Not connected."), c) }/if rows.is_empty() { }/~the Inbox says who
 tries: a piece of a code goes to another person~app/core/auto.blood~s/r.step == .Kept \&\& !elsewhere(r) \&\& (to == 0/r.step == .Kept \&\& r.role != .Member \&\& (to == 0/~a message for one of this vault
-fetch: the window waits for all of it~app/flow.blood~s/if s.flow.fetch.on() { s.more = true; s.keep_link(); return },/(),/~a first sync says
+fetch: the window waits for all of it~app/flow.blood~s/if s.flow.fetch.on() || s.flow.later.is_some() { s.more = true; s.keep_link(); return true },/(),/; s/^        s.flow.opens = s.opens_first(m.log("delta")?)?$//~a first sync says
 fetch: it never ends~app/core/fetching.blood~s/^    if f.ids.is_empty() { f = Fetch {}; return }$//~a first sync says
 fetch: an ordinary sync is counted~app/core/fetching.blood~s/^pub const SHOWN: u64 = 50/pub const SHOWN: u64 = 1/~a first sync says
 fetch: what is here already is counted~app/core/fetching.blood~s/^    for t in a { out.insert(t.clone()) }$//~a first sync says
@@ -347,7 +347,7 @@ keypic: the device it came to can change it~app/screens/key_pictures.blood~s/if 
 keypic: the choice stays when the host is gone~app/screens/key_pictures.blood~s/if !made \&\& s.screen == .EmergencyPicture/if made \&\& s.screen == .EmergencyPicture/~the host is gone before
 keypic: the sessions close with the setup~app/screens/key_pictures.blood~s/^    s.sharing.pics.live = app.picture_link.begin/    let _ = app.picture_link.begin/~the host is gone before
 keypic: a picture is offered without a key~app/screens/key_pictures.blood~s/s.step == .Setup \&\& s.sharing.pics.live.on }$/s.step == .Setup }/~messages that do not belong: no form
-code: the older link stays beside the new~app/flow.blood~s/if s.flow.turn == .Linked \&\& s.flow.peer == peer { s.hang_up("bye") }/if false { s.hang_up("bye") }/~linked by an older link
+code: the older link stays beside the new~app/flow.blood~s/if s.flow.turn == .Linked \&\& s.flow.peer == peer { s.flow.ch.gives_way(); s.hang_up("bye") }/if false { s.flow.ch.gives_way(); s.hang_up("bye") }/~linked by an older link
 code: opened with a key it is shown too~app/groups/sharing.blood~s/s.screen == .Unlocked \&\& !s.by_key \&\& /s.screen == .Unlocked \&\& /~opened with its key
 code: the foot says one way for all~app/screens/devices.blood~s/if all.all({ x => x.2 == way }) {/if all.len() > 0 || way.is_empty() {/~line: one way said once
 get: the size of the store tells how many sites there are~app/core/quick.blood~s/recent, 16 - sites % 16, mut out/recent, 0, mut out/~counted without a point
@@ -391,7 +391,7 @@ last session: the roster keeps its own time~app/core/places.blood~s/"main.roster
 soon: a name that was left stops it~app/core/device.blood~s/if code != std.os.EEXIST { fail/if true { fail/~a file that lies elsewhere too
 shown first: the other device waits for this disk~app/saves.blood~s/^    if s.open.there() \&\& s.open.unlocked == o.unlocked { s.tell_unread() }$//~a change is shown here
 told first: many records in one part are opened by the window~app/flow.blood~s/{ parts.len() > 1 || .* > 16 }$/{ parts.len() > 1 }/~a change of many parts, or of many
-told first: many parts go before their order is known~app/flow.blood~s/^        if s.tells_unread \&\& is_long(parts)? {.*$//~a change of many parts, or of many
+told first: many parts go before their order is known~app/flow.blood~s/^        if s.tells_unread \&\& is_long(all)? {.*$//~a change of many parts, or of many
 told first: many parts wait for the disk~app/saves.blood~s/^        s.tell_read()$//~a change of many parts, or of many
 told first: the other device waits until it is read here~app/saves.blood~s/^    o.stops = s.own_linked()$//~has a change before it is read here
 told first: what brings nothing is read and written~app/flow.blood~s/if m.has("n") || s.refused || s.log_version() != was { s.came = \(.*\) }$/s.came = \1/~brings nothing new
@@ -401,7 +401,7 @@ asked once: first words go for every link~app/flow.blood~s/ \&\& s.flow.made == 
 asked once: both links are answered~app/flow.blood~s/if !s.flow.sketches.heard \&\& s.answered.contains(s.flow.peer) {/if false {/~two links with one device for a moment
 asked once: the second link is never answered~app/flow.blood~s/ \&\& s.now < s.flow.put_off_at + 2 { return false }/ { return false }/~two links with one device for a moment
 log sketch: what the disk refused is said to be here~app/core/auto.blood~s/if opened(s) \&\& (s.refused || s.saving()) { return }/if opened(s) \&\& s.saving() { return }/~a disk that refuses: a locked device
-shown first: it is said to be here before the disk has it~app/flow.blood~s/^    if s.refused || s.saving() || s.came.is_some() || s.todo.any({ d =>.*$//~a device shows what came
+shown first: it is said to be here before the disk has it~app/flow.blood~s/^    if s.refused || s.saving() || s.came.is_some() || .*$//~a device shows what came
 shown first: the window writes for the agent~app/screens/d_ssh.blood~s/^    let _ = s.start(.App, .Agent { .*$/    let _ = app.ssh.keep(s.open)/~the window's own thread writes nothing
 shown first: a use is a whole save~app/saves.blood~s/^    if then is .Used {$/    if false {/~the window's own thread writes nothing
 shown first: Get's store is made anew for each use~app/saves.blood~s/^    if s.quick_of == before .*$//~the window's own thread writes nothing
@@ -411,6 +411,21 @@ shown first: a use moves one on without the other~app/saves.blood~s/^    if s.qu
 round: what an earlier session left is a round of its own~app/work.blood~/^    \/\/ What an earlier session left/,+1s/s.uses_to_share("")/[]/~a session makes the same saves
 waits: of few it goes alone and first~app/flow.blood~s/^    if few { return if waits.is_empty() .*$/    if few { let o: Vec<Vec<u8>> = []; for own in [true, false] { for x in app.link.read(all[0])?.raws("records") { if waits.contains(x) == own { o.push(of_records([x.clone()])) } } }; return o }/~what waits for the owner goes to another device behind
 waits: of many parts it goes first~app/flow.blood~s/^    for i in 0..5u64 {$/    for i in [WAITS_LAST, 0, 1, 2, 3] {/~what waits for the owner goes to another device behind
+opened beside: the window opens them all~app/core/aside.blood~s/^const IN_A_TURN: u64 = 12$/const IN_A_TURN: u64 = 100000/~many logins that come at once
+opened beside: what is behind them goes first~app/flow.blood~s/^    if s.flow.later.is_some() \&\& s.runs(s.flow.opens) { return false }$//~many logins that come at once
+opened beside: a reading in between is not seen~app/jobs.blood~s/{ id != 0 \&\& s.last_read > id }/{ false }/~many logins that come at once
+parts that came: what is made here after them is taken for the other's~app/flow.blood~s/^    defer s.note_theirs()$//; s/^    if t != "delta" { s.note_theirs() }$//~a change goes over an open link at once
+both retire: it is sent at once~app/flow.blood~s/ \&\& only_retired(parts)? { s.flow.has/ \&\& false { s.flow.has/~what both devices retire for the same change
+both retire: it is never sent~app/flow.blood~s/^    if s.now < s.flow.sketches.moved + RETIRED_WAITS { return false }$/    return false/~what both devices retire for the same change
+both retire: what the person settled waits too~app/flow.blood~s/^        if !s.settles \&\& s.flow.ch/        if s.flow.ch/~what the person settles is told at once
+both retire: who was synced with is written in the middle~app/groups/sharing.blood~s/^            if s.is_coming() { s.synced_after.*$//~what comes in many changes, one behind
+both retire: what is lacking is not asked meanwhile~app/flow.blood~s/ \&\& s.now < s.flow.sketches.moved + OVER { return }/ { return }/~does not keep a device from asking
+both retire: records wait too~app/flow.blood~s/{ if !app.link.read(p)?.raws("records").is_empty() { return false } }; true }$/{ let _ = p }; true }/~what comes in many changes, one behind
+a long frame is silence~app/flow.blood~s/^    if brought < s.flow.brought.count .*$//~bytes that arrive keep a link
+a ping that is taken is a sign of life~app/flow.blood~s/^pub const ALIVE: u64 = 2000$/pub const ALIVE: u64 = 1/~bytes that arrive keep a link
+bytes keep a link for ever~app/flow.blood~s/ || now >= heard.at + NO_FRAME }$/ }/~bytes that arrive keep a link
+a link that gives way drops all~app/core/link.blood~s/if is_log(m.t) { m.wipe() }/if true { m.wipe() }/~a link that gives way to a newer one
+a link that gives way says all that waits~app/core/link.blood~s/if is_log(m.t) { m.wipe() }/if false { m.wipe() }/~a link that gives way to a newer one
 long change: what is retired goes first to everybody~app/flow.blood~s/^        if i == 1 \&\& !first {.*$//; s/^    if first { for m in gone/    if true { for m in gone/~a change of many parts: behind each
 long change: what is deleted goes with the records~app/flow.blood~s/^        return std.num.max(got, 0).to_u64()$/        return if got == 1 { 0u64 } else { std.num.max(got, 0).to_u64() }/~a change of a few records: all but the activity
 long change: whatever is retired goes in at once~app/core/aside.blood~s/^    if entries.is_empty() \&\& saves.is_empty() { return/    if true { return/~parts in the order of the log, and the link
@@ -426,13 +441,13 @@ long change: slow parts are asked for~app/core/aside.blood~s/^    if e.goes_on()
 long change: whatever comes after a question ends it~app/core/aside.blood~s/^    if e.asked == 0 || e.brought { .Ask }/    if e.asked == 0 { .Ask }/~parts that say nothing of those behind them
 long change: half a minute counts from the question~app/core/aside.blood~s/^    let since = std.num.max(e.at, e.asked)$/    let since = e.asked/~marked parts that come slowly
 long change: any message ends it~app/core/aside.blood~s/ \&\& is_behind(t) }$/ }/~parts that say nothing of those behind them
-long change: a vault not read yet sends in the order of the log~app/flow.blood~s/if !first { return retired_behind(all, waits)? } }$/if !first { return all } }/~a vault that is not read yet sends
+long change: a vault not read yet sends in the order of the log~app/flow.blood~s/if !first { return retired_behind(all, waits, most)? } }$/if !first { return all } }/~a vault that is not read yet sends
 long change: a vault not read yet marks its parts as one that is~app/flow.blood~s/{ app.aside.OPEN } else { app.aside.LOCKED } }$/{ app.aside.OPEN } else { app.aside.OPEN } }/~a vault that is not read yet sends
 long change: which part is the last is not heard~app/core/aside.blood~s/^    app.link.one(m, "last") || e.counted/    e.counted/~a locked device sends its parts marked
 aside: not in a session~app/core/auto.blood~s/^    let rest = app.aside.take(mut s, delta)?$/    let rest = delta.clone()/~a change that comes from another device before its login
 waits: in no order while the log is not read~app/flow.blood~s/^    if parts.len() > 1 \&\& app.session.log_size(.*$/    if true { return those }/~what waits for the owner goes to another device behind
 waits: a locked device sends it among the rest~app/flow.blood~s/{ if late.contains(x) { end.push/{ if false { end.push/~a locked device sends a few records in one delta
-waits: a locked device sends it in no order~app/core/auto.blood~s/^    app.retired_behind(parts, app.beside.unsure(parts)?)?$/    parts.to_vec()/~a locked device sends a few records in one delta
+waits: a locked device sends it in no order~app/core/auto.blood~s/^    app.retired_behind(parts, app.beside.unsure(parts)?, most)?$/    parts.to_vec()/~a locked device sends a few records in one delta
 waits: a locked device does not know what waited~app/core/beside.blood~s/came.contains(id) || tags.contains(tag_of_record(id))/came.contains(id)/~a locked device sends the smallest first
 waits: the tags of what waits go before the newest~app/core/beside.blood~s/^    let out: Vec<str> = \[\]$/    let out: Vec<str> = [tag_of_record(p.record) for p in c.pending]/~what waits for the owner has its tag
 waits: a locked device does not know what came since~app/core/beside.blood~s/came.contains(id) || tags.contains(tag_of_record(id))/tags.contains(tag_of_record(id))/~a locked device sends the smallest first

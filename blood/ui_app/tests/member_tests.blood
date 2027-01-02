@@ -762,7 +762,7 @@ fn sketch_of(o: app.setup_screens_tests.One, how: u64) -> (Vec<u8>, Vec<u8>) nee
         let _ = app.beside.apply(other, h.vault, rest)?
         for _ in 0..100000u64 {
             let k = drawn(other)
-            if app.parts_for_sketch(h.log, k)?.all({ p => app.auto.is_empty(p) }) { return (k, app.beside.summary_of(other)?) }
+            if app.parts_for_sketch(h.log, k, 1 << 19)?.all({ p => app.auto.is_empty(p) }) { return (k, app.beside.summary_of(other)?) }
         }
         ([], [])
     } catch { app.call.Fault { .. } => ([], []) } }
@@ -1135,7 +1135,7 @@ fn long(mut o: app.setup_screens_tests.One, site: str, user: str, n: u64) needs 
 fn on_the_way(o: app.setup_screens_tests.One, was: [u8], had: [u8], host: str) -> (u64, Vec<str>) needs { std.tasks.Tasks, key_shares.Vc } {
     let all: Vec<str> = []
     try {
-        let parts = app.in_order(o.w.s, app.parts_for(o.w.s.open.stored.log, had)?, false)?
+        let parts = app.in_order(o.w.s, app.parts_for(o.w.s.open.stored.log, had)?, false, 1 << 19)?
         // Of many the last has what waits, and nothing else; while the log is not read, what is retired is behind it.
         if parts.len() > 2 && o.w.s.open.shows_all()? {
             let end: Vec<str> = []
@@ -1212,10 +1212,10 @@ test "a change of a few records that was not read here yet goes in one delta, an
         }
         assert !t.a.w.s.open.shows_all()?
         let whole = app.parts_for(t.a.w.s.open.stored.log, had)?
-        assert app.in_order(t.a.w.s, whole, false)? == whole && whole.len() == 1 && whole[0].len() > 16384
+        assert app.in_order(t.a.w.s, whole, false, 1 << 19)? == whole && whole.len() == 1 && whole[0].len() > 16384
         app.session.add(t.a.w.s.open.stored.log, sealed_change(t.a, "small.example", T0 + 60))?
         let more = app.parts_for(t.a.w.s.open.stored.log, had)?
-        assert app.in_order(t.a.w.s, more, false)? == more && more.len() == 1 && app.link.read(more[0])?.raws("records").len() == 3
+        assert app.in_order(t.a.w.s, more, false, 1 << 19)? == more && more.len() == 1 && app.link.read(more[0])?.raws("records").len() == 3
         t.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
@@ -1341,7 +1341,7 @@ fn a_login_later(ways: Vec<str>) needs { key_shares.Vc, std.sys.Random, std.task
                 if how == "again" { long(mut t.a, "new.example", "eve", 0); t.pass(4) }
                 t.meet("Phone B", "Mac A")
             }
-            t.pass(10)
+            t.pass(40)
             let (x, y) = (all_of(t.a), all_of(t.b))
             if x != y || print_of(mut t.a) != print_of(mut t.b) || !t.b.w.s.sharing.aside.records.is_empty() || lies_there(t.b) { std.sys.Stdio.eprintln("$how: a [$x], b [$y], ${t.b.w.s.sharing.aside.records.len()} beside"); assert false }
             if how == "lock" || how == "full" { assert x == "new.example Test-1, new.example waits" } else if how == "twice" { assert x == "new.example Test-1, new.example waits, new.example waits" } else if how == "same" { assert x == "new.example Test-1" } else if how != "again" { assert !x.contains("waits") }
@@ -1459,7 +1459,7 @@ fn agents(o: app.setup_screens_tests.One, site: str, password: str) -> Vec<u8> n
 }
 
 /// What a locked device sends to one that had that, in its order.
-fn locked_parts(o: app.setup_screens_tests.One, had: [u8]) -> Vec<Vec<u8>> { provide { app.device.Memory(o.f) } { try { let log = app.beside.log_held(); defer app.call.end(log); app.auto.held_parts(app.parts_for(log, had)?)? } catch { app.call.Fault { .. } => [] } } }
+fn locked_parts(o: app.setup_screens_tests.One, had: [u8]) -> Vec<Vec<u8>> { provide { app.device.Memory(o.f) } { try { let log = app.beside.log_held(); defer app.call.end(log); app.auto.held_parts(app.parts_for(log, had)?, 1 << 19)? } catch { app.call.Fault { .. } => [] } } }
 fn after_each(o: app.setup_screens_tests.One, was: [u8], parts: [Vec<u8>], host: str) -> Vec<str> needs { std.tasks.Tasks, key_shares.Vc } {
     let all: Vec<str> = []
     for n in 0..parts.len() + 1 { all.push(try { shows_after(o, was, parts, n, host)? } catch { e => "${e.why}" }) }

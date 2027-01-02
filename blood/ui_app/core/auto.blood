@@ -85,6 +85,11 @@ pub struct Run {
     /// The vault that was open here then; 0: none was. A member is one of a vault: its session ends with any other (`others_vault`).
     of: u64 = 0
     heard: app.Mark = app.Mark {}
+    /// As `Flow.later` and `Flow.opens`.
+    later: Option<app.link.In> = .None
+    opens: u64 = 0
+    reopened: u64 = 0
+    brought: app.Mark = app.Mark {}
     /// As `Flow.came_then`.
     came_then: Option<u64> = .None
     spoke: app.Mark = app.Mark {}
@@ -757,10 +762,20 @@ fn one(mut s: app.App, move given: Run) -> Run needs { std.tasks.Tasks, app.devi
         for n in 0..16 {
             if r.step == .Over || s.saving() || !taken(mut s, mut r)? { break }
             if r.step == .Yield { yielded(mut s, mut r)?; if r.step == .Yield { break } }
-            let came = r.ch.next()?
+            if r.later.is_some() && s.runs(r.opens) { break }
+            if opened(s) && s.opens_again(r.opens) && r.reopened < 2 { if r.later is .Some(x) { let d = x.log("delta")?; r.reopened += 1; r.opens = s.opens_first(d)?; if r.opens != 0 { break } } }
+            let came = if r.later.is_some() { std.mem.replace(mut r.later, .None) } else { r.ch.next()? }
+            r.reopened = 0
+            let waited = r.opens != 0
+            r.opens = 0
             let .Some(got) = move came else { break }
             let m = move got
             defer m.wipe()
+            // Many records are opened beside the window first, and what comes behind them waits.
+            if !waited && r.step == .Kept && r.role != .Member && r.role != .Shared && opened(s) && m.t() == "records" {
+                r.opens = s.opens_first(m.log("delta")?)?
+                if r.opens != 0 { r.later = .Some(std.mem.replace(mut m, app.link.In {})); break }
+            }
             if r.early.is_over(m.t()) { early_ends(s, mut r)? }
             step(mut s, mut r, m)?
             if n == 15 { s.more = true }
@@ -770,7 +785,7 @@ fn one(mut s: app.App, move given: Run) -> Run needs { std.tasks.Tasks, app.devi
         else if r.step != .Over && s.now >= r.until && r.step != .Yield { fail app.call.Fault { tag: app.call.OTHER, why: "Timed out" } }
     }
     // Nobody is told why: the other device, or this one, tries again.
-    if went is .Err(_) { over(mut r) }
+    if went is .Err(e) { r.ch.ends("a fault: ${e.why}"); over(mut r) }
     r
 }
 
@@ -1000,8 +1015,8 @@ fn dialled_twice(mut s: app.App) -> bool needs { app.link.Link } {
     for a in all {
         if a.0 == 0 || !a.1 || !all.contains((a.0, false)) { continue }
         let (peer, host) = (a.0, s.open.stored.device < a.0)
-        if s.is_surplus(peer, host) { s.hang_up("bye") }
-        s.each_link() { mut s => if s.is_surplus(peer, host) { s.hang_up("bye") } }
+        if s.is_surplus(peer, host) { s.flow.ch.gives_way(); s.hang_up("bye") }
+        s.each_link() { mut s => if s.is_surplus(peer, host) { s.flow.ch.gives_way(); s.hang_up("bye") } }
         s.version_up()
         return true
     }
@@ -1240,9 +1255,11 @@ fn kept(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, ap
     }
     send_file(mut s, mut r)?
     if r.step != .Kept { return }
+    let brought = r.ch.brought()
+    if brought < r.brought.count || brought >= r.brought.count + app.ALIVE { r.brought = app.Mark { at: s.now, count: brought } }
     if r.heard.at == 0 || r.heard.count != r.ch.got { r.heard = app.Mark { at: s.now, count: r.ch.got } }
     if r.spoke.at == 0 || r.spoke.count != r.ch.sent { r.spoke = app.Mark { at: s.now, count: r.ch.sent } }
-    if s.now >= r.heard.at + app.LOST_AFTER { over(mut r); return }
+    if app.is_lost(r.heard, r.brought, s.now) { r.ch.ends("nothing whole for ${app.LOST_AFTER} s"); over(mut r); return }
     if s.now >= r.spoke.at + app.PING_AFTER || r.ch.turned(r.told_way) { r.ch.ping(mut r.told_way)? }
 }
 
@@ -1321,7 +1338,7 @@ fn sketch_came(mut s: app.App, mut r: Run, theirs: [u8]) needs { app.device.Disk
     let (log, ends) = log_here(mut s)
     if log == 0 { return }
     defer let_log_go(log, ends)
-    send_records(s, mut r, app.parts_for_sketch(log, theirs)?)?
+    send_records(s, mut r, app.parts_for_sketch(log, theirs, app.part_for(r.ch))?)?
 }
 
 /// Each side says the fingerprint of its log when that changed. Where the two still differ and nothing was under way on this session for a while, all the ids go, once for each pair.
@@ -1391,8 +1408,8 @@ fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link, 
 }
 
 /// The order in which a locked device's log sends them: what may wait for the owner behind the rest, and what is retired behind it all.
-fn held_parts(parts: [Vec<u8>]) -> Vec<Vec<u8>> needs { app.device.Disk } fails { app.call.Fault } {
-    app.retired_behind(parts, app.beside.unsure(parts)?)?
+fn held_parts(parts: [Vec<u8>], most: u64) -> Vec<Vec<u8>> needs { app.device.Disk } fails { app.call.Fault } {
+    app.retired_behind(parts, app.beside.unsure(parts)?, most)?
 }
 
 /// What the other side lacks, a part for each frame; nothing when it lacks nothing.
@@ -1400,12 +1417,13 @@ fn send_parts(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link
     let (log, ends) = log_here(mut s)
     if log == 0 { return }
     defer let_log_go(log, ends)
-    send_records(s, mut r, app.parts_for(log, r.theirs.whole())?)?
+    send_records(s, mut r, app.parts_of(log, r.theirs.whole(), app.part_for(r.ch))?)?
 }
 /// In the order that this device can give them, each but the last saying that more follow.
 fn send_records(s: app.App, mut r: Run, all: [Vec<u8>]) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     let open = opened(s)
-    let parts = if open { app.in_order(s, all, false)? } else { held_parts(all)? }
+    let most = app.part_for(r.ch)
+    let parts = if open { app.in_order(s, all, false, most)? } else { held_parts(all, most)? }
     parts.retain { p => !is_empty(p) }
     for i in 0..parts.len() {
         let m = app.link.message("records")

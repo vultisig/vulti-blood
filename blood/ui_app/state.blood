@@ -594,6 +594,8 @@ pub struct App {
     jobs: Vec<(u64, Job)> = []
     running: Vec<Running> = []
     last_job: u64 = 0
+    /// The last of them that read the vault.
+    last_read: u64 = 0
     last_ask: u64 = 0
     /// Jobs handed out whose answers have not come, forgotten ones too.
     out: u64 = 0
@@ -611,8 +613,12 @@ pub struct App {
     /// Changes came over a link and are in the log, and not in the list yet (`App.poll`): who shows as synced with. And when that was last done in a long one.
     came: Option<(u8, str)> = .None
     came_shown: u64 = 0
+    /// The person settled a save: that may be nothing but a retirement, and the other devices cannot know of it by themselves (`App.push_change`).
+    settles: bool = false
     /// The vault is to be read anew once a run of parts has ended (`App.is_half`).
     reads_after: bool = false
+    /// Who shows as synced with, to be written when nothing comes any more (`App.is_coming`).
+    synced_after: Option<(u8, str)> = .None
     /// What was read last is all that the log had, when a use was put into it.
     used_alone: bool = false
     /// The logins before a "Keep both" that is being saved.

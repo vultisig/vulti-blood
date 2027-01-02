@@ -542,7 +542,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
         .Health => ask_report(mut s),
         .NewKey => if s.own.lost { s.look_for_keys(true) }
         // One pressed twice, or settled on another device meanwhile, is not there any more.
-        .Settle { record, how } => for p in s.open.contents.pending { if p.record == record { s.change([], .Held { record: record.clone(), how: how.clone() }); break } }
+        .Settle { record, how } => for p in s.open.contents.pending { if p.record == record { s.settles = true; s.change([], .Held { record: record.clone(), how: how.clone() }); break } }
         .Get => s.look_up(false),
         .AddDevice => if !app.system.code_first(mut s, .Device) { s.add_device()? },
         .PairBackup => if s.incoming.pairing && !s.has_main && !s.open.there() {
