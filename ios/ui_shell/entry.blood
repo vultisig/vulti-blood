@@ -167,6 +167,11 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
             if !scripted && job is .BreachRange { prefix } { return app.phone_media.health_range(q, prefix) }
             if !scripted && job is .AskToNotify { return app.phone_media.ask_to_notify(q) }
             if !scripted && job is .Allow { what, ask, reason } { return app.phone_media.permit(q, what, ask, reason) }
+            if !scripted && job is .Join { ssid, password } {
+                let n = app.phone_media.join(q, ssid, password)
+                app.host.spent(move job)
+                return n
+            }
             if !scripted && job is .Camera { return app.phone_media.scan(q) }
             if !scripted && job is .CameraStop { camera } {
                 PhoneSheets.stop_camera(camera)
@@ -207,6 +212,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
         app.host.plain(move a)
     }
     fn now(ask: app.host.Now) -> app.host.Said {
+        if ask is .Joins { if PhoneActions.joins() is .Some(can) { return if can { .Yes } else { .No } } }
         if ask is .Permits { return .Text { text: "network person fill codes" } }
         if media is .Some(q) {
             if !scripted && ask is .Remind { oldest, now, body } {

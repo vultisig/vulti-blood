@@ -118,7 +118,7 @@ typedef NSString *NSAttributedStringKey;
 + (instancetype)dictionaryWithCapacity:(NSUInteger)n;
 - (void)setObject:(V)o forKeyedSubscript:(K)k;
 @end
-@interface NSSet<__covariant T> : NSObject
+@interface NSSet<__covariant T> : NSObject + (instancetype)setWithObject:(T)x;
 - (NSUInteger)countByEnumeratingWithState:(NSFastEnumerationState *)s objects:(id __unsafe_unretained [])b count:(NSUInteger)n;
 @property(readonly) NSUInteger count;
 @property(readonly) T anyObject;
@@ -173,4 +173,7 @@ Class NSClassFromString(NSString *n);
 @interface NSKeyedArchiver : NSObject + (NSData *)archivedDataWithRootObject:(id)o requiringSecureCoding:(BOOL)y error:(NSError **)e; @end
 @interface NSKeyedUnarchiver : NSObject + (id)unarchivedObjectOfClass:(Class)c fromData:(NSData *)d error:(NSError **)e; @end
 @interface NSString (Main) - (NSString *)stringByAppendingString:(NSString *)s; @property(readonly, copy) NSString *lowercaseString; @end
-@interface NSURL : NSObject @property(readonly) NSString *scheme, *absoluteString; @end
+@interface NSURL : NSObject @property(readonly) NSString *scheme, *host, *path, *absoluteString; @end
+extern NSString *const NSUserActivityTypeBrowsingWeb;
+@interface NSUserActivity : NSObject - (instancetype)initWithActivityType:(NSString *)t; @property(readonly) NSString *activityType; @property(copy) NSURL *webpageURL; @end
+@interface NSURL (From) + (instancetype)URLWithString:(NSString *)s; @end

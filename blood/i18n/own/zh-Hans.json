@@ -146,7 +146,7 @@
   "The key this device opens it with is missing. Nothing was changed. If you installed another version of Vulti over this one, put the one before back: it may still open it.": "缺少此设备用来打开它的密钥。未作任何更改。如果你在此版本之上安装了其他版本的 Vulti，请恢复之前的版本：它可能仍能打开保险库。",
   "The keychain did not delete the SSH key from this Mac.": "钥匙串未从此 Mac 删除 SSH 密钥。",
   "The old files could not all be moved out of the way. None was deleted. Try again.": "无法移走所有旧文件。未删除任何文件。请重试。",
-  "Their device deletes what you shared if it is connected now. If not, it may keep it. What they copied or saved stays, files too. Change those passwords.": "如果对方的设备现在已连接，它会删除你共享的内容；否则可能仍会保留。对方已拷贝或存储的内容（包括文件）也会保留。请更改这些密码。",
+  "Their device is told to delete what you shared, now or when it next connects. It may still keep it. What they copied or saved stays, files too. Change those passwords.": "对方的设备会在现在或下次连接时收到删除你共享内容的要求，但可能仍会保留。对方已拷贝或存储的内容（包括文件）也会保留。请更改这些密码。",
   "There is a vault on this device that Vulti can't open": "此设备上有一个 Vulti 无法打开的保险库",
   "These keys don’t match. For a paired vault, use an original device.": "这些密钥不匹配。对于已配对的保险库，请使用原设备。",
   "This backup and your picture open the vault. Never keep both in one place or one account.": "此备份和你的图片可打开保险库。切勿将两者放在同一个地方或同一个账户中。",
@@ -183,6 +183,8 @@
   "Welcome to Vulti": "欢迎使用 Vulti",
   "What Vulti kept on this device is not here": "Vulti 保存在此设备上的内容不在这里",
   "What you saved for them, not taken and gone from here: {0}": "你为对方保存、未被接收且已从此处消失的项目：{0}",
+  "{0}'s device says that nothing is shared any more. It is asked again.": "{0} 的设备表示已不再共享任何内容。正在再次询问。",
+  "Scan the code once more.": "请再扫描一次代码。",
   "Without one of them this vault cannot be opened again.": "如果一份都没有，此保险库将无法再次打开。",
   "Without this picture nobody can open this vault, not even on this device.": "没有此图片，任何人都无法打开此保险库，即使在此设备上也不行。",
   "You sign in to {0} with Face ID, no password.": "你使用面容 ID 登录 {0}，无需密码。",
@@ -214,5 +216,10 @@
   "It helps you unlock while it's near": "它在附近时可帮助你解锁",
   "Declined on your watch": "已在手表上拒绝",
   "On the watch, press Stop.": "在手表上按“停止”。",
-  "Or scan your code": "或扫描你的码"
+  "Or scan your code": "或扫描你的码",
+  "Add watch": "添加手表",
+  "Pair one in the Watch app first": "请先在 Watch App 中配对",
+  "Pair one in your watch's app first": "请先在手表的应用中配对",
+  "On your watch, allow notifications to be asked there": "在手表上允许通知，即可在手表上收到询问",
+  "Install it there first if you haven't": "如果尚未安装，请先在手表上安装"
 }

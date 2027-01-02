@@ -13,7 +13,7 @@
 #   in the released app's place   REPLACES_RELEASED=yes VULTI_TEAM and the released names, the owner's alone; without both it stops
 # What each switch is in this kind and in a test build: the table in release/README.md, "The Mac".
 set -eu
-here=$(cd "$(dirname "$0")" && pwd); vb_root=$(cd "$here/.." && pwd); . "$here/lib.sh"; . "$here/tools.sh"
+here=$(cd "$(dirname "$0")" && pwd); vb_root=$(cd "$here/.." && pwd); VB_PACKAGED=yes; export VB_PACKAGED; . "$here/lib.sh"; . "$here/tools.sh"
 vb_release || vb_die "release/build.sh mac starts this"
 [ "$(uname -sm)" = "Darwin arm64" ] || vb_die "the Mac app is built on a Mac with Apple silicon"
 for t in xcrun xcodebuild node python3; do command -v $t > /dev/null || vb_die "$t is not on the path"; done

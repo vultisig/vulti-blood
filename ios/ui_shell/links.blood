@@ -8,6 +8,8 @@ service PhoneActions {
     fn request(address: str, mail: bool) -> Option<bool>
     /// The clock and the count of the limit on lookups.
     fn lookups(root: str, ask: app.host.Now) -> Option<app.host.Said>
+    /// Whether this build has the right to join a Wi-Fi network (`VultiJoinsWifi` of its Info.plist, by ios/lab/names.py).
+    fn joins() -> Option<bool>
 }
 
 layer WalkActions: PhoneActions {
@@ -16,6 +18,7 @@ layer WalkActions: PhoneActions {
     fn format(_ask: app.host.Now) -> Option<app.host.Said> { .None }
     fn request(_address: str, _mail: bool) -> Option<bool> { .None }
     fn lookups(_root: str, _ask: app.host.Now) -> Option<app.host.Said> { .None }
+    fn joins() -> Option<bool> { .None }
 }
 
 @derive(Copy)
@@ -151,4 +154,5 @@ layer LiveActions: PhoneActions needs { std.Unsafe, std.sys.Fs, std.os.Libc } {
     fn lookups(root: str, ask: app.host.Now) -> Option<app.host.Said> {
         provide { PhoneClock, ui_shell.cf.Sys, ui_shell.keychain.Sec } { count_said(root, ask) }
     }
+    fn joins() -> Option<bool> { provide { ui_shell.app.Mac, ui_shell.cf.Sys } { .Some(ui_shell.app.info("VultiJoinsWifi") == .Some("yes")) } }
 }

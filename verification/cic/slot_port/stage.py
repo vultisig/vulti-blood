@@ -214,7 +214,7 @@ elif group=='authority':
         'if authorized != 0 && destination != 0 && old == 0 { !ret } else { ret }')
 elif group=='fields':
     sequence('Storage','func save(_ v: StoredVault)', 'if let b = v.backup.json() { j["backup"] = b }','if let newer {', 'for k in ["names", "addrs", "tcs", "tcs_at", "key_unchecked", "spare_unchecked", "prev"] { j[k] = newer.slot[k] }', 'if !v.isDecoy, let e = v.keyCheck.epoch, e == v.share.epoch()', 'if !v.isDecoy, let e = v.spareCheck.epoch, e == v.share.epoch()', 'k.share.epoch() < v.share.epoch()')
-    sequence('stored','fn load_from(', 's.key_unchecked = number_at(d, "key_unchecked")','s.spare_unchecked = number_at(d, "spare_unchecked")','for k in ["addrs", "tcs", "tcs_at", "backup", "alone", "prev", "held_from"] {','s.others.push((k.clone()', 'fn Stored.sealed_in(', 'if !s.decoy {','if keys.key_unchecked is .Some(e) && e == epoch', 'if keys.spare_unchecked is .Some(e) && e == epoch', 'for o in keys.others { field(mut b, o.0); b.push_str(o.1) }')
+    sequence('stored','fn load_from(', 's.key_unchecked = number_at(d, "key_unchecked")','s.spare_unchecked = number_at(d, "spare_unchecked")','for k in ["addrs", "tcs", "tcs_at", "backup", "alone", "prev", "held_from", app.ended.FIELD] {','s.others.push((k.clone()', 'fn Stored.sealed_in(', 'if !s.decoy {','if keys.key_unchecked is .Some(e) && e == epoch', 'if keys.spare_unchecked is .Some(e) && e == epoch', 'for o in keys.others { field(mut b, o.0); b.push_str(o.1) }')
     # Marker provenance, even if both values happen to coincide.
     pair('backup_marker','newer',
         '0',
