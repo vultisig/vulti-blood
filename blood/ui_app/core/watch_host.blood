@@ -11,6 +11,7 @@ namespace app
 
 /// The link: `[bits, name...]`: 1 the watch app can be reached, 2 a watch is paired, 4 the watch app is on it; and this phone's name. Android's alone: 8 it
 /// is being looked for, and why none can be reached: 16 the app may not see it, 32 Bluetooth is off, 64 none is paired.
+/// 128: an iPhone's simulator, whose messages are slow (WatchSeam.m sets it in a simulator's build alone).
 const WATCH_STATE: i32 = 20
 /// A message of the watch app.
 const WATCH_HEARD: i32 = 21
@@ -96,6 +97,7 @@ fn Watch.heard(mut w: Watch, what: i32, bytes: [u8], visible: bool, now: u64) ne
         w.installed = bytes[0] & 4 != 0
         w.connecting = bytes[0] & 8 != 0
         w.trouble = bytes[0] & 112
+        w.phone[0].simulated = bytes[0] & 128 != 0
         // Told on each change, as `watchReach` does: what waits for the watch is said again.
         w.stand(visible, true)
         return

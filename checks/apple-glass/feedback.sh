@@ -25,13 +25,14 @@ pub struct Style {
 }
 BLOOD
 sed '/^pub fn bar_press(/,/^}/!b; /^}/q' "$app/screens/look.blood" >"$d/app/look.blood"
+cp "$app/screens/tones.blood" "$d/app/"
 sed -n '/^pub fn encoded_rgb(/,/^}/p' "$app/screens/look.blood" >>"$d/app/look.blood"
 sed -n '1,/^fn bar_control(/p; /^fn bar_control(/,/^}/ { /^fn bar_control(/!p; }' "$app/screens/entry.blood" >"$d/app/bar.blood"
 sed -n '/^namespace /p; /^@derive.*pub enum Os /p; /^pub fn Os.phone(/p' "$app/core/os.blood" >"$d/app/os.blood"
 cp "$app/core/this_os.blood" "$d/app/this_os.blood"
 sed -n '/^fn show_list_add(/,/^}/p' "$app/screens/list.blood" >>"$d/app/bar.blood"
-sed -n '/^namespace /p; /^test "phone sheets hide /,/^}/p; /^test "toolbar uses the red /,/^}/p; /^test "toolbar leaves /,/^}/p; /^test "toolbar hover /,/^}/p' "$app/tests/bar_widths_tests.blood" >"$d/app/bar_tests.blood"
-test "$(grep -c '^test ' "$d/app/bar_tests.blood")" -eq 4
+sed -n '/^namespace /p; /^test "phone sheets hide /,/^}/p; /^test "toolbar leaves /,/^}/p; /^test "toolbar hover /,/^}/p' "$app/tests/bar_widths_tests.blood" >"$d/app/bar_tests.blood"
+test "$(grep -c '^test ' "$d/app/bar_tests.blood")" -eq 3
 # ink() chooses the dark row colors at compile time. Use both real
 # platform declarations, as the full Apple workspaces do.
 for target in "$app/core" "$here/../../ios/ui_shell"; do

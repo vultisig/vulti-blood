@@ -94,12 +94,9 @@ cp "$exe" "$c/MacOS/$bin"; chmod 755 "$c/MacOS/$bin"
 python3 "$here/../../checks/notices/parts.py" put mac "$c/Resources/Notices"
 [ -z "$extension" ] || python3 "$here/extension/own.py" make "$extension" "$c/Resources/BrowserExtension"
 iconkey=
-# Under the released name the released app's gold one, which is a picture and no .icon (release/look.py).
-if [ "$screens" = 1 ] && [ -z "$icon" ] && [ "$(python3 "$here/../../release/look.py" --say)" = gold ]; then icon=$(python3 "$here/../../release/look.py" file mac/ui-shell/LabRed.icns); fi
-if [ "$screens" = 1 ] && [ -z "$icon" ] && [ -d "$here/AppIcon.icon" ] && [ "$(uname -s)" = Darwin ]; then
-    xcrun actool "$here/AppIcon.icon" --compile "$c/Resources" --app-icon AppIcon --target-device mac --minimum-deployment-target 15.0 --platform macosx --output-partial-info-plist "$lists/icon.plist" --include-all-app-icons
-    iconkey="<key>CFBundleIconFile</key><string>AppIcon</string><key>CFBundleIconName</key><string>AppIcon</string>"
-elif [ -n "$icon" ]; then cp "$icon" "$c/Resources/AppIcon.icns"; iconkey="<key>CFBundleIconFile</key><string>AppIcon</string>"; fi
+# The released app's pictures, and no .icon that Xcode would compile.
+[ "$screens" != 1 ] || [ -n "$icon" ] || icon=$here/AppIcon.icns
+if [ -n "$icon" ]; then cp "$icon" "$c/Resources/AppIcon.icns"; iconkey="<key>CFBundleIconFile</key><string>AppIcon</string>"; fi
 while read -r h; do cp "$h" "$c/MacOS/"; chmod 755 "$c/MacOS/$(basename "$h")"; done < "$lists/helpers"
 while read -r l; do mkdir -p "$c/Frameworks"; cp "$l" "$c/Frameworks/"; done < "$lists/libraries"
 while read -r p; do mkdir -p "$c/PlugIns"; cp -R "$p" "$c/PlugIns/"; done < "$lists/plugins"

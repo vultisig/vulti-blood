@@ -10,11 +10,14 @@ function pixels(b) { let at = 8, w, h, n; const d = []; while (at < b.length) { 
 const off = (a, b) => { const x = pixels(a), y = pixels(b); if (x.w !== y.w || x.h !== y.h || x.n !== y.n) return Infinity; let k = 0; for (let i = 0; i < x.o.length; i += x.n) { const d = Math.max(...[0, 1, 2].map((j) => Math.abs(x.o[i + j] - y.o[i + j]))); if (d > 64) return Infinity; if (d) k++; } return k; };
 /** The popup's colours are the app's (`ink`), and a line can be seen on what it lies on, as well as in the released popup. */
 function colours(c, html, released) {
-  const ink = /pub fn ink[\s\S]*?\n}/.exec(fs.readFileSync(path.join(root, "blood/ui_app/screens/look.blood"), "utf8"))[0].split(/\} else \{|\n    \}/), NAMES = { bg: "surface", fg: "text", muted: "soft", accent: "primary", card: "card", error: "error" };
+  // The gold row of the two tables: accent, ground, words, the quieter ones (a fifth darker in the light theme, tones.blood) and the error.
+  const tones = fs.readFileSync(path.join(root, "blood/ui_app/screens/tones.blood"), "utf8"), rows = tones.split("pub const ").slice(1, 3).map((t) => [...t.matchAll(/\n    \[(0x[^\]]*)\]/g)][5][1].split(", ").map((x) => "#" + x.slice(2).toLowerCase()));
+  const errors = /error: rgb\(if dark \{ 0x(\w{6}) \} else \{ 0x(\w{6}) \}\)/.exec(tones).slice(1).map((x) => "#" + x.toLowerCase()), darker = (x) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(x.slice(i, i + 2), 16) * 0.8).toString(16).padStart(2, "0")).join("");
+  const want = (dark) => ({ accent: rows[dark][0], bg: rows[dark][4], fg: rows[dark][5], muted: dark ? rows[1][6] : darker(rows[0][6]), error: errors[1 - dark] });
   const of = (h) => [...h.matchAll(/:root \{([^}]*)\}/g)].slice(0, 2).map((x) => Object.fromEntries([...x[1].matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6})/g)].map((y) => [y[1], y[2]])));
   const light = (x) => { const v = [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16) / 255).map((y) => y <= 0.04045 ? y / 12.92 : ((y + 0.055) / 1.055) ** 2.4); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }, on = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => p - q); return (y + 0.05) / (x + 0.05); };
   const mine = of(html), theirs = of(released);
-  for (const dark of [0, 1]) { const app = ink.find((x) => x.includes(dark ? "0x120809" : "0xFEF5F6")) || "", wrong = Object.entries(NAMES).filter(([k, n]) => mine[dark][k]?.toLowerCase() !== "#" + (new RegExp(`${n}: rgb\\(0x([0-9A-F]{6})`).exec(app)?.[1] || "").toLowerCase()).map(([k, n]) => `${k} ${mine[dark][k]}, the app's ${n} ${new RegExp(`${n}: rgb\\(0x([0-9A-F]{6})`).exec(app)?.[1]}`);
+  for (const dark of [0, 1]) { const wrong = Object.entries(want(dark)).filter(([k, x]) => mine[dark][k]?.toLowerCase() !== x).map(([k, x]) => `${k} ${mine[dark][k]}, the app's ${x}`);
     c.check(!wrong.length, `${dark ? "dark" : "light"}: the popup's colours are the app's`, wrong);
     const a = on(mine[dark].line, mine[dark].card), b = on(theirs[dark].line, theirs[dark].card); c.check(a >= b, `${dark ? "dark" : "light"}: a line between two rows is seen as well as in the released popup: ${a.toFixed(2)} to 1, released ${b.toFixed(2)}`, [mine[dark].line, mine[dark].card]); }
 }

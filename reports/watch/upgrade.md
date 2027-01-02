@@ -30,41 +30,72 @@ The released app's id is refused everywhere without `REPLACES_RELEASED=yes`, and
 | Check, on Linux | Result |
 |---|---|
 | `ios/lab/check.sh` (XcodeGen 2.49.0): the phone's project without a watch, with ours, under another id, as the rehearsal with each of the two, and in the released app's place by its text alone | 0 faults; 6 wrong ones refused, each for its reason; the old fixed name is caught |
-| `checks/watch/release_check.py`: made-up bundles | ours passes, 26 of 26 broken ones refused; the carried one passes under both names, 5 of 5 wrong ones refused |
+| `checks/watch/release_check.py`: made-up bundles | ours passes, 26 of 26 broken ones refused; the carried one passes under both names and with either kind of Rust std, 15 of 15 wrong ones refused |
 
 ## The build, in one script
 
 `scripts/test-now/iphone-release.sh` makes 26.9's watch app from its tag, puts it into our iPhone app, signs all four with the profiles that are on the Mac, and looks at the result. It installs nothing. Without more it takes the scratch
 names; with `REPLACES_RELEASED=yes` and each name given by hand, the owner's alone, the released app's. `ios/lab/watch-signed.py` holds the signed app against its names and, with `OLD`, against the kept 26.9. `checks/watch/place.py` runs the
-script from end to end on Linux, with stand-ins for Apple's tools: made under both sets of names and beside a made-up old one; 23 wrong ones refused, each for its reason (team, number, keychain group, key service, processor, no watch app, profiles, each
+script from end to end on Linux, with stand-ins for Apple's tools: made under both sets of names and beside a made-up old one; 35 wrong ones refused, each for its reason (team, number, keychain group, key service, processor, no watch app, profiles, each
 name left out, another program than the one named).
+
+In the released app's place `OLD` is needed. The core comes from the tag and is held against its sum. Every development signature lets a debugger attach on a Mac that the phone trusts (`get-task-allow`): it is printed for each of the four, and refused where the kept 26.9 was without.
+`checks/watch/guards.py`: the two build scripts take `org.vulti.app` with the owner's switch alone, and the experiment's ids without it alone; 21 refused.
+
+The released core is known by a source file of Rust's own std in each half. For arm64 that std comes ready made and says `/rustc/…`; for arm64_32 it is built with the core and says where the toolchain's sources lay: the first build on the Mac was refused for that, falsely. The folders of whoever builds are
+mapped to `/build/…`, and "/Users/" is refused. Made here so, 26.9's arm64_32 library has none of them and 199 of the marks (Rust 1.100.1, `rust-src` by rustup, official). The linker's `-S`, which leaves out the debug map with the same folders, has not met Xcode.
+
+**What 26.9 may and ours does not:** a Vulti code opened by the Camera app (`applinks:vulti.org`), and joining a Wi-Fi from its item. Our iPhone app has no code for either, so it does not ask for the right: the system would open it for a link that it cannot read.
 
 ## Which 26.9 a watch may have
 
 - Commits have the numbers 6 to 9; **10 and 11 are in none**, so nothing here was read of their sources.
 - `apple/Watch`, `apple/PhoneWatch` and the nine shared files of the watch app are **the same, byte for byte, in 26.7, 26.8, the tag v26.9 and the main branch after it.** 26.6 is without "marks", a list that its later readers take as empty when it is not there.
-  The key service is `org.vulti.app.watch` in all of them. The core under it has only additions since 26.7.
+  The key service is `org.vulti.app.watch` in all of them. The core under it has additions since 26.7, and one changed condition of a member's saves, which no watch makes.
 - So the tag's watch app reads what one of these stored: it is the same code, and for 26.6 by reading. By running: only the tag's (900 checks).
 - An iPhone app whose watch app is for arm64 alone gives an older watch nothing new. What is on such a watch is then an earlier build's; whether it stays there is the system's.
+
+## The watch knows the iPhone: what has to be there after the update
+
+The watch answers only a phone whose identity it has kept (`owners`, in its own item), and the phone asks only watches it has in its record. By reading, 26.9 and `60619c3ce`:
+
+| What | Where 26.9 has it | Ours |
+|---|---|---|
+| the phone's identity: `identity.enclave` or `identity.software`, and `identity.pq` | keychain, service `org.vulti.app`, the app's own group | `phone_store()` in `ios/ui_shell/enclave.py`: the service is `PHONE_KEYS`, in the released app's place the same. `ui_keys.identity` reads it by the same three accounts. Where a vault is and a part is missing it says "lost" and makes none |
+| the record of the watch: `cosigners` in `main/roster.json` | the group's folder, `group.org.vulti.app.shared` | read there by `app.beside.kept` and `app.cosigners.read`; `beside.blood` carries the whole list over whenever it writes that file again. `Watch.look` gives the living ones to the engine |
+| which vault is meant (`marks`) | worked out of the vault's own file | `app.auto.mark_of`, the same rule (`checks/watch`, 900 checks) |
+
+Another team or group makes the first two "not there", and the watch is then refused: what `watch-signed.py` looks at. **That it holds on a phone is not shown yet:** step 5 of the pair below.
+
+## Profiles
+
+The script says the kind of each of the four before the long part, and takes development ones alone: a store's goes onto no phone directly. The watch app asks for no right of its own, so the team's general one does for it, or its own. **A watch takes a development build only if it is among
+the devices of that profile.** If it is not, Xcode will, with "Automatically manage signing" and the watch connected through its iPhone with Developer Mode on, offer to register the device and make a new profile. That changes the team's account: the owner's, never the script's.
 
 ## The keychain, and a copy of the folders
 
 A copy of an app's folders has no keychain item in it. It is a way back only with the keys that the vault's files are sealed and found by. What our iPhone app does with the released app's items, by reading `60619c3ce` (`blood/ui_keys/keys.blood`, `core/device_keys.blood`,
 `core/net_identity.blood`, `core/throttle.blood`, `ios/ui_shell/enclave.py`):
 
-| Item | Ours |
+| Item, and its service | Ours |
 |---|---|
-| `identity.enclave`, `identity.software`, `identity.pq` | read. Added only where none is and the phone has no vault; **never changed, never deleted** |
-| `quickkey.enclave`, `quickkey.software` (the vault's files are found and opened with it) | the same |
-| `sshkey.…` | a new one is stored under its own name. **Deleted when a person deletes that SSH key in our app**: a copy of the folders does not bring it back |
-| `tailcat.identity`, `tailcat.identity.iroh` (the device's addresses on the net, no vault's key) | read; **may be written again**, in the released app's form, as the released app does too |
-| `get.throttle` (the count of lookups) | **written again at lookups**, in the released app's form |
+| `identity.enclave`, `identity.software`, `identity.pq`, in the app's own (`<id>`) | read. Missing parts are added where the phone has no vault, and where **a person asks for a new key after a loss**, as in 26.9. What is there is **never changed, never deleted** |
+| the copy of these three in the shared one (`<id>.shared`), which 26.9 makes at each start for its AutoFill sheet | neither read nor written: it stays as it was, and right as long as the identity is. 26.9 mends it at its next start |
+| `quickkey.enclave`, `quickkey.software`, in the shared one (the vault's files are found and opened with it) | read, and never changed or deleted. One that lies in the app's own is used there and not moved. Made only where there is no vault |
+| `sshkey.…`, in the app's own | a new one under a name of its own. **Deleted when a person deletes that SSH key in our app**: a copy of the folders does not bring it back. One made in a form that is closed without saving goes too; it was new |
+| `tailcat.identity`, `tailcat.identity.iroh`, in the app's own (the device's addresses on the net, no vault's key) | read; may be written again, in the released form |
+| `autofill.net.identity` and its iroh twin, in the shared one (the sheet's own address) | no use of it found in ours |
+| `get.throttle`, in the shared one (the count of lookups) | written again at lookups, in the released form |
 | the watch's items, on the watch | our iPhone app cannot reach them. 26.9's watch app handles them as before |
 
-So: the keys of the vault stay as they are, and two small items do not, whose loss costs no vault. No SSH key is deleted while the way back is to stay open. Two things this does not show: that the folders can be put back at all (never tried), and that the other devices take a phone
+"Written again" is a delete and then an add, in both apps: stopped between the two, the item is gone. For the count that is a full allowance, for an address a new one that the others must hear. No vault's key goes that way.
+
+So: the keys of the vault stay as they are, and two small items do not, whose loss costs no vault. No SSH key is deleted, and nobody asks for a new key, while the way back is to stay open. Two things this does not show: that the folders can be put back at all (never tried), and that the other devices take a phone
 that went back in time; after any change of keys or members since the copy it is not to be used.
 
 ## For the Mac: the simulators' pair
+
+**The pair runs arm64 alone: it says nothing of the arm64_32 part, which only an older watch runs.** Its radios are stand-ins that always say "near". Between simulators our iPhone app has to wait fourteen seconds, as 26.9 does there: `vulti-wip/watch-sim-wait`, `bbffd59f7`.
 
 A pair of simulators of your own, made-up data, signed ad hoc. `K` is the folder for all of it. Stop at the first thing that is lost, keep the simulators, and write it.
 
@@ -90,8 +121,17 @@ VB_TRIAL=upgrade VB_WATCH_CORE=released VB_WATCH_APP=$K/w/Release-watchsimulator
 
 For a device project, later and on the owner's word: `VB_WATCH_CORE=released VULTI_WATCH=$K/carried` to `ios/lab/project.sh`; then `VB_TRIAL=upgrade python3 release/check.py watch-released <the iPhone app>/Watch`.
 
+## An iPhone app without a watch app
+
+On the simulators' pair such an update **takes the app on the watch away** (the Mac, 2 January; what becomes of the stored items is not said). So `ios/lab/project.sh` makes none in the released app's place, and none for the rehearsal without `VB_NO_WATCH=yes`; for every other build it says so.
+
+## Saved windows
+
+iOS keeps a window's session with the name of the class that ran it, and an older app's session gave ours a black screen (iPhone queue 105). **On the watch, by reading, the same cannot happen between 26.9's watch app and the Blood one of `watch/drop-in.sh`:** both are the same SwiftUI `App`,
+`VultiWatchApp` in the module `VultiWatch`, with no delegate of their own and nothing stored by scene. A watch app that is built in another way would have to be tried for it. Not run.
+
 ## Open
 
-- What iOS and watchOS do with a watch's app and its stored items when the phone's app has none any more: no word of Apple's was found; developers report both. Step 7 asks the simulators.
+- What watchOS does with the stored items of an app that was taken away so, and whether the same app put back finds them. Step 7.
 - The real keychain, a team's signing, WatchConnectivity and the radios between the two: only the Mac, and then a watch.
 - An update while the watch is out of reach: the watch gets its app later. Until then old watch app and new iPhone app talk, which is the pair of the second row above.

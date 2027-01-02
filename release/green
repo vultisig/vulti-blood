@@ -1,19 +1,18 @@
-d739f3969993c0edd926a1c7da302b802d3236f8 2027-01-01T23:35:39Z
+1270bec49e0389037a0f8e99b21d5d22591ea1a2 2027-01-02T06:22:27Z
 # The last commit of main whose slow gate passed whole (first line: the commit, the time it was said). Moved by the session that lands, when every part below
 # is green on that commit, or on one that differs from it in nothing the part reads. main's head may be newer: that has passed the fast gate alone.
-# Build          27.4 (5404). The program is 94b68af13; this commit has reports and release/green more. Runs marked * are on 08f4a3229, the tree before the
-#                last commits (a backup's own name, two tests, the script of the iPhone's walk): those parts read nothing that these changed, or ran again
-# Fast gate      1191 of 1191 here; on GitHub green on 94b68af13, run 53202781226. On this commit itself run 53206555384 is RED: one of 1191 was stopped at its
-#                limit of 300 s on a machine about half as fast. That one ran 23 times more here on this commit: all passed, 130 to 166 s. Split in the next build
-# Slow gate      17 parts and arm64: the nine "slow" in run 53202787692; "others" 1 to 7 and arm64 in run 53197390091 *. In that run "fast" and "slow (iphone)"
-#                were red, by a test that did not compile and by a script that asked for a key's file by its old name; both green on 94b68af13
-# Onlooker       twenty whole busy runs, run 53197489986 *: 0 of 196,167; two more, idle and busy *: 0 of 9,724 and 0 of 5,866
-# Windows        on 94b68af13, x64 and arm64: tests, walk, pictures, by hand, looks, window 53202809058; "clean" 53202798217; "beside" 53202962341; updates from
-#                earlier builds 53202883224. The full workflow 53197473574 *
-# Walks          on 94b68af13: ten under 130 cuts, 160 rounds of a program killed: 0 wrong; members 189 of 189 and 420 rounds *
-# Upgrade        26.9 and 26.7 beside it, one folder in turns, slow lines *: 0 wrong
-# Android        over a store of 26.9 on emulators of Android 14 and 16, and back *. Android 12, and a key's copies on a device: not run yet
-# NOT in it      a Mac, an iPhone or its simulator, a phone in the hand, Windows Hello, two real devices, a person. No cryptographer and no accessibility reviewer
-#                has seen it.
-# Known in it    sharing with other people is not released: share no vault that matters. That a key's or a backup's file is never written over by the next one is
-#                tested here and not yet seen on an iPhone. On Android a screen lock that is set after the app's first start is seen only at its next start.
+# Build          27.6 (5406). The program is 60619c3ce; this commit has the time limits of one test file and reports more. Runs without a name are on 60619c3ce
+# NOT FOR        an iPhone that had another app of this name before: 27.7 is for the iPhone
+# Fast gate      1218 of 1218 here and on GitHub: on this commit itself 53251305760, on f9f3fa9ae 53256095346. RED before: two new tests stopped by their limit
+#                in 53245659024 (they have the time they need now); 53250031034 was ended by GitHub after its 60 minutes, without a verdict
+# Slow gate      17 parts and arm64: run 53245659024 but for its "fast", see above
+# Onlooker       twenty whole busy runs, run 53245742954: 0 of 195,530; two more, idle and busy: 0 of 10,207 and 0 of 6,097
+# Windows        the full workflow, x64 and arm64: 53245735348; "clean" 53245725181; "beside" 53245730206; updates from earlier builds, 27.5 too: 53250527518
+# Walks          with the release switches ten under 125 cuts and 31 kills; 420 rounds of a program killed, and 24 inside a long change; members 189 of 189, and
+#                12 long ones with removals; a long change cut at many places, silences of 15, 45 and 90 s, slow lines, a third device: 0 missing, 0 wrong
+# Upgrade        26.9 and 26.7 beside it, one folder in turns, 17 damaged places, 1,000 logins at once each way, slow lines: 0 wrong
+# NOT in it      an iPhone or a phone in the hand, Windows Hello, two real devices. A Mac has it since 05:14 UTC on its owner's word; nothing is told of that here.
+#                No cryptographer and no accessibility reviewer has seen it.
+# Known in it    sharing with other people is not released: share no vault that matters. 1,000 logins that arrive at once hold the window for some 2 s. A large
+#                change from an earlier app over a slow line may stand still: lock and open the device that made it. A deleted login that came back once in an
+#                earlier build has not been seen since; that is no proof.

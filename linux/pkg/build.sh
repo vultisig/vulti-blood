@@ -51,11 +51,10 @@ if vb_reviewed; then
     sed -i 's/ (an experiment, for test vaults)$//' "$r/usr/share/applications/$entry.desktop"
     ! grep -q experiment "$r/usr/share/applications/$entry.desktop" || vb_die "$entry.desktop is not as expected"
 fi
-look() { python3 "$vb_root/release/look.py" file "linux/pkg/files/$1"; }
-install -D -m 0644 "$(look "$entry.png")" "$r/usr/share/icons/hicolor/512x512/apps/$entry.png"
-# The other sizes, all from the Mac app's icon: icon.py.
-for n in 16 24 32 48 64 128 256; do install -D -m 0644 "$(look "icons/$entry-$n.png")" "$r/usr/share/icons/hicolor/${n}x$n/apps/$entry.png"; done
-install -D -m 0644 "$(look "icons/$entry.svg")" "$r/usr/share/icons/hicolor/scalable/apps/$entry.svg"
+install -D -m 0644 "$f/$entry.png" "$r/usr/share/icons/hicolor/512x512/apps/$entry.png"
+# The other sizes, all from the released app's picture: release/icons.py.
+for n in 16 24 32 48 64 128 256; do install -D -m 0644 "$f/icons/$entry-$n.png" "$r/usr/share/icons/hicolor/${n}x$n/apps/$entry.png"; done
+install -D -m 0644 "$f/icons/$entry.svg" "$r/usr/share/icons/hicolor/scalable/apps/$entry.svg"
 install -D -m 0644 "$f/org.vulti.blood.desktop.policy" "$r/usr/share/polkit-1/actions/org.vulti.blood.desktop.policy"
 install -D -m 0644 "$f/$name-remind.service" "$r/usr/lib/systemd/user/$name-remind.service"; install -D -m 0644 "$f/$name-remind.timer" "$r/usr/lib/systemd/user/$name-remind.timer"
 install -D -m 0644 "$f/copyright" "$r/usr/share/doc/$name/copyright"; python3 "$here/../../checks/notices/parts.py" put linux "$t/notices"; install -m 0644 "$t/notices/NOTICE" "$t/notices/THIRD-PARTY-NOTICES.md" "$r/usr/share/doc/$name/"

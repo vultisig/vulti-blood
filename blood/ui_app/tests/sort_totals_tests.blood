@@ -1,0 +1,96 @@
+/// The totals beside the lines of the Sort menu (decision 112).
+namespace app.sort_totals_tests
+
+const T0: u64 = 1766700000
+
+fn named(t: app.listing.Totals) -> str { "${t.listed} ${t.labels} ${t.usernames} ${t.retired}" }
+
+/// The vault of the screens' tests, with labels, a username in capitals, one of spaces and two that are retired.
+fn vault(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let all: Vec<vault.entry.Entry> = []
+    for (site, user, label, retired) in [("one.example", "Ada", "work", 0u64), ("two.example", "ada", "work", 0), ("three.example", " ada ", "My own", 0), ("four.example", "", "my OWN", 0), ("five.example", "cat", "", T0 + 9), ("six.example", "dan", "travel", T0 + 9)] {
+        let e = app.core_tests.login(site, user, "Test-1!$site", "", T0 + 8)?
+        e.label = label.clone()
+        e.retired_at = retired
+        all.push(e)
+    }
+    s.open.save_all(all, T0 + 9)?
+    s.fill()
+}
+
+/// What each line leads to: the sort itself, and what the list then has.
+fn led_to(mut s: app.App) -> app.listing.Totals {
+    let was = s.sort
+    let t = app.listing.Totals {}
+    for by in [list_model.NAME, list_model.NEWEST, list_model.CHANGED, list_model.LABEL, list_model.USERNAME, list_model.RETIRED] {
+        s.sort = by
+        s.fill()
+        let heads: u64 = 0
+        for g in s.shown.groups { if !g.1.is_empty() { heads += 1 } }
+        match by {
+            list_model.LABEL => t.labels = heads, list_model.USERNAME => t.usernames = heads, list_model.RETIRED => t.retired = s.shown.rows.len()
+            _ => { assert by == list_model.NAME || t.listed == s.shown.rows.len(); t.listed = s.shown.rows.len() }
+        }
+    }
+    s.sort = was
+    s.fill()
+    t
+}
+
+test "each line of the Sort menu has the total of what it leads to, under every kind, segment, search and sort that is on" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Fixed(T0 + 100) } {
+            let s = app.a11y_tests.full(0)?
+            vault(mut s)?
+            // By hand: 14 that are not retired; work, my own; ada (four ways of writing it), ada@mail.example, bob; and two retired.
+            s.kind = list_model.PASSWORDS
+            s.fill()
+            assert named(s.totals) == "7 2 3 2"
+            for query in ["", "ada", "example", "nothing like it"] { for kind in 0..9u64 { for pill in [app.listing.ALL, app.listing.SHARED, app.listing.DECOY] { for by in [list_model.NAME, list_model.USERNAME, list_model.RETIRED] {
+                s.fields[app.SEARCH].value = query.clone()
+                s.kind = kind.to_u8()
+                s.pill = pill
+                s.sort = by
+                s.fill()
+                let said = s.totals
+                let want = led_to(mut s)
+                // With no retired login there is no line for it.
+                if said != want { assert "$query, kind $kind, segment $pill, by $by: ${named(said)}" == named(want) }
+            } } } }
+            s.close()
+        }
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "the Sort menu's lines say their totals, a screen reader is told them behind a comma, and a list that closes has none" {
+    let s = app.App.new(app.words.Words.english())
+    s.totals = app.listing.Totals { listed: 1200, labels: 12, usernames: 0, retired: 3 }
+    s.shown.retired = true
+    let all = app.sort_choices(s)
+    let names: Vec<str> = []
+    let said: Vec<str> = []
+    for x in all { names.push(x.name.clone()); said.push(x.spoken()) }
+    assert std.text.join(names, "|") == "Sort|Name (1200)|Newest (1200)|Recently changed (1200)|Label (12)|Username (0)|Retired (3)"
+    assert std.text.join(said, "|") == "Sort|Name, 1200|Newest, 1200|Recently changed, 1200|Label, 12|Username, 0|Retired, 3"
+    // Drawn, as where the system shows no menu of its own.
+    for (os, wide, high) in [(app.os.Os.Android, 360.0f32, 720.0f32), (.Ios, 195.0, 420.0), (.Linux, 1000.0, 700.0)] {
+        let w = app.walk.Walk.new(s_of(s.totals, os), "")
+        w.resize(wide, high)
+        w.send(.Menu { which: app.MENU_SORT })
+        w.draw()
+        for x in ["Label, 12", "Recently changed, 1200", "Retired, 3"] { assert w.find(x).is_some() }
+        assert w.press("Label, 12") == "" && w.s.sort == list_model.LABEL
+    }
+    s.close()
+    assert s.totals == app.listing.Totals {}
+}
+fn s_of(t: app.listing.Totals, os: app.os.Os) -> app.App {
+    let s = app.App.new(app.words.Words.english())
+    s.words.os = os
+    s.screen = .Unlocked
+    s.totals = t
+    s.shown.retired = true
+    s
+}

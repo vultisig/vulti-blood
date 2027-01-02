@@ -13,8 +13,8 @@ changes (scripts/build-extension.sh there). The same inputs give the same bytes:
 import json, os, re, sys, zipfile
 from pathlib import Path
 
-sys.dont_write_bytecode = True; sys.path.insert(0, str(Path(__file__).resolve().parent))
-import look
+sys.dont_write_bytecode = True; sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "checks"))
+import brand
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "checks/notices")); import parts
 src, out = Path(sys.argv[1]), Path(sys.argv[2])
 root = Path(__file__).resolve().parents[1]
@@ -26,8 +26,8 @@ files = ["manifest.json", "background.js", "content.js", "popup.html", "popup.js
 files += sorted(f"_locales/{d.name}/messages.json" for d in (src / "_locales").iterdir() if (d / "messages.json").is_file())
 if any(p.is_symlink() for p in src.rglob("*")): sys.exit("extensions: there is a link in the extension")
 js = (src / "background.js").read_text()
-import subprocess
-if subprocess.run([sys.executable, "-I", "-B", str(root / "mac/ui-shell/extension/icons.py"), "check", str(src)], env={k: v for k, v in os.environ.items() if k not in ("REPLACES_RELEASED", "VB_DRY_RUN")}).returncode: sys.exit("extensions: an icon of the source is not the red one")
+bad = [f for n in (16, 32, 48, 128) for f in brand.look(src / f"icons/icon-{n}.png", f"icon-{n}.png")]
+if bad: sys.exit("extensions: " + "; ".join(bad))
 if js.count(REAL_LINE) != 1 or js.count(REAL_HOST) != 1: sys.exit("extensions: background.js does not name its host where this expects it")
 m = json.loads((src / "manifest.json").read_text())
 assert m["manifest_version"] == 3 and m["background"] == {"service_worker": "background.js"}, "the manifest is not as expected"
@@ -40,8 +40,6 @@ def made(manifest):
     got["THIRD-PARTY-NOTICES.md"] = parts.worded(got["THIRD-PARTY-NOTICES.md"].decode()).encode()
     got["manifest.json"] = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode()
     got["background.js"] = js.replace(REAL_LINE, f'const NATIVE_HOST = "{host}";').encode()
-    for n in ("popup.html", "background.js"): got[n] = look.dressed(n, got[n].decode()).encode()
-    for n in (16, 32, 48, 128): got[f"icons/icon-{n}.png"] = look.file(f"blood/ext/browser/icons/icon-{n}.png").read_bytes()
     return got
 
 def pack(path, got):

@@ -175,7 +175,7 @@ test "the list: recent, letters, one row for a site's logins; search, sort, and 
             assert w.rows().starts_with(" ") && !seen(mut w).contains("None found")
             w.send(.Escape)
             assert w.s.shown.rows.len() == 3
-            assert w.press("Sort") == "" && has(seen(mut w), "AXMenuItem Username") && w.press("Username") == ""
+            assert w.press("Sort") == "" && has(seen(mut w), "AXMenuItem Username, 2") && w.press("Username, 2") == ""
             let u = seen(mut w)
             assert has(u, "AXButton ada@mail.example, 1") && has(u, "AXButton No username, 1")
             // A group folds.
