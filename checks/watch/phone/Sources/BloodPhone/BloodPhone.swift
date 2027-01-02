@@ -58,7 +58,7 @@ public final class BloodVault: @unchecked Sendable {
 public enum News: Equatable, Sendable {
     case changed, advertise(Data), range(ask: String, theirs: Data), left(id: UInt8, pin: Data, marks: [String])
     /// `opens`: what the watch helped to open is the vault itself.
-    case unlocked(id: UInt8, name: String, near: String, opens: Bool), noUnlock, held, saidNo, code(secret: String, whole: Bool, id: UInt8, name: String), noCode, declined
+    case unlocked(id: UInt8, name: String, near: String, opens: Bool), noUnlock, held, saidNo, lock, shown, erased(id: UInt8, pin: Data), code(secret: String, whole: Bool, id: UInt8, name: String), noCode, declined
     case part(id: UInt8, seed: Data, key: Data, pin: Data, name: String), added(id: UInt8, pin: Data, key: Data, name: String, epoch: UInt32), notAdded(String)
 }
 public struct Known: Sendable {
@@ -148,6 +148,9 @@ public final class BloodPhone: @unchecked Sendable {
         case 12: return .notAdded(try r.string())
         case 13: return .held
         case 14: return .saidNo
+        case 15: return .lock
+        case 17: return .shown
+        case 16: return .erased(id: try r.u8(), pin: try r.bytes())
         default: throw CocoaError(.coderInvalidValue)
         }
     }
@@ -161,6 +164,8 @@ public final class BloodPhone: @unchecked Sendable {
     public func home(_ mark: String, _ known: [Known]) {
         _ = act(5) { f in try f.string(mark); try f.list(known) { k in f.u8(k.id); try f.bytes(k.pin); try f.string(k.name); f.u32(k.epoch) } }
     }
+    /// Removed ones that may still hold their part.
+    public func listen(_ who: [Known]) { _ = act(28) { f in try f.list(who) { k in f.u8(k.id); try f.bytes(k.pin); try f.string(k.name); f.u32(k.epoch) } } }
     public func unlock(_ v: BloodVault, decoy: Bool = false, mark: String, share: Int = 0) {
         lock.withLock { last = v }
         let epoch = v.epoch

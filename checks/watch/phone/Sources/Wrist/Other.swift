@@ -72,4 +72,13 @@ func other(_ command: [String]) async throws {
     k.epoch = v.epoch; phone.home(home, [k])
     got = await unlocked(); check(got == opened, "other: and it opens the vault: \(got as Any)")
     got = await code(); check(got == whole, "other: and the code's piece: \(got as Any)")
+    // Removed, and heard for its Stop alone.
+    phone.home(home, [])
+    check(await eventually { phone.connected == nil }, "other: removed, its session ends")
+    phone.forget(); phone.listen([k])
+    try await Task.sleep(nanoseconds: 1_500_000_000)
+    got = await unlocked(); check(got == .noUnlock && phone.connected == nil, "other: it is no watch, and is not asked")
+    watch.send(Data([201]))
+    got = await news { if case .erased = $0 { true } else { false } }
+    check(got == .erased(id: id, pin: pin), "other: its Stop is heard: \(got as Any)")
 }

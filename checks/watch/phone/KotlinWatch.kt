@@ -21,7 +21,7 @@ fun main() {
     link.here()
     while (true) {
         val m = try { ByteArray(from.readInt()).also { from.readFully(it) } } catch (e: java.io.EOFException) { break }
-        if (m[0] == 200.toByte()) { store.all().firstOrNull()?.let { say("store ${it.id} ${it.epoch}") } ?: say("store none") } else link.received(m)
+        if (m[0] == 201.toByte()) { store.all().firstOrNull()?.let { watch.stop(it.vaultKey) }; say("stopped") } else if (m[0] == 200.toByte()) { store.all().firstOrNull()?.let { say("store ${it.id} ${it.epoch}") } ?: say("store none") } else link.received(m)
     }
     watch.close()
 }
