@@ -1,1 +1,2 @@
-Workspace { members: ["relay", "mcp", "native_host", "ssh_agent", "agent", "agent_net"] }
+// Without agent_net, which needs the app's network and core beside it: harness-agent-net/stage.sh puts those together.
+Workspace { members: ["relay", "mcp", "native_host", "ssh_agent", "agent"] }

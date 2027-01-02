@@ -149,9 +149,27 @@ fn Agent.key_of(mut a: Agent, host: Text) -> Text needs { Core, Files } fails { 
     a.held.keep_more(h)
 }
 
-fn Agent.package_logins(mut a: Agent) -> Vec<Entry> needs { Core, Files } fails { Failed } { if a.open_package()? { a.logins.clone() } else { [] } }
+// What they give is lent to the call (`Held.lend`): a package that comes before its end takes the place of the one that `a.logins` and `a.asked` point into.
+fn Agent.package_logins(mut a: Agent) -> Vec<Entry> needs { Core, Files } fails { Failed } {
+    if !a.open_package()? { return [] }
+    let all: Vec<Entry> = []
+    for e in a.logins {
+        all.push(Entry { id: a.held.lend(e.id), host: a.held.lend(e.host), key: a.held.lend(e.key), username: a.held.lend(e.username), password: a.held.lend(e.password), notes: a.held.lend(e.notes), owner_code: e.owner_code })
+    }
+    all
+}
 
-fn Agent.asked_logins(mut a: Agent) -> Vec<Asked> needs { Core, Files } fails { Failed } { if a.open_package()? { a.asked.clone() } else { [] } }
+fn Agent.asked_logins(mut a: Agent) -> Vec<Asked> needs { Core, Files } fails { Failed } {
+    if !a.open_package()? { return [] }
+    let all: Vec<Asked> = []
+    for e in a.asked {
+        all.push(Asked {
+            id: a.held.lend(e.id), host: a.held.lend(e.host), key: a.held.lend(e.key), username: a.held.lend(e.username), owner_code: e.owner_code, why: a.held.lend(e.why),
+            key_kind: e.key_kind, title: a.held.lend(e.title), key_type: a.held.lend(e.key_type),
+        })
+    }
+    all
+}
 
 // ---------------------------------------------------------------- finding
 

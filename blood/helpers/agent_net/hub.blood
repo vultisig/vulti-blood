@@ -1,5 +1,5 @@
 // Automatic sync as a member (engine/AutoSync.kt: found, guest, MemberGuest):
-// each host seen is dialed, answers with an offer that must be from one of the
+// each host that the road (ways.blood) has reached answers with an offer that must be from one of the
 // owner's devices, and gets this agent's saves, asks and uses; what comes back
 // is a newer package, codes and grants. One thread and one `poll` for all of it,
 // where the original has a thread for each connection.
@@ -8,13 +8,14 @@ namespace agent_net
 const PING_MS: i64 = 20000
 const DEAD_MS: i64 = 50000
 const RETRY_MS: i64 = 5000
-const MOST_RETRY_MS: i64 = 60000
-/// A session this long held: its host is tried again at the shortest wait.
-const HELD_MS: i64 = 30000
 const WINDOW_MS: i64 = 5000
 
-/// A host seen. `at`: when it is dialed (again); -1: not until it is seen anew.
-struct Host { name: str, to: std.sys.SocketAddr, at: i64, busy: bool, again: i64 }
+/// The owner's devices are dialled when it matters: at each request made to the agent, and when it is started, all at once, then every 3 s for a minute and every 10 s till the
+/// tenth; while an ask waits, every 3 s. Idle beyond that it is each minute. (The app's: core/auto.blood, `seeks_owners`.)
+const SEEK: [(i64, u64); 2] = [(60000, 3000), (600000, 10000)]
+const ASKED_MS: i64 = 120000
+/// Requests that follow one another do not each dial anew.
+const USED_AGAIN_MS: i64 = 3000
 
 pub struct Hub {
     name: str
@@ -23,9 +24,11 @@ pub struct Hub {
     key: std.bytes.Bytes
     running: bool
     browsing: bool
-    looked: i64
-    hosts: Vec<Host>
     conns: Vec<Conn>
+    /// Another number at each start; somebody waits; and when it was last asked for something.
+    round: u64
+    hurry: bool
+    used: i64
     /// For the tools: what happened, told with the next answer (core.blood).
     events: Vec<std.bytes.Bytes>
     codes: Vec<CodeAsk>
@@ -41,10 +44,15 @@ pub struct Hub {
     say_at: i64
     /// An ask got its answer: the calls that wait look at once.
     news: bool
+    /// When what is aside was last looked at, and since when its time is over.
+    aside_at: i64
+    aside_due: i64
 }
 
 /// What a session as the owner's member has going.
 struct Guest {
+    /// The device that was dialled; 0: a host of the local network.
+    dialled: i64
     handle: str
     /// The host: its identity, and which of the owner's devices it is.
     host: std.bytes.Bytes
@@ -62,86 +70,107 @@ struct Guest {
     unlocked: bool
     uses: Vec<Use>
     finished: bool
+    /// It was ended to begin again at once (`Hub.ask_where`).
+    anew: bool
+    /// As which member it stands.
+    as_of: str
 }
 
 fn Guest.new() -> Guest {
     Guest {
-        handle: "", host: std.bytes.Bytes.new(), owner: 0, from: "", ours: false, retry: 0, sent: [], owed: 0, held: [], posted: [], unlocked: false,
-        uses: [], finished: false,
+        dialled: 0, handle: "", host: std.bytes.Bytes.new(), owner: 0, from: "", ours: false, retry: 0, sent: [], owed: 0, held: [], posted: [], unlocked: false,
+        uses: [], finished: false, anew: false, as_of: "",
     }
 }
 
-pub fn Hub.open(dir: str, move name: str) -> Hub needs { Vulti, std.os.Libc } fails { Oops } {
+pub fn Hub.open(dir: str, move name: str) -> Hub needs { Vulti, Ways, std.os.Libc } fails { Oops } {
     ensure_dir(dir)?
     let key = ask("keys.load").with("$dir/secrets").one()?
     let store = Store.open("$dir/store")?
     store.ensure_slots()?
     Hub {
-        name, store, key, running: false, browsing: false, looked: 0, hosts: [], conns: [], events: [], codes: [], logins: [], rate: [], grants: [],
-        changes: [], uses: [], opened: .None, joining: 0, say_at: 0, news: false,
+        name, store, key, running: false, browsing: false, conns: [], round: 0, hurry: false, used: 0, events: [], codes: [], logins: [], rate: [], grants: [],
+        changes: [], uses: [], opened: .None, joining: 0, say_at: 0, news: false, aside_at: 0, aside_due: 0,
     }
 }
 
-// -------------------------------------------------------------- the hosts
+// ---------------------------------------------------- the owner's devices
 
-/// The hosts on the network, automatic-sync ones or those showing a code.
-/// STAND-IN for DNS-SD (`_vulti._tcp`), which nothing in Blood speaks: the file
-/// the variable names, a line each, `<instance> <address> <port> <1|0>`.
-fn peers(auto: bool) -> Vec<(str, std.sys.SocketAddr)> needs { std.os.Libc, std.sys.Env } {
-    let all: Vec<(str, std.sys.SocketAddr)> = []
-    let file = read_file(std.sys.Env.var_non_empty("VB_AGENTNET_PEERS") ?? return all) ?? return all
-    for line in std.text.lines(std.text.from_utf8_lossy(file)) {
-        let f = std.text.split(line, " ")
-        if f.len() != 4 || (f[3] == "1") != auto { continue }
-        let port = std.text.parse_u64(f[2]) ?? continue
-        all.push((f[0].clone(), std.sys.SocketAddr.parse_ip(f[1], port.to_u16()) ?? continue))
-    }
-    all
+/// Every device of the owner's with no session now is dialled at once.
+fn Hub.see_again(mut h: Hub) needs { std.sys.Clock } { h.hurry = true; h.used = now_ms() }
+
+/// A line came from the agent's client (`mcp`).
+pub fn Hub.asked(mut h: Hub) needs { std.sys.Clock } { let now = now_ms(); if now - h.used >= USED_AGAIN_MS { h.hurry = true }; h.used = now }
+
+/// The owner's devices whose address is not known, by number and key.
+fn Hub.unplaced(h: Hub) -> str needs { std.os.Libc } {
+    let m = h.store.kept_member() ?? return ""
+    let t = ""
+    for (k, v) in m.roster { if k >= 1 && k <= 3 && m.tc(k) == "" { t.push("$k ${b64(v)} ") } }
+    t
+}
+/// A package is in use now that names a device whose address is not known, and was not among those before (`was`), as one that took another's place. The others say where each
+/// is as a session begins, and never later: so those that are open begin again. (The app's: core/auto.blood, `unplaced`.)
+fn Hub.ask_where(mut h: Hub, was: str) needs { std.os.Libc } {
+    let now = h.unplaced()
+    if now != "" && now != was { for c in mut h.conns { if c.phase == .Open { c.guest.finished = true; c.guest.anew = true } } }
 }
 
-fn Hub.look(mut h: Hub, now: i64) needs { std.os.Libc, std.sys.Env } {
-    if now - h.looked < 100 { return }
-    h.looked = now
-    let seen = peers(true)
-    let still: Vec<Host> = []
-    for x in move std.mem.take(mut h.hosts) {
-        let there = false
-        for (name, to) in seen { if name == x.name && to == x.to { there = true } }
-        if there { still.push(move x) }
-    }
-    for (name, to) in seen {
-        let known = false
-        for x in still { if x.name == name { known = true } }
-        if !known { still.push(Host { name: name.clone(), to, at: now, busy: false, again: 0 }) }
-    }
-    h.hosts = move still
+/// How often, now: 0, not often.
+fn Hub.pace(h: Hub, now: i64) -> u64 {
+    for a in h.codes { if a.state == .Asking && now < a.at + ASKED_MS { return SEEK[0].1 } }
+    for a in h.logins { if a.state == .Asking && now < a.at + ASKED_MS { return SEEK[0].1 } }
+    for k in SEEK { if now < h.used + k.0 { return k.1 } }
+    0
 }
 
-/// Every host with no connection now is dialed at once.
-fn Hub.see_again(mut h: Hub) needs { std.sys.Clock } {
-    let now = now_ms()
-    for x in mut h.hosts { if !x.busy { x.at = now } }
-}
-
-pub fn Hub.start(mut h: Hub) needs { std.os.Libc } {
+pub fn Hub.start(mut h: Hub) needs { std.os.Libc, std.sys.Clock } {
     h.running = true
-    if !h.browsing { h.browsing = h.store.is_member() }
+    if !h.browsing { h.browsing = h.store.is_member() || h.store.is_aside() }
+    h.round = h.round + 1
+    h.see_again()
+}
+
+/// Says to the road whom to look for, and takes what it has found.
+fn Hub.look(mut h: Hub) needs { Ways, std.os.Libc, std.sys.Clock } {
+    let now = now_ms()
+    let on = h.running && h.browsing
+    let (dial, often): (Vec<(u8, str)>, Vec<u8>) = ([], [])
+    let ms = h.pace(now)
+    if on { if h.store.kept_member() is .Some(m) { for (id, tc) in m.tcs {
+        let known = false
+        for (k, _) in m.roster { if k == id { known = true } }
+        if !known || id < 1 || id > 3 { continue }
+        often.push(id.to_u8())
+        let there = false
+        for c in h.conns { if c.phase == .Open && c.guest.owner == id { there = true } }
+        if !there { dial.push((id.to_u8(), tc.clone())) }
+    } } }
+    Ways.look(on, h.round, on && std.mem.replace(mut h.hurry, false), dial, often, ms)
+    while Ways.met() is .Some((sid, id)) {
+        if !on { continue }
+        let c = Conn.of(sid, HELLO_MS)
+        c.guest.dialled = id.to_i64()
+        h.conns.push(move c)
+    }
 }
 
 /// Ends every session, with a word to the owner.
-pub fn Hub.stop(mut h: Hub) needs { Vulti, std.os.Libc, std.sys.Clock } {
+pub fn Hub.stop(mut h: Hub) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } {
     h.running = false
     h.browsing = false
-    h.looked = 0
-    h.hosts = []
     for c in mut h.conns {
         if c.phase == .Open { try { c.send(message("bye"))? } catch { Oops { .. } => {} } }
+        // Not for its rest: what is begun anew at once (a save that is to go) finds the same host again.
+        Ways.done(c.sid, .Some(0))
         c.close()
     }
     h.conns = []
+    // Hung up now, and not at the end of the next turn, which may sleep for long: a new one to the same device would be let go for the sake of this.
+    h.keep()
 }
 
-pub fn Hub.close(mut h: Hub) needs { Vulti, std.os.Libc, std.sys.Clock } {
+pub fn Hub.close(mut h: Hub) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } {
     h.stop()
     for g in h.grants { drop_handle(g.handle) }
     if h.opened is .Some(p) { drop_handle(p.handle) }
@@ -153,18 +182,14 @@ pub fn Hub.close(mut h: Hub) needs { Vulti, std.os.Libc, std.sys.Clock } {
 
 /// Goes on with everything for up to `ms` (-1: until something happens), or
 /// until `input` (-1: none) has something to read: whether it has.
-pub fn Hub.turn(mut h: Hub, input: i32, ms: i64) -> bool needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } {
-    let wait = ms
-    if h.running && h.browsing {
-        let now = now_ms()
-        h.look(now)
-        for i in 0..h.hosts.len() { if !h.hosts[i].busy && h.hosts[i].at >= 0 && h.hosts[i].at <= now { h.dial(i) } }
-        if wait < 0 || wait > 100 { wait = 100 }
-    }
-    let ready = poll_all(mut h.conns, input, wait)
+pub fn Hub.turn(mut h: Hub, input: i32, ms: i64) -> bool needs { Vulti, Ways, std.os.Libc, std.sys.Clock, std.sys.Env } {
+    h.look()
+    // Its own times: a ping, a silence, an offer that does not come.
+    let wait = if !h.conns.is_empty() && (ms < 0 || ms > 1000) { 1000 } else { ms }
+    let ready = wait_all(input, wait)
+    h.look()
     for _ in 0..h.conns.len() {
         let c = h.conns.remove(0) ?? break
-        if c.writable { c.flush() }
         let why: Option<Oops> = .None
         try { h.step(mut c)? } catch { Oops { kind, why: w } => why = .Some(Oops { kind, why: w }) }
         if why.is_none() && !c.guest.finished {
@@ -173,25 +198,25 @@ pub fn Hub.turn(mut h: Hub, input: i32, ms: i64) -> bool needs { Vulti, std.os.L
         }
         h.over(move c, move why)
     }
+    h.keep()
+    h.look_aside()
     ready
 }
 
-fn Hub.dial(mut h: Hub, i: u64) needs { std.os.Libc, std.sys.Clock } {
-    let someone = if h.store.member() is .Some(m) { !m.roster.is_empty() } else { false }
-    if !someone {
-        h.hosts[i].at = -1
-        return
-    }
-    h.hosts[i].busy = true
-    h.conns.push(Conn.to(h.hosts[i].name, h.hosts[i].to))
+/// What is aside goes once its time is over and the owner's devices were looked for a minute more: a clock that jumps ends nothing by itself.
+fn Hub.look_aside(mut h: Hub) needs { Vulti, std.os.Libc, std.sys.Clock } {
+    let now = now_s()
+    if now == h.aside_at { return }
+    h.aside_at = now
+    if !h.running || !h.browsing || !h.store.aside_over(now) { h.aside_due = 0; return }
+    if h.aside_due == 0 { h.aside_due = now; h.see_again(); return }
+    if now >= h.aside_due + 60 { h.store.leave() }
 }
+fn Hub.forget_opened(mut h: Hub) needs { Vulti } { if move std.mem.replace(mut h.opened, .None) is .Some(p) { drop_handle(p.handle) } }
 
-fn Hub.step(mut h: Hub, mut c: Conn) needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
-    if c.phase == .Connecting {
-        if !c.connected()? { return }
-        c.phase = .Offer
-        c.until = now_ms() + HELLO_MS
-    }
+fn Hub.keep(h: Hub) needs { Ways } { let all: Vec<str> = []; for c in h.conns { if c.sid != "" { all.push(c.sid.clone()) } }; Ways.keep(all) }
+
+fn Hub.step(mut h: Hub, mut c: Conn) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } fails { Oops } {
     while !c.guest.finished {
         let .Some(m) = c.next()? else { break }
         try { h.message(mut c, m)? } catch { Oops { kind, why } => {
@@ -214,7 +239,7 @@ fn Hub.step(mut h: Hub, mut c: Conn) needs { Vulti, std.os.Libc, std.sys.Clock }
     }
 }
 
-fn Hub.message(mut h: Hub, mut c: Conn, m: Msg) needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+fn Hub.message(mut h: Hub, mut c: Conn, m: Msg) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } fails { Oops } {
     let d = parse(m.json) ?? fail bad("bad inner JSON")
     let o = d.root()
     let t = str_of(o.get("t")) ?? ""
@@ -231,10 +256,10 @@ fn Hub.message(mut h: Hub, mut c: Conn, m: Msg) needs { Vulti, std.os.Libc, std.
     }
 }
 
-fn Hub.offered(mut h: Hub, mut c: Conn, o: agent.sjson.Val) needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+fn Hub.offered(mut h: Hub, mut c: Conn, o: agent.sjson.Val) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } fails { Oops } {
     // From here on it is not dialed again unless it is one of ours.
     c.guest.retry = -1
-    let m = h.store.member() ?? return c.guest.finished = true
+    let m = h.store.kept_member() ?? return c.guest.finished = true
     let qr = str_of(o.get("qr")) ?? return c.guest.finished = true
     let f = ask("scan").with(qr).go() ?? return c.guest.finished = true
     defer Fields.wipe(move f)
@@ -254,7 +279,7 @@ fn Hub.offered(mut h: Hub, mut c: Conn, o: agent.sjson.Val) needs { Vulti, std.o
     c.hello(qr, f.get(2), pins)?
 }
 
-fn Hub.finished(mut h: Hub, mut c: Conn, o: agent.sjson.Val) needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+fn Hub.finished(mut h: Hub, mut c: Conn, o: agent.sjson.Val) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } fails { Oops } {
     let peer = c.finish(o)?
     let twice = false
     for x in h.conns { if x.phase == .Open && x.guest.owner == c.guest.owner { twice = true } }
@@ -266,42 +291,32 @@ fn Hub.finished(mut h: Hub, mut c: Conn, o: agent.sjson.Val) needs { Vulti, std.
     h.greet(mut c)?
 }
 
-/// A connection ended: `why`, or as it should.
-fn Hub.over(mut h: Hub, move c: Conn, move why: Option<Oops>) needs { Vulti, std.os.Libc, std.sys.Clock } {
-    let now = now_ms()
+/// A connection ended: `why`, or as it should. What was dialled the road dials again by its own rounds; a host of the local network when it is told.
+fn Hub.over(mut h: Hub, move c: Conn, move why: Option<Oops>) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } {
     let remote = if why is .Some(o) { o.kind == "remote" } else { false }
-    let wait: i64 = -1
-    let again = false
+    let wait: Option<u64> = .None
+    let soon = (RETRY_MS / 1000).to_u64()
     match c.phase {
-        .Connecting => again = true,
         // Closed before any offer: it is busy with a person's code.
-        .Offer => if why.is_some() && !remote { wait = RETRY_MS } else { again = c.guest.ours },
+        .Offer => if why.is_some() && !remote || c.guest.ours { wait = .Some(soon) },
         // It does not know this agent yet, or no more: less often.
-        .Hello => if remote { wait = RETRY_MS * 6 } else { again = true },
+        .Hello => wait = .Some(if remote { soon * 6 } else { soon }),
         _ => {
             let lost = false
             for id in c.guest.posted { if h.asking(id) { lost = true } }
-            if lost { wait = RETRY_MS } else { again = true }
+            if lost || c.guest.anew { h.hurry = true }
+            wait = .Some(if c.guest.anew { 0 } else { soon })
         },
     }
-    for x in mut h.hosts {
-        if x.name != c.name || x.to != c.to { continue }
-        x.busy = false
-        if again {
-            let n = if now - c.began >= HELD_MS { 0 } else { x.again }
-            x.again = if n < 8 { n + 1 } else { 8 }
-            wait = RETRY_MS << (if n < 4 { n } else { 4 })
-            if wait > MOST_RETRY_MS { wait = MOST_RETRY_MS }
-        }
-        x.at = if wait < 0 { -1 } else { now + wait }
-    }
+    Ways.done(c.sid, wait)
     c.close()
 }
 
 // ------------------------------------------------------------ the session
 
-fn Hub.greet(mut h: Hub, mut c: Conn) needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
-    let m = h.store.member() ?? fail bad("no membership")
+fn Hub.greet(mut h: Hub, mut c: Conn) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } fails { Oops } {
+    let m = h.store.kept_member() ?? fail bad("no membership")
+    c.guest.as_of = m.id.clone()
     c.guest.uses = h.uses.clone()
     let j = message("sync_hello")
     j.str("mark", m.mark)
@@ -337,17 +352,20 @@ fn put_saves(mut j: Json, all: Vec<Outgoing>) {
 }
 
 /// Sends the `share_done`s owed once no blob is waited for.
-fn Conn.settle(mut c: Conn) needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+fn Conn.settle(mut c: Conn) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } fails { Oops } {
     while c.guest.owed > 0 && c.blobs.awaiting.is_empty() {
         c.guest.owed = c.guest.owed - 1
         c.send(message("share_done"))?
     }
 }
 
-fn Hub.heard(mut h: Hub, mut c: Conn, t: str, m: Msg, o: agent.sjson.Val) needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+fn Hub.heard(mut h: Hub, mut c: Conn, t: str, m: Msg, o: agent.sjson.Val) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } fails { Oops } {
     h.store.take_addresses(o, c.guest.host)
     match t {
-        "sync_none" => c.guest.finished = true,
+        "sync_none" => {
+            c.guest.finished = true
+            if h.store.kept_member() is .Some(x) { if x.ended > 0 && !x.none { h.store.set_ended(x.ended, true)? } }
+        },
         // A locked owner device keeps a copy of the saves: they stay here until an unlocked one takes them.
         "share_held" => {
             c.guest.held = []
@@ -358,13 +376,24 @@ fn Hub.heard(mut h: Hub, mut c: Conn, t: str, m: Msg, o: agent.sjson.Val) needs 
         "login_grant" => h.granted(o),
         "login_declined" => h.declined(o),
         "login_end" => h.grant_ended(o),
+        // One word can be wrong: that device may be behind, or have looked in the wrong place. So from here on nothing is found or listed, but nothing goes yet, and they are
+        // asked again at once. It comes back with what an open one of them has for it, and goes when it is said again a day later, or when its time is over (`aside_over`).
         "share_removed" => {
-            h.forget_logins()
-            h.store.leave()
             c.guest.finished = true
-            h.events.push(copy("removed"))
+            let x = h.store.kept_member() ?? return
+            // Of what it was as this session began: it may have been shared with anew since.
+            if x.id != c.guest.as_of { return }
+            if x.ended == 0 {
+                h.forget_logins()
+                h.forget_opened()
+                h.store.set_ended(now_s(), false)?
+                h.events.push(copy("removed"))
+                h.see_again()
+            } else if now_s() >= x.ended && now_s() - x.ended >= 86400 { h.store.leave() }
+            else if !x.none { h.store.set_ended(x.ended, true)? }
         },
         "share_package" => {
+            if h.store.is_aside() { h.store.set_ended(0, false)? }
             c.guest.unlocked = true
             for u in move std.mem.take(mut c.guest.uses) { h.told(u) }
             if h.take_uses() is .Some(j) { c.send(move j)? }
@@ -387,6 +416,6 @@ fn Hub.updated(mut h: Hub) needs { std.sys.Clock } {
 /// Says what `make` makes on every session open now. The one whose message is
 /// being handled is not in `conns` meanwhile (`turn`), so who answered an ask
 /// is not told that it ended: only the owner's other devices are.
-fn Hub.post(mut h: Hub, make: () -> Json) needs { Vulti, std.os.Libc, std.sys.Clock } {
+fn Hub.post(mut h: Hub, make: () -> Json) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } {
     for c in mut h.conns { if c.phase == .Open { try { c.send(make())? } catch { Oops { .. } => {} } } }
 }

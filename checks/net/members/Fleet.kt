@@ -52,6 +52,11 @@ fun main(a: Array<String>) {
             "asked" -> d.codeAsks.joinToString(",") { it.id }.ifEmpty { "none" }
             "give" -> d.codeAsks.last().let { q -> "${d.auto.giveCodeOf(q.id, d.vault!!.contents.entries.first { it.host == x[1] }.totp!!) != null}" }
             "answer" -> "${d.auto.myAsk(x[1])?.state}"
+            "loginasks" -> d.auto.loginAsks().joinToString(",") { it.id }.ifEmpty { "none" }
+            "allow" -> d.auto.loginAsks().last().let { q -> "${d.auto.allowLogins(q.id, q.logins.map { it.id }, 15) != null}" }
+            "decline" -> d.auto.loginAsks().last().let { q -> "${d.auto.declineLoginAsk(q.id)}" }
+            "waits" -> "${d.vault!!.contents.pending.any { it.host == x[1] && it.password == x[2] }}"
+            "update" -> { val s = d.vault!!; val p = s.contents.pending.first { it.host == x[1] && it.password == x[2] }; s.resolve(p, uniffi.vulti_ffi.SaveResolution.Update(s.contents.entries.first { it.host == x[1] && !it.deleted }.id)); "updated" }
             "where" -> "${d.vaults.tailcat()?.address(waitMs = 20_000)?.length ?: 0}"
             "quit" -> { d.auto.stop(); say("= bye"); kotlin.system.exitProcess(0) }
             else -> "what is ${x[0]}?"

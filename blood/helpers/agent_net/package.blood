@@ -1,15 +1,19 @@
 // vulti-agent in Blood, the whole program: its command line, joining, automatic
-// sync with the owner's devices over TCP, its files, and MCP over the tools of
-// ../agent. Keys, primitives and the vault's formats are Vulti's Rust
-// (../../../seam/helpers_agentnet_core.h), linked in by `build.sh`.
+// sync with the owner's devices over the app's own road (ways.blood), its files, and MCP over the tools of
+// ../agent. Keys, primitives and the vault's formats are the core's in Blood (own.blood), which stage.sh puts beside these files. Nothing else is linked in.
 Package {
     name: "agent_net"
     version: "0.1.0"
     entry: "agent_net.main"
-    caps: [.Clock, .Env, .Fs, .Process]
-    ffi: Ffi {
-        symbols: ["vh_agentnet_*", "vb_agentnet_*"]
-        macos: Link { lib_dirs: ["native"], libs: ["vb_agent_net"], frameworks: ["Security", "CoreFoundation"] }
-    }
-    deps: [Dep { name: "agent", source: .Path { path: "../agent" }, caps: [], allow_ffi: true }]
+    caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler, .Process]
+    ffi: Ffi { linux: Link { c_sources: ["no_dumps_linux.c"] }, symbols: ["vc_*", "getentropy", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }
+    deps: [
+        Dep { name: "xchacha", source: .Path { path: "../../xchacha" }, allow_ffi: true }
+        Dep { name: "agent", source: .Path { path: "../agent" }, caps: [], allow_ffi: true }
+        Dep { name: "road", source: .Path { path: "../../net/road" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+        Dep { name: "libtailcat", source: .Path { path: "../../net/libtailcat" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+        Dep { name: "iroh_app", source: .Path { path: "../../net/iroh/app" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+        Dep { name: "nearby", source: .Path { path: "../../net/nearby" }, caps: [.Net] }
+        Dep { name: "here", source: .Path { path: "../../net/here" }, caps: [.Net, .Clock, .Random, .Env, .Stdio], allow_ffi: true }
+    ]
 }

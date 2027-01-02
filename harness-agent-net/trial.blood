@@ -1,0 +1,7 @@
+// In the place of blood/helpers/agent_net/trial.blood, for checks/net/members and for this harness alone.
+namespace agent_net
+
+enum Trial { Area, Roots, Kind, Peers }
+fn trial(what: Trial) -> Option<str> needs { std.sys.Env } {
+    std.sys.Env.var_non_empty(match what { .Area => "VB_AGENTNET_AREA", .Roots => "VB_AGENTNET_ROOTS", .Kind => "VB_AGENTNET_KIND", .Peers => "VB_AGENTNET_PEERS" })
+}

@@ -104,3 +104,42 @@ test "a file that is no UTF-8 is not read, as Files.readString does not" {
     assert saves_beside(b"x".to_vec()) == 1
     assert saves_beside(b"\xFF".to_vec()) == 0
 }
+
+/// How far a change has come, and what was handed over for the owner.
+struct Met { newer: bool = false, saved: str = "" }
+
+/// The same member, allowed to use its login. A newer package comes while the change is under way: there every text lies somewhere else.
+layer Newer(met: std.sync.Shared<std.sync.Mutex<Met>>): Core {
+    fn call(request: [u8]) -> std.bytes.Bytes {
+        let out = std.bytes.Bytes.new()
+        give(mut out, ["ok", "0"])
+        met.with_mutex({ mut m =>
+            if starts(request, "member") { give(mut out, ["1"]) }
+            if starts(request, "package") { give(mut out, [if m.newer { "sealed anew" } else { "sealed" }]) }
+            if starts(request, "host") { give(mut out, ["example.org"]) }
+            if starts(request, "opened") && m.newer { give(mut out, ["1", "b2", "another.example", "zed", "another-password", "", "", "", "", ""]) }
+            if starts(request, "opened") { if m.newer { give(mut out, ["a1", "example.org", "ann", "0", "weak", "", "", ""]) } else { give(mut out, ["0", "a1", "example.org", "ann", "0", "weak", "", "", ""]) } }
+            if starts(request, "granted") && request.len() > 15 && !starts(request, "granted_until") { give(mut out, ["ann", "old", ""]) }
+            if starts(request, "granted_until") { give(mut out, ["4102444800"]) }
+            if starts(request, "inbox") { if !m.saved.is_empty() { give(mut out, ["i1"]) }; m.newer = true }
+            if starts(request, "unsynced") { give(mut out, ["1"]) }
+            if starts(request, "sha256") { give(mut out, ["check"]) }
+            if starts(request, "save") { m.saved = std.text.from_utf8_lossy(request) }
+        })
+        out
+    }
+}
+
+test "a package that comes while a login is changed: the change is that login's still" {
+    let met = std.sync.Shared.new_mutex<Met>(Met {})
+    defer std.sync.Shared.release_mutex<Met>(move met)
+    provide { Newer(met), NoFiles } {
+        let a = Agent.new("/nowhere", "Bot", "1")
+        let out = std.bytes.Bytes.new()
+        let _ = a.handle("{\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"vulti_edit\",\"arguments\":{\"id\":\"a1\",\"password\":\"new\"}}}", mut out)
+        a.close()
+        assert std.text.from_utf8_lossy(out).contains("Saved the new password for ann on example.org")
+    }
+    let saved = met.with_mutex({ mut m => m.saved.clone() })
+    assert saved.contains("example.org") && saved.contains("ann") && !saved.contains("another")
+}
