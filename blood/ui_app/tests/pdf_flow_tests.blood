@@ -99,6 +99,11 @@ test "PDF scan gallery review and sealed vault file on both phones" {
             assert w.s.items.pdf.grid && w.s.items.pdf.pages.len() == 2
             assert app.layout.wrong(w) == ""
             assert !w.s.items.pdf.pages[0].saved.is_empty()
+            app.pictures_away(mut w.s)
+            for _ in 0..2 { says(table, pdf_sample()) }
+            app.pictures_back(mut w.s)
+            assert w.s.items.pdf.grid && w.s.items.pictures.asked.len() == 2
+            turns(mut w, 6)
             let from = w.frame("Page 1") ?? { assert false; return }
             let to = w.frame("Page 2") ?? { assert false; return }
             let y = from.y + from.h / 2.0
@@ -175,6 +180,24 @@ test "PDF scan camera adds a page and cancellation rejects a late result" {
             w.send(.Items { msg: .Pdf { action: .New } })
             app.pdf_photos(mut w.s, old, .Photos { photos: ui_shell.show.Photos { files: [[1]], missed: 0 } })
             assert w.s.pdf_open() && w.s.items.pdf.pending.is_empty() && !w.s.items.pdf.busy
+            for width in [40u64, 60u64] {
+                says(table, .Pixels { pixels: ui_shell.picture.Pixels { width, height: 48, pages: 2, rgba: Vec.filled(width * 48 * 4, 255) } })
+            }
+            for _ in 0..2 { says(table, pdf_sample()) }
+            let current = w.s.items.scan_turn
+            app.pdf_opened(mut w.s, current, [], [1, 2, 3])
+            turns(mut w, 14)
+            assert w.s.items.pdf.grid && w.s.items.pdf.copy && w.s.items.pdf.input.is_empty()
+            assert w.s.items.pdf.pages.len() == 2
+            assert w.s.items.pdf.pages[0].w == 40 && w.s.items.pdf.pages[1].w == 60
+            w.send(.Cancel)
+            assert w.s.items.pdf.pages.is_empty()
+            w.send(.Items { msg: .Pdf { action: .New } })
+            says(table, .Pixels { pixels: ui_shell.picture.Pixels { width: 1, height: 1, pages: 21, rgba: [0, 0, 0, 255] } })
+            let again = w.s.items.scan_turn
+            app.pdf_opened(mut w.s, again, [], [1])
+            turns(mut w, 4)
+            assert !w.s.pdf_open() && w.s.items.pdf.input.is_empty()
             w.s.close()
         }
     }

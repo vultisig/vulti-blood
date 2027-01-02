@@ -170,7 +170,12 @@ fn forget_pictures(mut p: Pictures) {
 
 /// After a page was opened, or the vault changed: the pictures it shows.
 fn want_pictures(mut s: App) {
-    if s.pdf_open() { pdf_preview(mut s); return }
+    if s.pdf_open() {
+        if !s.items.pdf.busy {
+            if s.items.pdf.grid { pdf_grid(mut s) } else { pdf_preview(mut s) }
+        }
+        return
+    }
     let .Some(i) = s.page_entry() else { return }
     let e = s.open.contents.entries[i]
     if e.item is .Some(it) {

@@ -54,8 +54,8 @@ pub fn subject(group: str) -> app.help.Subject {
     b.push(.Heading { text: r#"Reading pictures"# })
     b.push(.Table { head: [r#"What here"#, r#"Written after"#, r#"Licence"#], rows: [
         [r#"`blood/pkg_zxing`"#, r#"ZXing core 3.5.3. Copyright ZXing authors"#, r#"Apache-2.0"#],
-        [r#"`blood/pkg_ocr`: the operations that run the card reader's two networks; in no app yet"#, r#"ONNX Runtime 1.32.0 (what its file format and its operations mean). Copyright (c) Microsoft Corporation"#, r#"MIT"#],
-        [r#"the two networks themselves (`det.ort`, `rec.ort`) and the dictionary, where a build packs them; they are not in this repository"#, r#"PaddleOCR PP-OCRv3. Copyright (c) 2016 PaddlePaddle Authors"#, r#"Apache-2.0"#],
+        [r#"`blood/pkg_ocr`: the operations that run the document and card reader's two networks"#, r#"ONNX Runtime 1.32.0 (what its file format and its operations mean). Copyright (c) Microsoft Corporation"#, r#"MIT"#],
+        [r#"the two networks themselves (`det.ort`, `rec.ort`) and the dictionary in `android/ocr`"#, r#"PaddleOCR PP-OCRv3. Copyright (c) 2016 PaddlePaddle Authors"#, r#"Apache-2.0"#],
     ] })
     b.push(.Heading { text: r#"By platform"# })
     b.push(.Table { head: [r#"Platform"#, r#"What"#, r#"From"#, r#"Licence"#], rows: [
