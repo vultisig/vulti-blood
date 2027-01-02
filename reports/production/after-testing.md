@@ -82,3 +82,9 @@ A watch that was removed on a device opens nothing any more, as in the released 
 - The watch takes it only in front, and only from a device in that share's own list of owners. It deletes the copy of the pins, then the share, answers `bye`, and says "Removed on <phone>".
 - What it could do wrong: a device of the vault makes the watch forget its share, which a removal does to it anyway. Nothing is given out.
 - About half a day for both sides, with tests. A new message, so the security session reads it first.
+
+- **harness-quick, two broken copies unnoticed** (`slot_key`, `ecdh_not_cleared`): the wipes are in the code and nothing is found left; the test no longer sees each wipe by itself since 0.0.27, probably as the dead stack is written over anyway. 1 to 2 hours (verification session, 2 January).
+
+- **Android, the app switcher opened straight from the app shows the live page, a revealed password with it** (test builds, where screenshots are allowed; by way of the home screen the card is empty). Hide what is revealed when the window loses focus; screenshots stay allowed. 27.10.
+
+- **iPhone's scanner** (27.10): `CameraView`'s `.Failed` is ignored in `camera_came`: a black page without a word; say it and give Try again. And the preview layer is made on the main thread for a session that runs already: seen to stand still in a simulator with a stand-in camera; make it off the main thread or before the start.
