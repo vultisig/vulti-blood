@@ -12,14 +12,14 @@ struct AddChoice { key: str, sign: str, name: str, lines: Vec<str>, quiet: str, 
 /// What stops once another device has joined: the key or the picture of before, a lost device's share, and a watch that helps.
 fn device_ends(s: app.App) -> Vec<str> {
     let of = s.open.stored
-    let out = [s.t(if of.no_code() { "Your picture stops working." } else if of.one_device() { "Your code and key stop working." }
+    let out: Vec<str> = [s.t(if of.no_code() { "Your picture stops working." } else if of.one_device() { "Your code and key stop working." }
         else if of.roster.len() == 2 { "Your emergency key stops working." } else { "Replaces a lost device. The lost device can no longer unlock the vault." })]
     let watch = watch_line(s)
     if !watch.is_empty() { out.push(move watch) }
     out
 }
 fn add_choices(s: app.App) -> [AddChoice; 2] {
-    let lines = [s.t("Another phone or computer. Holds all your passwords.")]
+    let lines: Vec<str> = [s.t("Another phone or computer. Holds all your passwords.")]
     for x in device_ends(s) { lines.push(x.clone()) }
     let quiet = if is_helped(s) { s.t("Added already") } else if !s.words.os.phone() { s.t("Add it from your phone") } else { "" }
     [
