@@ -172,7 +172,7 @@ pub enum Answer {
     FileNot { data: Vec<u8>, fault: app.call.Fault }
     WholeText { blob: str, text: str }
     Peek { blob: str, text: str }
-    PdfOpened { turn: u64, pages: Vec<app.pdf.Page>, data: Vec<u8> }
+    PdfOpened { turn: u64, date: Option<app.pdf.Stamp> = .None, pages: Vec<app.pdf.Page>, data: Vec<u8> }
     PdfSealed { turn: u64, file: Option<vault.entry.FileRef> }
     PdfPage { turn: u64, page: app.pdf.Page }
     Recognized { turn: u64, what: app.Scan = .Id, pdf: bool = false, read: ui_shell.picture.Read }
@@ -613,8 +613,8 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
             let f = move file
             defer app.session.wipe_file(mut f)
             let data = try { app.blobs.open(f)? } catch { _ => [] }
-            let pages = app.pdf.reopen(data)
-            if !pages.is_empty() { data.zeroize(); return .PdfOpened { turn, pages: move pages, data: [] } }
+            let (pages, date) = app.pdf.read_scan(data)
+            if !pages.is_empty() { data.zeroize(); return .PdfOpened { turn, date, pages: move pages, data: [] } }
             .PdfOpened { turn, pages: [], data: move data }
         }
         .ReplacePdf { turn, data, name } => {
@@ -692,7 +692,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
             let t = move text
             if s.items.peek_of == blob { std.text.zeroize(mut s.items.peek); s.items.peek = t } else { std.text.zeroize(mut t) }
         }
-        .PdfOpened { turn, pages, data } => app.pdf_opened(mut s, turn, move pages, move data),
+        .PdfOpened { turn, date, pages, data } => app.pdf_opened(mut s, turn, move pages, move data, date),
         .PdfSealed { turn, file } => app.pdf_sealed(mut s, turn, move file)?,
         .PdfPage { turn, page } => app.pdf_ready(mut s, turn, move page),
         .Recognized { turn, what, pdf, read } => {

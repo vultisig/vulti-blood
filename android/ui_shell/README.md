@@ -188,9 +188,16 @@ Unrecognized pages retain their images. The invisible text travels
 with the PDF, including when exported. Turn the option off for an
 image-only copy. OCR text is not added to vault notes or a search index.
 
-The APK carries one copy of the model files in `android/ocr`. Each
-worker that receives recognition work lazily loads its own reader.
-No model download or Play Services installation is required.
+The first Android text recognition request offers Download OCR Model.
+Approval fetches 11.5 MB from a pinned GitHub commit. The app checks
+lengths and SHA-256 before installing into private storage excluded from
+backup. One installation serves PDFs, cards, IDs and passports offline.
+Declining leaves image-only PDFs, manual entry and barcode reads available.
+No model files are in the APK. Run tests/ocr-models.sh to exercise the cache.
+
+Edit pages preserves untouched scan images and OCR text. Imported PDFs
+save as new image-based copies. Document date optionally sets CreationDate
+in UTC. It does not change vault history or the export filename.
 
 On a shared file found from locked Get, Android offers Save… through the
 system document picker. The in-app viewer requires an open library and

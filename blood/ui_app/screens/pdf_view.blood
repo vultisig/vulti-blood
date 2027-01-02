@@ -10,7 +10,7 @@ fn draw_pdf(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let n = d.pages.len()
     let bytes = app.pdf.size(d.pages)
     sheet(s, mut v, "PDF", 740.0, c, { mut v =>
-        if d.filters || d.margins {
+        if d.filters || d.margins || d.picking.is_some() {
             sheet_buttons(s, mut v, "Done", !d.busy, c, .Items { msg: .Pdf { action: .Back } })
             return
         }
@@ -20,6 +20,7 @@ fn draw_pdf(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if bytes > blob.MAX_FILE { app.look.wrap(mut v, "big", s.t("Too large. 16 MB at most"), app.look.BODY, c.word) }
         if d.reading { app.look.wrap(mut v, "recognizing", "${s.t("Reading text…")} ${d.index + 1} / $n", app.look.BODY, c.dim); return }
         if d.busy { app.look.wrap(mut v, "working", s.t("Processing…"), app.look.BODY, c.dim); return }
+        if d.picking is .Some(date) { draw_pdf_date(s, mut v, date, c); return }
         if d.total > 0 { app.look.wrap(mut v, "copy", s.t("Saves a new image-based PDF. Links and forms stay in the original."), app.look.SMALL, c.dim) }
         if d.grid && n > 0 { draw_pdf_grid(s, mut v, c) }
         else if n > 0 {
@@ -80,6 +81,8 @@ fn draw_pdf(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
         if n == 0 { return }
         pdf_button(s, mut v, "searchable", s.t(if d.searchable { "Searchable PDF · On" } else { "Searchable PDF · Off" }), .Searchable, c)
+        let value = if d.date is .Some(date) { date.label() } else { s.t("Not set") }
+        pdf_button(s, mut v, "date", "${s.t("Document date")} · $value", .Date, c)
         if !d.original.is_empty() && d.total == 0 { pdf_button(s, mut v, "save-copy", s.t("Save a copy"), .Copy, c) }
         if d.grid { return }
         let e = d.pages[d.at].edit
@@ -152,4 +155,23 @@ fn draw_pdf_grid(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
     let target = if d.hover < count { d.hover } else { d.at }
     plain_row(mut v, "active", "${s.t("Page")} ${target + 1} / $count", "≈ ${s.file_size(app.pdf.size(d.pages))}", c)
+}
+
+fn draw_pdf_date(s: App, mut v: ui.View<Msg>, date: app.pdf.Stamp, c: app.look.Ink) {
+    app.look.wrap(mut v, "date", s.t("Document date"), app.look.BODY, c.word)
+    app.look.wrap(mut v, "shown", date.label(), app.look.BODY, c.primary)
+    app.look.wrap(mut v, "hint", s.t("Sets the PDF creation time in UTC. The vault’s dates stay the same."), app.look.SMALL, c.dim)
+    let names = ["Day", "Month", "Year", "Hour", "Minute"]
+    let values = [app.pdf.pair(date.day.d), app.pdf.pair(date.day.m), "${date.day.y}", app.pdf.pair(date.hour), app.pdf.pair(date.minute)]
+    for i in [2u64, 1, 0, 3, 4] {
+        let name = s.t(names[i])
+        v.row("part-$i", ui.Box { gap: 6.0, align: .Center }) { mut v =>
+            app.look.icon_as(mut v, "less", "− $name", "minus", c.primary, .Button, .Items { msg: .Pdf { action: .Step { part: i.to_u8(), up: false } } }, "", 44.0, app.look.BODY, 0u8, 44.0)
+            v.spacer("left", .Fill, .Fixed { pt: 1.0 })
+            app.look.say(mut v, "value", "$name ${values[i]}", app.look.BODY, ui.FACE_TABULAR_MONO, c.word)
+            v.spacer("right", .Fill, .Fixed { pt: 1.0 })
+            app.look.icon_as(mut v, "more", "+ $name", "plus", c.primary, .Button, .Items { msg: .Pdf { action: .Step { part: i.to_u8(), up: true } } }, "", 44.0, app.look.BODY, 0u8, 44.0)
+        }
+    }
+    pdf_button(s, mut v, "clear", s.t("Clear date"), .ClearDate, c)
 }

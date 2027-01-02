@@ -31,7 +31,7 @@ fn object(mut b: std.bytes.Bytes, mut offsets: Vec<u64>) {
     b.push_str("${offsets.len()} 0 obj\n")
 }
 
-pub fn document(pages: [Page], searchable: bool = true) -> Vec<u8> {
+pub fn document(pages: [Page], searchable: bool = true, date: Option<Stamp> = .None) -> Vec<u8> {
     if pages.is_empty() || pages.len() > 20 || size(pages) > blob.MAX_FILE { return [] }
     let room = size(pages) + 1024 * (1 + pages.len())
     if searchable {
@@ -50,7 +50,9 @@ pub fn document(pages: [Page], searchable: bool = true) -> Vec<u8> {
     b.push_str("<< /Type /Pages /Count ${pages.len()} /Kids [")
     for i in 0..pages.len() { b.push_str("${3 + i * 3} 0 R ") }
     b.push_str("] >>\nendobj\n")
-    let unicode_id = 3 + pages.len() * 3
+    let when = if date is .Some(d) { d.pdf_date() } else { "" }
+    let info_id = 3 + pages.len() * 3
+    let unicode_id = if when.is_empty() { info_id } else { info_id + 1 }
     let font_needed = false
     let blocks: [bool; 256] = [false; 256]
     for p in pages {
@@ -79,6 +81,10 @@ pub fn document(pages: [Page], searchable: bool = true) -> Vec<u8> {
         b.push_bytes(draw.view_of())
         b.push_str("endstream\nendobj\n")
     }
+    if !when.is_empty() {
+        object(mut b, mut offsets)
+        b.push_str("<< /CreationDate ($when) >>\nendobj\n")
+    }
     if font_needed { unicode_font(mut b, mut offsets, blocks) }
     let start = b.len()
     let count = offsets.len() + 1
@@ -88,7 +94,8 @@ pub fn document(pages: [Page], searchable: bool = true) -> Vec<u8> {
         for _ in digits.len()..10 { b.push_byte(48) }
         b.push_str("$digits 00000 n \n")
     }
-    b.push_str("trailer\n<< /Size $count /Root 1 0 R >>\nstartxref\n$start\n%%EOF\n")
+    let info = if when.is_empty() { "" } else { " /Info $info_id 0 R" }
+    b.push_str("trailer\n<< /Size $count /Root 1 0 R${info} >>\nstartxref\n$start\n%%EOF\n")
     std.bytes.Bytes.into_vec(move b)
 }
 
