@@ -6,7 +6,7 @@
 # are the same two unless VULTI_BUNDLE_ID says otherwise; the browsers' host is a desktop's and has no part on a phone.
 # The owner signs what this makes: reports/production/android.md.
 set -eu
-here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; . "$here/lib.sh"; . "$here/tools.sh"
+here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; VB_PACKAGED=yes; export VB_PACKAGED; . "$here/lib.sh"; . "$here/tools.sh"
 mkdir -p "${1:?the folder for the packages}"; out=$(cd "$1" && pwd)
 id=$(vb_id VULTI_ANDROID_ID "" "the application id") || exit 64; name=$(vb_id VULTI_APP_NAME "" "the name people see") || exit 64
 VULTI_BUNDLE_ID=${VULTI_BUNDLE_ID:-$id} VULTI_HOST_NAME=${VULTI_HOST_NAME:-$id.host}; export VULTI_BUNDLE_ID VULTI_HOST_NAME
@@ -30,7 +30,7 @@ mkdir -p "$w/words"; git -C "$words" archive "$VB_PIN_VULTI_SRC" i18n/words | ta
 # The phone's workspace, with in_release's files over the test doors (the build switch), and its one library.
 unset UI_TREE EMULATOR TEST_KEYS TEST_BROWSER APP_ID ABI     # UI_REV is build.sh's: the pinned toolkit (lib.sh vb_toolkit)
 sh "$vb_root/android/ui_shell/workspace.sh" "$w/ws" > "$w/workspace.log" 2>&1 || { tail -20 "$w/workspace.log" >&2; exit 1; }
-(cd "$w/ws" && blood build app --emit cdylib --target android-arm64 -o libapp.so) > "$w/blood.log" 2>&1 || { tail -30 "$w/blood.log" >&2; exit 1; }
+(cd "$w/ws" && blood build app --emit cdylib --target android-arm64 ${VB_PACKAGED:+--strip-blame} -o libapp.so) > "$w/blood.log" 2>&1 || { tail -30 "$w/blood.log" >&2; exit 1; }
 python3 "$vb_root/android/ui_shell/tests/native-library.py" "$w/ws/libapp.so" > "$w/native.log" 2>&1 || { cat "$w/native.log" >&2; exit 1; }
 slug=$(printf %s "$name" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//'); base=$slug-android-$VB_VERSION-arm64-v8a-unsigned
 WORDS=$w/words/i18n/words sh "$vb_root/android/ui_shell/apk.sh" "$w/ws/libapp.so" "$w/pkg/$base.apk" "$w/pkg/$base.aab" > "$w/apk.log" 2>&1 || { tail -20 "$w/apk.log" >&2; exit 1; }

@@ -47,7 +47,7 @@ if [ -n "${VB_PROJECT_ONLY:-}" ]; then
 else
 sh "$root/ios/ui_shell/workspace.sh" "$out/phone"
 sh "$root/ios/ui_shell/check-device.sh" "$out/phone"
-(cd "$out/phone" && blood build app --target ios-arm64 --emit staticlib --emit-header "$out/phone/BloodApp.h" -o "$out/phone/libapp.a")
+(cd "$out/phone" && blood build app --target ios-arm64 ${VB_PACKAGED:+--strip-blame} --emit staticlib --emit-header "$out/phone/BloodApp.h" -o "$out/phone/libapp.a")
 python3 "$root/checks/notices/parts.py" linked ios "$out/phone/libapp.a"
 sh "$root/ios/ext/build.sh" device "$out/ioext"
 fi

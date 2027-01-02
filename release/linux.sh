@@ -3,7 +3,7 @@
 # Needs: the pinned blood on the path with BLOOD_SRC and BLOOD_STD_STORE (release/README.md), clang, dpkg-dev, rpm, fakeroot, patchelf, desktop-file-utils,
 # Wayland, xcb and xkbcommon headers; for arm64 also an aarch64 sysroot and binutils.
 set -eu
-here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; . "$here/lib.sh"; . "$here/tools.sh"
+here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; VB_PACKAGED=yes; export VB_PACKAGED; . "$here/lib.sh"; . "$here/tools.sh"
 arch=${1:?amd64 or arm64}; mkdir -p "${2:?the folder for the packages}"; out=$(cd "$2" && pwd)
 case $arch in amd64) wgpu=AMD64 ;; arm64) wgpu=ARM64; vb_die "arm64: the Linux scripts build for x86-64 alone so far (linux/ui_shell/build.sh: BLOOD_CPU, host strip and objdump)" ;; *) vb_die "ARCH is $arch" ;; esac
 w=$out/work; rm -rf "$w"; mkdir -p "$w/res" "$w/wgpu"

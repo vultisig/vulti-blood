@@ -31,7 +31,7 @@ mkdir -p "$out"; out=$(cd "$out" && pwd); src=$(mktemp -d "$out/src.XXXXXX"); tr
 
 mkdir "$src/ext" "$src/helpers"; cp -R "$root/blood/ext/safari" "$src/ext/"; cp -R "$root/blood/helpers/relay" "$src/helpers/"
 echo 'Workspace { members: ["helpers/relay", "ext/safari"] }' > "$src/workspace.blood"
-(cd "$src" && blood test safari && blood build safari --release --opt z --emit staticlib --rt-prefix vulti_safari --emit-header vulti_safari.h -o libvulti_safari.a)
+(cd "$src" && blood test safari && blood build safari --release ${VB_PACKAGED:+--strip-blame} --opt z --emit staticlib --rt-prefix vulti_safari --emit-header vulti_safari.h -o libvulti_safari.a)
 python3 -I "$shell/extension/own.py" make "$browser" "$src/own"
 # Without node the comments stay in: larger, and the same program.
 if command -v node > /dev/null; then node --expose-internals "$here/browser/slim.mjs" "$src/own" "$src/browser"; else cp -R "$src/own" "$src/browser"; fi

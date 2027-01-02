@@ -5,7 +5,7 @@ Every file of every PATH is searched, packages inside packages too (zip, apk, aa
 installer's LZMA, a Mac's disk image, and zlib streams of 1 KiB or more), for each needle of release/forbidden.tsv that is for PLATFORM, as ASCII and as UTF-16LE.
 Then what only the package's own form can say: an Android manifest that can be debugged or is a test's, a version that
 is not release/version's or an application id that is a test build's (an APK through aapt2 of ANDROID_HOME, a bundle through VB_BUNDLETOOL), an Apple
-bundle with get-task-allow, a Mac app's names, groups, programs, signatures and entitlements (mac.py), a look that is not the name's (worn.py), a watch app's own names, slices, files and notices (watchos.py; PLATFORM watch, or watch-released
+bundle with get-task-allow, a Mac app's names, groups, programs, signatures and entitlements (mac.py), a look that is not the name's (worn.py), the crash text in a program, a watch app's own names, slices, files and notices (watchos.py; PLATFORM watch, or watch-released
 for 26.9's own carried by our iPhone app; PATH its .app or what holds it; VB_TRIAL=upgrade: the rehearsal's).
 
 Exit 0: none found. 1: something found, each printed with the file it is in. 2: it could not look.
@@ -59,6 +59,8 @@ class Look:
         for v in self.wanted:
             if v.encode() in b or v.encode("utf-16-le") in b: self.names_seen.add(v)
         last = re.split(r"[/!]", name)[-1]
+        # What a trap would say: file and line of every place that can trap. The apps say it nowhere, and it is a tenth of a program (decision 116): `--strip-blame`.
+        if self.platform != "gate" and b"\0" in b[:4096] and (n := len(re.findall(rb"[a-z0-9_]\.blood:[0-9]", b))): self.faults.append(f"{name}: has the crash text, {n} places (VB_PACKAGED, release/lib.sh)")
         if last == "THIRD-PARTY-NOTICES.md" and len(b) > 1000: self.noticed.add(name.split("!")[0])
         if name.endswith("/share/vulti-blood/version"): self.says.append((name, b.decode("utf-8", "replace").strip()))
         # How the two helpers are signed and known to the app's sockets in every build (release/mac.py): no name that a person meets. A program keeps its texts with nothing between them.
