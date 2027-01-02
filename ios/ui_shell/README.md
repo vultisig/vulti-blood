@@ -192,8 +192,10 @@ from a previous process. Cleanup never targets a destination in Files.
 A simulator launched with VB_SCRIPT and the headless walk retain the
 recorded save so their later choose steps can find it. Outside those
 fixtures, unsupported requests fail and persistent preferences use the
-shared file-backed settings. Moving an external document to Trash still
-needs a live iOS adapter.
+shared file-backed settings. A list of passwords that was exported or
+imported can be deleted: the picker's right to that one file is kept in
+memory as a bookmark (`document_right`, `phone_media.delete`) until no page
+speaks of it, and the file is gone for good, not in Recently Deleted.
 
 Run check/sheets.sh with the path of a fresh iOS assembly. On December
 29 the Linux synthetic suite passed 37 tests in debug and release on
