@@ -6,6 +6,12 @@
   ct.py read PROGRAM REPORT NM [ACCEPTED]      the report by function of the core. ACCEPTED: lines "function  why", or "function@N  why" for no more than N instructions of it; a function that differs and
                                                is not there ends this with 1."""
 import bisect, collections, os, re, subprocess, sys
+HELPERS = r"__aeabi_(?:u?ldivmod|u?idivmod|u?idiv|mem(?:cpy|clr|set|move)[48]?)|__u?divmoddi4"     # judged by who calls them, on 32 bits (calls.c)
+if sys.argv[1] == "sites":                                                                             # ct.py sites OBJDUMP PROGRAM: where they are called from
+    for l in subprocess.run([sys.argv[2], "-d", "--no-show-raw-insn", sys.argv[3]], capture_output=True, text=True).stdout.splitlines():
+        m = re.match(rf"\s*([0-9a-f]+):\s+bl?x?\w*\s.*<(?:{HELPERS})>", l)
+        if m: print(m[1])
+    sys.exit()
 if sys.argv[1] == "driver":
     s = open(sys.argv[2]).read()
     def put(was, now, times=1):
@@ -63,8 +69,14 @@ for l in subprocess.run([nm, "-n", program], capture_output=True, text=True).std
         if f[2] == "__executable_start": base = int(f[0], 16)
         if f[1] in "tT" and not f[2].startswith("$"): syms.append((int(f[0], 16), f[2]))
 if base is None: sys.exit("ct: no __executable_start")
+# The linker's jumps to the C library have no name of their own: they would pass for whatever function stands last before them.
+objdump = nm.replace("llvm-nm", "llvm-objdump"); readelf = nm.replace("llvm-nm", "llvm-readelf")
+plt = next(((int(f[3], 16), int(f[5], 16)) for f in (re.sub(r"\[ *", "[", l).split() for l in subprocess.run([readelf, "-SW", program], capture_output=True, text=True).stdout.splitlines()) if len(f) > 5 and f[1] == ".plt"), (0, 0))
+jumps = [re.sub(r"(@\S*)?( \+ \w+)?$", "", l.rstrip()).split()[-1] for l in subprocess.run([readelf, "-rW", program], capture_output=True, text=True).stdout.splitlines() if "JUMP_SLOT" in l]
+head = 32      # both processors' first entry, which binds the others
 at = [a for a, _ in syms]
 def name(off):
+    if plt[0] <= base + off < plt[0] + plt[1]: i = (base + off - plt[0] - head) // 16; return "jump to " + jumps[i] if 0 <= i < len(jumps) else "jump"
     i = bisect.bisect_right(at, base + off) - 1; s = syms[i][1] if i >= 0 else "?"
     s = re.sub(r"\$[0-9a-f]{16,}.*$", "", s); return s.removeprefix("blood$")
 kinds, runs, other, third, found, late = 0, 0, 0, 0, collections.defaultdict(lambda: [set(), set(), set()]), ""
@@ -78,7 +90,20 @@ for l in open(report):
     elif f[0] == "not": late = l.strip()
     else: found[name(int(f[1], 16))][f[0] == "place"].add(int(f[1], 16)); found[name(int(f[1], 16))][2].add(k)
 print(f"{runs} calls of {kinds} kinds, {other} of them not as the first of their kind, {third} as neither of its first two{'; ' + late if late else ''}")
-ok = {l.split()[0]: l.split(None, 1)[1].strip() for l in open(sys.argv[5]) if l.strip() and not l.startswith("#")} if len(sys.argv) > 5 else {}
+# A helper's callers in the place of the helper: those from which it was called unequally often; and every caller of a division.
+called = os.environ.get("CT_CALLS")
+if called:
+    for h in [h for h in found if re.fullmatch(HELPERS, h)]: del found[h]
+    to = {}
+    for l in subprocess.run([objdump, "-d", "--no-show-raw-insn", program], capture_output=True, text=True).stdout.splitlines():
+        m = re.match(rf"\s*([0-9a-f]+):\s+bl?x?\w*\s.*<({HELPERS})>", l)
+        if m: to[int(m[1], 16) - base] = m[2]
+    for l in open(called):
+        f = l.split()
+        if f[:1] not in (["varies"], ["site"]) or f[3] != only: continue
+        h = to[int(f[1], 16)]
+        if (f[0] == "varies" or "div" in h) and not re.fullmatch(HELPERS, name(int(f[1], 16))): found[f"{h} from {name(int(f[1], 16))}"][0].add(int(f[1], 16))
+ok = {l.split("  ", 1)[0]: l.split("  ", 1)[1].strip() for l in open(sys.argv[5]) if l.strip() and not l.startswith("#")} if len(sys.argv) > 5 else {}
 bad = 0
 for n, (c, p, ks) in sorted(found.items(), key=lambda x: -len(x[1][0]) - len(x[1][1])):
     why = next((w for a, w in ok.items() if re.fullmatch(a.split('@')[0], n) and len(c) + len(p) <= int((a + '@999999').split('@')[1])), None); bad += why is None

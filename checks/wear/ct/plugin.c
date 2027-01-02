@@ -12,7 +12,7 @@
 #include <string.h>
 QEMU_PLUGIN_EXPORT int qemu_plugin_version = QEMU_PLUGIN_VERSION;
 enum { KINDS = 8192, UNIT = 2 };
-static uint64_t lo, hi, sp, n; static int on; static uint64_t kind;
+static uint64_t lo, hi, sp, n, passed = ~0ull; static int on; static uint64_t kind;
 static uint64_t *count, *place; static uint32_t *touched; static uint64_t touches;
 typedef struct { uint32_t at; uint8_t differs; uint64_t count, place; } One;                  /* an instruction that ran */
 static struct { uint64_t kind, runs, other; One *all; uint64_t n; } K[KINDS]; static int kinds, full;
@@ -30,6 +30,7 @@ static void block(qemu_plugin_id_t id, struct qemu_plugin_tb *tb) {
         if (pc < lo || pc >= hi) continue;
         void *who = (void *)(uintptr_t)((pc - lo) / UNIT);
         qemu_plugin_register_vcpu_insn_exec_cb(x, ran, QEMU_PLUGIN_CB_NO_REGS, who);
+        if (pc - lo == passed) continue;      /* CT_PASS: one instruction whose address is known to follow something public */
         qemu_plugin_register_vcpu_mem_cb(x, memory, QEMU_PLUGIN_CB_NO_REGS, QEMU_PLUGIN_MEM_RW, who);
     }
 }
@@ -69,7 +70,7 @@ static void ended(void) {
 static void asked(qemu_plugin_id_t id, unsigned cpu, int64_t num, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7, uint64_t a8) {
     (void)id; (void)cpu; (void)num; (void)a5; (void)a6; (void)a7; (void)a8;
     if ((uint32_t)a1 == 4300 && !lo) { hi = a3; sp = a4; n = (a3 - a2) / UNIT + 1; count = calloc(n, 8); place = calloc(n, 8); touched = malloc(n * 4); extra = calloc(n, 1); lo = a2; }
-    else if ((uint32_t)a1 == 4301) { clear(); kind = a2; on = 1; }
+    else if ((uint32_t)a1 == 4301) { clear(); kind = a2 & 0x3ffffffffull /* a 32-bit program's comes with its sign: then it would look like a SECOND */; on = 1; }
     else if ((uint32_t)a1 == 4302 && on) ended();
 }
 static void done(qemu_plugin_id_t id, void *p) {
@@ -83,6 +84,7 @@ static void done(qemu_plugin_id_t id, void *p) {
 }
 QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id, const qemu_info_t *info, int argc, char **argv) {
     (void)info; (void)argc; (void)argv; if (!getenv("CT_OUT")) return 1;
+    if (getenv("CT_PASS")) passed = strtoull(getenv("CT_PASS"), 0, 16);
     qemu_plugin_register_vcpu_tb_trans_cb(id, block); qemu_plugin_register_vcpu_syscall_cb(id, asked); qemu_plugin_register_atexit_cb(id, done, 0);
     return 0;
 }

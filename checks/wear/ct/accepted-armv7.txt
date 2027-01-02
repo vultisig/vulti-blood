@@ -1,0 +1,11 @@
+# What may differ on armeabi-v7a beside accepted.txt: the 32-bit half alone. Traced on 2 January 2027 from each call to its source, and taken by the security session.
+# A helper of the compiler's stands with who calls it, so that a new caller is not covered: every caller of a division, and of the copies those that call unequally often.
+__aeabi_uldivmod from std\.rt\.buf_(regrow_u8_val|regrow_empty_miss|copy_val_aligned)  64-bit division in software: a block's size by an item's
+__aeabi_uldivmod from vulti_mac_mac\.wire\.In\.count  the same: the bytes left in the input by a constant
+vulti_mac_pairing\.Responder\.respond_.*@10  the loop over the pinned phones, counted in two words: the number of pins
+vulti_mac_key_shares\.(p256|p384)\.decode@1  a table of jumps by the first byte of a public point, its parity
+# Copies and wipes of constant lengths; what differs is how many:
+__aeabi_mem(cpy|clr)8 from vulti_mac_vault\.pqid\.mldsa\.(sign|sample_in_ball|keccak4|absorb4)  the tries of ML-DSA's signature, which the standard has so
+__aeabi_memclr8 from std\.crypto\.KeccakSponge\.wipe  the hashing of those tries
+__aeabi_memclr8 from vulti_mac_vault\.seal3\.mlkem\.keccak4  the public matrix, as in accepted.txt
+__aeabi_memcpy8 from vulti_mac_key_shares\.s384\.Points\.insert  members in the order of their ids, as in accepted.txt

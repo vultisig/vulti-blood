@@ -16,3 +16,5 @@ vulti_mac_key_shares\.s384\.Points\.insert    members in the order of their ids
 vulti_mac_pairing\.Responder\.respond_.*@8    the loop over the pinned phones, and nothing more of this function, which holds secrets: read
 vulti_mac_key_shares\.c256\.alike             called there: two public keys
 vulti_mac_vault\.pqid\.PqPublic\.verify_in    the other side's signature
+# The linker's jumps to the C library, by how often they are taken, as the functions above that take them:
+jump to (malloc|calloc|realloc|free|posix_memalign|aligned_alloc|memcpy|memmove|memset|__tls_get_addr|pthread_\w+|syscall)  the allocator's and the copies' own
