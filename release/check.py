@@ -44,7 +44,7 @@ def version():
 CARRIED = {"mac": ("NAME", "ID", "SHARED", "KEYS", "SERVICE", "SAFARI", "HOST"), "ios": ("NAME", "PHONE_ID", "PHONE_KEYS", "PHONE_SHARED", "PHONE_GROUP"), "android": ("ID",), "windows": ("ID", "HOST"), "gate": ("NAME", "ID", "SHARED", "HOST")}
 
 
-KEEPS = ("gate", "wear")      # may have the crash text: the gate looks at the compiler's own text; the Wear app for 27.8 alone (release/wear.sh says why)
+KEEPS = ("gate", "wear", "web")      # may have the crash text: the gate looks at the compiler's own text; the Wear app and the web app for 27.8 alone (release/wear.sh, wasm.sh say why)
 
 
 class Look:
@@ -232,7 +232,7 @@ class Look:
             if said.get("std_sources") != pins["BLOOD_STD_SOURCES"]: self.faults.append(f"{p}: the std is not the pinned compiler's own ({said.get('std_sources', 'not said')[:40]})")
             elif said.get("host") == "Linux x86_64" and said["std"] != pins["BLOOD_STD_KEY"]: self.faults.append(f"{p}: another compiler than the pinned one built the std store ({said['std'][:40]})")
         # A program for the web or for a watch has the text's own mark nowhere, with the text and without it: what it was built with has to say so.
-        if "blood" in said and said.get("crash_text") != ("in it" if self.platform == "wear" else "none"): self.faults.append(f"{p}: crash text: {said.get('crash_text', 'not said')} (release/lib.sh)")
+        if "blood" in said and said.get("crash_text") != ("in it" if self.platform in ("wear", "web") else "none"): self.faults.append(f"{p}: crash text: {said.get('crash_text', 'not said')} (release/lib.sh)")
         if "toolkit" in said and not os.environ.get("VB_REHEARSAL") and said["toolkit"] != pins["BLOOD_UI"]: self.faults.append(f"{p}: the toolkit is not the pinned one ({said['toolkit'][:50]})")
         # The C compilers, linkers and other tools the platform's script named (lib.sh vb_made_by): each one's bytes are some pin's.
         sums = {v for k, v in pins.items() if k.endswith("_SHA256")}

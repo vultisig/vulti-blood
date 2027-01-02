@@ -30,8 +30,8 @@ def told(name, b, want):
 
 for name, pack in (("vulti-ui", bytes), ("app.apk", zipped), ("agent.tar.gz", tarred), ("data.xz", lzma.compress)): told(name, pack(WITH), True); told(name, pack(WITHOUT), False)
 told("THIRD-PARTY-NOTICES.md", WORDS, False)
-# The word of BUILT-WITH, which alone tells for a web program: none wanted, and "in it" for the Wear app of 27.8.
-for kind, word, bad_ in (("web", "none", False), ("web", "in it", True), ("web", None, True), ("linux", "in it", True), ("wear", "in it", False), ("wear", "none", True)):
+# The word of BUILT-WITH, which alone tells for a web program: none wanted, and "in it" for the Wear app and the web app of 27.8.
+for kind, word, bad_ in (("web", "none", True), ("web", "in it", False), ("web", None, True), ("linux", "none", False), ("linux", "in it", True), ("wear", "in it", False), ("wear", "none", True)):
     with tempfile.TemporaryDirectory() as d:
         x = Path(d) / "x"; x.write_bytes(WITHOUT); f = Path(d) / "BUILT-WITH"; f.write_text("blood=x\n" + (f"crash_text={word}\n" if word else "")); t = subprocess.run([sys.executable, str(root / "release/check.py"), kind, str(f), str(x)], capture_output=True, text=True).stdout
     ok = ("BUILT-WITH: crash text" in t) == bad_; bad += not ok; print("ok   " if ok else "WRONG", kind, "says", word, "" if ok else t[-300:])
@@ -45,6 +45,6 @@ for s in SCRIPTS:
             c = m.group(0)
             if "--emit ir" in c or "--emit staticlib,ir" in c or "--symbols" in c or "`" in c or "BLOOD_STD_STORE" in l: continue
             if "--strip-blame" not in c: bad += 1; print(f"WRONG {s}:{n}: packages, and keeps the crash text: {c[:100]}")
-for s in "linux windows android wasm mac".split():      # wear: from 27.9 (release/wear.sh)
+for s in "linux windows android mac".split():      # wear and wasm: from 27.9 (release/wear.sh, wasm.sh)
     if "VB_PACKAGED=yes; export VB_PACKAGED" not in (root / f"release/{s}.sh").read_text(): bad += 1; print(f"WRONG release/{s}.sh does not set VB_PACKAGED")
 print(f"{bad} wrong"); sys.exit(bad > 0)
