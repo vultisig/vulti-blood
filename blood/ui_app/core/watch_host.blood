@@ -24,6 +24,8 @@ const WATCH_TIME: i32 = 24
 /// What this phone's radio saw of the nearby check, for the page alone; the watch decides. `[1, cm, little endian, 2 bytes]`: a distance; `[2]`: Nearby
 /// Interaction is not allowed; `[3]`: Bluetooth is off, or not allowed. `[4]`: the notice has reached the watch.
 const WATCH_SAW: i32 = 28
+/// Android's alone, while a page looks (`app.system.looks_for_watch`): `[1]` Android itself holds a connection to the paired watch now, whoever opened it; `[0]` none that it tells of.
+const WATCH_HOLDS: i32 = 29
 /// `SystemLink.maxMessage`
 const WATCH_MOST: u64 = 60000
 /// How often the files say who the co-signers are while a session may be open (ms).
@@ -52,6 +54,12 @@ struct Watch {
     phone: Vec<app.wrist.Phone> = []
     reachable: bool = false, paired: bool = false, installed: bool = false, connecting: bool = false
     trouble: u8 = 0
+    /// The bits of the last `WATCH_STATE`.
+    stood: u8 = 0
+    /// `WATCH_HOLDS`.
+    holds: bool = false
+    /// "Connect" was pressed: the system's part looks for the link once more, at once, and takes this away.
+    anew: bool = false
     /// What the engine was told last: both apps are in front.
     here: bool = false
     /// The mark of the vault in front, as the engine has it, and when the files are to be read again; 0: they are up to date.
@@ -109,7 +117,7 @@ layer WatchOwn: app.wrist.Own needs { app.device.Keys } {
     fn sign(message: [u8]) -> Vec<u8> { app.device.Keys.sign(message) }
 }
 
-fn is_watch(what: i32) -> bool { (what >= WATCH_STATE && what <= WATCH_TIME) || what == WATCH_SAW }
+fn is_watch(what: i32) -> bool { (what >= WATCH_STATE && what <= WATCH_TIME) || what == WATCH_SAW || what == WATCH_HOLDS }
 
 /// The app ends.
 fn Watch.wipe(mut w: Watch) {
@@ -124,17 +132,22 @@ fn Watch.heard(mut w: Watch, what: i32, bytes: [u8], visible: bool, now: u64) ne
     if what == WATCH_STATE {
         if bytes.is_empty() { return }
         if w.phone.is_empty() { w.phone.push(app.wrist.Phone.new(app.link.clean(std.text.from_utf8_lossy(bytes[1..])), WATCH_MOST)) }
+        let was = w.stood
         w.reachable = bytes[0] & 1 != 0
         w.paired = bytes[0] & 2 != 0
         w.installed = bytes[0] & 4 != 0
         w.connecting = bytes[0] & 8 != 0
         w.trouble = bytes[0] & 112
+        // A page that says how it stands is looked at again.
+        w.stood = bytes[0]
+        if was != w.stood { w.moved = true }
         w.phone[0].simulated = bytes[0] & 128 != 0
         w.phone[0].asleep = w.stands && w.called()
         // Told on each change, as `watchReach` does: what waits for the watch is said again.
         w.stand(visible, true)
         return
     }
+    if what == WATCH_HOLDS { let holds = bytes.len() == 1 && bytes[0] == 1; if holds != w.holds { w.holds = holds; w.moved = true }; return }
     if w.phone.is_empty() { return }
     provide { WatchOwn } {
         match what {

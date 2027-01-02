@@ -1086,9 +1086,13 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         .Failed { why } if app.system.can_ask_again(s) => notice(s, mut v, "xmark.circle.fill", why, "", "Ask again", true, .System { msg: .Watch { msg: .Add } }, "Done", .Done, c),
         .Failed { why } => notice(s, mut v, "xmark.circle.fill", why, "", "Done", true, .Done, "", .Done, c),
         .Hosting => draw_code_for(s, mut v, "Scan with your other device", c),
-        .Finished { title, hint } => if app.system.former(s) is .Some(r) {
-            let asks = s.words.with("{0} was this phone's watch before. Is this the same one, reset?", [r.name.clone()])
-            notice(s, mut v, "checkmark.circle.fill", title, "$hint\n$asks", "Done", true, .Done, s.t("Yes"), .System { msg: .AskReset { id: r.id } }, c)
-        } else { notice(s, mut v, "checkmark.circle.fill", title, hint, "Done", true, .Done, "", .Done, c) },
+        // One line beneath it at the most: what is still to be done on the watch, else what it does; and nothing where its person is asked if it is the one from before.
+        .Finished { title, hint } => {
+            let line = if app.system.says_alerts_off(s) { s.t("On your watch, allow notifications to be asked there") } else { hint.clone() }
+            if app.system.former(s) is .Some(r) {
+                let asks = s.words.with("{0} added. Was it reset?", [app.system.added_name(s)])
+                notice(s, mut v, "checkmark.circle.fill", asks, if app.system.says_alerts_off(s) { line } else { "" }, "Done", true, .Done, "Yes, remove the old one", .System { msg: .AskReset { id: r.id } }, c)
+            } else { notice(s, mut v, "checkmark.circle.fill", title, line, "Done", true, .Done, "", .Done, c) }
+        },
     }
 }

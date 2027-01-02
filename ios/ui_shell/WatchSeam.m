@@ -384,5 +384,7 @@ void vulti_ios_watch_call(bool code, const uint8_t *number, size_t n) { later(nu
 void vulti_ios_watch_call_over(bool answered) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one callOver:answered]; }); }
 /// Milliseconds and how far an unlock came, no more than that (watch_laps.blood). At `info` the system keeps it in memory and writes no file.
 void vulti_ios_watch_times(const uint8_t *line, size_t n) { os_log_info(OS_LOG_DEFAULT, "%{public}.*s", (int)n, (const char *)line); }
+/// Somebody pressed Connect: how it stands is said again, with the time in which the watch may still come.
+void vulti_ios_watch_anew(void) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one comes]; [VBWatch.one state]; }); }
 void vulti_ios_watch_wait(uint64_t ms) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one wait:ms]; }); }
 void vulti_ios_bluetooth(void) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one bluetooth]; }); }

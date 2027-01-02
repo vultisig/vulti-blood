@@ -18,14 +18,16 @@ pub struct OwnKeys {
     lost: bool = false
     /// There is a vault that nothing here can open (`Stopped`): no key is made, no vault is offered, and one page says so.
     stop: Stopped = .No
+    /// "Restore a backup" was pressed: once this device has begun anew, it asks for the picture key that opens one.
+    restores: bool = false
     /// One of them is not in the Secure Enclave.
     software: bool = false
 }
 
-/// `Key`: the key that finds it is gone. `Elsewhere`: it lies in these folders, which this build does not call its own. `Gone`: a vault was here (`app.places.HAD`)
+/// `Key`: the key that finds it is gone. `Lock`: and that alone (`App.lock_gone`). `Elsewhere`: it lies in these folders, which this build does not call its own. `Gone`: a vault was here (`app.places.HAD`)
 /// or the system says that the app was updated, and neither what it kept nor its keys are here. `Unread`: the main vault's file could not be read, at this start
 /// and at one before.
-@derive(Eq, Show) pub enum Stopped { No, Key, Elsewhere { folders: Vec<str> }, Gone, Unread }
+@derive(Eq, Show) pub enum Stopped { No, Key, Lock, Elsewhere { folders: Vec<str> }, Gone, Unread }
 
 /// `IdentityCheck.Result`: this device's key beside the one its other devices know it by.
 @derive(Copy, Eq, Show) pub enum Known { Same, KeyChanged, PqChanged }
@@ -96,7 +98,11 @@ fn App.keys_found(mut s: App, make: bool, found: app.device.Loaded, known: Known
     // Nor where this device has another vault: the page would shut that one off, and its way out would set both aside. The home says it, and leads to the other.
     let again = stop == .No && !make && s.main_unread == .Again && s.main_apart && s.vaults.other == 0 && !s.route.other && !(found is .Unavailable { .. })
     if again { s.own.stop = .Unread; s.own.trouble = ""; s.own.lost = false; s.error = ""; s.sheet = .None; s.version_up(); return }
-    if stop != .No { s.own.stop = stop.clone(); s.own.trouble = ""; s.own.lost = false; s.sheet = .None; s.version_up(); return }
+    if stop != .No {
+        // Another build, or a store that was emptied, lacks the others too.
+        let lock = stop == .Key && found == .Lost { missing: [app.device.QUICK_LOST.clone()] }
+        s.own.stop = if lock { .Lock } else { stop.clone() }; s.own.trouble = ""; s.own.lost = false; s.sheet = .None; s.version_up(); return
+    }
     let anew = s.own.stop != .No
     match found {
         .Unavailable { .. } => if anew { s.own.trouble = ANEW_REFUSED.clone() } else if make { s.own.trouble = KEY_UNWRITTEN.clone() } else if s.own.wait { s.own.again_at = s.now + 2; s.own.waiting = s.todo.len(); return }
@@ -141,6 +147,10 @@ fn draw_trouble(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 // Texts of ours: the released apps have no such page.
 const SHUT: str = "There is a vault on this device that Vulti can't open"
 const SHUT_KEY: str = "The key this device opens it with is missing. Nothing was changed. If you installed another version of Vulti over this one, put the one before back: it may still open it."
+const SHUT_LOCK: str = "This phone's screen lock was turned off, and Android removed the key that opened your vault here. Add this phone again from another device, or restore a backup with your picture key."
+const RESTORES: str = "Restore a backup"
+/// On the Devices page of a vault that has nothing else: what the page above would say.
+const LOCK_KEEPS: str = "Turning off this phone's screen lock locks you out of this vault. Save a backup."
 const SHUT_PLACE: str = "It lies in the folder “{0}”, where another version of Vulti kept it. Nothing was changed. Put that version back to open it."
 const LOST_ALL: str = "What Vulti kept on this device is not here"
 const LOST_ALL_SAID: str = "Neither its files nor its keys are where this version looks for them. Nothing was changed. If you had a vault on this device, put the version before back: it may still open it."
@@ -148,16 +158,22 @@ const ANEW: str = "Start anew on this device"
 const ANEW_SAID: str = "This device then has no vault until you add one. The files of the old one stay on it, and Vulti doesn't read them again."
 const ANEW_REFUSED: str = "The old files could not all be moved out of the way. None was deleted. Try again."
 
+/// Android deletes the key that asks for the person as soon as its screen lock is turned off, and leaves this app's others. No other system does.
+fn App.lock_gone(s: App) -> bool { s.words.os == .Android && s.own.stop == .Lock }
+/// Whether the open vault is lost with this phone's screen lock: on no other device, and no backup of it was ever saved.
+fn App.lock_keeps(s: App) -> bool { s.words.os == .Android && s.alone_here() && app.backup.kept(s.open.stored).mark.is_none() }
+
 /// The only page there is, while a vault is here that nothing opens.
 fn draw_stopped(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     scroll_middle(mut v, "stopped", 14.0, 28.0, { mut v =>
         app.look.middle(mut v, "shut", s.t(if s.own.stop == .Gone { LOST_ALL } else { SHUT }), app.look.TITLE, ui.FACE_BOLD, c.word)
         v.describe_heading()
-        let why = match s.own.stop { .Elsewhere { folders } => s.words.with(SHUT_PLACE, [std.text.join(folders, "”, “")]), .Gone => s.t(LOST_ALL_SAID), .Unread => s.t(app.stored.MAIN_UNREAD), _ => s.t(SHUT_KEY) }
+        let why = match s.own.stop { .Elsewhere { folders } => s.words.with(SHUT_PLACE, [std.text.join(folders, "”, “")]), .Gone => s.t(LOST_ALL_SAID), .Unread => s.t(app.stored.MAIN_UNREAD), .Lock if s.lock_gone() => s.t(SHUT_LOCK), _ => s.t(SHUT_KEY) }
         app.look.middle(mut v, "why", why, app.look.BODY, ui.FACE_REGULAR, c.soft)
         if s.own.trouble == ANEW_REFUSED { app.look.middle(mut v, "no", s.t(ANEW_REFUSED), app.look.BODY, ui.FACE_REGULAR, c.error) }
         if !s.words.os.phone() { app.look.button(mut v, "quit", s.t("Quit Vulti"), .Primary, true, c, .Quit) }
-        app.look.button(mut v, "anew", s.t(ANEW), .Quiet, !s.is_running("keys"), c, .AskAnew)
+        if s.lock_gone() { app.look.button(mut v, "restore", s.t(RESTORES), .Primary, !s.is_running("keys"), c, .AskAnew { restore: true }) }
+        app.look.button(mut v, "anew", s.t(if s.lock_gone() { "Start anew" } else { ANEW }), .Quiet, !s.is_running("keys"), c, .AskAnew { restore: false })
     }, if s.words.os.phone() { s.h } else { 0.0 })
 }
 
