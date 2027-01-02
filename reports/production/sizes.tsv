@@ -37,3 +37,9 @@ released	vulti-agent linux-x64 .tar.gz	installed	59080030	the same; the Java run
 27.6	web .zip	program	10263906
 27.6	extension chrome .zip	package	100677
 27.6	extension firefox .xpi	package	100760
+27.8	vulti-agent linux-x64 .tar.gz	package	2620316	a trial, not for use yet
+27.8	vulti-agent linux-x64 .tar.gz	installed	5212004
+27.8	vulti-agent linux-x64 .tar.gz	program	5187936
+27.8	vulti-agent linux-arm64 .tar.gz	package	2532912	a trial, not for use yet
+27.8	vulti-agent linux-arm64 .tar.gz	installed	4399364
+27.8	vulti-agent linux-arm64 .tar.gz	program	4375296

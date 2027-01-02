@@ -1,7 +1,7 @@
 #!/bin/sh
 # release/agent.sh ARCH OUT      vulti-agent for an AI agent's own server, as the released one ships it: vulti-agent-linux-ARCH.tar.gz with one folder, vulti-agent/, and the
 # program at bin/vulti-agent (blood/ui_app/screens/d_setup.blood tells people that path). ARCH x64 or arm64. Called by release/build.sh.
-# One file and the licences: no Java, no library beside it. NOT SHIPPABLE YET: reports/production/agent.md says what is missing.
+# One file and the licences: no Java, no library beside it. NOT SHIPPABLE YET (reports/production/agent.md).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); vb_root=$(cd "$here/.." && pwd); VB_PACKAGED=yes; export VB_PACKAGED; . "$here/lib.sh"; . "$here/tools.sh"
 arch=${1:?x64 or arm64}; mkdir -p "${2:?the folder for the package}"; out=$(cd "$2" && pwd); w=$out/work; rm -rf "$w"; mkdir -p "$w/pack/vulti-agent/bin"
