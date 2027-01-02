@@ -205,8 +205,23 @@ member: the vault is written though nothing was taken~app/core/auto.blood~s/^   
 member: any number may wait~app/core/share.blood~s/hers >= HELD_MOST/false/~changes that wait for their logins
 member: by both libraries though nobody waits~app/core/auto.blood~s/app.link.Link.single(if ms != SEEK\[0\].1 { often } else { none })/app.link.Link.single(none)/~a member dials the owner's devices when it matters
 ended: nobody notes who was a member~app/saves.blood~s/^        app.auto.note_ended(.*$//~a member that was away as it was removed is told
-ended: a locked device does not note it~app/core/auto.blood~s/if all.is_empty() { k.drop(app.ended.FIELD) } else { .* }$/()/~a member that was away as it was removed is told
-ended: what was noted while locked is lost at the unlock~app/core/auto.blood~s/^        for e in app.ended.beside(k) { had.push(e.clone()) }$//~a member that was away as it was removed is told
+ended: one that is in no list any more counts as ended~app/core/auto.blood~s/let all = app.ended.still(unanswered(s, app.ended.beside(k)), .*$/let all: Vec<app.ended.Ended> = []; let next = app.ended.kept(m.raws("members")); for x in app.ended.kept(k.raws("members")) { if !next.any({ y => y.0 == x.0 }) { all.push(app.ended.Ended { id: x.0.clone(), identity: x.1.clone(), at: s.now }) } }/~a member that was away as it was removed is told
+ended: an empty list is said before there is one~app/core/auto.blood~s/^    if !s.sharing.kept_members.is_empty() {$/    if s.sharing.kept_members.is_empty() { m.raw("members", std.bytes.of_str("[]")) } else {/~a device that was opened a moment ago says who
+ended: without the record's word~app/core/ended.blood~s/^        for x in ends { if x.0 == b.0 { out.push(Ended { id: b.0.clone(), identity: b.1.clone(), at: std.num.min(x.1, now) }); break } }$/        out.push(Ended { id: b.0.clone(), identity: b.1.clone(), at: now })/~who was a member: for ninety days
+ended: what the record does not say stays noted~app/core/ended.blood~s/^    out.retain { e => ends.any.*$//~who was a member: for ninety days
+ended: a member by the record is ended~app/core/ended.blood~s/ \&\& !among(members(c), id, identity) } else/ } else/~who was a member: for ninety days
+ended: an id that the record never had is told so~app/core/auto.blood~s/if app.ended.is(s.open.contents, id, r.pin) { r.ch/if true { r.ch/~one that was removed and shared with anew
+apart: one word takes all~app/core/auto.blood~s/if x.ended == 0 { app.joined.said_ended(mut s); bye(mut r); return }//~a member that is told once that it is none
+apart: Get finds it~app/core/member.blood~s/if is_aside() { "\$DIR\/none.bin" } else { STORE.clone() }/STORE.clone()/~a member that is told once that it is none
+apart: what was saved for them is found~app/core/member.blood~s/ if is_aside() { return out };//~a member that is told once that it is none
+apart: a package that waits is taken~app/core/member.blood~s/^    if is_aside() { return false }$//~a member that is told once that it is none
+apart: it counts as a member~app/core/member.blood~s/if x.ended == 0 { .Some(x.clone()) } else { .None }/.Some(x.clone())/~a member that is told once that it is none
+apart: it does not come back~app/core/auto.blood~s/^            app.joined.is_back(mut s)$//~a member that is told once that it is none
+apart: nobody is asked again~app/core/joined.blood~s/^pub fn theirs(s: app.App) .*$/pub fn theirs(s: app.App) -> Option<app.member.Ship> { s.sharing.ship.clone() }/~a member's own app that was away as it was removed
+apart: for ever~app/core/joined.blood~s/^    if s.now >= s.sharing.apart_due + LOOKED_FOR { ended(mut s) }$//~a member that is told once and never again
+apart: a clock that jumps ends it~app/core/joined.blood~s/^const LOOKED_FOR: u64 = 60$/const LOOKED_FOR: u64 = 0/~a member that is told once and never again
+apart: nothing for it counts for nothing~app/core/member.blood~s/if s.none { ASIDE_NONE } else { ASIDE }/ASIDE/~a member that is told once and never again
+apart: a clock set back holds it~app/core/member.blood~s/^    if now < s.ended { .*$/    if now < s.ended { return false }/~a member that is told once and never again
 ended: it is not laid beside the vault~app/core/beside.blood~s/"tcs_at", app.ended.FIELD\]/"tcs_at"]/~a member that was away as it was removed is told
 ended: whoever has the identity is told, by any id~app/core/auto.blood~s/if !its_open \&\& e.1.id == (m.maybe("member") ?? "") \&\& /if !its_open \&\& /~a member that was away as it was removed is told
 ended: another id is answered as the open vault would~app/core/auto.blood~s/^        if was { over(mut r); return }$//~a member of before is told whatever is open here
@@ -218,7 +233,7 @@ ended: kept though it said that it is gone~app/core/auto.blood~s/s.sharing.auto.
 ended: kept for ever~app/core/ended.blood~s/now < e.at.saturating_add(KEEPS)/true/~who was a member: for ninety days
 ended: any number~app/core/ended.blood~s/^    out.truncate(MOST)$//~who was a member: for ninety days
 ended: one that is a member again is among them~app/core/ended.blood~s/ \&\& !among(now_there, e.id, e.identity)//~who was a member: for ninety days
-ended: the member's app does not say that it is gone~app/core/auto.blood~s/if s.sharing.ship.is_none() \&\& !id.is_empty() {/if false {/~a member's own app that was away as it was removed
+ended: the member's app does not say that it is gone~app/core/auto.blood~s/if !app.joined.has_theirs(s) \&\& !id.is_empty() {/if false {/~a member's own app that was away as it was removed
 member: a deletion whose login is not here is dropped~app/core/share.blood~s/^    if says.of_one \&\& .*$//~a member deletes a login that this device has not heard of
 member: a deletion waits though its login is here~app/core/share.blood~s/ \&\& !is_here(s, save, t.entries)? { t.later/ { t.later/~a member deletes a login that this device has not heard of
 member: a deletion waits for ever~app/core/share.blood~s/if says.of_one \&\& s.now < .*saturating_add(ONE_COMES) \&\&/if says.of_one \&\&/~a member deletes a login that this device has not heard of

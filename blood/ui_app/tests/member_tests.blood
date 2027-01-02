@@ -295,12 +295,13 @@ test "a member that was away as it was removed is told when it comes: by whoever
         assert noted(t.a) == 1 && state(t.a).members.is_empty()
         t.meet("Mac A", "Phone B")
         t.pass(9)
-        assert !kept(t.b, "members").contains("a1a1") && noted(t.b) == 1
+        // Locked, it has no record to ask: that she is in the list no more is no end to it, and it says nothing of one until it is opened.
+        assert !kept(t.b, "members").contains("a1a1") && noted(t.b) == 0 && hears_as(mut t, mut e, "Phone B", "a1a1", mine) == "refused"
         // Who she was: no name, and no key but the one she proves herself by.
-        assert !kept(t.b, app.ended.FIELD).contains("Eve") && !kept(t.b, app.ended.FIELD).contains(std.enc.base64_str(e.public, .Standard))
+        assert kept(t.a, app.ended.FIELD).contains("a1a1") && !kept(t.a, app.ended.FIELD).contains("Eve") && !kept(t.a, app.ended.FIELD).contains(std.enc.base64_str(e.public, .Standard))
 
-        // By the one that ended it, and by the locked one: this word, and nothing of what the vault has. Her save goes nowhere.
-        for host in ["Mac A", "Phone B"] { assert hears_as(mut t, mut e, host, "a1a1", mine) == "share_removed " }
+        // By the one that ended it: this word, and nothing of what the vault has. Her save goes nowhere.
+        assert hears_as(mut t, mut e, "Mac A", "a1a1", mine) == "share_removed "
         t.pass(4)
         assert !app.auto_tests.there(t.a, "hers.example") && app.auto_tests.waiting(t.a) == 0 && app.auto_tests.waiting(t.b) == 0
         // She has not said that it reached her: again, as often as she comes, and after that device was locked and opened.
@@ -382,21 +383,38 @@ test "a member of before is told whatever is open here: the same words, until it
 }
 
 fn who(n: u8) -> (str, Vec<u8>) { ("m$n", Vec.filled(app.adding.WHOLE, n)) }
+/// A vault's sharing record: who are members by it, and whom it ended, when.
+fn says(there: [(str, Vec<u8>)], gone: [(str, u64)]) -> app.session.Contents {
+    let members: Vec<mac.sharing.Member> = []
+    for m in there { members.push(mac.sharing.Member { id: m.0.clone(), name: "", kind: "phone", key: [], identity: m.1.clone(), added_at: 0, agent: false, ask: false }) }
+    let t = ""
+    for g in gone { t.push("${if t.is_empty() { "" } else { "," }}\"${g.0}\":${g.1}") }
+    let c = app.session.Contents {}
+    c.shared = .Some(mac.sharing.State { members, base: "{\"all\":false,\"gone\":{$t}}" })
+    c
+}
 test "who was a member: for ninety days, eight at the most, and not one that is a member again; its old id ends no new membership" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        let one = app.ended.noted([], [who(1), who(2)], [who(2)], 1000)
+        let one = app.ended.noted([], [who(1), who(2)], says([who(2)], [("m1", 1000)]), 1000)
         assert one.len() == 1 && one[0].id == "m1" && one[0].at == 1000
         // As it lies on the disk, and a clock that was ahead.
         let back = app.ended.read(std.bytes.of_str(app.ended.text(one)))
         assert back.len() == 1 && back[0].id == "m1" && back[0].identity == who(1).1 && back[0].at == 1000
-        assert app.ended.noted(back, [], [], 900)[0].at == 900
-        assert app.ended.noted(back, [], [], 1000 + 90 * 86400 - 1).len() == 1 && app.ended.noted(back, [], [], 1000 + 90 * 86400).is_empty()
+        assert app.ended.still(back, [], 900)[0].at == 900
+        assert app.ended.still(back, [], 1000 + 90 * 86400 - 1).len() == 1 && app.ended.still(back, [], 1000 + 90 * 86400).is_empty()
         // The ninth: the oldest goes.
         let all: Vec<app.ended.Ended> = []
-        for n in 1..10u8 { all = app.ended.noted(all, [who(n)], [], 1000 + n.to_u64()) }
+        for n in 1..10u8 { all = app.ended.noted(all, [who(n)], says([], [("m$x", 1000 + x) for x in 1..10u64]), 1000 + n.to_u64()) }
         assert all.len() == 8 && !all.any({ x => x.id == "m1" }) && all.any({ x => x.id == "m9" })
         // Shared with again, by another id: the same person's device is a member, and none of these.
-        assert app.ended.noted(one, [], [("new", who(1).1)], 2000).is_empty()
+        assert app.ended.noted(one, [], says([("new", who(1).1)], [("m1", 1000)]), 2000).is_empty()
+        // That one is missing is no end: not without a record, not with one that has never heard of it, nor with one that cannot be read. What was noted stays where there is no record.
+        assert app.ended.noted(one, [who(3)], app.session.Contents {}, 2000).len() == 1
+        assert app.ended.noted([], [who(3)], says([who(2)], [("m1", 1000)]), 2000).is_empty() && app.ended.noted(one, [], says([who(2)], []), 2000).is_empty()
+        let torn = says([], []); if torn.shared is .Some(x) { let y = x.clone(); y.base = "{"; torn.shared = .Some(y) }
+        assert app.ended.noted([], [who(3)], torn, 2000).is_empty()
+        // An id that is a member by the record is not ended, whatever it said of it before.
+        assert !app.ended.is(says([who(1)], [("m1", 1000)]), "m1", who(1).1) && app.ended.is(says([], [("m1", 1000)]), "m1", who(1).1) && !app.ended.is(says([("new", who(1).1)], [("m1", 1000)]), "m1", who(1).1)
         for bad in ["", "null", "{}", "[1]", "[{\"id\":\"m1\"}]", "[{\"id\":\"a b\",\"identity\":\"AAAA\",\"at\":1}]"] { assert app.ended.read(std.bytes.of_str(bad)).is_empty() }
 
         let k = app.core_tests.soft_of(9)?
@@ -413,10 +431,120 @@ test "who was a member: for ninety days, eight at the most, and not one that is 
         by_the_app(mut t.a, s)
         t.pass(4)
         assert noted(t.a) == 0
-        // With her new id she is served; with the old one she is told so, as a member who comes by another key is.
+        // With her new id she is served; with the old one she is told nothing, for she is a member.
         assert come(mut t, mut e, "Mac A", "c3c3", mine) && e.send(app.share_host_tests.hello("Eve's phone", e.public, "c3c3", mine, "", 0, []), t.wire)
         t.pass(6)
         assert hears(mut e, t.wire).0 == "share_package " && state(t.a).members.len() == 1
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// Every job is done but the reckoning of who gets what, as where it takes its time.
+layer Unreckoned(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, held: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>): app.Worker needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    fn start(id: u64, move job: app.Job) {
+        if job is .Sharing { job: .Reckon { .. } } { std.sync.Shared.with_mutex<Vec<(u64, app.Job)>, ()>(held, |mut w: Vec<(u64, app.Job)>| w.push((id, move job))) }
+        else { provide { app.Inline(waiting) } { app.Worker.start(id, move job) } }
+    }
+    fn take() -> Option<(u64, app.Answer)> { provide { app.Inline(waiting) } { app.Worker.take() } }
+}
+/// Turns of a device whose reckoning is not done.
+fn unreckoned(mut o: app.setup_screens_tests.One, waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, held: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    provide { app.filer.Clerk(o.f), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } {
+        provide { Unreckoned(waiting, held) } { for _ in 0..3 { app.work(mut o.w.s) } }
+    }
+}
+
+@timeout(ms: 120000)
+test "a device that was opened a moment ago says who the members are, though it has not reckoned what each gets: a locked one goes on letting them in, and calls none of them ended" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(3, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        t.pass(4)
+        let mine = mark(t.a)
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert kept(t.b, "members").contains("a1a1")
+        app.adding_tests.lock(mut t.a, t.wire)
+        t.pass(2)
+        let (waiting, held) = (std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([]), std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([]))
+        t.a.w.send(.AskUnlock)
+        assert t.a.w.type_into("Vault name", app.adding_tests.NAME) == ""
+        t.a.w.send(.Submit)
+        unreckoned(mut t.a, waiting, held, t.wire)
+        t.c.scan(t.a.w.s.shown_code(), t.wire)
+        for _ in 0..8 { unreckoned(mut t.a, waiting, held, t.wire); t.c.turn(t.wire) }
+        assert t.a.kind() == "unlocked" && t.a.w.s.sharing.given.is_none() && state(t.a).members.len() == 1
+        t.meet("Mac A", "Phone B")
+        for _ in 0..9 { t.a.now += 1; t.b.now += 1; unreckoned(mut t.a, waiting, held, t.wire); t.b.turn(t.wire) }
+        assert kept(t.b, "members").contains("a1a1")
+        assert noted(t.b) == 0
+        assert hears_as(mut t, mut e, "Phone B", "a1a1", mine) == "share_held "
+        std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+        std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move held)
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "a locked device that hears the list of an open one that has not heard of a member yet does not call it ended, and lets it in again as soon as that one knows" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        t.pass(4)
+        let mine = mark(t.a)
+        assert state(t.b).members.is_empty() && kept(t.a, "members").contains("a1a1")
+        app.adding_tests.lock(mut t.a, t.wire)
+        t.meet("Mac A", "Phone B")
+        // As soon as that list is here, and a while later.
+        let n: u64 = 0
+        while kept(t.a, "members").contains("a1a1") && n < 9 { n += 1; t.pass(1) }
+        assert noted(t.a) == 0 && !hears_as(mut t, mut e, "Mac A", "a1a1", mine).contains("share_removed")
+        for _ in 0..3 { t.meet("Mac A", "Phone B"); t.pass(9); assert noted(t.a) == 0 && !hears_as(mut t, mut e, "Mac A", "a1a1", mine).contains("share_removed") }
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "one that was removed and shared with anew is not called ended by a device that has heard of neither, nor by one that has heard of the removal alone; as soon as it knows, it serves it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        t.pass(2)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        let mine = mark(t.a)
+        assert state(t.b).members.len() == 1
+        // The two do not hear of each other now.
+        provide { app.link.Wire(t.wire, "Mac A") } { t.a.w.s.hang_up("bye") }
+        t.rounds(3)
+        assert !t.a.w.s.linked_to(2) && app.auto_tests.steps(t.a) == ""
+        remove_all(mut t.a)
+        t.pass(2)
+        let s = state(t.a); s.members = [mac.sharing.Member { id: "c3c3", name: "Eve's phone", kind: "phone", key: e.public.clone(), identity: pin(e), added_at: T0 + 20, agent: false, ask: false }]
+        by_the_app(mut t.a, s)
+        t.pass(2)
+        assert state(t.b).members[0].id == "a1a1"
+        assert hears_as(mut t, mut e, "Phone B", "c3c3", mine) == "sync_none "
+        assert hears_as(mut t, mut e, "Mac A", "c3c3", mine).contains("share_package ")
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert state(t.b).members.len() == 1 && state(t.b).members[0].id == "c3c3" && noted(t.b) == 0
+        assert hears_as(mut t, mut e, "Phone B", "c3c3", mine).contains("share_package ")
         e.end()
         t.end()
     } catch { e => why(e) } }
@@ -502,7 +630,7 @@ test "a locked device says to a member where the vault's devices are, as an open
     } catch { e => why(e) } }
 }
 
-test "a member with another key is told it is none; a bot's ask reaches the person, and its session's end takes it back" {
+test "a member with another key hears that there is nothing for it, and not that it is none; a bot's ask reaches the person, and its session's end takes it back" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let k = app.core_tests.soft_of(9)?
         let t = app.auto_tests.Three.new(2, false)?
@@ -518,7 +646,7 @@ test "a member with another key is told it is none; a bot's ask reaches the pers
         assert come(mut t, mut e, "Mac A", "a1a1", mine) && e.send(app.share_host_tests.hello("Eve", other, "a1a1", mine, "", 0, [seal(t.a, "new.example", "eve")]), t.wire)
         t.pass(2)
         let (names, _p) = hears(mut e, t.wire)
-        assert names == "share_removed " && !app.auto_tests.there(t.a, "new.example") && app.auto_tests.steps(t.a) == ""
+        assert names == "sync_none " && !app.auto_tests.there(t.a, "new.example") && app.auto_tests.steps(t.a) == ""
         // Another vault's member hears that there is nothing here.
         assert come(mut t, mut e, "Mac A", "a1a1", "0011223344556677")
         let (none, _n) = hears(mut e, t.wire)

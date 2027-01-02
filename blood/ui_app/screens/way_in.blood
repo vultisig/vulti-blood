@@ -121,6 +121,7 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         free_ground(s, mut v, "under")
         app.system.taken_line(s, mut v, c)
         if !s.notice.is_empty() { app.look.hint(mut v, "notice", s.notice, c) }
+        if s.sharing.apart.is_some() && s.got.is_none() { leave_lines(s, mut v, c) }
         // `ShareLines` has its place also with nothing in it.
         v.col("shares", ui.Box { align: .Center }) { mut v => app.system.share_lines(s, mut v, c) }
         let needs = s.needs_high(mut v)
@@ -329,7 +330,7 @@ fn draw_get(s: App, mut v: ui.View<Msg>, _on: bool, c: app.look.Ink) {
                         v.describe_heading()
                         if app.quick.bare(s.asked) { app.look.hint(mut v, "try", s.words.with("Try the full site, e.g. {0}", ["${app.quick.cleaned(s.asked)}.com"]), c) }
                         v.row("addline", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 12.0, right: 0.0, bottom: 0.0 } }) { mut v => app.look.button(mut v, "add", s.t("Add"), .Word, true, c, .Add, "plus") }
-                        if s.only_shared() { leave_lines(s, mut v, c) }
+                        if s.only_shared() || s.sharing.apart.is_some() { leave_lines(s, mut v, c) }
                     }
                 } else {
                     v.scroll("found", ui.Box { h: .Fill, max_w: 480.0 }) { mut v => v.col("mid", ui.Box { gap: 12.0, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 12.0 } }) { mut v =>
@@ -342,7 +343,7 @@ fn draw_get(s: App, mut v: ui.View<Msg>, _on: bool, c: app.look.Ink) {
                                 found_row(s, mut v, i, all[i], c)
                             } }
                         }
-                        if s.only_shared() { leave_lines(s, mut v, c) }
+                        if s.only_shared() || s.sharing.apart.is_some() { leave_lines(s, mut v, c) }
                     } }
                 }
             }

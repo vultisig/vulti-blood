@@ -95,12 +95,14 @@ test "a share code scanned by another person's app: what is shared is there for 
         assert t.c.seen().contains("AXHeading Updated") && state(t.a).members.len() == 1 && app.auto_tests.there(t.a, "new.example")
         assert found(t.c, "elm.example") == "" && found(t.c, "oak.example") == "oak.example x Test-1!amber shared;" && found(t.c, "new.example") == "new.example eve Test-1!from eve shared;" && !there(t.c, "member/blobs/${blobs[0].blob}")
         assert provide { app.device.Memory(t.c.f) } { app.member.queued().is_empty() }
-        // Removed: the next scan tells it, and all of it goes.
+        // Removed: the next scan tells it, and nothing of it is found any more. Scanned again it is a new one, who is asked about.
+        let first = state(t.a).members[0].id.clone()
         let s3 = state(t.a); s3.members = []
         assert set(mut t.a, s3)
         share(mut t, true)
-        assert ship(t.c).is_none() && found(t.c, "oak.example") == "" && t.c.w.s.notice == "No longer shared" && t.c.w.s.screen.kind() == "locked"
-        for f in ["vault.bin", "quick.bin", "package.bin", "membership.json"] { assert !there(t.c, "main/member/$f") }
+        assert ship(t.c).is_none() && found(t.c, "oak.example") == "" && t.c.w.s.sharing.apart.is_some() && t.c.w.s.screen.kind() == "locked" && state(t.a).members.is_empty()
+        share(mut t, true)
+        assert state(t.a).members.len() == 1 && state(t.a).members[0].id != first && t.c.w.s.sharing.apart.is_none() && found(t.c, "oak.example") == "oak.example x Test-1!amber shared;"
         t.end()
     } catch { e => why(e) } }
 }
@@ -200,9 +202,126 @@ test "a member's own app that was away as it was removed: it comes, is told, has
         // The one that heard of it from the other device tells it as well as the one that ended it.
         t.meet("Phone B", "Phone C")
         t.pass(6)
-        assert ship(t.c).is_none() && found(t.c, "elm.example") == "" && t.c.w.s.notice.contains(t.c.w.s.t(app.share.REMOVED))
-        assert t.b.w.s.sharing.auto.answered == [id.clone()] && t.a.w.s.sharing.auto.answered.is_empty() && app.auto_tests.steps(t.b) == ""
+        // One word alone: nothing is found any more, and nothing is gone.
+        assert ship(t.c).is_none() && found(t.c, "elm.example") == "" && there(t.c, "main/member/quick.bin") && t.c.seen().contains("says that nothing is shared any more. It is asked again.")
+        assert t.b.w.s.sharing.auto.answered.is_empty()
+        t.pass(12)
+        // Said again, by whichever: all of it goes, and that is said to the one that said it.
+        t.meet("Mac A", "Phone C")
+        t.pass(6)
+        assert !there(t.c, "main/member/quick.bin") && !there(t.c, "main/member/membership.json") && t.c.w.s.sharing.apart.is_none() && t.c.w.s.notice.contains(t.c.w.s.t(app.share.REMOVED))
+        assert t.a.w.s.sharing.auto.answered == [id.clone()] && t.b.w.s.sharing.auto.answered.is_empty() && app.auto_tests.steps(t.a) == ""
         t.end()
+    } catch { e => why(e) } }
+}
+
+/// A says to C that it is no member any more, over the session that stands, though it is one.
+fn false_word(mut t: app.auto_tests.Three) needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let n: u64 = 0
+    provide { app.link.Wire(t.wire, "Mac A") } { for r in mut t.a.w.s.sharing.auto.runs { if r.step == .Kept && r.role == .Member { n += 1; assert try { r.ch.send(app.link.message("share_removed"))?; true } catch { app.call.Fault { .. } => false } } } }
+    if n != 1 { std.sys.Stdio.eprintln("$n sessions: ${app.auto_tests.steps(t.a)}/ ${app.auto_tests.steps(t.c)}") }
+    assert n == 1
+}
+/// C is a member of A, has its login, and a session with it.
+fn a_member() -> app.auto_tests.Three needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let t = app.auto_tests.Three.new(2, false)?
+    app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+    let s = state(t.a); s.all = true
+    assert set(mut t.a, s)
+    share(mut t, true)
+    t.a.w.send(.Done)
+    t.c.w.send(.Done)
+    t.rounds(2)
+    t.meet("Mac A", "Phone C")
+    t.pass(8)
+    assert ship(t.c).is_some() && app.auto_tests.steps(t.c) == "kept " && found(t.c, "elm.example") != ""
+    t
+}
+
+@timeout(ms: 120000)
+test "a member that is told once that it is none puts what it has aside: nothing finds, fills or takes it; and an open device of the owner's that has it for a member brings all of it back, with what it had saved" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = a_member()?
+        let was = found(t.c, "elm.example")
+        assert kept(t.c, "pine.example", "x", "Test-1!mine")
+        app.auto_tests.change(mut t.a, "yew.example", T0 + 60)
+        t.pass(4)
+        assert there(t.c, "main/member/pending.bin")
+        false_word(mut t)
+        t.pass(1)
+        // Each that looks in it, and each that would put something in.
+        assert ship(t.c).is_none() && t.c.w.s.sharing.ship.is_none() && !t.c.w.s.gets() && found(t.c, "elm.example") == "" && found(t.c, "pine.example") == ""
+        provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } {
+            assert app.member.store_now() != app.member.STORE && !there(t.c, app.member.store_now()) && app.member.mine().is_empty() && !app.member.refresh()
+            assert try { app.member.names(t.c.w.s.words)?.is_none() } catch { app.call.Fault { .. } => false }
+            assert try { app.member.ship_surely()?.is_none() } catch { app.call.Fault { .. } => false }
+            // All of it lies here still, the save too.
+            assert app.member.kept_ship().is_some() && app.member.queued().len() == 1
+        }
+        for f in ["vault.bin", "quick.bin", "package.bin", "membership.json", "pending.bin"] { assert there(t.c, "main/member/$f") }
+        assert t.c.seen().contains("says that nothing is shared any more. It is asked again.") && t.c.seen().contains("AXButton Leave")
+        // So after the app was ended, too.
+        t.c.w.s.sharing.ship = .None
+        t.c.w.s.sharing.apart = .None
+        t.c.w.s.todo.push(.Sharing { work: .Unsynced })
+        t.pass(12)
+        assert t.c.w.s.sharing.ship.is_none() && t.c.w.s.sharing.apart.is_some()
+        t.meet("Mac A", "Phone C")
+        t.pass(8)
+        assert ship(t.c).is_some() && t.c.w.s.sharing.apart.is_none() && t.c.w.s.gets() && found(t.c, "elm.example") == was && !t.c.seen().contains("It is asked again")
+        assert app.auto_tests.there(t.a, "pine.example") && provide { app.device.Memory(t.c.f) } { app.member.queued().is_empty() } && state(t.a).members.len() == 1
+        // A second word long after the first is a first one again.
+        t.pass(20)
+        false_word(mut t)
+        t.pass(1)
+        assert ship(t.c).is_none() && there(t.c, "main/member/quick.bin")
+        t.end()
+    } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "a member that is told once and never again keeps what it has for a week, or a day if it heard that there is nothing for it; a clock that jumps ends nothing by itself, and the person can at any time" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = a_member()?
+        provide { app.device.Memory(t.c.f) } {
+            assert !app.member.aside_over(T0 + 9 * 86400)
+            assert app.member.set_aside(T0)
+            assert !app.member.aside_over(T0) && !app.member.aside_over(T0 + 7 * 86400 - 1) && app.member.aside_over(T0 + 7 * 86400)
+            app.member.has_none()
+            assert !app.member.aside_over(T0 + 86400 - 1) && app.member.aside_over(T0 + 86400)
+            // Set back: from then on, anew.
+            assert !app.member.aside_over(T0 - 1000) && !app.member.aside_over(T0 - 1000 + 86400 - 1) && app.member.aside_over(T0 - 1000 + 86400)
+            assert app.member.come_back() && !app.member.come_back() && !app.member.aside_over(T0 + 99 * 86400)
+            // What there was of it is no part of the next.
+            assert app.member.set_aside(T0) && !app.member.aside_over(T0 + 86400) && app.member.come_back()
+        }
+        false_word(mut t)
+        t.pass(1)
+        assert ship(t.c).is_none()
+        // The clock jumps: looked for a minute more, and one that is there then has it.
+        for o in [1u64, 2, 3] { if o == 1 { t.a.now += 8 * 86400 } else if o == 2 { t.b.now += 8 * 86400 } else { t.c.now += 8 * 86400 } }
+        t.pass(30)
+        assert there(t.c, "main/member/quick.bin")
+        t.meet("Mac A", "Phone C")
+        t.pass(8)
+        assert ship(t.c).is_some()
+        // And nobody is there.
+        false_word(mut t)
+        t.pass(1)
+        t.c.now += 8 * 86400
+        t.pass(50)
+        assert there(t.c, "main/member/quick.bin")
+        t.pass(20)
+        assert !there(t.c, "main/member/quick.bin") && !there(t.c, "main/member/membership.json") && t.c.w.s.notice == "No longer shared"
+        t.end()
+        // By the person, at once.
+        let u = a_member()?
+        false_word(mut u)
+        u.pass(1)
+        assert u.c.w.press("Leave") == "" && u.c.w.press("Leave") == ""
+        u.pass(1)
+        assert !there(u.c, "main/member/quick.bin") && u.c.w.s.sharing.apart.is_none()
+        u.end()
     } catch { e => why(e) } }
 }
 
@@ -324,9 +443,13 @@ test "a member in automatic sync: what changes comes sealed, Get opens it, its s
         assert provide { app.device.Memory(t.c.f) } { app.member.queued().is_empty() } && app.auto_tests.steps(t.c) == "kept "
         // One went and waits for the owner, one has not gone: both go with the membership, and it is said how many, once, and nothing of what they were.
         assert provide { app.device.Memory(t.c.f) } { app.member.queued().is_empty() && app.member.sent().len() == 1 }
-        let out = state(t.a); out.members = []
-        assert set(mut t.a, out) && kept(t.c, "fir.example", "x", "Test-1!late")
+        app.member_tests.remove_all(mut t.a)
+        assert kept(t.c, "fir.example", "x", "Test-1!late")
         t.pass(4)
+        assert ship(t.c).is_none() && app.auto_tests.steps(t.c) == "" && provide { app.device.Memory(t.c.f) } { app.member.untaken() } == 2
+        t.pass(12)
+        t.meet("Mac A", "Phone C")
+        t.pass(6)
         assert ship(t.c).is_none() && app.auto_tests.steps(t.c) == "" && t.c.w.s.notice == "No longer shared. What you saved for them, not taken and gone from here: 2"
         assert provide { app.device.Memory(t.c.f) } { app.member.untaken() == 0 && app.device.Disk.names("main/member/inbox").is_empty() }
         t.end()

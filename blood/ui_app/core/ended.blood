@@ -1,7 +1,8 @@
 // Those who were members of this vault and are not any more, so that one that was away as it was removed is told when it comes. The shared record says only that an id is
 // gone, and not whose it was: the handshake would refuse it, and it would keep what it has without a word.
-// Each device notes them for itself, as it learns of the end: what it knew before against what it knows now. In the vault's own slot, and for the locked device beside
-// `members` in `roster.json`, in the writes that are made anyway. They go nowhere else, to no other device, and count for nothing but this one word.
+// Each open device notes them for itself, as it reads of the end: who was a member before, and has the record's own mark of its end now. That one is in no list any more is
+// no end: a list may be older than the member, or not be made yet. In the vault's own slot, and for the locked device beside `members` in `roster.json`, in the writes that
+// are made anyway. They go nowhere else, to no other device, and count for nothing but this one word.
 namespace app.ended
 
 /// A field of this app's own, that a released version reads past.
@@ -54,13 +55,37 @@ pub fn members(c: app.session.Contents) -> Vec<(str, Vec<u8>)> {
     out
 }
 
-/// `had`, and who was among `before` and is not among `now_there`. One that is a member again by another id is none of them: that one counts.
-pub fn noted(had: [Ended], before: [(str, Vec<u8>)], now_there: [(str, Vec<u8>)], now: u64) -> Vec<Ended> {
+/// The ids that the sharing record itself says are ended, each with the time of that, and of none that is a member by it. None: there is no record to ask.
+pub fn gone(c: app.session.Contents) -> Option<Vec<(str, u64)>> {
+    let .Some(s) = c.shared else { return .None }
+    let out: Vec<(str, u64)> = []
+    // Unread, it says of nobody that it is ended.
+    try {
+        let g = app.link.read(app.link.read(std.bytes.of_str(s.base))?.raw("gone") ?? [])?
+        for f in g.fields { if s.place(f.0).is_none() { out.push((f.0.clone(), app.beside.number(g, f.0))) } }
+    } catch { app.call.Fault { .. } => () }
+    .Some(out)
+}
+/// The record of `c` ended that member, and its device is none by another id either.
+pub fn is(c: app.session.Contents, id: str, identity: [u8]) -> bool { if gone(c) is .Some(g) { g.any({ x => x.0 == id }) && !among(members(c), id, identity) } else { false } }
+
+/// Those of `had` that still count: not for ever, and not one that is a member, by another id either: that one counts.
+pub fn still(had: [Ended], now_there: [(str, Vec<u8>)], now: u64) -> Vec<Ended> {
     let out: Vec<Ended> = []
     for e in had { if now < e.at.saturating_add(KEEPS) && !among(now_there, e.id, e.identity) && !out.any({ x => x.id == e.id }) { out.push(Ended { id: e.id.clone(), identity: e.identity.clone(), at: std.num.min(e.at, now) }) } }
+    out
+}
+/// Those, and who was among `before` and is ended by the vault's own record.
+pub fn noted(had: [Ended], before: [(str, Vec<u8>)], c: app.session.Contents, now: u64) -> Vec<Ended> {
+    let there = members(c)
+    let out = still(had, there, now)
+    // The record is as long as there are shared logins: it is looked at only for one that is missing.
+    if out.is_empty() && !before.any({ b => !among(there, b.0, b.1) }) { return out }
+    let .Some(ends) = gone(c) else { return out }
+    out.retain { e => ends.any({ x => x.0 == e.id }) }
     for b in before {
-        if b.1.len() != app.adding.WHOLE || !app.inbox.is_member_id(b.0) || among(now_there, b.0, b.1) || out.any({ x => x.id == b.0 }) { continue }
-        out.push(Ended { id: b.0.clone(), identity: b.1.clone(), at: now })
+        if b.1.len() != app.adding.WHOLE || !app.inbox.is_member_id(b.0) || among(there, b.0, b.1) || out.any({ x => x.id == b.0 }) { continue }
+        for x in ends { if x.0 == b.0 { out.push(Ended { id: b.0.clone(), identity: b.1.clone(), at: std.num.min(x.1, now) }); break } }
     }
     // The newest stay.
     out.sort_by { a, b => b.at.cmp(a.at) }

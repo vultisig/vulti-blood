@@ -178,6 +178,7 @@
   "Welcome to Vulti": "Te damos la bienvenida a Vulti",
   "What Vulti kept on this device is not here": "Lo que Vulti guardaba en este dispositivo no está aquí",
   "What you saved for them, not taken and gone from here: {0}": "Lo que guardaste para ellos, no aceptado y ya no disponible aquí: {0}",
+  "{0}'s device says that nothing is shared any more. It is asked again.": "El dispositivo de {0} dice que ya no se comparte nada. Se le pregunta de nuevo.",
   "Without one of them this vault cannot be opened again.": "Sin una de ellas, esta bóveda no se puede volver a abrir.",
   "Without this picture nobody can open this vault, not even on this device.": "Sin esta imagen nadie puede abrir esta bóveda, ni siquiera en este dispositivo.",
   "You sign in to {0} with Face ID, no password.": "Inicias sesión en {0} con Face ID, sin contraseña.",

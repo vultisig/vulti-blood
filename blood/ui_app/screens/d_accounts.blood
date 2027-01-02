@@ -170,7 +170,7 @@ fn accounts_landed(mut s: app.App, move a: AccountAnswer) needs { app.device.Dis
         }
         .Used { fault } => {
             if fault is .Some(e) { if e.why != "cancelled" { s.error = s.t(s.said(e)) } }
-            s.sharing.ship = app.member.ship()
+            app.joined.look(mut s)
             s.sharing.with_me = .None
             s.system.accounts.look = true
             s.todo.push(.Sharing { work: .Unsynced })
