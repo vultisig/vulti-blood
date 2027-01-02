@@ -20,6 +20,10 @@ class Maker : androidx.fragment.app.FragmentActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val op = intent.getStringExtra("op") ?: "check"; val count = intent.getIntExtra("vaults", 2)
+        if (op == "scan") { // as if the scanner had just read the first vault's code: the released app's own screens go on from there
+            Controller.get(this).scanned(File(filesDir, "code0.txt").readText())
+            startActivity(android.content.Intent(this, MainActivity::class.java)); finish(); return
+        }
         kotlin.concurrent.thread {
             try { run(op, count); say("DONE $op") } catch (e: Throwable) { say("FAILED $op: $e"); Log.w("MAKER", e) }
             File(filesDir, "maker.txt").writeText(out.toString())

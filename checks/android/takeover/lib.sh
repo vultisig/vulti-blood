@@ -31,7 +31,7 @@ store() { sh_ "cd $R/no_backup/vulti && find . -type f | sort | xargs sha256sum"
 prefs() { sh_ "cd $R/shared_prefs && ls | sort | xargs sha256sum" > "$S/$1"; }
 keys() { u=$(sh_ "stat -c %u $R"); a pull /data/misc/keystore/persistent.sqlite "$S/k.db" > /dev/null 2>&1; for x in -wal -shm; do a pull "/data/misc/keystore/persistent.sqlite$x" "$S/k.db$x" > /dev/null 2>&1 || :; done
     python3 -c 'import sqlite3,sys; [print(*r) for r in sqlite3.connect(sys.argv[1]).execute("select id, alias from keyentry where namespace = ? and alias is not null order by id", (sys.argv[2],))]' "$S/k.db" "$u" > "$S/$1"; rm -f "$S"/k.db*; }
-spoiled() { gone "$1" "$2" | cut -c67- | grep -vxE '\./local-only|(\./homes/[01]/|\./)main\.roster' || :; }   # files of 26.9's that are changed or gone. main.roster may: ours adds a field (vault_sum)
+spoiled() { gone "$1" "$2" | cut -c67- | grep -xFf "$S/theirs" | grep -vxE '(\./homes/[01]/|\./)main\.roster' || :; }   # files of 26.9's that are changed or gone ("theirs": those that lay there before ours ever ran). main.roster may: ours adds a field (vault_sum)
 chosen() { for s in autofill_service credential_service credential_service_primary; do echo "$s $(sh_ settings get secure $s)"; done > "$S/$1"; }   # who fills passwords and keeps passkeys, as the person chose it
 gone() { grep -vxFf "$S/$2" "$S/$1" || :; }                                                            # lines of $1 that $2 has not
 put() { T=300 a install -r ${2:-} "$W/$1.apk" | tail -1 | grep -q Success || { wrong "$1 does not install over what is there"; a install -r ${2:-} "$W/$1.apk"; }; }
@@ -48,9 +48,11 @@ preferences() { # as 26.9 writes them itself when a person has set them
     u=$(sh_ "stat -c %u $R"); sh_ "cd $R/no_backup/vulti; chown $u:$u tailcat.json; chmod 600 tailcat.json; restorecon tailcat.json"; sh_ "cd $R; chown -R $u:$u shared_prefs; chmod 771 shared_prefs; chmod 660 shared_prefs/*.xml; restorecon -R shared_prefs"; }
 local_only() { u=$(sh_ "stat -c %u $R"); f=$R/no_backup/vulti/local-only; sh_ "echo > $f; chown $u:$u $f; chmod 600 $f; restorecon $f; ls -l $f" | grep -q local-only || { echo "local-only is not there"; exit 1; }; }
 walk() { ADB=$ADB python3 "$root/android/ui_shell/emulator/walk.py" --online -p $P --activity com.vulti.app.MainActivity --shots "$S" -d "$ANDROID_SERIAL" -v - ; }
-# What opening a vault writes in its own folder, by either app: its log, its slots, what Get reads. Everything else of 26.9's has to stay.
-OPENED='\./homes/[01]/(main\.(log|roster|vault)|quick[a-z-]*\.bin|ssh-root\.bin|slots/[0-9a-f]+)|\./front|\./items/.*'
-beyond() { spoiled "$1" "$2" | grep -vxE "$OPENED" || :; }
+# What opening a vault writes, and no start alone: that vault's log, its one slot (this device's uses), its activity and what Get reads; `front`, when the other vault is
+# brought to the front. Everything else of 26.9's stays byte for byte, main.vault, home.json, identity-pq.bin, tailcat.json and every other slot among it.
+beyond() { spoiled "$1" "$2" | grep -vxE '\./homes/[01]/(main\.log|activity\.bin|quick(-memo|-decoy)?\.bin|slots/[0-9a-f]+)|\./front' || :
+    for h in 0 1; do m=$(spoiled "$1" "$2" | grep -c "^./homes/$h/slots/"); [ "$m" -le 1 ] || echo "$m slots of vault $h"; done; }
+theirs() { cut -c67- "$S/$1" | grep -vxF ./local-only > "$S/theirs"; }
 ours_starts() { # no more than a start, without anybody at it
     sh_ "am force-stop $P; pm grant $P android.permission.CAMERA"; open_; sh_ "am start -W -n $P/com.vulti.app.MainActivity" | grep TotalTime; sleep 12; sh_ "am force-stop $P"; }
 ours_opens() { # NUMBER NAME [login]: our app, from its start to the vault's list, with the vault's code from the clipboard; with `login` one is added
@@ -60,8 +62,8 @@ ours_opens() { # NUMBER NAME [login]: our app, from its start to the vault's lis
         'field Passphrase = test phrase nine lamps' "field Vault name = $2" 'tap Open' 'see site1* 60' "shot $1-open" list 'shell input swipe 360 1200 360 500 400' 'wait 2' list \
         'shell input swipe 360 1200 360 500 400' 'wait 2' list | walk 2>&1 | masked > "$S/open-$1"; rc=$?
     if [ $rc = 0 ] && [ "${3:-}" = login ]; then
-        printf '%s\n' 'shell input swipe 360 500 360 1400 300' 'wait 2' 'at 634 1258' 'wait 2' list 'at 360 414' 'wait 2' list 'field Site = after.update.example' 'field Username = zoe' 'field Password = Test-of-ours' "shot $1-form" list 'at 626 1474' 'wait 8' "shot $1-saved" list |
+        printf '%s\n' 'shell input swipe 360 500 360 1400 300' 'wait 2' 'at 634 1258' 'tap Login' 'field Site = after.update.example' 'field Username = zoe' 'field Password = Test-of-ours' "shot $1-form" 'tap Save' 'see after.update.example* 40' "shot $1-saved" list |
             walk 2>&1 | masked > "$S/login-$1" || wrong "ours does not add a login"; sed 's/^/    /' "$S/login-$1" | head -90; fi
-    owner_goes; sh_ "am force-stop $P"
+    owner_goes; [ -n "${keep:-}" ] || sh_ "am force-stop $P"
     [ $rc = 0 ] || { wrong "ours does not open the $2"; tail -45 "$S/open-$1"; printf 'shot fail-%s\n' "$1" | walk > /dev/null; return 1; }
     say "ours opens the $2: $(grep -oE 'site[0-9]+\.example' "$S/open-$1" | sort -u | wc -l) of its 12 logins seen"; }

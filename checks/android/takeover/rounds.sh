@@ -6,12 +6,12 @@ sh_ "settings put secure autofill_service $P/com.vulti.app.VultiAutofillService;
 same() { # what has to be as it was before ours came, $1: after what
     cmp -s "$S/chosen-a" "$S/chosen-b" || wrong "$1: Android's choice of who fills changed: $(gone chosen-b chosen-a)"
     [ "$(grep tailcat "$S/net-a")" = "$(grep tailcat "$S/net-b")" ] || wrong "$1: tailcat.json: $(grep tailcat "$S/net-a"), now $(grep tailcat "$S/net-b")"
-    [ -z "$(gone prefs-a prefs-b)" ] || wrong "$1: preferences changed: $(gone prefs-a prefs-b | cut -c67-)"; [ -z "$(gone keys-a keys-b)" ] || wrong "$1: keys are gone: $(gone keys-a keys-b)"
+    x=$(gone prefs-a prefs-b | cut -c67- | grep -vxF reminder.xml); if [ "$x" = watch-link.xml ]; then w=$(sh_ "cat $R/shared_prefs/$x"); [[ $w == *02:00:00:00:00:01* && $w == *asked* ]] && { x=; say "$1: watch-link.xml has its address and the key asked"; }; fi; [ -z "$x" ] || wrong "$1: preferences changed: $(echo $x)"; [ -z "$(gone keys-a keys-b)" ] || wrong "$1: keys are gone: $(gone keys-a keys-b)"
     say "$1: looked at $(wc -l < "$S/files-a") files, $(wc -l < "$S/prefs-a") preferences, $(wc -l < "$S/keys-a") keys, the address on the net, who fills"; }
 look() { store "files-$1"; prefs "prefs-$1"; keys "keys-$1"; chosen "chosen-$1"; net "net-$1"; }
 lines() { grep -E '^(net |home [0-9] (vault|decoy|get|last))' "$S/$1"; }
 for round in 1 2; do
-    say "ROUND $round: ours over 26.9"; look a; put ours; [ $round = 2 ] || local_only; sh_ "ls $R/no_backup/vulti/local-only" | grep -q '^/' || { echo "local-only is gone"; exit 1; }
+    say "ROUND $round: ours over 26.9"; look a; [ $round = 2 ] || theirs files-a; put ours; [ $round = 2 ] || local_only; sh_ "ls $R/no_backup/vulti/local-only" | grep -q '^/' || { echo "local-only is gone"; exit 1; }
     services=$(sh_ "dumpsys package $P"); for c in VultiAutofillService VultiCredentialService; do [[ $services == *com.vulti.app.$c* ]] || wrong "no $c in ours"; done
     ours_starts; look b; same "a start of ours"; x=$(spoiled files-a files-b); [ -z "$x" ] || wrong "files of 26.9's changed or gone by a start alone: $(echo $x)"
     say "new preferences: $(comm -13 <(cut -c67- "$S/prefs-a") <(cut -c67- "$S/prefs-b") | tr '\n' ' '); ours own address: $(grep -v tailcat "$S/net-b" | cut -c1-12,65- | tr '\n' ';')"

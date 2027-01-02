@@ -10,5 +10,9 @@ w=$(dirname "$out")/ours-work; case $w/ in */tools/*) echo "build-ours: no folde
 sh "$root/android/ui_shell/workspace.sh" "$w/ws" > "$w/workspace.log" 2>&1 || { tail -20 "$w/workspace.log"; exit 1; }
 (cd "$w/ws" && blood build app --emit cdylib --target android-x64 -o "$w/libapp.so") > "$w/blood.log" 2>&1 || { tail -30 "$w/blood.log"; exit 1; }
 sh "$root/android/ui_shell/apk.sh" "$w/libapp.so" "$w/app.apk" > "$w/apk.log" 2>&1 || { tail -20 "$w/apk.log"; exit 1; }
-bt=$(ls -d "$ANDROID_HOME"/build-tools/*); "$bt/apksigner" sign --ks "$ks" --ks-pass pass:test-only --out "$out" "$w/app.apk"; rm -f "$out.idsig"; rm -rf "$w"
+bt=$(ls -d "$ANDROID_HOME"/build-tools/*); "$bt/apksigner" sign --ks "$ks" --ks-pass pass:test-only --out "$out" "$w/app.apk"; rm -f "$out.idsig"; 
+# A fault on purpose, for controls.sh: the key that 26.9's slots are sealed with is looked for under another name. The same library, another class.
+[ -z "${OTHER_SLOT:-}" ] || { j=$root/android/ui_shell/java/com/vulti/blood/DeviceKeys.java; grep -q 'SLOT = "vulti-quick",' "$j"; sed -i 's/SLOT = "vulti-quick",/SLOT = "vulti-quicker",/' "$j"
+    sh "$root/android/ui_shell/apk.sh" "$w/libapp.so" "$w/other.apk" >> "$w/apk.log" 2>&1 || { tail -20 "$w/apk.log"; exit 1; }; "$bt/apksigner" sign --ks "$ks" --ks-pass pass:test-only --out "$OTHER_SLOT" "$w/other.apk"; rm -f "$OTHER_SLOT.idsig"; git -C "$root" checkout -q -- "$j"; }
+rm -rf "$w"
 "$bt/aapt2" dump badging "$out" | grep -E '^package|native-code|debuggable' || :; "$bt/apksigner" verify --print-certs "$out" | grep -m1 SHA-256; sha256sum "$out"

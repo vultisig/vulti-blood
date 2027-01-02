@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: true
 env:
   VT: /opt/vt-gate
-  # The program of 27.6, and the commit whose rounds count (vulti-wip/android-takeover).
-  OURS: 60619c3ce8b52313bd718efb79ba6917565a41a5 0c9e406a9d8e63ea54d9bd96413bde33e03cffd5
+  # The commit whose rounds count (vulti-wip/android-takeover), and its control for the recent apps, 27.8 before it. 27.6's program was 60619c3ce (run 53267897572).
+  OURS: 0c9e406a9d8e63ea54d9bd96413bde33e03cffd5
 jobs:
   packages:
     runs-on: ubuntu-24.04
@@ -60,7 +60,7 @@ jobs:
           [ -e /usr/lib/x86_64-linux-gnu/libLLVM.so.20.1 ] || { sudo apt-get update -qq; sudo apt-get install -y -qq libllvm20 > /dev/null; }
           mkdir -p /tmp/ours; for c in $OURS; do
             git fetch -q --depth 1 origin "$c"; git worktree add -q --detach /tmp/to/tree "$c"; cmp release/pins /tmp/to/tree/release/pins || echo "the pins of $c are others"
-            WORDS=/tmp/maker/words checks/android/takeover/build-ours.sh /tmp/to/sdk-tools /tmp/maker/test.jks "/tmp/ours/$c.apk" /tmp/to/tree; git worktree remove --force /tmp/to/tree; done
+            OTHER_SLOT="/tmp/ours/$c-other.apk" WORDS=/tmp/maker/words checks/android/takeover/build-ours.sh /tmp/to/sdk-tools /tmp/maker/test.jks "/tmp/ours/$c.apk" /tmp/to/tree; git worktree remove --force /tmp/to/tree; done
       - if: steps.ours.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with: { path: /tmp/ours, key: "${{ steps.ours.outputs.cache-primary-key }}" }
@@ -70,11 +70,12 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 2   # until it works
+      max-parallel: 6
       matrix:
-        ours: [60619c3ce8b52313bd718efb79ba6917565a41a5, 0c9e406a9d8e63ea54d9bd96413bde33e03cffd5]
-        api: [36d]      # and 34d, 31d once it works
-        what: [rounds, kills]
+        ours: [0c9e406a9d8e63ea54d9bd96413bde33e03cffd5]
+        api: [36d, 34d, 31d]
+        what: [rounds, kills, recents]
+        include: [{ ours: 0c9e406a9d8e63ea54d9bd96413bde33e03cffd5, api: 36d, what: controls }]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
@@ -84,7 +85,7 @@ jobs:
         with: { path: /tmp/ours, key: "${{ needs.packages.outputs.ours }}", fail-on-cache-miss: true }
       - name: The emulator
         run: |
-          mkdir /tmp/w && cp /tmp/maker/*.apk /tmp/w/; cp /tmp/ours/${{ matrix.ours }}.apk /tmp/w/ours.apk; sha256sum /tmp/w/*
+          mkdir /tmp/w && cp /tmp/maker/*.apk /tmp/w/; cp /tmp/ours/${{ matrix.ours }}.apk /tmp/w/ours.apk; cp /tmp/ours/${{ matrix.ours }}-other.apk /tmp/w/other.apk; sha256sum /tmp/w/*
           sudo chmod 666 /dev/kvm && checks/ci/emulator.sh get /tmp/a ${{ matrix.api }} && SCREEN=720x1600x280 checks/ci/emulator.sh boot /tmp/a ${{ matrix.api }}
       - name: ${{ matrix.what }}
         run: echo "ours is ${{ matrix.ours }}"; ADB=/tmp/a/sdk/platform-tools/adb ANDROID_SERIAL=emulator-5554 checks/android/takeover/${{ matrix.what }}.sh /tmp/w
