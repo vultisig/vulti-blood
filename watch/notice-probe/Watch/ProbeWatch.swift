@@ -24,7 +24,9 @@ final class Seen: ObservableObject, @unchecked Sendable {
             self.lines = Array(([line] + self.lines).prefix(30))
             UserDefaults.standard.set(self.lines, forKey: "lines")
         }
-        if WCSession.default.activationState == .activated { WCSession.default.transferUserInfo(["said": line]) }
+        guard WCSession.default.activationState == .activated else { return }
+        // At once where the iPhone's app is there; a simulator takes no transfers.
+        if WCSession.default.isReachable { WCSession.default.sendMessage(["said": line], replyHandler: nil) } else { WCSession.default.transferUserInfo(["said": line]) }
     }
 }
 

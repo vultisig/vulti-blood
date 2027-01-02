@@ -12,6 +12,7 @@ import WatchConnectivity
 @MainActor final class Probe: NSObject, ObservableObject {
     @Published var lines: [String] = []
     private var activity: Activity<Ask>?
+    private var pressed = Date.distantPast
 
     override init() {
         super.init()
@@ -25,6 +26,7 @@ import WatchConnectivity
 
     /// Road A: a Live Activity that this app starts itself, then one update with an alert.
     func live() {
+        pressed = Date()
         Task {
             await end()
             guard ActivityAuthorizationInfo().areActivitiesEnabled else { say("A: Live Activities are switched off for this app"); return }
@@ -51,6 +53,7 @@ import WatchConnectivity
 
     /// Road B: to the watch's complication; the watch app is woken, and shows a notice of its own.
     func complication() {
+        pressed = Date()
         let s = WCSession.default
         say("B: paired \(s.isPaired), app \(s.isWatchAppInstalled), on the face \(s.isComplicationEnabled), left today \(s.remainingComplicationUserInfoTransfers), reachable \(s.isReachable)")
         s.transferCurrentComplicationUserInfo(["at": Date().timeIntervalSince1970])
@@ -65,6 +68,12 @@ extension Probe: WCSessionDelegate {
         let s = error.map { "\($0)" } ?? "delivered", current = transfer.isCurrentComplicationInfo
         Task { @MainActor in say("B: \(s), as a complication's \(current)") }
     }
+    /// The watch app is open and takes messages: from here on Vulti could ask it. The time since the last press is what a person waits.
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        let there = session.isReachable
+        Task { @MainActor in say(there ? String(format: "the watch app is there, %.1f s after the press", Date().timeIntervalSince(pressed)) : "the watch app is gone") }
+    }
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) { self.session(session, didReceiveUserInfo: message) }
     /// What the watch saw.
     nonisolated func session(_ session: WCSession, didReceiveUserInfo info: [String: Any]) {
         let s = info["said"] as? String ?? "?"

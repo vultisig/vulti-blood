@@ -8,11 +8,26 @@ person's hand** is documented for none of them, so this asks a real pair once. A
 | A | a Live Activity that the iPhone's app starts itself, then an update with an alert; the tap opens the watch app by one line in its Info.plist | it shows on the watch (iOS 18, watchOS 11); an alert opens it there if the watch is at its face | whether that holds while the iPhone is in use; the delay |
 | B | `transferCurrentComplicationUserInfo`; the watch app is woken and gives a notice of its own | 50 a day, with the app's complication on the face in use | developers disagree whether it wakes the app where the complication is WidgetKit's |
 
-**State: written on 2 January 2027 on Linux. The Swift parses and XcodeGen makes the project; no SDK of Apple's has seen it, and nothing ran.**
+**State, 2 January 2027.** It compiles on the Mac without an error. Simulated watch, watchOS 27.2, with the empty list: A shows, 27 to 32 s after the press as a card in the open Smart Stack, at the face as a small icon after 46 s; the alert opened nothing by itself; **a tap on the card gave
+"Open on iPhone" and not the watch app.** No device yet.
+
+## What is known of the tap (read 2 January)
+
+- Apple, [the key](https://developer.apple.com/documentation/bundleresources/information-property-list/wksupportsliveactivitylaunchattributetypes) `WKSupportsLiveActivityLaunchAttributeTypes`: the watch app's Info.plist, from watchOS 11.1; an empty list means all activities, else one entry for each
+  type. Without a match a tap gives the page with "open the app on iPhone". How a type is to be written, with its module or not, is not said.
+- [Apple's forum](https://developer.apple.com/forums/thread/761052): the empty list gives "Open on iPhone" for others too; Apple's engineer, August 2024: "This might be a bug." With the type's bare name that page went away, and the app still did not open: the system looked for an app of the
+  **iPhone app's** id and found none. One writes in March 2026 that it works with the name given, and not with the empty list. No answer of Apple's.
+- So two things are to be tried: the name (`TYPES=Ask`), and whether the watch app's id has to end in `.watchkitapp` as in Xcode's template (`WATCH_ID`). **Vulti's ends in `.watch` and cannot change:** the watch's share lies under that id. If only the other one works, road A is closed.
+- Apple, [the alert](https://developer.apple.com/documentation/activitykit/launching-your-app-from-a-live-activity): with no app in use on the watch it is shown and the Smart Stack opens; with one in use an alert alone. Updates are budgeted, alerts go first. No delay is said, and nothing of an iPhone in use.
 
 ## On the Mac
 
-1. `sh watch/notice-probe/build.sh sim $HOME/notice-sim`, then the pair of simulators: does it compile, does A show on the simulated watch? Apple says that a simulated watch takes no transfers, so B is not to be judged there.
+1. In the pair of simulators. The app of before is deleted from both each time; stop at the first that opens the watch app. Each build ends by printing the list and the watch app's id out of the built app.
+   - (a) `TYPES=Ask sh watch/notice-probe/build.sh sim $HOME/notice-1`: press A, tap the card. Does Vulti Notice open on the watch? The iPhone's list then says "the watch app is there, N s after the press": write N.
+   - (b) Only if not: `TYPES=NoticeLive.Ask,VultiNotice.Ask sh watch/notice-probe/build.sh sim $HOME/notice-2`, the same.
+   - (c) Only if neither: `TYPES=Ask WATCH_ID=watchkitapp sh watch/notice-probe/build.sh sim $HOME/notice-3`, the same. If this one alone opens it, the road is closed for Vulti; write it all the same.
+   - (d) Where nothing opens, the watch's own words: `xcrun simctl spawn <the watch> log show --last 2m --predicate 'eventMessage CONTAINS "vulti.blood.notice"'`, the lines about opening alone.
+   - (e) The complication, with any of them: "Vulti Notice" on the face, press B on the iPhone and tap the complication at once. Does the app open, and what is N? That B wakes a closed app cannot be seen here: a simulated watch takes no transfers.
 2. `REGISTER=yes sh watch/notice-probe/build.sh device $HOME/notice` **on the owner's yes**: four new ids on the test team (`org.vulti.blood.notice`, `.live`, `.watch`, `.watch.face`), and the watch among the team's devices.
 3. Install, on the same yes: `xcrun devicectl device install app --device <the iPhone> <the app>`; the watch gets its part through the iPhone's Watch app.
 
