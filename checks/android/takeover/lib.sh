@@ -26,6 +26,7 @@ maker() { # OP VAULTS PROMPTS NAME: the released app's own code makes the vaults
 masked() { python3 -c 'import hashlib,re,sys
 m = lambda w: "#" + hashlib.sha256(w.encode()).hexdigest()[:8]
 for l in sys.stdin: sys.stdout.write(re.sub(r"Test-[^\s|,\]]+", lambda x: m(x[0]), re.sub(r"(Passphrase = ).*", r"\1(the phrase)", l)))'; }
+net() { sh_ "cd $R/no_backup; stat -c '%n %s %Y' vulti/tailcat.json; for f in network.bin network-iroh.bin vulti/network.bin vulti/network-iroh.bin; do [ ! -f \$f ] || sha256sum \$f; done" > "$S/$1"; }   # the address of 26.9 with its time, and ours own
 store() { sh_ "cd $R/no_backup/vulti && find . -type f | sort | xargs sha256sum" > "$S/$1"; }          # the released app's files, as they lie there
 prefs() { sh_ "cd $R/shared_prefs && ls | sort | xargs sha256sum" > "$S/$1"; }
 keys() { u=$(sh_ "stat -c %u $R"); a pull /data/misc/keystore/persistent.sqlite "$S/k.db" > /dev/null; for x in -wal -shm; do a pull "/data/misc/keystore/persistent.sqlite$x" "$S/k.db$x" > /dev/null 2>&1 || :; done
@@ -40,8 +41,11 @@ preferences() { # as 26.9 writes them itself when a person has set them
     echo "$h<map><boolean name=\"breach_check\" value=\"true\" /><boolean name=\"remind_unsynced\" value=\"false\" /></map>" > "$p/settings.xml"
     echo "$h<map><int name=\"words\" value=\"5\" /><boolean name=\"digits\" value=\"false\" /></map>" > "$p/generator.xml"
     echo "$h<map><boolean name=\"seen.HowItWorks\" value=\"true\" /><boolean name=\"seen.Autofill\" value=\"true\" /></map>" > "$p/help.xml"
-    sh_ "am force-stop $P; mkdir -p $R/shared_prefs"; for f in "$p"/*.xml; do a push "$f" "$R/shared_prefs/" > /dev/null; done; rm -rf "$p"
-    u=$(sh_ "stat -c %u $R"); sh_ "cd $R; chown -R $u:$u shared_prefs; chmod 771 shared_prefs; chmod 660 shared_prefs/*.xml; restorecon -R shared_prefs"; }
+    echo "$h<map><string name=\"last\">02:00:00:00:00:01</string></map>" > "$p/watch-link.xml"
+    # The phone's address on the net, made up, in the released app's form (keys of nobody: blood/ui_app/tests/net_identity_tests.blood has the same).
+    echo '{"v":1,"private_key":"privkey:old","preshared_key":"psk:old","address":"tcMadeUp","at":7,"iroh_key":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="}' > "$p/tailcat.json"
+    sh_ "am force-stop $P; mkdir -p $R/shared_prefs"; for f in "$p"/*.xml; do a push "$f" "$R/shared_prefs/" > /dev/null; done; a push "$p/tailcat.json" "$R/no_backup/vulti/tailcat.json" > /dev/null; rm -rf "$p"
+    u=$(sh_ "stat -c %u $R"); sh_ "cd $R/no_backup/vulti; chown $u:$u tailcat.json; chmod 600 tailcat.json; restorecon tailcat.json"; sh_ "cd $R; chown -R $u:$u shared_prefs; chmod 771 shared_prefs; chmod 660 shared_prefs/*.xml; restorecon -R shared_prefs"; }
 local_only() { u=$(sh_ "stat -c %u $R"); f=$R/no_backup/vulti/local-only; sh_ "echo > $f; chown $u:$u $f; chmod 600 $f; restorecon $f; ls -l $f" | grep -q local-only || { echo "local-only is not there"; exit 1; }; }
 walk() { ADB=$ADB python3 "$root/android/ui_shell/emulator/walk.py" --online -p $P --activity com.vulti.app.MainActivity --shots "$S" -d "$ANDROID_SERIAL" -v - ; }
 ours_opens() { # NUMBER NAME: our app, from its start to the vault's list, with the vault's code from the clipboard
