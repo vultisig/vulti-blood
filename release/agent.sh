@@ -32,7 +32,10 @@ run=; [ "$arch" = "$(uname -m | sed 's/x86_64/x64/; s/aarch64/arm64/')" ] || run
 [ "$($run "$p" --version)" = "vulti-agent $VB_VERSION" ] || vb_die "it says '$($run "$p" --version)', not vulti-agent $VB_VERSION"
 # The arm64 program is asked the same by way of qemu, which hands the environment and the open file on.
 if [ -z "$run" ]; then python3 "$here/switches.py" --ends 0 "$p" --version; else printf '#!/bin/sh\nexec %s "%s" "$@"\n' "$run" "$p" > "$w/by-qemu"; chmod +x "$w/by-qemu"; python3 "$here/switches.py" --ends 0 "$w/by-qemu" --version; fi || vb_die "it hears a switch of the runtime"
+# It starts: nothing is shared yet, and an agent's client gets the tools (no network, no owner). With an owner: checks/net/members/found.py.
+python3 "$here/agent_starts.py" "$w/home" "$VB_VERSION" $run "$p"
 install -m 0755 "$p" "$w/pack/vulti-agent/bin/vulti-agent"
+install -m 0644 "$vb_root/blood/helpers/agent_net/README.md" "$w/pack/vulti-agent/README.md"
 python3 "$vb_root/checks/notices/parts.py" put agent "$w/pack/vulti-agent"
 python3 -I - "$w/pack" "$out/vulti-agent-linux-$arch.tar.gz" "$(vb_epoch)" <<'P'
 import gzip, os, sys, tarfile
