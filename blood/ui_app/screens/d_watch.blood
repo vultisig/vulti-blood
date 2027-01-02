@@ -788,7 +788,8 @@ fn help_step(mut s: app.App) -> Option<app.cosigners.Entry> needs { app.link.Lin
 /// What the watch and the other device have said since, and whose time is over.
 fn wrist_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, app.Worker, key_shares.Vc } {
     s.system.watch.moved = false
-    if s.open.there() && s.system.watch.laps.open == 0 { if s.system.watch.laps.answer != 0 { s.system.watch.laps.open = watch_now(s) } else { s.system.watch.laps = app.Laps {} } }
+    // Opened in another way: there is nothing to say of the watch.
+    if s.open.there() { s.system.watch.laps = app.Laps {} }
     if s.system.watch.wake != 0 && watch_now(s) >= s.system.watch.wake { s.system.watch.wake = 0 }
     end_left(mut s)
     link_round(mut s)

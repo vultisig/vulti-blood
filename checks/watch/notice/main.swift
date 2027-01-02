@@ -49,8 +49,10 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
     await says(ask()); ok("shown", c.shown.count == 1 && c.shown[0].content.title == "Ada's iPhone is asking to unlock Vulti" && c.shown[0].content.body == "Tap to approve" && c.shown[0].content.sound != nil)
     s.hasContentPending = false; await settle(); ok("awake until the system has the notice", t.back == 0)
     c.late.forEach { $0() }; c.late = []; c.holds = false; await settle(); ok("then the task goes back, once", t.back == 1)
+    for (k, title) in [("unlock", "Unlock"), ("code", "Send code")] { let b = c.categories.first { $0.identifier == k }?.actions ?? []; ok("one button, which opens the app: \(k)", b.count == 1 && b[0].title == title && b[0].options == .foreground && c.categories.count == 2) }
+    ok("the notice has its button", c.shown[0].content.categoryIdentifier == "unlock")
     await says(["t": "over", "id": "other"]); ok("another's end takes nothing away", c.shown.count == 1)
-    await says(ask("a2", "code")); ok("a new one takes the place of the old", c.shown.count == 1 && c.shown[0].content.title == "Ada's iPhone is asking for a code")
+    await says(ask("a2", "code")); ok("a new one takes the place of the old", c.shown.count == 1 && c.shown[0].content.categoryIdentifier == "code" && c.shown[0].content.title == "Ada's iPhone is asking for a code")
     await says(["t": "over", "id": "a1"]); ok("the old one's end leaves the new one", c.shown.count == 1)
     await says(["t": "over", "id": "a2"]); ok("its own end takes it away", c.shown.isEmpty)
     await says(ask(ago: 31)); ok("one that lay about", c.shown.isEmpty)
