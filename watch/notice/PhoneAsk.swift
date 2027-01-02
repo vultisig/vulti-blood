@@ -22,19 +22,20 @@ struct PhoneAsk: Sendable, Equatable {
     static func over(_ m: [String: Any]) -> String? { m["t"] as? String == "over" ? id(m) : nil }
     private static func id(_ m: [String: Any]) -> String? { (m["id"] as? String).flatMap { (1...64).contains($0.utf8.count) ? $0 : nil } }
 
-    /// Who has the phone could ask until somebody taps to be left alone: after three that nobody answered there is none for five minutes. An answer sets it back, and the app opened by hand.
+    /// Who has the phone could ask until somebody taps to be left alone. Three notices within ten minutes: none for five minutes. Three more after that: none for an hour,
+    /// and so each time, until the watch has given an answer or the app was opened by hand. Never for good.
     struct Pace: Equatable {
-        static let most = 3, within = 300.0
-        /// When those were shown that nobody has answered.
-        var shown: [Double] = []
-        /// One more, at `now`? Counted if so.
+        static let most = 3, within = 600.0, short = 300.0, long = 3600.0
+        /// When the last ones were shown; until when there is none, 0: there may be; and how often that was so.
+        var shown: [Double] = [], until = 0.0, silences = 0
+        /// One more, at `now`? Counted if so, whatever becomes of it.
         mutating func takes(_ now: Double) -> Bool {
-            // A clock that was set back counts as now.
-            shown = shown.map { min($0, now) }
-            // Five minutes since the last one: from the beginning.
-            if let last = shown.last, now - last >= Self.within { shown = [] }
-            if shown.count >= Self.most { return false }
-            shown.append(now)
+            // A clock that was set back makes no silence longer than it is.
+            until = min(until, now + (silences > 1 ? Self.long : Self.short))
+            if now < until { return false }
+            until = 0
+            shown = shown.map { min($0, now) }.filter { now - $0 < Self.within } + [now]
+            if shown.count >= Self.most { shown = []; silences += 1; until = now + (silences > 1 ? Self.long : Self.short) }
             return true
         }
     }

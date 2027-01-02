@@ -4,7 +4,7 @@
 @MainActor
 final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDelegate {
     private static weak var one: Called?
-    private static let helps = "helping", times = "notices", last = "notice", given = "noticeGiven"
+    private static let helps = "helping", times = "notices", last = "notice", given = "noticeGiven", until = "noticesUntil", silences = "noticesSilences"
     /// A notice was tapped, or the app came to the front, a moment ago: which of the two opened it is known once both could have been said.
     private var tapped = Date.distantPast, tappedFor: PhoneAsk.Press?
     private static let moment = 2.0
@@ -14,6 +14,8 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
 
     func applicationDidFinishLaunching() {
         Self.one = self
+        // 27.16's word for "none until the app is opened by hand".
+        UserDefaults.standard.removeObject(forKey: "noticesOver")
         UNUserNotificationCenter.current().delegate = self
         // One button, and it opens the app as the tap does. Apple's double tap of two fingers presses a notice's first such button: no touch of the screen (Series 9, Ultra 2 and later).
         func one(_ thing: PhoneAsk.Thing, _ title: String) -> UNNotificationCategory {
@@ -62,8 +64,8 @@ final class Called: NSObject, WKApplicationDelegate, UNUserNotificationCenterDel
         }
     }
     private var pace: PhoneAsk.Pace {
-        get { PhoneAsk.Pace(shown: UserDefaults.standard.array(forKey: Self.times) as? [Double] ?? []) }
-        set { UserDefaults.standard.set(newValue.shown, forKey: Self.times) }
+        get { let d = UserDefaults.standard; return PhoneAsk.Pace(shown: d.array(forKey: Self.times) as? [Double] ?? [], until: d.double(forKey: Self.until), silences: d.integer(forKey: Self.silences)) }
+        set { let d = UserDefaults.standard; d.set(newValue.shown, forKey: Self.times); d.set(newValue.until, forKey: Self.until); d.set(newValue.silences, forKey: Self.silences) }
     }
     /// The phone got what it asked for.
     static func answered() { one?.pace = PhoneAsk.Pace() }

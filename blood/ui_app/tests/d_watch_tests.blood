@@ -2501,3 +2501,33 @@ test "ten unlocks one after the other with the watch's app closed: each is one c
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }
+
+test "a second session while the question is under way: it is asked anew over that one, the first one goes, and the vault opens" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Ios
+        helped(mut t, mut w)?
+        locked(mut t, mut w)?
+        w.mute = true
+        unlock(mut t)
+        for _ in 0..4 { if w.asked("cosign_unlock") == 0 { go(mut t, mut w, 1, 100)? } }
+        assert w.asked("cosign_unlock") == 1
+        assert t.a.system.watch.phone[0].helping.len() == 1 && t.a.system.watch.phone[0].unlocking.len() == 1
+        assert !t.a.system.watch.phone[0].unlocking[0].mine.is_empty()
+        let (first, ask) = (t.a.system.watch.phone[0].helping[0].stream.clone(), t.a.system.watch.phone[0].unlocking[0].ask.clone())
+        w.mute = false
+        provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } { provide { app.WatchOwn } {
+            let code = t.a.system.watch.phone[0].offer(app.wrist.SYNC, app.pair.allowed(.Some([w.keys.identity.clone()])).view_of().to_vec())?
+            let sid = t.a.system.watch.phone[0].offers[0].sid.clone()
+            t.a.system.watch.phone[0].say_offer(code, sid)
+        } }
+        go(mut t, mut w, 2, 20)?
+        assert w.asked("cosign_unlock") == 2 && w.last("cosign_unlock").maybe("id") != .Some(ask) && !std.bytes.eq(t.a.system.watch.phone[0].helping[0].stream, first)
+        go(mut t, mut w, 6, 200)?
+        assert t.a.open.there() && t.a.system.watch.phone[0].streams.len() == 1
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}

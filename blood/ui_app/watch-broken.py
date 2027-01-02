@@ -79,6 +79,9 @@ COPIES = [
     ("setup: it is still on after its last page", S, "s.open.stored.boxes_lost { return }\n    app.system.setup_over(mut s)\n", "s.open.stored.boxes_lost { return }\n    if !BROKEN { app.system.setup_over(mut s) }\n", None),
     ("a press before the system spoke of the watch is lost", W, "    if !waits || s.open.there() &&", "    if BROKEN || !waits || s.open.there() &&", None),
     ("a press that was left calls the watch all the same", W, "    let waits = s.asked_over()", "    let waits = BROKEN || s.asked_over()", None),
+    ("a call ends as soon as the watch's app is awake", W, "s.system.watch.stands = s.words.os == .Ios", "s.system.watch.stands = s.words.os == .Ios && !BROKEN", None),
+    ("an answer does not end the call", W, "            s.system.watch.call = 0\n            s.system.wrist.opened", "            if !BROKEN { s.system.watch.call = 0 }\n            s.system.wrist.opened", None),
+    ("the next press has the last one's number", W, "s.system.watch.phone[0].call = \"\" } }", "if !BROKEN { s.system.watch.phone[0].call = \"\" } } }", None),
 ]
 app = at / "app"; T = app / "tests/d_watch_tests.blood"
 before = {f: (app / f).read_text() for f in {c[1] for c in COPIES} | {"groups/system.blood"}}; before["tests/d_watch_tests.blood"] = T.read_text()

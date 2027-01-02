@@ -14,11 +14,13 @@ for (k, v) in [("t", "over"), ("t", 1), ("for", "everything"), ("for", ""), ("id
 }
 m["at"] = now - 30; ok("one of thirty seconds", read(m) != nil); m["at"] = now + 5; ok("a clock a little ahead", read(m) != nil)
 ok("its words", read(m)?.line("Ada's iPhone") == "Ada's iPhone is asking for a code" && PhoneAsk(id: "a", thing: .unlock).line("Ada's iPhone") == "Ada's iPhone is asking to unlock")
-var p = PhoneAsk.Pace(); ok("three that nobody answered", p.takes(now) && p.takes(now + 1) && p.takes(now + 299) && !p.takes(now + 299.5))
-ok("then none for five minutes", !p.takes(now + 598.9)); ok("and then again, three", p.takes(now + 599) && p.takes(now + 600) && p.takes(now + 601) && !p.takes(now + 602))
-p = PhoneAsk.Pace(); ok("one in five minutes is no matter", (0..<20).allSatisfy { p.takes(now + Double($0) * 300) } )
-p = PhoneAsk.Pace(shown: [now + 9e9, now + 9e9, now + 9e9]); ok("a clock set back does not open it", !p.takes(now))
-p = PhoneAsk.Pace(shown: [now + 9e9, now + 9e9]); ok("nor shut it for long", p.takes(now) && p.takes(now + 301))
+var p = PhoneAsk.Pace(); ok("three within ten minutes, and none for five", p.takes(now) && p.takes(now + 1) && p.takes(now + 599) && !p.takes(now + 599.5) && !p.takes(now + 898.9))
+ok("three more, and none for an hour", p.takes(now + 899) && p.takes(now + 900) && p.takes(now + 901) && !p.takes(now + 902) && !p.takes(now + 901 + 3599))
+ok("an hour each time", p.takes(now + 4501) && p.takes(now + 4502) && p.takes(now + 4503) && !p.takes(now + 4503 + 3599) && p.takes(now + 4503 + 3600))
+p = PhoneAsk.Pace(); ok("one in five minutes is no matter", (0..<20).allSatisfy { p.takes(now + Double($0) * 301) } )
+p = PhoneAsk.Pace(shown: [], until: now + 9e9, silences: 1); ok("a clock set back: five minutes, and no more", !p.takes(now) && !p.takes(now + 299) && p.takes(now + 300))
+p = PhoneAsk.Pace(shown: [], until: now + 9e9, silences: 2); ok("or an hour", !p.takes(now) && !p.takes(now + 3599) && p.takes(now + 3600))
+p = PhoneAsk.Pace(shown: [now + 9e9, now + 9e9]); ok("what was counted in the future counts as now", p.takes(now) && !p.takes(now + 1))
 // ---- held to one thing
 let pu = PhoneAsk.Press(thing: .unlock, id: "a"), pc = PhoneAsk.Press(thing: .code, id: "a"), u = Held.tapped(pu, now), cd = Held.tapped(pc, now), names = ["cosign_unlock", "cosign_code", "cosign_pieces", "cosign_enroll", "", "anything"]
 func may(_ h: Held, _ t: Double) -> [String] { names.filter { h.allows($0, "a", at: t) } }
@@ -32,13 +34,16 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
 @MainActor func settle() async { for _ in 0..<20 { await Task.yield() }; try? await Task.sleep(nanoseconds: 5_000_000) }
 @MainActor func all() async {
     let c = UNUserNotificationCenter.current(), s = WCSession.default, link = SystemLink(), called = Called()
-    func says(_ m: [String: Any]) async { link.session(s, didReceiveUserInfo: m); await settle() }
-    func forget() { for k in ["helping", "notices", "noticeGiven", "notice"] { UserDefaults.standard.removeObject(forKey: k) } }
+    // The count of notices is looked at in its own part alone.
+    var counts = false
+    func says(_ m: [String: Any]) async { if !counts { Called.answered() }; link.session(s, didReceiveUserInfo: m); await settle() }
+    func forget() { for k in ["helping", "notices", "noticesUntil", "noticesSilences", "noticeGiven", "notice"] { UserDefaults.standard.removeObject(forKey: k) } }
     func fresh() { UserDefaults.standard.removeObject(forKey: "notices"); UserDefaults.standard.removeObject(forKey: "noticesOver") }
     func while_() async { try? await Task.sleep(nanoseconds: 2_300_000_000); await settle() }
     forget()
+    UserDefaults.standard.set(true, forKey: "noticesOver")
     called.applicationDidFinishLaunching()
-    ok("the link is there without a window", WatchModel.made == 1 && c.delegate === called)
+    ok("an older word for silence is gone", UserDefaults.standard.object(forKey: "noticesOver") == nil); ok("the link is there without a window", WatchModel.made == 1 && c.delegate === called)
     await says(ask()); ok("one that helps nobody shows nothing", c.shown.isEmpty && c.questions == 0)
     Called.helping([]); ok("nobody is asked about notices before there is a phone", c.questions == 0)
     Called.helping(["Ada's iPhone"]); await settle(); ok("asked with a phone, and allowed: nothing to say", c.questions == 1 && !WatchModel.one.silent)
@@ -80,7 +85,7 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
     c.removeAllDeliveredNotifications(); try? await Task.sleep(nanoseconds: 4_100_000_000)
 
     // The fourth in five minutes, and who opened the app.
-    fresh(); for i in 0..<3 { await says(ask("p\(i)")); ok("notice \(i + 1)", c.shown.first?.identifier == "p\(i)") }
+    fresh(); counts = true; for i in 0..<3 { await says(ask("p\(i)")); ok("notice \(i + 1)", c.shown.first?.identifier == "p\(i)") }
     c.removeAllDeliveredNotifications(); await says(ask("p3")); ok("no fourth", c.shown.isEmpty)
     called.userNotificationCenter(c, didReceive: UNNotificationResponse()) {}; Called.helping(["Ada's iPhone"]); await while_()
     await says(ask("p4")); ok("a tap does not open it for more", c.shown.isEmpty)
@@ -93,7 +98,7 @@ ok("over", PhoneAsk.over(["t": "over", "id": "a"]) == "a" && PhoneAsk.over(["t":
     // Ten asks, each answered: ten notices. Three that nobody answers, and silence.
     for i in 0..<10 { await says(ask("t\(i)")); ok("ten answered, notice \(i + 1)", c.shown.first?.identifier == "t\(i)"); c.removeAllDeliveredNotifications(); Called.answered() }
     for i in 0..<4 { await says(ask("n\(i)")); ok("nobody answers, \(i + 1)", c.shown.isEmpty == (i == 3)); c.removeAllDeliveredNotifications() }
-    Called.answered()
+    counts = false
     WKApplication.shared().applicationState = .active; await says(ask("a4")); ok("none while the app is in front", c.shown.isEmpty)
     WKApplication.shared().applicationState = .background; await says(ask("a5")); ok("again when it is not", c.shown.count == 1)
     Called.helping(["Ada's iPhone"]); ok("gone once the app is in front", c.shown.isEmpty)
