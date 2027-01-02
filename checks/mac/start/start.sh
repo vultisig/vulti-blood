@@ -12,10 +12,12 @@ cat > ent.plist <<P
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>
 <key>com.apple.security.device.camera</key><true/><key>com.apple.security.cs.disable-library-validation</key><true/></dict></plist>
 P
-"$A/Contents/MacOS/vulti-blood" > "$S/as-it-lies.txt" 2>&1; echo "as it lies, signed by nobody: exit $?, $(head -c 300 "$S/as-it-lies.txt" | head -2)"
+# As it lies, signed by nobody: what does macOS make of it? Never waited for without an end.
+pic() { screencapture -x "$S/$1.png" 2> /dev/null; echo "picture $1: $(stat -f %z "$S/$1.png" 2> /dev/null || echo none)"; }
+"$A/Contents/MacOS/vulti-blood" > "$S/as-it-lies.txt" 2>&1 & pid=$!; sleep 10
+if kill -0 $pid 2> /dev/null; then echo "as it lies: it runs, $(ps -o rss=,time= -p $pid)"; ./ax windows $pid; ./ax tree $pid | head -40; pic as-it-lies; kill -9 $pid; else wait $pid; echo "as it lies: exit $?"; fi; wait 2> /dev/null; head -c 600 "$S/as-it-lies.txt"
 codesign --force --options runtime --sign - --entitlements ent.plist "$A" && codesign --verify --deep --strict "$A"
 yes "the library's code is the package's" '[ "$before" = "$(otool -s __TEXT __text "$A/Contents/Frameworks/libvulti_blood.dylib" | shasum -a 256)" ]'
-pic() { screencapture -x "$S/$1.png" 2> /dev/null; echo "picture $1: $(stat -f %z "$S/$1.png" 2> /dev/null || echo none)"; }
 up() { open -n "$A"; for i in $(seq 100); do pid=$(pgrep -f "$A/Contents/MacOS/vulti-blood" | head -1); [ -z "$pid" ] || break; sleep 0.1; done; echo "pid ${pid:-none}"; }
 up; yes "it starts" '[ -n "$pid" ]'
 sleep 8; ./ax windows "$pid"; ./ax tree "$pid" | tee "$S/first.txt" | head -60; pic first
