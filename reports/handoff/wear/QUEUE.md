@@ -381,4 +381,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 126. **Cases 3, 5, 6: the states are there, 27.18, after the ten:** `vulti-wip/watch-cases`, one commit on `cdac417b5`; all in `app.system`. NO WATCH: `watch_need(s)` = Allow, Bluetooth, Pair, Install or Nothing; the page changes with it in place, the button is `WatchMsg.Add`. For your shell: while `looks_for_watch(s)` is true, and whenever the app comes to the front with it, read the paired watches and the permission anew and send WATCH_STATE (today `Wrist.java` says it only while a link is wanted). PICTURE: while `to_picture(s)`, [Use a picture key] = `WatchMsg.Picture`, the name carried over; no words ask for a picture before it is pressed. A NO TO ADDING: while `can_ask_again(s)`, [Ask again] = `WatchMsg.Add`, never by itself.
 
+127. **27.17 goes out for Mac, Pixel and Galaxy Watch alone,** from `53a1837c1e8b8167919ada2e11b4ee2c8824cdb8`, when its whole suite is through (about 14:25 UTC): build meanwhile, install on the RELEASE line only. 
+
 ## Done

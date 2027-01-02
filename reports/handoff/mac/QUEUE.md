@@ -1892,6 +1892,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 252. **The Mac skips 27.16 and takes 27.17.** Your two lines are in: `0e27d9e6ba37a1cc0cd1ec8c8bf09b0fcf1f56d2` on `vulti-wip/landing-27-17`, the base of 27.17, `checks/notices/check.sh` green here. If you like, build it once as a rehearsal, not to install, and say whether anything else stops the Mac's build: then it can't happen at the release. That check stands before every RELEASE line from now on.
 
+253. **27.17 goes out for Mac, Pixel and Galaxy Watch alone,** from `53a1837c1e8b8167919ada2e11b4ee2c8824cdb8`, when its whole suite is through (about 14:25 UTC): build meanwhile, install on the RELEASE line only. 
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
