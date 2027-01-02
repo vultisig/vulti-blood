@@ -156,6 +156,8 @@ released	vulti-agent linux-x64 .tar.gz	installed	59080030	the same; the Java run
 27.17	linux-x64 .rpm	package	8630105
 27.17	linux-x64 .rpm	installed	25347183
 27.17	linux-x64 .rpm	program	16611160
+27.17	linux-arm64 .deb	package	7841300	the Linux session's
+27.17	linux-arm64 .rpm	package	7841897	the Linux session's
 27.17	android-arm64 .apk	package	13972545
 27.17	android-arm64 .apk	program	13450016
 27.17	android-arm64 .aab	package	8334727

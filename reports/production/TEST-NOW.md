@@ -6,7 +6,7 @@ the owner's identities, uploaded to a store or published beyond workflow artifac
 
 **27.8 and 27.9 were not handed out from here.** 27.10, 27.11, 27.12, 27.14, 27.15 and 27.17 went to the owner's own devices alone, by the owner's word, before their long checks had ended (decision 128). Everybody else stays on 27.6.
 
-## 27.17, `53a1837c1e8b8167919ada2e11b4ee2c8824cdb8`, for the owner's own Mac, Pixel, Galaxy Watch, Linux x64 and servers alone
+## 27.17, `53a1837c1e8b8167919ada2e11b4ee2c8824cdb8`, for the owner's own Mac, Pixel, Galaxy Watch, Linux computers and servers alone
 
 Made-up vaults only. Not for an iPhone or an Apple Watch, and for nobody else. On the Pixel: a fresh backup first, install over, never uninstall. In the release session's chat, with a page of steps:
 
@@ -14,7 +14,8 @@ Made-up vaults only. Not for an iPhone or an Apple Watch, and for nobody else. O
 |---|---|---|
 | Android (arm64), unsigned | `6b292c5809067c2017deb25e3f22588c26f01f57cb6e5e8a3c6ea756c7965f05` | this package has never been started on an arm64 device |
 | vulti-agent, linux-x64, linux-arm64 | `05aae2ec28ea34401cadac6401fc8d6633951487cc769277801f050bc241d425`, `f188cf68a284e87a0d6faa9b8ecf4a442feb24b3035b7e0eb3e27e234169e35b` | a real arm64 machine |
-| Linux x64 `.deb`, `.rpm` | `8aee88c5bddd753abd483e020aa596605e6ae9f13f05f7de3dd118800edcd23f`, `c2b3e560428864188677549d31d5f779fab6343f2f145dd382ec4103c96b6b72` | its updates and whole walk are running; the times of its files are checked, 17 of 17, twice |
+| Linux x64 `.deb`, `.rpm` | `8aee88c5bddd753abd483e020aa596605e6ae9f13f05f7de3dd118800edcd23f`, `c2b3e560428864188677549d31d5f779fab6343f2f145dd382ec4103c96b6b72` | green, whole: every walk, updates from 27.15, 27.10 and 27.6 48 of 48, the files' times 17 of 17. Not tried: a real computer, its graphics card and camera, a window on Fedora |
+| Linux arm64 `.deb`, `.rpm`, in the Linux session's chat | `ec827720d6753156f3053005b9eff9ffb330c7e5c54659198228145ffa228050`, `1b916ce8c9cf22f3aa6f6b93a06fd46888fa3af95cbf6ed8a9f7c9294c8b029c` | the `.deb` was built, installed, unlocked and saved on a real arm64 machine ([run 53318807863](https://github.com/vultisig/vulti-blood/actions/runs/53318807863)). Not tried: the `.rpm`'s install, an update, the other walks, a person's computer |
 | Wear OS (arm64, 32-bit), signed with the test key, in the Wear session's chat | `d732e417ce18133dc00deeafed22a553c524dc929b6521a459402a52cd59a701` (unsigned `4c862935ff3bdb953f25a7bd25f3c1f3549ed224bf7747aab7152739b5fc2b08`) | this package has not been started, nor put over an older one; a real pair |
 
 27.16 had no package from here.
