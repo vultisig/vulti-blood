@@ -771,6 +771,8 @@ async function login(d, [site, user, code]) {
   await until(() => d.entries > 0 && !named(d, 'Save', PRESS))
 }
 
+/// What the app says short in English alone, and in every other language in full (`setup_label`).
+const LONGER = { 'Two devices and a key': 'This computer, a phone and an emergency key' }
 const STEPS = [
   { title: 'Make a vault', at: 'laptop', say: 'On the laptop press <b>Add vault</b>, choose <b>Two devices and a key</b>, then press <b>Continue</b> and give it a name.',
     done: s => s.vault || all.laptop.code,
@@ -872,7 +874,7 @@ function look() {
     $('count').textContent = i < STEPS.length ? s.optional ? 'One more, if you like' : `Step ${i + 1} of ${STEPS.filter(x => !x.optional).length}` : 'Done'
     $('dots').replaceChildren(...STEPS.map((x, n) => { const l = document.createElement('li'); l.className = n < i ? 'done' : n === i ? 'now' : ''; l.title = x.title; l.append(Object.assign(document.createElement('span'), { className: 'heard', textContent: x.title + (n < i ? ', done' : '') })); if (n === i) l.setAttribute('aria-current', 'step'); return l }))
     $('title').textContent = s.title
-    $('say').innerHTML = s.say.replace(/<b>(.*?)<\/b>/g, (_, t) => `<b>${tr(t)}</b>`)
+    $('say').innerHTML = s.say.replace(/<b>(.*?)<\/b>/g, (_, t) => `<b>${table[LONGER[t]] || tr(t)}</b>`)
     if (guiding && !busy) tell(`${$('count').textContent}: ${s.title}. ${$('say').textContent}`)
     $('show').hidden = !s.show
     $('show').disabled = busy
