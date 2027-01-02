@@ -9,7 +9,7 @@ LLVM_KEY=6084F3CF814B57C1CF12EFD515CF4D18AF4F7421 PATHOPS_ARM64=b0cf532a970e1401
 here=$(cd "$(dirname "$0")" && pwd) V=/opt/vt-arm64; src=$V/app
 [ "$(uname -m)" = aarch64 ] && [ "${GITHUB_ACTIONS:-}" = true ] || { echo "for an arm64 machine of GitHub's alone: it moves the system's gcc" >&2; exit 2; }
 pin() { sed -n "s/^$1=//p" "$src/release/pins" | head -1; }
-env_() { export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_SRC=$V/src BLOOD_STD_STORE=$V/std PATH=$V/bin:$PATH; }
+env_() { export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_RELEASE_CC=libllvm BLOOD_SRC=$V/src BLOOD_STD_STORE=$V/std PATH=$V/bin:$PATH; }
 case ${1:?tools, build or walk} in
 tools)
     sudo mkdir -p $V; sudo chown "$USER" $V; cd $V; mkdir -p seed bin compiler
@@ -43,6 +43,7 @@ build)
     printf '%s\n' "$VB_VERSION" > "$w/res/version"; python3 -B mac/ui-shell/extension/own.py make "$w/res/extension"
     PATH=$p/bin:$PATH SYSROOT=$V/a64/sys ARCH=arm64 sh linux/pkg/build.sh "$w/app/vulti-blood" "$w/app/helpers" "$w/res" "$w/wgpu/lib/libwgpu_native.so" $V/out > $V/pkg.log 2>&1 || { tail -30 $V/pkg.log; exit 1; }
     python3 -B release/check.py linux $V/out/*.deb | tail -1; mkdir $V/x; dpkg-deb -x $V/out/*.deb $V/x; (cd $V/x; find . -type f | LC_ALL=C sort | xargs -d '\n' sha256sum); stat -c '%s %n' $V/out/*.deb $V/x/opt/vulti-blood/bin/*
+    for q in $V/x/opt/vulti-blood/bin/*; do echo "$q"; readelf -SW "$q" | awk '/^ +\[/ { sub(/^ +\[ *[0-9]+\] /, ""); print $1, $5 }' | while read -r n z; do echo "  $n $z $(objcopy -O binary --only-section="$n" "$q" /dev/stdout 2> /dev/null | sha256sum | cut -c1-12)"; done; done
     a=$(sha256sum < $V/x/opt/vulti-blood/bin/vulti-blood | cut -c1-64) d=$(sha256sum < $V/out/*.deb | cut -c1-64)
     echo "the program $a: $([ "$a" = $APP ] && echo "THE SAME as" || echo "NOT the same as") the one built on x86-64"; echo "the .deb $d: $([ "$d" = $DEB ] && echo "THE SAME as" || echo "NOT the same as") the one built on x86-64" ;;
 walk)
