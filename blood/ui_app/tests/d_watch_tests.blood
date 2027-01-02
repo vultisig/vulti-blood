@@ -951,7 +951,7 @@ test "an Android phone calls a closed watch app for as long as it may be asked, 
         unlock(mut t)
         go(mut t, mut w, 1)?
         go(mut t, mut w, 12, 1600)?
-        assert t.a.screen == code && t.a.system.watch.called() && t.a.flow.stored.vault != 0 && has(seen(mut t.a), "AXHeading Wear and unlock your watch")
+        assert t.a.screen == code && t.a.system.watch.called() && t.a.flow.stored.vault != 0 && has(seen(mut t.a), "AXHeading Open Vulti on your watch")
         // Its radio calls for 20 s at a time: off and on again, until the asking is over.
         let calls = (0u64, 0u64)
         for _ in 0..480 { let was = t.a.system.watch.called(); go(mut t, mut w, 1, 200)?; let is = t.a.system.watch.called(); if is && !was { calls.0 += 1 }; if !is { calls.1 += 1 } }
@@ -1197,7 +1197,7 @@ test "the link goes before the answer: it is found again and the watch asked ane
             let n = w.asked("cosign_unlock")
             state(mut t, PAIRED | APP_)
             go(mut t, mut w, 200, 200)?
-            assert !t.a.open.there() && !app.system.watch_over(t.a) && has(seen(mut t.a), if os == .Ios { "AXStaticText Asking your watch" } else { "AXHeading Wear and unlock your watch" })
+            assert !t.a.open.there() && !app.system.watch_over(t.a) && has(seen(mut t.a), "AXHeading Open Vulti on your watch")
             w.mute = false
             state(mut t, REACH | PAIRED | APP_)
             go(mut t, mut w, 12, 200)?
@@ -1599,7 +1599,7 @@ test "Cancel, Lock, the other way and the app left take the notice back at once 
 }
 const SEEK_FOR: u64 = 120_000
 
-test "what is in the way on the watch, as it says it; an older one's word is as before; a closed one that answers nothing for five seconds may be off or locked; and it goes on by itself" {
+test "what is in the way on the watch, as it says it; an older one's word is as before; a closed one that answers nothing for a while is to be opened, whatever it is that keeps it silent; and it goes on by itself" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let w = Wrist.new()?
         defer w.end()
@@ -1625,7 +1625,7 @@ test "what is in the way on the watch, as it says it; an older one's word is as 
         assert asks(t.a)
         let drawn = t.a.version
         go(mut t, mut w, 4, 200)?
-        assert t.a.version > drawn && has(seen(mut t.a), "AXHeading Wear and unlock your watch") && has(seen(mut t.a), "AXButton Picture key") && !again(seen(mut t.a))
+        assert t.a.version > drawn && has(seen(mut t.a), "AXHeading Open Vulti on your watch") && has(seen(mut t.a), "AXButton Picture key") && !again(seen(mut t.a))
         // What the phone knows better is said instead.
         state(mut t, PAIRED | APP_ | OFF)
         go(mut t, mut w, 2)?
@@ -2477,7 +2477,7 @@ fn sought(mut t: app.two_tests.Two, os: app.os.Os) needs { key_shares.Vc, std.sy
     go(mut t, mut w, 1)?
     assert has(seen(mut t.a), "AXStaticText Asking your watch")
     go(mut t, mut w, 110, 1000)?
-    assert has(seen(mut t.a), if t.a.words.os == .Ios { "AXStaticText Asking your watch" } else { "AXHeading Wear and unlock your watch" }) && !again(seen(mut t.a))
+    assert has(seen(mut t.a), "AXHeading Open Vulti on your watch") && !again(seen(mut t.a))
     go(mut t, mut w, 10, 1000)?
     assert has(seen(mut t.a), if t.a.words.os == .Ios { "AXHeading Can't reach your watch" } else { "AXHeading No answer from your watch" }) && has(seen(mut t.a), if t.a.words.os == .Ios { "AXButton Try again" } else { "AXButton Ask again" })
     state(mut t, REACH | PAIRED | APP_)
@@ -2751,7 +2751,7 @@ test "an iPhone whose watch has the app closed shows the code at once, looks for
     } catch { e => app.devices_tests.told(e) } }
 }
 
-fn by_hand(x: app.system.WatchStand) -> bool { x == .Open || x == .Worn || x == .Locked || x == .WearUnlock || x == .Far }
+fn by_hand(x: app.system.WatchStand) -> bool { x == .Open || x == .Worn || x == .Locked || x == .Far }
 /// A page at which `x` is what the phone knows, made by hand: with two devices, or with this one alone.
 pub fn stands_at(mut s: app.App, x: app.system.WatchStand, one: bool) {
     s.screen = if one { .System { screen: .CodeOpen { hint: "", code: true } } } else { .Hosting }
@@ -2764,21 +2764,19 @@ pub fn stands_at(mut s: app.App, x: app.system.WatchStand, one: bool) {
     // What its wearer has to do stands there as long as it is asked by itself, and no longer.
     s.system.wrist.later = by_hand(p)
     s.system.wrist.notice = 0
-    s.system.wrist.seek = if p == .WearUnlock { 1 } else { 0 }
+    s.system.wrist.seek = 0
     s.system.wrist.page.anew()
     s.system.wrist.off = .Nothing
     s.system.wrist.declined = p == .Declined
     s.system.wrist.unfound = !s.system.wrist.both && !s.system.wrist.later && p != .Declined
     match p {
-        // An Android phone that knows of a watch says more: `WearUnlock`, which an iPhone never says.
         .Away => { s.system.watch.here = false; s.system.watch.paired = s.words.os != .Android }
-        .WearUnlock => s.system.watch.here = false
         .Bluetooth => s.system.watch.trouble = 32, .Refused => s.system.watch.trouble = 16, .Unpaired => s.system.watch.trouble = 64
         .Missing => { s.system.watch.here = false; s.system.watch.installed = false }
         _ => ()
     }
 }
-pub const STANDS: [app.system.WatchStand; 16] = [.Asking, .Tap, .Open, .Worn, .Locked, .WearUnlock, .Far, .Away, .Bluetooth, .Refused, .Missing, .Old, .Unpaired, .Declined, .Nobody, .Unknown]
+pub const STANDS: [app.system.WatchStand; 15] = [.Asking, .Tap, .Open, .Worn, .Locked, .Far, .Away, .Bluetooth, .Refused, .Missing, .Old, .Unpaired, .Declined, .Nobody, .Unknown]
 
 /// Where the page's parts are: the two other ways in, Cancel, and what stands at the button that mends.
 fn places(mut s: app.App, texts: Vec<str>, wide: f32 = 390.0, high: f32 = 844.0) -> Vec<ui.Rect> {
@@ -2802,7 +2800,7 @@ test "every state of the watch at an unlock: its line, its button, the other way
         // `tries`: it is looked for by itself meanwhile, and there is nothing to press for that.
         for os in [app.os.Os.Ios, app.os.Os.Android] { for one in [true, false] { for tries in [false, true] { for x in STANDS {
             // An iPhone alone knows whether the app is on its watch.
-            if (x == .Missing && os == .Android) || (x == .WearUnlock && os == .Ios) { continue }
+            if x == .Missing && os == .Android { continue }
             // What its wearer does helps as long as it is asked by itself.
             if !tries && by_hand(x) { continue }
             // These come as the tries are over, or end them.
@@ -3087,8 +3085,7 @@ test "a still state of the watch's page asks for no frame; the ring does while i
         t.a.flow.turn = .Hello
         t.a.still = false
         for x in STANDS {
-            // Android alone has a watch that is off or locked, without a word; an iPhone alone knows whether the app is on it.
-            t.a.words.os = if x == .WearUnlock { .Android } else { .Ios }
+            t.a.words.os = .Ios
             stands_at(mut t.a, x, false)
             let runs = x == .Asking || x == .Tap
             if goes_on(mut t.a) != runs { fail app.call.Fault { tag: app.call.OTHER, why: "$x moves: ${!runs}" } }

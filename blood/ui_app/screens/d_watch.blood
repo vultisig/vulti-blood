@@ -26,6 +26,7 @@ const REST_EACH: u64 = 15000
 const REST_CALLED: u64 = 4000
 /// An Android phone's closed watch that is locked, or not worn, hears the call and may not answer: so long without it, and the page says both.
 const NO_WORD: u64 = 5000
+const NO_WORD_APPLE: u64 = 10000
 /// Between two calls of an Android phone, which its radio ends after `CALLED`: off and on again.
 const CALL_GAP: u64 = 250
 /// "Unlocked with": how long it is read.
@@ -864,7 +865,7 @@ fn later_round(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.lin
     } else {
         let at = s.system.wrist.seek
         // The page says another thing from then on.
-        let word = at + NO_WORD - SEEK
+        let word = at + no_word(s) - SEEK
         if now < word { at = word } else if s.system.wrist.worded != word { s.system.wrist.worded = word; s.version += 1 }
         if there { if s.system.wrist.next_ask > now { at = std.num.min(at, s.system.wrist.next_ask) } } else if s.words.os == .Android { at = std.num.min(at, call_on(mut s, CALLED, CALL_GAP, false)) }
         s.system.watch.at(at)
@@ -1333,7 +1334,7 @@ fn draw_need(s: app.App, mut v: ui.View<app.Msg>, need: Need, c: app.look.Ink) {
     let title = stand_line(need_stand(need))
     let (hint, does) = match need {
         .Allow => ("Allow Nearby devices for Vulti in Android's Settings", "Open Settings")
-        .Bluetooth => ("", "Turn on")
+        .Bluetooth => ("", if ios { "Settings" } else { "Turn on" })
         .Pair => if ios { ("Pair one in the Watch app first", "Open Watch app") } else { ("Pair one in your watch's app first", "Pair a watch") }
         .Install => ("In the Watch app, press Install next to Vulti under Available Apps. It may be inside Apps.", "Open Watch app")
         .Nothing => ("", "Continue")

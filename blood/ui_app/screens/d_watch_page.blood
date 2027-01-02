@@ -13,8 +13,8 @@ namespace app.system
     Tap
     /// Vulti opened there is asked, and nothing else helps: an older watch app, or one that shows no more notices.
     Open
-    /// Off the wrist; locked; or one of the two, where the watch does not say which.
-    Worn, Locked, WearUnlock
+    /// Off the wrist, or locked, by its own word.
+    Worn, Locked
     Far, Away, Bluetooth, Refused, Missing, Old, Unpaired, Declined, Unknown
     /// Nobody answered until the ask was over.
     Nobody
@@ -86,16 +86,19 @@ fn known_cause(s: app.App) -> Option<WatchStand> {
     if !w.ready() {
         // No notice may go for this press.
         if alone && w.phone[0].quiet && s.system.wrist.notice == 0 { return .Some(.Open) }
-        return if silent_long(s) { .Some(.WearUnlock) } else { .None }
+        return if silent_long(s) { .Some(.Open) } else { .None }
     }
     said_cause(s)
 }
-/// An Android phone's closed watch that is not worn, or locked, hears the call and may not answer: called for `NO_WORD`, and nothing is known to be in its way.
+/// Called for a while (`no_word`), and nothing came of it: not worn, locked, off, far, its notices not allowed, or reset are all the same to a phone then, so none of them is named.
+/// What is true of all: Vulti opened there is asked, and says itself what else is in its way. The asking goes on beneath it. After it an iPhone's page says what it always did.
 fn silent_long(s: app.App) -> bool {
     let w = s.system.wrist
     let k = s.system.watch
-    s.words.os == .Android && k.trouble == 0 && k.paired && !k.ready() && (w.unfound || (w.seek != 0 && watch_now(s) + SEEK >= w.seek + NO_WORD))
+    k.trouble == 0 && k.paired && !k.ready() && ((w.unfound && s.words.os == .Android) || (w.seek != 0 && !w.unfound && watch_now(s) + SEEK >= w.seek + no_word(s)))
 }
+/// An Apple Watch wakes its app for the call, and that takes longer.
+pub fn no_word(s: app.App) -> u64 { if s.words.os == .Ios { NO_WORD_APPLE } else { NO_WORD } }
 /// Of a watch that is connected: what it said, and what became of its notice.
 fn said_cause(s: app.App) -> Option<WatchStand> {
     let w = s.system.wrist
@@ -135,7 +138,7 @@ pub fn word_stand(why: str) -> WatchStand {
 fn tries_on(s: app.App) -> bool { s.system.wrist.both || s.system.wrist.later }
 /// The asking is over. To do on the watch what it waited for brings nothing any more: it is asked again by a press alone, and the page says that. One that was too far until its asks were used up did answer: it can't be reached.
 fn last_cause(s: app.App) -> WatchStand {
-    if known_cause(s) is .Some(x) { return if x is .Asking | .Open | .Worn | .Locked | .WearUnlock { .Nobody } else if x == .Far { if s.system.watch.phone[0].told > ASK_AGAIN.len() { .Away } else { .Nobody } } else { x } }
+    if known_cause(s) is .Some(x) { return if x is .Asking | .Open | .Worn | .Locked { .Nobody } else if x == .Far { if s.system.watch.phone[0].told > ASK_AGAIN.len() { .Away } else { .Nobody } } else { x } }
     let w = s.system.wrist
     let k = s.system.watch
     // An Apple Watch's notice stood for its two minutes: that its app is closed says nothing of the way to it.
@@ -146,7 +149,7 @@ fn last_cause(s: app.App) -> WatchStand {
 pub fn stand_line(x: WatchStand) -> str {
     match x {
         .None | .Asking => ""
-        .Tap => "Answer on your watch", .Open => "Open Vulti on your watch", .Worn => "Put your watch on", .Locked => "Unlock your watch", .WearUnlock => "Wear and unlock your watch"
+        .Tap => "Answer on your watch", .Open => "Open Vulti on your watch", .Worn => "Put your watch on", .Locked => "Unlock your watch"
         .Far => "Bring your watch closer", .Away => "Can't reach your watch", .Bluetooth => "Bluetooth is off", .Refused => "Vulti can't reach your watch"
         .Missing => "Vulti isn't on your watch", .Old => "Set up your watch again", .Unpaired => "No watch paired", .Declined => "Declined on your watch"
         .Unknown => "Your watch can't help now", .Nobody => "No answer from your watch"
@@ -155,7 +158,8 @@ pub fn stand_line(x: WatchStand) -> str {
 /// The gold button: what mends it from here, as the line says. "": a hand on the watch alone does, and the picture key is the gold one; or nothing is wrong. A watch that has to be set up again is, once the vault is open.
 pub fn stand_mends(x: WatchStand, os: app.os.Os) -> str {
     match x {
-        .Bluetooth => "Turn on", .Refused => "Open Settings", .Unpaired => "Pair a watch", .Declined | .Nobody => "Ask again", .Away => "Try again", .Unknown => "Fix it"
+        // No app of an iPhone can turn it on.
+        .Bluetooth => if os == .Ios { "Settings" } else { "Turn on" }, .Refused => "Open Settings", .Unpaired => "Pair a watch", .Declined | .Nobody => "Ask again", .Away => "Try again", .Unknown => "Fix it"
         // Apple's Watch app puts it there. Android has no page for it yet.
         .Missing => if os == .Ios { "Install" } else { "" }
         _ => ""
@@ -208,7 +212,7 @@ fn stand_sign(x: WatchStand, c: app.look.Ink) -> (str, str, ui.Color, bool) {
         .None | .Asking | .Tap => ("lock.fill", "", app.look.brand(), false)
         .Nobody => ("applewatch", "arrow.clockwise", amber, false)
         .Worn | .Open => ("applewatch", "", amber, false)
-        .Locked | .WearUnlock => ("applewatch", "lock.fill", amber, false)
+        .Locked => ("applewatch", "lock.fill", amber, false)
         .Far => ("applewatch", "wifi", amber, false)
         .Away => ("applewatch", "", c.soft, true)
         .Bluetooth => ("", "", amber, true)
@@ -259,7 +263,7 @@ fn draw_sign(mut v: ui.View<app.Msg>, name: str, small: str, ink: ui.Color, stru
 const PLACE: f32 = 56.0
 /// A part's place, as high as a large button whether anything is in it or not.
 fn place(mut v: ui.View<app.Msg>, key: str, body: |mut ui.View<app.Msg>| -> ()) { v.col(key, ui.Box { w: .Fill, min_h: PLACE, align: .Center, justify: .Center }) { mut v => body(mut v) } }
-const ALL: [WatchStand; 15] = [.Tap, .Open, .Worn, .Locked, .WearUnlock, .Far, .Away, .Bluetooth, .Refused, .Missing, .Old, .Unpaired, .Declined, .Unknown, .Nobody]
+const ALL: [WatchStand; 14] = [.Tap, .Open, .Worn, .Locked, .Far, .Away, .Bluetooth, .Refused, .Missing, .Old, .Unpaired, .Declined, .Unknown, .Nobody]
 /// As high as the longest of the lines is in this window, so that no other one moves what stands below it.
 fn line_place(s: app.App, mut v: ui.View<app.Msg>) -> f32 {
     let (room, lines) = (std.num.max(v.vp().w - 48.0, 1.0), 1.0f32)

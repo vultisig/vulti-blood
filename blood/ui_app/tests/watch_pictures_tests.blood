@@ -153,7 +153,7 @@ test "pictures of the watch's pages" {
         for (os, kind) in [(app.os.Os.Ios, "iphone"), (app.os.Os.Android, "android")] {
             t.a.words.os = os
             for one in [false, true] { for x in app.d_watch_tests.STANDS {
-                if (x == .Missing && os == .Android) || (x == .WearUnlock && os == .Ios) { continue }
+                if x == .Missing && os == .Android { continue }
                 t.a.flow.turn = if one { .None } else { .Hello }
                 t.a.flow.qr = "vulti://pictures/made-up-code-0123456789"
                 // With the name still kept, and where the button goes by it, without.
@@ -178,7 +178,7 @@ test "pictures of the watch's pages" {
         }
         // The smallest phone.
         app.two_tests.do(mut t.a, .Size { info: ui.WindowInfo { w: 320.0, h: 548.0 } })
-        for x in [app.system.WatchStand.Asking, .WearUnlock, .Bluetooth] {
+        for x in [app.system.WatchStand.Asking, .Open, .Bluetooth] {
             t.a.flow.turn = .Hello
             app.d_watch_tests.stands_at(mut t.a, x, false)
             shoot(mut t.a, "$to/small-${"${x}".lower().replace("watchstand.", "")}", app.draw, 320.0, 548.0)
