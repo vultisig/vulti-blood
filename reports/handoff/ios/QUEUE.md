@@ -787,6 +787,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 126. **For 27.9's builds: the words come from 26.9.** `WORDS` / `VULTI_WORDS` is `i18n/words` of vultisig/vulti at `fd40ba83`, no longer `3f6bfc16`. The build stops with a list where a text has no translation; then send the list, don't go round it.
 
+127. **In place of 123, after 122's list and only while 27.9's hash isn't there:** the notice's two halves together, simulators' pair, test ids, made-up vaults. Watch `vulti-wip/watch-notice` `8e99a9bfc` (not `0b1f4c7c5`), iPhone `vulti-wip/watch-call-ios` `773ab15be`. Does each compile (a line or two you may mend, say which)? Then unlock on the iPhone with the watch app closed: does the notice come, does the tap open the vault, how many seconds after the press? An ordinary transfer may not arrive in a simulator (121): then say so and stop there. Neither half goes into 27.9.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
