@@ -26,7 +26,7 @@ index 1ef8697..44d07a3 100644
          // `health`: only password health and the breach check.
          else if (args.firstOrNull() == "health") healthTest()
 diff --git a/android/engine-test/WatchTests.kt b/android/engine-test/WatchTests.kt
-index 654f49b..b3fcb92 100644
+index 654f49b..6d47a16 100644
 --- a/android/engine-test/WatchTests.kt
 +++ b/android/engine-test/WatchTests.kt
 @@ -32,10 +32,12 @@ private class TestWatch(val name: String = "Al's watch", make: (WatchLink, NearR
@@ -391,11 +391,11 @@ index 654f49b..b3fcb92 100644
 +            check(s3.came(ask("5")) == Standing.Is.REFUSED, "watch back: once for a press")
 +            s3.came(ask("6", of = "b1")); s3.no()
 +            check(s3.came(ask("7", of = "b1")) == Standing.Is.REFUSED, "watch back: never after a no")
-+            s3.came(ask("8", of = "b2")); s3.off(); s3.forget("b2"); s3.forget("b2")
++            s3.came(ask("8", of = "b2")); s3.off(); t3 += 1_000; s3.forget("b2")
 +            check(s3.came(ask("9", of = "b2")) == Standing.Is.NEW && s3.left == 120_000L, "watch back: taken back by the phone, the mark is forgotten")
 +            s3.came(ask("10", of = "b3")); s3.off()
 +            check(s3.came(ask("11", of = "b3", phone = other)) == Standing.Is.NEW && s3.left == 120_000L, "watch back: another phone's press is another's")
-+            s3.over(); t3 = 155_001
++            s3.over(); t3 = 156_001
 +            check(s3.came(ask("12", of = "b3")) == Standing.Is.HAD && s3.now == null && s3.came(ask("13", of = "b3")) == Standing.Is.HAD, "watch back: with less than five seconds left nothing is shown")
 +            s3.came(ask("14", of = null)); s3.off()
 +            check(s3.came(ask("14", of = null)) == Standing.Is.NEW, "watch back: an older phone's asks are as they were")
