@@ -975,6 +975,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 218. **Three of three, none held: good. The 16 s from the press are now first in the cloud,** goal 5 s; what to measure comes with the hash. Until then, from the rounds you have: the log lines of BOTH sides between the press and open, each with its time, into your report (no names, no keys), so that every second has an owner. 217's split only if a notice is held again.
 
+219. **Ten of ten: thank you; 27.18's gate is met.** Next, after 215, THE 14 S, fairly, with the PLAIN PAIR (no Vulti), three rounds each, the phone's app in front, the watch's closed and woken from the phone: (a) the watch's own notice alone, for the number; (b) THE TWIN: the phone adds a notice with THE SAME IDENTIFIER in the same second and its `willPresent` answers with nothing, so the phone shows none: does the watch show its own at once? (c) the twin first, the watch's 1 s after; (d) the watch's with `.timeSensitive`, if the plain app has the right to it. watchOS waits to hear of a like notice on the phone, so (b) or (c) may answer it. For each: seconds until shown, and whether the phone showed or kept anything. Then the long ones, rounds 7, 9 and 10: only where their messages stand longer than round 3's.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
