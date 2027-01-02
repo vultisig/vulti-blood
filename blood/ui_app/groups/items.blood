@@ -353,6 +353,9 @@ pub struct State {
     /// The code of a setup link: on its sheet; and one that waits for the vault, or for another sheet to close. SECRET.
     link: Option<vault.entry.Totp> = .None
     link_waits: Option<vault.entry.Totp> = .None
+    /// A code of Vulti's that the Camera app opened the app with, until it is taken; and since when. SECRET: the offer's secret is in it.
+    code_link: str = ""
+    code_at: u64 = 0
     style_read: bool = false
     /// The session whose unlock has been noted.
     noted: u64 = 0
@@ -892,7 +895,7 @@ pub fn shell<Win>(s: app.App, mut sh: ui.app.Shell<Win, app.Msg>) {
 /// What the system told: a file opened, a link, a drop. A link or a path is not for a log.
 pub fn heard_system(mut s: app.App, ev: ui.SystemEvent, mut _c: ui.Cmds<app.Msg>) {
     if ev is .AlertText { text } { if s.sheet == .AskVault || s.sheet == .AskAnew || s.sheet == .AskLabel { s.fields[app.WORD] = ui.TextField { value: text.clone() } } }
-    if ev is .OpenLink { link } { app.setup_link(mut s, link) }
+    if ev is .OpenLink { link } { app.link_opened(mut s, link) }
     if ev is .DatePicked { slot, day } { app.day_picked(mut s, slot, day) }
     if ev is .OpenFile { path } { app.files_given(mut s, [path.clone()]) }
 }

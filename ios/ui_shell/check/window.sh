@@ -28,7 +28,7 @@ static uint64_t ticks;
 @interface NSData : NSObject @end
 @interface NSDictionary : NSObject @end
 @interface NSArray : NSObject { @public id all[16]; NSUInteger n; } - (void)add:(id)x; - (void)drop:(id)x; - (NSUInteger)countByEnumeratingWithState:(void *)s objects:(id *)b count:(NSUInteger)k; @end
-@interface NSSet : NSArray @end
+@interface NSSet : NSArray + (NSSet *)setWithObject:(id)x; @end
 @interface NSNotification : NSObject { @public NSString *name; id what; } @property(readonly) id object; @end
 @interface NSNotificationCenter : NSObject + (NSNotificationCenter *)defaultCenter; - (id)addObserverForName:(NSString *)n object:(id)o queue:(id)q usingBlock:(void (^)(NSNotification *))b; - (void)post:(NSString *)n from:(id)x; @end
 extern NSString *UISceneWillConnectNotification, *UIApplicationProtectedDataWillBecomeUnavailable, *UIWindowSceneSessionRoleApplication;
@@ -46,7 +46,8 @@ enum { UISceneActivationStateUnattached = -1, UISceneActivationStateForegroundAc
 @interface UISceneSession : NSObject { NSString *role; } @property(assign) NSString *role; @end
 @interface UIScene : UIResponder { long activationState; UISceneSession *session; id<UISceneDelegate> delegate; } @property long activationState; @property(assign) UISceneSession *session; @property(assign) id<UISceneDelegate> delegate; @end
 @interface UIWindowScene : UIScene { NSArray *windows; } @property(assign) NSArray *windows; @end
-@interface UISceneConnectionOptions : NSObject { NSSet *URLContexts; } @property(assign) NSSet *URLContexts; @end
+@interface NSUserActivity : NSObject @end
+@interface UISceneConnectionOptions : NSObject { NSSet *URLContexts, *userActivities; } @property(assign) NSSet *URLContexts, *userActivities; @end
 @interface UIOpenURLContext : NSObject @end
 @interface UIApplication : NSObject + (UIApplication *)sharedApplication; - (NSSet *)connectedScenes; - (NSUInteger)beginBackgroundTaskWithName:(NSString *)n expirationHandler:(void (^)(void))b; - (void)endBackgroundTask:(NSUInteger)t; @end
 @interface CATransaction : NSObject + (void)begin; + (void)commit; + (void)flush; + (void)setDisableActions:(BOOL)y; @end
@@ -61,7 +62,7 @@ id objc_getAssociatedObject(id x, const void *k); void objc_setAssociatedObject(
 // Blood's half, recorded.
 enum { Foreground = 5, SetupLink = 8, Away = 26, Covers = 27 };
 @interface BloodView : UIView { @public int said[64]; int n; BOOL away; } - (uint64_t)handle; @property(nonatomic) BOOL away; - (void)wake; - (void)post:(int)what bytes:(NSData *)b; @end
-@interface Page : UIViewController { @public BloodView *b; int links; } - (BloodView *)blood; - (void)receiveSetup:(NSSet *)c; - (void)takeSetup:(Page *)o; - (void)deliverSetup; @end
+@interface Page : UIViewController { @public BloodView *b; int links, codes; } - (BloodView *)blood; - (void)receiveSetup:(NSSet *)c; - (void)receiveActivities:(NSSet *)a; - (void)takeSetup:(Page *)o; - (void)deliverSetup; @end
 static uint64_t leftAt; static BOOL phoneLocked, timeIsUp;
 static NSData *howLong(void) { return nil; }
 static BOOL vulti_ios_shows(uint64_t h) { return 1; }
@@ -90,7 +91,7 @@ void _Block_object_dispose(const void *b, int how) { }
 - (NSUInteger)countByEnumeratingWithState:(void *)s objects:(id *)b count:(NSUInteger)k { struct { unsigned long state; id *items; unsigned long *changed; unsigned long extra[5]; } *t = s; static unsigned long same; if (t->state) return 0; t->state = 1; t->items = all; t->changed = &same; return n; }
 @end
 void objc_enumerationMutation(id x) { abort(); }
-@implementation NSSet @end
+@implementation NSSet + (NSSet *)setWithObject:(id)x { NSSet *s = [self new]; [s add:x]; return s; } @end
 @implementation NSNotification - (id)object { return what; } @end
 static struct { NSString *name; void (^b)(NSNotification *); } hears[256]; static int heard;
 @implementation NSNotificationCenter
@@ -113,7 +114,8 @@ static NSSet *there;
 static BOOL deaf;       // a scene that takes no other delegate
 @implementation UIScene @synthesize activationState, session; - (id)delegate { return delegate; } - (void)setDelegate:(id)d { if (!deaf) delegate = d; } @end
 @implementation UIWindowScene @synthesize windows; @end
-@implementation UISceneConnectionOptions @synthesize URLContexts; @end
+@implementation NSUserActivity @end
+@implementation UISceneConnectionOptions @synthesize URLContexts, userActivities; @end
 @implementation UIOpenURLContext @end
 @implementation UIApplication + (UIApplication *)sharedApplication { static id a; if (!a) a = [self new]; return a; } - (NSSet *)connectedScenes { return there; } - (NSUInteger)beginBackgroundTaskWithName:(NSString *)n expirationHandler:(void (^)(void))b { return 7; } - (void)endBackgroundTask:(NSUInteger)t { } @end
 @implementation CATransaction + (void)begin { } + (void)commit { } + (void)flush { } + (void)setDisableActions:(BOOL)y { } @end
@@ -125,7 +127,7 @@ static Later waits[64]; static int wait;
 void dispatch_after(uint64_t ns, int q, Later b) { waits[wait++] = _Block_copy(b); }
 static void later(void) { int n = wait; Later now[64]; memcpy(now, waits, sizeof now); wait = 0; for (int i = 0; i < n; i++) now[i](); }
 @implementation BloodView @synthesize away; - (uint64_t)handle { return 1; } - (void)wake { } - (void)post:(int)what bytes:(NSData *)b { said[n++] = what; } @end
-@implementation Page - (BloodView *)blood { if (!b) { b = [BloodView new]; views++; } return b; } - (void)receiveSetup:(NSSet *)c { if (c) links += (int)c->n; } - (void)takeSetup:(Page *)o { } - (void)deliverSetup { } @end
+@implementation Page - (BloodView *)blood { if (!b) { b = [BloodView new]; views++; } return b; } - (void)receiveSetup:(NSSet *)c { if (c) links += (int)c->n; } - (void)receiveActivities:(NSSet *)a { if (a) codes += (int)a->n; } - (void)takeSetup:(Page *)o { } - (void)deliverSetup { } @end
 OBJC
 cat > "$d/run.m" <<'OBJC'
 // Another app's delegate, whose session came back: it may even put up a window of its own.
@@ -171,11 +173,13 @@ static void lives(UIWindowScene *s, int links) {
     IS(!over(s) && shown(s) == 1);
     id to = s.delegate; if ([to respondsToSelector:@selector(scene:openURLContexts:)]) [to scene:s openURLContexts:link()];
     IS(page->links == links + 1);
+    if ([to respondsToSelector:@selector(scene:continueUserActivity:)]) [to scene:s continueUserActivity:[NSUserActivity new]];
+    IS(page->codes == links + 1);
 }
 int main(void) {
     id app = [App new];
     if ([app respondsToSelector:@selector(application:willFinishLaunchingWithOptions:)]) IS([app application:UIApplication.sharedApplication willFinishLaunchingWithOptions:nil]);
-    UISceneConnectionOptions *o = [UISceneConnectionOptions new]; o.URLContexts = link();
+    UISceneConnectionOptions *o = [UISceneConnectionOptions new]; o.URLContexts = link(); o.userActivities = [NSSet setWithObject:[NSUserActivity new]];
     UIWindowScene *s;
     way = "a session of our own"; s = scene_of(@"app"); s.delegate = [Scene new]; connects(s, o); posted(s); lives(s, 1);
     way = "a session of our own, the notification first"; s = scene_of(@"app"); s.delegate = [Scene new]; posted(s); connects(s, o); lives(s, 1);
@@ -203,7 +207,7 @@ tried() { # MAIN.M     0: it runs as it should
       sed -n '/^@interface Scene : /,/^@implementation Scene /p' "$1" | sed '$d'; sed -n '/^static const char Owner;/p; /^@implementation Scene /,/^@end/p; /^static void adopt(/,/^}/p; /^@interface App : /,/^@end/p' "$1"
       sed -n '/^@implementation App/,/^@end/p' "$1"; cat "$d/run.m"; } > "$d/all.m"
     # GCC's runtime wants each variable of an object in its interface, and has neither weak references nor kinds of a set; nothing is ever freed here.
-    sed -i 's/__weak //; s/^@property(nonatomic, strong)/@property(assign)/; s/NSSet<UIOpenURLContext \*>/NSSet/; s/^@interface Scene : UIResponder <UIWindowSceneDelegate>$/& { UIWindow *_window, *_cover; NSUInteger _turns, _task; }/; /^@implementation Scene {$/,/^}$/c\@implementation Scene\n@synthesize window = _window;' "$d/all.m"
+    sed -i 's/__weak //; s/^@property(nonatomic, strong)/@property(assign)/; s/NSSet<UIOpenURLContext \*>/NSSet/; s/NSSet<NSUserActivity \*>/NSSet/; s/^@interface Scene : UIResponder <UIWindowSceneDelegate>$/& { UIWindow *_window, *_cover; NSUInteger _turns, _task; }/; /^@implementation Scene {$/,/^}$/c\@implementation Scene\n@synthesize window = _window;' "$d/all.m"
     ${CLANG:-clang} -x objective-c -fobjc-runtime=gcc -fconstant-string-class=NSConstantString -fblocks -w -I"$(dirname "$(gcc -print-file-name=include/objc/objc.h)")/.." "$d/all.m" -o "$d/all" -l:libobjc.so.4 2> "$d/said" || { cat "$d/said" >&2; return 2; }
     timeout 20 "$d/all"
 }
@@ -231,5 +235,7 @@ a second scene gets a second view of the vault~/^        if (s != scene \&\& /s/
 a view without one who covers it~/^    if (scene\.delegate != ours) return;$/d
 taken over out of sight, and not covered~/^    if (scene\.activationState == UISceneActivationStateForegroundInactive || /d
 the link that started the app is lost~/receiveSetup:options\.URLContexts/d
+a code that started the app is lost~/receiveActivities:options\.userActivities/d
+a code that comes while the app runs is lost~/receiveActivities:\[NSSet setWithObject:activity\]/d
 BROKEN
 echo "window: $n broken copies, each seen"
