@@ -220,6 +220,8 @@ apart: what was saved for them is found~app/core/member.blood~s/ if is_aside() {
 apart: a package that waits is taken~app/core/member.blood~s/^    if is_aside() { return false }$//~a member that is told once that it is none
 apart: it counts as a member~app/core/member.blood~s/if x.ended == 0 { .Some(x.clone()) } else { .None }/.Some(x.clone())/~a member that is told once that it is none
 apart: it does not come back~app/core/auto.blood~s/^            app.joined.is_back(mut s)?$//~a member that is told once that it is none
+apart: nobody is told to scan once more~app/core/joined.blood~s/said_ended(mut s); s.notice = s.t(ONCE_MORE)/said_ended(mut s)/~a share code scanned by another person
+apart: it is said still after the second scan~app/core/joined.blood~/^    if t.joined { s.notice = "" }$/d~a share code scanned by another person
 apart: said twice in a day is enough~app/core/auto.blood~s/if !app.member.is_final(s.now) {/if false {/~one of the owner's devices says at each session
 apart: a full disk does not say so~app/core/joined.blood~s/if !app.member.come_back() { fail app.stored.unwritten() }/let _ = app.member.come_back()/~one of the owner's devices says at each session
 apart: what went for another owner's is not counted~app/core/member.blood~s/^    let n = untaken()$/    let n: u64 = 0/~what is aside makes way

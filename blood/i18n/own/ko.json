@@ -179,6 +179,7 @@
   "What Vulti kept on this device is not here": "Vulti가 이 기기에 보관하던 데이터가 여기에 없습니다",
   "What you saved for them, not taken and gone from here: {0}": "상대방을 위해 저장했으나 받아들여지지 않고 여기에서 사라진 항목: {0}",
   "{0}'s device says that nothing is shared any more. It is asked again.": "{0}의 기기에서 더 이상 공유되는 항목이 없다고 합니다. 다시 확인합니다.",
+  "Scan the code once more.": "코드를 한 번 더 스캔하세요.",
   "Without one of them this vault cannot be opened again.": "둘 중 하나라도 없으면 이 보관함을 다시 열 수 없습니다.",
   "Without this picture nobody can open this vault, not even on this device.": "이 이미지가 없으면 이 기기에서도 아무도 이 보관함을 열 수 없습니다.",
   "You sign in to {0} with Face ID, no password.": "암호 없이 Face ID로 {0}에 로그인합니다.",

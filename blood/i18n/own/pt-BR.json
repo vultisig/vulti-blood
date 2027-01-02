@@ -179,6 +179,7 @@
   "What Vulti kept on this device is not here": "O que o Vulti guardava neste dispositivo não está aqui",
   "What you saved for them, not taken and gone from here: {0}": "O que você salvou para eles, não aceito e removido daqui: {0}",
   "{0}'s device says that nothing is shared any more. It is asked again.": "O dispositivo de {0} informa que nada mais é compartilhado. Ele será consultado de novo.",
+  "Scan the code once more.": "Escaneie o código mais uma vez.",
   "Without one of them this vault cannot be opened again.": "Sem pelo menos uma delas, este cofre não pode mais ser aberto.",
   "Without this picture nobody can open this vault, not even on this device.": "Sem esta imagem ninguém consegue abrir este cofre, nem mesmo neste dispositivo.",
   "You sign in to {0} with Face ID, no password.": "Você entra em {0} com o Face ID, sem senha.",
