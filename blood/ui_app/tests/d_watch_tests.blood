@@ -1553,6 +1553,111 @@ test "what is in the way on the watch, as it says it; an older one's word is as 
     } catch { e => app.devices_tests.told(e) } }
 }
 
+/// The next checks of A's person are by the face or the finger, or by the PIN.
+fn by_face(mut t: app.two_tests.Two, yes: bool) { std.sync.Shared.with_mutex<app.device.Soft, ()>(t.ka, |mut k: app.device.Soft| { k.body = yes }) }
+/// Whether the last ask of that kind said that the watch may answer without a press.
+fn said_free(w: Wrist, t: str) -> bool { w.last(t).maybe("free") == .Some("1") || w.last(t).has("free") }
+
+test "without a press on the watch: an unlock and a code say so after the face or the finger alone, never after the PIN, each of its tries within two minutes, and not once the app was left" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for os in [app.os.Os.Ios, .Android] {
+            let w = Wrist.new()?
+            defer w.end()
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            ready(mut t, os, mut w)?
+            for (face, other) in [(false, false), (true, false), (false, true), (true, true)] {
+                by_face(mut t, face)
+                // The same for the vault and its decoy.
+                do(mut t, .AskUnlock)
+                t.a.typed[app.NAME].set(if other { "some other name" } else { NAME })
+                do(mut t, .Submit)
+                let n = w.asked("cosign_unlock")
+                go(mut t, mut w, 1)?
+                go(mut t, mut w, 3, 50)?
+                assert w.asked("cosign_unlock") == n + 1 && said_free(w, "cosign_unlock") == face
+                do(mut t, .Done)
+                go(mut t, mut w, 10, 300)?
+                if t.a.open.there() { locked(mut t, mut w)? }
+            }
+            // Silent, and asked again and again: each try says it, as it is one press.
+            by_face(mut t, true)
+            w.mute = true
+            unlock(mut t)
+            let n = w.asked("cosign_unlock")
+            for _ in 0..200 { go(mut t, mut w, 1, 200)?; if w.asked("cosign_unlock") > n { assert said_free(w, "cosign_unlock") } }
+            assert w.asked("cosign_unlock") >= n + 4
+            // The app is left and comes back: what is asked then wants a press.
+            provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } { let _ = t.a.system.watch.settle(false, true, false, t.a.system.watch.now, T0 + 50) }
+            let m = w.asked("cosign_unlock")
+            go(mut t, mut w, 150, 200)?
+            assert w.asked("cosign_unlock") > m && !said_free(w, "cosign_unlock")
+            do(mut t, .Done)
+            go(mut t, mut w, 2)?
+            // The next press by the PIN has nothing of the one before by the finger.
+            by_face(mut t, false)
+            unlock(mut t)
+            go(mut t, mut w, 4)?
+            assert !said_free(w, "cosign_unlock")
+            do(mut t, .Done)
+            go(mut t, mut w, 2)?
+            w.mute = false
+            // A locked Get's code, which this phone shows.
+            for face in [false, true] {
+                by_face(mut t, face)
+                let c = w.asked("cosign_code")
+                get(mut t, "cobalt.example")
+                go(mut t, mut w, 6)?
+                assert w.asked("cosign_code") == c + 1 && said_free(w, "cosign_code") == face
+                get(mut t, "amber.example")
+                go(mut t, mut w, 3)?
+            }
+            // The finger was two minutes ago.
+            t.a.now += 120
+            assert !t.a.body_holds()
+            t.end()
+        }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "[Lock] on the watch locks an open vault at once, and one that is just being opened does not open; it does nothing else" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let w = Wrist.new()?
+        defer w.end()
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        ready(mut t, .Android, mut w)?
+        // Locked already, with a name half typed: nothing.
+        go(mut t, mut w, 2)?
+        do(mut t, .AskUnlock)
+        t.a.typed[app.NAME].set("half a na")
+        let l = w.sealed(app.link.message("cosign_lock"))?
+        heard(mut t, app.WATCH_HEARD, l)
+        go(mut t, mut w, 3)?
+        assert t.a.screen == (app.Screen.VaultName { create: false }) && t.a.typed[app.NAME].text() == "half a na"
+        do(mut t, .Done)
+        // As the watch's answer is shown, and one round after the vault begins to open.
+        for late in [0u64, 800] {
+            unlock(mut t)
+            for _ in 0..40 { if t.a.system.wrist.opened != 0 { break }; go(mut t, mut w, 1)? }
+            assert t.a.system.wrist.opened != 0 && !t.a.open.there()
+            if late > 0 { t.a.system.watch.now += late; t.both(1) }
+            let l = w.sealed(app.link.message("cosign_lock"))?
+            heard(mut t, app.WATCH_HEARD, l)
+            go(mut t, mut w, 10, 300)?
+            assert t.a.screen == .Locked && !t.a.open.there() && t.a.flow.stored.vault == 0 && t.a.system.wrist.opened == 0
+        }
+        unlock(mut t)
+        go(mut t, mut w, 12, 300)?
+        assert t.a.open.there()
+        let m = w.sealed(app.link.message("cosign_lock"))?
+        heard(mut t, app.WATCH_HEARD, m)
+        go(mut t, mut w, 4)?
+        assert !t.a.open.there() && t.a.screen == .Locked
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
 /// The watch ends its session; how long until it is offered the next one, in ms, or 0 in 20 s.
 fn offered_after(mut t: app.two_tests.Two, mut w: Wrist) -> u64 needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
     let (n, began) = (w.offers, t.a.system.watch.now)

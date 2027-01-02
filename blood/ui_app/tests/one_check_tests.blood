@@ -254,7 +254,7 @@ test "the passwords as a CSV have a check of their own each time, right after an
         }
         let now = t.w.s.openings
         for (opening, goes) in [(now + 1, false), (now, true)] {
-            t.land(.Sharing { answer: .Person { yes: true, then: .Csv { opening }, asked: true } })?
+            t.land(.Sharing { answer: .Person { yes: true, then: .Csv { opening }, asked: true, body: false } })?
             assert t.w.s.sharing.busy == goes
         }
         t.end()
