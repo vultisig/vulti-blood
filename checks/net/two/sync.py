@@ -140,6 +140,17 @@ try:
                 pb = walk(ns, env, "b", d / "b", f"o{more}-{i}-b", OPEN + f"count\t{n}\t{LONG}\nend\n"); pb.wait(LONG + 35); os.killpg(pa.pid, signal.SIGTERM); pa.wait(); r = rows(f"o{more}-{i}-b")
                 k = [x[1] for x in r].index("count"); u, z = r[k - 1], r[k]; got.append(z[2] - u[2] if z and z[0] else None); shutil.rmtree(d)
             say(f"{way} {logins} opened, {more} behind: list there to in step", got, N)
+    elif part == "edit":
+        # Both open and at rest; then A changes BEHIND logins that both have, in one. OTHER=another app for A. Bytes at the wire are those of `bytes`.
+        for more in [int(x) for x in os.environ.get("BEHIND", "500").split(",")]:
+            got = []
+            for i in range(N):
+                d = new / f"e{more}-{i}"; d.mkdir(); [shutil.copytree(h, d / h.name) for h in (a, b)]; mine = ui; ui = os.environ.get("OTHER", ui)
+                pa = walk(ns, env, "a", d / "a", f"e{more}-{i}-a", OPEN + f"rest\t20\nchangemany\t{more}\tMany-1!changed\nrest\t{LONG + 30}\nend\n"); ui = mine
+                pb = walk(ns, env, "b", d / "b", f"e{more}-{i}-b", OPEN + f"changed\t{more}\t{LONG + 20}\nrest\t5\nend\n"); pb.wait(LONG + 90); os.killpg(pa.pid, signal.SIGTERM); pa.wait()
+                f = [r[2] for r in rows(f"e{more}-{i}-a") if r[1] == "changemany"]; z = [r for r in rows(f"e{more}-{i}-b") if r[1] == "changed"]
+                got.append(z[0][2] - f[0] if f and z and z[0][0] else None); print("     ", z[0][3] if z else "nothing"); shutil.rmtree(d)
+            say(f"{way} {logins} open on both, {more} changed in one: change to all of it there", got, N)
     elif part in ("code", "beside"):
         T = Table(now() + int(base * 1000)); s = 0; beside = int(os.environ.get("BESIDE", "0")); M = "ada@mail.example · 2FA"
         def file(i, s):

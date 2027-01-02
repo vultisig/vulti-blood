@@ -69,6 +69,19 @@ With `vulti-wip/relay-back-26` 440d7d43f (a listener asks its relay as well, and
 
 Open pressed 8 s after the name was typed: 0 (6, iroh), for the change came while it was locked. The two worst before, 8,003 and 11,978, were never explained; they did not come again in 10 runs.
 
+### On a narrow line, 2027-01-02
+
+Tailcat by the relay, 200 ms there and back, 1,000 logins, the two builds one after the other on an idle machine. "Now" is slow-and-sharing 74127b3ff, "before" is 4c8d38dcc. Seconds, median / worst, then how many.
+
+| line | changes behind | before | now |
+|---|---|---|---|
+| 64 kbit/s | 20 | 24.9 / 31.1 (20) | 13.3 / 13.7 (20) |
+| 64 kbit/s | 500 | 243 / 249 (5), and 5 over 300 | 119 / 122 (10) |
+| 256 kbit/s | 500 | 40.6 / 71.8 (20) | 30.3 / 37.7 (20) |
+| 1 Mbit/s | 500 | 9.8 / 17.0 (20) | 8.7 / 14.4 (20) |
+
+`NARROW=8|32|128 CROSSING=200 BEHIND=20|500 LONG=120 to 300 ... open N`. Changes made while both are open: `... edit N`, with `OTHER=` for another app on the side that makes them.
+
 ## A new device: from its code being read to all logins there
 
 | logins | before, relay, tailcat | now | before, iroh | now |
