@@ -26,7 +26,7 @@ index 1ef8697..44d07a3 100644
          // `health`: only password health and the breach check.
          else if (args.firstOrNull() == "health") healthTest()
 diff --git a/android/engine-test/WatchTests.kt b/android/engine-test/WatchTests.kt
-index 654f49b..7e8ef29 100644
+index 654f49b..4c2e748 100644
 --- a/android/engine-test/WatchTests.kt
 +++ b/android/engine-test/WatchTests.kt
 @@ -32,10 +32,12 @@ private class TestWatch(val name: String = "Al's watch", make: (WatchLink, NearR
@@ -52,7 +52,7 @@ index 654f49b..7e8ef29 100644
      })
      init {
          phoneLink.onDeclined = { declined = true }
-@@ -84,8 +88,87 @@ private fun streams() {
+@@ -84,8 +88,105 @@ private fun streams() {
      check(eventually { throws<Exception> { w3.send(mapOf("t" to "again")) } }, "watch link: out of reach, the stream ends")
  }
  
@@ -126,6 +126,23 @@ index 654f49b..7e8ef29 100644
 +    check((0 until 100).count { s.now(1_000L + it) } == 1 && !s.now(3_999) && s.now(4_000), "wake: a hundred links in a row start the scan once, the next three seconds later")
 +}
 +
++/** How often a closed watch listens after it has helped (CosignHold.kt). */
++private fun quicker() {
++    val did = ArrayList<String>()
++    fun new() = Quicker({ did += if (it) "quick" else "rest" }) { did += "later" }
++    val q = new()
++    check(!q.on, "watch quicker: at rest from the start")
++    q.used(); q.used()
++    check(q.on && did == listOf("quick", "later", "later"), "watch quicker: two uses, one change of the scan, the end put off each time")
++    did.clear(); q.rest()
++    check(!q.on && did == listOf("rest"), "watch quicker: and back to rest")
++    q.used(); did.clear()
++    val next = new()
++    check(!next.on, "watch quicker: a new process knows nothing of it")
++    next.rest()
++    check(did == listOf("rest"), "watch quicker: and ends what the one before left running")
++}
++
 +private fun noticeNames() {
 +    val n = CosignHold::shownName
 +    check(n("Pixel") == "Pixel" && n(null) == null && n(" \n\t") == null, "wake notice: a plain name, or none")
@@ -136,11 +153,12 @@ index 654f49b..7e8ef29 100644
  fun watchTest(net: LocalNet) {
      streams()
 +    pace()
++    quicker()
 +    noticeNames()
  
      // ---- phone + watch + code: a new one-device vault, the code still held here ----
      val m = Device("Pixel Watcher", net)
-@@ -143,6 +226,256 @@ fun watchTest(net: LocalNet) {
+@@ -143,6 +244,256 @@ fun watchTest(net: LocalNet) {
      t.watchLink.here()
      check(eventually { t.phone.connected == 6 } && unlock("wrist")?.also { it.lock() } != null, "watch: and the phone offers again when the watch app is back")
  
@@ -510,10 +528,10 @@ index 4d2daa3..41540a0 100644
          private const val LAST = "last"
 diff --git a/android/vault/src/main/java/com/vulti/engine/CosignHold.kt b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
 new file mode 100644
-index 0000000..35c5b0b
+index 0000000..36156e8
 --- /dev/null
 +++ b/android/vault/src/main/java/com/vulti/engine/CosignHold.kt
-@@ -0,0 +1,241 @@
+@@ -0,0 +1,253 @@
 +// A watch whose app is closed, asked by its own phone: the ask is held until
 +// its wearer taps the notice, and answered only then, by the app in front
 +// (docs/SPEC.md 6.35). Plain Kotlin, no Android imports.
@@ -733,6 +751,18 @@ index 0000000..35c5b0b
 +        const val HOUR = 3_600_000L
 +        const val DAY = 86_400_000L
 +    }
++}
++
++/**
++ * After it has helped a closed watch listens more often for a while ([later]
++ * tells when that is over). In memory alone: nothing says afterwards that it
++ * helped. The scan is changed once to it, and once back.
++ */
++class Quicker(private val scan: (quick: Boolean) -> Unit, private val later: () -> Unit) {
++    var on = false; private set
++    fun used() = synchronized(this) { if (!on) { on = true; scan(true) }; later() }
++    /** Also where this process is a new one, and the scan that still runs is the one before's. */
++    fun rest() = synchronized(this) { on = false; scan(false) }
 +}
 +
 +/** Lets one call through in [ms], by a clock that only goes on. */
@@ -975,10 +1005,19 @@ index 0a15aa2..f17c069 100644
  }
  
 diff --git a/android/watch/build.gradle.kts b/android/watch/build.gradle.kts
-index bfe7fe0..9d032c1 100644
+index bfe7fe0..d5c8205 100644
 --- a/android/watch/build.gradle.kts
 +++ b/android/watch/build.gradle.kts
-@@ -90,6 +90,11 @@ dependencies {
+@@ -26,6 +26,8 @@ android {
+         versionName = "26.9"
+         // Many watches run 32-bit apps only.
+         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
++        // Whether its log says when it was asked (Wake.kt): a test build's alone.
++        buildConfigField("boolean", "SAYS_USE", "false")
+     }
+ 
+     // The upload key is not in git: android/keystore.properties (ignored) or
+@@ -90,6 +92,11 @@ dependencies {
      implementation("androidx.compose.material3:material3")
      implementation("androidx.compose.foundation:foundation")
      implementation("androidx.compose.ui:ui")
@@ -1090,10 +1129,10 @@ index 0000000..fef9456
 +}
 diff --git a/android/watch/src/main/java/com/vulti/watch/Wake.kt b/android/watch/src/main/java/com/vulti/watch/Wake.kt
 new file mode 100644
-index 0000000..3aa8844
+index 0000000..7f5cd23
 --- /dev/null
 +++ b/android/watch/src/main/java/com/vulti/watch/Wake.kt
-@@ -0,0 +1,188 @@
+@@ -0,0 +1,190 @@
 +// The phone is asking while this app is closed (docs/SPEC.md 6.35, "Showing
 +// Vulti"). The phone advertises [ASK] by Bluetooth LE; the system scans for
 +// it, so the app need not run. That only wakes this: a short job links to the
@@ -1128,6 +1167,7 @@ index 0000000..3aa8844
 +import android.os.ParcelUuid
 +import android.os.SystemClock
 +import android.util.Log
++import com.vulti.engine.Quicker
 +import com.vulti.engine.WakePace
 +import com.vulti.engine.tr
 +import java.util.UUID
@@ -1172,33 +1212,34 @@ index 0000000..3aa8844
 +            // Mutable: the system puts the results in. They are not read.
 +            val to = heardBy(c)
 +            if (!wanted || !mayNotify(c)) { scanner.stopScan(to); return }
-+            val s = ScanSettings.Builder().setScanMode(if (quick) ScanSettings.SCAN_MODE_BALANCED else ScanSettings.SCAN_MODE_LOW_POWER)
++            val s = ScanSettings.Builder().setScanMode(if (quicker(c).on) ScanSettings.SCAN_MODE_BALANCED else ScanSettings.SCAN_MODE_LOW_POWER)
 +            // Every packet, for the 20 s that a phone calls: that only the first one is told is not sure on every watch's radio, and nobody would know.
 +            val no = scanner.startScan(listOf(ScanFilter.Builder().setServiceUuid(ASK).build()), s.build(), to)
 +            // Started again while it runs it stays as it is: a hundred calls cost no more than one, and the system refuses an app that stops and starts.
-+            Log.i(TAG, when (no) { 0 -> "wake: listening"; ScanCallback.SCAN_FAILED_ALREADY_STARTED -> "wake: listening already"; else -> "wake: no scan ($no)" })
++            when (no) { 0 -> note("wake: listening"); ScanCallback.SCAN_FAILED_ALREADY_STARTED -> note("wake: listening already"); else -> Log.w(TAG, "wake: no scan ($no)") }
 +        } catch (e: Exception) { Log.w(TAG, "wake: ${e::class.java.simpleName}") }
 +    }
 +
 +    private fun heardBy(c: Context) = PendingIntent.getBroadcast(c, 0, Intent(c, WakeReceiver::class.java).setAction(HEARD), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
 +
-+    /** In memory alone, as all that says that the own phone asked. */
-+    private var quick = false
-+    /** It has just helped, and will often be asked again soon: for [QUICK_MS] it listens about a quarter of the time in place of a twentieth. The scan is changed once for that, and once back. */
-+    fun used(c: Context) = synchronized(this) {
-+        if (!quick) { quick = true; anew(c) }
++    @Volatile private var quickerOne: Quicker? = null
++    private fun quicker(c: Context): Quicker = quickerOne ?: synchronized(this) { quickerOne ?: c.applicationContext.let { a -> Quicker({ q -> anew(a, q) }) {
 +        // The system keeps the scan when this process goes, so the way back is the system's too.
-+        c.getSystemService(AlarmManager::class.java)?.setWindow(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + QUICK_MS, 60_000,
-+            PendingIntent.getBroadcast(c, 0, Intent(c, WakeReceiver::class.java).setAction(REST), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-+    }
-+    internal fun rest(c: Context) = synchronized(this) { quick = false; anew(c) }
++        a.getSystemService(AlarmManager::class.java)?.setWindow(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + QUICK_MS, 60_000,
++            PendingIntent.getBroadcast(a, 0, Intent(a, WakeReceiver::class.java).setAction(REST), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
++    } }.also { quickerOne = it } }
++    /** It has just helped, and will often be asked again soon: for [QUICK_MS] it listens about a quarter of the time in place of a twentieth. */
++    fun used(c: Context) = quicker(c).used()
++    internal fun rest(c: Context) = quicker(c).rest()
++    /** For the log of a test build and the owner's: in any other it says nothing of a use (WEAR_SAYS). */
++    internal fun note(text: String) { if (BuildConfig.SAYS_USE) Log.i(TAG, text) }
 +    /** A scan that runs keeps its pace: it is ended first. */
 +    @SuppressLint("MissingPermission")
-+    private fun anew(c: Context) {
++    private fun anew(c: Context, quick: Boolean) {
 +        if (c.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) return
 +        try { c.getSystemService(BluetoothManager::class.java)?.adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner?.stopScan(heardBy(c)) } catch (e: Exception) { Log.w(TAG, "wake: ${e::class.java.simpleName}") }
 +        arm(c, WatchSecrets(c).accounts().isNotEmpty())
-+        Log.i(TAG, if (quick) "wake: quicker" else "wake: at rest")
++        note(if (quick) "wake: quicker" else "wake: at rest")
 +    }
 +
 +    /** Unlocked, and a share is held: else not even a link. */
@@ -1222,7 +1263,7 @@ index 0000000..3aa8844
 +        // Android gives an app only so many minutes of expedited jobs a day, and refuses one after: then an ordinary one, due now.
 +        val at = jobs.schedule(job().setExpedited(true).build()) == JobScheduler.RESULT_SUCCESS
 +        val late = !at && jobs.schedule(job().setOverrideDeadline(0).setPriority(JobInfo.PRIORITY_HIGH).build()) == JobScheduler.RESULT_SUCCESS
-+        Log.i(TAG, if (at) "wake: heard" else if (late) "wake: heard, an ordinary job" else "wake: heard, no job")
++        note(if (at) "wake: heard" else if (late) "wake: heard, an ordinary job" else "wake: heard, no job")
 +    }
 +
 +    // ------------------------------------------------------------- the notice
@@ -1457,7 +1498,7 @@ index 4070be1..b5fb55c 100644
  private fun BoxScope.Question(line: String, sign: Int, yes: String, back: Color, front: Color, no: () -> Unit, act: () -> Unit) {
      BackHandler(onBack = no)
 diff --git a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
-index fccefbf..7d19b71 100644
+index fccefbf..5133be3 100644
 --- a/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 +++ b/android/watch/src/main/java/com/vulti/watch/WatchModel.kt
 @@ -10,6 +10,7 @@ import android.content.pm.PackageManager
@@ -1660,7 +1701,7 @@ index fccefbf..7d19b71 100644
 +                override fun pressed(s: CosignSession) { turn.asked(MET_MS); main.post { early(h, s) } }
 +                override fun asked(id: String, unlock: Boolean, phone: ByteArray, s: CosignSession) { main.post { asked(h, id, unlock, phone, s) } }
 +                // Before an ask it may have been another phone's that is only open, or a link that broke: the one that called comes again.
-+                override fun ended() { main.post { if (h.id != null) end(h, "the phone ended it") else { Log.i(TAG, "wake: a session ended before an ask"); left(h) } } }
++                override fun ended() { main.post { if (h.id != null) end(h, "the phone ended it") else { Wake.note("wake: a session ended before an ask"); left(h) } } }
 +            })
 +            main.post {
 +                if (holding !== h) return@post
@@ -1704,7 +1745,7 @@ index fccefbf..7d19b71 100644
 +            h.session = s
 +            val name = CosignHold.shownName(h.phones.singleOrNull()?.names?.singleOrNull()?.let(::shownDevice))
 +            Wake.show(app, number.next(), name?.let { tr("{0} is asking to unlock", it) } ?: tr("Your phone is asking to unlock"), tr("Unlock"), LINK_MS)
-+            Log.i(TAG, "wake: early")
++            Wake.note("wake: early")
 +        }, AT_ONCE_MS)
 +    }
 +
@@ -1728,7 +1769,7 @@ index fccefbf..7d19b71 100644
 +            unlock -> name?.let { tr("{0} is asking to unlock", it) } ?: tr("Your phone is asking to unlock")
 +            else -> name?.let { tr("{0} is asking for a code", it) } ?: tr("Your phone is asking for a code")
 +        }, tr(if (unlock) "Unlock" else "Send code"), ASK_MS)
-+        Log.i(TAG, "wake: asked")
++        Wake.note("wake: asked")
 +        main.postDelayed({ if (h.id == id) end(h, "no tap", no = true) }, ASK_MS)
 +    }
 +
@@ -1742,7 +1783,7 @@ index fccefbf..7d19b71 100644
 +        holding = null
 +        number.clear()
 +        turn.answered()
-+        Log.i(TAG, "wake: over, $why")
++        Wake.note("wake: over, $why")
 +        Wake.clear(app)
 +        h.hold?.end()
 +        if (h.hold != null && !h.met) Wake.pace(app).missed(System.currentTimeMillis())
