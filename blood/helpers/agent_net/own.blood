@@ -97,13 +97,19 @@ fn answered(mut s: Held, name: str, a: Fields, mut out: std.bytes.Bytes) needs {
         },
         "random" => put(mut out, drawn(std.num.min(std.num.max(a.int(1), 0).to_u64(), 1 << 20))?),
         "sha256" => put(mut out, std.crypto.sha256(a.get(1))),
-        "scan" => scanned(a.text(1), mut out)?,
+        "scan" => {
+            let t = secret_of(a, 1)?
+            defer std.text.zeroize(mut t)
+            scanned(t, mut out)?
+        },
         "session.respond" => {
             let pins = std.bytes.Bytes.new()
             let n = a.len() - 2
             mac.wire.put_flag(mut pins, n > 0)
             if n > 0 { pins.push_u32_le(n.to_u32()); for i in 0..n { mac.wire.put_bytes(mut pins, a.get(i + 2)) } }
-            let (h, response) = core(try { s.keys.responder(a.text(1), pins)? })?
+            let qr = secret_of(a, 1)?
+            defer std.text.zeroize(mut qr)
+            let (h, response) = core(try { s.keys.responder(qr, pins)? })?
             put(mut out, s.keep(.Responder { h }))
             put(mut out, response)
         },
@@ -157,7 +163,7 @@ fn answered(mut s: Held, name: str, a: Fields, mut out: std.bytes.Bytes) needs {
         "note.seal" => {
             let b = std.bytes.Bytes.with_capacity(64 + a.get(2).len() + a.get(3).len() + a.get(4).len())
             defer b.zeroize()
-            for i in 2..5u64 { mac.wire.put_text(mut b, a.text(i)) }
+            for i in 2..5u64 { mac.wire.put_bytes(mut b, a.get(i)) }
             b.push_u64_le(std.num.max(a.int(5), 0).to_u64())
             mac.wire.put_text(mut b, "")
             put(mut out, core(try app.call.bytes(4096, |mut o| mac.pairing.vb_mac_seal_unsynced_note(a.get(1), b, mut o)))?)
@@ -242,20 +248,26 @@ fn drawn(n: u64) -> Vec<u8> needs { key_shares.Vc } fails { Oops } {
     b
 }
 
-/// Engine.kt's readScan, for what it means here: a share code with an address or without.
+/// Engine.kt's readScan, for what it means here: a share code with an address or without. The code has the offer's secret in it: each copy of it is wiped.
 fn scanned(text: str, mut out: std.bytes.Bytes) fails { Oops } {
-    let (qr, route) = (std.text.trim(text), "")
+    let (qr, route) = (vault.text.own(vault.text.trim(text)), "")
+    defer { std.text.zeroize(mut qr); std.text.zeroize(mut route) }
     if (try app.call.checked(4096, |mut o| mac.pairing.vb_mac_split_qr(text, mut o))) is .Ok(b) {
+        defer b.zeroize()
         let i = mac.wire.In.new(b.view_of()[1..])
-        let (q, _, r) = (i.text() ?? "", i.text() ?? "", i.text() ?? "")
+        let (q, key, r) = (i.secret() ?? "", i.secret() ?? "", i.secret() ?? "")
+        std.text.zeroize(mut key)
+        std.text.zeroize(mut qr)
         qr = q
         route = r
     }
     let b = core(try app.call.checked(512, |mut o| mac.pairing.vb_mac_read_offer(qr, mut o)))?
+    defer b.zeroize()
     let i = mac.wire.In.new(b.view_of()[1..])
     let (.Some(n), .Some(pin), .Some(sid)) = (i.byte(), i.bytes(), i.bytes()) else { fail no_call("offer") }
     let purpose = match n { 1 => "pair", 2 => "unlock", 3 => "add", 4 => "share", 5 => "sync", _ => "other" }
-    for t in [purpose, qr] { put(mut out, t) }
+    put(mut out, purpose)
+    put(mut out, qr)
     put(mut out, sid)
     put(mut out, route)
     put(mut out, pin)
@@ -575,23 +587,26 @@ fn upserted(k: Keys, a: Fields, mut out: std.bytes.Bytes) needs { key_shares.Vc,
 
 // ------------------------------------------------------------------- a save
 
+/// Field `i` in a block of its own, for what is secret: the caller wipes it.
+fn secret_of(a: Fields, i: u64) -> str fails { Oops } { vault.text.of_bytes(a.get(i)) ?? fail no_call("a text") }
+
 /// vault now_s | site username password notes edit_of method detail keeps retire label changes note_line
 fn sealed_entry(a: Fields, mut out: std.bytes.Bytes) needs { key_shares.Vc } fails { Oops } {
     let edit = !a.get(7).is_empty()
     let now = std.num.max(a.int(2), 0).to_u64()
     let e = vault.entry.Entry { id: hex_of(drawn(16)?), created_at: now, updated_at: now }
     defer mac.wire.wipe(mut e)
-    e.host = vault.text.own(a.text(3))
-    e.username = vault.text.own(a.text(4))
-    e.password = vault.text.own(a.text(5))
-    e.notes = vault.text.own(a.text(6))
+    e.host = secret_of(a, 3)?
+    e.username = secret_of(a, 4)?
+    e.password = secret_of(a, 5)?
+    e.notes = secret_of(a, 6)?
     e.quick = true
-    if edit { e.edit_of = .Some(vault.text.own(a.text(7))) }
-    if !a.get(8).is_empty() { e.second_factor = .Some(vault.entry.SecondFactor { method: a.text(8), detail: vault.text.own(a.text(9)) }) }
+    if edit { e.edit_of = .Some(secret_of(a, 7)?) }
+    if !a.get(8).is_empty() { e.second_factor = .Some(vault.entry.SecondFactor { method: a.text(8), detail: secret_of(a, 9)? }) }
     e.keeps_password = edit && a.text(10) == "1"
     if a.text(11) == "1" { e.retired_at = now }
-    e.label = vault.text.own(a.text(12))
-    if edit { for c in a.text(13).split(",") { if !c.is_empty() { e.changes.push(c.clone()) } }; e.note_line = vault.text.own(a.text(14)) }
+    e.label = secret_of(a, 12)?
+    if edit { for c in a.text(13).split(",") { if !c.is_empty() { e.changes.push(c.clone()) } }; e.note_line = secret_of(a, 14)? }
     let f = std.bytes.Bytes.with_capacity(mac.wire.room_of(e))
     defer f.zeroize()
     mac.wire.put_entry(mut f, e)
@@ -636,7 +651,7 @@ fn read_grant(b: [u8]) -> Option<Given> {
         let f = x.fields(GRANTED)
         let l = Granted { f: [] }
         let good = f.is_some()
-        if f is .Some(all) { for i in 0..10u64 { match all[i] { .Some(t) => match t.own() { .Some(s) => l.f.push(vault.text.own(s)), .None => good = false }, .None => if i < 5 { good = false } else { l.f.push("") } } } }
+        if f is .Some(all) { for i in 0..10u64 { match all[i] { .Some(t) => match t.own() { .Some(s) => l.f.push(s), .None => good = false }, .None => if i < 5 { good = false } else { l.f.push("") } } } }
         g.logins.push(move l)
         if !good || g.logins.len() > GRANT_MOST { wipe_logins(mut g.logins); return .None }
     }

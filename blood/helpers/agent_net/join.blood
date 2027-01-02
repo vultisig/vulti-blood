@@ -83,7 +83,7 @@ fn Hub.join_on(mut h: Hub, code: str, mut all: Vec<Conn>) -> Outcome needs { Vul
             // Only a device it knows may end its membership.
             if m.is_some() && !known { return .Failed { why: "unknown device" } }
             // As in a session of its own (hub.blood).
-            if m.is_some() { h.store.set_ended(now_s(), false)?; h.forget_opened(); h.see_again() }
+            if m.is_some() { h.forget_logins(); h.store.set_ended(now_s(), false)?; h.forget_opened(); h.see_again() }
             return .NoLongerShared
         }
         reply = h.await(mut all, -1)?

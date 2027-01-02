@@ -48,7 +48,7 @@ const IROH: str = "iroh.key"
 fn kept_key(dir: str, name: str) -> str needs { std.os.Libc } {
     let b = read_file("$dir/secrets/$name") ?? return ""
     defer b.zeroize()
-    std.text.from_utf8_slice(b.view_of()) ?? ""
+    vault.text.of_bytes(b.view_of()) ?? ""
 }
 
 /// What the road has made anew is kept at once. One that cannot be kept: the address is another at the next start, and nothing else hangs on it.
