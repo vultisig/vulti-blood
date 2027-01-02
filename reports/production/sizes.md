@@ -17,8 +17,8 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 | android-arm64 .apk | program | not measured | 13,435,544 | 13,442,208 | 13,443,424 | 13,450,016 |
 | android-arm64 .aab | package | not measured | 8,325,219 | 8,330,167 | 8,330,830 | 8,334,727 |
 | android-arm64 .aab | program | not measured | 13,435,544 | 13,442,208 | 13,443,424 | 13,450,016 |
-| wear-arm64 .apk | package | 15,436,495 | not measured | not measured | 6,555,518 | not measured |
-| wear .aab | package | 15,911,143 | not measured | not measured | not measured | not measured |
+| wear-arm64 .apk | package | 15,436,495 | not measured | not measured | 6,555,518 | 6,822,392 |
+| wear .aab | package | 15,911,143 | not measured | not measured | not measured | 5,359,197 |
 | web .zip | package | not measured | 4,858,898 | 4,861,149 | 4,861,908 | 4,863,061 |
 | web .zip | installed | not measured | 11,543,978 | 11,550,711 | 11,553,799 | 11,556,909 |
 | web .zip | program | not measured | 10,389,247 | 10,395,980 | 10,399,058 | 10,402,168 |
@@ -31,7 +31,7 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 | vulti-agent linux-arm64 .tar.gz | installed | not measured | not measured | not measured | 4,427,154 | 4,427,154 |
 | vulti-agent linux-arm64 .tar.gz | program | not measured | not measured | not measured | 4,401,952 | 4,401,952 |
 
-**Not measured in 27.17:** linux-x64 .AppImage, linux-arm64 .deb, linux-arm64 .rpm, linux-arm64 .AppImage, windows-x64 .exe, windows-x64 .msi, windows-arm64 .exe, windows-arm64 .msi, mac .app, mac .dmg, iphone .app, wear-arm64 .apk, wear .aab, apple-watch .app, vulti-agent mac-arm64 .tar.gz, vulti-agent mac-x64 .tar.gz, vulti-agent windows-x64 .tar.gz.
+**Not measured in 27.17:** linux-x64 .AppImage, linux-arm64 .deb, linux-arm64 .rpm, linux-arm64 .AppImage, windows-x64 .exe, windows-x64 .msi, windows-arm64 .exe, windows-arm64 .msi, mac .app, mac .dmg, iphone .app, apple-watch .app, vulti-agent mac-arm64 .tar.gz, vulti-agent mac-x64 .tar.gz, vulti-agent windows-x64 .tar.gz.
 
 **Notes**
 
@@ -46,9 +46,12 @@ Written by `release/sizes.py` from `sizes.tsv`; not by hand. Bytes. "Released" i
 - released, vulti-agent linux-x64 .tar.gz, installed: the same; the Java runtime 36,033,071 of it
 - 27.15, linux-x64 .AppImage, package: the Linux session's
 - 27.15, wear-arm64 .apk, package: signed, both halves, the Wear session's
+- 27.17, wear-arm64 .apk, package: signed, both halves, the Wear session's
+- 27.17, wear .aab, package: both halves, the Wear session's
 
 **Why it grew**
 
 - 27.8, extension chrome .zip, package: the released app's gold icons, 7,772 bytes more in the four sizes
 - 27.8, extension firefox .xpi, package: the released app's gold icons, 7,772 bytes more in the four sizes
 - 27.10, wear-arm64 .apk, package: the 32-bit half is in the same package now
+- 27.17, wear-arm64 .apk, package: the library for the mark on the watch's face

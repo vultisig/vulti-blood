@@ -156,6 +156,8 @@ released	vulti-agent linux-x64 .tar.gz	installed	59080030	the same; the Java run
 27.17	android-arm64 .apk	program	13450016
 27.17	android-arm64 .aab	package	8334727
 27.17	android-arm64 .aab	program	13450016
+27.17	wear-arm64 .apk	package	6822392	signed, both halves, the Wear session's	the library for the mark on the watch's face
+27.17	wear .aab	package	5359197	both halves, the Wear session's
 27.17	web .zip	package	4863061
 27.17	web .zip	installed	11556909
 27.17	web .zip	program	10402168

@@ -15,6 +15,7 @@ Made-up vaults only. Not for an iPhone or an Apple Watch, and for nobody else. O
 | Android (arm64), unsigned | `6b292c5809067c2017deb25e3f22588c26f01f57cb6e5e8a3c6ea756c7965f05` | this package has never been started on an arm64 device |
 | vulti-agent, linux-x64, linux-arm64 | `05aae2ec28ea34401cadac6401fc8d6633951487cc769277801f050bc241d425`, `f188cf68a284e87a0d6faa9b8ecf4a442feb24b3035b7e0eb3e27e234169e35b` | a real arm64 machine |
 | Linux x64 `.deb`, `.rpm` | `8aee88c5bddd753abd483e020aa596605e6ae9f13f05f7de3dd118800edcd23f`, `c2b3e560428864188677549d31d5f779fab6343f2f145dd382ec4103c96b6b72` | its updates and whole walk are running; the times of its files are checked, 17 of 17, twice |
+| Wear OS (arm64, 32-bit), signed with the test key, in the Wear session's chat | `d732e417ce18133dc00deeafed22a553c524dc929b6521a459402a52cd59a701` (unsigned `4c862935ff3bdb953f25a7bd25f3c1f3549ed224bf7747aab7152739b5fc2b08`) | this package has not been started, nor put over an older one; a real pair |
 
 27.16 had no package from here.
 
