@@ -1938,13 +1938,15 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 | 2. The watch's row in the Inbox, always | `screens-android` 8d27e027e, all of wear 139 | reading (secure); join (networking) |
 | 3. Adding a watch, no other device unless needed | `screens-android` 8d27e027e | reading (secure); join (networking) |
 | 4. Faster unlock by the watch | both watches and "Not confirmed" with [Picture key]: joined in `landing-27-19` | the one suite |
-| 5. The ways out of the watches' pages, as 27.20 has them | Apple Watch `watch-ways-out` 0c94a8e67; Galaxy `wear-ways-out`, being joined by Android WearOs | its hash (Android WearOs); reading (secure); join (networking) |
+| 5. The ways out of the watches' pages, as 27.20 has them | `watch-ways-out` 0c94a8e67, secure: yes; `wear-ways-out` 816342323 | reading of the Galaxy's (secure); join (networking) |
 
 **No RELEASE line without all five.** The release's tree holds "Not now" in `watch/face/Nudge.swift` and `requestUpdateAll` in `wear/wake.patch`; the coordinating session looks for both before the line, and so does the relay before it builds.
 
 **Nothing else was left behind** in 27.18, 27.19 and 27.20 (the relay, by `git log <build> --not --remotes=origin`). The ways out are in no release without being read: secure has read the Apple Watch's.
 
 **From 27.21 on, for every platform built on the Mac (secure's condition for the RELEASE line):** a clean checkout of the line's hash, and `release/from-commit.sh <checkout> <hash>` (on `main`) passes before the build and after it. It refuses another commit, one that isn't pushed, and any changed or unknown file. If it refuses, stop and write here; no mending in that checkout. Branches are joined by merging, never squashed, so looking by ancestor is right.
+
+**The joins stay in the cloud** (networking: `screens-android` and both ways out; members: `watch-remove` on top), so that the same conflicts aren't solved twice. The local sessions needn't join anything.
 
 Also, if in time: the approved code that doesn't show (iOS, ios 223). In already: Galaxy's notice that goes with Cancel; "Not now" kept. Cut-off for pushes 22:00 UTC today; for one of the four the coordinating session decides then whether to wait.
 The suite holds these cases too: vaults that exist, updated from 27.19 and 27.20; a watch whose Vulti was installed anew; an old watch record in the list. Before installing: a fresh copy of the Mac's vault.
