@@ -382,3 +382,9 @@ Add device opens now; the gate stopped that hash, and another follows.
 New checks. `front.py`: a browser's code brings the window to the front on X11, from behind another window and from minimised, and a save does not, 8 of 8; without the change 6 of 8. On Wayland it does not come
 forward. `trapped.py`: a packaged program with one line that fails on purpose leaves no core file, nothing on an error stream that a journal takes, in a terminal a line and addresses without anything of the vault, and
 the vault opens afterwards, 9 of 9. `slowly.py`: the arm64 package under qemu on an x86-64 machine, in a window: unlock, save, lock, unlock, and the x64 program opens the same vault, 10 of 10. No arm64 machine has run it.
+
+## Builds 27.10 and 27.12
+
+x64 only; arm64 is held back until an arm64 machine has run it. 27.10 (`99dccc3f2`): sums as the release session's, upgrades from 27.6, 27.9, 27.4, 27.3, 26.46-4463 and 26.46-4448 by `apt` and by `rpm`, 8 of 8 each;
+handed out on 2 January. 27.12 (`6fc5f56c9`): sums as theirs, upgrades from 27.6 and 27.10, 8 of 8 each. On both the whole walk, every part as before, none red at the first run. Not run: a real computer, a graphics
+card, a camera, a window on Fedora.
