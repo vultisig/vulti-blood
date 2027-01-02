@@ -125,7 +125,8 @@ try:
     app = next(W.glob("iphone-*/dd/Build/Products/Release-iphoneos/VultiBlood.app"), None)
     for w, why in (("another team", "the watch app: is signed for the team AAAAAAAAAA"), ("another number", "the watch app: has the number 9"), ("a keychain group less", "the app: has the keychain groups"), ("the watch stores in another group", "stores its keys in"),
                    ("another key service", "keeps its keys under org.vulti.blood.watch, not"), ("no program for the older watches", "its watch app is for arm64, and not for arm64_32"), ("no watch app", "no watch app in it")): go(w, why, WRONG=w)
-    for w in ("face", "face, its own group said"): t = go(w, WRONG=w); faults += "inside the watch app org.vulti.blood.upgrade.watch.face, with no right but its id" not in t
+    # This script carries 26.9's own watch app: signed as it should be, the extension is still refused in that one (release/watchos.py).
+    for w in ("face", "face, its own group said"): t = go(w, "own watch app has no extension", WRONG=w); faults += "inside the watch app org.vulti.blood.upgrade.watch.face, with no right but its id" not in t
     for w, why in (("face, the watch's group", "the watch's face: may keychain-access-groups"), ("face, an app group", "the watch's face: may com.apple.security.application-groups"), ("face, another right", "the watch's face: may aps-environment"), ("face, another team", "the watch's face: is signed for the team AAAAAAAAAA"),
                    ("face, another number", "the watch's face: has the number 9"), ("face, another id", "nothing may be there but org.vulti.blood.upgrade.watch.face, once"), ("face, two", "nothing may be there but")): go(w, why, WRONG=w)
     go("a core for the newer watches alone", "has arm64 for a watch", WATCH_KIT=str(less), WATCH_KIT_SHA256=total(less))

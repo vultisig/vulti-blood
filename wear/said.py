@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """said.py test|experiment|nothing PACKAGE...     a Wear package (.apk, .aab) says of itself on its pages what it was meant to, and neither of the other two.
 said.py --words test|experiment                the words
-A test build or a rehearsal: test. A release: experiment, until the owner calls it reviewed (release/lib.sh, vb_reviewed): then nothing."""
+A test build or a rehearsal: test. A release: experiment, until the owner calls it reviewed (release/lib.sh, vb_reviewed): then nothing. In the released app's
+place nothing either, the owner's order of 2 January 2027: what nobody has reviewed is said in the notices inside the package, and release/check.py asks for it there."""
 import sys, zipfile
 WORDS = {"test": "TEST BUILD. Test vaults only.", "experiment": "An experiment. Test vaults only."}
 if sys.argv[1:2] == ["--words"] and sys.argv[2:] and sys.argv[2] in WORDS: print(WORDS[sys.argv[2]]); sys.exit()
