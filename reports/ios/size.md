@@ -24,6 +24,9 @@ With and without `--release` the archive is the same, byte for byte.
 **By part (the app alone, bytes):** screens and state 2,388,080; texts 875,889 (the suffix list 176,000 of it); `pkg/ui` 855,772; `app.system` 545,044; `pkg/image` 542,188; constants 388,141; the network: QUIC 329,732,
 TLS 323,164, iroh 218,712, tailcat 195,116, road 145,384; std's cryptography 301,452; its runtime 293,748; its sort 74,000 (654,000 on the Mac in December). Space between functions: 301,212.
 
-**Done:** the flags in ios/lab/project.yml, a check in ios/lab/check.sh. Not built by Xcode yet.
+**Done, for 27.8:** the flags lie once, in `ios/link-flags`, for ios/ui_shell/build.sh, ios/ext/build.sh and the Xcode project (the app, AutoFill, share). Xcode strips a Release build before it signs
+it. What each address was called stays beside the app (`VultiBlood.map`), never in it. `ios/lab/stripped.py` refuses an app that still has its names: both scripts of scripts/test-now and build.sh ask
+it. Tried here on what lld linked: with the flags it passes, without `-x` it says 63,511 names and refuses. Xcode has not built it yet, and ios/lab/check.sh, which wants XcodeGen, was not run.
+Android has all of it from the compiler: `--gc-sections`, `--icf=safe`, `-s`, and apk.sh strips again.
 **Not explained:** 4 to 5 MB of the whole app that are neither program nor extension; asked of the iOS agent (queue 101).
 **Next:** one library for the three, 1.95 MB less, to be proved on a device (an extension's memory and start; nothing of UIApplication called in one).

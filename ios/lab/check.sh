@@ -35,7 +35,7 @@ make without >/dev/null
   watch t released; export VULTI_WATCH="$d/t" VB_WATCH_CORE=released; make theirs >/dev/null
   export VULTI_WATCH="$d/r"; refused "the rehearsal's watch app under the released app's names" "not org.vulti.app.watch" make no )
 refused "the released app's id without the owner's switch" "does not go with REPLACES_RELEASED" python3 "$root/watch/project.py" "$vulti" --rust --id org.vulti.app --name Vulti
-python3 - "$d" <<'P'
+python3 - "$d" "$root" <<'P'
 import plistlib, re, sys
 from pathlib import Path
 d = Path(sys.argv[1]); bad = 0
@@ -54,8 +54,11 @@ def at(which): return Project(d / which / "xcode/VultiBlood.xcodeproj/project.pb
 p = at("without"); app = p.named("PBXNativeTarget", "VultiBlood")
 ok("the app's target", app); ok("WatchSeam.m is compiled", any("WatchSeam.m" in f for f in p.files(app))); ok("no watch without one", not p.named("PBXNativeTarget", "VultiWatch"))
 ok("three frameworks", all(f"-framework {f}" in p.t for f in ("WatchConnectivity", "CoreBluetooth", "NearbyInteraction")))
-ok("what nothing reaches is left out", all("DEAD_CODE_STRIPPING = YES;" in s for s in p.settings(app)))
-ok("Release leaves out local names too", sum("-Wl,-x -Wl,-deduplicate" in s for s in p.settings(app)) == 1 and all("$(VB_SMALLER)" in s for s in p.settings(app)))
+flags = (Path(sys.argv[2]) / "ios/link-flags").read_text().strip()
+for name in ("VultiBlood", "VultiAutoFill", "VultiShare"):
+    s = p.settings(p.named("PBXNativeTarget", name)); r = [x for x in s if f'VB_SMALLER = "{flags}";' in x]
+    ok(f"{name}: what nothing reaches is left out", len(s) == 2 and all("DEAD_CODE_STRIPPING = YES;" in x and "$(VB_SMALLER)" in x for x in s))
+    ok(f"{name}: Release has the flags of ios/link-flags, and is stripped", len(r) == 1 and "DEPLOYMENT_POSTPROCESSING = YES;" in r[0] and "STRIP_INSTALLED_PRODUCT = YES;" in r[0])
 for which, id_, team in (("with", "org.vulti.blood", "243DQ8379V"), ("other", "org.example.one", "TEAM123456"), ("upgrade", "org.vulti.blood.upgrade", "243DQ8379V"), ("carried", "org.vulti.blood.upgrade", "243DQ8379V"), ("theirs", "org.vulti.app", "5BP27CHH4Y")):
     released = which in ("carried", "theirs")
     p = at(which); app, w = p.named("PBXNativeTarget", "VultiBlood"), p.named("PBXNativeTarget", "VultiWatch")
