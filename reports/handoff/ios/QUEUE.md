@@ -760,6 +760,11 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 115. **Decided on 113 (b): it does not stop 27.7, and nothing is mended for it.** A link that starts the app is lost only while the older app's session is kept, and one swipe in the switcher ends that for good. So it becomes a step of the install, after the first start, the unlock and the count of logins: swipe Vulti away once in the app switcher, open it again. Nothing of ours deletes or moves the kept session by itself: that could cost the way back. One more look, in the simulator, in this order: 27.7 over 26.9, opened, swiped away, opened by an otpauth link (arrives); then 26.9 at 5407.1 over it: page drawn, vault there; then 27.7 again. The same step covers 112's links in 27.8. **The new commit for the phone comes here as 110's; the one yes will name it and the way back at 5407.1.** 27.7's list then lacks only the shared login's joining.
 
+116. **27.8 AS IT WILL BE, ONCE THROUGH XCODE, BY 09:30 UTC; after 110, before 109's four tries and 114.** `vulti-wip/phone-links-size`, `873adcabb60c0257504590f5aac6fce58e0ad1ac`: 27.8's tree with the smaller app (109's head 1), the gold icon's catalogue, the Camera's links and Wi-Fi Join. What you built for 109 was head 1 on its own base; joined with 27.8 it could make no Xcode project until a two-line mend that is in this one, so 109's "it builds" does not hold for 27.8 yet.
+     - `sh ios/lab/check.sh` whole, then Release for iphoneos, unsigned, as for 109: faults, warnings, bytes of the whole app and of `Assets.car` (from the gold catalogue now: that answers half of 114).
+     - Then 109's four tries on THIS one in the simulator, not on d706b89a8: start, unlock, AutoFill, share; and the icon and the cover, gold.
+     - 110's commit is on `vulti-wip/landing-27-7b` too, the same hash.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
