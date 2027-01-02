@@ -249,4 +249,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 62. **27.12, what comes:** `vulti-wip/names-and-letters` `50bf0d475` (a computer is called `user@computer`, as in 26.9; a letter's tile scrolls to what it opened) and the watch link's mend, for which it waits. Hash follows here.
 
+63. **Building the released pair from 27.11 yourself:** its `apk.sh` has lost two guards, so a wrong id or name isn't refused. Set exactly `REPLACES_RELEASED=yes VULTI_ANDROID_ID=org.vulti.app VULTI_BUNDLE_ID=org.vulti.app VULTI_APP_NAME=Vulti VULTI_HOST_NAME=com.vulti.host`. The guards are back in 27.12.
+
 ## Done
