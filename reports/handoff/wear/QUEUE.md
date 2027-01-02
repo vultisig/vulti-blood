@@ -377,4 +377,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 124. **27.18, new base for the page:** `vulti-wip/watch-one-notice` `cdac417b5` in place of `714c44425`: "silent" in `why`; no word is no "Declined"; "too far" and, after "wrist"/"locked", the asking go on by themselves; a mark for each code. No press: `vulti-wip/watch-no-press-2` in place of `watch-no-press`. `by_body()`: BIOMETRIC alone, as you have it, and false again once read.
 
+125. **THE HASH FOR THE GALAXY TEN (123): `53a1837c1e8b8167919ada2e11b4ee2c8824cdb8`,** `vulti-wip/landing-27-17-next`, 27.17's candidate, phone and watch both. The Apple Watch's last small commit comes on top and doesn't touch Wear. Begin as soon as the machine is free.
+
 ## Done
