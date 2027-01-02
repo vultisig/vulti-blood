@@ -100,6 +100,9 @@ test "keys in the list: headings and letters are passed over; at every window an
                 assert w.press("S, 60") == "" || w.s.letter == "S"
                 w.draw()
                 let from = first(w.s)
+                // The letter brought its own rows to the top; the first row of all may be above them.
+                w.send(.RevealRow { row: from })
+                w.draw()
                 w.scene.input_with(mut w.s, .Focus { id: w.s.row_id(from) }, app.draw, app.walk.on)
                 for step in [ui.KeyIn.End, .Home, .Down, .Down, .PageDown, .Up, .Up, .PageUp, .End, .Up] {
                     key(mut w, step)
@@ -107,6 +110,36 @@ test "keys in the list: headings and letters are passed over; at every window an
                     assert i < 9999 && app.is_row(w.s.lines[i])
                 }
                 w.send(.Letter { letter: "S" })
+            }
+        }
+    }
+}
+
+test "a letter opened by Enter or Space on its tile: the focus is on its first row, Tab and the arrows go on from there, and the tiles are reached again" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(60) { mut w =>
+            for by in [ui.KeyIn.Enter, .Space] {
+                w.draw()
+                let tile = ui.Id.none()
+                for n in w.tree() { if n.text == "S, 60" { tile = ui.Id { bits: n.id } } }
+                w.scene.input_with(mut w.s, .Focus { id: tile }, app.draw, app.walk.on)
+                assert !tile.is_none() && w.scene.focused() == tile
+                key(mut w, by)
+                w.draw()
+                let from = first(w.s)
+                assert w.s.letter == "S" && w.s.list.offset() > 0
+                let i = line(w)
+                assert i < 9999 && app.is_row(w.s.lines[i]) && i > 0 && !app.is_row(w.s.lines[i - 1]) && i >= from
+                key(mut w, .Tab)
+                assert line(w) == i + 1
+                // Up to what is over the letters, and they are there again.
+                for _ in 0..4 { key(mut w, .Up) }
+                w.draw()
+                assert line(w) < i && w.press("S, 60") == "" && w.s.letter == ""
+                w.send(.RevealRow { row: 0 })
             }
         }
     }

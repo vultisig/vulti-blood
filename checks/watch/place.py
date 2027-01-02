@@ -62,6 +62,23 @@ if me == "xcodebuild":
     for s in both: out += struct.pack(">IIIII", *struct.unpack("<II", s[4:12]), at + len(rest), len(s), 0); rest += s
     w = app / "Watch/VultiWatch.app"; bundle(w, "VultiWatch.plist", ID + ".watch", None, out + rest, "VultiWatch")
     shutil.copytree(src / "i18n/words", w / "words"); shutil.copy(src / "i18n/core.json", w); shutil.copy(src / "apple/Privacy/PrivacyInfo.xcprivacy", w); (w / "Assets.car").write_bytes(b"BOMStore"); (w / "embedded.mobileprovision").write_bytes(b"get-task-allow")
+    # The extension for the watch's face, and what may be wrong with it.
+    if wrong.startswith("face"):
+        def face(name="VultiFace", tail=".watch.face", n=None, more=None, who=None):
+            x = w / f"PlugIns/{name}.appex"; x.mkdir(parents=True); i = ID + tail; t = who or team
+            (x / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": i, "CFBundlePackageType": "XPC!", "CFBundleShortVersionString": of("MARKETING_VERSION"), "CFBundleVersion": n or num, "MinimumOSVersion": of("WATCHOS_DEPLOYMENT_TARGET"), "CFBundleSupportedPlatforms": ["WatchOS"],
+                                                           "CFBundleExecutable": name, "NSExtension": {"NSExtensionPointIdentifier": "com.apple.widgetkit-extension"}}))
+            (x / name).write_bytes(out + rest.replace(key.encode(), b"x" * len(key)).replace(b"/library/core/src/a.rs", b"-" * 22))
+            known[str(x.resolve())] = (t, {"get-task-allow": True, "application-identifier": f"{t}.{i}", "com.apple.developer.team-identifier": t} | (more or {}))
+        if wrong == "face": face()
+        if wrong == "face, its own group said": face(more={"keychain-access-groups": [f"{team}.{ID}.watch.face"]})
+        if wrong == "face, the watch's group": face(more={"keychain-access-groups": [f"{team}.{ID}.watch"]})
+        if wrong == "face, an app group": face(more={"com.apple.security.application-groups": [f"group.{ID}.shared"]})
+        if wrong == "face, another right": face(more={"aps-environment": "development"})
+        if wrong == "face, another team": face(who="AAAAAAAAAA")
+        if wrong == "face, another number": face(n="9")
+        if wrong == "face, another id": face(tail=".watch.more")
+        if wrong == "face, two": face(); face("Second")
     if wrong == "no watch app": shutil.rmtree(app / "Watch")
     reg.write_text(json.dumps(known))
 '''
@@ -108,6 +125,10 @@ try:
     app = next(W.glob("iphone-*/dd/Build/Products/Release-iphoneos/VultiBlood.app"), None)
     for w, why in (("another team", "the watch app: is signed for the team AAAAAAAAAA"), ("another number", "the watch app: has the number 9"), ("a keychain group less", "the app: has the keychain groups"), ("the watch stores in another group", "stores its keys in"),
                    ("another key service", "keeps its keys under org.vulti.blood.watch, not"), ("no program for the older watches", "its watch app is for arm64, and not for arm64_32"), ("no watch app", "no watch app in it")): go(w, why, WRONG=w)
+    # This script carries 26.9's own watch app: signed as it should be, the extension is still refused in that one (release/watchos.py).
+    for w in ("face", "face, its own group said"): t = go(w, "own watch app has no extension", WRONG=w); faults += "inside the watch app org.vulti.blood.upgrade.watch.face, with no right but its id" not in t
+    for w, why in (("face, the watch's group", "the watch's face: may keychain-access-groups"), ("face, an app group", "the watch's face: may com.apple.security.application-groups"), ("face, another right", "the watch's face: may aps-environment"), ("face, another team", "the watch's face: is signed for the team AAAAAAAAAA"),
+                   ("face, another number", "the watch's face: has the number 9"), ("face, another id", "nothing may be there but org.vulti.blood.upgrade.watch.face, once"), ("face, two", "nothing may be there but")): go(w, why, WRONG=w)
     go("a core for the newer watches alone", "has arm64 for a watch", WATCH_KIT=str(less), WATCH_KIT_SHA256=total(less))
     go("a core from outside that nobody named", "WATCH_KIT_SHA256 has to say which", WATCH_KIT_SHA256=""); go("another core than the one named", "the watch's core", WATCH_KIT_SHA256="0" * 64)
     mine = W / "watch-core-26.9-mapped/bindings/ios/VultiFFI.xcframework"; shutil.copytree(both, mine); (W / "watch-core.rustc").write_text("rustc stand-in\n")

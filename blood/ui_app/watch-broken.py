@@ -12,8 +12,8 @@ COPIES = [
     ("one that is removed here keeps its session", C, "s.system.watch.drop_removed()\n", "if !BROKEN { s.system.watch.drop_removed() }\n", None),
     ("one that another device removed keeps its session", C, "{ s.system.watch.drop_removed(); ", "{ if !BROKEN { s.system.watch.drop_removed() }; ", None),
     ("a watch that is not paired is offered", W, "!s.system.watch.paired", "false"),
-    ("a second watch is offered", W, "if !r.left_out", "if ", None),
-    ("one that was left out cannot be added again", W, "!r.left_out", "true"),
+    ("beside a watch that helps, the iPhone's page goes on with no press", W, "s.words.os != .Ios || one_helps(s) ||", "s.words.os != .Ios || (one_helps(s) && !BROKEN) ||", None),
+    ("one that was left out cannot be added again", C, "if r.left_out && can_add_watch(s)", "if r.left_out && !BROKEN && can_add_watch(s)", None),
     ("the vault is not asked for its code", W, "s.key_share == 0 && !s.system.cosign.rows.is_empty()", "false"),
     ("what wanted the code goes on after Cancel", W, "pub fn wrist_done(mut s: app.App) { ", "pub fn wrist_done(mut s: app.App) { if BROKEN { return }; ", None),
     ("nothing goes on after the code", W, "s.todo.push(.AddDevice)\n        .Watch =>", "(if BROKEN { () } else { s.todo.push(.AddDevice) })\n        .Watch =>", None),
@@ -53,7 +53,7 @@ COPIES = [
     ("Add device does not ask which", S, "if s.screen == .Unlocked { s.screen = .System { screen: .AddChoice } }", "if s.screen == .Unlocked && !BROKEN { s.screen = .System { screen: .AddChoice } }", None),
     ("Add device does not say that the watch stops", A, "if !watch.is_empty() { out.push", "if !watch.is_empty() && !BROKEN { out.push", None),
     ("a watch is added with no Add device before", W, "if takes_watch(s) && s.can_add_device() && s.screen ==", "if takes_watch(s) && s.can_add_device() && (BROKEN || s.screen ==", None, ".AddChoice }) { s.path = []", ".AddChoice })) { s.path = []"),
-    ("a computer has Add watch", W, "if !s.words.os.phone() || !s.open.there() {", "if (!s.words.os.phone() && !BROKEN) || !s.open.there() {", None),
+    ("a computer has Add watch", W, "{ s.words.os.phone() && s.open.there() }", "{ (s.words.os.phone() || BROKEN) && s.open.there() }", None),
     ("Add watch goes on with no watch paired", W, "if !can_add_watch(s) { return (", "if !can_add_watch(s) && !BROKEN { return (", None),
     ("Add watch does not say that Bluetooth is off", W, "if s.system.watch.trouble & 32 != 0 { return", "if s.system.watch.trouble & 32 != 0 && !BROKEN { return", None),
     ("Add watch does not say that Vulti is not on it", W, "if !android && !s.system.watch.installed {", "if !android && !s.system.watch.installed && !BROKEN {", None),
@@ -90,7 +90,6 @@ def put(f, a, b, what):
 for n, c in enumerate(COPIES, 1):
     on = f"(s.system.wrist.broken == {n})"
     if len(c) == 4: put(c[1], c[2], f"(if {on} {{ {c[3]} }} else {{ {c[2]} }})", c[0]); continue
-    if c[0] == "a second watch is offered": put(c[1], c[2], f"if !{on} && !r.left_out", c[0]); continue
     for a, b in [(c[2], c[3])] + ([(c[5], c[6])] if len(c) > 5 else []): put(c[1], a, b.replace("BROKEN", on), c[0])
 put(W, "pub struct Wrist {\n", "pub struct Wrist {\n    broken: u64 = 0\n", "the switch")
 # Each test a function of the fault that is on, and a test of it for each fault.

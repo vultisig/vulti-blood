@@ -15,21 +15,24 @@ FILL, GROUPS, KEYS = "com.apple.developer.authentication-services.autofill-crede
 # The part, its id's end, where it lies, its keychain groups (the first is where it stores), its app groups, whether it fills in.
 PARTS = (("the app", "", ".", [f"{TEAM}.{ID}", f"{TEAM}.{SHARED}"], [GROUP], True), ("AutoFill", ".autofill", "PlugIns/VultiAutoFill.appex", [f"{TEAM}.{SHARED}"], [GROUP], True),
          ("Share", ".share", "PlugIns/VultiShare.appex", [f"{TEAM}.{SHARED}"], [GROUP], False), ("the watch app", ".watch", "Watch/VultiWatch.app", None, None, False))
+# The watch app may have one extension, for the watch's face: with no right of its own but its id, so no keychain group, no app group, nothing that it shares with the app.
+FACE, WATCH, OWN = ".watch.face", "Watch/VultiWatch.app", ("application-identifier", "com.apple.developer.team-identifier", "get-task-allow")
+FACED = ("the watch's face", FACE, None, None, None, False)
 run = lambda *a: subprocess.run(a, capture_output=True)
 bad = []
 
 
 def profiles():
     places = [Path.home() / "Library/Developer/Xcode/UserData/Provisioning Profiles", Path.home() / "Library/MobileDevice/Provisioning Profiles"]
-    now, found = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None), {p[0]: [] for p in PARTS}
+    now, found = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None), {p[0]: [] for p in (*PARTS, FACED)}
     for f in sorted(f for p in places if p.is_dir() for f in p.glob("*.mobileprovision")):
         try: d = plistlib.loads(run("security", "cms", "-D", "-i", str(f)).stdout)
         except Exception: continue
         e, end = d.get("Entitlements", {}), d.get("ExpirationDate")
-        for what, tail, _, keys, groups, fills in PARTS:
+        for what, tail, _, keys, groups, fills in (*PARTS, FACED):
             whole, said = f"{TEAM}.{ID}{tail}", e.get("application-identifier", "")
-            # A team's wildcard holds no app group and no AutoFill: it can serve the watch app alone.
-            if said != whole and not (what == "the watch app" and said.endswith("*") and whole.startswith(said[:-1])): continue
+            # A team's wildcard holds no app group and no AutoFill: it can serve the watch app and its face alone.
+            if said != whole and not (what in ("the watch app", FACED[0]) and said.endswith("*") and whole.startswith(said[:-1])): continue
             why = []
             if not end or end <= now: why.append("it has run out")
             if groups and not set(groups) <= set(e.get(GROUPS, [])): why.append(f"without the app group {GROUP}")
@@ -38,10 +41,12 @@ def profiles():
             # A store's goes onto no phone directly; an ad hoc one does, as a development one, if the device is in it.
             kind = "development" if e.get("get-task-allow") is True else "every device's" if d.get("ProvisionsAllDevices") else "ad hoc" if d.get("ProvisionedDevices") else "a store's"
             if kind != "development": why.append(f"it is {kind}, and this build is signed for development" + (": such an app goes onto no phone directly" if kind == "a store's" else ""))
-            if what == "the watch app" and kind == "development": general = said.endswith("*"); kind += ", the team's general one" if general else ", its own"
+            if what in ("the watch app", FACED[0]) and kind == "development": general = said.endswith("*"); kind += ", the team's general one" if general else ", its own"
             found[what].append((kind, why))
-    for what, tail, *_ in PARTS:
+    for what, tail, *_ in (*PARTS, FACED):
         good = sum(not w for _, w in found[what]); print(f"profiles: {what}, {ID}{tail}: {good} that fit" + "".join(f"; {k}" + (f", does not fit: {', '.join(w)}" if w else "") for k, w in found[what]))
+        # Whether this build's watch app has the extension, the app itself says later (face): here it is told alone.
+        if not good and what == FACED[0]: print(f"profiles: {what}: needed only if the watch app has it"); continue
         if not good: bad.append(f"no development profile of {TEAM} for {ID}{tail} on this Mac")
 
 
@@ -58,8 +63,28 @@ def order(number):
     p = str(number).split("."); return [int(x) for x in p + ["0"] * (3 - len(p))] if len(p) < 4 and all(x.isascii() and x.isdigit() for x in p) else None
 
 
+info = lambda p: plistlib.loads((p / "Info.plist").read_bytes()) if (p / "Info.plist").is_file() else {}
+
+
+def face(app, number):
+    """What is inside the watch app: nothing, or its extension for the watch's face. True: it has one."""
+    inside = sorted((app / WATCH / "PlugIns").glob("*")); whole = f"{TEAM}.{ID}{FACE}"
+    if [info(p).get("CFBundleIdentifier") for p in inside if p.is_dir()] != [ID + FACE] * len(inside) or len(inside) > 1:
+        bad.append(f"inside the watch app are {' and '.join(p.name + ' (' + str(info(p).get('CFBundleIdentifier', 'no id') if p.is_dir() else 'no extension') + ')' for p in inside)}: nothing may be there but {ID}{FACE}, once"); return False
+    for p in inside:
+        say = lambda s: bad.append(f"the watch's face: {s}"); team, may = signed(p)
+        if p.suffix != ".appex": say(f"is {p.name}, and no extension")
+        if team != TEAM or may.get("com.apple.developer.team-identifier") != TEAM: say(f"is signed for the team {team} ({may.get('com.apple.developer.team-identifier')}), not {TEAM}")
+        if may.get("application-identifier") != whole: say(f"is signed as {may.get('application-identifier')}, not {whole}")
+        # A group that is its own id and nothing else is what it has without asking.
+        for k in sorted(set(may) - set(OWN)):
+            if not (k == KEYS and may[k] == [whole]): say(f"may {k} ({may[k]}): it has no right but its own id")
+        if info(p).get("CFBundleVersion") != number: say(f"has the number {info(p).get('CFBundleVersion')}, and the app {number}")
+        print("signed: the watch's face: " + ("A DEBUGGER MAY ATTACH (get-task-allow, as every development signature)" if may.get("get-task-allow") is True else "no debugger may attach"))
+    return bool(inside)
+
+
 def look(app, old=None):
-    info = lambda p: plistlib.loads((p / "Info.plist").read_bytes()) if (p / "Info.plist").is_file() else {}
     inside = sorted(str(p.relative_to(app)) for d in ("PlugIns", "Watch") for p in (app / d).glob("*"))
     if inside != sorted(p[2] for p in PARTS[1:]): bad.append(f"inside are {' and '.join(inside) or 'no others'}")
     number = None
@@ -96,6 +121,8 @@ def look(app, old=None):
         gone = sorted(set(wmay.get(KEYS, [])) - set(mine) - {whole})
         if gone: say(f"can no longer read {gone}")
         if not (order(info(was).get("CFBundleVersion")) and order(number) and order(info(was)["CFBundleVersion"]) < order(number)): say(f"its number {number} is not above the released one's {info(was).get('CFBundleVersion')}")
+    faced = face(app, number)
+    if not bad and faced: print(f"signed: inside the watch app {ID}{FACE}, with no right but its id")
     if not bad: print(f"signed: the app, AutoFill, Share and the watch app are {ID}{{,.autofill,.share,.watch}} of {TEAM}, number {number}, with their groups" + ("; as the released one" if old else "; NOT compared with the released one (--old)"))
 
 

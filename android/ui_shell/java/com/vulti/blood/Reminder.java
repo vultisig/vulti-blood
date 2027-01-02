@@ -17,6 +17,7 @@ import java.util.Calendar;
  * waits. Blood says what waits and with which words; they are kept here for the alarm, and name nothing but how many there are.
  */
 public final class Reminder extends BroadcastReceiver {
+    static final String FROM = "reminded";
     private static final String CHANNEL = "unsynced", FIRE = "com.vulti.blood.REMIND";
     private static final long OLD = 12 * 60 * 60 * 1000L;
 
@@ -56,7 +57,7 @@ public final class Reminder extends BroadcastReceiver {
     private static void show(Context c, String words) {
         NotificationManager n = c.getSystemService(NotificationManager.class);
         n.createNotificationChannel(new NotificationChannel(CHANNEL, "Unsynced passwords", NotificationManager.IMPORTANCE_DEFAULT));
-        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, Main.class).putExtra(FROM, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         // Android 13 shows nothing of it where the person said no.
         n.notify(1, new Notification.Builder(c, CHANNEL).setSmallIcon(android.R.drawable.ic_lock_lock).setContentText(words).setStyle(new Notification.BigTextStyle().bigText(words))
                 .setContentIntent(open).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PUBLIC).build());

@@ -27,8 +27,8 @@ refuses every name below (`release/lib.sh`).
   released app) is what protects them, and it has to be shown per platform before the first update goes out.
 - The first update should go to a test track only (TestFlight, Play internal testing), on devices that hold a
   copy of a real released store.
-- **Android: refused on purpose (since 4f13d064).** `android/ui_shell/apk.sh` stops at `REPLACES_RELEASED=yes`: the released app finds a
-  vault's slots by a key of its own, which the Blood app does not read yet, so an update in place would not find the person's vaults. A test
-  build with test vaults may try it with `REHEARSE_UPDATE=1`. AutoFill, passkeys and the icon already keep the released app's names then.
+- **Android:** since 27.11 `android/ui_shell/apk.sh` builds it with `REPLACES_RELEASED=yes`, the owner's switch. It refused before, as the
+  Blood app did not read the vault slots that the released app keeps by a key of its own; it reads them now (`slot_key_tests.blood`), and
+  `checks/android/takeover` takes 26.9's place on an Android 16 emulator with test vaults. AutoFill, passkeys and the icon keep the released app's names.
 - A build cannot be both: the names are compiled in. The owner chooses per build with `REPLACES_RELEASED`.
 - Before that day, in this order: Windows MSI; Linux names from the environment; Android class names; macOS 14.

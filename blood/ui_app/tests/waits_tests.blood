@@ -131,6 +131,34 @@ fn same(os: app.os.Os) needs { std.os.Libc, std.tasks.Tasks, picture.Libm, pictu
     assert n > 100 && wrong.is_empty()
 }
 
+/// Whether the main vault is on one device and has a code, as the locked page has it after Lock.
+fn after_lock(hung: bool) -> (bool, bool) needs { std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.sys.Random, std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.test.Asserts } fails { app.call.Fault } {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { Deaf(hung), app.device.Fixed(1766700100), Left(b.waiting, hung), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+        let w = app.walk.Walk.new(app.crawl_tests.whole()?, "")
+        w.settle()
+        // What Get reads is made anew, and is not done where `hung`.
+        w.s.open.version += 1
+        settle(mut w)
+        assert !hung || w.s.is_running("quick")
+        w.s.main_one = false
+        w.s.main_coded = false
+        w.send(.Lock)
+        settle(mut w)
+        assert w.s.screen == .Locked
+        let kind = (w.s.main_one, w.s.main_coded)
+        w.s.close()
+        kind
+    }
+}
+test "what opens the vault is looked at after Lock, while what Get reads is still being made" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        assert after_lock(false)? == (true, true)
+        assert after_lock(true)? == (true, true)
+    }
+}
+
 @tag("slow") @timeout(ms: 1200000)
 test "no press waits for what the app does by itself: Linux" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { same(.Linux)? } }
 @tag("slow") @timeout(ms: 1200000)

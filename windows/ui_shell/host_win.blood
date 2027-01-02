@@ -163,6 +163,7 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
             .CameraSettings => said_yes(asked(OPEN, "ms-settings:privacy-webcam", 0).is_some())
             .Day { at } => text_of(asked(DAY, "", at))
             .DayAndTime { at } => text_of(asked(DAY_TIME, "", at))
+            .WatchApp => .No
             .ToFront => { Win32.to_front(); .Yes }
             .Time { at } => text_of(asked(TIME, "", at))
             // Windows has no words for "2 hours ago": the app's own are shown.

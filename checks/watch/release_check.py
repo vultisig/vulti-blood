@@ -92,6 +92,28 @@ CASES = [
     ("a debugger may attach", ADD(b"<key>get-task-allow</key><true/>"), "a debugger may attach"),
     ("nothing there", lambda app: shutil.rmtree(app), "holds no watch app"),
 ]
+# The extension for the watch's face: none, or that one (watchos.py, face).
+FACE = {"CFBundleIdentifier": info["CFBundleIdentifier"] + ".face", "CFBundlePackageType": "XPC!", "CFBundleShortVersionString": ver["VERSION"], "CFBundleVersion": ver["BUILD"], "MinimumOSVersion": info["MinimumOSVersion"],
+        "CFBundleSupportedPlatforms": ["WatchOS"], "CFBundleExecutable": "VultiFace", "NSExtension": {"NSExtensionPointIdentifier": "com.apple.widgetkit-extension"}}
+def faced(app, name="VultiFace.appex", body=b"\0org.vulti.blood.watch.face\0", more=None, **k):
+    x = app / "PlugIns" / name; x.mkdir(parents=True); own = {a: k.pop(a) for a in list(k) if a[0].isupper()}
+    (x / "Info.plist").write_bytes(plistlib.dumps({a: b for a, b in {**FACE, **own}.items() if b is not None})); (x / "VultiFace").write_bytes(k.pop("program", None) or fat([slice_(ARM64, body=body, **k), slice_(ARM32, body=body, **k)]))
+    if more: (x / more).parent.mkdir(exist_ok=True); (x / more).write_bytes(b"x")
+F = lambda **k: (lambda app: faced(app, **k))
+with_face = bundle(work / "faced"); faced(with_face); code, text = look(work / "faced"); bad |= code != 0
+print(("passes" if code == 0 else "DOES NOT PASS") + ": with its extension for the watch's face" + ("" if code == 0 else "\n" + text))
+CASES += [
+    ("a face of another id", F(CFBundleIdentifier="org.vulti.blood.watch.faces"), "is org.vulti.blood.watch.faces: none may be in it but org.vulti.blood.watch.face"),
+    ("the released app's face", F(CFBundleIdentifier="org.vulti.app.watch.face"), "none may be in it but org.vulti.blood.watch.face"),
+    ("two of them", lambda app: (faced(app), faced(app, "Second.appex")), "more than once"), ("a second extension beside it", lambda app: (faced(app), faced(app, "More.appex", CFBundleIdentifier="org.vulti.blood.watch.more")), "PlugIns/More.appex is org.vulti.blood.watch.more"),
+    ("a file in PlugIns", W("PlugIns/vault.bin"), "PlugIns/vault.bin is no extension"), ("a face that is no WidgetKit's", F(NSExtension={"NSExtensionPointIdentifier": "com.apple.intents-service"}), "not for WidgetKit"),
+    ("a face of another number", F(CFBundleVersion="9"), "CFBundleVersion is '9'"), ("a face for an older watchOS", F(MinimumOSVersion="10.0"), "MinimumOSVersion is '10.0'"), ("a face that asks for Bluetooth", F(NSBluetoothAlwaysUsageDescription="x"), "it asks for nothing"),
+    ("a file more in the face", F(more="words/en.json"), "words/en.json: a file that is not"), ("a face that asks the keychain", F(body=b"\0_SecItemCopyMatching\0"), "asks the keychain"), ("Blood's core in the face", F(body=SWIFT + core), "holds calls into Blood's core"),
+    ("an app group in the face", F(body=b"\0group.org.vulti.blood.shared\0"), "names an app group"), ("a right to a group in the face", F(body=b"<key>com.apple.security.application-groups</key>"), "names an app group"),
+    ("the watch app's keys in the face", F(body=b"\0org.vulti.blood.watch\0"), "names the keychain group"), ("a simulator's face", F(system=9), "is for system 9"), ("a face without the older watches", F(program=slice_(ARM64)), "is for arm64, not"),
+    ("a face that loads what is not Apple's", F(loads=("@rpath/Other.framework/Other",)), "loads @rpath/Other"),
+    ("an extension where none belongs", lambda app: (faced(app), (app / "PlugIns").rename(app / "Extensions")), "Extensions/VultiFace.appex/Info.plist: a file that is not"),
+]
 if rust: CASES.append(("the Rust core in one slice", X(lambda: fat([slice_(ARM64, body=SWIFT + core), slice_(ARM32, body=SWIFT + rust)])), "the Rust core"))
 # 26.9's own watch app in our iPhone app, for the rehearsal (VB_TRIAL=upgrade) and, by its names alone, in the released app's place.
 def released(at, id_, name, keys=None, **k):
@@ -118,6 +140,10 @@ for n, (what, args, kw, env, why) in enumerate([
     if only: (at / "VultiWatch.app/VultiWatch").write_bytes(slice_(ARM64, body=b"/rustc/0/library/core/src/a.rs\0" + (REH + ".watch").encode() + b"\0"))
     code, text = told(at, **env); ok = code == 0 if why is None else code == 1 and why in text; carried += not ok
     print(f"{('passes' if why is None else 'refused') if ok else 'WRONG'}: {what}" + ("" if ok else "\n" + text.strip()[-700:]))
+# The extension for the watch's face never goes into 26.9's own watch app, under no id.
+for what, args, env, id_ in (("26.9's own with the face, in the released app's place", ("org.vulti.app", "Vulti"), TRUE, "org.vulti.app.watch.face"), ("the rehearsal's with its own", (REH, NAME), TRY, REH + ".watch.face")):
+    at = released(work / f"f{id_}", *args); faced(at / "VultiWatch.app", CFBundleIdentifier=id_, MinimumOSVersion="10.0", program=fat([slice_(ARM64), slice_(ARM32, least=(10, 0))])); code, text = told(at, **env); ok = code == 1 and "own watch app has no extension" in text; carried += not ok
+    print(f"{'refused' if ok else 'WRONG'}: {what}" + ("" if ok else "\n" + text.strip()[-700:]))
 bad |= carried > 0
 missed = 0
 for i, (what, do, why) in enumerate(CASES):
