@@ -254,7 +254,7 @@ leaving: a save made while locked is not told~app/screens/inbox.blood~s/if all.l
 inbox: a name is not remembered~app/core/auto.blood~s/s.sharing.auto.names.learn(r.pin, called(s, r))/false/~the Inbox says who
 inbox: nobody connected is not said~app/screens/inbox.blood~s/if rows.is_empty() { inbox_note(mut v, s.t("Not connected."), c) }/if rows.is_empty() { }/~the Inbox says who
 tries: a piece of a code goes to another person~app/core/auto.blood~s/r.step == .Kept \&\& !elsewhere(r) \&\& (to == 0/r.step == .Kept \&\& r.role != .Member \&\& (to == 0/~a message for one of this vault
-fetch: the window waits for all of it~app/flow.blood~s/if s.flow.fetch.on() { s.more = true; s.keep_link(); return },/(),/~a first sync says
+fetch: the window waits for all of it~app/flow.blood~s/if s.flow.fetch.on() || s.flow.later.is_some() { s.more = true; s.keep_link(); return true },/(),/; s/^        s.flow.opens = s.opens_first(m.log("delta")?)?$//~a first sync says
 fetch: it never ends~app/core/fetching.blood~s/^    if f.ids.is_empty() { f = Fetch {}; return }$//~a first sync says
 fetch: an ordinary sync is counted~app/core/fetching.blood~s/^pub const SHOWN: u64 = 50/pub const SHOWN: u64 = 1/~a first sync says
 fetch: what is here already is counted~app/core/fetching.blood~s/^    for t in a { out.insert(t.clone()) }$//~a first sync says
@@ -351,6 +351,10 @@ shown first: a use moves one on without the other~app/saves.blood~s/^    if s.qu
 round: what an earlier session left is a round of its own~app/work.blood~/^    \/\/ What an earlier session left/,+1s/s.uses_to_share("")/[]/~a session makes the same saves
 waits: of few it goes alone and first~app/flow.blood~s/^    if few { return if waits.is_empty() .*$/    if few { let o: Vec<Vec<u8>> = []; for own in [true, false] { for x in app.link.read(all[0])?.raws("records") { if waits.contains(x) == own { o.push(of_records([x.clone()])) } } }; return o }/~what waits for the owner goes to another device behind
 waits: of many parts it goes first~app/flow.blood~s/^    for i in 0..5u64 {$/    for i in [WAITS_LAST, 0, 1, 2, 3] {/~what waits for the owner goes to another device behind
+opened beside: the window opens them all~app/core/aside.blood~s/^const IN_A_TURN: u64 = 12$/const IN_A_TURN: u64 = 100000/~many logins that come at once
+opened beside: what is behind them goes first~app/flow.blood~s/^    if s.flow.later.is_some() \&\& s.runs(s.flow.opens) { return false }$//~many logins that come at once
+opened beside: a reading in between is not seen~app/jobs.blood~s/{ id != 0 \&\& s.last_read > id }/{ false }/~many logins that come at once
+parts that came: what is made here after them is taken for the other's~app/flow.blood~s/^    defer s.note_theirs()$//; s/^    if t != "delta" { s.note_theirs() }$//~a change goes over an open link at once
 long change: what is retired goes first to everybody~app/flow.blood~s/^        if i == 1 \&\& !first {.*$//; s/^    if first { for m in gone/    if true { for m in gone/~a change of many parts: behind each
 long change: what is deleted goes with the records~app/flow.blood~s/^        return std.num.max(got, 0).to_u64()$/        return if got == 1 { 0u64 } else { std.num.max(got, 0).to_u64() }/~a change of a few records: all but the activity
 long change: whatever is retired goes in at once~app/core/aside.blood~s/^    if entries.is_empty() \&\& saves.is_empty() { return/    if true { return/~parts in the order of the log, and the link

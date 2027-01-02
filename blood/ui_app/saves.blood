@@ -105,6 +105,8 @@ pub fn ahead(move job: Job) -> (Job, bool) needs { std.tasks.Tasks, key_shares.V
             }
             (.Save { open: move o, all: move x, notes, now, then: move then }, more)
         }
+        // Each step costs the page a frame: with 2 a step a thousand logins were all there after 20 s, with 12 after 8.
+        .Opens { unlocked, log } => { let more = app.aside.open_some(unlocked, log, 12); (.Opens { unlocked, log }, more) }
         j => (move j, false)
     }
 }

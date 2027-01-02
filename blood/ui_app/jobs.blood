@@ -27,6 +27,8 @@ pub enum Job {
     Save { open: app.session.Open, all: Vec<vault.entry.Entry>, notes: Vec<app.shares.Done>, now: u64, then: Then }
     /// Its second half, once the change is shown: the same vault, still lent, to the disk.
     Write { open: app.session.Open, of: u64, ready: app.session.Ready, now: u64, then: Then }
+    /// The records of a part of another device's log are opened for the open vault (`app.aside.to_open`).
+    Opens { unlocked: u64, log: u64 }
     /// What the SSH agent finds, after the main vault was opened or changed; none: the same file again, of the decoy (`app.system.keep_ssh`).
     Agent { keeps: Option<app.ssh.Keeps> }
     /// Lock: the vault is this job's, to write and to end. `unsaved`: it has a change of the person's that the disk refused.
@@ -136,7 +138,7 @@ fn Job.form(j: Job) -> Option<u64> {
     if then is .Form { turn, .. } { .Some(turn) } else { .None }
 }
 /// The name `is_running` asks by.
-pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again => "quick", .Even => "even", .Save { .. } => "save", .Write { .. } => "write", .Agent { .. } => "agent", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } | .EnterOn { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
+pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again => "quick", .Even => "even", .Save { .. } => "save", .Write { .. } => "write", .Opens { .. } => "opens", .Agent { .. } => "agent", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } | .EnterOn { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
 
 /// The first half of a change that the person made: files are sealed before their entries are saved, imported codes placed, a backup's records merged.
 /// Every other job of the open vault reads, or writes what is made anew at the next unlock.
@@ -156,10 +158,14 @@ pub fn App.halfway(s: App) -> bool {
 pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
     s.last_job += 1
     s.running.push(Running { id: s.last_job, span, what: job.what(), keeps: span == .Vault && job.keeps(), opens: job.unlocks(), form: job.form() })
+    if job.what() == "save" { s.last_read = s.last_job }
     s.jobs.push((s.last_job, move job))
     s.last_job
 }
 
+/// Whether the job `id` that opened records has to do so again: a reading that began after it keeps only what the vault had then.
+pub fn App.opens_again(s: App, id: u64) -> bool { id != 0 && s.last_read > id }
+pub fn App.runs(s: App, id: u64) -> bool { for r in s.running { if r.id == id { return true } }; false }
 pub fn App.is_running(s: App, what: str) -> bool { for r in s.running { if r.what == what { return true } }; false }
 
 /// Nobody waits for these any more.
@@ -456,6 +462,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
         .End { old } => { let o = move old; o.end(); .Done }
         .Save { open, all, notes, now, then } => run_save(move open, move all, notes, now, move then)
         .Write { open, of, ready, now, then } => run_write(move open, of, move ready, now, move then)
+        .Opens { unlocked, log } => { while app.aside.open_some(unlocked, log, 16) { }; app.call.end(log); .Done }
         .Agent { keeps } => .Agent { kept: if keeps is .Some(k) { k.write() } else { app.stored.root_again(); true } }
         .Close { open, unsaved } => {
             let o = move open

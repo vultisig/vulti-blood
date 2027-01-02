@@ -486,3 +486,58 @@ test "what waits beside the vault for its login stays in its file until the disk
         }
     } catch { e => why(e) } }
 }
+
+/// Every job is done but the opening of what another device sent.
+layer Shut(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, held: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>): app.Worker needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    fn start(id: u64, move job: app.Job) {
+        if job is .Opens { .. } { std.sync.Shared.with_mutex<Vec<(u64, app.Job)>, ()>(held, |mut w: Vec<(u64, app.Job)>| w.push((id, move job))) }
+        else { provide { app.Inline(waiting) } { app.Worker.start(id, move job) } }
+    }
+    fn take() -> Option<(u64, app.Answer)> { provide { app.Inline(waiting) } { app.Worker.take() } }
+}
+fn shut(mut o: app.setup_screens_tests.One, q: Queues, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, n: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    provide { app.filer.Clerk(o.f), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } {
+        provide { Shut(q.waiting, q.held) } { for _ in 0..n { app.work(mut o.w.s) } }
+    }
+}
+/// The same, and the last job that opened what came.
+fn goes_on_and_opens(mut o: app.setup_screens_tests.One, q: Queues, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> u64 needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let last: u64 = 0
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    provide { app.filer.Clerk(o.f), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } {
+        for _ in 0..200 { provide { app.Inline(q.held) } { app.work(mut o.w.s) }; if o.w.s.flow.opens != 0 { last = o.w.s.flow.opens }; if o.w.s.todo.is_empty() && o.w.s.running.is_empty() && o.w.s.jobs.is_empty() && o.w.s.out == 0 { break } }
+    }
+    last
+}
+
+test "many logins that come at once are opened beside the window, and nothing of them or behind them is taken before that; a few are taken at once" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for many in [3u64, 30] {
+            let t = linked()?
+            let all: Vec<vault.entry.Entry> = []
+            for i in 0..many { all.push(login("many$i.example", "Test-1!many", t.a.now)) }
+            t.a.w.s.change(move all, .Nothing)
+            t.a.turn(t.wire)
+            t.a.turn(t.wire)
+            app.auto_tests.change(mut t.a, "behind.example", t.a.now)
+            t.a.turn(t.wire)
+            let q = Queues.new()
+            shut(mut t.b, q, t.wire, 6)
+            // Not in its log either: nobody is told that it is here.
+            assert there(t.b, "many0.example") == (many == 3) && there(t.b, "behind.example") == (many == 3) && t.b.w.s.flow.later.is_some() == (many == 30)
+            let first = t.b.w.s.flow.opens
+            // A reading that began behind it keeps none of them: they are opened once more, and not by the window.
+            if many == 30 { t.b.w.s.change([login("own.example", "Test-1!own", t.b.now)], .Nothing) }
+            let last = goes_on_and_opens(mut t.b, q, t.wire)
+            t.pass(4)
+            assert many == 3 || first != 0 && last > first && there(t.a, "own.example")
+            for i in 0..many { assert count(t.b, "many$i.example") == 1 }
+            assert there(t.b, "behind.example") && same(t) && t.b.w.s.linked_to(1) && t.b.w.s.flow.later.is_none()
+            q.end()
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
