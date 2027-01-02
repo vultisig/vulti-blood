@@ -13,7 +13,7 @@ fn pdf_reopen(mut s: App) {
     let _ = s.start(.Vault, .Items { job: .OpenPdf { turn: s.items.scan_turn, file: move file } })
 }
 
-fn pdf_opened(mut s: App, turn: u64, move pages: Vec<app.pdf.Page>, move data: Vec<u8>) {
+fn pdf_opened(mut s: App, turn: u64, move pages: Vec<app.pdf.Page>, move data: Vec<u8>, date: Option<app.pdf.Stamp> = .None) {
     let (all, b) = (move pages, move data)
     if !s.pdf_open() || turn != s.items.scan_turn {
         for p in mut all { p.wipe() }
@@ -28,6 +28,7 @@ fn pdf_opened(mut s: App, turn: u64, move pages: Vec<app.pdf.Page>, move data: V
         return
     }
     b.zeroize()
+    s.items.pdf.date = date
     s.items.pdf.searchable = false
     for page in all { if !page.saved.is_empty() { s.items.pdf.searchable = true } }
     s.items.pdf.pages = move all

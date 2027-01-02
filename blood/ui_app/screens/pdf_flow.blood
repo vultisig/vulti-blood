@@ -1,12 +1,14 @@
 namespace app
 
 @derive(Copy, Eq) pub enum PdfAction {
-    Reopen, Grid, Duplicate, Copy, Select { page: u64 }, Drag { from: u64, to: u64, drop: bool },
+    Date, ClearDate, Step { part: u8, up: bool }, Reopen, Grid, Duplicate, Copy, Select { page: u64 }, Drag { from: u64, to: u64, drop: bool },
     New, Camera, Photos, Searchable, Previous, Next, Earlier, Later, Delete, Rotate, Crop, Filter, Compact, Finish,
     Trim { edge: u64, less: bool }, Reset, Apply { mode: u64 }, Margins, Back
 }
 
 pub struct PdfDraft {
+    date: Option<app.pdf.Stamp> = .None
+    picking: Option<app.pdf.Stamp> = .None
     original: str = ""
     entry: str = ""
     input: Vec<u8> = []
@@ -66,6 +68,16 @@ fn pdf_action(mut s: App, action: PdfAction) {
         return
     }
     if !s.pdf_open() || s.items.pdf.busy || s.items.eye.to == .Shot || !s.window { return }
+    if action == .Date { s.items.pdf.picking = .Some(s.items.pdf.date ?? app.pdf.stamp(s.now)); return }
+    if s.items.pdf.picking is .Some(d) {
+        match action {
+            .Step { part, up } => s.items.pdf.picking = .Some(d.step(part, up)),
+            .ClearDate => { s.items.pdf.date = .None; s.items.pdf.picking = .None }
+            .Back => { s.items.pdf.date = .Some(d); s.items.pdf.picking = .None }
+            _ => ()
+        }
+        return
+    }
     if action == .Filter || action == .Margins || action == .Back {
         s.items.pdf.filters = action == .Filter
         s.items.pdf.margins = action == .Margins
@@ -273,7 +285,7 @@ fn pdf_ready(mut s: App, turn: u64, move page: app.pdf.Page) {
 }
 
 fn pdf_finish(mut s: App) {
-    let data = app.pdf.document(s.items.pdf.pages, s.items.pdf.searchable)
+    let data = app.pdf.document(s.items.pdf.pages, s.items.pdf.searchable, s.items.pdf.date)
     if data.is_empty() || data.len() > blob.MAX_FILE {
         data.zeroize()
         s.items.pdf.error = s.t("Too large. 16 MB at most")
@@ -320,6 +332,17 @@ fn pdf_read_next(mut s: App) {
 fn pdf_text(mut s: App, turn: u64, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
     if !s.pdf_open() || turn != s.items.scan_turn || !s.items.pdf.reading { app.host.wipe(move a); return }
     match move a {
+        .Cancelled => {
+            // A declined model download applies to the entire document.
+            s.items.pdf.busy = false
+            s.items.pdf.reading = false
+            pdf_finish(mut s)
+        }
+        .Failed => {
+            s.items.pdf.busy = false
+            s.items.pdf.reading = false
+            s.items.pdf.error = s.t("OCR unavailable. Try again or turn off Searchable PDF.")
+        }
         .Read { read } => pdf_read(mut s, turn, move read),
         .Pixels { pixels } => {
             let _ = s.start(.Vault, .Items { job: .Recognize { turn, what: .Id, pdf: true, pixels: move pixels } })

@@ -54,6 +54,11 @@ test "PDF scan gallery review and sealed vault file on both phones" {
             turns(mut w, 8)
             assert w.s.items.pdf.pages[0].w < 64
             assert w.press("Done") == ""
+            assert w.press("Document date · Not set") == ""
+            assert w.press("− Year") == "" && w.press("+ Minute") == ""
+            assert w.press("Done") == ""
+            let picked = w.s.items.pdf.date
+            assert picked.is_some()
             says(table, .Read { read: ui_shell.picture.Read { lines: ["Invoice (42)"], boxes: [(0.1, 0.2, 0.7, 0.3)], barcode: .None } })
             says(table, .No)
             assert w.press("Next") == ""
@@ -96,7 +101,7 @@ test "PDF scan gallery review and sealed vault file on both phones" {
             for _ in 0..2 { says(table, pdf_sample()) }
             assert w.press("Edit pages") == ""
             turns(mut w, 10)
-            assert w.s.items.pdf.grid && w.s.items.pdf.pages.len() == 2
+            assert w.s.items.pdf.grid && w.s.items.pdf.pages.len() == 2 && w.s.items.pdf.date == picked
             assert app.layout.wrong(w) == ""
             assert !w.s.items.pdf.pages[0].saved.is_empty()
             app.pictures_away(mut w.s)
