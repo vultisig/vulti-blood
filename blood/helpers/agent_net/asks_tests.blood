@@ -1,0 +1,25 @@
+namespace agent_net
+
+/// The codes that `more` brings with grant g for login a1, at 1,000,000 by this clock: each as its end and how many.
+fn came(more: str) -> str {
+    let d = parse("{\"t\":\"login_grant\"$more}") ?? return "no JSON"
+    let out = ""
+    for a in codes_ahead("g", ["a1"], d.root(), 1000000) { out.push("${a.id} ${a.until} ${a.codes.len()};") }
+    out
+}
+
+test "codes that come with a grant: on this device's clock, and only of its logins" {
+    assert came(",\"now\":500000,\"codes\":[{\"id\":\"a1\",\"until\":500020,\"period\":30,\"codes\":[\"012345\",\"111111\"]}]") == "a1 1000020 2;"
+    assert came(",\"codes\":[{\"id\":\"a1\",\"until\":1000020,\"period\":30,\"codes\":[\"012345\"]}]") == "a1 1000020 1;"
+    assert came(",\"codes\":[{\"id\":\"b2\",\"until\":1000020,\"period\":30,\"codes\":[\"012345\"]}]") == ""
+    assert came(",\"codes\":[{\"id\":\"a1\",\"until\":1000020,\"period\":30,\"codes\":[\"012345\",\"12\"]}]") == ""
+    assert came("") == "" && came(",\"codes\":7") == ""
+}
+
+test "a code whose time is no time is not taken" {
+    for (now, until) in [("999999999999999999", "999999999999999999"), ("1000000", "999999999999999999"), ("-999999999999999999", "5"), ("1000000", "5"), ("1000000", "-999999999999999999")] {
+        assert came(",\"now\":$now,\"codes\":[{\"id\":\"a1\",\"until\":$until,\"period\":30,\"codes\":[\"012345\"]}]") == ""
+    }
+    let a = Ahead { grant: "g", id: "a1", until: 1000020, period: 30, codes: [copy("1"), copy("2")] }
+    assert a.at(1000019) == .Some(0) && a.at(1000020) == .Some(1) && a.at(1000049) == .Some(1) && a.at(1000050) == .None
+}

@@ -34,13 +34,14 @@ shareable extern service Streams {
     priv fn dup2(from_: i32, to: i32) -> i32 = "dup2"
 }
 
-/// Where the program's own words go when standard error is no terminal.
+/// Where the program's own words go: what standard error was as it began.
 const WORDS: i32 = 99
 
 /// A program that fails says why on standard error, with the values at hand, and who starts this one may keep that in a log: in a terminal a person sees it, anywhere
 /// else it goes nowhere (as the app's helpers have it, linux/ui_shell/helpers.sh). Its own words still come.
 fn own_words() needs { Streams, std.os.Libc } {
-    if Streams.isatty(2) == 1 || Streams.dup2(2, WORDS) != WORDS { return }
+    // First, so that `WORDS` is this program's own whatever its starter left open.
+    if Streams.dup2(2, WORDS) != WORDS || Streams.isatty(2) == 1 { return }
     let none = try { std.os.open("/dev/null", std.os.O_WRONLY, 0)? } catch { std.os.Errno { .. } => return }
     let fd = std.os.into_raw(move none)
     let _ = Streams.dup2(fd, 2)
