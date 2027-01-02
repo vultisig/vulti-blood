@@ -44,6 +44,9 @@ def version():
 CARRIED = {"mac": ("NAME", "ID", "SHARED", "KEYS", "SERVICE", "SAFARI", "HOST"), "ios": ("NAME", "PHONE_ID", "PHONE_KEYS", "PHONE_SHARED", "PHONE_GROUP"), "android": ("ID",), "windows": ("ID", "HOST"), "gate": ("NAME", "ID", "SHARED", "HOST")}
 
 
+KEEPS = ("gate", "wear")      # may have the crash text: the gate looks at the compiler's own text; the Wear app for 27.8 alone (release/wear.sh says why)
+
+
 class Look:
     def __init__(self, platform):
         self.names_seen, self.wanted = set(), []; self.worn = worn.Worn(platform)
@@ -60,7 +63,7 @@ class Look:
             if v.encode() in b or v.encode("utf-16-le") in b: self.names_seen.add(v)
         last = re.split(r"[/!]", name)[-1]
         # What a trap would say: file and line of every place that can trap. The apps say it nowhere, and it is a tenth of a program (decision 116): `--strip-blame`.
-        if self.platform != "gate" and b"\0" in b[:4096] and (n := len(re.findall(rb"[a-z0-9_]\.blood:[0-9]", b))): self.faults.append(f"{name}: has the crash text, {n} places (VB_PACKAGED, release/lib.sh)")
+        if self.platform not in KEEPS and b"\0" in b[:4096] and (n := len(re.findall(rb"[a-z0-9_]\.blood:[0-9]", b))): self.faults.append(f"{name}: has the crash text, {n} places (VB_PACKAGED, release/lib.sh)")
         if last == "THIRD-PARTY-NOTICES.md" and len(b) > 1000: self.noticed.add(name.split("!")[0])
         if name.endswith("/share/vulti-blood/version"): self.says.append((name, b.decode("utf-8", "replace").strip()))
         # How the two helpers are signed and known to the app's sockets in every build (release/mac.py): no name that a person meets. A program keeps its texts with nothing between them.

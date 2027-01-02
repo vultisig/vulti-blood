@@ -27,8 +27,12 @@ P
 cp "$root"/mac/blood-ffi/*.h "$w/" 2> /dev/null || true
 for k in plain stripped; do
     p=; [ $k = plain ] || p=yes
-    VB_PACKAGED=$p "$root/mac/blood-ffi/build.sh" --target $t --with "$root/mac/blood-ffi/for-tests/list_hold" --with "$root/mac/blood-ffi/for-tests/shared_state" \
-        --edit 's/98304/512/g; s/49152/256/' unlock/stack.blood -o "$w/$arch-$k" > "$w/$arch-$k.log" 2>&1 || { tail -5 "$w/$arch-$k.log"; exit 2; }
+    made() { VB_PACKAGED=$p "$root/mac/blood-ffi/build.sh" --target $t --with "$root/mac/blood-ffi/for-tests/list_hold" --with "$root/mac/blood-ffi/for-tests/shared_state" "$@" -o "$w/$arch-$k" > "$w/$arch-$k.log" 2>&1; }
+    # Every cover in the core, small: there are several, one for each port that has its own. An edit of a file that is not there stops the build once the sources are put together.
+    ! made --edit x none.blood || exit 2
+    rm -rf "$w/a" "$w/b"; mkdir "$w/a" "$w/b"; cp -r "$w/$arch-$k/src/vulti_mac" "$w/a/x"; cp -r "$w/$arch-$k/src/vulti_mac" "$w/b/x"; (cd "$w/b/x" && grep -rl 98304 . | xargs sed -i 's/98304/512/g; s/49152/256/g')
+    (cd "$w" && diff -ru a b > small.patch) || :; n=$(grep -c '^+.*\[u8; 512\]' "$w/small.patch"); [ "$n" -ge 5 ] || { echo "depth: only $n covers were made small"; exit 2; }
+    made --patch "$w/small.patch" || { tail -5 "$w/$arch-$k.log"; exit 2; }; echo "depth: $arch, $k: $n covers made small"
     $cc -O2 -I"$w/$arch-$k" -I"$root/mac/blood-ffi" "$w/depth.c" "$w/$arch-$k/libvulti_blood.a" -o "$w/$arch-$k.run" -lm -lpthread -ldl
 done
 : > "$w/$arch.said"

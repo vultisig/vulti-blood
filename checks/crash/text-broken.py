@@ -40,6 +40,6 @@ for s in SCRIPTS:
             c = m.group(0)
             if "--emit ir" in c or "--emit staticlib,ir" in c or "--symbols" in c or "`" in c or "BLOOD_STD_STORE" in l: continue
             if "--strip-blame" not in c: bad += 1; print(f"WRONG {s}:{n}: packages, and keeps the crash text: {c[:100]}")
-for s in "linux windows android wear wasm mac".split():
+for s in "linux windows android wasm mac".split():      # wear: from 27.9 (release/wear.sh)
     if "VB_PACKAGED=yes; export VB_PACKAGED" not in (root / f"release/{s}.sh").read_text(): bad += 1; print(f"WRONG release/{s}.sh does not set VB_PACKAGED")
 print(f"{bad} wrong"); sys.exit(bad > 0)
