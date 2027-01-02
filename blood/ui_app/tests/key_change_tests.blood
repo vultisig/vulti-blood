@@ -1,7 +1,8 @@
 /// What is said before the vault's keys change: two devices that are shut out, and a watch that no longer helps.
 namespace app.adding_tests
 
-const WATCH: str = "Your watch stops opening this vault. Add it again on its phone afterwards."
+const WATCH: str = "If a watch was added on it, that stops too. Others stay. Lost one? Remove it first."
+const STAYS: str = "Ada's Watch stays. Lost it? Remove it first."
 
 test "opened with its key, a vault on three devices asks before Add device, whichever way led there; the press, Cancel and a stray yes change no key" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
@@ -92,29 +93,31 @@ test "the decoy of a vault on three devices asks the same before Add device, in 
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
-test "a watch that still helps is said to stop, before each press that changes the keys; one that is left out already, or the one that is removed, is not" {
+test "a watch that still helps is said to stay, and to go first where it is lost, before each press that changes the keys; one that is left out already, or the one that is removed, is not" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for devices in 2..4u64 {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
-        vault_of(mut a, mut b, mut c, 2, wire)
+        vault_of(mut a, mut b, mut c, devices, wire)
         let helps = app.cosigners.Row { id: 6, name: "Ada's Watch" }
         let out = app.cosigners.Row { id: 6, name: "Ada's Watch", left_out: true }
         for (row, removing, said) in [(Option<app.cosigners.Row>.None, 0u8, false), (.Some(helps.clone()), 0, true), (.Some(out.clone()), 0, false), (.Some(helps.clone()), 6, false)] {
             a.w.s.system.cosign.rows = if row is .Some(r) { [r.clone()] } else { [] }
             a.w.s.path = [.Settings, .System { page: .KeyForm { removing } }]
             a.w.draw()
-            assert a.seen().contains(WATCH) == said
+            assert a.seen().contains(STAYS) == said
             if removing != 0 { continue }
             a.w.s.path = []
             a.w.s.screen = .System { screen: .AddChoice }
             a.w.draw()
-            assert a.seen().contains("Device. ") && a.seen().contains(WATCH) == said
+            assert a.seen().contains("Device. ") && a.seen().contains(if devices == 3 { WATCH } else { STAYS }) == said
             a.w.s.screen = .Unlocked
         }
         a.w.s.path = []
         a.end()
         b.end()
         c.end()
+        }
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }

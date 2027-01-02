@@ -33,6 +33,8 @@ const NOTICES: u64 = 3
 const NOTICE_TIME: u64 = 600000
 /// How many nearby checks may wait for iOS's token.
 const WATCH_ASKS: u64 = 8
+/// A watch app that was called and is back within this (ms) was not opened by hand: as long as one press may ask it.
+const VISIT: u64 = 120000
 
 /// For iOS to do.
 enum WatchDo {
@@ -90,6 +92,8 @@ struct Watch {
     came: u64 = 0
     /// Android: the watch holds the link for an ask, and this phone asks nothing: another one does, and gets it. The host closes it, once.
     drops: bool = false
+    /// The watch app came because this phone called it, and not because its wearer opened it.
+    by_call: bool = false, left_at: u64 = 0
     /// When the screens have something to do, on this clock; 0: nothing.
     wake: u64 = 0
 }
@@ -152,6 +156,9 @@ fn Watch.stand(mut w: Watch, visible: bool, again: bool) needs { app.device.Disk
     if on == w.here && !again { return }
     // Coming to the front, the vault first: the session is for the one in front.
     if on && !w.here { w.look() }
+    // One that was called may go and come back: that is the same visit.
+    if on && !w.here { w.by_call = w.call != 0 || (w.by_call && w.now < w.left_at + VISIT) }
+    if !on && w.here { w.left_at = w.now }
     // Once its link is there nobody has to be called: not again either when it goes.
     if on && !w.here && w.call != 0 && !w.stands { w.call = 0; w.came = w.now + 8000; let at = w.came; w.at(at) }
     w.here = on

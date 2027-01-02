@@ -32,6 +32,7 @@ const MOST_ENDS: u64 = 120000
 /// A notice that nobody answered goes by itself on the watch, and its app says that as it says a no: one that comes so shortly before the end of `HELD`, or later, is the time's.
 const RAN_OUT: u64 = 3000
 const HELLO_WAIT: u64 = 15000
+const SILENT: u64 = 2
 const STEP_WAIT: u64 = 60000
 const SAVED_WAIT: u64 = 30000
 /// `Wire.maxFrame`, and what one stream may hold unread.
@@ -65,6 +66,8 @@ pub enum News {
     Shown
     /// Before `NoUnlock`: the wearer of a watch that held the ask said no to it, or let it run out there.
     Refused
+    /// [Lock] was pressed on the watch.
+    Lock
     /// SECRET, the caller's to wipe: the whole code in the core's frame (`mac.wire.In.totp`). Not a `Totp`: a short text lies in its value, and one
     /// that is taken out of a list stays behind in the list's block.
     Code { frame: Vec<u8>, id: u8, name: str }
@@ -147,7 +150,10 @@ pub struct Vault {
     entries: Vec<u8> = []
 }
 @derive(Copy, Eq) enum Step { Offered, Hello, Part, Saved }
-struct Adding { vault: Vault, other: u8, id: u8, seed: Vec<u8>, step: Step = .Offered, until: u64 = 0, stream: Vec<u8> = [], key: Vec<u8> = [], pin: Vec<u8> = [], name: str = "" }
+struct Adding { vault: Vault, other: u8, id: u8, seed: Vec<u8>, step: Step = .Offered, until: u64 = 0, stream: Vec<u8> = [], key: Vec<u8> = [], pin: Vec<u8> = [], name: str = ""
+    /// It helps already, and gets its share of new keys in the session that it has (`Phone.add_again`).
+    again: bool = false
+}
 fn Adding.wipe(mut a: Adding) { a.seed.zeroize(); a.vault.entries.zeroize() }
 
 pub struct Phone {
@@ -178,6 +184,8 @@ pub struct Phone {
     of: str = "", keeps: Vec<u8> = [], owed: str = "", owed_until: u64 = 0
     /// Whether the watch can show a notice at all, as it says at each meeting; for the page alone.
     pub alerts: Option<bool> = .None
+    /// The press here was the face or the finger: the watch may answer without one of its own, if it will (`"free"`). For this press alone (`press_over`).
+    free: bool = false
     /// Of this press: how often the watch was asked, and when last, by the time the question went.
     pub told: u64 = 0, pub told_at: u64 = 0
     /// All asking ends then, an answer's time too; 0: nothing was asked for.
@@ -197,6 +205,8 @@ pub struct Phone {
     /// Within reach since then. Its word may be lost: after `UNSAID` it is offered a session all the same.
     since: u64 = 0
     pub miss: Miss = .Nothing
+    /// Offers of a session that the watch's app had in front of it and did not answer, one after the other.
+    unheard: u64 = 0
     /// The watch's own word to the last ask, for the page: "wrist", "locked", "closed", "press", "silent", "no", "over", "far"; "": none yet, or none at all.
     pub why: str = ""
     unlocking: Vec<Unlocking> = [], coding: Vec<Coding> = [], adding: Vec<Adding> = []
@@ -257,6 +267,8 @@ pub fn Phone.delivered(mut p: Phone, ok: bool, now: u64) {
 }
 pub fn Phone.next_news(mut p: Phone) -> Option<News> { taken(mut p.news) }
 
+/// The watch's app is there and answered no offer of a session, `SILENT` times: one that knows no phone says nothing. A guess, for a question to the person alone.
+pub fn Phone.silent(p: Phone) -> bool { p.here && p.helping.is_empty() && p.unheard >= SILENT }
 /// The co-signer that a session is open with.
 pub fn Phone.connected(p: Phone) -> Option<u8> { if p.helping.is_empty() || p.helping[0].left { .None } else { .Some(p.helping[0].id) } }
 
@@ -302,6 +314,7 @@ pub fn Phone.active(mut p: Phone, on: bool, now: u64) needs { Own, key_shares.Vc
     if on && !was { p.since = now; p.came = true }
     if !on { p.fronted = false; p.held = false; p.miss = if p.unlocking.is_empty() { .Nothing } else { .NoLink } }
     if on { p.reached(now); return }
+    p.unheard = 0
     if !was { return }
     if !p.helping.is_empty() { p.end_help(now, false) }
     while !p.streams.is_empty() { let id = p.streams[0].id.clone(); p.drop(id, now) }
@@ -340,6 +353,10 @@ fn Phone.again(mut p: Phone, now: u64) {
 }
 /// Unlock, or "Try again", was pressed here: what was counted for the last press is over. `quiet`: no notice for it.
 pub fn Phone.begin_press(mut p: Phone, quiet: bool) { p.press_over(); p.noticed = false; p.spent = false; p.quiet = quiet; p.told = 0; p.told_at = 0; p.ends = 0; p.miss = .Nothing; p.why = ""; p.soon = true; p.slow = false; p.between = false; p.came = false }
+/// The person's check just now was the face or the finger.
+pub fn Phone.frees(mut p: Phone, yes: bool) { p.free = yes }
+/// Said before each ask of a press: no longer so, and the watch has its tap for the rest of it.
+pub fn Phone.frees_on(mut p: Phone, yes: bool) { p.free = p.free && yes }
 /// The watch may be asked until then.
 pub fn Phone.asks_until(mut p: Phone, at: u64) { p.ends = at }
 /// The number of this press, made as it is first wanted: for an iPhone's call, or the question. Both say the same.
@@ -350,6 +367,7 @@ pub fn Phone.unmark(mut p: Phone) { p.of = "" }
 /// The press is over: cancelled, locked, answered here or elsewhere, or the app was left. The notice goes at once from a watch that keeps to its mark; where there is no
 /// session now, with the next one.
 pub fn Phone.press_over(mut p: Phone) {
+    p.free = false
     if p.of.is_empty() { return }
     let of = std.mem.replace(mut p.of, "")
     // An older watch ends its session at such a word, and has no mark.
@@ -381,6 +399,7 @@ pub fn Phone.tick(mut p: Phone, now: u64) needs { Own, key_shares.Vc } {
             let t = o.text
             std.text.zeroize(mut t)
             app.call.end(o.half)
+            if o.purpose == SYNC && p.here && !p.asleep && p.unheard < SILENT { p.unheard += 1; if p.silent() { p.news.push(.Changed) } }
             p.again(now)
         } else { i += 1 }
     }
@@ -765,6 +784,7 @@ fn Phone.opened(mut p: Phone, id: [u8], pin: [u8], home: str, now: u64) needs { 
     // A second session while one is open: what was asked over the first is asked over this, and the first one goes.
     let old: Vec<u8> = if p.helping.is_empty() { [] } else { p.helping[0].stream.clone() }
     p.helping = who
+    p.unheard = 0
     p.pieces = []
     if !old.is_empty() && !p.unlocking.is_empty() { p.unlocking[0].wipe(); p.unlocking[0].mine = []; p.unlocking[0].ask = "" }
     if !old.is_empty() { p.drop(old, now) }
@@ -777,6 +797,7 @@ fn Phone.opened(mut p: Phone, id: [u8], pin: [u8], home: str, now: u64) needs { 
 fn Phone.helped(mut p: Phone, m: app.link.In, now: u64) needs { key_shares.Vc } {
     match m.t() {
         "near_start" => p.near(m)
+        "cosign_saved" | "cosign_refused" => p.renewed(m, now)
         // At each meeting. What an older one does not say is as it was.
         "cosign_state" => {
             if m.maybe("alerts") is .Some(_) || m.has("alerts") { p.alerts = .Some(is_one(m, "alerts")) }
@@ -799,6 +820,8 @@ fn Phone.helped(mut p: Phone, m: app.link.In, now: u64) needs { key_shares.Vc } 
             }
         },
         "cosign_partial" => p.partial(m)
+        // It only ever locks, and says nothing else.
+        "cosign_lock" => p.news.push(.Lock)
         "cosign_piece" => p.piece(m)
         "cosign_none" => {
             let ask = m.maybe("id") ?? ""
@@ -815,7 +838,6 @@ fn Phone.helped(mut p: Phone, m: app.link.In, now: u64) needs { key_shares.Vc } 
         },
         _ => ()
     }
-    let _ = now
 }
 
 /// `NearCheck.answer`: ranges with the watch, or advertises the token it sent.
@@ -913,6 +935,7 @@ fn Phone.ask_unlock(mut p: Phone, now: u64) needs { key_shares.Vc } {
     o.text("of", p.mark())
     // What is left of it, and no time of a clock.
     if p.ends > now { o.num("ends", std.num.min(p.ends - now, MOST_ENDS)) }
+    if p.free { o.num("free", 1) }
     if !p.unlocking.is_empty() { p.unlocking[0].ask = ask.clone(); p.unlocking[0].id = id; p.unlocking[0].name = name; p.unlocking[0].public = public; p.unlocking[0].wipe(); p.unlocking[0].mine = mine; p.unlocking[0].challenge = challenge }
     if !p.say(move o) { p.no_unlock(); return }
     p.miss = .NoAnswer
@@ -1018,6 +1041,7 @@ pub fn Phone.code(mut p: Phone, entry: str, mine: vault.entry.Totp, now: u64) ne
     if !p.colour.is_empty() { o.text("colour", p.colour) }
     o.text("of", p.mark())
     o.num("ends", HELD)
+    if p.free { o.num("free", 1) }
     if !p.say(move o) { p.no_code(); return }
     if !p.out.is_empty() { let n = p.out.len() - 1; p.out[n].ask = ask }
 }
@@ -1069,6 +1093,36 @@ pub fn Phone.add(mut p: Phone, move of: Vault) -> Option<(u8, Vec<u8>)> needs { 
     p.adding.push(Adding { vault: move v, other: 0, id, seed })
     .Some((id, back))
 }
+/// The watch of the open session is to get its share of the vault's new keys, under the id that it has and with nothing asked on it. `kept`: its record, of an
+/// earlier epoch. Its new seed, for the second member; nothing goes to the watch before `offer_watch`. None: it is not that watch, or not its turn.
+pub fn Phone.add_again(mut p: Phone, move of: Vault, kept: app.cosigners.Entry) -> Option<Vec<u8>> needs { key_shares.Vc } {
+    let v = move of
+    if !p.adding.is_empty() || !p.talks_to(kept) || kept.gone || kept.key.len() != 65 || !cosign.is_cosigner(kept.id) || kept.epoch >= v.epoch { v.entries.zeroize(); return .None }
+    let seed = try { app.call.plain(256, |mut out| mac.cosign.vb_mac_new_enroll_seed(mut out))? } catch { app.call.Fault { .. } => { v.entries.zeroize(); return .None } }
+    let back = seed.clone()
+    p.adding.push(Adding { vault: move v, other: 0, id: kept.id, seed, key: kept.key.clone(), pin: kept.pin.clone(), name: kept.name.clone(), again: true })
+    .Some(back)
+}
+/// Both parts are with the watch, and only its word is waited for.
+pub fn Phone.gave(p: Phone) -> bool { !p.adding.is_empty() && p.adding[0].step == .Saved }
+/// The session that is open is with that one, by its number and by its key.
+pub fn Phone.talks_to(p: Phone, e: app.cosigners.Entry) -> bool { if p.helping.is_empty() { return false }; let h = p.helping[0]; !h.left && h.id == e.id && std.bytes.eq(h.pin, e.pin) }
+/// What it says to that: it has the share, of the epoch it was given; or not, and the session stays.
+fn Phone.renewed(mut p: Phone, m: app.link.In, now: u64) {
+    if p.adding.is_empty() || !p.adding[0].again || p.adding[0].step != .Saved || p.helping.is_empty() || !std.bytes.eq(p.adding[0].stream, p.helping[0].stream) { return }
+    let epoch = try { m.num("epoch")? } catch { app.call.Fault { .. } => 0 }
+    if m.t() != "cosign_saved" || epoch != p.adding[0].vault.epoch.to_u64() {
+        // Away from the front it takes nothing, and that is no word on the keys: the next session is another try.
+        p.not_added(if m.t() == "cosign_refused" && m.maybe("reason") == .Some("locked") { "Locked" } else { "Refused" }, now)
+        return
+    }
+    let .Some(it) = move taken(mut p.adding) else { return }
+    let a = move it
+    // Its pieces are of the new share's time.
+    p.pieces = []
+    p.news.push(.Added { id: a.id, pin: a.pin.clone(), key: a.key.clone(), name: a.name.clone(), epoch: a.vault.epoch })
+    a.wipe()
+}
 /// The lowest id that nobody ever had, and a new seed.
 fn fresh(share: u64, taken: [u8]) -> Option<(u8, Vec<u8>)> needs { key_shares.Vc } {
     let first = try { app.call.checked(256, |mut out| mac.cosign.vb_mac_next_cosigner_id(share, mut out))? } catch { app.call.Fault { .. } => return .None }
@@ -1083,6 +1137,14 @@ fn fresh(share: u64, taken: [u8]) -> Option<(u8, Vec<u8>)> needs { key_shares.Vc
 pub fn Phone.offer_watch(mut p: Phone, other: u8, now: u64) needs { Own, key_shares.Vc } {
     if p.adding.is_empty() { return }
     if !p.adding.is_empty() { p.adding[0].other = other }
+    if p.adding[0].again {
+        if p.helping.is_empty() || p.helping[0].left || p.helping[0].id != p.adding[0].id || !std.bytes.eq(p.helping[0].pin, p.adding[0].pin) { p.not_added("Connection closed", now); return }
+        p.adding[0].stream = p.helping[0].stream.clone()
+        p.adding[0].step = .Part
+        p.adding[0].until = now + STEP_WAIT
+        p.news.push(.Part { id: p.adding[0].id, seed: p.adding[0].seed.clone(), key: p.adding[0].key.clone(), pin: p.adding[0].pin.clone(), name: p.adding[0].name.clone() })
+        return
+    }
     let any: [u8] = [0]
     let code = try { p.offer(COSIGN, move any.to_vec())? } catch { app.call.Fault { .. } => { p.not_added("", now); return } }
     p.pending = code.clone()
@@ -1101,7 +1163,7 @@ pub fn Phone.cancel(mut p: Phone) {
     if !p.adding.is_empty() {
         let .Some(x) = move taken(mut p.adding, 0) else { return }
         // The watch is told: it would wait for the rest.
-        if !x.stream.is_empty() { p.bye(x.stream, "Cancelled") }
+        if !x.stream.is_empty() && !x.again { p.bye(x.stream, "Cancelled") }
         x.wipe()
     }
 }

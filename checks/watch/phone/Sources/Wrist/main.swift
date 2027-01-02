@@ -205,6 +205,37 @@ func whole(_ n: Int) async throws {
     got = await p.unlock(v, mark: "home"); check(got == .noUnlock && p.phone.sent == before, "nor when another co-signer has a new one, which is not here")
     p.phone.home("home", [k])
 
+    // Set up again after that, under its own number, over the session there is: the watch asks nobody.
+    guard let key = p.store.find(vaultKey: v.vaultKey)?.partPublic else { check(false, "the watch's key"); return }
+    func anew(_ pin: Data, id: UInt8, from: UInt32) -> (id: UInt8, seed: Data)? {
+        let kept = "{\"id\":\(id),\"pin\":\"\(pin.base64EncodedString())\",\"key\":\"\(key.base64EncodedString())\",\"name\":\"Al's watch\",\"at\":1,\"epoch\":\(from)}"
+        return p.phone.add(v, owners: [1: p.phone.pin, 2: mac], names: [1: "Al's iPhone", 2: "Al's Mac"], mark: "home", again: kept)
+    }
+    func given(_ wrong: Bool = false) async -> News? {
+        p.phone.offerWatch(other: 2)
+        guard case .part(let id, let seed, let to, _, _)? = await p.news({ if case .part = $0 { true } else { false } }) else { return nil }
+        p.phone.part(wrong ? Wire.random(200) : (try? v.otherPart(id, seed: seed, key: to)) ?? Data())
+        return await p.news { switch $0 { case .added, .notAdded: true; default: false } }
+    }
+    let asked = p.room.asked.count
+    check(anew(mac, id: k.id, from: k.epoch) == nil && anew(p.pin, id: k.id == 15 ? 6 : k.id + 1, from: k.epoch) == nil, "set up again: not another's record, nor another number")
+    check(anew(p.pin, id: k.id, from: v.epoch) == nil, "set up again: not for an epoch that is no greater")
+    _ = anew(p.pin, id: k.id, from: k.epoch)
+    got = await given(true); check(got == .notAdded("Refused") && p.phone.connected == k.id, "set up again: a bad part is refused, and the session stays: \(got as Any)")
+    check(anew(p.pin, id: k.id, from: k.epoch)?.id == k.id, "set up again: under its own number")
+    got = await given()
+    check(got == .added(id: k.id, pin: p.pin, key: key, name: "Al's watch", epoch: v.epoch), "set up again: the watch has it: \(got as Any)")
+    let held = p.store.find(vaultKey: v.vaultKey)
+    check(held?.epoch == v.epoch && held?.id == k.id && held?.partPublic == key && p.room.asked.count == asked, "set up again: the watch's store, and nobody was asked there")
+    // The same once more, as after an answer that was lost: it holds that epoch, and says no.
+    _ = anew(p.pin, id: k.id, from: k.epoch)
+    got = await given(); check(got == .notAdded("Refused"), "set up again: twice for one epoch is refused: \(got as Any)")
+    k.epoch = v.epoch
+    p.phone.home("home", [k])
+    got = await p.unlock(v, mark: "home"); check(got == .unlocked(id: k.id, name: "Al's watch", near: "ble", opens: true), "set up again: and it opens the vault: \(got as Any)")
+    p.phone.givePieces(v, mark: "home"); _ = await settled()
+    got = await p.code(v); check(got == .code(secret: BloodVault.secret, whole: true, id: k.id, name: "Al's watch"), "set up again: and gives the code's piece: \(got as Any)")
+
     // The app away and back.
     p.phone.active(false)
     check(await eventually { p.phone.connected == nil && !p.watch.connected }, "the app away: the session ends on both")

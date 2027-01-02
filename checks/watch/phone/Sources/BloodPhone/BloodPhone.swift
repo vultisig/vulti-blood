@@ -58,7 +58,7 @@ public final class BloodVault: @unchecked Sendable {
 public enum News: Equatable, Sendable {
     case changed, advertise(Data), range(ask: String, theirs: Data), left(id: UInt8, pin: Data, marks: [String])
     /// `opens`: what the watch helped to open is the vault itself.
-    case unlocked(id: UInt8, name: String, near: String, opens: Bool), noUnlock, code(secret: String, whole: Bool, id: UInt8, name: String), noCode, declined
+    case unlocked(id: UInt8, name: String, near: String, opens: Bool), noUnlock, held, saidNo, code(secret: String, whole: Bool, id: UInt8, name: String), noCode, declined
     case part(id: UInt8, seed: Data, key: Data, pin: Data, name: String), added(id: UInt8, pin: Data, key: Data, name: String, epoch: UInt32), notAdded(String)
 }
 public struct Known: Sendable {
@@ -146,6 +146,8 @@ public final class BloodPhone: @unchecked Sendable {
         case 10: return .part(id: try r.u8(), seed: try r.bytes(), key: try r.bytes(), pin: try r.bytes(), name: try r.string())
         case 11: return .added(id: try r.u8(), pin: try r.bytes(), key: try r.bytes(), name: try r.string(), epoch: try r.u32())
         case 12: return .notAdded(try r.string())
+        case 13: return .held
+        case 14: return .saidNo
         default: throw CocoaError(.coderInvalidValue)
         }
     }
@@ -177,11 +179,12 @@ public final class BloodPhone: @unchecked Sendable {
         let mine = m.e
         _ = act(8) { f in try f.string(mine.id); try mine.totp!.write(to: f) }
     }
-    public func add(_ v: BloodVault, owners: [UInt8: Data], names: [UInt8: String], mark: String, taken: [UInt8] = [], decoy: Bool = true) -> (id: UInt8, seed: Data)? {
+    public func add(_ v: BloodVault, owners: [UInt8: Data], names: [UInt8: String], mark: String, taken: [UInt8] = [], decoy: Bool = true, again kept: String? = nil) -> (id: UInt8, seed: Data)? {
         let e = VBFrame(); try! e.list(v.entries) { try $0.write(to: e) }
         let epoch = v.epoch, vaultKey = v.vaultKey, challenge = decoy ? try! v.decoy.unlockChallenge() : Data()
         let d = try! BloodObject.held([v.k[0].object, v.vault.object, v.unlocked.object]) { n in
-            act(9) { f in
+            act(kept == nil ? 9 : 27) { f in
+                if let kept { try f.string(kept) }
                 f.u64(n[0]); f.u64(n[1]); f.u64(n[2]); f.u8(1); f.u32(epoch)
                 try f.list(owners.sorted { $0.key < $1.key }) { f.u8($0.key); try f.bytes($0.value) }
                 try f.list(names.sorted { $0.key < $1.key }) { f.u8($0.key); try f.bytes(Data($0.value.utf8)) }

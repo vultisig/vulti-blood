@@ -76,7 +76,7 @@ test "Settings lists them under the devices; one that an earlier key change left
         t.w.send(.Settings)
         assert t.w.press("Devices and activity") == ""
         let x = seen(mut t.w)
-        for l in ["AXStaticText Watch 6, Left out by a key change", "AXStaticText Watch 7, Helped 2 hours ago", "AXStaticText Watch 8, Not used yet", "AXStaticText Watch 9, Left out by a key change"] { assert has(x, l) }
+        for l in ["AXStaticText Needs setting up again on its phone", "AXStaticText Watch 7, Helped 2 hours ago", "AXStaticText Watch 8, Not used yet", "AXStaticText Needs setting up again on its phone"] { assert has(x, l) }
         // CosignerModel.swift 95 to 98, VaultViews.swift 1883: none is added again, for `platform.watch` is nil on a Mac.
         assert !x.contains("Watch 10") && !x.contains("Add again") && !x.contains("Apple Watch")
         assert app.layout.everywhere(mut t.w) == ""
@@ -92,7 +92,7 @@ test "Settings lists them under the devices; one that an earlier key change left
         assert app.layout.everywhere(mut t.w) == ""
         assert t.w.press("Remove") == ""
         t.turn(102)
-        assert t.w.s.sheet == .None && t.w.s.error.is_empty() && !seen(mut t.w).contains("Watch 6") && t.w.s.system.cosign.rows.len() == 3
+        assert t.w.s.sheet == .None && t.w.s.error.is_empty() && !seen(mut t.w).contains("Watch 6, ") && t.w.s.system.cosign.rows.len() == 3
         provide { app.device.Memory(t.f) } { let k = app.beside.kept() ?? app.link.In {}; assert app.cosigners.read(k)[0].gone && app.cosigners.read(k)[0].at >= T0 }
         // One whose share still works does not go by itself.
         t.w.send(.System { msg: .AskCosigner { id: 7 } })
@@ -107,6 +107,19 @@ test "Settings lists them under the devices; one that an earlier key change left
         t.w.send(.System { msg: .RemoveCosigner { id: 6 } })
         t.turn(104)
         provide { app.device.Memory(t.f) } { let k = app.beside.kept() ?? app.link.In {}; assert t.w.s.system.cosign.rows.len() == 3 && !app.cosigners.read(k)[0].gone }
+        // "I reset this watch": there the same line as in the vault, and the record stays.
+        let at = if (try t.w.s.open.stored.epoch()) is .Ok(x) { x } else { 9u32 }
+        provide { app.device.Memory(t.f) } { put([one(6, T0 + 9000, at), one(8, T0 + 9000, at)]) }
+        t.w.s.system.cosign.decoy_removed = []
+        t.w.s.system.cosign.of = 0
+        t.turn(105)
+        t.w.send(.System { msg: .AskReset { id: 8 } })
+        assert seen(mut t.w).contains("Remove Watch 8 without new keys?")
+        t.w.send(.System { msg: .ResetCosigner { id: 8 } })
+        t.turn(106)
+        t.turn(107)
+        assert seen(mut t.w).contains("Watch 8 was removed without new keys. If it was not erased, it still holds its part.") && !t.w.s.system.cosign.rows.any({ r => r.id == 8 })
+        provide { app.device.Memory(t.f) } { for e in app.cosigners.read(app.beside.kept() ?? app.link.In {}) { assert e.id != 8 || !e.gone } }
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }

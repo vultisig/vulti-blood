@@ -184,6 +184,20 @@ pub fn rows(epoch: u32, hidden: Vec<u8>) -> Vec<Row> needs { app.device.Disk } {
     out
 }
 
+/// Those that were taken off the list while the vault's keys stayed: by its person's word it was erased. If it was not, its share is good until the keys change.
+/// One that was added anew since holds the new share in place of that.
+pub fn kept_part(epoch: u32, hidden: [(u8, u32)]) -> Vec<Row> needs { app.device.Disk } {
+    let out: Vec<Row> = []
+    let .Some(k) = app.beside.kept() else { return out }
+    let all = read(k)
+    for e in all {
+        if e.epoch != epoch || !(e.gone || hidden.any({ h => h.0 == e.id && h.1 == epoch })) { continue }
+        if all.any({ o => !o.gone && o.id != e.id && std.bytes.eq(o.pin, e.pin) }) { continue }
+        out.push(Row { id: e.id, name: e.name.clone() })
+    }
+    out
+}
+
 /// The vault's keys have changed without it, or it is dead: this device asks it nothing more (`cosignerRemoved`). False: not written.
 pub fn remove(id: u8, now: u64) -> bool needs { app.device.Disk } {
     app.beside.change() { mut k => k.set("cosigners", list(removing(id, read(k), now))); true }
