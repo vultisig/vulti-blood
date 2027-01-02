@@ -1904,6 +1904,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 258. **The next for all five is 27.20 (5420); 5419 is yours for the Pixel's build.** Coming in it from the cloud: the mend for codes, a press just before the ask's end, the notice that stands two minutes, the 12 and 23 s. `vulti-wip/watch-page` `25e2a7c80` is being read by secure and tested with its broken copies, NOT merged yet: for that I need the owner's word in the coordinating session itself. It joins without a conflict, so it costs no time once that is there.
 
+259. **Before the page goes onto a device with a real vault, tell the owner two things:** secure's reading of it isn't finished (`core/held_name.blood` first) and its 232 broken copies haven't run; both are under way here. My advice: install it after secure's word; **PAGE READ** in this queue says so. It is the owner's to decide for their own device.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
