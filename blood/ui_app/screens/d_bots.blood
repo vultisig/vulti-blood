@@ -58,7 +58,7 @@ fn bot_now(s: app.App, id: str) -> Option<app.bots.Member> {
         if !given.contains(e.id) || e.file.is_some() { continue }
         if e.item is .Some(it) {
             if it.kind == item.SECRET { m.logins.push(app.bots.Login { id: e.id.clone(), key: true, title: it.title.clone(), key_type: it.fields.get_cloned("type") ?? "" }) }
-        } else if all.members[k].ask && !open.contains(e.id) { m.logins.push(app.bots.Login { id: e.id.clone(), host: e.host.clone(), username: e.username.clone() }) }
+        } else if all.members[k].ask && !open.contains(e.id) { m.logins.push(app.bots.Login { id: e.id.clone(), host: e.host.clone(), username: e.username.clone(), coded: if e.totp is .Some(t) { !t.fixed } else { false } }) }
     }
     .Some(m)
 }
@@ -363,7 +363,7 @@ const TIME_NAMES: [str; 4] = ["1 day", "1 week", "1 month", "1 year"]
 
 /// A row of the ask: a login's site and username, or a key's title and type.
 fn row_of(s: app.App, l: app.bots.Login) -> (str, str) {
-    if !l.key { return (app.listing.site_name(l.host), l.username.clone()) }
+    if !l.key { return (app.listing.site_name(l.host), if !l.coded { l.username.clone() } else if l.username.is_empty() { "2FA" } else { "${l.username} · 2FA" }) }
     (s.t(app.bots.key_name(l.title)), if l.key_type.is_empty() { s.t("Secret key") } else { s.t(l.key_type) })
 }
 
@@ -383,7 +383,9 @@ fn draw_bot_ask(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
             // The bot's own words, never Vulti's.
             if !a.reason.is_empty() { v.text_box("reason", "“${a.reason}”", .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.CALLOUT, ui.FACE_ITALIC), color: .Some(c.dim) })) }
         }
-        let most = std.num.max(std.num.min(MOST_LIST, s.h - 24.0 - 330.0), 60.0)
+        // What of the ticked ones goes with an Allow (`LoginAsks.codesLine`).
+        let codes = a.logins.any({ l => l.coded && s.system.bots.ticked.contains(l.id) })
+        let most = std.num.max(std.num.min(MOST_LIST, s.h - 24.0 - if codes { 364.0 } else { 330.0 }), 60.0)
         v.scroll("logins", ui.Box { h: .Hug, max_h: most }) { mut v =>
             for i in 0..a.logins.len() {
                 let (one, two) = row_of(s, a.logins[i])
@@ -393,6 +395,9 @@ fn draw_bot_ask(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
                     ui.kit.checkbox(mut v, "on", if two.is_empty() { one } else { "$one · $two" }, if on { .Checked } else { .Unchecked }, .System { msg: .Bot { msg: .Tick { id } } }, app.look.theme(s.dark))
                 }
             }
+        }
+        if codes {
+            app.look.wrap(mut v, "codes", s.t(if a.change { "Includes 2FA codes for the next 8 hours." } else { "Includes 2FA codes for the next 5 minutes." }), app.look.CALLOUT, c.dim)
         }
         v.col("for", ui.Box { gap: 4.0 }) { mut v =>
             app.look.say(mut v, "t", s.t("For"), app.look.SMALL, ui.FACE_REGULAR, c.dim)

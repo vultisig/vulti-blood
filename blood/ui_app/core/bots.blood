@@ -17,14 +17,18 @@ pub const DEFAULT: u64 = 1440
 const LONGEST: u64 = 525600 * 60
 /// How long after an Allow a change grant answers the bot's asks for 2FA codes unasked.
 const CHANGE_CODES: u64 = 8 * 3600
+/// How far ahead the 2FA codes sent with an Allow reach: the sign-in it was for, and no later one.
+const CODES_AHEAD: u64 = 300
+/// The most codes of one login with an Allow.
+const MOST_AHEAD: u64 = 20
 const MOST_USED: u64 = 200
 /// Asks in one hello that are looked at.
 const MOST_ASKS: u64 = 4
 /// A secret key as the activity keeps it when it has no title; in English there (`App.event_line` shows it).
 pub const UNNAMED_KEY: str = "a secret key"
 
-/// Of a login or a secret key what an ask shows: nothing secret.
-@derive(Eq) pub struct Login { id: str, host: str = "", username: str = "", key: bool = false, title: str = "", key_type: str = "" }
+/// Of a login or a secret key what an ask shows: nothing secret. `coded`: it has a 2FA code, which the owner keeps.
+@derive(Eq) pub struct Login { id: str, host: str = "", username: str = "", key: bool = false, title: str = "", key_type: str = "", coded: bool = false }
 
 /// A bot as the open vault has it now, with what it has ask first.
 pub struct Member { id: str, name: str, key: Vec<u8> = [], logins: Vec<Login> = [] }
@@ -40,7 +44,8 @@ pub struct Out { way: u64, message: Vec<u8> }
 
 /// A session with a member. `sent`: a digest of each grant as this session last sent it.
 struct Way { n: u64, member: str, key: Vec<u8>, sent: Vec<(str, [u8; 32])> = [], of: u64 = 0 }
-struct Answer { id: str, member: str, message: Vec<u8>, until: u64 }
+/// `coded`: it has codes, and each time it goes out it says this device's time (`timed`). SECRET then.
+struct Answer { id: str, member: str, message: Vec<u8>, until: u64, coded: bool = false }
 struct Ended { id: str, member: str, until: u64 }
 struct Own { id: str, message: Vec<u8>, at: u64, until: u64 }
 
@@ -70,6 +75,15 @@ pub struct Model {
 // ----------------------------------------------------------------- messages
 
 fn whole(move o: app.link.Out) -> Vec<u8> { let m = move o; m.b.push_byte('}'); m.b.view_of().to_vec() }
+/// A `login_grant` with codes as it goes out at `now`: the bot's clock may be wrong, and its ends are this one's.
+fn timed(message: [u8], coded: bool, now: u64) -> Vec<u8> {
+    if !coded { return message.to_vec() }
+    let b = std.bytes.Bytes.with_capacity(message.len() + 32)
+    defer b.zeroize()
+    b.push_bytes(message[0..message.len() - 1])
+    b.push_str(",\"now\":$now}")
+    b.view_of().to_vec()
+}
 fn plain(t: str, id: str) -> Vec<u8> { let o = app.link.message(t); o.text("id", id); whole(move o) }
 fn texts(all: [str]) -> Vec<u8> {
     let b = std.bytes.Bytes.new()
@@ -166,6 +180,7 @@ pub fn Model.prune(mut m: Model, now: u64) {
     m.grants.retain { g => g.until > now }
     if m.grants.len() != n { m.changed() }
     m.ended.retain { e => e.until > now }
+    for a in mut m.answers { if a.until <= now { a.message.zeroize() } }
     m.answers.retain { a => a.until > now }
     m.own.retain { o => o.until > now }
     m.finished.retain { f => now < f.1 + 2 * LIFETIME }
@@ -276,8 +291,8 @@ fn Model.take(mut m: Model, asks: [Asked], who: Member, way: u64, now: u64) {
         if done {
             // Answered while the member was away: the answer again, on this session.
             let again: Option<Vec<u8>> = .None
-            for x in m.answers { if x.id == a.id && x.member == who.id { again = .Some(x.message.clone()) } }
-            if again is .Some(x) { if way != 0 { m.send(way, x) } }
+            for x in m.answers { if x.id == a.id && x.member == who.id { again = .Some(timed(x.message, x.coded, now)) } }
+            if again is .Some(x) { let y = x; if way != 0 { m.send(way, y) }; y.zeroize() }
             continue
         }
         let logins: Vec<Login> = []
@@ -349,6 +364,10 @@ pub fn Model.allow(mut m: Model, id: str, ids: Vec<str>, minutes: u64, entries: 
     m.prune(now)
     let p = m.pending[m.at(id) ?? { return .None }].clone()
     let (given, keys, room): (Vec<str>, u64, u64) = ([], 0, 0)
+    // The codes of the next minutes, of those whose row said that they have one and that still do.
+    let codes = std.bytes.Bytes.with_capacity(2 + ids.len() * (128 + 16 * MOST_AHEAD))
+    defer codes.zeroize()
+    let coded: Vec<str> = []
     let items: Vec<std.bytes.Bytes> = []
     defer wipe(mut items)
     for l in p.logins {
@@ -360,6 +379,7 @@ pub fn Model.allow(mut m: Model, id: str, ids: Vec<str>, minutes: u64, entries: 
                 items.push(b)
                 given.push(l.id.clone())
                 if e.item.is_some() { keys += 1 }
+                if l.coded { if e.totp is .Some(c) { if put_ahead(mut codes, c, l.id, now) { coded.push(e.host.clone()) } } }
             }
             break
         }
@@ -378,7 +398,19 @@ pub fn Model.allow(mut m: Model, id: str, ids: Vec<str>, minutes: u64, entries: 
     g.push_u32_le(given.len().to_u32())
     for b in items { g.push_bytes(b) }
     let message = sealed(id, key, g)?
-    m.to_holders(id, message)
+    defer message.zeroize()
+    if !coded.is_empty() {
+        let b = std.bytes.Bytes.with_capacity(message.len() + codes.len() + 16)
+        defer b.zeroize()
+        b.push_bytes(message[0..message.len() - 1])
+        b.push_str(",\"codes\":[")
+        b.push_bytes(codes)
+        b.push_str("]}")
+        message = b.view_of().to_vec()
+    }
+    let first = timed(message, !coded.is_empty(), now)
+    defer first.zeroize()
+    m.to_holders(id, first)
     let done = app.link.message("login_ask_done")
     done.text("id", id)
     done.text("member", p.member)
@@ -387,11 +419,41 @@ pub fn Model.allow(mut m: Model, id: str, ids: Vec<str>, minutes: u64, entries: 
     done.raw("logins", texts(given))
     done.num("keys", keys)
     done.text("purpose", purpose)
-    m.finish(p, message, whole(move done), std.num.max(until, now + LIFETIME), now)
+    m.finish(p, message, !coded.is_empty(), whole(move done), std.num.max(until, now + LIFETIME), now)
+    for host in coded { m.did_it(actlog.activity.CODE_GIVEN, p.name, host, 0) }
     m.did_it("login_allowed", p.name, "$time", given.len())
     let grant = Grant { id: id.clone(), member: p.member.clone(), change: p.change, ids: given, keys, at: now, until }
     m.grants.push(grant.clone())
     .Some(grant)
+}
+
+/// The codes of the login `id` from `now` on, for `CODES_AHEAD`, as "codes" of a `login_grant` has them: the first is good until "until", each next one a
+/// period longer; at least two. False, and nothing: it has no code, or a half alone.
+fn put_ahead(mut out: std.bytes.Bytes, t: vault.entry.Totp, id: str, now: u64) -> bool {
+    if t.piece != 0 || t.fixed { return false }
+    let first = app.code_now(t, now) ?? { return false }
+    defer std.text.zeroize(mut first.text)
+    let period = std.num.max(first.period.to_u64(), 1)
+    let until = now + first.left.to_u64()
+    let all = std.bytes.Bytes.with_capacity(16 * MOST_AHEAD)
+    defer all.zeroize()
+    std.json.push_str(mut all, first.text)
+    let (at, n) = (until, 1u64)
+    while n < 2 || (at < now + CODES_AHEAD && n < MOST_AHEAD) {
+        let c = app.code_now(t, at) ?? { return false }
+        defer std.text.zeroize(mut c.text)
+        all.push_byte(',')
+        std.json.push_str(mut all, c.text)
+        at += period
+        n += 1
+    }
+    if out.len() > 0 { out.push_byte(',') }
+    out.push_str("{\"id\":")
+    std.json.push_str(mut out, id)
+    out.push_str(",\"until\":$until,\"period\":$period,\"codes\":[")
+    out.push_bytes(all)
+    out.push_str("]}")
+    true
 }
 
 fn wipe(mut all: Vec<std.bytes.Bytes>) { for b in mut all { b.zeroize() } }
@@ -413,14 +475,14 @@ pub fn Model.decline(mut m: Model, id: str, now: u64) {
     done.text("id", id)
     done.text("member", p.member)
     done.yes("declined")
-    m.finish(p, message, whole(move done), p.at + LIFETIME, now)
+    m.finish(p, message, false, whole(move done), p.at + LIFETIME, now)
     m.did_it("login_declined", p.name, "", 0)
 }
 
 /// The ask was answered: the answer is kept for its bot, and told to this vault's own devices, both to be sent again.
-fn Model.finish(mut m: Model, p: Pending, message: [u8], done: Vec<u8>, until: u64, now: u64) {
+fn Model.finish(mut m: Model, p: Pending, message: [u8], coded: bool, done: Vec<u8>, until: u64, now: u64) {
     let _ = m.drop(p.id, now)
-    m.answers.push(Answer { id: p.id.clone(), member: p.member.clone(), message: message.to_vec(), until: p.at + LIFETIME })
+    m.answers.push(Answer { id: p.id.clone(), member: p.member.clone(), message: message.to_vec(), until: p.at + LIFETIME, coded })
     m.send(0, done)
     m.own.push(Own { id: p.id.clone(), message: done.clone(), at: now, until })
     m.changed()

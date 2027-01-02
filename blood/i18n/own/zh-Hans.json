@@ -221,5 +221,7 @@
   "Pair one in the Watch app first": "请先在 Watch App 中配对",
   "Pair one in your watch's app first": "请先在手表的应用中配对",
   "On your watch, allow notifications to be asked there": "在手表上允许通知，即可在手表上收到询问",
-  "Install it there first if you haven't": "如果尚未安装，请先在手表上安装"
+  "Install it there first if you haven't": "如果尚未安装，请先在手表上安装",
+  "Includes 2FA codes for the next 5 minutes.": "包含接下来 5 分钟内的两步验证码。",
+  "Includes 2FA codes for the next 8 hours.": "包含接下来 8 小时内的两步验证码。"
 }

@@ -309,6 +309,11 @@ first start: the system's folder is made over a vault whose folder went~app/core
 first start: a new phone is left without the system's folder~app/core/places.blood~s/^    let _ = try std.sys.Fs.make_dir_all(over)$//~an iPhone that never had it
 first start: the system's folder is made though its Library has gone~app/core/places.blood~s/ || !app.device.is_folder(own\[.*\]) { return }/ { return }/~an iPhone whose own folder has gone
 throttle: what is no state is taken as none left~app/core/throttle.blood~s/number(d, "at")? }/number(d, "at") ?? 0.0 }/~what the AutoFill
+bots: codes go to a login whose row said none~app/core/bots.blood~s/if l.coded { if e.totp/if true { if e.totp/~a bot asks: the person
+bots: the codes are of one period later~app/core/bots.blood~s/let first = app.code_now(t, now) ?? { return false }/let first = app.code_now(t, now + 30) ?? { return false }/~a change grant answers
+bots: a repeated answer says the time of the first~app/core/bots.blood~s/^    b.push_str(",\\"now\\":$now}")$/    b.push_str(",\\"now\\":1766700100}")/~a change grant answers
+bots: the codes end early~app/core/bots.blood~s/^const CODES_AHEAD: u64 = 300/const CODES_AHEAD: u64 = 240/~a change grant answers
+bots: the sheet does not say that codes go too~app/screens/d_bots.blood~s/^        if codes {$/        if false {/~a change grant answers
 bots: a person's device asks as a bot does~app/screens/d_bots.blood~s/if !all.members\[k\].agent { return .None }//~a bot asks: declined
 bots: what is always available is asked for too~app/screens/d_bots.blood~s/all.members\[k\].ask \&\& !open.contains(e.id)/all.members[k].ask/~a bot asks: the person
 bots: more than 50 logins are taken~app/core/bots.blood~s/ || v.len() > MOST_LOGINS { return .None }/ { return .None }/~a bot's asks: the limits

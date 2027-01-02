@@ -221,5 +221,7 @@
   "Pair one in the Watch app first": "먼저 Watch 앱에서 페어링하세요",
   "Pair one in your watch's app first": "먼저 워치 앱에서 페어링하세요",
   "On your watch, allow notifications to be asked there": "워치에서 알림을 허용하면 워치에서 요청을 받을 수 있습니다",
-  "Install it there first if you haven't": "아직 설치하지 않았다면 먼저 워치에 설치하세요"
+  "Install it there first if you haven't": "아직 설치하지 않았다면 먼저 워치에 설치하세요",
+  "Includes 2FA codes for the next 5 minutes.": "앞으로 5분 동안의 2FA 코드가 포함됩니다.",
+  "Includes 2FA codes for the next 8 hours.": "앞으로 8시간 동안의 2FA 코드가 포함됩니다."
 }

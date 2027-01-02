@@ -262,6 +262,7 @@ fn given(mut s: app.App, bot: app.device.Soft, person: std.sync.Shared<std.sync.
     let out = app.system.take_bots(mut s)
     let grants = told(out, way)
     let first = grants[0..grants.find("\n") ?? grants.len()].clone()
+    assert !first.contains("\"codes\"") && !first.contains("\"now\"")
     let g = opened(first, bot)?
     assert g == "{\"t\":\"login_grant\",\"v\":1,\"id\":\"a1\",\"member\":\"bot\",\"until\":${s.now + 7 * DAY},\"purpose\":\"use\",\"logins\":[{\"id\":\"$bank\",\"host\":\"bank.com\",\"username\":\"ada\",\"password\":\"Test-1!amber lamp\",\"notes\":\"note\"}]}"
     assert told(out, 0).contains("\"t\":\"login_ask_done\"") && !told(out, 0).contains("amber")
@@ -421,6 +422,34 @@ fn share_again(mut s: app.App, bot: app.device.Soft) needs { std.tasks.Tasks, ap
 }
 fn press_only(mut s: app.App, move m: app.system.BotMsg) { let c = ui.Cmds.new<app.Msg>(); app.on(mut s, .System { msg: .Bot { msg: move m } }, mut c) }
 
+const MINUTES: str = "Includes 2FA codes for the next 5 minutes."
+const HOURS: str = "Includes 2FA codes for the next 8 hours."
+fn activity_of(s: app.App, kind: str) -> str { let out: Vec<str> = []; for e in s.open.contents.activity { if e.kind == kind { out.push("${e.kind} ${e.site} ${e.name} ${e.count}") } }; std.text.join(out, "; ") }
+
+/// `login_grant`'s "codes" are those of the login `id`, in each of the 300 seconds from `at` on, as the vault itself has them, and "now" is `sent`.
+fn codes_hold(s: app.App, message: str, id: str, at: u64, sent: u64) fails { app.call.Fault } {
+    let m = read(message)?
+    assert m.t() == "login_grant" && app.bots.number(m.raw("now")) == .Some(sent)
+    let d = key_shares.sjson.Doc.parse_text(m.raw("codes") ?? [], key_shares.sjson.Limits {}) ?? { assert false; return }
+    let all = d.root()
+    assert all.is_array() && all.len() == 1
+    let it = all.elems()
+    let x = it.next(all) ?? { assert false; return }
+    assert app.bots.text_of(x, "id") == .Some(id.clone())
+    let until = app.bots.number(.Some((x.get("until") ?? { assert false; return }).raw().to_vec())) ?? 0
+    assert app.bots.number(.Some((x.get("period") ?? { assert false; return }).raw().to_vec())) == .Some(30)
+    let codes: Vec<str> = []
+    let list = x.get("codes") ?? { assert false; return }
+    let c = list.elems()
+    while c.next(list) is .Some(y) { codes.push(y.own() ?? "") }
+    let t = s.open.contents.entries[s.entry(id) ?? 0].totp ?? { assert false; return }
+    assert until > at && until <= at + 30 && codes.len() >= 10 && codes.len() <= 11
+    for k in 0..300u64 {
+        let i = if at + k < until { 0u64 } else { (at + k - until) / 30 + 1 }
+        assert i < codes.len() && codes[i] == (app.code_now(t, at + k) ?? { assert false; return }).text
+    }
+}
+
 /// A change grant answers the bot's asks for a code, for its first 8 hours, for its own logins alone.
 fn changes(mut s: app.App, bot: app.device.Soft, _person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     let (bank, bob) = (at(s, "bank.com", "ada"), at(s, "bank.com", "bob"))
@@ -432,12 +461,35 @@ fn changes(mut s: app.App, bot: app.device.Soft, _person: std.sync.Shared<std.sy
     let way = app.system.open_bot(mut s, "bot", bot.public)
     app.system.bot_hello(mut s, way, "bot", read(hello([ask("u", [bob.clone()], "")]))?)
     app.d_work_tests.go_on(mut s)?
+    // The sheet says that the login has a code, and that those of the next minutes go with it: while it is ticked.
+    assert sees(mut s, "bank.com · bob · 2FA") && sees(mut s, MINUTES) && !sees(mut s, HOURS)
+    press(mut s, .Tick { id: bob.clone() })?
+    assert !sees(mut s, MINUTES)
+    press(mut s, .Tick { id: bob.clone() })?
+    let at = s.now
     press(mut s, .Allow)?
+    let g = messages(mut s, way)
+    let first = g[0..g.find("\n") ?? g.len()].clone()
+    // What another device of the vault hears has none.
+    codes_hold(s, first, bob, at, at)?
+    assert activity_of(s, "code_given") == "code_given bank.com Helper 0"
+    // Asked again on a new session, later: the same codes, and this device's time anew.
+    s.now += 41
+    let two = app.system.open_bot(mut s, "bot", bot.public)
+    app.system.bot_hello(mut s, two, "bot", read(hello([ask("u", [bob.clone()], "")]))?)
+    let g = messages(mut s, two)
+    codes_hold(s, g[0..g.find("\n") ?? g.len()], bob, at, at + 41)?
+    // A new session gets the grant that runs; no code goes with that.
+    for l in g[(g.find("\n") ?? g.len())..g.len()].clone().split("\n") { assert !l.contains("codes") && !l.contains("\"now\"") }
     assert app.system.bot_code(s, "bot", "bank.com", "bob").is_none()
     assert app.system.heard_bot(mut s, way, "bot", read("{\"t\":\"login_ask\",\"id\":\"c\",\"logins\":[\"$bank\"],\"purpose\":\"change\",\"reason\":\"rotate\"}")?)
     app.d_work_tests.go_on(mut s)?
-    assert sees(mut s, "Helper wants 1 logins")
+    assert sees(mut s, "Helper wants 1 logins") && sees(mut s, HOURS) && !sees(mut s, MINUTES)
+    let at = s.now
+    let _ = messages(mut s, way)
     press(mut s, .Allow)?
+    let g = messages(mut s, way)
+    codes_hold(s, g[0..g.find("\n") ?? g.len()], bank, at, at)?
     assert app.system.bot_code(s, "bot", "bank.com", "ada") == s.entry(bank) && s.entry(bank).is_some()
     assert app.system.bot_code(s, "pat", "bank.com", "ada").is_none() && app.system.bot_code(s, "bot", "bank.com", "bob").is_none() && app.system.bot_code(s, "bot", "bank.com", "").is_none()
     s.now += 8 * 3600 - 1

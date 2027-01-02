@@ -221,5 +221,7 @@
   "Pair one in the Watch app first": "先にWatchアプリでペアリングしてください",
   "Pair one in your watch's app first": "先にウォッチのアプリでペアリングしてください",
   "On your watch, allow notifications to be asked there": "ウォッチで通知を許可すると、ウォッチで確認を受け取れます",
-  "Install it there first if you haven't": "まだの場合は、先にウォッチにインストールしてください"
+  "Install it there first if you haven't": "まだの場合は、先にウォッチにインストールしてください",
+  "Includes 2FA codes for the next 5 minutes.": "今後5分間の2FAコードも含まれます。",
+  "Includes 2FA codes for the next 8 hours.": "今後8時間の2FAコードも含まれます。"
 }

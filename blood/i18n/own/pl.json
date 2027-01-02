@@ -227,5 +227,7 @@
   "Pair one in the Watch app first": "Najpierw sparuj zegarek w aplikacji Watch",
   "Pair one in your watch's app first": "Najpierw sparuj zegarek w aplikacji zegarka",
   "On your watch, allow notifications to be asked there": "Zezwól na powiadomienia na zegarku, aby tam otrzymywać pytania",
-  "Install it there first if you haven't": "Jeśli Vulti jeszcze tam nie ma, najpierw zainstaluj"
+  "Install it there first if you haven't": "Jeśli Vulti jeszcze tam nie ma, najpierw zainstaluj",
+  "Includes 2FA codes for the next 5 minutes.": "Obejmuje kody 2FA przez następne 5 minut.",
+  "Includes 2FA codes for the next 8 hours.": "Obejmuje kody 2FA przez następne 8 godzin."
 }
