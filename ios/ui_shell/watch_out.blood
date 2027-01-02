@@ -10,7 +10,7 @@ extern service WatchKit {
     fn range(ask: u32, theirs: [u8]) = "vulti_ios_watch_range"
     fn wait(ms: u64) = "vulti_ios_watch_wait"
     /// Somebody waits here and the watch app is closed: it is told, and shows a notice (watch/notice). `code`: for a code, else to unlock.
-    fn call(code: bool) = "vulti_ios_watch_call"
+    fn call(code: bool, number: [u8]) = "vulti_ios_watch_call"
     /// Nobody does any more.
     fn call_over() = "vulti_ios_watch_call_over"
     /// A line of times for the log (core/watch_laps.blood).
@@ -18,20 +18,16 @@ extern service WatchKit {
 }
 fn watch_wants(h: u64) -> Vec<WatchDo> { std.hot.with_box_mut<Phone, Vec<WatchDo>>(h, |mut d: Phone| -> Vec<WatchDo> { d.front.s.system.watch.wants() }) }
 fn watch_times(h: u64) -> str { std.hot.with_box_mut<Phone, str>(h, |mut d: Phone| -> str { d.front.s.system.watch.told() }) }
-/// Whether the watch is called and for a code, once at each change.
-fn watch_called(h: u64) -> Option<(bool, bool)> {
-    std.hot.with_box_mut<Phone, Option<(bool, bool)>>(h, |mut d: Phone| -> Option<(bool, bool)> {
-        // The app is left: that ends the call, and coming back is no press that would begin another.
-        if d.front.background != .Visible { d.front.s.system.watch.call = 0 }
-        let calls = d.front.s.system.watch.called()
-        if calls == d.front.calls { return .None }
-        d.front.calls = calls
-        .Some((calls, app.system.calls_for_code(d.front.s)))
+/// Whether the watch is called and for a code, once at each change; "": no longer.
+fn watch_called(h: u64) -> Option<(bool, str)> needs { key_shares.Vc } {
+    std.hot.with_box_mut<Phone, Option<(bool, str)>>(h, |mut d: Phone| -> Option<(bool, str)> {
+        let .Some(number) = d.front.s.system.watch.call_turn(d.front.background == .Visible) else { return .None }
+        .Some((app.system.calls_for_code(d.front.s), number))
     })
 }
 /// After each event of the real view.
-fn watch_out(h: u64, took: bool) needs { WatchKit } {
-    if watch_called(h) is .Some(c) { if c.0 { WatchKit.call(c.1) } else { WatchKit.call_over() } }
+fn watch_out(h: u64, took: bool) needs { WatchKit, key_shares.Vc } {
+    if watch_called(h) is .Some(c) { if c.1.is_empty() { WatchKit.call_over() } else { WatchKit.call(c.0, std.bytes.of_str(c.1)) } }
     for x in watch_wants(h) {
         match x {
             .Say { bytes } => WatchKit.say(bytes)

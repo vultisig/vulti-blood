@@ -88,7 +88,6 @@ COPIES = [
     ("a watch that was silent comes to the front and waits for its turn", W, "if there && std.mem.replace(mut s.system.watch.phone[0].came, false) {", "if there && std.mem.replace(mut s.system.watch.phone[0].came, false) && !BROKEN {", None),
     ("an Android phone calls for 20 s alone", W, "    s.system.wrist.recall = 0\n    call_watch(mut s)\n", "    s.system.wrist.recall = 0\n    if !BROKEN { call_watch(mut s) }\n", None),
     ("with the asking over nobody is called", W, "    let at = call_on(mut s, REST_CALLED, REST_EACH - REST_CALLED, true)\n", "    if BROKEN { return }\n    let at = call_on(mut s, REST_CALLED, REST_EACH - REST_CALLED, true)\n", None),
-    ("with the asking over a closed watch is told of a press", W, "    if s.system.wrist.rests { return }\n    if at_ask(s) {", "    if s.system.wrist.rests && !BROKEN { return }\n    if at_ask(s) {", None),
     ("an Apple Watch gets a second notice of a press", W, "        if now >= until { return }\n", "        if now >= until { if !BROKEN { return }; until = now + CALLED_APPLE }\n", None),
     ("an Apple Watch gets a fourth notice in ten minutes", W, "if !s.system.watch.may_notice(now) { return }", "if !s.system.watch.may_notice(now) && !BROKEN { return }", None),
     ("an Android phone's fourth notice in ten minutes", W, "    let quiet = !s.system.watch.may_notice(watch_now(s))\n", "    let quiet = !s.system.watch.may_notice(watch_now(s)) && !BROKEN\n", None),
@@ -105,7 +104,8 @@ COPIES = [
     ("a yes does not set it back", W, "            s.system.watch.notices = []\n            s.system.wrist.counted = true\n            s.screen", "            if !BROKEN { s.system.watch.notices = [] }\n            s.system.wrist.counted = true\n            s.screen", None),
     ("one that was taken off counts among the three", W, 'said == "wrist" || said == "locked"', '(said == "wrist" || said == "locked") && !BROKEN', None),
     ("one that a silent watch did not show counts among the three", W, ' || said == "silent" {', ' || (said == "silent" && !BROKEN) {', None),
-    ("two codes have one mark", E, "    p.of = uuid()\n    o.text(\"of\", p.of)\n    o.num(", "    if !BROKEN || p.of.is_empty() { p.of = uuid() }\n    o.text(\"of\", p.of)\n    o.num(", None),
+    ("two codes have one mark", W, "called_for != want { code_anew(mut s) }", "called_for != want && !BROKEN { code_anew(mut s) }", None),
+    ("the other device opens it, and an iPhone calls its watch once more", W, "s.system.watch.call = 0; s.system.watch.phone[0].let_go(); end_kept", "if !BROKEN { s.system.watch.call = 0 }; s.system.watch.phone[0].let_go(); end_kept", None),
     ("a login that is left keeps its notice", E, "{ if !p.coding.is_empty() { p.press_over() }; p.stop_code() }", "{ if !p.coding.is_empty() && !BROKEN { p.press_over() }; p.stop_code() }", None),
     ("an end with no word is called a no", W, 's.system.watch.phone[0].why == "no"', '(s.system.watch.phone[0].why == "no" || BROKEN)', None),
     ("the word for a watch that is off is not said", E, 'word == "wrist" {', 'word == "wrist" && !BROKEN {', None),
@@ -117,7 +117,7 @@ COPIES = [
     ("an Apple Watch's notice goes after 40 s", W, "called_for.is_empty() { SEEK } else { CALLED_APPLE }", "called_for.is_empty() && !BROKEN { SEEK } else { CALLED_APPLE }", None),
     ("the link is not looked for as the PIN is typed", W, "    if !s.system.wrist.typing { return }\n", "    if !s.system.wrist.typing || BROKEN { return }\n", None),
     ("an older watch hears a word that ends its session", E, "else if p.keeps_one() { p.say_over(of) }", "else if p.keeps_one() || BROKEN { p.say_over(of) }", None),
-    ("each try has a mark of its own", E, "    if p.of.is_empty() { p.of = uuid() }\n    o.text(\"of\", p.of)\n    // What", "    if p.of.is_empty() || BROKEN { p.of = uuid() }\n    o.text(\"of\", p.of)\n    // What", None),
+    ("each try has a mark of its own", E, "{ if p.of.is_empty() { p.of = uuid() }; p.of.clone() }", "{ if p.of.is_empty() || (BROKEN && !p.unlocking.is_empty()) { p.of = uuid() }; p.of.clone() }", None),
     ("another press has the same mark", E, "{ p.press_over(); p.noticed = false;", "{ if !BROKEN { p.press_over() }; p.noticed = false;", None),
     ("each try stands for two minutes anew", E, "std.num.min(p.ends - now, MOST_ENDS)", "(if BROKEN { MOST_ENDS } else { std.num.min(p.ends - now, MOST_ENDS) })", None),
     ("Cancel does not take the notice back", E, "!p.coding.is_empty(); p.press_over();", "!p.coding.is_empty(); if !BROKEN { p.press_over() };", None),
@@ -134,6 +134,10 @@ COPIES = [
     ("each look at the files offers a session", E, "if !same || came || p.connect_at == 0 {", "if !same || came || p.connect_at == 0 || BROKEN {", None),
     ("what was so before a press shortens its pauses", E, "p.between = false; p.came = false }", "p.between = false; if !BROKEN { p.came = false } }", None),
     ("a session is offered every second though nobody asks", E, "now + if p.slow {", "now + if p.slow && !BROKEN {", None),
+    ("a press before the system spoke of the watch is lost", W, "    if !waits || s.open.there() &&", "    if BROKEN || !waits || s.open.there() &&", None),
+    ("a press that was left calls the watch all the same", W, "    let waits = s.asked_over()", "    let waits = BROKEN || s.asked_over()", None),
+    ("a call ends as soon as the watch's app is awake", W, "s.system.watch.stands = s.words.os == .Ios", "s.system.watch.stands = s.words.os == .Ios && !BROKEN", None),
+    ("an answer does not end the call", W, "            s.system.watch.call = 0\n            s.system.wrist.opened", "            if !BROKEN { s.system.watch.call = 0 }\n            s.system.wrist.opened", None),
 ]
 app = at / "app"; T = app / "tests/d_watch_tests.blood"
 before = {f: (app / f).read_text() for f in {c[1] for c in COPIES} | {"groups/system.blood"}}; before["tests/d_watch_tests.blood"] = T.read_text()

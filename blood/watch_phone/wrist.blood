@@ -24,6 +24,7 @@ pub const WAIT_SIMULATED: u64 = 14000
 const AGAIN: u64 = 1000
 /// The same once nobody is asked any more (`Phone.slow`).
 const AGAIN_SLOW: u64 = 15000
+const UNSAID: u64 = 6000
 /// A watch that took the ask with its app closed waits for its wearer's tap so long ("held").
 pub const HELD: u64 = 30000
 /// The most that an ask may stand on the watch, as it says itself.
@@ -115,7 +116,7 @@ fn Stream.wipe(mut s: Stream) { s.buffer.zeroize(); app.call.end(s.session); s.s
 
 /// A code that was given out and not answered yet: the core's initiator, and who may answer it.
 /// `until`: 0 as long as the watch does not have it; `last`: no stream of the watch's keeps it longer.
-struct Offer { sid: str, half: u64, who: Vec<u8>, purpose: u8, until: u64 = 0, last: u64 = 0, home: str }
+struct Offer { sid: str, text: str = "", half: u64, who: Vec<u8>, purpose: u8, until: u64 = 0, last: u64 = 0, home: str }
 
 /// `pressed`: it has the notice of this press.
 struct Helping { stream: Vec<u8>, id: u8, pin: Vec<u8>, name: str, left: bool = false, pressed: bool = false }
@@ -188,6 +189,11 @@ pub struct Phone {
     pieces: Vec<u8> = []
     /// What this place for a vault is shown in on this phone, said by the host; by it a watch of several vaults lists them. Said with each ask; "": not.
     colour: str = ""
+    /// The watch was called by a notice, which wakes its app for moments: it can be reached then, comes and goes, and answers no offer. None is made until it says
+    /// itself that it is in front (`fronted`), and one that is out stays good meanwhile.
+    asleep: bool = false, fronted: bool = false
+    /// Within reach since then. Its word may be lost: after `UNSAID` it is offered a session all the same.
+    since: u64 = 0
     pub miss: Miss = .Nothing
     /// The watch's own word to the last ask, for the page: "wrist", "locked", "closed", "press", "silent", "no", "over", "far"; "": none yet, or none at all.
     pub why: str = ""
@@ -203,7 +209,7 @@ fn taken<T>(mut all: Vec<T>, at: u64 = 0) -> Option<T> { if at >= all.len() { re
 /// The app ends. The core's objects and what was secret go.
 pub fn Phone.wipe(mut p: Phone) {
     for s in mut p.streams { s.wipe() }
-    for o in p.offers { app.call.end(o.half) }
+    for o in mut p.offers { std.text.zeroize(mut o.text); app.call.end(o.half) }
     if move taken(mut p.unlocking) is .Some(it) { let x = it; x.wipe() }
     if move taken(mut p.coding) is .Some(it) { let x = it; x.mine.zeroize() }
     if move taken(mut p.adding) is .Some(it) { let x = it; x.wipe() }
@@ -291,11 +297,13 @@ fn Phone.knows(p: Phone, pin: [u8]) -> bool { for k in p.known { if std.bytes.eq
 pub fn Phone.active(mut p: Phone, on: bool, now: u64) needs { Own, key_shares.Vc } {
     let was = p.here
     p.here = on
-    if !on { p.held = false; p.miss = if p.unlocking.is_empty() { .Nothing } else { .NoLink } }
-    if on { if !was { p.came = true }; p.reached(now); return }
+    if on && !was { p.since = now; p.came = true }
+    if !on { p.fronted = false; p.held = false; p.miss = if p.unlocking.is_empty() { .Nothing } else { .NoLink } }
+    if on { p.reached(now); return }
     if !was { return }
     if !p.helping.is_empty() { p.end_help(now, false) }
     while !p.streams.is_empty() { let id = p.streams[0].id.clone(); p.drop(id, now) }
+    if p.asleep { return }
     // An offer of a session went with the link: the next one is offered its own at once, not after the 8 s that this one would have waited.
     p.take_back()
 }
@@ -303,11 +311,23 @@ pub fn Phone.active(mut p: Phone, on: bool, now: u64) needs { Own, key_shares.Vc
 fn Phone.take_back(mut p: Phone) {
     let i: u64 = 0
     while i < p.offers.len() {
-        if p.offers[i].purpose == SYNC { let .Some(o) = move taken(mut p.offers, i) else { return }; p.unsaid(o.sid); app.call.end(o.half) } else { i += 1 }
+        if p.offers[i].purpose == SYNC { let .Some(o) = move taken(mut p.offers, i) else { return }; p.unsaid(o.sid); let t = o.text; std.text.zeroize(mut t); app.call.end(o.half) } else { i += 1 }
     }
 }
 /// The watch app came to the front.
 fn Phone.reached(mut p: Phone, now: u64) needs { Own, key_shares.Vc } { if !p.pending.is_empty() { let t = p.pending.clone(); let sid = p.adds(); p.say_offer(t, sid) } else { p.connect(now) } }
+/// The watch's app is in front now, and may have been only awake when it got the offer that still stands: then it took no notice of it. It is said again, unless
+/// the watch is answering. Answered twice it is good once.
+fn Phone.say_again(mut p: Phone) {
+    if !p.here { return }
+    for s in p.streams { if s.purpose == 0 { return } }
+    for o in p.offers { if o.purpose == SYNC && o.until != 0 { let (t, sid) = (o.text.clone(), o.sid.clone()); p.say_offer(t, sid); std.text.zeroize(mut t); return } }
+}
+fn Phone.sleeps(mut p: Phone, now: u64) -> bool {
+    if !p.asleep || p.fronted || now >= p.since + UNSAID { return false }
+    p.connect_at = p.since + UNSAID
+    true
+}
 /// The offer that a new watch is added by.
 fn Phone.adds(p: Phone) -> str { for o in p.offers { if o.purpose == COSIGN { return o.sid.clone() } }; "" }
 
@@ -320,6 +340,11 @@ fn Phone.again(mut p: Phone, now: u64) {
 pub fn Phone.begin_press(mut p: Phone, quiet: bool) { p.press_over(); p.noticed = false; p.spent = false; p.quiet = quiet; p.told = 0; p.told_at = 0; p.ends = 0; p.miss = .Nothing; p.why = ""; p.soon = true; p.slow = false; p.between = false; p.came = false }
 /// The watch may be asked until then.
 pub fn Phone.asks_until(mut p: Phone, at: u64) { p.ends = at }
+/// The number of this press, made as it is first wanted: for an iPhone's call, or the question. Both say the same.
+pub fn Phone.mark(mut p: Phone) -> str needs { key_shares.Vc } { if p.of.is_empty() { p.of = uuid() }; p.of.clone() }
+pub fn Phone.marked(p: Phone) -> bool { !p.of.is_empty() }
+/// Another code, over the same session: the watch lets its notice take the place of the last one's by itself, and no word goes, which would end the session.
+pub fn Phone.unmark(mut p: Phone) { p.of = "" }
 /// The press is over: cancelled, locked, answered here or elsewhere, or the app was left. The notice goes at once from a watch that keeps to its mark; where there is no
 /// session now, with the next one.
 pub fn Phone.press_over(mut p: Phone) {
@@ -351,6 +376,8 @@ pub fn Phone.tick(mut p: Phone, now: u64) needs { Own, key_shares.Vc } {
     while i < p.offers.len() {
         if p.offers[i].until != 0 && now >= p.offers[i].until {
             let .Some(o) = move taken(mut p.offers, i) else { return }
+            let t = o.text
+            std.text.zeroize(mut t)
             app.call.end(o.half)
             p.again(now)
         } else { i += 1 }
@@ -386,7 +413,7 @@ pub fn Phone.heard(mut p: Phone, m: [u8], now: u64) needs { Own, key_shares.Vc }
     p.end_asking(now)
     let id = m[1..HEAD].to_vec()
     match m[0] {
-        2 => { p.held = false; p.came = true; p.reached(now); p.ask_unlock(now) },
+        2 => { p.held = false; p.came = true; p.fronted = true; p.say_again(); p.reached(now); p.ask_unlock(now) },
         // "Cancel" on "Be a co-signer"; of one that held an ask: what became of its notice. The word beside it came outside a session: it is for the page alone, and no ask goes
         // more often for it than after a plain no. An older watch has none, and by its time alone one that ran out is told from a no.
         6 => {
@@ -568,14 +595,16 @@ fn no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: w
 
 /// Offers the watch a session, unless one is open or on its way, or there is no co-signer (`CosignPhone.connect`).
 fn Phone.connect(mut p: Phone, now: u64) needs { Own, key_shares.Vc } {
-    if !p.here || p.known.is_empty() || !p.helping.is_empty() { return }
+    if !p.here || p.known.is_empty() || !p.helping.is_empty() || p.sleeps(now) { return }
     for o in p.offers { if o.purpose == SYNC { return } }
     let who = std.bytes.Bytes.new()
     mac.wire.put_flag(mut who, true)
     who.push_u32_le(p.known.len().to_u32())
     for k in p.known { mac.wire.put_bytes(mut who, k.pin) }
     let code = try { p.offer(SYNC, move who.into_vec())? } catch { app.call.Fault { .. } => { p.again(now); return } }
-    let sid = p.offers[p.offers.len() - 1].sid.clone()
+    let n = p.offers.len() - 1
+    p.offers[n].text = code.clone()
+    let sid = p.offers[n].sid.clone()
     p.say_offer(code, sid)
     std.text.zeroize(mut code)
 }
@@ -679,7 +708,9 @@ fn Phone.hello(mut p: Phone, id: [u8], frame: [u8], now: u64) needs { Own, key_s
     let at: Option<u64> = .None
     for n in 0..p.offers.len() { if p.offers[n].sid == sid { at = .Some(n) } }
     let .Some(n) = at else { p.refuse(id, "unknown session"); return }
-    let .Some(o) = move taken(mut p.offers, n) else { return }
+    let .Some(gone) = move taken(mut p.offers, n) else { return }
+    let o = gone
+    std.text.zeroize(mut o.text)
     let done: Result<(u64, Vec<u8>), app.call.Fault> = try { answered(o.half, response, o.who)? }
     app.call.end(o.half)
     match move done {
@@ -723,8 +754,12 @@ fn Phone.opened(mut p: Phone, id: [u8], pin: [u8], home: str, now: u64) needs { 
     let who: Vec<Helping> = []
     for k in p.known { if std.bytes.eq(k.pin, pin) { who = [Helping { stream: id.to_vec(), id: k.id, pin: k.pin.clone(), name: k.name.clone() }] } }
     if who.is_empty() || !p.here || home != p.home { p.drop(id, now); return }
+    // A second session while one is open: what was asked over the first is asked over this, and the first one goes.
+    let old: Vec<u8> = if p.helping.is_empty() { [] } else { p.helping[0].stream.clone() }
     p.helping = who
     p.pieces = []
+    if !old.is_empty() && !p.unlocking.is_empty() { p.unlocking[0].wipe(); p.unlocking[0].mine = []; p.unlocking[0].ask = "" }
+    if !old.is_empty() { p.drop(old, now) }
     p.news.push(.Changed)
     p.ask_unlock(now)
 }
@@ -867,11 +902,10 @@ fn Phone.ask_unlock(mut p: Phone, now: u64) needs { key_shares.Vc } {
     o.num("epoch", epoch.to_u64())
     o.text("mark", mark)
     if !p.colour.is_empty() { o.text("colour", p.colour) }
-    if p.of.is_empty() { p.of = uuid() }
-    o.text("of", p.of)
+    o.text("of", p.mark())
     // What is left of it, and no time of a clock.
     if p.ends > now { o.num("ends", std.num.min(p.ends - now, MOST_ENDS)) }
-    if !p.unlocking.is_empty() { p.unlocking[0].ask = ask.clone(); p.unlocking[0].id = id; p.unlocking[0].name = name; p.unlocking[0].public = public; p.unlocking[0].mine = mine; p.unlocking[0].challenge = challenge }
+    if !p.unlocking.is_empty() { p.unlocking[0].ask = ask.clone(); p.unlocking[0].id = id; p.unlocking[0].name = name; p.unlocking[0].public = public; p.unlocking[0].wipe(); p.unlocking[0].mine = mine; p.unlocking[0].challenge = challenge }
     if !p.say(move o) { p.no_unlock(); return }
     p.miss = .NoAnswer
     p.why = ""
@@ -974,9 +1008,7 @@ pub fn Phone.code(mut p: Phone, entry: str, mine: vault.entry.Totp, now: u64) ne
     o.text("entry", entry)
     if !p.home.is_empty() { o.text("mark", p.home) }
     if !p.colour.is_empty() { o.text("colour", p.colour) }
-    // Each code is a press of its own, over the same session: the watch lets its notice take the place of the last one's.
-    p.of = uuid()
-    o.text("of", p.of)
+    o.text("of", p.mark())
     o.num("ends", HELD)
     if !p.say(move o) { p.no_code(); return }
     if !p.out.is_empty() { let n = p.out.len() - 1; p.out[n].ask = ask }

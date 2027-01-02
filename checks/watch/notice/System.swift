@@ -33,10 +33,15 @@ final class WCSession: NSObject, @unchecked Sendable {
 struct UNAuthorizationOptions: OptionSet { let rawValue: Int; static let alert = Self(rawValue: 1), sound = Self(rawValue: 2) }
 struct UNNotificationPresentationOptions: OptionSet { let rawValue: Int; static let banner = Self(rawValue: 1) }
 final class UNNotificationSound { nonisolated(unsafe) static let `default` = UNNotificationSound() }
-final class UNMutableNotificationContent { var title = "", body = "", sound: UNNotificationSound?, userInfo: [AnyHashable: Any] = [:] }
+final class UNMutableNotificationContent { var title = "", body = "", sound: UNNotificationSound?, userInfo: [AnyHashable: Any] = [:], categoryIdentifier = "" }
+struct UNNotificationActionOptions: OptionSet { let rawValue: Int; static let foreground = Self(rawValue: 4), destructive = Self(rawValue: 2), authenticationRequired = Self(rawValue: 1) }
+struct UNNotificationCategoryOptions: OptionSet { let rawValue: Int }
+final class UNNotificationAction { let identifier: String, title: String, options: UNNotificationActionOptions; init(identifier: String, title: String, options: UNNotificationActionOptions) { self.identifier = identifier; self.title = title; self.options = options } }
+final class UNNotificationCategory: Hashable { let identifier: String, actions: [UNNotificationAction]; init(identifier: String, actions: [UNNotificationAction], intentIdentifiers: [String], options: UNNotificationCategoryOptions) { self.identifier = identifier; self.actions = actions }; static func == (a: UNNotificationCategory, b: UNNotificationCategory) -> Bool { a === b }; func hash(into h: inout Hasher) { h.combine(identifier) } }
 final class UNNotificationRequest { let identifier: String, content: UNMutableNotificationContent; init(identifier: String, content: UNMutableNotificationContent, trigger: Int?) { self.identifier = identifier; self.content = content } }
 final class UNNotification { let request: UNNotificationRequest; init(_ r: UNNotificationRequest = UNNotificationRequest(identifier: "", content: UNMutableNotificationContent(), trigger: nil)) { request = r } }
-final class UNNotificationResponse { let notification: UNNotification; init(_ r: UNNotificationRequest? = nil) { notification = r.map { UNNotification($0) } ?? UNNotification() } }
+let UNNotificationDefaultActionIdentifier = "default", UNNotificationDismissActionIdentifier = "dismiss"
+final class UNNotificationResponse { let notification: UNNotification, actionIdentifier: String; init(_ r: UNNotificationRequest? = nil, _ action: String = UNNotificationDefaultActionIdentifier) { actionIdentifier = action; notification = r.map { UNNotification($0) } ?? UNNotification() } }
 protocol UNUserNotificationCenterDelegate: AnyObject {}
 final class UNUserNotificationCenter: @unchecked Sendable {
     nonisolated(unsafe) private static let one = UNUserNotificationCenter()
@@ -45,6 +50,8 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     /// What is on the watch now; how often the person was asked; and the system's answer to `add`, which a test may hold back.
     var shown: [UNNotificationRequest] = [], questions = 0, yes = true, late: [() -> Void] = [], holds = false
     func requestAuthorization(options: UNAuthorizationOptions, completionHandler: @escaping (Bool, Error?) -> Void) { questions += 1; completionHandler(yes, nil) }
+    var categories: Set<UNNotificationCategory> = []
+    func setNotificationCategories(_ c: Set<UNNotificationCategory>) { categories = c }
     func add(_ r: UNNotificationRequest, withCompletionHandler done: @escaping (Error?) -> Void) { shown.append(r); if holds { late.append { done(nil) } } else { done(nil) } }
     func removeAllDeliveredNotifications() { shown = [] }
     func removeDeliveredNotifications(withIdentifiers ids: [String]) { shown.removeAll { ids.contains($0.identifier) } }

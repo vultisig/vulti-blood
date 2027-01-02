@@ -15,13 +15,13 @@ enum ProtocolError: Error { case denied }
 struct StorageError: Error {}
 final class OneShot<T>: @unchecked Sendable { func wait() async throws -> T { throw StorageError() }; func resolve(_ t: T) {} }
 final class CosignWatch: @unchecked Sendable {
-    struct Hooks { var ask: @Sendable (String) async -> String?, joined: @Sendable (Error?) -> Void, changed: @Sendable () -> Void, event: @Sendable (CosignerServe.Event) -> Void, foreground: @Sendable () -> Bool, allows: @Sendable (String) -> Bool }
+    struct Hooks { var ask: @Sendable (String) async -> String?, joined: @Sendable (Error?) -> Void, changed: @Sendable () -> Void, event: @Sendable (CosignerServe.Event) -> Void, foreground: @Sendable () -> Bool, allows: @Sendable (String, String?) -> Bool }
     nonisolated(unsafe) static var one: CosignWatch!
     let identity: @Sendable () -> IdentityKeyProvider?, hooks: Hooks; var connected = false
     init(link: WatchLink, identity: @escaping @Sendable () -> IdentityKeyProvider?, store: CosignerStore, radio: DeviceRadio, hooks: Hooks) { self.identity = identity; self.hooks = hooks; Self.one = self }
     func close() {}
     func stop(vaultKey: Data) {}
 }
-enum Called { enum Opening { case hand, notice(PhoneAsk.Thing), unsaid }; nonisolated(unsafe) static var next = Opening.hand; static func opening() -> Opening { next }; nonisolated(unsafe) static var told: [[String]] = []; static func helping(_ p: [String]) { told.append(p) } }
+enum Called { enum Opening { case hand, notice(PhoneAsk.Press), unsaid }; nonisolated(unsafe) static var next = Opening.hand; static func opening() -> Opening { next }; nonisolated(unsafe) static var told: [[String]] = []; static func helping(_ p: [String]) { told.append(p) }; nonisolated(unsafe) static var answers = 0; static func answered() { answers += 1 } }
 enum DeviceNames { static let fallback = "Other device"; static func display(_ n: String) -> String { n }; static func clean(_ n: String?) -> String? { n } }
 func tr(_ en: String, _ v: Any...) -> String { en }
