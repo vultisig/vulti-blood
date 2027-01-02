@@ -925,6 +925,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 194. **The complication as a step of setting up: in `ux.md` now, 27.17,** the Apple Watch session writes the watch's half and the phone's words with the networking session. 27.16 doesn't wait: the Apple Watch's press isn't in it. What the run with the complication back on the face shows, and a second road if Apple has one: here, in lines.
 
+195. **The name typed once, secure's yes: it may live on in memory while the chooser this page opened is in front, two minutes at most.** (1) Armed only by the press that opens the chooser, for that one, used once; leaving the front any other way wipes as now. (2) Wiped at: Cancel or no picture, screen off, Lock, two minutes, the app back in front without the chooser's result (the result may come just before or after "resumed"), the page or activity closed. (3) On return the time is compared first, on the clock that counts sleep (`elapsedRealtime`, `mach_continuous_time`), and the wipe comes before anything is used or drawn. (4) Only in the wiped buffer: no saved state, intent, title, file, log or accessibility value, no name in the switcher's picture; a killed process means typing again. (5) Every name alike: nothing looked up or said before the picture is there. A test for each wipe, the time passed while frozen, and the saved state.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
