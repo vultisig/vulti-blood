@@ -215,9 +215,9 @@ fn for_the_owner(e: vault.entry.Entry, host: str, now: u64) needs { app.device.D
     if app.member.ship().is_none() { fail app.call.Fault { tag: app.call.OTHER, why: app.share.REMOVED } }
     let _ = app.member.refresh()
     // A store that cannot be read or grown holds no save up.
-    let store: Option<Vec<u8>> = try { .Some(app.locked.with_login(app.member.STORE, host, e)?) } catch { x => { if x.tag == 7 { fail x }; .None } }
+    let store: Option<Vec<u8>> = try { .Some(app.locked.with_login(app.member.store_now(), host, e)?) } catch { x => { if x.tag == 7 { fail x }; .None } }
     let _ = app.inbox.add_in(app.inbox.MEMBER, e, app.device.Keys.public(), now)?
-    if store is .Some(b) { let _ = app.places.put(app.member.STORE, b) }
+    if store is .Some(b) { let _ = app.places.put(app.member.store_now(), b) }
 }
 fn wipe_wholes(mut all: Vec<Whole>) { for w in mut all { w.wipe() } }
 

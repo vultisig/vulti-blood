@@ -1591,6 +1591,8 @@ const LEAVES_IN: u64 = 10
 fn serves_member(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
     // What the disk refused is neither given nor taken away yet: with the save that goes well.
     if s.refused { return }
+    // The next part of a long change has it.
+    if s.open.contents.shared.is_none() { return }
     let state = app.shares.state(s.open)
     let k = state.place(r.member)
     let still = if k is .Some(i) { app.pair.same(state.members[i].identity, r.pin) && state.members[i].key == r.key } else { false }
@@ -1675,7 +1677,7 @@ fn owner_says(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
         "share_held" => { r.own_asks = m.texts("asks"); r.own_asks_at = s.now; if !s.items.asks.any_open(r.own_asks, s.now) { over(mut r) } }
         "sync_none" => { if s.sharing.apart.is_some() { app.member.has_none(); over(mut r); return }; app.member.note_updated(s.now); s.sharing.updated = app.member.updated(); over(mut r); s.version += 1 }
         "share_package" => {
-            app.joined.is_back(mut s)
+            app.joined.is_back(mut s)?
             // An open device of the owner took them in before it sent this.
             let _ = app.member.delivered(r.sent_saves, s.now)
             r.sent_saves = []
@@ -1692,9 +1694,9 @@ fn owner_says(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
             let id = x.member.clone()
             // Of what it was as this session began: it may have been shared with anew since.
             if id != r.as_of { over(mut r); return }
-            // The first word, and one that was on its way with it, ends nothing for good (`said_ended`).
+            // The first word ends nothing for good (`said_ended`), nor does another within a day.
             if x.ended == 0 { app.joined.said_ended(mut s); bye(mut r); return }
-            if r.began <= x.ended { over(mut r); return }
+            if !app.member.is_final(s.now) { app.member.has_none(); bye(mut r); return }
             app.joined.ended(mut s)
             // Said once nothing is here any more: then the owner's device need not keep who this was.
             if !app.joined.has_theirs(s) && !id.is_empty() { let m = app.link.message("share_left"); m.text("member", id); r.ch.send(move m)? }

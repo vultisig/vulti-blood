@@ -211,12 +211,17 @@ ended: without the record's word~app/core/ended.blood~s/^        for x in ends {
 ended: what the record does not say stays noted~app/core/ended.blood~s/^    out.retain { e => ends.any.*$//~who was a member: for ninety days
 ended: a member by the record is ended~app/core/ended.blood~s/ \&\& !among(members(c), id, identity) } else/ } else/~who was a member: for ninety days
 ended: an id that the record never had is told so~app/core/auto.blood~s/if app.ended.is(s.open.contents, id, r.pin) { r.ch/if true { r.ch/~one that was removed and shared with anew
+ended: no record of the sharing is an end~app/core/auto.blood~/^    if s.open.contents.shared.is_none() { return }$/d; s/if app.ended.is(s.open.contents, r.member, r.pin) { gone(mut s, mut r)? } else { bye(mut r) }/gone(mut s, mut r)?/~a change of the sharing that comes in parts
+ended: without a record its session is over~app/core/auto.blood~/^    if s.open.contents.shared.is_none() { return }$/d~a change of the sharing that comes in parts
 apart: one word takes all~app/core/auto.blood~s/if x.ended == 0 { app.joined.said_ended(mut s); bye(mut r); return }//~a member that is told once that it is none
 apart: Get finds it~app/core/member.blood~s/if is_aside() { "\$DIR\/none.bin" } else { STORE.clone() }/STORE.clone()/~a member that is told once that it is none
 apart: what was saved for them is found~app/core/member.blood~s/ if is_aside() { return out };//~a member that is told once that it is none
 apart: a package that waits is taken~app/core/member.blood~s/^    if is_aside() { return false }$//~a member that is told once that it is none
 apart: it counts as a member~app/core/member.blood~s/if x.ended == 0 { .Some(x.clone()) } else { .None }/.Some(x.clone())/~a member that is told once that it is none
-apart: it does not come back~app/core/auto.blood~s/^            app.joined.is_back(mut s)$//~a member that is told once that it is none
+apart: it does not come back~app/core/auto.blood~s/^            app.joined.is_back(mut s)?$//~a member that is told once that it is none
+apart: said twice in a day is enough~app/core/auto.blood~s/if !app.member.is_final(s.now) {/if false {/~one of the owner's devices says at each session
+apart: a full disk does not say so~app/core/joined.blood~s/if !app.member.come_back() { fail app.stored.unwritten() }/let _ = app.member.come_back()/~one of the owner's devices says at each session
+apart: what went for another owner's is not counted~app/core/member.blood~s/^    let n = untaken()$/    let n: u64 = 0/~what is aside makes way
 apart: nobody is asked again~app/core/joined.blood~s/^pub fn theirs(s: app.App) .*$/pub fn theirs(s: app.App) -> Option<app.member.Ship> { s.sharing.ship.clone() }/~a member's own app that was away as it was removed
 apart: for ever~app/core/joined.blood~s/^    if s.now >= s.sharing.apart_due + LOOKED_FOR { ended(mut s) }$//~a member that is told once and never again
 apart: a clock that jumps ends it~app/core/joined.blood~s/^const LOOKED_FOR: u64 = 60$/const LOOKED_FOR: u64 = 0/~a member that is told once and never again

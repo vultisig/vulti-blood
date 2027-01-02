@@ -16,7 +16,8 @@ namespace app.member
 
 const DIR: str = "main/member"
 pub const VAULT: str = "main/member/vault.bin"
-pub const STORE: str = "main/member/quick.bin"
+/// Nobody reads or writes it by this name: `store_now`.
+const STORE: str = "main/member/quick.bin"
 const SHIP: str = "main/member/membership.json"
 const PACKAGE: str = "main/member/package.bin"
 const PENDING: str = "main/member/pending.bin"
@@ -58,10 +59,12 @@ fn is_aside() -> bool needs { app.device.Disk } { if kept_ship() is .Some(s) { s
 
 /// Said by a device of the owner's: aside from now on. False: not written, and then it is as it was.
 pub fn set_aside(now: u64) -> bool needs { app.device.Disk } { let s = kept_ship() ?? { return false }; s.ended = std.num.max(now, 1); s.none = false; s.save() }
-/// An open device of the owner's has something for it: all of it is back, by this one write.
-pub fn come_back() -> bool needs { app.device.Disk } { let s = kept_ship() ?? { return false }; if s.ended == 0 { return false }; s.ended = 0; s.none = false; s.save() }
+/// An open device of the owner's has something for it: all of it is back, by this one write. False: not written, and it is aside still.
+pub fn come_back() -> bool needs { app.device.Disk } { let s = kept_ship() ?? { return false }; if s.ended == 0 { return true }; s.ended = 0; s.none = false; s.save() }
 pub fn has_none() needs { app.device.Disk } { let s = kept_ship() ?? { return }; if s.ended > 0 && !s.none { s.none = true; let _ = s.save() } }
-/// How long it stays aside where nobody says it a second time: a day, if one of the owner's devices had nothing for it since, else a week.
+/// It is said again. Within a day that is no other word than the first: a device that is wrong is so at each session, and another that knows better may be away.
+pub fn is_final(now: u64) -> bool needs { app.device.Disk } { if kept_ship() is .Some(s) { s.ended > 0 && now >= s.ended && now - s.ended >= ASIDE_NONE } else { false } }
+/// How long it stays aside where nobody says it again after that: a day, if one of the owner's devices had nothing for it since, else a week.
 const ASIDE_NONE: u64 = 86400
 const ASIDE: u64 = 604800
 /// That is over. A clock that was set back starts it anew: it is never less than none.
@@ -329,8 +332,6 @@ pub fn accept(p: Package, sealed: [u8], was: Option<Ship>, own: [u8]) -> bool ne
 pub fn accept_from(p: Package, sealed: [u8], was: Option<Ship>, own: [u8], from: Option<u64>) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let book = app.addresses.Book {}
     let owner = from
-    // What is aside and of another vault goes before a new one comes. Of the same, what was saved for them waits on and goes to them.
-    if was.is_none() { if kept_ship() is .Some(x) { if x.mark != app.auto.mark_of(p.vault) { leave() } } }
     if was is .Some(w) {
         if p.member != w.member || !w.older(p.version, p.seq) { return false }
         owner = w.owner
@@ -390,6 +391,15 @@ pub fn store(sealed: [u8], version: u64, seq: u64) -> bool needs { app.device.Di
     for x in [version, seq] { std.bytes.store_u64_be_slice(mut n, 0, x); b.push_bytes(n) }
     b.push_bytes(sealed)
     app.device.Disk.write(PENDING, b.view_of())
+}
+/// What is aside and of another vault than `mark` goes before a new one comes: how many of this person's own saves for them went with it. Of the same one, those wait on and
+/// go to them.
+pub fn make_way(mark: str) -> u64 needs { app.device.Disk } {
+    let x = kept_ship() ?? { return 0 }
+    if x.ended == 0 || x.mark == mark { return 0 }
+    let n = untaken()
+    leave()
+    n
 }
 /// After a Get's user check, before its lookup (`QuickRefresher.member`). What does not count is deleted.
 pub fn refresh() -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {

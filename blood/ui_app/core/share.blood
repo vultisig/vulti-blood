@@ -230,8 +230,8 @@ fn hello(mut s: app.App, mut h: Host, m: app.link.In) needs { app.device.Disk, a
     let state = app.shares.state(s.open)
     let there: Option<mac.sharing.Member> = if state.place(id) is .Some(k) { .Some(state.members[k].clone()) } else { .None }
     let known = if there is .Some(x) { app.pair.same(x.identity, h.side.pin) && (x.key == key || is_key(key)) } else { false }
-    // This device may not have heard of it yet: then it keeps what it has.
-    if !known { let ended = there.is_some() || app.ended.is(s.open.contents, id, h.side.pin); answer_no(mut h, if ended { "share_removed" } else { "share_denied" }); failed(mut s, s.t(if ended { REMOVED } else { app.joined.DENIED })); return }
+    // This device may not have heard of it yet, or know it by another key: then it keeps what it has.
+    if !known { let ended = app.ended.is(s.open.contents, id, h.side.pin); answer_no(mut h, if ended { "share_removed" } else { "share_denied" }); failed(mut s, s.t(if ended { REMOVED } else { app.joined.DENIED })); return }
     h.member = there ?? mac.sharing.Member {}
     // No further ahead than an hour.
     h.held = std.num.min(app.beside.number(m, "seq"), s.now + 3600)

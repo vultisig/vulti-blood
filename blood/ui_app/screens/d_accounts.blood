@@ -29,15 +29,15 @@ pub struct Accounts {
 
 pub enum AccountMsg { Use { owner: u32, mark: str }, NotNow { owner: u32, mark: str }, Share { id: u32 } }
 pub enum AccountJob { Look, Use { offer: app.accounts.Offer, reason: str, now: u64 }, Cards, Inbox { mark: str, members: Vec<u32> }, Keep { keep: app.accounts.Keep } }
-pub enum AccountAnswer { Look { look: app.accounts.Look }, Used { fault: Option<app.call.Fault> }, Cards { all: Vec<app.accounts.Card> }, Inbox { items: Vec<app.accounts.Item> }, Kept { all: Vec<app.accounts.Kept> } }
+pub enum AccountAnswer { Look { look: app.accounts.Look }, Used { fault: Option<app.call.Fault>, lost: u64 }, Cards { all: Vec<app.accounts.Card> }, Inbox { items: Vec<app.accounts.Item> }, Kept { all: Vec<app.accounts.Kept> } }
 
 fn run_accounts(move j: AccountJob) -> AccountAnswer needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } {
     match move j {
         .Look => .Look { look: app.accounts.look() }
         .Use { offer, reason, now } => {
-            if !app.device.Keys.person(reason) { return .Used { fault: .Some(app.call.Fault { tag: app.call.OTHER, why: "cancelled" }) } }
-            let went: Result<(), app.call.Fault> = try app.accounts.use_offer(offer, now)
-            .Used { fault: if went is .Err(e) { .Some(e.clone()) } else { .None } }
+            if !app.device.Keys.person(reason) { return .Used { fault: .Some(app.call.Fault { tag: app.call.OTHER, why: "cancelled" }), lost: 0 } }
+            let went: Result<u64, app.call.Fault> = try app.accounts.use_offer(offer, now)
+            match went { .Ok(n) => .Used { fault: .None, lost: n }, .Err(e) => .Used { fault: .Some(e.clone()), lost: 0 } }
         }
         .Cards => .Cards { all: app.accounts.cards() }
         .Inbox { mark, members } => .Inbox { items: app.accounts.inbox(mark, members) }
@@ -168,7 +168,8 @@ fn accounts_landed(mut s: app.App, move a: AccountAnswer) needs { app.device.Dis
             s.system.accounts.offers = look.offers.clone()
             if look.delivered > 0 { s.todo.push(.Sharing { work: .Unsynced }) }
         }
-        .Used { fault } => {
+        .Used { fault, lost } => {
+            if lost > 0 { s.notice = app.joined.lost_line(s, lost) }
             if fault is .Some(e) { if e.why != "cancelled" { s.error = s.t(s.said(e)) } }
             app.joined.look(mut s)
             s.sharing.with_me = .None

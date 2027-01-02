@@ -29,6 +29,8 @@ pub struct Guest {
     files: app.auto.Pieces = app.auto.Pieces.new()
     until: u64 = 0
     wanted: u64 = 0
+    /// What went for it, of another owner's (`app.member.make_way`).
+    lost: u64 = 0
 }
 pub fn none() -> Guest { Guest {} }
 pub fn Guest.on(g: Guest) -> bool { g.step != .Off }
@@ -161,8 +163,8 @@ pub fn has_theirs(s: app.App) -> bool { s.sharing.ship.is_some() || s.sharing.ap
 
 pub const ASIDE: str = "{0}'s device says that nothing is shared any more. It is asked again."
 /// A device of the owner's said that it is ended. One word can be wrong: that device may be behind, or have looked in the wrong place. So nothing is found or listed from
-/// here on, but nothing goes yet; they are asked again at once. It comes back with what an open one of them has for it (`is_back`), and goes when it is said again in a
-/// session that began after this, or when its time is over (`app.member.aside_over`).
+/// here on, but nothing goes yet; they are asked again at once. It comes back with what an open one of them has for it (`is_back`), and goes when it is said again a day
+/// later (`app.member.is_final`), or when its time is over (`app.member.aside_over`).
 pub fn said_ended(mut s: app.App) needs { app.device.Disk } {
     if app.member.set_aside(s.now) {
         look(mut s)
@@ -177,8 +179,10 @@ pub fn said_ended(mut s: app.App) needs { app.device.Disk } {
     s.lay_out()
     s.version += 1
 }
-pub fn is_back(mut s: app.App) needs { app.device.Disk } {
-    if s.sharing.apart.is_none() || !app.member.come_back() { return }
+/// Before anything of that is taken, or said to be: not written, it is no member yet, and the session is over.
+pub fn is_back(mut s: app.App) needs { app.device.Disk } fails { app.call.Fault } {
+    if s.sharing.apart.is_none() { return }
+    if !app.member.come_back() { fail app.stored.unwritten() }
     look(mut s)
     s.notice = ""
     s.todo.push(.Sharing { work: .Unsynced })
@@ -201,8 +205,9 @@ pub fn ended(mut s: app.App) needs { app.device.Disk } {
     let lost = app.member.untaken()
     app.member.leave()
     left(mut s)
-    if lost > 0 { s.notice = "${s.notice}. ${s.words.with("What you saved for them, not taken and gone from here: {0}", ["$lost"])}" }
+    if lost > 0 { s.notice = "${s.notice}. ${lost_line(s, lost)}" }
 }
+pub fn lost_line(s: app.App, n: u64) -> str { s.words.with("What you saved for them, not taken and gone from here: {0}", ["$n"]) }
 /// It is said once, on the home.
 pub fn left(mut s: app.App) needs { app.device.Disk } {
     app.joined.look(mut s)
@@ -214,7 +219,7 @@ pub fn left(mut s: app.App) needs { app.device.Disk } {
 
 /// What opening the package and taking it needs, on a job's thread.
 pub struct Take { n: u64, sealed: Vec<u8>, pin: Vec<u8>, known: bool, reason: str }
-pub struct Took { n: u64, from: str, joined: bool, sites: u64 }
+pub struct Took { n: u64, from: str, joined: bool, sites: u64, lost: u64 }
 
 pub fn taken(t: Take) -> Took needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let own = app.device.Keys.public()
@@ -237,8 +242,9 @@ pub fn taken(t: Take) -> Took needs { app.device.Disk, app.device.Keys, key_shar
     if moves && !t.known { fail no("unknown device") }
     if moves { app.member.leave(); was = .None }
     let joined = was.is_none()
+    let lost = if joined { app.member.make_way(app.auto.mark_of(p.vault)) } else { 0 }
     let _ = app.member.accept(p, t.sealed, was, own)?
-    Took { n: t.n, from: p.from.clone(), joined, sites: p.sites }
+    Took { n: t.n, from: p.from.clone(), joined, sites: p.sites, lost }
 }
 
 pub fn land(mut s: app.App, t: Took) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
@@ -253,6 +259,7 @@ pub fn land(mut s: app.App, t: Took) needs { app.device.Disk, app.link.Link } fa
     s.sharing.joining.side.ch.send(move p)?
     s.sharing.joining.from = t.from.clone()
     s.sharing.joining.joined = t.joined
+    s.sharing.joining.lost = t.lost
     // The owner took them in before it sent the package; when this device moves, they went with the old one.
     let _ = app.member.delivered(s.sharing.joining.sent, s.now)
     app.member.found_at(s.sharing.joining.route, s.sharing.joining.side.pin, s.now)
@@ -283,9 +290,9 @@ fn shows(mut s: app.App, g: Guest) {
 
 fn done(mut s: app.App, mut g: Guest) needs { app.link.Link } fails { app.call.Fault } {
     g.side.ch.send(app.link.message("share_done"))?
-    let (from, joined) = (g.from.clone(), g.joined)
+    let (from, joined, lost) = (g.from.clone(), g.joined, g.lost)
     g.end()
     s.stop()
-    s.screen = .Finished { title: if joined { s.words.with("Shared by {0}", [from]) } else { s.t("Updated") }, hint: "" }
+    s.screen = .Finished { title: if joined { s.words.with("Shared by {0}", [from]) } else { s.t("Updated") }, hint: if lost > 0 { lost_line(s, lost) } else { "" } }
     s.version += 1
 }

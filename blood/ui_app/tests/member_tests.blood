@@ -1494,3 +1494,60 @@ test "a share is turned on two devices that do not hear of each other: what was 
         }
     } catch { e => why(e) } }
 }
+
+/// What A has and B has not, in parts of that many bytes, as the core makes them of a long one.
+fn in_parts(a: app.setup_screens_tests.One, b: app.setup_screens_tests.One, most: u64) -> Vec<Vec<u8>> {
+    let out: Vec<Vec<u8>> = []
+    try {
+        let has = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_summary(b.w.s.open.stored.log, mut out))?
+        let all = app.call.checked(65536, |mut out| mac.log.vb_mac_vault_log_delta_parts_for(a.w.s.open.stored.log, has, most, mut out))?
+        let i = mac.wire.In.new(all.view_of()[1..])
+        for _ in 0..i.count(4) ?? 0 { out.push(i.bytes() ?? []) }
+    } catch { app.call.Fault { .. } => () }
+    out
+}
+
+@timeout(ms: 120000)
+test "a change of the sharing that comes in parts, of which the first ends the record of before and a later one has the new: a member with a session hears nothing of an end between them, and is served when all of it is here" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        assert join(mut t.a, e, false)
+        t.pass(2)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        let mine = mark(t.a)
+        assert hears_as(mut t, mut e, "Phone B", "a1a1", mine).contains("share_package ") && app.auto_tests.steps(t.b) == "kept "
+        // Both have the same record of it.
+        t.pass(4)
+        provide { app.link.Wire(t.wire, "Mac A") } { t.a.w.s.hang_up("bye") }
+        t.rounds(3)
+        assert app.auto_tests.steps(t.b) == "kept " && state(t.a).base == state(t.b).base
+        // It is shared with Eve now, on A; and A has more that is new.
+        let s = state(t.a); s.ids = [id_of(t.a, "elm.example")]
+        by_the_app(mut t.a, s)
+        t.a.turn(t.wire)
+        for n in ["ash", "fir", "yew", "oak"] { app.auto_tests.change(mut t.a, "$n.example", t.a.now) }
+        t.a.w.s.change([], .Nothing)
+        for _ in 0..4 { t.a.now += 1; t.a.turn(t.wire) }
+        let parts = in_parts(t.a, t.b, 4000)
+        assert parts.len() > 2
+        let without: u64 = 0
+        for p in parts {
+            assert provide { app.device.Memory(t.b.f) } { try { app.auto.took_records(mut t.b.w.s, p)?; true } catch { app.call.Fault { .. } => false } }
+            for _ in 0..3 { t.b.turn(t.wire) }
+            if state(t.b).members.is_empty() { without += 1 }
+            assert app.auto_tests.steps(t.b) == "kept "
+        }
+        // So it was: a moment in which the vault had no record of the sharing at all.
+        assert without > 0 && state(t.b).members.len() == 1
+        t.pass(3)
+        assert !hears(mut e, t.wire).0.contains("share_removed")
+        assert hears_as(mut t, mut e, "Phone B", "a1a1", mine).contains("share_package ")
+        assert noted(t.b) == 0
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}

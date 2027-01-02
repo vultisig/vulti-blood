@@ -72,15 +72,14 @@ struct Guest {
     finished: bool
     /// It was ended to begin again at once (`Hub.ask_where`).
     anew: bool
-    /// Since when it stands, and as which member.
-    began: i64
+    /// As which member it stands.
     as_of: str
 }
 
 fn Guest.new() -> Guest {
     Guest {
         dialled: 0, handle: "", host: std.bytes.Bytes.new(), owner: 0, from: "", ours: false, retry: 0, sent: [], owed: 0, held: [], posted: [], unlocked: false,
-        uses: [], finished: false, anew: false, began: 0, as_of: "",
+        uses: [], finished: false, anew: false, as_of: "",
     }
 }
 
@@ -317,7 +316,6 @@ fn Hub.over(mut h: Hub, move c: Conn, move why: Option<Oops>) needs { Vulti, Way
 
 fn Hub.greet(mut h: Hub, mut c: Conn) needs { Vulti, Ways, std.os.Libc, std.sys.Clock } fails { Oops } {
     let m = h.store.kept_member() ?? fail bad("no membership")
-    c.guest.began = now_s()
     c.guest.as_of = m.id.clone()
     c.guest.uses = h.uses.clone()
     let j = message("sync_hello")
@@ -379,7 +377,7 @@ fn Hub.heard(mut h: Hub, mut c: Conn, t: str, m: Msg, o: agent.sjson.Val) needs 
         "login_declined" => h.declined(o),
         "login_end" => h.grant_ended(o),
         // One word can be wrong: that device may be behind, or have looked in the wrong place. So from here on nothing is found or listed, but nothing goes yet, and they are
-        // asked again at once. It comes back with what an open one of them has for it, and goes when it is said again in a session that began after this (or `aside_over`).
+        // asked again at once. It comes back with what an open one of them has for it, and goes when it is said again a day later, or when its time is over (`aside_over`).
         "share_removed" => {
             c.guest.finished = true
             let x = h.store.kept_member() ?? return
@@ -391,7 +389,8 @@ fn Hub.heard(mut h: Hub, mut c: Conn, t: str, m: Msg, o: agent.sjson.Val) needs 
                 h.store.set_ended(now_s(), false)?
                 h.events.push(copy("removed"))
                 h.see_again()
-            } else if c.guest.began > x.ended { h.store.leave() }
+            } else if now_s() >= x.ended && now_s() - x.ended >= 86400 { h.store.leave() }
+            else if !x.none { h.store.set_ended(x.ended, true)? }
         },
         "share_package" => {
             if h.store.is_aside() { h.store.set_ended(0, false)? }

@@ -214,9 +214,9 @@ test "a member again: no question, its saves join and are its own, one that woul
         assert e.send(app.link.message("share_done"), t.f)
         t.turn(112)
 
-        // The same member id from another device: it is no member, and is told so.
+        // The same member id from another device: it is given nothing, and nobody says that the member is ended.
         assert meet(mut t, mut f, 120, hello("Mallory", f.public, "a1a1", mark(t), "", 0, [new]))
-        assert f.next(t.f).t() == "share_removed" && kind(t) == "failed" && app.backup_tests.seen(mut t.w).contains("AXHeading No longer shared") && state(t).members.len() == 1
+        assert f.next(t.f).t() == "share_denied" && kind(t) == "failed" && app.backup_tests.seen(mut t.w).contains("AXHeading Not shared") && state(t).members.len() == 1
         t.turn(121)
         f.end()
         e.end()
