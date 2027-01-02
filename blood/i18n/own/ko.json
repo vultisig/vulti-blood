@@ -1,4 +1,6 @@
 {
+  "Open Vulti on your new watch": "새 워치에서 Vulti를 여세요",
+  "Close it on the other one": "다른 워치에서는 닫으세요",
   "Add second vault": "두 번째 보관함 추가",
   "Add {0} to {1}": "{1}에 {0} 추가",
   "Allow notifications in System Settings to receive reminders.": "알림을 받으려면 시스템 설정에서 알림을 허용하세요.",
@@ -203,13 +205,13 @@
   "Pair one in the Watch app first": "먼저 Watch 앱에서 페어링하세요",
   "Open Watch app": "Watch 앱 열기",
   "Searching for your watch…": "워치를 찾는 중…",
+  "Asking your watch": "워치에 요청 중",
   "In the Watch app, press Install next to Vulti under Available Apps. It may be inside Apps.": "Watch 앱의 ‘사용 가능한 앱’에서 Vulti 옆의 ‘설치’를 누르세요. ‘앱’ 안에 있을 수도 있습니다.",
   "Pair one in your watch's app first": "먼저 워치 앱에서 페어링하세요",
   "On your watch, allow notifications to be asked there": "워치에서 알림을 허용하면 워치에서 요청을 받을 수 있습니다",
   "Install it there first if you haven't": "아직 설치하지 않았다면 먼저 워치에 설치하세요",
   "Another phone or computer. Holds all your passwords.": "다른 휴대전화 또는 컴퓨터. 모든 암호를 보관합니다.",
   "Helps you unlock and get 2FA codes while it's near. Never gets your passwords.": "근처에 있으면 잠금 해제와 2FA 코드 받기를 도와줍니다. 암호는 절대 받지 않습니다.",
-  "Added already": "이미 추가됨",
   "Add it from your phone": "휴대전화에서 추가하세요",
   "Replaces a lost device. The lost device can no longer unlock the vault.": "잃어버린 기기를 교체합니다. 잃어버린 기기로는 더 이상 보관함을 잠금 해제할 수 없습니다.",
   "Your emergency key will stop working.": "기존 비상 키는 더 이상 작동하지 않습니다.",
@@ -218,5 +220,9 @@
   "Scan your code, or choose the picture key you saved": "코드를 스캔하거나 저장한 이미지 키를 선택하세요",
   "SSH keys for two devices will stop working": "두 기기용 SSH 키가 작동하지 않게 됩니다",
   "One of your devices has an old version of Vulti. If you continue, SSH keys that two devices sign with stop working for good. Everything else keeps working. To make new ones later, update Vulti on every device, then make a new emergency key.": "기기 중 한 대의 Vulti가 이전 버전입니다. 계속하면 두 기기가 함께 서명하는 SSH 키를 영구히 사용할 수 없게 됩니다. 나머지는 모두 그대로 작동합니다. 나중에 새로 만들려면 모든 기기에서 Vulti를 업데이트한 다음 새 비상 키를 만드세요.",
-  "No row of this file has a password. If it should have them, export it again.": "이 파일에는 비밀번호가 있는 행이 없습니다. 있어야 한다면 다시 내보내세요."
+  "No row of this file has a password. If it should have them, export it again.": "이 파일에는 비밀번호가 있는 행이 없습니다. 있어야 한다면 다시 내보내세요.",
+  "No link to your watch": "워치와 연결되지 않음",
+  "Couldn't measure the distance in time": "제시간에 거리를 측정하지 못함",
+  "Too far: {0}": "너무 멂: {0}",
+  "Nearby Interactions is off for Vulti": "Vulti의 근거리 상호 작용이 꺼져 있음"
 }

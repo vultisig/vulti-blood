@@ -58,7 +58,8 @@ want=${WATCH_KIT_SHA256:-$([ -n "${WATCH_KIT:-}" ] || cat "$W/watch-core.sha256"
 # ---- 26.9's watch app, with this build's names, version and number, and nothing else changed
 git clone -q --no-checkout "$clone" "$at/watch"; git -C "$at/watch" checkout -q --detach $TAG
 python3 -B "$root/watch/project.py" "$at/watch" --rust
-[ -z "$(git -C "$at/watch" status --porcelain | grep -v '^ M apple/' || :)" ] || die "more than apple/ was changed in the released sources"
+python3 -B "$root/watch/notice/put.py" "$at/watch"
+[ -z "$(git -C "$at/watch" status --porcelain | grep -vE '^ M (apple|i18n/words)/' || :)" ] || die "more than apple/ and the words was changed in the released sources"
 mkdir -p "$at/watch/bindings/ios"; cp -R "$kit" "$at/watch/bindings/ios/VultiFFI.xcframework"
 # ---- the iPhone app around it. The words and the texts of the extensions are read out of the tag.
 mkdir "$at/words"; git -C "$clone" archive $TAG i18n/words apple | tar -xf - -C "$at/words"; export VULTI="$at/words" VULTI_WORDS="$at/words/i18n/words"

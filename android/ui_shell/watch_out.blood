@@ -24,6 +24,9 @@ fn wrist_round(mut d: Droid, worked: bool) needs { app.phone.Java, app.device.Di
         app.system.cosigners_changed(mut d.front.s)
         d.front.said = true
     }
+    // It came to the front: the screens look whether the watch is called for it.
+    let w = d.front.s.system.watch
+    if visible && w.fresh && w.any && w.looked != 0 { d.front.s.system.watch.at(now) }
     if d.front.s.system.watch.calls() { d.front.said = true }
 }
 
@@ -45,8 +48,9 @@ fn wrist_out(mut d: Droid, h: u64) needs { app.phone.Java, app.device.Disk, app.
         app.phone.wrist_once()
     }
     // On the air only while somebody waits here, with the app in front.
-    let calls = want.0 && d.front.s.system.watch.called()
+    let calls: u8 = if !want.0 || !d.front.s.system.watch.called() { 0 } else if d.front.s.system.watch.greets { 2 } else { 1 }
     if calls != d.front.calls { d.front.calls = calls; app.phone.wrist_call(calls) }
+    for n in std.mem.replace(mut d.front.s.system.watch.notes, []) { app.phone.wrist_note(n) }
     if std.mem.replace(mut d.front.s.system.watch.drops, false) { app.phone.wrist_let_go() }
     for x in d.front.s.system.watch.wants() {
         match x {

@@ -480,7 +480,10 @@ fn draw_code_for(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink) {
         intro_art(s,mut v,c)
         let watch = if s.screen == .Hosting { app.system.watch_beside(s) } else { "" }
         app.look.guide(mut v, s.t(title), if watch.is_empty() { "" } else { s.t(watch) }, c)
+        let does = if watch.is_empty() { "" } else { app.system.watch_do(s) }
+        if !does.is_empty() { app.look.hint(mut v, "does", does, c) }
         code_or_wait(s, mut v, s.flow.qr, c)
+        if s.screen == .Hosting && app.system.watch_over(s) { say_button(s, mut v, "again", "Try again", .Primary, true, c, .System { msg: .Watch { msg: .Again } }) }
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
     }
 }

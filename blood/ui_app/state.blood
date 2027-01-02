@@ -169,6 +169,8 @@ pub enum Msg {
     /// One of the ways of 2FA that the menu shows.
     Way { n: u64 }
     Letter { letter: str }
+    /// The same by the tile's own key: the focus goes along to the first row that it opened.
+    LetterKey { letter: str }
     Fold { key: str }
     More
     Wheel { dy: f32 }
@@ -378,6 +380,8 @@ pub struct App {
     main_coded: bool = false
     /// Both are to be looked at again after Lock (`App.kind_after_lock`).
     kind_due: bool = false
+    /// The last look at them that was asked for.
+    kind_n: u64 = 0
     /// The vault that another device is being added to had a code.
     had_code: bool = false
     open: app.session.Open
@@ -1082,13 +1086,18 @@ fn App.lay_out(mut s: App) {
     s.version += 1
 }
 
-/// Scrolls to what the letters' tiles opened: the line under them.
-fn App.to_letter(mut s: App) {
+/// A letter's tile. What it opened comes to the top, and is its first row; closed again, the list stays where it is.
+fn open_letter(mut s: App, letter: str) -> Option<u64> {
+    s.letter = if s.letter == letter { "" } else { letter.clone() }
+    s.lay_out()
+    if s.letter.is_empty() { return .None }
     let y: i64 = 0
     for i in 0..s.lines.len() {
         y += ui.engine.units(s.high_at(i))
-        if s.lines[i] is .Tiles { let _ = s.list.scroll_to(y); return }
+        // The tile itself is out of sight now: with the focus left on it, Tab would begin at the window's first button again.
+        if s.lines[i] is .Tiles { let _ = s.list.scroll_to(y); let to = s.row_after(i, .Down); return if to == i { .None } else { .Some(to) } }
     }
+    .None
 }
 
 /// Another search, sort or kind: from the first rows again.
@@ -1349,7 +1358,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             let key = s.main_one && !app.system.watch_opens(s)
             s.screen = if key { .KeyOpen } else { .VaultName { create: false } }
             // The watch hears of it at this press, and shows it while the name and the PIN are given here.
-            if !key { app.system.call_watch(mut s) }
+            if !key { app.system.call_watch(mut s); app.system.note_time(mut s, 1) }
             if !key { c.after(std.time.Duration { ns: 16000000 }, .FocusUnlock) }
         }
         .Scan => { let keep = s.step; if s.unread || s.incoming.pairing || keep != .None { return }; s.stop(); s.screen = .Scanning }
@@ -1430,12 +1439,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Sort { by } => { s.menu = 0; if by <= list_model.RETIRED { s.sort = by; s.anew() } }
         .Kind { kind } => { s.menu = 0; if kind <= list_model.ALL { s.kind = kind; s.way = .None; s.anew() } }
         .Way { n } => { s.menu = 0; if n < s.ways.len() { s.way = .Some(s.ways[n].clone()); s.kind = list_model.CODES; s.anew() } }
-        .Letter { letter } => {
-            s.letter = if s.letter == letter { "" } else { letter }
-            s.lay_out()
-            // What a letter opened comes to the top; closed again, the list stays where it is.
-            if !s.letter.is_empty() { s.to_letter() }
-        }
+        .Letter { letter } => { let _ = open_letter(mut s, letter) }
+        .LetterKey { letter } => if open_letter(mut s, letter) is .Some(i) { c.focus(s.row_id(i)) }
         .Fold { key } => {
             if s.folded.contains(key) { s.folded.retain { k => k != key } } else { s.folded.push(key) }
             s.lay_out()

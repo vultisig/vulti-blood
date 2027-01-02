@@ -7,6 +7,7 @@
 #import "WatchSeam.h"
 #import <WatchConnectivity/WatchConnectivity.h>
 #import <QuartzCore/QuartzCore.h>
+#import <os/log.h>
 #import "BloodApp.h"
 #if !TARGET_OS_SIMULATOR
 #import <CoreBluetooth/CoreBluetooth.h>
@@ -16,7 +17,7 @@ static const double NearTime = 2.7;
 #endif
 
 // watch_host.blood's numbers.
-enum { WatchState = 20, WatchHeard = 21, WatchSent = 22, WatchRanged = 23, WatchTime = 24 };
+enum { WatchState = 20, WatchHeard = 21, WatchSent = 22, WatchRanged = 23, WatchTime = 24, WatchSaw = 28 };
 /// `SystemLink.send` waits so long for the other app's answer.
 static const double AnswerWait = 10;
 /// How long after this app came to the front, or the link went, the watch is still said to be coming: WatchConnectivity tells of it a moment late, and an
@@ -45,12 +46,17 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     /// Until when it may still come, on the system's clock; whether it could be reached; and whether Blood was told that it is coming.
     double _coming;
     BOOL _was, _told;
+    /// The ask that the watch was told of, and its way there; nil: none.
+    NSString *_ask;
+    WCSessionUserInfoTransfer *_asking;
 #if !TARGET_OS_SIMULATOR
     CBPeripheralManager *_peripheral;
     CBUUID *_onAir;
     uint64_t _advertising;
     /// The user said no to Nearby Interactions: Bluetooth is left.
     BOOL _refused;
+    /// What was last said of the distance, in cm; -1: nothing yet in this check.
+    int _far;
 #endif
 }
 
@@ -79,7 +85,7 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     [self came];
 }
 
-- (void)end { _view = nil; [_what removeAllObjects]; [_bytes removeAllObjects]; }
+- (void)end { [self callOver]; _view = nil; [_what removeAllObjects]; [_bytes removeAllObjects]; }
 - (void)taken { _took = YES; }
 
 - (void)put:(int32_t)what bytes:(NSData *)bytes {
@@ -174,11 +180,40 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     after((double)ms / 1000, ^{ if (self->_wait == n) [self put:WatchTime bytes:NSData.data]; });
 }
 
+/// The watch app is closed: messages reach it only while it is in front. A transfer wakes it, and it shows a notice (watch/notice/PhoneAsk.swift has the words of
+/// this). Not sealed: so a number of its own, what for, and the time. It allows nothing; what the watch gives, it gives in the session, once it was tapped.
+- (void)call:(BOOL)code {
+    WCSession *s = WCSession.defaultSession;
+    [self callOver];
+    if (s.activationState != WCSessionActivationStateActivated || !s.isPaired || !s.isWatchAppInstalled) return;
+    _ask = NSUUID.UUID.UUIDString;
+    // As for the watch's face: that wakes the app at once, some fifty times a day, where our complication is on it. iOS itself makes an ordinary transfer of it else.
+    _asking = [s transferCurrentComplicationUserInfo:@{ @"t": @"asks", @"id": _ask, @"for": code ? @"code" : @"unlock", @"at": @(NSDate.date.timeIntervalSince1970) }];
+}
+/// Answered, given up, or its time is over. One that never left is taken back, and the watch hears of neither.
+- (void)callOver {
+    if (!_ask) return;
+    if (_asking.isTransferring) [_asking cancel];
+    else [WCSession.defaultSession transferUserInfo:@{ @"t": @"over", @"id": _ask }];
+    _ask = nil;
+    _asking = nil;
+}
+
 // iOS calls these on a queue of its own, one at a time: the order holds on the main thread.
 - (void)session:(WCSession *)session activationDidCompleteWithState:(WCSessionActivationState)state error:(NSError *)error {
     (void)session; (void)state;
     if (error) NSLog(@"Vulti Blood: watch link: %ld", (long)error.code);
     [self changed];
+}
+/// The notice is with the watch: a time for the log, no more.
+- (void)session:(WCSession *)session didFinishUserInfoTransfer:(WCSessionUserInfoTransfer *)transfer error:(NSError *)error {
+    (void)session;
+    if (error) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (transfer != self->_asking) return;
+        uint8_t b = 4;
+        [self put:WatchSaw bytes:[NSData dataWithBytes:&b length:1]];
+    });
 }
 - (void)sessionReachabilityDidChange:(WCSession *)session { (void)session; [self changed]; }
 - (void)sessionWatchStateDidChange:(WCSession *)session { (void)session; [self changed]; }
@@ -218,16 +253,27 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     });
 }
 - (void)startAdvertising {
+    CBManagerState state = _peripheral.state;
+    if (_onAir && state != CBManagerStatePoweredOn && state != CBManagerStateUnknown && state != CBManagerStateResetting) [self saw:3 cm:0];
     if (!_onAir || _peripheral.state != CBManagerStatePoweredOn) return;
     [_peripheral stopAdvertising];
     [_peripheral startAdvertising:@{ CBAdvertisementDataServiceUUIDsKey: @[ _onAir ] }];
 }
-- (void)peripheralManagerDidUpdateState:(CBPeripheralManager *)peripheral { (void)peripheral; [self startAdvertising]; }
+- (void)peripheralManagerDidUpdateState:(CBPeripheralManager *)peripheral {
+    (void)peripheral;
+    [self startAdvertising];
+}
+/// For the page alone (`WATCH_SAW`): that the watch is near, the watch says.
+- (void)saw:(uint8_t)what cm:(int)cm {
+    uint8_t b[3] = { what, (uint8_t)cm, (uint8_t)(cm >> 8) };
+    [self put:WatchSaw bytes:[NSData dataWithBytes:b length:what == 1 ? 3 : 1]];
+}
 
 /// Ranges with the watch for as long as its check lasts, whatever this side measures. No token of its own although it has UWB: no answer, and
 /// the watch says "not near". Never Bluetooth then: a relay can pass that.
 - (void)range:(NSData *)theirs of:(uint32_t)ask {
-    if (!NISession.deviceCapabilities.supportsPreciseDistanceMeasurement || _refused) { [self token:NSData.data of:ask]; return; }
+    if (!NISession.deviceCapabilities.supportsPreciseDistanceMeasurement || _refused) { [self token:NSData.data of:ask]; if (_refused) [self saw:2 cm:0]; return; }
+    _far = -1;
     NISession *session = [NISession new];
     session.delegate = self;
     NSData *mine = session.discoveryToken ? [NSKeyedArchiver archivedDataWithRootObject:session.discoveryToken requiringSecureCoding:YES error:NULL] : nil;
@@ -243,9 +289,21 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     // Lost for a moment: ranging starts again while the check lasts.
     if (reason == NINearbyObjectRemovalReasonTimeout && session.configuration) [session runWithConfiguration:session.configuration];
 }
+- (void)session:(NISession *)session didUpdateNearbyObjects:(NSArray<NINearbyObject *> *)objects {
+    (void)session;
+    float d = objects.firstObject ? objects.firstObject.distance : NINearbyObjectDistanceNotAvailable;
+    if (d == NINearbyObjectDistanceNotAvailable || !(d >= 0)) return;
+    int cm = d > 600 ? 60000 : (int)(d * 100);
+    // Ten times a second else.
+    if (_far >= 0 && cm - _far < 25 && _far - cm < 25) return;
+    _far = cm;
+    [self saw:1 cm:cm];
+}
+/// Held up by iOS (Face ID's panel may still be leaving): it does not go on by itself. Only while the check lasts: after that the session is invalid.
+- (void)sessionSuspensionEnded:(NISession *)session { if (session.configuration) [session runWithConfiguration:session.configuration]; }
 - (void)session:(NISession *)session didInvalidateWithError:(NSError *)error {
     (void)session;
-    if (error.code == NIErrorCodeUserDidNotAllow) _refused = YES;
+    if (error.code == NIErrorCodeUserDidNotAllow) { _refused = YES; [self saw:2 cm:0]; }
 }
 #endif
 @end
@@ -264,4 +322,8 @@ static void later(const uint8_t *bytes, size_t n, void (^then)(NSData *)) {
 void vulti_ios_watch_say(const uint8_t *bytes, size_t n) { later(bytes, n, ^(NSData *m) { [VBWatch.one say:m]; }); }
 void vulti_ios_watch_advertise(const uint8_t *token, size_t n) { if (n == 16) later(token, n, ^(NSData *t) { [VBWatch.one advertise:t]; }); }
 void vulti_ios_watch_range(uint32_t ask, const uint8_t *theirs, size_t n) { later(theirs, n, ^(NSData *t) { [VBWatch.one range:t of:ask]; }); }
+void vulti_ios_watch_call(bool code) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one call:code]; }); }
+void vulti_ios_watch_call_over(void) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one callOver]; }); }
+/// Milliseconds and how far an unlock came, no more than that (watch_laps.blood). At `info` the system keeps it in memory and writes no file.
+void vulti_ios_watch_times(const uint8_t *line, size_t n) { os_log_info(OS_LOG_DEFAULT, "%{public}.*s", (int)n, (const char *)line); }
 void vulti_ios_watch_wait(uint64_t ms) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one wait:ms]; }); }

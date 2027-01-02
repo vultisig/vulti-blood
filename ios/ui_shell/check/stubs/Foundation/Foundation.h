@@ -177,3 +177,6 @@ Class NSClassFromString(NSString *n);
 extern NSString *const NSUserActivityTypeBrowsingWeb;
 @interface NSUserActivity : NSObject - (instancetype)initWithActivityType:(NSString *)t; @property(readonly) NSString *activityType; @property(copy) NSURL *webpageURL; @end
 @interface NSURL (From) + (instancetype)URLWithString:(NSString *)s; @end
+@interface NSDate (Now) @property(class, readonly, copy) NSDate *now, *date; @property(readonly) NSTimeInterval timeIntervalSince1970; @end
+@interface NSNumber (Double) + (NSNumber *)numberWithDouble:(double)d; @end
+@interface NSUUID : NSObject + (instancetype)UUID; @property(readonly, copy) NSString *UUIDString; @end

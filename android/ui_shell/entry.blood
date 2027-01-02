@@ -9,7 +9,7 @@ namespace app
 /// `said`: a message came, and a round of work follows it. `sized`: the room is another.
 /// `woken`: when the view will be told to look again, in milliseconds since the phone started; 0: it was not asked. `touched`: when a person last
 /// did something, by the same clock. `lit`: the screen was asked to stay on. `eye`: where the camera's picture was put last. `presence`: whether leaving the app still needs to lock it.
-struct Front { s: App, held: bool = false, looks: bool = false, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<app.phone.PreviewSlot> = .None, presence: Presence = .Visible, wrist: Option<(bool, bool, bool)> = .None, calls: bool = false, once: bool = false, gone: u64 = 0, shut: u64 = 0, clock: u64 = 0, guard: u64 = 0, handed: bool = false, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None, paste: Option<PasteOffer> = .None, scan_paste: bool = false, had: Option<Had> = .None, back: Option<ui.Id> = .None }
+struct Front { s: App, held: bool = false, looks: bool = false, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<app.phone.PreviewSlot> = .None, presence: Presence = .Visible, wrist: Option<(bool, bool, bool)> = .None, calls: u8 = 0, once: bool = false, gone: u64 = 0, shut: u64 = 0, clock: u64 = 0, guard: u64 = 0, handed: bool = false, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None, paste: Option<PasteOffer> = .None, scan_paste: bool = false, had: Option<Had> = .None, back: Option<ui.Id> = .None }
 /// What had the keys as the finger came down, and what the keyboard was open for. A press takes the keys at once; one that turns into a scroll gives them back.
 @derive(Copy) struct Had { focus: ui.Id, typing: u32 }
 /// A finger that is down and has not moved: where, and since when.
@@ -380,6 +380,8 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     if ev.kind == ui.engine.EV_FOCUS && d.front.presence == .Visible { d.front.s.shown_again() }
     // Whatever wakes an app that nobody sees, the return too: first whether it is time to lock, and then the rest (decision 104).
     d.front.clock = app.phone.since_start_ms()
+    // The watch's times count from now, at every event and before it is handled: no frame may have been drawn on a quiet page for a long time.
+    d.front.s.system.watch.now = d.front.clock
     if d.front.presence != .Visible { d.front.woken_up() }
     if ev.kind == ui.android.EV_EXTERNAL {
         if phone_theme(mut d.view, d.front.s.dark, ev.a) is .Some(dark) { say_to(mut d, .Look { dark }) }

@@ -55,6 +55,7 @@ B = 'android.bluetooth.'
 put('android.Manifest', 'public class Manifest { public static class permission { public static final String BLUETOOTH_CONNECT = "connect", BLUETOOTH_ADVERTISE = "advertise"; } }')
 put('android.annotation.SuppressLint', 'public @interface SuppressLint { String[] value(); }')
 put('android.os.Build', 'public class Build { public static String MODEL = "Model"; }')
+put('android.util.Log', 'public class Log { public static int i(String t, String m) { return 0; } }')
 put('android.os.Looper', 'public class Looper { public static Looper getMainLooper() { return null; } }')
 put('android.os.Handler', '''public class Handler { public Handler(Looper l) {}
     static final java.util.concurrent.ScheduledExecutorService one = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r); t.setDaemon(true); return t; });
@@ -103,7 +104,7 @@ put(L + 'BluetoothLeAdvertiser', '''public class BluetoothLeAdvertiser { public 
     public void startAdvertising(AdvertiseSettings s, AdvertiseData d, AdvertiseCallback c) { log.add("start " + d.u.id); } public void stopAdvertising(AdvertiseCallback c) { log.add("stop"); } }''')
 put('com.vulti.blood.Phone', 'class Phone { static final int WRIST = 40; static final java.util.concurrent.atomic.AtomicInteger told = new java.util.concurrent.atomic.AtomicInteger(); static void tell(int n) { if (n != WRIST) throw new Error(); told.incrementAndGet(); } }')
 put('com.vulti.blood.Place', 'class Place { static boolean own; static boolean released(android.content.Context c) { return own; } }')
-put('com.vulti.blood.Main', 'class Main { int asked; boolean can = true; synchronized boolean askNearby() { asked++; return can; } }')
+put('com.vulti.blood.Main', 'class Main { static volatile boolean plain = true; int asked; boolean can = true; synchronized boolean askNearby() { asked++; return can; } }')
 put('com.vulti.blood.WristTest', '''import android.bluetooth.*;
 import java.nio.ByteBuffer;
 import java.util.*;
@@ -169,6 +170,8 @@ public class WristTest {
         // Somebody asks, and the watch app is away: it is called, without the pauses, until its link is there; with a link, nobody is.
         List<String> air = c.m.a.v.log; air.clear(); call(true); is(air.isEmpty(), "nobody is called over a link");
         watch.answers = false; s.watch.close(); state(2 | 4, "away"); Thread.sleep(300);
+        Main.plain = false; Wrist.ask(c, m, new byte[] {6, 2}, new byte[0]); is(air.isEmpty(), "opened by a notice or with something handed to it: nobody is called for the app's coming");
+        Main.plain = true; Wrist.ask(c, m, new byte[] {6, 2}, new byte[0]); is(air.size() == 1, "opened for itself: called"); call(false); air.clear();
         call(true); is(air.equals(List.of("start 6f0b6c0e-3d0a-4f39-9a55-7c1f6a2f9e42")), "called");
         int before = watch.tried.get(); Thread.sleep(1100); is(watch.tried.get() - before >= 3, "looked for at once, and often: " + (watch.tried.get() - before));
         Wrist.ask(c, m, new byte[] {3}, token); is(air.size() == 2, "the near check beside it"); call(false); is(air.size() == 3 && air.get(2).equals("stop"), "no more"); call(false); is(air.size() == 3, "once");
