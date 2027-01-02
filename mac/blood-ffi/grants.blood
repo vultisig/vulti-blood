@@ -1349,6 +1349,27 @@ fn is_save_(h: u64, sealed: [u8]) -> i32 {
     }
 }
 
+/// 1 where the record in `sealed` is one of the activity (a device's uses, Recent), which nothing else in the log hangs on, else 0, and where it does not open. Kept opened
+/// as by `is_save`. For the app in Blood alone: no C name.
+pub fn is_activity(h: u64, sealed: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    is_activity_(h, sealed)
+}
+
+@inline(never)
+fn is_activity_(h: u64, sealed: [u8]) -> i32 {
+    match move std.hot.try_with_box_mut<mac.session.Unlocked, Result<(vault.entry.Entry, bool), vault.Error>>(h, |mut u| try u.session.open_record_cached(sealed)) {
+        .None => mac.held.CLOSED,
+        .Some(.Err(_)) => 0,
+        .Some(.Ok(x)) => {
+            let (e, authored) = move x
+            let yes = authored && actlog.activity.is_record(e.id)
+            mac.wire.wipe(mut e)
+            if yes { 1 } else { 0 }
+        },
+    }
+}
+
 /// Of the save in `sealed`: when it was made, by the clock of the device that made it, 8 bytes, and 1 where it is a change of a login, else 0; nothing if it does not
 /// open. For the app in Blood alone: no C name.
 pub fn save_says(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
