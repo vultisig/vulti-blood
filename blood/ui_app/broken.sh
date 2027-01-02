@@ -88,8 +88,13 @@ a link that lived through the sleep is replaced~app/flow.blood~s/ \&\& f.before 
 an open device is turned away by a locked one~app/core/auto.blood~s/^    h.yes("turn")$//~an open device connects to a locked one
 one that is not open begins where nobody said it may~app/core/auto.blood~s/ || !m.yes("turn") { return false }/ { return false }/~an open device at a locked one: where it says
 one that is not open begins with another device's number~app/core/auto.blood~s/id == 0 || app.beside.number(m, "device") != id.to_u64() ||/id == 0 ||/~an open device at a locked one: where it says
-one that is not open begins for another vault~app/core/auto.blood~s/ || (m.maybe("mark") ?? "") != o.mark { return false }/ { return false }/~an open device at a locked one: where it says
+one that is not open begins for another vault~app/core/auto.blood~s/ || (m.maybe("mark") ?? "") != o.mark { return 0 }/ { return 0 }/~an open device at a locked one: where it says
 one goes on as the guest by another rule~app/core/auto.blood~s/^    if opened(s) || !r.host ||/    if s.open.there() || !r.host ||/~a device whose main vault is not open
+one that is not open exchanges by another rule~app/core/auto.blood~s/^    if s.open.there() \&\& !opened(s) \&\& !m.yes("unlocked") {$/    if false {/~a device whose main vault is not open and a locked one
+one that is not open serves what it has not~app/core/auto.blood~s/^            if opened(s) { serve(mut s, mut r, m)? }/            if s.open.there() { serve(mut s, mut r, m)? }/~a device whose main vault is not open and a locked one
+one that is not open says where the others are by another book~app/core/auto.blood~s/^    if s.open.there() \&\& !opened(s) \&\& s.sharing.auto.book_of == .*{ s.sharing.auto.book.say(mut m, to) } else { \(.*\) }$/    \1/~a device whose main vault is not open and a locked one
+one that is not open forgets where the others say they are~app/core/auto.blood~s/^        if mains(s) is .Some(o) { s.sharing.auto.book.heard(.*$//~a device whose main vault is not open and a locked one
+half a code is heard out by another list~app/core/auto.blood~s/ else if mains(s) is .Some(o) { id_of(o, r.pin) } else { 0 }$/ else { 0 }/~a device whose main vault is not open and a locked one
 a device of the main vault is not let in~app/core/auto.blood~s/^    if s.open.there() \&\& !opened(s) { if mains(s) is .*$//~a device whose main vault is not open
 who may still have a session is asked by another rule~app/core/auto.blood~s/^    if mains(s) is .Some(o) { id_of(o, r.pin) != 0 } else { false }$/    if own(s) is .Some(o) { id_of(o, r.pin) != 0 } else { false }/~a device whose main vault is not open
 whose activity is here is said by another number~app/core/auto.blood~s/^    let .Some(o) = mains(s) else { return \[\] }$/    let .Some(o) = own(s) else { return [] }/~a device whose main vault is not open
