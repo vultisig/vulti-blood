@@ -277,6 +277,8 @@ pub fn Watch.says_first(mut w: Watch, leaving: bool, now: u64) -> bool {
     if !first { w.leaves = 0 } else if w.leaves == 0 { w.leaves = now + 1000; w.at(now + 1000) }
     let waits = first && now < w.leaves
     if !w.phone.is_empty() { w.phone[0].shut = waits }
+    // Out of sight no frame comes, and no `settle` with it: it is handed over here.
+    if waits { while w.phone[0].next_message() is .Some(m) { w.does.push(.Say { bytes: m }) } }
     waits
 }
 /// Whether the watch is being called.
