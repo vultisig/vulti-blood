@@ -721,8 +721,8 @@ pub fn piece_name(t: vault.entry.Totp) -> str {
 }
 
 /// Unlocked: the watch gets its piece of every code, when they changed. `unlocked` and `vault_key`: the open vault, never a decoy; `entries`: all of them,
-/// in the core's frame. `home`: the vault they are of: another in front by now is sent nothing.
-pub fn Phone.give_pieces(mut p: Phone, unlocked: u64, entries: [u8], home: str, vault_key: [u8]) {
+/// in the core's frame. `home`: the vault they are of: another in front by now is sent nothing. `colour`: its colour's name on this phone, by which a watch of several vaults lists it; "": not said.
+pub fn Phone.give_pieces(mut p: Phone, unlocked: u64, entries: [u8], home: str, vault_key: [u8], colour: str = "") {
     if home != p.home { return }
     let .Some(id) = p.connected() else { return }
     let list: Result<Vec<u8>, app.call.Fault> = try { pieces_json(unlocked, entries, id)? }
@@ -730,11 +730,13 @@ pub fn Phone.give_pieces(mut p: Phone, unlocked: u64, entries: [u8], home: str, 
     let json = all
     defer json.zeroize()
     let now = std.crypto.sha256(json).to_vec()
+    now.push_bytes(std.bytes.of_str(colour))
     if std.bytes.eq(now, p.pieces) { return }
     let o = app.link.message("cosign_pieces")
     o.raw("pieces", json)
     if !home.is_empty() { o.text("mark", home) }
     o.bytes("vault_key", vault_key)
+    if !colour.is_empty() { o.text("colour", colour) }
     p.pieces = if p.say(move o) { now } else { [] }
 }
 /// `[{"entry":..,"totp":{..}},..]`. SECRET.

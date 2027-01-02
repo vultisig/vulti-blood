@@ -58,7 +58,7 @@ fn HelpWatch.end(mut h: HelpWatch) { h.helper.wipe(); h.stored.end(); h.side.end
 struct WatchCode { of: str = "", asking: str = "", from: str = "", whole: Option<vault.entry.Totp> = .None }
 fn WatchCode.wipe(mut c: WatchCode) { if std.mem.replace(mut c.whole, .None) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) }; c = WatchCode {} }
 
-@derive(Copy, Eq) struct Given { open: u64 = 0, version: u64 = 0, turns: u64 = 0 }
+@derive(Copy, Eq) struct Given { open: u64 = 0, version: u64 = 0, turns: u64 = 0, colour: u8 = 0 }
 /// What this device asks of its watch, and of another device for it. One or none of each.
 pub struct Wrist {
     adding: Vec<AddWatch> = [], left: Vec<AddWatch> = []
@@ -528,7 +528,7 @@ fn note_helped(mut s: app.App, id: u8) needs { app.device.Disk } {
 /// This device's pieces and what they are of, beside the roster: a locked Get knows its piece and not its entry. And the watch's pieces to the watch.
 fn give_pieces(mut s: app.App) needs { app.device.Disk } {
     if !s.open.there() || s.open.stored.decoy || s.system.watch.phone.is_empty() { return }
-    let of = Given { open: s.open.unlocked, version: s.open.version, turns: s.system.watch.turns }
+    let of = Given { open: s.open.unlocked, version: s.open.version, turns: s.system.watch.turns, colour: s.vaults.active }
     if s.system.wrist.given == of { return }
     s.system.wrist.given = of
     if !app.beside.is_main(s.open.stored) { return }
@@ -546,7 +546,9 @@ fn give_pieces(mut s: app.App) needs { app.device.Disk } {
     }
     let mark = s.system.watch.mark.clone()
     let key = app.keys.public_key(s.open.stored.share) ?? []
-    s.system.watch.phone[0].give_pieces(s.open.unlocked, all, mark, key)
+    // A watch that helps two vaults tells them apart by what this phone shows them in. Not by a name: it is told none.
+    let colour = if s.words.os == .Android && s.vaults.active >= 1 && s.vaults.active <= 8 { app.places.COLOURS[s.vaults.active.to_u64() - 1].clone() } else { "" }
+    s.system.watch.phone[0].give_pieces(s.open.unlocked, all, mark, key, colour)
 }
 fn name_pieces(s: app.App, all: [u8]) -> Option<Vec<(str, str)>> {
     let (h, me) = (s.open.unlocked, s.open.stored.device.to_u64())

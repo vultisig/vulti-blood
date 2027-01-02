@@ -524,6 +524,17 @@ test "an Android phone: its own words, why no watch can be reached ends the addi
         w.slow = false
         helped(mut t, mut w)?
         assert t.a.system.watch.any
+        // It hears the vault's colour with the pieces, once, and again when the person chose another; never on an iPhone.
+        t.a.vaults.active = 3
+        go(mut t, mut w, 3)?
+        let n = w.asked("cosign_pieces")
+        assert w.last("cosign_pieces").maybe("colour") == .Some("blue")
+        go(mut t, mut w, 3)?
+        assert w.asked("cosign_pieces") == n
+        t.a.vaults.active = 8
+        go(mut t, mut w, 3)?
+        assert w.asked("cosign_pieces") == n + 1 && w.last("cosign_pieces").maybe("colour") == .Some("grey")
+        t.a.vaults.active = 0
         locked(mut t, mut w)?
         // The link is being made: it is waited for, and asked as soon as it is there.
         state(mut t, PAIRED | APP_ | SEEKS)
