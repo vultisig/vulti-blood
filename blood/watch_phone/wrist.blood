@@ -121,7 +121,7 @@ fn Stream.wipe(mut s: Stream) { s.buffer.zeroize(); app.call.end(s.session); s.s
 
 /// A code that was given out and not answered yet: the core's initiator, and who may answer it.
 /// `until`: 0 as long as the watch does not have it; `last`: no stream of the watch's keeps it longer.
-struct Offer { sid: str, text: str = "", half: u64, who: Vec<u8>, purpose: u8, until: u64 = 0, last: u64 = 0, home: str }
+struct Offer { sid: str, text: str = "", half: u64, who: Vec<u8>, purpose: u8, until: u64 = 0, last: u64 = 0, home: str, there: bool = false }
 
 /// `pressed`: it has the notice of this press.
 struct Helping { stream: Vec<u8>, id: u8, pin: Vec<u8>, name: str, left: bool = false, pressed: bool = false }
@@ -255,7 +255,7 @@ pub fn Phone.delivered(mut p: Phone, ok: bool, now: u64) {
     // The watch's time begins when it has the offer, and not when this phone made it: on a slow link each answer came too late, was refused, and that
     // filled the link for the next one. Not said to have arrived it may have all the same: then the answer to it alone was lost.
     p.end_asking(now)
-    for o in mut p.offers { if o.purpose == SYNC && o.sid == m.offer { o.until = now + OFFER_WAIT; o.last = now + 2 * OFFER_WAIT } }
+    for o in mut p.offers { if o.purpose == SYNC && o.sid == m.offer { o.until = now + OFFER_WAIT; o.last = now + 2 * OFFER_WAIT; if ok { o.there = true } } }
     // The watch has the question: its time begins. What this phone did before, and the way there, are not taken from it (26.9 takes the way).
     if ok && !m.ask.is_empty() {
         let until = now + p.patience()
@@ -314,8 +314,8 @@ pub fn Phone.active(mut p: Phone, on: bool, now: u64) needs { Own, key_shares.Vc
     if on && !was { p.since = now; p.came = true }
     // While its notice stands the watch's word that it is in front outlives a break of the link: coming to the front is such a break.
     if !on { if !p.asleep { p.fronted = false }; p.held = false; p.miss = if p.unlocking.is_empty() { .Nothing } else { .NoLink } }
-    // The offer that its word brought may have gone with that break, and would keep the next one back for 8 s.
-    if on && !was && p.asleep && p.fronted { p.say_again() }
+    // An offer that went with that break would keep the next one back for 8 s. One that the watch has is used by it as soon as it can.
+    if on && !was && p.asleep && p.fronted && p.offers.any({ o => o.purpose == SYNC && !o.there }) { p.say_again() }
     if on { p.reached(now); return }
     p.unheard = 0
     if !was { return }
@@ -437,7 +437,7 @@ pub fn Phone.heard(mut p: Phone, m: [u8], now: u64) needs { Own, key_shares.Vc }
     p.end_asking(now)
     let id = m[1..HEAD].to_vec()
     match m[0] {
-        2 => { p.held = false; p.came = true; p.fronted = true; p.say_again(); p.reached(now); p.ask_unlock(now) },
+        2 => { p.held = false; p.came = true; if !std.mem.replace(mut p.fronted, true) { p.say_again() }; p.reached(now); p.ask_unlock(now) },
         // "Cancel" on "Be a co-signer"; of one that held an ask: what became of its notice. The word beside it came outside a session: it is for the page alone, and no ask goes
         // more often for it than after a plain no. An older watch has none, and by its time alone one that ran out is told from a no.
         6 => {

@@ -43,6 +43,9 @@ func ok(_ what: String, _ yes: Bool) { checks += 1; if !yes { wrong += 1; print(
     // The press itself tells the phone, before the app is in front; and an offer that came meanwhile is answered in place of a word more.
     m.phase(.background); let q = WatchLink.heres; m.tapped(press(.unlock)); ok("the press says it at once", WatchLink.heres == q + 1)
     CosignWatch.early = true; Called.next = .notice(press(.unlock)); m.phase(.active); await settle(); ok("the early offer is answered", WatchLink.heres == q + 1 && !CosignWatch.early && may() == ["cosign_unlock"])
+    // Three words for one press took the link for six seconds, and the second one brought a second offer.
+    await again(.hand); let once = WatchLink.heres; for _ in 0..<4 { SystemLink.changed?(); m.phase(.inactive); m.phase(.active); await settle() }; ok("its word once", WatchLink.heres == once)
+    m.phase(.background); WatchLink.loses = true; Called.next = .hand; m.phase(.active); await settle(); let lost = WatchLink.heres; try? await Task.sleep(nanoseconds: 500_000_000); await settle(); ok("a lost one is said again", lost == once + 1 && WatchLink.heres == once + 2)
     m.tapped(nil); ok("a notice that names nothing allows nothing", may().isEmpty && m.ended)
     await again(.unsaid); await again(.notice(press(.unlock))); try? await Task.sleep(nanoseconds: 1_200_000_000); ok("an opening before this one decides nothing", may() == ["cosign_unlock"])
 }

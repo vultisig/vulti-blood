@@ -106,7 +106,9 @@ an answer does not end it at once~may.value = may.value.answered~break
 all after a notice~case .notice(let thing): hold(thing)~case .notice: may.value = .all
 not known is as by hand~            may.value = .nothing\n            let n~            may.value = .all\n            let n
 an old opening decides~if openings == n, may.value == .nothing, !ended~if true
-the press says nothing~        if thing != nil, !front.value, system.reachable { system.link.here() }\n~
+the press says nothing~        if thing != nil, !front.value, system.reachable { here() }\n~
+each look says it~guard abs(now - heres) >= 3 else { return }~
+a lost word stays lost~                self?.heres = 0\n~
 an early offer is left~, !engine.answerEarly() {~ {
 someone joins by a tap~        guard may.value == .all else { return nil }\n~
 B

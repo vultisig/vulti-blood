@@ -29,7 +29,7 @@ def change(f, pairs):
     return t
 
 
-shared = at / "apple/Shared/Core"; signer, engine = shared / "Cosigner.swift", shared / "CosignWatch.swift"
+shared = at / "apple/Shared/Core"; signer, engine = shared / "Cosigner.swift", shared / "CosignWatch.swift"; link = shared / "CosignLink.swift"
 LOCKED = 'guard conditions.foreground else { return none("locked") }'
 if signer.read_text().count(LOCKED) != 4: die("CosignAnswer does not ask four times whether the app is in front")
 new = {
@@ -52,14 +52,21 @@ new = {
         ("Conditions(front: hooks.foreground, radio: radio)", "Conditions(front: hooks.foreground, may: hooks.allows, radio: radio)"),
         # After a press the phone's offer may be here before the app is in front. Nothing is done with it then, and it is answered as the app gets there.
         ("        guard let info = try? readOffer(qr: qr), let identity = identity() else { return }\n", """        guard let identity = identity() else { lock.withLock { early = (text, host, Date()) }; return }
-        lock.withLock { early = nil }
         guard let info = try? readOffer(qr: qr) else { return }
 """),
-        ("    /// The phone is there: a session with it is open.\n", """    /// The last offer that came while this app was not in front.
-    private var early: (text: String, from: String, at: Date)?
+        # And one whose answer went with a break of the link is answered again as the link is back. Once at a time.
+        ("        case .sync: await serve(qr, info, identity)\n", """        case .sync:
+            guard lock.withLock({ if answering == text { return false }; answering = text; early = (text, host, Date()); return true }) else { return }
+            await serve(qr, info, identity)
+            lock.withLock { if answering == text { answering = nil } }
+"""),
+        ("                defer { session = ch }\n                return (session, [])\n", "                early = nil\n                defer { session = ch }\n                return (session, [])\n"),
+        ("            Log.net(\"watch: no session: \\(error)\")\n", "            // The phone's no is one: it has another.\n            if case ProtocolError.remote = error { lock.withLock { early = nil } }\n            Log.net(\"watch: no session: \\(error)\")\n"),
+        ("    /// The phone is there: a session with it is open.\n", """    /// The last offer that has no session yet, and the one that is being answered.
+    private var early: (text: String, from: String, at: Date)?, answering: String?
     /// In front now: an offer of the last seconds is answered. True: there was one.
     func answerEarly() -> Bool {
-        let e = lock.withLock { () -> (text: String, from: String, at: Date)? in defer { early = nil }; return early }
+        let e = lock.withLock { early }
         guard let e, abs(e.at.timeIntervalSinceNow) < 8 else { return false }
         Task.detached { await self.offered(e.text, from: e.from) }
         return true
@@ -67,6 +74,7 @@ new = {
 
     /// The phone is there: a session with it is open.
 """)]),
+    link: change(link, [("    func here() { post(.here, Data(count: 16), Data()) { _ in } }\n", "    func here(_ lost: @escaping @Sendable () -> Void = {}) { post(.here, Data(count: 16), Data()) { if $0 != nil { lost() } } }\n")]),
     app: change(app, [("import WatchKit\n", "import UserNotifications\nimport WatchConnectivity\nimport WatchKit\n"),
                       ("    @StateObject private var model = WatchModel()\n", "    @WKApplicationDelegateAdaptor(Called.self) private var called\n    @StateObject private var model = WatchModel.one\n")])
          + (here / "PhoneAsk.swift").read_text() + (here / "Called.swift").read_text(),
@@ -105,12 +113,26 @@ new = {
             }
         }
     }
+    /// The phone is told that this app is in front: once in a while, for each word takes the place of a message on a slow link. Said again if it did not arrive.
+    private var heres = 0.0
+    private func here() {
+        let now = Self.now
+        guard abs(now - heres) >= 3 else { return }
+        heres = now
+        system.link.here { [weak self] in
+            Task { @MainActor in
+                self?.heres = 0
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                self?.reach()
+            }
+        }
+    }
     /// A notice was tapped. One that does not say what for allows nothing.
     func tapped(_ thing: PhoneAsk.Press?) {
         openings += 1; ended = false
         if let thing { hold(thing) } else { may.value = .nothing; ended = true }
         // The phone is told at once, before this app is in front: its offer takes as long as that.
-        if thing != nil, !front.value, system.reachable { system.link.here() }
+        if thing != nil, !front.value, system.reachable { here() }
         reach()
     }
     private func hold(_ thing: PhoneAsk.Press) {
@@ -123,13 +145,14 @@ new = {
     }
 """),
         ("        else if front.value, identity.value != nil, !engine.connected {", "        else if front.value, identity.value != nil, may.value.open(at: Self.now), !engine.connected, !engine.answerEarly() {"),
+        ("!engine.answerEarly() { system.link.here() }\n", "!engine.answerEarly() { here() }\n"),
         ("    private func event(_ e: CosignerServe.Event) {\n", "    private func event(_ e: CosignerServe.Event) {\n        ended = may.value == .nothing\n        if case .refused = e {} else { Called.answered() }\n"),
         ("        return trouble ?? helped ?? (connected", "        return trouble ?? helped ?? (ended ? tr(\"Request ended. Open Vulti again\") : connected"),
         ("connected && !noPasscode && trouble == nil }", "connected && !noPasscode && trouble == nil && !ended }"),
         # Joining is for an app that was opened by hand.
         ("    private func ask(_ phone: String) async -> String? {\n", "    private func ask(_ phone: String) async -> String? {\n        guard may.value == .all else { return nil }\n"),
         ("    private func refresh() {\n", "    private func refresh(leaving: Bool = false) {\n        guard front.value || leaving else { connected = engine.connected; return }\n"),
-        ("        front.value = p != .background\n", "        let was = front.value\n        if !was, p != .background { opening() }\n        front.value = p != .background\n"),
+        ("        front.value = p != .background\n", "        let was = front.value\n        if !was, p != .background { opening() }\n        front.value = p != .background\n        if p == .background { heres = 0 }\n"),
         ("            engine.close()\n            refresh()\n", "            engine.close()\n            refresh(leaving: was)\n"),
         ("        if now != helps { helps = now }\n", "        if now != helps { helps = now }\n        if front.value { Called.helping(now.map(\\.phone)) }\n")]),
 }

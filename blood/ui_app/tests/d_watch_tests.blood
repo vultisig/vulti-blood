@@ -3601,6 +3601,46 @@ test "a phone just started, its watch's app closed: one press calls the watch on
     } catch { e => app.devices_tests.told(e) } }
 }
 
+/// The offers that go out now; each has arrived (1) or has not (0).
+fn offers_out(mut t: app.two_tests.Two, arrives: u8) -> u64 needs { key_shares.Vc } {
+    let n: u64 = 0
+    for _ in 0..8 {
+        let said = false
+        let does = provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } { let _ = t.a.system.watch.settle(true, true, false, t.a.system.watch.now, T0 + 50); t.a.system.watch.wants() }
+        for d in does { if d is .Say { bytes } { said = true; if bytes[0] == 1 { n += 1 }; heard(mut t, app.WATCH_SENT, [arrives]) } }
+        if !said { return n }
+    }
+    n
+}
+
+test "a watch that was pressed gets one offer, however often it says that it is in front; after a break of the link only one that had not arrived goes again" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for lost in [false, true] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let w = Wrist.new()?
+            defer w.end()
+            t.a.words.os = .Ios
+            helped(mut t, mut w)?
+            locked(mut t, mut w)?
+            state(mut t, PAIRED | APP_)
+            w.anew()
+            w.behind = true
+            unlock(mut t)
+            go(mut t, mut w, 2)?
+            assert t.a.system.watch.call_turn(true).is_some() && offers_out(mut t, 1) == 0
+            fronted(mut t)
+            assert offers_out(mut t, if lost { 0 } else { 1 }) == 1
+            if !lost { for _ in 0..3 { fronted(mut t); assert offers_out(mut t, 1) == 0 } }
+            state(mut t, PAIRED | APP_)
+            assert offers_out(mut t, 0) == 0
+            state(mut t, REACH | PAIRED | APP_)
+            assert offers_out(mut t, 1) == (if lost { 1u64 } else { 0 })
+            t.end()
+        }
+    } catch { e => app.devices_tests.told(e) } }
+}
+
 test "ten unlocks one after the other with the watch's app closed: each is one call with one number, though the call wakes the app and it can be reached; one press, one question with that number, and it opens" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.two_tests.two()?
@@ -3618,6 +3658,7 @@ test "ten unlocks one after the other with the watch's app closed: each is one c
             w.behind = true
             let asked = w.asked("cosign_unlock")
             let number: str = ""
+            let offers: u64 = 0
             let (calls, ends): (u64, u64) = (0, 0)
             do(mut t, .AskUnlock)
             for i in 0..40u64 {
@@ -3626,8 +3667,10 @@ test "ten unlocks one after the other with the watch's app closed: each is one c
                 // It comes and goes: three times.
                 if i > 4 + n % 4 && i < 13 + n % 2 { state(mut t, if (i + n) % 4 < 2 { REACH | PAIRED | APP_ } else { PAIRED | APP_ }) }
                 // Coming to the front breaks the link for a moment, right after its word.
-                if i == 14 + n { w.behind = false; fronted(mut t); if n % 2 == 1 { state(mut t, PAIRED | APP_); go(mut t, mut w, 1, 100)?; state(mut t, REACH | PAIRED | APP_) } }
-                if i == 16 + n + n % 2 { assert w.asked("cosign_unlock") == asked + 1 }
+                if i == 14 + n { w.behind = false; offers = w.offers; fronted(mut t); fronted(mut t); if n % 2 == 1 { state(mut t, PAIRED | APP_); go(mut t, mut w, 1, 100)?; state(mut t, REACH | PAIRED | APP_) } }
+                // Its word comes twice or more, and brings one offer.
+                if i == 15 + n { fronted(mut t) }
+                if i == 16 + n + n % 2 { assert w.asked("cosign_unlock") == asked + 1 && w.offers == offers + 1 }
                 go(mut t, mut w, 1, 400)?
                 if t.a.system.watch.call_turn(true) is .Some(x) { if x.is_empty() { ends += 1; assert t.a.open.there() || w.asked("cosign_unlock") > asked } else { calls += 1; number = x.clone() } }
                 if t.a.open.there() && ends == 1 { break }

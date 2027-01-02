@@ -7,7 +7,7 @@ enum IdentityLoader { static func loadOrCreate(_ s: PasscodeKeychain, vaultHere:
 final class PasscodeKeychain: Sendable { init(service: String) {} }
 struct CosignerState { let vaultKey: Data, account: String, names: [UInt8: String]; static func account(_ k: Data) -> String { "a" } }
 final class CosignerStore: @unchecked Sendable { nonisolated(unsafe) static var looks = 0; init(secrets: PasscodeKeychain) {}; func all() -> [CosignerState] { Self.looks += 1; return [CosignerState(vaultKey: Data([1]), account: "a", names: [1: "Ada's iPhone"])] } }
-final class WatchLink: @unchecked Sendable { nonisolated(unsafe) static var heres = 0; func here() { Self.heres += 1 } }
+final class WatchLink: @unchecked Sendable { nonisolated(unsafe) static var heres = 0; nonisolated(unsafe) static var loses = false; func here(_ lost: @escaping @Sendable () -> Void = {}) { Self.heres += 1; if Self.loses { Self.loses = false; lost() } } }
 final class SystemLink: @unchecked Sendable { let link = WatchLink(); nonisolated(unsafe) static var there = false, changed: (@Sendable () -> Void)?; var reachable: Bool { Self.there }; func activate(changed: @escaping @Sendable () -> Void) { Self.changed = changed } }
 struct DeviceRadio {}
 enum CosignerServe { enum Event { case unlocked(asker: UInt8), code(asker: UInt8), refused(asker: UInt8, reason: String) } }
