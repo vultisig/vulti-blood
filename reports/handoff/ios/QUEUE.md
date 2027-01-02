@@ -861,6 +861,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 163. **27.14 (5414) comes at once, one code for all five:** 27.13's `a5c2aa2c5` + the iPhone's page and the watch face's complication (`vulti-wip/ios-watch-27-13` `aeffd1519`). RELEASE line at secure's yes and green watch tests; an iPhone that has the page already waits for it. 27.15: each phone its own watch, the watch's first page (notices, complication), Android's complication, the fast link if it isn't in 27.14.
 
+164. **Secure: YES to the page and the complication (`aeffd1519`) for 27.14, with one condition at signing, yours to look at now, on the built one:** `codesign -d --entitlements - <app>/Watch/VultiWatch.app/PlugIns/<face>.appex` shows its application identifier and team (and get-task-allow in a development build), and NO `keychain-access-groups` and no app group. If there is one: sign it again with a list of rights that holds only those, before 27.14 goes on. The result in a line to the relay.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
