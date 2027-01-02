@@ -42,8 +42,13 @@ tapped() { # as a person does it on Wear OS: the notice, which the watch shows b
 on $WA shell dumpsys battery unplug > /dev/null   # a watch on its charger shows a notice otherwise
 for n in $(seq "${ASKS:-4}"); do w 'input keyevent HOME; sleep 2'; closed "closed-$n"; done
 # Worn, a watch stays unlocked while its face sleeps; an emulator has no wrist and would lock: a locked watch shows nothing, as it should.
-early() { # NAME: the notice at the press of Unlock, before the name and the PIN; tapped then, and the vault opens after them with nothing more to press on the watch
-    h "am force-stop $P"; open_ $PH; w 'input keyevent HOME'; phone open 'see Unlock 60' > /dev/null; t=$(date +%s%N); phone 'tap Unlock' > /dev/null; notice || { wrong "$1: no notice at the press"; on $WA logcat -d -s Vulti | tail -12; return 1; }
+linked() { for _ in $(seq 120); do has "$(on $WA logcat -d -s Vulti)" 'watch link: connected' && return 0; sleep 0.25; done; return 1; }
+early() { # NAME: the phone's app opened: the link, and no notice; then the press of Unlock, before the name and the PIN: the notice; tapped then, and the vault opens after them with nothing more to press on the watch
+    h "am force-stop $P"; open_ $PH; w 'input keyevent HOME'; sleep 2; on $WA logcat -c; t=$(date +%s%N); phone open 'see Unlock 60' > "$S/e-$1" 2>&1 || { wrong "$1: the phone's locked page"; tail -25 "$S/e-$1"; return 1; }
+    linked && right "$1: the link $((($(date +%s%N) - t) / 1000000)) ms after the phone's app was opened" || { wrong "$1: no link before the press"; on $WA logcat -d -s Vulti | tail -12; }
+    sleep 4; has "$(w 'dumpsys notification --noredact')" 'asking to unlock Vulti' && wrong "$1: a notice before the press" || right "$1: no notice before the press"
+    t=$(date +%s%N); phone 'tap Unlock' > "$S/e-$1" 2>&1 || { wrong "$1: Unlock could not be pressed"; tail -25 "$S/e-$1"; return 1; }; say "    $1: the press itself took $((($(date +%s%N) - t) / 1000000)) ms here"
+    notice || { wrong "$1: no notice at the press"; on $WA logcat -d -s Vulti | tail -12; return 1; }
     right "$1: the notice $((($(date +%s%N) - t) / 1000000)) ms after the press, nothing typed yet"; [ "${2:-}" = left ] && return 0
     tapped "$1" || { wrong "$1: not tapped"; return 1; }; phone "field Vault name = $V" 'tap Unlock' > "$S/u-$1" 2>&1; pin 90 && opened "$1"; }
 for n in 1 2 3; do early "early-$n"; done; early early-left left; phone back back > /dev/null; sleep 6; has "$(w 'dumpsys notification --noredact')" 'asking to unlock Vulti' && { wrong "left: the notice stays"; on $WA logcat -d -s Vulti | tail -12; } || right "left: the notice is gone"
