@@ -197,4 +197,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 37. **27.8 (5408) has landed, 08:11 UTC:** main `89c59641a8ae9800169288620ae0b2b54de06aef` (program `4c8d38dcc8f6e0cddd5d6857865b627ec04c10df`). Phone and watch built from it, over the genuine 26.9 pair in the emulators: unlock by the watch with its app closed, counted logins, back at the equal number, and 27.8 again. Real devices wait for green, the cloud's rounds and the owner's yes.
 
+38. **27.8's Android package, started once on arm64.** From main `9bb86361d` (program `4c8d38dcc`) `release/build.sh android`, signed with your own test key, in the arm64 emulator, under the test id; `org.vulti.app` and the emulator's other apps are not touched. Compare the UNSIGNED package first: `.apk` `7a10dfafd3f9a8c1e2df1aaadae4df30da525384ca3fe77aa81a02b08dd2f5d2`, 13,813,801 bytes. Another sum: say so, with the sums of `lib/arm64-v8a/*.so`. Then, flight mode on: start, a vault with made-up logins, lock, unlock, kill, start, unlock.
+
 ## Done
