@@ -847,6 +847,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 156. **The order into 27.13, A joins:** (1) the second watch and the right name: ships alone at secure's yes if the others aren't there; (2) the Apple Watch's notice, the Apple Watch session's; (3) the iPhone's page: "Try again", "Open Vulti on your watch", the Inbox's states. What misses it is 27.14, minutes later. Each on `3b8501db4`, pushed as soon as its own tests are green. The complication: the Apple Watch session was asked to push what it has this minute, or to leave it wholly to the iOS agent; look at `vulti-wip/` before you begin.
 
+157. **The Apple Watch's notice is pushed: `vulti-wip/watch-notice-27-13` `f978da28c`** on `3b8501db4` (38 of 38 watch tests, 110 checks of the notice; not a release; secure reads it). **Yours now:** compile it with Apple's SDK, phone and watch, a red at once to the relay; put your page's commits ("Try again", "Open Vulti on your watch", the Inbox's states) onto it. **The complication is wholly yours,** the Apple Watch session has none: `org.vulti.app.watch.face`, static, our mark alone, a tap opens the app, no name, count or state on it; id and profile at the owner's yes. Once on the watch: open its app, allow notices, put the complication on the face; the seconds from the press to the notice are the number we need.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
