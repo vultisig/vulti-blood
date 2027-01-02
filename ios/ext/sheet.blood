@@ -108,7 +108,7 @@ pub fn turn_sheet(mut s: Sheet, now: u64) needs { app.device.Disk, app.host.Host
     if !s.begun {
         s.begun = true
         // Shared logins make a device ready too: the lookups go over both.
-        s.ready = app.device.Disk.read(app.quick.STORE).is_some() || app.device.Disk.read(app.member.STORE).is_some()
+        s.ready = app.device.Disk.read(app.quick.STORE).is_some() || app.device.Disk.read(app.member.store_now()).is_some()
     }
     s.take_task()
 }

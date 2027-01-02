@@ -68,7 +68,7 @@ fn copy_of(o: app.setup_screens_tests.One) -> app.stored.Stored fails { app.call
 
 /// `x` shows its code, `y` scans it: how each ends.
 fn unlock(mut x: app.setup_screens_tests.One, mut y: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { unlock_as(NAME, mut x, mut y, wire) }
-fn unlock_as(name: str, mut x: app.setup_screens_tests.One, mut y: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+pub fn unlock_as(name: str, mut x: app.setup_screens_tests.One, mut y: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     x.w.send(.AskUnlock)
     assert x.w.type_into("Vault name", name) == ""
     x.w.send(.Submit)

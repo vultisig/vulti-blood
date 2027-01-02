@@ -24,18 +24,40 @@ fn hash_of(host: str, username: str) -> str {
 /// The logins shared with a code, as the open vault last listed them beside itself: hashes alone (`app.auto.keep_shares`).
 fn code_logins() -> Vec<str> needs { app.device.Disk } { if app.beside.kept() is .Some(k) { k.texts("codeLogins") } else { [] } }
 
-/// Of the logins that `asks` name, those that this member gets with a code: from the open vault, or as listed beside it.
+/// Whether the login an ask names is among `known`, by the rule of `app.asks.which`: that host's; for a bare site its only one; for a subdomain the whole
+/// site's (`CodeAsks.isKnown`).
+fn is_known(known: [str], host: str, username: str) -> bool {
+    let h = sites.clean(host)
+    let bare = if h.starts_with("www.") && h[4..h.len()].contains(".") { h[4..h.len()].clone() } else { h.clone() }
+    let site = app.auto.released(bare) ?? bare.clone()
+    let any = [hash_of(h, username), hash_of(bare, username), hash_of(if bare == site { "*.$site" } else { site.clone() }, username)]
+    for k in known { for x in any { if k == x { return true } } }
+    false
+}
+/// The place in the open vault of the login whose code is asked for, shared with `member` ("": with anyone, for an ask that another device passed on).
+/// None: there is none, or it could be several (`CodeAsks.login`).
+fn asked_login(s: App, host: str, username: str, member: str) -> Option<u64> {
+    let (hosts, at): (Vec<str>, Vec<u64>) = ([], [])
+    for i in 0..s.open.contents.entries.len() {
+        let e = s.open.contents.entries[i]
+        if e.deleted || e.retired_at != 0 || e.username != username { continue }
+        if e.totp is .Some(t) { if !t.fixed { hosts.push(e.host.clone()); at.push(i) } }
+    }
+    if at.is_empty() { return .None }
+    let ids = if member.is_empty() { app.shares.given_any(s.open) } else { app.shares.given(s.open, member) }
+    let (of, places): (Vec<str>, Vec<u64>) = ([], [])
+    for k in 0..at.len() { if ids.contains(s.open.contents.entries[at[k]].id) { of.push(hosts[k].clone()); places.push(at[k]) } }
+    .Some(places[app.asks.which(of, host)?])
+}
+/// Of the logins that `asks` name, those that this member gets with a code: from the open vault, or as listed beside it. Each by the host it was asked by.
 fn codes_shared(s: App, member: str, asks: [app.link.In]) -> Vec<(str, str)> needs { app.device.Disk } {
     let out: Vec<(str, str)> = []
     let open = s.open.there()
-    let ids: std.BTreeSet<str> = if open { app.shares.given(s.open, member) } else { std.BTreeSet.new() }
     let known: Vec<str> = if open { [] } else { code_logins() }
     for a in asks {
         let user = a.maybe("username") ?? continue
-        let host = app.browse.site(a.maybe("host") ?? "") ?? continue
-        let yes = known.contains(hash_of(host, user))
-        if open { for e in s.open.contents.entries { if !e.deleted && e.host == host && e.username == user && ids.contains(e.id) { if e.totp is .Some(t) { if !t.fixed { yes = true } } } } }
-        if yes { out.push((host, user)) }
+        let host = app.asks.host_of(a.maybe("host") ?? "") ?? continue
+        if if open { asked_login(s, host, user, member).is_some() } else { is_known(known, host, user) } { out.push((host, user)) }
     }
     out
 }
@@ -106,7 +128,7 @@ fn half_for_ask(mut s: App, p: app.pieces.Piece, ask: str, member: str, agent: s
 fn heard_own_ask(mut s: App, m: app.link.In) -> bool needs { app.device.Disk } {
     if m.t() != "code_ask_fwd" && m.t() != "code_ask_done" { return false }
     let allowed = false
-    if m.t() == "code_ask_fwd" { if app.browse.site(m.maybe("host") ?? "") is .Some(h) { allowed = code_logins().contains(hash_of(h, m.maybe("username") ?? "")) } }
+    if m.t() == "code_ask_fwd" { if app.asks.host_of(m.maybe("host") ?? "") is .Some(h) { allowed = is_known(code_logins(), h, m.maybe("username") ?? "") } }
     let done: Vec<str> = []
     let _ = s.items.asks.heard_own(m, allowed, s.now, mut done)
     halves_done(mut s, done)
@@ -167,16 +189,12 @@ fn member_code(host: str, username: str, theirs: Option<vault.entry.Totp>, reaso
     if !app.device.Keys.person(reason) { return MemberGot { yes: false } }
     if open { return MemberGot { yes: true } }
     let _ = app.brought.refresh()
-    let all = app.quick.find(host)?
-    defer app.quick.wipe(mut all)
-    for f in all {
-        let .Some(mine) = f.totp else { continue }
-        if f.username != username || mine.secret.is_empty() || mine.fixed { continue }
-        let .Some(other) = theirs else { return MemberGot { yes: true, had: true, code: .Some(mine.clone()) } }
-        if mine.piece == 0 { return MemberGot { yes: true, had: true, code: .Some(mine.clone()) } }
-        return MemberGot { yes: true, had: true, code: if other.piece == mine.piece { .None } else { join(mine, other) } }
-    }
-    MemberGot { yes: true }
+    // That login's own: another subdomain of the site may have the same username.
+    let .Some(mine) = app.quick.code_for(host, username)? else { return MemberGot { yes: true } }
+    defer std.text.zeroize(mut mine.secret)
+    let .Some(other) = theirs else { return MemberGot { yes: true, had: true, code: .Some(mine.twin()) } }
+    if mine.piece == 0 { return MemberGot { yes: true, had: true, code: .Some(mine.twin()) } }
+    MemberGot { yes: true, had: true, code: if other.piece == mine.piece || other.piece == 0 { .None } else { join(mine, other) } }
 }
 
 fn got_member_code(mut s: App, id: str, move got: MemberGot, open: bool) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
@@ -188,10 +206,7 @@ fn got_member_code(mut s: App, id: str, move got: MemberGot, open: bool) needs {
     if !g.yes { if here { s.items.member.phase = .Waiting }; return }
     let code: Option<vault.entry.Totp> = .None
     if open {
-        for e in s.open.contents.entries {
-            if e.deleted || e.retired_at != 0 || e.username != p.username || e.host != p.host { continue }
-            if e.totp is .Some(t) { if t.piece == 0 { code = .Some(t.clone()) }; break }
-        }
+        if asked_login(s, p.host, p.username, p.member_id) is .Some(i) { if s.open.contents.entries[i].totp is .Some(t) { if t.piece == 0 { code = .Some(t.clone()) } } }
     } else if g.code is .Some(t) { code = .Some(t.clone()) }
     let .Some(t) = code else { if here { s.items.member.phase = .NoCode }; return }
     if t.piece != 0 {

@@ -18,7 +18,7 @@ fn App.saves_to_owner(s: App) -> bool {
 /// Its own messages. False: it is none of them.
 pub fn with_me_msg(mut s: App, m: app.sharing.Msg) -> bool {
     match m {
-        .AskLeave => if s.sharing.ship.is_some() && s.sheet == .None { s.sheet = .Sharing { sheet: .AskLeave } }
+        .AskLeave => if app.joined.has_theirs(s) && s.sheet == .None { s.sheet = .Sharing { sheet: .AskLeave } }
         .Leave => if s.sheet == (Sheet.Sharing { sheet: .AskLeave }) { s.sheet = .None; s.todo.push(.Sharing { work: .Leave }) }
         .SaveTo { shared } => if s.sharing.to_shared != shared { s.sharing.to_shared = shared; s.todo.push(.Sharing { work: .SaveTo }) }
         .OpenShared { look } => if s.shared_file() is .Some(f) {
@@ -47,12 +47,12 @@ pub fn leave_sharing(mut s: App) needs { app.device.Disk } {
     s.drop_found()
     empty(mut s.fields[GET])
     s.notice = ""
-    s.sharing.ship = app.member.ship()
+    app.joined.look(mut s)
     s.sharing.with_me = .None
     s.sharing.with_me_on = false
     s.sharing.updated = 0
     // One that would not go is said, and is there still.
-    if s.sharing.ship.is_some() { s.error = s.t("Failed") }
+    if app.joined.has_theirs(s) { s.error = s.t("Failed") }
     s.todo.push(.Sharing { work: .Unsynced })
     s.lay_out()
     s.version += 1
@@ -122,13 +122,14 @@ fn shared_mark(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 /// "Shared by <name>", Leave, and when it was last brought up to date.
 fn leave_lines(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    let .Some(x) = s.sharing.ship else { return }
+    let .Some(x) = app.joined.theirs(s) else { return }
     v.col("sharing", ui.Box { max_w: 480.0, gap: 2.0, align: .Center }) { mut v =>
         v.row("who", ui.Box { w: .Hug, gap: 8.0, align: .Center }) { mut v =>
             let t = s.words.with("Shared by {0}", [x.from.clone()])
             app.look.say(mut v, "by", app.look.fit(mut v, t, app.look.font(app.look.CALLOUT, ui.FACE_REGULAR), s.wide(480.0) - 110.0), app.look.CALLOUT, ui.FACE_REGULAR, c.dim)
             say_button(s, mut v, "leave", "Leave", .Danger, true, c, .Sharing { msg: .AskLeave })
         }
+        if s.sharing.apart.is_some() { app.look.wrap(mut v, "aside", s.words.with(app.joined.ASIDE, [x.from.clone()]), app.look.CALLOUT, c.dim) }
         if s.sharing.updated > 0 && !s.sharing.updated_said.is_empty() { app.look.hint(mut v, "at", s.words.with("Updated {0}", [s.sharing.updated_said.clone()]), c) }
     }
 }

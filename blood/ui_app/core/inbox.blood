@@ -228,15 +228,19 @@ pub fn into_log(o: app.session.Open) -> Taken needs { app.device.Disk } fails { 
     Taken { names: mine, hashes, own }
 }
 
-/// The members' saves that wait here, without the vault's mark: into `saves`, and what they are called into `t`.
+/// The members' saves that wait here, without the vault's mark: into `saves`, whose each is into `whose`, and what they are called into `t`.
 const MEMBERS_AT_ONCE: u64 = 16
-pub fn of_members(o: app.session.Open, mut t: Taken, mut saves: Vec<Vec<u8>>, mut came: Vec<u64>, later: Vec<str>) needs { app.device.Disk } fails { app.call.Fault } {
+pub fn of_members(o: app.session.Open, mut t: Taken, mut saves: Vec<Vec<u8>>, mut came: Vec<u64>, mut whose: Vec<str>, later: Vec<str>) needs { app.device.Disk } fails { app.call.Fault } {
     for n in items(app.stored.blob_of_vault(o.stored.vault)?) {
         if is_members(n) != .Some(true) { continue }
         if saves.len() == MEMBERS_AT_ONCE { t.more = true; return }
         let .Some(b) = app.device.Disk.read("$FOLDER/$n.bin") else { continue }
         if !later.is_empty() && later.contains(app.beside.record_id(b[8..])) { continue }
+        // Whose it is stands beside it: where that cannot be read now, it waits.
+        let .Some(said) = app.device.Disk.checked_read("$FOLDER/$n.meta") else { continue }
+        let member = field_of(if said is .Some(x) { json_of(x) } else { .None }, "member")
         saves.push(b[8..].to_vec())
+        whose.push(if is_member_id(member) { member } else { "" })
         let at = app.device.Disk.changed("$FOLDER/$n.bin")
         // Not known: no later than it can be.
         came.push(if at == 0 { std.u64.MAX } else { at })
@@ -586,12 +590,13 @@ pub fn done(hashes: [str]) needs { app.device.Disk } {
 /// These saves are in the vault: gone here, with what lies beside them.
 pub fn drop(names: [str]) needs { app.device.Disk } { for n in names { for end in ["bin", "note", "meta", "notes"] { app.device.Disk.remove("$FOLDER/$n.$end") } } }
 /// The saves that are known to be in the vault go (`dropDone`). How many.
-pub fn drop_done() -> u64 needs { app.device.Disk } {
+pub fn drop_done() -> u64 needs { app.device.Disk } { let log: Option<std.Set<str>> = .None; drop_done_by(mut log) }
+/// `log`: the records of this device's copy of the log, for as long as it is the same (30 ms to read with 10,000 logins).
+pub fn drop_done_by(mut log: Option<std.Set<str>>) -> u64 needs { app.device.Disk } {
     let known = done_list()
     if known.is_empty() { return 0 }
     let gone: Vec<str> = []
     // A member's may be on that list because another device has it, where it waits: it goes once its record is in the vault's log.
-    let log: Option<std.Set<str>> = .None
     for c in carried() {
         if !known.contains(c.hash) { continue }
         if !c.member.is_empty() {

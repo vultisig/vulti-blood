@@ -669,7 +669,9 @@ fn saves(r: &mut Rng, v: &NewVault, n: u64) {
         let Ok(mut b) = sealed else { continue };
         match r.below(12) { 0 => b.truncate(r.below(b.len() as u64) as usize), 1 => { let k = r.below(b.len() as u64) as usize; b[k] ^= 1; } 2 => b.clear(), _ => {} }
         fresh();
-        let ok = v.unlocked.member_save_allowed(b.clone(), all.clone(), s.clone());
+        // No passkey of a member's is taken, as 26.9 has it and the pin has not: of one that opens, a note's Edit alone goes by what else it is.
+        let a_note = save.edit_of.is_some() && save.item.as_ref().is_some_and(|i| i.kind == "note");
+        let ok = v.unlocked.member_save_allowed(b.clone(), all.clone(), s.clone()) && (save.passkey.is_none() || a_note);
         let (e, f) = (F::default().entries(&all).0, frame(&s));
         case("unlocked_vault_member_save_allowed", &[&b, &e, &f], &[object(31)], Some(vec![ok as u8]));
         case("unlocked_vault_accepted_id_of", &[&b], &[object(31)], Some(F::default().s(&v.unlocked.accepted_id_of(b.clone())).0));
