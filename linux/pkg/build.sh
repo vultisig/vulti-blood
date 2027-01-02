@@ -77,6 +77,7 @@ if ! fields=$(cd "$t" && dpkg-shlibdeps ${SYSROOT:+--admindir="$SYSROOT/dpkg" -l
     exit 1
 fi
 needs=$(printf '%s\n' "$fields" | sed -n 's/^shlibs:Depends=//p')
+sh "$here/links.sh" "$arch" "$needs" "$o"/bin/*
 # By the files' lengths, not by what this disk needed for them.
 install -d "$r/DEBIAN"; kb=$(find "$r" -type f ! -path "$r/DEBIAN/*" -printf '%s\n' | awk '{ n += int(($1 + 1023) / 1024) } END { print n }')
 cat > "$r/DEBIAN/control" <<C
@@ -140,4 +141,6 @@ S
 # temporary scripts in the same private build directory.
 mkdir -p "$t/rpmdb"
 rpmbuild -bb --quiet --target "$rpmarch" --define "_buildhost localhost" --define "use_source_date_epoch_as_buildtime 1" --define "clamp_mtime_to_source_date_epoch 1" --define "_binary_filedigest_algorithm 8" --define "_dbpath $t/rpmdb" --define "_tmppath $t" --define "_topdir $t/rpm" --define "_rpmdir $out" --define "_rpmfilename %{NAME}-%{VERSION}.%{ARCH}.rpm" --buildroot "$r" "$t/$name.spec"
+# What the .rpm asks for is found by rpm itself: of a program with packed relocations, a C library that reads them (links.sh).
+[ "$arch" != arm64 ] || rpm -qp --requires "$out/$name-$version.$rpmarch.rpm" 2> /dev/null | grep -q '^libc.so.6(GLIBC_ABI_DT_RELR)' || vb_die "the .rpm asks for no C library that reads packed relocations"
 ls -l "$out"
