@@ -18,6 +18,7 @@
 | Linux app, x86-64 | 395 | 3 | `three-x86-64.diff` |
 | Android app, arm64 | 380 | 5 | `four-arm64.diff` |
 | core, iPhone | 297 | 5 | `five-ios-arm64.diff` |
+| core, Mac | 297 | the same 5 | `five-macos-arm64.diff` |
 
 All were read by the secure session: lengths, capacities, flags and public data; none on a key, a password or a picture's bits. None in seal, xchacha, unlock, pairing, cosign, emergency or std.crypto.
 
