@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""same_code.py THEIRS OURS [--names THEIRS.named OURS.named] [--crypto FILE]      is OURS the library that THEIRS is, machine code for machine code?
+"""same_code.py THEIRS OURS [--names THEIRS.named OURS.named] [--may-differ FILE]      is OURS the library that THEIRS is, machine code for machine code?
 
 THEIRS: the library the Linux release build made. OURS: the same commit's, made elsewhere (a Mac). Two shared arm64 libraries, or two archives (.a) for either processor.
 It says the first of these that is true, and ends with that number:
   0  SAME FILE: every byte.
   0  SAME CODE AND DATA: every section that a phone loads, byte for byte; what differs is named. That is `.comment`, where clang writes its own name: the NDK's Mac build
      calls itself another than its Linux build of the same sources. No phone loads it.
-  4  THE CRYPTOGRAPHY IS THE SAME, other code is not: every function of --crypto's modules has the same instructions and points at the same things. The others are listed.
-     It is not green: who answers for the cryptography reads the list first.
-  1  DIFFERENT: a function of the cryptography differs, is missing, or is there once more. Also where nothing can be said (2: a file that cannot be read).
+  4  WHAT IS HELD IS THE SAME, other code is not: every function has the same instructions and points at the same things, but for some that --may-differ names, which are
+     listed. It is not green: who answers for the cryptography reads the list first.
+  1  DIFFERENT: a function that --may-differ does not name differs, is missing, or is there once more. Also where nothing can be said (2: a file that cannot be read).
 For two shared libraries the third needs --names: the same links with their functions' names left in (release/named-cc); each is first held against its library.
 
 A function is compared by its instructions. Where one holds an address (a call, a page, a page's offset), the address is taken out and what lies there is compared: a function or
@@ -183,18 +183,18 @@ class Linked:
         return out
 
 
-def crypto_of(path):
-    want = [l.split("#")[0].strip() for l in open(path)]; want = [l for l in want if l]
-    if not want: raise Bad(f"{path}: names nothing")
-    return re.compile("|".join(f"(?:{w.removeprefix('? ')})" for w in want)), want
+def may_of(path):
+    """What may differ: nothing, if the file names nothing or there is none."""
+    want = [l.strip() for l in open(path)] if path else []; want = [re.compile(l) for l in want if l and not l.startswith("#")]
+    return lambda name: any(w.search(name) for w in want)
 
 
 def main(argv):
-    names, crypto, files = None, None, []
+    names, may, files = None, None, []
     while argv:
         a = argv.pop(0)
         if a == "--names": names = [argv.pop(0), argv.pop(0)]
-        elif a == "--crypto": crypto = argv.pop(0)
+        elif a == "--may-differ": may = argv.pop(0)
         else: files.append(a)
     if len(files) != 2: print(__doc__); return 2
     a, b = (open(f, "rb").read() for f in files)
@@ -216,7 +216,7 @@ def main(argv):
         la, lb = ea.loaded(), eb.loaded(); odd = sorted(k for k in set(la) | set(lb) if la.get(k) != lb.get(k))
         if not odd and la: print(f"SAME CODE AND DATA: {len(la)} loaded sections; not the same: {', '.join(x['name'] for x, y in zip(ea.sec, eb.sec) if not x['flags'] & 2 and ea.data(x) != eb.data(y)) or 'the tables around them'}"); return 0
         print("sections that differ: " + ", ".join(odd))
-        if not names: print("DIFFERENT: and without --names nothing can be said of the cryptography"); return 1
+        if not names: print("DIFFERENT: and without --names nothing can be said of a function"); return 1
         if ea.machine != AARCH64: raise Bad("a linked library can be compared for arm64 alone")
         na, nb = (Elf(open(f, "rb").read(), f) for f in names)
         for n, l, f in ((na, la, names[0]), (nb, lb, names[1])):
@@ -224,20 +224,13 @@ def main(argv):
         fa, fb = Linked(na).functions(), Linked(nb).functions()
     missing, more = sorted(set(fa) - set(fb)), sorted(set(fb) - set(fa)); differ = sorted(k for k in set(fa) & set(fb) if fa[k] != fb[k])
     print(f"{len(fa):,} functions and {len(fb):,}: {len(differ):,} differ, {len(missing):,} missing, {len(more):,} more")
-    if not crypto: print("DIFFERENT: and --crypto was not given"); return 1
-    is_crypto, want = crypto_of(crypto); all_ = set(fa) | set(fb)
-    for w in want:
-        # A module that no function is of would be green for nothing.
-        if any(re.search(w.removeprefix("? "), k) for k in all_): continue
-        if w.startswith("? "): print(f"no function is of {w[2:]}"); continue
-        print(f"DIFFERENT: no function is of {w} ({crypto}): the list is not this library's"); return 1
-    bad = [(w, k) for w, l in (("differs", differ), ("missing", missing), ("more", more)) for k in l if is_crypto.search(k)]
-    n = sum(1 for k in fa if is_crypto.search(k))
+    may = may_of(may); bad = [(w, k) for w, l in (("differs", differ), ("missing", missing), ("more", more)) for k in l if not may(k)]; n = sum(1 for k in fa if not may(k))
     for w, k in bad: print(f"  {w}: {k}")
-    if bad: print(f"DIFFERENT: {len(bad):,} functions of the cryptography, of {n:,}"); return 1
-    for w, l in (("differs", differ), ("missing", missing), ("more", more)):
-        for k in l: print(f"  not cryptography, {w}: {k}")
-    print(f"THE CRYPTOGRAPHY IS THE SAME, {n:,} functions; other code is not: {len(differ) + len(missing) + len(more):,}"); return 4
+    if bad: print(f"DIFFERENT: {len(bad):,} functions that are held, of {n:,}"); return 1
+    left = [(w, k) for w, l in (("differs", differ), ("missing", missing), ("more", more)) for k in l]
+    if not left: print("DIFFERENT: no function differs, and the sections do: what differs lies outside them"); return 1
+    for w, k in left: print(f"  may differ, {w}: {k}")
+    print(f"WHAT IS HELD IS THE SAME, {n:,} functions; other code is not: {len(left):,}"); return 4
 
 
 if __name__ == "__main__":

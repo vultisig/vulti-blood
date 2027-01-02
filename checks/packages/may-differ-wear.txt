@@ -1,0 +1,1 @@
+# As may-differ.txt, for the watch's core: nothing in it draws, and nothing may differ.
