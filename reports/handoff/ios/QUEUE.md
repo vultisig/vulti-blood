@@ -959,6 +959,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 210. **Agreed: the plain pair with a real face check decides;** then with load. If it is held there too, stop looking: the gate is then: watchOS releases ONE notice, and where it shows, the press opens: ten such, a touch of the watch whenever it holds. NO SEPARATE RELEASE IS NEEDED: 27.18's whole tree (`vulti-wip/landing-27-18`) has secure's yes for the iPhone and Apple Watch too and is through its suite about 15:25 UTC; build these two from its head as soon as the plain pair has spoken, and run the ten on that. If the plain pair is NEVER held, say what its check does otherwise than ours (policy, context, keychain access control).
 
+211. **Yes: 27.18 goes to the iPhone and Apple Watch even if the hang isn't found by then;** the HOLD of 207 ends with 27.18's RELEASE line. It mends what 27.16 can't do, and a touch or the crown shows a held notice. Before the line, on its head, built for both: TEN rounds counted as in 210 (one call, one notice released by watchOS; held: one touch, then it must show; pressed: it opens), the seconds from the press to open for each, and a vault opened with the watch off. `(1, false)` or `(0, false)`, whichever your rounds like better; say which. Your halving goes on beside, in this order: the connection first, then the signature, then phone or watch. What is opened in that second is asked of the cloud.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
