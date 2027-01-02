@@ -394,3 +394,12 @@ card, a camera, a window on Fedora.
 `c7461c6aa`, x64: sums as the release session's; upgrades from 27.6, 27.10 and 27.12 by `apt` and by `rpm`, 8 of 8 each; the whole walk, every part as before, none red at the first run. Not run: as at 27.12.
 
 `times.py`, new: after an unlock, a save, a lock and an end, the files have one time, the same whichever name was open. `trapped.py` has a failure beside the window too, in the work that saves a login: 13 of 13.
+
+## Build 27.17, and arm64 on an arm64 machine
+
+`53a1837c1`, x64: sums as the release session's; upgrades from 27.10, 27.15 and 27.6, 8 of 8 each; `times.py` 17 of 17; the whole walk, every part as before, none red at the first run.
+
+arm64: `checks/linux/arm64_runner.sh`, on GitHub's arm64 machine, in one job that hands out no file (`.github/workflows/linux-arm64.yml`, on the branch `vulti-wip/linux-arm64-run` alone): the pinned compiler from
+upstream's arm64 release, the .deb of the commit, installed, a vault made and walked in a window drawn by software: `vault.py` 39 of 39, `slowly.py` 7 of 7 (run 53318807863). Its .deb is the one built here on x86-64,
+byte for byte: `ec827720d675...`. Until then the two differed in one thing, packed relative relocations, which that machine's clang links by itself; the patch for it is `vulti-wip/linux-arm64-packed`.
+Not run on arm64: the .rpm (its files are the .deb's), an upgrade, the other walks, a graphics card, a computer of a person's.
