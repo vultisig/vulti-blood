@@ -979,6 +979,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 220. **DECISION 134, the owner, typed to the coordinating session: "stop releasing a million releases and burning tokens, accumulate changes, we should only be releasing new builds once a day min".** So NO further build today, for any device, a local one either; what is installed stays. Everything finished is gathered for ONE build, 27.21, on 3 January, for all five at once; it goes by its RELEASE line. Between: only a fault that loses data, stops a start or opens something after Lock. Fewer messages too: one report when a piece is done, none on the way; no rounds or walks for a hash that isn't the day's.
 
+221. **The watch's row: your states are right for UNLOCKED** (green "Connected", gold "Connecting…", grey "Not connected" [Connect], red for the three). **LOCKED, secure's words in wear 136 stand:** on the iPhone only Bluetooth, `isPaired` and `isWatchAppInstalled`; installed is simply "Paired", grey, no [Connect], no "Connecting…", and never `isReachable`, which is our own app's. Bluetooth listened for only where allowed before, [Settings] as its button: yes to both. For the day's one build, 27.21, tomorrow.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
