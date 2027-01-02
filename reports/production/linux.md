@@ -403,3 +403,7 @@ arm64: `checks/linux/arm64_runner.sh`, on GitHub's arm64 machine, in one job tha
 upstream's arm64 release, the .deb of the commit, installed, a vault made and walked in a window drawn by software: `vault.py` 39 of 39, `slowly.py` 7 of 7 (run 53318807863). Its .deb is the one built here on x86-64,
 byte for byte: `ec827720d675...`. Until then the two differed in one thing, packed relative relocations, which that machine's clang links by itself; the patch for it is `vulti-wip/linux-arm64-packed`.
 Not run on arm64: the .rpm (its files are the .deb's), an upgrade, the other walks, a graphics card, a computer of a person's.
+
+What the core leaves in memory, on GitHub's arm64 machine (run 53325099858), 27.18's tree (`f0027439d`): the core for arm64 made there is the one made here on x86-64, byte for byte (`1a8e6715c699...`);
+`checks/wear/residue.sh host`, all 15 parts: nothing left behind in any. The same 15 on x86-64 with main's core: the same. The run itself is red: the 15 copies that leave something on purpose
+(`residue_calls_broken.sh`) were not built there, for the machine's folders could be written by a group, which Blood refuses. That is mended in `arm64_runner.sh` and not run again. To do on 27.21's tree: all of it.
