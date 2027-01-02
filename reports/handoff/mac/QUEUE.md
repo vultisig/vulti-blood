@@ -1850,6 +1850,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 235. **27.13's base now: `e39864754e7bdccaf11eccee756b09bd7e3d7f9a`** (`vulti-wip/landing-27-13`, not a release): the Apple Watch's notice is in, secure's yes. Nobody need move his commits: push what you have on `3b8501db4`, A joins it. The second watch is the one thing 27.13 waits for; compile the base beside.
 
+236. **BUILD 27.13 now, don't install yet: `a5c2aa2c5f20eca8db2af0c0f2a308e44e0e27c6`** (`vulti-wip/landing-27-13`, 5413): the closed watch's notice, several watches, the right name, "Scan code", the watch's time. The joined tree's watch tests run; the RELEASE line follows at their green.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
