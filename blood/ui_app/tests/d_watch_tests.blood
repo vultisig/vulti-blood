@@ -5640,3 +5640,168 @@ test "a watch is asked nothing and named nowhere while a check is not passed, ne
         }
     } catch { e => app.devices_tests.told(e) } }
 }
+
+// --------------------------------------------- after a change of the keys: an unlock with each name
+
+/// The same as `keys`, and the new key's code is kept: the vault opens with it later.
+fn new_code(mut t: app.two_tests.Two, mut w: Wrist) -> u64 needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    do(mut t, .System { msg: .NewKeys })
+    go(mut t, mut w, 4)?
+    assert t.a.screen == .EmergencyPicture && !t.a.open.there()
+    let new = mac.emergency.read_back_for_tests(t.a.alone.picture)?
+    let key = mac.emergency.read_back_for_tests(t.a.alone.picture)?
+    t.a.show_picture(app.key_pictures_tests.grey(24))
+    for _ in 0..2 { t.a.copy_saved("") }
+    do(mut t, .ToCheck)
+    provide { app.device.Memory(t.da), app.device.Guarded(t.ka), app.link.Wire(t.wire, "Mac A") } { app.checked(mut t.a, new, true)? }
+    go(mut t, mut w, 1)?
+    go(mut t, mut w, 12)?
+    key
+}
+fn sent_since(w: Wrist, from: u64) -> str {
+    let all = ""
+    for i in from..w.got.len() {
+        let t = w.got[i].t()
+        if t == "cosign_pieces" { continue }
+        all.push(" $t")
+        if t == "cosign_unlock" {
+            let m = app.link.In { fields: w.got[i].fields.clone() }
+            m.set("id", "0"); m.set("challenge", "0"); m.set("of", "0"); m.set("mark", "0")
+            all.push("=${vault.text.of_bytes(m.whole()) ?? "?"}")
+        }
+    }
+    all
+}
+/// State a: not set up again; b: by the quiet run; c: two changes. Way 0: in front; 1: closed, holds the link; 2: away. What an unlock shows and sends, and what comes after an opening by the key.
+fn after_keys(name: str, kind_: u8, way: u8, os: app.os.Os) -> (str, str) needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let t = app.two_tests.two()?
+    errdefer app.two_tests.Two.end(move t)
+    let w = Wrist.new()?
+    defer w.end()
+    t.a.words.os = os
+    helped(mut t, mut w)?
+    let was = kept(t)[0].epoch
+    if kind_ != 1 { state(mut t, PAIRED | APP_) }
+    let key = new_code(mut t, mut w)?
+    t.a.screen = .Unlocked
+    t.a.sheet = .None
+    if kind_ == 2 { app.call.end(key); key = new_code(mut t, mut w)?; t.a.screen = .Unlocked; t.a.sheet = .None }
+    assert epochs(t) == (if kind_ == 1 { "6:${was + 1} " } else { "6:$was " })
+    locked(mut t, mut w)?
+    t.a.system.watch.notices = []
+    state(mut t, if way == 0 { REACH | PAIRED | APP_ } else { PAIRED | APP_ })
+    go(mut t, mut w, 4, 300)?
+    w.mute = way == 1
+    let (from, all) = (w.got.len(), "")
+    do(mut t, .AskUnlock)
+    t.a.typed[app.NAME].set(name)
+    do(mut t, .Submit)
+    for i in 0..140u64 {
+        if way == 1 && i == 6 { state(mut t, REACH | PAIRED | APP_); kind(mut t, 7) }
+        go(mut t, mut w, 1, if i < 12 { 250 } else { 1000 })?
+        let one = if t.a.open.there() { "open" } else { "${line(t.a)} | ${seen(mut t.a)}" }
+        all = "$all\n$i ${t.a.system.watch.called()} ${sent_since(w, from)} $one"
+        if t.a.open.there() { break }
+    }
+    all = std.text.join(all.split(name), "NAME")
+    if t.a.open.there() {
+        assert t.a.open.stored.decoy == (name != NAME)
+        do(mut t, .Lock)
+    } else { do(mut t, .Done) }
+    go(mut t, mut w, 4, 300)?
+    assert t.a.screen == .Locked
+    // By the key of the vault, the same for both names.
+    let from = w.got.len()
+    do(mut t, .Scan)
+    provide { app.device.Memory(t.da), app.device.Guarded(t.ka), app.link.Wire(t.wire, "Mac A") } { app.key_read(mut t.a, key, true)? }
+    go(mut t, mut w, 1)?
+    t.a.typed[app.NAME].set(name)
+    do(mut t, .Submit)
+    let later = ""
+    for i in 0..8u64 {
+        go(mut t, mut w, 1, 200)?
+        let offer = match app.system.watch_offer(t.a) { .Nothing => "nothing", .First => "first", .Again => "again" }
+        later = "$later\n$i ${t.a.screen.kind()} offer $offer ${sent_since(w, from)} ${if t.a.screen == .Unlocked { "" } else { seen(mut t.a) }}"
+    }
+    assert t.a.open.there() && t.a.open.stored.decoy == (name != NAME)
+    later = "$later\n${devices(mut t)}"
+    t.end()
+    (all, std.text.join(later.split(name), "NAME"))
+}
+fn apart(one: str, other: str, what: str) -> u64 needs { std.sys.Stdio } {
+    let (a, b) = (one.split("\n"), other.split("\n"))
+    let n: u64 = 0
+    for i in 0..std.num.max(a.len(), b.len()) {
+        let (x, y) = (if i < a.len() { a[i].clone() } else { "-" }, if i < b.len() { b[i].clone() } else { "-" })
+        if x != y { n += 1; if n <= 4 { std.sys.Stdio.eprintln("$what\n  1: $x\n  2: $y") } }
+    }
+    std.sys.Stdio.eprintln("$what: $n of ${a.len()} lines differ")
+    n
+}
+@timeout(ms: 1800000)
+test "after a change of the keys an unlock's page and its offer go the same way whichever name was given" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wrong: u64 = 0
+        for os in [app.os.Os.Android, .Ios] { for kind_ in [1u8, 0, 2] { for way in [0u8, 1, 2] {
+            let (one, later) = after_keys(NAME, kind_, way, os)?
+            let (two, then) = after_keys("some other name", kind_, way, os)?
+            let what = "android ${os == .Android} state $kind_ way $way"
+            wrong += apart(one, two, "$what unlock")
+            if kind_ != 0 || way != 0 { wrong += apart(later, then, "$what after") }
+        } } }
+        assert wrong == 0
+    } catch { e => app.devices_tests.told(e) } }
+}
+/// The person's check can't be passed here: after the name there is a way on, or a word.
+test "a check that can't be passed after the name leaves a way to the picture key, or says so" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wrong: u64 = 0
+        for os in [app.os.Os.Android, .Ios, .Windows, .Mac, .Linux] { for watch_ in [true, false] { for name in [NAME, "some other name"] {
+            let t = app.two_tests.two()?
+            errdefer app.two_tests.Two.end(move t)
+            let w = Wrist.new()?
+            defer w.end()
+            t.a.words.os = if watch_ { .Android } else { os }
+            if watch_ { helped(mut t, mut w)? }
+            t.a.words.os = os
+            locked(mut t, mut w)?
+            says(t, false)
+            do(mut t, .AskUnlock)
+            if t.a.screen == (app.Screen.VaultName { create: false }) { t.a.typed[app.NAME].set(name); do(mut t, .Submit) }
+            go(mut t, mut w, 6, 300)?
+            if t.a.screen == .Locked && t.a.error.is_empty() { wrong += 1 }
+            t.end()
+        } } }
+        assert wrong == 0
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "after a change of the keys one vault's ask is the same whichever name was given" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Android
+        helped(mut t, mut w)?
+        let key = new_code(mut t, mut w)?
+        app.call.end(key)
+        t.a.screen = .Unlocked
+        t.a.sheet = .None
+        let asks: Vec<str> = []
+        for name in [NAME, "some other name", NAME, "some other name"] {
+            locked(mut t, mut w)?
+            t.a.system.watch.notices = []
+            do(mut t, .AskUnlock)
+            t.a.typed[app.NAME].set(name)
+            do(mut t, .Submit)
+            go(mut t, mut w, 12, 300)?
+            assert t.a.open.there() && t.a.open.stored.decoy == (name != NAME)
+            let m = w.last("cosign_unlock")
+            m.set("id", "0"); m.set("challenge", "0"); m.set("of", "0")
+            asks.push(vault.text.of_bytes(m.whole()) ?? "")
+        }
+        assert asks[0] == asks[1] && asks[1] == asks[2] && asks[2] == asks[3] && asks[0].contains("mark")
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
