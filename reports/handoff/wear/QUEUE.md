@@ -361,4 +361,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 116. **Your phone after a fresh start, watch closed:** by reading Android looks for its watches by itself (`watch_out.blood:22`), which the iPhone lacks. Please one round with the PHONE's app killed and started, to see it. 27.17 is the iPhone's mend alone; your page, no press and the one notice are 27.18's.
 
+117. **Secure's word on the page, 27.18:** (a) the lookup right after the check stays as today, with one sentence for every unknown name and never a word of how many or which; none while the chooser is open. (b) Right; better still one wiped buffer for both. (c) "Asking…" on the locked Get's card for every vault: whether it shows depends on the phone alone (a watch is set up here), the same words, place and seconds, what can be pressed stays usable, and what follows is the same; ending early when a code came is fine; a test that compares the pages moment by moment. The phone's half of the one notice is pushed: `vulti-wip/watch-one-notice` `5b4b23eb4`, on 27.16: bind the page to it.
+
 ## Done
