@@ -321,4 +321,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 98. **Facts on what each system allows are in `ux.md`; the local Android agent's list of settings and what each button opens (the relay's answer to 178/93): please commit it as `reports/watch/systems.md`.** So: the Apple pair keeps one press with the watch app closed, and none with it open. "Install" leads nowhere until the app is in the store: until then the line says "Install Vulti on your watch" with [Picture key] and no Install button. The one press is looked at on a real Wear OS picture by the Wear session if it has one.
 
+99. **Decided (131), the owner's yes: Google's `play-services-wearable` as a doorbell alone,** an empty message that wakes the closed watch app, nothing else of it. The Wear session builds it for 27.16, both halves; it touches the phone's shell and the watch's manifest: keep off those until its hash is here. What it can't be tried on there is the real pair: the first unlock after an hour's rest, screen off, goes into your walk.
+
 ## Done
