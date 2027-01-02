@@ -295,7 +295,8 @@ fn App.show_code(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.
     s.check_person(s.t("Unlock vault"), "", .ShowCode { name: n.clone() })
 }
 
-fn App.show_code_of(mut s: App, n: str) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+fn App.show_code_of(mut s: App, n: str) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc, app.host.Host } fails { app.call.Fault } {
+    hold_name(mut s, n)
     let f = app.stored.find(n)?
     let .Some(v) = move f.vault else {
         app.call.end(f.slot)
@@ -305,7 +306,7 @@ fn App.show_code_of(mut s: App, n: str) needs { app.device.Disk, app.device.Keys
         return
     }
     s.flow.stored = v
-    if app.system.ask_watch(mut s, n)? { return }
+    if app.system.ask_watch(mut s)? { return }
     s.offer(app.pair.UNLOCK)?
     s.screen = .Hosting
 }
@@ -458,11 +459,13 @@ pub fn App.check_holds(s: App, key: bool) -> bool {
 }
 
 /// The person has answered it.
-pub fn App.after_check(mut s: App, yes: bool, move then: app.sharing.Then) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+pub fn App.after_check(mut s: App, yes: bool, move then: app.sharing.Then) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, key_shares.Vc, app.host.Host } fails { app.call.Fault } {
     // No run has begun for it: a no leaves the page as it is.
     if then is .Csv { opening } { if yes { app.sharing.csv_go_on(mut s, opening) }; return }
     // Over an open vault what fails is said on the page it began on.
     if s.open.there() { s.rest() }
+    // An unlock waits on a page of its own, with the name kept as core/held_name.blood has it: the same page for every name.
+    if !yes && !s.open.there() && then is .ShowCode { .. } { if move then is .ShowCode { name } { let n = move name; defer std.text.zeroize(mut n); not_passed(mut s, n) }; return }
     // The name that was typed stays for another try.
     if !yes { if then is .PairBackup { s.clear_backup() }; if !(then is .Rename { .. }) { s.stop() }; s.rest(); app.sharing.drop_then(move then); return }
     let went: Result<(), app.call.Fault> = try s.run_after(move then)
@@ -471,7 +474,7 @@ pub fn App.after_check(mut s: App, yes: bool, move then: app.sharing.Then) needs
     if went is .Err(e) { fail e.clone() }
 }
 
-fn App.run_after(mut s: App, move then: app.sharing.Then) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+fn App.run_after(mut s: App, move then: app.sharing.Then) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, key_shares.Vc, app.host.Host } fails { app.call.Fault } {
     match move then {
         .AddDevice { name, decoy } => { let n = move name; defer std.text.zeroize(mut n); s.add_go_on(n, move decoy)? }
         .PairBackup => {

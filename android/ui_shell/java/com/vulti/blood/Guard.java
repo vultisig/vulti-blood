@@ -42,6 +42,7 @@ public final class Guard extends BroadcastReceiver {
             @Override public void onReceive(Context x, Intent i) {
                 // The person unlocked it: so it was locked, however short.
                 if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) { if (x.getSystemService(KeyguardManager.class).isDeviceSecure()) Phone.tell(Phone.LOCKED); return; }
+                Phone.tell(Phone.DARK);
                 // The lock may come some seconds after the screen went dark, by the person's own setting.
                 for (long ms : new long[] {0, 1_000, 6_000, 31_000}) main.postDelayed(() -> look(x), ms);
             }

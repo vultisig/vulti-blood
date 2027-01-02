@@ -4,36 +4,53 @@
 /// What the iPhone's app says over WatchConnectivity when a person asks there and this app is not in front. It is not sealed, so nothing secret is in it and no name of a
 /// login, and it allows nothing: it only makes the notice. What the watch gives, it gives in the sealed session, after the tap, with every check as before.
 struct PhoneAsk: Sendable, Equatable {
-    enum Thing: String, Sendable { case unlock, code }
+    enum Thing: String, Sendable {
+        case unlock, code
+        /// So long the phone asks for it from its press (SEEK and CALLED_APPLE, d_watch.blood), and so long its one notice stands.
+        var stands: Double { self == .unlock ? 120 : 40 }
+    }
     let id: String, thing: Thing
+    /// What is left of that.
+    var left = 0.0
     /// What a press on the notice says yes to: that thing, for that one ask. The phone repeats the number in its sealed question.
     struct Press: Sendable, Equatable { let thing: Thing, id: String }
     var press: Press { Press(thing: thing, id: id) }
-    /// So long the phone holds its ask. An older one shows nothing: nobody waits for it any more.
+    /// An ask that was so long on its way shows nothing; and so long a press is good for its question.
     static let holds = 30.0
 
     /// Nil: no ask, or one that is over. `now`: seconds since 1970, as `at`.
     static func read(_ m: [String: Any], now: Double) -> PhoneAsk? {
         guard m["t"] as? String == "asks", let id = id(m), let thing = (m["for"] as? String).flatMap(Thing.init), let at = m["at"] as? Double,
               at.isFinite, now - at <= holds, at - now <= 5 else { return nil }
-        return PhoneAsk(id: id, thing: thing)
+        return PhoneAsk(id: id, thing: thing, left: thing.stands - max(0, now - at))
     }
     /// The phone's ask of that number was answered, cancelled, or given up.
     static func over(_ m: [String: Any]) -> String? { m["t"] as? String == "over" ? id(m) : nil }
     private static func id(_ m: [String: Any]) -> String? { (m["id"] as? String).flatMap { (1...64).contains($0.utf8.count) ? $0 : nil } }
 
     /// Who has the phone could ask until somebody taps to be left alone. Three notices within ten minutes: none for five minutes. Three more after that: none for an hour,
-    /// and so each time, until the watch has given an answer or the app was opened by hand. Never for good.
+    /// and so each time, until the watch has given an answer, the app was opened by hand, or a day went by. Never for good.
     struct Pace: Equatable {
         static let most = 3, within = 600.0, short = 300.0, long = 3600.0
         /// When the last ones were shown; until when there is none, 0: there may be; and how often that was so.
         var shown: [Double] = [], until = 0.0, silences = 0
+        /// The same before the last one, and how many in a row the phone took back.
+        struct Before: Equatable { var shown: [Double], until: Double, silences: Int }
+        var before: Before?, back = 0
+        /// The phone took the last one back within its time, and nobody had tapped it: that is nobody's silence. Each third in a row counts.
+        mutating func tookBack() {
+            back += 1
+            if back % Self.most != 0, let b = before { shown = b.shown; until = b.until; silences = b.silences }
+            before = nil
+        }
         /// One more, at `now`? Counted if so, whatever becomes of it.
         mutating func takes(_ now: Double) -> Bool {
             // A clock that was set back makes no silence longer than it is.
             until = min(until, now + (silences > 1 ? Self.long : Self.short))
             if now < until { return false }
-            until = 0
+            // A day after the last silence the next one is short again.
+            if until > 0, now - until >= 86400 { silences = 0 }
+            before = Before(shown: shown, until: until, silences: silences)
             shown = shown.map { min($0, now) }.filter { now - $0 < Self.within } + [now]
             if shown.count >= Self.most { shown = []; silences += 1; until = now + (silences > 1 ? Self.long : Self.short) }
             return true

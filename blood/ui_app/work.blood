@@ -74,6 +74,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     s.now = app.device.Now.seconds()
     // A clock that was set back would have it count again later.
     if s.now < s.check_at { s.check_over() }
+    name_round(mut s)
     let waits: Vec<Do> = []
     s.copied_all = false
     if app.dates.tell(s.words.book, s.now) { s.version += 1 }
@@ -118,6 +119,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     s.hand_out()
     s.gather()
     s.hear()
+    name_round(mut s)
     // What a job just brought to say to the other devices, a code that is asked for first of all, goes now: the sessions were looked at before it, and the next turn may be long.
     if s.has_word() && !s.saving() && !s.own.wait && !s.locks_next() { s.pass_codes(); s.pass_own() }
     for f in move std.mem.replace(mut s.left, []) {
@@ -390,6 +392,7 @@ fn App.kind_after_lock(mut s: App) needs { app.Worker } {
 /// Locks now. Nothing holds it up: no answer that is missing, no disk that is full.
 pub fn App.lock(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     // Asked for twice in one turn: it is locked.
+    drop_name(mut s)
     if !s.open.there() { s.check_over(); s.end_found(); s.leave_unlock(); return }
     // One that waited in its turn has waited enough.
     s.patience = if s.lock_from != 0 && s.now >= s.lock_from + LOCK_WAITS { 0 } else { LOOKS }
@@ -688,8 +691,8 @@ fn checked(mut s: App, key: u64, picture: bool) needs { app.device.Disk, app.dev
     s.finish_creation()
 }
 
-fn open_vault(mut s: App) fails { app.call.Fault } {
-    let name = s.typed[NAME].text()
+fn open_vault(mut s: App) needs { app.host.Host } fails { app.call.Fault } {
+    let name = name_taken(mut s) ?? s.typed[NAME].text()
     defer std.text.zeroize(mut name)
     let n = app.keys.normal(name) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "invalid vault name" } }
     let reason = s.words.with("Open {0}?", [n.clone()])

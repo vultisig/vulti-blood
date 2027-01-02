@@ -63,10 +63,10 @@ test "home: with no vault Scan and Add vault; with one Unlock, and no Add vault"
     w.s.has_main = true
     w.s.main_one = true
     let u = seen(mut w)
-    assert has(u, "AXButton Unlock") && has(u, "AXStaticText Needs your key") && !has(u, "AXButton Add vault")
-    // Unlock of a one-device vault asks for its key, not its name.
-    assert w.press("Unlock") == "" && w.s.screen == .KeyOpen
-    assert has(seen(mut w), "AXHeading Open with your key")
+    assert has(u, "AXButton Unlock") && !u.contains("Needs") && !has(u, "AXButton Add vault")
+    // Unlock of a one-device vault asks for its name, as that of any other; its key comes after the check.
+    assert w.press("Unlock") == "" && w.s.screen == (app.Screen.VaultName { create: false })
+    assert has(seen(mut w), "AXHeading Unlock vault")
 }
 
 test "add a vault: a setup, the name twice, and never the name in the tree" {

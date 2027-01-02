@@ -214,8 +214,8 @@ try:
         one.run((scripts / "blood/ui_app/scripts/second.txt").read_text())
         one.run(f"""
 wait	locked	8
-press	Unlock
-wait	keyopen	3
+press	Scan
+wait	scanning	3
 drop	/x/picture.png
 wait	emergencyopen	20
 type	Vault name	{V}

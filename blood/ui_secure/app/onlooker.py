@@ -131,7 +131,7 @@ def walk(d, script, called, link, looks, seen=None, holds=False, both=None):
     return out
 
 save = lambda site, p: f"nav\tadd\ntype\t#0\t{site}\ntype\t#1\tzed\ntype\t#2\t{p}\npress\tSave"
-ALONE = "wait\tlocked\t8\npress\tUnlock\nwait\tkeyopen\t3\ndrop\tpicture.png\nwait\temergencyopen\t20\ntype\tVault name\t{name}\npress\tOpen\nwait\tunlocked\t10  <- open"
+ALONE = "wait\tlocked\t8\npress\tScan\nwait\tscanning\t3\ndrop\tpicture.png\nwait\temergencyopen\t20\ntype\tVault name\t{name}\npress\tOpen\nwait\tunlocked\t10  <- open"
 HOST = "wait\tlocked\t8\npress\tUnlock\nwait\tnamefalse\t3\ntype\tVault name\t{name}\npress\tUnlock\nwait\thosting\t10\nsavekey\tu.png\nwait\tunlocked\t20\nexpect\tLinked to Mac B\t60\nsleep\t1  <- open"
 LOCK = "press\tLock\nwait\tlocked\t5  <- lock"
 GET = "type\t#0\t{site}\n{get}\nexpect\tCopy password\t3  <- Get\npress\tCopy password  <- Get, copied"

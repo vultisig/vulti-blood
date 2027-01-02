@@ -82,6 +82,47 @@ test "backgrounding defers the lock during pairing but not once linked" {
     }
 }
 
+// As an unlock's check leaves it, by the clock that the entry has here.
+fn keep_name(h: u64) needs { std.sys.Fs, std.os.Libc } {
+    let at = std.hot.with_box_mut<app.Phone, u64>(h, |mut d: app.Phone| -> u64 { d.kept })
+    std.hot.with_box_mut<app.Kept, ()>(at, |mut k: app.Kept| {
+        provide { app.host.Desk(k.folder.clone(), k.table) } {
+            std.hot.with_box_mut<app.Phone, ()>(h, |mut d: app.Phone| { d.front.s.screen = .KeyOpen; app.hold_name(mut d.front.s, "made up") })
+        }
+    })
+}
+fn flows(h: u64, on: bool) { std.hot.with_box_mut<app.Phone, ()>(h, |mut d: app.Phone| { d.front.s.flow.turn = if on { .Hello } else { .None } }) }
+fn has_name(h: u64) -> bool { std.hot.with_box_mut<app.Phone, bool>(h, |mut d: app.Phone| -> bool { d.front.s.name_held() }) }
+
+test "the name that an unlock keeps goes as the app is left, and as the phone is locked over it" {
+    provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let dir = std.r#test.TempDir.with_prefix("phone")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let r = app.phone_walk.Rig.open(dir.join("test")?)
+        assert r.h != 0
+        // Left with something under way, for which the page stays: at once, before any event. (With nothing under way the page goes too, and the name with it.)
+        flows(r.h, true)
+        keep_name(r.h)
+        assert has_name(r.h)
+        app.phone_left(r.h)
+        assert !has_name(r.h) && app.phone_busy(r.h)
+        // In front again: not out of sight for the name either, and the next one stays.
+        let _ = r.send(ui.ios.EV_EXTERNAL, 0, app.FOREGROUND, 0, app.how_long(1000, 0).view_of())
+        assert !std.hot.with_box_mut<app.Phone, bool>(r.h, |mut d: app.Phone| -> bool { d.front.s.held_name.hidden })
+        flows(r.h, false)
+        for _ in 0..4 { let _ = r.tick() }
+        // Locked while it was in front: iOS has not said that it was left. An ordinary turn leaves the name.
+        keep_name(r.h)
+        let _ = r.tick()
+        assert has_name(r.h)
+        flows(r.h, true)
+        let _ = r.send(ui.ios.EV_EXTERNAL, 0, app.AWAY, 0, app.how_long(0, 1).view_of())
+        assert !has_name(r.h) && app.phone_busy(r.h)
+        flows(r.h, false)
+        assert r.close()
+    }
+}
+
 test "iOS keeps its time for what was just saved, and lets go of it as the app comes back" {
     provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         let dir = std.r#test.TempDir.with_prefix("phone")?
