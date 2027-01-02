@@ -102,6 +102,7 @@ fn no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "
 
 /// The run ends here: the other side is told, if it is there.
 pub fn App.hang_up(mut s: App, why: str) needs { app.link.Link } {
+    if s.flow.turn == .Linked { s.flow.ch.ends("here: $why") }
     if s.flow.ch.there() && s.flow.ch.stands() {
         let m = app.link.message(if why == "bye" { "bye" } else { "error" })
         if why != "bye" { m.text("reason", why) }
@@ -467,13 +468,13 @@ fn App.keep_link(mut s: App) needs { app.link.Link } {
     if s.flow.turn != .Linked { return }
     if s.flow.heard.at == 0 || s.flow.heard.count != s.flow.ch.got { s.flow.heard = Mark { at: s.now, count: s.flow.ch.got } }
     if s.flow.spoke.at == 0 || s.flow.spoke.count != s.flow.ch.sent { s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } }
-    if s.now >= s.flow.heard.at + LOST_AFTER { s.flow.end(); s.version_up(); return }
+    if s.now >= s.flow.heard.at + LOST_AFTER { s.flow.ch.ends("nothing whole for $LOST_AFTER s"); s.flow.end(); s.version_up(); return }
     if s.flow.first is .Some(f) {
         if s.flow.ch.got != f.count { s.flow.first = .None }
-        else if s.now >= f.at + FIRST_WORD { s.hang_up("could not go on"); s.version_up(); return }
+        else if s.now >= f.at + FIRST_WORD { s.flow.ch.ends("no first word for $FIRST_WORD s"); s.hang_up("could not go on"); s.version_up(); return }
     }
     if s.now >= s.flow.spoke.at + PING_AFTER || s.flow.ch.turned(s.flow.told_way) {
-        try { s.flow.ch.ping(mut s.flow.told_way)?; s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } } catch { _ => { s.flow.end(); s.version_up() } }
+        try { s.flow.ch.ping(mut s.flow.told_way)?; s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } } catch { _ => { s.flow.ch.ends("the ping did not go"); s.flow.end(); s.version_up() } }
     }
 }
 
@@ -592,6 +593,7 @@ fn App.poll_flow(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.devic
                 let apart = e.tag == STALE || e.why == "Other device: $OUT_OF_STEP"
                 let why = if apart && s.flow.peer != 0 { s.words.with("{0} and this device are out of step: one missed the last key change. Unlock with another of your devices, then bring the one left out back with Add device", [s.device_name(s.flow.stored, s.flow.peer)]) } else { s.said(e) }
                 let linked = s.flow.turn == .Linked
+                if linked { s.flow.ch.ends("a fault: ${e.why}") }
                 s.hang_up(if e.tag == STALE { OUT_OF_STEP } else { "could not go on" })
                 // A link that breaks leaves the vault open.
                 if linked { s.version_up() } else { s.fail(why) }
@@ -1245,7 +1247,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         // Settings shows it as this device's last sync.
         s.came = .Some((s.open.stored.device, app.link.Link.name()))
     }
-    else if t == "bye" { s.flow.end() }
+    else if t == "bye" { s.flow.ch.ends("the other side said bye"); s.flow.end() }
     else if s.is_own_device() { let _ = app.system.heard_help(mut s, m) || app.system.heard_cosigners(mut s, m) || heard_code(mut s, m, s.flow.peer) || app.system.heard_ssh(mut s, m) || app.system.heard_bot_done(mut s, m) }
 }
 

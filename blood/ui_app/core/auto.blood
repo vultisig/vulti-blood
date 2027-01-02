@@ -638,7 +638,7 @@ fn one(mut s: app.App, move given: Run) -> Run needs { std.tasks.Tasks, app.devi
         else if r.step != .Over && s.now >= r.until && r.step != .Yield { fail app.call.Fault { tag: app.call.OTHER, why: "Timed out" } }
     }
     // Nobody is told why: the other device, or this one, tries again.
-    if went is .Err(_) { over(mut r) }
+    if went is .Err(e) { r.ch.ends("a fault: ${e.why}"); over(mut r) }
     r
 }
 
@@ -1062,7 +1062,7 @@ fn kept(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, ap
     if r.step != .Kept { return }
     if r.heard.at == 0 || r.heard.count != r.ch.got { r.heard = app.Mark { at: s.now, count: r.ch.got } }
     if r.spoke.at == 0 || r.spoke.count != r.ch.sent { r.spoke = app.Mark { at: s.now, count: r.ch.sent } }
-    if s.now >= r.heard.at + app.LOST_AFTER { over(mut r); return }
+    if s.now >= r.heard.at + app.LOST_AFTER { r.ch.ends("nothing whole for ${app.LOST_AFTER} s"); over(mut r); return }
     if s.now >= r.spoke.at + app.PING_AFTER || r.ch.turned(r.told_way) { r.ch.ping(mut r.told_way)? }
 }
 

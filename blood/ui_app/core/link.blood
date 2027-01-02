@@ -556,6 +556,11 @@ pub struct Channel { sid: str = "", host: bool = false, blood: bool = false, ses
 
 /// A message is here in part.
 pub fn Channel.is_partly(c: Channel) -> bool { c.expected != 0 }
+fn short(sid: str) -> str { let n = sid.len(); sid[n - std.num.min(n, 6)..].clone() }
+/// Why a session ends, and what it had carried: for a walk's log.
+pub fn Channel.ends(c: Channel, why: str) needs { Link } {
+    if c.there() { Link.told("session ${short(c.sid)} ends, $why; frames got ${c.got}, sent ${c.sent}; bytes of this connection ${Link.came(c.sid) ?? 0}, of ours taken ${Link.acked(c.sid) ?? 0}; over ${Link.over(c.sid)}; a message partly here ${c.assembling.len()} of ${c.expected}") }
+}
 pub fn Channel.there(c: Channel) -> bool { !c.sid.is_empty() }
 /// Both sides have shown who they are, and what is said is sealed: by one session, or by those of several ways.
 pub fn Channel.stands(c: Channel) -> bool { c.session != 0 || !c.many.is_empty() }
@@ -570,6 +575,7 @@ pub fn Channel.send_open(mut c: Channel, move o: Out) needs { Link } fails { app
     m.b.push_byte('}')
     defer m.b.zeroize()
     if !Link.send(c.sid, c.host, c.sent, m.b) { fail c.lost() }
+    if m.b.len() > 2000 { Link.told("session ${short(c.sid)} sends a frame of ${m.b.len()}") }
     c.sent += 1
 }
 
@@ -700,6 +706,7 @@ fn Channel.seal_raw(mut c: Channel, json: [u8], att: [u8]) needs { Link } fails 
     if !c.many.is_empty() { if !app.lanes.post(mut c, plain.view_of()) { fail c.lost() }; return }
     let f = raw_frame(c.session, plain.view_of())?
     if !Link.send(c.sid, c.host, c.sent, f.view_of()) { fail c.lost() }
+    if f.len() > 2000 { Link.told("session ${short(c.sid)} sends a frame of ${f.len()}") }
     c.sent += 1
 }
 fn raw_of(json: [u8], att: [u8]) -> std.bytes.Bytes {
@@ -826,6 +833,7 @@ pub fn Channel.next(mut c: Channel) -> Option<In> needs { Link } fails { app.cal
         }
         let .Some(f) = move got else { fail c.lost() }
         c.got += 1
+        if f.len() > 2000 { Link.told("session ${short(c.sid)} got a frame of ${f.len()}") }
         let inner = In {}
         if !f.is_empty() && f[0] == RAW {
             // Before there is a session nothing is sealed.
