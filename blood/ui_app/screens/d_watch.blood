@@ -353,10 +353,10 @@ fn watch_added(mut s: app.App, move e: app.cosigners.Entry) needs { app.device.D
     if s.system.wrist.setup { s.screen = .System { screen: .WatchSpare }; return }
     s.screen = .Finished { title: s.words.with("{0} added", [e.name.clone()]), hint: added_hint(s) }
 }
-/// What it does now, and the last thing to do on the watch itself.
+/// What it does now; and on Android the last thing to do on the watch itself, which the phone never hears of.
 fn added_hint(s: app.App) -> str {
-    let android = s.words.os == .Android
-    let (does, last) = (s.t(if android { "It helps you unlock while it's near" } else { "It helps you unlock while it's near and showing Vulti" }), s.t(if android { "On your watch, allow notifications to be asked there" } else { "Add Vulti to your watch face to be asked there" }))
+    if s.words.os != .Android { return s.t("It helps you unlock while it's near and showing Vulti") }
+    let (does, last) = (s.t("It helps you unlock while it's near"), s.t("On your watch, allow notifications to be asked there"))
     "$does\n$last"
 }
 /// `keepCosigner`

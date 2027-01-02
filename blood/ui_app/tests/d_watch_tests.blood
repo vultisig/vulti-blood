@@ -250,7 +250,7 @@ fn helped(mut t: app.two_tests.Two, mut w: Wrist) needs { key_shares.Vc, std.sys
     go(mut t, mut w, 2)?
     watch(mut t, .Add)
     go(mut t, mut w, 8)?
-    assert t.a.screen == (app.Screen.Finished { title: "Ada's Watch added", hint: if t.a.words.os == .Android { "It helps you unlock while it's near\nOn your watch, allow notifications to be asked there" } else { "It helps you unlock while it's near and showing Vulti\nAdd Vulti to your watch face to be asked there" } })
+    assert t.a.screen == (app.Screen.Finished { title: "Ada's Watch added", hint: if t.a.words.os == .Android { "It helps you unlock while it's near\nOn your watch, allow notifications to be asked there" } else { "It helps you unlock while it's near and showing Vulti" } })
     do(mut t, .Done)
     go(mut t, mut w, 3)?
     assert t.a.screen == .Unlocked && w.session != 0
@@ -940,7 +940,7 @@ test "with an open link the other device gives its part and is asked nothing; on
         assert t.a.screen == .Unlocked && t.a.flow.turn == .Linked && t.b.system.cosign.rows.is_empty() && w.offers == 0
         watch(mut t, .Add)
         go(mut t, mut w, 10)?
-        assert t.a.screen == (app.Screen.Finished { title: "Ada's Watch added", hint: "It helps you unlock while it's near and showing Vulti\nAdd Vulti to your watch face to be asked there" })
+        assert t.a.screen == (app.Screen.Finished { title: "Ada's Watch added", hint: "It helps you unlock while it's near and showing Vulti" })
         assert t.b.screen == was && t.b.system.cosign.rows.len() == 1 && t.b.system.cosign.rows[0].name == "Ada's Watch" && t.a.flow.turn == .Linked && t.b.flow.turn == .Linked
         do(mut t, .Done)
         // B's part of it is over: it keeps nothing of the run.
