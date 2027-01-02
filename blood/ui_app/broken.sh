@@ -295,7 +295,7 @@ throttle: the count in the folder is forgotten~app/core/throttle.blood~s/^    le
 throttle: the count in the folder is joined again and again~app/core/phone_lookups.blood~s/!(try { std.os.unlink(at)?; true } catch { _ => false })/false/~the count that an iPhone
 get: what is found stays on a locked device that nobody touches~app/state.blood~s/^    if !s.open.there() { if s.shows_found() .*/    if !s.open.there() { return }/~what Get found on a locked
 get: nothing looks whether a locked device is touched~app/state.blood~s/^        .LookIdle => s.look_idle = .*/        .LookIdle => s.look_idle = s.open.there(),/~what Get found on a locked
-get: what is found stays at sleep and at the lock screen~app/work.blood~s/{ s.end_found(); s.leave_unlock(); return }/{ s.leave_unlock(); return }/~what Get found on a locked
+get: what is found stays at sleep and at the lock screen~app/work.blood~s/{ s.check_over(); s.end_found(); s.leave_unlock(); return }/{ s.leave_unlock(); return }/~what Get found on a locked
 left: an open phone never counts the time before in which nobody touched it~app/state.blood~s/^    s.left_idle = std.num.min(idle.*/    s.left_idle = 0/~how long a vault was left
 left: what comes from another device begins the quarter of an hour anew~app/state.blood~s/^    s.left_idle = std.num.min(idle, (s.now - std.num.min(s.opened_at, /    s.left_idle = std.num.min(idle, (s.now - std.num.min(std.num.max(s.synced_at, s.opened_at), /~how long a vault was left
 left: what was uncovered stays on a phone that is left~app/state.blood~s/^    s.cover_secrets()$/    s.reveal = "x"/~a phone that is left
@@ -795,7 +795,7 @@ refused: a share does not save first~app/core/share.blood~s/\.Saved => if s\.ref
 refused: it is not noted~app/saves.blood~s/^    s\.refused = fault\.is_some()$//~what the disk refused is given to nobody
 many logins: a part has no end~app/core/session.blood~s/ - from >= o\.opens_for { return false }/ - from >= 86400000000000 { return false }/~opened in parts
 many logins: the reading comes after the first part~app/core/session.blood~s/ - from >= o\.opens_for { return false }/ - from >= o.opens_for { return true }/~opened in parts
-many logins: a Lock between two parts is not heeded~app/work.blood~s/^    if !s\.open\.there() { s\.end_found(); s\.leave_unlock(); return }$/    if !s.open.there() { return }/~while a large vault opens
+many logins: a Lock between two parts is not heeded~app/work.blood~s/^    if !s\.open\.there() { s\.check_over(); s\.end_found(); s\.leave_unlock(); return }$/    if !s.open.there() { return }/~while a large vault opens
 many logins: a page with a new key is not locked after~app/work.blood~s/s\.locks_after = s\.is_running("open"); return/return/~a new key's page
 many logins: the list shows before that Lock~app/work.blood~s/^fn App\.cover_due(mut s: App) { if s\.lock_due()/fn App.cover_due(mut s: App) { if false/~a new key's page
 many logins: a second Lock takes the page away~app/work.blood~s/^            if !(s\.locks_after \&\& s\.open\.there() \&\& s\.after_page()) {$/            if true {/~a new key's page
