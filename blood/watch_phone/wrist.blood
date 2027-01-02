@@ -213,8 +213,12 @@ pub fn Phone.connected(p: Phone) -> Option<u8> { if p.helping.is_empty() || p.he
 /// The vault in front: `mark` names it, and `known` are its live co-signers. Another vault: the session with the other one's ends (`CosignPhone.use`).
 pub fn Phone.home(mut p: Phone, mark: str, move known: Vec<Known>, now: u64) needs { Own, key_shares.Vc } {
     let same = p.home == mark
+    // An offer that stands is for those who were known when it was made: one who has come since would be turned away by it, until its time is over.
+    let came = false
+    for k in known { if !p.knows(k.pin) { came = true } }
     p.home = mark.clone()
     p.known = known
+    if came { p.take_back() }
     if same {
         // Removed here: nothing more goes over its session.
         let gone = if !p.helping.is_empty() { !p.knows(p.helping[0].pin) } else { false }
@@ -250,6 +254,10 @@ pub fn Phone.active(mut p: Phone, on: bool, now: u64) needs { Own, key_shares.Vc
     if !p.helping.is_empty() { p.end_help(now, false) }
     while !p.streams.is_empty() { let id = p.streams[0].id.clone(); p.drop(id, now) }
     // An offer of a session went with the link: the next one is offered its own at once, not after the 8 s that this one would have waited.
+    p.take_back()
+}
+/// No offer of a session stands any more.
+fn Phone.take_back(mut p: Phone) {
     let i: u64 = 0
     while i < p.offers.len() {
         if p.offers[i].purpose == SYNC { let .Some(o) = move taken(mut p.offers, i) else { return }; p.unsaid(o.sid); app.call.end(o.half) } else { i += 1 }
@@ -685,7 +693,14 @@ fn Phone.say(mut p: Phone, move o: app.link.Out) -> bool {
 // ------------------------------------------------------------------- unlock
 
 /// Whether a live co-signer has a share of this epoch: only then is it worth asking.
-pub fn Phone.can_unlock(p: Phone, epoch: u32) -> Option<str> { for k in p.known { if k.epoch == epoch { return .Some(k.name.clone()) } }; .None }
+pub fn Phone.can_unlock(p: Phone, epoch: u32) -> bool { for k in p.known { if k.epoch == epoch { return true } }; false }
+/// The name of the one that is asked: the watch a session is open with, if it has a share of this epoch. None before that: a vault may have more than one
+/// watch, and which of them comes is not known.
+pub fn Phone.asks(p: Phone, epoch: u32) -> Option<str> {
+    let .Some(id) = p.connected() else { return .None }
+    for k in p.known { if k.id == id && k.epoch == epoch { return .Some(k.name.clone()) } }
+    .None
+}
 
 fn Phone.patience(p: Phone) -> u64 { if p.held { HELD } else if p.simulated { WAIT_SIMULATED } else { WAIT } }
 /// Unlock with the watch: `Unlocked` or `NoUnlock` within 3 s. `share`, `vault`: the core's objects of what is opened, the vault or its decoy, asked for
@@ -697,7 +712,7 @@ pub fn Phone.unlock(mut p: Phone, share: u64, vault: u64, epoch: u32, mark: str,
     p.no_use = false
     p.between = false
     p.unlocking.push(Unlocking { until: now + p.patience(), asked: now, share, vault, epoch, mark: mark.clone() })
-    if p.can_unlock(epoch).is_none() || !p.here { p.no_unlock(); return }
+    if !p.can_unlock(epoch) || !p.here { p.no_unlock(); return }
     p.connect(now)
     p.ask_unlock(now)
 }
