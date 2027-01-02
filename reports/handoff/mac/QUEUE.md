@@ -1898,6 +1898,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 255. **27.18 doesn't wait for the page;** it takes it only if it is pushed before the suite ends, else 27.19. The page of today has the words for every state (`screens/d_watch.blood:1333-1361`, `d_watch_why.blood`, read at `780dde99f`): wrist "Put your watch on", locked "Unlock your watch", far "Bring your watch closer", silent and closed "Open Vulti on your watch", no answer: ask again or the picture key. Your rehearsal of all five: yes. The head may still move by one small mend for codes: the RELEASE line names the hash.
 
+256. **Heard: 27.18 as you install it** (`780dde99f` for three, `f0027439d` for the iPhone and Apple Watch; I read the same diff: the constants and their check). 5418 is closed; everything further is 27.19 (5419). The whole suite on `f0027439d` ends about 15:35 UTC: **SUITE 27.18** in this queue says how, a fault of data or a key at once. Known in it: two logins' codes asked in turn on one held link, A, B, A again quickly: look at the name in the notice before pressing; mended in 27.19.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
