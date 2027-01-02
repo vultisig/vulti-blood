@@ -839,6 +839,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 152. **RELEASE 27.12 6fc5f56c926abaa65115a6c3459fb3ccd8930dea** (5412). secure has read it: yes. Its four platforms compile on Linux at this moment, and with you as you build: one that doesn't compile or pass its package check isn't installed, the others go. Known red, mended in 27.13: after a Lock on a dead network "Scan code" comes late.
 
+153. **27.13 is small and at once, on `6fc5f56c9`:** a vault takes a second watch; the phone names the watch that is connected; "Scan code" after a Lock. **A second watch, by 26.9's own SPEC.md ("Member ids"): "A co-signer takes id 6, a second one 7, and so on up to 15"**: the key scheme has room for ten, the limit is our page's. To hold: a further watch takes the next FREE id, never one a live watch has; the same watch added again replaces its own record alone; an iPhone's and an Android phone's watches may stand beside each other. secure's word follows. Patch on a branch of `vulti-wip/`, hash here.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
