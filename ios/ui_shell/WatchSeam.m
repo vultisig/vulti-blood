@@ -28,7 +28,7 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
 
 @interface VBWatch : NSObject <WCSessionDelegate
 #if !TARGET_OS_SIMULATOR
-    , CBPeripheralManagerDelegate, NISessionDelegate
+    , CBPeripheralManagerDelegate, CBCentralManagerDelegate, NISessionDelegate
 #endif
 >
 @end
@@ -48,11 +48,15 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     /// Until when it may still come, on the system's clock; whether it could be reached; and whether Blood was told that it is coming.
     double _coming;
     BOOL _was, _told;
+    /// What iOS said last of the paired watch: kept while the session is not active, for then nobody knows.
+    uint8_t _pair;
     /// The ask that the watch was told of, and its way there; nil: none.
     NSString *_ask;
     WCSessionUserInfoTransfer *_asking;
 #if !TARGET_OS_SIMULATOR
     CBPeripheralManager *_peripheral;
+    /// Hears whether Bluetooth is on, once the person has allowed it, and never asks: for the state of the watch, locked too. And the one that asks, at a press.
+    CBCentralManager *_radio, *_asks;
     CBUUID *_onAir;
     uint64_t _advertising;
     /// The user said no to Nearby Interactions: Bluetooth is left.
@@ -80,7 +84,6 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     if (!_started) {
         _started = YES;
         WCSession.defaultSession.delegate = self;
-        [WCSession.defaultSession activateSession];
         // Not `DidBecomeActive`: Face ID's panel makes that too, so each unlock would begin it again.
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(came) name:UIApplicationWillEnterForegroundNotification object:nil];
     }
@@ -132,6 +135,9 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     NSUInteger n = _under.count;
     [_under removeAllObjects];
     for (; n; --n) [self sent:NO];
+    // The first time, and again where iOS refused it: nothing else does it.
+    if (WCSession.defaultSession.activationState != WCSessionActivationStateActivated) [WCSession.defaultSession activateSession];
+    [self listen];
     [self comes];
     [self state];
 }
@@ -148,7 +154,10 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     _was = there;
     // Before the session is active nobody knows whether a watch is paired.
     _told = !there && (!on || (s.isPaired && s.isWatchAppInstalled)) && CACurrentMediaTime() < _coming;
-    uint8_t bits = (uint8_t)((there ? 1 : 0) | (_told ? 8 : 0) | (on && s.isPaired ? 2 : 0) | (on && s.isPaired && s.isWatchAppInstalled ? 4 : 0));
+    // 2: paired; 4: Vulti is on it; 64: none is paired. None of the three: not known yet.
+    if (on) _pair = s.isPaired ? (s.isWatchAppInstalled ? 6 : 2) : 64;
+    // 32: Bluetooth is off. Not of a watch that is there all the same, by Wi-Fi. That an app may not use Bluetooth (16) is nothing to this link.
+    uint8_t bits = (uint8_t)((there ? 1 : 0) | (_told ? 8 : 0) | _pair | (!there && self.dark ? 32 : 0));
 #if TARGET_OS_SIMULATOR
     // A message takes over a second there: `Cosign.wait` of the released app.
     bits |= 128;
@@ -156,6 +165,21 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
     NSMutableData *all = [NSMutableData dataWithBytes:&bits length:1];
     [all appendData:[UIDevice.currentDevice.name dataUsingEncoding:NSUTF8StringEncoding]];
     [self put:WatchState bytes:all];
+}
+/// Bluetooth is known to be off.
+- (BOOL)dark {
+#if TARGET_OS_SIMULATOR
+    return NO;
+#else
+    return _radio.state == CBManagerStatePoweredOff;
+#endif
+}
+- (void)listen {
+#if !TARGET_OS_SIMULATOR
+    // Made without that, it would be iOS's question for the permission.
+    if (_radio || CBManager.authorization != CBManagerAuthorizationAllowedAlways) return;
+    _radio = [[CBCentralManager alloc] initWithDelegate:self queue:dispatch_get_main_queue() options:@{ CBCentralManagerOptionShowPowerAlertKey: @NO }];
+#endif
 }
 - (void)changed { dispatch_async(dispatch_get_main_queue(), ^{ [self state]; }); }
 
@@ -241,6 +265,22 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
 
 // ---------------------------------------------------------------- the radios
 
+/// No app turns Bluetooth on. iOS has a question of its own, with a way to the switch; where that does not come, the app's page in Settings, so that the press does something.
+- (void)bluetooth {
+    void (^settings)(void) = ^{ [UIApplication.sharedApplication openURL:[NSURL URLWithString:UIApplicationOpenSettingsURLString] options:@{} completionHandler:nil]; };
+#if TARGET_OS_SIMULATOR
+    settings();
+#else
+    if (!self.dark) { settings(); return; }
+    _asks = [[CBCentralManager alloc] initWithDelegate:self queue:dispatch_get_main_queue() options:@{ CBCentralManagerOptionShowPowerAlertKey: @YES }];
+    // A question of the system's over the app makes it inactive.
+    after(1, ^{
+        self->_asks = nil;
+        if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive && self.dark) settings();
+    });
+#endif
+}
+
 - (void)token:(NSData *)token of:(uint32_t)ask {
     uint8_t n[4] = { (uint8_t)ask, (uint8_t)(ask >> 8), (uint8_t)(ask >> 16), (uint8_t)(ask >> 24) };
     NSMutableData *all = [NSMutableData dataWithBytes:n length:4];
@@ -275,8 +315,12 @@ static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_
 }
 - (void)peripheralManagerDidUpdateState:(CBPeripheralManager *)peripheral {
     (void)peripheral;
+    // The person may have allowed it just now.
+    [self listen];
     [self startAdvertising];
 }
+/// It went on or off, or is known now.
+- (void)centralManagerDidUpdateState:(CBCentralManager *)central { if (central == _radio) [self state]; }
 /// For the page alone (`WATCH_SAW`): that the watch is near, the watch says.
 - (void)saw:(uint8_t)what cm:(int)cm {
     uint8_t b[3] = { what, (uint8_t)cm, (uint8_t)(cm >> 8) };
@@ -341,3 +385,4 @@ void vulti_ios_watch_call_over(bool answered) { dispatch_async(dispatch_get_main
 /// Milliseconds and how far an unlock came, no more than that (watch_laps.blood). At `info` the system keeps it in memory and writes no file.
 void vulti_ios_watch_times(const uint8_t *line, size_t n) { os_log_info(OS_LOG_DEFAULT, "%{public}.*s", (int)n, (const char *)line); }
 void vulti_ios_watch_wait(uint64_t ms) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one wait:ms]; }); }
+void vulti_ios_bluetooth(void) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one bluetooth]; }); }

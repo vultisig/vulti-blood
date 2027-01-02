@@ -19,8 +19,12 @@ echo 'Package { name: "app", caps: [], deps: [Dep { name: "ui", allow_ffi: true 
 } >"$d/app/away.blood"
 # What the entry does with them.
 has() { grep -qF -- "$1" "$2" || { echo "away: not there: $1"; exit 1; }; }
-has 'AWAY => if d.front.stays_away(ev, text) { queue_lock(notices); d.front.s.heed(); d.front.said = true }' "$e"
+has 'if was_locked(text) { app.name_dark(mut d.front.s) }' "$e"
+has 'if d.front.stays_away(ev, text) { queue_lock(notices); d.front.s.heed(); d.front.said = true }' "$e"
 has 'd.front.comes_back(ev, text)' "$e"
+# The vault's name that an unlock keeps (core/held_name.blood): wiped before anything else as the app is left, and back in front before anything else is done.
+[ "$(sed -n '/pub fn phone_left(/,/^    left(h)/p' "$e" | grep -c 'app.name_left(mut d.front.s, false)')" = 1 ] || { echo 'away: the kept name does not go first as the app is left'; exit 1; }
+[ "$(sed -n '/^            FOREGROUND => {/,/comes_back/p' "$e" | grep -c 'app.name_back(mut d.front.s)')" = 1 ] || { echo 'away: the kept name is not told first that the app is back'; exit 1; }
 has 'if f.s.came_back(gone) { f.said = true; return }' "$e"
 has 'if f.background == .Away && !f.s.is_left { f.s.left_open(f.untouched(ev)); f.said = true }' "$e"
 has 'if d.front.background.leave(d.front.s.in_flow(), d.front.s.open.there()) { d.front.s.left_page(); d.kept } else { 0 }' "$e"
