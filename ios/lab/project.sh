@@ -14,15 +14,23 @@ out=$(cd "$out" && pwd)
 export VB_ENCLAVE=1 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 # VULTI_WATCH: a checkout of vultisig/vulti at v26.9 that watch/drop-in.sh has made the Blood watch app's, with the device's library in it. Without it the
 # project has no watch app. VB_WATCH_ARCHS, VB_WATCH_FLOOR: what that library has; arm64_32 as well needs "arm64 arm64_32" and 10.0.
+# VB_WATCH_CORE=released: the released watch app as it is, with its own core (watch/project.py --rust, then that checkout's scripts/build-ios.sh): what an
+# update in the released app's place carries until the Blood watch app has been tried on watches (reports/watch/upgrade.md).
 VB_WATCH=NO; [ -z "${VULTI_WATCH:-}" ] || VB_WATCH=YES
-: "${VB_WATCH_ARCHS:=arm64}" "${VB_WATCH_FLOOR:=26.0}"; export VB_WATCH VB_WATCH_ARCHS VB_WATCH_FLOOR
+case "${VB_WATCH_CORE:=blood}" in
+    blood) : "${VB_WATCH_ARCHS:=arm64}" "${VB_WATCH_FLOOR:=26.0}"; VB_WATCH_BINDINGS=bindings/blood VB_WATCH_KIT=bindings/blood/VultiBloodWatch.xcframework VB_WATCH_WORDS=bindings/blood/words made="watch/drop-in.sh" ;;
+    released) : "${VB_WATCH_ARCHS:=arm64 arm64_32}" "${VB_WATCH_FLOOR:=10.0}"; VB_WATCH_BINDINGS=bindings/swift VB_WATCH_KIT=bindings/ios/VultiFFI.xcframework VB_WATCH_WORDS=i18n/words made="watch/project.py --rust, and its scripts/build-ios.sh," ;;
+    *) echo "VB_WATCH_CORE=$VB_WATCH_CORE is neither blood nor released" >&2; exit 1 ;;
+esac
+export VB_WATCH VB_WATCH_ARCHS VB_WATCH_FLOOR VB_WATCH_BINDINGS VB_WATCH_KIT VB_WATCH_WORDS
 # The watch app's id and team follow the iPhone app's, as release/names.py has them.
 : "${VB_APP_ID:=$(vb_name PHONE_ID)}" "${VB_TEAM:=$(vb_name TEAM)}"; export VB_APP_ID VB_TEAM
 if [ "$VB_WATCH" = YES ]; then
     VULTI_WATCH=$(cd "$VULTI_WATCH" && pwd)
-    for f in apple/Watch/VultiWatchApp.swift bindings/blood/vulti_ffi.swift bindings/blood/words/en.json bindings/blood/words/THIRD-PARTY-NOTICES.md bindings/blood/VultiBloodWatch.xcframework/Info.plist; do
-        test -e "$VULTI_WATCH/$f" || { echo "No $f in VULTI_WATCH: run watch/drop-in.sh $VULTI_WATCH watchos-arm64 first." >&2; exit 1; }
+    for f in apple/Watch/VultiWatchApp.swift "$VB_WATCH_BINDINGS/vulti_ffi.swift" "$VB_WATCH_WORDS/en.json" "$VB_WATCH_KIT/Info.plist" $([ "$VB_WATCH_CORE" = released ] || echo bindings/blood/words/THIRD-PARTY-NOTICES.md); do
+        test -e "$VULTI_WATCH/$f" || { echo "No $f in VULTI_WATCH: run $made on $VULTI_WATCH first." >&2; exit 1; }
     done
+    python3 "$here/watch-core.py" "$VULTI_WATCH" "$VB_WATCH_KIT" "$VB_APP_ID" $VB_WATCH_ARCHS
 fi
 unset SIGN PROFILES
 VB_CAPTURE=$(vb_name CAPTURE); export VB_CAPTURE
