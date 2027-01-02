@@ -569,6 +569,19 @@ pub struct Channel { sid: str = "", host: bool = false, blood: bool = false, ses
 
 /// A message is here in part.
 pub fn Channel.is_partly(c: Channel) -> bool { c.expected != 0 }
+fn short(sid: str) -> str { let n = sid.len(); sid[n - std.num.min(n, 6)..].clone() }
+/// Why a session ends, and what it had carried: for a walk's log.
+pub fn Channel.ends(c: Channel, why: str) needs { Link } {
+    if c.there() { Link.told("session ${short(c.sid)} ends, $why; frames got ${c.got}, sent ${c.sent}; bytes of this connection ${Link.came(c.sid) ?? 0}, of ours taken ${Link.acked(c.sid) ?? 0}; over ${Link.over(c.sid)}; a message partly here ${c.assembling.len()} of ${c.expected}") }
+}
+/// Bytes that its connection has brought, those of a frame that is still on its way too, and those of this side that the other end has taken: either moves only while it is
+/// there. Of one over several ways, all of theirs.
+pub fn Channel.brought(c: Channel) -> u64 needs { Link } {
+    if c.many.is_empty() { return (Link.came(c.sid) ?? 0) + (Link.acked(c.sid) ?? 0) }
+    let n: u64 = 0
+    for m in c.many { for l in m.lanes { n += (Link.came(l.sid) ?? 0) + (Link.acked(l.sid) ?? 0) } }
+    n
+}
 pub fn Channel.there(c: Channel) -> bool { !c.sid.is_empty() }
 /// Both sides have shown who they are, and what is said is sealed: by one session, or by those of several ways.
 pub fn Channel.stands(c: Channel) -> bool { c.session != 0 || !c.many.is_empty() }
@@ -583,6 +596,7 @@ pub fn Channel.send_open(mut c: Channel, move o: Out) needs { Link } fails { app
     m.b.push_byte('}')
     defer m.b.zeroize()
     if !Link.send(c.sid, c.host, c.sent, m.b) { fail c.lost() }
+    if m.b.len() > 2000 { Link.told("session ${short(c.sid)} sends a frame of ${m.b.len()}") }
     c.sent += 1
 }
 
@@ -623,6 +637,18 @@ pub fn Channel.drop(mut c: Channel) {
     c.files = []
     c.file = .None
 }
+/// What waits of the log and of files is not said by this one any more, for another link with the same device says it. All else, such as a code or an answer, goes before its
+/// last word. One over several ways keeps it all: nothing can be taken out of its row.
+pub fn Channel.gives_way(mut c: Channel) {
+    if !c.many.is_empty() { return }
+    let rest: Vec<Out> = []
+    for o in move std.mem.replace(mut c.waits, []) { let m = move o; if is_log(m.t) { m.wipe() } else { rest.push(move m) } }
+    c.waits = move rest
+    for o in mut c.files { o.wipe() }
+    c.files = []
+    c.file = .None
+}
+fn is_log(t: str) -> bool { t == "delta" || t == "records" || t == "summary" || t == "sketch" || t == "fp" || t == "changed" }
 pub fn Out.wipe(mut o: Out) { o.b.zeroize(); if move std.mem.replace(mut o.att, .None) is .Some(a) { let x = move a; x.1.zeroize() } }
 
 fn Channel.put(mut c: Channel, move o: Out) needs { Link } fails { app.call.Fault } {
@@ -713,6 +739,7 @@ fn Channel.seal_raw(mut c: Channel, json: [u8], att: [u8]) needs { Link } fails 
     if !c.many.is_empty() { if !app.lanes.post(mut c, plain.view_of()) { fail c.lost() }; return }
     let f = raw_frame(c.session, plain.view_of())?
     if !Link.send(c.sid, c.host, c.sent, f.view_of()) { fail c.lost() }
+    if f.len() > 2000 { Link.told("session ${short(c.sid)} sends a frame of ${f.len()}") }
     c.sent += 1
 }
 fn raw_of(json: [u8], att: [u8]) -> std.bytes.Bytes {
@@ -839,6 +866,7 @@ pub fn Channel.next(mut c: Channel) -> Option<In> needs { Link } fails { app.cal
         }
         let .Some(f) = move got else { fail c.lost() }
         c.got += 1
+        if f.len() > 2000 { Link.told("session ${short(c.sid)} got a frame of ${f.len()}") }
         let inner = In {}
         if !f.is_empty() && f[0] == RAW {
             // Before there is a session nothing is sealed.

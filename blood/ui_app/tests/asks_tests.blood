@@ -143,11 +143,15 @@ test "the owner's sheet: Share sends the code and closes, closing declines; the 
         assert w.s.items.asks.out.is_empty() && w.s.error.is_empty()
         let way = w.s.items.asks.open_way("m1")
         // Nothing is shared with that member: its ask is dropped.
-        assert app.heard_member_code(mut w.s, way, "m1", "Mia", ask("x", "elm.example", "ada")) && w.s.items.member.id.is_empty()
+        assert app.heard_member_code(mut w.s, way, "m1", "Mia", ask("x", "elm.example", "ada")) && w.s.items.member.id.is_empty() && !app.front_tests.raised(mut w.s)
         assert !app.heard_member_code(mut w.s, way, "m1", "Mia", read("{\"t\":\"login_ask\"}"))
         mia(mut w)?
         w.s.items.asks.take([ask("a", "elm.example", "ada"), read("{\"t\":\"code_ask\",\"id\":\"b\",\"host\":\"oak.example\",\"username\":\"bob\",\"agent\":\"Robo\"}")], "Mia", way, elm(), w.s.now)
         app.asks_changed(mut w.s)
+        // The window comes to the front for the one that is shown, once: not for the one behind it, nor when nothing else is shown.
+        assert app.front_tests.raised(mut w.s)
+        app.asks_changed(mut w.s)
+        assert !app.front_tests.raised(mut w.s)
         let t = seen(mut w)
         assert t.contains("AXHeading Mia asks for the 2FA code") && t.contains("elm.example · ada") && t.contains("AXButton Share")
         for (ww, hh) in app.walk.SIZES { w.resize(ww, hh); let _ = seen(mut w); assert w.outside().is_empty() }
@@ -160,6 +164,7 @@ test "the owner's sheet: Share sends the code and closes, closing declines; the 
         assert w.s.open.contents.activity.any({ e => e.kind == "code_given" && e.name == "Mia" && e.site == "elm.example" })
         let t = seen(mut w)
         assert t.contains("AXHeading Mia's agent asks for the 2FA code") && t.contains("oak.example · bob")
+        assert app.front_tests.raised(mut w.s)
         // It took the place of another: no press that was for that one answers it.
         assert w.press("Share") == "disabled"
         w.s.items.member.since -= 2
@@ -173,7 +178,7 @@ test "the owner's sheet: Share sends the code and closes, closing declines; the 
         w.s.items.member.since -= 1
         assert w.press("Decline") == ""
         app.work(mut w.s)
-        assert answer(w.s, "b") == "{\"t\":\"code_declined\",\"id\":\"b\"}" && w.s.items.member.id.is_empty()
+        assert answer(w.s, "b") == "{\"t\":\"code_declined\",\"id\":\"b\"}" && w.s.items.member.id.is_empty() && !app.front_tests.raised(mut w.s)
         w.s.items.asks.take([ask("c", "elm.example", "ada")], "Mia", way, elm(), w.s.now)
         app.asks_changed(mut w.s)
         w.s.now += 120

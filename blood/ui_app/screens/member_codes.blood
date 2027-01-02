@@ -150,6 +150,7 @@ fn asks_changed(mut s: App) {
         // One set aside comes back with another device's half for it.
         if s.items.aside.contains(id) { if s.items.asks.ask(id) is .Some(p) { if p.theirs.is_none() { continue } } }
         s.items.member = MemberAsk { id: id.clone(), since: if over { std.num.max(s.now, 1) } else { 0 } }
+        s.system.forward = true
         // A code that a field has by now is read here no longer.
         if s.items.asked.sent && s.items.asked.code.is_some() { next_ask(mut s) }
         return

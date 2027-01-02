@@ -139,6 +139,9 @@ test "a link says every 20 s that it is there, and is lost after 50 s in which n
         a.w.s.flow.sketches.moved = 0
         b.w.s.flow.sketches.moved = 0
         for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        // Nor is anything to be written of whom they were synced with.
+        a.w.s.synced_after = .None
+        b.w.s.synced_after = .None
         let sent = a.w.s.flow.ch.sent
         a.now = T0 + 19
         a.turn(wire)
