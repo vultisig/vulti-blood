@@ -100,6 +100,8 @@ pub struct Wrist {
     typing: bool = false, checked: bool = false
     /// A watch was being added on the page before this one, which says why it was not.
     add_again: bool = false
+    /// The offer after an unlock was put off.
+    offered: bool = false
     /// An ask of this unlock had no answer already: the page stays as it is at the next one.
     asked_before: bool = false
     /// It was looked for until the end.
@@ -170,6 +172,8 @@ pub fn wrist_dress(mut s: app.App) -> bool needs { app.link.Link } fails { app.c
     Picture
     /// Setup: the spare picture key.
     Spare
+    /// The offer after an unlock: not now.
+    NotNow
 }
 fn on_watch(mut s: app.App, m: WatchMsg) {
     match m {
@@ -183,6 +187,7 @@ fn on_watch(mut s: app.App, m: WatchMsg) {
         .Again => if s.screen == .Hosting { if watch_over(s) { s.todo.push(.System { work: .AskWatchAgain }) } } else if s.screen is .System { screen } { if screen is .CodeOpen { .. } { s.todo.push(.System { work: .AskWatchAgain }) } else if screen is .WatchLater { .. } { add_at_setup(mut s) } }
         .Picture => if to_picture(s) { picture_instead(mut s) }
         .Spare => make_spare(mut s)
+        .NotNow => s.system.wrist.offered = true
     }
 }
 
@@ -210,6 +215,17 @@ pub fn watch_need(s: app.App) -> Need {
 /// A page is on that waits for the system to have a watch: as long as it is, and whenever the app comes to the front with it, the phone's shell looks again whether one is paired and
 /// may be reached. Nothing of the watch is called or asked for it.
 pub fn looks_for_watch(s: app.App) -> bool { s.screen == (app.Screen.System { screen: .WatchStart }) && watch_need(s) != .Nothing }
+/// What an open vault's list offers: its phone's watch, or the same once more where a key change left one out or the watch has lost its share. Turn on is `WatchMsg.Add`, and has no
+/// other check within two minutes of the unlock's. `WatchMsg.NotNow`: not again as long as the app runs. Where the second share is not at hand nothing is offered: it would need more
+/// than one press. The same in every vault.
+@derive(Copy, Eq) pub enum Offer { Nothing, First, Again }
+pub fn watch_offer(s: app.App) -> Offer {
+    if s.system.wrist.offered || !takes_watch(s) || s.screen != .Unlocked || s.sheet != .None || s.system.cosign.of != s.open.unlocked || watch_need(s) != .Nothing || !can_add_watch(s) { return .Nothing }
+    if s.key_share == 0 && !s.is_own_device() { return .Nothing }
+    let was = false
+    for r in s.system.cosign.rows { if !r.left_out { return .Nothing }; was = true }
+    if was { .Again } else { .First }
+}
 /// Adding it came to nothing, a no on the watch too: "Ask again" stands on that page, and is `WatchMsg.Add`. Never by itself.
 pub fn can_ask_again(s: app.App) -> bool { s.system.wrist.add_again && s.open.there() && s.screen is .Failed { .. } && can_add_watch(s) }
 

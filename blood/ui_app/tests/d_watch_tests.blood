@@ -1651,6 +1651,49 @@ test "no watch is paired: the page says so, and it changes as one is, or Bluetoo
     } catch { e => app.devices_tests.told(e) } }
 }
 
+test "after an unlock with the key the vault's list offers the watch, once; Turn on adds it with one press; not now is not asked again; one that a key change left out is offered anew; a second share that is not here: nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Android
+        code(mut t)?
+        go(mut t, mut w, 2)?
+        // No watch that the system knows of: nothing. Nor on a computer.
+        assert app.system.watch_offer(t.a) == .Nothing
+        state(mut t, APP_ | NONE)
+        go(mut t, mut w, 2)?
+        assert app.system.watch_offer(t.a) == .Nothing
+        state(mut t, REACH | PAIRED | APP_)
+        go(mut t, mut w, 2)?
+        assert app.system.watch_offer(t.a) == .First
+        t.a.words.os = .Mac
+        assert app.system.watch_offer(t.a) == .Nothing
+        t.a.words.os = .Android
+        let checks = std.sync.Shared.with_mutex<app.device.Soft, u64>(t.ka, |mut k: app.device.Soft| -> u64 { k.checks })
+        t.a.checked()
+        watch(mut t, .Add)
+        go(mut t, mut w, 12)?
+        // One press: nobody is asked a second time.
+        assert t.a.screen is .Finished { .. } && kept(t).len() == 1 && std.sync.Shared.with_mutex<app.device.Soft, u64>(t.ka, |mut k: app.device.Soft| -> u64 { k.checks }) == checks
+        do(mut t, .Done)
+        go(mut t, mut w, 2)?
+        assert app.system.watch_offer(t.a) == .Nothing
+        // A key change left it out.
+        for r in mut t.a.system.cosign.rows { r.left_out = true }
+        assert app.system.watch_offer(t.a) == .Again
+        // The vault was opened with no second share of this device's, and no other device is linked.
+        let share = std.mem.replace(mut t.a.key_share, 0)
+        assert app.system.watch_offer(t.a) == .Nothing
+        t.a.key_share = share
+        watch(mut t, .NotNow)
+        go(mut t, mut w, 2)?
+        assert app.system.watch_offer(t.a) == .Nothing
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
 test "a no to being added: the page has Ask again, which asks once more and never by itself; Done, and it is gone; another page's failure has none" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.two_tests.two()?
