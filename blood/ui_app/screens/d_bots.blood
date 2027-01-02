@@ -58,7 +58,7 @@ fn bot_now(s: app.App, id: str) -> Option<app.bots.Member> {
         if !given.contains(e.id) || e.file.is_some() { continue }
         if e.item is .Some(it) {
             if it.kind == item.SECRET { m.logins.push(app.bots.Login { id: e.id.clone(), key: true, title: it.title.clone(), key_type: it.fields.get_cloned("type") ?? "" }) }
-        } else if all.members[k].ask && !open.contains(e.id) { m.logins.push(app.bots.Login { id: e.id.clone(), host: e.host.clone(), username: e.username.clone(), coded: if e.totp is .Some(t) { !t.fixed } else { false } }) }
+        } else if all.members[k].ask && !open.contains(e.id) { m.logins.push(app.bots.Login { id: e.id.clone(), host: e.host.clone(), username: e.username.clone(), coded: if e.totp is .Some(t) { !t.fixed && t.piece == 0 } else { false } }) }
     }
     .Some(m)
 }
