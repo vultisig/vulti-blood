@@ -401,4 +401,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 136. **ROW READ (the watch's row in the Inbox): yes; these words take the place of 134's for LOCKED,** the first that fits, from the phone's system alone, on every phone always: "Bluetooth is off" [Turn on]; "Not allowed" [Open Settings]; "No watch paired" [Pair a watch]; iPhone "Vulti isn't on it" [Install]; "Connected" (the system's connection, not our link); "Paired". Nothing else while locked, and the locked row stands in the same frame as Lock. UNLOCKED: all the open vault's own watch has, as on its Devices page. Drawing it starts no link and no scan; the system is asked only while the Inbox is on. Test: one system state, every kind of vault and none, the locked row word for word alike. For tomorrow's build.
 
+137. **Adding a watch, the page's order, for both phones (no change of keys; secure: yes, its hash to secure):** (a) a device of the vault is linked: used silently, not shown; (b) none, but the vault was opened with the picture key: also silently; (c) none: [Use picture key] first; (d) beside it, small, the scan with another device; (e) left open: "Your watch is added as soon as one of your devices is connected", and it goes on by itself while the page is open. Nothing is kept for later.
+
 ## Done
