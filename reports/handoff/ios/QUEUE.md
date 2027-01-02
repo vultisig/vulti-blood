@@ -891,6 +891,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 178. **`ux.md`: "No dead end", the hard rule, with every case, its line and its button.** The networking session builds the cases, [Fix it] and the check that no such page is without a way on, 27.16. Yours: your system's own half: which setting each button can open, straight or only near it, and what the system tells an app and what it doesn't: write it into the table by your own commit to main (reports only) or by the relay.
 
+179. **Decided (130), the owner's plain yes: unlock and codes on the phone with no press on the watch,** after face or finger on the phone, when it is worn, unlocked and near; a computer's ask, an export, a key change, a new device keep theirs. This takes the place of what 174/89, 175/90 and 177/92 say of it. First the one press (27.15, 27.16), then this, each at secure's yes. The Apple Watch session says what a closed app may do on watchOS, then builds it; you try it on simulators.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
