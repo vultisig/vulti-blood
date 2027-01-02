@@ -1937,7 +1937,12 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 | 1. Remove a watch without new keys | `watch-remove` a4778dc8d, secure: yes | join and suite (members) |
 | 2. The watch's row in the Inbox, always | `screens-android` 8d27e027e, all of wear 139 | reading (secure); join (networking) |
 | 3. Adding a watch, no other device unless needed | `screens-android` 8d27e027e | reading (secure); join (networking) |
-| 4. Faster unlock by the watch | Apple Watch pushed, `watch-fast` 779068cd1; Galaxy's page joined, `screens-27-21` 99c02842e | reading (secure); "Not confirmed" with [Picture key] is pushed, `screens-android` 8bd00b36f: reading (secure), join (networking) |
+| 4. Faster unlock by the watch | both watches and "Not confirmed" with [Picture key]: joined in `landing-27-19` | the one suite |
+| 5. The ways out of the watches' pages, as 27.20 has them | Apple Watch `watch-ways-out` 0c94a8e67; Galaxy `wear-ways-out`, being joined by Android WearOs | its hash (Android WearOs); reading (secure); join (networking) |
+
+**No RELEASE line without all five.** The release's tree holds "Not now" in `watch/face/Nudge.swift` and `requestUpdateAll` in `wear/wake.patch`; the coordinating session looks for both before the line, and so does the relay before it builds.
+
+**Relay and the three local sessions, before 22:00 UTC: is anything else in 27.18, 27.19 or 27.20, as built here, that is on no pushed branch?** Compare each build's tree with `origin/vulti-wip/landing-27-19` plus the branches in this table (`git log <build> --not --remotes=origin`), push what is missing to a new `vulti-wip/…` branch, and write its hash or "nothing" here. From 27.21 on, a build is made from a pushed commit alone.
 
 Also, if in time: the approved code that doesn't show (iOS, ios 223). In already: Galaxy's notice that goes with Cancel; "Not now" kept. Cut-off for pushes 22:00 UTC today; for one of the four the coordinating session decides then whether to wait.
 The suite holds these cases too: vaults that exist, updated from 27.19 and 27.20; a watch whose Vulti was installed anew; an old watch record in the list. Before installing: a fresh copy of the Mac's vault.
