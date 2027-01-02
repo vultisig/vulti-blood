@@ -61,6 +61,7 @@ const BESIDE: i32 = 43
 const OVER: i32 = 44
 const HANDED: i32 = 45
 const LENT: i32 = 46
+const LET_GO: i32 = 64
 const CARDS_ARE: i32 = 47
 const FELT: i32 = 48
 const CAMERA_CURRENT: i32 = 49
@@ -556,6 +557,7 @@ pub layer Handset(at: std.sync.Shared<std.sync.Mutex<app.released.Place>>, desk:
             .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } => app.host.stored(placed(at).root, ask)
             // Still clean up any temporary preview left by an older build.
             .LookGone => yes(app.looks.clear(placed(at).root))
+            .LetGo => yes(asked(LET_GO, [], []).is_some())
             .Permits => told(PERMITS, [], [])
             .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Joins | .Hidden | .ByProcessor | .Tongue => .No
         }
@@ -578,7 +580,8 @@ fn begin(what: u8, move a: Vec<u8>, move b: Vec<u8>) -> u64 needs { Java } {
 
 fn started(move job: ui_shell.jobs.Job, at: std.sync.Shared<std.sync.Mutex<app.released.Place>>) -> u64 needs { Java, std.sys.Fs, std.os.Libc } {
     match move job {
-        .Open { ask, most } => begin(1, big(most), std.bytes.of_str(match ask.kind { .Image => "image/*", _ => "" }))
+        // One byte more: a list of passwords, which may be deleted afterwards (`.Trash`).
+        .Open { ask, most } => begin(1, if ask.kind == .Csv { let a = big(most); a.push(1); a } else { big(most) }, std.bytes.of_str(match ask.kind { .Image => "image/*", _ => "" }))
         .Save { name, bytes } => begin(2, std.bytes.of_str(name), move bytes)
         .ToPhotos { name, bytes } => begin(22, std.bytes.of_str(name), move bytes)
         .Folder { .. } => begin(3, [], [])
@@ -604,6 +607,7 @@ fn started(move job: ui_shell.jobs.Job, at: std.sync.Shared<std.sync.Mutex<app.r
         .Jpeg { pixels } => { let p = move pixels; begin(9, size_of(p), std.mem.replace(mut p.rgba, [])) }
         .Photo { image, most } => begin(10, big(most), move image)
         .Write { bookmark, name, bytes } => { let a = big4(bookmark.len()); a.push_bytes(bookmark); a.push_bytes(std.bytes.of_str(name)); begin(11, move a, move bytes) }
+        .Trash { path, place: _ } => begin(24, std.bytes.of_str(path), [])
         .Where { bookmark } => begin(12, [], move bookmark)
         .Fetch { url, accept, most } => { if !ui_shell.fetch.is_public(url) { return 0 }; let a = big(most); a.push_bytes(std.bytes.of_str(accept)); begin(13, move a, std.bytes.of_str(url)) }
         // Five digits of the hash are all that ever leaves the phone.
@@ -638,7 +642,7 @@ const CODE_SIDE: u64 = 2400
 // its width, and a photo list with a miss count. Neither is UTF-8.
 fn reply_head(b: [u8]) -> Option<(str, u64)> {
     if b.is_empty() { return .None }
-    if (b[0] < 5 || b[0] > 10) && b[0] != 16 { return .Some(("", 0)) }
+    if (b[0] < 5 || b[0] > 10) && b[0] != 16 && b[0] != 18 { return .Some(("", 0)) }
     if b[0] == 5 && b.len() == 1 { return .Some(("", 1)) }
     if b.len() < 5 { return .None }
     let at = 5 + len4(b, 1)

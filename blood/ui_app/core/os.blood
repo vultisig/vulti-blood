@@ -81,7 +81,8 @@ pub const ROWS: [(str, [str; 4]); 38] = [
     // A file that is thrown away: a phone has no trash.
     ("Move CSV to Trash", ["Delete CSV", "Delete CSV", SAME, SAME])
     ("Moved to the Trash", ["Deleted", "Deleted", SAME, SAME])
-    ("Empty the Trash too.", ["", "", SAME, SAME])
+    // But the folder's service may: nobody here has seen what each does with a file that is deleted.
+    ("Empty the Trash too.", ["A cloud folder may still have it under Recently Deleted.", "A cloud folder may still have it in its trash.", SAME, SAME])
     // Keys. The two texts that are the app's own have no translation, on a Mac or elsewhere.
     ("The key is in this Mac and never leaves it. Touch ID each time ssh or git uses it.", [KEY_HERE, KEY_HERE, KEY_HERE, KEY_HERE])
     ("Deletes it from all your devices, and the key from this Mac. Nothing signs with it again.", [DELETES, DELETES, DELETES, DELETES])

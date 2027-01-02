@@ -21,12 +21,11 @@ for part in ("shell", "pkg/objc", "pkg/ui", "blood", "apple_glass", "app"):
         t = f.read_text(); s = re.sub(r'(?m)^ *@target\(os: "macos"\)\n', "", t)
         if s != t: f.write_text(s); n += 1
 if n < 10: sys.exit("sheets: what is Apple's alone is not marked as it was")
-NAMES = """CFDataGetLength CFDataReplaceBytes CFRelease DNSServiceBrowse DNSServiceGetAddrInfo DNSServiceProcessResult DNSServiceRefDeallocate DNSServiceRefSockFD
-DNSServiceRegister DNSServiceResolve dispatch_async_f dispatch_get_global_queue dispatch_release dispatch_semaphore_signal dispatch_semaphore_wait
-vulti_ios_show vulti_ios_came vulti_ios_free vulti_ios_put_away""".split()
-p = Path("shell/ui_shell/package.blood"); t = p.read_text()
-if t.count('"vulti_ios_show"') != 1: sys.exit("sheets: package.blood is not as it was")
-Path("pkg/ui/linux/apple_none.c").write_text("#include <stdlib.h>\n" + "".join(f"void {x}(void);\nvoid {x}(void) {{ abort(); }}\n" for x in NAMES))
+# Every call of Apple's that a package may make, taken from their own text: a list kept here was outgrown by each new call, and --release reaches more than --dev.
+APPLE = re.compile(r'"((?:CF|CG|CM|CV|CT|IO|Sec|DNSService|dispatch_|UIAccessibility|vulti_ios_)\w+|memset_s)"')
+names = sorted({x for f in Path(".").rglob("*.blood") for x in APPLE.findall(f.read_text())})
+if len(names) < 100 or "vulti_ios_show" not in names: sys.exit("sheets: the packages do not name Apple's calls as they did")
+Path("pkg/ui/linux/apple_none.c").write_text("#include <stdlib.h>\n" + "".join(f"__attribute__((weak)) void {x}(void);\nvoid {x}(void) {{ abort(); }}\n" for x in names))
 p = Path("pkg/ui/package.blood"); t = p.read_text(); i = t.index("linux: Link {")
 p.write_text(t[:i] + t[i:].replace('c_sources: [', 'c_sources: ["linux/apple_none.c", ', 1))
 P
@@ -39,5 +38,14 @@ $(sed -n 's/^test "\(.*\)" {.*/\1/p' "$here/../${f}_tests.blood")
 N
     done
     blood test app "$how" "$@"
-    blood test app.phone_media app.save_stage "$how" --timeout 300      # whole starts of the app are among them
+    # These two, and what reaches them. Run as targets, they end with an error for each program of the workspace's other packages that has no machine here,
+    # green as they are: so they are asked for by their names too.
+    blood test app.phone_media app.save_stage --list < /dev/null > reaching 2>&1 || :
+    set --
+    while IFS= read -r name; do set -- "$@" -k "$name"; done <<N
+$(sed -n 's/^app\.[a-z_]*\.\(.*\) (depth .*/\1/p' reaching)
+N
+    n=$(grep -c ' (depth ' reaching) || :
+    [ "$n" -ge 40 ] && grep -q '^app\.entry_tests\.' reaching && grep -q '^app\.save_stage\.' reaching || { cut -c1-300 reaching >&2; echo "sheets: $n tests found, 43 on 2 January" >&2; exit 1; }
+    blood test app "$how" "$@" --timeout 300      # whole starts of the app are among them
 done

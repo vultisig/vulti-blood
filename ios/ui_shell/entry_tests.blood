@@ -12,7 +12,10 @@ test "a fresh install, and a vault's name typed as the keyboard does" {
         assert r.go("press Local network. Finds your other devices, to unlock and sync.") && r.go("until Local network. Finds your other devices, to unlock and sync. Allowed")
         assert r.go("press Continue")
         assert r.go("until Add vault")
-        assert !r.tree().contains("How Vulti works")
+        // The welcome was the introduction: "How Vulti works" waits behind its (?), and does not open by itself. Open, it hides "Add vault" and has the words of its first panel.
+        assert !r.tree().contains("Your vault lives on 3 devices")
+        assert r.go("press Help: How Vulti works") && r.tree().contains("Your vault lives on 3 devices") && !r.tree().contains("Add vault")
+        assert r.go("press Got it") && r.go("until Add vault") && !r.tree().contains("Your vault lives on 3 devices")
         assert r.go("press Add vault")
         assert r.go("press Two devices and an emergency key. Plus an emergency key, if a device is lost")
         assert r.go("press Continue")

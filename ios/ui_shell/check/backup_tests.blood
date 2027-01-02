@@ -12,6 +12,15 @@ layer MockFiles(ok: bool): ui_shell.kept.Files {
         ok
     }
     fn trash(_path: str) -> bool { assert false; false }
+    fn delete(place: [u8]) -> ui_shell.kept.Went { if place.len() != 1 { .Not } else if place[0] == 7 { .Now } else if place[0] == 8 { .Before } else { .Not } }
+}
+
+test "iPhone: a file that is deleted, one that was gone before and one that stays are three answers" {
+    provide { MockFiles(true) } {
+        assert ui_shell.jobs.backup_with(.Trash { path: "/a", place: [7] }) is .Yes
+        assert ui_shell.jobs.backup_with(.Trash { path: "/a", place: [8] }) is .No
+        assert ui_shell.jobs.backup_with(.Trash { path: "/a", place: [9] }) is .Failed && ui_shell.jobs.backup_with(.Trash { path: "/a", place: [] }) is .Failed
+    }
 }
 
 test "iPhone automatic backups resolve only the current directory name" {

@@ -15,11 +15,11 @@ backup: asked for each day~app/core/backup.blood~s/now - m.at >= REMIND_AFTER/no
 backup: the folder is forgotten~app/core/backup.blood~s/^    k.auto = auto_of(d)$//~when a backup is asked for
 backup: the mark is not kept~app/core/alone_key.blood~s/^    k.mark = .Some(mark)$//~the list asks for a backup
 backup: a panel that was closed counts as saved~app/groups/sharing.blood~s/.Cancelled => { s.sharing.said = more.clone(); s.lay_out() }/.Cancelled => s.backed_up(mark)?/~the list asks for a backup
-backup: Not now for good~app/groups/sharing.blood~s/s.sharing = State { left: move left,/s.sharing = State { not_now: s.sharing.not_now, left: move left,/~Not now hides
+backup: Not now for good~app/groups/sharing.blood~s/s.sharing = State { holds: s.sharing.holds, left: move left,/s.sharing = State { not_now: s.sharing.not_now, left: move left,/~Not now hides
 backup: automatic, with no wait~app/groups/sharing.blood~s/s.now + AUTO_AFTER/s.now/~the page: a backup
 backup: a failure is not said~app/groups/sharing.blood~s/s.sharing.auto_failed = !good || (try { s.backed_up(mark)?; false } catch { app.call.Fault { .. } => true })/s.sharing.auto_failed = false/~the page: a backup
 csv: written without a word~app/groups/sharing.blood~s/s.sheet = .Sharing { sheet: .AskCsv }/s.sheet = .Sharing { sheet: .AskCsv }; s.todo.push(.Sharing { work: .Csv })/~the CSV: asked first
-csv: a Trash that refuses is not told~app/groups/sharing.blood~s/when you are done with it.", \[f.0\]); fail unwritten() }/when you are done with it.", [f.0]) }/~the CSV: asked first
+csv: a Trash that refuses is not told~app/groups/sharing.blood~s/\[f.0.clone()\]); fail undeleted(s, f.0) }/[f.0.clone()]) }/~the CSV: asked first
 import: a password is listed~app/core/bring.blood~s/p.listed.push((j.text() ?? "", j.secret() ?? ""))/p.listed.push((j.text() ?? "", "${j.secret() ?? ""} Fresh-7"))/~import: the sheet
 import: the core keeps it~app/core/bring.blood~s/^        app.call.end(p.made)$//; s/let _ = mac.imports.vb_mac_login_import_wipe(p.made, mut out)/let _ = out/~import: the sheet
 import: twice what came meanwhile~app/core/bring.blood~s/let there = app.backup.framed(o.contents.entries)/let there = app.backup.framed([])/~the CSV: written
@@ -218,7 +218,7 @@ member: without a record its session is over~app/core/auto.blood~/^    if s.open
 member: an end is told to nobody~app/core/shares.blood~s/.raw("gone") ?? \[\])?.has(id) }/.raw("gone") ?? [])?.has("") }/~a member at an open device
 saves: a refused restore is told as done~app/screens/backup.blood~s/^    if !good { s.sharing.busy = false; return }$//~a restored backup that the disk refuses
 panel: a closed panel is a fault~app/core/filer.blood~s/^        .Cancelled => .None$/        .Cancelled => fail large.clone()/~Choose image
-panel: a CSV that is still there is said to be gone~app/groups/sharing.blood~s/^            let gone = a is .Yes$/            let gone = true/~the CSV: asked first
+panel: a CSV that is still there is said to be gone~app/groups/sharing.blood~s/^            let gone = a is .Yes || before$/            let gone = true/~the CSV: asked first
 panel: a backup that was not saved counts~app/groups/sharing.blood~s/^            .Cancelled => { s.sharing.said = more.clone(); s.lay_out() }$/            .Cancelled => { s.backed_up(mark)?; s.lay_out() }/~the list asks for a backup
 panel: an automatic backup that failed is not said~app/groups/sharing.blood~s/s.sharing.auto_failed = !good || /s.sharing.auto_failed = false \&\& /~the page: a backup, a restore
 roster: changed without the lock~app/core/beside.blood~s/^    app.device.Disk.alone(ROSTER) { if kept() is .Some(m) { let x = m; if f(mut x) { put(x) } } }$/    if kept() is .Some(m) { let x = m; if f(mut x) { put(x) } }/~the app's other writers

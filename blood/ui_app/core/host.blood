@@ -61,6 +61,8 @@ pub enum Now {
     LookCopy { name: str, bytes: Vec<u8> }
     /// Every such copy goes: No when one is left.
     LookGone
+    /// The right to a list of passwords that was saved or read (`Job.Trash`) is wanted no more: a phone's shell keeps it in memory till then.
+    LetGo
     /// The daily reminder of saves that wait: from the oldest one's time, or none.
     Remind { oldest: Option<i64>, now: i64, body: str }
     /// A setting on this Mac, on or off, by its name in `UserDefaults`; and to set it. Never a secret.
@@ -279,6 +281,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
             .PhonePhoto => from_phone(table)
             .Has { .. } => .No
             .LookCopy { name, bytes } => if app.looks.put(root, name, bytes) is .Some(path) { .Text { text: path } } else { .No }
+            .LetGo => .Yes
             .LookGone => if app.looks.clear(root) { .Yes } else { .No }
             .Ago { at, now } => .Text { text: "${std.num.max(now - at, 0) / 60} min ago" }
             .Day { at } | .DayAndTime { at } => .Text { text: "day ${at / 86400}" }
@@ -371,7 +374,7 @@ fn by_itself(root: str, move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer nee
             defer b.zeroize()
             if try { std.sys.Fs.write("$root/gallery/$name", b)?; true } catch { _ => false } { .Yes } else { .Failed }
         }
-        .Trash { path } => yes(app.filer.trash(root, path))
+        .Trash { path, place: _ } => yes(app.filer.trash(root, path))
         .Folder { .. } => match move app.filer.folder(root) { .Some(b) => .Folder { path: "$root/kept", bookmark: move b }, .None => .Failed }
         .Write { bookmark, name, bytes } => {
             let b = move bytes

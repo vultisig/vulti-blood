@@ -470,6 +470,18 @@ late passcode: the quick key waits for a new start~app/core/device_keys.blood~s/
 late passcode: a new key beside the vault here opens the way for another~app/own_keys.blood~s/(app.device_keys.vault_here() || (app.device.Disk.vaults/((app.device.Disk.vaults/~a new key beside a vault, here or
 late passcode: a new key beside the other place's vault opens the way for another~app/own_keys.blood~s/ || (app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}).other != 0)/)/~a new key beside a vault, here or
 late passcode: one is made beside a vault~app/core/device_keys.blood~s/a.makes = !vault_here; /a.makes = true; /~a phone that gets its passcode
+a list of passwords: the right to it stays after Lock~app/groups/sharing.blood~s/State { holds: s.sharing.holds, left/State { left/~the CSV: asked first
+a list of passwords: the right to it is never let go~app/jobs.blood~s/^    app.sharing.let_go(mut s)$//~the CSV: asked first
+a list of passwords: one that will not go is told as Failed~app/groups/sharing.blood~s/^    if !s.words.os.phone() || name.is_empty() { return unwritten() }$/    if true { return unwritten() }/~the CSV: asked first
+a new key: after a restart nothing says to keep both pictures~app/work.blood~s/^        if s.open.stored.owes_after_new_key() .*$//~a new key that the disk refuses
+a new key: its decoy does not say it after a restart~app/core/keychange.blood~s/^        d.boxed_anew(boxed, now)$/        d.keep_box(boxed, now); d.forget_backup()/~an older build wrote one
+a new key: the decoy's slot is not told again~app/core/alone_key.blood~s/let same = equal \&\& its_again == again/let same = equal/~an older build wrote one
+a new key: the vault's slot is not told again~app/core/alone_key.blood~s/let again = m.again || its_again/let again = m.again/~an older build wrote one
+a new key: a box given back says nothing of it~app/core/alone_key.blood~s/seen: i.seen, again: i.again })/seen: i.seen })/~an older build wrote one
+a new key: a box given says nothing of it~app/core/alone_key.blood~s/seen: m.seen, again }) }$/seen: m.seen }) }/~an older build wrote one
+a list of passwords: nothing is said of a cloud folder~app/core/os.blood~s/"A cloud folder may still have it under Recently Deleted."/""/~the CSV: asked first
+a list of passwords: one that was gone before is there still~app/groups/sharing.blood~s/let before = a is .No \&\& s.words.os.phone()/let before = false/~the CSV: asked first
+a list of passwords: deleted on a phone, the page says what it holds~app/screens/backup.blood~/if s.sharing.file_gone \&\& s.words.os.phone()/d~import: the sheet
 a file out: no figures on an iPhone~app/core/backup.blood~s/^    if os != .Ios { return name.clone() }$/    if true { return name.clone() }/~when a backup is asked for
 a file out: an entry's file goes without them~app/screens/files.blood~s/try { name_for(s, name, mut b)? } catch.*/name.clone()/~a file that leaves an iPhone
 a file out: the list of passwords goes without them~app/groups/sharing.blood~s/let name = app.name_for(s, app.backup.csv_name(s.now), mut b)?/let name = app.backup.csv_name(s.now)/~the CSV: asked first
