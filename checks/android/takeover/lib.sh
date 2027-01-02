@@ -93,4 +93,4 @@ P
             walk 2>&1 | masked > "$S/login-$1" || wrong "ours does not add a login"; sed 's/^/    /' "$S/login-$1" | head -90; fi
     owner_goes; [ -n "${keep:-}" ] || sh_ "am force-stop $P"
     [ $rc = 0 ] || { alive; [ $fell = $was_fell ] || { ours_opens "$@"; return; }; wrong "ours does not open the $2"; tail -45 "$S/open-$1"; printf 'shot fail-%s\n' "$1" | walk > /dev/null; return 1; }
-    n=$(grep '|' "$S/open-$1" | grep -oE 'site[0-9]+\.example' | sort -u | wc -l); say "ours opens the $2: $n of its 12 logins seen"; [ "$n" -ge 6 ] || wrong "too few logins of the $2 seen"; }
+    local n; n=$(grep '|' "$S/open-$1" | grep -oE 'site[0-9]+\.example' | sort -u | wc -l); say "ours opens the $2: $n of its 12 logins seen"; [ "$n" -ge 6 ] || wrong "too few logins of the $2 seen"; }

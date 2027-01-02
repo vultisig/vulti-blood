@@ -13,8 +13,9 @@ concurrency:
   cancel-in-progress: true
 env:
   VT: /opt/vt-gate
-  # The commit whose rounds count (27.9). 27.6's program was 60619c3ce (run 53267897572).
-  OURS: 2d2a42d96d0ba912afa8275117c378fbf9e0fd78
+  # The commit whose rounds count (27.10). 27.6's program was 60619c3ce (run 53267897572).
+  HIGH: 5410   # its number: 26.9 is once built under it
+  OURS: 99dccc3f2e64cf9d048407cefb0f2dfbd4ebf9f1
 jobs:
   packages:
     runs-on: ubuntu-24.04
@@ -25,7 +26,7 @@ jobs:
         with: { persist-credentials: false }
       - id: maker
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
-        with: { path: /tmp/maker, key: "takeover-269-${{ hashFiles('checks/android/takeover/build-269.sh', 'checks/android/takeover/build-clip.sh', 'checks/android/takeover/Maker.kt.txt', 'checks/android/takeover/clip/*') }}" }
+        with: { path: /tmp/maker, key: "takeover-269-${{ env.HIGH }}-${{ hashFiles('checks/android/takeover/build-269.sh', 'checks/android/takeover/build-clip.sh', 'checks/android/takeover/Maker.kt.txt', 'checks/android/takeover/clip/*') }}" }
       - id: ours
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with: { path: /tmp/ours, key: "takeover-ours-${{ env.OURS }} ${{ hashFiles('checks/android/takeover/build-*', 'checks/android/takeover/Maker.kt.txt', 'checks/android/takeover/clip/*') }}" }
@@ -38,7 +39,7 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH"; k=checks/android/takeover; mkdir -p /tmp/maker
           keytool -genkeypair -keystore /tmp/maker/test.jks -storepass test-only -alias test -keyalg RSA -keysize 2048 -validity 3650 -dname CN=test 2> /dev/null
           $k/build-clip.sh /tmp/to/sdk-tools /tmp/maker/test.jks /tmp/maker/clip.apk
-          HIGH=5409 HIGH_OUT=/tmp/maker/high.apk $k/build-269.sh /tmp/to/sdk-tools /tmp/maker/test.jks /tmp/maker/maker.apk; cp -R /tmp/to/sdk-tools/v269/i18n/words /tmp/maker/words
+          HIGH_OUT=/tmp/maker/high.apk $k/build-269.sh /tmp/to/sdk-tools /tmp/maker/test.jks /tmp/maker/maker.apk; cp -R /tmp/to/sdk-tools/v269/i18n/words /tmp/maker/words
       - if: steps.maker.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with: { path: /tmp/maker, key: "${{ steps.maker.outputs.cache-primary-key }}" }
@@ -72,9 +73,9 @@ jobs:
       fail-fast: false
       max-parallel: 6
       matrix:
-        ours: [2d2a42d96d0ba912afa8275117c378fbf9e0fd78]
+        ours: [99dccc3f2e64cf9d048407cefb0f2dfbd4ebf9f1]
         api: [36d]
-        what: [kills]   # the rounds passed in run 53279496961, those with a code, a passkey and a file in 53282232783
+        what: [rounds, kills]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
