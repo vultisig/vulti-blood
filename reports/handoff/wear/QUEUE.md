@@ -293,4 +293,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 84. **The notice's press is the yes, secure's word; the Wear session writes that now.** Yours are the words alone: push `wake.patch`'s five lines on `15e70a492` now: "{phone} is asking to unlock" [Unlock]; for a code the button is [Send code], not "Allow". The press itself stays as it is in your commit.
 
+85. **Own watches (`f895ceff3`): what older versions do with the two new fields, by reading:** 26.9 and 27.14 open a roster file with fields they don't know and DROP them when the vault is saved; then all watches stand openly again, which is right. Hold the commit to this: (1) two fields of their own at the TOP of the file, never inside an entry of "cosigners" (that is told to other devices); (2) `note_seen`'s list in `beside.blood` carries them over, or our own first save loses them; (3) "v" stays 1; (4) missing, of a wrong kind or naming a watch that is gone: read as not known. A dead watch that once opened the vault here counts as own, listed until removed. Push it at the owner's yes; the cloud then tries it forth and back.
+
 ## Done
