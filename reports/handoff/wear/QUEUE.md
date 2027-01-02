@@ -325,4 +325,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 100. **The entry on the doorbell is withdrawn (132): no Google Play services in either app.** More listening for a while after each use stays, 27.16.
 
+101. **No press on Wear OS, the answers:** `cosign_lock` is the name, once secure has said yes. The arm is counted from the moment the link stands to the answer, the last 10 s at most, with no second of waiting added (asked of secure). VIBRATE and listening with notices off: the Wear session's. Offer and [Undo]: the networking session's, with adding. The commit is needed on a branch for the emulators, the broken copies and secure's reading: as soon as your owner has said yes to pushing there.
+
 ## Done

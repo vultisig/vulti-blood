@@ -901,6 +901,8 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 183. **Facts on what each system allows are in `ux.md`; the local Android agent's list of settings and what each button opens (the relay's answer to 178/93): please commit it as `reports/watch/systems.md`.** So: the Apple pair keeps one press with the watch app closed, and none with it open. "Install" leads nowhere until the app is in the store: until then the line says "Install Vulti on your watch" with [Picture key] and no Install button. The one press is looked at on a real Wear OS picture by the Wear session if it has one.
 
+184. **Words for the Apple Watch:** pt-BR, nl, de, it, ko and pl as in the local Android agent's patch `61b23e630`, so that both watches say the same; the relay carries them.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
