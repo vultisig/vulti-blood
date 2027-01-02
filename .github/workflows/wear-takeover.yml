@@ -1,0 +1,70 @@
+# A watch and its phone, two emulators with GitHub's own processors (/dev/kvm): the released 26.9 on both, ours over it, an ask with the watch's app closed, and back.
+# This branch only. Decision 68's limits: this repository's files, the released app's public source at its tag and Google's public files by their SHA-256; no secrets;
+# a made-up vault, and a throwaway key made in the run; the emulators have no network; nothing published, read-only, actions pinned by commit. The packages are
+# test builds for these emulators alone: kept in Actions' cache for the next run, NEVER uploaded; what is kept is the pictures.
+name: wear takeover
+on:
+  push:
+    branches: [vulti-wip/wear-kvm]
+permissions:
+  contents: read
+concurrency:
+  group: wear-takeover
+  cancel-in-progress: true
+env:
+  VT: /opt/vt-gate
+jobs:
+  walk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false }
+      - id: old
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with: { path: /tmp/old, key: "wear-269-${{ hashFiles('checks/wear/takeover/build-269.sh', 'checks/wear/takeover/WatchMaker.kt.txt', 'checks/wear/takeover/Bond.java') }}" }
+      - id: ours
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with: { path: /tmp/ours, key: "wear-ours-${{ steps.old.outputs.cache-primary-key }}-${{ hashFiles('wear/**', 'blood/**', 'mac/blood-ffi/**', 'android/**', 'checks/wear/takeover/build-ours-watch.sh', 'release/version') }}" }
+      - if: steps.old.outputs.cache-hit != 'true' || steps.ours.outputs.cache-hit != 'true'
+        name: Google's SDK and NDK of release/pins
+        run: checks/android/takeover/tools.sh /tmp/to/sdk-tools
+      - if: steps.old.outputs.cache-hit != 'true'
+        name: 26.9 from its tag, and a throwaway key
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH"; mkdir -p /tmp/old
+          keytool -genkeypair -keystore /tmp/old/test.jks -storepass test-only -alias test -keyalg RSA -keysize 2048 -validity 3650 -dname CN=test 2> /dev/null
+          checks/wear/takeover/build-269.sh /tmp/to/sdk-tools /tmp/old/test.jks /tmp/old; cp -R /tmp/to/sdk-tools/v269/i18n/words /tmp/old/words
+      - if: steps.old.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with: { path: /tmp/old, key: "${{ steps.old.outputs.cache-primary-key }}" }
+      - if: steps.ours.outputs.cache-hit != 'true'
+        run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
+      - if: steps.ours.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: |
+            /opt/vt-gate/compiler
+            /opt/vt-gate/src
+            /opt/vt-gate/std
+            /opt/vt-gate/std-of
+          key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
+      - if: steps.ours.outputs.cache-hit != 'true'
+        name: The pinned Blood compiler, and ours
+        run: |
+          checks/ci/tools.sh; . "$VT/env.sh"; export JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH"
+          [ -e /usr/lib/x86_64-linux-gnu/libLLVM.so.20.1 ] || { sudo apt-get update -qq; sudo apt-get install -y -qq libllvm20 > /dev/null; }
+          mkdir -p /tmp/ours; WORDS=/tmp/old/words checks/android/takeover/build-ours.sh /tmp/to/sdk-tools /tmp/old/test.jks /tmp/ours/phone-ours.apk
+          checks/wear/takeover/build-ours-watch.sh /tmp/to/sdk-tools /tmp/old/test.jks /tmp/ours/watch-ours.apk
+      - if: steps.ours.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with: { path: /tmp/ours, key: "${{ steps.ours.outputs.cache-primary-key }}" }
+      - name: Two emulators
+        run: |
+          mkdir /tmp/w && cp /tmp/old/*.apk /tmp/old/bond.jar /tmp/ours/*.apk /tmp/w/; sha256sum /tmp/w/*; sudo chmod 666 /dev/kvm; e=checks/ci/emulator.sh
+          $e get /tmp/a 35w 36d; export CORES=2 RAM=3072; SCREEN=454x454x320 $e boot /tmp/a 35w 5554 & SCREEN=720x1600x280 CORES=2 RAM=3072 $e boot /tmp/a 36d 5556 & wait; free -m | sed -n 2p
+      - name: The walk
+        run: git log -1 --format=%H; ADB=/tmp/a/sdk/platform-tools/adb checks/wear/takeover/walk.sh /tmp/w
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with: { name: seen, path: /tmp/w/seen, retention-days: 3 }

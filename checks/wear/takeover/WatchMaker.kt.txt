@@ -1,0 +1,64 @@
+// TEST ALONE, in a scratch build of 26.9's phone app: a made-up vault of this phone and its paired watch, made by the released engine with the app's own keys,
+// files and Bluetooth link. Then the app itself is used. What is said is public: no key, no code, no password.
+package com.vulti.app
+
+import android.os.Bundle
+import android.util.Log
+import com.vulti.engine.*
+import uniffi.vulti_ffi.*
+import java.io.File
+import java.util.concurrent.CountDownLatch
+
+class WatchMaker : androidx.fragment.app.FragmentActivity() {
+    private val out = StringBuilder()
+    private fun say(s: String) { Log.i("MAKER", s); synchronized(out) { out.append(s).append('\n') } }
+    private fun ask() { val l = CountDownLatch(1); var yes = false; runOnUiThread { Biometrics.prompt(this, "Test") { yes = it; l.countDown() } }; l.await(); check(yes) { "no person" } }
+    private fun sha(b: ByteArray) = java.security.MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }.take(16)
+    private fun within(s: Long, c: () -> Boolean): Boolean { val end = System.nanoTime() + s * 1_000_000_000; while (System.nanoTime() < end) { if (c()) return true; Thread.sleep(100) }; return c() }
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val op = intent.getStringExtra("op") ?: "look"
+        kotlin.concurrent.thread {
+            try { if (op == "join") join() else look(); say("DONE $op") } catch (e: Throwable) { say("FAILED $op: $e"); Log.w("MAKER", e) }
+            File(filesDir, "maker.txt").writeText(out.toString())
+        }
+    }
+
+    /** What an update must not change: who this phone is, and its watch in the vault's list. */
+    private fun look() {
+        val homes = Controller.get(this).homes
+        say("phone ${sha(ownIdentity(KeystoreIdentity.getOrCreate(this, true)))}")
+        for (h in homes.all) say("home ${h.number} helpers ${h.vaults.mainRoster()?.cosigners?.map { "${it.id} ${sha(it.pin)} epoch ${it.epoch}${if (it.gone) " gone" else ""}" }}")
+    }
+
+    private fun join() {
+        val homes = Controller.get(this).homes; val home = homes.home(0) ?: error("no home")
+        val identity = KeystoreIdentity.getOrCreate(this, false)
+        home.vaults.ensureSlots(); ask()
+        val setup = OneDevice.prepare(home.vaults.locate("wrist test vault"), ownIdentity(identity))
+        File(filesDir, "code0.txt").writeText(setup.qr("test phrase nine lamps", "wrist test vault"))
+        val s = OneDevice.commit(home.vaults, setup)
+        for (i in 1..3) s.add("site$i.example", "user$i", "Test-$i!vault", "")
+        s.add("bank.example", "al", "Test-9!vault", "", totp = Totp("JBSWY3DPEHPK3PXP", "", "", 6u, 30u, TotpAlgorithm.SHA1, 0u, false))
+        home.quick.noteEntries(s.vaultBytes, s.contents.entries, s); ask(); home.quick.approved(); say("quick ${home.quick.rebuildIfApproved()}")
+        say("a vault of ${s.contents.entries.count { !it.deleted }} logins")
+        lateinit var port: WatchPort; lateinit var phone: CosignPhone
+        port = WatchPorts.make(this) { phone.setActive(port.reachable) } ?: error("no Bluetooth")
+        phone = CosignPhone(port.link, { identity }, home.vaults, port.radio, { "Test Phone" })
+        check(port.hasWatch && port.trouble == null) { "trouble: ${port.trouble}" }
+        port.setOn(true)
+        check(within(120) { port.reachable }) { "the watch app was not reached" }
+        say("linked")
+        val l = object : EngineListener { override fun onWatchAsked() = say("asked on the watch") }
+        val o = Engine(identity, home.vaults, NsdHubFinder(this), NsdAdvertiser(this), "Test Phone", l, quick = home.quick, deviceKey = QuickKey::publicKey).hostWatch(s, phone, setup.qrKey, emptyList())
+        check(o is Outcome.WatchAdded) { "$o" }
+        say("added as ${o.entry.id}")
+        check(within(60) { phone.connect(); phone.connected == o.entry.id }) { "no session after the adding" }
+        phone.sendPieces(s); Thread.sleep(2_000)
+        val piece = s.codePieces(s.contents.entries).first { it.host == "bank.example" }.totp!!
+        say("a code by the watch ${within(10) { phone.code(piece)?.secret == "JBSWY3DPEHPK3PXP" }}")
+        s.lock(); port.setOn(false); Thread.sleep(1_000); look()
+    }
+}
