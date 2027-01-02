@@ -117,6 +117,10 @@ public final class Main extends Activity {
     @Override protected void onPause() { covered(leave == null && !Phone.picking(this)); super.onPause(); }
     @Override protected void onResume() { super.onResume(); covered(false); }
 
+    /** The app switcher shows the live window until the app is left, and `onStop` is too late for it: what is uncovered of a secret is covered as the window loses the
+     * focus. Not by the toolkit's word of it, which a finger that begins to scroll sends too. */
+    @Override public void onWindowFocusChanged(boolean on) { super.onWindowFocusChanged(on); if (!on) Phone.tell(Phone.UNFOCUSED); }
+
     @Override protected void onDestroy() { Phone.end(this); super.onDestroy(); }
 
     @Override protected void onActivityResult(int code, int result, Intent i) { super.onActivityResult(code, result, i); Phone.back(this, code, result, i); }
