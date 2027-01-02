@@ -1828,6 +1828,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 224. **27.9's fast gate is RED, 09:44 UTC: 1,284 of 1,299 tests passed; not landed. Install 27.9 on nothing further.** Six of the 15 look like tests behind the new wording; nine are about sync, locking, leaving a vault and a full disk, program or test not known yet. They run again alone now. The comparison with 26.9 (`released.rs`) is green, owner's codes among it. The next word comes here.
 
+225. **The reds of 27.9, first answers.** Seven of the nine are one fault of the app: the small record "last synced with" is written six seconds late; no save is lost or hidden by it (by reading and traces); mended in `50947f01a`. The eighth is a test alone. `full_disk_tests` 375 is open and is explained before the new hash. `tongue_tests` 23 was the shell's `VULTI_WORDS`, `unread_tests` 519 the test's `/tmp` link: both off the list. The co-signers' list: none of the seven touches it; by reading, 26.9 and 27.9 join it alike (the newer record by id wins, one that the other side doesn't name stays); a run with the real 26.9 is asked for. New builds come from a new hash, which will stand here; until then build and install nothing.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
