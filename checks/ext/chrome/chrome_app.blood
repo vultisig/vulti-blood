@@ -238,9 +238,10 @@ fn two(m: key_shares.sjson.Val, d: std.sync.Shared<std.sync.Mutex<app.doors.Tabl
         // The code that was shared is shown there too, until Done, which is dead for a moment first.
         if !member && t.a.w.s.items.asked.code.is_some() { let _ = t.a.w.press("Done") }
         // The person answers once the question is on their screen: not while the page still shows the code they shared before, nor while the buttons of one
-        // that took another's place are dead. "Ready": it is there, and nothing is pressed.
+        // that took another's place are dead; closing, which declines, is dead a second longer than Share. "Ready": it is there, and nothing is pressed.
         if !answer.is_empty() {
             let there = t.a.seen().contains(if member { "asks for the 2FA code" } else { " · 2FA" }) && (member || t.a.w.s.items.asked.code.is_none()) && !t.a.seen().contains("Share (disabled)")
+                && (answer != "Decline" || !app.asks_soon(t.a.w.s))
             if there {
                 if answer == "Ready" { say("done") }
                 else if answer == "Share" { say(match t.a.w.press("Share") { "" => "done", why => why }) }
