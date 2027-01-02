@@ -70,7 +70,7 @@ a tap that was told late counts for the next~Called.swift~WKApplication.shared()
 a tap says another thing~Called.swift~        WatchModel.one.tapped(thing)~        WatchModel.one.tapped(thing.map { PhoneAsk.Press(thing: .unlock, id: $0.id) })
 a notice of now holds nobody~Called.swift~at <= now && now < end + 20 ? .notice(PhoneAsk.Press(thing: thing, id: id)) : .unsaid~.hand
 an old notice holds as a new one~Called.swift~at <= now && now < end + 20 ? .notice(PhoneAsk.Press(thing: thing, id: id)) : .unsaid~.notice(PhoneAsk.Press(thing: thing, id: id))
-one that was ended still holds~Called.swift~if UserDefaults.standard.dictionary(forKey: Self.last)?["id"] as? String == over~if false
+one that was ended still holds~Called.swift~if let r = UserDefaults.standard.dictionary(forKey: Self.last), r["id"] as? String == over~if let r = UserDefaults.standard.dictionary(forKey: Self.last), r["id"] == nil
 a code's tap lets an unlock through~PhoneAsk.swift~return ask == (press.thing == .unlock ? "cosign_unlock" : "cosign_code") && ~return 
 for ever~PhoneAsk.swift~ && call == press.id && now < until~ && call == press.id
 a press is for any ask of its kind~PhoneAsk.swift~ && call == press.id~
