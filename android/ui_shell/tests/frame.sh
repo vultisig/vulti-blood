@@ -49,8 +49,11 @@ struct Inner { window: Window = Window {} }
 struct View { inner: Inner = Inner {} }
 struct Droid { front: Front = Front {}, view: View = View {} }
 struct Event { kind: u32 = EV_TICK, t_ns: u64 }
+// The watch's turn (watch_out.blood) draws nothing.
+fn wrist_round(mut _d: Droid, _worked: bool) {}
 fn event(mut d: Droid, ev: Event) -> u32 {
     if ev.kind == EV_TICK {
+        let worked = false
 BLOOD
     sed -n '/^            say_to(mut d, .Now { at })$/,/^        put_plain(mut d.front.s, h)/p' "$ws/app/main.blood" | sed '1,2d;$d'
     echo '    }'
