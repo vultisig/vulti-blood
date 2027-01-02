@@ -1,6 +1,6 @@
 # Moving into the repository named vulti
 
-2 January 2027. The owner: "Vultisig/Vulti rename to Vulti-legacy and make private. Rename Vulti-blood repo to vulti. Move all missing stuff (like site) to the new vulti", and "Prepare the repo move". Prepared on `vulti-wip/repo-move`. The switch comes after 27.9. Nothing is renamed yet.
+2 January 2027. The owner: "Vultisig/Vulti rename to Vulti-legacy and make private. Rename Vulti-blood repo to vulti. Move all missing stuff (like site) to the new vulti", and "Prepare the repo move". Prepared on `vulti-wip/repo-move`. Joined to main the same day. Nothing is renamed yet.
 
 **On the branch**, from vultisig/vulti `0ba84325`: `site/`, `landing/`, `docs/` (the store texts and pictures too), `i18n/`, `SECURITY.md`, the five scripts that make the site's pages, and `pages.yml`, which does nothing until this repository is named `vulti`. New: the Safari banner for the App Store on the home and docs pages, and the wasm app under vulti.org/app/, since a repository has one site. `build-audit.py` and `build-help.py` make the same pages here, byte for byte. `docs/` describes the 26.9 app; it is rewritten for Blood before a Blood release, not now. The root README is the new one; what it said of the proofs is in `verification/PORTS.md`.
 
