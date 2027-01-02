@@ -134,6 +134,8 @@ pub fn wrist_dress(mut s: app.App) -> bool needs { app.link.Link } fails { app.c
     Start
     /// The page's Continue, and "Add again" in Settings.
     Add
+    /// "Open Watch app": Apple's, on the iPhone, where Vulti is put on the watch or a watch is paired.
+    Phone
     /// The watch did not answer: once more; and the picture key instead.
     Again
     Picture
@@ -142,12 +144,24 @@ pub fn wrist_dress(mut s: app.App) -> bool needs { app.link.Link } fails { app.c
 }
 fn on_watch(mut s: app.App, m: WatchMsg) {
     match m {
-        .Start => if takes_watch(s) && s.can_add_device() && s.screen == (app.Screen.System { screen: .AddChoice }) { s.path = []; s.screen = .System { screen: .WatchStart } }
+        .Start => if takes_watch(s) && s.can_add_device() && s.screen == (app.Screen.System { screen: .AddChoice }) {
+            s.path = []
+            s.screen = .System { screen: .WatchStart }
+            start_round(mut s)
+        }
         .Add => if can_add_watch(s) && (s.screen == .Unlocked || s.screen == (app.Screen.System { screen: .WatchStart })) { s.path = []; s.todo.push(.System { work: .AddWatch }) }
+        .Phone => if to_watch_app(s) && s.screen is .System { screen } { if screen == .WatchStart || screen == .WatchAdd { s.todo.push(.System { work: .WatchApp }) } }
         .Again => if s.screen is .System { screen } { if screen is .CodeOpen { .. } { s.todo.push(.System { work: .AskWatchAgain }) } else if screen is .WatchLater { .. } { add_at_setup(mut s) } }
         .Picture => if s.screen is .System { screen } { if screen is .CodeOpen { .. } { s.screen = .KeyOpen } }
         .Spare => make_spare(mut s)
     }
+}
+
+/// The iPhone's page before a watch is added goes on by itself once Vulti is open on the watch. Nothing is under way until then, neither a check nor a
+/// link with another device: the person may leave for Apple's Watch app, and what iOS ends meanwhile is nothing of this.
+fn start_round(mut s: app.App) {
+    if s.words.os != .Ios || s.screen != (app.Screen.System { screen: .WatchStart }) || !s.system.watch.here || !can_add_watch(s) || !s.todo.is_empty() { return }
+    s.todo.push(.System { work: .AddWatch })
 }
 
 /// It locks and asks for the code, then goes on (`needsCode`). A vault that has no code (decision 83) opens with its picture alone.
@@ -697,6 +711,7 @@ fn wrist_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.devi
     link_round(mut s)
     later_round(mut s)
     help_round(mut s)
+    start_round(mut s)
     while move app.wrist.taken(mut s.system.watch.news) is .Some(n) { watch_says(mut s, move n); s.version += 1 }
     if !s.system.wrist.adding.is_empty() {
         let went: Result<(), app.call.Fault> = try { add_round(mut s)? }
@@ -822,14 +837,20 @@ fn enter_with_watch(mut s: app.App) needs { app.Worker, app.device.Keys } {
 /// The step the watch is at: it changes while the page is on (`watchStep`).
 fn watch_step(s: app.App) -> (str, str) {
     if s.words.os == .Android { return if s.system.watch.reachable { ("Answer on your watch", "") } else { ("Open Vulti on your watch", "Install it there first if you haven't. It goes on by itself") } }
-    if !s.system.watch.installed { return ("Install Vulti on your watch", "On your iPhone: the Watch app, under Available Apps") }
+    if !s.system.watch.installed { return ("Install Vulti on your watch", "In the Watch app, press Install next to Vulti under Available Apps. It may be inside Apps.") }
     if s.system.watch.reachable { return ("Answer on your watch", "Keep Wrist Detection on, so your watch locks when you take it off") }
     ("Open Vulti on your watch", "It goes on by itself")
+}
+/// The next step is in the iPhone's Watch app: a watch is to be paired there, or Vulti put on it.
+fn to_watch_app(s: app.App) -> bool { s.words.os == .Ios && (!s.system.watch.paired || !s.system.watch.installed) }
+fn watch_app_button(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    if to_watch_app(s) { app.say_button(s, mut v, "phone", "Open Watch app", .Primary, true, c, .System { msg: .Watch { msg: .Phone } }) }
 }
 fn draw_waiting(s: app.App, mut v: ui.View<app.Msg>, title: str, hint: str, c: app.look.Ink) {
     app.page(s, mut v, 24.0) { mut v =>
         ui.kit.spinner(mut v, "busy", 32.0, c.primary)
         app.look.guide(mut v, s.t(title), s.t(hint), c)
+        if s.screen == (app.Screen.System { screen: .WatchAdd }) || s.screen == (app.Screen.System { screen: .WatchStart }) { watch_app_button(s, mut v, c) }
         app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
     }
 }
@@ -838,6 +859,8 @@ fn draw_watch_add(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { let (t
 /// Add watch: what is to be done first. It changes while the page is on.
 fn draw_watch_start(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let (step, line, ready) = watch_first(s)
+    // One thing to do, and no button to go on: it does by itself.
+    if s.words.os == .Ios { draw_waiting(s, mut v, step, line, c); return }
     app.page(s, mut v, 28.0) { mut v =>
         app.look.badged(mut v, "applewatch", s.t("Add watch"), "", c)
         // As the watch's own pages (wear/release.sh). Gone only from a release that the owner calls reviewed (VULTI_REVIEWED), so in no list of words.
@@ -858,8 +881,8 @@ fn watch_first(s: app.App) -> (str, str, bool) {
     let android = s.words.os == .Android
     if !can_add_watch(s) { return ("No watch is paired with this phone", if android { "Pair one in your watch's app first" } else { "Pair one in the Watch app first" }, false) }
     if s.system.watch.trouble & 32 != 0 { return ("Turn on Bluetooth", "", false) }
-    if !android && !s.system.watch.installed { let (step, line) = watch_step(s); return (step, line, true) }
-    ("Open Vulti on your watch", if android { "Install it there first if you haven't" } else { "" }, true)
+    if !android { let (step, line) = watch_step(s); return (step, line, false) }
+    ("Open Vulti on your watch", "Install it there first if you haven't", true)
 }
 
 fn draw_watch_scan(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {

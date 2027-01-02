@@ -309,7 +309,7 @@ test "Add device asks, a device or a watch: a watch on a phone alone and until o
         assert has(none, "AXStaticText No watch is paired with this phone") && has(none, "AXStaticText Pair one in your watch's app first") && !has(none, "AXButton Continue")
         state(mut t, PAIRED | APP_)
         let there = seen(mut t.a)
-        assert has(there, "AXStaticText Open Vulti on your watch") && has(there, "AXStaticText Install it there first if you haven't") && has(there, "AXButton Continue")
+        assert has(there, "AXStaticText Open Vulti on your watch") && has(there, "AXStaticText Install it there first if you haven't") && has(there, "AXButton Continue") && !has(none, "AXButton Open Watch app") && !has(there, "AXButton Open Watch app")
         state(mut t, PAIRED | APP_ | 32)
         let off = seen(mut t.a)
         assert has(off, "AXStaticText Turn on Bluetooth") && !has(off, "AXButton Continue")
@@ -318,16 +318,25 @@ test "Add device asks, a device or a watch: a watch on a phone alone and until o
         state(mut t, 0)
         start(mut t)
         let x = seen(mut t.a)
-        for l in ["AXHeading Add watch", "AXStaticText No watch is paired with this phone", "AXStaticText Pair one in the Watch app first", "AXButton Cancel"] { assert has(x, l) }
+        for l in ["AXHeading No watch is paired with this phone", "AXStaticText Pair one in the Watch app first", "AXButton Cancel"] { assert has(x, l) }
         assert !has(x, "AXButton Continue") && !x.contains("2FA")
+        // Apple's own app, for a watch is paired there. It is asked for once for each press.
+        assert has(x, "AXButton Open Watch app")
+        watch(mut t, .Phone)
+        assert t.a.todo.len() == 1 && t.a.todo[0] is .System { work: .WatchApp }
+        t.a.todo.clear()
         // Not by a press that came late either.
         watch(mut t, .Add)
         assert t.a.todo.is_empty()
         state(mut t, PAIRED)
         let i = seen(mut t.a)
-        assert has(i, "AXStaticText Install Vulti on your watch") && has(i, "AXStaticText On your iPhone: the Watch app, under Available Apps") && has(i, "AXButton Continue")
+        assert has(i, "AXHeading Install Vulti on your watch") && has(i, "AXStaticText In the Watch app, press Install next to Vulti under Available Apps. It may be inside Apps.") && !has(i, "AXButton Continue") && has(i, "AXButton Open Watch app")
         state(mut t, PAIRED | APP_)
-        assert has(seen(mut t.a), "AXStaticText Open Vulti on your watch")
+        let on = seen(mut t.a)
+        assert has(on, "AXHeading Open Vulti on your watch") && has(on, "AXStaticText It goes on by itself") && !has(on, "AXButton Continue") && !has(on, "AXButton Open Watch app")
+        // Nor by a press that came late.
+        watch(mut t, .Phone)
+        assert t.a.todo.is_empty()
         do(mut t, .Done)
         assert t.a.screen == .Unlocked
         // Add device is for a phone or computer alone, with a watch or without.
@@ -339,16 +348,14 @@ test "Add device asks, a device or a watch: a watch on a phone alone and until o
         assert t.a.screen == .Unlocked && t.a.key_share != 0
         // The watch: what it waits for changes with what iOS says.
         state(mut t, PAIRED)
+        // Nothing is under way while the watch's app is away, however often this one is left for it.
         start(mut t)
-        watch(mut t, .Add)
-        assert w.offers == 0
         go(mut t, mut w, 2)?
-        assert t.a.screen == (app.Screen.System { screen: .WatchAdd })
-        let y = seen(mut t.a)
-        assert has(y, "AXHeading Install Vulti on your watch") && has(y, "AXStaticText On your iPhone: the Watch app, under Available Apps")
+        assert w.offers == 0 && t.a.screen == (app.Screen.System { screen: .WatchStart }) && t.a.system.wrist.adding.is_empty() && t.a.todo.is_empty()
         state(mut t, PAIRED | APP_)
-        let z = seen(mut t.a)
-        assert has(z, "AXHeading Open Vulti on your watch") && has(z, "AXStaticText It goes on by itself")
+        go(mut t, mut w, 2)?
+        assert w.offers == 0 && t.a.screen == (app.Screen.System { screen: .WatchStart }) && t.a.system.wrist.adding.is_empty()
+        // It is opened there: on by itself, with no press.
         w.slow = true
         state(mut t, REACH | PAIRED | APP_)
         go(mut t, mut w, 4)?
