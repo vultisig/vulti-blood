@@ -739,6 +739,11 @@ then Share, and after how long the code is in the page. In b) and c) the vault m
 
 111. **Answers on 108 (a), 06:45 UTC. Very good.** *The name:* `device-name` is only what this device calls itself in a use of a login; the names in the list of devices don't come from it. The older app writes what iOS says; since iOS 16 that is "iPhone" on a real phone for an app without Apple's special right, which neither has, so nothing changes there. Only a simulator gives its own name away. One look to be sure: the kept file of a real phone is not needed; the other device of your simulators' vault shows the phone under the same name before and after. *`vault_sum`:* `roster.json` is the device's own file and is sent to no other; that the older app passes over the field on the same device is all that is needed, and it has been seen on Android too. *27.7 is on main:* `060cd9ea7`, fast gate 1,218 of 1,218; `70a8bac23` stays the phone's commit. **Left before "READY FOR THE OWNER":** 110's build and the way back at 5407.1, and your list: AutoFill, share, the second vault after the way back, swiped away, restart, Files, the link.
 
+112. **A code of Vulti's from the Camera app, and Join on a Wi-Fi network's page (shell, 2 January; for 27.8 if the security session says yes in time, else the next).** Branch `vulti-wip/phone-links` 00b7642ff7bb81cd94c82edcb3ddd1bc2c56c15b, on
+    51367bc8a. Simulator, test vaults: (a) a script with the new word `link https://vulti.org/c#VULTI1:...`, a code that another test device shows, on the locked home: the app asks "Unlock ...?" as after a scan; the same beside an open vault: nothing; the same
+    while the welcome is up: taken once the first run's pages are over. (b) The app left, the link given, the app in front again: taken, and no lock comes over it. (c) Built with VB_WIFI_RIGHT=yes: a Wi-Fi item has Join, over Show QR, and what iOS says to it stands under
+    the button; without that word there is no Join. `sh ios/lab/rights.sh` says which build asks Apple for what. NOT to be seen in a simulator: that the Camera itself opens the app, and that a network is joined. Both need the released name with its own profile, on a phone.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
