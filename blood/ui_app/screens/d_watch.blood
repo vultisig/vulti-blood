@@ -97,7 +97,7 @@ pub struct Wrist {
     /// In this press: how often in a row it was too far; until when its notice stands on an Apple Watch (0: none went); whether its notice was counted.
     /// `had`: the time of its last question as the newest ask began: another one now, and that ask went.
     had: u64 = 0, fars: u64 = 0, notice: u64 = 0, counted: bool = false, counted_at: u64 = 0
-    /// Its notice ended as the watch was taken off, or locked: that is said until something else is heard, though it is asked on.
+    /// Its notice ended as the watch was taken off, or locked: that is said until something else is heard, though it is asked on. `.Closed`: it shows none for a while ("silent").
     off: app.wrist.Miss = .Nothing
     /// The asking is over and the page is still on: its link is looked for. `recall`: when an Android phone calls it again.
     /// `worded`: the page was drawn anew for `NO_WORD`.
@@ -1182,7 +1182,7 @@ fn watch_says(mut s: app.App, move n: app.wrist.News) needs { app.device.Disk, a
             if said == "wrist" || said == "locked" || said == "silent" { count_notice(mut s); uncount_notice(mut s) }
             let went = s.system.watch.phone[0].told_at != s.system.wrist.had
             s.system.wrist.had = s.system.watch.phone[0].told_at
-            if went { s.system.wrist.off = if miss is .NotWorn | .Locked { miss } else { .Nothing } }
+            if went { s.system.wrist.off = if said == "silent" { .Closed } else if miss is .NotWorn | .Locked { miss } else { .Nothing } }
             if went { if miss == .Far { s.system.wrist.fars += 1 } else if miss is .Closed | .NotWorn | .Locked { s.system.wrist.fars = 0 } }
             if (s.system.wrist.asking || s.system.wrist.both) && seeks_on(s) {
                 // The next ask has a session of its own, and with it a check of its own of how near the watch is: nothing of this one is used again. One that had no question
@@ -1392,14 +1392,17 @@ fn silent_long(s: app.App) -> bool {
     let k = s.system.watch
     s.words.os == .Android && k.trouble == 0 && k.paired && !k.here && (w.unfound || (w.seek != 0 && watch_now(s) + SEEK >= w.seek + NO_WORD))
 }
+/// The watch showed three notices that nobody answered, and shows none for a while ("silent"): it is asked by opening Vulti there, whether its link is up or it is called again.
+fn shows_none(s: app.App) -> bool { s.system.wrist.off == .Closed && s.system.watch.trouble == 0 }
 /// What the person can do, on the page with the code for another device and on a one-device vault's: from what the link or the watch has said alone. No try is called failed.
 pub fn watch_do(s: app.App) -> str {
     let w = s.system.wrist
     if w.declined || !(w.both || w.later || w.unfound) { return "" }
+    if shows_none(s) { return s.t(OPEN) }
     if !s.system.watch.ready() { return if silent_long(s) { s.t("Put your watch on and unlock it") } else { watch_missing(s) } }
     if s.system.watch.phone.is_empty() { return "" }
     let p = s.system.watch.phone[0]
-    if w.off != .Nothing && p.miss != w.off && p.miss is .Nothing | .NoLink | .NoAnswer { return if w.off == .NotWorn { s.t("Put your watch on") } else { s.t("Unlock your watch") } }
+    if w.off is .NotWorn | .Locked && p.miss != w.off && p.miss is .Nothing | .NoLink | .NoAnswer { return if w.off == .NotWorn { s.t("Put your watch on") } else { s.t("Unlock your watch") } }
     // It was too far, and the next ask of this press is under way or to come.
     if w.fars > 0 && p.miss is .Far | .NoAnswer | .Checking && !(p.held && p.spent) { return if s.system.watch.saw >= 2 { watch_why(s) } else { s.t("Bring your watch closer") } }
     // It shows the question, or will not show another one for this press.
@@ -1419,18 +1422,21 @@ pub fn watch_do(s: app.App) -> str {
 pub fn watch_beside(s: app.App) -> str {
     let w = s.system.wrist
     if w.both && s.system.watch.phone[0].held && s.system.watch.phone[0].may_ask() { "Answer on your watch" }
-    else if w.both || w.later { SEARCHING }
+    else if w.both || w.later { if shows_none(s) { OPEN } else { SEARCHING } }
     else if w.declined { "Declined on your watch" }
     else if w.unfound { AGAIN }
     else { "" }
 }
 const SEARCHING: str = "Searching for your watch…"
+const OPEN: str = "Open Vulti on your watch"
 const AGAIN: str = "Ask your watch again"
 fn draw_code_open(s: app.App, mut v: ui.View<app.Msg>, hint: str, code: bool, c: app.look.Ink) {
     let silent = hint.is_empty()
     app.page(s, mut v, 28.0) { mut v =>
-        let searching = silent && watch_beside(s) == SEARCHING
-        if searching { app.look.badged(mut v, "applewatch", s.t(SEARCHING), if code { s.t("Open Vulti on your watch and hold it near, or scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
+        let open = silent && watch_beside(s) == OPEN
+        let searching = open || silent && watch_beside(s) == SEARCHING
+        if open { app.look.badged(mut v, "applewatch", s.t(OPEN), if code { s.t("Or scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
+        else if searching { app.look.badged(mut v, "applewatch", s.t(SEARCHING), if code { s.t("Open Vulti on your watch and hold it near, or scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
         else if silent && s.system.wrist.both { app.look.badged(mut v, "applewatch", s.t("Answer on your watch"), if code { s.t("Or scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
         else if silent && s.system.wrist.declined { app.look.badged(mut v, "applewatch", s.t("Declined on your watch"), if code { s.t("Scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
         else if silent { app.look.badged(mut v, "applewatch", s.t(AGAIN), if code { s.t("Open Vulti on your watch and hold it near, or scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
