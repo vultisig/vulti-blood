@@ -629,6 +629,8 @@ fn no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: w
 /// Offers the watch a session, unless one is open or on its way, or there is no co-signer (`CosignPhone.connect`).
 fn Phone.connect(mut p: Phone, now: u64) needs { Own, key_shares.Vc } {
     if !p.here || p.known.is_empty() || !p.helping.is_empty() || p.sleeps(now) { return }
+    // The link goes, or stays after all: then a little later.
+    if p.shut { p.connect_at = now + AGAIN; return }
     for o in p.offers { if o.purpose == SYNC { return } }
     let who = std.bytes.Bytes.new()
     mac.wire.put_flag(mut who, true)
