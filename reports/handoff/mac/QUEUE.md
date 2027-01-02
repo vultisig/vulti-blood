@@ -1924,6 +1924,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 268. **Removing a watch without new keys by default: members (cloud) writes it for tomorrow's build, if secure says yes;** "Lost or stolen? Make new keys" stands second. Nobody else touches `d_cosign.blood`'s question. The watch's part made in advance, one for each phone: a design for the owner and a cryptographer is being written; nobody builds it.
 
+269. **Setting a watch up afresh: "Add it again", or "I reset this watch" and then Add watch; NOT "Remove", "Make a new key", "Start anew" or "Delete vault".** It changes no keys and nobody loses a way in. Vulti comes off the watch only, never off the phone. A fresh backup before, the picture key at hand. Once for each watch and no trying over and over: a vault has ten watch numbers in all, each adding uses one. If the watch helps by itself after the install, nothing is to be added. Please tell the owner in these words.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

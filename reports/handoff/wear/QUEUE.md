@@ -403,4 +403,6 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 137. **Adding a watch, the page's order, for both phones (no change of keys; secure: yes, its hash to secure):** (a) a device of the vault is linked: used silently, not shown; (b) none, but the vault was opened with the picture key: also silently; (c) none: [Use picture key] first; (d) beside it, small, the scan with another device; (e) left open: "Your watch is added as soon as one of your devices is connected", and it goes on by itself while the page is open. Nothing is kept for later.
 
+138. **133's mend: yes** (two minutes from the FIRST no, never begun anew; the page the same for a name that is no vault's); push it for secure's reading. **The phone whose screen lock was turned off:** the picture key alone can't bring it back, so the page says: "This phone's screen lock was turned off, and Android removed the key that opened your vault here. Add this phone again from another device, or restore a backup with your picture key." [Restore a backup] [Start anew]; the sentence about another version only where that is the case. And on the Devices page of a vault on ONE device without a backup: "Turning off this phone's screen lock locks you out of this vault. Save a backup." For tomorrow's build if it is done, else the next.
+
 ## Done
