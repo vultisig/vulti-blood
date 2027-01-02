@@ -68,8 +68,22 @@ pub enum News {
     NotAdded { why: str }
 }
 
-/// `offer`: the one that it says, by its session's id.
-struct Message { bytes: Vec<u8>, stream: Vec<u8>, last: bool = false, offer: str = "" }
+/// `offer`: the one that it says, by its session's id. `ask`: the question that it is.
+/// How far the last ask came, for the page alone: nothing is decided by it. The same for the vault and its decoy.
+@derive(Copy, Eq) pub enum Miss {
+    Nothing
+    /// No session with the watch.
+    NoLink
+    /// Asked, and not a word.
+    NoAnswer
+    /// The nearby check began, and no answer came after it; or the watch said that it did not pass.
+    Checking, Far
+    /// Its app is not in front, or it is locked; it has a share of before a key change; anything else it said.
+    Closed, Old, Refused
+}
+fn missed(why: str) -> Miss { if why == "far" { .Far } else if why == "locked" { .Closed } else if why == "epoch" { .Old } else { .Refused } }
+
+struct Message { bytes: Vec<u8>, stream: Vec<u8>, last: bool = false, offer: str = "", ask: str = "" }
 
 /// One connection, as TCP would be.
 struct Stream {
@@ -137,6 +151,7 @@ pub struct Phone {
     pieces: Vec<u8> = []
     /// What this place for a vault is shown in on this phone, said by the host; by it a watch of several vaults lists them. Said with each ask; "": not.
     colour: str = ""
+    pub miss: Miss = .Nothing
     unlocking: Vec<Unlocking> = [], coding: Vec<Coding> = [], adding: Vec<Adding> = []
 }
 
@@ -183,6 +198,12 @@ pub fn Phone.delivered(mut p: Phone, ok: bool, now: u64) {
     // The watch's time begins when it has the offer, and not when this phone made it: on a slow link each answer came too late, was refused, and that
     // filled the link for the next one. Not said to have arrived it may have all the same: then the answer to it alone was lost.
     for o in mut p.offers { if o.purpose == SYNC && o.sid == m.offer { o.until = now + OFFER_WAIT; o.last = now + 2 * OFFER_WAIT } }
+    // The watch has the question: its time begins. What this phone did before, and the way there, are not taken from it (26.9 takes the way).
+    if ok && !m.ask.is_empty() {
+        let until = now + p.patience()
+        if !p.unlocking.is_empty() && p.unlocking[0].ask == m.ask { p.unlocking[0].until = std.num.max(p.unlocking[0].until, until) }
+        if !p.coding.is_empty() && p.coding[0].ask == m.ask { p.coding[0].until = std.num.max(p.coding[0].until, until) }
+    }
     if m.stream.is_empty() || (ok && !m.last) { return }
     p.drop(m.stream, now)
 }
@@ -225,7 +246,7 @@ fn Phone.knows(p: Phone, pin: [u8]) -> bool { for k in p.known { if std.bytes.eq
 pub fn Phone.active(mut p: Phone, on: bool, now: u64) needs { Own, key_shares.Vc } {
     let was = p.here
     p.here = on
-    if !on { p.held = false }
+    if !on { p.held = false; p.miss = if p.unlocking.is_empty() { .Nothing } else { .NoLink } }
     if on { p.reached(now); return }
     if !was { return }
     if !p.helping.is_empty() { p.end_help(now, false) }
@@ -621,6 +642,7 @@ fn Phone.helped(mut p: Phone, m: app.link.In, now: u64) needs { key_shares.Vc } 
             let ask = m.maybe("id") ?? ""
             // Not near, or not on: another ask may go well. Everything else stays as it is.
             let why = m.maybe("reason") ?? ""
+            if !ask.is_empty() && ((!p.unlocking.is_empty() && p.unlocking[0].ask == ask) || (!p.coding.is_empty() && p.coding[0].ask == ask)) { p.miss = missed(why) }
             if (!p.unlocking.is_empty() && (p.unlocking[0].ask == ask && !ask.is_empty())) { p.no_use = why != "far" && why != "locked"; p.no_unlock() }
             if (!p.coding.is_empty() && (p.coding[0].ask == ask)) { p.no_code() }
         },
@@ -634,6 +656,7 @@ fn Phone.near(mut p: Phone, m: app.link.In) {
     let ask = m.maybe("id") ?? ""
     let ble = m.bytes("ble") ?? []
     if ask.is_empty() || ble.len() != 16 { return }
+    if p.miss == .NoAnswer { p.miss = .Checking }
     let theirs = m.bytes("uwb") ?? []
     // Bluetooth is there for when this device has no UWB: `ranged` with nothing.
     if !theirs.is_empty() { p.news.push(.Range { ask: "$ask ${std.enc.hex_str(ble)}", theirs }) } else { p.beacon(ask, move ble) }
@@ -671,6 +694,8 @@ fn Phone.patience(p: Phone) -> u64 { if p.held { HELD } else if p.simulated { WA
 /// the same way; they stay until then. `mark`: the real vault's, whichever of them it is.
 pub fn Phone.unlock(mut p: Phone, share: u64, vault: u64, epoch: u32, mark: str, now: u64) needs { Own, key_shares.Vc } {
     if !p.unlocking.is_empty() { return }
+    // Between two asks the last one's reason stands until there is another.
+    if !p.between { p.miss = .NoLink }
     p.no_use = false
     p.between = false
     p.unlocking.push(Unlocking { until: now + p.patience(), asked: now, share, vault, epoch, mark: mark.clone() })
@@ -718,9 +743,12 @@ fn Phone.ask_unlock(mut p: Phone, now: u64) needs { key_shares.Vc } {
     o.num("epoch", epoch.to_u64())
     o.text("mark", mark)
     if !p.colour.is_empty() { o.text("colour", p.colour) }
-    if !p.unlocking.is_empty() { p.unlocking[0].ask = ask; p.unlocking[0].id = id; p.unlocking[0].name = name; p.unlocking[0].public = public; p.unlocking[0].mine = mine; p.unlocking[0].challenge = challenge }
-    if !p.say(move o) { p.no_unlock() }
-    let _ = now
+    if !p.unlocking.is_empty() { p.unlocking[0].ask = ask.clone(); p.unlocking[0].id = id; p.unlocking[0].name = name; p.unlocking[0].public = public; p.unlocking[0].mine = mine; p.unlocking[0].challenge = challenge }
+    if !p.say(move o) { p.no_unlock(); return }
+    p.miss = .NoAnswer
+    // The session may have taken all of the time.
+    if !p.unlocking.is_empty() { p.unlocking[0].until = std.num.max(p.unlocking[0].until, now + p.patience()) }
+    if !p.out.is_empty() { let n = p.out.len() - 1; p.out[n].ask = ask }
 }
 
 fn Phone.partial(mut p: Phone, m: app.link.In) {
@@ -742,6 +770,7 @@ fn Phone.partial(mut p: Phone, m: app.link.In) {
         .Ok(h) => {
             let (id, name) = (p.unlocking[0].id, p.unlocking[0].name.clone())
             p.stop_unlock()
+            p.miss = .Nothing
             p.news.push(.Unlocked { unlocked: h, id, name, near: m.maybe("near") ?? "" })
         },
     }
@@ -812,7 +841,8 @@ pub fn Phone.code(mut p: Phone, entry: str, mine: vault.entry.Totp, now: u64) ne
     o.text("entry", entry)
     if !p.home.is_empty() { o.text("mark", p.home) }
     if !p.colour.is_empty() { o.text("colour", p.colour) }
-    if !p.say(move o) { p.no_code() }
+    if !p.say(move o) { p.no_code(); return }
+    if !p.out.is_empty() { let n = p.out.len() - 1; p.out[n].ask = ask }
 }
 pub fn Phone.stop_code(mut p: Phone) { if move taken(mut p.coding) is .Some(it) { let x = it; x.mine.zeroize() } }
 fn Phone.no_code(mut p: Phone) { if !p.coding.is_empty() { p.stop_code(); p.news.push(.NoCode) } }

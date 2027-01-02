@@ -3,6 +3,10 @@
 #include <Foundation/Foundation.h>
 typedef NS_ENUM(NSInteger, WCSessionActivationState) { WCSessionActivationStateNotActivated = 0, WCSessionActivationStateInactive = 1, WCSessionActivationStateActivated = 2 };
 @protocol WCSessionDelegate;
+@interface WCSessionUserInfoTransfer : NSObject
+@property(nonatomic, readonly, getter=isTransferring) BOOL transferring;
+- (void)cancel;
+@end
 @interface WCSession : NSObject
 + (BOOL)isSupported;
 @property(class, readonly) WCSession *defaultSession;
@@ -13,6 +17,8 @@ typedef NS_ENUM(NSInteger, WCSessionActivationState) { WCSessionActivationStateN
 @property(readonly, getter=isWatchAppInstalled) BOOL watchAppInstalled;
 @property(readonly, getter=isReachable) BOOL reachable;
 - (void)sendMessageData:(NSData *)d replyHandler:(void (^)(NSData *r))r errorHandler:(void (^)(NSError *e))e;
+- (WCSessionUserInfoTransfer *)transferUserInfo:(NSDictionary<NSString *, id> *)i;
+- (WCSessionUserInfoTransfer *)transferCurrentComplicationUserInfo:(NSDictionary<NSString *, id> *)i;
 @end
 @protocol WCSessionDelegate <NSObject>
 @required

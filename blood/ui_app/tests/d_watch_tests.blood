@@ -565,6 +565,68 @@ test "an Android phone: its own words, why no watch can be reached ends the addi
     } catch { e => app.devices_tests.told(e) } }
 }
 
+test "why the watch did not open it is said in a few words, the same for the vault and its decoy; and its time begins when it has the question" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Ios
+        state(mut t, REACH | PAIRED | APP_)
+        helped(mut t, mut w)?
+        assert app.system.watch_why(t.a) == ""
+        locked(mut t, mut w)?
+        let code = app.Screen.System { screen: .CodeOpen { hint: "", code: true } }
+        w.refuses = true
+        let late = "Couldn't measure the distance in time"
+        let saw: Vec<(str, Vec<u8>, str)> = [("locked", [], "Open Vulti on your watch"), ("epoch", [], "Left out by a key change"), ("challenge", [], "No answer"), ("far", [], late.clone()),
+            ("far", [1, 194, 1], "Too far: 4.5 m"), ("far", [1, 44, 1], "$late (3.0 m)"), ("far", [1, 60, 0], "$late (0.6 m)"), ("far", [2], "Nearby Interactions is off for Vulti"), ("far", [3], "Turn on Bluetooth"), ("far", [9], "Turn on Bluetooth")]
+        for (why, radio, says) in saw {
+            w.why = why.clone()
+            unlock(mut t)
+            go(mut t, mut w, 3)?
+            if !radio.is_empty() { heard(mut t, app.WATCH_SAW, radio) }
+            assert t.a.screen == code && app.system.watch_why(t.a) == says
+            do(mut t, .Done)
+        }
+        // The check began, and then not a word.
+        w.refuses = false
+        w.mute = true
+        unlock(mut t)
+        go(mut t, mut w, 1)?
+        let near = app.link.message("near_start")
+        near.text("id", "check-1"); near.bytes("ble", [9u8; 16])
+        let m = w.sealed(move near)?
+        heard(mut t, app.WATCH_HEARD, m)
+        go(mut t, mut w, 2, 1600)?
+        go(mut t, mut w, 1)?
+        assert t.a.screen == code && app.system.watch_why(t.a) == late
+        do(mut t, .Done)
+        // The question is 2.9 s under way, for this phone was at work or the link is slow: the watch has its three seconds all the same, and no more.
+        // (A session first: each ask has one of its own.)
+        go(mut t, mut w, 5, 400)?
+        unlock(mut t)
+        t.both(1)
+        let does = provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } { let _ = t.a.system.watch.settle(true, true, false, t.a.system.watch.now, T0 + 50); t.a.system.watch.wants() }
+        let says: u64 = 0
+        for d in does { if d is .Say { .. } { says += 1 } }
+        assert says == 1 && t.a.system.watch.phone[0].unlocking.len() == 1
+        t.a.system.watch.now += 2900
+        heard(mut t, app.WATCH_SENT, [1])
+        go(mut t, mut w, 2, 1400)?
+        assert t.a.screen == (app.Screen.Working { title: "Asking Ada's Watch" })
+        go(mut t, mut w, 2, 200)?
+        assert t.a.screen == code && app.system.watch_why(t.a) == "No answer"
+        do(mut t, .Done)
+        // Its app is closed.
+        state(mut t, PAIRED | APP_)
+        unlock(mut t)
+        go(mut t, mut w, 1)?
+        assert t.a.screen == code && app.system.watch_why(t.a) == "No link to your watch"
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
 test "an iPhone whose watch may come in a moment waits for it with an unlock, and no longer than it may" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.two_tests.two()?
@@ -786,6 +848,109 @@ test "an Android phone calls a closed watch app: once for an ask, 20 s at most; 
         assert !t.a.system.watch.called()
         go(mut t, mut w, 3, 2000)?
         assert !t.a.system.watch.called() && w.asked("cosign_code") == 1
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "an iPhone tells a closed watch app once for a press, for 40 s at most; the code is there at once; the watch that comes is asked; no watch app, Cancel and Lock: nobody is told" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        t.a.words.os = .Ios
+        let code = app.Screen.System { screen: .CodeOpen { hint: "", code: true } }
+        let beside = "AXHeading Searching for your watch…"
+        helped(mut t, mut w)?
+        locked(mut t, mut w)?
+        // In front: it is asked, and not told.
+        unlock(mut t)
+        go(mut t, mut w, 1)?
+        assert !t.a.system.watch.called()
+        go(mut t, mut w, 6, 400)?
+        assert t.a.open.there()
+        locked(mut t, mut w)?
+        // Its app is not there, or no watch is: as before.
+        for bits in [PAIRED, 0u8] {
+            state(mut t, bits)
+            unlock(mut t)
+            go(mut t, mut w, 1)?
+            assert !t.a.system.watch.called() && t.a.screen == code && t.a.flow.stored.vault == 0 && has(seen(mut t.a), "AXHeading Your watch didn't answer")
+            do(mut t, .Done)
+        }
+        // Closed: it is told from the press on, and the code stands beside it at once.
+        state(mut t, PAIRED | APP_)
+        assert !t.a.system.watch.called()
+        unlock(mut t)
+        go(mut t, mut w, 1)?
+        assert t.a.system.watch.called() && !app.system.calls_for_code(t.a)
+        go(mut t, mut w, 2, 20)?
+        let now = seen(mut t.a)
+        assert t.a.screen == code && has(now, beside) && has(now, "AXStaticText Open Vulti on your watch and hold it near, or scan your code") && has(now, "AXButton Scan code") && !has(now, "AXButton Try again")
+        // Tapped after a while: it is asked for the one thing, and opens the vault.
+        go(mut t, mut w, 5, 4000)?
+        assert t.a.system.watch.called() && has(seen(mut t.a), beside)
+        let n = w.asked("cosign_unlock")
+        state(mut t, REACH | PAIRED | APP_)
+        assert !t.a.system.watch.called()
+        go(mut t, mut w, 6, 300)?
+        assert w.asked("cosign_unlock") == n + 1 && t.a.open.there() && t.a.flow.stored.vault == 0
+        locked(mut t, mut w)?
+        // Nobody taps: 40 s, then the page says so, and nothing of the vault is kept. A watch that comes then is asked nothing.
+        state(mut t, PAIRED | APP_)
+        unlock(mut t)
+        go(mut t, mut w, 39, 1000)?
+        assert t.a.system.watch.called() && t.a.flow.stored.vault != 0 && has(seen(mut t.a), beside)
+        go(mut t, mut w, 2, 1000)?
+        let over = seen(mut t.a)
+        assert !t.a.system.watch.called() && t.a.screen == code && t.a.flow.stored.vault == 0 && has(over, "AXHeading Your watch didn't answer") && has(over, "AXButton Try again")
+        state(mut t, REACH | PAIRED | APP_)
+        go(mut t, mut w, 4, 300)?
+        assert w.asked("cosign_unlock") == n + 1 && !t.a.open.there()
+        // Another press is another ask; Cancel ends it, and a code taken instead.
+        state(mut t, PAIRED | APP_)
+        watch(mut t, .Again)
+        go(mut t, mut w, 2)?
+        assert t.a.system.watch.called()
+        do(mut t, .Done)
+        assert !t.a.system.watch.called() && t.a.flow.stored.vault == 0
+        unlock(mut t)
+        go(mut t, mut w, 2)?
+        do(mut t, .Scan)
+        go(mut t, mut w, 2)?
+        assert t.a.screen == .Scanning && !t.a.system.watch.called() && t.a.flow.stored.vault == 0
+        do(mut t, .Done)
+        // The app is left while it is told (watch_out.blood): over, and coming back tells nobody.
+        unlock(mut t)
+        go(mut t, mut w, 2)?
+        t.a.system.watch.call = 0
+        go(mut t, mut w, 3, 300)?
+        assert !t.a.system.watch.called() && t.a.screen == code
+        do(mut t, .Done)
+        assert !t.a.system.watch.called() && t.a.flow.stored.vault == 0
+        // The answer of a Get goes away, or another login without a piece comes in its place: nobody waits for the code.
+        get(mut t, "cobalt.example")
+        go(mut t, mut w, 2)?
+        assert t.a.system.watch.called()
+        t.a.drop_found()
+        go(mut t, mut w, 2)?
+        assert !t.a.system.watch.called() && !app.system.calls_for_code(t.a)
+        get(mut t, "cobalt.example")
+        go(mut t, mut w, 2)?
+        assert t.a.system.watch.called()
+        get(mut t, "amber.example")
+        go(mut t, mut w, 2)?
+        assert !t.a.system.watch.called() && !app.system.calls_for_code(t.a)
+        // A code of a locked Get: once for each that is asked for.
+        get(mut t, "cobalt.example")
+        go(mut t, mut w, 2)?
+        assert t.a.system.watch.called() && app.system.calls_for_code(t.a) && w.asked("cosign_code") == 0
+        state(mut t, REACH | PAIRED | APP_)
+        go(mut t, mut w, 5)?
+        assert w.asked("cosign_code") == 1 && t.a.code_seen(totp_of(t.a)).is_some() && !t.a.system.watch.called()
+        state(mut t, PAIRED | APP_)
+        go(mut t, mut w, 3, 1000)?
+        assert !t.a.system.watch.called()
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }

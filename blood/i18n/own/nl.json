@@ -221,5 +221,9 @@
   "Scan your code, or choose the picture key you saved": "Scan je code of kies de afbeeldingssleutel die je hebt bewaard",
   "SSH keys for two devices will stop working": "SSH-sleutels voor twee apparaten werken straks niet meer",
   "One of your devices has an old version of Vulti. If you continue, SSH keys that two devices sign with stop working for good. Everything else keeps working. To make new ones later, update Vulti on every device, then make a new emergency key.": "Een van je apparaten heeft een oude versie van Vulti. Als je doorgaat, werken SSH-sleutels waarmee twee apparaten ondertekenen voorgoed niet meer. Al het andere blijft werken. Als je later nieuwe wilt maken, werk Vulti dan bij op elk apparaat en maak daarna een nieuwe noodsleutel.",
-  "No row of this file has a password. If it should have them, export it again.": "Geen enkele rij in dit bestand heeft een wachtwoord. Horen die er wel in te staan, exporteer het dan opnieuw."
+  "No row of this file has a password. If it should have them, export it again.": "Geen enkele rij in dit bestand heeft een wachtwoord. Horen die er wel in te staan, exporteer het dan opnieuw.",
+  "No link to your watch": "Geen verbinding met je horloge",
+  "Couldn't measure the distance in time": "Afstand niet op tijd gemeten",
+  "Too far: {0}": "Te ver weg: {0}",
+  "Nearby Interactions is off for Vulti": "Interacties in de buurt staat uit voor Vulti"
 }

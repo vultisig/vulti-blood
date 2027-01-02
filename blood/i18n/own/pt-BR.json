@@ -221,5 +221,9 @@
   "Scan your code, or choose the picture key you saved": "Escaneie seu código ou escolha a chave em imagem que você salvou",
   "SSH keys for two devices will stop working": "As chaves SSH para dois dispositivos vão parar de funcionar",
   "One of your devices has an old version of Vulti. If you continue, SSH keys that two devices sign with stop working for good. Everything else keeps working. To make new ones later, update Vulti on every device, then make a new emergency key.": "Um dos seus dispositivos tem uma versão antiga do Vulti. Se você continuar, as chaves SSH com que dois dispositivos assinam vão parar de funcionar para sempre. Todo o resto continua funcionando. Para criar novas depois, atualize o Vulti em todos os dispositivos e crie uma nova chave de emergência.",
-  "No row of this file has a password. If it should have them, export it again.": "Nenhuma linha deste arquivo tem senha. Se deveria ter, exporte-o de novo."
+  "No row of this file has a password. If it should have them, export it again.": "Nenhuma linha deste arquivo tem senha. Se deveria ter, exporte-o de novo.",
+  "No link to your watch": "Sem ligação com o relógio",
+  "Couldn't measure the distance in time": "Não foi possível medir a distância a tempo",
+  "Too far: {0}": "Muito longe: {0}",
+  "Nearby Interactions is off for Vulti": "Interações por perto está desativado para o Vulti"
 }
