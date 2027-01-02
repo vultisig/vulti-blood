@@ -653,7 +653,7 @@ fn draw_entry_row(s: App, mut v: ui.View<Msg>, i: u64, of_list: bool, row: u64, 
 }
 
 /// `DecoyLabel`: a word in its colour on a pale capsule of the same.
-fn tag(s: App, mut v: ui.View<Msg>, key: str, text: str, said: str, ink: ui.Color) { app.look.mark(mut v, key, text, said, app.look.SMALL, ui.FACE_SEMIBOLD, ui.Insets.xy(7.0, 2.0), app.look.mixed(app.look.ink(s.dark).box, ink, 0.15), ink) }
+fn tag(s: App, mut v: ui.View<Msg>, key: str, text: str, said: str, ink: ui.Color) { app.look.mark(mut v, key, text, said, app.look.SMALL, ui.FACE_SEMIBOLD, ui.Insets.xy(7.0, 2.0), app.look.mixed(app.look.ink(s.dark, s.vaults.active).box, ink, 0.15), ink) }
 
 /// "retired 17 Nov 2026" (`EntryList.retiredTag`). The table has it with a capital; German writes it so in any case.
 fn App.retired_tag(s: App, at: u64) -> str {

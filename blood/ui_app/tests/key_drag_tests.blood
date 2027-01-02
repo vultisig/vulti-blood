@@ -27,7 +27,8 @@ test "the key is held and pulled: its file is made once, goes to the toolkit und
             o.turn(wire)
             assert o.w.s.sharing.key_drag.file.len() > 8 && std.bytes.eq(o.w.s.sharing.key_drag.file[0..4], [0x89, 'P', 'N', 'G'])
             let want = if picture { app.device.png_of(app.key_pictures_tests.grey(24)) ?? [] } else { app.device.code_png(CODE) ?? [] }
-            assert std.bytes.eq(o.w.s.sharing.key_drag.file, want) && o.w.s.sharing.key_drag.name == (if picture { "Picture" } else { "Emergency code" })
+            let called = try { o.w.s.key_name(picture)? } catch { _ => "" }
+            assert !called.is_empty() && std.bytes.eq(o.w.s.sharing.key_drag.file, want) && o.w.s.sharing.key_drag.name == called && ui_shell.jobs.key_file("${o.w.s.sharing.key_drag.name}.png") == .Some(picture)
             app.key_drag_window(mut o.w.s)
             assert o.w.s.sharing.key_drag.out is .None
             input(mut o, .Move { x: x + 2.0, y })

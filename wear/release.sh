@@ -12,6 +12,7 @@
 #   --code     1 to 999999999, not used before for this id
 # Leaves in the folder: watch-unsigned.apk, watch-unsigned.aab (Play takes this), mapping.txt (R8's, to read a stack trace), built.txt.
 # Ends with 3 when all is built and looked at but must not be given to people, and says why (NOT FOR PEOPLE); with 1 or 2 when nothing is.
+# Every build says on its own pages that it is a TEST BUILD, for test vaults only. release/wear.sh alone says otherwise, by WEAR_SAYS: test, experiment, nothing.
 # WEAR_FOR_EMULATOR=yes makes it debuggable: without a wrist sensor the released app helps no vault otherwise.
 # Signs nothing, uploads nothing, reads no key. Needs ANDROID_HOME (platform 36), ANDROID_NDK_HOME (29.0.14206865), Java 17, python3.
 set -eu
@@ -53,6 +54,21 @@ python3 "$root/checks/notices/parts.py" put wear "$w/notices" || { echo "release
 # The Blood apps' red for the released app's gold: the launcher icon and the screen (red.py). checks/brand.sh looks at the icon as it is staged.
 # What the watch keeps, as bytes that are wiped (kept.patch; checks/wear/kept: the stored bytes are the same).
 git -C "$w/app" apply "$here/kept.patch" || no "kept.patch does not go onto the released app"
+says=${WEAR_SAYS:-test}
+if [ "$says" != nothing ]; then
+    python3 - "$(python3 "$here/said.py" --words "$says")" "$w/app/android/watch/src/main/java/com/vulti/watch/WatchActivity.kt" <<'P' || no "the words of a test build"
+import sys
+p = sys.argv[2]; s = open(p).read()
+# On the page that asks whether to help a vault, and on the one that stands there always. Not translated: no reviewed build has it.
+if not sys.argv[1]: sys.exit("release: no words")
+words = f'\n        Text("{sys.argv[1]}", color = Bad, fontSize = 11.sp, lineHeight = 13.sp, textAlign = TextAlign.Center)'
+for line in ("        Line(model.status)", "        Line(line)"):
+    if s.count(line + "\n") != 1: sys.exit("release: not once: " + line)
+    s = s.replace(line + "\n", line + words + "\n")
+open(p, "w").write(s)
+P
+    echo "release: its pages say: $(python3 "$here/said.py" --words "$says")" >&2
+fi
 python3 "$here/red.py" put "$root" "$w/app" "$w/red" || no "the red"
 [ ! -f "$root/checks/brand.sh" ] || sh "$root/checks/brand.sh" "$w"/red/drawable/*.xml >&2 || no "the icon is not the red one"
 git -C "$w/app" diff > "$w/red.diff"
@@ -110,5 +126,6 @@ lines += Path(f"{w}/built-with").read_text().splitlines()
 Path(f"{out}/built.txt").write_text("\n".join(lines) + "\n"); print("\n".join(lines))
 P
 python3 "$here/red.py" look "$out/watch-unsigned.apk" || no "gold in the package"
+python3 "$here/said.py" "$says" "$out/watch-unsigned.apk" "$out/watch-unsigned.aab" || no "what it says it is"
 if [ "${WEAR_FOR_EMULATOR:-}" = yes ]; then echo "release: NOT FOR PEOPLE: debuggable, for an emulator (WEAR_FOR_EMULATOR)" >&2; people=no; fi
 [ $people = yes ] || { echo "release: NOT FOR PEOPLE, as said above" >&2; exit 3; }

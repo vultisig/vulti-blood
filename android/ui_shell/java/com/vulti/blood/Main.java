@@ -38,7 +38,7 @@ public final class Main extends Activity {
         Phone.protectReader(view);
         view.setId(1);
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        view.setInitialSnapshot((getNoBackupFilesDir().getPath() + "\n" + getResources().getConfiguration().getLocales().toLanguageTags()
+        view.setInitialSnapshot((Place.files(this).getPath() + "\n" + getResources().getConfiguration().getLocales().toLanguageTags()
                 + "\n" + (dark ? "dark" : "light")).getBytes(StandardCharsets.UTF_8));
         view.setDarkStatusBarIcons(!dark);
         over = new android.widget.FrameLayout(this);
@@ -102,7 +102,7 @@ public final class Main extends Activity {
     private View cover;
     private void covered(boolean on) {
         if (android.os.Build.VERSION.SDK_INT >= 33) return;
-        if (on && cover == null) { cover = new View(this); cover.setBackgroundColor(FillActivity.dark(this) ? 0xff1a1113 : 0xfffff5f6); over.addView(cover); }
+        if (on && cover == null) { cover = new View(this); boolean gold = Phone.gold(this); cover.setBackgroundColor(FillActivity.dark(this) ? gold ? 0xff120d08 : 0xff1a1113 : gold ? 0xfffff8f4 : 0xfffff5f6); over.addView(cover); }
         if (!on && cover != null) { over.removeView(cover); cover = null; }
     }
     @Override protected void onPause() { covered(leave == null && !Phone.picking(this)); super.onPause(); }
@@ -132,9 +132,13 @@ public final class Main extends Activity {
     /** `then` once the person has said whether the camera may be used, now or before. While Android asks, the app does not lock. */
     boolean leaveForCamera(Runnable then) {
         if (checkSelfPermission("android.permission.CAMERA") == android.content.pm.PackageManager.PERMISSION_GRANTED) { then.run(); return true; }
+        return leaveFor(then, 2, "android.permission.CAMERA");
+    }
+    /** Android's question for `what`; `then` after the answer. False: it could not be asked. */
+    private boolean leaveFor(Runnable then, int code, String... what) {
         leave = then;
         try {
-            requestPermissions(new String[] {"android.permission.CAMERA"}, 2);
+            requestPermissions(what, code);
             return true;
         } catch (RuntimeException e) {
             // No callback will arrive. Do not leave onStop waiting for it.
@@ -142,10 +146,14 @@ public final class Main extends Activity {
             return false;
         }
     }
+    /** "Nearby devices", for a watch that is being added (Wrist). */
+    boolean askNearby() {
+        return cameraVisible() && leaveFor(Wrist::answered, Wrist.ASKED, "android.permission.BLUETOOTH_ADVERTISE", "android.permission.BLUETOOTH_CONNECT");
+    }
     @Override public void onRequestPermissionsResult(int code, String[] what, int[] said) {
         super.onRequestPermissionsResult(code, what, said);
         Runnable then = leave;
-        if (code != 2) return;
+        if (code != 2 && code != Wrist.ASKED) return;
         leave = null;
         if (then != null) then.run();
     }

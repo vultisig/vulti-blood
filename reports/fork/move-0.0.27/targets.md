@@ -8,7 +8,7 @@ the fork's `vulti/all-0.0.27` at f26e8fb6, then one merge of `vulti/targets` (2e
 **This commit is the one compiler for every platform** (the coordinator's decision of 30 December, with the fork session): built by the recipe of `compiler.md` it is `eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f`, 51,366,048 bytes, `blood 0.0.27 (#aee9ed64)`; built here too, the fourth build with that hash. The branch is closed to me; the fork session has since put one commit on it, the candidate 565f42c7b (`f77f9ca7…b712b`), for which the core comes out byte for byte the same on every target (its own section below). The watch's 32-bit targets are begun on `vulti/targets-watch` (the last section).
 
 **The compiler builds, the core's static library builds for every target the branch has, and where it could be run here it answers as the Rust does: 0 wrong.**
-**Not there, on 0.0.25 or now: `arm64_32` watches and Android `armeabi-v7a`.** Neither is on `vulti/targets` or `vulti/android-x64`; see the end.
+**Not in this pin: `arm64_32` watches and Android `armeabi-v7a`.** Both are in the head for the next one, `vulti/next-pin` 0456e1ffa; see "After the pin".
 **Nothing was run on an Apple system, on Android, on Windows or on an arm64 processor.** What ran, ran on this machine: natively, under qemu or under Wine. Speed was not measured.
 
 ## How it was merged
@@ -312,7 +312,7 @@ No longer parked (the coordinator, 30 December: the released watch app ships `ar
 
 **The Wear session ran it on a real 32-bit Android's own linker and libc** (785be8afa; Android 13's 32-bit linker, libc, `dlopen`, under qemu-arm 8.2.2, linked by the NDK's clang and lld from the static library): the watch's library of 360 functions, **1,190 recorded watch calls of 22 functions, 0 wrong**; no text relocations, TLS through `__tls_get_addr`. In instructions against the released 32-bit Rust library on the same calls: 0.58 of them in all (`enrollCosigner` 0.60, `cosignUnlock` 0.56, `SessionResponder.new` 0.46; slower in `splitQr` 1.28 and `vaultPublicKey` 1.09, both a few thousand instructions). Then the rest, all on that system: **503,836 cases (`cosign`, `pairing`, `key`, `log`, both seeds), 0 traps, 0 wrong; the phone and a second device on the Rust with the watch on Blood, all 32-bit, 3,360 checks of 30 kinds, 0 wrong; `threads.c` 40 rounds, three modes right; its memory search for the watch's three parts: nothing left behind, nothing on the stack, no pieces in registers** (its wrapper for 32-bit ARM is new and finds a value planted on the stack and one in a vector register). Not run by it on 32 bits: constant time, a package on a device, Blood's own shared-library step.
 
-**PARKED (the coordinator, 31 December): `android-armv7` and its speed are off the critical path.** The branch stands at **756b31799a9c3616898ff731d8482fce194cce8a**, one commit after fbe51aef1: the runtime's hot thread-locals are members of one block on this target, so that a function pays one `__tls_get_addr` and not one for each variable (3,506 calls in the core become 1,868; `__blood_export_enter` 10 to 1). The Wear session measured it on Android 13's 32-bit libc: **every call of the watch is at or under the Rust in instructions, but for `packSummary`'s one-time first call**; 1,190 recorded calls, 0 wrong. The byte rule holds for it, all twelve other targets. Its own parts under qemu: all 24, 1,780,818 cases, 0 traps, 0 wrong. Run on it since: `threads.c` under qemu, three modes right (the `quick` mode said "nothing was tried" once, when run beside the other two; alone it is right at 40 and at 200 rounds); by the Wear session on Android 13's 32-bit libc 504,564 cases, 3,360 checks between two devices, the threads and the memory search: 0 wrong. The branch does not have the watch branch's 7db3d8119 and 826127a61 (it needs neither).
+**No longer parked (the coordinator, 1 January): it is in `vulti/next-pin`, see "After the pin". What follows is of 31 December.** PARKED then: **`android-armv7` and its speed are off the critical path.** The branch stands at **756b31799a9c3616898ff731d8482fce194cce8a**, one commit after fbe51aef1: the runtime's hot thread-locals are members of one block on this target, so that a function pays one `__tls_get_addr` and not one for each variable (3,506 calls in the core become 1,868; `__blood_export_enter` 10 to 1). The Wear session measured it on Android 13's 32-bit libc: **every call of the watch is at or under the Rust in instructions, but for `packSummary`'s one-time first call**; 1,190 recorded calls, 0 wrong. The byte rule holds for it, all twelve other targets. Its own parts under qemu: all 24, 1,780,818 cases, 0 traps, 0 wrong. Run on it since: `threads.c` under qemu, three modes right (the `quick` mode said "nothing was tried" once, when run beside the other two; alone it is right at 40 and at 200 rounds); by the Wear session on Android 13's 32-bit libc 504,564 cases, 3,360 checks between two devices, the threads and the memory search: 0 wrong. The branch does not have the watch branch's 7db3d8119 and 826127a61 (it needs neither).
 **Not pushed:** a 32-bit path for 64-bit divisions whose numbers are small. The library built with it answered one part right; its own test does not compile yet, and by the Wear session's count no call needs it.
 
 **The system's records on 32-bit ARM, measured** (a C file with the NDK's headers, run under qemu, beside arm64's): `long`, `size_t`, `off_t`, `time_t`, `pthread_t`, `rlim_t`, `sigset_t` 4 bytes (8); `struct timespec` 8 with nanoseconds at 4 (16, at 8); `struct rlimit` 8 (16); `struct iovec` 8 (16); `struct stat` 104 with `st_ino` at 96 and the times at 72, 80, 88 (128; 8; 72, 88, 104); `struct sigaction` 16 with the handler first (32, flags first); `stack_t` 12 (24); `ucontext_t` 744 (4,560); `cpu_set_t` 4 (128); `pthread_attr_t` 24 (56); `jmp_buf` 256 (256); `epoll_event` 16 with the data at 8, `pollfd`, `utsname`, `siginfo_t` as on arm64.
@@ -531,15 +531,113 @@ for (n,t),o in sorted(out.items()): print(f'{n} -> {t}: {", ".join(sorted(o))}')
 
 The core re-proof session saw a segmentation fault under qemu in or after this call on a 2048x2048 picture. The Wear session located it in the test's own reader of `/proc/self/maps`. My part was the library by itself: **30 of 30 runs clean**, each four such calls of 16 MB through `test.c` on its 512 KiB stack, the pinned `linux-arm64` library (`4f4b3a9cbc8b7ddd`), qemu-aarch64 8.2.2, core dumps on: 120 calls, 0 traps, 0 wrong. And from the source (`std/rt/sync.blood`): a pool thread above the target count retires after 5 s without work (`CARRIER_IDLE_NS`), its thread ends and libc gives its 8 MiB stack back, so a range read from the map can be gone when it is read.
 
-### After the pin: what waits for the next one
+### After the pin: `vulti/next-pin`, the head for the next one (1 January)
 
-No new pin is made before `release/green` moves. Then `vulti/next-pin`, on upstream's newest release if there is one, is made of:
+**`vulti/next-pin` of `vultisig/blood`, new, head 0456e1ffad4a26fc4ce0a2c495b9b1c261ff3489.** It is the pin 565f42c7b with both 32-bit watch targets, `android-armv7` and `arm64_32`. The pin has neither.
+It is one merge, 841dc95fe (`vulti/targets-armv7` 756b31799 with `vulti/targets-watch` 826127a61), and one commit that mends a fault of mine. Nothing was rewritten and std is the pin's. Against the pin: 51 files, 943 lines more, 109 fewer.
+Three files conflicted. `llvm_unit_rt.blood` and `llvm_wasm32_tests.blood` keep both sides. `runtime/libc.blood` keeps both tables of stand-ins, and the code for the 32-bit `timespec` is written once for both (`write_timespec32_pair`).
 
-| Branch | Commit | State |
+**The fault, 0456e1ffa: since 756b31799 no armv7 *program* compiled** ("the runtime does not define thread-local @__blood_export_err"). The block of thread-locals asked for seven members that only a library's runtime has. The library was never affected, and it is all the watch app uses. Now a program compiles, prints its answer under `qemu-arm`, and an index out of range ends it with 101. It is linked from its IR with the NDK's clang, as before: the compiler does not link an armv7 program itself. **Do not pin 841dc95fe.**
+
+Built by the recipe of `compiler.md` from a fresh checkout: `c72a8efbe6b1e0aa2d0cd1317aa5f84b815ba2029e6486d8f9887f239983c5d6`, 51,431,168 bytes, `blood 0.0.27 (#21b0219e, store vintage #b6a0044a)`; built twice here, the same bytes. Its std store: `42c1e878051ae8a112e192225d6db7ed0b00f5a7b49f25a511fce4c5059c38b9`.
+(841dc95fe's compiler was `c087ded38bfbb451b61cc703fa9a238b3de77498b0825b3bc11ab8ed63e8a91e`. The runs below were made on its libraries; 0456e1ffa gives all of them again byte for byte, the 32-bit ones too, so the runs stand.)
+
+**Left out:** `vulti/scrub-vl` 5b5f221a7 (below) and upstream's releases after v0.0.27. `scrub-vl` changes the x86-64 code, upstream's releases were not tried; either would ask for the re-proof again.
+
+#### The other targets: byte for byte the pin's
+
+Today's core (this repository at 3f00e26d3, 339 functions, with the two test folders), built by the pin's compiler and by this one. **13 targets, 0 differ.**
+
+| Target | What was compared | SHA-256, both |
 |---|---|---|
-| `vulti/targets-watch` | 826127a61 | `arm64_32`; the byte rule holds |
-| `vulti/targets-armv7` | 756b31799 | kept. **It conflicts with the watch branch** in `llvm_unit_rt.blood`, `llvm_wasm32_tests.blood` and `runtime/libc.blood`: both write 32-bit stand-ins there |
-| `vulti/scrub-vl` | 5b5f221a7 | one commit and a stricter test on the pin 565f42c7b; read and approved by the fork session |
+| `linux-x64` | library, 14,274,442 bytes | `4035d24fbbf61dcb` |
+| `linux-arm64` | library, 14,006,962 | `eea8393fc7ecfbc1` |
+| `android-arm64` | library, 14,251,802; with the NDK's clang 14,209,634 | `94e693a1be27e390`; `d4ee229a7598c86e` |
+| `android-x64` | library, 14,262,186; with the NDK's clang 14,234,330 | `8be786031adc9ea1`; `4f0a58cfe74b2d9b` |
+| `windows-x64` | library, 17,131,566 | `f2ceecfbecbb7282` |
+| `windows-arm64` | library, 15,983,664 | `b1a79e78ea221554` |
+| `macos-arm64` | IR, 190 files, and clang 18's objects of it | `43c91d63ced9bbe7` |
+| `ios-arm64` | the same | `12483693019e2a1d` |
+| `ios-sim-arm64` | the same | `e82e9e95cd760a81` |
+| `watchos-arm64` | the same | `b5b19706b5b142d9` |
+| `watchos-sim-arm64` | the same | `0f4e69ff8fe2b697` |
+| `wasm32-unknown` | IR, 183 files, and objects | `617529bf80ad1647` |
+| `wasm32-wasi` | the same | `24d4952d64d05b40` |
+
+Not shown: a linked Apple library (that wants a Mac) and the app's own screens; only the core was compared.
+
+**The join changes neither 32-bit target.** Each comes out as its own branch's compiler makes it: the armv7 library (next part), and the IR of `arm64_32`, `f04e3b4a760bb6b9`, 190 files. So the runs of the Apple Watch session on 826127a61 stand for it, on the core they were made with.
+
+#### armv7: the library a watch release ships
+
+**A release builds with `BLOOD_CC` unset, so the NDK's clang compiles the C parts; that is another library than with `BLOOD_CC=clang-18`.** With the NDK's: `31de101a0ef3f4c8`, 14,492,754 bytes. With clang 18: `eafe3efa152fd4dd`, 14,614,038. All below is on the first, under `qemu-arm` with the static Bionic of the NDK r29. The emulator is not a watch, and that libc is not the watch's.
+
+| Check | Result |
+|---|---|
+| The core against the Rust, seed 1 | 24 parts, 1,781,182 cases, 0 traps, 0 wrong |
+| Seed 2 | 24 parts, 1,779,702 cases, 0 traps, 0 wrong |
+| Threads, three modes | 40 rounds, 0 wrong |
+| What is left in memory: `key`, `pairing`, `cosign` | nothing found |
+| Constant time, two seeds | 162 + 208 + 806 and 161 + 208 + 818 cases, 0 wrong; `cosign_unlock`, 33 calls each: 0 differ |
+| On Android 13's own 32-bit linker and libc, under `qemu-arm` (the Wear session, same library) | cases of `cosign`, `pairing`, `key`, `log`, two seeds: 504,564, 0 traps, 0 wrong; threads right; the talk with a phone and a second device on the Rust: 3,360 checks of 30 kinds, 0 wrong; memory search: nothing left behind |
+| The recorded calls | not run: the player is for arm64 alone |
+
+What differs between two secrets in the constant-time look is what was known from 31 December (above), and one more: 10 instructions of `Responder.respond`. They are the loop over the pinned phones, which are public keys; the accepted list allows 8 there and ARM's 64-bit index takes 2 more.
+
+#### The compiler's own suite
+
+**On 841dc95fe: all 1,296 test files under `compiler`, 19,545 tests, 0 refused, 6 counted as skipped. 17 failed in the batches:**
+
+- **10 are of the table in `compiler.md`,** which fail on plain 0.0.27 by the same names: the umask test, `skill_drift`, `stat_cache`, `std_sysroot/startup`, two of `verdicts`, `host_tool`, two of `manage`, `expr_chain`. The table's other five pass here, where clang 23 is installed.
+- **5 pass when run alone.** Four go past a limit of 180 or 300 s that is written in the test, beside three others on a busy machine; with a longer limit they pass on this compiler and on the pin's. The fifth, "K2 observe answers a spent VM step budget", met a clock of 500 ms first; alone it passes 3 of 3.
+- **2 were new: tests that held what was true before the 32-bit targets** (`syscall`'s `long` is one word there, `arm64_32` probes its stack by 16 KiB). The emitted code is right; 0456e1ffa mends the tests and adds one for a program's runtime. The four test files it concerns: 117 tests, all passed.
+
+**On 0456e1ffa, the head to be pinned: all 1,296 files, 19,546 tests, 0 refused, 6 counted as skipped, 10 failed: the same 10 of the table, `expr_chain` by the same stack overflow.** The four long tests (limit 900 s on the command line) and "K2 observe" pass in the batches this time.
+
+**Speed of the compiler, pin against 0456e1ffa,** in turn on a machine doing nothing else, a cold cache each run, CPU seconds (user):
+
+| Work | Runs each | Pin | 0456e1ffa | |
+|---|---|---|---|---|
+| The core's IR, one job (Blood's own part, without LLVM) | 10 | mean 24.69, least 22.36 | mean 24.78, least 22.06 | mean +0.4 %, least −1.3 % |
+| The core, release library | 4 | mean 139.9 | mean 141.8 | +1.3 % |
+| The compiler's own source (the pin's, for both), release | 2 | 1,739 and 1,668 | 1,618 and 1,966 | mean +5 % |
+| Long test, derive with view fields | 2 | 843 and 966 | 1,016 and 1,133 | mean +19 % |
+| Long test, view aggregates | 2 | 988 and 858 | 943 and 988 | mean +5 % |
+
+The same work by the same compiler differs by up to 20 % between runs here, so the rows with two runs settle nothing under that. Where there are enough runs, on the core, no slowdown is seen. The first long test was slower in both of its runs here and in the single run before (83 against 63 s); why is not known. Each side compiles its own tree there, so it is not the same input. The outputs of the two compilers in rows 2 and 3 are the same bytes.
+
+On the suite of 841dc95fe: 26 batches were first run with `BLOOD_STD_STORE` set, which makes tests fail that start a compiler of their own; what failed there was run again without it.
+
+`blood lint` on the 50 files of the join, and on the mended one, says nothing new on a line that was changed.
+
+clang 23 for these tests, 1:23.1.8~++20261215074230+8bd1f7f0e771 from apt.llvm.org, each checked against the archive's own list:
+
+```
+352aee753982760045d204853e9aa2b954c1ea34633a5bf4a9ef0dc7e2b4efae  clang-23.deb
+b6b1dc9b3de01e6e60ec9248fe87b2db987d55e58987fdc598c9735ebe4afd65  libclang-common-23-dev.deb
+7dc57d579a41b7fb43d50702317a6d0d8d2660cb7bf315ddc44670d04043448f  libclang-cpp23.deb
+16b15f00cb4df92008675aa7b18bcd7c25f7447a78e9df4eb52c42b7a0d79c4a  libclang1-23.deb
+db429d708795d37738dfce574217e2d63714bc57c99380fc8ef30a86dc0f6d8b  libllvm23.deb
+752c76273411df0296f2bf4941bc75ec63a154ab4405c30ebb7c47215d327359  lld-23.deb
+49d3563e796ed5148de366c3111f15ea334c0c9af5df6e9eb4280271af69e60e  llvm-23.deb
+c857e5de2175dd9292ef4a6d3d5a85aa53691daf9d0a689dce50caa43255a2cb  llvm-23-linker-tools.deb
+1afaf93b33ad3b44f423644ec9c51eb17b6eb32ed8a0e6bb555539ac7751c274  llvm-23-runtime.deb
+ce29f1fd33981c1a9438a23a81f706e4a4d96136784bec258f8925fa2528613b  libclang-rt-23-dev.deb
+```
+
+#### To do it again
+
+```
+git clone https://github.com/vultisig/blood && cd blood && git checkout 0456e1ffad4a26fc4ce0a2c495b9b1c261ff3489
+# the compiler: the recipe of compiler.md. The armv7 library as a release makes it: BLOOD_RELEASE_CC=libllvm, libLLVM 20.1, BLOOD_CC unset
+# in this repository at 3f00e26d3:
+sh mac/blood-ffi/build.sh --target android-armv7 --with mac/blood-ffi/for-tests/list_hold --with mac/blood-ffi/for-tests/shared_state
+# the suite: BLOOD_STD_STORE and BLOOD_OFFLINE must be unset, or tests that start a compiler of their own fail
+# in the blood checkout, the 1,296 files *_tests.blood under compiler:
+blood test --timeout 900 FILES
+```
+
+### What is not in it
 
 **`vulti/scrub-vl`:** where the processor has AVX512VL, registers 16 to 31 are wiped by the 128-bit form (which clears all 512 bits) in place of the 512-bit one. Its tests: scrub 8 of 8, scrub_e2e 1 of 1, trap_wipe 3 of 3; `cdylib_trap_abi` 4 of 13 here, as the pin does here, and whole with clang 23 at the fork session. The core on linux-x64: four parts, 252,662 cases, 0 wrong; the linux-arm64 library is the pin's, byte for byte. In a machine without the feature (Bochs) and with it hidden from the program it takes the old form and is right; no processor that faults on the short form was at hand. Speed: none seen here in small loops on two Xeons; the re-proof session's table on this commit 0.979 over 89 rows, about 5 % on small calls (a Xeon at 2.60 GHz, model not known), one row slower (dealing 3 shares, 1.07), to be measured again with the processor named.
 

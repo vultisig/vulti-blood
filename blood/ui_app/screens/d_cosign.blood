@@ -18,6 +18,9 @@ pub struct Cosign {
     was_open: bool = false
 }
 
+/// The watch stopped being one: the pages read it anew, those of a locked vault too, and the linked devices hear of it.
+pub fn cosigners_changed(mut s: app.App) { s.system.cosign.of = 0; s.system.cosign.seen = false; s.system.cosign.say = true }
+
 fn cosigner(s: app.App, id: u8) -> Option<app.cosigners.Row> { for r in s.system.cosign.rows { if r.id == id { return .Some(r.clone()) } }; .None }
 
 pub fn ask_cosigner(mut s: app.App, id: u8) { if s.open.there() && cosigner(s, id).is_some() { s.sheet = .System { sheet: .AskCosigner { id } } } }
@@ -111,6 +114,13 @@ fn cosigner_line(s: app.App, r: app.cosigners.Row) -> str {
     if r.left_out { s.t("Left out by a key change") } else if r.helped != 0 { s.words.with("Helped {0}", [app.devices.ago(s.words, r.helped, s.now)]) } else { s.t("Not used yet") }
 }
 
+/// Before a press that changes the vault's keys: its watch is left out by every such change. "" where it has none, or none that still helps; `removing`: the
+/// one that the change is about.
+pub fn watch_line(s: app.App, removing: u8 = 0) -> str {
+    for r in s.system.cosign.rows { if !r.left_out && r.id != removing { return s.t("Your watch stops opening this vault. Add it again on its phone afterwards.") } }
+    ""
+}
+
 /// Under the vault's devices.
 pub fn cosigner_rows(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     for r in s.system.cosign.rows {
@@ -128,6 +138,7 @@ pub fn cosigner_rows(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     }
 }
 
+/// It opens nothing any more; its share stays on it until somebody stops it there, for nothing tells it (reports/production/after-testing.md).
 pub fn cosigner_question(s: app.App, id: u8) -> Option<app.AskBox> {
     let .Some(r) = cosigner(s, id) else { return .None }
     let one = s.open.stored.one_device()
@@ -135,5 +146,5 @@ pub fn cosigner_question(s: app.App, id: u8) -> Option<app.AskBox> {
         else if one { "Your code and spare key stop working too. You make new ones now." }
         else if s.open.stored.roster.len() == 2 { "Your emergency key stops working too. You make a new one now, with both devices." }
         else { "Your emergency key stops working too. You make a new one now, with all three devices." }
-    .Some(app.AskBox { title: s.words.with("Remove {0}?", [r.name.clone()]), text: s.t(why), go: "Remove", on: true, msg: .System { msg: .RemoveCosigner { id } } })
+    .Some(app.AskBox { title: s.words.with("Remove {0}?", [r.name.clone()]), text: "${s.t(why)} ${s.t("On the watch, press Stop.")}", go: "Remove", on: true, msg: .System { msg: .RemoveCosigner { id } } })
 }

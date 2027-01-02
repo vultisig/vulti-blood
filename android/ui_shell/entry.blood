@@ -9,7 +9,7 @@ namespace app
 /// `said`: a message came, and a round of work follows it. `sized`: the room is another.
 /// `woken`: when the view will be told to look again, in milliseconds since the phone started; 0: it was not asked. `touched`: when a person last
 /// did something, by the same clock. `lit`: the screen was asked to stay on. `eye`: where the camera's picture was put last. `presence`: whether leaving the app still needs to lock it.
-struct Front { s: App, held: bool = false, looks: bool = false, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<app.phone.PreviewSlot> = .None, presence: Presence = .Visible, gone: u64 = 0, shut: u64 = 0, clock: u64 = 0, guard: u64 = 0, handed: bool = false, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None, paste: Option<PasteOffer> = .None, scan_paste: bool = false, had: Option<Had> = .None, back: Option<ui.Id> = .None }
+struct Front { s: App, held: bool = false, looks: bool = false, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<app.phone.PreviewSlot> = .None, presence: Presence = .Visible, wrist: Option<(bool, bool, bool)> = .None, calls: bool = false, once: bool = false, gone: u64 = 0, shut: u64 = 0, clock: u64 = 0, guard: u64 = 0, handed: bool = false, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None, paste: Option<PasteOffer> = .None, scan_paste: bool = false, had: Option<Had> = .None, back: Option<ui.Id> = .None }
 /// What had the keys as the finger came down, and what the keyboard was open for. A press takes the keys at once; one that turns into a scroll gives them back.
 @derive(Copy) struct Had { focus: ui.Id, typing: u32 }
 /// A finger that is down and has not moved: where, and since when.
@@ -20,7 +20,8 @@ const HOLD_MS: u64 = 400
 struct Droid { front: Front, view: ui.android.Surface<Msg>, kept: u64, layout_pending: bool = false, unseen: bool = false, moves: bool = false, press: Option<Press> = .None, reader: Reader = Reader {} }
 /// What the layers hold from one event to the next.
 struct Kept {
-    folder: str
+    /// Where the vault in front is. The threads for jobs hold it too.
+    at: std.sync.Shared<std.sync.Mutex<app.released.Place>>
     keys: std.sync.Shared<std.sync.Mutex<app.phone.Held>>
     desk: std.sync.Shared<std.sync.Mutex<app.phone.Desk>>
     /// The check of the person that the drawing thread's own ask gave.
@@ -37,7 +38,7 @@ struct Kept {
     logged: std.sync.Shared<std.sync.Mutex<str>>
 }
 /// What a thread for jobs is given, and lets go of.
-struct Hand { folder: str, late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>, keys: std.sync.Shared<std.sync.Mutex<app.phone.Held>>, jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>> }
+struct Hand { at: std.sync.Shared<std.sync.Mutex<app.released.Place>>, late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>, keys: std.sync.Shared<std.sync.Mutex<app.phone.Held>>, jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>> }
 
 /// `app.Threads`, over channels that the threads hold too.
 layer Lanes(jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>>, late: view std.sync.Shared<std.sync.Mutex<app.patient.Late>>): Worker {
@@ -51,18 +52,18 @@ layer Lanes(jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, answers: std.sy
 }
 
 /// What a job thread's disk thread is given.
-struct Drive { folder: str, desk: std.sync.Shared<app.patient.Desk>, late: std.sync.Shared<std.sync.Mutex<app.patient.Late>> }
+struct Drive { at: std.sync.Shared<std.sync.Mutex<app.released.Place>>, desk: std.sync.Shared<app.patient.Desk>, late: std.sync.Shared<std.sync.Mutex<app.patient.Late>> }
 
 /// Jobs till there will be none, and the view told of each answer. As on the desktop, a job asks nothing of `app.host`. The disk has a thread of its own
 /// (`app.patient`): a task beside this one would put the wait for a job into a scope, and in a library that a host calls such a wait wakes fifty times a
 /// second to see whether it was cancelled, in the background too.
 fn hand(move a: Hand) needs { std.sys.Fs, std.sys.Random, std.sys.Threads, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, app.phone.Java } {
-    let Hand { folder, late, keys, jobs, answers } = move a
+    let Hand { at, late, keys, jobs, answers } = move a
     let desk = std.sync.Shared.new<app.patient.Desk>(app.patient.Desk.new())
-    match move std.sys.Thread.spawn(Drive { folder: folder.clone(), desk: desk.share(), late: late.share() }, std.sys.Thread.Options { name: .Some("vulti-disk") }, { move d => drive(move d) }) {
+    match move std.sys.Thread.spawn(Drive { at: at.share(), desk: desk.share(), late: late.share() }, std.sys.Thread.Options { name: .Some("vulti-disk") }, { move d => drive(move d) }) {
         .Ok(disk) => {
             let mine = std.sync.Shared.new_mutex<bool>(false)
-            provide { key_shares.System } { provide { app.phone.Lent(folder), app.phone.Keystore(keys, mine, true), app.host.Beside } {
+            provide { key_shares.System } { provide { app.phone.Lent(at), app.phone.Keystore(keys, mine, true), app.host.Beside } {
                 jobs.with({ j => answers.with({ a => desk.with({ d => phone_jobs(d, j, a, late) }) }) })
             } }
             desk.with({ d => d.close() })
@@ -72,17 +73,19 @@ fn hand(move a: Hand) needs { std.sys.Fs, std.sys.Random, std.sys.Threads, std.o
         .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; driven(move arg) }
     }
     drop_desk(move desk)
+    std.sync.Shared.release_mutex<app.released.Place>(move at)
     std.sync.Shared.release_mutex<app.patient.Late>(move late)
     std.sync.Shared.release_mutex<app.phone.Held>(move keys)
     let_go(move jobs, move answers)
 }
 fn drive(move a: Drive) needs { std.sys.Fs, std.os.Libc, app.phone.Java } {
-    provide { app.phone.Lent(a.folder.clone()) } { a.desk.with({ d => app.patient.serve(d, a.late) }) }
+    provide { app.phone.Lent(a.at) } { a.desk.with({ d => app.patient.serve(d, a.late) }) }
     driven(move a)
 }
 fn driven(move a: Drive) {
-    let Drive { folder: _, desk, late } = move a
+    let Drive { at, desk, late } = move a
     drop_desk(move desk)
+    std.sync.Shared.release_mutex<app.released.Place>(move at)
     std.sync.Shared.release_mutex<app.patient.Late>(move late)
 }
 fn drop_desk(move d: std.sync.Shared<app.patient.Desk>) { std.sync.Shared.release_with<app.patient.Desk>(move d, |move x| app.patient.Desk.release(move x)) }
@@ -135,6 +138,8 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
         if line.len() == 3 && line[0] == "sheet" { return lay(std.num.parse_u64(line[1]) ?? 0, std.num.parse_u64(line[2]) ?? 0) }
         if line.len() != 3 || !line[0].starts_with("/") { return 0 }
         let folder: str = line[0].clone()
+        let front = app.phone.front(folder)
+        let at = std.sync.Shared.new_mutex<app.released.Place>(front.clone())
         let keys = std.sync.Shared.new_mutex<app.phone.Held>(app.phone.Held {})
         let jobs = std.sync.Shared.new<std.sync.Channel<(u64, Job)>>(std.sync.Channel.new<(u64, Job)>(0))
         let answers = std.sync.Shared.new<std.sync.Channel<(u64, Answer)>>(std.sync.Channel.new<(u64, Answer)>(0))
@@ -145,9 +150,9 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
         let threads = Vec.new_linear<std.sys.Thread<()>>()
         provide { std.sys.Threads.Live } {
             for _ in 0..THREADS {
-                match move std.sys.Thread.spawn(Hand { folder: folder.clone(), late: late.share(), keys: keys.share(), jobs: jobs.share(), answers: answers.share() }, std.sys.Thread.Options { name: .Some("vulti-job") }, { move a => hand(move a) }) {
+                match move std.sys.Thread.spawn(Hand { at: at.share(), late: late.share(), keys: keys.share(), jobs: jobs.share(), answers: answers.share() }, std.sys.Thread.Options { name: .Some("vulti-job") }, { move a => hand(move a) }) {
                     .Ok(t) => threads.push_linear(move t),
-                    .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Hand { keys, late, jobs, answers, .. } = move arg; std.sync.Shared.release_mutex<app.patient.Late>(move late); std.sync.Shared.release_mutex<app.phone.Held>(move keys); let_go(move jobs, move answers) },
+                    .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Hand { at, keys, late, jobs, answers } = move arg; std.sync.Shared.release_mutex<app.released.Place>(move at); std.sync.Shared.release_mutex<app.patient.Late>(move late); std.sync.Shared.release_mutex<app.phone.Held>(move keys); let_go(move jobs, move answers) },
                 }
             }
         }
@@ -164,7 +169,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
         provide { std.Unsafe, std.sys.Threads.Live, app.phone.Trust } { if move app.phone.open_road(folder, called, held, mut changes) is .Some(w) { way.push_linear(move w) } }
         if way.is_empty() { changes.finish() }
         let kept = match std.hot.try_box_new_shared<Kept>(Kept {
-            folder: folder.clone()
+            at: move at
             keys: move keys
             desk: move desk
             mine: std.sync.Shared.new_mutex<bool>(false)
@@ -175,7 +180,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
         s.words.book = app.dates.open()
         s.view_root = ui.key("phone").child("root")
         s.dark = line[2] == "dark"
-        provide { app.device.Folder(folder.clone()) } { s.load() }
+        provide { app.released.At(move front) } { s.load() }
         // Found or made in a job: what may need one waits until then.
         s.own.wait = true
         s.look_for_keys(false)
@@ -210,8 +215,7 @@ pub fn droid_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still
 
 /// One event, with all that the app asks of the phone.
 fn hear(mut k: Kept, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -> u32 needs { app.link.Link, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, app.phone.Java } {
-    let folder = k.folder.clone()
-    provide { app.phone.Lent(folder.clone()), app.phone.Keystore(k.keys, k.mine, false), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.phone.Handset(folder.clone(), k.desk) } {
+    provide { app.phone.Lent(k.at), app.phone.Keystore(k.keys, k.mine, false), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.phone.Handset(k.at, k.desk) } {
         provide { Lanes(k.jobs, k.answers, k.late) } { std.hot.with_box_mut<Droid, u32>(h, |mut d: Droid| -> u32 { turn(mut d, h, ev, text, still) }) }
     }
 }
@@ -360,7 +364,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     d.front.s.now = app.device.Now.seconds()
     // Only a tick in which nothing else came leaves the home's still parts as they are (`kept`).
     if ev.kind != ui.engine.EV_TICK { d.front.s.page_anew() }
-    if ev.kind == END { app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
+    if ev.kind == END { let _ = app.phone.wrist_turn(h, false, false, false, true); app.system.wrist_ends(mut d.front.s); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
     let previous = phone_feedback(d.front.s, d.front.presence)
     let closing_paste = d.front.paste.is_some()
     // The Scan button must request a read during this event.
@@ -400,7 +404,9 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                 d.front.s.shown_again()
                 eye_wake(mut d.front.s)
                 d.front.s.refresh_phone_dates()
+                d.front.wrist = .None
             }
+            app.phone.WRIST => wrist_heard(mut d)
             app.phone.NEWS => if !app.auto.look(mut d.front.s) { app.phone.looked(0) } else { d.front.looks = true }
             app.phone.LOCKED => { if d.front.shut == 0 { d.front.shut = std.num.max(d.front.clock, 1) }; if d.front.presence == .Visible { d.front.advance() } }
             app.phone.HANDS => d.front.handed = true
@@ -413,7 +419,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             app.phone.CARDS => tell_cards(d.front.s, text, d.front.presence == .Visible)
             _ => ()
         }
-        if ev.a != app.phone.WOKE || app.phone.woke(mut d.front.woken, text) {
+        if ev.a != app.phone.WRIST && (ev.a != app.phone.WOKE || app.phone.woke(mut d.front.woken, text)) {
             d.front.said = true
             // Out of sight no frame comes, and a pair, a share or a sync goes on: its work is done here.
             if d.front.presence != .Visible { d.front.s.rang = false; d.front.idles(app.phone.since_start_ms()); d.front.advance() }
@@ -500,13 +506,16 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         // What Get found may have gone, with no message: this very frame is without it.
         if d.front.s.version != shown { d.front.said = true }
         if app.device.Panels.dropped() is .Some(b) { say_to(mut d, .Image { bytes: b }); d.front.said = true }
-        if std.mem.replace(mut d.front.said, false) || !d.front.s.todo.is_empty() || std.mem.replace(mut d.front.s.rang, false) || d.front.s.looks() {
+        d.front.s.system.watch.now = app.phone.since_start_ms()
+        let worked = d.front.said || d.front.s.system.watch.calls()
+        if std.mem.replace(mut d.front.said, false) || worked || !d.front.s.todo.is_empty() || std.mem.replace(mut d.front.s.rang, false) || d.front.s.looks() {
             d.front.advance()
             // What another app gave comes into a form of ours, and never in the place of one that somebody is typing in.
             if d.front.handed && d.front.s.sheet == .None { d.front.handed = false; hand_in(mut d.front.s) }
             let at = d.front.s.now
             say_to(mut d, .Now { at })
         }
+        wrist_round(mut d, worked)
         if d.front.presence == .Visible && d.front.s.window && d.front.s.motion_due(ev.t_ns) {
             d.front.s.advance_motion(ev.t_ns)
             d.view.inner.window.invalidate()
@@ -517,6 +526,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         d.reader.stale = d.reader.on
         if d.front.presence == .Visible { d.layout_pending = false; d.moves = false; d.unseen = false }
     }
+    wrist_out(mut d, h)
     let r = d.view.requests(if d.front.had is .Some(x) { x.typing } else { typing_now(d) }, false)
     d.view.copied(h)
     if ev.kind == ui.engine.EV_TICK {
@@ -863,7 +873,7 @@ fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
 /// The app inside the bars, the cutout and the keyboard; its colour behind them.
 fn picture_of(f: Front, mut v: ui.View<Msg>) {
     if camera_full(f.s, f.h) { paint_camera(f, mut v); return }
-    let c = app.look.ink(f.s.dark)
+    let c = app.look.ink(f.s.dark, f.s.vaults.active)
     let pad = ui.Insets { left: f.edge.left, top: f.edge.top, right: f.edge.right, bottom: f.edge.bottom }
     v.stack("phone", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.surface), pad }) }) { mut v =>
         // What a screen takes for the window's height is what the keyboard leaves. The root keeps the whole surface.
@@ -897,7 +907,7 @@ const KEPT: std.hot.BoxKey<Kept> = std.hot.box_key<Kept>()
 const END: u32 = 0
 
 fn ended(move k: Kept) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, app.phone.Java } {
-    let Kept { folder: _, keys, desk, mine, jobs, answers, late, threads, way, changes, held, logged } = move k
+    let Kept { at, keys, desk, mine, jobs, answers, late, threads, way, changes, held, logged } = move k
     Vec.drain_with(move way) { move w => road.Road.close(move w) }
     changes.finish()
     held.wipe()
@@ -911,6 +921,7 @@ fn ended(move k: Kept) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, app.pho
     std.sync.Shared.with_mutex<app.phone.Desk, ()>(desk, |mut d: app.phone.Desk| d.wipe())
     std.sync.Shared.release_mutex<app.phone.Desk>(move desk)
     std.sync.Shared.release_mutex<bool>(move mine)
+    std.sync.Shared.release_mutex<app.released.Place>(move at)
     let_go(move jobs, move answers)
 }
 

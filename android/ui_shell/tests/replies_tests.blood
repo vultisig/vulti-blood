@@ -164,6 +164,8 @@ test "a key's copy that was read back comes with its document, and with the earl
     b.push_bytes(std.bytes.of_str("cloud/77\nfiles/two"))
     let .CheckedSave { gone: two, .. } = move answered(b) else { assert false; return }
     assert two == ["cloud/77", "files/two"]
+    b[0] = 18
+    assert answered(b) is .CheckedSave { picture: false, .. }
     b[0] = 6
     assert answered(b) is .Saved { .. }
 }

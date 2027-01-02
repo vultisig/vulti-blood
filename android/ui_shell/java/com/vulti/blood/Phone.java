@@ -63,14 +63,14 @@ final class Phone {
 
     // What `ask` is asked. phone.blood: `Op`.
     private static final int KEYS = 1, AGREE = 2, SIGN = 3, PERSON = 4, QUICK = 5, SITE = 7, MAIL = 8, WHEN = 9, SIZE = 10, NUMBER = 11, NAME = 12, REMIND = 13, VERSION = 14,
-            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47, FELT = 48, CAMERA_CURRENT = 49, KEYBOARD = 50, NETWORK = 51, NETWORK_KEEP = 52, UPDATED = 53, BELL = 54, PERMITS = 55, HOLD = 56, LOOKS = 57, GUARD = 62;
+            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47, FELT = 48, CAMERA_CURRENT = 49, KEYBOARD = 50, NETWORK = 51, NETWORK_KEEP = 52, UPDATED = 53, BELL = 54, PERMITS = 55, HOLD = 56, LOOKS = 57, WATCH = 60, GUARD = 62, INHERIT = 63;
     // The jobs of START. phone.blood: `start`.
     private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19, PHOTO_CAMERA = 20, SHUTTER = 21, GALLERY = 22, ALLOW = 23;
     // What an answer begins with. phone.blood: `answered`.
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13, BYTES = 10;
-    private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15, CHECKED = 16;
+    private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15, CHECKED = 16, TAKEN = 17, COPIED = 18;
     /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
-    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9, FIND = 10, COVERED = 11, NEWS = 12, LOCKED = 41;
+    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9, FIND = 10, COVERED = 11, NEWS = 12, WRIST = 40, LOCKED = 41;
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final ExecutorService beside = Executors.newCachedThreadPool();
@@ -140,9 +140,9 @@ final class Phone {
         try {
             switch (what) {
                 case KEYS: return DeviceKeys.begin(app, a[0] != 0, b);
-                case AGREE: return DeviceKeys.agree(a);
+                case AGREE: return DeviceKeys.agree(a, b != null && b.length != 0);
                 case SIGN: return DeviceKeys.sign(a);
-                case QUICK: return DeviceKeys.quietly();
+                case QUICK: return DeviceKeys.quietly(app);
                 case NETWORK: return DeviceKeys.network(app, a.length != 0);
                 case NETWORK_KEEP: DeviceKeys.network(app, b.length != 0, a); return yes(true);
                 case PERSON: return yes(person(text(a)));
@@ -196,8 +196,10 @@ final class Phone {
                 case HOLD: return yes(a.length == 1 && Leaving.hold(app, a[0] == 1));
                 // Nothing: the app was left, and may look from now on. Four bytes: what a look came to.
                 case LOOKS: if (a.length == 4) return yes(Looks.done(read(a).getInt())); Looks.line(app, "left"); return yes(Looks.next(app));
+                case INHERIT: return Place.released(app) ? frame(released()) : null;
                 case GUARD: return yes(Guard.at(app, read(a).getLong()));
                 case FELT: return yes(feel(a));
+                case WATCH: return Wrist.ask(app, front, a, b);
                 case ASSET: try (InputStream in = app.getAssets().open(text(a))) { return whole(in, 16 << 20, Long.MAX_VALUE); }
                 case CAMERA_CURRENT: return yes(Eye.current(read(a).getLong()));
                 case FRAME: return Eye.frame(read(a).getLong());
@@ -313,6 +315,13 @@ final class Phone {
             return said != null && "allowed".equals(said.getString("com.vulti.blood.capture"));
         } catch (PackageManager.NameNotFoundException e) { return false; }
     }
+    /** Whether the app looks like the released one, under its name (release/names.py LOOK, which apk.sh writes into the manifest). */
+    static boolean gold(Context c) {
+        try {
+            android.os.Bundle said = c.getPackageManager().getApplicationInfo(c.getPackageName(), PackageManager.GET_META_DATA).metaData;
+            return said != null && "gold".equals(said.getString("com.vulti.blood.look"));
+        } catch (PackageManager.NameNotFoundException e) { return false; }
+    }
     /** The library; and in an app that is given out nothing is left behind by a crash. */
     static void load() {
         if (!looked) { looked = true; ran = holds(app.getNoBackupFilesDir()) || holds(app.getFilesDir()) || holds(new File(app.getDataDir(), "shared_prefs")) || DeviceKeys.any(); }
@@ -378,7 +387,7 @@ final class Phone {
     static void forget(long n) { blood(FORGET, n, null); }
 
     private static synchronized void ready(Context c) { if (app == null) app = c.getApplicationContext(); load(); }
-    private static String folder(Context c) { return c.getNoBackupFilesDir().getPath(); }
+    private static String folder(Context c) { return Place.files(c).getPath(); }
     private static String tongues(Context c) { return c.getResources().getConfiguration().getLocales().toLanguageTags(); }
 
     private static byte[] frame(String... all) {
@@ -388,6 +397,17 @@ final class Phone {
         ByteBuffer out = ByteBuffer.allocate(n);
         for (byte[] b : each) { out.putInt(b.length).put(b); wipe(b); }
         return out.array();
+    }
+    /** What the released app kept in its preferences and this app goes on with (inherit.blood): a name and what it holds, one after the other. Read alone. */
+    private static String[] released() {
+        ArrayList<String> out = new ArrayList<>();
+        for (String file : new String[] {"throttle", "settings", "generator", "saveTo", "help"})
+            for (var e : app.getSharedPreferences(file, Context.MODE_PRIVATE).getAll().entrySet()) {
+                String name = file + "/" + e.getKey();
+                boolean ours = switch (file) { case "throttle" -> name.equals("throttle/get"); case "settings" -> name.equals("settings/breach_check") || name.equals("settings/remind_unsynced"); default -> true; };
+                if (ours && e.getValue() != null) { out.add(name); out.add(String.valueOf(e.getValue())); }
+            }
+        return out.toArray(new String[0]);
     }
     /** `b` is wiped. */
     static String[] parts(byte[] b) {
@@ -578,6 +598,7 @@ final class Phone {
             case 1: return DateFormat.getDateInstance(DateFormat.MEDIUM).format(d);
             case 2: return DateUtils.formatDateTime(app, at * 1000, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH);
             case 3: return android.text.format.DateFormat.getTimeFormat(app).format(d);
+            case 5: return Long.toString(java.time.Instant.ofEpochSecond(at).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay());
             default:
                 java.time.ZoneId here = java.time.ZoneId.systemDefault();
                 java.time.LocalDate day = java.time.Instant.ofEpochSecond(at).atZone(here).toLocalDate(), today = java.time.Instant.ofEpochSecond(now).atZone(here).toLocalDate();
@@ -627,8 +648,12 @@ final class Phone {
                 String name = text(a), kind = java.net.URLConnection.guessContentTypeFromName(name);
                 send(n, new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(kind == null ? "application/octet-stream" : kind).putExtra(Intent.EXTRA_TITLE, name), b, i -> {
                     if (i == null || i.getData() == null) return said(CANCELLED);
+                    boolean only = ONLY.matcher(name).matches();
+                    // Android's page lets a file that is there be chosen: another key or backup may lie in it.
+                    if (only && taken(i.getData(), b)) return said(TAKEN);
                     write(i.getData(), b);
-                    if (KEY_PICTURE.equals(name)) return keyKept(i.getData(), b);
+                    if (only && name.startsWith("Picture")) return keyKept(i.getData(), b);
+                    if (only && same(i.getData(), b)) return said(COPIED, called(i.getData()), new byte[0]);
                     return said(SAVED, called(i.getData()), new byte[0]);
                 });
                 break;
@@ -1010,8 +1035,8 @@ final class Phone {
         try (OutputStream out = app.getContentResolver().openOutputStream(u, "wt")) { if (out == null) throw new IOException(); out.write(b); }
     }
 
-    /** The picture of an emergency key, by the name Blood gives it (`recovery_file`). */
-    private static final String KEY_PICTURE = "Picture.png";
+    /** The files of a key and a backup, by the names Blood gives them (`ui_shell.jobs.recovery_file`). */
+    private static final java.util.regex.Pattern ONLY = java.util.regex.Pattern.compile("(Picture|Emergency code)( [0-9]{4})?\\.(png|jpg)|.*\\.vultibackup");
     /** Where its copies went in this run of the app, each by `known`. */
     private static final java.util.LinkedHashMap<String, Uri> keys = new java.util.LinkedHashMap<>();
 
@@ -1038,14 +1063,35 @@ final class Phone {
         return u.getAuthority() + "/" + id;
     }
 
+    /** In pieces, for a backup may be large; and no longer than 20 seconds and one for each megabyte. */
     private static boolean same(Uri u, byte[] b) {
-        byte[] read = null;
+        byte[] piece = new byte[1 << 16];
+        long until = System.nanoTime() + 20_000_000_000L + b.length * 1000L;
         try (InputStream in = app.getContentResolver().openInputStream(u)) {
             if (in == null) return false;
-            read = whole(in, b.length + 1, System.nanoTime() + 20_000_000_000L);
-            return java.security.MessageDigest.isEqual(read, b);
+            int n = 0;
+            for (int k; (k = in.read(piece)) >= 0; n += k) {
+                if (k == 0 || System.nanoTime() > until || k > b.length - n || !Arrays.equals(piece, 0, k, b, n, n + k)) return false;
+            }
+            return n == b.length;
         } catch (IOException | RuntimeException e) { return false; }
-        finally { wipe(read); }
+        finally { wipe(piece); }
+    }
+
+    /** Whether something else than `b` is in the document already. A new one is empty. One that nobody may read is a new one too, unless its provider
+     * says that there is something in it. */
+    private static boolean taken(Uri u, byte[] b) {
+        int first;
+        try (InputStream in = app.getContentResolver().openInputStream(u)) {
+            if (in == null) return size(u) > 0;
+            first = in.read();
+        } catch (IOException | RuntimeException e) { return size(u) > 0; }
+        return first >= 0 && !same(u, b);
+    }
+    /** As its provider says it; 0 where it says nothing. */
+    private static long size(Uri u) {
+        try (Cursor c = app.getContentResolver().query(u, new String[] {OpenableColumns.SIZE}, null, null, null)) { return c != null && c.moveToFirst() && !c.isNull(0) ? c.getLong(0) : 0; }
+        catch (RuntimeException e) { return 0; }
     }
 
     /** Into the shared Pictures folder; no permission is needed for it from Android 10. Nothing stays of one that did not get there whole. */
@@ -1110,6 +1156,8 @@ final class Phone {
         boolean installing = false;
         try {
             write(part, b);
+            // The last one goes only for one that was read back.
+            if (!same(part, b)) throw new IOException();
             if (had != null) {
                 previous = DocumentsContract.renameDocument(r, had, keep);
                 if (previous == null || previous.equals(part)) throw new IOException();

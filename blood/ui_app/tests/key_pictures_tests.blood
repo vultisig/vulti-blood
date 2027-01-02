@@ -216,7 +216,7 @@ test "a setup of two: the guest hides the key in a picture; the host shows it, s
         // Written as it came, here a PNG, and it is the key.
         assert p.a.w.press("Save to Files") == ""
         p.a.turn(p.wire)
-        let file = get(p.a.f, "files/Picture.png")
+        let file = get(p.a.f, "files/Picture ${p.a.w.s.picture_no}.png")
         assert !file.is_empty() && std.bytes.eq(file, p.a.w.s.sharing.pics.file) && unsaved(p.a) && unsaved(p.b)
         assert p.a.w.press("Check key") == "" && has(p.a.seen(), "AXHeading Check your emergency key") && has(p.a.seen(), "AXStaticText Choose or drop the picture you saved")
         // Another picture is refused, and the check goes on.
@@ -315,7 +315,7 @@ test "the screens while a picture goes from one device to the other: no way on u
         // Written as it came: a JPEG.
         assert p.a.w.press("Save to Files") == ""
         p.a.turn(p.wire)
-        assert get(p.a.f, "files/Picture.jpg") == [0xFF, 0xD8, 0xFF, 2]
+        assert get(p.a.f, "files/Picture ${p.a.w.s.picture_no}.jpg") == [0xFF, 0xD8, 0xFF, 2]
         // Only the device that made it can take another; the window's picture is always the last.
         p.a.w.send(.Sharing { msg: .OtherPicture })
         assert p.a.w.s.picture.is_some() && p.b.w.press("Choose another picture") == "" && p.b.w.s.picture.is_none() && has(p.b.seen(), "AXStaticText Choose a picture to hide it in")

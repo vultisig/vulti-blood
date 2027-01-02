@@ -160,12 +160,11 @@ test "a copy of the key that could not be read back is none where it can be: Fil
         s.screen = .EmergencyPicture
         s.step = .Picture
         s.picture = .Some(app.keys.Pixels {})
-        let strict = os.apple() || os == .Android
         s.copy_saved("/files/Picture.png")
         s.copy_saved("/files", false)
-        assert (s.pictures_kept == 1) == strict && (s.picture_error == app.UNCHECKED) == strict
+        assert s.pictures_kept == 1 && s.picture_error == app.UNCHECKED
         s.copy_saved("/files/2/Picture.png")
-        assert s.pictures_kept >= 2 && s.picture_error.is_empty()
+        assert s.pictures_kept == 2 && s.picture_error.is_empty()
     }
 }
 
@@ -201,5 +200,9 @@ test "orbit onboarding matches actual exported bytes and ignores unrelated files
         assert ui_shell.jobs.saved("Picture.png",at,b"abce") is .Failed
         assert ui_shell.jobs.saved("Picture.png",at,b"ab") is .Saved { .. }
         assert ui_shell.jobs.saved("Example.png",at,b"abcd") is .Saved { .. }
+        assert ui_shell.jobs.saved("Picture 4821.png",at,b"abcd") is .CheckedSave { picture: true, .. }
+        assert ui_shell.jobs.saved("Emergency code 0007.png",at,b"abcd") is .CheckedSave { picture: false, .. }
+        for (name, what) in [("Picture 4821.png", Option.Some(true)), ("Picture 0000.jpg", Option.Some(true)), ("Picture.jpg", Option.Some(true)), ("Emergency code 4821.png", Option.Some(false)),
+            ("Picture 482.png", .None), ("Picture 48210.png", .None), ("Picture 48a1.png", .None), ("Picture4821.png", .None), ("Picture 4821", .None), ("My Picture 4821.png", .None), ("Picture 4821.png.png", .None), ("", .None)] { assert ui_shell.jobs.key_file(name) == what }
     }
 }

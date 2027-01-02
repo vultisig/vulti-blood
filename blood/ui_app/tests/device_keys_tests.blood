@@ -3,7 +3,7 @@
 namespace app.device_keys_tests
 
 struct Item { service: str, account: str, value: Vec<u8> }
-struct Desk { items: Vec<Item> = [], refused: str = "", yes: bool = true, last: u64 = 0, asked: Vec<str> = [], made: u64 = 0, ops: u64 = 0, opens_after: u64 = 0, meanwhile: Vec<u64> = [] }
+struct Desk { items: Vec<Item> = [], refused: str = "", yes: bool = true, last: u64 = 0, asked: Vec<str> = [], made: u64 = 0, ops: u64 = 0, opens_after: u64 = 0, meanwhile: Vec<u64> = [], bare: bool = false }
 
 layer Items(d: std.sync.Shared<std.sync.Mutex<Desk>>): ui_shell.keychain.Items {
     fn copy(q: ui_shell.keychain.Query, mut into: std.bytes.Bytes) -> i32 {
@@ -39,7 +39,9 @@ layer Items(d: std.sync.Shared<std.sync.Mutex<Desk>>): ui_shell.keychain.Items {
 /// Software keys made by the core: 32 bytes each, another for each that is made.
 layer Kit(d: std.sync.Shared<std.sync.Mutex<Desk>>): ui_keys.Keys {
     fn enclave() -> bool { false }
-    fn make(_kind: ui_keys.Kind, _place: ui_keys.Place, mut out: std.bytes.Bytes) -> bool {
+    fn make(kind: ui_keys.Kind, _place: ui_keys.Place, mut out: std.bytes.Bytes) -> bool {
+        // A phone without a passcode: no key that asks for the person.
+        if kind == .Quick && std.sync.Shared.with_mutex<Desk, bool>(d, |mut d: Desk| -> bool { d.bare }) { return false }
         let n = std.sync.Shared.with_mutex<Desk, u64>(d, |mut d: Desk| -> u64 { d.made += 1; d.made })
         let b: [u8; 32] = [n.to_u8(); 32]
         out.push_bytes(b)
@@ -79,6 +81,7 @@ fn log(d: std.sync.Shared<std.sync.Mutex<Desk>>) -> str { std.sync.Shared.with_m
 fn kept(d: std.sync.Shared<std.sync.Mutex<Desk>>) -> str { std.sync.Shared.with_mutex<Desk, str>(d, |mut d: Desk| -> str { let all: Vec<str> = []; for i in d.items { all.push("${i.service}/${if i.account.starts_with("sshkey.") { "sshkey" } else { i.account.clone() }}") }; all.sort(); std.text.join(all, " ") }) }
 fn set(d: std.sync.Shared<std.sync.Mutex<Desk>>, refused: str, yes: bool) { std.sync.Shared.with_mutex<Desk, ()>(d, |mut d: Desk| { d.refused = refused.clone(); d.yes = yes }) }
 fn drop_item(d: std.sync.Shared<std.sync.Mutex<Desk>>, account: str) { std.sync.Shared.with_mutex<Desk, ()>(d, |mut d: Desk| d.items.retain { i => i.account != account }) }
+fn bare(d: std.sync.Shared<std.sync.Mutex<Desk>>, yes: bool) { std.sync.Shared.with_mutex<Desk, ()>(d, |mut d: Desk| { d.bare = yes }) }
 fn store(name: str) -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: name.clone() } }
 fn shares() -> [u8; 65] { let p: [u8; 65] = [4; 65]; p }
 fn works() -> bool needs { app.device.Keys } { let x: [u8; 32] = [0; 32]; app.device.Keys.ecdh(shares(), mut x) && x[0] != 0 }
@@ -110,6 +113,60 @@ test "a new device makes its keys once, each in its store; the next start finds 
         assert app.device.Keys.identity().is_empty() && app.device.Keys.begin(true) == .Ready && app.device.Keys.identity() == i && app.device.Keys.public() == q
         assert log(b.desk) == "" && kept(b.desk) == WHOLE
     } }
+}
+
+test "a phone that gets its passcode while the app runs has its quick key as that is first wanted; where a vault is, none is made" {
+    for vault in [false, true] {
+        let b = bench()
+        defer b.end()
+        provide { Items(b.desk), Kit(b.desk), Touch(b.desk) } { provide { app.device_keys.Real(b.all, b.mine, store("app"), store("group")) } {
+            bare(b.desk, true)
+            assert app.device.Keys.begin(false) == .Ready && app.device.Keys.identity().len() == 2017 && app.device.Keys.public().is_empty()
+            assert app.device.Keys.person("make a vault") && !works() && kept(b.desk) == "app/identity.pq app/identity.software"
+            // A vault came meanwhile, and the keys were looked for again.
+            if vault { assert app.device.Keys.begin(true) == .Ready }
+            bare(b.desk, false)
+            // A vault's place is looked up first of all.
+            assert works() == !vault && app.device.Keys.public().is_empty() == vault
+            assert kept(b.desk) == if vault { "app/identity.pq app/identity.software" } else { WHOLE }
+            let q = app.device.Keys.public()
+            assert works() == !vault && app.device.Keys.public() == q
+            app.device.Keys.done()
+            if !vault { b.again(); assert app.device.Keys.begin(true) == .Ready && app.device.Keys.public() == q }
+        } }
+    }
+}
+
+/// A disk in memory, of a device with a second vault in its other place if `other`.
+layer Places(f: std.sync.Shared<std.sync.Mutex<app.device.Files>>, other: bool): app.device.Disk {
+    fn vaults(_action: app.device.VaultAction) -> Option<app.device.VaultInfo> { .Some(app.device.VaultInfo { active: 1, other: if other { 2 } else { 0 } }) }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(f) } { app.device.Disk.checked_read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(f) } { app.device.Disk.checked_remove(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(f) } { app.device.Disk.read(name) } }
+    fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Memory(f) } { app.device.Disk.write(name, bytes) } }
+    fn remove(name: str) { provide { app.device.Memory(f) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(f) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(f) } { app.device.Disk.checked_names(folder) } }
+    fn changed(name: str) -> u64 { provide { app.device.Memory(f) } { app.device.Disk.changed(name) } }
+}
+
+test "a new key beside a vault, here or in the other place: the quick key that could not be read then, and is gone later, is not made in its stead" {
+    for (here, other) in [(true, false), (false, true), (false, false)] {
+        let b = bench()
+        defer b.end()
+        let f = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        defer std.sync.Shared.release_mutex<app.device.Files>(move f)
+        provide { Items(b.desk), Kit(b.desk), Touch(b.desk), Places(f, other) } { provide { app.device_keys.Real(b.all, b.mine, store("app"), store("group")) } {
+            if here { assert app.device.Disk.write("slots/a", b"a slot") }
+            assert app.device_keys.vault_here() == here
+            set(b.desk, "group/*", true)
+            assert app.run_keys(true, "") is .OwnKeys { found: .Ready, .. }
+            assert kept(b.desk) == "app/identity.pq app/identity.software" && app.device.Keys.public().is_empty()
+            set(b.desk, "", true)
+            let alone = !here && !other
+            assert app.device.Keys.public().is_empty() != alone && kept(b.desk) == if alone { WHOLE } else { "app/identity.pq app/identity.software" }
+        } }
+    }
 }
 
 test "the identity is the same whichever form the key's public half comes in" {
@@ -373,4 +430,35 @@ test "a keychain that opens while it is asked makes no quick key where a vault i
             assert whole(b.desk) == was
         } }
     } }
+}
+
+/// On a thread of its own: uses the key without a check, and ends as a job does.
+fn another_job(move k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>) {
+    provide { app.device.Guarded(k) } {
+        let out = std.Vec.zeroed_u8(32)
+        assert !app.device.Keys.ecdh(app.device.Keys.public(), mut out)
+        app.device.Keys.done()
+    }
+    std.sync.Shared.release_mutex<app.device.Soft>(move k)
+}
+test "the stand-in for the device's keys: the end of one job takes no check from another, and no job goes by another's" {
+    provide { std.sys.Host, std.sys.Threads.Live } { try {
+        let soft = app.core_tests.soft_of(1)?
+        soft.strict = true
+        let k = std.sync.Shared.new_mutex<app.device.Soft>(move soft)
+        defer std.sync.Shared.release_mutex<app.device.Soft>(move k)
+        provide { app.device.Guarded(k) } {
+            let out = std.Vec.zeroed_u8(32)
+            let peer = app.device.Keys.public()
+            assert !app.device.Keys.ecdh(peer, mut out) && app.device.Keys.person("open")
+            match move std.sys.Thread.spawn(k.share(), std.sys.Thread.Options {}, { move k => another_job(move k) }) { .Ok(t) => std.sys.Thread.join(move t), .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; another_job(move arg); assert false } }
+            assert app.device.Keys.ecdh(peer, mut out)
+            app.device.Keys.keep()
+            app.device.Keys.done()
+            // The open vault's: every job goes by it, until it is let go.
+            assert app.device.Keys.ecdh(peer, mut out)
+            app.device.Keys.let_go()
+            assert !app.device.Keys.ecdh(peer, mut out)
+        }
+    } catch { e => { let _: app.call.Fault = e; assert false } } }
 }

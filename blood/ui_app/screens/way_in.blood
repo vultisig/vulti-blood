@@ -475,7 +475,8 @@ fn field_name(kind: str, key: str) -> str {
 fn draw_code_for(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink) {
     page(s, mut v, 24.0) { mut v =>
         intro_art(s,mut v,c)
-        app.look.guide(mut v, s.t(title), "", c)
+        let watch = if s.screen == .Hosting { app.system.watch_beside(s) } else { "" }
+        app.look.guide(mut v, s.t(title), if watch.is_empty() { "" } else { s.t(watch) }, c)
         code_or_wait(s, mut v, s.flow.qr, c)
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
     }
@@ -503,11 +504,11 @@ fn setups(os: app.os.Os) -> Vec<(u8, [str; 3], str, str)> {
         (2, [here.clone(), other.clone(), "key.horizontal.fill"], "This computer, a phone and an emergency key", "Plus an emergency key, if a device is lost"),
         (3, [here, other, "iphone"], "This computer and two phones", "Recommended. Any two of them open the vault"),
     ]
-    if os == .Ios { all.push((app.system.WITH_WATCH, ["iphone", "applewatch", "qrcode"], "This device, a watch and a QR code", "Your watch opens the vault when it's near")) }
+    if os.phone() { all.push((app.system.WITH_WATCH, ["iphone", "applewatch", "qrcode"], "This device, a watch and a QR code", "Your watch opens the vault when it's near")) }
     all
 }
 
-/// Whether `devices` can be chosen: one to three, or this iPhone with its watch.
+/// Whether `devices` can be chosen: one to three, or this phone with its watch.
 fn App.has_setup(s: App, devices: u8) -> bool { (devices >= 1 && devices <= 3) || (devices == app.system.WITH_WATCH && app.system.can_set_up_watch(s)) }
 
 fn App.choosing_setup(s: App) -> bool {
@@ -526,7 +527,7 @@ fn setup_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let compact = s.h < 640.0
     v.col("setups", ui.Box { w: .Fixed { pt: width }, gap: 8.0, align: .Center }) { mut v =>
         for i in [2u64, 1, 3, 0] {
-            // The fourth is an iPhone's alone.
+            // The fourth is a phone's alone.
             if i >= choices.len() { continue }
             let (devices, _, spoken, line) = choices[i]
             if devices == app.system.WITH_WATCH && !app.system.lists_watch(s) { continue }
@@ -540,7 +541,7 @@ fn setup_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 border_w: if picked { 1.5 } else { 0.75 }, border: .Some(if picked { c.primary } else { app.look.mixed(c.surface, c.line, 0.53) })
             }
             v.stack("s$devices", ui.Box { h: .Fixed { pt: height } }) { mut v =>
-                app.look.press(mut v, "do", "${s.t(spoken)}. ${s.t(line)}${if soon { ". ${s.t("Soon")}" } else { "" }}", st, .PreviewSetup { devices })
+                app.look.press(mut v, "do", "${s.t(spoken)}. ${s.t(line)}${if soon { ". ${s.t(if s.words.os == .Android { "Needs a paired watch" } else { "Soon" })}" } else { "" }}", st, .PreviewSetup { devices })
                 v.describe(if soon { ui.DISABLED } else if picked { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
                 v.row("face",ui.Box { h: .Fill, pad: ui.Insets { left: 15.0, right: 14.0, top: 0.0, bottom: 0.0 }, gap: 10.0, align: .Center }) { mut v =>
                     v.decorative()
@@ -549,7 +550,7 @@ fn setup_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                     }
                     let pt: f32 = if s.words.os.phone() { if width < 300.0 { 11.5 } else { 12.0 } } else { 15.0 }
                     v.text_box("title",title,.Fill,.Hug,v.style(ui.Style { font: app.look.font(pt,if picked { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }),color: .Some(if soon { c.quiet } else { c.text }) }))
-                    if soon { app.look.say(mut v, "soon", s.t("Soon"), app.look.SMALL, ui.FACE_REGULAR, c.quiet) } else if picked { app.look.symbol(mut v,"check","checkmark.circle.fill",15.0,c.primary) }
+                    if soon { app.look.say(mut v, "soon", s.t(if s.words.os == .Android { "No watch" } else { "Soon" }), app.look.SMALL, ui.FACE_REGULAR, c.quiet) } else if picked { app.look.symbol(mut v,"check","checkmark.circle.fill",15.0,c.primary) }
                     else { v.spacer("check",.Fixed { pt: 20.0 },.Fixed { pt: 1.0 }) }
                 }
             }
@@ -733,17 +734,21 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 
-const UNCHECKED: str = "That copy could not be checked. Save it again in another place."
+/// The chosen file is another one: an old key may be in it.
+pub const TAKEN: str = "Another file is there already, and it was not replaced. Save this one under another name."
+/// What was written could not be read back: another try there ends the same way.
+const FIRST_AGAIN: str = "The first copy is there already. Save the second one in another place."
+pub const UNCHECKED: str = "Vulti can't check what was saved there. Choose another place."
 /// The picture of a vault on one device was saved once more. Where it went the app can't see: the page asks for two places.
 /// `path`: the file, or on Android the document by its provider's own name for it; the other systems may give none, and then each save counts. `checked`: it was read back,
 /// and is this picture.
 pub fn App.copy_saved(mut s: App, path: str, checked: bool = true) {
     if s.step != .Picture || s.screen != .EmergencyPicture || s.picture.is_none() { return }
-    // Apple's Files may name the folder, or a file that it did not write, and an app that keeps files on Android may let nobody read them: what could not be read back as
-    // this picture is no copy.
-    if !checked && (s.words.os.apple() || s.words.os == .Android) { s.picture_error = UNCHECKED; s.version += 1; return }
+    // Apple's Files may name the folder, or a file that it did not write, and an app that keeps files may let nobody read them: what could not be read back as this picture is no
+    // copy, on any system.
+    if !checked { s.picture_error = UNCHECKED; s.version += 1; return }
     if path.contains("/") || path.contains("\\") {
-        if s.kept_at.contains(path) { s.picture_error = "The first copy is there already. Save the second one in another place."; s.version += 1; return }
+        if s.kept_at.contains(path) { s.picture_error = FIRST_AGAIN; s.version += 1; return }
         s.kept_at.push(path.clone())
     }
     if s.pictures_kept < 255 { s.pictures_kept += 1 }
@@ -787,6 +792,7 @@ fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             }
             app.look.warning(mut v, "warn", s.t("Without this picture nobody can open this vault, not even on this device."), c)
             if !s.picture_error.is_empty() { app.look.hint(mut v, "why", s.t(s.picture_error), c) }
+            if s.pictures_kept == 1 && s.picture_error != FIRST_AGAIN { app.look.hint(mut v, "one", s.t("1 of 2 saved. Save the second in another place."), c) }
             let enough = s.pictures_kept >= COPIES
             // The gallery is one place of the two.
             if s.words.os == .Android { save_buttons(s, mut v, c) }

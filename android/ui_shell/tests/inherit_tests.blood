@@ -1,0 +1,47 @@
+namespace app
+
+const S: u64 = 1000000000
+fn tries_at(root: str, now: u64) -> app.throttle.State needs { std.sys.Fs, std.os.Libc } { app.throttle.State.of(app.throttle.read(app.host.stored(root, .Item { account: app.throttle.ACCOUNT }).text()), now.to_f64() / 1000000000.0) }
+fn near(a: f64, b: f64) -> bool { a - b < 0.001 && b - a < 0.001 }
+fn held_to(throttle: str) -> Vec<str> {
+    ["throttle/get", throttle.clone(), "settings/breach_check", "true", "settings/remind_unsynced", "false", "generator/words", "4", "generator/digits", "false", "generator/special", "true", "saveTo/shared", "true",
+        "help/seen.HowItWorks", "true", "help/done.WhileLocked", "true", "help/seen.Decoy", "false"]
+}
+
+test "the released app's preferences are taken once: the wrong tries first and as many, what the person had set, and nothing twice" {
+    provide { std.sys.Host, std.os.Libc } {
+        let d = std.r#test.TempDir.with_prefix("inherit")?
+        defer d.close_quiet()
+        let root = d.path().clone()
+        // One try of five left, ten of thirty finds, an hour and 40 s after the start; now it is ten minutes later: time gave one of each and more back.
+        app.inherit.take(root, held_to("1.0 10.0 3640.0 3600.5"), 4240 * S)
+        let s = tries_at(root, 4240 * S)
+        assert near(s.misses, 2.0) && near(s.finds, 15.0) && s.logged == .Some(3600.5)
+        assert app.host.stored(root, .Kept { key: "generator.words" }).text() == "4" && app.host.stored(root, .Kept { key: "generator.digits" }).text() == "0" && app.host.stored(root, .Kept { key: "generator.special" }).text() == "1"
+        assert app.host.stored(root, .Kept { key: "saveTo.shared" }).text() == "1" && app.host.stored(root, .Flag { key: "breachCheck" }).yes() && std.sys.Fs.exists("$root/remind-off")?
+        assert app.host.stored(root, .Flag { key: "help.seen.howItWorks" }).yes() && app.host.stored(root, .Flag { key: "help.done.whileLocked" }).yes() && !app.host.stored(root, .Flag { key: "help.seen.decoy" }).yes()
+        // A new start: what the person set since stays, and the tries that were used here are not given back.
+        let _ = app.host.stored(root, .SetFlag { key: "breachCheck", on: false })
+        let _ = app.host.stored(root, .SetItem { account: app.throttle.ACCOUNT, text: app.throttle.State { misses: 0.0, finds: 3.0, at: 4240.0 }.json() })
+        app.inherit.take(root, held_to("1.0 10.0 3640.0 3600.5"), 4240 * S)
+        assert !app.host.stored(root, .Flag { key: "breachCheck" }).yes() && near(tries_at(root, 4240 * S).misses, 0.0)
+        // The released app was put back for a while, and its tries were used up there; then this one again: the lower of the two.
+        let _ = app.host.stored(root, .SetItem { account: app.throttle.ACCOUNT, text: app.throttle.State { misses: 5.0, finds: 3.0, at: 9000.0 }.json() })
+        app.inherit.take(root, held_to("0.5 30.0 9000.0"), 9000 * S)
+        let t = tries_at(root, 9000 * S)
+        assert near(t.misses, 0.5) && near(t.finds, 3.0) && !app.host.stored(root, .Flag { key: "breachCheck" }).yes()
+    }
+}
+
+test "what the released app kept and cannot be read is no count, a phone that was started anew gives nothing back, and without preferences nothing is set" {
+    provide { std.sys.Host, std.os.Libc } {
+        for (text, now, misses) in [("", 100u64, 5.0f64), ("nonsense", 100, 5.0), ("1.0 2.0", 100, 5.0), ("-1.0 2.0 3.0", 100, 5.0), ("NaN 2.0 3.0", 100, 5.0), ("0.0 30.0 90000.0", 100, 0.0), ("0.0 30.0 50.0", 650, 1.0)] {
+            let d = std.r#test.TempDir.with_prefix("inherit")?
+            defer d.close_quiet()
+            let root = d.path().clone()
+            app.inherit.take(root, ["throttle/get", text.clone()], now * S)
+            assert near(tries_at(root, now * S).misses, misses)
+            assert !std.sys.Fs.exists("$root/settings")? && !std.sys.Fs.exists("$root/remind-off")?
+        }
+    }
+}

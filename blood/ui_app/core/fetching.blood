@@ -45,6 +45,12 @@ fn here_of(log: u64) -> std.Set<str> fails { app.call.Fault } {
     for t in b { out.insert(t.clone()) }
     out
 }
+/// These came, though the log has them not yet.
+pub fn Fetch.came(mut f: Fetch, ids: [str]) {
+    let here: std.Set<str> = std.Set.new()
+    for t in ids { here.insert(t.clone()) }
+    f.ids.retain { t => !here.contains(t) }
+}
 /// Some of it came (`fetchProgress`). With all of it there is nothing more to say.
 pub fn Fetch.step(mut f: Fetch, log: u64) fails { app.call.Fault } {
     if f.total == 0 { return }

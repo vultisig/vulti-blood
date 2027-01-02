@@ -660,7 +660,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
         }
         .LicenceRead { turn, read } => app.scanned(mut s, .Id, turn, .Read { read: move read }),
         .WholeText { blob, text } => app.text_read(mut s, blob, move text),
-        .FileOut { name, data, look, of } => if look { app.look_out(mut s, move name, move data, of)? } else { app.save_out(mut s, move name, move data) },
+        .FileOut { name, data, look, of } => if look { app.look_out(mut s, move name, move data, of)? } else { app.save_out(mut s, move name, move data)? },
         .NotOut { fault } => { s.items.busy = false; fail fault }
         .CodesRead { turn, codes, skipped, plan, fault } => app.codes_read(mut s, turn, move codes, move skipped, move plan, fault)?,
         .CodesPlaced { turn, save, plan, fault } => app.save_codes(mut s, turn, save, move plan, fault)?,

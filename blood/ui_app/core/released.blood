@@ -39,14 +39,76 @@ pub fn find(root: str) -> Option<str> needs { std.sys.Fs } {
     if app.places.unmoved(root, true, PER_HOME.to_vec()) { return .None }
     let front = app.places.text("$root/front")
     let found: Option<str> = .None
-    for n in ["0", "1"] {
-        let d = "$root/homes/$n"
-        if app.places.absent(d) || app.places.going(root, n) { continue }
-        if !app.places.absent("$d/new") { if !app.places.filled("$d/main.vault") { continue } } else if app.places.absent("$d/slots") { continue }
-        if found.is_none() || n == front { found = .Some("homes/$n") }
-    }
+    for n in ["0", "1"] { if whole(root, n) && (found.is_none() || n == front) { found = .Some("homes/$n") } }
     // Moved in, and its vault was deleted: a new one goes where the released app looks for it.
     .Some(found ?? "homes/0")
+}
+
+/// Home `n` has a vault, or waits for its first, and is not on its way out.
+fn whole(root: str, n: str) -> bool needs { std.sys.Fs } {
+    let d = "$root/homes/$n"
+    if app.places.absent(d) || app.places.going(root, n) { return false }
+    if !app.places.absent("$d/new") { app.places.filled("$d/main.vault") } else { !app.places.absent("$d/slots") }
+}
+
+/// Where a phone's vault is: the app's own folder, or one vault of a released store, told once and kept (`here`): the vault in front may be another later.
+pub struct Place { root: str, released: bool, home: Option<str> }
+pub fn here(root: str, released: bool) -> Place needs { std.sys.Fs } { Place { root: root.clone(), released, home: if released { find(root) } else { .None } } }
+
+/// The other vault of a released store with two, or none.
+fn Place.other(p: Place) -> Option<str> needs { std.sys.Fs } {
+    let n = match p.home ?? "" { "homes/0" => "1", "homes/1" => "0", _ => return .None }
+    if whole(p.root, n) && app.places.filled("${p.root}/homes/$n/main.vault") { .Some("homes/$n") } else { .None }
+}
+/// Its colour's number, as the released app wrote it.
+fn Place.colour(p: Place, home: str) -> u8 needs { std.sys.Fs } { app.places.colour_in("${p.root}/$home/home.json", home == "homes/1") }
+fn Place.info(p: Place) -> app.device.VaultInfo needs { std.sys.Fs } {
+    // With one vault no other is offered: a second one is made by the released app alone.
+    let .Some(other) = p.other() else { return app.device.VaultInfo {} }
+    app.device.VaultInfo { active: p.colour(p.home ?? ""), other: p.colour(other) }
+}
+/// The other vault comes to the front, here and for the released app (`Homes.front`). The caller sees to it that nothing of this one runs.
+pub fn Place.turn(mut p: Place, action: app.device.VaultAction) -> Option<app.device.VaultInfo> needs { std.sys.Fs, std.os.Libc } {
+    match action {
+        .Status => ()
+        .Switch => {
+            let other = p.other()?
+            try { std.os.save_atomic("${p.root}/front", std.bytes.of_str(other[HOME.len()..].clone()))? } catch { _ => return .None }
+            p.home = .Some(other)
+        }
+        .Colour { colour } => {
+            // Two vaults never have the same; with one no colour is shown.
+            if p.colour(p.other()?) == colour || !app.places.paint_in("${p.root}/${p.home ?? ""}/home.json", colour) { return .None }
+        }
+        .Begin { .. } | .Finish | .Cancel => return .None
+    }
+    .Some(p.info())
+}
+
+/// The disk of a `Place`.
+pub layer At(move at: Place): app.device.Disk needs { std.sys.Fs, std.os.Libc } {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { match at.home { .Some(h) => provide { Store(at.root.clone(), h.clone()) } { app.device.Disk.checked_read(name) }, .None => if at.released { provide { app.places.Shut } { app.device.Disk.checked_read(name) } } else { provide { app.device.Folder(at.root.clone()) } { app.device.Disk.checked_read(name) } } } }
+    fn checked_remove(name: str) -> Option<bool> { match at.home { .Some(h) => provide { Store(at.root.clone(), h.clone()) } { app.device.Disk.checked_remove(name) }, .None => if at.released { provide { app.places.Shut } { app.device.Disk.checked_remove(name) } } else { provide { app.device.Folder(at.root.clone()) } { app.device.Disk.checked_remove(name) } } } }
+    fn read(name: str) -> Option<Vec<u8>> { match at.home { .Some(h) => provide { Store(at.root.clone(), h.clone()) } { app.device.Disk.read(name) }, .None => if at.released { provide { app.places.Shut } { app.device.Disk.read(name) } } else { provide { app.device.Folder(at.root.clone()) } { app.device.Disk.read(name) } } } }
+    fn write(name: str, bytes: [u8]) -> bool { match at.home { .Some(h) => provide { Store(at.root.clone(), h.clone()) } { app.device.Disk.write(name, bytes) }, .None => if at.released { provide { app.places.Shut } { app.device.Disk.write(name, bytes) } } else { provide { app.device.Folder(at.root.clone()) } { app.device.Disk.write(name, bytes) } } } }
+    fn soon(name: str, bytes: [u8]) -> Option<bool> { match at.home { .Some(h) => provide { Store(at.root.clone(), h.clone()) } { app.device.Disk.soon(name, bytes) }, .None => if at.released { provide { app.places.Shut } { app.device.Disk.soon(name, bytes) } } else { provide { app.device.Folder(at.root.clone()) } { app.device.Disk.soon(name, bytes) } } } }
+    fn settled(folder: str) -> bool { match at.home { .Some(h) => provide { Store(at.root.clone(), h.clone()) } { app.device.Disk.settled(folder) }, .None => if at.released { provide { app.places.Shut } { app.device.Disk.settled(folder) } } else { provide { app.device.Folder(at.root.clone()) } { app.device.Disk.settled(folder) } } } }
+    fn remove(name: str) { match at.home { .Some(h) => provide { Store(at.root.clone(), h.clone()) } { app.device.Disk.remove(name) }, .None => if at.released { provide { app.places.Shut } { app.device.Disk.remove(name) } } else { provide { app.device.Folder(at.root.clone()) } { app.device.Disk.remove(name) } } } }
+    fn names(folder: str) -> Vec<str> { match at.home { .Some(h) => provide { Store(at.root.clone(), h.clone()) } { app.device.Disk.names(folder) }, .None => if at.released { provide { app.places.Shut } { app.device.Disk.names(folder) } } else { provide { app.device.Folder(at.root.clone()) } { app.device.Disk.names(folder) } } } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { match at.home { .Some(h) => provide { Store(at.root.clone(), h.clone()) } { app.device.Disk.checked_names(folder) }, .None => if at.released { provide { app.places.Shut } { app.device.Disk.checked_names(folder) } } else { provide { app.device.Folder(at.root.clone()) } { app.device.Disk.checked_names(folder) } } } }
+    fn changed(name: str) -> u64 { match at.home { .Some(h) => provide { Store(at.root.clone(), h.clone()) } { app.device.Disk.changed(name) }, .None => if at.released { provide { app.places.Shut } { app.device.Disk.changed(name) } } else { provide { app.device.Folder(at.root.clone()) } { app.device.Disk.changed(name) } } } }
+    fn one_time(names: [str]) { match at.home { .Some(h) => provide { Store(at.root.clone(), h.clone()) } { app.device.Disk.one_time(names) }, .None => if at.released { provide { app.places.Shut } { app.device.Disk.one_time(names) } } else { provide { app.device.Folder(at.root.clone()) } { app.device.Disk.one_time(names) } } } }
+    fn half_made(now: u64) -> Vec<str> { match at.home { .Some(h) => provide { Store(at.root.clone(), h.clone()) } { app.device.Disk.half_made(now) }, .None => if at.released { provide { app.places.Shut } { app.device.Disk.half_made(now) } } else { provide { app.device.Folder(at.root.clone()) } { app.device.Disk.half_made(now) } } } }
+    fn set_aside(to: str) -> Option<str> { match at.home { .Some(h) => provide { Store(at.root.clone(), h.clone()) } { app.device.Disk.set_aside(to) }, .None => if at.released { provide { app.places.Shut } { app.device.Disk.set_aside(to) } } else { provide { app.device.Folder(at.root.clone()) } { app.device.Disk.set_aside(to) } } } }
+    /// To turn, its holder asks the place itself (`turn`).
+    fn vaults(action: app.device.VaultAction) -> Option<app.device.VaultInfo> { if at.released && action == .Status { .Some(at.info()) } else { .None } }
+    fn read_other(name: str) -> Option<Vec<u8>> { let other = at.other()?; provide { Store(at.root.clone(), other) } { app.device.Disk.read(name) } }
+    fn alone(name: str, f: || -> ()) {
+        match at.home {
+            .Some(h) => provide { Store(at.root.clone(), h.clone()) } { app.device.Disk.alone(name) { f() } }
+            .None => if !at.released { provide { app.device.Folder(at.root.clone()) } { app.device.Disk.alone(name) { f() } } }
+        }
+    }
 }
 
 /// The disk over the released store under `root`, of the vault in `home` (`find`).

@@ -1232,3 +1232,29 @@ The owner, as the Mac agent reports it: "it should be 27.1"; and here: "It's 202
 ## 107. The owner's own build in the released app's place is called Vulti, and its screens can be captured (2027-01-01)
 
 "make sure app name is just Vulti (not Vulti Blood)". And, asked by the security session whether it should block screenshots and screen sharing as 26.9 does: "Allow screenshots". This is newer than decision 90's "stays as it was". For a store's build `release/capture` is set to blocked first, on the owner's word.
+
+## 108. The released name has the released look (the coordinating session, 2027-01-01)
+
+- A build called Vulti, in the released app's place (`REPLACES_RELEASED=yes`), looks as the released app does: gold, with its icon, its palettes and its labels' colours. Our darker greys stay, in gold's tone: a known difference.
+- Vulti Blood, its trial builds and the wasm demo stay red (decision 90).
+- One switch, from `release/names.py` with the name. Branch `vulti-wip/key-change`, for 27.4. The owner can turn it round with a word.
+
+**109 (the coordinating session, 2 January 2027, after the owner objected to three builds in a row). Freeze: 27.5 is the candidate for every device.** No 27.6 is built or landed until it has been used on the devices. Only a loss of data, a vault that does not open or a build that does not start may change 27.5. Everything else waits on its branch.
+
+**110 (the owner's word by way of a local agent, 2 January 2027; the next build is made so, a word from them here turns it round): gold everywhere.** "next release please move back to the default gold everywhere". It ends the red of decisions 90 and 108: icons, pages, extensions, wasm, every platform, the test names too. A test app beside the real one is told apart by its name, Vulti Blood, alone. From the build after 27.6.
+
+**111 (the coordinating session, 2 January 2027): 27.6 follows 27.5 in spite of 109,** for two mends of the sync, nothing else in it.
+
+**112 (the owner's word by way of a local agent, 2 January 2027): the Sort menu shows totals,** next to each line, from the build after 27.6. What is counted is the coordinating session's: logins in the list for Name, Newest and Recently changed; different labels; different usernames; retired logins.
+
+**113 (the owner, in the coordinating session, 2 January 2027): "no need to rehearse, let's get this built for both watch types".** The rehearsal on a real iPhone (queue 80) is no condition any more. Apple Watch (arm64_32 and arm64) and Wear OS (armeabi-v7a and arm64-v8a) are both built with 27.6. What stays (the coordinating session): green, the simulators' runs, a checked build, and a yes before each device.
+
+**114 (the owner, in the coordinating session, 2 January 2027): both kinds of watch show the phone's ask by themselves,** with the watch's app closed: "make sure both watches get the auto-approve notication from their paired phones, i don't want to manually open the app". The tap on the notice is the yes (105); nothing is answered without it. Wear OS: with our own watch app, 27.7. Apple Watch: the road is being looked for.
+
+**115 (the owner, in the coordinating session, 2 January 2027): Settings has its own "Add watch",** beside "Add device", because the two differ. On iPhone and Android, from 27.7. And for the Apple Watch: a complication that wakes it, 50 asks a day, is accepted ("50 a day seems fine").
+
+**116 (the owner, in the coordinating session, 2 January 2027): "strip the crash text, get the iphone app smaller, always include vulti-agent as one of our builds to track, since it is a different install".** Packaged builds lose the file and line of a trap from 27.7 (the lookup is kept beside the package, not in it); the iPhone app aims at the Mac app's size or less; vulti-agent is built, checked and measured with every version like the other platforms. Sizes: `reports/production/sizes.md`.
+
+**117 (the owner, in the coordinating session, 2 January 2027): "finish vulti-agent in blood, get it into 27.7".** One Blood program for Linux x64 and arm64 with the same tools as 26.9's, over our own ways; the sharing in the apps that is held back stays held back.
+
+**118 (mine, 2 January 2027): a small 27.7 (5407) for the iPhone alone:** 27.6 and one mend of how its window comes up after an update. What was planned for 27.7 is 27.8 (5408). By 103 each build has its own number.

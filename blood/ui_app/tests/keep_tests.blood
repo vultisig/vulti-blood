@@ -150,7 +150,14 @@ test "when a backup is asked for, and what the slot keeps of it" {
             assert app.backup.kept(v) == app.backup.Kept {}
         }
         v.end()
-        assert app.backup.file_name(1764288000) == "Vulti backup 2025-11-28.vultibackup" && app.backup.csv_name(951782400) == "Vulti passwords 2000-02-29.csv"
+        assert provide { app.host.Quiet } { app.backup.file_name(1764288000)?.starts_with("Vulti backup 2025-11-28 ") } && provide { app.host.Quiet } { app.backup.csv_name(951782400) } == "Vulti passwords 2000-02-29.csv"
+        for (name, start, end) in [("Contract.pdf", "Contract ", ".pdf"), ("a.b.tar", "a.b ", ".tar"), ("No ending", "No ending ", ""), (".profile", ".profile ", ""), ("Dr. Smith said so", "Dr. Smith said so ", ""), ("Vulti passwords 2026-01-01.csv", "Vulti passwords 2026-01-01 ", ".csv")] {
+            let x = app.backup.name_out(name, .Ios)?
+            assert x.starts_with(start) && x.ends_with(end) && x.len() == start.len() + 4 + end.len() && x != app.backup.name_out(name, .Ios)?
+            for os in [app.os.Os.Mac, .Windows, .Linux, .Android] { assert app.backup.name_out(name, os)? == name }
+        }
+        let long = app.backup.name_out("${"é".repeat(200)}.pdf", .Ios)?
+        assert long.len() <= 255 && long.ends_with(".pdf") && (std.text.from_utf8_slice(std.bytes.of_str(long)) ?? "") == long
         let n = app.backup.auto_name()?
         assert n.len() == "Vulti backup 3fa9c1.vultibackup".len() && n != app.backup.auto_name()?
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }

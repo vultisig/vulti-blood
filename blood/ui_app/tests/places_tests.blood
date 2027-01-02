@@ -403,6 +403,28 @@ test "numbered homes use the Apple roster when the old device count is stale" {
     } }
 }
 
+test "a second place beside a vault whose own folder went: it is made, and of the first one's files none is another; where vaults lie in homes the app does not begin at all" {
+    provide { std.sys.Host, std.os.Libc } { provide { ui_shell.times.Times.Plain } {
+        two() { own, group =>
+            for at in [own.clone(), group.clone()] { std.sys.Fs.make_dir_all(at)? }
+            std.sys.Fs.write("$group/vault.bin", b"first")?
+            std.sys.Fs.write("$group/roster.json", b"{}")?
+            let first = app.places.select_home(own, group) ?? { assert false; return }
+            let second = first.other(true, "test") ?? { assert false; return }
+            assert second.suffix != first.suffix
+            provide { app.places.Selected(second.clone()) } { assert app.device.Disk.write("main/vault.bin", b"second") && app.device.Disk.write("slots/a", b"new") }
+            assert std.sys.Fs.read_text("$group/vault.bin")? == "first" && std.sys.Fs.read_text("$group/roster.json")? == "{}"
+            provide { app.places.Selected(first.clone()) } { assert app.device.Disk.read("slots/a").is_none() && app.stored.nothing_opens_it() }
+        }?
+        two() { own, group =>
+            std.sys.Fs.make_dir_all(own)?
+            std.sys.Fs.make_dir_all("$group/homes/0")?
+            std.sys.Fs.write("$group/homes/0/vault.bin", b"first")?
+            assert app.places.select_home(own, group).is_none()
+        }?
+    } }
+}
+
 test "switching vaults keeps the two stores separate and pins existing reads" {
     provide { std.sys.Host, std.os.Libc } { provide { ui_shell.times.Times.Plain } {
         for suffix in ["", "/homes/0"] {
@@ -652,5 +674,74 @@ test "a store of ours under another folder's name is found, one that was deleted
             }
             assert there("$own/before-2026-12-30/slots/a") && there("$own/before-2026-12-30-2/slots/b") && !there("$own/slots")
         }?
+    } }
+}
+
+test "what was saved beside a vault that had lost its own folder comes to the second place with its backup, once, and a member's stays a member's; of another vault's nothing comes" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
+        let at: u64 = 1766700000
+        let name = "blood test one"
+        let blob = "a".repeat(64)
+        assert app.blobs.is_id(blob)
+        for same in [true, false] {
+            let b = app.items_tests.bench()?
+            defer b.end()
+            two() { own, group => provide { app.device.Guarded(b.keys), app.host.Quiet } {
+                let first = app.places.select_home(own, group) ?? { assert false; return }
+                let l = provide { app.places.Selected(first.clone()) } { app.alone_key_tests.lost(name, false)? }
+                defer l.end()
+                std.sys.Fs.remove_tree(own)?
+                let before: Vec<(str, Vec<u8>)> = []
+                provide { app.places.Selected(first.clone()) } {
+                    assert app.stored.nothing_opens_it()
+                    for host in ["elm.example", "fir.example"] { let _ = app.inbox.add(app.core_tests.login(host, "ada", "Test-1!saved", "", at + 30)?, app.device.Keys.public(), at + 30)? }
+                    let all = app.inbox.listed()
+                    assert all.len() == 2
+                    assert app.device.Disk.write("${all[0].at}.meta", std.bytes.of_str("{\"blob\":\"$blob\"}")) && app.device.Disk.write("blobs/$blob", b"a file")
+                    assert app.device.Disk.write("${all[1].at}.meta", std.bytes.of_str("{\"member\":\"m1\"}"))
+                    for n in app.device.Disk.names("main/inbox") { before.push((n.clone(), app.device.Disk.read("main/inbox/$n") ?? [])) }
+                }
+                assert before.len() == 6
+                let second = first.other(true, "a backup") ?? { assert false; return }
+                provide { app.places.Selected(second.clone()) } {
+                    let a = app.renew.restore(l.backup, l.picture, 0, name, at + 40)?
+                    let picture = mac.emergency.read_back_for_tests(a.picture)?
+                    defer app.call.end(picture)
+                    // No vault here yet.
+                    assert app.inbox.from_twin() == 0
+                    let made = a.commit(at + 41)?
+                    a.end()
+                    made.end()
+                    // AutoFill reads and writes here from now on, and a browser is told of one vault: the other opens nowhere.
+                    let panel = app.places.select_home("", group) ?? { assert false; return }
+                    assert panel.suffix == second.suffix && app.device.Disk.kept().is_empty()
+                    if !same { let raw = std.sys.Fs.read("$group/vault.bin")?; raw.push(' '); std.sys.Fs.write("$group/vault.bin", raw)? }
+                    provide { app.device.Scrap(b.paper), app.link.Wire(b.wire, "phone"), app.device.Png, app.device.Tray("none"), app.device.Fixed(at + 50), app.Inline(b.waiting) } {
+                        let s = app.App.new(app.words.Words.english())
+                        s.load()
+                        for _ in 0..4 { app.work(mut s) }
+                        assert s.screen == .Locked && s.sharing.unsynced == if same { 2 } else { 0 }
+                        s.end_app()
+                    }
+                    if same {
+                        assert before.all({ x => app.device.Disk.read("main/inbox/${x.0}") == .Some(x.1.clone()) }) && app.device.Disk.read("blobs/$blob") == .Some(b"a file".to_vec())
+                        assert app.inbox.from_twin() == 0
+                        let o = app.alone_key_tests.opened(name, picture, at + 60)?
+                        assert app.inbox.take(mut o, at + 61)? == 1
+                        assert o.contents.entries.len() == 3 && o.contents.entries.any({ e => e.password == "Test-1!saved" })
+                        o.end()
+                        // In the vault, and not once more; the member's waits for the checks of who may.
+                        assert app.inbox.from_twin() == 0 && app.inbox.waiting() == 1
+                    } else { assert app.inbox.from_twin() == 0 && app.device.Disk.names("main/inbox").is_empty() && app.device.Disk.read("blobs/$blob").is_none() }
+                }
+                // Nothing that was there is another, and with its folder back both are whole: the one in front stays the second.
+                for x in before { assert std.sys.Fs.read("$group/inbox/${x.0}")? == x.1 }
+                std.sys.Fs.make_dir_all("$own/slots")?
+                provide { app.places.Selected(second.clone()) } {
+                    let all = app.device.Disk.kept()
+                    assert all.len() == 2 && all[0].active && all[0].home == 1 && (all[0].mark == all[1].mark) == same
+                }
+            } }?
+        }
     } }
 }

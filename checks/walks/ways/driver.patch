@@ -74,7 +74,7 @@
      let now = beat()
      if w.s.polls() { if p.due == 0 { p.due = now + 100 } } else { p.due = 0 }
      if w.s.ticks() { if p.second == 0 { p.second = now + 1000 } } else { p.second = 0 }
-@@ -47,12 +60,12 @@
+@@ -49,12 +62,12 @@
  }
  
  /// What a message of the person's asked for is done in the turn that took it.
@@ -89,7 +89,7 @@
      let most = beat() + ((std.num.parse_f64(seconds) ?? 1.0) * 1000.0).to_u64()
      loop {
          if done(mut w) { return true }
-@@ -76,7 +89,7 @@
+@@ -78,7 +91,7 @@
  fn nth(a: [str], i: u64) -> str { if i < a.len() { a[i].clone() } else { "" } }
  
  /// Whether it went well and what is said of it; None: no line of these.
@@ -98,7 +98,7 @@
      let a = raw.split("\t")
      let (x, y, z) = (nth(a, 1), nth(a, 2), nth(a, 3))
      match a[0] {
-@@ -103,11 +116,28 @@
+@@ -105,11 +118,28 @@
              let id = ""
              for e in w.s.open.contents.entries { if e.host == x { id = e.id.clone() } }
              if id.is_empty() { return .Some((false, "no such entry")) }
@@ -127,7 +127,7 @@
          "seen" => .Some((p.until(mut w, z, |mut w| app.walk.has_login(w.s, x, y)), ""))
          "gone" => .Some((p.until(mut w, y, |mut w| !w.s.open.contents.entries.any({ e => e.host == x && !e.deleted })), ""))
          "count" => { let n = std.num.parse_u64(x) ?? 0; let ok = p.until(mut w, y, |mut w| w.s.open.contents.entries.len() == n); .Some((ok, "${w.s.open.contents.entries.len()} entries")) }
-@@ -117,6 +147,99 @@
+@@ -119,6 +149,139 @@
          "coded" => { let all = w.s.items.split.wanted.len(); .Some((all > 0 && p.until(mut w, x, |mut w| { let n = w.s.items.split.wanted.len(); n > 0 && w.s.items.split.wanted[n - 1].came.is_some() }), "$all")) }
          "give" => { w.send(.Items { msg: .Dropped { paths: [x] } }); p.did(mut w); .Some((true, "")) }
          "whole" => { let n = std.num.parse_u64(y) ?? 0; let most = beat() + ((std.num.parse_f64(z) ?? 1.0) * 1000.0).to_u64(); let ok = whole_file(w.s, x, n); while !ok && beat() < most { p.turn(mut w, most); ok = whole_file(w.s, x, n) }; .Some((ok, "")) }
@@ -138,7 +138,7 @@
 +            w.send(.Escape)
 +            w.s.path = []
 +            p.did(mut w)
-+            for n in w.tree() { if n.text.starts_with("Show QR") || n.text.starts_with("Linked to ") { let why = w.press(n.text); p.did(mut w); return .Some((why.is_empty(), why)) } }
++            for n in w.tree() { if n.text.starts_with("Show QR") || n.text.starts_with("Linked to ") || n.text.starts_with("↑ ") || n.text.starts_with("↓ ") { let why = w.press(n.text); p.did(mut w); return .Some((why.is_empty(), why)) } }
 +            .Some((false, "no such button"))
 +        }
 +        // Esc, as often as something lies over the page.
@@ -151,7 +151,11 @@
 +            let _ = app.member.refresh()
 +            for q in x.split("|") {
 +                let all = try { app.quick.find(app.quick.query(q))? } catch { e => { app.device.Keys.done(); return .Some((false, "$q: ${e.why}")) } }
-+                for f in all { if f.shared { out.push("$q,${f.username},${f.password},${if f.waits { "waits" } else { "theirs" }} ") } }
++                for f in all { if f.shared && f.at.is_some() {
++                    // A file of theirs: its name, and the hash of what is in it; "-" where that is not here yet.
++                    let h = if f.at is .Some(x) { try { let b = app.member.open_blob(x)?; let t = std.enc.hex_str(std.crypto.sha256(b)); b.zeroize(); t } catch { _ => "-" } } else { "-" }
++                    out.push("$q,${f.file ?? ""},$h,file ")
++                } else if f.shared { out.push("$q,${f.username},${f.password},${if f.waits { "waits" } else { "theirs" }} ") } }
 +                app.quick.wipe(mut all)
 +            }
 +            app.device.Keys.done()
@@ -167,12 +171,32 @@
 +            p.did(mut w)
 +            .Some((true, ""))
 +        }
++        // kindshare login|file|everything on|off: that switch. sharefile NAME on|off: one file.
++        "kindshare" | "sharefile" => {
++            let id = ""
++            for e in w.s.open.contents.entries { if e.file is .Some(f) { if f.name == x && !e.deleted { id = e.id.clone() } } }
++            if a[0] == "sharefile" && id.is_empty() { return .Some((false, "no such file")) }
++            w.s.path = [.Settings, .Sharing { page: .Share }]
++            let give: app.shares.Give = if a[0] == "sharefile" { .Entry { id, on: y == "on" } } else if x == "everything" { .Everything { on: y == "on" } } else { .Kind { kind: x, on: y == "on" } }
++            w.send(.Sharing { msg: .Give { member: "", give } })
++            p.did(mut w)
++            .Some((true, ""))
++        }
 +        // What the open vault says of who has what: the members, then the logins that all of them get.
 +        "gives" => {
 +            let st = app.shares.state(w.s.open)
-+            let out = "${st.all} "
++            let out = "${st.all} kinds:${st.kinds.contains("file")} "
 +            for m in st.members { out.push("member:${m.id}:${m.name.replace(" ", "_")}:${m.own} ") }
-+            for e in w.s.open.contents.entries { if !e.deleted && st.ids.contains(e.id) { out.push("${e.host} ") } }
++            for e in w.s.open.contents.entries { if !e.deleted && st.ids.contains(e.id) { out.push("${if e.file is .Some(f) { f.name.clone() } else { e.host.clone() }} ") } }
++            .Some((true, out))
++        }
++        // savecode PATH: the code that is on the screen, as text.
++        "savecode" => { let c = w.s.shown_code(); .Some((!c.is_empty() && (try { std.sys.Fs.write(x, std.bytes.of_str(c))?; true } catch { _ => false }), "")) }
++        // The links that stand, a word each: with which device, and whether that one dialled.
++        "links" => {
++            let out = ""
++            if s_on(w.s.flow) { out.push("${w.s.flow.peer}:${w.s.flow.ch.host} ") }
++            for l in w.s.sharing.links { if s_on(l) { out.push("${l.peer}:${l.ch.host} ") } }
 +            .Some((true, out))
 +        }
 +        // How the sharing record has it, each mark with its time: for a login by its site, by its id.
@@ -202,6 +226,20 @@
 +        }
 +        "nofile" => .Some((p.until(mut w, y, |mut w| !w.s.open.contents.entries.any({ e => !e.deleted && (if e.file is .Some(f) { f.name == x } else { false }) })), ""))
 +        "isfile" => .Some((p.until(mut w, y, |mut w| w.s.open.contents.entries.any({ e => !e.deleted && (if e.file is .Some(f) { f.name == x } else { false }) })), ""))
++        // changeall WORD [COUNT] [mixed]: the password of every login, or of the first COUNT by their site, in one save; mixed: every third is deleted in place of it. counted WORD: how many logins there are, and how many have it.
++        "changeall" => {
++            let (most, mixed) = (std.num.parse_u64(y) ?? 0, z == "mixed")
++            let those: Vec<vault.entry.Entry> = []
++            for e in w.s.open.contents.entries { if e.deleted || e.retired_at > 0 || e.item.is_some() || e.file.is_some() || e.password.is_empty() { continue }; those.push(e.clone()) }
++            std.slice.sort_by(mut those, |a, b| std.text.cmp("${a.host} ${a.username}", "${b.host} ${b.username}"))
++            let all: Vec<vault.entry.Entry> = []
++            for e in those { if most > 0 && all.len() >= most { break }; let c = e.clone(); if mixed && all.len() % 3 == 2 { c = app.session.marker(e) } else { c.password = x.clone() }; c.updated_at = w.s.now; all.push(c) }
++            let done = try { w.s.open.save_all(all, w.s.now)?; "" } catch { app.call.Fault { why, .. } => why.clone() }
++            w.s.fill()
++            p.did(mut w)
++            .Some((done.is_empty(), if done.is_empty() { "${all.len()}" } else { done }))
++        }
++        "counted" => { let (n, m) = (0u64, 0u64); for e in w.s.open.contents.entries { if !e.deleted && e.item.is_none() && e.file.is_none() { n += 1; if e.password == x { m += 1 } } }; .Some((true, "$n $m")) }
 +        "dump" => {
 +            let all: Vec<str> = []
 +            for e in w.s.open.contents.entries {
@@ -227,3 +265,5 @@
          _ => .None
      }
  }
++
++fn s_on(f: Flow) -> bool { f.peer != 0 && f.turn == .Linked }

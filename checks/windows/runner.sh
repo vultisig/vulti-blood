@@ -45,6 +45,16 @@ hand) export MSYS2_ARG_CONV_EXCL='*'; export BROWSER; BROWSER=$(reg query 'HKLM\
     hand "Vulti Blood" "$p/release-setup.exe" release heard || bad=1; hand "Vulti Blood" "$p/release-setup.msi" release || bad=1
     export VULTI_TEST_KEYS=1; hand "Vulti Blood Screens" "$p/setup.exe" "" agent || bad=1; hand "Vulti Blood Screens" "$p/setup.msi" "" || bad=1
     powershell -NoProfile -c "Remove-NetFirewallRule -DisplayName vulti-hand-test"; exit $bad ;;
+real) # OLD: the programs of an older build, built again from its own commit, with that build's by_hand.ps1. It goes on, makes a vault and a login in its window; this build goes over it and opens them.
+    export MSYS2_ARG_CONV_EXCL='*' VULTI_TEST_KEYS=1 BROWSER CAPTURE; BROWSER=$(reg query 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe' /ve > /dev/null 2>&1 && echo Edge); bad=0 L=$(cygpath -u "${LOCALAPPDATA:?}") n="Vulti Blood Screens"; d=$L/Programs/$n
+    [ ! -e "$d/vulti.exe" ] && [ ! -e "$L/$n" ] || { echo "$n or a vault of it is here already"; exit 2; }; o=$(cd "${OLD:?}" && pwd); CAPTURE=$(cat "$o/CAPTURE"); (cd "$o" && sha256sum -c sums) || { echo "FAIL the older build is not the one that people have"; exit 1; }
+    powershell -NoProfile -c "New-NetFirewallRule -DisplayName vulti-hand-test -Direction Outbound -Action Block -Program '$(cygpath -w "$d/vulti.exe")' | Out-Null" || { echo "no rule of the firewall's: the app is not started"; exit 2; }
+    put() { case $1 in *.exe) timeout 200 "$1" /S ;; *) timeout 200 msiexec /i "$(cygpath -w "$1")" /qn /norestart ;; esac; }
+    hand() { timeout 900 powershell -NoProfile -STA -ExecutionPolicy Bypass -File "$(cygpath -w "$1")" "$(cygpath -w "$d/vulti.exe")" "$(cygpath -w "$t/$x.d")" $2 | tr -d '\r' | tee "$t/said"; }
+    for x in exe msi; do echo "== the older build's $x"; was=; put "$o/setup-0.0.1.$x" && hand "$o/by_hand.ps1" "" && was=$(sha256sum < "$d/vulti.exe") || bad=1; say "the older build by its $x: $(tail -1 "$t/said")"; taskkill /F /IM vulti.exe > /dev/null 2>&1; sleep 2
+        echo "== this build's $x over it"; if [ -n "$was" ] && put "$p/setup.$x" && [ "$was" != "$(sha256sum < "$d/vulti.exe")" ]; then CAPTURE=$(VB_KIND=test PYTHONUTF8=1 "$(command -v python || command -v python3)" "$(cygpath -m "$root/release/names.py")" --say CAPTURE | tr -d '\r'); hand "$here/by_hand.ps1" again || bad=1; else echo "FAIL this build's $x does not go over it"; bad=1; fi; say "this build's $x over it: $(tail -1 "$t/said")"
+        taskkill /F /IM vulti.exe > /dev/null 2>&1; sleep 2; case $x in exe) "$d/uninstall.exe" /S; for _ in $(seq 20); do [ -e "$d/uninstall.exe" ] || break; sleep 1; done ;; *) msiexec /x "$(cygpath -w "$p/setup.msi")" /qn /norestart ;; esac; rm -rf "${L:?}/$n"; CAPTURE=$(cat "$o/CAPTURE"); done
+    powershell -NoProfile -c "Remove-NetFirewallRule -DisplayName vulti-hand-test"; exit $bad ;;
 browsers) bash "$here/browsers.sh" "$p" | tee "$t/said"; r=$?; say "the browsers: $(tail -1 "$t/said")"; exit $r ;;
 fill) bash "$here/fill.sh" "$p" | tee "$t/said"; r=$?; say "a login filled by the app itself: $(tail -1 "$t/said")"; exit $r ;;
 anew) bash "$here/anew.sh" "$p" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say "Start anew while another program holds a file: $(tail -1 "$t/said")"; exit $r ;;

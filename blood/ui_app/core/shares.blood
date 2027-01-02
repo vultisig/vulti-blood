@@ -6,6 +6,14 @@ namespace app.shares
 /// The vault's state; one that has never shared shares nothing with nobody.
 pub fn state(o: app.session.Open) -> mac.sharing.State { if o.contents.shared is .Some(s) { s.clone() } else { mac.sharing.State {} } }
 
+/// The record itself says that this member is ended, and its device is none by another id either. That one is missing is no end: the record may be older than the member, or
+/// not be here for a moment, while a long change comes in parts.
+pub fn is_ended(o: app.session.Open, id: str, identity: [u8]) -> bool {
+    let .Some(s) = o.contents.shared else { return false }
+    if s.place(id).is_some() || s.members.any({ m => app.pair.same(m.identity, identity) }) { return false }
+    try { app.link.read(app.link.read(std.bytes.of_str(s.base))?.raw("gone") ?? [])?.has(id) } catch { app.call.Fault { .. } => false }
+}
+
 pub fn state_frame(s: mac.sharing.State) -> std.bytes.Bytes { let b = std.bytes.Bytes.new(); mac.sharing.put_state(mut b, s); b }
 
 /// The entries as a call takes them. SECRET: wipe it.

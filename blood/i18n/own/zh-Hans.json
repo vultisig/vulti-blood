@@ -21,6 +21,7 @@
   "Choose manifest.json in {0} in Downloads.": "选择“下载”中 {0} 里的 manifest.json。",
   "Choose manifest.json in {0}.": "选择 {0} 里的 manifest.json。",
   "Choose one backup.": "请选取一个备份。",
+  "Another file is there already, and it was not replaced. Save this one under another name.": "那里已有另一个文件，未被替换。请用其他名称保存。",
   "Choose or drop one of the copies you saved": "选取或拖入你存储的一份副本",
   "Choose the file": "选择文件",
   "Choose the file here, then delete it.": "在这里选择文件，然后将其删除。",
@@ -85,6 +86,9 @@
   "One key, two copies. Either works with one device. Only the QR needs a passphrase.": "一个密钥，两份副本。任意一份都可与一台设备配合使用。只有二维码需要密码短语。",
   "Open AutoFill Settings": "打开自动填充设置",
   "Open Vulti on this iPhone for a moment to ask again. Then press Share on your other device and type the code here.": "在这台 iPhone 上打开一下 Vulti 以再次请求。然后在另一台设备上按“共享”，并在此处输入验证码。",
+  "The vault on this device is incomplete": "此设备上的保险库不完整",
+  "Restore it from a backup. What is here stays as it is.": "请从备份恢复。这里的内容保持不变。",
+  "Open it on another device, or restore its backup on a new one.": "请在其他设备上打开，或在新设备上恢复其备份。",
   "Open the matching vault to restore this backup.": "打开对应的保险库以恢复此备份。",
   "Pair this device": "配对此设备",
   "Pairing replaces the original vault’s emergency key.": "配对会替换原保险库的应急密钥。",
@@ -131,7 +135,8 @@
   "The SSH key was not deleted from this device.": "SSH 密钥未从此设备删除。",
   "The agent wants to use {0} on {1}. Its password would go there, and if the login moves there, your own Get and AutoFill go there too. Allow it only if you know that the new site belongs to the same service.": "代理想在 {1} 上使用 {0}。密码会发送到那里；如果登录信息移到那里，你自己的“获取”和自动填充也会用于那里。只有在你确定新网站属于同一服务时才允许。",
   "The backup wasn't written: a file couldn't be read. Vulti will try again.": "备份未写入：有一个文件无法读取。Vulti 会再次尝试。",
-  "That copy could not be checked. Save it again in another place.": "无法检查此副本。请将其重新存储在其他地方。",
+  "Vulti can't check what was saved there. Choose another place.": "Vulti 无法检查存储在那里的内容。请选择其他地方。",
+  "1 of 2 saved. Save the second in another place.": "已存储 1 份，共 2 份。请将第二份存储在其他地方。",
   "The first copy is there already. Save the second one in another place.": "第一份副本已在那里。请将第二份存储在其他地方。",
   "The key this device opens it with is missing. Nothing was changed. If you installed another version of Vulti over this one, put the one before back: it may still open it.": "缺少此设备用来打开它的密钥。未作任何更改。如果你在此版本之上安装了其他版本的 Vulti，请恢复之前的版本：它可能仍能打开保险库。",
   "The keychain did not delete the SSH key from this Mac.": "钥匙串未从此 Mac 删除 SSH 密钥。",
@@ -196,5 +201,13 @@
     "other": "此手机上保存的 {0} 个密码尚未同步。请在你的其他设备上打开 Vulti 以同步。"
   },
   "{0}'s saves waiting for review ({1})": "{0} 保存的内容，等待查看（{1}）",
-  "{0}, in use": "{0}，已使用"
+  "{0}, in use": "{0}，已使用",
+  "Add device?": "要添加设备吗？",
+  "Your other two devices can no longer open this vault. To keep them, unlock with one of them first.": "你的另外两台设备将无法再打开此保险库。若要保留它们，请先与其中一台一起解锁。",
+  "Add anyway": "仍然添加",
+  "Your watch stops opening this vault. Add it again on its phone afterwards.": "你的手表将无法再打开此保险库。之后请在与它配对的手机上重新添加。",
+  "It helps you unlock while it's near": "它在附近时可帮助你解锁",
+  "Declined on your watch": "已在手表上拒绝",
+  "On the watch, press Stop.": "在手表上按“停止”。",
+  "Or scan your code": "或扫描你的码"
 }

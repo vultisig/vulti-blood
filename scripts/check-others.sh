@@ -1,7 +1,8 @@
 #!/bin/sh
 # The harnesses that are not in the root workspace (Cargo.toml, exclude), each with a workspace and a lock of its own: one command for all.
 #   scripts/check-others.sh [--changed <base commit>] [name ...]        names as in harness-<name>; none: all of them
-# A name may be a slice, name@k/n: the k-th of n parts of its long tests' cases (k from 0), where the harness knows VSH_SPLIT (checks/ci/others-shards.txt).
+# A name may be a slice, name@k/n: the k-th of n parts of its long tests' cases (k from 0), where the harness knows slices, by a variable
+# <X>_SPLIT=k/n (checks/ci/others-shards.txt). name@/n: all n parts, side by side on this machine, for tests that each keep one core busy; what is not sliced runs n times.
 # For each: harness-<name>/build-blood.sh (its Blood library, and the check that its copies of other modules are still those), then
 # cargo test --release --locked --no-fail-fast in it. One target folder for all (CARGO_TARGET_DIR, else target/others): 1.2 GB.
 # All 24 one after another: 137 minutes on 4 cores (reports/speed-of-work); the slowest are shares 25, unlock 17, cosign 16 minutes.
@@ -15,7 +16,7 @@ cd "$(dirname "$0")/.."; root=$(pwd)
 base=; [ "${1:-}" != --changed ] || { base=${2:?--changed <base commit>}; shift 2; }
 . scripts/reference.sh
 compiler_is_pinned others || exit 2; export VB_GATE=1; unset VB_BLOOD
-unset BLOOD_SRC BLOOD_DB BLOOD_JOBS VSH_SPLIT
+unset BLOOD_SRC BLOOD_DB BLOOD_JOBS $(env | sed -n 's/^\([A-Z0-9]*_SPLIT\)=.*/\1/p')
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target/others}"
 all=$(grep '^exclude' Cargo.toml | grep -oE 'harness-[a-z0-9_-]+' | sed 's/^harness-//' | grep -vx ct | tr '\n' ' ')
 [ $# -gt 0 ] || set -- $all
@@ -47,17 +48,26 @@ P
 fi
 target_is_ours "$root" || exit 2
 vectors/acvp/fetch.sh > /dev/null; vectors/wycheproof/fetch.sh > /dev/null
-log=$(mktemp); trap 'rm -f "$log" "$log.rc"' EXIT
+log=$(mktemp); trap 'rm -f "$log" "$log".*' EXIT
 bad=; n=0; table="| harness | verdict | passed | failed | ignored | seconds |\n|---|---|---|---|---|---|\n"
 for x in "$@"; do
     h=harness-${x%%@*}; [ -d "$h" ] || { echo "others: no $h" >&2; exit 2; }
-    unset VSH_SPLIT
-    case $x in *@*) grep -rq VSH_SPLIT "$h/tests" || { echo "others: $h knows no slices ($x)" >&2; exit 2; }; export VSH_SPLIT="${x#*@}" ;; esac
+    part=; of=
+    case $x in *@*) var=$(grep -rhoE '[A-Z0-9]+_SPLIT' "$h/tests" | sort -u); case "$var" in *_SPLIT) ;; *) var= ;; esac; [ "$(echo "$var" | wc -w)" = 1 ] || { echo "others: $h knows no slices ($x)" >&2; exit 2; }
+        part=${x#*@}; case $part in /[2-9]) of=${part#/}; part= ;; [0-9]*/[1-9]*) ;; *) echo "others: no slice: $x" >&2; exit 2 ;; esac ;; esac
     n=$((n + 1)); ok=1; from=$(date +%s); : > "$log.this"
     echo "others: $x"
     (cd "$h" && reference_for_cargo) || exit 2
     if [ -x "$h/build-blood.sh" ]; then "$h/build-blood.sh" > "$log.one" 2>&1 || { tail -30 "$log.one"; ok=; }; fi
-    if [ -n "$ok" ]; then { (cd "$h" && cargo test --release --locked --no-fail-fast); echo $? > "$log.rc"; } 2>&1 | tee "$log.this"; [ "$(cat "$log.rc")" = 0 ] || ok=; fi
+    if [ -n "$ok" ] && [ -n "$of" ]; then
+        # Built first, so that the n do not wait for each other's build; each writes what it says and how it ended by itself.
+        (cd "$h" && cargo test --release --locked --no-run) 2>&1 || ok=
+        k=0; while [ -n "$ok" ] && [ $k -lt "$of" ]; do rm -f "$log.$k.rc"
+            { r=0; (cd "$h" && env "$var=$k/$of" cargo test --release --locked --no-fail-fast) || r=$?; echo $r > "$log.$k.rc"; } > "$log.$k" 2>&1 & k=$((k + 1)); done
+        wait
+        k=0; while [ -n "$ok" ] && [ $k -lt "$of" ]; do echo "others: $x, slice $k"; tee -a "$log.this" < "$log.$k"; [ "$(cat "$log.$k.rc" 2> /dev/null)" = 0 ] || bad1=1; k=$((k + 1)); done
+        [ -z "${bad1:-}" ] || { ok=; bad1=; }
+    elif [ -n "$ok" ]; then { (cd "$h" && env ${part:+"$var=$part"} cargo test --release --locked --no-fail-fast); echo $? > "$log.rc"; } 2>&1 | tee "$log.this"; [ "$(cat "$log.rc")" = 0 ] || ok=; fi
     cat "$log.this" >> "$log"
     [ -n "$ok" ] && v=green || { v=FAILED; bad="$bad $x"; }
     table="$table| $x | $v | $(awk '/^test result/ { p += $4; f += $6; i += $8 } END { print p + 0 " | " f + 0 " | " i + 0 }' "$log.this") | $(($(date +%s) - from)) |\n"

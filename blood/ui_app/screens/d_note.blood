@@ -413,7 +413,7 @@ const TAP_PICTURE: u32 = 3
 /// NoteEditor.swift 97 to 283 and 500 to 575: a line as `app.note_text` reads it, in this app's colours and points. `carry`: within a block of code.
 /// `want`: pictures that are not there to draw.
 fn note_looks(s: App, t: [u16], mut carry: u32, mut out: Vec<ui.Look>, mut want: Vec<str>) {
-    let c = app.look.ink(s.dark)
+    let c = app.look.ink(s.dark, s.vaults.active)
     let (n, faint) = (t.len.to_u32(), c.soft.with_alpha(0.45))
     out.push(ui.Look { at: 0, len: n, what: .Leading { pt: 2.0 } })
     out.push(ui.Look { at: 0, len: n, what: .Space { above: 0.0, below: 4.2 } })

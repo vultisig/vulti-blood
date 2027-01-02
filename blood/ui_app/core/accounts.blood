@@ -42,6 +42,8 @@ pub layer Beside: app.device.Disk needs { app.device.Disk, ui_shell.shared.Folde
     fn vaults(action: app.device.VaultAction) -> Option<app.device.VaultInfo> { app.device.Disk.vaults(action) }
     fn read(name: str) -> Option<Vec<u8>> { app.device.Disk.read(name) }
     fn read_other(name: str) -> Option<Vec<u8>> { app.device.Disk.read_other(name) }
+    fn twin(name: str) -> Option<Option<Vec<u8>>> { app.device.Disk.twin(name) }
+    fn twin_names(folder: str) -> Vec<str> { app.device.Disk.twin_names(folder) }
     fn write(name: str, bytes: [u8]) -> bool { app.device.Disk.write(name, bytes) }
     fn soon(name: str, bytes: [u8]) -> Option<bool> { app.device.Disk.soon(name, bytes) }
     fn settled(folder: str) -> bool { app.device.Disk.settled(folder) }

@@ -10,8 +10,8 @@ namespace app.system
 /// The setup's number among the others, which are numbers of devices.
 pub const WITH_WATCH: u8 = 4
 
-/// The row is there on an iPhone; it says "Soon" and does nothing while no watch is paired (`SetupChoice.watch`).
-pub fn lists_watch(s: app.App) -> bool { s.words.os == .Ios && s.incoming.file.is_empty() }
+/// The row is there on a phone; it says "Soon" (Android: "No watch") and does nothing while no watch is paired (`SetupChoice.watch`).
+pub fn lists_watch(s: app.App) -> bool { s.words.os.phone() && s.incoming.file.is_empty() }
 pub fn can_set_up_watch(s: app.App) -> bool { lists_watch(s) && !s.system.watch.phone.is_empty() && s.system.watch.paired }
 
 /// The vault is there and nowhere saved: its code, then the code read back (`setupWatch`, `.emergencyForm(setup: true)`).

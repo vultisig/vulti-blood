@@ -38,13 +38,14 @@ import javax.crypto.spec.GCMParameterSpec;
 
 /**
  * This device's keys in Android's keystore, by the rules and parameters of the app's android/shared/com/vulti/app/Keys.kt:
- * the identity (P-256, signs, asks nobody), the AES key that wraps the identity's ML-DSA seed, and the quick key (P-256 key
- * agreement, for {@link #WINDOW_S} seconds after the person proved who they are). A stored key is never replaced, and none is
- * made where one is missing on a device with a vault. A keystore that throws is an error, never a missing key.
- * NOT YET HERE: the app's second agreement key for the vault slots (SlotKey, StrongBox); Blood's `Keys` knows one alone.
+ * the identity (P-256, signs, asks nobody), the AES key that wraps the identity's ML-DSA seed, and two for P-256 key agreement,
+ * for {@link #WINDOW_S} seconds after the person proved who they are: the slot key (StrongBox where there is one), by which a
+ * vault's slot is found, and the quick key (TEE) for all else. A stored key is never replaced, and none is made where one is
+ * missing on a device with a vault. A keystore that throws is an error, never a missing key.
+ * Builds of this app before 2027 had no slot key and found slots by the quick key: app.stored, `slot_of`.
  */
 final class DeviceKeys {
-    private static final String STORE = "AndroidKeyStore", IDENTITY = "vulti-identity", IDENTITY_PQ = "vulti-identity-pq", QUICK = "vulti-quick-tee", PQ_FILE = "identity-pq.bin", NETWORK = "vulti-network", NETWORK_FILE = "network.bin", IROH = "vulti-network-iroh", IROH_FILE = "network-iroh.bin";
+    private static final String STORE = "AndroidKeyStore", IDENTITY = "vulti-identity", IDENTITY_PQ = "vulti-identity-pq", SLOT = "vulti-quick", QUICK = "vulti-quick-tee", PQ_FILE = "identity-pq.bin", SLOT_FILE = "slot-key", NETWORK = "vulti-network", NETWORK_FILE = "network.bin", IROH = "vulti-network-iroh", IROH_FILE = "network-iroh.bin";
     static final int WINDOW_S = 15;
     /** What {@link #begin} answers with first. */
     static final byte READY = 0, LOST = 1;
@@ -56,16 +57,20 @@ final class DeviceKeys {
     private static KeyStore store() throws Exception { KeyStore s = KeyStore.getInstance(STORE); s.load(null); return s; }
 
     /**
-     * READY, 1 where a key of these is software's alone, the identity's point (65), its ML-DSA seed (32) and the quick key's point (65, or
+     * READY; 1 where a key of these is software's alone, and 2 more in the released app's place; the identity's point (65), its ML-DSA seed (32) and the quick key's point (65, or
      * nothing: a phone without a lock can hold none); or LOST and the names of what is missing, a line each. `fresh`: 32 random bytes from
      * the core, which become the seed if one is made. Throws: the keystore could not be read or written.
      */
     static synchronized byte[] begin(Context c, boolean vaultHere, byte[] fresh) throws Exception {
         KeyStore ks = store();
-        File file = new File(c.getNoBackupFilesDir(), PQ_FILE);
+        boolean released = Place.released(c);
+        File file = new File(Place.files(c), PQ_FILE), slots = new File(Place.files(c), SLOT_FILE);
         KeyStore.PrivateKeyEntry had = ks.getEntry(IDENTITY, null) instanceof KeyStore.PrivateKeyEntry e ? e : null;
-        // The quick key finds and opens the vault's slot. Android deletes it with the phone's lock; another would leave a vault that nothing finds.
-        String missing = vaultHere ? (had == null ? IDENTITY + "\n" : "") + (file.isFile() ? "" : PQ_FILE + "\n") + (ks.getCertificate(QUICK) == null ? QUICK_LOST + "\n" : "") : "";
+        // By the slot key a vault's slot is found, and by the quick key one of an earlier build. Android deletes both with the phone's lock; another would leave
+        // a vault that nothing finds. The released app's vaults are all by the slot key, and it makes a quick key that is missing. Here the slot key's file says
+        // that there was one.
+        boolean lost = (released || slots.isFile()) && ks.getCertificate(SLOT) == null || !released && ks.getCertificate(QUICK) == null;
+        String missing = vaultHere ? (had == null ? IDENTITY + "\n" : "") + (file.isFile() ? "" : PQ_FILE + "\n") + (lost ? QUICK_LOST + "\n" : "") : "";
         if (!missing.isEmpty()) {
             byte[] names = missing.getBytes(StandardCharsets.UTF_8), out = new byte[1 + names.length];
             out[0] = LOST;
@@ -75,10 +80,12 @@ final class DeviceKeys {
         byte[] seed = file.isFile() ? opened(ks, file) : made(ks, file, fresh);
         try {
             PublicKey point = had != null ? had.getCertificate().getPublicKey() : make(IDENTITY);
-            byte[] quick = quietly();
+            byte[] quick = quietly(QUICK, true);
+            quietly(SLOT, true);
+            noted(c);
             ByteArrayOutputStream out = new Wiped(1 + 1 + 65 + 32 + 65);
             out.write(READY);
-            out.write(software(ks) ? 1 : 0);
+            out.write((software(ks) ? 1 : 0) + (released ? 2 : 0));
             out.write(x963(point));
             out.write(seed);
             out.write(quick);
@@ -104,27 +111,53 @@ final class DeviceKeys {
         return s.sign();
     }
 
-    /** The quick key's point, made if there is none; nothing where that cannot be. */
-    static synchronized byte[] quietly() {
+    /** The quick key's point, made if there is none, and the slot key with it; nothing where that cannot be. Beside a vault none is made in the place of one that went while
+     * the app ran: the next start would take it for the one it knows, and say nothing of a vault that no longer opens. The released app's quick key finds no slot, and it
+     * makes that one again itself. */
+    static byte[] quietly(Context c) {
+        boolean vault = slotted(Place.files(c));
+        quietly(SLOT, !vault);
+        noted(c);
+        return quietly(QUICK, !vault || Place.released(c));
+    }
+    private static boolean slotted(File root) {
+        for (String at : new String[] {"slots", "homes/0/slots", "homes/1/slots"}) {
+            File folder = new File(root, at);
+            String[] all = folder.list();
+            // One that is there and cannot be looked into may hold a vault.
+            if (all == null ? folder.exists() : all.length != 0) return true;
+        }
+        return false;
+    }
+    /** That this phone has a slot key, for {@link #begin}. A full disk: at the next start. */
+    private static synchronized void noted(Context c) {
+        File file = new File(Place.files(c), SLOT_FILE);
+        try { if (!Place.released(c) && !file.isFile() && store().getCertificate(SLOT) != null) Files.write(file.toPath(), new byte[0]); } catch (Exception e) { }
+    }
+    private static synchronized byte[] quietly(String alias, boolean makes) {
         try {
             KeyStore ks = store();
-            Certificate had = ks.getCertificate(QUICK);
-            return x963(had != null ? had.getPublicKey() : make(QUICK));
+            Certificate had = ks.getCertificate(alias);
+            return had != null ? x963(had.getPublicKey()) : makes ? x963(make(alias)) : new byte[0];
         } catch (Exception e) { return new byte[0]; }
     }
 
-    /** The 32 bytes shared with `peer`; none, if the key is gone for good (the phone's lock was removed): the next one is made anew. One byte: the person has not proven who they are, or it was too long ago. Throws: refused. */
-    static synchronized byte[] agree(byte[] peer) throws Exception {
+    /** The 32 bytes that the quick key, or the `slot` key, shares with `peer`; none, if the key is gone for good (the phone's lock was removed): {@link #quietly}. One byte: the person has not proven who they are, or it was too long ago. Throws: refused. */
+    static synchronized byte[] agree(byte[] peer, boolean slot) throws Exception {
+        String alias = slot ? SLOT : QUICK;
         KeyStore ks = store();
+        Key key = ks.getKey(alias, null);
+        // Android has deleted it already.
+        if (key == null) return new byte[0];
         try {
             KeyAgreement a = KeyAgreement.getInstance("ECDH", STORE);
-            a.init(ks.getKey(QUICK, null));
+            a.init(key);
             a.doPhase(point(peer), true);
             return a.generateSecret();
         } catch (UserNotAuthenticatedException e) {
             return new byte[1];
         } catch (KeyPermanentlyInvalidatedException e) {
-            ks.deleteEntry(QUICK);
+            ks.deleteEntry(alias);
             return new byte[0];
         }
     }
@@ -133,18 +166,18 @@ final class DeviceKeys {
     private static <T> T strongBoxOrTee(Maker<T> m) throws Exception { try { return m.with(true); } catch (Exception e) { return m.with(false); } }
 
     private static PublicKey make(String alias) throws Exception {
-        boolean quick = alias.equals(QUICK);
+        boolean agrees = alias.equals(QUICK) || alias.equals(SLOT);
         Maker<PublicKey> m = strongBox -> {
-            KeyGenParameterSpec.Builder b = new KeyGenParameterSpec.Builder(alias, quick ? KeyProperties.PURPOSE_AGREE_KEY : KeyProperties.PURPOSE_SIGN)
+            KeyGenParameterSpec.Builder b = new KeyGenParameterSpec.Builder(alias, agrees ? KeyProperties.PURPOSE_AGREE_KEY : KeyProperties.PURPOSE_SIGN)
                     .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1")).setIsStrongBoxBacked(strongBox);
-            if (quick) b.setUserAuthenticationRequired(true).setUserAuthenticationParameters(WINDOW_S, KeyProperties.AUTH_BIOMETRIC_STRONG | KeyProperties.AUTH_DEVICE_CREDENTIAL);
+            if (agrees) b.setUserAuthenticationRequired(true).setUserAuthenticationParameters(WINDOW_S, KeyProperties.AUTH_BIOMETRIC_STRONG | KeyProperties.AUTH_DEVICE_CREDENTIAL);
             else b.setDigests(KeyProperties.DIGEST_SHA256);
             KeyPairGenerator g = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, STORE);
             g.initialize(b.build());
             return g.generateKeyPair().getPublic();
         };
         // The quick key in the TEE: ten times as fast, and a rebuild of hundreds of sites ends within the window.
-        return quick ? m.with(false) : strongBoxOrTee(m);
+        return alias.equals(QUICK) ? m.with(false) : strongBoxOrTee(m);
     }
 
     /** The ML-DSA seed: 12 bytes of IV, then the ciphertext and its tag. A file that is there and does not open is an error, never a new key. */
@@ -213,7 +246,7 @@ final class DeviceKeys {
     }
 
     private static boolean software(KeyStore ks) throws Exception {
-        for (String alias : new String[] {IDENTITY, IDENTITY_PQ, QUICK}) {
+        for (String alias : new String[] {IDENTITY, IDENTITY_PQ, SLOT, QUICK}) {
             Key k = ks.getKey(alias, null);
             if (k == null) continue;
             KeyInfo i = k instanceof SecretKey s ? (KeyInfo) SecretKeyFactory.getInstance(k.getAlgorithm(), STORE).getKeySpec(s, KeyInfo.class)

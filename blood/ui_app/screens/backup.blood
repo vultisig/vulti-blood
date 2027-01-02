@@ -104,6 +104,14 @@ fn words_row(mut v: ui.View<Msg>, key: str, text: str, color: ui.Color) { v.col(
 /// A day and the time: "28 Nov 2025, 14:05". In UTC, as `Words.day`.
 pub fn App.moment(s: App, seconds: u64) -> str { app.dates.said(s.words.book, seconds, .DayTime, 0) ?? "${s.words.day(seconds)}, ${clock(seconds)}" }
 
+/// Around a moment in a sentence that is kept.
+const MOMENT: str = "\u{2}"
+fn said_line(s: App) -> str {
+    let parts = s.sharing.said.split(MOMENT)
+    if parts.len() != 3 { return s.sharing.said.clone() }
+    "${parts[0]}${s.moment(std.num.parse_u64(parts[1]) ?? 0)}${parts[2]}"
+}
+
 /// "14:05"
 pub fn clock(seconds: u64) -> str {
     let (h, m) = (seconds / 3600 % 24, seconds / 60 % 60)
@@ -143,7 +151,7 @@ pub fn draw_backup(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             row_button(s, mut v, "restore", "Restore from backup…", .Link, on, c, if s.route.enabled { Msg.BackupAction { action: .Pick } } else { Msg.Sharing { msg: .Restore } })
             row_rule(mut v, "r restore", c)
             row_button(s, mut v, "csv", "Export passwords as CSV…", .Link, on, c, .Sharing { msg: .AskCsv })
-            if !s.sharing.said.is_empty() { row_rule(mut v, "r csv", c); words_row(mut v, "said", s.sharing.said, c.dim) }
+            if !s.sharing.said.is_empty() { row_rule(mut v, "r csv", c); words_row(mut v, "said", said_line(s), c.dim) }
         }
         footer(mut v, "what", s.t("Restore missing items or open a separate vault. Newer changes are kept."), c)
         apart(mut v, "before keys")
@@ -303,14 +311,15 @@ pub fn App.backup_due(s: App) -> bool {
 }
 
 /// The backup's files are read: it is sealed, and the person is asked where to save it.
-fn App.save_backup(mut s: App, move read: app.backup.Read) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+fn App.save_backup(mut s: App, move read: app.backup.Read) needs { app.device.Disk, app.host.Host, key_shares.Vc } fails { app.call.Fault } {
     // The page of the first backup has counted no files: what was read says whether there are any.
     let files = s.sharing.with_files && (s.sharing.file_count > 0 || !read.blobs.is_empty() || read.missing > 0)
     let m = app.backup.seal(s.open, move read, files, s.now)?
     if !s.proves(m.data) { fail app.call.Fault { tag: app.call.OTHER, why: NOT_PROVEN } }
     let more = if m.missing > 0 { s.words.count(m.missing, "{0} files are not on this device yet and not in the backup.", []) } else { "" }
+    let name = app.backup.file_name(s.now)?
     s.sharing.busy = true
-    s.ask(.Vault, .Save { name: app.backup.file_name(s.now), bytes: std.mem.replace(mut m.data, []) }, .Sharing { wanted: .BackupSaved { mark: s.mark_now(), more } })
+    s.ask(.Vault, .Save { name, bytes: std.mem.replace(mut m.data, []) }, .Sharing { wanted: .BackupSaved { mark: s.mark_now(), more } })
 }
 /// What a backup made now holds.
 fn App.mark_now(s: App) -> app.backup.Mark { let (newest, count) = app.backup.state(s.open.contents.entries); app.backup.Mark { at: s.now, newest, count } }
@@ -350,7 +359,8 @@ pub fn restored_in(mut s: App, good: bool) {
     if !good { s.sharing.busy = false; return }
     let (file, m, had) = (x.file.clone(), x.merged.clone(), x.had.clone())
     let (r, rest) = m.done(s.open, had)
-    let date = s.moment(r.created_at)
+    // The moment itself: the system says it in the person's own time, and not before the first draw has asked for it (`said_line`).
+    let date = "$MOMENT${r.created_at}$MOMENT"
     let line = if r.added == 0 { s.words.with("Backup of {0}: nothing was missing.", [date]) } else { s.words.count(r.added, "Backup of {1}: {0} items added.", [date]) }
     let end = if r.with_files { "" } else { " ${s.t("This backup has no files.")}" }
     let _ = s.start(.Vault, .Sharing { job: .Files { file, rest: move rest, said: "$line${app.sharing.FILES}$end" } })
