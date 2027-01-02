@@ -1,7 +1,7 @@
 #!/bin/sh
 # release/android.sh OUT      the Android app as Play takes it (.aab) and as a phone installs it (.apk), for arm64-v8a, both UNSIGNED. Called by release/build.sh.
-# VB_ANDROID_X64=yes: the .aab has an x86_64 half too, as the released app's has, for Chromebooks; the .apk never. Not for the store until the security session has
-# read that processor's cryptography and the residue run has been through on it: until then it is asked for by name.
+# VB_ANDROID_X64=yes: the .aab has an x86_64 half too, as the released app's has, for Chromebooks; the .apk never. The security session has
+# read it and said yes for the store's bundle on one condition, which this script holds: the app says "This can take a few minutes" while it hides the key in a picture (minutes on a slow machine).
 # Needs: the pinned blood on the path with BLOOD_SRC and BLOOD_STD_STORE (release/README.md), a JDK of release/pins' version, python3, unzip.
 # The SDK platform, build tools, NDK and bundletool are release/pins', fetched and checked by release/tools.sh: the environment's ANDROID_HOME is not used.
 # From the environment, with no default: VULTI_ANDROID_ID, the application id, and VULTI_APP_NAME. The app's names inside the program (release/names.py)
@@ -42,7 +42,8 @@ half() {     # TARGET NAME [--x86-64]: the library for TARGET as ws/NAME/libapp.
     python3 "$vb_root/android/ui_shell/tests/native-library.py" "$w/ws/$2/libapp.so" ${3:-} > "$w/native-$2.log" 2>&1 || { cat "$w/native-$2.log" >&2; exit 1; }
 }
 half android-arm64 arm64-v8a; x64= halves=1
-case ${VB_ANDROID_X64:-} in yes) half android-x64 x86_64 --x86-64; x64=$w/ws/x86_64/libapp.so halves=2 ;; '') ;; *) vb_die "VB_ANDROID_X64 is $VB_ANDROID_X64: yes, or nothing" ;; esac
+case ${VB_ANDROID_X64:-} in yes) grep -rqF 'This can take a few minutes' "$vb_root/blood/ui_app/screens" || vb_die "VB_ANDROID_X64=yes, and the app does not say 'This can take a few minutes' while it hides the key in a picture"
+    half android-x64 x86_64 --x86-64; x64=$w/ws/x86_64/libapp.so halves=2 ;; '') ;; *) vb_die "VB_ANDROID_X64 is $VB_ANDROID_X64: yes, or nothing" ;; esac
 slug=$(printf %s "$name" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//'); base=$slug-android-$VB_VERSION-arm64-v8a-unsigned bundle=$slug-android-$VB_VERSION-arm64-v8a${x64:+-x86_64}-unsigned
 WORDS=$w/words/i18n/words sh "$vb_root/android/ui_shell/apk.sh" "$w/ws/arm64-v8a/libapp.so" "$w/pkg/$base.apk" "$w/pkg/$bundle.aab" ${x64:+"$x64"} > "$w/apk.log" 2>&1 || { tail -20 "$w/apk.log" >&2; exit 1; }
 # What Play will make of the bundle: bundletool must be able to cut an APK from it.
