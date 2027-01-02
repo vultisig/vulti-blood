@@ -11,7 +11,7 @@ now = lambda: int(time.time() * 1000)
 if os.environ.get("INSIDE") != "1":
     os.environ["INSIDE"] = "1"; os.execvp("unshare", ["unshare", "-m", "--propagation", "private", sys.executable, "-I", *sys.argv])
 ui, tools, new, way, logins, part = os.path.abspath(sys.argv[1]), pathlib.Path(sys.argv[2]).absolute(), pathlib.Path(sys.argv[3]).absolute(), sys.argv[4], int(sys.argv[5]), sys.argv[6]
-N = int(sys.argv[7]) if len(sys.argv) > 7 and sys.argv[7].isdigit() else 10; KB = [int(x) for x in os.environ.get("KB", "1000,10000,16000").split(",")]; cross = float(os.environ.get("CROSSING", "100")); new.mkdir(parents=True)
+LONG = int(os.environ.get("LONG", "25")); N = int(sys.argv[7]) if len(sys.argv) > 7 and sys.argv[7].isdigit() else 10; KB = [int(x) for x in os.environ.get("KB", "1000,10000,16000").split(",")]; cross = float(os.environ.get("CROSSING", "100")); new.mkdir(parents=True)
 libc = ctypes.CDLL(None, use_errno=True); kids = []
 def sh(*a, **k): return subprocess.run(a, check=True, capture_output=True, text=True, **k).stdout
 def inside(p, c): return ["nsenter", "-t", str(p.pid), "-n", *c]
@@ -134,10 +134,10 @@ try:
             got, front = [], []
             for i in range(N):
                 d = new / f"o{more}-{i}"; d.mkdir(); [shutil.copytree(h, d / h.name) for h in (a, b)]; n = logins + more
-                pa = walk(ns, env, "a", d / "a", f"o{more}-{i}-a", OPEN + f"addmany\t{more}\tnew\ncount\t{n}\t20\nrest\t90\nend\n"); z = time.time() + 60
+                pa = walk(ns, env, "a", d / "a", f"o{more}-{i}-a", OPEN + f"addmany\t{more}\tnew\ncount\t{n}\t20\nrest\t{LONG + 65}\nend\n"); z = time.time() + 60
                 while not any(r[1] == "count" for r in rows(f"o{more}-{i}-a")) and time.time() < z: time.sleep(.1)
                 time.sleep(1 + n / 2500)
-                pb = walk(ns, env, "b", d / "b", f"o{more}-{i}-b", OPEN + f"count\t{n}\t25\nend\n"); pb.wait(60); os.killpg(pa.pid, signal.SIGTERM); pa.wait(); r = rows(f"o{more}-{i}-b")
+                pb = walk(ns, env, "b", d / "b", f"o{more}-{i}-b", OPEN + f"count\t{n}\t{LONG}\nend\n"); pb.wait(LONG + 35); os.killpg(pa.pid, signal.SIGTERM); pa.wait(); r = rows(f"o{more}-{i}-b")
                 k = [x[1] for x in r].index("count"); u, z = r[k - 1], r[k]; got.append(z[2] - u[2] if z and z[0] else None); shutil.rmtree(d)
             say(f"{way} {logins} opened, {more} behind: list there to in step", got, N)
     elif part in ("code", "beside"):
