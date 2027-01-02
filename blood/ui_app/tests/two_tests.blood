@@ -442,7 +442,7 @@ fn in_step(mut t: Two) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, p
 }
 
 /// Beside a login the save brings a record as long as this device's Recent.
-test "a login that is saved goes in a delta of its own, before what is long; and the other side has both" {
+test "a login that is saved goes in one delta with what is long beside it, and with all that is retired; and the other side has both" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = two()?
         t.add()
@@ -464,10 +464,10 @@ test "a login that is saved goes in a delta of its own, before what is long; and
             let d = x.1.log("delta")?
             sizes.push(d.len())
             let one = app.link.read(d)?
-            assert one.raws("records").len() == 1
+            assert one.raws("records").len() == 2
             let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(b_log, t.b.open.stored.vault, d, mut out))?
         } }
-        if sizes.len() != 2 || sizes[0] >= 16384 || sizes[1] <= 16384 { std.sys.Stdio.eprintln("$sizes"); assert false }
+        if sizes.len() != 1 || sizes[0] <= 16384 { std.sys.Stdio.eprintln("$sizes"); assert false }
         let a_log = t.a.open.stored.log
         assert app.call.plain(32, |mut out| mac.log.vb_mac_vault_log_fingerprint(a_log, mut out))? == app.call.plain(32, |mut out| mac.log.vb_mac_vault_log_fingerprint(b_log, mut out))?
         t.end()

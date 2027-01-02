@@ -647,14 +647,12 @@ fn listed(move b: std.bytes.Bytes) -> Vec<Vec<u8>> fails { app.call.Fault } {
     out
 }
 
-/// The order in which the open vault's log sends them: what waits for the owner behind the login it is of. With few records, of which one waits or is not looked at yet, all go
-/// in one delta; else each of the few goes alone.
+/// The order in which the open vault's log sends them: what waits for the owner behind the login it is of. What fits one delta goes in one, with all that is retired.
 pub fn in_order(s: App, parts: [Vec<u8>]) -> Vec<Vec<u8>> fails { app.call.Fault } {
     let all = parts.to_vec()
-    let few = all.len() == 1
-    if all.is_empty() || few && all[0].len() <= SMALL { return all }
+    if all.len() < 2 { return all }
     if !s.open.shows_all()? { return all }
-    if s.open.contents.pending.is_empty() { return if few { small_first(all[0]) } else { all } }
+    if s.open.contents.pending.is_empty() { return all }
     // The records themselves, as they stand in the parts: what one would be sent that has all but them.
     let most = app.auto.ids_of(summary_of(s.open.stored.log)?)
     let waits: Vec<str> = [x.record.clone() for x in s.open.contents.pending]
@@ -667,35 +665,12 @@ pub fn in_order(s: App, parts: [Vec<u8>]) -> Vec<Vec<u8>> fails { app.call.Fault
         let (stay, go): (Vec<str>, Vec<str>) = ([], [])
         for x in m.raws("records") { if those.contains(x) { go.push(x.clone()) } else { stay.push(x.clone()) } }
         if go.is_empty() { continue }
-        if few { return all }
         m.set("records", std.bytes.of_str("[${std.text.join(stay, ",")}]"))
         p = m.whole()
         for x in go { last.push(x.clone()) }
     }
-    if few { return small_first(all[0]) }
     if !last.is_empty() { all.push(std.bytes.of_str("{\"records\":[${std.text.join(last, ",")}],\"retired\":{}}")) }
     all
-}
-
-/// What fits the first packets of a connection that was quiet, packed: more waits a whole way there and back, or two.
-const SMALL: u64 = 16384
-/// A change of some records as a delta for each, the smallest first, for each delta stands by itself. A login that was saved is 4 KB, and with it goes this device's
-/// Recent, up to 60: the login was seen when both had come. What is retired goes with the last, behind what takes its place.
-fn small_first(whole: [u8]) -> Vec<Vec<u8>> {
-    let m = try { app.link.read(whole)? } catch { app.call.Fault { .. } => return [whole.to_vec()] }
-    let all = m.raws("records")
-    if all.len() < 2 || all.len() > 16 || !m.has("retired") { return [whole.to_vec()] }
-    std.slice.sort_by(mut all, |a, b| a.len().cmp(b.len()))
-    let out: Vec<Vec<u8>> = []
-    for i in 0..all.len() {
-        let one = app.link.In {}
-        one.set("records", std.bytes.of_str("[${all[i]}]"))
-        let last = i + 1 == all.len()
-        one.set("retired", if last { m.raw("retired") ?? [] } else { std.bytes.of_str("{}") })
-        if last { if m.raw("batches") is .Some(b) { one.set("batches", b) } }
-        out.push(one.whole())
-    }
-    out
 }
 
 /// This device's part for an unlock of `v`, from `share`: its own, or the one from before.
