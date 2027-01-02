@@ -1916,6 +1916,8 @@ of network. Then lock both, ask for a code in the browser on the Mac ten times, 
 
 264. **SUITE 27.18: 1,359 of 1,360 on `f0027439d`.** The one red is a tally in a test that still said 129 screens where there are 131; all 131 were gone over, green. Nothing of data, keys, a start or Lock: 27.18 and 27.20 stay where they are.
 
+265. **The watch's row in the Inbox: heard, nobody here builds it.** Secure is asked about the locked words now; **ROW READ** in this queue says how. So that it doesn't wait for the page, let it be written to stand by itself (wear queue).
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
