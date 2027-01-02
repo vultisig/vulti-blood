@@ -45,6 +45,7 @@ tapped() { # the one press: the notice, which the watch shows by itself, and its
 on $WA shell dumpsys battery unplug > /dev/null   # a watch on its charger shows a notice otherwise
 if [ "${PART:-}" = one ]; then . "$(dirname "$0")/one.sh"; finish; fi
 if [ "${PART:-}" = two ]; then . "$(dirname "$0")/two.sh"; finish; fi
+if [ "${PART:-}" = rest ]; then . "$(dirname "$0")/rest.sh"; finish; fi
 for n in $(seq "${ASKS:-4}"); do w 'am start -a android.intent.action.MAIN -c android.intent.category.HOME > /dev/null; sleep 2'; closed "closed-$n"; done
 # Worn, a watch stays unlocked while its face sleeps; an emulator has no wrist and would lock: a locked watch shows nothing, as it should.
 linked() { for _ in $(seq 120); do has "$(on $WA logcat -d -s Vulti)" 'watch link: connected' && return 0; sleep 0.25; done; return 1; }
