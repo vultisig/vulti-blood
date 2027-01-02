@@ -135,3 +135,22 @@ The same rounds with such a one, release switches: before, 33 connections given 
 
 Tried and left out: a way counted as late by what it took of late (branch `slow-line`) halved what went twice, and without the above nothing was won in the rounds; with it, it adds nothing. And a window that stops growing once half a second
 of its own stands in the line (branch `full-line`, not pushed): 7 of 8 rounds, no quicker.
+
+## The tunnel's new keys on a narrow line
+
+The tunnel asks for new keys every two minutes, and the answer has to be there within five seconds. By a relay our receiving side offered four seconds of what comes in, and never
+less than 64 KB, which is eight seconds of an 8 KB/s line: the answer stood behind it. Now it offers three seconds, and once a stream has gone on for two seconds no less than
+16 KB. Nothing else is changed: what goes directly, and a word now and then, are as they were.
+
+Two apps on one machine, a wire of 8 KB/s and 200 ms to and fro, by a relay, seconds until the whole list is there; 1b158a855 and the same with this:
+
+| | before | with it |
+|---|---|---|
+| 1,000 passwords | 235.0, 235.3 | 232.5, 232.2 |
+| 500 passwords | 119.8 | 119.9 |
+| 1,000, from a sender without any of the slow-line work | 266.8, 250.2 | 248.6, 232.2, 239.4 |
+
+Files, median of six in ms: by a relay 1 MB at 100 ms 712 and 740, at 300 ms 1800 and 1809; 16 MB 2273 and 2254, 3614 and 3629. Directly 1 MB 690 and 670, 1788 and 1781; 16 MB
+1263 and 1275, 3264 and 3301. The test kind: 1,000 in 232.6, nothing sent twice.
+
+Few runs of each: they show that nothing gets slower, not how much is won. Whether the pause at the change of keys is gone is not in these numbers.
