@@ -1262,3 +1262,17 @@ The owner, as the Mac agent reports it: "it should be 27.1"; and here: "It's 202
 **119 (mine, 2 January 2027): the sharing that was held back goes into 27.9.** Its bar was 60 clean long member walks; 63 are done. It is joined onto 27.8 and its sets run again before it lands.
 
 **120 (the owner, 2 January 2027):** "Add Device -> Page with two options (icons) / Device | Watch / (Explain the difference)". In place of 115's button of its own. From 27.9; 27.8 keeps "Add watch" as it is.
+
+**121 (the owner, 2 January 2027):** 27.9 comes first and is the next version for all platforms; 118's small 27.7 is dropped, 27.8 is its base. Heads close 14:00 UTC; the rest is 27.10's.
+
+**122 (the owner, 2 January 2027, by relay from a session of theirs): backup, picture key and phrase; after 27.9, a design first.** "can we consolidate. 1) we do vultibackup (with embedded key, formally the code option) it should have passphrase or only be allowed to open on a device it was created from, so need passcode 2) we do picture key only [ device -> backup + phrase (if different device) + key ] so a single device can work (but needs key) and regular backups"; and on the plan below: "yes ok go with that plan and modify our onboarding, now we only export a key and backup (and have auto-backup options)". Builds on 80, 81, 83.
+- Every day, one device: device and picture key. Restore on the same device: backup, picture key, and Touch ID or the passcode. Restore on another device: backup, picture key and the phrase.
+- The phrase never replaces the picture: no file opens by a phrase alone. "Same device" is real protection: the phrase, or what comes of it, lies in the device's secure storage and is released by Touch ID or the passcode. The phrase is set at the start. Vaults on several devices are to be covered too.
+- Onboarding, one for all platforms: two things are exported, the picture key and the backup, with the automatic backup offered there. No QR code. The phrase is set on the way and not exported.
+- First a short design and pictures of the pages, which the owner sees before anything is built into a release. It changes how backups are protected: a cryptographer reads it before it is on by default. What exists stays readable.
+
+**123 (the owner, 2 January 2027):** two phones at one watch: "i really doubt a user would share a watch with another person, so forget that". Not built, not tested further; a lost ask there ends at the QR page as today.
+
+**124 (the owner, 2 January 2027, by relay): 122's onboarding is two pages.** "1) save your key 2) save your backup (set passphrase in the page) with auto-backup note: tell user passphrase only needed when importing in a different device". The word is "passphrase" throughout. Pictures go to the owner before it is built into a release.
+
+**125 (the owner, 2 January 2027): the repositories.** vultisig/vulti becomes vulti-legacy and private, vulti-blood becomes vulti, with the site and what else is missing. "Prepare the repo move"; "Keep 26.9 code public": tags in the new repository carry the 26.9 code and the commits that our tests read. The switch comes after 27.9 is out; steps in `reports/repo-move.md` on `vulti-wip/repo-move`.

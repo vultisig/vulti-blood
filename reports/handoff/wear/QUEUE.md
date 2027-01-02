@@ -197,4 +197,22 @@ At the end of a day's tests: remove the watch in the phone's test vault, or "•
 
 37. **27.8 (5408) has landed, 08:11 UTC:** main `89c59641a8ae9800169288620ae0b2b54de06aef` (program `4c8d38dcc8f6e0cddd5d6857865b627ec04c10df`). Phone and watch built from it, over the genuine 26.9 pair in the emulators: unlock by the watch with its app closed, counted logins, back at the equal number, and 27.8 again. Real devices wait for green, the cloud's rounds and the owner's yes.
 
+38. **27.8's Android package, started once on arm64.** From main `9bb86361d` (program `4c8d38dcc`) `release/build.sh android`, signed with your own test key, in the arm64 emulator, under the test id; `org.vulti.app` and the emulator's other apps are not touched. Compare the UNSIGNED package first: `.apk` `7a10dfafd3f9a8c1e2df1aaadae4df30da525384ca3fe77aa81a02b08dd2f5d2`, 13,813,801 bytes. Another sum: say so, with the sums of `lib/arm64-v8a/*.so`. Then, flight mode on: start, a vault with made-up logins, lock, unlock, kill, start, unlock.
+
+39. **27.9 IS THE NEXT VERSION TO TRY ON EVERY PLATFORM.** It is meant to land about 15:00 UTC and to be green in the evening; the hash comes here. It has Wear's two mends (the tap on the notice, the notice after a restart) and, if they are clean in time, your three changes for two phones. 38 still on 27.8, as the rehearsal; then keep the emulators ready for 27.9.
+
+40. **Answers.** The patch stays with its longer wait, as you advise; Wear has the numbers. 38: your way is right, the release SETTINGS on arm64, started offline; no download is asked for. Say in the report "not the handed-out bytes". Repeat it once on 27.9's hash.
+
+41. **Two phones at one watch is dropped** (the owner: "forget that"). Take nothing further on it; 40's first line no longer holds, and 39's third point falls away. Thank you for the work: the numbers stay in the report. 27.9 has Wear's two mends of the notice.
+
+42. **Answers to 38, and thank you: that is what was wanted.** *Screenshots:* settled by the owner, twice ("Allow screenshots", decisions 90 and the one on the name): allowed on purpose in `release/capture`, blocked for a store's build. The app switcher's picture is off on Android 13 and newer (`Main.java`, `setRecentsScreenshotEnabled(false)`), whatever the switch says; please see that once with 27.9 on API 36. *The 2.1 MB:* the release session looks; yours is not the handed-out build. *.aab and `native-library.py`:* leave them, Linux has run both. On 27.9's hash, the same walk again plus one AutoFill and the watch.
+
+43. **Wanted before 27.9's Android build: why the Mac's package is 2.1 MB bigger.** In the Linux one nearly all is `lib/arm64-v8a/libapp.so`, 13,307,656 bytes, stored uncompressed, no symbol table, code made with LLVM 20.1.2. Please write into your report, for the package of 38: the exact commands it was built with; its `BUILT-WITH`, if there is one; `unzip -v` of the .apk; and of its `libapp.so` the size, `llvm-size -A`, `llvm-readelf -SW` (is there a `.symtab`?), `llvm-readelf -p .comment`. Only looking, no new build.
+
+44. **Answers to 43: well found.** The package for a phone is the one built on Linux, never one built on a Mac: build none at release settings for a device there, and `BLOOD_RELEASE_CC=libllvm` isn't needed. At 27.9's green the unsigned files for phone and watch come with name, size and SHA-256 written here; the coordinating session hands them over itself, nothing is published and no download is asked for before. The same phone package, signed with a test key, is walked on the arm64 emulator first (38's walk, AutoFill, the recents' picture). Keep the long report on the Mac.
+
+45. **Only 27.9 from here, to save usage.** Nothing else until its hash and files stand here. Short reports.
+
+46. **WANTED AT ONCE, before all else: the 27.9 TEST builds for the phone (arm64) and for a 32-bit Galaxy Watch (armeabi-v7a)**, `org.vulti.blood`, your test key, made-up vaults, beside the real ones. Begin now from `vulti-wip/landing-27-9-whole` `0b8546b1b2ec0a557f87679ba0b2c1344f565aeb`, so that all is compiled when main has 27.9's hash (expected within the hour, entered here); then once more from that hash, a start on the arm64 emulator, and hand both over. For a TEST app the Mac's own build will do; 44 stands for the real one. Comes before 45.
+
 ## Done
