@@ -94,7 +94,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.which == 'asks' && '["asks"]' || '["tests", "devices", "gate", "walk", "asks", "iphone", "core", "vectors", "notices"]') }}
+        part: ${{ fromJSON(inputs.which == 'asks' && '["asks"]' || '["tests", "devices", "busy", "gate", "walk", "asks", "iphone", "core", "vectors", "notices"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:

@@ -5,7 +5,8 @@
 # The parts, each by name, so that they can run at the same time on machines of their own (.github/workflows/gate.yml); with none named, all of
 # them here, one after another, as before:
 #   tests     the slow tests, in one release program, one after another
-#   devices   the release program: two and three devices, the onlooker, the onlooker beside other work
+#   devices   the release program: two and three devices, the onlooker
+#   busy      the same devices, and the onlooker beside other work (one part with the one before until 27.8: 31 to 45 minutes)
 #   gate      the release program: nothing of a test in a release build (release/gate.sh)
 #   walk      the release program: the walk, then steps.py, pasted.py, never.py, files_tell.py on what it left
 #   asks      the release program: two devices by iroh's relay alone, open and locked in turn, ask each other for a code (checks/net/iroh/app/gate.sh; needs root, and
@@ -24,7 +25,7 @@
 # they could not be run.
 set -u
 here=$(cd "$(dirname "$0")" && pwd); ws=${1:?the workspace}; shift
-all="tests devices gate walk asks iphone notices core vectors others"; named=$*; parts=${named:-$all}
+all="tests devices busy gate walk asks iphone notices core vectors others"; named=$*; parts=${named:-$all}
 for p in $parts; do case " $all " in *" $p "*) ;; *) echo "slow: no part '$p' (there are: $all)" >&2; exit 2 ;; esac; done
 want() { case " $parts " in *" $1 "*) return 0 ;; esac; return 1; }
 at=$(git -C "$here" rev-parse HEAD)$([ -z "$(git -C "$here" status --porcelain --untracked-files=no)" ] || echo '+changes')
@@ -34,7 +35,7 @@ ended() { if [ $end = 0 ]; then green="$green $1"; v=green; else red="$red $1"; 
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 unset VB_OVER_INSTALLED VB_KIND VB_FOR REPLACES_RELEASED VB_TRIAL VB_DRY_RUN
 # The app's workspace and its compiler: for the parts that are of the app.
-if want tests || want devices || want gate || want walk || want asks; then
+if want tests || want devices || want busy || want gate || want walk || want asks; then
 if [ -z "${VB_MADE:-}" ]; then
     echo "slow: at $(git -C "$here" rev-parse --short HEAD)$([ -z "$(git -C "$here" status --porcelain --untracked-files=no)" ] || echo ', with changes that are not committed')"
     rm -rf "$ws"; sh "$here/workspace.sh" "$ws" > /dev/null || exit 2
@@ -90,7 +91,7 @@ look() { # what it is called, then the command: its last line, or all of it when
     if "$@" > "$ws.eye.said" 2>&1; then echo "slow: $said: $(tail -1 "$ws.eye.said")"; else echo "FAILED    $said:"; tail -14 "$ws.eye.said"; end=1; return 1; fi
 }
 # With every core: BLOOD_JOBS=1 is for the tests above, which must run one after another, and held this build to one core too (29 minutes on 4).
-# Built once for the four parts that are of it; a part whose program does not build has failed.
+# Built once for the five parts that are of it; a part whose program does not build has failed.
 built=
 program() {
     [ -n "$built" ] || { if look "the program" env -u BLOOD_JOBS blood build app.main --release --symbols -o "$ws.eye"; then built=yes; else built=no; fi; }
@@ -98,13 +99,20 @@ program() {
 }
 if want devices; then begin
     if program; then
+    rm -rf "$ws.eye.devices"
     if look "devices.sh" "$here/devices.sh" "$ws.eye" "$ws.eye.devices"; then look "onlooker.py" python3 "$here/../ui_secure/app/onlooker.py" "$ws.eye" "$ws.eye.devices" || {
         # Red, the devices' folder stays: what it saw may lie in that folder, not in the program. Test vaults only.
         rm -rf "$ws.onlooker-red"; mv "$ws.eye.devices" "$ws.onlooker-red"; echo "slow: the devices are kept in $ws.onlooker-red"; }; fi
-    # The same beside other work: a save takes the vault longer than its decoy, and on a busy machine that would show.
-    if [ -d "$ws.eye.devices" ]; then look "onlooker.py, beside other work" python3 "$here/../ui_secure/app/onlooker.py" busy "$ws.eye" "$ws.eye.devices" two || :; fi
     fi
 ended devices; fi
+# The same beside other work: a save takes the vault longer than its decoy, and on a busy machine that would show.
+if want busy; then begin
+    if program; then
+    rm -rf "$ws.eye.devices"
+    if look "devices.sh" "$here/devices.sh" "$ws.eye" "$ws.eye.devices"; then look "onlooker.py, beside other work" python3 "$here/../ui_secure/app/onlooker.py" busy "$ws.eye" "$ws.eye.devices" two || {
+        rm -rf "$ws.busy-red"; mv "$ws.eye.devices" "$ws.busy-red"; echo "slow: the devices are kept in $ws.busy-red"; }; fi
+    fi
+ended busy; fi
 if want gate; then begin
     # Nothing of a test in a release build of the same app, and the check that says so can still fail (release/gate.sh; some four minutes).
     if program; then look "release gate" sh "$here/../../release/gate.sh" "$ws.eye" "$ws.eye.release" || :; fi
