@@ -135,3 +135,21 @@ The same rounds with such a one, release switches: before, 33 connections given 
 
 Tried and left out: a way counted as late by what it took of late (branch `slow-line`) halved what went twice, and without the above nothing was won in the rounds; with it, it adds nothing. And a window that stops growing once half a second
 of its own stands in the line (branch `full-line`, not pushed): 7 of 8 rounds, no quicker.
+
+## Much to send over a narrow line: nobody piles up minutes of it (2 January 2027)
+
+What leaves the relay for one device goes at 8 KB/s, in one queue; 200 ms there and back; two of our apps, one opens with 500 or 1,000 logins to fetch from the other. Seconds until all are there, one run each but the last column.
+
+| | the data alone | before | the sender as before, the receiver new | both new | with the sync's own part (`bytes-are-life`) |
+|---|---|---|---|---|---|
+| 500, release switches | 92 | 258 | | 120 | 198, 200, 232 |
+| 500, test kind | 92 | not after 330 | | 147 | 120, 122, 210 |
+| 1,000, release switches | 184 | 711 of them after 540 | 233 | 232 | 234, 433 |
+| 1,000, test kind | 184 | | | 458 | 233, 237 |
+
+The sender had up to a megabyte on its way: two minutes of such a line, and behind it every acknowledgement and word of the other side and every new connection. One of the two gave up after 50 s. Now ours lets go what stands in the way
+beyond half a second, by a smaller window; the shortest round trip of late is asked for anew every 30 s with two packets. And ours as the receiver offers what came in about four seconds, 64 KB at least: that holds for a sender of any make.
+Both by a relay alone. The slower ones of the last column are the sync's: it says all of it a second time.
+
+In the simulator (`tcp6 narrow`), 2 MB at 8 KB/s: a word on another connection takes 1.9 s at most and not 8.5, the whole 268 s and not 267. Files of 1 and 16 MB by the relay, medians of 6, before and after: 0.71 and 0.71, 2.26 and 2.25 s
+at 100 ms; 1.80 and 1.78, 3.73 and 3.74 at 300.
